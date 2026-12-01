@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Set every loadable patch's ghost hands to the show look (plan 85).
+"""Set every loadable patch's ghost hands to the show look.
 
     uv run python tools/set_hands_look.py [FOLDER]            # dry run
     uv run python tools/set_hands_look.py [FOLDER] --apply    # backup, then write
@@ -8,11 +8,9 @@ FOLDER is the library (the folder holding ``loadable/``), or its ``loadable/``
 (or old ``presets/``) folder itself; ``--library PATH`` says the same. With
 neither, the library is config.toml's ``[library] path``, else the home.
 
-**The owner runs this on the library**, with Hyperspace closed on both Macs:
-a dry run first, then ``--apply``. The look is `ghost.SHOW_LOOK` (owner,
-2026-11-18: on, BONES, PLAIN, 50%), the one the app now starts a new patch's
-hands from; this puts it into the patches already saved, as the 2026-11-15 run
-put that night's look (BONES in GLASS at 35%, PR #459) by hand.
+Run it on the library with Hyperspace closed: a dry run first, then
+``--apply``. The look is `ghost.SHOW_LOOK` (on, BONES, PLAIN, 50%), the one the
+app starts a new patch's hands from; this puts it into the patches already saved.
 
 The patches visited are the library's loadable patches, ``loadable/`` and
 ``presets/`` every folder down — the era folders included — as the library
@@ -68,14 +66,13 @@ from hyperspace.graph import (
     wired_hands_name,
     wired_layer_name,
 )
+from hyperspace.schema import SAVE_SCHEMA
 
-# the standard wires of the hands' layer (as every corpus patch and the
-# 2026-11-15 run have them)
+# the standard wires of the hands' layer
 LAYER = wired_layer_name(1)
 STANDARD_WIRES = ((wired_hands_name(1), f"{LAYER}.hands"),
                   (LAYER, "output.all.hands"),
                   (LAYER, "output.all.guide"))
-LOADABLE_SCHEMA = "hyperspace.loadable/"
 
 
 def _migrate_library():
@@ -175,7 +172,7 @@ def loads(path: Path, scratch: Path, library: Path) -> tuple[list[str], dict]:
     from it less the hands' look and the graph (`landed`) — (raises what the
     load raises for one that does not load)."""
     from hyperspace import headless
-    data, notes, _name = headless.resave(path, scratch, library=library)
+    data, notes, _name, _unknown = headless.resave(path, scratch, library=library)
     return notes, landed(json.loads(data))
 
 
@@ -207,9 +204,9 @@ def plan(path: Path, library: Path, effects, scratch: Path, *, file: str = "") -
     if not isinstance(doc, dict) or shape_of(doc) != LOADABLE_SHAPE:
         c.skipped = "not a loadable patch"
         return c
-    if not str(doc.get("schema", "")).startswith(LOADABLE_SCHEMA):
-        # (an older whole patch: the app migrates its graph on load, so its raw
-        # section is not what runs — migrate the library first, then run this)
+    if doc.get("schema") != SAVE_SCHEMA:
+        # (an older whole patch: the app refuses it — migrate the library
+        # first, then run this)
         c.skipped = (f"an older schema ({doc.get('schema')}): run tools/migrate_library.py "
                      "first, then this")
         return c

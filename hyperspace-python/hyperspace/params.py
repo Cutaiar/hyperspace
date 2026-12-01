@@ -52,7 +52,7 @@ mapped as floats — no detents — so a lane never zippers; enum and toggle
 targets move with hysteresis so a noisy lane cannot flap them; a trigger
 fires on a rising edge.
 
-The base chase (plan 52) is the one way a performer reaches a base: while
+The base chase is the one way a performer reaches a base: while
 `Registry.base_chase` is on, each landing also writes what the param shows
 into its base. `_trim` is the ledger that keeps that from counting twice:
 how much of the pushes' offset the base already holds. The offset rides on
@@ -75,34 +75,31 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
-from . import fx, groupwords, patterns, tapers, undo
+from . import fx, groupwords, patterns, tapers, undo, writes
 from .analyzer import CURVES, F_HI, F_LO, Q_HI, Q_LO
 from .bands import CEIL, NORMS, SHAPERS
 from .fx import FxState
 from .fx import declare as declare_fx
-from .geometry import EYE_DISTANCE, EYE_FOV, PLANE_NAMES, SHAPES, pan_px_to_world
+from .geometry import EYE_DISTANCE, EYE_FOV, PLANE_NAMES, SHAPES
 from .ghost import GhostState
 from .ghost import register as declare_ghost
-from .lookback import (
-    FADE_HI,
-    FADE_LO,
-    GAP_HI,
-    GAP_LO,
-    LAYERS,
-    LOOKBACK_KEYS,
-    MAX_ECHOES,
-    OCTAVES,
-    RES,
-    TINT_FROM,
-    DreamState,
-    is_lookback_key,
-)
 from .media import channels as media_channels
 from .media.transport import LOOPS as MEDIA_LOOPS
 from .tapers import Taper
 from .tapers import clamp as _clamp
 from .view import (
+    BODYMASK_FEATHER,
+    BODYMASK_GROW,
+    BODYMASK_QUADS,
+    DELAY_DEPTH,
+    DELAY_EVERY,
+    DELAY_FRAMES_MAX,
+    DELAY_HZ,
+    HANDMASK_EYES,
+    HANDMASK_FEATHER,
+    HANDMASK_GROW,
     KEY_MEASURES,
+    KEY_RAMPS,
     MATTE_FEATHER,
     MATTE_FROM,
     RESIZE_ASPECTS,
@@ -113,11 +110,18 @@ from .view import (
     SEGMENT_LEARN,
     SEGMENT_MODES,
     SEGMENT_QUALITY,
+    BackdropState,
+    BodyMaskState,
+    CloudState,
     CutState,
+    DelayState,
+    EyeState,
+    HandMaskState,
     KeyState,
     MatteState,
     ResizeState,
     SegmentState,
+    eye_prefix,
 )
 
 PATTERNS = patterns.NAMES   # the face patterns, in patterns.glsl's mode order
@@ -134,74 +138,82 @@ N_MACROS = 8     # macro.1–8: knobs that act through their subscribers and may
 # and a `preset.save.k` trigger. The bank itself is longer (library.SLOTS);
 # `library.F_KEYS` and `routing.F_KEYS` are this number
 F_KEYS = 8
-# the patch / meta controller split (plan 13 §4, D9), by group, declared
+# the patch / meta controller split, by group, declared
 # once. Performance is what a loadable patch (loadable.py) holds and
 # replaces: the look, its LFOs and its macros. The meta controller is everything and the
 # room (the clock, the hands' feel, the analyzer and its source, the
 # output, the UI, the desk's own feel: `desk.slew`, routing.register_desk),
 # which a loadable patch never moves, so a tapped BPM or the band
 # scene survives a loadable patch load. Every persisted param is in exactly one
-# (tests/test_params.py walks the full registry); a group in neither
+# (tests/registry/test_flags_and_layers.py walks the full registry); a group in neither
 # (`preset`, the bank) has no persisted params, and `rot.phase.*` is `persist=False`.
-# `mod` (plan 28 N1): the modifier nodes' params, `mod.<n>.<p>` — the
+# `mod`: the modifier nodes' params, `mod.<n>.<p>` — the
 # loadable patch's, declared while it holds the modifier (routing.declare_modifiers)
-# `env` and `seq` (plan 31): the envelopes' knobs and the sequencer's
-# pattern are the look's, like the LFOs' (decision 8: the pattern is the
+# `env` and `seq`: the envelopes' knobs and the sequencer's
+# pattern are the look's, like the LFOs' (the pattern is the
 # loadable patch's, `seq.run` and the playhead are not persisted at all)
-# `switch` (plan 33 S): each switch node's `select`, the loadable patch's, declared
+# `switch`: each switch node's `select`, the loadable patch's, declared
 # while its graph holds the switch (declare_switches)
-# `resize` (plan 34 Z): each resize node's size, aspect, fit, filter and
+# `delay`: each delay node's rate (every, frames, hz), the loadable
+# patch's, declared while its graph holds the entry (declare_delays)
+# `resize`: each resize node's size, aspect, fit, filter and
 # crop, the loadable patch's, declared while its graph holds the entry (declare_resizes)
-# `matte` (plan 39 T2): each matte node's source, key, edge and feather, the
+# `matte`: each matte node's source, key, edge and feather, the
 # loadable patch's, declared while its graph holds the entry (declare_mattes)
-# `cut` (plan 39 T3): each cut node's invert and amount, the loadable patch's,
+# `cut`: each cut node's invert and amount, the loadable patch's,
 # declared while its graph holds the entry (declare_cuts)
-# `segment` (plan 39 T4): each segment node's mode, level, feather, smooth,
+# `handmask`: each hand mask's camera, grow, feather and invert, the loadable
+# patch's, declared while its graph holds the entry (declare_handmasks)
+# `bodymask`: each body mask's joints, grow, feather and invert, the loadable
+# patch's, declared while its graph holds the entry (declare_bodymasks)
+# `delay`: each delay node's depth and gap, the loadable patch's,
+# declared while its graph holds the delay (declare_delays)
+# `segment`: each segment node's mode, level, feather, smooth,
 # switch and motion's sense and learn, the loadable patch's, declared while its
 # graph holds the entry (declare_segments)
-# `eye` (plan 43 C2, the owner, 2026-11-02, row 555): the one orbit camera is
+# `eye`: the one orbit camera is
 # the look's — `camera.*` (the shape's pose and scale in the world) and
 # `eye.*` (the fixed eye the world is seen through) are one camera in the
 # loadable patch. The ids keep their group (`eye.fov`, a saved id, is a format):
 # the merge is the group's move from the meta controller, not a rename
-# `ghost` and `cloud` (plan 43 §6 item 1, plan 44 D3, schema `/10`): the
+# `ghost` and `cloud`: the
 # hands' look and the point clouds' look are the look's — a loadable patch carries
 # them, a load lands them — but for the one setting each hands node keeps
 # for the room (`SHARED_META_KEYS`: `ghost.mirror`, a real mirror in front of
-# the performer's hands; the owner's answer of 2026-11-02, kept 2026-11-03)
-# `pad` (plan 28, rows 729-730): how each stick reads as a dial, petal or blend
+# the performer's hands)
+# `pad`: how each stick reads as a dial, petal or blend
 # (`pad.dial.left` / `.right`, `declare_dial`): the loadable patch's, since a reading
 # changes what its own `axis:L.*` / `axis:R.*` routes do. The pad's feel (`desk.pad.*`)
 # is about the hardware, and stays the meta controller's
-PATCH_GROUPS = ("view", "rot", "camera", "eye", "pattern", "dream", "fx", "media",
-                      "backdrop", "switch", "resize", "matte", "cut", "segment", "key", "ghost",
-                      "cloud", "lfo", "env", "seq", "macro", "pad", "grip", "mod")
-# `grip` (plan 60, the hand rig): a patch's own, each deck's — the owner, 2026-11-10,
-# testing it: "this really should be per preset". The on-air deck's acts on the one world
-# `world` (plan 59): `world.reset`, over the one `world.World` both decks draw from
+PATCH_GROUPS = ("view", "rot", "camera", "eye", "pattern", "fx", "media",
+                      "backdrop", "switch", "resize", "matte", "cut", "segment", "key", "delay", "ghost",
+                      "cloud", "lfo", "env", "seq", "macro", "pad", "grip", "handmask", "bodymask", "mod")
+# `grip` (the hand rig): a patch's own, each deck's. The on-air deck's acts on the one world
+# `world`: `world.reset`, over the one `world.World` both decks draw from
 SHARED_META_GROUPS = ("tempo", "hands", "band", "master", "scene", "audio", "output",
                   "overlay", "ui", "desk", "playlist", "world")
-# plan 44 D3 (row 612): the shared meta params inside a patch group, by
+# the shared meta params inside a patch group, by
 # group → the last segment of their ids — `ghost.mirror`. They keep their group
 # (the HANDS page lists the group; an id is a saved format) and are the meta
 # controller's single copy: `part_of` asks here first, so a loadable patch never names
-# one and the show keeps it. `ghost.2.mirror` is no param since LY1 (a hands node's
+# one and the show keeps it. `ghost.2.mirror` is no param (a hands node's
 # state follows `ghost.mirror`); an old show may hold the id, which stays classed here
-# so no look ever takes it, until the old reader goes (CL1)
+# so no look ever takes it.
+# DEBT: legacy-ghost-n-mirror-id
 SHARED_META_KEYS: dict[str, tuple[str, ...]] = {"ghost": ("mirror",)}
-# review of #371: the shared meta params whose group is not their id's first segment
+# the shared meta params whose group is not their id's first segment
 # (`edit.undo`, `app.restart`: group `ui`; `seq.page`: group `desk`). The app's
 # verbs and the desk's page latch: no part of a look. Asked first by `part_of_id`,
 # so a table with no registry (`routing.meta_refusal`) and `part_of` cannot
-# disagree (tests/test_meta_rule.py walks the registry)
+# disagree (tests/registry/test_flags_and_layers.py walks the registry)
 SHARED_META_IDS = ("app.restart", "edit.undo", "edit.redo", "seq.page", "seq.select")
-# plan 43 C2 (row 573): the spin's pose — where each plane is in its turn,
+# the spin's pose — where each plane is in its turn,
 # `view.body` folded in (`ViewState.pose`) — saved by every loadable patch under
 # these ids (its `pose` section, loadable.POSE_KEY, beside `values`) and set
 # by its load. The params stay `persist=False`: the turn moves every frame,
 # so it is no base, no undo step and no dirty dot
 POSE_IDS = tuple(f"rot.phase.{name}" for name in PLANE_NAMES)
-# SEM (register row 746): the meta controller's params that are one per `Deck`. They
+# the meta controller's params that are one per `Deck`. They
 # close over one deck (`preset.*` its `DeckInstall`, `deck.chase` its registry's
 # `chasing`, `totem.*` and `poi.*` their `on_reg`), so they cannot be a shared meta param,
 # which `Registry.add` makes one object on every deck. They count as the meta controller's
@@ -211,9 +223,8 @@ PER_DECK_META_GROUPS = ("preset", "deck", "totem", "poi")
 PER_DECK_META = "per_deck_meta"
 PARTS = {"patch": PATCH_GROUPS, "shared_meta": SHARED_META_GROUPS,
          PER_DECK_META: PER_DECK_META_GROUPS}
-# the two layers (the owner, 2026-11-04, fourth round: "two layers of granularity and no
-# others"): these parts are the meta controller's, and "patch" is the patch's. A param
-# is in exactly one (tests/test_layer_boundary.py, over the app's whole registry)
+# the two layers, and no others: these parts are the meta controller's, and "patch" is the patch's. A param
+# is in exactly one (tests/registry/test_flags_and_layers.py, over the app's whole registry)
 META_PARTS = ("shared_meta", PER_DECK_META)
 
 # the reference's fader → rotation-rate factor (its PLANEDRIVE was
@@ -224,20 +235,19 @@ DRIVE = 3.2
 # rot.rate.* spans the largest drive the reference ever put on a plane — a
 # lane at the CEIL asymptote through DRIVE at the drive fader's 8× — so the
 # legacy6 routes (routing.py) land today's rate without clamping. Wide for
-# a slider (RAW_STEPS detents of 1.33×); WP5a can give it a finer widget.
+# a slider (RAW_STEPS detents of 1.33×).
 ROT_RATE_MAX = CEIL * DRIVE * tapers.T_DRIVE.map(tapers.T_DRIVE.steps)
 
-# camera.pan's reach, world units (plan 26 A2). Chosen so a routed pan
+# camera.pan's reach, world units. Chosen so a routed pan
 # travels as far as the old ±4000 px did on the 1080p screen
 # (geometry.PAN_REF_PX, 324 px a unit there: ±12.3): hands-orbit's push
 # of 0.1 moves the shape ±1.2 units (≈ ±390 px) for a hand across the box,
 # where it moved ±400 px
 PAN_RANGE = 12.0
 # the eye's ranges: a field of view from a long lens to a wide one, and a
-# distance from just outside a unit shape to far off. Plan 43 C2 (row 574)
-# made both modulatable and left their tapers as they were — `eye.fov`
-# linear, `eye.distance` log — so a desk row or macro learned onto either
-# before lands the same value for the same knob position
+# distance from just outside a unit shape to far off. Both are modulatable;
+# their tapers are `eye.fov` linear and `eye.distance` log, so a desk row or macro
+# learned onto either lands the same value for the same knob position
 EYE_FOV_RANGE = (10.0, 120.0)
 EYE_DISTANCE_RANGE = (1.5, 40.0)
 
@@ -247,13 +257,13 @@ EYE_DISTANCE_RANGE = (1.5, 40.0)
 MOD_ON, MOD_OFF = 0.6, 0.4
 MOD_DEADBAND = 0.15
 
-# the base chase (plan 52): the deck's meta control, held to commit the
+# the base chase: the deck's meta control, held to commit the
 # performer into the base. Its group is meta, one per deck (`PER_DECK_META_GROUPS`):
 # every deck has its own, and no file holds it
 CHASE_PARAM = "deck.chase"
 CHASE_LABEL = "base chase"     # the undo step's name
 # a macro's base moves its base subscribers (`Router.follow_macros`), which an
-# offset never did: committing one would jump them (register row 655)
+# offset never did: committing one would jump them
 CHASE_REFUSED_GROUPS = ("macro",)
 
 
@@ -294,7 +304,7 @@ class Param:
     # did something, so the new light blinks; None: a hold is a press
     held: Callable[[int], bool] | None = field(repr=False, default=None)
     # ENUM: what a desk `set` button tapped while the desk's SAVE is held
-    # does with its choice (plan 24 C1: a bank pad saves the live state into
+    # does with its choice (a bank pad saves the live state into
     # its slot, filled or empty) — True when it saved, so the pad blinks;
     # None: under SAVE the press is an ordinary press
     save_into: Callable[[int], bool] | None = field(repr=False, default=None)
@@ -314,18 +324,18 @@ class Param:
     _disc: float | None = field(default=None, repr=False)   # last discrete effective
     _armed: bool = field(default=True, repr=False)          # trigger edge detector
     _bad: bool = field(default=False, repr=False)           # a non-finite value was dropped
-    # the frame mark this param last landed under (plan 28 N0): `apply`
+    # the frame mark this param last landed under: `apply`
     # with the same mark again is a no-op, so `Router.modulate` can land a
     # param something in the pass reads and `Registry.apply` skip it
     _mark: int | None = field(default=None, repr=False)
-    # the base chase (plan 52): position rows' share of `_mod` this frame
+    # the base chase: position rows' share of `_mod` this frame
     # (None: no position row called); the verb is held on this param; how
     # much of the pushes' offset the base already holds
     _pos: float | None = field(default=None, repr=False)
     _chase: bool = field(default=False, repr=False)
     _trim: float = field(default=0.0, repr=False)
-    # how far `follow` has moved the base, normalized, all told (plan 81
-    # follow-up): what undo takes off the base to read what the user set
+    # how far `follow` has moved the base, normalized, all told:
+    # what undo takes off the base to read what the user set
     _drift: float = field(default=0.0, repr=False)
 
     def __post_init__(self):
@@ -335,11 +345,11 @@ class Param:
             self.persist = False
         if self.kind is Kind.TEXT:
             self.modulatable = False
-        # plan 44 D3 (review of #351): its part of the split, once — an id and
+        # its part of the split, once — an id and
         # a group never change, and `snapshot(part=)` asks every frame the
         # dirty dot is drawn
         self._part = None if self.group is None else part_of_id(self.id, self.group)
-        # register row 775: no route lands on a meta param (row 743), so the flag says so,
+        # no route lands on a meta param, so the flag says so,
         # whatever the declaration said or left out. By the part and by the id, which is
         # what the doors judge (`is_meta_id`), so the two can't disagree. Its desk rows,
         # keys and pad buttons set it (`routing.act`, `Router.dispatch`) and never ask this
@@ -378,10 +388,13 @@ class Param:
 
     def set(self, v) -> None:
         """Write a raw value — to the object, or to the base while modulated."""
-        if self._base is None:
-            self.put(v)
-        else:
-            self._base = self._norm_of(v)
+        try:
+            if self._base is None:
+                self.put(v)
+            else:
+                self._base = self._norm_of(v)
+        finally:                  # (a put that raised half way may have written)
+            writes.mark()
 
     @property
     def names(self) -> list[str]:
@@ -554,14 +567,14 @@ class Param:
     #
     # Both work on the *base* and write it back, so while a performer owns
     # the param its offset rides on the move instead of folding into it
-    # (plan 09 decision 3). Neither snaps to a detent: a drag or a held key
+    # Neither snaps to a detent: a drag or a held key
     # moves a tapered param by a fraction of a step per frame, and
     # set_value's unmap round-trip would land it back on the same detent
     # every frame — so the value is written raw through set(), and a
     # modulated base keeps its continuous position (_taper_pos).
 
     def follow(self, v) -> None:
-        """The object's owner moved it to `v` (plan 64: a fractal's re-root,
+        """The object's owner moved it to `v` (a fractal's re-root,
         a crossing, a flight — the same picture written another way): the
         object and the base move together, once, held or not. While a source
         modulates the param its base takes the move (in normalized units, so
@@ -571,13 +584,15 @@ class Param:
 
         How far the base moved is added to `_drift` (normalized): undo reads a
         base less what `follow` moved it (`undo.own`), so a running dive makes
-        no step and runs no step on (plan 81 follow-up, register row 1018)."""
+        no step and runs no step on."""
         if self.kind is not Kind.CONTINUOUS:
             self.put(v)
+            writes.mark()
             return
         old = self._norm_of(self.get())
         was = self._norm_of(self.base)
         self.put(v)
+        writes.mark()
         if self._base is not None:
             cur = self._norm_of(self.get())
             if math.isfinite(cur) and math.isfinite(old):
@@ -591,6 +606,7 @@ class Param:
             if self.wrap:                       # the short way round
                 moved = (moved + 0.5) % 1.0 - 0.5
             self._drift += moved
+        writes.mark()
 
     def nudge(self, delta: float) -> float:
         """Add `delta` to the base, wrapped or clamped into range; returns
@@ -633,7 +649,7 @@ class Param:
         """Where n steps land on an enum whose choices can be empty
         (`has`, e.g. the bank's slots): each step goes to the next choice
         that holds something, so a learned step or toggle never stops on
-        an empty slot (audit R14). Past the last filled choice a step
+        an empty slot. Past the last filled choice a step
         stays put and a cycle wraps; with nothing filled, nothing moves."""
         m, k = len(self.names), int(self.base)
         d = 1 if n > 0 else -1
@@ -699,19 +715,20 @@ class Param:
             self._base = base if math.isfinite(base) else 0.0
             self._last = self._base
             self._disc = None
+            writes.mark()         # the round trip may have moved it (out of range, off a detent)
         u = float(u)
         if math.isfinite(u):
             self._mod += u
             if position:
                 self._pos = (self._pos or 0.0) + u
-        else:                   # a NaN or an inf never reaches the base (plan 14 WP1)
+        else:                   # a NaN or an inf never reaches the base
             self._bad = True
         self._held = True
 
     def apply(self, mark: int | None = None) -> None:
         """End of frame: write base + offsets to the object, or let go.
 
-        `mark` is the frame's (plan 28 N0, `Registry.frame`): a second call
+        `mark` is the frame's (`Registry.frame`): a second call
         under the mark this param already landed under does nothing — no
         base restored twice, no offset doubled, no toggle flipped twice. So
         `Router.modulate` lands a param a later node of the pass reads, and
@@ -732,6 +749,7 @@ class Param:
             # (the trim stays: a source back next frame, after a gate's or a
             # lane's flicker, brings the offset the base already holds)
             self._base = self._last = self._disc = None
+            writes.mark()
             return
         if k is not Kind.TRIGGER:
             # something wrote the object since we did (the rotation
@@ -742,6 +760,8 @@ class Param:
             elif self._last is not None and cur != self._last:
                 self._base += cur - self._last
                 self._base = self._base % 1.0 if self.wrap else _clamp(self._base, 0.0, 1.0)
+                if self.persist:          # (a turning angle folds every frame, on no stack)
+                    writes.mark()
         target = self._base + mod
         if k is Kind.CONTINUOUS:
             push = mod if pos is None else mod - pos
@@ -776,7 +796,7 @@ class Param:
         self._last = self._norm_of(self.get())
 
     def _commit(self, raw: float, target: float, push: float) -> None:
-        """The base chase's landing (plan 52): what the param shows now
+        """The base chase's landing: what the param shows now
         becomes its base, and the trim says how much of the pushes' offset
         that holds. The part a range's end cut off (`raw` past `target`) is
         not in the base, so it stays on the offset's side of the ledger: the
@@ -784,6 +804,7 @@ class Param:
         shown = self._norm_of(self.get()) if self.integer else target
         self._trim = push - (0.0 if self.wrap else raw - shown)
         self._base = shown
+        writes.mark()
 
     def _snap(self, x: float) -> float:
         """Nearest integer, moving only once past the midpoint + deadband."""
@@ -795,7 +816,7 @@ class Param:
 
 
 def _came_home(trim: float, push: float) -> float:
-    """The trim after this frame's push (plan 52): it only falls, following
+    """The trim after this frame's push: it only falls, following
     an offset on its way to zero and never past it. So a source going home
     moves nothing (offset less trim stays 0), one pushing further than it
     was moves the look on from where it stands, and one past zero rides in
@@ -806,7 +827,7 @@ def _came_home(trim: float, push: float) -> float:
 
 
 def chase_reaches(p: Param) -> bool:
-    """Does the base chase commit this param (plan 52, row 654): continuous,
+    """Does the base chase commit this param: continuous,
     modulatable and the deck's own. A shared meta param is the room's and a
     deck's verb never writes it; a macro is left out (`CHASE_REFUSED_GROUPS`)."""
     return (p.kind is Kind.CONTINUOUS and p.modulatable and part_of(p) == "patch"
@@ -817,7 +838,7 @@ def part_of(p: Param) -> str | None:
     """"patch", "shared_meta" or `PER_DECK_META`, by the param's group; None for a
     group in none of them, which the one-layer test fails. A shared meta key of a
     patch group (`SHARED_META_KEYS`: `ghost.mirror`) is the meta controller's. The one
-    rule (plan 44 D3): a deck's registry hands the meta controller every param this calls
+    rule: a deck's registry hands the meta controller every param this calls
     "shared_meta". Cached on the param at its declaration (`Param._part`); one from
     before a hot reload is asked."""
     got = p.__dict__.get("_part", _UNSET)
@@ -830,7 +851,7 @@ _UNSET = object()
 
 
 def is_shared_meta_id(pid: str | None) -> bool:
-    """Does `pid` name a shared meta param (`SHARED_META_GROUPS`, plan 13 §4), the one object every
+    """Does `pid` name a shared meta param (`SHARED_META_GROUPS`), the one object every
     deck shares? By its group prefix, so a param this registry lacks (a band a layout has
     not built yet) is still classed."""
     return bool(pid) and part_of_id(pid) == "shared_meta"
@@ -858,7 +879,7 @@ def group_part(group: str | None) -> str | None:
 def in_group(p: Param, group: str) -> bool:
     """Whether `p` is one of `group`'s params on every per-group road — a
     module preset's values, its reset, its dirty dot, `snapshot(group)`,
-    the library's fresh values (review of #351, round 2): its group, and
+    the library's fresh values: its group, and
     its group's part — so a shared meta key (`ghost.mirror`) is never moved,
     saved or counted by the `ghost` group's roads, though the HANDS page
     (`Registry.group`) still lists it."""
@@ -881,7 +902,7 @@ def part_of_id(pid: str, group: str | None = None) -> str | None:
 
 
 def instance_id(node: str, key: str, n: int = 1) -> str:
-    """The naming rule for a render node's params (plan 26 A0; ENGINEERING
+    """The naming rule for a render node's params (ENGINEERING
     §2, "Node instances"). `node` is the node's id prefix — ``fx.acid``
     for an effect, ``ghost``, ``dream`` — and `key` the param's own name.
     The first instance keeps today's id (``fx.acid.mix``); instance n ≥ 2
@@ -899,7 +920,7 @@ def instance_of(pid: str, node: str) -> tuple[int, str] | None:
     """`instance_id` backwards: (n, key) when `pid` is a param of some
     instance of `node`, else None. A purely decimal segment right after
     the prefix is the marker (n ≥ 2); no key and no effect file is ever
-    purely decimal (tests/test_params.py pins it), so today's ids all
+    purely decimal (tests/registry/test_node_params.py pins it), so today's ids all
     read as the first instance."""
     head = f"{node}."
     if not pid.startswith(head):
@@ -916,7 +937,7 @@ def instance_of(pid: str, node: str) -> tuple[int, str] | None:
 def is_instance_id(pid: str) -> bool:
     """Is `pid` a param of an extra node instance — `fx.<file>.<n>.<key>`
     or `ghost.<n>.<key>`, n ≥ 2 — one that exists only while a loadable patch's
-    graph holds that instance (plan 26 A4)? A loadable patch load sorts such ids
+    graph holds that instance? A loadable patch load sorts such ids
     against the graph it lands; an old show's `ghost.<n>.*` ones the registry
     lacks are held back (`Install._held_back`)."""
     parts = pid.split(".")
@@ -935,13 +956,19 @@ class Registry:
     # this deck's dial readings, {"L": "petal", "R": "blend"} (`declare_dial`); None: a
     # registry with no dial
     dial_modes: dict[str, str] | None = None
+    # each delay's rate, `ViewState.delay`'s dict (`build_registry`)
+    delay_state: dict[str, Any]
+    # each backdrop past the first's alpha, `ViewState.backdrops`'s dict
+    backdrop_state: dict[str, Any]
+    # each scene past the first's eye, `ViewState.eyes`'s dict
+    eye_state: dict[str, Any]
 
     @staticmethod
     def group_word(group: str) -> str:
         """`groupwords.group_word`, for `undo.py`, a leaf that holds a registry."""
         return groupwords.group_word(group)
 
-    # class-level so a registry from before a hot reload has them (plan 28 N0):
+    # class-level so a registry from before a hot reload has them:
     # `serial` moves on every add and remove (the modulation patch's cache
     # key, `Router.modgraph`); `frame` is the frame mark `Router.modulate`
     # opens (`begin_frame`) and `landed` the mark `apply` lands under —
@@ -949,11 +976,14 @@ class Registry:
     serial: int = 0
     frame: int = 0
     landed: int | None = None
-    # plan 44 D3: the meta controller registry this deck's registry follows — None
+    # the meta controller registry this deck's registry follows — None
     # for a registry of its own (a bare one, the tests'; and one from
     # before a hot reload, on the class)
     meta_reg: MetaRegistry | None = None
-    # the base chase (plan 52): held now; this deck's `undo.Undo`
+    # moves when a base, or anything a param here reads, was written: what
+    # `undo.Undo` (a leaf) asks instead of reading every base (writes.py)
+    writes = staticmethod(writes.serial)
+    # the base chase: held now; this deck's `undo.Undo`
     # (`Deck.build`), None: a bare registry has no steps
     chasing: bool = False
     chase_undo: Any = None
@@ -974,7 +1004,7 @@ class Registry:
             self.follow(meta_reg)
 
     def follow(self, meta_reg: MetaRegistry) -> None:
-        """Hold `meta_reg`'s params by reference from now on (plan 44 D3): the
+        """Hold `meta_reg`'s params by reference from now on: the
         ones it has now, added here in its order, and every one it gains or
         loses later — one `Param` object in every deck's registry, so
         `reg["output.dim"]` reads and writes the room's from any deck. A
@@ -991,7 +1021,7 @@ class Registry:
     def real(self, p: Param) -> Param:
         """The param behind an alias — where the base and the modulation
         state live — or `p` itself when it is not one. A meta controller alias
-        (`band.sel.*`) is answered by the meta controller's rules (plan 44 D3)."""
+        (`band.sel.*`) is answered by the meta controller's rules."""
         if not p.alias:
             return p
         if self.real_of is not None:
@@ -1019,7 +1049,7 @@ class Registry:
     def add(self, p: Param) -> Param:
         """Declare `p`. On a deck's registry (one that follows a meta controller) a
         shared meta param (`part_of`) is the meta controller's: added there, and so to
-        every deck that follows it — declared once (plan 44 D3)."""
+        every deck that follows it — declared once."""
         meta_reg = self.meta_reg
         if meta_reg is not None and meta_reg is not self and part_of(p) == "shared_meta":
             return meta_reg.add(p)            # (its one duplicate check, every deck)
@@ -1040,11 +1070,24 @@ class Registry:
     def get(self, pid: str) -> Param | None:
         return self._p.get(pid)
 
+    def missing(self, ids: Iterable[str]) -> list[str]:
+        """Those of `ids` no param here has, in their order."""
+        own = self._p
+        return [pid for pid in ids if pid not in own]
+
     def ids(self) -> list[str]:
         return list(self._p)
 
     def group(self, name: str) -> list[Param]:
-        return [p for p in self if p.group == name]
+        # (a param's group is settled at its declaration: one walk per add or remove)
+        at = (self.serial, len(self._p))
+        kept = self.__dict__.get("_groups_kept")
+        if kept is None or kept[0] != at:
+            by: dict[str | None, list[Param]] = {}
+            for p in self:
+                by.setdefault(p.group, []).append(p)
+            kept = self.__dict__["_groups_kept"] = (at, by)
+        return list(kept[1].get(name, ()))
 
     def remove(self, pid: str) -> Param | None:
         """Drop a param (a band that was deleted). Bindings to it go dormant —
@@ -1074,11 +1117,11 @@ class Registry:
     # ---- frame ----
 
     def begin_frame(self) -> int:
-        """A new frame mark (plan 28 N0): `Router.modulate` lands the params
+        """A new frame mark: `Router.modulate` lands the params
         its pass reads under it, and the next `apply` skips those. Returns
         the mark.
 
-        A deck's registry (plan 44 D3, review of #351) takes its mark from
+        A deck's registry takes its mark from
         its session: the first deck to begin a frame moves the meta controller's
         frame on, every other deck adopts it, so every deck's pass in one
         frame lands the shared shared meta params under **one** mark — a
@@ -1114,12 +1157,12 @@ class Registry:
         """Once per frame, after every source has called modulate(): base +
         offsets onto every modulated param, in registry order — but for
         those `Router.modulate` already landed under this frame's mark
-        (plan 28 N0: a param the pass reads lands before its reader), which
+        (a param the pass reads lands before its reader), which
         `Param.apply` skips. Closes the mark: an `apply` with no pass
         before it lands everything, as before.
 
         A shared meta param is one `Param` in every deck, and no route moves
-        one (row 775), so it has no offset for any deck to land, and
+        one, so it has no offset for any deck to land, and
         `app.frame` running the lead first is what has another deck read this
         frame's meta controller values."""
         # over a copy: a modulated trigger may add or remove params
@@ -1136,7 +1179,7 @@ class Registry:
                 bad.append(p.id)
         self.nonfinite = bad
 
-    # ---- the base chase (plan 52): the verb, a deck operation ----
+    # ---- the base chase: the verb, a deck operation ----
 
     def base_chase(self, on: bool, *, steps=None) -> bool:
         """Hold or let go of the verb on this deck: while on, every param it
@@ -1173,26 +1216,34 @@ class Registry:
         """{id: base value} for every persistent param, the macros
         included, or only one group, one id set, or one part of the split
         (``part="patch"`` / ``"shared_meta"``, PARTS). The filters
-        combine: each one given must hold. A part is `part_of`'s (plan 44
-        D3: `ghost.mirror` is the meta controller's though its group is not)."""
+        combine: each one given must hold. A part is `part_of`'s (`ghost.mirror` is the meta controller's though its group is not)."""
         out: dict[str, Any] = {}
         if part is not None and part not in PARTS:
             raise KeyError(part)
-        for p in self._p.values():
+        for p in (self._p.values() if part is None else self._part_params(part)):
             if not p.persist:
                 continue
             if group is not None and not in_group(p, group):
                 continue
             if ids is not None and p.id not in ids:
                 continue
-            if part is not None and part_of(p) != part:
-                continue
             v = p.base
             out[p.id] = list(v) if isinstance(v, list) else v
         return out
 
+    def _part_params(self, part: str) -> list[Param]:
+        """The params of one part, in order: a param's part is settled at its
+        declaration, so worked out again only when one is added or removed
+        (`serial`; the panel asks for the shared meta ones every frame)."""
+        kept = self.__dict__.setdefault("_parts_kept", {})
+        got = kept.get(part)
+        if got is None or got[0] != (self.serial, len(self._p)):
+            got = kept[part] = ((self.serial, len(self._p)),
+                                [p for p in self._p.values() if part_of(p) == part])
+        return got[1]
+
     def forget_commits(self, ids: Iterable[str]) -> None:
-        """The base chase's ledger empties on these params (plan 52): whatever
+        """The base chase's ledger empties on these params: whatever
         their bases hold now, no commit of the verb's is in them."""
         for pid in ids:
             p = self._p.get(pid)
@@ -1215,11 +1266,12 @@ class Registry:
             if p.kind is not Kind.TRIGGER and p.get() != q.get():
                 p.put(q.get())                 # what it shows, as `_last` says it does
             p._base, p._last, p._disc, p._armed = q._base, q._last, q._disc, q._armed
+        writes.mark()
 
     def restore(self, values: dict[str, Any], *, trims: dict[str, float] | None = None
                 ) -> list[str]:
         """Set every param named; returns the ids this registry doesn't have.
-        The base chase's ledger goes with the base it describes (plan 52): a
+        The base chase's ledger goes with the base it describes: a
         continuous param's trim is what `trims` (an undo's state) says that
         base held, and none when there is no such state (a load: a look's
         values hold no commit, so a route on them rides in full)."""
@@ -1267,7 +1319,7 @@ class Registry:
         the choices are. Stored as `Param.has`. `held`, likewise, is what a
         `set` button held midi.HOLD_S does with its choice (`Param.held`),
         and `save_into` what its tap does while the desk's SAVE is held
-        (`Param.save_into`, plan 24 C1)."""
+        (`Param.save_into`)."""
         return self.add(Param(pid, label, Kind.ENUM, get, set, group=group, tip=tip,
                               choices=choices, persist=persist, modulatable=modulatable,
                               alias=alias, has=has, held=held, save_into=save_into))
@@ -1293,9 +1345,9 @@ class Registry:
                               persist=persist))
 
 
-# the sticks' dial readings (plan 28, rows 729-730). Restated from `gamepad`
+# the sticks' dial readings. Restated from `gamepad`
 # (`DIAL_MODES`, `DIAL_DEFAULT`): the import wall forces it, `params` being both layers'
-# and `gamepad` the meta controller's, and it imports glfw. tests/test_dial.py holds them equal
+# and `gamepad` the meta controller's, and it imports glfw
 DIAL_READINGS = ("petal", "blend")
 DIAL_SIDES = (("L", "left", "petal"), ("R", "right", "blend"))   # stick, its id's word, default
 
@@ -1339,7 +1391,7 @@ def declare_dial(r: Registry) -> None:
 
 
 class MetaRegistry(Registry):
-    """The meta controller's params, one set for every deck (plan 44 D3): the meta controller
+    """The meta controller's params, one set for every deck: the meta controller
     groups (`SHARED_META_GROUPS`, `SHARED_META_KEYS`) and the params of no part
     that only the meta controller declares (`app.restart`, the undo keys). Built by
     `build_meta`; each deck's `Registry` follows it (`Registry.follow`)
@@ -1374,8 +1426,8 @@ class MetaRegistry(Registry):
 
     @property
     def on_air_reg(self) -> Registry | None:
-        """The deck whose `apply` lands the meta controller's params, once a frame
-        (review of #351, round 2): **named** — the deck on air, which
+        """The deck whose `apply` lands the meta controller's params, once a frame:
+        **named** — the deck on air, which
         `Deck.build(on_air=True)` (the host's one deck today) sets — held
         weakly; until one is named, the first deck that follows. A registry
         that follows and is not the lead (a stale deck a closure still
@@ -1392,8 +1444,7 @@ class MetaRegistry(Registry):
         self.__dict__["_lead"] = weakref.ref(deck) if deck is not None else None
 
     def apply(self) -> None:
-        """The meta controller's params landed from the meta controller itself (review of
-        #351, round 2): under the frame's shared mark when a deck began one
+        """The meta controller's params landed from the meta controller itself: under the frame's shared mark when a deck began one
         (`Registry.begin_frame` sets `landed`), so in the same frame as the
         lead's apply — before or after it — each param lands once; with no
         frame begun (no deck, a test) every one lands, as `Registry.apply`
@@ -1428,13 +1479,11 @@ class MetaRegistry(Registry):
 
 # ---------------------------------------------------------------- builder
 
-# plan 26 A2: camera.pan is in world units (the shape's unit circumradius),
-# no longer logical px. A document saved since says so with this key (the
-# schema stays preset/2: `load_doc` ignores keys it does not know, so an
-# older build still loads the file — reading its pan as px); one without
-# it is a preset/2 file from before, its pan read in px and converted
+# camera.pan is in world units (the shape's unit circumradius), not logical
+# px; every save says so under this key (tools/migration converts a file
+# from before, which stored px)
 UNITS_KEY = "units"
-# wave 0 T1: a route's depth onto an effect's `speed` or an `amount` param
+# A route's depth onto an effect's `speed` or an `amount` param
 # is measured along the param's taper (`fx.retaper_of`), where a document
 # from before measured it along the linear range; `retaper_depths` reads
 # the old file as it was, and this key says a document is already so
@@ -1443,38 +1492,7 @@ UNITS = {"camera.pan": "world", DEPTH_UNIT: DEPTH_TAPER}
 PAN_IDS = ("camera.pan.x", "camera.pan.y")
 
 
-def pan_world(doc: dict) -> tuple[dict, bool]:
-    """A loadable patch document — a whole loadable patch (`preset.load_doc`) or a camera
-    module preset (`Library._apply_doc`, `Library.defaults`) — with its
-    camera.pan in world units (plan 26 A2):
-    a file without the `units` key stored logical px, which become world
-    units through the default eye on the 1080p screen
-    (`geometry.pan_px_to_world`), so the shape sits where it did there.
-    Only its values are converted: a route's or a desk row's depth and a
-    macro base subscriber's from / to are fractions of the param's range
-    (`Sub.at` lands a norm), and `params.PAN_RANGE` was chosen so that
-    range reaches as far on that screen as the old ±4000 px did (±12 units,
-    ±3888 px). Returns (a copy, whether anything changed); the document
-    itself when it is already in world units or names no pan value."""
-    units = doc.get(UNITS_KEY)
-    # a hand-edited non-object `units` is no marker: the pan is read in px
-    if isinstance(units, dict) and units.get("camera.pan") == "world":
-        return doc, False
-    values = doc.get("values")
-    if not isinstance(values, dict) or not any(k in values for k in PAN_IDS):
-        return doc, False
-    out = copy.deepcopy(doc)
-    changed = False
-    for pid in PAN_IDS:
-        v = out["values"].get(pid)
-        if isinstance(v, (int, float)) and not isinstance(v, bool):
-            new = pan_px_to_world(v)
-            changed |= new != v
-            out["values"][pid] = new
-    return out, changed
-
-
-# ---- wave 0 T1: a depth onto a retapered effect param, read as it was ----
+# ---- a depth onto a retapered effect param, read as it was ----
 #
 # A route's depth is in the target's normalised units; the effects' `speed`
 # and `amount` params were linear and are now on tapers (fx.T_SPEED,
@@ -1503,9 +1521,11 @@ def fx_files(source=None) -> dict:
     if files is None:
         files = getattr(getattr(source, "fx_state", None), "files", None)
     if files is not None:
-        return files
+        # and the retired files', which an old file still names
+        # until the ladder's last step rewrites it
+        return {**fx.retired_specs(), **files}
     if _FALLBACK_FILES is None:
-        _FALLBACK_FILES = FxState().files
+        _FALLBACK_FILES = {**fx.retired_specs(), **FxState().files}
     return _FALLBACK_FILES
 
 
@@ -1623,17 +1643,16 @@ def retaper_depths(doc: dict, files: dict) -> tuple[dict, list[str]]:
     return out, moved
 
 
-def _attr(obj, name):
-    return (lambda: getattr(obj, name)), (lambda v: setattr(obj, name, v))
+_attr = writes.cell
 
 
 def _item(get_list, i):
     return (lambda: get_list()[i]), (lambda v: get_list().__setitem__(i, v))
 
 
-# ---- plan 33 S: the switches' picks ----
+# ---- the switches' picks ----
 SWITCH_GROUP = "switch"
-# off, then the eight inputs (R11: choice k is the input `in<k>`)
+# off, then the eight inputs (choice k is the input `in<k>`)
 SWITCH_CHOICES = ["off", *(str(i) for i in range(1, 9))]
 _SWITCH_ID = re.compile(r"(switch(?:\.(?:[2-9]|[1-9][0-9]+))?)\.select")
 
@@ -1645,7 +1664,7 @@ def switch_id(name: str) -> str:
 
 def is_switch_id(pid: str) -> bool:
     """Is `pid` a switch's `select` — one that exists only while a loadable patch's
-    graph holds that switch (plan 33 S)? A loadable patch load sorts such ids
+    graph holds that switch? A loadable patch load sorts such ids
     against the graph it lands, as it does an effect instance's."""
     return bool(_SWITCH_ID.fullmatch(pid))
 
@@ -1663,7 +1682,7 @@ def _switch_state(r: Registry) -> dict[str, int]:
 
 
 def declare_switches(r: Registry, names: Iterable[str]) -> list[str]:
-    """The switches' params (plan 33 S), as `FxState.set_instances` and
+    """The switches' params, as `FxState.set_instances` and
     `fx.declare` do the effect instances': `switch[.<n>].select` for each
     switch `names` holds — an enum off / 1–8 (`SWITCH_CHOICES`), off when
     first declared, group `switch` (a patch group: the loadable patch's),
@@ -1693,7 +1712,94 @@ def declare_switches(r: Registry, names: Iterable[str]) -> list[str]:
     return changed
 
 
-# ---- plan 34 Z: the resizes' values ----
+# ---- the delays' rate ----
+DELAY_GROUP = "delay"
+# `depth`: how many of its pictures it keeps for a stack reader
+_DELAY_KEYS = ("every", "frames", "hz", "depth")
+_DELAY_ID = re.compile(r"delay(?:\.(?:[2-9]|[1-9][0-9]+))?\.(every|frames|hz|depth)")
+
+
+def delay_ids(name: str) -> list[str]:
+    """Delay node `name`'s params (`delay.2` → `delay.2.every` …), in order."""
+    return [f"{name}.{k}" for k in _DELAY_KEYS]
+
+
+def is_delay_id(pid: str) -> bool:
+    """Is `pid` one of a delay's values — one that exists only while a
+    loadable patch's graph holds that delay? A load sorts such ids against
+    the graph it lands, as it does a resize's."""
+    return bool(_DELAY_ID.fullmatch(pid))
+
+
+def _delay_state(r: Registry) -> dict[str, DelayState]:
+    """The states the delay params write, delay name → `DelayState`: the
+    view state's (`ViewState.delay`), kept by `build_registry` as
+    `r.delay_state`; a dict of the registry's own for one built without a view."""
+    state = getattr(r, "delay_state", None)
+    if not isinstance(state, dict):
+        state = r.delay_state = {}
+    return state
+
+
+_DELAY_TIPS = {
+    "every": "How often {name} takes its picture: every so many frames, so many times a "
+             "second (Hz), or on the tempo — a sixteenth, an eighth, a quarter, a half, "
+             "a bar, two bars, four bars. Between two it holds the last one.",
+    "frames": "The frames between two pictures {name} takes, when it counts frames: 1 is "
+              "every frame (last frame's picture), 3 every third, 5 every fifth — a "
+              "coarser, more diffused look-back.",
+    "hz": "The pictures a second {name} takes, when it runs in Hz, whatever the frame rate.",
+    "depth": "How many of the pictures {name} takes it keeps, newest first, for what reads "
+             "its stack — an echo (Read) or a trail (Trail). 1 is the one it shows. With "
+             "its rate, how far back they reach.",
+}
+
+
+def declare_delays(r: Registry, names: Iterable[str]) -> list[str]:
+    """The delays' params, as `declare_resizes` does the resizes':
+    for each delay `names` holds, `every` (an enum over `DELAY_EVERY`),
+    `frames` (1–`DELAY_FRAMES_MAX`), `hz` and `depth` — group `delay` (a patch group:
+    the loadable patch's), over a `DelayState` made when first declared and
+    kept while the name stays; those of every delay no longer named dropped,
+    with their states. Returns the ids that appeared or went."""
+    state = _delay_state(r)
+    want = {n: delay_ids(n) for n in names}
+    keep = {pid for ids in want.values() for pid in ids}
+    changed: list[str] = []
+    for p in [p for p in r if p.group == DELAY_GROUP and p.id not in keep]:
+        r.remove(p.id)
+        changed.append(p.id)
+    for name in [n for n in state if n not in want]:
+        del state[name]
+    for name, ids in want.items():
+        st = state.get(name)
+        if st is None:
+            st = state[name] = DelayState()
+        for pid, key in zip(ids, _DELAY_KEYS, strict=True):
+            if pid in r:
+                continue
+            label = f"{name} {key}"
+            tip = _DELAY_TIPS[key].format(name=name)
+            got = _attr(st, key)
+            if key == "every":
+                r.enum(pid, label, *got, list(DELAY_EVERY), group=DELAY_GROUP, tip=tip)
+            elif key == "frames":
+                r.continuous(pid, label, *got, lo=1, hi=DELAY_FRAMES_MAX, integer=True,
+                             fmt=lambda v: f"{int(v)}", group=DELAY_GROUP, tip=tip)
+            elif key == "depth":
+                # modulatable: a stack only grows (`DelayStack.ensure`),
+                # so a depth driven down keeps what it holds
+                r.continuous(pid, label, *got, lo=DELAY_DEPTH[0], hi=DELAY_DEPTH[1],
+                             integer=True, fmt=lambda v: f"{int(v)}", group=DELAY_GROUP,
+                             tip=tip)
+            else:
+                r.continuous(pid, label, *got, lo=DELAY_HZ[0], hi=DELAY_HZ[1],
+                             fmt=lambda v: f"{v:.1f} Hz", group=DELAY_GROUP, tip=tip)
+            changed.append(pid)
+    return changed
+
+
+# ---- the resizes' values ----
 RESIZE_GROUP = "resize"
 _RESIZE_KEYS = ("size", "aspect", "fit", "filter", "crop_x", "crop_y", "crop_w", "crop_h")
 _RESIZE_ID = re.compile(r"resize(?:\.(?:[2-9]|[1-9][0-9]+))?\.(size|aspect|fit|filter|crop_x"
@@ -1707,7 +1813,7 @@ def resize_ids(name: str) -> list[str]:
 
 def is_resize_id(pid: str) -> bool:
     """Is `pid` one of a resize's values — one that exists only while a
-    loadable patch's graph holds that resize (plan 34 Z)? A loadable patch load sorts such
+    loadable patch's graph holds that resize? A loadable patch load sorts such
     ids against the graph it lands, as it does a switch's `select`."""
     return bool(_RESIZE_ID.fullmatch(pid))
 
@@ -1739,7 +1845,7 @@ _RESIZE_TIPS = {
 
 
 def declare_resizes(r: Registry, names: Iterable[str]) -> list[str]:
-    """The resizes' params (plan 34 Z), as `declare_switches` does the
+    """The resizes' params, as `declare_switches` does the
     switches': for each resize `names` holds, `size` (an enum over
     `RESIZE_SIDES`), `aspect`, `fit` and `filter` (enums), and the crop
     (`crop_x`, `crop_y` 0–1; `crop_w`, `crop_h` 0.01–1) — group `resize`
@@ -1780,10 +1886,315 @@ def declare_resizes(r: Registry, names: Iterable[str]) -> list[str]:
     return changed
 
 
-# ---- plan 39 T2: the mattes' values ----
+# ---- the shape's pose and copies, as helpers a point cloud's share ----
+INSTANCES_TIP = ("Synchronized copies, laid out as Layout says — one at a time to 64, "
+                 "then faster to 4096. Scroll to zoom out over the field, right-drag "
+                 "to pan; Fit frames it to the screen instead. 0 draws nothing: the "
+                 "ground, the echoes and the effects carry on.")
+
+
+def _turn_params(r: Registry, obj, pid: Callable[[str], str], label: Callable[[str], str],
+                 g: str, pan_tip: str) -> None:
+    """An object's turn and place in the world — `yaw`, `pitch` (the shape's
+    turntable, `geometry._camera`) and `pan.x`, `pan.y` (world units, y down)
+    — over `obj`'s `yaw`, `pitch` and `pan`: the shape's `camera.*` and a
+    point cloud's, one set of ranges and words."""
+    r.continuous(pid("yaw"), label("Yaw"), *_attr(obj, "yaw"), lo=-math.pi, hi=math.pi,
+                 wrap=True, fmt=lambda v: f"{math.degrees(v):.0f}°", group=g)
+    # pitch wraps like yaw: the camera is a turn of the points,
+    # with no up vector to flip, so tumbling over the top is just more turn
+    r.continuous(pid("pitch"), label("Pitch"), *_attr(obj, "pitch"), lo=-math.pi, hi=math.pi,
+                 wrap=True, fmt=lambda v: f"{math.degrees(v):.0f}°", group=g)
+    for i, axis in enumerate("xy"):
+        r.continuous(pid(f"pan.{axis}"), label(f"Pan {axis.upper()}"),
+                     *_item(lambda: obj.pan, i), lo=-PAN_RANGE, hi=PAN_RANGE,
+                     fmt=lambda v: f"{v:+.2f}", group=g, tip=pan_tip)
+
+
+def _copy_params(r: Registry, obj, pid: Callable[[str], str], label: Callable[[str], str],
+                 g: str, instances_tip: str) -> None:
+    """An object's copies — `instances` and the lattice's `inst_*` — over
+    `obj`'s fields of those names (what `field.field` reads): the shape's
+    `view.*` and a point cloud's, one set of ranges and words."""
+    r.continuous(pid("instances"), label("Instances"), *_attr(obj, "instances"),
+                 taper=tapers.T_INSTANCES, lo=0, hi=tapers.T_INSTANCES.map(
+                     tapers.T_INSTANCES.steps), integer=True,
+                 fmt=lambda v: f"{int(v)} instance(s)" if int(v) > 0 else "0 · nothing drawn",
+                 group=g, tip=instances_tip)
+    r.enum(pid("inst_layout"), label("Layout"), *_attr(obj, "inst_layout"), INST_LAYOUT,
+           group=g, tip="How the copies are laid out. Flat: a square grid, a honeycomb "
+                        "growing from the centre, or one ring. 3D lattices, turned by the "
+                        "camera's yaw and pitch: cubic, body-centred cubic, face-centred "
+                        "cubic, hexagonal close-packed, stacked honeycombs (hex prism) "
+                        "and diamond — neighbours one cell apart in each.")
+    r.enum(pid("inst_motion"), label("Field motion"), *_attr(obj, "inst_motion"), INST_MOTION,
+           group=g, tip="Trigonometric motion over the field of copies — each copy's phase "
+                        "comes from its place in the layout, so the field moves as one "
+                        "figure.")
+    r.continuous(pid("inst_amp"), label("Field amp"), *_attr(obj, "inst_amp"), lo=0.0, hi=1.0,
+                 fmt=lambda v: f"amp {v:.2f}", group=g)
+    r.continuous(pid("inst_rate"), label("Field rate"), *_attr(obj, "inst_rate"), lo=0.0,
+                 hi=6.0, fmt=lambda v: f"rate {v:.1f}", group=g)
+    r.toggle(pid("inst_fit"), label("Fit"), *_attr(obj, "inst_fit"), group=g,
+             tip="Fit the field to the screen: every copy whole, none cut by the edge. A "
+                 "grid or honeycomb takes the rows and columns that suit the screen and "
+                 "fills it in even cells; zooming in snaps to whole cells and panning "
+                 "moves a cell at a time. A ring or a lattice is framed whole and centred.")
+    r.continuous(pid("inst_spacing"), label("Spacing"), *_attr(obj, "inst_spacing"),
+                 lo=0.5, hi=4.0, log=True, fmt=lambda v: f"spacing {v:.2f}", group=g,
+                 tip="The room between neighbours, in cells: 1 is shoulder to shoulder; "
+                     "below 1 the copies overlap. With Fit on, more room makes each copy "
+                     "smaller in its cell.")
+    r.continuous(pid("inst_persp"), label("Field depth"), *_attr(obj, "inst_persp"),
+                 lo=0.0, hi=1.0, fmt=lambda v: f"depth {v:.2f}", group=g,
+                 tip="A 3D lattice's own perspective: 0 every copy one size, 1 the "
+                     "nearest copies drawn 2.5× the middle's. Nearer copies draw over "
+                     "farther ones, which fade.")
+
+
+# ---- the point clouds' values ----
+CLOUD_GROUP = "cloud"
+_CLOUD_LOOK = ("size", "scale", "bright", "colors")
+_CLOUD_TURN = ("yaw", "pitch", "pan.x", "pan.y")
+_CLOUD_COPIES = ("instances", "inst_layout", "inst_motion", "inst_amp", "inst_rate",
+                 "inst_fit", "inst_spacing", "inst_persp")
+_CLOUD_KEYS = (*_CLOUD_LOOK, *_CLOUD_TURN, *_CLOUD_COPIES)
+_CLOUD_ID = re.compile(r"cloud(?:\.(?:[2-9]|[1-9][0-9]+))?\.("
+                       + "|".join(re.escape(k) for k in _CLOUD_KEYS) + ")")
+CLOUD_INSTANCES_TIP = ("Copies of the cloud, laid out as Layout says, as the shape's are — "
+                       "one at a time to 64, then faster to 4096; Fit frames them to the "
+                       "screen. 0 draws nothing.")
+
+
+def cloud_ids(name: str) -> list[str]:
+    """Point-cloud node `name`'s params (`cloud.2` → `cloud.2.size` …), in order."""
+    return [f"{name}.{k}" for k in _CLOUD_KEYS]
+
+
+def is_cloud_id(pid: str) -> bool:
+    """Is `pid` one of a point cloud's values — one that exists only while a
+    loadable patch's graph holds that cloud? A load sorts such ids
+    against the graph it lands, as it does a matte's."""
+    return bool(_CLOUD_ID.fullmatch(pid))
+
+
+def _cloud_state(r: Registry) -> dict[str, CloudState]:
+    """The states the cloud params write, cloud name → `CloudState`: the view
+    state's (`ViewState.clouds`, read once a frame by the renderer), kept by
+    `build_registry` as `r.cloud_state`; a dict of the registry's own for one
+    built without a view (as `_matte_state`)."""
+    state = getattr(r, "cloud_state", None)
+    if not isinstance(state, dict):
+        state = r.cloud_state = {}
+    return state
+
+
+# ---- a backdrop past the first's alpha ----
+# the first's is `backdrop.alpha` (`ViewState.backdrop_alpha`, declared with the
+# view); `backdrop.<n>.alpha` (n ≥ 2) is declared from the loadable patch's graph
+_BACKDROP_ID = re.compile(r"backdrop\.(?:[2-9]|[1-9][0-9]+)\.alpha")
+
+
+def is_backdrop_id(pid: str) -> bool:
+    """Is `pid` a backdrop past the first's alpha — one that exists only while a
+    loadable patch's graph holds that backdrop? A loadable patch load
+    sorts such ids against the graph it lands, as it does a matte's."""
+    return bool(_BACKDROP_ID.fullmatch(pid))
+
+
+def _backdrop_state(r: Registry) -> dict[str, BackdropState]:
+    """The states the backdrop params past the first write, name →
+    `BackdropState`: the view state's (`ViewState.backdrops`), kept by
+    `build_registry` as `r.backdrop_state`; the registry's own without a view."""
+    state = getattr(r, "backdrop_state", None)
+    if not isinstance(state, dict):
+        state = r.backdrop_state = {}
+    return state
+
+
+def declare_backdrops(r: Registry, names: Iterable[str]) -> list[str]:
+    """The backdrops' alphas past the first, as `declare_mattes`
+    does the mattes': for each backdrop `names` holds but the first (whose
+    `backdrop.alpha` is the view's, always there), `<name>.alpha` 0–1 — group
+    `backdrop` (a patch group), modulatable — over a `BackdropState` made when
+    first declared and kept while the name stays; those of every backdrop no
+    longer named dropped, with their states. Returns the ids that appeared or
+    went."""
+    state = _backdrop_state(r)
+    want = [n for n in dict.fromkeys(names) if n != "backdrop"]
+    keep = {f"{n}.alpha" for n in want}
+    changed: list[str] = []
+    for p in [p for p in r if is_backdrop_id(p.id) and p.id not in keep]:
+        r.remove(p.id)
+        changed.append(p.id)
+    for name in [n for n in state if n not in want]:
+        del state[name]
+    for name in want:
+        st = state.get(name)
+        if st is None:
+            st = state[name] = BackdropState()
+        pid = f"{name}.alpha"
+        if pid in r:
+            continue
+        title = name.replace(".", " ").capitalize()
+        word = title.lower()
+        r.continuous(pid, f"{title} alpha", *_attr(st, "alpha"), lo=0.0, hi=1.0,
+                     fmt=lambda v, t=word: f"{t} {v:.2f}", group="backdrop",
+                     tip=f"How opaque the picture under {name}'s scene lies: 0 none, 1 all.")
+        changed.append(pid)
+    return changed
+
+
+# ---- the eyes — each scene a camera onto the one world ----
+# the first scene's is `eye.fov`, `eye.distance` (the view's, declared with the
+# view; no orbit, so no saved show moves);
+# `eye.<n>.*` (n ≥ 2), scene `scene.<n>`'s, is declared from the loadable patch's graph
+EYE_KEYS = ("fov", "distance", "yaw", "pitch")
+_EYE_ID = re.compile(r"eye\.(?:[2-9]|[1-9][0-9]+)\.(?:fov|distance|yaw|pitch)")
+# the eye's pitch stops short of straight up or down: it orbits with y up
+EYE_PITCH_MOST = 1.55
+
+
+def _eye_params(r: Registry, st, pre: str, title: str, orbit: bool = True) -> None:
+    """An eye's params over `st`'s `eye_fov`, `eye_distance` and, with `orbit`,
+    `eye_yaw`, `eye_pitch` (a `ViewState`, the first scene's — no orbit —, or
+    an `EyeState`): group `eye` (the loadable patch's), modulatable. `eye.fov`
+    and `eye.distance` keep the first scene's ids and ranges."""
+    g = "eye"
+    r.continuous(f"{pre}.fov", f"{title} field of view", *_attr(st, "eye_fov"),
+                 lo=EYE_FOV_RANGE[0], hi=EYE_FOV_RANGE[1],
+                 fmt=lambda v: f"{v:.1f}°", group=g,
+                 tip="How wide the eye sees, across the shorter side of the picture. "
+                     f"Wider shows more of the world, smaller; {EYE_FOV:.1f}° is the "
+                     "view the shape was always drawn in. The patch's: a lane on it "
+                     "breathes the framing.")
+    r.continuous(f"{pre}.distance", f"{title} distance", *_attr(st, "eye_distance"),
+                 lo=EYE_DISTANCE_RANGE[0], hi=EYE_DISTANCE_RANGE[1], log=True,
+                 fmt=lambda v: f"{v:.2f}", group=g,
+                 tip="How far the eye stands from the centre of the world, in shape "
+                     "radii. Nearer: a stronger perspective and a bigger shape. "
+                     f"{EYE_DISTANCE:.2f} is the view the shape was always drawn in.")
+    if not orbit:
+        return
+    r.continuous(f"{pre}.yaw", f"{title} yaw", *_attr(st, "eye_yaw"), lo=-math.pi, hi=math.pi,
+                 wrap=True, fmt=lambda v: f"{math.degrees(v):.0f}°", group=g,
+                 tip="Where the eye stands round the world, still looking at its centre: "
+                     "0° in front, as it always stood. Turns the camera, not the shape "
+                     "(the shape's own yaw is camera.yaw).")
+    r.continuous(f"{pre}.pitch", f"{title} pitch", *_attr(st, "eye_pitch"),
+                 lo=-EYE_PITCH_MOST, hi=EYE_PITCH_MOST,
+                 fmt=lambda v: f"{math.degrees(v):.0f}°", group=g,
+                 tip="How high the eye stands over the world's centre, looking at it: "
+                     "0° level, as it always stood; up to just short of straight down.")
+
+
+def is_eye_id(pid: str) -> bool:
+    """Is `pid` a scene past the first's eye (`eye.2.fov` …) — one that exists
+    only while a loadable patch's graph holds that scene?
+    A load sorts such ids against the graph it lands, as it does a matte's."""
+    return bool(_EYE_ID.fullmatch(pid))
+
+
+def _eye_state(r: Registry) -> dict[str, EyeState]:
+    """The states the eye params past the first write, scene name → `EyeState`:
+    the view state's (`ViewState.eyes`), kept by `build_registry` as
+    `r.eye_state`; the registry's own without a view."""
+    state = getattr(r, "eye_state", None)
+    if not isinstance(state, dict):
+        state = r.eye_state = {}
+    return state
+
+
+def declare_scenes(r: Registry, names: Iterable[str]) -> list[str]:
+    """The eyes of the scenes past the first, as
+    `declare_backdrops` does the backdrops' alphas: for each scene `names`
+    holds but the first (whose `eye.*` is the view's, always there),
+    `eye.<n>.fov`, `.distance`, `.yaw`, `.pitch` over an `EyeState` made when
+    first declared — the default eye, at the world origin — and kept while the
+    name stays; those of every scene no longer named dropped, with their
+    states. Returns the ids that appeared or went."""
+    state = _eye_state(r)
+    want = [n for n in dict.fromkeys(names) if n != "scene"]
+    keep = {f"{eye_prefix(n)}.{k}" for n in want for k in EYE_KEYS}
+    changed: list[str] = []
+    for p in [p for p in r if is_eye_id(p.id) and p.id not in keep]:
+        r.remove(p.id)
+        changed.append(p.id)
+    for name in [n for n in state if n not in want]:
+        del state[name]
+    for name in want:
+        st = state.get(name)
+        if st is None:
+            st = state[name] = EyeState()
+        pre = eye_prefix(name)
+        if f"{pre}.fov" in r:
+            continue
+        _eye_params(r, st, pre, f"Eye {pre.rpartition('.')[2]}")
+        changed += [f"{pre}.{k}" for k in EYE_KEYS]
+    return changed
+
+
+def declare_clouds(r: Registry, names: Iterable[str]) -> list[str]:
+    """The point clouds' params, as `declare_mattes` does the
+    mattes': for each cloud `names` holds, its look (`size` in px, `scale`
+    — its units in the world's, its pose's scale —, `bright`, `colors`, the
+    first cloud's four ids), its turn and place (`_turn_params`: `yaw`,
+    `pitch`, `pan.x`, `pan.y`) and its copies (`_copy_params`: `instances`,
+    `inst_*`), the shape's own two sets — group `cloud` (a patch group: the
+    loadable patch's) — over a `CloudState` made when first declared and kept
+    while the name stays; those of every cloud no longer named dropped, with
+    their states. The first cloud keeps `cloud.size` … (`instance_id`).
+    Returns the ids that appeared or went."""
+    state = _cloud_state(r)
+    want = {n: cloud_ids(n) for n in names}
+    keep = {pid for ids in want.values() for pid in ids}
+    changed: list[str] = []
+    for p in [p for p in r if p.group == CLOUD_GROUP and p.id not in keep]:
+        r.remove(p.id)
+        changed.append(p.id)
+    for name in [n for n in state if n not in want]:
+        del state[name]
+    g = CLOUD_GROUP
+    for name, ids in want.items():
+        st = state.get(name)
+        # (made only when missing — a live state is kept across a hot
+        # reload of `view`, its params bound to it: `declare_mattes`')
+        if st is None:
+            st = state[name] = CloudState()
+        if all(pid in r for pid in ids):
+            continue
+        for pid in ids:          # (a part declared before: declared again, whole)
+            if pid in r:
+                r.remove(pid)
+        title = name.replace(".", " ").capitalize()
+        r.continuous(f"{name}.size", f"{title} point size", *_attr(st, "size"),
+                     lo=0.5, hi=12.0, fmt=lambda v: f"{v:.1f} px", group=g,
+                     tip="Each point's radius on screen, in pixels, whatever its depth.")
+        r.continuous(f"{name}.scale", f"{title} scale", *_attr(st, "scale"),
+                     lo=0.01, hi=10.0, log=True, fmt=lambda v: f"{v:.2f}×", group=g,
+                     tip="The cloud's size in the world: its own units in the world's "
+                         "(the shape's radius is 1), as the shape's zoom.")
+        r.continuous(f"{name}.bright", f"{title} brightness", *_attr(st, "bright"),
+                     lo=0.0, hi=2.0, fmt=lambda v: f"{v:.2f}", group=g,
+                     tip="The points' colour × this; 0 draws them black (they still hide "
+                         "what is behind them).")
+        r.toggle(f"{name}.colors", f"{title} colours", *_attr(st, "colors"), group=g,
+                 modulatable=False,
+                 tip="The cloud's own colours, when its source has them; off, every point "
+                     "is white.")
+        _turn_params(r, st, lambda k, n=name: f"{n}.{k}", lambda w, t=title: f"{t} {w.lower()}",
+                     g, "Where the cloud sits in the world, in shape radii: x right, y down.")
+        _copy_params(r, st, lambda k, n=name: f"{n}.{k}", lambda w, t=title: f"{t} {w.lower()}",
+                     g, CLOUD_INSTANCES_TIP)
+        changed += ids
+    return changed
+
+
+# ---- the mattes' values ----
 MATTE_GROUP = "matte"
 # `matte[.n].from` is the param; its state's field is `source` (`from` is a keyword)
-_MATTE_KEYS = ("from", "key", "soft", "invert", "feather", "hue", "sat")
+# `ramp` is the key's
+_MATTE_KEYS = ("from", "key", "soft", "invert", "feather", "hue", "sat", "ramp")
 _MATTE_ATTR = {"from": "source"}
 _MATTE_ID = re.compile(r"matte(?:\.(?:[2-9]|[1-9][0-9]+))?\.(" + "|".join(_MATTE_KEYS) + ")")
 
@@ -1795,7 +2206,7 @@ def matte_ids(name: str) -> list[str]:
 
 def is_matte_id(pid: str) -> bool:
     """Is `pid` one of a matte's values — one that exists only while a
-    loadable patch's graph holds that matte (plan 39 T2)? A loadable patch load sorts such
+    loadable patch's graph holds that matte? A loadable patch load sorts such
     ids against the graph it lands, as it does a resize's."""
     return bool(_MATTE_ID.fullmatch(pid))
 
@@ -1813,7 +2224,8 @@ def _matte_state(r: Registry) -> dict[str, MatteState]:
 
 _MATTE_TIPS = {
     "from": "What makes a pixel of {name}'s picture pass: its brightness (luma), its "
-            "own coverage (alpha), or how near its colour is to {name}'s hue (chroma).",
+            "own coverage (alpha), how near its colour is to {name}'s hue (chroma), or "
+            "its brightest channel (peak, as a key measures).",
     "key": "Where a pixel of {name}'s picture starts to pass, 0–1: at or past it, it "
            "passes.",
     "soft": "The width of {name}'s edge either side of the key: 0 is hard, pass or not.",
@@ -1822,11 +2234,13 @@ _MATTE_TIPS = {
     "hue": "The colour {name} keys on in chroma, round the wheel (0 red, 0.33 green, "
            "0.67 blue).",
     "sat": "How saturated the colour {name} keys on in chroma is: 0 keys the greys.",
+    "ramp": "How {name}'s soft edge runs from not passing to passing: smooth (a gentle "
+            "S), or linear (a straight line — brightness as coverage, as a key's).",
 }
 
 
 def declare_mattes(r: Registry, names: Iterable[str]) -> list[str]:
-    """The mattes' params (plan 39 T2), as `declare_resizes` does the
+    """The mattes' params, as `declare_resizes` does the
     resizes': for each matte `names` holds, `from` (an enum over
     `MATTE_FROM`), `key` 0–1, `soft` 0–0.5, `invert`, `feather` 0–32 px and
     the chroma key's `hue` and `sat` (0–1) — group `matte` (a performance
@@ -1856,6 +2270,8 @@ def declare_mattes(r: Registry, names: Iterable[str]) -> list[str]:
             got = _attr(st, _MATTE_ATTR.get(key, key))
             if key == "from":
                 r.enum(pid, label, *got, list(MATTE_FROM), group=MATTE_GROUP, tip=tip)
+            elif key == "ramp":
+                r.enum(pid, label, *got, list(KEY_RAMPS), group=MATTE_GROUP, tip=tip)
             elif key == "invert":
                 r.toggle(pid, label, *got, group=MATTE_GROUP, tip=tip)
             else:
@@ -1865,7 +2281,7 @@ def declare_mattes(r: Registry, names: Iterable[str]) -> list[str]:
     return changed
 
 
-# ---- plan 39 T3: the cuts' values ----
+# ---- the cuts' values ----
 CUT_GROUP = "cut"
 _CUT_KEYS = ("invert", "amount")
 _CUT_ID = re.compile(r"cut(?:\.(?:[2-9]|[1-9][0-9]+))?\.(" + "|".join(_CUT_KEYS) + ")")
@@ -1878,7 +2294,7 @@ def cut_ids(name: str) -> list[str]:
 
 def is_cut_id(pid: str) -> bool:
     """Is `pid` one of a cut's values — one that exists only while a
-    loadable patch's graph holds that cut (plan 39 T3)? A loadable patch load sorts such ids
+    loadable patch's graph holds that cut? A loadable patch load sorts such ids
     against the graph it lands, as it does a matte's."""
     return bool(_CUT_ID.fullmatch(pid))
 
@@ -1903,7 +2319,7 @@ _CUT_TIPS = {
 
 
 def declare_cuts(r: Registry, names: Iterable[str]) -> list[str]:
-    """The cuts' params (plan 39 T3), as `declare_mattes` does the mattes':
+    """The cuts' params, as `declare_mattes` does the mattes':
     for each cut `names` holds, `invert` (off) and `amount` 0–1 (1) — group
     `cut` (a patch group: the loadable patch's), both modulatable — over a
     `CutState` made when first declared and kept while the name stays;
@@ -1938,16 +2354,182 @@ def declare_cuts(r: Registry, names: Iterable[str]) -> list[str]:
     return changed
 
 
-# ---- plan 87: black is clear, on any picture node ----
+# ---- the hand masks' values ----
+HANDMASK_GROUP = "handmask"
+_HANDMASK_KEYS = ("eye", "grow", "feather", "invert")
+_HANDMASK_ID = re.compile(r"handmask(?:\.(?:[2-9]|[1-9][0-9]+))?\.("
+                          + "|".join(_HANDMASK_KEYS) + ")")
+
+
+def handmask_ids(name: str) -> list[str]:
+    """Hand mask `name`'s params (`handmask.2` → `handmask.2.eye` …), in order."""
+    return [f"{name}.{k}" for k in _HANDMASK_KEYS]
+
+
+def is_handmask_id(pid: str) -> bool:
+    """Is `pid` one of a hand mask's values — one that exists only while a
+    loadable patch's graph holds that hand mask? A loadable patch load sorts
+    such ids against the graph it lands, as it does a cut's."""
+    return bool(_HANDMASK_ID.fullmatch(pid))
+
+
+def _handmask_state(r: Registry) -> dict[str, HandMaskState]:
+    """The states the hand mask params write, name → `HandMaskState`: the
+    view state's (`ViewState.handmasks`), kept by `build_registry` as
+    `r.handmask_state`; a dict of the registry's own for one built without a
+    view (as `_cut_state`)."""
+    state = getattr(r, "handmask_state", None)
+    if not isinstance(state, dict):
+        state = {}
+        vars(r)["handmask_state"] = state     # (as `_key_state`)
+    return state
+
+
+_HANDMASK_TIPS = {
+    "eye": "Whose camera {name} sees the fingertips through: the hands layer's (where "
+           "hands laid over a picture are drawn) or the scene's (where hands wired into "
+           "the scene are drawn).",
+    "grow": "Pushes {name}'s polygon out by this many pixels, or pulls it in (negative).",
+    "feather": "The width of {name}'s soft edge, in pixels: 0 keeps a crisp edge.",
+    "invert": "{name} passes outside the hands' polygon instead of inside it.",
+}
+
+
+def declare_handmasks(r: Registry, names: Iterable[str]) -> list[str]:
+    """The hand masks' params, as `declare_cuts` does the cuts': for each
+    hand mask `names` holds, `eye` (an enum over `HANDMASK_EYES`), `grow`
+    ±`HANDMASK_GROW` px, `feather` 0–`HANDMASK_FEATHER` px and `invert` —
+    group `handmask` (a patch group: the loadable patch's), modulatable —
+    over a `HandMaskState` made when first declared and kept while the name
+    stays; those of every hand mask no longer named dropped, with their
+    states. Returns the ids that appeared or went."""
+    state = _handmask_state(r)
+    want = {n: handmask_ids(n) for n in names}
+    keep = {pid for ids in want.values() for pid in ids}
+    changed: list[str] = []
+    for p in [p for p in r if p.group == HANDMASK_GROUP and p.id not in keep]:
+        r.remove(p.id)
+        changed.append(p.id)
+    for name in [n for n in state if n not in want]:
+        del state[name]
+    for name, ids in want.items():
+        st = state.get(name)
+        # (made only when missing — a live state is kept across a hot
+        # reload of `view`, its params bound to it: `declare_cuts`')
+        if st is None:
+            st = state[name] = HandMaskState()
+        for pid, key in zip(ids, _HANDMASK_KEYS, strict=True):
+            if pid in r:
+                continue
+            label = f"{name} {key}"
+            tip = _HANDMASK_TIPS[key].format(name=name)
+            got = _attr(st, key)
+            if key == "eye":
+                r.enum(pid, label, *got, list(HANDMASK_EYES), group=HANDMASK_GROUP, tip=tip)
+            elif key == "invert":
+                r.toggle(pid, label, *got, group=HANDMASK_GROUP, tip=tip)
+            elif key == "grow":
+                r.continuous(pid, label, *got, lo=-HANDMASK_GROW, hi=HANDMASK_GROW,
+                             group=HANDMASK_GROUP, tip=tip)
+            else:
+                r.continuous(pid, label, *got, lo=0.0, hi=HANDMASK_FEATHER,
+                             group=HANDMASK_GROUP, tip=tip)
+            changed.append(pid)
+    return changed
+
+
+# ---- the body masks' values ----
+BODYMASK_GROUP = "bodymask"
+_BODYMASK_KEYS = ("quad", "grow", "feather", "invert")
+_BODYMASK_ID = re.compile(r"bodymask(?:\.(?:[2-9]|[1-9][0-9]+))?\.("
+                          + "|".join(_BODYMASK_KEYS) + ")")
+
+
+def bodymask_ids(name: str) -> list[str]:
+    """Body mask `name`'s params (`bodymask.2` → `bodymask.2.quad` …), in order."""
+    return [f"{name}.{k}" for k in _BODYMASK_KEYS]
+
+
+def is_bodymask_id(pid: str) -> bool:
+    """Is `pid` one of a body mask's values — one that exists only while a
+    loadable patch's graph holds that body mask (as `is_handmask_id`)?"""
+    return bool(_BODYMASK_ID.fullmatch(pid))
+
+
+def _bodymask_state(r: Registry) -> dict[str, BodyMaskState]:
+    """The states the body mask params write, name → `BodyMaskState`: the
+    view state's (`ViewState.bodymasks`), kept by `build_registry` as
+    `r.bodymask_state`; a dict of the registry's own for one built without a
+    view (as `_handmask_state`)."""
+    state = getattr(r, "bodymask_state", None)
+    if not isinstance(state, dict):
+        state = {}
+        vars(r)["bodymask_state"] = state
+    return state
+
+
+_BODYMASK_TIPS = {
+    "quad": "Which of the body's joints {name}'s polygon joins: both hands and both feet, "
+            "the shoulders and hips, the hands and shoulders, or the head, hands and feet.",
+    "grow": "Pushes {name}'s polygon out by this many pixels, or pulls it in (negative).",
+    "feather": "The width of {name}'s soft edge, in pixels: 0 keeps a crisp edge.",
+    "invert": "{name} passes outside the body's polygon instead of inside it.",
+}
+
+
+def declare_bodymasks(r: Registry, names: Iterable[str]) -> list[str]:
+    """The body masks' params, as `declare_handmasks` does the hand masks':
+    for each body mask `names` holds, `quad` (an enum over `BODYMASK_QUADS`'
+    names), `grow` ±`BODYMASK_GROW` px, `feather` 0–`BODYMASK_FEATHER` px and
+    `invert` — group `bodymask` (a patch group), modulatable — over a
+    `BodyMaskState` made when first declared and kept while the name stays;
+    those of every body mask no longer named dropped, with their states.
+    Returns the ids that appeared or went."""
+    state = _bodymask_state(r)
+    want = {n: bodymask_ids(n) for n in names}
+    keep = {pid for ids in want.values() for pid in ids}
+    changed: list[str] = []
+    for p in [p for p in r if p.group == BODYMASK_GROUP and p.id not in keep]:
+        r.remove(p.id)
+        changed.append(p.id)
+    for name in [n for n in state if n not in want]:
+        del state[name]
+    for name, ids in want.items():
+        st = state.get(name)
+        if st is None:
+            st = state[name] = BodyMaskState()
+        for pid, key in zip(ids, _BODYMASK_KEYS, strict=True):
+            if pid in r:
+                continue
+            label = f"{name} {key}"
+            tip = _BODYMASK_TIPS[key].format(name=name)
+            got = _attr(st, key)
+            if key == "quad":
+                r.enum(pid, label, *got, [q for q, _ in BODYMASK_QUADS], group=BODYMASK_GROUP,
+                       tip=tip)
+            elif key == "invert":
+                r.toggle(pid, label, *got, group=BODYMASK_GROUP, tip=tip)
+            elif key == "grow":
+                r.continuous(pid, label, *got, lo=-BODYMASK_GROW, hi=BODYMASK_GROW,
+                             group=BODYMASK_GROUP, tip=tip)
+            else:
+                r.continuous(pid, label, *got, lo=0.0, hi=BODYMASK_FEATHER,
+                             group=BODYMASK_GROUP, tip=tip)
+            changed.append(pid)
+    return changed
+
+
+# ---- black is clear, on any picture node ----
 KEY_GROUP = "key"
 KEY_PREFIX = "key."
 KEY_FEATHER = MATTE_FEATHER         # the most px a key's feather blurs by (masks.MAX_FEATHER)
 # `key.<node>.<k>`: the knobs of a node the loadable patch's graph keys
 # (`"keys"`), in the panel's order
-_KEY_KEYS = ("level", "soft", "measure", "feather", "keep", "invert")
+_KEY_KEYS = ("level", "soft", "measure", "feather", "keep", "invert", "ramp")
 _KEY_ID = re.compile(r"key\.(.+)\.(" + "|".join(_KEY_KEYS) + ")")
 _KEY_WORDS = {"level": "clear level", "soft": "clear softness", "measure": "clear measure",
-              "feather": "clear feather", "keep": "keep colour", "invert": "white is clear"}
+              "feather": "clear feather", "keep": "keep colour", "invert": "white is clear",
+              "ramp": "clear ramp"}
 _KEY_TIPS = {
     "level": "Black is clear on {name}: at or below this brightness a pixel is clear.",
     "soft": "How far above the level a pixel of {name} takes to become solid: 0 a hard "
@@ -1961,6 +2543,9 @@ _KEY_TIPS = {
             "(only the alpha comes from the brightness). Off, colour goes with alpha and "
             "the edges dim. Not used with white is clear.",
     "invert": "{name}'s white is clear instead of its black.",
+    "ramp": "How {name} goes from clear to solid between the level and level + softness: "
+            "smooth eases in and out; linear rises straight — at level 0 and softness 1, "
+            "a pixel's brightness is how much it covers (a light laid on, as a glow is).",
 }
 
 
@@ -1971,7 +2556,7 @@ def key_ids(name: str) -> list[str]:
 
 def is_key_id(pid: str) -> bool:
     """Is `pid` a keyed node's knob — one that exists only while a loadable
-    patch's graph keys that node (plan 87)? A load sorts such ids against the
+    patch's graph keys that node? A load sorts such ids against the
     graph it lands, as it does a matte's."""
     return bool(_KEY_ID.fullmatch(pid))
 
@@ -1988,7 +2573,7 @@ def _key_state(r: Registry) -> dict[str, KeyState]:
 
 
 def rename_keys(r: Registry, renames: dict[str, str]) -> None:
-    """Keyed nodes renamed (plan 89: an effect's later slots numbered down
+    """Keyed nodes renamed (an effect's later slots numbered down
     when one comes off): each old name's `KeyState` — its values — moves to
     its new name, and both names' knobs leave the registry, so the next
     `declare_keys` makes the new name's over the state it carries. A name
@@ -2003,7 +2588,7 @@ def rename_keys(r: Registry, renames: dict[str, str]) -> None:
 
 
 def declare_keys(r: Registry, names: Iterable[str]) -> list[str]:
-    """Black is clear's knobs (plan 87), as `declare_mattes` does the
+    """Black is clear's knobs, as `declare_mattes` does the
     mattes': for each node `names` keys, `level` 0–1 (0.02), `soft` 0–1
     (0.1), `measure` (peak, luma), `feather` 0–32 px (0), `keep` (on) and
     `invert` (off) — group `key` (a patch group), modulatable — over a
@@ -2031,6 +2616,8 @@ def declare_keys(r: Registry, names: Iterable[str]) -> list[str]:
             got = _attr(st, key)
             if key == "measure":
                 r.enum(pid, label, *got, list(KEY_MEASURES), group=KEY_GROUP, tip=tip)
+            elif key == "ramp":
+                r.enum(pid, label, *got, list(KEY_RAMPS), group=KEY_GROUP, tip=tip)
             elif key in ("keep", "invert"):
                 r.toggle(pid, label, *got, group=KEY_GROUP, tip=tip)
             elif key == "feather":
@@ -2043,7 +2630,7 @@ def declare_keys(r: Registry, names: Iterable[str]) -> list[str]:
     return changed
 
 
-# ---- plan 39 T4: the segments' values ----
+# ---- the segments' values ----
 SEGMENT_GROUP = "segment"
 _SEGMENT_KEYS = ("mode", "quality", "feather", "smooth", "on", "sense", "learn")
 _SEGMENT_ID = re.compile(r"segment(?:\.(?:[2-9]|[1-9][0-9]+))?\.("
@@ -2057,7 +2644,7 @@ def segment_ids(name: str) -> list[str]:
 
 def is_segment_id(pid: str) -> bool:
     """Is `pid` one of a segment's values — one that exists only while a
-    loadable patch's graph holds that segment (plan 39 T4)? A loadable patch load sorts
+    loadable patch's graph holds that segment? A loadable patch load sorts
     such ids against the graph it lands, as it does a cut's."""
     return bool(_SEGMENT_ID.fullmatch(pid))
 
@@ -2092,7 +2679,7 @@ _SEGMENT_TIPS = {
 
 
 def declare_segments(r: Registry, names: Iterable[str]) -> list[str]:
-    """The segments' params (plan 39 T4), as `declare_cuts` does the cuts':
+    """The segments' params, as `declare_cuts` does the cuts':
     for each segment `names` holds, `mode` (person / motion / subject, not
     modulatable: a model is not started per frame), `quality` (fast /
     balanced / accurate, not modulatable likewise), `feather` 0–32 px,
@@ -2136,125 +2723,7 @@ def declare_segments(r: Registry, names: Iterable[str]) -> list[str]:
     return changed
 
 
-# ---- plan 36 T4: the extra look-backs' values ----
-# `lookback.<n>` (n ≥ 2) has its own ring and trail: `dream.<n>.<key>` for
-# the look-back's own knobs (`lookback`'s are `dream.<key>`, as ever), in
-# the look-back's group, declared while the loadable patch's graph holds the entry
-_LOOKBACK_ID = re.compile(r"dream\.(?:[2-9]|[1-9][0-9]+)\.(" + "|".join(LOOKBACK_KEYS) + ")")
-
-
-def is_lookback_knob(pid: str) -> bool:
-    """Whether `dream.*` param `pid` is a look-back's — its ring and trail,
-    `dream.<key>` or `dream.<n>.<key>` for a key of `LOOKBACK_KEYS` — not the
-    dream node's own (plan 36 T4: `dream.on` gates the dream's alone)."""
-    parts = pid.split(".")
-    return parts[0] == "dream" and len(parts) >= 2 and is_lookback_key(parts[-1])
-
-
-def lookback_ids(name: str) -> list[str]:
-    """Look-back `name`'s own params (`lookback.2` → `dream.2.echo_mix` …),
-    in order; `lookback`'s are the `dream.*` ones."""
-    rest = name.partition(".")[2]
-    return [f"dream.{rest}.{k}" for k in LOOKBACK_KEYS] if rest else [
-        f"dream.{k}" for k in LOOKBACK_KEYS]
-
-
-def is_lookback_id(pid: str) -> bool:
-    """Is `pid` one of an extra look-back's values (`dream.<n>.<key>`, n ≥
-    2) — one that exists only while a loadable patch's graph holds that look-back
-    (plan 36 T4)? A loadable patch load sorts such ids against the graph it lands,
-    as it does a resize's."""
-    return bool(_LOOKBACK_ID.fullmatch(pid))
-
-
-def _lookback_state(r: Registry) -> dict:
-    """The states the extra look-backs' params write, look-back name →
-    `DreamState`: the view state's (`ViewState.lookback`, which the
-    renderer reads once a frame), kept by `build_registry` as
-    `r.lookback_state`; a dict of the registry's own without one."""
-    state = getattr(r, "lookback_state", None)
-    if not isinstance(state, dict):
-        state = r.lookback_state = {}
-    return state
-
-
-def declare_lookbacks(r: Registry, names: Iterable[str]) -> list[str]:
-    """The extra look-backs' params (plan 36 T4), as `declare_resizes` does
-    the resizes': for each `lookback.<n>` (n ≥ 2) `names` holds, its own
-    echo brightness, fade, count, time apart, darken, contrast, shape-hides
-    and detail (`dream.<n>.<key>`, bounds and defaults `dream.<key>`'s),
-    group `dream`, over a `DreamState` made when first declared and kept
-    while the name stays; those of every one no longer named dropped.
-    Returns the ids that appeared or went."""
-    state = _lookback_state(r)
-    want = {n: lookback_ids(n) for n in names if n != "lookback"}
-    keep = {pid for ids in want.values() for pid in ids}
-    changed: list[str] = []
-    for p in [p for p in r if is_lookback_id(p.id) and p.id not in keep]:
-        r.remove(p.id)
-        changed.append(p.id)
-    for name in [n for n in state if n not in want]:
-        del state[name]
-    for name, ids in want.items():
-        st = state.get(name)
-        if st is None:
-            st = state[name] = DreamState()
-        for pid, key in zip(ids, LOOKBACK_KEYS, strict=True):
-            if pid in r:
-                continue
-            base = r.get(f"dream.{key}")
-            label = f"{name} {key.replace('_', ' ')}"
-            tip = (f"{name}'s own: " + base.tip) if base is not None and base.tip else (
-                f"{name}'s {key.replace('_', ' ')}.")
-            if key == "res":
-                r.enum(pid, label, *_attr(st, key), [str(v) for v in RES], group="dream",
-                       modulatable=False, tip=tip)
-            elif key == "echoes":
-                r.continuous(pid, label, *_attr(st, key), lo=0, hi=MAX_ECHOES, integer=True,
-                             group="dream", tip=tip)
-            elif key == "fade":
-                r.continuous(pid, label, *_attr(st, key), lo=FADE_LO, hi=FADE_HI, log=True,
-                             group="dream", tip=tip)
-            elif key == "gap":
-                r.continuous(pid, label, *_attr(st, key), lo=GAP_LO, hi=GAP_HI,
-                             group="dream", modulatable=False, tip=tip)
-            elif key == "contrast":
-                r.continuous(pid, label, *_attr(st, key), lo=0.5, hi=3.0, group="dream",
-                             tip=tip)
-            else:
-                r.continuous(pid, label, *_attr(st, key), lo=0.0, hi=1.0, group="dream",
-                             tip=tip)
-            changed.append(pid)
-    return changed
-
-
-def dream_half_life(k: float) -> int:
-    """`dream.k` as its readout: the processed frames in which a frame's
-    share of the dream buffer halves, ``log ½ / log(1 − k)``, rounded (the
-    buffer is ``D ← D·(1 − k) + frame·k``, dream.py). 23 at the slow end
-    of the knob, 14 at the default, 2 at the fast end; never under 1, and 1
-    for a value that is not a number (a readout must not raise mid-frame)."""
-    k = float(k)
-    if not math.isfinite(k):
-        return 1
-    k = min(max(k, 1e-6), 1.0 - 1e-9)
-    return max(1, round(math.log(0.5) / math.log(1.0 - k)))
-
-
-def dream_speed_text(k: float) -> str:
-    """`dream.k`'s readout. Whole frames from ten up ("≈14 frames"); under
-    ten, one decimal ("1.9 frames"), because whole frames read "≈2 frames"
-    over nearly half the knob's travel at its fast end and an undo label
-    said "≈2 frames → ≈2 frames". The same width either way."""
-    k = float(k)
-    if not math.isfinite(k):
-        return "≈1 frames"
-    k = min(max(k, 1e-6), 1.0 - 1e-9)
-    h = max(1.0, math.log(0.5) / math.log(1.0 - k))
-    return f"{h:.1f} frames" if h < 9.95 else f"≈{round(h)} frames"
-
-
-def build_registry(view, control, audio, bank=None, dream=None, fx=None,
+def build_registry(view, control, audio, bank=None, fx=None,
                    restart=None, ghost=None, media=None, *,
                    meta_reg: MetaRegistry | None = None) -> Registry:
     """Declare every parameter the surface owns.
@@ -2264,10 +2733,9 @@ def build_registry(view, control, audio, bank=None, dream=None, fx=None,
     Its capture side is optional too: with `start_mic` / `stop` and a
     `devices` list (audio.AudioEngine) ``audio.mic`` and ``audio.device`` do
     something; without them they are declared anyway, so a key row (`M`)
-    resolves with or without a panel. `dream` is the renderer's lookback
-    state (lookback.DreamState); a fresh one stands in when there is no
-    renderer, so the group is always declared; `fx` (fx.FxState, the
-    renderer's effects' values) likewise, and `ghost` (ghost.GhostState, the
+    resolves with or without a panel. `fx` (fx.FxState, the renderer's
+    effects' values, the dream's among them, `fx.dream.*`) — a
+    fresh one stands in when there is no renderer — and `ghost` (ghost.GhostState, the
     renderer's ghost hands), and `media` (media.channels.MediaState, the
     eight channels the ``media.*`` params write; kept as ``r.media``, the
     one the loadable patch's bins and the renderer read). `bank` is the open project
@@ -2279,12 +2747,12 @@ def build_registry(view, control, audio, bank=None, dream=None, fx=None,
     """
     if meta_reg is None:
         meta_reg = build_meta(control, audio, restart, media=media)
-    return build_patch(view, bank, dream=dream, fx=fx, ghost=ghost, media=media,
+    return build_patch(view, bank, fx=fx, ghost=ghost, media=media,
                              meta_reg=meta_reg)
 
 
 def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
-    """Declare the meta controller's params once (plan 44 D3): the analyzer's (`master`,
+    """Declare the meta controller's params once: the analyzer's (`master`,
     `scene`, `band` — the bands rebuilt on a layout change, `band.sel.*`
     the selected band's views), the audio transport, `app.restart` and the
     undo keys. What every deck shares by reference (`MetaRegistry`); the
@@ -2327,7 +2795,7 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
               tip="Reloads the selected scene across the whole analyzer. Undoable for 8 s.")
 
     # ---- bands ----
-    # The analyzer has N bands (plan 07), so this block is a function: it
+    # The analyzer has N bands, so this block is a function: it
     # drops every band.* id and declares them again for the current N, and
     # runs whenever the layout changes (a band added, removed or moved, a
     # loadable patch's layout applied) — control.on_layout is that hook.
@@ -2430,8 +2898,8 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
     r.toggle("audio.mic", "Mic", mic_on, set_mic, group=g, persist=False,
              tip="Listen to the selected input device.")
 
-    # plan 45 V3: the third source — the media mixer's sum, the videos' sound.
-    # The mixer is the media sources' (plan 44 D3: shared, one for the room)
+    # The third source: the media mixer's sum, the videos' sound.
+    # The mixer is the media sources' (shared, one for the room)
     def mix_on() -> bool:
         return bool(getattr(audio, "on", False) and getattr(audio, "mode", None) == "mix")
 
@@ -2465,7 +2933,7 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
               restart if restart is not None else (lambda: None), group="ui",
               modulatable=False,
               tip="Restart the process (Cmd+R). Full cold reload; view state is lost.")
-    # undo and redo (undo.py, plan 15 WP1): key rows fire them (⌘Z / Ctrl+Z,
+    # undo and redo (undo.py): key rows fire them (⌘Z / Ctrl+Z,
     # with ⇧ to redo), on the stack `undo.here` names; none installed: nothing
     r.trigger("edit.undo", "Undo", lambda: undo.undo(), group="ui", modulatable=False,
               tip="Take back the last gesture or the last load, learn or delete on the "
@@ -2486,25 +2954,24 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
     return r
 
 
-def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
+def build_patch(view, bank=None, fx=None, ghost=None, media=None, *,
                       meta_reg: MetaRegistry | None = None) -> Registry:
-    """Declare a deck's own params (plan 44 D3): the look's — the view, the
+    """Declare a deck's own params: the look's — the view, the
     media channels' (`media`, the deck's `Channels`), the backdrop, the
     turn, the camera and the eye, the clouds' and the hands' looks, the
-    look-back and the dream, the effects, the macros — and the bank's
+    effects (the dream among them), the macros — and the bank's
     (`bank`, the show's loadable patch slots, which load into this deck), on a
     registry that follows `meta_reg` (the meta controller's params by reference: one
     `Param` in every deck). `meta_reg` None: a fresh one of its own. The
     other arguments are `build_registry`'s."""
     r = Registry(meta_reg=meta_reg if meta_reg is not None else MetaRegistry())
-    dream = dream if dream is not None else DreamState()
     media = media if media is not None else media_channels.MediaState()
     r.media = media
-    # plan 43 C2 (row 573): the view the rotation params write — what a
+    # The view the rotation params write — what a
     # loadable patch's save reads the spin's pose from and its load sets it on
-    # (`ViewState.pose` / `set_pose`; a registry from before is posed by none)
+    # (`ViewState.pose` / `set_pose`; a registry without a view is posed by none)
     r.view = view
-    # plan 33 S: the switches' picks live on the view state the renderer
+    # The switches' picks live on the view state the renderer
     # reads (`ViewState.switch`); their params come with the loadable patch's graph
     picks = getattr(view, "switch", None)
     if not isinstance(picks, dict):
@@ -2514,7 +2981,7 @@ def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
         except AttributeError:            # (a view without the field: the registry's own)
             pass
     r.switch_state = picks
-    # plan 52: the base chase, held. The deck's meta control, so every deck has
+    # The base chase, held. The deck's meta control, so every deck has
     # its own: a pad's BACK (the factory row) or a learned button presses it, and it is `Deck.chase`'s
     # road: `base_chase` with this deck's undo (`chase_undo`)
     r.toggle(CHASE_PARAM, "Base chase", lambda: r.chasing, lambda v: r.base_chase(bool(v)),
@@ -2522,7 +2989,16 @@ def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
              tip="While held, whatever the performers are doing to the look is written "
                  "into its values; let go and the look stays where they left it. One undo "
                  "step per hold.")
-    # plan 34 Z: the resizes' values likewise (`ViewState.resize`)
+    # The delays' rate likewise (`ViewState.delay`)
+    delays = getattr(view, "delay", None)
+    if not isinstance(delays, dict):
+        delays = {}
+        try:
+            view.delay = delays
+        except AttributeError:            # (a view without the field: the registry's own)
+            pass
+    r.delay_state = delays
+    # The resizes' values likewise (`ViewState.resize`)
     sizes = getattr(view, "resize", None)
     if not isinstance(sizes, dict):
         sizes = {}
@@ -2531,7 +3007,7 @@ def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
         except AttributeError:            # (a view without the field: the registry's own)
             pass
     r.resize_state = sizes
-    # plan 39 T2: the mattes' values likewise (`ViewState.mattes`)
+    # The mattes' values likewise (`ViewState.mattes`)
     mattes = getattr(view, "mattes", None)
     if not isinstance(mattes, dict):
         mattes = {}
@@ -2540,7 +3016,7 @@ def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
         except AttributeError:            # (a view without the field: the registry's own)
             pass
     r.matte_state = mattes
-    # plan 87: the keyed nodes' black is clear likewise (`ViewState.keys`)
+    # The keyed nodes' black is clear likewise (`ViewState.keys`)
     keys = getattr(view, "keys", None)
     if not isinstance(keys, dict):
         keys = {}
@@ -2549,7 +3025,7 @@ def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
         except AttributeError:            # (a view without the field: the registry's own)
             pass
     vars(r)["key_state"] = keys       # (as `_key_state`)
-    # plan 39 T3: the cuts' values likewise (`ViewState.cuts`)
+    # The cuts' values likewise (`ViewState.cuts`)
     cuts = getattr(view, "cuts", None)
     if not isinstance(cuts, dict):
         cuts = {}
@@ -2558,7 +3034,25 @@ def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
         except AttributeError:            # (a view without the field: the registry's own)
             pass
     r.cut_state = cuts
-    # plan 39 T4: the segments' values likewise (`ViewState.segments`)
+    # the hand masks' values likewise (`ViewState.handmasks`)
+    handmasks = getattr(view, "handmasks", None)
+    if not isinstance(handmasks, dict):
+        handmasks = {}
+        try:
+            view.handmasks = handmasks
+        except AttributeError:            # (a view without the field: the registry's own)
+            pass
+    vars(r)["handmask_state"] = handmasks       # (as `_key_state`)
+    # the body masks' values likewise (`ViewState.bodymasks`)
+    bodymasks = getattr(view, "bodymasks", None)
+    if not isinstance(bodymasks, dict):
+        bodymasks = {}
+        try:
+            view.bodymasks = bodymasks
+        except AttributeError:            # (a view without the field: the registry's own)
+            pass
+    vars(r)["bodymask_state"] = bodymasks
+    # The segments' values likewise (`ViewState.segments`)
     segments = getattr(view, "segments", None)
     if not isinstance(segments, dict):
         segments = {}
@@ -2567,15 +3061,6 @@ def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
         except AttributeError:            # (a view without the field: the registry's own)
             pass
     r.segment_state = segments
-    # plan 36 T4: the extra look-backs' values likewise (`ViewState.lookback`)
-    rings = getattr(view, "lookback", None)
-    if not isinstance(rings, dict):
-        rings = {}
-        try:
-            view.lookback = rings
-        except AttributeError:            # (a view without the field: the registry's own)
-            pass
-    r.lookback_state = rings
     fmt_speed = lambda x: "stop" if x <= 0 else f"{x:.3f}" if x < 1 else f"{x:.2f}"
 
     # ---- view ----
@@ -2592,16 +3077,15 @@ def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
                  tip=f"Rotate in the {name} plane")
     r.toggle("view.points", "Points", *_attr(view, "points"), group=g)
     r.toggle("view.lines", "Lines", *_attr(view, "lines"), group=g)
-    # plan 24 C2: a mix on the two layers that had none (decision 17), at 1
-    # — the picture as it was (decision 24); patch params, modulatable
+    # A mix on each of the two layers, at 1 (the picture unmixed);
+    # patch params, modulatable
     r.continuous("view.points_alpha", "Points opacity", *_attr(view, "points_alpha"),
                  lo=0.0, hi=1.0, fmt=lambda v: f"points {v:.2f}", group=g,
                  tip="The points' opacity: 1 draws them as they always were, 0 not at all.")
     r.continuous("view.lines_alpha", "Lines opacity", *_attr(view, "lines_alpha"),
                  lo=0.0, hi=1.0, fmt=lambda v: f"lines {v:.2f}", group=g,
                  tip="The lines' opacity: 1 draws them as they always were, 0 not at all.")
-    # plan 26 A2b (owner, 2026-10-14): off — strokes in world space, × the
-    # zoom (main's picture, decision 24); on — screen space, A2's fixed
+    # Off: strokes in world space, × the zoom; on: screen space, a fixed
     # pixel weight. A performance switch like view.lines: in the loadable patch,
     # routable and modulatable
     r.toggle("view.screen_strokes", "Screen strokes", *_attr(view, "screen_strokes"),
@@ -2609,10 +3093,7 @@ def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
              tip="Off: the edges and the dots are drawn in world space — they grow and "
                  "shrink with the shape as you zoom. On: screen space — they keep the "
                  "same pixel weight whatever the zoom.")
-    # plan 64 (register row 884): a fractal's lines and faces sorted on the
-    # CPU (off, the default) or additive and unsorted on the GPU. Not saved
-    # while the owner judges the look; a fractal's alone (fractal.py)
-    # plan 64's fractal section (row 902): what a fractal draws, the look's own —
+    # The fractal section: what a fractal draws, the look's own —
     # persisted params, so undo, the dirty dot and a patch export hold them, but
     # a loadable patch writes them under its optional `fractal` key, only for a
     # fractal (`loadable.FRACTAL_KEY`), never in its values: no other look's
@@ -2633,7 +3114,7 @@ def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
                      "octaves: up, cells pass closer; down, they fade sooner. 0 is the "
                      "fractal's own.")
 
-    # plan 81 (row 1011): a fractal's dive rate, levels a second (× 1 / ratio
+    # A fractal's dive rate, levels a second (× 1 / ratio
     # each), signed — a velocity on camera.zoom that `fractal.step` integrates
     # and re-roots, so an LFO, a hand or a knob on it dives without end. Saved
     # and routable as the section's others are (`loadable.FRACTAL_KEY`)
@@ -2671,54 +3152,16 @@ def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
                  "them; off, they draw over the ground and whatever layer is under them. "
                  "In window and fullscreen the picture is always opaque, on or off.")
     r.toggle("view.rotate", "Rotate", *_attr(view, "playing"), group=g)
-    r.continuous("view.instances", "Instances", *_attr(view, "instances"),
-                 taper=tapers.T_INSTANCES, lo=0, hi=tapers.T_INSTANCES.map(
-                     tapers.T_INSTANCES.steps), integer=True,
-                 fmt=lambda v: f"{int(v)} instance(s)" if int(v) > 0 else "0 · nothing drawn",
-                 group=g,
-                 tip="Synchronized copies, laid out as Layout says — one at a time to 64, "
-                     "then faster to 4096. Scroll to zoom out over the field, right-drag "
-                     "to pan; Fit frames it to the screen instead. 0 draws nothing: the "
-                     "ground, the echoes and the effects carry on.")
-    r.enum("view.inst_layout", "Layout", *_attr(view, "inst_layout"), INST_LAYOUT,
-           group=g, tip="How the copies are laid out. Flat: a square grid, a honeycomb "
-                        "growing from the centre, or one ring. 3D lattices, turned by the "
-                        "camera's yaw and pitch: cubic, body-centred cubic, face-centred "
-                        "cubic, hexagonal close-packed, stacked honeycombs (hex prism) "
-                        "and diamond — neighbours one cell apart in each.")
-    r.enum("view.inst_motion", "Field motion", *_attr(view, "inst_motion"), INST_MOTION,
-           group=g, tip="Trigonometric motion over the field of copies — each copy's phase "
-                        "comes from its place in the layout, so the field moves as one "
-                        "figure.")
-    r.continuous("view.inst_amp", "Field amp", *_attr(view, "inst_amp"), lo=0.0, hi=1.0,
-                 fmt=lambda v: f"amp {v:.2f}", group=g)
-    r.continuous("view.inst_rate", "Field rate", *_attr(view, "inst_rate"), lo=0.0, hi=6.0,
-                 fmt=lambda v: f"rate {v:.1f}", group=g)
-    r.toggle("view.inst_fit", "Fit", *_attr(view, "inst_fit"), group=g,
-             tip="Fit the field to the screen: every copy whole, none cut by the edge. A "
-                 "grid or honeycomb takes the rows and columns that suit the screen and "
-                 "fills it in even cells; zooming in snaps to whole cells and panning "
-                 "moves a cell at a time. A ring or a lattice is framed whole and centred.")
-    r.continuous("view.inst_spacing", "Spacing", *_attr(view, "inst_spacing"),
-                 lo=0.5, hi=4.0, log=True, fmt=lambda v: f"spacing {v:.2f}", group=g,
-                 tip="The room between neighbours, in cells: 1 is shoulder to shoulder; "
-                     "below 1 the copies overlap. With Fit on, more room makes each copy "
-                     "smaller in its cell.")
-    r.continuous("view.inst_persp", "Field depth", *_attr(view, "inst_persp"),
-                 lo=0.0, hi=1.0, fmt=lambda v: f"depth {v:.2f}", group=g,
-                 tip="A 3D lattice's own perspective: 0 every copy one size, 1 the "
-                     "nearest copies drawn 2.5× the middle's. Nearer copies draw over "
-                     "farther ones, which fade.")
+    _copy_params(r, view, lambda k: f"view.{k}", lambda w: w, g, INSTANCES_TIP)
     r.enum("view.pattern", "Pattern", *_attr(view, "pattern"), PATTERNS, group=g,
            tip="Face pattern — edit hyperspace/shaders/patterns.glsl while the app runs; "
                "it hot-reloads on save. Every pattern reads the same eight inputs: "
                + ", ".join(i.name for i in patterns.INPUTS) + ".")
     r.continuous("view.pattern_mix", "Pattern mix", *_attr(view, "pattern_mix"),
                  lo=0.0, hi=1.0, fmt=lambda v: f"mix {v:.2f}", group=g)
-    # plan 32 (row 331): the faces draw a media channel where the one
-    # bitmap file was; alpha, size and path as the bitmap's were. Which
-    # channel is the graph's wire into `pattern.media` (plan 33 T7: no
-    # `view.media` — an old loadable patch's is read as that wire, `graphmigrate`)
+    # The faces draw a media channel; alpha, size and path. Which
+    # channel is the graph's wire into `pattern.media` (there is no
+    # `view.media`; an old loadable patch's is read as that wire, `graphmigrate`)
     r.continuous("view.media_alpha", "Media alpha", *_attr(view, "media_alpha"),
                  lo=0.0, hi=1.0, fmt=lambda v: f"media alpha {v:.2f}", group=g)
     # the default desk's knob 7 (apc40.DEFAULT_MAP, a fresh loadable patch's
@@ -2728,7 +3171,7 @@ def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
     # and an old loadable patch's value lands on the real one (LoadedPatch.load_doc)
     r.continuous(BMP_ALPHA, "Media alpha (knob 7)", *_attr(view, "media_alpha"),
                  lo=0.0, hi=1.0, fmt=lambda v: f"media alpha {v:.2f}", group=g, alias=True,
-                 tip="The factory desk's knob 7 from before plan 32: Media alpha.")
+                 tip="The factory desk's old knob 7: Media alpha.")
     r.aliases[BMP_ALPHA] = lambda p: r.get("view.media_alpha")
     r.continuous("view.media_scale", "Media size", *_attr(view, "media_scale"),
                  lo=0.05, hi=2.0, fmt=lambda v: f"media size {v:.2f}", group=g)
@@ -2747,7 +3190,7 @@ def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
                      *_item(lambda: view.pattern_mod, k), lo=0.0, hi=2.6,
                      fmt=lambda v: f"{v:.2f}", group="pattern", tip=patterns.tip(k))
 
-    # ---- the media channels (plan 32 C, media/channels.py): the bin entry
+    # ---- the media channels (media/channels.py): the bin entry
     # on each, how it fits a frame, and its transport — all performance,
     # all routable; the bins themselves are the loadable patch's `media` section ----
     g = "media"
@@ -2779,17 +3222,17 @@ def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
                group=g, tip="At the clip's end: loop, play back (pingpong), or hold the "
                             "last frame (once).")
         r.toggle(f"media.{c}.audio", f"{c.upper()} audio", *_attr(ch, "play_audio"), group=g,
-                 tip="Play the video's own sound, read at the playhead (plan 45). Forward "
-                     "play only for now, with an occasional click; other rates stutter.")
+                 tip="Play the video's own sound, read at the playhead. Forward "
+                     "play only, with an occasional click; other rates stutter.")
         r.continuous(f"media.{c}.gain", f"{c.upper()} gain", *_attr(ch, "gain"),
                      taper=tapers.T_MEDIA_GAIN, fmt=tapers.fmt_level, group=g,
                      tip="The channel's sound level, off to +6 dB; unity at the notch.")
 
-    # ---- the backdrop (plan 32 R, row 330): a picture under the scene ----
-    # (which is the graph's wire into `backdrop.image`: plan 33 T7 retired
-    # `backdrop.channel`, an old loadable patch's read as that wire; plan 35 T3
-    # retired `backdrop.history` likewise — what the look-back records is
-    # the wire into `lookback.capture`, `graphmigrate.RETIRED`)
+    # ---- the backdrop: a picture under the scene ----
+    # (which is the graph's wire into `backdrop.image`: `backdrop.channel` and
+    # `backdrop.history` are retired, an old loadable patch's read as that wire —
+    # what the look-back records is the wire into `lookback.capture`,
+    # `graphmigrate.RETIRED`)
     g = "backdrop"
     r.continuous("backdrop.alpha", "Backdrop alpha", *_attr(view, "backdrop_alpha"),
                  lo=0.0, hi=1.0, fmt=lambda v: f"backdrop {v:.2f}", group=g)
@@ -2799,8 +3242,7 @@ def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
     # backwards, and as wide as the reference's plane drive (ROT_RATE_MAX).
     # phase is the integrated angle, folded to one turn: not a base (it moves
     # every frame: no undo step, no dirty dot) but a modulation target — a
-    # lane adds a phase offset on top of the integrator. Plan 43 C2 (row
-    # 573): a loadable patch saves the pose under these ids all the same
+    # lane adds a phase offset on top of the integrator. A loadable patch saves the pose under these ids all the same
     # (`POSE_IDS`, `ViewState.pose`) and its load sets the turn there.
     g = "rot"
     fold = lambda a: math.remainder(a, 2 * math.pi)   # ±π stay put, the rest folds
@@ -2817,7 +3259,7 @@ def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
                      fmt=lambda v: f"{math.degrees(v):.0f}°", group=g, persist=False,
                      tip=f"Where the {name} plane is in its turn right now.")
 
-    # the 4D spin back to its origin (2026-10-14, the pad's right-stick click):
+    # the 4D spin back to its origin (the pad's right-stick click):
     # the W planes' rates to 0 through their params (a modulated rate's base
     # too) and their angles to 0, as camera.reset zeroes them all
     w_planes = [(p, name) for p, name in enumerate(PLANES) if name.endswith("W")]
@@ -2826,7 +3268,7 @@ def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
         for p, name in w_planes:
             r[f"rot.rate.{name}"].set(0.0)
             view.ang[p] = 0.0
-        view.body = None            # the pose the 3D switch folded in (plan 28)
+        view.body = None            # the pose the 3D switch folded in
 
     r.trigger("rot.reset_w", "Reset 4D spin", reset_w, group=g,
               tip="Stop the XW, YW and ZW planes (rate 0) and turn them back to 0°: "
@@ -2836,32 +3278,25 @@ def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
     g = "camera"
     # the field of thousands needs far more zoom-out than one shape did: a
     # 4096-copy grid at spacing 4 stands 184 screens tall, and 0.005 frames
-    # it (2026-10-21). The ends are geometric about 1×, so the knob's middle,
+    # it. The ends are geometric about 1×, so the knob's middle,
     # a fader at noon and a level hand all sit at 1× — and the range's span
     # (log: 0.005 … 200, 15.3 octaves) is the unit a push's depth is measured
     # in, so the depths onto zoom moved with it (loadable.py)
     r.continuous("camera.zoom", "Zoom", *_attr(view, "zoom"), lo=0.005, hi=200.0, log=True,
                  fmt=lambda v: f"{v:.2f}×" if v >= 0.1 else f"{v:.3f}×", group=g)
-    r.continuous("camera.yaw", "Yaw", *_attr(view, "yaw"), lo=-math.pi, hi=math.pi,
-                 wrap=True, fmt=lambda v: f"{math.degrees(v):.0f}°", group=g)
-    # pitch wraps like yaw (2026-10-14): the camera is a turn of the points,
-    # with no up vector to flip, so tumbling over the top is just more turn
-    r.continuous("camera.pitch", "Pitch", *_attr(view, "pitch"), lo=-math.pi, hi=math.pi,
-                 wrap=True, fmt=lambda v: f"{math.degrees(v):.0f}°", group=g)
-    # plan 26 A2: zoom and pan are the shape's world scale and position
+    # zoom and pan are the shape's world scale and position
     # (geometry.model_matrix) — the hands stay where the performer is and
     # only the shape grows or moves. Pan is in world units, the shape's
-    # unit circumradius (y positive down, as it always was); a preset/2
-    # file's px are converted at load (params.pan_world)
-    for i, axis in enumerate("xy"):
-        r.continuous(f"camera.pan.{axis}", f"Pan {axis.upper()}", *_item(lambda: view.pan, i),
-                     lo=-PAN_RANGE, hi=PAN_RANGE, fmt=lambda v: f"{v:+.2f}", group=g,
-                     tip="Where the shape sits in the world, in shape radii (the "
-                         "shape's own size): x right, y down. The hands do not move.")
+    # unit circumradius (y positive down); a preset/2
+    # file's px are converted at load (params.pan_world). The turn and the
+    # pan are declared by the one helper a point cloud's pose is
+    _turn_params(r, view, lambda k: f"camera.{k}", lambda w: w, g,
+                 "Where the shape sits in the world, in shape radii (the shape's own "
+                 "size): x right, y down. The hands do not move.")
 
     def reset_view():
         view.ang = [0.0] * 6
-        view.body = None            # the pose the 3D switch folded in (plan 28)
+        view.body = None            # the pose the 3D switch folded in
         view.yaw = view.pitch = 0.0
         view.zoom, view.pan = 1.0, [0.0, 0.0]
         view.dive.reset()           # back out of a self-similar shape (fractal.py)
@@ -2869,170 +3304,42 @@ def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
     r.trigger("camera.reset", "Reset view", reset_view, group=g,
               tip="Reset rotation phases, orbit, zoom and pan.")
 
-    # ---- the eye (plan 26 A2): the one fixed camera the shape and the
-    # hands drawn in the scene are seen through. Plan 43 C2 (the owner,
-    # 2026-11-02, rows 555, 574): the loadable patch's, part of the one orbit
-    # camera with `camera.*` — a load lands it like any look value — and
-    # modulatable: a lane breathes the framing (row 182's objection, that
-    # a lane would swing the whole room, went with the eye leaving the
-    # room). The defaults are the old 3D divide, so the shape lands where
-    # it always did; the hands' calibration is fitted to those defaults,
+    # ---- the eye: the one fixed camera the shape and the
+    # hands drawn in the scene are seen through. The loadable patch's, part
+    # of the one orbit camera with `camera.*` — a load lands it like any look
+    # value — and modulatable: a lane breathes the framing (the eye is not
+    # the room's, so a lane cannot swing the whole room). The defaults are the
+    # old 3D divide, so the shape lands where it always did; the hands' calibration is fitted to those defaults,
     # the meta controller's reference eye, never to this one (`ghost.calibration`)
-    g = "eye"
-    r.continuous("eye.fov", "Eye field of view", *_attr(view, "eye_fov"),
-                 lo=EYE_FOV_RANGE[0], hi=EYE_FOV_RANGE[1],
-                 fmt=lambda v: f"{v:.1f}°", group=g,
-                 tip="How wide the eye sees, across the shorter side of the picture. "
-                     f"Wider shows more of the world, smaller; {EYE_FOV:.1f}° is the "
-                     "view the shape was always drawn in. The patch's: a lane on it "
-                     "breathes the framing.")
-    r.continuous("eye.distance", "Eye distance", *_attr(view, "eye_distance"),
-                 lo=EYE_DISTANCE_RANGE[0], hi=EYE_DISTANCE_RANGE[1], log=True,
-                 fmt=lambda v: f"{v:.2f}", group=g,
-                 tip="How far the eye stands from the centre of the world, in shape "
-                     "radii. Nearer: a stronger perspective and a bigger shape. "
-                     f"{EYE_DISTANCE:.2f} is the view the shape was always drawn in.")
+    # Each scene is a camera; this is the first's (`eye.*`),
+    # a scene past it has its own (`eye.<n>.*`, `declare_scenes`)
+    # (its fov and distance only: an orbit would be two new saved ids on every
+    # show, so the first eye stands in front of the world, unorbited)
+    _eye_params(r, view, "eye", "Eye", orbit=False)
 
-    # ---- the point clouds (plan 26 A4b): how a cloud device's points are
-    # drawn in the shared camera (graph.PointCloud). Meta controller, like the
-    # hands' look: a cloud is the room's sensor, and a loadable patch load never
-    # changes how it is shown. Nothing reads them until a `cloud` device
-    # is listed, so they move no picture of today's
-    g = "cloud"
-    r.continuous("cloud.size", "Cloud point size", *_attr(view, "cloud_size"),
-                 lo=0.5, hi=12.0, fmt=lambda v: f"{v:.1f} px", group=g,
-                 tip="Each point's radius on screen, in pixels, whatever its depth.")
-    r.continuous("cloud.scale", "Cloud scale", *_attr(view, "cloud_scale"),
-                 lo=0.01, hi=10.0, log=True, fmt=lambda v: f"{v:.2f}×", group=g,
-                 tip="The cloud's own units in the world's (the shape's radius is 1), "
-                     "about the world's centre.")
-    r.continuous("cloud.bright", "Cloud brightness", *_attr(view, "cloud_bright"),
-                 lo=0.0, hi=2.0, fmt=lambda v: f"{v:.2f}", group=g,
-                 tip="The points' colour × this; 0 draws them black (they still hide "
-                     "what is behind them).")
-    r.toggle("cloud.colors", "Cloud colours", *_attr(view, "cloud_colors"), group=g,
-             modulatable=False,
-             tip="The cloud's own colours, when its source has them; off, every point "
-                 "is white.")
-
-    # ---- look-back: the frame history composited over the scene ----
-    # lookback.py reads these every frame; the dream worker (WP6b) reads
-    # the second half. Cadence and size rebuild the ring, so no lane drives
-    # them; everything else is a live fader.
-    g = "dream"
-    # the labels are the LOOKBACK page's sections (ui_lookback.py): "Echo …"
-    # acts on the echoes, "Dream …" on the dream buffer, and the rest on both
-    # (plan 20 WP4). Each tip opens with what the knob does.
-    # plan 36 T4 (W4): the dream node's own — a look-back drawn is on
-    r.toggle("dream.on", "Dream on", *_attr(dream, "on"), group=g,
-             tip="The dream, on or off: on, the dream node dreams its picture (once a "
-                 "worker is attached); off, it passes the picture through untouched "
-                 "and the worker sleeps.")
-    r.continuous("dream.mix", "Dream brightness", *_attr(dream, "mix"), lo=0.0, hi=1.0,
-                 fmt=lambda v: f"{v:.2f}", group=g,
-                 tip="How bright the dream is over its picture: the dream buffer's "
-                     "weight, laid over what the dream node takes in.")
-    r.continuous("dream.echo_mix", "Echo brightness", *_attr(dream, "echo_mix"), lo=0.0, hi=1.0,
-                 fmt=lambda v: f"{v:.2f}", group=g,
-                 tip="How bright the newest echo is; older ones fade from it by the "
-                     "fade time. An echo is a copy of an earlier frame, drawn faintly "
-                     "under this one — together they are the trail a moving shape leaves.")
-    r.continuous("dream.fade", "Echo fade time", *_attr(dream, "fade"), lo=FADE_LO, hi=FADE_HI,
-                 log=True, fmt=lambda v: f"{v:.2f} s", group=g,
-                 tip="How long the trail lasts: an echo halves in brightness every this "
-                     "many seconds of its age, whatever the screen's frame rate "
-                     "(0.23 s is the old 0.95 a frame at 60 Hz; 0.76 s is 0.985).")
-    r.continuous("dream.darken", "Darken", *_attr(dream, "darken"), lo=0.0, hi=1.0,
-                 fmt=lambda v: f"×{1.0 - v:.2f}", group=g,
-                 tip="Darkens echoes and dream alike: how much darker the wake is than "
-                     "the frames it came from.")
-    r.continuous("dream.contrast", "Contrast", *_attr(dream, "contrast"), lo=0.5, hi=3.0,
-                 fmt=lambda v: f"^{v:.2f}", group=g,
-                 tip="Above 1 only the bright parts of the echoes and the dream show: a "
-                     "power curve on every layer of the wake.")
-    r.continuous("dream.occlude", "Shape hides wake", *_attr(dream, "occlude"), lo=0.0, hi=1.0,
-                 fmt=lambda v: f"{v:.2f}", group=g,
-                 tip="At 1 the shape covers the echoes and the dream behind it, so the "
-                     "tracers only fill the space between; at 0 they glow through it.")
-    # the dream buffer's chroma — the net paints in its own primaries; these
-    # re-colour D on its way into the composite (lookback.py, chroma())
-    r.continuous("dream.hue", "Dream hue", *_attr(dream, "hue"), lo=-180.0, hi=180.0,
-                 wrap=True, fmt=lambda v: f"{v:+.0f}°", group=g,
-                 tip="Turns the dream's own colours about the grey axis; luminance is "
-                     "kept. The echoes are not re-coloured.")
-    r.continuous("dream.sat", "Dream saturation", *_attr(dream, "sat"), lo=0.0, hi=2.0,
-                 fmt=lambda v: f"sat {v:.2f}", group=g,
-                 tip="0 a grey dream, 1 as the net painted it, above that pushed.")
-    r.continuous("dream.tint", "Dream tint", *_attr(dream, "tint"), lo=0.0, hi=1.0,
-                 fmt=lambda v: f"tint {v:.2f}", group=g,
-                 tip="Crosses the dream's colours into one colour: at 1, its luminance "
-                     "in the tint colour — the one chosen, or the scene's own hue.")
-    r.enum("dream.tint_from", "Dream tint from", *_attr(dream, "tint_from"), TINT_FROM, group=g,
-           tip="The tint's colour: the one chosen (tint hue, tint sat), or the hue of "
-               "the scene's mean colour this frame.")
-    r.continuous("dream.tint_hue", "Dream tint hue", *_attr(dream, "tint_hue"), lo=0.0, hi=360.0,
-                 wrap=True, fmt=lambda v: f"{v:.0f}°", group=g,
-                 tip="The chosen tint colour's hue; unused while the tint is from the scene.")
-    r.continuous("dream.tint_sat", "Dream tint sat", *_attr(dream, "tint_sat"), lo=0.0, hi=1.0,
-                 fmt=lambda v: f"sat {v:.2f}", group=g,
-                 tip="The chosen tint colour's saturation: 0 tints grey — a greyscale dream.")
-    r.continuous("dream.echoes", "Echo count", *_attr(dream, "echoes"), lo=0, hi=MAX_ECHOES,
-                 integer=True, fmt=lambda v: f"{int(v)}", group=g,
-                 tip="How many echoes are drawn; at 0 only the dream is. With time "
-                     "apart it sets how far back the trail reaches: count × time apart "
-                     "seconds.")
-    r.continuous("dream.gap", "Echo time apart", *_attr(dream, "gap"), lo=GAP_LO, hi=GAP_HI,
-                 fmt=lambda v: f"{v * 1000:.0f} ms", group=g, modulatable=False,
-                 tip="The time between one echo and the next, in milliseconds, whatever "
-                     "the frame rate: short is a smear, long a row of separate copies "
-                     "(33 ms is every 2nd frame at 60 Hz, 67 ms every 4th; 0 is every "
-                     "frame).")
-    r.enum("dream.res", "Look-back detail", *_attr(dream, "res"), [str(v) for v in RES], group=g,
-           modulatable=False,
-           tip="The size, in pixels, the echoes and the dream are kept at (the short "
-               "side; the picture's aspect is kept); a change starts the trail again.")
-    # the worker's (WP6b) — loadable patches carry them from day one
-    r.continuous("dream.steps", "Dream passes", *_attr(dream, "steps"), lo=1, hi=3, integer=True,
-                 fmt=lambda v: f"{int(v)}", group=g,
-                 tip="Passes through the net per frame: more is a deeper dream and a "
-                     "slower worker; 1 flickers.")
-    r.continuous("dream.step", "Dream strength", *_attr(dream, "step"), lo=0.005, hi=0.06,
-                 fmt=lambda v: f"{v:.3f}", group=g,
-                 tip="How hard the dream is pushed each pass; too hard for the speed and "
-                     "it is held back (the status line says 'step clamped'): strength × "
-                     "passes is kept at or under 1.5 × k (the speed's value).")
-    # the dream's "speed" is its one time constant (plan 20 WP5, fork F8): the
-    # share of the newest frame blended into the buffer each processed frame
-    r.continuous("dream.k", "Dream speed", *_attr(dream, "k"), lo=0.03, hi=0.3,
-                 fmt=dream_speed_text, group=g,
-                 tip="How fast the dream follows the picture: fast, it keeps up and lets "
-                     "go of what has left; slow, it lags, lingers and grows deeper. In "
-                     "dream frames, so it also follows the worker's rate. Slower than "
-                     "about 17 frames at the default strength, the strength is held back "
-                     "(the status line says 'step clamped'). The readout is the frames in "
-                     "which a frame's share of the dream halves; the value is k, the share "
-                     "of each new frame blended in.")
-    r.enum("dream.layer", "Dream layer", *_attr(dream, "layer"), LAYERS, group=g,
-           modulatable=False,      # a change makes the worker load another trunk
-           tip="Which layer of which net the dream brings out: every conv layer of VGG16 "
-               "and every block of GoogLeNet. Shallow layers draw fine dots and edges, "
-               "middle ones textures and swirls, deep ones larger blobs, eyes and "
-               "object-like parts; the deepest are slower. The first layer used from a "
-               "net loads that net, which takes a moment; the rest of it are then "
-               "instant.")
-    r.enum("dream.octaves", "Dream scales", *_attr(dream, "octaves"), OCTAVES, group=g,
-           tip="The sizes the dream is worked at, in turn, one a frame: more gives "
-               "larger forms for the same cost.")
-    r.continuous("dream.mask_decay", "Dream linger", *_attr(dream, "mask_decay"),
-                 lo=0.9, hi=0.995, fmt=lambda v: f"{v:.3f}", group=g,
-                 tip="How long the dream stays where the shape was after it has left: "
-                     "the content mask's per-frame decay, 10 to 200 frames. The mask "
-                     "decides where the dream may exist; what covers it is Shape hides "
-                     "wake.")
-    r.continuous("dream.jitter", "Dream jitter", *_attr(dream, "jitter"), lo=0, hi=16,
-                 integer=True, fmt=lambda v: f"{int(v)} px", group=g,
-                 tip="A random shift each pass, in pixels, that turns pixel noise into "
-                     "texture.")
+    # ---- the point clouds: each cloud node's look, pose and copies
+    # are declared from the loadable patch's graph (`declare_clouds`), as a
+    # matte's — none here
+    clouds = getattr(view, "clouds", None)
+    if not isinstance(clouds, dict):
+        clouds = {}
+        if view is not None:
+            view.clouds = clouds
+    r.cloud_state = clouds
+    # a backdrop past the first's alpha, likewise (`declare_backdrops`)
+    backdrops = getattr(view, "backdrops", None)
+    if not isinstance(backdrops, dict):
+        backdrops = {}
+        if view is not None:
+            view.backdrops = backdrops
+    r.backdrop_state = backdrops
+    # a scene past the first's eye, likewise (`declare_scenes`)
+    eyes = getattr(view, "eyes", None)
+    if not isinstance(eyes, dict):
+        eyes = {}
+        if view is not None:
+            view.eyes = eyes
+    r.eye_state = eyes
 
     # ---- effects: one param per annotated uniform in shaders/fx/*.glsl ----
     # (fx.py). A file edited into a new shape re-declares its own ids.
@@ -3040,16 +3347,15 @@ def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
     declare_fx(r, fx)
     fx.on_specs = lambda names: declare_fx(r, fx, names)
     # the effects' state the fx.* params write, for whoever declares more:
-    # a loadable patch's graph holding an effect twice (plan 26 A4,
-    # loadable.GraphSection — `fx.acid.2.*`)
+    # a loadable patch's graph holding an effect twice (loadable.GraphSection — `fx.acid.2.*`)
     r.fx_state = fx
     # the ghost hands' display (ghost.py; the renderer's Ghost.state)
     declare_ghost(r, ghost if ghost is not None else GhostState())
     declare_dial(r)                     # the sticks' dial readings, this deck's
 
-    # ---- macros: the chaining knobs (plan 09, decision 7) ----
+    # ---- macros: the chaining knobs ----
     # Nothing reads a macro but the router, through the macro's subscribers
-    # (routing.Macro, plan 13 §2.4): a base subscriber follows the macro's
+    # (routing.Macro): a base subscriber follows the macro's
     # base, a depth subscriber its effective value — so a hand that
     # positions macro.2 deepens the routes macro.2 subscribes, one frame
     # later, rather than two performers pulling on one param. No object,
@@ -3072,16 +3378,15 @@ def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
         names = lambda: [n or f"SLOT {k + 1}" for k, n in enumerate(bank.bank)]
         # active is −1 until a loadable patch loads: no choice selected, no LED lit
         # meta-controls: they *apply* loadable patches, so no loadable patch stores them
-        # every slot is a choice (plan 19 WP1: twenty-four); `has` says
+        # every slot is a choice (twenty-four); `has` says
         # which hold a loadable patch, for a pad's "filled" light
         r.enum("preset.select", "Patch", lambda: bank.lit, bank.load_slot, names,
                group=g, persist=False, modulatable=False,
                has=lambda k: 0 <= k < len(bank.bank) and bank.bank[k] is not None,
-               # a pad held on an empty slot saves the live state into it
-               # (2026-10-09, replacing the clip-stop SAVE AS bar); a filled
+               # a pad held on an empty slot saves the live state into it; a filled
                # slot held only loads — the press loaded it
                held=bank.save_empty,
-               # SAVE held and a pad tapped (plan 24 C1): a new loadable patch into
+               # SAVE held and a pad tapped: a new loadable patch into
                # that slot, filled or empty; the old loadable patch stays listed
                save_into=bank.save_into,
                tip="The install's twenty-four pads: the desk's clip rows 1, 4 and 5, the "
@@ -3093,8 +3398,7 @@ def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
                    "touches the room; it is lit for what that deck holds. The panel's "
                    "own load goes to the deck the panel is on.")
         # the F-keys' slots have a load and a save trigger each; slots past
-        # them are reached through `preset.select` and the page (plan 19
-        # fork 1: no params added)
+        # them are reached through `preset.select` and the page (no params added)
         for k in range(min(len(bank.bank), F_KEYS)):
             r.trigger(f"preset.load.{k}", f"Load patch {k + 1}",
                       lambda k=k: bank.load_slot(k), group=g,
@@ -3102,8 +3406,8 @@ def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
                           "The room does not move.")
             r.trigger(f"preset.save.{k}", f"Save patch {k + 1}",
                       lambda k=k: bank.save_slot(k), group=g, modulatable=False)
-        # save-as into the next empty slot (plan 15 WP4): no desk row any
-        # more, learnable onto a pad button, never a loadable patch's row (row 752)
+        # save-as into the next empty slot: no desk row,
+        # learnable onto a pad button, never a loadable patch's row
         r.trigger("preset.save_new", "Save as a new patch", bank.save_new,
                   group=g, modulatable=False,
                   tip="Save the live state as a new patch, named from the loaded "
@@ -3116,9 +3420,9 @@ def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
         r.trigger("preset.prev", "Previous patch", lambda: bank.cycle(-1), group=g,
                   tip="Load the previous filled pad's patch into the deck off air. The "
                       "room does not move.")
-        # the preset list, not the bank (2026-10-14): they step what the PRESETS
+        # the preset list, not the bank: they step what the PRESETS
         # page lists, saved ones included. No factory row: a pad button's Learn or
-        # the bindings file puts them on a control, never a loadable patch's row (row 700)
+        # the bindings file puts them on a control, never a loadable patch's row
         r.trigger("preset.list.next", "Next patch in the list", lambda: bank.walk(1),
                   group=g,
                   tip="Load the next patch of the PATCHES section's list — every "
@@ -3129,9 +3433,9 @@ def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
                   group=g,
                   tip="Load the previous patch of the PATCHES section's list into the deck "
                       "off air, wrapping at the start. The room does not move.")
-        # the list walked *and* faded in (row 1199): the Edge's d-pad, "so the user of the
-        # Edge can smoothly transition between patches". The one verb that moves the room
-        # from a controller; no loadable patch's row reaches it either (row 700)
+        # the list walked *and* faded in: the Edge's d-pad, so its player can move
+        # between patches smoothly. The one verb that moves the room from a
+        # controller; no loadable patch's row reaches it either
         r.trigger("preset.fade.next", "Fade into the next patch", lambda: bank.fade_to(1),
                   group=g,
                   tip="Load the patch after the one on air onto the deck off air and fade "
@@ -3143,7 +3447,7 @@ def build_patch(view, bank=None, dream=None, fx=None, ghost=None, media=None, *,
                   tip="Load the patch before the one on air onto the deck off air and fade "
                       "the room into it, over the crossfader's seconds. The D-pad's ← on a "
                       "DualSense Edge.")
-        # home (plan 15 WP2, decision 27): the show's startup loadable patch. Lit
+        # home: the show's startup loadable patch. Lit
         # while the show names one — the light the desk's OVERDUB shows
         r.trigger("preset.home", "Home", bank.home, group=g,
                   lit=lambda: bool(bank.startup),

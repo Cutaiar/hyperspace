@@ -27,7 +27,7 @@ lanes on the six rotation planes, as the corpus presets do. The ghost hands
 are on at 35%, so a player sees where their hands are. A stick with no
 route keeps its usual job: the left orbits, the right zooms.
 
-`tests/test_kinetic_presets.py` opens each through the library's own load
+`tests/library/test_schemas_and_ladder.py` opens each through the library's own load
 and fails on any note or dropped route, and runs the command above.
 
 ## The grip is each preset's own

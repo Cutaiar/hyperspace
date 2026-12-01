@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Split the fast tier across CI's runners, and keep the timings that split it (row 870).
+"""Split the fast tier across CI's runners, and keep the timings that split it.
 
     python3 tools/ci_shard.py files <index> <count>     one shard's test files, a line each
     uv run python tools/ci_shard.py prewarm <index> <count>
@@ -43,8 +43,10 @@ PREWARM_PROCS = 4   # a runner's cores
 
 
 def test_files(root: Path = ROOT) -> list[str]:
-    """Every test module pytest collects (`testpaths = ["tests"]`, `test_*.py`)."""
-    return sorted(p.relative_to(root).as_posix() for p in (root / "tests").glob("test_*.py"))
+    """Every test module pytest collects (`testpaths = ["tests"]`, `test_*.py`), at the top
+    of tests/ or in a part's folder under it (tests/<part>/, the rebuilt suite's layout)."""
+    return sorted(p.relative_to(root).as_posix() for p in (root / "tests").rglob("test_*.py")
+                  if "__pycache__" not in p.parts)
 
 
 def read_durations(path: Path = DURATIONS) -> dict:
@@ -109,7 +111,7 @@ def durations(reports: list[Path], root: Path = ROOT) -> dict:
             if t >= SLOW_S:
                 tests[nid] = t
     return {"_": "CI seconds per test file and per test of 1 s or more, from the fast tier's "
-                 "JUnit reports: python3 tools/ci_shard.py durations <junit.xml>... (row 870)",
+                 "JUnit reports: python3 tools/ci_shard.py durations <junit.xml>...",
             "files": {k: round(v, 1) for k, v in sorted(files.items())},
             "tests": {k: round(v, 1) for k, v in sorted(tests.items())}}
 

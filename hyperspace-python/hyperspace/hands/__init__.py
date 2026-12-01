@@ -1,7 +1,8 @@
 """Ultraleap hands — a self-contained instrument, host optional.
 
 This package is written to be lifted out whole. The rule that keeps it
-liftable: **core.py, room.py and signal.py import nothing from hyperspace.** They
+liftable: **core.py, room.py and signal.py import nothing from hyperspace** (except
+that core.py imports the one leaf `writes`, which goes with it). They
 are the instrument — tracking, features, the analog chain, the pinch
 switches, MIDI out. Everything they need from a host arrives as an
 argument, duck-typed, never imported:
@@ -24,7 +25,7 @@ argument, duck-typed, never imported:
 
 panel.py is the one piece that knows this host: it draws the HANDS page
 with the host's imgui panel and palette. Extracting the package means
-replacing panel.py, nothing else. tests/test_hands_boundary.py fails the
+replacing panel.py, nothing else. tests/devices/test_import_walls.py fails the
 build if core or signal ever grows a hyperspace import.
 
 What the host must still provide when embedded (see app.py):

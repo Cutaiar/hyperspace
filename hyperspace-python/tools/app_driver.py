@@ -14,12 +14,10 @@ frames (the control window and the render window, as the app swapped
 them), and ``OUT/frames.json`` lists them with the mouse per frame, for a
 cursor overlay — imgui draws none of its own.
 
-A known start: a fresh home (``--home`` to keep one) whose library
-(``<home>/library``, its ``[library] path``) is seeded with the test
-corpus as the tests' homes are (`conftest.seed`: the corpus loadable patches and
-the party show, opened at launch — an empty home opens an unwired loadable patch
-and a black output), a config with no devices and no dream, the mouse
-parked. ``--empty`` skips the corpus. The panel opens where a fresh home
+A known start: a fresh home (``--home`` to keep one) with an empty library
+(``<home>/library``, its ``[library] path``), which opens an unwired loadable
+patch and a black output, a config with no devices and no dream, the mouse
+parked. A script loads or builds what it shows. The panel opens where a fresh home
 opens it (GRAPH, the pane on the selection): a script shows the section it
 wants first — ``panel.reg["ui.page"].set(PAGE_KEYS.index("view"))``, a frame or
 two before it looks for a control, or a click on its chip (``pane.<key>``, or
@@ -51,7 +49,6 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))      # ui_driver lives beside the tests that use it
 
-from conftest import seed
 from ui_driver import Driver
 
 from hyperspace import app, ui
@@ -76,21 +73,14 @@ def _load(path: Path):
     return mod.script
 
 
-def run(script, out: Path, every: int = 2, home: Path | None = None, settle: int = 20,
-        corpus: bool = True) -> None:
+def run(script, out: Path, every: int = 2, home: Path | None = None, settle: int = 20) -> None:
     out.mkdir(parents=True, exist_ok=True)
-    fresh = home is None
     home = home or Path(tempfile.mkdtemp(prefix="hyperspace-drive-"))
     home.mkdir(parents=True, exist_ok=True)
-    # the library is a folder of its own beside the machine's files: since
-    # #480 no [library] path is no library, and the home is never one
+    # the library is a folder of its own beside the machine's files: with no
+    # [library] path there is no library, and the home is never one
     lib = home / LIBRARY
     lib.mkdir(exist_ok=True)
-    if fresh and corpus:
-        seed(lib)
-        mark = lib / "last_install"           # the show a launch opens: a home file
-        if mark.exists():
-            mark.replace(home / mark.name)
     cfg = home / "config.toml"
     if not cfg.exists():
         cfg.write_text(CONFIG + f'\n[library]\npath = "{lib}"\n')
@@ -179,9 +169,8 @@ def main() -> None:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--every", type=int, default=2, help="capture every Nth frame (default 2)")
     ap.add_argument("--home", type=Path, help="a home to use (default: a fresh temp folder)")
-    ap.add_argument("--empty", action="store_true", help="a fresh home without the corpus")
     a = ap.parse_args()
-    run(_load(a.script), a.out, every=a.every, home=a.home, corpus=not a.empty)
+    run(_load(a.script), a.out, every=a.every, home=a.home)
 
 
 if __name__ == "__main__":

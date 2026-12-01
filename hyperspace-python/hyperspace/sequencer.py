@@ -1,17 +1,17 @@
 """The step sequencer — five lanes of eight steps, read straight off the clock.
 
-A sequencer is a source like the LFOs (plan 31 §S): `Sequencer.step` runs
+A sequencer is a source like the LFOs: `Sequencer.step` runs
 once a frame, fires each lane's envelope on the steps it crosses, and
 `publish` hands the router five trigger-kind lanes, ``seq:<i>``, that
 pulse on the frame a lane fires, so a lane can drive a strobe as well as its
-envelope (not ``preset.next``: `routing.meta_refusal`, no loadable patch's row loads). Every step is a registry param —
-``seq.<l>.<s>``, a toggle in v1 — so the APC40's clip grid is a plain
+envelope. (``preset.next`` is not a target: `routing.meta_refusal`, as no loadable patch's row loads.) Every step is a registry param —
+``seq.<l>.<s>``, a toggle — so the APC40's clip grid is a plain
 toggle row with LED feedback, and Learn, undo, the loadable patch and "a
-performer owns a step" all come with it (decision 4). The model stores a
+performer owns a step" all come with it. The model stores a
 step as a float, 0 off and > 0 its velocity, so the toggle can become a
-velocity later without a new file format (decision 5).
+velocity later without a new file format.
 
-Per sequencer (all global, decisions 5–6):
+Per sequencer (all global):
 
   span    1/2 bar · 1 bar · 2 bars · 4 bars — the time the eight steps
           cover, so a step is a 16th, an 8th, a quarter or a half
@@ -20,10 +20,10 @@ Per sequencer (all global, decisions 5–6):
   swing   0–0.5 of a step: how late every odd step lands
   gate    0.05–1 of a step: how long a fired gate-mode envelope holds
           before it releases (`gate_seconds`; a one-shot ignores it)
-  run     the transport; meta controller state, never in a loadable patch (decision 8)
+  run     the transport; meta controller state, never in a loadable patch
 
 Per lane: the eight steps, `mute`, and `env`, the envelope it fires —
-lane l fires envelope l by default (decision 3).
+lane l fires envelope l by default.
 
 **The position is the clock's, never integrated.** ``s(t) = (clock.beat(t)
 + shift) · steps_per_beat``, so the grid cannot drift from the synced
@@ -65,7 +65,7 @@ stopped (the clip-stop row goes dark rather than marching over a silent
 pattern); `seq.step` reads 0 then, else the 1-based step. The call that
 sees `run` go off sets `stopped` (one frame) and calls the optional
 ``release(lane, env, at)`` for every lane, so a gate the pattern opened
-can close; what releasing means is the host's (wave 2: `envs.release`).
+can close; what releasing means is the host's (`envs.release`).
 
 Callbacks, both 0-based in the lane like the router's addresses
 (``seq:0`` is lane 1, the param ids are 1-based ``seq.1.3``):
@@ -77,7 +77,7 @@ Callbacks, both 0-based in the lane like the router's addresses
 Class-level defaults for the runtime state, so a hot-reloaded instance
 keeps its `k_last` and one from before an attribute existed still steps.
 Nothing here imports from the host: the clock, the registry and the
-router are duck-typed arguments (tests/test_sequencer.py, the boundary
+router are duck-typed arguments (tests/modulators/test_boundary.py, the boundary
 rule of lfo.py).
 """
 
@@ -85,6 +85,8 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+
+from . import writes
 
 LANES = 5
 STEPS = 8
@@ -110,16 +112,22 @@ def _clamp(x, a, b):
 
 
 @dataclass
-class Lane:
+class Lane(writes.Observed):
     """One row of the grid: its steps (0 off, > 0 a velocity), mute, and
-    the envelope it fires."""
+    the envelope it fires. Whatever list `steps` is set to is copied into one
+    that says when an item of it is written (writes.py)."""
 
     steps: list[float] = field(default_factory=lambda: [0.0] * STEPS)
     mute: bool = False
     env: int = 1
 
+    def __setattr__(self, name, value):
+        if name == "steps" and not isinstance(value, writes.ObservedList):
+            value = writes.ObservedList(value)
+        super().__setattr__(name, value)
 
-class Sequencer:
+
+class Sequencer(writes.Observed):
     """Five lanes × eight steps over a span, stepped off the tempo clock."""
 
     LANES = LANES
@@ -259,7 +267,7 @@ class Sequencer:
         router.labels[GROUP] = self.labels
         router.rests[GROUP] = [REST] * LANES
         # a pulse is a hit, not a level: each lane's signal kind is a
-        # trigger (decision 10), as a threshold modifier's output is — on a
+        # trigger, as a threshold modifier's output is — on a
         # router that keeps kinds (routing.Router.lane_kinds)
         kinds = getattr(router, "lane_kinds", None)
         if kinds is not None:
@@ -269,8 +277,8 @@ class Sequencer:
 def register(reg, seq: Sequencer, clock=None) -> None:
     """The grid and its globals as params in the ``seq`` group. The steps,
     mutes, envelope ids, span, length and swing persist — the pattern is
-    the loadable patch's (decision 8); `run` and the read-only playhead do not.
-    `clock` is unused today and taken for the shape of lfo.register."""
+    the loadable patch's; `run` and the read-only playhead do not.
+    `clock` is unused; it is taken for the shape of lfo.register."""
     if f"{GROUP}.run" in reg:
         return
     g = GROUP
@@ -279,40 +287,35 @@ def register(reg, seq: Sequencer, clock=None) -> None:
         for si in range(STEPS):
             def put(v, lane=lane, si=si):
                 # on keeps a velocity it already has: the toggle is a view
-                # of a float, so a later velocity survives a press
+                # of a float, so a later velocity survives a press. Round the
+                # list's own mark: `Param.set` marks, a performer's write does not
                 if not v:
-                    lane.steps[si] = 0.0
+                    list.__setitem__(lane.steps, si, 0.0)
                 elif lane.steps[si] <= 0.0:
-                    lane.steps[si] = 1.0
+                    list.__setitem__(lane.steps, si, 1.0)
             reg.toggle(f"{p}.{si + 1}", f"{name} step {si + 1}",
-                       lambda lane=lane, si=si: lane.steps[si] > 0.0, put, group=g,
+                       writes.item(lane, "steps", si, lambda x: x > 0.0), put, group=g,
                        tip="This step fires the lane's envelope when the playhead "
                            "reaches it.")
-        reg.toggle(f"{p}.mute", f"{name} mute", lambda lane=lane: lane.mute,
-                   lambda v, lane=lane: setattr(lane, "mute", bool(v)), group=g,
+        reg.toggle(f"{p}.mute", f"{name} mute", *writes.cell(lane, "mute", bool), group=g,
                    tip="A muted lane keeps its pattern and fires nothing.")
         # not lane-driven: retargeting a lane mid-gate would strand the
         # envelope it opened
-        reg.continuous(f"{p}.env", f"{name} envelope", lambda lane=lane: lane.env,
-                       lambda v, lane=lane: setattr(lane, "env", int(_clamp(round(v), 1, ENV_HI))),
+        reg.continuous(f"{p}.env", f"{name} envelope", *writes.cell(lane, "env", lambda v: int(_clamp(round(v), 1, ENV_HI))),
                        lo=1, hi=ENV_HI, integer=True, fmt=lambda v: f"env {int(v)}",
                        group=g, modulatable=False,
                        tip="The envelope this lane's steps fire.")
-    reg.enum(f"{g}.span", "Seq span", lambda: seq.span,
-             lambda v: setattr(seq, "span", int(_clamp(int(v), 0, len(SPANS) - 1))), SPANS,
+    reg.enum(f"{g}.span", "Seq span", *writes.cell(seq, "span", lambda v: int(_clamp(int(v), 0, len(SPANS) - 1))), SPANS,
              group=g,
              tip="The time the eight steps cover: 1/2 bar is 16ths, 1 bar 8ths, 2 bars "
                  "quarters, 4 bars halves.")
-    reg.continuous(f"{g}.length", "Seq length", lambda: seq.length,
-                   lambda v: setattr(seq, "length", int(_clamp(round(v), 1, STEPS))),
+    reg.continuous(f"{g}.length", "Seq length", *writes.cell(seq, "length", lambda v: int(_clamp(round(v), 1, STEPS))),
                    lo=1, hi=STEPS, integer=True, fmt=lambda v: f"{int(v)} steps", group=g,
                    tip="The pattern wraps after this many steps.")
-    reg.continuous(f"{g}.swing", "Seq swing", lambda: seq.swing,
-                   lambda v: setattr(seq, "swing", float(_clamp(v, 0.0, SWING_HI))),
+    reg.continuous(f"{g}.swing", "Seq swing", *writes.cell(seq, "swing", lambda v: float(_clamp(v, 0.0, SWING_HI))),
                    lo=0.0, hi=SWING_HI, fmt=lambda v: f"swing {v:.2f}", group=g,
                    tip="How late every odd step lands, as a fraction of a step.")
-    reg.continuous(f"{g}.gate", "Seq gate", lambda: getattr(seq, "gate", GATE),
-                   lambda v: setattr(seq, "gate", float(_clamp(v, GATE_LO, GATE_HI))),
+    reg.continuous(f"{g}.gate", "Seq gate", *writes.cell(seq, "gate", lambda v: float(_clamp(v, GATE_LO, GATE_HI))),
                    lo=GATE_LO, hi=GATE_HI, fmt=lambda v: f"gate {v:.2f}", group=g,
                    tip="How long a step holds a gate-mode envelope open, as a fraction "
                        "of a step. One-shot envelopes ignore it.")

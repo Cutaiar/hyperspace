@@ -1,0 +1,794 @@
+"""Every section stays inside the pane at every width from SIDE_MIN: rows wrap, tags shrink, text is
+cut, and nothing a section draws passes the pane's right edge or lies over another control."""
+
+from __future__ import annotations
+
+import itertools
+from contextlib import contextmanager
+from types import SimpleNamespace as NS
+
+import pytest
+from imgui_bundle import imgui
+from support.save_live import _graph
+from support.ui_pane import WIDE, _focus_rig, _only, _spills, _st, _tall_driver
+from support.ui_shell import (
+    _output_page,
+    build_rig,
+    frame,
+    page_frame,
+)
+from ui_driver import Driver
+
+from hyperspace import (
+    graphview,
+    kinect,
+    playlist,
+    ui,
+    ui_camera,
+    ui_graph,
+    ui_kinect,
+    ui_loadable,
+    ui_pane,
+    ui_players,
+    ui_playlist,
+    ui_routing,
+)
+from hyperspace.analyzer import N_MAX
+from hyperspace.app import CONTROL_SIZE
+from hyperspace.library import LOADABLE, RETIRED_MODULES
+from hyperspace.players import Duty
+from hyperspace.playlist import Entry, Playing, Playlist
+from hyperspace.ui import PAGE_KEYS
+from panel._4 import bank, lfo_frame, lfo_rig
+
+# ---- every section, at three layouts ----
+
+LAYOUTS = ["band", "min", "default"]
+FRACTALS = ("Menger sponge", "Sierpinski 5-cell")
+FRACTAL_CONTROLS = ("view.frac_detail", "view.frac_far", "view.frac_near", "view.frac_additive",
+                    "view.frac_top")
+SECTION_CASES = [pytest.param(k, None, id=k) for k in ui_pane.KEYS if k != "selection"] + [
+    pytest.param("hands", "grip open", id="hands with the grip open whole"),
+    *(pytest.param("fractal", name, id=f"fractal on {name}") for name in FRACTALS),
+]
+
+
+def _with_seq(r):
+    """The sequencer and its envelopes, as app.py gives the panel them."""
+    from hyperspace import envelope, sequencer
+    envs, seq = envelope.Envelopes(), sequencer.Sequencer()
+    envelope.register(r.reg, envs, r.panel.clock)
+    sequencer.register(r.reg, seq, r.panel.clock)
+    r.panel.envs, r.panel.seq = envs, seq
+
+
+def _chip(key: str) -> str:
+    """The id of the chip that lights for view `key`: its own, or the sections chip for one of
+    the menu's."""
+    return "pane.sections" if key in ui_pane.MENU else f"pane.{key}"
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("layout", LAYOUTS)
+@pytest.mark.parametrize("key, variant", SECTION_CASES)
+def test_every_section_stays_inside_the_pane_at_every_layout(tmp_path, monkeypatch, key,
+                                                             variant, layout):
+    from hyperspace.geometry import shape_index
+
+    with build_rig(tmp_path) as r:
+        _with_seq(r)
+        if variant == "grip open":
+            r.reg["grip.on"].set(True)
+            r.reg["grip.inertia"].set(True)
+        d = _focus_rig(r, monkeypatch, layout)
+        if variant in FRACTALS:
+            r.reg["view.shape"].set(shape_index(variant))
+        r.reg["ui.page"].set(PAGE_KEYS.index(key))
+        d.run(d.wait(4))
+        st = _st(r)
+        assert key in st["pane_drawn"]
+        (_x, y), (_w, h) = st["details_rect"]
+        head = d.rect(_chip(key))
+        assert y <= head[1] and head[3] <= y + h, (head, st["details_rect"])
+        for pid in FRACTAL_CONTROLS if variant in FRACTALS else ():
+            d.rect(pid)                                  # drawn (raises if not)
+        spills = _spills(d, st)
+        assert not spills, sorted(spills)
+        if variant in FRACTALS:
+            r.reg["view.shape"].set(3)
+            d.run(d.wait(3))
+            assert "view.frac_detail" not in d.rects
+
+
+def test_the_page_never_scrolls_and_the_canvas_keeps_its_width(tmp_path, monkeypatch):
+    sizes = []
+    real = ui_graph._canvas
+
+    def spy(panel, st, view, size, through=0.0):
+        sizes.append((size.x, size.y,
+                      imgui.internal.get_current_window().parent_window.scrollbar_y))
+        real(panel, st, view, size, through)
+    monkeypatch.setattr(ui_graph, "_canvas", spy)
+    with build_rig(tmp_path) as rig:
+        for _ in range(4):
+            frame(rig.panel, "graph")
+    assert len(set(sizes)) == 1 and sizes[0][2] is False
+
+
+# ---- long text ----
+
+
+def _in_a_pane(width: float, draw):
+    """`draw` in a window of `width`; (the right edge of what it drew, the window's right)."""
+    imgui.new_frame()
+    imgui.set_next_window_size(imgui.ImVec2(width, 400))
+    imgui.begin("##narrow")
+    edge = imgui.get_window_pos().x + width
+    try:
+        draw()
+        return imgui.get_item_rect_max().x, edge
+    finally:
+        imgui.end()
+        imgui.end_frame()
+
+
+SINKS_NOTE = "the meta controller's — out to a sink · right-click a param: Learn sink"
+
+
+def _routing_headings(tmp_path, monkeypatch, width):
+    with build_rig(tmp_path):
+        for title, note in (("meta controller", "its own rows — edit bindings.json"),
+                            ("sinks", SINKS_NOTE)):
+            right, edge = _in_a_pane(width, lambda t=title, n=note: ui_routing._heading(t, n))
+            assert right <= edge, (title, width)
+
+
+def _show_line(tmp_path, monkeypatch, width):
+    def draw():
+        ui._micro(ui.fit_micro(ui_loadable.SHOW_LINE, imgui.get_content_region_avail().x))
+
+    with build_rig(tmp_path):
+        right, edge = _in_a_pane(width, draw)
+        assert right <= edge
+
+
+def _four_outputs(tmp_path, monkeypatch, width):
+    with build_rig(tmp_path) as rig:
+        rig.panel.output.allowed = True
+        for sl in rig.slots:
+            sl.error = "present: RuntimeError: a long error that the page must cut to fit"
+        drawn, edges = _output_page(rig, monkeypatch, body=True)
+        # (the two mutes; "through" is the loadable patch's wiring)
+        assert drawn.count("picture") == 4 and drawn.count("through effects") == 0
+        for s, right, edge in edges:
+            assert right <= edge + 1, f"{s!r} runs past the page ({right} > {edge})"
+
+
+@contextmanager
+def _audio_pane(tmp_path, monkeypatch, width):
+    """The audio section alone in the real pane at `width`: (r, d, st)."""
+    with build_rig(tmp_path) as r:
+        r.reg.toggle("audio.mix", "Video sound", lambda: False, lambda on: None, group="audio",
+                     persist=False)
+        for pid in ("audio.stop", "audio.play", "audio.restart"):
+            if pid not in r.reg:
+                r.reg.trigger(pid, pid, lambda: None, group="audio")
+        r.panel.desk = False
+        r.panel.page = PAGE_KEYS.index("graph")
+        d = _tall_driver(r, monkeypatch)
+        d.run(d.wait(2))
+        st = _st(r)
+        st["side_w"] = width
+        _only(r, "audio")
+        yield r, d, st
+
+
+def _video_sound_line(tmp_path, monkeypatch, width):
+    with _audio_pane(tmp_path, monkeypatch, width) as (r, d, st):
+        lines: list[tuple] = []
+        drawn = imgui.text_colored
+
+        def noted(color, text, *a):
+            drawn(color, text, *a)
+            if text == ui.VIDEO_SOUND_REACHES:
+                lo, hi = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+                lines.append((lo.x, lo.y, hi.x, hi.y))
+
+        monkeypatch.setattr(imgui, "text_colored", noted)
+        r.panel.audio.on, r.panel.audio.mode = True, "mix"
+        d.run(d.wait(3))
+        assert lines
+        (px, _py), (pw, _ph) = st["details_rect"]
+        x0, y0, x1, y1 = lines[-1]
+        assert x0 >= px and x1 <= px + pw, (x0, x1, px, pw)
+        assert d.rect("audio.mix")[3] <= y0, "under the toggle"
+        assert y1 <= d.rect("Load track")[1], "above the next row"
+        assert _spills(d, st) == []
+
+
+def _silent_line(tmp_path, monkeypatch, width):
+    with _audio_pane(tmp_path, monkeypatch, width) as (r, d, st):
+        audio = r.panel.audio
+        audio.on, audio.mode, audio._mixer = True, "mix", NS(playing=0, failed=False)
+        drawn, seen = imgui.text_disabled, []
+
+        def noted(text, *a):
+            drawn(text, *a)
+            if text.startswith("silent until"):
+                seen.append((text, imgui.get_item_rect_max().x))
+
+        monkeypatch.setattr(imgui, "text_disabled", noted)
+        d.run(d.wait(3))
+        text, right = seen[-1]
+        assert "an on-air channel's sound" in text
+        (px, _py), (pw, _ph) = st["details_rect"]
+        assert right <= px + pw, (right, px, pw)
+
+
+# the Kinect's pane, over a stand-in device
+
+PANE_WINDOW = "kinect.pane.test"
+KINECT_CONTROLS = {
+    "kinect.tilt", "kinect.tilt.go", "kinect.tilt.level", "kinect.led", "kinect.ir",
+    "kinect.video.off", "kinect.video.color", "kinect.video.ir", "kinect.auto_exposure",
+    "kinect.white_balance", "kinect.flicker", "kinect.exposure", "kinect.restart",
+    "kinect.reconnect", "kinect.near", "kinect.far", "kinect.centre", "kinect.step",
+    "kinect.mirror", "kinect.radar", "kinect.body.on", "kinect.body", "kinect.body.rest",
+    "kinect.body.iterations", "kinect.body.height", "kinect.body.reseed"}
+OPEN = {k: "" for k in ("tilt", "led", "ir", "video", "restart", "reconnect", "auto_exposure",
+                        "white_balance", "flicker")}
+
+
+def _radar_profile() -> tuple:
+    """A person's width of readings at 2 m, a wall at 4 m, gaps."""
+    p = [0] * kinect.RADAR_COLS
+    for c in range(30, 42):
+        p[c] = 2000
+    for c in range(60, 80):
+        p[c] = 4000
+    p[5] = 9000                                   # past the radar's range
+    return tuple(p)
+
+
+def _tracker():
+    """A body tracker that has fitted a person (no thread runs)."""
+    import numpy as np
+
+    from hyperspace import bodytrack, skeleton
+
+    tr = bodytrack.BodyTracker("room", start=False)
+    joints = skeleton.figure(1.75, (0.0, -1.0, -0.5), mirror=True, raise_l=60).astype(np.float32)
+    tr.body = skeleton.Body(joints, 0.9, np.full(skeleton.NJ, 0.9, np.float32), 0.012,
+                            "tracking", 7, 1.0, {"centroids": 1.0}, 18.0, 1.75, True, 512)
+    tr.want()
+    return tr
+
+
+class Dev:
+    """What the pane reads of a KinectDevice."""
+
+    role, kind = "room", "kinect"
+
+    def __init__(self, **tele):
+        base = {"live": True, "model": "1414", "depth_fps": 30.0, "video_fps": 29.0,
+                "frames": 1234, "video_frames": 1200, "restarts": 2, "reconnects": 1,
+                "share": 0.93, "nearest": 0.52, "median": 1.84, "points": 61234, "tilt": 1.0,
+                "tilt_status": "stopped", "accel": (-0.38, 9.44, 0.2), "led": "green",
+                "target": 0.0, "ir": 30, "exposure": 10000, "flags": {"auto_exposure": False},
+                "video": "color", "log": "", "said": "", "can": {**OPEN, "exposure": ""},
+                "focal": 575.0, "radar": _radar_profile()}
+        self.telemetry = kinect.Telemetry(**{**base, **tele})
+        self.status = "connected"
+        self.options = kinect.Options()
+        self.asked: list[tuple] = []
+        self.placed: list[dict] = []
+        self.tracker = _tracker()
+
+    def request(self, kind, value=None):
+        self.asked.append((kind, value))
+        return ""
+
+    def place(self, **kw):
+        self.placed.append(kw)
+        return ""
+
+
+class KinectPane:
+    """The Kinect pane drawn in a window of a width, a frame at a time."""
+
+    def __init__(self, r, monkeypatch, dev, width, height=1800):
+        self.r, self.dev, self.size = r, dev, (width, height)
+        imgui.get_io().display_size = imgui.ImVec2(width + 40, height + 40)
+        self.d = Driver(step=self.frame)
+        self.d.record(monkeypatch.setattr)
+        self.d.run(self.d.wait(3))
+
+    def frame(self) -> None:
+        r = self.r
+        st = ui_graph._state(r.panel)
+        node = graphview.VNode(f"device:{self.dev.role}", "device", self.dev.role, ref=self.dev)
+        imgui.new_frame()
+        imgui.set_next_window_pos(imgui.ImVec2(10, 10))
+        imgui.set_next_window_size(imgui.ImVec2(*self.size))
+        imgui.begin(PANE_WINDOW, None, imgui.WindowFlags_.no_move)
+        ui_graph._side(r.panel, st, st["view"], ("node", node))
+        imgui.end()
+        imgui.end_frame()
+
+    def spills(self) -> list[tuple[str, float]]:
+        right = 10 + self.size[0]
+        return [(k, round(x1 - right, 1)) for k, (x0, _y0, x1, _y1) in self.d.rects.items()
+                if x0 < right and x1 > right + 1]
+
+
+@contextmanager
+def _kinect_rig(tmp_path):
+    with build_rig(tmp_path) as r:
+        imgui.get_io().set_ini_filename("")           # these tests save no layout (imgui.ini)
+        r.panel.desk = False
+        ui_graph._state(r.panel)
+        frame(r.panel, "graph")
+        yield r
+
+
+def _kinect_dead_sensor(tmp_path, monkeypatch, width):
+    """A motor that did not open, a long libfreenect line, nothing live."""
+    with _kinect_rig(tmp_path) as rig:
+        dev = Dev(live=False, motor_why="the motor would not open ("
+                  + "LIBUSB_ERROR_ACCESS " * 6 + "); the camera runs without it",
+                  log="x" * 300, said="tilt: " + "y" * 200,
+                  model="not a 1414 (bcdDevice 99999)", can={})
+        dev.status = "error: " + "another app holds the Kinect " * 4
+        p = KinectPane(rig, monkeypatch, dev, width)
+        assert KINECT_CONTROLS <= set(p.d.rects)
+        assert not p.spills(), p.spills()
+
+
+# case name -> (the test's width or None, what it runs)
+LONG_TEXT = {
+    "routing headings": _routing_headings,
+    "show line": _show_line,
+    "four outputs": _four_outputs,
+    "video sound line": _video_sound_line,
+    "silent line": _silent_line,
+    "dead Kinect": _kinect_dead_sensor,
+}
+WIDTHS = [pytest.param(ui_graph.SIDE_MIN, id="SIDE_MIN"), pytest.param(ui_graph.SIDE_W, id="SIDE_W")]
+
+
+@pytest.mark.parametrize("width", WIDTHS)
+@pytest.mark.parametrize("case", sorted(LONG_TEXT))
+def test_long_text_stays_inside_the_pane(tmp_path, monkeypatch, case, width):
+    LONG_TEXT[case](tmp_path, monkeypatch, width)
+
+
+# ---- tags and chips ----
+
+
+def _overlap(a, b) -> bool:
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def _rects(panel):
+    return dict(ui_loadable._state(panel)["rects"])
+
+
+def _page(panel, n: int = 2):
+    """The PRESETS page drawn `n` frames; the page's state."""
+    page_frame(panel, "loadable")
+    for _ in range(n - 1):
+        page_frame(panel)
+    return ui_loadable._state(panel)
+
+
+def _tags_shown(tmp_path, monkeypatch):
+    spans = [(float(k), k + 2.5) for k in range(0, 12, 2)]
+    assert ui.tags_shown(spans, 3, 0.0) == [0, 3, 5]
+    assert ui.tags_shown([(0.0, 1.0), (2.0, 3.0)], 1, 0.5) == [0, 1]
+    assert ui.tags_shown([], 0) == []
+
+
+def _band_tags(tmp_path, monkeypatch):
+    tags: dict[str, tuple[float, float]] = {}
+    real = imgui.text_colored
+
+    def noted(color, s, *a):
+        real(color, s, *a)
+        tags[s] = (imgui.get_item_rect_min().x, imgui.get_item_rect_max().x)
+    monkeypatch.setattr(imgui, "text_colored", noted)
+    with build_rig(tmp_path) as r:
+        r.panel.desk = False
+        r.panel.page = PAGE_KEYS.index("graph")
+        d = _tall_driver(r, monkeypatch)
+        d.run(d.wait(2))
+        _st(r)["side_w"] = ui_graph.SIDE_MIN
+        _only(r, "analyzer")
+        d.run(d.wait(3))
+        assert set(r.chain.band_names) <= set(tags)           # all six read at the narrowest
+        while r.chain.n < N_MAX:
+            r.panel.control.add_band()
+        r.panel.control.selb = 7
+        tags.clear()
+        d.run(d.wait(1))
+        tags.clear()
+        d.step()
+        shown = sorted(tags[n] for n in r.chain.band_names if n in tags)
+        assert r.chain.band_names[7] in tags and 1 < len(shown) < N_MAX
+        assert all(a[1] < b[0] for a, b in itertools.pairwise(shown)), shown
+
+
+def _module_strips(tmp_path, monkeypatch, width):
+    """Every module strip with its reset, and the loadable patches' strip, dirty: each clears
+    the others and the strip's right edge, where it wraps, where it squeezes, where it has room."""
+    with build_rig(tmp_path) as rig:
+        panel, lib = rig.panel, rig.lib
+        monkeypatch.setattr(ui_loadable, "dirty", lambda *a, **k: True)
+        modules = [g for g in lib.groups() if g not in lib.kinds and g not in RETIRED_MODULES]
+        assert "view" in modules and "pattern" in modules
+        groups = [*modules, LOADABLE]
+        imgui.new_frame()
+        imgui.set_next_window_pos(imgui.ImVec2(0, 0))
+        imgui.set_next_window_size(
+            imgui.ImVec2(width + 2 * imgui.get_style().window_padding.x, 800))
+        imgui.begin("strips", None, imgui.WindowFlags_.no_scrollbar)
+        avail = imgui.get_content_region_avail().x
+        right = imgui.get_cursor_screen_pos().x + avail
+        for group in groups:
+            ui_loadable.strip(panel, group)
+        imgui.end()
+        imgui.end_frame()
+        assert avail == pytest.approx(width)
+        rects = _rects(panel)
+        for group in groups:
+            items = {k: v for k, v in rects.items() if k.startswith(f"strip.{group}.")}
+            chips = (("name", "next", "save", "as", "reset") if group in modules
+                     else ("name", "new", "save", "as"))
+            assert {f"strip.{group}.{k}" for k in chips} <= set(items), group
+            keys = sorted(items)
+            for i, a in enumerate(keys):
+                assert items[a][2] <= right + 1, a
+                for b in keys[i + 1:]:
+                    assert not _overlap(items[a], items[b]), (a, b, items[a], items[b])
+
+
+def _show_row(tmp_path, monkeypatch):
+    with build_rig(tmp_path) as rig:
+        imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
+        rects = _page(rig.panel, 3)["rects"]
+        name, line = rects["show.name"], rects["show.line"]
+        assert line[3] <= name[1] and line[0] <= name[0]
+        keys = ["show.name", "show.menu", "show.save", "show.save_as", "show.new"]
+        for i, a in enumerate(keys):
+            for b in keys[i + 1:]:
+                assert not _overlap(rects[a], rects[b]), (a, b)
+            assert rects[a][1] < name[3] and name[1] < rects[a][3], a   # one row
+        assert rects["show.new"][2] <= ui_loadable._state(rig.panel)["page"]["right"] + 1
+
+
+LONG_GHOST_ERROR = ("ghost hands: ValueError: setting an array element with a sequence. The "
+                    "requested array has an inhomogeneous shape after 1 dimensions.")
+
+
+def _every_ghost_line(rig) -> None:
+    """The ghost at its fullest: on, a guide, tethers, MARIONETTE (the longest style), an
+    unmeasured mode and a long error."""
+    for pid, v in (("ghost.on", True), ("ghost.guide", 2), ("ghost.tethers", True),
+                   ("ghost.style", 4)):
+        rig.reg[pid].set(v)
+    rig.panel.hands.cfg["mode"] = "screentop"
+    rig.panel.renderer = NS(ghost=NS(error=LONG_GHOST_ERROR))
+
+
+def _ghost_rects(rig, monkeypatch, display, panel_w):
+    """Every item the ghost block draws as screen rects, and the page's right edge, after three
+    frames at `display`; with `panel_w`, at a window that makes CONTROLS that wide."""
+    import hyperspace.hands.panel as hp
+
+    rects: list[tuple[str, tuple]] = []
+    right: list[float] = []
+    live = [False]
+
+    def item(name, real):
+        def rec(label, *a, **k):
+            out = real(label, *a, **k)
+            if live[0]:
+                lo, hi = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+                key = label if isinstance(label, str) else name
+                rects.append((key, (lo.x, lo.y, hi.x, hi.y)))
+            return out
+        return rec
+    real_ghost = hp._ghost
+
+    def ghost(panel):
+        right.append(imgui.get_cursor_screen_pos().x + imgui.get_content_region_avail().x)
+        live[0] = True
+        try:
+            real_ghost(panel)
+        finally:
+            live[0] = False
+    with monkeypatch.context() as m:
+        for fn in ("checkbox", "slider_float", "slider_int", "combo", "button", "dummy",
+                   "invisible_button"):
+            m.setattr(ui.imgui, fn, item(fn, getattr(imgui, fn)))
+        m.setattr(hp, "_ghost", ghost)
+        if panel_w is not None:
+            display = (panel_w + 2 * ui.PANEL_EDGE, display[1])
+            rig.panel.desk = False
+        imgui.get_io().display_size = imgui.ImVec2(*display)
+        for _ in range(3):
+            rects.clear()
+            if panel_w is None:
+                page_frame(rig.panel, "hands")
+                continue
+            imgui.new_frame()
+            rig.panel.reg["ui.page"].set(PAGE_KEYS.index("hands"))
+            rig.panel.draw(1 / 60, 60.0)
+            imgui.end_frame()
+    return rects, right[-1]
+
+
+def _ghost_controls(tmp_path, monkeypatch, display, panel_w):
+    from hyperspace import placement
+
+    assert placement.MIN_SIZE[0] == 320
+    with build_rig(tmp_path) as rig:
+        _every_ghost_line(rig)
+        rects, right = _ghost_rects(rig, monkeypatch, display, panel_w)
+        names = [k.split("##")[-1] for k, _ in rects]
+        for want in ("ghost.on", "ghost.alpha", "ghost.style", "ghost.material", "ghost.guide",
+                     "ghost.more"):
+            assert want in names, (want, names)
+        for k, (a, ra) in enumerate(rects):
+            assert ra[2] <= right + 0.5, f"{a!r} runs past the page ({ra[2]:.1f} > {right:.1f})"
+            for b, rb in rects[k + 1:]:
+                apart = ra[2] <= rb[0] + 0.5 or rb[2] <= ra[0] + 0.5 \
+                    or ra[3] <= rb[1] + 0.5 or rb[3] <= ra[1] + 0.5
+                assert apart, f"{a!r} {ra} overlaps {b!r} {rb}"
+
+
+def _player_tokens(tmp_path, monkeypatch):
+    duties = dict.fromkeys((1, 2, 3, 4), Duty.ON_AIR)
+    bd = ui_players.lay_out(240.0, duties, {1: ["a", "b", "c"]})
+    rects = [c.rect for c in bd.cards.values()]
+    for i, a in enumerate(rects):
+        for b in rects[i + 1:]:
+            assert a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1]
+
+
+CHIP_CASES = [
+    pytest.param(_tags_shown, (), id="tags_shown"),
+    pytest.param(_band_tags, (), id="band tags"),
+    *(pytest.param(_module_strips, (w,), id=f"strips at {w:g}") for w in (258.0, 340.0, 600.0)),
+    pytest.param(_show_row, (), id="the show row"),
+    pytest.param(_ghost_controls, (CONTROL_SIZE, None), id="ghost at the control window"),
+    pytest.param(_ghost_controls, ((320, CONTROL_SIZE[1]), None), id="ghost at MIN_SIZE"),
+    pytest.param(_ghost_controls, (CONTROL_SIZE, 440), id="ghost at 440"),
+    pytest.param(_player_tokens, (), id="player tokens"),
+]
+
+
+@pytest.mark.parametrize("run, args", CHIP_CASES)
+def test_tags_and_chips_never_touch_or_overlap(tmp_path, monkeypatch, run, args):
+    run(tmp_path, monkeypatch, *args)
+
+
+# ---- the Kinect, players and camera sections ----
+
+
+def _kinect_controls(tmp_path, monkeypatch, width):
+    with _kinect_rig(tmp_path) as rig:
+        p = KinectPane(rig, monkeypatch, Dev(), width)
+        assert KINECT_CONTROLS <= set(p.d.rects), sorted(KINECT_CONTROLS - set(p.d.rects))
+        assert not p.spills(), p.spills()
+
+
+def _kinect_radar(tmp_path, monkeypatch, width):
+    with _kinect_rig(tmp_path) as rig:
+        for tele in ({}, {"live": False, "radar": None, "can": {}}, {"radar": None}):
+            dev = Dev(**tele)
+            p = KinectPane(rig, monkeypatch, dev, width)
+            x0, y0, x1, y1 = p.d.rects["kinect.radar"]
+            assert 10 <= x0 and x1 <= 10 + width + 1 and y1 - y0 <= ui_kinect.RADAR_MAX_H + 1
+            assert (y1 - y0) == pytest.approx(
+                min((x1 - x0) * ui_kinect.RADAR_ASPECT, ui_kinect.RADAR_MAX_H), abs=1)
+            assert not p.spills(), p.spills()
+            p.d.run(p.d.wait(5))
+            assert dev.asked == [] and dev.placed == []
+
+
+def _players_layout(tmp_path, monkeypatch, width):
+    """The board's boxes at one width, across scales and seat counts: cards inside their lanes,
+    cells inside their cards, lanes and tray inside the width."""
+    for s in (1.0, 1.6, 2.4):
+        for n in (0, 1, 5, 9):
+            roles = [f"r{k}" for k in range(n)]
+            duties = {1: Duty.ON_AIR, 2: Duty.OFF_AIR, 3: Duty.ON_AIR, 4: Duty.ON_AIR}
+            bd = ui_players.lay_out(width, duties, {1: roles, 2: roles}, s, tray=n)
+            for c in bd.cards.values():
+                lane = bd.lanes[duties[c.number]]
+                assert lane[0] <= c.rect[0] and c.rect[2] <= lane[2] + 0.01
+                assert lane[1] <= c.rect[1] and c.rect[3] <= lane[3] + 0.01
+                for _role, cell in c.cells:
+                    assert c.rect[0] <= cell[0] and cell[2] <= c.rect[2] + 0.01
+                    assert c.rect[1] <= cell[1] and cell[3] <= c.rect[3] + 0.01
+            for b in (*bd.lanes.values(), bd.tray, *bd.tray_cells):
+                assert 0 <= b[0] and b[2] <= width + 0.01
+                assert b[3] <= bd.h + 0.01
+
+
+def _players_section(tmp_path, monkeypatch, side):
+    roles = ("pad", "p2", "p3", "p4", "edge", "apc40", "leap", "osc1")
+    from panel._4 import with_meta
+
+    with build_rig(tmp_path) as r:
+        r.panel.desk = False
+        imgui.get_io().display_size = imgui.ImVec2(*WIDE)
+        with_meta(r, tmp_path, monkeypatch, roles=roles)
+        d = Driver(step=lambda: frame(r.panel))
+        d.record(monkeypatch.setattr)
+        d.run(d.wait(2))
+        st = ui_graph._state(r.panel)
+        st["side_w"] = side
+        r.reg["ui.page"].set(PAGE_KEYS.index("players"))
+        d.run(d.wait(4))
+        (x, _y), (w, _h) = st["details_rect"]
+        ids = [k for k in d.rects if k.startswith("players.") and k != "players.open"]
+        assert len(ids) > 8
+        for k in ids:
+            assert d.rects[k][2] <= x + w + 1, (k, d.rects[k], x + w)
+
+
+def _camera_section(tmp_path, monkeypatch, width):
+    sliders = ui_camera.ORBIT + ui_camera.EYE
+    with build_rig(tmp_path) as r:
+        r.panel.desk = False
+        imgui.get_io().display_size = imgui.ImVec2(*WIDE)
+        d = Driver(step=lambda: frame(r.panel))
+        d.record(monkeypatch.setattr)
+        d.run(d.wait(2))
+        ui_graph._state(r.panel)["side_w"] = ui_graph.SIDE_W
+        r.reg["ui.page"].set(PAGE_KEYS.index("camera"))
+        d.run(d.wait(4))
+        ui_graph._state(r.panel)["side_w"] = width
+        d.run(d.wait(3))
+        (x, _y), (w, _h) = ui_graph._state(r.panel)["details_rect"]
+        for pid in (*sliders, ui_camera.RESET):
+            assert d.rect(pid)[2] <= x + w + 1, pid
+
+
+FIT_CASES = [
+    *(pytest.param(run, (w,), id=f"{name} at {label}")
+      for name, run in (("kinect controls", _kinect_controls), ("radar", _kinect_radar))
+      for label, w in (("SIDE_MIN", ui_graph.SIDE_MIN), ("SIDE_W", ui_graph.SIDE_W))),
+    *(pytest.param(_players_layout, (w,), id=f"players layout at {w:g}")
+      for w in (150.0, 178.0, 240.0, 320.0, 700.0, 960.0, 1900.0)),
+    pytest.param(_players_section, (ui_graph.SIDE_MIN,), id="players section at SIDE_MIN"),
+    pytest.param(_players_section, (ui_graph.SIDE_W,), id="players section at SIDE_W"),
+    pytest.param(_camera_section, (ui_graph.SIDE_MIN,), id="camera at SIDE_MIN"),
+]
+
+
+@pytest.mark.parametrize("run, args", FIT_CASES)
+def test_the_kinect_players_and_camera_sections_fit_side_min(tmp_path, monkeypatch, run, args):
+    run(tmp_path, monkeypatch, *args)
+
+
+# ---- the playlist popup ----
+
+
+class _Meta:
+    """Stand-in decks for `Playing`: nothing is loaded in these tests."""
+
+    def __init__(self):
+        self.on_air = self.off_air = NS(loaded_patch=NS(load=lambda name: None))
+        self.mixing = False
+
+    def crossfade(self, to=None, seconds=None):
+        pass
+
+
+def _forty(r, at: int | None):
+    lib = r.panel.library
+    p = r.panel.playing = Playing(_Meta(), lib)
+    playlist.register(r.reg, p)
+    playlist.save(lib, Playlist("long", [Entry(f"look {k}", 60.0) for k in range(40)]))
+    assert p.select("long")
+    if at is not None:
+        p.on, p.at, p.fade_at, p.load_at = True, at, 1e9, 1e9
+    return p
+
+
+def _in_box(rect, box) -> bool:
+    return box[1] - 1 <= rect[1] and rect[3] <= box[3] + 1
+
+
+@pytest.mark.parametrize("at", [None, 0, 31, 39])
+def test_the_playlist_popup_stays_on_screen_and_a_click_hits_its_row(tmp_path, monkeypatch, at):
+    with build_rig(tmp_path) as r:
+        p = _forty(r, at)
+        d = _graph(r, monkeypatch, size=(1280, 900))
+        d.run(d.wait(2), d.click("graph.playlist", frames=2), d.wait(3))
+        st = _st(r)
+        if at is not None:                                        # a playlist on air
+            y1 = st["playlist_rect"][3]
+            assert y1 <= 900                                          # the popup ends on screen
+            box = st["playlist_entries_rect"]
+            assert box[3] <= y1
+            assert _in_box(d.rect(f"playlist.dwell.{at}"), box)       # the one on air, in view
+            assert _in_box(d.rect("playlist.add"), (0, 0, 0, 900))    # and the add list under it
+            # rows big enough for a trackpad
+            assert d.rect(f"playlist.out.{at}")[3] - d.rect(f"playlist.out.{at}")[1] \
+                >= ui_playlist.ROW_H - 0.5
+            dwell = d.rect(f"playlist.dwell.{at}")
+            assert dwell[3] - dwell[1] >= ui_playlist.ROW_H - 0.5
+            if at == 0:
+                assert not _in_box(d.rect("playlist.dwell.39"), box)  # forty do not all fit
+                # a trackpad's scroll over the list
+                d.run(d.move(((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)))
+                for _ in range(40):
+                    imgui.get_io().add_mouse_wheel_event(0.0, -1.0)
+                    d.run(d.wait(1))
+                assert _in_box(d.rect("playlist.dwell.39"), box)
+                assert not _in_box(d.rect("playlist.dwell.0"), box)
+                # the next look goes on air: the list goes to it, once
+                p.at = 1
+                d.run(d.wait(3))
+                assert _in_box(d.rect("playlist.dwell.1"), box)
+                # and a hand's scroll after that is left alone
+                for _ in range(40):
+                    imgui.get_io().add_mouse_wheel_event(0.0, -1.0)
+                    d.run(d.wait(1))
+                assert _in_box(d.rect("playlist.dwell.39"), box)
+        # a click on a row far down lands on that row
+        d.run(d.click("playlist.out.35", frames=2), d.wait(1))     # scrolled to, then clicked
+        assert [e.loadable for e in p.playlist.entries][35] == "look 36"
+        assert len(p.playlist.entries) == 39
+
+
+# ---- the LFO page ----
+
+
+def test_sixteen_lfos_scroll_so_every_strip_is_reachable(tmp_path, monkeypatch):
+    from hyperspace import ui_lfo
+    from hyperspace.ui import Panel
+
+    with lfo_rig(tmp_path) as rig:
+        bank(rig.lfos, list(range(1, 17)))
+        ui_lfo.select(rig.panel, 9)
+        over = {}
+        draw = Panel._page_lfo
+
+        def measured(self, dt):
+            draw(self, dt)
+            over["lfo"] = imgui.get_scroll_max_y()
+        monkeypatch.setattr(Panel, "_page_lfo", measured)
+        for _ in range(3):
+            lfo_frame(rig.panel)
+        assert over["lfo"] > 0                       # the page child scrolls
+        assert ui_lfo.selected(rig.panel, rig.lfos) == 9
+
+
+# ---- the narrow band ----
+
+
+def test_the_narrow_band_holds_the_chips_and_one_view(tmp_path, monkeypatch):
+    with build_rig(tmp_path) as r:
+        d = Driver(step=lambda: frame(r.panel, "graph"))    # the rig's 820 px window
+        d.record(monkeypatch.setattr)
+        d.run(d.wait(3))
+        st = _st(r)
+        assert st["details_rect"][1][1] == ui_graph.BELOW_H
+        assert st["pane_drawn"] == ["selection"]
+        heads = [d.rect(f"pane.{k}") for k in ui_pane.TABS] + [d.rect("pane.sections")]
+        (bx, _by), (bw, _bh) = st["details_rect"]
+        assert all(bx <= rc[0] and rc[2] <= bx + bw + 1 for rc in heads)
+        rows = sorted({round(rc[1]) for rc in heads})
+        assert 1 <= len(rows) <= 3
+        assert [round(rc[1]) for rc in heads] == sorted(round(rc[1]) for rc in heads)
+        d.step = lambda: frame(r.panel)
+        d.run(d.click("pane.loadable"), d.park(), d.wait(2))
+        assert st["pane_drawn"] == ["loadable"]
+        assert st["details_rect"][1][1] > ui_graph.BELOW_H
+        d.run(d.click("pane.selection"), d.park(), d.wait(2))
+        assert st["pane_drawn"] == ["selection"]
+        assert st["details_rect"][1][1] == ui_graph.BELOW_H

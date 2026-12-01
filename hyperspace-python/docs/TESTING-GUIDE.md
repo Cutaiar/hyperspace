@@ -179,39 +179,49 @@ changes brightness or volume instead).
 
 ## Running the automated tests (tiers)
 
-`uv run pytest` is the inner loop: it runs the fast tier on every core
-(its size and cost: the last-measured line in `ENGINEERING.md` §16). It leaves out four
-tiers that `tests/conftest.py` marks by name:
+**Where the tests live.** Each test is in `tests/<part>/`, one folder per
+architecture part (`ARCHITECTURE.md` §1) plus `contracts/` for the
+repository's own rules, one file per topic. A helper more than one file
+uses is in `tests/support/`; a helper only one part uses is a `_<n>.py`
+module beside that part's tests. No test file imports another test file.
+`tests/<part>/` and `tests/support/` are packages, so two parts can each
+have a `test_keys.py`.
 
-- `golden`: the golden-frame draws (`tests/test_golden_frames.py`: one
-  test per rig job, comparing hashes, the shader programs pooled).
-  Run them after touching rendering, shaders, a preset or
-  the graph's evaluation, and once before a merge.
-- `slow`: about 1 s or more each (torch dream, undo, plan 12 presets,
-  whole-library sweeps).
-- `live`: Syphon, NDI and file loopbacks with timeouts; they share global
-  names, so they run on one worker and can fail under heavy load. Plan
-  39's two real-model tests are here too (Apple Vision and torchvision,
-  once each on a made-up frame: `uv run pytest -q --all tests/test_segment.py`).
-- `sweep`: a test that walks a whole library of content (every effect, knob,
-  shape or corpus loadable patch), a soak, or a finished migration's old-way
-  check (row 870). Run them while changing that content: `uv run pytest -m sweep`.
-  CI runs them on a runner of their own when a PR touches what they walk
-  (`.github/workflows/sweeps.yml`), never in the merge gate.
+**The tiers.** Every test carries its own tier marker; one with none is in the
+fast tier.
 
-GL-window tests (a real hidden GLFW window: `test_the_drawings_show_upright_through_real_gl`
-and the Syphon loopbacks) probe `glfw.init()` in a child process first
+- **fast** (no marker): `uv run pytest` runs it on every core in about a
+  minute, and CI's `tests` workflow runs it on every PR. It needs no
+  device, no torch and no Mac.
+- `slow`: a second or more each: whole-library walks (every effect, knob,
+  shape or corpus loadable patch), soaks, finished migrations' old-way
+  checks, golden frames, undo, the torch dream. CI's `sweeps` workflow runs
+  the slow tests that are not also `live`, on a runner of its own, at the
+  same time as `tests`, on every PR that touches the app and after every
+  push to `main`. `uv run pytest -m "slow and not live"` runs the same
+  set anywhere.
+- `live`: a test that needs what only the Mac has: Syphon, NDI and file
+  loopbacks with timeouts, a real camera, Apple Vision, torch on the GPU.
+  They share global names and the GPU, so they take turns across every
+  pytest process on the machine (`tests/live_lock.py`) and can fail under
+  heavy load. CI never runs them.
+
+`tools/wait_green.py` waits for the `tests` run on a PR's head and, when
+`sweeps` ran on it too, for that one as well, so a merge waits for the slower
+of the two, not both in turn.
+
+GL-window tests (a real hidden GLFW window: the Syphon loopbacks) probe `glfw.init()` in a child process first
 (`tests/gl_probe.py`, 8 s) and skip if it does not answer, on top of the live
 lock. Why it can hang on the Mac, how to find the stuck process and how to
 recover: `ENGINEERING.md` §16, "Why `glfwInit()` hangs on the Mac". Never run
 two test tiers at once on the Mac.
 
-`uv run pytest --all` runs every tier. Pick a tier with
-`-m golden`, `-m slow`, `-m live` or `-m sweep` (add `--all` or name the file), and
-use `-n0` to run serially (for a debugger). A test named by node id is
-still skipped by the default `-m`: add `--all`. A new test that takes a
-second or more goes in the tables at the top of `tests/conftest.py`; so does a new
-sweep, in `_SWEEP_TESTS`, with its file in `sweeps.yml`'s `paths:`.
+`uv run pytest --all` runs every tier: the full suite, which only the Mac
+passes whole. Pick a tier with `-m slow` or `-m live` (add `--all` or name the
+file), and use `-n0` to run serially (for a debugger). A test named by node id
+is still skipped by the default `-m`: add `--all`. A new test that takes a
+second or more gets `@pytest.mark.slow`; one that needs the Mac's hardware or
+libraries gets `@pytest.mark.live` as well.
 
 ## Summary
 
@@ -988,7 +998,7 @@ each is one undo step.
 
 **Judge:** whether the diamond can be told from the dot from a step
 back. Per face, a subtle effect (Double vision, Deconverge, Trip colour,
-Wobble) may be hard to see; strong ones (Hue cycle, Kaleidoscope) should
+Wobble) may be hard to see; strong ones (Hue turn, Kaleidoscope) should
 show. Every face showing the same picture is expected; say if it matters.
 
 **Wrong if:** nothing changes in the faces; the whole frame still folds;
@@ -1001,7 +1011,7 @@ the picture upside down or mirrored.
 **Needs:** laptop.
 
 **Do:** press F1 to F8 in turn. Then F5 (TRIP): aim its four effects
-(Plasma, Kaleidoscope, Zoom burst, Hue cycle) at the faces; watch the
+(Plasma, Kaleidoscope, Zoom burst, Hue turn) at the faces; watch the
 frame rate in the footer. Press F5 again.
 
 **Right if:** every preset looks as it did before this build; the FX
@@ -1019,7 +1029,7 @@ on which machine).
 **Needs:** laptop; the dream running (LOOKBACK page's status names a
 device).
 
-**Do:** F4 (WAKE). Aim Hue cycle at the faces and switch it on.
+**Do:** F4 (WAKE). Aim Hue turn at the faces and switch it on.
 
 **Right if:** the trail behind the shape has the faces' cycling colours
 and the dream grows out of them; an effect left on `frame` still never
@@ -1034,14 +1044,14 @@ appears in the trail.
 **Needs:** laptop. The same with a mouse is E1.
 
 **Do:**
-1. F5 (TRIP), FX page. Drag the Hue cycle chip **by its name** onto the
+1. F5 (TRIP), FX page. Drag the Hue turn chip **by its name** onto the
    Plasma chip and let go. ⌘Z.
 2. Drag a chip onto the right half of the last chip's name.
 3. Click a name; press on a name, slip a little and let go on it; click a
    dot. Use the order slider in the strip.
 
 **Right if:** while dragging, the name follows the pointer and a white
-bar marks the left edge of the chip underneath; after the drop Hue cycle
+bar marks the left edge of the chip underneath; after the drop Hue turn
 is first, the status line starts with it, the picture changes, and its
 strip is open; ⌘Z puts the order back in one press ("undid reorder
 effects"). (2) the bar shows on that chip's right edge and the effect
@@ -1576,7 +1586,7 @@ controls only the code; the top pad row reads TUMBLE … NOITA with TRIP
 green; the track knobs read Brightness, Speed, Instances, Pattern mix,
 Field amp, Field rate, Bitmap alpha, Zoom; the device knobs FX mix, Plasma
 level, Kaleidoscope segments, Kaleidoscope zoom, Zoom burst amount, Zoom
-burst glow, Hue cycle paint, Hue cycle spread; the track faders S1–S8
+burst glow, Hue turn paint, the bands' Scale × (Hue cycle's Spread); the track faders S1–S8
 are dark (TRIP binds none); in the clip-stop row only G6·8 is mapped, to
 Save (it lights only while held); names the desk keeps on every preset are
 grey, the preset's white. Pad rows 4–5: a filled slot amber at half
@@ -2440,7 +2450,7 @@ always six-sided, whatever shape a face is.
 
 #### L66. The factory presets with music
 
-**Superseded (2026-10-28):** no preset ships: the house and party presets live in `tests/corpus/` only. Run this with your own presets with faces on.
+**Superseded (2026-10-28):** no preset ships. Run this with your own presets with faces on.
 
 **Needs:** laptop, music with quiet and loud passages.
 
@@ -2532,10 +2542,10 @@ on the hands entry), with **Ghost hands** ticked on the HANDS page.
 (it takes under a minute; it uses a throwaway home folder, never yours). Then
 open a few pictures in `tests/golden/frames/png/`.
 
-**Right if:** it ends "all 789 frames match their goldens (Apple M3 Max,
-4.1 Metal - 90.5)", 789 on 2026-11-06 and more after a build that adds some (after a macOS update it may add a note naming two
-versions); the pictures show the presets, some with two made-up hands
-(the left open, the right a fist).
+**Right if:** it ends "all <n> frames match their goldens (Apple M3 Max,
+…)" (after a macOS update it may add a note naming two versions); the
+pictures show the fixture presets with two made-up hands (the left open,
+the right a fist).
 
 **Wrong if:** a list of `MOVED …` lines and a picture sheet under
 `docs/plans/assets/26-render-graph/`: write down the names, then delete
@@ -2837,7 +2847,7 @@ The screens-together entries are D19–D23 in Part 2 (d).
 and Acid off.
 
 **Right if:** under "gpu per node, ms", lines `acid`, `wobble`,
-`deconverge` and `huecycle` just above `fx`. The `fx` line itself reads
+`deconverge` and `hueturn` just above `fx`. The `fx` line itself reads
 0.00 — that is by design (it only hands the picture on); the effects'
 cost is on their own lines. After the switch, `kaleido` appears and
 `acid` goes within a few frames. No line for an effect that is off.
@@ -3584,7 +3594,7 @@ switch *warp* on, come back; switch it off again. Then click the small
 "9 off effects" box's **+**.
 
 **Right if:** only the effects that are on are boxes (plasma, kaleido,
-zoomblur, huecycle); the faint wire names the effects it runs over and
+zoomblur, hueturn); the faint wire names the effects it runs over and
 Delete only says what it is; *warp* on is a box in the chain, off it is
 back in the small box; **+** shows every effect in its place.
 
@@ -4299,8 +4309,8 @@ renamed or missing file, or a `/6` that changes on an untouched save.
 
 Plan 36's tests: the fast tier is 3,941 passed (2 skipped) and the goldens
 128 passed over 757 pictures, nine of them re-recorded (hand check 369 and
-register rows 405, 406, 408, 414); `tests/test_plan36_bus.py`,
-`tests/test_plan36_lookback_dream.py`, `tests/test_graph_starters.py` and
+register rows 405, 406, 408, 414); `tests/test_outputs_bus.py`,
+`tests/test_lookback_dream_nodes.py`, `tests/test_graph_starters.py` and
 `tests/test_graph_patch_only.py` are its own. A new preset is no longer
 black: L158 above (check 342) describes the plan 35 build, and L170 is its
 replacement. The checks are 354-369 (group AG); a `/7` file is refused by an
@@ -4639,12 +4649,12 @@ preset with a segment, matte or cut shows black on an older build, so
 Its tests: the fast tier is 4,105 passed (2 skipped) and the goldens 136
 passed over 789 pictures, 32 of them new and 8 re-recorded (the two
 backdrop fixtures, for the honest cut-through: L188). Its own files are
-`tests/test_fx_edges.py`, `tests/test_graph_masks.py`,
-`tests/test_graph_cut.py`, `tests/test_segment.py`,
-`tests/test_graph_segment.py` and `tests/test_plan39_graph.py`. Two tests
+`tests/render/test_effect_pass.py`, `tests/test_graph_masks.py`,
+`tests/test_graph_cut.py`, `tests/render/test_segment_and_dream_workers.py`,
+`tests/test_graph_segment.py` and `tests/test_graph_matte_cut.py`. Two tests
 run the real models once each on a made-up frame; they are in the `live`
 tier, so `uv run pytest -q` leaves them out: run them with
-`uv run pytest -q --all tests/test_segment.py` (Vision only on a Mac). The
+`uv run pytest -q --all tests/render/test_segment_and_dream_workers.py` (Vision only on a Mac). The
 checks are 384-393 (group AJ). Find the new nodes on GRAPH's right-click
 menu: **media ▸** segment, **masks ▸** matte and cut, and starters ▸
 **cut-out**.
@@ -5046,7 +5056,7 @@ the Shape node is selected, or anything on an output changing when it is.
 
 **Changes:** nothing.
 
-*(automated: `tests/test_shape_wire.py`)*
+*(automated: `tests/render/test_graph_pictures.py`)*
 
 ## Dropping a node on a cable (L198)
 
@@ -8052,9 +8062,9 @@ wired pad's stick turns the camera.
 
 #### F7. The sticks' dials: a preset keeps petal / blend
 
-**Needs:** a pad, and `tests/corpus/presets/dial.json` copied into the library's `presets/`.
+**Needs:** a pad, and a preset of your own with a stick routed as a dial.
 
-**Do:** load DIAL. Open GRAPH and click the **pad** node. Move each stick round the rim and watch
+**Do:** load it. Open GRAPH and click the **pad** node. Move each stick round the rim and watch
 its details. Set Left dial to blend and Right dial to petal, save the preset as a new one, load
 another, then the new one. Press ⌘Z. Open SYSTEM. Then with the panel on the deck off air, load
 that new preset there while DIAL is on air, and push the left stick.
@@ -8420,9 +8430,7 @@ preset changes them.
 **FACES page** — the page for the faces' pattern and colours.
 
 **Factory** — *superseded 2026-10-28*: nothing ships with the app any
-more. Every preset in the library is yours, listed alike, and the
-twenty-five the build once shipped live on only as test data
-(`tests/corpus/`).
+more. Every preset in the library is yours, listed alike.
 
 **FL Studio** — music software (a DAW) that the app can exchange MIDI
 with.
@@ -8489,7 +8497,7 @@ presets, shows, mapping file and logs; another folder can be used with
 runs.
 
 **House mood** — one of the eight presets of the old `house` show
-(BIG BLUE WAVE…); test corpus only since 2026-10-28.
+(BIG BLUE WAVE…); gone since 2026-10-28.
 
 **IAC bus** — the Mac's built-in virtual MIDI cable (Audio MIDI Setup →
 IAC Driver), used to connect the app to FL Studio with no hardware.
@@ -8565,7 +8573,7 @@ presets 9–24.
 
 **Party show** — the show the app used to open with (F1 TUMBLE, F2
 FACES, F3 FIELD, F4 WAKE, F5 TRIP, F6 ACID, F7 MANDALA, F8 NOITA, slot 9
-TRACER); test corpus only since 2026-10-28, with the **house show**. A
+TRACER); gone since 2026-10-28, with the **house show**. A
 fresh library opens an unsaved show called `untitled`; the owner's own
 shows are in the Drive library.
 

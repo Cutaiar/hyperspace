@@ -35,7 +35,7 @@ yourself, at the video's frame rate.
 
 ## 2. A panel control in a test: `tests/ui_driver.py`
 
-The headless rig (`tests/test_ui_shell.build_rig`) plus a `Driver`:
+The headless rig (`tests/support/ui_shell.build_rig`) plus a `Driver`:
 
 ```python
 d = Driver(step=lambda: frame(r.panel, "view"))
@@ -45,7 +45,7 @@ d.run(d.pick("view.inst_layout", NAMES.index("FCC")))
 d.run(d.enter("view.instances", 12))
 ```
 
-`tests/test_ui_driver.py` is the worked example. Prefer it to a new
+`tests/panel/test_widgets_write_the_base.py` is the worked example. Prefer it to a new
 `_click` helper and a hand-wrapped widget in a test file.
 
 ## 3. The whole app: `tools/app_driver.py`
@@ -84,9 +84,9 @@ worked example.
 
 ## A known start
 
-- `app_driver.py` makes a fresh home seeded with the test corpus (the
-  party show opens) and a config with no devices and no dream. An empty
-  home (`--empty`) opens an unwired preset: the output is black, by design.
+- `app_driver.py` makes a fresh, empty home and a config with no devices
+  and no dream. An empty home opens an unwired preset, so the output is
+  black, by design: a script loads or builds the patch it shows.
 - A show or preset brings its own camera: set `camera.zoom`, `yaw`,
   `pitch`, `pan` in the script before judging framing (a show left zoom at
   1.3 once and cropped every fitted field in a demo).

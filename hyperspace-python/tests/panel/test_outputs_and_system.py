@@ -1,0 +1,433 @@
+"""OUTPUT and SYSTEM say what is shown, what is black, every device and alert."""
+
+from __future__ import annotations
+
+from contextlib import contextmanager
+from types import SimpleNamespace as NS
+
+import pytest
+from imgui_bundle import imgui
+from support.ui_pane import _only, _st, _tall_driver
+from support.ui_shell import (
+    _drawn,
+    _output_page,
+    build_rig,
+    frame,
+    page_frame,
+    rig,  # noqa: F401 — the headless panel fixture
+)
+from wiredframe import Shows, wiring
+
+from hyperspace import app, devices, graphview, ui, ui_graph
+from hyperspace import graph as G
+from hyperspace.graph import BUS_PORTS, EMPTY, BusCuts, Wire, Wiring, bus_wire
+from hyperspace.library import HOME_UNSET, Library
+from hyperspace.outputs import Switches as S
+from hyperspace.routing import Binding
+from hyperspace.ui import PAGE_KEYS, Panel, output_shows
+from hyperspace.watchdog import RenderWatch, Watchdog
+
+
+def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monkeypatch):  # noqa: F811
+    # the words and the reason, as a pure function of the mutes, the wiring and the frame
+    T = wiring(Wiring())
+    words, why = output_shows(S(), False, True, 1.0, T)
+    assert why == "" and "scene" in words and "hands" in words
+    words, why = output_shows(S(), False, False, 1.0, T)
+    assert why == "" and "scene" in words and "hands" not in words
+    words, why = output_shows(S(), True, True, 1.0, wiring(Wiring(), Shows(through=True)))
+    assert why == "" and "through" in words
+    assert "over" in output_shows(S(), True, True, 1.0, T)[0]
+    words, why = output_shows(S(scene=False), True, True, 1.0, T)
+    assert why == "" and "hands" in words and "scene" not in words
+    words, why = output_shows(S(), True, True, 1.0, wiring(Wiring(), Shows(scene=False,
+                                                                           through=True)))
+    assert why == "" and "hands" in words and "through" in words and "scene" not in words
+    words, why = output_shows(S(hands=False, dim=0.8), True, True, 0.8, T)
+    assert why == "" and "scene" in words and "64%" in words
+    assert output_shows(S(scene=False, hands=False), True, True, 1.0, T)[1] == "nothing"
+    assert output_shows(S(scene=False), True, False, 1.0, T)[1] == "no hand"
+    assert output_shows(S(dim=0.0), True, True, 1.0, T)[1] == "dim"
+    assert output_shows(S(), True, True, 0.0, T)[1] == "master"
+    # the page: one "shows:" line per output, a black one saying why, an output that did not
+    # open as one line saying why
+    reg, slots = rig.reg, rig.slots
+    reg["output.2.hands"].set(False)
+    reg["output.2.dim"].set(0.6)
+    reg["output.3.scene"].set(False)
+    reg["output.3.hands"].set(False)
+    slots[1].error = "present: RuntimeError: lost the context"
+    drawn, _ = _output_page(rig, monkeypatch, body=True)
+    assert any("glass" in s for s in drawn) and any("projector" in s for s in drawn)
+    shows = [s for s in drawn if s.startswith("shows: ")]
+    assert len(shows) == len(slots) + 1               # one per window, All outputs' first
+    assert "60%" in shows[2] and "black" in shows[3] and "black" not in shows[1]
+    assert "present: RuntimeError: lost the context" in drawn
+    reg["ghost.on"].set(False)
+    drawn, _ = _output_page(rig, monkeypatch, body=True)
+    assert any(s.startswith("hands:") and "ghost" in s for s in drawn)
+    slots[1].win, slots[1].missing = None, "screen 2 is not connected"
+    drawn, _ = _output_page(rig, monkeypatch, body=True)
+    assert any("projector" in s and "screen 2 is not connected" in s for s in drawn)
+    assert len([s for s in drawn if s.startswith("shows: as All")]) == 3
+    # black_outputs answers fresh over everything an output is made of
+    wired = Wiring(wires=(Wire("scene", "output.all.image"),), wired=True)
+    sw, other = (NS(scene=True, hands=True, dim=1.0) for _ in range(2))
+    st = NS(fx=False, hand=False, master=1.0, wiring=wired, cuts=BusCuts())
+    p = object.__new__(ui.Panel)
+    p.outputs = [NS(n=1, opened=True, switches=sw), NS(n=2, opened=True, switches=other)]
+    p._outputs_now = lambda: (st.fx, st.hand, st.master)
+    p.graph_now = lambda: (st.wiring, None)
+    p.bus_cuts_now = lambda: st.cuts
+    real = ui.output_shows
+
+    def black():
+        """`black_outputs`, which is the fresh answer, asked twice."""
+        fresh = [s.n for s in p.outputs
+                 if real(s.switches, st.fx, st.hand, st.master, st.wiring, n=s.n,
+                         bus_cuts=st.cuts)[1] not in ("", "master")]
+        assert p.black_outputs() == fresh == p.black_outputs()
+        return fresh
+
+    assert black() == []
+    sw.dim = 0.0
+    assert black() == [1]
+    sw.dim, other.scene = 1.0, False
+    assert black() == [2]
+    other.scene = True
+    st.master = 0.0
+    assert black() == []                              # the footer's own "dim black"
+    st.master, st.cuts = 1.0, BusCuts(frozenset({bus_wire(2, BUS_PORTS[0])}))
+    assert black() == [2]
+    st.cuts, st.wiring = BusCuts(), EMPTY             # another patch
+    assert black() == [1, 2]
+    st.wiring = Wiring(wires=(Wire("hands.layer", "output.all.hands"),), wired=True)
+    assert black() == [1, 2]
+    st.hand = True
+    assert black() == []
+    sw.hands = False
+    assert black() == [1]
+    st.fx = True
+    black()
+    monkeypatch.setattr(ui, "output_shows", lambda *a, **k: ("", "reloaded"))   # a hot reload
+    assert p.black_outputs() == [1, 2]
+
+
+def test_the_footer_names_a_black_output_and_a_dim(rig, monkeypatch):  # noqa: F811
+    reg = rig.reg
+    drawn, _ = _output_page(rig, monkeypatch, "view")
+    assert not any("black" in s for s in drawn)
+    reg["output.2.scene"].set(False)
+    reg["output.2.hands"].set(False)
+    for page in ("view", "loadable", "output"):
+        drawn, _ = _output_page(rig, monkeypatch, page)
+        assert "·  output 2 black" in drawn, page
+    reg["output.4.dim"].set(0.0)
+    drawn, _ = _output_page(rig, monkeypatch, "view")
+    assert "·  outputs 2, 4 black" in drawn
+    # the master at black: the footer's "dim black" says it; no output is named for it
+    reg["output.2.scene"].set(True)
+    reg["output.4.dim"].set(1.0)
+    reg["output.dim"].set(0.0)
+    drawn, _ = _output_page(rig, monkeypatch, "view")
+    assert "·  dim black" in drawn and not any(s.endswith(" black") and "output" in s
+                                                for s in drawn)
+    # the master dim is OUTPUT's first row, and the footer reads `dim NN%` on every page while
+    # it is under full and says nothing at full
+    reg["output.dim"].set(1.0)
+    rows: list[str] = []
+    real = Panel._row
+    monkeypatch.setattr(Panel, "_row",
+                        lambda self, pid, *a, **k: (rows.append(pid), real(self, pid, *a, **k))[1])
+    said = _drawn(monkeypatch)
+    frame(rig.panel, "output")
+    assert rows[0] == "output.dim"
+    assert not any("dim " in s for s in said)
+    reg["output.dim"].set(0.4)
+    for page in ("output", "view", "system"):
+        said.clear()
+        frame(rig.panel, page)
+        assert "·  dim 40%" in said, page
+    reg["output.dim"].set(0.0)
+    said.clear()
+    frame(rig.panel, "view")
+    assert "·  dim black" in said
+    rig.panel.renderer = NS(dim_error="dim: Error: refused", pattern_error="")
+    said.clear()
+    frame(rig.panel, "output")
+    assert "dim: Error: refused — the picture is not dimmed" in said
+
+
+def test_system_lists_one_line_per_device_and_every_alert(rig, monkeypatch, tmp_path):  # noqa: F811
+    drawn: list[tuple[str, bool]] = []
+    real_colored, real_disabled = imgui.text_colored, imgui.text_disabled
+    monkeypatch.setattr(imgui, "text_colored",
+                        lambda col, s: (drawn.append((s, True)), real_colored(col, s)))
+    monkeypatch.setattr(imgui, "text_disabled",
+                        lambda s: (drawn.append((s, False)), real_disabled(s)))
+
+    def shown() -> list[tuple[str, bool]]:
+        drawn.clear()
+        page_frame(rig.panel, "system")
+        imgui.end_frame()
+        return [(s, warn) for s, warn in drawn
+                if s.startswith(("no device", "pad  ·", "apc40  ·", "leap  ·", "bridge  ·"))]
+
+    assert shown() == [("no device registry", False)]
+    bridge = NS(on=False, name="", error="", encoding="pitch", room=16, sent=0,
+                decoder=NS(n=16), close=lambda: None)
+    midi = NS(on=False, name="", error="", last="", profile=None, bindings=[],
+              close=lambda: None)
+    rig.panel.devices = devices.DeviceRegistry(devices=[
+        devices.PadDevice("pad", io=NS(on=False, usb_pad=None, close=lambda: None)),
+        devices.MidiDevice("apc40", io=midi),
+        devices.OffDevice("leap", "hands"),
+        devices.BridgeDevice("bridge", io=bridge, audio=None)])
+    assert shown() == [("pad  ·  gamepad  ·  lost  ·  27 sources", False),
+                       ("apc40  ·  midi  ·  lost  ·  0 sources", False),
+                       ("leap  ·  hands  ·  off  ·  0 sources", False),
+                       ("bridge  ·  bridge  ·  lost  ·  16 sources", False)]
+    bridge.on, bridge.name, bridge.sent = True, "out IAC Bus 1", 42
+    midi.on, midi.name, midi.last = True, "Akai APC40", "cc 0 48 = 64"
+    assert shown()[1] == (("apc40  ·  midi  ·  connected  ·  0 sources  ·  Akai APC40  ·  "
+                           "0 bindings  ·  cc 0 48 = 64"), False)
+    assert shown()[3] == (("bridge  ·  bridge  ·  connected  ·  16 sources  ·  out IAC Bus 1  ·  "
+                           "pitch, 16 lanes  ·  42 sent"), False)
+    bridge.error = "no such port"
+    assert shown()[3] == ("bridge  ·  bridge  ·  error: no such port  ·  16 sources", True)
+    rig.panel.devices = devices.DeviceRegistry([])
+    assert shown() == [("no devices — drag one from the player board's tray", False)]
+    monkeypatch.undo()
+
+    # the config error and notes show while they are true
+    said = _drawn(monkeypatch)
+    rig.panel.config_error = "config: Expected ']' at line 1"
+    rig.panel.config_notes = ["config: [overlay] is now [output] — rename the section"]
+    frame(rig.panel, "system")
+    assert rig.panel.config_error in said and rig.panel.config_notes[0] in said
+    said.clear()
+    rig.panel.config_error, rig.panel.config_notes = "", []
+    frame(rig.panel, "system")
+    assert not any(s.startswith("config:") for s in said)
+
+    # the dream worker's reason and the stall log's line
+    rig.panel.dream_error = app.dream_error(ModuleNotFoundError("no torch", name="torch"))
+    assert rig.panel.dream_error == (
+        "dream worker off: torch is not installed — run `uv sync`, "
+        "then launch with `uv run hyperspace`")
+    wd = Watchdog(tmp_path / "stall.log", loadable=lambda: "FACES")
+    rig.panel.watchdog = wd
+    said.clear()
+    frame(rig.panel, "system")
+    assert rig.panel.dream_error in said
+    assert not any(s.startswith("stall log:") for s in said)
+    assert wd.open() and wd.log("stall", "no frame for 2.4 s")
+    said.clear()
+    frame(rig.panel, "system")
+    assert f"stall log: {wd.path} (1 stall)" in said
+    wd.close()
+    rig.panel.dream_error = ""
+
+    # where the library is, or that it is missing
+    def lines(lib):
+        return Panel.library_lines(NS(library=lib))
+
+    assert lines(Library(tmp_path / "home", period=0.0)) == [
+        (f"library: {tmp_path / 'home'}", False)]
+    (tmp_path / "L").mkdir()
+    (tmp_path / "A").mkdir()
+    machine = tmp_path / "A"
+    assert lines(Library(tmp_path / "L", machine=machine, period=0.0)) == [
+        (f"library: {tmp_path / 'L'}", False), (f"machine: {machine}", False)]
+    root = tmp_path / "Dropbox" / "Hyperspace"
+    from hyperspace import library
+    try:
+        assert lines(Library(root, machine=machine, period=0.0)) == [
+            (f"library: {root} — not found, saves are off (restart once it is there)", True),
+            (f"machine: {machine}", False)]
+    finally:
+        library._missing.discard(root)
+
+    # a render error and the dream error are a red banner, drawn even with the panel hidden,
+    # which dismisses
+    said = _drawn(monkeypatch)
+    rw = RenderWatch(Watchdog(tmp_path / "banner.log"))
+    rig.panel.render_watch = rw
+    frame(rig.panel)
+    assert rig.panel.alerts() == [] and not any("render window" in s for s in said)
+    rw.failed(ValueError("boom"), 0.0)
+    rig.panel.dream_error = "dream worker off: FileNotFoundError: vgg16 weights"
+    rig.panel.open = False
+    said.clear()
+    frame(rig.panel)
+    assert said[-2:] == ["render window stopped — ValueError: boom",
+                         "dream worker off: FileNotFoundError: vgg16 weights"]
+    rw.drew(1.0)                          # the render recovers: the error stays until dismissed
+    said.clear()
+    frame(rig.panel)
+    assert said[-2].startswith("the render window stopped once, last at ")
+    assert "ValueError: boom" in said[-2] and rw.dismissible
+    rw.dismiss()
+    said.clear()
+    frame(rig.panel)
+    assert said[-1] == "dream worker off: FileNotFoundError: vgg16 weights"
+    assert not any("render window" in s for s in said)
+    rig.panel.dismiss_alerts()
+    assert rig.panel.alerts() == []
+
+
+HAND_ROW = Binding("hand:right.y", "view.bright", "position")
+DESK = {"role": "apc40", "kind": "midi", "enabled": True, "port": "APC40", "profile": "apc40"}
+
+
+def test_a_missing_device_is_said_on_output_the_graph_head_and_system(rig, monkeypatch):  # noqa: F811
+    p = rig.panel
+    seen: list[str] = []
+    texts: list[str] = []
+    real_chip, real_colored = ui.chip, ui.imgui.text_colored
+
+    def chip(label, *a, **k):
+        seen.append(label)
+        return real_chip(label, *a, **k)
+    monkeypatch.setattr(ui, "chip", chip)
+    monkeypatch.setattr(ui.imgui, "text_colored",
+                        lambda col, text: texts.append(text) or real_colored(col, text))
+    frame(p, "graph")
+    frame(p, "graph")
+    assert not any("missing" in s for s in seen)          # no registry: nothing
+    p.devices = devices.DeviceRegistry([DESK])
+    rig.router.table.bindings.append(HAND_ROW)
+    frame(p, "graph")
+    assert "2 devices missing##wants" in seen
+    seen.clear()
+    frame(p, "loadable")
+    assert "2 devices missing##wants" in seen
+    frame(p, "system")
+    assert "wanted by the patch: leap — not set up on this Mac; 1 row wait" in texts
+    assert any(t.startswith("wanted by the patch: apc40 — lost; ") for t in texts)
+    rig.router.table.bindings.remove(HAND_ROW)
+
+    # a window the meta lacks: a patch wiring Output 6 and cutting a bus cable into Output 5
+    p.devices = None
+    texts.clear()
+    frame(p, "graph")
+    frame(p, "output")
+    assert not any("which is not open on this Mac" in t for t in texts)
+    loaded = p.library.loaded_patch
+    spec = G.read_graph({"frame": "wired", "wires": [{"from": "scene", "to": "output.6.image"}]})
+    loaded.graph.land(spec, spec.to_json())
+    loaded.bus = loaded.bus.cutting(G.bus_wire(5, "hands"))
+    want = [graphview.WINDOW_WANTED.format(n=n) for n in (5, 6)]
+    assert ui_graph.window_wants(p) == want
+    texts.clear()
+    frame(p, "output")             # the head, always drawn, and the focused section
+    assert [t for t in texts if t in want] == [*want, *want]
+    texts.clear()
+    frame(p, "graph")
+    assert [t for t in texts if t in want] == want
+
+
+@contextmanager
+def _audio_pane(tmp_path, monkeypatch, width=ui_graph.SIDE_W):
+    """The audio section alone in the real pane at `width`, with `audio.mix` declared (the rig
+    has no media), noting each frame where the line is drawn: (r, d, st, lines)."""
+    with build_rig(tmp_path) as r:
+        r.reg.toggle("audio.mix", "Video sound", lambda: False, lambda on: None, group="audio",
+                     persist=False)
+        for pid in ("audio.stop", "audio.play", "audio.restart"):
+            if pid not in r.reg:
+                r.reg.trigger(pid, pid, lambda: None, group="audio")
+        r.panel.desk = False
+        r.panel.page = PAGE_KEYS.index("graph")
+        d = _tall_driver(r, monkeypatch)
+        d.run(d.wait(2))
+        st = _st(r)
+        st["side_w"] = width
+        _only(r, "audio")
+        drawn = imgui.text_colored
+        lines: list[tuple] = []
+
+        def noted(color, text, *a):
+            drawn(color, text, *a)
+            if text == ui.VIDEO_SOUND_REACHES:
+                lo, hi = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+                lines.append((lo.x, lo.y, hi.x, hi.y, color.x))
+
+        monkeypatch.setattr(imgui, "text_colored", noted)
+        yield r, d, st, lines
+
+
+@pytest.mark.parametrize("on, mode, says", [(False, "", False), (True, "mic", False),
+                                            (True, "file", False), (True, "mix", True)])
+def test_the_video_sound_line_shows_only_while_true(tmp_path, monkeypatch, on, mode, says):
+    with _audio_pane(tmp_path, monkeypatch) as (r, d, _pane, lines):
+        audio = r.panel.audio
+        audio.on, audio.mode = on, mode
+        audio.playing, audio.position, audio.duration = False, lambda: 0.0, lambda: 1.0
+        d.run(d.wait(3))
+        assert bool(lines) is says
+        d.rect("audio.mix")                                  # the toggle stands in every state
+
+
+def test_the_footer_shows_each_library_line_once_per_saying(rig, monkeypatch):  # noqa: F811
+    panel, lib, reg = rig.panel, rig.lib, rig.reg
+    proj = lib.install
+    clock = [1000.0]
+    monkeypatch.setattr(ui.time, "monotonic", lambda: clock[0])
+    page_frame(panel, "view")                                      # the first look only remembers
+    assert panel._message() == ("", False)
+    # a line said twice shows twice
+    proj.bank[2] = None
+    empty = "F3: an empty slot — hold its pad (or ⇧F3) to save the live state into it"
+    proj.startup = None
+    for trigger, line in (("preset.load.2", empty), ("preset.home", HOME_UNSET)):
+        for _ in range(2):
+            clock[0] += ui.MESSAGE_S + 1
+            assert panel._message() == ("", False)
+            reg[trigger].fire()
+            assert lib.warning == line and panel._message() == (line, True), trigger
+    proj.bank[3] = "GONE"                                     # a pad naming no file
+    for _ in range(2):
+        clock[0] += ui.MESSAGE_S + 1
+        assert panel._message() == ("", False)
+        reg["preset.load.3"].fire()
+        assert panel._message() == ("F4: no patch 'GONE'", True)
+    for _ in range(2):                                        # a status as well
+        clock[0] += ui.MESSAGE_S + 1
+        assert panel._message() == ("", False)
+        proj.save("MINE")
+        assert panel._message() == ("install: saved MINE", False)
+    # a line assigned in the same words every frame is not said again, and clears on time
+    clock[0] += ui.MESSAGE_S + 1
+    frame(panel, "view")
+    lib.say(warning=HOME_UNSET)
+    said = dict(lib.said)
+    shown = []
+    for k in range(60):                                       # six seconds at 10 fps
+        clock[0] += 0.1
+        lib.warning = HOME_UNSET                              # the same words, every frame
+        lib.status = "show: party"
+        frame(panel, PAGE_KEYS[k % len(PAGE_KEYS)])           # every page's own code runs
+        shown.append(panel._message()[0])
+    assert shown[0] == HOME_UNSET and shown[-1] == "" and lib.said == said
+    assert "" in shown and all(s == "" for s in shown[shown.index(""):])
+    assert abs(shown.index("") * 0.1 - ui.MESSAGE_S) < 0.25   # gone on time
+    # the same scene sent many times in one turn is said once, when it changes
+    scene = reg["scene.select"]
+    panel.control.library = lib                               # as app.py wires it
+    clock[0] += ui.MESSAGE_S + 1
+    scene.set(1)
+    line = lib.status
+    assert line.startswith("analyzer: ") and panel._message() == (line, False)
+    said = dict(lib.said)
+    lib.say(warning=HOME_UNSET)                               # news, a frame later
+    seen = []
+    for _ in range(50):
+        scene.set(1)
+        assert lib.status == line
+        seen.append(panel._message()[0])
+        clock[0] += 0.1
+    assert seen[0] == HOME_UNSET and set(seen) == {HOME_UNSET, ""} and seen[-1] == ""
+    assert lib.said["status"] == said["status"]
+    scene.set(2)
+    assert lib.status != line and panel._message() == (lib.status, False)

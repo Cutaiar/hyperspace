@@ -1,5 +1,5 @@
 """Render effect files over a sweep of their knobs; save the bytes, or check them
-against a save — the proof that moving a file onto shared pieces (plan 67)
+against a save — the proof that moving a file onto shared pieces
 changed nothing.
 
 Every choice, three values of every other knob, every pair of choices, three
@@ -20,7 +20,7 @@ import numpy as np
 
 from hyperspace.fx import FxChain, FxState
 
-FILES = ["wave", "blocks", "displace", "blend", "prism", "zoomblur", "huecycle",
+FILES = ["wave", "blocks", "displace", "blend", "prism", "zoomblur", "hueturn",
          "oilslick"]
 W, H = 96, 64
 TIMES = (0.0, 0.73, 3.1)
@@ -53,8 +53,6 @@ def combos(spec):
             for j in range(len(b.choices)):
                 out.append({a.key: i, b.key: j})
     return out
-
-
 
 
 def render(ctx, saved=None):

@@ -1,0 +1,39 @@
+{
+ "markers": {
+  "hyperspace-contact/index.html": {
+   "provenance": 1
+  },
+  "hyperspace-python/hyperspace/graph.py": {
+   "provenance": 3
+  },
+  "hyperspace-python/hyperspace/routing.py": {
+   "provenance": 3
+  },
+  "hyperspace-python/hyperspace/ui_pad_lab.py": {
+   "provenance": 21
+  },
+  "hyperspace-python/pyproject.toml": {
+   "provenance": 1
+  },
+  "hyperspace-python/tests/conftest.py": {
+   "provenance": 1
+  },
+  "hyperspace-python/tests/fixtures/time-displace-488/timedisplace488.glsl": {
+   "provenance": 1
+  },
+  "hyperspace-python/tools/catalog_demo.py": {
+   "provenance": 1
+  },
+  "hyperspace-web/hyperspace.html": {
+   "provenance": 6
+  }
+ },
+ "fixtures": {
+  "hyperspace-python/tests/fixtures/hands/rig.json": 5912393,
+  "hyperspace-python/tests/fixtures/hands/synthetic.json": 262701,
+  "hyperspace-python/tests/fixtures/pads/joycon-v0-moves.jsonl": 462169,
+  "hyperspace-python/tests/golden/audio/brickwalled-default.jsonl": 287279,
+  "hyperspace-python/tests/golden/audio/brickwalled-dyn0.jsonl": 287358,
+  "hyperspace-python/tests/golden/audio/real-default.jsonl": 2853978
+ }
+}

@@ -1,6 +1,6 @@
 """moderngl renderer — port of the draw() pipeline of hyperspace.html.
 
-Plan 26 A2, one camera: the CPU takes the shape to 3D
+One camera: the CPU takes the shape to 3D
 (geometry.shape_world: per layer, world_points' rotate4, the 4D divide
 and the yaw/pitch turntable) and the vertex shaders take it to the clip
 through one shared 4×4, the eye (`u_vp`, geometry.eye_matrix, the `eye.*`
@@ -8,8 +8,8 @@ params), after each copy's place in the world (`in_inst`, below: the
 camera's zoom and pan are a copy's scale and centre). The default eye
 is project_h's old 3D divide, so at zoom 1 and pan 0 every vertex lands
 within a ten-thousandth of a pixel of where project_h — the renderer's
-path until A2, and geometry.project's, the parity oracle — puts it
-(tests/test_camera.py). The dataclass it draws, ViewState, lives in
+path before the camera, and geometry.project's, the parity oracle — puts it
+(tests/render/test_camera_and_pose.py). The dataclass it draws, ViewState, lives in
 view.py so nothing has to import moderngl to hold a view.
 
 The shape is taken to 3D once and drawn once per copy by instanced draws:
@@ -27,21 +27,19 @@ strokes), folding into alpha below a pixel there. Either way a field of
 thousands costs one 3D pass and a few kilobytes of upload a frame, and a
 copy wholly off screen is not drawn.
 
-Blending decision (plan 02 task 2): alpha-over in painter order, not
-additive. The additive suggestion existed to avoid a CPU depth sort, but the
-CPU already computes every edge depth per frame, so the argsort is free and
-alpha-over + sort reproduces the reference compositing exactly.
+Blending: alpha-over in painter order, not additive. The CPU already
+computes every edge depth per frame, so the argsort is free and alpha-over +
+sort reproduces the reference compositing exactly.
 
 Edges are screen-space quads, not GL lines: core-profile macOS caps line
 width at 1 px, and the first comparison shots showed the near-edge weight
 hierarchy (width 0.5–2 px scaled by depth and brightness) is a visible part
 of the look. Widths below 1 px fold into alpha, the standard thin-line
-trick, so far edges render correctly without MSAA. Since A2 the quads —
+trick, so far edges render correctly without MSAA. The quads —
 and the points', once point sprites — are expanded in the vertex shader
 from the edge's two 3D ends, so they carry a real depth; their widths
-are pixels × the zoom in world space (the default, the pre-A2 feel) or
-pixels whatever the zoom in screen space (`view.screen_strokes`, plan 26
-A2b). The scene's depth buffer
+are pixels × the zoom in world space (the default) or
+pixels whatever the zoom in screen space (`view.screen_strokes`). The scene's depth buffer
 holds the shape's nearest visible surface (`DEPTH_ALPHA`), written after
 its colour; the see-through shape itself is still painter-sorted.
 
@@ -54,7 +52,7 @@ effect chain's texture instead and the last effect writes the window.
 `draw_scene` is the scene pass alone, for anything that wants the raw
 frame.
 
-A picture wired into the faces (`shape.faces`, plan 33 R: the faces'
+A picture wired into the faces (`shape.faces`: the faces'
 run `pattern → … → shape.faces`, or any branch) is made before the scene
 pass at a fixed size (FACE_PIC², `Renderer._face_picture`: the seed pass,
 then the effects on its wires, mipmaps); the face shader then draws that
@@ -64,14 +62,14 @@ effects are *in* the scene texture: the echoes and the dream carry them,
 and the frame's run goes over them. With nothing wired into the faces
 none of it runs, nothing is allocated and the frame is bit-identical.
 The ghost hands (ghost.py) are a geometry in the same
-camera (plan 26 A3): by default their own layer, laid over the finished
+camera: by default their own layer, laid over the finished
 frame (or onto it before the effects); wired into the scene, solid,
 before the shape; off, the frame is untouched. Last of all the master
-dim (`Renderer.dim`, the MASTER fader's `output.dim`; plan 15 WP3)
+dim (`Renderer.dim`, the MASTER fader's `output.dim`)
 multiplies what is there — it draws nothing of its own, and at 1 it does
 not run.
 
-Plan 21: `Renderer.draw_outputs` shows that one frame on several outputs
+`Renderer.draw_outputs` shows that one frame on several outputs
 (`outputs.View`), each through its own mutes — the picture, the hands —
 and its own dim. The scene, the capture and the hands' layer run once a
 frame; each distinct picture an output shows once (its end, `Shown`);
@@ -79,28 +77,29 @@ the picture, the hands over it and the dim once per output. `draw` is
 `draw_outputs` with one default view on the bound framebuffer, and is
 the frame it always was, byte for byte.
 
-Plan 26 A1: those passes are the nodes of a render graph (graph.py).
+Those passes are the nodes of a render graph (graph.py).
 `_draw_frame` builds the graph — or reuses the last one while the views'
 count and the wiring do not change — and evaluates it: the nodes run
 once each, in an order settled when the graph was built, and each node
 is timed on the GPU (`PassTimer`, one line per node on the SYSTEM page).
-Plan 35 T4: every graph is a wired frame's (`graph.build_graph`; plan 36
-T3: nothing else — `graph.EMPTY` until a loadable patch lands); the pipelines are gone, and
+Every graph is a wired frame's (`graph.build_graph`;
+nothing else — `graph.EMPTY` until a loadable patch lands); the pipelines are gone, and
 every golden frame is drawn byte for byte. The passes themselves (`draw_scene`,
 `_face_picture`, `_draw_cover`, `_compose`, `_show`, `dim_pass`) stay
 here; the nodes call them.
 
-Plan 34 D: each delay's two half-float pictures are the renderer's
+Each delay's two half-float pictures are the renderer's
 (`DelayPair`, `delay_pair`), kept by name across graph rebuilds and
 swapped once a frame before the graph runs (`_turn_delays`); a picture
 of its own size is laid into a consumer of another shape by the refit
 pass (`REFIT_FS`, `_refit`). GL allows one time query active at once, so
-a node's query opened inside another's is a no-op (`PassTimer.time`,
-ruling R5): `delay(write)` times its paint, effects inside it included.
+a node's query opened inside another's is a no-op (`PassTimer.time`):
+`delay(write)` times its paint, effects inside it included.
 """
 
 from __future__ import annotations
 
+import contextlib
 import math
 import time
 from dataclasses import replace
@@ -121,6 +120,7 @@ from .field import (  # noqa: F401 — re-exported: the layouts were render.py's
     field,
     inst_positions,
 )
+from .framewords import factory_wiring
 from .fx import SCREEN, FxChain, FxState
 from .geometry import (
     EYE_DISTANCE,
@@ -139,7 +139,6 @@ from .graph import (
     FIELD,
     IMAGE,
     MEDIA_CHANNELS,
-    Capture,
     Delay,
     DelayWrite,
     Effect,
@@ -154,7 +153,6 @@ from .graph import (
     build_graph,
     bus_cuts_of,
     channel_into,
-    cloud_roles,
     effect_of,
     generators_of,
     graph_key,
@@ -164,7 +162,6 @@ from .graph import (
     picture,
     wire_depths,
 )
-from .lookback import Dreamer, DreamState, Lookback
 from .masks import MaskPasses
 from .media_tex import (
     COVER,
@@ -195,7 +192,7 @@ from .previews import CARD_EFFECT, EffectPreviews
 from .tapers import clamp
 from .view import N_MOD, RED, ViewState  # re-exported for callers that had them from here
 
-# plan 32 (final review B-I2): the MEDIA page's previews of channels nothing
+# The MEDIA page's previews of channels nothing
 # in the frame reads — each at most this often, at most this many a frame
 PREVIEW_HZ = 10.0
 PREVIEWS_PER_FRAME = 2
@@ -206,7 +203,7 @@ PREVIEWS_PER_FRAME = 2
 WIRE_PX_MAX = 1024
 WIRE_DROP_S = 1.0
 
-# plan 33 R29: how many frames a texture made at another size (`pool_at`, a
+# How many frames a texture made at another size (`pool_at`, a
 # `(name, size)` frame target) is kept after its last use before
 # `_prune_sized` releases it — so a switch the sequencer flicks between two
 # branches of other sizes reallocates nothing per flick (half a second at
@@ -222,15 +219,15 @@ BG = (0.0, 0.0, 0.0)
 # from its nearest point instead of over its own nothing. Set under every
 # real solid's thinnest (the Rose at rest, 0.16), so only a plane figure
 # reaches it: through each plane from rest, in 5° steps, the Flow mark and
-# the Orbit face-on, and no other shape (decision register row 542)
+# the Orbit face-on, and no other shape
 DEPTH_FLOOR = 0.05
 
 # FACE_PIC (graph.py's, imported above): the side, in texels, of the
 # picture the faces show while something other than the pattern is wired
-# into them (plan 20 fork F2; plan 33 R: what `shape.faces` asks)
+# into them (what `shape.faces` asks)
 _UNSET = object()        # `_face_uniforms`: no media layer handed in
 
-# Plan 26 A2, the one camera: the scene's vertices arrive in 3D — the
+# The one camera: the scene's vertices arrive in 3D — the
 # shape after the 4D tumble, the 4D divide and the yaw/pitch turntable
 # (geometry.shape_world) — and the vertex shaders place each copy (in_inst:
 # the point × the copy's scale + its centre, in the world; field.py, with
@@ -249,7 +246,7 @@ EYE_W = f"{EYE_NEAR * 1.2:.6f}"     # the nearest clip w a stroke end is kept at
 # fills and far edges stay see-through to depth as they are to the eye
 DEPTH_ALPHA = 0.25
 
-# plan 26 A3, the depth-aware composite (`LAYER_FS`, `Renderer.lay`): a
+# The depth-aware composite (`LAYER_FS`, `Renderer.lay`): a
 # layer's texel is hidden where the scene's visible surface is nearer the
 # eye by more than this, in world units (shape radii; the default
 # calibration puts about 170 mm of the Leap's box in one) — about 8 mm, so
@@ -263,7 +260,7 @@ in vec3 in_b;
 in vec2 in_corner;   // x: which end (0 a, 1 b); y: which side of the edge (±1)
 in float in_width;   // logical px at scale 1 (below 1 it folds into alpha)
 in float in_alpha;
-in vec3 in_rgb;      // white, but for a scene's tinted layer (plan 28 catalog)
+in vec3 in_rgb;      // white, but for a scene's tinted layer
 in vec4 in_inst;     // this copy: centre (xy, world), scale (z), alpha (w)
 uniform mat4 u_vp;   // the eye
 uniform mat4 u_model; // the world transform
@@ -326,7 +323,7 @@ out vec4 f_color;
 void main() { f_color = vec4(0.0, 0.0, 0.0, u_factor); }
 """
 
-# the other deck's finished picture, × `u_k` (plan 44 D4, `Renderer.mix_pass`):
+# the other deck's finished picture, × `u_k` (`Renderer.mix_pass`):
 # 1:1 by texelFetch, the same bytes, or scaled by the sampler for a smaller tap
 MIX_FS = """
 #version 330
@@ -343,7 +340,7 @@ void main() {
 }
 """
 
-# a frame texture onto an output (plan 21 WP1): 1:1 by texelFetch — the
+# a frame texture onto an output: 1:1 by texelFetch — the
 # same bytes, as the look-back's post pass reads the scene — or scaled
 # through the fit rect (the viewport) by the sampler. On an opaque ground
 # the output keeps alpha 1 whatever the frame holds
@@ -354,7 +351,7 @@ uniform sampler2D u_src;
 uniform int u_scaled;
 uniform ivec2 u_origin;      // the rect's origin (gl_FragCoord is window-relative)
 uniform int u_opaque;
-uniform ivec2 u_flip;        // plan 23 WP1: mirror x / y inside the rect (0 0: as drawn)
+uniform ivec2 u_flip;        // mirror x / y inside the rect (0 0: as drawn)
 out vec4 f_color;
 void main() {
     vec4 c;
@@ -375,13 +372,13 @@ void main() {
 }
 """
 
-# plan 34 D (row 358): a picture of its own size laid into a target of
+# A picture of its own size laid into a target of
 # another shape (`Renderer._refit`: the delay, the echoes, the dream, the
 # resize) — the crop `u_crop` of the source (x0, y0, w, h in its GL uv)
 # fitted about the centre by `u_scale` (`media_tex.fit_scale` of the crop's
 # pixels into the target's), sampled inside `u_clamp` (min uv, max uv) so
 # no neighbour bleeds in. Outside the fit, transparent black; inside, the
-# texel as it is (premultiplied in, premultiplied out). Plan 34 T4: a crop
+# texel as it is (premultiplied in, premultiplied out). A crop
 # past the source's edge (a resize's) is transparent black there too — a
 # crop inside the source, every caller's before the resize, never is
 REFIT_FS = """
@@ -407,7 +404,7 @@ void main() {
 }
 """
 
-# a layer laid onto a picture (plan 26 A3, `Renderer.lay`: the graph's
+# a layer laid onto a picture (`Renderer.lay`: the graph's
 # Composite node, and an output's hands over when its wiring is not plain
 # over): premultiplied × its opacity — `ghost.COMPOSITE_FS`'s arithmetic,
 # so plain over is the same bytes — mirrored by `u_flip` like the frame;
@@ -616,7 +613,7 @@ in vec3 in_pos;      // the shape's 3D point (see LINE_VS)
 in vec2 in_corner;   // the quad's corner, (±1, ±1)
 in float in_size;    // radius in framebuffer pixels at scale 1
 in float in_alpha;
-in vec3 in_rgb;      // RED, but for a scene's tinted layer (plan 28 catalog)
+in vec3 in_rgb;      // RED, but for a scene's tinted layer
 in vec4 in_inst;     // this copy: centre (xy, world), scale (z), alpha (w)
 uniform mat4 u_vp;
 uniform mat4 u_model;
@@ -716,12 +713,12 @@ class SceneTarget:
     output is multisampled. Recreated on resize, DPI change, or a target
     with a different sample count.
 
-    Plan 26 A2: and a depth attachment on the framebuffer the scene is
+    It also has a depth attachment on the framebuffer the scene is
     drawn into — the shape's nearest visible surface (`Renderer._depth_pass`),
-    for whatever is drawn after it in the shared camera (A3: the hands).
+    for whatever is drawn after it in the shared camera (the hands).
     Single-sampled it is a depth texture (`depth`), which a depth-aware
     composite can read; multisampled it is a renderbuffer beside the
-    colour one (`depth` None: A3 resolves it when a node needs it)."""
+    colour one (`depth` None: it is resolved when a node needs it)."""
 
     def __init__(self, ctx: moderngl.Context):
         self.ctx = ctx
@@ -733,7 +730,7 @@ class SceneTarget:
         self.depth: moderngl.Texture | None = None        # single-sampled: the depth
         self._depth_rb = None                             # multisampled: its renderbuffer
         self._color_rb = None                             # …and the colour's, the size of the frame
-        # plan 26 A3: multisampled, the depth resolved for a node that reads
+        # Multisampled, the depth resolved for a node that reads
         # it (`depth_texture`), made on first ask: a depth texture and the
         # framebuffer the blit lands in (a colour renderbuffer beside it,
         # as a blit wants one)
@@ -769,7 +766,7 @@ class SceneTarget:
             self.ctx.copy_framebuffer(self.fbo, self._msaa)
 
     def depth_texture(self) -> moderngl.Texture | None:
-        """The scene's depth as a texture a shader reads (plan 26 A3, a
+        """The scene's depth as a texture a shader reads (for a
         depth-aware composite): the depth attachment itself when single-
         sampled; multisampled, resolved now (one sample per pixel) into a
         texture made on first ask. Call it after the scene pass."""
@@ -786,8 +783,7 @@ class SceneTarget:
         return self._rdepth
 
     def release(self) -> None:
-        # getattr: a target from before A2 has no depth, from before A3 no
-        # resolved one
+        # getattr: a target from before the depth attachment has none
         for res in (self._msaa, self.fbo, self.tex, getattr(self, "depth", None),
                     getattr(self, "_depth_rb", None), getattr(self, "_color_rb", None),
                     getattr(self, "_rfbo", None), getattr(self, "_rdepth", None),
@@ -827,8 +823,87 @@ class CoverTarget:
         self.size = (0, 0)
 
 
+class PosedShape:
+    """The shape posed for a frame (`Renderer.pose_shape`):
+    what the CPU makes of it once — the view state and size it was made at,
+    its `shapeframe` frame (the 4D turn and the projection to 3D), its world
+    transform, its depth cue's ends and its stroke weights, and the faces',
+    edges' and points' vertices, painter-sorted (None: not drawn) with the
+    most alpha a fragment of each can have — none of it any eye's. Each
+    scene that sees it draws it through its own (`Renderer.draw_posed`)."""
+
+    def __init__(self, *, s, w: int, h: int, dpr: float, sf, model: np.ndarray,
+                 legacy: bool, off, n_inst: int, t_m: float):
+        self.s, self.w, self.h, self.dpr, self.sf = s, w, h, dpr, sf
+        self.model, self.legacy, self.off, self.n_inst, self.t_m = model, legacy, off, n_inst, t_m
+        self.near = self.span = self.dens = self.wscale = 0.0
+        self.wsc = 0.0
+        self.heavy = False
+        self.fverts: np.ndarray | None = None
+        self.lverts: np.ndarray | None = None
+        self.pverts: np.ndarray | None = None
+        self.f_top = self.l_top = self.p_top = 0.0
+
+
+class ScenePass:
+    """One scene's renderer state (each scene is a camera onto the one
+    world, so each has its own): its `SceneTarget` and its
+    faces' `CoverTarget`; the per-pass face state the shape's draw leaves
+    for its cover (`face_verts`, `copies`, `inst` — the copies' rows it drew
+    through this eye —, `mats`, `cover_cells`); what the shape's `prepare`
+    hands the pass (`pic`, `face_layer`, `face_plain`); its `ground` (the
+    `scene_ground`, 0 laid over a backdrop) and its `eye` (an
+    `EyeState`, or None: the view's own `eye_*`, the first scene's).
+    `Renderer.scene_pass` makes one current; the renderer's `scene`, `cover`,
+    `_face_verts` … are the current one's fields."""
+
+    def __init__(self, ctx: moderngl.Context, target: SceneTarget | None = None,
+                 cover: CoverTarget | None = None):
+        self.target = target if target is not None else SceneTarget(ctx)
+        self.cover = cover if cover is not None else CoverTarget(ctx)
+        self.face_verts = 0            # face vertices in _fbuf from its last pass (one copy)
+        self.copies = 0                # copies its last pass drew (rows in `inst`)
+        self.inst: np.ndarray | None = None
+        self.mats = (b"", b"")         # …and the camera they were drawn in (u_vp, u_model)
+        self.cover_cells = None
+        self.pic: moderngl.Texture | None = None
+        self.face_layer: Any = False
+        self.face_plain = False
+        self.ground: float | None = None
+        self.eye: Any = None
+
+    def release(self) -> None:
+        self.target.release()
+        self.cover.release()
+
+
+def _on_pass(name: str, doc: str) -> property:
+    """A renderer field that is the current scene pass's (`ScenePass`)."""
+    def get(self):
+        return getattr(self.scene_pass_now(), name)
+
+    def put(self, value) -> None:
+        setattr(self.scene_pass_now(), name, value)
+
+    def forget(self) -> None:
+        # (a field let go is its fresh pass's: a renderer from before it)
+        setattr(self.scene_pass_now(), name, _PASS_FRESH.get(name))
+    return property(get, put, forget, doc=doc)
+
+
+# a fresh pass's face state, what a field deleted reads as (`_on_pass`)
+_PASS_FRESH = {"face_verts": 0, "copies": 0, "inst": None, "mats": (b"", b""),
+               "cover_cells": None, "pic": None, "face_layer": False,
+               "face_plain": False, "ground": None, "eye": None}
+
+
+# the first scene's name: its pass is the renderer's own, current outside any
+# scene's run (`Renderer.scene_pass`)
+FIRST_SCENE = "scene"
+
+
 class DelayPair:
-    """One delay's two pictures (plan 34 D, row 354): `read`, last frame's
+    """One delay's two pictures: `read`, last frame's
     (what `graph.Delay` shows), and `write`, this frame's (what
     `graph.DelayWrite` paints into) — each (texture, framebuffer), RGBA
     half-float (an 8-bit feedback with a decay below 1 sticks and never
@@ -846,10 +921,24 @@ class DelayPair:
         self.holds = False
         self.wrote = False
         self.idle = 0
+        # the delay's rate (`graph.delay_due`): `kept` — the write skipped
+        # this frame, so the read side stays as it is; `holds_any` — a picture
+        # has been taken; `since` — frames since one; `cell` — the clock grid
+        # cell of the last
+        self.kept = False
+        self.holds_any = False
+        self.since = 0
+        self.cell: Any = None
+        self.phase = 0.0                # Hz: cycles run, advanced by dt × the rate now
+        self.last_t: float | None = None
+        # The pictures it took, kept for a reader of its stack
+        # (`stack.DelayStack`), made on a reader's first ask
+        # (`Renderer.delay_stack`), else None
+        self.stack = None
 
     def target(self, ctx: moderngl.Context, size: tuple[int, int]) -> moderngl.Framebuffer:
         """The write side at `size`: made again only when missing or of
-        another size (row 357: the read side is left alone, so the next
+        another size (the read side is left alone, so the next
         frame still reads the frame before, at its old size)."""
         size = (int(size[0]), int(size[1]))
         if self.write is not None and tuple(self.write[0].size) == size:
@@ -872,9 +961,12 @@ class DelayPair:
         if self.wrote:
             self.read, self.write = self.write, self.read
             self.holds = True
+        elif self.kept and self.holds:
+            pass                        # a frame between two pictures: still holds the last
         else:
             self.holds = False
-        self.wrote = False
+            self.holds_any = False      # (an input that read nothing: the next frame takes afresh)
+        self.wrote = self.kept = False
 
     @staticmethod
     def _free(side) -> None:
@@ -886,12 +978,18 @@ class DelayPair:
         self._free(self.read)
         self._free(self.write)
         self.read = self.write = None
-        self.holds = self.wrote = False
+        self.holds = self.wrote = self.kept = self.holds_any = False
+        self.cell = self.last_t = None
+        self.phase = 0.0
+        stack = getattr(self, "stack", None)
+        if stack is not None:
+            stack.release()
+            self.stack = None
 
 
 class FaceTarget:
     """The picture the faces show while something other than the pattern
-    is wired into them (plan 20; plan 33 R: `shape.faces`), or the
+    is wired into them (`shape.faces`), or the
     pattern's own picture for a consumer that binds one
     (`Renderer._pattern_picture`): one RGBA8 texture, FACE_PIC square,
     premultiplied with alpha as the face's intensity, mipmapped — per face
@@ -925,8 +1023,8 @@ class FaceTarget:
 
 
 class PassTimer:
-    """GPU time per node of the render graph (plan 26 A0, per pass; A1,
-    per node): a ``ctx.query(time=True)`` around each node's work, read
+    """GPU time per node of the render graph: a ``ctx.query(time=True)``
+    around each node's work, read
     back `LAG` frames later so the CPU does not wait on the GPU for a
     result, and kept as a rolling median over the last `WINDOW` frames in
     ms (`medians`), in the graph's order.
@@ -956,7 +1054,7 @@ class PassTimer:
         # frames ended, not yet read: (the frame's node names, its queries)
         self._pending: list[tuple[list[str], list[tuple[str, object]]]] = []
         self._ms: dict[str, list[float]] = {}
-        # plan 84: every name that asks this frame, while GRAPH's **gpu cost**
+        # Every name that asks this frame, while GRAPH's **gpu cost**
         # chip is lit (`Renderer._draw_frame` sets it); None, nothing noted
         self.watch: set[str] | None = None
         try:
@@ -988,11 +1086,11 @@ class PassTimer:
 
     def time(self, name: str) -> _Timed:
         """``with timer.time("scene"):`` — the node's GPU time, this frame.
-        Plan 34 D: inside another node's query (a delay's write painting an
+        Inside another node's query (a delay's write painting an
         effect, which times its own pass) it is a no-op — GL allows one
         active per target, so the outer line holds the inner's time.
 
-        Plan 84: while `watch` holds a set (GRAPH's **gpu cost** chip lit),
+        While `watch` holds a set (GRAPH's **gpu cost** chip lit),
         every name that asks is noted in it, timed or not — a pass inside
         another's query ran too — so the chip knows what ran this frame,
         not only what the timer lists (a segment switched off asks nothing)."""
@@ -1043,7 +1141,7 @@ class PassTimer:
 
 
 def gpu_made(graph: Graph, frame: Frame, asked) -> dict:
-    """Plan 84, the read side of the timer for GRAPH's **gpu cost** chip:
+    """The read side of the timer for GRAPH's **gpu cost** chip:
     which of the frame's nodes made something, from what the frame did.
     `asked` is every name that asked the timer for a query this frame
     (`PassTimer.watch`): a node that ran a pass. Nothing is timed, drawn or
@@ -1056,7 +1154,7 @@ def gpu_made(graph: Graph, frame: Frame, asked) -> dict:
       `Graph.timed` does not list them): their time is their consumer's, so
       they are neither a cost nor "made nothing";
     - ``gpu_built``: every node of the frame's graph. A canvas node in none
-      of these was not built (unreached, row 349); one built but in neither
+      of these was not built (unreached); one built but in neither
       of the first two made nothing this frame — an effect switched off, a
       segment switched off, a branch behind a switch's unpicked input;
     - ``gpu_owner``: a pass timed under a name of its own that no canvas
@@ -1068,8 +1166,7 @@ def gpu_made(graph: Graph, frame: Frame, asked) -> dict:
     before its graph ran): the chip then marks nothing as made."""
     owner: dict[str, str] = {}
     for node in graph.order:
-        own = getattr(node, "delay", None) if isinstance(node, DelayWrite) else (
-            getattr(node, "lookback", None) if isinstance(node, Capture) else None)
+        own = getattr(node, "delay", None) if isinstance(node, DelayWrite) else None
         if isinstance(own, str) and own != node.name:
             owner[node.name] = own
     try:
@@ -1108,7 +1205,7 @@ class _Timed:
             try:
                 self.q.__enter__()
                 self.began = True
-                self.timer._active = True        # (plan 34 D: no query inside it)
+                self.timer._active = True        # (no query inside it)
             except Exception as e:  # noqa: BLE001 — timing never costs a frame
                 self.timer._off(e)
         return self
@@ -1137,7 +1234,7 @@ def _flush() -> None:
 def thumb_source(frame: Frame, name: str, how: str,
                  pulled: frozenset[str] | None = None) -> moderngl.Texture | None:
     """The picture node `name`'s thumbnail is copied from, this frame
-    (plan 37 C1; `how` is `graphview.THUMBS`' word for its kind) — or None:
+    (`how` is `graphview.THUMBS`' word for its kind) — or None:
     it made nothing this frame (no such node built, not pulled behind a
     switch, reading nothing, a hands layer with no hand drawn).
 
@@ -1158,7 +1255,7 @@ def thumb_source(frame: Frame, name: str, how: str,
     - ``card``: an effect whose thumbnail is switched to the test card
       (`card_through`): never the frame's picture, and nothing of the
       frame is pulled for it;
-    - ``unwired`` (plan 65): an effect whose picture reaches no
+    - ``unwired``: an effect whose picture reaches no
       output, so the frame never built it (`graph.reaches`): its real input
       put through it at a thumbnail's size when the frame made that input,
       else the test card (`unwired_through`). An unbuilt effect asked for
@@ -1196,10 +1293,10 @@ def thumb_source(frame: Frame, name: str, how: str,
         return _field_thumb(frame, node)
     if getattr(node, "OUTPUT", None) != IMAGE:
         return None
-    # (review: every kind — a composite, a delay, a resize, a copy behind a
+    # (every kind — a composite, a delay, a resize, a copy behind a
     # switch's unpicked input made nothing this frame, and painting it would
     # pull its inputs: the gated effects, the unpicked channels read and
-    # uploaded — plan 33 S. First, before `reads`, which reads a channel)
+    # uploaded). First, before `reads`, which reads a channel)
     if pulled is not None and node.name not in pulled:
         return None
     if not node.reads(frame):
@@ -1208,7 +1305,7 @@ def thumb_source(frame: Frame, name: str, how: str,
 
 
 def _field_thumb(frame: Frame, node) -> moderngl.Texture | None:
-    """Plan 67 F1: a field node's thumbnail — the field this frame already
+    """A field node's thumbnail — the field this frame already
     made, shown grey (`FxChain.show_field`) into a frame texture of its own;
     None when the frame made none (a thumbnail never makes a field, as it
     never makes a mask)."""
@@ -1228,10 +1325,16 @@ def _thumb_gain(frame: Frame, name: str, made: moderngl.Texture) -> float:
     """A field thumbnail's gain: 1 over the field's largest magnitude
     (`FxChain.field_range`), so its shape fills the grey whatever its scale
     — measured every `FIELD_RANGE_EVERY` frames, a read back being a stall
-    (between, the last measure). 1 for an empty field; within 1/64 … 4096."""
+    (between, the last measure). 1 for an empty field; within 1/64 … 4096.
+
+    The count is of frames (`Renderer._thumbnails` adds one a frame), not of
+    thumbnails: counted per thumbnail, seven field nodes measured each other
+    every four frames between them — a read back, and so a whole-frame stall,
+    nearly every frame (~10–17 ms of field-wave-slow's). Counted per frame,
+    the fields first seen together are measured together: one stall per
+    `FIELD_RANGE_EVERY` frames."""
     keep = frame.r.__dict__.setdefault("_field_gains", {})
     n = frame.r.__dict__.get("_thumb_frames", 0)
-    frame.r._thumb_frames = n + 1
     got = keep.get(name)
     if got is None or n - got[0] >= FIELD_RANGE_EVERY:
         m = frame.r.fx.field_range(made)
@@ -1275,16 +1378,15 @@ def card_through(frame: Frame, node) -> moderngl.Texture | None:
 
 
 UNWIRED_PIC = "unwired"     # `graphview.UNWIRED_PIC`, the page's word (render imports no graphview)
-# plan 65: the unwired effects' thumbnails made at a frame's end at most (one
+# The unwired effects' thumbnails made at a frame's end at most (one
 # small pass each, round robin: the rest keep their last, `PreviewTextures.shade`)
 UNWIRED_PER_FRAME = 4
 
 
 def unwired_through(frame: Frame, name: str, pulled: frozenset[str] | None = None,
                     card: bool = False) -> moderngl.Texture | None:
-    """Plan 65: the thumbnail of effect (or its slot, plan 89) `name`, which the frame did
-    not build because its picture reaches no output (`graph.reaches`, row
-    349): its input put through it, at a thumbnail's size (`CARD_PX`), with
+    """The thumbnail of effect (or its slot) `name`, which the frame did
+    not build because its picture reaches no output (`graph.reaches`): its input put through it, at a thumbnail's size (`CARD_PX`), with
     its values and clocks as the frame left them.
 
     The input is the picture wired into its `image` when the frame made
@@ -1297,7 +1399,7 @@ def unwired_through(frame: Frame, name: str, pulled: frozenset[str] | None = Non
     unbuilt. None for a name that is no effect the state holds."""
     r = frame.r
     wiring = getattr(r, "wiring", None)
-    effect = effect_of(name)              # (plan 89: a slot runs its effect)
+    effect = effect_of(name)              # (a slot runs its effect)
     chain = r.fx
     if effect not in chain.state.specs:
         return None
@@ -1321,9 +1423,28 @@ def unwired_through(frame: Frame, name: str, pulled: frozenset[str] | None = Non
 
 
 class Renderer:
-    def __init__(self, ctx: moderngl.Context, dream: DreamState | None = None,
-                 fx: FxState | None = None, ghost: GhostState | None = None):
+    # The one tempo clock (`tempo.Clock`), set by the app; None headless
+    tempo: Any = None
+
+    # the current scene pass's (`ScenePass`, `scene_pass`) —
+    # the first scene's outside any scene's run
+    scene = _on_pass("target", "The current scene's target (`SceneTarget`).")
+    cover = _on_pass("cover", "The current scene's faces' coverage mask (`CoverTarget`).")
+    _face_verts = _on_pass("face_verts", "Face vertices the current scene's pass drew.")
+    _copies = _on_pass("copies", "Copies the current scene's pass drew.")
+    _scene_mats = _on_pass("mats", "The camera the current scene's faces were drawn in.")
+    _cover_cells = _on_pass("cover_cells", "A fractal's cover draw, the current scene's.")
+    _pic = _on_pass("pic", "The faces' picture handed to the current scene's pass.")
+    _face_layer = _on_pass("face_layer", "The pattern's layer the current scene's pass reads.")
+    _face_plain = _on_pass("face_plain", "The faces plain in the current scene's pass.")
+    scene_ground = _on_pass("ground", "The current scene's ground alpha (None: bg_alpha).")
+
+    def __init__(self, ctx: moderngl.Context, fx: FxState | None = None,
+                 ghost: GhostState | None = None):
         self.ctx = ctx
+        # one pass a scene, by its name; the first's current
+        self._pass = ScenePass(ctx)
+        self._passes: dict[str, ScenePass] = {FIRST_SCENE: self._pass}
         # clear alpha: 1 is the opaque black ground; overlay mode lowers it
         # so whatever is behind the window shows through (overlay.py)
         self.bg_alpha = 1.0
@@ -1338,24 +1459,20 @@ class Renderer:
         self.max_frame: tuple[int, int] | None = None
         self._dim_prog: moderngl.Program | None = None
         self._dim_vao: moderngl.VertexArray | None = None
-        # the deck fade's pass (plan 44 D4, `mix_pass`), likewise
+        # the deck fade's pass (`mix_pass`), likewise
         self._mix_prog: moderngl.Program | None = None
         self._mix_vao: moderngl.VertexArray | None = None
         self.mix_error = ""
         # the scene texture and the look-back post pass over it; the blank
         # texture takes the sampler units before the scene pass, so the
         # scene texture is never bound while it is the render target
-        self.scene = SceneTarget(ctx)
-        # plan 36 T4 (W4): one ring per look-back node, by its name
-        # (`ring`) — `lookback`'s is this one, on the `dream.*` params'
-        # state — and the dream node's buffer and worker slot, apart from
-        # any look-back (`dreamer.source`: app.py hangs the worker there)
-        self.lookback = Lookback(ctx, dream)
-        self.rings: dict[str, Lookback] = {self.lookback.name: self.lookback}
-        self.dreamer = Dreamer(ctx, self.lookback.state)
+        # (the first scene's: `self._pass.target`)
+        # The look-back's rings are retired (a delay keeps the
+        # pictures, `delay_stack`), and the dream is an effect file (its
+        # worker hangs on `fx.dream_source`, app.py)
         self.fx = FxChain(ctx, fx)      # every effect node's programs and textures
         # the picture the faces show while something other than the
-        # pattern is wired into them (plan 33 R: `shape.faces`, painted by
+        # pattern is wired into them (`shape.faces`, painted by
         # the graph at FACE_PIC², `graph.Shape.prepare`). Nothing is
         # allocated until then. face_error says why it could not be made
         # (the frame is then drawn as with the faces unwired); _pic is the
@@ -1365,30 +1482,29 @@ class Renderer:
         self.face_pic = FaceTarget(ctx)
         self.pattern_pic = FaceTarget(ctx)
         self.face_error = ""
-        self._pic: moderngl.Texture | None = None
+        self._pic = None
         self._face_layer = False
-        # plan 36 T2: the faces plain this scene pass — `shape.faces` unwired,
+        # The faces plain this scene pass — `shape.faces` unwired,
         # no pattern drawn (`graph.Shape.prepare`; False outside a frame)
         self._face_plain = False
         self.ghost = Ghost(ctx, ghost)  # the hands, last, over everything (ghost.py)
-        # plan 21: the outputs. A picture with more than one consumer (or
-        # one not drawn here) ends in a frame texture, one per end (plan 35:
-        # keyed by the end's name), made on first use; the program that
+        # The outputs. A picture with more than one consumer (or
+        # one not drawn here) ends in a frame texture, one per end (keyed by the end's
+        # name), made on first use; the program that
         # shows one on an output, too. `stats` is what the last frame ran
         self._frames: dict[str, tuple[moderngl.Texture, moderngl.Framebuffer]] = {}
         self._show_prog: moderngl.Program | None = None
         self._show_vao: moderngl.VertexArray | None = None
-        # plan 26 A3: the program a Composite node lays a layer with, on
-        # first use; and the wiring the frame is built from — plan 36 T3
-        # (W3): the empty frame (black) until a loadable patch's graph lands one
+        # The program a Composite node lays a layer with, on
+        # first use; and the wiring the frame is built from: the empty frame (black) until a loadable patch's graph lands one
         self._lay_prog: moderngl.Program | None = None
         self._lay_vao: moderngl.VertexArray | None = None
         self.wiring = EMPTY
-        # plan 26 A4b: what the point-cloud nodes read — the device
+        # What the point-cloud nodes read — the device
         # registry (app hands it over; duck-typed: `clouds` and its
         # devices' kinds). None: no cloud is drawn
         self.cloud_source = None
-        # plan 47, the poi: its state (`poi.PoiState`, handed over by app),
+        # The poi: its state (`poi.PoiState`, handed over by app),
         # whose handle, string and weight the guide draws over each output
         # that shows the hands (`poi_guide.PoiGuide`, made on first use).
         # None: nothing is drawn
@@ -1396,35 +1512,36 @@ class Renderer:
         self.poi_guide = None
         # the registry of the deck this renderer draws (`Deck.build`); None: no deck
         self.deck_reg = None
-        # plan 36 T1: whoever holds the meta controller's own wires (the open show,
+        # Whoever holds the meta controller's own wires (the open show,
         # `library.Install.rig`, by `app`); None: every bus cable standing
         self.bus_source = None
-        # plan 26 A4: the extra hands nodes' states, by node name (`ghost.2`
+        # The extra hands nodes' states, by node name (`ghost.2`
         # …), handed over by whoever declared their params (the loadable patch's
         # graph section, `loadable.GraphSection`); their Ghosts, made on
         # first use (`ghost_of`)
         self.ghost_states: dict[str, GhostState] = {}
         self._ghosts: dict[str, Ghost] = {}
-        # plan 26 A4b: the cloud nodes' GL (`graph._CloudGL`), made on first
+        # The cloud nodes' GL (`graph._CloudGL`), made on first
         # draw; the getattr guards stay for a hot-reloaded renderer
         self._cloud_gl = None
         self.stats: dict = {"ends": [], "chain_runs": 0, "direct": True}
-        # plan 26 A0: GPU time per node, `stats["gpu_ms"]` (the SYSTEM page)
+        # GPU time per node, `stats["gpu_ms"]` (the SYSTEM page)
         self.timer = PassTimer(ctx)
-        # plan 26 A1: the render graph for the last frame's views, reused
+        # The render graph for the last frame's views, reused
         # while their count and the wiring do not change (graph.graph_key)
         self._graph: Graph | None = None
-        self.cover = CoverTarget(ctx)
-        self._face_verts = 0           # face vertices in _fbuf from the last scene pass (one copy)
-        self._copies = 0               # copies the last scene pass drew (rows in _ibuf)
-        self._scene_mats = (b"", b"")  # …and the camera they were drawn in (u_vp, u_model)
+        # (the cover, `_face_verts`, `_copies`, `_scene_mats`: the current
+        # scene pass's, `ScenePass`)
+        # the shape posed this frame whose vertices the scene buffers hold
+        # (`draw_posed` uploads each pose once, however many scenes draw it)
+        self._in_bufs = None
         self._blank = ctx.texture((1, 1), 4)
         self._lbuf = ctx.buffer(reserve=1200 * 6 * 13 * 4, dynamic=True)
         self._pbuf = ctx.buffer(reserve=600 * 6 * 10 * 4, dynamic=True)
         self._fbuf = ctx.buffer(reserve=2160 * 3 * 8 * 4, dynamic=True)
         self._ibuf = ctx.buffer(reserve=MAX_INSTANCES * 4 * 4, dynamic=True)   # the copies
         self._build_wire_programs()
-        # the media channels (plan 32, media/channels.MediaState): app.main
+        # the media channels (media/channels.MediaState): app.main
         # hands the app's own; None draws no media anywhere. Their textures
         # (`media_tex.MediaTextures`) and the fit pass's program are made on
         # first use; `_media_now` is what this frame read and fitted, so a
@@ -1437,13 +1554,13 @@ class Renderer:
         self._media_now: dict = {}
         self._fit_prog: moderngl.Program | None = None
         self._fit_vao: moderngl.VertexArray | None = None
-        self.scene_ground: float | None = None
-        # plan 32 T10: what the MEDIA page shows — the channels whose live
+        self.scene_ground = None
+        # What the MEDIA page shows — the channels whose live
         # picture it draws (`media_watch`, read once at the end of the next
         # frame, `_for_the_panel`) and its thumbnails (`ui_upload`)
         self.media_watch: set[str] = set()
         self.ui_tex: UiTextures | None = None
-        # plan 37 C1: the GRAPH page's thumbnails — the nodes it has on
+        # The GRAPH page's thumbnails — the nodes it has on
         # screen (`PreviewTextures.want`), copied at the end of the next
         # frame (`_thumbnails`) from that frame (`_thumb_frame`, held only
         # until then)
@@ -1469,7 +1586,7 @@ class Renderer:
         # the analyzer's lanes, normalized, set by the app each frame (app._bands):
         # render input for the patterns that draw the bands (u_levels)
         self.bands: tuple[float, ...] = ()
-        # the world objects (world.World, plan 59), set by the app: the
+        # the world objects (world.World), set by the app: the
         # shape's offset composes into its model matrix. Read only; None (a
         # renderer of a test, a host with no world): no offset
         self.world: Any = None
@@ -1482,7 +1599,7 @@ class Renderer:
         self._swatch_frame = self._swatch_until = self._swatch_next = 0
         self.swatch_error = ""
         self._build_face_program()
-        # plan 39 T4: the segment nodes' workers (`segmenter`), made from
+        # The segment nodes' workers (`segmenter`), made from
         # `segment_cfg` (the config's [segment], app.py hands it over) on a
         # node's first need — None until `app.main` gives it,
         # makes none: its segments pass their pictures through — and motion
@@ -1493,12 +1610,11 @@ class Renderer:
         ctx.enable(moderngl.BLEND | moderngl.PROGRAM_POINT_SIZE)
         ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
 
-    def sibling(self, dream: DreamState | None = None, fx: FxState | None = None,
-                ghost: GhostState | None = None) -> Renderer:
+    def sibling(self, fx: FxState | None = None, ghost: GhostState | None = None) -> Renderer:
         """A second renderer on this one's context and its one wall clock, on
         the states given (each a fresh one of its own when None): a
-        preview, deck 2's (plan 44 D4). This context must be current."""
-        r = Renderer(self.ctx, dream=dream, fx=fx, ghost=ghost)
+        preview, deck 2's. This context must be current."""
+        r = Renderer(self.ctx, fx=fx, ghost=ghost)
         r._t0 = self._t0
         r.world = getattr(self, "world", None)     # one world: its shape is either deck's
         return r
@@ -1515,14 +1631,65 @@ class Renderer:
         mine._t_last = getattr(theirs, "_t_last", None)
 
     def release_sized(self) -> None:
-        """Plan 44 D4: the frame-sized targets let go, made again at the next
-        draw; a deck off air's after a fade. Its look-back rings and delays
+        """The frame-sized targets let go, made again at the next
+        draw; a deck off air's after a fade. Its delays (and their stacks)
         stay: they are the look's memory. This context must be current."""
         self._thumb_frame = None
-        self.scene.release()
-        self.cover.release()
+        for sp in self._scene_passes().values():
+            sp.release()
         self._release_frames()
         self._release_pools()
+
+    # ---- a pass per scene
+
+    def scene_pass_now(self) -> ScenePass:
+        """The current scene pass (`ScenePass`): the one `scene_pass` made
+        current, else the first scene's. A renderer without one (made before
+        scene passes existed, then hot-reloaded) gets one made on the call."""
+        got = self.__dict__.get("_pass")
+        if got is None:
+            got = self._pass = ScenePass(self.ctx)
+            self._passes = {FIRST_SCENE: got}
+        return got
+
+    def _scene_passes(self) -> dict[str, ScenePass]:
+        self.scene_pass_now()
+        return self._passes
+
+    def scene_pass_of(self, name: str) -> ScenePass:
+        """Scene `name`'s pass, made on first ask (its targets allocated at
+        its first draw, `SceneTarget.ensure`)."""
+        passes = self._scene_passes()
+        got = passes.get(name)
+        if got is None:
+            got = passes[name] = ScenePass(self.ctx)
+        return got
+
+    @contextlib.contextmanager
+    def scene_pass(self, name: str):
+        """Scene `name`'s pass current for the block — its target, its cover,
+        its face state and its eye are the renderer's `scene`, `cover`,
+        `_face_verts` … — and the one before it current again after, a
+        raise included."""
+        was = self.scene_pass_now()
+        self._pass = self.scene_pass_of(name)
+        try:
+            yield self._pass
+        finally:
+            self._pass = was
+
+    def drop_scene_passes(self, keep) -> None:
+        """Every scene pass but the first's and those `keep` names let go (a
+        scene deleted, a load: `_graph_for`). This context must be current."""
+        passes = self._scene_passes()
+        for name in [n for n in passes if n != FIRST_SCENE and n not in keep]:
+            passes.pop(name).release()
+
+    def eye_now(self, s) -> Any:
+        """The eye the current scene sees through: its pass's `EyeState`, else
+        `s` (the view state: the first scene's `eye_*`)."""
+        eye = self.scene_pass_now().eye
+        return eye if eye is not None else s
 
     def _build_wire_programs(self) -> None:
         """Compile the line, point and coverage programs and their VAOs; the
@@ -1562,14 +1729,14 @@ class Renderer:
         bad edit keeps the last good set (the face program already does
         this). An attribute a newer __init__ would have added is missing
         until a restart, and the reloader reports the AttributeError rather
-        than this hook guessing at a value (audit H3)."""
+        than this hook guessing at a value."""
         olds = (self._lvao, self._pvao, self._cvao, self._lines, self._points, self._cover_prog)
         if getattr(self, "_ibuf", None) is None:     # a renderer from before the instanced draws
             self._ibuf = self.ctx.buffer(reserve=MAX_INSTANCES * 4 * 4, dynamic=True)
         self._build_wire_programs()
         for res in olds:
             res.release()
-        # a fractal's GPU draw (plan 64): made again from fractal_gl as it is now
+        # a fractal's GPU draw: made again from fractal_gl as it is now
         cells = getattr(self, "_cells", None)
         if cells is not None:
             cells.release()
@@ -1578,8 +1745,8 @@ class Renderer:
         # the faces' pictures are made again from the module as it is now
         # (app.py's reloader does not re-class them), rebuilt on next use. A
         # renderer from before the face target existed gets them here; one
-        # from before plan 33 T7 lets its faces chain (`face_fx`) go
-        # plan 65: the effect previews are made again on the picker's next ask
+        # without `face_fx` lets its faces chain go
+        # The effect previews are made again on the picker's next ask
         # (from the module as it is now: none survives a reload half-made)
         pv = self.__dict__.pop("previews", None)
         if pv is not None:
@@ -1596,7 +1763,7 @@ class Renderer:
         for res in (old_fx, old_pic, old_pat):
             if res is not None:
                 res.release()
-        # plan 33 R: the effects' textures at other sizes (`pool_at`)
+        # The effects' textures at other sizes (`pool_at`)
         self._release_pools()
         # not the ghost hands': their programs live in ghost.py, and the
         # reloader calls `Ghost.on_reload` itself whenever ghost.py (or a
@@ -1611,37 +1778,37 @@ class Renderer:
                 res.release()
         self._dim_prog = self._dim_vao = None
         self.dim_error = ""
-        # the deck fade's (plan 44 D4), likewise
+        # the deck fade's, likewise
         for res in (getattr(self, "_mix_vao", None), getattr(self, "_mix_prog", None)):
             if res is not None:
                 res.release()
         self._mix_prog = self._mix_vao = None
         self.mix_error = ""
-        # plan 39 T2: the mask passes, likewise — compiled again from
+        # The mask passes, likewise — compiled again from
         # masks.py as it is now on the next ask (`mask_passes`)
         mp = self.__dict__.pop("_mask_passes", None)
         if mp is not None:
             mp.release()
-        # plan 21's frame textures and the program that shows them: dropped,
+        # The output frame textures and the program that shows them: dropped,
         # made again from this module's source on next use. getattr: a
         # renderer from before the outputs existed has none of them
         self._release_frames()
-        # plan 26 A1: the graph is built again from graph.py as it is now
+        # The graph is built again from graph.py as it is now
         # (its nodes are not re-classed; they hold no GL resources), and so
         # is the timer — the one from before the reload is this module's
         # old `PassTimer`, with an `end_frame` of another shape
         self._graph = None
         self._drop_timer()
-        # plan 26 A4b: the point clouds' program and buffers, made again
+        # The point clouds' program and buffers, made again
         # from graph.py's source on the next frame that draws a cloud
         if getattr(self, "_cloud_gl", None) is not None:
             self._cloud_gl.release()
         self._cloud_gl = None
-        # plan 26 A4: an extra hands node's Ghost is not a reload target
+        # An extra hands node's Ghost is not a reload target
         # (the reloader re-classes the renderer's own): released, and made
         # again from ghost.py as it is now on next use, over the same state
         self.drop_ghosts()
-        # plan 37 C1: the thumbnails' textures and pass, made again from
+        # The thumbnails' textures and pass, made again from
         # outputs.py as it is now (the page wants them again next frame)
         if getattr(self, "thumbs", None) is not None:
             self.thumbs.close()
@@ -1659,7 +1826,7 @@ class Renderer:
             if res is not None:
                 res.release()
         self._ptile = None
-        # plan 32 R: the channels' textures and the fit pass's program, made
+        # The channels' textures and the fit pass's program, made
         # again from media_tex.py as it is now on the next frame that reads
         # a channel (a still uploads again; a feed's next frame would anyway)
         if getattr(self, "media_tex", None) is not None:
@@ -1672,15 +1839,14 @@ class Renderer:
         self._fit_prog = self._fit_vao = None
 
     def _face_media(self, s: ViewState) -> tuple[moderngl.Texture, bool] | None:
-        """The texture the faces draw over their pattern (plan 32 T7, row
-        331: where the one bitmap file was) and whether it is in GL's row
-        order. Plan 33 R: what the loadable patch's graph wires into `pattern.media`
+        """The texture the faces draw over their pattern (where the one bitmap file was) and whether it is in GL's row
+        order. What the loadable patch's graph wires into `pattern.media`
         — not `view.media`. In a frame, what the graph's pattern node read
         for this scene pass (`graph.PatternNode.layer`, handed over as
         `_face_layer`: a channel's raw texture, or a branch's picture at its
         head's size). Outside one (the FACES page's tiles, a tool) the
         channel the wiring puts in (`_channel_layer`) — straight, or through
-        a switch at its pick (`graph.channel_into`, plan 33 T7; getattr: a
+        a switch at its pick (`graph.channel_into`; getattr: a
         view state from before the switch has no picks). None — the layer
         off — with nothing wired, no media state, or nothing on the
         channel."""
@@ -1762,13 +1928,9 @@ class Renderer:
         except OSError:
             return
         if mtime != self._patterns_mtime:
-            shared_changed = mtime[1] != self._patterns_mtime[1]
             self._patterns_mtime = mtime
             self._build_face_program()
-            if shared_changed:
-                for ring in self.rings.values():
-                    ring.on_reload()
-                self.dreamer.on_reload()
+            # (the effects watch _common.glsl themselves: `FxState.poll`)
 
     def draw(
         self, s: ViewState, w: int, h: int, dpr: float = 1.0,
@@ -1785,15 +1947,15 @@ class Renderer:
         The target is captured once and bound again, with its viewport and
         blending, on every exit — a raise included. The frame binds half a
         dozen offscreen framebuffers; one left bound made every later
-        frame draw into it while the window swapped a stale picture (the
-        owner's freeze, plan 14 WP1: WAKE without a dream worker left the
+        frame draw into it while the window swapped a stale picture (a
+        freeze: WAKE without a dream worker left the
         look-back's atlas bound, with no error anywhere)."""
         ctx = self.ctx
         target = ctx.fbo
         if target is None:
             raise RuntimeError("Renderer.draw: no framebuffer bound (call fbo.use())")
         vp = tuple(target.viewport)
-        # one output, today's: the default switches on the bound framebuffer
+        # one output: the default switches on the bound framebuffer
         view = View(Switches(), (vp[2], vp[3]), target=target,
                     bg_alpha=getattr(self, "bg_alpha", 1.0), viewport=vp)
         self.draw_outputs(s, w, h, dpr, [view], t_now)
@@ -1804,7 +1966,7 @@ class Renderer:
 
     def draw_outputs(self, s: ViewState, w: int, h: int, dpr: float, views: list[View],
                      t_now: float | None = None) -> None:
-        """One frame, a picture per output (plan 21 WP1): `views[0]` is the
+        """One frame, a picture per output: `views[0]` is the
         first output — a framebuffer on this context; its rect sets the
         frame's size and its framebuffer the scene's sample count (fork
         F12) — and every view shows that frame through its own switches.
@@ -1813,7 +1975,7 @@ class Renderer:
         look-back's tick and pull, the hands' layer (only while some view
         shows hands), the look-back's capture (from the scene texture,
         exactly once, whatever the mutes). Once per distinct picture an
-        output shows (its end, plan 35 `Shown`): the look-back composite and
+        output shows (its end, `Shown`): the look-back composite and
         the effects wired to it, ending straight on the view when it is the
         end's only consumer at the frame size, else in a frame texture. Once per
         view: the picture (nothing, a 1:1 copy, or scaled into
@@ -1828,7 +1990,7 @@ class Renderer:
         once-a-frame passes included — binds `views[0].target` again with
         its rect and blending. `stats` says what ran.
 
-        Plan 32 T9: then each view's publishers (`View.publish`) are handed
+        Then each view's publishers (`View.publish`) are handed
         its picture (`_publish`)."""
         if not views or views[0].target is None:
             raise RuntimeError("Renderer.draw_outputs: the first view needs a target "
@@ -1837,7 +1999,7 @@ class Renderer:
         t = self.now(t_now)
         for v in views:
             v.error, v.exc, v.handoff = "", None, None
-        self._media_now = {}          # plan 32 R: nothing read or fitted yet this frame
+        self._media_now = {}          # nothing read or fitted yet this frame
         first = views[0]
         target, vp = first.target, first.rect
         try:
@@ -1852,7 +2014,7 @@ class Renderer:
             ctx.viewport = vp
             ctx.enable(moderngl.BLEND)
 
-    # ---- plan 32 T9: the outputs published out
+    # ---- the outputs published out ----
 
     def _publish(self, views: list[View], t: float) -> None:
         """Each view's publishers (media/publish.py) handed its picture, a
@@ -1933,12 +2095,12 @@ class Renderer:
                 pass
 
     def _timed(self, name: str) -> _Timed:
-        """``with self._timed("fx"):`` — the pass's GPU time (plan 26 A0)."""
+        """``with self._timed("fx"):`` — the pass's GPU time."""
         return self._pass_timer().time(name)
 
     def _draw_frame(self, s: ViewState, w: int, h: int, dpr: float, t: float,
                     views: list[View]) -> None:
-        """draw_outputs()'s body (plan 26 A1): the frame's size under the
+        """draw_outputs()'s body: the frame's size under the
         render cap, the chain's clocks, then the render graph for these
         views — built from their switches, or the last frame's while they
         have not changed — evaluated once, every node timed on the GPU
@@ -1966,56 +2128,53 @@ class Renderer:
         target.viewport = vp
         # the chain's folder watch and ground, once a frame, before the
         # graph: whether an effect is on steers the hands' readout and the
-        # routes. An opaque ground keeps the whole chain at alpha 1 (plan
-        # 14 WP1)
+        # routes. An opaque ground keeps the whole chain at alpha 1
         fx = self.fx
         fx.tick()
         fx.opaque = getattr(self, "bg_alpha", 1.0) >= 1.0
-        stats = {"ends": [], "chain_runs": 0, "direct": True, "captures": 0,
+        stats = {"ends": [], "chain_runs": 0, "direct": True,
                  "effects": [], "layer": False, "readout": False,
                  "routes": [(None, False)] * len(views)}
         self.stats = stats
         # (the frame's view state, for the backdrop the graph is built with:
         # kept on the renderer so `_graph_for` keeps its one-argument shape)
         self._view_now = s
-        # plan 33 R: the frame's size (what `_media_fit` keys its targets
+        # The frame's size (what `_media_fit` keys its targets
         # by), and the textures made last frame at another size kept only
         # while something still asks for them
         self._frame_size = size
         self._prune_sized()
         self._poi_layer(s, size, target, vp)
         graph = self._graph_for(views)
-        # plan 34 D: each delay's pair turns — last frame's write is now
+        # Each delay's pair turns — last frame's write is now
         # what its delay reads
-        self._turn_delays(graph)
-        # plan 36 T4: a ring no look-back of this graph holds forgets its
-        # history (it starts clean when one is drawn again); the dream
-        # forgets `D` with no dream node, so the worker sleeps
-        self._idle_rings(graph)
-        # plan 39 T4: a segment no node of this graph holds lets its worker
+        self._turn_delays(graph, t)
+        # A segment no node of this graph holds lets its worker
         # and its background model go, after `SIZED_KEEP_FRAMES`
         self._tend_segments(graph)
-        # plan 30 D1: "an effect is on" means one of the pipelines' runs: an
+        # "an effect is on" means one of the pipelines' runs: an
         # effect the loadable patch placed on an edge runs there (and moves its
         # clock in `run_one`) but bends no pipeline, so with only placed
-        # effects on a through output stands down as with none. Plan 33 R:
+        # effects on a through output stands down as with none.
         # the runs are the graph's (its wires), each effect asked `live`
         fx_on = any(fx.state.live(n) for n in getattr(graph, "run", ()))
         stats["fx_on"] = fx_on
-        # plan 33 S: each switch's `select`, read once for the frame
+        # Each switch's `select`, read once for the frame
         # (`ViewState.switch`, the `switch[.n].select` params' — getattr: a
         # view state from before the switch has none): what the switches
         # pass and what the graph pulls, never a rebuild
         selects = dict(getattr(s, "switch", None) or {})
-        # plan 34 Z: each resize's values likewise (`ViewState.resize`)
+        # Each resize's values likewise (`ViewState.resize`)
         resizes = dict(getattr(s, "resize", None) or {})
-        samples = getattr(first, "samples", None)   # (plan 44 D4: a deck drawn for a window)
+        # Each delay's rate likewise (`ViewState.delay`)
+        delays = dict(getattr(s, "delay", None) or {})
+        samples = getattr(first, "samples", None)   # (a deck drawn for a window)
         frame = Frame(self, ctx, s, w, h, dpr, t, views, size,
                       samples if samples is not None else _samples_of(ctx, target),
                       target, vp, bg_alpha=getattr(self, "bg_alpha", 1.0), fx_on=fx_on,
-                      stats=stats, selects=selects, resizes=resizes)
+                      stats=stats, selects=selects, resizes=resizes, delays=delays)
         timer = self._pass_timer()
-        # plan 84: what each node runs this frame, only while GRAPH's **gpu
+        # What each node runs this frame, only while GRAPH's **gpu
         # cost** chip asks (`gpu_watch`, set by the page each frame it is lit
         # and cleared here, so a chip turned off — or a page no longer drawn —
         # stops costing after one frame)
@@ -2025,7 +2184,7 @@ class Renderer:
         self._thumb_frame = None
         try:
             graph.evaluate(frame)
-            self._thumb_frame = frame       # plan 37 C1: the panel's thumbnails read it
+            self._thumb_frame = frame       # the panel's thumbnails read it
         finally:
             timer.end_frame(graph.timed_in(frame))
             stats["gpu_ms"] = timer.medians()
@@ -2035,7 +2194,7 @@ class Renderer:
                 stats.update(gpu_made(graph, frame, asked))
 
     def _poi_layer(self, s: ViewState, size: tuple[int, int], target, vp) -> None:
-        """The poi's guide for this frame (plan 47), drawn once into its
+        """The poi's guide for this frame, drawn once into its
         own layer before the graph runs, laid over each output by
         `_compose`. Nothing — no GL touched — with no poi, or the poi or
         its guide off. A failure is the guide's alone: it is dropped for
@@ -2069,59 +2228,60 @@ class Renderer:
         """The render graph for these views: the last one while their count
         and the wiring have not changed (`graph.graph_key`,
         `Renderer.wiring`), else one built from them (`graph.build_graph`;
-        plan 36 T3: a wired frame only, `graph.EMPTY` for none). getattr: a renderer
-        from before the graph
-        (or the wiring) has none. Plan 26 A4b: the `cloud` devices the
-        registry lists (`cloud_source`) are part of the key, so listing
-        one adds its point-cloud node to the scene. Plan 33 R: so are the
+        a wired frame only, `graph.EMPTY` for none). getattr: a renderer
+        from before the graph (or the wiring) has none. (A point cloud is the
+        section's node, in the wiring — the devices listed are no part of the
+        key; a cloud node reads its device each frame.) So are the
         effect files present (`FxState.specs`, as a set): each pipeline's
         run is the wiring's (`Wiring.run`, its wires), so a file that goes
         or comes builds again and a toggle does not (an off node reads
         through). A wiring that says no run (no loadable patch's graph reached it)
-        has the empty one (R23, plan 33 T7). A new graph
+        has the empty one. A new graph
         fits the effects' texture pool to what it needs (`Graph.pool`).
-        Plan 28 N4: the loadable patch's wires are part of the key — they ride in
+        The loadable patch's wires are part of the key — they ride in
         the wiring (`Wiring.wires`, `Wiring.placed`, `Wiring.composites`),
         so an edit on the GRAPH page that lands a new `GraphSpec` builds
         the graph again, with the same refusals (a dormant wire, a loop).
-        Plan 35 B, T4: every frame is a wired frame, keyed by the views'
+        Every frame is a wired frame, keyed by the views'
         count alone — a window's switches are mutes, read by each output
-        every frame, never a rebuild. Plan 36 T1: the meta controller's own wires
+        every frame, never a rebuild. The meta controller's own wires
         (`bus_source`, the open show: `graph.bus_cuts_of`) are part of the key —
         a bus cable cut on GRAPH builds again."""
-        # (`s`: the view state, unread since plan 36 T3 — the backdrop is
+        # (`s`: the view state, unread — the backdrop is
         # the section's wires, never laid on per frame)
         wiring = getattr(self, "wiring", None) or EMPTY
         key = graph_key(views)
-        clouds = cloud_roles(getattr(self, "cloud_source", None))
         bus_cuts = bus_cuts_of(getattr(self, "bus_source", None))
         fx = getattr(self, "fx", None)
         st = fx.state if fx is not None else None
         effects = frozenset(st.specs) if st is not None else frozenset()
-        # plan 80: the effects that draw with nothing wired in (`Effect.generates`)
+        # The effects that draw with nothing wired in (`Effect.generates`)
         gens = generators_of(st)
-        # plan 67 P3: a wire's depth is not part of what the wire is, so a
+        # A wire's depth is not part of what the wire is, so a
         # depth changed alone is no other wiring: the depths are keyed too
         depths = wire_depths(wiring)
         graph = getattr(self, "_graph", None)
         if (graph is None or graph.key != key or getattr(graph, "wiring", None) != wiring
                 or getattr(graph, "depths", ()) != depths
-                or getattr(graph, "clouds", ()) != clouds
                 or getattr(graph, "bus_cuts", None) != bus_cuts
                 or frozenset(getattr(graph, "effects", ())) != effects
                 or frozenset(getattr(graph, "generators", ())) != gens):
-            graph = self._graph = build_graph(views, wiring, clouds, tuple(sorted(effects)),
+            graph = self._graph = build_graph(views, wiring, tuple(sorted(effects)),
                                               bus_cuts, tuple(sorted(gens)))
             graph.depths = depths
             if fx is not None and hasattr(fx, "fit_pool"):
                 fx.fit_pool(graph.pool)
-            # plan 26 A4: a second hands node's Ghost the new graph does
+            # A second hands node's Ghost the new graph does
             # not hold goes with the old graph
             self.drop_ghosts({param_prefix(n.name) for n in graph.nodes.values()
                               if isinstance(n, Hands)})
+            # a scene the new graph does not hold lets its
+            # targets go with the old graph
+            self.drop_scene_passes({n.name for n in graph.nodes.values()
+                                    if isinstance(n, Scene)})
         return graph
 
-    # ---- plan 32 T10: what the control panel draws of the media ----
+    # ---- what the control panel draws of the media ----
 
     def _for_the_panel(self) -> None:
         """The end of a frame, this context current: the channels the MEDIA
@@ -2168,11 +2328,11 @@ class Renderer:
         self._thumbnails()
         self._make_previews()
 
-    # ---- plan 37 C1: the GRAPH page's thumbnails ----
+    # ---- the GRAPH page's thumbnails ----
 
     def _thumbs(self) -> PreviewTextures:
-        """The thumbnails, made on first use (getattr: a renderer from
-        before plan 37, or after a reload, has none)."""
+        """The thumbnails, made on first use (getattr: a renderer after
+        a reload has none)."""
         th = getattr(self, "thumbs", None)
         if th is None:
             th = self.thumbs = PreviewTextures(self.ctx)
@@ -2233,7 +2393,8 @@ class Renderer:
 
     def _thumbnails(self) -> None:
         """The end of a frame (`_for_the_panel`): each node the GRAPH page
-        wanted since the last frame (`PreviewTextures.take`) copied into its
+        wanted and whose beat has come (`PreviewTextures.take`: `THUMB_HZ` a
+        second each, spread over the frames) copied into its
         thumbnail from this frame's picture of it (`thumb_source`), then the
         names not wanted for a second dropped. Nothing wanted, nothing done:
         a closed page costs nothing. A painted node is painted again here
@@ -2254,6 +2415,11 @@ class Renderer:
             th = self._thumbs()
         wanted = th.take()
         th.begin_frame()
+        if frame is None:               # (a frame that failed made nothing)
+            for name, how in wanted.items():
+                th.tried(name, how)
+        # the frames `_thumb_gain` counts between its measures: one a frame
+        self._thumb_frames = self.__dict__.get("_thumb_frames", 0) + 1
         if wanted and frame is not None:
             timer = getattr(self, "timer", None)
             was = getattr(timer, "_active", False) if timer is not None else False
@@ -2264,10 +2430,14 @@ class Renderer:
             saved = {k: list(v) if isinstance(v, list) else v for k, v in frame.stats.items()}
             try:
                 pulled = frame.graph.pulled(frame) if frame.graph is not None else None
-                wanted = self._unwired_budget(wanted)
+                within = self._unwired_budget(wanted)
+                for name in wanted.keys() - within.keys():
+                    th.defer(name, wanted[name])
+                wanted = within
                 # (masks last: one a picture's repaint just made is free to show)
                 for name, how in sorted(wanted.items(), key=lambda kv: kv[1] == "mask"):
                     held = len(frame.data)
+                    th.tried(name, how)
                     try:
                         src = thumb_source(frame, name, how, pulled)
                         flip = (how == "mask" and src is not None
@@ -2290,7 +2460,7 @@ class Renderer:
         th.end_frame()
 
     def _unwired_budget(self, wanted: dict[str, str]) -> dict[str, str]:
-        """Plan 65: `wanted` with at most `UNWIRED_PER_FRAME` of its unwired
+        """`wanted` with at most `UNWIRED_PER_FRAME` of its unwired
         effects (`UNWIRED_PIC`), round robin from after the last one made;
         the others keep their last thumbnail until their turn."""
         un = sorted(n for n, how in wanted.items() if how == UNWIRED_PIC)
@@ -2302,7 +2472,7 @@ class Renderer:
         self._unwired_last = un[UNWIRED_PER_FRAME - 1]
         return {n: how for n, how in wanted.items() if how != UNWIRED_PIC or n in keep}
 
-    # ---- plan 65: the effect picker's previews ----
+    # ---- the effect picker's previews ----
 
     def effect_previews(self) -> EffectPreviews:
         """The effect picker's previews (`previews.EffectPreviews`), made on
@@ -2366,7 +2536,8 @@ class Renderer:
         if frame is None:
             return
         ctx = self.ctx
-        saved = (self._face_verts, self._copies, self._scene_mats)
+        sp = self.scene_pass_now()
+        saved = (self._face_verts, self._copies, self._scene_mats, sp.inst)
         try:
             got = self.__dict__.get("_wire_gl")
             if got is None or tuple(got[0].size) != (px, px):
@@ -2386,7 +2557,7 @@ class Renderer:
         except Exception as e:  # noqa: BLE001 — a wireframe not drawn stays black
             self.wire_error = f"{type(e).__name__}: {e}"[:120]
         finally:
-            self._face_verts, self._copies, self._scene_mats = saved
+            self._face_verts, self._copies, self._scene_mats, sp.inst = saved
             ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
 
     def media_shown(self, c: str) -> tuple[moderngl.Texture, bool] | None:
@@ -2414,7 +2585,7 @@ class Renderer:
         """RGBA8 pixels for the panel, uploaded at the end of the next frame."""
         self._ui_textures().put(key, size, data)
 
-    # ---- plan 32 R: the media channels' pictures ----
+    # ---- the media channels' pictures ----
 
     def _media_textures(self) -> MediaTextures:
         """The channels' textures, made on first use (getattr: a renderer
@@ -2434,7 +2605,7 @@ class Renderer:
         """Channel `c`'s newest frame this frame — the `MediaFrame` its
         texture was uploaded from (None: black) — and its fit (`media.<c>.
         fit`: 0 cover): the segment's shortcut to a camera's or a feed's CPU
-        pixels (plan 39 T4), read once a frame with the texture."""
+        pixels, read once a frame with the texture."""
         self.media_texture(c)
         ch = getattr(getattr(self, "media", None), "channels", {}).get(c)
         return self._media_frame_now().get(("frame", c)), int(getattr(ch, "fit", 0) or 0)
@@ -2457,38 +2628,43 @@ class Renderer:
                 f = media.frame(c)
             except Exception:  # noqa: BLE001 — a channel must not take the frame down
                 f = None
-            now[("frame", c)] = f         # (plan 39 T4: `media_now`)
+            now[("frame", c)] = f         # (`media_now`)
             now[key] = self._media_textures().texture(c, f)
         return now[key]
 
-    # plan 87: a keyed node's state as the fit pass's cache key reads it
+    # A keyed node's state as the fit pass's cache key reads it
     # (`media_tex.key_of`: hashable, held to its ranges) — `graph.MediaNode`
     key_of = staticmethod(key_of)
 
     def _media_fit(self, c: str, size: tuple[int, int], alpha: float = 1.0,
-                   key: Key | None = None) -> moderngl.Texture | None:
+                   key: Key | None = None, scope: str = "") -> moderngl.Texture | None:
         """Channel `c` fitted to a frame of `size` (`media.<c>.fit`: cover,
         contain, stretch), premultiplied by `alpha`: one pass into a
         texture of the renderer's (`_frame_target`, one per channel and
         alpha 1 or not), once a frame per (channel, size, alpha, fit, key).
         With no picture it is transparent black — a texture all the same,
-        so an `IMAGE` port always has one. Plan 87: `key` (a keyed channel
+        so an `IMAGE` port always has one. `key` (a keyed channel
         node's black is clear, `graph.MediaNode`) keys it in the same pass,
         into a target of its own; with a feather, the ramp alone first into
         a one-channel target, blurred by `MaskPasses.feather`, and the pass
-        reads that. Leaves its target bound."""
+        reads that. `scope`, the alpha's owner past the
+        first backdrop (`backdrop.2`), gives a partial fit a target of its own —
+        two backdrops on one channel at different alphas never share one (the
+        owner, not the raw alpha, so a modulated alpha makes no new target).
+        Leaves its target bound."""
         ch = getattr(getattr(self, "media", None), "channels", {}).get(c)
         fit = int(getattr(ch, "fit", 0) or 0)
         size = (int(size[0]), int(size[1]))
         alpha = min(max(float(alpha), 0.0), 1.0)
         now = self._media_frame_now()
-        cache = ("fit", c, size, alpha, fit, key)
+        cache = ("fit", c, size, alpha, fit, key, scope if alpha < 1.0 else "")
         if cache in now:
             return now[cache]
         src = self.media_texture(c)
-        # (plan 33 R: fitted at another size than the frame's — a branch on
+        # (fitted at another size than the frame's — a branch on
         # the faces — it is a target of its own, `(name, size)`)
-        name = f"media.{c}" if alpha >= 1.0 else f"media.{c}@alpha"
+        name = (f"media.{c}" if alpha >= 1.0 else f"media.{c}@alpha"
+                + (f"@{scope}" if scope else ""))
         if key is not None:
             name += "@key"
         at = getattr(self, "_frame_size", None)
@@ -2523,7 +2699,7 @@ class Renderer:
         if mode != KEY_OFF:
             uniforms.update(u_measure=int(key.measure), u_level=float(key.level),
                             u_soft=float(key.soft), u_keep=int(key.keep),
-                            u_invert=int(key.invert))
+                            u_invert=int(key.invert), u_ramp=int(getattr(key, "ramp", 0)))
         ctx.disable(moderngl.BLEND)
         try:
             src.use(location=0)
@@ -2537,7 +2713,7 @@ class Renderer:
 
     def _key_ramp(self, c: str, src: moderngl.Texture, tkey, size: tuple[int, int], fit: int,
                   key) -> moderngl.Texture:
-        """Plan 87's feather: channel `c`'s ramp alone (`KEY_RAMP_OUT`) into a
+        """The feather: channel `c`'s ramp alone (`KEY_RAMP_OUT`) into a
         one-channel target of `size` under `(tkey, "key")`, blurred by
         `key.feather` px (`MaskPasses.feather`, under `(tkey, "key/feather")`).
         Returns the blurred ramp, which the fit pass reads 1:1."""
@@ -2569,7 +2745,7 @@ class Renderer:
         """`tex`'s `crop` (x0, y0, w, h in its GL uv) fitted by `fit`
         (`media_tex.FITS`) into `dst`'s viewport, blending off, the texels
         as they are (premultiplied in and out), transparent black outside
-        the fit (plan 34 D, row 358; `REFIT_FS`). `clamp` (min u, min v,
+        the fit (`REFIT_FS`). `clamp` (min u, min v,
         max u, max v) bounds the samples (the crop itself when None). The
         filter is a sampler object's (`_sampler`: linear, or nearest; `mip`
         trilinear from mipmaps built here), so the texture's own filter —
@@ -2604,7 +2780,7 @@ class Renderer:
 
     def _refit_program(self) -> tuple[moderngl.Program, moderngl.VertexArray]:
         """`_refit`'s program (`REFIT_FS`), built on first use (getattr: a
-        renderer from before plan 34 has none)."""
+        renderer from before the refit has none)."""
         prog, vao = getattr(self, "_refit_prog", None), getattr(self, "_refit_vao", None)
         if prog is not None and vao is not None:
             return prog, vao
@@ -2640,24 +2816,22 @@ class Renderer:
                  lay=None, blend: str = "over", ghost: Ghost | None = None,
                  readout_ghost: Ghost | None = None,
                  hands_tex: moderngl.Texture | None = None) -> None:
-        """One view's picture: its end's frame (`key`, the end's name, plan
-        35 `Shown`: `shown(lookback)` …; already there when it was drawn
+        """One view's picture: its end's frame (`key`, the end's name,
+        `Shown`: `shown(lookback)` …; already there when it was drawn
         direct; None, its ground), the hands over it in the same rect, the readout layer over
         that when there is one, its dim. `lay(target, rect, opaque, flip)`
-        lays the hands when the output's wiring is not plain over (plan 26
-        A3: add, depth-aware); a presenter's hand-off carries `blend` and
+        lays the hands when the output's wiring is not plain over
+        (add, depth-aware); a presenter's hand-off carries `blend` and
         honours add, and lays a depth-aware layer plain over (the depths
         stay in this context). `ghost` is the Ghost whose layer is laid
-        over and `readout_ghost` the one whose readout goes on (plan 26 A4:
-        each hands node's own; the renderer's when None). `hands_tex` (plan
-        30 D1): the picture of the hands laid over when it is not the
+        over and `readout_ghost` the one whose readout goes on (each hands node's own; the renderer's when None). `hands_tex`: the picture of the hands laid over when it is not the
         Ghost's own layer — an effect placed after the hands folds it — for
         a presenter's hand-off (a target view lays it through `lay`)."""
         ctx = self.ctx
         gh = ghost if ghost is not None else self.ghost
         rg = readout_ghost if readout_ghost is not None else gh
         factor = clamp(getattr(self, "dim", 1.0) * float(v.switches.dim), 0.0, 1.0)
-        # plan 23 WP1: this output's mirror, its last step — the frame, the
+        # This output's mirror, its last step — the frame, the
         # hands laid after and the readout, never the hands-through pass
         # (the graph's Composite node, inside the frame this flips whole)
         flip = (bool(getattr(v.switches, "flip_x", False)),
@@ -2666,7 +2840,7 @@ class Renderer:
         if v.target is None or getattr(v, "tap", None) is not None:
             if v.target is None and v.presenter is None:
                 raise RuntimeError("a view needs a target or a presenter")
-            # a presenter's hand-off — and (plan 32 T9) a published
+            # a presenter's hand-off — and a published
             # window's, which `_published` presents into its tap at the
             # capped size (the window itself is drawn below as ever)
             rx, ry, rw, rh = v.rect
@@ -2703,7 +2877,7 @@ class Renderer:
                     rg.composite_readout(tgt, inner, opaque=opaque, flip=flip)
             except Exception as e:  # noqa: BLE001 — the hands must not take the frame down
                 self._hands_failed(e, tgt, rect)
-        # plan 47: the poi's guide over the hands, on an output that shows
+        # The poi's guide over the hands, on an output that shows
         # them (its hands switch mutes it too), never through the effects
         guide = getattr(self, "poi_guide", None)
         if guide is not None and guide.shown and bool(getattr(v.switches, "hands", True)):
@@ -2714,7 +2888,7 @@ class Renderer:
                 guide.error = f"poi guide: {type(e).__name__}: {e}"[:160]
                 tgt.use()
                 ctx.viewport = rect
-        # the deck fade (plan 44 D4): the other deck's finished picture for
+        # the deck fade: the other deck's finished picture for
         # this output, before the dim, so a fade under a half-dim fades under
         # a half-dim. No fade on: the pass does not run
         mix = getattr(v, "mix", None)
@@ -2733,7 +2907,7 @@ class Renderer:
               bg_alpha: float, flip: tuple[bool, bool] = (False, False)) -> None:
         """A frame texture onto `tgt`: 1:1 when `inner` is the frame's size,
         else scaled into `inner` with the rest of `rect` the ground;
-        mirrored inside `inner` by `flip` (x, y; plan 23 WP1)."""
+        mirrored inside `inner` by `flip` (x, y)."""
         prog, vao = self._show_program()
         ctx = self.ctx
         tgt.use()
@@ -2772,9 +2946,9 @@ class Renderer:
             flip: tuple[bool, bool] = (False, False), depth: moderngl.Texture | None = None,
             scene_depth: moderngl.Texture | None = None) -> bool:
         """A layer (`tex`, premultiplied, frame-sized) into `target`'s
-        `rect` at `alpha` (plan 26 A3, the Composite node's blend): "over"
+        `rect` at `alpha` (the Composite node's blend): "over"
         — `Ghost.composite`'s blend and arithmetic, the same bytes — "add",
-        "screen" (plan 87: `src + dst·(1 − src)` in colour, alpha as over),
+        "screen" (`src + dst·(1 − src)` in colour, alpha as over),
         or "depth": over, hidden where `scene_depth` is nearer than the
         layer's own `depth` (`LAYER_FS`, `LAYER_DEPTH_BIAS`; plain over when
         either depth is missing). On an opaque ground the target's alpha is
@@ -2823,7 +2997,7 @@ class Renderer:
 
     def _lay_program(self) -> tuple[moderngl.Program, moderngl.VertexArray]:
         """`lay`'s program, built on first use (getattr: a renderer from
-        before A3 has none)."""
+        before the layer pass has none)."""
         prog, vao = getattr(self, "_lay_prog", None), getattr(self, "_lay_vao", None)
         if prog is not None and vao is not None:
             return prog, vao
@@ -2839,20 +3013,20 @@ class Renderer:
     def _frame_target(self, key, size: tuple[int, int], dtype: str = "f1",
                       components: int = 4
                       ) -> tuple[moderngl.Texture, moderngl.Framebuffer]:
-        """The frame texture for an end (plan 35: by its name): RGBA8 at the frame's size,
+        """The frame texture for an end (by its name): RGBA8 at the frame's size,
         LINEAR (a 1:1 show reads it by texelFetch), made on first use and
-        again when the frame's size changes. Plan 33 R: a key that is
+        again when the frame's size changes. A key that is
         `(name, size)` (a picture made at another size, `graph.Frame.key`)
-        lives while some frame asks for it (`_prune_sized`) — R16: as does
-        any other key, after `SIZED_KEEP_FRAMES` idle. Plan 34 D:
+        lives while some frame asks for it (`_prune_sized`) — as does
+        any other key, after `SIZED_KEEP_FRAMES` idle.
         `dtype` "f2" a half-float one (a delay's picture refitted, which
         must not quantise); a stored texture of another dtype is made
-        again. Plan 39 T2: `components` 1 a one-channel one (a mask,
+        again. `components` 1 a one-channel one (a mask,
         `masks.MaskPasses`), likewise made again when it differs."""
         frames = getattr(self, "_frames", None)
         if frames is None:
             frames = self._frames = {}
-        # R16 (final review): every key asked for is marked — a string
+        # Every key asked for is marked — a string
         # key (an end's `shown(...)`, a `#fit`) is pruned when idle as a
         # `(name, size)` one is, so a load leaves nothing of the last loadable patch
         self.__dict__.setdefault("_sized_used", set()).add(key)
@@ -2878,7 +3052,7 @@ class Renderer:
         return tex, fbo
 
     def mask_passes(self) -> MaskPasses:
-        """The mask passes (plan 39 T2, `masks.MaskPasses`): compiled on
+        """The mask passes (`masks.MaskPasses`): compiled on
         first ask and kept, handed `_frame_target` for their one-channel
         targets (late-bound, so a spy on it sees their asks too). What the
         graph's mask nodes paint through (`graph.MatteNode`, `MaskPicture`)."""
@@ -2896,8 +3070,7 @@ class Renderer:
 
     def pool_at(self, size: tuple[int, int], n: int
                 ) -> list[tuple[moderngl.Texture, moderngl.Framebuffer]]:
-        """The effects' half-float textures at `size`, at least `n` (plan 33
-        R, `graph.Frame.pool`): a branch made at a size not the frame's —
+        """The effects' half-float textures at `size`, at least `n` (`graph.Frame.pool`): a branch made at a size not the frame's —
         the faces' FACE_PIC², the pattern's layer at its channel's — paints
         through these, as one at the frame's size does through the chain's
         pool (`FxChain.pool`), so neither is made again for the other. Grown
@@ -2927,18 +3100,23 @@ class Renderer:
         self._pools_used = set()
 
     def delay_pair(self, name: str) -> DelayPair:
-        """Delay `name`'s pair (plan 34 D, row 354), made on first ask and
+        """Delay `name`'s pair, made on first ask and
         kept by name across graph rebuilds — an edit elsewhere on GRAPH
-        does not cut the feedback; a loadable patch load does (`reset_delays`, R19)
-        (__dict__: a renderer from before plan 34 has none)."""
+        does not cut the feedback; a loadable patch load does (`reset_delays`)
+        (__dict__: a renderer from before the delays has none)."""
         pairs = self.__dict__.setdefault("_delays", {})
         got = pairs.get(name)
         if got is None:
             got = pairs[name] = DelayPair()
+        elif not hasattr(got, "phase"):
+            # a pair kept across a hot reload from before the delay's rate: the
+            # fields it lacks, at their first-frame values (it takes afresh)
+            got.kept = got.holds_any = False
+            got.since, got.cell, got.phase, got.last_t = 0, None, 0.0, None
         return got
 
     def segmenter(self, name: str):
-        """Segment node `name`'s worker (plan 39 T4, `segment.SegmentWorker`),
+        """Segment node `name`'s worker (`segment.SegmentWorker`),
         made on its first need from `segment_cfg` and kept by name across
         graph rebuilds — or None on a renderer with no `segment_cfg`. Closed when
         no graph has held its node for `SIZED_KEEP_FRAMES` (`_tend_segments`)
@@ -2960,8 +3138,7 @@ class Renderer:
         return got
 
     def motion_pair(self, name: str) -> DelayPair:
-        """Segment node `name`'s background model in motion mode (plan 39
-        T4): a half-float pair on the delay's pattern (`DelayPair`), made on
+        """Segment node `name`'s background model in motion mode: a half-float pair on the delay's pattern (`DelayPair`), made on
         first ask and kept by name across graph rebuilds; the node writes
         one side and turns it once a frame. Released with its worker."""
         pairs = self.__dict__.setdefault("_motions", {})
@@ -3008,7 +3185,7 @@ class Renderer:
                 pass
 
     def close(self, timeout: float = 1.0) -> None:
-        """This renderer's own segment workers closed (plan 39 T4; app.py's
+        """This renderer's own segment workers closed (app.py's
         close list, at quit and restart) — all stopped first, then joined
         against one shared deadline of `timeout` seconds, the ones
         `_tend_segments` stopped earlier too — never anything another
@@ -3031,21 +3208,83 @@ class Renderer:
         self._segmenters = {}
         self._stopped = []
 
+    def delay_stack(self, name: str):
+        """Delay `name`'s stack (`stack.DelayStack`), made on a
+        reader's first ask — it fills from the next turn — and kept while a
+        reader asks each frame; None when the delay has no pair yet."""
+        from .stack import DelayStack
+
+        pair = self.delay_pair(name)
+        if getattr(pair, "stack", None) is None:
+            pair.stack = DelayStack()
+        pair.stack.owner = id(self)            # this deck's budget (`stack.held`)
+        pair.stack.idle = 0
+        return pair.stack
+
+    def _turn_stack(self, name: str, pair: DelayPair, committed: bool, reset: bool,
+                    t: float | None) -> None:
+        """A delay's stack at the turn — its clock moves; the
+        picture its pair just took (at the delay's own rate, `graph.delay_due`)
+        is kept (`DelayStack.commit`) at its depth (`ViewState.delay`); a load forgets it.
+        One no reader asked for in `SIZED_KEEP_FRAMES` is released.
+        Never raises: a stack that cannot be kept says why on `error`."""
+        from . import stack as _stack
+        from .stack import KEEPS_WHAT_FITS, OVER_BUDGET, frame_bytes
+
+        stack = getattr(pair, "stack", None)
+        if stack is None:
+            return
+        stack.idle += 1
+        if stack.idle > SIZED_KEEP_FRAMES:
+            stack.release()
+            pair.stack = None
+            return
+        stack.tick(t)
+        if reset:
+            stack.reset()
+        if not committed or pair.read is None:
+            return
+        st = (getattr(getattr(self, "_view_now", None), "delay", None) or {}).get(name)
+        depth = int(getattr(st, "depth", 1))
+        size = tuple(pair.read[0].size)
+        # (this deck's stacks on this context: each deck a budget of its own, so
+        # neither starves the other in a crossfade)
+        others = _stack.held(self.ctx, but=stack, owner=id(self))
+        # past the budget it keeps the frames that fit, never none (the owner on
+        # the Mac, hand check 960: past depth 36 the whole picture went black)
+        room = max(0, (_stack.BUDGET - others) // frame_bytes(size))
+        keep = min(depth, room)
+        if stack.size == size and stack.depth > room:
+            stack.release()                     # its old room is more than fits now
+        if keep < 1:
+            stack.release()
+            stack.error = OVER_BUDGET.format(name=name, depth=depth, w=size[0], h=size[1],
+                                             mb=frame_bytes(size) * depth / 2**20,
+                                             budget=_stack.BUDGET / 2**20)
+            return
+        stack.error = "" if keep == depth else KEEPS_WHAT_FITS.format(
+            name=name, keep=keep, depth=depth, w=size[0], h=size[1],
+            budget=_stack.BUDGET / 2**20)
+        try:
+            stack.commit(self.ctx, pair.read[1], size, keep)
+        except Exception as e:  # noqa: BLE001 — a stack must not take the frame down
+            stack.error = f"{name}: {type(e).__name__}: {e}"[:160]
+
     def reset_delays(self) -> None:
-        """R19 (final review, row 354): a loadable patch load landed a new section —
+        """A loadable patch load landed a new section —
         at the next turn every pair holds nothing (as on its first frame),
         so no trail of the last loadable patch shows in the new one. A GRAPH edit
         or rebuild does not ask: the feedback runs on across those. The
         textures are kept; only what they hold is forgotten."""
         self.__dict__["_delays_reset"] = True
 
-    def _turn_delays(self, graph: Graph) -> None:
+    def _turn_delays(self, graph: Graph, t: float | None = None) -> None:
         """Once a frame, before the graph runs: every pair turns (a pair
         written last frame now reads it; one not written holds nothing). A
         pair whose delay is in no node of `graph` counts a frame idle and
         is released at `SIZED_KEEP_FRAMES`, with its refitted picture
         (`<name>#fit`); one in the graph is idle 0. After `reset_delays`
-        (a load, R19) every pair holds nothing this frame. Never raises."""
+        (a load) every pair holds nothing this frame. Never raises."""
         pairs = getattr(self, "_delays", None)
         reset = getattr(self, "_delays_reset", False)
         if reset:
@@ -3054,11 +3293,13 @@ class Renderer:
             return
         if reset:
             for pair in pairs.values():
-                pair.wrote = False      # (so `turn` holds nothing this frame)
+                pair.wrote = pair.kept = pair.holds_any = False   # (so `turn` holds nothing this frame)
         held = {n.name for n in getattr(graph, "nodes", {}).values() if isinstance(n, Delay)}
         for name in list(pairs):
             pair = pairs[name]
+            committed = pair.wrote
             pair.turn()
+            self._turn_stack(name, pair, committed and not reset, reset, t)
             if name in held:
                 pair.idle = 0
                 continue
@@ -3077,11 +3318,11 @@ class Renderer:
 
     def _prune_sized(self) -> None:
         """Once a frame, first: release the pools (`pool_at`) and the frame
-        textures (R16: every key — `(name, size)`, an end's `shown(...)`, a
+        textures (every key — `(name, size)`, an end's `shown(...)`, a
         `#fit`, a channel's fit) that no frame has asked for in the last
         `SIZED_KEEP_FRAMES` — a channel whose clip changed size, a branch
         unwired, the loadable patch before a load — so pictures never pile up,
-        and (R29) a switch flicked every frame between branches of other
+        and a switch flicked every frame between branches of other
         sizes reallocates nothing: the branch not picked keeps its
         textures for the next flick."""
         # (__dict__: a renderer from before a hot reload has no idle counts;
@@ -3129,13 +3370,13 @@ class Renderer:
         self._rebind(target, vp)
 
     def ghost_of(self, name: str) -> Ghost:
-        """The `Ghost` that draws hands node `name` (plan 26 A4): `ghost` is
+        """The `Ghost` that draws hands node `name`: `ghost` is
         the renderer's own (`self.ghost`, `ghost.*`); another (`ghost.2` …)
         is made on first ask over its state in `ghost_states` — the one the
         registry's `ghost.2.*` params write (`loadable.GraphSection`), a
         fresh one when none was handed over — and follows the first's
         tracker and routing table. A state handed over again later
-        replaces the Ghost. getattr: a renderer from before A4."""
+        replaces the Ghost. getattr: a renderer from before the extra hands nodes."""
         if name == "ghost":
             return self.ghost
         ghosts = self.__dict__.setdefault("_ghosts", {})
@@ -3147,40 +3388,6 @@ class Renderer:
             gh = ghosts[name] = Ghost(self.ctx, state if state is not None else GhostState())
         gh.source, gh.router = self.ghost.source, self.ghost.router
         return gh
-
-    def ring(self, name: str = "lookback", state: DreamState | None = None) -> Lookback:
-        """Look-back `name`'s ring (plan 36 T4), made on first ask: its own
-        echoes, clock and atlas. `lookback`'s is `self.lookback` (the
-        `dream.*` params' state); another's reads `state` (its
-        `dream.<n>.*`, `ViewState.lookback`) when given, else a default."""
-        rings = self.__dict__.setdefault("rings", {})
-        got = rings.get(name)
-        if got is None:
-            if name == "lookback" and getattr(self, "lookback", None) is not None:
-                got = self.lookback
-            else:
-                got = Lookback(self.ctx, state if state is not None else DreamState(), name)
-            rings[name] = got
-        elif state is not None and got.state is not state:
-            got.state = state
-        return got
-
-    def _idle_rings(self, graph: Graph) -> None:
-        """Each ring whose look-back this graph does not hold forgets its
-        history; every one but `lookback`'s is also dropped then, its textures
-        released (made again, clean, when a graph holds it). No dream node:
-        `D` forgotten."""
-        rings = getattr(self, "rings", None) or {}
-        held = set(getattr(graph, "nodes", {}))
-        for name in list(rings):
-            if name in held:
-                continue
-            rings[name].idle()
-            if name != "lookback":
-                rings.pop(name).release_ring()
-        dreamer = getattr(self, "dreamer", None)
-        if dreamer is not None and "dream" not in held:
-            dreamer.idle()
 
     def drop_ghosts(self, keep: set[str] = frozenset()) -> None:
         """Release every extra hands node's `Ghost` not named in `keep`
@@ -3204,7 +3411,7 @@ class Renderer:
 
     def _face_picture(self, s: ViewState, t: float, paint=None) -> moderngl.Texture | None:
         """The picture the faces show this frame, or None for "as ever"
-        (the pattern per face). Plan 33 R: `paint` paints what the graph
+        (the pattern per face). `paint` paints what the graph
         wires into `shape.faces` at FACE_PIC² into a framebuffer
         (`graph.Shape.prepare`) — from the pattern through effects, the
         faces' chain as it always ran: the seed (what face 0 shows: pattern
@@ -3239,7 +3446,7 @@ class Renderer:
 
     def _pattern_into(self, dst: moderngl.Framebuffer, s: ViewState, t: float,
                       media) -> None:
-        """The pattern as a picture (plan 33 R, `graph.PatternNode`): the
+        """The pattern as a picture (`graph.PatternNode`): the
         seed — what face 0 shows, the pattern and `media` (the layer's
         (texture, GL row order) or None) over it, premultiplied by its
         intensity — into `dst` at its own viewport, blending off, as the
@@ -3259,10 +3466,10 @@ class Renderer:
             ctx.enable(moderngl.BLEND)
 
     def _pattern_picture(self, s: ViewState, t: float, media) -> moderngl.Texture:
-        """The pattern's picture as a texture (plan 33 R): `_pattern_into` a
+        """The pattern's picture as a texture: `_pattern_into` a
         FACE_PIC² `FaceTarget` of its own (`pattern_pic`), mipmapped — what
         a consumer that binds the pattern's picture reads (a composite, an
-        output's hands port). getattr: a renderer from before plan 33."""
+        output's hands port). getattr: a renderer from before the pattern picture."""
         pic = getattr(self, "pattern_pic", None)
         if pic is None:
             pic = self.pattern_pic = FaceTarget(self.ctx)
@@ -3294,7 +3501,7 @@ class Renderer:
         clock is the live one unless a still pins it (`ptime`); the clocks
         are set only if the patterns read them (an edit may not). `media`:
         the media layer's (texture, GL row order) or None, as the pattern
-        node read it (plan 33 R); left out, `_face_media`'s."""
+        node read it; left out, `_face_media`'s."""
         if ptime is None:
             ptime = self._pattern_clock(s, t)
         bands = tuple(float(v) for v in (getattr(self, "bands", ()) or ())[:N_BANDS])
@@ -3315,7 +3522,7 @@ class Renderer:
         # reads; upload exactly that many
         u_mod = p["u_mod"]
         u_mod.value = tuple(float(v) for v in s.pattern_mod[: u_mod.array_length])
-        # the media layer (plan 32, row 331: a channel where the bitmap file
+        # the media layer (a channel where the bitmap file
         # was), with the bitmap's alpha, size and path. Each uniform guarded:
         # a program that never reads the layer (an edit, a frozen test
         # program) has had them trimmed
@@ -3325,7 +3532,7 @@ class Renderer:
             except KeyError:
                 pass
 
-        # (plan 33 R: the layer is what `pattern.media` reads — `media`,
+        # (the layer is what `pattern.media` reads — `media`,
         # handed in by the pattern node, else `_face_media` — never
         # `view.media`)
         if media is _UNSET:
@@ -3469,7 +3676,7 @@ class Renderer:
         … 1 untouched): one full-screen triangle, blending only — nothing
         is read and nothing is drawn. On an opaque ground the colour scales
         and the alpha is left exactly as it was, so the Pepper's Ghost
-        window stays opaque black (plan 14 WP1); on overlay's see-through
+        window stays opaque black; on overlay's see-through
         ground the frame is premultiplied, so colour and alpha both scale
         and the render fades off the desktop. The multiply is linear in the
         framebuffer's values; a curve for the bottom of the throw would go
@@ -3479,7 +3686,7 @@ class Renderer:
         the scene pass sets it. A driver that refuses the program leaves
         the frame undimmed, says why once on `dim_error`, and is not asked
         again until a reload. True when it dimmed. Called once per frame
-        with the master; plan 21 calls it once per output with master ×
+        with the master; each output calls it once with master ×
         that output's own dim."""
         ctx = self.ctx
         if getattr(self, "_dim_prog", None) is None and not self._build_dim():
@@ -3517,7 +3724,7 @@ class Renderer:
 
     def mix_pass(self, target: moderngl.Framebuffer, vp: tuple[int, int, int, int],
                  tex: moderngl.Texture, k: float, opaque: bool = True) -> bool:
-        """The one fade (plan 44 D4): `tex`, another deck's finished picture
+        """The one fade: `tex`, another deck's finished picture
         for this output (premultiplied), mixed into what is on `target`'s
         viewport `vp` at `k`, linear — 0 what is there, 1 `tex`'s bytes. Two
         full-screen triangles beside `dim_pass`: what is there multiplied by
@@ -3581,7 +3788,20 @@ class Renderer:
 
     def _draw_cover(self, w: int, h: int) -> moderngl.Texture:
         """The faces again, solid, into the coverage mask — from the vertices
-        the scene pass left in the face buffer."""
+        the scene pass left in the face buffer. The framebuffer
+        and viewport bound before are bound again after — a cut takes the
+        cover now, pulled in the middle of another node's pass (an effect
+        painting into its consumer), where the look-back's trail pass bound
+        its own target after."""
+        ctx = self.ctx
+        was, vp = ctx.fbo, tuple(ctx.viewport)
+        try:
+            return self._draw_cover_pass()
+        finally:
+            was.use()
+            ctx.viewport = vp
+
+    def _draw_cover_pass(self) -> moderngl.Texture:
         ctx = self.ctx
         self.cover.ensure(self.scene.size)
         self.cover.fbo.use()
@@ -3589,12 +3809,17 @@ class Renderer:
         ctx.clear(0.0, 0.0, 0.0, 0.0)
         cells = getattr(self, "_cover_cells", None)
         if cells is not None and self._copies:
-            # a fractal's solids on the GPU (plan 64): its own cover program
+            # a fractal's solids on the GPU: its own cover program
             ctx.disable(moderngl.BLEND)
             cells()
             ctx.enable(moderngl.BLEND)
         elif self._face_verts and self._copies:
             ctx.disable(moderngl.BLEND)
+            # this scene's copies (another scene's pass may have written its
+            # own after it) and the vertices of the pose it drew
+            sp = self.scene_pass_now()
+            if sp.inst is not None:
+                self._rows_into_ibuf(sp.inst)
             # the scene pass's camera, as it drew those vertices
             vp, model = self._scene_mats
             self._cover_prog["u_vp"].write(vp)
@@ -3607,15 +3832,15 @@ class Renderer:
     def clear_scene(self) -> None:
         """The scene's clear, into whatever is bound: the premultiplied
         ground (black at `bg_alpha`) and the depth to the far plane. The
-        scene node clears before its solid geometry (plan 26 A3); a scene
+        scene node clears before its solid geometry; a scene
         of the shape alone clears inside `draw_scene`, as it always did.
-        Plan 32 R: at `scene_ground` instead while a scene node sets it
+        At `scene_ground` instead while a scene node sets it
         (0 over the backdrop)."""
         self.ctx.clear(*BG, self._scene_ground())
 
     def _scene_ground(self) -> float:
         """The scene's ground alpha: `scene_ground` while a scene node sets
-        it (plan 32 R: 0, see-through over the backdrop), else `bg_alpha`."""
+        it (0, see-through over the backdrop), else `bg_alpha`."""
         g = getattr(self, "scene_ground", None)
         return float(g) if g is not None else float(getattr(self, "bg_alpha", 1.0))
 
@@ -3632,34 +3857,47 @@ class Renderer:
         faces' effects are `draw`'s (`_draw_frame` hands the picture over
         for the one scene pass it wraps).
 
-        Plan 26 A2, the one camera: the CPU takes the shape to 3D
+        The one camera: the CPU takes the shape to 3D
         (`geometry.shape_world`), the GPU on to the clip through each
         copy's place (its scale and centre, the camera's zoom and pan with
         them: `_copies_of`, field.py) and the eye (`eye.*`,
         `geometry.eye_matrix`). The see-through shape is painter-sorted
         as before and drawn with the depth test on but no depth written
         (whatever solid geometry is already in the depth buffer hides it;
-        A3's hands), then `_depth_pass` writes its nearest visible
+        the hands), then `_depth_pass` writes its nearest visible
         surface for what comes after.
 
-        Plan 26 A3: `clear` False draws over what is bound — the scene node
+        `clear` False draws over what is bound — the scene node
         cleared it and drew the solid geometry (the hands) first, whose
-        depth hides the shape behind them."""
-        # the camera: the shape's world transform and the eye, as the vertex
-        # shaders take them (column-major). Two ways to place the copies:
-        # a flat layout (or one copy) with Fit off is the field it always was — the
-        # copies' offsets in the world at scale 1, the camera's zoom and pan
-        # the world transform (`model_matrix`), the strokes scaled on the
-        # CPU — so its frames are byte for byte what they were; Fit and the
-        # 3D lattices are field.py's, each copy's own scale and centre with
-        # the camera in them, the world transform the identity, the strokes
-        # scaled per copy in the shaders (`_copies_of`)
+        depth hides the shape behind them.
+
+        `pose_shape` (the CPU half, once a frame) then
+        `draw_posed` (through the current scene's eye, once a scene)."""
+        self.draw_posed(self.pose_shape(s, w, h, dpr, t_now), s, clear=clear)
+
+    def pose_shape(self, s: ViewState, w: int, h: int, dpr: float = 1.0,
+                   t_now: float | None = None) -> PosedShape:
+        """The shape's CPU half of the scene pass (one world, any number of
+        cameras): its 4D turn and projection to 3D
+        (`shapeframe.frame`), its painter sort and its depth cue, and the
+        faces', edges' and points' vertices — none of it the eye's — made once
+        a frame however many scenes see it (`graph.Shape.posed`), each drawing
+        it through its own eye (`draw_posed`)."""
+        # the camera: the shape's world transform, as the vertex shaders take
+        # it (column-major). Two ways to place the copies: a flat layout (or
+        # one copy) with Fit off is the field it always was — the copies'
+        # offsets in the world at scale 1, the camera's zoom and pan the world
+        # transform (`model_matrix`), the strokes scaled on the CPU — so its
+        # frames are byte for byte what they were; Fit and the 3D lattices
+        # are field.py's, each copy's own scale and centre with the camera in
+        # them, the world transform the identity, the strokes scaled per copy
+        # in the shaders (`_copies_of`)
         zoom = max(s.zoom, 1e-3)
         legacy = _field_mod.takes_offset(s)
-        # plan 59: the world's offset on the shape object (home ∘ offset, the
+        # The world's offset on the shape object (home ∘ offset, the
         # home being zoom and pan), None while it is the identity — the matrix
         # of before, built exactly as before. Fit and the 3D lattices carry the
-        # camera in each copy's row and take no offset (register row 851)
+        # camera in each copy's row and take no offset
         world = getattr(self, "world", None)
         off = None
         if legacy:
@@ -3668,30 +3906,18 @@ class Renderer:
                 s, world.offset_matrix("shape") if world is not None else None,
                 getattr(obj, "bounded", True))
         model = model_matrix(zoom, s.pan, off) if legacy else model_matrix(1.0, (0.0, 0.0))
-        if world is not None and hasattr(world, "box"):
-            # plan 60: the box the rig holds the shape to, what the eye sees at
-            # depth 0 — set from the scene drawn, as the poi's (`poi.box_for`)
-            world.box = tuple(poi.box_for(w, h, getattr(s, "eye_fov", EYE_FOV),
-                                          getattr(s, "eye_distance", EYE_DISTANCE)))
-        # what the shape is this frame (plan 64, shapeframe.py): a fixed shape
+        # what the shape is this frame (shapeframe.py): a fixed shape
         # its cached geometry, turned — a 3D shape with no W turn, cueing on its
         # depth toward the 3D camera; a 4D shape turned to its body first, and
         # with the 3D switch holding it (ViewState.held) by its 3D angles alone
-        # —, a scene each layer at its own (plan 28's catalog), a fractal made
-        # for the frame (fractal.py). The offset turns a 3D shape's cue
-        # (plan 60, register row 856); a fractal culls by it
+        # —, a scene each layer at its own (the catalog), a fractal made
+        # for the frame (fractal.py). The offset turns a 3D shape's cue; a fractal culls by it
         sf = shapeframe.frame(s, w, h, off)
         g, P, w4, pd = sf.g, sf.P, sf.w4, sf.pd
         # a scene's per-layer weights (geometry._scene_style), else None
         st = sf.style
-        vp = eye_matrix(w, h, getattr(s, "eye_fov", EYE_FOV),
-                        getattr(s, "eye_distance", EYE_DISTANCE))
-        mats = (np.asarray(vp, dtype="f4").T.tobytes(),
-                np.asarray(model, dtype="f4").T.tobytes())
-        self._scene_mats = mats
-
-        n_inst = max(0, int(s.instances))   # 0: the ground alone (returns below)
-        t_m = self.now(t_now)
+        ps = PosedShape(s=s, w=w, h=h, dpr=dpr, sf=sf, model=model, legacy=legacy,
+                        off=off, n_inst=max(0, int(s.instances)), t_m=self.now(t_now))
 
         if sf.cue is not None:
             # fixed ends (a fractal's: the octaves about the eye's distance),
@@ -3720,14 +3946,14 @@ class Renderer:
         alpha = np.clip((0.10 + 0.90 * t * t) * B, 0.015, 1)
 
         # the reference's depth- and brightness-scaled line width (CSS px)
-        # at scale 1. Plan 26 A2b (view.screen_strokes): in world space (the
+        # at scale 1. With `view.screen_strokes` off, in world space (the
         # default) LINE_VS scales it by the copy's scale — the camera's zoom
         # with it — so a stroke grows and shrinks with the shape as it did
-        # before A2 and a zoomed-out field thins out naturally; in screen
-        # space it keeps its weight whatever the shape's size in the world
-        # (A2). The shape's strokes only: the hands are not drawn here —
-        # A3's tubes are world-sized geometry (ghost.py WIRE_R / BONE_R) that
-        # never follows camera.zoom, and A4's hand lines are 1 px edges drawn
+        # before the camera and a zoomed-out field thins out naturally; in screen
+        # space it keeps its weight whatever the shape's size in the world.
+        # The shape's strokes only: the hands are not drawn here —
+        # their tubes are world-sized geometry (ghost.py WIRE_R / BONE_R) that
+        # never follows camera.zoom, and the hand lines are 1 px edges drawn
         # by ghost.Geometry, not by this width, in both modes
         screen_strokes = getattr(s, "screen_strokes", False)
         # the shaders scale a stroke by its copy (field path, world space);
@@ -3748,7 +3974,7 @@ class Renderer:
             width = np.where(em > 500, 0.35 + 0.85 * t, 0.5 + 1.5 * t) * wscale
             width = width * st["e_width"][order]
         # the edges' alpha: depth × brightness × density (floored above),
-        # a sub-pixel width folded in, × the lines opacity (plan 24 C2) —
+        # a sub-pixel width folded in, × the lines opacity —
         # before the vertex fill, so the depth pass's skip test (`draws`)
         # sees the faded alpha. On the legacy path the zoom (`sz`) is in the
         # width and the fold is done here, as before; on the field path
@@ -3759,12 +3985,152 @@ class Renderer:
             width = np.maximum(width, 1.0)
         else:
             alpha = alpha * s.lines_alpha
+        ps.near, ps.span, ps.dens, ps.heavy, ps.wscale, ps.wsc = near, span, dens, heavy, wscale, wsc
+
+        if s.faces:
+            self._maybe_reload_patterns()
+        if ps.n_inst == 0 or sf.walk is not None:
+            # no copies: nothing to fill (the cleared ground is the scene); a
+            # fractal's cells are on the GPU (`_draw_cells`), nothing to make
+            return ps
+
+        # ---- face fills, under the wireframe (agent-validated prototype) ----
+        if s.faces and self._face_prog is not None:
+            tris, tri_uv, tri_alpha = sf.faces()
+            if len(tris):
+                td = (pd[tris[:, 0]] + pd[tris[:, 1]] + pd[tris[:, 2]]) / 3.0
+                torder = np.argsort(td, kind="stable")
+                tt = (td[torder] - near) / span
+                nfaces = int(tris[:, 3].max()) + 1
+                fdens = min(1.0, 24.0 / max(nfaces, 1))
+                fa = (0.010 + 0.055 * tt * tt) * s.bright * (0.35 + 0.65 * fdens)
+                to = tris[torder]
+                if st is not None:
+                    fa = fa * st["f_alpha"][to[:, 3]]
+                if tri_alpha is not None:
+                    # each triangle's own weight (a fractal's solid: out as
+                    # it splits, in the fog)
+                    fa = fa * tri_alpha[torder]
+                uv = tri_uv[torder]
+                fverts = np.empty((len(tris) * 3, 8), dtype=np.float32)
+                for corner in range(3):
+                    fverts[corner::3, 0:3] = P[to[:, corner]]
+                    fverts[corner::3, 3] = w4[to[:, corner]]
+                    fverts[corner::3, 4] = uv[:, corner, 0]
+                    fverts[corner::3, 5] = uv[:, corner, 1]
+                    fverts[corner::3, 6] = fa
+                    fverts[corner::3, 7] = to[:, 3]
+                # a fill is at most 2.8× its vertex alpha: the face shader's
+                # shade is mix(1, 2.8·v.a, mix) with v clamped to [0, 1] in
+                # FACE_PX, mix(shade, 2.8, ba) under a bitmap, and 2.8·t.a
+                # from an RGBA8 picture — the depth pass's skip bound rests
+                # on that clamp (patterns.glsl cannot exceed it)
+                ps.fverts, ps.f_top = fverts, float(fa.max()) * 2.8
+
+        if s.lines:
+            eo = E[order]
+            m = g["m"]
+            rgb = st["e_rgb"][order] if st is not None else (1.0, 1.0, 1.0)
+            verts = np.empty((m * 6, 13), dtype=np.float32)
+            for k in range(6):
+                verts[k::6, 0:3] = P[eo[:, 0]]
+                verts[k::6, 3:6] = P[eo[:, 1]]
+                verts[k::6, 6:8] = _EDGE_CORNERS[k]
+                verts[k::6, 8] = width
+                verts[k::6, 9] = alpha
+                verts[k::6, 10:13] = rgb
+            ps.lverts, ps.l_top = verts, float(alpha.max())
+
+        if s.points and not g.get("curve"):   # a curve has no corners to dot
+            # V's corners only: the rows after them (a pentagram's
+            # crossings) are points a face needs, not corners to dot
+            n = g.get("corners", g["n"])
+            tp = (pd[:n] - near) / span
+            order_p = np.argsort(pd[:n], kind="stable")
+            # radius in framebuffer px (× dpr) at scale 1; POINT_VS scales
+            # it by the copy in world space and rounds the
+            # diameter to whole pixels, as the point sprites the quads
+            # replace were rasterised (the driver rounded gl_PointSize —
+            # measured: with it the quads draw the sprites' frame byte for
+            # byte, without it every dot grows)
+            r = ((1.0 if heavy else 1.7) + 2.3 * tp * tp) * dpr
+            if legacy:
+                # × the zoom in world space, rounded here as before: the
+                # shader's own rounding of a whole diameter is the identity
+                r = np.floor(2.0 * r * sz + 0.5) / 2.0
+            # the points' alpha: depth × brightness, floored, × the points
+            # opacity after the floor — the one place it is derived
+            PB = s.bright * clamp(dens * 1.5, 0.55, 1)
+            pa = np.clip((0.32 + 0.68 * tp) * PB, 0.05, 1) * s.points_alpha
+            prgb = RED
+            if st is not None:
+                # a layer's weight scales its points' alpha and size; a
+                # tinted layer's points take its tint, the rest stay red
+                pa = pa * st["p_alpha"]
+                r = r * np.sqrt(st["p_alpha"])
+                prgb = np.where(st["p_tinted"][:, None], st["p_rgb"], RED)[order_p]
+            pverts = np.empty((n * 6, 10), dtype=np.float32)
+            for k in range(6):
+                pverts[k::6, 0:3] = P[order_p]
+                pverts[k::6, 3:5] = _POINT_CORNERS[k]
+                pverts[k::6, 5] = r[order_p]
+                pverts[k::6, 6] = pa[order_p]
+                pverts[k::6, 7:10] = prgb
+            ps.pverts, ps.p_top = pverts, float(pa.max())
+        return ps
+
+    def _upload_posed(self, ps: PosedShape) -> None:
+        """A pose's vertices into the scene buffers, once: a second scene
+        drawing the same pose this frame finds them there (`_in_bufs`)."""
+        if self.__dict__.get("_in_bufs") is ps:
+            return
+        for buf, verts in ((self._fbuf, ps.fverts), (self._lbuf, ps.lverts),
+                           (self._pbuf, ps.pverts)):
+            if verts is not None:
+                buf.orphan(verts.nbytes)
+                buf.write(verts.tobytes())
+        self._in_bufs = ps
+
+    def _rows_into_ibuf(self, inst: np.ndarray) -> None:
+        """The copies' rows `inst` into the instance buffer, unless they are
+        what it holds (a scene's cover after another scene drew)."""
+        if self.__dict__.get("_ibuf_holds") is inst:
+            return
+        self._ibuf.orphan(inst.nbytes)
+        self._ibuf.write(inst.tobytes())
+        self._ibuf_holds = inst
+
+    def draw_posed(self, ps: PosedShape, s: ViewState, eye=None, clear: bool = True) -> None:
+        """A posed shape (`pose_shape`) into whatever is bound, through `eye`
+        (anything with `eye_fov`, `eye_distance`, `eye_yaw`, `eye_pitch`: an
+        `EyeState`; None the current scene's, `eye_now`): the scene pass's
+        GPU half — the eye's matrix, the copies it sees (`_copies_of`), the
+        clear, the faces, the edges, the points and the depth pass. `s` is
+        the view state the pose was made from."""
+        eye = self.eye_now(s) if eye is None else eye
+        w, h, dpr, sf = ps.w, ps.h, ps.dpr, ps.sf
+        g, P = sf.g, sf.P
+        fov = getattr(eye, "eye_fov", EYE_FOV)
+        dist = getattr(eye, "eye_distance", EYE_DISTANCE)
+        world = getattr(self, "world", None)
+        if eye is s and world is not None and hasattr(world, "box"):
+            # the box the rig holds the shape to, what the eye sees at
+            # depth 0 — set from the scene drawn, as the poi's (`poi.box_for`):
+            # the first scene's eye (the rig's)
+            world.box = tuple(poi.box_for(w, h, fov, dist))
+        vp = eye_matrix(w, h, fov, dist, yaw=getattr(eye, "eye_yaw", 0.0),
+                        pitch=getattr(eye, "eye_pitch", 0.0))
+        mats = (np.asarray(vp, dtype="f4").T.tobytes(),
+                np.asarray(ps.model, dtype="f4").T.tobytes())
+        self._scene_mats = mats
+        n_inst, t_m, legacy = ps.n_inst, ps.t_m, ps.legacy
+        near, span, wsc = ps.near, ps.span, ps.wsc
 
         # premultiplied ground: black at bg_alpha, so SRC_ALPHA/ONE_MINUS
         # blending leaves the framebuffer correctly composited for a
         # transparent window (colour = Σ c·a, alpha = 1 − Π(1 − a)). The
         # clear clears the depth too (to the far plane)
-        bg_alpha = self._scene_ground()       # (plan 32 R: 0 over the backdrop)
+        bg_alpha = self._scene_ground()       # (0 over the backdrop)
         if clear:
             self.ctx.clear(*BG, bg_alpha)
         # cut-through: the plain blend also blends alpha (a² + (1 − a)·dst),
@@ -3773,12 +4139,11 @@ class Renderer:
         # (a + (1 − a)·dst), never below it — the lowest layer shows instead.
         # Only on a see-through ground (overlay mode): on an opaque one the
         # frame stays alpha 1 everywhere, so the desktop never shows through
-        # the window (plan 14 WP1 — the Pepper's Ghost rig)
-        # plan 39 T1 (alpha is honest): the see-through *window*'s ground
+        # the window (the Pepper's Ghost rig)
+        # Alpha is honest: the see-through *window*'s ground
         # (`bg_alpha`), never a laid-over scene's zero one (`scene_ground`):
-        # a scene in a composite's `over` (PR #240) or laid over the
-        # backdrop (`backdrop.scene`, plan 32 R — the case that moved the
-        # backdrop goldens). There the plain blend squared the alpha
+        # a scene in a composite's `over` or laid over the
+        # backdrop (`backdrop.scene`). There the plain blend squared the alpha
         # against a colour of c·a, so what lay under showed too much
         if s.cut_through and float(getattr(self, "bg_alpha", 1.0)) < 1.0:
             blend = (moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA)
@@ -3787,27 +4152,26 @@ class Renderer:
                      moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA)
         self.ctx.blend_func = blend
 
-        # ---- face fills, under the wireframe (agent-validated prototype) ----
         self._face_verts = 0
         self._point_verts = 0
         self._copies = 0
         self._cover_cells = None
-        if s.faces:
-            self._maybe_reload_patterns()
         if n_inst == 0:
             # no copies: the cleared ground is the scene. No vertex buffer is
             # written and nothing is bound here, so the caller's target and
             # the passes after this one are as on any other frame
             return
         # the copies: where each goes, how big, how bright — far to near,
-        # those wholly off screen dropped (`_copies_of`)
-        inst = self._copies_of(s, w, h, P, vp, dpr, legacy, model if off is not None else None)
+        # those wholly off screen through this eye dropped (`_copies_of`)
+        inst = self._copies_of(s, w, h, P, vp, dpr, legacy,
+                               ps.model if ps.off is not None else None)
+        self.scene_pass_now().inst = inst
         if not len(inst):
             return                     # every copy is off screen: the ground alone
-        self._ibuf.orphan(inst.nbytes)
-        self._ibuf.write(inst.tobytes())
+        self._rows_into_ibuf(inst)
         copies = len(inst)
         self._copies = copies
+        self._upload_posed(ps)
         # the see-through shape: tested against what depth is there, never
         # writing any (the painter order is its own order); `_depth_pass`
         # writes its visible surface afterwards
@@ -3820,132 +4184,55 @@ class Renderer:
         draws: list[tuple] = []        # (vao, vertices, program, the most alpha a fragment has)
         try:
             if sf.walk is not None:
-                # a fractal on the GPU (plan 64, fractal_gl.py): its cells, one
+                # a fractal on the GPU (fractal_gl.py): its cells, one
                 # instance each, unsorted and additive
-                self._draw_cells(sf, s, w, h, dpr, inst, mats, blend, near, span, dens,
-                                 heavy, wscale, legacy, wsc, t_m, draws)
-            elif s.faces and self._face_prog is not None:
-                tris, tri_uv, tri_alpha = sf.faces()
-                if len(tris):
-                    td = (pd[tris[:, 0]] + pd[tris[:, 1]] + pd[tris[:, 2]]) / 3.0
-                    torder = np.argsort(td, kind="stable")
-                    tt = (td[torder] - near) / span
-                    nfaces = int(tris[:, 3].max()) + 1
-                    fdens = min(1.0, 24.0 / max(nfaces, 1))
-                    fa = (0.010 + 0.055 * tt * tt) * s.bright * (0.35 + 0.65 * fdens)
-                    to = tris[torder]
-                    if st is not None:
-                        fa = fa * st["f_alpha"][to[:, 3]]
-                    if tri_alpha is not None:
-                        # each triangle's own weight (a fractal's solid: out as
-                        # it splits, in the fog)
-                        fa = fa * tri_alpha[torder]
-                    uv = tri_uv[torder]
-                    fverts = np.empty((len(tris) * 3, 8), dtype=np.float32)
-                    for corner in range(3):
-                        fverts[corner::3, 0:3] = P[to[:, corner]]
-                        fverts[corner::3, 3] = w4[to[:, corner]]
-                        fverts[corner::3, 4] = uv[:, corner, 0]
-                        fverts[corner::3, 5] = uv[:, corner, 1]
-                        fverts[corner::3, 6] = fa
-                        fverts[corner::3, 7] = to[:, 3]
-                    self._fbuf.orphan(fverts.nbytes)
-                    self._fbuf.write(fverts.tobytes())
-                    p = self._face_prog
-                    self._camera_uniforms(p, mats, -1.0)
-                    self._face_uniforms(p, s, t_m)
-                    if getattr(self, "_face_plain", False):
-                        # plan 36 T2: `shape.faces` unwired — plain faces, no
-                        # pattern and no media layer (mode 0: FACE_PX's flat face)
-                        p["u_mode"].value = 0
-                        try:
-                            p["u_bmp_on"].value = 0
-                        except KeyError:
-                            pass
-                    # the faces' effects' picture, when _draw_frame made one for
-                    # this pass: on its own unit, per face or in screen space.
-                    # Set every frame — a program keeps its uniforms
-                    pic = getattr(self, "_pic", None)
-                    if pic is None:
-                        p["u_pic_on"].value = 0
-                    else:
-                        pic.use(location=1)
-                        screen = int(getattr(self.fx.state, "face_map", 0)) == SCREEN
-                        p["u_pic_on"].value = 2 if screen else 1
-                        p["u_pic_fb"].value = tuple(float(x) for x in self.scene.size)
-                    self._fvao.render(moderngl.TRIANGLES, vertices=len(fverts), instances=copies)
-                    self._face_verts = len(fverts)
-                    # a fill is at most 2.8× its vertex alpha: the face shader's
-                    # shade is mix(1, 2.8·v.a, mix) with v clamped to [0, 1] in
-                    # FACE_PX, mix(shade, 2.8, ba) under a bitmap, and 2.8·t.a
-                    # from an RGBA8 picture — the depth pass's skip bound rests
-                    # on that clamp (patterns.glsl cannot exceed it)
-                    draws.append((self._fvao, len(fverts), p, float(fa.max()) * 2.8))
+                self._draw_cells(sf, s, w, h, dpr, inst, mats, blend, near, span, ps.dens,
+                                 ps.heavy, ps.wscale, legacy, wsc, t_m, draws)
+            elif ps.fverts is not None and s.faces and self._face_prog is not None:
+                fverts = ps.fverts
+                p = self._face_prog
+                self._camera_uniforms(p, mats, -1.0)
+                self._face_uniforms(p, s, t_m)
+                if getattr(self, "_face_plain", False):
+                    # `shape.faces` unwired — plain faces, no
+                    # pattern and no media layer (mode 0: FACE_PX's flat face)
+                    p["u_mode"].value = 0
+                    try:
+                        p["u_bmp_on"].value = 0
+                    except KeyError:
+                        pass
+                # the faces' effects' picture, when _draw_frame made one for
+                # this pass: on its own unit, per face or in screen space.
+                # Set every frame — a program keeps its uniforms
+                pic = getattr(self, "_pic", None)
+                if pic is None:
+                    p["u_pic_on"].value = 0
+                else:
+                    pic.use(location=1)
+                    screen = int(getattr(self.fx.state, "face_map", 0)) == SCREEN
+                    p["u_pic_on"].value = 2 if screen else 1
+                    p["u_pic_fb"].value = tuple(float(x) for x in self.scene.size)
+                self._fvao.render(moderngl.TRIANGLES, vertices=len(fverts), instances=copies)
+                self._face_verts = len(fverts)
+                draws.append((self._fvao, len(fverts), p, ps.f_top))
 
-            if s.lines and sf.walk is None:
-                eo = E[order]
-                m = g["m"]
-                rgb = st["e_rgb"][order] if st is not None else (1.0, 1.0, 1.0)
-                verts = np.empty((m * 6, 13), dtype=np.float32)
-                for k in range(6):
-                    verts[k::6, 0:3] = P[eo[:, 0]]
-                    verts[k::6, 3:6] = P[eo[:, 1]]
-                    verts[k::6, 6:8] = _EDGE_CORNERS[k]
-                    verts[k::6, 8] = width
-                    verts[k::6, 9] = alpha
-                    verts[k::6, 10:13] = rgb
-                self._lbuf.orphan(verts.nbytes)
-                self._lbuf.write(verts.tobytes())
+            if s.lines and sf.walk is None and ps.lverts is not None:
+                verts = ps.lverts
                 self._camera_uniforms(self._lines, mats, -1.0)
                 self._lines["u_size"].value = (float(w), float(h))
                 self._lines["u_wscale"].value = wsc
                 self._lvao.render(moderngl.TRIANGLES, vertices=len(verts), instances=copies)
-                draws.append((self._lvao, len(verts), self._lines, float(alpha.max())))
+                draws.append((self._lvao, len(verts), self._lines, ps.l_top))
 
-            if s.points and not g.get("curve") and sf.walk is None:   # a curve (plan 28) has no corners to dot
-                # V's corners only: the rows after them (a pentagram's
-                # crossings) are points a face needs, not corners to dot
-                n = g.get("corners", g["n"])
-                tp = (pd[:n] - near) / span
-                order_p = np.argsort(pd[:n], kind="stable")
-                # radius in framebuffer px (× dpr) at scale 1; POINT_VS scales
-                # it by the copy in world space (plan 26 A2b) and rounds the
-                # diameter to whole pixels, as the point sprites the quads
-                # replace were rasterised (the driver rounded gl_PointSize —
-                # measured: with it the quads draw the sprites' frame byte for
-                # byte, without it every dot grows)
-                r = ((1.0 if heavy else 1.7) + 2.3 * tp * tp) * dpr
-                if legacy:
-                    # × the zoom in world space, rounded here as before: the
-                    # shader's own rounding of a whole diameter is the identity
-                    r = np.floor(2.0 * r * sz + 0.5) / 2.0
-                # the points' alpha: depth × brightness, floored, × the points
-                # opacity (plan 24 C2) after the floor — the one place it is derived
-                PB = s.bright * clamp(dens * 1.5, 0.55, 1)
-                pa = np.clip((0.32 + 0.68 * tp) * PB, 0.05, 1) * s.points_alpha
-                prgb = RED
-                if st is not None:
-                    # a layer's weight scales its points' alpha and size; a
-                    # tinted layer's points take its tint, the rest stay red
-                    pa = pa * st["p_alpha"]
-                    r = r * np.sqrt(st["p_alpha"])
-                    prgb = np.where(st["p_tinted"][:, None], st["p_rgb"], RED)[order_p]
-                pverts = np.empty((n * 6, 10), dtype=np.float32)
-                for k in range(6):
-                    pverts[k::6, 0:3] = P[order_p]
-                    pverts[k::6, 3:5] = _POINT_CORNERS[k]
-                    pverts[k::6, 5] = r[order_p]
-                    pverts[k::6, 6] = pa[order_p]
-                    pverts[k::6, 7:10] = prgb
-                self._pbuf.orphan(pverts.nbytes)
-                self._pbuf.write(pverts.tobytes())
+            if s.points and not g.get("curve") and sf.walk is None and ps.pverts is not None:
+                pverts = ps.pverts
                 self._camera_uniforms(self._points, mats, -1.0)
                 vpx = self.ctx.viewport
                 self._points["u_px"].value = (float(max(vpx[2], 1)), float(max(vpx[3], 1)))
                 self._points["u_wscale"].value = wsc
                 self._pvao.render(moderngl.TRIANGLES, vertices=len(pverts), instances=copies)
                 self._point_verts = len(pverts)
-                draws.append((self._pvao, len(pverts), self._points, float(pa.max())))
+                draws.append((self._pvao, len(pverts), self._points, ps.p_top))
 
             if has_depth:
                 self._depth_pass(fbo, draws, mats, blend, copies)
@@ -3959,7 +4246,7 @@ class Renderer:
                     mats: tuple, blend: tuple, near: float, span: float, dens: float,
                     heavy: bool, wscale: float, legacy: bool, wsc: float, t_m: float,
                     draws: list) -> None:
-        """A fractal's cells on the GPU (plan 64, fractal_gl.py): the walk's
+        """A fractal's cells on the GPU (fractal_gl.py): the walk's
         rows uploaded, each mesh drawn once per cell and per copy — the
         faces, the lines, the dots, by the scene pass's own rules, which the
         vertex shaders apply — blended additively and not sorted. Adds the
@@ -4051,7 +4338,7 @@ class Renderer:
 
     def _depth_pass(self, fbo: moderngl.Framebuffer, draws: list[tuple], mats: tuple,
                     blend: tuple, copies: int = 1) -> None:
-        """The shape's depth, after its colour (plan 26 A2): the same draws
+        """The shape's depth, after its colour: the same draws
         again with the colour left as it is (the blend keeps the
         destination) and depth written, only by fragments whose alpha is
         over `DEPTH_ALPHA` — the nearest visible surface. A draw none of
@@ -4148,7 +4435,7 @@ class Renderer:
         px a unit), so the field keeps its world spacing whatever the eye;
         the camera is in the rows and the world transform is the identity.
 
-        `model` (plan 59, legacy only): the world transform when the world's
+        `model` (legacy only): the world transform when the world's
         offset is on it (turned, moved in z). Each copy's box then goes
         through the whole matrix for the cull; None, the cull of before."""
         if legacy:
@@ -4259,11 +4546,10 @@ def render_offscreen(
     """Render one frame to an FBO; returns (h, w, 3) uint8. For tests/tools.
     Pattern time defaults to 0.0 so offscreen renders are deterministic.
     `media`: the channels the frame reads (`Renderer.media`), None for none;
-    `wiring`: the graph's (`Renderer.wiring` — plan 33 R: a channel on the
-    faces is the wire `media.<c> → pattern.media`), None today's frame —
-    plan 36 T3: said here, as the tool's own wiring, by the one-way
-    migration of a loadable patch with no section (`graphmigrate.wired_wiring`),
-    never by the renderer, whose own is the empty frame."""
+    `wiring`: the graph's (`Renderer.wiring`; a channel on the faces is the
+    wire `media.<c> → pattern.media`). None means the factory frame
+    (`framewords.factory_wiring`), never the renderer's, whose own is the
+    empty frame."""
     own = ctx is None
     if own:
         ctx = moderngl.create_context(standalone=True)
@@ -4273,8 +4559,7 @@ def render_offscreen(
     r = Renderer(ctx)
     r.media = media
     if wiring is None:
-        from .graphmigrate import wired_wiring
-        wiring = wired_wiring(Wiring())
+        wiring = factory_wiring()
     r.wiring = wiring
     r.draw(s, w, h, t_now=t_now)
     data = np.frombuffer(fbo.read(components=3), dtype=np.uint8).reshape(h, w, 3)[::-1]
