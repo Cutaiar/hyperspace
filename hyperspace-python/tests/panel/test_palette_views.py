@@ -229,3 +229,13 @@ def test_a_saved_swatch_keeps_its_number_of_colours(tmp_path, monkeypatch):
         assert r.reg[P + "anchors"].base == 4
         d.run(d.click(f"palette.swatch.palette.{len(ui_palette.SWATCHES)}"), d.park())
         assert r.reg[P + "anchors"].base == 3
+
+
+@pytest.mark.parametrize("key", ["a1_sat", "a1_val", "a1_hue"])
+def test_a_modulated_stop_shows_a_ghost_in_the_bar(tmp_path, monkeypatch, key):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        _show(r, d, 1, "bar")
+        r.panel.ghosts = 0
+        hold(r.reg, {P + key: 0.3})
+        d.run()
+        assert r.panel.ghosts > 0

@@ -508,11 +508,21 @@ def _bar(panel, sel: str, n: int, rects: dict) -> None:
     dl.add_rect_filled_multi_color(o, far, clear, clear, black, black)
     dl.add_rect(o, imgui.ImVec2(o.x + side, o.y + side), ui.u32(ui.LINE))
     _handle(dl, imgui.ImVec2(o.x + s * side, o.y + (1 - v) * side), _col(h, s, v), sv_held)
+    sat_p, val_p = _param(panel, sel, pre + "sat")[1], _param(panel, sel, pre + "val")[1]
+    if sat_p.modulated or val_p.modulated:
+        _ghost(panel, dl, imgui.ImVec2(o.x + float(sat_p.value) * side,
+                                       o.y + (1 - float(val_p.value)) * side))
     for k in range(6):
         y0, y1 = o.y + side * k / 6, o.y + side * (k + 1) / 6
         a, b = _col(60 * k, 1, 1), _col(60 * (k + 1), 1, 1)
         dl.add_rect_filled_multi_color(imgui.ImVec2(hx, y0), imgui.ImVec2(hx + STRIP_W, y1),
                                        a, a, b, b)
+    hue_p = _param(panel, sel, pre + "hue")[1]
+    if hue_p.modulated:
+        gy = o.y + side * (float(hue_p.value) % 360.0) / 360.0
+        dl.add_rect(imgui.ImVec2(hx - 1, gy - 2), imgui.ImVec2(hx + STRIP_W + 1, gy + 2),
+                    ui.u32(ui.GHOST), 2.0, 1.0)
+        panel.ghosts = getattr(panel, "ghosts", 0) + 1
     hy = o.y + side * (h % 360.0) / 360.0
     dl.add_rect(imgui.ImVec2(hx - 2, hy - 3), imgui.ImVec2(hx + STRIP_W + 2, hy + 3),
                 ui.u32(ui.RED if h_held else ui.TEXT), 2.0, 2.0)
