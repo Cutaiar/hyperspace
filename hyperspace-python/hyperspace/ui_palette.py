@@ -465,16 +465,20 @@ def _wheel_scroll(panel, sel: str, d, at: dict, geo, m, wide) -> None:
 
     def pick():
         near = min(at, key=lambda k: math.dist(at[k], m))
-        return near if math.dist(at[near], m) <= DOT_HIT else "hue_turn"
+        if math.dist(at[near], m) > DOT_HIT:
+            return "hue_turn"
+        if near.startswith("hue") and math.dist(at["hue_from"], at["hue_to"]) < DOT_R:
+            return "hue_ends"           # the gesture's first move picks which
+        return near
 
     key = _target(panel, pick)
+    if key == "hue_ends":
+        to = _angle(cx, cy, _moved(at["hue_from"], d))
+        step = (to - _angle(cx, cy, at["hue_from"]) + 180.0) % 360.0 - 180.0
+        if not step:
+            return
+        key = _gesture(panel)["target"] = _pick_end(wide(), step)
     if key in ("hue_from", "hue_to"):
-        to = _angle(cx, cy, _moved(at[key], d))
-        step = (to - _angle(cx, cy, at[key]) + 180.0) % 360.0 - 180.0
-        if math.dist(at["hue_from"], at["hue_to"]) < DOT_R:
-            if not step:
-                return
-            key = _gesture(panel)["target"] = _pick_end(wide(), step)
         _write(panel, sel, {key: (_angle(cx, cy, _moved(at[key], d)) - turn) % 360.0})
     elif key in ("sat_from", "sat_to"):
         t = math.radians(mid)

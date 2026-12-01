@@ -367,3 +367,14 @@ def test_a_pause_after_scrolling_the_pane_hands_the_next_swipe_to_the_view_under
         before = r.reg[P + "a2_hue"].base, r.reg[P + "a2_sat"].base
         d.run(d.wait(20), d.scroll(0.0, -1.0, 4))   # a pause past the gesture's, then a swipe
         assert (r.reg[P + "a2_hue"].base, r.reg[P + "a2_sat"].base) != before
+
+
+def test_a_swipe_from_hue_ends_on_one_spot_keeps_the_end_it_took(tmp_path, monkeypatch):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        r.reg[P + "hue_from"].set_value(90.0)
+        r.reg[P + "hue_to"].set_value(90.0)
+        _show(r, d, 0, "wheel")
+        d.run(d.move(d.centre(P + "hue_to")), d.wait(2),
+              d.scroll(-0.2, 0.0, 2), d.scroll(0.2, 0.0, 4), d.park(), d.wait(30))
+        moved = [k for k in ("hue_from", "hue_to") if r.reg[P + k].base != 90.0]
+        assert len(moved) == 1
