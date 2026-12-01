@@ -9,6 +9,7 @@ import math
 from types import SimpleNamespace
 
 import pytest
+from imgui_bundle import imgui
 from support.ui_pane import _focus_rig, _spills, _st
 from support.ui_shell import build_rig
 
@@ -239,3 +240,113 @@ def test_a_modulated_stop_shows_a_ghost_in_the_bar(tmp_path, monkeypatch, key):
         hold(r.reg, {P + key: 0.3})
         d.run()
         assert r.panel.ghosts > 0
+
+
+# ---- two fingers on the trackpad ----
+
+def _swipe(d, at, dx: float, dy: float, frames: int = 5) -> None:
+    d.run(d.move(at), d.wait(2), d.scroll(dx, dy, frames), d.park(), d.wait(30))
+
+
+def test_two_fingers_move_the_hue_end_under_the_cursor(tmp_path, monkeypatch):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        r.reg[P + "hue_from"].set_value(0.0)
+        r.reg[P + "hue_to"].set_value(90.0)
+        _show(r, d, 0, "wheel")
+        _swipe(d, d.centre(P + "hue_to"), -1.0, 0.0)     # at the top: left is counter-clockwise
+        assert r.reg[P + "hue_to"].base > 95.0
+        assert r.reg[P + "hue_from"].base == 0.0 and r.reg[P + "hue_turn"].base == 0.0
+
+
+def test_two_fingers_away_from_the_dots_turn_the_slice(tmp_path, monkeypatch):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        r.reg[P + "hue_from"].set_value(0.0)
+        r.reg[P + "hue_to"].set_value(90.0)
+        _show(r, d, 0, "wheel")
+        x0, _y0, x1, y1 = d.rect(P + "hue_turn")
+        _swipe(d, ((x0 + x1) / 2, y1 - 20), 1.0, 0.0)   # under the centre: right is counter-clockwise
+        assert 0.0 < r.reg[P + "hue_turn"].base < 90.0
+        assert r.reg[P + "hue_to"].base == 90.0
+
+
+def test_two_fingers_move_the_brightness_end_under_the_cursor(tmp_path, monkeypatch):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        r.reg[P + "val_to"].set_value(0.5)
+        _show(r, d, 0, "wheel")
+        _swipe(d, d.centre(P + "val_to"), 0.0, -1.0)     # up is more
+        assert r.reg[P + "val_to"].base > 0.55
+        assert r.reg[P + "val_from"].base == 0.0
+
+
+def test_two_fingers_move_a_gradient_dot_in_two_dimensions(tmp_path, monkeypatch):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        r.reg[P + "a2_hue"].set_value(0.0)
+        r.reg[P + "a2_sat"].set_value(0.5)
+        _show(r, d, 1, "dots")
+        before = {k: r.reg[P + k].base for k in ("a1_hue", "a1_sat", "a3_hue", "a3_sat")}
+        _swipe(d, d.centre("palette.dot.palette.2"), 0.0, -1.0)     # up from 0°: hue rises
+        assert 0.0 < r.reg[P + "a2_hue"].base < 90.0
+        assert r.reg[P + "a2_sat"].base > 0.5
+        assert {k: r.reg[P + k].base for k in before} == before
+
+
+def test_two_fingers_on_the_bar_pick_saturation_brightness_and_hue(tmp_path, monkeypatch):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        r.reg[P + "a1_sat"].set_value(0.5)
+        r.reg[P + "a1_val"].set_value(0.5)
+        r.reg[P + "a1_hue"].set_value(100.0)
+        _show(r, d, 1, "bar")
+        _swipe(d, d.centre("palette.sv.palette"), 1.0, -1.0)
+        assert r.reg[P + "a1_sat"].base > 0.5 and r.reg[P + "a1_val"].base > 0.5
+        _swipe(d, d.centre(P + "a1_hue"), 0.0, 1.0)
+        assert r.reg[P + "a1_hue"].base > 100.0
+
+
+def test_two_fingers_push_a_grading_puck_or_turn_its_ring(tmp_path, monkeypatch):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        r.reg[P + "anchors"].set_value(3)
+        r.reg[P + "a2_sat"].set_value(0.0)
+        r.reg[P + "a2_val"].set_value(0.5)
+        _show(r, d, 1, "wheels")
+        cx, cy = d.centre(P + "a2_val")
+        _swipe(d, (cx, cy), 1.0, 0.0)
+        assert r.reg[P + "a2_sat"].base > 0.0
+        assert r.reg[P + "a2_hue"].base == pytest.approx(0.0, abs=1.0) or \
+            r.reg[P + "a2_hue"].base == pytest.approx(360.0, abs=1.0)
+        assert r.reg[P + "a2_val"].base == 0.5
+        x0, y0, _x1, _y1 = d.rect(P + "a2_val")
+        _swipe(d, (x0 + 4, y0 + 4), 0.0, -1.0)
+        assert r.reg[P + "a2_val"].base > 0.5
+
+
+def test_a_scroll_begun_off_a_view_stays_the_panes(tmp_path, monkeypatch):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        r.reg[P + "a2_sat"].set_value(0.5)
+        _show(r, d, 1, "dots")
+        at = d.centre("palette.dot.palette.2")
+        before = r.reg[P + "a2_hue"].base, r.reg[P + "a2_sat"].base
+        g = ui_palette._gesture(r.panel)
+        d.run(d.move(at), d.wait(2))
+        g["key"], g["t"] = None, imgui.get_time()   # the pane's gesture, carrying the dot here
+        d.run(d.scroll(0.0, -1.0, 3))
+        assert (r.reg[P + "a2_hue"].base, r.reg[P + "a2_sat"].base) == before
+        d.run(d.wait(30), d.scroll(0.0, -1.0, 3))   # fingers lifted: the next one is the dot's
+        assert (r.reg[P + "a2_hue"].base, r.reg[P + "a2_sat"].base) != before
+
+
+def test_a_view_holds_the_wheel_only_while_the_cursor_is_over_it(tmp_path, monkeypatch):
+    owner = []
+    real = ui_palette.body
+
+    def body(panel, sel, mode):
+        owner.append(imgui.internal.get_key_owner(imgui.Key.mouse_wheel_y))
+        return real(panel, sel, mode)
+
+    monkeypatch.setattr(ui_palette, "body", body)
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        _show(r, d, 1, "dots")
+        nobody = owner[-1]
+        d.run(d.move(d.centre("palette.dot.palette.2")), d.wait(2))
+        assert owner[-1] != nobody              # the pane under the wheel does not scroll
+        d.run(d.move(d.centre(P + "a1_val")), d.wait(2))
+        assert owner[-1] == nobody              # off the wheel the pane scrolls again

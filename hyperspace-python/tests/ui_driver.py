@@ -154,6 +154,14 @@ class Driver:
         imgui.get_io().add_mouse_button_event(button, down)
         yield
 
+    def scroll(self, dx: float, dy: float, frames: int = 1) -> Action:
+        """Two fingers on a trackpad where the mouse is: a scroll of (dx, dy)
+        wheel units a frame (GLFW's, a tenth of a point each) for `frames`."""
+        io = imgui.get_io()
+        for _ in range(frames):
+            io.add_mouse_wheel_event(dx, dy)
+            yield
+
     def click(self, to: str | tuple[float, float], button: int = 0, frames: int = 1) -> Action:
         """Move to a control and click it (a right-click with ``button=1``)."""
         yield from self.move(to, frames)
