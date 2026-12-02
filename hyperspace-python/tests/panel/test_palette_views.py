@@ -13,7 +13,7 @@ from imgui_bundle import imgui
 from support.ui_pane import _focus_rig, _spills, _st
 from support.ui_shell import build_rig
 
-from hyperspace import fx, ui_palette
+from hyperspace import fx, pinch, ui_palette
 from hyperspace.fx import FxState
 from hyperspace.ui import PAGE_KEYS
 from panel._1 import hold, strip
@@ -399,3 +399,13 @@ def test_two_fingers_on_brightness_ends_on_one_spot_move_the_one_on_top(tmp_path
         _show(r, d, 0, "wheel")
         _swipe(d, d.centre(P + "val_to"), 1.0, 0.0)
         assert r.reg[P + "val_to"].base > 0.5 and r.reg[P + "val_from"].base == 0.5
+
+
+def test_under_natural_scrolling_a_handle_still_goes_the_fingers_way(tmp_path, monkeypatch):
+    monkeypatch.setattr(pinch, "_natural", True)     # the wheel's deltas turned round
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        r.reg[P + "val_to"].set_value(0.5)
+        _show(r, d, 0, "wheel")
+        d.run(d.move(d.centre(P + "val_to")), d.wait(2), d.scroll(1.0, 0.0, 5), d.park(),
+              d.wait(30))                            # fingers right
+        assert r.reg[P + "val_to"].base > 0.55

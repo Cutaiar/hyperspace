@@ -19,7 +19,7 @@ import math
 
 from imgui_bundle import imgui
 
-from . import ui, ui_fields, undo
+from . import pinch, ui, ui_fields, undo
 
 COMPRESS_VIEWS = ("wheel", "sliders")
 GRADIENT_VIEWS = ("dots", "bar", "wheels", "sliders")
@@ -203,8 +203,8 @@ def _scroll(panel, key: str, x: float, y: float, w: float, h: float):
         g["target"] = None
     g["key"], g["t"] = key, now
     io.mouse_wheel = io.mouse_wheel_h = 0.0
-    # imgui's wheel is the way a page's view moves, against the fingers
-    return -wx * SCROLL_PX, -wy * SCROLL_PX
+    k = SCROLL_PX if pinch.natural() else -SCROLL_PX    # the fingers' way, either setting
+    return wx * k, wy * k
 
 
 def _scroll_elsewhere(panel) -> None:
