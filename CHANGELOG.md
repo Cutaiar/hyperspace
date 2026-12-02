@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.3 — 2026-11-29
+## v1.3 — 2026-12-01
 
 ### Panel
 
@@ -32,6 +32,9 @@
 - A display can be unplugged and plugged back in with no restart: back within `[output] unplug_hold_s` (3 s) its window returns where it was, and the control window moves to another display meanwhile; not yet tried with a real cable (#425)
 - `config.toml` can name a screen: `monitor = "MStar"`, exact, with `"MStar #2"` for the second of two counted left to right, so a replug can't swap outputs at the next launch (#404)
 - The picture no longer depends on output 1's window: a failed draw holds the last frame instead of flickering, and a locked Mac or sleeping display can't run the loop past 240 fps (#420)
+- Each display has its own projection surface: click **surface** on its row in the output section to corner-pin the picture onto an angled surface and draw feathered masks (plain to let light through, inverted to black out), with a **test card** grid and handles on the projector; saved in `<library>/surfaces.json` across both Macs, after crossfade and dim, while Syphon/NDI keep the unwarped picture; restart after pulling (#545)
+- One projector can map several flat faces (slices) onto a box or wall: split the picture across or down, place each face on the wall and source canvases with per-slice feather, solo and draw order, and corners within 4 px weld and snap together (hold ⌥ to pull apart or stop snapping); restart after pulling (#546)
+- Any projection slice can carry a mesh **warp** (a spline or linear grid of control points over its pin) to bend onto a curved surface or straighten a lens's barrel bend — click a grid line to grab a whole row or column, ⇧-click or box-select points, ⌘-drag to spread or squeeze, and resize cols × rows to resample; restart after pulling (#547)
 
 ### Decks
 
@@ -170,6 +173,8 @@
 - Drag image or video files onto either window, or ⌘V an image, and they fill the next empty cells of the channel picked on MEDIA (a pasted image is saved in `<home>/media/`), one undo step (#477)
 - An Xbox 360 Kinect is a device: `kind = "kinect"` gives its live point cloud (`cloud:<role>`) and its depth picture as a media source (`kinect:<role>/depth`, colour too with `colors = true`), with a demo patch in `loadable/kinect/kinect-mirror`; needs `brew install libfreenect`, Logitech G Hub closed, and a restart (#503)
 - Select a Kinect's node on GRAPH and the side pane drives it by hand — tilt, LED, IR brightness, video off / colour / infrared, exposure, restart and reconnect, and near / far / centre / step / mirror for this run — with its telemetry and a top-down radar of what it reads; not yet tried on a real Kinect (#513)
+- The Kinect fits a live body skeleton in a worker process (tick **fit a body** in the Kinect pane to see the front-view skeleton, its state and term weights) and a new **Body mask** (`bodymask`) node wires a joint polygon (hands and feet, shoulders and hips, hands and shoulders, or head, hands and feet) into any cut's mask with `quad`, `grow`, `feather` and `invert`; demo patch `loadable/kinect/kinect-body` (#548)
+- Per-patch Kinect crop quads: add rectangles in the Kinect pane's **crop** section (saved on the patch's cloud node) to hide furniture or walls behind them in the sensor's space so the body fit keeps tracking a seated or leaning person; the on-air patch's quads take effect on the next frame, and the radar draws them as red lines with hidden dots in blue (#549)
 
 ### Hands
 
@@ -228,6 +233,9 @@
 - `graph.CloudAt`, `params.declare_clouds` and loadables `/13` (`graphmigrate.thirteen`), with the standing cloud wire and `Graph.clouds` gone (#525); `graph.HandMaskAt`, `hand_polygon` and `masks.POLYGON_FS` (#526); `graph.BackdropAt`, `NUMBERED_FRAME_KINDS` and `entry_declares`, with the conflict sheet's replace rows removed (#527); `graph.SceneAt`, `render.ScenePass` and `Renderer.pose_shape` / `draw_posed` (#528); plan 94, a body skeleton from the Kinect, is written (#529)
 - The test corpus is cut (10,046 → about 8,200 tests), `tests/built.py` builds patches and shows in code, and 64 golden frames are recorded for the eight fixtures (#533, #535); `tools/suite_audit.py` and the test-audit workflow judge every test against its architecture part (#532, #536); comments lose plan references, with `CLAUDE.md` and `docs/DEBT.md` (#530); full-suite fixes for Linux and Mac GL, `fractal_gl.probe` binding its own framebuffer (#531, #534)
 - Live schema and wired-frame helpers move into `schema.py` and `framewords.py`, and all migration code moves out of `hyperspace/` into `tools/migration/`, held by `tests/test_migration_boundary.py` (#537, #539); `shaders/fx/octaves.glsl` adds Octaves (#542); the test audit report covers all 15 parts (`docs/TEST-AUDIT-2026-11.md`), and `tools/suite_audit.py` + `.claude/workflows/test-rebuild.js` add the suite-rebuild workflow with `tools/ci_shard.py` finding subfolder tests (#540, #541); plan 95, the DAW plugin spike, is written (#538)
+- The test suite is rebuilt into per-part folders (`tests/<part>/`, shared helpers in `tests/support/`, no test importing another and no tool importing a test), and `sweeps.yml` now runs `pytest -m "slow and not live"` as a merge gate alongside `tests.yml` with `tools/wait_green.py` waiting for both (#543, #544)
+- Projection surfaces: `surfaces.py` (homography, `Slice`, `Grid` spline/linear warp, `unbend`, `surfaces/3` with `sharedfile.backup`), `surfacelist.py`, `ui_surface.py` and `outputs.py` (`Presenter` step 6 with `SURFACE_FS` / `MESH_FS` / `SLICE_FS` / `TESTCARD_FS`) (#545, #546, #547)
+- Kinect body and crops: `skeleton.py` and `bodytrack.py` (`BodyTracker` worker process), `graph.BodyMaskAt`, `params.declare_bodymasks`, `tools/kinect_profile.py` / `kinect_record.py` / `body_replay.py`, and `crops.py` (`crops.limits` / `cut` / `keep`, `graph.CloudAt.crop`, `app.on_air_crops`) (#548, #549)
 
 ## v1.2 — 2026-11-02
 
