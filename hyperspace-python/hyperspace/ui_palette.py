@@ -203,7 +203,8 @@ def _scroll(panel, key: str, x: float, y: float, w: float, h: float):
         g["target"] = None
     g["key"], g["t"] = key, now
     io.mouse_wheel = io.mouse_wheel_h = 0.0
-    return wx * SCROLL_PX, wy * SCROLL_PX
+    # imgui's wheel is the way a page's view moves, against the fingers
+    return -wx * SCROLL_PX, -wy * SCROLL_PX
 
 
 def _scroll_elsewhere(panel) -> None:

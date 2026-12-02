@@ -245,7 +245,8 @@ def test_a_modulated_stop_shows_a_ghost_in_the_bar(tmp_path, monkeypatch, key):
 # ---- two fingers on the trackpad ----
 
 def _swipe(d, at, dx: float, dy: float, frames: int = 5) -> None:
-    d.run(d.move(at), d.wait(2), d.scroll(dx, dy, frames), d.park(), d.wait(30))
+    """Fingers moving (dx, dy) a frame on screen: the wheel scrolls the other way."""
+    d.run(d.move(at), d.wait(2), d.scroll(-dx, -dy, frames), d.park(), d.wait(30))
 
 
 def test_two_fingers_move_the_hue_end_under_the_cursor(tmp_path, monkeypatch):
