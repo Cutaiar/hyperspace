@@ -1668,8 +1668,8 @@ def _head_words(st: dict, view: graphview.View) -> None:
 
 
 def _tidy_chip(st: dict) -> None:
-    """**Turbo Tidy**, quiet (on the kit a ghost Button), and its flames."""
-    if ui.chip(TIDY_CHIP, variant="ghost"):
+    """**Turbo Tidy** and its flames."""
+    if ui.chip(TIDY_CHIP):
         st["tidy"] = True
         flames(st).burst = FLAME_BURST
     hot = imgui.is_item_hovered()
