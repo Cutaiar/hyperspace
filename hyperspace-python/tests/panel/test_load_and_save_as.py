@@ -410,8 +410,10 @@ def _a_row_on_the_chord_wins(tmp_path, monkeypatch):
 
 
 def _a_learned_chord_stands_the_picker_down(tmp_path, monkeypatch):
-    """The same, through the panel: with the row on ⌘O in the live table, the
-    chord opens no dialog."""
+    """The same, through the panel: a row learned onto one of the two chords
+    takes that one, and leaves the other to the picker. Which modifier the
+    driver sends is the platform's — imgui swaps Ctrl and ⌘ at the queue
+    under a Mac's behaviours — so the row is named to match it."""
     from imgui_bundle import portable_file_dialogs as pfd
 
     from hyperspace import routing, ui_browse
@@ -426,10 +428,17 @@ def _a_learned_chord_stands_the_picker_down(tmp_path, monkeypatch):
                 return False
 
         monkeypatch.setattr(pfd, "open_file", Dialog)
-        r.router.table.add(routing.Binding("key:SUPER+O", "view.points", "toggle"))
+        mac = imgui.get_io().config_mac_osx_behaviors
+        learned, other = ("SUPER", imgui.Key.mod_ctrl) if mac else ("CONTROL",
+                                                                    imgui.Key.mod_super)
+        r.router.table.add(routing.Binding(f"key:{learned}+O", "view.points", "toggle"))
         d = _graph(r, monkeypatch)
+
         d.run(d.wait(2), d.key(imgui.Key.o, d.ctrl), d.wait(2))
-        assert asked == [] and not ui_browse.is_open(r.panel)
+        assert asked == [] and not ui_browse.is_open(r.panel)       # the row's chord
+
+        d.run(d.key(imgui.Key.o, other), d.wait(2))
+        assert asked == [str(r.panel.library.home / "loadable")]    # the other one, still ours
 
 
 KEY_CASES = {
