@@ -19,7 +19,7 @@ import math
 
 from imgui_bundle import imgui
 
-from . import ui, ui_fields, undo
+from . import pinch, ui, ui_fields, undo
 
 COMPRESS_VIEWS = ("wheel", "sliders")
 GRADIENT_VIEWS = ("dots", "bar", "wheels", "sliders")
@@ -49,6 +49,10 @@ RING_SWEEP = 270.0      # degrees: a grading wheel's brightness ring, from its b
 RING_START = 225.0
 SWATCH_W, SWATCH_H = 58.0, 18.0
 GAP = 8.0
+# two fingers on a trackpad: GLFW gives its scroll as a tenth of its pixels,
+# so a handle moved 10 px a unit follows the fingers (`ui_graph.PAN_PX`)
+SCROLL_PX = 10.0
+GESTURE_GAP = 0.25      # s: a pause in the scroll this long ends a gesture
 
 BANDS = {2: ("shadows", "highlights"), 3: ("shadows", "mids", "highlights"),
          4: ("shadows", "low mids", "high mids", "highlights")}
@@ -105,10 +109,12 @@ def body(panel, sel: str, mode: int) -> dict | None:
     rects: dict = {}
     if not mode:
         _wheel(panel, sel, rects)
+        _scroll_elsewhere(panel)
         return rects
     n = _anchors(panel, sel, rects)
     {"dots": _dots, "bar": _bar, "wheels": _grading}[v](panel, sel, n, rects)
     _swatches(panel, sel)
+    _scroll_elsewhere(panel)
     return rects
 
 
@@ -155,6 +161,86 @@ def _polar(cx: float, cy: float, deg: float, r: float) -> imgui.ImVec2:
 
 def _angle(cx: float, cy: float, m) -> float:
     return math.degrees(math.atan2(cy - m.y, m.x - cx)) % 360.0
+
+
+def _gesture(panel) -> dict:
+    """The two-finger gesture under way: the area it began over (None: not
+    a view's — the pane's scroll), when it last moved, and the handle it
+    moves, picked on its first frame."""
+    return panel.__dict__.setdefault("_palette_scroll", {"key": None, "t": -1e9, "target": None})
+
+
+def _scroll(panel, key: str, x: float, y: float, w: float, h: float):
+    """Two fingers on the trackpad over area `key` at (x, y, w, h): the
+    screen pixels (dx, dy) a handle moves this frame to follow them, or
+    None when the scroll is not this area's. A gesture keeps the area it
+    began over until the fingers pause `GESTURE_GAP`, so the pane's scroll
+    carrying an area under the cursor goes on scrolling the pane. While the
+    cursor rests over an area the area owns imgui's wheel, so the pane under
+    it stands still; a scroll taken is taken from imgui too. imgui latches
+    its wheel to the window it scrolled for longer than `GESTURE_GAP`: once
+    the pane's gesture is over by this measure, the latch is let go."""
+    io = imgui.get_io()
+    g = _gesture(panel)
+    now = imgui.get_time()
+    m = io.mouse_pos
+    over = (x <= m.x < x + w and y <= m.y < y + h and imgui.is_window_hovered()
+            and not ui_fields._dim(panel))
+    if not over or (now - g["t"] < GESTURE_GAP and g["key"] != key):
+        return None
+    owner = imgui.get_id(f"##palette.scroll.{key}")
+    held_by = imgui.internal.get_key_owner(imgui.Key.mouse_wheel_y)
+    mine = held_by == owner
+    ctx = imgui.get_current_context()
+    if not mine and ctx.wheeling_window is not None and held_by == ctx.wheeling_window.id_:
+        ctx.wheeling_window_release_timer = 0.0
+    for k in (imgui.Key.mouse_wheel_x, imgui.Key.mouse_wheel_y):
+        imgui.internal.set_key_owner(k, owner)
+    wx, wy = io.mouse_wheel_h, io.mouse_wheel
+    if not mine or not (wx or wy):
+        return None
+    if g["key"] != key or now - g["t"] >= GESTURE_GAP:
+        g["target"] = None
+    g["key"], g["t"] = key, now
+    io.mouse_wheel = io.mouse_wheel_h = 0.0
+    k = SCROLL_PX if pinch.natural() else -SCROLL_PX    # the fingers' way, either setting
+    return wx * k, wy * k
+
+
+def _scroll_elsewhere(panel) -> None:
+    """A scroll no view took this frame is the pane's: its gesture is not
+    an area's."""
+    io = imgui.get_io()
+    if io.mouse_wheel or io.mouse_wheel_h:
+        g = _gesture(panel)
+        g["key"], g["t"], g["target"] = None, imgui.get_time(), None
+
+
+def _target(panel, pick):
+    """The handle the gesture moves: `pick()` on its first frame, then kept."""
+    g = _gesture(panel)
+    if g["target"] is None:
+        g["target"] = pick()
+    return g["target"]
+
+
+def _along(d) -> float:
+    """A scroll on a one-way control: right or up is more."""
+    dx, dy = d
+    return dx if abs(dx) >= abs(dy) else -dy
+
+
+def _moved(at: imgui.ImVec2, d) -> imgui.ImVec2:
+    return imgui.ImVec2(at.x + d[0], at.y + d[1])
+
+
+def _pick_end(wide: bool, d: float) -> str:
+    """Of two hue ends on one spot, the one a move of `d` degrees (counter-
+    clockwise positive) takes: a whole wheel opens from where the move
+    leaves, a single hue widens the way it goes."""
+    if wide:
+        return "hue_from" if d > 0 else "hue_to"
+    return "hue_to" if d > 0 else "hue_from"
 
 
 def _item(panel, item_id: str, x: float, y: float, w: float, h: float,
@@ -294,6 +380,10 @@ def _wheel(panel, sel: str, rects: dict) -> None:
     at = {"hue_from": _polar(cx, cy, a0, rim), "hue_to": _polar(cx, cy, a1, rim),
           "sat_to": _polar(cx, cy, mid, st * R), "sat_from": _polar(cx, cy, mid, sf * R)}
     m = imgui.get_mouse_pos()
+
+    def wide():
+        return ui_fx.slice_arc(float(P["hue_from"][1].base), float(P["hue_to"][1].base)) > 180.0
+
     held = {k: _dot_item(panel, sel, k, at[k], rects) for k in at}
     # the two hue ends on one spot (a whole wheel, or one hue): the hit is
     # hue_from's, and the way the drag goes says which end it moves
@@ -306,10 +396,7 @@ def _wheel(panel, sel: str, rects: dict) -> None:
         if ends_st["same"]:
             d = (_angle(cx, cy, m) - ends_st["t"][0] + 180.0) % 360.0 - 180.0
             if "key" not in ends_st and abs(d) >= 1.0:
-                wide = ui_fx.slice_arc(float(P["hue_from"][1].base),
-                                       float(P["hue_to"][1].base)) > 180.0
-                ends_st["key"] = ("hue_from" if d > 0 else "hue_to") if wide else \
-                    ("hue_to" if d > 0 else "hue_from")
+                ends_st["key"] = _pick_end(wide(), d)
             key = ends_st.get("key")
         if key is not None:
             _write(panel, sel, {key: (_angle(cx, cy, m) - turn) % 360.0})
@@ -328,6 +415,9 @@ def _wheel(panel, sel: str, rects: dict) -> None:
         st_turn["t"][0] = now
         if d:
             _write(panel, sel, {"hue_turn": (turn + d) % 360.0})
+    d = _scroll(panel, f"wheel.{sel}", cx - side / 2, o.y, side, side)
+    if d is not None:
+        _wheel_scroll(panel, sel, d, at, (cx, cy, R, mid, turn), m, wide)
     # drawn with what was just written
     a0, a1, sf, st = ends(lambda k: float(P[k][1].base))
     lo, hi = min(sf, st) * R, max(sf, st) * R
@@ -364,7 +454,43 @@ def _wheel(panel, sel: str, rects: dict) -> None:
     if got is not None:
         _write(panel, sel, dict(zip(SLICE_KEYS, SLICES[got][1])))
     _hint("Drag a rim dot for the hue ends, an inner dot for saturation, anywhere else on "
-          "the wheel to turn the slice. The bar sets the brightness range.")
+          "the wheel to turn the slice. The bar sets the brightness range. Two fingers on "
+          "the trackpad move the dot under the cursor.")
+
+
+def _wheel_scroll(panel, sel: str, d, at: dict, geo, m, wide) -> None:
+    """Two fingers over the compress wheel move the handle nearest the
+    cursor as a drag would — a hue end round the rim, a saturation dot
+    along its line — or, away from every handle, turn the slice."""
+    cx, cy, R, mid, turn = geo
+
+    def pick():
+        near = min(at, key=lambda k: math.dist(at[k], m))
+        if math.dist(at[near], m) > DOT_HIT:
+            return "hue_turn"
+        if near.startswith("hue") and math.dist(at["hue_from"], at["hue_to"]) < DOT_R:
+            return "hue_ends"           # the gesture's first move picks which
+        return near
+
+    key = _target(panel, pick)
+    if key == "hue_ends":
+        to = _angle(cx, cy, _moved(at["hue_from"], d))
+        step = (to - _angle(cx, cy, at["hue_from"]) + 180.0) % 360.0 - 180.0
+        if not step:
+            return
+        key = _gesture(panel)["target"] = _pick_end(wide(), step)
+    if key in ("hue_from", "hue_to"):
+        _write(panel, sel, {key: (_angle(cx, cy, _moved(at[key], d)) - turn) % 360.0})
+    elif key in ("sat_from", "sat_to"):
+        t = math.radians(mid)
+        out = d[0] * math.cos(t) - d[1] * math.sin(t)
+        _write(panel, sel, {key: min(max(_base(panel, sel, key) + out / R, 0.0), 1.0)})
+    else:
+        r = math.hypot(m.x - cx, m.y - cy)
+        q = m if r >= R / 3 else _polar(cx, cy, _angle(cx, cy, m) if r else 90.0, R / 3)
+        step = (_angle(cx, cy, _moved(q, d)) - _angle(cx, cy, q) + 180.0) % 360.0 - 180.0
+        if step:
+            _write(panel, sel, {"hue_turn": (turn + step) % 360.0})
 
 
 def _bright_bar(panel, sel: str, P: dict, rects: dict) -> None:
@@ -382,6 +508,11 @@ def _bright_bar(panel, sel: str, P: dict, rects: dict) -> None:
         held[k] = _dot_item(panel, sel, k, imgui.ImVec2(x, o.y + h / 2), rects)
         if held[k]:
             _write(panel, sel, {k: min(max((m.x - bx) / bw, 0.0), 1.0)})
+    d = _scroll(panel, f"bright.{sel}", bx - DOT_R, o.y, bw + 2 * DOT_R, h)
+    if d is not None:
+        k = _target(panel, lambda: min(("val_to", "val_from"), key=lambda k: abs(
+            bx + bw * float(P[k][1].base) - m.x)))
+        _write(panel, sel, {k: min(max(float(P[k][1].base) + _along(d) / bw, 0.0), 1.0)})
     vf, vt = float(P["val_from"][1].base), float(P["val_to"][1].base)
     black, white = _col(0, 0, 0), _col(0, 0, 1)
     dl.add_rect_filled_multi_color(imgui.ImVec2(bx, by), imgui.ImVec2(bx + bw, by + BAR_H),
@@ -425,6 +556,12 @@ def _dots(panel, sel: str, n: int, rects: dict) -> None:
         if held[i]:
             _write(panel, sel, {f"a{i + 1}_hue": _angle(cx, cy, m),
                                 f"a{i + 1}_sat": min(math.hypot(m.x - cx, m.y - cy) / R, 1.0)})
+    d = _scroll(panel, f"dots.{sel}", cx - side / 2, o.y, side, side)
+    if d is not None:            # two fingers move the dot nearest the cursor, the top one of a pile
+        i = _target(panel, lambda: min(reversed(range(n)), key=lambda i: math.dist(spot(i), m)))
+        to = _moved(spot(i), d)
+        _write(panel, sel, {f"a{i + 1}_hue": _angle(cx, cy, to),
+                            f"a{i + 1}_sat": min(math.hypot(to.x - cx, to.y - cy) / R, 1.0)})
     _disk(dl, cx, cy, R, 0.0, R, 0.0, 360.0, 1.0)
     dl.add_circle(imgui.ImVec2(cx, cy), R, ui.u32(ui.LINE), 0, 1.0)
     pts = [spot(i) for i in range(n)]
@@ -443,7 +580,8 @@ def _dots(panel, sel: str, n: int, rects: dict) -> None:
         panel._row(pid, label=f"{i + 1} bright")
         rects[pid] = (imgui.get_item_rect_min(), imgui.get_item_rect_max())
     _hint("Each dot is one colour of the gradient, 1 for the darkest parts of the "
-          "picture. Drag it round for hue and out for saturation.")
+          "picture. Drag it round for hue and out for saturation, or move it with two "
+          "fingers on the trackpad.")
 
 
 def _ramp_row(panel, sel: str, n: int) -> tuple[float, float, float]:
@@ -498,6 +636,14 @@ def _bar(panel, sel: str, n: int, rects: dict) -> None:
     h_held, _ = _item(panel, f"##{hue_a.id}", hx, o.y, STRIP_W, side, hue_a, rects)
     if h_held:
         _write(panel, sel, {pre + "hue": min(max((m.y - o.y) / side, 0.0), 1.0) * 360.0})
+    d = _scroll(panel, f"sv.{sel}", o.x, o.y, side, side)
+    if d is not None:
+        _write(panel, sel, {pre + "sat": min(max(s + d[0] / side, 0.0), 1.0),
+                            pre + "val": min(max(v - d[1] / side, 0.0), 1.0)})
+    d = _scroll(panel, f"hue.{sel}", hx, o.y, STRIP_W, side)
+    if d is not None:            # down the strip (or right) is on round the hues
+        down = d[1] if abs(d[1]) >= abs(d[0]) else d[0]
+        _write(panel, sel, {pre + "hue": (h + down / side * 360.0) % 360.0})
     h, s, v = (_base(panel, sel, pre + c) for c in ("hue", "sat", "val"))
     # saturation across, then brightness down over it: each layer is linear
     # on one axis, so the rect's two triangles draw it exactly
@@ -576,6 +722,19 @@ def _grading(panel, sel: str, n: int, rects: dict) -> None:
             else:
                 _write(panel, sel, {pre + "hue": _angle(cx, cy, m),
                                     pre + "sat": min(math.hypot(m.x - cx, m.y - cy) / R, 1.0)})
+        d = _scroll(panel, f"grade.{sel}.{i}", x, y, ws, ws)
+        if d is not None:        # two fingers: the puck, or the ring when begun outside the disk
+            part = _target(panel, lambda cx=cx, cy=cy, R=R: "ring"
+                           if math.hypot(m.x - cx, m.y - cy) > R else "puck")
+            if part == "ring":
+                v = _base(panel, sel, pre + "val")
+                arc = ring * math.radians(RING_SWEEP)
+                _write(panel, sel, {pre + "val": min(max(v + _along(d) / arc, 0.0), 1.0)})
+            else:
+                h, s = _base(panel, sel, pre + "hue"), _base(panel, sel, pre + "sat")
+                to = _moved(_polar(cx, cy, h, s * R), d)
+                _write(panel, sel, {pre + "hue": _angle(cx, cy, to),
+                                    pre + "sat": min(math.hypot(to.x - cx, to.y - cy) / R, 1.0)})
         h, s, v = (_base(panel, sel, pre + k) for k in ("hue", "sat", "val"))
         _disk(dl, cx, cy, R, 0.0, R, 0.0, 360.0, GRADE_V)
         dl.add_circle(imgui.ImVec2(cx, cy), R, ui.u32(ui.LINE), 0, 1.0)
@@ -602,7 +761,8 @@ def _grading(panel, sel: str, n: int, rects: dict) -> None:
     _end(o.x, o.y, w, rows * (ws + label_h) + (rows - 1) * GAP)
     _ramp_row(panel, sel, n)
     _hint("Push a wheel's puck from the centre to tint that part of the picture; the ring "
-          "sets its brightness. Double-click a wheel to take its tint out.")
+          "sets its brightness. Double-click a wheel to take its tint out. Two fingers on "
+          "the trackpad push the puck, or turn the ring from outside the disk.")
 
 
 # ---- gradient: the swatch book ----
