@@ -1263,7 +1263,9 @@ is looking nowhere yet. **A patch opened from no file is never saved over
 one**: while `LoadedPatch.unsaved` stands — the blank patch and the launch's
 default — the strip's save acts as as… and asks for a name
 (`ui_loadable.unsaved_patch`, read by both strips and by the save hover), so
-a library that holds a `hypercube` (or an `untitled`) keeps it. The ids its landing finds nothing for are every effect file's params,
+a library that holds a `hypercube` (or an `untitled`) keeps it. The flag is
+the landing's: the undo marks carry it (`library.Marks.take` / `put`), so
+undoing New hands back a patch that has a file and its save writes that file. The ids its landing finds nothing for are every effect file's params,
 dropped by a frame that holds no effect: that one warning is taken back, and
 whatever the launch itself warned of stands. **Tools:**
 `tools/golden_frames.py` writes each golden state as the output's own

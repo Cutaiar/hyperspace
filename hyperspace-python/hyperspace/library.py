@@ -1708,8 +1708,10 @@ class Marks(_Landings):
         the media channels' bins (`LoadedPatch.media`), the GRAPH
         page's groups (`LoadedPatch.groups`) and the floor under
         their numbers (`LoadedPatch.group_high`), the loadable patch's bus
-        cuts (`LoadedPatch.bus`) and its node mode
-        (`LoadedPatch.node_mode`)."""
+        cuts (`LoadedPatch.bus`), its node mode
+        (`LoadedPatch.node_mode`) and whether it was opened from no file
+        (`LoadedPatch.unsaved`: undoing New hands back a patch that has one,
+        and Save writes that file as it always did)."""
         pre = self.lib.loaded_patch
         gs = getattr(pre, "graph", None)
         return (self._show(), self.lands(),
@@ -1721,7 +1723,8 @@ class Marks(_Landings):
                 copy.deepcopy(getattr(pre, "groups", None) or []),
                 getattr(pre, "group_high", 0),
                 getattr(pre, "bus", None),
-                getattr(pre, "node_mode", None))
+                getattr(pre, "node_mode", None),
+                bool(getattr(pre, "unsaved", False)))
 
     @staticmethod
     def _bins(pre):
@@ -1754,12 +1757,15 @@ class Marks(_Landings):
         until it is saved). The rest of the show is `MetaMarks`'."""
         lib, pr = self.lib, self.lib.install
         (show, landed, note, _graph, layout, bins, groups, group_high, bus) = mark[:9]
-        # (a step from before a hot reload has no node mode)
+        # (a step from before a hot reload has no node mode and no unsaved flag)
         mode = mark[9] if len(mark) > 9 else None
+        unsaved = mark[10] if len(mark) > 10 else None
         if show[0] == pr.ident():
             pr.layout = copy.deepcopy(show[1])
         self._reland(landed)
-        pre = lib.loaded_patch
+        # the loaded patch is duck-typed here: this module never imports
+        # `loadable` (that import runs the other way)
+        pre: Any = lib.loaded_patch
         if pre is not None:
             pre.note, pre.notes, pre.desk_notes = note[0], list(note[1]), list(note[2])
             pre.layout = copy.deepcopy(layout)   # the GRAPH page's positions
@@ -1772,6 +1778,8 @@ class Marks(_Landings):
                 pre.bus = bus
             if mode is not None:                 # the node mode
                 pre.node_mode = mode
+            if unsaved is not None:              # opened from a file, or from none
+                pre.unsaved = unsaved
         pr.follow()
 
 

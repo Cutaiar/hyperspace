@@ -263,7 +263,9 @@ def unsaved_patch(lib, group: str) -> bool:
     the launch's default (`LoadedPatch.unsaved`), or a name with no file
     behind it? Save then acts as as…, so a look nobody opened from disk
     never writes over the file that happens to share its name (a library
-    with a patch called `untitled` or `hypercube` keeps it)."""
+    with a patch called `untitled` or `hypercube` keeps it). The flag is
+    the landing's, carried by the undo marks (`library.Marks`), so undoing
+    New hands back a patch with a file and its save writes that file."""
     loaded_patch = getattr(lib, "loaded_patch", None) if group == LOADABLE else None
     if loaded_patch is None:
         return False
