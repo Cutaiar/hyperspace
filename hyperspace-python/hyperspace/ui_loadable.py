@@ -256,21 +256,19 @@ def save_tip(lib, group: str) -> str:
     return f"Write the settings over {cur} (the old file goes to the trash)"
 
 
-def save_chip(panel, group: str, label: str, lit: bool, *, key: str | None = None,
-              id_: str = "save") -> bool:
+def save_chip(panel, group: str, label: str, lit: bool, *, key: str | None = None) -> bool:
     """The save chip: solid red while there is something to save (the
     panel's lit key, readable from the floor), the quiet chip when clean.
     Disabled while nothing is loaded. Returns whether it was clicked; its
     rect (``<key>.save``) and its words and whether it was lit
     (``save[<key>]``) are kept in `_state` for the tests — `key` is
-    ``strip.<group>`` for a strip, ``head`` for ROUTING's head. `id_` is the
-    chip's own id, which two saves drawn in one frame must not share."""
+    ``strip.<group>`` for a strip, ``head`` for ROUTING's head."""
     lib = panel.library
     cur = lib.current(group)
     key = key or f"strip.{group}"
     imgui.begin_disabled(cur is None)
-    hit = ui.lit_chip(f"{label}##{id_}", True) if lit and cur is not None \
-        else ui.chip(f"{label}##{id_}")
+    hit = ui.lit_chip(f"{label}##save", True) if lit and cur is not None \
+        else ui.chip(f"{label}##save")
     imgui.end_disabled()
     _rect(panel, f"{key}.save")
     _state(panel)["save"][key] = (label, bool(lit and cur is not None))
@@ -308,7 +306,8 @@ SAVED_S = 4.0                    # how long the chip shows the new patch's name
 SAVE_AS_TIP = ("Save this deck as a new patch, in one press. It gets a fresh name grown from "
                "the loaded one (moo → moo 2), in the same folder, and takes the next empty pad. "
                "It never writes over a patch. Right-click to learn it to a desk or pad button. "
-               "▾ beside it: save under a name you type, or in a folder you pick.")
+               "▾ beside it: save over this patch, or save under a name you type "
+               "or in a folder you pick.")
 MORE_ID = "graph.save_as.more"   # the ▾ beside it
 MORE = "▾"
 BY_NAME_ID = "graph.save_as.name"            # …its two items
@@ -422,8 +421,7 @@ NEW = "new"
 NEW_ID = "graph.new"
 NEW_TIP = ("A new patch on this deck: default values, shape → scene → All outputs — a "
            "shape on every window. One undo step.")
-SAVE_ID = "graph.save"  # the chip's id, for `tests/ui_driver.py`
-SAVE_KEY = "graph"      # the deck row's save, in `_state`'s ``save`` and its rects
+SAVE_ID = "graph.save"     # the ▾'s save item, for `tests/ui_driver.py`
 
 
 def new_w(panel) -> float:
@@ -448,27 +446,23 @@ def new_chip(panel) -> None:
         ui.tooltip(NEW_TIP)
 
 
-def save_now_w(panel) -> float:
-    """The room **save** takes on the deck row; 0 where it is not drawn."""
-    lib = getattr(panel, "library", None)
-    if lib is None or lib.reg is None:
-        return 0.0
-    return ui.chip_w(save_label(lib, LOADABLE))
-
-
-def save_now_chip(panel) -> None:
-    """**save** on GRAPH's deck row: the deck written over the patch it was loaded
-    from, the old file to the trash — the pane strip's save, on the row the hand is
-    on. Lit while the deck has moved off its patch, on the list's poll cadence
-    rather than every frame (the row is drawn even while the pane is not).
-    A patch **new** made and never written opens the row's name field instead,
-    as **save as name…** does."""
+def _save_item(panel) -> None:
+    """**save**, the ▾'s first item: the deck written over the patch it was loaded
+    from, the old file to the trash. Disabled with nothing loaded; a patch **new**
+    made and never written has no file to go over, so it opens the row's name field
+    instead, as **save as name…** does. Nothing with no library (a panel from a
+    test without one)."""
     lib = getattr(panel, "library", None)
     if lib is None or lib.reg is None:
         return
     cur = lib.current(LOADABLE)
-    if not save_chip(panel, LOADABLE, save_label(lib, LOADABLE),
-                     dirty(panel, LOADABLE, polled=True), key=SAVE_KEY, id_=SAVE_ID):
+    imgui.begin_disabled(cur is None)
+    picked = imgui.selectable(f"{save_label(lib, LOADABLE)}##{SAVE_ID}", False)[0]
+    imgui.end_disabled()
+    _rect(panel, SAVE_ID)
+    if imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
+        ui.tooltip(save_tip(lib, LOADABLE))
+    if not picked:
         return
     if _unsaved(panel, _loaded_patch(panel), cur):
         _begin_naming(panel, NAMING, "")
@@ -478,7 +472,7 @@ def save_now_chip(panel) -> None:
 
 
 def _more(panel) -> None:
-    """The ▾ joined to **save as**, and its two items."""
+    """The ▾ joined to **save as**: **save**, then its two save-as items."""
     from . import ui_browse  # (late: ui_browse calls back into this module)
 
     imgui.same_line(0, 1)
@@ -486,8 +480,10 @@ def _more(panel) -> None:
     if ui.lit_chip(f"{MORE}##{MORE_ID}", open_ or ui_browse.is_saving(panel)):
         imgui.open_popup(MORE_ID)
     if imgui.is_item_hovered():
-        ui.tooltip("More ways to save: under a name you type, or in a folder you pick")
+        ui.tooltip("Save over this patch, or as a new one under a name you type "
+                   "or in a folder you pick")
     if imgui.begin_popup(MORE_ID):
+        _save_item(panel)
         if imgui.selectable(f"{BY_NAME}##{BY_NAME_ID}", False)[0]:
             begin_save_by_name(panel)
         if imgui.is_item_hovered():

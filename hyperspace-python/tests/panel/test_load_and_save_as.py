@@ -171,8 +171,9 @@ def _more_arrow(tmp_path, monkeypatch):
         d = _graph(r, monkeypatch)
         d.run(d.wait(2))
         d.rect(ui_loadable.SAVE_AS_ID), d.rect(ui_loadable.MORE_ID)          # both drawn
-        assert ui_loadable.BY_NAME_ID not in d.rects
+        assert ui_loadable.SAVE_ID not in d.rects and ui_loadable.BY_NAME_ID not in d.rects
         d.run(d.click(ui_loadable.MORE_ID, frames=2), d.wait(1))
+        assert ui_loadable.SAVE_ID in d.rects                                # save, first
         assert ui_loadable.BY_NAME_ID in d.rects and ui_loadable.AT_ID in d.rects
 
 
@@ -461,7 +462,7 @@ def test_the_load_chord_opens_the_file_picker(tmp_path, monkeypatch, case):
 
 
 def _save_writes_over_the_loaded_patch(tmp_path, monkeypatch):
-    """One press, no new file: the deck goes over the patch it was loaded from."""
+    """The ▾'s first item, no new file: the deck goes over the patch it was loaded from."""
     with build_rig(tmp_path) as r:
         lib = r.panel.library
         lib.loaded_patch.save_as(f"{FOLDER}/moo")
@@ -472,7 +473,8 @@ def _save_writes_over_the_loaded_patch(tmp_path, monkeypatch):
         want = _values(r.reg)
         files = set((lib.home / "loadable").rglob("*.json"))
 
-        d.run(d.click(ui_loadable.SAVE_ID, frames=2))
+        d.run(d.click(ui_loadable.MORE_ID, frames=2), d.wait(1),
+              d.click(ui_loadable.SAVE_ID, frames=2), d.wait(2))
 
         assert set((lib.home / "loadable").rglob("*.json")) == files
         assert lib.current(LOADABLE) == f"{FOLDER}/moo"
@@ -482,7 +484,7 @@ def _save_writes_over_the_loaded_patch(tmp_path, monkeypatch):
 
 
 def _save_of_an_unwritten_patch_asks_for_a_name(tmp_path, monkeypatch):
-    """A patch **new** made has no file: save opens the row's name field instead."""
+    """A patch **new** made has no file: the ▾'s save opens the row's name field."""
     with build_rig(tmp_path) as r:
         r.panel.meta = _stand_in_meta(r)
         d = _graph(r, monkeypatch)
@@ -491,7 +493,8 @@ def _save_of_an_unwritten_patch_asks_for_a_name(tmp_path, monkeypatch):
         d.run(d.wait(2))
         assert _naming(r) is None
 
-        d.run(d.click(ui_loadable.SAVE_ID, frames=2))
+        d.run(d.click(ui_loadable.MORE_ID, frames=2), d.wait(1),
+              d.click(ui_loadable.SAVE_ID, frames=2), d.wait(2))
 
         assert _naming(r) == ui_loadable.NAMING
 

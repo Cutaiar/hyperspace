@@ -1815,9 +1815,9 @@ def _deck_row(panel, st: dict) -> None:
     """The head's first line: which `Deck` the panel is on, the same
     words as the window's title, red off air, a click for the other; then **open**
     (a patch from the library onto the deck off air, ui_browse), **new** (a blank
-    patch on this deck) and **save** (this deck over the patch it came from),
-    **save as** (this deck as a new patch, one press, ui_loadable), **playlist** (its
-    controls in a popup, ui_playlist) and the two verbs,
+    patch on this deck), **save as** (this deck as a new patch, one press, and under
+    its ▾ **save**, this deck over the patch it came from — ui_loadable),
+    **playlist** (its controls in a popup, ui_playlist) and the two verbs,
     "copy on air to off air" and the crossfade, by hand and timed. Nothing with
     no meta controller (a panel from a test). A click moves the panel at the page's end
     (`_arrive`): this frame's view and selection are of the deck it is on."""
@@ -1833,14 +1833,11 @@ def _deck_row(panel, st: dict) -> None:
     # choosing a patch to load is the meta controller's: onto the deck off air
     _wrap_for(ui.chip_w(ui_browse.LABEL))
     ui_browse.chip(panel)
-    # a blank patch on this deck, and this deck written back over its own file
+    # a blank patch on this deck
     if (w := ui_loadable.new_w(panel)) > 0:
         _wrap_for(w)
         ui_loadable.new_chip(panel)
-    if (w := ui_loadable.save_now_w(panel)) > 0:
-        _wrap_for(w)
-        ui_loadable.save_now_chip(panel)
-    # and beside them, saving this deck as a new patch in one press
+    # and beside it, saving this deck as a new patch in one press
     _wrap_for(ui_loadable.save_as_w(panel))
     ui_loadable.save_as_chip(panel)
     # and so is the playlist: its controls in a popup under its chip
