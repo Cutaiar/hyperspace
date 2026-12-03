@@ -2361,6 +2361,15 @@ def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
     seen = ed.screen_to_canvas(corner)
     st["seen"] = (float(seen.x), float(seen.y))
     st["zoom"] = ed.get_current_zoom() or 1.0   # canvas units a screen px, for the pins' hit rects
+    # The editor's own mark for a hovered pin is a translucent box over the
+    # whole hit rect, which a stub's reach past the node makes far bigger
+    # than the pin: it is switched off here, and `_pin` draws a ring on the
+    # square itself instead. Which pin that is comes from the editor, whose
+    # hit test knows the grown rect the pointer is really in.
+    clear = imgui.ImVec4(0, 0, 0, 0)
+    ed.push_style_color(ed.StyleColor.pin_rect, clear)
+    ed.push_style_color(ed.StyleColor.pin_rect_border, clear)
+    st["pin_hot"] = st["names"].get(ed.get_hovered_pin().id())
     # the canvas rect on screen this frame (what a thumbnail
     # is wanted for), and where the thumbnails come from
     far = ed.screen_to_canvas(imgui.ImVec2(corner.x + size.x, corner.y + size.y))
@@ -2464,6 +2473,7 @@ def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
     imgui.internal.set_font_rasterizer_density(density)
     imgui.pop_font()
     ed.end()
+    ed.pop_style_color(2)               # the pin highlight
     if through > 0.0:
         ed.pop_style_color()
 
@@ -2751,6 +2761,21 @@ def pin_hit_size(zoom: float, row_h: float, pitch: float, min_px: float = MIN_PX
     return max(pin, min(want, pitch)), max(pin, min(want, row_h))
 
 
+RING_GAP = 5.0              # a hovered pin's ring, out from the square's edge
+RING_PEN = 1.5              # …its stroke
+RING_RISE = 0.09            # …how long it takes to bloom, seconds
+
+
+def _ring(st: dict, pin: str) -> float:
+    """How far the hovered pin's ring has bloomed, 0…1, eased out. One pin
+    is hovered at a time, so one number: a pin that takes the hover from
+    another starts again from its own square."""
+    at, t = st.get("ring", (None, 0.0))
+    t = 0.0 if at != pin else min(1.0, t + imgui.get_io().delta_time / RING_RISE)
+    st["ring"] = (pin, t)
+    return 1.0 - (1.0 - t) ** 2
+
+
 def _pin(st: dict, pin: str, kind, port: graphview.VPort, stub: str, drawn: set[str],
          room: tuple[float, float] = (PIN, graphview.ROW_H), grow: int = CENTRED) -> None:
     """One pin: a `PIN` square drawn, its hit rect `pin_hit_size` within
@@ -2788,6 +2813,11 @@ def _pin(st: dict, pin: str, kind, port: graphview.VPort, stub: str, drawn: set[
             dl.add_circle_filled(c, PIN / 2, col)
         else:
             dl.add_circle(c, PIN / 2, col, 0, 1.5)
+    if st.get("pin_hot") == pin:        # hovered: a ring out of the square, in its own colour
+        grown = _ring(st, pin)
+        ring = COLOURS.get(port.type, ui.DIM)
+        dl.add_circle(imgui.ImVec2(cx, cy), PIN / 2 + RING_GAP * grown,
+                      ui.u32(imgui.ImVec4(ring.x, ring.y, ring.z, grown)), 0, RING_PEN)
     ed.end_pin()
     ed.pop_style_var(2)
     drawn.add(pin)
