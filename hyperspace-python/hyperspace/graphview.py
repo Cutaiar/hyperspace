@@ -2324,6 +2324,11 @@ SCALE = 1.25
 COL_W = float(round(260 * SCALE))  # canvas units between two columns
 ROW_H = float(round(22 * SCALE))   # one port line
 HEAD_H = float(round(34 * SCALE))  # a node's title and padding
+# the air under a node's title band, between it and the first row it
+# carries. Its own term, not part of HEAD_H: the title line itself has not
+# moved, and HEAD_H is where a collapsed node's stubs sit (`PIN_DY`) and
+# how much room a steep cable is given (`LANE_MAX`)
+BAND_AIR = float(round(7 * SCALE))
 GAP = float(round(28 * SCALE))     # between two nodes of a column
 TITLE_H = float(round(64 * SCALE))  # an area's title, above its first node
 IDLE_H = HEAD_H        # an area's idle line
@@ -3007,17 +3012,19 @@ def grouped(n: VNode, full: bool) -> bool:
 
 
 def height(n: VNode, full: bool = False, folds=frozenset(), collapsed: bool = False) -> float:
-    """A node's height as auto_layout stacks it: its title, the ports it
-    shows (`visible`) and, expanded, a line per port group — or, while it
-    is `collapsed`, its title and its lines (`summary`)."""
+    """A node's height as auto_layout stacks it: its title and the air
+    under its band, the ports it shows (`visible`) and, expanded, a line
+    per port group — or, while it is `collapsed`, its title and its lines
+    (`summary`)."""
     pic = THUMB_H if n.thumb is not None else 0.0
+    head = HEAD_H + BAND_AIR
     if collapsed:
         # (a picture node's lines are its hover's)
-        return HEAD_H + (pic if n.thumb is not None else ROW_H * len(summary(n)))
+        return head + (pic if n.thumb is not None else ROW_H * len(summary(n)))
     rows = len(visible(n, full, folds))
     if grouped(n, full):
         rows += len({p.group for p in n.ports})
-    return HEAD_H + pic + ROW_H * rows
+    return head + pic + ROW_H * rows
 
 
 def layout(view: View, placed: Mapping[str, Any] | None = None,
