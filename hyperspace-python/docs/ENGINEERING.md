@@ -1259,7 +1259,11 @@ lights at the first move rather than at the launch, and it carries **no
 layout**, so GRAPH lays every node out in its area and the page opens as a
 tidy leaves it (`ui_graph.tidy` forgets the stored positions for the same
 picture); a new patch places its chain where the canvas is looking, a launch
-is looking nowhere yet. The ids its landing finds nothing for are every effect file's params,
+is looking nowhere yet. **A patch opened from no file is never saved over
+one**: while `LoadedPatch.unsaved` stands — the blank patch and the launch's
+default — the strip's save acts as as… and asks for a name
+(`ui_loadable.unsaved_patch`, read by both strips and by the save hover), so
+a library that holds a `hypercube` (or an `untitled`) keeps it. The ids its landing finds nothing for are every effect file's params,
 dropped by a frame that holds no effect: that one warning is taken back, and
 whatever the launch itself warned of stands. **Tools:**
 `tools/golden_frames.py` writes each golden state as the output's own

@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from imgui_bundle import imgui
 
-from . import loadable, ui, ui_fields, ui_kit, ui_loadable
+from . import ui, ui_fields, ui_kit, ui_loadable
 
 ARROW = "icon-sm"        # ◀ ▶: 28 px squares, the panel's frame height
 
@@ -48,8 +48,7 @@ def _draw(panel, group: str, lib, meta) -> None:
     is_dirty = L.dirty(panel, group)
     kind = group in lib.kinds
     loaded_patch = getattr(lib, "loaded_patch", None) if group == L.LOADABLE else None
-    unsaved = loaded_patch is not None and cur == loadable.UNTITLED_PATCH and (
-        bool(getattr(loaded_patch, "unsaved", False)) or lib.path_of(group, cur) is None)
+    unsaved = L.unsaved_patch(lib, group)
     actions = (["new"] if loaded_patch is not None else []) + ["save", "as"] + \
         ([] if kind else ["reset"])
     words = {"new": "new", "save": L.save_label(lib, group), "as": "as…", "reset": "reset"}
