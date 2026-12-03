@@ -54,6 +54,23 @@ LABEL_H = 24.0
 ITEM_PAD_X = 6.0     # px-1.5
 GAP = 6.0            # gap-1.5
 MIN_W = 128.0        # min-w-32
+# A SEARCHABLE menu's field, which is Blender's gesture and not shadcn's:
+# the kit has no measured search box over a menu, so this is the kit's own
+# answer rather than a port. The row is an Input's height (32, the `sm`
+# field) at the panel's head, a full-bleed rule under it, and the rows
+# below are whatever the host's filter left (`ui_menu.flat`). The panel is
+# never narrower than SEARCH_MIN_W: a field that cannot hold a few words of
+# query reads as a broken control, where a short menu row does not.
+SEARCH_H = 32.0
+SEARCH_MIN_W = 224.0
+SEARCH_ICON = "search"
+# How many rows a searching panel shows before it scrolls. A query reaches
+# every row under the menu at once, so an uncapped panel grows to the window
+# the moment anything is typed; six rows is a panel that still reads as a
+# menu, and the rest are a wheel or an arrow away (`search_max_h`).
+SEARCH_ROWS = 6
+# How tall the caret is, and the field's own padding is the row's.
+CARET_H = 16.0
 # How wide a panel may get. The real component has no maximum: a shadcn menu
 # item carries no `truncate`, so in the browser a long row makes the panel as
 # wide as its words. Here a menu row is ONE line and a row can carry a long
@@ -393,6 +410,113 @@ def arm(ui, key: str, want=SEL_FIRST) -> None:
     st["buf"], st["buf_age"] = "", 0.0
 
 
+def _sq(ui, key: str) -> dict:
+    """The search field's state for menu `key`, on `ui.anim.store` (`_kb`)."""
+    return ui.anim.store.setdefault("menuq", {}).setdefault(key, {"q": ""})
+
+
+def query(ui, key: str) -> str:
+    """What has been typed into `key`'s search field ("" with none typed).
+
+    The host reads it BEFORE it builds the rows, because filtering is the
+    host's: this file owns the field, the keys and the panel, and knows
+    nothing about what a row means (`ui_menu.flat`).
+    """
+    return _sq(ui, key)["q"]
+
+
+def set_query(ui, key: str, text: str) -> None:
+    """Put `text` in `key`'s field. A change takes the highlight to the
+    first row, so Enter always takes the top match - cmdk's rule, and the
+    one a search menu needs: the rows under a new query are not the rows
+    the old highlight was counted in."""
+    st = _sq(ui, key)
+    if st["q"] != text:
+        st["q"] = text
+        _kb(ui, key)["sel"] = 0
+
+
+def _search_keys(ui, key: str) -> None:
+    """The field's own keys: characters in, Backspace out, and ⌘ / ⌥ / Ctrl
+    with Backspace clears the lot.
+
+    The arrows, Home / End, Enter and Escape are the PANEL's and are not
+    read here. Typeahead is off while a menu searches (`_keys`): the two
+    cannot both own the characters, and a search field that jumps the
+    highlight on every letter is neither.
+
+    Nothing is read on the frame the panel appeared on (`_begin_keys`'
+    `fresh`): the character of a key that OPENED the menu is still in the
+    queue that frame, so a menu opened with a letter would come up with
+    that letter already typed into it.
+    """
+    if _kb(ui, key).get("fresh"):
+        return
+    io = imgui.get_io()
+    q = query(ui, key)
+    if imgui.is_key_pressed(imgui.Key.backspace, True):
+        q = "" if (io.key_super or io.key_alt or io.key_ctrl) else q[:-1]
+    typed = "".join(chr(c) for c in io.input_queue_characters if c >= 32)
+    set_query(ui, key, q + typed)
+
+
+def head_h(search) -> float:
+    """How much of a panel its search field takes, the rule under it
+    included; 0 for a menu that does not search."""
+    return 0.0 if search is None else SEARCH_H + 1.0 + 2 * SEP_MY
+
+
+def search_max_h(search, rows: int = SEARCH_ROWS) -> float:
+    """How tall a searching panel may get: its field and `rows` rows."""
+    return head_h(search) + rows * ITEM_H + 2 * PAD
+
+
+def _min_w(min_w: float, search) -> float:
+    """The floor on a panel's width: a searching one's field (`SEARCH_MIN_W`)
+    beats the caller's."""
+    return max(min_w, SEARCH_MIN_W) if search is not None else min_w
+
+
+def panel_size(ui, items, min_w: float = MIN_W, *, search=None,
+               max_h: float | None = None) -> tuple[float, float]:
+    """The box `popup` will take for `items`: the measured rows, the panel's
+    padding, the search field's head, capped at `max_h`.
+
+    Public because the placement and the window size must not be able to
+    disagree: a host that places the panel itself (`ui_menu.draw_kit`, at
+    the pointer) asks here rather than measuring it a second way.
+    """
+    _cw, ch = measure(ui, items, _min_w(min_w, search))
+    h = ch + 2 * PAD + head_h(search)
+    return _cw + 2 * PAD, (min(h, max_h) if max_h is not None else h)
+
+
+def _search_field(ui, dl, key: str, x: float, y: float, w: float,
+                  hint: str, a: float) -> None:
+    """A searchable panel's head: the magnifier, what has been typed (the
+    hint while nothing has), a caret at its end, and the rule under it.
+
+    Not an `InputText`. A text widget inside a popup takes ImGui's keyboard
+    focus, and a menu's arrows, Enter and Escape are the panel's - so the
+    field is DRAWN and the keys are read straight off the queue
+    (`_search_keys`), which is what a modal roving-focus layer does.
+    """
+    q = query(ui, key)
+    ink = ui.col("popover-foreground", a)
+    muted = ui.col("muted-foreground", a)
+    D.icon(dl, SEARCH_ICON, x + ITEM_PAD_X, y + (SEARCH_H - ICON) / 2, ICON, muted)
+    tx = x + ITEM_PAD_X + ICON + GAP
+    room = max(x + w - ITEM_PAD_X - tx, 0.0)
+    D.label(dl, tx, y, q or hint, ui.faces, "regular", 14,
+            ink if q else muted, baseline_box=SEARCH_H, max_w=room)
+    if q:
+        cx = min(tx + D.text_w(q, ui.faces, "regular", 14) + 1.0,
+                 x + w - ITEM_PAD_X)
+        D.fill(dl, cx, y + (SEARCH_H - CARET_H) / 2, 1.0, CARET_H, ink)
+    D.fill(dl, x - PAD, y + SEARCH_H + SEP_MY, w + 2 * PAD, 1.0,
+           ui.col("border", a))
+
+
 def open_from_trigger(ui, key: str, st, *, role: str = "menu",
                       disabled: bool = False) -> bool:
     """The trigger's half of the model. Returns True if it opened the popup.
@@ -432,7 +556,7 @@ def open_from_trigger(ui, key: str, st, *, role: str = "menu",
     return False
 
 
-def _keys(ui, key: str, items, rows, role: str) -> None:
+def _keys(ui, key: str, items, rows, role: str, searching: bool = False) -> None:
     """Move the highlight for this frame. The OPEN panel's movement keys.
 
     Called before the rows are drawn, so the highlight the keys chose is the
@@ -488,7 +612,12 @@ def _keys(ui, key: str, items, rows, role: str) -> None:
         st["sel"] = n - 1
         return
 
-    # TYPEAHEAD. The buffer ages out after a second, so it is stepped
+    # TYPEAHEAD, which a SEARCHING menu does not have: its characters go
+    # into the field instead (`_search_keys`), and a prefix jump on top of
+    # a filter would move the highlight twice for one letter.
+    if searching:
+        return
+    # The buffer ages out after a second, so it is stepped
     # whether or not anything was typed.
     st["buf_age"] = st.get("buf_age", 0.0) + ui._dt
     if st["buf_age"] > TYPEAHEAD_HOLD:
@@ -504,7 +633,8 @@ def _keys(ui, key: str, items, rows, role: str) -> None:
 
 
 def _begin_keys(ui, key: str, items, x, y, w, role: str,
-                frozen: bool = False, off: float = 0.0, hold: bool = False):
+                frozen: bool = False, off: float = 0.0, hold: bool = False,
+                searching: bool = False):
     """Resolve the open, let the pointer and the keys move the highlight,
     and hand back which row holds it. Runs BEFORE the rows are drawn.
 
@@ -547,6 +677,9 @@ def _begin_keys(ui, key: str, items, x, y, w, role: str,
     fc = imgui.get_frame_count()
     fresh = st.get("frame", -10) != fc - 1
     st["frame"] = fc
+    # the field's half of the same rule `_end_keys` applies to Enter: a key
+    # that OPENS the panel is not the panel's to read (`_search_keys`)
+    st["fresh"] = fresh
     if fresh:
         # Nobody armed it => the POINTER opened it, and measured, a click
         # opens a menu with NOTHING highlighted. `resolve_open` turns that
@@ -573,11 +706,11 @@ def _begin_keys(ui, key: str, items, x, y, w, role: str,
 
     # second, so an arrow beats the pointer on a frame that carries both
     if not frozen:
-        _keys(ui, key, items, rows, role)
+        _keys(ui, key, items, rows, role, searching)
     return st["sel"]
 
 
-def _end_keys(ui, key: str, items) -> str | None:
+def _end_keys(ui, key: str, items, searching: bool = False) -> str | None:
     """Enter and Space on the highlight. Runs AFTER the rows are drawn.
 
     Escape and Tab are both deliberately absent:
@@ -614,9 +747,11 @@ def _end_keys(ui, key: str, items) -> str | None:
     # fresh open selected and closed; 'e' then Space inside the second left
     # the menu open on Epsilon; 'e', 1.3s, then Space selected it. Radix:
     # `if (isTypingAhead && event.key === " ") return`.
+    # A SEARCHING menu's Space is a character too, and always: it types a
+    # space into the field, so only Enter takes a row there.
     take = (imgui.is_key_pressed(imgui.Key.enter, False)
             or imgui.is_key_pressed(imgui.Key.keypad_enter, False)
-            or (not st.get("buf")
+            or (not searching and not st.get("buf")
                 and imgui.is_key_pressed(imgui.Key.space, False)))
     # With NOTHING highlighted both keys do nothing at all and the menu stays
     # open - measured on a pointer-opened `menu.kb`. Not the Combobox's rule,
@@ -645,6 +780,10 @@ class Item:
     variant: str = "default"      # default | destructive
     checked: bool | None = None
     enabled: bool = True
+    # A dimmed lead-in before the label, drawn in the muted ink and
+    # ellipsised BEFORE the label is: a row's breadcrumbs in a search
+    # (`ui_menu.flat`), where the label alone is what is being picked.
+    prefix: str = ""
     # A SubTrigger's rows. Empty for an ordinary item; set, the row grows a
     # chevron and `popup` hangs a panel off it (`SUBMENUS, measured`). A
     # tuple rather than a list so an Item stays hashable-ish and two menus
@@ -1249,6 +1388,8 @@ def label_room(it, cw: float, ui) -> float:
     ellipsised rather than running under the chevron or off the panel.
     """
     room = cw - 2 * ITEM_PAD_X
+    if getattr(it, "prefix", ""):
+        room -= D.text_w(it.prefix, ui.faces, "regular", 14)
     if it.icon or it.checked is not None:
         room -= ICON + GAP
     if is_sub(it):
@@ -1275,6 +1416,8 @@ def measure(ui, items, min_w: float = MIN_W,
         tw = D.text_w(it.label, ui.faces,
                       "medium" if it.kind == "label" else "regular",
                       12 if it.kind == "label" else 14)
+        if getattr(it, "prefix", ""):
+            tw += D.text_w(it.prefix, ui.faces, "regular", 14)
         extra = 2 * ITEM_PAD_X
         if it.icon or it.checked is not None:
             extra += ICON + GAP
@@ -1371,8 +1514,17 @@ def _row(ui, it, x, y, w, key, alpha, *, chrome_only: bool = False,
     elif it.icon:
         D.icon(ui.dl, it.icon, tx, y + (ITEM_H - ICON) / 2, ICON, ink)
         tx += ICON + GAP
+    room = max(x + w - ITEM_PAD_X - tx - _after(it, ui), 0.0)
+    if it.prefix:
+        # the PATH gives way first: what is being picked is the label, so
+        # the prefix is drawn to whatever the label does not need
+        lw = D.text_w(it.label, ui.faces, "regular", 14)
+        pink = ui.col("muted-foreground", alpha) if it.enabled else ink
+        used = D.label(ui.dl, tx, y, it.prefix, ui.faces, "regular", 14, pink,
+                       baseline_box=ITEM_H, max_w=max(room - lw, 0.0))
+        tx, room = tx + used, max(room - used, 0.0)
     D.label(ui.dl, tx, y, it.label, ui.faces, "regular", 14, ink,
-            baseline_box=ITEM_H, max_w=max(x + w - ITEM_PAD_X - tx - _after(it, ui), 0.0))
+            baseline_box=ITEM_H, max_w=room)
     if it.shortcut:
         D.label(ui.dl, x, y, it.shortcut, ui.faces, "regular", 12,
                 sc_ink, align="right",
@@ -1428,7 +1580,8 @@ def _scroll(ui, key: str, items, at, view: float, content: float) -> float:
 def popup(ui, key: str, items, *, min_w: float = MIN_W, anchor=None,
           side: str = "bottom", align: str = "end",
           offset: float = 4.0, role: str = "menu",
-          keyboard: bool = True, row_id=None, max_h: float | None = None) -> str | None:
+          keyboard: bool = True, row_id=None, max_h: float | None = None,
+          search: str | None = None) -> str | None:
     """Draw the menu `key` if ImGui has it open. Returns the chosen item id.
 
     `row_id(item, index)` names each row's hit target, for a host whose
@@ -1457,6 +1610,13 @@ def popup(ui, key: str, items, *, min_w: float = MIN_W, anchor=None,
     Open it with `imgui.open_popup(key)` from the trigger — usually
     `interact.row_action(..., "ellipsis-vertical")`.
 
+    `search` is a search field's PLACEHOLDER, and it turns the field on: a
+    row at the panel's head taking the characters (`query`, `_search_keys`)
+    while the arrows, Enter and Escape stay the panel's. The rows are the
+    host's filter's, not this file's - it is handed whatever `query` left
+    (`ui_menu.flat`, the breadcrumbed flat list) - and typeahead goes off,
+    because the two cannot both own the letters.
+
     Pass `anchor` (the trigger's `box.Rect`) and the panel hangs off that
     control, flipping and shifting to stay on screen — Radix's model, which
     is what shadcn uses. Without it ImGui places the popup at the mouse,
@@ -1466,11 +1626,10 @@ def popup(ui, key: str, items, *, min_w: float = MIN_W, anchor=None,
     if not imgui.is_popup_open(key):      # what `begin_popup` would answer: nothing to size
         _closed(ui, key)
         return None
-    cw, ch = measure(ui, items, min_w)
-    w, h = cw + 2 * PAD, ch + 2 * PAD
-    scrolls = False
-    if max_h is not None and h > max_h:
-        h, scrolls = max_h, True
+    cw, ch = measure(ui, items, _min_w(min_w, search))
+    head = head_h(search)
+    w, h = panel_size(ui, items, min_w, search=search, max_h=max_h)
+    scrolls = h < ch + 2 * PAD + head - 0.5
 
     if anchor is not None:
         vp = imgui.get_main_viewport()
@@ -1532,28 +1691,40 @@ def popup(ui, key: str, items, *, min_w: float = MIN_W, anchor=None,
         # ONCE a frame, and before the keys: `_keep` ages a timer, and the
         # pointer's hand-over has to know its answer
         sub_st["keep"] = _keep(ui, sub_st)
+        if search is not None:
+            _search_field(ui, dl, key, x + PAD, y + PAD, cw, search, a)
+        top = y + PAD + head
         if keyboard:
             at = highlighted_item(
-                items, _begin_keys(ui, key, items, x + PAD, y + PAD, cw, role,
+                items, _begin_keys(ui, key, items, x + PAD, top, cw, role,
                                    frozen, scrolled(ui, key) if scrolls else 0.0,
-                                   sub_st["keep"]))
+                                   sub_st["keep"], search is not None))
+            if search is not None and query(ui, key) and at is None \
+                    and item_rows(items):
+                # a query's rows are RANKED, so the top one is the answer:
+                # cmdk pre-selects it, and Enter on a search that has
+                # already picked out one row must take it
+                _kb(ui, key)["sel"] = 0
+                at = highlighted_item(items, 0)
+            if search is not None:
+                _search_keys(ui, key)
 
         off = 0.0
+        view = h - 2 * PAD - head
         if scrolls:
-            off = _scroll(ui, key, items, at, h - 2 * PAD, ch)
-            dl.push_clip_rect(imgui.ImVec2(x, y + PAD), imgui.ImVec2(x + w, y + h - PAD), True)
+            off = _scroll(ui, key, items, at, view, ch)
+            dl.push_clip_rect(imgui.ImVec2(x, top), imgui.ImVec2(x + w, y + h - PAD), True)
         chosen, rects, over = _row_loop(
-            ui, key, items, x + PAD, y + PAD - off, cw, a, at=at,
+            ui, key, items, x + PAD, top - off, cw, a, at=at,
             row_id=row_id, keyboard=keyboard,
-            window=(y + PAD, y + h - PAD) if scrolls else None)
+            window=(top, y + h - PAD) if scrolls else None)
         if chosen is not None:
             imgui.close_current_popup()
         if scrolls:
             dl.pop_clip_rect()
-            view = h - 2 * PAD
             tw = 4.0
             th = max(view * view / ch, 16.0)
-            ty = y + PAD + (view - th) * (off / max(ch - view, 1.0))
+            ty = top + (view - th) * (off / max(ch - view, 1.0))
             D.fill(dl, x + w - tw - 2.0, ty, tw, th, ui.col("border", a), tw / 2)
         # The submenus AFTER the rows, so their panels are drawn over this
         # one and a click on a row of this panel has already had its say.
@@ -1564,7 +1735,7 @@ def popup(ui, key: str, items, *, min_w: float = MIN_W, anchor=None,
         # AFTER the rows, so a click on one has already had its say: Enter
         # and Space on a highlighted row do what clicking it does.
         if keyboard and chosen is None and not frozen:
-            chosen = _end_keys(ui, key, items)
+            chosen = _end_keys(ui, key, items, search is not None)
         ui.dl = saved
         imgui.end_popup()
     else:
@@ -1579,6 +1750,10 @@ def _closed(ui, key: str) -> None:
     rect gone (`LAST_RECT`)."""
     LAST_RECT.pop(key, None)
     ui.anim.to(f"{key}:open", 0.0)
+    # and no query: a search menu opens empty, as Blender's does, and the
+    # host reads the field before the panel runs - so the clearing has to
+    # happen on a CLOSED frame, not on the open one
+    _sq(ui, key)["q"] = ""
     # a closed panel holds no open submenu: without this, the next open
     # of the same menu comes up with the last submenu already showing -
     # and its children's rects outlive the children
