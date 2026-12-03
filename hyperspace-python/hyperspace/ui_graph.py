@@ -1827,11 +1827,11 @@ def _deck_chip(panel, meta, st: dict, i: int) -> None:
 
 
 def _mixer_w(panel, meta) -> float:
-    """The room the crossfade line takes: both decks' words around the fader,
-    then the fade verb and its seconds."""
+    """The room the crossfade line takes: the fade verb, both decks' words around
+    the fader, the seconds, and the copy between the decks."""
     sp = imgui.get_style().item_spacing.x
-    return (ui.chip_w(*[meta.words(d) for d in meta.decks]) + XFADE_W + SECONDS_W
-            + ui.icon_chip_w(FADE_LABEL) + 3 * sp)
+    return (ui.icon_chip_w(FADE_LABEL) + ui.chip_w(*[meta.words(d) for d in meta.decks])
+            + XFADE_W + SECONDS_W + ui.icon_chip_w(COPY_LABEL) + 5 * sp)
 
 
 def _deck_row(panel, st: dict) -> None:
@@ -1839,11 +1839,12 @@ def _deck_row(panel, st: dict) -> None:
     (a patch from the library onto the deck off air, ui_browse), **new** (a blank
     patch on this deck), **save as** (this deck as a new patch, one press, and under
     its ▾ **save**, this deck over the patch it came from — ui_loadable) and
-    **playlist** (its controls in a popup, ui_playlist); then "copy on air to off air"
-    as an icon, and the crossfade said left to right — deck 1's words, the fader,
-    deck 2's words, the **fade** verb (an icon too) and its seconds. Each deck says whether it is
+    **playlist** (its controls in a popup, ui_playlist); then the crossfade, said
+    left to right — **fade**, deck 1's words, the fader, deck 2's words, the seconds
+    that fade runs over, and "copy on air to off air". Each deck says whether it is
     on air and is lit while it is the one the panel shows, and a click on the other
-    moves the panel there (`_deck_chip`). Nothing with
+    moves the panel there (`_deck_chip`); both verbs are icons (`ui.icon_chip`),
+    their words in their hovers. Nothing with
     no meta controller (a panel from a test). A click moves the panel at the page's end
     (`_arrive`): this frame's view and selection are of the deck it is on."""
     meta = getattr(panel, "meta", None)
@@ -1863,36 +1864,37 @@ def _deck_row(panel, st: dict) -> None:
     if getattr(panel, "playing", None) is not None:
         _wrap_for(ui.chip_w(ui_playlist.label(panel.playing)))
         ui_playlist.chip(panel, st)
-    # the deck's own verbs: an icon each, their words in the hover — neither is
-    # reached often enough to spend a row's width on
-    _wrap_for(ui.icon_chip_w(COPY_LABEL))
-    if ui.icon_chip(f"{COPY_LABEL}##graph.copy", "clipboard_paste"):
-        copy_on_air(panel)
-    if imgui.is_item_hovered():
-        ui.tooltip(COPY_TIP)
     if "output.xfade" not in panel.reg:  # (a test rig with no outputs hook: no fader)
         _wrap_for(ui.chip_w(*[meta.words(d) for d in meta.decks]))
         _deck_chip(panel, meta, st, 0)
         imgui.same_line()
         _deck_chip(panel, meta, st, 1)
         return
-    # the crossfade as one line that reads left to right: the deck the fader's
-    # left end brings up, the fader, the deck its right end brings up — so the
-    # handle runs from one deck's words towards the other's, and a click on
-    # either moves the panel there. Then the verb that runs it, and its seconds.
+    # the crossfade as one line that reads left to right: the verb that runs it,
+    # the deck the fader's left end brings up, the fader, the deck its right end
+    # brings up — so the handle runs from one deck's words towards the other's,
+    # and a click on either moves the panel there. Then the seconds the verb
+    # runs over, and the copy between the decks. Both verbs are icons: their
+    # words are in their hovers, and neither is reached often enough to spend a
+    # row's width on
     _wrap_for(_mixer_w(panel, meta))
+    if ui.icon_chip(f"{FADE_LABEL}##graph.fade", "arrow_left_right", meta.timed is not None):
+        meta.crossfade()
+    if imgui.is_item_hovered():
+        ui.tooltip(FADE_TIP)
+    imgui.same_line()
     _deck_chip(panel, meta, st, 0)
     imgui.same_line()
     panel._slider("output.xfade", XFADE_W)
     imgui.same_line()
     _deck_chip(panel, meta, st, 1)
     imgui.same_line()
-    if ui.icon_chip(f"{FADE_LABEL}##graph.fade", "arrow_left_right", meta.timed is not None):
-        meta.crossfade()
-    if imgui.is_item_hovered():
-        ui.tooltip(FADE_TIP)
-    imgui.same_line()
     panel._slider("output.xfade_s", SECONDS_W)
+    imgui.same_line()
+    if ui.icon_chip(f"{COPY_LABEL}##graph.copy", "clipboard_paste"):
+        copy_on_air(panel)
+    if imgui.is_item_hovered():
+        ui.tooltip(COPY_TIP)
 
 
 def _arrive(panel, st: dict) -> None:
