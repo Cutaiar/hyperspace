@@ -331,3 +331,83 @@ OVER_CASES = {
 @pytest.mark.parametrize("case", sorted(OVER_CASES))
 def test_save_as_by_name_and_to_a_location(tmp_path, monkeypatch, case):
     OVER_CASES[case](tmp_path, monkeypatch)
+
+
+# ---- ⌘O ----
+
+
+def _chord_opens(tmp_path, monkeypatch):
+    """⌘O (or Ctrl+O) asks what the chip asks: the dialog on the patch's folder,
+    and its pick loads off air."""
+    from imgui_bundle import portable_file_dialogs as pfd
+
+    from hyperspace import ui_browse
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        lib.loaded_patch.save_as(f"{FOLDER}/moo")
+        lib.loaded_patch.save_as(f"{FOLDER}/other")
+        asked = []
+
+        class Dialog:
+            def __init__(self, title, default_path, filters):
+                asked.append(default_path)
+
+            def ready(self):
+                return bool(asked)
+
+            def result(self):
+                return [str(lib.home / "loadable" / FOLDER / "moo.json")]
+
+        monkeypatch.setattr(pfd, "open_file", Dialog)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+
+        d.run(d.key(imgui.Key.o, d.ctrl), d.wait(2))
+
+        assert asked == [str(lib.home / "loadable" / FOLDER)]
+        assert lib.current(LOADABLE) == f"{FOLDER}/moo"
+        assert not ui_browse.is_open(r.panel)
+
+
+def _bare_o_is_the_player_screen(tmp_path, monkeypatch):
+    """Bare O belongs to the player screen, so it opens no dialog."""
+    from imgui_bundle import portable_file_dialogs as pfd
+
+    from hyperspace import ui_browse
+    with build_rig(tmp_path) as r:
+        asked = []
+
+        class Dialog:
+            def __init__(self, title, default_path, filters):
+                asked.append(default_path)
+
+            def ready(self):
+                return False
+
+        monkeypatch.setattr(pfd, "open_file", Dialog)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2), d.key(imgui.Key.o), d.wait(2))
+        assert asked == [] and not ui_browse.is_open(r.panel)
+
+
+def _a_row_on_the_chord_wins(tmp_path, monkeypatch):
+    """A row the owner learned onto ⌘O is the owner's: the panel stands down."""
+    from hyperspace import ui_browse
+    with build_rig(tmp_path) as r:
+        rows = (NS(key_name="O", modifiers=frozenset({"SUPER"})),)
+        r.panel.router = NS(table=NS(of=lambda scheme: rows))
+        assert ui_browse._row_on_key(r.panel)
+        r.panel.router = NS(table=NS(of=lambda scheme: ()))
+        assert not ui_browse._row_on_key(r.panel)
+
+
+KEY_CASES = {
+    "the chord opens the dialog and a pick loads": _chord_opens,
+    "bare O opens no dialog": _bare_o_is_the_player_screen,
+    "a learned row on the chord takes it": _a_row_on_the_chord_wins,
+}
+
+
+@pytest.mark.parametrize("case", sorted(KEY_CASES))
+def test_the_load_chord_opens_the_file_picker(tmp_path, monkeypatch, case):
+    KEY_CASES[case](tmp_path, monkeypatch)

@@ -25,6 +25,9 @@ name that is free is `Install.save_named`'s new patch; a file already there is
 the one the dialog asked to replace, so the deck is written over that patch and
 its old text goes to the trash (`Library.save_as`).
 
+⌘O (or Ctrl+O, as undo is on both) opens the load dialog from anywhere in
+the panel — the same ask as the chip, which stays the verb you can see.
+
 `draw` runs every frame from `Panel._draw`: the dialog answers on a later
 frame, and its answer must be taken whatever GRAPH shows.
 """
@@ -41,8 +44,9 @@ TITLE = "Load a patch off air"
 LABEL = "load…"
 SAVE_TITLE = "Save the deck as a new patch"
 FILTER = ["Patches", "*.json"]
+KEY = "O"                  # ⌘O / Ctrl+O, from anywhere in the panel (`key_pressed`)
 TIP = ("Pick a patch from the library's folders: it loads on the deck off air, and the "
-       "fade takes it on air. Files are listed by file name")
+       "fade takes it on air. Files are listed by file name (⌘O or Ctrl+O)")
 
 
 def _state(panel) -> dict:
@@ -122,8 +126,34 @@ def open_save(panel) -> None:
         lib.say(warning=f"save: no file dialog ({e})")
 
 
+def _row_on_key(panel) -> bool:
+    """Does the live table have a row on ⌘O or Ctrl+O? Asked only when one is
+    pressed: a row the owner learns onto the chord is the owner's, and the
+    panel stands down for it, as GRAPH's keys do."""
+    table = getattr(getattr(panel, "router", None), "table", None)
+    rows = table.of("key") if table is not None else ()
+    return any(b.key_name == KEY and b.modifiers & {"SUPER", "CONTROL"} for b in rows)
+
+
+def key_pressed(panel) -> bool:
+    """⌘O or Ctrl+O pressed this frame, and nothing else wants it: no text
+    field being typed in, no control active, no popup open, no other
+    modifier held, and no row of the live table on the chord. Bare O is the
+    player screen's (`ui_players`), so the modifier is what parts them."""
+    io = imgui.get_io()
+    return (imgui.is_key_pressed(imgui.Key.o, False)
+            and (io.key_super or io.key_ctrl)
+            and not (io.key_alt or io.key_shift)
+            and not io.want_text_input
+            and not imgui.is_any_item_active()
+            and not imgui.is_popup_open("", imgui.PopupFlags_.any_popup_id)
+            and not _row_on_key(panel))
+
+
 def draw(panel) -> None:
-    """Each frame: take the dialog's answer once it has one."""
+    """Each frame: open on ⌘O, and take the dialog's answer once it has one."""
+    if key_pressed(panel):
+        open_patches(panel)
     st = _state(panel)
     native = st["native"]
     if native is not None and native.ready():
@@ -220,7 +250,8 @@ def save_at(panel, path: Path) -> str | None:
 
 def chip(panel) -> bool:
     """The **load…** chip on GRAPH's deck row; True when pressed (the dialog
-    is then open). Lit while the dialog is up."""
+    is then open). Lit while the dialog is up. ⌘O asks the same, from
+    anywhere in the panel (`key_pressed`)."""
     from . import ui
 
     hit = ui.lit_chip(f"{LABEL}##graph.load", is_loading(panel))
