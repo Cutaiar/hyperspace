@@ -265,6 +265,35 @@ def _location_replaces(tmp_path, monkeypatch):
         assert any(item.name == "moo" for item in lib.trash())
 
 
+def _location_replaces_the_file_picked(tmp_path, monkeypatch):
+    """The file the dialog asked to replace is the one written, and it keeps the
+    name it was listed by: a stem is no name (`Library.path_of` answers a name
+    inside a file before a file stem), so the pick is mapped by `Library.name_at`
+    and every pad and startup entry naming it still loads it."""
+    from hyperspace import ui_browse
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        base = lib.home / "loadable"
+        # one patch named "last-one" in a file of another stem…
+        lib.poll(1e9)
+        lib.loaded_patch.save_as("last-one")
+        (base / "last-one.json").rename(base / "other.json")
+        lib.poll(2e9)
+        # …and another whose own stem is "last-one"
+        lib.loaded_patch.save_as("Last One")
+        picked, bystander = base / "last-one.json", base / "other.json"
+        assert picked.exists() and lib.name_at(picked) == "Last One"
+        assert lib.name_at(bystander) == "last-one"
+        safe = bystander.read_text()
+
+        r.reg["view.bright"].set(0.37)
+        assert ui_browse.save_at(r.panel, picked) == "Last One"
+
+        assert bystander.read_text() == safe        # not the file the dialog asked about
+        assert lib.name_at(picked) == "Last One"    # its name, so a pad still finds it
+        assert any(item.name == "Last One" for item in lib.trash())
+
+
 OVER_CASES = {
     "the more arrow offers two ways to save": _more_arrow,
     "a typed name lands in the loaded folder": _typed_name,
@@ -272,6 +301,7 @@ OVER_CASES = {
     "a location is named from the folder and file picked": _location_names,
     "a location outside the library writes nothing": _location_refused,
     "a location already there replaces that patch": _location_replaces,
+    "a replace writes the file picked, by its own name": _location_replaces_the_file_picked,
 }
 
 

@@ -188,7 +188,14 @@ def save_at(panel, path: Path) -> str | None:
     where the name is free (`Install.save_named`), and over that patch where a
     file is already there — the dialog asked to replace it, and its old text
     goes to the trash (`Library.save_as`). The name, or None with why on the
-    warning line."""
+    warning line.
+
+    A file already there is mapped back to the name it is **listed** by
+    (`Library.name_at`), as a pick to load is, never to its file stem: a stem
+    is no name, and `Library.path_of` answers a name inside a file before a
+    file stem, so the stem could name another patch — the one written then
+    would not be the file the dialog asked about, and this one's name would
+    change under every pad and startup entry holding it."""
     from . import ui_loadable
 
     lib = panel.library
@@ -200,10 +207,15 @@ def save_at(panel, path: Path) -> str | None:
         return None
     if not Path(path).exists():
         return ui_loadable.save_named(panel, name)
-    if ui_loadable._said(panel, lib.save_as, LOADABLE, name) is None:
+    over = lib.name_at(path)
+    if over is None:
+        lib.say(warning=f"{Path(path).name}: not saved — that file is not a patch in "
+                        "this library, so nothing of it is written over")
+        return None
+    if ui_loadable._said(panel, lib.save_as, LOADABLE, over) is None:
         return None
     ui_loadable.invalidate(panel, LOADABLE)
-    return lib.current(LOADABLE)
+    return over
 
 
 def chip(panel) -> bool:
