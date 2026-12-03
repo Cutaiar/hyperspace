@@ -4,6 +4,7 @@ head's two menus."""
 
 from __future__ import annotations
 
+import dataclasses
 from types import SimpleNamespace
 
 import pytest
@@ -18,6 +19,25 @@ from hyperspace import devices, gamepad, graphview, ui, ui_graph, ui_pad
 @pytest.fixture()
 def rig(shell_rig):  # noqa: F811
     return shell_rig
+
+
+def test_sketches_another_sketch_class_made_are_dropped_not_read():
+    # the canvas keeps a node's size and pin places on the panel, which outlives a
+    # reload of ui_graph; a sketch from before one has the fields that Sketch had then
+    st = {"sketches": {"render:acid": ui_graph.Sketch(key=())}}
+    ui_graph.own_sketches(st)
+    assert "render:acid" in st["sketches"]      # this module's own: kept
+    ui_graph.own_sketches(st)
+    assert "render:acid" in st["sketches"]      # and kept again, frame after frame
+
+    @dataclasses.dataclass
+    class Sketch:                               # what a reload leaves behind: no `head`
+        key: tuple
+
+    st["sketches"]["render:acid"] = Sketch(key=())
+    st["sketch_kind"] = Sketch
+    ui_graph.own_sketches(st)
+    assert st["sketches"] == {}
 
 
 def test_the_pad_nodes_details_draw_the_pad(rig, monkeypatch):

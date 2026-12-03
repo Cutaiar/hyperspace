@@ -3023,10 +3023,23 @@ def is_far(was: bool, zoom: float, text: float, held: bool = False) -> bool:
     return text / max(zoom, 1e-3) < (NEAR_PX if was else FAR_PX)
 
 
+def own_sketches(st: dict) -> None:
+    """Throw away the kept sketches when another `Sketch` made them — this
+    module reloaded under them (`hotreload`), while the state they sit in
+    lives on the panel and does not. A dataclass's fields are the ones its
+    own class had, so a sketch from before the reload answers to the shape
+    this module had then, and is not one to read."""
+    kind = st.get("sketch_kind")
+    st["sketch_kind"] = Sketch
+    if kind is not None and kind is not Sketch:
+        st["sketches"] = {}
+
+
 def _set_detail(st: dict, view: graphview.View) -> None:
     st["far"] = is_far(st.get("far", False), st["zoom"], imgui.get_font_size(),
                        imgui.is_mouse_down(0))
     st["fold_key"] = frozenset(st["folds"])
+    own_sketches(st)
     if st.get("sketch_view") is not view or "wired" not in st:     # its nodes and ports are other objects
         st["sketch_view"], st["sketches"] = view, {}
         # a pin a cable ends on: `VPort.patched` is the row's, any of its pins
