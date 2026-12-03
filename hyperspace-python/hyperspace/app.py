@@ -96,6 +96,7 @@ from . import (
     tempo,
     totem,
     ui_browse,
+    ui_kit,
     ui_media,
 )
 from . import field as field_mod
@@ -2718,7 +2719,10 @@ def main(argv: list[str] | None = None) -> None:
             imgui.set_current_context(ui_ctx)
             impl.process_inputs()
             imgui.new_frame()
-            keys.typing = io.want_capture_keyboard
+            # a menu's search field takes characters with no ImGui text item
+            # active, so `want_capture_keyboard` does not cover it and Q
+            # typed into the field would quit (`ui_kit.typing_in_menu`)
+            keys.typing = io.want_capture_keyboard or ui_kit.typing_in_menu(panel)
             # the one frame clock: keys' hold timing, the tempo clock and the
             # LFOs all read this `now` (the file watchers keep their own)
             now = time.perf_counter()

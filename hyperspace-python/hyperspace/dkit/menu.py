@@ -436,6 +436,22 @@ def set_query(ui, key: str, text: str) -> None:
         _kb(ui, key)["sel"] = 0
 
 
+FIELD_FRAME = "menuq_frame"      # the frame a search field was last drawn on
+
+
+def searching(ui) -> bool:
+    """Was a menu's search field drawn this frame or the one before it?
+
+    A host that polls its own hotkeys off the window asks this. The field
+    takes characters with no text item active, so `io.want_capture_keyboard`
+    says nothing about it, and a letter typed into the field would fire the
+    host's hotkey for that letter as well (Hyperspace: Q quits). The answer
+    covers the LAST frame too, because a host that reads it before it draws
+    is reading what the previous frame left.
+    """
+    return ui.anim.store.get(FIELD_FRAME, -10) >= imgui.get_frame_count() - 1
+
+
 def _search_keys(ui, key: str) -> None:
     """The field's own keys: characters in, Backspace out, and ⌘ / ⌥ / Ctrl
     with Backspace clears the lot.
@@ -501,6 +517,7 @@ def _search_field(ui, dl, key: str, x: float, y: float, w: float,
     field is DRAWN and the keys are read straight off the queue
     (`_search_keys`), which is what a modal roving-focus layer does.
     """
+    ui.anim.store[FIELD_FRAME] = imgui.get_frame_count()    # `searching`
     q = query(ui, key)
     ink = ui.col("popover-foreground", a)
     muted = ui.col("muted-foreground", a)
@@ -1713,7 +1730,12 @@ def popup(ui, key: str, items, *, min_w: float = MIN_W, anchor=None,
         view = h - 2 * PAD - head
         if scrolls:
             off = _scroll(ui, key, items, at, view, ch)
-            dl.push_clip_rect(imgui.ImVec2(x, top), imgui.ImVec2(x + w, y + h - PAD), True)
+            # ImGui's clip rect, not the draw list's: it clips the rows'
+            # HIT tests as well as their ink. A row scrolled half under the
+            # search field is drawn cut off either way, but with the draw
+            # list's clip alone its button still covers the whole row, so a
+            # click on the FIELD would take the row hidden behind it.
+            imgui.push_clip_rect(imgui.ImVec2(x, top), imgui.ImVec2(x + w, y + h - PAD), True)
         chosen, rects, over = _row_loop(
             ui, key, items, x + PAD, top - off, cw, a, at=at,
             row_id=row_id, keyboard=keyboard,
@@ -1721,7 +1743,7 @@ def popup(ui, key: str, items, *, min_w: float = MIN_W, anchor=None,
         if chosen is not None:
             imgui.close_current_popup()
         if scrolls:
-            dl.pop_clip_rect()
+            imgui.pop_clip_rect()
             tw = 4.0
             th = max(view * view / ch, 16.0)
             ty = top + (view - th) * (off / max(ch - view, 1.0))

@@ -96,12 +96,16 @@ def menu_rig(tmp_path, monkeypatch):
         r.panel.desk = False
         imgui.get_io().display_size = imgui.ImVec2(800, 600)
 
+        extra: list[str] = []           # rows a test adds, to make it scroll
+
         def build(m: ui_menu.Menu) -> None:
             m.search("search rows")
             with m.sub("modifier"):
                 for kind in ("smooth", "combine"):
                     m.item(kind, lambda kind=kind: ran.append(kind), id=f"t.{kind}")
             m.item("switch", lambda: ran.append("switch"), id="t.switch")
+            for name in extra:
+                m.item(name, lambda name=name: ran.append(name), id=f"t.{name}")
         opened: list[bool] = []
 
         def step() -> None:
@@ -117,7 +121,7 @@ def menu_rig(tmp_path, monkeypatch):
         d = Driver(step=step)
         d.record(monkeypatch.setattr)
         d.run(d.wait(3))
-        yield r, d, ran, opened
+        yield r, d, ran, opened, extra
 
 
 def _rows(d: Driver) -> list[str]:
@@ -134,7 +138,7 @@ def _query(panel) -> str:
 
 
 def test_typing_filters_the_rows_and_enter_takes_the_top_match(menu_rig):
-    r, d, ran, _opened = menu_rig
+    r, d, ran, _opened, _extra = menu_rig
     assert _rows(d) == ["t.switch"]                 # a sub's rows are not drawn
     d.run(d.type("comb"), d.wait(2))
     assert _query(r.panel) == "comb"
@@ -148,7 +152,7 @@ def test_typing_filters_the_rows_and_enter_takes_the_top_match(menu_rig):
 
 
 def test_backspace_takes_a_character_and_space_is_one(menu_rig):
-    r, d, ran, _opened = menu_rig
+    r, d, ran, _opened, _extra = menu_rig
     d.run(d.type("swx"), d.wait(2))
     assert _query(r.panel) == "swx"                 # no row matches it
     d.run(d.key(imgui.Key.backspace), d.wait(2))
@@ -162,7 +166,7 @@ def test_backspace_takes_a_character_and_space_is_one(menu_rig):
 
 
 def test_the_key_that_opens_the_menu_is_not_typed_into_it(menu_rig):
-    r, d, _ran, opened = menu_rig
+    r, d, _ran, opened, _extra = menu_rig
     d.run(d.key(imgui.Key.escape), d.wait(3))
     opened.clear()                              # the host opens it again next frame
     # a character in the queue on the frame the panel appears is the key
@@ -171,3 +175,28 @@ def test_the_key_that_opens_the_menu_is_not_typed_into_it(menu_rig):
     assert _query(r.panel) == ""
     d.run(d.type("s"), d.wait(2))               # the next one is the field's
     assert _query(r.panel) == "s"
+
+
+def test_a_live_field_holds_the_hosts_own_keys_off(menu_rig):
+    r, d, _ran, _opened, _extra = menu_rig
+    # the field takes characters with no imgui text item active, so the
+    # loop's polled keys (Q quits) have nothing else to ask
+    assert not imgui.get_io().want_text_input
+    assert ui_kit.typing_in_menu(r.panel) is True
+    d.run(d.key(imgui.Key.escape), d.wait(4))
+    assert ui_kit.typing_in_menu(r.panel) is False
+
+
+def test_a_row_scrolled_under_the_field_takes_no_click(menu_rig):
+    r, d, ran, _opened, extra = menu_rig
+    extra.extend(f"zoom{i}" for i in range(20))     # more rows than the cap
+    d.run(d.type("zoom"), d.wait(3))
+    assert len(_rows(d)) > M.SEARCH_ROWS - 1
+    ui = r.panel.__dict__[ui_kit.STATE]["ui"]
+    # scrolled half a row: the top row is cut by the field above it
+    ui.anim.store.setdefault("menu_scroll", {})["t.menu"] = M.ITEM_H / 2
+    d.run(d.wait(2))
+    x, y, w, _h = M.LAST_RECT["t.menu"]
+    top = y + M.PAD + M.head_h("search rows")
+    d.run(d.click((x + w * 0.5, top - M.ITEM_H / 4)), d.wait(3))
+    assert ran == []                                # the field was clicked, not the row

@@ -8,7 +8,9 @@ import pytest
 from support.ui_shell import frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
-from hyperspace import graphview, ui_graph, ui_menu, ui_routing
+from hyperspace import graphview, ui_graph, ui_kit, ui_menu, ui_routing
+from hyperspace import ui_effect_picker as fxpick
+from hyperspace.dkit import menu as M
 from hyperspace.params import Kind
 
 
@@ -131,3 +133,40 @@ def test_the_sprout_menu_is_the_picker_headed_by_the_pin(rig):
         name=ui_graph._name(st["view"], "out:lane:0"))
     assert m.hint == ui_graph.ADD_SEARCH            # it searches, as the picker does
     assert m.row("modifier", "smooth") is not None
+
+
+def test_the_wait_stands_still_while_the_pick_has_a_dialog_of_its_own(rig):
+    # **effects…** adds nothing itself: it opens the tile dialog, and the
+    # node arrives when a tile is picked, which is as long as the person
+    # takes. The wire waits for it rather than running out meanwhile.
+    panel = rig.panel
+    frame(panel, "graph")
+    st = _arm(panel, "rout:hands")
+    fxpick.open_picker(st, "add")
+    for _ in range(ui_graph.SPROUT_WAIT * 3):
+        frame(panel, "graph")
+    assert st["sprout_wire"] is not None
+    # the dialog closed with nothing picked: the wait runs out as it does
+    # after any other row that added nothing
+    st.pop(fxpick.KEY, None)
+    for _ in range(ui_graph.SPROUT_WAIT):
+        frame(panel, "graph")
+    assert st["sprout_wire"] is None
+
+
+def test_a_port_search_does_not_carry_over_to_the_next_drop(rig, monkeypatch):
+    # every drop reuses the one popup key, and `land` drops the picker the
+    # moment a port is picked. A closed frame is what clears the field
+    # (the kit's `_closed`), so the canvas submits one whether or not a
+    # picker is still held — otherwise the query typed into it would
+    # filter the NEXT drop's ports.
+    monkeypatch.delenv(ui_kit.ENV, raising=False)
+    panel = rig.panel
+    frame(panel, "graph")
+    assert ui_kit.ready()
+    kit = panel.__dict__[ui_kit.STATE]["ui"]
+    st = ui_graph._state(panel)
+    assert st["land"] is None                   # no picker held: the state a pick leaves
+    M.set_query(kit, ui_graph.LAND, "in 2")
+    frame(panel, "graph")
+    assert M.query(kit, ui_graph.LAND) == ""

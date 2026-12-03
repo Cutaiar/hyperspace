@@ -4567,7 +4567,7 @@ def new_link() -> tuple[int, int] | None:
     return None
 
 
-def new_node() -> str | None:
+def new_node() -> int | None:
     """The widget id of the pin a cable is being dragged from into EMPTY
     canvas this frame, or None (the editor's `QueryNewNode`: the drag has
     no other pin under it)."""
@@ -6375,7 +6375,7 @@ def _land_menu(panel, st: dict, view: graphview.View, m: ui_menu.Menu) -> None:
 # ---- a drag let go in empty canvas: add a node there, wired ----
 
 
-def sprout_pin(view: graphview.View, st: dict, wid: str) -> str:
+def sprout_pin(view: graphview.View, st: dict, wid: int) -> str:
     """The pin a drag into empty canvas comes from, as a drag reads it: a
     one-output node's out stub is its output pin (`graphview.stub_pin`), a
     folded group's boundary pin its member's (`real_pin`). "" where the
@@ -6386,7 +6386,7 @@ def sprout_pin(view: graphview.View, st: dict, wid: str) -> str:
     return graphview.real_pin(view, graphview.stub_pin(view, pin))
 
 
-def _sprout_drag(panel, st: dict, view: graphview.View, wid: str) -> None:
+def _sprout_drag(panel, st: dict, view: graphview.View, wid: int) -> None:
     """A cable dragged into empty canvas: held, it says that letting go
     adds a node wired to this pin; let go, the add menu opens there
     (`st["sprout"]`, drawn by `_menus`) and what is picked is made and
@@ -6420,6 +6420,18 @@ def _sprout_menu(panel, st: dict, view: graphview.View, m: ui_menu.Menu) -> None
     picker(panel, view, held["at"], m)
 
 
+def _still_picking(panel, st: dict) -> bool:
+    """Is the row that was picked still being answered? Some rows of the
+    picker add nothing themselves: **effects…** opens the tile dialog, and
+    a starter whose routes are taken opens ROUTING's Replace / Keep. The
+    node arrives when that is answered, which is as long as the person
+    takes — so the wait for it does not run down while one is up."""
+    if fxpick.state(st) is not None:
+        return True
+    asked = ui_routing._state(panel)
+    return asked.get("prompt") is not None or asked.get("pair") is not None
+
+
 def _sprout_settle(panel, st: dict, view: graphview.View) -> None:
     """Wire what the sprout menu added back to the pin the cable came from.
 
@@ -6441,6 +6453,8 @@ def _sprout_settle(panel, st: dict, view: graphview.View) -> None:
         return
     fresh = [n.id for n in view.nodes if n.id not in held["before"]]
     if not fresh:
+        if _still_picking(panel, st):
+            return                          # the pick has a dialog of its own
         held["left"] -= 1
         if held["left"] <= 0:
             st["sprout_wire"] = None
@@ -6683,16 +6697,23 @@ def _menus(panel, st: dict, view: graphview.View) -> None:
     _popup(panel, MENU, lambda m: menu(panel, st, view, m),
            st.get("menu_screen"))
     held = st["land"]                       # a drag let go on a stub
-    if held is not None:
-        if held.pop("open", False):
-            held["screen"] = (scr.x, scr.y)
-            imgui.open_popup(LAND)
-        if imgui.is_popup_open(LAND):
-            _popup(panel, LAND, lambda m: _land_menu(panel, st, view, m),
-                   held.get("screen"))
-        else:
-            _popup(panel, LAND, lambda m: None, held.get("screen"))
-            st["land"] = None               # closed without a pick
+    if held is not None and held.pop("open", False):
+        held["screen"] = (scr.x, scr.y)
+        imgui.open_popup(LAND)
+    if imgui.is_popup_open(LAND):
+        # the rows only while the picker is held: a pick drops it
+        # (`land`) and the panel can still be open the frame after
+        _popup(panel, LAND,
+               lambda m: _land_menu(panel, st, view, m) if st["land"] else None,
+               (held or {}).get("screen"))
+    else:
+        # the CLOSED frame is submitted whether or not the picker is still
+        # held: `land` drops it the moment a port is picked, and a closed
+        # frame is what resets the panel — its open animation, its rect and
+        # the query typed into its search field, which would otherwise
+        # filter the next drop's ports
+        _popup(panel, LAND, lambda m: None, (held or {}).get("screen"))
+        st["land"] = None                   # closed without a pick
     held = st["sprout"]                     # a drag let go in empty canvas
     if held is not None:
         if held.pop("open", False):

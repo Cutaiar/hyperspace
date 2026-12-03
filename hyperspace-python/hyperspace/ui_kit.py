@@ -136,6 +136,22 @@ def tables() -> dict:
 _SHARED: dict = globals().get("_SHARED", {})   # `begin(None)`'s state: kept across a reload
 
 
+def typing_in_menu(panel=None) -> bool:
+    """Is a menu's search field live (`dkit.menu.searching`)?
+
+    The loop's polled keys ask before they fire: the field reads characters
+    with no ImGui text item active, so `io.want_capture_keyboard` is False
+    while it is being typed into and a letter would otherwise reach the
+    window's own keys (Q quits). False with no kit, which draws no field,
+    and before the first section has drawn.
+    """
+    if not ready():
+        return False
+    holder = _SHARED if panel is None else panel.__dict__
+    st = holder.get(STATE)
+    return st is not None and mod("menu").searching(st["ui"])
+
+
 def begin(panel=None):
     """The kit's `Ui` for what the current window draws next: kept on the
     panel (`STATE`) with its clock and theme, its draw list this window's.
