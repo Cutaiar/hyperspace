@@ -170,6 +170,16 @@ def drag_to(rig, probe, nid, centre_to, cmd=False, steps=12):
     io.add_mouse_button_event(0, True)
     frame(rig.panel)
     pressed = probe.get("press")
+    if pressed is None:
+        from imgui_bundle import imgui_node_editor as ed
+        st = ui_graph._state(rig.panel)
+        hp, hn = ed.get_hovered_pin().id(), ed.get_hovered_node().id()
+        raise AssertionError(
+            f"the press on {nid}'s title landed on nothing the canvas drags: "
+            f"box={(px, py)}+{(sx, sy)} grab={grab} zoom={probe.get('zoom')} k={k} "
+            f"hovered pin={hp}/{st['names'].get(hp)} node={hn}/{st['names'].get(hn)} "
+            f"hot={st.get('pin_hot')} seen={st.get('seen_rect')} "
+            f"display={tuple(imgui.get_io().display_size)} pins={sorted(st['pin_xy'])}")
     for i in range(1, steps + 1):
         u = i / steps
         io.add_mouse_pos_event(s0[0] + dx * k * u, s0[1] + dy * k * u)
