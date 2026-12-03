@@ -1813,9 +1813,18 @@ def _wrap_for(width: float) -> None:
         imgui.new_line()
 
 
-def _deck_toggle_w(meta) -> float:
-    """The room the deck toggle takes: both decks' words as one joined group."""
-    return ui.chip_w(*[meta.words(d) for d in meta.decks])
+def _xfade_widths(panel, meta) -> tuple[float, float]:
+    """`(the crossfader's room, its track)` — the track wide enough for both decks'
+    words side by side, so the toggle drawn over it comes to the track's own width
+    and its seam falls on the fader's middle. The readout beside the track is the
+    same whatever the room, so widening the room widens the track by as much."""
+    cell = XFADE_W
+    track = ui.slider_track_w(panel, "output.xfade", cell)
+    want = 2 * max(ui.chip_w(meta.words(d)) for d in meta.decks)
+    if want > track:
+        cell += want - track
+        track = ui.slider_track_w(panel, "output.xfade", cell)
+    return cell, track
 
 
 def _deck_row(panel, st: dict) -> None:
@@ -1823,10 +1832,12 @@ def _deck_row(panel, st: dict) -> None:
     (a patch from the library onto the deck off air, ui_browse), **new** (a blank
     patch on this deck), **save as** (this deck as a new patch, one press, and under
     its ▾ **save**, this deck over the patch it came from — ui_loadable) and
-    **playlist** (its controls in a popup, ui_playlist); then the decks themselves —
-    both `Deck`s as a toggle, the panel's own lit and each saying whether it is on
-    air, a click on the other for it — and the two verbs that move a look between
-    them, "copy on air to off air" and the crossfade, by hand and timed. Nothing with
+    **playlist** (its controls in a popup, ui_playlist); then the two verbs that move
+    a look between the decks, "copy on air to off air" and the fade with its seconds.
+    Under them, on a line of its own, the crossfader, and over it both `Deck`s as a
+    toggle at the fader's own width (`_xfade_widths`): the panel's own lit, each
+    saying whether it is on air, a click on the other for it, and each sitting over
+    the end of the fader that brings it up. Nothing with
     no meta controller (a panel from a test). A click moves the panel at the page's end
     (`_arrive`): this frame's view and selection are of the deck it is on."""
     meta = getattr(panel, "meta", None)
@@ -1846,33 +1857,35 @@ def _deck_row(panel, st: dict) -> None:
     if getattr(panel, "playing", None) is not None:
         _wrap_for(ui.chip_w(ui_playlist.label(panel.playing)))
         ui_playlist.chip(panel, st)
-    # the deck's own controls from here: which deck the panel shows is one of two,
-    # so it is a toggle — both side by side, each saying whether it is on air,
-    # the panel's own lit — and the verbs that move looks between them follow it
-    _wrap_for(_deck_toggle_w(meta))
-    hit = ui.chip_group([f"{meta.words(d)}##graph.deck.{i}" for i, d in enumerate(meta.decks)],
-                        [d is meta.panel for d in meta.decks], [DECK_TIP] * len(meta.decks))
-    if hit is not None and meta.decks[hit] is not meta.panel:
-        st["panel_to"] = meta.decks[hit]
+    # the deck's own verbs from here
     _wrap_for(ui.chip_w(COPY_LABEL))
     if ui.chip(f"{COPY_LABEL}##graph.copy"):
         copy_on_air(panel)
     if imgui.is_item_hovered():
         ui.tooltip(COPY_TIP)
-    reg = panel.reg
-    if "output.xfade" not in reg:           # (a test rig with no outputs hook)
-        return
-    # the crossfade: its verb and seconds beside the other verbs, so the hand
-    # stays at this end of the row, then the fader itself
-    _wrap_for(ui.chip_w("fade") + SECONDS_W + XFADE_W)
-    if ui.lit_chip("fade##graph.fade", meta.timed is not None):
-        meta.crossfade()
-    if imgui.is_item_hovered():
-        ui.tooltip(FADE_TIP)
-    imgui.same_line()
-    panel._slider("output.xfade_s", SECONDS_W)
-    imgui.same_line()
-    panel._slider("output.xfade", XFADE_W)
+    fader = "output.xfade" in panel.reg     # (a test rig with no outputs hook has none)
+    if fader:
+        # the crossfade: its verb and seconds beside the other verbs, so the hand
+        # stays at this end of the row
+        _wrap_for(ui.chip_w("fade") + SECONDS_W)
+        if ui.lit_chip("fade##graph.fade", meta.timed is not None):
+            meta.crossfade()
+        if imgui.is_item_hovered():
+            ui.tooltip(FADE_TIP)
+        imgui.same_line()
+        panel._slider("output.xfade_s", SECONDS_W)
+    # then, on a line of its own, which deck the panel shows: one of two, so it is
+    # a toggle, and with a fader under it the two come to the fader's own width —
+    # each over the end that brings it up, so left to right reads deck to deck.
+    # Each says whether it is on air; the panel's own is lit.
+    cell, track = _xfade_widths(panel, meta) if fader else (0.0, 0.0)
+    hit = ui.chip_group([f"{meta.words(d)}##graph.deck.{i}" for i, d in enumerate(meta.decks)],
+                        [d is meta.panel for d in meta.decks], [DECK_TIP] * len(meta.decks),
+                        size=imgui.ImVec2(track / 2, 0) if track else None)
+    if hit is not None and meta.decks[hit] is not meta.panel:
+        st["panel_to"] = meta.decks[hit]
+    if fader:
+        panel._slider("output.xfade", cell)
 
 
 def _arrive(panel, st: dict) -> None:

@@ -412,12 +412,13 @@ def checkbox(label: str, value: bool) -> tuple[bool, bool]:
     return imgui.checkbox(label, value)
 
 
-def chip_group(labels, lit=None, tips=None) -> int | None:
+def chip_group(labels, lit=None, tips=None, size=None) -> int | None:
     """Chips side by side as ONE group, each `lit` (a list; None: none lit)
     solid red while on, `tips` (a list; None for none) their hovers; on the
     kit joined — one border between members, the outer corners rounded
-    (`comp_button.button_group`) — and as plain chips without it. The index
-    clicked, or None."""
+    (`comp_button.button_group`) — and as plain chips without it. `size` is
+    every member's, for a group that must come to a width of its own (the deck
+    toggle over the crossfader). The index clicked, or None."""
     lit = lit or [None] * len(labels)
     hit = None
     joins = None
@@ -429,17 +430,26 @@ def chip_group(labels, lit=None, tips=None) -> int | None:
             imgui.same_line(0, 0 if joins else -1)
         if joins:           # (through `chip`, so whatever wraps the panel's chips sees these)
             on = lit[i]
-            clicked = chip(label, lit=bool(on), color=DIM if on is False else None,
+            clicked = chip(label, size, lit=bool(on), color=DIM if on is False else None,
                            join=joins[i])
         elif (on := lit[i]) is not None:
-            clicked = lit_chip(label, on)
+            clicked = lit_chip(label, on, size=size)
         else:
-            clicked = chip(label)
+            clicked = chip(label, size)
         if tips and tips[i] and imgui.is_item_hovered():
             tooltip(tips[i])
         if clicked:
             hit = i
     return hit
+
+
+def slider_track_w(panel, pid: str, width: float) -> float:
+    """How much of a `Panel._slider` of `width` is its track: on the kit the
+    readout at the row's end takes the rest (`ui_fields.track_w`); the stock
+    slider's frame is all track. For lining a control up with the track."""
+    if ui_kit.ready():
+        return ui_fields.track_w(panel, pid, width)
+    return width
 
 
 def lit_chip(label: str, lit: bool, color: imgui.ImVec4 | None = None,

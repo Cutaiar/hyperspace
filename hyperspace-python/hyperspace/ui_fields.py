@@ -960,6 +960,28 @@ def _widest(panel, a, p, now: str) -> float:
     return max(w, ui._readout_width(now)) if p.modulated else w
 
 
+def _track_w(panel, a, p, value: str, w: float) -> float:
+    """How much of a cell `w` wide `inline_slider` gives the track: the readout
+    at the row's end takes the rest, unless that would leave no readable track
+    (`SLIDER_TRACK_MIN`), where the value box takes the whole of it — so a track
+    of `w` means there is no readout beside it."""
+    gap = _m("tokens").SPACE[2]
+    rw = _widest(panel, a, p, value)
+    return w - rw - gap if w - rw - gap >= SLIDER_TRACK_MIN else w
+
+
+def track_w(panel, pid: str, width: float) -> float:
+    """`_track_w` for a param by id, in the room `Panel._slider` would be given
+    (`width`, read as `inline_slider` reads it) — for lining a control up with the
+    track rather than with the whole cell."""
+    a = panel.reg[pid]
+    p = panel._real(a)
+    avail = imgui.get_content_region_avail().x
+    w = avail if width == -1 else (avail + width if width < 0 else width)
+    value = readout(a.label, panel._mod_text(p) if p.modulated else p.text())
+    return _track_w(panel, a, p, value, w)
+
+
 def inline_slider(panel, pid: str, width: float = -1) -> bool:
     """`Panel._slider` on the kit, in the room the stock one had (`width`:
     -1 the rest of the line, under 0 that much short of it): the kit's track,
@@ -975,11 +997,10 @@ def inline_slider(panel, pid: str, width: float = -1) -> bool:
     fh = imgui.get_frame_height()
     x, y, _, _ = ui_kit.block(fh)
     value = readout(a.label, panel._mod_text(p) if p.modulated else p.text())
-    rw = _widest(panel, a, p, value)
-    gap = _m("tokens").SPACE[2]
     col = ui.RED if p.modulated else ui.TEXT
-    beside = w - rw - gap >= SLIDER_TRACK_MIN
-    track = w - rw - gap if beside else w
+    gap = _m("tokens").SPACE[2]
+    track = _track_w(panel, a, p, value, w)
+    beside = track != w
     with _m("uictx").chrome(k):
         # the hit is the whole row, as the stock slider's frame was: the
         # track is centred in it, and a row of controls keeps one top. Too
