@@ -20,6 +20,13 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
+### private-multitouch
+
+- **Where:** `hyperspace/multitouch.py` (the whole module), read by `hyperspace/ui_graph.py:_scroll`, switched on by `[trackpad] multitouch` (`hyperspace/config.py`), started in `hyperspace/app.py:main`
+- **What it does now:** the GRAPH canvas can pan and zoom from one trackpad gesture, which it does by binding the private `MultitouchSupport.framework` through `ctypes` and reading every contact's position out of an undocumented per-contact record, 96 bytes on this Mac, at about 125 Hz. The public API cannot do it: macOS arbitrates a touch into a scroll or a magnify and never both, holds that lane until the fingers lift, and sends magnify events with no touches on them, so there is no centroid to pan by. Because the record is undocumented, every frame is checked before it is read — the frame number and timestamp the callback is handed must also be in the record's bytes and a position must be in [0, 1] — and the first frame that fails is the last one read for the rest of the run.
+- **The proper fix:** there may not be one. No public API reports simultaneous contacts on a trackpad; `NSEvent`'s touches are only on gesture events, and magnify events carry none. The fix would be Apple shipping a trackpad API that does not arbitrate, or the canvas going without simultaneous pan and zoom. Until then the only honest improvement is narrowing what is believed: the module already reads four fields of the record and ignores the rest.
+- **Cost while it stays:** a macOS update that moves a field in the record is a silent change in a private struct. What it looks like here is one line on stderr (`multitouch: a contact frame is not the layout this build knows`) and the trackpad behaving exactly as it does with the flag off — the two-finger scroll pans and the pinch zooms, one at a time — so a show does not stop, but the feature is gone until the offsets are measured again against a real trackpad. The flag is off by default, so nothing ships depending on it, and a machine that never sets it runs no private code at all. The canvas also ignores the turn the module reports, since `imgui_node_editor` has no canvas rotation to give it.
+
 ### surface-undo
 
 - **Where:** `hyperspace/ui_surface.py` (every `_choose`)

@@ -274,6 +274,19 @@ like the rename above. The SYSTEM page shows both.
     tape = ""               # a hand tape (tools/hands_tape.py record) to play instead
                             # of the camera, relative to this file; "" = the camera
 
+    [trackpad]              # the GRAPH canvas's trackpad (multitouch.py)
+    multitouch = false      # true reads every contact from the private
+                            # MultitouchSupport framework, so one gesture pans
+                            # and zooms the canvas at the same time — which the
+                            # public API refuses (a touch is a scroll or a
+                            # pinch, never both). The record layout is
+                            # undocumented and version-fragile, so a macOS that
+                            # moves a field falls the trackpad back to scroll
+                            # and pinch for the rest of the run, with a line on
+                            # stderr. False is the two-finger scroll and the
+                            # pinch exactly as they have always been
+                            # (docs/DEBT.md: private-multitouch)
+
     [library]               # where the loadable patches live
     path = ""               # the one place patches live: a folder, typically the
                             # cloud-synced one (Google Drive) shared with whoever you
@@ -331,6 +344,10 @@ DEFAULTS: dict = {
     # Its section is not here: load() fills it from hands/core.py's DEFAULTS,
     # the one table (every key documented there), read at call time so this
     # module imports no adapter
+    # multitouch.py: every trackpad contact from a private framework, so the
+    # GRAPH canvas pans and zooms from one gesture — off, and the public
+    # scroll and pinch stand
+    "trackpad": {"multitouch": False},
     # library.py: [library] path, the library root; "" = no library (never the home).
     # load() resolves it to an absolute path
     "library": {"path": ""},
@@ -930,6 +947,12 @@ def load(path: Path | None = None) -> dict:
         if not isinstance(v, bool):
             cfg["output"][key] = False
             _note(cfg, f"config: [output] {key} = {v!r} is not true or false — false")
+    # [trackpad] multitouch is a switch, and a private framework is not asked
+    # for by accident: anything that is not true or false is off, said
+    v = cfg["trackpad"].get("multitouch", False)
+    if not isinstance(v, bool):
+        cfg["trackpad"]["multitouch"] = False
+        _note(cfg, f"config: [trackpad] multitouch = {v!r} is not true or false — false")
     # [output] syphon / ndi / window (the one-output form):
     # output 1's publishing, checked as an entry's would be. With a list
     # the entries say (`_screens` noted these were ignored)

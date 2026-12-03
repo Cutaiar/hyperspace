@@ -1,0 +1,219 @@
+"""The GRAPH canvas's trackpad: the contacts-to-gesture geometry, the layout
+check that guards it, and that the canvas is unchanged while the flag is off."""
+
+from __future__ import annotations
+
+import math
+import struct
+
+import pytest
+
+from hyperspace import multitouch
+from hyperspace.ui_graph import PAD_WHEEL, pad_pan, panned, scroll_pan
+
+
+def record(frame: int, stamp: float, ident: int, x: float, y: float,
+           stride: int = multitouch.STRIDE) -> bytes:
+    """One contact's bytes as the framework lays them out."""
+    b = bytearray(stride)
+    struct.pack_into("<i", b, multitouch.AT_FRAME, frame)
+    struct.pack_into("<d", b, multitouch.AT_STAMP, stamp)
+    struct.pack_into("<i", b, multitouch.AT_IDENT, ident)
+    struct.pack_into("<ff", b, multitouch.AT_POS, x, y)
+    return bytes(b)
+
+
+def frame_of(*contacts, frame: int = 7, stamp: float = 1234.5) -> bytes:
+    return b"".join(record(frame, stamp, i, x, y) for i, x, y in contacts)
+
+
+# --------------------------------------------------------------- the layout
+
+
+def test_a_frame_reads_as_identity_to_position():
+    blob = frame_of((4, 0.25, 0.50), (9, 0.75, 0.50))
+    assert multitouch.contacts(blob, 2, 7, 1234.5) == {4: (0.25, 0.5), 9: (0.75, 0.5)}
+
+
+def test_a_record_whose_frame_number_is_not_the_callbacks_is_refused():
+    blob = frame_of((4, 0.25, 0.50)) + record(8, 1234.5, 9, 0.75, 0.50)
+    assert multitouch.contacts(blob, 2, 7, 1234.5) is None
+
+
+def test_a_record_whose_timestamp_is_not_the_callbacks_is_refused():
+    blob = frame_of((4, 0.25, 0.50)) + record(7, 9999.0, 9, 0.75, 0.50)
+    assert multitouch.contacts(blob, 2, 7, 1234.5) is None
+
+
+def test_a_position_outside_the_pad_is_refused():
+    assert multitouch.contacts(frame_of((4, 1.5, 0.5)), 1, 7, 1234.5) is None
+
+
+def test_a_record_of_another_size_is_refused_rather_than_misread():
+    # what a macOS that grew the record looks like from here
+    blob = b"".join(record(7, 1234.5, i, x, y, stride=112)
+                    for i, x, y in ((4, 0.25, 0.5), (9, 0.75, 0.5)))
+    assert multitouch.contacts(blob, 2, 7, 1234.5) is None
+
+
+def test_an_impossible_contact_count_is_refused():
+    blob = frame_of((4, 0.25, 0.50))
+    assert multitouch.contacts(blob, 0, 7, 1234.5) is None
+    assert multitouch.contacts(blob, multitouch.CONTACTS + 1, 7, 1234.5) is None
+
+
+def test_contacts_sharing_one_identity_are_refused():
+    # what reading a constant field as the identity looks like: every contact
+    # on one key, and a gesture that would never measure anything
+    blob = frame_of((4, 0.25, 0.50), (4, 0.75, 0.50))
+    assert multitouch.contacts(blob, 2, 7, 1234.5) is None
+
+
+def test_too_few_bytes_for_the_count_is_refused():
+    assert multitouch.contacts(frame_of((4, 0.25, 0.50)), 2, 7, 1234.5) is None
+
+
+# -------------------------------------------------------------- the geometry
+
+
+def test_sliding_both_fingers_is_a_pan_and_nothing_else():
+    was = {1: (0.30, 0.50), 2: (0.70, 0.50)}
+    now = {1: (0.20, 0.55), 2: (0.60, 0.55)}
+    g = multitouch.between(was, now)
+    assert g.dx == pytest.approx(-0.10)
+    assert g.dy == pytest.approx(0.05)
+    assert g.zoom == pytest.approx(0.0)
+    assert g.turn == pytest.approx(0.0)
+
+
+def test_spreading_the_fingers_is_a_zoom_and_nothing_else():
+    was = {1: (0.40, 0.50), 2: (0.60, 0.50)}
+    now = {1: (0.30, 0.50), 2: (0.70, 0.50)}
+    g = multitouch.between(was, now)
+    assert g.dx == pytest.approx(0.0)
+    assert g.dy == pytest.approx(0.0)
+    assert g.zoom == pytest.approx(math.log(2.0))
+    assert g.turn == pytest.approx(0.0)
+
+
+def test_the_zoom_is_a_log_so_two_halves_make_the_whole():
+    a = multitouch.between({1: (0.45, 0.5), 2: (0.55, 0.5)}, {1: (0.40, 0.5), 2: (0.60, 0.5)})
+    b = multitouch.between({1: (0.40, 0.5), 2: (0.60, 0.5)}, {1: (0.30, 0.5), 2: (0.70, 0.5)})
+    whole = multitouch.between({1: (0.45, 0.5), 2: (0.55, 0.5)},
+                               {1: (0.30, 0.5), 2: (0.70, 0.5)})
+    assert a.zoom + b.zoom == pytest.approx(whole.zoom)
+
+
+def test_turning_the_fingers_is_a_turn_and_nothing_else():
+    was = {1: (0.40, 0.50), 2: (0.60, 0.50)}
+    now = {1: (0.50 - 0.1 * math.cos(math.radians(30)), 0.50 - 0.1 * math.sin(math.radians(30))),
+           2: (0.50 + 0.1 * math.cos(math.radians(30)), 0.50 + 0.1 * math.sin(math.radians(30)))}
+    g = multitouch.between(was, now)
+    assert g.turn == pytest.approx(30.0, abs=1e-6)
+    assert g.zoom == pytest.approx(0.0, abs=1e-6)
+    assert (g.dx, g.dy) == (pytest.approx(0.0), pytest.approx(0.0))
+
+
+def test_pan_zoom_and_turn_come_out_of_one_gesture_together():
+    was = {1: (0.40, 0.50), 2: (0.60, 0.50)}
+    now = {1: (0.45, 0.35), 2: (0.75, 0.85)}
+    g = multitouch.between(was, now)
+    assert g.dx > 0 and g.dy > 0          # the hand moved right and away
+    assert g.zoom > 0                     # and spread
+    assert g.turn > 0                     # and turned
+
+
+def test_a_turn_past_straight_up_is_small_not_most_of_a_circle():
+    up = math.radians(89)
+    over = math.radians(91)
+    was = {1: (0.5 - 0.1 * math.cos(up), 0.5 - 0.1 * math.sin(up)),
+           2: (0.5 + 0.1 * math.cos(up), 0.5 + 0.1 * math.sin(up))}
+    now = {1: (0.5 - 0.1 * math.cos(over), 0.5 - 0.1 * math.sin(over)),
+           2: (0.5 + 0.1 * math.cos(over), 0.5 + 0.1 * math.sin(over))}
+    assert multitouch.between(was, now).turn == pytest.approx(2.0, abs=1e-4)
+
+
+def test_one_contact_in_common_is_no_gesture():
+    assert multitouch.between({1: (0.3, 0.5)}, {1: (0.4, 0.5)}) is None
+
+
+def test_a_finger_put_down_starts_again_rather_than_jumping():
+    # the new contact shares no identity, so there is nothing to measure yet
+    assert multitouch.between({1: (0.3, 0.5)}, {2: (0.9, 0.1), 3: (0.1, 0.9)}) is None
+
+
+def test_a_finger_lifted_leaves_the_pair_that_stayed_down():
+    was = {1: (0.30, 0.50), 2: (0.70, 0.50), 3: (0.50, 0.90)}
+    now = {1: (0.20, 0.50), 2: (0.60, 0.50)}
+    g = multitouch.between(was, now)
+    assert g.dx == pytest.approx(-0.10)
+    assert g.zoom == pytest.approx(0.0)
+
+
+def test_contacts_at_the_same_point_are_no_zoom_rather_than_a_divide():
+    g = multitouch.between({1: (0.5, 0.5), 2: (0.5, 0.5)}, {1: (0.5, 0.5), 2: (0.6, 0.5)})
+    assert g.zoom == pytest.approx(0.0)
+
+
+# ------------------------------------------------- the gesture on the canvas
+
+
+def test_the_centroid_pans_the_canvas_the_way_the_fingers_went():
+    g = multitouch.Gesture(dx=0.25, dy=0.0, zoom=0.0, turn=0.0)
+    wheel, wheel_h = pad_pan(g, natural=True)
+    assert wheel_h == pytest.approx(0.25 * PAD_WHEEL)
+    assert wheel == pytest.approx(0.0)
+    st = {"pan": (0.0, 0.0)}
+    assert scroll_pan(st, wheel, wheel_h, zoom=1.0, cmd=False)
+    assert st["pan"][0] > 0
+
+
+def test_pad_y_grows_away_from_the_hand_so_the_wheel_is_turned_round():
+    # fingers towards the hand: pad y falls, and a scroll's wheel is positive
+    assert pad_pan(multitouch.Gesture(0.0, -0.25, 0.0, 0.0), natural=True)[0] > 0
+
+
+def test_natural_scrolling_off_pans_the_other_way():
+    g = multitouch.Gesture(dx=0.25, dy=0.25, zoom=0.0, turn=0.0)
+    on, off = pad_pan(g, natural=True), pad_pan(g, natural=False)
+    assert on[0] == pytest.approx(-off[0])
+    assert on[1] == pytest.approx(-off[1])
+
+
+def test_a_pan_and_a_zoom_both_land_in_the_same_frame():
+    st = {"pan": (0.0, 0.0)}
+    g = multitouch.Gesture(dx=0.10, dy=0.10, zoom=math.log(1.21), turn=0.0)
+    wheel, wheel_h = pad_pan(g, natural=True)
+    assert scroll_pan(st, wheel, wheel_h, zoom=1.0, cmd=False)
+    assert panned(st) != (0.0, 0.0)                  # panned
+    assert math.expm1(g.zoom) == pytest.approx(0.21)  # and zoomed, out of one gesture
+
+
+# ------------------------------------------------------------ the flag is off
+
+
+def test_off_by_default():
+    from hyperspace import config
+
+    assert config.DEFAULTS["trackpad"]["multitouch"] is False
+
+
+def test_nothing_is_live_until_install_is_asked():
+    assert multitouch.live() is False
+    assert multitouch.touching() is False
+    assert multitouch.take() is None
+
+
+def test_install_refused_while_the_flag_is_off():
+    assert multitouch.install(False) is False
+    assert multitouch.live() is False
+
+
+def test_a_value_that_is_not_a_switch_leaves_the_private_framework_alone(tmp_path):
+    from hyperspace import config
+
+    path = tmp_path / "config.toml"
+    path.write_text('[trackpad]\nmultitouch = "yes"\n')
+    cfg = config.load(path)
+    assert cfg["trackpad"]["multitouch"] is False
+    assert any("multitouch" in n for n in cfg.get("notes", []))
