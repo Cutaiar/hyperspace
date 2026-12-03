@@ -21,13 +21,18 @@ const WANT = [
   "chevron-left", "chevron-up", "plus", "minus", "x", "check", "search",
   "trash-2", "copy", "link", "unlink", "eye", "eye-off", "lock", "unlock",
   "play", "pause", "grip-vertical", "pencil", "circle", "info",
+  // GRAPH's deck row (hyperspace/ui_graph.py): the crossfade and the copy
+  // between decks, said in an icon each
+  "arrow-left-right", "clipboard-paste",
   // Hyperspace's side pane (hyperspace/ui_switcher.py): its seven views and
   // its patch strip
   "mouse-pointer-2", "list-music", "users", "route", "cpu", "audio-lines",
   "save", "save-all", "rotate-ccw", "folder-open",
 ]
 
-const dir = path.join(__dirname, "../../../prototypes/dashboard/node_modules/lucide-react/dist/esm/icons")
+// __dirname is <repo>/hyperspace-python/hyperspace/dkit/dev, and prototypes/ is
+// beside hyperspace-python at the repo root
+const dir = path.join(__dirname, "../../../../prototypes/dashboard/node_modules/lucide-react/dist/esm/icons")
 const out = {}
 const missing = []
 

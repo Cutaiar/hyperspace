@@ -1841,7 +1841,7 @@ def _deck_row(panel, st: dict) -> None:
     its ▾ **save**, this deck over the patch it came from — ui_loadable) and
     **playlist** (its controls in a popup, ui_playlist); then "copy on air to off air"
     as an icon, and the crossfade said left to right — deck 1's words, the fader,
-    deck 2's words, the **fade** verb and its seconds. Each deck says whether it is
+    deck 2's words, the **fade** verb (an icon too) and its seconds. Each deck says whether it is
     on air and is lit while it is the one the panel shows, and a click on the other
     moves the panel there (`_deck_chip`). Nothing with
     no meta controller (a panel from a test). A click moves the panel at the page's end
@@ -1866,7 +1866,7 @@ def _deck_row(panel, st: dict) -> None:
     # the deck's own verbs: an icon each, their words in the hover — neither is
     # reached often enough to spend a row's width on
     _wrap_for(ui.icon_chip_w(COPY_LABEL))
-    if ui.icon_chip(f"{COPY_LABEL}##graph.copy", "copy"):
+    if ui.icon_chip(f"{COPY_LABEL}##graph.copy", "clipboard_paste"):
         copy_on_air(panel)
     if imgui.is_item_hovered():
         ui.tooltip(COPY_TIP)
@@ -1887,7 +1887,7 @@ def _deck_row(panel, st: dict) -> None:
     imgui.same_line()
     _deck_chip(panel, meta, st, 1)
     imgui.same_line()
-    if ui.lit_chip(f"{FADE_LABEL}##graph.fade", meta.timed is not None):
+    if ui.icon_chip(f"{FADE_LABEL}##graph.fade", "arrow_left_right", meta.timed is not None):
         meta.crossfade()
     if imgui.is_item_hovered():
         ui.tooltip(FADE_TIP)
