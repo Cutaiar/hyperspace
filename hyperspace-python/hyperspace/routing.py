@@ -1081,6 +1081,30 @@ def layout_of(model, role: str = "") -> PadLayout:
     return _layout(spec, role) if spec else NO_LAYOUT
 
 
+def chord_rows(rows: Iterable[Binding], held: Iterable[str]) -> list[Binding]:
+    """Of `rows`, all on one key, those a press with the `held` modifiers
+    (`MODIFIERS` names) fires: a row fires when its modifiers **equal** the
+    held modifiers that some row on the key names, so ``key:B`` and
+    ``key:SHIFT+B`` never hear each other's press and a held modifier no
+    row names changes nothing. `Router.keys` fires these; a panel key asks
+    the same question to stand down for a row (`keys_fire`)."""
+    rows = list(rows)
+    if not rows:
+        return []
+    used = frozenset().union(*(b.modifiers for b in rows))
+    chord = frozenset(m.upper() for m in held) & used
+    return [b for b in rows if b.modifiers == chord]
+
+
+def keys_fire(table_rows: Iterable[Binding], name: str, held: Iterable[str]) -> bool:
+    """Does the live table fire anything on key `name` (a GLFW name, "O")
+    pressed with the `held` modifiers? A panel key of its own — GRAPH's,
+    the picker's ⌘O — asks this and stands down where it is True: a row the
+    owner learns onto the key is the owner's."""
+    on_key = [b for b in table_rows if b.scheme == "key" and b.key_name == name.upper()]
+    return bool(chord_rows(on_key, held))
+
+
 def act(reg: Registry, b: Binding) -> None:
     """A discrete row fires: keys, pad buttons and MIDI buttons share this.
     A `hold` row does nothing here: only midi.py times a press."""
@@ -3600,12 +3624,10 @@ class Router:
         object without one of them reads as "not held").
 
         Rows on one key are settled together, and a press fires only its
-        own chord: a row fires when its modifiers **equal** the held
-        modifiers that some row on this key names. So ``key:B`` taps and
+        own chord (`chord_rows` holds that rule): ``key:B`` taps and
         ``key:SHIFT+B`` triggers, neither hearing the other's press;
         ``key:SUPER+Z`` undoes and ``key:SHIFT+SUPER+Z`` redoes, and ⌘⇧Z
-        fires the second alone. A held modifier no row
-        on the key names changes nothing.
+        fires the second alone.
         """
         by_code: dict[int, list[Binding]] = {}
         for b in self.table.of("key"):
@@ -3619,11 +3641,8 @@ class Router:
             if held is None:
                 held = frozenset(m for m in MODIFIERS
                                  if getattr(keys, m.lower(), bool)())
-            used = frozenset().union(*(b.modifiers for b in rows))
-            chord = held & used
-            for b in rows:
-                if b.modifiers == chord:
-                    act(self.reg, b)
+            for b in chord_rows(rows, held):
+                act(self.reg, b)
 
     def pad(self, pad, now: float | None = None, *, buttons: bool = True,
             role: str = "", skip=frozenset(), quiet=frozenset()) -> None:

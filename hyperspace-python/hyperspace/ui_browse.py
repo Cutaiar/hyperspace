@@ -38,6 +38,7 @@ from pathlib import Path
 
 from imgui_bundle import imgui
 
+from . import routing
 from .library import LOADABLE, LibraryError, loadable_dir
 
 TITLE = "Load a patch off air"
@@ -126,20 +127,36 @@ def open_save(panel) -> None:
         lib.say(warning=f"save: no file dialog ({e})")
 
 
+def held_now() -> frozenset[str]:
+    """The modifiers held, named as a key row names them (`routing.MODIFIERS`,
+    GLFW's: SUPER is ⌘). imgui swaps Ctrl and ⌘ at the queue where it is set
+    to a Mac's behaviours (`config_mac_osx_behaviors`), so they are swapped
+    back here — else a row on ⌘O would be read as one on Ctrl+O."""
+    io = imgui.get_io()
+    ctrl, sup = io.key_ctrl, io.key_super
+    if io.config_mac_osx_behaviors:
+        ctrl, sup = sup, ctrl
+    return frozenset(m for m, on in (("SHIFT", io.key_shift), ("SUPER", sup),
+                                     ("CONTROL", ctrl)) if on)
+
+
 def _row_on_key(panel) -> bool:
-    """Does the live table have a row on ⌘O or Ctrl+O? Asked only when one is
-    pressed: a row the owner learns onto the chord is the owner's, and the
-    panel stands down for it, as GRAPH's keys do."""
+    """Would the live table fire on this press of O — by its own rule, so
+    a row on ⌘O takes ⌘O and leaves Ctrl+O, and a row on bare O takes both
+    (`routing.keys_fire`)? Asked only when the chord is pressed: a row the
+    owner learns onto the key is the owner's, and the panel stands down for
+    it, as GRAPH's keys do."""
     table = getattr(getattr(panel, "router", None), "table", None)
     rows = table.of("key") if table is not None else ()
-    return any(b.key_name == KEY and b.modifiers & {"SUPER", "CONTROL"} for b in rows)
+    return routing.keys_fire(rows, KEY, held_now())
 
 
 def key_pressed(panel) -> bool:
     """⌘O or Ctrl+O pressed this frame, and nothing else wants it: no text
     field being typed in, no control active, no popup open, no other
-    modifier held, and no row of the live table on the chord. Bare O is the
-    player screen's (`ui_players`), so the modifier is what parts them."""
+    modifier held, and nothing the live table fires on the press
+    (`_row_on_key`). Bare O is the player screen's (`ui_players`), so the
+    modifier is what parts them."""
     io = imgui.get_io()
     return (imgui.is_key_pressed(imgui.Key.o, False)
             and (io.key_super or io.key_ctrl)

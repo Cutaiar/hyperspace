@@ -391,20 +391,52 @@ def _bare_o_is_the_player_screen(tmp_path, monkeypatch):
 
 
 def _a_row_on_the_chord_wins(tmp_path, monkeypatch):
-    """A row the owner learned onto ⌘O is the owner's: the panel stands down."""
-    from hyperspace import ui_browse
+    """A row the owner learned onto ⌘O is the owner's: the panel stands down for
+    the press that row fires, by the table's own rule (`routing.keys_fire`) —
+    so a row on ⌘O leaves Ctrl+O, a row on bare O takes both, and a row on
+    ⌘⇧O takes neither."""
+    from hyperspace import routing, ui_browse
+
+    def rows(*sources):
+        return [routing.Binding(f"key:{s}", "view.points", "toggle") for s in sources]
+
+    fires = ui_browse.routing.keys_fire
+    cmd, ctrl, bare = frozenset({"SUPER"}), frozenset({"CONTROL"}), frozenset()
+    assert fires(rows("SUPER+O"), "O", cmd) and not fires(rows("SUPER+O"), "O", ctrl)
+    assert fires(rows("CONTROL+O"), "O", ctrl) and not fires(rows("CONTROL+O"), "O", cmd)
+    assert all(fires(rows("O"), "O", held) for held in (cmd, ctrl, bare))
+    assert not any(fires(rows("SHIFT+SUPER+O"), "O", held) for held in (cmd, ctrl))
+    assert not fires(rows("SUPER+Z"), "O", cmd)                  # another key's row
+
+
+def _a_learned_chord_stands_the_picker_down(tmp_path, monkeypatch):
+    """The same, through the panel: with the row on ⌘O in the live table, the
+    chord opens no dialog."""
+    from imgui_bundle import portable_file_dialogs as pfd
+
+    from hyperspace import routing, ui_browse
     with build_rig(tmp_path) as r:
-        rows = (NS(key_name="O", modifiers=frozenset({"SUPER"})),)
-        r.panel.router = NS(table=NS(of=lambda scheme: rows))
-        assert ui_browse._row_on_key(r.panel)
-        r.panel.router = NS(table=NS(of=lambda scheme: ()))
-        assert not ui_browse._row_on_key(r.panel)
+        asked = []
+
+        class Dialog:
+            def __init__(self, title, default_path, filters):
+                asked.append(default_path)
+
+            def ready(self):
+                return False
+
+        monkeypatch.setattr(pfd, "open_file", Dialog)
+        r.router.table.add(routing.Binding("key:SUPER+O", "view.points", "toggle"))
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2), d.key(imgui.Key.o, d.ctrl), d.wait(2))
+        assert asked == [] and not ui_browse.is_open(r.panel)
 
 
 KEY_CASES = {
     "the chord opens the dialog and a pick loads": _chord_opens,
     "bare O opens no dialog": _bare_o_is_the_player_screen,
     "a learned row on the chord takes it": _a_row_on_the_chord_wins,
+    "a learned row stands the picker down": _a_learned_chord_stands_the_picker_down,
 }
 
 
