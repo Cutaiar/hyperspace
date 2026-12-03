@@ -399,7 +399,7 @@ COPY_TIP = ("Replace the deck off air with the look on air, running from where i
 FADE_TIP = ("Run the crossfader to the far end over the seconds beside this. A hand on the "
             "desk's crossfader ends it there. Fading into an empty deck is black.")
 OFF_AIR_FRAME = 3.0     # the red canvas frame's thickness, in points, while the panel is off air
-XFADE_MIN_W, SECONDS_W = 120.0, 56.0     # the head's crossfade slider and its seconds
+XFADE_W, SECONDS_W = 200.0, 56.0     # the head's crossfade slider and its seconds
 # a picture node's body is the picture it makes — its
 # thumbnail (`outputs.PreviewTextures`) in a box at the node's width
 # (`graphview.THUMB_H` tall), fitted whole; a geometry's scene picture is
@@ -1847,16 +1847,17 @@ def _deck_row(panel, st: dict) -> None:
     reg = panel.reg
     if "output.xfade" not in reg:           # (a test rig with no outputs hook)
         return
-    _wrap_for(XFADE_MIN_W + ui.chip_w("fade") + SECONDS_W)
-    room = imgui.get_content_region_avail().x - ui.chip_w("fade") - SECONDS_W
-    panel._slider("output.xfade", max(XFADE_MIN_W, room - 2 * imgui.get_style().item_spacing.x))
-    imgui.same_line()
+    # the crossfade: its verb and seconds beside the other verbs, so the hand
+    # stays at this end of the row, then the fader itself
+    _wrap_for(ui.chip_w("fade") + SECONDS_W + XFADE_W)
     if ui.lit_chip("fade##graph.fade", meta.timed is not None):
         meta.crossfade()
     if imgui.is_item_hovered():
         ui.tooltip(FADE_TIP)
     imgui.same_line()
     panel._slider("output.xfade_s", SECONDS_W)
+    imgui.same_line()
+    panel._slider("output.xfade", XFADE_W)
 
 
 def _arrive(panel, st: dict) -> None:
