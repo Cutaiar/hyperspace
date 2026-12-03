@@ -8,19 +8,22 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from built import patch, put, put_show, show
 from support.app_boundary import ORDER, Stub, _host
 from support.media_mixer import rig as media_rig
 from support.media_mixer import track
 from support.meta_controller import DESK, _pointed
 from support.undo import DT, boot
 
-from hyperspace import app, lfo, tempo, undo
+from hyperspace import app, graphview, lfo, loadable, tempo, undo
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import CEIL, Analyzer
 from hyperspace.control import Control
 from hyperspace.deck import KEYS, MIDDLE, MOUSE, Deck, MetaController
 from hyperspace.fx import FxState
+from hyperspace.geometry import SHAPES
 from hyperspace.ghost import GhostState
+from hyperspace.graph import EMPTY
 from hyperspace.library import LOADABLE, Library
 from hyperspace.media.channels import Channels, MediaSources
 from hyperspace.media.frame import MediaFrame
@@ -46,6 +49,10 @@ def rig(tmp_path):
 def pointed(tmp_path):
     yield _pointed(boot(tmp_path / "home"))
     undo.install(None)
+
+
+# the shape a fresh look is built with: the tesseract's place in `SHAPES`
+TESSERACT = next(i for i, sh in enumerate(SHAPES) if sh.name == "Tesseract")
 
 
 def _mods(r) -> np.ndarray:
@@ -95,6 +102,30 @@ def test_deck_build_refuses_a_foreign_clock_or_stand_in_states_with_a_renderer(t
     with pytest.raises(ValueError, match=", ".join(kw)):
         Deck.build(library=lib, control=Control(chain), audio=SimpleNamespace(chain=chain),
                    table=lambda reg: Bindings(), renderer=renderer, **kw)
+
+
+def test_a_launch_with_no_startup_patch_comes_up_on_the_default_patch(tmp_path):
+    """Nothing landed is a black frame, so a show that names no startup patch
+    lands the default patch: the tesseract turning, wired to All outputs."""
+    r = boot(tmp_path / "home")
+    lp = r.loaded_patch
+    assert lp.current == loadable.DEFAULT_PATCH and lp.unsaved
+    assert lp.graph.wiring != EMPTY
+    assert [(w.src, w.dst) for w in lp.graph.wiring.wires] == list(graphview.SCENE_CHAIN)
+    assert r.view.shape == TESSERACT and r.view.playing and r.view.speed > 0.0
+    assert any(r.view.planes)                      # it turns on its own, with nothing routed
+    assert r.deck.undo.stack == []                 # the launch starts on an empty stack
+    assert "unknown id" not in r.lib.warning       # the effects it holds none of are no news
+    assert lp.layout == {}                         # no stored positions: GRAPH opens tidy
+
+
+def test_a_show_that_names_a_startup_patch_lands_that_one_instead(tmp_path):
+    home = tmp_path / "home"
+    put(home, patch("TRIP", values={"view.bright": 0.5}))
+    put_show(home, show("party", [None] * 8, startup="TRIP"))
+    r = boot(home, show="party")
+    assert r.loaded_patch.current == "TRIP" and not r.loaded_patch.unsaved
+    assert r.reg["view.bright"].value == 0.5
 
 
 def test_a_deck_beside_shares_the_meta_and_holds_its_own_look(tmp_path):

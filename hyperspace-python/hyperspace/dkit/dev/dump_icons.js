@@ -24,9 +24,10 @@ const WANT = [
   // GRAPH's deck row (hyperspace/ui_graph.py): the crossfade and the copy
   // between decks, said in an icon each
   "arrow-left-right", "clipboard-paste",
-  // Hyperspace's side pane (hyperspace/ui_switcher.py): its seven views and
-  // its patch strip
+  // Hyperspace's side pane (hyperspace/ui_switcher.py): one icon per
+  // section, since any of them can be a tab, and its patch strip
   "mouse-pointer-2", "list-music", "users", "route", "cpu", "audio-lines",
+  "snowflake", "grid-3x3", "film", "hand", "video", "monitor",
   "save", "save-all", "rotate-ccw", "folder-open",
 ]
 

@@ -48,7 +48,7 @@ def _draw(panel, group: str, lib, meta) -> None:
     is_dirty = L.dirty(panel, group)
     kind = group in lib.kinds
     loaded_patch = getattr(lib, "loaded_patch", None) if group == L.LOADABLE else None
-    unsaved = L._unsaved(panel, loaded_patch, cur, group)
+    unsaved = L.unsaved_patch(lib, group)
     actions = (["new"] if loaded_patch is not None else []) + ["save", "as"] + \
         ([] if kind else ["reset"])
     words = {"new": "new", "save": L.save_label(lib, group), "as": "as…", "reset": "reset"}

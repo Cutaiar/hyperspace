@@ -245,6 +245,17 @@ GROUP = LOADABLE                   # the library folder, and the strip's group
 # named until it is saved, and what it says
 UNTITLED_PATCH = "untitled"
 NEW_SAID = "new patch: default values, shape → scene → All outputs — a shape on every window"
+# the default patch (`LoadedPatch.default`): the same fresh look under a
+# name of its own, landed at a launch that opens no startup patch, so the
+# app always comes up drawing — a tesseract turning in the scene, the
+# shape `ViewState` is built with. Unsaved like a new patch: a save writes
+# it into the library under this name
+DEFAULT_PATCH = "hypercube"
+DEFAULT_SAID = ("hypercube: the default patch — a tesseract turning in the scene, "
+                "shape → scene → All outputs")
+# what `Library.report` says of ids nothing has (`default` takes that line
+# back)
+UNKNOWN_IDS = "unknown id(s)"
 # a `/7` with no graph section, or an empty one — the strip says so
 NO_GRAPH_SAID = "no graph: nothing is wired — black until something is wired to an output"
 # … and one whose section is not a wired frame (no `"frame": "wired"`)
@@ -888,8 +899,49 @@ class LoadedPatch:
         `ui_graph.in_view`), not left to the automatic layout. The
         meta controller's params stay. One undo step, named `untitled`, dirty and
         `unsaved` until it is saved."""
-        lib, reg = self.lib, self.reg
         undo.push_on(self.reg, "new patch", load=True)    # the load below joins this step
+        return self._land_fresh(UNTITLED_PATCH, NEW_SAID, at)
+
+    def default(self) -> list[str]:
+        """The default patch: `new`'s look under the name `hypercube`
+        (`DEFAULT_PATCH`) — fresh values, so the tesseract `ViewState` is
+        built with, turning, and the scene chain wired to All outputs — and
+        no undo step, since it is what a launch starts from.
+
+        It carries **no layout**: GRAPH lays every node out in its area, so
+        the page opens as a tidy leaves it (`ui_graph.tidy` forgets the
+        stored positions to get the same picture). A new patch places its
+        chain where the canvas is looking; a launch is looking nowhere yet.
+
+        `Deck.build` lands it when the show it opens names no startup patch
+        and nothing else has landed, so the app always comes up drawing.
+        `unsaved` until it is saved, like a new patch — but clean, not dirty:
+        nothing has been edited since the app came up, so the dot lights at
+        the first move, not at the launch.
+
+        The landing's unknown ids are every effect file's params, declared
+        before any graph landed and dropped by a frame that holds no effect:
+        no news at a launch, so that one line is taken back and whatever the
+        launch itself warned of stands."""
+        lib = self.lib
+        before = lib.warning
+        said = self._land_fresh(DEFAULT_PATCH, DEFAULT_SAID, None)
+        if UNKNOWN_IDS in lib.warning:
+            lib.warning = before
+        # what the dirty dot compares against: the look as it was just
+        # landed (`land_unsaved` leaves a new patch with nothing to be clean
+        # against, which is the strip's rule for a patch someone started)
+        lib._landed(GROUP, DEFAULT_PATCH, self.signature())
+        return said
+
+    def _land_fresh(self, name: str, said: str,
+                    at: tuple[float, float] | None) -> list[str]:
+        """Land the fresh look — the library's fresh values for every patch
+        group, no routes, the default patch layer, the scene chain — as the
+        unsaved loadable patch `name`, and say `said`. `at` lays the chain's
+        three nodes out from there; None carries no layout at all, leaving
+        every node to the canvas's own."""
+        lib, reg = self.lib, self.reg
         values = {k: v for k, v in lib._fresh_all().items()
                   if k in reg and reg[k].group in PATCH_GROUPS
                   and reg[k].group != modifiers.GROUP and reg[k].persist
@@ -899,16 +951,17 @@ class LoadedPatch:
                   and not is_bodymask_id(k)
                   and not is_segment_id(k) and not is_key_id(k) and not is_cloud_id(k)
                   and not is_backdrop_id(k) and not is_eye_id(k)}
-        doc = {"schema": SAVE_SCHEMA, "name": UNTITLED_PATCH, "values": values,
+        doc = {"schema": SAVE_SCHEMA, "name": name, "values": values,
                "routes": [], "macros": {},
                "desk": desk_json(fresh_desk(self.router.table.profile)),
                GRAPH_KEY: read_graph({FRAME_KEY: WIRED_FRAME, "wires": [
-                   {"from": a, "to": b} for a, b in graphview.SCENE_CHAIN]}).to_json(),
-               LAYOUT_KEY: graphview.chain_layout(graphview.NEW_CHAIN, at)}
-        lib.land_unsaved(GROUP, UNTITLED_PATCH, doc)
+                   {"from": a, "to": b} for a, b in graphview.SCENE_CHAIN]}).to_json()}
+        if at is not None:
+            doc[LAYOUT_KEY] = graphview.chain_layout(graphview.NEW_CHAIN, at)
+        lib.land_unsaved(GROUP, name, doc)
         self.unsaved = True               # (after the load hook cleared it)
-        lib.say(NEW_SAID)
-        return [NEW_SAID]
+        lib.say(said)
+        return [said]
 
     def _restore(self, values: dict) -> None:
         """Values onto this deck's own registry, in its order
