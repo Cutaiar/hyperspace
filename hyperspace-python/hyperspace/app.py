@@ -17,7 +17,7 @@ fullscreen, overlay) through the output.* params. ``hyperspace --laptop``
 
   ← / →  shape      space  pause      P  points     R  reset view
   [ / ]  brightness , / .  speed      1–6  planes   H  panel
-  M  mic on/off     K  play/pause     0  restart    Q  quit
+  M  mic on/off     K  play/pause     0  restart
   Cmd+R  restart the whole process (same terminal, cold reload)
   ↑ / ↓  4D perspective — holding accelerates toward the range limit
   drag  orbit       ⇧drag / right-drag  pan   scroll  zoom about cursor
@@ -180,7 +180,7 @@ D4_RAMP = 1.8     # seconds of hold to reach full rate
 # these are the keys the loop still handles itself (the cheat-sheet test reads
 # it). R and F1–F8 / ⇧F1–F8 are table rows (routing.LOOP_KEY_ROWS).
 LOOP_KEYS = ("SUPER+R", "SUPER+LEFT_BRACKET", "SUPER+RIGHT_BRACKET",
-             "UP", "DOWN", "Q")
+             "UP", "DOWN")
 
 
 def _err(where: str, e: Exception) -> str:
@@ -1399,7 +1399,7 @@ class Keys:
     router's key rows read: pressed() is an edge, shift() / super() /
     control() the modifier state a "key:SHIFT+B" or "key:CONTROL+Z" row
     needs (routing.MODIFIERS). R and F1–F8 / ⇧F1–F8 are
-    table rows; Cmd+R, Q and ↑ / ↓ stay in the
+    table rows; Cmd+R and ↑ / ↓ stay in the
     loop (`frame`), Cmd+R claiming R's edge before the table reads it.
     """
 
@@ -1888,10 +1888,10 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
     reloader.poll()     # its own throttle clock (monotonic): a file watch, not a frame clock
 
     # ---- polled keys, from either window ----
-    # Esc does not quit: it is too easy to hit mid-show (Q, Ctrl+C or the
-    # window's close button do)
-    if keys.pressed(glfw.KEY_Q):
-        h.quit()
+    # No bare letter quits, Esc included: they are all too easy to hit
+    # mid-show, and every letter is a key a row can be learned onto. The
+    # window's close button and Ctrl+C ask the loop to quit; ⌘Q is the
+    # window manager's, and does not come through here.
     shift = keys.shift()
     # Cmd+R restarts; it claims R's edge first, so the table's `key:R`
     # (camera.reset) never hears it — a press with ⌘ held is the loop's
@@ -2720,8 +2720,9 @@ def main(argv: list[str] | None = None) -> None:
             impl.process_inputs()
             imgui.new_frame()
             # a menu's search field takes characters with no ImGui text item
-            # active, so `want_capture_keyboard` does not cover it and Q
-            # typed into the field would quit (`ui_kit.typing_in_menu`)
+            # active, so `want_capture_keyboard` does not cover it and a
+            # letter typed into the field would fire the key row learned
+            # onto that letter as well (`ui_kit.typing_in_menu`)
             keys.typing = io.want_capture_keyboard or ui_kit.typing_in_menu(panel)
             # the one frame clock: keys' hold timing, the tempo clock and the
             # LFOs all read this `now` (the file watchers keep their own)
