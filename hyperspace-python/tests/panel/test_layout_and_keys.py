@@ -35,7 +35,10 @@ def test_saved_positions_are_kept_and_the_auto_layout_overlaps_nothing(shell_rig
     # a node with a saved position is never the layout's to place: the page reads it first
     view = segment_page(shell_rig)["view"]
     n = view.node("render:segment")
-    assert graphview.height(n, collapsed=True) == graphview.HEAD_H + graphview.THUMB_H
+    # a collapsed picture node is its title block — its title line and the air
+    # under its band — and its picture, nothing else
+    assert (graphview.height(n, collapsed=True)
+            == graphview.HEAD_H + graphview.BAND_AIR + graphview.THUMB_H)
     assert "render:segment" not in graphview.layout(view, {"render:segment": (123.0, 456.0)}).nodes
     # a patch with no saved layout takes the auto layout, which counts the thumbnail's height
     laid = graphview.layout(view, collapsed=lambda nid: True).nodes
