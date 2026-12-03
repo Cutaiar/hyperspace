@@ -21,8 +21,10 @@ FOLDER = "4-install-nov/distort"
 def _stand_in_meta(r):
     """Enough of a meta controller for GRAPH's deck row: the panel on deck 1, on air."""
     one, two = NS(name="deck 1"), NS(name="deck 2")
-    return NS(decks=(one, two), panel=one, on_air=one, timed=None,
-              words=lambda deck: f"{deck.name} · on air", playing=None)
+    m = NS(decks=(one, two), panel=one, on_air=one, timed=None, moved=[],
+           words=lambda deck: f"{deck.name} · on air", playing=None)
+    m.point_panel = m.moved.append
+    return m
 
 
 def _values(reg) -> dict:
@@ -537,11 +539,32 @@ def _edited_dot_on_the_arrow(tmp_path, monkeypatch):
         assert dot[1] >= arrow[1] and dot[3] <= arrow[3]
 
 
+
+
+def _deck_toggle(tmp_path, monkeypatch):
+    """Both decks side by side, the panel's lit; the other one moves the panel."""
+    with build_rig(tmp_path) as r:
+        meta = r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+        one, two = d.rect("graph.deck.0"), d.rect("graph.deck.1")
+        assert two[0] >= one[2] - 1 and abs(two[1] - one[1]) < 1   # joined, on one line
+        assert one[2] > d.rect("graph.save_as.more")[2]            # after the patch chips
+        assert one[0] < d.rect("graph.copy")[0]                    # before the deck verbs
+
+        d.run(d.click("graph.deck.1", frames=2))
+        assert meta.moved == [meta.decks[1]]
+
+        d.run(d.click("graph.deck.0", frames=2))
+        assert meta.moved == [meta.decks[1]]       # still on deck 1: its own chip moves nothing
+
+
 ROW_CASES = {
     "new starts a blank patch": _new_starts_a_blank_patch,
     "save writes over the loaded patch": _save_writes_over_the_loaded_patch,
     "save of an unwritten patch asks for a name": _save_of_an_unwritten_patch_asks_for_a_name,
     "the arrow carries the edited dot": _edited_dot_on_the_arrow,
+    "the deck toggle shows both and moves the panel": _deck_toggle,
 }
 
 

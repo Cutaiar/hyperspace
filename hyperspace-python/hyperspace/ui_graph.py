@@ -388,10 +388,12 @@ PAN_PX = 10.0
 MONITOR_W = 0.22
 MONITOR_TIP = "What is on air: output 1, as the room sees it. Behind the nodes is the deck off air."
 # the head's deck row
-DECK_TIP = ("Which deck this panel shows and edits. Click for the other. Red: it is off air, "
-            "so nothing here reaches the room until the crossfader brings it up. Controllers "
-            "go where their players' duties say, whichever you look at, and a pad or an F-key "
-            "loads the deck off air. A load from this panel lands on the deck it shows.")
+DECK_TIP = ("Which deck this panel shows and edits: the lit one. Click the other for it. "
+            "Each says whether it is on air — what an off-air deck holds reaches no room "
+            "until the crossfader brings it up, and the canvas is framed red while you are "
+            "on it. Controllers go where their players' duties say, whichever you look at, "
+            "and a pad or an F-key loads the deck off air. A load from this panel lands on "
+            "the deck it shows.")
 COPY_LABEL = "copy on air to off air"
 COPY_TIP = ("Replace the deck off air with the look on air, running from where it is now, so "
             "the two are one until someone touches either. The deck on air does not move. "
@@ -1811,27 +1813,27 @@ def _wrap_for(width: float) -> None:
         imgui.new_line()
 
 
+def _deck_toggle_w(meta) -> float:
+    """The room the deck toggle takes: both decks' words as one joined group."""
+    return ui.chip_w(*[meta.words(d) for d in meta.decks])
+
+
 def _deck_row(panel, st: dict) -> None:
-    """The head's first line: which `Deck` the panel is on, the same
-    words as the window's title, red off air, a click for the other; then **open**
+    """The head's first line, the patch's own chips then the deck's. **open**
     (a patch from the library onto the deck off air, ui_browse), **new** (a blank
     patch on this deck), **save as** (this deck as a new patch, one press, and under
-    its ▾ **save**, this deck over the patch it came from — ui_loadable),
-    **playlist** (its controls in a popup, ui_playlist) and the two verbs,
-    "copy on air to off air" and the crossfade, by hand and timed. Nothing with
+    its ▾ **save**, this deck over the patch it came from — ui_loadable) and
+    **playlist** (its controls in a popup, ui_playlist); then the decks themselves —
+    both `Deck`s as a toggle, the panel's own lit and each saying whether it is on
+    air, a click on the other for it — and the two verbs that move a look between
+    them, "copy on air to off air" and the crossfade, by hand and timed. Nothing with
     no meta controller (a panel from a test). A click moves the panel at the page's end
     (`_arrive`): this frame's view and selection are of the deck it is on."""
     meta = getattr(panel, "meta", None)
     if meta is None:                    # (a test's panel: the playlist's chip alone)
         ui_playlist.chip(panel, st)
         return
-    words = meta.words(meta.panel)
-    if ui.lit_chip(f"{words}##graph.deck", panel_off_air(panel)):
-        st["panel_to"] = meta.decks[1] if meta.panel is meta.decks[0] else meta.decks[0]
-    if imgui.is_item_hovered():
-        ui.tooltip(DECK_TIP)
     # choosing a patch to load is the meta controller's: onto the deck off air
-    _wrap_for(ui.chip_w(ui_browse.LABEL))
     ui_browse.chip(panel)
     # a blank patch on this deck
     if (w := ui_loadable.new_w(panel)) > 0:
@@ -1844,6 +1846,14 @@ def _deck_row(panel, st: dict) -> None:
     if getattr(panel, "playing", None) is not None:
         _wrap_for(ui.chip_w(ui_playlist.label(panel.playing)))
         ui_playlist.chip(panel, st)
+    # the deck's own controls from here: which deck the panel shows is one of two,
+    # so it is a toggle — both side by side, each saying whether it is on air,
+    # the panel's own lit — and the verbs that move looks between them follow it
+    _wrap_for(_deck_toggle_w(meta))
+    hit = ui.chip_group([f"{meta.words(d)}##graph.deck.{i}" for i, d in enumerate(meta.decks)],
+                        [d is meta.panel for d in meta.decks], [DECK_TIP] * len(meta.decks))
+    if hit is not None and meta.decks[hit] is not meta.panel:
+        st["panel_to"] = meta.decks[hit]
     _wrap_for(ui.chip_w(COPY_LABEL))
     if ui.chip(f"{COPY_LABEL}##graph.copy"):
         copy_on_air(panel)
