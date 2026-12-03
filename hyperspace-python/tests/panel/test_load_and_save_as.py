@@ -1,4 +1,4 @@
-"""GRAPH's deck row: load… opens the library's patch folder and loads a pick onto the deck off air;
+"""GRAPH's deck row: open opens the library's patch folder and loads a pick onto the deck off air;
 save as writes a new patch beside the loaded one; save as name never writes over a file, and save
 to location replaces the patch whose file the dialog asked to replace."""
 
@@ -68,7 +68,7 @@ def _one_click(tmp_path, monkeypatch):
         r.panel.meta = _stand_in_meta(r)
         d = _graph(r, monkeypatch)
         d.run(d.wait(2))
-        assert ui_loadable.SAVE_AS_ID in d.rects                     # beside load…
+        assert ui_loadable.SAVE_AS_ID in d.rects                     # beside open
         load, save = d.rects["graph.load"], d.rects[ui_loadable.SAVE_AS_ID]
         assert save[0] > load[2] and abs(save[1] - load[1]) < 1      # on its line, right of it
         r.reg["view.bright"].set(0.37)

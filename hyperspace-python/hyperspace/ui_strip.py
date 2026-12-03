@@ -85,7 +85,7 @@ def _nav(panel, k, group, cur, listing, is_dirty, meta, x, y, w, h) -> None:
     """◀ name ● ▶, one joined group; the arrows step by name order, a module
     strip's name opens its list. The loadable patches' strip is the name
     alone (and its dot): which patch a deck holds is the meta controller's
-    to choose — load… on GRAPH's deck row, a pad, the walk. The dirty dot
+    to choose — open on GRAPH's deck row, a pad, the walk. The dirty dot
     (a 12 px disc between the name and ▶) is a segment of its
     own, there only while the group has moved off its patch."""
     L, C, T = ui_loadable, ui_kit.mod("comp_button"), ui_kit.mod("tokens")
@@ -123,7 +123,7 @@ def _nav(panel, k, group, cur, listing, is_dirty, meta, x, y, w, h) -> None:
         if cur is None:
             ui.tooltip(f"no patch loaded{L._on_deck(meta)}")
         elif group == L.LOADABLE:
-            ui.tooltip(f"{cur}{L._on_deck(meta)}  ·  the loaded patch — load… on the graph's "
+            ui.tooltip(f"{cur}{L._on_deck(meta)}  ·  the loaded patch — open on the graph's "
                        "deck row picks another")
         else:
             ui.tooltip(f"{cur}  ·  click for the list")

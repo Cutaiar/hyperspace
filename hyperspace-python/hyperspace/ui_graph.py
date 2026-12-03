@@ -1813,7 +1813,7 @@ def _wrap_for(width: float) -> None:
 
 def _deck_row(panel, st: dict) -> None:
     """The head's first line: which `Deck` the panel is on, the same
-    words as the window's title, red off air, a click for the other; then **load…**
+    words as the window's title, red off air, a click for the other; then **open**
     (a patch from the library onto the deck off air, ui_browse), **save as** (this
     deck as a new patch, one press, ui_loadable), **playlist** (its
     controls in a popup, ui_playlist) and the two verbs,

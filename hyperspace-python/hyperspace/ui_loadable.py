@@ -21,7 +21,7 @@ bottom (``page``):
   PRESET      the preset strip over the ``presets`` document kind
               (loadable.py): loaded patch ● · new · save · as… — the
               name is a readout. No list and no arrows: which patch a deck
-              holds is the meta controller's to choose — load… on GRAPH's
+              holds is the meta controller's to choose — open on GRAPH's
               deck row (ui_browse.py), a pad, the walk
   trash (n) ▸ only while the trash holds something: its own popup —
               restore per file, "empty trash…" asked twice in place
@@ -300,7 +300,7 @@ BY_NAME_TIP = ("Type a name: the deck is saved as a new patch of that name in th
                "refused: nothing is written over.")
 AT_TIP = ("Pick a folder and a name in the file dialog. It opens in the loaded patch's "
           "folder, else the library's patches folder; the patch must stay inside that "
-          "folder (subfolders and new folders are fine) so load… and the pads find it.")
+          "folder (subfolders and new folders are fine) so open and the pads find it.")
 
 
 def save_as_label(panel, now: float | None = None) -> str:
@@ -371,7 +371,7 @@ def save_as_w(panel) -> float:
 
 
 def save_as_chip(panel) -> bool:
-    """**save as** on GRAPH's deck row, beside **load…** (ui_browse): one press saves
+    """**save as** on GRAPH's deck row, beside **open** (ui_browse): one press saves
     (`save_as`), and the chip reads "saved <name>", lit, for `SAVED_S`. Its menu is
     `preset.save_new`'s, so Learn puts the same press on a desk or pad button. The ▾
     joined to its right opens **save as name…** (`begin_save_by_name`: a
@@ -468,7 +468,7 @@ def strip(panel, group: str) -> None:
 
     # ◀ name ▶ — the arrows step by name order; a module strip's name opens its list.
     # The loadable patches' strip is the name alone: which patch a deck holds is the
-    # meta controller's to choose (load… on GRAPH's deck row, a pad, the walk)
+    # meta controller's to choose (open on GRAPH's deck row, a pad, the walk)
     arrows = group != LOADABLE
     imgui.begin_disabled(not listing)
     if arrows:
@@ -489,7 +489,7 @@ def strip(panel, group: str) -> None:
         if cur is None:
             ui.tooltip(f"no patch loaded{_on_deck(meta)}")
         elif group == LOADABLE:
-            ui.tooltip(f"{cur}{_on_deck(meta)}  ·  the loaded patch — load… on the graph's "
+            ui.tooltip(f"{cur}{_on_deck(meta)}  ·  the loaded patch — open on the graph's "
                        "deck row picks another")
         else:
             ui.tooltip(f"{cur}  ·  click for the list")
@@ -749,7 +749,7 @@ def trash_line(panel) -> None:
     """Under the strip, only while the trash holds something: "trash (n) ▸",
     its popup (`_trash_popup`) restoring a file. The patches themselves are
     not listed in the pane: choosing one to load is the meta controller's,
-    the **load…** chip on GRAPH's deck row (ui_browse). What was drawn is
+    the **open** chip on GRAPH's deck row (ui_browse). What was drawn is
     kept in `_state`'s ``page`` for the tests: the foot's lines, rects."""
     st = _state(panel)
     bin_ = trashed(panel)
