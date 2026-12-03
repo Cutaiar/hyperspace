@@ -189,6 +189,54 @@ def test_a_pan_and_a_zoom_both_land_in_the_same_frame():
     assert math.expm1(g.zoom) == pytest.approx(0.21)  # and zoomed, out of one gesture
 
 
+# ------------------------------------------------- what a changed macOS does
+
+
+@pytest.fixture
+def reading():
+    """The module as `install` leaves it, reading frames, without a trackpad."""
+    multitouch._live, multitouch._bytes_at = True, lambda p, n: p
+    multitouch._was, multitouch._down = None, 0
+    yield
+    multitouch._live, multitouch._bytes_at = False, None
+    multitouch._was, multitouch._down = None, 0
+    multitouch.take()
+
+
+def test_a_gesture_reaches_take_while_the_layout_holds(reading):
+    multitouch._seen(frame_of((1, 0.30, 0.50), (2, 0.70, 0.50)), 2, 1234.5, 7)
+    multitouch._seen(frame_of((1, 0.20, 0.50), (2, 0.60, 0.50), frame=8, stamp=1234.6),
+                     2, 1234.6, 8)
+    assert multitouch.live() is True
+    g = multitouch.take()
+    assert g.dx == pytest.approx(-0.10)
+
+
+def test_a_frame_that_is_not_the_layout_gives_up_for_the_run(reading, capsys):
+    # a macOS that moved a field: the record no longer carries the frame number
+    multitouch._seen(frame_of((1, 0.30, 0.50), (2, 0.70, 0.50), frame=99), 2, 1234.5, 7)
+    assert multitouch.live() is False
+    assert multitouch.touching() is False
+    assert multitouch.take() is None
+    assert "falls back" in capsys.readouterr().err
+
+
+def test_a_later_good_frame_is_not_read_after_giving_up(reading):
+    multitouch._seen(frame_of((1, 0.3, 0.5), (2, 0.7, 0.5), frame=99), 2, 1234.5, 7)
+    multitouch._seen(frame_of((1, 0.30, 0.50), (2, 0.70, 0.50)), 2, 1234.5, 7)
+    multitouch._seen(frame_of((1, 0.20, 0.50), (2, 0.60, 0.50), frame=8, stamp=1234.6),
+                     2, 1234.6, 8)
+    assert multitouch.live() is False
+    assert multitouch.take() is None
+
+
+def test_the_hand_coming_off_the_pad_is_not_a_failure(reading):
+    multitouch._seen(frame_of((1, 0.30, 0.50), (2, 0.70, 0.50)), 2, 1234.5, 7)
+    multitouch._seen(b"", 0, 1234.6, 8)                  # no contacts
+    assert multitouch.live() is True
+    assert multitouch.touching() is False
+
+
 # ------------------------------------------------------------ the flag is off
 
 
