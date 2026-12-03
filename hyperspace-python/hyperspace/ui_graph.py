@@ -171,8 +171,11 @@ node takes its place in its **area** (`graphview.layout`):
 controllers → audio (the small *other* under it) → modulation → media →
 scene → look-back → effects → outputs (by primitive), left to
 right, each titled faintly on the canvas behind its
-nodes (`_titles`). A node with nothing in and nothing out — an unused
-macro, an unpatched LFO, a group no cable reaches, a lost device — is
+nodes (`_titles`), over a ground of dots — one at each crossing of the
+editor's grid, its ruled lines pushed transparent, each grid below the one
+in view fading in as the canvas is zoomed towards it (`_dots`). A node with
+nothing in and nothing out — an unused macro, an unpatched LFO, a group no
+cable reaches, a lost device — is
 not drawn (`drawn_node`): its area shows one line in its place ("8 idle
 macros · 3 idle LFOs", `_idle_line`) whose **+** shows them under it so
 one can be patched; patched, it is drawn as any node. The picker still
@@ -336,6 +339,16 @@ THROUGH_NO_DELETE = ("a through wire stands for off effects: turn one on (FX) or
                      "off effects line to edit its cables")
 AREA_TIP = "Frame the canvas on this area's boxes (a click on its title does the same)" 
 TITLE_ALPHA = 0.30       # faint: behind the nodes, never one of them
+# the canvas's ground: a dot at each grid crossing instead of the editor's
+# ruled lines, which read as a grid of boxes behind the boxes that matter
+DOT_R = 0.98             # px on screen a dot's half-width, whatever the zoom
+#                          (a square's corners: a touch under the circle it replaced)
+DOT_ALPHA = 0.16         # of `ui.TEXT`: a dot covers far less ground than a ruled line,
+#                          so it carries more ink than one and still reads quieter
+DOT_MIN_PX = 16.0        # the closest two dots come on screen at full strength;
+#                          the grid below sits at half that and fades in over the step
+DOT_FLOOR = 0.08         # of `DOT_ALPHA`: fainter than this, a dot is not drawn at all
+DOT_MAX = 24000          # dots in one frame, at most
 IDLE_TIP = ("Nothing in, nothing out: not drawn so the canvas stays readable. + shows "
             "them here to patch one; patched, it is drawn like any node. The picker "
             "(right-click the canvas) still offers every idle macro.")
@@ -2378,6 +2391,7 @@ def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
         if through > 0.0:
             bg = ed.get_style().color_(ed.StyleColor.bg)
             ed.push_style_color(ed.StyleColor.bg, imgui.ImVec4(bg.x, bg.y, bg.z, bg.w * (1.0 - through)))
+        ed.push_style_color(ed.StyleColor.grid, imgui.ImVec4(0.0, 0.0, 0.0, 0.0))
         corner = imgui.get_cursor_screen_pos()
         ed.begin("##graph", size)
     finally:        # whatever happens, the editor never holds a file a later frame could save into
@@ -2399,6 +2413,7 @@ def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
     imgui.push_font(None, ui.FONT_BASE * graphview.SCALE)    # the canvas's own text size
     density = imgui.internal.get_font_rasterizer_density()
     imgui.internal.set_font_rasterizer_density(held_density(st, canvas_density(density, st["zoom"])))
+    _dots(st)                           # the ground, behind everything
     _place(panel, st, view)
     lay = st["auto"][1]
     _titles(st, lay)                    # behind the nodes
@@ -2492,8 +2507,7 @@ def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
     imgui.internal.set_font_rasterizer_density(density)
     imgui.pop_font()
     ed.end()
-    if through > 0.0:
-        ed.pop_style_color()
+    ed.pop_style_color(2 if through > 0.0 else 1)
 
 
 def effect_errors(panel, view: graphview.View) -> dict[str, str]:
@@ -2550,6 +2564,76 @@ def title_fit(words: str, short: str, room: float, zoom: float, em: float,
         if fits >= floor:
             return text, min(want, fits)
     return short, floor
+
+
+def _dot_walk(wide: float, high: float, dx: float, dy: float) -> tuple[int, int]:
+    """How many dots a canvas rect `wide` × `high` canvas units takes at steps
+    `dx` × `dy`, with one past each edge so a pan brings in no empty band."""
+    return int(wide / dx) + 2, int(high / dy) + 2
+
+
+def _dot_grid(base: float, zoom: float) -> tuple[float, float]:
+    """One axis of the dot grid: its step in canvas units, and how far the dots
+    halfway along it have faded in (0 → not there yet, 1 → as solid as the rest).
+
+    The step doubles until two full-strength dots sit `DOT_MIN_PX` apart on
+    screen. The grid below it — the dots the next doubling would leave out —
+    fades in across that step rather than appearing all at once, so zooming
+    thickens and thins the ground instead of switching it."""
+    step = base
+    while step < DOT_MIN_PX * zoom:
+        step *= 2.0
+    if step <= base:            # zoomed right in: nothing finer than the editor's own grid
+        return step, 0.0
+    half = DOT_MIN_PX / 2.0     # px: where the dots between come in, and where they are solid
+    t = min(1.0, max(0.0, (step / 2.0 / zoom - half) / half))
+    return step, t * t * (3.0 - 2.0 * t)    # smoothstep: no edge where the fade lands
+
+
+def _dots(st: dict) -> None:
+    """The canvas's ground: a dot at each crossing of the editor's grid, on the
+    canvas's own draw list (canvas units inside the editor) before anything else,
+    so behind every node. The editor's own ruled lines are pushed transparent
+    around `ed.begin` — a grid of boxes behind the boxes that matter reads as
+    noise; dots mark the same crossings and say where a node will snap.
+
+    A dot keeps `DOT_R` screen px however far the canvas is zoomed; which dots
+    are there, and how strongly, is `_dot_grid`'s per axis. The grid is walked at
+    half its step wherever the dots between are visible: an even index along an
+    axis is one of the step's own, an odd one is halfway, and a dot halfway along
+    both fades with whichever axis has come in least. More dots than `DOT_MAX`
+    and the fade is dropped — the step's own dots are the grid, and still drawn."""
+    (x0, y0), (x1, y1) = st["seen_rect"]
+    zoom = st["zoom"] or 1.0            # canvas units a screen px
+    size = ed.get_style().grid_size
+    sx, fx = _dot_grid(float(size.x) or 32.0, zoom)
+    sy, fy = _dot_grid(float(size.y) or 32.0, zoom)
+    dx = sx / 2.0 if fx > DOT_FLOOR else sx     # what the walk steps by
+    dy = sy / 2.0 if fy > DOT_FLOOR else sy
+    cols, rows = _dot_walk(x1 - x0, y1 - y0, dx, dy)
+    if cols * rows > DOT_MAX:           # the fade is what costs: the grid itself is cheap
+        dx, dy = sx, sy
+        cols, rows = _dot_walk(x1 - x0, y1 - y0, dx, dy)
+    if cols <= 0 or rows <= 0 or cols * rows > DOT_MAX:
+        return
+    k = ui.TEXT
+    # by index parity: (even, even) is the step's own crossing, the rest are halfway
+    ax = (1.0, fx if dx < sx else 1.0)
+    ay = (1.0, fy if dy < sy else 1.0)
+    paint = [[ui.u32(imgui.ImVec4(k.x, k.y, k.z, DOT_ALPHA * min(ax[i], ay[j])))
+              for j in (0, 1)] for i in (0, 1)]
+    dl = imgui.get_window_draw_list()
+    # a square, not a circle: imgui draws no circle under half a unit, and a dot
+    # this small is zoomed in to a square's few px anyway — at a third of the mesh
+    r = DOT_R * zoom
+    # the walk starts on a crossing of the step itself, so an even index is one
+    first_x = math.floor(x0 / sx) * sx
+    first_y = math.floor(y0 / sy) * sy
+    for i in range(cols):
+        x, row = first_x + i * dx, paint[i & 1]
+        for j in range(rows):
+            y = first_y + j * dy
+            dl.add_rect_filled(imgui.ImVec2(x - r, y - r), imgui.ImVec2(x + r, y + r), row[j & 1])
 
 
 def _titles(st: dict, lay: graphview.Layout) -> None:
