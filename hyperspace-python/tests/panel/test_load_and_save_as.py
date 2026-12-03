@@ -294,6 +294,28 @@ def _location_replaces_the_file_picked(tmp_path, monkeypatch):
         assert any(item.name == "Last One" for item in lib.trash())
 
 
+def _location_replaces_a_link_not_its_target(tmp_path, monkeypatch):
+    """A symlink beside the patch it points at: the file the dialog asked about is
+    the one replaced. `Library.name_at` answers an exact path before a resolved
+    one, so which of the two the index lists first cannot decide the write."""
+    from hyperspace import ui_browse
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        base = lib.home / "loadable"
+        lib.poll(1e9)
+        lib.loaded_patch.save_as("A")
+        target = base / "a.json"
+        link = base / "b.json"
+        link.symlink_to(target)
+        lib.poll(2e9)
+        assert lib.name_at(link) == "b" and lib.name_at(target) == "A"
+
+        r.reg["view.bright"].set(0.37)
+        assert ui_browse.save_at(r.panel, link) == "b"
+        assert not link.is_symlink()                # written as a patch of its own
+        assert lib.name_at(target) == "A"           # the target is untouched
+
+
 OVER_CASES = {
     "the more arrow offers two ways to save": _more_arrow,
     "a typed name lands in the loaded folder": _typed_name,
@@ -302,6 +324,7 @@ OVER_CASES = {
     "a location outside the library writes nothing": _location_refused,
     "a location already there replaces that patch": _location_replaces,
     "a replace writes the file picked, by its own name": _location_replaces_the_file_picked,
+    "a replace writes a link, not what it points at": _location_replaces_a_link_not_its_target,
 }
 
 

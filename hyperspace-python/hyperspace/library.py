@@ -2380,14 +2380,25 @@ class Library:
     def name_at(self, path: Path, group: str = LOADABLE) -> str | None:
         """The name the file at `path` is listed by — a file picked in a
         file dialog (ui_browse) — or None for a file that is no patch of
-        the group in this library."""
+        the group in this library.
+
+        The **path itself** is answered before a file that resolves to it, so a
+        symlink beside the patch it points at is its own listed name and not the
+        target's: a pick is the file the dialog named, and which of the two the
+        index holds first cannot decide it. Resolving is the second road, for the
+        same file reached by another path (``/var`` for ``/private/var``, a
+        symlinked folder above it)."""
+        path = Path(path)
+        for name, p in self._index(group).items():
+            if p == path:
+                return name
         try:
-            want = Path(path).resolve()
+            want = path.resolve()
         except OSError:
             return None
         for name, p in self._index(group).items():
             try:
-                if p == path or p.resolve() == want:
+                if p.resolve() == want:
                     return name
             except OSError:
                 continue

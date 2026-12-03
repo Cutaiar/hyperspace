@@ -209,8 +209,8 @@ def save_at(panel, path: Path) -> str | None:
         return ui_loadable.save_named(panel, name)
     over = lib.name_at(path)
     if over is None:
-        lib.say(warning=f"{Path(path).name}: not saved — that file is not a patch in "
-                        "this library, so nothing of it is written over")
+        lib.say(warning=f"{Path(path).name}: not saved — this library lists no patch at "
+                        "that file, so a save over it could not be found again")
         return None
     if ui_loadable._said(panel, lib.save_as, LOADABLE, over) is None:
         return None
