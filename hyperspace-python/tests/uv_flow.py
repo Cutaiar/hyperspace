@@ -16,7 +16,7 @@ around it; one the shader multiplies into the phase (`u_phase * u_drift`)
 moves the field by `phase × Δ` — whole screens, hours in — and the step
 frame's displacement is far off the rest's.
 
-`tests/test_fx_clock.py` uses it; K2–K4 prove each port with it.
+`tests/render/test_effect_clocks_and_tapers.py` uses it; K2–K4 prove each port with it.
 """
 
 from __future__ import annotations
@@ -148,7 +148,7 @@ def stand(state: FxState, name: str, phase: float) -> None:
 
 def jump(chain: FxChain, src, dst, name: str, param: str, before: float, after: float,
          phase: float, t: float = 100.0, aux=None, w: int = W, h: int = H) -> float:
-    """The step alone, px (register row 580): effect `name`'s field over
+    """The step alone, px: effect `name`'s field over
     the UV source already in `src` (and `aux`, when given, on its aux
     input) with `param` at `before`, then at `after`. The effect's clocks
     stand where `phase` at `before` left them (`stand`, once); `t` is the

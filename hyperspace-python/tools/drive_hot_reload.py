@@ -1,12 +1,12 @@
-"""tools/app_driver.py script: a hot reload in the real app (HR, row 802). Marks modules
-saved, as `tests/test_one_mirror.py` does, so no file in the tree is touched and an app
+"""tools/app_driver.py script: a hot reload in the real app. Marks modules
+saved, so no file in the tree is touched and an app
 running from this checkout reloads nothing. Then says what the reloader said, checks every
 live object it holds is on the class its module now has, and that a hook landed.
 
     uv run python tools/app_driver.py tools/drive_hot_reload.py --out <scratch>/run --every 1000
 
 `HYPERSPACE_TOUCH` names the modules, comma separated (default the four the fault
-was found on). tests/test_hot_reload_app.py runs this with the first module on the
+was found on). tests/contracts/test_kept_for_other_parts.py runs this with the first module on the
 list, so all of them reload. Anything wrong leaves through an exception: the driver
 exits 1 and says why. The last line on stdout is `reloaded: <modules>` when all is well.
 """

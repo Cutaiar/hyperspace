@@ -31,10 +31,10 @@ from PIL import Image, ImageDraw
 from hyperspace import geometry as G
 from hyperspace.fx import FxChain, FxState
 from hyperspace.graph import Wiring
-from hyperspace.graphmigrate import wired_wiring
 from hyperspace.patterns import NAMES as PATTERN_NAMES
 from hyperspace.render import Renderer
 from hyperspace.view import ViewState
+from tools.migration.graphmigrate import wired_wiring
 
 CW, CH = 320, 180           # the test card's corner
 BPM = 120.0

@@ -4,6 +4,10 @@ Hyperspace is a live-visuals app: a 4D polytope driven by music, hands
 (an Ultraleap camera), an APC40 and LFOs, shown on a Pepper's Ghost glass
 and a projector. It is one Python process in `hyperspace-python/`.
 
+> Which docs are authoritative, and what code and tests may contain: the
+> root [`CLAUDE.md`](../../CLAUDE.md). The narrative sections below and
+> everything in `plans/` are history. Check them against the code.
+
 ## Where things are
 
 - **The app:** `hyperspace-python/` (package `hyperspace/`, tests in
@@ -151,13 +155,12 @@ tier**: nothing ships with the app, nothing is "factory", nothing is
 hidden, every preset is listed, loaded, renamed and trashed alike, and a
 fresh library opens an unsaved `untitled` show on a blank preset. The
 twenty-five presets the build shipped, their generator and the `party` /
-`house` shows left the app; the files are the golden frames' corpus now
-(`tests/corpus/`, `tools/golden_frames.py` `CORPUS_PRESETS`, the test
-harness's `seed`), and the goldens' subjects and hashes are unchanged.
+`house` shows left the app (kept as a test corpus until 2026-11-29, then
+cut with everything made from them).
 The band scenes are code data (`hyperspace/scenes/band/`). The PRESETS
 page is the preset strip over a flat list of every preset (click loads;
 rename, ×), the trash at its foot, the patches fold and one line for the
-show (what it is, its name ●, open ▾, save, as…, new) — no pills, no
+show (what it is, its name ●, open ▾, save, as, new) — no pills, no
 "starts on", no drop-down, no module-preset fold. The pads are the desk's
 to set; `startup` stays in the show file for Home. The Drive library's
 `hidden.json` was deleted and the four unhidden shipped presets adopted
@@ -187,7 +190,7 @@ the owner's: no browser lab). D1–D5 are recommendations pending the
 owner (register rows 565–569); hand check 425 ran on the real Joy-Con
 the same day: the flash, every button, the stick's rest and reach, the
 sensors' axes and the outputs all as built (findings and a tape slice in
-the tree, `tests/test_pads_joycon_real.py`); 424 and 426–429 (group AV)
+the tree, `tests/devices/test_pads_nintendo.py`); 424 and 426–429 (group AV)
 remain. **Restart** rather than hot reload (the road's module list
 changed).
 
@@ -284,7 +287,7 @@ an idealized control object; draft PR #342 is its record.
   kernel's** — a Python handler cannot run while the main thread is wedged
   in a driver call, which is when a kill matters most, so handling it would
   cost more than the teardown it would buy.
-  `tests/test_quit_signal.py` runs the real app and interrupts it.
+  `tests/contracts/test_kept_for_other_parts.py` runs the real app and interrupts it.
 - A change to a file format backs the old file up before the first
   rewrite.
 - **Work on current `main`, and stay on it.** `git fetch origin main` before
@@ -293,7 +296,7 @@ an idealized control object; draft PR #342 is its record.
   undoes what merged meanwhile for anyone who runs it (2026-11-07: a branch
   cut before #426 brought the CONTROLS title bar back on the owner's
   screen). After a rebase, check the hand-check numbers and DECISIONS rows
-  against `main`'s (`tests/test_doc_numbers.py`).
+  against `main`'s (`tests/contracts/test_doc_tails.py`).
 
 ## Ideas for later (not started)
 

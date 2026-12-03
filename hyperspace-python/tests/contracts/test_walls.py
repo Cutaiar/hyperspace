@@ -1,0 +1,240 @@
+"""The import walls of ARCHITECTURE, checked over the source: every module is on one side of
+the patch/meta wall, a patch module reaches the meta controller only through the listed
+surface, and the walls' glob keeps a split behind its wall."""
+
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+
+import pytest
+from walls import family, inside, module_of, reaches, shown
+
+from hyperspace import app
+from hyperspace.params import META_PARTS, PARTS
+
+PKG = Path(app.__file__).resolve().parent
+
+DECLARERS = {"continuous", "enum", "toggle", "trigger", "text", "Param"}
+
+
+def _strings_of(tree: ast.Module) -> dict[str, str]:
+    """`NAME = "text"` anywhere in a module: what a `group=NAME` can resolve to."""
+    out = {}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant) \
+                and isinstance(n.value.value, str):
+            for t in n.targets:
+                if isinstance(t, ast.Name):
+                    out[t.id] = n.value.value
+    return out
+
+
+def declared_groups() -> set[str]:
+    """Every group a declaration names in the package's source, for those no fixture
+    reaches: a node that exists only once a graph names it, a device that is not here."""
+    named: dict[str, str] = {}
+    trees = {f: ast.parse(f.read_text()) for f in sorted(PKG.rglob("*.py"))}
+    for tree in trees.values():
+        for k, v in _strings_of(tree).items():
+            if k.endswith("GROUP"):
+                named.setdefault(k, v)
+    out = set()
+    for tree in trees.values():
+        local = {**named, **_strings_of(tree)}
+        for n in ast.walk(tree):
+            if not isinstance(n, ast.Call):
+                continue
+            name = n.func.attr if isinstance(n.func, ast.Attribute) else getattr(n.func, "id", "")
+            if name not in DECLARERS:
+                continue
+            for k in n.keywords:
+                if k.arg != "group":
+                    continue
+                if isinstance(k.value, ast.Constant) and isinstance(k.value.value, str):
+                    out.add(k.value.value)
+                elif isinstance(k.value, ast.Name) and k.value.id in local:
+                    out.add(local[k.value.id])
+    return out
+
+
+def _mods(*names: str) -> set[str]:
+    return set(names)
+
+
+# what a patch is made of, and what draws one
+PATCH_MODULES = _mods(
+    "patches", "loadable", "nodemode", "graph", "schema", "framewords", "modgraph", "modifiers", "modbank",
+    "lfo", "envelope", "sequencer", "patterns", "fx", "mandel", "ghost", "handmesh", "masks", "stack", "view",
+    "field", "geometry", "fractal", "fractal_gl", "shapeframe", "glsl", "motion", "tapers", "render", "media_tex",
+    "segment", "dream", "dreamhook", "media", "previews", "crops")
+# what is set for a performance or an install
+META_MODULES = _mods(
+    "deck", "playlist", "players", "pointer", "app", "devices", "devicelist", "sharedfile", "displays", "surfaces", "surfacelist", "hotplug", "control", "config", "placement",
+    "hotreload", "watchdog", "midiports", "midi", "apc40", "generic", "idle_lights", "gamepad", "pads", "hands", "bridge",
+    "osc", "kinect", "skeleton", "bodytrack", "totem", "poi", "poi_guide", "overlay", "audio", "analysis", "analyzer", "bands",
+    "tempo", "seq_page", "node_desk", "replay", "imgui_gl", "pinch", "multitouch", "pacing", "world", "grip")
+# one module holding both layers' classes, which an import cannot tell apart. `META_NAMES`
+# below stands guard over what a patch module takes from them. DEBT: both-layers-modules
+BOTH_LAYERS = _mods("params", "routing", "routing_sources", "library", "undo", "learn",
+                    "outputs", "groupwords", "hot_slots", "writes")
+# above both: the panel and the headless tools, which may read either
+# (`dkit`: the panel's component kit, imported by the panel alone, importing nothing of
+# the package's)
+ABOVE = _mods("ui", "graphview", "headless", "offline", "dkit")
+
+# The named surface: every way a patch module reaches a module of the meta controller's today,
+# (module, what it imports, the names) and why. A new crossing fails the wall until it is named
+# here, in review's sight
+SURFACE = {
+    ("nodemode", "players"): ({"NUMBERS"}, "a patch names a player, never a device (the glossary)"),
+    ("ghost", "hands.core"): ({"SIDES", "PALM_W", "default_range"},
+                              "the shape of a hand: constants, read while drawing one"),
+    ("loadable", "apc40"): ({"*"}, "an old file's desk rows, spelled as the factory's (`_cc`)"),
+    ("dream", "config"): ({"DEFAULTS"}, "the dream's model paths; lazily, on its worker"),
+    ("media.live", "devices"): ({"*"}, "a live source is a device kind (`Port`)"),
+    ("loadable", "graphview"): ({"*"}, "LISTED, should not cross: a new look's chain, the panel's model"),
+    ("render", "poi"): ({"*"}, "LISTED, should not cross: the guide's state, an experiment's"),
+    ("render", "poi_guide"): ({"PoiGuide"}, "LISTED, should not cross: drawn over the outputs"),
+}
+# The meta controller's names inside `BOTH_LAYERS`, and who may import them
+META_NAMES = ("SHARED_META_", "PER_DECK_", "META_", "MetaRegistry", "MetaTable", "MetaMarks",
+              "DeckInstall", "is_shared_meta_", "is_meta_", "is_per_deck_", "meta_", "push_meta",
+              "install_meta")
+SURFACE_NAMES = {
+    "loadable": {"SHARED_META_GROUPS": "which groups a file's values may not hold",
+               "is_meta_id": "a route's row goes on to the referee, in its words",
+               "meta_row_refusal": "a save filters a row no load would land"},
+    "patches": {"meta_refusal": "a patch file naming a meta param is refused"},
+    "nodemode": {"meta_refusal": "a node's meta params fill no degree of freedom"},
+}
+# …and the handles at run time.
+META_ATTRS = {"meta", "decks", "meta_stack", "push_meta", "players", "session", "meta_reg", "meta_table"}
+SURFACE_ATTRS = {
+    ("dream", "w.meta"): "not ours: a model file's download record",
+    ("segment", "w.meta"): "not ours: a model file's download record",
+}
+
+
+def _module_name(f: Path) -> str:
+    return str(f.relative_to(PKG))[:-3].replace("/", ".").removesuffix(".__init__")
+
+
+def _home(mod: str) -> str | None:
+    """The classified name `mod` falls under (`media.live` under `media`; `ui_graph`
+    under `ui`), or None when it is in no list."""
+    head = mod.split(".")[0]
+    if head.startswith("ui_"):
+        head = "ui"
+    every = PATCH_MODULES | META_MODULES | BOTH_LAYERS | ABOVE
+    return head if head in every else None
+
+
+def _modules() -> list[str]:
+    return [m for m in map(_module_name, sorted(PKG.rglob("*.py"))) if m != "__init__"]
+
+
+def _imports(f: Path, mod: str):
+    """(module imported, [names]) for each relative import of `f`, lazy ones too; `from . import
+    x` is `x`, with "*" as its names, since what is used of it is an attribute."""
+    pkg = mod.split(".")[:-1]
+    if f.name == "__init__.py":
+        pkg = mod.split(".")
+    for n in ast.walk(ast.parse(f.read_text())):
+        if isinstance(n, ast.ImportFrom) and n.level > 0:
+            base = pkg[: len(pkg) - (n.level - 1)]
+            if n.module:
+                yield ".".join([*base, n.module]), [a.name for a in n.names]
+            else:
+                for a in n.names:
+                    yield ".".join([*base, a.name]), ["*"]
+
+
+def test_every_module_is_on_one_side_of_the_patch_meta_wall():
+    """A new module says which side it is on, or fails here; every declared group is in one
+    part; the parts are the patch and meta layers and no others."""
+    assert not [m for m in _modules() if _home(m) is None]
+    sides = (PATCH_MODULES, META_MODULES, BOTH_LAYERS, ABOVE)
+    assert sum(map(len, sides)) == len(set().union(*sides))
+    seen: dict[str, str] = {}
+    for name, groups in PARTS.items():
+        for g in groups:
+            assert g not in seen, f"{g} is in {seen[g]} and {name}"
+            seen[g] = name
+    assert {*META_PARTS, "patch"} == set(PARTS), "two layers and no others"
+    groups = declared_groups()
+    assert {"totem", "poi", "deck", "preset", "output", "hands", "switch"} <= groups
+    every = {g for gs in PARTS.values() for g in gs}
+    assert not groups - every, sorted(groups - every)
+
+
+def test_a_patch_module_reaches_the_meta_controller_only_through_the_surface():
+    """Fails on a crossing not listed, and on a listed one that has gone, so the lists stay
+    what crosses today. `ABOVE` is walled too: no patch module imports the panel."""
+    crossings: dict[tuple[str, str], set[str]] = {}
+    taken: dict[str, set[str]] = {}
+    handles = set()
+    for f in sorted(PKG.rglob("*.py")):
+        mod = _module_name(f)
+        if _home(mod) not in PATCH_MODULES:
+            continue
+        for imported, names in _imports(f, mod):
+            if _home(imported) in META_MODULES or _home(imported) in ABOVE:
+                crossings.setdefault((mod, imported), set()).update(names)
+            if _home(imported) in BOTH_LAYERS:
+                hit = {n for n in names if n.startswith(META_NAMES)}
+                if hit:
+                    taken.setdefault(mod, set()).update(hit)
+        for n in ast.walk(ast.parse(f.read_text())):
+            if isinstance(n, ast.Attribute) and n.attr in META_ATTRS:
+                handles.add((mod.split(".")[0], ast.unparse(n)))
+    assert set(crossings) == set(SURFACE), set(crossings) ^ set(SURFACE)
+    for key, names in crossings.items():
+        allowed, why = SURFACE[key]
+        assert why and ("*" in allowed or names <= allowed), (key, names)
+    assert taken == {m: set(names) for m, names in SURFACE_NAMES.items()}
+    assert handles == set(SURFACE_ATTRS), handles ^ set(SURFACE_ATTRS)
+
+
+# ---- the walls' glob: a split stays behind its wall ----
+
+@pytest.fixture
+def pkg(tmp_path):
+    for name in ("audio.py", "audio_capture.py", "audiobook.py", "audio/__init__.py",
+                 "audio/deep/x.py", "other.py"):
+        f = tmp_path / name
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text("")
+    return tmp_path
+
+
+def test_the_import_scanner_reads_every_shape_of_import(pkg):
+    f = pkg / "audio/deep/x.py"
+    f.write_text(
+        "import os\nimport hyperspace.ui.x\nfrom hyperspace import tapers\nfrom .. import sib\n"
+        "from ...ui_pane import y\nfrom hyperspace.deck import d\n"
+        "def later():\n    import glfw\n    from . import near\n"
+        "class C:\n    from .kid import z\n")
+    assert [(r.ours, r.lazy) for r in reaches(f, pkg)] == [
+        (None, False), (("ui", "x"), False), (("tapers",), False), (("audio", "sib"), False),
+        (("ui_pane",), False), (("deck",), False), (None, True), (("audio", "deep", "near"), True),
+        (("audio", "deep", "kid"), False)]
+    assert inside(pkg / "audio.py", "tapers", 1, pkg) == ("tapers",)
+    assert inside(pkg / "audio_capture.py", "ui.x", 1, pkg) == ("ui", "x")
+    assert inside(pkg / "audio/deep/x.py", "y", 1, pkg) == ("audio", "deep", "y")
+    assert inside(pkg / "audio/deep/x.py", "ui", 3, pkg) == ("ui",)
+    assert inside(pkg / "audio/__init__.py", "y", 1, pkg) == ("audio", "y")
+    assert inside(pkg / "audio.py", "ui", 2, pkg) is None
+    assert module_of(pkg / "audio/__init__.py", pkg) == ("audio",)
+
+
+def test_a_wall_names_a_stem_its_splits_stay_behind_and_a_missing_one_fails_by_name(pkg):
+    assert [shown(f, pkg) for f in family("audio", pkg)] == [
+        "audio/__init__.py", "audio/deep/x.py", "audio.py", "audio_capture.py"]
+    # family runs while pytest collects, so it can't raise: the tests reading it fail by name
+    assert family("gone", pkg) == [pkg / "gone.py"]
+    assert not family("gone", pkg)[0].is_file()
+    for stem in ("audio", "analysis", "analyzer", "bands", "offline", "envelope",
+                 "tempo", "lfo", "routing", "routing_sources", "library", "hands",
+                 "schema", "framewords", "loadable", "patches"):
+        assert all(f.is_file() for f in family(stem)), stem

@@ -68,7 +68,7 @@ In Claude Code, `/deep-review` runs this review on the current branch
 - **A section stays inside the pane; it may scroll down.** There are no
   pages (plan 49): a section scrolls in its body, and no control passes the
   pane's right edge beside the canvas at `SIDE_MIN` and `SIDE_W` or in the
-  narrow band (`tests/test_ui_pane.py::test_every_section_focused_lands_in_view_and_inside_the_pane`,
+  narrow band (`tests/panel/test_pane_fit.py::test_every_section_stays_inside_the_pane_at_every_layout`,
   which checks controls, so look at long text as well).
 - **Widgets fit their narrowest width.** A widget fits the narrowest place
   it is drawn, such as GRAPH's side pane.
@@ -88,6 +88,24 @@ In Claude Code, `/deep-review` runs this review on the current branch
   the code said either number was wrong, because no number said what it was.
   The fix is not better constants; it is not writing constants
   (`hyperspace/dkit/box.py`, `hyperspace/dkit/tokens.py:SPACE`).
+
+## Comments, tests and fixtures
+
+Per the root [`CLAUDE.md`](CLAUDE.md):
+
+- **No history in code.** Comments, docstrings, test names and fixtures
+  carry no plan numbers, register rows, PR numbers, dates, or notes to
+  future agents. `tools/prose_audit.py check` catches the marked ones. Look
+  for unmarked ones too: a paragraph arguing why the code is allowed to be
+  the way it is.
+- **A shortcut goes in `DEBT.md`.** A change that takes a shortcut adds a
+  DEBT entry and at most a `# DEBT: <slug>` pointer at the site. A
+  justification written into the source is a finding.
+- **Plans are not authority.** "Plan N said so" is not a reason a change is
+  right. The reason is ARCHITECTURE, DECISIONS or the behaviour itself. If a
+  plan's intent is still in force, it belongs in DECISIONS.
+- **Fixtures are data, and small.** A large new fixture comes with the tool
+  that generates it, or a reason it can't be generated.
 
 ## The base
 

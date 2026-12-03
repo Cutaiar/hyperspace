@@ -1,11 +1,11 @@
-"""What the import walls share (`test_*_boundary.py`, row 788): a wall names a module by its
+"""What the import walls share (`test_*_boundary.py`): a wall names a module by its
 stem and holds wherever that module's code goes when it is split, so a split can't step out
 from behind it by moving the code to a new file. `audio` is `audio.py`, every `audio_*.py`
 beside it, and everything under an `audio/` package.
 
 `family` runs while pytest collects, so it never raises: an error there would stop the whole
 tier. A stem with no file comes back as the file it should be, and the tests reading it fail
-by name, with `test_type_ratchet.py::test_every_module_a_wall_names_is_there`."""
+by name, with `tests/contracts/test_walls.py::test_a_wall_names_a_stem_its_splits_stay_behind_and_a_missing_one_fails_by_name`."""
 
 from __future__ import annotations
 

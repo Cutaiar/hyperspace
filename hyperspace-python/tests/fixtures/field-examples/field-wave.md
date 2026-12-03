@@ -41,5 +41,5 @@ Waveform Shape square: Wave's rows-slipping slabs.
 
 **Not quite byte for byte.** The five passes draw the Wave file's picture to the bit
 for a smooth wave; with a hard one (square, saw, Steps) a pixel exactly on a slab's
-edge can land on the other side (`tests/test_wave_patch.py` says why). The Wave
+edge can land on the other side (`tests/graph/test_knob_fields.py` says why). The Wave
 effect itself still draws every saved look as it always did.

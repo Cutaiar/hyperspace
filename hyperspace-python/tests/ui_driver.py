@@ -129,7 +129,7 @@ class Driver:
 
     def reveal(self, key: str) -> Action:
         """Scroll a control into view if its section's body has it scrolled
-        out, or cut by its edge (plan 49: a section can be taller than the
+        out, or cut by its edge (a section can be taller than the
         pane; a control out of view is drawn, but takes no click)."""
         self.revealing = key
         yield
@@ -153,6 +153,14 @@ class Driver:
     def press(self, down: bool, button: int = 0) -> Action:
         imgui.get_io().add_mouse_button_event(button, down)
         yield
+
+    def scroll(self, dx: float, dy: float, frames: int = 1) -> Action:
+        """Two fingers on a trackpad where the mouse is: a scroll of (dx, dy)
+        wheel units a frame (GLFW's, a tenth of a point each) for `frames`."""
+        io = imgui.get_io()
+        for _ in range(frames):
+            io.add_mouse_wheel_event(dx, dy)
+            yield
 
     def click(self, to: str | tuple[float, float], button: int = 0, frames: int = 1) -> Action:
         """Move to a control and click it (a right-click with ``button=1``)."""

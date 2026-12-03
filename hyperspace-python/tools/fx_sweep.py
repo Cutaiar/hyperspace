@@ -1,5 +1,5 @@
 """Render effect files over a sweep of their knobs; save the bytes, or check them
-against a save — the proof that moving a file onto shared pieces (plan 67)
+against a save — the proof that moving a file onto shared pieces
 changed nothing.
 
 Every choice, three values of every other knob, every pair of choices, three
@@ -53,8 +53,6 @@ def combos(spec):
             for j in range(len(b.choices)):
                 out.append({a.key: i, b.key: j})
     return out
-
-
 
 
 def render(ctx, saved=None):

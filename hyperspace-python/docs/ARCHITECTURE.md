@@ -45,20 +45,20 @@ runs the one frame loop.
 
 | Component | Modules | Owns | Writes | Boundary (held by) |
 |---|---|---|---|---|
-| **Registry** | `params.py`, `tapers.py` | every `Param`: id, kind, taper, flags, base, this frame's offsets; the base chase held (`Registry.base_chase`, plan 52); each deck's dial readings (`declare_dial`, `dial_id`, `Registry.dial_modes`, and `MetaRegistry.dial_launch`, row 729) | the live objects, once a frame, in `Registry.apply()` | never imports `midi`, `bridge` or `dream` (`tests/test_params.py::test_core_does_not_import_the_midi_adapter`, `tests/test_bridge.py::test_core_does_not_import_the_bridge`, `tests/test_dream.py::test_core_does_not_import_the_worker`). It does import `fx`, `ghost`, `lookback`, `geometry`, `analyzer` and `bands` for their state classes and constants |
-| **Routing table** | `routing.py`, `routing_sources.py`, `modgraph.py`, `modifiers.py` | `Binding` rows, `<home>/bindings.json` (the meta controller's controls), the referee, the desk's layers, the macros, the loadable patch's modifiers (`Bindings.modifiers`), the per-frame modulation pass — the table as a graph in dependency order (`Router.modgraph`; `modgraph.py` the leaf that sorts it, `modifiers.py` the leaf that steps a modifier); what the sources said this frame — feeds, labels, rests, gates, names, the device registry, the source feel, the clock — in `routing_sources.Sources` (plan 44 D2: shared, fed by the devices and the analyzer), each deck's `Router(reg, table, sources)` the evaluator over it | offsets, through `Router.modulate` → `Param.modulate` (the only call site in the package); bases for key / pad rows (`routing.act`) and macro base subscribers | imports nothing above it — no `ui`, `app`, `hands`, `midi`, `bridge`, `learn`, `dream`, `hotreload`, `library`; `routing_sources.py` below `routing` (no `routing`, `params`, `devices`; it writes no param), and it alone imports `glfw` and `gamepad`, lazily, to resolve key and pad names (`tests/test_routing_boundary.py::test_routing_imports_nothing_above_it`, `::test_the_shared_sources_write_no_param`, `::test_importing_routing_pulls_in_no_adapter_or_panel`, `::test_only_router_modulate_calls_param_modulate`) |
-| **Learn** | `learn.py` (with `row_for`, what a wire lands; `clutch_of`, a `turn` row's default gate; `land_moved` / `move_route`, a re-pointed room or turn row landing as `row_for` would) | the armed param and what it waits for, the held Replace / Keep question, the picked desk control, Unbind | table rows, through the table's edit doors | imports only `undo`, `params`, `routing`; the device profile and the device registry (what can be armed, the sink ports) arrive as arguments (`tests/test_learn.py::test_learn_control_needs_no_adapter`) |
-| **Devices** | `devices.py` (the `Device` protocol, `Port`, `DeviceRegistry`, the kind table, `PointCloud`; the pad's `schemes_for`, `SINKS`, `pad_effects`, plan 42), each kind's adapter: `midi.py` + `apc40.py` / `generic.py` (+ `idle_lights.py`, a desk's idle animation), `gamepad.py`, `hands/` (`hands/device.py` the wrapper), `bridge.py`, `osc.py`; and the host's own `app.Keys` / `app.Mouse` | every input and output the meta controller lists in `config.toml`'s `[[devices]]`, each opened behind its entry with its pickup state and a status line; the device list's watch and retry; the point clouds (`DeviceRegistry.clouds`) | MIDI rows / pad buttons / OSC hits / keys / mouse: the **base** (scene-setter slot); hands, bridge `ext`, the pad's axes, OSC axes: only `Router.feed` (feed slot); sinks read effective values after `reg.apply` and send them out, writing nothing | `devices.py` is the one importer of every adapter module, each inside its device's `open`; the core never imports `midi`, `bridge`, `osc` (above, and `tests/test_app_boundary.py`); routing and learn are handed the registry as an argument (`Router.use`, `Learn.devices`); `hands/core.py`, `signal.py`, `tape.py` import nothing from the package and `hands/device.py` and `hands/panel.py` are the only pieces that know the host (`tests/test_hands_boundary.py`); only `osc.py` and `devices.kinds()` name the OSC device (`tests/test_osc.py::test_only_osc_py_and_the_kind_table_name_the_osc_device`) |
-| **Audio source** | `audio.py`, `analysis.py`, `analyzer.py`, `bands.py` (and the tests' `offline.py`) | capture or file playback, the FFT, the N band lanes | `Analyzer.lanes` (read by `Router.modulate`), the lanes' names (`AudioEngine.publish`) | imports only itself, `tapers` and `motion` (`tests/test_audio_boundary.py`) |
-| **LFOs, envelopes, sequencer and clock** | `modbank.py`, `lfo.py`, `envelope.py`, `sequencer.py`, `tempo.py` | the modulator banks (plan 31: voices by stable id, up to 16 a bank) — the LFOs (four by default) and the envelopes (AHDSR, 1–5 always there for the sequencer's lanes); the step sequencer (five lanes × eight steps read off the clock); one tap-tempo clock with its trigger epoch | `Router.feed("lfo" / "env" / "seq", …)`, their labels and rests (`seq`'s lanes are trigger kinds); the sequencer queues envelope fires stamped with each step's time | `modbank`, `sequencer` and `tempo` import nothing from the package, `lfo` and `envelope` only `modbank`; registry, router and clock arrive as arguments (`tests/test_lfo_boundary.py`, `tests/test_modbank.py::test_modbank_imports_nothing_from_the_host`, `tests/test_envelope_boundary.py`, `tests/test_sequencer.py::test_the_sequencer_imports_nothing_from_the_host`) |
-| **Render stack** | `geometry.py`, `fractal.py`, `fractal_gl.py`, `shapeframe.py`, `view.py`, `field.py`, `graph.py`, `render.py`, `glsl.py`, `fx.py`, `masks.py`, `lookback.py`, `dream.py`, `segment.py`, `ghost.py`, `handmesh.py`, `outputs.py`, `overlay.py`, `shaders/` | GL resources, `ViewState`, the shared camera (the eye, `eye.*`), the render graph (below), the instance field, the frame history, the dream worker, the segment workers and the mask passes (plan 39), the faces' picture, the one wall clock (`Renderer.now`) | the screen; `ViewState.integrate` writes `ang` directly | reads parameters, never writes one: `render.py` and `fx.py` import no `params`, `routing`, `library`, `preset`, `undo`, `control` (`tests/test_render.py::test_the_render_stack_imports_no_registry`); `outputs.py` imports `moderngl` and `glsl` only (`tests/test_outputs.py::test_outputs_imports_nothing_from_app_ui_or_params`); `dream` is imported only by `app._open_dream` behind `[dream] enabled` and is the one module that imports `torch` at its top (`tests/test_dream.py::test_core_does_not_import_the_worker`, which reads `segment.py`'s top-level imports too); plan 39: `masks.py` (the mask passes) imports `moderngl`, `numpy` and `glsl` only (`tests/test_graph_masks.py::test_masks_is_a_leaf`), and `segment.py` (the segment worker) is imported only inside `Renderer.segmenter`, on a segment's first need — never by `graph.py` (`tests/test_graph_segment.py::test_graph_py_never_imports_segment_py`), never on `import hyperspace.app`; Vision, `objc` and torch are imported inside the worker's first job (`Backend.open`) |
-| **World** (plans 59, 60) | `world.py`, `grip.py` | the things drawn (`World.objects`: `shape`, `hand.left`, `hand.right`, each a `WorldObject` with a `home` and an `offset` `Pose`, drawn as home ∘ offset) and the registries keyed by them — `bodies` (`Body`: velocity, drag, an inertia fixed in the body, `boxed` / `place` for the box), `joints` (`Joint`, plan 60: the hand rig's spring-damper and its inertia clutch), `puppets` (`Palm`), `clip` (empty); the rig's physics (plan 60: `World._joints`, a rigid body stepped as its angular momentum, `World.box`, `spring_of`, `shaped_inertia`, `rot3`); `WorldObject.bounded` and `World.to_space` / `World.to_object` (plan 64, part 2: the shape crossing between an object and the space a view is inside, its offset, body motion and joint's hold re-expressed so nothing moves, `app._space`); `grip.py` (plan 60): `GripState`, `grip.register` (the `grip.*` patch group, each deck's: `Deck.build`, `headless.make_app`), `grip.apply` (the on-air deck's grip onto the shape's body and joint, the two clutches, a new look sent home, once a frame), `grip.lanes` / `grip.publish` (the `grip:*` lanes), `lane_closed`, `clutch_of`, `shape_clutch_of`; `Pose` (a 4-vector, the pair qL, qR, a scale; 3D is qL = qR); `World.default`, `World.frame`, `World.offset_matrix`, `World.reset`, `World.targets` (what a hot reload re-classes), `shape_home`, `register`; the quaternion helpers `qmul`, `qconj`, `qnorm`, `qexp`, `qlog`, `quat_of`, `left_matrix`, `right_matrix` (`world.reset`, a shared meta trigger). One world on the host, every renderer's (`Renderer.world`) | the poses, in `_step_world` (step 13a); nothing in the registry but through `world.reset`; the renderer sets `World.box` from the scene drawn (as the poi's) | `world` a leaf: imports nothing from the package (`tests/test_world.py::test_the_world_imports_nothing_from_the_package`); `grip` imports only `world`, the lanes and the registry duck-typed; the renderer reads it duck-typed (`Renderer.world`, `World.offset_matrix` → `geometry.model_matrix(zoom, pan, offset)`), and an identity offset is the matrix of before, byte for byte (`tests/test_world.py::test_the_default_world_draws_every_frame_byte_for_byte_as_none`); a turned offset turns a 3D shape's depth cue (`geometry.turned_depth`, plan 60) |
-| **Graph** (in the render stack) | `graph.py` | the frame as nodes — geometries (the shape, the hands, a point cloud), the scene, layers, composites, one effect node per effect instance the loadable patch wires (wherever its wires put it: onto the faces, the pattern, the backdrop, an output or an `aux`), the pattern, backdrop and switch nodes, the look-back and the dream, the masks (plan 39: `matte`, `cut`, and `segment` with its `fg` / `bg` / `mask` pins), the history, the outputs — built by `build_graph` from the renderer's `Wiring` alone (a loadable patch's `/7` `graph` section, every edge a wire; a window's ports its own wires, else All outputs' by the meta controller's bus cables), the listed clouds and the effect files present, evaluated once a frame in dependency order; node instances (`ghost.2`, `fx.acid.2`), the graph JSON's reader (`read_graph`, `NODE_KINDS`) | the screens, through the render stack's passes; nothing in the registry | imports `moderngl`, `numpy`, `geometry` and `outputs` only — no `params`, `routing`, `library`, `preset`, `undo`, `control`, `devices`, and neither `masks` nor `segment`, `Vision` or `torch` (plan 39: the passes and the worker are reached duck-typed, `frame.r.mask_passes()`, `frame.r.segmenter(name)`); node methods are `run` / `paint` / `draw` / `image` / `depth`, never `apply`, `modulate`, `snapshot`, `set_value` (`tests/test_graph.py::test_graph_imports_only_the_render_stack_and_names_no_write`); the device registry reaches it duck-typed (`Renderer.cloud_source`) |
-| **Panel** | `ui.py`, `ui_*.py`, `hands/panel.py`, `control.py`, `graphview.py` | imgui state, page selection, the Replace / Keep modal, the routing page's edits, the GRAPH page (`ui_graph.py` drawing `graphview.py`'s model on `imgui_node_editor`; its editor context held on the panel; its selection published on the panel as `Panel.graph_selected` / `graph_selected_at`, driven from outside by `Panel.select_graph_node`, its params `Panel.graph_selected_params`; CONTROLS pinned to the control window, the whole of it or right of the desk and pad column, by `ui.panel_rect` / `ui.panel_w` (`Panel.panel_rect` this frame; `Panel.panel_left`, its left edge or None while hidden, which `ui_desk.room` and `ui_pad.room` read), shown and hidden by `ui.panel` (H, the desk's chip); the desk's × is `ui_desk._close`, the pad's `ui_pad.close`, each bringing a hidden panel back rather than leave the window empty, row 808; the two diagrams' shared geometry in `ui_diagram.py`, a leaf, so each module imports alone: `tests/test_hot_reload_app.py::test_every_module_imports_alone`) | param **bases** through `Param.set*`; table rows through the table's edit doors and `Learn` | only `app`, `hands/panel.py` and the `ui*` modules import `ui*`. By convention: no test holds it; `graphview` imports no imgui (`tests/test_graphview.py::test_graphview_imports_no_imgui`) and edits only through the table's own calls and the loadable patch's `graph` section |
-| **Media** | `media/` (`frame`, `source`, `ids`, `pool`, `adapters`, `still`, `video`, `proxy`, `transport`, `mixer`, `channels`, `folder`, `thumbs`, `live`, `ndi`, `syphon`, `camera`, `panel`, `publish`), `media_tex.py`, `ui_media.py` | the eight channels (`MediaState`: bins, sources, transports), the media folder (`MediaFolder`), live kinds, the built-in `panel:graph` (`media.panel.PanelSource`, 2026-11-02: the GRAPH canvas off `outputs.CanvasTap`, answered by `app.MediaResolver.builtin` before the devices' feeds; `media.live.SharedSource` is what it and `LiveSource` share — holders under one lock, the newest frame, the status words; whether GRAPH is drawing is read from the panel, `Panel.canvas_px`, through `on_page`), the publishers; `MediaTextures` (a texture per channel; one wrapper per distinct GPU texture — name, size and the source's generation, every channel's together) on the renderer; a keyed channel's black is clear (plan 87: `media_tex.Key`, `key_of`, `FIT_FS`'s key modes, in `Renderer._media_fit` through `_fit_pass`, feathered by `_key_ramp`) | nothing in the registry: `media.<c>.*` params are read when a channel polls; `MediaTextures` writes textures, `publish` hands finished frames to Syphon / NDI | `import hyperspace.app` imports none of `av`, `pillow_heif`, `syphon`, `cyndilib`, `AVFoundation`: each adapter library is imported inside the function that opens a source (`tests/test_app_boundary.py`); the render graph reaches a channel duck-typed (`graph.MEDIA_CHANNELS`, held equal to `channels.CHANNELS` by a test); the frame thread never decodes, resizes, scans or joins (below); a `segment` (plan 39) wired straight from a channel whose newest `MediaFrame` has CPU pixels (a camera, NDI) and a cover fit hands the worker that array (`Renderer.media_now`) and no readback runs — the shortcut changes where the worker reads, never what is wired |
-| **Library** | `library.py`, `loadable.py`, `patches.py`, `config.py` | the library root (`Library.home`: module presets, loadable patches, patches (plan 40, §3.11), shows (projects) — the home, or the folder `[library] path` names; one tier since 2026-10-28: nothing ships with the app, every loadable patch is yours; loadable patches in folders, plan 48), the machine home (`Library.machine`: `last_show`, the trash since plan 48), the desk's bank of twenty-four, `config.toml` (its `[[devices]]` list checked per entry, the old device tables translated; `config.read_devices` for the registry's watch) | bases through `Registry.restore`; a loadable patch load replaces the table's performer rows, desk layer and macros | `library` imports `params` and `undo` (and `routing`, `preset` lazily), never `config` (`tests/test_app_boundary.py::test_the_library_never_imports_config`) |
-| **Undo** | `undo.py` (with `keep_open` / `let_close`, a step a held control or a clutch keeps open; `watching`, a registry's own `Undo`) | the undo and redo stacks, the last settled state | bases (`Registry.restore`) and the table's loadable patch parts, on ⌘Z / Ctrl+Z only | a leaf: imports nothing from the package and never touches `modulate` or `feed` (`tests/test_undo.py::test_undo_imports_nothing_from_the_package`) |
-| **Host** | `app.py`, `hotreload.py`, `placement.py`, `watchdog.py` | construction order, the frame loop (plan 59: the world's step, `_step_world`; a palm into the world, `palm_in_world` / `palms_in_world`, through the ghost hands' calibration), the windows and render outputs, the hold (plan 38: the program's held wiring, bus cables and values, the preview renderer), the reload watch list, the stall log, where the library is (`[library] path` → `Library(path, machine=home)`) | bases for the relative writers (↑ / ↓; the pad's sticks are the pad device's own, `gamepad.steer`); no key of its own but `app.LOOP_KEYS` | builds the device registry (`app._open_devices`: every device behind its own `[[devices]]` entry) and the dream worker behind `[dream] enabled` (`_open_dream`, the one gate left); `Host.devices`, one close list `Host.adapters == (media, devices, dream_io)` (the media close first); importing `app` imports no gated adapter, no `osc`, no `pythonosc`, no `torch`, no `leap`, and (plan 39) no `hyperspace.segment`, `Vision`, `CoreML` or `torchvision` (`tests/test_app_boundary.py::test_importing_app_leaves_every_gated_adapter_unimported`); the host hands the program renderer `[segment]` (`renderer.segment_cfg`) and closes its segment workers beside the dream's, at quit and restart; `placement` is a leaf (`tests/test_placement.py::test_placement_imports_nothing_from_the_package`) |
+| **Registry** | `params.py`, `tapers.py` | every `Param`: id, kind, taper, flags, base, this frame's offsets; the base chase held (`Registry.base_chase`, plan 52); each deck's dial readings (`declare_dial`, `dial_id`, `Registry.dial_modes`, and `MetaRegistry.dial_launch`, row 729) | the live objects, once a frame, in `Registry.apply()` | never imports `midi`, `bridge` or `dream` (`tests/registry/test_import_walls.py::test_the_leaves_import_nothing_and_params_no_adapter`, `tests/render/test_boundary.py::test_the_core_never_imports_the_dream_worker`). It does import `fx`, `ghost`, `lookback`, `geometry`, `analyzer` and `bands` for their state classes and constants |
+| **Routing table** | `routing.py`, `routing_sources.py`, `modgraph.py`, `modifiers.py` | `Binding` rows, `<home>/bindings.json` (the meta controller's controls), the referee, the desk's layers, the macros, the loadable patch's modifiers (`Bindings.modifiers`), the per-frame modulation pass — the table as a graph in dependency order (`Router.modgraph`; `modgraph.py` the leaf that sorts it, `modifiers.py` the leaf that steps a modifier); what the sources said this frame — feeds, labels, rests, gates, names, the device registry, the source feel, the clock — in `routing_sources.Sources` (plan 44 D2: shared, fed by the devices and the analyzer), each deck's `Router(reg, table, sources)` the evaluator over it | offsets, through `Router.modulate` → `Param.modulate` (the only call site in the package); bases for key / pad rows (`routing.act`) and macro base subscribers | imports nothing above it — no `ui`, `app`, `hands`, `midi`, `bridge`, `learn`, `dream`, `hotreload`, `library`; `routing_sources.py` below `routing` (no `routing`, `params`, `devices`; it writes no param), and it alone imports `glfw` and `gamepad`, lazily, to resolve key and pad names (`tests/routing/test_import_walls.py::test_routing_imports_nothing_above_it_and_pulls_in_no_adapter`, `::test_the_shared_sources_write_no_param`, `::test_routing_imports_nothing_above_it_and_pulls_in_no_adapter`, `::test_only_router_modulate_calls_param_modulate`) |
+| **Learn** | `learn.py` (with `row_for`, what a wire lands; `clutch_of`, a `turn` row's default gate; `land_moved` / `move_route`, a re-pointed room or turn row landing as `row_for` would) | the armed param and what it waits for, the held Replace / Keep question, the picked desk control, Unbind | table rows, through the table's edit doors | imports only `undo`, `params`, `routing`; the device profile and the device registry (what can be armed, the sink ports) arrive as arguments (`tests/learn/test_desk_learn.py::test_a_desk_control_learn_binds_one_patch_row_with_no_file_and_no_adapter`) |
+| **Devices** | `devices.py` (the `Device` protocol, `Port`, `DeviceRegistry`, the kind table, `PointCloud`; the pad's `schemes_for`, `SINKS`, `pad_effects`, plan 42), each kind's adapter: `midi.py` + `apc40.py` / `generic.py` (+ `idle_lights.py`, a desk's idle animation), `gamepad.py`, `hands/` (`hands/device.py` the wrapper), `bridge.py`, `osc.py`; and the host's own `app.Keys` / `app.Mouse` | every input and output the meta controller lists in `config.toml`'s `[[devices]]`, each opened behind its entry with its pickup state and a status line; the device list's watch and retry; the point clouds (`DeviceRegistry.clouds`) and the bodies fitted to them (`DeviceRegistry.body`) | MIDI rows / pad buttons / OSC hits / keys / mouse: the **base** (scene-setter slot); hands, bridge `ext`, the pad's axes, OSC axes: only `Router.feed` (feed slot); sinks read effective values after `reg.apply` and send them out, writing nothing | `devices.py` is the one importer of every adapter module, each inside its device's `open`; the core never imports `midi`, `bridge`, `osc` (above, and `tests/host/test_frame_order.py`); routing and learn are handed the registry as an argument (`Router.use`, `Learn.devices`); `hands/core.py`, `signal.py`, `tape.py` import nothing from the package and `hands/device.py` and `hands/panel.py` are the only pieces that know the host (`tests/devices/test_import_walls.py`); only `osc.py` and `devices.kinds()` name the OSC device (`tests/devices/test_import_walls.py::test_only_osc_py_and_the_kind_table_name_the_osc_device`) |
+| **Audio source** | `audio.py`, `analysis.py`, `analyzer.py`, `bands.py` (and the tests' `offline.py`) | capture or file playback, the FFT, the N band lanes | `Analyzer.lanes` (read by `Router.modulate`), the lanes' names (`AudioEngine.publish`) | imports only itself, `tapers` and `motion` (`tests/audio/test_import_boundary.py`) |
+| **LFOs, envelopes, sequencer and clock** | `modbank.py`, `lfo.py`, `envelope.py`, `sequencer.py`, `tempo.py` | the modulator banks (plan 31: voices by stable id, up to 16 a bank) — the LFOs (four by default) and the envelopes (AHDSR, 1–5 always there for the sequencer's lanes); the step sequencer (five lanes × eight steps read off the clock); one tap-tempo clock with its trigger epoch | `Router.feed("lfo" / "env" / "seq", …)`, their labels and rests (`seq`'s lanes are trigger kinds); the sequencer queues envelope fires stamped with each step's time | `modbank`, `sequencer` and `tempo` import nothing from the package, `lfo` and `envelope` only `modbank`; registry, router and clock arrive as arguments (`tests/modulators/test_boundary.py`) |
+| **Render stack** | `geometry.py`, `fractal.py`, `fractal_gl.py`, `shapeframe.py`, `view.py`, `field.py`, `graph.py`, `render.py`, `glsl.py`, `fx.py`, `masks.py`, `dream.py`, `segment.py`, `ghost.py`, `handmesh.py`, `surfaces.py`, `outputs.py`, `overlay.py`, `shaders/` | GL resources, `ViewState`, the shared camera (the eye, `eye.*`), the render graph (below), the instance field, the frame history, the dream worker, the segment workers and the mask passes (plan 39), the faces' picture, the one wall clock (`Renderer.now`) | the screen; `ViewState.integrate` writes `ang` directly | reads parameters, never writes one: `render.py` and `fx.py` import no `params`, `routing`, `library`, `preset`, `undo`, `control` (`tests/render/test_boundary.py::test_the_render_stack_imports_no_registry`); `outputs.py` imports `moderngl`, `glsl` and `surfaces` (a leaf: numpy and the standard library, `tests/render/test_surfaces.py::test_surfaces_is_a_leaf`) only (`tests/render/test_boundary.py::test_outputs_imports_nothing_from_app_ui_or_params`); `dream` is imported only by `app._open_dream` behind `[dream] enabled` and is the one module that imports `torch` at its top (`tests/render/test_boundary.py::test_the_core_never_imports_the_dream_worker`, which reads `segment.py`'s top-level imports too); plan 39: `masks.py` (the mask passes) imports `moderngl`, `numpy` and `glsl` only (`tests/graph/test_segment.py::test_the_worker_is_fed_what_moved_and_reached_only_through_the_renderer`), and `segment.py` (the segment worker) is imported only inside `Renderer.segmenter`, on a segment's first need — never by `graph.py`, never on `import hyperspace.app`; Vision, `objc` and torch are imported inside the worker's first job (`Backend.open`) |
+| **World** (plans 59, 60) | `world.py`, `grip.py` | the things drawn (`World.objects`: `shape`, `hand.left`, `hand.right`, each a `WorldObject` with a `home` and an `offset` `Pose`, drawn as home ∘ offset) and the registries keyed by them — `bodies` (`Body`: velocity, drag, an inertia fixed in the body, `boxed` / `place` for the box), `joints` (`Joint`, plan 60: the hand rig's spring-damper and its inertia clutch), `puppets` (`Palm`), `clip` (empty); the rig's physics (plan 60: `World._joints`, a rigid body stepped as its angular momentum, `World.box`, `spring_of`, `shaped_inertia`, `rot3`); `WorldObject.bounded` and `World.to_space` / `World.to_object` (plan 64, part 2: the shape crossing between an object and the space a view is inside, its offset, body motion and joint's hold re-expressed so nothing moves, `app._space`); `grip.py` (plan 60): `GripState`, `grip.register` (the `grip.*` patch group, each deck's: `Deck.build`, `headless.make_app`), `grip.apply` (the on-air deck's grip onto the shape's body and joint, the two clutches, a new look sent home, once a frame), `grip.lanes` / `grip.publish` (the `grip:*` lanes), `lane_closed`, `clutch_of`, `shape_clutch_of`; `Pose` (a 4-vector, the pair qL, qR, a scale; 3D is qL = qR); `World.default`, `World.frame`, `World.offset_matrix`, `World.reset`, `World.targets` (what a hot reload re-classes), `shape_home`, `register`; the quaternion helpers `qmul`, `qconj`, `qnorm`, `qexp`, `qlog`, `quat_of`, `left_matrix`, `right_matrix` (`world.reset`, a shared meta trigger). One world on the host, every renderer's (`Renderer.world`) | the poses, in `_step_world` (step 13a); nothing in the registry but through `world.reset`; the renderer sets `World.box` from the scene drawn (as the poi's) | `world` a leaf: imports nothing from the package (`tests/world/test_objects_and_registries.py::test_the_world_and_the_grip_import_only_what_they_may`); `grip` imports only `world`, the lanes and the registry duck-typed; the renderer reads it duck-typed (`Renderer.world`, `World.offset_matrix` → `geometry.model_matrix(zoom, pan, offset)`), and an identity offset is the matrix of before, byte for byte (`tests/world/test_drawing.py::test_the_default_world_draws_every_frame_byte_for_byte_as_none`); a turned offset turns a 3D shape's depth cue (`geometry.turned_depth`, plan 60) |
+| **Graph** (in the render stack) | `graph.py` | the frame as nodes — geometries (the shape, the hands, a point cloud), the scene, layers, composites, one effect node per effect instance the loadable patch wires (wherever its wires put it: onto the faces, the pattern, the backdrop, an output or an `aux`), the pattern, backdrop and switch nodes, the masks (plan 39: `matte`, `cut`, and `segment` with its `fg` / `bg` / `mask` pins), the history, the outputs — built by `build_graph` from the renderer's `Wiring` alone (a loadable patch's `/7` `graph` section, every edge a wire; a window's ports its own wires, else All outputs' by the meta controller's bus cables), the listed clouds and the effect files present, evaluated once a frame in dependency order; node instances (`ghost.2`, `fx.acid.2`), the graph JSON's reader (`read_graph`, `NODE_KINDS`) | the screens, through the render stack's passes; nothing in the registry | imports `moderngl`, `numpy`, `geometry` and `outputs` only — no `params`, `routing`, `library`, `preset`, `undo`, `control`, `devices`, and neither `masks` nor `segment`, `Vision` or `torch` (plan 39: the passes and the worker are reached duck-typed, `frame.r.mask_passes()`, `frame.r.segmenter(name)`); node methods are `run` / `paint` / `draw` / `image` / `depth`, never `apply`, `modulate`, `snapshot`, `set_value` (`tests/graph/test_boundaries.py::test_graph_imports_only_the_render_stack_and_names_no_write`); the device registry reaches it duck-typed (`Renderer.cloud_source`) |
+| **Panel** | `ui.py`, `ui_*.py`, `hands/panel.py`, `control.py`, `graphview.py` | imgui state, page selection, the Replace / Keep modal, the routing page's edits, the GRAPH page (`ui_graph.py` drawing `graphview.py`'s model on `imgui_node_editor`; its editor context held on the panel; its selection published on the panel as `Panel.graph_selected` / `graph_selected_at`, driven from outside by `Panel.select_graph_node`, its params `Panel.graph_selected_params`; CONTROLS pinned to the control window, the whole of it or right of the desk and pad column, by `ui.panel_rect` / `ui.panel_w` (`Panel.panel_rect` this frame; `Panel.panel_left`, its left edge or None while hidden, which `ui_desk.room` and `ui_pad.room` read), shown and hidden by `ui.panel` (H, the desk's chip); the desk's × is `ui_desk._close`, the pad's `ui_pad.close`, each bringing a hidden panel back rather than leave the window empty, row 808; the two diagrams' shared geometry in `ui_diagram.py`, a leaf, so each module imports alone: `tests/contracts/test_kept_for_other_parts.py::test_every_module_imports_alone`) | param **bases** through `Param.set*`; table rows through the table's edit doors and `Learn` | only `app`, `hands/panel.py` and the `ui*` modules import `ui*`. By convention: no test holds it; `graphview` imports no imgui (`tests/panel/test_import_walls.py::test_graphview_imports_no_imgui`) and edits only through the table's own calls and the loadable patch's `graph` section |
+| **Media** | `media/` (`frame`, `source`, `ids`, `pool`, `adapters`, `still`, `video`, `proxy`, `transport`, `mixer`, `channels`, `folder`, `thumbs`, `live`, `ndi`, `syphon`, `camera`, `panel`, `publish`), `media_tex.py`, `ui_media.py` | the eight channels (`MediaState`: bins, sources, transports), the media folder (`MediaFolder`), live kinds, the built-in `panel:graph` (`media.panel.PanelSource`, 2026-11-02: the GRAPH canvas off `outputs.CanvasTap`, answered by `app.MediaResolver.builtin` before the devices' feeds; `media.live.SharedSource` is what it and `LiveSource` share — holders under one lock, the newest frame, the status words; whether GRAPH is drawing is read from the panel, `Panel.canvas_px`, through `on_page`), the publishers; `MediaTextures` (a texture per channel; one wrapper per distinct GPU texture — name, size and the source's generation, every channel's together) on the renderer; a keyed channel's black is clear (plan 87: `media_tex.Key`, `key_of`, `FIT_FS`'s key modes, in `Renderer._media_fit` through `_fit_pass`, feathered by `_key_ramp`) | nothing in the registry: `media.<c>.*` params are read when a channel polls; `MediaTextures` writes textures, `publish` hands finished frames to Syphon / NDI | `import hyperspace.app` imports none of `av`, `pillow_heif`, `syphon`, `cyndilib`, `AVFoundation`: each adapter library is imported inside the function that opens a source (`tests/host/test_boundary.py`); the render graph reaches a channel duck-typed (`graph.MEDIA_CHANNELS`, held equal to `channels.CHANNELS` by a test); the frame thread never decodes, resizes, scans or joins (below); a `segment` (plan 39) wired straight from a channel whose newest `MediaFrame` has CPU pixels (a camera, NDI) and a cover fit hands the worker that array (`Renderer.media_now`) and no readback runs — the shortcut changes where the worker reads, never what is wired |
+| **Library** | `library.py`, `loadable.py`, `patches.py`, `config.py` | the library root (`Library.home`: module presets, loadable patches, patches (plan 40, §3.11), shows (projects) — the home, or the folder `[library] path` names; one tier since 2026-10-28: nothing ships with the app, every loadable patch is yours; loadable patches in folders, plan 48), the machine home (`Library.machine`: `last_show`, the trash since plan 48), the desk's bank of twenty-four, `config.toml` (its `[[devices]]` list checked per entry, the old device tables translated; `config.read_devices` for the registry's watch) | bases through `Registry.restore`; a loadable patch load replaces the table's performer rows, desk layer and macros | `library` imports `params` and `undo` (and `routing`, `preset` lazily), never `config` |
+| **Undo** | `undo.py` (with `keep_open` / `let_close`, a step a held control or a clutch keeps open; `watching`, a registry's own `Undo`) | the undo and redo stacks, the last settled state | bases (`Registry.restore`) and the table's loadable patch parts, on ⌘Z / Ctrl+Z only | a leaf: imports nothing from the package and never touches `modulate` or `feed` (`tests/undo/test_safety_net.py::test_undo_imports_nothing_from_the_package`) |
+| **Host** | `app.py`, `hotreload.py`, `placement.py`, `watchdog.py` | construction order, the frame loop (plan 59: the world's step, `_step_world`; a palm into the world, `palm_in_world` / `palms_in_world`, through the ghost hands' calibration), the windows and render outputs, the hold (plan 38: the program's held wiring, bus cables and values, the preview renderer), the reload watch list, the stall log, where the library is (`[library] path` → `Library(path, machine=home)`) | bases for the relative writers (↑ / ↓; the pad's sticks are the pad device's own, `gamepad.steer`); no key of its own but `app.LOOP_KEYS` | builds the device registry (`app._open_devices`: every device behind its own `[[devices]]` entry) and the dream worker behind `[dream] enabled` (`_open_dream`, the one gate left); `Host.devices`, one close list `Host.adapters == (media, devices, dream_io)` (the media close first); importing `app` imports no gated adapter, no `osc`, no `pythonosc`, no `torch`, no `leap`, and (plan 39) no `hyperspace.segment`, `Vision`, `CoreML` or `torchvision` (`tests/host/test_boundary.py::test_importing_app_leaves_every_gated_adapter_unimported`); the host hands the program renderer `[segment]` (`renderer.segment_cfg`) and closes its segment workers beside the dream's, at quit and restart; `placement` is a leaf (`tests/host/test_boundary.py::test_placement_imports_nothing_from_the_package`) |
 
 **Everything points at the registry; the registry points at nothing
 above it.** Devices and sources feed the router; the router writes
@@ -68,18 +68,38 @@ stack only reads.
 **Leaves** — modules that import nothing from the package, so anything
 may import them: `writes`, `analysis`, `tapers`, `motion`, `undo`, `placement`,
 `geometry`, `patterns`, `tempo`, `modbank`, `glsl`, `gamepad`, `apc40`,
-`generic`, `watchdog`, `modgraph`, `players`, `pointer`, `world`, `hands/signal.py`, `hands/tape.py`.
+`generic`, `watchdog`, `modgraph`, `players`, `pointer`, `world`, `surfaces`, `hands/signal.py`, `hands/tape.py`.
 `devices` imports nothing from the package at load: every adapter, and
-`routing`, only inside a function. Near-leaves: `outputs`, `fx`,
-`lookback` and `masks` (plan 39) import only `glsl`; `grip` (plan 60) only `world`; `view` and `field` only `geometry`; `lfo` and
+`routing`, only inside a function. Near-leaves: `fx`
+and `masks` (plan 39) import only `glsl`, and `outputs` only `glsl` and `surfaces`; `grip` (plan 60) only `world`; `view` and `field` only `geometry`; `lfo` and
 `envelope` only `modbank` (plan 31), `sequencer` none of these and
 `hands/core.py` none (all of them but `outputs`, `masks` and
 `field` also `writes`, whose `Observed` their settings are;
 `hands` and `sequencer` by the owner, 2026-11-25); `modifiers` only
 `motion` and `tapers`; `routing_sources` only `motion` (plan 44 D2,
-`tests/test_routing_boundary.py`) (`modgraph` is held by
-`tests/test_modgraph.py::test_modgraph_is_a_leaf`; `modifiers` by convention
+`tests/routing/test_import_walls.py`) (`modgraph` is held by
+`tests/routing/test_import_walls.py::test_modgraph_motion_players_and_pointer_are_leaves`; `modifiers` by convention
 and the hot reloader's order test).
+
+**Old files are the tool's, never the app's.** The app reads the current
+schema of each of its files only — a loadable patch `hyperspace.loadable/13`
+(`schema.refusal`), a patch `hyperspace.patch/4` (`patches.forward`), an
+install file `hyperspace.install/1` (`library.install_refusal`) — and
+refuses an older one whole, in words naming `tools/migrate_library.py`,
+nothing landed and the file untouched. Every step that lifts an old file
+lives in `tools/migration/` — `loadables` (the content-keyed fixes, then
+`graphmigrate.forward`), `fragments`, `shows`, with `graphmigrate`,
+`lookback` and `palettecompat` — which only the tool, other tools and the
+tests import; nothing under `hyperspace/` does
+(`tests/library/test_old_files_refused.py`).
+`bindings.json`, `devices.json` and `config.toml` keep their own load-time
+migrations. What the app shares with the migration lives in two near-leaves
+that import only `graph` and each other: `schema` (the loadable patch's kind, `SAVE_SCHEMA`, `BUS_KEY`,
+`GROUPS_KEY`, `schema_version`, `group_number`, `effect_of`,
+`section_effects`) and `framewords` (the factory frame `factory_wiring`,
+the scene's pins `DEPTH_PIN` / `COVER_PIN`, the folded look-back's and
+dream's group names and defaults, `merge_entries`, OUTPUT's
+`through_wires`).
 
 ---
 
@@ -89,12 +109,12 @@ and the hot reloader's order test).
 runs `app.frame(host, now, dt, fps)` in its loop — the one place the
 frame order exists. `main` keeps what needs the window system (events,
 `imgui.new_frame()`, `now` and `dt`, the swaps).
-`tests/test_app_boundary.py::test_the_frame_runs_in_the_documented_order`
+`tests/host/test_frame_order.py::test_the_frame_runs_in_the_documented_order_and_a_clean_frame_clears_the_toast`
 pins this order over stubs:
 
 | # | Step | Writes |
 |---|---|---|
-| 0 | `clock.tick(now)`, `reloader.poll()`; Q quits (Esc does not); ⌘R restarts (claims R's edge first) | — |
+| 0 | `clock.tick(now)`, `reloader.poll()`; no polled key quits (the close button, Ctrl+C and the window manager's ⌘Q do); ⌘R restarts (claims R's edge first) | — |
 | 1 | `router.keys(keys)` — key rows, R, F1–F8 / ⇧F1–F8, ⌘Z among them; ↑ / ↓ ride `view.depth4` (`_ride_depth`) | bases |
 | 2 | `devices.poll(dt, now, router=, learn=)` — **the scene-setter slot**: every open device in `[[devices]]` order is polled (`poll`), offered to an armed Learn (`learn`), then delivers its rows (`act`). The pad: `Pad.poll`, `gamepad.learn_from`, `router.pad(pad)` (the `axis` lanes fed, then the button rows), then the sticks' camera job (`gamepad.steer`: each stick or trigger no route names, through `nudge` / `scale`, `router.claimed("axis")`); each MIDI desk: `MidiIO.poll` — the rows of its layer that is up and the invariant rows, knob glides, an armed desk Learn's candidate; the bridge and a `midi-out`: their ports looked for again; an OSC device: its socket read, its hits as rows; a cloud: its frame. Every ~30 frames the registry also looks at `config.toml`'s mtime (`DeviceRegistry.watch`). Right after it, `media.poll(dt, now)` (plan 32): each of the eight channels checks whether the id at its slot changed (a source opened, the old one queued for the closer thread), steps a timed source's transport and tells its source where to be, and every second asks the resolver again; it decodes, scans and joins nothing | bases (`media.<c>.*` are read, not written) |
 | 3 | `router.follow_macros()` — a macro whose base moved sets its base subscribers' bases | bases |
@@ -131,22 +151,18 @@ Rules that follow from the order:
   reads it. So an LFO owning
   another LFO's depth, a macro scaling a push, a `scale` that is itself
   modulated all land **this frame**
-  (`tests/test_lfo.py::test_an_lfo_owning_another_lfos_depth_changes_its_output_the_same_frame`,
-  `tests/test_routing.py::test_a_macro_owned_by_a_hand_scales_a_lanes_push_the_same_frame`),
-  and every corpus loadable patch (`tests/corpus/presets/`) lands the same values as before, a frame
-  earlier where it was late
-  (`tests/test_routing.py::test_every_factory_loadable_lands_the_same_values_one_frame_earlier`).
+  (`tests/modulators/test_bank_stepping.py::test_an_lfo_owning_another_lfos_depth_changes_its_output_the_same_frame`,
+  `tests/routing/test_macros.py::test_a_performer_on_a_macro_moves_only_its_depth_subscribers_the_same_frame`).
   **Nothing reads a stale value but through a delay node**: a loop that
   passes through no `delay` modifier is refused — its last cable in table
   order is kept off (a loop of modifiers alone: its last modifier's input
   on the loop), the row left in the table and the file, a note on
   ROUTING's head (`Router.modgraph_notes`;
-  `tests/test_routing.py::test_a_cycle_without_a_delay_disables_its_last_cable_with_a_note`,
-  `tests/test_modgraph.py::test_a_loop_of_modifiers_alone_keeps_its_last_input_off_with_a_note`).
+  `tests/routing/test_modulation_graph.py::test_a_loop_with_no_delay_keeps_its_last_cable_off_with_a_note`).
   A delay that closes a loop runs first and emits its input's lane as it
   stood last frame, so the loop is exactly one frame late; a delay on no
   loop runs after its input and holds it for the next frame
-  (`tests/test_modgraph.py::test_a_loop_through_a_delay_runs_exactly_one_frame_late`).
+  (`tests/routing/test_modulation_graph.py::test_a_loop_through_a_delay_runs_exactly_one_frame_late`).
   A macro's base subscribers are scene-setters (step 3), not part of the
   order. Only the params something later in the pass reads are landed in
   it; every other param lands in step 11, in registry order, as before. `Param.apply` is idempotent within a frame (`Registry.begin_frame`
@@ -155,12 +171,12 @@ Rules that follow from the order:
   frame's objects: `output.apply` (step 5) and the analyzer (step 7). The
   sinks run **after** `apply()` (step 12) and read this frame's effective
   values, so a param sent to the DAW is not a frame behind
-  (`tests/test_sinks.py::test_a_param_routed_to_the_bridge_sends_its_effective_value_after_apply`,
-  `tests/test_routing.py::test_sinks_still_send_after_apply`).
+  (`tests/devices/test_sinks.py::test_a_routed_param_goes_out_as_its_effective_value_after_apply_only_on_change`,
+  `tests/routing/test_sinks.py::test_a_sink_reads_the_effective_norm_or_the_lane_after_apply`).
 - **Devices poll with the scene-setters, feed with the sources, send
   after `apply()`** — the three slots of the registry, each over the open
   devices in `[[devices]]` order
-  (`tests/test_devices.py::test_devices_run_in_list_order_poll_learn_act_then_feed_then_send`).
+  (`tests/devices/test_frame_slots_and_decks.py::test_devices_run_poll_learn_act_then_feed_then_send_in_list_order`).
   `ORDER` pins them by stub name: the pad's rows and its camera job, then
   MIDI's rows, then the bridge's ports in step 2; the hands and the
   bridge's `ext` in step 8; the bridge's sink rows in step 12.
@@ -169,11 +185,11 @@ Rules that follow from the order:
   the offsets on it combine in one `apply()`. The one writer after
   `apply()` is `ViewState.integrate`; `Param.apply` adopts that write as a
   delta on the base next frame
-  (`tests/test_modulation.py::test_a_direct_object_write_is_adopted_into_the_base`).
+  (`tests/registry/test_base_and_landing.py::test_a_write_to_the_object_behind_a_modulated_param_folds_into_the_base`).
 - **The undo watcher sits between the scene-setters and the feeds**, so it
   sees every base this frame's keys, devices' rows and macros wrote and no
   performer has run. It writes nothing; `edit.undo` / `edit.redo` are
-  key-row triggers in step 1 (`tests/test_undo.py::test_an_idle_app_makes_no_step`).
+  key-row triggers in step 1 (`tests/undo/test_what_is_watched.py::test_an_idle_app_makes_no_step`).
 - **Guards.** Each device's every step (`DeviceRegistry._guard`: one
   device's exception is its own `error:` line and the frame's toast, and
   the next device runs; a raising `poll` skips that device's rows for the
@@ -181,9 +197,9 @@ Rules that follow from the order:
   render draw and the panel draw are each wrapped: hot-reloaded code that
   raises sets `reloader.runtime_error` (cleared by the next clean frame)
   and the loop goes on
-  (`tests/test_app_boundary.py::test_a_raising_step_is_recorded_and_the_windows_still_draw`,
-  `::test_a_raising_adapter_is_a_note_that_survives_the_frame`,
-  `tests/test_devices.py::test_one_devices_exception_never_stops_the_frame`).
+  (`tests/host/test_frame_order.py::test_a_raising_step_is_recorded_and_the_rest_of_the_frame_and_both_windows_still_run`,
+  `::test_a_raising_adapter_is_a_note_that_survives_the_frame_and_a_clean_frame_clears_it`,
+  `tests/devices/test_one_device_fails_alone.py::test_a_raise_in_one_devices_poll_or_feed_is_its_error_line_and_the_rest_run`).
   The key block is not wrapped, so the module-level `undo.push` /
   `undo.undo` / `undo.redo` catch their own exceptions (`undo._guarded`).
   A raising render draw is also `watchdog.RenderWatch`'s: logged to
@@ -195,13 +211,12 @@ Rules that follow from the order:
   Schmitt edge, `HandsIO._in_box`). An absent hand's axes read `NaN`, so
   its rows let go and the base returns that frame; nothing downstream
   knows there is a box
-  (`tests/test_hands.py::test_a_hand_outside_the_box_reads_absent_everywhere`).
+  (`tests/devices/test_hands_box.py::test_a_hand_outside_the_box_reads_absent_everywhere`).
 - **Shared meta params are declared before the show lands.** `app.main` calls
   `app._desk_table` (`routing.register_desk`, then
   `slew = routing.SLEW_DEFAULT_S`) and `overlay.register_switches` before
   `library.attach(reg)`, which takes the registry as it stands as "fresh"
-  and then lands the show's session values
-  (`tests/test_app_boundary.py::test_the_app_starts_with_knob_smoothing_at_80_ms_and_a_show_keeps_its_own`).
+  and then lands the show's session values.
 
 ### Drawing: the render graph, a picture per output
 
@@ -213,8 +228,9 @@ framebuffer. `Renderer._draw_frame` settles the frame's size under the
 render cap and ticks the effect folder, then **evaluates the render
 graph** (`graph.py`): the graph for these views — built by
 `graph.build_graph` from the renderer's `Wiring` (the loadable patch's wired
-frame) and the listed `cloud` devices, and reused until the window count,
-the wiring or the clouds change (`Renderer._graph_for`; a window's mutes
+frame; plan 93: its point clouds among its nodes, each naming its device),
+and reused until the window count or the wiring change
+(`Renderer._graph_for`; a window's mutes
 never rebuild it) — runs its nodes once each, in
 dependency order settled when it was built (`Graph.order`,
 `Graph.evaluate`), each node timed on the GPU (`render.PassTimer`). For
@@ -222,16 +238,14 @@ one default output:
 
 ```text
 GEOMETRY   [cloud …]  shape   hands[.n]    draw calls in the shared camera (the eye); a hands
-                      node is in the scene only if a wire puts it in `scene.geometry`
+                      node or a cloud is in the scene only if a wire puts it in `scene.geometry`
 SCENE      scene      the solid geometries first (a cloud, in-scene hands: depth written),
                       then the see-through shape, painter-sorted, depth-tested against them;
                       the face picture first, only while a picture other than the plain
                       pattern is wired into `shape.faces` (plan 33)
-LAYER      lookback(cover)   the faces' mask, only while the look-back occludes
+LAYER      scene(cover)      the faces' mask, `scene.cover`, only where a wire takes it (a cut's mask)
            hands.layer       Ghost.layer: the hands alone, own colour + depth — only if a wire reads it
 BACKDROP   backdrop   the scene over `backdrop.image` at `backdrop.alpha` (plan 35: `grounded` merged)
-HISTORY    lookback   the age-weighted trail of its `image`, alone (plan 36; the echoes' clock);
-                      dream (plan 36) is its own node: its `image` in, the dreamed picture out
 EFFECT     acid … palette, acid.slot.2 …   one node per wired effect instance, and a pass
                       per slot past the first (plan 89: the instance on another picture, the
                       one set of knobs); on, its pass over its input into a
@@ -245,15 +259,30 @@ SHOWN      shown(src) one per distinct picture an output shows → the window it
                       the picture's only consumer at the frame size, else a frame texture
                       [a slot chain over a hands composite stands down to its effects
                        while it bends nothing: Shown.fallback]
-HISTORY    lookback(capture)   the ring takes what is wired to `lookback.capture`, exactly
-                      once, after every Shown, every delay's write and every output's
-                      hands and guide source (a sink: it runs when nothing shows the look-back)
 OUTPUT     output.N   its own `image` wire, else `output.all`'s, else the ground; the hands
                       over it, the guide over everything, through the window's mutes; the
                       flips; dim: Renderer.dim × the view's own (Renderer.dim_pass)
 EXIT  views[0].target bound again with its rect and blending, a raise included
 THEN in app._draw_render: glFlush; each window Presenter.present then swap, output 1's
-  from the frame target (`Root.frame`, views[0].target), the pacing window's last
+  from the frame target (`Root.frame`, views[0].target), the pacing window's last;
+  each window's handoff carries its display's surface (`app._surfaced`), and a surface
+  that changes something is the present's last step (`Handoff` step 6): what steps 1–5
+  made, into a texture of the window's size, drawn through the slices and masks — the
+  slices that are on and not refused (`surfaces.drawn`), in list order, each over the
+  last, its `dst` edge feathered inside it; then the display's masks over them all.
+  A slice is drawn one of two ways. With no `grid`, per fragment through the exact
+  inverse of its pin's homography: all the slices in one pass (`SURFACE_FS`), as long
+  as none is warped. With a `grid` (a warp), as a mesh: `surfaces.tessellate` cuts it
+  into `MESH_PER` × `MESH_PER` quads per grid cell on the CPU, each vertex where
+  `surfaces.evaluate` puts it, its (u, v) on the slice, and the pin's homogeneous weight
+  as its w, so a grid that bends nothing maps exactly as the pin does; the presenter
+  keeps each warped slice's vertex and index buffers and vertex array (its own context's)
+  until the slice or the window's size changes (`Presenter._mesh`). A surface with a
+  warped slice is drawn slice by slice (`Presenter._slice_by_slice`): the ground, each
+  slice mixed over it by its cover (dual-source blending, `MESH_FS` for a warped one,
+  `SLICE_FS` for a flat one), then the masks mixing the ground back in (`GROUND_FS`),
+  which is `SURFACE_FS`'s arithmetic. A warped slice's feather is a ramp in (u, v) near
+  its border, measured in window px by the rate (u, v) changes there
 ```
 
 **On air and off air** (plan 44 D5, the owner, 2026-11-04). `deck.MetaController` owns two
@@ -265,11 +294,11 @@ before the dim (`deck.Fade`). The panel looks at either (`point_panel`): on the 
 its backdrop is that deck's picture (`Fade.preview`), output 1 rides a second `Preview` (the
 ON AIR inset), and GRAPH frames its canvas red. Two verbs and no others: the crossfade, by
 hand or timed, and `copy_on_air`. HOLD, TAKE and DROP are gone (plan 38's program and preview,
-`hold.py`), since with two decks there is nothing to hold. No patch reaches the other deck:
-`tests/test_on_off_air.py::test_no_patch_reaches_the_other_deck`. One accepted exception (the
+`hold.py`), since with two decks there is nothing to hold. No patch reaches the other deck.
+One accepted exception (the
 owner, 2026-11-06, row 790): with the analyzer on the mix, the on-air deck's video sound reaches
 the off-air deck's audio routes, because the analyzer hears what the room hears
-(`tests/test_video_sound_path.py`; the toggle says so). Row 702 has the other known limits: the
+(`tests/audio/test_listen_to_the_mix.py`; the toggle says so). Row 702 has the other known limits: the
 shared dream worker, and a Drive sync landing on the panel's deck.
 
 A Scene or Layer node *makes* a texture; the history, composite and
@@ -282,7 +311,7 @@ is a node of its own. Evaluating the frame as a graph moved no pixel of
 the 427 golden frames recorded before it, and making each effect its
 own node (plan 30) moved none of the 556 recorded before that, nor did
 the modulation graph and the wire list (plan 28) move any of the 580
-recorded before them (`tests/test_golden_frames.py`).
+recorded before them (`tests/render/test_golden_frames.py`).
 
 **Effects as nodes; placement** (plan 30, plan 33). Plan 30 made effects
 nodes; plan 33 removed the stack they sat in. Every effect instance is an
@@ -309,7 +338,7 @@ the palette's lights-out and camera-in ports and no node uses it. A
 **mask** (plan 39) is the owner's meaning: a pattern, a pixel passes (1)
 or it does not (0), a value between only at an edge a feather or softness
 asked for; one channel, 8-bit, at its maker's size. It never rides in a
-picture's alpha. Its makers are `matte`, `segment.mask` and `scene.cover`;
+picture's alpha. Its makers are `matte`, `segment.mask`, `handmask`, `bodymask` and `scene.cover`;
 its takers `cut.mask` and `lookback.cover`. **The promotion is one-way:** a
 mask may be wired into any picture port and reads there as white
 (premultiplied, opaque) where it passes and black elsewhere, fitted by
@@ -342,9 +371,55 @@ GRAPH the port is drawn once wired, a field cable dropped on the knob's own row
 wires it (`graphview.knob_pin`), and its menu's **depth ▸** sets the depth
 (`graphview.depth_choices`, `set_wire_depth`). A slot reads its effect's knob
 fields, as it reads its knobs. **A retired effect** (Hue cycle, plan 67) is
-rewritten on load by the ladder's last step, keyed on its file
-(`graphmigrate.hue_turns`; a fragment's, `patches.forward`), and the steps
-before it still place it where an old stack ran it (`graphmigrate.RETIRED_SPECS`).
+rewritten by the migration's last step, keyed on its file
+(`graphmigrate.hue_turns`; a fragment's, `migration.fragments.forward`), and
+the steps before it still place it where an old stack ran it
+(`graphmigrate.RETIRED_SPECS`).
+
+**The past is the delay's stack** (plan 90 H1, plan 67 §7.1: history is a stack of
+T). A delay's **Depth** (`delay[.n].depth`) is how many of the pictures it takes — at
+its own rate, plan 34 D's `every` / `frames` / `hz` — it keeps for a reader; its own
+picture stays the last it took, byte for byte. The stack (`stack.DelayStack`) sits
+beside the pair and never replaces it: at the turn (`Renderer._turn_delays`) a pair
+that took a picture hands it to its stack, one GPU copy (`stack.copy_layer`,
+`glCopyTexSubImage3D` through PyOpenGL) into a layer of a half-float **texture array**
+— one sampler for every entry (the Mac's GL has sixteen units), not a 3D texture
+(2048 px deep at most, and its filtering would blend the ring's seam). A stack is
+made only on a reader's ask (`Renderer.delay_stack`) and released when none has asked
+for `SIZED_KEEP_FRAMES`; it only grows (a Depth driven down reads fewer); each deck's
+stacks hold at most `stack.BUDGET` (1 GiB, `stack.held` by context and renderer), and
+past it a delay keeps the frames that fit and says so — never none. Each entry
+keeps its age in seconds on the stack's own clock. A **stack port** (`graph.STACK`,
+`fx.STACK`) takes a delay and nothing else (`STACK_IS_A_DELAYS`); an effect file
+reads one by saying so (`// @takes stack stack`), and only such a file declares the
+stack and its helpers (`fx.STACK_HEAD`: `stack_frame`, `stack_at`), bound on unit 2
+(the hook's: a stack reader has no hook). The readers are files: **Read** (an echo:
+the frame At steps back; a field on At is a time displace) and **Trail** (the kept
+frames laid oldest first, weighted `level · ½^(age / fade)`, over by alpha or added).
+**The look-back is retired onto them** (H2, row 1175): a saved `lookback` opens as
+Curve → Fade (keyed, peak/linear) → Resize (512) → Delay ═► Trail → Cut (a Matte of
+its occluder) → Cut (its cover), its echo pins as Reads (`graphmigrate.lookbacks`,
+the migration's last step), folded in one group `look-back` (row 1180; the tracers
+starter lands its parts so too; named **trail** since H3). A live graph refuses a
+look-back in words (`graph.LOOKBACK_RETIRED`); only the migration reads an old one.
+
+**The dream is an effect file** (plan 90 H3, rows 1181–1185): `shaders/fx/dream.glsl`
+with a Python half, `dreamhook.py` (`// @hook dream`, as the Mandelbrot's). Its pass
+pulls the worker's newest result into the instance's texture, and — once a frame, and
+only when the worker takes a job (`ready`) — copies its input 1:1 into an RGBA8 target
+at the input's own size and reads it back, handing the worker the knobs with the
+picture (`params_of`: the worker reads no registry); the file returns the result on
+unit 2, its input until one lands; the effect's own `mix` (1) and `blend` (mix) lay it
+back. The worker (`dream.py`, torch, behind `[dream] enabled`) hangs on
+`FxChain.dream_source` (`app._open_dream`; `deck.Fade.lend` moves it between decks)
+and dreams RGBA: Hold (`fx.dream.k`) blends what it holds with each picture (1: none),
+the gradient gated by the held alpha — alpha is coverage, a keyed input dreams where it
+is lit. One live dream: the first instance that runs holds the worker, another passes
+through, said (`FxChain.said`, read into its node's words). A saved dream opens as its
+chain folded in a group **dream** — Resize (keyed) → Dream → Hue turn / Palette / Curve
+→ Fade → Composite over (`graphmigrate.dreams`, after `lookbacks`; `split_retired` and
+the fragment ladder too); the starters land the same. The LOOKBACK page is retired:
+the dream's knobs are its FX strip.
 
 **Running with no input** (R15, row 1114). An effect or slot nothing is wired
 into is never built — unless it is a generator, which `graph.runs_unfed` alone
@@ -372,9 +447,9 @@ wires ride in `Wiring`, so the graph is rebuilt when they change. A
 refused wire (another type, a missing node or port, two into one port, a
 loop) is dropped with a note — the port takes nothing (plan 36: no
 default fills it)
-(`tests/test_graph_wires.py::test_a_wire_into_an_output_overrides_its_switch_and_an_unnamed_output_keeps_them`,
-`::test_a_wire_of_the_wrong_type_or_into_a_missing_port_is_a_note_and_the_default`,
-`::test_a_cycle_of_wires_is_refused`). The GRAPH page edits both this
+(`tests/graph/test_windows_and_the_bus.py::test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing`,
+`tests/graph/test_refused_wires.py::test_a_refused_wire_takes_nothing_and_the_save_writes_what_runs`,
+`tests/graph/test_loops.py::test_a_wire_closing_a_loop_is_refused_and_the_rest_stand`). The GRAPH page edits both this
 graph and the modulation (§5).
 
 **The free graph** (plan 33). An effect exists where the loadable patch wires it
@@ -403,7 +478,7 @@ byte for byte. A **switch** (`graph.SwitchNode`, eight `IMAGE` inputs,
 `switch[.n].select` declared by `params.declare_switches`) passes its
 picked input through as a cut; `Graph.pulled(frame)` follows only the
 picks, so an unselected branch is not made and an unread channel is not
-uploaded. **Old loadable patches** are read as this graph on load
+uploaded. **Old loadable patches** are lifted to this graph by the tool
 (`graphmigrate.migrate`: the effects that are on, or driven, in
 `(order, name)` order become the run; `view.media`, `backdrop.channel` and
 a route onto either become channel wires or a switch) and written back
@@ -412,8 +487,8 @@ as they were when nothing needs more: `preset.schema_of` picks `/5`
 below that lays `legacy_values` over the values and strips the plan-33
 words from the section (`legacy_section`). The render side imports none
 of this; `graph.py` still imports the render stack only
-(`tests/test_graph_free.py`, `tests/test_graph_faces.py`,
-`tests/test_graph_switch.py`, `tests/test_graph_migrate.py`). Pictures
+(`tests/graph/test_save_and_load.py`, `tests/graph/test_scenes_and_composites.py`,
+`tests/graph/test_switch.py`). Pictures
 unmoved: the 661 goldens before it.
 
 **The wired frame** (plan 35). The three paragraphs above (placement,
@@ -423,11 +498,17 @@ pipeline, read the wired frame's names and wires below (`hands`,
 `hands.guide`, `lookback`, `channel.a`; the run is wires into
 `output.all.image`). Since plan 35 there is no default graph:
 every section the app reads is a **wired frame** (`"frame": "wired"`), and
-`graph.build_graph(views, wiring, clouds, effects)` builds only what its
+`graph.build_graph(views, wiring, effects)` builds only what its
 wires reach (`graph.reaches`: a path to an output's port, to `output.all`'s
 or to `lookback.capture`). The frame's own nodes are ordinary: `shape`,
-`scene` (its `geometry` port takes the shape, the hands and the clouds the
-meta controller lists, in wire order), `backdrop` (`scene` over `image`), `pattern`,
+`scene[.n]` (its `geometry` port takes the shape, the hands and the point
+clouds, in wire order — plan 92 phase 2: a scene is a camera onto the one
+world, `scene.<n>` declared by `{"kind": "scene", "instance": n}`, its eye
+`eye.<n>.*` (`view.EyeState`), its pins `scene.<n>.cover` / `.depth`, its
+target its own (`render.ScenePass`); a shape seen by two scenes is posed once
+a frame, `Renderer.pose_shape`, and drawn through each eye, `draw_posed`; plan 93: `cloud[.n]`, declared by `{"kind": "cloud",
+"device": <role>}`, posed and copied as the shape by its `cloud[.n].*` params,
+`view.CloudState`), `backdrop[.n]` (`scene` over `image`; plan 92: `backdrop.<n>` declared by `{"kind": "backdrop", "instance": n}`, its alpha `backdrop.<n>.alpha`, `view.BackdropState`), `pattern`,
 `lookback` (`image`, `capture`, `occluder`), `hands[.n]` with its
 `.layer` and `.guide`, `channel.<c>`, effects and their slots (plan 89:
 `acid.slot.2`, declared by the effect's `"slots"`, drawn as ports of its one
@@ -449,15 +530,14 @@ every output's hands and guide source, so what is wired into
 `lookback.capture` runs although nothing shows the look-back, and it closes
 no loop. A node no path reaches is unreached (kept, drawn faint, never
 built); a wire into `output.N` past the window count builds nothing and is
-reported dormant. **Old loadable patches** are migrated to the wiring today's frame
+reported dormant. **Old loadable patches** are migrated by the tool to the wiring today's frame
 drew (`graphmigrate.migrate`: plan 33's run, then `renamed`, then
 `wired_section`, written once into All outputs by `frame_wires`), and each
 golden output state is that output's own wires (`output_wires`). It is
 proved, not hoped: `graph.signature(g)` fingerprints the chains behind each
 output's `image`, `hands`, `guide`, `depth` and stand-down plus the order
 of the nodes a frame can show, and `tests/fixtures/frame-signatures.json`
-records 125 cases first made by the deleted `default_graph`
-(`tests/test_graph_frame.py::test_the_wired_frame_builds_what_default_graph_builds`).
+records 125 cases first made by the deleted `default_graph`.
 The 717 goldens before the plan did not move; 24 are new, for three `/6`
 fixtures (741; 757 with plan 34 T4's resize fixtures). The ids are renamed in one table (`graph.new_id`,
 `old_id`, `param_prefix`; `graphmigrate.renamed`), and a save writes the
@@ -502,8 +582,8 @@ and `FRAME_EDGES` for an old section's read before it migrates; both leave
 an edge into a delay out. GRAPH draws none of the internals: `delay(write)`
 is not a node on the canvas, a delay's `image` port is the pin
 `rin:<delay>/image`. Pictures unmoved: the 741 goldens before the resize fixtures
-(`tests/test_graph_delay.py`, `tests/test_graph_echo.py`,
-`tests/test_graph_resize.py`, `tests/test_graph_feedback.py`).
+(`tests/graph/test_delay.py`,
+`tests/graph/test_resize.py`, `tests/graph/test_loops.py`).
 
 **The WYSIWYG graph** (plan 36, `hyperspace.preset/7`). The graph on GRAPH
 is the whole truth: nothing is filled in at load (`graphmigrate.migrate`'s
@@ -524,9 +604,16 @@ no edge is hidden, and a window shows only its own wires.
   else nothing. `Output.settle`, `Shown.fallback` and the bent stand-down
   are deleted; a window's hands mute removes the hands layer from that
   window's chain (`_Build._mute_hands`).
+- **The cloud's cable.** A cloud device is the meta controller's, so its wire
+  into the scene (`cloud → scene.geometry`, `cloud.2 → scene.geometry`, one per
+  listed cloud device, `graph.cloud_wire`) is drawn on GRAPH like a bus cable
+  and stands until the show cuts it; `BusCuts` holds the cut and
+  `graph.is_fixture_wire` names both kinds, so GRAPH cuts and joins them the
+  same way. Any other fixture-owned wire is one more set of defaults.
 - **Hidden edges, now ports.** `pattern → shape.faces` (unwired: plain
   faces), `scene.cover → lookback.cover`, `hands → hands.layer` and
-  `hands.guide`, `cloud.N → scene.geometry`, `scene.depth →
+  `hands.guide`, `cloud.N → scene.geometry` (plan 93: the patch's own wire,
+  its node its own entry), `scene.depth →
   composite.depth` with `blend` a param of each composite. The loop check's
   `HIDDEN_EDGES` is retired with them.
 - **Look-back and dream.** `lookback` records `image` into its own ring
@@ -536,12 +623,9 @@ no edge is hidden, and a window shows only its own wires.
   picture with its chroma; `dream.on` off passes the input through and
   stops the worker; one live dream, a second refused in words. Old loadable patches
   migrate to `scene → lookback → dream → composite → output`.
-- **Schema `/7`.** A save writes `/7` only; `graphmigrate` reads `/4`-`/6`
-  as an explicit one-way migration with a note on load, and
-  `tools/migrate_library.py` rewrites a library (the 25 corpus files,
-  `tests/corpus/presets/`, are its output, their `/6` sources in
-  `tests/fixtures/factory-sources/`).
-  `graph.signature` and the goldens prove each migration. The depths onto
+- **Schema `/7`.** A save writes `/7` only; `graphmigrate` lifts `/4`-`/6`
+  by an explicit one-way migration, and `tools/migrate_library.py` rewrites
+  a library with it (today: to `/13`, the one schema the app reads). The depths onto
   the effects' retapered params are moved without a schema bump
   (`units["fx.depth"]` marks a file; `tools/retaper_routes.py`, wave 0 T1).
 - **A new loadable patch and "preset only".** `LoadedPatch.new` lays `shape → scene →
@@ -564,11 +648,13 @@ no edge is hidden, and a window shows only its own wires.
   occluded trail, not the raw capture (`plans/36-wysiwyg-graph.md`,
   register row 412).
 
-**Masks and vision** (plan 39, rows 440–497). Three node kinds, built
+**Masks and vision** (plan 39, rows 440–497; the hand mask, rows 1210–1214;
+the body mask, rows 1220–1224). Five node kinds, built
 by `_Build._make` only where a wire reaches them, their params declared
 per instance (`params.declare_mattes`, `declare_cuts`, `declare_segments`,
-groups `matte`, `cut`, `segment`, the loadable patch's) and read as `Frame.mattes`,
-`.cuts`, `.segments`; the passes are `masks.MaskPasses` (`Renderer.mask_passes()`,
+`declare_handmasks`, `declare_bodymasks`, groups `matte`, `cut`, `segment`,
+`handmask`, `bodymask`, the loadable patch's) and read as `Frame.mattes`,
+`.cuts`, `.segments`, `.handmasks`, `.bodymasks`; the passes are `masks.MaskPasses` (`Renderer.mask_passes()`,
 compiled once, each into its own `_frame_target`, never reading what it writes).
 
 - **`matte[.n]`**: `image` in, a mask out (`MatteNode`, one `MATTE_FS`
@@ -583,6 +669,23 @@ compiled once, each into its own `_frame_target`, never reading what it writes).
   picture, elsewhere premultiplied transparent black scaled by
   `cut.amount`; `cut.invert`. No mask, or one making nothing: the picture
   through, byte-identical, no pass.
+- **`handmask[.n]`** (rows 1210–1214): a hands node in on `hands`, a mask
+  out at the frame's size (`HandMaskNode`, one `POLYGON_FS` pass): the closed
+  polygon of the two thumb tips and two index tips (`hand_polygon`), joined
+  round their centre, through the hands layer's camera (`Settled.layer`) or
+  the scene's (`handmask.eye`), `grow`, `feather`, `invert`, faded with the
+  fainter hand. One hand or none: a mask that passes nothing, said on the node.
+- **`bodymask[.n]`** (rows 1220–1224): a cloud node in on `cloud`, a mask out
+  at the frame's size (`BodyMaskNode`, one `POLYGON_FS` pass): the polygon
+  four (or five) joints of the body fitted to that cloud make on screen
+  (`body_polygon`; which joints, `bodymask.quad` over `view.BODYMASK_QUADS`),
+  each carried as the cloud is drawn — its turn, scale and first copy
+  (`PointCloud.placement`) — through the view's eye, joined round their
+  centre, `grow`, `feather`, `invert`, faded with the fit's confidence. The
+  body is `DeviceRegistry.body(role)` read through `Renderer.cloud_source`,
+  duck-typed; asking for it is what makes the device fit one. No body, no
+  points or the cloud off screen: a mask that passes nothing, said on the
+  node.
 - **`segment[.n]`**: `image` in; pins `segment.fg`, `.bg` (pictures, each a
   `CUT_FS` pass at the frame's size, `SegmentPin`) and `.mask` (the matte
   at the model's size). `segment.mode` person (a worker, below) / motion
@@ -610,55 +713,45 @@ compiled once, each into its own `_frame_target`, never reading what it writes).
   (`Renderer.bg_alpha < 1`), never for a laid-over scene's zero ground, so
   a translucent face over a bright under or backdrop is honest.
 
-What the order guarantees, each held by tests in `tests/test_render.py`,
-`tests/test_outputs.py`, `tests/test_ghost.py`, `tests/test_graph.py` and
-`tests/test_golden_frames.py`:
+What the order guarantees, each held by tests in `tests/render/test_field_of_copies.py`,
+`tests/render/test_delays.py`, `tests/render/test_ghost_hands.py`, `tests/graph/test_order_and_evaluate.py` and
+`tests/render/test_golden_frames.py`:
 
-- **Every golden frame is drawn byte for byte**: 789 frames (757 before plan 39; its four fixtures added 32, and eight backdrop frames were re-recorded for the honest blend, register row 448) — every
-  corpus loadable patch (`tests/corpus/presets/`, the twenty-four the manifest names; nothing ships with the app since 2026-10-28) in every output state, hands absent and present, the
-  other wirings, the fixture loadable patches (plan 30's three placements and
-  plan 28's two wire fixtures and plan 34's five among them) and a recorded cloud — on the gate
-  Mac's renderer ("Apple M3 Max"); elsewhere the test skips
-  (`tests/test_golden_frames.py::test_every_golden_frame_is_drawn_byte_for_byte`).
+- **Every golden frame is drawn byte for byte**: each fixture loadable patch
+  under `tests/fixtures/presets/` (`golden_frames.FIXTURE_LOADABLES`) in every
+  output state, hands present, on the gate Mac's renderer ("Apple M3 Max");
+  elsewhere, or while no goldens are recorded, the test skips
+  (`tests/render/test_golden_frames.py::test_every_fixture_patch_draws_its_golden_frame_byte_for_byte`).
 - **The graph is built once per window count and wiring and reused** (a mute rebuilds nothing), its order
   puts dependencies first, and a pipeline no view takes this frame does
-  not run (`tests/test_graph.py::test_the_graph_is_built_once_per_set_of_switches_and_reused`,
-  `::test_order_puts_dependencies_first_and_ties_in_insertion_order`,
-  `::test_a_pipeline_no_view_routes_to_this_frame_does_not_run`).
+  not run (`tests/graph/test_rebuilds_and_mutes.py::test_a_mute_toggle_or_value_reuses_the_graph_and_a_new_wiring_rebuilds_it`,
+  `tests/graph/test_order_and_evaluate.py::test_order_puts_dependencies_first_and_ties_in_insertion_order`).
 - **The faces' picture is in the scene texture**, so the echoes and the
   dream carry it; the frame's effects never reach the history. With no
   picture wired into `shape.faces` (or only the plain pattern) no face
   pass runs and the frame is bit-identical
-  (`test_nothing_aimed_at_the_faces_is_the_old_frame_exactly`,
-  `test_the_echoes_carry_the_faces_effects`, `tests/test_graph_faces.py`).
+  (`test_with_nothing_on_the_faces_no_face_pass_runs_and_the_frame_is_the_old_one`,
+  `test_the_echoes_carry_the_faces_effects`, `tests/graph/test_scenes_and_composites.py`).
 - **The history holds what it is wired to**: the scene by default —
   never the frame's effects or the dim — or the scene with the hands
-  (`test_the_history_holds_what_it_is_wired_to_and_the_default_graph_wires_it_as_today`,
-  `test_the_default_graphs_history_holds_what_todays_does_never_the_dim`).
+  (`test_the_history_never_holds_the_dim`).
 - **The effects' clocks advance once a frame** however many chains run
-  (`FxState.advance_to`; `test_both_chains_in_a_frame_run_the_clocks_once`).
+  (`FxState.advance_to`; `test_two_chains_or_nodes_in_a_frame_run_the_clocks_once`).
 - **An off effect costs nothing**: it is read through, no pass and no
   texture, and the run draws what the one-block chain drew
-  (`tests/test_graph_effects.py::test_an_off_effect_is_read_through_and_runs_no_pass`,
-  `::test_the_run_draws_what_the_one_block_chain_drew`); a held effect's
+  (`tests/graph/test_effects.py::test_an_off_effect_reads_through_and_runs_no_pass`); a held effect's
   texture is never its consumer's target
-  (`::test_a_held_effect_read_through_the_pool_is_never_its_consumers_target`).
+  (`::test_an_effect_read_twice_runs_once_into_a_held_texture_never_its_consumers_target`).
 - **A placed effect folds only its edge**: after the hands the layer
   and not the scene, into output 2 that output alone, after the scene
   what the history captures; a placement the graph lacks is dormant,
-  never in the chain
-  (`tests/test_graph_placement.py::test_after_hands_folds_the_hands_layer_and_not_the_shape`,
-  `::test_into_output_2_folds_one_output_only`,
-  `::test_after_scene_feeds_the_history_the_folded_picture`,
-  `::test_a_placement_the_graph_lacks_is_dormant_and_said_in_words`).
-- **Two outputs with the same switches share one chain run**
-  (`test_two_outputs_with_the_same_switches_run_the_chain_once`); one
-  default output is byte for byte the single-window frame
-  (`test_one_default_output_is_todays_frame_byte_for_byte`).
+  never in the chain.
+- **Two outputs with the same switches share one chain run**; one
+  default output is byte for byte the single-window frame.
 - **The dim is the last pass**: blending only, no texture; on an opaque
   ground it leaves alpha as it was, on overlay's see-through ground it
   scales alpha too. At 1 it does not run
-  (`test_dim_at_one_is_the_old_frame_exactly`,
+  (`test_dim_scales_the_colour_from_black_to_the_frame_and_keeps_an_opaque_alpha`,
   `test_each_output_dims_by_master_times_its_own`).
 - **A failure costs only its own part.** A raising face pass leaves
   `Renderer.face_error` and the frame as with no face effect; a raising
@@ -667,9 +760,9 @@ What the order guarantees, each held by tests in `tests/test_render.py`,
   records `View.error`; a raising presenter does not stop the frame; a
   hand or a cloud that raises inside the scene costs the scene nothing
   (`test_a_raising_hands_pass_costs_no_output_its_frame_or_its_dim`,
-  `test_a_raising_pipeline_leaves_its_views_on_the_ground_and_the_rest_drawn`,
-  `tests/test_hands_node.py::test_a_raising_hand_in_the_scene_costs_the_scene_nothing`,
-  `tests/test_app_boundary.py::test_a_raising_presenter_does_not_stop_the_frame`).
+  `test_a_raising_view_falls_back_to_its_ground_and_the_rest_are_drawn`,
+  `tests/devices/test_hands_drawn.py::test_a_raising_hand_draw_costs_the_scene_nothing`,
+  `tests/host/test_windows_and_presenting.py::test_a_raising_present_leaves_that_window_on_its_last_frame`).
 - **The render target is bound explicitly.** The frame uses half a dozen
   offscreen framebuffers; one left bound would make every later frame draw
   into it while the window swapped a stale picture. `draw_outputs` binds
@@ -681,11 +774,11 @@ What the order guarantees, each held by tests in `tests/test_render.py`,
   framebuffers or vertex arrays — and draws the ground, the frame, the
   hands, the readout and the dim. The `glFlush` before it is what makes
   the second context see this frame's texture
-  (`tests/test_app_boundary.py::test_the_rendering_context_is_flushed_before_a_presenter`).
+  (`tests/host/test_windows_and_presenting.py::test_the_root_draws_and_flushes_before_any_window_presents_output_1_last`).
 - **The render stack reads, never writes.** No node or graph method is
   named `apply`, `modulate`, `snapshot` or `set_value`, and `graph.py`
   imports no registry, routing, library, loadable patch, undo, control or device
-  module (`tests/test_graph.py::test_graph_imports_only_the_render_stack_and_names_no_write`).
+  module (`tests/graph/test_boundaries.py::test_graph_imports_only_the_render_stack_and_names_no_write`).
 - **A 3D shape's W angles are dropped where it is drawn, and nowhere
   else.** `Renderer.draw_scene` draws through `geometry.shape_world` (the
   rules `geometry.shape_view` projects by), which takes `geometry.view_angles(shape, ang)`: the view's own angles
@@ -694,8 +787,7 @@ What the order guarantees, each held by tests in `tests/test_render.py`,
   no param and not `ViewState.ang`; the integrator (step 13) and every
   `rot.*` param are as they were, and a rate or a phase route on a W
   plane still lands on that plane's param — it just turns nothing a 3D
-  shape has (`tests/test_shapes4d.py::test_the_w_planes_leave_a_3d_shape_alone`,
-  `::test_a_4d_shape_takes_the_views_angles_as_they_are`,
+  shape has (`tests/render/test_shapes.py::test_view_angles_drop_the_w_turns_only_for_a_3d_shape`,
   `::test_the_renderer_draws_a_3d_shape_without_its_w_turns`).
 - **The 3D switch's hold lives on the view, written by the integrator.**
   `view.three_d` is a plain toggle; on the frame it changes,
@@ -704,23 +796,23 @@ What the order guarantees, each held by tests in `tests/test_render.py`,
   `ViewState.held`, and while held it stops the W planes. The renderer
   reads `held` and `body` and writes neither, so a frame drawn between a
   toggle and step 13 shows the pose as it was
-  (`tests/test_shapes4d.py::test_the_3d_switch_never_jumps_on_or_off`).
+  (`tests/render/test_camera_and_pose.py::test_the_3d_switch_holds_the_pose_and_turns_it_rigidly`).
 - **The FACES page's swatches cost nothing unless the page is open.**
   While a page calls `Renderer.want_swatches` (and for `SWATCH_HOLD` = 30
   frames after), `draw_outputs` draws one pattern's swatch a frame, round
   robin, inside its `try/finally`; a failure is `swatch_error` and never
   costs the frame, and the frame's pixels are the same with or without
   them
-  (`tests/test_ui_patterns.py::test_swatches_draw_only_while_the_page_asks_and_leave_the_frame_as_it_was`).
+  (`tests/panel/test_thumbnails.py::test_drawing_swatches_moves_no_output_pixel`).
 - **The bands reach the patterns as a render input, not a param.**
   `app.frame` sets `renderer.bands` from `app._bands(audio)` (the lanes
   as a route reads them, out / CEIL; `()` with the analyzer off; it never
   raises) after the integrator and before the draw, as step 5 hands over
   the dim. The face shaders read it as `u_levels` / `u_nlevels`; only
   METER and PULSE do
-  (`tests/test_patterns.py::test_only_meter_and_pulse_read_the_bands_and_they_show_them`).
+  (`tests/render/test_face_patterns.py::test_only_meter_and_pulse_read_the_bands_and_they_show_them`).
   No test pins where in the frame the hand-over happens;
-  `test_the_frame_runs_in_the_documented_order` logs no step for it.
+  `test_the_frame_runs_in_the_documented_order_and_a_clean_frame_clears_the_toast` logs no step for it.
 - **Opaque unless overlay.** With `[output] overlay = false` (the default)
   the render window has no transparent framebuffer and `output.overlay`
   refuses to switch on, whatever road asks. Every later output is opaque.
@@ -760,7 +852,7 @@ Every settable thing is a `Param` with a stable id (`view.bright`,
 
 A continuous param has a **taper** (`tapers.py`): an integer position ↔
 value map, exact on every detent
-(`tests/test_control.py::test_taper_round_trip`). User setters snap to
+(`tests/panel/test_widgets_write_the_base.py::test_every_taper_round_trips_a_fader_position`). User setters snap to
 detents; the modulation path does not, and a tapered position is
 continuous between detents (`Param._taper_pos`), so a sub-detent base
 survives under a performer. **A depth is measured along the taper**: a
@@ -778,7 +870,7 @@ same until the first `modulate()` adopts the object's value as the base;
 from then on every setter writes the base and `apply()` writes
 `base + Σ offsets`. The first frame no source calls, `apply()` writes the
 base back and forgets it
-(`tests/test_modulation.py::test_modulation_rides_on_the_base_and_lets_go_cleanly`).
+(`tests/registry/test_base_and_landing.py::test_offsets_sum_on_the_base_and_letting_go_writes_the_base_back`).
 
 **`Registry.apply()`** runs once a frame over every modulated param, in
 registry order. Per param (`Param.apply`): fold any direct object write
@@ -786,7 +878,7 @@ since last frame into the base; `target = base + offsets`; clamp or wrap;
 continuous → through the taper; enum → nearest index with a dead-band
 (`params.MOD_DEADBAND`); toggle → hysteresis about `MOD_ON` / `MOD_OFF`;
 trigger → fire once on the rising edge
-(`tests/test_modulation.py::test_discrete_targets_move_with_hysteresis`).
+(`tests/registry/test_base_and_landing.py::test_discrete_targets_follow_a_lane_with_hysteresis`).
 
 An enum with a `has` predicate (the bank's `preset.select`) is stepped by
 `Param._walk`: a step or cycle skips choices that hold nothing.
@@ -795,32 +887,30 @@ An enum with a `has` predicate (the bank's `preset.select`) is stepped by
 
 | Class | Writes | Who | Held by |
 |---|---|---|---|
-| **Scene-setter** | the **base** | panel widgets (`Param.set*`); key / pad / hat rows (`routing.act` via `Router.keys`, `Router.pad`); MIDI rows of the layer that is up and the invariant rows (`midi.py`, `Bindings.dispatch`), including the knob **glide** (`MidiIO._aim` / `_glide`: `Param.set` between detents, then the row's `set_norm`); a macro's base subscribers (`Router.follow_macros`); `Registry.restore` (module presets, shows); a loadable patch load (`LoadedPatch.load`); the relative writers — mouse, sticks, triggers, ↑ / ↓ — via `Param.nudge` / `scale`, which read the base; home (`Project.home`); undo and redo (`Undo._restore`) | every setter ends in `Param.set`, which writes the base while modulated (`tests/test_modulation.py::test_setting_a_modulated_param_moves_its_base`, `tests/test_app_relative.py`) |
-| **Performer** | an **offset**; a `turn` row, the **base** (`Router._turn`, `Param.set`, plan 51 O2: gated and from a whole-circle lane, one undo step per closure through `Undo.keep_open`) | `Router.modulate` → `Param.modulate`, the only call site | `tests/test_routing_boundary.py::test_only_router_modulate_calls_param_modulate` (an AST walk). Adapters only `feed` |
+| **Scene-setter** | the **base** | panel widgets (`Param.set*`); key / pad / hat rows (`routing.act` via `Router.keys`, `Router.pad`); MIDI rows of the layer that is up and the invariant rows (`midi.py`, `Bindings.dispatch`), including the knob **glide** (`MidiIO._aim` / `_glide`: `Param.set` between detents, then the row's `set_norm`); a macro's base subscribers (`Router.follow_macros`); `Registry.restore` (module presets, shows); a loadable patch load (`LoadedPatch.load`); the relative writers — mouse, sticks, triggers, ↑ / ↓ — via `Param.nudge` / `scale`, which read the base; home (`Project.home`); undo and redo (`Undo._restore`) | every setter ends in `Param.set`, which writes the base while modulated (`tests/registry/test_base_and_landing.py::test_every_setter_writes_the_base_and_every_reader_shows_it_under_a_source`, `tests/host/test_keys_and_mouse.py`) |
+| **Performer** | an **offset**; a `turn` row, the **base** (`Router._turn`, `Param.set`, plan 51 O2: gated and from a whole-circle lane, one undo step per closure through `Undo.keep_open`) | `Router.modulate` → `Param.modulate`, the only call site | `tests/routing/test_import_walls.py::test_only_router_modulate_calls_param_modulate` (an AST walk). Adapters only `feed` |
 | **Object writer** | the live object, bypassing `Param` | `ViewState.integrate` (`ang`), `camera.reset`, `control.Control`'s resets and their undo, `hands.core.mirror` on the non-modulatable `hands.*` | `Param.apply` folds the delta into the base next frame |
 
 Consequences:
 
 - **Scene-setters don't compete with performers.** A knob turned on a
   hand-owned param moves the **return value**, which shows when the hand
-  lets go; it never prompts and is never blocked
-  (`tests/test_routing.py::test_audit_3_a_knob_moves_the_return_value_under_a_hand`).
+  lets go; it never prompts and is never blocked.
 - **Two discrete controls of a pad can be one axis** (plan 56): the address
   declares it, `pair:<+ pole>/<− pole>`, and `Router.pad` feeds its one lane,
   resting at 0.5, into the shared sources, so a route reads it as it reads a stick.
   A `step` row on one acts as the two rows it stands for and stays the meta
-  controller's (`tests/test_paired_axes.py`). A person's row on a pair whose pole is
+  controller's (`tests/routing/test_pad_pairs.py`). A person's row on a pair whose pole is
   mapped asks first (`learn.propose_row`, `learn.settle_pair`, row 754;
-  `tests/test_pair_consent.py`).
+  `tests/panel/test_replace_keep_modal.py`).
 - **The base chase is the one road from a performer into a base** (plan 52):
   while `deck.chase` is held, `Param.apply` writes what it landed into the
   base, on this deck's look params only, and `Param._trim` keeps the offset
   from counting twice. A scene-setter's act by the hand that holds it, and
   one undo step per hold; a performer alone still writes only offsets
-  (`tests/test_base_chase.py`).
+  (`tests/undo/test_held_controls.py`).
 - **A relative writer reads the base**, never the effective value, or the
-  whole offset would fold into the base on every drag frame
-  (`tests/test_app_relative.py::test_orbit_under_a_performer_moves_the_base_by_its_delta`).
+  whole offset would fold into the base on every drag frame.
 - **A glide is the MIDI adapter's own, and anyone else's write ends it.**
   One glide per param (`MidiIO._slews`). Each poll the adapter reads the
   param's norm back; further than `SLEW_TOL` from its own last write means
@@ -829,17 +919,17 @@ Consequences:
   continuous, non-integer param glide. `desk.slew` at 0, the port going
   away or `MidiIO.close()` lands every glide. `routing.SLEW_MAX_S` is held
   under `undo.SETTLE_S`, so one knob turn is one undo step
-  (`tests/test_midi.py::test_someone_elses_write_stops_a_glide`,
-  `tests/test_undo.py::test_the_slew_can_never_outlast_the_settle_time`).
+  (`tests/devices/test_desk_glide.py::test_anyone_elses_write_ends_the_glide_and_a_moving_param_is_written_at_once`,
+  `tests/undo/test_gestures.py::test_the_desk_glide_can_never_outlast_the_settle_time`).
 - **MIDI feedback.** A ring shows the base — while a glide runs, the
   glide's target (`MidiIO._ring_norm`) — and never chases a performer, or
   the knob could never catch. An LED on a toggle or an enum `set` row
   reads the effective value (`MidiIO._lit`): it is a state light
-  (`tests/test_midi.py::test_ring_shows_the_base_and_never_chases_a_performer`).
+  (`tests/devices/test_desk_feedback.py::test_a_ring_shows_the_base_and_never_chases_a_performer`).
 - **Triggers.** `lfo.trigger` and every `lfo.N.reset` are ownable (a
   pinch can drop the LFOs on the one). `tempo.tap` is not: a band on tap
   tempo would tap on every transient
-  (`tests/test_tempo.py::test_a_performer_on_tap_tempo_is_dormant_but_one_on_the_lfo_trigger_fires`).
+  (`tests/modulators/test_knobs_as_params.py::test_a_performer_on_tap_tempo_is_dormant_but_one_on_the_trigger_fires`).
 - **A loadable patch's route may perform any modulatable param but a meta
   controller's** (`params.is_meta_id`; `routing.meta_refusal`, register
   rows 743, 746): no row of a loadable patch drives one, and a loadable patch never sets its base.
@@ -848,7 +938,7 @@ Consequences:
   is the patch, "shared_meta" and `PER_DECK_META` the meta controller. "shared_meta" is one
   object on every deck; `PER_DECK_META` (`preset.*`, `deck.chase`, `totem.*`,
   `poi.*`) closes over one deck and stays each deck's own
-  (`tests/test_layer_boundary.py`, rows 746, 747). The same test holds **the
+  (`tests/registry/test_shared_meta.py`, rows 746, 747). The same test holds **the
   wall:** a patch module reaches a module of the meta controller's only through
   its `SURFACE`, the named list of what crosses today and why.
 - **The pattern inputs add no writer.** `pattern.mod.0–7` are ordinary
@@ -862,7 +952,7 @@ Consequences:
   `.through` / `.dim` (`overlay.register_switches`, one set per opened
   output) are meta settings — not persisted, not modulatable — whose base
   is the slot's `outputs.Switches`; the renderer only reads it
-  (`tests/test_overlay.py::test_the_output_switches_are_meta_settings`).
+  (`tests/render/test_output_switches.py::test_the_output_switches_are_rig_settings`).
 - **Undo is a scene-setter that watches the other scene-setters.** `Param`
   and `Registry` do not know it exists: every road that moves a base or a row
   says only *that* there was a write (`writes.mark`; `Param.set`, `follow`, a
@@ -875,13 +965,13 @@ Consequences:
   it (`tests/conftest.py::undo_oracle`). It compares
   bases, so a performer moving makes no step; floats compare within
   `undo.REL_TOL` / `ABS_TOL`, so a performer's round-off in the last bits
-  makes none either (`tests/test_undo.py::test_a_performer_moving_makes_no_step`).
+  makes none either (`tests/undo/test_what_is_watched.py::test_a_performer_moving_makes_no_step`).
   A restore puts back **only what differs** — bases through
   `Registry.restore`, the table's parts through `Bindings.set_routes`,
   `set_desk(rows, load=False)`, `set_macros` — then `Router.sync_macros`,
   so `follow_macros` does not re-land the subscribers over it. It writes
   no offset, no object and no file
-  (`tests/test_undo.py::test_undo_of_a_slider_does_not_rerun_a_load`).
+  (`tests/undo/test_restore.py::test_undoing_a_slider_does_not_rerun_a_load`).
 - **`Router.modulate` never checks ownership.** The referee lives in the
   table's edit doors and loaders (§3.5); a table mutated directly could
   still stack two performers on one target.
@@ -913,6 +1003,8 @@ desk).
 | `mod:` | a modifier's number (`mod:2` is `mod.2`; plan 28 N1) | the modifier's node in the pass (`Router._step_modifier` → `feeds["mod"]`); labels `<n> <kind>`, rests 0; NaN while its input is not live; a `threshold`'s lane is a trigger and a gate (`Router.lane_kinds`) | performer |
 | `<role>:` (a new device's) | an OSC address without its `/`: `phone:x`, `phone:1/fader3` | the OSC device's feed → `Router.feed("<role>")`, names, labels, rests; its `hits` as rows under the same scheme in its `act` | performer (axes); a hit row: `fire`, `toggle`, `step`, `set`, `abs`, `momentary` on the base (`osc.fire`) |
 
+**`hand:` lanes only append.** A `hand:` lane is addressed by name, mapped to its index by `hands.core.Layout.index` and published as `router.names["hand"]`, so a row keeps its axis whatever order or subset `[hands] dofs` lists. `hand:<i>` still reads as the lane at index i, so every lane added (the dance sources, the grab switches, the room lanes) goes after the existing ones and no older lane moves.
+
 A **sink row** runs the other way: its source is `param:<id>` (the
 param's effective norm) or `lane:<i>` / `lane:*`, its target a sink
 port `<role>:<channel>` (`bridge:3`), its op `send` (`routing.SINK_OP`).
@@ -938,13 +1030,13 @@ ROUTING page offers them, is the registry's, handed to the router as an
 argument (`Router.use(registry)`, `Router.schemes()` =
 `DeviceRegistry.continuous_schemes()`: `lane`, `lfo`, `env`, `seq` (`devices.BUILTIN_SCHEMES`, `routing.BUILTIN_LANES` for a bare router), then each listed
 device's `feeds` in list order)
-(`tests/test_device_inputs.py::test_schemes_wants_and_row_schemes_come_from_the_registry`).
+(`tests/devices/test_schemes_and_ownership.py::test_schemes_wants_and_row_schemes_follow_the_listed_devices_in_order`).
 
 **A key press fires only its own chord.** Rows on one key are settled
 together: a row fires when its modifiers equal the held modifiers that
 some row on that key names. So `key:B` taps and `key:SHIFT+B` triggers,
 and ⌘⇧Z fires only `key:SHIFT+SUPER+Z`
-(`tests/test_routing.py::test_a_chord_fires_only_its_own_row`). While
+(`tests/routing/test_keys.py::test_a_key_fires_only_its_own_chord`). While
 imgui is typing, `Keys` ignores the control window's keys.
 
 **`hold`** is a MIDI note row's op: the target fires once the button has
@@ -952,7 +1044,7 @@ been down `midi.HOLD_S`, while still held; a tap fires nothing.
 `routing.act` ignores it; the timing is the adapter's (`MidiIO._fire_holds`).
 All enabled `hold` rows on one target are one control, and on the fire
 they and every LED the fire lit blink for `midi.BLINK_S`
-(`tests/test_midi.py::test_the_bar_is_one_control`); the factory map has
+(`tests/devices/test_desk_holds_and_save.py::test_a_hold_fires_after_hold_s_and_a_tap_fires_nothing`); the factory map has
 no `hold` row since 2026-10-09, but any buttons can be given one. A `set`
 row on an enum that declares `held` (`Param.held`) is a press and a hold
 at once: the bank pads' `preset.select` rows load on the press and, held
@@ -962,7 +1054,7 @@ per pad, the new pad blinks).
 A named hand address resolves only through the map the hands adapter
 published; a name the meta controller lacks is dormant, never another lane, so a meta controller
 that reorders `[hands] dofs` keeps every loadable patch on its axes
-(`tests/test_hand_names.py`).
+(`tests/devices/test_hands_rows.py`).
 
 ### 3.4 The one path
 
@@ -989,10 +1081,10 @@ table order). Per row:
    - **push** — `offset = depth · (u − rest)`: added to the base, centred
      where the source rests (`rest`, or the source's published rest via
      `Router.rest_of`: hands their axis rest, LFOs 0.5, the analyzer 0).
-     Idle adds nothing (`tests/test_routing.py::test_push_is_centred_where_the_source_rests`).
+     Idle adds nothing (`tests/routing/test_push_position_turn.py::test_a_push_adds_depth_times_deflection_from_the_rest_the_source_publishes`).
    - **position** — `offset = clamp(depth · u, 0, 1) − base_norm`: the
      source *is* the fader; when it lets go the base returns
-     (`tests/test_routing.py::test_position_op_is_the_position_across_the_whole_throw`).
+     (`tests/routing/test_push_position_turn.py::test_a_position_row_spans_the_whole_throw_and_clamps_at_the_ends`).
 5. `p.modulate(offset)` — the one call in the package. Range, wrap,
    hysteresis and the return to base are `Param.apply`'s.
 
@@ -1016,7 +1108,7 @@ envelope's row excepted (it keeps auto, `None`).
 
 **Adding a device** is a class and one line in `devices.kinds()`, never
 an edit to `app.py` (`osc.py` is the proof:
-`tests/test_osc.py::test_only_osc_py_and_the_kind_table_name_the_osc_device`).
+`tests/devices/test_import_walls.py::test_only_osc_py_and_the_kind_table_name_the_osc_device`).
 The class subclasses `devices.Base` and implements only what it has:
 `open()` (import its library here, so an `off` entry never imports it;
 raise and the registry retries on its schedule), `poll(dt, now)` (read
@@ -1053,9 +1145,8 @@ op (`Binding.is_performer`). A target has at most one:
 - Gates do not exempt a row: two rows on one target with different
   pinches are two performers.
 
-Tests: `tests/test_routing.py` from `test_a_target_has_one_performer`
-through `test_a_loadable_load_lists_what_it_dropped`, and
-`test_every_factory_preset_names_real_params_with_one_owner`.
+Tests: `tests/routing/test_one_performer.py` from `test_a_target_has_one_performer`
+through `test_a_load_keeps_the_first_performer_and_lists_the_rest_as_dropped`.
 
 **Learn.** The host owns one `learn.Learn`, built over the live table
 whatever devices are listed, and hands it the device registry
@@ -1074,7 +1165,7 @@ completers:
   is refused in words. If another performer owns the target the pair is
   parked in `Learn.pending` for the Replace / Keep prompt and nothing is
   written. A landed learn takes the axis's other rows first: one axis,
-  one param (`tests/test_learn.py::test_a_learned_axis_drives_one_param`).
+  one param (`tests/learn/test_one_axis_one_param.py::test_a_learned_axis_drives_one_param`).
 - **A desk control** — `Learn.learn_control(source, profile)`, the one
   road onto the desk, called by `MidiIO._learned` with the message and by
   `ui_desk.click` with the control clicked. It binds a **patch-layer**
@@ -1084,14 +1175,12 @@ completers:
   is refused (`learn.blocked`) and **stays armed**. In the adapter an
   invariant control is never a candidate: its message is dispatched as
   usual through an armed learn
-  (`tests/test_learn.py::test_learn_refuses_the_global_layer_and_invariant_controls`,
-  `tests/test_midi.py::test_an_invariant_control_works_through_a_desk_learn`).
+  (`tests/devices/test_desk_learn.py::test_invariant_controls_shift_and_tap_do_their_job_under_a_learn`).
   A desk learn never prompts: a desk row is a scene-setter.
 - **Click a control, then a param.** With nothing armed, a click on the
   on-screen desk is `Learn.pick(source)`; the next click on a param's
   widget is `Learn.map_picked(pid, profile)` = `arm(pid, "desk")` +
-  `learn_control` — the same road
-  (`tests/test_learn.py::test_pick_then_param_maps_through_the_learn`).
+  `learn_control` — the same road.
 - **A pad button, or an OSC hit** — `gamepad.learn_from` (or
   `OscDevice.learn`) → `Learn.learn_pad_button`: a meta row in
   `bindings.json`, written at once; a stick, a trigger or an OSC axis →
@@ -1099,22 +1188,21 @@ completers:
 - **A sink port** — not armed at all: the menu's **Learn sink ▸** pick
   is `Learn.learn_sink(pid, port)`, a meta controller sink row written to
   `bindings.json` at once, never a performer and never a prompt
-  (`tests/test_sinks.py::test_learn_sink_on_a_param_lands_a_meta_row_with_no_question`).
+  (`tests/learn/test_pad_and_sink_rows.py::test_learn_sink_sends_a_param_on_a_port_as_a_meta_row_at_once`).
 
 Every desk, hand and stick learn lands in the **loaded patch**: the table changes, the
 loadable patch's dirty dot lights (`LoadedPatch.signature`), and no file is written
 until a save. **Unbind** is `Learn.unbind(ids, *, desk=True,
 routes=True)`: the loaded patch's desk rows and every route on the param
 and its real param, as one undo step; a meta row is never removed.
-`learn.bound(table, ids)` is what both Unbind and the menu's lines ask
-(`tests/test_learn.py::test_unbind_removes_the_loadables_desk_rows_and_every_route`).
+`learn.bound(table, ids)` is what both Unbind and the menu's lines ask.
 
 **The Replace / Keep prompt.** `ui_routing.modal` is drawn first in
 `Panel.draw`, on every page, reading whichever question is up (a held
 learn, or a ROUTING-page add / enable / retarget that raised `Owned`).
 *Replace* → `replace_owner`; *Keep* → the table is untouched. While a
 question is up, the hands learn nothing more
-(`tests/test_ui_routing.py::test_the_replace_prompt_swaps_the_owner_or_leaves_the_table`).
+(`tests/panel/test_replace_keep_modal.py::test_replace_swaps_the_owner_through_the_table_and_keep_leaves_it`).
 
 ### 3.6 Chaining, not stacking
 
@@ -1135,13 +1223,13 @@ A macro acts only through its **subscribers** (`routing.Macro`, `Sub`;
   (`Router.follow_macros`, frame step 3). It names a persisted,
   non-alias **performance** param; any other is dropped with a note
   (`routing.base_refusal`;
-  `tests/test_macros.py::test_a_base_subscriber_on_a_meta_param_is_dropped_with_a_note`).
+  `tests/routing/test_meta_boundary.py::test_macro_subscribers_on_a_meta_param_are_dropped_with_a_note`).
 - a **depth** subscriber `{"depth": {"source", "target"}, "from", "to"}`
   multiplies that route's depth (§3.4 step 3).
 
 So a performer that owns a macro moves only its depth subscribers; the
 base subscribers follow the knob, the panel or a restore
-(`tests/test_macros.py::test_a_performer_on_a_macro_moves_only_its_depth_subscribers`).
+(`tests/routing/test_macros.py::test_a_performer_on_a_macro_moves_only_its_depth_subscribers_the_same_frame`).
 Two macros on one param: the later id wins. The subscribers and the
 macros' values belong to the loaded patch; `bindings.json` never holds
 them. Since plan 28 the chain lands **the same frame**: an LFO owning
@@ -1161,8 +1249,8 @@ live in the loaded patch (`loadable.MODIFIERS_KEY`), never in
 `bindings.json`; a desk template may carry them, and so may a patch
 (§3.11, with the graph region they sit in). A modifier whose input
 is not live is dormant: its lane reads NaN and a route on it lets go
-(`tests/test_modifiers.py::test_a_modifier_publishes_a_lane_a_route_can_source`,
-`::test_modifiers_live_in_the_loadable_and_never_in_bindings_json`).
+(`tests/routing/test_modifiers.py::test_a_modifier_publishes_its_lane_and_routes_on_it_let_go_when_an_input_drops`,
+`::test_modifiers_live_in_the_patch_and_never_in_bindings_json`).
 
 ### 3.7 Where a controller's value goes
 
@@ -1173,7 +1261,7 @@ is not live is dormant: its lane reads NaN and a route on it lets go
 | `R`, F1–F8, ⇧F1–F8 | key rows (`routing.LOOP_KEY_ROWS`): `camera.reset`, `preset.load.k` → `Project.load_slot`, `preset.save.k` → `Project.save_slot`. Only the first `params.F_KEYS` = 8 slots have keys | base (a trigger) |
 | ⌘Z / Ctrl+Z, with ⇧ | key rows → `edit.undo` / `edit.redo` → `undo.undo()` / `undo.redo()`, unless the stack is latched (row 753) | the bases and table parts that differ |
 | Home, or the APC40's OVERDUB | `preset.home` → `Project.home`: the show's `startup` loadable patch loads (the file's; nothing on the panel sets it since 2026-10-28) | a loadable patch load |
-| ⌘R, ⌘[ / ⌘], Q, ↑ / ↓ | loop code (`app.LOOP_KEYS`): restart, the side pane's view history (`ui.PageHistory` of (page, node) views, `ui.view_of` / `ui.go_view`), quit, `_ride_depth` on `view.depth4` | ↑ / ↓: base, relative |
+| ⌘R, ⌘[ / ⌘], ↑ / ↓ | loop code (`app.LOOP_KEYS`): restart, the side pane's view history (`ui.PageHistory` of (page, node) views, `ui.view_of` / `ui.go_view`), `_ride_depth` on `view.depth4` | ↑ / ↓: base, relative |
 | mouse drag / wheel, a pad stick or trigger | `Mouse.poll`; the pad device's camera job (`gamepad.steer`, in `PadDevice.act`) → `nudge` / `scale` | base, relative |
 | a pad button or hat | `Router.pad` → `routing.act` | base |
 | a finger on a Sony pad's touchpad, a tilt or a shake (plan 42) | `touch:` / `motion:` → its performer row → `Router.modulate`; a `tap` or `shake` row onto a trigger param fires it on the rising edge | offset |
@@ -1226,13 +1314,13 @@ MIDI profile its unqualified rows were written for; the desk listed with
 that profile owns them (`DeviceRegistry.midi_roles`). Performer
 rows, patch-layer rows, macros, modifiers and values are the loaded
 loadable patch's and are never written there (`routing.is_meta_row`;
-`tests/test_routing.py::test_the_live_table_writes_only_the_meta_controls`).
+`tests/routing/test_bindings_file.py::test_bindings_json_holds_only_the_meta_controllers_rows_one_per_line`).
 Learn pad (a pad button or an OSC hit) and Learn sink add meta rows,
 and ROUTING's sinks section switches and removes sink rows, each writing
 the file at once; the other meta rows are edited by hand. The
 factory meta table is exported to `hyperspace/bindings.default.json`
 (`python -m hyperspace.routing`;
-`tests/test_routing.py::test_factory_files_match_the_code`).
+`tests/routing/test_factory_table.py::test_bindings_default_json_is_the_factory_table`).
 
 On load (`Bindings.load`) an older file is migrated and new factory rows
 are added only where nothing on the table overlaps their control
@@ -1252,7 +1340,7 @@ every call agree on the time. `tap()` sets the BPM and **never moves the
 downbeat**; `lfo.trigger` (`⇧B`, the APC40's METRONOME) sets the downbeat
 to now and restarts every LFO in a division mode at phase 0 together; Hz
 LFOs are untouched. Tempo is meta controller state: a loadable patch never moves it
-(`tests/test_lfo.py::test_a_tap_does_not_move_a_running_synced_lfo_but_the_trigger_does`).
+(`tests/modulators/test_tempo_clock.py::test_a_tap_changes_a_synced_lfos_rate_not_its_place`).
 
 `lfo.LFOs` is a modulator bank (`modbank.Bank`, plan 31): four LFOs by
 default, up to 16, each added or removed by a stable id that never
@@ -1265,7 +1353,7 @@ patch (`LFOs.step_one`, after `LFOs.begin` and `publish`; plan 28), so it
 reads its knobs from its own fields **after** every performer on them has
 landed this frame (§2); every LFO is a node, so each steps once a frame
 whether or not a cable touches it
-(`tests/test_lfo.py::test_an_lfo_owning_another_lfos_depth_changes_its_output_the_same_frame`).
+(`tests/modulators/test_bank_stepping.py::test_an_lfo_owning_another_lfos_depth_changes_its_output_the_same_frame`).
 A reset that arrives before its LFO's node this frame lands at phase 0
 on that step; one that arrives after its LFO has stepped (`LFO.at`), or a
 trigger after the step, lands at exactly phase 0 at the start of the
@@ -1297,7 +1385,7 @@ twice. **`Clock.trigger` bumps `clock.epoch`** and a new epoch fires step
 0 that frame at the trigger time, so the global trigger puts the grid on
 the one with the LFOs; `seq.trigger` restarts the grid alone. `seq.run`
 gates firing only and is never saved; the pattern is the loadable patch's
-(`tests/test_sequencer.py`, `tests/test_plan31_wiring.py`).
+(`tests/modulators/test_sequencer_transport.py`).
 
 ### 3.10 What the model does not promise
 
@@ -1324,9 +1412,8 @@ Behaviour the code has today that the model does not guard:
   in keeps its 4D layers' pose and folds its 3D layers' (plan 43 C2,
   `ViewState.pose`). A loadable patch loaded under hold lands its pose at Take
   (`Hold.hold_pose`), not at the load (row 573).
-- An old loadable patch (before `/9`) takes the eye the open show's old meta controller
-  held only while that show is open (`Project.old_eye`); the migration
-  tool is what makes it the loadable patch's for good.
+- An old loadable patch (before `/9`) takes the eye the rig's old show held
+  (`migration.shows.show_of`) when the tool lifts it.
 - Knob smoothing infers a glide's ownership by reading the norm back, not
   from a write counter; a loadable patch load drops a patch param's glide
   without landing it; an uncaught fader's pickup can catch on a value a
@@ -1351,7 +1438,7 @@ patch-layer desk rows and modifiers a loadable patch keeps only its overrides
 of). A desk template carries rows and nothing of the graph; a **patch**
 carries a region of the graph and every row inside it, with its edge.
 
-**The file.** `<library>/patches/<slug>.json`, `hyperspace.patch/1`, a
+**The file.** `<library>/patches/<slug>.json`, `hyperspace.patch/4` (an older one the tool lifts), a
 document kind of `library.Library` (`PATCHES`, `read_patch`, `save_patch`)
 that is listed, hidden, renamed and trashed like a loadable patch, but **spawned,
 never loaded**. Its keys are the loadable patch's own — `nodes`, `wires`,
@@ -1373,8 +1460,8 @@ derived from the rows, a member lane onto a host param, a host lane onto a
 member, a member macro's base subscriber on a host param, a modifier input
 read from a host lane. A patch holds only what can exist twice (effects,
 composites, switches, delays, resizes, extra hands, mattes, cuts,
-segments, modifiers, voices, macros); the frame's singletons, the outputs,
-the camera, the clouds, a media channel and the sequencer are refused in
+segments, point clouds (plan 93), modifiers, voices, macros); the frame's
+singletons, the outputs, the camera, a media channel and the sequencer are refused in
 words. It never carries a host param's value (D5). `patches.select` is the
 one classifier, shared by `lift`, GRAPH's **Group** and the group node's
 pins. `patches.py` is a leaf over the pure pieces: it imports `graph`'s
@@ -1465,92 +1552,99 @@ docstring has the rest.
 
 | Module | For | Names | Rule (held by) |
 |---|---|---|---|
-| `params.py` | the registry: ids, base vs effective, the once-a-frame `apply()` | `Param` (`follow`, plan 64: the object moved by its owner — a fractal's re-root — the base moving with it once, held or not), `Registry` (`missing`: the ids of a list no param has), `Kind`, `build_registry`, `PATCH_GROUPS` / `SHARED_META_GROUPS`, `F_KEYS`, `pan_world`, `retaper_depths` (a document's depths onto the effects' retapered params read as they were; `UNITS` marks a saved one) | never imports an adapter; every persisted group is performance or meta controller (`tests/test_params.py::test_every_persisted_group_is_patch_or_meta`); `Kind` keeps its identity across a reload (`tests/test_hotreload.py::test_reloading_params_keeps_kind_identity`) |
-| `motion.py` | the envelope followers the analyzer is made of, and a damped spring, for any signal; a spring set by perceptual duration and bounce (Apple's model), exactly a frequency and a damping ratio (`spring_hz`, `spring_feel`, the named `SPRINGS`); what a feel does to a jump (`response`, `settle`) | `pole`, `follow`, `spring`, `Motion`, `Follower`, `response`, `settle`, `spring_hz`, `SPRINGS`, `DEFAULT_ROUTE_FEEL` (the feel a new route is made with) | the chain still matches the frozen oracle (`tests/test_golden.py`); the spring is exact at any dt; a response is what a Follower stepping frame by frame lands on; a spring file written as hz / damp reads as the same spring (`tests/test_motion.py`) |
-| `tapers.py` | position ↔ value for every fader | `Taper`, `exp_zero`, `exp_pure`, `exp_time`, `lin_t`, `lin_db`, `count`, `exp_signed` (the effects' speed: a hard zero in the middle, exponential either side), `exp_amount` (an amount's zero-safe log: off at 0, then its octaves) | exact round trip on every detent (`tests/test_control.py::test_taper_round_trip`, `tests/test_retaper.py`) |
-| `routing.py` | the table, the file, the referee, the desk's layers, the macros, the modifiers, the modulation pass in dependency order, the banks and the sequencer stepped in it | `Binding`, `Bindings` (`modifiers`, `set_modifiers`, `set_modifier_input`), `Router` (`modgraph`, `build_modgraph`, `modgraph_notes`, `use_lfos`, `use_bank`, `bank`, `use_sequencer`, `modulate`, `felt_now`, `felt_lanes`), `BANKS`, `BUILTIN_LANES`, `declare_modifiers`, `Macro` / `Sub`, `Owned`, `act`, `referee`, `register_desk`, `led_level`, `LOOP_KEY_ROWS`, `backup`, `remap_factory`, `renamed_session` | §3.3–§3.8; imports nothing above it (`tests/test_routing_boundary.py`); `tests/test_routing.py`, `tests/test_desk.py`, `tests/test_macros.py`, `tests/test_hand_names.py` |
-| `patches.py` | a patch as data (plan 40, §3.11): the file's refusals, its fragment and boundary, the lift out of a loaded patch, the spawn's landing into another, the one boundary classifier GRAPH's groups share | `check`, `read` → `Patch`, `lift`, `Host` (`of`), `spawn` → `Landing`, `Conflict`, `select`, `crossing`, `side`, `ONE_OWNER`, `SCHEMA` | pure: `lift` and `spawn` write nothing; a leaf over the pure pieces (`graph`'s names, `routing`'s `Binding` and scheme split, `modifiers`, `modbank`, `lfo`, `envelope`; no app module imported directly: `tests/test_patches.py::test_patches_is_a_leaf`); `spawn` lands only the patch's own wires and only its members' values (`tests/test_patches.py`) |
-| `modgraph.py` | the modulation graph as data and the order it runs in (plan 28 N0; named `patch.py` until plan 40, D1) | `ModNode`, `ModEdge`, `ModGraph`, `KINDS`, `PORTS`, `LFO_KNOBS`, `ENV_KNOBS`, `ordering`, `order`, `cycles`, `RENDER_VALUE` | a leaf (`tests/test_modgraph.py::test_modgraph_is_a_leaf`); dependencies first, ties in insertion order, no loop but through a delay (`tests/test_modgraph.py`) |
-| `modifiers.py` | the six modifier kinds as pure steps (plan 28 N1) | `Modifier`, `KINDS`, `PARAMS`, `INPUTS`, `OUT`, `ModState`, `step`, `smooth_motion`, `next_id`, `param_id` | imports only `motion` and `tapers`; the Router declares their params (`routing.declare_modifiers`) and steps them; never in `bindings.json` (`tests/test_modifiers.py`) |
-| `learn.py` | arming, completing and refusing a Learn; pick-then-map; a sink pick; Unbind | `row_for`, `whole_circle` (a hand's room lane: `position`, depth 1, no feel; plan 51), `Learn` (`arm`, `wants`, `accepts`, `learn_control`, `learn_source`, `learn_pad_button`, `learn_sink`, `sinks`, `pick`, `map_picked`, `unbind`, `pending`, `last`, `devices`), `BARE_WANTS`, `blocked`, `bound`, `centred_target`, `PUSH_DEPTH`, `LANE_DEPTH` | nothing completes a learn its `want` does not name; a refused desk learn stays armed; a non-modulatable target is refused for a hand; no learn writes a file (`tests/test_learn.py`) |
-| `deck.py` | the deck (plan 44 D1): today's per-deck singletons in one bundle, built in `app.main`'s order | `Deck` (`reg`, `view`, `table`, `router`, `lfos`, `envs`, `seq`, `clock`, `presets`, `graph`, `learn`, `undo`, `marks`, `renderer`, `hold`), `Deck.build`, `Deck.targets`, `DeckHooksMade`, `DiveFrame` (what an undo step holds beside the camera: the dive's framing and life, row 1018); `library.DeckLibrary` and `DeckProject` are a deck's views of the one library and show; `MetaController` (plan 44 D5a: the two decks and a `Pointer` per holder; `point`, `point_panel`, `on_air`, `off_air`), `KEYS`, `MOUSE` | one construction order for `app.main` and the headless `tests/test_undo.boot`: the meta controller's objects built between its lines are hooks (`hands`, `outputs`, `panel`, `devices`, `table`) called at their old places, so the registry's order is unmoved; the meta controller's own wiring (the library's band hooks, `control.library`) is the caller's, before `build`; `targets()` lists the deck itself first and the clock it builds; each hook returns its object, threaded by `build` to the hooks after it and recorded on a `DeckHooksMade`; `attach` / `startup` / `install` switch off the process's one-of-a-kind steps for a second deck; a headless deck builds no GL (no renderer, no hold); it changes no behaviour — the old order and the deck land every corpus loadable patch to the same state (`tests/test_deck.py`) |
+| `params.py` | the registry: ids, base vs effective, the once-a-frame `apply()` | `Param` (`follow`, plan 64: the object moved by its owner — a fractal's re-root — the base moving with it once, held or not), `Registry` (`missing`: the ids of a list no param has), `Kind`, `build_registry`, `PATCH_GROUPS` / `SHARED_META_GROUPS`, `F_KEYS`, `pan_world`, `declare_clouds`, `cloud_ids`, `is_cloud_id` (plan 93: each cloud's look, pose and copies, by the shape's own two helpers `_turn_params` and `_copy_params`), `declare_backdrops`, `is_backdrop_id` (plan 92: a backdrop past the first's alpha; the first's `backdrop.alpha` is the view's), `declare_scenes`, `is_eye_id`, `EYE_KEYS` (plan 92 phase 2: a scene past the first's eye, `eye.<n>.fov` / `.distance` / `.yaw` / `.pitch`; the first's `eye.fov`, `eye.distance` the view's, no orbit), `retaper_depths` (a document's depths onto the effects' retapered params read as they were; `UNITS` marks a saved one) | never imports an adapter; every persisted group is performance or meta controller (`tests/registry/test_flags_and_layers.py::test_every_param_of_the_app_is_in_exactly_one_layer`); `Kind` keeps its identity across a reload (`tests/host/test_hot_reload.py::test_an_enum_keeps_its_identity_across_a_reload`) |
+| `motion.py` | the envelope followers the analyzer is made of, and a damped spring, for any signal; a spring set by perceptual duration and bounce (Apple's model), exactly a frequency and a damping ratio (`spring_hz`, `spring_feel`, the named `SPRINGS`); what a feel does to a jump (`response`, `settle`) | `pole`, `follow`, `spring`, `Motion`, `Follower`, `response`, `settle`, `spring_hz`, `SPRINGS`, `DEFAULT_ROUTE_FEEL` (the feel a new route is made with) | the chain still matches the frozen oracle (`tests/render/test_shapes.py`); the spring is exact at any dt; a response is what a Follower stepping frame by frame lands on; a spring file written as hz / damp reads as the same spring (`tests/routing/test_motion.py`) |
+| `tapers.py` | position ↔ value for every fader | `Taper`, `exp_zero`, `exp_pure`, `exp_time`, `lin_t`, `lin_db`, `count`, `exp_signed` (the effects' speed: a hard zero in the middle, exponential either side), `exp_amount` (an amount's zero-safe log: off at 0, then its octaves) | exact round trip on every detent (`tests/panel/test_widgets_write_the_base.py::test_every_taper_round_trips_a_fader_position`, `tests/registry/test_tapers.py`) |
+| `routing.py` | the table, the file, the referee, the desk's layers, the macros, the modifiers, the modulation pass in dependency order, the banks and the sequencer stepped in it | `Binding`, `Bindings` (`modifiers`, `set_modifiers`, `set_modifier_input`), `Router` (`modgraph`, `build_modgraph`, `modgraph_notes`, `use_lfos`, `use_bank`, `bank`, `use_sequencer`, `modulate`, `felt_now`, `felt_lanes`), `BANKS`, `BUILTIN_LANES`, `declare_modifiers`, `Macro` / `Sub`, `Owned`, `act`, `referee`, `register_desk`, `led_level`, `LOOP_KEY_ROWS`, `backup`, `remap_factory`, `renamed_session` | §3.3–§3.8; imports nothing above it (`tests/routing/test_import_walls.py`); `tests/routing/test_factory_table.py`, `tests/devices/test_desk_dispatch.py`, `tests/routing/test_macros.py`, `tests/devices/test_hands_rows.py` |
+| `patches.py` | a patch as data (plan 40, §3.11): the file's refusals, its fragment and boundary, the lift out of a loaded patch, the spawn's landing into another, the one boundary classifier GRAPH's groups share | `check`, `read` → `Patch`, `lift`, `Host` (`of`), `spawn` → `Landing`, `Conflict`, `select`, `crossing`, `side`, `ONE_OWNER`, `SCHEMA` | pure: `lift` and `spawn` write nothing; a leaf over the pure pieces (`graph`'s names, `routing`'s `Binding` and scheme split, `modifiers`, `modbank`, `lfo`, `envelope`; no app module imported directly: `tests/library/test_layering.py::test_patches_is_a_leaf`); `spawn` lands only the patch's own wires and only its members' values (`tests/library/test_layering.py`) |
+| `modgraph.py` | the modulation graph as data and the order it runs in (plan 28 N0; named `patch.py` until plan 40, D1) | `ModNode`, `ModEdge`, `ModGraph`, `KINDS`, `PORTS`, `LFO_KNOBS`, `ENV_KNOBS`, `ordering`, `order`, `cycles`, `RENDER_VALUE` | a leaf (`tests/routing/test_import_walls.py::test_modgraph_motion_players_and_pointer_are_leaves`); dependencies first, ties in insertion order, no loop but through a delay (`tests/routing/test_modulation_graph.py`) |
+| `modifiers.py` | the six modifier kinds as pure steps (plan 28 N1) | `Modifier`, `KINDS`, `PARAMS`, `INPUTS`, `OUT`, `ModState`, `step`, `smooth_motion`, `next_id`, `param_id` | imports only `motion` and `tapers`; the Router declares their params (`routing.declare_modifiers`) and steps them; never in `bindings.json` (`tests/routing/test_modifiers.py`) |
+| `learn.py` | arming, completing and refusing a Learn; pick-then-map; a sink pick; Unbind | `row_for`, `whole_circle` (a hand's room lane: `position`, depth 1, no feel; plan 51), `Learn` (`arm`, `wants`, `accepts`, `learn_control`, `learn_source`, `learn_pad_button`, `learn_sink`, `sinks`, `pick`, `map_picked`, `unbind`, `pending`, `last`, `devices`), `BARE_WANTS`, `blocked`, `bound`, `centred_target`, `PUSH_DEPTH`, `LANE_DEPTH` | nothing completes a learn its `want` does not name; a refused desk learn stays armed; a non-modulatable target is refused for a hand; no learn writes a file (`tests/learn/test_route_table.py`) |
+| `deck.py` | the deck (plan 44 D1): today's per-deck singletons in one bundle, built in `app.main`'s order | `Deck` (`reg`, `view`, `table`, `router`, `lfos`, `envs`, `seq`, `clock`, `presets`, `graph`, `learn`, `undo`, `marks`, `renderer`, `hold`), `Deck.build`, `Deck.targets`, `DeckHooksMade`, `DiveFrame` (what an undo step holds beside the camera: the dive's framing and life, row 1018); `library.DeckLibrary` and `DeckProject` are a deck's views of the one library and show; `MetaController` (plan 44 D5a: the two decks and a `Pointer` per holder; `point`, `point_panel`, `on_air`, `off_air`), `KEYS`, `MOUSE` | one construction order for `app.main` and the headless `tests/support/undo.boot`: the meta controller's objects built between its lines are hooks (`hands`, `outputs`, `panel`, `devices`, `table`) called at their old places, so the registry's order is unmoved; the meta controller's own wiring (the library's band hooks, `control.library`) is the caller's, before `build`; `targets()` lists the deck itself first and the clock it builds; each hook returns its object, threaded by `build` to the hooks after it and recorded on a `DeckHooksMade`; `attach` / `startup` / `install` switch off the process's one-of-a-kind steps for a second deck; a headless deck builds no GL (no renderer, no hold); it changes no behaviour |
 | `playlist.py` | the playlist, for installs (plan 44 D6): its file and the playing of one | `Playlist`, `Entry`, `Playing` (`select`, `play`, `stop`, `step`, `tick`, `left`, `edit`, `remove`, `set_dwell`, `add`), `read`, `save`, `register`, `LEAD_S`, and in `library` `PLAYLISTS`, `Library.save_playlist` | the meta controller's and an operator's verb: imports only `library`, and reaches the decks by the arguments it is given; a load through the deck off air's `LoadedPatch.load`, a fade only through `MetaController.crossfade`; nothing of it lands in a look |
-| `ui_browse.py` | choosing a patch to load, the meta controller's (register row 857): **load…** on GRAPH's deck row opens the library's `loadable/` folder in imgui-bundle's ImFileDialog (its texture loader set by the bundle's own symbol, `_setup`; the native dialog where that fails) and a pick lands on the deck off air by the pads' road (`DeckInstall.load_named`); `scrub` empties draw commands whose icon texture the dialog deleted mid-frame, before the frame is rendered (app.py) | `chip`, `open_patches`, `draw`, `scrub`, `take`, `start_dir`, `is_open` | a pick is mapped to its listed name (`Library.name_at`), a file that is no patch of the library refused in words; with no meta controller (a test's panel) it loads onto the panel's deck (`tests/test_ui_browse.py`) |
-| `ui_loadable.py` (save as) | **save as** beside **load…** on GRAPH's deck row (plan 83): one press fires `preset.save_new` on the panel's deck, a new patch beside the loaded one, never over a file; the chip shows the new name for `SAVED_S`; its ▾ (plan 88): **save as name…** (a name field on the row) and **save to location…** (`ui_browse.open_save`, the dialog in save mode, inside the library's patches folder), both `Install.save_named`, never over a file | `save_as_chip`, `save_as`, `save_as_label`, `save_as_w`, `save_named`, `begin_save_by_name`; `ui_browse.open_save`, `save_at`, `save_name`, `is_saving`, `is_loading`; `library.Install.save_named`, `next_save_name` | the chip's menu is `preset.save_new`'s, so Learn reaches it; `tests/test_save_live.py` |
+| `ui_browse.py` | choosing a patch to load, the meta controller's (register row 857): **open** on GRAPH's deck row opens the library's `loadable/` folder in the Mac's own file dialog (portable_file_dialogs, as MEDIA's and AUDIO's) and a pick lands on the deck off air by the pads' road (`DeckInstall.load_named`) | `chip`, `open_patches`, `open_save`, `draw`, `take`, `save_at`, `start_dir`, `is_open` | a pick is mapped to its listed name (`Library.name_at`) — to load, and to replace, so the file written is the one the dialog asked about and its name does not change under a pad — and a file that is no patch of the library is refused in words; with no meta controller (a test's panel) it loads onto the panel's deck (`tests/panel/test_load_and_save_as.py`) |
+| `ui_loadable.py` (new, save, duplicate) | **new** (a blank patch on the panel's deck, its chain laid out where the canvas is looking) sits between **open** and **duplicate**; **save** (the deck written over the patch it was loaded from, the old file to the trash; disabled with nothing loaded, and an unwritten patch opens the row's name field instead) is the first item of **duplicate**'s ▾, which carries a red dot on its top-right corner (`ui.corner_dot`, no room of its own) while the deck has moved off its patch (`deck_edited`, on the list's poll cadence) — what the pane strip's dot says, since a **save** inside a menu cannot light up. Both are the pane strip's own actions on the row the hand is on — the strip keeps its copies, and both read `ui_loadable.unsaved_patch`. **duplicate** (plan 83): one press fires `preset.save_new` on the panel's deck, a new patch beside the loaded one, never over a file; the chip shows the new name for `SAVED_S`; its ▾ (plan 88): **save as** (a name field on the row) and **save to** (`ui_browse.open_save`, the dialog in save mode, inside the library's patches folder). **save as** is `Install.save_named`, never over a file; **save to** is too where the name is free, and where the dialog asked to replace a file it writes the deck over that patch, its old text to the trash (`Library.save_as`) | `new_chip`, `new_w`, `_save_item`, `_more`, `deck_edited`, `_loaded_patch`; `duplicate_chip`, `duplicate`, `duplicate_label`, `duplicate_w`, `save_named`, `begin_save_as`; `ui_browse.open_save`, `save_at`, `save_name`, `is_saving`, `is_loading`; `library.Install.save_named`, `next_save_name` | the chip's menu is `preset.save_new`'s, so Learn reaches it; `tests/panel/test_load_and_save_as.py` |
 | `ui_playlist.py` | the playlist, the meta controller's (plan 44 D6b; register row 858): a **playlist** chip on GRAPH's deck row, lit while one plays, its hover where it has got to, opening the controls in a popup under it, `WIDTH` wide; its entries a list that scrolls, rows `ROW_H` tall, the entry on air kept in view (plan 83) | `chip`, `popup`, `page`, `where`, `label` | lists the library's folders only with a list open, on the poll's cadence; edits go through `Playing.edit`; ⌘Z over the popup takes back nothing (it sets `UNDER` as the section under the mouse) |
-| `midi.py` + `apc40.py` + `generic.py` | the MIDI adapter, one `MidiIO` per desk with its role and profile (ports, per-desk layered dispatch, feedback, soft pickup, knob glides, holds), the APC40 profile (the default map, `LAYOUT` of every control, LED colours) and the `generic` profile (plain CC / note / pitch, nothing sent back) | `MidiIO` (`role`, `qualifier`), `Ports`, `Slew`, `retry_after`, `HOLD_S`, `BLINK_S`, `PROFILES`; `apc40.DEFAULT_MAP`, `BANK_PADS`, `SCENE`, `LAYOUT`, `named`; `generic.PORT_MATCH`, `FEEDBACK`; `idle_lights.IdleLights`, `AppWatch`, `Light`, `SETS`, `PATTERNS`, `flx4`, `from_entry`, `parse_never` (`MidiIO.idle`: the entry's `idle`; it sends past the FEEDBACK gate, holds `feedback` while it runs, and darkens what it drew when it ends) | every write is a base write; a note-off goes where its note-on went; a message a row did not apply (a disabled row, a learn candidate) makes that pickup row pick up again (`MidiIO._passed_over`); a lost port is looked for every `RECONNECT_S` (`tests/test_midi.py`, `tests/test_desk.py`). Every test runs with no real MIDI port (`tests/conftest.py::_no_real_midi`) |
-| `devicelist.py` | the controllers both Macs share, `<library>/devices.json`: read before the windows from the configured path, whether or not it's mounted; adopting from the tray; stable roles; keeping up with the other Mac (wave 5 CT1, rows 796–799) | `DeviceList`, `midi_entry`, `pad_entry`, `DEFAULTS` | the meta controller's: only `app` and `ui_players` import it, no patch reaches it, and it stays out of `library.py` (`tests/test_devicelist.py`) |
-| `displays.py` | one row per display, `<library>/displays.json`: read before the windows from the configured path, whether or not it's mounted; a display's job by its label; the later of each row on both Macs; `wanted`, what the rows and the connected list say should be open (wave 5 SC2, rows 804–807) | `DisplayList`, `wanted`, `seed_rows`, `Running` | the meta controller's: only `app`, `hotplug` and `ui_displays` import it, no patch reaches it, and it stays out of `library.py` (`tests/test_displays.py`) |
-| `sharedfile.py` | what a file both Macs share needs: a worker no stalled Drive can hold up, a whole write, a stat that says a folder has gone, where the library is when config.toml won't parse | `Worker`, `put`, `stat`, `library_root` | no GL, no imgui, nothing of the package |
-| `midiports.py` | the one road for asking the machine which MIDI ports it has: main thread, as often as you like, one real look per `LOOK_S` (audit R15, row 791) | `port_names(fresh=)` → `PortNames(inputs, outputs, in_why, out_why)` with `.why`; `LOOK_S`, `REFUSED_RETRY_S` | CoreMIDI's refusal of the process's first client is a sentence and never reaches RtMidi, whose answer to it is an abort; only this module lists ports, and an open looks here first (`tests/test_midiports.py`) |
-| `hands/` | the Ultraleap instrument: twelve shaped axes, presence, eight pinch switches, the dance sources and the grab, the room lanes, the DAW messages (carried out by the `hands-daw` sink; the instrument opens no port), calibration and the interaction box, hand tapes, the HANDS page, the device wrapper | `HandsIO` (`poll`, `outbox`, `carry`, `resync`), `HandSettings`, `Layout`, `LeapSource`, `Box`, `inside`, `DEFAULTS` (`core.py`); `signal.py` (shaping, MIDI encoding); `room.py` (the palm in the room's frame: `Palm`, `angles`, `frame`); `tape.py` (`TapeSource`, `record`); `panel.py` (`page`); `device.py` (`HandsDevice`) | `core.py`, `room.py`, `signal.py`, `tape.py` import nothing from the host; `device.py` and `panel.py` alone know it (`tests/test_hands_boundary.py`); a hand outside the box is absent for every consumer; the layout is published to the router only on a change (`tests/test_hands.py`) |
-| `modbank.py` | a modulator bank (plan 31): voices by stable 1-based id, never compacted, cap 16; params declared per voice through the kind's `declare`; NaN in a gap; the late-gesture hold | `Bank` (`ids`, `add`, `remove`, `set`, `doc`, `parse`, `next_id`, `can_add`, `bind`, `begin`, `step_one`, `late`, `late_one`, `publish`), `MAX`, `MAX_ID` | a leaf (`tests/test_modbank.py::test_modbank_imports_nothing_from_the_host`); a route from a removed voice goes dormant, LFO 3 keeps `lfo:2` (`tests/test_modbank.py`) |
-| `lfo.py` + `tempo.py` | the LFOs, a bank of four by default up to 16, and the tap-tempo clock (its `epoch` counts triggers) | `LFOs` (a `Bank`), `LFO`, `declare`, `register`, `N`; `Clock` (`trigger`, `epoch`, `beat`) | `tempo` imports nothing from the package, `lfo` only `modbank` (`tests/test_lfo_boundary.py`); §3.9 (`tests/test_lfo.py`, `tests/test_tempo.py`) |
-| `envelope.py` | the envelope generators (plan 31): event-driven AHDSR voices with exact stamped fires, and their bank, `env` — 1–5 always, extras to 16 | `Envelope` (`fire`, `release`, `step`, `set_gate`, `rel`), `Envelopes` (a `Bank`: `fire`, `release`, `LANE_ENVS`), `declare`, `register`, `shape`, `MODES`, `CURVE_POW` | imports only `modbank` (`tests/test_envelope_boundary.py`); a sub-frame fire equals the closed form (`tests/test_envelope.py`) |
-| `sequencer.py` | the step sequencer (plan 31): five lanes × eight steps read off the clock, each crossed step fired at its exact time, the `seq:` trigger lanes | `Sequencer` (`step`, `publish`, `time_of`, `gate_seconds`, `restart`, `playhead`), `Lane`, `register`, `LANES`, `STEPS`, `SPANS` | a leaf (`tests/test_sequencer.py::test_the_sequencer_imports_nothing_from_the_host`); each step fires once at its exact t, a stall no burst, a backward nudge nothing twice (`tests/test_sequencer.py`) |
-| `audio.py` + `analysis.py` + `analyzer.py` + `bands.py` | capture or file playback, the FFT, the N-band analyzer whose output is `lanes`; `bands.py` is its parts bin | `AudioEngine`, `Analyser`, `Analyzer`, `CEIL` | imports only the stack and `tapers` (`tests/test_audio_boundary.py`); the legacy six-band layout matches the frozen oracle to the bit (`tests/test_analyzer.py::test_legacy_layout_is_bit_exact`) |
-| `media/mixer.py` | the media mixer (plan 45 V2, V4): every heard channel's video sound summed into one output stream (48 kHz stereo float32), each read by a head slaved to its transport and resampled by its speed | `Mixer` (`feed`, `close`, `line`, `state`, `playing`, `underruns`, `errors`, `_callback`), `Voice`, `BLOCK`, `RETRY_S`, `CEILING`, `HOLD_SPEED`; `Transport.velocity` / `wrap`, `Soundtrack.holds` / `ends_at`, `MediaState._voices`, `Channel.play_audio` / `gain`, `media.<c>.audio` / `.gain` | **no second time base**: a head is set by the transport (slewed or cut to it each block, stopped when it goes quiet) and read by nothing else (`tests/test_media_varispeed.py`, `tests/test_media_mixer.py::test_the_callback_starts_at_the_transports_position_and_moves_nothing_of_it`); once warm the callback allocates nothing a block's size (`test_the_callback_allocates_nothing_once_warm`); nothing opened until a channel's sound is on, the open off the frame thread, the callback never raises (`test_the_stream_opens_on_the_first_toggle_and_not_before`, `test_the_open_never_holds_the_frame_thread`, `test_a_read_that_raises_is_contained`); `sounddevice` imported only at the open; a reload keeps the stream (`test_a_reload_of_the_module_keeps_the_stream_and_reaches_the_new_callback`) |
-| `geometry.py` | the shapes as vertex, edge and face arrays; whether each is 4D or 3D; scenes of several; the 4D → 3D transform and the shared camera (the eye, the shape's world transform); the old 4D → 2D transform as the parity oracle; the volume measures | `SHAPES`, `Shape` (`cells`, `dims`, `family`, `layers`), `Layer`, `geom`, `faces`, `world_points`, `shape_world`, `model_matrix`, `eye_matrix`, `eye_project`, `EYE_FOV`, `EYE_DISTANCE`, `PAN_REF_PX`, `project_h`, `project3`, `shape_view`, `PLANES`, `view_angles`, `is_3d`, `rot_matrix`, `view_depth`, `volume_ratio`, `sweep_ratios`, `edge_on_share`, `VOLUME_FLOOR` | the list is append-only and the first 18 shapes' order never changes — the golden traces key on it (`tests/test_core.py::test_construction_exact`, `tests/test_golden.py`); a shape draws what it was recorded drawing (`tests/test_shapes4d.py::test_every_shape_draws_what_it_was_recorded_drawing`); a 3D shape sits at w = 0 and only its W angles are dropped, never in place (`::test_a_3d_shape_sits_at_w_0`, `::test_the_w_planes_leave_a_3d_shape_alone`); every 4D shape keeps `VOLUME_FLOOR` through each W plane (`::test_every_4d_shape_clears_the_volume_floor`) |
-| `fractal.py` | the self-similar shapes you can zoom into forever (plan 64): a shape named in `FRACTALS` is drawn from geometry made for the frame — walked from the top down, culled to the eye, split until a cell is small on screen — and its view is re-rooted as the zoom grows, so the zoom never runs out | `FRACTALS` (the Sierpinski tetrahedron, the octahedron and icosahedron flakes, the Menger sponge, Cantor dust, the Vicsek cross — the catalog's Fractals family — and three in 4D, the Sierpinski 5-cell, 4D Cantor dust and the 4D Vicsek cross, whose zoom is a scale in 4D before the 4D divide), `Fractal` (its `split`, `far`, `near`, `ink`: how much of a denser fractal is drawn), `build` (a fractal's first levels, what `geometry.geom` holds); with the faces on, `frame` gives every cell's faces too (`tris`, `tri_uv`, `tri_alpha`: each a solid at its own size, so a picture on the faces is there at every scale), `spec_of`, `name_of`, `Dive` (`ViewState.dive`), `step` (`ViewState.reroot`, frame step 13′: the cell under the eye where the shape is drawn), `Dive` (`inside`, `turn`, `shift`, `flown`; `to_json` / `from_json`, the saved dive, row 889), `wants_inside`, `go_inside`, `go_outside`, `fold_flight`, `drawn_corners` (plan 64, part 2: what a grab holds, outside and inside), `walk` (plan 64: the frame's cells — culled to the eye with the world's offset, split, faded — as a `Walk`, which both paths draw from; `Walk.place` is the oracle `fractal_gl.FRAC_PLACE` is tested against), `frame` / `geometry_of` (the CPU path's geometry, painter sorted: `shapeframe.Fractal`), `instances` (the GPU path's rows: each cell's centre in the view, its radius, its alpha), `turn` | a re-root moves no point in the world (`tests/test_fractal.py::test_a_reroot_moves_nothing_in_the_world`); the zoom stays under `Z_IN` however far in (`::test_the_zoom_never_runs_out`); all the way out is the whole shape, centred, the path empty (`::test_all_the_way_out_is_the_whole_shape_centred`); any other shape's view is untouched (`::test_another_shape_is_left_alone`); imports `geometry` only (which imports it back inside `_build_fractal`, at a build); every fractal is in the catalog and the family holds nothing else (`::test_every_fractal_is_in_the_catalog_under_fractals`); the cull reads the world's offset (`tests/test_fractal_gpu.py::test_a_turned_fractal_is_culled_where_it_is_drawn`, `::test_a_fractal_moved_off_screen_is_culled`) |
-| `shapeframe.py` | plan 64: what the scene pass draws of a shape this frame, one interface for every kind — a fixed shape's cached geometry, a scene's layers, a fractal made for the frame — so `Renderer.draw_scene` asks no shape what it is | `frame` (`Renderer.draw_scene`), `drawn_offset` (the offset composed after the shape: the world's, or inside a fractal its room placement), `provider`, `ShapeFrame` (`g`, `P`, `w4`, `pd`, `cue`, `dens_m`, `zoom_strokes`, `walk`, `faces()`), `Fixed`, `Scene`, `Fractal` | a pure refactor: every non-fractal shape gets what draw_scene computed before, byte for byte (`tests/test_fractal_gpu.py::test_the_provider_gives_a_fixed_shape_what_draw_scene_made`); `view.frac_additive` leaves a fixed shape's frame alone (`::test_the_line_order_switch_leaves_a_fixed_shape_alone`); imports `fractal` and `geometry` only |
-| `fractal_gl.py` | plan 64: a fractal's cells on the GPU, in world space — each mesh uploaded once, one instance row a cell, the placement, the view's turn, the 4D divide, the cue and the scene pass's stroke, dot and face rules in the vertex shaders; unsorted, additive (`view.frac_additive`) | `CellDraw` (`Renderer._cells`, made on first use, dropped by `on_reload`), `FRAC_PLACE`, `view_uniforms`, `probe` (the parity probe: transform feedback) | the GPU places every corner where `fractal.Walk.place` does, within float32 (`tests/test_fractal_gpu.py::test_the_gpu_places_every_corner_where_the_cpu_does`); imports `moderngl`, `fractal` and `geometry` only; render's fragment shaders are handed in, never imported |
-| `ui_fractal.py` | plan 64: the FRACTAL section of the side pane — what the shape is and where the view is (levels in, inside or out, the zoom), Detail, Reach and Near, Additive and To the top; on another shape, how to pick one | `page` (`Panel._page_fractal`), `lines`, `spec` | its controls are drawn inside the pane at every layout (`tests/test_ui_pane.py::test_the_fractal_section_draws_its_controls_inside_the_pane`) |
-| `patterns.py` | the face patterns' eight inputs and seventeen modes as data: names, meanings, what each input does in each mode | `INPUTS`, `MODES`, `NAMES`, `SCALE` … `SPREAD`, `effect`, `ignores`, `label`, `tip` | imports nothing (by convention); `params`, `render` and `ui_patterns` read it; `shaders/patterns.glsl`'s accessors and header are held to it, and modes are appended, never inserted (`tests/test_patterns.py`) |
-| `view.py` | `ViewState`, the live object the view, rotation and camera params write | `ViewState` (`integrate`, `instances`, `inst_layout`), `RED` | imports only `geometry`; no GL, so the registry and tests can hold a view |
-| `field.py` | the instance field: where each copy goes — the flat layouts, the six 3D lattices, the fit to the screen and its snapped zoom and pan, the painter's order between copies, the cull | `field` (per frame: a row of centre, scale, alpha per drawn copy), `lattice`, `inst_positions`, `fit_dims`, `NAMES`, `LAYOUTS_3D`, `takes_offset` (plan 64: whether the scene pass composes the world's offset — one copy or a flat field with Fit off — read by `render.draw_scene`, `app._space` and `app._reroot`) | pure numpy, imports only `geometry`; no GL, no state but caches (`tests/test_field.py`) |
-| `graph.py` | the render graph (§2): node kinds and ports (`IMAGE`, `MASK`, `GEOMETRY`, `VALUE`), evaluation in dependency order, the layers' blends (`BLENDS`: over, add, depth, screen — plan 87; `blend_words`), black is clear on any keyed picture node (plan 87: `GraphSpec.keys`, `Wiring.keys`, `KeyNode`, `_Build._keyed`), the wired frame built from the `Wiring` alone (`build_graph`: only what a wire reaches; each window's ports its own wire else All outputs' by its bus cable, `window_ports`), the effect nodes, the look-back and the dream as two nodes, the hands node, the point-cloud node, the loadable patch's `graph` section, the wiring in words (plan 30 placements read only for the migration) | `Node`, `Graph` (`order`, `evaluate`, `pulled`, `timed`, `timed_in`, `pool`, `dormant`), `Frame`, `Shape`, `Hands`, `PointCloud`, `Scene`, `Cover`, `HandsLayer`, `Readout`, `Composite`, `Effect`, `Copy`, `Shown`, `History`, `Capture`, `Output`, `Wiring`, `PatternNode`, `BackdropNode`, `SwitchNode`, `Delay`, `DelayWrite` (z⁻¹, plan 34), `EchoNode`, `DreamNode`, `ResizeNode` (own size, `Node.own_size`, built by `_Build._make`), `MatteNode`, `MaskPicture`, `CutNode`, `SegmentNode`, `SegmentPin`, `MatteAt`, `CutAt`, `SegmentAt`, `mask_of`, `mask_port`, `segment_pin`, `SEGMENT_PINS`, `PICTURE_INTO_MASK` (plan 39), `DelayAt`, `ResizeAt`, `EchoAt`, `DreamAt`, `LookbackAt`, `BusCuts`, `BUS_PORTS`, `bus_wire`, `window_ports`, `wire_loops`, `loop_words`, `build_graph`, `graph_key`, `GraphSpec`, `EffectAt`, `CompositeAt`, `SwitchAt`, `Wire`, `wire_error`, `read_graph`, `run_of`, `reaches`, `runs_unfed` (R15's one rule for an effect that runs with nothing wired in: the field generators and plan 80's; the builder, `Effect.generates`, `unfed` and `generators_of` read it), `unfed`, `hungry` (the unfed wired onward: GRAPH's and the FX pane's "fed by nothing", `FED_BY_NOTHING`), `generators_of`, `SINKS`, `RESERVED`, `source_into`, `channel_into`, `placement_words`, `NODE_KINDS`, `PORT_TYPES`, `cloud_roles` | imports the render stack only and names no write (`tests/test_graph.py`); a loadable patch's graph it cannot read is a note and is not read — black, nothing filled in (`tests/test_graph_json.py`) |
-| `render.py` | the passes the graph's nodes call: face picture, scene (with depth), cover, the hands' lay, composite, outputs, dim; the GPU timer; the patterns' clock and the FACES page's swatches; the scene's instanced draws (one 3D pass, one vec4 a copy) | `Renderer` (`draw`, `draw_outputs`, `thumbs` (GRAPH's thumbnails, plan 37; the module's `thumb_source` resolves them; an unwired effect's by `unwired_through`, plan 65), `effect_previews` (plan 65), `mask_passes`, `segmenter`, `motion_pair`, `media_now` (plan 39), `_graph_for`, `wiring`, `ghost_of`, `cloud_source`, `lay`, `dim_pass`, `pool_at`, `stats`, `timer`, `gpu_watch` (plan 84: GRAPH's **gpu cost** chip asks a frame at a time; the module's `gpu_made` answers), `now`, `bands`, `_pattern_clock`, `want_swatches`, `swatch`, `pattern_tile`), `PassTimer`, `SceneTarget`, `DEPTH_ALPHA`, `LAYER_DEPTH_BIAS`, `CELL`, `FaceTarget`, `inst_positions` (re-exported from `field`), `render_offscreen` | imports no registry (`tests/test_render.py::test_the_render_stack_imports_no_registry`); §2's draw guarantees (`tests/test_render.py`, `tests/test_camera.py`, `tests/test_golden_frames.py`) |
-| `fx.py` + `shaders/fx/` | post effects as GLSL files whose `// @param` uniforms become params (a line flagged `amount` is on the zero-safe log taper `amount_taper`; every `speed` on the signed exponential `T_SPEED`; `retaper_of` says what a route's depth onto one is measured against — wave 0 T1) whose `bipolar` / `unipolar` flag says how the panel draws it, whose `// @pair` / `// @volume` lines draw two or three params as one pad (plan 82: drawing only, not in the signature), and whose `// @clock <uniform> <rate-param> [period]` lines are phases the host integrates (speed × the param, wrapped to the period) and binds; one effect's pass for a graph node (every effect is a `graph.Effect` node where the graph wires it) | `FxState` (`names`, `live`, `advance_to`, `face_map`, `clocks`), `FxChain` (`run_one`, `pool`, `fit_pool`, `ready`), `ClockSpec`, `PadSpec`, `pad_of`, `FACE_MAPS`, `declare`, `ports_of`, `hook_of` (a shipped file's `@hook`, read by `graph.runs_unfed`) | an effect is never defined in Python (plan 63: a `// @hook <name>` file's Python half, `HOOKS`, runs its pass and its drives, and declares no param); a broken edit keeps the last good spec; off is bit-identical; `@order` is parsed and read only by `graphmigrate`; `fx.face_map` is modulatable (`tests/test_fx.py`); **no shader multiplies time by a param** — a rate-like param is a `@clock` (row 560; `tests/test_shader_time_lint.py` holds every shipped shader to it, `tests/uv_flow.py` measures a step) |
-| `lookback.py` + `dream.py` | the frame history and its age-weighted composite; the torch worker that dreams on it | `Lookback`, `DreamState`, `DreamWorker` | torch only in `dream.py`; nothing in the core imports `dream`; `submit` never blocks the frame (`tests/test_dream.py`, `tests/test_lookback.py`) |
-| `masks.py` | the mask passes (plan 39): a picture → a mask (luma, alpha, chroma), the separable feather, the promotion (white / black by cover), the cut, the motion matte and its background learn, the worker's downsample, black is clear's key pass (plan 87) | `MaskPasses` (`matte`, `feather`, `promote`, `fit`, `cut`, `motion`, `learn`, `readback`), `MATTE_FS`, `BLUR_FS`, `PROMOTE_FS`, `CUT_FS`, `MOTION_FS`, `LEARN_FS`, `DOWN_FS`, `KEY_FS`, `MaskPasses.key`, `cover_scale`, `MOTION_SOFT` | imports `moderngl`, `numpy` and `glsl` only (`tests/test_graph_masks.py::test_masks_is_a_leaf`); `cover_scale` equals `media_tex.fit_scale(COVER)` (a test); hot-reloadable, before `render` |
-| `segment.py` | the segment worker (plan 39): a person matte off the frame thread, one worker per node on the dream's pattern; Apple Vision and torchvision behind one backend shape | `SegmentWorker` (`submit`, `latest`, `wants`, `said`, `stop`, `close`), `VisionBackend`, `TorchBackend`, `pick_backend`, `make_worker`, `find_weights`, `QUALITIES` | imported only by `Renderer.segmenter`; top level numpy and the standard library only, Vision / Quartz / torch inside `open()` and `run()` (`tests/test_app_boundary.py`, `tests/test_dream.py::test_core_does_not_import_the_worker`); `submit` never blocks, `close` joins within 1 s (`tests/test_segment.py`); cold for hot reload (live threads) |
-| `ghost.py` | the ghost hands — a display, not a source: drawn in the shared camera (the eye and the Leap calibration), as their own layer or solid in the scene | `Ghost` (`settle`, `layer`, `draw_solid`, `composite`, `readout`, `composite_readout`, `depth`, `error`), `GhostState`, `Geometry`, `HandPose`, `STYLES`, `PARTS`, `skin_prims`, `eye_of`, `mesh_model`, `box_of`, `calibration`, `shared_camera`, `CAL_ASPECT`, `prefix`, `register` | writes no param; off or with no hand it touches no GL state; in the history only when the graph wires it there; `ghost.style` / `.mirror` / `.guide` / `.tethers` not modulatable (`tests/test_ghost.py`, `tests/test_hands_node.py`) |
-| `handmesh.py` | the rigged hand models the mesh styles draw (`handmodels/`, each with its licence): read from `.glb` with no glTF library, skinned to the tracked joints | `HandModel`, `MODELS`, `models`, `load`, `read_glb`, `bone_matrices`, `rest_joints`, `chirality`, `hand_axes`, `frame`, `PALM`, `MAX_BONES` | a leaf: numpy only (`tests/test_handmesh.py::test_handmesh_is_a_leaf`); loads each model once a run, kept across a hot reload |
-| `previews.py` | the effect picker's previews (plan 65): every effect file through the test card at its defaults, a still and a 24-frame loop in one atlas a file, made at most `PASSES_PER_FRAME` a frame at the renderer's frame end on a chain and an `FxState` of its own, made again when a file's program changes; the picker's families (`@family`, else the `@order` band) and search | `EffectPreviews` (`want`, `make`, `picture`, `looped`, `failed`, `bytes_kept`), `family_of`, `families`, `matches`, `preview_values`, `ORDER_FAMILIES`, `CARD_EFFECT` | reads the show's `FxState.files`, writes nothing of the show's, reaches no output (`tests/test_effect_previews.py`) |
-| `outputs.py` | the render outputs as the renderer sees them; the control window's taps on them: output 1's `Preview`, the GRAPH page's node thumbnails (plan 37) and the GRAPH canvas's own tap (`CanvasTap`, 2026-11-02: a pool of textures on the control context, each grab into one no frame holds — a `MediaFrame` carries a `Lease` on its texture, so a frame held at rate 0 names a texture no later grab writes and no resize frees — a lease dropped on any thread is handed back on a deque and counted off on the frame thread; `want` / `take` as `Preview`'s, `begin` / `end` or `abort` round a grab; `Offscreen.fit` makes the new texture before letting the old go) | `Switches`, `route`, `fit`, `View`, `Handoff`, `Slot`, `Root`, `FRAME_SAMPLES`, `Presenter`, `PIPELINES`, `MAX_OUTPUTS`, `Preview`, `PreviewTextures`, `CanvasTap`, `Lease`, `fit_size`, `THUMB_PX`, `thumb_size`, `dominant_hue` | imports `moderngl` and `glsl` only (`tests/test_outputs.py::test_outputs_imports_nothing_from_app_ui_or_params`); `route`, `fit` and `fit_size` are pure |
-| `hotplug.py` | a display coming and going while the app runs (wave 5 SC3b, rows 813–816): a callback's flag, then between frames the windows follow `displays.wanted`; the hold, the close order, the control window, displays' numbers for the run | `Hotplug` (`start`, `between_frames`, `windows`, `lines`, `others_chose`, `take_others`), `HOLD_S`, `SETTLE_S` | `glfw` is handed in (`tests/test_hotplug.py`); `Slot.win` only ever holds a live window; reads and writes no file; `--laptop` has none |
-| `pacing.py` | what paces the loop (SC3a): the first live display window's swap, a floor under it believing no display's refresh, a 60 Hz timer with nothing to wait on | `Pacer` (`choose`, `swapped`, `end_frame`), `Floor`, `CAP_HZ`, `NO_DISPLAY_HZ`, `BURST` | no imports from the app or the render stack; `glfw` is handed in (`tests/test_pacing.py`); `choose` between frames only, and it never touches a window not in its list, one already destroyed |
-| `replay.py` | draw-list replay (2026-11-02): the GRAPH canvas drawn again from its own imgui draw lists into `outputs.CanvasTap`, after the control window's own render and before its swap — the filter rule (`keep`: only the page window's own list, by `ImDrawList._owner_name`, as `Panel.canvas_px` records it; a child, a popup, a tooltip, the foreground list are dropped; the side pane's decorations — its ground, border and scrollbar, which imgui draws on the parent's list inside `begin_child` — cut out by the index range the page noted, `spans`), the GL replay with the backend's program and the projection moved onto the canvas rect | `keep`, `canvas_lists`, `spans`, `scissor`, `projection`, `draw_lists`, `framebuffer_size`, `grab`, `BACKEND_ATTRS`, `missing_backend_names`, `check_backend`, `FOREGROUND`, `BACKGROUND` | imports `outputs`, imgui and GL only; the backend's private names `draw_lists` uses are checked on import (`check_backend`: a rename raises there, not as every grab's error); `keep`, `spans`, `scissor`, `projection` are pure (`tests/test_replay.py`); the page's note covers the pane's decorations and nothing else (`tests/test_media_panel.py::test_the_pane_decorations_are_noted_for_the_replay_to_cut_out`); `grab` draws only on a frame the tap was wanted, GRAPH drew and the framebuffer is not empty (the backend skips those frames before scaling the clip rects), a draw that fails is `abort`ed — nothing published — and is the tap's `error`, never the loop's; the viewport is put back after `end` (moderngl's rebind reapplies the one it noted at creation) |
+| `midi.py` + `apc40.py` + `generic.py` | the MIDI adapter, one `MidiIO` per desk with its role and profile (ports, per-desk layered dispatch, feedback, soft pickup, knob glides, holds), the APC40 profile (the default map, `LAYOUT` of every control, LED colours) and the `generic` profile (plain CC / note / pitch, nothing sent back) | `MidiIO` (`role`, `qualifier`), `Ports`, `Slew`, `retry_after`, `HOLD_S`, `BLINK_S`, `PROFILES`; `apc40.DEFAULT_MAP`, `BANK_PADS`, `SCENE`, `LAYOUT`, `named`; `generic.PORT_MATCH`, `FEEDBACK`; `idle_lights.IdleLights`, `AppWatch`, `Light`, `SETS`, `PATTERNS`, `flx4`, `from_entry`, `parse_never` (`MidiIO.idle`: the entry's `idle`; it sends past the FEEDBACK gate, holds `feedback` while it runs, and darkens what it drew when it ends) | every write is a base write; a note-off goes where its note-on went; a message a row did not apply (a disabled row, a learn candidate) makes that pickup row pick up again (`MidiIO._passed_over`); a lost port is looked for every `RECONNECT_S` (`tests/devices/test_desk_glide.py`, `tests/devices/test_desk_pickup_and_fine.py`). Every test runs with no real MIDI port (`tests/conftest.py::_no_real_midi`) |
+| `devicelist.py` | the controllers both Macs share, `<library>/devices.json`: read before the windows from the configured path, whether or not it's mounted; adopting from the tray; stable roles; keeping up with the other Mac (wave 5 CT1, rows 796–799) | `DeviceList`, `midi_entry`, `pad_entry`, `DEFAULTS` | the meta controller's: only `app` and `ui_players` import it, no patch reaches it, and it stays out of `library.py` (`tests/devices/test_device_list_roles.py`) |
+| `displays.py` | one row per display, `<library>/displays.json`: read before the windows from the configured path, whether or not it's mounted; a display's job by its label; the later of each row on both Macs; `wanted`, what the rows and the connected list say should be open (wave 5 SC2, rows 804–807) | `DisplayList`, `wanted`, `seed_rows`, `Running` | the meta controller's: only `app`, `hotplug` and `ui_displays` import it, no patch reaches it, and it stays out of `library.py` (`tests/host/test_display_rows.py`) |
+| `surfacelist.py` | every display's surface, `<library>/surfaces.json`, kept as `displays.py` keeps its rows (a row per display by its memory, the later `at` on both Macs, this Mac's copy while the library is away, a file that can't be read never written over; writes `surfaces/3` and reads `/1` and `/2` too, keeping an older file as `surfaces.json.bak-v<n>` before its first rewrite); which display the editor is open on and what that window shows for it (`Editing`: the test card, the handles, a drag under way, the selected slice, solo: that slice alone with the card, the warp's selected control points and the card's warp grid, `SurfaceList.card`) | `SurfaceList` (`open`, `get`, `shown`, `card`, `set`, `look`, `sync`, `close`), `Editing`, `merged` | the meta controller's: only `app`, `ui_surface` and `ui_displays` reach it, no patch does; `app` hands each window's handoff its display's surface (`_surfaced`) after the publishers took the picture (`tests/host/test_surface_rows.py`, `tests/host/test_surface_editor.py`) |
+| `surfaces.py` | a display's surface as data: slices (a `src` quad of the picture onto a `dst` quad of the window, by homography; each named, on or off, its `dst` edge feathered; the list is the draw order, a later slice on top) and masks (polygons that let light through, or black it out inverted), in window fractions from the top-left; the file's row read and written, refusals in words; the homography, the slices that are drawn (`drawn`), a window point back to the picture (`through`, the mouse's road on output 1); a slice's warp (`Grid`: cols × rows control points stored as offsets from where the pin puts them, Catmull-Rom or bilinear; `evaluate`, `lattice`, `resample`, `unbend`, its mesh, `tessellate`); the editor's edits: split, welded and snapped corners, a warp's size and control points | `Surface`, `Slice`, `Mask`, `NONE`, `WHOLE`, `SCHEMA`, `OLDER`, `read`, `row_of`, `homography`, `apply`, `slice_maps`, `drawn`, `through`, `inside`, `quad_refusal`, `mask_refusal`, `moved`, `moved_corners`, `with_slice`, `with_slices`, `with_mask`, `split`, `welded`, `snapped`, `gl_matrix`, `Grid`, `CURVES`, `MAX_CELLS`, `MESH_PER`, `grid_refusal`, `evaluate`, `lattice`, `bend`, `unbend`, `resample`, `control_points`, `with_points`, `warped`, `tessellate`, `card_grid` | a leaf: numpy and the standard library (`tests/render/test_surfaces.py::test_surfaces_is_a_leaf`) |
+| `sharedfile.py` | what a file both Macs share needs: a worker no stalled Drive can hold up, a whole write, a backup before a newer format's first write, a stat that says a folder has gone, where the library is when config.toml won't parse | `Worker`, `put`, `backup`, `stat`, `library_root` | no GL, no imgui, nothing of the package |
+| `midiports.py` | the one road for asking the machine which MIDI ports it has: main thread, as often as you like, one real look per `LOOK_S` (audit R15, row 791) | `port_names(fresh=)` → `PortNames(inputs, outputs, in_why, out_why)` with `.why`; `LOOK_S`, `REFUSED_RETRY_S` | CoreMIDI's refusal of the process's first client is a sentence and never reaches RtMidi, whose answer to it is an abort; only this module lists ports, and an open looks here first (`tests/devices/test_midi_ports.py`) |
+| `hands/` | the Ultraleap instrument: twelve shaped axes, presence, eight pinch switches, the dance sources and the grab, the room lanes, the DAW messages (carried out by the `hands-daw` sink; the instrument opens no port), calibration and the interaction box, hand tapes, the HANDS page, the device wrapper | `HandsIO` (`poll`, `outbox`, `carry`, `resync`), `HandSettings`, `Layout`, `LeapSource`, `Box`, `inside`, `DEFAULTS` (`core.py`); `signal.py` (shaping, MIDI encoding); `room.py` (the palm in the room's frame: `Palm`, `angles`, `frame`); `tape.py` (`TapeSource`, `record`); `panel.py` (`page`); `device.py` (`HandsDevice`) | `core.py`, `room.py`, `signal.py`, `tape.py` import nothing from the host; `device.py` and `panel.py` alone know it (`tests/devices/test_import_walls.py`); a hand outside the box is absent for every consumer; the layout is published to the router only on a change (`tests/devices/test_hands_shaping.py`) |
+| `modbank.py` | a modulator bank (plan 31): voices by stable 1-based id, never compacted, cap 16; params declared per voice through the kind's `declare`; NaN in a gap; the late-gesture hold | `Bank` (`ids`, `add`, `remove`, `set`, `doc`, `parse`, `next_id`, `can_add`, `bind`, `begin`, `step_one`, `late`, `late_one`, `publish`), `MAX`, `MAX_ID` | a leaf (`tests/modulators/test_boundary.py::test_each_modulator_module_imports_only_its_allowed_leaves`); a route from a removed voice goes dormant, LFO 3 keeps `lfo:2` (`tests/modulators/test_bank_membership.py`) |
+| `lfo.py` + `tempo.py` | the LFOs, a bank of four by default up to 16, and the tap-tempo clock (its `epoch` counts triggers) | `LFOs` (a `Bank`), `LFO`, `declare`, `register`, `N`; `Clock` (`trigger`, `epoch`, `beat`) | `tempo` imports nothing from the package, `lfo` only `modbank` (`tests/modulators/test_boundary.py`); §3.9 (`tests/modulators/test_lfo_wave.py`, `tests/modulators/test_tempo_clock.py`) |
+| `envelope.py` | the envelope generators (plan 31): event-driven AHDSR voices with exact stamped fires, and their bank, `env` — 1–5 always, extras to 16 | `Envelope` (`fire`, `release`, `step`, `set_gate`, `rel`), `Envelopes` (a `Bank`: `fire`, `release`, `LANE_ENVS`), `declare`, `register`, `shape`, `MODES`, `CURVE_POW` | imports only `modbank` (`tests/modulators/test_boundary.py`); a sub-frame fire equals the closed form (`tests/modulators/test_envelope_notes.py`) |
+| `sequencer.py` | the step sequencer (plan 31): five lanes × eight steps read off the clock, each crossed step fired at its exact time, the `seq:` trigger lanes | `Sequencer` (`step`, `publish`, `time_of`, `gate_seconds`, `restart`, `playhead`), `Lane`, `register`, `LANES`, `STEPS`, `SPANS` | a leaf (`tests/modulators/test_boundary.py::test_each_modulator_module_imports_only_its_allowed_leaves`); each step fires once at its exact t, a stall no burst, a backward nudge nothing twice (`tests/modulators/test_sequencer_grid.py`) |
+| `audio.py` + `analysis.py` + `analyzer.py` + `bands.py` | capture or file playback, the FFT, the N-band analyzer whose output is `lanes`; `bands.py` is its parts bin | `AudioEngine`, `Analyser`, `Analyzer`, `CEIL` | imports only the stack and `tapers` (`tests/audio/test_import_boundary.py`); the legacy six-band layout matches the frozen oracle to the bit (`tests/audio/test_reference_parity.py::test_the_legacy_layout_moves_bit_for_bit_like_the_reference_chain`) |
+| `media/mixer.py` | the media mixer (plan 45 V2, V4): every heard channel's video sound summed into one output stream (48 kHz stereo float32), each read by a head slaved to its transport and resampled by its speed | `Mixer` (`feed`, `close`, `line`, `state`, `playing`, `underruns`, `errors`, `_callback`), `Voice`, `BLOCK`, `RETRY_S`, `CEILING`, `HOLD_SPEED`; `Transport.velocity` / `wrap`, `Soundtrack.holds` / `ends_at`, `MediaState._voices`, `Channel.play_audio` / `gain`, `media.<c>.audio` / `.gain` | **no second time base**: a head is set by the transport (slewed or cut to it each block, stopped when it goes quiet) and read by nothing else (`tests/media/test_sound_follows_the_transport.py`, `tests/media/test_sound_follows_the_transport.py::test_the_callback_starts_at_the_playhead_and_never_moves_the_transport`); once warm the callback allocates nothing a block's size (`test_the_callback_allocates_nothing_once_warm`); nothing opened until a channel's sound is on, the open off the frame thread, the callback never raises (`test_the_stream_opens_when_a_channel_first_asks_for_sound_and_stays_open`, `test_opening_the_stream_never_holds_the_frame_thread`, `test_a_voice_whose_read_raises_is_silence_counted_once`); `sounddevice` imported only at the open; a reload keeps the stream (`test_a_reload_keeps_the_stream_and_reaches_the_new_callback`) |
+| `geometry.py` | the shapes as vertex, edge and face arrays; whether each is 4D or 3D; scenes of several; the 4D → 3D transform and the shared camera (the eye, the shape's world transform); the old 4D → 2D transform as the parity oracle; the volume measures | `SHAPES`, `Shape` (`cells`, `dims`, `family`, `layers`), `Layer`, `geom`, `faces`, `world_points`, `shape_world`, `model_matrix`, `eye_matrix` (plan 92 phase 2: `yaw` / `pitch`, the eye's orbit about the origin), `eye_turn`, `eye_position`, `turn_matrix` (plan 93: the shape's turntable as a matrix, a cloud's turn), `eye_project`, `EYE_FOV`, `EYE_DISTANCE`, `PAN_REF_PX`, `project_h`, `project3`, `shape_view`, `PLANES`, `view_angles`, `is_3d`, `rot_matrix`, `view_depth`, `volume_ratio`, `sweep_ratios`, `edge_on_share`, `VOLUME_FLOOR` | the list is append-only and the first 18 shapes' order never changes — the golden traces key on it (`tests/render/test_shapes.py::test_every_shape_is_built_as_it_was_recorded`, `tests/render/test_shapes.py`); a shape draws what it was recorded drawing (`tests/render/test_shapes.py::test_every_shape_is_built_as_it_was_recorded`); a 3D shape sits at w = 0 and only its W angles are dropped, never in place (`::test_a_shape_is_4d_or_3d_and_a_3d_one_sits_at_w_0`, `::test_view_angles_drop_the_w_turns_only_for_a_3d_shape`); every 4D shape keeps `VOLUME_FLOOR` through each W plane (`::test_every_4d_shape_clears_the_volume_floor`) |
+| `fractal.py` | the self-similar shapes you can zoom into forever (plan 64): a shape named in `FRACTALS` is drawn from geometry made for the frame — walked from the top down, culled to the eye, split until a cell is small on screen — and its view is re-rooted as the zoom grows, so the zoom never runs out | `FRACTALS` (the Sierpinski tetrahedron, the octahedron and icosahedron flakes, the Menger sponge, Cantor dust, the Vicsek cross — the catalog's Fractals family — and three in 4D, the Sierpinski 5-cell, 4D Cantor dust and the 4D Vicsek cross, whose zoom is a scale in 4D before the 4D divide), `Fractal` (its `split`, `far`, `near`, `ink`: how much of a denser fractal is drawn), `build` (a fractal's first levels, what `geometry.geom` holds); with the faces on, `frame` gives every cell's faces too (`tris`, `tri_uv`, `tri_alpha`: each a solid at its own size, so a picture on the faces is there at every scale), `spec_of`, `name_of`, `Dive` (`ViewState.dive`), `step` (`ViewState.reroot`, frame step 13′: the cell under the eye where the shape is drawn), `Dive` (`inside`, `turn`, `shift`, `flown`; `to_json` / `from_json`, the saved dive, row 889), `wants_inside`, `go_inside`, `go_outside`, `fold_flight`, `drawn_corners` (plan 64, part 2: what a grab holds, outside and inside), `walk` (plan 64: the frame's cells — culled to the eye with the world's offset, split, faded — as a `Walk`, which both paths draw from; `Walk.place` is the oracle `fractal_gl.FRAC_PLACE` is tested against), `frame` / `geometry_of` (the CPU path's geometry, painter sorted: `shapeframe.Fractal`), `instances` (the GPU path's rows: each cell's centre in the view, its radius, its alpha), `turn` | a re-root moves no point in the world (`tests/render/test_fractal_dive.py::test_a_dive_reroots_without_moving_a_point_and_the_zoom_stays_under_z_in`); the zoom stays under `Z_IN` however far in (`::test_a_dive_reroots_without_moving_a_point_and_the_zoom_stays_under_z_in`); all the way out is the whole shape, centred, the path empty (`::test_all_the_way_out_is_the_whole_shape_centred`); any other shape's view is untouched (`::test_a_shape_that_is_no_fractal_is_left_alone`); imports `geometry` only (which imports it back inside `_build_fractal`, at a build); every fractal is in the catalog and the family holds nothing else; the cull reads the world's offset (`tests/render/test_fractal_cells.py::test_the_cull_reads_where_the_fractal_is_drawn`, `::test_the_cull_reads_where_the_fractal_is_drawn`) |
+| `shapeframe.py` | plan 64: what the scene pass draws of a shape this frame, one interface for every kind — a fixed shape's cached geometry, a scene's layers, a fractal made for the frame — so `Renderer.draw_scene` asks no shape what it is | `frame` (`Renderer.draw_scene`), `drawn_offset` (the offset composed after the shape: the world's, or inside a fractal its room placement), `provider`, `ShapeFrame` (`g`, `P`, `w4`, `pd`, `cue`, `dens_m`, `zoom_strokes`, `walk`, `faces()`), `Fixed`, `Scene`, `Fractal` | a pure refactor: every non-fractal shape gets what draw_scene computed before, byte for byte (`tests/render/test_shapes.py::test_the_provider_gives_a_fixed_shape_what_draw_scene_made`); `view.frac_additive` leaves a fixed shape's frame alone (`::test_the_line_order_switch_leaves_a_fixed_shape_alone`); imports `fractal` and `geometry` only |
+| `fractal_gl.py` | plan 64: a fractal's cells on the GPU, in world space — each mesh uploaded once, one instance row a cell, the placement, the view's turn, the 4D divide, the cue and the scene pass's stroke, dot and face rules in the vertex shaders; unsorted, additive (`view.frac_additive`) | `CellDraw` (`Renderer._cells`, made on first use, dropped by `on_reload`), `FRAC_PLACE`, `view_uniforms`, `probe` (the parity probe: transform feedback) | the GPU places every corner where `fractal.Walk.place` does, within float32 (`tests/render/test_fractal_cells.py::test_the_gpu_places_every_corner_where_the_cpu_does`); imports `moderngl`, `fractal` and `geometry` only; render's fragment shaders are handed in, never imported |
+| `ui_fractal.py` | plan 64: the FRACTAL section of the side pane — what the shape is and where the view is (levels in, inside or out, the zoom), Detail, Reach and Near, Additive and To the top; on another shape, how to pick one | `page` (`Panel._page_fractal`), `lines`, `spec` | its controls are drawn inside the pane at every layout (`tests/panel/test_pane_fit.py::test_every_section_stays_inside_the_pane_at_every_layout`) |
+| `patterns.py` | the face patterns' eight inputs and seventeen modes as data: names, meanings, what each input does in each mode | `INPUTS`, `MODES`, `NAMES`, `SCALE` … `SPREAD`, `effect`, `ignores`, `label`, `tip` | imports nothing (by convention); `params`, `render` and `ui_patterns` read it; `shaders/patterns.glsl`'s accessors and header are held to it, and modes are appended, never inserted (`tests/render/test_face_patterns.py`) |
+| `view.py` | `ViewState`, the live object the view, rotation and camera params write | `ViewState` (`integrate`, `instances`, `inst_layout`, `clouds`, `backdrops`), `CloudState` (plan 93: a point cloud's look, pose and copies, under the shape's names), `BackdropState` (plan 92: a backdrop past the first's alpha), `EyeState` (plan 92 phase 2: a scene past the first's eye, `ViewState.eyes`), `eye_prefix` (a scene's eye's params' prefix), `RED` | imports only `geometry`; no GL, so the registry and tests can hold a view |
+| `field.py` | the instance field: where each copy goes — the flat layouts, the six 3D lattices, the fit to the screen and its snapped zoom and pan, the painter's order between copies, the cull | `field` (per frame: a row of centre, scale, alpha per drawn copy), `lattice`, `inst_positions`, `fit_dims`, `NAMES`, `LAYOUTS_3D`, `takes_offset` (plan 64: whether the scene pass composes the world's offset — one copy or a flat field with Fit off — read by `render.draw_scene`, `app._space` and `app._reroot`) | pure numpy, imports only `geometry`; no GL, no state but caches (`tests/render/test_field_of_copies.py`) |
+| `graph.py` | the render graph (§2): node kinds and ports (`IMAGE`, `MASK`, `GEOMETRY`, `VALUE`), evaluation in dependency order, the layers' blends (`BLENDS`: over, add, depth, screen — plan 87; `blend_words`), black is clear on any keyed picture node (plan 87: `GraphSpec.keys`, `Wiring.keys`, `KeyNode`, `_Build._keyed`), the wired frame built from the `Wiring` alone (`build_graph`: only what a wire reaches; each window's ports its own wire else All outputs' by its bus cable, `window_ports`), the effect nodes (plan 90: the look-back retired in H2, a saved one read only by the migration; the dream an effect in H3, an old entry read as it, `legacy_dream`), the hands node, the point-cloud node, the loadable patch's `graph` section, the wiring in words (plan 30 placements read only for the migration) | `Node`, `Graph` (`order`, `evaluate`, `pulled`, `timed`, `timed_in`, `pool`, `dormant`), `Frame`, `Shape`, `Hands`, `PointCloud`, `Scene`, `SceneAt` (plan 92 phase 2: `scene.<n>`), `scene_name`, `scene_pin`, `cover_name`, `is_many_port`, `eye_of_frame`, `Cover`, `HandsLayer`, `Readout`, `Composite`, `Effect`, `Copy`, `Shown`, `Output`, `Wiring` (plan 93: `clouds`), `PatternNode`, `BackdropNode`, `SwitchNode`, `Delay`, `DelayWrite` (z⁻¹, plan 34), `ResizeNode` (own size, `Node.own_size`, built by `_Build._make`), `MatteNode`, `MaskPicture`, `CutNode`, `SegmentNode`, `SegmentPin`, `MatteAt`, `CutAt`, `SegmentAt`, `HandMaskNode`, `HandMaskAt`, `hand_polygon` (the hand mask: two hands' thumb and index tips on screen, rows 1210–1214), `BodyMaskNode`, `BodyMaskAt`, `body_polygon` (the body mask: a fitted body's joints on screen, rows 1220–1224), `PointCloud.placement`, `mask_of`, `mask_port`, `segment_pin`, `SEGMENT_PINS`, `PICTURE_INTO_MASK` (plan 39), `DelayAt`, `ResizeAt`, `EchoAt`, `LookbackAt`, `CloudAt`, `cloud_name`, `cloud_said` (plan 93), `is_old_cloud_wire` (read only to migrate), `BusCuts`, `BUS_PORTS`, `bus_wire`, `window_ports`, `wire_loops`, `loop_words`, `build_graph`, `graph_key`, `GraphSpec`, `EffectAt`, `CompositeAt`, `SwitchAt`, `Wire`, `wire_error`, `read_graph`, `run_of`, `reaches`, `runs_unfed` (R15's one rule for an effect that runs with nothing wired in: the field generators and plan 80's; the builder, `Effect.generates`, `unfed` and `generators_of` read it), `unfed`, `hungry` (the unfed wired onward: GRAPH's and the FX pane's "fed by nothing", `FED_BY_NOTHING`), `generators_of`, `SINKS`, `RESERVED`, `source_into`, `channel_into`, `placement_words`, `NODE_KINDS`, `PORT_TYPES`, `cloud_roles` | imports the render stack only and names no write (`tests/graph/test_boundaries.py`); a loadable patch's graph it cannot read is a note and is not read — black, nothing filled in (`tests/graph/test_unreadable_sections.py`) |
+| `render.py` | the passes the graph's nodes call: face picture, scene (with depth), cover, the hands' lay, composite, outputs, dim; the GPU timer; the patterns' clock and the FACES page's swatches; the scene's instanced draws (one 3D pass, one vec4 a copy) | `Renderer` (`pose_shape` / `draw_posed` (plan 92 phase 2: the shape's CPU half once a frame, its draw through each scene's eye; `draw_scene` the two), `scene_pass`, `scene_pass_of`, `scene_pass_now`, `eye_now`, `drop_scene_passes` (a pass per scene: `scene`, `cover`, `_pic` … are the current one's), `draw`, `draw_outputs`, `thumbs` (GRAPH's thumbnails, plan 37; the module's `thumb_source` resolves them; an unwired effect's by `unwired_through`, plan 65), `effect_previews` (plan 65), `mask_passes`, `segmenter`, `motion_pair`, `media_now` (plan 39), `_graph_for`, `wiring`, `ghost_of`, `cloud_source`, `lay`, `dim_pass`, `pool_at`, `stats`, `timer`, `gpu_watch` (plan 84: GRAPH's **gpu cost** chip asks a frame at a time; the module's `gpu_made` answers), `now`, `bands`, `_pattern_clock`, `want_swatches`, `swatch`, `pattern_tile`), `PassTimer`, `SceneTarget`, `ScenePass`, `PosedShape`, `DEPTH_ALPHA`, `LAYER_DEPTH_BIAS`, `CELL`, `FaceTarget`, `inst_positions` (re-exported from `field`), `render_offscreen` | imports no registry (`tests/render/test_boundary.py::test_the_render_stack_imports_no_registry`); §2's draw guarantees (`tests/render/test_field_of_copies.py`, `tests/render/test_scene_pass.py`, `tests/render/test_golden_frames.py`) |
+| `fx.py` + `shaders/fx/` | post effects as GLSL files whose `// @param` uniforms become params (a line flagged `amount` is on the zero-safe log taper `amount_taper`; every `speed` on the signed exponential `T_SPEED`; `retaper_of` says what a route's depth onto one is measured against — wave 0 T1) whose `bipolar` / `unipolar` flag says how the panel draws it, whose `// @pair` / `// @volume` lines draw two or three params as one pad (plan 82: drawing only, not in the signature), and whose `// @clock <uniform> <rate-param> [period]` lines are phases the host integrates (speed × the param, wrapped to the period) and binds; one effect's pass for a graph node (every effect is a `graph.Effect` node where the graph wires it) | `FxState` (`names`, `live`, `advance_to`, `face_map`, `clocks`), `FxChain` (`run_one`, `pool`, `fit_pool`, `ready`), `ClockSpec`, `PadSpec`, `pad_of`, `FACE_MAPS`, `declare`, `ports_of`, `hook_of` (a shipped file's `@hook`, read by `graph.runs_unfed`) | an effect is never defined in Python (plan 63: a `// @hook <name>` file's Python half, `HOOKS`, runs its pass and its drives, and declares no param); a broken edit keeps the last good spec; off is bit-identical; `@order` is parsed and read only by `graphmigrate`; `fx.face_map` is modulatable (`tests/render/test_effect_files.py`); **no shader multiplies time by a param** — a rate-like param is a `@clock` (row 560; `tests/render/test_effect_clocks_and_tapers.py` holds every shipped shader to it, `tests/uv_flow.py` measures a step) |
+| `dreamhook.py` + `dream.py` | the dream effect's Python half (plan 90 H3: readback when the worker is free, the result on unit 2, one live dream, the layer list); the torch worker | `dreamhook.run` / `tick`, `params_of`, `LAYERS`, `LAYER_INFO`; `DreamWorker` | torch only in `dream.py`; nothing in the core imports `dream`; `submit` never blocks the frame (`tests/render/test_segment_and_dream_workers.py`) |
+| `masks.py` | the mask passes (plan 39): a picture → a mask (luma, alpha, chroma), the separable feather, the promotion (white / black by cover), the cut, the motion matte and its background learn, the worker's downsample, black is clear's key pass (plan 87) | `MaskPasses` (`matte`, `feather`, `promote`, `fit`, `cut`, `motion`, `learn`, `readback`, `polygon`), `POLYGON_FS`, `MAX_POLYGON`, `MATTE_FS`, `BLUR_FS`, `PROMOTE_FS`, `CUT_FS`, `MOTION_FS`, `LEARN_FS`, `DOWN_FS`, `KEY_FS`, `MaskPasses.key`, `cover_scale`, `MOTION_SOFT` | imports `moderngl`, `numpy` and `glsl` only (`tests/graph/test_segment.py::test_the_worker_is_fed_what_moved_and_reached_only_through_the_renderer`); `cover_scale` equals `media_tex.fit_scale(COVER)` (a test); hot-reloadable, before `render` |
+| `segment.py` | the segment worker (plan 39): a person matte off the frame thread, one worker per node on the dream's pattern; Apple Vision and torchvision behind one backend shape | `SegmentWorker` (`submit`, `latest`, `wants`, `said`, `stop`, `close`), `VisionBackend`, `TorchBackend`, `pick_backend`, `make_worker`, `find_weights`, `QUALITIES` | imported only by `Renderer.segmenter`; top level numpy and the standard library only, Vision / Quartz / torch inside `open()` and `run()` (`tests/host/test_boundary.py`, `tests/render/test_boundary.py::test_the_core_never_imports_the_dream_worker`); `submit` never blocks, `close` joins within 1 s (`tests/render/test_segment_and_dream_workers.py`); cold for hot reload (live threads) |
+| `ghost.py` | the ghost hands — a display, not a source: drawn in the shared camera (the eye and the Leap calibration), as their own layer or solid in the scene | `Ghost` (`settle`, `layer`, `draw_solid`, `composite`, `readout`, `composite_readout`, `depth`, `error`), `Settled` (`through`: plan 92 phase 2, the settled hands through another scene's eye), `GhostState`, `Geometry`, `HandPose`, `STYLES`, `PARTS`, `skin_prims`, `eye_of`, `mesh_model`, `box_of`, `calibration`, `shared_camera`, `CAL_ASPECT`, `prefix`, `register` | writes no param; off or with no hand it touches no GL state; in the history only when the graph wires it there; `ghost.style` / `.mirror` / `.guide` / `.tethers` not modulatable (`tests/render/test_ghost_hands.py`, `tests/devices/test_hands_drawn.py`) |
+| `handmesh.py` | the rigged hand models the mesh styles draw (`handmodels/`, each with its licence): read from `.glb` with no glTF library, skinned to the tracked joints | `HandModel`, `MODELS`, `models`, `load`, `read_glb`, `bone_matrices`, `rest_joints`, `chirality`, `hand_axes`, `frame`, `PALM`, `MAX_BONES` | a leaf: numpy only (`tests/render/test_boundary.py::test_handmesh_is_a_leaf`); loads each model once a run, kept across a hot reload |
+| `previews.py` | the effect picker's previews (plan 65): every effect file through the test card at its defaults, a still and a 24-frame loop in one atlas a file, made at most `PASSES_PER_FRAME` a frame at the renderer's frame end on a chain and an `FxState` of its own, made again when a file's program changes; the picker's families (`@family`, else the `@order` band) and search | `EffectPreviews` (`want`, `make`, `picture`, `looped`, `failed`, `bytes_kept`), `family_of`, `families`, `matches`, `preview_values`, `ORDER_FAMILIES`, `CARD_EFFECT` | reads the show's `FxState.files`, writes nothing of the show's, reaches no output (`tests/render/test_graph_pictures.py`) |
+| `outputs.py` | the render outputs as the renderer sees them; the control window's taps on them: output 1's `Preview`, the GRAPH page's node thumbnails (plan 37) and the GRAPH canvas's own tap (`CanvasTap`, 2026-11-02: a pool of textures on the control context, each grab into one no frame holds — a `MediaFrame` carries a `Lease` on its texture, so a frame held at rate 0 names a texture no later grab writes and no resize frees — a lease dropped on any thread is handed back on a deque and counted off on the frame thread; `want` / `take` as `Preview`'s, `begin` / `end` or `abort` round a grab; `Offscreen.fit` makes the new texture before letting the old go) | `Switches`, `route`, `fit`, `View`, `Handoff` (step 6: `surface`, `testcard`, `card_grid`, `marks`), `Slot`, `Root`, `FRAME_SAMPLES`, `Presenter` (`SURFACE_FS`, `SURFACE_MASK_FS`, `TESTCARD_FS`, `MARKS_FS`, `MESH_VS`, `MESH_FS`, `SLICE_FS`, `GROUND_FS`, `stage_wanted`), `PIPELINES`, `MAX_OUTPUTS`, `Preview`, `PreviewTextures`, `CanvasTap`, `Lease`, `fit_size`, `THUMB_PX`, `thumb_size`, `dominant_hue` | imports `moderngl`, `glsl` and `surfaces` only (`tests/render/test_boundary.py::test_outputs_imports_nothing_from_app_ui_or_params`); `route`, `fit` and `fit_size` are pure; a surface that changes nothing presents byte for byte as none (`tests/render/test_surface_stage.py`); a warped slice's grid that bends nothing draws as its pin does, and its mesh within a pixel of `surfaces.evaluate` (`tests/render/test_surface_warp_stage.py`) |
+| `hotplug.py` | a display coming and going while the app runs (wave 5 SC3b, rows 813–816): a callback's flag, then between frames the windows follow `displays.wanted`; the hold, the close order, the control window, displays' numbers for the run | `Hotplug` (`start`, `between_frames`, `windows`, `lines`, `others_chose`, `take_others`), `HOLD_S`, `SETTLE_S` | `glfw` is handed in (`tests/devices/test_control_window_and_rows.py`); `Slot.win` only ever holds a live window; reads and writes no file; `--laptop` has none |
+| `pacing.py` | what paces the loop (SC3a): the first live display window's swap, a floor under it believing no display's refresh, a 60 Hz timer with nothing to wait on | `Pacer` (`choose`, `swapped`, `end_frame`), `Floor`, `CAP_HZ`, `NO_DISPLAY_HZ`, `BURST` | no imports from the app or the render stack; `glfw` is handed in (`tests/host/test_windows_and_presenting.py`); `choose` between frames only, and it never touches a window not in its list, one already destroyed |
+| `replay.py` | draw-list replay (2026-11-02): the GRAPH canvas drawn again from its own imgui draw lists into `outputs.CanvasTap`, after the control window's own render and before its swap — the filter rule (`keep`: only the page window's own list, by `ImDrawList._owner_name`, as `Panel.canvas_px` records it; a child, a popup, a tooltip, the foreground list are dropped; the side pane's decorations — its ground, border and scrollbar, which imgui draws on the parent's list inside `begin_child` — cut out by the index range the page noted, `spans`), the GL replay with the backend's program and the projection moved onto the canvas rect | `keep`, `canvas_lists`, `spans`, `scissor`, `projection`, `draw_lists`, `framebuffer_size`, `grab`, `BACKEND_ATTRS`, `missing_backend_names`, `check_backend`, `FOREGROUND`, `BACKGROUND` | imports `outputs`, imgui and GL only; the backend's private names `draw_lists` uses are checked on import (`check_backend`: a rename raises there, not as every grab's error); `keep`, `spans`, `scissor`, `projection` are pure (`tests/host/test_graph_tap.py`); the page's note covers the pane's decorations and nothing else (`tests/media/test_graph_canvas.py::test_the_pane_decorations_are_noted_for_the_replay_to_cut_out`); `grab` draws only on a frame the tap was wanted, GRAPH drew and the framebuffer is not empty (the backend skips those frames before scaling the clip rects), a draw that fails is `abort`ed — nothing published — and is the tap's `error`, never the loop's; the viewport is put back after `end` (moderngl's rebind reapplies the one it noted at creation) |
 | `imgui_gl.py` | the control window's imgui backend (2026-11-25): `GlfwRenderer`'s input and font textures, the draw in Dear ImGui's own C++ OpenGL 3 backend; with none, as `GlfwRenderer` draws | `ControlRenderer` (`render`, `shutdown`, `native`) | the Python renderer's handles stay, as `replay.py` draws with them, and the clip rects are left in framebuffer pixels after the draw for `replay.grab`; cold (one live object, made at launch) |
-| `mandel.py` + `shaders/fx/mandel.glsl` | the Mandelbrot effect's Python half (plan 63): the drives, the tier, the float64 reference orbit, the render size and upscale, the skip's tile passes; the float64 numpy oracles its tests hold the shader to | `run`, `advance`, `reference_orbit`, `binomial_delta`, `rebase`, `escape_counts`, `perturbed_counts`, `tile_flags`, `skip_valid`, `render_size`, `Reference`, `Gl` | imports `moderngl`, `numpy` and `glsl` only; its GL objects live on the chain (`FxChain.mandel`), never at module level, so a hot reload keeps them (`tests/test_mandel.py`) |
-| `glsl.py` + `shaders/_common.glsl` | the GLSL every shader shares | `QUAD_VS`, `common`, `FALLBACK` | a helper is defined once; a broken edit falls back to `FALLBACK` (`tests/test_fx.py::test_the_shared_helpers_are_written_once`) |
-| `overlay.py` | where output 1 is and how it looks (window, fullscreen, overlay); the master dim; the per-output switches | `Output` (`register`, `apply`, `allowed`, `dim`), `register_switches` | touches the window system only in `apply()`; meta settings never persist or modulate; overlay only when the config allows (`tests/test_overlay.py`) |
-| `ui.py` + `ui_*.py` + `hands/panel.py` | the control window: GRAPH always drawn with its side pane of sections (plan 49; `ui.PAGE_KEYS`, the slots `ui.page` shows by a saved index), widgets as views onto params, the right-click menu, the modal, the on-screen desk (`ui_desk.py`) and gamepad (`ui_pad.py`; its readouts — map, faithful, lanes, cockpit — `ui_pad_views.py`, picked by `ui.pad_view`; faithful and cockpit the lab's drawings, `ui_pad_lab.py`, drawn by NanoVG into a texture, `ui_pad_nvg.py`); the FACES page is `ui_patterns.py` (`page`, `drivers`, `suggest`, `neutral_all`); a feel beside its knobs is `ui_feel.py` (`sample`, `draw`): its shape from `motion.response` (static: a picture of the knobs; the spring presets' picker draws each one's, `spring_picker`), and the feel working live — the reading and the Router's felt value (`Router.felt_now`, `Router.felt_lanes`), sampled by the panel as it draws; the Router keeps nothing for it | `Panel`, `PAGE_KEYS`, `PageHistory`, `view_of`, `go_view`, `SETTLE_NOTES`; each section body's `page(panel)`; `ui_routing.modal`; `ui_desk.click` | a widget writes only bases; nothing here calls `modulate`; no control passes the pane's edge (`tests/test_ui_pane.py::test_every_section_focused_lands_in_view_and_inside_the_pane`); no conflicting imgui ids (`tests/test_ui_routing.py`, `tests/test_ui_lfo.py`, `tests/test_ui_seq.py`) |
-| `ui_seq.py` | the SEQ page (plan 31): the transport, the 5 × 8 step grid in the APC40's LED palette (the playhead column in the one red, columns past `length` dimmed and inert), each lane's select, mute and envelope picker, and a strip per envelope (one open, the rest folded) | `page`, `toggle_step`, `cell_state`, `fill`, `select_lane`, `open_env`, `add_env`, `remove_env` | a function over the Panel; every cell and knob an ordinary param write; envelopes 1–5 never removed (`tests/test_ui_seq.py`) |
-| `ui_pane.py` | GRAPH's side pane as one viewer (plan 49, then 2026-11-07): one view at a time at the pane's full height — the selection's details or one section, each body drawn by its own function under `push_id("pane.<key>")`, scrolling by itself; the view owned by `Panel.page` (`ui.page`: GRAPH's slot the selection, `showing`, `section_of`, `slot_of`, `show`), so ⌘[ / ⌘] reach every view; a row of chips over the body (`TABS`: the selection and the six sections no node leads to) and a **sections** menu of the rest (`MENU`), so the mouse reaches every view; a ← chip back from the selected node's section; in the narrow band a section grows the band (`ui_graph.band_height`); `<machine>/ui.json`'s reader and writer (`graph.side_w`, the loadable patches' folds under `loadable`), the view itself not kept | `SECTIONS` (each row its body and its groups: the one table of what each section's params are), `TABS`, `MENU`, `draw`, `showing`, `section_of`, `slot_of`, `show`, `where`, `shown`, `timing_line`, `read_doc`, `write_doc`, `write_key`; `ui_graph.band_height`, `ui_graph.open_on` | a function over the Panel and GRAPH's page state; a widget keeps its page's label, so the driver and Learn find it by the same id; every view reachable by the mouse and no conflicting imgui ids, view by view (`tests/test_ui_pane.py`) |
-| `ui_effect_picker.py` | GRAPH's effect picker (plan 65): the **effects…** row's dialog — tiles of `previews` by family, a search, the hovered tile's loop and tip at the foot — a popup, so `ui_graph._menu_up` swallows the canvas under it | `open_picker`, `draw`, `state`, `specs_of`, `first_match`, `columns`, `KEY`, `TILE`, `SEARCH` | view state only (`st[KEY]`): a pick is the menu row's own action, handed in by `ui_graph.pick_effect` (`tests/test_effect_picker.py`) |
-| `graphview.py` + `ui_graph.py` | the GRAPH page (plan 28): the model of both graphs as nodes, ports and cables (since plan 31 a node per LFO and envelope by id, the sequencer's node with five trigger outs, and its `lane` cables — a lane's envelope binding, rebound by a drag, never deleted), its layout and its edits (`graphview`, no imgui); the canvas on `imgui_node_editor`, its menus and the drag / delete dispatch (`ui_graph`); since plan 37 every picture node drawn as its picture, its hover and the tint switch; the shape node's details open on its wireframe, drawn by the renderer (`Renderer.want_wire`) | `View`, `VNode`, `VPort`, `VCable`, `build`, `refresh`, `key`, `OWNERS`, `auto_layout`, `home`, `device_nodes`, `Edit` (`connect`, `move`, `disconnect`, `insert_modifier`, `wire`, `unwire`, `add_node`, `insert_node`, `place_node`, `drop_node`, `set_node`; `insert_effect` / `place_effect` the effect wrappers), `INSERT_PORTS`, `INSERT_MENU`, `insert_ports`, `inlet_choices`, `is_source`, `drop_refusal`, `insert_items`, `onto_refusal`, `onto_sides`, `onto_words`, `Refusal`, `Ask`, `cable_near`, `cables_near`, `drop_reach`, `THUMBS`, `thumb_of`, `THUMB_H`, `picture_hover`, `laid_areas`, `flow`, `BANDS`, `band_of`, `sling`, `runs_back`, `back_pin`; `ui_graph.page`, `Flames`, `editor`, `start_view`, `keep_corner`, `ask_fit`, `fit_box`, `close`, `CREATE`, `DELETE`, `DELETE_NODE`, `picker`, `render_edit`, `onto_plan`, `drag_words`, `dropped`, `drop_plan`, `put_onto`, `insert_node`, `insert_effect`, `thumb_wants`, `tint`, `cable_tints`, `wire_px`, `is_pad_node`; `Renderer.want_wire`, `wire_texture` | `graphview` imports no imgui (`tests/test_graphview.py::test_graphview_imports_no_imgui`); one table for ROUTING and GRAPH (`::test_the_routing_page_and_the_graph_page_show_one_table`); every edit through the table's own calls or a `graph` section read back (`tests/test_graph_edit.py`, `tests/test_graph_wires.py`); the APC40 drawn, never changed (`tests/test_graphview_devices.py`); a thumbnail is made only for a wanted node and moves no output pixel (`tests/test_thumbnails.py`); the shape's wireframe is drawn only while asked for, freed a second after, and moves no output pixel (`tests/test_shape_wire.py`); no cable runs backwards across areas (`tests/test_graph_areas.py`) |
-| `control.py` | the headless half of the analyzer page: band selection, scenes, reset | `Control`, `SCENES` | reset goes to the selected scene and never changes the layout (`tests/test_control.py::test_reset_resolves_to_selected_scene`) |
-| `library.py` | the library root (`Library.home`) and the machine home (`Library.machine`), document kinds (loadable patches; patches, spawned never loaded, plan 40), module presets (fx's retired), shows, the bank, the trash — one tier since 2026-10-28: nothing ships, every loadable patch deletable and renameable | `Library`, `Project`, `Marks`, `SLOTS`, `RENAMABLE`, `scene_doc`, `to_trash`, `next_name`, `path_slug`, `bank_doc`, `PATCHES`, `read_patch`, `save_patch`, `RETIRED_MODULES` | a file is copied to the trash before it is overwritten or deleted; a load never rewrites a show; every write is atomic; a shared library missing at launch is never created and refuses every write; never imports `config` (`tests/test_library.py`, `tests/test_loadable.py`, `tests/test_shared_library.py`) |
-| `loadable.py` | the loadable patch document kind: values, routes, desk, macros, module labels, the `graph` section (nodes and wires), the modifiers, the banks' membership (`lfos`, `envs`), the GRAPH page's layout, and since plan 40 its `groups` (written only when one exists, then `hyperspace.preset/8`); since plan 64 its `dive` (written only while the view is inside a fractal, no schema of its own: row 889) and its `fractal` settings (only for a fractal look: row 902); `hyperspace.preset/3` only when a loadable patch uses the sequencer, the envelopes or N ≠ 4 LFOs, else `/2` | `LoadedPatch` (`load`, `load_doc`, `document`, `signature`, `layout`, `template_at_load`, `live_groups`, `settle_groups`, `group_high`, `parts`, `banks`), `schema_of`, `SCHEMA_V3`, `VERSIONS`, `GraphSection`, `GRAPH_KEY`, `MODIFIERS_KEY`, `LAYOUT_KEY`, `GROUPS_KEY`, `DIVE_KEY`, `FRACTAL_KEY`, `read_groups`, `group_entry`, `merge_modifiers`, `retaper_note` | a load lands every performance base and replaces every performer row, never a shared meta param; a route onto a non-modulatable param is dropped with a note; a file with no depth-units marker has its depths onto the effects' speed and amount params rescaled as an old file's, and said, each row with its old and new depth (plan 86, row 1060) (`tests/test_loadable.py`, `tests/test_retaper.py`) |
-| `config.py` | `config.toml`: defaults, reading, `[[output.screens]]`, `[[devices]]` (checked per entry; the old device tables translated; `[hands] out` → `hands-daw`) | `DEFAULTS`, `load`, `screens`, `number`, `devices`, `read_devices`, `DEVICE_TABLES`, `MIDI_OUT`, `DAW_ROLE` | a bad value is its default with a note, never a raise (`tests/test_config.py`) |
-| `undo.py` | undo and redo with no write hook; three stacks since plan 44 D5b, one per `Deck` scoped to its loadable patch (`only`) and the meta controller's, and `here` says which ⌘Z reaches | `Undo` (`beside`: state a restore of the camera carries, row 1018), `watched`, `alike`, `own` (a base with the `Param.follow` moves made since put on, row 1018), `install`, `install_meta`, `here`, `where`, `push`, `push_on`, `push_meta`, `by_hand`, `on_air`, `takes_back`, `SETTLE_S`, `LIMIT` | a leaf (`tests/test_undo.py::test_undo_imports_nothing_from_the_package`); §3.2 (`tests/test_undo.py`) |
-| `groupwords.py` | what the panel calls a param group where that is not its saved key (wave 4 AZ, rows 737–738) | `GroupWords`, `GROUPS`, `group_word`, `group_title`, `group_part`, reached from `undo.py` through `Registry.group_word` | a leaf; `tests/test_analyzer_words.py` |
-| `hold.py` | hold the projector (plan 38): the program drawn from the wiring, bus cables and look held at HOLD while edits land as the preview behind GRAPH; take, drop; the `output.hold` / `.take` / `.drop` controls | `Hold` (`engage`, `take`, `drop`, `program`, `draw_preview`, `keep`, `program_only`, `reset_delays`, `changed`, `rewired`), `HELD_GROUPS`, `ONE_FOR_BOTH`, `PROGRAM_IDS`, `program_value`, `preview_size`, `mirror`, `MIRRORED`, `preview_renderer`, `canvas_renderer`, `register` | at module level imports only `undo` and `params`' groups and id helpers, no graph and no GL (`preview_renderer` imports `render` when first called; the renderer, registry and undo are arguments, read duck-typed); the program writes with `Param.put`, never `set`, and puts every live value, the wiring and the meta controller back even when the draw raises; never constructs a `Wiring` or fills in a cable (`tests/test_hold.py`) |
-| `devices.py` | the device registry: the protocol, the ports, today's devices (MIDI, the pad, the bridge, `midi-out`), the point-cloud type, file and device, the list's open / retry / watch / close | `Device`, `Port`, `Context`, `Base`, `OffDevice`, `RefusedDevice`, `MidiDevice`, `PadDevice`, `BridgeDevice`, `MidiOutDevice`, `CloudDevice`, `PointCloud`, `write_clouds`, `read_clouds`, `kinds`, `make`, `DeviceRegistry` (`poll`, `feed`, `send`, `continuous_schemes`, `row_schemes`, `midi_roles`, `primaries`, `wants`, `sink_ports`, `clouds`, `lines`, `watch`, `apply`, `said`), `retry_after`, `WATCH_FRAMES`; what a loadable patch wants (plan 40, §3.11): `wants` → `Want`, `wants_for`, `want_words`, `want_lines`, `missing_chip`, `wanted_lines`, `arrival`, `SCHEME_ROLE` | the one importer of every adapter module, each inside its device's `open` (`tests/test_app_boundary.py::test_importing_app_leaves_every_gated_adapter_unimported`); one device's exception never stops the frame; two enabled devices never feed one Router key — a second pad publishes under its role, a second hands device is refused (`tests/test_devices.py`) |
-| `osc.py` | an OSC sender as a device: a non-blocking UDP socket read in `poll`, axes fed under the role, hits as rows | `OscDevice`, `Server`, `Layout`, `fire`, `TIMEOUT_S`, `DEFAULT_PORT` | `pythonosc` only inside `Server`; only this module and the kind table name the device (`tests/test_osc.py`) |
-| `kinect.py` (plan 29) | an Xbox 360 Kinect as a device, through libfreenect on a thread of its own: `cloud:<role>` and the pictures `kinect:<role>/depth` and `/color`; a silent stream started again | `KinectDevice`, `Sensor`, `Options`, `deproject`, `depth_picture` | the native library is loaded on the thread; only `devices.kinds()` names the device (`tests/test_kinect.py`) |
-| `pads/` (plans 42, 46) | game controllers as one vocabulary: `models.py` a `Model` per kind of pad (its caps, its glyphs, which controls it has) and the `controller =` rule; `sony.py` the DualSense / Edge report format (input over USB, BT full and BT simple; calibration; output with the BT CRC; trigger effects); `nintendo.py` the Joy-Con / Pro Controller format (report 0x30 by position for the Wii-Remote hold, the flash's stick and sensor calibration and the rest's recentre, HD rumble and the player lights, the connect sequence); `gesture.py` the `touch:` and `motion:` lanes; `hid.py` the hidapi road (a reader thread per pad through its codec, the hub lending pads to entries, tapes). A model's own controls are `Model.layout`, heard through `routing.layout_of` in place of the table's on those controls and asked of by `totem.skip_of` (what the totem holds off it) and `totem.own_layout`; `poi.no_position` says whose sensors move no position | `models.MODELS`, `HID_IDS`, `matches`, `may_be_hid`, `parse_spec`, `is_model`, `glfw_ids`; `sony.decode`, `calibration`, `update_version`, `output_report`, `trigger_block`, `Effects`, `Trigger`, `player_bits`; `nintendo.decode`, `calibration`, `recentre`, `setup`, `output_reports`, `rumble_bytes`, `AXIS_MAP`; `gesture.Touchpad`, `Motion`, `AxisMap`; `hid.HidPad`, `HidHub`, `TapePad`, `Recorder`, `pad_devices`, `codec_for`, `available` | `models`, `sony`, `nintendo` and `gesture` are leaves (the standard library and each other); `hid` imports `hid` only in a scan or an open (`tests/test_pads_sony.py`, `test_pads_nintendo.py`, `test_pads_gesture.py`, `test_pads_hid.py`) |
-| `gamepad.py` + `bridge.py` | a pad read by one of four roads into one vocabulary (plan 42): GLFW raw (the Xbox map, or a Sony map without hidapi), hid (a Sony pad over USB or Bluetooth, `pads/hid.py`), a wired 360 pad over libusb (`UsbPad`), a tape; its axes fed as the `axis` lanes, its touchpad and sensors as `touch` / `motion` (`touch_lanes`, `motion_lanes`), its outputs taken as `Effects` (`send_effects`), the sticks' default camera job; the face drawn per model (`layout_for`, `shown_model`, `control_in`); the DAW bridge (`ext` lanes in, its sink rows out as MIDI) and the MIDI out port and gate the sinks share | `Pad` (`open`, `poll`, `close`, `publish`), `publish`, `steer`, `ride_depth`; `Bridge` (`receive`, `publish`, `send_values`, `reconnect`), `Sender`, `OutPort` | the pad never raises when absent; the bridge never writes a `Param` and is off by default (`tests/test_gamepad.py`, `tests/test_bridge.py`) |
-| `app.py` | the entry point: windows and outputs, construction order, the frame loop, the device registry and the dream gate; the media resolver (`MediaResolver`: the folder, the devices' feeds and the built-in `panel:graph`); after the control window's imgui render, `replay.grab` into the GRAPH canvas's tap (2026-11-02); the signal door (2026-11-11: `_install_quit_signals` makes Ctrl-C set `Quit.at`, which ends the loop, so a signal never unwinds the stack past the teardown, with a kernel alarm behind it for a teardown that wedges; SIGINT alone — SIGTERM stays the kernel's, since no Python handler runs while the main thread is wedged in a native call) | `main`, `Host` (`devices`, `adapters`, `pad`), `frame`, `Keys`, `Mouse`, `MediaResolver`, `close_all`, `Quit`, `_install_quit_signals`, `_arm_hard_exit`, `_restore_quit_signals`, `_draw_render`, `_open_devices`, `_open_dream` | §1 Host row, §2 (`tests/test_app_boundary.py`, `tests/test_app_relative.py`, `tests/test_quit_signal.py`) |
-| `hotreload.py` | hot reload of every module but the cold core | `HotReloader`, `MODULES` | every module but `app`, `hotreload`, `hot_slots`, `offline`, `watchdog` and `segment` (plan 39: its worker threads outlive a reload) is watched, in dependency order, leaves first (`tests/test_hotreload.py::test_every_package_module_but_the_cold_core_is_watched`, `::test_the_watch_list_is_in_dependency_order`) |
-| `nodemode.py` | node mode's saved form and the fill its rows derive from (plan 57) | `NodeMode`, `Pointing`, `fill`, `Fit`, `fillable` (continuous params, then a desk's dropdowns: plan 86, row 1061), `dropdowns` (a pad's go on its buttons: row 1062), `enter_refusal`, the `node_mode` key | below `preset` and above `routing`; `LoadedPatch.node_mode` holds one per `Deck`, and no rows are saved (`tests/test_nodemode.py`) |
+| `mandel.py` + `shaders/fx/mandel.glsl` | the Mandelbrot effect's Python half (plan 63): the drives, the tier, the float64 reference orbit, the render size and upscale, the skip's tile passes; the float64 numpy oracles its tests hold the shader to | `run`, `advance`, `reference_orbit`, `binomial_delta`, `rebase`, `escape_counts`, `perturbed_counts`, `tile_flags`, `skip_valid`, `render_size`, `Reference`, `Gl` | imports `moderngl`, `numpy` and `glsl` only; its GL objects live on the chain (`FxChain.mandel`), never at module level, so a hot reload keeps them (`tests/render/test_mandelbrot.py`) |
+| `glsl.py` + `shaders/_common.glsl` | the GLSL every shader shares | `QUAD_VS`, `common`, `FALLBACK` | a helper is defined once; a broken edit falls back to `FALLBACK` (`tests/render/test_shader_edits.py::test_the_shared_helpers_are_written_once`) |
+| `overlay.py` | where output 1 is and how it looks (window, fullscreen, overlay); the master dim; the per-output switches | `Output` (`register`, `apply`, `allowed`, `dim`), `register_switches` | touches the window system only in `apply()`; meta settings never persist or modulate; overlay only when the config allows (`tests/render/test_output_switches.py`) |
+| `ui.py` + `ui_*.py` + `hands/panel.py` | the control window: GRAPH always drawn with its side pane of sections (plan 49; `ui.PAGE_KEYS`, the slots `ui.page` shows by a saved index), widgets as views onto params, the right-click menu, the modal, the on-screen desk (`ui_desk.py`) and gamepad (`ui_pad.py`; its readouts — map, faithful, lanes, cockpit — `ui_pad_views.py`, picked by `ui.pad_view`; faithful and cockpit the lab's drawings, `ui_pad_lab.py`, drawn by NanoVG into a texture, `ui_pad_nvg.py`); the FACES page is `ui_patterns.py` (`page`, `drivers`, `suggest`, `neutral_all`); a feel beside its knobs is `ui_feel.py` (`sample`, `draw`): its shape from `motion.response` (static: a picture of the knobs; the spring presets' picker draws each one's, `spring_picker`), and the feel working live — the reading and the Router's felt value (`Router.felt_now`, `Router.felt_lanes`), sampled by the panel as it draws; the Router keeps nothing for it | `Panel`, `PAGE_KEYS`, `PageHistory`, `view_of`, `go_view`, `SETTLE_NOTES`; each section body's `page(panel)`; `ui_routing.modal`; `ui_desk.click` | a widget writes only bases; nothing here calls `modulate`; no control passes the pane's edge (`tests/panel/test_pane_fit.py::test_every_section_stays_inside_the_pane_at_every_layout`); no conflicting imgui ids (`tests/panel/test_replace_keep_modal.py`, `tests/panel/test_widget_ids_and_kit.py`, `tests/panel/test_sequencer_page.py`) |
+| `ui_seq.py` | the SEQ page (plan 31): the transport, the 5 × 8 step grid in the APC40's LED palette (the playhead column in the one red, columns past `length` dimmed and inert), each lane's select, mute and envelope picker, and a strip per envelope (one open, the rest folded) | `page`, `toggle_step`, `cell_state`, `fill`, `select_lane`, `open_env`, `add_env`, `remove_env` | a function over the Panel; every cell and knob an ordinary param write; envelopes 1–5 never removed (`tests/panel/test_sequencer_page.py`) |
+| `ui_pane.py` | GRAPH's side pane as one viewer (plan 49, then 2026-11-07): one view at a time at the pane's full height — the selection's details or one section, each body drawn by its own function under `push_id("pane.<key>")`, scrolling by itself; the view owned by `Panel.page` (`ui.page`: GRAPH's slot the selection, `showing`, `section_of`, `slot_of`, `show`), so ⌘[ / ⌘] reach every view; a row of chips over the body (`TABS`: the selection and the six sections no node leads to) and a **sections** menu of the rest (`MENU`), so the mouse reaches every view; a ← chip back from the selected node's section; in the narrow band a section grows the band (`ui_graph.band_height`); `<machine>/ui.json`'s reader and writer (`graph.side_w`, the loadable patches' folds under `loadable`), the view itself not kept | `SECTIONS` (each row its body and its groups: the one table of what each section's params are), `TABS`, `MENU`, `draw`, `showing`, `section_of`, `slot_of`, `show`, `where`, `shown`, `timing_line`, `read_doc`, `write_doc`, `write_key`; `ui_graph.band_height`, `ui_graph.open_on` | a function over the Panel and GRAPH's page state; a widget keeps its page's label, so the driver and Learn find it by the same id; every view reachable by the mouse and no conflicting imgui ids, view by view (`tests/panel/test_selection.py`) |
+| `ui_effect_picker.py` | GRAPH's effect picker (plan 65): the **effects…** row's dialog — tiles of `previews` by family, a search, the hovered tile's loop and tip at the foot — a popup, so `ui_graph._menu_up` swallows the canvas under it | `open_picker`, `draw`, `state`, `specs_of`, `first_match`, `columns`, `KEY`, `TILE`, `SEARCH` | view state only (`st[KEY]`): a pick is the menu row's own action, handed in by `ui_graph.pick_effect` (`tests/panel/test_add_and_drop_nodes.py`) |
+| `graphview.py` + `ui_graph.py` | the GRAPH page (plan 28): the model of both graphs as nodes, ports and cables (since plan 31 a node per LFO and envelope by id, the sequencer's node with five trigger outs, and its `lane` cables — a lane's envelope binding, rebound by a drag, never deleted), its layout and its edits (`graphview`, no imgui); the canvas on `imgui_node_editor`, its menus and the drag / delete dispatch (`ui_graph`); since plan 37 every picture node drawn as its picture, its hover and the tint switch; the shape node's details open on its wireframe, drawn by the renderer (`Renderer.want_wire`) | `View`, `VNode`, `VPort`, `VCable`, `build`, `refresh`, `key`, `OWNERS`, `auto_layout`, `home`, `device_nodes`, `Edit` (`connect`, `move`, `disconnect`, `insert_modifier`, `wire`, `unwire`, `add_node`, `insert_node`, `place_node`, `drop_node`, `set_node`, `set_cloud_device`; `insert_effect` / `place_effect` the effect wrappers), `cloud_devices`, `set_cloud_device` (plan 93: a cloud's device ▸), `INSERT_PORTS`, `INSERT_MENU`, `insert_ports`, `inlet_choices`, `is_source`, `drop_refusal`, `insert_items`, `onto_refusal`, `onto_sides`, `onto_words`, `Refusal`, `Ask`, `cable_near`, `cables_near`, `drop_reach`, `THUMBS`, `thumb_of`, `THUMB_H`, `picture_hover`, `laid_areas`, `flow`, `BANDS`, `band_of`, `sling`, `runs_back`, `back_pin`; `ui_graph.page`, `Flames`, `editor`, `start_view`, `keep_corner`, `ask_fit`, `fit_box`, `close`, `CREATE`, `DELETE`, `DELETE_NODE`, `picker`, `next_scene` (plan 92 phase 2: the next scene, seeing what the first sees), `next_backdrop`, `render_edit`, `onto_plan`, `drag_words`, `dropped`, `drop_plan`, `put_onto`, `insert_node`, `insert_effect`, `thumb_wants`, `tint`, `cable_tints`, `wire_px`, `is_pad_node`, `sprout_pin` (a cable let go in EMPTY canvas: the add menu opens there, searched, and what it adds is wired back to the pin the cable came from — the one port that fits taken outright, several asked through the stub's own port picker, and a node that can take nothing from that pin left where it was asked for with the refusal on the head; `_sprout_drag` / `_sprout_menu` / `_sprout_settle`), `add_pressed` / `over_canvas` (**A** over the canvas opens that same add menu at the pointer, no click — `ADD_KEY`, no row in `routing.keymap`, and a row the owner learns onto A takes it back); `Renderer.want_wire`, `wire_texture`; `pad_pan`, `_zoom_now` (the trackpad: two fingers pan the canvas and a pinch zooms it through `pinch.py`, one at a time, because macOS makes a touch a scroll or a magnify and never both; with `[trackpad] multitouch` on, `multitouch.py` reads every contact under that arbitration and one gesture does both — `docs/DEBT.md: private-multitouch`) | `graphview` imports no imgui (`tests/panel/test_import_walls.py::test_graphview_imports_no_imgui`); one table for ROUTING and GRAPH (`tests/panel/test_routing_and_graph.py::test_a_route_added_on_routing_is_a_cable_on_graph_next_frame`); every edit through the table's own calls or a `graph` section read back (`tests/graph/test_editor_routes.py`, `tests/graph/test_windows_and_the_bus.py`); the APC40 drawn, never changed; a thumbnail is made only for a wanted node and moves no output pixel (`tests/render/test_graph_pictures.py`); the shape's wireframe is drawn only while asked for, freed a second after, and moves no output pixel (`tests/render/test_graph_pictures.py`); no cable runs backwards across areas; a node the sprout menu adds is wired back to the pin the drag came from, or its ports are asked (`tests/graph/test_editor_sprout.py`); the canvas's keys fire bare only, A only with the pointer on the canvas (`tests/panel/test_layout_and_keys.py`) |
+| `control.py` | the headless half of the analyzer page: band selection, scenes, reset | `Control`, `SCENES` | reset goes to the selected scene and never changes the layout (`tests/panel/test_analyzer.py::test_reset_goes_to_the_selected_scene`) |
+| `library.py` | the library root (`Library.home`) and the machine home (`Library.machine`), document kinds (loadable patches; patches, spawned never loaded, plan 40), module presets (fx's retired), shows, the bank, the trash — one tier since 2026-10-28: nothing ships, every loadable patch deletable and renameable | `Library`, `Project`, `Marks`, `SLOTS`, `RENAMABLE`, `scene_doc`, `to_trash`, `next_name`, `path_slug`, `bank_doc`, `PATCHES`, `read_patch`, `save_patch`, `RETIRED_MODULES`, `CLOUDS_BACKUP` (plan 93: a pre-`/13` loadable patch kept beside itself before its first rewrite) | a file is copied to the trash before it is overwritten or deleted; a load never rewrites a show; every write is atomic; a shared library missing at launch is never created and refuses every write; never imports `config` (`tests/library/test_trash.py`, `tests/library/test_what_a_load_replaces.py`, `tests/library/test_shared_folder.py`) |
+| `loadable.py` | the loadable patch document kind: values, routes, desk, macros, module labels, the `graph` section (nodes and wires), the modifiers, the banks' membership (`lfos`, `envs`), the GRAPH page's layout, and since plan 40 its `groups` (written only when one exists); since plan 64 its `dive` (written only while the view is inside a fractal, no schema of its own: row 889) and its `fractal` settings (only for a fractal look: row 902); every save `hyperspace.loadable/13`, the one schema a load reads (`schema.refusal`: any other refused whole, in words) | `LoadedPatch` (`load`, `load_doc`, `document`, `signature`, `layout`, `template_at_load`, `live_groups`, `settle_groups`, `group_high`, `parts`, `banks`), `SAVE_SCHEMA`, `VERSIONS`, `GraphSection`, `GRAPH_KEY`, `MODIFIERS_KEY`, `LAYOUT_KEY`, `GROUPS_KEY`, `DIVE_KEY`, `FRACTAL_KEY`, `read_groups`, `group_entry`, `merge_modifiers` | a load lands every performance base and replaces every performer row, never a shared meta param; a route onto a non-modulatable param is dropped with a note; an older file is refused, nothing landed and the file untouched (`tests/library/test_what_a_load_replaces.py`, `tests/library/test_old_files_refused.py`) |
+| `config.py` | `config.toml`: defaults, reading, `[[output.screens]]`, `[[devices]]` (checked per entry; the old device tables translated; `[hands] out` → `hands-daw`) | `DEFAULTS`, `load`, `screens`, `number`, `devices`, `read_devices`, `DEVICE_TABLES`, `MIDI_OUT`, `DAW_ROLE` | a bad value is its default with a note, never a raise (`tests/library/test_config.py`) |
+| `undo.py` | undo and redo with no write hook; three stacks since plan 44 D5b, one per `Deck` scoped to its loadable patch (`only`) and the meta controller's, and `here` says which ⌘Z reaches | `Undo` (`beside`: state a restore of the camera carries, row 1018), `watched`, `alike`, `own` (a base with the `Param.follow` moves made since put on, row 1018), `install`, `install_meta`, `here`, `where`, `push`, `push_on`, `push_meta`, `by_hand`, `on_air`, `takes_back`, `SETTLE_S`, `LIMIT` | a leaf (`tests/undo/test_safety_net.py::test_undo_imports_nothing_from_the_package`); §3.2 (`tests/support/undo`) |
+| `groupwords.py` | what the panel calls a param group where that is not its saved key (wave 4 AZ, rows 737–738) | `GroupWords`, `GROUPS`, `group_word`, `group_title`, `group_part`, reached from `undo.py` through `Registry.group_word` | a leaf; `tests/audio/test_analyzer_words.py` |
+| `devices.py` | the device registry: the protocol, the ports, today's devices (MIDI, the pad, the bridge, `midi-out`), the point-cloud type, file and device, the list's open / retry / watch / close | `Device`, `Port`, `Context`, `Base`, `OffDevice`, `RefusedDevice`, `MidiDevice`, `PadDevice`, `BridgeDevice`, `MidiOutDevice`, `CloudDevice` (`tracker`, `body`), `PointCloud`, `CloudFile` (`picture`, `gravity`), `CLOUD_VIEW_KEYS`, `write_clouds`, `read_clouds`, `kinds`, `make`, `DeviceRegistry` (`poll`, `feed`, `send`, `continuous_schemes`, `row_schemes`, `midi_roles`, `primaries`, `wants`, `sink_ports`, `clouds`, `body`, `lines`, `watch`, `apply`, `said`), `retry_after`, `WATCH_FRAMES`; what a loadable patch wants (plan 40, §3.11): `wants` → `Want`, `wants_for`, `want_words`, `want_lines`, `missing_chip`, `wanted_lines`, `arrival`, `SCHEME_ROLE` | the one importer of every adapter module, each inside its device's `open` (`tests/host/test_boundary.py::test_importing_app_leaves_every_gated_adapter_unimported`); one device's exception never stops the frame; two enabled devices never feed one Router key — a second pad publishes under its role, a second hands device is refused (`tests/devices/test_entries_and_list_changes.py`) |
+| `osc.py` | an OSC sender as a device: a non-blocking UDP socket read in `poll`, axes fed under the role, hits as rows | `OscDevice`, `Server`, `Layout`, `fire`, `TIMEOUT_S`, `DEFAULT_PORT` | `pythonosc` only inside `Server`; only this module and the kind table name the device (`tests/devices/test_osc.py`) |
+| `kinect.py` (plan 29) | an Xbox 360 Kinect as a device, through libfreenect on a thread of its own: `cloud:<role>` and the pictures `kinect:<role>/depth`, `/color` and `/ir`; a silent stream started again; the motor beside the camera; `request` (a FIFO the thread serves) and `telemetry` (a frozen snapshot) are the pane's only way in; the on-air patch's crop quads (`set_crop`, `crops`) cut the depth picture first, so the cloud, the pictures and the tracker's offer never see what they hide, and the radar is measured both as the sensor gave it and cut; each cloud offered, with its depth picture and gravity, to the device's body tracker while asked. Measured on a model 1414: libfreenect's depth picture is the camera's own view, not mirrored (a person's left hand at the picture's right); the accelerometer's x and z both run against the unmirrored cloud's (`skeleton.up_from_accel`); frames lost on USB show as libfreenect's "Isochronous transfer error" / "Lost too many packets" and as gaps in the camera's own frame clock, which `tools/kinect_profile.py` times beside the device loop's own steps | `KinectDevice` (`request`, `place`, `telemetry`, `tracker`, `body`), `Sensor`, `Telemetry`, `Options`, `check`, `deproject`, `depth_picture` | the native library is loaded on the thread; only `devices.kinds()` names the device (`tests/devices/test_kinect.py`) |
+| `crops.py` | crop quads for a depth sensor: rectangles (centre, width, height, yaw, pitch, roll) in the sensor's own frame (x to its right, y up, z its depth; not the cloud's, so `centre` and `mirror` do not move them); the rule, a reading whose ray passes through an `on` quad and lies beyond it is dropped, on points (`keep`) and on a depth picture as a per-pixel far limit made once per set of quads (`limits`, cached) and one comparison a frame (`cut`); a quad as the sensor sees it, a `surfaces.Quad` (`image`); a cloud node's `crop` read, checked and written. The quads are the patch's, on the cloud node (`graph.CloudAt.crop`); each frame the on-air deck's are handed to the devices they name (`app.on_air_crops` → `DeviceRegistry.crop` → `set_crop`) | `CropQuad`, `read`, `refusal`, `row_of`, `keep`, `limits`, `cut`, `image`, `MAX_QUADS`, `NONE_MM` | a leaf: numpy and the standard library; the patch layer's, imported by the meta controller's devices (`tests/devices/test_kinect_crop.py`, `tests/contracts/test_walls.py`) |
+| `skeleton.py` (plan 94) | one person's skeleton fitted to a point cloud: fifteen joints and fourteen tubes, the pose as the joints' positions; the cloud isolated — the floor from gravity (a flat band with nothing under it, refitted as a plane), then with the depth picture the nearest part standing in front of its surroundings (split at depth jumps and flying-pixel ramps; parts in front of it and touching it join; a part along the picture's sides is the room, and with no part in front there is no person; a blob bigger than a person is cut to the tracked body's surroundings), without a picture the largest voxel blob — and reduced to voxel centroids; a body cut by the picture's bottom or top edge is sized at the default height (hung from its head when only the feet are out), and a tube outside the picture is unseen, not in empty air; composable weighted terms (`TERMS`: centroids → tubes, tubes → data, free space, bones, limits, collisions, prediction, rest, speed) settled by a fixed budget of damped Gauss–Newton steps; a limb search; seeding, coasting, losing and re-seeding; synthetic people drawn into depth pictures | `Skeleton` (`step`, `seed`, `reset`), `Body`, `Fit`, `Suggestions`, `Term`, `TERMS`, `WEIGHTS`, `settle`, `search_limbs`, `reduce`, `Reduced`, `floor_height`, `floor_plane`, `foreground`, `largest_blob`, `up_from_accel`, `View`, `figure`, `figure_depth`, `rest_pose`, `JOINTS`, `TUBES` | a leaf: numpy only, no state at module level (`tests/devices/test_body_skeleton.py`); the meta layer's (`tests/contracts/test_walls.py`) |
+| `bodytrack.py` (plan 94) | the body tracker beside each cloud device: latest-wins offers, fitted only while asked (`want`, `WANT_S`), in a spawned worker process that keeps the person (or on its thread, `process=False`), the `Body` published by one reference swap | `BodyTracker` (`want`, `wanted`, `offer`, `body`, `fit`, `reset`, `rate`, `drops`, `error`, `close`), `serve` | imports `skeleton` and the standard library; `offer` never blocks; cold for hot reload (live threads and a process) (`tests/devices/test_body_tracker.py`) |
+| `pads/` (plans 42, 46) | game controllers as one vocabulary: `models.py` a `Model` per kind of pad (its caps, its glyphs, which controls it has) and the `controller =` rule; `sony.py` the DualSense / Edge report format (input over USB, BT full and BT simple; calibration; output with the BT CRC; trigger effects); `nintendo.py` the Joy-Con / Pro Controller format (report 0x30 by position for the Wii-Remote hold, the flash's stick and sensor calibration and the rest's recentre, HD rumble and the player lights, the connect sequence); `gesture.py` the `touch:` and `motion:` lanes; `hid.py` the hidapi road (a reader thread per pad through its codec, the hub lending pads to entries, tapes). A model's own controls are `Model.layout`, heard through `routing.layout_of` in place of the table's on those controls and asked of by `totem.skip_of` (what the totem holds off it) and `totem.own_layout`; `poi.no_position` says whose sensors move no position | `models.MODELS`, `HID_IDS`, `matches`, `may_be_hid`, `parse_spec`, `is_model`, `glfw_ids`; `sony.decode`, `calibration`, `update_version`, `output_report`, `trigger_block`, `Effects`, `Trigger`, `player_bits`; `nintendo.decode`, `calibration`, `recentre`, `setup`, `output_reports`, `rumble_bytes`, `AXIS_MAP`; `gesture.Touchpad`, `Motion`, `AxisMap`; `hid.HidPad`, `HidHub`, `TapePad`, `Recorder`, `pad_devices`, `codec_for`, `available` | `models`, `sony`, `nintendo` and `gesture` are leaves (the standard library and each other); `hid` imports `hid` only in a scan or an open (`tests/devices/test_pads_sony.py`, `tests/devices/test_pads_nintendo.py`, `tests/devices/test_pad_roles.py`) |
+| `gamepad.py` + `bridge.py` | a pad read by one of four roads into one vocabulary (plan 42): GLFW raw (the Xbox map, or a Sony map without hidapi), hid (a Sony pad over USB or Bluetooth, `pads/hid.py`), a wired 360 pad over libusb (`UsbPad`), a tape; its axes fed as the `axis` lanes, its touchpad and sensors as `touch` / `motion` (`touch_lanes`, `motion_lanes`), its outputs taken as `Effects` (`send_effects`), the sticks' default camera job; the face drawn per model (`layout_for`, `shown_model`, `control_in`); the DAW bridge (`ext` lanes in, its sink rows out as MIDI) and the MIDI out port and gate the sinks share | `Pad` (`open`, `poll`, `close`, `publish`), `publish`, `steer`, `ride_depth`; `Bridge` (`receive`, `publish`, `send_values`, `reconnect`), `Sender`, `OutPort` | the pad never raises when absent; the bridge never writes a `Param` and is off by default (`tests/devices/test_pad_roles.py`, `tests/devices/test_sinks.py`) |
+| `app.py` | the entry point: windows and outputs, construction order, the frame loop, the device registry and the dream gate; the media resolver (`MediaResolver`: the folder, the devices' feeds and the built-in `panel:graph`); after the control window's imgui render, `replay.grab` into the GRAPH canvas's tap (2026-11-02); the signal door (2026-11-11: `_install_quit_signals` makes Ctrl-C set `Quit.at`, which ends the loop, so a signal never unwinds the stack past the teardown, with a kernel alarm behind it for a teardown that wedges; SIGINT alone — SIGTERM stays the kernel's, since no Python handler runs while the main thread is wedged in a native call) | `main`, `Host` (`devices`, `adapters`, `pad`), `frame`, `Keys`, `Mouse`, `MediaResolver`, `close_all`, `Quit`, `_install_quit_signals`, `_arm_hard_exit`, `_restore_quit_signals`, `_draw_render`, `_open_devices`, `_open_dream` | §1 Host row, §2 (`tests/host/test_leaving.py`, `tests/host/test_keys_and_mouse.py`) |
+| `hotreload.py` | hot reload of every module but the cold core | `HotReloader`, `MODULES` | every module but `app`, `hotreload`, `hot_slots`, `offline`, `watchdog` and `segment` (plan 39: its worker threads outlive a reload) is watched, in dependency order, leaves first (`tests/host/test_hot_reload.py::test_every_package_module_but_the_cold_core_is_watched`, `::test_the_watch_list_is_in_dependency_order`) |
+| `nodemode.py` | node mode's saved form and the fill its rows derive from (plan 57) | `NodeMode`, `Pointing`, `fill`, `Fit`, `fillable` (continuous params, then a desk's dropdowns: plan 86, row 1061), `dropdowns` (a pad's go on its buttons: row 1062), `enter_refusal`, the `node_mode` key | below `preset` and above `routing`; `LoadedPatch.node_mode` holds one per `Deck`, and no rows are saved (`tests/panel/test_node_mode_map.py`) |
 | `node_desk.py` | node mode on a controller: the rows a `Deck`'s loadable patch points its players' first desks and pads at, per deck, and the panel's verbs (plan 53 N1, N2; a pad's are pushes `Router` runs, `node_routes`, and since plan 86 a toggle per dropdown on a free button, `PAD_BUTTONS`, that `Router.pad` fires, `node_buttons`); drawn as `graphview.NODE_MODE` cables in a bundle of their own | `NodeDesk`, `install` |
-| `ui_players.py` | the player select screen (wave 4 PS, plan 55): the ON AIR and OFF AIR lanes and a token per player, drawn with imgui's draw list, as a side pane section and large in its own window (the footer's chip, O); a move by mouse, and said | `section`, `window`, `footer`, `summary`, `lay_out`, `held`, `loose`, `move`, `give`, `adopt`, `GLYPHS` | moves only through `MetaController.move_player` and `register`, and a new controller through `devicelist` first; no stick, pad or desk reaches it; nothing passes the room's edge at any width (`tests/test_ui_players.py`) |
-| `ui_displays.py` | the output section's rows (wave 5 SC2), at 240 px and up: a display's name, what targets it, fullscreen and flips, what's going on with them, and what the other Mac chose | `section`, `choices` | through `displays` and `Running.plug`; opens and closes no window (`tests/test_displays.py`) |
-| `ui_kit.py` | the panel's bridge to dkit (`hyperspace/dkit`, the measured shadcn kit, whole: its modules and docs, and in `dev/` its tests, gallery and oracles, which the app never imports): imports the kit's modules, loads its faces with `ui.load_fonts`, keeps the kit's `Ui` (its eases, its focus model) on the panel and steps its clock once per imgui frame; the host theme — the kit's token names in the panel's palette (`theme`, from `ui.py`'s names and `apply_style`'s colours, never shadcn's) and the panel's overrides of the kit's measured tables (`tables`, `uictx.Ui.tables`) | `ready`, `begin`, `block`, `end_block`, `load_faces`, `theme`, `tables`, `mod`, `ENV` | with `HYPERSPACE_KIT=0`, `ready` is False and every section on the kit draws as it did before (`tests/test_ui_camera.py`) |
-| `ui_menu.py` | a right-click menu DESCRIBED once (`Menu`: `heading`, `note`, `sep`, `item`, `sub`, each row carrying the action behind it) and drawn by one of two renderers — `draw_imgui`, imgui's own menu items, which the panel's param menus use and which GRAPH falls back to with `HYPERSPACE_KIT=0`, and `draw_kit`, dkit's measured ContextMenu panel with submenus (`dkit/menu.py`, placed by `comp_context_menu.place_at_pointer`). Every canvas menu on GRAPH is built here (`ui_graph._popup`), as is the panel's shared Learn block (`Panel._ctx_learn_block`) | `Menu`, `Row`, `draw_imgui`, `draw_kit`, `kit_items` | an action runs AFTER the draw (`Menu.pick` on the id a renderer returns), never from inside the row that drew it; a row's id is the test seam — the one the caller gave is absolute (`spawn.<slug>`, `route_from.lfo.0`, a param's own id) and the imgui renderer writes `label##id` only for those, as the menus it replaced did (`tests/test_graph_edit.py`, `tests/test_graph_starters.py`) |
-| `ui_camera.py` | the CAMERA section on the kit (`Panel._page_camera` calls `page`): its seven params as slider fields (`ui_fields.slider`) laid out by the kit's flex on its spacing scale, Reset view the kit's Button with its key as a Kbd; without the kit, `Panel._camera_stock` | `page`, `layout`, `draw` | the same `##<param id>` per control as the stock section; nothing passes the pane at `SIDE_MIN` (`tests/test_ui_camera.py`) |
-| `ui_fields.py` | a param as a kit control, one function per kind — a slider field (continuous: log, tapered with a unity tick, integer, bipolar from its zero), a switch (toggle), a select (enum), joined toggles, a button (trigger), and (plan 82) an XY pad or XYZ volume with a knob per axis for an effect's `@pair` / `@volume` — each drawn into a rect and leaving its imgui item last, so the panel's `_ctx`, `_ctx_label`, `_learn_frame`, `_fine`, `_tip`, `_mod_dot` and `undo.by_hand` act on it; a form layout (`rows`, `form`); and the panel's own widget calls in imgui's flow (`inline_check`, `inline_button`, `inline_fader`, `inline_slider`, `inline_select`, `inline_raw`), each in exactly the room the stock widget had, which `Panel._check`, `_button`, `_fader`, `_slider`, `_combo` and `_raw_slider` use; and the panel's chips, checkboxes and text fields (`chip`, `check`, `text_field`, behind `ui.chip`, `ui.checkbox`, `ui.input_text`) when the kit is there | `slider`, `switch`, `select`, `toggles`, `button`, `any_param`, `rows`, `form`, `readout`, `inline_check`, `inline_button`, `inline_fader`, `inline_slider`, `inline_select`, `inline_raw`, `chip`, `check`, `text_field`; plan 82: `Shape`, `shape_of`, `polarity`, `ticks`, `marks`, `pad`, `pad_h`, `knob`, `inline_pad` | its row heights and detent notch are `ui.py`'s (`FIELD_SLIDER_H`, `FIELD_ROW_H`, `FIELD_NOTCH`); plan 82: every continuous fader is drawn by its `Shape` — unipolar, bipolar (from 0, a detent), unity (from 1, a detent), ticks on an integer range (`TICK_GAP`, `DETENT_PX`) — and a pad's knob is its param's own control (`##<id>`, menu, learn), so a route or a learn addresses each axis alone (`tests/test_control_widgets.py`); a check's hit is its row (`interact.switch(row=...)`: the kit Switch's stretched hit takes a neighbour's clicks in a row); a long enum's menu is capped and scrolls (`menu.popup(max_h=...)`); `tests/test_ui_camera.py`, and the panel's whole suite with the kit on |
-| `ui_view.py` | the VIEW section on the kit (`Panel._page_view` calls `page`): the head (`Panel._view_hero`), strip and shape menu the panel's; the rest a form — slider fields with unity ticks, the six planes one joined toggle group (the W planes at a third while they can do nothing), switches two to a row, the copies' layout and motion as Selects, the plane rates two to a row; without the kit, `Panel._view_stock` | `page`, `spec`, `rates_spec` | the same `##<param id>`s; each control opens its own menu (`tests/test_ui_shell.py::test_the_field_row_and_the_rate_cells_keep_their_menus`) |
-| `ui_switcher.py` | the side pane's view switcher on the kit (`ui_pane.draw` calls `bar` where the kit is there, else `_bar`): `TABS` as one TabsList of Lucide icons, the view's tab lifted with its icon in the one red, a tab's name and live words its tooltip, a dirty dot in its corner; `MENU` as one Select naming the view while it is one of them | `bar`, `height`, `ICONS` | every tab, the Select and each of its rows keep `##pane.<key>` / `##pane.sections` (`tests/test_ui_pane.py`) |
-| `ui_strip.py` | a group's patch strip on the kit (`ui_loadable.strip` hands over where the kit is there): ◀ name ● ▶ one joined group, the dirty dot a segment of its own between the name and ▶ (plan 19 WP5), the actions flush right — save solid red while there is something to write — or on a row of their own where the pane is narrow; every behaviour `ui_loadable`'s (the list, the save-as field, the library calls, the devices-missing chip) | `strip` | the strip's rects recorded under the stock keys (`strip.<group>.<name|next|save|as|reset|new|dot>`); `tests/test_ui_loadable.py` |
-| `players.py` | the players, their duties, who holds which controller, on this Mac (plan 55) | `Players`, `Player`, `Duty`, `<home>/players.json` | a leaf; `deck.MetaController` turns a duty into a `Deck` and moves the pointers, `devices.qualifiers_of` names a pad's rows from it, and no patch or show holds any of it (`tests/test_players.py`) |
-| `pointer.py` | which `Deck` a holder is on (plan 44 D5a) | `Pointer`, `Through` | a leaf, importing nothing of the package; `Through` is a plain attribute until its holder has a pointer, then reads the deck's field and refuses a write (`tests/test_meta_controller.py`) |
-| `placement.py` | where the windows open and `<home>/windows.json` | `place`, `screens`, `load` / `save`, `read`, `named`, `kept`, `match`, `resolve`, `settle`, `labels`, `start_zoom`, `window_zoom` | a leaf; a screen by name is resolved once at the launch; a remembered rect is used only when enough of it is on a connected screen (`tests/test_placement.py`) |
-| `hot_slots.py` | the slots a hot class can't declare over a hot base (row 802); a cold leaf | `DeckLibrarySlots`, `DeckProjectSlots` | imports nothing; `library` is its only user; a slot added there needs a restart (`tests/test_hot_reload_app.py`) |
-| `watchdog.py` | the stall log and the render watch | `Watchdog`, `RenderWatch` | never stops the show; cold, like `app` (`tests/test_watchdog.py`) |
-| `offline.py` | the tests' offline analysis driver | — | part of the audio stack's boundary (`tests/test_audio_boundary.py`) |
+| `ui_players.py` | the player select screen (wave 4 PS, plan 55): the ON AIR and OFF AIR lanes and a token per player, drawn with imgui's draw list, as a side pane section and large in its own window (the footer's chip, O); a move by mouse, and said | `section`, `window`, `footer`, `summary`, `lay_out`, `held`, `loose`, `move`, `give`, `adopt`, `GLYPHS` | moves only through `MetaController.move_player` and `register`, and a new controller through `devicelist` first; no stick, pad or desk reaches it; nothing passes the room's edge at any width (`tests/panel/test_players_board.py`) |
+| `ui_surface.py` | a display's surface edited from its row in the output section: the slice list (add, duplicate, delete, rename, on/off, reorder, split in N across or down, solo), each slice's corners on two canvases in the window's shape, the wall (`dst`, other slices' corners within `WELD_PX` welded, ⌥ to pull apart) and the source (`src`), a warp on the selected slice (cols × rows, resampled on a new size, spline or linear, cleared) with its control points on the wall, taken by click, ⇧-click, a box or a whole row or column, dragged, ⌘-dragged to spread or squeeze, or nudged, and the masks' points on the wall, dragged or nudged a projector pixel at a time, a mask drawn point by point; the test card and the handles on the projector while it is open (`SurfaceList.editing`) | `chip`, `body`, `toggle`, `marks`, `window_size` | through `SurfaceList.set` only; while a handle is held it takes the keys from the loop (`imgui.set_next_frame_want_capture_keyboard`) (`tests/host/test_surface_editor.py`) |
+| `ui_displays.py` | the output section's rows (wave 5 SC2), at 240 px and up: a display's name, what targets it, fullscreen and flips, what's going on with them, and what the other Mac chose | `section`, `choices` | through `displays` and `Running.plug`; opens and closes no window (`tests/host/test_display_rows.py`) |
+| `ui_kinect.py` (plan 29, row 1170) | a Kinect's side pane in GRAPH: tilt, LED, infrared, video and exposure, stream restart / reconnect, placement for this run, the loaded patch's crop quads for this Kinect (on its cloud node: added, picked, placed, turned off, removed, each an edit of the patch through `graphview.set_cloud_crop`; drawn on the radar as near and far are, with the readings a quad hides in a colour of their own, and as the sensor sees them), the body fit (asked while on; its state, the skeleton from the front, each term's weight and share, the budget, the height, a re-seed: the tracker's settings for this run, never saved), and telemetry; drawn for a selected `kinect` device node | `body`, `is_kinect_node` | asks only through `KinectDevice.request`, and edits the patch only through `graphview.set_cloud_crop`; never calls libfreenect, never writes a param or the entry (`tests/panel/test_kinect_pane.py`) |
+| `ui_kit.py` | the panel's bridge to dkit (`hyperspace/dkit`, the measured shadcn kit, whole: its modules and docs, and in `dev/` its tests, gallery and oracles, which the app never imports): imports the kit's modules, loads its faces with `ui.load_fonts`, keeps the kit's `Ui` (its eases, its focus model) on the panel and steps its clock once per imgui frame; the host theme — the kit's token names in the panel's palette (`theme`, from `ui.py`'s names and `apply_style`'s colours, never shadcn's) and the panel's overrides of the kit's measured tables (`tables`, `uictx.Ui.tables`) | `ready`, `begin`, `block`, `end_block`, `load_faces`, `theme`, `tables`, `mod`, `typing_in_menu` (the loop's polled keys and the table's key rows stand down for a menu's drawn search field, which ImGui's `want_capture_keyboard` says nothing about: without it a letter typed into the field also fires whatever is learned onto that letter), `ENV` | with `HYPERSPACE_KIT=0`, `ready` is False and every section on the kit draws as it did before (`tests/panel/test_widget_ids_and_kit.py`) |
+| `ui_menu.py` | a right-click menu DESCRIBED once (`Menu`: `heading`, `note`, `sep`, `item`, `sub`, each row carrying the action behind it) and drawn by one of two renderers — `draw_imgui`, imgui's own menu items, which the panel's param menus use and which GRAPH falls back to with `HYPERSPACE_KIT=0`, and `draw_kit`, dkit's measured ContextMenu panel with submenus (`dkit/menu.py`, placed by `comp_context_menu.place_at_pointer`). Every canvas menu on GRAPH is built here (`ui_graph._popup`), as is the panel's shared Learn block (`Panel._ctx_learn_block`). A menu may SEARCH (`Menu.search`, Blender's gesture): the kit's panel grows a field at its head (`dkit/menu.py`'s `search`, `query`, `set_query` — drawn, not an `InputText`, so the arrows, Enter and Escape stay the panel's and typeahead goes off) and anything typed flattens every row under it to ONE ranked list, each row carrying the submenus it came from as a dimmed prefix the panel cuts before it cuts the row's own name (`flat`, `crumbs`, `Item.prefix`; ranked by `score` over `dkit.comp_command.command_score`), the panel capped at six rows and scrolling past them (`menu.SEARCH_ROWS`, `search_max_h`); the field takes nothing on the frame the panel appeared, so a menu opened with a letter does not come up with that letter typed into it; a capped panel's rows are clipped with ImGui's own clip rect, so a row scrolled under the field takes no click through it; a row the menu keeps behind a dialog is reachable by name alone (`Row.search_only`, every effect file under the tile picker) and is in the search's list only (`shown`). The imgui renderer has no field and draws the menu it always drew | `Menu`, `Row`, `draw_imgui`, `draw_kit`, `kit_items`, `search`, `flat`, `shown`, `score`, `crumbs` | an action runs AFTER the draw (`Menu.pick` on the id a renderer returns), never from inside the row that drew it; a row's id is the test seam — the one the caller gave is absolute (`spawn.<slug>`, `route_from.lfo.0`, a param's own id) and the imgui renderer writes `label##id` only for those, as the menus it replaced did (`tests/graph/test_editor_routes.py`, `tests/graph/test_editor_picker_and_starters.py`); a search filters to the rows its query names, with their paths, and Enter takes the top match (`tests/panel/test_menu_search.py`) |
+| `ui_camera.py` | the CAMERA section on the kit (`Panel._page_camera` calls `page`): its seven params as slider fields (`ui_fields.slider`) laid out by the kit's flex on its spacing scale, Reset view the kit's Button with its key as a Kbd; without the kit, `Panel._camera_stock` | `page`, `layout`, `draw` | the same `##<param id>` per control as the stock section; nothing passes the pane at `SIDE_MIN` (`tests/panel/test_pane_fit.py`) |
+| `ui_fields.py` | a param as a kit control, one function per kind — a slider field (continuous: log, tapered with a unity tick, integer, bipolar from its zero), a switch (toggle), a select (enum), joined toggles, a button (trigger), and (plan 82) an XY pad or XYZ volume with a knob per axis for an effect's `@pair` / `@volume` — each drawn into a rect and leaving its imgui item last, so the panel's `_ctx`, `_ctx_label`, `_learn_frame`, `_fine`, `_tip`, `_mod_dot` and `undo.by_hand` act on it; a form layout (`rows`, `form`); and the panel's own widget calls in imgui's flow (`inline_check`, `inline_button`, `inline_fader`, `inline_slider`, `inline_select`, `inline_raw`), each in exactly the room the stock widget had, which `Panel._check`, `_button`, `_fader`, `_slider`, `_combo` and `_raw_slider` use; and the panel's chips, checkboxes and text fields (`chip`, `check`, `text_field`, behind `ui.chip`, `ui.checkbox`, `ui.input_text`) when the kit is there | `slider`, `switch`, `select`, `toggles`, `button`, `any_param`, `rows`, `form`, `readout`, `inline_check`, `inline_button`, `inline_fader`, `inline_slider`, `inline_select`, `inline_raw`, `chip`, `check`, `text_field`; plan 82: `Shape`, `shape_of`, `polarity`, `ticks`, `marks`, `pad`, `pad_h`, `knob`, `inline_pad` | its row heights and detent notch are `ui.py`'s (`FIELD_SLIDER_H`, `FIELD_ROW_H`, `FIELD_NOTCH`); plan 82: every continuous fader is drawn by its `Shape` — unipolar, bipolar (from 0, a detent), unity (from 1, a detent), ticks on an integer range (`TICK_GAP`, `DETENT_PX`) — and a pad's knob is its param's own control (`##<id>`, menu, learn), so a route or a learn addresses each axis alone (`tests/panel/test_widgets_write_the_base.py`); a check's hit is its row (`interact.switch(row=...)`: the kit Switch's stretched hit takes a neighbour's clicks in a row); a long enum's menu is capped and scrolls (`menu.popup(max_h=...)`); `tests/panel/test_param_menu.py`, and the panel's whole suite with the kit on |
+| `ui_palette.py` | the Palette effect's colour views, drawn by `ui_fx.strip` under its mode row: compress mode as a slice on a colour wheel with a brightness bar and quick slices; gradient mode as dots on a wheel, a gradient bar with stops and a picker, or grading wheels (shadows to highlights), each with a swatch book; or the plain sliders. Two fingers on a trackpad move a view's handle as a drag would, 1:1 with the fingers (`SCROLL_PX`) and their way under either natural-scrolling setting (`pinch.natural`): a dot or puck in 2D, a hue end round the rim, a bar or ring along it | `declare`, `view`, `body` | a skin over the params `palette.glsl` declares, no state of its own but the view picked (`ui.palette_compress_view`, `ui.palette_gradient_view`, panel-only, never in a patch) and the swatches saved this run: every handle writes a base through `ui_fields._write_norm` and `undo.by_hand`, a handle that sets one param is that param's control (`##<id>`, menu, learn), one that sets several has its own id; a two-finger gesture belongs to the area it began over until the fingers pause `GESTURE_GAP` (the pane's scroll that carries a view under the cursor goes on scrolling the pane; after the pause the view lets go of imgui's longer wheel latch on the pane), and while the cursor rests over a view it owns imgui's wheel keys, so the pane under it stands still; `tests/panel/test_palette_views.py` |
+| `ui_view.py` | the VIEW section on the kit (`Panel._page_view` calls `page`): the head (`Panel._view_hero`), strip and shape menu the panel's; the rest a form — slider fields with unity ticks, the six planes one joined toggle group (the W planes at a third while they can do nothing), switches two to a row, the copies' layout and motion as Selects, the plane rates two to a row; without the kit, `Panel._view_stock` | `page`, `spec`, `rates_spec` | the same `##<param id>`s; each control opens its own menu (`tests/panel/test_param_menu.py::test_right_clicking_a_widget_or_its_label_opens_that_params_own_menu`) |
+| `ui_switcher.py` | the side pane's view switcher on the kit (`ui_pane.draw` calls `bar` where the kit is there, else `_bar`): `TABS` as one TabsList of Lucide icons, the view's tab lifted with its icon in the one red, a tab's name and live words its tooltip, a dirty dot in its corner; `MENU` as one Select naming the view while it is one of them | `bar`, `height`, `ICONS` | every tab, the Select and each of its rows keep `##pane.<key>` / `##pane.sections` (`tests/panel/test_side_pane.py`) |
+| `ui_strip.py` | a group's patch strip on the kit (`ui_loadable.strip` hands over where the kit is there): ◀ name ● ▶ one joined group, the dirty dot a segment of its own between the name and ▶ (plan 19 WP5), the actions flush right — save solid red while there is something to write — or on a row of their own where the pane is narrow; every behaviour `ui_loadable`'s (the list, the save-as field, the library calls, the devices-missing chip) | `strip` | the strip's rects recorded under the stock keys (`strip.<group>.<name|next|save|as|reset|new|dot>`); `tests/panel/test_patch_strip.py` |
+| `players.py` | the players, their duties, who holds which controller, on this Mac (plan 55) | `Players`, `Player`, `Duty`, `<home>/players.json` | a leaf; `deck.MetaController` turns a duty into a `Deck` and moves the pointers, `devices.qualifiers_of` names a pad's rows from it, and no patch or show holds any of it (`tests/routing/test_players.py`) |
+| `pointer.py` | which `Deck` a holder is on (plan 44 D5a) | `Pointer`, `Through` | a leaf, importing nothing of the package; `Through` is a plain attribute until its holder has a pointer, then reads the deck's field and refuses a write (`tests/routing/test_decks_and_pointers.py`) |
+| `placement.py` | where the windows open and `<home>/windows.json` | `place`, `screens`, `load` / `save`, `read`, `named`, `kept`, `match`, `resolve`, `settle`, `labels`, `start_zoom`, `window_zoom` | a leaf; a screen by name is resolved once at the launch; a remembered rect is used only when enough of it is on a connected screen (`tests/host/test_placement.py`) |
+| `hot_slots.py` | the slots a hot class can't declare over a hot base (row 802); a cold leaf | `DeckLibrarySlots`, `DeckProjectSlots` | imports nothing; `library` is its only user; a slot added there needs a restart (`tests/contracts/test_kept_for_other_parts.py`) |
+| `watchdog.py` | the stall log and the render watch | `Watchdog`, `RenderWatch` | never stops the show; cold, like `app` (`tests/host/test_watchdog.py`) |
+| `offline.py` | the tests' offline analysis driver | — | part of the audio stack's boundary (`tests/audio/test_import_boundary.py`) |
 
 ---
 
@@ -1568,8 +1662,7 @@ The band → plane map is routes, not code in the renderer:
 `routing.legacy6_routes` makes one push row per band of `bands.BANDS`
 onto `rot.rate.<plane>` — SUB → ZW, BASS → XW, MIDB → YW (the three W
 planes), MID → XY, UPR → XZ, AIR → YZ — with each band's `dir` as the
-sign. Most of the corpus loadable patches carry those six rows (the hands and LFO
-loadable patches do not), and a loadable patch may re-aim them.
+sign. A loadable patch may carry those six rows, and may re-aim them.
 
 **The modulation patch** (plan 28). `Router.build_modgraph` reads the table
 — the performer rows, their gates and `scale`s, the macros' subscribers,
@@ -1603,7 +1696,13 @@ value or trigger cable becomes the table's own call (`Bindings.add`,
 modifier input), so undo, the loadable patch's dirt, the referee and the
 meta controller / loadable patch split are the table's; an image cable becomes a new
 `graph` section, read back through `read_graph` and landed by
-`GraphSection.land` (one undo step, the renderer rebuilt). Positions
+`GraphSection.land` (one undo step, the renderer rebuilt). `Edit` sends a
+request by the type of the pins it joins. Value and trigger pins are handled
+by `connect_value`, `disconnect_value` and `remove_value_node`. Image,
+geometry or mask pins, render cables and render nodes go to `Edit.wire`,
+`Edit.unwire` and `Edit.remove_render_node` (with an optional
+`Edit.wire_refusal` for the drag's feedback), looked up by name through
+`Edit._render`; an `Edit` without them answers `RENDER_NOT_YET`. Positions
 live in the loadable patch's `layout` (the look's nodes) and the show's (the
 meta controller's). The page writes no param but through those calls. Apart from
 output 1's backdrop and the node thumbnails below, it draws nothing of the
@@ -1658,14 +1757,6 @@ a picture is drawn as that picture, collapsed or expanded: a thumbnail in a
   `thumbnails · N copied · K repainted · M kept`. A node that painted
   straight into its consumer is repainted at full size for its thumbnail,
   which costs more.
-- **While the projector is held** (plan 38). The thumbnails come from the
-  renderer the canvas reads (`ui_graph.picture_sources` over
-  `hold.canvas_renderer`): the preview renderer, with its own
-  `PreviewTextures`, once the preview has been drawn, so every node shows
-  what TAKE would put up and the main renderer copies none. Output 1's
-  node shows the program's picture, `panel.monitor` (the PROJECTOR inset).
-  With GRAPH closed nothing is wanted and nothing is made (register rows
-  498, 499).
 - **The hover.** On the picture, the hover is `graphview.picture_hover`:
   the title, `summary`'s lines, `W×H picture`, and `gpu N.NN ms` from
   `Renderer.stats["gpu_ms"]`.
@@ -1678,7 +1769,7 @@ a picture is drawn as that picture, collapsed or expanded: a thumbnail in a
 - **The area rule.** `graphview.laid_areas` puts an effect-area node whose
   consumers sit left of the effects in the leftmost consumer area not left
   of what feeds it. It names the area only, never a position, so no cable
-  runs backwards across areas (`tests/test_graph_areas.py`).
+  runs backwards across areas.
 - **The flow layout** (2026-11-19). `graphview.flow` lays the canvas out
   for `layout`, and so for a tidy, in four steps: columns (`_ranks`: the
   bands of `BANDS` left to right, a node one past the deepest node of its
@@ -1774,9 +1865,13 @@ entry's old `send` list becomes its rows once
 registry, not the Router: `DeviceRegistry.clouds` maps `cloud:<role>` to
 each open device's latest frame. The `cloud` kind plays a version-1
 `.npz` (`write_clouds` / `read_clouds`) at its own rate against the frame
-clock. The renderer is handed the registry (`Renderer.cloud_source`):
-each listed `cloud` device adds a `graph.PointCloud` node to the default
-scene, drawn solid in the shared camera (Render graph, below).
+clock. The renderer is handed the registry (`Renderer.cloud_source`);
+plan 93: a `graph.PointCloud` node is the loadable patch's own, added on
+GRAPH and naming its device by hand (`{"kind": "cloud", "device": <role>}`,
+`graphview.set_cloud_device`), drawn solid in the shared camera where a wire
+puts it into a scene (Render graph, below). Nothing is made when a device
+connects; the tool lifts a file from before `/13` with a node per device this
+Mac lists (`graphmigrate.thirteen`).
 
 **Hands.** `hands/core.py`'s `LeapSource` (or a `TapeSource`) gives
 features and skeletons; `HandsIO.poll` shapes twelve axes, two presence
@@ -1830,7 +1925,7 @@ dream is no longer pulled by the look-back's run.
 **Render graph.** `graph.build_graph` builds the frame as nodes from
 the renderer's `Wiring` alone (plan 35/36: only what a wire reaches; no
 switch builds a node, a window's mutes are read each frame), the meta controller's
-standing wires (`BusCuts`: the bus and cloud cables, the loaded patch's
+standing wires (`BusCuts`: the bus cables, the loaded patch's
 cuts since plan 44 D3) and the effect
 files present (one `Effect` node per wired instance);
 `Renderer._graph_for` keeps it
@@ -1852,9 +1947,8 @@ the hands — the effect instances the chain holds
 outputs as nodes, composites: plan 28); a second hands node is its own `Ghost`
 (`Renderer.ghost_of`) over a `GhostState` the loadable patch section keeps, so
 the render stack never declares a param. The golden frames
-(`tools/golden_frames.py`) pin every corpus loadable patch's picture
-(`tests/corpus/presets/`) in every state to the byte on the gate Mac, and the fixture loadable patches' (the
-placements and the wires among them).
+(`tools/golden_frames.py`) pin the fixture loadable patches' pictures in
+every state to the byte on the gate Mac.
 
 **Outputs.** `config.toml`'s `[[output.screens]]` lists up to
 `outputs.MAX_OUTPUTS` render outputs (no list is one). `app._windows`
@@ -1888,8 +1982,7 @@ page's list. Loadable patches may sit in folders under `presets/` (plan 48): the
 list walks them and names each `folder/NAME`, and the bank points by
 that name. **One tier** (2026-10-28): nothing ships with the app and there is
 no hidden list — every loadable patch is listed, loaded, renamed and trashed
-alike; the loadable patches the build used to ship are the goldens' corpus
-(`tests/corpus/`), read by no app code. Writes
+alike. Writes
 are atomic (a dot-named temp file, then `os.replace`), and a cloud
 client's conflict copy is listed under its own file stem. A library
 folder named but missing at launch (`Library.missing`) is never created:
@@ -1942,7 +2035,7 @@ run is under its own `objc.autorelease_pool` — the worker is a plain
 Python thread with no pool, and without one each job leaked its frame's
 NSData copy for the life of the process (~1 MB a job; 140 GB over a
 half-hour set with two segment nodes, 2026-11-01;
-`tests/test_segment.py::test_vision_frees_each_jobs_memory`). Motion mode
+`tests/render/test_segment_and_dream_workers.py::test_vision_frees_each_jobs_memory`). Motion mode
 runs no thread. The node says its state: `256×144 · Vision fast · a frame or
 two late · 29 fps`.
 
@@ -1956,7 +2049,11 @@ what the library calls loaded.
 
 **Hot reload.** `hotreload.MODULES` lists every package module but the
 cold core, leaves first; a save re-executes the changed module and every
-one after it, then re-classes live instances in place. `app`,
+one after it, then re-classes live instances in place. A dataclass
+instance re-classed this way is given any newly added field that has a
+default (`hotreload._backfill_dataclass`); `Deck.build` does not re-run, so
+what a new `Deck` field should hold on a running deck arrives only with a
+restart. `app`,
 `hotreload`, `hot_slots`, `offline`, `watchdog` and `segment` (plan 39: its worker
 threads outlive a reload) need a restart; `masks` reloads before `render`,
 which drops its cached passes (`Renderer.on_reload`).

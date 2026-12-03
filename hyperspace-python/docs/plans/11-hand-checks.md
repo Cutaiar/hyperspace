@@ -316,7 +316,7 @@ repeat: works; restore. *Fail:* no prompt → `Learn.learn_source`
 furthest).
 
 **20. `hands-pinch`: pinch zoom while scrolling.**
-Headless: `tests/test_routing.py::test_audit_1_a_relative_writer_on_the_base_holds_under_modulation`.
+Headless: `tests/test_routing.py::test_a_relative_writer_on_the_base_holds_under_modulation`.
 PRESETS: `hands-pinch`. Pinch L middle, move left hand: zoom follows.
 Keep pinching; scroll render window (wheel/trackpad). *Pass:* no
 runaway; release: zoom at scroll's value, not hand's. *Fail:* drift →
@@ -331,7 +331,7 @@ frame later before), nothing else moves
 movement → route in preset (ROUTING); depth stuck → `Follower.live`.
 
 **22. A knob on a hand-owned param.** (APC40)
-Headless: `tests/test_routing.py::test_audit_3_a_knob_moves_the_return_value_under_a_hand tests/test_hands.py::{test_a_hand_leaving_the_box_releases_its_position_row,test_a_hand_outside_the_box_releases_its_rows_and_the_base_returns}`.
+Headless: `tests/test_routing.py::test_a_knob_moves_the_return_value_under_a_hand tests/test_hands.py::{test_a_hand_leaving_the_box_releases_its_position_row,test_a_hand_outside_the_box_releases_its_rows_and_the_base_returns}`.
 PRESETS: `hands-play`; right hand in box (owns Brightness). Turn K1.
 *Pass:* setting moves (readout base, ring), gliding with knob
 smoothing (80 ms at launch); picture doesn't; hand out (past its faces,
@@ -3702,7 +3702,7 @@ lights it in place. *Fail:* a placeholder named after a scheme
 (`axis@p2`).
 
 **259. A patch saved on one Mac loads on the other through the shared library.** (two Macs, a shared folder)
-Headless: `tests/test_modifiers.py::test_modifiers_live_in_the_preset_and_never_in_bindings_json`, `tests/test_graphview.py::test_layout_round_trips_through_the_preset_and_the_show`, `tests/test_graph_wires.py::test_a_wire_list_round_trips_and_d1_keys_read_as_wires`.
+Headless: `tests/test_modifiers.py::test_modifiers_live_in_the_preset_and_never_in_bindings_json`, `tests/test_graphview.py::test_layout_round_trips_through_the_preset_and_the_show`, `tests/test_graph_wires.py::test_a_wire_list_round_trips_and_short_keys_read_as_wires`.
 **Both Macs on this build** (`plan-28-30-integration`, or `main` once it
 is merged), pointed at the same `[library] path` (as 139). On Mac A
 build 249's patch, drag its nodes, add a wire (252's, to output 1), save
@@ -7075,7 +7075,7 @@ still pushing (`listen(None)` not called).
 **448. Video sound with nothing heard is silence; a channel brings it.** (Mac, a show video with sound, after one restart on this build)
 Headless: `tests/test_audio_mix.py` (`test_mix_with_nothing_heard_is_silence_not_an_error`,
 `test_a_stream_that_stops_or_stalls_is_silence_not_the_last_block_held`,
-`test_a_mixer_from_before_v3_learns_to_listen_after_a_hot_reload`).
+`test_a_mixer_without_a_tap_attribute_learns_to_listen_after_a_hot_reload`).
 1. Launch with no channel's `audio` on. AUDIO: *Listen to video sound*.
 2. MEDIA: tick `audio` on A (the video playing at rate 1).
 3. Untick it; then pull the headphones or switch the output device.
@@ -9107,14 +9107,134 @@ Headless: `tests/test_catalog.py` (the counts, six faces at every corner, every 
 
 ## GA. Quiet off-air signs on GRAPH (row 1140, 2026-11-24)
 
-Headless: `tests/test_quiet_off_air.py` (the chip on the deck row, a press and a second press, the canvas's pair drawn and not drawn, the gaps in the row kept as the air moves, a page state from before this edit). No restart: the chip is the page's own state.
+Headless: `tests/panel/test_quiet_off_air.py` (the chip on the deck row, a press and a second press, the canvas's pair drawn and not drawn, the gaps in the row kept as the air moves, a page state from before this edit). No restart: the chip is the page's own state.
 
-**920. Editing through a fade.** (a DualSense Edge or a hand on the crossfader, the rig) On GRAPH, on the deck that is on air, open a patch with a few nodes and start editing — drag a node, open a picker. Now fade to the other deck (the Edge's D-pad ← / →, or **fade**). *Pass:* the canvas takes a red frame and the inset of what is on air, the deck chip goes red and reads **off air**; press **quiet off air** and both go from the canvas while the chip stays red; the nodes under the hand never move, and the row's chips do not shift under it beyond the deck chip's own word growing. Press it again and the pair comes back. Say whether, with it quiet, you still know which deck is live from the chip alone. *Fail:* the inset or frame staying while it is lit, the chip losing its red, the canvas scrolling or a drag dropping when it is pressed, or the quiet forgotten while the app runs.
+**920. Editing through a fade.** (a DualSense Edge or a hand on the crossfader, the rig) On GRAPH, on the deck that is on air, open a patch with a few nodes and start editing — drag a node, open a picker. Now fade to the other deck (the Edge's D-pad ← / →, or **fade**). *Pass:* the canvas takes a red frame and the inset of what is on air, this deck's chip reads **off air**; press **quiet off air** and both go from the canvas while the chips still say which deck is on air; the nodes under the hand never move, and the row's chips do not shift under it. Press it again and the pair comes back. Say whether, with it quiet, you still know which deck is live from the deck chips alone. *Fail:* the inset or frame staying while it is lit, the deck chips no longer saying which is on air, the canvas scrolling or a drag dropping when it is pressed, or the quiet forgotten while the app runs.
 ## GE. A slim GRAPH head (row 1160, 2026-11-24)
 
 Headless: `tests/test_graph_head.py` (a shut menu builds nothing, every verb under its id, the chip's words, every chip and warning inside the page at three widths, no message moving the canvas).
 
 **940. The head with less on it.** (laptop, GRAPH, the window wide and then narrow) Edit for a few minutes: open **areas** and jump; open **canvas**, switch patch only and gpu cost, drag output behind's slider; refuse a cable and read the warning. *Pass:* nothing used every minute is behind a menu; the canvas chip tells you why nodes are missing without opening it; both menus open under their chips and a click on the canvas shuts them. Say whether a control should come back out. *Fail:* a warning cut or not seen, the canvas jumping as a message comes or goes, or a chip past the page's edge.
+## GF. The delay's stack: Read, Trail, Curve, the linear key (rows 1171–1174, 2026-11-26)
+
+Headless: `tests/test_delay_stack.py` (Read at each step back, a fraction blended or nearest, past what it keeps its oldest, the delay's rate kept, a depth driven down kept, a slit-scan's two moments, Trail by age, a stack port refusing anything but a delay), `tests/test_curve_and_ramp.py` (Curve is the old contrast, the linear ramp is peak); `tools/drive_stack.py` (the three examples in the app: nothing unreached, the delay's four knobs on the pane). Speed is the Mac's to say: off it, GL is software.
+
+**959. A deep delay costs what it should.** (Mac, GRAPH, **gpu cost** on) Load `field-examples/stack-trail`, then raise the delay's **depth** to 64 and its rate to every frame. *Pass:* the trail lengthens; `delay(write)` and Trail on SYSTEM stay under a millisecond at the window's size; the frame rate does not move. Lower depth to 4 and back to 16: the trail shortens and comes back at once (a stack only grows). *Fail:* a stall at a depth change, a dropped frame rate, or an empty trail for more than a moment.
+
+**960. An echo and a slit-scan.** (Mac) Load `field-examples/stack-echo`: a ghost of the shape two thirds of a second behind; push the sub band and the ghost falls further back. Load `field-examples/stack-slit`: the shape smeared through time across the frame; lift your right hand and the direction turns. *Pass:* both as their Markdown says, smooth (Between on blend), no seam or flicker at the frame's edges. *Fail:* a ghost that jumps between moments, a slit that tears, or a black frame after a load.
+
+**961. A trail laid over.** (Mac) In `stack-trail`, set Trail's **lay** to over and key the scene (its menu: black is clear, **clear ramp** linear, level 0, softness 1). *Pass:* each copy covers the older ones only where it is bright — the old look-back's tracers. *Fail:* opaque copies (the black covering), or a trail that disappears.
+
+**962. Curve and the linear ramp by eye.** (Mac) Add a Curve after anything bright and sweep **shape** from −1 to 1: lifted, as is at 0, then only the brightest parts. Key a channel on MEDIA with **ramp** linear. *Pass:* Curve never touches pure black or white, and Invert keeps a see-through picture see-through; the linear key fades in evenly where the smooth one eases. *Fail:* a colour shift at Shape 0, or a key that is not see-through on black.
+
+## GG. The look-back retired onto public parts (rows 1175–1180, 2026-11-26)
+
+Headless: `tests/test_lookback_migration.py` (every mapping, rows and their ranges, echo pins, a second look-back, the master switch, the fragment ladder, the corpus whole, an old file through the library's own load and save), `tests/test_lookback_parts_exact.py` (the migrated chain against the old trail pass, to a level), `tests/test_matte_peak.py`, `tests/test_graph_starters.py`; `tools/lookback_proof.py` (each repository look-back through `main`'s code and this one).
+
+**963. A saved look-back by eye.** (Mac) Load `party-tracer` and `party-wake` from the corpus (or your own library's tracer looks, after 967) and `field-examples/stack-lookback`. *Pass:* the strip says the look-back is public parts now; the trail is the one you know — as long, as bright, held back by the shape the same — and the side pane shows a delay, a Trail, a keyed Fade and two Cuts; the hand rows on the trail (height, depth, roll) still move it. *Fail:* no trail, a trail brighter or shorter than before by eye, or a black window.
+
+**964. Matte on peak, linear.** (laptop, GRAPH) Add a Matte on the scene, **from** peak, **ramp** linear, key ⅛, soft ⅛, into a Cut's mask. *Pass:* the mask is white on the shape's lines and fades to black a quarter of the way down its brightness; smooth eases the same edge. A matte saved before (luma, smooth) looks as it did. *Fail:* any matte saved before that looks different.
+
+**965. The tracers starters.** (laptop, GRAPH) Right-click the canvas: starters ▸ tracers, then tracers + dream on a cable. *Pass:* a delay (8, 30 Hz), a Trail (add) and a composite (add) land in one undo step, the trail visible at once; a second tracers is its own three nodes. *Fail:* a refusal, or nothing drawn until a knob is touched.
+
+**966. Golden frames re-recorded.** (Mac) `uv run python tools/golden_frames.py` lists what moved: expect the states of `party-tracer`, `party-wake` (and their `history+hands` wiring), the fixtures `echo-faces`, `kinetic-clay`'s, and the signatures naming `lookback(cover)` (now `scene(cover)`); nothing else. Look at the contact sheet, then `--record --only` those. *Pass:* only those move, and by eye as 963. *Fail:* any other golden moving.
+
+**967. Your library, migrated.** (Mac) `uv run python tools/migrate_library.py` over a copy of `~/Hyperspace` (it backs up first). *Pass:* every file holding a look-back reads "public parts now", no "unknown id"; read the notes for rows on the gap (left out) and on the master switch; open three of them and compare with 963. *Fail:* an unknown id, a file that does not open, or a note you cannot follow.
+
+**968. The look-back is one group.** (Mac) Load `party-tracer`, then on GRAPH add starters ▸ tracers on a picture cable. *Pass:* each is one folded box, **look-back**, picture in and the wake out (the old file's also takes the occluder and the cover); `+` opens it to the delay, the Trail and the rest, and folding it again hides them; one undo takes the starter's group away with its nodes. *Fail:* the parts loose on the canvas, a second group, or a cable that goes nowhere when folded.
+
+## GH. The dream as an effect (rows 1181–1185, 2026-11-27)
+
+Headless: `tests/test_dream_effect.py` (the effect and its hook through the real renderer, a numpy worker), `tests/test_dream_migration.py` (every mapping, rows, ports, the master switch, the ladders, party-wake whole, old dream presets), `tests/test_graph_starters.py`; `tools/dream_proof.py` (each repository dream through the base's code and this one, a numpy worker in each recipe). torch is not in the cloud: everything with the real worker is here.
+
+**969. Dream on a picture.** (Mac, `[dream] enabled = true`) On GRAPH: starters ▸ dream on a picture. *Pass:* one folded box, **dream**, picture in and out; `+` opens Resize (keyed), Dream, Fade, Composite; the dream's node says its size and "a job or two late"; its knobs are on the FX pane's dream strip (no LOOKBACK page anywhere); at Hold 1 each frame is dreamed anew and follows the picture at once, at 0.05 it deepens and lingers. *Fail:* a black window, the dream over the whole frame where nothing is lit, or the node saying "no dream worker" with the worker on.
+
+**970. The worker's cost and its own tests.** (Mac) `uv run pytest tests/test_dream.py` (it skips without torch in the cloud), then `uv run python tools/dream_shots.py --preset party-wake` and with `--precision fp16`. *Pass:* the tests pass; the table's dream job p50 is what the status line says, the renderer's frame with the worker on within a millisecond of without; a smaller Resize (256) before the dream is faster by about its pixels. *Fail:* a failing worker test, a renderer frame that waits on the worker, or "step clamped" at Hold 1.
+
+**971. party-wake by eye.** (Mac, worker on) Load `party-wake` from the corpus. *Pass:* the strip says the dream is public parts now (and the look-back, as 963); the dream sits on the trail as before — a little sharper (512 against 408 × 256), its region fading with its picture (the linger merged into Hold, said); the hand rows that moved the dream (its brightness, the hue) still move it. *Fail:* no dream, a dream over the whole frame, or a row that no longer moves anything.
+
+**972. Golden frames re-recorded.** (Mac) `uv run python tools/golden_frames.py` lists what moved: expect `party-wake`'s states and the fixture `acid-scene` (its `present` graph holds a dream), and signatures naming `dream` (now an effect node); nothing else. Look at the contact sheet, then `--record --only` those. *Pass:* only those move, and by eye as 971. *Fail:* any other golden moving.
+
+**973. Your library, migrated.** (Mac) `uv run python tools/migrate_library.py` over a copy of `~/Hyperspace` (it backs up first). *Pass:* every file holding a dream reads "dream is public parts now" (or "was off … left out"), no "unknown id"; the library says once how many old dream presets it left in `patches/dream/`; open three dream looks and compare with how they looked. *Fail:* an unknown id, a file that does not open, a dream preset listed anywhere, or a note you cannot follow.
+
+**974. The starters as groups.** (laptop, GRAPH) starters ▸ tracers, tracers + dream, and dream on a picture twice. *Pass:* **trail** for the tracers, **dream** for the other three, each one undo step, each folded with its picture in and out; the second dream lands as its own parts. *Fail:* loose parts, a refusal of the second dream, or a group named look-back.
+
+**975. One live dream.** (Mac, worker on) With two dreams on (the two starters of 974), look at their nodes. *Pass:* one dreams; the other passes its picture through and says "one live dream at a time … holds it"; delete the first and the second dreams from the next frame. *Fail:* both flicker, or the second stays passing through.
+
+## GI. Time Displace as Read + a field (row 1186, 2026-11-27)
+
+Headless: `tests/test_time_displace_488.py` (#488's own shader as a fixture against `Line → Read.at`, to two levels).
+
+**976. A slit-scan by hand.** (laptop) Load `field-examples/stack-slit` and move: the frame is a smear of moments, the left edge the newest. Swap the Line on Read's At for Rings, then Spokes; turn the wire's depth down to 0 (an echo at At) and up. *Pass:* each is a time displace as #488's was — rings from the centre out, spokes round it — and nothing of #488's is missing that you used. *Fail:* a field that does nothing on At, or a look you could only make with #488.
+
+## GJ. The point cloud as a show's node (rows 1201–1209, 2026-11-28)
+
+Headless: `tests/test_cloud_node.py` (the node wired, posed and copied as the shape), `tests/test_cloud_migration.py` (an old show end to end, a cut wire, the backup), `tests/test_plan36_edges.py` (added, named, wired, deleted on GRAPH).
+
+**977. A cloud added and named by hand.** (Mac, a `kinect` or `cloud` device listed) On GRAPH, scene ▸ point cloud. *Pass:* the node says "no device: pick one on its menu" and draws nothing; device ▸ lists this Mac's cloud devices; picking one and wiring the node into `scene.geometry` draws its points; plugging a device in picks nothing by itself. *Fail:* a cloud drawn with no wire, or a device picked unasked.
+
+**978. A cloud posed and copied.** (Mac, 977's cloud wired) Turn its Yaw and Pitch, move its Pan, raise Instances to 4, then Layout to a 3D lattice. *Pass:* the cloud turns and moves as the shape does under Camera, and its copies lie on the shape's lattice; the shape does not move. *Fail:* a copy off the lattice, or the shape moving with the cloud's knobs.
+
+**979. An old show still draws its cloud.** (Mac, before `tools/migrate_library.py`) Open a show saved before this build with its Kinect listed. *Pass:* the strip says it was migrated to /13, the cloud draws where it drew, a cloud whose wire the show had cut stays undrawn; the first save leaves `<file>.bak-v12-clouds` beside the file. The `cloud/*` goldens pass on the gate Mac. *Fail:* a cloud missing or doubled, or no backup.
+
+## GK. The hand mask (rows 1210–1214, 2026-11-28)
+
+Headless: `tests/test_graph_handmask.py` (the polygon from synthetic hands through either camera, the pass, the node built and wired, its knobs, a cut by it).
+
+**980. A frame made with two hands.** (Mac, the Leap tracking both hands) On GRAPH, masks ▸ hand mask; wire `hands` into its `hands`, the scene into a cut's `image`, the hand mask into the cut's `mask` and the cut into output 1, with the hands layer over it as usual. Make a frame with both thumbs and index fingers. *Pass:* the scene shows only inside the four fingertips, its corners on them as the hands layer draws them, following the hands without lag; taking one hand away cuts everything; crossing or turning the hands never makes a bow-tie; `grow`, `feather` and `invert` do what they say. *Fail:* the polygon off the fingertips, a corner on the wrong finger, or a flicker as a hand fades.
+
+**981. Through the scene's eye.** (Mac, 980's wiring) Wire the hands into `scene.geometry` too, zoom the patch's eye in, and set `handmask.eye` to scene. *Pass:* the polygon's corners sit on the fingertips drawn in the scene; with `eye` layer they sit on the hands layer's instead. *Fail:* either eye off its hands.
+
+## GL. Any number of backdrops (plan 92 phase 1, row 1215, 2026-11-28)
+
+Headless: `tests/test_backdrops_numbered.py` (declared, drawn as the first at its alpha, its param, the picker, a delete, a spawn).
+
+**982. Two backdrops.** (Mac, GRAPH) Add **backdrop** from the picker on a show that has one, wire a channel into `backdrop.2.image`, the scene into `backdrop.2.scene` and `backdrop.2` into output 2; turn **Backdrop 2 alpha**. *Pass:* output 1 is as it was; output 2 shows the scene over the second picture at its own alpha; delete `backdrop.2` and output 2 shows the scene alone; save, reopen, and both are there. *Fail:* the first backdrop's alpha moving the second's, a second refused, or the show changing on reopen.
+
+## GM. The one world and a second camera (plan 92 phase 2, rows 1216–1219, 2026-11-28)
+
+Headless: `tests/test_scenes_numbered.py` (declared, the pins, two targets, the eye's orbit, one tesseract from two angles posed once, the picker, a delete, a spawn).
+
+**983. Two cameras on one tesseract.** (Mac, GRAPH) On a show with the shape in the scene, add **scene** from the picker: `scene.2` appears seeing what the scene sees. Wire `scene.2` into output 2 and turn **Eye 2 yaw** to about 60°, then **Eye 2 pitch**. *Pass:* output 1 is as it was; output 2 shows the same tesseract, turning in step with output 1, seen from the side and then from above; **Eye 2 distance** moves only output 2; hands wired into both scenes are seen from both sides; delete `scene.2` and output 2 goes black; save, reopen, and `scene.2` is there with its eye. *Fail:* the first eye moving with the second's knobs, the two outputs out of step, or the show changing on reopen.
+
+**984. One shape, its work once.** (Mac, SYSTEM / GRAPH's **gpu cost** chip) Over a 600-cell with a pattern on its faces, note the frame time with one scene, then add `scene.2` into output 2. *Pass:* the second scene costs its draw (about the scene's own GPU line again), not a second shape's CPU: the frame's CPU time barely moves; the faces' picture is the same in both. *Fail:* the CPU time doubling, or output 2's faces showing another picture.
+
+## GN. The body skeleton and the body mask (plan 94, rows 1220–1229, 2026-11-30)
+
+Headless: `tests/devices/test_body_skeleton.py` (synthetic people found, followed, coasted through a missing frame, lost and found; each term alone), `tests/devices/test_body_tracker.py` (recordings with depth, the tracker in a process and on a thread, the Kinect's offers), `tests/graph/test_body_mask.py` (the polygon, the node, its reasons), `tests/panel/test_kinect_pane.py` (the pane's body section). `tools/body_replay.py --synthetic` is the bench.
+
+**985. A recording of a person.** (Mac, the Kinect, Hyperspace quit) `uv run python tools/kinect_record.py person.npz --seconds 60`: walk across, turn round, raise and cross the arms, sit, leave and come back. Then `uv run python tools/body_replay.py person.npz --sheet sheet.png`. *Pass:* about 30 fps recorded with gravity; the sheet's skeletons sit on the person in most frames, tracking (green) while they face the sensor. *Fail:* no frames, no gravity, or the skeleton off the person while they stand facing it.
+
+**986. The fit on the pane.** (Mac, GRAPH, the Kinect's device node) Tick *fit a body* and stand 2–3 m in front. *Pass:* within a second the state is tracking, the front view follows the person, the left hand's ring on the hand they raise as their left; a term set to 0 says off; re-seed places it afresh. *Fail:* no person found, or the figure lags or flips.
+
+**987. What the fit costs.** (Mac, 986's pane, SYSTEM open) Note the frame rate with *fit a body* off, then on. *Pass:* fits a second near the depth's 30, settle under about 25 ms, and the app's frame rate as it was. *Fail:* the frame rate drops, or fits a second far below the depth's.
+
+**988. The person's own left.** (Mac, 986) Raise the left hand, with the entry's `mirror` on and then off (the pane's placement). *Pass:* the ring stays on the raised hand both ways. *Fail:* it moves to the other hand.
+
+**989. Lost and found, and a tilted sensor.** (Mac, 986) Leave the view and come back; turn round slowly; then tilt the sensor 15° and stand again. *Pass:* leaving fades the figure out, coming back finds it within a second; a turn keeps it on the body; tilted, the floor is still dropped and the figure upright. *Fail:* a figure left frozen, never found again, or tilted with the sensor (`skeleton-accel-axes`).
+
+**990. A body mask cuts a picture.** (Mac, GRAPH) Add a cloud node on the Kinect, wire it into `scene.geometry`; masks ▸ body mask, wire the cloud into its `cloud`, the scene into a cut's `image`, the body mask into the cut's `mask`, the cut into output 1. Spread the hands and feet. *Pass:* the scene shows only inside the hands and feet, its corners on them as the cloud draws them, following them; `quad`, `grow`, `feather` and `invert` do what they say; stepping out fades the mask away. *Fail:* the polygon off the joints, or a flicker while tracking.
+
+**991. A recording plays the body mask.** (Mac) List 985's recording as a `kind = "cloud"` device and point 990's cloud node at it. *Pass:* the mask follows the recorded person as it followed the live one. *Fail:* no body on the recording.
+
+**992. The terms one at a time.** (Mac, 986, or `tools/body_replay.py person.npz --weight NAME=0`) Turn each term off alone, then back on. *Pass:* each changes the fit in the way its name says (coverage off: a limb drifts into the air; free space off: an arm in front of the body sinks into it; bones off: the figure stretches) and nothing crashes. *Fail:* a term with no effect, or one that breaks the fit with every other on.
+
+## GO. Crop quads on the Kinect (2026-11-30)
+
+Headless: `tests/devices/test_kinect_crop.py` (the rule on points and on the depth picture alike, turned quads, a cloud node's `crop` read, refused, saved and loaded with the patch, a patch with none unchanged, the on-air patch's crop handed to the device, `set_crop` cutting the cloud, the tracker's offer and the radar's kept profile, a recording's crop, a synthetic person against a couch's arm found only with a quad in front of it), `tests/panel/test_kinect_pane.py` (the crop controls by id as edits of the patch, the radar's red quads and its two colours of dots). `tools/body_replay.py REC.npz --crop QUADS` is the bench; on the owner's recording `b` the two quads below took sitting on the couch from 13 of 110 frames tracked to 109. None of it has met the sensor live.
+
+Setup for all: (Mac, G Hub not running) the Kinect's entry in the device list; a patch with a cloud node whose device is the Kinect (GRAPH: add a cloud, device ▸ the Kinect), loaded on the deck on air; the Kinect's node selected on GRAPH (as FV's setup), the couch in view.
+
+**993. A quad from the pane.** Under **crop**, click **add**. *Pass:* a square appears in the crop view and a red line across the radar's fan about 2.5 m out, drawn as near and far are; standing behind it (farther than 2.5 m, in its square) you vanish from the cloud and the depth picture in MEDIA, and on the radar your dots turn blue while you stay white in front of it; **on** off brings you back where you stand; moving **x** moves it to the sensor's right, which on the mirrored radar and crop view is to your screen's left; the red line follows the slider while it is dragged and the cut lands when you let go. *Fail:* the quad hiding what is in front of it, blue dots that are not behind a quad, or the frame rate dropping while a slider is dragged.
+
+**994. The couch.** Place quads round the couch as on recording `b` (if the sensor stands where it stood, start from `[{"centre": [0.5, 0.2, 2.52], "size": [3.5, 3.0], "turn": [8.5, 0, 0]}, {"centre": [0.5, -1.05, 2.16], "size": [3.5, 0.7], "turn": [6, 0, 0]}]` as the cloud node's `crop`): one behind where you sit, turned with the couch (yaw), hiding its back and the wall, one low in front of its seat. Tick *fit a body*, walk past the couch's arm, then sit on it with your arms along it. *Pass:* the couch is gone from the depth picture and the cloud and is blue on the radar, you are not; the state stays tracking as you brush the arm and while you sit. *Fail:* no person while seated, or part of you cut away while you stand in front of it.
+
+**995. The crop stands in the room, not the cloud.** With 994's quads, change **centre** and **mirror** in the placement. *Pass:* the cloud moves and flips, the couch stays cropped and you are not; the crop view and the radar flip with the mirror. *Fail:* the cropped region moving when the cloud's placement does.
+
+**996. Saved with the patch, and on air.** Save the patch, load another without a crop, then load it again; then load it on the deck off air and crossfade. *Pass:* ⌘Z takes back a crop edit; the patch shows as changed after one; the patch without a crop shows the couch, the saved one brings the quads back exactly; loaded off air the sensor is not cropped until the crossfade puts it on air, then is from that frame; on the other Mac, after Drive syncs, the patch opens with its quads. *Fail:* the crop lost on save, kept after a patch without one loads, or following the deck off air.
+
+**997. A cropped recording.** List recording `b` as a `kind = "cloud"` device, name it as the device of a cloud node holding 994's `crop`, and put a body mask on that cloud as in 991. *Pass:* the couch is gone from the recorded cloud and the mask follows the seated person at the recording's end. *Fail:* the couch still in the cloud, or no body while seated.
+
 ## FT. The Kinect (row 1130, 2026-11-24)
 
 Headless: `tests/test_kinect.py` (depth to points, the device over a stand-in sensor).
@@ -9123,9 +9243,34 @@ Headless: `tests/test_kinect.py` (depth to points, the device over a stand-in se
 
 **911. The Kinect demo patch.** (Mac) Copy `loadable/kinect` (its README), 910's entry with `colors`, nothing within half a metre of the sensor. Load `kinect/kinect-mirror`, step the switch 1–5, then channel B to slot 2. *Pass:* each look as the README's table says, steady over a minute. *Fail:* depth that goes blank on a cycle with a clear view (row 1130's device), or a look that is black with you in front.
 
+## FV. The Kinect's control panel (row 1170, 2026-11-25)
+
+Headless: `tests/test_kinect_control.py` (requests on the device's thread in order, a failed one said, pending ones dropped at close and reconnect, the snapshot, a motor that will not open, nothing sent on open), `tests/test_ui_kinect.py` (the pane at `SIDE_MIN` and `SIDE_W`, every control with an id, the tilt sent only on release / go / level). A restart after pulling (a new module and new fields on `KinectDevice`). All of it ran over a stand-in sensor: **none of it has met a Kinect.**
+
+Setup for all: (Mac, G Hub not running) 910's entry in the device list; its node (`room`, under controllers) is on GRAPH with **patch only** on, and with no cable to it; select it. Stand where the sensor sees you.
+
+**950. The pane and its telemetry.** *Pass:* the status says `connected`; model reads `1414` (with any other reading the pane says the motor is left closed: the audio is never opened); depth about 30 fps and the frame count climbing; the share of pixels read, nearest and median depth change as you step towards the sensor; points follows; tilt reads about the angle the sensor sits at (1.0° on the owner's unit) with `stopped`; accel is about 9.8 m/s² in total and its axes change when the sensor is tipped by hand. *Fail:* a model that reads `unknown` or a wrong number, an accelerometer that never moves, a stalled frame rate while the pane is open (the tilt poll is a blocking transfer, a few times a second).
+
+**951. Nothing moves by itself.** Quit, unplug and replug the Kinect, launch the app with the pane closed and then open it. *Pass:* the sensor does not tilt, the LED does not change, at launch, on reconnect, or by opening the pane. *Fail:* any motion or light change that was not a click.
+
+**952. Tilt.** Drag the tilt slider across its range and hold it. *Pass:* the sensor does not move while you drag; on release it tilts to the target, `moving` then `stopped` (or `limit` at the end); **go** sends again, **level** returns to 0°; a target past ±31° lands on ±31°. *Fail:* motion while dragging, no motion on release, a stalled depth stream during a tilt.
+
+**953. LED and infrared.** Step the LED through all six. *Pass:* off, green, red, yellow, blinking green, blinking red/yellow, as named. Move the infrared brightness (starts at 30) and release. *Pass:* it reads back what the sensor took; the depth picture's noise changes with it. *Fail:* a colour that is another's, or a brightness that does not read back.
+
+**954. Video.** Choose colour, then infrared, then off. *Pass:* each starts within a few seconds, `/color` or `/ir` appears in MEDIA, depth keeps streaming (note whether depth and infrared together hold: they share the IR camera, and this is the control most likely to misbehave); with colour on, switch auto exposure off and the exposure slider enables; set an exposure and the colour picture darkens or brightens; auto white balance and auto flicker toggle without error. *Fail:* depth that stops after a video change, a stream that never comes up (**restart** should bring it), controls that stay disabled with colour up.
+
+**955. Restart and reconnect.** Press **restart**, then **reconnect**, then pull the USB with a tilt pending (queue one with **go** and pull immediately), and replug. *Pass:* restart counts up by one and streams resume; reconnect closes and reopens within a few seconds, the cloud returns, the reconnect count rises; after a replug the sensor does not then tilt to the old target. *Fail:* a pending request sent to the new connection, a hang on quit with requests queued.
+
+**956. The motor missing, and placement.** Set `motor = false` on the entry (or open the Kinect with the motor part unreachable). *Pass:* the camera streams as before, the pane says why the motor is not open, tilt and LED are greyed with that word, infrared and video still work. Then move near / far / centre / step / mirror: the cloud follows at once; the pane says they are for this run; reopen the device and they are the entry's again. *Fail:* a lost camera, or a placement that is still changed after a reopen.
+
+**958. A route drives the infrared.** (ROUTING ▸ sinks) Add a sink row from an LFO (or a param) to the Kinect's channel 0. *Pass:* the infrared slider greys with "driven by a sink row", the depth picture's noise follows the LFO without a stall, and the slider is yours again once the row is deleted; a row on channel 1 changes the colour picture's exposure only with colour up and auto exposure off (the pane says why otherwise). *Fail:* the sensor stalling, a USB error under a fast LFO, or the tilt or LED moving.
+
+**957. The radar.** (the pane's first block) Stand in the middle of the sensor's view, then move to its left edge, then hold a hand a metre away. *Pass:* a grey fan from the bottom centre with arcs at 0.8 and 4 m; white dots where the sensor reads something, your outline at about your range (a wall at 3 m is a line 3 m out) and on your side, mirrored as the cloud is, following you at about 4 Hz and gone when you step out of the view; move **near**, **far** and **centre** and a red wireframe moves over it at once, and is there with nothing connected; close the pane and the CPU use of the app does not change with it open. *Fail:* dots on the wrong side or at the wrong range, a wall that is curved (the focal is wrong), a floor or ceiling drawn as a wall, or the block drawn past the pane's edge at either width. Not checked by eye anywhere yet: the colours, the labels' places, how the dots read.
+
 ## What no test covers
 
 Only a person can settle these:
+- the Kinect's control panel on a real sensor (950–957): the tests use a stand-in sensor and a stand-in libfreenect; the motor, the LED, the camera's flags and exposure, infrared with depth, the libusb model read and the accelerometer have never met hardware;
 - what macOS does to screens across a real replug, and to two of one model (600, 601): the tests list stand-in screens in either order;
 - the dream's look (9) and the default hand feel (16);
 - a spawned dream patch's picture with a worker running (497): the tests read

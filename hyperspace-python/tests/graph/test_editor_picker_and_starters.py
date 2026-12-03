@@ -1,0 +1,278 @@
+"""The picker adds nodes on no wire, numbered and switched on; starters land as
+one undo step."""
+
+from __future__ import annotations
+
+import pytest
+from support.graph_edit import free_rig, wired_wires
+from support.graphview import views
+from support.ui_shell import _click, frame
+from support.ui_shell import rig as shell_rig  # noqa: F401
+
+from hyperspace import graph as G
+from hyperspace import graphview, learn, loadable, ui_graph, ui_loadable, ui_menu, ui_routing, undo
+from hyperspace.library import Marks
+from hyperspace.outputs import Switches
+from hyperspace.routing import Binding
+
+from ._5 import run_of, wires_of
+
+ALL = "output.all.image"
+CHAIN = {("shape", "scene.geometry"), ("scene", ALL)}
+LOOP = {("composite", "delay.image"), ("delay", "fade.image"), ("fade", "composite.under")}
+FED_BACK = CHAIN - {("scene", ALL)} | {("scene", "composite.over"), ("composite", ALL)} | LOOP
+
+
+@pytest.fixture()
+def rig(shell_rig):  # noqa: F811
+    return shell_rig
+
+
+@pytest.fixture()
+def page(shell_rig):  # noqa: F811
+    return shell_rig
+
+
+def _free_param(rig, *, centred=None):
+    """A modulatable continuous param nothing performs (centred on zero
+    or not, as `learn.centred_target` says)."""
+    from hyperspace.params import Kind
+    table = rig.router.table
+    for p in rig.reg:
+        if (ui_routing.route_target(p) and not p.alias and p.kind is Kind.CONTINUOUS
+                and not p.integer
+                and table.owner(p.id) is None and not table.routes_to(p.id)
+                and (centred is None or learn.centred_target(p) == centred)):
+            return p
+    raise AssertionError("no free param")
+
+
+def test_the_picker_adds_a_node_unwired_and_faint(rig, tmp_path):
+    # the picker's effect is the next instance, in the section and on no wire:
+    # it reaches nothing, so the canvas draws it faint with "reaches nothing",
+    # never idle; a switch is added the same way, its `select` declared; the
+    # run is untouched
+    free, e, pushed = free_rig(tmp_path, ("scene", "acid.image"), ("acid", ALL))
+    before = wires_of(free)
+    assert ("switch", None, "switch") in graphview.picker(e)
+    assert e.add_node("effect", "acid") is None and e.added == "acid.2"
+    spec = free.loaded_patch.graph.spec
+    assert G.EffectAt("acid", 2) in spec.effects and wires_of(free) == before
+    assert "acid.2" not in G.reaches(spec) and run_of(free) == ("acid",)
+    assert e.add_node("switch") is None and e.added == "switch"
+    spec = free.loaded_patch.graph.spec
+    assert [s.name for s in spec.switches] == ["switch"] and "switch.select" in free.reg
+    assert wires_of(free) == before and pushed == ["add acid.2", "add switch"]
+    # on the canvas: faint, drawn, saying so
+    g = G.build_graph(views(Switches()), spec.wiring(), effects=("acid", "acid.2"))
+    view = graphview.build(free.router.table, free.reg, free.router, None, g, spec)
+    for nid in ("render:acid.2", "render:switch"):
+        n = view.node(nid)
+        assert n is not None and n.faint and not n.idle, nid
+        assert graphview.summary(n)[0] == graphview.REACHES_NOTHING == "reaches nothing"
+    assert not view.node("render:acid").faint
+
+    # the picker's modifier and macro, a modifier's input by a cable, and a
+    # node delete: a modifier and a macro go (a route on the modifier's lane
+    # stays, dormant); the meta controller's nodes are refused
+    panel, table = rig.panel, rig.router.table
+    frame(panel, "graph")
+    m = ui_graph.add_modifier(panel, "combine", at=(300, 40))
+    view = ui_graph.view_of(panel)
+    assert "macro.7" in ui_graph.macros_free(panel, view)
+    ui_graph.show_macro(panel, "macro.7", at=(600, 40))
+    frame(panel, "graph")
+    view = ui_graph._state(panel)["view"]
+    assert view.node(m.id).kind == "modifier" and view.node("macro.7").kind == "macro"
+    assert table.macros["macro.7"].label == "macro 7"
+    assert panel.library.loaded_patch.layout["macro.7"] == [600, 40]
+    assert "macro.7" not in ui_graph.macros_free(panel, view)
+    e = ui_graph.edit_of(panel, view)
+    e.connect("out:lane:0", f"in:{m.id}.0")
+    e.connect(f"in:{m.id}.1", "out:lane:3")
+    assert table.modifier(m.id).inputs == ("lane:0", "lane:3")
+    assert e.connect(m.address and f"out:{m.address}", f"in:{m.id}.0") == graphview.SELF_LOOP
+    assert e.connect("bus:macro.7", f"in:{m.id}.0") == graphview.MACRO_NO_LANE
+    p = _free_param(rig, centred=False)
+    route = e.connect(f"out:{m.address}", f"mod:{p.id}")
+    assert route.source == m.address
+    # a second modifier reading the first, to see it bridged too
+    m2 = table.add_modifier("smooth", (m.address,), rig.panel.reg)
+    ui_graph.remove_node(panel, m.id)
+    # deleting it closes the chain over it: what fed its first input feeds
+    # what read it - the route and the other modifier's input
+    assert table.modifier(m.id) is None and route in table.bindings
+    assert route.source == "lane:0" and route.target == p.id
+    assert table.modifier(m2.id).inputs[0] == "lane:0"
+    # with nothing in its first input, a route on its lane is left dormant
+    m3 = table.add_modifier("smooth", (), rig.panel.reg)
+    q = _free_param(rig, centred=False)
+    dormant = table.add(Binding(m3.address, q.id, "position", 0.5))
+    ui_graph.remove_node(panel, m3.id)
+    assert table.modifier(m3.id) is None and dormant.source == m3.address
+    # a loop through it (a -> b -> a): b is never left reading its own lane
+    a = table.add_modifier("smooth", (), rig.panel.reg)
+    b = table.add_modifier("smooth", (a.address,), rig.panel.reg)
+    table.set_modifier_input(a.id, 0, b.address, rig.panel.reg)
+    ui_graph.remove_node(panel, a.id)
+    assert table.modifier(b.id).inputs[0] == ""
+    # a threshold makes a trigger of a value: what read its trigger is not
+    # handed the value - its route is left dormant
+    t = table.add_modifier("threshold", ("lane:0",), rig.panel.reg)
+    r = _free_param(rig, centred=False)
+    fires = table.add(Binding(t.address, r.id, "position", 0.5))
+    ui_graph.remove_node(panel, t.id)
+    assert table.modifier(t.id) is None and fires.source == t.address
+    ui_graph.remove_node(panel, "macro.7")
+    assert "macro.7" not in table.macros
+    assert ui_graph.remove_node(panel, graphview.ANALYZER) == graphview.NOT_REMOVABLE.format(
+        label=view.node(graphview.ANALYZER).label)
+    # an LFO is the loadable patch's: it goes through its bank,
+    # and a rig whose router steps none says so
+    assert ui_graph.remove_node(panel, "lfo.1") == graphview.NO_BANK.format(what="LFO")
+
+
+def test_an_inserted_effect_takes_the_next_instance_and_is_switched_on(tmp_path):
+    # an effect inserted on a cable, or added from the picker, that no wire,
+    # node or placement in the section holds is the file itself (instance 1),
+    # and it is switched on (`fx.<name>.on`) in the same landing
+    rig, e, pushed = free_rig(tmp_path / "first", ("scene", ALL))
+    reg = rig.reg
+    # neither exists before a gesture names it
+    assert "fx.kaleido.on" not in reg and "fx.wobble.on" not in reg
+    assert e.insert_effect(("scene", ALL), "kaleido") is None
+    assert e.added == "kaleido" and run_of(rig) == ("kaleido",)
+    assert reg["fx.kaleido.on"].value is True
+    assert pushed == ["insert kaleido into scene → output.all.image"]
+    assert e.add_node("effect", "wobble") is None and e.added == "wobble"
+    assert reg["fx.wobble.on"].value is True
+    assert "wobble" in {x.name for x in rig.loaded_patch.graph.spec.effects}
+
+    # the run holds kaleido, so the next kaleido inserted is `kaleido.2`, and
+    # it is switched on too
+    rig, e, _ = free_rig(tmp_path / "second", ("scene", ALL))
+    assert e.insert_effect(("scene", ALL), "kaleido") is None
+    assert e.added == "kaleido"
+    assert e.insert_effect(("kaleido", ALL), "kaleido") is None
+    assert e.added == "kaleido.2"
+    assert run_of(rig) == ("kaleido", "kaleido.2")
+    assert rig.reg["fx.kaleido.2.on"].value is True and rig.reg["fx.kaleido.on"].value is True
+
+
+def test_a_starter_lands_left_to_right_as_one_undo_step(page):
+    # the strip's new passes `ui_graph.in_view`: the canvas point at the view's
+    # corner, in by the margin, less the pan
+    panel = page.panel
+    frame(panel, "graph")
+    st = ui_graph._state(panel)
+    assert isinstance(st["seen"], tuple)
+    st["seen"], st["pan"] = (300.0, 200.0), (50.0, -10.0)
+    at = ui_graph.in_view(panel)
+    assert at == (300 + ui_graph.IN_VIEW_MARGIN[0] - 50, 200 + ui_graph.IN_VIEW_MARGIN[1] + 10)
+    frame(panel, "loadable")
+    frame(panel)
+    at = ui_graph.in_view(panel)            # (GRAPH is always drawn: as it sees it now)
+    _click(panel, ui_loadable._state(panel)["rects"]["strip.loadable.new"])
+    assert page.lib.current("loadable") == loadable.UNTITLED_PATCH
+    assert page.lib.loaded_patch.layout["render:shape"] == list(at)
+    assert wired_wires(page.lib) == CHAIN
+
+    # from the picker on the panned canvas: the new nodes left to right from the
+    # menu's point, in the loadable patch's layout (canvas units less the pan),
+    # and one undo takes the wires and the places back
+    lib = page.lib
+    lib.loaded_patch.new((0.0, 0.0))
+    u = undo.Undo(page.reg, page.router.table, marks=Marks(lib))
+    undo.install(u)
+    try:
+        u.tick(1.0)
+        u.tick(2.0)
+        was = (lib.loaded_patch.graph.spec.to_json(), dict(lib.loaded_patch.layout))
+        ui_graph._state(page.panel)["pan"] = (100.0, -50.0)
+        e = ui_graph.render_edit(page.panel)
+        assert ui_graph.add_render(page.panel, e, "starter", "tracers", (400.0, 300.0)) is None
+        lay = lib.loaded_patch.layout
+        assert lay["render:delay"] == [300, 350]
+        assert lay["render:trail"] == [300 + graphview.COL_W, 350]
+        assert lay["render:composite"] == [300 + 2 * graphview.COL_W, 350]
+        assert len(lay) == len(was[1]) + 3              # nothing else placed or moved
+        assert u.stack[-1].label == "starter: tracers"
+        assert [g["name"] for g in lib.loaded_patch.groups] == ["trail"]
+        assert u.undo()
+    finally:
+        undo.install(None)
+    assert (lib.loaded_patch.graph.spec.to_json(), dict(lib.loaded_patch.layout)) == was
+    assert lib.loaded_patch.groups == []
+
+
+def test_add_feedback_after_lays_the_loop_under_the_node_and_the_menus_offer_it(
+        page):
+    from imgui_bundle import imgui_node_editor as ed
+    lib = page.lib
+    lib.loaded_patch.new((0.0, 0.0))
+    frame(page.panel, "graph")
+    frame(page.panel, "graph")
+    st = ui_graph._state(page.panel)
+    ed.set_current_editor(st["editor"])
+    nid = ed.NodeId(ui_graph._id(st, "n:render:scene"))
+    pos, size = ed.get_node_position(nid), ed.get_node_size(nid)
+    assert size.y > 0
+    below = ui_graph.node_below(st, "render:scene")
+    assert below == (pos.x, pos.y + size.y + graphview.GAP)
+    u = undo.Undo(page.reg, page.router.table, marks=Marks(lib))
+    undo.install(u)
+    try:
+        u.tick(1.0)
+        u.tick(2.0)
+        was = (lib.loaded_patch.graph.spec.to_json(), dict(lib.loaded_patch.layout))
+        st["pan"], st["menu_at"] = (0.0, 0.0), (400.0, 300.0)
+        assert ui_graph.add_feedback_after(page.panel, "scene", ALL) is None
+        assert wired_wires(lib) == FED_BACK
+        lay, (x, y) = lib.loaded_patch.layout, below
+        assert lay["render:delay"] == [round(x), round(y)]
+        assert lay["render:fade"] == [round(x + graphview.COL_W), round(y)]
+        assert lay["render:composite"] == [round(x + 2 * graphview.COL_W), round(y)]
+        assert len(lay) == len(was[1]) + 3
+        assert st["said"].startswith("feedback: scene → composite over → output.all.image")
+        assert u.stack[-1].label == "starter: feedback"
+        assert u.undo()
+    finally:
+        undo.install(None)
+    assert (lib.loaded_patch.graph.spec.to_json(), dict(lib.loaded_patch.layout)) == was
+    assert ui_graph.node_below(st, "render:nowhere") is None  # no box: the menu's point
+
+    # the node menu: "add feedback after" on a picture node that feeds one port,
+    # a submenu per port on one that feeds several, disabled with why on one
+    # that feeds nothing, absent on a geometry; the cable menu's starters has it
+    panel = page.panel
+    page.lib.loaded_patch.new((0.0, 0.0))
+    e = ui_graph.render_edit(panel)
+    assert e.add_node("composite") is None                  # feeds nothing
+    assert e.add_node("resize") is None
+    assert e.wire("scene", "resize.image") is None          # the scene feeds two
+    assert e.wire("resize", "composite.over") is None       # the resize feeds one
+    frame(panel, "graph")
+    view = ui_graph._state(panel)["view"]
+    items: list[tuple[str, bool]] = []
+    menus: list[str] = []
+
+    def drawn(fn):
+        """One menu described (`ui_menu`): its items as (label, enabled),
+        and the labels of its submenus."""
+        m = ui_menu.Menu("t.menu")
+        fn(m)
+        items[:] = [(r.label, r.enabled) for r in m.walk() if r.kind == ui_menu.ITEM]
+        menus[:] = [r.label for r in m.walk() if r.kind == ui_menu.SUB]
+
+    drawn(lambda m: ui_graph.render_node_menu(panel, view.node("render:scene"), m))
+    assert menus == [ui_graph.FEEDBACK_AFTER]
+    assert ("→ output.all.image", True) in items and ("→ resize.image", True) in items
+    drawn(lambda m: ui_graph.render_node_menu(panel, view.node("render:resize"), m))
+    assert (ui_graph.FEEDBACK_AFTER, True) in items and menus == []
+    drawn(lambda m: ui_graph.render_node_menu(panel, view.node("render:composite"), m))
+    assert (f"{ui_graph.FEEDBACK_AFTER}: {graphview.FEEDBACK_FEEDS_NOTHING}", False) in items
+    drawn(lambda m: ui_graph.render_node_menu(panel, view.node("render:shape"), m))
+    assert not [label for label, _ in items if label.startswith(ui_graph.FEEDBACK_AFTER)]
+    cable = next(c for c in view.cables if c.dst_port == "rin:output.all/image")
+    drawn(lambda m: ui_graph._cable_menu(panel, view, cable, (0.0, 0.0), m))
+    assert "starters" in menus and ("feedback", True) in items

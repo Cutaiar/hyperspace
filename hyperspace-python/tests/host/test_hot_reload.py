@@ -1,0 +1,540 @@
+"""Hot reload: the watched list, what a save re-classes, a broken save, and
+the target list.
+
+The reloader semantics are driven against a throwaway package: mod_a is the
+leaf, mod_b imports from it (the same shape as the real package), so the
+rebind and partial-reload rules are exercised without touching hyperspace's
+own modules on disk.
+"""
+
+import ast
+import importlib
+import importlib.util
+import os
+import sys
+import textwrap
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from support.meta_controller import _pointed
+from support.undo import boot
+
+from hyperspace import deck as deckmod
+from hyperspace import hotreload, undo
+from hyperspace import library as librarymod
+from hyperspace import players as playersmod
+from hyperspace import pointer as pointermod
+from hyperspace import undo as undomod
+from hyperspace.deck import Deck
+from hyperspace.hotreload import MODULES, HotReloader
+
+PKG = Path(__file__).resolve().parents[2] / "hyperspace"
+
+A_V1 = """
+    from dataclasses import dataclass
+
+    VALUE = 1
+
+    class Thing:
+        def __init__(self):
+            self.count = 0
+
+        def speak(self):
+            return "old"
+
+    @dataclass
+    class State:
+        a: int = 1
+"""
+
+A_V2 = """
+    from dataclasses import dataclass, field
+
+    VALUE = 2
+
+    class Thing:
+        def __init__(self):
+            self.count = 0
+
+        def speak(self):
+            return "new"
+
+        def on_reload(self):
+            self.rebuilt = True
+
+    @dataclass
+    class State:
+        a: int = 1
+        b: float = 2.5
+        c: list = field(default_factory=lambda: [1, 2])
+"""
+
+B_V1 = """
+    from .mod_a import VALUE
+
+    def get():
+        return VALUE
+"""
+
+A_ENUM_V1 = """
+    from enum import Enum
+
+    VALUE = 1
+
+    class Kind(Enum):
+        A = "a"
+        B = "b"
+
+    class Holder:
+        def __init__(self):
+            self.kind = Kind.B
+
+        def is_b(self):
+            return self.kind is Kind.B
+"""
+
+A_ENUM_V2 = A_ENUM_V1.replace("return self.kind is Kind.B", "return self.kind is Kind.B  # edited")
+A_ENUM_V3 = A_ENUM_V1.replace('B = "b"', 'B = "b"\n        C = "c"')
+
+KIND_SCRIPT = """
+import sys
+from hyperspace.hotreload import HotReloader
+from hyperspace import params as P
+from hyperspace.params import Kind, Registry
+
+reg = Registry()
+st = {"on": False}
+p = reg.toggle("x.on", "X", lambda: st["on"], lambda v: st.__setitem__("on", v))
+r = HotReloader(lambda: [(reg, "params", "Registry"), (p, "params", "Param")],
+                modules=("params",), period=0.0)
+r._mtimes["params"] = 0.0                    # as if params.py had just been saved
+assert r.poll(now=1.0), r.error
+assert P.Kind is Kind, "Kind was re-created by the reload"
+assert p.kind is P.Kind.TOGGLE
+p.toggle()
+assert st["on"] is True, "toggle() no longer recognises its own kind"
+assert type(p) is P.Param and p.text()
+print("ok")
+"""
+
+_clock = [1_000_000_000.0]
+
+
+def write(root, name, src):
+    """Write a module with a strictly increasing mtime (fs resolution safe)."""
+    f = root / f"{name}.py"
+    f.write_text(textwrap.dedent(src))
+    _clock[0] += 2
+    os.utime(f, (_clock[0], _clock[0]))
+
+
+@pytest.fixture
+def pkg(tmp_path, monkeypatch):
+    root = tmp_path / "hotpkg"
+    root.mkdir()
+    (root / "__init__.py").write_text("")
+    write(root, "mod_a", A_V1)
+    write(root, "mod_b", B_V1)
+    monkeypatch.syspath_prepend(str(tmp_path))
+    importlib.invalidate_caches()
+    yield root
+    for name in ("hotpkg", "hotpkg.mod_a", "hotpkg.mod_b", "hotpkg.mod_opt",
+                 "hotpkg.sub", "hotpkg.sub.leaf"):
+        sys.modules.pop(name, None)
+
+
+@pytest.fixture()
+def rig(tmp_path):
+    yield _pointed(boot(tmp_path / "home"))
+    undo.install(None)
+
+
+def _reloader(targets):
+    return HotReloader(targets, package="hotpkg", modules=("mod_a", "mod_b"), period=0.0)
+
+
+def _source(name: str) -> Path:
+    """The file behind `hyperspace.<name>`, without importing it."""
+    root = PKG / name.replace(".", "/")
+    return root.with_suffix(".py") if root.with_suffix(".py").exists() else root / "__init__.py"
+
+
+def _tree(name: str):
+    return ast.parse(_source(name).read_text())
+
+
+def _triples(node) -> set[tuple[str, str]]:
+    """The (module, class) of every `(obj, "module", "Class")` tuple under `node`."""
+    return {(t.elts[1].value, t.elts[2].value)
+            for t in ast.walk(node)
+            if isinstance(t, ast.Tuple) and len(t.elts) == 3
+            and all(isinstance(e, ast.Constant) for e in t.elts[1:])}
+
+
+def _app_swap_targets() -> set[tuple[str, str]]:
+    """Every (module, class) pair app.py hands the reloader, read from the
+    `HotReloader(targets=lambda: [...])` call itself, and the deck's own
+    (`Deck.targets` and `MetaController.targets`, which that lambda splices in)."""
+    tree = _tree("app")
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "HotReloader":
+            (lam,) = [k.value for k in node.keywords if k.arg == "targets"]
+            pairs = _triples(lam.body)
+            assert pairs
+            assert "deck.targets()" in ast.unparse(lam.body)
+            assert "meta.targets()" in ast.unparse(lam.body)
+            return pairs | _deck_swap_targets()
+    raise AssertionError("app.py builds no HotReloader")
+
+
+def _deck_swap_targets() -> set[tuple[str, str]]:
+    pairs: set[tuple[str, str]] = set()
+    for name in ("Deck", "MetaController"):
+        (cls,) = [n for n in _tree("deck").body if isinstance(n, ast.ClassDef) and n.name == name]
+        (fn,) = [n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == "targets"]
+        assert _triples(fn)
+        pairs |= _triples(fn)
+    return pairs
+
+
+def _module_level_from_imports(name: str) -> set[str]:
+    """The watched modules `hyperspace.<name>` binds names from at module
+    level (`from .x import y`, `from ..x import y`). A bare `from . import
+    x` binds the module object, which a reload re-executes in place, so it
+    is not an ordering constraint."""
+    pkg = name if _source(name).name == "__init__.py" else name.rpartition(".")[0]
+    deps = set()
+    for node in _tree(name).body:
+        if not (isinstance(node, ast.ImportFrom) and node.level and node.module):
+            continue
+        base = pkg
+        for _ in range(node.level - 1):                # `from ..x`: one package up
+            base = base.rpartition(".")[0]
+        target = f"{base}.{node.module}" if base else node.module
+        deps.add(target)
+        for alias in node.names:                      # `from .hands import panel`
+            if f"{target}.{alias.name}" in MODULES:
+                deps.add(f"{target}.{alias.name}")
+    return deps
+
+
+def test_every_package_module_but_the_cold_core_is_watched():
+    """Everything under hyperspace/ except the cold core; a new module goes
+    on the list the day it lands."""
+    names = set()
+    for f in PKG.rglob("*.py"):
+        parts = list(f.relative_to(PKG).with_suffix("").parts)
+        if parts[-1] == "__init__":
+            parts = parts[:-1]
+        if parts:
+            names.add(".".join(parts))
+    # offline is the tests' oracle harness; watchdog is cold like app: it
+    # must outlive whatever a reload does, being what diagnoses a freeze;
+    # headless is the tests' and tools/migrate_library.py's app,
+    # never the running app's
+    # pinch and multitouch are cold too: each adds to the module its callback
+    # was made in, so a reloaded copy would sum nothing
+    # segment and bodytrack are cold: worker modules, their threads outlive a reload
+    # hot_slots is what a hot class's slots stand on across a reload
+    # imgui_gl holds the control window's backend: one live object, made at launch
+    # dkit.dev is the kit's workbench (its tests, gallery, oracles): the app
+    # never imports it
+    cold = {"app", "hotreload", "offline", "watchdog", "headless", "pinch", "multitouch",
+            "segment", "bodytrack",
+            "hot_slots",
+            "imgui_gl"}
+    names = {n for n in names if n != "dkit.dev" and not n.startswith("dkit.dev.")}
+    assert names - cold == set(MODULES), sorted((names - cold) ^ set(MODULES))
+
+
+def test_the_watch_list_is_in_dependency_order():
+    """A module that `from .x import Name`s another must come after it, or a
+    save of x leaves the importer holding the stale Name."""
+    order = {m: i for i, m in enumerate(MODULES)}
+    late = []
+    for name in MODULES:
+        for dep in _module_level_from_imports(name):
+            if dep in order and order[dep] > order[name]:
+                late.append(f"{name} imports {dep} but comes first")
+    assert not late, late
+
+
+def test_a_dotted_name_reloads_a_subpackage_module(pkg):
+    """`hands.core` in MODULES is sys.modules['hyperspace.hands.core']."""
+    sub = pkg / "sub"
+    sub.mkdir()
+    (sub / "__init__.py").write_text("")
+    write(sub, "leaf", "def get():\n    return 1\n")
+    importlib.invalidate_caches()
+    leaf = importlib.import_module("hotpkg.sub.leaf")
+    r = HotReloader(list, package="hotpkg", modules=("sub.leaf",), period=0.0)
+    write(sub, "leaf", "def get():\n    return 2\n")
+    assert r.poll(now=1.0)
+    assert leaf.get() == 2
+
+
+def test_a_save_re_classes_live_objects_keeping_state_and_rebinds_downstream(pkg):
+    mod_a = importlib.import_module("hotpkg.mod_a")
+    mod_b = importlib.import_module("hotpkg.mod_b")
+    t = mod_a.Thing()
+    t.count = 7
+    r = _reloader(lambda: [(t, "mod_a", "Thing")])
+
+    write(pkg, "mod_a", A_V2)
+    assert r.poll(now=1.0)
+    assert t.speak() == "new"          # methods are the new code
+    assert t.count == 7                # state survived the swap
+    assert t.rebuilt is True           # on_reload hook ran
+    assert mod_b.get() == 2            # downstream from-import rebound
+    assert r.error == "" and "mod_a" in r.status
+
+
+def test_a_saved_importer_reloads_only_itself_and_what_follows(pkg):
+    mod_a = importlib.import_module("hotpkg.mod_a")
+    mod_b = importlib.import_module("hotpkg.mod_b")
+    t = mod_a.Thing()
+    r = _reloader(lambda: [(t, "mod_a", "Thing")])
+
+    write(pkg, "mod_b", "from .mod_a import VALUE\n\ndef get():\n    return VALUE + 10\n")
+    assert r.poll(now=1.0)
+    assert mod_b.get() == 11
+    assert t.speak() == "old"          # mod_a was not reloaded
+    assert not hasattr(t, "rebuilt")   # and its instances were not touched
+
+
+def test_a_reloaded_dataclass_backfills_new_fields(pkg):
+    mod_a = importlib.import_module("hotpkg.mod_a")
+    importlib.import_module("hotpkg.mod_b")
+    st = mod_a.State(a=9)
+    r = _reloader(lambda: [(st, "mod_a", "State")])
+
+    write(pkg, "mod_a", A_V2)
+    assert r.poll(now=1.0)
+    assert st.a == 9                   # existing state untouched
+    assert st.b == 2.5                 # new field backfilled from default
+    assert st.c == [1, 2]              # and from default_factory
+
+
+def test_a_save_of_deck_py_re_classes_the_live_deck_and_backfills_a_new_field(
+        tmp_path, monkeypatch):
+    """The reloader over `Deck.targets()`: a save of deck.py that adds a
+    field with a default re-classes the live deck to the new class and
+    back-fills the field. The save is a copy of deck.py; the reloader's
+    `importlib.reload` executes it into a fresh module object put in
+    `sys.modules` (never re-executing the shared `hyperspace.deck` in place,
+    which other tests and threads in the worker hold). Afterwards the deck's
+    class and the back-filled attribute are put back, and monkeypatch
+    restores the module entry, its `__file__` and the reloader's `importlib`."""
+    r = boot(tmp_path / "home")
+    deck = r.deck
+    mod = sys.modules["hyperspace.deck"]
+    copy = tmp_path / "deck.py"
+    src = (PKG / "deck.py").read_text()
+    copy.write_text(src)
+    monkeypatch.setattr(mod, "__file__", str(copy))     # the file the reloader watches
+
+    def reload(m):
+        spec = importlib.util.spec_from_file_location("hyperspace.deck", copy)
+        fresh = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fresh)
+        monkeypatch.setitem(sys.modules, "hyperspace.deck", fresh)
+        return fresh
+
+    monkeypatch.setattr(hotreload, "importlib", SimpleNamespace(reload=reload))
+    try:
+        hot = HotReloader(deck.targets, modules=("deck",), period=0.0)
+        assert "added" not in vars(deck)
+        anchor = "    renderer: Any = None\n"
+        assert src.count(anchor) == 1
+        copy.write_text(src.replace(anchor, anchor + "    added: int = 7\n"))
+        st = copy.stat()
+        os.utime(copy, (st.st_atime, st.st_mtime + 5))
+        assert hot.poll(now=1.0) and hot.error == "", hot.error
+        fresh = sys.modules["hyperspace.deck"]
+        assert fresh is not mod and type(deck) is fresh.Deck and type(deck) is not Deck
+        assert deck.added == 7
+        assert hot.status.startswith("hot: deck")
+    finally:
+        deck.__class__ = Deck
+        vars(deck).pop("added", None)
+    assert type(deck) is Deck and "added" not in vars(deck) and mod.Deck is Deck
+
+
+@pytest.mark.slow
+def test_an_enum_keeps_its_identity_across_a_reload(pkg):
+    """Re-executing a module built a new Enum class, so every live member
+    stopped matching `is`. The reloader puts the first class back; a member
+    added in the edit is reported and needs a restart. The same rule on the
+    real params.py, in a subprocess because a real reload of hyperspace.params
+    would leave this process's other modules holding stale classes."""
+    import subprocess
+
+    write(pkg, "mod_a", A_ENUM_V1)
+    mod_a = importlib.import_module("hotpkg.mod_a")
+    importlib.import_module("hotpkg.mod_b")
+    kind, h = mod_a.Kind, mod_a.Holder()
+    r = _reloader(lambda: [(h, "mod_a", "Holder")])
+
+    write(pkg, "mod_a", A_ENUM_V2)
+    assert r.poll(now=1.0) and r.error == ""
+    assert mod_a.Kind is kind and h.kind is mod_a.Kind.B and h.is_b()
+
+    write(pkg, "mod_a", A_ENUM_V3)
+    assert r.poll(now=2.0) and r.error == ""
+    assert mod_a.Kind is kind and h.is_b()          # identity still held...
+    assert "mod_a.Kind changed" in r.restart        # ...and the new member needs a restart
+
+    write(pkg, "mod_a", A_ENUM_V2)                  # a clean save later
+    assert r.poll(now=3.0) and r.error == ""
+    assert "mod_a.Kind changed" in r.restart        # the note stays until the restart
+
+    out = subprocess.run([sys.executable, "-c", KIND_SCRIPT], capture_output=True, text=True,
+                         check=False, cwd=str(Path(__file__).parents[2]), timeout=120)
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.strip() == "ok"
+
+
+def test_a_module_never_or_late_imported_is_skipped_until_it_exists(pkg):
+    """dream, bridge and midi are watched but only imported behind their
+    config gates; a cascade through one that is off must not KeyError. A
+    module that first lands in sys.modules after the reloader was built has
+    no recorded mtime: the first poll records it and reloads nothing, and the
+    next real edit to it reloads as usual."""
+    mod_a = importlib.import_module("hotpkg.mod_a")
+    write(pkg, "mod_opt", "VALUE = 0\n")            # on disk, never imported
+    t = mod_a.Thing()
+    r = HotReloader(lambda: [(t, "mod_a", "Thing")], package="hotpkg",
+                    modules=("mod_a", "mod_opt", "mod_b"), period=0.0)
+    mod_b = importlib.import_module("hotpkg.mod_b")   # after the reloader was built
+    assert not r.poll(now=1.0)
+    assert r.error == "" and r.status == ""
+    assert not hasattr(t, "rebuilt")
+
+    write(pkg, "mod_b", "from .mod_a import VALUE\n\ndef get():\n    return VALUE + 10\n")
+    assert r.poll(now=2.0)
+    assert mod_b.get() == 11
+    assert not hasattr(t, "rebuilt")
+
+    write(pkg, "mod_a", A_V2)             # a cascade through mod_opt, never imported
+    assert r.poll(now=3.0), r.error
+    assert t.speak() == "new"
+    assert "hotpkg.mod_opt" not in sys.modules
+    assert mod_b.get() == 12              # mod_b rebound to VALUE == 2
+
+
+def test_the_library_watchers_are_polled_on_the_same_cadence():
+    calls = []
+    w = SimpleNamespace(poll=lambda now: calls.append(now) or True, status="library: x")
+    r = HotReloader(list, package="hotpkg", modules=(), period=1.0, watchers=[w])
+    assert not r.poll(now=10.0)                       # no module changed
+    assert calls == [10.0] and r.status == "library: x"
+    r.poll(now=10.5)
+    assert calls == [10.0]                            # gated by the same period
+
+
+def test_a_save_that_does_not_parse_is_refused_naming_file_and_line_until_fixed(pkg):
+    mod_a = importlib.import_module("hotpkg.mod_a")
+    importlib.import_module("hotpkg.mod_b")
+    sub = pkg / "sub"
+    sub.mkdir()
+    (sub / "__init__.py").write_text("")
+    write(sub, "leaf", "def get():\n    return 1\n")
+    importlib.invalidate_caches()
+    importlib.import_module("hotpkg.sub.leaf")
+    t = mod_a.Thing()
+    r = HotReloader(lambda: [(t, "mod_a", "Thing")], package="hotpkg",
+                    modules=("mod_a", "mod_b", "sub.leaf"), period=0.0)
+
+    write(pkg, "mod_a", "def (broken\n")
+    assert not r.poll(now=1.0)
+    assert "mod_a" in r.error
+    assert t.speak() == "old"          # last good code still runs
+    assert not r.poll(now=2.0)         # a bad save errors once, not every poll
+
+    write(pkg, "mod_a", A_V2)
+    assert r.poll(now=3.0)
+    assert r.error == ""
+    assert t.speak() == "new"
+
+    # the file is named by its path: `hands/core.py:12`, not `hands.core.py:12`
+    write(sub, "leaf", "def (broken\n")
+    assert not r.poll(now=4.0)
+    assert r.error.startswith("hotpkg/sub/leaf.py:1:")
+
+
+_RAISING_HOOK = A_V2.replace("self.rebuilt = True", """self.rebuilt = True
+            if self.count == 0:
+                raise RuntimeError("no")""")
+
+
+@pytest.mark.parametrize(("src", "bad", "named"), [
+    # Python refuses: not a heap type's instance; the same refusal is said once with its count
+    (A_V2, lambda: [(object(), "mod_a", "Thing"), (object(), "mod_a", "Thing")],
+     ["swap: ", "mod_a.Thing: TypeError", "(x2)"]),
+    (A_V2, lambda: [(SimpleNamespace(), "mod_a", "Gone")],        # no such class
+     ["swap: ", "mod_a.Gone: AttributeError"]),
+    (_RAISING_HOOK, list,
+     ["mod_a.Thing: RuntimeError: no"]),
+    # every refusal in one swap: each is named, the repeated one with its count
+    (A_V2, lambda: [(object(), "mod_a", "Thing"), (object(), "mod_a", "Thing"),
+                    (SimpleNamespace(), "mod_a", "Gone")],
+     ["swap: ", "mod_a.Thing: TypeError", "(x2)", "mod_a.Gone: AttributeError"]),
+], ids=["layout-refused", "missing-class", "raising-hook", "all-refused"])
+def test_a_refused_target_or_raising_hook_strands_no_other(pkg, src, bad, named):
+    """One object refusing must not leave every later target on its old class."""
+    mod_a = importlib.import_module("hotpkg.mod_a")
+    importlib.import_module("hotpkg.mod_b")
+    first, later = mod_a.Thing(), mod_a.Thing()
+    first.count, later.count = 0, 1
+    r = _reloader(lambda: [(first, "mod_a", "Thing"), *bad(), (later, "mod_a", "Thing")])
+
+    write(pkg, "mod_a", src)
+    assert not r.poll(now=1.0)
+    assert first.speak() == "new" and later.speak() == "new"
+    assert first.rebuilt is True and later.rebuilt is True    # the hooks ran, either side
+    for text in named:
+        assert text in r.error
+    if named[0] == "swap: ":
+        assert r.error.startswith("swap: ")
+    assert r.status == ""
+
+
+def test_every_swap_target_lives_in_a_watched_module(tmp_path):
+    """Over `Deck.targets()` and the app's own list: each (object, module,
+    class) names a watched module that defines the class, and the object is
+    of it; `deck` itself is first and watched after `learn` and before `midi`.
+    A swap target whose module is not watched can never fire."""
+    r = boot(tmp_path / "home")
+    targets = r.deck.targets()
+    assert targets[0] == (r.deck, "deck", "Deck")                     # the deck itself first
+    assert targets[1] == (r.view, "view", "ViewState")                # headless: no renderer
+    defined: dict[str, set[str]] = {}
+    for obj, mod, cls in targets:
+        assert mod in MODULES, f"{mod}.{cls} is a swap target but {mod} is not watched"
+        if mod not in defined:
+            defined[mod] = {n.name for n in ast.parse((PKG / f"{mod}.py").read_text()).body
+                            if isinstance(n, ast.ClassDef)}
+        assert cls in defined[mod], f"{cls} is not defined in {mod}"
+        assert type(obj) is getattr(importlib.import_module(f"hyperspace.{mod}"), cls)
+    assert MODULES.index("learn") < MODULES.index("deck") < MODULES.index("midi")
+    ids = [id(o) for o, _, _ in targets]
+    assert len(ids) == len(set(ids))                                   # each object once
+
+    for mod, cls in sorted(_app_swap_targets()):
+        assert mod in MODULES, f"{mod}.{cls} is a swap target but {mod} is not watched"
+        defined_in = {n.name for n in _tree(mod).body if isinstance(n, ast.ClassDef)}
+        assert cls in defined_in, f"{cls} is not defined in {mod}"
+
+
+def test_the_meta_controller_and_its_pointers_are_swap_targets(rig):
+    rig.meta.pointer("a role")
+    targets = rig.meta.targets()
+    assert targets[0] == (rig.meta, "deck", "MetaController")
+    assert {id(o) for o, *_ in targets} >= {id(p) for p in rig.meta.pointers.values()}
+    assert "pointer" in MODULES and MODULES.index("pointer") < MODULES.index("seq_page")
+    for obj, mod, cls in targets:
+        assert mod in MODULES
+        assert type(obj) is getattr({"deck": deckmod, "pointer": pointermod, "undo": undomod,
+                                     "players": playersmod,
+                                     "library": librarymod}[mod], cls)

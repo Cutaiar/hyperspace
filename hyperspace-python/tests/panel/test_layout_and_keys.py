@@ -1,0 +1,331 @@
+"""Where GRAPH's nodes sit: saved positions, the auto layout, Turbo Tidy and the fit; and the
+keys the canvas owns."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+from imgui_bundle import imgui
+from support.graph_segment import FIXTURE  # noqa: F401
+from support.ui_pane import WIDE, _st
+from support.ui_shell import build_rig, frame
+from support.ui_shell import rig as shell_rig  # noqa: F401
+from support.undo import boot, settle
+from ui_driver import Driver
+
+from hyperspace import graphview, ui_graph
+from hyperspace.library import INSTALL_SCHEMA, LOADABLE
+from hyperspace.routing import Binding
+
+from ._3 import segment_page
+
+
+def apart(boxes) -> bool:
+    """Do no two boxes (id, x, y, height) of `boxes` overlap? Boxes in different columns never
+    do; in one column they sit one above the other."""
+    for i, (_a, ax, ay, ah) in enumerate(boxes):
+        for _b, bx, by, bh in boxes[i + 1:]:
+            if not (abs(ax - bx) >= ui_graph.NODE_W or ay + ah <= by or by + bh <= ay):
+                return False
+    return True
+
+
+def test_saved_positions_are_kept_and_the_auto_layout_overlaps_nothing(shell_rig):  # noqa: F811
+    # a node with a saved position is never the layout's to place: the page reads it first
+    view = segment_page(shell_rig)["view"]
+    n = view.node("render:segment")
+    # a collapsed picture node is its title block — its title line and the air
+    # under its band — and its picture, nothing else
+    assert (graphview.height(n, collapsed=True)
+            == graphview.HEAD_H + graphview.BAND_AIR + graphview.THUMB_H)
+    assert "render:segment" not in graphview.layout(view, {"render:segment": (123.0, 456.0)}).nodes
+    # a patch with no saved layout takes the auto layout, which counts the thumbnail's height
+    laid = graphview.layout(view, collapsed=lambda nid: True).nodes
+    boxes = [(nid, *xy, graphview.height(v, collapsed=True))
+             for nid, xy in laid.items() if (v := view.node(nid)) is not None and not v.idle]
+    assert any(graphview.height(view.node(b[0]), collapsed=True) >= graphview.THUMB_H
+               for b in boxes)
+    assert apart(boxes)
+
+    # an expanded node is as tall as it is drawn, and the node under it clears it
+    ports = [graphview.VPort(f"p{i}", "p", "in", param=f"x{i}") for i in range(10)]
+    tall = graphview.View(nodes=[graphview.VNode("a", "lfo", "a", ports=ports),
+                                 graphview.VNode("b", "lfo", "b")])
+    flat = graphview.auto_layout(tall)
+    full = graphview.auto_layout(tall, expanded=lambda nid: nid == "a")
+    a, b = tall.node("a"), tall.node("b")
+    assert graphview.height(a, full=True) > graphview.height(a)
+    for lay, full_a in ((flat, False), (full, True)):
+        assert apart([("a", *lay["a"], graphview.height(a, full=full_a)),
+                      ("b", *lay["b"], graphview.height(b))])
+    assert full["b"][1] > flat["b"][1]                       # pushed down by the expanded node
+
+
+@pytest.mark.slow
+def test_undoing_a_load_puts_the_earlier_layout_back(tmp_path):
+    """The marks carry the GRAPH page's positions: undoing a loadable patch load
+    over a plain loadable patch leaves no positions and no dirt; undoing a show
+    load gives the earlier show's map back, clean."""
+    r = boot(tmp_path / "home")
+    settle(r)
+    r.undo.clear()
+    lib, loaded_patch, pr = r.lib, r.loaded_patch, r.lib.install
+    loaded_patch.save_as("plain")
+    loaded_patch.layout["render:shape"] = [40, 80]
+    loaded_patch.save_as("laid")
+    lib.load(LOADABLE, "plain")
+    settle(r)
+    lib.load(LOADABLE, "laid")
+    settle(r)
+    assert loaded_patch.layout == {"render:shape": [40, 80]}
+    assert r.undo.undo()
+    assert lib.current(LOADABLE) == "plain"
+    assert loaded_patch.layout == {} and not lib.is_dirty(LOADABLE)
+    # the show
+    pr.save("show-plain")
+    pr.layout["lfo.1"] = [0, 10]
+    pr.save("show-laid")
+    pr.load("show-plain")
+    settle(r)
+    assert pr.layout == {} and not pr.is_dirty()
+    r.meta_undo.clear()
+    pr.load("show-laid")
+    settle(r)
+    assert pr.layout == {"lfo.1": [0, 10]}
+    assert r.meta_undo.undo()                         # a show: the meta controller's
+    assert pr.name == "show-plain" and pr.layout == {} and not pr.is_dirty()
+
+
+def test_a_meta_nodes_position_saved_in_a_show_lands_where_it_was(shell_rig):  # noqa: F811
+    rig = shell_rig
+    view = graphview.build(rig.router.table, rig.reg, rig.router, None, None, None)
+    node = view.node(graphview.ANALYZER)
+    assert graphview.home(node) == graphview.META_SECTION
+    pre, show = graphview.split(view, {node.id: (123, 456)})
+    assert pre == {} and show == {node.id: [123, 456]}
+
+    project = rig.lib.install
+    project.layout.update(show)
+    path = project.save("words position")
+    doc = json.loads(path.read_text())
+    assert doc["layout"][node.id] == [123, 456]
+
+    project.layout.clear()
+    project.load("words position")
+    assert project.layout[node.id] == [123, 456]
+
+    # no key changed: the show's own keys as they were, and the section's word in none
+    assert doc["schema"] == INSTALL_SCHEMA and "tuning" in doc and "layout" in doc
+    assert not {graphview.META_SECTION, graphview.PATCH_SECTION} & set(doc)
+    assert graphview.META_SECTION not in set(doc["layout"])
+
+
+def test_saved_positions_are_read_in_the_scale_they_were_written_in():
+    """Saved positions are in canvas units behind SCALE: a display's zoom
+    must never get there by changing it."""
+    assert graphview.SCALE == 1.25
+
+
+@pytest.fixture()
+def canvas(tmp_path, monkeypatch):
+    """The panel the whole window at `WIDE` with GRAPH's canvas drawn, a recording driver over
+    it, and the screen box of every drawn node, read while the editor draws."""
+    from imgui_bundle import imgui_node_editor as ed
+
+    seen: dict[str, tuple[float, float, float, float]] = {}
+    real = ui_graph._moved
+
+    def moved(panel, st, view):
+        for n in view.nodes:
+            if ui_graph.drawn_node(st, n):
+                k = ed.NodeId(ui_graph._id(st, "n:" + n.id))
+                at, size = ed.canvas_to_screen(ed.get_node_position(k)), ed.get_node_size(k)
+                to = ed.canvas_to_screen(imgui.ImVec2(*(
+                    ed.get_node_position(k).x + size.x, ed.get_node_position(k).y + size.y)))
+                seen[n.id] = (at.x, at.y, to.x, to.y)
+        return real(panel, st, view)
+    monkeypatch.setattr(ui_graph, "_moved", moved)
+    with build_rig(tmp_path) as r:
+        r.panel.desk = False
+        imgui.get_io().display_size = imgui.ImVec2(*WIDE)
+        frame(r.panel, "graph")
+        d = Driver(step=lambda: frame(r.panel))
+        d.record(monkeypatch.setattr)
+        d.run(d.wait(3))
+        yield r, d, seen
+
+
+def test_turbo_tidy_lays_out_by_flow_and_keeps_zoom_and_place(canvas):
+    r, d, seen = canvas
+    st, pre = _st(r), r.lib.loaded_patch
+    e = ui_graph.group_edit(r.panel)
+    for f in ("acid", "wobble"):
+        assert e.add_node("effect", f) is None
+    assert e.wire("scene", "acid.image") is None
+    assert e.wire("rout:acid", "rin:wobble/image") is None
+    d.run(d.wait(3))
+    view = st["view"]
+    ids = [n.id for n in view.nodes if ui_graph.drawn_node(st, n)]
+    assert len(ids) > 6
+    pre.layout.update({nid: [7 * k, 13 * k] for k, nid in enumerate(ids)})    # a muddle, saved
+    st["open"] = set(ids[:3])                                                # some expanded
+    d.run(d.wait(3))
+    zoom, pan, rect = st["zoom"], st["pan"], st["seen_rect"]
+
+    d.run(d.key(imgui.Key.t), d.wait(4))
+    assert st["open"] == set()                                        # every node collapsed
+    assert not [k for k in pre.layout if k in set(ids)]               # every position forgotten
+    assert st["said"].startswith("laid out") and "every one collapsed" in st["said"]
+    assert (st["zoom"], st["pan"], st["seen_rect"]) == (zoom, pan, rect)   # zoom and place stay
+
+    # left to right by signal flow: no cable runs back, and no picture cable is laid over a node
+    view = st["view"]
+    lay = graphview.layout(view, collapsed=lambda nid: True)
+    assert all(st["applied"][nid] == xy for nid, xy in lay.nodes.items() if nid in st["applied"])
+    cables = 0
+    for c in view.cables:
+        a, b = view.owner(c.src_port), view.owner(c.dst_port)
+        if a is None or b is None or a[0].id == b[0].id:
+            continue
+        src, dst = a[0], b[0]
+        if src.id not in lay.cols or dst.id not in lay.cols:
+            continue
+        cables += 1
+        assert lay.cols[src.id] < lay.cols[dst.id], (src.id, dst.id)
+        if c.kind != "render":
+            continue
+        (x0, y0), (x1, y1) = lay.nodes[src.id], lay.nodes[dst.id]
+        line = graphview.bezier((x0 + ui_graph.NODE_W, y0 + graphview.PIN_DY),
+                                (x1, y1 + graphview.PIN_DY))
+        for n in view.nodes:
+            if n.id in (src.id, dst.id) or n.id not in lay.nodes or n.idle:
+                continue
+            nx, ny = lay.nodes[n.id]
+            h = graphview.height(n, collapsed=True)
+            assert not any(nx <= px <= nx + ui_graph.NODE_W and ny <= py <= ny + h
+                           for px, py in line), (src.id, dst.id, n.id)
+    assert cables > 50
+    boxes = [(nid, *xy, graphview.height(view.node(nid), collapsed=True))
+             for nid, xy in lay.nodes.items() if view.node(nid) is not None
+             and not view.node(nid).idle]
+    assert apart(boxes)
+
+    # 0 frames every node, never closer than the start zoom
+    d.run(d.key(imgui.Key._0), d.wait(8))
+    assert "fit" not in st
+    x0, y0, x1, y1 = st["seen_rect"][0][0], st["seen_rect"][0][1], *st["seen_rect"][1]
+    shown = [b for nid, b in seen.items() if nid in set(ids)]
+    assert shown and all(x0 - 1 <= b[0] and b[2] <= x1 + 1 and y0 - 1 <= b[1] and b[3] <= y1 + 1
+                         for b in shown)
+    assert st["zoom"] >= 1.0 / r.panel.graph_start_zoom - 1e-6
+
+
+def test_graphs_keys_fire_only_bare_and_stand_down_for_a_table_row(canvas, monkeypatch):
+    r, d, _ = canvas
+    calls: list[str] = []
+    monkeypatch.setattr(ui_graph, "tidy", lambda p, s, v: (calls.append("tidy"), "x")[1])
+    monkeypatch.setattr(ui_graph, "ask_fit", lambda s, instant=False: calls.append("fit"))
+
+    def press(*mods):
+        """T then 0, each tapped with `mods` held: what fired."""
+        calls.clear()
+        d.run(d.key(imgui.Key.t, *mods), d.wait(2))
+        d.run(d.key(imgui.Key._0, *mods), d.wait(2))
+        return list(calls)
+
+    assert press() == ["tidy", "fit"]                                 # bare: both fire
+    for mod in (imgui.Key.mod_shift, imgui.Key.mod_ctrl, imgui.Key.mod_alt,
+                imgui.Key.mod_super):
+        assert press(mod) == [], mod
+
+    io = imgui.get_io()
+
+    class Typing:
+        """The io of a text field being typed in."""
+
+        want_text_input = True
+
+        def __getattr__(self, name):
+            return getattr(io, name)
+
+    for name, stand_in in (("is_any_item_active", lambda *a: True),   # a control held
+                           ("is_popup_open", lambda *a: True),        # a popup open
+                           ("get_io", lambda: Typing())):             # typing
+        with monkeypatch.context() as m:
+            m.setattr(imgui, name, stand_in)
+            assert press() == [], name
+    assert press() == ["tidy", "fit"]
+
+    for key, name in ((imgui.Key.t, "T"), (imgui.Key._0, "0")):       # a row learned onto the key
+        r.router.table.add(Binding(source=f"key:{name}", target="view.points", op="toggle"))
+        calls.clear()
+        d.run(d.key(key), d.wait(2))
+        assert calls == [], name
+    assert press() == []
+
+    # Delete or Backspace takes the selection only with the canvas focused
+    e = ui_graph.group_edit(r.panel)
+    assert e.add_node("effect", "acid") is None
+    d.run(d.wait(3))
+    r.panel.select_graph_node("render:acid")
+    d.run(d.wait(3))
+    took: list[object] = []
+    monkeypatch.setattr(ui_graph.ed, "delete_node", lambda k: took.append(k))
+    focus = [False]
+    monkeypatch.setattr(imgui, "is_window_focused", lambda *a: focus[0])
+    for key in (imgui.Key.delete, imgui.Key.backspace):
+        for focus[0], want in ((False, 0), (True, 1)):
+            took.clear()
+            d.run(d.key(key), d.wait(2))
+            assert len(took) == want, (key, focus[0])
+
+
+def _tap_a(d):
+    """A as a keyboard really sends it: the key event and its character in
+    the one frame."""
+    imgui.get_io().add_input_character(ord("a"))
+    yield from d.key(imgui.Key.a)
+
+
+def test_a_opens_the_add_menu_where_the_pointer_is(canvas, monkeypatch):
+    r, d, _seen = canvas
+    st = ui_graph._state(r.panel)
+    (ox, oy), (w, h) = r.panel.canvas_px[0], r.panel.canvas_px[1]
+    on = (ox + w * 0.3, oy + h * 0.25)              # canvas, clear of the side pane
+
+    d.run(d.move(on, 3), _tap_a(d), d.wait(2))
+    assert st["menu"] == ("picker", "")             # the background right-click's menu
+    assert st["menu_screen"] == pytest.approx(on, abs=1.0)
+    # the key that opened it is not typed into its search field
+    from hyperspace import ui_kit
+    from hyperspace.dkit import menu as M
+    if ui_kit.ready():
+        assert M.query(r.panel.__dict__[ui_kit.STATE]["ui"], ui_graph.MENU) == ""
+
+    def closed_then_tap(where):
+        """The menu shut, the pointer at `where`, A tapped: what opened."""
+        st["menu"] = None
+        d.run(d.key(imgui.Key.escape), d.wait(3))
+        d.run(d.move(where, 3), _tap_a(d), d.wait(2))
+        return st["menu"]
+
+    assert closed_then_tap(on) == ("picker", "")
+    # over the side pane the key is not the canvas's: the menu opens at the
+    # pointer, and the pointer is not on the canvas
+    (px, py), (pw, ph) = st["details_rect"]
+    assert closed_then_tap((px + pw * 0.5, py + ph * 0.5)) is None
+    # nor past the canvas's own rect
+    assert closed_then_tap((ox + w + 20.0, oy + 10.0)) is None
+
+    st["menu"] = None
+    for mod in (imgui.Key.mod_shift, imgui.Key.mod_ctrl, imgui.Key.mod_alt,
+                imgui.Key.mod_super):
+        d.run(d.move(on, 3), d.key(imgui.Key.a, mod), d.wait(2))
+        assert st["menu"] is None, mod
+
+    # a row the owner learns onto A is the owner's: the canvas stands down
+    r.router.table.add(Binding(source=f"key:{ui_graph.ADD_KEY}", target="view.points",
+                               op="toggle"))
+    d.run(d.move(on, 3), _tap_a(d), d.wait(2))
+    assert st["menu"] is None

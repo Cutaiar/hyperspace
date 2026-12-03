@@ -1,8 +1,8 @@
-"""The six-band `Chain` exactly as it was before plan 07 WP4a (frozen in commit 590243b, the WP4a merge).
+"""The six-band `Chain` as it was before the analyzer's configurable layouts.
 
 Frozen here as the parity reference: the analyzer with the "Legacy 6"
 layout must reproduce this frame for frame, bit for bit
-(test_analyzer.py::test_legacy_layout_is_bit_exact). Do not edit — if the
+(tests/audio/test_reference_parity.py::test_the_legacy_layout_moves_bit_for_bit_like_the_reference_chain). Do not edit — if the
 chain math changes on purpose, change it in analyzer.py and re-freeze.
 """
 

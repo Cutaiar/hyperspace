@@ -5,7 +5,7 @@ they share. Added 2026-11-13. Each is one file in
 `hyperspace/shaders/fx/` with nothing in Python, like every effect
 (`fx.py`'s docstring has the file format).
 
-- Tests: `tests/test_fx_distort.py`, `tests/test_distort_presets.py`.
+- Tests: `tests/render/test_effect_pass.py`, `tests/library/test_schemas_and_ladder.py`.
 - Demo video: `tools/distort_demo.py` (see "Showing an effect" below).
 
 ## The model
@@ -33,7 +33,7 @@ Rules every one of them keeps, each held by a test:
 - **A flat frame stays flat.** They only move pixels; none adds light.
 - **Rates are clocks.** Rate and Drift are `@clock` lines, never
   `time × knob`, so a knob step never jumps the field
-  (`tests/test_shader_time_lint.py`).
+  (`tests/render/test_effect_clocks_and_tapers.py`).
 
 ## Shake (`shake.glsl`)
 
@@ -116,7 +116,7 @@ setting: not saved, not an undo step. The card's grid follows a Test card
 effect's knobs when the graph holds one, else the file's defaults. What it
 does not show: the effect's `aux` input, or anything fed back round a loop.
 A node that reaches no output is never built, so its thumbnail is made beside the graph (plan 65): its input, else the card, through the effect.
-(`render.card_through`, `ui_graph.toggle_card`, `tests/test_thumb_card.py`.)
+(`render.card_through`, `ui_graph.toggle_card`, `tests/render/test_graph_pictures.py`.)
 
 ## Adding another distortion
 
@@ -126,13 +126,12 @@ a `@clock` for anything that moves. Build the field from `_lib.glsl`'s field
 pieces (plan 67): `from_point` for a Centre X / Y, `measure_line`,
 `measure_rings`, `measure_spokes` or `measure_cells` for what is counted,
 `quantise` for Steps — never a copy of your own
-(`tests/test_field_lib.py` checks). Then:
+(`tests/render/test_effect_files.py` checks). Then:
 
-1. Add its `fx.<name>.amount` to `AMOUNTS` in `tests/test_retaper.py`.
-2. Add it to `NAMES` in `tests/test_fx_distort.py`: the Amount 0 and
+1. Add it to `NAMES` in `tests/render/test_effect_pass.py`: the Amount 0 and
    flat-frame tests then run over every choice it declares.
-3. Add one test that says where its push goes, on a white line.
-4. Add segments to `tools/distort_demo.py` and a patch or two.
+2. Add one test that says where its push goes, on a white line.
+3. Add segments to `tools/distort_demo.py` and a patch or two.
 
 ## Showing an effect
 

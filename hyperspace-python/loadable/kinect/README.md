@@ -17,8 +17,9 @@ It needs a device with the role `room` in the library's `devices.json`:
 the colour camera. Stand 1–3 m away, with nothing close in front of the
 sensor: an object filling its view at a few centimetres gave no reading over
 most of the picture, and on 2026-11-24 the whole depth went blank for 3–6 s
-in every 14 (in libfreenect's own library too). The cloud node is the meta
-controller's, drawn in every scene, so it has no wire in this file.
+in every 14 (in libfreenect's own library too). The cloud node is the patch's
+own (plan 93): `{"kind": "cloud", "device": "room"}`, wired into the scene. A
+device listed under another role is picked on the node's menu (device ▸).
 
 | Switch | Look | What it uses |
 | --- | --- | --- |
@@ -31,3 +32,20 @@ controller's, drawn in every scene, so it has no wire in this file.
 Channel B's slot 2 (`media.b.slot`) puts the colour camera on the faces.
 Bass fattens the points, a mid band bends harder, a high band turns the hue
 faster, and two bands spin W. `cloud.scale` is how big you are.
+
+## The body fit
+
+`kinect-body` is the quick test of the body fitted to the cloud (`skeleton.py`)
+and the body mask: the cloud node on `room`, a `bodymask` on it cutting the
+scene. Stand 1.5–3 m away.
+
+| Switch | Look |
+| --- | --- |
+| 1 | Your cloud cut to the body mask: the polygon your hands and shoulders make |
+| 2 | The whole cloud, the room with it |
+| 3 | The raw depth |
+
+The mask's `quad` is hands and shoulders, which works with the feet out of
+view (the sensor at chest height sees them only from about 3 m); hands and feet
+needs them in view. Select the Kinect's device node on GRAPH and tick *fit a
+body* to see the skeleton, its state and each term's share in the pane.

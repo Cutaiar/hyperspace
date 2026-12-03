@@ -1,0 +1,222 @@
+"""Rigs and helpers the panel batch's tests share: the effect strip driven by the mouse, the FACES
+page, the CAMERA section, the VIEW page, a route's rows, and the Shift-drag measurements."""
+
+from __future__ import annotations
+
+from contextlib import contextmanager
+from types import SimpleNamespace
+
+from imgui_bundle import imgui
+from support.fx import PageRig
+from support.ui_shell import build_rig, frame, page_frame
+from ui_driver import Driver
+
+from hyperspace import fx, ui, ui_camera, ui_graph, ui_patterns, ui_routing
+from hyperspace.app import CONTROL_SIZE
+from hyperspace.field import NAMES
+from hyperspace.fx import FxState
+from hyperspace.routing import Binding, Bindings, Router
+from hyperspace.ui import PAGE_KEYS
+
+# ---- the effect strip ----
+
+
+@contextmanager
+def strip(tmp_path, monkeypatch, sel: str, fx_dir=None):
+    """The real panel over a live FxState (the shipped effects, or `fx_dir`'s), effect `sel`'s
+    strip open in the fx section, a Driver recording every control."""
+    st = FxState() if fx_dir is None else FxState(fx_dir)
+    stand_in = SimpleNamespace(fx=SimpleNamespace(state=st, error=lambda n: ""))
+    with build_rig(tmp_path, renderer=stand_in) as r:
+        r.panel.desk = False
+        st.set_instances({})                # every file, once: the effect's params declared
+        fx.declare(r.reg, st)
+        imgui.get_io().display_size = imgui.ImVec2(1600, 2400)
+        r.panel.fx_selected = sel
+        d = Driver(step=lambda: frame(r.panel, "fx"))
+        d.record(monkeypatch.setattr)
+        d.run(d.wait(3))
+        yield r, d, st
+
+
+# ---- the FACES page ----
+
+
+class FacesRig(PageRig):
+    """PageRig with the FACES page in its frame, at the page's own width (the control window less
+    the rail), and the mode chips' and the links' rects recorded too."""
+
+    def __init__(self, tmp_path, monkeypatch, r=None):
+        super().__init__(tmp_path, monkeypatch, r)
+        real = imgui.invisible_button
+
+        def rec(label, *a, **k):
+            out = real(label, *a, **k)
+            lo, hi = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+            self.rects[label.split("##", 1)[-1]] = (lo.x, lo.y, hi.x, hi.y)
+            return out
+        monkeypatch.setattr(imgui, "invisible_button", rec)
+        self.tips: list[str] = []
+        real_tip = ui.tooltip
+        monkeypatch.setattr(ui, "tooltip", lambda t: (self.tips.append(t), real_tip(t))[1])
+
+    def frame(self) -> None:
+        self.rects.clear()
+        self.texts.clear()
+        self.wrapped.clear()
+        imgui.new_frame()
+        imgui.set_next_window_pos(imgui.ImVec2(0, 0))
+        imgui.set_next_window_size(imgui.ImVec2(ui.PANEL_W, self.size[1]))
+        imgui.begin("page", None, imgui.WindowFlags_.no_title_bar | imgui.WindowFlags_.no_move)
+        ui_patterns.page(self.panel, 1 / 60)
+        imgui.end()
+        imgui.end_frame()
+
+
+@contextmanager
+def faces_page(tmp_path, monkeypatch):
+    rig = FacesRig(tmp_path, monkeypatch)
+    rig.panel.router = Router(rig.reg, Bindings([]))
+    rig.reg["view.faces"].set(True)
+    try:
+        yield rig
+    finally:
+        rig.close()
+
+
+# ---- the CAMERA section ----
+
+WIDE = (1600, 900)      # the pane beside the canvas
+SLIDERS = ui_camera.ORBIT + ui_camera.EYE
+
+
+@contextmanager
+def camera(tmp_path, monkeypatch):
+    """The panel on the CAMERA section in GRAPH's pane, driven by mouse and keys."""
+    with build_rig(tmp_path) as r:
+        r.panel.desk = False
+        imgui.get_io().display_size = imgui.ImVec2(*WIDE)
+        d = Driver(step=lambda: frame(r.panel))
+        d.record(monkeypatch.setattr)
+        d.run(d.wait(2))
+        ui_graph._state(r.panel)["side_w"] = ui_graph.SIDE_W
+        r.reg["ui.page"].set(PAGE_KEYS.index("camera"))
+        d.run(d.wait(4))
+        yield r, d
+
+
+# ---- the VIEW page and a route's rows, for the Shift drag ----
+
+DX = 120.0     # px the mouse travels in each drag
+
+
+@contextmanager
+def view_page(tmp_path, monkeypatch):
+    """The VIEW page's body at the control size, 12 fcc instances so the depth slider shows."""
+    with build_rig(tmp_path) as r:
+        imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
+        r.view.instances, r.view.inst_layout = 12, NAMES.index("fcc")
+        d = Driver(step=lambda: page_frame(r.panel, "view"))
+        d.record(monkeypatch.setattr)
+        d.run(d.wait(2))
+        yield r, d
+
+
+def shift(down: bool):
+    imgui.get_io().add_key_event(imgui.Key.mod_shift, down)
+    yield
+
+
+def drag(d: Driver, pid: str, dx: float, *, held: bool = False, frames: int = 8):
+    """Press at the control's centre, move `dx` px along it over `frames`, release, with Shift
+    held throughout when `held`."""
+    x, y = d.centre(pid)
+    if held:
+        yield from shift(True)
+    yield from d.move((x, y))
+    yield from d.press(True)
+    yield from d.move((x + dx, y), frames)
+    yield from d.press(False)
+    if held:
+        yield from shift(False)
+    yield from d.park()
+
+
+def plain_and_fine(d, pid: str, read, reset) -> tuple[float, float]:
+    """The value's change under a plain drag and under a Shift drag of the same `DX`, each from
+    the press (a plain press jumps to the mouse)."""
+    reset()
+    d.run(d.wait(1))
+    x, y = d.centre(pid)
+    d.run(d.move((x, y)), d.press(True))
+    at_press = read()                       # a plain press lands where the mouse is
+    d.run(d.move((x + DX, y), 8), d.press(False), d.park())
+    plain = read() - at_press
+    reset()
+    d.run(d.wait(1))
+    before = read()
+    d.run(drag(d, pid, DX, held=True))
+    return plain, read() - before
+
+
+def rows_frame(r, rows):
+    """One frame of a route's rows, as GRAPH's side pane draws them, wide."""
+    imgui.new_frame()
+    r.panel._fine_frame()
+    imgui.set_next_window_pos(imgui.ImVec2(10, 10))
+    imgui.set_next_window_size(imgui.ImVec2(900, 300))
+    imgui.begin("rows")
+    ui_graph.route_rows(r.panel, rows)
+    imgui.end()
+    imgui.end_frame()
+
+
+@contextmanager
+def route_page(tmp_path, monkeypatch):
+    """A rig with one lane push on view.bright (rest 0.4) and its rows drawn."""
+    with build_rig(tmp_path) as r:
+        imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
+        b = r.router.table.add(Binding("lane:1", "view.bright", "push", 0.2, rest=0.4))
+        d = Driver(step=lambda: rows_frame(r, [b]))
+        d.record(monkeypatch.setattr)
+        d.run(d.wait(2))
+        yield r, d, b
+
+
+def fine_and_plain(d, key, read, reset, dx=DX):
+    """How far a Shift drag and a plain drag of `dx` move a raw slider, each read from the press
+    (a plain press lands where the mouse is)."""
+    reset()
+    d.run(d.reveal(key))
+    x, y = d.centre(key)
+    d.run(d.move((x, y)), d.press(True))
+    at_press = read()
+    d.run(d.move((x + dx, y), 8), d.press(False), d.park())
+    plain = read() - at_press
+    reset()
+    d.run(d.wait(1))
+    before = read()
+    d.run(drag(d, key, dx, held=True))
+    return read() - before, plain
+
+
+# ---- a modulated param ----
+
+
+def hold(reg, offsets: dict):
+    """One frame of a source riding those params, as the router would."""
+    for pid, u in offsets.items():
+        reg[pid].modulate(u)
+    reg.apply()
+
+
+def rows(panel) -> None:
+    """One frame of the route rows as GRAPH's side pane draws them, the panel's ghost count
+    started afresh as `Panel.draw` does."""
+    panel.ghosts = 0
+    imgui.new_frame()
+    imgui.begin("rows")
+    ui_graph.route_rows(panel, ui_routing.router_of(panel).table.routes())
+    imgui.end()
+    imgui.end_frame()
+

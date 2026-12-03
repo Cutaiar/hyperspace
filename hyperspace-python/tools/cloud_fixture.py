@@ -1,10 +1,10 @@
-"""Write the recorded point-cloud fixture (plan 27 B4) the `cloud` device and
+"""Write the recorded point-cloud fixture the `cloud` device and
 its tests play: a torus knot turning about its vertical axis, 16 frames at
 12 fps, the point count different on every frame (so the file's ragged
 offsets are exercised), coloured by height. Deterministic — no random
 numbers, no clock — so the arrays come out the same on every run and every
 machine (the .npz's zip timestamps differ; the arrays do not:
-tests/test_clouds.py compares them).
+tests/devices/test_point_clouds.py compares them).
 
     uv run python tools/cloud_fixture.py                # → tests/fixtures/clouds/knot.npz
     uv run python tools/cloud_fixture.py some/other.npz

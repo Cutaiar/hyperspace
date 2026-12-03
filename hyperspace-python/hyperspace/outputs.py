@@ -1,29 +1,29 @@
-"""The render outputs, as the renderer sees them (plan 21 WP1).
+"""The render outputs, as the renderer sees them.
 
 One frame is drawn per loop; each output — a window on its own screen,
 or an offscreen target standing in for one — shows what the loadable patch's
-graph wires into it (plan 35: its own wires; plan 36 T1, else All
+graph wires into it (its own wires, else All
 outputs' by the meta controller's bus cable into that port, `graph.window_ports`) through
 its window's two mutes, the picture and the hands, with its mirror and
 its own dim. A mute is the window's, never the loadable patch's structure: off,
 the window ignores the picture (or the hands and the guide) wired into
 it and shows its ground, the hands over — it builds nothing, so it never
-rebuilds the graph (row 374). "Hands through the effects" is wiring in
-the loadable patch, not a switch (plan 35 O). This module is the pure half of
+rebuilds the graph. "Hands through the effects" is wiring in
+the loadable patch, not a switch. This module is the pure half of
 that: what a window's mutes are (`Switches`), where the frame sits in an
 output of another shape (`fit`), and the one-frame record the renderer
 fills in for an output (`View`, with `Handoff` for an output in another
 window's context). `Renderer.draw_outputs` (render.py) does the
-drawing. WP3 adds the meta controller's side: `Slot`, one listed output for the run
+drawing. It also holds the meta controller's side: `Slot`, one listed output for the run
 (app.py fills it from `[[output.screens]]`), and `Presenter`, which shows
-a `Handoff` in another window's context. Plan 32 T9 adds `Offscreen`, a
+a `Handoff` in another window's context. `Offscreen` is a
 texture-backed target on the renderer's context: a publish-only output
 (`window = false`) is drawn into one, and a published output with a
 window has one as its `tap`, the copy its publishers are handed.
 
 Render stack (ARCHITECTURE §3): it only reads. This module imports
 moderngl and glsl at most — never app, ui or params — and the
-`output.N.*` params (WP4) write `Switches`, which the renderer reads.
+`output.N.*` params write `Switches`, which the renderer reads.
 """
 
 from __future__ import annotations
@@ -36,11 +36,11 @@ from typing import Any
 
 import moderngl
 
+from . import surfaces
 from .glsl import QUAD_VS
 
 MAX_OUTPUTS = 4
-# the scene's MSAA sample count (SC3a). It was read off output 1's window, which
-# only ever supplied the number: the multisampling is the renderer's own
+# the scene's MSAA sample count: the multisampling is the renderer's own
 # framebuffers' (`render.SceneTarget`), and an `Offscreen` says 0 if asked
 FRAME_SAMPLES = 4
 
@@ -48,16 +48,16 @@ FRAME_SAMPLES = 4
 @dataclass
 class Switches:
     """One window's mutes and its own look — what the output.N.* params
-    write (WP4). Plan 35 O (row 374): `scene` is the picture mute (off: the
+    write. `scene` is the picture mute (off: the
     window ignores the picture wired into it), `hands` the hands mute (off:
     it ignores the hands and the guide); read by its `Output` each frame,
-    never a rebuild. The through switch is gone: "hands through the
-    effects" is the loadable patch's wiring."""
+    never a rebuild. "Hands through the
+    effects" is the loadable patch's wiring, not a switch."""
 
     scene: bool = True         # the picture (its label "picture"; the id is kept)
     hands: bool = True
     dim: float = 1.0           # this output's own dim, times the master's
-    # plan 23 WP1: this output's picture mirrored as its last step, inside
+    # this output's picture mirrored as its last step, inside
     # the fit rect — the frame, the hands laid after and the readout alike,
     # so a Pepper's Ghost glass's own mirror is undone (the dim covers the
     # whole rect and needs none). Off, the output is bit-identical
@@ -81,7 +81,7 @@ def capped(size: tuple[int, int], cap: tuple[int, int] | None) -> tuple[int, int
 
 def fit(src: tuple[int, int], dst: tuple[int, int]) -> tuple[int, int, int, int]:
     """The rect (x, y, w, h) in `dst` that shows `src` whole, centred, its
-    aspect kept (fork F5: letterbox). Equal sizes give (0, 0, w, h); a
+    aspect kept (letterbox). Equal sizes give (0, 0, w, h); a
     zero-sized side gives the whole of `dst`."""
     sw, sh = int(src[0]), int(src[1])
     dw, dh = int(dst[0]), int(dst[1])
@@ -96,9 +96,9 @@ def fit(src: tuple[int, int], dst: tuple[int, int]) -> tuple[int, int, int, int]
 @dataclass
 class Handoff:
     """What `Renderer.draw_outputs` leaves for an output it cannot draw
-    itself — one in another window's context (`View.presenter`, WP3). Every
+    itself — one in another window's context (`View.presenter`). Every
     texture belongs to the renderer's context (a share group shares
-    textures, not framebuffers or vertex arrays); WP3's presenter wraps
+    textures, not framebuffers or vertex arrays); the presenter wraps
     each GL name with `ctx.external_texture` and, in its own context, in
     this order:
 
@@ -109,24 +109,31 @@ class Handoff:
     3. lays `hands` (the hands' layer, premultiplied, frame-sized) over the
        same `rect` at `alpha`: colour ONE / ONE_MINUS_SRC_ALPHA, and alpha
        ZERO / ONE on an opaque ground (`bg_alpha` 1) — `Ghost.composite`'s
-       blend; with `blend` "add" (plan 26 A3) colour ONE / ONE instead, and
+       blend; with `blend` "add" colour ONE / ONE instead, and
        alpha ONE / ONE_MINUS_SRC_ALPHA on a see-through ground. None: no
        hands after the effects on this output;
     4. lays `readout` (the guide and the tethers' labels when they are a
-       layer of their own, WP2 — on every output that shows the hands,
+       layer of their own — on every output that shows the hands,
        over or through) into `rect` the same way. None: nothing;
-    4½. plan 44 D4: mixes `mix`, the other deck's finished picture for this
+    4½. mixes `mix`, the other deck's finished picture for this
        output (premultiplied, the whole framebuffer), in at `mix_k`
        (`Renderer.mix_pass`'s blend). None: no fade on;
     5. multiplies the whole framebuffer by `factor` when it is under 1
        (`Renderer.dim_pass`'s blend: colour only on an opaque ground,
-       colour and alpha otherwise).
+       colour and alpha otherwise);
+    6. with a `surface` that changes something (or the `testcard`, or `marks`): steps 1–5
+       (or the test card) go into a texture of the window's size instead, and the window
+       is cleared to the ground and shows that texture through the surface's slices — a
+       slice's `src` is a fraction of what steps 1–5 made, top-left origin — in list
+       order, each over the last, its `dst` edge feathered; a slice off or refused is
+       skipped (`surfaces.drawn`) — then its masks, then the `marks`. Outside every
+       slice, and where a mask lets no light through, is the ground.
 
     The textures are valid until the next `draw_outputs`; the renderer's
     context must be flushed (`glFlush`) before the presenter's samples
-    them (plan §1: otherwise it sees last frame's).
+    them (otherwise it sees last frame's).
 
-    Plan 30 D1: `frame` or `hands` may be a half-float texture of the
+    `frame` or `hands` may be a half-float texture of the
     effects' pool rather than RGBA8 — an output's frame through an effect
     placed into it, the hands' layer through one placed after the hands.
     The presenter wraps every name as "f1" (`Presenter._ext`); that
@@ -141,16 +148,28 @@ class Handoff:
     alpha: float = 1.0
     factor: float = 1.0
     bg_alpha: float = 1.0
-    flip: tuple[bool, bool] = (False, False)   # plan 23 WP1: steps 2–4 mirrored in `rect`
-    blend: str = "over"                        # plan 26 A3: step 3's blend, "over", "add" or "screen" (plan 87)
-    mix: moderngl.Texture | None = None        # plan 44 D4: step 4½
+    flip: tuple[bool, bool] = (False, False)   # steps 2–4 mirrored in `rect`
+    blend: str = "over"                        # step 3's blend, "over", "add" or "screen"
+    mix: moderngl.Texture | None = None        # step 4½
     mix_k: float = 0.0
-    # SC2: `mix` is mirrored as it was drawn; a further display of this output with
+    # `mix` is mirrored as it was drawn; a further display of this output with
     # other flips (`Also`) says how far off that is
     mix_flip: tuple[bool, bool] = (False, False)
-    # SC2: `mix` is that display's shape, and this window may have another: the viewport
+    # `mix` is that display's shape, and this window may have another: the viewport
     # that lays the picture in it over this one's `rect`. None: the whole framebuffer
     mix_viewport: tuple[int, int, int, int] | None = None
+    # step 6, the display's surface (`surfaces.Surface`): what steps 1–5 made, drawn
+    # through its slices and masks. None, or one that changes nothing: steps 1–5 as ever
+    surface: surfaces.Surface | None = None
+    # the test card (`TESTCARD_FS`) in place of steps 1–5, through the surface
+    testcard: bool = False
+    # a warp's grid on the test card in place of its tenths, inside that slice's part of the
+    # picture: `surfaces.card_grid`'s (cols, rows, then the picture → the slice's unit
+    # square as a GLSL mat3); () for the tenths alone
+    card_grid: tuple[float, ...] = ()
+    # handles drawn over everything: (x, y, kind), x and y window fractions from the
+    # top-left, kind one of `MARK_CORNER`, `MARK_POINT`, `MARK_SELECTED`
+    marks: tuple[tuple[float, float, int], ...] = ()
 
     @staticmethod
     def name(tex: moderngl.Texture | None) -> int | None:
@@ -161,8 +180,8 @@ class Handoff:
 @dataclass
 class View:
     """One output, for one frame. `target` is a framebuffer on the
-    renderer's context (the first output's `Offscreen`, SC3a); `presenter`
-    an output in another window's context (WP3),
+    renderer's context (the first output's `Offscreen`); `presenter`
+    an output in another window's context,
     which `draw_outputs` leaves a `handoff` for. `viewport` is the rect of
     `target` (or of the presenter's framebuffer) to draw (None: (0, 0) and
     `size`).
@@ -171,31 +190,31 @@ class View:
     shows no pipeline, and whether its composites and dim keep alpha. The
     frame itself — the scene's clear, the effect chain — is drawn on
     `Renderer.bg_alpha`, once for every output: overlay is the first
-    output's only (plan 21 §4), so an output's ground can make the frame
+    output's only, so an output's ground can make the frame
     opaque on it (alpha forced to 1) but never see-through."""
 
     switches: Switches
     size: tuple[int, int]                       # its framebuffer, px
     target: moderngl.Framebuffer | None = None  # on the renderer's context
-    presenter: Any = None                       # WP3: another window's context
+    presenter: Any = None                       # another window's context
     bg_alpha: float = 1.0                       # this output's ground
     error: str = ""                             # set by draw_outputs, never raised
     viewport: tuple[int, int, int, int] | None = None
     handoff: Handoff | None = None              # set by draw_outputs for a presenter
     exc: BaseException | None = field(default=None, repr=False)   # what set `error`
-    # plan 32 T9: this output's publishers (media/publish.py), each handed
+    # this output's publishers (media/publish.py), each handed
     # its picture once the frame is drawn — `target`'s own texture when it
     # is an `Offscreen`'s, else a copy in `tap` (an `Offscreen`): a
     # window's framebuffer resolved into it, a presenter's hand-off
     # presented into it on the renderer's context
     publish: list = field(default_factory=list)
     tap: Any = None
-    # plan 44 D4: the other deck's picture for this output, a texture of the
+    # the other deck's picture for this output, a texture of the
     # renderer's context at this view's size, mixed in at `mix_k` before the
     # dim (`Renderer.mix_pass`); None, no fade: the frame as ever
     mix: Any = None
     mix_k: float = 0.0
-    # plan 44 D4: the scene's sample count when `views[0]`'s target does not
+    # the scene's sample count when `views[0]`'s target does not
     # say it — a deck drawn offscreen for a window, so its picture is the
     # one that window would have drawn. None: the target's own
     samples: int | None = None
@@ -207,11 +226,11 @@ class View:
         return 0, 0, int(self.size[0]), int(self.size[1])
 
 
-# ---------------------------------------------------------------- WP3: the list
+# ---------------------------------------------------------------- the list
 
 @dataclass
 class Also:
-    """A further display of one output (SC2, plan 58): a window of its own with a
+    """A further display of one output: a window of its own with a
     `Presenter` of its own, and flips of its own. The frame is offscreen, so a further
     window is one more present of the output's picture, and its flips are a `Handoff`'s:
     nothing is drawn again. `display` is the label of its row (`displays.py`), `monitor` and
@@ -236,20 +255,20 @@ class Slot:
     `[output]` window when there is no list), for the whole run: its place
     `n` (1-based — `output.2.*` is always the second entry, opened or
     not), its name, its switches (the config's launch values; the
-    output.N.* params write them, WP4), and its window — or, for a later
+    output.N.* params write them), and its window — or, for a later
     output whose screen is not connected, `missing`, the reason it was not
-    opened (fork F9). `output` is its `overlay.Output`, `presenter` its
-    `Presenter` (every opened output, SC3a), `error` the last present that
+    opened. `output` is its `overlay.Output`, `presenter` its
+    `Presenter` (every opened output), `error` the last present that
     raised ("" once one succeeds), `size` its framebuffer at the last frame.
     The app fills it; the renderer never sees it, only the `View` built
     from it each frame.
 
-    Plan 32 T9: `syphon` / `ndi` are the names it is published under ("" =
+    `syphon` / `ndi` are the names it is published under ("" =
     not), `publishers` the publishers made for them, `window` false for a
     publish-only output — no window ever, drawn into `offscreen`; a
     published output with a window copies its picture into `tap`.
 
-    SC2: `display` is the label of the row its window is on, and `also` the further
+    `display` is the label of the row its window is on, and `also` the further
     displays that show this output. `win` and `switches` are its first display's: the
     flips the frame is drawn with, the size it's drawn at, and what the desk's
     `output.N.flip_x` writes."""
@@ -298,8 +317,8 @@ class Slot:
 
 class Offscreen:
     """An RGBA8 texture and its framebuffer on the renderer's context,
-    made at the size `fit` asks for and made again when that changes
-    (plan 32 T9): a publish-only output's target, a published window's
+    made at the size `fit` asks for and made again when that changes:
+    a publish-only output's target, a published window's
     tap. `tex` is what a publisher is handed."""
 
     def __init__(self, ctx: moderngl.Context):
@@ -349,12 +368,12 @@ class Offscreen:
 
 @dataclass
 class Root:
-    """What the picture rests on (SC3a, plan 58), which no display can take away:
+    """What the picture rests on, which no display can take away:
     `win`, the hidden window holding the renderer's context; `frame`, the
     `Offscreen` the first view draws into, whichever displays are live;
     `pacer`, a `pacing.Pacer`. `logical` and `size` are the frame's window
     points and framebuffer pixels: output 1's, or the last known while it has
-    no window or says nothing usable. `hold_size` (SC3b): output 1's display dropped
+    no window or says nothing usable. `hold_size`: output 1's display dropped
     a moment ago, and may well be back, so another display's size doesn't take over yet.
     The app fills it; the renderer never sees it."""
 
@@ -388,7 +407,7 @@ def preview_size(full: tuple[int, int], cap: tuple[int, int] | None = None) -> t
 
 
 class Preview:
-    """Output 1's picture for the control window (2026-10-26: the GRAPH
+    """Output 1's picture for the control window (the GRAPH
     page's backdrop): a publisher in shape — `_draw_render` adds it to
     output 1's view, with this tap when the window has none of its own, on
     a frame after the page `want`ed it — that keeps the texture it is
@@ -428,7 +447,7 @@ class Preview:
             self.tap.release()
 
 class Lease:
-    """A frame's hold on one of the tap's textures (2026-11-02): while any
+    """A frame's hold on one of the tap's textures: while any
     lease on a texture lives, no grab writes it and no resize frees it. A
     `MediaFrame` carries it (`lease`), so the hold lasts exactly as long as
     the frame — a channel's `held` at rate 0, the source's newest — and
@@ -484,7 +503,7 @@ class _TapSlot:
 
 
 class CanvasTap:
-    """The GRAPH canvas as a picture (2026-11-02, `media.panel`): a small
+    """The GRAPH canvas as a picture (`media.panel`): a small
     pool of RGBA8 textures on the control window's context, written by
     `replay.grab` at the end of a frame the canvas was wanted on. Each
     grab goes into a texture no frame holds (`Lease`): a frame a channel
@@ -631,16 +650,16 @@ def fit_size(size: tuple[float, float], scale: tuple[float, float],
     k = min(1.0, cap / max(w, h))
     return (max(round(w * k), 1), max(round(h * k), 1))
 
-# ---------------------------------------------------------------- plan 37 C1: the thumbnails
+# ---------------------------------------------------------------- the thumbnails
 
-# the long side of a node's thumbnail on GRAPH, in texels (P1)
+# the long side of a node's thumbnail on GRAPH, in texels
 THUMB_PX = 192
 # a thumbnail not wanted for this long is dropped (its texture freed)
 THUMB_DROP_S = 1.0
 # a node that made nothing this long shows black (dimmed before that)
 THUMB_BLACK_S = 1.0
-# a node's thumbnail is copied this many times a second at most (the owner's
-# rate), each on a beat of its own so a frame copies a share of them
+# a node's thumbnail is copied this many times a second at most,
+# each on a beat of its own so a frame copies a share of them
 # (`PreviewTextures.due`); never copied yet, it is copied at once
 THUMB_HZ = 25.0
 # a node that makes nothing is said to have stopped once its last copy is
@@ -648,13 +667,13 @@ THUMB_HZ = 25.0
 # that node's beat, not its own, so one try that finds nothing says nothing
 THUMB_LATE_S = 3.0 / THUMB_HZ
 THUMB_PHASE = (math.sqrt(5.0) - 1.0) / 2.0     # the step between two names' beats
-# the downsample pass (plan 37 C1): 4×4 bilinear taps over the footprint
+# the downsample pass: 4×4 bilinear taps over the footprint
 # of one thumbnail texel — each tap averages 2×2 source texels, so a
 # 1920-wide picture's ten texels a thumbnail texel are read eight across,
 # in one draw, with no mipmap built on (and no filter changed on) a
 # texture the frame owns. Written opaque: the picture over black, so a
 # see-through layer reads on the node as it would on a black window. A mask
-# (`u_mask`, SM3) is one channel, so its red is drawn as grey; one whose rows
+# (`u_mask`) is one channel, so its red is drawn as grey; one whose rows
 # are top first (`u_flip`: a segment's worker) is read upside down
 THUMB_FS = """
 #version 330
@@ -676,7 +695,7 @@ void main() {
 """
 
 
-# plan 37 C2 (D3): a thumbnail's dominant hue, for the GRAPH head's
+# a thumbnail's dominant hue, for the GRAPH head's
 # **pictures · tint cables** switch — read from the thumbnail (never the
 # full picture) at most once a second a node, at most one node a frame,
 # only while the page asks (`want_hues`): the thumbnail downsampled to
@@ -728,7 +747,7 @@ def thumb_size(src: tuple[int, int], px: int = THUMB_PX) -> tuple[int, int]:
 
 
 class PreviewTextures:
-    """The GRAPH page's thumbnails (plan 37 C1, P1): a small texture per
+    """The GRAPH page's thumbnails: a small texture per
     node name, its long side `THUMB_PX`, the picture's aspect — `Preview`'s
     pattern, one per node. The page `want`s, each frame it draws, the
     names it has on screen (each with how its picture is found:
@@ -778,7 +797,7 @@ class PreviewTextures:
         self.repainted = 0
         self.error = ""
         self._prog = self._vao = self._sampler = None
-        # plan 37 C2: each name's dominant hue (`dominant_hue`) and when it
+        # each name's dominant hue (`dominant_hue`) and when it
         # was read; when the page last asked for hues (`want_hues`)
         self.hues: dict[str, tuple[float, float]] = {}
         self.hue_at: dict[str, float] = {}
@@ -827,7 +846,7 @@ class PreviewTextures:
         return len(self.tex) if self.ctx is not None else len(self.sizes)
 
     def want_hues(self) -> None:
-        """The page tints its picture cables (plan 37 C2): keep reading the
+        """The page tints its picture cables: keep reading the
         thumbnails' hues — one a frame, each at most once a second — until
         it has not asked for `THUMB_DROP_S`."""
         self.hue_asked = self.clock()
@@ -890,7 +909,7 @@ class PreviewTextures:
         self._read_hue()
 
     def _read_hue(self) -> None:
-        """Plan 37 C2: the thumbnails' hues, read without waiting on the
+        """The thumbnails' hues, read without waiting on the
         GPU. First the hue started last frame is collected: its 16×16
         downsample, copied into a pixel buffer (`read_into`, asynchronous)
         a frame ago, is read from that buffer — long since filled — and
@@ -906,7 +925,7 @@ class PreviewTextures:
         if self.hue_asked is None or self.clock() - self.hue_asked >= THUMB_DROP_S:
             return
         now = self.clock()
-        # (a mask is grey, so it has no hue to read: SM3 adds no readback)
+        # (a mask is grey, so it has no hue to read: no readback is added)
         due = [(self.hue_at.get(n, -math.inf), n) for n in self.tex
                if n not in self.masks and now - self.hue_at.get(n, -math.inf) >= HUE_EVERY_S]
         if not due:
@@ -1064,7 +1083,7 @@ uniform int u_scaled;
 uniform ivec2 u_origin;      // the rect's origin (gl_FragCoord is window-relative)
 uniform float u_k;
 uniform int u_opaque;
-uniform ivec2 u_flip;        // plan 23 WP1: mirror x / y inside the rect (0 0: as drawn)
+uniform ivec2 u_flip;        // mirror x / y inside the rect (0 0: as drawn)
 out vec4 f_color;
 void main() {
     vec4 c;
@@ -1094,12 +1113,310 @@ out vec4 f_color;
 void main() { f_color = vec4(0.0, 0.0, 0.0, u_factor); }
 """
 
+# ---------------------------------------------------------------- step 6, the surface
+
+MARK_CORNER, MARK_POINT, MARK_SELECTED = 0, 1, 2
+MAX_MARKS = 128
+MARK_R = 9.0                    # a handle's ring, px of the window
+MARK_W = 2.0                    # its line
+
+# one mask into the mask texture, by the signed distance to its edges (even-odd inside,
+# so any winding fills), its edge `u_feather` px wide; drawn with MAX blending for a plain
+# mask (light passes inside any) and multiplied for an inverted one (cut away inside)
+SURFACE_MASK_FS = f"""
+#version 330
+uniform vec2 u_pts[{surfaces.MAX_POINTS}];
+uniform int u_n;
+uniform float u_feather;
+uniform int u_invert;
+out vec4 f_color;
+void main() {{
+    vec2 p = gl_FragCoord.xy;
+    float d = dot(p - u_pts[0], p - u_pts[0]);
+    float s = 1.0;
+    for (int i = 0; i < {surfaces.MAX_POINTS}; i++) {{
+        if (i >= u_n) break;
+        int j = i == 0 ? u_n - 1 : i - 1;
+        vec2 e = u_pts[j] - u_pts[i];
+        vec2 w = p - u_pts[i];
+        vec2 b = w - e * clamp(dot(w, e) / max(dot(e, e), 1e-6), 0.0, 1.0);
+        d = min(d, dot(b, b));
+        bvec3 c = bvec3(p.y >= u_pts[i].y, p.y < u_pts[j].y, e.x * w.y > e.y * w.x);
+        if (all(c) || all(not(c))) s = -s;
+    }}
+    float v = clamp(0.5 - s * sqrt(d) / max(u_feather, 1.0), 0.0, 1.0);
+    if (u_invert != 0) v = 1.0 - v;
+    f_color = vec4(v, v, v, 1.0);
+}}
+"""
+
+# the window through the slices: each a window → unit square map (`u_back`) and a unit
+# square → source map (`u_fwd`), on fractions from the top-left, drawn over the ground in
+# list order, a later slice on top; each one's cover ramps from 0 at its `dst` edge
+# (`u_dst`, window px, GL rows) to 1 `u_feather` px inside. Every slice is sampled whatever
+# the fragment, so the derivatives the mipmaps read stay defined; the mask texture is read
+# 1:1
+SURFACE_FS = f"""
+#version 330
+uniform sampler2D u_src;
+uniform sampler2D u_mask;
+uniform int u_masked;
+uniform int u_n;
+uniform mat3 u_back[{surfaces.MAX_SLICES}];
+uniform mat3 u_fwd[{surfaces.MAX_SLICES}];
+uniform vec2 u_dst[{4 * surfaces.MAX_SLICES}];
+uniform float u_feather[{surfaces.MAX_SLICES}];
+uniform vec2 u_size;
+uniform float u_ground;
+out vec4 f_color;
+void main() {{
+    vec2 w = vec2(gl_FragCoord.x / u_size.x, 1.0 - gl_FragCoord.y / u_size.y);
+    vec4 ground = vec4(0.0, 0.0, 0.0, u_ground);
+    vec4 c = ground;
+    for (int i = 0; i < {surfaces.MAX_SLICES}; i++) {{
+        if (i >= u_n) break;
+        vec3 st = u_back[i] * vec3(w, 1.0);
+        vec2 s = st.xy / st.z;
+        vec3 uv = u_fwd[i] * vec3(s, 1.0);
+        vec4 got = texture(u_src, vec2(uv.x / uv.z, 1.0 - uv.y / uv.z));
+        if (st.z > 0.0 && all(greaterThanEqual(s, vec2(0.0))) && all(lessThanEqual(s, vec2(1.0)))) {{
+            float a = 1.0;
+            if (u_feather[i] > 0.0) {{
+                float d = 1e9;
+                for (int k = 0; k < 4; k++) {{
+                    vec2 p0 = u_dst[4 * i + k];
+                    vec2 e = u_dst[4 * i + (k + 1) % 4] - p0;
+                    vec2 q = gl_FragCoord.xy - p0;
+                    d = min(d, length(q - e * clamp(dot(q, e) / max(dot(e, e), 1e-6), 0.0, 1.0)));
+                }}
+                a = clamp(d / u_feather[i], 0.0, 1.0);
+            }}
+            c = mix(c, got, a);
+        }}
+    }}
+    float m = u_masked != 0 ? texelFetch(u_mask, ivec2(gl_FragCoord.xy), 0).r : 1.0;
+    f_color = mix(ground, c, m);
+}}
+"""
+
+# A surface with a warped slice is drawn slice by slice, in list order, onto the ground:
+# each fragment's colour (index 0) is mixed over what is there by its coverage (index 1's
+# alpha, dual-source blending: `SRC1_ALPHA`), as `SURFACE_FS` mixes, then the masks mix the
+# ground back in where they let no light through.
+SRC1_ALPHA, ONE_MINUS_SRC1_ALPHA = 0x8589, 0x88FB          # GL_SRC1_ALPHA, GL_ONE_MINUS_SRC1_ALPHA
+
+# a warped slice's triangles (`surfaces.tessellate`): window px from the top-left, (u, v)
+# on the slice, and the pin's weight as w, so (u, v) is interpolated in its perspective
+MESH_VS = """
+#version 330
+in vec2 a_pos;
+in vec2 a_uv;
+in float a_w;
+uniform vec2 u_size;
+out vec2 v_uv;
+void main() {
+    v_uv = a_uv;
+    vec2 ndc = vec2(a_pos.x / u_size.x * 2.0 - 1.0, 1.0 - a_pos.y / u_size.y * 2.0);
+    gl_Position = vec4(ndc * a_w, 0.0, a_w);
+}
+"""
+
+# the picture at (u, v) through the slice's unit square → source map (`u_fwd`, as
+# `SURFACE_FS`'s), its edge `u_feather` window px wide: the distance to the slice's border
+# in (u, v) over how fast (u, v) changes per px here
+MESH_FS = """
+#version 330
+uniform sampler2D u_src;
+uniform mat3 u_fwd;
+uniform float u_feather;
+in vec2 v_uv;
+layout(location = 0, index = 0) out vec4 f_color;
+layout(location = 0, index = 1) out vec4 f_cover;
+void main() {
+    vec3 uv = u_fwd * vec3(v_uv, 1.0);
+    f_color = texture(u_src, vec2(uv.x / uv.z, 1.0 - uv.y / uv.z));
+    float k = 1.0;
+    if (u_feather > 0.0) {
+        vec2 rate = max(vec2(length(vec2(dFdx(v_uv.x), dFdy(v_uv.x))),
+                             length(vec2(dFdx(v_uv.y), dFdy(v_uv.y)))), vec2(1e-6));
+        vec2 px = min(v_uv, 1.0 - v_uv) / rate;
+        k = clamp(min(px.x, px.y) / u_feather, 0.0, 1.0);
+    }
+    f_cover = vec4(k);
+}
+"""
+
+# one flat slice of a surface drawn slice by slice: `SURFACE_FS`'s maps and feather for
+# one slice, and no cover off it
+SLICE_FS = """
+#version 330
+uniform sampler2D u_src;
+uniform mat3 u_back;
+uniform mat3 u_fwd;
+uniform vec2 u_dst[4];
+uniform float u_feather;
+uniform vec2 u_size;
+layout(location = 0, index = 0) out vec4 f_color;
+layout(location = 0, index = 1) out vec4 f_cover;
+void main() {
+    vec2 w = vec2(gl_FragCoord.x / u_size.x, 1.0 - gl_FragCoord.y / u_size.y);
+    vec3 st = u_back * vec3(w, 1.0);
+    vec2 s = st.xy / st.z;
+    vec3 uv = u_fwd * vec3(s, 1.0);
+    f_color = texture(u_src, vec2(uv.x / uv.z, 1.0 - uv.y / uv.z));
+    float a = 0.0;
+    if (st.z > 0.0 && all(greaterThanEqual(s, vec2(0.0))) && all(lessThanEqual(s, vec2(1.0)))) {
+        a = 1.0;
+        if (u_feather > 0.0) {
+            float d = 1e9;
+            for (int k = 0; k < 4; k++) {
+                vec2 e = u_dst[(k + 1) % 4] - u_dst[k];
+                vec2 q = gl_FragCoord.xy - u_dst[k];
+                d = min(d, length(q - e * clamp(dot(q, e) / max(dot(e, e), 1e-6), 0.0, 1.0)));
+            }
+            a = clamp(d / u_feather, 0.0, 1.0);
+        }
+    }
+    f_cover = vec4(a);
+}
+"""
+
+# the masks over a surface drawn slice by slice: the ground mixed back in where they let
+# no light through (the mask texture read 1:1)
+GROUND_FS = """
+#version 330
+uniform sampler2D u_mask;
+uniform float u_ground;
+layout(location = 0, index = 0) out vec4 f_color;
+layout(location = 0, index = 1) out vec4 f_cover;
+void main() {
+    f_color = vec4(0.0, 0.0, 0.0, u_ground);
+    f_cover = vec4(1.0 - texelFetch(u_mask, ivec2(gl_FragCoord.xy), 0).r);
+}
+"""
+
+# the test card, on fractions from the top-left: a dark ground, a line every tenth, the
+# middle's cross and a circle, and a colour in each corner (top-left red, top-right green,
+# bottom-right blue, bottom-left yellow), so a slice's corners can be told apart on a wall.
+# With `u_cells` (a warp's cols and rows, 0 for none), inside the slice's part of the
+# picture (`u_unit` maps the picture onto the slice's unit square) the lines are the warp
+# grid's instead of the tenths, about 2 px wide whatever the cell
+TESTCARD_FS = """
+#version 330
+uniform vec2 u_size;
+uniform vec2 u_cells;
+uniform mat3 u_unit;
+out vec4 f_color;
+void main() {
+    vec2 px = vec2(gl_FragCoord.x, u_size.y - gl_FragCoord.y);
+    vec2 f = px / u_size;
+    vec3 c = vec3(0.12);
+    vec2 cell = u_size / 10.0;
+    vec2 g = abs(px - cell * floor(px / cell + 0.5));
+    bool line = min(g.x, g.y) < 1.0;
+    if (u_cells.x > 0.0) {
+        vec3 st = u_unit * vec3(f, 1.0);
+        vec2 s = st.xy / st.z * u_cells;
+        vec2 q = abs(fract(s + 0.5) - 0.5) / max(fwidth(s), vec2(1e-6));
+        if (st.z > 0.0 && all(greaterThanEqual(s, vec2(-0.01))) && all(lessThanEqual(s, u_cells + 0.01)))
+            line = min(q.x, q.y) < 1.0;
+    }
+    if (line) c = vec3(0.75);
+    vec2 mid = abs(px - u_size * 0.5);
+    if (min(mid.x, mid.y) < 2.0) c = vec3(1.0);
+    float r = length(px - u_size * 0.5) - 0.4 * min(u_size.x, u_size.y);
+    if (abs(r) < 1.5) c = vec3(1.0);
+    float k = 0.08;
+    if (f.x < k && f.y < k) c = vec3(1.0, 0.15, 0.15);
+    if (f.x > 1.0 - k && f.y < k) c = vec3(0.15, 1.0, 0.15);
+    if (f.x > 1.0 - k && f.y > 1.0 - k) c = vec3(0.2, 0.35, 1.0);
+    if (f.x < k && f.y > 1.0 - k) c = vec3(1.0, 0.9, 0.1);
+    f_color = vec4(c, 1.0);
+}
+"""
+
+# the handles: a ring per mark (window px, GL rows), filled when selected, white with a
+# dark edge so it reads on any picture
+MARKS_FS = f"""
+#version 330
+uniform vec3 u_marks[{MAX_MARKS}];
+uniform int u_n;
+out vec4 f_color;
+void main() {{
+    vec2 p = gl_FragCoord.xy;
+    float core = 0.0;
+    float line = 0.0;
+    for (int i = 0; i < {MAX_MARKS}; i++) {{
+        if (i >= u_n) break;
+        float d = length(p - u_marks[i].xy);
+        float r = u_marks[i].z == {MARK_POINT}.0 ? {MARK_R * 0.6} : {MARK_R};
+        float far = u_marks[i].z == {MARK_SELECTED}.0 ? d - r : abs(d - r) - {MARK_W * 0.5};
+        core = max(core, clamp(0.5 - far, 0.0, 1.0));
+        line = max(line, clamp(2.0 - far, 0.0, 1.0));
+    }}
+    f_color = vec4(vec3(core), line);
+}}
+"""
+
+
+def stage_wanted(ho) -> bool:
+    """Whether `ho` asks for step 6: a surface that changes something, the test card, or
+    handles."""
+    s = getattr(ho, "surface", None)
+    return bool(getattr(ho, "testcard", False) or getattr(ho, "marks", ())
+                or (s is not None and not s.identity))
+
+
+def slice_uniforms(s: surfaces.Surface, size: tuple[int, int]) -> dict:
+    """`SURFACE_FS`'s uniforms for the slices of `s` that are drawn (`surfaces.drawn`) on a
+    window of `size` px: `u_n`, `u_back`, `u_fwd`, `u_dst` and `u_feather`, padded."""
+    use = surfaces.drawn(s)[:surfaces.MAX_SLICES]
+    back, fwd, dst, feather = [], [], [], []
+    w, h = float(size[0]), float(size[1])
+    for sl in use:
+        b, f = surfaces.slice_maps(sl)
+        back.append(surfaces.gl_matrix(b))
+        fwd.append(surfaces.gl_matrix(f))
+        dst.extend((x * w, (1.0 - y) * h) for x, y in sl.dst)
+        feather.append(float(sl.feather))
+    pad = surfaces.MAX_SLICES - len(use)
+    return {"u_n": len(use), "u_back": back + [(0.0,) * 9] * pad,
+            "u_fwd": fwd + [(0.0,) * 9] * pad, "u_dst": dst + [(0.0, 0.0)] * 4 * pad,
+            "u_feather": feather + [0.0] * pad}
+
+
+def _uniforms(prog, **values) -> None:
+    """Each of `values` into the uniform of its name."""
+    for name, v in values.items():
+        prog[name].value = v
+
+
+def _gl(obj, **state) -> None:
+    """Each of `state` onto a context's or a texture's attribute of its name (a viewport,
+    a blend, a filter)."""
+    for name, v in state.items():
+        setattr(obj, name, v)
+
+
+def _pairs(flat: list[float]) -> list[tuple[float, float]]:
+    return list(zip(flat[0::2], flat[1::2], strict=True))
+
+
+def mask_px(points, size: tuple[int, int]) -> list[float]:
+    """A mask's points as `SURFACE_MASK_FS` takes them: window px, GL rows, flattened and
+    padded to `surfaces.MAX_POINTS`."""
+    w, h = size
+    out = []
+    for x, y in points[:surfaces.MAX_POINTS]:
+        out.extend((float(x) * w, (1.0 - float(y)) * h))
+    return out + [0.0] * (2 * surfaces.MAX_POINTS - len(out))
+
 
 class Presenter:
-    """One output's window, output 1's too (plan 21 WP3, SC3a): a moderngl handle on
+    """One output's window, output 1's too: a moderngl handle on
     that window's context and its own programs and vertex arrays — a share
     group shares textures and programs, never framebuffers or vertex
-    arrays, so the renderer's cannot draw here (§1 row 1).
+    arrays, so the renderer's cannot draw here.
 
     `present(handoff, size)` follows `Handoff`'s five steps in this
     context: the ground, the frame into its rect, the hands, the readout,
@@ -1117,6 +1434,10 @@ class Presenter:
         self._ext: dict[tuple[int, tuple[int, int]], moderngl.Texture] = {}
         self._stale = False
         self.presented = 0
+        self._staged: dict[str, Any] = {}       # step 6's programs and arrays, made on its first use
+        self._stage: tuple | None = None        # (size, texture, framebuffer)
+        self._mask: tuple | None = None         # ((surface, size), texture, framebuffer)
+        self._meshes: dict[int, tuple] = {}     # slice index: ((slice, size), vbo, ibo, vao)
 
     def _build(self) -> None:
         if getattr(self, "_stale", False):
@@ -1151,9 +1472,41 @@ class Presenter:
 
     def present(self, ho: Handoff, size: tuple[int, int], target=None) -> None:
         """Draw `ho` into this window's framebuffer (`target`: another
-        framebuffer on this context, for the tests) of `size` px."""
+        framebuffer on this context, for the tests) of `size` px: steps 1–5 straight
+        into it, or through step 6 when `ho` asks for it (`stage_wanted`)."""
+        fb = target if target is not None else self.ctx.screen
+        if not stage_wanted(ho):
+            self._compose(ho, size, fb)
+            return
         ctx = self.ctx
-        fb = target if target is not None else ctx.screen
+        full = (0, 0, int(size[0]), int(size[1]))
+        try:
+            self._build()
+            self._build_stage()
+            tex, stage = self._stage_target(size)
+            if ho.testcard:
+                stage.use()
+                _gl(ctx, viewport=full)
+                ctx.disable(moderngl.BLEND)
+                grid = tuple(getattr(ho, "card_grid", ()))
+                _uniforms(self._card, u_size=(float(size[0]), float(size[1])),
+                          u_cells=grid[:2] if len(grid) == 11 else (0.0, 0.0),
+                          u_unit=grid[2:] if len(grid) == 11 else (1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0))
+                self._card_vao.render(moderngl.TRIANGLES, vertices=3)
+                self.presented += 1
+            else:
+                self._compose(ho, size, stage)
+            self._surface(ho, size, fb, tex)
+        finally:
+            ctx.enable(moderngl.BLEND)
+            _gl(ctx, blend_equation=moderngl.FUNC_ADD,
+                blend_func=(moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA))
+            fb.use()
+            _gl(ctx, viewport=full)
+
+    def _compose(self, ho: Handoff, size: tuple[int, int], fb) -> None:
+        """Steps 1–5 into `fb`, a framebuffer of this context of `size` px."""
+        ctx = self.ctx
         full = (0, 0, int(size[0]), int(size[1]))
         try:
             self._build()
@@ -1175,7 +1528,7 @@ class Presenter:
                 prog["u_k"].value = 1.0
                 prog["u_opaque"].value = int(opaque)
                 vao.render(moderngl.TRIANGLES, vertices=3)
-            # the hands' blend (plan 87: screen too); the readout is over
+            # the hands' blend (screen too); the readout is over
             how = getattr(ho, "blend", "over")
             for layer, laid in ((ho.hands, how), (ho.readout, "over")):         # 3, 4
                 if layer is None or rect[2] <= 0 or rect[3] <= 0:
@@ -1243,7 +1596,13 @@ class Presenter:
         self._stale = True
 
     def _drop(self) -> None:
-        for res in (self._dim_vao, self._dim, self._vao, self._prog):
+        staged = getattr(self, "_staged", {})
+        meshes = getattr(self, "_meshes", {})
+        held = [*(r for _, *made in meshes.values() for r in reversed(made)),
+                *(staged[k] for k in sorted(staged, key=lambda k: not k.endswith("_vao"))),
+                *(getattr(self, "_stage", None) or (None, None, None))[1:],
+                *(getattr(self, "_mask", None) or (None, None, None))[1:]]
+        for res in (self._dim_vao, self._dim, self._vao, self._prog, *held):
             if res is not None:
                 try:
                     res.release()
@@ -1251,10 +1610,180 @@ class Presenter:
                     pass
         self._prog = self._vao = self._dim = self._dim_vao = None
         self._ext = {}
+        self._staged, self._stage, self._mask, self._meshes = {}, None, None, {}
+
+    # ---- step 6 ----
+
+    def _build_stage(self) -> None:
+        """Step 6's programs, in this context, once (again after a reload's `_drop`)."""
+        if not hasattr(self, "_meshes"):
+            self._meshes = {}
+        if getattr(self, "_staged", None):
+            return
+        ctx, made = self.ctx, {}
+        try:
+            for name, fs in (("card", TESTCARD_FS), ("surf", SURFACE_FS),
+                             ("poly", SURFACE_MASK_FS), ("marks", MARKS_FS),
+                             ("slice", SLICE_FS), ("ground", GROUND_FS)):
+                made[name] = ctx.program(vertex_shader=QUAD_VS, fragment_shader=fs)
+                made[name + "_vao"] = ctx.vertex_array(made[name], [])
+            made["mesh"] = ctx.program(vertex_shader=MESH_VS, fragment_shader=MESH_FS)
+        except Exception:
+            for res in made.values():
+                res.release()
+            raise
+        self._staged = made
+        self._card, self._card_vao = made["card"], made["card_vao"]
+
+    def _stage_target(self, size: tuple[int, int]):
+        """(texture, framebuffer) of `size`, steps 1–5's when step 6 runs; made again on a
+        resize."""
+        have = getattr(self, "_stage", None)
+        size = (int(size[0]), int(size[1]))
+        if have is not None and have[0] == size:
+            return have[1], have[2]
+        if have is not None:
+            have[2].release()
+            have[1].release()
+        tex = self.ctx.texture(size, 4)
+        fbo = self.ctx.framebuffer(color_attachments=[tex])
+        self._stage = (size, tex, fbo)
+        return tex, fbo
+
+    def _mask_texture(self, s: surfaces.Surface, size: tuple[int, int]):
+        """The display's masks as one channel at `size`, made again only when they or the
+        size change: light passes inside any plain mask (everywhere, with none), and each
+        inverted mask cuts its shape away."""
+        key = (s.masks, (int(size[0]), int(size[1])))
+        have = getattr(self, "_mask", None)
+        if have is not None and have[0] == key:
+            return have[1]
+        if have is not None:
+            have[2].release()
+            have[1].release()
+        ctx = self.ctx
+        tex = ctx.texture(key[1], 1)
+        fbo = ctx.framebuffer(color_attachments=[tex])
+        fbo.use()
+        plain = [m for m in s.masks if not m.invert]
+        fbo.clear(0.0 if plain else 1.0, 0.0, 0.0, 1.0)
+        ctx.enable(moderngl.BLEND)
+        for m in plain + [m for m in s.masks if m.invert]:
+            _gl(ctx, viewport=(0, 0, *key[1]),
+                **({"blend_equation": moderngl.FUNC_ADD,
+                    "blend_func": (moderngl.ZERO, moderngl.SRC_COLOR)} if m.invert else
+                   {"blend_equation": moderngl.MAX}))
+            _uniforms(self._staged["poly"], u_pts=_pairs(mask_px(m.points, key[1])),
+                      u_n=len(m.points), u_feather=float(m.feather), u_invert=int(m.invert))
+            self._staged["poly_vao"].render(moderngl.TRIANGLES, vertices=3)
+        _gl(ctx, blend_equation=moderngl.FUNC_ADD)
+        self._mask = (key, tex, fbo)
+        return tex
+
+    def _surface(self, ho: Handoff, size: tuple[int, int], fb, tex) -> None:
+        """Step 6: `tex` (steps 1–5, or the test card) onto `fb` through the surface, then the
+        handles."""
+        ctx = self.ctx
+        full = (0, 0, int(size[0]), int(size[1]))
+        s = ho.surface if ho.surface is not None else surfaces.NONE
+        masked = bool(s.on and s.masks)
+        mask = self._mask_texture(s, size) if masked else None
+        if s.on and s.pinned:
+            tex.build_mipmaps()
+            _gl(tex, filter=(moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR), anisotropy=16.0)
+        else:
+            _gl(tex, filter=(moderngl.LINEAR, moderngl.LINEAR))
+        fb.use()
+        _gl(ctx, viewport=full)
+        ctx.disable(moderngl.BLEND)
+        tex.use(location=0)
+        if mask is not None:
+            mask.use(location=1)
+        use = surfaces.drawn(s)[:surfaces.MAX_SLICES]
+        if s.on and any(sl.grid is not None for sl in use):
+            self._slice_by_slice(use, size, mask, float(ho.bg_alpha))
+        else:
+            if self._meshes:
+                self._forget_meshes()
+            _uniforms(self._staged["surf"], u_src=0, u_mask=1, u_masked=int(masked),
+                      **slice_uniforms(s, size),
+                      u_size=(float(size[0]), float(size[1])), u_ground=float(ho.bg_alpha))
+            self._staged["surf_vao"].render(moderngl.TRIANGLES, vertices=3)
+        marks = ho.marks[:MAX_MARKS]
+        if marks:
+            w, h = full[2], full[3]
+            flat = [(float(x) * w, (1.0 - float(y)) * h, float(k)) for x, y, k in marks]
+            _uniforms(self._staged["marks"], u_marks=flat + [(0.0, 0.0, 0.0)] * (MAX_MARKS - len(flat)),
+                      u_n=len(flat))
+            ctx.enable(moderngl.BLEND)
+            _gl(ctx, blend_equation=moderngl.FUNC_ADD,
+                blend_func=(moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA,
+                            moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA))
+            self._staged["marks_vao"].render(moderngl.TRIANGLES, vertices=3)
+
+    def _mesh(self, i: int, sl: surfaces.Slice, size: tuple[int, int]):
+        """Slice `i`'s triangles as a vertex array on this context, tessellated again only
+        when the slice or the window's size changes."""
+        key = (sl, (int(size[0]), int(size[1])))
+        have = self._meshes.get(i)
+        if have is not None and have[0][1] == key[1] and (have[0][0] is sl or have[0] == key):
+            return have[3]
+        if have is not None:
+            for res in reversed(have[1:]):
+                res.release()
+            del self._meshes[i]
+        verts, idx = surfaces.tessellate(sl, key[1])
+        ctx = self.ctx
+        vbo = ctx.buffer(verts.tobytes())
+        ibo = ctx.buffer(idx.tobytes())
+        try:
+            vao = ctx.vertex_array(self._staged["mesh"], [(vbo, "2f 2f 1f", "a_pos", "a_uv", "a_w")],
+                                   index_buffer=ibo, index_element_size=4)
+        except Exception:
+            ibo.release()
+            vbo.release()
+            raise
+        self._meshes[i] = (key, vbo, ibo, vao)
+        return vao
+
+    def _forget_meshes(self, keep=()) -> None:
+        """Every slice's triangles but `keep`'s let go."""
+        for i in [i for i in self._meshes if i not in keep]:
+            for res in reversed(self._meshes.pop(i)[1:]):
+                res.release()
+
+    def _slice_by_slice(self, use, size: tuple[int, int], mask, ground: float) -> None:
+        """Step 6 for slices `use` (`surfaces.drawn`'s) of which one is warped, onto the bound
+        framebuffer: the ground, each slice over it in order (a warped one as its mesh, a
+        flat one through its homography), then the masks."""
+        ctx, staged = self.ctx, self._staged
+        w, h = float(size[0]), float(size[1])
+        ctx.clear(0.0, 0.0, 0.0, ground)
+        ctx.enable(moderngl.BLEND)
+        _gl(ctx, blend_equation=moderngl.FUNC_ADD, blend_func=(SRC1_ALPHA, ONE_MINUS_SRC1_ALPHA))
+        used = set()
+        for i, sl in enumerate(use):
+            fwd = surfaces.gl_matrix(surfaces.homography(surfaces.WHOLE, sl.src))
+            if sl.grid is not None:
+                used.add(i)
+                vao = self._mesh(i, sl, size)
+                _uniforms(staged["mesh"], u_src=0, u_size=(w, h), u_fwd=fwd,
+                          u_feather=float(sl.feather))
+                vao.render(moderngl.TRIANGLES)
+            else:
+                back = surfaces.gl_matrix(surfaces.slice_maps(sl)[0])
+                _uniforms(staged["slice"], u_src=0, u_back=back, u_fwd=fwd, u_size=(w, h),
+                          u_dst=[(x * w, (1.0 - y) * h) for x, y in sl.dst],
+                          u_feather=float(sl.feather))
+                staged["slice_vao"].render(moderngl.TRIANGLES, vertices=3)
+        self._forget_meshes(used)
+        if mask is not None:
+            _uniforms(staged["ground"], u_mask=1, u_ground=ground)
+            staged["ground_vao"].render(moderngl.TRIANGLES, vertices=3)
+        ctx.disable(moderngl.BLEND)
 
     def release(self) -> None:
         """Free the programs and arrays; call with this context current, every
         output's alike, before its window is destroyed: GL's vertex array numbers are
-        per context. (On Apple's driver they aren't, so a wrong order is harmless there:
-        SC3a's spike read its own array's number going as the root's, row 813.)"""
+        per context. (On Apple's driver they aren't, so a wrong order is harmless there.)"""
         self._drop()

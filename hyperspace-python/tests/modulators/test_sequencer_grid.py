@@ -1,0 +1,132 @@
+"""The step grid read off the clock: timing, swing, length, mute, gates, stalls and nudges."""
+
+import itertools
+import random
+
+import pytest
+
+from hyperspace.sequencer import SPANS, STEPS, Sequencer
+
+from ._3 import STEP_S, at_60fps, frames, rig
+
+
+@pytest.mark.parametrize("span, spb", [("1/2 bar", 4.0), ("1 bar", 2.0),
+                                        ("2 bars", 1.0), ("4 bars", 0.5)])
+def test_steps_per_beat_for_every_span(span, spb):
+    seq = Sequencer()
+    seq.span = SPANS.index(span)
+    assert seq.steps_per_beat == spb
+
+
+def _sixty_fps():
+    return at_60fps(0.0, 4.0)
+
+
+def _irregular_dt():
+    rng, t, ts = random.Random(3), 0.0, []
+    while t < 5.0:
+        ts.append(t)
+        t += rng.uniform(0.001, 0.1)
+    return ts
+
+
+@pytest.mark.parametrize("make_times", [_sixty_fps, _irregular_dt], ids=["60fps", "irregular"])
+def test_every_step_fires_exactly_once_at_its_exact_time_whatever_the_frame_rate(make_times):
+    clock, seq, log = rig()
+    ts = make_times()
+    frames(seq, clock, log, ts)
+    n = seq.k_last + 1
+    assert n == int(ts[-1] / STEP_S) + 1
+    assert len(log.calls) == n
+    assert log.times() == pytest.approx([k * STEP_S for k in range(n)], abs=1e-12)
+    assert log.indexes() == [k % 8 for k in range(n)]
+    assert all(c[1] == 1 for c in log.calls)          # lane 1 fires envelope 1
+    # a step is never stamped later than the frame that fired it
+    assert all(c[2] <= ts[-1] for c in log.calls)
+
+
+@pytest.mark.parametrize("length", [8, 2, 1])
+def test_a_slow_frame_fires_every_crossed_step_in_order(length):
+    clock, seq, log = rig()
+    seq.length = length
+    frames(seq, clock, log, [0.0, 1.1])
+    assert log.indexes() == [k % length for k in range(5)]
+    assert log.times() == pytest.approx([0.0, 0.25, 0.5, 0.75, 1.0])
+
+
+def test_a_bpm_change_mid_step_neither_skips_nor_doubles():
+    clock, seq, log = rig()
+    ts = at_60fps(0.0, 1.1)
+    frames(seq, clock, log, ts)
+    clock.set_bpm(150.0, 1.1)                          # between steps 4 and 5
+    frames(seq, clock, log, [1.1 + i / 60 for i in range(1, 90)])
+    idx = log.indexes()
+    assert idx == [k % 8 for k in range(len(idx))]     # consecutive, none twice
+    times = log.times()
+    assert times[:5] == pytest.approx([0.0, 0.25, 0.5, 0.75, 1.0])
+    # step 5 is at beat 2.5: the 0.3 beat left at 1.1 s takes 0.12 s at 150
+    assert times[5] == pytest.approx(1.22)
+    assert [b - a for a, b in itertools.pairwise(times[5:])] == pytest.approx(
+        [0.2] * (len(times) - 6))
+
+
+def test_swing_fires_odd_steps_late():
+    clock, seq, log = rig()
+    seq.swing = 0.25
+    frames(seq, clock, log, at_60fps(0.0, 2.05))
+    late = 0.25 * STEP_S
+    assert log.times() == pytest.approx(
+        [k * STEP_S + (late if k % 2 else 0.0) for k in range(9)])
+
+
+def test_a_length_under_eight_wraps():
+    clock, seq, log = rig()
+    seq.length = 3
+    frames(seq, clock, log, at_60fps(0.0, 2.05))
+    assert log.indexes() == [0, 1, 2] * 3
+    assert seq.playhead == 8 % 3
+
+
+def test_a_muted_lane_fires_nothing():
+    clock, seq, log = rig()
+    seq.lanes[1].steps = [1.0] * STEPS
+    seq.lanes[1].env = 7
+    frames(seq, clock, log, [0.0, 0.3])
+    assert [c[:2] for c in log.calls] == [(0, 1), (1, 7), (0, 1), (1, 7)]
+    seq.lanes[1].mute = True
+    frames(seq, clock, log, [0.55])
+    assert [c[0] for c in log.calls[4:]] == [0]
+    assert seq.pulses[1] == 0.0
+
+
+@pytest.mark.parametrize("length", [8, 1])
+def test_a_stall_fires_only_the_current_step(length):
+    clock, seq, log = rig(span="1/2 bar")             # 16ths: a step is 0.125 s
+    seq.length = length
+    frames(seq, clock, log, [0.0, 2.1])                # 16 steps crossed, > length
+    assert log.indexes() == [0, 0]                     # step 0, then only step 16 (≡ 0)
+    assert log.times()[1] == pytest.approx(2.0)
+    frames(seq, clock, log, [2.13])                    # and on from there
+    assert log.indexes()[-1] == 1 % length and log.times()[-1] == pytest.approx(2.125)
+
+
+def test_a_backward_nudge_never_fires_a_step_twice():
+    clock, seq, log = rig()
+    frames(seq, clock, log, at_60fps(0.0, 1.05))       # steps 0–4
+    clock.nudge = -0.3                                 # back 0.6 of a step
+    frames(seq, clock, log, [1.05 + i / 60 for i in range(60)])
+    idx = log.indexes()
+    assert idx == [k % 8 for k in range(len(idx))]
+    # step 4 not again; s is 7.5 by the last frame, so 5–7 after
+    assert idx[5] == 5 and len(idx) == 8
+
+
+def test_a_span_change_starts_at_the_next_boundary():
+    clock, seq, log = rig()
+    frames(seq, clock, log, at_60fps(0.0, 1.1))
+    n = len(log.calls)
+    seq.span = SPANS.index("1/2 bar")                  # s doubles: no catch-up burst
+    frames(seq, clock, log, [1.1])
+    assert len(log.calls) == n
+    frames(seq, clock, log, [1.1 + i / 60 for i in range(1, 10)])
+    assert log.times()[n] == pytest.approx(1.125)
