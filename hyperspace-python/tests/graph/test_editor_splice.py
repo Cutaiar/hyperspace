@@ -397,7 +397,7 @@ def test_a_drop_that_cannot_splice_is_refused_in_words_and_dims_nothing(rig, mon
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("notches", [0, 12])
+@pytest.mark.parametrize("notches", [0, 12, 24])
 def test_the_drag_lights_the_cable_the_drop_will_land_on_at_any_zoom(rig, monkeypatch, notches):
     # `onto_plan` is what the drag lights and what the drop does
     st, view, gs = two_cable_rig(rig)

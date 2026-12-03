@@ -147,8 +147,17 @@ def zoom_out(rig, probe, notches: int) -> None:
         frame(rig.panel)
         _cmd(False)
         frame(rig.panel)
-    for _ in range(40):                    # the smooth zoom settles
+    # the smooth zoom settles: it is timed, not counted, so the same number of
+    # frames carries it further on a slower machine. Run it out to where it
+    # stops moving, which every machine agrees on.
+    last, still = probe["zoom"], 0
+    for _ in range(600):
         frame(rig.panel)
+        now = probe["zoom"]
+        still = still + 1 if abs(now - last) < 1e-4 else 0
+        last = now
+        if still >= 8:
+            break
 
 
 def drag_to(rig, probe, nid, centre_to, cmd=False, steps=12):
@@ -157,7 +166,10 @@ def drag_to(rig, probe, nid, centre_to, cmd=False, steps=12):
     Returns (what was pressed, the last plan lit)."""
     io = imgui.get_io()
     (px, py), (sx, sy) = node_box(rig, nid)
-    grab = (px + sx * 0.35, py + 6.0)
+    # the middle of the title row, which no pin's hit rect reaches across:
+    # once the canvas is zoomed out its top edge is a fraction of a screen
+    # pixel from the node's own, too fine a target to press on purpose
+    grab = (px + sx * 0.35, py + min(sy, graphview.HEAD_H) / 2)
     dx, dy = centre_to[0] - (px + sx / 2), centre_to[1] - (py + sy / 2)
     s0 = to_screen(probe, grab)
     k = probe["k"]
