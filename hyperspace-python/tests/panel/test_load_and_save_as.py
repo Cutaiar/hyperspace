@@ -12,7 +12,7 @@ from imgui_bundle import imgui
 from support.save_live import _graph
 from support.ui_shell import build_rig, rig  # noqa: F401 — the headless panel fixture
 
-from hyperspace import loadable, ui_loadable
+from hyperspace import loadable, ui, ui_graph, ui_loadable
 from hyperspace.library import LOADABLE
 
 FOLDER = "4-install-nov/distort"
@@ -22,7 +22,8 @@ def _stand_in_meta(r):
     """Enough of a meta controller for GRAPH's deck row: the panel on deck 1, on air."""
     one, two = NS(name="deck 1"), NS(name="deck 2")
     m = NS(decks=(one, two), panel=one, on_air=one, timed=None, moved=[],
-           words=lambda deck: f"{deck.name} · on air", playing=None)
+           deck_name=lambda deck: deck.name, playing=None)
+    m.words = lambda deck: f"{deck.name} · {'on air' if deck is m.on_air else 'off air'}"
     m.point_panel = m.moved.append
     return m
 
@@ -562,12 +563,82 @@ def _deck_toggle(tmp_path, monkeypatch):
         assert meta.moved == [meta.decks[1]]       # still on deck 1: its own chip moves nothing
 
 
+def _on_air_swap_does_not_move_the_fader(tmp_path, monkeypatch):
+    """A drag past the middle swaps what each deck says. "off air" is the wider
+    word, so a chip that took its words' width would shift the track beside it
+    under the pointer — and the track is absolute, so the mix would jump."""
+    from hyperspace.deck import Mix, register_xfade
+
+    with build_rig(tmp_path) as r:
+        register_xfade(r.reg, Mix())
+        meta = r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+        before = d.rect("##output.xfade"), d.rect("graph.deck.0")
+
+        meta.on_air = meta.decks[1]          # what `follow_fader` does mid-drag
+        d.run(d.wait(2))
+
+        assert meta.words(meta.decks[0]).endswith("off air")      # the words did change
+        assert d.rect("##output.xfade") == before[0]              # the track did not move
+        assert d.rect("graph.deck.0") == before[1]
+
+
+def _a_narrow_row_squeezes_the_fader(tmp_path, monkeypatch):
+    """Everything on the line but the fader is a fixed width, so the fader is what
+    gives: the narrowest panel (`ui.PANEL_W`) has less room than the mixer wants."""
+    from hyperspace.deck import Mix, register_xfade
+
+    with build_rig(tmp_path) as r:
+        register_xfade(r.reg, Mix())
+        r.panel.meta = _stand_in_meta(r)
+        wide, tight = 1200.0, ui.PANEL_W - 2 * ui.PANEL_EDGE
+        seen, real = {}, ui_graph._fader_w
+
+        def spy(panel, meta, width):          # the widths, measured inside a frame
+            seen["wide"] = real(panel, meta, wide)
+            seen["tight"] = real(panel, meta, tight)
+            seen["fits"] = ui_graph._mixer_w(panel, meta, seen["tight"])
+            return real(panel, meta, width)
+
+        monkeypatch.setattr(ui_graph, "_fader_w", spy)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+
+        assert seen["wide"] == ui_graph.XFADE_W                  # room to spare: full width
+        assert ui_graph.XFADE_MIN_W <= seen["tight"] < ui_graph.XFADE_W
+        assert seen["fits"] <= tight + 0.5                       # and the line holds it
+
+
+def _moving_deck_drops_a_name_being_typed(tmp_path, monkeypatch):
+    """The field commits to whatever deck the panel is on when it is answered, so a
+    name begun for one deck must not be left standing over another."""
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        lib.loaded_patch.save_as(f"{FOLDER}/moo")
+        meta = r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2), d.click(ui_loadable.MORE_ID, frames=2), d.wait(1),
+              d.click(ui_loadable.BY_NAME_ID, frames=2), d.wait(2))
+        assert _naming(r) == ui_loadable.NAMING
+        files = set((lib.home / "loadable").rglob("*.json"))
+
+        d.run(d.click("graph.deck.1", frames=2), d.wait(2))
+
+        assert meta.moved == [meta.decks[1]]
+        assert _naming(r) is None
+        assert set((lib.home / "loadable").rglob("*.json")) == files
+
+
 ROW_CASES = {
     "new starts a blank patch": _new_starts_a_blank_patch,
     "save writes over the loaded patch": _save_writes_over_the_loaded_patch,
     "save of an unwritten patch asks for a name": _save_of_an_unwritten_patch_asks_for_a_name,
     "the arrow carries the edited dot": _edited_dot_on_the_arrow,
     "the deck toggle shows both and moves the panel": _deck_toggle,
+    "an on-air swap does not move the fader": _on_air_swap_does_not_move_the_fader,
+    "a narrow row squeezes the fader": _a_narrow_row_squeezes_the_fader,
+    "moving deck drops a name being typed": _moving_deck_drops_a_name_being_typed,
 }
 
 

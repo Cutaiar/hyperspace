@@ -235,6 +235,13 @@ def _name_field(panel, key: str, commit, hint: str = "patch name",
     return True
 
 
+def cancel_naming(panel) -> None:
+    """Shut whatever name field is open, writing nothing. What a field commits to
+    is read when it is answered, not when it was begun, so a name half typed for
+    one deck must not be left standing over another (`ui_graph._arrive`)."""
+    _state(panel)["naming"] = None
+
+
 def _begin_naming(panel, key: str, seed: str) -> None:
     st = _state(panel)
     st["naming"], st["buf"], st["focus"] = key, seed, True
