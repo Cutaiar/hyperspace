@@ -407,6 +407,8 @@ def _a_row_on_the_chord_wins(tmp_path, monkeypatch):
     assert all(fires(rows("O"), "O", held) for held in (cmd, ctrl, bare))
     assert not any(fires(rows("SHIFT+SUPER+O"), "O", held) for held in (cmd, ctrl))
     assert not fires(rows("SUPER+Z"), "O", cmd)                  # another key's row
+    off = [routing.Binding("key:O", "view.points", "toggle", enabled=False)]
+    assert not any(fires(off, "O", held) for held in (cmd, ctrl))   # a row that acts on nothing
 
 
 def _a_learned_chord_stands_the_picker_down(tmp_path, monkeypatch):
