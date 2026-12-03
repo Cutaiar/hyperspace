@@ -137,7 +137,7 @@ def _nav(panel, k, group, cur, listing, is_dirty, meta, x, y, w, h) -> None:
         k.dl.add_circle_filled(imgui.ImVec2(cx, cy), r, ui.u32(ui.RED))
         st["rects"][f"strip.{group}.dot"] = (cx - r, cy - r, cx + r, cy + r)
         if d.hovered:
-            ui.tooltip("edited since the patch loaded — save writes it")
+            ui.tooltip(L.EDITED_TIP)
     if arrows:          # ▶
         s = C.ui_button(k, f"strip.{group}:next", *seg["next"], "", variant="outline",
                         size=ARROW, icon="chevron_right", join=join["next"], in_group=True,

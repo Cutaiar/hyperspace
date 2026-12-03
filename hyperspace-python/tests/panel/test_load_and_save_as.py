@@ -515,10 +515,33 @@ def _new_starts_a_blank_patch(tmp_path, monkeypatch):
         assert lib.current(LOADABLE) == loadable.UNTITLED_PATCH
 
 
+
+
+def _edited_dot_on_the_arrow(tmp_path, monkeypatch):
+    """Save is inside the menu, so the ▾ carries the dot the pane strip shows."""
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        lib.loaded_patch.save_as(f"{FOLDER}/moo")
+        r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+        rects = ui_loadable._state(r.panel)["rects"]
+        assert ui_loadable.MORE_DOT not in rects          # saved: nothing to say
+
+        r.reg["view.bright"].set(0.37)
+        d.run(d.wait(int(ui_loadable.LIST_POLL * 60) + 4))   # the dot is on the poll cadence
+
+        dot = rects[ui_loadable.MORE_DOT]
+        arrow = d.rect(ui_loadable.MORE_ID)
+        assert dot[0] >= arrow[0] and dot[2] <= arrow[2]  # on the ▾, not beside it
+        assert dot[1] >= arrow[1] and dot[3] <= arrow[3]
+
+
 ROW_CASES = {
     "new starts a blank patch": _new_starts_a_blank_patch,
     "save writes over the loaded patch": _save_writes_over_the_loaded_patch,
     "save of an unwritten patch asks for a name": _save_of_an_unwritten_patch_asks_for_a_name,
+    "the arrow carries the edited dot": _edited_dot_on_the_arrow,
 }
 
 

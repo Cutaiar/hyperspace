@@ -309,6 +309,10 @@ SAVE_AS_TIP = ("Save this deck as a new patch, in one press. It gets a fresh nam
                "▾ beside it: save over this patch, or save under a name you type "
                "or in a folder you pick.")
 MORE_ID = "graph.save_as.more"   # the ▾ beside it
+MORE_DOT = "graph.save_as.more.dot"          # …its edited dot, in `_state`'s rects
+MORE_TIP = ("Save over this patch, or as a new one under a name you type "
+            "or in a folder you pick")
+EDITED_TIP = "edited since the patch loaded — save writes it"
 MORE = "▾"
 BY_NAME_ID = "graph.save_as.name"            # …its two items
 BY_NAME = "save as name…"
@@ -471,17 +475,33 @@ def _save_item(panel) -> None:
         invalidate(panel, LOADABLE)
 
 
+def deck_edited(panel) -> bool:
+    """Has the panel's deck moved off the patch it was loaded from? False with
+    nothing loaded, or no library (a panel from a test without one). On the list's
+    poll cadence, as the deck row is drawn every frame."""
+    lib = getattr(panel, "library", None)
+    if lib is None or lib.reg is None or lib.current(LOADABLE) is None:
+        return False
+    return dirty(panel, LOADABLE, polled=True)
+
+
 def _more(panel) -> None:
-    """The ▾ joined to **save as**: **save**, then its two save-as items."""
+    """The ▾ joined to **save as**: **save**, then its two save-as items. A red dot
+    on its top-right corner while the deck has moved off its patch (`deck_edited`) —
+    what the pane strip's dot says, for the row the hand is on, since **save** is
+    inside the menu and cannot light up for it."""
     from . import ui_browse  # (late: ui_browse calls back into this module)
 
     imgui.same_line(0, 1)
     open_ = imgui.is_popup_open(MORE_ID)
     if ui.lit_chip(f"{MORE}##{MORE_ID}", open_ or ui_browse.is_saving(panel)):
         imgui.open_popup(MORE_ID)
+    edited = deck_edited(panel)
     if imgui.is_item_hovered():
-        ui.tooltip("Save over this patch, or as a new one under a name you type "
-                   "or in a folder you pick")
+        ui.tooltip(MORE_TIP + (f"\n\n{EDITED_TIP}" if edited else ""))
+    _state(panel)["rects"].pop(MORE_DOT, None)
+    if edited:
+        _state(panel)["rects"][MORE_DOT] = ui.corner_dot()
     if imgui.begin_popup(MORE_ID):
         _save_item(panel)
         if imgui.selectable(f"{BY_NAME}##{BY_NAME_ID}", False)[0]:
@@ -575,8 +595,7 @@ def strip(panel, group: str) -> None:
     st["rects"].pop(f"strip.{group}.dot", None)
     if is_dirty:
         imgui.same_line(0, 2)
-        st["rects"][f"strip.{group}.dot"] = ui.dirty_dot("edited since the patch loaded — "
-                                                   "save writes it")
+        st["rects"][f"strip.{group}.dot"] = ui.dirty_dot(EDITED_TIP)
     if arrows:
         imgui.same_line(0, 2)
         if imgui.arrow_button("next", imgui.Dir.right):

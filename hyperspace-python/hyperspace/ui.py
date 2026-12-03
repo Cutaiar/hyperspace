@@ -478,6 +478,23 @@ def dirty_dot(tip: str) -> tuple[float, float, float, float]:
     return (cx - DOT_R, cy - DOT_R, cx + DOT_R, cy + DOT_R)
 
 
+CORNER_DOT_R = 4.0
+
+
+def corner_dot(colour=RED) -> tuple[float, float, float, float]:
+    """A filled disc of radius `CORNER_DOT_R` on the top-right corner of the item
+    just drawn, over it and taking no room of its own, so no row moves when it comes
+    and goes — a badge on a chip (GRAPH's deck row: the save menu's ▾ while the deck
+    has moved off its patch). Call it right after that item; it makes no item of its
+    own, so the item queries beside it still read the one under it. Returns the
+    disc's bounding box on screen (x0, y0, x1, y1)."""
+    a, b = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+    cx, cy = b.x - CORNER_DOT_R, a.y + CORNER_DOT_R
+    imgui.get_window_draw_list().add_circle_filled(
+        imgui.ImVec2(cx, cy), CORNER_DOT_R, u32(colour))
+    return (cx - CORNER_DOT_R, cy - CORNER_DOT_R, cx + CORNER_DOT_R, cy + CORNER_DOT_R)
+
+
 def fit_text(text: str, width: float) -> str:
     """`text`, or its start and an ellipsis when it is wider than `width`
     pixels in the current font (the footer's message beside the show's name)."""
