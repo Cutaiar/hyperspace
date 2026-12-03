@@ -331,3 +331,124 @@ OVER_CASES = {
 @pytest.mark.parametrize("case", sorted(OVER_CASES))
 def test_save_as_by_name_and_to_a_location(tmp_path, monkeypatch, case):
     OVER_CASES[case](tmp_path, monkeypatch)
+
+
+# ---- ⌘O ----
+
+
+def _chord_opens(tmp_path, monkeypatch):
+    """⌘O (or Ctrl+O) asks what the chip asks: the dialog on the patch's folder,
+    and its pick loads off air."""
+    from imgui_bundle import portable_file_dialogs as pfd
+
+    from hyperspace import ui_browse
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        lib.loaded_patch.save_as(f"{FOLDER}/moo")
+        lib.loaded_patch.save_as(f"{FOLDER}/other")
+        asked = []
+
+        class Dialog:
+            def __init__(self, title, default_path, filters):
+                asked.append(default_path)
+
+            def ready(self):
+                return bool(asked)
+
+            def result(self):
+                return [str(lib.home / "loadable" / FOLDER / "moo.json")]
+
+        monkeypatch.setattr(pfd, "open_file", Dialog)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+
+        d.run(d.key(imgui.Key.o, d.ctrl), d.wait(2))
+
+        assert asked == [str(lib.home / "loadable" / FOLDER)]
+        assert lib.current(LOADABLE) == f"{FOLDER}/moo"
+        assert not ui_browse.is_open(r.panel)
+
+
+def _bare_o_is_the_player_screen(tmp_path, monkeypatch):
+    """Bare O belongs to the player screen, so it opens no dialog."""
+    from imgui_bundle import portable_file_dialogs as pfd
+
+    from hyperspace import ui_browse
+    with build_rig(tmp_path) as r:
+        asked = []
+
+        class Dialog:
+            def __init__(self, title, default_path, filters):
+                asked.append(default_path)
+
+            def ready(self):
+                return False
+
+        monkeypatch.setattr(pfd, "open_file", Dialog)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2), d.key(imgui.Key.o), d.wait(2))
+        assert asked == [] and not ui_browse.is_open(r.panel)
+
+
+def _a_row_on_the_chord_wins(tmp_path, monkeypatch):
+    """A row the owner learned onto ⌘O is the owner's: the panel stands down for
+    the press that row fires, by the table's own rule (`routing.keys_fire`) —
+    so a row on ⌘O leaves Ctrl+O, a row on bare O takes both, and a row on
+    ⌘⇧O takes neither."""
+    from hyperspace import routing, ui_browse
+
+    def rows(*sources):
+        return [routing.Binding(f"key:{s}", "view.points", "toggle") for s in sources]
+
+    fires = ui_browse.routing.keys_fire
+    cmd, ctrl, bare = frozenset({"SUPER"}), frozenset({"CONTROL"}), frozenset()
+    assert fires(rows("SUPER+O"), "O", cmd) and not fires(rows("SUPER+O"), "O", ctrl)
+    assert fires(rows("CONTROL+O"), "O", ctrl) and not fires(rows("CONTROL+O"), "O", cmd)
+    assert all(fires(rows("O"), "O", held) for held in (cmd, ctrl, bare))
+    assert not any(fires(rows("SHIFT+SUPER+O"), "O", held) for held in (cmd, ctrl))
+    assert not fires(rows("SUPER+Z"), "O", cmd)                  # another key's row
+
+
+def _a_learned_chord_stands_the_picker_down(tmp_path, monkeypatch):
+    """The same, through the panel: a row learned onto one of the two chords
+    takes that one, and leaves the other to the picker. Which modifier the
+    driver sends is the platform's — imgui swaps Ctrl and ⌘ at the queue
+    under a Mac's behaviours — so the row is named to match it."""
+    from imgui_bundle import portable_file_dialogs as pfd
+
+    from hyperspace import routing, ui_browse
+    with build_rig(tmp_path) as r:
+        asked = []
+
+        class Dialog:
+            def __init__(self, title, default_path, filters):
+                asked.append(default_path)
+
+            def ready(self):
+                return False
+
+        monkeypatch.setattr(pfd, "open_file", Dialog)
+        mac = imgui.get_io().config_mac_osx_behaviors
+        learned, other = ("SUPER", imgui.Key.mod_ctrl) if mac else ("CONTROL",
+                                                                    imgui.Key.mod_super)
+        r.router.table.add(routing.Binding(f"key:{learned}+O", "view.points", "toggle"))
+        d = _graph(r, monkeypatch)
+
+        d.run(d.wait(2), d.key(imgui.Key.o, d.ctrl), d.wait(2))
+        assert asked == [] and not ui_browse.is_open(r.panel)       # the row's chord
+
+        d.run(d.key(imgui.Key.o, other), d.wait(2))
+        assert asked == [str(r.panel.library.home / "loadable")]    # the other one, still ours
+
+
+KEY_CASES = {
+    "the chord opens the dialog and a pick loads": _chord_opens,
+    "bare O opens no dialog": _bare_o_is_the_player_screen,
+    "a learned row on the chord takes it": _a_row_on_the_chord_wins,
+    "a learned row stands the picker down": _a_learned_chord_stands_the_picker_down,
+}
+
+
+@pytest.mark.parametrize("case", sorted(KEY_CASES))
+def test_the_load_chord_opens_the_file_picker(tmp_path, monkeypatch, case):
+    KEY_CASES[case](tmp_path, monkeypatch)
