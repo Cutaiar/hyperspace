@@ -95,7 +95,6 @@ from . import (
     surfaces,
     tempo,
     totem,
-    ui_browse,
     ui_media,
 )
 from . import field as field_mod
@@ -2732,7 +2731,6 @@ def main(argv: list[str] | None = None) -> None:
                 _hot_error_toast(reloader.error or reloader.runtime_error)
 
             imgui.render()
-            ui_browse.scrub(panel, imgui.get_draw_data())    # a deleted icon texture: see there
             impl.render(imgui.get_draw_data())
             # the GRAPH canvas into its tap, from the lists just drawn, on a frame
             # a channel asked for `panel:graph` (replay.py)
