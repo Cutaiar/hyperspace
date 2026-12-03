@@ -3653,6 +3653,12 @@ def _region_title(panel, st: dict, g) -> None:
     imgui.push_id(region_id(g.id))
     at_chev, at_words, _room = head_x()
     y0 = imgui.get_cursor_pos_y()
+    # the stubs' column, which a group's title has nothing in: an item of
+    # its own, because `same_line` with no item yet on the line would take
+    # the row the node drawn before this one left behind, and the title's
+    # bounds — where a drag on it starts, and a drag on it moves every
+    # member — would reach back to that node
+    imgui.dummy(imgui.ImVec2(PIN, PIN))
     imgui.same_line(at_chev)
     _mid(y0, head_row(), CHEV)
     if _chevron(False, True):
