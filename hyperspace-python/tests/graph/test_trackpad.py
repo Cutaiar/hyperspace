@@ -320,16 +320,18 @@ def test_a_square_pad_scales_nothing():
 def reading():
     """The module as `install` leaves it, reading frames, without a trackpad."""
     multitouch._live, multitouch._bytes_at = True, lambda p, n: p
-    multitouch._was, multitouch._down = None, 0
+    multitouch._was, multitouch._down, multitouch._aspects = {}, {}, {}
+    multitouch._frame_at = 0.0
     yield
     multitouch._live, multitouch._bytes_at = False, None
-    multitouch._was, multitouch._down = None, 0
+    multitouch._was, multitouch._down, multitouch._aspects = {}, {}, {}
+    multitouch._frame_at = 0.0
     multitouch.take()
 
 
 def test_a_gesture_reaches_take_while_the_layout_holds(reading):
-    multitouch._seen(frame_of((1, 0.30, 0.50), (2, 0.70, 0.50)), 2, 1234.5, 7)
-    multitouch._seen(frame_of((1, 0.20, 0.50), (2, 0.60, 0.50), frame=8, stamp=1234.6),
+    multitouch._seen(1, frame_of((1, 0.30, 0.50), (2, 0.70, 0.50)), 2, 1234.5, 7)
+    multitouch._seen(1, frame_of((1, 0.20, 0.50), (2, 0.60, 0.50), frame=8, stamp=1234.6),
                      2, 1234.6, 8)
     assert multitouch.live() is True
     g = multitouch.take()
@@ -338,7 +340,7 @@ def test_a_gesture_reaches_take_while_the_layout_holds(reading):
 
 def test_a_frame_that_is_not_the_layout_gives_up_for_the_run(reading, capsys):
     # a macOS that moved a field: the record no longer carries the frame number
-    multitouch._seen(frame_of((1, 0.30, 0.50), (2, 0.70, 0.50), frame=99), 2, 1234.5, 7)
+    multitouch._seen(1, frame_of((1, 0.30, 0.50), (2, 0.70, 0.50), frame=99), 2, 1234.5, 7)
     assert multitouch.live() is False
     assert multitouch.touching() is False
     assert multitouch.take() is None
@@ -346,19 +348,70 @@ def test_a_frame_that_is_not_the_layout_gives_up_for_the_run(reading, capsys):
 
 
 def test_a_later_good_frame_is_not_read_after_giving_up(reading):
-    multitouch._seen(frame_of((1, 0.3, 0.5), (2, 0.7, 0.5), frame=99), 2, 1234.5, 7)
-    multitouch._seen(frame_of((1, 0.30, 0.50), (2, 0.70, 0.50)), 2, 1234.5, 7)
-    multitouch._seen(frame_of((1, 0.20, 0.50), (2, 0.60, 0.50), frame=8, stamp=1234.6),
+    multitouch._seen(1, frame_of((1, 0.3, 0.5), (2, 0.7, 0.5), frame=99), 2, 1234.5, 7)
+    multitouch._seen(1, frame_of((1, 0.30, 0.50), (2, 0.70, 0.50)), 2, 1234.5, 7)
+    multitouch._seen(1, frame_of((1, 0.20, 0.50), (2, 0.60, 0.50), frame=8, stamp=1234.6),
                      2, 1234.6, 8)
     assert multitouch.live() is False
     assert multitouch.take() is None
 
 
 def test_the_hand_coming_off_the_pad_is_not_a_failure(reading):
-    multitouch._seen(frame_of((1, 0.30, 0.50), (2, 0.70, 0.50)), 2, 1234.5, 7)
-    multitouch._seen(b"", 0, 1234.6, 8)                  # no contacts
+    multitouch._seen(1, frame_of((1, 0.30, 0.50), (2, 0.70, 0.50)), 2, 1234.5, 7)
+    multitouch._seen(1, b"", 0, 1234.6, 8)               # no contacts
     assert multitouch.live() is True
     assert multitouch.touching() is False
+
+
+# ------------------------------------------------ more than one trackpad
+
+
+def frame_mm(centre_mm, apart_mm, deg, pad_mm, frame, stamp):
+    """A two-contact frame on a pad of a given size, in millimetres."""
+    a = math.radians(deg)
+    dx, dy = apart_mm / 2 * math.cos(a), apart_mm / 2 * math.sin(a)
+    pts = [(1, (centre_mm[0] - dx) / pad_mm[0], (centre_mm[1] - dy) / pad_mm[1]),
+           (2, (centre_mm[0] + dx) / pad_mm[0], (centre_mm[1] + dy) / pad_mm[1])]
+    return frame_of(*pts, frame=frame, stamp=stamp)
+
+
+def test_each_pad_is_measured_by_its_own_shape(reading):
+    """A built-in pad and a Magic Trackpad have different aspects. One pad's
+    shape applied to the other's contacts turns a twist into a zoom."""
+    pads = {11: (124.8, 76.8), 22: (160.0, 114.9)}
+    multitouch._aspects.update({k: h / w for k, (w, h) in pads.items()})
+    for pad, mm in pads.items():
+        multitouch._seen(pad, frame_mm((60.0, 40.0), 40.0, 0.0, mm, 7, 1234.5), 2, 1234.5, 7)
+        multitouch._seen(pad, frame_mm((60.0, 40.0), 40.0, 90.0, mm, 8, 1234.6), 2, 1234.6, 8)
+        g = multitouch.take()
+        assert g.zoom == pytest.approx(0.0, abs=1e-6), f"pad {pad} turned a twist into a zoom"
+
+
+def test_one_pads_contacts_are_never_measured_against_anothers(reading):
+    """Identities are each pad's own and may be the same number on both, so a
+    frame from one pad must not be read as the next frame of the other."""
+    multitouch._aspects.update({11: 1.0, 22: 1.0})
+    multitouch._seen(11, frame_of((1, 0.30, 0.50), (2, 0.70, 0.50)), 2, 1234.5, 7)
+    # the same identities, far away, on the other pad: no gesture may come of it
+    multitouch._seen(22, frame_of((1, 0.05, 0.95), (2, 0.95, 0.05), frame=8, stamp=1234.6),
+                     2, 1234.6, 8)
+    assert multitouch.take() is None
+
+
+def test_a_hand_on_one_pad_is_touching_though_the_other_is_bare(reading):
+    multitouch._seen(11, frame_of((1, 0.30, 0.50), (2, 0.70, 0.50)), 2, 1234.5, 7)
+    multitouch._seen(22, b"", 0, 1234.6, 8)              # nothing on the second pad
+    assert multitouch.touching() is True
+
+
+def test_fingers_resting_still_are_still_on_the_pad(reading, monkeypatch):
+    """`touching` is the hand being there, not the hand moving: a pair held
+    still moves nothing, and the wheel must stay suppressed."""
+    multitouch._seen(11, frame_of((1, 0.30, 0.50), (2, 0.70, 0.50)), 2, 1234.5, 7)
+    multitouch._seen(11, frame_of((1, 0.30, 0.50), (2, 0.70, 0.50), frame=8, stamp=1234.6),
+                     2, 1234.6, 8)
+    assert multitouch.take() is None                     # nothing moved
+    assert multitouch.touching() is True                 # but the hand is down
 
 
 # ------------------------------------------------------------ the flag is off

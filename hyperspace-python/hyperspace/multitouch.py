@@ -49,9 +49,13 @@ _pan = (0.0, 0.0)
 _zoom = 0.0
 _turn = 0.0
 _at = 0.0
-_was: dict[int, tuple[float, float]] | None = None
-_aspect = SQUARE         # the pad's height over its width, from the device itself
-_down = 0
+# every pad keeps its own: its contacts last frame, its shape, how many fingers
+# are on it. One pad's frames are never measured against another's — the
+# identities are each pad's own and may be the same number on both
+_was: dict[int, dict[int, tuple[float, float]]] = {}
+_aspects: dict[int, float] = {}
+_down: dict[int, int] = {}
+_frame_at = 0.0          # when a frame last arrived, which is not when it last moved
 _live = False
 _callback = None         # the framework holds this by address: it must outlive the call
 _bytes_at = None         # ctypes.string_at, looked up once: the callback runs at 125 Hz
@@ -188,9 +192,11 @@ def live() -> bool:
 
 
 def touching() -> bool:
-    """Are two or more contacts on the pad now? The mouse's wheel still has to
-    reach the canvas while the hand is off the trackpad."""
-    return _live and _down >= 2 and time.monotonic() - _at <= STALE_S
+    """Are two or more contacts on a pad now, on any of them? The mouse's wheel
+    still has to reach the canvas while the hand is off the trackpad, and a
+    hand resting still is on the pad even though it is moving nothing."""
+    return (_live and max(_down.values(), default=0) >= 2
+            and time.monotonic() - _frame_at <= STALE_S)
 
 
 def _fail(why: str) -> None:
@@ -206,24 +212,27 @@ def _fail(why: str) -> None:
     print(f"multitouch: {why} — the trackpad falls back to scroll and pinch", file=sys.stderr)
 
 
-def _seen(data, n, stamp, frame) -> None:
-    global _was, _down
+def _seen(device, data, n, stamp, frame) -> None:
+    global _frame_at
     with _lock:
         if not _live or _bytes_at is None:
             return
-        _down = max(int(n), 0)
+        pad = int(device or 0)
+        _down[pad] = max(int(n), 0)
+        _frame_at = time.monotonic()
         if not data or not 0 < n <= CONTACTS:
-            _was = None                                 # the hand is off the pad
+            _was.pop(pad, None)                         # the hand is off this pad
             return
         now = contacts(_bytes_at(data, n * STRIDE), n, frame, stamp)
         if now is None:
             _fail("a contact frame is not the layout this build knows")
             return
-        if _was is not None:
-            moved = between(_was, now, _aspect)
+        was = _was.get(pad)
+        if was is not None:
+            moved = between(was, now, _aspects.get(pad, SQUARE))
             if moved is not None:
                 _add(moved)
-        _was = now
+        _was[pad] = now
 
 
 def _surface(lib, dev, ctypes) -> float:
@@ -245,7 +254,7 @@ def install(enabled: bool) -> bool:
     macOS, or where the framework or its devices will not answer — the caller
     needs no branch of its own, since `take` then returns None and `live` is
     False."""
-    global _live, _callback, _bytes_at, _aspect
+    global _live, _callback, _bytes_at
     if _live or not enabled or sys.platform != "darwin":
         return _live
     try:
@@ -277,16 +286,12 @@ def install(enabled: bool) -> bool:
                   file=sys.stderr)
             return False
 
-        # the pad's own dimensions, so a distance and an angle are the hand's
-        # and not the pad's shape. Where it will not say, nothing is scaled
-        _aspect = _surface(lib, found[0], ctypes) or SQUARE
-
         proto = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
                                  ctypes.c_int, ctypes.c_double, ctypes.c_int)
 
-        def frame(_device, data, n, stamp, number):
+        def frame(device, data, n, stamp, number):
             try:
-                _seen(data, n, stamp, number)
+                _seen(device, data, n, stamp, number)
             except Exception:  # noqa: BLE001, S110 — never raise back into C
                 pass
             return 0
@@ -296,12 +301,16 @@ def install(enabled: bool) -> bool:
         _live = True                                    # `_seen` reads this
         reading = 0
         for dev in found:
+            # each pad's own shape, so a distance and an angle are the hand's
+            # and not the pad's. Where one will not say, its own is unscaled
+            _aspects[int(dev)] = _surface(lib, dev, ctypes) or SQUARE
             lib.MTRegisterContactFrameCallback(ctypes.c_void_p(dev), _callback)
             reading += lib.MTDeviceStart(ctypes.c_void_p(dev), 0) == 0
         _live = reading > 0
+        shapes = ", ".join(f"{a:.3f}" for a in _aspects.values())
         print(f"multitouch: {reading} trackpad{'' if reading == 1 else 's'} read under the "
-              f"gesture recognizer, pad aspect {_aspect:.3f} — GRAPH pans and zooms "
-              "together" if _live else
+              f"gesture recognizer, aspect {shapes} — GRAPH pans and zooms together"
+              if _live else
               "multitouch: no trackpad would start — scroll and pinch as usual",
               file=sys.stderr)
     except Exception as exc:                            # noqa: BLE001
