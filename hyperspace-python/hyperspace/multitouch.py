@@ -42,6 +42,7 @@ STAMP_TOL = 1e-6         # a record's timestamp is the callback's, to the bit
 CONTACTS = 16            # more than this is not a contact count
 STALE_S = 0.1            # a sum nothing took for this long is thrown away
 MIN_SPAN = 1e-4          # contacts closer than this have no distance to divide by
+SQUARE = 1.0             # the pad's height over its width, where it will not say
 
 _lock = threading.Lock()
 _pan = (0.0, 0.0)
@@ -49,6 +50,7 @@ _zoom = 0.0
 _turn = 0.0
 _at = 0.0
 _was: dict[int, tuple[float, float]] | None = None
+_aspect = SQUARE         # the pad's height over its width, from the device itself
 _down = 0
 _live = False
 _callback = None         # the framework holds this by address: it must outlive the call
@@ -59,10 +61,11 @@ _bytes_at = None         # ctypes.string_at, looked up once: the callback runs a
 class Gesture:
     """What the hand did between two frames of contacts.
 
-    `dx` / `dy`: the centroid's move, in pad widths, x across the pad and y up
-    it away from the hand. `zoom`: the log of how much the contacts spread
-    apart, so a sum of them is the log of the whole gesture's. `turn`: degrees
-    they turned, anticlockwise.
+    `dx` / `dy`: the centroid's move in pad widths, x across the pad and y up
+    it away from the hand — the same unit both ways, so equal travel under the
+    fingers is equal travel on the canvas. `zoom`: the log of how much the
+    contacts spread apart, so a sum of them is the log of the whole gesture's.
+    `turn`: degrees they turned, anticlockwise.
     """
 
     dx: float
@@ -120,18 +123,26 @@ def _spread(pts: list[tuple[float, float]]) -> tuple[float, float]:
 
 
 def between(was: dict[int, tuple[float, float]],
-            now: dict[int, tuple[float, float]]) -> Gesture | None:
+            now: dict[int, tuple[float, float]], aspect: float = SQUARE) -> Gesture | None:
     """What the hand did between two frames, read from the contacts in both.
 
     Fewer than two contacts in both is no gesture: a finger put down or lifted
     starts the measurement again rather than moving the picture by the whole
     difference between one hand and another.
+
+    `aspect` is the pad's height over its width. A contact's y is normalized by
+    the pad's height and its x by the pad's width, so on a pad that is not
+    square the two are different lengths: left as they come, a hand turned
+    through a right angle at a constant spread would read as a zoom of the
+    pad's whole aspect (1.6x on a 124.8 x 76.8 mm pad), and a slide up would
+    pan further than the same slide sideways. Scaling y by `aspect` puts both
+    in pad widths, where a distance is a distance and an angle is an angle.
     """
     ids = sorted(set(was) & set(now))
     if len(ids) < 2:
         return None
-    old = [was[i] for i in ids]
-    new = [now[i] for i in ids]
+    old = [(p[0], p[1] * aspect) for p in (was[i] for i in ids)]
+    new = [(p[0], p[1] * aspect) for p in (now[i] for i in ids)]
     ox = sum(p[0] for p in old) / len(old)
     oy = sum(p[1] for p in old) / len(old)
     nx = sum(p[0] for p in new) / len(new)
@@ -209,10 +220,24 @@ def _seen(data, n, stamp, frame) -> None:
             _fail("a contact frame is not the layout this build knows")
             return
         if _was is not None:
-            moved = between(_was, now)
+            moved = between(_was, now, _aspect)
             if moved is not None:
                 _add(moved)
         _was = now
+
+
+def _surface(lib, dev, ctypes) -> float:
+    """The pad's height over its width, from `MTDeviceGetSensorSurfaceDimensions`
+    (hundredths of a millimetre), or 0.0 where the device will not say."""
+    try:
+        f = lib.MTDeviceGetSensorSurfaceDimensions
+        f.restype = ctypes.c_int
+        f.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+        w, h = ctypes.c_int(0), ctypes.c_int(0)
+        f(ctypes.c_void_p(dev), ctypes.byref(w), ctypes.byref(h))
+        return h.value / w.value if w.value > 0 and h.value > 0 else 0.0
+    except Exception:  # noqa: BLE001 — an older framework: nothing is scaled
+        return 0.0
 
 
 def install(enabled: bool) -> bool:
@@ -220,7 +245,7 @@ def install(enabled: bool) -> bool:
     macOS, or where the framework or its devices will not answer — the caller
     needs no branch of its own, since `take` then returns None and `live` is
     False."""
-    global _live, _callback, _bytes_at
+    global _live, _callback, _bytes_at, _aspect
     if _live or not enabled or sys.platform != "darwin":
         return _live
     try:
@@ -252,6 +277,10 @@ def install(enabled: bool) -> bool:
                   file=sys.stderr)
             return False
 
+        # the pad's own dimensions, so a distance and an angle are the hand's
+        # and not the pad's shape. Where it will not say, nothing is scaled
+        _aspect = _surface(lib, found[0], ctypes) or SQUARE
+
         proto = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
                                  ctypes.c_int, ctypes.c_double, ctypes.c_int)
 
@@ -271,7 +300,8 @@ def install(enabled: bool) -> bool:
             reading += lib.MTDeviceStart(ctypes.c_void_p(dev), 0) == 0
         _live = reading > 0
         print(f"multitouch: {reading} trackpad{'' if reading == 1 else 's'} read under the "
-              "gesture recognizer — GRAPH pans and zooms together" if _live else
+              f"gesture recognizer, pad aspect {_aspect:.3f} — GRAPH pans and zooms "
+              "together" if _live else
               "multitouch: no trackpad would start — scroll and pinch as usual",
               file=sys.stderr)
     except Exception as exc:                            # noqa: BLE001

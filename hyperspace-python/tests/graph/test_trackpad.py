@@ -11,6 +11,23 @@ import pytest
 from hyperspace import multitouch
 from hyperspace.ui_graph import PAD_WHEEL, pad_pan, panned, scroll_pan
 
+PAD_MM = (124.8, 76.8)                       # the pad this was measured on
+ASPECT = PAD_MM[1] / PAD_MM[0]
+
+
+def at(x_mm: float, y_mm: float) -> tuple[float, float]:
+    """A point on the pad in millimetres, as the framework reports it: x over
+    the pad's width and y over its height, each its own 0..1."""
+    return x_mm / PAD_MM[0], y_mm / PAD_MM[1]
+
+
+def pair(centre_mm, apart_mm: float, deg: float) -> dict[int, tuple[float, float]]:
+    """Two contacts `apart_mm` apart, turned `deg` from straight across."""
+    a = math.radians(deg)
+    dx, dy = apart_mm / 2 * math.cos(a), apart_mm / 2 * math.sin(a)
+    return {1: at(centre_mm[0] - dx, centre_mm[1] - dy),
+            2: at(centre_mm[0] + dx, centre_mm[1] + dy)}
+
 
 def record(frame: int, stamp: float, ident: int, x: float, y: float,
            stride: int = multitouch.STRIDE) -> bytes:
@@ -187,6 +204,113 @@ def test_a_pan_and_a_zoom_both_land_in_the_same_frame():
     assert scroll_pan(st, wheel, wheel_h, zoom=1.0, cmd=False)
     assert panned(st) != (0.0, 0.0)                  # panned
     assert math.expm1(g.zoom) == pytest.approx(0.21)  # and zoomed, out of one gesture
+
+
+# --------------------------------------------- which path _scroll takes
+
+
+class FakeIO:
+    def __init__(self, wheel=0.0, wheel_h=0.0, cmd=False):
+        self.mouse_wheel, self.mouse_wheel_h = wheel, wheel_h
+        self.key_ctrl, self.key_super = False, cmd
+
+
+class FakeAt:
+    x = y = 50.0
+
+
+@pytest.fixture
+def canvas(monkeypatch):
+    """`_scroll` over a canvas with no menu up and no editor open, so what it
+    does with the wheel and the contacts is all that is left."""
+    from hyperspace import ui_graph
+
+    def rig(io, *, touching, gesture):
+        monkeypatch.setattr(ui_graph, "_menu_up", lambda: False)
+        monkeypatch.setattr(ui_graph.imgui, "get_io", lambda: io)
+        monkeypatch.setattr(ui_graph.imgui, "get_mouse_pos", lambda: FakeAt())
+        monkeypatch.setattr(ui_graph.pinch, "take", lambda: 0.0)
+        monkeypatch.setattr(ui_graph.pinch, "natural", lambda: True)
+        monkeypatch.setattr(ui_graph.multitouch, "touching", lambda: touching)
+        monkeypatch.setattr(ui_graph.multitouch, "take", lambda: gesture)
+        st = {"pan": (0.0, 0.0), "editor": None}
+        ui_graph._scroll(st, (0.0, 0.0), (400.0, 400.0))
+        return st
+    return rig
+
+
+def test_fingers_down_pan_and_zoom_the_canvas_together(canvas):
+    io = FakeIO()
+    g = multitouch.Gesture(dx=0.10, dy=0.0, zoom=math.log(1.21), turn=0.0)
+    st = canvas(io, touching=True, gesture=g)
+    assert panned(st)[0] > 0                      # panned
+    assert io.mouse_wheel > 0                     # and zoomed, in the one frame
+
+
+def test_cmd_held_leaves_the_wheel_to_the_editors_zoom(canvas):
+    """⌘ and a two-finger slide is the editor's zoom, as it is with the flag
+    off: the contacts must not pan on it and must not eat the wheel."""
+    io = FakeIO(wheel=2.0, cmd=True)
+    g = multitouch.Gesture(dx=0.0, dy=-0.20, zoom=0.0, turn=0.0)
+    st = canvas(io, touching=True, gesture=g)
+    assert panned(st) == (0.0, 0.0)               # the canvas stood still
+    assert io.mouse_wheel == 2.0                  # the editor still has its zoom
+
+
+def test_a_mouse_wheel_still_pans_while_no_finger_is_down(canvas):
+    io = FakeIO(wheel=1.0)
+    st = canvas(io, touching=False, gesture=None)
+    assert panned(st)[1] > 0
+
+
+def test_the_recognizers_own_reading_is_dropped_while_fingers_are_down(canvas):
+    # the same fingers also reach imgui as a scroll; taking both moves twice
+    io = FakeIO(wheel=5.0, wheel_h=5.0)
+    st = canvas(io, touching=True, gesture=None)
+    assert (io.mouse_wheel, io.mouse_wheel_h) == (0.0, 0.0)
+    assert panned(st) == (0.0, 0.0)
+
+
+# ------------------------------------------- the pad is not square
+
+
+def test_turning_the_hand_is_not_a_zoom_on_a_pad_that_is_not_square():
+    """A hand turned at a constant spread must not zoom. x is normalized by the
+    pad's width and y by its height, so untouched this reads as a zoom of the
+    pad's whole aspect."""
+    for deg in (0, 15, 30, 45, 60, 75, 90):
+        g = multitouch.between(pair((60.0, 40.0), 40.0, 0.0),
+                               pair((60.0, 40.0), 40.0, deg), ASPECT)
+        assert g.zoom == pytest.approx(0.0, abs=1e-6), f"{deg} deg turned into a zoom"
+
+
+def test_without_the_aspect_a_right_angle_turn_reads_as_the_pads_whole_aspect():
+    # what the bug looked like: 1.625x on this pad, five wheel units of zoom
+    g = multitouch.between(pair((60.0, 40.0), 40.0, 0.0),
+                           pair((60.0, 40.0), 40.0, 90.0))
+    assert math.exp(g.zoom) == pytest.approx(1.0 / ASPECT, rel=1e-3)
+
+
+def test_equal_travel_under_the_fingers_is_equal_travel_either_way():
+    across = multitouch.between(pair((40.0, 40.0), 40.0, 0.0),
+                                pair((80.0, 40.0), 40.0, 0.0), ASPECT)
+    up = multitouch.between(pair((40.0, 20.0), 40.0, 0.0),
+                            pair((40.0, 60.0), 40.0, 0.0), ASPECT)
+    assert across.dx == pytest.approx(up.dy)
+
+
+def test_spreading_the_fingers_is_the_same_zoom_whichever_way_they_lie():
+    flat = multitouch.between(pair((60.0, 40.0), 30.0, 0.0),
+                              pair((60.0, 40.0), 60.0, 0.0), ASPECT)
+    steep = multitouch.between(pair((60.0, 40.0), 30.0, 90.0),
+                               pair((60.0, 40.0), 60.0, 90.0), ASPECT)
+    assert flat.zoom == pytest.approx(math.log(2.0))
+    assert steep.zoom == pytest.approx(flat.zoom)
+
+
+def test_a_square_pad_scales_nothing():
+    was, now = {1: (0.3, 0.4), 2: (0.7, 0.6)}, {1: (0.3, 0.5), 2: (0.7, 0.7)}
+    assert multitouch.between(was, now) == multitouch.between(was, now, 1.0)
 
 
 # ------------------------------------------------- what a changed macOS does

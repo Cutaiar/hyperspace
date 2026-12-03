@@ -1233,7 +1233,9 @@ def _scroll(st: dict, origin, size) -> None:
 
     With `[trackpad] multitouch` on and fingers down, the contacts themselves
     say instead (`multitouch`), so the canvas pans and zooms in the one frame
-    and the recognizer's reading of the same fingers is dropped.
+    and the recognizer's reading of the same fingers is dropped. ⌘ is not
+    theirs: it keeps the wheel on the editor's zoom, as it does with the flag
+    off, so the one key the canvas reserves means the same either way.
     """
     io = imgui.get_io()
     m = imgui.get_mouse_pos()
@@ -1243,10 +1245,12 @@ def _scroll(st: dict, origin, size) -> None:
     if (not over or st.get("over_details")
             or _menu_up()):
         return
-    if multitouch.touching():
+    cmd = io.key_ctrl or io.key_super
+    if multitouch.touching() and not cmd:
         # the fingers themselves, so the canvas pans and zooms together. The
         # recognizer is still making a scroll or a magnify of the same fingers:
-        # that reading is dropped, or the canvas would move twice
+        # that reading is dropped, or the canvas would move twice.
+        # ⌘ is left to the wheel below, which is the editor's zoom either way
         io.mouse_wheel = io.mouse_wheel_h = 0.0
         if gesture is not None:
             scroll_pan(st, *pad_pan(gesture, pinch.natural()), _zoom_now(st), cmd=False)
@@ -1257,7 +1261,7 @@ def _scroll(st: dict, origin, size) -> None:
         io.mouse_wheel, io.mouse_wheel_h = pinch_wheel(spread), 0.0
         return
     zoom = _zoom_now(st)
-    if scroll_pan(st, io.mouse_wheel, io.mouse_wheel_h, zoom, io.key_ctrl or io.key_super):
+    if scroll_pan(st, io.mouse_wheel, io.mouse_wheel_h, zoom, cmd):
         io.mouse_wheel = io.mouse_wheel_h = 0.0
     else:
         io.mouse_wheel_h = 0.0                  # ⌘: the editor zooms, never sideways
