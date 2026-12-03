@@ -248,6 +248,8 @@ def install(enabled: bool) -> bool:
             if one:
                 found.append(one)
         if not found:
+            print("multitouch: no trackpad answers — scroll and pinch as usual",
+                  file=sys.stderr)
             return False
 
         proto = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
@@ -268,6 +270,10 @@ def install(enabled: bool) -> bool:
             lib.MTRegisterContactFrameCallback(ctypes.c_void_p(dev), _callback)
             reading += lib.MTDeviceStart(ctypes.c_void_p(dev), 0) == 0
         _live = reading > 0
+        print(f"multitouch: {reading} trackpad{'' if reading == 1 else 's'} read under the "
+              "gesture recognizer — GRAPH pans and zooms together" if _live else
+              "multitouch: no trackpad would start — scroll and pinch as usual",
+              file=sys.stderr)
     except Exception as exc:                            # noqa: BLE001
         _live = False
         print(f"multitouch: {exc} — the trackpad falls back to scroll and pinch",
