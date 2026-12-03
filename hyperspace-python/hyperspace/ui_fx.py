@@ -44,7 +44,7 @@ from __future__ import annotations
 
 from imgui_bundle import imgui
 
-from . import ui, ui_fields, ui_kit
+from . import ui, ui_fields, ui_kit, ui_palette
 from .fx import FACE_MAPS, FX_DIR, PER_FACE, pad_of
 from .graph import (
     _PICTURE_PORTS,
@@ -403,6 +403,11 @@ def strip(panel, sel: str) -> None:
                 imgui.push_style_color(imgui.Col_.text, ui.FAINT)
                 imgui.text(line)
                 imgui.pop_style_color()
+            if _is_palette(sel) and keys[0] == "mode" and pads:
+                got = ui_palette.body(panel, sel, mode)
+                if got is not None:         # a colour view drew the mode's rows
+                    rects.update(got)
+                    break
             continue
         if len(keys) == 1:
             panel._row(f"{pre}.{keys[0]}", label=labels[keys[0]])

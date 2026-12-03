@@ -1,0 +1,241 @@
+"""The Palette strip's colour views: each draws, its one-param handles are
+those params' controls, a drag or a click writes the bases as the sliders
+would, a modulated param shows a ghost, the view settings stay out of a
+patch, and every view fits the side pane at its narrowest."""
+
+from __future__ import annotations
+
+import math
+from types import SimpleNamespace
+
+import pytest
+from support.ui_pane import _focus_rig, _spills, _st
+from support.ui_shell import build_rig
+
+from hyperspace import fx, ui_palette
+from hyperspace.fx import FxState
+from hyperspace.ui import PAGE_KEYS
+from panel._1 import hold, strip
+
+C, G = ui_palette.COMPRESS_PID, ui_palette.GRADIENT_PID
+P = "fx.palette."
+
+
+def _show(r, d, mode: int, v: str) -> None:
+    r.reg[P + "mode"].set(mode)
+    views = ui_palette.GRADIENT_VIEWS if mode else ui_palette.COMPRESS_VIEWS
+    r.reg[G if mode else C].set(views.index(v))
+    d.run(d.wait(3))
+
+
+def _drag(d, start, to, frames: int = 4) -> None:
+    d.run(d.move(start), d.press(True), d.move(to, frames), d.press(False), d.park())
+
+
+HANDLES = {
+    (0, "wheel"): ["hue_from", "hue_to", "hue_turn", "sat_from", "sat_to", "val_from", "val_to"],
+    (1, "dots"): ["anchors", "a1_val", "a4_val", "palette.dot.palette.4"],
+    (1, "bar"): ["anchors", "a1_hue", "palette.sv.palette", "palette.stop.palette.3"],
+    (1, "wheels"): ["anchors", "a1_val", "a2_val", "a3_val", "a4_val"],
+}
+
+
+@pytest.mark.parametrize("mode, v", list(HANDLES), ids=[v for _, v in HANDLES])
+def test_each_view_draws_its_handles(tmp_path, monkeypatch, mode, v):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        _show(r, d, mode, v)
+        for k in HANDLES[(mode, v)]:
+            d.rect(k if k.startswith("palette.") else P + k)
+        if mode:
+            d.rect("palette.swatch.palette.0")
+            assert P + "hue_from" not in d.rects
+        else:
+            assert P + "a1_hue" not in d.rects
+
+
+@pytest.mark.parametrize("mode", [0, 1])
+def test_the_sliders_view_is_the_old_strip(tmp_path, monkeypatch, mode):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        _show(r, d, mode, "sliders")
+        for k in (["a1_hue", "a1_sat", "a4_val"] if mode else ["hue_from", "sat_to", "val_to"]):
+            d.rect(P + k)
+        assert not any(k.startswith("palette.") for k in d.rects)
+
+
+def test_a_rim_dot_sets_the_hue_end_it_is_dragged_to(tmp_path, monkeypatch):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        r.reg[P + "hue_from"].set_value(90.0)
+        _show(r, d, 0, "wheel")
+        x, y = d.centre(P + "hue_from")        # at the top of the wheel: 90°
+        cx = (d.rect(P + "hue_turn")[0] + d.rect(P + "hue_turn")[2]) / 2
+        cy = (d.rect(P + "hue_turn")[1] + d.rect(P + "hue_turn")[3]) / 2
+        assert x == pytest.approx(cx, abs=1.0) and y < cy
+        rad = cy - y
+        _drag(d, P + "hue_from", (cx - rad, cy))       # to the left: 180°
+        assert r.reg[P + "hue_from"].base == pytest.approx(180.0, abs=3.0)
+        assert r.reg[P + "hue_to"].base == pytest.approx(360.0)
+
+
+def test_dragging_round_the_wheel_turns_the_slice(tmp_path, monkeypatch):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        r.reg[P + "hue_from"].set_value(170.0)
+        r.reg[P + "hue_to"].set_value(250.0)
+        _show(r, d, 0, "wheel")
+        x0, y0, x1, y1 = d.rect(P + "hue_turn")
+        cx, cy, rad = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 3
+        start = (cx + rad * math.cos(math.radians(-45)), cy - rad * math.sin(math.radians(-45)))
+        end = (cx + rad * math.cos(math.radians(45)), cy - rad * math.sin(math.radians(45)))
+        _drag(d, start, end, frames=6)
+        assert r.reg[P + "hue_turn"].base == pytest.approx(90.0, abs=4.0)
+        assert r.reg[P + "hue_from"].base == 170.0 and r.reg[P + "hue_to"].base == 250.0
+
+
+def test_the_brightness_bar_sets_the_range(tmp_path, monkeypatch):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        _show(r, d, 0, "wheel")
+        x, y = d.centre(P + "val_to")
+        lo, _ = d.centre(P + "val_from")
+        _drag(d, P + "val_to", (lo + (x - lo) * 0.5, y))
+        assert r.reg[P + "val_to"].base == pytest.approx(0.5, abs=0.03)
+
+
+def test_a_dot_sets_its_colours_hue_and_saturation(tmp_path, monkeypatch):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        _show(r, d, 1, "dots")
+        cx, cy = d.centre("palette.dot.palette.4")     # every default colour is grey: the centre
+        _drag(d, "palette.dot.palette.4", (cx + 40, cy))
+        assert r.reg[P + "a4_hue"].base == pytest.approx(0.0, abs=2.0) or \
+            r.reg[P + "a4_hue"].base == pytest.approx(360.0, abs=2.0)
+        assert r.reg[P + "a4_sat"].base > 0.2
+        assert r.reg[P + "a3_sat"].base == 0.0
+
+
+def test_the_bar_edits_the_stop_picked(tmp_path, monkeypatch):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        _show(r, d, 1, "bar")
+        d.run(d.click("palette.stop.palette.2"), d.park())
+        _x0, y0, x1, _y1 = d.rect("palette.sv.palette")
+        d.run(d.click((x1 - 1, y0 + 1)), d.park())        # top right: full saturation and brightness
+        assert r.reg[P + "a2_sat"].base == pytest.approx(1.0, abs=0.02)
+        assert r.reg[P + "a2_val"].base == pytest.approx(1.0, abs=0.02)
+        assert r.reg[P + "a1_sat"].base == 0.0
+        d.rect(P + "a2_hue")                                # the strip is now stop 2's hue
+
+
+def test_a_grading_wheel_tints_with_its_puck_and_brightens_with_its_ring(tmp_path, monkeypatch):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        r.reg[P + "anchors"].set_value(3)
+        _show(r, d, 1, "wheels")
+        cx, cy = d.centre(P + "a2_val")
+        _drag(d, (cx, cy), (cx, cy - 20))                   # up: 90°
+        assert r.reg[P + "a2_hue"].base == pytest.approx(90.0, abs=3.0)
+        assert r.reg[P + "a2_sat"].base > 0.2
+        x0, _y0, x1, _y1 = d.rect(P + "a2_val")
+        ring = (x1 - x0) / 2 - ui_palette.RIM_PAD + ui_palette.RIM_GAP
+        _drag(d, (cx, cy - ring), (cx, cy - ring))          # the ring's top: half its sweep
+        assert r.reg[P + "a2_val"].base == pytest.approx(
+            (ui_palette.RING_START - 90.0) / ui_palette.RING_SWEEP, abs=0.03)
+
+
+def test_a_swatch_loads_four_colours(tmp_path, monkeypatch):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        r.reg[P + "anchors"].set_value(2)
+        _show(r, d, 1, "wheels")
+        d.run(d.click("palette.swatch.palette.1"), d.park())
+        _name, stops = ui_palette.SWATCHES[1]
+        assert r.reg[P + "anchors"].base == 4
+        for i, (h, s, v) in enumerate(stops):
+            got = [r.reg[f"{P}a{i + 1}_{k}"].base for k in ("hue", "sat", "val")]
+            assert got == pytest.approx([h, s, v], abs=1e-3)
+
+
+def test_a_modulated_hue_end_shows_a_ghost(tmp_path, monkeypatch):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        _show(r, d, 0, "wheel")
+        r.panel.ghosts = 0
+        base = r.reg[P + "hue_from"].base
+        hold(r.reg, {P + "hue_from": 0.3})
+        d.run()
+        assert r.reg[P + "hue_from"].base == base
+        assert r.panel.ghosts > 0
+
+
+def test_the_view_settings_are_not_saved_with_a_patch(tmp_path):
+    with build_rig(tmp_path) as r:
+        for pid in (C, G):
+            assert pid in r.reg
+            assert pid not in r.reg.snapshot(part="patch")
+
+
+@pytest.mark.parametrize("mode, v", list(HANDLES), ids=[v for _, v in HANDLES])
+def test_each_view_fits_the_pane_at_its_narrowest(tmp_path, monkeypatch, mode, v):
+    st = FxState()
+    stand_in = SimpleNamespace(fx=SimpleNamespace(state=st, error=lambda n: ""))
+    with build_rig(tmp_path, renderer=stand_in) as r:
+        st.set_instances({})
+        fx.declare(r.reg, st)
+        d = _focus_rig(r, monkeypatch, "min")
+        r.reg["ui.page"].set(PAGE_KEYS.index("fx"))
+        r.panel.fx_selected = "palette"
+        r.reg[P + "mode"].set(mode)
+        views = ui_palette.GRADIENT_VIEWS if mode else ui_palette.COMPRESS_VIEWS
+        r.reg[G if mode else C].set(views.index(v))
+        d.run(d.wait(4))
+        first = HANDLES[(mode, v)][0]
+        d.rect(P + first)
+        spills = _spills(d, _st(r))
+        assert not spills, sorted(spills)
+
+
+@pytest.mark.parametrize("hf, ht, turn_deg, moved, want", [
+    (0.0, 360.0, -30.0, "hue_to", 330.0),       # a whole wheel: back from the end
+    (0.0, 360.0, 30.0, "hue_from", 30.0),       # forward from the start
+    (200.0, 200.0, 30.0, "hue_to", 230.0),      # one hue: forward opens its end
+])
+def test_two_hue_ends_on_one_spot_move_the_end_the_drag_goes(tmp_path, monkeypatch, hf, ht,
+                                                              turn_deg, moved, want):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        r.reg[P + "hue_from"].set_value(hf)
+        r.reg[P + "hue_to"].set_value(ht)
+        _show(r, d, 0, "wheel")
+        x0, y0, x1, y1 = d.rect(P + "hue_turn")
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        x, y = d.centre(P + "hue_from")
+        rad = math.hypot(x - cx, y - cy)
+        to = (cx + rad * math.cos(math.radians(hf + turn_deg)),
+              cy - rad * math.sin(math.radians(hf + turn_deg)))
+        _drag(d, (x, y), to, frames=6)
+        other = "hue_from" if moved == "hue_to" else "hue_to"
+        assert r.reg[P + moved].base == pytest.approx(want, abs=3.0)
+        assert r.reg[P + other].base == {"hue_from": hf, "hue_to": ht}[other]
+
+
+def test_a_double_click_takes_a_grading_wheels_tint_out(tmp_path, monkeypatch):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        r.reg[P + "anchors"].set_value(3)
+        _show(r, d, 1, "wheels")
+        cx, cy = d.centre(P + "a2_val")
+        at = (cx + 15, cy - 15)
+        d.run(d.click(at), d.click(at), d.park())
+        assert r.reg[P + "a2_sat"].base == 0.0
+
+
+def test_a_saved_swatch_keeps_its_number_of_colours(tmp_path, monkeypatch):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        r.reg[P + "anchors"].set_value(3)
+        _show(r, d, 1, "dots")
+        d.run(d.click("save these"), d.park())
+        d.run(d.click("palette.swatch.palette.0"), d.park())       # four colours
+        assert r.reg[P + "anchors"].base == 4
+        d.run(d.click(f"palette.swatch.palette.{len(ui_palette.SWATCHES)}"), d.park())
+        assert r.reg[P + "anchors"].base == 3
+
+
+@pytest.mark.parametrize("key", ["a1_sat", "a1_val", "a1_hue"])
+def test_a_modulated_stop_shows_a_ghost_in_the_bar(tmp_path, monkeypatch, key):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        _show(r, d, 1, "bar")
+        r.panel.ghosts = 0
+        hold(r.reg, {P + key: 0.3})
+        d.run()
+        assert r.panel.ghosts > 0
