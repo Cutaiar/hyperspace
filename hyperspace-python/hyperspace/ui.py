@@ -3135,7 +3135,7 @@ class Panel:
     def _page_loadable(self, dt: float) -> None:
         """The PRESETS page, top to bottom
         (ui_loadable.page): the preset strip — ◀ name ● ▶ · new · save ·
-        as… — then every loadable patch as a list that fills the room it has, its
+        as — then every loadable patch as a list that fills the room it has, its
         trash at the foot, the patches fold, one line for the show, and the
         library's notes. GRAPH's side pane draws it as its loadable patches section
         (ui_pane.py)."""

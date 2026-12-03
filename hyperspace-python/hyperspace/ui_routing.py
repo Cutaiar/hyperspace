@@ -1,7 +1,7 @@
 """The ROUTING page — one page over the loaded patch.
 
 Top to bottom: the **head** (the loaded patch's name, its dirty dot,
-save / as… over it — a factory one gets a user shadow, `Library.overwrite`
+save / as over it — a factory one gets a user shadow, `Library.overwrite`
 — and the desk's layer, PRESET or GLOBAL, SHIFT's latch; then what the
 last learn did, a refusal in the warning colour, and the notes of the
 last load: the desk rows it dropped for sitting on an invariant control,
@@ -163,7 +163,7 @@ from .routing import (
     whole_circle,
 )
 
-NAMING = "routing.preset"  # the head's save as… name field (ui_loadable._name_field)
+NAMING = "routing.preset"  # the head's save as name field (ui_loadable._name_field)
 DEPTH_MOD = 1.0           # ±, the depth slider's throw
 # the op chip cycles push ↔ position, or position ↔ turn from a whole-circle
 # lane (`_next_op`); what each one's depth means
@@ -1313,9 +1313,9 @@ def _save_as(panel, name: str) -> None:
 
 
 def head(panel, router: Router) -> None:
-    """The loaded patch · its dirty dot · the layer up · save · as…; then
+    """The loaded patch · its dirty dot · the layer up · save · as; then
     the last learn and the last load's notes. The preset strip's own
-    save / as… (ui_loadable), over the same loadable patch — a factory one gets a
+    save / as (ui_loadable), over the same loadable patch — a factory one gets a
     user shadow (`Library.overwrite`)."""
     lib, table, st = panel.library, router.table, _state(panel)
     pr = _loaded_patch(panel)
@@ -1368,7 +1368,7 @@ def _loadable_line(panel, pr, table) -> None:
     word = ui_loadable.save_label(lib, LOADABLE) if lib is not None else "save"
     sp = imgui.get_style().item_spacing.x
     # flush right; in a narrow pane on a row of its own
-    right = ui.chip_w(word, "as…") + ui._micro_width(layer) + sp
+    right = ui.chip_w(word, "as") + ui._micro_width(layer) + sp
     avail = imgui.get_content_region_avail().x
     if imgui.get_item_rect_max().x + sp + right <= imgui.get_cursor_screen_pos().x + avail:
         imgui.same_line(avail - right)
@@ -1377,7 +1377,7 @@ def _loadable_line(panel, pr, table) -> None:
         ui.tooltip("The desk's layer — SHIFT latches it (desk.shift). Global: "
                           "the meta controller's controls, never learned (a learn is refused); "
                           "patch: the loaded patch's desk. A patch load drops to it.")
-    ui.beside(ui.chip_w(word, "as…"))
+    ui.beside(ui.chip_w(word, "as"))
     # the preset strip's own save chip,
     # lit while there is something to save
     if lib is None:
@@ -1389,7 +1389,7 @@ def _loadable_line(panel, pr, table) -> None:
         ui_loadable.invalidate(panel, LOADABLE)
     imgui.same_line()
     imgui.begin_disabled(pr is None)
-    if ui.chip("as…"):
+    if ui.chip("as"):
         ui_loadable._begin_naming(panel, NAMING, cur or "")
     imgui.end_disabled()
     if imgui.is_item_hovered():

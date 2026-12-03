@@ -1174,7 +1174,7 @@ class Install:
         It never overwrites: the name's slug is free among the loadable patch
         folder's file stems, every listed name (`_taken`) and the bank's
         names. The new loadable patch becomes the loaded one with a
-        clean dot, as the panel's "as…" does, so a second save counts on.
+        clean dot, as the panel's "as" does, so a second save counts on.
         A full bank saves to the list and says so. The show is written at
         once; no undo step — nothing live changes. True when a loadable patch was
         saved; False when none was (the reason is in `bank_error`), which
@@ -1182,8 +1182,8 @@ class Install:
         return self._save_new(None)
 
     def save_named(self, name: str) -> bool:
-        """`save_new` under a name the person gave (**save as name…** and
-        **save to location…** on GRAPH's deck row): `name` is folder-qualified
+        """`save_new` under a name the person gave (**save as** and
+        **save to** on GRAPH's deck row): `name` is folder-qualified
         (``4-install-nov/distort/moo final``), its folder made when it is new. The
         same save as `save_new` in every other way — the new patch becomes the loaded
         one, takes the next empty pad, the show is written — and it never writes over
@@ -1355,7 +1355,7 @@ class Install:
         (`Library.list`: by name, case folded), wrapping at both ends;
         from a loadable patch not in it (none loaded) the first or the last
         (`Library.next` / `prev`). The list is read from disk each step, so a loadable patch saved
-        a moment ago (`save_new`, the strip's "as…") is in it. On
+        a moment ago (`save_new`, the strip's "as") is in it. On
         `preset.list.next` / `prev`, which no factory row reaches (Learn
         puts them on a control) — not the bank,
         which the desk walks (`cycle`). A load is the drop-down's pick:
@@ -3865,7 +3865,7 @@ class DeckInstall(DeckInstallSlots, Install):
     def load_named(self, name: str) -> str | None:
         """The loadable patch `name`, by the meta controller's road (a pad's): onto
         the deck off air, never the room; refused, said, while the crossfader is
-        between its ends. The **load…** chip's pick on GRAPH (ui_browse). Returns
+        between its ends. The **load** chip's pick on GRAPH (ui_browse). Returns
         the name loaded, None when it was not."""
         where = self._landing(name)
         if where is None:

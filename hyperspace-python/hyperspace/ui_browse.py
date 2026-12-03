@@ -1,8 +1,8 @@
 """Choosing a patch to load — a meta controller verb, so it lives on GRAPH's
-deck row (ui_graph._deck_row: deck · **load…** · copy on air to off air ·
+deck row (ui_graph._deck_row: deck · **load** · copy on air to off air ·
 fade), not in the side pane.
 
-**load…** opens the Mac's own file dialog (portable_file_dialogs, as MEDIA's
+**load** opens the Mac's own file dialog (portable_file_dialogs, as MEDIA's
 and AUDIO's) on the folder the off-air deck's patch sits in. A pick loads that
 patch onto the deck **off air**, by the pads' road (`DeckInstall.load_named`:
 refused while the crossfader is between its ends); the fade takes it on air.
@@ -14,7 +14,7 @@ by the name inside (``TUMBLE``): the pick is mapped back to the listed name
 words. A file moved or a folder renamed in the dialog (or in Finder) is
 followed by the library (`Library._hand_moves`).
 
-The same dialog saves too: **save to location…** under **save as**'s ▾ opens
+The same dialog saves too: **save to** under **duplicate**'s ▾ opens
 it in save mode (`open_save`) on the folder of the patch the panel's deck
 holds, else the patches' folder (on the owner's Mac, the library is in Google
 Drive, so that is ``My Drive/Hyperspace/loadable``). The folder picked is the
@@ -42,7 +42,7 @@ from . import routing
 from .library import LOADABLE, LibraryError, loadable_dir
 
 TITLE = "Load a patch off air"
-LABEL = "load…"
+LABEL = "load"
 SAVE_TITLE = "Save the deck as a new patch"
 FILTER = ["Patches", "*.json"]
 KEY = "O"                  # ⌘O / Ctrl+O, from anywhere in the panel (`key_pressed`)
@@ -83,12 +83,12 @@ def is_open(panel) -> bool:
 
 
 def is_loading(panel) -> bool:
-    """The dialog that is up is **load…**'s (its chip is lit for it)."""
+    """The dialog that is up is **load**'s (its chip is lit for it)."""
     return is_open(panel) and not _state(panel).get("saving", False)
 
 
 def is_saving(panel) -> bool:
-    """The dialog that is up is **save to location…**'s."""
+    """The dialog that is up is **save to**'s."""
     return is_open(panel) and _state(panel).get("saving", False)
 
 
@@ -249,7 +249,7 @@ def save_at(panel, path: Path) -> str | None:
     name = save_name(lib, path)
     if name is None:
         lib.say(warning=f"{path}: not saved — a patch saves under the library's "
-                        f"patches folder, {loadable_dir(lib.home)}, where load… and "
+                        f"patches folder, {loadable_dir(lib.home)}, where load and "
                         "the pads can find it")
         return None
     if not Path(path).exists():
@@ -266,7 +266,7 @@ def save_at(panel, path: Path) -> str | None:
 
 
 def chip(panel) -> bool:
-    """The **load…** chip on GRAPH's deck row; True when pressed (the dialog
+    """The **load** chip on GRAPH's deck row; True when pressed (the dialog
     is then open). Lit while the dialog is up. ⌘O asks the same, from
     anywhere in the panel (`key_pressed`)."""
     from . import ui

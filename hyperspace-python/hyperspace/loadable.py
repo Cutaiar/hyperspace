@@ -101,7 +101,7 @@ row's ``layer`` left out: every desk row is the loadable patch's), the table's
 macros (`Bindings.macros_doc`), the bus cuts and the node mode. The dirty dot (`signature`) covers all of it, so a Learn,
 an Unbind or a ROUTING-page edit, which change the table and write no
 file, shows as the loaded patch edited; only a save (⇧F, a pad, the
-strip's save / as…) writes it.
+strip's save / as) writes it.
 
 The golden frames' fixtures are tests/fixtures/presets/ (drawn by
 tools/golden_frames.py).

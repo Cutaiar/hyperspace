@@ -160,7 +160,7 @@ cut with everything made from them).
 The band scenes are code data (`hyperspace/scenes/band/`). The PRESETS
 page is the preset strip over a flat list of every preset (click loads;
 rename, ×), the trash at its foot, the patches fold and one line for the
-show (what it is, its name ●, open ▾, save, as…, new) — no pills, no
+show (what it is, its name ●, open ▾, save, as, new) — no pills, no
 "starts on", no drop-down, no module-preset fold. The pads are the desk's
 to set; `startup` stays in the show file for Home. The Drive library's
 `hidden.json` was deleted and the four unhidden shipped presets adopted
