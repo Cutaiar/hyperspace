@@ -21,7 +21,7 @@ bottom (``page``):
   PRESET      the preset strip over the ``presets`` document kind
               (loadable.py): loaded patch ● · new · save · as — the
               name is a readout. No list and no arrows: which patch a deck
-              holds is the meta controller's to choose — load on GRAPH's
+              holds is the meta controller's to choose — open on GRAPH's
               deck row (ui_browse.py), a pad, the walk
   trash (n) ▸ only while the trash holds something: its own popup —
               restore per file, "empty trash…" asked twice in place
@@ -235,6 +235,13 @@ def _name_field(panel, key: str, commit, hint: str = "patch name",
     return True
 
 
+def cancel_naming(panel) -> None:
+    """Shut whatever name field is open, writing nothing. What a field commits to
+    is read when it is answered, not when it was begun, so a name half typed for
+    one deck must not be left standing over another (`ui_graph._arrive`)."""
+    _state(panel)["naming"] = None
+
+
 def _begin_naming(panel, key: str, seed: str) -> None:
     st = _state(panel)
     st["naming"], st["buf"], st["focus"] = key, seed, True
@@ -295,6 +302,15 @@ def save_chip(panel, group: str, label: str, lit: bool, *, key: str | None = Non
     return hit
 
 
+def _loaded_patch(panel):
+    """The loadable patch behind the panel's deck, or None (a module group, or a
+    panel from a test without a library)."""
+    lib = getattr(panel, "library", None)
+    if lib is None or lib.reg is None:
+        return None
+    return getattr(lib, "loaded_patch", None)
+
+
 # ---- duplicate, on GRAPH's deck row: one press, a new patch ----
 
 DUPLICATE = "duplicate"
@@ -304,8 +320,13 @@ SAVED_S = 4.0                    # how long the chip shows the new patch's name
 DUPLICATE_TIP = ("Save this deck as a new patch, in one press. It gets a fresh name grown from "
                  "the loaded one (moo → moo 2), in the same folder, and takes the next empty "
                  "pad. It never writes over a patch. Right-click to learn it to a desk or pad "
-                 "button. ▾ beside it: save under a name you type, or in a folder you pick.")
+                 "button. ▾ beside it: save over this patch, or save under a name you type "
+                 "or in a folder you pick.")
 MORE_ID = "graph.duplicate.more"  # the ▾ beside it
+MORE_DOT = "graph.duplicate.more.dot"        # …its edited dot, in `_state`'s rects
+MORE_TIP = ("Save over this patch, or as a new one under a name you type "
+            "or in a folder you pick")
+EDITED_TIP = "edited since the patch loaded — save writes it"
 MORE = "▾"
 SAVE_AS_ID = "graph.duplicate.save_as"       # …its two items
 SAVE_AS = "save as"
@@ -318,7 +339,7 @@ SAVE_AS_TIP = ("Type a name: the deck is saved as a new patch of that name in th
                "refused: nothing is written over.")
 SAVE_TO_TIP = ("Pick a folder and a name in the file dialog. It opens in the loaded patch's "
                "folder, else the library's patches folder; the patch must stay inside that "
-               "folder (subfolders and new folders are fine) so load and the pads find it.")
+               "folder (subfolders and new folders are fine) so open and the pads find it.")
 
 
 def duplicate_label(panel, now: float | None = None) -> str:
@@ -389,7 +410,7 @@ def duplicate_w(panel) -> float:
 
 
 def duplicate_chip(panel) -> bool:
-    """**duplicate** on GRAPH's deck row, beside **load** (ui_browse): one press saves
+    """**duplicate** on GRAPH's deck row, beside **open** (ui_browse): one press saves
     (`duplicate`), and the chip reads "saved <name>", lit, for `SAVED_S`. Its menu is
     `preset.save_new`'s, so Learn puts the same press on a desk or pad button. The ▾
     joined to its right opens **save as** (`begin_save_as`: a
@@ -413,17 +434,91 @@ def duplicate_chip(panel) -> bool:
     return hit
 
 
+# ---- new and save, on GRAPH's deck row ----
+
+NEW = "new"
+NEW_ID = "graph.new"
+NEW_TIP = ("A new patch on this deck: default values, shape → scene → All outputs — a "
+           "shape on every window. One undo step.")
+SAVE_ID = "graph.save"     # the ▾'s save item, for `tests/ui_driver.py`
+
+
+def new_w(panel) -> float:
+    """The room **new** takes on the deck row; 0 where it is not drawn."""
+    return ui.chip_w(NEW) if _loaded_patch(panel) is not None else 0.0
+
+
+def new_chip(panel) -> None:
+    """**new** on GRAPH's deck row: a blank patch on the deck the panel shows, its
+    chain laid out where the canvas is looking. One undo step. Nothing with no
+    loaded patch (a panel from a test without a library)."""
+    loaded_patch = _loaded_patch(panel)
+    if loaded_patch is None:
+        return
+    from . import ui_graph  # (late: ui_graph imports ui_routing, which imports this)
+
+    if ui.chip(f"{NEW}##{NEW_ID}"):
+        _guard(panel, loaded_patch.new, ui_graph.in_view(panel))
+        invalidate(panel, LOADABLE)
+    _rect(panel, NEW_ID)
+    if imgui.is_item_hovered():
+        ui.tooltip(NEW_TIP)
+
+
+def _save_item(panel) -> None:
+    """**save**, the ▾'s first item: the deck written over the patch it was loaded
+    from, the old file to the trash. Disabled with nothing loaded; a patch **new**
+    made and never written has no file to go over, so it opens the row's name field
+    instead, as **save as** does. Nothing with no library (a panel from a
+    test without one)."""
+    lib = getattr(panel, "library", None)
+    if lib is None or lib.reg is None:
+        return
+    cur = lib.current(LOADABLE)
+    imgui.begin_disabled(cur is None)
+    picked = imgui.selectable(f"{save_label(lib, LOADABLE)}##{SAVE_ID}", False)[0]
+    imgui.end_disabled()
+    _rect(panel, SAVE_ID)
+    if imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
+        ui.tooltip(save_tip(lib, LOADABLE))
+    if not picked:
+        return
+    if unsaved_patch(lib, LOADABLE):
+        _begin_naming(panel, NAMING, "")
+    else:
+        _guard(panel, lib.overwrite, LOADABLE)
+        invalidate(panel, LOADABLE)
+
+
+def deck_edited(panel) -> bool:
+    """Has the panel's deck moved off the patch it was loaded from? False with
+    nothing loaded, or no library (a panel from a test without one). On the list's
+    poll cadence, as the deck row is drawn every frame."""
+    lib = getattr(panel, "library", None)
+    if lib is None or lib.reg is None or lib.current(LOADABLE) is None:
+        return False
+    return dirty(panel, LOADABLE, polled=True)
+
+
 def _more(panel) -> None:
-    """The ▾ joined to **duplicate**, and its two items."""
+    """The ▾ joined to **duplicate**: **save**, then its two save-as items. A red dot
+    on its top-right corner while the deck has moved off its patch (`deck_edited`) —
+    what the pane strip's dot says, for the row the hand is on, since **save** is
+    inside the menu and cannot light up for it."""
     from . import ui_browse  # (late: ui_browse calls back into this module)
 
     imgui.same_line(0, 1)
     open_ = imgui.is_popup_open(MORE_ID)
     if ui.lit_chip(f"{MORE}##{MORE_ID}", open_ or ui_browse.is_saving(panel)):
         imgui.open_popup(MORE_ID)
+    edited = deck_edited(panel)
     if imgui.is_item_hovered():
-        ui.tooltip("More ways to save: under a name you type, or in a folder you pick")
+        ui.tooltip(MORE_TIP + (f"\n\n{EDITED_TIP}" if edited else ""))
+    _state(panel)["rects"].pop(MORE_DOT, None)
+    if edited:
+        _state(panel)["rects"][MORE_DOT] = ui.corner_dot()
     if imgui.begin_popup(MORE_ID):
+        _save_item(panel)
         if imgui.selectable(f"{SAVE_AS}##{SAVE_AS_ID}", False)[0]:
             begin_save_as(panel)
         if imgui.is_item_hovered():
@@ -487,7 +582,7 @@ def strip(panel, group: str) -> None:
 
     # ◀ name ▶ — the arrows step by name order; a module strip's name opens its list.
     # The loadable patches' strip is the name alone: which patch a deck holds is the
-    # meta controller's to choose (load on GRAPH's deck row, a pad, the walk)
+    # meta controller's to choose (open on GRAPH's deck row, a pad, the walk)
     arrows = group != LOADABLE
     imgui.begin_disabled(not listing)
     if arrows:
@@ -508,15 +603,14 @@ def strip(panel, group: str) -> None:
         if cur is None:
             ui.tooltip(f"no patch loaded{_on_deck(meta)}")
         elif group == LOADABLE:
-            ui.tooltip(f"{cur}{_on_deck(meta)}  ·  the loaded patch — load on the graph's "
+            ui.tooltip(f"{cur}{_on_deck(meta)}  ·  the loaded patch — open on the graph's "
                        "deck row picks another")
         else:
             ui.tooltip(f"{cur}  ·  click for the list")
     st["rects"].pop(f"strip.{group}.dot", None)
     if is_dirty:
         imgui.same_line(0, 2)
-        st["rects"][f"strip.{group}.dot"] = ui.dirty_dot("edited since the patch loaded — "
-                                                   "save writes it")
+        st["rects"][f"strip.{group}.dot"] = ui.dirty_dot(EDITED_TIP)
     if arrows:
         imgui.same_line(0, 2)
         if imgui.arrow_button("next", imgui.Dir.right):
@@ -763,7 +857,7 @@ def trash_line(panel) -> None:
     """Under the strip, only while the trash holds something: "trash (n) ▸",
     its popup (`_trash_popup`) restoring a file. The patches themselves are
     not listed in the pane: choosing one to load is the meta controller's,
-    the **load** chip on GRAPH's deck row (ui_browse). What was drawn is
+    the **open** chip on GRAPH's deck row (ui_browse). What was drawn is
     kept in `_state`'s ``page`` for the tests: the foot's lines, rects."""
     st = _state(panel)
     bin_ = trashed(panel)

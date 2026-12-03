@@ -389,10 +389,12 @@ PAN_PX = 10.0
 MONITOR_W = 0.22
 MONITOR_TIP = "What is on air: output 1, as the room sees it. Behind the nodes is the deck off air."
 # the head's deck row
-DECK_TIP = ("Which deck this panel shows and edits. Click for the other. Red: it is off air, "
-            "so nothing here reaches the room until the crossfader brings it up. Controllers "
-            "go where their players' duties say, whichever you look at, and a pad or an F-key "
-            "loads the deck off air. A load from this panel lands on the deck it shows.")
+DECK_TIP = ("Which deck this panel shows and edits: the lit one. Click the other for it. "
+            "Each says whether it is on air — what an off-air deck holds reaches no room "
+            "until the crossfader brings it up, and the canvas is framed red while you are "
+            "on it. Controllers go where their players' duties say, whichever you look at, "
+            "and a pad or an F-key loads the deck off air. A load from this panel lands on "
+            "the deck it shows.")
 COPY_LABEL = "copy on air to off air"
 COPY_TIP = ("Replace the deck off air with the look on air, running from where it is now, so "
             "the two are one until someone touches either. The deck on air does not move. "
@@ -400,7 +402,9 @@ COPY_TIP = ("Replace the deck off air with the look on air, running from where i
 FADE_TIP = ("Run the crossfader to the far end over the seconds beside this. A hand on the "
             "desk's crossfader ends it there. Fading into an empty deck is black.")
 OFF_AIR_FRAME = 3.0     # the red canvas frame's thickness, in points, while the panel is off air
-XFADE_MIN_W, SECONDS_W = 120.0, 56.0     # the head's crossfade slider and its seconds
+FADE_LABEL = "fade"
+XFADE_W, SECONDS_W = 200.0, 56.0     # the head's crossfade slider and its seconds
+XFADE_MIN_W = 120.0                  # …the narrowest it is squeezed to, on a narrow panel
 # a picture node's body is the picture it makes — its
 # thumbnail (`outputs.PreviewTextures`) in a box at the node's width
 # (`graphview.THUMB_H` tall), fitted whole; a geometry's scene picture is
@@ -1655,7 +1659,7 @@ def _head(panel, st: dict, view: graphview.View, selected: bool = False) -> None
     — patches, Turbo Tidy, the **areas** and **canvas** menus, the warnings, and
     what the page says in what is left. A page too narrow for a chip wraps it."""
     width = imgui.get_content_region_avail().x
-    _deck_row(panel, st)
+    _deck_row(panel, st, width)
     if _patches_chip(panel):                # the browser
         _wrap_for(ui.chip_w(TIDY_CHIP))
     _tidy_chip(st)
@@ -1711,8 +1715,8 @@ def _head_words(st: dict, view: graphview.View) -> None:
 
 
 def _tidy_chip(st: dict) -> None:
-    """**Turbo Tidy**, quiet (on the kit a ghost Button), and its flames."""
-    if ui.chip(TIDY_CHIP, variant="ghost"):
+    """**Turbo Tidy** and its flames."""
+    if ui.chip(TIDY_CHIP):
         st["tidy"] = True
         flames(st).burst = FLAME_BURST
     hot = imgui.is_item_hovered()
@@ -1854,27 +1858,70 @@ def _wrap_for(width: float) -> None:
         imgui.new_line()
 
 
-def _deck_row(panel, st: dict) -> None:
-    """The head's first line: which `Deck` the panel is on, the same
-    words as the window's title, red off air, a click for the other; then **load**
-    (a patch from the library onto the deck off air, ui_browse), **duplicate** (this
-    deck as a new patch, one press, ui_loadable), **playlist** (its
-    controls in a popup, ui_playlist) and the two verbs,
-    "copy on air to off air" and the crossfade, by hand and timed. Nothing with
+def _deck_chip_w(meta) -> float:
+    """What a deck chip is drawn at: the widest either deck's words get, over both
+    things they can say. "off air" is wider than "on air", and a drag that takes
+    the fader past the middle swaps which each deck says (`follow_fader`) — a chip
+    beside the fader that changed width there would move the track under the
+    pointer, and the track is absolute, so the mix would jump as the words
+    changed. One width, and the words change under a fader that does not move."""
+    return max(ui.chip_w(f"{meta.deck_name(d)} · {said}")
+               for d in meta.decks for said in ("on air", "off air"))
+
+
+def _deck_chip(panel, meta, st: dict, i: int, w: float) -> None:
+    """One end of the crossfader, said in words: the deck `i`, whether it is on
+    air, lit while it is the one the panel shows. A click moves the panel to it;
+    a click on the one it is on moves nothing."""
+    deck = meta.decks[i]
+    if ui.lit_chip(f"{meta.words(deck)}##graph.deck.{i}", deck is meta.panel,
+                   size=imgui.ImVec2(w, 0)) and deck is not meta.panel:
+        st["panel_to"] = deck
+    if imgui.is_item_hovered():
+        ui.tooltip(DECK_TIP)
+
+
+def _mixer_w(panel, meta, fader_w: float = XFADE_W) -> float:
+    """The room the crossfade line takes with a fader `fader_w` wide: the fade
+    verb, both decks' words around the fader, the seconds, and the copy."""
+    sp = imgui.get_style().item_spacing.x
+    return (ui.icon_chip_w(FADE_LABEL) + 2 * _deck_chip_w(meta)
+            + fader_w + SECONDS_W + ui.icon_chip_w(COPY_LABEL) + 6 * sp)
+
+
+def _fader_w(panel, meta, width: float) -> float:
+    """How wide to draw the fader on a row `width` wide. The rest of the line is
+    fixed, so the fader is what gives: full width where the row has the room, and
+    down to `XFADE_MIN_W` where it has not — the panel is never under
+    `ui.PANEL_W`, which at that floor leaves the line short of what the mixer
+    wants. Nothing is dropped; a row too narrow even for the floor wraps."""
+    spare = width - _mixer_w(panel, meta, 0.0)
+    return max(XFADE_MIN_W, min(XFADE_W, spare))
+
+
+def _deck_row(panel, st: dict, width: float) -> None:
+    """The head's first line, the patch's own chips then the deck's. **open**
+    (a patch from the library onto the deck off air, ui_browse), **new** (a blank
+    patch on this deck), **duplicate** (this deck as a new patch, one press, and
+    under its ▾ **save**, this deck over the patch it came from — ui_loadable) and
+    **playlist** (its controls in a popup, ui_playlist); then the crossfade, said
+    left to right — **fade**, deck 1's words, the fader, deck 2's words, the seconds
+    that fade runs over, and "copy on air to off air". Each deck says whether it is
+    on air and is lit while it is the one the panel shows, and a click on the other
+    moves the panel there (`_deck_chip`); both verbs are icons (`ui.icon_chip`),
+    their words in their hovers. Nothing with
     no meta controller (a panel from a test). A click moves the panel at the page's end
     (`_arrive`): this frame's view and selection are of the deck it is on."""
     meta = getattr(panel, "meta", None)
     if meta is None:                    # (a test's panel: the playlist's chip alone)
         ui_playlist.chip(panel, st)
         return
-    words = meta.words(meta.panel)
-    if ui.lit_chip(f"{words}##graph.deck", panel_off_air(panel)):
-        st["panel_to"] = meta.decks[1] if meta.panel is meta.decks[0] else meta.decks[0]
-    if imgui.is_item_hovered():
-        ui.tooltip(DECK_TIP)
     # choosing a patch to load is the meta controller's: onto the deck off air
-    _wrap_for(ui.chip_w(ui_browse.LABEL))
     ui_browse.chip(panel)
+    # a blank patch on this deck
+    if (w := ui_loadable.new_w(panel)) > 0:
+        _wrap_for(w)
+        ui_loadable.new_chip(panel)
     # and beside it, saving this deck as a new patch in one press
     _wrap_for(ui_loadable.duplicate_w(panel))
     ui_loadable.duplicate_chip(panel)
@@ -1882,30 +1929,49 @@ def _deck_row(panel, st: dict) -> None:
     if getattr(panel, "playing", None) is not None:
         _wrap_for(ui.chip_w(ui_playlist.label(panel.playing)))
         ui_playlist.chip(panel, st)
-    _wrap_for(ui.chip_w(COPY_LABEL))
-    if ui.chip(f"{COPY_LABEL}##graph.copy"):
-        copy_on_air(panel)
-    if imgui.is_item_hovered():
-        ui.tooltip(COPY_TIP)
-    reg = panel.reg
-    if "output.xfade" not in reg:           # (a test rig with no outputs hook)
+    chip_w = _deck_chip_w(meta)
+    if "output.xfade" not in panel.reg:  # (a test rig with no outputs hook: no fader)
+        _wrap_for(2 * chip_w + imgui.get_style().item_spacing.x)
+        _deck_chip(panel, meta, st, 0, chip_w)
+        imgui.same_line()
+        _deck_chip(panel, meta, st, 1, chip_w)
         return
-    _wrap_for(XFADE_MIN_W + ui.chip_w("fade") + SECONDS_W)
-    room = imgui.get_content_region_avail().x - ui.chip_w("fade") - SECONDS_W
-    panel._slider("output.xfade", max(XFADE_MIN_W, room - 2 * imgui.get_style().item_spacing.x))
-    imgui.same_line()
-    if ui.lit_chip("fade##graph.fade", meta.timed is not None):
+    # the crossfade as one line that reads left to right: the verb that runs it,
+    # the deck the fader's left end brings up, the fader, the deck its right end
+    # brings up — so the handle runs from one deck's words towards the other's,
+    # and a click on either moves the panel there. Then the seconds the verb
+    # runs over, and the copy between the decks. Both verbs are icons: their
+    # words are in their hovers, and neither is reached often enough to spend a
+    # row's width on
+    fader_w = _fader_w(panel, meta, width)
+    _wrap_for(_mixer_w(panel, meta, fader_w))
+    if ui.icon_chip(f"{FADE_LABEL}##graph.fade", "arrow_left_right", meta.timed is not None):
         meta.crossfade()
     if imgui.is_item_hovered():
         ui.tooltip(FADE_TIP)
     imgui.same_line()
+    _deck_chip(panel, meta, st, 0, chip_w)
+    imgui.same_line()
+    panel._slider("output.xfade", fader_w)
+    imgui.same_line()
+    _deck_chip(panel, meta, st, 1, chip_w)
+    imgui.same_line()
     panel._slider("output.xfade_s", SECONDS_W)
+    imgui.same_line()
+    if ui.icon_chip(f"{COPY_LABEL}##graph.copy", "clipboard_paste"):
+        copy_on_air(panel)
+    if imgui.is_item_hovered():
+        ui.tooltip(COPY_TIP)
 
 
 def _arrive(panel, st: dict) -> None:
-    """The page is drawn: the panel goes to the deck its chip was clicked for."""
+    """The page is drawn: the panel goes to the deck its chip was clicked for. A
+    name being typed is dropped on the way — the field commits to whatever deck
+    the panel is on when it is answered, and the name was begun for the one being
+    left (`ui_loadable.cancel_naming`)."""
     to = st.pop("panel_to", None)
     if to is not None:
+        ui_loadable.cancel_naming(panel)
         panel.meta.point_panel(to)
 
 

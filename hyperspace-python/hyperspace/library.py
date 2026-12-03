@@ -3865,7 +3865,7 @@ class DeckInstall(DeckInstallSlots, Install):
     def load_named(self, name: str) -> str | None:
         """The loadable patch `name`, by the meta controller's road (a pad's): onto
         the deck off air, never the room; refused, said, while the crossfader is
-        between its ends. The **load** chip's pick on GRAPH (ui_browse). Returns
+        between its ends. The **open** chip's pick on GRAPH (ui_browse). Returns
         the name loaded, None when it was not."""
         where = self._landing(name)
         if where is None:

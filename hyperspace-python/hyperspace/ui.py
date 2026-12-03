@@ -412,6 +412,22 @@ def checkbox(label: str, value: bool) -> tuple[bool, bool]:
     return imgui.checkbox(label, value)
 
 
+def icon_chip(label: str, icon: str, lit: bool = False) -> bool:
+    """A square chip the frame's height showing Lucide's `icon` where its words
+    would be — for a verb that is reached rarely and said in its hover, so the
+    row it is on stays short. Off the kit there is no icon to draw: the words,
+    as `lit_chip`."""
+    if ui_kit.ready():                  # on the kit (hyperspace/dkit): the same size and id
+        fh = imgui.get_frame_height()
+        return ui_fields.chip(label, imgui.ImVec2(fh, fh), lit=lit, color=DIM, icon=icon)
+    return lit_chip(label, lit)
+
+
+def icon_chip_w(label: str) -> float:
+    """The room `icon_chip` takes — its words' off the kit, where it draws them."""
+    return imgui.get_frame_height() if ui_kit.ready() else chip_w(label)
+
+
 def chip_group(labels, lit=None, tips=None) -> int | None:
     """Chips side by side as ONE group, each `lit` (a list; None: none lit)
     solid red while on, `tips` (a list; None for none) their hovers; on the
@@ -476,6 +492,23 @@ def dirty_dot(tip: str) -> tuple[float, float, float, float]:
     if imgui.is_item_hovered():
         tooltip(tip)
     return (cx - DOT_R, cy - DOT_R, cx + DOT_R, cy + DOT_R)
+
+
+CORNER_DOT_R = 4.0
+
+
+def corner_dot(colour=RED) -> tuple[float, float, float, float]:
+    """A filled disc of radius `CORNER_DOT_R` on the top-right corner of the item
+    just drawn, over it and taking no room of its own, so no row moves when it comes
+    and goes — a badge on a chip (GRAPH's deck row: the save menu's ▾ while the deck
+    has moved off its patch). Call it right after that item; it makes no item of its
+    own, so the item queries beside it still read the one under it. Returns the
+    disc's bounding box on screen (x0, y0, x1, y1)."""
+    a, b = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+    cx, cy = b.x - CORNER_DOT_R, a.y + CORNER_DOT_R
+    imgui.get_window_draw_list().add_circle_filled(
+        imgui.ImVec2(cx, cy), CORNER_DOT_R, u32(colour))
+    return (cx - CORNER_DOT_R, cy - CORNER_DOT_R, cx + CORNER_DOT_R, cy + CORNER_DOT_R)
 
 
 def fit_text(text: str, width: float) -> str:

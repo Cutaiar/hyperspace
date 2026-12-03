@@ -1,6 +1,7 @@
-"""GRAPH's deck row: load opens the library's patch folder and loads a pick onto the deck off air;
-duplicate writes a new patch beside the loaded one; save as never writes over a file, and save
-to replaces the patch whose file the dialog asked to replace."""
+"""GRAPH's deck row: open opens the library's patch folder and loads a pick onto the deck off air;
+duplicate writes a new patch beside the loaded one; save as never writes over a file, and save to
+replaces the patch whose file the dialog asked to replace; new starts a blank patch and save writes
+the deck back over its own file."""
 
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ from imgui_bundle import imgui
 from support.save_live import _graph
 from support.ui_shell import build_rig, rig  # noqa: F401 — the headless panel fixture
 
-from hyperspace import ui_loadable
+from hyperspace import loadable, ui, ui_graph, ui_loadable
 from hyperspace.library import LOADABLE
 
 FOLDER = "4-install-nov/distort"
@@ -20,8 +21,11 @@ FOLDER = "4-install-nov/distort"
 def _stand_in_meta(r):
     """Enough of a meta controller for GRAPH's deck row: the panel on deck 1, on air."""
     one, two = NS(name="deck 1"), NS(name="deck 2")
-    return NS(decks=(one, two), panel=one, on_air=one, timed=None,
-              words=lambda deck: f"{deck.name} · on air", playing=None)
+    m = NS(decks=(one, two), panel=one, on_air=one, timed=None, moved=[],
+           deck_name=lambda deck: deck.name, playing=None)
+    m.words = lambda deck: f"{deck.name} · {'on air' if deck is m.on_air else 'off air'}"
+    m.point_panel = m.moved.append
+    return m
 
 
 def _values(reg) -> dict:
@@ -68,7 +72,7 @@ def _one_click(tmp_path, monkeypatch):
         r.panel.meta = _stand_in_meta(r)
         d = _graph(r, monkeypatch)
         d.run(d.wait(2))
-        assert ui_loadable.DUPLICATE_ID in d.rects                     # beside load
+        assert ui_loadable.DUPLICATE_ID in d.rects                   # beside open
         load, save = d.rects["graph.load"], d.rects[ui_loadable.DUPLICATE_ID]
         assert save[0] > load[2] and abs(save[1] - load[1]) < 1      # on its line, right of it
         r.reg["view.bright"].set(0.37)
@@ -169,9 +173,10 @@ def _more_arrow(tmp_path, monkeypatch):
         r.panel.meta = _stand_in_meta(r)
         d = _graph(r, monkeypatch)
         d.run(d.wait(2))
-        d.rect(ui_loadable.DUPLICATE_ID), d.rect(ui_loadable.MORE_ID)          # both drawn
-        assert ui_loadable.SAVE_AS_ID not in d.rects
+        d.rect(ui_loadable.DUPLICATE_ID), d.rect(ui_loadable.MORE_ID)        # both drawn
+        assert ui_loadable.SAVE_ID not in d.rects and ui_loadable.SAVE_AS_ID not in d.rects
         d.run(d.click(ui_loadable.MORE_ID, frames=2), d.wait(1))
+        assert ui_loadable.SAVE_ID in d.rects                                # save, first
         assert ui_loadable.SAVE_AS_ID in d.rects and ui_loadable.SAVE_TO_ID in d.rects
 
 
@@ -454,3 +459,189 @@ KEY_CASES = {
 @pytest.mark.parametrize("case", sorted(KEY_CASES))
 def test_the_load_chord_opens_the_file_picker(tmp_path, monkeypatch, case):
     KEY_CASES[case](tmp_path, monkeypatch)
+
+
+# ---- new and save, beside save as ----
+
+
+def _save_writes_over_the_loaded_patch(tmp_path, monkeypatch):
+    """The ▾'s first item, no new file: the deck goes over the patch it was loaded from."""
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        lib.loaded_patch.save_as(f"{FOLDER}/moo")
+        r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+        r.reg["view.bright"].set(0.37)
+        want = _values(r.reg)
+        files = set((lib.home / "loadable").rglob("*.json"))
+
+        d.run(d.click(ui_loadable.MORE_ID, frames=2), d.wait(1),
+              d.click(ui_loadable.SAVE_ID, frames=2), d.wait(2))
+
+        assert set((lib.home / "loadable").rglob("*.json")) == files
+        assert lib.current(LOADABLE) == f"{FOLDER}/moo"
+        r.reg["view.bright"].set(0.9)
+        lib.load(LOADABLE, f"{FOLDER}/moo")
+        assert _values(r.reg) == want
+
+
+def _save_of_an_unwritten_patch_asks_for_a_name(tmp_path, monkeypatch):
+    """A patch **new** made has no file: the ▾'s save opens the row's name field."""
+    with build_rig(tmp_path) as r:
+        r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+        r.panel.library.loaded_patch.new((0.0, 0.0))
+        d.run(d.wait(2))
+        assert _naming(r) is None
+
+        d.run(d.click(ui_loadable.MORE_ID, frames=2), d.wait(1),
+              d.click(ui_loadable.SAVE_ID, frames=2), d.wait(2))
+
+        assert _naming(r) == ui_loadable.NAMING
+
+
+def _new_starts_a_blank_patch(tmp_path, monkeypatch):
+    """The chip is on the row, right of open, and makes the untitled patch."""
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        lib.loaded_patch.save_as(f"{FOLDER}/moo")
+        r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+        load, new = d.rects["graph.load"], d.rects[ui_loadable.NEW_ID]
+        assert new[0] > load[2] and abs(new[1] - load[1]) < 1    # on its line, right of it
+
+        d.run(d.click(ui_loadable.NEW_ID, frames=2))
+
+        assert lib.current(LOADABLE) == loadable.UNTITLED_PATCH
+
+
+
+
+def _edited_dot_on_the_arrow(tmp_path, monkeypatch):
+    """Save is inside the menu, so the ▾ carries the dot the pane strip shows."""
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        lib.loaded_patch.save_as(f"{FOLDER}/moo")
+        r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+        rects = ui_loadable._state(r.panel)["rects"]
+        assert ui_loadable.MORE_DOT not in rects          # saved: nothing to say
+
+        r.reg["view.bright"].set(0.37)
+        d.run(d.wait(int(ui_loadable.LIST_POLL * 60) + 4))   # the dot is on the poll cadence
+
+        dot = rects[ui_loadable.MORE_DOT]
+        arrow = d.rect(ui_loadable.MORE_ID)
+        assert dot[0] >= arrow[0] and dot[2] <= arrow[2]  # on the ▾, not beside it
+        assert dot[1] >= arrow[1] and dot[3] <= arrow[3]
+
+
+
+
+def _deck_toggle(tmp_path, monkeypatch):
+    """A deck at each end of the fader, the panel's lit; the other moves the panel."""
+    from hyperspace.deck import Mix, register_xfade
+
+    with build_rig(tmp_path) as r:
+        register_xfade(r.reg, Mix())                               # the row draws the fader
+        meta = r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+        one, two = d.rect("graph.deck.0"), d.rect("graph.deck.1")
+        fader = d.rect("##output.xfade")
+        assert abs(two[1] - one[1]) < 1 and abs(fader[1] - one[1]) < 1     # all on one line
+        assert one[2] <= fader[0] and fader[2] <= two[0]        # a deck at each end of it
+
+        d.run(d.click("graph.deck.1", frames=2))
+        assert meta.moved == [meta.decks[1]]
+
+        d.run(d.click("graph.deck.0", frames=2))
+        assert meta.moved == [meta.decks[1]]       # still on deck 1: its own chip moves nothing
+
+
+def _on_air_swap_does_not_move_the_fader(tmp_path, monkeypatch):
+    """A drag past the middle swaps what each deck says. "off air" is the wider
+    word, so a chip that took its words' width would shift the track beside it
+    under the pointer — and the track is absolute, so the mix would jump."""
+    from hyperspace.deck import Mix, register_xfade
+
+    with build_rig(tmp_path) as r:
+        register_xfade(r.reg, Mix())
+        meta = r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+        before = d.rect("##output.xfade"), d.rect("graph.deck.0")
+
+        meta.on_air = meta.decks[1]          # what `follow_fader` does mid-drag
+        d.run(d.wait(2))
+
+        assert meta.words(meta.decks[0]).endswith("off air")      # the words did change
+        assert d.rect("##output.xfade") == before[0]              # the track did not move
+        assert d.rect("graph.deck.0") == before[1]
+
+
+def _a_narrow_row_squeezes_the_fader(tmp_path, monkeypatch):
+    """Everything on the line but the fader is a fixed width, so the fader is what
+    gives: the narrowest panel (`ui.PANEL_W`) has less room than the mixer wants."""
+    from hyperspace.deck import Mix, register_xfade
+
+    with build_rig(tmp_path) as r:
+        register_xfade(r.reg, Mix())
+        r.panel.meta = _stand_in_meta(r)
+        wide, tight = 1200.0, ui.PANEL_W - 2 * ui.PANEL_EDGE
+        seen, real = {}, ui_graph._fader_w
+
+        def spy(panel, meta, width):          # the widths, measured inside a frame
+            seen["wide"] = real(panel, meta, wide)
+            seen["tight"] = real(panel, meta, tight)
+            seen["fits"] = ui_graph._mixer_w(panel, meta, seen["tight"])
+            return real(panel, meta, width)
+
+        monkeypatch.setattr(ui_graph, "_fader_w", spy)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+
+        assert seen["wide"] == ui_graph.XFADE_W                  # room to spare: full width
+        assert ui_graph.XFADE_MIN_W <= seen["tight"] < ui_graph.XFADE_W
+        assert seen["fits"] <= tight + 0.5                       # and the line holds it
+
+
+def _moving_deck_drops_a_name_being_typed(tmp_path, monkeypatch):
+    """The field commits to whatever deck the panel is on when it is answered, so a
+    name begun for one deck must not be left standing over another."""
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        lib.loaded_patch.save_as(f"{FOLDER}/moo")
+        meta = r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2), d.click(ui_loadable.MORE_ID, frames=2), d.wait(1),
+              d.click(ui_loadable.SAVE_AS_ID, frames=2), d.wait(2))
+        assert _naming(r) == ui_loadable.NAMING
+        files = set((lib.home / "loadable").rglob("*.json"))
+
+        d.run(d.click("graph.deck.1", frames=2), d.wait(2))
+
+        assert meta.moved == [meta.decks[1]]
+        assert _naming(r) is None
+        assert set((lib.home / "loadable").rglob("*.json")) == files
+
+
+ROW_CASES = {
+    "new starts a blank patch": _new_starts_a_blank_patch,
+    "save writes over the loaded patch": _save_writes_over_the_loaded_patch,
+    "save of an unwritten patch asks for a name": _save_of_an_unwritten_patch_asks_for_a_name,
+    "the arrow carries the edited dot": _edited_dot_on_the_arrow,
+    "the deck toggle shows both and moves the panel": _deck_toggle,
+    "an on-air swap does not move the fader": _on_air_swap_does_not_move_the_fader,
+    "a narrow row squeezes the fader": _a_narrow_row_squeezes_the_fader,
+    "moving deck drops a name being typed": _moving_deck_drops_a_name_being_typed,
+}
+
+
+@pytest.mark.parametrize("case", sorted(ROW_CASES))
+def test_the_deck_rows_new_and_save(tmp_path, monkeypatch, case):
+    ROW_CASES[case](tmp_path, monkeypatch)
