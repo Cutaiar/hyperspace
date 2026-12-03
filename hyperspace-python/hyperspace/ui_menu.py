@@ -44,7 +44,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from imgui_bundle import imgui
 
@@ -55,6 +55,20 @@ from . import ui, ui_kit
 # — and the difference only shows in the imgui path, where the two are
 # `ui._micro` and `imgui.text_disabled` as the menus always drew them.
 HEADING, NOTE, SEP, ITEM, SUB = "heading", "note", "sep", "item", "sub"
+
+# A searching menu's flat list (`flat`): a row's path, so a row says what it
+# applies to once it is out of the submenu that said it — "pictures › switch",
+# Blender's breadcrumbs. The path is the row's `prefix`, drawn dimmed and cut
+# before the label is: what is being picked is the LABEL.
+CRUMB = " › "
+NO_MATCH = "no match"
+# How much a match on a row's PATH is worth against one on its own label
+# (`score`): enough that "pictures" lists what is under pictures ▸, not
+# enough to put a path above a row the query names.
+PATH_WEIGHT = 0.9
+# A searching panel is capped to the window, less this, so its shadow shows
+# and a long list scrolls inside it rather than running off the screen.
+SEARCH_MARGIN = 16.0
 
 _ID_CUT = re.compile(r"[^0-9a-zA-Z._:-]+")
 
@@ -86,6 +100,14 @@ class Row:
     # submits the labels it always did. The kit's panel keys every row by
     # its id either way.
     named: bool = False
+    # Is this row ONLY in the search? A row behind a dialog — every effect
+    # file, which the picker shows as tiles rather than as rows — is still
+    # something a person types the name of, so the flat list carries it and
+    # the menu itself does not (`flat`).
+    search_only: bool = False
+    # The submenus this row came from, dimmed before its label in a search's
+    # flat list ("pictures › " on "switch"); "" everywhere else.
+    prefix: str = ""
 
 
 class Menu:
@@ -97,6 +119,7 @@ class Menu:
 
     def __init__(self, key: str) -> None:
         self.key = key
+        self.hint = ""                       # the search field's placeholder
         self.rows: list[Row] = []
         self._open: list[Row] = []           # the sub being filled
         self._acts: dict[str, Callable[[], object]] = {}
@@ -130,6 +153,17 @@ class Menu:
         self._seen.add(out)
         return out
 
+    def search(self, hint: str) -> None:
+        """Say this menu SEARCHES: a field at its head (`hint` its
+        placeholder), and a query flattens every row under it to one
+        breadcrumbed list, ranked (`flat`).
+
+        The field and its keys are the kit's (`dkit.menu.popup`'s `search`);
+        the filter is here, because only this side knows a row's path. The
+        imgui renderer has none: it draws the menu it always did.
+        """
+        self.hint = hint
+
     def heading(self, text: str) -> None:
         """A label over the rows under it (the subject, usually)."""
         if text:
@@ -149,11 +183,18 @@ class Menu:
     def item(self, label: str, on_pick: Callable[[], object] | None = None, *,
              id: str | None = None, enabled: bool = True,
              checked: bool | None = None, shortcut: str = "",
-             variant: str = "default", tip: str = "", icon: str = "") -> str:
-        """One pickable row. Returns its id."""
+             variant: str = "default", tip: str = "", icon: str = "",
+             search_only: bool = False) -> str:
+        """One pickable row. Returns its id.
+
+        `search_only`: the row is in the SEARCH's list and not in the menu
+        (`Row.search_only`) — what a dialog shows instead of rows, still
+        reachable by typing its name.
+        """
         rid = self._id(label, id)
         self._at().append(Row(ITEM, rid, label, enabled, checked, shortcut,
-                              variant, tip, icon, named=id is not None))
+                              variant, tip, icon, named=id is not None,
+                              search_only=search_only))
         if on_pick is not None:
             self._acts[rid] = on_pick
         return rid
@@ -237,6 +278,69 @@ class Menu:
                      if r.kind == ITEM and r.label.startswith(prefix)), None)
 
 
+# ------------------------------------------------------------------- search
+
+def _walk_paths(rows: list[Row], path: tuple[str, ...] = ()):
+    """Every pickable LEAF under `rows`, with the submenu labels above it."""
+    for r in rows:
+        if r.kind == SUB:
+            yield from _walk_paths(r.rows, (*path, r.label))
+        elif r.kind == ITEM:
+            yield path, r
+
+
+def crumbs(path: tuple[str, ...]) -> str:
+    """The dimmed lead-in a row out of `path` carries: its submenus, in
+    order, ending in the separator before its own label."""
+    return (CRUMB.join(path) + CRUMB) if path else ""
+
+
+def score(path: tuple[str, ...], label: str, query: str) -> float:
+    """How well a row answers `query`; 0 for not at all.
+
+    cmdk's `commandScore` (`dkit.comp_command`), which is a ranked
+    SUBSEQUENCE match — "sw" finds "switch", "dod" puts "Dodecahedron"
+    above "Great Dodecahedron" — asked twice: on the row's own label and on
+    its whole path. The label's answer wins, because that is the word the
+    person is typing; the path still matches, so "pictures" finds every row
+    under pictures ▸, a little below a row called that.
+    """
+    from .dkit.comp_command import command_score
+    whole = " ".join((*path, label))
+    return max(command_score(label, query), PATH_WEIGHT * command_score(whole, query))
+
+
+def flat(m: Menu, query: str) -> list[Row]:
+    """`m`'s rows as ONE list for `query`: every leaf under it, ranked,
+    carrying the path it came from as its dimmed prefix (`crumbs`).
+
+    Headings, notes and rules go: they belong to the shape the search has
+    just dissolved. A row's id does not change, so the action behind it is
+    still `Menu.pick`'s and a test still finds it by the name it had. A
+    query that leaves nothing gives one note (`NO_MATCH`), because a panel
+    of no rows reads as a panel that failed to open.
+    """
+    hits = []
+    for path, r in _walk_paths(m.rows):
+        s = score(path, r.label, query)
+        if s > 0.0:
+            hits.append((s, Row(ITEM, r.id, r.label, r.enabled, r.checked,
+                                r.shortcut, r.variant, r.tip, r.icon,
+                                named=r.named, prefix=crumbs(path))))
+    hits.sort(key=lambda h: -h[0])              # stable: ties keep menu order
+    return [r for _s, r in hits] or [Row(NOTE, label=NO_MATCH)]
+
+
+def shown(rows: list[Row]) -> list[Row]:
+    """`rows` as the MENU draws them: without the search-only ones."""
+    out = []
+    for r in rows:
+        if r.search_only:
+            continue
+        out.append(replace(r, rows=shown(r.rows)) if r.kind == SUB else r)
+    return [r for r in out if r.kind != SUB or r.rows]
+
+
 # -------------------------------------------------------------------- imgui
 
 def draw_imgui(m: Menu) -> str | None:
@@ -245,7 +349,9 @@ def draw_imgui(m: Menu) -> str | None:
     The renderer the panel's param menus use, and GRAPH's fallback with
     ``HYPERSPACE_KIT=0``. Returns the chosen id, having run its action.
     """
-    rid = _rows_imgui(m.rows)
+    # the search-only rows are the SEARCH's (`Row.search_only`), and this
+    # renderer has no search: it draws the menu it always drew
+    rid = _rows_imgui(shown(m.rows))
     m.pick(rid)
     return rid
 
@@ -284,7 +390,8 @@ def _rows_imgui(rows: list[Row]) -> str | None:
 def _label_imgui(r: Row) -> str:
     """A row's imgui label: ``label##id`` where the caller named the id,
     the bare label otherwise (`Row.named`)."""
-    return f"{r.label}##{r.id}" if r.named else r.label
+    label = f"{r.prefix}{r.label}"
+    return f"{label}##{r.id}" if r.named else label
 
 
 def _tip_imgui(r: Row) -> None:
@@ -311,7 +418,8 @@ def kit_items(rows: list[Row]):
         else:
             out.append(M.Item(id=r.id, label=r.label, icon=r.icon,
                               shortcut=r.shortcut, variant=r.variant,
-                              checked=r.checked, enabled=r.enabled))
+                              checked=r.checked, enabled=r.enabled,
+                              prefix=r.prefix))
     return out
 
 
@@ -326,25 +434,37 @@ def draw_kit(panel, m: Menu, at: tuple[float, float] | None = None) -> str | Non
     Placement is `comp_context_menu.place_at_pointer`, the measured law for
     a panel opened at a pointer rather than against a trigger, so a menu on
     the canvas lands where the one on the side pane would.
+
+    A menu that SEARCHES (`Menu.search`) is drawn with the field at its head
+    and, while anything has been typed, with the flat ranked list in place of
+    its own rows (`flat`). The query is read here, before the rows are made,
+    because the kit's panel owns the field and this side owns what a row
+    means. Such a panel is capped to the window and its rows scroll: a
+    search can leave more rows than any menu was shaped for, and a panel that
+    grew to the window on the first letter would not read as a menu at all.
     """
     CX, M = ui_kit.mod("comp_context_menu"), ui_kit.mod("menu")
     B = ui_kit.mod("box")
     kit = ui_kit.begin(panel)
-    items = kit_items(m.rows)
+    hint = m.hint or None
+    query = M.query(kit, m.key) if hint else ""
+    items = kit_items(flat(m, query) if query else shown(m.rows))
+    max_h = min(M.search_max_h(hint),
+                max(kit.viewport.h - 2.0 * SEARCH_MARGIN, M.SEARCH_H)) if hint else None
     if imgui.is_popup_open(m.key):
-        cw, ch = M.measure(kit, items, CX.MIN_W)
-        w, h = cw + 2.0 * M.PAD, ch + 2.0 * M.PAD
+        w, h = M.panel_size(kit, items, CX.MIN_W, search=hint, max_h=max_h)
         px, py = at if at is not None else (0.0, 0.0)
         panel_rect = CX.place_at_pointer(px, py, w, h, kit.viewport)
         imgui.set_next_window_pos(imgui.ImVec2(panel_rect.x, panel_rect.y))
     rid = M.popup(kit, m.key, items, min_w=CX.MIN_W,
-                  row_id=lambda it, i: it.id or f"{m.key}.{i}")
-    _tips_kit(kit, m, items, B, M)
+                  row_id=lambda it, i: it.id or f"{m.key}.{i}",
+                  search=hint, max_h=max_h)
+    _tips_kit(kit, m, items, B, M, M.head_h(hint))
     m.pick(rid)
     return rid
 
 
-def _tips_kit(kit, m: Menu, items, B, M) -> None:
+def _tips_kit(kit, m: Menu, items, B, M, head: float = 0.0) -> None:
     """The tooltip of whichever row the pointer is on, in any open panel.
 
     dkit's rows carry no tooltip of their own, and a row's rect is only
@@ -370,7 +490,9 @@ def _tips_kit(kit, m: Menu, items, B, M) -> None:
             continue
         x, y, w, _h = rect
         inset = M.PAD + (0.0 if key == m.key else M.SUB_BORDER)
-        iy = y + inset
+        # the search field sits above the TOP panel's rows, and nothing
+        # above a submenu's
+        iy = y + inset + (head if key == m.key else 0.0)
         for it in rows:
             rh = M.row_h(it)
             if x <= mouse.x < x + w and iy <= mouse.y < iy + rh:
@@ -383,13 +505,16 @@ def _tips_kit(kit, m: Menu, items, B, M) -> None:
 
 def _cut_label(kit, it, cw: float, M) -> str:
     """The row's whole label, where the panel's cap cut it; "" otherwise."""
-    label = getattr(it, "label", "")
+    label = f'{getattr(it, "prefix", "")}{getattr(it, "label", "")}'
     if not label or getattr(it, "kind", "item") == "sep":
         return ""
     D = ui_kit.mod("draw")
     size = 12 if getattr(it, "kind", "item") == "label" else 14
     variant = "medium" if getattr(it, "kind", "item") == "label" else "regular"
+    # `label_room` has already taken the prefix off, and `label` carries it:
+    # give it back, so the row is only "cut" when the two together do not fit
     room = M.label_room(it, cw, kit) if size == 14 else cw - 2 * M.ITEM_PAD_X
+    room += D.text_w(getattr(it, "prefix", ""), kit.faces, "regular", 14)
     return label if D.text_w(label, kit.faces, variant, size) > room + 0.5 else ""
 
 

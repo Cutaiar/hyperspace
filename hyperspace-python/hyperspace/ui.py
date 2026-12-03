@@ -828,8 +828,8 @@ CHEATSHEET = [
     ("Cmd+[ ]", "panel section back · forward"),
     ("H / ?", "panel / this sheet"),
     ("T", "tidy the graph: lay every node out again, where you are"),
+    ("A", "add a node, where the pointer is"),
     ("G", "overlay: clicks through / back"),
-    ("Q", "quit"),
     # Xbox-layout gamepad, Bluetooth or USB (gamepad.py holds the map)
     ("pad S N · E W", "faces · lines · points · screen strokes"),
     ("pad BACK", "held: the base chase keeps what the sources moved"),
