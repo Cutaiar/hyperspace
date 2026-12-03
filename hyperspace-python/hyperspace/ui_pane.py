@@ -139,16 +139,15 @@ MENU = tuple(k for k in KEYS if k not in TABS)  # the sections chip's menu: the 
 CHIP_DOT_R = 3.0         # px: the dirty dot in a chip's corner (`_corner_dot`)
 ROUTING = "routing"      # the section a picked desk control never dims (`_body`)
 CHIP_MAX = 220.0         # px: the most a chip's words take
-# The sections chip's own word, and the Select's placeholder on the kit
-# (`ui_switcher`): a view's chip says the view's name, and this says what
-# the menu holds when the view is not one of them. Lower case with the
-# rest of the interface.
+# The sections chip's own word, and the name of the kit's ellipsis
+# trigger (`ui_switcher`): what the menu holds, for a tooltip and for the
+# chip's words. Lower case with the rest of the interface.
 SECTIONS_WORD = "sections"
 WRITE_AFTER_S = 0.5      # a setting in ui.json is written this long after the last change
 COST_KEEP = 0.9          # a body's running mean: this much the last mean, the rest the newest
 NOTHING = "nothing selected — click a node, a cable or a group on the canvas"
 VIEW_TIP = "Show this in the pane (⌘[ / ⌘] step back and forward)"
-MENU_TIP = "The sections a node on the canvas leads to: show one in the pane"
+MENU_TIP = "The sections that do not fit the row: show one in the pane"
 BACK_TIP = "Back to what is selected on the canvas"
 
 

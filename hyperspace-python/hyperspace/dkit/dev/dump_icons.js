@@ -21,9 +21,10 @@ const WANT = [
   "chevron-left", "chevron-up", "plus", "minus", "x", "check", "search",
   "trash-2", "copy", "link", "unlink", "eye", "eye-off", "lock", "unlock",
   "play", "pause", "grip-vertical", "pencil", "circle", "info",
-  // Hyperspace's side pane (hyperspace/ui_switcher.py): its seven views and
-  // its patch strip
+  // Hyperspace's side pane (hyperspace/ui_switcher.py): one icon per
+  // section, since any of them can be a tab, and its patch strip
   "mouse-pointer-2", "list-music", "users", "route", "cpu", "audio-lines",
+  "snowflake", "grid-3x3", "film", "hand", "video", "monitor",
   "save", "save-all", "rotate-ccw", "folder-open",
 ]
 
