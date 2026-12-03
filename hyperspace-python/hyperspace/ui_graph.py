@@ -341,7 +341,8 @@ AREA_TIP = "Frame the canvas on this area's boxes (a click on its title does the
 TITLE_ALPHA = 0.30       # faint: behind the nodes, never one of them
 # the canvas's ground: a dot at each grid crossing instead of the editor's
 # ruled lines, which read as a grid of boxes behind the boxes that matter
-DOT_R = 1.1              # px on screen, whatever the zoom
+DOT_R = 0.98             # px on screen a dot's half-width, whatever the zoom
+#                          (a square's corners: a touch under the circle it replaced)
 DOT_ALPHA = 0.16         # of `ui.TEXT`: a dot covers far less ground than a ruled line,
 #                          so it carries more ink than one and still reads quieter
 DOT_MIN_PX = 16.0        # the closest two dots come on screen at full strength;
@@ -2565,6 +2566,12 @@ def title_fit(words: str, short: str, room: float, zoom: float, em: float,
     return short, floor
 
 
+def _dot_walk(wide: float, high: float, dx: float, dy: float) -> tuple[int, int]:
+    """How many dots a canvas rect `wide` × `high` canvas units takes at steps
+    `dx` × `dy`, with one past each edge so a pan brings in no empty band."""
+    return int(wide / dx) + 2, int(high / dy) + 2
+
+
 def _dot_grid(base: float, zoom: float) -> tuple[float, float]:
     """One axis of the dot grid: its step in canvas units, and how far the dots
     halfway along it have faded in (0 → not there yet, 1 → as solid as the rest).
@@ -2594,7 +2601,8 @@ def _dots(st: dict) -> None:
     are there, and how strongly, is `_dot_grid`'s per axis. The grid is walked at
     half its step wherever the dots between are visible: an even index along an
     axis is one of the step's own, an odd one is halfway, and a dot halfway along
-    both fades with whichever axis has come in least."""
+    both fades with whichever axis has come in least. More dots than `DOT_MAX`
+    and the fade is dropped — the step's own dots are the grid, and still drawn."""
     (x0, y0), (x1, y1) = st["seen_rect"]
     zoom = st["zoom"] or 1.0            # canvas units a screen px
     size = ed.get_style().grid_size
@@ -2602,8 +2610,10 @@ def _dots(st: dict) -> None:
     sy, fy = _dot_grid(float(size.y) or 32.0, zoom)
     dx = sx / 2.0 if fx > DOT_FLOOR else sx     # what the walk steps by
     dy = sy / 2.0 if fy > DOT_FLOOR else sy
-    cols = int((x1 - x0) / dx) + 2
-    rows = int((y1 - y0) / dy) + 2
+    cols, rows = _dot_walk(x1 - x0, y1 - y0, dx, dy)
+    if cols * rows > DOT_MAX:           # the fade is what costs: the grid itself is cheap
+        dx, dy = sx, sy
+        cols, rows = _dot_walk(x1 - x0, y1 - y0, dx, dy)
     if cols <= 0 or rows <= 0 or cols * rows > DOT_MAX:
         return
     k = ui.TEXT
@@ -2613,6 +2623,8 @@ def _dots(st: dict) -> None:
     paint = [[ui.u32(imgui.ImVec4(k.x, k.y, k.z, DOT_ALPHA * min(ax[i], ay[j])))
               for j in (0, 1)] for i in (0, 1)]
     dl = imgui.get_window_draw_list()
+    # a square, not a circle: imgui draws no circle under half a unit, and a dot
+    # this small is zoomed in to a square's few px anyway — at a third of the mesh
     r = DOT_R * zoom
     # the walk starts on a crossing of the step itself, so an even index is one
     first_x = math.floor(x0 / sx) * sx
@@ -2620,7 +2632,8 @@ def _dots(st: dict) -> None:
     for i in range(cols):
         x, row = first_x + i * dx, paint[i & 1]
         for j in range(rows):
-            dl.add_circle_filled(imgui.ImVec2(x, first_y + j * dy), r, row[j & 1], 6)
+            y = first_y + j * dy
+            dl.add_rect_filled(imgui.ImVec2(x - r, y - r), imgui.ImVec2(x + r, y + r), row[j & 1])
 
 
 def _titles(st: dict, lay: graphview.Layout) -> None:
