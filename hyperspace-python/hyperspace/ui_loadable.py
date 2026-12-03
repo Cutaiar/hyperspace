@@ -253,7 +253,25 @@ def save_tip(lib, group: str) -> str:
     cur = lib.current(group)
     if cur is None:
         return "No patch loaded: as… saves the settings as a new one"
+    if unsaved_patch(lib, group):
+        return "Save the settings as a new patch (this one was never opened from a file)"
     return f"Write the settings over {cur} (the old file goes to the trash)"
+
+
+def unsaved_patch(lib, group: str) -> bool:
+    """Was the loaded patch never opened from a file — `new`'s blank one or
+    the launch's default (`LoadedPatch.unsaved`), or a name with no file
+    behind it? Save then acts as as…, so a look nobody opened from disk
+    never writes over the file that happens to share its name (a library
+    with a patch called `untitled` or `hypercube` keeps it). The flag is
+    the landing's, carried by the undo marks (`library.Marks`), so undoing
+    New hands back a patch with a file and its save writes that file."""
+    loaded_patch = getattr(lib, "loaded_patch", None) if group == LOADABLE else None
+    if loaded_patch is None:
+        return False
+    cur = lib.current(group)
+    return bool(getattr(loaded_patch, "unsaved", False)) or (
+        cur == loadable.UNTITLED_PATCH and lib.path_of(group, cur) is None)
 
 
 def save_chip(panel, group: str, label: str, lit: bool, *, key: str | None = None) -> bool:
@@ -525,12 +543,7 @@ def strip(panel, group: str) -> None:
             ui.tooltip("A new patch: default values, shape → scene → All outputs — "
                        "a shape on every window")
         imgui.same_line()
-    # a loadable patch `new` made and nothing saved names itself — a loadable patch
-    # that happens to be called `untitled` is never written over (the flag
-    # counts while `untitled` is current: an undo of New hands back the
-    # loadable patch before, which saves as it always did)
-    unsaved = loaded_patch is not None and cur == loadable.UNTITLED_PATCH and (
-        bool(getattr(loaded_patch, "unsaved", False)) or lib.path_of(group, cur) is None)
+    unsaved = unsaved_patch(lib, group)
     if save_chip(panel, group, word, is_dirty):
         if unsaved:
             _begin_naming(panel, group, "")      # unnamed: save acts as as…

@@ -7,7 +7,7 @@ import pytest
 from support.loadable import boot, put
 
 from hyperspace import graph as G
-from hyperspace import loadable, routing
+from hyperspace import graphview, loadable, routing
 from tools.migration import graphmigrate
 
 from ._2 import make
@@ -41,6 +41,27 @@ def test_a_new_patch_is_build_values_no_routes_and_the_visible_scene_chain(tmp_p
     reg["late.alpha"].set_value(0.5)
     lib.install.new()                                  # a fresh project: fresh values everywhere
     assert late.alpha == 1.0
+
+
+def test_the_default_patch_is_a_new_patch_named_hypercube_with_no_undo_step(rig):
+    """What a launch with no startup patch comes up on: the fresh look, the
+    scene chain wired, under a name of its own — and no step to undo."""
+    lib, lp = rig.lib, rig.loaded_patch
+    said = lp.default()
+    assert said == [loadable.DEFAULT_SAID] and lib.status == loadable.DEFAULT_SAID
+    assert lp.current == loadable.DEFAULT_PATCH == "hypercube"
+    assert lp.unsaved and not lib.is_dirty(loadable.GROUP)   # clean until a knob moves
+    assert [(w.src, w.dst) for w in lp.graph.wiring.wires] == list(graphview.SCENE_CHAIN)
+    assert lp.layout == {}                                   # GRAPH opens as a tidy leaves it
+    doc = lp.document(loadable.DEFAULT_PATCH)
+    fresh = dict(doc, name=loadable.UNTITLED_PATCH)
+    lp.new()                                                 # the same look, its chain placed
+    laid = lp.document(loadable.UNTITLED_PATCH)
+    assert lp.layout and dict(laid, **{loadable.LAYOUT_KEY: {}}) == dict(fresh, **{
+        loadable.LAYOUT_KEY: {}})
+    lp.default()
+    rig.reg["view.bright"].set_value(0.4)
+    assert lib.is_dirty(loadable.GROUP)                      # …and the dot lights then
 
 
 def test_a_new_patch_inherits_nothing_from_the_last_look(rig):

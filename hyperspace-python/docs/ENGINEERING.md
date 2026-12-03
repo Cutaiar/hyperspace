@@ -1249,7 +1249,25 @@ loads, is a fixed point and draws what the migrated file draws on the golden
 rig (`golden_frames.picture`); `--force NAME` writes one anyway). **A new loadable patch**
 (`LoadedPatch.new`) is the library's fresh values, routes cleared, the desk
 written as the default patch layer (`fresh_desk()`), and
-`{"frame": "wired"}`; it is named `untitled` and dirty until saved. **Tools:**
+`{"frame": "wired"}`; it is named `untitled` and dirty until saved. **The
+default patch** (`LoadedPatch.default`) is that same look named `hypercube`,
+landed by `Deck.build` when the show a launch opens names no startup patch
+(or names one that is gone), with no undo step — so the app comes up on a
+tesseract turning in the scene instead of a black frame. It is `unsaved`
+like a new patch but clean against the look it just landed, so the dirty dot
+lights at the first move rather than at the launch, and it carries **no
+layout**, so GRAPH lays every node out in its area and the page opens as a
+tidy leaves it (`ui_graph.tidy` forgets the stored positions for the same
+picture); a new patch places its chain where the canvas is looking, a launch
+is looking nowhere yet. **A patch opened from no file is never saved over
+one**: while `LoadedPatch.unsaved` stands — the blank patch and the launch's
+default — the strip's save acts as as… and asks for a name
+(`ui_loadable.unsaved_patch`, read by both strips and by the save hover), so
+a library that holds a `hypercube` (or an `untitled`) keeps it. The flag is
+the landing's: the undo marks carry it (`library.Marks.take` / `put`), so
+undoing New hands back a patch that has a file and its save writes that file. The ids its landing finds nothing for are every effect file's params,
+dropped by a frame that holds no effect: that one warning is taken back, and
+whatever the launch itself warned of stands. **Tools:**
 `tools/golden_frames.py` writes each golden state as the output's own
 wires with the mutes all on; `--names` rewrites only the fixtures'
 recorded node names and asserts the `goldens` list is unchanged.
