@@ -1,7 +1,7 @@
 """A group's patch strip on dkit (`ui_kit`): what `ui_loadable.strip` draws
 where the kit is there — ◀ name ▶ as one joined group of the kit's outline
 Buttons, the dirty dot inside the name's button, and the strip's actions
-(new · save · as… · reset) flush right as the kit's Buttons: save solid in
+(new · save · as · reset) flush right as the kit's Buttons: save solid in
 the one red while there is something to write (the stock strip's lit
 chip), the rest quiet.
 
@@ -51,7 +51,7 @@ def _draw(panel, group: str, lib, meta) -> None:
     unsaved = L.unsaved_patch(lib, group)
     actions = (["new"] if loaded_patch is not None else []) + ["save", "as"] + \
         ([] if kind else ["reset"])
-    words = {"new": "new", "save": L.save_label(lib, group), "as": "as…", "reset": "reset"}
+    words = {"new": "new", "save": L.save_label(lib, group), "as": "as", "reset": "reset"}
 
     k = ui_kit.begin(panel)
     gap = T.SPACE[1]
@@ -84,7 +84,7 @@ def _nav(panel, k, group, cur, listing, is_dirty, meta, x, y, w, h) -> None:
     """◀ name ● ▶, one joined group; the arrows step by name order, a module
     strip's name opens its list. The loadable patches' strip is the name
     alone (and its dot): which patch a deck holds is the meta controller's
-    to choose — load… on GRAPH's deck row, a pad, the walk. The dirty dot
+    to choose — load on GRAPH's deck row, a pad, the walk. The dirty dot
     (a 12 px disc between the name and ▶) is a segment of its
     own, there only while the group has moved off its patch."""
     L, C, T = ui_loadable, ui_kit.mod("comp_button"), ui_kit.mod("tokens")
@@ -122,7 +122,7 @@ def _nav(panel, k, group, cur, listing, is_dirty, meta, x, y, w, h) -> None:
         if cur is None:
             ui.tooltip(f"no patch loaded{L._on_deck(meta)}")
         elif group == L.LOADABLE:
-            ui.tooltip(f"{cur}{L._on_deck(meta)}  ·  the loaded patch — load… on the graph's "
+            ui.tooltip(f"{cur}{L._on_deck(meta)}  ·  the loaded patch — load on the graph's "
                        "deck row picks another")
         else:
             ui.tooltip(f"{cur}  ·  click for the list")
@@ -163,7 +163,7 @@ def _action(panel, k, group, what, words, cur, is_dirty, unsaved, loaded_patch, 
             ui.tooltip(L.save_tip(lib, group))
         if s.clicked:
             if unsaved:
-                L._begin_naming(panel, group, "")      # unnamed: save acts as as…
+                L._begin_naming(panel, group, "")      # unnamed: save acts as the as chip
             else:
                 L._guard(panel, lib.overwrite, group)
                 L.invalidate(panel, group)

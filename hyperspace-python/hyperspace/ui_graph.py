@@ -1813,8 +1813,8 @@ def _wrap_for(width: float) -> None:
 
 def _deck_row(panel, st: dict) -> None:
     """The head's first line: which `Deck` the panel is on, the same
-    words as the window's title, red off air, a click for the other; then **load…**
-    (a patch from the library onto the deck off air, ui_browse), **save as** (this
+    words as the window's title, red off air, a click for the other; then **load**
+    (a patch from the library onto the deck off air, ui_browse), **duplicate** (this
     deck as a new patch, one press, ui_loadable), **playlist** (its
     controls in a popup, ui_playlist) and the two verbs,
     "copy on air to off air" and the crossfade, by hand and timed. Nothing with
@@ -1833,8 +1833,8 @@ def _deck_row(panel, st: dict) -> None:
     _wrap_for(ui.chip_w(ui_browse.LABEL))
     ui_browse.chip(panel)
     # and beside it, saving this deck as a new patch in one press
-    _wrap_for(ui_loadable.save_as_w(panel))
-    ui_loadable.save_as_chip(panel)
+    _wrap_for(ui_loadable.duplicate_w(panel))
+    ui_loadable.duplicate_chip(panel)
     # and so is the playlist: its controls in a popup under its chip
     if getattr(panel, "playing", None) is not None:
         _wrap_for(ui.chip_w(ui_playlist.label(panel.playing)))

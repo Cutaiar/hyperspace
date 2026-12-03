@@ -23,7 +23,7 @@ A learn writes into the **loaded patch**: the row
 goes into the live table — a knob's as a patch-layer desk row, a hand's
 as a route — and no file is written. The loadable patch's dirty dot (loadable.py,
 `LoadedPatch.signature` over the table) shows it until a save (⇧F, the loadable patch
-strip's save / as…); loading the loadable patch again throws it away. A desk learn
+strip's save / as); loading the loadable patch again throws it away. A desk learn
 on an invariant control or with the global layer up is refused
 (`learn_control` calls `refuse`): the reason is `last`, `refused` is set,
 nothing changes, and the learn **stays armed** — the

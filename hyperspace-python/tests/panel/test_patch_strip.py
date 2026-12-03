@@ -209,7 +209,7 @@ def test_new_then_save_never_writes_over_untitled(tmp_path, monkeypatch):
 
 def test_the_launch_default_never_writes_over_a_saved_patch_of_its_name(tmp_path):
     """A library with a patch called `hypercube` keeps it: the default patch
-    was opened from no file, so save acts as as… and the file's bytes stand."""
+    was opened from no file, so save acts as the as chip and the file's bytes stand."""
     with build_rig(tmp_path / "home") as rig:
         panel, lib = rig.panel, rig.lib
         path = lib.loaded_patch.save_as(loadable.DEFAULT_PATCH)

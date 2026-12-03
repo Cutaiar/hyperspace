@@ -1133,7 +1133,7 @@ session's: see A28).
    folder (`<home>/fx/`, or the shared library's).
 2. FX page, open Palette. Look at its controls with Mode on compress, then gradient.
 3. From the FX page's preset strip (under its title) load **sunset**.
-   Change one anchor colour, save it as your own (**as…**), load another
+   Change one anchor colour, save it as your own (**as**), load another
    effect preset, then yours again.
 
 **Right if:** (2) the page never scrolls; on compress you see Mode, a
@@ -1692,7 +1692,7 @@ hand).
 **Needs:** the copy.
 
 **Do:**
-1. Load a preset of yours (or make one with **as…**: "CHECK 53"). Change
+1. Load a preset of yours (or make one with **as**: "CHECK 53"). Change
    the brightness, press **save**. Press save again with no change. Then
    open the list and × it. `ls <home>/trash/presets/`.
 2. The list → **trash (n) ▸**. Restore the preset from L39.
@@ -1754,7 +1754,7 @@ them away (L122).
 
 **Do:**
 1. Both Macs pointed at the same folder (`[library] path`). On Mac A,
-   save a new preset (**as…**). Watch Mac B's PRESETS list.
+   save a new preset (**as**). Watch Mac B's PRESETS list.
 2. On Mac B, load that preset. On Mac A, change it and save it again.
 3. Check `config.toml`, `bindings.json` and `windows.json` in each home:
    their dates do not change on a save, and none of them is in the
@@ -4941,7 +4941,7 @@ named an fx module, and save it.
 
 **Right if:** no fx entry under module presets; the FX page is as before
 except the small strip under its "effects" title (name, arrows, save,
-as…, reset) is gone; no preset puts a note in the footer; your old preset
+as, reset) is gone; no preset puts a note in the footer; your old preset
 loads quietly and saves without the fx label.
 
 **Wrong if:** an fx strip or fx entry is still there, or a load says
@@ -5003,14 +5003,14 @@ the new line; the knob moves nothing; macro ▸ on the BPM.
    press Enter. Click **×** on a third.
 3. Open **trash (n) ▸** at the foot of the list and take the third back.
 4. Open the **patches** fold; rename one, × one.
-5. Open **open ▾** on the show line, then **as…**, name a show, and
+5. Open **open ▾** on the show line, then **as**, name a show, and
    **new**.
 6. On the desk press F1–F8 and a clip-row pad; hold an empty pad.
 
-**Right if:** (1) the strip reads ◀ name ● ▶ · new · save · as…; the list
+**Right if:** (1) the strip reads ◀ name ● ▶ · new · save · as; the list
 fills the page with every preset in the library and no others; the show
 line reads "show · the desk's pads, the session, the rig's wires", then
-the show's name, a red dot while unsaved, **open ▾**, **save**, **as…**,
+the show's name, a red dot while unsaved, **open ▾**, **save**, **as**,
 **new**. Nothing reads "starts on", "F1–F8", "show hidden", "factory" or
 "save copy", and no row is dim. (2) the click loads it and the strip
 names it; the rename sticks and the shows that name it follow; the × puts
@@ -8596,7 +8596,7 @@ what the desk's knobs do.
 
 **PRESETS page** — the preset strip over a list of every preset (click
 loads; rename, ×), the trash at its foot, the patches fold and one line
-for the show (open ▾ · save · as… · new).
+for the show (open ▾ · save · as · new).
 
 **Projector** — here, any second screen.
 
