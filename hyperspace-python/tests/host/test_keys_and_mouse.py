@@ -121,21 +121,23 @@ def test_a_keys_hold_time_reads_the_frames_clock(fake):
     assert keys.held(g.KEY_UP, 12.0) == 0.0          # a new press starts over
 
 
-def test_q_quits_esc_never_and_cmd_r_restarts_and_claims_rs_edge():
-    """Q closes (Esc does not), Cmd+R restarts the process, and the panel's restart
-    button restarts too. R alone is a table row: the loop leaves its edge for
-    `router.keys`; with ⌘ held the loop claims the edge first, so the
-    `key:R` row (camera.reset) never hears a restart."""
+def test_no_bare_key_quits_and_cmd_r_restarts_and_claims_rs_edge():
+    """No key the loop polls quits — neither Esc nor Q, which both used to
+    be a keystroke away from ending a show; the close button, Ctrl+C and the
+    window manager's own ⌘Q are what quit, and none comes through here. Cmd+R
+    restarts the process, and the panel's restart button restarts too. R
+    alone is a table row: the loop leaves its edge for `router.keys`; with ⌘
+    held the loop claims the edge first, so the `key:R` row (camera.reset)
+    never hears a restart."""
     g = app.glfw
     log: list[str] = []
-    h = _host(log, pressed={g.KEY_ESCAPE})
-    app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
-    assert "quit" not in log                                    # Esc is no footgun
-    log.clear()
-    h = _host(log, pressed={g.KEY_Q})
-    app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
-    assert log[2] == "quit" and "restart" not in log
-    log.clear()
+    for key in (g.KEY_ESCAPE, g.KEY_Q):
+        h = _host(log, pressed={key})
+        app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
+        assert "quit" not in log, key                           # no footgun
+        log.clear()
+    # and Q is free for a row of the table, as any other letter is
+    assert "Q" not in app.LOOP_KEYS
     h = _host(log, pressed={g.KEY_R})
     app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
     assert "restart" not in log and h.reg.fired == []           # the loop leaves R alone…

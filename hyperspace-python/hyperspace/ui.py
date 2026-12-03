@@ -148,6 +148,8 @@ KNOB_R = 18.0
 KNOB_COL = 84.0     # the column a knob and its words under it stand in ("z 0.100" fits)
 KNOB_THROW = 200.0
 PAD_BG = imgui.ImVec4(1, 1, 1, 0.045)           # the pad's ground, a shade over the panel's
+PALETTE_VEIL = imgui.ImVec4(0, 0, 0, 0.62)      # over the part of a Palette bar the slice leaves out
+PALETTE_INK = imgui.ImVec4(0.05, 0.05, 0.06, 1.0)  # a number on a light Palette dot
 LABEL_GAP = 12   # px between a label cell's text room and its control (Panel._label_cell)
 SCENE_COMBO_MIN = 100   # px; the analyzer's scene combo keeps this beside its label and Reset all
 ROUND = 8.0      # corner radius of frames; chips and grabs go rounder
@@ -824,12 +826,13 @@ CHEATSHEET = [
     ("B", "tap tempo · ⇧B LFO trigger"),
     ("Cmd+Z", "undo, after a change here · ⇧ redo (or Ctrl+Z)"),
     ("Home", "home patch, off air (fn ←)"),
+    ("Cmd+O", "load a patch off air: the file picker (or Ctrl+O)"),
     ("Cmd+R", "restart process"),
     ("Cmd+[ ]", "panel section back · forward"),
     ("H / ?", "panel / this sheet"),
     ("T", "tidy the graph: lay every node out again, where you are"),
+    ("A", "add a node, where the pointer is"),
     ("G", "overlay: clicks through / back"),
-    ("Q", "quit"),
     # Xbox-layout gamepad, Bluetooth or USB (gamepad.py holds the map)
     ("pad S N · E W", "faces · lines · points · screen strokes"),
     ("pad BACK", "held: the base chase keeps what the sources moved"),
@@ -1126,6 +1129,8 @@ class Panel:
         r.enum("ui.pad_view", "Pad view", lambda: self.__dict__.get("pad_view", 0),
                lambda i: setattr(self, "pad_view", int(i)), list(ui_pad_views.VIEW_LABELS),
                group="ui", persist=False, modulatable=False, tip=ui_pad_views.VIEW_TIP)
+        from . import ui_palette
+        ui_palette.declare(self, r)
         r.enum("ui.page", "Side pane view", lambda: self.page, lambda i: Panel.go_page(self, i),
                list(PAGE_KEYS), group="ui", persist=False, modulatable=False,
                tip="What the graph's side pane shows, at its full height: a section, or graph "

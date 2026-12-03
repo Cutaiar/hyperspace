@@ -1,6 +1,6 @@
 """GRAPH's deck row: load… opens the library's patch folder and loads a pick onto the deck off air;
-save as writes a new patch beside the loaded one, and save as name / to location never write over a
-file."""
+save as writes a new patch beside the loaded one; save as name never writes over a file, and save
+to location replaces the patch whose file the dialog asked to replace."""
 
 from __future__ import annotations
 
@@ -119,7 +119,7 @@ def _nothing_loaded(tmp_path, monkeypatch):
 
 
 def _dialog(tmp_path, monkeypatch):
-    """No ImFileDialog headless: the native one is asked, where the loaded patch is, with the
+    """The Mac's dialog is asked, where the loaded patch is, with the
     one-press name typed in; its answer saves there."""
     from imgui_bundle import portable_file_dialogs as pfd
 
@@ -139,7 +139,6 @@ def _dialog(tmp_path, monkeypatch):
             def result(self):
                 return str(lib.home / "loadable" / FOLDER / "picked.json")
 
-        monkeypatch.setattr(ui_browse, "_setup", lambda: False)
         monkeypatch.setattr(pfd, "save_file", Dialog)
         ui_browse.open_save(r.panel)
         assert asked["at"] == str(lib.home / "loadable" / FOLDER / "moo 2.json")
@@ -247,22 +246,209 @@ def _location_refused(tmp_path, monkeypatch):
         before = set(tmp_path.rglob("*.json"))
         assert ui_browse.save_at(r.panel, tmp_path / "Desktop" / "x.json") is None
         assert "patches folder" in lib.warning
-        moo = lib.path_of(LOADABLE, "moo")
-        text = moo.read_text()
-        assert ui_browse.save_at(r.panel, moo) is None                  # the dialog's "Replace?"
-        assert "already" in lib.warning and moo.read_text() == text
         assert set(tmp_path.rglob("*.json")) == before
 
 
-NEVER_OVER_CASES = {
+def _location_replaces(tmp_path, monkeypatch):
+    """A file already there is the one the dialog asked to replace: the deck is
+    written over that patch and its old text is kept in the trash."""
+    from hyperspace import ui_browse
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        lib.loaded_patch.save_as("moo")
+        lib.loaded_patch.save_as("other")           # the one loaded is not "moo"
+        moo = lib.path_of(LOADABLE, "moo")
+        was = moo.read_text()
+        r.reg["view.bright"].set(0.37)              # something to write over it
+        assert ui_browse.save_at(r.panel, moo) == "moo"
+        assert moo.read_text() != was
+        assert any(item.name == "moo" for item in lib.trash())
+
+
+def _location_replaces_the_file_picked(tmp_path, monkeypatch):
+    """The file the dialog asked to replace is the one written, and it keeps the
+    name it was listed by: a stem is no name (`Library.path_of` answers a name
+    inside a file before a file stem), so the pick is mapped by `Library.name_at`
+    and every pad and startup entry naming it still loads it."""
+    from hyperspace import ui_browse
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        base = lib.home / "loadable"
+        # one patch named "last-one" in a file of another stem…
+        lib.poll(1e9)
+        lib.loaded_patch.save_as("last-one")
+        (base / "last-one.json").rename(base / "other.json")
+        lib.poll(2e9)
+        # …and another whose own stem is "last-one"
+        lib.loaded_patch.save_as("Last One")
+        picked, bystander = base / "last-one.json", base / "other.json"
+        assert picked.exists() and lib.name_at(picked) == "Last One"
+        assert lib.name_at(bystander) == "last-one"
+        safe = bystander.read_text()
+
+        r.reg["view.bright"].set(0.37)
+        assert ui_browse.save_at(r.panel, picked) == "Last One"
+
+        assert bystander.read_text() == safe        # not the file the dialog asked about
+        assert lib.name_at(picked) == "Last One"    # its name, so a pad still finds it
+        assert any(item.name == "Last One" for item in lib.trash())
+
+
+def _location_replaces_a_link_not_its_target(tmp_path, monkeypatch):
+    """A symlink beside the patch it points at: the file the dialog asked about is
+    the one replaced. `Library.name_at` answers an exact path before a resolved
+    one, so which of the two the index lists first cannot decide the write."""
+    from hyperspace import ui_browse
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        base = lib.home / "loadable"
+        lib.poll(1e9)
+        lib.loaded_patch.save_as("A")
+        target = base / "a.json"
+        link = base / "b.json"
+        link.symlink_to(target)
+        lib.poll(2e9)
+        assert lib.name_at(link) == "b" and lib.name_at(target) == "A"
+
+        r.reg["view.bright"].set(0.37)
+        assert ui_browse.save_at(r.panel, link) == "b"
+        assert not link.is_symlink()                # written as a patch of its own
+        assert lib.name_at(target) == "A"           # the target is untouched
+
+
+OVER_CASES = {
     "the more arrow offers two ways to save": _more_arrow,
     "a typed name lands in the loaded folder": _typed_name,
     "a taken name is refused and the box stays open": _taken_name,
     "a location is named from the folder and file picked": _location_names,
-    "a location outside the library or over a file writes nothing": _location_refused,
+    "a location outside the library writes nothing": _location_refused,
+    "a location already there replaces that patch": _location_replaces,
+    "a replace writes the file picked, by its own name": _location_replaces_the_file_picked,
+    "a replace writes a link, not what it points at": _location_replaces_a_link_not_its_target,
 }
 
 
-@pytest.mark.parametrize("case", sorted(NEVER_OVER_CASES))
-def test_save_as_name_and_to_location_never_write_over_a_file(tmp_path, monkeypatch, case):
-    NEVER_OVER_CASES[case](tmp_path, monkeypatch)
+@pytest.mark.parametrize("case", sorted(OVER_CASES))
+def test_save_as_by_name_and_to_a_location(tmp_path, monkeypatch, case):
+    OVER_CASES[case](tmp_path, monkeypatch)
+
+
+# ---- ⌘O ----
+
+
+def _chord_opens(tmp_path, monkeypatch):
+    """⌘O (or Ctrl+O) asks what the chip asks: the dialog on the patch's folder,
+    and its pick loads off air."""
+    from imgui_bundle import portable_file_dialogs as pfd
+
+    from hyperspace import ui_browse
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        lib.loaded_patch.save_as(f"{FOLDER}/moo")
+        lib.loaded_patch.save_as(f"{FOLDER}/other")
+        asked = []
+
+        class Dialog:
+            def __init__(self, title, default_path, filters):
+                asked.append(default_path)
+
+            def ready(self):
+                return bool(asked)
+
+            def result(self):
+                return [str(lib.home / "loadable" / FOLDER / "moo.json")]
+
+        monkeypatch.setattr(pfd, "open_file", Dialog)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+
+        d.run(d.key(imgui.Key.o, d.ctrl), d.wait(2))
+
+        assert asked == [str(lib.home / "loadable" / FOLDER)]
+        assert lib.current(LOADABLE) == f"{FOLDER}/moo"
+        assert not ui_browse.is_open(r.panel)
+
+
+def _bare_o_is_the_player_screen(tmp_path, monkeypatch):
+    """Bare O belongs to the player screen, so it opens no dialog."""
+    from imgui_bundle import portable_file_dialogs as pfd
+
+    from hyperspace import ui_browse
+    with build_rig(tmp_path) as r:
+        asked = []
+
+        class Dialog:
+            def __init__(self, title, default_path, filters):
+                asked.append(default_path)
+
+            def ready(self):
+                return False
+
+        monkeypatch.setattr(pfd, "open_file", Dialog)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2), d.key(imgui.Key.o), d.wait(2))
+        assert asked == [] and not ui_browse.is_open(r.panel)
+
+
+def _a_row_on_the_chord_wins(tmp_path, monkeypatch):
+    """A row the owner learned onto ⌘O is the owner's: the panel stands down for
+    the press that row fires, by the table's own rule (`routing.keys_fire`) —
+    so a row on ⌘O leaves Ctrl+O, a row on bare O takes both, and a row on
+    ⌘⇧O takes neither."""
+    from hyperspace import routing, ui_browse
+
+    def rows(*sources):
+        return [routing.Binding(f"key:{s}", "view.points", "toggle") for s in sources]
+
+    fires = ui_browse.routing.keys_fire
+    cmd, ctrl, bare = frozenset({"SUPER"}), frozenset({"CONTROL"}), frozenset()
+    assert fires(rows("SUPER+O"), "O", cmd) and not fires(rows("SUPER+O"), "O", ctrl)
+    assert fires(rows("CONTROL+O"), "O", ctrl) and not fires(rows("CONTROL+O"), "O", cmd)
+    assert all(fires(rows("O"), "O", held) for held in (cmd, ctrl, bare))
+    assert not any(fires(rows("SHIFT+SUPER+O"), "O", held) for held in (cmd, ctrl))
+    assert not fires(rows("SUPER+Z"), "O", cmd)                  # another key's row
+
+
+def _a_learned_chord_stands_the_picker_down(tmp_path, monkeypatch):
+    """The same, through the panel: a row learned onto one of the two chords
+    takes that one, and leaves the other to the picker. Which modifier the
+    driver sends is the platform's — imgui swaps Ctrl and ⌘ at the queue
+    under a Mac's behaviours — so the row is named to match it."""
+    from imgui_bundle import portable_file_dialogs as pfd
+
+    from hyperspace import routing, ui_browse
+    with build_rig(tmp_path) as r:
+        asked = []
+
+        class Dialog:
+            def __init__(self, title, default_path, filters):
+                asked.append(default_path)
+
+            def ready(self):
+                return False
+
+        monkeypatch.setattr(pfd, "open_file", Dialog)
+        mac = imgui.get_io().config_mac_osx_behaviors
+        learned, other = ("SUPER", imgui.Key.mod_ctrl) if mac else ("CONTROL",
+                                                                    imgui.Key.mod_super)
+        r.router.table.add(routing.Binding(f"key:{learned}+O", "view.points", "toggle"))
+        d = _graph(r, monkeypatch)
+
+        d.run(d.wait(2), d.key(imgui.Key.o, d.ctrl), d.wait(2))
+        assert asked == [] and not ui_browse.is_open(r.panel)       # the row's chord
+
+        d.run(d.key(imgui.Key.o, other), d.wait(2))
+        assert asked == [str(r.panel.library.home / "loadable")]    # the other one, still ours
+
+
+KEY_CASES = {
+    "the chord opens the dialog and a pick loads": _chord_opens,
+    "bare O opens no dialog": _bare_o_is_the_player_screen,
+    "a learned row on the chord takes it": _a_row_on_the_chord_wins,
+    "a learned row stands the picker down": _a_learned_chord_stands_the_picker_down,
+}
+
+
+@pytest.mark.parametrize("case", sorted(KEY_CASES))
+def test_the_load_chord_opens_the_file_picker(tmp_path, monkeypatch, case):
+    KEY_CASES[case](tmp_path, monkeypatch)

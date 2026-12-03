@@ -171,8 +171,11 @@ node takes its place in its **area** (`graphview.layout`):
 controllers → audio (the small *other* under it) → modulation → media →
 scene → look-back → effects → outputs (by primitive), left to
 right, each titled faintly on the canvas behind its
-nodes (`_titles`). A node with nothing in and nothing out — an unused
-macro, an unpatched LFO, a group no cable reaches, a lost device — is
+nodes (`_titles`), over a ground of dots — one at each crossing of the
+editor's grid, its ruled lines pushed transparent, each grid below the one
+in view fading in as the canvas is zoomed towards it (`_dots`). A node with
+nothing in and nothing out — an unused macro, an unpatched LFO, a group no
+cable reaches, a lost device — is
 not drawn (`drawn_node`): its area shows one line in its place ("8 idle
 macros · 3 idle LFOs", `_idle_line`) whose **+** shows them under it so
 one can be patched; patched, it is drawn as any node. The picker still
@@ -189,7 +192,9 @@ tidy"). **T** does it too (`KEY`, `tidy_pressed`: no row in
 row the owner learns onto T takes it back). The tidy does not move the
 canvas: the zoom and the place you are looking at stay as they are. **0**
 is what frames every node in what the pane leaves of the canvas (`FIT_KEY`,
-`ask_fit`, as the canvas's open and every load do).
+`ask_fit`, as the canvas's open and every load do). **A** opens the add
+menu where the pointer is (`ADD_KEY`, `add_pressed`), the same picker the
+background's right-click offers, searchable from the first keystroke.
 **The side pane is always on** (`ui_pane.py`), one
 view at a time at its full height: the selection's details
 (`_side`; with nothing selected, a line saying so), or the body of one
@@ -314,6 +319,7 @@ PATCHED_TIP = ("Patched only: an expanded node shows just its patched ports — 
                "its own all / patched chip flips it")
 KEY = "T"                # tidies: no row in `routing.keymap` (a test holds it so)
 FIT_KEY = "0"            # …and fits: every node in view, as a load does. No row either
+ADD_KEY = "A"            # …and opens the add menu where the pointer is. No row either
 TIDY_CHIP = "Turbo Tidy##graph"     # the flow layout's tidy chip
 TIDY_TIP = ("Collapse every node, forget every position on the canvas and lay them all "
             "out again left to right, the way the signal flows — what moves the params, "
@@ -333,6 +339,16 @@ THROUGH_NO_DELETE = ("a through wire stands for off effects: turn one on (FX) or
                      "off effects line to edit its cables")
 AREA_TIP = "Frame the canvas on this area's boxes (a click on its title does the same)" 
 TITLE_ALPHA = 0.30       # faint: behind the nodes, never one of them
+# the canvas's ground: a dot at each grid crossing instead of the editor's
+# ruled lines, which read as a grid of boxes behind the boxes that matter
+DOT_R = 0.98             # px on screen a dot's half-width, whatever the zoom
+#                          (a square's corners: a touch under the circle it replaced)
+DOT_ALPHA = 0.16         # of `ui.TEXT`: a dot covers far less ground than a ruled line,
+#                          so it carries more ink than one and still reads quieter
+DOT_MIN_PX = 16.0        # the closest two dots come on screen at full strength;
+#                          the grid below sits at half that and fades in over the step
+DOT_FLOOR = 0.08         # of `DOT_ALPHA`: fainter than this, a dot is not drawn at all
+DOT_MAX = 24000          # dots in one frame, at most
 IDLE_TIP = ("Nothing in, nothing out: not drawn so the canvas stays readable. + shows "
             "them here to patch one; patched, it is drawn like any node. The picker "
             "(right-click the canvas) still offers every idle macro.")
@@ -467,9 +483,12 @@ def _state(panel) -> dict:
     st.setdefault("said", "")               # the last render edit
     # the expanded nodes (every other one is collapsed: the
     # default), the bundles drawn last frame by id, how many wires were
-    # drawn, a drag let go on a collapsed node's stub (its port picker)
+    # drawn, a drag let go on a collapsed node's stub (its port picker), a
+    # drag let go in empty canvas (its add menu) and the wiring that menu's
+    # pick waits for (`_sprout_settle`)
     for k, make in (("open", set), ("bundles", dict), ("wires", int), ("land", lambda: None),
-                    ("onto", lambda: None)):
+                    ("onto", lambda: None), ("sprout", lambda: None),
+                    ("sprout_wire", lambda: None)):
         st.setdefault(k, make())
     st.setdefault("idle_open", set())       # the areas whose idle line is open
     st.setdefault("backdrop", True)         # output 1 behind the canvas
@@ -1454,6 +1473,27 @@ def tidy_pressed(panel) -> bool:
     return _bare(imgui.Key.t, panel, KEY)
 
 
+def over_canvas(panel, st: dict) -> bool:
+    """Is the pointer over the canvas itself: inside the rect the page drew
+    it in this frame, and not over the side pane, which lies on it?
+
+    Asked in SCREEN pixels, so only with the editor suspended."""
+    px = getattr(panel, "canvas_px", None)
+    if px is None or st.get("over_details"):
+        return False
+    (ox, oy), (w, h) = px[0], px[1]
+    m = imgui.get_mouse_pos()
+    return ox <= m.x < ox + w and oy <= m.y < oy + h
+
+
+def add_pressed(panel, st: dict) -> bool:
+    """A pressed this frame, nothing else wanting it (`_bare`), with the
+    pointer over the canvas (`over_canvas`): the menu opens where the
+    pointer is, so a press with the pointer elsewhere is not the
+    canvas's."""
+    return _bare(imgui.Key.a, panel, ADD_KEY) and over_canvas(panel, st)
+
+
 def _chord(key) -> bool:
     """⌘ or Ctrl with `key`, pressed this frame, and nothing else wants it:
     no text field being typed in, no control active, no popup open, the
@@ -2351,6 +2391,7 @@ def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
         if through > 0.0:
             bg = ed.get_style().color_(ed.StyleColor.bg)
             ed.push_style_color(ed.StyleColor.bg, imgui.ImVec4(bg.x, bg.y, bg.z, bg.w * (1.0 - through)))
+        ed.push_style_color(ed.StyleColor.grid, imgui.ImVec4(0.0, 0.0, 0.0, 0.0))
         corner = imgui.get_cursor_screen_pos()
         ed.begin("##graph", size)
     finally:        # whatever happens, the editor never holds a file a later frame could save into
@@ -2381,6 +2422,7 @@ def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
     imgui.push_font(None, ui.FONT_BASE * graphview.SCALE)    # the canvas's own text size
     density = imgui.internal.get_font_rasterizer_density()
     imgui.internal.set_font_rasterizer_density(held_density(st, canvas_density(density, st["zoom"])))
+    _dots(st)                           # the ground, behind everything
     _place(panel, st, view)
     lay = st["auto"][1]
     _titles(st, lay)                    # behind the nodes
@@ -2461,6 +2503,7 @@ def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
     if area is not None:
         frame_area(st, view, area)
     _title_click(st)
+    _sprout_settle(panel, st, view)     # the node the sprout menu added, wired
     _create(panel, st, view)
     _delete_key()
     _copy_paste(panel, st, view)        # ⌘C / ⌘V: a copy of the selected effect
@@ -2474,8 +2517,7 @@ def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
     imgui.pop_font()
     ed.end()
     ed.pop_style_color(2)               # the pin highlight
-    if through > 0.0:
-        ed.pop_style_color()
+    ed.pop_style_color(2 if through > 0.0 else 1)    # the ground: its grid, and the bg it faded
 
 
 def effect_errors(panel, view: graphview.View) -> dict[str, str]:
@@ -2532,6 +2574,76 @@ def title_fit(words: str, short: str, room: float, zoom: float, em: float,
         if fits >= floor:
             return text, min(want, fits)
     return short, floor
+
+
+def _dot_walk(wide: float, high: float, dx: float, dy: float) -> tuple[int, int]:
+    """How many dots a canvas rect `wide` × `high` canvas units takes at steps
+    `dx` × `dy`, with one past each edge so a pan brings in no empty band."""
+    return int(wide / dx) + 2, int(high / dy) + 2
+
+
+def _dot_grid(base: float, zoom: float) -> tuple[float, float]:
+    """One axis of the dot grid: its step in canvas units, and how far the dots
+    halfway along it have faded in (0 → not there yet, 1 → as solid as the rest).
+
+    The step doubles until two full-strength dots sit `DOT_MIN_PX` apart on
+    screen. The grid below it — the dots the next doubling would leave out —
+    fades in across that step rather than appearing all at once, so zooming
+    thickens and thins the ground instead of switching it."""
+    step = base
+    while step < DOT_MIN_PX * zoom:
+        step *= 2.0
+    if step <= base:            # zoomed right in: nothing finer than the editor's own grid
+        return step, 0.0
+    half = DOT_MIN_PX / 2.0     # px: where the dots between come in, and where they are solid
+    t = min(1.0, max(0.0, (step / 2.0 / zoom - half) / half))
+    return step, t * t * (3.0 - 2.0 * t)    # smoothstep: no edge where the fade lands
+
+
+def _dots(st: dict) -> None:
+    """The canvas's ground: a dot at each crossing of the editor's grid, on the
+    canvas's own draw list (canvas units inside the editor) before anything else,
+    so behind every node. The editor's own ruled lines are pushed transparent
+    around `ed.begin` — a grid of boxes behind the boxes that matter reads as
+    noise; dots mark the same crossings and say where a node will snap.
+
+    A dot keeps `DOT_R` screen px however far the canvas is zoomed; which dots
+    are there, and how strongly, is `_dot_grid`'s per axis. The grid is walked at
+    half its step wherever the dots between are visible: an even index along an
+    axis is one of the step's own, an odd one is halfway, and a dot halfway along
+    both fades with whichever axis has come in least. More dots than `DOT_MAX`
+    and the fade is dropped — the step's own dots are the grid, and still drawn."""
+    (x0, y0), (x1, y1) = st["seen_rect"]
+    zoom = st["zoom"] or 1.0            # canvas units a screen px
+    size = ed.get_style().grid_size
+    sx, fx = _dot_grid(float(size.x) or 32.0, zoom)
+    sy, fy = _dot_grid(float(size.y) or 32.0, zoom)
+    dx = sx / 2.0 if fx > DOT_FLOOR else sx     # what the walk steps by
+    dy = sy / 2.0 if fy > DOT_FLOOR else sy
+    cols, rows = _dot_walk(x1 - x0, y1 - y0, dx, dy)
+    if cols * rows > DOT_MAX:           # the fade is what costs: the grid itself is cheap
+        dx, dy = sx, sy
+        cols, rows = _dot_walk(x1 - x0, y1 - y0, dx, dy)
+    if cols <= 0 or rows <= 0 or cols * rows > DOT_MAX:
+        return
+    k = ui.TEXT
+    # by index parity: (even, even) is the step's own crossing, the rest are halfway
+    ax = (1.0, fx if dx < sx else 1.0)
+    ay = (1.0, fy if dy < sy else 1.0)
+    paint = [[ui.u32(imgui.ImVec4(k.x, k.y, k.z, DOT_ALPHA * min(ax[i], ay[j])))
+              for j in (0, 1)] for i in (0, 1)]
+    dl = imgui.get_window_draw_list()
+    # a square, not a circle: imgui draws no circle under half a unit, and a dot
+    # this small is zoomed in to a square's few px anyway — at a third of the mesh
+    r = DOT_R * zoom
+    # the walk starts on a crossing of the step itself, so an even index is one
+    first_x = math.floor(x0 / sx) * sx
+    first_y = math.floor(y0 / sy) * sy
+    for i in range(cols):
+        x, row = first_x + i * dx, paint[i & 1]
+        for j in range(rows):
+            y = first_y + j * dy
+            dl.add_rect_filled(imgui.ImVec2(x - r, y - r), imgui.ImVec2(x + r, y + r), row[j & 1])
 
 
 def _titles(st: dict, lay: graphview.Layout) -> None:
@@ -4787,6 +4899,16 @@ def new_link() -> tuple[int, int] | None:
     return None
 
 
+def new_node() -> int | None:
+    """The widget id of the pin a cable is being dragged from into EMPTY
+    canvas this frame, or None (the editor's `QueryNewNode`: the drag has
+    no other pin under it)."""
+    p = ed.PinId()
+    if ed.query_new_node(p) and p.id():
+        return p.id()
+    return None
+
+
 def _create_render(panel, st: dict, view: graphview.View, a: str, b: str) -> None:
     """An image / geometry / mask cable dragged (either end first): checked
     while it is held — red, and the words a loadable patch file would get — and a
@@ -4888,6 +5010,15 @@ def render_picker(panel, at, m: ui_menu.Menu) -> None:
             m.item(fxpick.MENU_LABEL,
                    lambda: fxpick.open_picker(_state(panel), "add", at),
                    id=f"graph.pick.{group}")
+            # The files themselves, for the SEARCH only (`Row.search_only`):
+            # the menu shows the tile picker where the submenu used to be,
+            # and a person typing "acid" means the effect, not the dialog.
+            with m.sub(group, id=f"graph.find.{group}"):
+                for kind, f, label in mine:
+                    if kind == "effect" and f:
+                        m.item(label,
+                               lambda f=f: add_render(panel, e, "effect", f, at),
+                               id=f"graph.find.{group}.{f}", search_only=True)
             continue
         with m.sub(group, id=f"graph.pick.{group}"):
             for kind, f, label in mine:
@@ -5692,7 +5823,7 @@ def timing_line(panel) -> str:
 
 EDIT_HINT = ("drag pin to pin: a cable  ·  drop a node on a lit cable: into it "
              "(⌘-drag one already wired)  ·  Option-drag: select cables  ·  "
-             "right-click: Learn, insert, add  ·  Delete: the selection")
+             "right-click: Learn, insert, add (A: add here)  ·  Delete: the selection")
 MENU = "##graph.menu"
 REFUSED_RGB = (1.0, 0.45, 0.35, 1.0)       # ui.WARN: a drag the table would refuse
 
@@ -6456,6 +6587,10 @@ def _create(panel, st: dict, view: graphview.View) -> None:
                 else:
                     CREATE.get(_drag_type(view, pa, pb), _create_render)(panel, st, view,
                                                                          pa, pb)
+        else:
+            wid = new_node()            # … or onto nothing: the add menu
+            if wid is not None:
+                _sprout_drag(panel, st, view, wid)
         ed.end_create()                 # only after a begin that opened (the widget asserts)
 
 
@@ -6466,6 +6601,16 @@ GROUP_STUB = "{name} is folded: drop it on one of its pins, or open it (+)"
 LAND_HINT = "let go: pick one of {label}'s ports"
 LAND = "##graph.land"
 ONTO = "##graph.onto"                   # a node let go over several cables: which one
+SPROUT = "##graph.sprout"               # a cable let go in empty space: the add menu
+ADD_SEARCH = "search nodes"             # the picker's search field
+LAND_SEARCH = "search ports"
+SPROUT_HINT = "let go: add a node here, wired to {name}"
+SPROUT_STUB = "drag from a port: expand {name} first"
+SPROUT_FROM = "add, wired to {name}"
+# How many frames the sprout waits for the node its pick makes. The pick is
+# an undo step like any other, so the node is in the view the frame after
+# it lands; a pick that was refused makes none, and the wait has to end.
+SPROUT_WAIT = 4
 
 
 def stub_refusal(view: graphview.View, a: str, b: str) -> str | None:
@@ -6550,11 +6695,119 @@ def _land_menu(panel, st: dict, view: graphview.View, m: ui_menu.Menu) -> None:
     for c in ok:
         groups.setdefault(c[2] or "", []).append(c)
     nested = len(ok) > 12 and len(groups) > 1
+    if nested:
+        m.search(LAND_SEARCH)               # a node with many ports: type one
     for g, items in groups.items():
         with (m.sub(f"{g or 'misc'} ({len(items)})") if nested
               else contextlib.nullcontext()):
             for pin, text, _, _ in items:
                 m.item(text, lambda pin=pin: land(panel, held["fixed"], pin), id=pin)
+
+
+# ---- a drag let go in empty canvas: add a node there, wired ----
+
+
+def sprout_pin(view: graphview.View, st: dict, wid: int) -> str:
+    """The pin a drag into empty canvas comes from, as a drag reads it: a
+    one-output node's out stub is its output pin (`graphview.stub_pin`), a
+    folded group's boundary pin its member's (`real_pin`). "" where the
+    widget id names no pin."""
+    pin = st["names"].get(wid, "")
+    if not pin:
+        return ""
+    return graphview.real_pin(view, graphview.stub_pin(view, pin))
+
+
+def _sprout_drag(panel, st: dict, view: graphview.View, wid: int) -> None:
+    """A cable dragged into empty canvas: held, it says that letting go
+    adds a node wired to this pin; let go, the add menu opens there
+    (`st["sprout"]`, drawn by `_menus`) and what is picked is made and
+    wired back to the pin (`_sprout_settle`).
+
+    A pin still a STUB once the drag has read it — a collapsed node with
+    more than one output, or an input stub — is refused in words, as a drag
+    between two stubs is (`stub_refusal`): which port the cable leaves is
+    the person's to say, and a second picker before the add menu is worse
+    than expanding the node."""
+    pin = sprout_pin(view, st, wid)
+    if not pin:
+        return
+    if graphview.is_stub(pin):
+        n = view.node(graphview.stub_node(pin))
+        _drag_tip(SPROUT_STUB.format(name=n.label if n is not None else pin))
+        ed.reject_new_item(imgui.ImVec4(*REFUSED_RGB), 2.0)
+        return
+    _drag_tip(SPROUT_HINT.format(name=_name(view, pin)))
+    if ed.accept_new_item(COLOURS[graphview.VALUE], 2.0):
+        at = imgui.get_mouse_pos()          # canvas units, inside the editor
+        st["sprout"] = {"pin": pin, "at": (at.x, at.y), "open": True}
+
+
+def _sprout_menu(panel, st: dict, view: graphview.View, m: ui_menu.Menu) -> None:
+    """The add menu a cable let go in empty canvas opens: the picker's own
+    rows (`picker`, searched), headed by the pin the cable came from. The
+    node lands where the cable was let go."""
+    held = st["sprout"]
+    m.heading(SPROUT_FROM.format(name=_name(view, held["pin"])))
+    picker(panel, view, held["at"], m)
+
+
+def _still_picking(panel, st: dict) -> bool:
+    """Is the row that was picked still being answered? Some rows of the
+    picker add nothing themselves: **effects…** opens the tile dialog, and
+    a starter whose routes are taken opens ROUTING's Replace / Keep. The
+    node arrives when that is answered, which is as long as the person
+    takes — so the wait for it does not run down while one is up."""
+    if fxpick.state(st) is not None:
+        return True
+    asked = ui_routing._state(panel)
+    return asked.get("prompt") is not None or asked.get("pair") is not None
+
+
+def _sprout_settle(panel, st: dict, view: graphview.View) -> None:
+    """Wire what the sprout menu added back to the pin the cable came from.
+
+    The new node is whatever this frame's view holds and the frame of the
+    pick did not (`st["sprout_wire"]`), which is the one answer that holds
+    for every row of the picker: each has its own edit and its own words for
+    what it added. It takes the one port of it that can have the cable, and
+    opens the port picker where several can (`open_land`) — the same picker
+    a drag onto a collapsed node's stub opens, so the two gestures end the
+    same way. Nothing new after `SPROUT_WAIT` frames: the pick made no node
+    (it was refused, or it only selected one), and the wait is dropped.
+
+    A node that can take no cable from that pin — a picture node asked for
+    the hands' geometry — stays where it was asked for, and the head says
+    why nothing was wired: the alternative is a new node standing there
+    unwired with no word about it."""
+    held = st.get("sprout_wire")
+    if held is None:
+        return
+    fresh = [n.id for n in view.nodes if n.id not in held["before"]]
+    if not fresh:
+        if _still_picking(panel, st):
+            return                          # the pick has a dialog of its own
+        held["left"] -= 1
+        if held["left"] <= 0:
+            st["sprout_wire"] = None
+        return
+    st["sprout_wire"] = None
+    fixed = held["pin"]
+    e = render_edit(panel) if _is_render_pin(view, fixed) else edit_of(panel, view)
+    why = None
+    for nid in fresh:
+        choices = graphview.land_choices(view, e, fixed, nid)
+        ok = [c for c in choices if c[3] is None]
+        if len(ok) == 1:
+            land(panel, fixed, ok[0][0])
+            return
+        if ok:
+            open_land(panel, st, view, fixed, nid)
+            return
+        why = why or next((c[3] for c in choices if c[3]), None)
+    n = view.node(fresh[0])
+    _note(st, graphview.NOTHING_TAKES.format(label=n.label if n is not None else fresh[0])
+          + (f": {why}" if why else ""))
 
 
 def _value_cut(panel, st: dict, view: graphview.View, c: graphview.VCable) -> None:
@@ -6744,7 +6997,9 @@ def _popup(panel, key: str, build, at=None) -> str | None:
 
 def _menus(panel, st: dict, view: graphview.View) -> None:
     """Right-click on the canvas: a pin's menu, a cable's, a node's, the
-    picker on the background. Opened and drawn with the editor suspended."""
+    picker on the background — and A, which opens that picker at the
+    pointer without the click. Opened and drawn with the editor
+    suspended."""
     at = imgui.get_mouse_pos()                 # canvas units, inside the editor
     names = st["names"]
     ed.suspend()
@@ -6764,6 +7019,8 @@ def _menus(panel, st: dict, view: graphview.View) -> None:
         subject = ("picker", "")
     if st.get("over_details"):              # a right-click on the details: theirs, not the canvas's
         subject = None
+    if subject is None and add_pressed(panel, st):
+        subject = ("picker", "")            # A: the add menu, without the right-click
     if subject is not None:
         st["menu"], st["menu_at"] = subject, (at.x, at.y)
         st["menu_screen"] = (scr.x, scr.y)
@@ -6772,16 +7029,40 @@ def _menus(panel, st: dict, view: graphview.View) -> None:
     _popup(panel, MENU, lambda m: menu(panel, st, view, m),
            st.get("menu_screen"))
     held = st["land"]                       # a drag let go on a stub
+    if held is not None and held.pop("open", False):
+        held["screen"] = (scr.x, scr.y)
+        imgui.open_popup(LAND)
+    if imgui.is_popup_open(LAND):
+        # the rows only while the picker is held: a pick drops it
+        # (`land`) and the panel can still be open the frame after
+        _popup(panel, LAND,
+               lambda m: _land_menu(panel, st, view, m) if st["land"] else None,
+               (held or {}).get("screen"))
+    else:
+        # the CLOSED frame is submitted whether or not the picker is still
+        # held: `land` drops it the moment a port is picked, and a closed
+        # frame is what resets the panel — its open animation, its rect and
+        # the query typed into its search field, which would otherwise
+        # filter the next drop's ports
+        _popup(panel, LAND, lambda m: None, (held or {}).get("screen"))
+        st["land"] = None                   # closed without a pick
+    held = st["sprout"]                     # a drag let go in empty canvas
     if held is not None:
         if held.pop("open", False):
             held["screen"] = (scr.x, scr.y)
-            imgui.open_popup(LAND)
-        if imgui.is_popup_open(LAND):
-            _popup(panel, LAND, lambda m: _land_menu(panel, st, view, m),
+            imgui.open_popup(SPROUT)
+        if imgui.is_popup_open(SPROUT):
+            # the nodes there are while the menu is still up: what the pick
+            # adds is whatever this is missing (`_sprout_settle`)
+            held["before"] = frozenset(n.id for n in view.nodes)
+            _popup(panel, SPROUT, lambda m: _sprout_menu(panel, st, view, m),
                    held.get("screen"))
         else:
-            _popup(panel, LAND, lambda m: None, held.get("screen"))
-            st["land"] = None               # closed without a pick
+            _popup(panel, SPROUT, lambda m: None, held.get("screen"))
+            st["sprout"] = None
+            if held.get("before") is not None:      # a row was picked, or Esc
+                st["sprout_wire"] = {"pin": held["pin"], "before": held["before"],
+                                     "left": SPROUT_WAIT}
     held = st["onto"]                       # a node let go over several cables
     if held is not None:
         if held.pop("open", False):
@@ -6951,8 +7232,13 @@ def _node_menu(panel, view: graphview.View, n: graphview.VNode, m: ui_menu.Menu)
 def picker(panel, view: graphview.View, at, m: ui_menu.Menu) -> None:
     """The node picker (right-click on the canvas): a modifier of each
     kind, a macro not on the canvas yet; the node lands where the menu
-    opened."""
+    opened.
+
+    It SEARCHES (`ui_menu.Menu.search`): typing filters every row under it
+    to one breadcrumbed list, so a node is reached by its name rather than
+    by walking the submenu it sits in."""
     m.heading("add")
+    m.search(ADD_SEARCH)
     with m.sub("modifier"):
         for kind in modifiers.KINDS:
             m.item(kind, lambda kind=kind: add_modifier(panel, kind, at))

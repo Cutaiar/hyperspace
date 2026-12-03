@@ -279,3 +279,53 @@ def test_graphs_keys_fire_only_bare_and_stand_down_for_a_table_row(canvas, monke
             took.clear()
             d.run(d.key(key), d.wait(2))
             assert len(took) == want, (key, focus[0])
+
+
+def _tap_a(d):
+    """A as a keyboard really sends it: the key event and its character in
+    the one frame."""
+    imgui.get_io().add_input_character(ord("a"))
+    yield from d.key(imgui.Key.a)
+
+
+def test_a_opens_the_add_menu_where_the_pointer_is(canvas, monkeypatch):
+    r, d, _seen = canvas
+    st = ui_graph._state(r.panel)
+    (ox, oy), (w, h) = r.panel.canvas_px[0], r.panel.canvas_px[1]
+    on = (ox + w * 0.3, oy + h * 0.25)              # canvas, clear of the side pane
+
+    d.run(d.move(on, 3), _tap_a(d), d.wait(2))
+    assert st["menu"] == ("picker", "")             # the background right-click's menu
+    assert st["menu_screen"] == pytest.approx(on, abs=1.0)
+    # the key that opened it is not typed into its search field
+    from hyperspace import ui_kit
+    from hyperspace.dkit import menu as M
+    if ui_kit.ready():
+        assert M.query(r.panel.__dict__[ui_kit.STATE]["ui"], ui_graph.MENU) == ""
+
+    def closed_then_tap(where):
+        """The menu shut, the pointer at `where`, A tapped: what opened."""
+        st["menu"] = None
+        d.run(d.key(imgui.Key.escape), d.wait(3))
+        d.run(d.move(where, 3), _tap_a(d), d.wait(2))
+        return st["menu"]
+
+    assert closed_then_tap(on) == ("picker", "")
+    # over the side pane the key is not the canvas's: the menu opens at the
+    # pointer, and the pointer is not on the canvas
+    (px, py), (pw, ph) = st["details_rect"]
+    assert closed_then_tap((px + pw * 0.5, py + ph * 0.5)) is None
+    # nor past the canvas's own rect
+    assert closed_then_tap((ox + w + 20.0, oy + 10.0)) is None
+
+    st["menu"] = None
+    for mod in (imgui.Key.mod_shift, imgui.Key.mod_ctrl, imgui.Key.mod_alt,
+                imgui.Key.mod_super):
+        d.run(d.move(on, 3), d.key(imgui.Key.a, mod), d.wait(2))
+        assert st["menu"] is None, mod
+
+    # a row the owner learns onto A is the owner's: the canvas stands down
+    r.router.table.add(Binding(source=f"key:{ui_graph.ADD_KEY}", target="view.points",
+                               op="toggle"))
+    d.run(d.move(on, 3), _tap_a(d), d.wait(2))
+    assert st["menu"] is None
