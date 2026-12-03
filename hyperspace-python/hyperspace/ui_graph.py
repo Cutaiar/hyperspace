@@ -2369,7 +2369,7 @@ def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
     clear = imgui.ImVec4(0, 0, 0, 0)
     ed.push_style_color(ed.StyleColor.pin_rect, clear)
     ed.push_style_color(ed.StyleColor.pin_rect_border, clear)
-    st["pin_hot"] = st["names"].get(ed.get_hovered_pin().id())
+    st["pin_hot"] = _hovered_pin(st)
     # the canvas rect on screen this frame (what a thumbnail
     # is wanted for), and where the thumbnails come from
     far = ed.screen_to_canvas(imgui.ImVec2(corner.x + size.x, corner.y + size.y))
@@ -2766,14 +2766,24 @@ RING_PEN = 1.5              # …its stroke
 RING_RISE = 0.09            # …how long it takes to bloom, seconds
 
 
-def _ring(st: dict, pin: str) -> float:
-    """How far the hovered pin's ring has bloomed, 0…1, eased out. One pin
-    is hovered at a time, so one number: a pin that takes the hover from
-    another starts again from its own square."""
+def _hovered_pin(st: dict) -> str | None:
+    """The pin the editor's hit test has the pointer in, and how far its
+    ring has bloomed (`st["ring"]`, 0…1) — stepped here, once a frame,
+    whether or not that pin is drawn. A pin only keeps its bloom while it
+    holds the hover: leave it, even for no pin at all, and it is back to
+    nothing, so coming back to the pin last left blooms again instead of
+    snapping open."""
+    hot = st["names"].get(ed.get_hovered_pin().id())
     at, t = st.get("ring", (None, 0.0))
-    t = 0.0 if at != pin else min(1.0, t + imgui.get_io().delta_time / RING_RISE)
-    st["ring"] = (pin, t)
-    return 1.0 - (1.0 - t) ** 2
+    held = hot is not None and at == hot
+    st["ring"] = (hot, min(1.0, t + imgui.get_io().delta_time / RING_RISE) if held else 0.0)
+    return hot
+
+
+def _ring(st: dict, pin: str) -> float:
+    """How far pin `pin`'s ring has bloomed, 0…1, eased out."""
+    at, t = st.get("ring", (None, 0.0))
+    return 0.0 if at != pin else 1.0 - (1.0 - t) ** 2
 
 
 def _pin(st: dict, pin: str, kind, port: graphview.VPort, stub: str, drawn: set[str],
