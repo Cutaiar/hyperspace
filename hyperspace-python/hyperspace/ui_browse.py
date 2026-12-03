@@ -1,6 +1,6 @@
 """Choosing a patch to load — a meta controller verb, so it lives on GRAPH's
-deck row (ui_graph._deck_row: deck · **open** · copy on air to off air ·
-fade), not in the side pane.
+deck row (ui_graph._deck_row: **open** · new · duplicate ▾ · playlist, then the
+crossfade line), not in the side pane.
 
 **open** brings up the Mac's own file dialog (portable_file_dialogs, as MEDIA's
 and AUDIO's) on the folder the off-air deck's patch sits in. A pick loads that
@@ -14,7 +14,7 @@ by the name inside (``TUMBLE``): the pick is mapped back to the listed name
 words. A file moved or a folder renamed in the dialog (or in Finder) is
 followed by the library (`Library._hand_moves`).
 
-The same dialog saves too: **save to location…** under **save as**'s ▾ opens
+The same dialog saves too: **save to** under **duplicate**'s ▾ opens
 it in save mode (`open_save`) on the folder of the patch the panel's deck
 holds, else the patches' folder (on the owner's Mac, the library is in Google
 Drive, so that is ``My Drive/Hyperspace/loadable``). The folder picked is the
@@ -88,7 +88,7 @@ def is_loading(panel) -> bool:
 
 
 def is_saving(panel) -> bool:
-    """The dialog that is up is **save to location…**'s."""
+    """The dialog that is up is **save to**'s."""
     return is_open(panel) and _state(panel).get("saving", False)
 
 

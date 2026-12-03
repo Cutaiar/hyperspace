@@ -63,7 +63,7 @@ def test_undoing_new_hands_back_a_patch_that_was_opened_from_a_file(rig):
 
 def test_the_default_patch_is_opened_from_no_file_whatever_its_name(rig):
     """The launch's default is `unsaved` though it is not called `untitled`,
-    so the strip's save acts as as… and the library's own `hypercube` stands."""
+    so the strip's save acts as the as chip and the library's own `hypercube` stands."""
     lib, loaded_patch = rig.lib, rig.loaded_patch
     path = loaded_patch.save_as(loadable.DEFAULT_PATCH)
     was = path.read_bytes()

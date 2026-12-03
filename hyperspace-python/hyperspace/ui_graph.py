@@ -246,6 +246,7 @@ from . import graph as rgraph
 from . import (
     graphview,
     modifiers,
+    multitouch,
     nodemode,
     params,
     patches,
@@ -1181,6 +1182,22 @@ def pinch_wheel(magnification: float) -> float:
     return math.log(max(1.0 + magnification, 0.05)) / math.log(1.1)
 
 
+PAD_WHEEL = 120.0   # wheel units a sweep of the whole trackpad is worth
+
+
+def pad_pan(g: multitouch.Gesture, natural: bool) -> tuple[float, float]:
+    """A gesture's centroid move as the wheel units `scroll_pan` takes, so raw
+    contacts pan by the same path a two-finger scroll does: (wheel, wheel_h).
+
+    The picture follows the fingers, which is what the wheel does under natural
+    scrolling; with that off the wheel goes the other way, and so does this, so
+    the canvas never moves against every other surface on the machine. Pad y
+    grows away from the hand, where a scroll's does not.
+    """
+    way = 1.0 if natural else -1.0
+    return -g.dy * PAD_WHEEL * way, g.dx * PAD_WHEEL * way
+
+
 def scroll_pan(st: dict, wheel: float, wheel_h: float, zoom: float, cmd: bool) -> bool:
     """Two fingers on the trackpad (or a mouse's wheel) over the canvas:
     the canvas panned by them — `st["pan"]`, in canvas units (`zoom` of
@@ -1204,25 +1221,51 @@ def panned(st: dict) -> tuple[float, float]:
     return float(round(px)), float(round(py))
 
 
+def _zoom_now(st: dict) -> float:
+    """The editor's zoom as it stands — last frame's, since the editor is not
+    open yet when the wheel is read."""
+    if st.get("editor") is None:
+        return 1.0
+    ed.set_current_editor(st["editor"])
+    return ed.get_current_zoom() or 1.0
+
+
 def _scroll(st: dict, origin, size) -> None:
     """The wheel this frame over the canvas (not its details, no popup
     open) → `scroll_pan`; a panning wheel is taken from imgui before the
-    editor opens, so the editor does not zoom on it too."""
+    editor opens, so the editor does not zoom on it too.
+
+    With `[trackpad] multitouch` on and fingers down, the contacts themselves
+    say instead (`multitouch`), so the canvas pans and zooms in the one frame
+    and the recognizer's reading of the same fingers is dropped. ⌘ is not
+    theirs: it keeps the wheel on the editor's zoom, as it does with the flag
+    off, so the one key the canvas reserves means the same either way.
+    """
     io = imgui.get_io()
     m = imgui.get_mouse_pos()
     over = (origin[0] <= m.x < origin[0] + size[0] and origin[1] <= m.y < origin[1] + size[1])
     spread = pinch.take()
+    gesture = multitouch.take()                 # drained every frame, so none lands late
     if (not over or st.get("over_details")
             or _menu_up()):
+        return
+    cmd = io.key_ctrl or io.key_super
+    if multitouch.touching() and not cmd:
+        # the fingers themselves, so the canvas pans and zooms together. The
+        # recognizer is still making a scroll or a magnify of the same fingers:
+        # that reading is dropped, or the canvas would move twice.
+        # ⌘ is left to the wheel below, which is the editor's zoom either way
+        io.mouse_wheel = io.mouse_wheel_h = 0.0
+        if gesture is not None:
+            scroll_pan(st, *pad_pan(gesture, pinch.natural()), _zoom_now(st), cmd=False)
+            if gesture.zoom:                    # the editor's zoom, at the cursor
+                io.mouse_wheel = pinch_wheel(math.expm1(gesture.zoom))
         return
     if spread:                                  # a pinch: the editor's zoom, at the cursor
         io.mouse_wheel, io.mouse_wheel_h = pinch_wheel(spread), 0.0
         return
-    zoom = 1.0
-    if st.get("editor") is not None:            # (last frame's zoom: the editor is not open yet)
-        ed.set_current_editor(st["editor"])
-        zoom = ed.get_current_zoom() or 1.0
-    if scroll_pan(st, io.mouse_wheel, io.mouse_wheel_h, zoom, io.key_ctrl or io.key_super):
+    zoom = _zoom_now(st)
+    if scroll_pan(st, io.mouse_wheel, io.mouse_wheel_h, zoom, cmd):
         io.mouse_wheel = io.mouse_wheel_h = 0.0
     else:
         io.mouse_wheel_h = 0.0                  # ⌘: the editor zooms, never sideways
@@ -1859,8 +1902,8 @@ def _fader_w(panel, meta, width: float) -> float:
 def _deck_row(panel, st: dict, width: float) -> None:
     """The head's first line, the patch's own chips then the deck's. **open**
     (a patch from the library onto the deck off air, ui_browse), **new** (a blank
-    patch on this deck), **save as** (this deck as a new patch, one press, and under
-    its ▾ **save**, this deck over the patch it came from — ui_loadable) and
+    patch on this deck), **duplicate** (this deck as a new patch, one press, and
+    under its ▾ **save**, this deck over the patch it came from — ui_loadable) and
     **playlist** (its controls in a popup, ui_playlist); then the crossfade, said
     left to right — **fade**, deck 1's words, the fader, deck 2's words, the seconds
     that fade runs over, and "copy on air to off air". Each deck says whether it is
@@ -1880,8 +1923,8 @@ def _deck_row(panel, st: dict, width: float) -> None:
         _wrap_for(w)
         ui_loadable.new_chip(panel)
     # and beside it, saving this deck as a new patch in one press
-    _wrap_for(ui_loadable.save_as_w(panel))
-    ui_loadable.save_as_chip(panel)
+    _wrap_for(ui_loadable.duplicate_w(panel))
+    ui_loadable.duplicate_chip(panel)
     # and so is the playlist: its controls in a popup under its chip
     if getattr(panel, "playing", None) is not None:
         _wrap_for(ui.chip_w(ui_playlist.label(panel.playing)))

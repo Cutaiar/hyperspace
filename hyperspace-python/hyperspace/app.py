@@ -127,6 +127,7 @@ from .media.folder import MediaFolder
 from .media.panel import GRAPH as PANEL_GRAPH
 from .media.panel import PanelSource
 from .midiports import port_names
+from .multitouch import install as install_multitouch
 from .outputs import (
     FRAME_SAMPLES,
     MAX_OUTPUTS,
@@ -2248,6 +2249,9 @@ def main(argv: list[str] | None = None) -> None:
     load_fonts()
     impl = ControlRenderer(ctrl_win)
     install_pinch()     # the trackpad's pinch, which GLFW drops: GRAPH zooms on it
+    # every contact, under the gesture recognizer, so GRAPH pans and zooms at
+    # once — only where [trackpad] multitouch asks for the private framework
+    install_multitouch(bool(cfg["trackpad"]["multitouch"]))
     io = imgui.get_io()
     # hot-reloaded panel code can raise mid-window; let imgui unwind the
     # stack itself instead of asserting the process away

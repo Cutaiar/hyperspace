@@ -1,7 +1,8 @@
 """The playlist: choose one, play it, and write one. A playlist is the meta
 controller's, so it is not in the side pane: a
-**playlist** chip on GRAPH's deck row (deck · open · save as · playlist · copy on air to off air ·
-fade; `ui_graph._deck_row`), lit while one plays, its hover saying where it has got to
+**playlist** chip on GRAPH's deck row (open · new · duplicate ▾ · playlist · then the
+crossfade line: fade · deck 1 · the fader · deck 2 · the seconds · copy on air to off air;
+`ui_graph._deck_row`), lit while one plays, its hover saying where it has got to
 (`where`), opens these controls in a popup under it (`popup`), `WIDTH` wide.
 
 Top to bottom: the file to play (or a new one by name), play and stop, back and on (the

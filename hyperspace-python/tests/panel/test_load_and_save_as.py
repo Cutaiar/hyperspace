@@ -1,7 +1,7 @@
 """GRAPH's deck row: open opens the library's patch folder and loads a pick onto the deck off air;
-save as writes a new patch beside the loaded one; save as name never writes over a file, and save
-to location replaces the patch whose file the dialog asked to replace; new starts a blank patch and
-save writes the deck back over its own file."""
+duplicate writes a new patch beside the loaded one; save as never writes over a file, and save to
+replaces the patch whose file the dialog asked to replace; new starts a blank patch and save writes
+the deck back over its own file."""
 
 from __future__ import annotations
 
@@ -62,7 +62,7 @@ def test_a_picked_patch_loads_off_air_by_the_pads_road(rig):  # noqa: F811
     assert "between its ends" in said[-1]["warning"]
 
 
-# ---- save as ----
+# ---- duplicate ----
 
 
 def _one_click(tmp_path, monkeypatch):
@@ -72,25 +72,25 @@ def _one_click(tmp_path, monkeypatch):
         r.panel.meta = _stand_in_meta(r)
         d = _graph(r, monkeypatch)
         d.run(d.wait(2))
-        assert ui_loadable.SAVE_AS_ID in d.rects                     # beside open
-        load, save = d.rects["graph.load"], d.rects[ui_loadable.SAVE_AS_ID]
+        assert ui_loadable.DUPLICATE_ID in d.rects                   # beside open
+        load, save = d.rects["graph.load"], d.rects[ui_loadable.DUPLICATE_ID]
         assert save[0] > load[2] and abs(save[1] - load[1]) < 1      # on its line, right of it
         r.reg["view.bright"].set(0.37)
         want = _values(r.reg)
         files = set((lib.home / "loadable").rglob("*.json"))
 
-        d.run(d.click(ui_loadable.SAVE_AS_ID, frames=2))
+        d.run(d.click(ui_loadable.DUPLICATE_ID, frames=2))
 
         made = set((lib.home / "loadable").rglob("*.json")) - files
         assert len(made) == 1
         new = made.pop()
         assert new.parent == lib.home / "loadable" / FOLDER          # the loaded one's folder
         assert lib.current(LOADABLE) == f"{FOLDER}/moo 2"
-        assert ui_loadable.save_as_label(r.panel) == "saved moo 2"   # the name, for a moment
+        assert ui_loadable.duplicate_label(r.panel) == "saved moo 2"   # the name, for a moment
         d.run(d.wait(1))
-        assert d.rects.get("saved moo 2##" + ui_loadable.SAVE_AS_ID)
-        assert ui_loadable.save_as_label(
-            r.panel, imgui.get_time() + ui_loadable.SAVED_S) == "save as"
+        assert d.rects.get("saved moo 2##" + ui_loadable.DUPLICATE_ID)
+        assert ui_loadable.duplicate_label(
+            r.panel, imgui.get_time() + ui_loadable.SAVED_S) == "duplicate"
         # loads back equal: move away, load it, every saved value as it was
         r.reg["view.bright"].set(0.9)
         lib.load(LOADABLE, f"{FOLDER}/moo 2")
@@ -104,9 +104,9 @@ def _second_click(tmp_path, monkeypatch):
         r.panel.meta = _stand_in_meta(r)
         d = _graph(r, monkeypatch)
         d.run(d.wait(2))
-        first = ui_loadable.save_as(r.panel)
+        first = ui_loadable.duplicate(r.panel)
         moo = (lib.home / "loadable" / FOLDER / "moo.json").read_text()
-        second = ui_loadable.save_as(r.panel)
+        second = ui_loadable.duplicate(r.panel)
         assert (first, second) == (f"{FOLDER}/moo 2", f"{FOLDER}/moo 3")
         assert (lib.home / "loadable" / FOLDER / "moo.json").read_text() == moo
         assert len(list((lib.home / "loadable" / FOLDER).glob("*.json"))) == 3
@@ -117,7 +117,7 @@ def _nothing_loaded(tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
         lib = r.panel.library
         assert lib.current(LOADABLE) is None
-        name = ui_loadable.save_as(r.panel)
+        name = ui_loadable.duplicate(r.panel)
         assert name is not None and "/" not in name and name.startswith("PATCH ")
         assert lib.path_of(LOADABLE, name).parent == lib.home / "loadable"
 
@@ -152,7 +152,7 @@ def _dialog(tmp_path, monkeypatch):
         assert lib.current(LOADABLE) == f"{FOLDER}/picked"
 
 
-SAVE_AS_CASES = {
+DUPLICATE_CASES = {
     "one click saves a new patch that loads back equal": _one_click,
     "a second click never overwrites": _second_click,
     "nothing loaded saves at the top": _nothing_loaded,
@@ -160,12 +160,12 @@ SAVE_AS_CASES = {
 }
 
 
-@pytest.mark.parametrize("case", sorted(SAVE_AS_CASES))
-def test_save_as_writes_a_new_patch_beside_the_loaded_one(tmp_path, monkeypatch, case):
-    SAVE_AS_CASES[case](tmp_path, monkeypatch)
+@pytest.mark.parametrize("case", sorted(DUPLICATE_CASES))
+def test_duplicate_writes_a_new_patch_beside_the_loaded_one(tmp_path, monkeypatch, case):
+    DUPLICATE_CASES[case](tmp_path, monkeypatch)
 
 
-# ---- save as name, save to location ----
+# ---- save as, save to ----
 
 
 def _more_arrow(tmp_path, monkeypatch):
@@ -173,11 +173,11 @@ def _more_arrow(tmp_path, monkeypatch):
         r.panel.meta = _stand_in_meta(r)
         d = _graph(r, monkeypatch)
         d.run(d.wait(2))
-        d.rect(ui_loadable.SAVE_AS_ID), d.rect(ui_loadable.MORE_ID)          # both drawn
-        assert ui_loadable.SAVE_ID not in d.rects and ui_loadable.BY_NAME_ID not in d.rects
+        d.rect(ui_loadable.DUPLICATE_ID), d.rect(ui_loadable.MORE_ID)        # both drawn
+        assert ui_loadable.SAVE_ID not in d.rects and ui_loadable.SAVE_AS_ID not in d.rects
         d.run(d.click(ui_loadable.MORE_ID, frames=2), d.wait(1))
         assert ui_loadable.SAVE_ID in d.rects                                # save, first
-        assert ui_loadable.BY_NAME_ID in d.rects and ui_loadable.AT_ID in d.rects
+        assert ui_loadable.SAVE_AS_ID in d.rects and ui_loadable.SAVE_TO_ID in d.rects
 
 
 def _typed_name(tmp_path, monkeypatch):
@@ -187,7 +187,7 @@ def _typed_name(tmp_path, monkeypatch):
         r.panel.meta = _stand_in_meta(r)
         d = _graph(r, monkeypatch)
         d.run(d.wait(2), d.click(ui_loadable.MORE_ID, frames=2), d.wait(1),
-              d.click(ui_loadable.BY_NAME_ID, frames=2), d.wait(2))
+              d.click(ui_loadable.SAVE_AS_ID, frames=2), d.wait(2))
         assert _naming(r) == ui_loadable.NAMING
         assert lib.install.next_save_name() == f"{FOLDER}/moo 2"
         assert ui_loadable._state(r.panel)["buf"] == "moo 2"     # one press's name, to type over
@@ -199,7 +199,7 @@ def _typed_name(tmp_path, monkeypatch):
         assert lib.path_of(LOADABLE, f"{FOLDER}/closing look").parent \
             == lib.home / "loadable" / FOLDER
         assert f"{FOLDER}/closing look" in lib.install.bank               # it took a pad
-        assert ui_loadable.save_as_label(r.panel) == "saved closing look"
+        assert ui_loadable.duplicate_label(r.panel) == "saved closing look"
         r.reg["view.bright"].set(0.9)
         lib.load(LOADABLE, f"{FOLDER}/closing look")
         assert _values(r.reg) == want
@@ -213,7 +213,7 @@ def _taken_name(tmp_path, monkeypatch):
         r.panel.meta = _stand_in_meta(r)
         d = _graph(r, monkeypatch)
         d.run(d.wait(2))
-        ui_loadable.begin_save_by_name(r.panel)
+        ui_loadable.begin_save_as(r.panel)
         d.run(d.wait(2), d.key(imgui.Key.a, d.ctrl), d.type("MOO"), d.key(imgui.Key.enter),
               d.wait(2))
         assert _naming(r) == ui_loadable.NAMING                  # still open, to type another
@@ -334,7 +334,7 @@ OVER_CASES = {
 
 
 @pytest.mark.parametrize("case", sorted(OVER_CASES))
-def test_save_as_by_name_and_to_a_location(tmp_path, monkeypatch, case):
+def test_save_as_and_save_to(tmp_path, monkeypatch, case):
     OVER_CASES[case](tmp_path, monkeypatch)
 
 
@@ -619,7 +619,7 @@ def _moving_deck_drops_a_name_being_typed(tmp_path, monkeypatch):
         meta = r.panel.meta = _stand_in_meta(r)
         d = _graph(r, monkeypatch)
         d.run(d.wait(2), d.click(ui_loadable.MORE_ID, frames=2), d.wait(1),
-              d.click(ui_loadable.BY_NAME_ID, frames=2), d.wait(2))
+              d.click(ui_loadable.SAVE_AS_ID, frames=2), d.wait(2))
         assert _naming(r) == ui_loadable.NAMING
         files = set((lib.home / "loadable").rglob("*.json"))
 

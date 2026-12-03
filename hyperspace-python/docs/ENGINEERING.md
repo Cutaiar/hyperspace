@@ -1261,7 +1261,7 @@ tidy leaves it (`ui_graph.tidy` forgets the stored positions for the same
 picture); a new patch places its chain where the canvas is looking, a launch
 is looking nowhere yet. **A patch opened from no file is never saved over
 one**: while `LoadedPatch.unsaved` stands — the blank patch and the launch's
-default — the strip's save acts as as… and asks for a name
+default — the strip's save acts as the as chip and asks for a name
 (`ui_loadable.unsaved_patch`, read by both strips and by the save hover), so
 a library that holds a `hypercube` (or an `untitled`) keeps it. The flag is
 the landing's: the undo marks carry it (`library.Marks.take` / `put`), so
@@ -1958,7 +1958,7 @@ the panel at 540 and the desk takes what is left.
 | LFO | The tap-tempo clock and the LFOs (four by default, up to 16: `+ lfo`, `×`; above four all but the open strip fold to a line; plan 31). |
 | SEQ | The step sequencer (plan 31, `ui_seq.py`): run · span · restart, length and swing; the 5 × 8 grid in the APC40's LED colours (the playhead's column in red, columns past the length dimmed); each lane's select, mute and envelope; a strip per envelope, one open, `+ env` for extras. |
 | HANDS | The tracker, the box, the axes and their setup, feel and calibration, the ghost hands (§12). |
-| PRESETS | The preset strip (◀ name ● ▶ · new · save · as…), every loadable patch as a list filling the page (click loads; rename, ×), the trash at its foot, your patches under **patches** (rename and ×; a click spawns nothing — spawn is GRAPH's, plan 40), and one line for the show: its name ●, open ▾, save, as…, new (§10). |
+| PRESETS | The preset strip (◀ name ● ▶ · new · save · as), every loadable patch as a list filling the page (click loads; rename, ×), the trash at its foot, your patches under **patches** (rename and ×; a click spawns nothing — spawn is GRAPH's, plan 40), and one line for the show: its name ●, open ▾, save, as, new (§10). |
 | SYSTEM | Cheat sheet and desk-diagram switches, Restart process, hot reload status, the library path, config errors and notes, the dream worker's state, the stall log's line; **devices**: one line per `[[devices]]` entry — `role · kind · status · n sources · last` (MIDI: the port, its binding count, the last message; the pad's road and its GLFW joystick (`glfw 1`, plan 27 B6); the hands' tracker; a sink's `n sinks`, port and what it sent), `error:` lines in the warning colour; **midi**: knob smoothing, the desk log, the learn line; **gamepad**: the sticks' feel (a spring's loadable patch beside it: snappy, smooth, bouncy, wobbly, lazy or custom, each drawn as its curve in the list), its knobs — attack and release, or a spring's perceptual duration and bounce — and beside them the feel's shape (how it carries a jump, a picture of the knobs) over the feel working live: the stick that moved most lately, as read (dim) and after the feel (white), over the last few seconds (`ui_feel.py`). |
 
 **The FACES page** (`ui_patterns.py`), top to bottom:
@@ -2642,7 +2642,7 @@ learn takes that axis's other routes with it (the line says "moved
 from …"; one ⌘Z puts them back). An armed learn never times out.
 
 **The ROUTING page** is one page over the loaded preset: its head (the
-loadable patch, its dirty dot, save / as…, which desk layer is up), then a
+loadable patch, its dirty dot, save / as, which desk layer is up), then a
 pointer line, "routes and modifiers: the GRAPH page" (a click opens
 GRAPH: since plan 28 N7 the routes and the MODIFIERS strip are drawn and
 edited there, ROUTING's own `_row` in GRAPH's side pane; their functions
@@ -2778,7 +2778,7 @@ whose own `name` is `TRIP`, is `party/TRIP` in the list, on the strip,
 on a pad and in a show's bank (a top-level loadable patch's name is bare, as
 before, so every older show reads unchanged). The file keeps only its
 own name; the folder is where it is. **save** writes back to the file
-the loadable patch came from; **as…** writes the name you type, into its folder
+the loadable patch came from; **as** writes the name you type, into its folder
 if it has one (`party/NEW`, made if need be); a new loadable patch grown from
 the loaded one — the two-handed save, `preset.save_new`, an empty pad's
 hold — lands beside it, in its folder; **rename** keeps the folder (its
@@ -2818,7 +2818,7 @@ strip** — ◀ the loaded patch's name ● ▶ (the name is a readout; the
 arrows step the list by name), **new** (a blank preset: default values,
 shape → scene → All outputs, named `untitled` and dirty until saved),
 **save** (over the loaded patch's file; on `untitled` it asks for a
-name) and **as…**; **the list** — every loadable patch by name, case folded,
+name) and **as**; **the list** — every loadable patch by name, case folded,
 filling the page (never shorter than three rows, scrolling past the room
 it has), the loaded one selected, a folder's loadable patch drawn `party / TRIP`
 with the folder dim: a click loads, **rename** turns the
@@ -2832,7 +2832,7 @@ Mac's only; **patches ▸**,
 folded — every patch, rename and × (a patch is spawned on GRAPH, never
 loaded here); **show** — one line saying what a show is ("the desk's
 pads, the session, the rig's wires"), then its name ● (red while it
-differs from its file), **open ▾** (your shows), **save**, **as…**,
+differs from its file), **open ▾** (your shows), **save**, **as**,
 **new**; then the library's warning, error and status lines. Nothing
 drops down but **open ▾**, nothing is dim, no row is special.
 
@@ -2852,7 +2852,7 @@ step: the trash is their net.
 
 **Module presets** (one group each, `hyperspace.preset/1`) replace only
 their group; each module's strip is on its own page (band on AUDIO,
-patterns on FACES…) with its popup list, save, as… and reset — the
+patterns on FACES…) with its popup list, save, as and reset — the
 PRESETS page shows none of them. The analyzer's **scenes** are not module
 loadable patches since 2026-10-28: they are the eleven files under
 `hyperspace/scenes/band/`, read by the scene combo (§13); a band preset

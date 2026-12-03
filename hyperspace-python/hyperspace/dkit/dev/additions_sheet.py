@@ -228,7 +228,7 @@ def menu_after(ui, dl):
 
 def type_cell(ui, dl):
     x = 20
-    for words, variant in (("save", "secondary"), ("as…", "outline")):
+    for words, variant in (("save", "secondary"), ("as", "outline")):
         w, h = CB.button_size("sm", words, ui.faces)
         CB.button(dl, x, 40, w, h, words, ui.faces, ui.theme, CB._table_for(ui), variant=variant,
                   size="sm")

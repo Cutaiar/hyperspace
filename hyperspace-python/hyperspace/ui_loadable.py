@@ -3,14 +3,14 @@
 Every section of the panel that sits on a registry group the library
 knows (library.groups()) carries a strip under its title:
 
-  ◀  name ●  ▶      save   as…   reset
+  ◀  name ●  ▶      save   as   reset
 
 prev / next step through ``library.list(group)``; on a module group the
 name opens the group's list (× on each, to the trash); the dot is
 ``is_dirty(group)``, a 12 px red disc (``ui.dirty_dot``),
 and while it shows the save chip is lit solid red; save writes over the
 current loadable patch (its old text kept in the trash) and is disabled only when
-none is loaded; as… turns the strip into a name field until Enter (or
+none is loaded; as turns the strip into a name field until Enter (or
 Esc); reset (module strips only) lands the group on its default loadable patch
 or its fresh values.
 
@@ -19,7 +19,7 @@ hidden, every loadable patch is yours to load, rename and delete) reads top to
 bottom (``page``):
 
   PRESET      the preset strip over the ``presets`` document kind
-              (loadable.py): loaded patch ● · new · save · as… — the
+              (loadable.py): loaded patch ● · new · save · as — the
               name is a readout. No list and no arrows: which patch a deck
               holds is the meta controller's to choose — open on GRAPH's
               deck row (ui_browse.py), a pad, the walk
@@ -29,12 +29,12 @@ bottom (``page``):
               spawned on GRAPH, never loaded here
   SHOW        one line that says what a show is — the desk's pads, the
               meta controller and the meta controller's wires — then its name ●, open ▾ (your
-              shows), save, as…, new. The pads are set on the desk (hold
+              shows), save, as, new. The pads are set on the desk (hold
               a pad, or SAVE + a pad); nothing on the page edits them
 
 The library's warning, error and status lines stay under all of it, so a
 note like a rename's is seen. The ROUTING page's head is the loadable patch
-strip's save / as… over the same ``presets`` group (ui_routing.head).
+strip's save / as over the same ``presets`` group (ui_routing.head).
 
 These are functions over the Panel rather than widget classes: the
 state they need (the name field, the cached listings) lives on the
@@ -259,7 +259,7 @@ def save_tip(lib, group: str) -> str:
     """The save chip's hover, in the label's terms."""
     cur = lib.current(group)
     if cur is None:
-        return "No patch loaded: as… saves the settings as a new one"
+        return "No patch loaded: as saves the settings as a new one"
     if unsaved_patch(lib, group):
         return "Save the settings as a new patch (this one was never opened from a file)"
     return f"Write the settings over {cur} (the old file goes to the trash)"
@@ -268,7 +268,7 @@ def save_tip(lib, group: str) -> str:
 def unsaved_patch(lib, group: str) -> bool:
     """Was the loaded patch never opened from a file — `new`'s blank one or
     the launch's default (`LoadedPatch.unsaved`), or a name with no file
-    behind it? Save then acts as as…, so a look nobody opened from disk
+    behind it? Save then acts as the as chip, so a look nobody opened from disk
     never writes over the file that happens to share its name (a library
     with a patch called `untitled` or `hypercube` keeps it). The flag is
     the landing's, carried by the undo marks (`library.Marks`), so undoing
@@ -311,48 +311,48 @@ def _loaded_patch(panel):
     return getattr(lib, "loaded_patch", None)
 
 
-# ---- save as, on GRAPH's deck row: one press, a new patch ----
+# ---- duplicate, on GRAPH's deck row: one press, a new patch ----
 
-SAVE_AS = "save as"
-SAVE_AS_ID = "graph.save_as"     # the chip's id, for `tests/ui_driver.py`
+DUPLICATE = "duplicate"
+DUPLICATE_ID = "graph.duplicate"  # the chip's id, for `tests/ui_driver.py`
 SAVE_PARAM = "preset.save_new"   # the one action: START held on a pad, a learned button, this chip
 SAVED_S = 4.0                    # how long the chip shows the new patch's name
-SAVE_AS_TIP = ("Save this deck as a new patch, in one press. It gets a fresh name grown from "
-               "the loaded one (moo → moo 2), in the same folder, and takes the next empty pad. "
-               "It never writes over a patch. Right-click to learn it to a desk or pad button. "
-               "▾ beside it: save over this patch, or save under a name you type "
-               "or in a folder you pick.")
-MORE_ID = "graph.save_as.more"   # the ▾ beside it
-MORE_DOT = "graph.save_as.more.dot"          # …its edited dot, in `_state`'s rects
+DUPLICATE_TIP = ("Save this deck as a new patch, in one press. It gets a fresh name grown from "
+                 "the loaded one (moo → moo 2), in the same folder, and takes the next empty "
+                 "pad. It never writes over a patch. Right-click to learn it to a desk or pad "
+                 "button. ▾ beside it: save over this patch, or save under a name you type "
+                 "or in a folder you pick.")
+MORE_ID = "graph.duplicate.more"  # the ▾ beside it
+MORE_DOT = "graph.duplicate.more.dot"        # …its edited dot, in `_state`'s rects
 MORE_TIP = ("Save over this patch, or as a new one under a name you type "
             "or in a folder you pick")
 EDITED_TIP = "edited since the patch loaded — save writes it"
 MORE = "▾"
-BY_NAME_ID = "graph.save_as.name"            # …its two items
-BY_NAME = "save as name…"
-AT_ID = "graph.save_as.location"
-AT = "save to location…"
-NAMING = "graph.save_as"         # `_state`'s naming key while the deck row's field is open
+SAVE_AS_ID = "graph.duplicate.save_as"       # …its two items
+SAVE_AS = "save as"
+SAVE_TO_ID = "graph.duplicate.save_to"
+SAVE_TO = "save to"
+NAMING = "graph.duplicate"       # `_state`'s naming key while the deck row's field is open
 FIELD_W = 200.0                  # that field, on the deck row
-BY_NAME_TIP = ("Type a name: the deck is saved as a new patch of that name in the loaded "
+SAVE_AS_TIP = ("Type a name: the deck is saved as a new patch of that name in the loaded "
                "patch's folder, and takes the next empty pad. A name already taken is "
                "refused: nothing is written over.")
-AT_TIP = ("Pick a folder and a name in the file dialog. It opens in the loaded patch's "
-          "folder, else the library's patches folder; the patch must stay inside that "
-          "folder (subfolders and new folders are fine) so open and the pads find it.")
+SAVE_TO_TIP = ("Pick a folder and a name in the file dialog. It opens in the loaded patch's "
+               "folder, else the library's patches folder; the patch must stay inside that "
+               "folder (subfolders and new folders are fine) so open and the pads find it.")
 
 
-def save_as_label(panel, now: float | None = None) -> str:
-    """The chip's words: "save as", or for `SAVED_S` after a save "saved <its name>",
+def duplicate_label(panel, now: float | None = None) -> str:
+    """The chip's words: "duplicate", or for `SAVED_S` after a save "saved <its name>",
     less its folder and elided."""
     said = _state(panel).get("saved")
     now = imgui.get_time() if now is None else now
     if said is None or now - said[1] >= SAVED_S:
-        return SAVE_AS
+        return DUPLICATE
     return f"saved {_elide(said[0].rsplit('/', 1)[-1])}"
 
 
-def save_as(panel) -> str | None:
+def duplicate(panel) -> str | None:
     """Press `preset.save_new` on the panel's deck (`Install.save_new`: the live state
     as a new loadable patch beside the loaded one, never over a file) and keep the new
     name for the chip. Returns that name, or None when nothing was saved (the reason is
@@ -372,7 +372,7 @@ def save_as(panel) -> str | None:
 
 def save_named(panel, name: str) -> str | None:
     """Save the panel's deck as a new patch called `name` (folder-qualified:
-    `Install.save_named`, never over a file) and show it on the chip, as `save_as`
+    `Install.save_named`, never over a file) and show it on the chip, as `duplicate`
     does. The name, or None when it was refused (why is on the footer)."""
     lib = panel.library
     if lib is None or not _guard(panel, lib.install.save_named, name):
@@ -391,8 +391,8 @@ def _name_in_folder(panel, typed: str) -> bool:
     return save_named(panel, f"{folder}/{typed}" if folder else typed) is not None
 
 
-def begin_save_by_name(panel) -> None:
-    """**save as name…**: the deck row's name field opens, holding the name one press
+def begin_save_as(panel) -> None:
+    """**save as**: the deck row's name field opens, holding the name one press
     would give (moo 2), selected, so typing replaces it."""
     lib = panel.library
     if lib is None:
@@ -400,35 +400,36 @@ def begin_save_by_name(panel) -> None:
     _begin_naming(panel, NAMING, lib.install.next_save_name().rsplit("/", 1)[-1])
 
 
-def save_as_w(panel) -> float:
-    """The room **save as** takes on the deck row: the chip and its ▾, or, while a
+def duplicate_w(panel) -> float:
+    """The room **duplicate** takes on the deck row: the chip and its ▾, or, while a
     name is typed there, the field and its **ok** and **×**."""
     sp = imgui.get_style().item_spacing.x
     if _state(panel).get("naming") == NAMING:
         return FIELD_W + sp + ui.chip_w("ok", "×")
-    return ui.chip_w(save_as_label(panel)) + 1 + ui.chip_w(MORE)
+    return ui.chip_w(duplicate_label(panel)) + 1 + ui.chip_w(MORE)
 
 
-def save_as_chip(panel) -> bool:
-    """**save as** on GRAPH's deck row, beside **open** (ui_browse): one press saves
-    (`save_as`), and the chip reads "saved <name>", lit, for `SAVED_S`. Its menu is
+def duplicate_chip(panel) -> bool:
+    """**duplicate** on GRAPH's deck row, beside **open** (ui_browse): one press saves
+    (`duplicate`), and the chip reads "saved <name>", lit, for `SAVED_S`. Its menu is
     `preset.save_new`'s, so Learn puts the same press on a desk or pad button. The ▾
-    joined to its right opens **save as name…** (`begin_save_by_name`: a
-    name field takes the chip's place) and **save to location…** (ui_browse's dialog
+    joined to its right opens **save as** (`begin_save_as`: a
+    name field takes the chip's place) and **save to** (ui_browse's dialog
     in save mode). True when the chip itself was pressed."""
     if _name_field(panel, NAMING, lambda n: _name_in_folder(panel, n), width=FIELD_W):
         return False
-    words = save_as_label(panel)
-    hit = ui.lit_chip(f"{words}##{SAVE_AS_ID}", words != SAVE_AS)
+    words = duplicate_label(panel)
+    hit = ui.lit_chip(f"{words}##{DUPLICATE_ID}", words != DUPLICATE)
     p = panel.reg.get(SAVE_PARAM)
     if p is not None:
         saved = _state(panel).get("saved")
-        tip = f"Saved {saved[0]}.\n\n{SAVE_AS_TIP}" if words != SAVE_AS and saved else SAVE_AS_TIP
+        tip = (f"Saved {saved[0]}.\n\n{DUPLICATE_TIP}"
+               if words != DUPLICATE and saved else DUPLICATE_TIP)
         panel._tip(p, tip)
-        panel._ctx(p, ".save_as")
+        panel._ctx(p, ".duplicate")
         panel._learn_frame(p)
     if hit:
-        save_as(panel)
+        duplicate(panel)
     _more(panel)
     return hit
 
@@ -468,7 +469,7 @@ def _save_item(panel) -> None:
     """**save**, the ▾'s first item: the deck written over the patch it was loaded
     from, the old file to the trash. Disabled with nothing loaded; a patch **new**
     made and never written has no file to go over, so it opens the row's name field
-    instead, as **save as name…** does. Nothing with no library (a panel from a
+    instead, as **save as** does. Nothing with no library (a panel from a
     test without one)."""
     lib = getattr(panel, "library", None)
     if lib is None or lib.reg is None:
@@ -500,7 +501,7 @@ def deck_edited(panel) -> bool:
 
 
 def _more(panel) -> None:
-    """The ▾ joined to **save as**: **save**, then its two save-as items. A red dot
+    """The ▾ joined to **duplicate**: **save**, then its two save-as items. A red dot
     on its top-right corner while the deck has moved off its patch (`deck_edited`) —
     what the pane strip's dot says, for the row the hand is on, since **save** is
     inside the menu and cannot light up for it."""
@@ -518,14 +519,14 @@ def _more(panel) -> None:
         _state(panel)["rects"][MORE_DOT] = ui.corner_dot()
     if imgui.begin_popup(MORE_ID):
         _save_item(panel)
-        if imgui.selectable(f"{BY_NAME}##{BY_NAME_ID}", False)[0]:
-            begin_save_by_name(panel)
+        if imgui.selectable(f"{SAVE_AS}##{SAVE_AS_ID}", False)[0]:
+            begin_save_as(panel)
         if imgui.is_item_hovered():
-            ui.tooltip(BY_NAME_TIP)
-        if imgui.selectable(f"{AT}##{AT_ID}", False)[0]:
+            ui.tooltip(SAVE_AS_TIP)
+        if imgui.selectable(f"{SAVE_TO}##{SAVE_TO_ID}", False)[0]:
             ui_browse.open_save(panel)
         if imgui.is_item_hovered():
-            ui.tooltip(AT_TIP)
+            ui.tooltip(SAVE_TO_TIP)
         imgui.end_popup()
 
 
@@ -535,7 +536,7 @@ def _on_deck(meta) -> str:
 
 
 def strip(panel, group: str) -> None:
-    """◀ name ● ▶ · save · as… · reset — for one registry group. On the
+    """◀ name ● ▶ · save · as · reset — for one registry group. On the
     loadable patches' strip (a document kind) there is no reset (`Library.reset`
     on a kind loads a loadable patch called "default", and none ships) and `new`
     starts a blank loadable patch; its name is a readout — the
@@ -561,7 +562,7 @@ def strip(panel, group: str) -> None:
     kind = group in lib.kinds
     loaded_patch = getattr(lib, "loaded_patch", None) if group == LOADABLE else None
     word = "save"
-    chips = (word, "as…") if kind else (word, "as…", "reset")
+    chips = (word, "as") if kind else (word, "as", "reset")
     if loaded_patch is not None:
         chips = ("new", *chips)
     wants, avail = 0.0, imgui.get_content_region_avail().x
@@ -623,7 +624,7 @@ def strip(panel, group: str) -> None:
     else:
         _list_popup(panel, group, listing, cur)
 
-    # (new ·) save · as… (· reset on a module strip), flush right
+    # (new ·) save · as (· reset on a module strip), flush right
     if roomy:
         ui.flush_right(ui.chip_w(*chips))
     if loaded_patch is not None:
@@ -640,12 +641,12 @@ def strip(panel, group: str) -> None:
     unsaved = unsaved_patch(lib, group)
     if save_chip(panel, group, word, is_dirty):
         if unsaved:
-            _begin_naming(panel, group, "")      # unnamed: save acts as as…
+            _begin_naming(panel, group, "")      # unnamed: save acts as the as chip
         else:
             _guard(panel, lib.overwrite, group)
             invalidate(panel, group)
     imgui.same_line()
-    if ui.chip("as…"):
+    if ui.chip("as"):
         _begin_naming(panel, group, "" if unsaved else (cur or ""))
     _rect(panel, f"strip.{group}.as")
     if imgui.is_item_hovered():
@@ -817,7 +818,7 @@ def _list_popup(panel, group: str, listing: list[str], cur: str | None) -> None:
             + 3 * style.item_spacing.x + ui.chip_w("×"))
     imgui.dummy(imgui.ImVec2(wide + style.scrollbar_size, 0))     # the list's width
     if not listing:
-        imgui.text_disabled("no patches — save as… makes one")
+        imgui.text_disabled("no patches — save as makes one")
     else:
         size = imgui.ImVec2(wide + style.scrollbar_size,
                             list_row_h() * min(len(listing), LIST_ROWS))
@@ -1022,7 +1023,7 @@ def patches_fold(panel) -> None:
 
 def show_line(panel) -> None:
     """What a show is, in one line (SHOW_LINE, SHOW_TIP on hover); then
-    its name ● · open ▾ · save · as… · new. The pads are the desk's to
+    its name ● · open ▾ · save · as · new. The pads are the desk's to
     set; the startup loadable patch stays whatever the file says."""
     lib = panel.library
     if lib is None or lib.reg is None:
@@ -1074,8 +1075,8 @@ def show_line(panel) -> None:
     if imgui.is_item_hovered():
         ui.tooltip("Save the install — the meta controller (tempo, hands, the analyzer, output) "
                    "and its pads")
-    _beside(right, ui.chip_w("as…"))
-    if ui.chip("as…"):
+    _beside(right, ui.chip_w("as"))
+    if ui.chip("as"):
         _begin_naming(panel, PROJECT, proj.name)
     _rect(panel, "show.save_as")
     if imgui.is_item_hovered():
