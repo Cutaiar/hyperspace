@@ -2603,20 +2603,28 @@ def idle_line(view: graphview.View, ids) -> str:
 
 def _idle_line(st: dict, view: graphview.View, area: str, ids) -> None:
     """An area's idle line: one small node standing for the
-    nodes with nothing in and nothing out, its **+** drawing them under it
-    (its **-** taking them off again)."""
+    nodes with nothing in and nothing out, its chevron drawing them under
+    it (and shut again). It wears the canvas's chevron, in the column a
+    node's sits in, because it is the same gesture; it wears no title band,
+    because it is a count of nodes and not one."""
     lid = graphview.idle_id(area)
     ed.begin_node(ed.NodeId(_id(st, "n:" + lid)))
     imgui.push_id(lid)
     opened = area in st["idle_open"]
-    imgui.text_disabled(ui.fit_text(idle_line(view, ids), NODE_W - 30))
-    imgui.same_line(NODE_W - 30 - PIN)
-    if ui.small_button("-" if opened else "+"):
+    at_chev, at_words, room = head_x()
+    y0 = imgui.get_cursor_pos_y()
+    imgui.dummy(imgui.ImVec2(PIN, PIN))         # the stubs' column: a node has one here
+    imgui.same_line(at_chev)
+    _mid(y0, head_row(), CHEV)
+    if _chevron(not opened, True):
         toggle_idle(st, area)
     if imgui.is_item_hovered():
         ed.suspend()
         ui.tooltip(IDLE_TIP)
         ed.resume()
+    imgui.same_line(at_words)
+    _mid(y0, head_row(), imgui.get_font_size())
+    imgui.text_disabled(ui.fit_text(idle_line(view, ids), room))
     imgui.dummy(imgui.ImVec2(NODE_W, 0))
     imgui.pop_id()
     ed.end_node()
