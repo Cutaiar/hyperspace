@@ -256,25 +256,47 @@ def save_tip(lib, group: str) -> str:
     return f"Write the settings over {cur} (the old file goes to the trash)"
 
 
-def save_chip(panel, group: str, label: str, lit: bool, *, key: str | None = None) -> bool:
+def save_chip(panel, group: str, label: str, lit: bool, *, key: str | None = None,
+              id_: str = "save") -> bool:
     """The save chip: solid red while there is something to save (the
     panel's lit key, readable from the floor), the quiet chip when clean.
     Disabled while nothing is loaded. Returns whether it was clicked; its
     rect (``<key>.save``) and its words and whether it was lit
     (``save[<key>]``) are kept in `_state` for the tests — `key` is
-    ``strip.<group>`` for a strip, ``head`` for ROUTING's head."""
+    ``strip.<group>`` for a strip, ``head`` for ROUTING's head. `id_` is the
+    chip's own id, which two saves drawn in one frame must not share."""
     lib = panel.library
     cur = lib.current(group)
     key = key or f"strip.{group}"
     imgui.begin_disabled(cur is None)
-    hit = ui.lit_chip(f"{label}##save", True) if lit and cur is not None \
-        else ui.chip(f"{label}##save")
+    hit = ui.lit_chip(f"{label}##{id_}", True) if lit and cur is not None \
+        else ui.chip(f"{label}##{id_}")
     imgui.end_disabled()
     _rect(panel, f"{key}.save")
     _state(panel)["save"][key] = (label, bool(lit and cur is not None))
     if imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
         ui.tooltip(save_tip(lib, group))
     return hit
+
+
+def _loaded_patch(panel):
+    """The loadable patch behind the panel's deck, or None (a module group, or a
+    panel from a test without a library)."""
+    lib = getattr(panel, "library", None)
+    if lib is None or lib.reg is None:
+        return None
+    return getattr(lib, "loaded_patch", None)
+
+
+def _unsaved(panel, loaded_patch, cur: str | None, group: str = LOADABLE) -> bool:
+    """Has this patch never been written to a file? A loadable patch `new` made and
+    nothing saved names itself, and saving it must ask for a name; a loadable patch
+    that happens to be called `untitled` is never written over (the flag counts while
+    `untitled` is current: an undo of New hands back the loadable patch before, which
+    saves as it always did)."""
+    lib = panel.library
+    return loaded_patch is not None and cur == loadable.UNTITLED_PATCH and (
+        bool(getattr(loaded_patch, "unsaved", False)) or lib.path_of(group, cur) is None)
 
 
 # ---- save as, on GRAPH's deck row: one press, a new patch ----
@@ -392,6 +414,67 @@ def save_as_chip(panel) -> bool:
         save_as(panel)
     _more(panel)
     return hit
+
+
+# ---- new and save, on GRAPH's deck row ----
+
+NEW = "new"
+NEW_ID = "graph.new"
+NEW_TIP = ("A new patch on this deck: default values, shape → scene → All outputs — a "
+           "shape on every window. One undo step.")
+SAVE_ID = "graph.save"  # the chip's id, for `tests/ui_driver.py`
+SAVE_KEY = "graph"      # the deck row's save, in `_state`'s ``save`` and its rects
+
+
+def new_w(panel) -> float:
+    """The room **new** takes on the deck row; 0 where it is not drawn."""
+    return ui.chip_w(NEW) if _loaded_patch(panel) is not None else 0.0
+
+
+def new_chip(panel) -> None:
+    """**new** on GRAPH's deck row: a blank patch on the deck the panel shows, its
+    chain laid out where the canvas is looking. One undo step. Nothing with no
+    loaded patch (a panel from a test without a library)."""
+    loaded_patch = _loaded_patch(panel)
+    if loaded_patch is None:
+        return
+    from . import ui_graph  # (late: ui_graph imports ui_routing, which imports this)
+
+    if ui.chip(f"{NEW}##{NEW_ID}"):
+        _guard(panel, loaded_patch.new, ui_graph.in_view(panel))
+        invalidate(panel, LOADABLE)
+    _rect(panel, NEW_ID)
+    if imgui.is_item_hovered():
+        ui.tooltip(NEW_TIP)
+
+
+def save_now_w(panel) -> float:
+    """The room **save** takes on the deck row; 0 where it is not drawn."""
+    lib = getattr(panel, "library", None)
+    if lib is None or lib.reg is None:
+        return 0.0
+    return ui.chip_w(save_label(lib, LOADABLE))
+
+
+def save_now_chip(panel) -> None:
+    """**save** on GRAPH's deck row: the deck written over the patch it was loaded
+    from, the old file to the trash — the pane strip's save, on the row the hand is
+    on. Lit while the deck has moved off its patch, on the list's poll cadence
+    rather than every frame (the row is drawn even while the pane is not).
+    A patch **new** made and never written opens the row's name field instead,
+    as **save as name…** does."""
+    lib = getattr(panel, "library", None)
+    if lib is None or lib.reg is None:
+        return
+    cur = lib.current(LOADABLE)
+    if not save_chip(panel, LOADABLE, save_label(lib, LOADABLE),
+                     dirty(panel, LOADABLE, polled=True), key=SAVE_KEY, id_=SAVE_ID):
+        return
+    if _unsaved(panel, _loaded_patch(panel), cur):
+        _begin_naming(panel, NAMING, "")
+    else:
+        _guard(panel, lib.overwrite, LOADABLE)
+        invalidate(panel, LOADABLE)
 
 
 def _more(panel) -> None:
@@ -529,8 +612,7 @@ def strip(panel, group: str) -> None:
     # that happens to be called `untitled` is never written over (the flag
     # counts while `untitled` is current: an undo of New hands back the
     # loadable patch before, which saves as it always did)
-    unsaved = loaded_patch is not None and cur == loadable.UNTITLED_PATCH and (
-        bool(getattr(loaded_patch, "unsaved", False)) or lib.path_of(group, cur) is None)
+    unsaved = _unsaved(panel, loaded_patch, cur, group)
     if save_chip(panel, group, word, is_dirty):
         if unsaved:
             _begin_naming(panel, group, "")      # unnamed: save acts as as…

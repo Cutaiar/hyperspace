@@ -1,6 +1,7 @@
 """GRAPH's deck row: open opens the library's patch folder and loads a pick onto the deck off air;
 save as writes a new patch beside the loaded one; save as name never writes over a file, and save
-to location replaces the patch whose file the dialog asked to replace."""
+to location replaces the patch whose file the dialog asked to replace; new starts a blank patch and
+save writes the deck back over its own file."""
 
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ from imgui_bundle import imgui
 from support.save_live import _graph
 from support.ui_shell import build_rig, rig  # noqa: F401 — the headless panel fixture
 
-from hyperspace import ui_loadable
+from hyperspace import loadable, ui_loadable
 from hyperspace.library import LOADABLE
 
 FOLDER = "4-install-nov/distort"
@@ -454,3 +455,70 @@ KEY_CASES = {
 @pytest.mark.parametrize("case", sorted(KEY_CASES))
 def test_the_load_chord_opens_the_file_picker(tmp_path, monkeypatch, case):
     KEY_CASES[case](tmp_path, monkeypatch)
+
+
+# ---- new and save, beside save as ----
+
+
+def _save_writes_over_the_loaded_patch(tmp_path, monkeypatch):
+    """One press, no new file: the deck goes over the patch it was loaded from."""
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        lib.loaded_patch.save_as(f"{FOLDER}/moo")
+        r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+        r.reg["view.bright"].set(0.37)
+        want = _values(r.reg)
+        files = set((lib.home / "loadable").rglob("*.json"))
+
+        d.run(d.click(ui_loadable.SAVE_ID, frames=2))
+
+        assert set((lib.home / "loadable").rglob("*.json")) == files
+        assert lib.current(LOADABLE) == f"{FOLDER}/moo"
+        r.reg["view.bright"].set(0.9)
+        lib.load(LOADABLE, f"{FOLDER}/moo")
+        assert _values(r.reg) == want
+
+
+def _save_of_an_unwritten_patch_asks_for_a_name(tmp_path, monkeypatch):
+    """A patch **new** made has no file: save opens the row's name field instead."""
+    with build_rig(tmp_path) as r:
+        r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+        r.panel.library.loaded_patch.new((0.0, 0.0))
+        d.run(d.wait(2))
+        assert _naming(r) is None
+
+        d.run(d.click(ui_loadable.SAVE_ID, frames=2))
+
+        assert _naming(r) == ui_loadable.NAMING
+
+
+def _new_starts_a_blank_patch(tmp_path, monkeypatch):
+    """The chip is on the row, right of open, and makes the untitled patch."""
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        lib.loaded_patch.save_as(f"{FOLDER}/moo")
+        r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+        load, new = d.rects["graph.load"], d.rects[ui_loadable.NEW_ID]
+        assert new[0] > load[2] and abs(new[1] - load[1]) < 1    # on its line, right of it
+
+        d.run(d.click(ui_loadable.NEW_ID, frames=2))
+
+        assert lib.current(LOADABLE) == loadable.UNTITLED_PATCH
+
+
+ROW_CASES = {
+    "new starts a blank patch": _new_starts_a_blank_patch,
+    "save writes over the loaded patch": _save_writes_over_the_loaded_patch,
+    "save of an unwritten patch asks for a name": _save_of_an_unwritten_patch_asks_for_a_name,
+}
+
+
+@pytest.mark.parametrize("case", sorted(ROW_CASES))
+def test_the_deck_rows_new_and_save(tmp_path, monkeypatch, case):
+    ROW_CASES[case](tmp_path, monkeypatch)
