@@ -412,13 +412,28 @@ def checkbox(label: str, value: bool) -> tuple[bool, bool]:
     return imgui.checkbox(label, value)
 
 
-def chip_group(labels, lit=None, tips=None, size=None) -> int | None:
+def icon_chip(label: str, icon: str, lit: bool = False) -> bool:
+    """A square chip the frame's height showing Lucide's `icon` where its words
+    would be — for a verb that is reached rarely and said in its hover, so the
+    row it is on stays short. Off the kit there is no icon to draw: the words,
+    as `lit_chip`."""
+    if ui_kit.ready():                  # on the kit (hyperspace/dkit): the same size and id
+        fh = imgui.get_frame_height()
+        return ui_fields.chip(label, imgui.ImVec2(fh, fh), lit=lit, color=DIM, icon=icon)
+    return lit_chip(label, lit)
+
+
+def icon_chip_w(label: str) -> float:
+    """The room `icon_chip` takes — its words' off the kit, where it draws them."""
+    return imgui.get_frame_height() if ui_kit.ready() else chip_w(label)
+
+
+def chip_group(labels, lit=None, tips=None) -> int | None:
     """Chips side by side as ONE group, each `lit` (a list; None: none lit)
     solid red while on, `tips` (a list; None for none) their hovers; on the
     kit joined — one border between members, the outer corners rounded
-    (`comp_button.button_group`) — and as plain chips without it. `size` is
-    every member's, for a group that must come to a width of its own (the deck
-    toggle over the crossfader). The index clicked, or None."""
+    (`comp_button.button_group`) — and as plain chips without it. The index
+    clicked, or None."""
     lit = lit or [None] * len(labels)
     hit = None
     joins = None
@@ -430,26 +445,17 @@ def chip_group(labels, lit=None, tips=None, size=None) -> int | None:
             imgui.same_line(0, 0 if joins else -1)
         if joins:           # (through `chip`, so whatever wraps the panel's chips sees these)
             on = lit[i]
-            clicked = chip(label, size, lit=bool(on), color=DIM if on is False else None,
+            clicked = chip(label, lit=bool(on), color=DIM if on is False else None,
                            join=joins[i])
         elif (on := lit[i]) is not None:
-            clicked = lit_chip(label, on, size=size)
+            clicked = lit_chip(label, on)
         else:
-            clicked = chip(label, size)
+            clicked = chip(label)
         if tips and tips[i] and imgui.is_item_hovered():
             tooltip(tips[i])
         if clicked:
             hit = i
     return hit
-
-
-def slider_track_w(panel, pid: str, width: float) -> float:
-    """How much of a `Panel._slider` of `width` is its track: on the kit the
-    readout at the row's end takes the rest (`ui_fields.track_w`); the stock
-    slider's frame is all track. For lining a control up with the track."""
-    if ui_kit.ready():
-        return ui_fields.track_w(panel, pid, width)
-    return width
 
 
 def lit_chip(label: str, lit: bool, color: imgui.ImVec4 | None = None,

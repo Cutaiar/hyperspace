@@ -542,7 +542,7 @@ def _edited_dot_on_the_arrow(tmp_path, monkeypatch):
 
 
 def _deck_toggle(tmp_path, monkeypatch):
-    """Both decks side by side over the fader, the panel's lit; the other moves it."""
+    """A deck at each end of the fader, the panel's lit; the other moves the panel."""
     from hyperspace.deck import Mix, register_xfade
 
     with build_rig(tmp_path) as r:
@@ -551,13 +551,9 @@ def _deck_toggle(tmp_path, monkeypatch):
         d = _graph(r, monkeypatch)
         d.run(d.wait(2))
         one, two = d.rect("graph.deck.0"), d.rect("graph.deck.1")
-        assert two[0] >= one[2] - 1 and abs(two[1] - one[1]) < 1   # joined, on one line
-        assert abs((one[2] - one[0]) - (two[2] - two[0])) < 1      # halves: the seam centres
-        assert one[1] > d.rect("graph.copy")[3]                    # a line of its own, under
-        assert one[0] < d.rect("graph.copy")[0]                    # at the row's left edge
         fader = d.rect("##output.xfade")
-        assert abs(fader[0] - one[0]) < 1 and abs(fader[2] - two[2]) < 1   # over the fader
-        assert fader[1] > two[3]                                   # and the fader under it
+        assert abs(two[1] - one[1]) < 1 and abs(fader[1] - one[1]) < 1     # all on one line
+        assert one[2] <= fader[0] and fader[2] <= two[0]        # a deck at each end of it
 
         d.run(d.click("graph.deck.1", frames=2))
         assert meta.moved == [meta.decks[1]]

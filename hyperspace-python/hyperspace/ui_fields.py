@@ -970,18 +970,6 @@ def _track_w(panel, a, p, value: str, w: float) -> float:
     return w - rw - gap if w - rw - gap >= SLIDER_TRACK_MIN else w
 
 
-def track_w(panel, pid: str, width: float) -> float:
-    """`_track_w` for a param by id, in the room `Panel._slider` would be given
-    (`width`, read as `inline_slider` reads it) — for lining a control up with the
-    track rather than with the whole cell."""
-    a = panel.reg[pid]
-    p = panel._real(a)
-    avail = imgui.get_content_region_avail().x
-    w = avail if width == -1 else (avail + width if width < 0 else width)
-    value = readout(a.label, panel._mod_text(p) if p.modulated else p.text())
-    return _track_w(panel, a, p, value, w)
-
-
 def inline_slider(panel, pid: str, width: float = -1) -> bool:
     """`Panel._slider` on the kit, in the room the stock one had (`width`:
     -1 the rest of the line, under 0 that much short of it): the kit's track,
