@@ -224,3 +224,10 @@ fix deletes the entry and its pointers.
 - **What it does now:** lifting an older file into the current schema still writes `fx.on` and `fx.mix` into its values, turns them on and to 1 where a look-back or dream needed the master switch, and notes that it did. The loader drops both ids without a note (`schema.RETIRED_IDS`), so the file loads as if they were not there, and its next save leaves them out.
 - **The proper fix:** the tool stops writing the two ids; where a migrated file relied on the master switch off or the master mix below 1, it carries that into each effect's own `on` and `mix` instead, with a note, and the migration tests check the effect values.
 - **Cost while it stays:** a freshly lifted file names two ids no build reads until it is saved once; a file whose master switch was off or master mix below 1 now draws its effects at their own settings, brighter or wetter than before, with nothing said.
+
+### kind-tag-off-kit
+
+- **Where:** `hyperspace/ui.py:tag` (the selected node's kind, `ui_graph._name_line`), and `ui.word_chip`'s `slim` size (`ui.SLIM_PAD`, the controllers' chip on the same row)
+- **What it does now:** the kind tag is drawn straight onto the draw list in `ui.py` — a rounded rect, an outline, a Lucide icon and the micro face — because dkit has no Badge. The controllers' chip beside it is the kit's Button chrome at a height the kit's size table does not hold, a text line tall, and it carries no chevron to say it opens a menu.
+- **The proper fix:** a measured Badge in dkit (`comp_badge.py`, its variants and sizes from the kit's tokens) that `ui.tag` calls; a text-line Button size in `comp_button`'s table, with a trailing chevron slot, that the chip takes instead of its own padding.
+- **Cost while it stays:** a change to the kit's radii, borders or type does not reach the tag; the next badge anywhere in the panel is drawn by hand a second time or borrows this one's constants.

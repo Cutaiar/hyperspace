@@ -422,6 +422,134 @@ def icon_chip(label: str, icon: str, lit: bool = False) -> bool:
     return lit_chip(label, lit)
 
 
+SLIM_PAD = imgui.ImVec2(8, 0)       # a slim chip's: a text line tall, to sit in a line of text
+
+
+def word_chip(label: str, icon: str, short: str, lit: bool = False, slim: bool = False) -> bool:
+    """A chip showing Lucide's `icon` and `short` — a word or two standing
+    for `label`'s words — or the icon alone with no `short`. `slim`: a pill
+    a text line tall, to sit in a line of text. The id is `label`'s. Off
+    the kit there is no icon to draw: the label's words, as `lit_chip`."""
+    if not ui_kit.ready():
+        return lit_chip(label, lit)
+    if not slim:
+        return ui_fields.chip(label, lit=lit, icon=icon, short=short)
+    size = None if short else imgui.ImVec2(word_chip_w(label, short, slim=True), 0)
+    return ui_fields.chip(label, size, lit=lit, icon=icon, short=short, pad=SLIM_PAD, pill=True)
+
+
+CRUMB_PAD = 4.0          # px each side of a crumb's word: its hit's room
+CRUMB_UNDER = 2.0        # px its hover's underline sits below the baseline
+
+
+def crumb(label: str) -> bool:
+    """One step of a breadcrumb, a line of text that is a link: `label`'s
+    words (before ``##``) dim and a text line tall; under the pointer they
+    brighten and are underlined, and the pointer is a hand. Drawn
+    `CRUMB_PAD` left of the cursor so its word starts where text would.
+    Follow it with `crumb_tail` on the same line. True when clicked."""
+    if not ui_kit.ready():
+        return imgui.small_button(label)
+    imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() - CRUMB_PAD)
+    p = imgui.get_cursor_screen_pos()
+    size = imgui.calc_text_size(label.split("##")[0])
+    far = imgui.ImVec2(p.x + size.x + 2 * CRUMB_PAD, p.y + size.y)
+    over = imgui.is_window_hovered() and imgui.is_mouse_hovering_rect(p, far)
+    hit = ui_fields.chip(label, color=TEXT if over else DIM, pad=imgui.ImVec2(CRUMB_PAD, 0),
+                         variant="link")
+    if imgui.is_item_hovered():
+        imgui.set_mouse_cursor(imgui.MouseCursor_.hand)
+        y = round(p.y + imgui.get_font_baked().ascent + CRUMB_UNDER) + 0.5
+        imgui.get_window_draw_list().add_line(
+            imgui.ImVec2(p.x + CRUMB_PAD, y), imgui.ImVec2(far.x - CRUMB_PAD, y),
+            imgui.get_color_u32(TEXT))
+    return hit
+
+
+def _line_icon(icon: str, scale: float, color: imgui.ImVec4) -> None:
+    """Lucide's `icon` as an item one text line tall, `scale` of the line
+    across, centred on it; off the kit, its room alone."""
+    line = imgui.get_text_line_height()
+    g = line * scale
+    p = imgui.get_cursor_screen_pos()
+    imgui.dummy(imgui.ImVec2(g, line))
+    if ui_kit.ready():
+        ui_kit.mod("draw").icon(imgui.get_window_draw_list(), icon, p.x, p.y + (line - g) / 2,
+                                g, (color.x, color.y, color.z, color.w))
+
+
+TAG_PAD = 6.0            # px each side of a tag's icon and word
+TAG_ICON_GAP = 4.0       # px between them
+TAG_FILL, TAG_LINE = 0.20, 0.55     # a tag's ground and outline: its hue at these alphas
+TAG_INK = 0.45                      # … and its ink: the hue this far towards white
+TAG_ICON = 0.7                      # its icon's box, of a text line
+MICRO_X_HEIGHT = 0.546              # the label face's x-height, of its size (Inter's)
+
+
+def tag_w(text: str) -> float:
+    """The room `tag` takes."""
+    return (TAG_PAD + imgui.get_text_line_height() * TAG_ICON + TAG_ICON_GAP
+            + _micro_width(text) + TAG_PAD)
+
+
+# DEBT: kind-tag-off-kit
+def tag(icon: str, text: str, tip: str = "", rgb: tuple[float, float, float] | None = None) -> None:
+    """A small pill — Lucide's `icon` and `text` in the label face, one text
+    line tall — that says a property of what it stands beside (a node's
+    kind on its name's line). Tinted `rgb` (a faint ground, an outline, a
+    light ink of that hue), dim grey with none. The icon and the word are
+    centred on the pill by what is drawn of them, the word by its capital
+    height. Not a control: nothing happens on a click, and `tip` is its
+    hover."""
+    line = imgui.get_text_line_height()
+    g = line * TAG_ICON
+    w = tag_w(text)
+    p = imgui.get_cursor_screen_pos()
+    imgui.dummy(imgui.ImVec2(w, line))
+    if tip and imgui.is_item_hovered():
+        tooltip(tip)
+    r, gr, b = rgb if rgb is not None else (DIM.x, DIM.y, DIM.z)
+    ink = imgui.ImVec4(r + (1 - r) * TAG_INK, gr + (1 - gr) * TAG_INK, b + (1 - b) * TAG_INK, 1.0)
+    dl = imgui.get_window_draw_list()
+    far = imgui.ImVec2(p.x + w, p.y + line)
+    if rgb is not None:
+        dl.add_rect_filled(p, far, u32(imgui.ImVec4(r, gr, b, TAG_FILL)), line / 2)
+    dl.add_rect(p, far, u32(imgui.ImVec4(r, gr, b, TAG_LINE)), line / 2)
+    mid = p.y + line / 2
+    if ui_kit.ready():
+        ui_kit.mod("draw").icon(dl, icon, p.x + TAG_PAD, mid - g / 2, g,
+                                (ink.x, ink.y, ink.z, ink.w))
+    imgui.push_font(_FONTS["micro"], FONT_MICRO)
+    # a line box is ascent over descent, so its middle is under the middle of
+    # the letters: the word is set with its x-height's middle on the pill's
+    ascent = imgui.get_font_baked().ascent
+    x_h = imgui.get_font_size() * MICRO_X_HEIGHT
+    dl.add_text(imgui.ImVec2(p.x + TAG_PAD + g + TAG_ICON_GAP, round(mid - ascent + x_h / 2)),
+                u32(ink), text)
+    imgui.pop_font()
+
+
+def crumb_tail(text: str) -> None:
+    """What a breadcrumb leads to, after its last `crumb` on the same line:
+    a dim chevron (Lucide's), then `text` as plain text."""
+    imgui.same_line(0, 2.0)
+    _line_icon("chevron_right", 0.7, DIM)
+    imgui.same_line(0, 2.0 + CRUMB_PAD)
+    imgui.text(text)
+
+
+def word_chip_w(label: str, short: str, slim: bool = False) -> float:
+    """The room `word_chip` takes."""
+    if not ui_kit.ready():
+        return chip_w(label)
+    pad = SLIM_PAD if slim else CHIP_PAD
+    line = imgui.get_text_line_height()
+    if not short:
+        return line + 2 * (pad.x if slim else pad.y)
+    g = min(16.0, line + 2 * pad.y - 6.0)
+    return g + ui_fields.ICON_GAP + imgui.calc_text_size(short).x + 2 * pad.x
+
+
 def icon_chip_w(label: str) -> float:
     """The room `icon_chip` takes — its words' off the kit, where it draws them."""
     return imgui.get_frame_height() if ui_kit.ready() else chip_w(label)
@@ -846,7 +974,6 @@ CHEATSHEET = [
     ("← →", "previous / next shape"),
     ("space", "pause rotation"),
     ("P / L / F", "points / lines / faces"),
-    ("O", "who is on air: the player screen"),
     ("1–6", "planes XY XZ YZ XW YW ZW"),
     ("↑ ↓", "4D depth · hold accelerates"),
     ("[ ]  , .", "brightness · speed"),
@@ -1420,8 +1547,8 @@ class Panel:
                 self._learn_pairs(a, p, m)
                 # plugged in, held by nobody (the board's tray): said, so it is found
                 for h in ui_players.tray(self):
-                    m.note(f"{h.name}: nobody holds it — press "
-                           f"{ui_players.KEY} and drag it to a player")
+                    m.note(f"{h.name}: nobody holds it — drag it to a player "
+                           "in the PLAYERS section")
             ui_graph.route_from_menu(self, p, m)
             self._learn_sinks(a, p, m)
             return
@@ -2335,8 +2462,8 @@ class Panel:
         # the poi's dials, their own window while the poi is on: out
         # of the pad window, whose room stays the pad's; GRAPH's side pane too
         ui_pad.poi_window(self)
-        # the player screen, large (ui_players.py): over everything, the panel folded too
-        ui_players.window(self)
+        # the players' per-frame bookkeeping (ui_players.py): first, so Esc is theirs before GRAPH's
+        ui_players.tick(self)
         if getattr(self, "desk", True):     # (a Panel from before a hot reload)
             ui_desk.diagram(self)
         if not self.open:
@@ -2456,7 +2583,6 @@ class Panel:
         imgui.push_font(_FONTS["num"], FONT_MICRO + 1)
         imgui.text_colored(FAINT, f"{fps:5.1f} FPS")
         imgui.pop_font()
-        ui_players.footer(self)
         note, warn = self._message()
         color = WARN if warn else FAINT
         # an armed learn has the slot, on every page: what it

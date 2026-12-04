@@ -390,7 +390,7 @@ def _status(io, notes=()) -> None:
         if why:
             imgui.text_colored(ui.WARN, why)
         else:
-            imgui.text_disabled("tracker off — click it on the player board (O) to turn it on "
+            imgui.text_disabled("tracker off — click it in the PLAYERS section to turn it on "
                                 "on this Mac; the setup still edits and saves")
         return
     port = io.out_name or "no DAW port"
