@@ -11,9 +11,13 @@ main dependency). The bridge and the hands tracker
 are off until asked for, and their modules are never imported until then;
 dream.py, too, is imported only when its gate is open.
 
-    [midi]
-    enabled = true          # false leaves the adapter out entirely (and hand Learn with it)
-    port = "APC40"          # substring of the port name; default from the profile
+    [[devices]]             # a MIDI desk: kind = "midi" and its own keys
+    role = "apc40"
+    kind = "midi"
+    enabled = true          # false leaves the adapter out entirely (and hand Learn
+                            # with it); when every MIDI entry this file lists is
+                            # off, this Mac never looks for MIDI ports at all
+    port = "APC40"         # substring of the port name; default from the profile
     profile = "apc40"       # device profile (hyperspace/<profile>.py)
     map = "midi_map.json"   # a legacy MIDI map, relative to this file's
                             # folder (the library home when loaded from there);
@@ -68,9 +72,6 @@ dream.py, too, is imported only when its gate is open.
     alpha = 1.0             # whole-window opacity
                             # (bg and alpha: a value that is not a number is
                             # the default, with a note — never a dead launch)
-                            # [overlay] is the pre-split name of this section:
-                            # still read, merged under [output] (which wins),
-                            # and noted once on stderr so the file gets renamed
 
     [[output.screens]]      # optional: a list of render outputs, one
                             # window each, MAX_OUTPUTS (4) at most. No list: one
@@ -117,16 +118,18 @@ dream.py, too, is imported only when its gate is open.
                             # another shape shows the whole frame, letterboxed
 
 A file that will not parse is not fatal: the defaults stand and
-``cfg["error"]`` carries the message; ``cfg["notes"]`` carries requests
-like the rename above. The SYSTEM page shows both.
+``cfg["error"]`` carries the message; ``cfg["notes"]`` carries what a
+value that was not used fell back to. The SYSTEM page shows both.
+
+A file of an older form — an ``[overlay]`` section, or a ``[midi]``,
+``[gamepad]``, ``[hands]`` or ``[bridge]`` table where the device list now
+says — is refused whole, as one that will not parse is: the defaults
+stand, ``cfg["error"]`` names ``tools/migrate_library.py``, which lifts it,
+and the file is left as it is (`older_form`).
 
     [[devices]]             # the meta controller's devices (devices.py): one table per
-                            # device, polled in this order. No list: the four tables
-                            # below ([midi], [gamepad], [hands], [bridge]) are read
-                            # as before and become the equivalent entries at load,
-                            # with one note per table that asks for the rename.
-                            # With a list, the list says and those tables are
-                            # ignored (one note each)
+                            # device, polled in this order. No list: the default
+                            # list below (`DEFAULT_DEVICES`)
     role = "apc40"          # the name rows and the SYSTEM page use; unique; no ":"
     kind = "midi"           # "midi", "gamepad", "hands", "bridge", "midi-out",
                             # "osc", "cloud", "kinect", "ndi", "syphon",
@@ -134,10 +137,10 @@ like the rename above. The SYSTEM page shows both.
                             # an unknown kind is an
                             # error line on the SYSTEM page, never a dead launch
     enabled = true          # false lists it as `off`: nothing opened, nothing imported
-                            # …then the kind's own keys: [midi]'s port / profile /
-                            # map, [gamepad]'s usb, [hands]'s whole table,
-                            # [bridge]'s out / in / encoding / channel / cc / rate /
-                            # send / in_lanes — each with the defaults below.
+                            # …then the kind's own keys, each with the defaults
+                            # below: a midi entry's port / profile / map, a
+                            # gamepad's, a hands entry's, a bridge's out / in /
+                            # encoding / channel / cc / rate / send / in_lanes.
                             # The default meta controller, as a list:
                             #   [[devices]]  role = "pad"     kind = "gamepad"
                             #   [[devices]]  role = "apc40"   kind = "midi"
@@ -169,14 +172,13 @@ like the rename above. The SYSTEM page shows both.
                             #   virtual one unless virtual = false; `carries`: the
                             #   hands role whose DAW MIDI it sends; encoding /
                             #   channel / cc / rate: its sink rows' wire, as the
-                            #   bridge's.) [hands] out — on the old table or on a
-                            #   hands entry — becomes this entry at load (one note
-                            #   when the file wrote it), unless the list has a
+                            #   bridge's.) A hands entry's `out` becomes this entry
+                            #   at load (one note when the file wrote it), unless the list has a
                             #   midi-out carrying that role already. What a sink
                             #   sends is the meta controller's sink rows in bindings.json
                             #   ("param:view.bright" or "lane:3" → "bridge:3"):
                             #   ROUTING's sinks, or right-click → Learn sink ▸.
-                            #   [bridge] send becomes those rows the first launch
+                            #   A bridge's send becomes those rows the first launch
                             #   the bridge is on with none (one note); then the
                             #   rows say
                             # Live media feeds (hyperspace/media): each
@@ -206,7 +208,7 @@ like the rename above. The SYSTEM page shows both.
                             #                motor = true  (false leaves the tilt, LED and
                             #                accelerometer part unopened)
 
-    [gamepad]               # a game controller (gamepad.py, pads/): an Xbox pad through
+    [[devices]]             # kind = "gamepad", a game controller (gamepad.py, pads/): an Xbox pad through
                             # GLFW, a DualSense / DualSense Edge over USB or Bluetooth,
                             # a Joy-Con over Bluetooth (one per entry, held like a Wii
                             # Remote: its six-axis motion, one stick, a few buttons)
@@ -237,7 +239,7 @@ like the rename above. The SYSTEM page shows both.
                             # neighbours crossfade (its own `pad.dial.*` wins). Read at launch,
                             # on the first enabled pad only: an edit waits for the next launch
 
-    [bridge]                # lanes out / external lanes in over MIDI (bridge.py)
+    [[devices]]             # kind = "bridge": lanes out / external lanes in over MIDI (bridge.py)
     enabled = false         # true opens the bridge; off, it is never imported
     out = "IAC"             # substring of the virtual port the lanes go out on ("" = none)
     in = ""                 # substring of the port external lanes come in on ("" = none)
@@ -256,7 +258,7 @@ like the rename above. The SYSTEM page shows both.
     precision = "fp32"      # or "fp16": ~10 % faster on VGG, more p99 outliers
     weights_dir = ""        # pretrained weights; "" = <library home>/weights
 
-    [hands]                 # Ultraleap hands (hands/, the `leap` bindings) — the meta controller;
+    [[devices]]             # kind = "hands": Ultraleap hands (hands/, the `leap` bindings) — the meta controller;
                             # the performance setup is the HANDS page / `hands` loadable patches.
                             # The defaults are hands/core.py's DEFAULTS, the one table
     enabled = false         # true opens the tracker; off, `leap` is never imported
@@ -317,7 +319,6 @@ from pathlib import Path
 from . import library, placement
 
 FILE = Path("config.toml")
-LEGACY_OUTPUT = "overlay"   # the section [output] was called before the split
 
 DEFAULTS: dict = {
     # midi.map: the legacy midi_map.json, merged once when bindings.json is missing
@@ -370,13 +371,30 @@ DIM_FLOOR = 0.1          # the config cannot launch an output black
 THROUGH_IS_WIRING = ("config: [[output.screens]] output {n}: through is wiring now — "
                      "OUTPUT's 'hands through the effects' writes it into the patch")
 
-# `[[devices]]`: the old per-adapter tables, in their poll
-# order, each with the kind and the role its entry gets (None: the MIDI
-# profile's name); the keys an entry of that kind carries beyond role /
-# kind / enabled are the table's own
-DEVICE_TABLES = (("gamepad", "gamepad", "pad"), ("midi", "midi", None),
-                 ("hands", "hands", "leap"), ("bridge", "bridge", "bridge"))
+# the kinds whose first entry is folded into a section of the config
+# (`take_devices`), so what reads ``cfg["midi"]`` / ``cfg["hands"]`` reads
+# what that entry says: (section, kind). The section's defaults are the
+# kind's own keys beyond role / kind / enabled (`_kind_defaults`)
+DEVICE_TABLES = (("gamepad", "gamepad"), ("midi", "midi"), ("hands", "hands"),
+                 ("bridge", "bridge"))
 DEVICE_KEYS = ("role", "kind", "enabled")
+# the device list with no `[[devices]]`: the devices that are there with no config
+DEFAULT_DEVICES: tuple[dict, ...] = (
+    {"role": "pad", "kind": "gamepad"},
+    {"role": "apc40", "kind": "midi"},
+    {"role": "leap", "kind": "hands", "enabled": False},
+    {"role": "bridge", "kind": "bridge", "enabled": False},
+)
+# sections an older config.toml held that the current one does not: the
+# window's section before it was [output], and the device tables before
+# the device list. A file holding one is refused whole (`older_form`)
+OLDER_SECTIONS = ("overlay", *(section for section, _ in DEVICE_TABLES))
+# keys an older config.toml held: the library's git switch, before the
+# library was a shared folder
+OLDER_KEYS = (("library", "git"),)
+MIGRATE_WORDS = ("config: {path} is an older form ({what}): not read, the defaults stand "
+                 "and the file is left as it is — run tools/migrate_library.py --apply "
+                 "to lift it")
 JOYSTICKS = 16           # GLFW's joystick slots (JOYSTICK_1–16): a gamepad's `joystick` is 0–15
 # a `midi-out` entry's own keys and their defaults: the port
 # (a substring of an existing one, else a virtual port of that name unless
@@ -384,7 +402,7 @@ JOYSTICKS = 16           # GLFW's joystick slots (JOYSTICK_1–16): a gamepad's 
 # its sink rows' wire — the bridge's encoding / channel / cc / rate
 MIDI_OUT: dict = {"port": "", "virtual": True, "carries": "", "encoding": "pitch",
                   "channel": 0, "cc": 16, "rate": 100}
-DAW_ROLE = "hands-daw"     # the entry `[hands] out` becomes
+DAW_ROLE = "hands-daw"     # the entry a hands entry's `out` becomes
 # an `ndi` entry's own keys: addresses of senders on another
 # subnet, written into the app's NDI config (media/ndi.py)
 NDI: dict = {"extra_ips": []}
@@ -556,15 +574,14 @@ def laptop(cfg: dict) -> None:
 
 def _kind_defaults(kind: str) -> dict:
     """The keys an entry of `kind` carries beyond role / kind / enabled,
-    with their defaults: the old table's *defaults* (DEFAULTS, the hands'
-    own table), less `enabled` — never the file's old table, which a
-    `[[devices]]` list says is ignored. A `midi-out` entry's are `MIDI_OUT`,
-    an `ndi` entry's `NDI`."""
+    with their defaults: its section's in DEFAULTS (the hands' own table),
+    less `enabled`. A `midi-out` entry's are `MIDI_OUT`, an `ndi` entry's
+    `NDI`."""
     if kind == "midi-out":
         return copy.deepcopy(MIDI_OUT)
     if kind == "ndi":
         return copy.deepcopy(NDI)
-    for section, k, _ in DEVICE_TABLES:
+    for section, k in DEVICE_TABLES:
         if k != kind:
             continue
         if section == "hands":
@@ -574,13 +591,6 @@ def _kind_defaults(kind: str) -> dict:
             base = DEFAULTS[section]
         return {key: copy.deepcopy(v) for key, v in base.items() if key != "enabled"}
     return {}
-
-
-def _midi_role(mc: dict) -> str:
-    """The MIDI table's role: its profile's name (`apc40`), which is what
-    the rows and the desk page already mean by it."""
-    prof = mc.get("profile")
-    return prof if isinstance(prof, str) and prof and ":" not in prof else "midi"
 
 
 def _device(n: int, e: dict, cfg: dict, roles: set[str], problems: list[str],
@@ -665,33 +675,13 @@ def _pad_keys(cfg: dict, where: str, role: str, own: dict) -> None:
         del own["player"]
 
 
-def _translate(cfg: dict, data: dict) -> list[dict]:
-    """No `[[devices]]`: the old tables — the defaults, and what the file
-    says — become the equivalent entries in poll order, with one
-    note per table the file holds, asking for the rename."""
-    out = []
-    for section, kind, role in DEVICE_TABLES:
-        t = cfg[section]
-        role = role or _midi_role(t)
-        entry = {"role": role, "kind": kind, "enabled": bool(t.get("enabled", True)),
-                 **{k: v for k, v in t.items() if k != "enabled"}}
-        if kind == "gamepad":          # the pad keys, checked as a [[devices]] entry's
-            _pad_keys(cfg, f"config: [{section}]", role, entry)
-        out.append(entry)
-        if isinstance(data.get(section), dict):
-            _note(cfg, f"config: [{section}] is now a [[devices]] entry (role = {role!r}, "
-                       f"kind = {kind!r}) — see config.py")
-    return out
-
-
 def _daw(cfg: dict, entries: list[dict], wrote_out: set[str]) -> list[dict]:
     """The hands' DAW out as a sink: the first enabled hands
     entry whose `out` names a port gets a `midi-out` entry right after it
     — role `DAW_ROLE`, that port, ``carries`` its role — unless the list
     has a midi-out carrying that role already (or the role is taken). One
     note when the file wrote `out` itself (`wrote_out`: the hands roles
-    whose table or entry did); the default port is the old behaviour and
-    is translated silently."""
+    whose entry did); the default port makes its sink silently."""
     hands = next((e for e in entries if e["kind"] == "hands" and e["enabled"]), None)
     out = hands.get("out") if hands is not None else None
     if hands is None or not isinstance(out, str) or not out.strip():
@@ -700,72 +690,57 @@ def _daw(cfg: dict, entries: list[dict], wrote_out: set[str]) -> list[dict]:
     if any(e["kind"] == "midi-out" and e.get("carries") == role for e in entries):
         return entries
     if any(e["role"] == DAW_ROLE for e in entries):
-        _note(cfg, f"config: [hands] out = {out!r} not sent: the role {DAW_ROLE!r} is taken — "
+        _note(cfg, f"config: hands out = {out!r} not sent: the role {DAW_ROLE!r} is taken — "
                    f"add a midi-out entry with carries = {role!r}")
         return entries
     daw = {"role": DAW_ROLE, "kind": "midi-out", "enabled": True,
            **copy.deepcopy(MIDI_OUT), "port": out.strip(), "carries": role}
     k = entries.index(hands)
     if role in wrote_out:
-        _note(cfg, f"config: [hands] out is now a [[devices]] entry (role = {DAW_ROLE!r}, "
+        _note(cfg, f"config: hands out is a [[devices]] entry (role = {DAW_ROLE!r}, "
                    f"kind = 'midi-out', port = {out.strip()!r}, carries = {role!r}) — "
                    "see config.py")
     return [*entries[:k + 1], daw, *entries[k + 1:]]
 
 
 def _devices(cfg: dict, data: dict, path: Path, problems: list[str]) -> None:
-    """The device list, read in place as ``cfg["devices"]``:
-    the checked `[[devices]]` entries when the file lists them (the old
-    tables then ignored, one note each), else the old tables translated
-    (`_translate`). The first entry of each old kind is folded back into
-    its table, so everything that still reads ``cfg["midi"]`` /
-    ``cfg["hands"]`` (the binding file's profile, the hands setup) reads
-    what the entry says; a relative `map`, `calibration` or `tape` is
-    resolved against the file's folder in both."""
+    """The device list, read in place as ``cfg["devices"]``: the checked
+    `[[devices]]` entries, else `DEFAULT_DEVICES`. The first entry of each
+    kind in `DEVICE_TABLES` is folded into its section (`take_devices`); a
+    relative `map`, `calibration` or `tape` is resolved against the file's
+    folder in both."""
     raw = data.get("devices")
-    wrote_out: set[str] = set()
+    listed = raw is not None
     # what `devicelist` takes from this file: the seed of `<library>/devices.json`, what
-    # this Mac alone has said off, and whether it may look for MIDI ports at all
-    midi_table = data.get("midi")
-    cfg["no_midi_look"] = isinstance(midi_table, dict) and midi_table.get("enabled") is False
-    cfg["device_seed_listed"] = isinstance(raw, list)
+    # this Mac alone has said on or off, and whether it may look for MIDI ports at all
+    cfg["device_seed_listed"] = listed
     # (a file that didn't read seeds nothing: `DeviceList` then leaves its one read for later)
     readable = not cfg.get("error")
-    if raw is None:
-        entries = _translate(cfg, data)
-        if readable:
-            cfg["device_seed"] = [_compact(e) for e in entries]
-            cfg["device_here"] = {e["role"]: data[section]["enabled"]
-                                  for (section, _kind, _role), e in zip(DEVICE_TABLES, entries, strict=True)
-                                  if isinstance(data.get(section), dict)
-                                  and isinstance(data[section].get("enabled"), bool)}
-        if isinstance(data.get("hands"), dict) and "out" in data["hands"]:
-            wrote_out = {e["role"] for e in entries if e["kind"] == "hands"}
-    else:
-        if not isinstance(raw, list):
-            problems.append(f"config: devices = {raw!r} is not a list of [[devices]] tables")
-            raw = []
-        entries, roles, pins = [], set(), set()
-        seed = []
-        for i, e in enumerate(raw):
-            if not isinstance(e, dict):
-                problems.append(f"config: [[devices]] entry {i + 1} is not a table ({e!r}) "
-                                "— dropped")
-                continue
-            got = _device(i + 1, e, cfg, roles, problems, pins)
-            if got is not None:
-                entries.append(got)
-                seed.append({**copy.deepcopy(e), "role": got["role"], "kind": got["kind"]})
-        if cfg["device_seed_listed"] and readable:
-            cfg["device_seed"] = seed
-            cfg["device_here"] = {e["role"]: e["enabled"] for e in seed
-                                  if isinstance(e.get("enabled"), bool)}
-        for section, kind, _ in DEVICE_TABLES:
-            if isinstance(data.get(section), dict):
-                _note(cfg, f"config: [[devices]] is listed, so [{section}] is ignored — "
-                           f"its {kind} entry says")
-        wrote_out = {str(e.get("role", "")).strip() for e in raw
-                     if isinstance(e, dict) and "out" in e}
+    if not listed:
+        raw = [dict(e) for e in DEFAULT_DEVICES]
+    elif not isinstance(raw, list):
+        problems.append(f"config: devices = {raw!r} is not a list of [[devices]] tables")
+        raw = []
+    entries, roles, pins = [], set(), set()
+    seed = []
+    for i, e in enumerate(raw):
+        if not isinstance(e, dict):
+            problems.append(f"config: [[devices]] entry {i + 1} is not a table ({e!r}) "
+                            "— dropped")
+            continue
+        got = _device(i + 1, e, cfg, roles, problems, pins)
+        if got is not None:
+            entries.append(got)
+            seed.append({**copy.deepcopy(e), "role": got["role"], "kind": got["kind"]})
+    if readable:
+        cfg["device_seed"] = seed
+        cfg["device_here"] = ({e["role"]: e["enabled"] for e in seed
+                               if isinstance(e.get("enabled"), bool)} if listed else {})
+    # every MIDI entry the file lists is off: this Mac has said it has no MIDI, and never looks
+    midi = [e for e in entries if e["kind"] == "midi"]
+    cfg["no_midi_look"] = listed and bool(midi) and not any(e["enabled"] for e in midi)
+    wrote_out = {str(e.get("role", "")).strip() for e in raw
+                 if isinstance(e, dict) and "out" in e} if listed else set()
     entries = _daw(cfg, entries, wrote_out)
     _resolve(entries, path.parent)
     take_devices(cfg, entries)
@@ -781,9 +756,9 @@ def _resolve(entries: list[dict], base: Path) -> None:
 
 
 def take_devices(cfg: dict, entries: list[dict]) -> None:
-    """`entries` are the device list; the first of each old kind folds back into its
-    table (`_devices`' docstring)."""
-    for section, kind, _ in DEVICE_TABLES:
+    """`entries` are the device list; the first of each kind in `DEVICE_TABLES` folds
+    into its section (`_devices`' docstring)."""
+    for section, kind in DEVICE_TABLES:
         first = next((e for e in entries if e["kind"] == kind), None)
         if first is None:
             cfg[section]["enabled"] = False
@@ -791,20 +766,6 @@ def take_devices(cfg: dict, entries: list[dict]) -> None:
         cfg[section] = {**cfg[section], **{k: v for k, v in first.items() if k not in DEVICE_KEYS},
                         "enabled": first["enabled"]}
     cfg["devices"] = entries
-
-
-def _compact(entry: dict) -> dict:
-    """An old table's entry as `devices.json` holds it: what differs from its kind's
-    defaults. A table's `enabled = false` on a kind that's on by default stays out: it is
-    this Mac's to say (`cfg["device_here"]`), and the list is both Macs'."""
-    kind = entry["kind"]
-    defaults = _kind_defaults(kind)
-    out = {"role": entry["role"], "kind": kind}
-    if kind in ("hands", "bridge"):       # off with nothing said, so the list must say
-        out["enabled"] = entry["enabled"]
-    out.update({k: v for k, v in entry.items()
-                if k not in DEVICE_KEYS and (k not in defaults or defaults[k] != v)})
-    return copy.deepcopy(out)
 
 
 def listed_devices(raw: list, base: Path, here: dict | None = None
@@ -851,28 +812,62 @@ def read_devices(path: Path) -> tuple[list[dict], list[str]]:
     import io
 
     try:
-        tomllib.loads(path.read_text())
+        data = tomllib.loads(path.read_text())
     except (OSError, ValueError) as e:
         return [], [f"config: {e}"]
+    what = older_form(data)
+    if what:
+        return [], [MIGRATE_WORDS.format(path=path, what=what)]
     with contextlib.redirect_stderr(io.StringIO()):
         cfg = load(path)
     return devices(cfg), list(cfg.get("problems", []))
+
+
+def older_form(data: dict) -> str:
+    """What makes parsed config `data` an older form than this build reads, in
+    words naming its sections (`OLDER_SECTIONS`) and keys (`OLDER_KEYS`); "" for
+    the current form."""
+    found = [f"[{section}]" for section in OLDER_SECTIONS if section in data]
+    found += [f"[{section}] {key}" for section, key in OLDER_KEYS
+              if isinstance(data.get(section), dict) and key in data[section]]
+    return ", ".join(found)
 
 
 def load(path: Path | None = None) -> dict:
     """The config, defaults filled in; `path` defaults to the library home's."""
     if path is None:
         path = library.ensure_home() / FILE
+    text = None
+    if path.exists():
+        try:
+            text = path.read_text()
+        except OSError as e:
+            return loads("", path, error=f"config: {e}")
+    return loads(text, path)
+
+
+def loads(text: str | None, path: Path, *, error: str = "") -> dict:
+    """The config `text` says, defaults filled in, as if it were the file at
+    `path` (a relative path in it is relative to that file's folder); None
+    is no file. An older form (`older_form`) is refused whole: the defaults
+    stand and ``cfg["error"]`` says why."""
     from .hands.core import DEFAULTS as HANDS  # the one [hands] table
 
     cfg = copy.deepcopy(DEFAULTS)                 # a file may append to a list
     cfg["hands"] = copy.deepcopy(HANDS)
+    if error:
+        cfg["error"] = error
     data: dict = {}
-    if path.exists():
+    if text is not None:
         try:
-            data = tomllib.loads(path.read_text())
-        except (OSError, ValueError) as e:
+            data = tomllib.loads(text)
+        except ValueError as e:
             cfg["error"] = f"config: {e}"
+            data = {}
+        what = older_form(data)
+        if what:
+            cfg["error"] = MIGRATE_WORDS.format(path=path, what=what)
+            print(cfg["error"], file=sys.stderr)
             data = {}
         bad = []
         for section, values in data.items():
@@ -881,26 +876,15 @@ def load(path: Path | None = None) -> dict:
             if isinstance(values, dict):
                 cfg.setdefault(section, {}).update(values)
             else:
-                # `midi = true` in place of [midi]: the defaults stand and the
-                # SYSTEM page says so — the device entries expect a table
+                # `output = 3` in place of [output]: that section's defaults
+                # stand and the SYSTEM page says so
                 bad.append(f"[{section}] must be a table, not {values!r}")
         if bad:
             cfg["error"] = "config: " + "; ".join(bad)
-        legacy = cfg.pop(LEGACY_OUTPUT, None)
-        if isinstance(legacy, dict):
-            # the pre-split section name: its keys land under [output], a
-            # real [output] wins key by key, and the file is asked to catch up
-            # — on stderr and on the SYSTEM page (cfg["notes"])
-            real = data.get("output")
-            real = real if isinstance(real, dict) else {}   # a scalar was reported above
-            cfg["output"] = {**DEFAULTS["output"], **legacy, **real}
-            note = f"config: [{LEGACY_OUTPUT}] is now [output] — rename the section in {path}"
-            cfg["notes"] = [note]
-            print(note, file=sys.stderr)
     # the render outputs: with a list, output 1's entry
     # becomes the scalar monitor / fullscreen read below
     _screens(cfg, data.get("output"))
-    # the devices: `[[devices]]`, or the old tables translated;
+    # the devices: `[[devices]]`, or the default list;
     # an entry that had to be dropped is a note here and, for the registry's
     # re-read, a reason to keep the old list (`cfg["problems"]`)
     problems: list[str] = []
@@ -970,13 +954,7 @@ def load(path: Path | None = None) -> dict:
                    "the Mac is kept awake")
     # [library] path: "" is no library; anything else is resolved
     # here — `~` expanded, relative to this file's folder — so app.main gets
-    # an absolute path. A leftover `git` key (the old git switch, removed) is said once
-    if "git" in cfg["library"]:
-        cfg["library"].pop("git")
-        note = ("config: [library] git is gone — patches are shared "
-                "through [library] path; remove the line")
-        _note(cfg, note)
-        print(note, file=sys.stderr)
+    # an absolute path
     lp = cfg["library"].get("path", "")
     if not isinstance(lp, str):
         cfg["library"]["path"] = ""
