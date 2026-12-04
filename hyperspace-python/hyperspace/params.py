@@ -2809,7 +2809,7 @@ def build_registry(view, control, audio, bank=None, fx=None,
     effects' values, the dream's among them, `fx.dream.*`) — a
     fresh one stands in when there is no renderer — and `ghost` (ghost.GhostState, the
     renderer's ghost hands), and `media` (media.channels.MediaState, the
-    eight channels the ``media.*`` params write; kept as ``r.media``, the
+    channels the ``media.*`` params write; kept as ``r.media``, the
     one the loadable patch's bins and the renderer read). `bank` is the open project
     (library.Install), whose loadable patch slots the ``preset.*`` params
     load, save and cycle. `restart` is the host's request to

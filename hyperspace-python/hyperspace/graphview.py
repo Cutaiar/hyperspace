@@ -88,7 +88,7 @@ keys, a placeholder) → *audio* (the analyzer, the band,
 tempo, master, audio and scene params; the small *other* area — the
 loadable patch, ui and desk params — stacked under it) → *modulation* (the LFOs,
 the modifiers, the macros) → *media* (by primitive: the
-eight channels, the pattern, the switches, and any
+channels, the pattern, the switches, and any
 effect or composite made of the media alone, `media_made`; the
 delays) → *scene* (the shape, the hands, their layers and guides, a
 cloud, the camera, the scene that draws them, the backdrop) →

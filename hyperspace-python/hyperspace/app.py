@@ -411,7 +411,7 @@ class MediaResolver:
 
 class MediaIO:
     """The media side of the app: the folder (scanned on its own
-    timer), the eight channels, polled once a frame in the scene-setter
+    timer), the deck's channels, polled once a frame in the scene-setter
     slot, and the close that both exits run — every source closed on the
     channels' closer thread within a 1.5 s budget
     (`channels.CLOSE_BUDGET_S`), the folder's timer stopped, the proxy
@@ -2294,7 +2294,7 @@ def main(argv: list[str] | None = None) -> None:
         if said:
             print(f"library: {said}", file=sys.stderr)
             library.say(warning=said)
-    # the media folder and the eight channels: the channels'
+    # the media folder and the channels: the channels'
     # params are declared over this one `MediaState`, the loadable patch's bins are
     # its, and the renderer reads its frames
     media = _open_media(str(lib_root) if lib_root != home and not unknown else "", home)
