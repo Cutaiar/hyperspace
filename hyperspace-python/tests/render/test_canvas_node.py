@@ -3,6 +3,8 @@ into `canvas.image`, made only while the page asks for it."""
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 from support.graph_faces import Still, _media, _rgba
@@ -84,3 +86,55 @@ def test_the_canvas_makes_nothing_to_wire_on():
     spec = G.read_graph({"frame": "wired", "nodes": [],
                          "wires": [{"from": "canvas", "to": "output.1.image"}]})
     assert any(G.CANVAS_MAKES_NOTHING in n for n in spec.notes), spec.notes
+
+
+def _asked(wanted: bool) -> SimpleNamespace:
+    return SimpleNamespace(canvas_wanted=wanted)
+
+
+def test_a_delay_only_the_canvas_reads_records_only_while_the_page_asks(ctx, monkeypatch):
+    g = G.build_graph(_views(ctx)[:1], _wire(
+        ("channel.a", "output.1.image"), ("channel.b", "delay.image"),
+        ("delay", "canvas.image"), nodes=({"kind": "delay"},)))
+    assert g.canvas_only() == {"delay(write)"}
+    assert "delay(write)" not in g.pulled(_asked(False))
+    assert "delay(write)" in g.pulled(_asked(True))
+
+    monkeypatch.setattr(G, "_advance_fx", lambda frame: None)
+    ran: list[str] = []
+    g.nodes["delay(write)"].run = lambda frame: ran.append("write")
+    for n in g.order:
+        if n.name != "delay(write)":
+            n.run = lambda frame: None
+    for wanted in (False, True):
+        frame = SimpleNamespace(canvas_wanted=wanted, graph=None)
+        g.evaluate(frame)
+    assert ran == ["write"]
+
+
+def test_a_delay_an_output_reads_too_records_whatever_the_page_asks(ctx):
+    g = G.build_graph(_views(ctx)[:1], _wire(
+        ("channel.b", "delay.image"), ("delay", "output.1.image"),
+        ("delay", "canvas.image"), nodes=({"kind": "delay"},)))
+    assert g.canvas_only() == frozenset()
+    assert "delay(write)" in g.pulled(_asked(False))
+
+
+def test_a_delay_behind_a_canvas_only_delay_is_the_canvas_s_too(ctx):
+    g = G.build_graph(_views(ctx)[:1], _wire(
+        ("channel.a", "output.1.image"), ("channel.b", "delay.image"),
+        ("delay", "delay.2.image"), ("delay.2", "canvas.image"),
+        nodes=({"kind": "delay"}, {"kind": "delay", "instance": 2})))
+    assert g.canvas_only() == {"delay(write)", "delay.2(write)"}
+    assert not {"delay", "delay(write)", "delay.2(write)"} & g.pulled(_asked(False))
+
+
+def test_the_canvas_leaves_a_window_s_hands_mute_standing(ctx):
+    """A hands composite heading output 1's picture and wired into the canvas
+    as well is still that window's to mute: the canvas shows the window's end."""
+    g = G.build_graph(_views(ctx)[:1], _wire(
+        ("shape", "scene.geometry"), ("scene", "composite.under"),
+        ("hands.layer", "composite.over"), ("composite", "output.1.image"),
+        ("composite", "canvas.image"), nodes=({"kind": "composite"},)))
+    assert g.nodes["composite"].mute_hands == (0,)
+    assert g.canvas_end is g.nodes["output.1"].inputs["image"]

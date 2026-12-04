@@ -535,7 +535,11 @@ page's Output 1 node then reads output 1 from `Panel.monitor`, the second
 `Preview`, asked for only while that node is on screen). It is made only on a
 frame the page asked for it (`Renderer.canvas_wanted` → `Frame.
 canvas_wanted`): unasked, nothing pulls the `Canvas` node (`Graph.pulled`),
-so what only it reads makes no picture — a wish, never a rebuild. Whether it
+so what only it reads makes no picture and a delay only it reads records
+none (`Graph.canvas_only`: the writes no other consumer reaches) — a wish,
+never a rebuild. It never changes what a window shows: on a shared end it
+takes the picture as that window's mutes leave it (`DEBT.md`,
+canvas-shares-hands-mute). Whether it
 shows, how strongly, and how it meets a canvas of another shape (fill, fit,
 stretch: `ui_graph.backdrop_placed`) are `output.canvas.on`,
 `output.canvas.alpha` and `output.canvas.fit` (`outputs.CanvasState`, one

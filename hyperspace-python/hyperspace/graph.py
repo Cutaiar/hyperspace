@@ -7376,7 +7376,10 @@ class Canvas(Node):
     same picture), handed to the page as that end's frame texture
     (`Frame.canvas`). It runs only while the page asks (`Frame.
     canvas_wanted`); unasked, nothing pulls it (`Graph.pulled`), so what only
-    it reads makes no picture."""
+    it reads makes no picture and a delay only it reads records none
+    (`Graph.canvas_only`). It never changes what a window shows: sharing an
+    end with a window, it takes that end as the window's mutes leave it — a
+    hands mute inside the chain (`Composite.mute_hands`) included."""
 
     KIND = "canvas"
     INPUTS: ClassVar[dict[str, str]] = {"image": IMAGE}
@@ -7578,6 +7581,7 @@ class Graph:
         self._framed: frozenset[str] | None = None     # `at_frame`, settled
         # `pulled`, by the switches' picks (None: not yet asked)
         self._pulled: dict[tuple[int, ...], frozenset[str]] | None = None
+        self._canvas_only: frozenset[str] | None = None     # `canvas_only`, settled
 
     def relink(self) -> None:
         """Count the readers and sort again after inputs were rewired in
@@ -7590,6 +7594,42 @@ class Graph:
         self.order = self._sort()
         self._pool = self._framed = None
         self._pulled = None
+        self._canvas_only = None
+
+    def canvas_only(self) -> frozenset[str]:
+        """The delay writes whose pictures only the canvas reads: each
+        write of a delay on the canvas's side of the graph that no other
+        consumer (an output, the capture, another node nothing reads)
+        reaches, a delay standing for its write. Unasked, the canvas pulls
+        none of them (`pulled`) and they record nothing (`evaluate`)."""
+        got = getattr(self, "_canvas_only", None)
+        if got is not None:
+            return got
+        writes = {n.delay: n for n in self.nodes.values() if isinstance(n, DelayWrite)}
+
+        def reach(starts: list[Node]) -> set[str]:
+            seen: set[str] = set()
+            todo = list(starts)
+            while todo:
+                n = todo.pop()
+                if n.name in seen:
+                    continue
+                seen.add(n.name)
+                todo.extend(n.deps())
+                if isinstance(n, Delay) and n.name in writes:
+                    todo.append(writes[n.name])
+            return seen
+
+        canvases = [n for n in self.nodes.values() if isinstance(n, Canvas)]
+        only: frozenset[str] = frozenset()
+        if canvases and writes:
+            others = reach([n for n in self.nodes.values() if self.readers(n) == 0
+                            and not isinstance(n, (Canvas, DelayWrite))])
+            mine = reach(canvases)
+            only = frozenset(w.name for w in writes.values()
+                             if w.name in mine and w.name not in others)
+        self._canvas_only = only
+        return only
 
     def folds(self, index: int) -> bool:
         """Whether output `index`'s picture goes through an effect placed
@@ -7708,7 +7748,8 @@ class Graph:
     def pulled(self, frame: Frame) -> frozenset[str]:
         """The nodes some consumer pulls this frame: every node
         on a path from one nothing reads (an output, the capture, the
-        pattern, the backdrop, the canvas while the GRAPH page asks for it)
+        pattern, the backdrop, a delay's write; the canvas, and each write
+        only it reads (`canvas_only`), while the GRAPH page asks for it)
         that runs through each switch's picked input alone. A branch only an unpicked input reads is not made: its folds
         do not run (`evaluate`) and nothing pulls its picture, so its
         channels are not read or uploaded. Every node with no switch in the
@@ -7723,8 +7764,9 @@ class Graph:
         got = cache.get(key)
         if got is not None:
             return got
+        idle = frozenset() if asked else self.canvas_only()
         todo = [n for n in self.nodes.values() if self.readers(n) == 0
-                and (asked or not isinstance(n, Canvas))]
+                and (asked or not isinstance(n, Canvas)) and n.name not in idle]
         seen: set[str] = set()
         while todo:
             n = todo.pop()
@@ -7745,14 +7787,17 @@ class Graph:
         """Run the frame: each node once, in order — but a node that makes
         its picture in `run` (`MAKES`, an effect folding a made texture)
         that no consumer pulls this frame (`pulled`: behind a switch's
-        unpicked input), which makes nothing."""
+        unpicked input), which makes nothing, and a delay's write nothing
+        pulls (the canvas's own, unasked: `canvas_only`), which records
+        nothing."""
         frame.graph = self
         for name in self.stood:                   # last frame's run-time words
             self.dormant.pop(name, None)
         self.stood.clear()
         pulled = self.pulled(frame)
         for node in self.order:
-            if node.name not in pulled and (node.MAKES or isinstance(node, Effect)):
+            if node.name not in pulled and (node.MAKES
+                                            or isinstance(node, (Effect, DelayWrite))):
                 continue
             if isinstance(node, Output):
                 _advance_fx(frame)       # (a frame with no capture too)
@@ -8272,7 +8317,10 @@ class _Build:
         hands muted, it lays nothing over — a mute, read per frame, not a
         rewire. A composite (or a node of its chain) anything else reads —
         the capture, a delay, another node — keeps its hands: a mute of one
-        window cannot reach another's picture."""
+        window cannot reach another's picture. The canvas is not such a
+        reader: it shows the windows' end as it is, muted hands and all,
+        and never switches a window's mute off."""
+        # DEBT: canvas-shares-hands-mute
         chains: dict[int, tuple[Composite, set[int], set[int]]] = {}
         for i, p in enumerate(ports):
             n, mine = p["image"], set()
