@@ -67,6 +67,10 @@ from . import (
     undo,
 )
 from . import players as players_mod
+
+# the analyzer devices' param group, whose params are on each device's own undo stack
+# (`deck.DeviceStacks`); ui_analyzers.GROUP, restated (that module imports this one)
+DEVICE_GROUP = "analyzer"
 from .analyzer import N_MAX
 from .audio import AudioEngine
 from .bands import CEIL, KNEE
@@ -1318,12 +1322,18 @@ class Panel:
         """What ⌘Z goes by, through `undo.where`: its meta stack here, else the
         panel's deck's. **What is under the mouse decides:** a param undo watches
         says by its own layer, wherever it is drawn (a mixed section: hands with
-        `ghost.*`, SYSTEM with `desk.slew`, a fixture node in the selection); else the
+        `ghost.*`, SYSTEM with `desk.slew`, a fixture node in the selection), an analyzer
+        device's param or its pane its own stack (`undo.DEVICE` + its id); else the
         section under it (`ui_pane.where`); else the deck. Over the player screen, its
         own window too, `undo.BOARD`: the meta stack, for a player's moves alone.
         None over the playlist (its popup on GRAPH's deck row, `ui_playlist.popup`):
         no stack, since an edit there is on none of them (`undo.here`)."""
         p = getattr(self, "_param_under", None)
+        if p is not None and p.group == DEVICE_GROUP:     # an analyzer device's own
+            return undo.DEVICE + p.id.split(".")[1]
+        device = getattr(self, "_device_under", None)
+        if device is not None:
+            return undo.DEVICE + device
         if p is not None and undo.watched(p):
             return part_of(p) != "patch"
         if ui_players.over(self):
