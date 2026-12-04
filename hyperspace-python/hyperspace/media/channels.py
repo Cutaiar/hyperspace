@@ -348,6 +348,25 @@ def _through(name: str) -> property:
                     doc=f"The media sources' `{name}` (`MediaSources`).")
 
 
+# a channel param's key → the `Channel` field it writes (`params._declare_channel`)
+PARAM_FIELDS = {"slot": "slot", "fit": "fit", "rate": "rate", "pos": "pos", "jog": "jog",
+                "loop": "loop", "audio": "play_audio", "gain": "gain"}
+
+
+def fresh_values(pids) -> dict:
+    """The values a new channel's params hold, for those of `pids` that are
+    a channel's (`media.<c>.<key>`): what the library's fresh look gives a
+    channel declared after it attached."""
+    ch = Channel(FIRST)
+    out = {}
+    for pid in pids:
+        head, _, rest = str(pid).partition(".")
+        c, _, key = rest.partition(".")
+        if head == "media" and len(c) == 1 and key in PARAM_FIELDS:
+            out[pid] = getattr(ch, PARAM_FIELDS[key])
+    return out
+
+
 class Channels:
     """A deck's media channels, the ones its patch has (`hold`): each `Channel`'s bin,
     slot, fit and transport — what the deck's `media.*` params write
