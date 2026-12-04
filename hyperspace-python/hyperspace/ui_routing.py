@@ -864,12 +864,21 @@ def _sources(panel, router: Router) -> list[tuple[str, str]]:
     lanes = labels.get("lane") or panel.audio.chain.band_names
     out = [(f"lane:{i}", f"{i} {name}") for i, name in enumerate(lanes)]
     schemes = source_schemes(router)
-    # each analyzer device's lanes next, by the analyzer's name (`analyzer_words`)
+    # each analyzer device's lanes next, by the analyzer's name (`analyzer_words`);
+    # one whose name another shares is told apart by its id, and one this
+    # environment does not list offers the lanes its rows name, by number
     analyzers = [sc for sc in schemes if base_scheme(sc) == "lane"]
+    words = {sc: analyzer_words(panel, sc) for sc in analyzers}
     for scheme in analyzers:
-        who = analyzer_words(panel, scheme)
-        out += [(f"{scheme}:{i}", f"{who} {name}")
-                for i, name in enumerate(labels.get(scheme) or ())]
+        ident = scheme.partition(QUALIFIER)[2]
+        who = words[scheme]
+        if who != ident and list(words.values()).count(who) > 1:
+            who = f"{who} ({ident})"
+        names = list(labels.get(scheme) or ())
+        named = [b.index + 1 for b in router.table.bindings if b.head == scheme]
+        n = len(names) or max(named, default=0)
+        out += [(f"{scheme}:{i}", f"{who} {names[i] if i < len(names) else i}")
+                for i in range(n)]
     for scheme in schemes:
         if scheme in analyzers:
             continue

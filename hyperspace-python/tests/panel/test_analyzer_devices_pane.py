@@ -86,3 +86,22 @@ def test_system_lists_each_analyzer_under_the_interface_it_hears():
     lines = ui.device_lines(reg)
     roles = [ln.split("  ·  ")[0] for ln in lines]
     assert roles == ["pad", "scarlett", f"{ui.ANALYZER_INDENT}scar-2", f"{ui.ANALYZER_INDENT}room"]
+
+
+def test_two_analyzers_of_one_name_are_told_apart_and_an_unlisted_one_keeps_its_named_lanes(rig):
+    from hyperspace.routing import Binding
+    other = D.make({"role": "scar-2", "kind": "analyzer", "source": "scarlett", "taps": [[2, 1.0]],
+                    "name": "kick"}, D.Context(audio=rig.eng))
+    other.open()
+    router = rig.panel.router
+    rig.eng.step(1 / 60)
+    rig.eng.publish(router.sources)
+    router.schemes = lambda: ["lane", "lane@scar-1", "lane@scar-2", "lane@gone", "lfo"]
+    router.table.add(Binding("lane@gone:2", "view.bright", "push", 0.2))
+    got = dict(ui_routing._sources(rig.panel, router))
+    assert got["lane@scar-1:0"] == "kick (scar-1) sub" and got["lane@scar-2:0"] == "kick (scar-2) sub"
+    labels = [w for a, w in ui_routing._sources(rig.panel, router) if a.startswith("lane@")]
+    assert len(labels) == len(set(labels)), "every lane its own words (and widget id)"
+    assert [a for a in got if a.startswith("lane@gone:")] == ["lane@gone:0", "lane@gone:1",
+                                                              "lane@gone:2"]
+    assert got["lane@gone:2"] == "gone 2"
