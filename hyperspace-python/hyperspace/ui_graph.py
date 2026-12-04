@@ -4784,7 +4784,10 @@ def _port(st: dict, port: graphview.VPort, drawn: set[str]) -> None:
     text = ui.fit_text(port.name, NODE_W - 4 * PIN - 40)
     row, words = port_row(), imgui.get_font_size()
     y0 = imgui.get_cursor_pos_y()
-    if port.direction == graphview.OUT:
+    if port.direction == graphview.OUT:    # its words end at its pin, on the right
+        gap = imgui.get_style().item_spacing.x
+        wide = imgui.calc_text_size(text).x
+        imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + max(0.0, NODE_W - PIN - gap - wide))
         _mid(y0, row, words)
         # a desk layer's port: lit while its layer is up, faint while down
         imgui.text_colored(ui.FAINT if not port.up else ui.TEXT if port.layer else ui.DIM, text)

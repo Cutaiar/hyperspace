@@ -2006,7 +2006,9 @@ retired (plan 28 N7, the owner's decision of 2026-10-20).
   stub at its right. Its **+** expands it: its ports in one view, a section per port
   group (`graphview.sections`), each folded to its header ("buttons
   (17)") and its patched ports until its header is clicked; a port in no
-  group (an output, a picture port) is always drawn. A pin is lit only
+  group (an output, a picture port) is always drawn. An input's name
+  sits beside its pins on the left, an output's ends at its pin on the
+  right. A pin is lit only
   while a wire drawn this frame ends on it (`ui_graph.lit_pins`). **−**
   collapses it; that menu's **expand all** /
   **collapse all** does every node. Which nodes are expanded is UI state
