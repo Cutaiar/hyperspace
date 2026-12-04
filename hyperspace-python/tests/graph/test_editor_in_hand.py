@@ -1,0 +1,140 @@
+"""What the add menu makes is in hand: its centre under the pointer until a
+click puts it down — on a cable, spliced as a drag let go there is."""
+
+from __future__ import annotations
+
+import pytest
+from imgui_bundle import imgui
+from support.ui_shell import frame
+from support.ui_shell import rig as shell_rig  # noqa: F401
+
+from hyperspace import graph as G
+from hyperspace import ui_graph, ui_menu
+
+from ._5 import PLACES, RUN, cable_mid, drag_rig, node_box, to_screen
+
+
+@pytest.fixture()
+def rig(shell_rig):  # noqa: F811
+    return shell_rig
+
+
+
+
+def _run(gs) -> tuple[str, ...]:
+    return G.run_back(gs.spec, "output.all.image")
+
+
+def _point(rig, probe, canvas, frames: int = 3) -> None:
+    imgui.get_io().add_mouse_pos_event(*to_screen(probe, canvas))
+    for _ in range(frames):
+        frame(rig.panel)
+
+
+def _centre(rig, nid):
+    (x, y), (w, h) = node_box(rig, nid)
+    return (x + w / 2, y + h / 2)
+
+
+def _click(rig) -> None:
+    io = imgui.get_io()
+    io.add_mouse_button_event(0, True)
+    frame(rig.panel)
+    io.add_mouse_button_event(0, False)
+    frame(rig.panel)
+    frame(rig.panel)
+
+
+def test_a_node_from_the_add_menu_follows_the_pointer_by_its_centre(rig, monkeypatch):
+    gs, probe = drag_rig(rig, monkeypatch, *RUN, layout=PLACES)
+    st = ui_graph._state(rig.panel)
+    _point(rig, probe, (200.0, 400.0))
+    ui_graph.add_render(rig.panel, ui_graph.render_edit(rig.panel), "effect", "wobble",
+                        ui_graph.InHand((-600.0, 700.0)))
+    _point(rig, probe, (200.0, 400.0))
+    nid = "render:wobble"
+    assert st["carry"]["ids"] == [nid]
+    assert _centre(rig, nid) == pytest.approx((200.0, 400.0), abs=2.0)
+    _point(rig, probe, (350.0, 300.0))
+    assert _centre(rig, nid) == pytest.approx((350.0, 300.0), abs=2.0)
+    # in hand it is nowhere yet: the layout still holds only where it was made
+    assert rig.lib.loaded_patch.layout[nid] == [-600, 700]
+    # a click on bare canvas puts it down there, unwired
+    _click(rig)
+    assert st["carry"] is None
+    (x, y), _ = node_box(rig, nid)
+    assert rig.lib.loaded_patch.layout[nid] == [round(x), round(y)]
+    assert _run(gs) == ()
+    _point(rig, probe, (900.0, 600.0))          # put down, it stays
+    assert _centre(rig, nid) == pytest.approx((350.0, 300.0), abs=2.0)
+
+
+def test_a_click_over_a_cable_splices_the_node_in_hand(rig, monkeypatch):
+    gs, probe = drag_rig(rig, monkeypatch, *RUN, layout=PLACES)
+    st = ui_graph._state(rig.panel)
+    c, mid = cable_mid(rig, "rin:output.all/image")
+    _point(rig, probe, mid)
+    ui_graph.add_render(rig.panel, ui_graph.render_edit(rig.panel), "effect", "wobble",
+                        ui_graph.InHand((-600.0, 700.0)))
+    _point(rig, probe, mid)
+    lit = st["onto_lit"]
+    assert lit is not None and lit["best"] == c.id      # the cable a click lands on, lit
+    assert _run(gs) == ()                            # … and nothing done until the click
+    _click(rig)
+    assert st["carry"] is None
+    assert _run(gs) == ("wobble",)
+
+
+def test_escape_puts_the_node_down_and_splices_nothing(rig, monkeypatch):
+    gs, probe = drag_rig(rig, monkeypatch, *RUN, layout=PLACES)
+    st = ui_graph._state(rig.panel)
+    _, mid = cable_mid(rig, "rin:output.all/image")
+    ui_graph.add_render(rig.panel, ui_graph.render_edit(rig.panel), "effect", "wobble",
+                        ui_graph.InHand((-600.0, 700.0)))
+    _point(rig, probe, mid)
+    io = imgui.get_io()
+    io.add_key_event(imgui.Key.escape, True)
+    frame(rig.panel)
+    io.add_key_event(imgui.Key.escape, False)
+    frame(rig.panel)
+    assert st["carry"] is None and _run(gs) == ()
+    assert _centre(rig, "render:wobble") == pytest.approx(mid, abs=2.0)
+
+
+def test_only_the_add_menu_puts_a_node_in_hand(rig, monkeypatch):
+    drag_rig(rig, monkeypatch, *RUN, layout=PLACES)
+    st = ui_graph._state(rig.panel)
+    # a place that is not the add menu's (a cable let go in empty canvas): it stays
+    ui_graph.add_modifier(rig.panel, "smooth", at=(300.0, 40.0))
+    frame(rig.panel)
+    assert st["carry"] is None
+    # the add menu's own rows hand over its point as one that picks up
+    m = ui_menu.Menu("t.add")
+    st["menu"], st["menu_at"] = ("picker", ""), (300.0, 40.0)
+    seen = []
+    monkeypatch.setattr(ui_graph, "picker", lambda panel, view, at, m: seen.append(at))
+    ui_graph.menu(rig.panel, st, st["view"], m)
+    assert isinstance(seen[0], ui_graph.InHand) and tuple(seen[0]) == (300.0, 40.0)
+
+
+def test_a_starter_is_in_hand_by_its_folded_group(rig, monkeypatch):
+    _, probe = drag_rig(rig, monkeypatch, *RUN, layout=PLACES)
+    st = ui_graph._state(rig.panel)
+    _point(rig, probe, (300.0, 400.0))
+    assert ui_graph.add_starter(rig.panel, "tracers", None,
+                                ui_graph.InHand((0.0, 600.0))) is None
+    _point(rig, probe, (300.0, 400.0))
+    ids = st["carry"]["ids"]
+    assert len(ids) > 1
+    (g,) = [g for g in st["view"].groups if set(ids) <= set(g.ids)]
+    assert not g.open
+    assert _centre(rig, g.id) == pytest.approx((300.0, 400.0), abs=2.0)
+    # its members keep the shape they were laid in
+    layout = rig.lib.loaded_patch.layout
+    shape = [(layout[b][0] - layout[ids[0]][0], layout[b][1] - layout[ids[0]][1]) for b in ids]
+    _point(rig, probe, (520.0, 250.0))
+    _click(rig)
+    assert st["carry"] is None
+    assert _centre(rig, g.id) == pytest.approx((520.0, 250.0), abs=2.0)
+    assert shape == [(layout[b][0] - layout[ids[0]][0], layout[b][1] - layout[ids[0]][1])
+                     for b in ids]
