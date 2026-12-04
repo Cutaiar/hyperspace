@@ -90,6 +90,20 @@ def test_an_additive_frame_draws_every_cell_and_copy(ctx, name, faces):
     assert np.frombuffer(_draw(ctx, s)[: WD * HT * 4], np.uint8).any()
 
 
+@pytest.mark.slow
+def test_opaque_faces_on_the_gpu_hide_the_lines_behind_them(ctx):
+    def img(**kw):
+        s = _dived("Sierpinski tetrahedron", points=False, frac_additive=True, **kw)
+        return np.frombuffer(_draw(ctx, s)[: WD * HT * 4], np.uint8).reshape(
+            HT, WD, 4)[..., :3].astype(int)
+
+    def edges_seen(k):
+        fill, both = img(lines=False, faces_opacity=k), img(faces_opacity=k)
+        return int((np.abs(both - fill).max(axis=2) > 8).sum())
+
+    assert 0 < edges_seen(1.0) < 0.75 * edges_seen(0.0)
+
+
 def _spread(name: str, faces: bool, copies: int) -> ViewState:
     s = _dived(name, 0, faces=faces, frac_additive=True, instances=copies, inst_fit=False)
     s.zoom = 0.3

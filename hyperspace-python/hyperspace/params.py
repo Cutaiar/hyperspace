@@ -3213,6 +3213,11 @@ def build_patch(view, bank=None, fx=None, ghost=None, media=None, *,
     r.toggle("view.faces", "Faces", *_attr(view, "faces"), group=g,
              tip="Translucent fills on the true 2-faces, under the wireframe. "
                  "First build per shape takes a moment (extraction is cached).")
+    r.continuous("view.faces_opacity", "Faces opacity", *_attr(view, "faces_opacity"),
+                 lo=0.0, hi=1.0, fmt=lambda v: f"faces {v:.2f}", group=g,
+                 tip="The faces' opacity: 0 the faint see-through fill, up to 1 opaque. "
+                     "Opaque faces hide what is behind them — the far faces, lines and "
+                     "points — and show their pattern as colour.")
     r.toggle("view.three_d", "3D", *_attr(view, "three_d"), group=g,
              tip="Hold the fourth dimension: a 4D shape keeps the 4D pose it has and "
                  "turns on as a rigid 3D body (XY, XZ, YZ); the W planes stop until it goes "
