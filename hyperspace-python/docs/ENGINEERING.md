@@ -2070,8 +2070,7 @@ retired (plan 28 N7, the owner's decision of 2026-10-20).
   cable a loop keeps off says so.
 - **The head** (row 1160): the deck row; **patches**; the **areas** menu; the **canvas**
   menu (**expand all** / **collapse all**, **patch only**,
-  **picture behind** (the Canvas node's picture: output 1's, or what is wired into
-  `canvas.image`), tint cables, gpu cost — its chip's words are what is on);
+  tint cables, gpu cost — its chip's words are what is on);
   **Turbo Tidy** — every node collapsed, the idle lines shut, every position
   forgotten (one undo step), laid out again in the areas and the canvas
   framed on them; it says "laid out 31 nodes in 6 areas, every one

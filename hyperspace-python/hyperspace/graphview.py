@@ -925,7 +925,7 @@ CANVAS_UNWIRED = "Canvas is the meta controller's: its wire is gone, it shows ou
 FOLLOWS_SAID = ("output 1 shows behind this page's nodes until a picture is wired into the "
                 "Canvas")
 FOLLOWS_STAYS = ("the Canvas shows output 1 until a picture is wired into it — to hide it, "
-                 "turn picture behind off in the canvas menu")
+                 "switch it off on the Canvas node")
 FOLLOWS_AGAIN = "the Canvas shows output 1 again"
 FOLLOWS_ALREADY = "the Canvas already shows output 1"
 # the meta controller's bus cables from All outputs into each
