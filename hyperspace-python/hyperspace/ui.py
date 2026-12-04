@@ -46,7 +46,6 @@ from . import (
     learn,
     ui_bands,
     ui_browse,
-    ui_camera,
     ui_desk,
     ui_displays,
     ui_feel,
@@ -894,8 +893,9 @@ CHEATSHEET = [
 # of that name (`Panel.go_page`). The list stays, in its order,
 # because the param's value is an index and a binding's `set` stores it:
 # every index a key row, a pad or an old show holds names what it always
-# named. Never reorder it; a new section goes at the end. FX's slot is the
-# fx section. GRAPH's shows the selection (the canvas is always there).
+# named. Never reorder it; a new section goes at the end. GRAPH's slot
+# shows the selection (the canvas is always there), as does a retired
+# section's (`ui_pane.section_of`).
 # the sections that hold the meta controller's params: ⌘Z there takes its stack
 # (`Panel.in_meta_section`): analyzer, hands and
 # output; audio holds the master faders and nothing of a loadable patch
@@ -905,8 +905,8 @@ META_SECTIONS = ("output", "audio", "analyzer", "hands")
 # look off air's routes; the panel says so.
 VIDEO_SOUND_REACHES = "Off air reacts to on air's video sound."
 
-# (`lookback`'s slot is kept — the page retired into the FX pane,
-# so it shows fx: `ui_pane.RETIRED_SLOTS`)
+# (the slots of retired sections — `camera`, `lookback`, `fx`, `playlist` —
+# are kept)
 PAGE_KEYS = ["output", "view", "faces", "media", "camera", "lookback", "fx", "audio", "analyzer",
              "routing", "graph", "lfo", "seq", "hands", "loadable", "system", "players", "playlist",
              "fractal"]
@@ -1033,9 +1033,6 @@ class Panel:
         # app.restart (the SYSTEM page's button, Cmd+R's param) sets it; app.frame
         # polls it after the panel draws and restarts the process
         self.restart_requested = False
-        # the effect instance selected — on GRAPH (its node) or in
-        # the fx section (its row): one selection both show; saved nowhere
-        self.fx_selected: str | None = None
         # the canvas's selection, published for whoever is not
         # the graph view — a controller's node mode, the side pane. The one
         # selected canvas node's id (`render:acid.2`, a modifier's id); None
@@ -1043,8 +1040,7 @@ class Panel:
         # selected. Written by `ui_graph.publish` every frame the panel draws
         # (GRAPH is always drawn), and let go by
         # `ui_graph.settle` when a loadable patch lands without the node. With the
-        # panel hidden it is as of the last frame drawn. An effect's node is
-        # `fx_selected` as well (`ui_graph.share`).
+        # panel hidden it is as of the last frame drawn.
         # `graph_selected_at`: imgui's frame count when it last changed.
         self.graph_selected: str | None = None
         self.graph_selected_at: int = 0
@@ -3023,33 +3019,6 @@ class Panel:
         except Exception as e:  # noqa: BLE001 — dialog is best-effort
             self.dialog_error = f"file dialog unavailable: {e}"
             return None
-
-    def _page_camera(self, dt: float) -> None:
-        """The CAMERA section, on the kit (hyperspace/dkit) where it is there
-        (`ui_camera.page`); else `_camera_stock`."""
-        ui_camera.page(self, dt)
-
-    def _camera_stock(self, dt: float) -> None:
-        """CAMERA as the stock widgets draw it: the section without the kit."""
-        self._section("camera", "camera")
-        self._row("camera.zoom")
-        self._row("camera.yaw")
-        self._row("camera.pitch")
-        self._row("camera.pan.x")
-        self._row("camera.pan.y")
-        imgui.spacing()
-        # one orbit camera, the loadable patch's — zoom and pan move the
-        # shape in the world, the eye is what the world is seen
-        # through; one section, saved with the loadable patch
-        self._row("eye.fov")
-        self._row("eye.distance")
-        imgui.spacing()
-        self._button("camera.reset", "Reset view")
-        beside(imgui.calc_text_size("R  ·  stick click").x)
-        imgui.text_disabled("R  ·  stick click")
-        if self.reg.get("world.reset") is not None:     # the world's offsets, the meta controller's
-            self._button("world.reset", "Reset world")
-
 
     def _page_audio(self, dt: float) -> None:
         a = self.audio

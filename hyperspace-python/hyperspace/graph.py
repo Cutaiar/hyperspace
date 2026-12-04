@@ -6688,8 +6688,7 @@ def lay(frame: Frame, blend: str, over: Node, depth_of: Node | None,
 
 def _live_now(frame: Frame) -> frozenset[str]:
     """The effects of this frame's graph that are live (`FxState.live`: on
-    with mix above 0, `fx.on` and `fx.mix` above 0 — no target, no order:
-    no target, no order), asked once a frame — the runs' and the
+    with mix above 0 — no target, no order), asked once a frame — the runs' and the
     placed and wired ones', which `frame.fx_on` leaves out."""
     got = frame.data.get("fx#live")
     if got is None:

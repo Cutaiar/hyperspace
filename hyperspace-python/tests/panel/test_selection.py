@@ -137,7 +137,7 @@ def test_page_nodes_are_the_meta_controllers_nodes_with_a_section():
               V("device:apc40", "device", "apc40", placeholder=True,
                 ports=[graphview.VPort("cc:0:16", "16", "out", addr="cc:0:16")])):
         assert ui_graph.page_node(n) is None, n.id
-    assert ui_graph.home_page(V("group:fx", "group", "fx")) == ("fx", None)
+    assert ui_graph.home_page(V("group:fx", "group", "fx")) is None       # no FX page
 
 
 def test_a_page_node_shows_its_section_in_place_of_the_selection(pane, monkeypatch):  # noqa: F811
