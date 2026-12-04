@@ -112,7 +112,8 @@ def test_page_nodes_are_the_meta_controllers_nodes_with_a_section():
     each name their section and have no open-on chip; every other node has no section."""
     V = graphview.VNode
     pages = [
-        (V("device:leap", "device", "leap"), "hands"),
+        (V("device:leap", "device", "leap", ref=NS(kind="hands")), "hands"),
+        (V("device:hands", "device", "hands", ref=NS(kind="hands")), "hands"),
         (V("analyzer", "analyzer", "analyzer"), "analyzer"),
         (V("render:output.2", "output", "output.2"), "output"),
         (V("render:output.all", "output", "All outputs"), "output"),
@@ -128,7 +129,8 @@ def test_page_nodes_are_the_meta_controllers_nodes_with_a_section():
     for n in (V("render:hands", "render", "hands"), V("render:hands.2", "render", "hands.2"),
               V("device:pad", "device", "pad"), V("device:apc40", "device", "apc40"),
               V("group:fx", "group", "fx"), V("group:tempo", "group", "tempo"),
-              V("lfo.1", "lfo", "lfo 1"), V("render:channel.a", "channel", "a")):
+              V("lfo.1", "lfo", "lfo 1"), V("render:channel.a", "channel", "a"),
+              V("device:leap", "device", "leap", ref=NS(kind="kinect"))):
         assert ui_graph.page_node(n) is None, n.id
     assert ui_graph.home_page(V("group:fx", "group", "fx")) == ("fx", None)
 

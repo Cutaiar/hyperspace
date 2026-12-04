@@ -5975,6 +5975,10 @@ def _env_sel(k: int):
     return sel
 
 
+# a device entry's kind for the Leap (its role is whatever the config names it)
+LEAP_KIND = "hands"
+
+
 def page_node(n: graphview.VNode) -> str | None:
     """The section node `n` stands for, when its controls are all there and
     the selection would only point at it: a click on it shows that section
@@ -5987,7 +5991,7 @@ def page_node(n: graphview.VNode) -> str | None:
     view. Pure: no imgui."""
     if n.kind == "analyzer":
         return "analyzer"
-    if n.kind == "device" and (n.role == "leap" or n.id == "device:leap"):
+    if n.kind == "device" and getattr(n.ref, "kind", "") == LEAP_KIND:
         return "hands"
     if n.kind == "output":                      # a window's node and All outputs
         return "output"
