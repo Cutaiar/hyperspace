@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 from built import patch, put, put_show, show
 from support.app_boundary import ORDER, Stub, _host
+from support.media_channels import EIGHT
 from support.media_mixer import rig as media_rig
 from support.media_mixer import track
 from support.meta_controller import DESK, _pointed
@@ -27,7 +28,7 @@ from hyperspace.graph import EMPTY
 from hyperspace.library import LOADABLE, Library
 from hyperspace.media.channels import Channels, MediaSources
 from hyperspace.media.frame import MediaFrame
-from hyperspace.params import part_of
+from hyperspace.params import is_media_id, part_of
 from hyperspace.pointer import Pointer
 from hyperspace.routing import Binding, Bindings, Sources
 from hyperspace.routing_sources import DECK_SCHEMES
@@ -249,7 +250,8 @@ def test_the_experiments_are_on_both_decks_over_one_state(pointed):
     poi.register(one.reg, swing, {})
     app._share_experiments(one.reg, two.reg, poi_cfg={})
     assert totem.state_of(two.reg) is state and poi.state_of(two.reg) is swing
-    assert {p.id for p in one.reg} - {p.id for p in two.reg} == set()
+    # (a media channel's params are its deck's patch's, as an effect's)
+    assert {p.id for p in one.reg if not is_media_id(p.id)} - {p.id for p in two.reg} == set()
     two.reg["totem.on"].set(True)
     assert state.on is True
 
@@ -519,7 +521,7 @@ def test_media_starts_the_frame_polls_the_deck_not_heard_first_and_plays_only_on
 def test_each_channel_is_read_once_a_frame_for_both_decks():
     feed = _Feed()
     src = MediaSources(opener=lambda sid, resolver: feed)
-    one, two = Channels(sources=src), Channels(sources=src)
+    one, two = Channels(sources=src, letters=EIGHT), Channels(sources=src, letters=EIGHT)
     for c in (one, two):
         c.channels["a"].source = feed
     src.begin_frame()
@@ -536,9 +538,9 @@ def test_a_deck_off_air_feeds_the_mixer_nothing_and_lets_its_soundtrack_go():
     src = MediaSources()
     src.mixer = SimpleNamespace(feed=lambda voices, asked: fed.append(asked), close=lambda b: True)
     src._mixer = lambda: src.mixer
-    Channels(sources=src).poll(DT, 1.0, heard=False)
+    Channels(sources=src, letters=EIGHT).poll(DT, 1.0, heard=False)
     assert fed == []
-    Channels(sources=src).poll(DT, 1.0)
+    Channels(sources=src, letters=EIGHT).poll(DT, 1.0)
     assert fed == [False]
 
     # the deck left does not decode on, and turning play-audio off on the other

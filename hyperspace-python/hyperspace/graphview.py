@@ -88,7 +88,7 @@ keys, a placeholder) → *audio* (the analyzer, the band,
 tempo, master, audio and scene params; the small *other* area — the
 loadable patch, ui and desk params — stacked under it) → *modulation* (the LFOs,
 the modifiers, the macros) → *media* (by primitive: the
-eight channels, the pattern, the switches, and any
+channels, the pattern, the switches, and any
 effect or composite made of the media alone, `media_made`; the
 delays) → *scene* (the shape, the hands, their layers and guides, a
 cloud, the camera, the scene that draws them, the backdrop) →
@@ -1714,11 +1714,14 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     rnodes = list(render_graph.order) if render_graph is not None else []
     frame = frame_of(spec, render_graph)
     built = _built(rnodes)
-    # the canvas's names: the eight channels always (what a
-    # wire starts from), the section's names (its clouds among them),
-    # All outputs, every window the renderer drew (and any a wire names) and
-    # the Canvas node
-    names: list[str] = [rgraph.channel_name(c) for c in rgraph.MEDIA_CHANNELS]
+    # the canvas's names: the patch's channels (its section's, else the
+    # deck's held ones), the section's names (its clouds among them), All
+    # outputs, every window the renderer drew (and any a wire names) and the
+    # Canvas node
+    media = getattr(reg, "media", None)
+    letters = (spec.channel_letters() if spec is not None
+               else tuple(getattr(media, "channels", None) or ()))
+    names: list[str] = [rgraph.channel_name(c) for c in letters]
     names += frame_names(frame)
     outs = {r.name for r in rnodes if isinstance(r, rgraph.Output)}
     outs |= {n for n in names if kind_of(n) == "output"}
@@ -2357,6 +2360,15 @@ def chain_layout(names: Iterable[str], at: tuple[float, float]) -> dict[str, lis
     return {f"render:{n}": [round(x + i * COL_W), round(y)] for i, n in enumerate(names)}
 
 
+def new_layout(at: tuple[float, float], channel: str) -> dict[str, list[int]]:
+    """A new loadable patch's layout from `at`: its channel (`channel`, a
+    canvas name) first, then the scene chain (`NEW_CHAIN`) one column on —
+    the picture flows left to right."""
+    x, y = at
+    return {f"render:{channel}": [round(x), round(y)],
+            **chain_layout(NEW_CHAIN, (x + COL_W, y))}
+
+
 def area_of(n: VNode) -> str:
     """The area node `n` is laid out in (`AREA`): a group node by its id, a
     render node by its class or a base of it (a render class no row names
@@ -2459,7 +2471,7 @@ def laid_areas(view: View) -> dict[str, str]:
 # which kinds may sit idle (`is_idle`): a node of any other kind is always
 # drawn — the analyzer, a modifier just picked (it is dropped onto a cable
 # next), a render node, a connected device, a placeholder (it has rows)
-IDLE_KINDS = ("macro", "lfo", "env", SEQ, "group", "device", "channel")
+IDLE_KINDS = ("macro", "lfo", "env", SEQ, "group", "device")
 # The backdrop is a node of the section, drawn when wired or declared, and
 # its group node idles like any group (none is always drawn).
 ALWAYS_DRAWN: tuple[str, ...] = ()
@@ -5132,6 +5144,12 @@ class Edit:
             missing = lib.restore(values)
             if missing:
                 notes.append(f"{len(missing)} value(s) for no param: " + ", ".join(missing[:4]))
+        media = getattr(reg, "media", None)
+        for c, sids in getattr(landing, "bins", {}).items():
+            if media is not None and c in media.channels:     # (each member channel's bin,
+                bin_ = media.channels[c].bin                  # as saved: no shared twin
+                for i, sid in enumerate(sids[:len(bin_)]):    # put for a local id)
+                    bin_[i] = sid
         kept = self._spawn_rows(landing, choices or {}, notes)
         if landing.macros:
             notes += table.set_macros({**table.macros_doc(), **copy.deepcopy(landing.macros)},
@@ -5372,7 +5390,9 @@ class Edit:
         _, refused = patches.select(spec, table, g["nodes"])
         if refused:
             return SAVE_REFUSED.format(name=g["name"], why="; ".join(refused))
-        doc, said = patches.lift(spec, table, values, layout, g["nodes"])
+        media = getattr(self.loaded_patch, "media", None)
+        bins = media.to_json()["channels"] if media is not None else None
+        doc, said = patches.lift(spec, table, values, layout, g["nodes"], bins)
         doc["name"], doc["note"] = name, str(note or "").strip()
         try:
             path = self.loaded_patch.lib.save_patch(doc)
@@ -5714,8 +5734,7 @@ PICKER_GROUP: dict[str, str] = {
     "backdrop": "scene", "cloud": "scene",
     "pattern": "pictures", "composite": "pictures", "switch": "pictures",
     "channels": "pictures", "resize": "pictures", "delay": "pictures",
-    # the eight channels under media ▸ (they always exist: the
-    # item selects one, `ui_graph.pick_channel`); the
+    # a new channel under media ▸ (the next free letter); the
     # segment there too (what a channel's picture is cut into), the mask
     # nodes in their own group, masks ▸
     "channel": "media", "segment": "media",
@@ -5753,9 +5772,9 @@ def picker(edit: Edit) -> list[tuple[str, str | None, str]]:
             ("switch", None, "switch"),
             *(("channels", port, label) for port, label in CHANNEL_SWITCH_PORTS),
             ("resize", None, "resize"), ("delay", None, "delay")]
-    # media ▸ the eight channels and the segment;
+    # media ▸ a new channel and the segment;
     # masks ▸ the matte and the cut
-    out += [("channel", c, f"channel {c}") for c in rgraph.MEDIA_CHANNELS]
+    out += [("channel", None, "channel")]
     out += [("segment", None, "segment"), ("matte", None, "matte"), ("cut", None, "cut"),
             ("handmask", None, "hand mask"), ("bodymask", None, "body mask")]
     out += [("effect", f, f) for f in sorted(files or ())]
@@ -5972,6 +5991,9 @@ def _node_name(e: dict) -> str | None:
         return f"{rgraph.wired_hands_name(n)}.{kind}"
     if kind == "echo":
         return f"echo.{e.get('index')}"
+    if kind == "channel":
+        c = e.get(rgraph.CHANNEL_KEY, media_first())
+        return rgraph.channel_name(c) if isinstance(c, str) else None
     # (`lookback` may be declared again: `lookback.2` — an old frame's, which a
     # load makes public parts)
     if kind in ("composite", "switch", "delay", "resize", "matte", "cut", "segment",
@@ -5994,8 +6016,8 @@ def _keep_declared(doc: dict, names: Iterable[str]) -> None:
     """Each frame node of `names` that the section no longer names (its last
     wire just went) kept by its entry — a node unwired stays on the canvas,
     faint ("reaches nothing"), to wire on or delete; an
-    instance-1 effect by its entry. A hands node, a channel, a declared
-    kind keep theirs or need none."""
+    instance-1 effect by its entry, a channel by its entry. A hands node and
+    a declared kind keep theirs or need none."""
     named = _named(doc)
     # (a pin is its node's name: `scene.cover` names the scene)
     for name in dict.fromkeys(canvas_node(n) for n in names):
@@ -6007,6 +6029,8 @@ def _keep_declared(doc: dict, names: Iterable[str]) -> None:
             doc["nodes"].append({"kind": kind, **({"instance": n} if n != 1 else {})})
         elif kind in rgraph.FRAME_KINDS:
             doc["nodes"].append({"kind": kind})
+        elif kind == "channel":
+            doc["nodes"].append(rgraph.ChannelAt(rgraph.channel_letter(name) or "a").to_json())
         elif kind == "effect" and rgraph.split_instance(name)[1] == 1:
             doc["nodes"].append({"kind": "effect", "file": name})
         named.add(name)
@@ -6235,6 +6259,24 @@ def _seen_copied(doc: dict, name: str) -> list[str]:
     return seen
 
 
+NO_CHANNELS = "the patch has no channel: add one from media ▸ channel"
+CHANNEL_ADDED = ("{name} added: pick its sources in its side pane and wire it into a "
+                 "picture port")
+CHANNELS_FULL = f"{len(rgraph.MEDIA_CHANNELS)} channels is the most: delete one to add another"
+
+
+def media_first() -> str:
+    """The letter a channel entry without one names: the first."""
+    return rgraph.MEDIA_CHANNELS[0]
+
+
+def next_channel(doc: Mapping) -> str | None:
+    """The channel an add makes: the first letter section `doc` names no
+    channel by (an entry or a wire); None when every letter is taken."""
+    held = {rgraph.channel_letter(n) for n in _named(doc)}
+    return next((c for c in rgraph.MEDIA_CHANNELS if c not in held), None)
+
+
 def next_backdrop(doc: Mapping) -> int:
     """The backdrop an add makes: 1 while section `doc` names none
     (by an entry or a wire), else one past the highest it names."""
@@ -6313,7 +6355,7 @@ def render_add(edit: Edit, kind: str, file: str | None = None, **settings) -> st
     if kind == "slot":
         return add_slot(edit, file or "")
     if kind in ("effect", "switch", "composite", "delay", "resize", "backdrop", "scene",
-                *ADD_SAID):
+                "channel", *ADD_SAID):
         got = _new_node(edit, spec, doc, kind, file, **settings)
         if isinstance(got, str):
             return got
@@ -6398,13 +6440,16 @@ def render_starter(edit: Edit, which: str = "scene", cable=None) -> str | None:
         return _started(edit, doc, before, "shape", "scene", label=label,
                         said=STARTER_SAID + was)
     if which == "cut-out":
-        # `channel.a → segment.image`, `segment.fg →
+        # `channel.<c> → segment.image`, `segment.fg →
         # composite.over`, `scene → composite.under`, `composite →
-        # output.all.image` — a new segment and a new composite (never
-        # refused: there may be many of each), in place of what fed All
+        # output.all.image` — a new channel, a new segment and a new
+        # composite (there may be many of each), in place of what fed All
         # outputs' picture, said
         spec = _spec(edit)
-        feed = rgraph.channel_name(rgraph.MEDIA_CHANNELS[0])
+        c = next_channel(doc)
+        if c is None:
+            return CHANNELS_FULL
+        feed = rgraph.channel_name(c)
         seg = rgraph.SegmentAt(_next(spec, "segment"))
         comp = rgraph.CompositeAt(_next(spec, "composite"), "over")
         was = _was_into(doc, all_in, comp.name)
@@ -6417,15 +6462,18 @@ def render_starter(edit: Edit, which: str = "scene", cable=None) -> str | None:
         shaped = any(x["to"] == "scene.geometry" for x in wires)
         said = (CUT_OUT_SAID.format(feed=feed, seg=seg.name, comp=comp.name) + was
                 + ("" if shaped else CUT_OUT_NO_SHAPE))
-        return _started(edit, doc, before, "scene", seg.name, comp.name, label=label,
+        return _started(edit, doc, before, feed, "scene", seg.name, comp.name, label=label,
                         said=said)
     if which == "backdrop":
         # (a second is `backdrop.2`, as any numbered node)
         at = rgraph.BackdropAt(next_backdrop(doc))
-        feed = rgraph.channel_name(rgraph.MEDIA_CHANNELS[0])
+        c = next_channel(doc)
+        if c is None:
+            return CHANNELS_FULL
+        feed = rgraph.channel_name(c)
         doc["nodes"].append(at.to_json())
         doc["wires"] = [*doc.get("wires", []), {"from": feed, "to": f"{at.name}.image"}]
-        return _started(edit, doc, before, at.name, label=label,
+        return _started(edit, doc, before, feed, at.name, label=label,
                         said=f"{label}: {feed} → {at.name}.image — left unwired: {at.name}.scene "
                              f"and {at.name}'s picture (wire it into a picture port)")
     looks = which in ("tracers", "tracers+dream")
@@ -6648,16 +6696,19 @@ def picture_feeds(edit: Edit, name: str) -> list[tuple[str, str]] | None:
 
 
 def render_channel_switch(edit: Edit, port: str) -> str | None:
-    """A new switch over the eight channels into `port`
-    (`pattern.media` or `backdrop.image`) in one landing — `channel.a … h →
-    in1 … in8`, the switch into the port in place of whatever fed it — and
-    its `select` the channel that fed the port (through a switch already
-    there, at that switch's pick), else 1, in the same undo step — a knob
-    picks the faces' channel in one gesture, the same wires
-    a driven `view.media` migrates to."""
+    """A new switch over the patch's channels (the first eight, by letter)
+    into `port` (`pattern.media` or `backdrop.image`) in one landing —
+    `channel.a … → in1 …`, the switch into the port in place of whatever fed
+    it — and its `select` the channel that fed the port (through a switch
+    already there, at that switch's pick), else 1, in the same undo step —
+    a knob picks the faces' channel in one gesture, the same wires a driven
+    `view.media` migrates to. A patch with no channel is refused."""
     if port not in dict(CHANNEL_SWITCH_PORTS):
         return CHANNEL_SWITCH_REFUSAL
     spec = _spec(edit)
+    letters = list(spec.channel_letters() if spec is not None else ())[:len(rgraph.SWITCH_PORTS)]
+    if not letters:
+        return NO_CHANNELS
     reg = getattr(edit.graph, "reg", None) or edit.reg
     selects: dict[str, int] = {}
     for sw in (spec.switches if spec is not None else ()):
@@ -6665,15 +6716,16 @@ def render_channel_switch(edit: Edit, port: str) -> str | None:
         if reg is not None and pid in reg:
             selects[sw.name] = reg[pid].value
     ch = rgraph.channel_into(spec.wires if spec is not None else (), port, selects)
-    k = rgraph.MEDIA_CHANNELS.index(ch) + 1 if ch and ch in rgraph.MEDIA_CHANNELS else 1
+    k = letters.index(ch) + 1 if ch in letters else 1
     sw = rgraph.SwitchAt(_next(spec, "switch"))
     doc = _with_frame(_doc(edit))
     doc["nodes"].append(sw.to_json())
     doc["wires"] = [x for x in doc.get("wires", []) if x["to"] != port] + [
         {"from": rgraph.channel_name(c), "to": f"{sw.name}.in{i}"}
-        for i, c in enumerate(rgraph.MEDIA_CHANNELS, 1)] + [{"from": sw.name, "to": port}]
+        for i, c in enumerate(letters, 1)] + [{"from": sw.name, "to": port}]
+    over = letters[0] if len(letters) == 1 else f"{letters[0]} … {letters[-1]}"
     why = _land(edit, doc, f"switch over the channels into {port}",
-                f"{sw.name} over channels a … h into {port}, at {rgraph.MEDIA_CHANNELS[k - 1]}")
+                f"{sw.name} over channels {over} into {port}, at {letters[k - 1]}")
     if why is None:
         edit.added = sw.name
         pid = f"{sw.name}.select"
@@ -7029,6 +7081,13 @@ def _new_node(edit: Edit, spec, doc: dict, kind: str, file: str | None = None,
             return IN_ALREADY.format(label=label_of(kind))
         doc["nodes"].append({"kind": kind})
         return kind, f"{label_of(kind)} added: {ADDED[kind]}"
+    if kind == "channel":
+        c = next_channel(doc)
+        if c is None:
+            return CHANNELS_FULL
+        ch = rgraph.ChannelAt(c)
+        doc["nodes"].append(ch.to_json())
+        return ch.name, CHANNEL_ADDED.format(name=ch.name)
     if kind == "backdrop":
         at = rgraph.BackdropAt(next_backdrop(doc))
         doc["nodes"].append(at.to_json())
@@ -7420,6 +7479,11 @@ def render_drop(edit: Edit, node: str) -> str | None:
         to = ", ".join(dict.fromkeys(label_of(x["to"].rpartition(".")[0], slots)
                                      for x in joined))
         also += f"; {what} goes on to {to}"
+    if kind == "channel":
+        # its bin and values go with it (`Channels.hold`); undo brings both
+        fed = dict.fromkeys(label_of(x["to"].rpartition(".")[0], slots)
+                            for x in gone if x["from"] == name)
+        also += f" with its bin; {', '.join(fed)} lost its picture" if fed else " with its bin"
     return _land(edit, doc, f"delete {name}", f"{label} deleted{also}")
 
 

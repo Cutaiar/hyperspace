@@ -268,6 +268,7 @@ from . import (
     ui_kit,
     ui_lfo,
     ui_loadable,
+    ui_media,
     ui_menu,
     ui_pad,
     ui_pane,
@@ -1585,7 +1586,15 @@ def _select(st: dict, view: graphview.View) -> None:
         return
     nid = st.pop("select_node", None)
     got = view.node(nid) if nid else None
-    if got is not None and drawn_node(st, got):
+    if got is not None and not drawn_node(st, got):
+        # a member of a folded group: the group is what is drawn, so it is selected
+        g = graphview.folded(view).get(got.id)
+        if g is not None:
+            ed.clear_selection()
+            ed.select_node(ed.NodeId(_id(st, "n:" + g.id)))
+            ed.navigate_to_selection(False)
+        return
+    if got is not None:
         ed.clear_selection()
         ed.select_node(ed.NodeId(_id(st, "n:" + got.id)))
         ed.navigate_to_selection(False)
@@ -1642,6 +1651,9 @@ def _head(panel, st: dict, view: graphview.View, selected: bool = False) -> None
     _canvas_menu(panel, st, view, words)
     if (w := wants_chip_w(panel)) > 0:      # N devices missing
         _wants_chip(panel, ui.fits_beside(w - imgui.get_style().item_spacing.x))
+    # N channels missing media: their bins name sources this Mac lacks
+    ui_media.missing_chip(panel, time.monotonic(),
+                          ui.fits_beside(ui.chip_w(ui_media.MISSING_CHIP.format(n=26, s="s"))))
     _head_words(st, view)
     if st["cost"]:                          # the frame's total and its costliest
         imgui.text(ui.fit_text(st.get("cost_line", ""), imgui.get_content_region_avail().x))
@@ -5364,8 +5376,7 @@ def render_picker(panel, at, m: ui_menu.Menu) -> None:
     (`graphview.PICKER_GROUP`): starters ▸ at the top
     (`graphview.STARTERS`), then scene ▸, pictures ▸ (the dream; R28's
     switch over the channels under the switch), media ▸
-    (channel a–h, each selecting a channel that always exists,
-    `pick_channel`; the segment), masks ▸, effects ▸ and slot on ▸. A
+    (channel, a new one at the next free letter; the segment), masks ▸, effects ▸ and slot on ▸. A
     frame node the section has already — the scene, the
     shape, the backdrop, the pattern, the dream —
     is drawn disabled (`graphview.picked`): there is one of each. A node
@@ -5396,9 +5407,6 @@ def render_picker(panel, at, m: ui_menu.Menu) -> None:
             for kind, f, label in mine:
                 if kind == "channels":               # (their own submenu)
                     continue
-                if kind == "channel":                # selects, makes nothing
-                    m.item(label, lambda f=f: pick_channel(panel, f, at))
-                    continue
                 free = graphview.picked_name(kind, f) not in have
                 m.item(label,
                        (lambda kind=kind, f=f: add_render(panel, e, kind, f, at))
@@ -5420,28 +5428,12 @@ def _channels_menu(panel, e: graphview.Edit, items, at, m: ui_menu.Menu) -> None
 
 
 def switch_channels(panel, e: graphview.Edit, port: str, at=None) -> str | None:
-    """R28: a switch over the eight channels into `port`, one undo step,
+    """R28: a switch over the patch's channels into `port`, one undo step,
     put where the menu opened. Returns the refusal, or None."""
     why = _render_said(panel, e, lambda e: e.switch_channels(port))
     if why is None and e.added:
         _place_new(panel, f"render:{e.added}", at)
     return why
-
-
-def pick_channel(panel, c: str, at=None) -> None:
-    """The picker's media ▸ channel a–h. Nothing is made — the
-    eight channels always exist (`graphview.build`) — and nothing is wired:
-    the channel's node is revealed (`reveal_node`) and, from the add menu,
-    in hand (`InHand`); else put at `at` unless the loadable patch's layout
-    already places it, and selected and centred next frame (`select_node`)."""
-    name = rgraph.channel_name(c)
-    nid = f"render:{name}"
-    if isinstance(at, InHand):
-        _place_new(panel, nid, at)
-        return
-    pre, _ = _layouts(panel)
-    _place_new(panel, nid, None if pre is not None and pre.get(nid) is not None else at)
-    select_node(panel, name)
 
 
 def add_render(panel, e: graphview.Edit, kind: str, file: str | None = None, at=None):
@@ -5742,6 +5734,9 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
         return                                  # — the picture says what the port lines would
     if ui_kinect.is_kinect_node(n):             # the Kinect's controls and telemetry
         ui_kinect.body(panel, n.ref)
+        return
+    if n.kind == "channel":                     # a channel: picture, bin, source, transport
+        ui_media.body(panel, rgraph.channel_letter(n.id.partition(":")[2]) or "a")
         return
     if n.id == TEMPO_NODE and ui_tempo.shown(panel):   # the clock: the head's controls
         ui_tempo.row(panel)
@@ -6068,13 +6063,6 @@ def _page_of_group(group: str) -> str | None:
     return None
 
 
-def _media_sel(c: str):
-    def sel(panel) -> None:
-        from . import ui_media
-        ui_media._state(panel)["sel"] = c
-    return sel
-
-
 def _env_sel(k: int):
     def sel(panel) -> None:
         from . import ui_seq
@@ -6134,8 +6122,8 @@ def home_page(n: graphview.VNode):
     nothing to select) — the side panel's "open on <PAGE>" chip. None for a
     page node (`page_node`: its selection is its page) and for a node with
     no page: a switch (the side panel is its control), a modifier (GRAPH is
-    its editor), an LFO (its selection view is its whole editor), a macro,
-    a controller. Pure: no imgui."""
+    its editor), an LFO and a media channel (each one's selection view is
+    its whole editor), a macro, a controller. Pure: no imgui."""
     if page_node(n) is not None:
         return None
     r = n.ref
@@ -6148,9 +6136,6 @@ def home_page(n: graphview.VNode):
     if n.kind == "group":
         key = _page_of_group(n.id.partition(":")[2])    # the group's key; the label is words
         return (key, None) if key is not None else None
-    # by the wired frame's ids — a channel `render:channel.<c>`
-    if isinstance(r, rgraph.MediaNode):
-        return ("media", _media_sel(r.channel))
     if isinstance(r, rgraph.PatternNode):
         return ("faces", None)
     if isinstance(r, rgraph.Shape):

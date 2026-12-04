@@ -15,6 +15,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from support.media_channels import EIGHT
 from support.media_live import _gl_context
 
 from hyperspace import app, config, devices
@@ -151,7 +152,7 @@ def test_feeds_reach_a_channel_through_the_resolver(monkeypatch):
     assert app.MediaResolver(SimpleNamespace()).live("ndi:X") is None   # no registry yet
 
     # a channel puts ndi:X on: the shared source opens and shows frames
-    ms = MediaState(r)
+    ms = MediaState(r, letters=EIGHT)
     ms.assign("a", 0, "ndi:X")
     ms.assign("b", 0, "ndi:W")            # not on the network
     ms.poll(0.016, 0.0)
@@ -276,7 +277,7 @@ def test_a_channel_follows_its_device_remade_by_a_config_edit(monkeypatch):
     reg.open_all()
     first = reg.get("net")
     first._scan()
-    ms = MediaState(app.MediaResolver(SimpleNamespace(path=lambda sid: None), reg))
+    ms = MediaState(app.MediaResolver(SimpleNamespace(path=lambda sid: None), reg), letters=EIGHT)
     ms.assign("a", 0, "ndi:X")
     ms.poll(0.016, 0.0)
     old = ms.channels["a"].source

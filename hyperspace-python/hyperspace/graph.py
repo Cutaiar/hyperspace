@@ -235,11 +235,14 @@ HISTORY_OF = ("scene", "scene+hands")
 # as lines — the edges of the same meshes (`Ghost.draw_solid(…, lines)`),
 # a node's setting in the loadable patch's graph, not a param
 DRAWS = ("solid", "lines")
-# the media channels a `media.<c>` node reads — `media.channels.
-# CHANNELS`, kept here because this module imports no media module (the
-# render stack's rule); `test_the_tables_other_parts_mirror_stay_equal`
-# holds the two equal
-MEDIA_CHANNELS = "abcdefgh"
+# the letters a media channel is named by (`channel.a` … `channel.z`):
+# `media.channels.CHANNELS`, kept here because this module imports no media
+# module (the render stack's rule); `test_the_tables_other_parts_mirror_stay_equal`
+# holds the two equal. Which of them a patch has is its graph's
+# (`GraphSpec.channel_letters`)
+MEDIA_CHANNELS = "abcdefghijklmnopqrstuvwxyz"
+# the channels an old file's `media.<c>` names (`NEW_IDS`): its eight
+OLD_CHANNELS = "abcdefgh"
 # the render nodes are named in the new ids — the SYSTEM lines and
 # `Graph.timed` say these: the scene's faces' cover, and the scene laid over
 # `backdrop.image` (once `grounded`); a hands node is `hands` / `hands.<n>`
@@ -382,8 +385,8 @@ class Wiring:
         if not isinstance(self.backdrop, str) or (
                 self.backdrop and (len(self.backdrop) != 1
                                    or self.backdrop not in MEDIA_CHANNELS)):
-            raise ValueError(f"wiring backdrop {self.backdrop!r}: '' or a channel of "
-                             f"{MEDIA_CHANNELS}")
+            raise ValueError(f"wiring backdrop {self.backdrop!r}: '' or a channel's "
+                             "letter, a to z")
         if not isinstance(self.backdrop_history, bool):
             raise ValueError(  # noqa: TRY004 — the Wiring's one error type, as its other checks
                 f"wiring backdrop_history {self.backdrop_history!r}: true or false")
@@ -716,7 +719,7 @@ _GHOST = re.compile(rf"ghost(?:\.{_INSTANCE})?")
 # `wire_node_kind` keeps the old table, which has no such output)
 _OUTPUT = re.compile(r"output\.(?:[1-9][0-9]*|all)")
 _COMPOSITE = re.compile(rf"composite(?:\.{_INSTANCE})?")
-_MEDIA = re.compile(rf"media\.[{MEDIA_CHANNELS}]")     # a channel, a wire's end
+_MEDIA = re.compile(rf"media\.[{OLD_CHANNELS}]")     # a channel, a wire's end
 _SWITCH = re.compile(rf"switch(?:\.{_INSTANCE})?")       # `switch`, `switch.2` …
 # `delay`, `delay.2` …; `resize`, `resize.2` …; `echo.1` … (the
 # index's range is the entry's to say: `echo.40` is an echo none declares)
@@ -1213,6 +1216,62 @@ def cloud_name(n: int) -> str:
 NODE_KINDS["cloud"] = _cloud_entry
 
 
+CHANNEL_KEY = "channel"         # a channel entry's letter
+
+
+@dataclass(frozen=True)
+class ChannelAt:
+    """A media channel the patch has, `{"kind": "channel", "channel": "b"}`:
+    `channel.b`, its params `media.b.*`, its bin the media section's
+    `"b"`. A wire naming a channel declares it too, so the entry is what
+    keeps an unwired one (`GraphSpec.channel_letters`)."""
+
+    letter: str = "a"
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.letter, str) or len(self.letter) != 1 \
+                or self.letter not in MEDIA_CHANNELS:
+            raise ValueError(f"channel {self.letter!r}: one letter, a to z")
+
+    @property
+    def n(self) -> int:
+        return MEDIA_CHANNELS.index(self.letter) + 1
+
+    @property
+    def name(self) -> str:
+        return channel_name(self.letter)
+
+    def to_json(self) -> dict:
+        return {"kind": "channel", CHANNEL_KEY: self.letter}
+
+
+def _channel_entry(e: dict) -> ChannelAt:
+    _entry_keys(e, "channel", (CHANNEL_KEY,))
+    try:
+        return ChannelAt(e.get(CHANNEL_KEY, "a"))
+    except ValueError as why:
+        raise GraphError(f"channel node: {why}") from why
+
+
+def channel_letter(name: Any) -> str | None:
+    """`channel.b` → "b"; None for any name that is no channel."""
+    if isinstance(name, str) and _CHANNEL.fullmatch(name):
+        return name.rpartition(".")[2]
+    return None
+
+
+def with_channels(spec: GraphSpec, letters: Any) -> GraphSpec:
+    """`spec` holding a channel entry for each of `letters` it has no entry
+    for (wired, keyed or not at all), in letter order; `spec` itself when it
+    has them all."""
+    have = {c.letter for c in spec.channels}
+    more = tuple(("channel", ChannelAt(c)) for c in sorted(set(letters) - have))
+    return replace(spec, others=spec.others + more) if more else spec
+
+
+NODE_KINDS["channel"] = _channel_entry
+
+
 @dataclass(frozen=True)
 class SegmentAt:
     """A segment node the loadable patch's graph adds: its `image`
@@ -1654,7 +1713,7 @@ def _id_pattern(template: str) -> re.Pattern:
     1, a hands node's from 2), `<c>` a channel."""
     n = r"[1-9][0-9]*" if template.startswith("output.") else _INSTANCE
     out = re.escape(template).replace(re.escape("<n>"), f"(?P<n>{n})")
-    return re.compile(out.replace(re.escape("<c>"), f"(?P<c>[{MEDIA_CHANNELS}])"))
+    return re.compile(out.replace(re.escape("<c>"), f"(?P<c>[{OLD_CHANNELS}])"))
 
 
 _NEW_MAP = [(_id_pattern(src), dst) for src, dst in NEW_IDS.items()]
@@ -2820,6 +2879,19 @@ class GraphSpec:
         """The backdrops the section declares by an entry (`backdrop` may
         be, `backdrop.<n>` must be), by instance."""
         return self._of("backdrop")
+
+    @property
+    def channels(self) -> tuple[ChannelAt, ...]:
+        """The media channels the section keeps by an entry, by letter."""
+        return self._of("channel")
+
+    def channel_letters(self) -> tuple[str, ...]:
+        """The media channels the patch has, by letter: each one an entry
+        keeps, a wire comes out of, or the section keys."""
+        out = {c.letter for c in self.channels}
+        out |= {c for w in self.wires for c in (channel_letter(w.src),) if c}
+        out |= {c for k in self.keys for c in (channel_letter(k),) if c}
+        return tuple(sorted(out))
 
     @property
     def lookbacks(self) -> tuple[LookbackAt, ...]:
@@ -4644,8 +4716,8 @@ class MediaNode(Node):
     def __init__(self, name: str, channel: str, after: tuple[Node, ...] = (),
                  alpha_of: str | None = None):
         if channel not in MEDIA_CHANNELS or len(channel) != 1:
-            raise ValueError(f"media node {name!r}: channel {channel!r}, one of "
-                             f"{MEDIA_CHANNELS}")
+            raise ValueError(f"media node {name!r}: channel {channel!r}, one letter "
+                             "a to z")
         super().__init__(name, after)
         self.channel = channel
         self.alpha_of = alpha_of
@@ -4761,8 +4833,8 @@ class PatternNode(Node):
     def __init__(self, name: str = "pattern", after: tuple[Node, ...] = (),
                  channel: str = "", **inputs: Node | None):
         if channel and (channel not in MEDIA_CHANNELS or len(channel) != 1):
-            raise ValueError(f"pattern node {name!r}: channel {channel!r}, one of "
-                             f"{MEDIA_CHANNELS}")
+            raise ValueError(f"pattern node {name!r}: channel {channel!r}, one letter "
+                             "a to z")
         super().__init__(name, after, **inputs)
         self.channel = channel
 

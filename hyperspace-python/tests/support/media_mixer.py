@@ -8,7 +8,7 @@ import numpy as np
 
 from hyperspace.media import mixer as M
 from hyperspace.media.channels import MediaState
-from support.media_channels import FakeOpener, FakeSource, Here
+from support.media_channels import EIGHT, FakeOpener, FakeSource, Here
 
 DT = 1 / 60
 
@@ -115,7 +115,7 @@ class Factory:
 
 def rig(*sids, values=None, raises=(), gate=None, fail=False):
     op = VideoOpener(values, raises)
-    m = MediaState(Here(*sids), opener=op)
+    m = MediaState(Here(*sids), opener=op, letters=EIGHT)
     f = Factory(gate, fail)
     m.mixer = M.Mixer(make=f)
     for k, sid in enumerate(sids):

@@ -232,7 +232,8 @@ def blocked(table: Bindings, source: str) -> str | None:
 # value nobody sees. `cannot_show` is the one rule, by group, read off the
 # loadable patch's own bases (the values a load lands, not this frame's modulation):
 #
-#   pattern.*, view.pattern, view.pattern_mix   the faces are off (view.faces)
+#   pattern.*, view.pattern, view.pattern_mix,  the faces are off (view.faces)
+#   view.faces_opacity
 #   view.media_*, view.bmp_alpha                 the faces are off, or nothing wired into
 #                                                their layer (`pattern.media`)
 #   view.points_alpha / view.lines_alpha         points / lines off
@@ -245,7 +246,7 @@ def blocked(table: Bindings, source: str) -> str | None:
 # Anything else can always show. tools/desk_coverage.py counts with it, and
 # click-to-map (`ranked`) never offers a dead param among a loadable patch's own.
 
-_PATTERN = ("view.pattern", "view.pattern_mix")
+_PATTERN = ("view.pattern", "view.pattern_mix", "view.faces_opacity")
 _MEDIA = ("view.media_alpha", "view.media_scale", "view.media_mode", "view.media_amp",
           "view.media_rate",      # the faces' media channel
           "view.bmp_alpha")       # …and the factory knob 7's alias of view.media_alpha

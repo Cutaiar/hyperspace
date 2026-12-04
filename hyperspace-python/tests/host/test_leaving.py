@@ -47,6 +47,7 @@ started.wait(2)
 av.open = lambda *a, **k: never.wait()
 media.state.opener = lambda sid, r: VideoSource(sid, clip)
 media.state.resolver.path = lambda sid: clip
+media.state.hold("a")
 media.state.assign("a", 0, "local:clip.mp4")
 media.poll(1 / 60, 0.0)
 time.sleep(0.1)
@@ -198,6 +199,7 @@ def test_the_media_exit_joins_everything_within_two_seconds(tmp_path):
     op = FakeOpener(thread=True)
     media.state.opener = op
     media.state.resolver.path = lambda sid: Path("/x")
+    media.state.hold("abcd")
     for c in "abcd":
         media.state.assign(c, 0, f"local:{c}.png")
     media.poll(1 / 60, 0.0)

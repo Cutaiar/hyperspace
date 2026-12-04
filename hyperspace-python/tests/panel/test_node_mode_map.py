@@ -8,6 +8,7 @@ from functools import partial
 
 import pytest
 from imgui_bundle import imgui
+from support.loadable import have_channels
 from support.meta_controller import DESK
 from support.midi import FakeIn, FakeOut
 from support.node_desk import K1, K2, K3, pick_node, rig  # noqa: F401
@@ -515,6 +516,7 @@ def node_mode_never_takes_a_clip_pad_master_the_crossfader_or_a_meta_control(rig
     assert not freedoms & set(apc40.META_CONTROLS)
     assert not any(f"cc:{apc40.CC_CUE}" in s or s.endswith(f":{apc40.CC_CUE}") for s in freedoms)
     pointed = 0
+    have_channels(deck, "ab")       # (a channel's node is pointable while the patch has it)
     for node in sorted(deck.loaded_patch._pointable()):
         if rig.nd1.refusal(DESK, node) is None:
             deck.loaded_patch.point_node_mode(1, "midi", node)

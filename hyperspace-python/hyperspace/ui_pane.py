@@ -7,7 +7,7 @@ height:
 - **selection**: the selected thing's details (`ui_graph._side`), or,
   with nothing selected, an empty view;
 - every other section (`SECTIONS`): the body that was a page, drawn by
-  the page's own function (`Panel._page_loadable`, `Panel._page_media`, …), so a
+  the page's own function (`Panel._page_loadable`, `Panel._page_view`, …), so a
   section is one row there.
 
 **The view is `ui.page`.** `Panel.page`, an index into `ui.PAGE_KEYS`, is
@@ -116,7 +116,6 @@ SECTIONS: tuple[tuple[str, str, tuple[str, ...], Callable | None], ...] = (
     ("view", "view", ("view",), _paged("view")),
     ("fractal", "fractal", ("view",), _paged("fractal")),
     ("faces", "faces", ("pattern",), _paged("faces")),
-    ("media", "media", ("media",), _paged("media")),
     ("seq", "seq", ("seq", "env"), _paged("seq")),
     ("hands", "hands", ("hands",), _wrapped("hands")),
     ("routing", "routing", (), _paged("routing")),
@@ -182,7 +181,7 @@ def write_key(machine, key: str, value, who: str = "panel") -> None:
 def section_of(page: str | None) -> str:
     """The view `ui.PAGE_KEYS`' name `page` shows: the section of its name,
     else the selection — for GRAPH's (the canvas is always there) and for a
-    retired slot (`lookback`, `fx`, `camera`, `playlist`), whose index stays
+    retired slot (`lookback`, `fx`, `camera`, `playlist`, `media`), whose index stays
     so a binding's `set` still names it."""
     return page if page in KEYS else SELECTION
 
