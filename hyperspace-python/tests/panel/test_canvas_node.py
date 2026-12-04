@@ -8,7 +8,7 @@ from support.graph_wires import _edit_rig
 from support.graphview import views
 
 from hyperspace import graph as G
-from hyperspace import graphview, outputs, params
+from hyperspace import graphview, outputs, params, ui_graph
 from hyperspace.outputs import Switches
 from hyperspace.params import Registry
 from hyperspace.routing import Bindings
@@ -115,3 +115,9 @@ def test_the_canvas_fit_places_the_picture_whole_cut_or_bent():
     assert (a, b) == ((110.0, 20.0), (910.0, 520.0)) and tuple(uv) == whole    # bars beside it
     a, b, *uv = ui_graph.backdrop_placed("stretch", at, area, pic)
     assert (a, b) == (at, (1010.0, 520.0)) and tuple(uv) == whole
+
+
+def test_the_canvas_keeps_its_selection_view_and_stands_for_no_section():
+    view = _view(("channel.a", "output.all.image"))
+    node = next(n for n in view.nodes if n.id == CANVAS)
+    assert ui_graph.page_node(node) is None and ui_graph.home_page(node) is None
