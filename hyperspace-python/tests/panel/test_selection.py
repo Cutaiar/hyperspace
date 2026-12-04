@@ -121,27 +121,27 @@ def test_open_on_shows_the_nodes_section_and_back_returns(pane):  # noqa: F811
     assert "pane.back" not in d.rects
 
 
-def test_a_selected_effects_key_toggles_are_checkboxes(pane, monkeypatch):  # noqa: F811
+def test_a_selected_effects_key_toggles_are_switches(pane, monkeypatch):  # noqa: F811
+    from hyperspace import ui_fields
     r, d = pane
     st = _st(r)
     e = ui_graph.group_edit(r.panel)
     assert e.add_node("effect", "acid") is None
     assert e.set_key("acid", True) is None
     d.run(d.wait(3))
-    drawn: list[tuple[str, str]] = []
-    for how in ("_row", "_check"):
-        real = getattr(r.panel, how)
+    drawn: dict[str, str] = {}
+    for how in ("switch", "slider", "select"):
+        real = getattr(ui_fields, how)
 
-        def spy(pid, *a, _real=real, _how=how, **k):
-            drawn.append((_how, pid))
-            return _real(pid, *a, **k)
-        monkeypatch.setattr(r.panel, how, spy)
+        def spy(panel, k, pid, *a, _real=real, _how=how, **kw):
+            drawn[pid] = _how
+            return _real(panel, k, pid, *a, **kw)
+        monkeypatch.setattr(ui_fields, how, spy)
     r.panel.select_graph_node("render:acid")
     d.run(d.wait(4))
     assert st["pane_drawn"] == ["selection"] and r.panel.graph_selected == "render:acid"
-    kinds = {pid: how for how, pid in drawn}
-    assert kinds["key.acid.keep"] == kinds["key.acid.invert"] == "_check"
-    assert kinds["key.acid.level"] == kinds["key.acid.measure"] == "_row"
+    assert drawn["key.acid.keep"] == drawn["key.acid.invert"] == "switch"
+    assert drawn["key.acid.level"] == "slider" and drawn["key.acid.measure"] == "select"
 
 
 def _fake_pick(monkeypatch, pick: dict[str, int]) -> None:
