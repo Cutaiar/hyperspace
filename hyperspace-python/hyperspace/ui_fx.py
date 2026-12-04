@@ -28,15 +28,16 @@ compile error under its title — and **Show on GRAPH** selects and centres
 its node there (`ui_graph.select_effect`). The strip is the GRAPH page's
 side pane for a selected effect node too.
 
-An effect that is not running says why on its strip (`why_idle`): an amber
-notice over its rows — off, reaching nothing, on the faces
-with Faces off, every effect bypassed, FX mix at 0, its own mix at 0 — with
-a chip that mends the ones a click can ("turn on", "faces on", "effects
-on"). The rows under the line stay live, and are dimmed while a switch
-holds the effect dark (it is off, Faces is off, every effect is bypassed).
-An effect that is only unwired (it reaches nothing, or nothing feeds it) or
-mixed to 0 keeps its rows at full strength: that is how it is set up before
-it is wired or faded in.
+An effect that is not running for a cause its strip does not show says why
+(`why_idle`, `IDLE`): an amber notice over its rows — on the faces with
+Faces off, every effect bypassed, FX mix at 0 — with a chip that mends the
+ones a click can ("faces on", "effects on"). The other causes have no
+notice, being on the strip already: its own switch and mix are its first
+row, and its title says where it ends ("reaches nothing", "fed by
+nothing"). The rows stay live, and are dimmed while a switch holds the
+effect dark (it is off, Faces is off, every effect is bypassed). An effect
+that is only unwired or mixed to 0 keeps its rows at full strength: that is
+how it is set up before it is wired or faded in.
 
 A function over the Panel, like ui_lfo: no state of its own, and a
 save of this file lands live (hotreload.MODULES). The effects are whatever
@@ -54,7 +55,6 @@ from .graph import (
     _PICTURE_PORTS,
     FED_BY_NOTHING,
     FIELD_PORT,
-    WIRE_ITS_INPUT,
     hungry,
     is_knob_port,
     run_back,
@@ -82,21 +82,17 @@ NOTICE_PAD = imgui.ImVec2(10.0, 7.0)
 NOTICE_FILL = 0.10
 NOTICE_EDGE = 0.38
 CAUTION_ICON = "triangle_alert"     # Lucide's name (hyperspace/dkit/icons.py)
-# idle by its wires or a mix at 0 alone: the notice says so, no veil
+# idle by its wires or a mix at 0 alone: no veil
 UNVEILED = frozenset({UNREACHED, UNFED, "fx mix 0", "mix 0"})
-# why_idle's reason → the strip's line, then the chip beside it, the param
-# the chip sets and the chip's hover (None: a fader or GRAPH mends it, not a click)
+# why_idle's reasons whose cause is not on the strip → the notice's line,
+# then the chip beside it, the param the chip sets and the chip's hover
+# (None: a fader mends it, not a click)
 IDLE = {
-    "off": ("off — nothing below shows until it is on", "turn on", "fx.{name}.on",
-            "Switch this effect on."),
-    UNREACHED: ("it reaches nothing — wire it on graph to see it", None, None, None),
     "faces off": ("it ends on the faces, and Faces is off", "faces on", "view.faces",
                   "Switch the faces on (the Faces check in the view and faces sections)."),
     "bypassed": ("every effect is bypassed", "effects on", "fx.on",
                  "Switch the effects on (the Effects check at the top)."),
     "fx mix 0": ("FX mix is at 0", None, None, None),     # its fader is at the top of the page
-    "mix 0": ("its mix is at 0", None, None, None),       # its fader is the next row
-    UNFED: (f"{UNFED} — {WIRE_ITS_INPUT} on graph", None, None, None),
 }
 # one line at the page's width
 RESET_NOTE = "a patch load resets these: save a patch to keep them"
@@ -364,14 +360,15 @@ def strip(panel, sel: str) -> None:
     err = _error(chain, fx, sel)
     if err:
         imgui.text_colored(ui.WARN, err)
-    # an effect that is not running says why, and the rows under the line
-    # are dimmed but live — set it up dark, then switch it on. One that is
-    # only unwired or mixed to 0 (`UNVEILED`) is not dimmed.
+    # an effect idle for a cause that is not on its strip says why (`IDLE`).
+    # Its rows are dimmed but live while a switch holds it dark — set it up
+    # dark, then switch it on — and not while it is only unwired or mixed
+    # to 0 (`UNVEILED`).
     # "faces off" and "reaches nothing" read its paths
     faces_on = bool(getattr(panel.view, "faces", True)) or not where or where != [FACES]
     idle = why_idle(fx, sel, faces_on, reached=where != [UNREACHED] if where else True,
                     fed=where != [UNFED] if where else True)
-    if idle is not None:
+    if idle in IDLE:
         _idle_line(panel, sel, idle)
     panel._check(f"{pre}.on")
     imgui.same_line()
@@ -613,10 +610,10 @@ def why_idle(fx, name: str, faces_on: bool = True, reached: bool = True,
 
 
 def _idle_line(panel, name: str, reason: str) -> None:
-    """The open strip's notice saying why its effect is not running: an
-    amber plate the pane's width, Lucide's caution triangle, the reason (wrapped where
-    the pane is narrow) and, for the three reasons a click mends, the chip
-    that mends it at the right end. The chip writes a base through
+    """The open strip's notice saying why its effect is not running, for a
+    reason in `IDLE`: an amber plate the pane's width, Lucide's caution
+    triangle, the reason (wrapped where the pane is narrow) and, for the
+    two a click mends, the chip that mends it at the right end. The chip writes a base through
     Param.set, as the checks do."""
     text, chip, pid, tip = IDLE[reason]
     start = imgui.get_cursor_screen_pos()
