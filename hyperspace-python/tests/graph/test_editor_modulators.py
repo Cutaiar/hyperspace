@@ -275,3 +275,32 @@ def test_what_a_pick_brings_on_unplaced_lands_beside_its_node(monkeypatch):
     for _ in range(ui_graph.LANDING_FRAMES):
         ui_graph._land_beside(None, st, view, pre | show, sat, auto)
     assert st["landing"] is None and len(pre) == 4
+
+
+def test_a_landing_block_steps_left_past_a_node_already_there(monkeypatch):
+    """A column that would cover a node on the canvas is not saved there:
+    the whole block goes a column further left until it is clear."""
+    pre: dict = {}
+    monkeypatch.setattr(ui_graph, "_layouts", lambda _p: (pre, {}))
+    monkeypatch.setattr(ui_graph, "drawn_node", lambda _st, _n: True)
+    view = SimpleNamespace(nodes=[SimpleNamespace(id="render:channel.a", kind="channel"),
+                                  SimpleNamespace(id="render:channel.b", kind="channel")])
+    auto = {"render:channel.a": (40.0, 80.0), "render:channel.b": (40.0, 230.0)}
+    w = graphview.COL_W
+    scene = (500 - w, 300.0, 500 - w + 50, 360.0)       # where the first column would go
+    st = {"landing": {"at": (500.0, 300.0), "left": ui_graph.LANDING_FRAMES}}
+    ui_graph._land_beside(None, st, view, {}, {}, auto, [scene])
+    assert pre == {"render:channel.a": [500 - 2 * w, 300], "render:channel.b": [500 - 2 * w, 450]}
+
+
+def test_a_picked_point_is_kept_clear_of_the_pane():
+    """A node selected where it lands is not left under the pane: its point
+    moves left of a side column, or up from a bottom band, by no more than
+    its card needs — and a point with room stays where it is."""
+    seen = ((0.0, 0.0), (1000.0, 600.0))
+    cw, ch = ui_graph.CARD
+    side, band = (400.0, 1200.0), (2000.0, 200.0)       # screen px at 2 px a unit
+    assert ui_graph.clear_of_pane((100.0, 100.0), seen, side, 2.0) == (100.0, 100.0)
+    assert ui_graph.clear_of_pane((795.0, 100.0), seen, side, 2.0) == (800.0 - cw, 100.0)
+    assert ui_graph.clear_of_pane((100.0, 495.0), seen, band, 2.0) == (100.0, 500.0 - ch)
+    assert ui_graph.clear_of_pane((995.0, 100.0), seen, band, 2.0) == (1000.0 - cw, 100.0)

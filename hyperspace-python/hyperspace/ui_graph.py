@@ -2419,7 +2419,8 @@ def _place(panel, st: dict, view: graphview.View) -> None:
     auto = lay.nodes
     applied = st["applied"]
     px, py = panned(st)                        # the canvas as the fingers moved it
-    _land_beside(panel, st, view, stored, sat, auto)
+    if st.get("landing") is not None:
+        _land_beside(panel, st, view, stored, sat, auto, _taken(st, view, sat))
     for n in view.nodes:
         if not drawn_node(st, n):              # an idle node is not on the canvas
             continue
@@ -5413,7 +5414,7 @@ def pick_channel(panel, c: str, at=None) -> None:
     nid = f"render:{name}"
     pre, _ = _layouts(panel)
     placed = pre is not None and pre.get(nid) is not None
-    _place_new(panel, nid, None if placed else at)
+    _place_new(panel, nid, None if placed else _picked_point(_state(panel), at))
     select_id(panel, nid, centre=placed or not at)
 
 
@@ -6351,14 +6352,34 @@ def _place_new(panel, nid: str, at, meta: bool = False) -> None:
             held["at"] = (min(held["at"][0], float(xy[0])), min(held["at"][1], float(xy[1])))
 
 
+def _taken(st: dict, view: graphview.View, sat: dict) -> list[tuple[float, float, float, float]]:
+    """The boxes (x0, y0, x1, y1, layout units) of the nodes already on the
+    canvas, as the editor last drew them; a node it has not measured has none."""
+    px, py = panned(st)
+    out = []
+    for n in view.nodes:
+        if n.id not in sat or not drawn_node(st, n):
+            continue
+        k = ed.NodeId(_id(st, "n:" + n.id))
+        p, z = ed.get_node_position(k), ed.get_node_size(k)
+        if z.x > 0 and z.y > 0:
+            out.append((p.x - px, p.y - py, p.x - px + z.x, p.y - py + z.y))
+    return out
+
+
+LANDING_TRIES = 32       # columns a landing's block steps left looking for room
+
+
 def _land_beside(panel, st: dict, view: graphview.View, stored: dict, sat: dict,
-                 auto: dict) -> None:
+                 auto: dict, taken=()) -> None:
     """The nodes this frame draws for the first time with no stored place,
     while a landing is held (`_place_new`): each column their areas gave
     them, its nodes spaced as they were, one column further left of the
     landing with its top on the landing's row — and saved where each lives
-    (`graphview.home`), as a dropped node is. The landing is then spent;
-    with nothing new it runs down and is dropped."""
+    (`graphview.home`), as a dropped node is. The block steps a column
+    further left while any of its columns would cover a node already there
+    (`taken`: their boxes). The landing is then spent; with nothing new it
+    runs down and is dropped."""
     held = st.get("landing")
     if held is None:
         return
@@ -6373,10 +6394,25 @@ def _land_beside(panel, st: dict, view: graphview.View, stored: dict, sat: dict,
     x, y = held["at"]
     cols = sorted({auto[n.id][0] for n in fresh}, reverse=True)
     top = {c: min(auto[n.id][1] for n in fresh if auto[n.id][0] == c) for c in cols}
+    # a column's box: as wide as a node, as tall as its nodes' span and one
+    # more node, taken to be as tall as the gap between two of them
+    tall = {}
+    for c in cols:
+        ys = sorted(auto[n.id][1] for n in fresh if auto[n.id][0] == c)
+        tall[c] = ys[-1] - ys[0] + (ys[1] - ys[0] if len(ys) > 1 else graphview.COL_W)
+
+    def covers(step: int) -> bool:
+        for i, c in enumerate(cols):
+            cx = x - (i + 1 + step) * graphview.COL_W
+            if any(cx < bx1 and bx0 < cx + NODE_W and y < by1 and by0 < y + tall[c]
+                   for bx0, by0, bx1, by1 in taken):
+                return True
+        return False
+    step = next((k for k in range(LANDING_TRIES) if not covers(k)), 0)
     pre, show = _layouts(panel)
     for n in fresh:
         ax, ay = auto[n.id]
-        xy = (float(round(x - (cols.index(ax) + 1) * graphview.COL_W)),
+        xy = (float(round(x - (cols.index(ax) + 1 + step) * graphview.COL_W)),
               float(round(y + ay - top[ax])))
         sat[n.id] = xy
         where = pre if graphview.home(n) == graphview.PATCH_SECTION else show
@@ -6991,12 +7027,43 @@ def unused(st: dict, view: graphview.View, kind: str) -> list[graphview.VNode]:
     return [n for n in view.nodes if n.kind == kind and n.idle and not drawn_node(st, n)]
 
 
+CARD = (NODE_W + graphview.GAP, 4 * graphview.ROW_H)   # a collapsed node's room, canvas units
+
+
+def clear_of_pane(at, seen, pane: tuple[float, float], zoom: float):
+    """Canvas point `at` moved left and up just enough that a collapsed
+    node standing there (`CARD`) is whole in the part of the canvas the
+    pane leaves: `seen` is the canvas rect on screen (canvas units), `pane`
+    the pane's size in screen px (a column on the right when it is as tall
+    as the canvas, else a band along the bottom), `zoom` px a unit. Never
+    moved past the canvas's own top-left corner. Pure."""
+    (x0, y0), (x1, y1) = seen
+    z = max(zoom, 1e-3)
+    pw, ph = pane[0] / z, pane[1] / z
+    if ph >= (y1 - y0) - 1:
+        x1 -= pw
+    else:
+        y1 -= ph
+    return (max(x0, min(at[0], x1 - CARD[0])), max(y0, min(at[1], y1 - CARD[1])))
+
+
+def _picked_point(st: dict, at):
+    """The picker's point for a node that is selected where it lands and
+    not centred: `clear_of_pane`, by the canvas as last drawn."""
+    seen, det = st.get("seen_rect"), st.get("details_rect")
+    if not at or seen is None or det is None:
+        return at
+    return clear_of_pane(at, seen, det[1], _zoom_now(st))
+
+
 def bring_on(panel, n: graphview.VNode, at=None) -> None:
     """The picker's external ▸ <node>: the node drawn from now on
     (`reveal_node`), put where the menu opened (in the layout map it lives
-    in, `graphview.home`) and selected there, the canvas left as it is;
+    in, `graphview.home`; clear of the pane, `clear_of_pane`) and selected
+    there, the canvas left as it is;
     with no point it takes its place in its area and is centred next frame.
     Nothing is made and nothing is wired."""
+    at = _picked_point(_state(panel), at)
     _place_new(panel, n.id, at, meta=graphview.home(n) != graphview.PATCH_SECTION)
     select_id(panel, n.id, centre=not at)
 
