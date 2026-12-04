@@ -8,7 +8,7 @@ import pytest
 from imgui_bundle import imgui, implot
 
 from hyperspace import grip as grips
-from hyperspace import hands, lfo, routing, tempo, ui, ui_fx
+from hyperspace import hands, lfo, routing, tempo, ui
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
 from hyperspace.app import CONTROL_SIZE
@@ -216,10 +216,7 @@ def page_frame(panel, page=None):
     imgui.set_next_window_size(imgui.ImVec2(panel_w(size), size[1] - 24))
     imgui.begin("CONTROLS")
     if imgui.begin_child("##page", imgui.ImVec2(0, -imgui.get_frame_height_with_spacing())):
-        if key == "fx":
-            ui_fx.page(panel, 1 / 60)
-        else:
-            getattr(panel, f"_page_{key}")(1 / 60)
+        getattr(panel, f"_page_{key}")(1 / 60)
     imgui.end_child()
     imgui.end()
     imgui.end_frame()

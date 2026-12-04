@@ -2688,6 +2688,9 @@ class Library:
         return self.reg
 
     def report(self, missing: list[str], where: str) -> None:
+        """Say the ids a file named that nothing has, but for the retired
+        ones (`schema.RETIRED_IDS`), which go quietly."""
+        missing = [k for k in missing if k not in schemawords.RETIRED_IDS]
         if missing:
             shown = ", ".join(missing[:4]) + ("…" if len(missing) > 4 else "")
             self.say(warning=f"{where}: {len(missing)} unknown id(s): {shown}")

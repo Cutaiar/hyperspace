@@ -225,6 +225,108 @@ def _slider(panel, k, a, p, x, y, w, h, box=None) -> bool:
     return True
 
 
+LOG_ZERO = 1e-3           # the floor imgui's logarithmic slider uses where its range starts at 0
+
+
+@dataclass(frozen=True)
+class Reading:
+    """What a `field` did this frame: `changed` when the value moved (`value`
+    is the new one), `active` while the pointer holds the thumb, `let_go` on
+    the frame it is released after an edit."""
+
+    changed: bool
+    value: float
+    active: bool
+    let_go: bool
+
+
+def field_h() -> float:
+    """The height `field` wants: a slider field's."""
+    return slider_h()
+
+
+def field(panel, k, key: str, rect, label: str, value: float, lo: float, hi: float,
+          fmt: str, tip: str = "", *, whole: bool = False, log: bool = False,
+          disabled: bool = False, origin: float | None = None) -> Reading:
+    """A slider field with no `Param` behind it, in `rect` (`field_h` tall):
+    `label` (DIM, cut to fit) and the readout (`fmt % value`) in a header over
+    the kit's slider — the look `slider` gives a param. The caller owns the
+    value: it reads `Reading.value` when `changed`. `whole` steps through whole
+    numbers, `log` is logarithmic (`lo` > 0), `origin` the throw fraction the
+    fill starts from (0, or the zero of a range that holds one). ⇧-drag is the
+    panel's fine mode. The control's imgui id is ``##<key>`` and its item is
+    the last one when this returns; `tip` shows over it."""
+    B, T = _m("box"), _m("tokens")
+    x, y, w, _ = rect
+    value = float(value)
+    log = log and lo >= 0 and hi > 0
+    z = lo if lo > 0 else LOG_ZERO         # imgui's log scale starts from a floor where lo is 0
+    t0 = ((math.log(value / z) / math.log(hi / z) if value > z else 0.0) if log
+          else (value - lo) / ((hi - lo) or 1.0))
+    if origin is None:
+        origin = -lo / (hi - lo) if lo < 0 < hi else 0.0
+    shown = fmt % (round(value) if whole else value) if "%" in fmt else fmt
+    hh = head_h()
+    tw = ui._readout_width(shown)
+    lab, val = B.flex(B.Rect(x, y, w, hh), [B.Item(grow=1), B.Item(w=tw, shrink=0)],
+                      direction="row", gap=T.SPACE[2])
+    text(k.dl, lab.x, y, hh, ui.fit_micro(label, lab.w), "micro", ui.FONT_MICRO, ui.DIM)
+    text(k.dl, val.x, y, hh, shown, "num", ui.FONT_NUM, ui.DIM if disabled else ui.TEXT)
+    sy, sh = y + hh + T.SPACE[1], ui.FIELD_SLIDER_H
+    thumb = k.slider_tbl["thumb"]
+    imgui.push_style_var(imgui.StyleVar_.frame_padding, imgui.ImVec2(0, (sh - ui.FONT_NUM) / 2))
+    imgui.push_style_var(imgui.StyleVar_.grab_min_size, thumb)
+    imgui.push_font(ui._FONTS["num"], ui.FONT_NUM)
+    try:
+        changed, v = _m("interact").slider(
+            k, key, x, sy, w, sh, value, lo, hi, fine=False, disabled=disabled,
+            fmt=shown.replace("%", "%%"),
+            flags=imgui.SliderFlags_.logarithmic if log else 0,
+            frac=min(max(t0, 0.0), 1.0), origin=origin)
+    finally:
+        imgui.pop_font()
+        imgui.pop_style_var(2)
+    active = imgui.is_item_active()
+    let_go = imgui.is_item_deactivated_after_edit()
+    own, t = panel._fine_throw(t0, w - thumb - 2 * GRAB_PAD)
+    if own:
+        changed = t is not None
+        if t is None:
+            v = value
+        elif log:
+            v = lo if t <= 0.0 else z * (hi / z) ** t
+        else:
+            v = lo + t * (hi - lo)
+    if tip and imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
+        ui.tooltip(tip)
+    if changed:
+        if not math.isfinite(v):            # a typed "nan" or "inf" writes nothing
+            return Reading(False, value, bool(active), False)
+        undo.by_hand(True)
+        v = min(max(round(v) if whole else v, lo), hi)
+    return Reading(bool(changed), float(v), bool(active), bool(let_go))
+
+
+def choice(panel, k, key: str, rect, names, cur: int, tip: str = "", *,
+           disabled: bool = False) -> int | None:
+    """A Select with no `Param` behind it, in `rect`: a row per name, `cur`
+    checked. The chosen index when another is picked, else None. The
+    control's imgui id is ``##<key>``; `tip` shows over it."""
+    M = _m("menu")
+    x, y, w, h = rect
+    items = [M.Item(id=str(i), label=n, checked=i == cur) for i, n in enumerate(names)]
+    cap = 2 * M.PAD + SELECT_ROWS_MAX * M.ITEM_H
+    chosen, _open = _m("interact").select(
+        k, key, x, y + (h - ui.FIELD_ROW_H) / 2, w,
+        names[cur] if 0 <= cur < len(names) else "", items,
+        size=SELECT_SIZE, disabled=disabled, max_h=cap)
+    if tip and imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
+        ui.tooltip(tip)
+    if chosen is not None and int(chosen) != cur:
+        return int(chosen)
+    return None
+
+
 # ---------------------------------------------------------------- shapes
 #
 # One abstraction draws every continuous fader: what kind of quantity it is
@@ -804,6 +906,30 @@ def any_param(panel, k, pid: str, rect) -> bool:
 def height(panel, pid: str) -> float:
     """The row `any_param` wants for `pid`."""
     return slider_h() if panel._real(panel.reg[pid]).kind is Kind.CONTINUOUS else ui.FIELD_ROW_H
+
+
+def labelled_h(panel, pid: str) -> float:
+    """The row `labelled` wants for `pid`: a slider field's, or — an enum
+    under its label — a header and the select."""
+    if panel._real(panel.reg[pid]).kind is Kind.ENUM:
+        return head_h() + _m("tokens").SPACE[1] + ui.FIELD_ROW_H
+    return height(panel, pid)
+
+
+def labelled(panel, k, pid: str, rect) -> bool:
+    """`any_param`, with an enum's label over its select as a slider field's
+    is over its track (a switch and a button carry theirs): every kind of
+    param as a row a pane can stack. True when written."""
+    a = panel.reg[pid]
+    if panel._real(a).kind is not Kind.ENUM:
+        return any_param(panel, k, pid, rect)
+    T = _m("tokens")
+    x, y, w, _ = rect
+    hh = head_h()
+    text(k.dl, x, y, hh, ui.fit_micro(a.label, w), "micro", ui.FONT_MICRO, ui.DIM)
+    _label_hit(panel, a, x, y, w, hh)
+    sy = y + hh + T.SPACE[1]
+    return select(panel, k, pid, (x, sy, w, ui.FIELD_ROW_H))
 
 
 # ---------------------------------------------------------------- forms

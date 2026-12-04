@@ -4322,7 +4322,7 @@ older build, so L173 is last.
 **Needs:** laptop; the TV for two windows; the copy; a trackpad for the pan.
 
 **Do:** on GRAPH, add nodes from the right-click menu, drag nodes about,
-turn **output behind** on, scroll with two fingers and with ⌘. Then load
+turn **picture behind** on, scroll with two fingers and with ⌘. Then load
 `party-trip`, drag another picture onto `output.1.image`, and mute the hands
 on one window. Delete the `output.all.image` to `output.2.image` cable, save,
 reopen, undo, and drag it back from All outputs' pin. Press **new** and drag
