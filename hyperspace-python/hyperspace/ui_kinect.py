@@ -58,7 +58,7 @@ from functools import lru_cache
 
 from imgui_bundle import imgui
 
-from . import crops, graphview, skeleton, ui
+from . import crops, graphview, skeleton, ui, ui_fields, ui_kit
 from .dkit.tokens import SPACE
 from .kinect import (
     EXPOSURE_MAX,
@@ -174,6 +174,32 @@ def _tip(text: str) -> None:
         ui.tooltip(text)
 
 
+def _field(panel, key: str, label: str, value, lo, hi, fmt: str, tip: str = "", **kw):
+    """The kit's slider field for a value the pane owns (`ui_fields.field`),
+    full width at the cursor, ``##kinect.<key>``: its `Reading`."""
+    k = ui_kit.begin(panel)
+    x, y, w, _ = ui_kit.block(0.0)
+    h = ui_fields.field_h()
+    with ui_kit.mod("uictx").chrome(k):
+        got = ui_fields.field(panel, k, f"kinect.{key}", (x, y, w, h), label, value,
+                              float(lo), float(hi), fmt, tip, **kw)
+    ui_kit.end_block((x, y, w, h))
+    return got
+
+
+def _choice(panel, key: str, names, cur: int, tip: str = "", *, disabled: bool = False):
+    """The kit's Select over `names` (`ui_fields.choice`), full width at the
+    cursor, ``##kinect.<key>``: the index chosen, or None."""
+    k = ui_kit.begin(panel)
+    x, y, w, _ = ui_kit.block(0.0)
+    h = imgui.get_frame_height()
+    with ui_kit.mod("uictx").chrome(k):
+        got = ui_fields.choice(panel, k, f"kinect.{key}", (x, y, w, h), names, cur, tip,
+                               disabled=disabled)
+    ui_kit.end_block((x, y, w, h))
+    return got
+
+
 def body(panel, dev) -> None:
     """The selected Kinect's pane. `dev` is its `KinectDevice` (or anything with
     `telemetry`, `request`, `place`, `options` and `status`)."""
@@ -196,14 +222,14 @@ def body(panel, dev) -> None:
     _radar(dev, t, shown)
     tracker = getattr(dev, "tracker", None)
     if tracker is not None:
-        _body(dev, tracker, st)
-    _tilt(dev, t, st, why("tilt"))
-    _led(dev, t, why("led"))
-    _infrared(dev, t, st, why("ir"))
-    _video(dev, t, st, why)
+        _body(panel, dev, tracker, st)
+    _tilt(panel, dev, t, st, why("tilt"))
+    _led(panel, dev, t, why("led"))
+    _infrared(panel, dev, t, st, why("ir"))
+    _video(panel, dev, t, st, why)
     _streams(dev, why("restart"), why("reconnect"))
-    _placement(dev)
-    _crop(dev, t, st, edit, cloud, quads)
+    _placement(panel, dev)
+    _crop(panel, dev, t, st, edit, cloud, quads)
     _telemetry(t)
 
 
@@ -394,7 +420,7 @@ frustum and the crop quads `quads`, no readings."""
         ui.tooltip(RADAR_TIP)
 
 
-def _body(dev, tracker, st: dict) -> None:
+def _body(panel, dev, tracker, st: dict) -> None:
     """The body fit: on or off for the pane, what it found, the front view,
     the terms' weights and shares, the budget, the height and a re-seed."""
     _head("body")
@@ -420,36 +446,24 @@ def _body(dev, tracker, st: dict) -> None:
     fit = tracker.fit
     shares = b.shares if b is not None else {}
     for t in skeleton.TERMS:
-        imgui.text_colored(ui.DIM, ui.fit_text(t.label, ui.LABEL_W - SPACE[2]))
-        imgui.same_line(ui.LABEL_W)
         share = shares.get(t.name)
         tail = "off" if not fit.weights.get(t.name, 0.0) else (
             "—" if share is None else f"{share:.0%}")
-        room = imgui.get_content_region_avail().x
-        imgui.set_next_item_width(max(room - imgui.calc_text_size("100%").x - SPACE[3], 20.0))
-        ok, w = imgui.slider_float(f"##kinect.body.{t.name}", float(fit.weights.get(t.name, 0.0)),
-                                   0.0, skeleton.WEIGHT_MAX, "%.3g",
-                                   imgui.SliderFlags_.logarithmic)
-        _tip(f"{t.label}: its weight (0 is off), and its share of the cost after the last settle")
-        if ok:
-            fit.weights[t.name] = max(float(w), 0.0)
-        imgui.same_line()
-        imgui.text_colored(ui.TEXT if tail not in ("off", "—") else ui.FAINT, tail)
-    imgui.text_colored(ui.DIM, "budget")
-    imgui.same_line(ui.LABEL_W)
-    imgui.set_next_item_width(-1)
-    ok, n = imgui.slider_int("##kinect.body.iterations", int(fit.iterations), 1, 30,
-                             "%d steps a frame")
-    if ok:
-        fit.iterations = int(n)
-    imgui.text_colored(ui.DIM, "height")
-    imgui.same_line(ui.LABEL_W)
-    imgui.set_next_item_width(-1)
-    ok, h = imgui.slider_float("##kinect.body.height", float(fit.height or 0.0), 0.0,
-                               skeleton.HEIGHT_MAX, "%.2f m" if fit.height else "measured")
-    _tip("The person's height: 0 measures it when the fit is seeded")
-    if ok:
-        fit.height = float(h) if h >= skeleton.HEIGHT_MIN else None
+        got = _field(panel, f"body.{t.name}", f"{t.label} · {tail}",
+                     fit.weights.get(t.name, 0.0), 0.0, skeleton.WEIGHT_MAX, "%.3g",
+                     f"{t.label}: its weight (0 is off), and its share of the cost after the last settle",
+                     log=True)
+        if got.changed:
+            fit.weights[t.name] = max(got.value, 0.0)
+    got = _field(panel, "body.iterations", "budget", fit.iterations, 1, 30, "%d steps a frame",
+                 whole=True)
+    if got.changed:
+        fit.iterations = int(got.value)
+    got = _field(panel, "body.height", "height", fit.height or 0.0, 0.0, skeleton.HEIGHT_MAX,
+                 "%.2f m" if fit.height else "measured",
+                 "The person's height: 0 measures it when the fit is seeded")
+    if got.changed:
+        fit.height = got.value if got.value >= skeleton.HEIGHT_MIN else None
     if ui.chip("re-seed##kinect.body.reseed"):
         tracker.reset()
     _tip("Forget the person: the next frame places the skeleton afresh")
@@ -499,40 +513,32 @@ def _status(dev, t) -> None:
         imgui.pop_style_color()
 
 
-def _slider_row(label: str, key: str, st: dict, shown, lo, hi, fmt: str, *, whole: bool,
+def _slider_row(panel, label: str, tip: str, key: str, st: dict, shown, lo, hi, fmt: str, *, whole: bool,
                 ident: str, why: str):
-    """A slider that sends nothing while it is dragged: (its value, let go?).
+    """A slider field that sends nothing while it is dragged: (its value, let go?).
     It follows what the sensor reports while it is not being edited."""
     held = st["held"]
     if key not in held and shown is not None:
         st[key] = shown
     if st[key] is None:
         st[key] = lo if lo > 0 else 0 if whole else 0.0
-    imgui.begin_disabled(bool(why))
-    imgui.set_next_item_width(-1)
-    if whole:
-        changed, v = imgui.slider_int(f"##{ident}", int(st[key]), int(lo), int(hi), fmt)
-    else:
-        changed, v = imgui.slider_float(f"##{ident}", float(st[key]), lo, hi, fmt)
-    active = imgui.is_item_active()
-    let_go = imgui.is_item_deactivated_after_edit()
-    imgui.end_disabled()
-    _tip(why or label)
-    if changed:
-        st[key] = v
-    if active:
+    got = _field(panel, ident.removeprefix("kinect."), label, st[key], lo, hi, fmt,
+                 why or tip, whole=whole, disabled=bool(why))
+    if got.changed:
+        st[key] = got.value
+    if got.active:
         held.add(key)
     else:
         held.discard(key)
-    return st[key], let_go
+    return st[key], got.let_go
 
 
-def _tilt(dev, t, st: dict, why: str) -> None:
+def _tilt(panel, dev, t, st: dict, why: str) -> None:
     _head("tilt")
     seed = t.target if t.target is not None else t.tilt
     if st["tilt"] is None and seed is not None:
         st["tilt"] = round(seed / TILT_STEP) * TILT_STEP
-    v, let_go = _slider_row("tilt target, degrees: " + HOLD_TIP, "tilt", st, None,
+    v, let_go = _slider_row(panel, "target", "tilt target, degrees: " + HOLD_TIP, "tilt", st, None,
                             -TILT_MAX, TILT_MAX, "%.1f°", whole=False, ident="kinect.tilt", why=why)
     if let_go:
         _ask(dev, "tilt", v)
@@ -550,25 +556,22 @@ def _tilt(dev, t, st: dict, why: str) -> None:
         _why(why)
 
 
-def _led(dev, t, why: str) -> None:
+def _led(panel, dev, t, why: str) -> None:
     _head("LED")
     names = [n for n, _ in LEDS]
     now = names.index(t.led) if t.led in names else -1
-    imgui.begin_disabled(bool(why))
-    imgui.set_next_item_width(-1)
-    changed, i = imgui.combo("##kinect.led", max(now, 0), names)
-    imgui.end_disabled()
-    _tip(why or ("the light on the front; the sensor cannot say which it shows"
-                 if now < 0 else "the light on the front"))
-    if changed:
+    i = _choice(panel, "led", names, now,
+                why or ("the light on the front; the sensor cannot say which it shows"
+                        if now < 0 else "the light on the front"), disabled=bool(why))
+    if i is not None:
         _ask(dev, "led", LEDS[i][1])
     if why:
         _why(why)
 
 
-def _infrared(dev, t, st: dict, why: str) -> None:
+def _infrared(panel, dev, t, st: dict, why: str) -> None:
     _head("infrared brightness")
-    v, let_go = _slider_row("the IR camera's brightness, 1–50: " + HOLD_TIP, "ir", st, t.ir,
+    v, let_go = _slider_row(panel, "brightness", "the IR camera's brightness, 1–50: " + HOLD_TIP, "ir", st, t.ir,
                             IR_MIN, IR_MAX, "%d", whole=True, ident="kinect.ir", why=why)
     if let_go:
         _ask(dev, "ir", int(v))
@@ -576,7 +579,7 @@ def _infrared(dev, t, st: dict, why: str) -> None:
         _why(why)
 
 
-def _video(dev, t, st: dict, why) -> None:
+def _video(panel, dev, t, st: dict, why) -> None:
     _head("video")
     imgui.begin_disabled(bool(why("video")))
     hit = ui.chip_group([f"{words}##kinect.video.{key}" for key, words in VIDEO_LABELS],
@@ -601,7 +604,7 @@ def _video(dev, t, st: dict, why) -> None:
     if why("auto_exposure"):
         _why(f"auto settings: {why('auto_exposure')}")
     w = why("exposure")
-    v, let_go = _slider_row("exposure time, µs: " + HOLD_TIP, "exposure", st, t.exposure,
+    v, let_go = _slider_row(panel, "exposure", "exposure time, µs: " + HOLD_TIP, "exposure", st, t.exposure,
                             EXPOSURE_MIN, EXPOSURE_MAX, "%d µs", whole=True,
                             ident="kinect.exposure", why=w)
     if let_go:
@@ -625,7 +628,7 @@ def _streams(dev, why_restart: str, why_reconnect: str) -> None:
     imgui.end_disabled()
 
 
-def _placement(dev) -> None:
+def _placement(panel, dev) -> None:
     _head("placement")
     o = dev.options
     settings = (("near", o.near, 0.0, max(o.far - 0.05, 0.0), "%.2f m"),
@@ -633,18 +636,12 @@ def _placement(dev) -> None:
                 ("centre", o.centre, 0.0, 8.0, "%.2f m"))
     said = ""
     for name, v, lo, hi, fmt in settings:
-        imgui.text_colored(ui.DIM, name)
-        imgui.same_line(ui.LABEL_W)
-        imgui.set_next_item_width(-1)
-        changed, nv = imgui.slider_float(f"##kinect.{name}", float(v), float(lo), float(hi), fmt)
-        if changed:
-            said = dev.place(**{name: nv}) or said
-    imgui.text_colored(ui.DIM, "step")
-    imgui.same_line(ui.LABEL_W)
-    imgui.set_next_item_width(-1)
-    changed, step = imgui.slider_int("##kinect.step", int(o.step), 1, 16, "%d")
-    if changed:
-        said = dev.place(step=step) or said
+        got = _field(panel, name, name, v, lo, hi, fmt)
+        if got.changed:
+            said = dev.place(**{name: got.value}) or said
+    got = _field(panel, "step", "step", o.step, 1, 16, "%d", whole=True)
+    if got.changed:
+        said = dev.place(step=int(got.value)) or said
     changed, mirror = ui.checkbox("mirror##kinect.mirror", bool(o.mirror))
     if changed:
         said = dev.place(mirror=mirror) or said
@@ -680,7 +677,7 @@ def _crop_with(q: crops.CropQuad, name: str, v: float) -> crops.CropQuad:
     return replace(q, **{name: v})
 
 
-def _crop(dev, t, st: dict, edit, cloud: str, quads: tuple) -> None:
+def _crop(panel, dev, t, st: dict, edit, cloud: str, quads: tuple) -> None:
     """The loaded patch's crop quads for this Kinect: picked, added, removed, turned on
     or off and placed, each an edit of the patch (`graphview.set_cloud_crop`); a slider
     lands when let go. The crop view."""
@@ -724,17 +721,13 @@ def _crop(dev, t, st: dict, edit, cloud: str, quads: tuple) -> None:
             st["crop"] = max(i - 1, 0)
         dragging = False
         for name, label, lo, hi, fmt, tip in CROP_ROWS:
-            imgui.text_colored(ui.DIM, label)
-            imgui.same_line(ui.LABEL_W)
-            imgui.set_next_item_width(-1)
-            ok, v = imgui.slider_float(f"##kinect.crop.{name}", _crop_value(q, name), lo, hi, fmt)
-            let_go = imgui.is_item_deactivated_after_edit()
-            dragging = dragging or imgui.is_item_active()
-            _tip(f"{tip}: {HOLD_TIP}")
-            if ok:
-                q = _crop_with(q, name, float(v))
+            got = _field(panel, f"crop.{name}", label, _crop_value(q, name), lo, hi, fmt,
+                         f"{tip}: {HOLD_TIP}")
+            dragging = dragging or got.active
+            if got.changed:
+                q = _crop_with(q, name, got.value)
                 st["crop_drag"] = (*quads[:i], q, *quads[i + 1:])
-            if let_go:
+            if got.let_go:
                 land((*quads[:i], q, *quads[i + 1:]))
         if not dragging:
             st["crop_drag"] = None
