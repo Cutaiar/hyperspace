@@ -1,11 +1,11 @@
 # Changelog
 
-## v1.3 — 2026-12-01
+## v1.3 — 2026-12-03
 
 ### Panel
 
 - GRAPH is always on screen: the rail is gone and every other page (presets, look-back, faces, analyzer, media, fx, LFO, sequencer, audio, camera, output, view, routing, hands, system) is a section of GRAPH's side pane, and the FX page is retired (#345, #350, #360)
-- The side pane shows one view at a time at full height — the selection or one section — picked from a row of chips (selection, patches, audio, routing, players, system, and **sections ▾** for the rest); ⌘[ / ⌘] step back and forward through every view and every node you selected, and each section keeps its own scroll (#439)
+- The side pane shows one view at a time at full height — the selection or one section — picked from a row of tabs; ⌘[ / ⌘] step back and forward through every view and every node you selected, and each section keeps its own scroll (#439)
 - The pane's chips hold still: each is as wide as its name, with a dirty dot in its corner, and what's selected, where the playlist is and who's on air move into their tooltips (#439, #440)
 - LOOKBACK is drawn as its two picture nodes, LOOK-BACK and DREAM, with `dream.on` on the dream's head (#350)
 - Hold Shift while dragging a panel slider or fader and it moves a tenth as far, with no jump when Shift goes down or up, one undo step a drag (#348)
@@ -25,6 +25,8 @@
 - Nudge chips each open their own popup, and a patch strip's save chip no longer covers ▶ in a narrow pane (#414)
 - Sliders show what they hold: a centred value (−1…+1) fills from 0 and a multiplier from 1, each with a detent a drag snaps to within 6 px, and a whole-number one (Taps, Segments) has a tick per step; the pad's knobs read the same (#469)
 - The control window costs about a third less CPU a frame (median 5.8 → 3.9 ms on a busy patch): the panel keeps what hasn't changed and draws in C++, ⌘Z's bookkeeping only looks for changes on a frame where something was written, and the pane's switcher and footer are cheaper; nothing on screen moves; restart after pulling (#502, #506, #510, #512)
+- A launch with no startup patch opens on a turning hypercube instead of black, laid out tidy and clean; nothing is written to the library until you save (#560)
+- The side pane says which section it's showing as its title, over one row of icon tabs that holds as many sections as the pane is wide, the rest under a … tab; the sections ▾ dropdown is gone (#562)
 
 ### Displays
 
@@ -61,8 +63,8 @@
 
 ### Presets
 
-- Load a patch from GRAPH's deck row: **load…** opens a file browser on `loadable/` and loads the pick onto the off-air deck; the side pane's folder tree and the strip's ◀ ▶ are gone (#349, #444)
-- **save as**, beside **load…** on GRAPH's deck row, saves the deck's look in one press as a new patch next to the one loaded (moo → moo 2), never over a file; Learn puts the same press on a desk or pad button (#467)
+- Load a patch from GRAPH's deck row: **open** (or ⌘O / Ctrl+O from anywhere in the panel) opens the Mac's own file dialog on `loadable/` and loads the pick onto the off-air deck; the side pane's folder tree and the strip's ◀ ▶ are gone (#349, #444, #553, #558, #559, #563)
+- **duplicate**, beside **open** and **new** on GRAPH's deck row, saves the deck's look in one press as a new patch next to the one loaded (moo → moo 2), never over a file; Learn puts the same press on a desk or pad button (#467, #563, #564)
 - A patch or folder moved or renamed in Finder is followed: the loaded patch and every install keep pointing at it, and unsaved edits stay (#444)
 - Six kinetic presets to copy into `<library>/loadable/`, played with the hands, a pad or a Joy-Con: `kinetic-clay`, `-comet`, `-tunnel`, `-looking-glass`, `-wand` and `-finger-drums`, in `loadable/kinetic/` with a gesture table each; `tools/copy_patches.py kinetic` copies them into the library (#448, #482)
 - A preset now holds the hands' look, the clouds' look and the bus cuts; presets move to `/10` and shows to `/3`, migrated with a backup (#351)
@@ -71,7 +73,8 @@
 - Spawning a patch with a dream into a preset that has one offers **Replace and spawn** on the sheet, one press and one undo step (#361)
 - A new **wire as saved, replacing …** chip lands a patch's outlets even on taken ports and names each cable it cuts; the plain chip still never cuts (#364)
 - The one library migration (`/11`): `presets/` becomes `loadable/`, shows become `installs/<name>.json`, and old trash and backups are cleared after one backup; quit both Macs and run `tools/migrate_library.py --apply` once (#434)
-- **save as ▾** beside the chip: **save as name…** saves under a name you type, **save to location…** into a folder you pick (new folders too) inside the library; a taken name is refused and nothing is written over (#481)
+- **duplicate ▾** holds **save** (over the loaded patch), **save as** (a name you type; a taken name is refused) and **save to** (a folder you pick inside the library, new folders too); the ▾ wears a red dot while the deck has unsaved edits (#481, #563, #564)
+- **save to** can replace a patch: pick a file that's already there, say yes to the Mac's "Replace?", and the deck is written over it with the old text in the trash (#553)
 - No `[library] path` means no library: nothing is ever saved into `~/Hyperspace`, saves are refused in words and SYSTEM shows "library: none set — saves are off"; old library folders left in `~/Hyperspace` are flagged in red, and `tools/move_library.py` now moves them aside into `old-local-library-<date>-<time>/` (#480)
 - Loading a patch with no units marker now says which route depths it rescaled (old → new), instead of changing them silently; a save writes the marker (#468)
 - The app reads only the current file schemas (`hyperspace.loadable/13`, `hyperspace.patch/4`, `hyperspace.install/1`): older patches, fragments and installs are refused untouched and point to `tools/migrate_library.py`; run `tools/migrate_library.py --apply` and update both Macs together (#539)
@@ -125,6 +128,11 @@
 - The look-back is retired onto ordinary nodes: a saved look-back opens as Curve → Fade → Resize → Delay → Trail → Cut, folded in one **look-back** group (+ shows the parts), and the load says what it converted; the tracers starter is now Delay → Trail → Composite, grouped as **trail** (#522, #523)
 - Where a migrated look-back or dream needs it, the load turns the master effects switch (`fx.on`, `fx.mix`) on and evens out the patch's other effects so it looks as it did, and says so; the master switch now gates the trail and dream too (#522, #523)
 - The faces' cover (`scene.cover`) wires into any mask port, a cut is drawn in its own run (a trail cut by the cover under Plasma no longer draws black), and a delay read by Read or Trail keeps recording even when its reader isn't drawn (#521)
+- A searchable add menu: type to find any node or effect by name, each row showing where it lives ("effects › zoomblur"); press A over the canvas to open it at the pointer, or let go of a dragged cable in empty space to add a node already wired to it (#554)
+- Each node has a title row with a chevron to open and close it, over a band coloured by its area (controllers amber, audio green, modulation violet, media blue …); cables end exactly on their pins, and a hovered pin rings in its port's type colour (#556)
+- The canvas ground is a dot grid that thickens and thins smoothly as you zoom, instead of ruled lines (#557)
+- The crossfade is one line on GRAPH's head: a fixed-width fader between the two decks, each saying whether it's on air — click one to look at it, and red now marks the deck you're looking at; **fade** and copy on air are icons, and Turbo Tidy is a pill like the rest (#563)
+- Experiment: with `[trackpad] multitouch = true` in `config.toml`, one trackpad gesture pans and zooms GRAPH at once; off by default, read at launch (#561)
 
 ### Effects
 
@@ -150,6 +158,7 @@
 - A **point cloud** node (scene ▸ point cloud) draws the cloud or Kinect device you pick on its menu (device ▸), only where it is wired into a scene, with its own size, look, pose and copies (`cloud.2.*` for a second); an old show gains a cloud node for each listed device it drew, and the first save keeps a `.bak-v12-clouds` backup (#525)
 - A narrow, soft matte keeps its edges on the Mac's GPU too, and an empty wired frame says "no graph: nothing is wired" again (#534, #535)
 - New **Octaves** field node: sums Perlin noise across 1–8 octaves (**Scale**, **Octaves**, **Roughness**, **Drift**, **Out** value / flow) for layered bumps and finer detail; runs with nothing wired in, shifts or warps when fed a field and takes a field on **Roughness**; example `field-octaves` (#542)
+- Palette shows its colours as pictures: a hue **wheel** for compress, and **dots**, a gradient **bar** or grading **wheels** for gradient, with a swatch book of 9 palettes; drag a handle or move it with two fingers on the trackpad, and **sliders** brings back the old rows (#550, #551)
 
 ### Shapes
 
@@ -236,6 +245,8 @@
 - The test suite is rebuilt into per-part folders (`tests/<part>/`, shared helpers in `tests/support/`, no test importing another and no tool importing a test), and `sweeps.yml` now runs `pytest -m "slow and not live"` as a merge gate alongside `tests.yml` with `tools/wait_green.py` waiting for both (#543, #544)
 - Projection surfaces: `surfaces.py` (homography, `Slice`, `Grid` spline/linear warp, `unbend`, `surfaces/3` with `sharedfile.backup`), `surfacelist.py`, `ui_surface.py` and `outputs.py` (`Presenter` step 6 with `SURFACE_FS` / `MESH_FS` / `SLICE_FS` / `TESTCARD_FS`) (#545, #546, #547)
 - Kinect body and crops: `skeleton.py` and `bodytrack.py` (`BodyTracker` worker process), `graph.BodyMaskAt`, `params.declare_bodymasks`, `tools/kinect_profile.py` / `kinect_record.py` / `body_replay.py`, and `crops.py` (`crops.limits` / `cut` / `keep`, `graph.CloudAt.crop`, `app.on_air_crops`) (#548, #549)
+- `ui_palette.py` draws Palette's views, writing bases through `ui_fields._write_norm` + `undo.by_hand`, and `pinch.natural()` reports macOS natural scrolling (#550, #551); `Menu.search` and `menu.SEARCH_ROWS` make a searchable menu, with `ui_graph.ADD_KEY` (#554); `LoadedPatch.default()` lands the `hypercube` look (#560); `ui_switcher.split` and `SHOWN` (#562)
+- The patch dialogs use `portable_file_dialogs`, and ImFileDialog with its `ctypes` loader and texture scrub is gone (#553); the deck row's ids are `graph.duplicate`, `.save_as` and `.save_to` (#564); `multitouch.py` reads the private `MultitouchSupport.framework` (`DEBT: private-multitouch`) (#561); `tests/host/test_leaving.py` holds that ⌘Q runs the loop's teardown (#555)
 
 ## v1.2 — 2026-11-02
 
