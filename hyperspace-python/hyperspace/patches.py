@@ -1272,7 +1272,8 @@ def lift(spec: G.GraphSpec | None, table, values: Mapping[str, Any],
     the GRAPH page's positions, `node_ids` the canvas ids picked
     (``render:acid.2``, ``mod.3``, ``lfo.5``, ``env.7``, ``macro.2``),
     `bins` the loaded patch's channels' bins by letter (its `media`
-    section's `channels`): a member channel's bin rides in `MEDIA`.
+    section's `channels`): a member channel's bin rides in `MEDIA`. A
+    channel keeps its letter (a spawn gives it the host's next free one).
 
     Returns ``(doc, refused)``: the file's dict (``schema``, ``name`` and
     ``note`` empty, for the caller to fill) and, in words, every id it left
@@ -1305,6 +1306,13 @@ def lift(spec: G.GraphSpec | None, table, values: Mapping[str, Any],
         if n not in by_base.setdefault(base, []):
             by_base[base].append(n)
     for base, ns in by_base.items():
+        if base == CHANNEL:
+            # a channel keeps its letter: a row or subscriber on a channel
+            # outside the patch names its own letter, which a compacted
+            # member's could take (a spawn gives each the host's next free)
+            for n in ns:
+                rn.render[(base, n)] = n
+            continue
         # (a numbered scene never becomes the first — its eye, `eye.<n>.*`, is
         # its own and the first's is the look's)
         first = 2 if base == "hands" or (_kind(base) == "scene" and 1 not in ns) else 1

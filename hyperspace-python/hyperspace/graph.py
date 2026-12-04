@@ -1261,9 +1261,10 @@ def channel_letter(name: Any) -> str | None:
 
 
 def with_channels(spec: GraphSpec, letters: Any) -> GraphSpec:
-    """`spec` holding a channel entry for each of `letters` it does not
-    already have (wired or entered), in letter order."""
-    have = set(spec.channel_letters())
+    """`spec` holding a channel entry for each of `letters` it has no entry
+    for (wired, keyed or not at all), in letter order; `spec` itself when it
+    has them all."""
+    have = {c.letter for c in spec.channels}
     more = tuple(("channel", ChannelAt(c)) for c in sorted(set(letters) - have))
     return replace(spec, others=spec.others + more) if more else spec
 
