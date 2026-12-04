@@ -332,3 +332,59 @@ def test_two_scenes_pose_a_shared_shape_once_and_draw_it_through_each_eye(ctx):
     finally:
         for f in fbos:
             f.release()
+
+
+def _two_faces(ctx, near_first: bool):
+    """A tilted fading face (weight 0.5) in front of a face-on solid one,
+    both over the middle of a 64² target, drawn opaque (`_solid_faces`) in
+    the order given: the middle pixel's grey."""
+    from hyperspace.geometry import eye_matrix
+    from hyperspace.render import Renderer, _eye_point
+
+    W = 64
+    tex, dep = ctx.texture((W, W), 4), ctx.depth_texture((W, W))
+    fbo = ctx.framebuffer(color_attachments=[tex], depth_attachment=dep)
+    r = Renderer(ctx)
+    p = r._face_prog
+    vp = eye_matrix(W, W)
+    s = ViewState(faces=True, faces_opacity=1.0)
+    r._camera_uniforms(p, (np.asarray(vp, "f4").T.tobytes(), np.eye(4, dtype="f4").tobytes()),
+                       -1.0)
+    r._face_uniforms(p, s, 0.0)
+    p["u_mode"].value = 0
+    p["u_bmp_on"].value = 0
+    p["u_pic_on"].value = 0
+    p["u_solid"].value = (1.0, 1.0)
+    p["u_eye"].value = _eye_point(vp)
+
+    def quad(z0, tilt, weight):
+        c = [(-3, -3), (3, -3), (3, 3), (-3, -3), (3, 3), (-3, 3)]
+        return [(x, y, z0 + tilt * y, 1.0, 0.5, 0.5, 0.05, 0.0, weight) for x, y in c]
+
+    near, far = quad(0.5, 0.8, 0.5), quad(-0.5, 0.0, 1.0)
+    verts = np.array(near + far if near_first else far + near, dtype="f4")
+    r._fbuf.orphan(verts.nbytes)
+    r._fbuf.write(verts.tobytes())
+    r._rows_into_ibuf(np.array([[0.0, 0.0, 1.0, 1.0]], dtype="f4"))
+    fbo.use()
+    ctx.viewport = (0, 0, W, W)
+    ctx.clear(0.0, 0.0, 0.0, 1.0)
+    fbo.depth_mask = False
+    ctx.enable(moderngl.DEPTH_TEST | moderngl.BLEND)
+    blend = (moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA)
+    try:
+        r._solid_faces(fbo, True, p, blend,
+                       lambda: r._fvao.render(moderngl.TRIANGLES, vertices=12, instances=1))
+        img = np.frombuffer(fbo.read(components=4), np.uint8).reshape(W, W, 4)
+        return int(img[W // 2, W // 2, 0])
+    finally:
+        ctx.disable(moderngl.DEPTH_TEST)
+        for res in (fbo, tex, dep):
+            res.release()
+
+
+def test_an_opaque_fading_face_shows_over_a_solid_one_behind_it_in_either_order(ctx):
+    solid = 255 / 2.8                    # the solid face: flat, face-on, unfaded
+    near_first, far_first = _two_faces(ctx, True), _two_faces(ctx, False)
+    assert near_first == pytest.approx(far_first, abs=1)
+    assert near_first < solid - 3

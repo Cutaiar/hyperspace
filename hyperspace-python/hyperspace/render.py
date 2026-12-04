@@ -517,6 +517,7 @@ uniform sampler2D u_pic;     // the faces' effects' picture (Renderer._face_pict
 uniform int u_pic_on;        // 0 none: pattern and bitmap; 1 the picture per face; 2 in screen space
 uniform vec2 u_pic_fb;       // the scene pass's framebuffer size, px
 uniform float u_depth_alpha; // < 0 the colour pass; else the depth pass's threshold
+uniform int u_fading;        // 1: only the fragments that cover less than SOLID_ALPHA
 uniform vec2 u_solid;        // the faces' opacity (view.faces_opacity), the brightness
 uniform vec3 u_eye;          // the eye's point in the world (_eye_point)
 """
@@ -591,7 +592,8 @@ void main() {
         lit *= mix(""" + f"{FACING_FLOOR:.4f}" + """, 1.0, c);
     }
     rgb *= mix(1.0, lit, k);
-    if (a <= 0.0 || (u_depth_alpha >= 0.0 && a <= u_depth_alpha)) discard;
+    if (a <= 0.0 || (u_depth_alpha >= 0.0 && a <= u_depth_alpha)
+        || (u_fading != 0 && a > """ + f"{SOLID_ALPHA:.4f}" + """)) discard;
     f_color = vec4(rgb, a);
 }
 """
@@ -4387,7 +4389,7 @@ class Renderer:
                             go = cd.draw(name, "faces", "faces", fp, inst)
                         else:
                             go()
-                    solid = self._solid_faces(fbo, on, fp, blend, faces)
+                    solid = self._solid_faces(fbo, on, fp, blend, faces, fade_blend=add)
                     fractal_gl.blend(self.ctx, add)
                     if go is not None:
                         if not solid:
@@ -4435,21 +4437,26 @@ class Renderer:
             fractal_gl.blend(self.ctx, blend)
 
     def _solid_faces(self, fbo: moderngl.Framebuffer, on: bool, prog: moderngl.Program,
-                     blend: tuple, draw: Callable[[], None]) -> bool:
+                     blend: tuple, draw: Callable[[], None],
+                     fade_blend: tuple | None = None) -> bool:
         """The faces' draw, `draw()`; when `on` (`view.faces_opacity` at 1,
-        a depth buffer bound), opaque: first their depth alone, written only
-        where a fragment covers fully (over `SOLID_ALPHA`), then their colour
-        over the pass's `blend`, depth-tested (≤) against it and writing
-        none. A fully covering face hides what is behind it, the lines and
-        points drawn after included, whatever order the faces come in; a
-        fading one (a layer's weight, a fractal's fog) hides nothing. Their
-        depth is pushed back a little (polygon offset) so their own edges,
-        at the same depth, stay in front. Returns `on`."""
+        a depth buffer bound), opaque, in three passes: their depth alone,
+        written only where a fragment covers fully (over `SOLID_ALPHA`);
+        those fragments' colour over the pass's `blend`, depth-tested (≤)
+        against it; then the fading fragments' colour (`fade_blend`, else
+        `blend`), depth-tested, over the solid ones. Neither colour pass
+        writes depth. A fully covering face hides what is behind it, the
+        lines and points drawn after included, whatever order the faces
+        come in; a fading one (a layer's weight, a fractal's fog) hides
+        nothing and shows over a solid one behind it. Their depth is pushed
+        back a little (polygon offset) so their own edges, at the same
+        depth, stay in front. Returns `on`."""
         if not on:
             draw()
             return False
         ctx = cast(Any, self.ctx)
         depth_alpha = cast(moderngl.Uniform, prog["u_depth_alpha"])
+        fading = cast(moderngl.Uniform, prog["u_fading"])
         ctx.polygon_offset = (1.0, 1.0)
         try:
             fbo.depth_mask = True
@@ -4457,16 +4464,20 @@ class Renderer:
             ctx.blend_func = moderngl.ZERO, moderngl.ONE
             depth_alpha.value = SOLID_ALPHA
             draw()
-            depth_alpha.value = -1.0
             fbo.depth_mask = False
             fbo.use()
             ctx.blend_func = blend
             ctx.depth_func = "<="
+            draw()                          # the solid fragments: still over SOLID_ALPHA
+            depth_alpha.value = -1.0
+            fading.value = 1
+            ctx.blend_func = fade_blend or blend
             draw()
         finally:
             ctx.polygon_offset = (0.0, 0.0)
             ctx.depth_func = "<"
             depth_alpha.value = -1.0
+            fading.value = 0
             ctx.blend_func = blend
             fbo.depth_mask = False
             fbo.use()
