@@ -649,12 +649,12 @@ def _room(panel) -> tuple[float, float, float, float]:
 # What a few targets do, where their label alone does not say it on the
 # desk: MASTER select and PAN only
 # matter in overlay mode, which config.toml's [output] overlay must allow;
-# STOP ALL reloads the current analyzer preset; QUANT walks the bank, not the
+# STOP ALL reloads the current analyzer patch; QUANT walks the bank, not the
 # preset list
 DESK_WORDS = {
     "output.overlay": "Overlay (if config allows)",
     "output.passthrough": "Click-through (overlay)",
-    "band.reload": "Reload analyzer preset",
+    "band.reload": "Reload analyzer patch",
     "preset.next": "Next bank patch",
     FINE_PARAM: "Fine (hold)",
 }

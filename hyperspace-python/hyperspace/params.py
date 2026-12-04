@@ -2851,18 +2851,18 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
         r.trigger("band.remove", "Remove analyzer band", control.remove_band, group=g,
                   modulatable=False, tip="Drops the open band. The last one stays.")
         r.trigger("band.reset", "Reset analyzer band", control.reset_band, group=g,
-                  tip="Puts this band's whole strip back to the current analyzer preset's, "
+                  tip="Puts this band's whole strip back to the current analyzer patch's, "
                       "or to the default strip when none is loaded.")
         # the band presets by their place in the library's list: what a desk's
         # buttons open (the APC40's clip grid); a load may rebuild this block
-        r.enum("band.preset", "Analyzer preset", lambda: control.preset,
+        r.enum("band.preset", "Analyzer patch", lambda: control.preset,
                control.open_preset, control.preset_names, group=g, persist=False,
                modulatable=False,
-               tip="Opens the analyzer preset at this place in the band presets' list, "
+               tip="Opens the analyzer patch at this place in the analyzer's list, "
                    "layout included.")
-        r.trigger("band.reload", "Reload analyzer preset", control.reload_preset, group=g,
+        r.trigger("band.reload", "Reload analyzer patch", control.reload_preset, group=g,
                   modulatable=False,
-                  tip="Loads the current analyzer preset again, whole. Undo puts back "
+                  tip="Loads the current analyzer patch again, whole. Undo puts back "
                       "what it replaced.")
         for i, name in enumerate(chain().band_names):
             # the band's own name, then the knob's: the name is lower case now,
