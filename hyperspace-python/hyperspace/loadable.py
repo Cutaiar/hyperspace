@@ -447,7 +447,16 @@ class GraphSection:
 
         An extra hands node's look is the loadable patch's values;
         its mirror is the room's one, `ghost.mirror`. Dropping a node
-        takes only this deck's params."""
+        takes only this deck's params.
+
+        Every media channel the graph has gets an entry of its own
+        (`graph.with_channels`): one a wire or a key alone declared stays
+        when a later edit takes that wire or key away, so only a Delete
+        removes a channel and its bin."""
+        if spec is not None:
+            entered = with_channels(spec, spec.channel_letters())
+            if entered is not spec:
+                spec, doc, free = entered, entered.to_json(), None
         wiring = spec.wiring() if spec is not None else EMPTY
         reg = self.reg
         want = {ghost_prefix(h.n): h.n for h in wiring.extra}
@@ -1075,9 +1084,10 @@ class LoadedPatch:
         notes += media_notes
         # a channel whose bin holds anything is the patch's, wired or not
         filled = [c for c, b in bins.items() if any(sid is not None for sid in b)]
-        if spec is not None and set(filled) - set(spec.channel_letters()):
-            spec = with_channels(spec, filled)
-            section = spec.to_json()
+        if spec is not None:
+            entered = with_channels(spec, filled)
+            if entered is not spec:
+                spec, section = entered, entered.to_json()
         routes: list[Binding] = []
         for row in doc.get("routes") or []:
             b = Binding.from_json(row)
@@ -1152,6 +1162,8 @@ class LoadedPatch:
         # 1½. the graph lands first: its instances' params
         #     exist before their values do; the ids read for it are sorted now
         held_graph, held_values = gs.mark(), reg.snapshot(part="patch")
+        # (the bins, which a landing that drops a channel takes with it)
+        held_bins = self.media.to_json() if self.media is not None else None
         # (membership and every bank voice's values, before anything moves)
         held_mods = table.modifiers_doc(reg)
         held_banks = {s: b.doc() for s, b in self.banks().items()}
@@ -1232,6 +1244,8 @@ class LoadedPatch:
                     bank.set(ids)
             if gs.mark() != held_graph:          # the graph as it was
                 gs.put(held_graph)
+            if held_bins is not None and self.media is not None:   # …and its bins
+                self.media.from_json(held_bins)
             # then every value as it was — the graph instances', and a bank
             # voice's that the load removed and the line above re-added
             # fresh (`held_values` was taken before `bank.set`): a refused

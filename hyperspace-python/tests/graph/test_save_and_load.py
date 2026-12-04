@@ -193,7 +193,9 @@ def test_a_full_wired_frame_loads_saves_and_reloads_equal(
         tmp_path, slug, nodes, values, spec_fields):
     if slug == "full":
         first = json.dumps(FULL_FRAME)
-        want_graph = G.read_graph(wired(*FULL_WIRES, nodes=FULL_NODES)).to_json()
+        read = G.read_graph(wired(*FULL_WIRES, nodes=FULL_NODES))
+        # (a save enters every channel the patch has, wired or not)
+        want_graph = G.with_channels(read, read.channel_letters()).to_json()
     else:
         first = (FIXTURES / f"{slug}.json").read_text()
         want_graph = None

@@ -130,3 +130,50 @@ def test_the_switch_spawn_is_over_the_patchs_channels(tmp_path):
     assert ins == [("switch.in1", "channel.a"), ("switch.in2", "channel.c")]
     assert rig.reg["switch.select"].value == 2
     assert list(rig.reg.media.channels) == ["a", "c"]
+
+
+def test_a_channel_a_wire_alone_declared_outlives_an_edit_that_takes_the_wire(tmp_path):
+    rig, e, _ = free_rig(tmp_path, ("channel.a", "output.all.image"))
+    assert {"kind": "channel", "channel": "a"} in rig.loaded_patch.document("x")["graph"]["nodes"]
+    rig.reg.media.assign("a", 0, "shared:a.png")
+    assert e.starter("cut-out") is None             # All outputs' picture replaced
+    assert list(rig.reg.media.channels) == ["a", "b"]
+    assert rig.reg.media.channels["a"].bin[0] == "shared:a.png"
+
+
+def test_a_channel_a_key_alone_declared_outlives_black_is_clear_going_off(tmp_path):
+    rig, e, _ = free_rig(tmp_path, ("scene", "output.all.image"))
+    gs = rig.loaded_patch.graph
+    keyed = G.read_graph({"frame": "wired", "keys": ["channel.c"],
+                          "wires": [{"from": "scene", "to": "output.all.image"}]})
+    gs.land(keyed, keyed.to_json())
+    rig.reg.media.assign("c", 0, "shared:c.png")
+    assert e.add_node("channel") is None and e.added == "channel.a"   # c is taken
+    assert e.set_key("channel.c", False) is None
+    assert "c" in rig.reg.media.channels and rig.reg.media.channels["c"].bin[0] == "shared:c.png"
+
+
+def test_a_refused_load_puts_the_outgoing_patchs_bins_back(tmp_path):
+    rig = boot(tmp_path)
+    put(rig.home, "HAS", graph={"frame": "wired", "nodes": [_channel("a")]},
+        media={"channels": {"a": ["shared:a.png"]}})
+    assert rig.loaded_patch.load("HAS") == []
+    rig.reg["media.a.slot"].set(0)
+    bad = {"schema": loadable.SAVE_SCHEMA, "name": "BAD", "values": {"view.bright": "bad"},
+           "routes": [], "desk": [], "macros": {}, "graph": {"frame": "wired"}}
+    try:
+        rig.loaded_patch.load_doc(bad)
+    except ValueError:
+        pass
+    assert list(rig.reg.media.channels) == ["a"]
+    assert rig.reg.media.channels["a"].bin[0] == "shared:a.png"
+
+
+def test_a_new_patchs_channel_is_at_a_new_channels_values(tmp_path):
+    from hyperspace import headless
+
+    app = headless.make_app(tmp_path)
+    app.loaded_patch.new()
+    app.reg["media.a.rate"].set(-2.0)
+    app.loaded_patch.new()
+    assert app.reg["media.a.rate"].value == 1.0
