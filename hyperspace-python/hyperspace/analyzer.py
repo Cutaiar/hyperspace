@@ -277,7 +277,8 @@ class Scratch(Sequence):
             return [dict(b) for b in self] == [dict(b) for b in other]
         return NotImplemented
 
-    __hash__ = None
+    def __hash__(self) -> int:
+        raise TypeError("a band's scratch is mutable: unhashable")
 
     def __repr__(self) -> str:
         return repr([dict(b) for b in self])

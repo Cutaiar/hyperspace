@@ -190,6 +190,20 @@ VECTOR = {
 class Pool:
     """Per-band state of a set of analyzers, stepped as one band axis."""
 
+    # the pooled per-band state (`STATE`) and scratch, set by `_seat`
+    env: np.ndarray
+    fast: np.ndarray
+    slow: np.ndarray
+    fpk: np.ndarray
+    peak: np.ndarray
+    val: np.ndarray
+    avg: np.ndarray
+    dvr: np.ndarray
+    norm: np.ndarray
+    inp: np.ndarray
+    out: np.ndarray
+    sc: np.ndarray
+
     def __init__(self):
         self.members: tuple = ()
         self._key: tuple | None = None
