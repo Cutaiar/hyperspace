@@ -1989,6 +1989,78 @@ def _cloud_state(r: Registry) -> dict[str, CloudState]:
     return state
 
 
+# ---- the media channels ----
+# `media.<c>.*`, one set a channel the patch has: the bin entry on it, how it
+# fits a frame, its transport and its sound — all performance, all
+# routable; the bins themselves are the loadable patch's `media` section
+_MEDIA_ID = re.compile(rf"media\.[{media_channels.CHANNELS}]\.[a-z]+")
+
+
+def is_media_id(pid: str) -> bool:
+    """Is `pid` a media channel's param (`media.b.rate`) — one that exists
+    only while the loadable patch has that channel?"""
+    return bool(_MEDIA_ID.fullmatch(pid))
+
+
+def _declare_channel(r: Registry, c: str, ch) -> None:
+    g = "media"
+    fmt_rate = lambda v: "hold" if v == 0 else f"×{v:.2f}"
+    r.continuous(f"media.{c}.slot", f"{c.upper()} slot", *_attr(ch, "slot"),
+                 lo=0, hi=media_channels.BIN - 1, integer=True,
+                 fmt=lambda v: f"slot {int(v) + 1}", group=g,
+                 tip="Which of the channel's sixteen bin entries is on it; an empty "
+                     "entry, or a source not on this Mac, is black.")
+    r.enum(f"media.{c}.fit", f"{c.upper()} fit", *_attr(ch, "fit"),
+           list(media_channels.FITS), group=g,
+           tip="How the picture fills a frame of another shape: cover crops, "
+               "contain letterboxes, stretch distorts.")
+    r.continuous(f"media.{c}.rate", f"{c.upper()} rate", *_attr(ch, "rate"),
+                 lo=-4.0, hi=4.0, fmt=fmt_rate, group=g,
+                 tip="× the clip's own speed; negative plays backwards, 0 holds. "
+                     "On a live feed, 0 freezes the frame.")
+    r.continuous(f"media.{c}.pos", f"{c.upper()} position", *_attr(ch, "pos"),
+                 lo=0.0, hi=1.0, fmt=lambda v: f"pos {v:.3f}", group=g,
+                 tip="The scrub: while it moves the playhead is put there; when it "
+                     "rests the clip plays on at the rate from where it was left.")
+    r.continuous(f"media.{c}.jog", f"{c.upper()} jog", *_attr(ch, "jog"),
+                 lo=-1.0, hi=1.0, fmt=lambda v: f"jog {v:+.2f}", group=g,
+                 tip="A push of playhead speed that coasts back to the rate, like a "
+                     "platter spun and let go — learn a relative encoder (the cue "
+                     "knob) to it.")
+    r.enum(f"media.{c}.loop", f"{c.upper()} loop", *_attr(ch, "loop"), list(MEDIA_LOOPS),
+           group=g, tip="At the clip's end: loop, play back (pingpong), or hold the "
+                        "last frame (once).")
+    r.toggle(f"media.{c}.audio", f"{c.upper()} audio", *_attr(ch, "play_audio"), group=g,
+             tip="Play the video's own sound, read at the playhead. Forward "
+                 "play only, with an occasional click; other rates stutter.")
+    r.continuous(f"media.{c}.gain", f"{c.upper()} gain", *_attr(ch, "gain"),
+                 taper=tapers.T_MEDIA_GAIN, fmt=tapers.fmt_level, group=g,
+                 tip="The channel's sound level, off to +6 dB; unity at the notch.")
+
+
+def declare_channels(r: Registry, letters: Iterable[str]) -> list[str]:
+    """The media channels the patch has, by letter: the deck's `Channels`
+    made to hold exactly those (`Channels.hold`: a dropped one's source to
+    the closer), each new one's `media.<c>.*` declared, each dropped one's
+    removed. Returns the ids that appeared or went."""
+    media = getattr(r, "media", None)
+    if media is None:
+        return []
+    media.hold(letters)
+    changed: list[str] = []
+    for p in [p for p in r if is_media_id(p.id)
+              and p.id.split(".")[1] not in media.channels]:
+        r.remove(p.id)
+        changed.append(p.id)
+    for c, ch in media.channels.items():
+        if f"media.{c}.slot" in r:
+            continue
+        before = {p.id for p in r}
+        _declare_channel(r, c, ch)
+        changed += [p.id for p in r if p.id not in before]
+    return changed
+
+
 # ---- a backdrop past the first's alpha ----
 # the first's is `backdrop.alpha` (`ViewState.backdrop_alpha`, declared with the
 # view); `backdrop.<n>.alpha` (n ≥ 2) is declared from the loadable patch's graph
@@ -3190,43 +3262,10 @@ def build_patch(view, bank=None, fx=None, ghost=None, media=None, *,
                      *_item(lambda: view.pattern_mod, k), lo=0.0, hi=2.6,
                      fmt=lambda v: f"{v:.2f}", group="pattern", tip=patterns.tip(k))
 
-    # ---- the media channels (media/channels.py): the bin entry
-    # on each, how it fits a frame, and its transport — all performance,
-    # all routable; the bins themselves are the loadable patch's `media` section ----
-    g = "media"
-    fmt_rate = lambda v: "hold" if v == 0 else f"×{v:.2f}"
+    # ---- the media channels (media/channels.py): one set of params a
+    # channel the patch has (`declare_channels`) ----
     for c, ch in media.channels.items():
-        r.continuous(f"media.{c}.slot", f"{c.upper()} slot", *_attr(ch, "slot"),
-                     lo=0, hi=media_channels.BIN - 1, integer=True,
-                     fmt=lambda v: f"slot {int(v) + 1}", group=g,
-                     tip="Which of the channel's sixteen bin entries is on it; an empty "
-                         "entry, or a source not on this Mac, is black.")
-        r.enum(f"media.{c}.fit", f"{c.upper()} fit", *_attr(ch, "fit"),
-               list(media_channels.FITS), group=g,
-               tip="How the picture fills a frame of another shape: cover crops, "
-                   "contain letterboxes, stretch distorts.")
-        r.continuous(f"media.{c}.rate", f"{c.upper()} rate", *_attr(ch, "rate"),
-                     lo=-4.0, hi=4.0, fmt=fmt_rate, group=g,
-                     tip="× the clip's own speed; negative plays backwards, 0 holds. "
-                         "On a live feed, 0 freezes the frame.")
-        r.continuous(f"media.{c}.pos", f"{c.upper()} position", *_attr(ch, "pos"),
-                     lo=0.0, hi=1.0, fmt=lambda v: f"pos {v:.3f}", group=g,
-                     tip="The scrub: while it moves the playhead is put there; when it "
-                         "rests the clip plays on at the rate from where it was left.")
-        r.continuous(f"media.{c}.jog", f"{c.upper()} jog", *_attr(ch, "jog"),
-                     lo=-1.0, hi=1.0, fmt=lambda v: f"jog {v:+.2f}", group=g,
-                     tip="A push of playhead speed that coasts back to the rate, like a "
-                         "platter spun and let go — learn a relative encoder (the cue "
-                         "knob) to it.")
-        r.enum(f"media.{c}.loop", f"{c.upper()} loop", *_attr(ch, "loop"), list(MEDIA_LOOPS),
-               group=g, tip="At the clip's end: loop, play back (pingpong), or hold the "
-                            "last frame (once).")
-        r.toggle(f"media.{c}.audio", f"{c.upper()} audio", *_attr(ch, "play_audio"), group=g,
-                 tip="Play the video's own sound, read at the playhead. Forward "
-                     "play only, with an occasional click; other rates stutter.")
-        r.continuous(f"media.{c}.gain", f"{c.upper()} gain", *_attr(ch, "gain"),
-                     taper=tapers.T_MEDIA_GAIN, fmt=tapers.fmt_level, group=g,
-                     tip="The channel's sound level, off to +6 dB; unity at the notch.")
+        _declare_channel(r, c, ch)
 
     # ---- the backdrop: a picture under the scene ----
     # (which is the graph's wire into `backdrop.image`: `backdrop.channel` and

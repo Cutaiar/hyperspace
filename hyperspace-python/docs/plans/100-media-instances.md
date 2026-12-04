@@ -20,8 +20,9 @@ So: a channel is a node the patch owns, made and deleted like any other.
 Its selection view is its whole editor. The MEDIA page and GRAPH's
 "open on media" chip go away.
 
-Six decisions are open (§12), each with a recommendation. Nothing is built
-until the owner has answered them.
+The owner answered §12's decisions on 2026-12-04: letters kept, Delete
+deletes and says, channels groupable with their bin, the MEDIA page retired
+whole.
 
 ## 1. What exists today
 
@@ -318,16 +319,16 @@ ruff and the prose audit, with ARCHITECTURE, DECISIONS and DEBT kept true.
 A and B could merge as one if the owner prefers fewer, larger PRs. C does
 not depend on B.
 
-## 12. Decisions for the owner
+## 12. Decisions (answered 2026-12-04)
 
-| # | question | recommendation |
-|---|---|---|
-| Q1 | **Ids:** keep letters (`channel.a`, then the lowest free letter; at most 26), or number them (`channel`, `channel.2`, …), which renames every saved media id and Learned binding? | **Letters.** Nothing on disk or in `bindings.json` moves, and performers already say "channel B". |
-| Q2 | **A new patch:** one channel `a`, unwired and empty, drawn on the canvas? | **Yes**, as asked. |
-| Q3 | **An old file that uses no channel**: migrate it with no channel, or with `a`? | **None.** A loaded show has what it uses, and one spawn away is the picker. |
-| Q4 | **Delete on a channel feeding things**: delete it, cut its wires, and say what lost its picture (one undo step); or refuse while wired? | **Delete and say.** It matches Delete on any other source. |
-| Q5 | **Channels in groups and saved patches**: allowed, with the bin saved in the patch (so starters and patches can bring their own channel)? | **Yes.** Without it, a channel is still a special node. |
-| Q6 | **The MEDIA page**: retire it whole (missing-media line on GRAPH's head, NDI send on the output node, the library as each channel's source picker)? Or keep a library page for browsing and filing media without a channel? | **Retire it whole.** Every library action is about putting a source in a cell. Copy to shared stays in the picker. |
+| # | question | recommendation | owner |
+|---|---|---|---|
+| Q1 | **Ids:** keep letters (`channel.a`, then the lowest free letter; at most 26), or number them (`channel`, `channel.2`, …), which renames every saved media id and Learned binding? | **Letters.** Nothing on disk or in `bindings.json` moves, and performers already say "channel B". | letters |
+| Q2 | **A new patch:** one channel `a`, unwired and empty, drawn on the canvas? | **Yes**, as asked. | yes (the ask) |
+| Q3 | **An old file that uses no channel**: migrate it with no channel, or with `a`? | **None.** A loaded show has what it uses, and one spawn away is the picker. | not asked; recommendation applied |
+| Q4 | **Delete on a channel feeding things**: delete it, cut its wires, and say what lost its picture (one undo step); or refuse while wired? | **Delete and say.** It matches Delete on any other source. | delete and say |
+| Q5 | **Channels in groups and saved patches**: allowed, with the bin saved in the patch (so starters and patches can bring their own channel)? | **Yes.** Without it, a channel is still a special node. | yes, with its bin |
+| Q6 | **The MEDIA page**: retire it whole (missing-media line on GRAPH's head, NDI send on the output node, the library as each channel's source picker)? Or keep a library page for browsing and filing media without a channel? | **Retire it whole.** Every library action is about putting a source in a cell. Copy to shared stays in the picker. | retire it whole |
 
 ## 13. Risks
 
