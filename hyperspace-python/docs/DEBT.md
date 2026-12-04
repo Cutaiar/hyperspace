@@ -27,6 +27,20 @@ fix deletes the entry and its pointers.
 - **The proper fix:** the device list taking an update of an entry it holds (`DeviceList` has `adopt` only, and roles never rewritten), and the landing asking, as the conflict sheet does for rows, environment or group, per device.
 - **Cost while it stays:** a group re-spawned to put an analyzer back on its saved channel changes nothing; the entry is edited by hand in the device list.
 
+### analyzer-devices-on-graph-groups
+
+- **Where:** `hyperspace/graphview.py:attach_groups`, `hyperspace/patches.py:groupable`
+- **What it does now:** a group's device members are listed in its entry (`devices`) but GRAPH does not draw them in the group's frame: an analyzer device is a device node of its own, drawn once it is wired or brought on, and an interface (`audio-in`, no ports) is not drawn at all. A group of devices alone draws nothing on the canvas.
+- **The proper fix:** `attach_groups` taking a group's device roles as members (`device:<role>`), folded by default as one node named for the group ("Scarlett 18i20"), unfolded one analyzer node per device with a port per band; the boundary classifying cables from a member device's lanes as the group's outlets; the interface drawn as the group's head.
+- **Cost while it stays:** eighteen analyzers wired at once are eighteen loose nodes; the group that brought them can't be folded over them, and its frame doesn't show which devices are its.
+
+### analyzer-rename
+
+- **Where:** `hyperspace/devicelist.py:DeviceList` (no update), `hyperspace/ui_analyzers.py:body`
+- **What it does now:** an analyzer device's name on screen is its entry's `name`, set when the entry is written (by hand, or by a group). The panel can't rename one: the shared device list takes adopts and never rewrites an entry it holds.
+- **The proper fix:** an update of an entry's own fields (`name`, `taps`, `source`) on `DeviceList`, merged with the other Mac's copy as an adopt is, and a rename field in the analyzer's pane.
+- **Cost while it stays:** naming `scar-1` "kick" means editing `devices.json` (or the group that brings it) by hand.
+
 ### analyzer-bands-by-position
 
 - **Where:** `hyperspace/analyzer.py:Analyzer.add_band`, `remove_band`, `move_band`; every `lane:<i>`, `lane@<id>:<i>` and `band.<id>.<i>.*`

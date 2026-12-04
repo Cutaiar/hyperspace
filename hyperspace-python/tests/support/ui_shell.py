@@ -43,10 +43,12 @@ NARROW_CONTROL = (960, 900)
 
 
 @contextmanager
-def build_rig(tmp_path, renderer=None):
+def build_rig(tmp_path, renderer=None, audio=None):
     """The panel with everything app.py gives it, on a headless imgui
     context. With a `renderer` the registry's `fx.*` are its
-    own states and the panel draws over it, as in the app."""
+    own states and the panel draws over it, as in the app. With an `audio`
+    engine (audio.AudioEngine) the panel's audio is it, its analyzer devices'
+    params declared; else a stand-in with the main analyzer alone."""
     ctx = imgui.create_context()
     pctx = implot.create_context()      # the band editor plots (ui_bands.py)
     io = imgui.get_io()
@@ -55,9 +57,10 @@ def build_rig(tmp_path, renderer=None):
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures
     apply_style()
     load_fonts()
-    chain = Analyzer(Analyser())
+    chain = Analyzer(Analyser()) if audio is None else audio.chain
     control = Control(chain)
-    audio = SimpleNamespace(chain=chain, on=False, mode="", error="", label="", sr=48000.0)
+    if audio is None:
+        audio = SimpleNamespace(chain=chain, on=False, mode="", error="", label="", sr=48000.0)
     view = ViewState()
     lib = Library(tmp_path, period=0.0)
     live = {} if renderer is None else {"fx": renderer.fx.state}

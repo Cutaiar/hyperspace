@@ -432,6 +432,7 @@ libraries gets `@pytest.mark.live` as well.
 | L203 | What eighteen analyzers cost on the Mac | 1 | laptop | — |
 | L204 | Two analyzers on two inputs drive two things | 1 | laptop, Scarlett 18i20 | — |
 | L205 | Spawn the Scarlett's group: the interface and its eighteen analyzers | 1 | laptop, Scarlett 18i20 | — |
+| L206 | An analyzer device's pane, picker and SYSTEM line | 1 | laptop, Scarlett 18i20 | — |
 | A1 | Knobs follow the app when it changes a value | 2a | APC40 | 31 |
 | A2 | The desk wakes up; knobs, rings, faders | 2a | APC40 | 10 |
 | A3 | SHIFT latches and lights | 2a | APC40 | 34 |
@@ -5254,6 +5255,28 @@ listed twice, the meters undisturbed. (4) the devices stay on SYSTEM.
 second spawn; devices gone with the group.
 
 **Changes:** the device list (both Macs see the new entries).
+
+#### L206. An analyzer device's pane, picker and SYSTEM line
+
+**Needs:** laptop, the Scarlett and two analyzers listed as in L204.
+
+**Do:**
+1. GRAPH ▸ external ▸ bring on `kick`; click it.
+2. Play into input 1; move its drive; pick its third band, move its attack.
+3. Press **+**, then **−** on the new band.
+4. On any param, right-click ▸ **Route a lane here…** and open the source list.
+5. SYSTEM.
+
+**Right if:** (1) the pane says "listens to scarlett:1" over six meters.
+(2) the meters follow the kick; the knobs act and ⌘Z takes them back.
+(3) a seventh band appears and goes; routes on the first six never move.
+(4) after the main analyzer's lanes come "kick sub" … "kick air", then
+"vox …". (5) `scar-1` and `scar-5` stand indented under `scarlett`.
+
+**Wrong if:** the pane's meters move with the main analyzer; a route jumps
+band after +; the analyzers listed by id where they have a name.
+
+**Changes:** nothing (the knobs are the show's, as the main analyzer's).
 
 ## (a) The APC40
 

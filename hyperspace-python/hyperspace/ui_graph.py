@@ -261,6 +261,7 @@ from . import (
     patches,
     pinch,
     ui,
+    ui_analyzers,
     ui_browse,
     ui_fields,
     ui_fx,
@@ -5730,6 +5731,9 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
         return                                  # — the picture says what the port lines would
     if ui_kinect.is_kinect_node(n):             # the Kinect's controls and telemetry
         ui_kinect.body(panel, n.ref)
+        return
+    if ui_analyzers.is_analyzer_node(n):        # an analyzer device: meters, knobs, its strip
+        ui_analyzers.body(panel, n.ref)
         return
     if n.kind == "channel":                     # a channel: picture, bin, source, transport
         ui_media.body(panel, rgraph.channel_letter(n.id.partition(":")[2]) or "a")

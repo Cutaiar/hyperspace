@@ -856,16 +856,37 @@ def beside(w: float) -> bool:
     return False
 
 
+ANALYZER_INDENT = "    ↳ "     # an analyzer's line under the source it listens to
+
+
 def device_lines(registry) -> list[str]:
     """The SYSTEM page's device lines, one per listed device, in the
     list's order: ``role  ·  kind  ·  status  ·  n sources  ·  last``
-    (the last part only when the device has one)."""
+    (the last part only when the device has one) — but an analyzer's line
+    stands under the device it listens to (`AnalyzerDevice.source`),
+    indented, in list order; one on the engine's own source (mic, file,
+    mix) or on a source not listed stays where it is, indented the same."""
+    sources = {d.role: str(getattr(d, "source", "")) for d in getattr(registry, "devices", ())
+               if getattr(d, "kind", "") == "analyzer"}
+    rows = registry.lines()
+    listed = {r[0] for r in rows}
+    under: dict[str, list] = {}
+    for r in rows:
+        src = sources.get(r[0])
+        if src is not None and src in listed and src not in sources:
+            under.setdefault(src, []).append(r)
+
+    def said(role, kind, status, n, last, indent="") -> str:
+        line = f"{indent}{role}  ·  {kind}  ·  {status}  ·  {n} source{'' if n == 1 else 's'}"
+        return f"{line}  ·  {last}" if last else line
+
     out = []
-    for role, kind, status, n, last in registry.lines():
-        line = f"{role}  ·  {kind}  ·  {status}  ·  {n} source{'' if n == 1 else 's'}"
-        if last:
-            line += f"  ·  {last}"
-        out.append(line)
+    placed = {r[0] for rs in under.values() for r in rs}
+    for r in rows:
+        if r[0] in placed:
+            continue
+        out.append(said(*r, indent=ANALYZER_INDENT if r[0] in sources else ""))
+        out += [said(*a, indent=ANALYZER_INDENT) for a in under.get(r[0], ())]
     return out
 
 

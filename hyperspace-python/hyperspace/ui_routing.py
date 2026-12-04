@@ -147,6 +147,7 @@ from .motion import Motion
 from .params import Kind, Param, is_shared_meta_id, part_of
 from .routing import (
     OP_WORDS,
+    QUALIFIER,
     SAVE_PARAM,
     SHIFT_PARAM,
     TURN_OP,
@@ -156,6 +157,7 @@ from .routing import (
     Router,
     Sub,
     base_refusal,
+    base_scheme,
     base_sub,
     factory_desk,
     is_meta_row,
@@ -861,7 +863,16 @@ def _sources(panel, router: Router) -> list[tuple[str, str]]:
     # chain's own names, so the combo always offers the lanes
     lanes = labels.get("lane") or panel.audio.chain.band_names
     out = [(f"lane:{i}", f"{i} {name}") for i, name in enumerate(lanes)]
-    for scheme in source_schemes(router):
+    schemes = source_schemes(router)
+    # each analyzer device's lanes next, by the analyzer's name (`analyzer_words`)
+    analyzers = [sc for sc in schemes if base_scheme(sc) == "lane"]
+    for scheme in analyzers:
+        who = analyzer_words(panel, scheme)
+        out += [(f"{scheme}:{i}", f"{who} {name}")
+                for i, name in enumerate(labels.get(scheme) or ())]
+    for scheme in schemes:
+        if scheme in analyzers:
+            continue
         names = labels.get(scheme) or []
         vec = router.feeds.get(scheme)
         used = any(b.head == scheme for b in router.table.bindings)
@@ -874,6 +885,15 @@ def _sources(panel, router: Router) -> list[tuple[str, str]]:
         out += [(router.address(scheme, i), f"{scheme} {names[i] if i < len(names) else i}")
                 for i in range(n) if not (i < len(names) and names[i] == "")]
     return out
+
+
+def analyzer_words(panel, scheme: str) -> str:
+    """An analyzer device's lane scheme (``lane@scar-1``) as a person calls it:
+    the analyzer's name (``kick``), else its id; its id while the engine does
+    not list it."""
+    ident = scheme.partition(QUALIFIER)[2]
+    lst = getattr(getattr(panel, "audio", None), "analyzer", lambda _i: None)(ident)
+    return lst.label if lst is not None else ident
 
 
 def _gates(router: Router) -> list[tuple[str, str]]:
