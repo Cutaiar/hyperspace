@@ -203,7 +203,8 @@ def test_a_source_dropped_on_a_cable_takes_it_over(rig, monkeypatch, tmp_path):
     # the old wire gone, the scene kept, and the line says it feeds nothing now
     gs, probe = drag_rig(rig, monkeypatch, *RUN, layout=PLACES)
     st = ui_graph._state(rig.panel)
-    ui_graph.pick_channel(rig.panel, "a", (250.0, 400.0))       # media > channel a: revealed
+    assert ui_graph.add_render(rig.panel, ui_graph.render_edit(rig.panel), "channel",
+                               None, (250.0, 400.0)) is None      # media > channel: channel.a
     for _ in range(60):                 # (the editor's glide to the selection, run out)
         frame(rig.panel)
     c, mid = cable_mid(rig, "rin:output.all/image")

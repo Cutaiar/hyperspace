@@ -24,8 +24,8 @@ from hyperspace import (
     graphview,
     node_desk,
     nodemode,
-    ui,
     ui_graph,
+    ui_menu,
     undo,
 )
 from hyperspace.bands import CEIL
@@ -352,17 +352,19 @@ def cables(view):
 
 
 def block(panel, nd, monkeypatch, chips, press=None):
-    """`node_mode_block` drawn on a stand-in desk; `press`: the chip label to press."""
+    """A selected node's controllers on a stand-in desk: the menu's rows
+    (`desk_rows`) into `chips`, `press` the start of the row to pick; and the
+    words under the name drawn."""
     monkeypatch.setattr(ui_graph, "_node_desk", lambda _p: nd)
-
-    def chip(label, size=None):
-        chips.append(label.split("##")[0])
-        return press is not None and label.startswith(press)
-    monkeypatch.setattr(ui, "chip", chip)
-    monkeypatch.setattr(ui, "lit_chip", lambda label, lit, color=None, size=None: chip(label))
+    m = ui_menu.Menu("t")
+    ui_graph.desk_rows(panel, nd, "render:acid", m)
+    chips.extend(m.labels())
+    row = m.starting(press) if press is not None else None
+    if row is not None:
+        m.pick(row.id)
     imgui.new_frame()
     imgui.begin("t")
-    ui_graph.node_mode_block(panel, SimpleNamespace(id="render:acid"))
+    ui_graph._desk_words(panel, nd, SimpleNamespace(id="render:acid"))
     imgui.end()
     imgui.end_frame()
 

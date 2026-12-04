@@ -122,7 +122,7 @@ def _a_selected_meta_nodes_param_takes_the_meta_stack(pane):
         return [k for _g, pids in ui_graph.side_groups(p, n)[:1] for k in pids
                 if undo.watched(r.reg[k]) and part_of(r.reg[k]) == "shared_meta"]
 
-    node = next((n for n in view.nodes if metas(n)), None)
+    node = next((n for n in view.nodes if ui_graph.page_node(n) is None and metas(n)), None)
     assert node is not None, sorted({n.kind for n in view.nodes})
     p.select_graph_node(node.id)
     d.run(d.wait(3))

@@ -42,11 +42,11 @@ def test_the_position_counts_played_frames_and_loops(fake_sd, track):
     a.start_file(path)
     stream = FakeStream.opened[-1]
     out = stream.pull(4410)
-    assert np.allclose(out, a.track[:4410]) and a._ring.avail == 4410
+    assert np.allclose(out, a.track[:4410]) and a._bus.avail == 4410
     assert a.position() == pytest.approx(0.1)
     stream.pull(sr * 2)                       # past the end: the loop folds
     assert a.position() == pytest.approx(0.1)
-    assert a._ring.avail == a._ring.cap, "the ring holds its last two seconds"
+    assert a._bus.avail == a._bus.cap, "the ring holds its last two seconds"
 
 
 def test_pause_feeds_silence_and_freezes_the_position_until_play(fake_sd, track):
@@ -58,9 +58,9 @@ def test_pause_feeds_silence_and_freezes_the_position_until_play(fake_sd, track)
     a.toggle_play()
     assert not a.playing and stream.running and not stream.closed, "pause tears nothing down"
     assert a.position() == pytest.approx(0.1)
-    a._ring.drain()
+    a._bus.drain()
     silence = stream.pull(1000)
-    assert not silence.any() and a._ring.avail == 1000, "silence still reaches the chain — the bands decay"
+    assert not silence.any() and a._bus.avail == 1000, "silence still reaches the chain — the bands decay"
     assert a.position() == pytest.approx(0.1)
     a.toggle_play()
     stream.pull(4410)

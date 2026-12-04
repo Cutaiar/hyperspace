@@ -8,7 +8,7 @@ import pytest
 from imgui_bundle import imgui, implot
 
 from hyperspace import grip as grips
-from hyperspace import hands, lfo, routing, tempo, ui, ui_fx
+from hyperspace import hands, lfo, routing, tempo, ui
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
 from hyperspace.app import CONTROL_SIZE
@@ -43,10 +43,12 @@ NARROW_CONTROL = (960, 900)
 
 
 @contextmanager
-def build_rig(tmp_path, renderer=None):
+def build_rig(tmp_path, renderer=None, audio=None):
     """The panel with everything app.py gives it, on a headless imgui
     context. With a `renderer` the registry's `fx.*` are its
-    own states and the panel draws over it, as in the app."""
+    own states and the panel draws over it, as in the app. With an `audio`
+    engine (audio.AudioEngine) the panel's audio is it, its analyzer devices'
+    params declared; else a stand-in with the main analyzer alone."""
     ctx = imgui.create_context()
     pctx = implot.create_context()      # the band editor plots (ui_bands.py)
     io = imgui.get_io()
@@ -55,9 +57,10 @@ def build_rig(tmp_path, renderer=None):
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures
     apply_style()
     load_fonts()
-    chain = Analyzer(Analyser())
+    chain = Analyzer(Analyser()) if audio is None else audio.chain
     control = Control(chain)
-    audio = SimpleNamespace(chain=chain, on=False, mode="", error="", label="", sr=48000.0)
+    if audio is None:
+        audio = SimpleNamespace(chain=chain, on=False, mode="", error="", label="", sr=48000.0)
     view = ViewState()
     lib = Library(tmp_path, period=0.0)
     live = {} if renderer is None else {"fx": renderer.fx.state}
@@ -70,7 +73,7 @@ def build_rig(tmp_path, renderer=None):
     hands.register(reg, settings)
     grips.register(reg, grips.GripState())  # the HANDS page's grip section
     hands_io = hands.HandsIO(settings, {"out": ""}, source=FakeLeap(), clock=lambda: 0.0)
-    clock, lfos = tempo.Clock(now=lambda: 0.0), lfo.LFOs()   # the LFO page (ui_lfo.py)
+    clock, lfos = tempo.Clock(now=lambda: 0.0), lfo.LFOs()   # the head's tempo, the LFO nodes
     tempo.register(reg, clock)
     lfo.register(reg, lfos, clock)
     output = Output(None, None)
@@ -104,14 +107,15 @@ def build_rig(tmp_path, renderer=None):
     router.table.set_routes(routing.legacy6_routes())   # a house preset's performer rows
     loaded_patch = LoadedPatch(lib, reg, router)  # the bank and the preset strip, as app.py builds them
     # nothing landed is the empty frame (every output black); the
-    # app always lands its startup loadable patch — here today's frame, as one would
+    # app always lands its startup loadable patch — here today's frame and
+    # the one channel a startup patch has, as one would
     from hyperspace import graph as G
     from tools.migration import graphmigrate as M
-    today = G.read_graph(M.wired_of(G.Wiring()))
+    today = G.with_channels(G.read_graph(M.wired_of(G.Wiring())), "a")
     loaded_patch.graph.land(today, today.to_json())
     panel.router = router
     r = SimpleNamespace(panel=panel, lib=lib, reg=reg, view=view, chain=chain, router=router,
-                        slots=slots)
+                        slots=slots, clock=clock, lfos=lfos, loaded_patch=loaded_patch)
     try:
         yield r
     finally:
@@ -216,10 +220,7 @@ def page_frame(panel, page=None):
     imgui.set_next_window_size(imgui.ImVec2(panel_w(size), size[1] - 24))
     imgui.begin("CONTROLS")
     if imgui.begin_child("##page", imgui.ImVec2(0, -imgui.get_frame_height_with_spacing())):
-        if key == "fx":
-            ui_fx.page(panel, 1 / 60)
-        else:
-            getattr(panel, f"_page_{key}")(1 / 60)
+        getattr(panel, f"_page_{key}")(1 / 60)
     imgui.end_child()
     imgui.end()
     imgui.end_frame()

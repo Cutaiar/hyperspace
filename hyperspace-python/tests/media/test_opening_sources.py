@@ -10,7 +10,7 @@ import av
 import numpy as np
 import pytest
 from PIL import Image
-from support.media_channels import FakeOpener, FakeSource, Here
+from support.media_channels import EIGHT, FakeOpener, FakeSource, Here
 
 from hyperspace.media import adapters, ids, source, still, video
 from hyperspace.media.channels import MediaState
@@ -20,7 +20,7 @@ from hyperspace.media.source import MISSING
 
 def state(*files, **kw):
     op = FakeOpener(**kw)
-    return MediaState(Here(*files), opener=op), op
+    return MediaState(Here(*files), opener=op, letters=EIGHT), op
 
 
 class _Resolver:
@@ -113,7 +113,7 @@ def test_a_source_whose_open_raises_is_an_error_not_a_crash():
     class Bad(FakeSource):
         def open(self):
             raise OSError("no")
-    m = MediaState(Here("shared:x.png"), opener=lambda sid, r: Bad(sid, FakeOpener()))
+    m = MediaState(Here("shared:x.png"), opener=lambda sid, r: Bad(sid, FakeOpener()), letters=EIGHT)
     m.assign("a", 0, "shared:x.png")
     m.poll(1 / 60, 0.0)
     assert m.status("a").startswith("error:") and m.frame("a") is None
@@ -136,7 +136,7 @@ def test_a_source_that_raises_while_stepped_or_frozen_is_an_error_and_the_others
         return FakeSource(sid, op)
 
     op = FakeOpener()
-    m = MediaState(Here("shared:bad", "shared:ok.png"), opener=opener)
+    m = MediaState(Here("shared:bad", "shared:ok.png"), opener=opener, letters=EIGHT)
     m.assign("a", 0, "shared:bad")
     m.assign("b", 0, "shared:ok.png")
     m.channels["a"].rate = 0.0 if where == "freeze" else 1.0

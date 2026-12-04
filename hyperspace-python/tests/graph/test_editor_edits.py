@@ -116,9 +116,12 @@ def test_a_drag_that_closes_a_loop_is_refused_pointing_at_a_delay(tmp_path):
     assert any((w.src, w.dst) == ("delay", "acid.aux") for w in spec.wires)
 
 
-def test_switch_over_the_channels_wires_all_eight_in_one_undo_step(tmp_path):
+CHANNELS_BUT_C = [{"kind": "channel", "channel": c} for c in "abdefghi"]
+
+
+def test_switch_over_the_channels_wires_the_patchs_first_eight_in_one_undo_step(tmp_path):
     rig, e, pushed = free_rig(tmp_path / "wire", ("scene", "output.all.image"),
-                              ("channel.c", "pattern.media"))
+                              ("channel.c", "pattern.media"), nodes=CHANNELS_BUT_C)
     items = graphview.picker(e)
     assert ("channels", "pattern.media", "faces media") in items
     assert ("channels", "backdrop.image", "backdrop") in items
@@ -126,6 +129,7 @@ def test_switch_over_the_channels_wires_all_eight_in_one_undo_step(tmp_path):
     got = wires_of(rig)
     for i, c in enumerate("abcdefgh", 1):
         assert (f"channel.{c}", f"switch.in{i}") in got
+    assert not any(src == "channel.i" for src, _ in got)
     assert ("switch", "pattern.media") in got and ("channel.c", "pattern.media") not in got
     assert rig.reg["switch.select"].value == 3 and len(pushed) == 1
     assert e.switch_channels("backdrop.image") is None and e.added == "switch.2"
@@ -136,7 +140,7 @@ def test_switch_over_the_channels_wires_all_eight_in_one_undo_step(tmp_path):
 
     # the switch, its nine wires and its `select` are one undo step
     rig, e, _ = free_rig(tmp_path / "undo", ("scene", "output.all.image"),
-                         ("channel.c", "pattern.media"), undo_rig=True)
+                         ("channel.c", "pattern.media"), nodes=CHANNELS_BUT_C, undo_rig=True)
     assert e.switch_channels("pattern.media") is None
     assert rig.reg["switch.select"].value == 3
     settle(rig)

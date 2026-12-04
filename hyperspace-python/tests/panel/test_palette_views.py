@@ -15,8 +15,7 @@ from support.ui_shell import build_rig
 
 from hyperspace import fx, pinch, ui_palette
 from hyperspace.fx import FxState
-from hyperspace.ui import PAGE_KEYS
-from panel._1 import hold, strip
+from panel._1 import hold, show_strip, strip
 
 C, G = ui_palette.COMPRESS_PID, ui_palette.GRADIENT_PID
 P = "fx.palette."
@@ -176,8 +175,7 @@ def test_each_view_fits_the_pane_at_its_narrowest(tmp_path, monkeypatch, mode, v
         st.set_instances({})
         fx.declare(r.reg, st)
         d = _focus_rig(r, monkeypatch, "min")
-        r.reg["ui.page"].set(PAGE_KEYS.index("fx"))
-        r.panel.fx_selected = "palette"
+        show_strip(monkeypatch, r.panel, "palette")
         r.reg[P + "mode"].set(mode)
         views = ui_palette.GRADIENT_VIEWS if mode else ui_palette.COMPRESS_VIEWS
         r.reg[G if mode else C].set(views.index(v))

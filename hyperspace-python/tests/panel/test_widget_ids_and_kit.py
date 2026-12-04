@@ -32,6 +32,7 @@ from hyperspace import (
     ui_patterns,
     ui_routing,
     ui_seq,
+    ui_tempo,
 )
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
@@ -44,6 +45,7 @@ from hyperspace.patterns import INPUTS, MODES
 from hyperspace.routing import Binding, Bindings, Router
 from hyperspace.ui import PAGE_KEYS, Panel, apply_style, load_fonts
 from hyperspace.view import ViewState
+from panel._1 import show_strip
 from panel._4 import bank, lfo_frame, lfo_rig, no_repeats, record_ids
 
 # ---- no two widgets on a view share an id ----
@@ -198,22 +200,27 @@ def _seq_page(tmp_path, monkeypatch, extras):
             monkeypatch.undo()
 
 
-def _lfo_page(tmp_path, monkeypatch, ids):
-    """4, 7, 16 and a bank with gaps."""
+def _tempo_row(tmp_path, monkeypatch, ids):
+    """The head's clock controls beside an LFO's view (its scope and where line), with 4, 16
+    or a gapped bank: no id built twice."""
     with lfo_rig(tmp_path) as rig:
         bank(rig.lfos, ids)
         rig.lfos.step(1 / 60, 0.5, rig.clock)
         for _ in range(2):
             lfo_frame(rig.panel)
         seen = record_ids(monkeypatch, *LFO_WIDGETS)
-        _draw_page(ui_lfo.page, rig.panel)
+
+        def body(panel, dt):
+            ui_tempo.row(panel)
+            ui_lfo.view(panel, rig.lfos.voice(ids[-1]), rig.clock)
+        _draw_page(body, rig.panel)
         assert seen
         no_repeats(seen)
 
 
-def _lfo_nudge_popups(tmp_path, monkeypatch):
+def _nudge_popups(tmp_path, monkeypatch):
     """A right-click on either nudge chip draws its own menu: no popup id is built twice on the
-    page, whichever param it stands for."""
+    head's clock, whichever param it stands for."""
     with lfo_rig(tmp_path) as rig:
         popups: list[str] = []
         real = imgui.begin_popup_context_item
@@ -222,7 +229,7 @@ def _lfo_nudge_popups(tmp_path, monkeypatch):
             popups.append(popup_id)
             return real(popup_id, *a, **k)
         monkeypatch.setattr(imgui, "begin_popup_context_item", rec)
-        _draw_page(ui_lfo.page, rig.panel)
+        _draw_page(lambda panel, dt: ui_tempo.row(panel), rig.panel)
         assert popups
         assert len(popups) == len(set(popups)), sorted(p for p in popups if popups.count(p) > 1)
         assert len([p for p in popups if p.startswith("##ctx.tempo.nudge.")]) == 2, popups
@@ -232,10 +239,10 @@ ID_CASES = [
     pytest.param(_every_pane_body, (), id="every pane view"),
     pytest.param(_routing_page, (), id="ROUTING"),
     *(pytest.param(_seq_page, (n,), id=f"SEQ with {5 + n} envelopes") for n in (0, 3, 11)),
-    *(pytest.param(_lfo_page, (ids,), id=f"LFO page with {name}")
-      for name, ids in (("4", [1, 2, 3, 4]), ("7", [1, 2, 3, 4, 5, 6, 7]),
-                        ("16", list(range(1, 17))), ("a gapped bank", [1, 3, 9]))),
-    pytest.param(_lfo_nudge_popups, (), id="LFO nudge popups"),
+    *(pytest.param(_tempo_row, (ids,), id=f"the clock and an LFO's view with {name}")
+      for name, ids in (("4", [1, 2, 3, 4]), ("16", list(range(1, 17))),
+                        ("a gapped bank", [1, 3, 9]))),
+    pytest.param(_nudge_popups, (), id="the nudge popups"),
 ]
 
 
@@ -327,8 +334,8 @@ def _packed_pad(tmp_path, monkeypatch):
         st.set_instances({})                # every file, once: the effect's params declared
         fx.declare(r.reg, st)
         imgui.get_io().display_size = imgui.ImVec2(1600, 2400)
-        r.panel.fx_selected = "packed"
-        d = Driver(step=lambda: frame(r.panel, "fx"))
+        page = show_strip(monkeypatch, r.panel, "packed")
+        d = Driver(step=lambda: frame(r.panel, page))
         d.record(monkeypatch.setattr)
         d.run(d.wait(3))
         assert not st.errors
@@ -336,7 +343,7 @@ def _packed_pad(tmp_path, monkeypatch):
         assert "fx.packed.sat_lo" in d.rects and "fx.packed.sat_hi" in d.rects
 
 
-def _camera_stock_slider(tmp_path, monkeypatch):
+def _view_stock_slider(tmp_path, monkeypatch):
     """``HYPERSPACE_KIT=0``: the stock widgets, at the stock frame's height."""
     monkeypatch.setenv(ui_kit.ENV, "0")
     with build_rig(tmp_path) as r:
@@ -346,15 +353,15 @@ def _camera_stock_slider(tmp_path, monkeypatch):
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))
         ui_graph._state(r.panel)["side_w"] = ui_graph.SIDE_W
-        r.reg["ui.page"].set(PAGE_KEYS.index("camera"))
+        r.reg["ui.page"].set(PAGE_KEYS.index("view"))
         d.run(d.wait(4))
         assert ui_kit.STATE not in r.panel.__dict__
-        rect = d.rect("camera.zoom")
+        rect = d.rect("view.points_alpha")
         assert rect[3] - rect[1] == pytest.approx(imgui.get_frame_height())
 
 
-@pytest.mark.parametrize("run", [_packed_pad, _camera_stock_slider],
-                         ids=["a packed pad", "the camera section"])
+@pytest.mark.parametrize("run", [_packed_pad, _view_stock_slider],
+                         ids=["a packed pad", "the view section"])
 def test_without_the_kit_sections_draw_stock_imgui_with_the_same_ids(tmp_path, monkeypatch, run):
     run(tmp_path, monkeypatch)
 

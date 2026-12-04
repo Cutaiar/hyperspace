@@ -89,6 +89,7 @@ def test_the_clock_and_integrated_state_are_not_watched(rig):
     """`rot.phase.*` advancing, a tap burst, the panel's page and the
     output's fullscreen switch: none is a step."""
     reg = rig.reg
+    rig.deck.lfos.set([1])
     for pid in ("rot.phase.XY", "tempo.bpm", "tempo.nudge", "ui.page", "ui.panel",
                 "output.fullscreen", "output.monitor", "band.select", "band.sel.thr",
                 "preset.select", "band.preset", "desk.shift", "audio.mic", "edit.undo"):

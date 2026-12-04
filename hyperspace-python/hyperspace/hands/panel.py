@@ -209,11 +209,14 @@ GRIP_GATES = (("grip.clutch", "Clutch", "default_clutch"),
 
 def grip(panel, *, strip: bool = True) -> None:
     """The hand rig (grip.py): its section and preset strip, the
-    switch, then — while on — the hand, the coupling and drag, the inertia
+    switch and Reset world (`world.reset`), then — while on — the hand, the coupling and drag, the inertia
     and the two clutches as lane addresses (empty: the grabs)."""
     reg = panel.reg
     panel._section("grip", "grip" if strip else None)
     panel._check("grip.on")
+    if reg.get("world.reset") is not None:      # where a grip left the shape and the hands
+        ui.beside(ui.button_w("Reset world"))
+        panel._button("world.reset", "Reset world")
     if not bool(reg["grip.on"].value):
         return
     panel._row("grip.hand")
@@ -387,7 +390,7 @@ def _status(io, notes=()) -> None:
         if why:
             imgui.text_colored(ui.WARN, why)
         else:
-            imgui.text_disabled("tracker off — click it on the player board (O) to turn it on "
+            imgui.text_disabled("tracker off — click it in the PLAYERS section to turn it on "
                                 "on this Mac; the setup still edits and saves")
         return
     port = io.out_name or "no DAW port"

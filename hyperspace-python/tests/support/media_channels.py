@@ -10,6 +10,9 @@ import numpy as np
 from hyperspace.media.frame import MediaFrame
 from hyperspace.media.source import READY
 
+# the channels a unit test of the channel machinery holds
+EIGHT = "abcdefgh"
+
 
 def _frame(n: int = 0) -> MediaFrame:
     return MediaFrame(np.zeros((2, 2, 4), np.uint8), float(n), n)

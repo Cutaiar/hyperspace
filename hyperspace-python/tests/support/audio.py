@@ -26,6 +26,7 @@ class FakeStream:
         self.callback, self.samplerate, self.channels, self.device = callback, samplerate, channels, device
         self.running = False
         self.closed = False
+        self.active = True
         FakeStream.opened.append(self)
 
     def start(self):
@@ -33,6 +34,7 @@ class FakeStream:
 
     def stop(self):
         self.running = False
+        self.active = False
 
     def close(self):
         self.closed = True
@@ -41,7 +43,9 @@ class FakeStream:
 
     def push(self, samples):
         """Capture: hand `samples` in as if PortAudio had recorded them."""
-        block = np.asarray(samples, dtype=np.float64).reshape(-1, 1)
+        block = np.asarray(samples, dtype=np.float64)
+        if block.ndim == 1:                       # one signal: on every channel alike
+            block = np.repeat(block[:, None], self.channels, axis=1)
         self.callback(block, len(block), None, None)
 
     def pull(self, frames):
