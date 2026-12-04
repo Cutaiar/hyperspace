@@ -73,7 +73,8 @@ META_MODULES = _mods(
     "deck", "playlist", "players", "pointer", "app", "devices", "devicelist", "sharedfile", "displays", "surfaces", "surfacelist", "hotplug", "control", "config", "placement",
     "hotreload", "watchdog", "midiports", "midi", "apc40", "generic", "desk_shape", "idle_lights", "gamepad", "pads", "hands", "bridge",
     "osc", "kinect", "skeleton", "bodytrack", "totem", "poi", "poi_guide", "overlay", "audio", "analysis", "analyzer", "bands",
-    "tempo", "seq_page", "node_desk", "replay", "imgui_gl", "pinch", "multitouch", "pacing", "world", "grip")
+    "tempo", "seq_page", "node_desk", "replay", "imgui_gl", "pinch", "multitouch", "pacing", "world", "grip",
+    "interfaces")
 # one module holding both layers' classes, which an import cannot tell apart. `META_NAMES`
 # below stands guard over what a patch module takes from them. DEBT: both-layers-modules
 BOTH_LAYERS = _mods("params", "routing", "routing_sources", "library", "undo", "learn",

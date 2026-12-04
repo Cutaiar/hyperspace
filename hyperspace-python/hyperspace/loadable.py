@@ -623,12 +623,15 @@ group_number = schema.group_number    # `group.3` → 3 (the one rule, GRAPH's t
 
 def group_entry(g: dict) -> dict:
     """A group's entry in the file's key order: id, name, patch (when it
-    has one), nodes, open — and `kept_by_host` (the rows a spawn's
-    conflict sheet gave the loadable patch) when present."""
+    has one), nodes, the roles of its device members (`devices`, the
+    environment's, when it has any), open — and `kept_by_host` (the rows a
+    spawn's conflict sheet gave the loadable patch) when present."""
     out = {"id": g["id"], "name": g["name"]}
     if g.get("patch"):
         out["patch"] = g["patch"]
     out["nodes"] = list(g["nodes"])
+    if g.get("devices"):
+        out["devices"] = list(g["devices"])
     out["open"] = bool(g.get("open"))
     if g.get("kept_by_host"):
         out["kept_by_host"] = copy.deepcopy(list(g["kept_by_host"]))
@@ -644,7 +647,8 @@ def read_groups(raw, held, refusal: Callable[[list[str]], tuple[set, list[str]]]
     not hold (`refusal(ids)` → (the ids kept, the words for the rest):
     `patches.groupable`'s rule) is left out in its words; a node already in an
     earlier group is left out of the later; a group left with no member is
-    dropped, said; an entry that is not a group is ignored, said. Pure."""
+    dropped, said — but a group of devices alone (an interface's) stands; an
+    entry that is not a group is ignored, said. Pure."""
     groups: list[dict] = []
     notes: list[str] = []
     seen: dict[str, str] = {}
@@ -673,7 +677,9 @@ def read_groups(raw, held, refusal: Callable[[list[str]], tuple[set, list[str]]]
             ok, words = refusal(kept)
             notes += [GROUP_REFUSED.format(name=name, why=w) for w in words]
             kept = [cid for cid in kept if cid in ok]
-        if not kept:
+        devices = [d for d in dict.fromkeys(g.get("devices") or ())
+                   if isinstance(d, str) and d] if isinstance(g.get("devices"), list) else []
+        if not kept and not devices:
             notes.append(GROUP_EMPTY.format(name=name))
             continue
         for cid in kept:
@@ -681,7 +687,8 @@ def read_groups(raw, held, refusal: Callable[[list[str]], tuple[set, list[str]]]
         patch = g.get("patch") if isinstance(g.get("patch"), str) else None
         kept_by = g.get("kept_by_host") if isinstance(g.get("kept_by_host"), list) else None
         groups.append(group_entry({"id": g["id"], "name": name, "patch": patch, "nodes": kept,
-                                   "open": g.get("open") is True, "kept_by_host": kept_by}))
+                                   "devices": devices, "open": g.get("open") is True,
+                                   "kept_by_host": kept_by}))
     if bad:
         notes.append(GROUP_BAD)
     return groups, notes

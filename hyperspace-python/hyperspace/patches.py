@@ -149,6 +149,11 @@ KEYED = "keys"
 # most (`media.channels.BIN`, restated: a leaf)
 MEDIA = "media"
 BIN = 16
+# a fragment's device members: entries of the environment's device list
+# (``{"role", "kind", …}``, as `devices.json` holds them), written only when
+# it has any. A spawn lands them in the environment, never in the patch
+# (`Landing.devices`, `device_plan`): an interface and its analyzers
+DEVICES = "devices"
 # (a patch of one group's keys are `GROUP_KEYS`: `check` reads it apart)
 
 # what a patch may hold of the render graph: the kinds a loadable patch's section
@@ -777,6 +782,8 @@ class Patch:
     keys: tuple[str, ...] = ()
     # the member channels' bins, by letter (`MEDIA`)
     bins: dict[str, list] = field(default_factory=dict)
+    # the device members (`DEVICES`), the environment's entries
+    devices: tuple[dict, ...] = ()
 
     @property
     def members(self) -> _Members:
@@ -890,7 +897,113 @@ def read(doc: Mapping) -> Patch:
                  # (a member effect's slot may be keyed: it is the effect's)
                  keys=tuple(sorted(k for k in set(doc.get(KEYED) or ())
                                    if isinstance(k, str) and _node_of(k) in m.render)),
-                 bins=_bins_of(doc, m.render))
+                 bins=_bins_of(doc, m.render),
+                 devices=tuple(dict(e) for e in doc.get(DEVICES) or () if isinstance(e, Mapping)))
+
+
+def _check_devices(entries: Iterable) -> list[str]:
+    """A fragment's device members: each a table with a role (no ``:``, no
+    ``@``, never twice) and a kind."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for e in entries:
+        role = e.get("role") if isinstance(e, Mapping) else None
+        if not isinstance(role, str) or not role or ":" in role or "@" in role:
+            out.append(f"devices: {e!r} has no role (a name with no ':' or '@')"[:120])
+            continue
+        if not isinstance(e.get("kind"), str) or not e["kind"]:
+            out.append(f"devices: {role} has no kind")
+        if role in seen:
+            out.append(f"devices: {role} is listed twice")
+        seen.add(role)
+    return out
+
+
+def device_role(role: str, another: str) -> str:
+    """A device member's role when the group lands a second time as another
+    unit (`another`, ``"b"``): the suffix after the role's first part —
+    ``scar-1`` → ``scar-b-1``, ``scarlett`` → ``scarlett-b``; "" keeps it."""
+    if not another:
+        return role
+    head, dash, rest = role.partition("-")
+    return f"{head}-{another}-{rest}" if dash else f"{role}-{another}"
+
+
+def _renamed_lanes(addr: Any, roles: Mapping[str, str]) -> Any:
+    """A row's source with a renamed device's qualifier renamed (``lane@scar-1:3``)."""
+    if not isinstance(addr, str):
+        return addr
+    head, colon, rest = addr.partition(":")
+    scheme, at, role = head.partition("@")
+    if at and role in roles:
+        return f"{scheme}@{roles[role]}{colon}{rest}"
+    return addr
+
+
+def _device_entries(entries: Iterable[Mapping], another: str) -> tuple[dict, ...]:
+    """The device members as they land: roles suffixed for another unit, and
+    every key that names one of them (an analyzer's `source`) with them."""
+    entries = [dict(e) for e in entries]
+    roles = {str(e["role"]): device_role(str(e["role"]), another) for e in entries}
+    out = []
+    for e in entries:
+        e["role"] = roles[e["role"]]
+        if isinstance(e.get("source"), str) and e["source"] in roles:
+            e["source"] = roles[e["source"]]
+        out.append(e)
+    return tuple(out)
+
+
+@dataclass(frozen=True)
+class DevicePlan:
+    """What landing a group's device members does to the environment
+    (`device_plan`): the entries to `add` (no device of that role is
+    listed), the roles listed already and set up `same`, and those set up
+    differently (`differ`: role → (the environment's entry, the group's)),
+    which keep the environment's."""
+
+    add: tuple[dict, ...]
+    same: tuple[str, ...]
+    differ: dict[str, tuple[dict, dict]]
+
+    @property
+    def words(self) -> str:
+        """What the landing says of its devices, "" when nothing to say."""
+        parts = []
+        if self.add:
+            parts.append("added " + ", ".join(e["role"] for e in self.add))
+        if self.same:
+            parts.append("already here: " + ", ".join(self.same))
+        if self.differ:
+            parts.append(DIFFER_WORDS.format(roles=", ".join(self.differ)))
+        return "; ".join(parts)
+
+
+DIFFER_WORDS = "{roles} set up differently here: kept as this environment has them"
+
+
+def _setup(e: Mapping) -> dict:
+    """An entry less what is each Mac's (`enabled`) and its name on screen."""
+    return {k: v for k, v in e.items() if k not in ("enabled", "name")}
+
+
+def device_plan(devices: Iterable[Mapping], listed: Iterable[Mapping]) -> DevicePlan:
+    """A group's device members (`Landing.devices`) against the environment's
+    list (`listed`, its entries): each is landed once, by role. One whose role
+    is listed is never copied — spawning the same group on both decks, or
+    again tomorrow, leaves the running devices alone — and one set up
+    differently keeps the environment's."""
+    have = {str(e.get("role", "")): e for e in listed}
+    add, same, differ = [], [], {}
+    for e in devices:
+        role = str(e.get("role", ""))
+        if role not in have:
+            add.append(dict(e))
+        elif _setup(have[role]) == _setup(e):
+            same.append(role)
+        else:
+            differ[role] = (dict(have[role]), dict(e))
+    return DevicePlan(tuple(add), tuple(same), differ)
 
 
 def _bins_of(doc: Mapping, render: Iterable[str]) -> dict[str, list]:
@@ -954,7 +1067,7 @@ def check(doc: Any) -> list[str]:
         out.append(f"schema {doc.get('schema')!r} is not {SCHEMA}")
     if GROUP_KEY in doc:                  # a patch of one param group
         return out + _check_group(doc)
-    extra = sorted(set(doc) - set(KEYS) - {KEYED, MEDIA})
+    extra = sorted(set(doc) - set(KEYS) - {KEYED, MEDIA, DEVICES})
     if extra:
         out.append(f"no key {', '.join(map(repr, extra))} in a patch")
     if not isinstance(doc.get("name", ""), str) or not isinstance(doc.get("note", ""), str):
@@ -962,13 +1075,14 @@ def check(doc: Any) -> list[str]:
     for key, typ in (("nodes", list), ("wires", list), ("values", dict), ("modifiers", list),
                      ("routes", list), ("desk", list), ("macros", dict), ("lfos", list),
                      ("envs", list), ("ports", list), ("layout", dict), (UNITS_KEY, dict),
-                     (KEYED, list)):
+                     (KEYED, list), (DEVICES, list)):
         if key in doc and not isinstance(doc[key], typ):
             out.append(f"{key} is not a {'list' if typ is list else 'map'}")
     if out:
         return out
     m = _members_of(doc)
     out += _check_media(doc, m.render)
+    out += _check_devices(doc.get(DEVICES) or ())
     for e in doc.get("nodes") or ():
         name = entry_name(e) if isinstance(e, Mapping) else None
         said = _KIND_WORDS.get(e.get("kind")) if isinstance(e, Mapping) else None
@@ -1561,6 +1675,8 @@ class Landing:
     # the member channels no letter was left for. Not empty: this landing
     # does not land (`refusal`)
     full: tuple[str, ...] = ()
+    # the device members, as they land in the environment (`device_plan`)
+    devices: tuple[dict, ...] = ()
 
     @property
     def refusal(self) -> str | None:
@@ -1616,7 +1732,7 @@ def _sub_dropped(s: Any, gone: _Members) -> bool:
 
 
 def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
-          patch: str | None = None) -> Landing:
+          patch: str | None = None, another: str = "") -> Landing:
     """What spawning patch `doc` into `host` at canvas point `at` would add
     — the pure half of *spawn*. Writes nothing.
 
@@ -1643,6 +1759,11 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
     Lists the conflicts (`Conflict`) and the wants; a spawn twice into one
     host has its second copy's control rows collide with the first's, row by
     row. `patch` is the group's provenance slug (default: the name's).
+
+    The device members (`DEVICES`) are `Landing.devices`, for the
+    environment (`device_plan`): their roles as saved, or, landing a second
+    unit, suffixed by `another` (`device_role`), with every row on their
+    lanes renamed alike. What they feed is no want.
 
     A patch of one param group (`GROUP_KEY`, what a module preset
     was) spawns as its values alone, `Landing.replaces` naming the group
@@ -1748,7 +1869,10 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
                                                   vid=f"{hit[0]}.{hit[1]}"))
         mods.append(y)
     mods = tuple(mods)
-    routes = tuple(rn.row(r) for r in p.routes if not _names_dropped(r, lost))
+    devices = _device_entries(p.devices, another)
+    dev_roles = {str(a["role"]): str(b["role"]) for a, b in zip(p.devices, devices)}
+    routes = tuple({**r, "source": _renamed_lanes(r.get("source"), dev_roles)} if another
+                   else r for r in (rn.row(r) for r in p.routes if not _names_dropped(r, lost)))
     desk = tuple(rn.row(r) for r in p.desk if not _names_dropped(r, lost))
     macros = {}
     for k, v in p.macros.items():
@@ -1765,6 +1889,8 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
     canvas = [rn.canvas(cid) for cid in kept.canvas()]
     group = {"name": p.name, "patch": slug(p.name) if patch is None else patch,
              "nodes": canvas, "open": False}
+    if devices:
+        group[DEVICES] = [str(e["role"]) for e in devices]
     ports = tuple(rn.port(x) for x in p.ports)
     # the conflicts: against the host as it stands
     conflicts: list[Conflict] = []
@@ -1789,14 +1915,18 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
         if owner is not None:
             conflicts.append(Conflict("target", b.target, owner.source, b.source, dict(r),
                                       owner.to_json()))
-    # the wants: every control-side source, by its scheme head (qualifier kept)
+    # the wants: every control-side source, by its scheme head (qualifier kept),
+    # less what the patch's own devices feed
     wants: dict[str, list[dict]] = {}
+    fed = {f"lane@{e['role']}" for e in devices}
     own = _Members(kept.render, tuple(rn.voice(MOD, n) for n in kept.mods), lfos, envs,
                    tuple(rn.voice(MACRO, n) for n in kept.macros))
     for r in (*routes, *desk):
         src = r.get("source")
         if isinstance(src, str) and _lane(src) is None and not own.own_lane(src):
-            wants.setdefault(Binding.from_json(r).head, []).append(dict(r))
+            head = Binding.from_json(r).head
+            if head not in fed:
+                wants.setdefault(head, []).append(dict(r))
     for x in mods:
         ins = x.get("in")
         for a in ([ins] if isinstance(ins, str) else list(ins or ())):
@@ -1811,7 +1941,8 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
                    keys=tuple(sorted(rn.name(k) for k in p.keys
                                      if _node_of(k) in m.render)),
                    bins={_letter(rn.name(G.channel_name(c))): list(b)
-                         for c, b in p.bins.items()})
+                         for c, b in p.bins.items()},
+                   devices=devices)
 
 
 def is_control_source(addr: str) -> bool:

@@ -4302,6 +4302,9 @@ def view_centre(panel) -> tuple[float, float]:
     return (round((x0 + x1) / 2 - px), round((y0 + y1) / 2 - py))
 
 
+NO_DEVICE_LIST = "no device list on this Mac: {roles} not added"
+
+
 def spawn(panel, slug: str, at=None, splice=None, hand: bool = False) -> str | None:
     """Spawn patch `slug`: `Library.read_patch`, then
     `patches.spawn` over a `Host` of the live parts, its layout placed at
@@ -4369,7 +4372,10 @@ def land_spawn(panel, landing, choices, splice=None, hand: bool = False) -> str 
     e = group_edit(panel)
     if e is None:
         return NO_LIBRARY
+    devices = land_devices(panel, landing)      # the environment's, before the patch's
     why = e.splice(landing, splice, choices) if splice is not None else e.spawn(landing, choices)
+    if why is None and devices:
+        e.said = f"{e.said}; {devices}" if e.said else devices
     if why is None and e.said:
         waits = ui_routing.sheet_wants(panel, landing, choices)
         if waits:
@@ -4378,6 +4384,28 @@ def land_spawn(panel, landing, choices, splice=None, hand: bool = False) -> str 
         # every member, not only the ones the patch saved a place for
         pick_up(panel, list(dict.fromkeys([*landing.group.get("nodes", ()), *landing.layout])))
     return _group_said(panel, e, why)
+
+
+def land_devices(panel, landing) -> str:
+    """A landing's device members into the environment's device list
+    (`patches.device_plan` against it): each new role adopted
+    (`DeviceList.adopt`) and the list applied once (`DeviceRegistry.relist`);
+    a role listed already is used, not copied, and one set up differently
+    keeps the environment's. What to say ("" for a patch with none). The
+    devices land whatever the patch then does: removing a group leaves its
+    devices too."""
+    if not landing.devices:
+        return ""
+    regs = getattr(panel, "devices", None)
+    store = getattr(regs, "store", None)
+    if regs is None or store is None:
+        return NO_DEVICE_LIST.format(roles=", ".join(e["role"] for e in landing.devices))
+    plan = patches.device_plan(landing.devices, store.raw)
+    for entry in plan.add:
+        store.adopt(entry)
+    if plan.add:
+        regs.relist()
+    return plan.words
 
 
 def wire_as_saved(panel, gid: str) -> str | None:
