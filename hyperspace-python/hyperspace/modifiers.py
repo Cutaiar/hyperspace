@@ -127,6 +127,15 @@ PARAMS: dict[str, tuple[Spec, ...]] = {
 }
 
 
+def input_name(kind: str, k: int) -> str:
+    """What input `k` of a `kind` is called: its own name (`INPUT_NAMES`),
+    else "in", or "in 1", "in 2" for a kind that reads two."""
+    named = INPUT_NAMES.get(kind, ())
+    if k < len(named):
+        return named[k]
+    return f"in {k + 1}" if INPUTS.get(kind, 1) > 1 else "in"
+
+
 def spec(kind: str, key: str) -> Spec | None:
     return next((s for s in PARAMS.get(kind, ()) if s.key == key), None)
 

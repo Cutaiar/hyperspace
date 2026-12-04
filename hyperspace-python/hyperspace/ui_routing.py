@@ -142,7 +142,7 @@ from .learn import (
 from .library import LOADABLE
 from .modifiers import KINDS as MOD_KINDS
 from .modifiers import PARAMS as MOD_PARAMS
-from .modifiers import Modifier, smooth_motion
+from .modifiers import Modifier, input_name, smooth_motion
 from .motion import Motion
 from .params import Kind, Param, is_shared_meta_id, part_of
 from .routing import (
@@ -1971,7 +1971,7 @@ def modifier_block(panel, router: Router, m: Modifier, stacked: bool = False) ->
         _mod_bar(router, m)
     for k in range(len(m.inputs)):
         if stacked:
-            imgui.text_disabled(f"in {k + 1}" if len(m.inputs) > 1 else "in")
+            imgui.text_disabled(input_name(m.kind, k))
             imgui.same_line(MOD_STACK_W)
             _input_combo(panel, router, m, k, srcs, -1.0)
             continue

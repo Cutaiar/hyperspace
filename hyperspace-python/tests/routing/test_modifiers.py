@@ -472,3 +472,9 @@ def test_a_gate_with_no_switch_chosen_stays_shut_and_one_switch_serves_many_rout
     outer = table.add_modifier("gate", [gate.address, "ext:1"], reg)
     frame(0.8, 0.0)
     assert router.feeds["mod"][outer.n] == 0.25 and router.rests["mod"][outer.n] == 0.25
+
+
+def test_a_gates_inputs_are_named_and_every_other_kinds_are_numbered():
+    assert [M.input_name("gate", k) for k in range(2)] == ["signal", "switch"]
+    assert [M.input_name("combine", k) for k in range(2)] == ["in 1", "in 2"]
+    assert M.input_name("curve", 0) == "in"
