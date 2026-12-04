@@ -1,6 +1,6 @@
 # ruff: noqa: F811 — `shell_rig` is taken from support.ui_shell as the fixture argument
-"""The analyzer's band params on the panel: the scene combo, strip loads, reset
-and undo, and band edits through the registry."""
+"""The analyzer's band params on the panel: band presets opened and reloaded,
+band resets, and band edits through the registry."""
 
 import json
 import warnings
@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from support import band_presets
 from support.ui_shell import rig as shell_rig  # noqa: F401
 from support.undo import boot
 
@@ -16,17 +17,12 @@ from hyperspace import analyzer as A
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import CURVES, Analyzer
 from hyperspace.bands import BANDS, default_band_params
-from hyperspace.control import SCENES, SCENES_DIR, Control
+from hyperspace.control import Control
 from hyperspace.deck import Deck
-from hyperspace.library import Library, scene_doc, slug
+from hyperspace.library import Library, slug
 from hyperspace.params import build_registry
 from hyperspace.routing import Binding, Bindings, act
 from hyperspace.view import ViewState
-
-
-def scene(name: str) -> dict:
-    """A band scene's document, read as control.py does."""
-    return scene_doc(SCENES_DIR / f"{slug(name)}.json")
 
 
 def put_band(home: Path, name: str, doc: dict) -> Path:
@@ -50,7 +46,6 @@ def wired(tmp_path):
     reg, control, audio = rig()
     lib = Library(tmp_path)
     lib.on_layout("band", control.apply_layout)
-    lib.on_load("band", control.scene_loaded)
     lib.extra("band", lambda: {"layout": audio.chain.layout()})
     control.library = lib
     lib.attach(reg)
@@ -83,85 +78,51 @@ def _shared_drops(caught) -> list[str]:
     return [str(w.message) for w in caught if "is shared: a deck's registry" in str(w.message)]
 
 
-def test_a_scene_or_strip_load_lands_on_the_base_and_the_combo_follows(tmp_path):
+def test_the_desk_opens_a_band_preset_by_its_place_in_the_list(tmp_path):
     reg, control, audio, lib = wired(tmp_path)
-    # a scene select is a base write when a registry is attached, so the strip
-    # reads clean at once, not after the fold
+    assert reg["band.preset"].names == [] and reg["band.preset"].value == -1
+    reg["band.preset"].set(0)                         # nothing listed: nothing loads
+    assert lib.current("band") is None
+    band_presets.seed(tmp_path)
+    names = list(band_presets.NAMES)
+    assert reg["band.preset"].names == names == lib.list("band")
+    k = names.index("Kick & Sizzle")
     p = reg["band.1.atk"]
-    control.select_scene(SCENES.index("Kick & Sizzle"))
-    want = scene("Kick & Sizzle")["values"]["band.1.atk"]
-    assert p.base == want, "the scene landed on the base"
-    assert not lib.is_dirty("band"), "clean straight after the select"
+    reg["band.preset"].set(k)
+    want = band_presets.doc("Kick & Sizzle")["values"]["band.1.atk"]
+    assert lib.current("band") == "Kick & Sizzle" and reg["band.preset"].value == k
+    assert p.base == want and not lib.is_dirty("band"), "a preset load lands on the base"
+    assert audio.chain.band_names == [b.id for b in BANDS], "the layout carries the names"
+    reg["band.preset"].set(len(names))                # past the list's end: nothing
+    assert lib.current("band") == "Kick & Sizzle"
+    # a band's reset puts back the current preset's strip
+    p.set_value(0.4)
     control.reset_band(1)
     assert p.base == want and not lib.is_dirty("band")
-    # no library: the combo writes the analyzer's Params directly
-    _, bare, bare_audio = rig()
-    bare.select_scene(SCENES.index("Kick & Sizzle"))
-    assert bare_audio.chain.params[1].atk == want
-
-    # the combo's scenes are code data, the strip's loadable patches the user's:
-    # a band preset saved under a scene's name with the scene's document lands the
-    # same strip, the combo follows a strip load of it, and a strip load keeps
-    # the band names because the layout carries them
-    home = tmp_path / "strip"
-    reg, control, audio, lib = wired(home)
-    assert reg["scene.select"].names == list(SCENES)
-    assert lib.list("band") == [], "nothing ships: the strip lists the user's patches"
-    put_band(home, "Kick & Sizzle", scene("Kick & Sizzle"))
-    put_band(home, "Balanced", scene("Balanced"))
-    control.select_scene(SCENES.index("Kick & Sizzle"))
-    by_combo = strip_of(audio.chain)
-    assert lib.current("band") == "Kick & Sizzle" and not lib.is_dirty("band")
-    lib.load("band", "Balanced")
-    assert audio.chain.band_names == [b.id for b in BANDS], "a strip load keeps the names"
-    assert control.scene == 0, "the strip moved the combo"
-    lib.load("band", "Kick & Sizzle")
-    assert strip_of(audio.chain) == by_combo
-    assert control.scene == SCENES.index("Kick & Sizzle")
+    lib.load("band", "Balanced")                      # the strip's road moves the desk's too
+    assert reg["band.preset"].value == names.index("Balanced")
 
 
-def test_reset_all_and_its_undo_are_one_whole_step(tmp_path):
-    reg, control, audio = rig()
+def test_reload_loads_the_current_band_preset_again_whole(tmp_path):
+    reg, control, audio, lib = wired(tmp_path)
+    control.add_band()
+    reg["band.reload"].fire()                         # none current: nothing
+    assert audio.chain.n == 7 and lib.current("band") is None
+    control.reset_band(6)                             # none current: the default strip
+    assert audio.chain.params[6] == default_band_params()
+    band_presets.seed(tmp_path, "Glacial Drift")
+    lib.load("band", "Glacial Drift")
+    post = audio.chain.params[2].post
     control.add_band()
     audio.chain.params[2].post = 3.3
-    control.scene = SCENES.index("Glacial Drift")
-    control.reset_all_clicked()
-    assert audio.chain.n == 7 and "band.6.f" in reg, "reset never changes the layout"
-    assert audio.chain.params[2].post == 0.7 and control.undo_armed
-    assert audio.chain.params[6] == default_band_params()
-    control.reset_all_clicked()                       # undo: seven bands, old values
-    assert audio.chain.n == 7 and audio.chain.params[2].post == 3.3 and not control.undo_armed
-
-    # the combo applies no layout, so its reference for "clean" is the state it
-    # landed, not the file's layout ids; a reset undo puts the strip's current
-    # loadable patch back too
-    home = tmp_path / "combo"
-    reg, control, audio, lib = wired(home)
-    put_band(home, "Balanced", scene("Balanced"))       # the strip's Balanced: the user's
-    control.add_band()                                # seven bands, not the file's six
-    control.select_scene(SCENES.index("Bass Engine"))
-    assert audio.chain.n == 7 and lib.current("band") == "Bass Engine"
-    assert not lib.is_dirty("band")
-    reg["band.1.atk"].set_value(0.4)
-    assert lib.is_dirty("band")
-    lib.load("band", "Balanced")                      # six bands, clean
-    lib.save_as("band", "Mine")
-    assert lib.current("band") == "Mine" and not lib.is_dirty("band")
-    control.reset_all_clicked()                       # to Balanced, the combo's scene
-    assert lib.current("band") == "Balanced"
-    control.reset_all_clicked()                       # undo
-    assert lib.current("band") == "Mine" and not lib.is_dirty("band")
-
-    # a strip load is a scene change for the undo
-    home = tmp_path / "undo"
-    _, control, audio, lib = wired(home)
-    put_band(home, "Balanced", scene("Balanced"))
-    control.add_band()
-    audio.chain.params[2].pre = 3.3
-    control.reset_all_clicked()
-    assert control.undo_armed and audio.chain.n == 7
-    lib.load("band", "Balanced")                      # six bands now
-    assert audio.chain.n == 6 and not control.undo_armed
+    reg["band.reload"].fire()
+    assert audio.chain.n == 6, "a reload is a whole load, layout included"
+    assert audio.chain.params[2].post == post and not lib.is_dirty("band")
+    # no library: the desk lists nothing and reloads nothing
+    reg, control, audio = rig()
+    assert reg["band.preset"].names == []
+    reg["band.reload"].fire()
+    assert audio.chain.n == 6
 
 
 @pytest.mark.parametrize("deck", ["a", "b"])
@@ -237,7 +198,7 @@ def test_applying_a_layout_rebuilds_the_params_and_restore_lands_the_values():
 
 def test_an_edited_band_preset_is_reapplied_with_its_layout(tmp_path):
     _, control, audio, lib = wired(tmp_path)
-    doc = scene("Balanced")
+    doc = band_presets.doc("Balanced")
     doc["name"] = "Warm"
     doc["values"]["band.1.atk"] = 0.777
     path = put_band(tmp_path, "Warm", doc)
@@ -258,7 +219,6 @@ def test_an_edited_band_preset_is_reapplied_with_its_layout(tmp_path):
     Binding("pad:S", "output.passthrough", "toggle"),
     Binding("pad:S", "band.0.curve", "step", 1.0),
     Binding("key:b", "band.0.fn", "step", 1.0),
-    Binding("pad:S", "scene.select", "step", 1.0),
     Binding("pad:S", "tempo.bpm", "step", 1.0),
 ])
 def test_a_key_or_pad_button_moves_a_band_meta_param(shell_rig, row):

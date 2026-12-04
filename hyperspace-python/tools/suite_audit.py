@@ -76,7 +76,7 @@ AREAS: list[tuple[str, tuple[str, ...]]] = [
     ("media", ("hyperspace/media", "hyperspace/media_tex.py")),
     ("library", ("hyperspace/library.py", "hyperspace/loadable.py", "hyperspace/patches.py",
                  "hyperspace/config.py", "tools/migration/graphmigrate.py", "hyperspace/sharedfile.py",
-                 "hyperspace/playlist.py", "hyperspace/scenes", "tools/migration/palettecompat.py")),
+                 "hyperspace/playlist.py", "tools/migration/palettecompat.py")),
     ("undo", ("hyperspace/undo.py",)),
     ("render", ("hyperspace/geometry.py", "hyperspace/fractal", "hyperspace/mandel.py",
                 "hyperspace/shapeframe.py", "hyperspace/view.py", "hyperspace/field.py",

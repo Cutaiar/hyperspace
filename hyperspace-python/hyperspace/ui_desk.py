@@ -649,12 +649,12 @@ def _room(panel) -> tuple[float, float, float, float]:
 # What a few targets do, where their label alone does not say it on the
 # desk: MASTER select and PAN only
 # matter in overlay mode, which config.toml's [output] overlay must allow;
-# STOP ALL resets the analyzer to the selected scene and a second press within
-# 8 s undoes it; QUANT walks the bank, not the preset list
+# STOP ALL reloads the current analyzer preset; QUANT walks the bank, not the
+# preset list
 DESK_WORDS = {
     "output.overlay": "Overlay (if config allows)",
     "output.passthrough": "Click-through (overlay)",
-    "scene.reset_all": "Reset analyzer (again: undo)",
+    "band.reload": "Reload analyzer preset",
     "preset.next": "Next bank patch",
     FINE_PARAM: "Fine (hold)",
 }
@@ -670,7 +670,7 @@ STEP_WORDS = {"band.select": group_part("band").capitalize()}
 def text(reg, b: Binding) -> str:
     """What a lit control does, in the panel's words: a
     `set` row on an enum → that value's name (the bank row reads the
-    loadable patches' names, a scene pad the scene's; `SET_WORDS` puts a word
+    loadable patches' names, an analyzer preset pad the preset's; `SET_WORDS` puts a word
     before it — "analyzer SUB"); a `step` row → the label and the step
     ("Brightness +3"); a toggle row on an enum, which steps it → the
     label, the value now and "next" ("SUB Transfer: SQ · next"); a target

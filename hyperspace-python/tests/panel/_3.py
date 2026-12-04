@@ -20,7 +20,7 @@ from hyperspace import ui_graph
 SECTION_IDS = {
     "loadable": "new##new",           # the preset strip's new chip (ui_loadable.strip)
     "faces": "view.faces",
-    "analyzer": "scene.select",
+    "analyzer": "band.sel.f",
 }
 
 

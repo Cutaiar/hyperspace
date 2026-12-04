@@ -277,9 +277,9 @@ def _shift_inside_the_page_moves_the_knobs_not_the_grid(rig, seq):
     assert any(m.type == "control_change" for m in rig.out.sent[mark:])   # the rings redrawn
     now = state(rig)
     assert {k: now[k] for k in grid} == grid
-    scene = rig.reg["scene.select"].value
-    tap(rig, CLIP[1], channel=0)                               # the band scenes' row: a step
-    assert seq.lanes[1].steps[0] == 0.0 and rig.reg["scene.select"].value == scene
+    preset = rig.reg["band.preset"].value
+    tap(rig, CLIP[1], channel=0)                               # the analyzer presets' row: a step
+    assert seq.lanes[1].steps[0] == 0.0 and rig.reg["band.preset"].value == preset
 
 
 @_named(_scene_1_selects_then_mutes_and_leaves_the_render_toggles,

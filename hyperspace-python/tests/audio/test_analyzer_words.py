@@ -52,8 +52,8 @@ def _desk(shell_rig, monkeypatch):
     name = reg["band.select"].names[0]
     assert ui_desk.text(reg, Binding("note:0:51", "band.select", "set", 0.0)) == f"analyzer {name}"
     assert ui_desk.text(reg, Binding("note:0:97", "band.select", "step", 1.0)) == "Band +1"
-    assert ui_desk.text(reg, Binding("note:0:81", "scene.reset_all", "toggle")) == (
-        "Reset analyzer (again: undo)")
+    assert ui_desk.text(reg, Binding("note:0:81", "band.reload", "toggle")) == (
+        "Reload analyzer preset")
 
 
 def _trash_row(shell_rig, monkeypatch):

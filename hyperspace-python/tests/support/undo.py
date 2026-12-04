@@ -40,7 +40,6 @@ def boot(home, show: str | None = None, *, fx=None, ghost=None, sources=None):
     # the meta controller's own wiring, before the deck (as app.main): the band hooks
     lib.on_layout("band", control.apply_layout)
     lib.extra("band", lambda: {"layout": chain.layout()})
-    lib.on_load("band", control.scene_loaded)
     control.library = lib
     r = SimpleNamespace(t=100.0)
     inp, out = FakeIn(), FakeOut()

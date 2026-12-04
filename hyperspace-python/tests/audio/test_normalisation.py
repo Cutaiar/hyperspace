@@ -6,20 +6,15 @@ import itertools
 from pathlib import Path
 
 import pytest
+from support import band_presets
 from support.analyzer import fixture_wavs  # noqa: F401
 
 from hyperspace import analyzer as A
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
-from hyperspace.control import SCENES_DIR
-from hyperspace.library import scene_doc, slug
 from hyperspace.offline import load_wav
 
 ROOT = Path(__file__).resolve().parents[2]
-
-
-def scene(name: str) -> dict:
-    return scene_doc(SCENES_DIR / f"{slug(name)}.json")
 
 
 @pytest.mark.slow
@@ -37,12 +32,12 @@ def test_a_manual_band_takes_its_trim_as_a_plain_monotonic_gain(fixture_wavs):
         assert outs[-1] < outs[0] - 0.2, (band, outs)
 
 
-def test_auto_is_the_default_and_a_scene_without_norm_lands_auto():
+def test_auto_is_the_default_and_a_strip_without_norm_lands_auto():
     a = Analyzer(Analyser())
     assert all(P.norm == 0 for P in a.params)
     a.params[2].norm = 1
-    a.apply_scene(scene("Balanced")["values"])
+    a.apply_strip(band_presets.doc("Balanced")["values"])
     assert all(P.norm == 0 for P in a.params)
-    assert A.scene_strip({}, 2)["band.1.norm"] == 0
-    a.apply_scene_band(3, {"norm": 1.0})
+    assert A.band_strip({}, 2)["band.1.norm"] == 0
+    a.apply_band_strip(3, {"norm": 1.0})
     assert a.params[3].norm == 1 and isinstance(a.params[3].norm, int)

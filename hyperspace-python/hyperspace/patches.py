@@ -71,8 +71,7 @@ composite" patch exists (the dream is an effect, renamed as
 any is; a second is said by its hook as it runs). The file's keys are the
 same as ever; an older build's `check` refuses such a file in words. A patch owns of a
 frame kind only that kind's params (`_param_rows`: `rot.*` and most of
-`view.*` the shape's; `scene.*` is the band scene's and
-no node's). What can be made twice is renamed as ever (hands 1 lands as
+`view.*` the shape's). What can be made twice is renamed as ever (hands 1 lands as
 `hands.2`); what a frame holds one of (`ONE_PER_FRAME`) keeps its name,
 and a host that already has it refuses the spawn in words, nothing landed
 (`Landing.taken`, `Landing.refusal`). Nothing is replaced: the kinds a
@@ -522,9 +521,8 @@ def _param_rows(name: str) -> list[tuple[str, Callable[[str], bool]]]:
     `rot.*`, `view.*` and `fx.face_map` the shape's, `pattern.*`,
     `view.pattern*` and `view.media_*` the pattern's
     (the look-back's are its parts'). The first scene has none:
-    `eye.*` is the look's, and `scene.*` the band scene's (a shared meta
-    group); a scene past it (each scene a camera) carries its own eye,
-    `eye.<n>.*`."""
+    `eye.*` is the look's; a scene past it (each scene a camera) carries
+    its own eye, `eye.<n>.*`."""
     kind = _kind(name)
     if kind == "scene":
         pre = G.eye_prefix(name)

@@ -4,6 +4,7 @@ modifiers and banks, its own follow-ups absorbed, the dive kept."""
 from types import SimpleNamespace
 
 import pytest
+from support import band_presets
 from support.loadable import put
 from support.undo import DT, boot, cc, frames, labels, settle
 
@@ -95,37 +96,31 @@ def test_the_macros_do_not_re_land_after_an_undo(rig):
     assert table.macros["macro.1"].subs[0].hi == 1.0 and (knob.base, bright.base) == was
 
 
-@pytest.mark.parametrize(("strip_steps", "scene_to", "saved_as"), [(6, 4, None), (4, 3, "Mine")])
-def test_a_scene_pick_undoes_as_one_meta_step_with_its_strips_and_band_preset_name(
-        rig, strip_steps, scene_to, saved_as):
-    """`scene.select`'s setter lands a whole scene; the watcher makes it one meta step,
-    and the restore's second pass puts the strips back, edited ones included, and the
-    name of the band preset the strips were on (`Marks.mend`), so Save cannot write a
-    user loadable patch's look under a factory scene's name. A slider undone after a
-    save-as stays on the new name."""
+def test_a_band_preset_opened_from_the_desk_undoes_as_one_step_with_its_strips_and_name(rig):
+    """`band.preset` loads a band preset whole; undo puts back the strips, edited
+    ones included, and the name of the band preset they were on."""
     reg, lib, meta = rig.reg, rig.lib, rig.meta_undo
-    reg["band.1.thr"].step(strip_steps)                # a strip off its scene
-    if saved_as:
-        lib.save_as("band", saved_as)                  # scene 0's strips, edited, under a name
+    band_presets.seed(rig.home, "Balanced", "Bass Engine")
+    lib.load("band", "Balanced")
+    reg["band.1.thr"].step(4)                          # a strip off its preset
+    lib.save_as("band", "Mine")
     settle(rig)
-    if saved_as:
-        meta.clear()
-    before = 0 if saved_as else 1
+    meta.clear()
     band = reg.snapshot("band")
-    scene, cur = reg["scene.select"].base, lib.current("band")
-    reg["scene.select"].set(scene_to)
+    reg["band.preset"].set(lib.list("band").index("Bass Engine"))
     settle(rig)
-    assert len(meta.stack) == before + 1 and reg.snapshot("band") != band
-    assert lib.current("band") != cur
+    assert len(meta.stack) == 1 and lib.current("band") == "Bass Engine"
+    assert reg.snapshot("band") != band
     assert meta.undo()
-    assert reg["scene.select"].base == scene and reg.snapshot("band") == band
-    assert lib.current("band") == cur and lib.is_dirty("band") == (saved_as is None)
-    if saved_as:
-        assert cur == saved_as and scene == 0
-    assert meta.redo() and reg["scene.select"].base == scene_to
+    assert reg.snapshot("band") == band
+    assert lib.current("band") == "Mine" and not lib.is_dirty("band")
+    assert meta.redo() and lib.current("band") == "Bass Engine"
     assert reg.snapshot("band") != band and not lib.is_dirty("band")
-    assert lib.current("band") != cur
-    assert meta.undo() and lib.current("band") == cur
+
+
+def test_a_slider_undone_after_a_save_as_keeps_the_new_name(rig):
+    lib = rig.lib
+    reg = rig.reg
     # a slider, then a save-as, then undo: the value goes back, the name stays
     frames(rig, 3)
     reg["view.bright"].step(3)

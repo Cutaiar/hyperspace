@@ -124,7 +124,7 @@ EXCLUDED_GROUPS = ("tempo",)          # the clock
 # modifiers' — adding one declares its params, and a step must
 # hold the node and its params together (`table.modifiers_doc(reg)`)
 TABLE_GROUPS = ("mod",)
-PASSES = 3            # restore passes: a setter with side effects (scene.select) needs a second
+PASSES = 3            # restore passes: a setter with side effects needs a second
 
 # the row fields the fingerprint reads — every one a file would hold; the
 # ROUTING page edits rows in place, so there is no serial to read instead
@@ -302,7 +302,7 @@ class Undo:
     optional: `lands()`, a cheap read of every group's landed name, taken
     each quiet frame, and `mend(pre, lands)`, called after the restore of
     a step that is not a load — a setter's side effect may have moved a
-    name (`scene.select` adopts its scene), and `mend` puts those back. `tag` (optional)
+    name, and `mend` puts those back. `tag` (optional)
     is a callable naming the shape the `tagged` id prefixes live on.
     `on_restore` is called after every restore's writes. `banks`
     (optional) is the modulator banks by scheme (the LFOs), or

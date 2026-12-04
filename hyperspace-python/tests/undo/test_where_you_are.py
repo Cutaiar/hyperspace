@@ -41,8 +41,8 @@ def _a_meta_sections_body_is_meta_and_another_sections_is_not(pane):
     p = r.panel
     d.run(_click_view(d, "analyzer"), d.wait(1))
     assert st["pane_drawn"] == ["analyzer"]
-    d.run(d.reveal("scene.select"))
-    x0, y0, _x1, _y1 = d.rect("scene.select")          # its top: the pane may clip its bottom
+    d.run(d.reveal("band.sel.f"))
+    x0, y0, _x1, _y1 = d.rect("band.sel.f")          # its top: the pane may clip its bottom
     d.run(d.move((x0 + 4, y0 + 3)), d.wait(1))
     assert ui_pane.where(p) == "analyzer" and p.in_meta_section()
     d.run(d.click("pane.loadable"), d.park(), d.wait(1))
