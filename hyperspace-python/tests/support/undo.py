@@ -60,7 +60,7 @@ def boot(home, show: str | None = None, *, fx=None, ghost=None, sources=None):
     def load_table(reg):
         # the desk's shared meta params before attach, as app.main has them:
         # declared late, desk.slew would read as an unsaved show
-        table = Bindings.load(bindings_path(home), legacy_midi=None)
+        table = Bindings.load(bindings_path(home))
         routing.register_desk(reg, table)
         return table
 

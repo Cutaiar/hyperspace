@@ -105,7 +105,7 @@ def test_rows_deleted_on_routing_never_come_back(tmp_path):
     that already holds rows on the role counts as seeded (the mark added)."""
     entries = [{"role": "bridge", "kind": "bridge", "enabled": True, "send": ["lane:*"]}]
     path = tmp_path / "bindings.json"
-    t = Bindings.load(path, legacy_midi=None)
+    t = Bindings.load(path)
     rig = devices.DeviceRegistry(entries, devices.Context(table=t, notes=[]))
     assert len(t.sinks("bridge")) == 1 and t.sinks_seeded == ["bridge"]
     assert '"sinks_seeded": ["bridge"]' in path.read_text()
@@ -114,7 +114,7 @@ def test_rows_deleted_on_routing_never_come_back(tmp_path):
         t.write()
     rig.apply([dict(entries[0], rate=50)])           # config.toml saved mid-session
     assert t.sinks(enabled=False) == []
-    again = Bindings.load(path, legacy_midi=None)
+    again = Bindings.load(path)
     assert again.sinks_seeded == ["bridge"]
     notes: list[str] = []
     devices.DeviceRegistry(entries, devices.Context(table=again, notes=notes))
@@ -123,7 +123,7 @@ def test_rows_deleted_on_routing_never_come_back(tmp_path):
     old = tmp_path / "old.json"
     old.write_text(json.dumps({"schema": routing.SCHEMA, "profile": "apc40", "bindings": [
         {"source": "lane:0", "target": "bridge:0", "op": "send"}]}))
-    t2 = Bindings.load(old, legacy_midi=None)
+    t2 = Bindings.load(old)
     devices.DeviceRegistry(entries, devices.Context(table=t2, notes=(n2 := [])))
     assert [b.source for b in t2.sinks()] == ["lane:0"] and n2 == []
     assert t2.sinks_seeded == ["bridge"] and "sinks_seeded" in old.read_text()

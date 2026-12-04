@@ -439,7 +439,7 @@ def _an_edge_entry_keeps_hold_to_save_on_a_qualified_row_alone(edge_is_primary):
     def scenario(rig):
         rig.table.add(Binding("pad@edge:MENU", "preset.save_new", "hold"))
         rig.table.write()
-        t = Bindings.load(rig.path, legacy_midi=None)
+        t = Bindings.load(rig.path)
         assert [b.target for b in t.of("pad") if b.source == "pad@edge:MENU"] == ["preset.save_new"]
         assert not [n for n in t.notes if "MENU" in n]
         table, r = rig.table, rig.router

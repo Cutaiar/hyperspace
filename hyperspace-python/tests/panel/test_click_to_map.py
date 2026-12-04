@@ -10,6 +10,7 @@ import math
 
 import pytest
 from imgui_bundle import imgui
+from support.routing import legacy6_routes
 from support.ui_desk import _control
 from support.ui_shell import _click, _learn_over, frame, rig  # noqa: F401
 
@@ -500,7 +501,7 @@ def _shift_and_save_are_no_desk_target(rig, monkeypatch, tmp_path):
     SHIFT's param is not one, and neither is the desk's SAVE: a learned toggle or key on
     `desk.save` would latch it, and every bank pad's tap would then make a new loadable patch."""
     table = routing.Bindings.factory(path=routing.bindings_path(tmp_path))
-    table.set_routes(routing.legacy6_routes())
+    table.set_routes(legacy6_routes())
     rig.panel.router = routing.Router(rig.reg, table)
     routing.register_desk(rig.reg, table)
     reg = rig.reg

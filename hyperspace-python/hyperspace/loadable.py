@@ -1103,11 +1103,14 @@ class LoadedPatch:
                 continue
             kept_routes.append(b)
         routes = kept_routes
-        # a bad subscriber raises before anything lands; a route's scale is
-        # settled as the table's are: on a
-        # macro a depth subscriber, on a patch param dropped, noted
+        # a bad subscriber raises before anything lands, and so does a route
+        # scaled by anything but a shared meta param: the tool settles that
+        for b in routes:
+            if (why := routing.scale_refusal(b)) is not None:
+                where = path.name if path is not None else "the patch"
+                raise LibraryError(f"{where}: {why} — run {schema.MIGRATE_TOOL}. "
+                                   "The file is untouched")
         held = routing.macros_of(doc.get("macros"))
-        notes += routing.migrate_scales(routes, held)
         macros = {mid: m.to_json() for mid, m in held.items()}
         # the file parsed, nothing landed yet: one undo step for the whole
         # load, by whichever road it came (undo.py) — with

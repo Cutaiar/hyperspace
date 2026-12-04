@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import pytest
 from imgui_bundle import imgui, implot
 from support.fx import PageRig
+from support.routing import legacy6_routes
 from support.ui_pane import WIDE, _only
 from support.ui_shell import build_rig, frame
 from ui_driver import WIDGETS, Driver
@@ -105,7 +106,7 @@ def _routing_page(tmp_path, monkeypatch):
     with build_rig(tmp_path) as rig:
         panel = rig.panel
         table = Bindings.factory(path=routing.bindings_path(tmp_path))
-        table.set_routes(routing.legacy6_routes())
+        table.set_routes(legacy6_routes())
         panel.router = router = Router(rig.reg, table)
         router.table.add(Binding("hand:0", "macro.2", "position"))
         router.table.set_macros({

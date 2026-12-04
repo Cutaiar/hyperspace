@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The one migration: a library to the schemas this build reads — every
 loadable patch to ``hyperspace.loadable/13``, every patch to the current
-``hyperspace.patch``, its shows to install files.
+``hyperspace.patch``, its shows to install files, and this Mac's ``bindings.json``
+to ``hyperspace.bindings/4``.
 
 The app opens only those schemas and refuses an older file in words naming
 this tool; every step that lifts an old file lives in `tools/migration/`,
@@ -18,7 +19,10 @@ never see the other Mac: quit there first), then, in this order, because of what
 1. **One backup** of the whole library, ``<home>/library-backup-<stamp>/``, never inside it.
 2. **The trash is deleted, not converted**: ``<library>/trash`` and
    ``presets-backup-*``.
-3. **The retaper,** a no-op after the first (`retaper_plan`), and module presets and
+3. **The retaper,** a no-op after the first (`retaper_plan`); then this Mac's
+   ``<home>/bindings.json`` to ``hyperspace.bindings/4`` (`migration.bindings`: kept beside
+   itself as ``bindings.json.bak-v<schema>`` first; with no ``bindings.json``, an old
+   ``<home>/midi_map.json`` is read into one, and left as it is); then module presets and
    older patches into the current one (`group_plan`, `migration.fragments`).
 4. **Every loadable patch to** ``hyperspace.loadable/13``, in place: lifted by
    `migration.loadables.migrate` (the point clouds the patch's own nodes, one per cloud
@@ -44,8 +48,8 @@ never see the other Mac: quit there first), then, in this order, because of what
    before it leaves today's paths.
 
 A second run does nothing, and makes no backup. A run after an old build saved into the old
-folders takes those files as well. Each Mac's ``bindings.json`` moves at its own next launch,
-by the road it already has; ``last_show`` is read into ``last_install`` the same way.
+folders takes those files as well. ``last_show`` is read into ``last_install`` at the next
+launch.
 
 ``--to FOLDER`` writes each loadable patch that passed into FOLDER under its own file name:
 the library is read, never written, and no backup is made.
@@ -420,12 +424,12 @@ def retaper_plan(library: Path, home: Path) -> list[tuple[Path, object]]:
 def retaper_write(todo) -> list[str]:
     """Write `retaper_plan`'s documents (after the library's backup): the
     bindings table kept beside itself first, as the retaper keeps it."""
-    from hyperspace import routing
+    from tools.migration.bindings import backup as bindings_backup
     said = []
     for path, c in todo:
         if c.kind == "bindings":
             schema = str(json.loads(path.read_text()).get("schema", "")).rpartition("/")[2] or "0"
-            if routing.backup(path, schema) is None:
+            if bindings_backup(path, schema) is None:
                 said.append(f"{path.name}: not retapered — no backup could be made")
                 continue
         write(path, c.text.encode())
@@ -897,6 +901,10 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
     trash = trash_plan(library, home) if a.to is None else []
     tidy = tidy_plan(library) if a.to is None else []
     empties = empty_folders(library) if a.to is None else []
+    # this Mac's bindings.json, or its old midi_map.json
+    from tools.migration import bindings as table_tool
+    table, table_said, table_problems = (table_tool.survey(home) if a.to is None
+                                         else (None, [], []))
     if retapers:
         print(f"retaper first: {len(retapers)} document(s) without the taper marker — "
               + ", ".join(f"{c.kind} {p.name}" for p, c in retapers))
@@ -906,6 +914,8 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
             print(f"  {words}")
     for words in stayed:
         print(f"  {words}")
+    for words in (*table_said, *table_problems):
+        print(words)
     # the module presets and the /1 patches into the one shape
     moves, left = group_plan(library) if a.to is None else ([], [])
     if moves:
@@ -925,7 +935,7 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
     if a.apply:
         stale = any(_owed(p) for p in files)
         if not (stale or retapers or installs or moves or trash or tidy or empties or old_folder
-                or stayed):
+                or stayed or table):
             print("nothing to do: this library is already moved")
             return 0
         try:
@@ -940,6 +950,10 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
             print(problem)
         if retapers:
             print(f"retapered {len(retapers)} document(s) along the effect tapers")
+        table, _, _ = table_tool.survey(home)     # (over what the retaper wrote)
+        if table is not None:
+            table_problems += table_tool.write(table)
+            print(f"wrote {table.path}")
         moves, _ = group_plan(library)          # (over what the retaper wrote)
         for problem in group_write(moves):
             print(problem)
@@ -1025,7 +1039,7 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
                 "" if r.fixed else f"its {NEW} is not a fixed point",
                 "" if r.picture == "same" else f"round-trip picture {r.picture}") if w)
             print(f"  {r.file.removesuffix('.json')}: {why}")
-    return 1 if skipped or troubles else 0
+    return 1 if skipped or troubles or table_problems else 0
 
 
 if __name__ == "__main__":

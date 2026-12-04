@@ -1,11 +1,14 @@
 """Macros: depth subscribers scale routes, base subscribers follow the macro's base."""
 
+import json
+
 import pytest
 from support.loadable import boot, put
 from support.routing import rig
 
 from hyperspace import routing
 from hyperspace.bands import CEIL
+from hyperspace.library import LibraryError
 from hyperspace.routing import Binding, Bindings, Router
 
 
@@ -90,27 +93,23 @@ def test_a_performer_on_a_macro_moves_only_its_depth_subscribers_the_same_frame(
     assert bright.modulated and bright.norm == base  # the lane never touched the base
 
 
-def test_a_scale_on_a_patch_param_is_refused_with_a_note(tmp_path):
+@pytest.mark.parametrize("scale", ["view.speed", "macro.4"])
+def test_a_route_scaled_by_anything_but_a_shared_meta_param_is_refused(tmp_path, scale):
+    shared = {"source": "lane:0", "target": "rot.rate.ZW", "op": "push", "value": 0.0625,
+              "scale": "master.gain"}
     rows = [{"source": "hand:1", "target": "view.bright", "op": "push", "value": 0.3,
-             "scale": "view.speed"},                                  # performance: dropped
-            {"source": "lfo:1", "target": "fx.mix", "op": "push", "value": 0.3,
-             "scale": "macro.4"},                                     # a macro: a subscriber
-            {"source": "lane:0", "target": "rot.rate.ZW", "op": "push", "value": 0.0625,
-             "scale": "master.gain"}]                                 # session: kept
-    # the live table
-    t = Bindings.from_json({"schema": routing.SCHEMA, "bindings": rows})
-    assert [b.scale for b in t.bindings] == [None, None, "master.gain"]
-    assert t.bindings[0].value == 0.3 and t.changed
-    assert any("dropped the scale view.speed of hand:1 → view.bright" in n and "meta controller param" in n
-               for n in t.notes)
-    assert t.macros_doc() == {"macro.4": {"subs": [depth_sub("lfo:1", "fx.mix")]}}
-    # a loadable patch's load
+             "scale": scale}, shared]
     r = boot(tmp_path)
-    put(tmp_path, "SCALED", routes=rows, macros={})
-    r.loaded_patch.load("SCALED")
-    assert [b.scale for b in r.router.table.routes()] == [None, None, "master.gain"]
-    assert any("dropped the scale view.speed" in n for n in r.loaded_patch.notes)
-    assert r.router.table.macros_doc()["macro.4"]["subs"] == [depth_sub("lfo:1", "fx.mix")]
+    path = put(tmp_path, "SCALED", macros={})
+    doc = json.loads(path.read_text())
+    path.write_text(json.dumps({**doc, "routes": rows}))     # as no tool would leave it
+    before = r.router.table.routes()
+    with pytest.raises(LibraryError, match=f"scaled by {scale}, which is no shared meta param"):
+        r.loaded_patch.load("SCALED")
+    assert r.router.table.routes() == before                  # nothing landed
+    put(tmp_path, "SHARED", routes=[shared], macros={})
+    r.loaded_patch.load("SHARED")
+    assert [b.scale for b in r.router.table.routes()] == ["master.gain"]
     # the ROUTING page's combo offers shared meta params only
     from types import SimpleNamespace
 

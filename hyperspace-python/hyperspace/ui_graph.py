@@ -1484,9 +1484,8 @@ def delete_pressed() -> bool:
 
 def _row_on_key(panel, name: str) -> bool:
     """Does the live table have a row on key `name`? Asked only when it is
-    pressed. The factory table has none on either of the canvas's two (T
-    left the overlay and 0 the track restart, `routing.RETIRED_KEY_ROWS`),
-    but a row the owner learns onto one is the owner's: the canvas stands
+    pressed. The factory table has none on either of the canvas's two, but
+    a row the owner learns onto one is the owner's: the canvas stands
     down for it, as the player board's O does."""
     table = getattr(getattr(panel, "router", None), "table", None)
     rows = table.of("key") if table is not None else ()

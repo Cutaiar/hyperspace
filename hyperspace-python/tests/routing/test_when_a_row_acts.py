@@ -66,7 +66,7 @@ def test_a_route_on_an_unpublished_scheme_stays_in_the_table_and_moves_nothing(p
     data = {"schema": SCHEMA, "bindings": [
         {"source": "elsewhere:hat.N/hat.S", "target": p.id, "op": "push", "value": 0.5},
         {"source": "elsewhere:hat.N/hat.S", "target": "view.speed", "op": "step", "value": 1.0}]}
-    table = Bindings.from_json(data)
+    table = Bindings([Binding.from_json(d) for d in data["bindings"]])
     router = Router(rig.reg, table)
     assert router.lane("elsewhere:hat.N/hat.S")[1] == -1
     assert [b.source for b in table.bindings] == ["elsewhere:hat.N/hat.S"] * 2

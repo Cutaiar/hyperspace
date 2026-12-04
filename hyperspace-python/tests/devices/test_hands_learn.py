@@ -57,7 +57,7 @@ def test_a_hand_learn_lands_a_push_on_the_axis_that_moved(app, tmp_path):
     _frame(app)
     assert p.eff_norm == pytest.approx(0.25, abs=1e-4)
     # into the loaded preset: the table has it, bindings.json does not
-    on_disk = Bindings.load(app.table.path, legacy_midi=None)
+    on_disk = Bindings.load(app.table.path)
     assert on_disk.owner("view.inst_amp") is None
 
     # written by name, so the row is the same whatever lane the axis sits on
@@ -77,7 +77,7 @@ def test_a_hand_learn_lands_a_push_on_the_axis_that_moved(app, tmp_path):
     chain = Analyzer(Analyser())
     reg = build_registry(ViewState(), Control(chain), NS(chain=chain),
                          Library(tmp_path / "bare").install)
-    table = Bindings.load(tmp_path / "bare" / "bindings.json", legacy_midi=None)
+    table = Bindings.load(tmp_path / "bare" / "bindings.json")
     learn, router = Learn(reg, table), Router(reg, table)
     r = rig()
     run(r, 1, hand(), learn=learn, router=router)
@@ -90,7 +90,7 @@ def test_a_hand_learn_lands_a_push_on_the_axis_that_moved(app, tmp_path):
     assert b.motion == DEFAULT_ROUTE_FEEL
     b.motion = None                                   # the push's arithmetic, not its travel
     assert learn.learning is None and "learned view.inst_amp" in learn.last
-    assert Bindings.load(table.path, legacy_midi=None).owner("view.inst_amp") is None
+    assert Bindings.load(table.path).owner("view.inst_amp") is None
     run(r, 1, hand(direction=tilt(math.radians(13.0))), learn=learn, router=router)
     router.modulate()
     reg.apply()

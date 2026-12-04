@@ -159,7 +159,7 @@ SLOTS = 24                # the bank: F1–F8, then the desk's clip rows 4 and 5
 # is the name the rest of the app reads.
 # BANK8_BACKUP: the copy `Install.write` makes before the first write that
 # puts more than F_KEYS entries in a show file, <file>.bak-v2-bank8
-# (routing.backup's schema argument)
+# (`sharedfile.backup`'s version argument)
 BANK8_BACKUP = "2-bank8"
 # SPRING_BACKUP: the copy `Install.write` makes before the first write that
 # drops a show's stick spring in its old storage
@@ -1548,7 +1548,8 @@ class Install:
         if refused:
             raise LibraryError(f"not written: {refused}")
         if isinstance(old, dict):
-            from .routing import PAD_FEEL_OLD, backup
+            from .routing import PAD_FEEL_OLD
+            from .sharedfile import backup
             if (len(doc["bank"]) > F_KEYS and _bank_len(old) <= F_KEYS
                     and not _kept(path) and backup(path, BANK8_BACKUP) is None):
                 raise LibraryError(f"{path.name}: not written — no backup of the "

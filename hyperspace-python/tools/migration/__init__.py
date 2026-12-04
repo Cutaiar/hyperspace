@@ -10,4 +10,6 @@ lives here, and nothing under `hyperspace/` imports it:
   ``hyperspace.patch``;
 - `shows`: a show (``hyperspace.project/2`` or ``/3``) to its install
   file, and what an old show held that an old loadable patch takes.
+- `bindings`: a machine's ``bindings.json`` (or its old ``midi_map.json``)
+  to ``hyperspace.bindings/4``.
 """

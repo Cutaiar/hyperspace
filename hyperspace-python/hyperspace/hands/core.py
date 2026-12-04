@@ -1140,8 +1140,8 @@ def _keep(path: Path, schema: str = "1") -> Path:
     ``hands.json.bak-v1-<YYYYmmdd-HHMMSS>`` (then ``-2``, ``-3`` …) when
     that name is taken. An exclusive create, so nothing already there —
     an earlier backup, a copy the owner made — is ever overwritten.
-    routing.backup's naming and rule, spelled here because this module
-    imports nothing from the host (only its own package's signal and
+    The migration tool's naming and rule (tools/migration/bindings.backup),
+    spelled here because this module imports nothing from the host (only its own package's signal and
     tape). Raises OSError when no copy could be made; the caller saves
     all the same."""
     data = path.read_bytes()

@@ -43,7 +43,7 @@ def boot(home, show: str | None = None):
     sequencer.register(reg, sequencer.Sequencer(), clock)
     # the table before attach, as app.main reads it: the desk's meta controller
     # param (`desk.slew`) is the table's and exists when the show lands
-    table = Bindings.load(bindings_path(home), legacy_midi=None)
+    table = Bindings.load(bindings_path(home))
     routing.register_desk(reg, table)
     lib.attach(reg)
     router = Router(reg, table)

@@ -285,12 +285,12 @@ def test_a_second_pad_publishes_under_its_qualifier_instead_of_colliding(monkeyp
 
 def test_a_meta_hit_row_waits_dormant_while_its_device_is_not_listed(tmp_path):
     path = tmp_path / "bindings.json"
-    table = routing.Bindings.load(path, legacy_midi=None)
+    table = routing.Bindings.load(path)
     on = Binding("phone:hit", "view.points", "toggle")
     off = Binding("phone:pad", "view.lines", "fire", enabled=False)
     table.bindings += [on, off]
     table.write()
-    again = routing.Bindings.load(path, legacy_midi=None)
+    again = routing.Bindings.load(path)
     rows = {(b.source, b.target, b.op, b.enabled) for b in again.bindings
             if b.source.startswith("phone:")}
     assert rows == {("phone:hit", "view.points", "toggle", True),

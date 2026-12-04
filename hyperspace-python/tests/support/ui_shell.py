@@ -21,6 +21,7 @@ from hyperspace.params import build_registry
 from hyperspace.routing import Bindings, Router
 from hyperspace.ui import PAGE_KEYS, PageHistory, Panel, apply_style, load_fonts, panel_w
 from hyperspace.view import ViewState
+from support.routing import legacy6_routes
 
 
 class FakeLeap:
@@ -101,7 +102,7 @@ def build_rig(tmp_path, renderer=None):
     panel.output = output
     panel.outputs = slots
     router = Router(reg, table)
-    router.table.set_routes(routing.legacy6_routes())   # a house preset's performer rows
+    router.table.set_routes(legacy6_routes())   # a house preset's performer rows
     loaded_patch = LoadedPatch(lib, reg, router)  # the bank and the preset strip, as app.py builds them
     # nothing landed is the empty frame (every output black); the
     # app always lands its startup loadable patch — here today's frame, as one would

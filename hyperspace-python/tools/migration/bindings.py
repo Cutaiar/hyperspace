@@ -1,0 +1,580 @@
+"""A machine's older ``bindings.json`` to ``hyperspace.bindings/4``.
+
+The app reads ``hyperspace.bindings/4`` only (`routing.Bindings.load`) and
+refuses anything else in words naming `tools/migrate_library.py`, leaving the
+file as it is (`routing.refusal`). What lifts an older table lives here:
+
+- `migrate`: a table of schema ``/1``, ``/2``, ``/3`` or none, or a ``/4`` one
+  the app refuses (an earlier build's holds ``pad_layout``), to the ``/4``
+  document the app reads. In order: a ``midi_map.json`` row read as a row
+  (`from_midi_v1`); schema 1's performer ops renamed (`migrate_v1`); the
+  MIDI rows of a file before schema 3 sorted into the desk's layers
+  (`sort_layers`); the sources and the ``overlay.*`` targets of a file before
+  ``/4`` in today's words (`old_words`); the band scenes' params by the
+  analyzer presets' ids (`renamed_params`); a route's ``scale`` settled
+  (`migrate_scales`); a row latching a held-only param dropped
+  (`drop_latches`); the factory rows that moved brought up to date
+  (`remap_old_rows`); and a loadable patch's part (performer rows,
+  patch-layer rows, ``macros``, ``values``) dropped: the file keeps the meta
+  controller's rows only.
+- `from_midi_map`: a machine with no ``bindings.json`` but midi.py's
+  ``midi_map.json``: the factory table with the old map's rows in place of
+  its MIDI part, then `migrate`.
+- `plan` and `write`: one machine's file, read back through the app's own
+  reader and checked to be a fixed point, then written after a copy of the
+  file as it was (`backup`).
+
+`migrate_scales` also settles a loadable patch's routes (`loadables`).
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import time
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import Any
+
+from hyperspace import apc40, routing
+from hyperspace.params import CHASE_PARAM, F_KEYS, is_shared_meta_id
+from hyperspace.routing import (
+    SCHEMA,
+    SHIFT_PARAM,
+    Binding,
+    Macro,
+    Sub,
+    factory_desk,
+    is_continuous,
+    is_macro,
+    is_meta_row,
+    latch_refusal,
+    macros_of,
+    referee,
+)
+from hyperspace.routing_sources import nsew
+
+KIND = "hyperspace.bindings"
+SCHEMA_V1 = f"{KIND}/1"
+SCHEMA_V2 = f"{KIND}/2"
+SCHEMA_V3 = f"{KIND}/3"
+OLD_SCHEMAS = (None, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3)
+# midi.py's version-1 file, in the machine home beside the config
+MIDI_MAP = "midi_map.json"
+
+# midi_map.json's `mode` → op
+MODE_TO_OP = {"abs": "abs", "rel": "rel", "rel64": "rel64", "trigger": "toggle",
+              "momentary": "momentary", "set": "set", "step": "step"}
+# schema 1's performer ops → schema 2's. The value-replacing op has no twin
+# but a push on a base of 0, which a file can't ask for, so it is dropped
+V1_TO_OP = {"mod": "push", "span": "position", "abs": "position"}
+V1_REPLACE = "replace"
+
+# the pre-split ids the factory rows named before `bindings/4`
+OVERLAY_ALIASES = {"overlay.on": "output.overlay", "overlay.passthrough": "output.passthrough",
+                   "overlay.bg": "output.bg", "overlay.alpha": "output.alpha",
+                   "overlay.monitor": "output.monitor"}
+
+# the analyzer's band scenes are its presets: a row on the old params, or a
+# sink row sending one (``param:<id>``), names the new
+RENAMED_PARAMS = {"scene.select": "band.preset", "scene.reset_all": "band.reload"}
+
+# the dial's readings were `desk.pad.dial.*`; a row learned onto one is the
+# loadable patch's `pad.dial.*` now
+OLD_DIAL = "desk.pad.dial."
+
+# the APC40's older factory rows, (source, target, op, value) → (target, op, value).
+# Clip rows 4 and 5 set the shape once (pad k of row 4 shape k, of row 5 shape
+# 8 + k); they load the bank's slots 9–24 now
+BANK_REMAP: dict[tuple[str, str, str, float], tuple[str, str, float]] = {
+    (source, "view.shape", "set", float(k - F_KEYS)): ("preset.select", "set", float(k))
+    for k, source in routing.FAR_PADS}
+# TAP TEMPO and NUDGE ± are the clock's; the crossfader is the decks' and
+# MASTER the dim. One pass applies one key, so every older crossfader row goes
+# straight to the newest
+APC_REMAP: dict[tuple[str, str, str, float], tuple[str, str, float]] = {
+    (f"note:0:{apc40.N_TAP}", "theme.next", "toggle", 1.0): ("tempo.tap", "toggle", 1.0),
+    (f"note:0:{apc40.N_NUDGE_P}", "view.shape", "step", 1.0): ("tempo.nudge", "step", 1.0),
+    (f"note:0:{apc40.N_NUDGE_M}", "view.shape", "step", -1.0): ("tempo.nudge", "step", -1.0),
+    (f"cc:0:{apc40.CC_XFADE}", "output.bg", "abs", 1.0): ("output.xfade", "abs", 1.0),
+    (f"cc:0:{apc40.CC_XFADE}", "output.dim", "abs", 1.0): ("output.xfade", "abs", 1.0),
+    (f"cc:0:{apc40.CC_MASTER}", "master.gain", "abs", 1.0): ("output.dim", "abs", 1.0),
+    **BANK_REMAP,
+}
+# the track faders' audio strip, once invariant, is the SHIFT layer's: an
+# exact row with no layer is given the global one
+FADER_SHIFT_ROWS: frozenset[tuple[str, str, str, float]] = frozenset(
+    (f"cc:{ch}:{apc40.CC_FADER}", pid, "abs", 1.0)
+    for ch, pid in zip(apc40.TRACK_FADERS, apc40.SHIFT_FADERS))
+# the label a remap's note gives each source; any other source is "base"
+APC_REMAP_PLAN = {f"cc:0:{apc40.CC_XFADE}": "crossfade",
+                  f"cc:0:{apc40.CC_MASTER}": "crossfade",
+                  **{source: "far pads" for _k, source in routing.FAR_PADS},
+                  **{source: "desk" for source, *_ in FADER_SHIFT_ROWS},
+                  f"note:0:{apc40.N_QUANT}": "base"}
+# QUANT walks the bank: added only where TAP TEMPO's theme row moved away
+QUANT_ROW = (f"note:0:{apc40.N_QUANT}", "preset.next", "toggle", 1.0)
+# HOLD, TAKE and DROP are gone
+GONE_TARGETS = frozenset(("output.hold", "output.take", "output.drop"))
+# the clip-stop SAVE AS bar: a held empty bank pad saves into its slot
+RETIRED_ROWS: frozenset[tuple[str, str, str, float]] = frozenset(
+    (f"note:{k}:{apc40.N_CLIPSTOP}", "preset.save_new", "hold", 1.0) for k in range(8))
+# T tidies GRAPH and 0 fits it: the old factory rows on them go, each with its words
+RETIRED_KEY_ROWS: dict[tuple[str, str, str, float], str] = {
+    ("key:T", "output.overlay", "toggle", 1.0):
+        "T tidies the graph now: the overlay keeps the panel's toggle and the "
+        "APC40's MASTER select",
+    ("key:0", "audio.restart", "fire", 1.0):
+        "0 fits the graph now: the track restarts from the panel's AUDIO section",
+}
+# the theme bank is the loadable patch bank: any row on a theme param moves
+# to the patch param of the same slot
+THEME_TO_BANK = {
+    "theme.select": "preset.select", "theme.next": "preset.next",
+    "theme.prev": "preset.prev",
+    **{f"theme.{w}.{k}": f"preset.{w}.{k}" for w in ("load", "save") for k in range(F_KEYS)},
+}
+# the pad's older factory rows → the current layout (`routing.padmap`), by the
+# layout that moved each; None drops the row. Every older form of a row maps
+# straight to the newest. A file's `pad_layout` names the newest it has seen:
+# a layout moves only a file that has not seen it, so a row written by hand
+# later that is a twin of an old one stays
+PAD_LAYOUTS: dict[str, dict[tuple[str, str, str, float], tuple[str, str, float] | None]] = {
+    "2026-10-14": {
+        ("pad:RSTICK", "camera.reset", "fire", 1.0): ("rot.reset_w", "fire", 1.0),
+        ("pad:S", "view.rotate", "toggle", 1.0): ("view.faces", "toggle", 1.0),
+        ("pad:N", "view.faces", "toggle", 1.0): ("view.lines", "toggle", 1.0),
+        ("pad:MENU", "ui.cheatsheet", "toggle", 1.0): None,
+    },
+    "2026-10-29": {
+        ("pad:W", "view.points", "toggle", 1.0): ("view.screen_strokes", "toggle", 1.0),
+        ("pad:W", "preset.prev", "fire", 1.0): ("view.screen_strokes", "toggle", 1.0),
+        ("pad:E", "preset.next", "fire", 1.0): ("view.points", "toggle", 1.0),
+        ("pad:E", "theme.next", "fire", 1.0): ("view.points", "toggle", 1.0),
+        ("pad:E", "preset.list.next", "fire", 1.0): ("view.points", "toggle", 1.0),
+        ("pad:W", "preset.list.prev", "fire", 1.0): ("view.screen_strokes", "toggle", 1.0),
+    },
+    "2026-11-04": {
+        ("pad:VIEW", "tempo.tap", "fire", 1.0): (CHASE_PARAM, "momentary", 1.0),
+        ("pad:VIEW", "ui.panel", "toggle", 1.0): (CHASE_PARAM, "momentary", 1.0),
+        ("pad:MENU", "preset.save_new", "hold", 1.0): None,
+        ("hat:W", "preset.list.prev", "hold", 1.0): None,
+        ("hat:E", "preset.list.next", "hold", 1.0): None,
+        ("hat:W", "view.speed", "step", -4.0): None,
+        ("hat:E", "view.speed", "step", 4.0): None,
+    },
+}
+PAD_LAYOUT_KEY = "pad_layout"
+PAD_LAYOUT_NEWEST = max(PAD_LAYOUTS)
+# row → (the layout that moved it, what it became)
+PAD_REMAP = {key: (when, hit) for when, rows in PAD_LAYOUTS.items() for key, hit in rows.items()}
+# what an older file held that a loadable patch holds now
+PATCH_KEYS = ("macros", "values")
+
+
+def _key(b: Binding) -> tuple[str, str, str, float]:
+    return (b.source, b.target, b.op, float(b.value))
+
+
+def from_midi_v1(d: dict) -> Binding:
+    """A midi.py version-1 row: {param, kind, number, channel, mode, …}."""
+    src = Binding.midi_source(d["kind"], d.get("channel"), d.get("number", 0))
+    b = Binding(src, d["param"], MODE_TO_OP.get(d.get("mode", "abs"), "abs"))
+    for f in ("value", "pickup", "feedback", "on", "off", "ring"):
+        if f in d:
+            setattr(b, f, d[f])
+    return b
+
+
+def read_row(d: dict) -> Binding:
+    """A stored row of any older form as a `Binding`."""
+    if "source" not in d and "kind" in d:
+        return from_midi_v1(d)
+    return Binding.from_json(d)
+
+
+def migrate_v1(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
+    """Schema 1 → 2: the performer ops renamed (`mod` → push, `span` →
+    position, a lane-scheme `abs` → position at depth 1), `replace` dropped.
+    Returns (rows, a note per row dropped)."""
+    out: list[Binding] = []
+    notes: list[str] = []
+    for b in rows:
+        if not is_continuous(b.scheme):
+            out.append(b)
+            continue
+        op = V1_TO_OP.get(b.op)
+        if op is None:
+            why = f"no such op in {SCHEMA}"
+            if b.op == V1_REPLACE:
+                why += " — a push on a base of 0 is the additive twin"
+            notes.append(f"dropped {b.source} → {b.target} ({b.op}): {why}")
+            continue
+        if b.op == "abs":            # a learned hand: the whole throw
+            b.value = 1.0
+        b.op = op
+        out.append(b)
+    return out, notes
+
+
+def sort_layers(rows: list[Binding], profile: str = "apc40") -> tuple[list[Binding], list[str]]:
+    """An older file's MIDI rows given their layers: a row identical to a
+    factory row in (source, target, op, value) takes that row's layer; any
+    other row on an invariant factory control stays invariant; any other
+    row goes to the patch layer. A row on SHIFT's note is dropped (SHIFT is
+    the layer latch). Then the factory's global rows and SHIFT are added
+    where the file has no row on that control for that layer. A profile
+    with no factory map keeps every row invariant. Returns (rows, notes)."""
+    rows = list(rows)
+    factory = factory_desk(profile)
+    if not factory:
+        return rows, []
+    layer_of = {_key(f): f.layer for f in factory}
+    invariant = [f for f in factory if f.layer is None]
+    shift_row = Binding(routing.SHIFT_SOURCE, SHIFT_PARAM, "toggle")
+    notes: list[str] = []
+    shift = [b for b in rows if b.is_midi and b.overlaps(shift_row) and b.target != SHIFT_PARAM]
+    for b in shift:
+        notes.append(f"dropped {b.source} → {b.target}: SHIFT is the desk's layer latch")
+    rows = [b for b in rows if not any(b is x for x in shift)]
+    n = 0
+    for b in rows:
+        if not b.is_midi:
+            continue
+        key = _key(b)
+        if key in layer_of:
+            b.layer = layer_of[key]
+        elif any(b.overlaps(f) for f in invariant):
+            b.layer = None
+        else:
+            b.layer = "preset"
+        n += 1
+    if n:
+        notes.insert(0, f"sorted {n} MIDI rows into the desk's layers")
+    for f in factory:
+        if f.layer != "global" and f.source != routing.SHIFT_SOURCE:
+            continue
+        if any(b.is_midi and b.layer == f.layer and b.overlaps(f) for b in rows):
+            continue
+        rows.append(f)
+        where = "the global layer" if f.layer else "invariant"
+        notes.append(f"added {f.source} → {f.target} ({where})")
+    return rows, notes
+
+
+def old_words(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
+    """A file before `bindings/4` in today's words: the sources (`nsew`) and the
+    `overlay.*` targets. Returns (rows, a note per row that moved)."""
+    out, notes = [], []
+    for b in rows:
+        source, target = nsew(b.source), OVERLAY_ALIASES.get(b.target, b.target)
+        if (source, target) != (b.source, b.target):
+            notes.append(f"renamed {b.source} → {b.target} to {source} → {target} (old words)")
+            b = replace(b, source=source, target=target)
+        out.append(b)
+    return out, notes
+
+
+def renamed_params(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
+    """Each row's target, and a sink row's ``param:<id>`` source, by its
+    current id (RENAMED_PARAMS), on any schema. Returns (rows, a note per row
+    that moved)."""
+    out, notes = [], []
+    for b in rows:
+        target = RENAMED_PARAMS.get(b.target, b.target)
+        source = b.source
+        head, sep, pid = b.source.partition(":")
+        if sep and head.partition(routing.QUALIFIER)[0] == "param" and pid in RENAMED_PARAMS:
+            source = f"{head}:{RENAMED_PARAMS[pid]}"
+        if (source, target) != (b.source, b.target):
+            notes.append(f"renamed {b.source} → {b.target} to {source} → {target} "
+                         "(the band scenes are the analyzer's presets)")
+            b = replace(b, source=source, target=target)
+        out.append(b)
+    return out, notes
+
+
+def migrate_scales(rows: list[Binding], macros: dict[str, Macro]) -> list[str]:
+    """A route's `scale` settled: it is the meta controller's attenuator, so it
+    names a shared meta param (`master.gain`, the drive fader) and is kept
+    only then. `scale: "macro.N"` becomes a depth subscriber of macro.N
+    `from 0, to 1` (unless an identical one is there) and the row loses the
+    field; a `scale` naming any other param is dropped, the depth left as it
+    is. Edits `rows` and `macros` in place; returns a note per row."""
+    notes: list[str] = []
+    for b in rows:
+        if b.scale is None or is_shared_meta_id(b.scale):
+            continue
+        if not is_macro(b.scale):
+            notes.append(f"dropped the scale {b.scale} of {b.source} → {b.target}: a route's "
+                         "scale is a meta controller param; a macro "
+                         "attenuates a route as its depth subscriber")
+            b.scale = None
+            continue
+        m = macros.setdefault(b.scale, Macro())
+        sub = Sub(depth=(b.source, b.target), lo=0.0, hi=1.0)
+        if sub not in m.subs:
+            m.subs.append(sub)
+        notes.append(f"moved {b.source} → {b.target} × {b.scale} to a depth subscriber "
+                     f"of {b.scale}.")
+        b.scale = None
+    return notes
+
+
+def drop_latches(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
+    """`rows` less any row `routing.latch_refusal` refuses, with a note for each."""
+    kept, notes = [], []
+    for b in rows:
+        why = latch_refusal(b)
+        if why is None:
+            kept.append(b)
+        else:
+            notes.append(f"dropped {b.source} → {b.target} ({b.op}): {why}")
+    return kept, notes
+
+
+def remap_old_rows(rows: list[Binding], profile: str = "apc40", seen: str = ""
+                   ) -> tuple[list[Binding], list[str]]:
+    """The factory rows that moved, brought up to date: a row on the dial's
+    old ids moved to `pad.dial.*` (OLD_DIAL); the clip-stop SAVE AS bar, the
+    old T and 0 key rows and any row on HOLD, TAKE or DROP dropped
+    (RETIRED_ROWS, RETIRED_KEY_ROWS, GONE_TARGETS); the APC40's old factory
+    rows swapped for the new (APC_REMAP: the clock's three buttons, the
+    crossfader, MASTER, the sixteen far pads, which also leave the patch
+    layer and take the factory row's light); the track faders' eight audio
+    rows given the SHIFT layer (FADER_SHIFT_ROWS); the pad's old factory rows
+    moved to the current layout (PAD_LAYOUTS newer than `seen`); any row on
+    a ``theme.*`` param moved to the ``preset.*`` param of the same slot
+    (THEME_TO_BANK); and QUANT given the bank walk where TAP TEMPO's theme
+    row moved away and the note is free. Exact rows only: a row the owner
+    changed matches no key and stays. Idempotent. Returns (rows, a note
+    per change)."""
+    out: list[Binding] = []
+    notes: list[str] = []
+    moved_theme = False
+    for b in rows:
+        if b.target.startswith(OLD_DIAL):
+            target = "pad.dial." + b.target[len(OLD_DIAL):]
+            notes.append(f"moved {b.source} → {b.target} to {target} (the dial's readings "
+                         "are the loadable patch's: the row acts on the deck the pad is on)")
+            b = replace(b, target=target)
+        key = _key(b)
+        if key in RETIRED_ROWS:
+            notes.append(f"removed {b.source} → {b.target} (the clip-stop SAVE AS bar is "
+                         "retired: hold an empty bank pad to save into it; the row is free)")
+            continue
+        if key in RETIRED_KEY_ROWS:
+            notes.append(f"removed {b.source} → {b.target} ({RETIRED_KEY_ROWS[key]})")
+            continue
+        if b.target in GONE_TARGETS:
+            notes.append(f"removed {b.source} → {b.target} (HOLD, TAKE and DROP are gone: "
+                         "the crossfade and \"copy on air to off air\" replace them; the "
+                         "row is free)")
+            continue
+        hit = APC_REMAP.get(key) if profile == "apc40" else None
+        if hit is not None:
+            target, op, value = hit
+            plan = APC_REMAP_PLAN.get(b.source, "base")
+            notes.append(f"remapped {b.source}: {b.target} → {target} (the APC40 map: "
+                         f"{plan})")
+            moved_theme = moved_theme or b.target == "theme.next"
+            b = replace(b, target=target, op=op, value=value)
+            if plan == "far pads":
+                b = replace(b, layer=None, feedback="led", on=apc40.GREEN, off=0)
+        elif key in FADER_SHIFT_ROWS and b.layer is None:
+            notes.append(f"moved {b.source} → {b.target} to the SHIFT layer (the APC40 "
+                         "map: the track faders are the patches')")
+            b = replace(b, layer="global")
+        elif key in PAD_REMAP and PAD_REMAP[key][0] > seen:
+            when, pad_hit = PAD_REMAP[key]
+            if pad_hit is None:
+                notes.append(f"removed {b.source} → {b.target} (the pad layout of "
+                             f"{when}: the button is free)")
+                continue
+            target, op, value = pad_hit
+            notes.append(f"remapped {b.source}: {b.target} → {target} (the pad layout "
+                         f"of {when})")
+            b = replace(b, target=target, op=op, value=value)
+        elif b.target in THEME_TO_BANK:
+            target = THEME_TO_BANK[b.target]
+            notes.append(f"remapped {b.source}: {b.target} → {target} (the patch bank)")
+            b = replace(b, target=target)
+        out.append(b)
+    if moved_theme:
+        source, target, op, value = QUANT_ROW
+        new = Binding(source, target, op, value, feedback="led")
+        if not any(b.source == source or (b.is_midi and b.overlaps(new)) for b in out):
+            out.append(new)
+            notes.append(f"added {source} → {target} (the APC40 map: base)")
+    return out, notes
+
+
+def _pad_layout(data: dict) -> str:
+    return str(data.get(PAD_LAYOUT_KEY) or "")
+
+
+def owed(data: Any) -> bool:
+    """Whether a ``bindings.json`` document is one this tool lifts: one the
+    app refuses (`routing.refusal`)."""
+    return routing.refusal(data) is not None
+
+
+def migrate(data: dict) -> tuple[dict, list[str]]:
+    """An older ``bindings.json`` document as a ``/4`` one, and a note per
+    change. Raises ValueError or TypeError for a document that is no
+    binding table this tool knows (a newer schema, another kind)."""
+    if not isinstance(data, dict):
+        raise TypeError("not a bindings table")
+    schema = data.get("schema")
+    if schema not in (*OLD_SCHEMAS, SCHEMA):
+        raise ValueError(f"unknown schema {schema!r}")
+    profile = str(data.get("profile") or "apc40")
+    rows = [read_row(d) for d in data.get("bindings") or []]
+    notes: list[str] = []
+    if schema in (SCHEMA_V1, None):
+        rows, more = migrate_v1(rows)
+        notes += more
+    if schema in (SCHEMA_V1, SCHEMA_V2, None) and any(b.is_midi for b in rows):
+        rows, more = sort_layers(rows, profile)
+        notes += more
+    if schema != SCHEMA:
+        rows, more = old_words(rows)
+        notes += more
+    rows, more = renamed_params(rows)
+    notes += more
+    notes += migrate_scales(rows, macros_of(data.get("macros")))
+    rows, more = drop_latches(rows)
+    notes += more
+    rows, more = remap_old_rows(rows, profile, _pad_layout(data))
+    notes += more
+    kept = []
+    for b in rows:
+        if is_meta_row(b):
+            kept.append(b)
+        else:
+            notes.append(f"dropped {b.source} → {b.target} ({b.op}): a loadable patch's "
+                         "row; the file keeps the meta controller's rows only")
+    for k in PATCH_KEYS:
+        if data.get(k):
+            notes.append(f"dropped the file's {k}: a loadable patch's")
+    kept, dropped = referee(kept)
+    notes += [f"dropped {b.source} → {b.target}: {why}" for b, why in dropped]
+    out: dict[str, Any] = {"schema": SCHEMA, "profile": profile,
+                           "bindings": [b.to_json() for b in kept]}
+    for k in ("sinks_seeded", routing.UNITS_KEY):
+        if k in data:
+            out[k] = data[k]
+    return out, notes
+
+
+def from_midi_map(data: dict, profile: str = "apc40") -> tuple[dict, list[str]]:
+    """midi.py's version-1 ``midi_map.json`` as a ``/4`` document: the
+    factory table's keys and pad with the old map's rows in place of its MIDI
+    part, sorted into the desk's layers, then `migrate`d. A knob the old map
+    had off the factory's is a patch-layer row, which the file does not keep."""
+    profile = str(data.get("profile") or profile)
+    rows = [read_row(d) for d in data.get("bindings") or []]
+    for b in rows:
+        b.layer = None
+    factory = routing.Bindings.factory(profile)
+    doc = {"schema": SCHEMA_V2, "profile": profile, PAD_LAYOUT_KEY: PAD_LAYOUT_NEWEST,
+           "bindings": [*(b.to_json() for b in factory.bindings if not b.is_midi),
+                        *(b.to_json() for b in rows)]}
+    out, notes = migrate(doc)
+    return out, [f"read {len(rows)} rows from {MIDI_MAP}", *notes]
+
+
+@dataclass
+class Move:
+    """One machine's ``bindings.json`` on its way to ``/4``."""
+
+    path: Path                 # the file written
+    source: Path               # the file read: `path`, or the old midi_map.json
+    old: str                   # the schema read, for the backup's name
+    text: str                  # what is written
+    notes: list[str]
+
+
+def _version(schema: Any) -> str:
+    return str(schema).rpartition("/")[2] if isinstance(schema, str) else "1"
+
+
+def _text(doc: dict) -> str:
+    """`doc` as the app writes it, read back through the app's reader: a
+    fixed point, or ValueError."""
+    text = routing.Bindings.from_json(doc).dumps()
+    again = routing.Bindings.from_json(json.loads(text)).dumps()
+    if again != text:
+        raise ValueError("the migrated table is not a fixed point of the app's reader")
+    return text
+
+
+def plan(home: Path) -> Move | None:
+    """What this machine's ``bindings.json`` needs: None when it is current
+    or there is none (and no ``midi_map.json``). Raises ValueError for a file
+    this tool can't read."""
+    path = home / routing.FILE
+    if path.is_file():
+        data = json.loads(path.read_text())
+        if not owed(data):
+            return None
+        doc, notes = migrate(data)
+        return Move(path, path, _version(data.get("schema")), _text(doc), notes)
+    old = home / MIDI_MAP
+    if old.is_file():
+        doc, notes = from_midi_map(json.loads(old.read_text()))
+        return Move(path, old, "midi", _text(doc), notes)
+    return None
+
+
+def survey(home: Path) -> tuple[Move | None, list[str], list[str]]:
+    """`plan` for a run of the tool: the move, the lines that say what it
+    does, and the problems (a file this tool can't read is one, and no
+    move)."""
+    try:
+        move = plan(home)
+    except (OSError, ValueError, TypeError, KeyError) as e:
+        return None, [], [f"{home / routing.FILE}: not migrated — {e}"]
+    if move is None:
+        return None, [], []
+    head = f"{move.path.name}: {move.source.name} ({move.old}) → {SCHEMA}, "
+    said = [f"{head}{len(move.notes)} change(s)", *(f"  {note}" for note in move.notes)]
+    return move, said, []
+
+
+def backup(path: Path, schema: str) -> Path | None:
+    """The file as it is, kept beside itself before a rewrite:
+    ``<file>.bak-v<schema>`` the first time, ``<file>.bak-v<schema>-<stamp>``
+    when that name is taken, so nothing already there is ever overwritten.
+    Returns the path written, None when no copy could be made."""
+    bak = path.with_name(f"{path.name}.bak-v{schema}")
+    if bak.exists():
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        bak = path.with_name(f"{path.name}.bak-v{schema}-{stamp}")
+        n = 1
+        while bak.exists():
+            n += 1
+            bak = path.with_name(f"{path.name}.bak-v{schema}-{stamp}-{n}")
+    try:
+        with open(bak, "xb") as f:
+            f.write(path.read_bytes())
+    except OSError as e:
+        print(f"backup: no backup of {path}: {e}", file=sys.stderr)
+        return None
+    return bak
+
+
+def write(move: Move) -> list[str]:
+    """Write `move`: the file there kept first (`backup`), and nothing
+    written without that copy. Returns the problems, in words."""
+    if move.path.exists() and backup(move.path, move.old) is None:
+        return [f"{move.path}: not migrated — no backup could be made"]
+    tmp = move.path.with_name(f".{move.path.name}.migrate-{time.time_ns()}.tmp")
+    try:
+        tmp.write_text(move.text)
+        tmp.replace(move.path)
+    except OSError as e:
+        return [f"{move.path}: not migrated — {e}"]
+    finally:
+        tmp.unlink(missing_ok=True)
+    return []

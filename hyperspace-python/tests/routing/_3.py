@@ -11,6 +11,7 @@ import mido
 import numpy as np
 import pytest
 from support.meta_controller import _pointed
+from support.routing import legacy6_routes
 from support.totem import FakePad as TotemPad
 from support.totem import rig as totem_rig
 from support.undo import boot
@@ -34,7 +35,7 @@ def meta_rows() -> list[Binding]:
 def house(**kw) -> Bindings:
     """The factory table with the house presets' performer rows."""
     t = Bindings.factory(**kw)
-    t.set_routes(routing.legacy6_routes())
+    t.set_routes(legacy6_routes())
     return t
 
 

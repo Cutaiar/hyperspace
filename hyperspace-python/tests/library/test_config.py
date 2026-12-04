@@ -17,7 +17,7 @@ def test_a_config_that_will_not_parse_is_the_defaults_with_the_error_said(tmp_pa
     # a scalar where a table belongs: every section is guarded, each bad one is named
     p.write_text("midi = true\noutput = 3\n[bridge]\nenabled = true\n")
     cfg = config.load(p)
-    assert cfg["midi"] == {**config.DEFAULTS["midi"], "map": str(tmp_path / "midi_map.json")}
+    assert cfg["midi"] == config.DEFAULTS["midi"]
     assert cfg["output"] == config.DEFAULTS["output"]
     assert cfg["bridge"]["enabled"] is True                    # the good section still lands
     assert "[midi] must be a table" in cfg["error"] and "[output] must be a table" in cfg["error"]
@@ -311,7 +311,7 @@ def test_the_old_device_tables_translate_into_entries(tmp_path, capsys):
                    "hid": True, "controller": "any",
                    "dial_left": "petal", "dial_right": "blend"}
     assert midi == {"role": "apc40", "kind": "midi", "enabled": True, "port": None,
-                    "profile": "apc40", "map": str(tmp_path / "midi_map.json")}
+                    "profile": "apc40"}
     assert {k for k in leap if k not in ("role", "kind", "enabled")} == set(cfg["hands"]) - {"enabled"}
     assert bridge["send"] == ["lane:*"] and bridge["in_lanes"] == 16
     p.write_text('[midi]\nport = "Launchpad"\n[hands]\nenabled = true\ntape = "t.json"\n'
