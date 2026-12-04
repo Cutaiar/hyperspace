@@ -81,6 +81,7 @@ IDLE_ALPHA = 0.45   # how much of an idle strip's rows shows through the veil
 NOTICE_PAD = imgui.ImVec2(10.0, 7.0)
 NOTICE_FILL = 0.10
 NOTICE_EDGE = 0.38
+CAUTION_ICON = "triangle_alert"     # Lucide's name (hyperspace/dkit/icons.py)
 # idle by its wires or a mix at 0 alone: the notice says so, no veil
 UNVEILED = frozenset({UNREACHED, UNFED, "fx mix 0", "mix 0"})
 # why_idle's reason → the strip's line, then the chip beside it, the param
@@ -613,7 +614,7 @@ def why_idle(fx, name: str, faces_on: bool = True, reached: bool = True,
 
 def _idle_line(panel, name: str, reason: str) -> None:
     """The open strip's notice saying why its effect is not running: an
-    amber plate the pane's width, a caution mark, the reason (wrapped where
+    amber plate the pane's width, Lucide's caution triangle, the reason (wrapped where
     the pane is narrow) and, for the three reasons a click mends, the chip
     that mends it at the right end. The chip writes a base through
     Param.set, as the checks do."""
@@ -660,15 +661,11 @@ def _idle_line(panel, name: str, reason: str) -> None:
 
 
 def _caution_mark(dl, at: imgui.ImVec2, size: float) -> None:
-    """A caution triangle with its stroke and dot, `size` square at `at`."""
-    lo, hi = at.y + size * 0.10, at.y + size * 0.90
-    mid = at.x + size * 0.5
-    dl.add_triangle_filled(imgui.ImVec2(mid, lo), imgui.ImVec2(at.x + size, hi),
-                           imgui.ImVec2(at.x, hi), ui.u32(ui.CAUTION))
-    ink = ui.u32(ui.PALETTE_INK)
-    t = max(1.5, size * 0.11)
-    dl.add_line(imgui.ImVec2(mid, lo + size * 0.30), imgui.ImVec2(mid, lo + size * 0.56), ink, t)
-    dl.add_circle_filled(imgui.ImVec2(mid, hi - size * 0.13), t * 0.6, ink)
+    """Lucide's `triangle_alert`, stroked in the caution amber, `size` square
+    at `at`. Off the kit there is no icon to draw: its room is left empty."""
+    if ui_kit.ready():
+        c = ui.CAUTION
+        ui_kit.mod("draw").icon(dl, CAUTION_ICON, at.x, at.y, size, (c.x, c.y, c.z, c.w))
 
 
 def _relearn_frame(panel, rects: dict) -> None:

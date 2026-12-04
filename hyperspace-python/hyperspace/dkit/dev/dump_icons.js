@@ -29,6 +29,8 @@ const WANT = [
   "mouse-pointer-2", "list-music", "users", "route", "cpu", "audio-lines",
   "snowflake", "grid-3x3", "film", "hand", "video", "monitor",
   "save", "save-all", "rotate-ccw", "folder-open",
+  // an effect strip's idle notice (hyperspace/ui_fx.py)
+  "triangle-alert",
 ]
 
 // __dirname is <repo>/hyperspace-python/hyperspace/dkit/dev, and prototypes/ is
