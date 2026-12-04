@@ -4977,11 +4977,11 @@ def _stripe(st: dict, b: graphview.VBundle, a: str, z: str) -> None:
     wide = bundle_thickness(b.count)
     slung = st["curves"].get(b.id)
     key = (xy[a], xy[z], wide, slung[len(slung) // 2] if slung else None)
-    held = st.setdefault("stripes", {}).get(b.id)
+    held = st.setdefault("stripe_quads", {}).get(b.id)
     if held is None or held[0] != key:
         # (many short pieces: a stripe keeps to the curve where it bends)
         curve = slung or graphview.bezier(xy[a], xy[z], steps=48)
-        held = st["stripes"][b.id] = (key, [
+        held = st["stripe_quads"][b.id] = (key, [
             (imgui.ImVec2(*p0), imgui.ImVec2(*p1), imgui.ImVec2(*p2), imgui.ImVec2(*p3))
             for p0, p1, p2, p3 in stripes(curve, wide, clear=2 * PIN)])
     col = ui.u32(imgui.ImVec4(STRIPE.x, STRIPE.y, STRIPE.z,
