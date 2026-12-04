@@ -6,9 +6,9 @@ from types import SimpleNamespace
 import pytest
 from support.loadable import boot, put
 
-from hyperspace import graph as G
 from hyperspace import graphview, loadable, routing
 from tools.migration import graphmigrate
+from tools.migration import oldsection as O
 
 from ._2 import make
 
@@ -18,7 +18,7 @@ RESIZE_OLD = {"nodes": [{"kind": "resize", "instance": 2}],
 
 
 def _resize_section(section=RESIZE_OLD):
-    return graphmigrate.wired_section(graphmigrate.renamed(section), G.read_graph(section))
+    return graphmigrate.wired_section(graphmigrate.renamed(section), O.read(section))
 
 
 @pytest.fixture()

@@ -25,6 +25,7 @@ from hyperspace.headless import make_app
 from hyperspace.outputs import Switches, View
 from tools.migration import graphmigrate as M
 from tools.migration import loadables
+from tools.migration import oldsection as O
 
 SIZE = (240, 150)
 SEVEN = loadable.SAVE_SCHEMA    # the schema a load reads, read as it is
@@ -198,16 +199,15 @@ def test_an_old_section_less_loadable_migrates_to_todays_frame():
 
 
 def test_a_seven_frame_reads_no_placement():
-    """`after` / `into` in a `/7` frame: not read — said, the effect where
-    its wires put it (none here: unreached). The migration alone reads it."""
+    """`after` / `into` in a `/7` frame: refused in words. The migration
+    alone reads it."""
     section = {"frame": "wired", "nodes": [{"kind": "effect", "file": "palette",
                                             "after": "scene"}],
                "wires": [{"from": "shape", "to": "scene.geometry"},
                          {"from": "scene", "to": "output.all.image"}]}
-    spec = G.read_graph(section)
-    assert spec.notes and "not read since /7" in spec.notes[0]
-    assert not any(e.placed for e in spec.effects) and spec.wiring().placed == ()
-    assert G.read_graph(section, placements=True).effects[0].where == ("after", "scene")
+    with pytest.raises(G.GraphError, match="effect node: no key 'after'"):
+        G.read_graph(section)
+    assert O.read(section, placements=True).effects[0].where == ("after", "scene")
     assert not hasattr(G, "_place") and not hasattr(G, "_place_one")
 
 

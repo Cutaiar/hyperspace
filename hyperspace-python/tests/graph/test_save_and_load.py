@@ -16,6 +16,7 @@ from support.modulator_wiring import make_app
 from hyperspace import graph as G
 from hyperspace import loadable
 from tools.migration import graphmigrate as M
+from tools.migration import oldsection as O
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "presets"
 
@@ -61,7 +62,6 @@ def test_every_frame_kind_and_its_wires_write_back_as_they_were_read():
                          (G.ShapeAt(), "shape", {"kind": "shape"}),
                          (G.BackdropAt(), "backdrop", {"kind": "backdrop"}),
                          (G.PatternAt(), "pattern", {"kind": "pattern"}),
-                         (G.LookbackAt(), "lookback", {"kind": "lookback"}),
                          (G.LayerAt(), "hands.layer", {"kind": "layer"}),
                          (G.LayerAt(3), "hands.3.layer", {"kind": "layer", "instance": 3}),
                          (G.GuideAt(), "hands.guide", {"kind": "guide"}),
@@ -70,29 +70,30 @@ def test_every_frame_kind_and_its_wires_write_back_as_they_were_read():
     # an effect's slot is named off its effect, declared by its entry
     assert G.SlotAt("acid", 2).name == "acid.slot.2"
     assert G.SlotAt("acid.2", 3).name == "acid.2.slot.3"
-    assert G.SceneAt().n == G.LookbackAt().n == 1
+    assert G.SceneAt().n == 1
     assert set(G.FRAME_KINDS) <= set(G.DECLARED) and "copy" not in G.DECLARED
     assert {"copy", "ground"} <= set(G.RESERVED)
 
-    # delay, resize, echo and the dream effect's old entry
-    spec = G.read_graph(section(
+    # delay, resize, and the old words the migration's reader reads: an
+    # echo, and the dream effect's old entry
+    spec = O.read(section(
         RUN, ("scene", "delay.image"), ("delay", "shape.faces"), ("media.a", "resize.image"),
         ("resize", "output.2.image"), ("echo.3", "output.3.image"), ("dream", "acid.2.aux"),
         nodes=[{"kind": "delay"}, {"kind": "delay", "instance": 2}, {"kind": "resize"},
                {"kind": "echo", "index": 3}, {"kind": "dream"},
                {"kind": "effect", "file": "acid", "instance": 2}]))
     assert spec.notes == ()
-    assert G.read_graph(spec.to_json()) == spec
+    assert O.read(spec.to_json()) == spec
     assert spec.delays == (G.DelayAt(1), G.DelayAt(2))
     assert spec.resizes == (G.ResizeAt(1),)
-    assert spec.echoes == (G.EchoAt(3),)
+    assert spec.echoes == (O.EchoAt(3),)
     # (an old `{"kind": "dream"}` reads as the dream effect's entry)
     assert G.EffectAt("dream", 1) in spec.effects
     assert {"kind": "effect", "file": "dream"} in spec.to_json()["nodes"]
     assert G.DelayAt(2).to_json() == {"kind": "delay", "instance": 2}
-    assert G.EchoAt(3).to_json() == {"kind": "echo", "index": 3}
-    assert G.legacy_dream({"kind": "dream"}) == {"kind": "effect", "file": "dream"}
-    assert G.legacy_dream({"kind": "dream", "instance": 2}) == {
+    assert O.EchoAt(3).to_json() == {"kind": "echo", "index": 3}
+    assert O.legacy_dream({"kind": "dream"}) == {"kind": "effect", "file": "dream"}
+    assert O.legacy_dream({"kind": "dream", "instance": 2}) == {
         "kind": "effect", "file": "dream", "instance": 2}
 
     # a second backdrop, declared by its entry
@@ -107,14 +108,14 @@ def test_every_frame_kind_and_its_wires_write_back_as_they_were_read():
     for entry in ({"kind": "effect", "file": "acid"},
                   {"kind": "effect", "file": "acid", "instance": 1}):
         unplaced = {"nodes": [entry], "wires": [{"from": "frame", "to": "fx.image"}]}
-        spec = G.read_graph(unplaced, effects={"acid"})
+        spec = O.read(unplaced, effects={"acid"})
         assert spec.notes == () and spec.effects == (G.EffectAt("acid", 1),)
         out = spec.to_json()
         assert out["nodes"] == [{"kind": "effect", "file": "acid"}]
-        assert G.read_graph(out, effects={"acid"}) == spec
-        assert "acid" not in G.reaches(spec) and spec.effect_counts() == {}
+        assert O.read(out, effects={"acid"}) == spec
+        assert "acid" not in O.reaches(spec) and spec.effect_counts() == {}
     placed = {"nodes": [{"kind": "effect", "file": "palette", "after": "hands"}]}
-    assert G.read_graph(placed).to_json() == placed
+    assert O.read(placed).to_json() == placed
 
 
 @pytest.mark.parametrize("kind, instance_two, spec_field, node_at", [
@@ -142,20 +143,23 @@ def test_the_hands_entries_and_laid_are_always_written():
     assert spec.notes == ()
     assert spec.wired
     assert spec.to_json() == {"frame": "wired", "nodes": [{"kind": "hands", "laid": "over"}]}
-    assert not G.read_graph({}).wired
+    with pytest.raises(G.GraphError, match="wired frame"):
+        G.read_graph({})
     with pytest.raises(G.GraphError) as err:
         G.read_graph({"frame": "yes"})
     assert str(err.value) == G.FRAME_VALUE.format(value="yes")
 
 
 def test_standalone_switches_round_trip_and_a_second_of_one_instance_is_refused():
-    spec = G.read_graph({"nodes": [{"kind": "switch"}, {"kind": "switch", "instance": 2}]})
+    spec = G.read_graph(wired(nodes=[{"kind": "switch"}, {"kind": "switch", "instance": 2}]))
     assert [s.name for s in spec.switches] == ["switch", "switch.2"]
-    assert spec.to_json() == {"nodes": [{"kind": "switch"}, {"kind": "switch", "instance": 2}]}
+    assert spec.to_json() == {"frame": "wired",
+                              "nodes": [{"kind": "hands", "laid": "over"}, {"kind": "switch"},
+                                        {"kind": "switch", "instance": 2}]}
     assert G.read_graph(spec.to_json()) == spec
     assert G.reaches(spec) == frozenset()
     with pytest.raises(G.GraphError):
-        G.read_graph({"nodes": [{"kind": "switch"}, {"kind": "switch"}]})
+        G.read_graph(wired(nodes=[{"kind": "switch"}, {"kind": "switch"}]))
 
 
 MISSING_RUN = (("shape", "scene.geometry"), ("scene", "foo.image"), ("foo", "acid.image"),

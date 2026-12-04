@@ -16,6 +16,7 @@ from hyperspace import view
 from hyperspace.fx import FxState
 from hyperspace.outputs import Switches, View
 from hyperspace.view import BackdropState
+from tools.migration import oldsection as O
 from tools.migration.graphmigrate import wired_wiring
 
 # a hue a frame, at full saturation and value
@@ -110,7 +111,7 @@ def test_the_section_says_which_nodes_are_keyed():
     assert spec.wiring().keys == ("channel.a", "scene")
     with pytest.raises(G.GraphError, match="keys is not a list"):
         G.read_graph(_section("scene"))
-    old = G.read_graph({"nodes": [], "keys": ["scene"]})       # an unwired section keys nothing
+    old = O.read({"nodes": [], "keys": ["scene"]})       # an unwired section keys nothing
     assert old.keys == () and old.notes
 
 
@@ -169,9 +170,9 @@ def test_a_keyed_picture_draws_with_its_black_clear(ctx):
 
 
 def test_a_key_naming_no_node_is_dropped_with_a_note():
-    spec = G.read_graph(_section(["ghost", "scene", "channel.i", "channel.a"]))
+    spec = G.read_graph(_section(["media.a", "scene", "channel.i", "channel.a"]))
     assert spec.keys == ("channel.a", "scene")
-    assert spec.notes == (G.KEY_NOT_A_NODE.format(name="ghost"),
+    assert spec.notes == (G.KEY_NOT_A_NODE.format(name="media.a"),
                           G.KEY_NOT_A_NODE.format(name="channel.i"))
     assert spec.to_json()["keys"] == ["channel.a", "scene"]
     assert spec.wiring().keys == ("channel.a", "scene")

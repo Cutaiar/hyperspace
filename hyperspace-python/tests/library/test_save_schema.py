@@ -38,7 +38,8 @@ def _backdrop(app, c: str | None) -> None:
                      {"from": f"media.{c}", "to": "backdrop.image"}]}
     # a GRAPH landing is a wired frame
     from tools.migration import graphmigrate as M
-    section = M.wired_section(M.renamed(old), G.read_graph(old))
+    from tools.migration import oldsection as O
+    section = M.wired_section(M.renamed(old), O.read(old))
     gs.land(G.read_graph(section), section)
 
 

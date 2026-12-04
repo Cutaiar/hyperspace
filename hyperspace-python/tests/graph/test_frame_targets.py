@@ -13,6 +13,7 @@ from hyperspace import graph as G
 from hyperspace import view
 from hyperspace.outputs import Switches, View
 from hyperspace.view import ResizeState
+from tools.migration import oldsection as O
 from tools.migration.graphmigrate import wired_wiring
 
 RED = (255, 0, 0)
@@ -34,8 +35,8 @@ def _switch_renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values
         st.set_instances(instances)
     for name, v in (values or {}).items():
         st.values[name].update(v)
-    spec = G.read_graph(section(("frame", "fx.image"), *pairs, nodes=nodes),
-                        effects=set(st.specs))
+    spec = O.read(section(("frame", "fx.image"), *pairs, nodes=nodes),
+                  effects=set(st.specs))
     assert not spec.notes, spec.notes
     r.wiring = wired_wiring(spec.wiring())
     return r

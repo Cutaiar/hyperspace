@@ -13,6 +13,7 @@ from wiredframe import Shows, graph
 from hyperspace import graph as G
 from hyperspace import graphview
 from hyperspace.outputs import Switches, View
+from tools.migration import oldsection as O
 from tools.migration.graphmigrate import wired_wiring
 
 S = Switches
@@ -52,7 +53,7 @@ def test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing(monkeypat
     section = {"nodes": [{"kind": "effect", "file": "acid", "instance": 2}],
                "wires": _wires(("history", "acid.2.image"), ("acid.2", "output.2.image"),
                                ("hands", "output.4.hands"))}
-    assert G.read_graph(section, effects=FILES).notes == ()
+    assert O.read(section, effects=FILES).notes == ()
     g = graph(shows, section, effects=RUN)
     o2, o4 = g.nodes["output.2"], g.nodes["output.4"]
     end = o2.inputs["image"]
@@ -78,22 +79,22 @@ def test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing(monkeypat
     assert g.nodes["output.3"].inputs["hands"] is g.nodes["hands.2.layer"]   # its state
     # a wire on a node the built graph lacks is dormant, in words (an output
     # this Mac has not open, in the wired frame's names)
-    g = G.build_graph(_views(S()), wired_wiring(G.read_graph(
+    g = G.build_graph(_views(S()), wired_wiring(O.read(
         {"wires": _wires(("hands", "output.3.hands"))}).wiring()))
     assert g.dormant == {"hands.layer → output.3.hands":
                          "wire hands.layer → output.3.hands — no output 3 this frame"}
     # a loadable patch load never writes a mute: the windows' switches are as they were
     vs = _views(S(), S(scene=False))
-    G.build_graph(vs, wired_wiring(G.read_graph(section, effects=FILES).wiring()), effects=RUN)
+    G.build_graph(vs, wired_wiring(O.read(section, effects=FILES).wiring()), effects=RUN)
     assert [v.switches for v in vs] == [S(), S(scene=False)]
     cuts = NS(has=lambda w: True, cutting=lambda w: None)
     monkeypatch.setattr(graphview, "_bus_cuts", lambda edit: cuts)
     monkeypatch.setattr(graphview, "_doc", lambda edit: {})
     monkeypatch.setattr(graphview, "_land", lambda e, d, label, said, bus_cuts: said)
     cloud = G.Wire("cloud", "scene.geometry")
-    assert not G.is_fixture_wire(cloud) and G.is_old_cloud_wire(cloud)
+    assert not G.is_fixture_wire(cloud) and O.is_old_cloud_wire(cloud)
     bus = G.Wire("output.all.image", "output.1.image")
-    assert G.is_fixture_wire(bus) and not G.is_old_cloud_wire(bus)
+    assert G.is_fixture_wire(bus) and not O.is_old_cloud_wire(bus)
     assert graphview._cut_bus(None, bus) == f"cut the bus cable {bus}"
 
 
