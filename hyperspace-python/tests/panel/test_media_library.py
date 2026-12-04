@@ -220,6 +220,22 @@ def test_find_ndi_and_send_ask_only_when_clicked(rig, monkeypatch):
 # ---- the channels missing media, and the library ----
 
 
+def test_a_click_on_missing_media_selects_a_folded_channels_group(rig, monkeypatch):
+    state = attach(rig, FakeFolder())
+    e = ui_graph.render_edit(rig.panel)
+    entry, _ = e.group(["render:channel.c"])
+    assert entry is not None
+    state.assign("c", 0, "local:gone.mp4")
+    d = Driver(step=lambda: frame(rig.panel))
+    d.record(monkeypatch.setattr)
+    frame(rig.panel, "graph")
+    d.run(d.wait(2), d.click("media.missing"), d.wait(3))
+    st = ui_graph._state(rig.panel)
+    ed = ui_graph.ed
+    ed.set_current_editor(st["editor"])
+    assert ui_graph.selected_ids(st) == [entry["id"]]
+
+
 def test_graph_says_the_channels_missing_media_and_a_click_selects_the_first(rig, monkeypatch):
     state = attach(rig, FakeFolder())
     assert ui_media.missing_now(rig.panel, 10.0) == {}

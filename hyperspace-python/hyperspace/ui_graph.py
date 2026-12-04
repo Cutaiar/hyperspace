@@ -1585,7 +1585,15 @@ def _select(st: dict, view: graphview.View) -> None:
         return
     nid = st.pop("select_node", None)
     got = view.node(nid) if nid else None
-    if got is not None and drawn_node(st, got):
+    if got is not None and not drawn_node(st, got):
+        # a member of a folded group: the group is what is drawn, so it is selected
+        g = graphview.folded(view).get(got.id)
+        if g is not None:
+            ed.clear_selection()
+            ed.select_node(ed.NodeId(_id(st, "n:" + g.id)))
+            ed.navigate_to_selection(False)
+        return
+    if got is not None:
         ed.clear_selection()
         ed.select_node(ed.NodeId(_id(st, "n:" + got.id)))
         ed.navigate_to_selection(False)
