@@ -132,7 +132,7 @@ def test_the_mouse_is_mirrored_on_a_flipped_output_one():
 
 @pytest.mark.slow
 def test_overlay_adds_the_hands_coverage_before_or_after(ctx):
-    """Overlay's see-through ground (the first output only, in the rig):
+    """Overlay's see-through ground (the first output only, in the environment):
     the hands add their coverage to the alpha whether they are laid over
     the effects or put through them; the ground with no hands stays
     see-through; the dim fades both."""

@@ -52,7 +52,7 @@ def test_a_midi_message_goes_to_its_own_devices_rows_only():
     # a table told no roles: the unqualified rows are its one desk's, a qualified row
     # some other device's
     assert [b.target for b in t.dispatch("cc", 0, 7)] == ["view.speed"]
-    t.midi_roles = ("gen", "apc40")                  # a rig listing the generic desk first
+    t.midi_roles = ("gen", "apc40")                  # an environment listing the generic desk first
     assert [b.target for b in t.dispatch("cc", 0, 7, "gen")] == ["view.speed", "view.inst_amp"]
     assert [b.target for b in t.dispatch("cc", 0, 7, "apc40")] == ["view.bright"]
     assert [b.target for b in t.dispatch("cc", 0, 7)] == ["view.speed", "view.inst_amp"]

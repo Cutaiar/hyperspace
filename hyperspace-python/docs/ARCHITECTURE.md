@@ -953,7 +953,7 @@ Consequences:
   `.through` / `.dim` (`overlay.register_switches`, one set per opened
   output) are meta settings — not persisted, not modulatable — whose base
   is the slot's `outputs.Switches`; the renderer only reads it
-  (`tests/render/test_output_switches.py::test_the_output_switches_are_rig_settings`).
+  (`tests/render/test_output_switches.py::test_the_output_switches_are_environment_settings`).
 - **Undo is a scene-setter that watches the other scene-setters.** `Param`
   and `Registry` do not know it exists: every road that moves a base or a row
   says only *that* there was a write (`writes.mark`; `Param.set`, `follow`, a

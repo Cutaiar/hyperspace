@@ -57,7 +57,7 @@ def write_tape(path, poses, side="right", mode="desktop", at=(40.0, 200.0, 0.0))
 
 class Camera:
     """A tape standing in for the camera: what `HandsIO` sees of a live
-    source, so what a tape may not do (level the rig) can be tested."""
+    source, so what a tape may not do (level the room) can be tested."""
 
     def __init__(self, tape):
         self._tape, self.frames, self.on = tape, tape.frames, True

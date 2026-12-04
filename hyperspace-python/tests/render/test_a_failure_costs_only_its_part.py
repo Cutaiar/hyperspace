@@ -311,7 +311,7 @@ def test_a_raising_hands_pass_costs_no_output_its_frame_or_its_dim(ctx, where, m
     go onto the chain's input — leaves every output the frame without hands
     through its effects, still dimmed, the target bound; `Ghost.error` says
     why, and no frame raises. Were the frame to raise, the dim would never
-    run: a rig at black would show the scene full."""
+    run: an environment at black would show the scene full."""
     S_ = O.Switches
     if where in ("skeleton", "geometry"):
         want = dim_frames(ctx, dim_renderer(ctx, with_hands=False), 0.5)
