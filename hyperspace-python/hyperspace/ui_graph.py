@@ -1925,6 +1925,7 @@ def _arrive(panel, st: dict) -> None:
     to = st.pop("panel_to", None)
     if to is not None:
         ui_loadable.cancel_naming(panel)
+        put_down(panel, st)                 # a node in hand stays on the deck it was made on
         panel.meta.point_panel(to)
 
 
@@ -4380,7 +4381,8 @@ def land_spawn(panel, landing, choices, splice=None, hand: bool = False) -> str 
         if waits:
             e.said = f"{e.said}; {WAITS_FOR}" + " · ".join(waits)
     if why is None and hand:
-        pick_up(panel, list(landing.layout))
+        # every member, not only the ones the patch saved a place for
+        pick_up(panel, list(dict.fromkeys([*landing.group.get("nodes", ()), *landing.layout])))
     return _group_said(panel, e, why)
 
 
@@ -6306,7 +6308,9 @@ def _place_new(panel, nid: str, at) -> None:
     (`pick_up`) when that point is the add menu's (`InHand`)."""
     reveal_node(_state(panel), nid)
     pre, _ = _layouts(panel)
-    if at and pre is not None:
+    placed = pre is not None and pre.get(nid) is not None
+    # (in hand, a node that has a place keeps it until it is put down)
+    if at and pre is not None and not (placed and isinstance(at, InHand)):
         px, py = panned(_state(panel))          # the menu's point is the panned canvas's
         pre[nid] = [round(at[0] - px), round(at[1] - py)]
     if isinstance(at, InHand):
@@ -6352,15 +6356,30 @@ def pick_up(panel, ids: list[str]) -> None:
     put down where they are first."""
     st = _state(panel)
     put_down(panel, st)
-    st["carry"] = {"ids": list(ids), "at": {}, "armed": False}
+    st["carry"] = {"ids": list(ids), "at": {}, "armed": False, "of": _hand_of(panel)}
+
+
+def _hand_of(panel) -> tuple:
+    """What a hand belongs to: the deck the panel is on and the layout map
+    of the patch loaded on it (a load makes a new map). Node ids repeat
+    across both (every deck has channel a), so a hand is only ever carried
+    or put down where it was picked up."""
+    pointer = getattr(getattr(panel, "meta", None), "panel_pointer", None)
+    return (getattr(pointer, "deck", None), _layouts(panel)[0])
+
+
+def _same_hand(panel, held: dict) -> bool:
+    of, now = held["of"], _hand_of(panel)
+    return of[0] is now[0] and of[1] is now[1]
 
 
 def put_down(panel, st: dict) -> None:
     """The nodes in hand left where they are: each one's place saved in the
-    map it lives in (`_home_map`), in layout units, and the hand empty."""
+    map it lives in (`_home_map`), in layout units, and the hand empty. A
+    hand picked up on another deck or patch is emptied and nothing written."""
     held, st["carry"] = st.get("carry"), None
     view = st.get("view")
-    if held is None or view is None:
+    if held is None or view is None or not _same_hand(panel, held):
         return
     pre, show = _layouts(panel)
     for nid, (x, y) in held["at"].items():
@@ -6376,21 +6395,24 @@ def _carry(panel, st: dict, view: graphview.View) -> None:
     them all, so a run made together keeps its shape — a folded group's
     members by their group's node, which sits at their top-left. Inside the
     editor, before the nodes are placed. A node no longer in the view (an
-    undo took it) leaves the hand."""
+    undo took it) leaves the hand, and all of it does when the panel is on
+    another deck or patch than it was picked up on."""
     held = st.get("carry")
     if held is None:
         return
+    if not _same_hand(panel, held):
+        st["carry"] = None
+        return
     px, py = panned(st)
-    pre, show = _layouts(panel)
     fold = graphview.folded(view)
     at, boxes, groups = {}, [], {}
     for nid in held["ids"]:
         n = view.node(nid)
         if n is None or not (nid in fold or drawn_node(st, n)):
             continue
-        # (where it was laid when it was made: a run's shape)
-        x, y = (held["at"].get(nid) or (pre or {}).get(nid) or (show or {}).get(nid)
-                or (0.0, 0.0))
+        # (where it was laid when it was made, a place the canvas gave it
+        # included: a run's shape)
+        x, y = _laid(panel, st, nid) or (0.0, 0.0)
         at[nid] = (float(x), float(y))
         if nid in fold:
             groups.setdefault(fold[nid].id, []).append(at[nid])

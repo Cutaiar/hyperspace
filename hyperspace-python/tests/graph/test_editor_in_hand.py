@@ -138,3 +138,80 @@ def test_a_starter_is_in_hand_by_its_folded_group(rig, monkeypatch):
     assert _centre(rig, g.id) == pytest.approx((520.0, 250.0), abs=2.0)
     assert shape == [(layout[b][0] - layout[ids[0]][0], layout[b][1] - layout[ids[0]][1])
                      for b in ids]
+
+
+def test_a_spawned_patch_with_no_saved_places_is_in_hand_whole(rig, monkeypatch):
+    import json
+
+    from support.patches import ACID_WASH
+
+    from hyperspace import ui_routing
+    from hyperspace.library import PATCHES
+
+    _, probe = drag_rig(rig, monkeypatch, *RUN, layout=PLACES)
+    st = ui_graph._state(rig.panel)
+    bare = {**json.loads(ACID_WASH.read_text()), "name": "bare", "layout": {}}
+    (rig.lib.home / PATCHES).mkdir(exist_ok=True)
+    (rig.lib.home / PATCHES / "bare.json").write_text(json.dumps(bare))
+    _point(rig, probe, (300.0, 400.0))
+    assert ui_graph.spawn(rig.panel, "bare", ui_graph.InHand((0.0, 600.0)), hand=True) is None
+    if ui_routing.sheet(rig.panel) is not None:
+        ui_routing.keep_all(rig.panel)
+        assert ui_routing.settle_sheet(rig.panel, True) is None
+    _point(rig, probe, (300.0, 400.0))
+    (g,) = st["view"].groups
+    members = {m.id for m in g.members}
+    assert len(members) > 1 and set(st["carry"]["ids"]) == members
+    assert _centre(rig, g.id) == pytest.approx((300.0, 400.0), abs=2.0)
+    _point(rig, probe, (520.0, 250.0))
+    assert _centre(rig, g.id) == pytest.approx((520.0, 250.0), abs=2.0)
+    _click(rig)
+    assert st["carry"] is None
+    assert members <= set(rig.lib.loaded_patch.layout)
+
+
+def test_a_placed_channel_in_hand_keeps_its_place_until_it_is_put_down(rig, monkeypatch):
+    from hyperspace import graph as rgraph
+
+    nid = f"render:{rgraph.channel_name('a')}"
+    _, probe = drag_rig(rig, monkeypatch, *RUN, layout={**PLACES, nid: [100, 200]})
+    st = ui_graph._state(rig.panel)
+    layout = rig.lib.loaded_patch.layout
+    _point(rig, probe, (400.0, 300.0))
+    ui_graph.pick_channel(rig.panel, "a", ui_graph.InHand((400.0, 300.0)))
+    _point(rig, probe, (400.0, 300.0))
+    assert st["carry"]["ids"] == [nid]
+    assert _centre(rig, nid) == pytest.approx((400.0, 300.0), abs=2.0)
+    assert layout[nid] == [100, 200]
+    _click(rig)
+    (x, y), _ = node_box(rig, nid)
+    assert st["carry"] is None and layout[nid] == [round(x), round(y)] != [100, 200]
+
+
+def test_a_hand_is_put_down_on_its_own_deck_and_never_on_another_patch(rig, monkeypatch):
+    from types import SimpleNamespace as NS
+
+    _, probe = drag_rig(rig, monkeypatch, *RUN, layout=PLACES)
+    st = ui_graph._state(rig.panel)
+    nid = "render:scene"
+    # leaving for another deck puts it down first, on the deck it was picked up on
+    went = []
+    ui_graph.pick_up(rig.panel, [nid])
+    _point(rig, probe, (350.0, 300.0))
+    here = rig.lib.loaded_patch.layout
+    st["panel_to"] = "deck b"
+    with monkeypatch.context() as m:
+        m.setattr(rig.panel, "meta", NS(point_panel=went.append), raising=False)
+        ui_graph._arrive(rig.panel, st)
+    assert went == ["deck b"] and st["carry"] is None
+    (x, y), _ = node_box(rig, nid)
+    assert here[nid] == [round(x), round(y)] != PLACES[nid]
+    # a patch loaded under a hand has a node of that name: it is not carried or written
+    ui_graph.pick_up(rig.panel, [nid])
+    _point(rig, probe, (500.0, 100.0))
+    rig.lib.load("loadable", "Drag")
+    assert rig.lib.loaded_patch.layout is not here
+    _point(rig, probe, (600.0, 500.0))
+    _click(rig)
+    assert st["carry"] is None
+    assert rig.lib.loaded_patch.layout[nid] == PLACES[nid]
