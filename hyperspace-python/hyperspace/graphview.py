@@ -5371,8 +5371,9 @@ class Edit:
     def _group_devices(self, g: dict, lib) -> tuple[list[dict], list[str]]:
         """Group `g`'s device members as full entries for its patch, and the
         roles found nowhere: each from the environment's list as it stands
-        (`device_entries`, less this Mac's `enabled`), else from the patch the
-        group came from."""
+        (`device_entries`, the shared entries: an `enabled = false` there is kept,
+        so the device lands off where it is new), else from the patch the group
+        came from."""
         roles = list(g.get("devices") or ())
         if not roles:
             return [], []
@@ -5384,7 +5385,8 @@ class Edit:
                 saved = ()
             for e in saved:
                 have.setdefault(str(e.get("role", "")), e)
-        out = [{k: v for k, v in have[r].items() if k != "enabled"} for r in roles if r in have]
+        out = [{k: v for k, v in have[r].items() if k != "enabled" or v is False}
+               for r in roles if r in have]
         return out, [r for r in roles if r not in have]
 
     def save_patch(self, gid: str, name: str, note: str = "") -> str | None:

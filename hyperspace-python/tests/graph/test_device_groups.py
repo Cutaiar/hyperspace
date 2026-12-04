@@ -173,10 +173,11 @@ def test_updating_a_mixed_groups_patch_keeps_its_devices(rig):
     assert g["devices"] == ["scarlett", "scar-1"]
     e = ui_graph.group_edit(rig.panel)
     store = rig.panel.devices.store
-    store.raw = [{**KIT[0], "enabled": True}, {**KIT[1], "taps": [[2, 1.0]]}]
+    store.raw = [{**KIT[0], "enabled": True}, {**KIT[1], "taps": [[2, 1.0]], "enabled": False}]
     assert e.save_patch(g["id"], "kick wash") is None
     back = rig.lib.read_patch("kick-wash")[patches.DEVICES]
-    assert back == [KIT[0], {**KIT[1], "taps": [[2, 1.0]]}], "the environment's, less enabled"
+    assert back == [KIT[0], {**KIT[1], "taps": [[2, 1.0]], "enabled": False}], \
+        "the environment's; an entry that is off stays off where it lands new"
     store.raw = []                                # a fresh list: the patch's own stand
     assert e.save_patch(g["id"], "kick wash") is None
     assert [d["role"] for d in rig.lib.read_patch("kick-wash")[patches.DEVICES]] == \
