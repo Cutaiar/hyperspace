@@ -4518,9 +4518,16 @@ def _drop_target(panel, st: dict, view: graphview.View) -> None:
     if not slug:
         return
     m = imgui.get_mouse_pos()                  # canvas units, inside the editor
-    c = graphview.cable_near(view, st["pin_xy"], (m.x, m.y), kinds=("render",),
-                             curves=st.get("curves"))     # (a sling where it is drawn)
-    if c is None:
+    near = graphview.cables_near(view, st["pin_xy"], (m.x, m.y), kinds=("render",),
+                                 curves=st.get("curves"))     # (a sling where it is drawn)
+    if not near:
+        return
+    c = shared_drop(near)
+    if c is None:                               # two wires on one line: neither is chosen
+        st["drop_why"] = DROP_SHARED
+        ed.suspend()
+        ui.tooltip(DROP_SHARED)
+        ed.resume()
         return
     row = next((r for r in patch_list(panel) if r["slug"] == slug), None)
     if row is None:
@@ -4534,6 +4541,20 @@ def _drop_target(panel, st: dict, view: graphview.View) -> None:
         ed.suspend()
         ui.tooltip(why)
         ed.resume()
+
+
+DROP_SHARED = "two cables run together here: drop where the one you mean runs alone"
+
+
+def shared_drop(near: list[tuple[float, graphview.VCable]]) -> graphview.VCable | None:
+    """The cable a drop under the pointer is for, of `near`
+    (`graphview.cables_near`'s answer, nearest first): the nearest — or
+    None where the next is as near (`ONTO_TIE`), as two slung wires are
+    along a riser or a curve they share, since the pointer cannot say
+    which of them is meant."""
+    if len(near) > 1 and near[1][0] - near[0][0] < ONTO_TIE:
+        return None
+    return near[0][1]
 
 
 def _patch_drop(panel, st: dict, view: graphview.View) -> None:
@@ -4903,36 +4924,49 @@ def _port(st: dict, port: graphview.VPort, drawn: set[str]) -> None:
 
 
 RISER_OUT = 7.0             # how far outside its node's edge a riser runs
-STRIPE = imgui.ImVec4(0.0, 0.0, 0.0, 0.42)      # a bundle's dark stripes
-STRIPE_EVERY = 9.0          # canvas units from one stripe to the next, along the wire
-STRIPE_PEN = 2.0            # a stripe's width
-STRIPE_LEAN = 0.6           # how far a stripe leans along the wire, in half-widths
+STRIPE = imgui.ImVec4(0.0, 0.0, 0.0, 0.30)      # a bundle's dark stripes
+STRIPE_EVERY = 2.4          # from one stripe to the next along the wire, in wire widths
+STRIPE_PART = 0.5           # …how much of that step a stripe covers
+STRIPE_LEAN = 1.0           # how far a stripe leans along the wire, in half-widths (1: 45°)
 
 
-def stripes(curve: list[tuple], wide: float) -> list[tuple[tuple, tuple]]:
-    """The stripes across a wire `wide` units thick that runs along `curve`
-    (its points): one every `STRIPE_EVERY` units of its length, each a
-    short line from one edge of the wire to the other, leaning along it."""
+def stripes(curve: list[tuple], wide: float,
+            clear: float = 0.0) -> list[tuple[tuple, tuple, tuple, tuple]]:
+    """The stripes on a wire `wide` units thick that runs along `curve` (its
+    points), as a barber's pole wears them: one every `STRIPE_EVERY` widths
+    of its length, each a parallelogram — two sides lying on the wire's two
+    edges, so nothing of it shows past the wire, and two leaning along it.
+    None within `clear` of either end, where the wire meets its pins."""
     out = []
-    half, due = wide / 2, STRIPE_EVERY / 2
+    length = sum(math.dist(p, q) for p, q in itertools.pairwise(curve))
+    done = 0.0
+    half, step = wide / 2, wide * STRIPE_EVERY
+    along, due = step * STRIPE_PART / 2, step / 2
     for (x0, y0), (x1, y1) in itertools.pairwise(curve):
         dx, dy = x1 - x0, y1 - y0
         run = math.hypot(dx, dy)
         if run <= 0:
             continue
         tx, ty = dx / run, dy / run
-        ox, oy = (-ty + tx * STRIPE_LEAN) * half, (tx + ty * STRIPE_LEAN) * half
+        nx, ny = -ty * half, tx * half                          # to one edge
+        lx, ly = tx * half * STRIPE_LEAN, ty * half * STRIPE_LEAN
+        ax, ay = tx * along, ty * along
         while due <= run:
             cx, cy = x0 + tx * due, y0 + ty * due
-            out.append(((cx - ox, cy - oy), (cx + ox, cy + oy)))
-            due += STRIPE_EVERY
+            at = done + due
+            due += step
+            if not clear <= at <= length - clear:
+                continue
+            out.append(((cx + nx + lx - ax, cy + ny + ly - ay), (cx + nx + lx + ax, cy + ny + ly + ay),
+                        (cx - nx - lx + ax, cy - ny - ly + ay), (cx - nx - lx - ax, cy - ny - ly - ay)))
         due -= run
+        done += run
     return out
 
 
 def _stripe(st: dict, b: graphview.VBundle, a: str, z: str) -> None:
-    """What tells a bundle from a cable at a glance: dark stripes across
-    its wire (`stripes`), along the curve the widget draws between pins `a`
+    """What tells a bundle from a cable at a glance: dark stripes on its
+    wire (`stripes`), along the curve the widget draws between pins `a`
     and `z` (`graphview.bezier`) or its sling's (`st["curves"]`); fainter
     with a dormant bundle. The stripes are kept while the wire's ends and
     width hold, and not drawn zoomed out (`st["far"]`), where they are too
@@ -4945,14 +4979,16 @@ def _stripe(st: dict, b: graphview.VBundle, a: str, z: str) -> None:
     key = (xy[a], xy[z], wide, slung[len(slung) // 2] if slung else None)
     held = st.setdefault("stripes", {}).get(b.id)
     if held is None or held[0] != key:
-        lines = stripes(slung or graphview.bezier(xy[a], xy[z]), wide)
-        held = st["stripes"][b.id] = (key, [(imgui.ImVec2(*p), imgui.ImVec2(*q))
-                                            for p, q in lines])
+        # (many short pieces: a stripe keeps to the curve where it bends)
+        curve = slung or graphview.bezier(xy[a], xy[z], steps=48)
+        held = st["stripes"][b.id] = (key, [
+            (imgui.ImVec2(*p0), imgui.ImVec2(*p1), imgui.ImVec2(*p2), imgui.ImVec2(*p3))
+            for p0, p1, p2, p3 in stripes(curve, wide, clear=2 * PIN)])
     col = ui.u32(imgui.ImVec4(STRIPE.x, STRIPE.y, STRIPE.z,
-                              STRIPE.w * (0.5 if b.dormant else 1.0)))
+                              STRIPE.w * (0.6 if b.dormant else 1.0)))
     dl = imgui.get_window_draw_list()
-    for p, q in held[1]:
-        dl.add_line(p, q, col, STRIPE_PEN)
+    for p0, p1, p2, p3 in held[1]:
+        dl.add_quad_filled(p0, p1, p2, p3, col)
 
 
 def riser(own: tuple, slung: tuple, left: float, right: float) -> list[tuple]:

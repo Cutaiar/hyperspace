@@ -2022,7 +2022,8 @@ retired (plan 28 N7, the owner's decision of 2026-10-20).
   (`graphview.VBundle`, `graphview.wiring`) from stub to stub: coloured
   by what it carries (trigger only when all are), 2.5 px plus 0.5 px a
   cable up to 7 px, faint while every cable is dormant, dark stripes
-  across it (`ui_graph.stripes`; not drawn zoomed out) so it never reads
+  leaning across it, flush with its edges (`ui_graph.stripes`; not
+  drawn zoomed out) so it never reads
   as a single cable. Hover: "<n>
   cables: <source port> → <param>, …" (ten, then "+ k more"). Selected,
   the side pane lists its rows (each route as ROUTING's row); Delete is

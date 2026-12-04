@@ -446,16 +446,27 @@ def test_a_slung_wires_riser_runs_outside_its_node_and_takes_a_drop():
     assert graphview.cable_near(view, pins, on_riser, curves={"c": out}) is view.cables[0]
 
 
-def test_a_bundles_stripes_cross_its_wire_at_even_steps():
-    """A bundle's stripes sit one step apart along its wire, each as long as
-    the wire is wide (leaning along it), centred on the wire."""
-    lines = ui_graph.stripes([(0.0, 0.0), (50.0, 0.0), (50.0, 40.0)], 6.0)
-    assert len(lines) == round(90.0 / ui_graph.STRIPE_EVERY)
-    mids = [((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) for p, q in lines]
-    assert all(abs(y) < 1e-6 or abs(x - 50.0) < 1e-6 for x, y in mids)     # on the wire
-    first = [x for x, y in mids if abs(y) < 1e-6]
-    assert all(abs(b - a - ui_graph.STRIPE_EVERY) < 1e-6 for a, b in itertools.pairwise(first))
-    assert abs(abs(lines[0][1][1] - lines[0][0][1]) - 6.0) < 1e-6                                  # edge to edge
+def test_a_drop_where_two_wires_share_a_line_chooses_neither():
+    """A patch dropped where two wires run together is for neither; where one
+    runs alone, or is clearly the nearer, it is for that one."""
+    a, b = graphview.VCable("a", "x", "y"), graphview.VCable("b", "x", "z")
+    assert ui_graph.shared_drop([(0.0, a), (0.0, b)]) is None
+    assert ui_graph.shared_drop([(0.0, a), (ui_graph.ONTO_TIE + 3.0, b)]) is a
+    assert ui_graph.shared_drop([(2.0, b)]) is b
+
+
+def test_a_bundles_stripes_sit_inside_its_wire_at_even_steps():
+    """A bundle's stripes sit one step apart along its wire, and each has two
+    sides on the wire's two edges, so none of it shows past the wire."""
+    wide = 6.0
+    quads = ui_graph.stripes([(0.0, 0.0), (300.0, 0.0)], wide)
+    step = wide * ui_graph.STRIPE_EVERY
+    assert len(quads) == round(300.0 / step)
+    assert all({abs(y) for _x, y in q} == {wide / 2} for q in quads)        # on the two edges
+    mids = [sum(x for x, _y in q) / 4 for q in quads]
+    assert all(abs(b - a - step) < 1e-6 for a, b in itertools.pairwise(mids))
+    top = sorted(x for x, y in quads[0] if y > 0)
+    assert abs(top[1] - top[0] - step * ui_graph.STRIPE_PART) < 1e-6        # how much is dark
 
 
 def test_a_pin_is_lit_only_while_a_drawn_wire_ends_on_it():
