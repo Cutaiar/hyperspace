@@ -3636,7 +3636,8 @@ def _node(st: dict, n: graphview.VNode, drawn: set[str]) -> None:
         ports = shown(st, n)
         group = ""
         heads = graphview.sections(n)
-        bands: list[tuple[float, bool]] = []    # each section row's top, and is it a header
+        # every row from the first header down: its top, and what it is (`_section_bands`)
+        bands: list[tuple[float, bool | None]] = []
         for port in (graphview.by_section(n) if heads else ports):
             if port.group != group:
                 group = port.group
