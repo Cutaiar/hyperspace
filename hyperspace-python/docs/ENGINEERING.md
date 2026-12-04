@@ -2021,7 +2021,8 @@ retired (plan 28 N7, the owner's decision of 2026-10-20).
   value and trigger cable from one node to another is one wire
   (`graphview.VBundle`, `graphview.wiring`) from stub to stub: coloured
   by what it carries (trigger only when all are), 2.5 px plus 0.5 px a
-  cable up to 7 px, faint while every cable is dormant. Hover: "<n>
+  cable up to 7 px, faint while every cable is dormant, a dark line down
+  its middle (`ui_graph._stripe`) so it never reads as a single cable. Hover: "<n>
   cables: <source port> → <param>, …" (ten, then "+ k more"). Selected,
   the side pane lists its rows (each route as ROUTING's row); Delete is
   refused: "expand a node to edit its cables". One end expanded, each

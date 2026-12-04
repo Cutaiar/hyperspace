@@ -2588,6 +2588,7 @@ def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
         if b.src_port in drawn and b.dst_port in drawn:
             po, pi = _ends(st, view, b.id, b.src_port, b.dst_port, drawn, want, boxes)
             _risers(st, view, ((b.src_port, po), (b.dst_port, pi)), *_bundle(st, b, po, pi))
+            _stripe(st, b, po, pi)
             st["bundles"][b.id] = b
             wires += 1
     st["wires"] = wires
@@ -4901,6 +4902,23 @@ def _port(st: dict, port: graphview.VPort, drawn: set[str]) -> None:
 
 
 RISER_OUT = 7.0             # how far outside its node's edge a riser runs
+STRIPE = imgui.ImVec4(0.0, 0.0, 0.0, 0.45)      # the dark line down a bundle's middle
+STRIPE_PART = 0.34          # …its share of the bundle's width
+
+
+def _stripe(st: dict, b: graphview.VBundle, a: str, z: str) -> None:
+    """What tells a bundle from a cable at a glance: a dark line down the
+    middle of its wire, so it reads as strands side by side. Along the
+    curve the widget draws between pins `a` and `z` (`graphview.bezier`),
+    or its sling's (`st["curves"]`); fainter with a dormant bundle."""
+    xy = st["pin_xy"]
+    if a not in xy or z not in xy:
+        return
+    curve = st["curves"].get(b.id) or graphview.bezier(xy[a], xy[z])
+    col = imgui.ImVec4(STRIPE.x, STRIPE.y, STRIPE.z, STRIPE.w * (0.4 if b.dormant else 1.0))
+    imgui.get_window_draw_list().add_polyline(
+        [imgui.ImVec2(*p) for p in curve], ui.u32(col),
+        max(1.0, bundle_thickness(b.count) * STRIPE_PART), 0)
 
 
 def _risers(st: dict, view: graphview.View, ends, col: imgui.ImVec4, thick: float) -> None:
