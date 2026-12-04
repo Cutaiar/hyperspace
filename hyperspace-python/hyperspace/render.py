@@ -1512,8 +1512,8 @@ class Renderer:
         self.poi_guide = None
         # the registry of the deck this renderer draws (`Deck.build`); None: no deck
         self.deck_reg = None
-        # Whoever holds the meta controller's own wires (the open show,
-        # `library.Install.rig`, by `app`); None: every bus cable standing
+        # Whoever holds the meta controller's own wires (the loaded patch,
+        # `loadable.LoadedPatch`, by `Deck`); None: every bus cable standing
         self.bus_source = None
         # The extra hands nodes' states, by node name (`ghost.2`
         # …), handed over by whoever declared their params (the loadable patch's
@@ -4114,9 +4114,9 @@ class Renderer:
         dist = getattr(eye, "eye_distance", EYE_DISTANCE)
         world = getattr(self, "world", None)
         if eye is s and world is not None and hasattr(world, "box"):
-            # the box the rig holds the shape to, what the eye sees at
+            # the box the hand rig holds the shape to, what the eye sees at
             # depth 0 — set from the scene drawn, as the poi's (`poi.box_for`):
-            # the first scene's eye (the rig's)
+            # the first scene's eye (the hand rig's)
             world.box = tuple(poi.box_for(w, h, fov, dist))
         vp = eye_matrix(w, h, fov, dist, yaw=getattr(eye, "eye_yaw", 0.0),
                         pitch=getattr(eye, "eye_pitch", 0.0))

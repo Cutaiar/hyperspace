@@ -23,7 +23,7 @@ Writes, under docs/plans/assets/22-flat-shapes/:
                                 real renderer offscreen, each tile labelled
                                 with its angle and ratio
 
-An offscreen render, not the rig: it shows the geometry, not what a
+An offscreen render, not the environment: it shows the geometry, not what a
 projector shows.
 
     uv run python tools/turntable.py --prefix before

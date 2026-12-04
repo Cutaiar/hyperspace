@@ -37,7 +37,7 @@ from All outputs into a window this loadable patch cuts: `graph.BusCuts`) are
 `LoadedPatch.bus`: read from ``bus`` by a load (none: every cable stands),
 written by a save when any is cut, in the dirty dot and in a load's undo step,
 and what the renderer reads (`bus_source` is the loadable patches,
-`graph.bus_cuts_of` reads `rig`).
+`graph.bus_cuts_of` reads `bus_cuts`).
 
 **The one orbit camera**: a loadable patch is a complete look, so the camera
 is all of it: `camera.*` (the shape's pose and scale in the world) and

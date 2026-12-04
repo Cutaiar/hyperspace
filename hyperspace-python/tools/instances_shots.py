@@ -14,7 +14,7 @@ and writes a strip to docs/plans/assets/16-paper-cuts/instances-zero.png:
 Under each tile it prints the picture's mean and how many face vertices
 the scene pass left for the cover pass.
 
-An offscreen render, not the rig: it shows what the passes put in the
+An offscreen render, not the environment: it shows what the passes put in the
 framebuffer, not what a projector shows.
 
     uv run python tools/instances_shots.py [--after 3] [--later 12]

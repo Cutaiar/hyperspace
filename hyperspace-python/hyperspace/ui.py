@@ -579,7 +579,7 @@ def output_shows(sw, fx_on: bool, visible: bool, master: float,
     two, "as lines", a blend that is not plainly over; a picture or hands
     by a wire of the output's own; the effects placed on what
     it shows (`graph.output_placement_words`).
-    `rig`, the show's bus wires — a port whose bus cable is cut is empty."""
+    `bus_cuts`, the bus wires — a port whose bus cable is cut is empty."""
     w = wiring if wiring is not None else EMPTY
     k = n if n is not None else 1
     shown = bool(sw.hands) and bool(visible)
@@ -1410,8 +1410,8 @@ class Panel:
         player: **Learn ▸ Learn Player 1–4 ▸** each controller that player
         holds, by name (`_learn_player`), which only that controller completes
         (`learn.only_want`); then **Any desk** (the old Learn desk: any MIDI
-        desk, or a click on the desk diagram) and the pad's pair learns. A rig
-        with no players keeps the flat items below."""
+        desk, or a click on the desk diagram) and the pad's pair learns. A panel
+        with no meta controller or devices keeps the flat items below."""
         lrn = cast(learn.Learn, self.learn)
         if getattr(self, "meta", None) is not None and getattr(self, "devices", None) is not None:
             with m.sub("Learn"):
@@ -1482,7 +1482,7 @@ class Panel:
         left``), any other device on a param a lane can drive. Each arms
         what only that controller completes (`learn.only_want`; the hands'
         own side). A controller not connected has want None: drawn, not
-        armable. A plain function of the rig, so a test reads it."""
+        armable. A plain function of the environment, so a test reads it."""
         out: list[tuple[str, str | None]] = []
         for h, d in ui_players.learnable(self, number):
             kind = getattr(d, "kind", "")
@@ -1524,7 +1524,7 @@ class Panel:
     def _learn_hint(self) -> str:
         """What the armed learn waits for (its `want`), in the
         words the menu, the footer, ROUTING and SYSTEM all print. A bare
-        learn (`want` None) waits for whatever this rig has."""
+        learn (`want` None) waits for whatever this environment has."""
         want = getattr(self.learn, "want", None)
         only = getattr(self.learn, "_only_device", lambda w: None)(want)
         if only is not None:            # Learn ▸ Learn Player n ▸ <controller>
@@ -2837,7 +2837,7 @@ class Panel:
         "shows:" or "records:" words, in the warning colour when `warn`);
         open, `graphview.picture_choices` by their titles, the pick a
         `graphview.set_picture` edit. `tip` on the closed combo's hover;
-        `rig` the show's bus wires ("as All outputs" is the
+        `bus_cuts` the bus wires ("as All outputs" is the
         bus cable while it stands)."""
         imgui.set_next_item_width(width)
         if warn:

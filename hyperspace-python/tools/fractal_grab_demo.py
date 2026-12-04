@@ -6,7 +6,7 @@ order (`app._space`, `app._reroot`, the shape's home, `app._fly`), on a world
 whose shape the grip has turned (and in one, moved):
 
 1. the whole shape, held still: an object, the world's offset on it;
-2. a zoom in: past the rig's box the view goes inside (the space), then
+2. a zoom in: past the hand rig's box the view goes inside (the space), then
    down through the cells — at each crossing and each re-root the point at the
    middle of the screen is followed across it, and how far it lands from where
    it was, in pixels, is printed (0 is no jump);
@@ -15,7 +15,7 @@ whose shape the grip has turned (and in one, moved):
    the screen and travels through the fractal's own space.
 
 Offscreen on whatever GL this machine has (`Renderer.draw`, the default
-wiring), not the rig.
+wiring), not the environment.
 
     uv run python tools/fractal_grab_demo.py --out docs/plans/assets/64-recursive-geometry
 """

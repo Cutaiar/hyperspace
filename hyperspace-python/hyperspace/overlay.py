@@ -43,7 +43,7 @@ orbit and zoom stop reaching it (keys, the gamepad and MIDI still do via
 the control window) — G, or the pan button on the APC40, takes clicks
 back.
 
-Rig-specific settings (monitor, fullscreen, overlay, passthrough, dim,
+Environment settings (monitor, fullscreen, overlay, passthrough, dim,
 and every output.N.*) never persist in a loadable patch. No ``output.*`` param can be
 modulated; ground and opacity are still saved until the migration moves them. The dim is the operator's: it
 is not a window-system setting — the renderer multiplies the finished

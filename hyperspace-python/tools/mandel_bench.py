@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Mandelbrot effect on the rig's GPU: milliseconds a pass, by
+"""The Mandelbrot effect on the environment's GPU: milliseconds a pass, by
 view, render size and iteration cap. Run it on the M3 Max; anywhere else
 (Mesa's software rasteriser in a cloud session) the numbers mean nothing.
 
@@ -8,13 +8,13 @@ view, render size and iteration cap. Run it on the M3 Max; anywhere else
   uv run python tools/mandel_bench.py --frames 60 --caps 256,1024,4096,16384
   uv run python tools/mandel_bench.py --only whole,deep --json bench.json
   uv run python tools/mandel_bench.py --quick            # a smoke run: 2 views, 1 cap
-  uv run python tools/mandel_bench.py --owner            # the rig cases at the seahorse
+  uv run python tools/mandel_bench.py --owner            # the owner's cases at the seahorse
 
-`--owner` runs the cases measured on the rig — the seahorse at Size 810,
+`--owner` runs the cases measured in the environment — the seahorse at Size 810,
 Steps 2000: direct and perturbation at 1.5e4, perturbation at 4e5 and 1e7,
 the skip on and off at 3e6, and the coloured inside at 1e6 and 9e6 (Steps
 6000) — one line each with what the pass chose (the tier, whether the skip
-ran), beside the rig ms recorded for it.
+ran), beside the owner ms recorded for it.
 
 Each line is one view at one Size (540, 810, 1080 lines) and one Steps cap:
 the pass (`FxChain.run_one`, what a graph Effect node runs) timed by the
@@ -66,8 +66,8 @@ VARIANTS = {"black": {"interior": 0, "skip": 0},
 
 DEFAULTS = dict(FxState().values["mandel"], on=True)
 
-# the rig cases (Size 810, Steps 2000, at the seahorse):
-# name, the values over the defaults, and the ms recorded on the rig
+# the owner's cases (Size 810, Steps 2000, at the seahorse):
+# name, the values over the defaults, and the ms recorded in the environment
 _SEA = {"centre_x": -0.743643887037151, "centre_y": 0.131825904205330,
         "size": 1, "iters": 2000.0}
 OWNER = [
@@ -83,8 +83,8 @@ OWNER = [
 
 
 def owner(ctx, chain, st, out, src, frames: int, rows: list) -> None:
-    """The rig cases, one line each (`OWNER`)."""
-    head = f"{'case':15} {'tier':>8} {'skip':>5} {'ms':>8} {'rig ms':>8}"
+    """The owner's cases, one line each (`OWNER`)."""
+    head = f"{'case':15} {'tier':>8} {'skip':>5} {'ms':>8} {'owner ms':>8}"
     print(head)
     print("-" * len(head))
     for name, view, was in OWNER:
@@ -148,7 +148,7 @@ def main(argv=None) -> int:
     ap.add_argument("--json", type=Path, help="also write the rows here")
     ap.add_argument("--quick", action="store_true", help="2 views, cap 256, black only")
     ap.add_argument("--owner", action="store_true",
-                    help="the rig cases at the seahorse, Size 810, Steps 2000")
+                    help="the owner's cases at the seahorse, Size 810, Steps 2000")
     a = ap.parse_args(argv)
     w, h = (int(x) for x in a.out.lower().split("x"))
     caps = [int(x) for x in a.caps.split(",") if x]
@@ -166,7 +166,7 @@ def main(argv=None) -> int:
     out = ctx.framebuffer(color_attachments=[ctx.texture((w, h), 4, dtype="f2")])
     print(f"GPU: {renderer}   output {w}×{h}   {a.frames} frames a line, median GPU ms")
     if "Apple" not in renderer:
-        print("(not the rig's GPU: these numbers say nothing about the show)")
+        print("(not the environment's GPU: these numbers say nothing about the show)")
     rows: list = []
     if a.owner:
         owner(ctx, chain, st, out, src, a.frames, rows)

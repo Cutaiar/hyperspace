@@ -1,5 +1,5 @@
 """The router's shared sources: what every source has said
-this frame, one for the rig.
+this frame, one for the environment.
 
 `Sources` is the half of the old `routing.Router` that the adapters write
 and every deck's pass reads: each scheme's vector this frame (`feeds`),
@@ -72,7 +72,7 @@ MIDI_SCHEMES = ("cc", "note", "pitch")
 # (`Router.keys`), the pad's buttons and D-pad (`Router.pad`) and MIDI
 # (midi.MidiIO). Every other scheme is a **continuous** source — a lane
 # some device feeds (`lane`, `lfo`, `hand`, `axis`, a new device's role) —
-# so a patch row naming a device this rig lacks is still a performer,
+# so a patch row naming a device this environment lacks is still a performer,
 # dormant until its device feeds. Which continuous schemes
 # exist, and in what order a page offers them, is the device registry's
 # (`Sources.schemes`, devices.DeviceRegistry.continuous_schemes): there is
@@ -210,7 +210,7 @@ def qualified(scheme: str, role: str) -> str:
 def is_continuous(scheme: str) -> bool:
     """Is `scheme` a continuous source — read by the Router as a lane,
     driven through a performer row — rather than a row kind the table
-    dispatches (`ROW_SCHEMES`)? Open-ended: a scheme no device of this rig
+    dispatches (`ROW_SCHEMES`)? Open-ended: a scheme no device of this environment
     publishes is continuous too, its rows dormant."""
     return base_scheme(scheme) not in ROW_SCHEMES
 
@@ -307,7 +307,7 @@ class Sources:
     and asked which continuous schemes there are and in what order a page
     offers them (`schemes`); None (bare sources, the tests') offers what
     has been fed or labelled. `clock` is the tap-tempo clock every router's
-    banks step on — one for the rig: the first `Router.use_bank` sets it
+    banks step on — one for the environment: the first `Router.use_bank` sets it
     when none was given, and a router handed another clock is refused."""
 
     def __init__(self, devices=None, *, clock=None):
