@@ -91,3 +91,13 @@ def test_a_drop_with_no_channel_makes_one(tmp_path):
         ui_media.intake(r.panel, [str(png)])
         assert list(r.reg.media.channels) == ["a"]
         assert r.reg.media.channels["a"].bin[0] == f"file:{png}"
+
+
+def test_a_row_pressed_and_dragged_off_puts_nothing_in_the_cell(side):
+    r, d = side
+    media = r.reg.media
+    d.run(d.click("cell.b.5"), d.wait(2))
+    d.run(d.move(f"item.{CLIP}"), d.press(True), d.move((5.0, 5.0)), d.press(False),
+          d.wait(2))
+    assert media.channels["b"].bin[5] is None
+    assert ui_media._state(r.panel)["pick"] is None

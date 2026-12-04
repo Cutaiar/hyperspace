@@ -407,10 +407,12 @@ def _empty_words(panel, tab: int) -> str:
 
 def _row(panel, st: dict, it: Item) -> None:
     w = imgui.get_content_region_avail().x
-    imgui.invisible_button(f"##item.{it.sid}", imgui.ImVec2(w, ROW_H - 4))
+    # a pick on the click's release over the row: pressed and dragged off,
+    # nothing is picked (in a cell's picker a pick lands in the cell)
+    hit = imgui.invisible_button(f"##item.{it.sid}", imgui.ImVec2(w, ROW_H - 4))
     a, b = imgui.get_item_rect_min(), imgui.get_item_rect_max()
     st["rects"][("item", it.sid)] = (a.x, a.y, b.x, b.y)
-    if imgui.is_item_clicked(imgui.MouseButton_.left):
+    if hit:
         st["pick"] = None if st["pick"] == it.sid else it.sid
     picked = st["pick"] == it.sid
     dl = imgui.get_window_draw_list()
