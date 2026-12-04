@@ -147,3 +147,55 @@ def test_every_shaper_runs_over_arrays_as_it_runs_on_one_band(shaper):
         y = VECTOR[shaper.tag](sc, ix, x, dt)
         want = [shaper.f(st[k], float(x[k]), dt) for k in range(5)]
         np.testing.assert_allclose(y, want, rtol=0, atol=NEAR)
+
+
+def test_a_mix_and_a_single_tap_on_one_channel_share_its_transform(monkeypatch):
+    eng = AudioEngine(RATE)
+    bus = Bus(2, RATE)
+    eng.attach_bus("desk", bus)
+    eng.add_analyzer("kick", "desk", [1])
+    eng.add_analyzer("both", "desk", [[1, 1.0], [2, 0.5]])
+    calls = []
+    rfft = np.fft.rfft
+    monkeypatch.setattr(np.fft, "rfft", lambda x, *a, **k: calls.append(1) or rfft(x, *a, **k))
+    bus.push(_signal(np.random.default_rng(2), BLOCK, 2))
+    eng.step(DT)
+    assert len(calls) == 2, "one transform a channel, whoever reads it"
+
+
+def test_a_quiet_channel_a_tap_lifts_is_never_skipped():
+    eng = AudioEngine(RATE)
+    bus = Bus(2, RATE)
+    eng.attach_bus("desk", bus)
+    eng.add_analyzer("plain", "desk", [1])
+    eng.add_analyzer("lifted", "desk", [[2, 32.0]])
+    quiet = np.full((BLOCK, 2), 10 ** ((audio.SILENT_DB - 1) / 20))
+    for _ in range(90):
+        bus.push(quiet)
+        eng.step(DT)
+    assert eng.channels[("desk", 1)].silent, "under the floor as heard: skipped"
+    assert not eng.channels[("desk", 2)].silent, "×32 lifts it over the floor: heard"
+    lst = eng.analyzer("plain")
+    lst.chain.trim = 12.0
+    lst.chain.params[0].trim = 12.0                # +24 dB in all: heard again at once
+    bus.push(quiet)
+    eng.step(DT)
+    assert not eng.channels[("desk", 1)].silent
+
+
+def test_a_hot_reload_reaches_the_pool_listeners_and_channels():
+    eng = AudioEngine(RATE)
+    bus = Bus(1, RATE)
+    eng.attach_bus("desk", bus)
+    lst = eng.add_analyzer("kick", "desk", [1])
+    bus.push(_signal(np.random.default_rng(4), BLOCK, 1))
+    eng.step(DT)
+    got = {(type(o).__name__, mod) for o, mod, _cls in eng.targets()}
+    assert {("Pool", "analyzer_pool"), ("Listener", "audio"), ("Analyzer", "analyzer"),
+            ("Params", "bands"), ("Channel", "audio"), ("Analyser", "analysis")} <= got
+    assert all(type(o).__name__ == cls for o, _m, cls in eng.targets())
+    assert eng.pool._edits is not None
+    eng.pool.on_reload()
+    assert eng.pool._edits is None and lst.chain.n == 6
+    eng.step(DT)                                   # gathered again, trackers kept
+    assert eng.pool._edits is not None

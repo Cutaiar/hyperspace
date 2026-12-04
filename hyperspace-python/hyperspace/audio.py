@@ -232,6 +232,16 @@ class Listener:
         return out
 
 
+def _boost(lst: Listener, channels: int) -> float:
+    """How much louder than a channel's raw peak `lst` can hear it: its taps'
+    gains summed (a mix can add them), and its trims at their loudest
+    (the analyzer's and its hottest band's, when they lift)."""
+    gain = sum(abs(g) for _ch, g in lst.audible(channels))
+    chain = lst.chain
+    trim = chain.trim + max((p.trim for p in chain.params), default=0.0)
+    return gain * 10.0 ** (max(trim, 0.0) / 20.0)
+
+
 class Channel:
     """One source channel as the analyzer devices hear it: its window of
     samples (an Analyser) and how long it has been silent. The engine keeps
@@ -258,9 +268,11 @@ class Channel:
                 self.an.rest()
 
     def magnitude(self) -> np.ndarray:
-        """The channel's smoothed magnitude (zeros while silent)."""
+        """The channel's smoothed magnitude (zeros while silent), from the
+        one transform a frame `transform` keeps."""
         if self.mag is None:
-            self.mag = _QUIET if self.silent else self.an.magnitude()
+            spec = self.transform()
+            self.mag = _QUIET if spec is None else self.an.smooth(np.abs(spec))
         return self.mag
 
     def transform(self) -> np.ndarray | None:
@@ -635,28 +647,46 @@ class AudioEngine:
 
     def _hear_channels(self, dt: float) -> None:
         """Feed every channel a listed analyzer taps this frame's samples;
-        drop the windows of channels no analyzer taps any more."""
-        wanted: set[tuple[str, int]] = set()
-        peaks: dict[str, np.ndarray] = {}
+        drop the windows of channels no analyzer taps any more. A channel is
+        silent by its peak as its loudest listener hears it (`_boost`), so a
+        tap's gain and an analyzer's trims never lift a signal the skip
+        already dropped."""
+        boost: dict[tuple[str, int], float] = {}
+        rates: dict[str, float] = {}
         for lst in self.listed():
             block = self.blocks.get(lst.source)
             if block is None:
                 continue
-            rate = self.buses[lst.source].rate
+            rates[lst.source] = self.buses[lst.source].rate
+            lift = _boost(lst, block.shape[1])
             for ch, _g in lst.audible(block.shape[1]):
                 key = (lst.source, ch)
-                if key in wanted:
-                    continue
-                wanted.add(key)
-                c = self.channels.get(key)
-                if c is None or c.an.sample_rate != rate:
-                    c = self.channels[key] = Channel(rate)
-                if lst.source not in peaks:
-                    peaks[lst.source] = (np.abs(block).max(axis=0) if len(block)
-                                         else np.zeros(block.shape[1]))
-                c.hear(block[:, ch - 1], float(peaks[lst.source][ch - 1]), dt)
-        for key in [k for k in self.channels if k not in wanted]:
+                boost[key] = max(boost.get(key, 0.0), lift)
+        peaks: dict[str, np.ndarray] = {}
+        for (source, ch), lift in boost.items():
+            block = self.blocks[source]
+            c = self.channels.get((source, ch))
+            if c is None or c.an.sample_rate != rates[source]:
+                c = self.channels[(source, ch)] = Channel(rates[source])
+            if source not in peaks:
+                peaks[source] = (np.abs(block).max(axis=0) if len(block)
+                                 else np.zeros(block.shape[1]))
+            c.hear(block[:, ch - 1], float(peaks[source][ch - 1]) * lift, dt)
+        for key in [k for k in self.channels if k not in boost]:
             del self.channels[key]
+
+    def targets(self) -> list[tuple]:
+        """The hot reloader's swap targets beyond the engine and the main
+        analyzer: the pool, every analyzer device's listener, its analyser,
+        its analyzer and its knobs, and the channels' windows."""
+        out: list[tuple] = [(self.pool, "analyzer_pool", "Pool")]
+        for lst in self.analyzers.values():
+            out += [(lst, "audio", "Listener"), (lst.an, "analysis", "Analyser"),
+                    (lst.chain, "analyzer", "Analyzer"),
+                    *[(p, "bands", "Params") for p in lst.chain.params]]
+        for c in self.channels.values():
+            out += [(c, "audio", "Channel"), (c.an, "analysis", "Analyser")]
+        return out
 
     def _spectrum(self, lst: Listener, channels: int, power: list, shared: dict) -> tuple:
         """(magnitude, row in `power`, gain²) of what `lst` hears. One tap

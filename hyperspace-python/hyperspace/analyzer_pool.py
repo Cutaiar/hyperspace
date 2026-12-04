@@ -235,6 +235,11 @@ class Pool:
         self.pw = np.zeros(self.n)
         self._edits = None
 
+    def on_reload(self) -> None:
+        """After a hot reload: the shapers are gathered again from the new
+        module (`VECTOR`), the trackers' arrays left as they are."""
+        self._edits = None
+
     def _gather(self) -> None:
         """Every band's knobs as arrays, and the bands grouped by shaper."""
         rows = [_KNOBS(p) for a in self.members for p in a.params]
