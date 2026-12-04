@@ -1785,7 +1785,9 @@ a picture is drawn as that picture, collapsed or expanded: a thumbnail in a
   at a time: about 10–25 ms for the app's whole chain. A cable that runs
   back anyway (a loop, a node dragged left of what feeds it) is drawn as a
   sling under or over the nodes across its run (`graphview.sling`), between
-  pins on anchor nodes of its own (`ui_graph._back_pins`).
+  pins on anchor nodes of its own (`ui_graph._back_pins`); a riser
+  (`ui_graph._risers`) along each node's edge joins the wire's own pin to
+  that corner pin, so the wire still starts and ends on its own pins.
 
 **Shapes: polytopes, surfaces, 3D and 4D.** `geometry.SHAPES` holds 101
 shapes, append-only. Three fields say what each one is:
