@@ -1,55 +1,56 @@
-"""The MEDIA page — the eight channels and what fills them.
+"""A media channel's editor — its node's side pane on GRAPH — and the
+library it picks its sources from.
 
-Top to bottom:
+A selected channel's pane (`body`), top to bottom:
 
-  missing      while the bins name sources this Mac lacks (`MediaState.
-               missing`): one line per id, and what shows instead —
-               black. The first `BANNER_LINES`, then how many more.
-  library      Shared · This Mac · Live, Add file…; a search box, Copy to
-               shared; the list — a thumbnail, the name, the status
-               (fetching, missing, error) — of the shared folder, this
-               Mac's own folder with the files added by hand, or the
-               device registry's live feeds. A click picks an item.
-  channels     eight columns, A–H: the live picture, the playhead, the bin
-               as sixteen cells (the slot on the channel lit red). A click
-               on a cell puts the picked item there; with nothing picked it
-               cues the cell (`media.<c>.slot`); a right-click empties it.
-               A click on a column's letter selects the channel.
-  channel A    the selected channel's transport and fit — rate · jog,
-               position · loop, slot · fit — as the panel's own widgets,
-               then what is on it, its status and its time, and the
-               hint that the desk's cue knob is a jog.
+  picture      the live picture at the pane's width, its border the
+               status's colour, the playhead under it; a source this Mac
+               lacks said in the warning colour.
+  bin          sixteen cells, four to a row (the slot on the channel lit
+               red). An empty cell's click opens the library as a picker
+               for it (`_source_popup`); a full one's click cues it
+               (`media.<c>.slot`); a right-click its menu: another
+               source…, copy to shared, empty.
+  channel A    the transport and fit — rate · jog, position · loop,
+               slot · fit — as the panel's own widgets, black is clear,
+               the sound, what is on it, its status and its time.
 
-What reads a channel is the graph's: a channel's column is tagged B or F
-while the backdrop or the faces are wired to it (`_channel_of`); the
-backdrop's and the faces' alphas are on their nodes.
+The library (`_library`): Shared · This Mac · Live, Add file…; a search
+box; the list — a thumbnail, the name, the status (fetching, missing,
+error) — of the shared folder, this Mac's own folder with the files added
+by hand, or the device registry's live feeds, Find NDI under the Live
+list. A row clicked goes into the cell the picker is for.
 
-Read across a room in the dark: the panel's own
-widgets and faces, a bin cell lit solid red, a missing source in the
-warning colour. No desk binding is made here (the desk is
-the operator's); Learn on any of the page's params reaches it.
+Elsewhere: GRAPH's head says how many channels name a source this Mac
+lacks (`missing_chip`, asked once a second), OUTPUT sends an output over
+NDI (`ndi_send_row`), SYSTEM says the mixer's line (`mixer_line`), and a
+file dropped on a window or pasted goes into the channel last selected
+(`intake`).
 
-The page only reads and writes. It reads the channels (`MediaState`:
-`channels`, `status`, `playhead`, `missing`), the folder's last scan
-(`MediaFolder.entries`, `thumb`) and the live feeds' ids; it writes the
-registry's params like every page (so Learn, the undo watcher and the
+Read across a room in the dark: the panel's own widgets, a bin cell lit
+solid red, a missing source in the warning colour. No desk binding is
+made here (the desk is the operator's); Learn on any param reaches it.
+
+This module only reads and writes. It reads the channels (`MediaState`:
+`channels`, `status`, `playhead`, `missing_by_channel`), the folder's last
+scan (`MediaFolder.entries`, `thumb`) and the live feeds' ids; it writes
+the registry's params like every page (so Learn, the undo watcher and the
 routing see them) and the bins through `MediaState.assign`. It never
 opens, reads or polls a source: the frame thread's `MediaState.poll`
-opens what a slot names. The live picture is the renderer's — the page
-asks for the channels it shows (`Renderer.media_watch`) and draws what
-the frame read (`Renderer.media_shown`). A thumbnail is the folder's PNG,
-decoded on the media pool once per (id, mtime) and handed to the
-renderer to upload in its own frame (`Renderer.ui_upload`), so nothing
-here makes a GL object on the control window's context.
+opens what a slot names. The live picture is the renderer's — the pane
+asks for the channel it shows (`Renderer.media_watch`) and draws what the
+frame read (`Renderer.media_shown`). A thumbnail is the folder's PNG,
+decoded on the media pool once per (id, mtime) and handed to the renderer
+to upload in its own frame (`Renderer.ui_upload`), so nothing here makes
+a GL object on the control window's context.
 
 A bin edit is one undo step (`assign`: pushed as a load, whose marks
-carry the bins). A function over the Panel,
-its state on the panel (``panel._media_page``), so a save of this file
-lands live (hotreload.MODULES)."""
+carry the bins). Functions over the Panel, their state on the panel
+(``panel._media_page``), so a save of this file lands live
+(hotreload.MODULES)."""
 
 from __future__ import annotations
 
-import math
 import os
 from concurrent.futures import Future
 from dataclasses import dataclass
@@ -57,10 +58,10 @@ from dataclasses import dataclass
 from imgui_bundle import imgui
 
 from . import ui, undo
-from .graph import channel_name, source_into, wire_node_kind
+from .graph import channel_name
 from .media import pool, publish
 from .media.adapters import VIDEO_EXT
-from .media.channels import BIN, CHANNELS, EMPTY
+from .media.channels import BIN, EMPTY
 from .media.live import HOLD_S
 from .media.panel import OFF_PAGE
 from .media.source import FETCHING, MISSING, READY
@@ -68,24 +69,17 @@ from .media.still import STILL_EXT
 
 STATE = "_media_page"      # the panel's attribute: survives a reload of this module
 TABS = ("Shared", "This Mac", "Live")
-BANNER_LINES = 3           # missing ids drawn one per line; the rest are "and n more"
 ROW_H = 34.0               # a library row: its thumbnail's height and padding
 LIST_ROWS = 4              # library rows shown before the list scrolls (in its own child)
 THUMB_W = 54.0             # a library thumbnail's box (16:9)
-GAP = 6.0                  # between two channel columns
 CELL_H = 16.0              # a bin cell
 CELL_GAP = 2.0
 BAR_H = 4.0                # the playhead bar under a channel's picture
 GAIN_W = 110.0             # the channel's sound level on the source's line
-COL_MIN = 40.0             # px: a channel column thinner than this (the side pane) and
-                           # the row is halved
-ROW_MAX = 8                # channels to a row at most
 CELL_COLS = 4              # a channel node's bin: sixteen cells, four to a row
-PICKER_W = 420.0           # the source picker's popup: the library's width on MEDIA
+PICKER_W = 420.0           # the source picker's popup
 SOURCE_POPUP = "##media.source.{c}"    # a channel's source picker, by its letter
 CELL_MENU = "##media.cell.{c}"         # a full cell's menu
-PIC_MAX_H = 25.0           # a channel's picture is 16:9 of its column, never taller than
-                           # this (the panel at ui.PANEL_W): the page fits on a wider one
 THUMBS_KEPT = 512          # decoded thumbnails held for the renderer: the least recently
                            # drawn goes first, one at a time
 DECODES = 4                # thumbnail decodes on the media pool at once, at most
@@ -191,48 +185,7 @@ def items(panel, tab: int) -> list[Item]:
     return out
 
 
-# ---------------------------------------------------------------- the page
-
-def draw(panel, dt: float) -> None:
-    st = _state(panel)
-    st["rects"] = {}
-    st["uploads"] = 0
-    _poll_jobs(panel, st)
-    state = media_of(panel)
-    if state is None:
-        panel._section("media")
-        imgui.text_disabled("no media channels — app.py builds them")
-        return
-    y0 = imgui.get_cursor_pos_y()
-    _banner(state)
-    # the banner's room comes out of the library's list, so the page still fits
-    lost = math.ceil((imgui.get_cursor_pos_y() - y0) / ROW_H)
-    _library(panel, st, max(1, LIST_ROWS - lost))
-    _channels(panel, st, state)
-    _selected(panel, st, state)
-
-
-def _banner(state) -> None:
-    """The ids the bins name that this Mac lacks, one per line, while there
-    are any (spec U: what shows instead is black)."""
-    gone = state.missing()
-    if not gone:
-        return
-    ui._micro("this patch relies on sources this Mac lacks", ui.WARN)
-    w = imgui.get_content_region_avail().x
-    tail = " — shows black"     # the heading says why; a long id is fitted, never this
-    for sid in gone[:BANNER_LINES]:
-        imgui.text_colored(ui.WARN, ui.fit_text(sid, w - imgui.calc_text_size(tail).x) + tail)
-        if imgui.is_item_hovered():
-            ui.tooltip(f"{sid} — not on this Mac: shows black")
-    more = len(gone) - BANNER_LINES
-    if more > 0:
-        imgui.text_disabled(f"and {more} more — each shows black")
-        if imgui.is_item_hovered():
-            ui.tooltip("\n".join(gone))
-
-
-# ---- the library ----
+# ---------------------------------------------------------------- the library
 
 def _library(panel, st: dict, rows_shown: int = LIST_ROWS, cell: str = "") -> None:
     """The library: its tabs, Add file…, the search and the rows. `cell`
@@ -357,21 +310,29 @@ def send_ndi(panel, slot, on: bool) -> str:
 
 
 def _ndi_row(panel, st: dict) -> None:
-    """Under the Live list: Find NDI (this Mac lists the other's senders)
-    and Send output N (this Mac's outputs as NDI senders)."""
+    """Under the Live list: Find NDI (this Mac lists the other's senders)."""
     on = ndi_listening(panel)
     if ui.lit_chip("Find NDI##media.ndi.find", on):
         st["said"] = listen_ndi(panel, not on)
     if imgui.is_item_hovered():
         ui.tooltip("Look for NDI senders on the network — the other Mac's outputs, "
-                   "Resolume, TouchDesigner. Each lists above as ndi:<name>: pick it, "
-                   "then click a bin cell. The entry goes in the device list both Macs "
+                   "Resolume, TouchDesigner. Each lists above as ndi:<name>: click it to "
+                   "put it in the cell. The entry goes in the device list both Macs "
                    "share; on and off is this Mac's.")
+
+
+def ndi_send_row(panel) -> None:
+    """OUTPUT's Send output N: each output this Mac can send over NDI, a
+    chip lit while it sends; said in the section's line."""
+    st = _state(panel)
+    first = True
     for sl in getattr(panel, "outputs", None) or ():
         if not publish.can_ask(sl):
             continue
         name = publish.ndi_of(sl)
-        imgui.same_line()
+        if not first:
+            ui.beside(ui.chip_w(f"Send output {sl.n}"))
+        first = False
         if ui.lit_chip(f"Send output {sl.n}##media.ndi.send{sl.n}", bool(name)):
             st["said"] = send_ndi(panel, sl, not name)
         if imgui.is_item_hovered():
@@ -381,6 +342,43 @@ def _ndi_row(panel, st: dict) -> None:
                        if name else
                        f"Send output {sl.n} over NDI as \"{publish.default_ndi_name(sl.n)}\", "
                        "for the other Mac (Find NDI there). This Mac remembers it.")
+
+
+# ---- GRAPH's head: the channels that name a source this Mac lacks ----
+
+MISSING_EVERY_S = 1.0      # how often the head asks the resolver again
+MISSING_CHIP = "{n} channel{s} missing media"
+
+
+def missing_now(panel, now: float) -> dict[str, list[str]]:
+    """The channels whose bins name ids this Mac lacks, by channel
+    (`MediaState.missing_by_channel`), asked at most once a
+    `MISSING_EVERY_S` (GRAPH draws every frame) and held between."""
+    st = _state(panel)
+    at, got = st.get("missing", (None, {}))
+    if at is None or now - at >= MISSING_EVERY_S or now < at:
+        state = media_of(panel)
+        got = state.missing_by_channel() if state is not None else {}
+        st["missing"] = (now, got)
+    return got
+
+
+def missing_chip(panel, now: float, beside: bool = True) -> None:
+    """**N channels missing media** on GRAPH's head while any is, its hover
+    one line per channel and id; a click selects the first such channel."""
+    gone = missing_now(panel, now)
+    if not gone:
+        return
+    text = MISSING_CHIP.format(n=len(gone), s="" if len(gone) == 1 else "s")
+    if beside:
+        imgui.same_line()
+    if ui.chip(f"{text}##media.missing"):
+        from . import ui_graph  # (GRAPH's selection; imported late: a cycle)
+        ui_graph.select_node(panel, channel_name(next(iter(gone))))
+    if imgui.is_item_hovered():
+        ui.tooltip("\n".join([f"{c.upper()}: {sid} — not on this Mac, shows black"
+                               for c, sids in gone.items() for sid in sids]
+                              + ["", "click: select the first"]))
 
 
 def _fit_note(title: str, text: str) -> str:
@@ -718,7 +716,7 @@ def copy_to_shared(panel) -> None:
     _poll_jobs(panel, st)
 
 
-# ---- the eight channels ----
+# ---- a channel's status and its bin ----
 
 def _status_colour(status: str) -> imgui.ImVec4:
     if status == EMPTY:
@@ -728,127 +726,6 @@ def _status_colour(status: str) -> imgui.ImVec4:
     if status == FETCHING:
         return ui.FAINT
     return ui.DIM
-
-
-def _channels(panel, st: dict, state) -> None:
-    panel._section("channels", note="right-click a cell: empty it")
-    r = getattr(panel, "renderer", None)
-    if r is not None and hasattr(r, "media_watch"):
-        r.media_watch = set(state.channels)  # the next frame reads them (`media_shown`)
-    letters = list(state.channels)
-    if not letters:
-        return
-    avail = imgui.get_content_region_avail().x
-    # up to eight across; half that to a row where a column would be
-    # thinner than COL_MIN (GRAPH's side pane)
-    per = min(len(letters), ROW_MAX)
-    while per > 1 and (avail - GAP * (per - 1)) / per < COL_MIN:
-        per = (per + 1) // 2
-    cw = (avail - GAP * (per - 1)) / per
-    top = imgui.get_cursor_screen_pos()
-    row_top = top.y
-    gone = set(state.missing())
-    backdrop = _channel_of(panel, "backdrop.image")
-    faces = _channel_of(panel, "pattern.media")
-    pic_h = min(cw * 9 / 16, PIC_MAX_H)
-    bottom = top.y
-    dl = imgui.get_window_draw_list()
-    for k, c in enumerate(letters):
-        if k and k % per == 0:              # the next row of four (the pane)
-            row_top = bottom + GAP
-        x = top.x + (k % per) * (cw + GAP)
-        ch = state.channels[c]
-        status = state.status(c)
-        imgui.set_cursor_screen_pos(imgui.ImVec2(x, row_top))
-        if ui.lit_chip(f"{c.upper()}##media.sel.{c}", st["sel"] == c,
-                       size=imgui.ImVec2(cw, 0)):
-            st["sel"] = c
-        if imgui.is_item_hovered():
-            ui.tooltip(f"channel {c.upper()}: {status}"
-                              + ("\nthe backdrop" if backdrop == c else "")
-                              + ("\non the faces" if faces == c else ""))
-        y = imgui.get_item_rect_max().y + 4
-        p0, p1 = imgui.ImVec2(x, y), imgui.ImVec2(x + cw, y + pic_h)
-        dl.add_rect_filled(p0, p1, ui.u32(DEAD), 3.0)
-        shown = r.media_shown(c) if r is not None and hasattr(r, "media_shown") else None
-        if shown is not None:
-            tex, flipped = shown
-            _image(dl, tex.glo, tuple(tex.size), p0, p1, flipped)
-        dl.add_rect(p0, p1, ui.u32(_status_colour(status)), 3.0, 1.5)
-        # who reads it: B the backdrop, F the faces — in the picture's corner
-        tags = ("B" if backdrop == c else "") + ("F" if faces == c else "")
-        if tags:
-            imgui.push_font(ui._FONTS["micro"], ui.FONT_MICRO)
-            tw = imgui.calc_text_size(tags).x
-            q = imgui.ImVec2(p0.x + 2, p1.y - ui.FONT_MICRO - 3)
-            dl.add_rect_filled(q, imgui.ImVec2(q.x + tw + 6, p1.y - 2), ui.u32(DEAD), 3.0)
-            dl.add_text(imgui.ImVec2(q.x + 3, q.y), ui.u32(ui.TEXT), tags)
-            imgui.pop_font()
-        y = p1.y + 3
-        head = state.playhead(c)
-        dl.add_rect_filled(imgui.ImVec2(x, y), imgui.ImVec2(x + cw, y + BAR_H), ui.u32(ui.LINE))
-        if head is not None and head[1] > 0:
-            u = min(max(head[0] / head[1], 0.0), 1.0)
-            dl.add_rect_filled(imgui.ImVec2(x, y), imgui.ImVec2(x + cw * u, y + BAR_H),
-                               ui.u32(ui.RED))
-        y += BAR_H + 5
-        y = _bin(panel, st, state, c, ch, gone, x, y, cw)
-        bottom = max(bottom, y)
-    imgui.set_cursor_screen_pos(imgui.ImVec2(top.x, bottom))
-    imgui.dummy(imgui.ImVec2(avail, 4))
-
-
-def _bin(panel, st, state, c, ch, gone, x, y, cw) -> float:
-    """Channel `c`'s bin as two columns of eight cells, in reading order;
-    the slot on the channel solid red, a held source grey, a missing one
-    outlined in the warning colour. Returns the y under it."""
-    cell_w = (cw - CELL_GAP) / 2
-    on = ch.index()
-    dl = imgui.get_window_draw_list()
-    pick = st.get("pick")
-    for i in range(BIN):
-        cx = x + (i % 2) * (cell_w + CELL_GAP)
-        cy = y + (i // 2) * (CELL_H + CELL_GAP)
-        imgui.set_cursor_screen_pos(imgui.ImVec2(cx, cy))
-        hit = imgui.invisible_button(
-            f"##cell.{c}.{i}", imgui.ImVec2(cell_w, CELL_H),
-            imgui.ButtonFlags_.mouse_button_left | imgui.ButtonFlags_.mouse_button_right)
-        a, b = imgui.get_item_rect_min(), imgui.get_item_rect_max()
-        st["rects"][("cell", c, i)] = (a.x, a.y, b.x, b.y)
-        sid = ch.bin[i]
-        if hit:
-            if imgui.is_mouse_released(imgui.MouseButton_.right):
-                if sid is not None:
-                    assign(panel, c, i, None)
-            elif pick:
-                assign(panel, c, i, pick)
-            else:
-                slot = panel.reg.get(f"media.{c}.slot")
-                if slot is not None:
-                    panel._real(slot).set_value(float(i))
-            st["sel"] = c
-            sid = ch.bin[i]
-        if imgui.is_item_hovered():
-            words = [f"{c.upper()} {i + 1}: {sid or 'empty'}"]
-            if sid in gone:
-                words.append("not on this Mac: shows black")
-            words.append(f"click: put {_name(pick)} here" if pick else "click: cue it")
-            if sid:
-                words.append("right-click: empty it")
-            ui.tooltip("\n".join(words))
-        # the slot on the channel: solid red holding a source, a red ring
-        # when it is empty (the channel shows black); a held source grey
-        if i == on and sid:
-            dl.add_rect_filled(a, b, ui.u32(ui.RED), 3.0)
-        elif sid:
-            dl.add_rect_filled(a, b, ui.u32(FULL), 3.0)
-        if sid in gone:
-            dl.add_rect(a, b, ui.u32(ui.WARN), 3.0, 2.0)
-        elif i == on and not sid:
-            dl.add_rect(a, b, ui.u32(ui.RED), 3.0, 2.0)
-        elif not sid:
-            dl.add_rect(a, b, ui.u32(ui.LINE), 3.0, 1.0)
-    return y + (BIN // 2) * (CELL_H + CELL_GAP)
 
 
 def assign(panel, c: str, i: int, sid: str | None) -> None:
@@ -867,37 +744,7 @@ def assign(panel, c: str, i: int, sid: str | None) -> None:
     _state(panel)["said"] = said
 
 
-def _feed(panel, port: str) -> tuple[str | None, bool]:
-    """(the node the loaded graph wires into `port` — `backdrop.image`,
-    `pattern.media` — or None, whether a switch is on the way): straight,
-    or through a switch at its pick (`graph.source_into`; the picks are the
-    view's, `ViewState.switch`). Nothing with no graph."""
-    now = getattr(panel, "graph_now", None)
-    try:
-        spec = now()[1] if now is not None else None
-    except (AttributeError, TypeError):     # a stand-in panel: no graph
-        spec = None
-    if spec is None:
-        return None, False
-    wires = spec.all_wires()
-    direct = next((w.src for w in wires if w.dst == port), None)
-    picks = getattr(getattr(panel, "view", None), "switch", None)
-    wired = bool(getattr(spec, "wired", False))     # (a wired frame's ids)
-    return source_into(wires, port, picks), wire_node_kind(direct, wired=wired) == "switch"
-
-
-def _channel_of(panel, port: str) -> str | None:
-    """The channel the loaded graph feeds `port` with (`_feed`), or None:
-    nothing wired, a switch off, or a picture that is no channel's own.
-    A wired frame's `channel.<c>` (every load's), or an older section's
-    `media.<c>`, as `graph.channel_into` reads them."""
-    src, _ = _feed(panel, port)
-    old, new = wire_node_kind(src), wire_node_kind(src, wired=True)
-    c = src.partition(".")[2] if old == "media" or new == "channel" else None
-    return c if c and len(c) == 1 and c in CHANNELS else None
-
-
-# ---- the selected channel ----
+# ---- a channel's transport ----
 
 def _selected(panel, st: dict, state) -> None:
     if not state.channels:

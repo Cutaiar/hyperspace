@@ -21,7 +21,7 @@ from hyperspace.ui import PAGE_KEYS
 
 # ---- the effect strip ----
 
-STRIP_PAGE = "media"    # the pane section whose body the strip rigs replace with a strip
+STRIP_PAGE = "view"     # the pane section whose body the strip rigs replace with a strip
 
 
 def show_strip(monkeypatch, panel, sel: str) -> str:

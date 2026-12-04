@@ -235,14 +235,14 @@ def test_right_clicking_a_widget_or_its_label_opens_that_params_own_menu(
 
 
 def _a_file_path(rig, monkeypatch) -> str:
-    """A file-path param (Kind.TEXT) drawn on the media page by the
+    """A file-path param (Kind.TEXT) drawn in the fractal section by the
     panel's own widget (`Panel._path`); no page draws a TEXT param of its
     own, and the widget's contract holds. Returns its id."""
     view, pid = rig.view, "view.test_file"
     view.test_file = ""
     rig.reg.text(pid, "Test file", lambda: view.test_file,
                  lambda v: setattr(view, "test_file", v), group="view")
-    monkeypatch.setattr(type(rig.panel), "_page_media", lambda self, dt: self._path(pid))
+    monkeypatch.setattr(type(rig.panel), "_page_fractal", lambda self, dt: self._path(pid))
     return pid
 
 
@@ -298,7 +298,7 @@ def _learn_desk_and_hand(rig, monkeypatch):
     # a file path: nothing to learn (a knob cannot set a path)
     path = _a_file_path(rig, monkeypatch)
     assert rig.reg[path].kind is Kind.TEXT
-    lines, items = menu(panel, monkeypatch, path, "media")
+    lines, items = menu(panel, monkeypatch, path, "fractal")
     assert items == [] and "not modulatable" in lines
     # no tracker: Learn desk only, and Route a lane here
     panel.hands = None

@@ -9,7 +9,7 @@ import threading
 from types import SimpleNamespace as NS
 
 from support.media_channels import EIGHT
-from support.ui_shell import build_rig, frame, page_frame
+from support.ui_shell import build_rig, frame
 
 from hyperspace import app, ui_media
 from hyperspace.media import live
@@ -343,7 +343,7 @@ def test_the_pane_decorations_are_noted_for_the_replay_to_cut_out(tmp_path):
                 assert not on_pane(kept, -16.0).any()          # nothing else inside it (clear of the canvas outline's rounded corners)
 
 
-def test_the_media_page_lists_panel_graph_first_among_live_feeds(tmp_path):
+def test_the_library_lists_panel_graph_first_among_live_feeds(tmp_path):
     with build_rig(tmp_path) as rig:
         state = rig.reg.media
         src = PanelSource(FakeTap())
@@ -356,11 +356,9 @@ def test_the_media_page_lists_panel_graph_first_among_live_feeds(tmp_path):
         assert rows[0].name == "graph" and rows[0].kind == "live" and rows[0].status == LOST
         ui_media._state(rig.panel)["search"] = "graph"
         assert [i.sid for i in ui_media.items(rig.panel, 2)] == [GRAPH]
-        page_frame(rig.panel, "media")                     # the page draws it
         # the panel hidden, no canvas: the row says `off page`, with why
         src.on_page = lambda: False
         [row] = ui_media.items(rig.panel, 2)
         assert row.status == OFF_PAGE
         assert "while the panel is up" in ui_media.hint(OFF_PAGE) and ui_media.hint(LOST) == ""
         assert f"{live.HOLD_S:g} s" in ui_media.hint(OFF_PAGE)
-        page_frame(rig.panel, "media")

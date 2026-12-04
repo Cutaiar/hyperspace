@@ -1586,7 +1586,15 @@ def _select(st: dict, view: graphview.View) -> None:
         return
     nid = st.pop("select_node", None)
     got = view.node(nid) if nid else None
-    if got is not None and drawn_node(st, got):
+    if got is not None and not drawn_node(st, got):
+        # a member of a folded group: the group is what is drawn, so it is selected
+        g = graphview.folded(view).get(got.id)
+        if g is not None:
+            ed.clear_selection()
+            ed.select_node(ed.NodeId(_id(st, "n:" + g.id)))
+            ed.navigate_to_selection(False)
+        return
+    if got is not None:
         ed.clear_selection()
         ed.select_node(ed.NodeId(_id(st, "n:" + got.id)))
         ed.navigate_to_selection(False)
@@ -1643,6 +1651,9 @@ def _head(panel, st: dict, view: graphview.View, selected: bool = False) -> None
     _canvas_menu(panel, st, view, words)
     if (w := wants_chip_w(panel)) > 0:      # N devices missing
         _wants_chip(panel, ui.fits_beside(w - imgui.get_style().item_spacing.x))
+    # N channels missing media: their bins name sources this Mac lacks
+    ui_media.missing_chip(panel, time.monotonic(),
+                          ui.fits_beside(ui.chip_w(ui_media.MISSING_CHIP.format(n=26, s="s"))))
     _head_words(st, view)
     if st["cost"]:                          # the frame's total and its costliest
         imgui.text(ui.fit_text(st.get("cost_line", ""), imgui.get_content_region_avail().x))

@@ -2064,7 +2064,7 @@ copied only if the sender is idle). A source hands its newest frame over
 in a `Latest` (a reference swap: a writer never waits, a reader never sees
 a torn frame, older frames are dropped). A GPU source (`gl_poll`, Syphon)
 is polled only on the frame thread, where the render context is current.
-The panel never opens or reads a source: the MEDIA page draws the
+The panel never opens or reads a source: a channel's side pane draws the
 renderer's pictures (`Renderer.media_shown`) and thumbnails the renderer
 uploaded for it (`UiTextures`).
 
