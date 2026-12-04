@@ -1007,6 +1007,9 @@ def tick(panel) -> None:
     # a drag whose board went undrawn (folded, scrolled out) is over: the mouse may have
     # let go unseen, and it must not land when the board is next drawn. Here, first in
     # every frame, so another board drawing cannot hide it
+    # a drag picked before a hot reload keeps the old tuple (with a board suffix): it is no drag now
+    if st["drag"] is not None and len(st["drag"]) != 2:
+        st["drag"] = None
     if st["drag"] is not None and st.get("drag_seen", -1) < imgui.get_frame_count() - 1:
         st["drag"] = None
     # a pick does not outlive its board: unseen, it could only move someone unseen, and

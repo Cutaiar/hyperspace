@@ -707,6 +707,15 @@ def test_bare_o_is_no_players_key(rig):
     assert "players.p2" in d.rects
 
 
+def test_a_drag_picked_before_a_hot_reload_is_dropped(rig):
+    d = rig.d
+    st = ui_players._state(rig.panel)
+    st["drag"] = (".big", ui_players.SEL_CTL, "leap")      # the old tuple, with its board suffix
+    st["drag_seen"] = imgui.get_frame_count()
+    d.run(d.wait(1))
+    assert st["drag"] is None
+
+
 def _esc_lets_go_of_the_pick(r, monkeypatch):
     d = r.d
     st = ui_players._state(r.panel)
