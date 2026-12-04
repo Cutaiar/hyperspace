@@ -1905,22 +1905,22 @@ class AnalyzerDevice(Base):
 
     @property
     def listener(self):
-        engine = self.ctx.audio
-        return engine.analyzer(self.role) if engine is not None and hasattr(engine, "analyzer") else None
+        find = getattr(self.ctx.audio, "analyzer", None)
+        return find(self.role) if find is not None else None
 
     def open(self) -> None:
-        engine = self.ctx.audio
-        if engine is None or not hasattr(engine, "add_analyzer"):
+        add = getattr(self.ctx.audio, "add_analyzer", None)
+        if add is None:
             raise ValueError("no audio engine to analyse with")
         if not self.source:
             raise ValueError("an analyzer entry needs a source (an audio-in role, mic, file or mix)")
-        self.io = engine.add_analyzer(self.role, self.source, self.entry.get("taps"),
-                                      str(self.entry.get("name") or ""))
+        self.io = add(self.role, self.source, self.entry.get("taps"),
+                      str(self.entry.get("name") or ""))
 
     def close(self) -> None:
-        engine = self.ctx.audio
-        if self.io is not None and engine is not None and hasattr(engine, "drop_analyzer"):
-            engine.drop_analyzer(self.role)
+        drop = getattr(self.ctx.audio, "drop_analyzer", None)
+        if self.io is not None and drop is not None:
+            drop(self.role)
         self.io = None
 
     @property
