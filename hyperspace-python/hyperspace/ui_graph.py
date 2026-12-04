@@ -285,7 +285,7 @@ from .groupwords import group_title
 from .hands import panel as ui_hands
 from .learn import META_UNDO, PairAsk
 from .library import LibraryError
-from .outputs import CANVAS_ALPHA_ID, CANVAS_FITS, CANVAS_ON, CanvasState
+from .outputs import CANVAS_FITS, CanvasState
 from .params import KEY_GROUP, Kind
 from .routing import PAIR_SCHEME, Binding, base_refusal, is_macro, row_words
 from .view import RED as RED_RGB
@@ -383,10 +383,7 @@ PATCH_ONLY_TIP = ("Lit: only the patch's own nodes, what is wired to them and th
 # wired into it — fixed to the page (it neither pans nor zooms), in the
 # canvas the side pane leaves as its fit says (`backdrop_placed`), the editor's
 # own ground laid over it at 1 − its alpha (`outputs.CanvasState`, the
-# `output.canvas.*` params')
-BACKDROP_TIP = ("A picture behind the nodes, fixed to the page: output 1's, or what is "
-                "wired into the Canvas node — the slider beside it sets how strongly it "
-                "shows")
+# `output.canvas.*` params', rows of the Canvas node and nowhere else)
 # the trackpad: two
 # fingers moving pan the canvas — the editor itself only zooms on a wheel
 # — and ⌘ with them zooms. GLFW gives a trackpad's scroll as a tenth of
@@ -444,11 +441,9 @@ TINT_TIP = ("Lit: each picture cable's red leans by the colour of the picture it
 AREAS_LABEL = "areas##graph.areas"
 AREAS_POPUP, CANVAS_POPUP = "##graph.areas_menu", "##graph.canvas_menu"
 AREAS_TIP = "Frame the canvas on one of its areas (a click on an area's title does the same)"
-CANVAS_TIP = ("What the canvas draws: expand all, patch only, picture behind, "
+CANVAS_TIP = ("What the canvas draws: expand all, patch only, "
               "tint cables, gpu cost. Its words are what is on")
-BEHIND = "canvas"            # this toggle is the Canvas node's `on`, not a key of the state
-CANVAS_TOGGLES = (("patch_only", "patch only"),
-                  (BEHIND, "picture behind"), ("tint", "tint"), ("cost", "gpu cost"))
+CANVAS_TOGGLES = (("patch_only", "patch only"), ("tint", "tint"), ("cost", "gpu cost"))
 SAID_MIN_W = 240.0          # px: the words after the chips need this much of their row
 TINT_SPAN = 20.0 / 360.0
 TINT_FULL = 0.25
@@ -1715,13 +1710,12 @@ def _drop_menu(popup: str, clicked: bool, tip: str) -> bool:
 
 def canvas_on(st: dict) -> list[str]:
     """The canvas's toggles that are on, by their words, in the menu's order."""
-    return [words for key, words in CANVAS_TOGGLES
-            if (st["canvas"].on if key == BEHIND else st[key])]
+    return [words for key, words in CANVAS_TOGGLES if st[key]]
 
 
 def canvas_words(st: dict) -> str:
     """The canvas menu's chip: what is on, so a filter or a mark is read
-    without opening it — "canvas: patched only · picture behind"; the bare word
+    without opening it — "canvas: patch only · tint"; the bare word
     with nothing on."""
     on = canvas_on(st)
     return "canvas" + (": " + " · ".join(on) if on else "")
@@ -1729,7 +1723,7 @@ def canvas_words(st: dict) -> str:
 
 def _canvas_menu(panel, st: dict, view: graphview.View, words: str) -> None:
     """The **canvas** chip and its menu: what the canvas draws (expand all,
-    the two filters, picture behind and its slider, tint cables, gpu cost) and
+    the filter, tint cables, gpu cost) and
     the counts. Lit while a mark is on it (tint, gpu cost): those two are off
     by default and change every cable or node. The menu stays open through
     its clicks."""
@@ -1744,7 +1738,6 @@ def _canvas_menu(panel, st: dict, view: graphview.View, words: str) -> None:
         ui.tooltip(ALL_TIP)
     if ui.chip_group(["patch only##graph"], [st["patch_only"]], [PATCH_ONLY_TIP]) == 0:
         st["patch_only"] = not st["patch_only"]
-    _backdrop_chips(panel, st)
     _tint_chip(st)
     _cost_chip(st)
     imgui.text_disabled(head_line(st, view))
@@ -2250,31 +2243,6 @@ def cable_tints(st: dict, view: graphview.View) -> dict[str, imgui.ImVec4]:
         if got is not None:
             out[c.id] = imgui.ImVec4(*tint(*got), 1.0)
     return out
-
-
-def _backdrop_chips(panel, st: dict) -> None:
-    """The canvas menu's **picture behind** chip and, while it is lit, its
-    alpha: the Canvas node's two values, written through their params where
-    the registry has them (so a desk's lights and Learn follow)."""
-    state = st["canvas"]
-    reg = getattr(panel, "reg", None)
-
-    def write(pid: str, key: str, v) -> None:
-        if reg is not None and pid in reg:
-            reg[pid].set(v)
-        else:
-            setattr(state, key, v)
-
-    if ui.lit_chip("picture behind##graph", state.on):
-        write(CANVAS_ON, "on", not state.on)
-    if imgui.is_item_hovered():
-        ui.tooltip(BACKDROP_TIP)
-    if state.on:
-        imgui.same_line()
-        changed, v = panel._raw_slider("graph.backdrop", state.alpha, 0.0, 1.0, "%.2f",
-                                       BACKDROP_TIP, imgui.get_font_size() * 6)
-        if changed:
-            write(CANVAS_ALPHA_ID, "alpha", v)
 
 
 def backdrop_rect(origin: tuple[float, float], avail: tuple[float, float],

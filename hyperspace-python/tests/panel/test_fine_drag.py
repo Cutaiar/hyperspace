@@ -9,10 +9,10 @@ from contextlib import contextmanager
 
 import pytest
 from imgui_bundle import imgui
-from support.ui_shell import build_rig, frame, page_frame
+from support.ui_shell import build_rig, page_frame
 from ui_driver import Driver
 
-from hyperspace import ui, ui_graph, ui_kit, undo
+from hyperspace import ui, ui_kit, undo
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.motion import Motion
 from panel._1 import (
@@ -141,22 +141,6 @@ def _log_feel(rig, monkeypatch):
     assert plain > 0.05 and fine == pytest.approx(plain * ui.FINE, rel=0.1)
 
 
-def _graph_backdrop(rig, monkeypatch):
-    with build_rig(rig) as r:
-        r.panel.desk = False
-        imgui.get_io().display_size = imgui.ImVec2(1600, 900)
-        d = Driver(step=lambda: frame(r.panel))
-        frame(r.panel, "graph")
-        d.record(monkeypatch.setattr)
-        d.run(d.wait(2))
-        st = ui_graph._state(r.panel)
-        st["canvas"].on = True
-        d.run(d.wait(2), d.click("graph.canvas", frames=2), d.wait(2))      # its menu
-        fine, plain = fine_and_plain(d, "graph.backdrop", lambda: st["canvas"].alpha,
-                                     lambda: setattr(st["canvas"], "alpha", 0.3), 20)
-        assert plain > 0.1 and fine == pytest.approx(plain * ui.FINE, rel=0.1)
-
-
 TENTH = {
     "float_slider": ("view", _float_slider),
     "tapered_fader": ("view", _tapered_fader),
@@ -164,7 +148,6 @@ TENTH = {
     "macro_subscriber": ("bare", _macro_subscriber),
     "route_depth_and_rest": ("route", _route_depth_and_rest),
     "log_feel": ("route", _log_feel),
-    "graph_backdrop": ("bare", _graph_backdrop),
 }
 
 
