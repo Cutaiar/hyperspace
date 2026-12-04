@@ -73,6 +73,9 @@ def test_check_refuses_a_bin_of_no_member_and_a_bin_too_long():
     assert patches.check({**doc, "media": {"channels": {"c": [CLIP] * 17}}}) == [
         "media: channel.c's bin is not 16 source ids at most"]
     assert patches.check({**doc, "media": []}) == ["media is not a map of channels"]
+    assert patches.check({**doc, "media": {"channels": {"c": [None, "loop.mp4"]}}}) == [
+        "media: channel.c[1] 'loop.mp4' is not a source id"]
+    assert patches.check({**doc, "media": {"channels": {"c": ["local:loop.mp4"]}}}) == []
 
 
 def test_a_spawned_channel_lands_its_bin_in_the_host(rig):  # noqa: F811
