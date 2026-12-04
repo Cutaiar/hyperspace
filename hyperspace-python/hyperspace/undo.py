@@ -51,6 +51,12 @@ invariant and global-layer MIDI rows, sinks) and who holds what (`moves`:
 `players.json` the moment they change, so their restores (`MetaTable.set_rows`,
 `MetaController.put_players`) write those files: the two writes a restore makes.
 
+**A device of the environment has a stack of its own** (`install_device`): an
+analyzer device's settings live outside every patch, so its stack watches only
+its own params (`only`), no table, and holds its band layout as what is loaded,
+so a band added or removed is a step there (`push_device`, with `load`). The
+meta stack leaves those params to it.
+
 **⌘Z goes by where you are** (`here`): the panel's `Deck`, except with the mouse
 in a meta section or on a meta param (`where`), which takes the meta stack. Never the newest of all stacks: a
 ⌘Z meant for a knob on one deck must not take back an analyzer tweak from an hour
@@ -340,16 +346,17 @@ class Undo:
 
     def __init__(self, reg, table, *, marks=None, tag=None, tagged=("band.",),
                  on_restore=None, banks=None, only=None, called=None, moves=None,
-                 beside=None):
+                 beside=None, watches_reg=True):
         self.reg, self.table = reg, table
         self.moves = moves
         self.beside = beside
         if called is not None:
             self.called = called
-        try:
-            _watching[reg] = ref(self)
-        except TypeError:                 # a stand-in registry: found only by `installed`
-            pass
+        if watches_reg:                   # (a device's stack is never its registry's own)
+            try:
+                _watching[reg] = ref(self)
+            except TypeError:             # a stand-in registry: found only by `installed`
+                pass
         self.marks, self.tag, self.tagged = marks, tag, tuple(tagged)
         self.only = only
         self.on_restore = on_restore
@@ -1043,6 +1050,8 @@ _focused: Undo | None = globals().get("_focused", _installed)   # what the latch
 _hand: bool = globals().get("_hand", False)   # the person is working the panel (`by_hand`)
 _room: Undo | None = globals().get("_room")   # the stack of the deck on air (`on_air`)
 _loading: Undo | None = globals().get("_loading")   # a load's step still open (`_await_load`)
+# each environment device's own stack, by its role (`install_device`)
+_devices: dict = globals().get("_devices") or {}
 
 
 # each registry's own `Undo`, a deck's whether or not it is the installed one, so
@@ -1098,19 +1107,58 @@ def where(inside_meta) -> None:
     _where = inside_meta
 
 
+def install_device(role: str, u: Undo | None) -> None:
+    """Make `u` the stack of environment device `role` (`deck.DeviceStacks`); None
+    drops it, and focus on it goes nowhere."""
+    global _focused
+    old = _devices.pop(role, None)
+    if u is not None:
+        _devices[role] = u
+    elif old is not None and _focused is old:
+        _focused = None
+
+
+def device_stack(role: str) -> Undo | None:
+    return _devices.get(role)
+
+
+def push_device(role: str, label: str, *, load: bool = False) -> None:
+    """`Undo.push` on device `role`'s stack (a band added to an analyzer: `load`, so
+    the step holds its layout); none: a no-op."""
+    u = _devices.get(role)
+    if u is not None:
+        _guarded("push", lambda s: s.push(label, load=load), on=u)
+
+
 NOTHING_HERE = "nothing to undo here: a playlist's edit is on no stack"
 BOARD = "board"       # what `where` says over the player screen: the meta stack, for moves alone
+DEVICE = "device:"    # …and over an environment device's own controls, `DEVICE` + its role
 
 
 def here() -> Undo | None:
-    """The stack ⌘Z acts on: the meta controller's inside a meta section, else
-    that of the panel's `Deck`. Never the newest of them.
+    """The stack ⌘Z acts on: a device's own over its controls (`DEVICE` + its
+    role), the meta controller's inside a meta section, else that of the panel's
+    `Deck`. Never the newest of them.
     None where `where` says None: there, nothing is taken back (a playlist's section);
     and with no stack installed. `_on_no_stack` tells the two apart."""
+    got = _asked()
+    if isinstance(got, str) and got.startswith(DEVICE):
+        return _devices.get(got[len(DEVICE):])
     inside = _inside()
     if inside is None:
         return None
     return _meta if inside else _installed
+
+
+def _asked():
+    """What `where` says now, as it says it (a device's key among them); False with
+    nothing to ask."""
+    if _meta is not None and _where is not None:
+        try:
+            return _where()
+        except Exception:  # noqa: BLE001 — said by `_inside`, which asks again
+            return False
+    return False
 
 
 def _inside() -> bool | None:
@@ -1182,10 +1230,11 @@ def _focus(u: Undo | None) -> None:
 
 def _begun_on(u: Undo) -> bool:
     """A step begins on `u`: does it open the latch when it lands? The person's own
-    change in the panel takes the focus there (only a stack ⌘Z can reach: a bank pad on
+    change in the panel takes the focus there (only a stack ⌘Z can reach, a device's own
+    among them: a bank pad on
     the on-screen desk loads off air), by the step's own stack and not by the mouse. A
     controller's opens the stack in focus and moves nothing."""
-    if _hand and (u is _installed or u is _meta):
+    if _hand and (u is _installed or u is _meta or any(u is d for d in _devices.values())):
         _focus(u)
     return u is _focused
 

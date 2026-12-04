@@ -8,7 +8,9 @@ as the side pane draws any param (`ui_graph._param_row`), so a knob's edit is
 undoable and saved with the show as the main analyzer's are. Adding a band appends
 it to the layout through `band.<id>.layout`, so no band's number moves; removing one
 is the analyzer's own (`Analyzer.remove_band`), and the bands above it are
-renumbered. Neither is an undo step, as for the main analyzer's bands.
+renumbered. Every edit here is on the analyzer's own undo stack (`undo.install_device`,
+`deck.DeviceStacks`), ⌘Z over the pane reaching it; adding or removing a band is a
+step there that holds the layout.
 
 Pure draw over the panel: no state but which band's strip is open, per analyzer.
 """
@@ -19,10 +21,11 @@ import json
 
 from imgui_bundle import imgui
 
-from . import ui
+from . import ui, undo
 from .analyzer import N_MAX
 from .bands import CEIL
 
+GROUP = "analyzer"      # the analyzer devices' param group (`params.build_meta`)
 STRIP_KEYS = ("f", "q", "curve", "fn", "norm", "trim", "pre", "post", "atk", "dec", "thr",
               "exp", "trn")
 MASTER_KEYS = ("gain", "dyn", "trim")
@@ -64,10 +67,10 @@ def taps_words(lst) -> str:
 
 def add_band(panel, lst) -> bool:
     """Append a band in the widest gap through the layout param (no band's
-    number moves; no undo step, as a band added to the main analyzer). False
-    at `N_MAX`."""
+    number moves), one step on the analyzer's stack. False at `N_MAX`."""
     if lst.chain.n >= N_MAX:
         return False
+    undo.push_device(lst.id, "add a band", load=True)
     layout = lst.chain.layout()
     layout["bands"].append({"f": lst.chain._widest_gap(), "q": 1.0, "curve": "rect"})
     panel.reg[f"band.{lst.id}.layout"].set(json.dumps(layout, sort_keys=True))
@@ -76,9 +79,11 @@ def add_band(panel, lst) -> bool:
 
 
 def remove_band(panel, lst, i: int) -> bool:
-    """Drop band `i`; the last band stays. Its params are rebuilt."""
+    """Drop band `i`, one step on the analyzer's stack; the last band stays.
+    Its params are rebuilt."""
     if lst.chain.n <= 1:
         return False
+    undo.push_device(lst.id, f"remove {lst.chain.band_names[i]}", load=True)
     lst.chain.remove_band(i)
     panel.audio.analyzers_changed()
     return True
@@ -87,6 +92,8 @@ def remove_band(panel, lst, i: int) -> bool:
 def body(panel, device) -> None:
     """The side pane's view of analyzer device `device`."""
     lst = listener_of(panel, device)
+    if lst is not None and imgui.is_window_hovered(imgui.HoveredFlags_.child_windows):
+        panel._device_under = lst.id       # ⌘Z here: its own stack (`Panel.in_meta_section`)
     if lst is None:
         imgui.text_disabled(NO_ENGINE if getattr(panel, "audio", None) is None
                             else device.status)
