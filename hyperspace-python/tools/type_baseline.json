@@ -308,9 +308,6 @@
       "reportOptionalMemberAccess": 6,
       "reportReturnType": 1
     },
-    "hyperspace/ui_lfo.py": {
-      "reportOptionalMemberAccess": 1
-    },
     "hyperspace/ui_media.py": {
       "reportOptionalMemberAccess": 1
     },

@@ -47,7 +47,7 @@ def test_every_wire_of_the_section_is_a_cable_on_the_canvas():
     assert not spec.notes
     g = G.build_graph(views(Switches()), wired_wiring(spec.wiring()), effects=("acid.2",))
     view = graphview.build(Bindings(), Registry(), None, None, g, spec)
-    wires = [c for c in view.cables if c.kind == "render" and not G.is_bus(c.ref)]
+    wires = [c for c in view.cables if c.kind == "render" and not G.is_fixture_wire(c.ref)]
     assert [c.ref for c in wires] == list(spec.wires)
     # and the meta controller's bus cables into the ports the section
     # leaves to All outputs (its own wire takes output.1.hands)
@@ -190,7 +190,7 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     assert owner_of(view, rot) == "render:shape"
     assert owner_of(view, "fx.acid.mix") == "render:acid"
     assert owner_of(view, "fx.palette.mix") == "render:palette"
-    assert owner_of(view, "fx.mix") == "group:fx"            # (no pipeline end to own it)
+    assert owner_of(view, "fx.face_map") == "render:shape"   # (the faces it maps onto)
     assert owner_of(view, "fx.trail.fade") == "render:trail"
     assert owner_of(view, "dream.mix") is None             # (no dream.* param)
     assert owner_of(view, "camera.zoom") == "render:shape"   # (its world pose: not a camera)
@@ -301,7 +301,6 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     assert graphview.spec_name("rin:shape/faces", g) == ("shape.faces", None)
     assert graphview.spec_name("rin:backdrop/image", g) == ("backdrop.image", None)
     assert graphview.spec_name("rout:shape", g) == ("shape", None)
-    assert graphview.spec_name("render:camera", g)[0] is None
 
 
 def test_a_connected_kinect_is_drawn_with_no_cable(shell_rig, monkeypatch):  # noqa: F811

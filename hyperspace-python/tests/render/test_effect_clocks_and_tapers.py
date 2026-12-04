@@ -647,7 +647,7 @@ def test_speed_and_amount_params_are_on_their_tapers(reg):
     tapered = {p.id for p in reg if p.taper is not None}
     assert tapered == set(amounts) | speeds
     for pid in ("fx.warp.mix", "fx.warp.scale", "fx.warp.drift", "fx.kaleido.swirl",
-                "fx.hueturn.paint", "fx.zoomblur.glow", "fx.mix"):
+                "fx.hueturn.paint", "fx.zoomblur.glow"):
         assert reg[pid].taper is None, pid
     assert reg["fx.warp.scale"].log
 

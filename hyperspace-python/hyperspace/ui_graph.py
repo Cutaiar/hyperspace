@@ -46,9 +46,11 @@ each group, an alias left out — so an edit is the param's (undo, dirt,
 modulation as on every page); past `FOLD_AT` rows each group folds, a
 group holding a patched port open at first. A node with a page has an
 **open on <PAGE>** chip at the top (`home_page`, `open_on`: a media
-channel's MEDIA with it selected, an effect's FX, an LFO's LFO …); a
+channel's MEDIA with it selected, an envelope's SEQ …); a
 switch has none — its side panel is its control: a chip per input named
-by what feeds it, the pick lit, a click its pick (`_switch_block`).
+by what feeds it, the pick lit, a click its pick (`_switch_block`) — and
+nor has an LFO: its view is its whole editor, the where line and the
+scope (`ui_lfo.view`) above its knobs.
 A **page node** has no side panel: the meta controller's things whose
 controls are all on a section (`page_node`: the Leap, the analyzer, an
 output window and All outputs, the master, band, output and hands
@@ -140,9 +142,8 @@ onto a route or a modifier's input the same way; several nodes dragged
 together only move. A member dropped out of its open group onto a cable
 leaves the group and is spliced, two steps. A group node dropped on a
 cable only moves (later). A compile error colours an effect
-node's title and is its hover (`effect_errors`). The selected effect is
-the panel's one selection, shared with the FX page (`Panel.fx_selected`,
-`share`, `select_effect`). The selected node itself is published on the
+node's title and is its hover (`effect_errors`). The selected node is
+published on the
 panel (`publish`: `Panel.graph_selected`, the one selected
 node's id, and `graph_selected_at`) for whoever is not this view — a
 controller's node mode, the side pane — as of the
@@ -205,7 +206,7 @@ menu where the pointer is (`ADD_KEY`, `add_pressed`), the same picker the
 background's right-click offers, searchable from the first keystroke.
 **The side pane is always on** (`ui_pane.py`), one
 view at a time at its full height: the selection's details
-(`_side`; with nothing selected, a line saying so), or the body of one
+(`_side`; with nothing selected, an empty view), or the body of one
 of the other pages, which this page's pane is the only home of (no rail; this page is always drawn, and `ui.page` is the view).
 A left click on the canvas that leaves something selected brings the
 selection view up (`_note_pick`). It lies under the canvas on the panel's narrow
@@ -265,6 +266,7 @@ from . import (
     ui_fx,
     ui_kinect,
     ui_kit,
+    ui_lfo,
     ui_loadable,
     ui_menu,
     ui_pad,
@@ -272,6 +274,7 @@ from . import (
     ui_players,
     ui_playlist,
     ui_routing,
+    ui_tempo,
     undo,
 )
 from . import ui_effect_picker as fxpick
@@ -281,6 +284,7 @@ from .groupwords import group_title
 from .hands import panel as ui_hands
 from .learn import META_UNDO, PairAsk
 from .library import LibraryError
+from .outputs import CANVAS_ALPHA_ID, CANVAS_FITS, CANVAS_ON, CanvasState
 from .params import KEY_GROUP, Kind
 from .routing import PAIR_SCHEME, Binding, base_refusal, is_macro, row_words
 from .view import RED as RED_RGB
@@ -374,12 +378,14 @@ PATCH_ONLY = True
 PATCH_ONLY_TIP = ("Lit: only the patch's own nodes, what is wired to them and the windows "
                    "they reach. Controllers, modulation and macros are left off the canvas "
                    "(nothing is changed, only not drawn). Click to show everything.")
-# output 1's picture behind the canvas, fixed to the canvas (not
-# the canvas: it neither pans nor zooms), the editor's own ground laid
-# over it at 1 − `backdrop_alpha`
-BACKDROP_TIP = ("Output 1's picture behind the nodes, fixed to the canvas — the slider "
-                "beside it sets how strongly it shows")
-BACKDROP_ALPHA = 0.35    # how strongly it shows by default
+# the Canvas node's picture behind the nodes — output 1's until a picture is
+# wired into it — fixed to the page (it neither pans nor zooms), in the
+# canvas the side pane leaves as its fit says (`backdrop_placed`), the editor's
+# own ground laid over it at 1 − its alpha (`outputs.CanvasState`, the
+# `output.canvas.*` params')
+BACKDROP_TIP = ("A picture behind the nodes, fixed to the page: output 1's, or what is "
+                "wired into the Canvas node — the slider beside it sets how strongly it "
+                "shows")
 # the trackpad: two
 # fingers moving pan the canvas — the editor itself only zooms on a wheel
 # — and ⌘ with them zooms. GLFW gives a trackpad's scroll as a tenth of
@@ -437,10 +443,11 @@ TINT_TIP = ("Lit: each picture cable's red leans by the colour of the picture it
 AREAS_LABEL = "areas##graph.areas"
 AREAS_POPUP, CANVAS_POPUP = "##graph.areas_menu", "##graph.canvas_menu"
 AREAS_TIP = "Frame the canvas on one of its areas (a click on an area's title does the same)"
-CANVAS_TIP = ("What the canvas draws: expand all, patch only, output behind, "
+CANVAS_TIP = ("What the canvas draws: expand all, patch only, picture behind, "
               "tint cables, gpu cost. Its words are what is on")
+BEHIND = "canvas"            # this toggle is the Canvas node's `on`, not a key of the state
 CANVAS_TOGGLES = (("patch_only", "patch only"),
-                  ("backdrop", "output behind"), ("tint", "tint"), ("cost", "gpu cost"))
+                  (BEHIND, "picture behind"), ("tint", "tint"), ("cost", "gpu cost"))
 SAID_MIN_W = 240.0          # px: the words after the chips need this much of their row
 TINT_SPAN = 20.0 / 360.0
 TINT_FULL = 0.25
@@ -496,8 +503,9 @@ def _state(panel) -> dict:
                     ("onto", lambda: None), ("sprout", lambda: None),
                     ("sprout_wire", lambda: None)):
         st.setdefault(k, make())
-    st.setdefault("backdrop", True)         # output 1 behind the canvas
-    st.setdefault("backdrop_alpha", BACKDROP_ALPHA)
+    # the picture behind the canvas: the app's one `CanvasState` (the
+    # `output.canvas.*` params'), the page's own where the panel has none
+    st["canvas"] = getattr(panel, "canvas", None) or st.get("canvas") or CanvasState()
     st.setdefault("pan", (0.0, 0.0))        # canvas units every position is moved by
     st.setdefault("patch_only", PATCH_ONLY)     # on for every loadable patch, kept across loads
     st.setdefault("hide", frozenset())      # the node ids that view leaves off this frame
@@ -1064,7 +1072,6 @@ def page(panel, dt: float) -> None:
     if picked or (st["sel_page"] is not None and ui_pane.showing(panel) == ui_pane.SELECTION
                   and not _asked(st)):
         ui_pane.show(panel, ui_pane.SELECTION)  # what the click picked (a page node: its page)
-    share(panel, st, sel)
     _costs(panel, st, view, dt)                 # the gpu cost marks, only while lit
     # the pane is always on, so its chip is too (on a narrow page)
     with _dimmed(panel):
@@ -1105,10 +1112,12 @@ def page(panel, dt: float) -> None:
     fbs = imgui.get_io().display_framebuffer_scale
     panel.canvas_px = ((float(origin.x), float(origin.y)), (float(canvas.x), float(canvas.y)),
                        (float(fbs.x), float(fbs.y)), imgui.internal.get_current_window().name)
-    shown = _backdrop(panel, st, (origin.x, origin.y), (canvas.x, canvas.y))
+    # (the part of the canvas the pane does not lie over, as the inset's)
+    shown = _backdrop(panel, st, (origin.x, origin.y),
+                      (canvas.x - size[0], canvas.y) if wide else (canvas.x, canvas.y - size[1]))
     _scroll(st, (origin.x, origin.y), (canvas.x, canvas.y))
     with _dimmed(panel):
-        _canvas(panel, st, view, canvas, st["backdrop_alpha"] if shown else 0.0)
+        _canvas(panel, st, view, canvas, st["canvas"].alpha if shown else 0.0)
     _note_pick(panel, st, (origin.x, origin.y), (canvas.x, canvas.y))
     # off air: the red frame and what is on air's inset, in the canvas's corner, left
     # of the pane beside it, above the band under it (a narrow page)
@@ -1166,7 +1175,7 @@ def _note_pick(panel, st: dict, origin, size) -> None:
     pane, no menu open, no desk control picked — asks the next frame to
     show the selection, once the editor holds what the click picked
     (`page`; a click that leaves nothing selected leaves the view as it
-    is). A selection by code (`select_id`, `select_effect`) is no click:
+    is). A selection by code (`select_id`) is no click:
     the section being worked in stays."""
     m = imgui.get_mouse_pos()
     if imgui.is_mouse_clicked(0):
@@ -1359,34 +1368,6 @@ def wants_chip_w(panel) -> float:
     return 0.0 if text is None else ui.chip_w(text) + imgui.get_style().item_spacing.x
 
 
-def share(panel, st: dict, sel) -> None:
-    """The one effect selection (`Panel.fx_selected`) both ways.
-    Moved elsewhere since this page last looked (the FX page's row, its
-    "show on GRAPH": `select_effect`), the canvas selects that effect's node
-    (next frame, `_select`); an effect node selected on the canvas is the
-    panel's selection."""
-    shared = getattr(panel, "fx_selected", None)
-    if shared != st.get("fx_seen"):
-        st["fx_seen"] = shared
-        if shared:
-            st["select"] = shared
-        return
-    if st.get("select"):                    # the canvas has yet to move to it
-        return
-    n = sel[1] if sel is not None and sel[0] == "node" else None
-    if n is not None and isinstance(n.ref, Effect) and n.ref.effect != shared:
-        panel.fx_selected = st["fx_seen"] = n.ref.effect
-
-
-def select_effect(panel, name: str) -> None:
-    """Select effect instance `name` (the FX page's "show on
-    GRAPH"): the panel's selection, and its node selected and centred on the
-    canvas next frame — brought on first (`reveal_node`) if it is not drawn."""
-    st = _state(panel)
-    panel.fx_selected = st["fx_seen"] = name
-    st["select"] = name
-
-
 def select_node(panel, name: str) -> None:
     """Select frame node `name` (OUTPUT's "open on GRAPH":
     `output.2`, `output.all`) and centre it on the canvas next frame."""
@@ -1415,8 +1396,7 @@ def publish(panel, st: dict, sel) -> None:
     publishes None), so it is live but while the panel is hidden, when it
     is as of the last frame drawn — until `settle` sees a loadable patch land
     without the node. `graph_selected_at` is imgui's frame count when
-    the value last changed. An effect node's instance is `Panel.
-    fx_selected` as well (`share`); that stays as it is."""
+    the value last changed."""
     nid = None
     if sel is not None and sel[0] == "node" and len(selected_ids(st)) == 1:
         nid = sel[1].id
@@ -1462,14 +1442,6 @@ def node_params(panel, nid: str) -> list[str]:
     `graphview.param_ids`, as its side-panel header says (an
     effect's one set, whatever slots it has)."""
     return graphview.param_ids(panel.reg, nid)
-
-
-def effect_node(view: graphview.View, name: str) -> graphview.VNode | None:
-    """The node effect instance `name` is drawn as: its scene pipeline's
-    (named by the instance), else its first."""
-    hits = [n for n in view.nodes if isinstance(n.ref, Effect) and n.ref.effect == name]
-    return next((n for n in hits if n.id == f"render:{name}"),
-                next((n for n in hits if n.ref.name == name), hits[0] if hits else None))
 
 
 def escaped() -> bool:
@@ -1599,9 +1571,9 @@ def _tidy_key(panel, st: dict) -> None:
 
 
 def _select(st: dict, view: graphview.View) -> None:
-    """Inside the editor, the nodes drawn: the selection `select_effect` (or
-    the FX page) asked for, selected and brought on screen; a frame node
-    `select_node` asked for (OUTPUT's "open on GRAPH") the same."""
+    """Inside the editor, the nodes drawn: a group Rename… asked for, or a
+    frame node `select_node` / `select_id` asked for (OUTPUT's "open on
+    GRAPH"), selected and brought on screen."""
     if st.pop("deselect", False):
         ed.clear_selection()
     gid = st.pop("select_group", None)          # Rename… (its side pane's name)
@@ -1616,21 +1588,6 @@ def _select(st: dict, view: graphview.View) -> None:
         ed.clear_selection()
         ed.select_node(ed.NodeId(_id(st, "n:" + got.id)))
         ed.navigate_to_selection(False)
-        return
-    name = st.get("select")
-    if not name:
-        return
-    n = effect_node(view, name)
-    if n is None:
-        st.pop("select", None)
-        return
-    if not drawn_node(st, n):               # hidden by preset only: brought on, then next frame
-        reveal_node(st, n.id)
-        return
-    st.pop("select", None)
-    ed.clear_selection()
-    ed.select_node(ed.NodeId(_id(st, "n:" + n.id)))
-    ed.navigate_to_selection(False)
 
 
 def beside_chip(selected: bool, width: float, beside: bool) -> str | None:
@@ -1745,12 +1702,13 @@ def _drop_menu(popup: str, clicked: bool, tip: str) -> bool:
 
 def canvas_on(st: dict) -> list[str]:
     """The canvas's toggles that are on, by their words, in the menu's order."""
-    return [words for key, words in CANVAS_TOGGLES if st[key]]
+    return [words for key, words in CANVAS_TOGGLES
+            if (st["canvas"].on if key == BEHIND else st[key])]
 
 
 def canvas_words(st: dict) -> str:
     """The canvas menu's chip: what is on, so a filter or a mark is read
-    without opening it — "canvas: patched only · output behind"; the bare word
+    without opening it — "canvas: patched only · picture behind"; the bare word
     with nothing on."""
     on = canvas_on(st)
     return "canvas" + (": " + " · ".join(on) if on else "")
@@ -1758,7 +1716,7 @@ def canvas_words(st: dict) -> str:
 
 def _canvas_menu(panel, st: dict, view: graphview.View, words: str) -> None:
     """The **canvas** chip and its menu: what the canvas draws (expand all,
-    the two filters, output behind and its slider, tint cables, gpu cost) and
+    the two filters, picture behind and its slider, tint cables, gpu cost) and
     the counts. Lit while a mark is on it (tint, gpu cost): those two are off
     by default and change every cable or node. The menu stays open through
     its clicks."""
@@ -1898,7 +1856,17 @@ def _fader_w(panel, meta, width: float) -> float:
 
 
 def _deck_row(panel, st: dict, width: float) -> None:
-    """The head's first line, the patch's own chips then the deck's. **open**
+    """The head's first line: the decks (`_decks`), then the clock's controls
+    (`ui_tempo.row`), the meta controller's one tempo, on the line when they fit
+    and on a line of their own when not."""
+    _decks(panel, st, width)
+    if ui_tempo.shown(panel):
+        _wrap_for(ui_tempo.row_w())
+        ui_tempo.row(panel)
+
+
+def _decks(panel, st: dict, width: float) -> None:
+    """The patch's own chips then the deck's. **open**
     (a patch from the library onto the deck off air, ui_browse), **new** (a blank
     patch on this deck), **duplicate** (this deck as a new patch, one press, and
     under its ▾ **save**, this deck over the patch it came from — ui_loadable) and
@@ -2271,23 +2239,34 @@ def cable_tints(st: dict, view: graphview.View) -> dict[str, imgui.ImVec4]:
 
 
 def _backdrop_chips(panel, st: dict) -> None:
-    """The canvas menu's **output behind** chip and, while it is lit, its alpha."""
-    if ui.lit_chip("output behind##graph", st["backdrop"]):
-        st["backdrop"] = not st["backdrop"]
+    """The canvas menu's **picture behind** chip and, while it is lit, its
+    alpha: the Canvas node's two values, written through their params where
+    the registry has them (so a desk's lights and Learn follow)."""
+    state = st["canvas"]
+    reg = getattr(panel, "reg", None)
+
+    def write(pid: str, key: str, v) -> None:
+        if reg is not None and pid in reg:
+            reg[pid].set(v)
+        else:
+            setattr(state, key, v)
+
+    if ui.lit_chip("picture behind##graph", state.on):
+        write(CANVAS_ON, "on", not state.on)
     if imgui.is_item_hovered():
         ui.tooltip(BACKDROP_TIP)
-    if st["backdrop"]:
+    if state.on:
         imgui.same_line()
-        changed, v = panel._raw_slider("graph.backdrop", st["backdrop_alpha"], 0.0, 1.0, "%.2f",
+        changed, v = panel._raw_slider("graph.backdrop", state.alpha, 0.0, 1.0, "%.2f",
                                        BACKDROP_TIP, imgui.get_font_size() * 6)
         if changed:
-            st["backdrop_alpha"] = v
+            write(CANVAS_ALPHA_ID, "alpha", v)
 
 
 def backdrop_rect(origin: tuple[float, float], avail: tuple[float, float],
                   pic: tuple[int, int]) -> tuple[tuple[float, float], tuple[float, float]]:
-    """Where output 1's picture `pic` (w, h) lies on the page's canvas at
-    `origin`, `avail` big: fitted whole and centred (letterboxed) —
+    """Where picture `pic` (w, h) lies in a box at `origin`, `avail` big (a
+    node's thumbnail): fitted whole and centred (letterboxed) —
     (top-left, bottom-right), screen pixels."""
     aw, ah = max(avail[0], 1.0), max(avail[1], 1.0)
     pw, ph = max(pic[0], 1), max(pic[1], 1)
@@ -2297,23 +2276,54 @@ def backdrop_rect(origin: tuple[float, float], avail: tuple[float, float],
     return (x, y), (x + w, y + h)
 
 
+def backdrop_cover(pic: tuple[int, int], avail: tuple[float, float]
+                   ) -> tuple[tuple[float, float], tuple[float, float]]:
+    """The part of picture `pic` (w, h) that fills an area `avail` big with
+    no bar on any side: scaled until it covers, centred, the overhang cut —
+    (u0, v0), (u1, v1), fractions of the picture from its top-left."""
+    aw, ah = max(avail[0], 1.0), max(avail[1], 1.0)
+    pw, ph = max(pic[0], 1), max(pic[1], 1)
+    k = max(aw / pw, ah / ph)
+    fx, fy = aw / (pw * k), ah / (ph * k)
+    return ((1 - fx) / 2, (1 - fy) / 2), ((1 + fx) / 2, (1 + fy) / 2)
+
+
+def backdrop_placed(how: str, origin: tuple[float, float], avail: tuple[float, float],
+                    pic: tuple[int, int]):
+    """The picture behind the canvas by the Canvas node's fit `how`
+    (`outputs.CANVAS_FITS`): (top-left, bottom-right) on screen and the part
+    of the picture drawn there, (u0, v0), (u1, v1) from its top-left. fill:
+    the whole area, the picture's overhang cut (`backdrop_cover`); fit: the
+    whole picture, centred, bars beside it (`backdrop_rect`); stretch: the
+    whole picture on the whole area."""
+    full = (origin[0] + avail[0], origin[1] + avail[1])
+    if how == "fit":
+        return (*backdrop_rect(origin, avail, pic), (0.0, 0.0), (1.0, 1.0))
+    if how == "stretch":
+        return (origin, full, (0.0, 0.0), (1.0, 1.0))
+    return (origin, full, *backdrop_cover(pic, avail))
+
+
 def _backdrop(panel, st: dict, origin, avail) -> bool:
-    """Output 1 behind the canvas this frame (and asked for again next
-    frame): drawn on the page's own draw list before the editor opens, so
+    """The Canvas node's picture behind the canvas this frame (and asked
+    for again next frame): drawn on the page's own draw list before the editor opens, so
     the editor's ground — faded by `_canvas` — and every node lie over it.
-    True when it was drawn."""
+    It lies in `avail`, the canvas left of (or above) the side pane, as the
+    Canvas node's fit says (`backdrop_placed`). True when it was drawn."""
     pv = getattr(panel, "preview", None)
     # off air it is always behind the canvas: nothing else draws that deck
-    if not (st["backdrop"] or panel_off_air(panel)) or pv is None:
+    if not (st["canvas"].on or panel_off_air(panel)) or pv is None:
         return False
     pv.want()
     tex = pv.tex
     if tex is None or getattr(tex, "glo", 0) == 0:
         return False
-    a, b = backdrop_rect(origin, avail, tuple(tex.size))
+    a, b, (u0, v0), (u1, v1) = backdrop_placed(
+        CANVAS_FITS[st["canvas"].fit], origin, avail, tuple(tex.size))
     # GL's rows: bottom first, so the picture is drawn upside down in v
-    imgui.get_window_draw_list().add_image(imgui.ImTextureRef(tex.glo), imgui.ImVec2(*a),
-                                           imgui.ImVec2(*b), imgui.ImVec2(0, 1), imgui.ImVec2(1, 0))
+    imgui.get_window_draw_list().add_image(
+        imgui.ImTextureRef(tex.glo), imgui.ImVec2(*a), imgui.ImVec2(*b),
+        imgui.ImVec2(u0, 1 - v0), imgui.ImVec2(u1, 1 - v1))
     return True
 
 
@@ -4877,7 +4887,12 @@ def picture_sources(panel):
     backdrop's picture, and what is on air is the inset's (`panel.monitor`)."""
     r = getattr(panel, "renderer", None)
     stats = getattr(r, "stats", None) or {}
-    return getattr(r, "thumbs", None), getattr(panel, "preview", None), stats.get("gpu_ms") or {}
+    pv = getattr(panel, "preview", None)
+    if getattr(pv, "own", False):
+        # the backdrop is the Canvas node's own picture: output 1's is the
+        # other `Preview`'s on air, and nothing's on the deck off air
+        pv = None if panel_off_air(panel) else getattr(panel, "monitor", None)
+    return getattr(r, "thumbs", None), pv, stats.get("gpu_ms") or {}
 
 
 def thumbnail_line(panel) -> str:
@@ -5644,6 +5659,8 @@ def _side(panel, st: dict, view: graphview.View, sel) -> None:
 
 
 FRAME_READINGS = ("render", "output", "channel")    # nodes whose port readings are not content
+TEMPO_NODE = "group:tempo"
+TEMPO_SAID = "One clock for both decks, on the head above too: a patch never moves it."
 
 
 def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode) -> None:
@@ -5688,6 +5705,15 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
     if ui_kinect.is_kinect_node(n):             # the Kinect's controls and telemetry
         ui_kinect.body(panel, n.ref)
         return
+    if n.id == TEMPO_NODE and ui_tempo.shown(panel):   # the clock: the head's controls
+        ui_tempo.row(panel)
+        imgui.push_text_wrap_pos(0.0)
+        imgui.text_disabled(TEMPO_SAID)
+        imgui.pop_text_wrap_pos()
+        return
+    lf = lfo_of(router, n)
+    if lf is not None:                          # an LFO: its scope above its knobs
+        ui_lfo.view(panel, lf, getattr(getattr(router, "sources", None), "clock", None))
     if n.id == f"render:{rgraph.wired_hands_name(1)}":     # the hands node IS the hands page: where they are,
         ui_hands.body(panel, 1 / 60, strip=False)   # the pinches, the axes, calibration, the grip
         return
@@ -5698,6 +5724,16 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
     for port in n.ports:
         if port.patched:
             imgui.text_disabled(f"{port.name}: {_said(port.live)}")
+
+
+def lfo_of(router, n: graphview.VNode):
+    """The LFO (lfo.LFO) node `n` stands for, from the router's bank; None
+    for any other node, or an id the bank no longer holds."""
+    voice = graphview.voice_of(n.id)
+    if voice is None or voice[0] != "lfo":
+        return None
+    bank = graphview.bank_of(router, "lfo")
+    return bank.voice(voice[1]) if bank is not None else None
 
 
 def _node_desk(panel):
@@ -5933,19 +5969,6 @@ def _media_sel(c: str):
     return sel
 
 
-def _fx_sel(name: str):
-    def sel(panel) -> None:
-        select_effect(panel, name)
-    return sel
-
-
-def _lfo_sel(k: int):
-    def sel(panel) -> None:
-        from . import ui_lfo
-        ui_lfo.select(panel, k)
-    return sel
-
-
 def _env_sel(k: int):
     def sel(panel) -> None:
         from . import ui_seq
@@ -5977,11 +6000,14 @@ def page_node(n: graphview.VNode) -> str | None:
     (analyzer), an output window and All outputs (output), and the group
     node of those sections' params — master (audio), band (analyzer),
     output and hands. None for every other node, which keeps its selection
-    view. Pure: no imgui."""
+    view — the Canvas among them, whose controls are its own rows. Pure: no
+    imgui."""
     if n.kind == "analyzer":
         return "analyzer"
     if n.kind == "device" and _stands_for_hands(n):
         return "hands"
+    if n.id == f"render:{rgraph.CANVAS}":       # its controls are its own rows
+        return None
     if n.kind == "output":                      # a window's node and All outputs
         return "output"
     if n.kind == "group":
@@ -6002,29 +6028,25 @@ def home_page(n: graphview.VNode):
     nothing to select) — the side panel's "open on <PAGE>" chip. None for a
     page node (`page_node`: its selection is its page) and for a node with
     no page: a switch (the side panel is its control), a modifier (GRAPH is
-    its editor), a macro, a controller. Pure: no imgui."""
+    its editor), an LFO (its selection view is its whole editor), a macro,
+    a controller. Pure: no imgui."""
     if page_node(n) is not None:
         return None
     r = n.ref
     voice = graphview.voice_of(n.id)
     if voice is not None:
         scheme, k = voice
-        return ("lfo", _lfo_sel(k)) if scheme == "lfo" else ("seq", _env_sel(k))
+        return ("seq", _env_sel(k)) if scheme == "env" else None
     if n.kind == graphview.SEQ:
         return ("seq", None)
     if n.kind == "group":
         key = _page_of_group(n.id.partition(":")[2])    # the group's key; the label is words
         return (key, None) if key is not None else None
-    # by the wired frame's ids — `render:camera`, a channel
-    # `render:channel.<c>`, an effect FX with it selected (its slots are its own)
+    # by the wired frame's ids — a channel `render:channel.<c>`
     if isinstance(r, rgraph.MediaNode):
         return ("media", _media_sel(r.channel))
-    if isinstance(r, Effect):
-        return ("fx", _fx_sel(r.effect))
     if isinstance(r, rgraph.PatternNode):
         return ("faces", None)
-    if isinstance(r, rgraph.BackdropNode):
-        return ("media", None)
     if isinstance(r, rgraph.Shape):
         return ("view", None)
     if isinstance(r, (rgraph.Hands, rgraph.HandsLayer, rgraph.Readout)):

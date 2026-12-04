@@ -966,6 +966,16 @@ class LoadedPatch:
                GRAPH_KEY: read_graph({FRAME_KEY: WIRED_FRAME, "nodes": [
                    {"kind": "channel", "channel": media_channels.FIRST}], "wires": [
                    {"from": a, "to": b} for a, b in graphview.SCENE_CHAIN]}).to_json()}
+        # each bank's voices a new patch starts with, and only their knobs
+        voices = {f"{bank.SCHEME}.{n}." for bank in self.banks().values() for n in bank.fresh()}
+        for bank in self.banks().values():
+            if bank.fresh() != list(bank.DEFAULT):
+                doc[bank.KEY] = bank.fresh()
+        banked = {bank.SCHEME for bank in self.banks().values()}
+        values = {k: v for k, v in values.items()
+                  if k.partition(".")[0] not in banked or not _bank_prefix(k)
+                  or _bank_prefix(k) in voices}
+        doc["values"] = values
         if at is not None:
             doc[LAYOUT_KEY] = graphview.chain_layout(graphview.NEW_CHAIN, at)
         lib.land_unsaved(GROUP, name, doc)
@@ -1012,6 +1022,8 @@ class LoadedPatch:
         bmp_alpha: dict[str, Any] = {}    # an old view.bmp_alpha, by the id it stands for
         for pid, v in dict(doc.get("values") or {}).items():
             p = reg.get(pid)
+            if pid in schema.RETIRED_IDS:
+                continue
             if p is None and _bank_prefix(pid) in bank_ids:
                 later[pid] = v
             elif pid.startswith(BMP_PREFIX):
@@ -1067,6 +1079,8 @@ class LoadedPatch:
         routes: list[Binding] = []
         for row in doc.get("routes") or []:
             b = Binding.from_json(row)
+            if b.target in schema.RETIRED_IDS:
+                continue
             if not is_continuous(b.scheme) or b.op not in MOD_OPS:
                 notes.append(f"dropped {b.source} → {b.target} ({b.op}): not a performer row")
                 continue
@@ -1084,7 +1098,8 @@ class LoadedPatch:
         # no `desk` key: a fresh loadable patch's, the default patch layer; an
         # explicit [] is an empty one (every loadable patch control dark)
         if "desk" in doc:
-            desk = [Binding.from_json(row) for row in doc.get("desk") or []]
+            desk = [b for b in (Binding.from_json(row) for row in doc.get("desk") or [])
+                    if b.target not in schema.RETIRED_IDS]
         else:
             desk = fresh_desk(table.profile)
         # the modifiers, read before the routes land — each
@@ -1122,6 +1137,9 @@ class LoadedPatch:
         # settled as the table's are: on a
         # macro a depth subscriber, on a patch param dropped, noted
         held = routing.macros_of(doc.get("macros"))
+        for m in held.values():
+            m.subs = [s for s in m.subs
+                      if (s.base if s.depth is None else s.depth[1]) not in schema.RETIRED_IDS]
         notes += routing.migrate_scales(routes, held)
         macros = {mid: m.to_json() for mid, m in held.items()}
         # the file parsed, nothing landed yet: one undo step for the whole
@@ -1538,13 +1556,12 @@ class LoadedPatch:
     def _pointable(self, held: set[str] | None = None) -> set[str]:
         """The canvas ids node mode may point at: what a group may name
         (`held`, `_held_canvas`), and the nodes with params every loadable patch has
-        and no group holds: the camera, the sequencer, the patch's media
-        channels. A node with no params here is `nodemode.enter_refusal`'s."""
+        and no group holds: the sequencer, the patch's media channels. A
+        node with no params here is `nodemode.enter_refusal`'s."""
         media = self.media
         letters = media.channels if media is not None else ()
         return (self._held_canvas() if held is None else held) | {
-            f"render:{graphview.CAMERA}", graphview.SEQ,
-            *(f"render:{channel_name(c)}" for c in letters)}
+            graphview.SEQ, *(f"render:{channel_name(c)}" for c in letters)}
 
     @property
     def node_mode(self) -> nodemode.NodeMode:

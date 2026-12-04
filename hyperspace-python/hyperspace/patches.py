@@ -160,9 +160,9 @@ ONE_PER_FRAME = ("shape", "pattern")
 # a scene's eye's keys (`params.EYE_KEYS`, restated: patches never imports the
 # registry)
 EYE_KEYS = ("fov", "distance", "yaw", "pitch")
-# the render nodes the GRAPH page never deletes and a patch never holds —
-# `graphview.spec_name` refuses the camera (the look's one, `CAMERA_KEPT`);
-# the windows are refused by kind, `output`. (A point cloud is the patch's own
+# the render nodes a patch never holds: the camera, a name a file may still
+# give though no canvas draws it (`camera.*` is the shape's, `eye.*` a
+# scene's); the windows are refused by kind, `output`. (A point cloud is the patch's own
 # node, held like a matte.) Copied, not imported (graphview is the app's);
 FIXTURE_NODES = ("camera",)
 # the modulation banks a patch carries voices of, and the canvas ids

@@ -4,6 +4,8 @@ the strip."""
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from hyperspace import ui_fx
@@ -22,8 +24,6 @@ def _veils(tmp_path, monkeypatch, where: str, on: bool = True, mix: dict | None 
     monkeypatch.setattr(ui_fx, "_idle_line",
                         lambda panel, name, why: (said.append(why), real(panel, name, why))[1])
     with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
-        r.reg["fx.on"].set(True)
-        r.reg["fx.mix"].set_value(1.0)
         r.reg["fx.palette.on"].set(on)
         r.reg["fx.palette.mix"].set_value(1.0)
         r.reg["view.faces"].set(True)
@@ -55,12 +55,14 @@ def test_an_effect_at_its_own_mix_0_has_no_notice_and_no_veil(tmp_path, monkeypa
     assert _veils(tmp_path, monkeypatch, ui_fx.RUN, mix={"fx.palette.mix": 0.0}) == (False, set())
 
 
-def test_fx_mix_at_0_gives_a_notice_and_no_veil(tmp_path, monkeypatch):
-    assert _veils(tmp_path, monkeypatch, ui_fx.RUN, mix={"fx.mix": 0.0}) == (False, {"fx mix 0"})
+def test_faces_off_holds_an_effect_on_the_faces_dark_with_a_notice_and_a_veil(
+        tmp_path, monkeypatch):
+    assert _veils(tmp_path, monkeypatch, ui_fx.FACES, switch_off="view.faces") == (
+        True, {"faces off"})
 
 
-@pytest.mark.parametrize("pid, where, why", [("fx.on", ui_fx.RUN, "bypassed"),
-                                             ("view.faces", ui_fx.FACES, "faces off")])
-def test_a_switch_elsewhere_that_holds_it_dark_gives_a_notice_and_a_veil(
-        tmp_path, monkeypatch, pid, where, why):
-    assert _veils(tmp_path, monkeypatch, where, switch_off=pid) == (True, {why})
+def test_no_switch_over_every_effect_holds_one_dark(tmp_path, monkeypatch):
+    """Every effect runs at its own settings: nothing but its own switch, its wires and Faces can
+    idle it."""
+    assert set(ui_fx.IDLE) == {"faces off"}
+    assert ui_fx.why_idle(SimpleNamespace(values={"acid": {"on": True, "mix": 1.0}}), "acid") is None

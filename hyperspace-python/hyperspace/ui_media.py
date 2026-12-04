@@ -17,11 +17,12 @@ Top to bottom:
                A click on a column's letter selects the channel.
   channel A    the selected channel's transport and fit — rate · jog,
                position · loop, slot · fit — as the panel's own widgets,
-               then what is on it, its status and its time.
-  backdrop · faces   which channel each is wired to (the
-               graph's wires into `backdrop.image` and `pattern.media`,
-               through a switch at its pick — wired on GRAPH, said here)
-               and their alphas; the hint that the desk's cue knob is a jog.
+               then what is on it, its status and its time, and the
+               hint that the desk's cue knob is a jog.
+
+What reads a channel is the graph's: a channel's column is tagged B or F
+while the backdrop or the faces are wired to it (`_channel_of`); the
+backdrop's and the faces' alphas are on their nodes.
 
 Read across a room in the dark: the panel's own
 widgets and faces, a bin cell lit solid red, a missing source in the
@@ -205,7 +206,6 @@ def draw(panel, dt: float) -> None:
     _library(panel, st, max(1, LIST_ROWS - lost))
     _channels(panel, st, state)
     _selected(panel, st, state)
-    _pickers(panel, st)
 
 
 def _banner(state) -> None:
@@ -874,17 +874,6 @@ def _channel_of(panel, port: str) -> str | None:
     return c if c and len(c) == 1 and c in CHANNELS else None
 
 
-def feed_words(panel, port: str) -> str:
-    """What feeds `port`, in words: `channel A`, `channel A (switch)`, `acid.2`
-    (a picture through effects), `off (switch)`, or `nothing wired`."""
-    src, switched = _feed(panel, port)
-    via = " (switch)" if switched else ""
-    if src is None:
-        return f"off{via}" if switched else "nothing wired"
-    c = _channel_of(panel, port)
-    return f"channel {c.upper()}{via}" if c else f"{src}{via}"
-
-
 # ---- the selected channel ----
 
 def _selected(panel, st: dict, state) -> None:
@@ -993,23 +982,3 @@ def mixer_line(panel) -> tuple[str, bool]:
 def _mmss(s: float) -> str:
     s = max(float(s), 0.0)
     return f"{int(s // 60)}:{int(s % 60):02d}"
-
-
-# ---- the backdrop and the faces ----
-
-def _pickers(panel, st: dict) -> None:
-    panel._section("backdrop · faces", note="which picture each draws · wired on graph")
-    if imgui.begin_table("##media.pickers", 2, imgui.TableFlags_.sizing_stretch_same):
-        # the channel is the graph's wire, said here (GRAPH wires it)
-        for port, label in (("backdrop.image", "backdrop"), ("pattern.media", "faces")):
-            imgui.table_next_column()
-            panel._label_cell(label, width=ui.HALF_LABEL_W)
-            imgui.align_text_to_frame_padding()
-            imgui.text_colored(ui.TEXT, feed_words(panel, port))
-            if imgui.is_item_hovered():
-                ui.tooltip(f"what the graph wires into {port}: rewire it on graph")
-        for pid in ("backdrop.alpha", "view.media_alpha"):
-            imgui.table_next_column()
-            if pid in panel.reg:
-                panel.half(pid, "alpha")
-        imgui.end_table()

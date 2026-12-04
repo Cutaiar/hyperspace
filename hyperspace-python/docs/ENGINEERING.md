@@ -409,7 +409,7 @@ on the one-copy path and a flat field with Fit off; while it is the identity
 the matrix is built exactly as before. Bodies (velocity, drag), joints,
 puppets and clipping are separate registries keyed by an object's id; the
 world steps once a frame after the integrator (puppets, then fixed physics
-steps of 1/960 s). **Reset world** (`world.reset`, the camera section) puts
+steps of 1/960 s). **Reset world** (`world.reset`, under the grip's switch in HANDS) puts
 every one home. Runtime state only — never saved, never undone.
 
 **The hand rig** (plan 60, `grip.py`; the HANDS page's **grip** section) moves
@@ -434,8 +434,7 @@ the grip moves nothing there.
 **The eye** is a fixed perspective camera on the world's +z axis looking
 at the origin: `eye.fov` (47.6°, `geometry.EYE_FOV`, across the
 picture's shorter side; 10–120°) and `eye.distance` (3.78 shape radii,
-`EYE_DISTANCE`; 1.5–40, log), on the CAMERA page in its one
-section. Since plan 43 C2 they are the **loadable patch's** — with `camera.*` the
+`EYE_DISTANCE`; 1.5–40, log), on the scene node. Since plan 43 C2 they are the **loadable patch's** — with `camera.*` the
 one orbit camera (group `eye`, a patch group: a load lands the
 framing) — and modulatable: a lane breathes the framing (register rows
 555, 574). The defaults are the meta controller's **reference eye** too: the hands'
@@ -779,8 +778,8 @@ program (hot reload as before). Each pipeline's chain is a **run** of
 them, one per instance in `Wiring.run` — every instance of the run, on or
 off — between the pipeline's source and its end, so switching an effect
 on or off changes no node and rebuilds nothing. Whether an effect runs is
-asked once a frame (`Effect.on`: `FxState.live(name)` — `fx.on`, `fx.mix`,
-its own `on` and `mix`, and that it compiled; no target, no order). **Off**, it is read through: it
+asked once a frame (`Effect.on`: `FxState.live(name)` — its own `on` and
+`mix`, and that it compiled; no target, no order). **Off**, it is read through: it
 paints its input straight into its consumer's framebuffer and its
 `image` is its input's — no pass, no texture. **On**, it paints its
 input into a texture of the effects' pool and runs its pass from there
@@ -851,8 +850,8 @@ itself, then out of the chain). The proof fixtures (test fixtures):
   before the history`, or the dormant words), and the LOOKBACK line those
   on the history's way (`history: the scene · acid 2 before the
   history`) — `graph.placement_words`, `output_placement_words`,
-  `history_words`, `graph_words(spec, dormant)`. The FX page's group
-  headers say where an effect ends (`ui_fx.groups`: `→ faces`, `→ output 2`).
+  `history_words`, `graph_words(spec, dormant)`. An effect's strip says
+  where it ends in its title's note (`ui_fx.groups`: `→ faces`, `→ output 2`).
 
 **The wire list; outputs as nodes** (plan 28 N4). A section may carry
 `wires` beside `nodes`, one `{"from": "<node>", "to": "<node>.<port>"}`
@@ -973,7 +972,7 @@ If the worker cannot start, the reason is on the SYSTEM page, the
 LOOKBACK page and the red banner, and the look-back runs echoes only; a
 loadable patch that asks for the dream with no worker is a warning, once.
 
-**Effects** (`fx.py`, FX page, GRAPH). One GLSL file per effect in
+**Effects** (`fx.py`, GRAPH). One GLSL file per effect in
 `shaders/fx/` — acid, blend, deconverge, displace, doublevision, edges,
 fade (wave 0 E1, 2026-11-02: the whole premultiplied picture, colour and
 alpha, times its level — the feedback starter's decay), fractals,
@@ -982,7 +981,8 @@ zoomblur (`_lib.glsl` is shared). **A new effect is a new `.glsl` file, not
 Python**: every `// @param` uniform becomes `fx.<file>.<key>`, plus
 `on mix speed blend` per effect (plan 33 removed `order` and `target`);
 `// @mix <value>` sets the effect's default wet/dry (1 when absent);
-`fx.on` bypasses every effect and `fx.mix` scales them. **Coarse and
+there is no bypass or mix over every effect (`fx.on` and `fx.mix` are
+retired ids, dropped on load: `schema.RETIRED_IDS`). **Coarse and
 fine through tapers** (wave 0 T1, register row 561): every effect's
 `speed` is on a signed exponential taper (`fx.T_SPEED`: 401 detents, the
 stop in the middle, ±1× 140 steps out at 20 a doubling, ±8× at the ends,
@@ -1073,34 +1073,19 @@ On a see-through ground the result is scaled by the pixel's alpha. A
 palette is kept in a loadable patch's values, or in a patch with its node (plan
 40); until plan 40 a saved palette was an `fx` module preset, and the fx
 module presets (`library/fx/*.json`) are retired (D6: no factory folder,
-no strip on the FX page, `library.RETIRED_MODULES`; an old
+no strip, `library.RETIRED_MODULES`; an old
 `<library>/fx/` folder is ignored, its files untouched). The effects folder
 is polled every 30 frames; a parse error keeps the last version, a compile
 error skips the pass.
 
-- **The page** (plan 33, rows 341 and 348): a browser of the effect nodes
-  in the loaded graph, not a place structure lives. Bypass (`fx.on`) and
-  mix (`fx.mix`) at the head. `ui_fx.groups(spec)` lists every effect
-  instance, grouped by where its path ends: **Run** (in wire order),
-  **→ faces**, **→ pattern media**, **→ backdrop**, **→ output N**,
-  **→ <effect> aux**, any other end (the history, a D1 `after`), and
-  **reaches nothing** last; an effect that ends in two places is listed
-  under each. A row is the name (click to open its strip), an `on`
-  check, a small `mix` and one state word: `running`, `off`, the
-  `why_idle` reason ("the whole stack is bypassed", "FX mix is at 0",
-  "its mix is at 0", "it ends on the faces, and Faces is off", "reaches
-  nothing") or `error: …`. The `→ faces` header carries `fx.face_map`.
-  Below the list, **Show on GRAPH** (`ui_graph.select_effect`) selects and
-  centres the node, and the open **strip** is every param of that node
-  (`ui_fx.strip`). The selection, `Panel.fx_selected`, is one name shared
-  with GRAPH's side pane and saved nowhere. The strip packs params that
-  share a stem and end `_lo`/`_hi` or `_hue`/`_sat`/`_val` onto one row
+- **The strip** (`ui_fx.strip`) is a selected effect node's view in
+  GRAPH's side pane: every param of that node, with where its path ends
+  (`ui_fx.groups`) in its title's note, and the `why_idle` notice for a
+  cause the strip does not show (Faces off). It packs params that share a
+  stem and end `_lo`/`_hi` or `_hue`/`_sat`/`_val` onto one row
   (`ui_fx.strip_rows`), and the palette shows only its open mode's rows
-  (`ui_fx.HIDDEN_BY_MODE`; the hidden ones stay routable). With nothing in
-  the graph: "no effects in the graph — add one on GRAPH (right-click the
-  canvas)". The page adds, removes, wires and reorders nothing; the chip
-  grid and its drag, the placed grid, the order slider, the ONTO chips and
-  the faces row are gone.
+  (`ui_fx.HIDDEN_BY_MODE`; the hidden ones stay routable). There is no
+  page listing every effect.
 - **Adding, wiring and ordering are on GRAPH.** The right-click picker
   adds an effect (`acid.2`, …) or a switch **unwired**, faint and "reaches
   nothing", where the menu opened. A free effect dropped on a picture
@@ -1930,8 +1915,8 @@ The panel is built to be read from a few feet back in a dark room. It
 is GRAPH, always drawn, and a side pane that shows one view at a time at
 its full height (plan 49, then 2026-11-07: `ui_pane.SECTIONS`): the
 selection, or one section. A row of chips over the body brings each up —
-the selection and the six sections no node leads to, then a **sections**
-chip whose menu holds the other eleven — and a chip shows a red dirty dot
+the selection and the five sections no node leads to, then a **sections**
+chip whose menu holds the other nine — and a chip shows a red dirty dot
 where its group has moved off its loaded patch. `ui.page` is the view, by
 index into `ui.PAGE_KEYS` (GRAPH's slot the selection), so ⌘[ / ⌘] step
 back and forward through every view, the selection's with the node it showed; a section scrolls in its own body
@@ -2085,7 +2070,8 @@ retired (plan 28 N7, the owner's decision of 2026-10-20).
   cable a loop keeps off says so.
 - **The head** (row 1160): the deck row; **patches**; the **areas** menu; the **canvas**
   menu (**expand all** / **collapse all**, **patch only**,
-  **output behind**, tint cables, gpu cost — its chip's words are what is on);
+  **picture behind** (the Canvas node's picture: output 1's, or what is wired into
+  `canvas.image`), tint cables, gpu cost — its chip's words are what is on);
   **Turbo Tidy** — every node collapsed, the idle lines shut, every position
   forgotten (one undo step), laid out again in the areas and the canvas
   framed on them; it says "laid out 31 nodes in 6 areas, every one
@@ -2895,7 +2881,7 @@ macros.
 
 **Not a step:** a performer (a hand, a band, an LFO writes an offset,
 never the base); the rotation phases; the tempo (a tap is never undone);
-triggers; selections and panel state (`band.select`, `Panel.fx_selected`,
+triggers; selections and panel state (`band.select`, `Panel.graph_selected`,
 `preset.select`, `desk.shift`, `ui.*`); the transport; the meta controller's output
 settings (screen, fullscreen, overlay, the master dim, every
 `output.N.*` switch); `bindings.json`'s meta rows; a band added,

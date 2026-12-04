@@ -226,6 +226,8 @@ def test_each_deck_has_its_own_lanes_over_one_sources(tmp_path):
     a.table.add_modifier("scale", ["lane:0"], a.reg, mul=0.5)
     a.table.add_modifier("scale", ["lane:1"], a.reg, mul=0.5)
     b.table.add_modifier("scale", ["lane:2"], b.reg, mul=2.0)
+    for deck in (a.deck, b):
+        deck.lfos.set([1])
     a.chain.out = CEIL * np.linspace(0.1, 0.9, len(a.chain.out))
     b.reg["lfo.1.rate"].set(0.5 * a.reg["lfo.1.rate"].value + 0.3)
     one_pass((a.router, a.reg), (b.router, b.reg), chain=a.chain)

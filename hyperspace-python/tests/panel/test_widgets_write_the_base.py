@@ -12,18 +12,18 @@ from support.pad_learn import ScriptedPad
 from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
-from hyperspace import tapers, ui, ui_camera, ui_kit, ui_patterns, ui_routing
+from hyperspace import tapers, ui, ui_kit, ui_patterns, ui_routing
 from hyperspace.bands import CEIL
 from hyperspace.field import NAMES
 from hyperspace.params import Kind
 from hyperspace.routing import Binding, Bindings, Router
 from panel._1 import (
     SLIDERS,
-    camera,
     faces_page,
     hold,
     rows,
     strip,
+    view_pane,
 )
 
 # ---- a modulated widget draws its base and a ghost ----
@@ -51,9 +51,9 @@ def _fader_toggle_and_enum(tmp_path, monkeypatch):
 
 
 def _compact_slider(tmp_path, monkeypatch):
-    with build_rig(tmp_path) as r:
-        hold(r.reg, {"camera.zoom": 0.1})   # a _row on the camera page (log range)
-        frame(r.panel, "camera")
+    with strip(tmp_path, monkeypatch, "acid") as (r, _d, _st):
+        hold(r.reg, {"fx.acid.speed": 0.1})   # a _row on an effect's strip
+        frame(r.panel)
         assert r.panel.ghosts == 1
 
 
@@ -332,7 +332,7 @@ def test_a_drag_or_double_click_on_the_kits_knobs_faders_and_pad_writes_their_ba
         body(r, d)
 
 
-# ---- the CAMERA section ----
+# ---- the kit's slider fields, in the VIEW section ----
 
 
 def _drag_moves_each_slider(r, d):
@@ -347,22 +347,14 @@ def _drag_moves_each_slider(r, d):
         assert p.base > before, pid
 
 
-def _log_slider_pressed_at_its_middle(r, d):
-    """camera.zoom is log, 0.005 ... 200, so its middle is 1x; a linear throw would put ~100x
-    there."""
-    r.reg["camera.zoom"].set_value(30.0)
-    d.run(d.click("camera.zoom"), d.park())
-    assert r.view.zoom == pytest.approx(1.0, rel=0.15)
-
-
 def _press_lands_where_the_thumb_is_drawn(r, d):
     """A press at a point of the track leaves the thumb's centre under it (to imgui's 2 px grab
     padding)."""
-    p = r.reg["camera.pan.x"]
+    p = r.reg["view.points_alpha"]
     thumb = ui_kit.mod("tokens").SLIDER["thumb"]
     for u in (0.2, 0.75):
         d.run(d.wait(2))      # (a write dirties the patch: the strip above can move the body)
-        x0, y0, x1, y1 = d.rect("camera.pan.x")
+        x0, y0, x1, y1 = d.rect("view.points_alpha")
         at = x0 + thumb / 2 + (x1 - x0 - thumb) * u
         d.run(d.click((at, (y0 + y1) / 2)), d.park())
         drawn = x0 + thumb / 2 + (x1 - x0 - thumb) * p.norm
@@ -370,32 +362,23 @@ def _press_lands_where_the_thumb_is_drawn(r, d):
 
 
 def _ctrl_click_types_a_value(r, d):
-    d.run(d.enter("camera.zoom", 2.5), d.park())
-    assert r.view.zoom == pytest.approx(2.5)
-    d.run(d.enter("camera.yaw", 1.0), d.park())
-    assert r.view.yaw == pytest.approx(1.0)
+    d.run(d.enter("view.points_alpha", 0.25), d.park())
+    assert r.reg["view.points_alpha"].base == pytest.approx(0.25)
+    d.run(d.enter("rot.rate.XY", 0.5), d.park())
+    assert r.reg["rot.rate.XY"].base == pytest.approx(0.5)
 
 
-def _reset_view(r, d):
-    r.reg["camera.zoom"].set_value(4.0)
-    r.reg["camera.yaw"].set_value(1.2)
-    d.run(d.click(ui_camera.RESET), d.park())
-    assert r.view.zoom == pytest.approx(1.0) and r.view.yaw == 0.0
-
-
-CAMERA = {
+SLIDER_FIELDS = {
     "drag": _drag_moves_each_slider,
-    "log_middle": _log_slider_pressed_at_its_middle,
     "press_at_the_thumb": _press_lands_where_the_thumb_is_drawn,
     "ctrl_click_types": _ctrl_click_types_a_value,
-    "reset_view": _reset_view,
 }
 
 
-@pytest.mark.parametrize("case", CAMERA)
-def test_a_camera_slider_press_drag_or_typed_value_writes_its_base(case, tmp_path, monkeypatch):
-    with camera(tmp_path, monkeypatch) as (r, d):
-        CAMERA[case](r, d)
+@pytest.mark.parametrize("case", SLIDER_FIELDS)
+def test_a_kit_slider_press_drag_or_typed_value_writes_its_base(case, tmp_path, monkeypatch):
+    with view_pane(tmp_path, monkeypatch) as (r, d):
+        SLIDER_FIELDS[case](r, d)
 
 
 # ---- tapers ----
