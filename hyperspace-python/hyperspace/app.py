@@ -2489,6 +2489,7 @@ def main(argv: list[str] | None = None) -> None:
     # the owner of the two decks: every holder's pointer, each on
     # deck 1 and moved by nothing yet. Each handle reads through its own from here
     meta = MetaController(deck, deck2, players, mix=mix)
+    meta.device_undo.audio = audio            # each analyzer device's own undo stack
     fade = Fade(deck, deck2, mix, ctx, dream=dream_io, pointer=meta.on_air_pointer)
     media.seat(meta)
     fade.said = lambda text: library.say(warning=text)    # a warm draw's failure, at once
@@ -2691,7 +2692,7 @@ def main(argv: list[str] | None = None) -> None:
                 devices=device_reg, dream_io=dream_io, learn=deck.learn, render_watch=render_watch,
                 undo=deck.undo, media=media,
                 outputs=_outputs_now(slots), deck=deck,
-                off_air=meta.parked, stacks=meta.stacks, on_air_pointer=meta.on_air_pointer,
+                off_air=meta.parked, stacks=(*meta.stacks, meta.device_undo), on_air_pointer=meta.on_air_pointer,
                 panel_pointer=meta.panel_pointer, keys_pointer=meta.pointer(KEYS), meta=meta,
                 world=world)
 
