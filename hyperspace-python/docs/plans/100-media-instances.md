@@ -163,8 +163,8 @@ A build from before refuses a file holding a channel entry in words ("no
 node kind"), as it does `backdrop.2`. Both Macs run one build (DECISIONS'
 precedent for the backdrops' and scenes' rows).
 
-`hyperspace.patch` files (saved groups) carry a channel and its bin in WP B,
-with their own bump.
+`hyperspace.patch` files (saved groups) carry a channel and its bin under a
+`media` key (WP B). No bump: an older build refuses the key in words.
 
 ## 5. A new patch, the picker, Delete
 
@@ -295,7 +295,7 @@ ruff and the prose audit, with ARCHITECTURE, DECISIONS and DEBT kept true.
 | WP | what | rough size |
 |---|---|---|
 | **A — channels the patch has** (built) | the `channel` entry; `Channels.hold`; `params.declare_channels`; `_settle`; the alphabet; a filled bin keeps a channel on load; a new patch has `channel.a`; the picker adds the next letter, Delete removes (with what it fed said), undo; a channel is never idle; the switch spawn over the patch's channels; the starters bring their own channel; the MEDIA page draws only the patch's channels | done |
-| **B — the patch's own** | out of `FIXTURE_KINDS` (no lock; groupable); patch files carry a channel and its bin (`hyperspace.patch/5`); drop a file on the canvas or a node; `MediaTextures.drop` | 2–3 days |
+| **B — the patch's own** (built) | out of `FIXTURE_KINDS` (no lock; groupable); patch files carry a channel and its bin (a `media` key; no bump, an older build refuses it in words); a spawn lands it at the next free letter; `MediaTextures.keep` | done |
 | **C — the selection view is the editor** | picture, playhead, status, bin grid, source picker popup, transport and key rows in the side pane at `SIDE_MIN`; `media_watch` follows the selection; checked in the real app with drive-the-app | 3–4 days |
 | **D — the MEDIA page retired** | the section, the chip and the page go; the `PAGE_KEYS` slot retired; GRAPH's missing-media line; NDI send on the output node; `ui_media` cut to what C uses; DECISIONS rows superseded | 1–2 days |
 

@@ -125,8 +125,8 @@ def test_the_media_area_has_one_node_per_channel_the_patch_has(shell_rig, monkey
     assert view.node("render:backdrop") is None
     assert owner_of(view, "backdrop.alpha") == "group:backdrop"
     assert not any(n.idle for n in chans)                   # no cable, still the patch's
-    # a channel is outside the patch (its title is marked); a modifier or an LFO is not
-    assert all(graphview.outside(n) for n in chans)
+    # a channel is the patch's own (no lock on its title), as a modifier or an LFO is
+    assert not any(graphview.outside(n) for n in chans)
     assert not [n.id for n in view.nodes if n.kind in ("lfo", "modifier") and graphview.outside(n)]
     assert graphview.AREAS.index(graphview.MEDIA) < graphview.AREAS.index(graphview.SCENE_AREA)
     lay = graphview.layout(view, collapsed=lambda nid: True)
