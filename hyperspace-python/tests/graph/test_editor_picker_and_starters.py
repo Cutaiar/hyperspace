@@ -174,7 +174,9 @@ def test_a_starter_lands_left_to_right_as_one_undo_step(page):
     at = ui_graph.in_view(panel)            # (GRAPH is always drawn: as it sees it now)
     _click(panel, ui_loadable._state(panel)["rects"]["strip.loadable.new"])
     assert page.lib.current("loadable") == loadable.UNTITLED_PATCH
-    assert page.lib.loaded_patch.layout["render:shape"] == list(at)
+    assert page.lib.loaded_patch.layout["render:channel.a"] == list(at)
+    assert page.lib.loaded_patch.layout["render:shape"] == [round(at[0] + graphview.COL_W),
+                                                            round(at[1])]
     assert wired_wires(page.lib) == CHAIN
 
     # from the picker on the panned canvas: the new nodes left to right from the

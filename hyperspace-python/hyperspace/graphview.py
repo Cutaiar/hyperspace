@@ -2358,6 +2358,15 @@ def chain_layout(names: Iterable[str], at: tuple[float, float]) -> dict[str, lis
     return {f"render:{n}": [round(x + i * COL_W), round(y)] for i, n in enumerate(names)}
 
 
+def new_layout(at: tuple[float, float], channel: str) -> dict[str, list[int]]:
+    """A new loadable patch's layout from `at`: its channel (`channel`, a
+    canvas name) first, then the scene chain (`NEW_CHAIN`) one column on —
+    the picture flows left to right."""
+    x, y = at
+    return {f"render:{channel}": [round(x), round(y)],
+            **chain_layout(NEW_CHAIN, (x + COL_W, y))}
+
+
 def area_of(n: VNode) -> str:
     """The area node `n` is laid out in (`AREA`): a group node by its id, a
     render node by its class or a base of it (a render class no row names
@@ -6241,8 +6250,7 @@ def _seen_copied(doc: dict, name: str) -> list[str]:
 
 
 NO_CHANNELS = "the patch has no channel: add one from media ▸ channel"
-CHANNEL_ADDED = ("{name} added: fill its bin from its side pane and wire it into a "
-                 "picture port")
+CHANNEL_ADDED = "{name} added: fill its bin on MEDIA and wire it into a picture port"
 CHANNELS_FULL = f"{len(rgraph.MEDIA_CHANNELS)} channels is the most: delete one to add another"
 
 

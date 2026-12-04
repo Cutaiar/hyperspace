@@ -903,8 +903,9 @@ class LoadedPatch:
         and one media channel, `channel.a`, unwired and empty —
         `shape → scene → output.all.image`, plain faces
         (`graphview.SCENE_CHAIN`) — so, with the meta controller's bus cables, a shape
-        on every window. Its three nodes are laid left to right in the
-        loadable patch's layout map from `at` (layout units: the GRAPH page's
+        on every window. Its four nodes are laid left to right in the
+        loadable patch's layout map from `at`, the channel first
+        (`graphview.new_layout`; layout units: the GRAPH page's
         `ui_graph.in_view`), not left to the automatic layout. The
         meta controller's params stay. One undo step, named `untitled`, dirty and
         `unsaved` until it is saved."""
@@ -948,7 +949,7 @@ class LoadedPatch:
         """Land the fresh look — the library's fresh values for every patch
         group, no routes, the default patch layer, the scene chain — as the
         unsaved loadable patch `name`, and say `said`. `at` lays the chain's
-        three nodes out from there; None carries no layout at all, leaving
+        four nodes out from there; None carries no layout at all, leaving
         every node to the canvas's own."""
         lib, reg = self.lib, self.reg
         values = {k: v for k, v in lib._fresh_all().items()
@@ -977,7 +978,8 @@ class LoadedPatch:
                   or _bank_prefix(k) in voices}
         doc["values"] = values
         if at is not None:
-            doc[LAYOUT_KEY] = graphview.chain_layout(graphview.NEW_CHAIN, at)
+            doc[LAYOUT_KEY] = graphview.new_layout(
+                at, channel_name(media_channels.FIRST))
         lib.land_unsaved(GROUP, name, doc)
         self.unsaved = True               # (after the load hook cleared it)
         lib.say(said)
