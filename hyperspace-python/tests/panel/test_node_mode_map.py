@@ -23,6 +23,7 @@ from hyperspace import (
     nodemode,
     routing,
     ui_graph,
+    ui_menu,
     undo,
 )
 from hyperspace.midi import MidiIO
@@ -679,9 +680,9 @@ def refusals_are_the_routes(pad_rig):
     assert pad_rig.nd1.refusal(ROLE, node) == nodemode.NO_PARAMS.format(node=word)
 
 
-def a_node_with_no_params_gets_no_point_chip(panel_rig, monkeypatch):
-    """A grey "point apc40 here" on a node the controller cannot enter is noise:
-    the refusal "has no params to point at" hides the chip."""
+def a_node_with_no_params_gets_no_point_row(panel_rig, monkeypatch):
+    """A grey "apc40" row on a node the controller cannot enter is noise:
+    the refusal "has no params to point at" hides the row."""
     from hyperspace import nodemode
     nd = fake_nd(node="render:other")
     nd.refusal = lambda *_a: nodemode.NO_PARAMS.format(node="acid")
@@ -690,7 +691,7 @@ def a_node_with_no_params_gets_no_point_chip(panel_rig, monkeypatch):
     assert chips == []
 
 
-def a_bring_that_is_refused_says_so_and_a_grey_chip_does_nothing(panel_rig, monkeypatch):
+def a_bring_that_is_refused_says_so_and_a_grey_row_does_nothing(panel_rig, monkeypatch):
     p = panel_rig.panel
     said = []
     monkeypatch.setattr(p.library, "say", lambda **k: said.append(k["warning"]))
@@ -708,8 +709,8 @@ def a_bring_that_is_refused_says_so_and_a_grey_chip_does_nothing(panel_rig, monk
     pytest.param(you_enter_with_a_node_selected_and_a_node_with_no_params_cannot, id="you_enter_with_a_node_selected_and_a_node_with_no_params_cannot"),
     pytest.param(a_desk_of_no_known_shape_and_a_node_with_nothing_are_refused, id="a_desk_of_no_known_shape_and_a_node_with_nothing_are_refused"),
     pytest.param(refusals_are_the_routes, id="refusals_are_the_routes"),
-    pytest.param(a_node_with_no_params_gets_no_point_chip, id="a_node_with_no_params_gets_no_point_chip"),
-    pytest.param(a_bring_that_is_refused_says_so_and_a_grey_chip_does_nothing, id="a_bring_that_is_refused_says_so_and_a_grey_chip_does_nothing"),
+    pytest.param(a_node_with_no_params_gets_no_point_row, id="a_node_with_no_params_gets_no_point_row"),
+    pytest.param(a_bring_that_is_refused_says_so_and_a_grey_row_does_nothing, id="a_bring_that_is_refused_says_so_and_a_grey_row_does_nothing"),
 ])
 def test_entering_on_no_node_or_nothing_fillable_is_refused(request, case):
     run_case(request, case)
@@ -876,15 +877,28 @@ def test_a_desk_filled_first_is_untouched_by_a_later_pad_or_a_nap(request, case)
 
 
 
-def test_the_chip_offers_point_move_bring_and_leave(panel_rig, monkeypatch):
+def test_the_menu_names_each_controller_under_point_here(panel_rig, monkeypatch):
+    """A row is the controller's name; the one on this node is checked, and one
+    saved here with its player elsewhere has **bring** under it."""
     p = panel_rig.panel
-    for h, want in (({"node": None, "on_here": True}, ["point apc40 here"]),
-                    ({"node": "render:b", "on_here": True}, ["move apc40 here"]),
-                    ({"on_here": True}, ["apc40 on this node · leave"]),
-                    ({"on_here": False}, ["apc40 on this node · leave", "bring apc40 here"])):
-        chips = []
-        block(p, fake_nd(**h), monkeypatch, chips)
-        assert chips == want
+    for h, want, checked in (({"node": None, "on_here": True}, ["apc40"], None),
+                             ({"node": "render:b", "on_here": True}, ["apc40"], None),
+                             ({"on_here": True}, ["apc40"], True),
+                             ({"on_here": False}, ["apc40", "bring apc40 here"], True)):
+        nd = fake_nd(**h)
+        monkeypatch.setattr(ui_graph, "_node_desk", lambda _p, nd=nd: nd)
+        m = ui_menu.Menu("t")
+        ui_graph.desk_rows(p, nd, "render:acid", m)
+        assert m.rows[0].label == ui_graph.DESKS_HEAD
+        assert m.labels() == want and m.row("apc40").checked is checked
+    moved = m_tip(p, fake_nd(node="render:b", on_here=True))
+    assert moved.startswith(ui_graph.MOVE_TIP.format(node="b"))
+
+
+def m_tip(panel, nd) -> str:
+    m = ui_menu.Menu("t")
+    ui_graph.desk_rows(panel, nd, "render:acid", m)
+    return m.row("apc40").tip
 
 
 def the_eye_is_pointable_on_the_scene_as_it_was_on_the_camera_node(panel_rig):

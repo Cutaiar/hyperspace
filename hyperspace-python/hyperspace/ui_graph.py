@@ -5704,27 +5704,26 @@ TEMPO_SAID = "One clock for both decks, on the head above too: a patch never mov
 
 
 def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode) -> None:
-    """A selected node's side panel: its page's
-    chip (`home_page`), then an effect's strip, a modifier's editor, or its
-    label and status, a switch's chips (`_switch_block`) and a row per
-    param (`_param_rows`); a node with no param keeps its patched ports'
-    readings in words."""
-    node_mode_block(panel, n, row=_open_chip(panel, n))
+    """A selected node's side panel, under its name line (`_name_line`: a
+    breadcrumb from its section, the controllers a patch can point at it,
+    its kind): an effect's strip, a modifier's editor, or its status, a
+    switch's chips (`_switch_block`) and a row per param (`_param_rows`); a
+    node with no param keeps its patched ports' readings in words."""
     if isinstance(n.ref, Effect):
+        _name_line(panel, n, n.label)
         ui_fx.strip(panel, n.ref.effect)
         _key_rows(panel, n)
         return
     m = router.table.modifier(n.id) if router is not None and n.kind == "modifier" else None
     if m is not None:                           # the MODIFIERS strip's editor
-        ui._micro("modifier")
+        _name_line(panel, n, "")                # (its editor names it: "mod 1")
         if ui_routing.modifier_block(panel, router, m, stacked=True):
             ui_routing.remove_modifier(panel, m.id)
         return
-    ui._micro(n.kind)
     if isinstance(n.ref, rgraph.Shape):
         _wireframe(panel)
     # a frame node's header says its id and its params' prefix
-    imgui.text(graphview.side_head(n) if n.kind in graphview.FRAME_VKINDS else n.label)
+    _name_line(panel, n, graphview.side_head(n) if n.kind in graphview.FRAME_VKINDS else n.label)
     if n.status:
         imgui.push_text_wrap_pos(0.0)               # (a placeholder's says what to do: long)
         imgui.text_disabled(n.status.partition(" · id ")[0]
@@ -5819,79 +5818,115 @@ DESK_ICONS = {"gamepad": "gamepad_2"}    # a controller's icon by its kind (Luci
 DESK_ICON = "sliders_vertical"           # … and any other kind's: a desk of knobs and faders
 
 
-def _side_icon(label: str, icon: str, short: str, tip: str, row: bool,
-               lit: bool = False) -> bool:
-    """One chip of the selected node's row of verbs (`ui.word_chip`: an
-    icon and `short`, the word that tells it from its neighbours), beside
-    the last one (`row`: one is already there) or under it where the pane
-    has no room left; its hover says `label`'s words whole, then `tip`.
-    True when clicked."""
-    if row:
-        imgui.same_line()
-        if imgui.get_content_region_avail().x < ui.word_chip_w(label, short):
-            imgui.new_line()
-    hit = ui.word_chip(label, icon, short, lit)
-    if imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
-        words = label.split("##")[0]
-        ui.tooltip(f"{words}\n{tip}" if tip else words)
-    return hit
+DESKS = "graph.side.desks"           # the popup: the controllers a patch can point at this node
+DESKS_LABEL = "controllers##graph.side.node_mode"
+DESKS_TIP = "Point a controller at this node"
+DESKS_GAP = 6.0          # px between the controllers' chip and the kind's tag
 
 
-def _node_chip(panel, nd, h, nid: str, label: str, cid: str, tip: str, row: bool) -> None:
-    """A chip that enters: grey with the reason when it may not, and a refusal said."""
-    why = nd.refusal(h.role, nid)
-    imgui.begin_disabled(why is not None)
-    hit = _side_icon(f"{label}##{cid}", DESK_ICONS.get(h.kind, DESK_ICON), h.role,
-                     why or tip, row)
-    imgui.end_disabled()
-    if hit and why is None:
-        said = nd.enter(h.role, nid)
+DESKS_HEAD = "point here"
+ON_NODE_TIP = "On this node. Pick to leave it."
+MOVE_TIP = "On {node} now: pick to move it here."
+
+
+def desk_rows(panel, nd, nid: str, m: ui_menu.Menu) -> None:
+    """Entering node mode, as a menu's rows under the heading **point
+    here**: one per controller a patch can point at selected node `nid`,
+    its name and its kind's icon (`DESK_ICONS`). Picking one points it
+    here — moves it, where it is on another node, which its hover says —
+    greyed with the reason when it may not; a controller on this node is
+    checked, and picking it leaves, with **bring <role> here** under it
+    while its player is elsewhere. A controller with nothing to point at
+    here has no row. An edit of the patch on the deck the panel looks at,
+    one undo step; a refusal is said."""
+    def enter(role: str) -> None:
+        said = nd.enter(role, nid)
         if said:
             panel.library.say(warning=said)
 
+    def entering(h, label: str, rid: str, tip: str) -> None:
+        why = nd.refusal(h.role, nid)
+        m.item(label, (lambda: enter(h.role)) if why is None else None, id=rid,
+               enabled=why is None, tip=why or tip, icon=DESK_ICONS.get(h.kind, DESK_ICON))
 
-def node_mode_block(panel, n: graphview.VNode, row: bool = False) -> None:
-    """Entering node mode: a chip per controller a patch can point (its
-    kind's icon, `DESK_ICONS`, and its role; the verb in its hover), on a selected node it can point
-    at, in one row with the node's other verbs (`row`: one is drawn already).
-    An edit of the patch on the deck the panel looks at, one undo step; the
-    controller comes here, and its chip is lit while it is (a click leaves).
-    The maps under the row, in the cable's colour, wrapped: what did not fit
-    is listed whole, however narrow the pane."""
-    nd = _node_desk(panel)
-    if nd is None or not nd.pointable(n.id):
-        return
-    here = []
+    headed = False
     for h in nd.held():
-        cid = f"graph.side.node_mode.{h.role}"
-        if h.node != n.id:
-            if nd.refusal(h.role, n.id) == nodemode.NO_PARAMS.format(
-                    node=n.id.removeprefix("render:")):
-                continue                # nothing to point at: no chip, rather than a grey one
+        rid = f"graph.side.node_mode.{h.role}"
+        if h.node != nid and nd.refusal(h.role, nid) == nodemode.NO_PARAMS.format(
+                node=nid.removeprefix("render:")):
+            continue                    # nothing to point at: no row, rather than a grey one
+        if not headed:
+            m.heading(DESKS_HEAD)
+            headed = True
+        if h.node != nid:
             tip = OTHER_DECK_TIP if not h.on_here else (
                 f"Fill {h.role}'s {FILLS.get(h.kind, 'knobs and faders')} with this node's "
                 "params, saved in this patch. One undo step.")
-            _node_chip(panel, nd, h, n.id,
-                       f"move {h.role} here" if h.node else f"point {h.role} here", cid, tip, row)
-            row = True
+            if h.node:
+                tip = MOVE_TIP.format(node=h.node.removeprefix("render:")) + "\n" + tip
+            entering(h, h.role, rid, tip)
             continue
-        left = _side_icon(f"{h.role} on this node · leave##{cid}",
-                          DESK_ICONS.get(h.kind, DESK_ICON), h.role, "", row, lit=True)
-        row = True
-        if left:
-            nd.leave(h.role)
-            continue
+        m.item(h.role, lambda h=h: nd.leave(h.role), id=rid, checked=True, tip=ON_NODE_TIP,
+               icon=DESK_ICONS.get(h.kind, DESK_ICON))
         # saved here, its player elsewhere: the operator's "you're on this for a while"
         if not h.on_here:
-            _node_chip(panel, nd, h, n.id, f"bring {h.role} here", f"{cid}.bring",
-                       OTHER_DECK_TIP, row)
-        here.append(h)
-    ink = KIND_COLOURS[graphview.NODE_MODE]
-    imgui.push_style_color(imgui.Col_.text, ink)
+            entering(h, f"bring {h.role} here", f"{rid}.bring", OTHER_DECK_TIP)
+
+
+def desks_here(nd, nid: str) -> list:
+    """The controllers on node `nid`, in the desk's order."""
+    return [h for h in nd.held() if h.node == nid]
+
+
+def _desk_chip(panel, nd, n: graphview.VNode) -> None:
+    """The one chip a selected node's controllers sit behind, a text line
+    tall: lit and named for the controller on this node (the first, "+N"
+    for more), else its icon alone. A click opens their menu (`desk_rows`)
+    under it."""
+    here = desks_here(nd, n.id)
+    st = _state(panel)
+    hit = ui.word_chip(DESKS_LABEL, *_desk_face(here), lit=bool(here), slim=True)
+    if imgui.is_item_hovered():
+        ui.tooltip(DESKS_TIP)
+    if hit:
+        lo, hi = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+        st["desks_at"] = (lo.x, lo.y, hi.x - lo.x, hi.y - lo.y)
+        imgui.open_popup(DESKS)
+    _popup(panel, DESKS, lambda m: desk_rows(panel, nd, n.id, m), anchor=st.get("desks_at"))
+
+
+def _desk_face(here: list) -> tuple[str, str]:
+    """(icon, words) of the controllers' chip: the first controller on the
+    node and how many more, or the plain desk icon and no word."""
+    if not here:
+        return DESK_ICON, ""
+    more = f" +{len(here) - 1}" if len(here) > 1 else ""
+    return DESK_ICONS.get(here[0].kind, DESK_ICON), here[0].role + more
+
+
+def _desk_words(panel, nd, n: graphview.VNode) -> None:
+    """Under a selected node's name: the map of each controller on it, in
+    the cable's colour, wrapped — what did not fit is listed whole, however
+    narrow the pane."""
+    here = desks_here(nd, n.id)
+    if not here:
+        return
+    imgui.push_style_color(imgui.Col_.text, KIND_COLOURS[graphview.NODE_MODE])
     for h in here:
         for line in node_mode_words(nd, h, n.id):
             imgui.text_wrapped(line)
     imgui.pop_style_color()
+
+
+def _pointing(panel, n: graphview.VNode):
+    """The panel's desk when a controller can be pointed at node `n` and
+    there is a row to offer (`desk_rows`); else None."""
+    nd = _node_desk(panel)
+    if nd is None or not nd.pointable(n.id):
+        return None
+    m = ui_menu.Menu(DESKS)
+    desk_rows(panel, nd, n.id, m)
+    return None if m.empty() else nd
 
 
 def is_pad_node(panel, n: graphview.VNode) -> bool:
@@ -6134,19 +6169,70 @@ def open_on(panel, home) -> None:
     ui_pane.show(panel, key)
 
 
-def _open_chip(panel, n: graphview.VNode) -> bool:
-    """The selected node's "open on <page>": the section's own icon (the
-    pane's tab for it shows the same one) and its name, the verb in its hover. False
-    for a node with no page: nothing drawn."""
+KIND_ICONS = {           # a node's kind as an icon, in the tag after its name (Lucide's names)
+    "source": "keyboard", "analyzer": "activity", "lfo": "waves", "env": "chart_spline",
+    "seq": "list_music", "modifier": "square_function", "macro": "sliders_horizontal",
+    "group": "boxes", "output": "monitor", "channel": "film",
+}
+PICTURE_ICON = "image"   # a render node no section's icon says more of
+KIND_TIP = "This node's kind: {kind}"
+KIND_GAP = 8.0           # px a name keeps from the kind's tag on its row
+
+
+def kind_icon(n: graphview.VNode) -> str:
+    """The icon that says what kind of node `n` is: its kind's
+    (`KIND_ICONS`); a controller's by what it is (`DESK_ICONS`); a render
+    node's its section's own (an effect's is FX's, the shape's VIEW's), a
+    picture where it has no section. Pure: no imgui."""
     from . import ui_switcher
+    if n.kind == "device":
+        return DESK_ICONS.get(getattr(n.ref, "kind", ""), DESK_ICON)
+    if n.kind == "render":
+        home = home_page(n)
+        return ui_switcher.ICONS.get(home[0], PICTURE_ICON) if home else PICTURE_ICON
+    return KIND_ICONS.get(n.kind, PICTURE_ICON)
+
+
+def _name_line(panel, n: graphview.VNode, name: str) -> None:
+    """The selected node's name, and at the row's right edge the chip its
+    controllers sit behind (`_desk_chip`, where one can be pointed at it; the
+    map of each one on it under the row, `_desk_words`) and its kind as a
+    tag (`ui.tag`: the kind's icon, `kind_icon`, and its word, in the hue of
+    the node's title band on the canvas, `AREA_HUE`) — and, for a node whose
+    controls live on a section (`home_page`), the name as a breadcrumb from
+    it: "seq › env 1", the section a link that opens it with the node
+    selected there ("open on <page>", its hover). `name` "": the row's
+    right edge alone, for a node whose editor names it."""
     home = home_page(n)
-    if home is None:
-        return False
-    if _side_icon(f"open on {home[0]}##graph.side.open",
-                  ui_switcher.ICONS.get(home[0], ui_switcher.ICONS[ui_switcher.MORE]),
-                  home[0], OPEN_TIP, False):
-        open_on(panel, home)
-    return True
+    if home is not None:
+        if ui.crumb(f"{home[0]}##graph.side.open"):
+            open_on(panel, home)
+        if imgui.is_item_hovered():
+            ui.tooltip(f"open on {home[0]}\n{OPEN_TIP}")
+        if name:
+            ui.crumb_tail(name)
+    elif name:
+        imgui.text(name)
+    else:
+        imgui.dummy(imgui.ImVec2(0, imgui.get_text_line_height()))
+    # the controllers' chip and the kind, at the row's right edge — under the
+    # name where it runs that far
+    nd = _pointing(panel, n)
+    w = ui.tag_w(n.kind)
+    if nd is not None:
+        w += ui.word_chip_w(DESKS_LABEL, _desk_face(desks_here(nd, n.id))[1], slim=True) + DESKS_GAP
+    right = imgui.get_cursor_screen_pos().x + imgui.get_content_region_avail().x
+    if imgui.get_item_rect_max().x + KIND_GAP + w <= right:
+        ui.flush_right(w)
+    else:
+        imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + imgui.get_content_region_avail().x - w)
+    if nd is not None:
+        _desk_chip(panel, nd, n)
+        imgui.same_line(0, DESKS_GAP)
+    hue = AREA_HUE.get(n.area, GROUP_HUE if n.kind == "group" else AREA_HUE[graphview.OTHER])
+    ui.tag(kind_icon(n), n.kind, KIND_TIP.format(kind=n.kind), hue)
+    if nd is not None:
+        _desk_words(panel, nd, n)
 
 
 def switch_feeds(view: graphview.View, n: graphview.VNode) -> list[str | None]:
@@ -7593,8 +7679,9 @@ def _delete(panel, st: dict, view: graphview.View) -> None:
         ed.end_delete()
 
 
-def _popup(panel, key: str, build, at=None) -> str | None:
-    """Draw the open menu `key`, described by `build(m)` (`ui_menu`).
+def _popup(panel, key: str, build, at=None, anchor=None) -> str | None:
+    """Draw the open menu `key`, described by `build(m)` (`ui_menu`), at
+    pointer `at` or under the control whose rect is `anchor` (`draw_kit`).
 
     The kit's measured panel where the kit is there (`ui_kit.ready`), and
     imgui's own menu items where it is not — as every section that moved
@@ -7610,7 +7697,7 @@ def _popup(panel, key: str, build, at=None) -> str | None:
     if ui_kit.ready():
         if imgui.is_popup_open(key):
             build(m)
-        return ui_menu.draw_kit(panel, m, at)
+        return ui_menu.draw_kit(panel, m, at, anchor)
     if imgui.begin_popup(key):
         build(m)
         rid = ui_menu.draw_imgui(m)

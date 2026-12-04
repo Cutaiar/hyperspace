@@ -34,6 +34,8 @@ const WANT = [
   // GRAPH's side pane (hyperspace/ui_graph.py): a controller pointed at
   // the selected node, by its kind
   "gamepad-2", "sliders-vertical",
+  // … and the selected node's kind, in its tag
+  "chart-spline", "square-function", "sliders-horizontal", "image", "keyboard",
 ]
 
 // __dirname is <repo>/hyperspace-python/hyperspace/dkit/dev, and prototypes/ is
