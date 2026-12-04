@@ -1,21 +1,19 @@
-"""hands.json keeps the box's calibration as hyperspace.hands/3, with a backup of an older file."""
+"""hands.json keeps the box's calibration as hyperspace.hands/3, and refuses any other file."""
 
 import json
 import math
-import re
 
 import pytest
 from support.hands import hand, rig, run
 from support.hands_room import FPS, _rx, _ry, lane, play, pose, write_tape
 
 from hyperspace import hands
-from hyperspace.hands import HandSettings, HandsIO
 from hyperspace.hands import core as hc
 from hyperspace.hands import room as R
 
 CAL3 = "hyperspace.hands/3"
 UP_AWAY = ((0.0, -1.0, 0.0), (0.0, 0.0, -1.0))        # level: palm down, fingers away
-# a calibration file as an earlier build wrote it, not in this build's own formatting
+# a calibration file of an older form, not in this build's own formatting
 OLD_FILE = ('{"schema": "hyperspace.hands/1",\n'
             '   "axes": {"right.y": {"lo": 150.0, "hi": 250.0},'
             ' "left.x": {"lo": -214.2, "hi": 18.5}}}\n')
@@ -161,70 +159,35 @@ def test_an_unlevelled_file_is_written_as_it_was(tmp_path):
     assert set(json.loads(cal.read_text())) == {"schema", "axes", "box", "units"}
 
 
-def test_the_first_save_over_an_older_file_copies_it_beside_itself(tmp_path, monkeypatch):
-    path, bak = tmp_path / "hands.json", tmp_path / "hands.json.bak-v1"
-    path.write_text(OLD_FILE)
+@pytest.mark.parametrize("text", [
+    OLD_FILE,
+    json.dumps({"schema": "hyperspace.hands/2", "axes": {"right.y": {"lo": 1, "hi": 2}},
+                "box": {"x": [-1, 1], "y": None, "z": None}}),
+    json.dumps({"axes": {"right.y": {"lo": 1, "hi": 2}}}),
+    json.dumps({"schema": "hyperspace.hands/9", "axes": {}}),
+    "not json at all",
+])
+def test_a_file_of_another_form_is_not_read_and_never_written_over(tmp_path, capsys, text):
+    path = tmp_path / "hands.json"
+    path.write_text(text)
     r = rig(tmp_path)
-    sweep(r, wide)                                    # the first save of this build
-    assert bak.read_text() == OLD_FILE
-    assert json.loads(path.read_text())["schema"] == "hyperspace.hands/3"
-    assert "the old file kept as hands.json.bak-v1" in r.io.cal_note
-    sweep(r, wide)                                    # a /3 file now: no second copy
+    assert r.io.cal_refused and r.io.cal_note == r.io.cal_refused
+    assert "hands: " + r.io.cal_refused in capsys.readouterr().err
+    old = "older form" in r.io.cal_refused
+    assert old == (text != "not json at all" and "hands/9" not in text)
+    assert ("tools/migrate_library.py" in r.io.cal_refused) == old
+    assert r.io.box is None and r.io.units == hc.Units() and r.io.level is None
+    st = r.io.state[ax(r, "right.y")]
+    assert (st.lo, st.hi) == hc.default_range("right", "y")
+    sweep(r, wide)
     r.io.reset_ranges()
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["hands.json", "hands.json.bak-v1"]
-    assert bak.read_text() == OLD_FILE and "kept" not in r.io.cal_note
-    # a name already taken — an older backup, the owner's own copy — is never overwritten
-    path.write_text(OLD_FILE.replace("150.0", "151.0"))
-    rig(tmp_path).io.reset_ranges()
-    assert bak.read_text() == OLD_FILE
-    more = [p for p in tmp_path.iterdir() if p.name.startswith("hands.json.bak-v1-")]
-    assert len(more) == 1 and more[0].read_text() == OLD_FILE.replace("150.0", "151.0")
-    assert re.fullmatch(r"hands\.json\.bak-v1-\d{8}-\d{6}", more[0].name)
-    path.write_text("not json at all")                # a third in the same second: still kept
-    rig(tmp_path).io.reset_ranges()
-    baks = {p.name: p.read_text() for p in tmp_path.iterdir() if ".bak-" in p.name}
-    assert len(baks) == 3 and "not json at all" in baks.values()
-    assert json.loads(path.read_text())["box"] is None
-    # no file yet: nothing to keep
-    fresh = tmp_path / "fresh"
-    rig(fresh).io.reset_ranges()
-    assert [p.name for p in fresh.iterdir()] == ["hands.json"]
+    assert r.io.cal_note == f"not saved: {r.io.cal_refused}"
+    assert path.read_text() == text
+    assert [p.name for p in tmp_path.iterdir()] == ["hands.json"]
 
-    # a /2 file is kept as .bak-v2 by the first save, then rewritten /3
-    two = tmp_path / "two"
-    two.mkdir()
-    old = json.dumps({"schema": "hyperspace.hands/2", "axes": {}, "box": None})
-    (two / "hands.json").write_text(old)
-    io = HandsIO(HandSettings.from_config(), source=object(), out=object(),
-                 cal_path=two / "hands.json")
-    io.reset_ranges()
-    assert (two / "hands.json.bak-v2").read_text() == old
-    assert json.loads((two / "hands.json").read_text())["schema"] == CAL3
-    assert "kept as hands.json.bak-v2" in io.cal_note
 
-    # a backup that cannot be made never stops the save
-    nobak = tmp_path / "nobak"
-    nobak.mkdir()
-    (nobak / "hands.json").write_text(OLD_FILE)
-    r = rig(nobak)
-
-    def refuse(*a, **k):
-        raise PermissionError("read-only folder")
-
-    with monkeypatch.context() as m:
-        m.setattr(hands.core, "_keep", refuse)
-        sweep(r, wide)
-    saved = json.loads((nobak / "hands.json").read_text())
-    assert saved["schema"] == "hyperspace.hands/3" and saved["box"] is not None
-    assert "no backup of the old file: read-only folder" in r.io.cal_note
-    assert "calibrated" in r.io.cal_note
-    assert [p.name for p in nobak.iterdir()] == ["hands.json"]
-
-    # a save that fails does not copy the old file again
-    failing = tmp_path / "failing"
-    failing.mkdir()
-    (failing / "hands.json").write_text(OLD_FILE)
-    r = rig(failing)
+def test_a_save_that_fails_is_said(tmp_path, monkeypatch):
+    r = rig(tmp_path)
 
     def refuse_save(*a, **k):
         raise PermissionError("read-only file")
@@ -233,9 +196,7 @@ def test_the_first_save_over_an_older_file_copies_it_beside_itself(tmp_path, mon
     for _ in range(3):
         r.io.reset_ranges()
         assert r.io.cal_note == "save: read-only file"
-    assert sorted(p.name for p in failing.iterdir()) == ["hands.json", "hands.json.bak-v1"]
-    assert (failing / "hands.json").read_text() == OLD_FILE == (
-        failing / "hands.json.bak-v1").read_text()
+    assert list(tmp_path.iterdir()) == []
 
 
 _BAD_LEVELS = ["yes", [1, 2, 3], [[1, 0, 0], [0, 1, 0]],
@@ -248,7 +209,7 @@ def test_a_bad_entry_in_hands_json_is_ignored_and_said(tmp_path, capsys):
     path = tmp_path / "hands.json"
 
     def load(box):
-        path.write_text(json.dumps({"schema": "hyperspace.hands/2", "axes": {}, "box": box}))
+        path.write_text(json.dumps({"schema": CAL3, "axes": {}, "box": box}))
         capsys.readouterr()
         r = rig(tmp_path)
         return r, capsys.readouterr().err.splitlines()
