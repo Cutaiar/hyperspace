@@ -161,7 +161,7 @@ in vec4 in_c2;
 in float in_k;           // which of the three this vertex is
 in vec2 in_uv;
 in float in_fid;
-uniform vec2 u_face;     // brightness, × (0.35 + 0.65 · the faces' density)
+uniform vec3 u_face;     // brightness, × (0.35 + 0.65 · the faces' density), the opacity
 out vec2 v_uv;
 out float v_alpha;
 out float v_fid;
@@ -172,7 +172,7 @@ void main() {
     frac_place(in_c1, in_cell, in_cr.x, P1, w1, d1, l1);
     frac_place(in_c2, in_cell, in_cr.x, P2, w2, d2, l2);
     float tt = ((d0 + d1 + d2) / 3.0 - u_tspan.x) / u_tspan.y;
-    float fa = (0.010 + 0.055 * tt * tt) * u_face.x * u_face.y
+    float fa = mix((0.010 + 0.055 * tt * tt) * u_face.x * u_face.y, 1.0, u_face.z)
              * (in_cr.y * min(l0, min(l1, l2)));
     vec3 P = in_k < 0.5 ? P0 : (in_k < 1.5 ? P1 : P2);
     float w4 = in_k < 0.5 ? w0 : (in_k < 1.5 ? w1 : w2);

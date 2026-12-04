@@ -67,6 +67,40 @@ def test_an_opacity_at_zero_takes_its_layer_away_and_one_changes_nothing(ctx):
 
 
 @pytest.mark.slow
+def test_opaque_faces_hide_the_edges_behind_them_and_translucent_ones_hide_none(ctx):
+    from hyperspace.render import render_offscreen
+
+    def frame(**kw):
+        s = ViewState(shape=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
+                      points=False, **kw)
+        return render_offscreen(s, 320, 240, ctx=ctx, t_now=0.0).astype(int)
+
+    ink = int((frame(faces=False).max(axis=2) > 8).sum())
+
+    def edges_seen(k):
+        fill = frame(faces=True, lines=False, faces_opacity=k)
+        both = frame(faces=True, faces_opacity=k)
+        return int((np.abs(both - fill).max(axis=2) > 8).sum())
+
+    assert edges_seen(0.0) > 0.9 * ink
+    assert 0 < edges_seen(1.0) < 0.75 * ink
+
+
+@pytest.mark.slow
+def test_faces_grow_brighter_as_their_opacity_rises(ctx):
+    from hyperspace.render import render_offscreen
+
+    def fill(k):
+        s = ViewState(shape=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
+                      points=False, lines=False, faces=True, faces_opacity=k)
+        return render_offscreen(s, 320, 240, ctx=ctx, t_now=0.0).astype(int)
+
+    faint, solid = fill(0.0), fill(1.0)
+    covered = solid.max(axis=2) > 8
+    assert solid[covered].mean() > 2 * faint[covered].mean()
+
+
+@pytest.mark.slow
 @pytest.mark.parametrize("zoom", [0.5, 2.0])
 def test_on_the_fitted_field_the_strokes_scale_with_the_copies(ctx, zoom):
     """Fit frames the copy (its scale is never under the framed size, as a

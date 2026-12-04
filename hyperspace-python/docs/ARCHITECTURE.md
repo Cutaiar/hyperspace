@@ -1941,7 +1941,8 @@ turntable), the vertex shaders through `u_model` (`camera.zoom`,
 hands through `ghost.shared_camera` (the eye, and the Leap calibration in
 `hands.json` fitted to the meta controller's reference eye). Edges and points are quads with a real depth; the scene
 has a depth attachment, the see-through shape writing its visible
-surface after its colour. A loadable patch's `graph` section
+surface after its colour; opaque faces (`view.faces_opacity` 1) write
+theirs with their colour, before the lines and points. A loadable patch's `graph` section
 (`loadable.GraphSection` → `graph.read_graph` → a `GraphSpec`) sets the
 renderer's `Wiring` — the hands in the scene or as a layer, solid or as
 lines; the layer over, added or depth-aware; the history with or without

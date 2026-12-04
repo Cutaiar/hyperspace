@@ -62,7 +62,8 @@ def spec(panel) -> list:
     while sw:
         out.append([(pid, rh) for pid in sw[:2]] + ([("blank", rh)] if len(sw) == 1 else []))
         sw = sw[2:]
-    out += [[None], [("view.points_alpha", fh), ("view.lines_alpha", fh)],
+    out += [[None], [("view.points_alpha", fh), ("view.lines_alpha", fh),
+                     ("view.faces_opacity", fh)],
             [("view.screen_strokes", rh)]]
     out += [[None], [("view.instances", fh, 2.0), ("view.inst_fit", fh, 1.0)]]
     if v.instances > 1:
