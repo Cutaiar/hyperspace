@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-from support.graph_edit import free_rig
 from support.graph_wires import _edit_rig
 from support.loadable import put
 
 from hyperspace import graphview
 from hyperspace.library import LOADABLE
-
-from ._2 import DEFAULT, pairs_of
 
 
 def test_deleting_a_node_closes_the_chain_over_it_and_keeps_what_others_name(tmp_path):
@@ -45,18 +42,3 @@ def test_deleting_a_node_closes_the_chain_over_it_and_keeps_what_others_name(tmp
     assert edit.drop_node("tofield") is None
     assert "wave" in graphview._named(rig.loaded_patch.graph.doc)
     assert "tofield" not in graphview._named(rig.loaded_patch.graph.doc)
-
-
-def test_the_camera_is_never_deleted(tmp_path):
-    """The camera is no fixture node: its position is the loadable patch's, and
-    no door names it for a delete."""
-    assert "camera" not in graphview.FIXTURE_KINDS and "camera" in graphview.ALWAYS_KINDS
-    cam = graphview.VNode("render:camera", "render", "Camera")
-    assert graphview.home(cam) == graphview.PATCH_SECTION
-    got, why = graphview.spec_name("render:camera")
-    assert got is None and why == graphview.CAMERA_KEPT.format(label="Camera")
-    rig, e, pushed = free_rig(tmp_path, *pairs_of(DEFAULT), nodes=DEFAULT["nodes"])
-    before = rig.loaded_patch.graph.spec.to_json()
-    why = e.drop_node("render:camera")
-    assert why == graphview.CAMERA_KEPT.format(label="Camera")
-    assert rig.loaded_patch.graph.spec.to_json() == before and pushed == []

@@ -38,10 +38,8 @@ this one read the same rows, so an edit on either is on both next frame.
   (`hover_of`, `HOVERS`), their ports a wired frame's (`graph.WIRED_TAKES`,
   ``rin:lookback/capture``) and, as input ports, the params of the node
   that owns them (`OWNERS`, the one table); ``render:output.all`` and each
-  window ``render:output.<n>`` always; ``render:camera`` — the shared
-  camera (`camera.*`, `eye.*`), the look's one orbit camera (its params and its position are the
-  loadable patch's), always there, which
-  draws through every scene and so has no picture port; a node the section
+  window ``render:output.<n>`` always (the look's orbit camera has no
+  node: `camera.*` is the shape's, `eye.*` a scene's); a node the section
   declares or wires that reaches nothing (`unreached`) ``faint``
   ("reaches nothing");
 - ``channel`` — the eight media channels (``render:channel.<c>``), always, each with its picture out and its `media.<c>.*` params;
@@ -182,7 +180,6 @@ BASE, MOD, DEPTH = "base", "mod", "depth"
 PATCH_SECTION, META_SECTION = "preset", "meta"
 
 ANALYZER = "analyzer"
-CAMERA = "camera"            # the shared camera's node: `render:camera`
 MISSING = "missing"          # a group node for the cables' targets no registry holds
 # the modulator banks the canvas draws a node per voice of
 # (``lfo.<n>``, ``env.<n>``: the scheme is the node's kind and the params'
@@ -416,8 +413,7 @@ def _hands_owner(pid: str, ctx: _Ctx) -> str | None:
 
 def _effect_owner(pid: str, ctx: _Ctx) -> str | None:
     # `fx.<effect>.<key>`: the effect's node in the scene's pipeline (named
-    # by the effect), else the first node of that effect; `fx.on`,
-    # `fx.mix` the scene pipeline's end;
+    # by the effect), else the first node of that effect;
     # `fx.face_map` the shape's, whose faces it maps the picture onto
     if pid == "fx.face_map":
         return "shape"
@@ -537,14 +533,12 @@ class _Ctx:
 
 
 def render_owner(p: Param, ctx: _Ctx) -> str | None:
-    """The render node (`render:<name>`, or `render:camera`) that owns param
-    `p`, or None: no render node does (or not in this graph)."""
+    """The render node (`render:<name>`) that owns param `p`, or None: no
+    render node does (or not in this graph)."""
     rule = OWNERS.get(p.group)
     if rule is None:
         return None
     name = rule(p.id, ctx) if callable(rule) else rule
-    if name == CAMERA:
-        return f"render:{CAMERA}"
     if name is None or name not in ctx.names:
         return None
     return f"render:{name}"
@@ -870,7 +864,7 @@ D1_AFTER = "sits after"     # a cable drawn from an `after` effect (`build`, `re
 # a node's title by its kind …
 LABELS: dict[str, str] = {
     "scene": "Scene", "shape": "Shape", "hands": "Hands", "layer": "Hands layer",
-    "guide": "Hands guide", "cloud": "Point cloud", "camera": "Camera",
+    "guide": "Hands guide", "cloud": "Point cloud",
     "backdrop": "Backdrop", "pattern": "Faces pattern",
     "channel": "Channel", "composite": "Composite", "switch": "Switch", "delay": "Delay",
     "resize": "Resize", "slot": "slot",
@@ -891,7 +885,6 @@ HOVERS: dict[str, str] = {
     "guide": "The hands' labels and tethers, laid over last and never bent.",
     "cloud": ("Points from a cloud device you pick on its menu — a shape with only "
               "vertices: wire it into a scene to see it."),
-    "camera": "The shared eye every scene draws through.",
     "backdrop": "Lays the scene over a picture, at backdrop alpha.",
     "pattern": ("What the faces show unless a picture is wired into them, and its media "
                 "layer."),
@@ -1102,23 +1095,21 @@ def thumb_of(name: str, ref=None) -> str | None:
     kind = kind_of(name)
     if kind in THUMBS:
         return THUMBS[kind]
-    if kind in (None, CAMERA, rgraph.ALL_OUTPUTS, rgraph.GROUND):
+    if kind in (None, rgraph.ALL_OUTPUTS, rgraph.GROUND):
         return None
     return PICTURE if getattr(ref, "OUTPUT", None) == IMAGE else None
 
 
 def kind_of(name: str) -> str | None:
     """A canvas name's kind: a wired frame's (`graph.
-    wire_node_kind(…, wired=True)`), All outputs' own key, the look's camera
-    and clouds, and `ground` — no render node, but drawn so its wires
+    wire_node_kind(…, wired=True)`), All outputs' own key, the clouds, and
+    `ground` — no render node, but drawn so its wires
     are seen; None for a name no wired frame has a node for (an old id,
     `frame`, `fx`)."""
     if not isinstance(name, str):
         return None
     if name == rgraph.ALL_OUTPUTS:
         return rgraph.ALL_OUTPUTS
-    if name == CAMERA:
-        return CAMERA
     kind = rgraph.wire_node_kind(name, wired=True)
     return None if kind in ("frame", "fx") else kind
 
@@ -1392,7 +1383,7 @@ def _stand_in(name: str, spec=None) -> rgraph.Node | None:
         return rgraph.PointCloud(name, c.device if c is not None else "")
     if kind in ("output", rgraph.ALL_OUTPUTS):
         return rgraph.Output(name, int(rest) - 1 if rest.isdecimal() else -1)
-    if kind in (CAMERA, "slot"):
+    if kind == "slot":
         return None
     r = FRAME_CLASS[kind](name)
     if kind in STAND_IN_SAID:                        # its body line, in words
@@ -1866,8 +1857,6 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                                       live=_norm(p)))
         else:
             rid = render_owner(p, ctx)
-            if rid == f"render:{CAMERA}" and rid not in nodes:
-                add_node(VNode(rid, "render", label_of(CAMERA), status=hover_of(CAMERA)))
             owner = nodes.get(rid) if rid is not None else None
             if owner is None:
                 owner = _group_node(nodes, p.group or "misc", add_node)
@@ -2311,8 +2300,7 @@ AREA: dict[str, str] = {
     "group:media": MEDIA, "group:switch": MEDIA,
     # a render node, by its class. The scene: what it draws and what it is
     # laid on — the shape, the hands, their layers and guides, a cloud, the
-    # camera it draws through, the backdrop
-    f"render:{CAMERA}": SCENE_AREA,
+    # backdrop
     "Shape": SCENE_AREA, "Hands": SCENE_AREA, "HandsLayer": SCENE_AREA, "Readout": SCENE_AREA,
     "PointCloud": SCENE_AREA, "Scene": SCENE_AREA, "BackdropNode": SCENE_AREA,
     # the effects (the dream among them) and what lays or crops a picture
@@ -2368,7 +2356,7 @@ def area_of(n: VNode) -> str:
     kind; a node the table does not name is `OTHER`. An
     effect, composite or switch made of the media alone (`media_made`) is
     the media's."""
-    if n.kind == "group" or n.id == f"render:{CAMERA}":
+    if n.kind == "group":
         return AREA.get(n.id, OTHER)
     if n.kind in FRAME_VKINDS and n.ref is not None:
         if media_made(n.ref):
@@ -3523,14 +3511,12 @@ UPDATED_PATCH = "updated patch {name}"
 PATCH_NEEDS_NAME = "a patch needs a name"
 PATCH_EXISTS = "a patch named {name} exists — Update patch, or another name"
 # a group holds any node the loadable patch saves; the save is where what a
-# patch cannot carry (the camera, a lane envelope) is refused
+# patch cannot carry (a lane envelope) is refused
 SAVE_REFUSED = "{name} not saved as a patch: {why}"
 FIXTURE_KINDS = patches.FIXTURE_KINDS   # always there: the meta controller's own nodes
-# …and the look's one camera (the loadable patch's, not the meta controller's),
-# always there too: what a patch's wire may name though no section does; and
-# All outputs, whose kind is its own, so an outlet lands on it with nothing
-# yet wired in
-ALWAYS_KINDS = (*FIXTURE_KINDS, "camera", rgraph.ALL_OUTPUTS)
+# …and All outputs, whose kind is its own, so an outlet lands on it with
+# nothing yet wired in: what a patch's wire may name though no section does
+ALWAYS_KINDS = (*FIXTURE_KINDS, rgraph.ALL_OUTPUTS)
 
 
 def group_pin(gid: str, direction: str, key: str) -> str:
@@ -4059,8 +4045,6 @@ META_ROW = "{what} is the meta controller's (bindings.json): edit it on ROUTING"
 SHIFT_NODE = ("{addr} on the SHIFT node is the meta controller's (bindings.json): "
               "map it on ROUTING")
 NOT_REMOVABLE = "{label}: the meta controller's, not the patch's (nothing to delete)"
-# the camera is the loadable patch's, and every look has exactly one
-CAMERA_KEPT = "{label}: the look's one camera, always there (nothing to delete)"
 NO_SUCH_MOD = "no modifier {kind}"
 # the banks' nodes and the sequencer's bindings
 LANE_ENV_KEPT = "{label} is a sequencer lane's envelope: it stays (an extra one can go)"
@@ -5627,8 +5611,7 @@ def onto_words(view: View, c: VCable) -> str:
 # The section is a wired frame in the owner's ids, and the page
 # edits it as it stands — every node and wire of it deletes. What stays
 # refused: a type error, a loop, the meta controller's own —
-# a window (delete takes its wires: `OUTPUT_UNWIRED`) — and the look's
-# one camera (`CAMERA_KEPT`).
+# a window (delete takes its wires: `OUTPUT_UNWIRED`).
 
 
 KNOB_DEPTH_STEPS = (1.0, 0.5, 0.25, 0.125)     # shares of a knob's range
@@ -5698,8 +5681,7 @@ def spec_name(pin: str, render_graph=None) -> tuple[str | None, str | None]:
     `render:<node>`), or a name as the loadable patch's graph says it → (that
     name — `hands.2`, `acid.2`, `output.2.hands`, `scene.geometry` —,
     None), or (None, why it is no name a wire may use). The canvas's
-    names are the section's, so a pin is its name; the camera (the look's
-    one) is no name a section says.
+    names are the section's, so a pin is its name.
     `render_graph` is unused: kept for the callers' signature."""
     head, _, rest = pin.partition(":")
     if head not in ("rout", "rin", "render") or not rest:
@@ -5709,8 +5691,6 @@ def spec_name(pin: str, render_graph=None) -> tuple[str | None, str | None]:
     if head == "rout" and _bus_source(name):
         return name, None                    # All outputs' bus pin
     kind = kind_of(name)
-    if kind == CAMERA:
-        return None, CAMERA_KEPT.format(label=label_of(name))
     if kind is None:
         return None, f"no node {name!r}"
     if head == "rin":

@@ -12,7 +12,7 @@ PARAMS = [("view.bright", "view"), ("view.speed", "view"), ("view.pattern", "vie
           ("fx.kaleido.segments", "fx"), ("fx.plasma.level", "fx"), ("fx.dream.mix", "fx"),
           ("band.0.post", "band"), ("lfo.1.depth", "lfo"), ("tempo.bpm", "tempo")]
 VALUES = {"view.bright": 2.0, "view.speed": 0.5, "view.pattern": 0, "view.pattern_mix": 1.0,
-          "camera.zoom": 1.0, "view.faces": True, "fx.on": True, "fx.kaleido.on": True,
+          "camera.zoom": 1.0, "view.faces": True, "fx.kaleido.on": True,
           "fx.kaleido.mix": 1.0, "fx.kaleido.segments": 6, "fx.plasma.on": False,
           "fx.plasma.level": 0.2, "fx.dream.on": False, "fx.dream.mix": 0.5,
           "band.0.post": 3.0,
@@ -93,7 +93,7 @@ def test_a_picked_control_is_refused_on_a_meta_param_and_nothing_is_left_armed(t
 
 
 def test_cannot_show_names_why_a_patch_cannot_show_a_param():
-    v = {"view.faces": False, "view.points": True, "view.lines": False, "fx.on": True,
+    v = {"view.faces": False, "view.points": True, "view.lines": False,
          "fx.kaleido.on": False, "fx.plasma.on": True, "dream.on": False,
          "view.rotate": False, "view.media": 0}
     assert cannot_show("view.pattern", v) == "faces off"
@@ -119,9 +119,7 @@ def test_cannot_show_names_why_a_patch_cannot_show_a_param():
     assert cannot_show("fx.kaleido.mix", v) == "kaleido off"
     assert cannot_show("fx.kaleido.on", v) is None          # the switch itself shows
     assert cannot_show("fx.plasma.level", v) is None
-    assert cannot_show("fx.plasma.level", {**v, "fx.on": False}) == "effects off"
-    assert cannot_show("fx.mix", {**v, "fx.on": False}) == "effects off"
-    assert cannot_show("fx.on", {**v, "fx.on": False}) is None
+    assert cannot_show("fx.plasma.level", {**v, "fx.plasma.on": False}) == "plasma off"
     # (`dream.on` is the dream's; every `dream.*` is the dream node's)
     assert cannot_show("dream.mix", v) == "dream off"
     assert cannot_show("dream.k", v) == "dream off"

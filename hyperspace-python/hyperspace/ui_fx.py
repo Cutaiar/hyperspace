@@ -1,47 +1,32 @@
-"""The fx browser — the effect nodes in the loaded graph.
+"""An effect's strip: the selection view of an effect node on GRAPH.
 
-This browser is GRAPH's side pane's fx section (`ui_pane.SECTIONS`), and
-`ui.page` on FX focuses that section. "The page" below is that section's
-body.
-
-A file explorer over the graph: the page lists every
-effect instance the loaded patch's graph holds — in the run, on a branch,
-unreached — grouped by where its path ends (`groups`): **Run** (in wire
-order), **→ faces**, **→ pattern media**, **→ backdrop**, **→ output N**,
-**→ <effect> aux**, then **fed by nothing** (nothing wired into its
-input, so the builder never builds it — `graph.hungry`; a generator,
-`graph.runs_unfed`, is never here) and **reaches nothing** last. An effect
-behind a switch is grouped by the switch's destination; one that ends in
-two places is listed under each. The page adds, removes, wires and reorders nothing:
-that is GRAPH's.
-
-The head is `fx.on` and `fx.mix`, every effect's bypass and fade; the
-**→ faces** group's header carries the two chips of `fx.face_map` (how a
-picture wired into the faces sits on them). Each row is the effect's name
-(a chip: a click picks it), an `on` check, a small `mix`, and its state in
-a word — running, off, why it idles (`why_idle`) or its compile error. The
-picked effect is one panel state shared with GRAPH's side pane
-(`Panel.fx_selected`): picking a node on either page picks it on both.
-Its **strip** is drawn under the list — the effect's own four (on, mix,
+`strip` draws one effect instance's controls — its own four (on, mix,
 speed, blend) and a row per annotated uniform, with the file's parse or
-compile error under its title — and **Show on GRAPH** selects and centres
-its node there (`ui_graph.select_effect`). The strip is the GRAPH page's
-side pane for a selected effect node too.
+compile error under its title. `ui_graph`'s side pane draws it for a
+selected effect node; there is no page listing every effect, and no
+bypass or mix over all of them: each effect runs at its own settings.
+
+Where an effect's paths end (`groups`) names its title's note: **Run**
+(in wire order), **→ faces**, **→ pattern media**, **→ backdrop**, **→
+output N**, **→ <effect> aux**, then **fed by nothing** (nothing wired
+into its input, so the builder never builds it — `graph.hungry`; a
+generator, `graph.runs_unfed`, is never there) and **reaches nothing**.
+An effect behind a switch ends where the switch's destination does; one
+that ends in two places is in each group.
 
 An effect that is not running for a cause its strip does not show says why
 (`why_idle`, `IDLE`): an amber notice over its rows — on the faces with
-Faces off, every effect bypassed, FX mix at 0 — with a chip that mends the
-ones a click can ("faces on", "effects on"). The other causes have no
-notice, being on the strip already: its own switch and mix are its first
-row, and its title says where it ends ("reaches nothing", "fed by
+Faces off — with a chip that mends it ("faces on"). The other causes have
+no notice, being on the strip already: its own switch and mix are its
+first row, and its title says where it ends ("reaches nothing", "fed by
 nothing"). The rows stay live, and are dimmed while a switch holds the
-effect dark (it is off, Faces is off, every effect is bypassed). An effect
-that is only unwired or mixed to 0 keeps its rows at full strength: that is
-how it is set up before it is wired or faded in.
+effect dark (it is off, or Faces is off). An effect that is only unwired
+or mixed to 0 keeps its rows at full strength: that is how it is set up
+before it is wired or faded in.
 
 A function over the Panel, like ui_lfo: no state of its own, and a
 save of this file lands live (hotreload.MODULES). The effects are whatever
-the loaded graph holds of the files in shaders/fx/, so the page draws from
+the loaded graph holds of the files in shaders/fx/, so the strip draws from
 the graph and the live FxState rather than a fixed id list.
 """
 
@@ -50,7 +35,7 @@ from __future__ import annotations
 from imgui_bundle import imgui
 
 from . import ui, ui_fields, ui_kit, ui_palette
-from .fx import FACE_MAPS, FX_DIR, PER_FACE, pad_of
+from .fx import pad_of
 from .graph import (
     _PICTURE_PORTS,
     FED_BY_NOTHING,
@@ -72,10 +57,6 @@ UNFED = FED_BY_NOTHING      # nothing wired into its input, so never built (`gra
 # a picture port's sink → the group it ends in (an output, an aux: by name)
 _ENDS = {"shape.faces": FACES, "pattern.media": PATTERN, "backdrop.image": BACKDROP,
          "fx.image": RUN, "output.all.image": RUN}     # (a wired frame's run's end)
-EMPTY = "no effects in the graph — add one on graph (right-click the canvas)"
-SHOW = "Show on graph"
-NAME_W = 0.42       # of the page's width: a row's name chip
-MIX_W = 0.30        # …and its mix
 IDLE_ALPHA = 0.45   # how much of an idle strip's rows shows through the veil
 # the idle notice's plate: its padding, and how much of the amber its ground and edge take
 NOTICE_PAD = imgui.ImVec2(10.0, 7.0)
@@ -83,31 +64,26 @@ NOTICE_FILL = 0.10
 NOTICE_EDGE = 0.38
 CAUTION_ICON = "triangle_alert"     # Lucide's name (hyperspace/dkit/icons.py)
 # idle by its wires or a mix at 0 alone: no veil
-UNVEILED = frozenset({UNREACHED, UNFED, "fx mix 0", "mix 0"})
+UNVEILED = frozenset({UNREACHED, UNFED, "mix 0"})
 # why_idle's reasons whose cause is not on the strip → the notice's line,
 # then the chip beside it, the param the chip sets and the chip's hover
 # (None: a fader mends it, not a click)
 IDLE = {
     "faces off": ("it ends on the faces, and Faces is off", "faces on", "view.faces",
                   "Switch the faces on (the Faces check in the view and faces sections)."),
-    "bypassed": ("every effect is bypassed", "effects on", "fx.on",
-                 "Switch the effects on (the Effects check at the top)."),
-    "fx mix 0": ("FX mix is at 0", None, None, None),     # its fader is at the top of the page
 }
-# one line at the page's width
-RESET_NOTE = "a patch load resets these: save a patch to keep them"
 
 
 def groups(spec) -> list[tuple[str, list[str]]]:
     """The effect instances of graph `spec` (a `graph.GraphSpec`; None for
-    none) grouped by where their path ends, in the page's order: `Run` (the
+    none) grouped by where their path ends, in this order: `Run` (the
     run's wire order, `graph.run_of`), `→ faces`, `→ pattern media`, `→
     backdrop`, `→ output <n>` by n, `→ <effect> aux` by effect, any other
     end (`→ history`), `fed by nothing` (`graph.hungry`: wired onward with
     nothing into its input, so never built, wherever its path leads — said
     so rather than as if it ran) and `reaches nothing` last. A path is followed
     through effects' `image` inputs and through switches (to their
-    destination, whatever their pick: the page shows what is wired);
+    destination, whatever their pick: what is wired counts);
     an effect ending in two places is in each group; within a group the
     effects are in path order, the head first. Empty groups are left out.
     Pure: it reads the spec alone (placements as the wires they are).
@@ -208,131 +184,6 @@ def _spec(panel):
         return None
 
 
-def page(panel, dt: float) -> None:
-    chain = getattr(panel.renderer, "fx", None)
-    fx = _state(panel)
-    panel._section("effects", "fx", note=f"shaders/{FX_DIR.name}/*.glsl · live")
-    panel._check("fx.on")
-    imgui.same_line()
-    panel._slider("fx.mix")
-    # a loadable patch load replaces every effect value, so what is tried
-    # here is gone on the next F-key unless it is saved
-    _faint(RESET_NOTE)
-    if fx is None:
-        imgui.text_disabled("no renderer")
-        return
-    found = groups(_spec(panel))
-    if not found:
-        imgui.text_disabled(EMPTY)
-    sel = getattr(panel, "fx_selected", None)
-    for title, names in found:
-        _group(panel, chain, fx, title, names, sel)
-    sel = getattr(panel, "fx_selected", None)
-    if sel is None:
-        return
-    imgui.dummy(imgui.ImVec2(0, 2))
-    # the button first, at the strip's head: a long strip never pushes it
-    # off the page
-    if sel in fx.specs:
-        if ui.chip(f"{SHOW}##fx.show"):
-            from . import ui_graph  # (late: ui_graph imports this page for its strip)
-            ui_graph.select_effect(panel, sel)
-        if imgui.is_item_hovered():
-            ui.tooltip("select this effect's node on the canvas and bring it "
-                              "on screen")
-    strip(panel, sel)
-
-
-def _group(panel, chain, fx, title: str, names: list[str], sel: str | None) -> None:
-    """One group: its header (the faces' with `fx.face_map`'s chips), then
-    a row per effect. Its widgets under an id of the group's, so an effect
-    listed in two groups is two rows with ids of their own."""
-    imgui.push_id(title)
-    try:
-        if title == FACES:
-            _faces_header(panel)
-        else:
-            ui._micro(title, ui.DIM)
-        for name in names:
-            _effect_row(panel, chain, fx, title, name, name == sel)
-    finally:
-        imgui.pop_id()
-
-
-def _effect_row(panel, chain, fx, title: str, name: str, open_: bool) -> None:
-    """One effect's row: its name (a chip: a click picks it, never switches
-    it), its `on`, a small `mix` and its state in a word. An instance whose
-    file is gone has its name and the word alone."""
-    avail = imgui.get_content_region_avail().x
-    spec = fx.specs.get(name)
-    label = spec.label if spec is not None else name
-    if ui.lit_chip(f"{ui.fit_text(label, avail * NAME_W - 2 * ui.CHIP_PAD.x)}"
-                   f"##row.{title}.{name}", open_, ui.TEXT if open_ else None,
-                   imgui.ImVec2(avail * NAME_W, 0)):
-        panel.fx_selected = name
-    if imgui.is_item_hovered():
-        ui.tooltip(f"{name} — click to play its params below")
-    if spec is None:
-        imgui.same_line()
-        imgui.text_colored(ui.WARN, f"no {fx.file_of(name)} effect in this build")
-        return
-    p = panel.reg.get(f"fx.{name}.on")
-    if p is not None:
-        imgui.same_line()
-        real = panel._real(p)
-        changed, on = ui.checkbox(f"##on.{title}.{name}", bool(real.base))
-        panel._tip(p)
-        panel._ctx(p, key=".row")
-        panel._learn_frame(p)
-        panel._mod_dot(real)
-        if changed:
-            real.set(on)
-    if f"fx.{name}.mix" in panel.reg:
-        imgui.same_line()
-        panel._slider(f"fx.{name}.mix", avail * MIX_W)
-    imgui.same_line()
-    word = state_word(chain, fx, name, title, bool(getattr(panel.view, "faces", True)))
-    imgui.text_colored(ui.FAINT if word == "running" else ui.WARN,
-                       ui.fit_text(word, imgui.get_content_region_avail().x))
-
-
-def state_word(chain, fx, name: str, where: str = RUN, faces_on: bool = True) -> str:
-    """A row's state in a word: `error: <first line>` for a file that does
-    not compile, else why it idles (`why_idle`, with `where` its group —
-    `reaches nothing`, the faces with Faces off), else `running`."""
-    err = _error(chain, fx, name)
-    if err:
-        return f"error: {err.splitlines()[0]}"
-    why = why_idle(fx, name, faces_on or where != FACES, reached=where != UNREACHED,
-                   fed=where != UNFED)
-    return why if why is not None else "running"
-
-
-def _faces_header(panel) -> None:
-    """The `→ faces` group's header, one chip tall: its title and, at the
-    right end, the two chips of `fx.face_map`, the lit one how the faces
-    show a picture wired into them. A chip click is Param.set; its
-    right-click is the param's menu, so it can be learned."""
-    p = panel.reg.get("fx.face_map")
-    _chip_baseline()
-    ui._micro(FACES, ui.DIM)
-    if p is None:
-        return
-    fx = _state(panel)
-    now = getattr(fx, "face_map", PER_FACE)     # what the faces show: the effective value
-    avail = imgui.get_content_region_avail().x
-    x = imgui.get_cursor_pos_x() + avail - ui.chip_w(*FACE_MAPS)
-    for i, label in enumerate(FACE_MAPS):
-        imgui.same_line(x) if i == 0 else imgui.same_line()
-        if ui.lit_chip(f"{label}##map.{p.id}.{i}", i == now):
-            p.set(i)                            # a scene-setter's write to the base
-        panel._tip(p, lambda: f"{p.tip}\n{panel._mod_line(p)}" if p.modulated else p.tip)
-        panel._ctx(p, key=f".map{i}")           # a key each: one popup id per item
-        panel._learn_frame(p)
-        if i == now:
-            panel._mod_dot(p)
-
-
 def _where(panel, name: str) -> list[str]:
     """The groups effect `name` is listed in on the loaded graph."""
     return [title for title, names in groups(_spec(panel)) if name in names]
@@ -341,8 +192,7 @@ def _where(panel, name: str) -> list[str]:
 def strip(panel, sel: str) -> None:
     """One effect's strip — its title (its file and where its paths end in
     the hover), its tip, why it is idle, on and mix, speed and blend, then
-    its own params: the FX page's open strip, and the GRAPH page's side
-    column for a selected effect node."""
+    its own params: GRAPH's side pane for a selected effect node."""
     r = panel.reg
     chain = getattr(panel.renderer, "fx", None)
     fx = _state(panel)
@@ -558,18 +408,11 @@ def strip_rows(name: str, keys: list[str], mode: int = 0) -> list[tuple[str, lis
 
 def _strip_header(panel, fx, name: str, place: str | None = None) -> None:
     """The open strip's title; its note the file name and where the
-    effect's paths end (`place`, the page's groups). Where an effect runs is
+    effect's paths end (`place`, `groups`). Where an effect runs is
     its wires, edited on GRAPH."""
     spec = fx.specs[name]
     note = f"{spec.name}.glsl" + (f" · {place}" if place else "")
     panel._section(spec.label.lower(), note=note)
-
-
-def _faint(text: str) -> None:
-    """A wrapped line in the quietest text colour."""
-    imgui.push_style_color(imgui.Col_.text, ui.FAINT)
-    imgui.text_wrapped(text)
-    imgui.pop_style_color()
 
 
 def _chip_baseline() -> None:
@@ -583,8 +426,7 @@ def _chip_baseline() -> None:
 def why_idle(fx, name: str, faces_on: bool = True, reached: bool = True,
              fed: bool = True) -> str | None:
     """Why `name` is not running, first reason only; None while it runs.
-    "off" | "fed by nothing" | "reaches nothing" | "faces off" | "bypassed" | "fx mix 0" |
-    "mix 0" (`fed` False: nothing is wired into its input).
+    "off" | "fed by nothing" | "reaches nothing" | "faces off" | "mix 0" (`fed` False: nothing is wired into its input).
 
     With the two flags left True it is None exactly when `FxState.live`
     says the effect draws. Where it is wired is the caller's to
@@ -600,10 +442,6 @@ def why_idle(fx, name: str, faces_on: bool = True, reached: bool = True,
         return UNREACHED
     if not faces_on:
         return "faces off"
-    if not fx.on:
-        return "bypassed"
-    if fx.mix <= 0.0:
-        return "fx mix 0"
     if v["mix"] <= 0.0:
         return "mix 0"
     return None
@@ -612,8 +450,8 @@ def why_idle(fx, name: str, faces_on: bool = True, reached: bool = True,
 def _idle_line(panel, name: str, reason: str) -> None:
     """The open strip's notice saying why its effect is not running, for a
     reason in `IDLE`: an amber plate the pane's width, Lucide's caution
-    triangle, the reason (wrapped where the pane is narrow) and, for the
-    two a click mends, the chip that mends it at the right end. The chip writes a base through
+    triangle, the reason (wrapped where the pane is narrow) and, for one a
+    click mends, the chip that mends it at the right end. The chip writes a base through
     Param.set, as the checks do."""
     text, chip, pid, tip = IDLE[reason]
     start = imgui.get_cursor_screen_pos()

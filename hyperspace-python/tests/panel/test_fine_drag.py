@@ -17,7 +17,6 @@ from hyperspace.app import CONTROL_SIZE
 from hyperspace.motion import Motion
 from panel._1 import (
     DX,
-    camera,
     drag,
     fine_and_plain,
     plain_and_fine,
@@ -25,21 +24,22 @@ from panel._1 import (
     shift,
     strip,
     view_page,
+    view_pane,
 )
 
 
 @contextmanager
 def _open(kind, tmp_path, monkeypatch):
-    """The rig a case runs on: the VIEW page, a route's rows, the CAMERA section, an effect's
-    strip, or the bare `tmp_path`."""
+    """The rig a case runs on: the VIEW page, a route's rows, the VIEW section in the pane, an
+    effect's strip, or the bare `tmp_path`."""
     if kind == "view":
         with view_page(tmp_path, monkeypatch) as rig:
             yield rig
     elif kind == "route":
         with route_page(tmp_path, monkeypatch) as rig:
             yield rig
-    elif kind == "camera":
-        with camera(tmp_path, monkeypatch) as rig:
+    elif kind == "pane":
+        with view_pane(tmp_path, monkeypatch) as rig:
             yield rig
     elif kind.startswith("strip:"):
         with strip(tmp_path, monkeypatch, kind.split(":")[1]) as rig:
@@ -75,22 +75,22 @@ def _tapered_fader(rig, monkeypatch):
     assert 0 < fine < plain
 
 
-def _camera_slider(rig, monkeypatch):
-    """The panel's own fine mode, measured over the kit thumb's throw: the same 100 px moves the
+def _kit_slider(rig, monkeypatch):
+    """The panel's own fine mode, measured over the kit thumb's throw: the same 60 px moves the
     value a tenth as far."""
     r, d = rig
-    p = r.reg["camera.pan.x"]
+    p = r.reg["view.points_alpha"]
 
     def drag_by(held: bool) -> float:
-        p.set_value(0.0)
+        p.set_value(0.5)                # the thumb at the middle, where the press lands
         d.run(d.wait(2))
-        x, y = d.centre("camera.pan.x")
+        x, y = d.centre("view.points_alpha")
         io = imgui.get_io()
         d.run(d.move((x, y)), d.press(True))
         start = p.base
         if held:
             io.add_key_event(imgui.Key.mod_shift, True)
-        d.run(d.move((x + 100, y), 8), d.press(False))
+        d.run(d.move((x + 60, y), 8), d.press(False))
         if held:
             io.add_key_event(imgui.Key.mod_shift, False)
         d.run(d.park())
@@ -160,7 +160,7 @@ def _graph_backdrop(rig, monkeypatch):
 TENTH = {
     "float_slider": ("view", _float_slider),
     "tapered_fader": ("view", _tapered_fader),
-    "camera_slider": ("camera", _camera_slider),
+    "kit_slider": ("pane", _kit_slider),
     "macro_subscriber": ("bare", _macro_subscriber),
     "route_depth_and_rest": ("route", _route_depth_and_rest),
     "log_feel": ("route", _log_feel),
