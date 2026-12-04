@@ -7,7 +7,7 @@ import time
 
 import pytest
 from PIL import Image
-from support.media_channels import FakeOpener, Here
+from support.media_channels import EIGHT, FakeOpener, Here
 
 from hyperspace.media import folder as mf
 from hyperspace.media.channels import MediaState
@@ -286,12 +286,12 @@ def test_a_save_stores_the_shared_twin_and_leaves_other_ids_as_picked(mk):
     assert f.prefer_shared("shared:both.png") == "shared:both.png"
     assert f.prefer_shared("camera:0") == "camera:0"
 
-    m = MediaState(Twinned("local:t.png", shared=("t.png",)), opener=FakeOpener())
+    m = MediaState(Twinned("local:t.png", shared=("t.png",)), opener=FakeOpener(), letters=EIGHT)
     m.assign("a", 0, "local:t.png")
     assert m.channels["a"].bin[0] == "shared:t.png"          # what a save writes
     assert m.to_json()["channels"]["a"][0] == "shared:t.png"
 
-    m = MediaState(Twinned("local:mine.png", shared=()), opener=FakeOpener())
+    m = MediaState(Twinned("local:mine.png", shared=()), opener=FakeOpener(), letters=EIGHT)
     m.assign("a", 0, "local:mine.png")
     m.assign("a", 1, "camera:0")
     m.assign("a", 2, None)
@@ -306,7 +306,7 @@ def test_a_patch_naming_a_local_file_opens_from_the_shared_folder_and_the_banner
     f = mk()
     png(f.shared / "t.png")
     f.scan()
-    m = MediaState(f)
+    m = MediaState(f, letters=EIGHT)
     assert m.from_json({"channels": {"a": ["local:t.png"]}}) == []   # no note: the id parses
     assert m.channels["a"].bin[0] == "local:t.png"                   # stored as the patch had it
 

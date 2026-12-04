@@ -104,14 +104,15 @@ def build_rig(tmp_path, renderer=None):
     router.table.set_routes(routing.legacy6_routes())   # a house preset's performer rows
     loaded_patch = LoadedPatch(lib, reg, router)  # the bank and the preset strip, as app.py builds them
     # nothing landed is the empty frame (every output black); the
-    # app always lands its startup loadable patch — here today's frame, as one would
+    # app always lands its startup loadable patch — here today's frame and
+    # the one channel a startup patch has, as one would
     from hyperspace import graph as G
     from tools.migration import graphmigrate as M
-    today = G.read_graph(M.wired_of(G.Wiring()))
+    today = G.with_channels(G.read_graph(M.wired_of(G.Wiring())), "a")
     loaded_patch.graph.land(today, today.to_json())
     panel.router = router
     r = SimpleNamespace(panel=panel, lib=lib, reg=reg, view=view, chain=chain, router=router,
-                        slots=slots)
+                        slots=slots, loaded_patch=loaded_patch)
     try:
         yield r
     finally:

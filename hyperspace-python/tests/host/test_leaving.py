@@ -198,6 +198,7 @@ def test_the_media_exit_joins_everything_within_two_seconds(tmp_path):
     op = FakeOpener(thread=True)
     media.state.opener = op
     media.state.resolver.path = lambda sid: Path("/x")
+    media.state.hold("abcd")
     for c in "abcd":
         media.state.assign(c, 0, f"local:{c}.png")
     media.poll(1 / 60, 0.0)

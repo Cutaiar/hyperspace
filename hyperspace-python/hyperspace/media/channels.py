@@ -364,7 +364,7 @@ class Channels:
     sound = _through("sound")
 
     def __init__(self, resolver=None, opener=adapters.open_source, *,
-                 sources: MediaSources | None = None, letters: str = FIRST):
+                 sources: MediaSources | None = None, letters: str = ""):
         self.__dict__["_media_sources"] = (sources if sources is not None
                                            else MediaSources(resolver, opener))
         self.channels: dict[str, Channel] = {c: Channel(c) for c in sorted(set(letters))}

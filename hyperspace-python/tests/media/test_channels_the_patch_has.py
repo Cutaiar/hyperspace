@@ -21,8 +21,8 @@ def _channel(c: str) -> dict:
 
 def test_hold_makes_and_drops_channels_and_a_dropped_source_goes_to_the_closer():
     m = Channels(Here("shared:x.png"), opener=FakeOpener())
-    assert list(m.channels) == ["a"]
-    assert m.hold("cab") == ("b", "c")
+    assert list(m.channels) == []
+    assert m.hold("cab") == ("a", "b", "c")
     assert list(m.channels) == ["a", "b", "c"]
     m.assign("b", 0, "shared:x.png")
     m.poll(1 / 60, 1.0)

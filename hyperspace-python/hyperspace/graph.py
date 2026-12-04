@@ -241,6 +241,8 @@ DRAWS = ("solid", "lines")
 # holds the two equal. Which of them a patch has is its graph's
 # (`GraphSpec.channel_letters`)
 MEDIA_CHANNELS = "abcdefghijklmnopqrstuvwxyz"
+# the channels an old file's `media.<c>` names (`NEW_IDS`): its eight
+OLD_CHANNELS = "abcdefgh"
 # the render nodes are named in the new ids — the SYSTEM lines and
 # `Graph.timed` say these: the scene's faces' cover, and the scene laid over
 # `backdrop.image` (once `grounded`); a hands node is `hands` / `hands.<n>`
@@ -717,7 +719,7 @@ _GHOST = re.compile(rf"ghost(?:\.{_INSTANCE})?")
 # `wire_node_kind` keeps the old table, which has no such output)
 _OUTPUT = re.compile(r"output\.(?:[1-9][0-9]*|all)")
 _COMPOSITE = re.compile(rf"composite(?:\.{_INSTANCE})?")
-_MEDIA = re.compile(rf"media\.[{MEDIA_CHANNELS}]")     # a channel, a wire's end
+_MEDIA = re.compile(rf"media\.[{OLD_CHANNELS}]")     # a channel, a wire's end
 _SWITCH = re.compile(rf"switch(?:\.{_INSTANCE})?")       # `switch`, `switch.2` …
 # `delay`, `delay.2` …; `resize`, `resize.2` …; `echo.1` … (the
 # index's range is the entry's to say: `echo.40` is an echo none declares)
@@ -1695,7 +1697,7 @@ def _id_pattern(template: str) -> re.Pattern:
     1, a hands node's from 2), `<c>` a channel."""
     n = r"[1-9][0-9]*" if template.startswith("output.") else _INSTANCE
     out = re.escape(template).replace(re.escape("<n>"), f"(?P<n>{n})")
-    return re.compile(out.replace(re.escape("<c>"), f"(?P<c>[{MEDIA_CHANNELS}])"))
+    return re.compile(out.replace(re.escape("<c>"), f"(?P<c>[{OLD_CHANNELS}])"))
 
 
 _NEW_MAP = [(_id_pattern(src), dst) for src, dst in NEW_IDS.items()]

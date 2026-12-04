@@ -1707,11 +1707,13 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     rnodes = list(render_graph.order) if render_graph is not None else []
     frame = frame_of(spec, render_graph)
     built = _built(rnodes)
-    # the canvas's names: the patch's channels (entered or wired), the
-    # section's names (its clouds among them), All outputs and every window
-    # the renderer drew (and any a wire names)
-    names: list[str] = [rgraph.channel_name(c)
-                        for c in (spec.channel_letters() if spec is not None else ())]
+    # the canvas's names: the patch's channels (its section's, else the
+    # deck's held ones), the section's names (its clouds among them), All
+    # outputs and every window the renderer drew (and any a wire names)
+    media = getattr(reg, "media", None)
+    letters = (spec.channel_letters() if spec is not None
+               else tuple(getattr(media, "channels", None) or ()))
+    names: list[str] = [rgraph.channel_name(c) for c in letters]
     names += frame_names(frame)
     outs = {r.name for r in rnodes if isinstance(r, rgraph.Output)}
     outs |= {n for n in names if kind_of(n) == "output"}
@@ -2435,7 +2437,7 @@ def laid_areas(view: View) -> dict[str, str]:
 # which kinds may sit idle (`is_idle`): a node of any other kind is always
 # drawn — the analyzer, a modifier just picked (it is dropped onto a cable
 # next), a render node, a connected device, a placeholder (it has rows)
-IDLE_KINDS = ("macro", "lfo", "env", SEQ, "group", "device", "channel")
+IDLE_KINDS = ("macro", "lfo", "env", SEQ, "group", "device")
 # The backdrop is a node of the section, drawn when wired or declared, and
 # its group node idles like any group (none is always drawn).
 ALWAYS_DRAWN: tuple[str, ...] = ()
