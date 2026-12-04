@@ -44,7 +44,7 @@ def rig():
 
 
 def test_an_analyzer_devices_knob_is_a_step_on_its_own_stack_not_the_meta_one(rig):
-    eng, reg, meta, devs, kick, clock = rig
+    _eng, reg, meta, devs, kick, clock = rig
     mine = undo.device_stack("kick")
     assert mine is devs.stacks["kick"]
     reg["band.kick.2.atk"].set(0.37)
@@ -57,8 +57,9 @@ def test_an_analyzer_devices_knob_is_a_step_on_its_own_stack_not_the_meta_one(ri
 
 
 def test_a_band_added_or_removed_is_a_step_that_puts_the_layout_back(rig):
-    from hyperspace import ui_analyzers
     from types import SimpleNamespace
+
+    from hyperspace import ui_analyzers
     eng, reg, meta, devs, kick, clock = rig
     panel = SimpleNamespace(reg=reg, audio=eng)
     reg["band.kick.4.atk"].set(0.41)
@@ -78,7 +79,7 @@ def test_a_band_added_or_removed_is_a_step_that_puts_the_layout_back(rig):
 
 
 def test_cmd_z_over_a_devices_controls_reaches_its_stack(rig):
-    eng, reg, meta, devs, kick, clock = rig
+    _eng, _reg, meta, devs, _kick, _clock = rig
     undo.install_meta(meta)
     try:
         undo.where(lambda: undo.DEVICE + "kick")
@@ -92,7 +93,7 @@ def test_cmd_z_over_a_devices_controls_reaches_its_stack(rig):
 
 
 def test_a_device_stack_comes_and_goes_with_its_analyzer(rig):
-    eng, reg, meta, devs, kick, clock = rig
+    eng, _reg, meta, devs, _kick, clock = rig
     eng.add_analyzer("vox", "scarlett", [2])
     clock.settle(meta, devs)
     assert set(devs.stacks) == {"kick", "vox"} and undo.device_stack("vox") is not None
