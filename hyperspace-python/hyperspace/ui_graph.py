@@ -3346,7 +3346,7 @@ def _node_sketch(st: dict, n: graphview.VNode, sk: Sketch, drawn: set[str], seen
                 imgui.ImVec2(at.x + room, at.y), ui.u32(col), ui.fit_text(n.label, fits))
         if sk.thumb is not None:
             imgui.set_cursor_screen_pos(imgui.ImVec2(x + sk.thumb[0], y + sk.thumb[1]))
-            _thumb(st, n)
+            _thumb(st, n, last=collapsed(st, n.id))
     ed.end_node()
     _head_band(st, n.id, sk.head, head_tint(st, n))
 
@@ -3627,7 +3627,7 @@ def _node(st: dict, n: graphview.VNode, drawn: set[str]) -> None:
     has_out = any(p.direction == graphview.OUT for p in n.ports)
     deep = _node_head(st, n, live, shut, has_in, has_out, drawn)
     if n.thumb is not None:                     # collapsed or not
-        _thumb(st, n)
+        _thumb(st, n, last=shut)
     if shut:                                    # its title and at most five lines
         # (a picture node's lines are its hover's)
         for line in (graphview.summary(n) if n.thumb is None else ()):
@@ -4764,12 +4764,13 @@ def _body_of(st: dict, n: graphview.VNode):
     return th.get(name), k
 
 
-def _thumb(st: dict, n: graphview.VNode) -> None:
+def _thumb(st: dict, n: graphview.VNode, last: bool = False) -> None:
     """Node `n`'s picture as its body: a black box from the title band's
     foot down `graphview.THUMB_H` of the node's content, and from one side
     of the node to the other inside its border — no padding over it or
     beside it — the thumbnail fitted whole in it (`backdrop_rect`) at its
-    shade; GL's rows, so drawn upside down in v as the backdrop is."""
+    shade. Where the picture is the `last` thing in its node (a collapsed
+    one) the box runs on to the node's foot, rounded like it; GL's rows, so drawn upside down in v as the backdrop is."""
     p0 = imgui.get_cursor_screen_pos()
     if st.get("rec") is not None:               # `_node_shown`
         st["rec"].thumb = (p0.x, p0.y)
@@ -4781,14 +4782,22 @@ def _thumb(st: dict, n: graphview.VNode) -> None:
     pad, edge = style.node_padding, style.node_border_width     # (left, top, right, bottom)
     # the title row leaves one item gap over the first thing under its band
     q0 = imgui.ImVec2(p0.x - pad.x + edge, p0.y - imgui.get_style().item_spacing.y)
-    q1 = imgui.ImVec2(p0.x + NODE_W + pad.z - edge, p0.y + graphview.THUMB_H)
+    # the node closes one item gap and its bottom padding under its last row
+    foot = imgui.get_style().item_spacing.y + pad.w - edge if last else 0.0
+    q1 = imgui.ImVec2(p0.x + NODE_W + pad.z - edge, p0.y + graphview.THUMB_H + foot)
+    round_ = max(style.node_rounding - edge, 0.0) if last else 0.0
+    bottom = int(imgui.ImDrawFlags_.round_corners_bottom) if last else 0
     dl = imgui.get_window_draw_list()
-    dl.add_rect_filled(q0, q1, ui.u32(imgui.ImVec4(*THUMB_GROUND)))
+    dl.add_rect_filled(q0, q1, ui.u32(imgui.ImVec4(*THUMB_GROUND)), round_, bottom)
     tex, k = _body_of(st, n)
     if tex is not None and k > 0.0 and getattr(tex, "glo", 0) != 0:
         a, b = backdrop_rect((q0.x, q0.y), (q1.x - q0.x, q1.y - q0.y), tuple(tex.size))
-        dl.add_image(imgui.ImTextureRef(tex.glo), imgui.ImVec2(*a), imgui.ImVec2(*b),
-                     imgui.ImVec2(0, 1), imgui.ImVec2(1, 0), ui.u32(imgui.ImVec4(k, k, k, 1.0)))
+        # a picture that fills the box to its bottom corners is rounded with them
+        fills = last and a[0] <= q0.x + 0.5 and b[0] >= q1.x - 0.5 and b[1] >= q1.y - 0.5
+        dl.add_image_rounded(
+            imgui.ImTextureRef(tex.glo), imgui.ImVec2(*a), imgui.ImVec2(*b),
+            imgui.ImVec2(0, 1), imgui.ImVec2(1, 0), ui.u32(imgui.ImVec4(k, k, k, 1.0)),
+            round_ if fills else 0.0, bottom if fills else 0)
     if has_card(n) and not st.get("far"):       # (zoomed out: too small to read or click)
         _chip(st, n, p0, hovered)
     words = graphview.mask_words(n) if k < 1.0 else ""
