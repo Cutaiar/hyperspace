@@ -2944,21 +2944,21 @@ class Panel:
         for pid in ("view.lines", "view.rotate", "view.faces", "view.three_d"):
             beside(check_w(self.reg[pid].label))
             self._check(pid)
-        # the three layers' opacities, side by side, and at the
+        # the two layers' opacities, side by side, and at the
         # row's end the strokes in world space (grow with the zoom) or screen
         # space — one row, so a field's rows fit beneath
         sp = imgui.get_style().item_spacing.x
         strokes_w = check_w(self.reg["view.screen_strokes"].label)
-        third = (imgui.get_content_region_avail().x - strokes_w - 3 * sp) / 3
-        if third < SLIDER_MIN:      # a narrow pane: the three share the row, the check under
-            third = (imgui.get_content_region_avail().x - 2 * sp) / 3
-        self._slider("view.points_alpha", third)
+        half = (imgui.get_content_region_avail().x - strokes_w - 2 * sp) / 2
+        if half < SLIDER_MIN:       # a narrow pane: the two share the row, the check under
+            half = (imgui.get_content_region_avail().x - sp) / 2
+        self._slider("view.points_alpha", half)
         imgui.same_line()
-        self._slider("view.lines_alpha", third)
-        imgui.same_line()
-        self._slider("view.faces_opacity", third)
+        self._slider("view.lines_alpha", half)
         beside(strokes_w)
         self._check("view.screen_strokes")
+        if v.faces:                 # the faces' opacity only while there are faces
+            self._slider("view.faces_opacity", imgui.get_content_region_avail().x)
         # the count, and Fit beside it: whole copies only, framed to the screen
         fit_w = imgui.calc_text_size("Fit").x + imgui.get_frame_height() + 2 * imgui.get_style(
             ).item_inner_spacing.x
