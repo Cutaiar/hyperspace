@@ -2775,7 +2775,7 @@ DREAM_GONE = ("res", "mask_decay", "tint_from")                  # no part takes
 OLD_K = (0.03, 0.3)              # dream.k ran 0.03 … 0.3, linear
 NEW_K = (0.03, 1.0)              # Hold runs 0.03 … 1, log
 OLD_HUE = (-180.0, 180.0)
-# the old res (the short side: 128, 192, 256, 384) at the rig's 16 : 10 → the
+# the old res (the short side: 128, 192, 256, 384) at the environment's 16 : 10 → the
 # Resize's long side nearest it (`view.RESIZE_SIDES`: 4 is 256, 5 is 512)
 DREAM_RESIZE = {0: 4, 1: 4, 2: 5, 3: 5}
 # the old mask (the dream × its mask, premultiplied) is the Resize's key, `DREAM_KEY`

@@ -26,7 +26,7 @@ and loads a loadable patch with ``panel.library.loaded_patch.load(name)`` if it 
 
 Off the Mac, run it under the virtual display (the cloud session's
 DISPLAY=:99, or ``xvfb-run -a``). The software rasteriser draws what the
-Mac draws, slower: the app's FPS readout here says nothing about the rig.
+Mac draws, slower: the app's FPS readout here says nothing about the environment.
 """
 
 from __future__ import annotations

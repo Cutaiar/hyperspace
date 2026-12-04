@@ -1361,7 +1361,7 @@ class Layout:
     ``hand:left.pinch.index`` (`addresses`); `index` maps each name to
     its lane and is what the adapter publishes as ``router.names["hand"]``,
     so a row keeps its axis whatever order or subset `dofs` lists, and a
-    name this rig lacks is dormant. ``hand:<i>`` — the lane at index i —
+    name this environment lacks is dormant. ``hand:<i>`` — the lane at index i —
     still reads, which is why every lane added after the switches (the
     dance sources, then the grab switches, then the room lanes) goes at
     the end: no older lane moves. The labels and the gate list are
@@ -1626,7 +1626,7 @@ class HandsIO:
     @property
     def on_tape(self) -> bool:
         """Is a tape playing instead of the camera? It has its own mode and
-        no rig: no levelling applies to it, and none is made or cleared. By
+        is not the environment: no levelling applies to it, and none is made or cleared. By
         what it holds, not `isinstance`: a tape from before a hot reload is
         an instance of the old class."""
         return isinstance(getattr(self.source, "tape", None), dict)
@@ -2054,7 +2054,7 @@ class HandsIO:
         """Level the room from the palm held flat for `seconds`: its axes
         become the room's, so a tilted mount reads level and its fingers
         point the way "forward" means. Not during a sweep, whose
-        palms are moving, and not from a tape, which is not this rig."""
+        palms are moving, and not from a tape, which is not this environment."""
         self._rooms()
         if self.calibrating > 0:
             return

@@ -268,7 +268,7 @@ def _old_show(**extra) -> dict:
 
 
 def test_an_old_show_hands_its_eye_to_the_old_loadables_it_lifts():
-    """What the tool hands an old loadable patch from the rig's show: the eye
+    """What the tool hands an old loadable patch from the environment's show: the eye
     in its meta controller and the camera node's GRAPH position."""
     got = shows_tool.show_of(_old_show())
     assert got.eye == _EYE and got.camera_at == _CAMERA_AT

@@ -1797,7 +1797,7 @@ def panel_wants(panel) -> list:
 
 def window_wants(panel) -> list[str]:
     """The windows the loaded patch wires or cuts
-    that this rig has not open (`graphview.wanted_windows` over the
+    that this environment has not open (`graphview.wanted_windows` over the
     loadable patches' graph and bus cuts, less the panel's outputs), one line each —
     what OUTPUT and the GRAPH head say; [] with no loadable patches (a test's panel)."""
     loaded_patch = getattr(getattr(panel, "library", None), "loaded_patch", None)
@@ -3729,7 +3729,7 @@ def _group_said(panel, e: graphview.Edit, why: str | None) -> str | None:
 
 def group_nodes(panel, ids) -> dict | None:
     """Group: canvas ids `ids` made one group, folded — what
-    group's rule leaves out said on the head ("output.all is the rig's
+    group's rule leaves out said on the head ("output.all is the meta controller's
     window; left out"). Returns the entry, or None."""
     e = group_edit(panel)
     if e is None:
@@ -5710,7 +5710,7 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
 
 
 def _node_desk(panel):
-    """The panel's deck's `node_desk.NodeDesk`; None in a rig with none."""
+    """The panel's deck's `node_desk.NodeDesk`; None in a test rig with none."""
     router = ui_routing.router_of(panel)
     return getattr(router.table, "node_desk", None) if router is not None else None
 

@@ -152,7 +152,7 @@ def test_a_tape_that_does_not_loop_goes_quiet_stale_s_after_its_end(leap, tmp_pa
 
 
 def test_a_tape_reads_in_its_own_frame_and_never_gets_the_rooms_levelling(tmp_path):
-    """A screentop tape on a desktop rig that has a levelling: the tape's
+    """A screentop tape in an environment whose desktop hands have a levelling: the tape's
     mode, no levelling, and no way to make or clear one from it."""
     cal = _levelled(tmp_path, "desktop")
     before = cal.read_text()

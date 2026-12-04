@@ -512,6 +512,9 @@ class MidiDevice(Base):
                 idle.close()        # its app watch's thread goes with it
             raise
         self.io.idle = idle
+        if not hasattr(self.io.profile, "degrees_of_freedom"):
+            from .desk_shape import Shape
+            self.io.shape = Shape(e.get("port") or self.io.port_match, c.home)
 
     def _primary(self) -> bool:
         table = self.table
@@ -1937,7 +1940,7 @@ class DeviceRegistry:
 
     def said(self, role: str, before: str | None, after: str) -> None:
         """The status-change hook: a no-op until the app sets
-        an instance's own (`rig.said = …`, app.py)."""
+        an instance's own (`device_reg.said = …`, app.py)."""
 
     def renamed(self, old: str, new: str) -> None:
         """A controller adopted here is `new`: the file gave `old` to the other Mac's. A
@@ -2103,7 +2106,7 @@ class DeviceRegistry:
         return out
 
     def wants(self) -> tuple[str, ...]:
-        """What a Learn can be armed for on this rig (`Learn.wants`), in
+        """What a Learn can be armed for in this environment (`Learn.wants`), in
         list order, off devices' included (the learn completes once the
         device is on): each device's `wants` — ``desk`` for every MIDI
         role, ``pad``, ``hand:left`` / ``hand:right``, a new device's role."""
@@ -2674,8 +2677,8 @@ class Want:
     """One device role the loaded patch's rows name: `state`
     is the registry's view this frame — ``connected`` (listed, live),
     ``lost`` (listed, the hardware away, or in error), ``off`` (listed,
-    ``enabled = false``) or ``missing`` (no entry for the role: "not in this
-    rig"); `scheme` the first scheme a row of it names (``cc``, ``hand``);
+    ``enabled = false``) or ``missing`` (no entry for the role: "not set up on this
+    Mac"); `scheme` the first scheme a row of it names (``cc``, ``hand``);
     `rows` those rows' sources in words, each once, in table order
     ("K1", "right hand y" — routing.row_words)."""
 
@@ -2872,8 +2875,8 @@ def missing_chip(ws) -> str | None:
 
 def wanted_lines(ws) -> list[str]:
     """The SYSTEM page's lines under the device lines, one per
-    wanted role the meta controller lacks: "wanted by the preset: leap — not in this
-    rig; 3 rows wait", "wanted by the preset: apc40 — lost; 6 controls
+    wanted role the meta controller lacks: "wanted by the patch: leap — not set up on this
+    Mac; 3 rows wait", "wanted by the patch: apc40 — lost; 6 controls
     wait". Nothing for a connected role, nothing when the loadable patch wants
     nothing."""
     return [f"wanted by the patch: {w.role} — {STATE_WORDS[w.state]}; {w.count} wait"

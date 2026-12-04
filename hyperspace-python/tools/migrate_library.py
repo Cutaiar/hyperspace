@@ -23,7 +23,7 @@ never see the other Mac: quit there first), then, in this order, because of what
 4. **Every loadable patch to** ``hyperspace.loadable/13``, in place: lifted by
    `migration.loadables.migrate` (the point clouds the patch's own nodes, one per cloud
    device this Mac lists that its scene drew; an old file takes the eye, looks and cuts of
-   **the rig's show**: ``--show NAME``, else this Mac's last show, else the library's one
+   **the environment's show**: ``--show NAME``, else this Mac's last show, else the library's one
    show), then loaded and saved by the app (`hyperspace.headless.resave`), and what the app
    saved is written. Three checks: it loads; it is a fixed point (loaded and saved untouched
    again, the same bytes); and the migrated file and the app's save of it draw the same on
@@ -219,7 +219,7 @@ def _read(path: Path) -> dict | None:
     return doc if isinstance(doc, dict) else None
 
 
-def rig_show(library: Path, home: Path, name: str | None = None
+def environment_show(library: Path, home: Path, name: str | None = None
              ) -> tuple[Path | None, object | None, str]:
     """The show whose eye and look the old loadable patches take: `name` (a
     file stem), else this Mac's last show if the library holds it, else the
@@ -295,7 +295,7 @@ def check(path: Path, library: Path, scratch: Path, *, picture=None,
           show=None, file: str | None = None, clouds: tuple[str, ...] = ()) -> Result:
     """Migrate, load, save, re-save and draw loadable patch file `path`.
     The old file is lifted to ``/13`` by the migration (`migration.loadables`,
-    the rig's show `show` handing it its eye and look, `clouds` this Mac's
+    the environment's show `show` handing it its eye and look, `clouds` this Mac's
     cloud devices' roles); the app then loads that and saves it, and what it
     saved is what a write puts there. Checked: it loads; it is a fixed point
     (loaded and saved untouched again, the same bytes); and the migrated file
@@ -879,7 +879,7 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
         print("the other Mac can't be seen from here: it must be closed too, and stay closed "
               "until this finishes")
     try:
-        _show, show, said = rig_show(library, home, a.show)
+        _show, show, said = environment_show(library, home, a.show)
     except LookupError as e:
         print(str(e), file=sys.stderr)
         return 2

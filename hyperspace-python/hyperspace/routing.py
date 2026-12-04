@@ -140,7 +140,7 @@ One performer per parameter — the model::
 
 A *performer* is an enabled row whose source is a continuous scheme
 (`is_continuous`: anything but a key, pad, D-pad or MIDI row — which
-continuous schemes this rig has is the device registry's, `Router.schemes`)
+continuous schemes this environment has is the device registry's, `Router.schemes`)
 and whose op is in MOD_OPS. A target has at most one:
 `Bindings.add` / `bind` raise `Owned(existing, new)` when another enabled
 performer already has it (`Bindings.owner`), and the caller asks — the
@@ -2218,7 +2218,7 @@ class MetaTable:
     # ``pad@p2:S``). Empty — a bare table — names no role
     primaries: dict[str, str] = {}  # noqa: RUF012 — never mutated: replaced whole
     # the schemes delivered as rows, never read as lanes (`_check`): the
-    # table's own kinds, and any a device of this rig adds (`Router.use`)
+    # table's own kinds, and any a device of this environment adds (`Router.use`)
     row_schemes: tuple[str, ...] = ROW_SCHEMES
 
     # the file's migrations and its backup (module functions, the one copy)
@@ -3109,7 +3109,7 @@ class Bindings:
 
     def _lane_only(self, b: Binding) -> bool:
         """Is `b`'s source read only as a lane — continuous, and not a
-        scheme some device of this rig delivers as rows (`row_schemes`)?"""
+        scheme some device of this environment delivers as rows (`row_schemes`)?"""
         if b.scheme == PAIR_SCHEME and b.op == "step":   # `Router.pad`'s row
             return False
         return is_continuous(b.scheme) and b.scheme not in getattr(self, "row_schemes", ())

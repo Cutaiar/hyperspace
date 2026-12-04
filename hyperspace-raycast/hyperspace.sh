@@ -42,8 +42,10 @@ if [ -z "$UV" ]; then
 fi
 LOG="$HOME/Hyperspace/launch.log"
 
-# Already up? Bring it forward rather than starting a second process.
-PID=$(pgrep -f "bin/hyperspace" | head -1)
+# Already up? Bring it forward rather than starting a second process. The
+# pattern is bracketed so that it matches the app's own command line and not
+# the pgrep of a second press racing this one.
+PID=$(pgrep -f "[b]in/hyperspace" | head -1)
 if [ -n "$PID" ]; then
   osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $PID) to true" >/dev/null 2>&1
   echo "Already running (pid $PID)"

@@ -14,7 +14,7 @@ has something drawn on it (an 8 × 8 grid of tiles).
 
     uv run python tools/fractal_dive_demo.py --mode rate --out after.mp4
 
-An offscreen render, not the rig: it shows what the passes put in the
+An offscreen render, not the environment: it shows what the passes put in the
 framebuffer, not what a projector shows.
 """
 
