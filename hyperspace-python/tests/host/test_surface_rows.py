@@ -1,7 +1,7 @@
 """The surface rows: one per display in the shared surfaces.json, the later choice winning
 on both Macs, this Mac's copy while the library is away, a file that can't be read never
-written over, a surfaces/1 file read and backed up before its first rewrite, and a build
-that reads only an older schema leaving a newer file alone."""
+written over, an older file refused in words and left as it is, and a build that reads only
+an older schema leaving a newer file alone."""
 
 from __future__ import annotations
 
@@ -155,39 +155,41 @@ def test_the_other_macs_row_landing_drops_the_editors_selection(macs):
 
 
 def _one_row() -> dict:
-    """A display's row as a build that writes `surfaces/1` wrote it: no slice name, on or
-    feather."""
+    """A display's row as a `surfaces/1` file holds it: no slice name, on or feather."""
     return {"on": True, "at": 1.0, "masks": [],
             "slices": [{"src": [[0, 0], [1, 0], [1, 1], [0, 1]], "dst": [list(p) for p in PIN]}]}
 
 
-def test_a_surfaces_1_file_reads_and_its_first_rewrite_keeps_it_as_a_backup(macs):
+@pytest.mark.parametrize("schema", ["surfaces/1", "surfaces/2"])
+def test_an_older_file_is_refused_in_words_and_never_written_over(macs, schema):
     root, one, _ = macs
-    old = json.dumps({"schema": "surfaces/1", "displays": {"EPSON": _one_row(),
-                                                           "TV": {**_one_row(), "at": 2.0}}})
+    old = json.dumps({"schema": schema, "displays": {"EPSON": _one_row()}})
     (root / FILE).write_text(old)
-    s = SurfaceList(root, one, wall=Wall(5000.0))
-    (sl,) = s.get("EPSON").slices
-    assert sl == Slice(dst=PIN) and (sl.name, sl.on, sl.feather) == ("", True, 0.0)
+    s = SurfaceList(root, one)
+    assert s.get("EPSON") is NONE
+    s.set("TV", PINNED)
     s.sync()
-    assert _file(root)["schema"] == "surfaces/1"          # read, nothing chosen: left as it is
-    s.set("EPSON", Surface(slices=(Slice(dst=PIN, name="top", feather=3.0),)))
-    s.sync()
-    doc = _file(root)
-    assert doc["schema"] == SCHEMA == "surfaces/3"
-    assert doc["displays"]["EPSON"]["slices"][0]["name"] == "top"
-    assert SurfaceList(root, one).get("TV") == PINNED     # the other row came through
-    assert (root / f"{FILE}.bak-v1").read_text() == old
+    assert "could not be read" in s.said and f"{schema} is an older schema" in s.said
+    assert "tools/migrate_library.py" in s.said
+    assert (root / FILE).read_text() == old
+    assert [p.name for p in root.iterdir()] == [FILE]
+    assert s.get("TV") == PINNED                          # the choice stands, on this Mac
+
+
+@pytest.mark.parametrize("schema", ["surfaces/1", "surfaces/2"])
+def test_this_macs_older_copy_is_neither_used_nor_written_over(tmp_path, schema):
+    root, home = tmp_path / "Drive", tmp_path / "home"
+    home.mkdir()                                       # no library: the copy is all there is
+    old = json.dumps({"schema": schema, "displays": {"EPSON": _one_row()}})
+    (home / COPY).write_text(old)
+    s = SurfaceList(root, home)
+    assert s.get("EPSON") is NONE
+    assert any(f"{COPY}: {schema} is an older schema" in n for n in s.notes)
     s.set("EPSON", PINNED)
     s.sync()
-    assert sorted(p.name for p in root.glob(f"{FILE}.bak*")) == [f"{FILE}.bak-v1"]
-
-
-def test_this_macs_surfaces_1_copy_reads(macs):
-    root, one, _ = macs
-    (one / COPY).write_text(json.dumps({"schema": "surfaces/1", "displays": {"EPSON": _one_row()}}))
-    s = SurfaceList(root, one)
-    assert s.get("EPSON") == PINNED
+    s.close()
+    assert (home / COPY).read_text() == old
+    assert [p.name for p in home.iterdir()] == [COPY]
 
 
 @pytest.mark.parametrize(("schema", "older"), [("surfaces/1", ()), ("surfaces/2", ("surfaces/1",))])
@@ -206,59 +208,7 @@ def test_an_older_build_never_writes_over_a_surfaces_3_file(macs, monkeypatch, s
     assert (root / FILE).read_text() == written
 
 
-def test_a_surfaces_1_file_whose_backup_cant_be_made_is_not_written_over(macs, monkeypatch):
-    root, one, _ = macs
-    old = json.dumps({"schema": "surfaces/1", "displays": {"EPSON": _one_row()}})
-    (root / FILE).write_text(old)
-    monkeypatch.setattr(L.sharedfile, "backup", lambda path, version: None)
-    s = SurfaceList(root, one)
-    s.set("EPSON", MASKED)
-    s.sync()
-    assert (root / FILE).read_text() == old
-    assert "not written" in s.said and "backup" in s.said
-    assert s.get("EPSON") == MASKED
-
-
-def test_this_macs_surfaces_1_copy_is_backed_up_before_its_first_rewrite_with_the_library_away(
-        tmp_path):
-    root, home = tmp_path / "Drive", tmp_path / "home"
-    home.mkdir()                                       # no library: the copy is all there is
-    old = json.dumps({"schema": "surfaces/1", "displays": {"EPSON": _one_row()}})
-    (home / COPY).write_text(old)
-    s = SurfaceList(root, home)
-    assert s.get("EPSON") == PINNED
-    s.sync()
-    s.close()                                          # no edit: launched and quit
-    assert (home / f"{COPY}.bak-v1").read_text() == old
-    assert json.loads((home / COPY).read_text())["schema"] == SCHEMA
-    s2 = SurfaceList(root, home)
-    s2.close()
-    assert sorted(p.name for p in home.glob(f"{COPY}.bak*")) == [f"{COPY}.bak-v1"]
-
-
 WARPED = Surface(slices=(warped(Slice(dst=PIN, name="column"), 5, 3),))
-
-
-def test_a_surfaces_2_file_reads_and_its_first_rewrite_keeps_it_as_a_backup(macs):
-    root, one, two = macs
-    row = {**_one_row(), "slices": [{**_one_row()["slices"][0], "name": "top", "on": False,
-                                     "feather": 4.0}]}
-    old = json.dumps({"schema": "surfaces/2", "displays": {"EPSON": row}})
-    (root / FILE).write_text(old)
-    s = SurfaceList(root, one, wall=Wall(5000.0))
-    (sl,) = s.get("EPSON").slices
-    assert sl == Slice(dst=PIN, name="top", on=False, feather=4.0) and sl.grid is None
-    s.sync()
-    assert (root / FILE).read_text() == old               # read, nothing chosen: left as it is
-    s.set("TV", WARPED)
-    s.sync()
-    doc = _file(root)
-    assert doc["schema"] == SCHEMA
-    assert doc["displays"]["TV"]["slices"][0]["grid"]["cols"] == 5
-    assert doc["displays"]["EPSON"] == row                # the older row came through as it was
-    assert (root / f"{FILE}.bak-v2").read_text() == old
-    other = SurfaceList(root, two)
-    assert other.get("TV") == WARPED and other.get("EPSON") == s.get("EPSON")
 
 
 def test_a_newer_file_cant_be_read_and_is_never_written_over(macs):
