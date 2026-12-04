@@ -39,7 +39,7 @@ BASE = {
     "camera.zoom": 1.0, "camera.yaw": 0.5, "camera.pitch": 0.35,
     "camera.pan.x": 0.0, "camera.pan.y": 0.0,
     "ghost.on": True, "ghost.alpha": 1.0, "ghost.guide": 1, "ghost.style": 0,
-    "fx.on": True, "dream.on": False,
+    "dream.on": False,
     "fx.palette.on": True, "fx.palette.mix": 1.0, "fx.palette.mode": 0,
     "fx.palette.hue_from": 170.0, "fx.palette.hue_to": 300.0, "fx.palette.sat_from": 0.55,
 }
@@ -70,7 +70,7 @@ def script(d, panel):
         report[name] = {"missing": missing, "path": str(path)}
         yield from d.wait(150)                  # screenshots of this one
     lp.load(f"{FOLDER}/1 one shape")
-    panel.reg["ui.page"].set(PAGE_KEYS.index("camera"))
+    panel.reg["ui.page"].set(PAGE_KEYS.index("hands"))     # Reset world: the grip's
     yield from d.wait(20)
     yield from d.click("world.reset", frames=10)
     yield from d.park()

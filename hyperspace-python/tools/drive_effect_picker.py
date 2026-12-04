@@ -39,10 +39,6 @@ def _wait(d, k):
 def script(d, panel):
     st = ui_graph._state(panel)
     _mark.n = 20                         # app_driver's settle: the frame the script starts on
-    # (the party show has every effect bypassed, `fx.on` off: an effect that is
-    # off passes its picture through, so its unwired thumbnail would be the
-    # plain card. On here, in the run's scratch home)
-    panel.reg["fx.on"].set(True)
     yield from d.park()
     yield from _wait(d, 30)
     at = ui_graph.in_view(panel)

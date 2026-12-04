@@ -13,14 +13,14 @@ from imgui_bundle import imgui
 from support.ui_desk import _control
 from support.ui_shell import _click, _learn_over, frame, rig  # noqa: F401
 
-from hyperspace import apc40, routing, ui, ui_desk, ui_routing
+from hyperspace import apc40, routing, ui, ui_desk, ui_pane, ui_routing
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.learn import Learn
 from hyperspace.ui import PAGE_KEYS, Panel
 
-# the sections `ui.page` focuses with a `_page_<key>` body of their own (GRAPH is always drawn,
-# the fx section is `ui_fx.page`'s; playlist is GRAPH's deck row, lookback shows fx)
-DRAWN = [k for k in PAGE_KEYS if k not in ("fx", "graph", "playlist", "lookback")]
+# the sections `ui.page` focuses with a `_page_<key>` body of their own (GRAPH is always drawn;
+# a retired slot shows the selection)
+DRAWN = [k for k in PAGE_KEYS if k in ui_pane.KEYS]
 
 
 def _a_file_path(rig, monkeypatch) -> str:

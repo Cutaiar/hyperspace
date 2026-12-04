@@ -141,7 +141,7 @@ def test_macro_subscribers_on_a_meta_param_are_dropped_with_a_note(tmp_path):
     assert any("macro.1's base subscriber band.sel.trim" in n for n in notes)
     # set_macros on its own: the same rule, by group prefix with no registry
     got = Bindings().set_macros({"macro.2": {"subs": [{"base": "master.gain"},
-                                                       {"base": "fx.mix"}]}})
+                                                       {"base": "view.lines_alpha"}]}})
     assert len(got) == 1 and "master.gain" in got[0]
     t = Bindings()
     notes = t.set_macros({"macro.1": {"subs": [

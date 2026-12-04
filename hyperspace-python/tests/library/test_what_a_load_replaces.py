@@ -48,7 +48,7 @@ def expected(lib, values):
 def test_a_load_sets_every_patch_param_to_the_file_or_its_build_value(rig):
     lib, reg, table = rig.lib, rig.reg, rig.router.table
     reg["view.bright"].set(3.3)                         # a view base off default
-    reg["fx.on"].set(not reg["fx.on"].value)            # an fx toggle
+    reg["view.lines"].set(not reg["view.lines"].value)  # a toggle
     reg["ghost.alpha"].set(0.2)                         # a hands value
     table.add(Binding("hand:7", "view.speed", "push", 0.3))    # a hand route
     keys = [b.to_json() for b in table.bindings
@@ -115,6 +115,29 @@ def _go(r, n=1):
 
 def _settle(r):
     _go(r, int(SETTLE_S * 60) + 5)
+
+
+def test_a_file_naming_the_retired_effects_bypass_and_mix_loads_without_a_word(rig):
+    """`fx.on` and `fx.mix` name nothing any more: a file's value, route or desk row on either
+    is dropped without a note, the rest of the file lands, and a save writes neither back."""
+    lib, reg, table = rig.lib, rig.reg, rig.router.table
+    assert "fx.on" not in reg and "fx.mix" not in reg
+    put(rig.home, "OLD FX",
+        values={"fx.on": False, "fx.mix": 0.25, "view.bright": 1.5},
+        routes=[{"source": "lfo:0", "target": "fx.mix", "op": "push", "value": 0.3},
+                {"source": "lane:2", "target": "view.speed", "op": "push", "value": 0.2}],
+        desk=[{"source": "note:0:86", "target": "fx.on", "op": "toggle"},
+              {"source": "cc:*:16", "target": "view.speed", "op": "abs"}])
+    lib.warning = ""
+    assert rig.loaded_patch.load("OLD FX") == []
+    assert rig.loaded_patch.notes == [] and lib.warning == ""
+    assert reg["view.bright"].base == pytest.approx(1.5)
+    assert [b.target for b in table.routes()] == ["view.speed"]
+    assert [b.target for b in table.desk()] == ["view.speed"]
+    saved = json.loads(rig.loaded_patch.save_as("OLD FX AGAIN").read_text())
+    assert not {"fx.on", "fx.mix"} & set(saved["values"])
+    assert all(r["target"] not in ("fx.on", "fx.mix")
+               for r in (*saved["routes"], *saved["desk"]))
 
 
 @pytest.mark.parametrize("pid, saved_after_commit, undoes", [

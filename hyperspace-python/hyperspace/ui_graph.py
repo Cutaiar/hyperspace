@@ -135,9 +135,8 @@ onto a route or a modifier's input the same way; several nodes dragged
 together only move. A member dropped out of its open group onto a cable
 leaves the group and is spliced, two steps. A group node dropped on a
 cable only moves (later). A compile error colours an effect
-node's title and is its hover (`effect_errors`). The selected effect is
-the panel's one selection, shared with the FX page (`Panel.fx_selected`,
-`share`, `select_effect`). The selected node itself is published on the
+node's title and is its hover (`effect_errors`). The selected node is
+published on the
 panel (`publish`: `Panel.graph_selected`, the one selected
 node's id, and `graph_selected_at`) for whoever is not this view — a
 controller's node mode, the side pane — as of the
@@ -1051,7 +1050,6 @@ def page(panel, dt: float) -> None:
     if st.pop("canvas_pick", False) and sel is not None:
         ui_pane.show(panel, ui_pane.SELECTION)  # a click on the canvas: what it picked, shown
     publish(panel, st, sel)
-    share(panel, st, sel)
     _costs(panel, st, view, dt)                 # the gpu cost marks, only while lit
     # the pane is always on, so its chip is too (on a narrow page)
     with _dimmed(panel):
@@ -1153,7 +1151,7 @@ def _note_pick(panel, st: dict, origin, size) -> None:
     pane, no menu open, no desk control picked — asks the next frame to
     show the selection, once the editor holds what the click picked
     (`page`; a click that leaves nothing selected leaves the view as it
-    is). A selection by code (`select_id`, `select_effect`) is no click:
+    is). A selection by code (`select_id`) is no click:
     the section being worked in stays."""
     m = imgui.get_mouse_pos()
     if imgui.is_mouse_clicked(0):
@@ -1346,34 +1344,6 @@ def wants_chip_w(panel) -> float:
     return 0.0 if text is None else ui.chip_w(text) + imgui.get_style().item_spacing.x
 
 
-def share(panel, st: dict, sel) -> None:
-    """The one effect selection (`Panel.fx_selected`) both ways.
-    Moved elsewhere since this page last looked (the FX page's row, its
-    "show on GRAPH": `select_effect`), the canvas selects that effect's node
-    (next frame, `_select`); an effect node selected on the canvas is the
-    panel's selection."""
-    shared = getattr(panel, "fx_selected", None)
-    if shared != st.get("fx_seen"):
-        st["fx_seen"] = shared
-        if shared:
-            st["select"] = shared
-        return
-    if st.get("select"):                    # the canvas has yet to move to it
-        return
-    n = sel[1] if sel is not None and sel[0] == "node" else None
-    if n is not None and isinstance(n.ref, Effect) and n.ref.effect != shared:
-        panel.fx_selected = st["fx_seen"] = n.ref.effect
-
-
-def select_effect(panel, name: str) -> None:
-    """Select effect instance `name` (the FX page's "show on
-    GRAPH"): the panel's selection, and its node selected and centred on the
-    canvas next frame — brought on first (`reveal_node`) if it is not drawn."""
-    st = _state(panel)
-    panel.fx_selected = st["fx_seen"] = name
-    st["select"] = name
-
-
 def select_node(panel, name: str) -> None:
     """Select frame node `name` (OUTPUT's "open on GRAPH":
     `output.2`, `output.all`) and centre it on the canvas next frame."""
@@ -1402,8 +1372,7 @@ def publish(panel, st: dict, sel) -> None:
     publishes None), so it is live but while the panel is hidden, when it
     is as of the last frame drawn — until `settle` sees a loadable patch land
     without the node. `graph_selected_at` is imgui's frame count when
-    the value last changed. An effect node's instance is `Panel.
-    fx_selected` as well (`share`); that stays as it is."""
+    the value last changed."""
     nid = None
     if sel is not None and sel[0] == "node" and len(selected_ids(st)) == 1:
         nid = sel[1].id
@@ -1449,14 +1418,6 @@ def node_params(panel, nid: str) -> list[str]:
     `graphview.param_ids`, as its side-panel header says (an
     effect's one set, whatever slots it has)."""
     return graphview.param_ids(panel.reg, nid)
-
-
-def effect_node(view: graphview.View, name: str) -> graphview.VNode | None:
-    """The node effect instance `name` is drawn as: its scene pipeline's
-    (named by the instance), else its first."""
-    hits = [n for n in view.nodes if isinstance(n.ref, Effect) and n.ref.effect == name]
-    return next((n for n in hits if n.id == f"render:{name}"),
-                next((n for n in hits if n.ref.name == name), hits[0] if hits else None))
 
 
 def escaped() -> bool:
@@ -1586,9 +1547,9 @@ def _tidy_key(panel, st: dict) -> None:
 
 
 def _select(st: dict, view: graphview.View) -> None:
-    """Inside the editor, the nodes drawn: the selection `select_effect` (or
-    the FX page) asked for, selected and brought on screen; a frame node
-    `select_node` asked for (OUTPUT's "open on GRAPH") the same."""
+    """Inside the editor, the nodes drawn: a group Rename… asked for, or a
+    frame node `select_node` / `select_id` asked for (OUTPUT's "open on
+    GRAPH"), selected and brought on screen."""
     if st.pop("deselect", False):
         ed.clear_selection()
     gid = st.pop("select_group", None)          # Rename… (its side pane's name)
@@ -1603,21 +1564,6 @@ def _select(st: dict, view: graphview.View) -> None:
         ed.clear_selection()
         ed.select_node(ed.NodeId(_id(st, "n:" + got.id)))
         ed.navigate_to_selection(False)
-        return
-    name = st.get("select")
-    if not name:
-        return
-    n = effect_node(view, name)
-    if n is None:
-        st.pop("select", None)
-        return
-    if not drawn_node(st, n):               # hidden by preset only: brought on, then next frame
-        reveal_node(st, n.id)
-        return
-    st.pop("select", None)
-    ed.clear_selection()
-    ed.select_node(ed.NodeId(_id(st, "n:" + n.id)))
-    ed.navigate_to_selection(False)
 
 
 def beside_chip(selected: bool, width: float, beside: bool) -> str | None:
@@ -5943,12 +5889,6 @@ def _media_sel(c: str):
     return sel
 
 
-def _fx_sel(name: str):
-    def sel(panel) -> None:
-        select_effect(panel, name)
-    return sel
-
-
 def _lfo_sel(k: int):
     def sel(panel) -> None:
         from . import ui_lfo
@@ -5983,19 +5923,14 @@ def home_page(n: graphview.VNode):
     if n.kind == "group":
         key = _page_of_group(n.id.partition(":")[2])    # the group's key; the label is words
         return (key, None) if key is not None else None
-    # by the wired frame's ids — `render:camera`,
-    # a channel `render:channel.<c>`, All outputs the OUTPUT page with no
-    # window picked, an effect FX with it selected (its slots are its own)
+    # by the wired frame's ids — a channel `render:channel.<c>`, All
+    # outputs the OUTPUT page with no window picked
     if n.id == f"render:{rgraph.ALL_OUTPUTS}":
         return ("output", None)
     if isinstance(r, rgraph.MediaNode):
         return ("media", _media_sel(r.channel))
-    if isinstance(r, Effect):
-        return ("fx", _fx_sel(r.effect))
     if isinstance(r, rgraph.PatternNode):
         return ("faces", None)
-    if isinstance(r, rgraph.BackdropNode):
-        return ("media", None)
     if isinstance(r, rgraph.Shape):
         return ("view", None)
     if isinstance(r, (rgraph.Hands, rgraph.HandsLayer, rgraph.Readout)):
