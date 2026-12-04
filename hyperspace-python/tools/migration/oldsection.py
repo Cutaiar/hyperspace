@@ -137,6 +137,9 @@ FRAME_KINDS = (*G.FRAME_KINDS, LOOKBACK)
 NUMBERED_FRAME_KINDS = (*G.NUMBERED_FRAME_KINDS, LOOKBACK)
 DECLARED = (*G.DECLARED, "echo", LOOKBACK)
 SINK_PORTS = (*G.SINK_PORTS, "lookback.capture")
+# the kinds whose input ports end a path in an unwired section — what a
+# picture is for (`reaches`)
+SINKS = ("output", "fx", "shape", "pattern", "backdrop", "history")
 WIRED_MAKES = {**G.WIRED_MAKES, LOOKBACK: IMAGE, "echo": IMAGE}
 WIRED_TAKES = {**G.WIRED_TAKES, LOOKBACK: {"image": IMAGE, "occluder": IMAGE, "cover": MASK},
                "echo": {}}
@@ -275,7 +278,7 @@ def is_old_cloud_wire(w: Wire) -> bool:
 # ---------------------------------------------------------------- the old entries
 
 
-PLACE_KEYS = ("after", "into")   # DEBT: graph-reads-old-sections
+PLACE_KEYS = ("after", "into")
 # (and the new ids a wired frame places on — `lookback`, the layers
 # `hands.layer`, `hands.<n>.layer`)
 _PLACE_NODE = re.compile(rf"scene|history|lookback|hands(?:\.{_INSTANCE})?(?:\.layer)?"
@@ -1432,8 +1435,27 @@ def _is_sink(w: Wire) -> bool:
 
 def reaches(spec: GraphSpec) -> frozenset[str]:
     """`graph.reaches` of an old section: a wired one's walk is seeded by
-    the old look-back's capture too (`SINK_PORTS`)."""
-    return _wired_reaches(spec) if spec.wired else G.reaches(spec)
+    the old look-back's capture too (`SINK_PORTS`). An unwired one's: every
+    node with a path, through wires into picture ports, to a sink (`SINKS`:
+    an output, the pipeline end, the faces, the pattern's media, the
+    backdrop, the history), its placements read as the wires they are
+    short for."""
+    if spec.wired:
+        return _wired_reaches(spec)
+    wires = [w for w in spec.all_wires() if w.port in _PICTURE_PORTS]
+    into: dict[str, list[str]] = {}
+    for w in wires:
+        into.setdefault(w.node, []).append(w.src)
+    todo = [src for node, srcs in into.items() if wire_node_kind(node) in SINKS
+            for src in srcs]
+    got: set[str] = set()
+    while todo:
+        name = todo.pop()
+        if name in got:
+            continue
+        got.add(name)
+        todo.extend(into.get(name, ()))
+    return frozenset(got)
 
 
 def _wired_reaches(spec: GraphSpec) -> frozenset[str]:
