@@ -49,6 +49,11 @@ group holding a patched port open at first. A node with a page has an
 channel's MEDIA with it selected, an effect's FX, an LFO's LFO …); a
 switch has none — its side panel is its control: a chip per input named
 by what feeds it, the pick lit, a click its pick (`_switch_block`).
+A **page node** has no side panel: the meta controller's things whose
+controls are all on a section (`page_node`: the Leap, the analyzer, an
+output window and All outputs, the master, band, output and hands
+groups) show that section when clicked, and the selection's view, while
+one is selected, is that section (`ui_pane.show`).
 
 **Editing the modulation**: a cable dragged between two
 pins (`_create`) and a cable or node deleted (`_delete`) go through
@@ -1037,6 +1042,7 @@ def page(panel, dt: float) -> None:
     if view is None:            # no canvas without a router; the sections all the same
         imgui.separator()
         imgui.text_disabled("no router attached")
+        st["sel_page"] = None
         if st["machine"] is None:
             st["machine"] = getattr(getattr(panel, "library", None), "machine", None)
         if imgui.begin_child("##graph.side", imgui.ImVec2(0, 0)):
@@ -1048,9 +1054,15 @@ def page(panel, dt: float) -> None:
     sel = _selection(st, view)
     if sel is not None and escaped():           # Esc closes the details: nothing selected
         st["deselect"], sel = True, None
-    if st.pop("canvas_pick", False) and sel is not None:
-        ui_pane.show(panel, ui_pane.SELECTION)  # a click on the canvas: what it picked, shown
     publish(panel, st, sel)
+    # the one node selected, if it is a page node: the section its selection shows
+    one = sel[1] if sel is not None and sel[0] == "node" else None
+    st["sel_page"] = (page_node(one) if one is not None
+                      and getattr(panel, "graph_selected", None) == one.id else None)
+    picked = st.pop("canvas_pick", False) and sel is not None
+    if picked or (st["sel_page"] is not None and ui_pane.showing(panel) == ui_pane.SELECTION
+                  and not _asked(st)):
+        ui_pane.show(panel, ui_pane.SELECTION)  # what the click picked (a page node: its page)
     share(panel, st, sel)
     _costs(panel, st, view, dt)                 # the gpu cost marks, only while lit
     # the pane is always on, so its chip is too (on a narrow page)
@@ -5963,12 +5975,43 @@ def _env_sel(k: int):
     return sel
 
 
+def page_node(n: graphview.VNode) -> str | None:
+    """The section node `n` stands for, when its controls are all there and
+    the selection would only point at it: a click on it shows that section
+    in place of the selection, and the selection's view, asked for while it
+    is selected, shows it too. The meta controller's things, whose sections
+    are `ui.META_SECTIONS`: the Leap's device node (hands), the analyzer
+    (analyzer), an output window and All outputs (output), and the group
+    node of those sections' params — master (audio), band (analyzer),
+    output and hands. None for every other node, which keeps its selection
+    view. Pure: no imgui."""
+    if n.kind == "analyzer":
+        return "analyzer"
+    if n.kind == "device" and (n.role == "leap" or n.id == "device:leap"):
+        return "hands"
+    if n.kind == "output":                      # a window's node and All outputs
+        return "output"
+    if n.kind == "group":
+        key = _page_of_group(n.id.partition(":")[2])    # the group's key; the label is words
+        return key if key in ui.META_SECTIONS else None
+    return None
+
+
+def _asked(st: dict) -> bool:
+    """A selection asked for by code that the canvas has not made yet
+    (`_select`): until it lands, the selected node is the one going."""
+    return any(k in st for k in ("select_node", "select", "select_group", "deselect"))
+
+
 def home_page(n: graphview.VNode):
     """The page node `n`'s controls live on, as (page key, selector): the
     selector, called with the panel, selects the node's item there (None:
-    nothing to select) — the side panel's "open on <PAGE>" chip. None for a node with no page: a switch (the side
-    panel is its control), a modifier (GRAPH is its editor), a macro, a
-    controller. Pure: no imgui."""
+    nothing to select) — the side panel's "open on <PAGE>" chip. None for a
+    page node (`page_node`: its selection is its page) and for a node with
+    no page: a switch (the side panel is its control), a modifier (GRAPH is
+    its editor), a macro, a controller. Pure: no imgui."""
+    if page_node(n) is not None:
+        return None
     r = n.ref
     voice = graphview.voice_of(n.id)
     if voice is not None:
@@ -5976,18 +6019,11 @@ def home_page(n: graphview.VNode):
         return ("lfo", _lfo_sel(k)) if scheme == "lfo" else ("seq", _env_sel(k))
     if n.kind == graphview.SEQ:
         return ("seq", None)
-    if n.kind == "analyzer":
-        return ("analyzer", None)
-    if n.kind == "device" and (n.role == "leap" or n.id == "device:leap"):
-        return ("hands", None)
     if n.kind == "group":
         key = _page_of_group(n.id.partition(":")[2])    # the group's key; the label is words
         return (key, None) if key is not None else None
-    # by the wired frame's ids — `render:camera`,
-    # a channel `render:channel.<c>`, All outputs the OUTPUT page with no
-    # window picked, an effect FX with it selected (its slots are its own)
-    if n.id == f"render:{rgraph.ALL_OUTPUTS}":
-        return ("output", None)
+    # by the wired frame's ids — `render:camera`, a channel
+    # `render:channel.<c>`, an effect FX with it selected (its slots are its own)
     if isinstance(r, rgraph.MediaNode):
         return ("media", _media_sel(r.channel))
     if isinstance(r, Effect):
@@ -6000,8 +6036,6 @@ def home_page(n: graphview.VNode):
         return ("view", None)
     if isinstance(r, (rgraph.Hands, rgraph.HandsLayer, rgraph.Readout)):
         return ("hands", None)
-    if isinstance(r, rgraph.Output) or n.kind == "output":
-        return ("output", None)
     return None
 
 
