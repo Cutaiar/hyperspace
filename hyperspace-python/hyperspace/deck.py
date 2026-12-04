@@ -1270,13 +1270,15 @@ class Fade:
         """The deck off air for the panel's backdrop (`panel_view`, an
         `outputs.Preview`), after `draw`: a fade's own picture on a frame the deck
         already drew, since its delays turn once a frame (`render.py`), else one
-        draw at `draw_size(full, cap, False)` into the preview's tap. A raise is
-        said on `error`, and a frame that fails leaves the last picture lit. True when
+        draw at `draw_size(full, cap, False)` into the preview's tap — and the
+        picture the deck wires into `canvas.image`, when it wires one, in
+        place of the tap's. A raise is said on `error`, and a frame that fails leaves the last picture lit. True when
         it published."""
         self.previewed = True
         if self.drew and self.targets:
             if not self.first_ok:
                 return False
+            panel_view.own = False
             panel_view.publish(self.targets[0].tex, 0.0)
             self.shown = panel_view         # (a texture of ours: `_forget_shown`)
             return True
@@ -1286,19 +1288,26 @@ class Fade:
             return False
         r = self.off_air.renderer
         self.resting = 0                   # its frame-sized targets rest as a fade's do
+        # a picture the deck wires into `canvas.image` is its backdrop
+        wired = getattr(r, "canvas_wired", None)
+        own = wired is not None and wired()
         try:
             hand_over(self.on_air.renderer, r)
             size = draw_size(full, r.max_frame, False)
             view = View(replace(switches, dim=1.0), size, target=tap.fit(size),
                         viewport=(0, 0, *size))
+            r.canvas_wanted = own
             r.draw_outputs(self.off_air.view, w, h, dpr, [view])
         except Exception as e:  # noqa: BLE001 — the deck off air must not cost the on-air deck
             self.error = f"{type(e).__name__}: {e}"[:160]
             return False
+        finally:
+            r.canvas_wanted = False
         if view.error:
             self.error = view.error
             return False
-        panel_view.publish(tap.tex, 0.0)
+        panel_view.own = own
+        panel_view.publish(r.canvas_tex if own else tap.tex, 0.0)
         return True
 
     def draw(self, views: list[View], w: int, h: int, dpr: float,

@@ -45,7 +45,7 @@ def test_every_wire_of_the_section_is_a_cable_on_the_canvas():
     assert not spec.notes
     g = G.build_graph(views(Switches()), wired_wiring(spec.wiring()), effects=("acid.2",))
     view = graphview.build(Bindings(), Registry(), None, None, g, spec)
-    wires = [c for c in view.cables if c.kind == "render" and not G.is_bus(c.ref)]
+    wires = [c for c in view.cables if c.kind == "render" and not G.is_fixture_wire(c.ref)]
     assert [c.ref for c in wires] == list(spec.wires)
     # and the meta controller's bus cables into the ports the section
     # leaves to All outputs (its own wire takes output.1.hands)

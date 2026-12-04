@@ -1023,6 +1023,7 @@ class Panel:
     deck = Through(None)
 
     displays: Any = None  # set by app.py (displays.Running): a row per display (SC2)
+    canvas: Any = None    # set by app.py (outputs.CanvasState): the picture behind GRAPH's nodes
 
     def __init__(self, control: Control, audio: AudioEngine, view: ViewState, renderer=None,
                  bank=None, registry: Registry | None = None, library=None):

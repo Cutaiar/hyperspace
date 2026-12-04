@@ -172,7 +172,10 @@ def test_the_head_and_its_notes_stay_inside_the_page_and_move_no_node(
                 m.setattr(ui, name, chip_spy)
             frame(r.panel, "graph")
             for key, _ in ui_graph.CANVAS_TOGGLES:          # every word the chip can say
-                st[key] = True
+                if key == ui_graph.BEHIND:
+                    st["canvas"].on = True
+                else:
+                    st[key] = True
             frame(r.panel, "graph")
             rects.clear()
             frame(r.panel, "graph")
