@@ -255,8 +255,12 @@ class LFOs(Bank):
     def trigger(self, clock=None, t: float | None = None) -> None:
         """The global trigger: the downbeat is now and every synced LFO
         restarts together. Free-running (Hz) ones are untouched. Fired
-        after this frame's step, it is held for the next one."""
-        if self.late(clock, t):
+        after this frame's step, it is held for the next one. With no LFO the
+        bank's `begin` marks the step: the sequencer has read the clock by then."""
+        if t is None:
+            t = getattr(clock, "t", None)
+        begun = t is not None and t == getattr(self, "begun_at", None)
+        if self.late(clock, t) or (not self.voices and begun):
             self.pending = True
         else:
             self._trigger(clock, t)
