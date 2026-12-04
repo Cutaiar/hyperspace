@@ -5414,7 +5414,7 @@ def pick_channel(panel, c: str, at=None) -> None:
     nid = f"render:{name}"
     pre, _ = _layouts(panel)
     placed = pre is not None and pre.get(nid) is not None
-    _place_new(panel, nid, None if placed else _picked_point(_state(panel), at))
+    _place_new(panel, nid, None if placed else _picked_point(_state(panel), at, PICTURE_CARD))
     select_id(panel, nid, centre=placed or not at)
 
 
@@ -7028,11 +7028,13 @@ def unused(st: dict, view: graphview.View, kind: str) -> list[graphview.VNode]:
 
 
 CARD = (NODE_W + graphview.GAP, 4 * graphview.ROW_H)   # a collapsed node's room, canvas units
+PICTURE_CARD = (CARD[0], CARD[1] + graphview.THUMB_H)  # … and one drawn with its picture
 
 
-def clear_of_pane(at, seen, pane: tuple[float, float], zoom: float):
+def clear_of_pane(at, seen, pane: tuple[float, float], zoom: float,
+                  card: tuple[float, float] = CARD):
     """Canvas point `at` moved left and up just enough that a collapsed
-    node standing there (`CARD`) is whole in the part of the canvas the
+    node standing there (`card`: its room) is whole in the part of the canvas the
     pane leaves: `seen` is the canvas rect on screen (canvas units), `pane`
     the pane's size in screen px (a column on the right when it is as tall
     as the canvas, else a band along the bottom), `zoom` px a unit. Never
@@ -7044,16 +7046,16 @@ def clear_of_pane(at, seen, pane: tuple[float, float], zoom: float):
         x1 -= pw
     else:
         y1 -= ph
-    return (max(x0, min(at[0], x1 - CARD[0])), max(y0, min(at[1], y1 - CARD[1])))
+    return (max(x0, min(at[0], x1 - card[0])), max(y0, min(at[1], y1 - card[1])))
 
 
-def _picked_point(st: dict, at):
+def _picked_point(st: dict, at, card: tuple[float, float] = CARD):
     """The picker's point for a node that is selected where it lands and
     not centred: `clear_of_pane`, by the canvas as last drawn."""
     seen, det = st.get("seen_rect"), st.get("details_rect")
     if not at or seen is None or det is None:
         return at
-    return clear_of_pane(at, seen, det[1], _zoom_now(st))
+    return clear_of_pane(at, seen, det[1], _zoom_now(st), card)
 
 
 def bring_on(panel, n: graphview.VNode, at=None) -> None:

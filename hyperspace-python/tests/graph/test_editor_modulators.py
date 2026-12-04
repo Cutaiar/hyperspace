@@ -304,3 +304,7 @@ def test_a_picked_point_is_kept_clear_of_the_pane():
     assert ui_graph.clear_of_pane((795.0, 100.0), seen, side, 2.0) == (800.0 - cw, 100.0)
     assert ui_graph.clear_of_pane((100.0, 495.0), seen, band, 2.0) == (100.0, 500.0 - ch)
     assert ui_graph.clear_of_pane((995.0, 100.0), seen, band, 2.0) == (1000.0 - cw, 100.0)
+    # a node drawn with its picture is given the picture's room too
+    tall = ui_graph.PICTURE_CARD
+    assert tall[1] > graphview.THUMB_H
+    assert ui_graph.clear_of_pane((100.0, 495.0), seen, band, 2.0, tall) == (100.0, 500.0 - tall[1])
