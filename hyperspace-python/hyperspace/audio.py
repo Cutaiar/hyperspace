@@ -35,12 +35,21 @@ import numpy as np
 import sounddevice as sd
 import soundfile as sf
 
-from .analysis import FFT_SIZE, Analyser
+from .analysis import FFT_SIZE, Analyser, to_db
 from .analyzer import Analyzer
+from .analyzer_pool import Pool
 from .bands import CEIL
 
 MIX_IDLE_FRAMES = 6    # frames with no push from the mixer before the mix reads silence
 _SILENCE = np.zeros(FFT_SIZE)    # the analyser's window of nothing (mix mode, no push)
+_QUIET = np.zeros(FFT_SIZE // 2)  # the spectrum (magnitude or power) of nothing
+
+# A source channel whose peak stays under SILENT_DB for SILENT_S is silent:
+# its FFT is skipped and the analyzers on it read a spectrum of zeros, which
+# the chain reads as it reads any signal that far down (u is 0 below U_LO).
+SILENT_DB = -100.0
+SILENT_S = 1.0
+_SILENT_PEAK = 10.0 ** (SILENT_DB / 20)
 
 LOOPBACK_NAMES = ("blackhole", "loopback", "soundflower")
 # the sources the engine runs itself; a source device's role may not be one
@@ -190,6 +199,7 @@ class Listener:
         self.name = name
         self.an = Analyser(rate)
         self.chain = Analyzer(self.an)
+        self.chain.show_history = False
         self.live = False
         self.listed = True
 
@@ -206,21 +216,58 @@ class Listener:
         self.an = Analyser(rate)
         self.chain = Analyzer(self.an, old.params, layout=old.layout())
         self.chain.gain, self.chain.dyn, self.chain.trim = old.gain, old.dyn, old.trim
+        self.chain.show_history = old.show_history
+
+    def audible(self, channels: int) -> list[tuple[int, float]]:
+        """The taps that reach a source of `channels`: gain 0 mutes a tap,
+        and a tap past the source's channels is silent."""
+        return [(ch, g) for ch, g in self.taps if ch <= channels and g != 0.0]
 
     def mono(self, block: np.ndarray) -> np.ndarray:
         """The taps of `block` (`n × channels`) as one signal; a tap past the
         source's channels is silent."""
         out = np.zeros(len(block))
-        for ch, gain in self.taps:
-            if ch <= block.shape[1] and gain != 0.0:
-                out += gain * block[:, ch - 1]
+        for ch, gain in self.audible(block.shape[1]):
+            out += gain * block[:, ch - 1]
         return out
 
-    def hear(self, block: np.ndarray, rate: float, dt: float) -> None:
-        self._rate(rate)
-        if len(block):
-            self.an.feed(self.mono(block))
-        self.chain.step(dt)
+
+class Channel:
+    """One source channel as the analyzer devices hear it: its window of
+    samples (an Analyser) and how long it has been silent. The engine keeps
+    one for each channel a listed analyzer taps, and transforms it at most
+    once a frame however many analyzers tap it."""
+
+    def __init__(self, rate: float):
+        self.an = Analyser(rate)
+        self.quiet = 0.0             # seconds its peak has stayed under SILENT_DB
+        self.mag: np.ndarray | None = None     # this frame's smoothed magnitude
+        self.spec: np.ndarray | None = None    # this frame's complex spectrum
+
+    @property
+    def silent(self) -> bool:
+        return self.quiet >= SILENT_S
+
+    def hear(self, column: np.ndarray, peak: float, dt: float) -> None:
+        """This frame's samples of the channel (none, some frames) and their peak."""
+        self.mag = self.spec = None
+        if len(column):
+            self.an.feed(column)
+            self.quiet = self.quiet + dt if peak < _SILENT_PEAK else 0.0
+            if self.silent:
+                self.an.rest()
+
+    def magnitude(self) -> np.ndarray:
+        """The channel's smoothed magnitude (zeros while silent)."""
+        if self.mag is None:
+            self.mag = _QUIET if self.silent else self.an.magnitude()
+        return self.mag
+
+    def transform(self) -> np.ndarray | None:
+        """The channel's complex spectrum, None while silent."""
+        if self.spec is None and not self.silent:
+            self.spec = self.an.transform()
+        return self.spec
 
 
 class AudioEngine:
@@ -256,6 +303,8 @@ class AudioEngine:
         self.channel = 0                          # the mic's channel the analyzer hears
         self._bus = Bus(1, sample_rate)           # the analyzer's source's bus
         self.analyzers: dict[str, Listener] = {}  # the analyzer devices', by id
+        self.channels: dict[tuple[str, int], Channel] = {}   # (source, channel) → its window
+        self.pool = Pool()                        # every analyzer's bands, stepped as one
         self.on_analyzers = None                  # rebuilds their params; set by build_meta
         self._stream: sd.InputStream | sd.OutputStream | None = None
         # transport (file mode)
@@ -553,15 +602,93 @@ class AudioEngine:
 
     def step(self, dt: float) -> None:
         """Called once per render frame: drain every source bus into
-        `blocks`, then run the chain on the analyzer's source."""
+        `blocks`, then run every analyzer that hears something this frame —
+        each listed analyzer device whose source is there, and the main
+        analyzer while it runs — as one pooled step (`analyzer_pool.Pool`)."""
         self.blocks = {name: bus.drain() for name, bus in self.buses.items()}
+        members, power, rows, scales = [], [_QUIET], [], []
+        shared: dict[tuple[str, int], int] = {}    # a channel's row in `power`
+        self._hear_channels(dt)
         for lst in self.listed():
             block = self.blocks.get(lst.source)
             lst.live = block is not None
-            if block is not None:
-                lst.hear(block, self.buses[lst.source].rate, dt)
-        if not self.on:
-            return
+            if block is None:
+                continue
+            lst._rate(self.buses[lst.source].rate)
+            mag, row, scale = self._spectrum(lst, block.shape[1], power, shared)
+            if lst.chain.show_history:
+                lst.chain._hist_push(to_db(mag), dt)
+            members.append(lst.chain)
+            rows.append(row)
+            scales.append(scale)
+        if self.on:
+            self._feed_main()
+            mag = self.analyser.magnitude()
+            if self.chain.show_history:
+                self.chain._hist_push(to_db(mag), dt)
+            members.append(self.chain)
+            rows.append(len(power))
+            power.append(mag * mag)
+            scales.append(1.0)
+        self.pool.step(members, power, rows, scales, dt)
+
+    def _hear_channels(self, dt: float) -> None:
+        """Feed every channel a listed analyzer taps this frame's samples;
+        drop the windows of channels no analyzer taps any more."""
+        wanted: set[tuple[str, int]] = set()
+        peaks: dict[str, np.ndarray] = {}
+        for lst in self.listed():
+            block = self.blocks.get(lst.source)
+            if block is None:
+                continue
+            rate = self.buses[lst.source].rate
+            for ch, _g in lst.audible(block.shape[1]):
+                key = (lst.source, ch)
+                if key in wanted:
+                    continue
+                wanted.add(key)
+                c = self.channels.get(key)
+                if c is None or c.an.sample_rate != rate:
+                    c = self.channels[key] = Channel(rate)
+                if lst.source not in peaks:
+                    peaks[lst.source] = (np.abs(block).max(axis=0) if len(block)
+                                         else np.zeros(block.shape[1]))
+                c.hear(block[:, ch - 1], float(peaks[lst.source][ch - 1]), dt)
+        for key in [k for k in self.channels if k not in wanted]:
+            del self.channels[key]
+
+    def _spectrum(self, lst: Listener, channels: int, power: list, shared: dict) -> tuple:
+        """(magnitude, row in `power`, gain²) of what `lst` hears. One tap
+        reads its channel's spectrum — one power row for every analyzer on
+        that channel (`shared`), scaled by each one's gain²; a mix of taps
+        sums their complex spectra and smooths the sum itself. Row 0 is
+        silence."""
+        taps = lst.audible(channels)
+        if not taps:
+            lst.an.rest()
+            return _QUIET, 0, 1.0
+        if len(taps) == 1:
+            ch, g = taps[0]
+            key = (lst.source, ch)
+            mag = self.channels[key].magnitude()
+            if mag is _QUIET:
+                return _QUIET, 0, 1.0
+            row = shared.get(key)
+            if row is None:
+                row = shared[key] = len(power)
+                power.append(mag * mag)
+            return (mag if g == 1.0 else abs(g) * mag), row, g * g
+        spec = None
+        for ch, g in taps:
+            x = self.channels[(lst.source, ch)].transform()
+            if x is not None:
+                spec = g * x if spec is None else spec + g * x
+        mag = lst.an.smooth(_QUIET if spec is None else np.abs(spec))
+        power.append(mag * mag)
+        return mag, len(power) - 1, 1.0
+
+    def _feed_main(self) -> None:
+        """The main analyzer's window: its source's mono this frame."""
         pending = self._mono(self.blocks.get(self.mode))
         if len(pending):
             self.analyser.feed(pending)
@@ -574,7 +701,6 @@ class AudioEngine:
             self._mix_idle = idle
             if idle >= MIX_IDLE_FRAMES:
                 self.analyser.feed(_SILENCE)
-        self.chain.step(dt)
 
     def _mono(self, block: np.ndarray | None) -> np.ndarray:
         """The analyzer's mono from its source's block: the mic's `channel`

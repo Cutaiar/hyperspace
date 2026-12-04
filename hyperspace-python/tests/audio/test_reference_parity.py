@@ -9,7 +9,7 @@ import pytest
 from legacy_chain import LegacyChain  # tests/legacy_chain.py — the frozen reference
 from support.analyzer import fixture_wavs, frames  # noqa: F401
 
-from hyperspace import bands
+from hyperspace import analyzer_pool, bands
 from hyperspace.analysis import FFT_SIZE, SMOOTHING, Analyser
 from hyperspace.analyzer import Analyzer, legacy_layout
 from hyperspace.bands import default_params
@@ -23,27 +23,73 @@ def settled(x: np.ndarray, t: np.ndarray) -> np.ndarray:
     return x[t >= 2.0]
 
 
-@pytest.mark.slow
-@pytest.mark.parametrize("clip,fps,dyn", [
-    ("gate-prover", 60, 1.0), ("brickwalled", 60, 1.0), ("sweep", 60, 1.0),
-    ("brickwalled", 120, 0.0),
-])
-def test_the_legacy_layout_moves_bit_for_bit_like_the_reference_chain(fixture_wavs, clip, fps, dyn):
-    """Legacy 6 reproduces the reference chain frame for frame — inp and out
-    array_equal, no tolerance."""
-    samples, sr = load_wav(fixture_wavs / f"{clip}.wav")
+# How far the analyzer may sit from the frozen reference chain, absolute, on
+# inp and out. Measured over every case below: at most 6.3e-15 (inp and
+# out), the trackers within 5e-15. The analyzer's arithmetic is numpy's over
+# a band axis and its band power is linear, not a dB round trip, so the
+# last bits differ and the chain's memory carries them on; the bound leaves
+# room for another machine's libm, and a real change moves the lanes by
+# many orders more (the regression test below).
+PARITY_ATOL = 1e-12
+
+
+def _drift(samples, sr, fps, dyn, frames_max=None, tweak=None) -> float:
+    """The worst |reference − analyzer| over inp and out, legacy layout."""
     old_an, new_an = Analyser(sr), Analyser(sr)
     old = LegacyChain(old_an)
     new = Analyzer(new_an, default_params(), layout=legacy_layout())
+    if tweak is not None:
+        tweak(new)
     old.dyn = new.dyn = dyn
-    for chunk, dt in frames(samples, sr, fps):
+    worst = 0.0
+    for k, (chunk, dt) in enumerate(frames(samples, sr, fps)):
+        if frames_max is not None and k >= frames_max:
+            break
         old_an.feed(chunk)
         new_an.feed(chunk)
         old.step(dt)
         lanes = new.step(dt)
         assert lanes is new.lanes and lanes is new.out
-        assert np.array_equal(old.inp, new.inp)
-        assert np.array_equal(old.out, new.out)
+        worst = max(worst, float(np.abs(old.inp - new.inp).max()),
+                    float(np.abs(old.out - new.out).max()))
+    return worst
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("clip,fps,dyn", [
+    ("gate-prover", 60, 1.0), ("brickwalled", 60, 1.0), ("sweep", 60, 1.0),
+    ("brickwalled", 120, 0.0),
+])
+def test_the_legacy_layout_moves_like_the_reference_chain_within_the_parity_tolerance(
+        fixture_wavs, clip, fps, dyn):
+    """Legacy 6 follows the reference chain frame for frame: inp and out
+    within PARITY_ATOL of it, on every frame of every golden clip."""
+    samples, sr = load_wav(fixture_wavs / f"{clip}.wav")
+    assert _drift(samples, sr, fps, dyn) <= PARITY_ATOL
+
+
+def _off_by_one_bin(a: Analyzer) -> None:
+    a._wlo[2] += 1                      # MIDB's support starts a bin high
+    a._w[2] = a._w[2][1:]
+    a._W = None
+
+
+def _coefficient(monkeypatch):
+    def tweak(_a):
+        monkeypatch.setattr(analyzer_pool, "COUPLE", bands.COUPLE * 1.001)
+    return tweak
+
+
+@pytest.mark.parametrize("regression", ["band off by one bin", "coupling 0.1% off"])
+def test_the_parity_tolerance_still_catches_a_real_regression(fixture_wavs, monkeypatch,
+                                                              regression):
+    """A band reading one bin off, or one coefficient a thousandth off,
+    drifts from the reference by orders of magnitude more than PARITY_ATOL
+    within a few seconds of the brickwalled clip."""
+    samples, sr = load_wav(fixture_wavs / "brickwalled.wav")
+    tweak = _off_by_one_bin if regression == "band off by one bin" else _coefficient(monkeypatch)
+    assert _drift(samples, sr, 60, 1.0, frames_max=240) <= PARITY_ATOL
+    assert _drift(samples, sr, 60, 1.0, frames_max=240, tweak=tweak) > 1e3 * PARITY_ATOL
 
 
 @pytest.mark.parametrize("case", ["gate-prover-means", "brickwalled-sd-dyn1", "brickwalled-sd-dyn0"])
