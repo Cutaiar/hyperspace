@@ -10,6 +10,8 @@ import time
 import numpy as np
 from support.graph_areas import drawn_ids
 from support.graphview import stacked, views
+from support.loadable import have_channels
+from support.media_channels import EIGHT
 from support.modulator_wiring import rig as wiring_rig
 from support.node_desk import pick_node
 from support.node_desk import rig as desk_rig  # noqa: F401
@@ -45,7 +47,7 @@ def test_every_wire_of_the_section_is_a_cable_on_the_canvas():
     assert not spec.notes
     g = G.build_graph(views(Switches()), wired_wiring(spec.wiring()), effects=("acid.2",))
     view = graphview.build(Bindings(), Registry(), None, None, g, spec)
-    wires = [c for c in view.cables if c.kind == "render" and not G.is_bus(c.ref)]
+    wires = [c for c in view.cables if c.kind == "render" and not G.is_fixture_wire(c.ref)]
     assert [c.ref for c in wires] == list(spec.wires)
     # and the meta controller's bus cables into the ports the section
     # leaves to All outputs (its own wire takes output.1.hands)
@@ -102,47 +104,35 @@ def test_an_unreached_node_is_drawn_faint_never_hidden(shell_rig):  # noqa: F811
     assert "reaches nothing" not in groups
 
 
-def test_the_media_area_has_one_node_per_channel_and_draws_only_what_is_wired_or_picked(
-        shell_rig, monkeypatch):  # noqa: F811
-    """The eight channels are eight source nodes in the media area
+def test_the_media_area_has_one_node_per_channel_the_patch_has(shell_rig, monkeypatch):  # noqa: F811
+    """The patch's channels are source nodes in the media area
     (`render:channel.<c>`, kind `channel`, a picture out each, the channel's
-    `media.<c>.*` params on it); a channel no cable leaves is idle, whatever its bin
-    holds: not on the canvas until the picker brings it on, and Delete takes
-    it off again. The backdrop is drawn only when the section wires or declares it. A
-    wire from `channel.a` — into an effect's `aux` port, or under the scene as
-    the backdrop — is drawn from the one `channel.a` node."""
-    from hyperspace.media.channels import CHANNELS
+    `media.<c>.*` params on it), and no other letter is; one the patch has is
+    drawn, wired or not, filled or not, as any node of its section. A wire
+    from `channel.a` — into an effect's `aux` port, or under the scene as the
+    backdrop — is drawn from the one `channel.a` node."""
     rig = shell_rig
+    have_channels(rig, EIGHT)
 
     view = build(rig)
     media = [n for n in view.nodes if n.area == graphview.MEDIA]
     chans = [n for n in media if n.id.startswith("render:channel.")]
-    assert [n.id for n in chans] == [f"render:channel.{c}" for c in CHANNELS]
+    assert [n.id for n in chans] == [f"render:channel.{c}" for c in EIGHT]
     assert all(n.kind == "channel" and n.ports[0].id == f"rout:channel.{n.id[-1]}"
                for n in chans)
     assert owner_of(view, "media.c.jog") == "render:channel.c"
+    assert view.node("render:channel.i") is None
     assert view.node("render:backdrop") is None
     assert owner_of(view, "backdrop.alpha") == "group:backdrop"
-    assert all(n.idle for n in chans)                       # nothing in a bin, no cable
-    # a channel is outside the patch (its title is marked); a modifier or an LFO is not
-    assert all(graphview.outside(n) for n in chans)
+    assert not any(n.idle for n in chans)                   # no cable, still the patch's
+    # a channel is the patch's own (no lock on its title), as a modifier or an LFO is
+    assert not any(graphview.outside(n) for n in chans)
     assert not [n.id for n in view.nodes if n.kind in ("lfo", "modifier") and graphview.outside(n)]
     assert graphview.AREAS.index(graphview.MEDIA) < graphview.AREAS.index(graphview.SCENE_AREA)
     lay = graphview.layout(view, collapsed=lambda nid: True)
-    assert not [n.id for n in chans if n.id in lay.nodes]
-    # one brought on has a place; every area's line of idle nodes is gone
-    lay = graphview.layout(view, collapsed=lambda nid: True, revealed={"render:channel.c"})
-    assert [n.id for n in chans if n.id in lay.nodes] == ["render:channel.c"]
+    assert [n.id for n in chans if n.id in lay.nodes] == [n.id for n in chans]
     assert not hasattr(lay, "lines")
-    st = {"revealed": {"render:channel.c"}}
-    c = view.node("render:channel.c")
-    assert ui_graph.drawn_node(st, c) and not ui_graph.drawn_node(st, view.node("render:channel.d"))
-    # Delete on it: off the canvas, nothing refused, nothing of the patch changed
-    assert ui_graph.take_off(st, c) == ui_graph.OFF_CANVAS.format(label=c.label)
-    assert not ui_graph.drawn_node(st, c) and ui_graph.take_off(st, c) is None
-    # a bin with something in it is still idle: a channel is drawn once wired or picked
-    rig.reg.media.assign("b", 0, "shared:loops/tunnel.mp4")
-    assert build(rig).node("render:channel.b").idle
+
     # a wire from channel.a into an effect's aux, with the backdrop on a as well
     spec = G.read_graph({"frame": "wired", "wires": [
         {"from": "channel.a", "to": "backdrop.image"}, {"from": "shape", "to": "scene.geometry"},
@@ -163,13 +153,12 @@ def test_the_media_area_has_one_node_per_channel_and_draws_only_what_is_wired_or
     assert graphview.spec_name(wired.src_port, g) == ("channel.a", None)
     assert graphview.spec_name("rout:channel.e", g) == ("channel.e", None)  # not in the graph
 
-    # the page draws a channel's node once the picker brings it on, a filled bin or not
-    rig.reg.media.assign("a", 0, "shared:x.png")
-    ui_graph.pick_channel(rig.panel, "c")
+    # the page draws a channel the picker makes, and every one the patch has
+    assert ui_graph.add_render(rig.panel, ui_graph.render_edit(rig.panel), "channel") is None
     frame(rig.panel, "graph")
     frame(rig.panel, "graph")
-    assert "render:channel.c" in drawn_ids(rig, monkeypatch)
-    assert "render:channel.a" not in drawn_ids(rig, monkeypatch)
+    drawn = drawn_ids(rig, monkeypatch)
+    assert {f"render:channel.{c}" for c in "abcdefghi"} <= set(drawn)
 
 
 def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
@@ -201,7 +190,7 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     assert owner_of(view, rot) == "render:shape"
     assert owner_of(view, "fx.acid.mix") == "render:acid"
     assert owner_of(view, "fx.palette.mix") == "render:palette"
-    assert owner_of(view, "fx.mix") == "group:fx"            # (no pipeline end to own it)
+    assert owner_of(view, "fx.face_map") == "render:shape"   # (the faces it maps onto)
     assert owner_of(view, "fx.trail.fade") == "render:trail"
     assert owner_of(view, "dream.mix") is None             # (no dream.* param)
     assert owner_of(view, "camera.zoom") == "render:shape"   # (its world pose: not a camera)
@@ -312,7 +301,6 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     assert graphview.spec_name("rin:shape/faces", g) == ("shape.faces", None)
     assert graphview.spec_name("rin:backdrop/image", g) == ("backdrop.image", None)
     assert graphview.spec_name("rout:shape", g) == ("shape", None)
-    assert graphview.spec_name("render:camera", g)[0] is None
 
 
 def test_a_connected_kinect_is_drawn_with_no_cable(shell_rig, monkeypatch):  # noqa: F811

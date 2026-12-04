@@ -8,7 +8,7 @@ from support.audio_mix import Sine
 from support.media_mixer import DT, opened, rig
 
 from hyperspace.analysis import FFT_SIZE, Analyser
-from hyperspace.audio import AudioEngine, _Ring
+from hyperspace.audio import AudioEngine, Bus
 from hyperspace.media import mixer as M
 from hyperspace.routing_sources import Sources
 
@@ -23,13 +23,13 @@ def heard(n=1, amp=0.5, amp_r=None):
     return m, f
 
 
-def test_the_ring_copies_wraps_and_keeps_the_newest_under_overflow():
-    r = _Ring(8)
+def test_the_bus_copies_wraps_and_keeps_the_newest_under_overflow():
+    r = Bus(1, 8, 1.0)
     r.push(np.array([1.0, 2.0, 3.0]))
-    assert list(r.drain()) == [1.0, 2.0, 3.0]
+    assert list(r.drain()[:, 0]) == [1.0, 2.0, 3.0]
     assert len(r.drain()) == 0
     r.push(np.arange(10.0))  # overflow: only the last 8 survive
-    assert list(r.drain()) == list(np.arange(2.0, 10.0))
+    assert list(r.drain()[:, 0]) == list(np.arange(2.0, 10.0))
 
 
 @pytest.mark.usefixtures("fake_sd")
@@ -44,7 +44,7 @@ def test_blocks_pushed_before_a_drain_arrive_distinct_and_in_order():
     m.poll(DT, 0.1)
     second = s.pull().mean(axis=1)
     assert not np.allclose(first, second)
-    got = a._ring.drain()
+    got = a._bus.drain()[:, 0]
     assert len(got) == 2 * M.BLOCK
     np.testing.assert_allclose(got[: M.BLOCK], first, atol=1e-6)
     np.testing.assert_allclose(got[M.BLOCK:], second, atol=1e-6)
@@ -62,18 +62,19 @@ def test_callbacks_only_fill_the_ring_and_the_frame_step_runs_the_chain(fake_sd)
     a = AudioEngine(48_000.0)
     assert a.start_mic(2)
     stream = FakeStream.opened[-1]
-    assert stream.running and stream.device == 2 and stream.samplerate == 48_000.0 and stream.channels == 1
+    assert stream.running and stream.device == 2 and stream.samplerate == 48_000.0 and stream.channels == 2
     assert a.on and a.mode == "mic" and a.label == "System · BlackHole 2ch" and a.rate == 48_000.0
     n = 4800
     tone = np.sin(2 * np.pi * 1000 * np.arange(n) / 48_000.0)
     stream.push(tone)                         # the callback only copies into the ring
-    assert a._ring.avail == n
+    assert a._bus.avail == n
     fed = []
     a.analyser.feed = lambda x: fed.append(x)   # the frame loop drains the ring…
     stepped = []
-    a.chain.step = lambda dt: stepped.append(dt)
+    a.pool.step = lambda members, power, rows, scales, dt: stepped.extend(
+        dt for m in members if m is a.chain)
     a.step(1 / 60)
-    assert len(fed) == 1 and len(fed[0]) == n and a._ring.avail == 0
+    assert len(fed) == 1 and len(fed[0]) == n and a._bus.avail == 0
     assert stepped == [1 / 60]                # …and runs the chain, once per frame
     a.step(1 / 60)
     assert len(fed) == 1 and stepped == [1 / 60] * 2, "an empty ring still steps the chain"

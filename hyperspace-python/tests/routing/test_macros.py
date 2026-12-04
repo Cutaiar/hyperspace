@@ -141,11 +141,11 @@ def test_a_depth_range_crossing_zero_flips_the_route():
 
 
 def test_a_depth_subscriber_follows_its_route_when_the_row_moves():
-    table = Bindings([Binding("lfo:1", "fx.mix", "push", 0.3)])
-    table.set_macros({"macro.1": {"subs": [depth_sub("lfo:1", "fx.mix")]}})
+    table = Bindings([Binding("lfo:1", "view.lines_alpha", "push", 0.3)])
+    table.set_macros({"macro.1": {"subs": [depth_sub("lfo:1", "view.lines_alpha")]}})
     b = table.bindings[0]
     table.move_route(b, source="lfo:0")
-    assert [s.depth for _, s in table.depth_subs(b)] == [("lfo:0", "fx.mix")]
+    assert [s.depth for _, s in table.depth_subs(b)] == [("lfo:0", "view.lines_alpha")]
     table.move_route(b, target="view.bright")
     assert table.macros["macro.1"].subs[0].depth == ("lfo:0", "view.bright")
     table.remove(b)

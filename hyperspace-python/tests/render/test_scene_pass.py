@@ -67,6 +67,86 @@ def test_an_opacity_at_zero_takes_its_layer_away_and_one_changes_nothing(ctx):
 
 
 @pytest.mark.slow
+def test_opaque_faces_hide_the_edges_behind_them_and_translucent_ones_hide_none(ctx):
+    from hyperspace.render import render_offscreen
+
+    def frame(**kw):
+        s = ViewState(shape=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
+                      points=False, **kw)
+        return render_offscreen(s, 320, 240, ctx=ctx, t_now=0.0).astype(int)
+
+    ink = int((frame(faces=False).max(axis=2) > 8).sum())
+
+    def edges_seen(k):
+        fill = frame(faces=True, lines=False, faces_opacity=k)
+        both = frame(faces=True, faces_opacity=k)
+        return int((np.abs(both - fill).max(axis=2) > 8).sum())
+
+    assert edges_seen(0.0) > 0.9 * ink
+    assert 0 < edges_seen(1.0) < 0.75 * ink
+
+
+@pytest.mark.slow
+def test_opaque_faces_of_a_partial_weight_hide_no_edges(ctx):
+    """Mysterium Cosmographicum's solids draw their faces at a weight of
+    0.6: at opacity 1 they still let the edges behind them show."""
+    from hyperspace import geometry
+    from hyperspace.render import render_offscreen
+
+    shape = next(i for i, s in enumerate(geometry.SHAPES)
+                 if s.name.startswith("Mysterium"))
+
+    def frame(**kw):
+        s = ViewState(shape=shape, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4,
+                      pitch=0.25, points=False, faces=True, **kw)
+        return render_offscreen(s, 320, 240, ctx=ctx, t_now=0.0).astype(int)
+
+    def edges_seen(k):
+        both, fill = frame(faces_opacity=k), frame(lines=False, faces_opacity=k)
+        return int((np.abs(both - fill).max(axis=2) > 8).sum())
+
+    assert edges_seen(1.0) > 0.9 * edges_seen(0.0)
+
+
+@pytest.mark.slow
+def test_faces_grow_brighter_as_their_opacity_rises(ctx):
+    from hyperspace.render import render_offscreen
+
+    def fill(k):
+        s = ViewState(shape=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
+                      points=False, lines=False, faces=True, faces_opacity=k)
+        return render_offscreen(s, 320, 240, ctx=ctx, t_now=0.0).astype(int)
+
+    faint, solid = fill(0.0), fill(1.0)
+    covered = solid.max(axis=2) > 8
+    assert solid[covered].mean() > 2 * faint[covered].mean()
+
+
+@pytest.mark.slow
+def test_opaque_faces_are_lit_by_how_squarely_they_face_the_eye(ctx):
+    from hyperspace.render import FACING_FLOOR, render_offscreen
+
+    s = ViewState(shape=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
+                  points=False, lines=False, faces=True, faces_opacity=1.0)
+    grey = render_offscreen(s, 320, 240, ctx=ctx, t_now=0.0).astype(int)[..., 0]
+    tones = grey[grey > 8]
+    flat = 255 / 2.8                     # a plain face's shade, unlit
+    assert tones.max() <= flat + 1
+    assert tones.min() >= FACING_FLOOR * flat - 1
+    assert tones.max() - tones.min() > 20
+
+
+def test_the_eye_point_is_where_the_eye_matrix_looks_from():
+    from hyperspace.geometry import eye_matrix
+    from hyperspace.render import _eye_point
+
+    assert _eye_point(eye_matrix(400, 300, distance=3.0)) == pytest.approx((0, 0, 3.0))
+    yawed = np.array(_eye_point(eye_matrix(400, 300, distance=3.0, yaw=0.5)))
+    assert np.linalg.norm(yawed) == pytest.approx(3.0)
+    assert yawed[0] != pytest.approx(0.0)
+
+
+@pytest.mark.slow
 @pytest.mark.parametrize("zoom", [0.5, 2.0])
 def test_on_the_fitted_field_the_strokes_scale_with_the_copies(ctx, zoom):
     """Fit frames the copy (its scale is never under the framed size, as a
@@ -252,3 +332,59 @@ def test_two_scenes_pose_a_shared_shape_once_and_draw_it_through_each_eye(ctx):
     finally:
         for f in fbos:
             f.release()
+
+
+def _two_faces(ctx, near_first: bool):
+    """A tilted fading face (weight 0.5) in front of a face-on solid one,
+    both over the middle of a 64² target, drawn opaque (`_solid_faces`) in
+    the order given: the middle pixel's grey."""
+    from hyperspace.geometry import eye_matrix
+    from hyperspace.render import Renderer, _eye_point
+
+    W = 64
+    tex, dep = ctx.texture((W, W), 4), ctx.depth_texture((W, W))
+    fbo = ctx.framebuffer(color_attachments=[tex], depth_attachment=dep)
+    r = Renderer(ctx)
+    p = r._face_prog
+    vp = eye_matrix(W, W)
+    s = ViewState(faces=True, faces_opacity=1.0)
+    r._camera_uniforms(p, (np.asarray(vp, "f4").T.tobytes(), np.eye(4, dtype="f4").tobytes()),
+                       -1.0)
+    r._face_uniforms(p, s, 0.0)
+    p["u_mode"].value = 0
+    p["u_bmp_on"].value = 0
+    p["u_pic_on"].value = 0
+    p["u_solid"].value = (1.0, 1.0)
+    p["u_eye"].value = _eye_point(vp)
+
+    def quad(z0, tilt, weight):
+        c = [(-3, -3), (3, -3), (3, 3), (-3, -3), (3, 3), (-3, 3)]
+        return [(x, y, z0 + tilt * y, 1.0, 0.5, 0.5, 0.05, 0.0, weight) for x, y in c]
+
+    near, far = quad(0.5, 0.8, 0.5), quad(-0.5, 0.0, 1.0)
+    verts = np.array(near + far if near_first else far + near, dtype="f4")
+    r._fbuf.orphan(verts.nbytes)
+    r._fbuf.write(verts.tobytes())
+    r._rows_into_ibuf(np.array([[0.0, 0.0, 1.0, 1.0]], dtype="f4"))
+    fbo.use()
+    ctx.viewport = (0, 0, W, W)
+    ctx.clear(0.0, 0.0, 0.0, 1.0)
+    fbo.depth_mask = False
+    ctx.enable(moderngl.DEPTH_TEST | moderngl.BLEND)
+    blend = (moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA)
+    try:
+        r._solid_faces(fbo, True, p, blend,
+                       lambda: r._fvao.render(moderngl.TRIANGLES, vertices=12, instances=1))
+        img = np.frombuffer(fbo.read(components=4), np.uint8).reshape(W, W, 4)
+        return int(img[W // 2, W // 2, 0])
+    finally:
+        ctx.disable(moderngl.DEPTH_TEST)
+        for res in (fbo, tex, dep):
+            res.release()
+
+
+def test_an_opaque_fading_face_shows_over_a_solid_one_behind_it_in_either_order(ctx):
+    solid = 255 / 2.8                    # the solid face: flat, face-on, unfaded
+    near_first, far_first = _two_faces(ctx, True), _two_faces(ctx, False)
+    assert near_first == pytest.approx(far_first, abs=1)
+    assert near_first < solid - 3

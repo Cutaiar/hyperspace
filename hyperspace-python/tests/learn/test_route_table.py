@@ -53,7 +53,7 @@ def test_centred_target_is_a_declared_symmetric_linear_continuous_range(rig):
     yes += ["camera.yaw", "camera.pitch", "camera.pan.x", "camera.pan.y", "view.frac_dive"]
     for pid in yes:
         assert centred_target(reg[pid]), pid
-    for pid in ("view.speed", "view.bright", "camera.zoom", "fx.mix",
+    for pid in ("view.speed", "view.bright", "camera.zoom", "view.lines_alpha",
                 "view.plane.XY", "view.shape", "camera.reset"):
         assert not centred_target(reg[pid]), pid
     from hyperspace.params import Param
@@ -125,7 +125,7 @@ def test_a_one_sided_axis_on_a_one_sided_param_is_the_fader_at_one(rig):
     for u in (0.0, 0.4, 1.0):                    # the hand is the fader, end to end
         played(rig, u, 0.0, lane=7)
         assert p.eff_norm == pytest.approx(u)
-    for pid in ("view.speed", "view.inst_amp", "camera.zoom", "fx.mix"):
+    for pid in ("view.speed", "view.inst_amp", "camera.zoom", "view.lines_alpha"):
         b = learned(rig, pid, "hand:2")          # neither keyword: today's row
         assert b == Binding("hand:2", pid, "position", 1.0), pid
 
@@ -207,7 +207,7 @@ def test_a_band_lane_and_an_lfo_land_as_calm_pushes_about_the_base(rig):
     reg = rig.reg
     assert LANE_DEPTH == 0.12 and LANE_SCHEME == "lane"
     assert LANE_DEPTH * (1.0 / CEIL) == pytest.approx(0.046, abs=0.001)
-    for pid in ("view.bright", "view.speed", "fx.mix", "camera.zoom",        # one-sided
+    for pid in ("view.bright", "view.speed", "view.lines_alpha", "camera.zoom",        # one-sided
                 "rot.rate.XY", "camera.yaw", "camera.pan.x"):               # centred on zero
         p = reg[pid]
         for centred in (False, True):

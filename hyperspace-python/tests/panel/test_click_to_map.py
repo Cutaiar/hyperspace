@@ -14,25 +14,25 @@ from support.routing import legacy6_routes
 from support.ui_desk import _control
 from support.ui_shell import _click, _learn_over, frame, rig  # noqa: F401
 
-from hyperspace import apc40, routing, ui, ui_desk, ui_routing
+from hyperspace import apc40, routing, ui, ui_desk, ui_pane, ui_routing
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.learn import Learn
 from hyperspace.ui import PAGE_KEYS, Panel
 
-# the sections `ui.page` focuses with a `_page_<key>` body of their own (GRAPH is always drawn,
-# the fx section is `ui_fx.page`'s; playlist is GRAPH's deck row, lookback shows fx)
-DRAWN = [k for k in PAGE_KEYS if k not in ("fx", "graph", "playlist", "lookback")]
+# the sections `ui.page` focuses with a `_page_<key>` body of their own (GRAPH is always drawn;
+# a retired slot shows the selection)
+DRAWN = [k for k in PAGE_KEYS if k in ui_pane.KEYS]
 
 
 def _a_file_path(rig, monkeypatch) -> str:
-    """A file-path param (Kind.TEXT) drawn on the media page by the
+    """A file-path param (Kind.TEXT) drawn in the fractal section by the
     panel's own widget (`Panel._path`); no page draws a TEXT param of its
     own, and the widget's contract holds. Returns its id."""
     view, pid = rig.view, "view.test_file"
     view.test_file = ""
     rig.reg.text(pid, "Test file", lambda: view.test_file,
                  lambda v: setattr(view, "test_file", v), group="view")
-    monkeypatch.setattr(type(rig.panel), "_page_media", lambda self, dt: self._path(pid))
+    monkeypatch.setattr(type(rig.panel), "_page_fractal", lambda self, dt: self._path(pid))
     return pid
 
 
@@ -128,7 +128,7 @@ def _a_click_on_a_param(rig, monkeypatch):
         assert lrn.control is None and reg[pid].base == before, pid
         assert any(b.source == "cc:*:19" and b.target == pid for b in table.desk()), pid
     path = _a_file_path(rig, monkeypatch)
-    frame(panel, "media")
+    frame(panel, "fractal")
     frame(panel)
     lrn.pick(_control("D5").source)
     frame(panel)

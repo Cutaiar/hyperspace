@@ -189,7 +189,7 @@ def test_routing_offers_every_source_and_only_patch_params_as_bases(rig):  # noq
 
     offered = ui_routing.base_targets(panel)
     ids = {q.id for q in offered}
-    assert "view.bright" in ids and "fx.mix" in ids
+    assert "view.bright" in ids and "view.lines_alpha" in ids
     assert not ids & {"tempo.bpm", "master.gain", "band.sel.trim", "band.0.trim"}
     assert all(part_of(q) == "patch" and q.persist and not q.alias for q in offered)
     assert not any(q.group == "macro" for q in offered)

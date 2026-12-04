@@ -48,7 +48,7 @@ from __future__ import annotations
 
 from imgui_bundle import imgui
 
-from . import ui, ui_lfo, undo
+from . import ui, ui_lfo, ui_tempo, undo
 from .envelope import (
     ATTACK,
     DECAY,
@@ -219,7 +219,7 @@ def _transport(panel, seq) -> None:
     panel._button(f"{g}.trigger", "restart", small=True)
     clock = getattr(panel, "clock", None)
     step = "stopped" if seq.playhead is None else f"step {seq.playhead + 1}/{seq.length}"
-    w = ui._micro_width(step) + (2 * ui_lfo.BEAT_R + 10 + 4 * 12 + 8 if clock else 0)
+    w = ui._micro_width(step) + (ui_tempo.beats_w() + 8 if clock else 0)
     # flush right on the transport's line, or (the side pane) on a line of its own
     if ui.beside(w + 4):
         imgui.same_line(imgui.get_content_region_avail().x + imgui.get_cursor_pos_x() - w - 4)
@@ -228,7 +228,7 @@ def _transport(panel, seq) -> None:
                                - w - 4)
     h = imgui.get_frame_height()
     if clock is not None:
-        ui_lfo._beats(clock, h)
+        ui_tempo.beats(clock, h)
         imgui.same_line()
     imgui.begin_group()
     imgui.dummy(imgui.ImVec2(0, max(0.0, (h - ui.FONT_MICRO) / 2 - 4)))
