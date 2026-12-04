@@ -512,6 +512,9 @@ class MidiDevice(Base):
                 idle.close()        # its app watch's thread goes with it
             raise
         self.io.idle = idle
+        if not hasattr(self.io.profile, "degrees_of_freedom"):
+            from .desk_shape import Shape
+            self.io.shape = Shape(e.get("port") or self.io.port_match, c.home)
 
     def _primary(self) -> bool:
         table = self.table
