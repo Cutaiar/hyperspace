@@ -2031,7 +2031,7 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
         if said := _off_air(h, "pass", off_air_pass):
             ok, reloader.runtime_error = False, said
         if devs is not None:        # the sinks read effective values out
-            devs.send(reg, chain)
+            devs.send(reg, audio)   # every analyzer's lanes, the main one's while it runs
             if devs.error and ok:
                 ok, reloader.runtime_error = False, devs.error
     except Exception as e:  # noqa: BLE001

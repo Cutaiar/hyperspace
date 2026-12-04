@@ -67,6 +67,7 @@ is not touched: a route's depth is the depth it was.
 from __future__ import annotations
 
 import copy
+import json
 import math
 import re
 import warnings
@@ -191,7 +192,7 @@ PATCH_GROUPS = ("view", "rot", "camera", "eye", "pattern", "fx", "media",
 # `grip` (the hand rig): a patch's own, each deck's. The on-air deck's acts on the one world
 # `world`: `world.reset`, over the one `world.World` both decks draw from
 SHARED_META_GROUPS = ("tempo", "hands", "band", "master", "scene", "audio", "output",
-                  "overlay", "ui", "desk", "playlist", "world")
+                  "overlay", "ui", "desk", "playlist", "world", "analyzer")
 # the shared meta params inside a patch group, by
 # group → the last segment of their ids — `ghost.mirror`. They keep their group
 # (the HANDS page lists the group; an id is a saved format) and are the meta
@@ -832,6 +833,17 @@ def chase_reaches(p: Param) -> bool:
     deck's verb never writes it; a macro is left out (`CHASE_REFUSED_GROUPS`)."""
     return (p.kind is Kind.CONTINUOUS and p.modulatable and part_of(p) == "patch"
             and p.group not in CHASE_REFUSED_GROUPS)
+
+
+def is_main_band_id(pid: str) -> bool:
+    """Is `pid` one of the main analyzer's ``band.*`` params — ``band.3.atk``,
+    ``band.select``, ``band.sel.fn`` — rather than an analyzer device's
+    (``band.<id>.*``, an id never decimal and never one of these words)?"""
+    head, dot, rest = pid.partition(".")
+    if head != "band" or not dot:
+        return False
+    seg = rest.partition(".")[0]
+    return seg.isdecimal() or seg in ("select", "add", "remove", "reset", "sel")
 
 
 def part_of(p: Param) -> str | None:
@@ -2876,8 +2888,8 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
     fmt_hz = lambda v: f"{v:.0f} Hz" if v < 1000 else f"{v / 1000:.2f} kHz"
 
     def band_params(prefix: str, idx: Callable[[], int], label_of: Callable[[str], str],
-                    alias: bool = False):
-        g = "band"
+                    alias: bool = False, chain=chain, g: str = "band", set_shaper=None):
+        set_shaper = control.set_shaper if set_shaper is None else set_shaper
         # where the band listens: centre, Q and curve retune the analyzer in
         # place (weights recomputed, trackers keep running)
         r.continuous(f"{prefix}.f", label_of("Centre"),
@@ -2900,7 +2912,7 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
                    "bin equally (the reference), the others taper toward the edges.")
         r.enum(f"{prefix}.fn", label_of("Transfer"),
                lambda: chain().params[idx()].fn,
-               lambda fn: control.set_shaper(idx(), fn), shaper_tags, group=g, alias=alias)
+               lambda fn: set_shaper(idx(), fn), shaper_tags, group=g, alias=alias)
         r.enum(f"{prefix}.norm", label_of("Normalise"),
                lambda: chain().params[idx()].norm,
                lambda v: setattr(chain().params[idx()], "norm", int(v)), NORMS,
@@ -2919,7 +2931,8 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
 
     def build_bands():
         g = "band"
-        r.remove_prefix("band.")
+        for pid in [p.id for p in r if is_main_band_id(p.id)]:
+            r.remove(pid)
         r.enum("band.select", "Analyzer band", lambda: control.selb,
                lambda i: setattr(control, "selb", i), lambda: chain().band_names, group=g,
                persist=False, modulatable=False,
@@ -2952,6 +2965,61 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
     r.real_of = real_of
     build_bands()
     control.on_layout = build_bands
+
+    # ---- the analyzer devices ----
+    # One block per analyzer the engine lists (`AudioEngine.listed`), each
+    # under ``band.<id>.``, group `analyzer`: its layout as text (what a
+    # show saves; landing it rebuilds this block), its three master knobs
+    # and a strip per band. Rebuilt whenever the set of analyzers or one's
+    # layout changes (`AudioEngine.on_analyzers`).
+    def analyzer_params(lst) -> None:
+        g = "analyzer"
+        pre = f"band.{lst.id}"
+        ch = lambda: lst.chain
+
+        def set_layout(text: str) -> None:
+            try:
+                layout = json.loads(text)
+                before = ch().layout_version
+                ch().apply_layout(layout)
+            except (ValueError, TypeError, KeyError) as e:
+                warnings.warn(f"{pre}.layout: {e}", stacklevel=2)
+                return
+            if ch().layout_version != before:
+                audio.analyzers_changed()
+
+        def set_shaper(i: int, fn: int) -> None:
+            ch().params[i].fn = fn
+            ch().st[i] = {}
+
+        r.text(f"{pre}.layout", f"{lst.label} layout",
+               lambda: json.dumps(ch().layout(), sort_keys=True), set_layout, group=g,
+               tip="The analyzer's bands, where each listens. Saved with the show.")
+        r.continuous(f"{pre}.gain", f"{lst.label} drive",
+                     lambda: ch().gain, lambda v: setattr(ch(), "gain", v),
+                     taper=tapers.T_DRIVE, fmt=tapers.fmt_gain, group=g, modulatable=False,
+                     tip="Gain on every band's fader of this analyzer, after the transfer stage.")
+        r.continuous(f"{pre}.dyn", f"{lst.label} dynamics",
+                     lambda: ch().dyn, lambda v: setattr(ch(), "dyn", v),
+                     taper=tapers.T_DYN, fmt=tapers.fmt_gain, group=g, modulatable=False)
+        r.continuous(f"{pre}.trim", f"{lst.label} trim",
+                     lambda: ch().trim, lambda v: setattr(ch(), "trim", v),
+                     taper=tapers.T_TRIM, fmt=tapers.fmt_db, group=g, modulatable=False,
+                     tip="One offset added to every band's trim of this analyzer.")
+        for i, name in enumerate(ch().band_names):
+            band_params(f"{pre}.{i}", (lambda i=i: i),
+                        lambda lb, b=name: f"{lst.label} {b} {lb.lower()}",
+                        chain=ch, g=g, set_shaper=set_shaper)
+
+    def build_analyzers() -> None:
+        for pid in [p.id for p in r if p.group == "analyzer"]:
+            r.remove(pid)
+        for lst in (audio.listed() if hasattr(audio, "listed") else ()):
+            analyzer_params(lst)
+
+    build_analyzers()
+    if hasattr(audio, "on_analyzers"):
+        audio.on_analyzers = build_analyzers
 
     # ---- audio transport (only what the engine exposes headlessly) ----
     g = "audio"

@@ -37,6 +37,7 @@ import soundfile as sf
 
 from .analysis import FFT_SIZE, Analyser
 from .analyzer import Analyzer
+from .bands import CEIL
 
 MIX_IDLE_FRAMES = 6    # frames with no push from the mixer before the mix reads silence
 _SILENCE = np.zeros(FFT_SIZE)    # the analyser's window of nothing (mix mode, no push)
@@ -132,6 +133,96 @@ class Bus:
         return out
 
 
+# what an analyzer id may not be: the primary's own segments under `band.`
+RESERVED_IDS = frozenset(("sel", "select", "add", "remove", "reset"))
+ID_FORBIDDEN = ".@: "
+
+
+def id_refusal(ident: str) -> str | None:
+    """Why `ident` cannot name an analyzer device, or None. It is the
+    second segment of ``band.<id>.*`` and the qualifier of ``lane@<id>``,
+    so no ``.``, ``@``, ``:`` or space; never purely decimal (``band.2.atk``
+    is the primary's band 2); never one of the primary's own words."""
+    if not ident:
+        return "an analyzer needs an id"
+    if any(c in ident for c in ID_FORBIDDEN):
+        return f"{ident!r}: an analyzer id holds no '.', '@', ':' or space"
+    if ident.isdecimal():
+        return f"{ident!r}: an analyzer id is never only digits"
+    if ident in RESERVED_IDS:
+        return f"{ident!r} is a word the main analyzer's controls use"
+    return None
+
+
+def parse_taps(raw) -> list[tuple[int, float]]:
+    """An entry's `taps` as [(channel, gain)]: each a channel number
+    (1-based, gain 1) or a ``[channel, gain]`` pair; none, channel 1. A
+    channel below 1 is a ValueError, a gain that is not a number a TypeError."""
+    if raw is None:
+        return [(1, 1.0)]
+    if not isinstance(raw, list | tuple):
+        raw = [raw]
+    out: list[tuple[int, float]] = []
+    for t in raw:
+        ch, gain = (t[0], t[1]) if isinstance(t, list | tuple) and len(t) == 2 else (t, 1.0)
+        if isinstance(ch, bool) or not isinstance(ch, int) or ch < 1:
+            raise ValueError(f"a tap's channel is a number from 1, not {ch!r}")
+        if isinstance(gain, bool) or not isinstance(gain, int | float):
+            raise TypeError(f"a tap's gain is a number, not {gain!r}")
+        out.append((int(ch), float(gain)))
+    return out or [(1, 1.0)]
+
+
+class Listener:
+    """One analyzer device's analysis, owned by the engine: the source it
+    listens to (a bus name), its taps on that source's channels — each
+    ``(channel, gain)``, summed to mono; gain 0 mutes — and its own
+    Analyser and Analyzer. `live` says whether its source was there this
+    frame; while it is not, its lanes are not live and its routes rest.
+    A Listener outlives its device's absence (`listed` False): its
+    layout and knobs wait for it to come back."""
+
+    def __init__(self, ident: str, source: str, taps, name: str = "",
+                 rate: float = 48_000.0):
+        self.id = ident
+        self.source = source
+        self.taps = list(taps)
+        self.name = name
+        self.an = Analyser(rate)
+        self.chain = Analyzer(self.an)
+        self.live = False
+        self.listed = True
+
+    @property
+    def label(self) -> str:
+        """What a person reads: its name, else its id."""
+        return self.name or self.id
+
+    def _rate(self, rate: float) -> None:
+        """Run at the source's rate: fresh trackers, the settings kept."""
+        if rate == self.an.sample_rate:
+            return
+        old = self.chain
+        self.an = Analyser(rate)
+        self.chain = Analyzer(self.an, old.params, layout=old.layout())
+        self.chain.gain, self.chain.dyn, self.chain.trim = old.gain, old.dyn, old.trim
+
+    def mono(self, block: np.ndarray) -> np.ndarray:
+        """The taps of `block` (`n × channels`) as one signal; a tap past the
+        source's channels is silent."""
+        out = np.zeros(len(block))
+        for ch, gain in self.taps:
+            if ch <= block.shape[1] and gain != 0.0:
+                out += gain * block[:, ch - 1]
+        return out
+
+    def hear(self, block: np.ndarray, rate: float, dt: float) -> None:
+        self._rate(rate)
+        if len(block):
+            self.an.feed(self.mono(block))
+        self.chain.step(dt)
+
+
 class AudioEngine:
     """The environment's audio: its source buses, and the analyzer that
     listens to one of them.
@@ -164,6 +255,8 @@ class AudioEngine:
         self.blocks: dict[str, np.ndarray] = {}   # this frame's samples, by source
         self.channel = 0                          # the mic's channel the analyzer hears
         self._bus = Bus(1, sample_rate)           # the analyzer's source's bus
+        self.analyzers: dict[str, Listener] = {}  # the analyzer devices', by id
+        self.on_analyzers = None                  # rebuilds their params; set by build_meta
         self._stream: sd.InputStream | sd.OutputStream | None = None
         # transport (file mode)
         self.track: np.ndarray | None = None   # mono, at the file's own rate (_track_sr)
@@ -240,6 +333,54 @@ class AudioEngine:
         if bus is None or self.buses.get(name) is bus:
             self.buses.pop(name, None)
             self.blocks.pop(name, None)
+
+    # ---- the analyzer devices ----
+
+    def add_analyzer(self, ident: str, source: str, taps=None, name: str = "") -> Listener:
+        """List the analyzer `ident` on `source` (`devices.AnalyzerDevice`
+        opening). One listed before keeps its layout and knobs."""
+        why = id_refusal(ident)
+        if why is not None:
+            raise ValueError(why)
+        taps = parse_taps(taps)
+        lst = self.analyzers.get(ident)
+        if lst is None:
+            lst = self.analyzers[ident] = Listener(ident, source, taps, name, self.sr)
+        else:
+            lst.source, lst.taps, lst.name, lst.listed = source, taps, name, True
+        self.analyzers_changed()
+        return lst
+
+    def drop_analyzer(self, ident: str) -> None:
+        """Unlist `ident` (its device closed): its lanes stop, its settings wait."""
+        lst = self.analyzers.get(ident)
+        if lst is not None and lst.listed:
+            lst.listed = lst.live = False
+            self.analyzers_changed()
+
+    def listed(self) -> list[Listener]:
+        """The analyzer devices this environment has, in the order listed."""
+        return [lst for lst in self.analyzers.values() if lst.listed]
+
+    def analyzer(self, ident: str) -> Listener | None:
+        lst = self.analyzers.get(ident)
+        return lst if lst is not None and lst.listed else None
+
+    def analyzers_changed(self) -> None:
+        """The set of analyzers, or one's band layout, changed: rebuild what
+        depends on it (their params)."""
+        if self.on_analyzers is not None:
+            self.on_analyzers()
+
+    def lanes_of(self, scheme: str) -> np.ndarray | None:
+        """A lane scheme's vector as a route reads it (out / CEIL): ``lane``
+        the main analyzer's while it runs, ``lane@<id>`` an analyzer
+        device's while its source is there; None while not live."""
+        if scheme == "lane":
+            return self.chain.lanes / CEIL if self.on else None
+        head, at, ident = scheme.partition("@")
+        lst = self.analyzer(ident) if head == "lane" and at else None
+        return lst.chain.lanes / CEIL if lst is not None and lst.live else None
 
     def _own_bus(self, name: str, bus: Bus) -> None:
         """The analyzer's source: an internal bus, listed under its name."""
@@ -414,6 +555,11 @@ class AudioEngine:
         """Called once per render frame: drain every source bus into
         `blocks`, then run the chain on the analyzer's source."""
         self.blocks = {name: bus.drain() for name, bus in self.buses.items()}
+        for lst in self.listed():
+            block = self.blocks.get(lst.source)
+            lst.live = block is not None
+            if block is not None:
+                lst.hear(block, self.buses[lst.source].rate, dt)
         if not self.on:
             return
         pending = self._mono(self.blocks.get(self.mode))
@@ -446,6 +592,18 @@ class AudioEngine:
         other source (lfo.py's `publish` is the pattern): a lane is
         named by its band. It publishes no rests — a scheme that says
         nothing rests at 0 (`Router.rest_of`), which is where a lane idles.
-        The lanes themselves are read by `Router.modulate`, which takes the
-        live chain."""
+        The main analyzer's lanes are read by `Router.modulate`, which takes
+        the live chain; each analyzer device's are fed here as
+        ``lane@<id>`` (out / CEIL, None while its source is not there), and
+        one no longer listed is fed None once, so its routes let go."""
         sources.labels["lane"] = self.chain.band_names
+        fed = set()
+        for lst in self.listed():
+            scheme = f"lane@{lst.id}"
+            fed.add(scheme)
+            sources.labels[scheme] = lst.chain.band_names
+            sources.feed(scheme, self.lanes_of(scheme))
+        for scheme in self.__dict__.get("_fed", set()) - fed:
+            sources.feed(scheme, None)
+            sources.labels.pop(scheme, None)
+        self._fed = fed
