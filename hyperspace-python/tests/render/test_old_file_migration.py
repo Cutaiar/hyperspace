@@ -18,6 +18,7 @@ import math
 import numpy as np
 import pytest
 from support.dream_effect import Fake
+from support.media_channels import EIGHT
 
 from hyperspace import graph as G
 from hyperspace import patches
@@ -722,7 +723,7 @@ def test_the_migrated_trail_is_the_old_pass(ctx, values):
     doc = _migrated_trail(values)
     a, b = Frames(_pics(1, N)), Frames(_pics(2, N))
     by_id = {"file:/fake/a.png": a, "file:/fake/b.png": b}
-    media = MediaState(opener=lambda sid, resolver: by_id[sid])
+    media = MediaState(opener=lambda sid, resolver: by_id[sid], letters=EIGHT)
     media.assign("a", 0, "file:/fake/a.png")
     media.assign("b", 0, "file:/fake/b.png")
     r = Renderer(ctx)

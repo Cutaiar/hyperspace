@@ -155,8 +155,7 @@ def key_pressed(panel) -> bool:
     """⌘O or Ctrl+O pressed this frame, and nothing else wants it: no text
     field being typed in, no control active, no popup open, no other
     modifier held, and nothing the live table fires on the press
-    (`_row_on_key`). Bare O is the player screen's (`ui_players`), so the
-    modifier is what parts them."""
+    (`_row_on_key`)."""
     io = imgui.get_io()
     return (imgui.is_key_pressed(imgui.Key.o, False)
             and (io.key_super or io.key_ctrl)

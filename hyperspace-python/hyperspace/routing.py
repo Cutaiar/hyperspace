@@ -136,7 +136,7 @@ One performer per parameter — the model::
                                                   rest (push; the source's, or a number) · when (a gate)
 
    chaining:  hand:right.y ──position──▶ lfo.1.depth   lfo:0 ──push──▶ view.bright
-              lane:0 ──push──▶ macro.2   hand:left.y ──position──▶ fx.mix  × macro.2 (depth sub)
+              lane:0 ──push──▶ macro.2   hand:left.y ──position──▶ fx.acid.mix  × macro.2 (depth sub)
 
 A *performer* is an enabled row whose source is a continuous scheme
 (`is_continuous`: anything but a key, pad, D-pad or MIDI row — which
@@ -550,7 +550,7 @@ APC_NEW_ROWS = (
 RETIRED_ROWS: frozenset[tuple[str, str, str, float]] = frozenset(
     (f"note:{k}:{apc40.N_CLIPSTOP}", "preset.save_new", "hold", 1.0) for k in range(8))
 # T belongs to GRAPH's tidy, not the overlay: the key lays the
-# canvas out again (`ui_graph.KEY`, no row here, as the player board's O), and the
+# canvas out again (`ui_graph.KEY`, no row here), and the
 # overlay keeps the panel's toggle and the APC40's MASTER select. A file written
 # earlier holds the old factory row, which would fire the overlay under every tidy;
 # `remap_factory` drops that exact row, with a note. A row the owner put on T is kept
@@ -1160,8 +1160,9 @@ def sink_refusal(b: Binding) -> str | None:
     """Why a sink row cannot stand, or None: its source must be a param
     (``param:<id>``) or a lane (``lane:<i>``, ``lane:*``), its target a
     sink port (``<role>:<channel>``)."""
-    scheme, _, addr = b.source.partition(":")
-    if scheme not in SINK_SCHEMES or not addr:
+    head, _, addr = b.source.partition(":")
+    scheme = base_scheme(head)
+    if scheme not in SINK_SCHEMES or not addr or (scheme == "param" and head != scheme):
         return (f"a sink row sends a param or a lane (param:<id>, lane:<i>), "
                 f"not {b.source!r}")
     if scheme == "lane" and addr != "*" and not addr.isdigit():
@@ -1197,6 +1198,17 @@ def sink_rows_from_send(role: str, send: Iterable, lanes: int | None = None
     return rows, bad
 
 
+def _lane_vectors(audio) -> Callable[[str], np.ndarray | None]:
+    """A lane scheme → this frame's vector (out / CEIL) or None, over what a
+    sink is handed: the audio engine (`AudioEngine.lanes_of`: ``lane`` and
+    every ``lane@<id>``), or the main analyzer alone (``lane``)."""
+    if audio is None:
+        return lambda scheme: None
+    if hasattr(audio, "lanes_of"):
+        return audio.lanes_of
+    return lambda scheme: audio.lanes / CEIL if scheme == "lane" else None
+
+
 def sink_values(rows: Iterable[Binding], reg: Registry, analyzer=None,
                 lanes: int = 0) -> dict[int, float]:
     """This frame's readings for one sink, channel → u in [0, 1] (the
@@ -1205,35 +1217,48 @@ def sink_values(rows: Iterable[Binding], reg: Registry, analyzer=None,
     (`eff_norm`: base + this frame's modulation; 0 for a trigger or an id
     the registry lacks, as the bridge always sent); ``lane:<i>`` the
     analyzer's lane as a route reads it, ``lane / CEIL`` (0 with no
-    analyzer running); ``lane:*`` every lane from its channel on — the
-    analyzer's count, or `lanes` (the count last seen) while none runs, so
-    the lanes fall to 0 once. A row on a channel a star also fills wins
-    it."""
+    analyzer running), and ``lane@<id>:<i>`` an analyzer device's;
+    ``lane:*`` every lane from its channel on — the analyzer's count, or
+    `lanes` (the count last seen) while none runs, so the lanes fall to 0
+    once (``lane@<id>:*`` its own count, nothing while it rests). A row on
+    a channel a star also fills wins it. `analyzer` is the audio engine,
+    or the main analyzer alone."""
     out: dict[int, float] = {}
     rows = [b for b in rows if b.enabled and b.is_sink]
     if not rows:
         return out
-    n_live = analyzer.n if analyzer is not None else int(lanes)
+    vector = _lane_vectors(analyzer)
+    seen: dict[str, np.ndarray | None] = {}
 
-    def lane(i: int) -> float:
-        if analyzer is None or not 0 <= i < analyzer.n:
+    def vec(head: str) -> np.ndarray | None:
+        if head not in seen:
+            seen[head] = vector(head)
+        return seen[head]
+
+    def lane(head: str, i: int) -> float:
+        v = vec(head)
+        if v is None or not 0 <= i < len(v):
             return 0.0
-        return float(analyzer.lanes[i]) / CEIL
+        return float(v[i])
 
     for b in rows:                       # the stars first: an explicit row wins its channel
-        if b.source == "lane:*":
+        head, _, addr = b.source.partition(":")
+        if addr == "*" and base_scheme(head) == "lane":
             k = b.sink[1]
-            for i in range(n_live):
-                out[k + i] = lane(i)
+            v = vec(head)
+            n = len(v) if v is not None else (int(lanes) if head == "lane" else 0)
+            for i in range(n):
+                out[k + i] = lane(head, i)
     for b in rows:
-        if b.source == "lane:*":
+        head, _, addr = b.source.partition(":")
+        scheme = base_scheme(head)
+        if addr == "*" and scheme == "lane":
             continue
         k = b.sink[1]
         if k < 0:
             continue
-        scheme, _, addr = b.source.partition(":")
         if scheme == "lane":
-            out[k] = lane(int(addr)) if addr.isdigit() else 0.0
+            out[k] = lane(head, int(addr)) if addr.isdigit() else 0.0
         elif scheme == "param":
             p = reg.get(addr)
             out[k] = 0.0 if p is None or p.kind is Kind.TRIGGER else float(p.eff_norm)

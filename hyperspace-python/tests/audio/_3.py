@@ -8,7 +8,7 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 from support.audio_mix import HZ, Sine
-from support.media_channels import Here
+from support.media_channels import EIGHT, Here
 from support.media_mixer import DT, Factory, VideoOpener
 from support.undo import boot
 
@@ -47,7 +47,7 @@ def road(tmp_path, fake_sd):
     sources = MediaSources(Here(ON_AIR_VIDEO, OFF_AIR_VIDEO), opener=VideoOpener())
     streams = Factory()
     sources.mixer = M.Mixer(make=streams)
-    first, second = Channels(sources=sources), Channels(sources=sources)
+    first, second = Channels(sources=sources, letters=EIGHT), Channels(sources=sources, letters=EIGHT)
     one = Deck.beside(r.deck, media=first, lfos=lfo.LFOs(seed=1))
     two = Deck.beside(r.deck, media=second, lfos=lfo.LFOs(seed=1))
     meta = MetaController(one, two, mix=r.mix)

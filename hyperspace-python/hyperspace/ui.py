@@ -46,7 +46,6 @@ from . import (
     learn,
     ui_bands,
     ui_browse,
-    ui_camera,
     ui_desk,
     ui_displays,
     ui_feel,
@@ -54,7 +53,6 @@ from . import (
     ui_fractal,
     ui_graph,
     ui_kit,
-    ui_lfo,
     ui_loadable,
     ui_media,
     ui_menu,
@@ -424,6 +422,134 @@ def icon_chip(label: str, icon: str, lit: bool = False) -> bool:
     return lit_chip(label, lit)
 
 
+SLIM_PAD = imgui.ImVec2(8, 0)       # a slim chip's: a text line tall, to sit in a line of text
+
+
+def word_chip(label: str, icon: str, short: str, lit: bool = False, slim: bool = False) -> bool:
+    """A chip showing Lucide's `icon` and `short` — a word or two standing
+    for `label`'s words — or the icon alone with no `short`. `slim`: a pill
+    a text line tall, to sit in a line of text. The id is `label`'s. Off
+    the kit there is no icon to draw: the label's words, as `lit_chip`."""
+    if not ui_kit.ready():
+        return lit_chip(label, lit)
+    if not slim:
+        return ui_fields.chip(label, lit=lit, icon=icon, short=short)
+    size = None if short else imgui.ImVec2(word_chip_w(label, short, slim=True), 0)
+    return ui_fields.chip(label, size, lit=lit, icon=icon, short=short, pad=SLIM_PAD, pill=True)
+
+
+CRUMB_PAD = 4.0          # px each side of a crumb's word: its hit's room
+CRUMB_UNDER = 2.0        # px its hover's underline sits below the baseline
+
+
+def crumb(label: str) -> bool:
+    """One step of a breadcrumb, a line of text that is a link: `label`'s
+    words (before ``##``) dim and a text line tall; under the pointer they
+    brighten and are underlined, and the pointer is a hand. Drawn
+    `CRUMB_PAD` left of the cursor so its word starts where text would.
+    Follow it with `crumb_tail` on the same line. True when clicked."""
+    if not ui_kit.ready():
+        return imgui.small_button(label)
+    imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() - CRUMB_PAD)
+    p = imgui.get_cursor_screen_pos()
+    size = imgui.calc_text_size(label.split("##")[0])
+    far = imgui.ImVec2(p.x + size.x + 2 * CRUMB_PAD, p.y + size.y)
+    over = imgui.is_window_hovered() and imgui.is_mouse_hovering_rect(p, far)
+    hit = ui_fields.chip(label, color=TEXT if over else DIM, pad=imgui.ImVec2(CRUMB_PAD, 0),
+                         variant="link")
+    if imgui.is_item_hovered():
+        imgui.set_mouse_cursor(imgui.MouseCursor_.hand)
+        y = round(p.y + imgui.get_font_baked().ascent + CRUMB_UNDER) + 0.5
+        imgui.get_window_draw_list().add_line(
+            imgui.ImVec2(p.x + CRUMB_PAD, y), imgui.ImVec2(far.x - CRUMB_PAD, y),
+            imgui.get_color_u32(TEXT))
+    return hit
+
+
+def _line_icon(icon: str, scale: float, color: imgui.ImVec4) -> None:
+    """Lucide's `icon` as an item one text line tall, `scale` of the line
+    across, centred on it; off the kit, its room alone."""
+    line = imgui.get_text_line_height()
+    g = line * scale
+    p = imgui.get_cursor_screen_pos()
+    imgui.dummy(imgui.ImVec2(g, line))
+    if ui_kit.ready():
+        ui_kit.mod("draw").icon(imgui.get_window_draw_list(), icon, p.x, p.y + (line - g) / 2,
+                                g, (color.x, color.y, color.z, color.w))
+
+
+TAG_PAD = 6.0            # px each side of a tag's icon and word
+TAG_ICON_GAP = 4.0       # px between them
+TAG_FILL, TAG_LINE = 0.20, 0.55     # a tag's ground and outline: its hue at these alphas
+TAG_INK = 0.45                      # … and its ink: the hue this far towards white
+TAG_ICON = 0.7                      # its icon's box, of a text line
+MICRO_X_HEIGHT = 0.546              # the label face's x-height, of its size (Inter's)
+
+
+def tag_w(text: str) -> float:
+    """The room `tag` takes."""
+    return (TAG_PAD + imgui.get_text_line_height() * TAG_ICON + TAG_ICON_GAP
+            + _micro_width(text) + TAG_PAD)
+
+
+# DEBT: kind-tag-off-kit
+def tag(icon: str, text: str, tip: str = "", rgb: tuple[float, float, float] | None = None) -> None:
+    """A small pill — Lucide's `icon` and `text` in the label face, one text
+    line tall — that says a property of what it stands beside (a node's
+    kind on its name's line). Tinted `rgb` (a faint ground, an outline, a
+    light ink of that hue), dim grey with none. The icon and the word are
+    centred on the pill by what is drawn of them, the word by its capital
+    height. Not a control: nothing happens on a click, and `tip` is its
+    hover."""
+    line = imgui.get_text_line_height()
+    g = line * TAG_ICON
+    w = tag_w(text)
+    p = imgui.get_cursor_screen_pos()
+    imgui.dummy(imgui.ImVec2(w, line))
+    if tip and imgui.is_item_hovered():
+        tooltip(tip)
+    r, gr, b = rgb if rgb is not None else (DIM.x, DIM.y, DIM.z)
+    ink = imgui.ImVec4(r + (1 - r) * TAG_INK, gr + (1 - gr) * TAG_INK, b + (1 - b) * TAG_INK, 1.0)
+    dl = imgui.get_window_draw_list()
+    far = imgui.ImVec2(p.x + w, p.y + line)
+    if rgb is not None:
+        dl.add_rect_filled(p, far, u32(imgui.ImVec4(r, gr, b, TAG_FILL)), line / 2)
+    dl.add_rect(p, far, u32(imgui.ImVec4(r, gr, b, TAG_LINE)), line / 2)
+    mid = p.y + line / 2
+    if ui_kit.ready():
+        ui_kit.mod("draw").icon(dl, icon, p.x + TAG_PAD, mid - g / 2, g,
+                                (ink.x, ink.y, ink.z, ink.w))
+    imgui.push_font(_FONTS["micro"], FONT_MICRO)
+    # a line box is ascent over descent, so its middle is under the middle of
+    # the letters: the word is set with its x-height's middle on the pill's
+    ascent = imgui.get_font_baked().ascent
+    x_h = imgui.get_font_size() * MICRO_X_HEIGHT
+    dl.add_text(imgui.ImVec2(p.x + TAG_PAD + g + TAG_ICON_GAP, round(mid - ascent + x_h / 2)),
+                u32(ink), text)
+    imgui.pop_font()
+
+
+def crumb_tail(text: str) -> None:
+    """What a breadcrumb leads to, after its last `crumb` on the same line:
+    a dim chevron (Lucide's), then `text` as plain text."""
+    imgui.same_line(0, 2.0)
+    _line_icon("chevron_right", 0.7, DIM)
+    imgui.same_line(0, 2.0 + CRUMB_PAD)
+    imgui.text(text)
+
+
+def word_chip_w(label: str, short: str, slim: bool = False) -> float:
+    """The room `word_chip` takes."""
+    if not ui_kit.ready():
+        return chip_w(label)
+    pad = SLIM_PAD if slim else CHIP_PAD
+    line = imgui.get_text_line_height()
+    if not short:
+        return line + 2 * (pad.x if slim else pad.y)
+    g = min(16.0, line + 2 * pad.y - 6.0)
+    return g + ui_fields.ICON_GAP + imgui.calc_text_size(short).x + 2 * pad.x
+
+
 def icon_chip_w(label: str) -> float:
     """The room `icon_chip` takes — its words' off the kit, where it draws them."""
     return imgui.get_frame_height() if ui_kit.ready() else chip_w(label)
@@ -730,16 +856,37 @@ def beside(w: float) -> bool:
     return False
 
 
+ANALYZER_INDENT = "    ↳ "     # an analyzer's line under the source it listens to
+
+
 def device_lines(registry) -> list[str]:
     """The SYSTEM page's device lines, one per listed device, in the
     list's order: ``role  ·  kind  ·  status  ·  n sources  ·  last``
-    (the last part only when the device has one)."""
+    (the last part only when the device has one) — but an analyzer's line
+    stands under the device it listens to (`AnalyzerDevice.source`),
+    indented, in list order; one on the engine's own source (mic, file,
+    mix) or on a source not listed stays where it is, indented the same."""
+    sources = {d.role: str(getattr(d, "source", "")) for d in getattr(registry, "devices", ())
+               if getattr(d, "kind", "") == "analyzer"}
+    rows = registry.lines()
+    listed = {r[0] for r in rows}
+    under: dict[str, list] = {}
+    for r in rows:
+        src = sources.get(r[0])
+        if src is not None and src in listed and src not in sources:
+            under.setdefault(src, []).append(r)
+
+    def said(role, kind, status, n, last, indent="") -> str:
+        line = f"{indent}{role}  ·  {kind}  ·  {status}  ·  {n} source{'' if n == 1 else 's'}"
+        return f"{line}  ·  {last}" if last else line
+
     out = []
-    for role, kind, status, n, last in registry.lines():
-        line = f"{role}  ·  {kind}  ·  {status}  ·  {n} source{'' if n == 1 else 's'}"
-        if last:
-            line += f"  ·  {last}"
-        out.append(line)
+    placed = {r[0] for rs in under.values() for r in rs}
+    for r in rows:
+        if r[0] in placed:
+            continue
+        out.append(said(*r, indent=ANALYZER_INDENT if r[0] in sources else ""))
+        out += [said(*a, indent=ANALYZER_INDENT) for a in under.get(r[0], ())]
     return out
 
 
@@ -848,7 +995,6 @@ CHEATSHEET = [
     ("← →", "previous / next shape"),
     ("space", "pause rotation"),
     ("P / L / F", "points / lines / faces"),
-    ("O", "who is on air: the player screen"),
     ("1–6", "planes XY XZ YZ XW YW ZW"),
     ("↑ ↓", "4D depth · hold accelerates"),
     ("[ ]  , .", "brightness · speed"),
@@ -894,8 +1040,9 @@ CHEATSHEET = [
 # of that name (`Panel.go_page`). The list stays, in its order,
 # because the param's value is an index and a binding's `set` stores it:
 # every index a key row, a pad or an old show holds names what it always
-# named. Never reorder it; a new section goes at the end. FX's slot is the
-# fx section. GRAPH's shows the selection (the canvas is always there).
+# named. Never reorder it; a new section goes at the end. GRAPH's slot
+# shows the selection (the canvas is always there), as does a retired
+# section's (`ui_pane.section_of`).
 # the sections that hold the meta controller's params: ⌘Z there takes its stack
 # (`Panel.in_meta_section`): analyzer, hands and
 # output; audio holds the master faders and nothing of a loadable patch
@@ -905,8 +1052,8 @@ META_SECTIONS = ("output", "audio", "analyzer", "hands")
 # look off air's routes; the panel says so.
 VIDEO_SOUND_REACHES = "Off air reacts to on air's video sound."
 
-# (`lookback`'s slot is kept — the page retired into the FX pane,
-# so it shows fx: `ui_pane.RETIRED_SLOTS`)
+# (the slots of retired sections — `media`, `camera`, `lookback`, `fx`, `playlist` —
+# are kept)
 PAGE_KEYS = ["output", "view", "faces", "media", "camera", "lookback", "fx", "audio", "analyzer",
              "routing", "graph", "lfo", "seq", "hands", "loadable", "system", "players", "playlist",
              "fractal"]
@@ -1023,6 +1170,7 @@ class Panel:
     deck = Through(None)
 
     displays: Any = None  # set by app.py (displays.Running): a row per display (SC2)
+    canvas: Any = None    # set by app.py (outputs.CanvasState): the picture behind GRAPH's nodes
 
     def __init__(self, control: Control, audio: AudioEngine, view: ViewState, renderer=None,
                  bank=None, registry: Registry | None = None, library=None):
@@ -1033,9 +1181,6 @@ class Panel:
         # app.restart (the SYSTEM page's button, Cmd+R's param) sets it; app.frame
         # polls it after the panel draws and restarts the process
         self.restart_requested = False
-        # the effect instance selected — on GRAPH (its node) or in
-        # the fx section (its row): one selection both show; saved nowhere
-        self.fx_selected: str | None = None
         # the canvas's selection, published for whoever is not
         # the graph view — a controller's node mode, the side pane. The one
         # selected canvas node's id (`render:acid.2`, a modifier's id); None
@@ -1043,8 +1188,7 @@ class Panel:
         # selected. Written by `ui_graph.publish` every frame the panel draws
         # (GRAPH is always drawn), and let go by
         # `ui_graph.settle` when a loadable patch lands without the node. With the
-        # panel hidden it is as of the last frame drawn. An effect's node is
-        # `fx_selected` as well (`ui_graph.share`).
+        # panel hidden it is as of the last frame drawn.
         # `graph_selected_at`: imgui's frame count when it last changed.
         self.graph_selected: str | None = None
         self.graph_selected_at: int = 0
@@ -1106,8 +1250,8 @@ class Panel:
         self.output = None    # set by app.py (overlay.Output); its params draw below
         self.hands = None          # set by app.py when the tracker is on (hands.HandsIO)
         self.hand_settings = None  # set by app.py (hands.HandSettings): the HANDS page
-        self.clock = None          # set by app.py (tempo.Clock): the LFO page's beat light
-        self.lfos = None           # set by app.py (lfo.LFOs): the LFO page's scopes
+        self.clock = None          # set by app.py (tempo.Clock): the head's tempo controls
+        self.lfos = None           # set by app.py (lfo.LFOs): the deck's LFO bank
         # set by app.py (deck.Deck); `pointer`'s once it has one
         self.deck = None
         self.pointer = None
@@ -1424,8 +1568,8 @@ class Panel:
                 self._learn_pairs(a, p, m)
                 # plugged in, held by nobody (the board's tray): said, so it is found
                 for h in ui_players.tray(self):
-                    m.note(f"{h.name}: nobody holds it — press "
-                           f"{ui_players.KEY} and drag it to a player")
+                    m.note(f"{h.name}: nobody holds it — drag it to a player "
+                           "in the PLAYERS section")
             ui_graph.route_from_menu(self, p, m)
             self._learn_sinks(a, p, m)
             return
@@ -2339,8 +2483,8 @@ class Panel:
         # the poi's dials, their own window while the poi is on: out
         # of the pad window, whose room stays the pad's; GRAPH's side pane too
         ui_pad.poi_window(self)
-        # the player screen, large (ui_players.py): over everything, the panel folded too
-        ui_players.window(self)
+        # the players' per-frame bookkeeping (ui_players.py): first, so Esc is theirs before GRAPH's
+        ui_players.tick(self)
         if getattr(self, "desk", True):     # (a Panel from before a hot reload)
             ui_desk.diagram(self)
         if not self.open:
@@ -2460,7 +2604,6 @@ class Panel:
         imgui.push_font(_FONTS["num"], FONT_MICRO + 1)
         imgui.text_colored(FAINT, f"{fps:5.1f} FPS")
         imgui.pop_font()
-        ui_players.footer(self)
         note, warn = self._message()
         color = WARN if warn else FAINT
         # an armed learn has the slot, on every page: what it
@@ -2548,6 +2691,7 @@ class Panel:
         if rows is not None:                # which display shows what (SC2)
             ui_displays.section(self, rows)
         self._output_blocks()
+        ui_media.ndi_send_row(self)         # each output this Mac can send over NDI
         for want in ui_graph.window_wants(self):   # a window the meta controller lacks
             imgui.text_colored(WARN, want)
         if rows is None and len(self.reg["output.monitor"].names) > 1:
@@ -2961,6 +3105,8 @@ class Panel:
         self._slider("view.lines_alpha", half)
         beside(strokes_w)
         self._check("view.screen_strokes")
+        if v.faces:                 # the faces' opacity only while there are faces
+            self._slider("view.faces_opacity", imgui.get_content_region_avail().x)
         # the count, and Fit beside it: whole copies only, framed to the screen
         fit_w = imgui.calc_text_size("Fit").x + imgui.get_frame_height() + 2 * imgui.get_style(
             ).item_inner_spacing.x
@@ -3004,12 +3150,6 @@ class Panel:
     def _page_faces(self, dt: float) -> None:
         ui_patterns.page(self, dt)     # the faces, the pattern browser, the eight inputs
 
-    def _page_media(self, dt: float) -> None:
-        """The media channels: the missing banner, the library,
-        the eight channels and their bins, the backdrop's and the faces'
-        pickers (ui_media.py). The bitmap page's one file is a channel now."""
-        ui_media.draw(self, dt)
-
     def open_file_dialog(self, title: str, filters: list[str]):
         """The native file dialog (portable_file_dialogs), or None with the
         reason in `self.dialog_error` — best effort: a Mac without it still
@@ -3023,33 +3163,6 @@ class Panel:
         except Exception as e:  # noqa: BLE001 — dialog is best-effort
             self.dialog_error = f"file dialog unavailable: {e}"
             return None
-
-    def _page_camera(self, dt: float) -> None:
-        """The CAMERA section, on the kit (hyperspace/dkit) where it is there
-        (`ui_camera.page`); else `_camera_stock`."""
-        ui_camera.page(self, dt)
-
-    def _camera_stock(self, dt: float) -> None:
-        """CAMERA as the stock widgets draw it: the section without the kit."""
-        self._section("camera", "camera")
-        self._row("camera.zoom")
-        self._row("camera.yaw")
-        self._row("camera.pitch")
-        self._row("camera.pan.x")
-        self._row("camera.pan.y")
-        imgui.spacing()
-        # one orbit camera, the loadable patch's — zoom and pan move the
-        # shape in the world, the eye is what the world is seen
-        # through; one section, saved with the loadable patch
-        self._row("eye.fov")
-        self._row("eye.distance")
-        imgui.spacing()
-        self._button("camera.reset", "Reset view")
-        beside(imgui.calc_text_size("R  ·  stick click").x)
-        imgui.text_disabled("R  ·  stick click")
-        if self.reg.get("world.reset") is not None:     # the world's offsets, the meta controller's
-            self._button("world.reset", "Reset world")
-
 
     def _page_audio(self, dt: float) -> None:
         a = self.audio
@@ -3086,6 +3199,8 @@ class Panel:
                 imgui.same_line()
             if "audio.rescan" in self.reg:
                 self._button("audio.rescan", "rescan")
+            if getattr(a, "device_channels", 1) > 1:     # (declared with it: params.build_meta)
+                self._combo("audio.channel", width=-1)
         if a.error:
             imgui.text_colored(WARN, a.error)
         elif a.on:
@@ -3154,9 +3269,6 @@ class Panel:
         """The routing matrix — lanes → params (ui_routing.py)."""
         ui_routing.page(self, dt)
 
-    def _page_lfo(self, dt: float) -> None:
-        """The tap-tempo clock and the four LFOs (ui_lfo.py)."""
-        ui_lfo.page(self, dt)
 
     def _page_seq(self, dt: float) -> None:
         """The step sequencer's grid and the envelopes (ui_seq.py)."""

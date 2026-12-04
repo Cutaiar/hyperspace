@@ -39,8 +39,6 @@
   "lfo.2.shape": 1,
   "lfo.2.sync": 2,
   "lfo.2.depth": 1.0,
-  "fx.on": true,
-  "fx.mix": 0.4,
   "fx.zoomblur.on": true,
   "fx.zoomblur.amount": 0.2,
   "fx.zoomblur.glow": 0.6,

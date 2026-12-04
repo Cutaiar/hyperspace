@@ -6,19 +6,19 @@ import threading
 import time
 
 import pytest
-from support.loadable import boot
-from support.media_channels import FakeOpener, Here
+from support.loadable import boot, have_channels
+from support.media_channels import EIGHT, FakeOpener, Here
 from support.undo import boot as undo_boot
 from support.undo import frames, settle
 
-from hyperspace.media.channels import CHANNELS, MediaState
+from hyperspace.media.channels import MediaState
 from hyperspace.media.source import READY
 from hyperspace.params import Kind
 
 
 def state(*files, **kw):
     op = FakeOpener(**kw)
-    return MediaState(Here(*files), opener=op), op
+    return MediaState(Here(*files), opener=op, letters=EIGHT), op
 
 
 @pytest.fixture()
@@ -79,9 +79,10 @@ def test_rapid_switching_leaks_no_source_and_no_thread():
 
 
 def test_the_channel_params_drive_the_channels(rig):
+    have_channels(rig, EIGHT)
     reg = rig.reg
     m = reg.media
-    for c in CHANNELS:
+    for c in EIGHT:
         slot = reg[f"media.{c}.slot"]
         assert slot.kind is Kind.CONTINUOUS and slot.integer and (slot.lo, slot.hi) == (0, 15)
         assert reg[f"media.{c}.fit"].choices == ["cover", "contain", "stretch"]

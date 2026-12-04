@@ -1,9 +1,8 @@
-"""The six-band `Chain` as it was before the analyzer's configurable layouts.
+"""The six-band reference chain, frozen: the analyzer's parity oracle.
 
-Frozen here as the parity reference: the analyzer with the "Legacy 6"
-layout must reproduce this frame for frame, bit for bit
-(tests/audio/test_reference_parity.py::test_the_legacy_layout_moves_bit_for_bit_like_the_reference_chain). Do not edit — if the
-chain math changes on purpose, change it in analyzer.py and re-freeze.
+The analyzer with the "Legacy 6" layout follows it frame for frame within
+`PARITY_ATOL` (tests/audio/test_reference_parity.py). Do not edit — if the
+chain math changes on purpose, change it in analyzer_pool.py and re-freeze.
 """
 
 from __future__ import annotations

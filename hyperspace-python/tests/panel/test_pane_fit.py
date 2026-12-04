@@ -24,7 +24,6 @@ from hyperspace import (
     kinect,
     playlist,
     ui,
-    ui_camera,
     ui_graph,
     ui_kinect,
     ui_loadable,
@@ -39,7 +38,6 @@ from hyperspace.library import LOADABLE, NO_PRESETS
 from hyperspace.players import Duty
 from hyperspace.playlist import Entry, Playing, Playlist
 from hyperspace.ui import PAGE_KEYS
-from panel._4 import bank, lfo_frame, lfo_rig
 
 # ---- every section, at three layouts ----
 
@@ -579,7 +577,7 @@ def test_tags_and_chips_never_touch_or_overlap(tmp_path, monkeypatch, run, args)
     run(tmp_path, monkeypatch, *args)
 
 
-# ---- the Kinect, players and camera sections ----
+# ---- the Kinect and players sections ----
 
 
 def _kinect_controls(tmp_path, monkeypatch, width):
@@ -645,24 +643,6 @@ def _players_section(tmp_path, monkeypatch, side):
             assert d.rects[k][2] <= x + w + 1, (k, d.rects[k], x + w)
 
 
-def _camera_section(tmp_path, monkeypatch, width):
-    sliders = ui_camera.ORBIT + ui_camera.EYE
-    with build_rig(tmp_path) as r:
-        r.panel.desk = False
-        imgui.get_io().display_size = imgui.ImVec2(*WIDE)
-        d = Driver(step=lambda: frame(r.panel))
-        d.record(monkeypatch.setattr)
-        d.run(d.wait(2))
-        ui_graph._state(r.panel)["side_w"] = ui_graph.SIDE_W
-        r.reg["ui.page"].set(PAGE_KEYS.index("camera"))
-        d.run(d.wait(4))
-        ui_graph._state(r.panel)["side_w"] = width
-        d.run(d.wait(3))
-        (x, _y), (w, _h) = ui_graph._state(r.panel)["details_rect"]
-        for pid in (*sliders, ui_camera.RESET):
-            assert d.rect(pid)[2] <= x + w + 1, pid
-
-
 FIT_CASES = [
     *(pytest.param(run, (w,), id=f"{name} at {label}")
       for name, run in (("kinect controls", _kinect_controls), ("radar", _kinect_radar))
@@ -671,12 +651,11 @@ FIT_CASES = [
       for w in (150.0, 178.0, 240.0, 320.0, 700.0, 960.0, 1900.0)),
     pytest.param(_players_section, (ui_graph.SIDE_MIN,), id="players section at SIDE_MIN"),
     pytest.param(_players_section, (ui_graph.SIDE_W,), id="players section at SIDE_W"),
-    pytest.param(_camera_section, (ui_graph.SIDE_MIN,), id="camera at SIDE_MIN"),
 ]
 
 
 @pytest.mark.parametrize("run, args", FIT_CASES)
-def test_the_kinect_players_and_camera_sections_fit_side_min(tmp_path, monkeypatch, run, args):
+def test_the_kinect_and_players_sections_fit_side_min(tmp_path, monkeypatch, run, args):
     run(tmp_path, monkeypatch, *args)
 
 
@@ -750,29 +729,6 @@ def test_the_playlist_popup_stays_on_screen_and_a_click_hits_its_row(tmp_path, m
         d.run(d.click("playlist.out.35", frames=2), d.wait(1))     # scrolled to, then clicked
         assert [e.loadable for e in p.playlist.entries][35] == "look 36"
         assert len(p.playlist.entries) == 39
-
-
-# ---- the LFO page ----
-
-
-def test_sixteen_lfos_scroll_so_every_strip_is_reachable(tmp_path, monkeypatch):
-    from hyperspace import ui_lfo
-    from hyperspace.ui import Panel
-
-    with lfo_rig(tmp_path) as rig:
-        bank(rig.lfos, list(range(1, 17)))
-        ui_lfo.select(rig.panel, 9)
-        over = {}
-        draw = Panel._page_lfo
-
-        def measured(self, dt):
-            draw(self, dt)
-            over["lfo"] = imgui.get_scroll_max_y()
-        monkeypatch.setattr(Panel, "_page_lfo", measured)
-        for _ in range(3):
-            lfo_frame(rig.panel)
-        assert over["lfo"] > 0                       # the page child scrolls
-        assert ui_lfo.selected(rig.panel, rig.lfos) == 9
 
 
 # ---- the narrow band ----

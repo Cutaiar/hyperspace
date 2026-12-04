@@ -130,7 +130,7 @@ like the rename above. The SYSTEM page shows both.
     role = "apc40"          # the name rows and the SYSTEM page use; unique; no ":"
     kind = "midi"           # "midi", "gamepad", "hands", "bridge", "midi-out",
                             # "osc", "cloud", "kinect", "ndi", "syphon",
-                            # "camera";
+                            # "camera", "audio-in", "analyzer";
                             # an unknown kind is an
                             # error line on the SYSTEM page, never a dead launch
     enabled = true          # false lists it as `off`: nothing opened, nothing imported
@@ -205,6 +205,22 @@ like the rename above. The SYSTEM page shows both.
                             #                step = 2  mirror = true  colors = false
                             #                motor = true  (false leaves the tilt, LED and
                             #                accelerometer part unopened)
+                            # An audio interface (devices.AudioInDevice): every
+                            # input channel of the device whose name holds
+                            # `device`, on one stream, as the source
+                            # <role>:1 … <role>:<n> that analyzers listen to.
+                            # Unplugged, it waits and opens again by itself:
+                            #   [[devices]]  role = "scarlett"  kind = "audio-in"
+                            #                device = "Scarlett 18i20"
+                            #                channels = 0  (0: all)  rate = 0  (0: 48 kHz)
+                            # An analyzer of its own (devices.AnalyzerDevice) on
+                            # one source's channels — an audio-in role, or mic,
+                            # file, mix — each tap [channel, gain] summed;
+                            # its role is its id (lane@scar-1:3,
+                            # band.scar-1.3.atk) and `name` what it is called:
+                            #   [[devices]]  role = "scar-1"  kind = "analyzer"
+                            #                source = "scarlett"  taps = [[1, 1.0]]
+                            #                name = "kick"
 
     [gamepad]               # a game controller (gamepad.py, pads/): an Xbox pad through
                             # GLFW, a DualSense / DualSense Edge over USB or Bluetooth,
@@ -388,6 +404,12 @@ DAW_ROLE = "hands-daw"     # the entry `[hands] out` becomes
 # an `ndi` entry's own keys: addresses of senders on another
 # subnet, written into the app's NDI config (media/ndi.py)
 NDI: dict = {"extra_ips": []}
+# an `audio-in` entry's keys (devices.AudioInDevice): which input device by
+# name, how many of its channels (0: all), at what rate (0: the capture rate)
+AUDIO_IN: dict = {"device": "", "channels": 0, "rate": 0}
+# an `analyzer` entry's (devices.AnalyzerDevice): its source, its taps on that
+# source's channels ([channel, gain], 1-based), its name on screen ("": its role)
+ANALYZER: dict = {"source": "", "taps": [[1, 1.0]], "name": ""}
 
 
 def _note(cfg: dict, note: str) -> None:
@@ -564,6 +586,10 @@ def _kind_defaults(kind: str) -> dict:
         return copy.deepcopy(MIDI_OUT)
     if kind == "ndi":
         return copy.deepcopy(NDI)
+    if kind == "audio-in":
+        return copy.deepcopy(AUDIO_IN)
+    if kind == "analyzer":
+        return copy.deepcopy(ANALYZER)
     for section, k, _ in DEVICE_TABLES:
         if k != kind:
             continue

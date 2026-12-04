@@ -23,7 +23,7 @@ def test_a_learned_axis_drives_one_param(rig):
     lrn, t = rig.learn, rig.table
     t.add(Binding("hand:3", "view.bright", "push", 0.5))       # a hand-written push, same axis
     other = t.add(Binding("hand:7", "view.depth4", "push", 0.5))   # another axis
-    lfo = t.add(Binding("lfo:3", "fx.mix", "push", 0.2))       # the same number, another scheme
+    lfo = t.add(Binding("lfo:3", "view.lines_alpha", "push", 0.2))       # the same number, another scheme
     off = t.add(Binding("hand:3", "camera.zoom", "push", 0.3, enabled=False))
     lrn.arm("view.inst_amp")
     lrn.learn_source("hand:3")                                 # a position row (today's)
@@ -81,16 +81,16 @@ def test_learning_the_same_axis_again_only_refreshes_the_gate_under_either_name(
     lrn, t = app.learn, app.table
     r = hands_rig()
     run(r, 1, hand(), router=app.router)                          # the map published
-    old = t.add(Binding("hand:7", "fx.mix", "position"))  # right.y, by number
-    lrn.arm("fx.mix")
+    old = t.add(Binding("hand:7", "view.lines_alpha", "position"))  # right.y, by number
+    lrn.arm("view.lines_alpha")
     lrn.learn_source("hand:right.y", when="hand:right.pinch.index")
-    assert lrn.pending is None and t.owner("fx.mix") is old
+    assert lrn.pending is None and t.owner("view.lines_alpha") is old
     assert old.when == "hand:right.pinch.index"                   # refreshed, not asked
     lrn.arm("view.bright")
     lrn.learn_source("hand:right.y")
     assert old not in t.bindings                          # moved: one axis, one param
     assert t.owner("view.bright").source == "hand:right.y"
-    assert lrn.last.endswith("(into the patch; moved from fx.mix)")
+    assert lrn.last.endswith("(into the patch; moved from view.lines_alpha)")
     # the same holds whatever the numbered row's op — a
     # numbered push keeps its op and depth through a learn by name, and
     # moves like any other row of the axis

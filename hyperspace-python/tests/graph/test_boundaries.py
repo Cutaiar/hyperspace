@@ -44,9 +44,9 @@ def test_graph_imports_only_the_render_stack_and_names_no_write():
 
 
 def test_the_media_channels_are_medias_list():
-    assert G.MEDIA_CHANNELS == channels.CHANNELS == "abcdefgh"
-    last = G.read_graph(wired(("channel.h", "output.all.image")))
-    assert last.notes == () and G.Wire("channel.h", "output.all.image") in last.wiring().wires
-    past = G.read_graph(wired(("channel.i", "output.all.image")))
-    assert past.notes and "channel.i" in past.notes[0]
-    assert G.Wire("channel.i", "output.all.image") not in past.wiring().wires
+    assert G.MEDIA_CHANNELS == channels.CHANNELS == "abcdefghijklmnopqrstuvwxyz"
+    last = G.read_graph(wired(("channel.z", "output.all.image")))
+    assert last.notes == () and G.Wire("channel.z", "output.all.image") in last.wiring().wires
+    past = G.read_graph(wired(("channel.aa", "output.all.image")))
+    assert past.notes and "channel.aa" in past.notes[0]
+    assert G.Wire("channel.aa", "output.all.image") not in past.wiring().wires

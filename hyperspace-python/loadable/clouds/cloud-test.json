@@ -162,8 +162,6 @@
   "camera.pan.y": 0.0,
   "eye.fov": 47.611887036915434,
   "eye.distance": 3.7777777777777777,
-  "fx.on": true,
-  "fx.mix": 1.0,
   "fx.face_map": 0,
   "ghost.on": false,
   "ghost.alpha": 0.6,

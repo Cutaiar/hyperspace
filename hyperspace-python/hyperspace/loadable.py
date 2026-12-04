@@ -135,7 +135,6 @@ from .ghost import register as declare_ghost
 from .graph import (
     EMPTY,
     FRAME_KEY,
-    MEDIA_CHANNELS,
     WIRED_FRAME,
     BusCuts,
     GraphError,
@@ -143,6 +142,7 @@ from .graph import (
     Wiring,
     channel_name,
     read_graph,
+    with_channels,
 )
 from .library import (
     LOADABLE,
@@ -172,6 +172,7 @@ from .params import (  # noqa: F401 — UNITS, POSE_IDS…: re-exported, loadabl
     UNITS_KEY,
     declare_backdrops,
     declare_bodymasks,
+    declare_channels,
     declare_clouds,
     declare_cuts,
     declare_delays,
@@ -192,6 +193,7 @@ from .params import (  # noqa: F401 — UNITS, POSE_IDS…: re-exported, loadabl
     is_instance_id,
     is_key_id,
     is_matte_id,
+    is_media_id,
     is_meta_id,
     is_resize_id,
     is_segment_id,
@@ -443,7 +445,16 @@ class GraphSection:
 
         An extra hands node's look is the loadable patch's values;
         its mirror is the room's one, `ghost.mirror`. Dropping a node
-        takes only this deck's params."""
+        takes only this deck's params.
+
+        Every media channel the graph has gets an entry of its own
+        (`graph.with_channels`): one a wire or a key alone declared stays
+        when a later edit takes that wire or key away, so only a Delete
+        removes a channel and its bin."""
+        if spec is not None:
+            entered = with_channels(spec, spec.channel_letters())
+            if entered is not spec:
+                spec, doc, free = entered, entered.to_json(), None
         wiring = spec.wiring() if spec is not None else EMPTY
         reg = self.reg
         want = {ghost_prefix(h.n): h.n for h in wiring.extra}
@@ -463,11 +474,13 @@ class GraphSection:
         """The node instances `spec` declares (None: none), by kind — what a landing
         settles: ``fx`` (the effect instances that exist, `FxState.held`'s word),
         ``switch``, ``resize``, ``delay``, ``matte``, ``cut``,
-        ``segment``, ``key`` (the nodes keyed), ``handmask`` and ``bodymask``."""
+        ``segment``, ``key`` (the nodes keyed), ``handmask``, ``bodymask`` and
+        ``channel`` (the media channels' letters)."""
         if spec is None:
             return {"fx": frozenset(), "switch": [], "resize": [], "delay": [],
                     "matte": [], "cut": [], "segment": [], "key": [], "cloud": [],
-                    "handmask": [], "bodymask": [], "backdrop": [], "scene": []}
+                    "handmask": [], "bodymask": [], "backdrop": [], "scene": [],
+                    "channel": []}
         return {"fx": frozenset(spec.effect_names()),
                 "switch": [sw.name for sw in spec.switches],
                 "resize": [z.name for z in spec.resizes],
@@ -485,7 +498,9 @@ class GraphSection:
                 # the scenes past the first, by their entries
                 "scene": [x.name for x in spec.scenes],
                 # the nodes the graph keys (black is clear)
-                "key": list(getattr(spec, "keys", ()))}
+                "key": list(getattr(spec, "keys", ())),
+                # the media channels, by letter: entered, wired or keyed
+                "channel": list(spec.channel_letters())}
 
     def _settle(self, spec: GraphSpec | None) -> None:
         """Declare `spec`'s instances and drop the others'."""
@@ -520,6 +535,8 @@ class GraphSection:
         declare_backdrops(reg, names.get("backdrop", []))
         # each scene past the first's eye, by its entry, as a matte's
         declare_scenes(reg, names.get("scene", []))
+        # each media channel's params, and the deck's channels held
+        declare_channels(reg, names.get("channel", []))
 
     def free_doc(self) -> dict | None:
         """The section in the free graph's words (the
@@ -601,12 +618,15 @@ group_number = schema.group_number    # `group.3` → 3 (the one rule, GRAPH's t
 
 def group_entry(g: dict) -> dict:
     """A group's entry in the file's key order: id, name, patch (when it
-    has one), nodes, open — and `kept_by_host` (the rows a spawn's
-    conflict sheet gave the loadable patch) when present."""
+    has one), nodes, the roles of its device members (`devices`, the
+    environment's, when it has any), open — and `kept_by_host` (the rows a
+    spawn's conflict sheet gave the loadable patch) when present."""
     out = {"id": g["id"], "name": g["name"]}
     if g.get("patch"):
         out["patch"] = g["patch"]
     out["nodes"] = list(g["nodes"])
+    if g.get("devices"):
+        out["devices"] = list(g["devices"])
     out["open"] = bool(g.get("open"))
     if g.get("kept_by_host"):
         out["kept_by_host"] = copy.deepcopy(list(g["kept_by_host"]))
@@ -622,7 +642,8 @@ def read_groups(raw, held, refusal: Callable[[list[str]], tuple[set, list[str]]]
     not hold (`refusal(ids)` → (the ids kept, the words for the rest):
     `patches.groupable`'s rule) is left out in its words; a node already in an
     earlier group is left out of the later; a group left with no member is
-    dropped, said; an entry that is not a group is ignored, said. Pure."""
+    dropped, said — but a group of devices alone (an interface's) stands; an
+    entry that is not a group is ignored, said. Pure."""
     groups: list[dict] = []
     notes: list[str] = []
     seen: dict[str, str] = {}
@@ -651,7 +672,9 @@ def read_groups(raw, held, refusal: Callable[[list[str]], tuple[set, list[str]]]
             ok, words = refusal(kept)
             notes += [GROUP_REFUSED.format(name=name, why=w) for w in words]
             kept = [cid for cid in kept if cid in ok]
-        if not kept:
+        devices = [d for d in dict.fromkeys(g.get("devices") or ())
+                   if isinstance(d, str) and d] if isinstance(g.get("devices"), list) else []
+        if not kept and not devices:
             notes.append(GROUP_EMPTY.format(name=name))
             continue
         for cid in kept:
@@ -659,7 +682,8 @@ def read_groups(raw, held, refusal: Callable[[list[str]], tuple[set, list[str]]]
         patch = g.get("patch") if isinstance(g.get("patch"), str) else None
         kept_by = g.get("kept_by_host") if isinstance(g.get("kept_by_host"), list) else None
         groups.append(group_entry({"id": g["id"], "name": name, "patch": patch, "nodes": kept,
-                                   "open": g.get("open") is True, "kept_by_host": kept_by}))
+                                   "devices": devices, "open": g.get("open") is True,
+                                   "kept_by_host": kept_by}))
     if bad:
         notes.append(GROUP_BAD)
     return groups, notes
@@ -887,10 +911,12 @@ class LoadedPatch:
         written out as the default patch layer (a file with no `desk` key
         gets that layer and `"desk": []` an empty one — the blank loadable patch
         says which), and a section of the scene chain
-        alone — `shape → scene → output.all.image`, plain faces
+        and one media channel, `channel.a`, unwired and empty —
+        `shape → scene → output.all.image`, plain faces
         (`graphview.SCENE_CHAIN`) — so, with the meta controller's bus cables, a shape
-        on every window. Its three nodes are laid left to right in the
-        loadable patch's layout map from `at` (layout units: the GRAPH page's
+        on every window. Its four nodes are laid left to right in the
+        loadable patch's layout map from `at`, the channel first
+        (`graphview.new_layout`; layout units: the GRAPH page's
         `ui_graph.in_view`), not left to the automatic layout. The
         meta controller's params stay. One undo step, named `untitled`, dirty and
         `unsaved` until it is saved."""
@@ -934,7 +960,7 @@ class LoadedPatch:
         """Land the fresh look — the library's fresh values for every patch
         group, no routes, the default patch layer, the scene chain — as the
         unsaved loadable patch `name`, and say `said`. `at` lays the chain's
-        three nodes out from there; None carries no layout at all, leaving
+        four nodes out from there; None carries no layout at all, leaving
         every node to the canvas's own."""
         lib, reg = self.lib, self.reg
         values = {k: v for k, v in lib._fresh_all().items()
@@ -949,10 +975,22 @@ class LoadedPatch:
         doc = {"schema": SAVE_SCHEMA, "name": name, "values": values,
                "routes": [], "macros": {},
                "desk": desk_json(fresh_desk(self.router.table.profile)),
-               GRAPH_KEY: read_graph({FRAME_KEY: WIRED_FRAME, "wires": [
+               GRAPH_KEY: read_graph({FRAME_KEY: WIRED_FRAME, "nodes": [
+                   {"kind": "channel", "channel": media_channels.FIRST}], "wires": [
                    {"from": a, "to": b} for a, b in graphview.SCENE_CHAIN]}).to_json()}
+        # each bank's voices a new patch starts with, and only their knobs
+        voices = {f"{bank.SCHEME}.{n}." for bank in self.banks().values() for n in bank.fresh()}
+        for bank in self.banks().values():
+            if bank.fresh() != list(bank.DEFAULT):
+                doc[bank.KEY] = bank.fresh()
+        banked = {bank.SCHEME for bank in self.banks().values()}
+        values = {k: v for k, v in values.items()
+                  if k.partition(".")[0] not in banked or not _bank_prefix(k)
+                  or _bank_prefix(k) in voices}
+        doc["values"] = values
         if at is not None:
-            doc[LAYOUT_KEY] = graphview.chain_layout(graphview.NEW_CHAIN, at)
+            doc[LAYOUT_KEY] = graphview.new_layout(
+                at, channel_name(media_channels.FIRST))
         lib.land_unsaved(GROUP, name, doc)
         self.unsaved = True               # (after the load hook cleared it)
         lib.say(said)
@@ -996,6 +1034,8 @@ class LoadedPatch:
         bank_ids = {f"{s}.{n}." for s, ids in members.items() for n in ids}
         for pid, v in dict(doc.get("values") or {}).items():
             p = reg.get(pid)
+            if pid in schema.RETIRED_IDS:
+                continue
             if p is None and _bank_prefix(pid) in bank_ids:
                 later[pid] = v
             elif pid.startswith(modifiers.PREFIX):
@@ -1005,7 +1045,7 @@ class LoadedPatch:
                   or is_matte_id(pid) or is_cut_id(pid) or is_handmask_id(pid)
                   or is_bodymask_id(pid)
                   or is_segment_id(pid) or is_key_id(pid) or is_cloud_id(pid) or is_backdrop_id(pid)
-                  or is_eye_id(pid)
+                  or is_eye_id(pid) or is_media_id(pid)
                   or schema.effect_of(pid) is not None):
                 # (a switch's `select` too — its graph declares it;
                 # and a resize's, matte's and cut's values; and every
@@ -1032,9 +1072,17 @@ class LoadedPatch:
         # values; no section is every bin empty
         bins, media_notes = media_channels.read_bins(doc.get(MEDIA_KEY))
         notes += media_notes
+        # a channel whose bin holds anything is the patch's, wired or not
+        filled = [c for c, b in bins.items() if any(sid is not None for sid in b)]
+        if spec is not None:
+            entered = with_channels(spec, filled)
+            if entered is not spec:
+                spec, section = entered, entered.to_json()
         routes: list[Binding] = []
         for row in doc.get("routes") or []:
             b = Binding.from_json(row)
+            if b.target in schema.RETIRED_IDS:
+                continue
             if not is_continuous(b.scheme) or b.op not in MOD_OPS:
                 notes.append(f"dropped {b.source} → {b.target} ({b.op}): not a performer row")
                 continue
@@ -1052,7 +1100,8 @@ class LoadedPatch:
         # no `desk` key: a fresh loadable patch's, the default patch layer; an
         # explicit [] is an empty one (every loadable patch control dark)
         if "desk" in doc:
-            desk = [Binding.from_json(row) for row in doc.get("desk") or []]
+            desk = [b for b in (Binding.from_json(row) for row in doc.get("desk") or [])
+                    if b.target not in schema.RETIRED_IDS]
         else:
             desk = fresh_desk(table.profile)
         # the modifiers, read before the routes land — each
@@ -1090,6 +1139,9 @@ class LoadedPatch:
         # settled as the table's are: on a
         # macro a depth subscriber, on a patch param dropped, noted
         held = routing.macros_of(doc.get("macros"))
+        for m in held.values():
+            m.subs = [s for s in m.subs
+                      if (s.base if s.depth is None else s.depth[1]) not in schema.RETIRED_IDS]
         notes += routing.migrate_scales(routes, held)
         macros = {mid: m.to_json() for mid, m in held.items()}
         # the file parsed, nothing landed yet: one undo step for the whole
@@ -1100,6 +1152,8 @@ class LoadedPatch:
         # 1½. the graph lands first: its instances' params
         #     exist before their values do; the ids read for it are sorted now
         held_graph, held_values = gs.mark(), reg.snapshot(part="patch")
+        # (the bins, which a landing that drops a channel takes with it)
+        held_bins = self.media.to_json() if self.media is not None else None
         # (membership and every bank voice's values, before anything moves)
         held_mods = table.modifiers_doc(reg)
         held_banks = {s: b.doc() for s, b in self.banks().items()}
@@ -1126,6 +1180,10 @@ class LoadedPatch:
             late: list[str] = []
             for pid, v in later.items():
                 p = reg.get(pid)
+                if p is None and is_media_id(pid):
+                    # a channel the patch does not have: its values are
+                    # nothing anyone could see
+                    continue
                 if p is None and part_of_id(pid) == "shared_meta":
                     # (`ghost.<n>.mirror`, no param now, in an old file)
                     notes.append(f"{pid} is the meta controller's, ignored")
@@ -1176,6 +1234,8 @@ class LoadedPatch:
                     bank.set(ids)
             if gs.mark() != held_graph:          # the graph as it was
                 gs.put(held_graph)
+            if held_bins is not None and self.media is not None:   # …and its bins
+                self.media.from_json(held_bins)
             # then every value as it was — the graph instances', and a bank
             # voice's that the load removed and the line above re-added
             # fresh (`held_values` was taken before `bank.set`): a refused
@@ -1502,11 +1562,12 @@ class LoadedPatch:
     def _pointable(self, held: set[str] | None = None) -> set[str]:
         """The canvas ids node mode may point at: what a group may name
         (`held`, `_held_canvas`), and the nodes with params every loadable patch has
-        and no group holds: the camera, the sequencer, the eight channels. A node
-        with no params here is `nodemode.enter_refusal`'s."""
+        and no group holds: the sequencer, the patch's media channels. A
+        node with no params here is `nodemode.enter_refusal`'s."""
+        media = self.media
+        letters = media.channels if media is not None else ()
         return (self._held_canvas() if held is None else held) | {
-            f"render:{graphview.CAMERA}", graphview.SEQ,
-            *(f"render:{channel_name(c)}" for c in MEDIA_CHANNELS)}
+            graphview.SEQ, *(f"render:{channel_name(c)}" for c in letters)}
 
     @property
     def node_mode(self) -> nodemode.NodeMode:
@@ -1569,7 +1630,7 @@ class LoadedPatch:
             left = [cid for cid in nodes if cid in held]
             if len(left) == len(nodes):
                 continue
-            if left:
+            if left or g.get("devices"):           # (a group of devices alone stands)
                 g["nodes"] = left
             else:
                 groups.remove(g)
@@ -1586,7 +1647,7 @@ class LoadedPatch:
         out = []
         for g in groups:
             nodes = [cid for cid in g.get("nodes", ()) if cid in held]
-            if nodes:
+            if nodes or g.get("devices"):           # (a group of devices alone stands)
                 out.append(group_entry({**g, "nodes": nodes}))
         return out
 
