@@ -861,6 +861,7 @@ nuance). Built so far: D1, D2, D3, D4.
 | *Superseded by plan 48 (2026-11-02): folders are built, stage 1 — "Library and persistence".* Preset folders. Hide and trash instead. | owner |
 | Drag-to-map. Click a control, then a param, instead. | owner |
 | A band added, removed or moved on the main analyzer is not an undo step. A `band.*` value is put back only onto the band layout it was taken on. (An analyzer device's bands are steps on its own stack: the row below.) | row 35 |
+| A band added, removed or moved is not an undo step — the main analyzer's or an analyzer device's. A `band.*` value is put back only onto the band layout it was taken on. | row 35 |
 | The two-hand "steering wheel" camera. `hands-orbit` instead. | row 56 |
 | A source-first hand learn (click an axis, then a param). | row 64 |
 | A thumbnail of each output in the control window. | row 85 |
