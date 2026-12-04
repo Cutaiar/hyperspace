@@ -5142,6 +5142,11 @@ class Edit:
             missing = lib.restore(values)
             if missing:
                 notes.append(f"{len(missing)} value(s) for no param: " + ", ".join(missing[:4]))
+        media = getattr(reg, "media", None)
+        for c, sids in getattr(landing, "bins", {}).items():
+            if media is not None and c in media.channels:     # (each member channel's bin)
+                for i, sid in enumerate(sids):
+                    media.assign(c, i, sid)
         kept = self._spawn_rows(landing, choices or {}, notes)
         if landing.macros:
             notes += table.set_macros({**table.macros_doc(), **copy.deepcopy(landing.macros)},
@@ -5382,7 +5387,9 @@ class Edit:
         _, refused = patches.select(spec, table, g["nodes"])
         if refused:
             return SAVE_REFUSED.format(name=g["name"], why="; ".join(refused))
-        doc, said = patches.lift(spec, table, values, layout, g["nodes"])
+        media = getattr(self.loaded_patch, "media", None)
+        bins = media.to_json()["channels"] if media is not None else None
+        doc, said = patches.lift(spec, table, values, layout, g["nodes"], bins)
         doc["name"], doc["note"] = name, str(note or "").strip()
         try:
             path = self.loaded_patch.lib.save_patch(doc)

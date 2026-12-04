@@ -2283,6 +2283,11 @@ class Renderer:
             # targets go with the old graph
             self.drop_scene_passes({n.name for n in graph.nodes.values()
                                     if isinstance(n, Scene)})
+            # a channel the patch no longer has lets its textures go
+            held = getattr(getattr(self, "media", None), "channels", None)
+            mt = getattr(self, "media_tex", None)
+            if held is not None and mt is not None:
+                mt.keep(held)
         return graph
 
     # ---- the picture behind the GRAPH page's nodes ----

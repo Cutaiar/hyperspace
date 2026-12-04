@@ -142,6 +142,12 @@ KEYS = ("schema", "name", "note", "nodes", "wires", "values", "modifiers", "rout
 # graph `"keys"` cut to the members, written last and only when one is (so not
 # among `KEYS`, the keys every fragment writes, in order)
 KEYED = "keys"
+# a fragment's member channels' bins — the loadable patch's `media` section
+# (`loadable.MEDIA_KEY`) cut to the members, `{"channels": {"a": [...]}}`,
+# written only when a member's bin holds anything; a bin is sixteen ids at
+# most (`media.channels.BIN`, restated: a leaf)
+MEDIA = "media"
+BIN = 16
 # (a patch of one group's keys are `GROUP_KEYS`: `check` reads it apart)
 
 # what a patch may hold of the render graph: the kinds a loadable patch's section
@@ -150,7 +156,7 @@ KEYED = "keys"
 # what is a name but no node of a wired frame (an echo pin, `fx`, `frame`)
 MAY_HOLD = ("effect", "composite", "switch", "delay", "resize", "matte", "cut",
             "segment", "hands", "layer", "guide", "scene", "shape", "backdrop", "pattern",
-            "lookback", "cloud", "handmask", "bodymask")
+            "lookback", "cloud", "handmask", "bodymask", "channel")
 # what a frame holds one of: never renamed by a spawn (`shape.2` is no node),
 # so a host that already has one refuses the spawn in words (`Landing.taken`).
 # Hands 1 is no such thing — every other hands is a new number — nor is a
@@ -184,8 +190,8 @@ ONE_OWNER = ("hand", "axis")
 WINDOW_WORDS = "{name} is the meta controller's window; left out — a patch's picture leaves by a port"
 FIXTURE_WORDS = "{name} is the meta controller's; left out"
 CAMERA_WORDS = "{name} is the look's one camera, never a patch's; left out"
-CHANNEL_WORDS = ("{name} is a media channel, this Mac's files; left out — a patch reads one "
-                 "through a port")
+NO_LETTER_WORDS = ("{name} not spawned: this loadable patch has a channel at every letter — "
+                   "delete one first; nothing landed")
 NOT_HELD_WORDS = "{name} is no node a patch holds; left out"
 # (a spawn) the single-instance nodes the host already has
 TAKEN_WORDS = ("{name} not spawned: this loadable patch already has {nodes}, and a frame holds one "
@@ -207,8 +213,7 @@ COPY_GONE_WORDS = ("{name} is gone: an effect draws on another picture by a slot
                    "of its own; left out")
 # a node entry of a kind that is no node a section declares but names a
 # thing a patch may not hold (`check`): said as that thing
-_KIND_WORDS = {"output": WINDOW_WORDS, "camera": CAMERA_WORDS,
-               "channel": CHANNEL_WORDS, "media": CHANNEL_WORDS, "copy": COPY_GONE_WORDS}
+_KIND_WORDS = {"output": WINDOW_WORDS, "camera": CAMERA_WORDS, "copy": COPY_GONE_WORDS}
 
 
 def slug(name: str) -> str:
@@ -347,6 +352,8 @@ def _family(name: str) -> tuple[str, int, str]:
     if kind in ("layer", "guide"):
         base, n = G.split_instance(G.hands_of(name))
         return base, n, f".{kind}"
+    if kind == "channel":                       # its letter's place: `channel.b` → 2
+        return CHANNEL, G.MEDIA_CHANNELS.index(_letter(name)) + 1, ""
     head, _, tail = name.partition(".")
     if tail.isdecimal():
         return head, int(tail), ""
@@ -354,7 +361,18 @@ def _family(name: str) -> tuple[str, int, str]:
 
 
 def _join(base: str, n: int, suffix: str = "") -> str:
+    if base == CHANNEL:
+        return G.channel_name(G.MEDIA_CHANNELS[n - 1]) + suffix
     return (base if n == 1 else f"{base}.{n}") + suffix
+
+
+CHANNEL = "channel"     # a media channel's family: its instance is its letter's place
+
+
+def _letter(name: str) -> str:
+    """A channel node's letter (`channel.b` → "b"); the first for a name that
+    is no channel's, which no caller passes."""
+    return G.channel_letter(name) or G.MEDIA_CHANNELS[0]
 
 
 def held_words(name: str) -> str | None:
@@ -367,8 +385,6 @@ def held_words(name: str) -> str | None:
         return FIXTURE_WORDS.format(name=name)
     if kind == "output":
         return WINDOW_WORDS.format(name=name)
-    if kind == "channel":
-        return CHANNEL_WORDS.format(name=name)
     if kind not in MAY_HOLD:
         return NOT_HELD_WORDS.format(name=name) if kind is not None else (
             NO_NODE_WORDS.format(name=name))
@@ -391,6 +407,10 @@ def entry_name(e: Mapping) -> str | None:
         return G.wired_layer_name(n)
     if kind == "guide":
         return G.wired_guide_name(n)
+    if kind == CHANNEL:
+        c = e.get(G.CHANNEL_KEY, G.MEDIA_CHANNELS[0])
+        return G.channel_name(c) if isinstance(c, str) and len(c) == 1 \
+            and c in G.MEDIA_CHANNELS else None
     return _join(kind, n)
 
 
@@ -401,6 +421,8 @@ def _entry_for(name: str) -> dict:
     base, n, _ = _family(name)
     if kind == "effect":
         return {"kind": "effect", "file": base, **({"instance": n} if n != 1 else {})}
+    if kind == CHANNEL:
+        return G.ChannelAt(_letter(name)).to_json()
     return {"kind": kind, **({"instance": n} if n != 1 else {})}
 
 
@@ -662,7 +684,9 @@ class _Renamer:
     def entry(self, e: Mapping) -> dict:
         out = dict(e)
         name = entry_name(e)
-        if name is not None:
+        if name is not None and _kind(name) == CHANNEL:
+            out[G.CHANNEL_KEY] = G.channel_letter(self.name(name))
+        elif name is not None:
             n = _family(self.name(name))[1]
             out.pop("instance", None)
             if n != 1:
@@ -750,6 +774,8 @@ class Patch:
     group: str = ""
     # the members keyed (black is clear), by name
     keys: tuple[str, ...] = ()
+    # the member channels' bins, by letter (`MEDIA`)
+    bins: dict[str, list] = field(default_factory=dict)
 
     @property
     def members(self) -> _Members:
@@ -862,7 +888,41 @@ def read(doc: Mapping) -> Patch:
                  group=str(doc.get(GROUP_KEY) or ""),
                  # (a member effect's slot may be keyed: it is the effect's)
                  keys=tuple(sorted(k for k in set(doc.get(KEYED) or ())
-                                   if isinstance(k, str) and _node_of(k) in m.render)))
+                                   if isinstance(k, str) and _node_of(k) in m.render)),
+                 bins=_bins_of(doc, m.render))
+
+
+def _bins_of(doc: Mapping, render: Iterable[str]) -> dict[str, list]:
+    """A fragment's `media` section's bins of its member channels, by
+    letter; anything else in it is not read (`check` says it)."""
+    media = doc.get(MEDIA)
+    chans = media.get("channels") if isinstance(media, Mapping) else None
+    if not isinstance(chans, Mapping):
+        return {}
+    held = {G.channel_letter(n) for n in render} - {None}
+    return {str(c): list(b)[:BIN] for c, b in sorted(chans.items())
+            if c in held and isinstance(b, list)}
+
+
+def _check_media(doc: Mapping, render: Iterable[str]) -> list[str]:
+    """`check`'s words on a fragment's `media` section: a map of
+    `channels`, each a member channel's letter to a bin of at most sixteen
+    source ids or nulls."""
+    if MEDIA not in doc:
+        return []
+    media = doc[MEDIA]
+    chans = media.get("channels") if isinstance(media, Mapping) else None
+    if not isinstance(chans, Mapping) or set(media) - {"channels"}:
+        return [f"{MEDIA} is not a map of channels"]
+    held = {G.channel_letter(n) for n in render} - {None}
+    out = []
+    for c, b in chans.items():
+        if c not in held:
+            out.append(f"{MEDIA}: channel.{c} is no member")
+        elif not isinstance(b, list) or len(b) > BIN or not all(
+                x is None or isinstance(x, str) for x in b):
+            out.append(f"{MEDIA}: channel.{c}'s bin is not {BIN} source ids at most")
+    return out
 
 
 def _macro_n(mid: Any) -> int:
@@ -885,7 +945,7 @@ def check(doc: Any) -> list[str]:
         out.append(f"schema {doc.get('schema')!r} is not {SCHEMA}")
     if GROUP_KEY in doc:                  # a patch of one param group
         return out + _check_group(doc)
-    extra = sorted(set(doc) - set(KEYS) - {KEYED})
+    extra = sorted(set(doc) - set(KEYS) - {KEYED, MEDIA})
     if extra:
         out.append(f"no key {', '.join(map(repr, extra))} in a patch")
     if not isinstance(doc.get("name", ""), str) or not isinstance(doc.get("note", ""), str):
@@ -899,6 +959,7 @@ def check(doc: Any) -> list[str]:
     if out:
         return out
     m = _members_of(doc)
+    out += _check_media(doc, m.render)
     for e in doc.get("nodes") or ():
         name = entry_name(e) if isinstance(e, Mapping) else None
         said = _KIND_WORDS.get(e.get("kind")) if isinstance(e, Mapping) else None
@@ -955,7 +1016,7 @@ def check(doc: Any) -> list[str]:
                 continue
             # (the meta controller's own ends said as such; any other end — the scene, a
             # host effect — is simply across the edge)
-            why = held_words(end) if _kind(end) in ("output", "channel", *FIXTURE_NODES) else None
+            why = held_words(end) if _kind(end) in ("output", *FIXTURE_NODES) else None
             out.append(f"wire {src} → {dst}: {why}" if why is not None
                        else CROSSES_WORDS.format(wire=f"{src} → {dst}"))
             break
@@ -1031,11 +1092,10 @@ def check(doc: Any) -> list[str]:
 INSIDE, CONTROL, INTO, OUT = "inside", "control", "into", "out"
 NESTED_WORDS = "{name} is a group: a group holds nodes, not groups; left out"
 # the meta controller's own render kinds, always there — its windows (an output, All
-# outputs) and its media channels (this Mac's files; a cloud is a patch's own
-# node) — which no loadable patch file holds as a node;
-# `graphview.FIXTURE_KINDS` is this list. No group holds one either, so a group can never carry what
-# no patch can
-FIXTURE_KINDS = ("output", "channel")
+# outputs; a media channel and a cloud are a patch's own nodes) — which no
+# loadable patch file holds as a node; `graphview.FIXTURE_KINDS` is this
+# list. No group holds one either, so a group can never carry what no patch can
+FIXTURE_KINDS = ("output",)
 NEVER_GROUPED = FIXTURE_KINDS
 
 
@@ -1203,18 +1263,20 @@ def _desk_row(b: Binding) -> dict:
 
 
 def lift(spec: G.GraphSpec | None, table, values: Mapping[str, Any],
-         layout: Mapping[str, Any] | None, node_ids: Iterable[str]
-         ) -> tuple[dict, list[str]]:
+         layout: Mapping[str, Any] | None, node_ids: Iterable[str],
+         bins: Mapping[str, Any] | None = None) -> tuple[dict, list[str]]:
     """Cut a patch out of a loaded patch's parts — the pure half of *save
     as patch*. `spec` is the landed graph section, `table` the
     `routing.Bindings` (its routes, patch-layer desk, modifiers, macros),
     `values` the registry's snapshot of the patch params, `layout`
     the GRAPH page's positions, `node_ids` the canvas ids picked
-    (``render:acid.2``, ``mod.3``, ``lfo.5``, ``env.7``, ``macro.2``).
+    (``render:acid.2``, ``mod.3``, ``lfo.5``, ``env.7``, ``macro.2``),
+    `bins` the loaded patch's channels' bins by letter (its `media`
+    section's `channels`): a member channel's bin rides in `MEDIA`.
 
     Returns ``(doc, refused)``: the file's dict (``schema``, ``name`` and
     ``note`` empty, for the caller to fill) and, in words, every id it left
-    out — an output, the camera, a media channel,
+    out — an output, the camera,
     the sequencer, a lane envelope, a copy without its original, a hands'
     layer or guide without its hands,
     a host macro's subscriber on a member. The caller says them and saves
@@ -1326,6 +1388,17 @@ def lift(spec: G.GraphSpec | None, table, values: Mapping[str, Any],
     keyed = sorted(rn.name(n) for n in getattr(spec, "keys", ()) if _node_of(n) in render)
     if keyed:                                     # only when a member is keyed
         doc[KEYED] = keyed
+    # a member channel's bin, under its new letter (only one that holds anything)
+    held = {}
+    for name in render:
+        c = G.channel_letter(name)
+        b = list((bins or {}).get(c) or ()) if c is not None else []
+        while b and b[-1] is None:
+            b.pop()
+        if b:
+            held[G.channel_letter(rn.name(name))] = b
+    if held:
+        doc[MEDIA] = {"channels": dict(sorted(held.items()))}
     return doc, refused
 
 
@@ -1465,11 +1538,19 @@ class Landing:
     taken: tuple[str, ...] = ()
     # the members keyed (black is clear), renamed — into the host's `keys`
     keys: tuple[str, ...] = ()
+    # the member channels' bins, under their new letters — into the
+    # host's channels
+    bins: dict[str, list] = field(default_factory=dict)
+    # the member channels no letter was left for. Not empty: this landing
+    # does not land (`refusal`)
+    full: tuple[str, ...] = ()
 
     @property
     def refusal(self) -> str | None:
         """Why this landing cannot land, in words, or None: what the loadable patch
-        has to delete first (`TAKEN_WORDS`)."""
+        has to delete first (`TAKEN_WORDS`, `NO_LETTER_WORDS`)."""
+        if self.full:
+            return NO_LETTER_WORDS.format(name=self.group.get("name") or "the patch")
         if not self.taken:
             return None
         return TAKEN_WORDS.format(name=self.group.get("name") or "the patch",
@@ -1558,6 +1639,7 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
     gone = {MOD: [], LFO: [], ENV: [], MACRO: []}
     taken = _taken(host.names)
     singles: list[str] = []
+    letterless: list[str] = []
     for name in sorted(m.render, key=lambda x: (_family(x)[0], _family(x)[1])):
         base, n, _ = _family(name)
         if (base, n) in rn.render:
@@ -1574,6 +1656,10 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
             # is the look's)
             hold.add(1)
         new = next(k for k in range(1, len(hold) + 2) if k not in hold)
+        if base == CHANNEL and new > len(G.MEDIA_CHANNELS):
+            letterless.append(name)          # no letter left: the landing is refused
+            rn.render[(base, n)] = n
+            continue
         hold.add(new)
         rn.render[(base, n)] = new
     nxt = modmod.number(modmod.next_id(host.modifiers)) or 1
@@ -1704,9 +1790,11 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
                    routes=routes, desk=desk, macros=macros, lfos=lfos, envs=envs,
                    layout=layout, group=group, ports=ports, conflicts=tuple(conflicts),
                    wants={k: tuple(v) for k, v in wants.items()}, notes=tuple(notes),
-                   taken=tuple(singles),
+                   taken=tuple(singles), full=tuple(letterless),
                    keys=tuple(sorted(rn.name(k) for k in p.keys
-                                     if _node_of(k) in m.render)))
+                                     if _node_of(k) in m.render)),
+                   bins={_letter(rn.name(G.channel_name(c))): list(b)
+                         for c, b in p.bins.items()})
 
 
 def is_control_source(addr: str) -> bool:
