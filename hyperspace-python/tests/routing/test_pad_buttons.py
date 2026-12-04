@@ -777,3 +777,60 @@ def test_a_chase_follows_the_players_deck(players_rig):
     assert pan_bases(one) == bases_one
     assert len(one.undo.stack) == steps_one
     assert [s.label for s in two.undo.stack].count(CHASE_LABEL) == 1
+
+
+class GatePad(FakePad):
+    """A pad that publishes its lanes and says which buttons are down."""
+
+    def __init__(self):
+        super().__init__()
+        self.on = True
+        self.buttons_named = {**gp.BUTTONS, "LP": gp.LP, "RP": gp.RP}
+        self.down_now: set[int] = set()
+
+    def publish(self, router, scheme="axis"):
+        gp.publish(router, scheme)
+
+    def lanes(self):
+        return [0.5, 0.5, 0.5, 0.5, 0.0, 1.0] + [0.0] * len(gp.DIAL_LANES)
+
+    def down(self, code):
+        return code in self.down_now
+
+    def held_lanes(self):
+        return gp.held_lanes(self)
+
+
+def test_a_route_gated_on_a_pad_button_acts_only_while_it_is_held(tmp_path):
+    r = registry_rig(tmp_path=tmp_path, full=True)
+    table = Bindings([Binding("axis:RT", "camera.zoom", "push", 0.5, when="pad:RP"),
+                      Binding("axis:RT", "view.bright", "push", 0.5, when="pad:TOUCH")])
+    router = Router(r.reg, table)
+    pad = GatePad()
+    zoom, bright = r.reg["camera.zoom"], r.reg["view.bright"]
+    rest = zoom.value
+
+    def frame():
+        router.pad(pad, buttons=False)
+        router.modulate(None, DT, 0.0)
+        r.reg.apply()
+
+    frame()
+    assert zoom.value == rest                           # up: the row is shut
+    pad.down_now = {gp.RP}
+    frame()
+    assert zoom.value != rest                           # held: it acts
+    assert router.describe(table.bindings[0]).endswith("while right back button")
+    pad.down_now = set()
+    frame()
+    assert zoom.value == rest                           # let go: the base is back
+    b0 = bright.value
+    pad.down_now = {gp.TOUCH}
+    frame()
+    assert bright.value == b0                           # a button this pad lacks never opens
+    pad.down_now = {gp.RP}
+    frame()
+    router.pad_lost()
+    router.modulate(None, DT, 0.0)
+    r.reg.apply()
+    assert zoom.value == rest                           # the pad gone: shut, not held open

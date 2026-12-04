@@ -1,6 +1,6 @@
 # Kinetic presets
 
-Six whole-frame presets (`hyperspace.loadable/11`) played with the body:
+Seven whole-frame presets (`hyperspace.loadable/11`) played with the body:
 the Ultraleap hands first, a gamepad or Joy-Con second. They are not part
 of the app (nothing ships with it). Copy them into a `kinetic/`
 folder of their own in the library's `loadable/`, never loose into
@@ -23,7 +23,8 @@ and saved since) is listed as `KEPT THEIRS`. To take this repo's version
 of one, delete or rename the library's first.
 
 Each has the default APC40 patch layer (no `desk` key) and the six audio
-lanes on the six rotation planes, as the corpus presets do. The ghost hands
+lanes on the six rotation planes, as the corpus presets do (`kinetic-clutch`
+has none: its shape is still until a clutch is held). The ghost hands
 are on at 35%, so a player sees where their hands are. A stick with no
 route keeps its usual job: the left orbits, the right zooms.
 
@@ -145,6 +146,21 @@ as the tables above say. For `kinetic-comet` the world and the grip
 were stepped as `app._step_world` does, with a synthetic grab, swing and
 release: the knot followed the fist, flew on when let go and stayed in the
 picture, and its speed and spin moved the tail and the glow.
+
+### kinetic-clutch: a DualSense Edge's back buttons as clutches
+
+A 4D shape that is still until a back button is held.
+
+| Do this | It does this |
+| --- | --- |
+| Hold the right back button and turn the controller | The shape turns with it, one to one in XY, XZ and YZ, and stays where it is left |
+| Hold the left back button and tilt the controller | Tilt sideways turns it through XW, tilt forward or back through YW; further is faster; letting go stops it |
+| Hold neither | The controller moves freely and nothing turns |
+
+The clutches are each route's `when` (`pad:RP`, `pad:LP`). The one-to-one
+depths assume `view.speed` at 1, which the preset sets. The tilt is measured
+from level, so a controller held tipped back turns YW as soon as the left
+button is held.
 
 Not checked: anything on a real sensor. Precession and the skater's spin-up
 were not judged by eye, only that shaping changed the inertia. The depths were set by eye from

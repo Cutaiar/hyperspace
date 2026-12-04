@@ -90,6 +90,7 @@ HATS = {"N": HAT_UP, "E": HAT_RIGHT, "S": HAT_DOWN, "W": HAT_LEFT}
 # lists them only when its model has them (`Pad.buttons_named`)
 EXTRA_BUTTONS = dict(models.EXTRAS)
 ALL_BUTTONS = {**BUTTONS, **EXTRA_BUTTONS}
+HELD = tuple(ALL_BUTTONS)       # the buttons as gate lanes, ``pad:<name>`` (`held_lanes`)
 assert all(models.CANON[n] == i for n, i in BUTTONS.items())   # one vocabulary
 
 # a Sony pad over USB through GLFW's raw arrays (no hidapi): raw index →
@@ -1113,6 +1114,10 @@ class Pad:
     def hat_released(self, bit: int) -> bool:
         return bool(self.prev_hat & bit) and not (self.hat & bit)
 
+    def held_lanes(self) -> list[float]:
+        """The buttons as gate lanes (`held_lanes`)."""
+        return held_lanes(self)
+
     def lanes(self) -> list[float]:
         """The axes as routing lanes in LANES order, each in [0, 1]: the six
         (sticks about 0.5, deadzone cut out, up and right high; triggers
@@ -1288,10 +1293,18 @@ def degrees_of_freedom(model=None, pairs=None) -> list[tuple[str, ...]]:
     return out + [(models.pole_source(n),) for n in left]
 
 
+def held_lanes(pad) -> list[float]:
+    """The pad's buttons as lanes in `HELD` order: 1 while one is down, 0 up,
+    NaN for one this pad lacks (not live: a route gated on it stays shut)."""
+    named = getattr(pad, "buttons_named", None)
+    named = ALL_BUTTONS if named is None else named
+    return [(1.0 if pad.down(named[n]) else 0.0) if n in named else math.nan for n in HELD]
+
+
 def publish(router, scheme: str = "axis", model=None) -> None:
     """The `axis` lanes' names, labels and rests on `router` (its `names`,
-    `labels`, `rests` dicts, duck-typed) — the pad's to say, not the
-    table's. Once: the names
+    `labels`, `rests` dicts, duck-typed), and the buttons' as gates under
+    ``pad`` — the pad's to say, not the table's. Once: the names
     map is published as one new dict, so the router's address cache keeps.
     `scheme` is a second pad's qualified key (``axis@p2``)."""
     # `model`'s natural pairs; merged every frame, since a loadable patch's row
@@ -1303,6 +1316,14 @@ def publish(router, scheme: str = "axis", model=None) -> None:
             [(f"{a}/{b}", models.pair_label(m, a, b)) for a, b in models.natural_pairs(m)])
     if scheme in router.names:
         return
+    # the buttons as gates (`HELD`): a route's `when` reads one, 1 while it is down
+    held = "pad" + scheme[len("axis"):]             # ``axis@p2`` → ``pad@p2``
+    router.labels[held] = [control_name(f"pad:{n}") or n for n in HELD]
+    router.rests[held] = [0.0] * len(HELD)
+    gates = getattr(router, "gates", None)
+    if isinstance(gates, dict):
+        gates[held] = list(enumerate(router.labels[held]))
+    router.names[held] = {n: i for i, n in enumerate(HELD)}
     # the six axes, then the sticks' dial lanes (LANES: `axis:L.N` …)
     router.labels[scheme] = list(LANE_LABELS)
     router.rests[scheme] = list(LANE_RESTS)
