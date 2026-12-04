@@ -238,6 +238,7 @@ def left(panel) -> None:
     from . import ui_graph  # (late: ui_graph imports this module)
     undo.by_hand(_working())
     panel._param_under = None
+    panel._device_under = None
     st = panel.__dict__.get(ui_graph.STATE)
     if st is not None:
         st["pane_under"] = None
