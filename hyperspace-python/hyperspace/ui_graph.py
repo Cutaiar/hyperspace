@@ -114,8 +114,8 @@ cable it will go onto — of those through the node's box, the one nearest
 its centre — is drawn thick in the drop colour, and every other cable
 that could take the node dims (a spotlight: a picture cable is already
 red, a trigger already orange); a cable that could never take it (a
-value cable under a picture node, a bus cable, a through wire over an
-off effect, a mask or depth cable: the plan's `cold`) keeps its colour,
+value cable under a picture node, a bus cable, a mask or depth cable:
+the plan's `cold`) keeps its colour,
 so "won't take it" reads differently from "not near enough", and near
 one the reason is beside the pointer, which otherwise says what letting
 go does; nothing lit, nothing happens. The release acts on the plan the
@@ -176,11 +176,12 @@ editor's grid, its ruled lines pushed transparent, each grid below the one
 in view fading in as the canvas is zoomed towards it (`_dots`). A node with
 nothing in and nothing out — an unused macro, an unpatched LFO, a group no
 cable reaches, a lost device — is
-not drawn (`drawn_node`): its area shows one line in its place ("8 idle
-macros · 3 idle LFOs", `_idle_line`) whose **+** shows them under it so
-one can be patched; patched, it is drawn as any node. The picker still
-offers every idle macro. **Tidy** (`tidy`) collapses every node, closes
-the idle lines, forgets every position on the canvas and lays them all
+not drawn (`drawn_node`) until it is patched or the picker brings it on
+(`reveal_node`: macro ▸, media ▸, LFO ▸ and envelope ▸ above "new", the
+sequencer, and **external ▸** for what is outside the patch);
+Delete on one brought on that way takes it off again (`take_off`).
+**Tidy** (`tidy`) collapses every node, forgets every position on the
+canvas and lays them all
 out again left to right by the flow layout (`graphview.flow`:
 the bands of `graphview.BANDS`, each node past what feeds it, a passing
 cable given a lane in each column it crosses, the order down a column
@@ -327,17 +328,14 @@ TIDY_TIP = ("Collapse every node, forget every position on the canvas and lay th
             "then what makes the picture, then what works on it, then the outputs — each "
             "cable given room past the columns it crosses "
             "(T does it too; ⌘Z puts the positions back)")
-# the areas' titles on the canvas, and the idle lines
+# the areas' titles on the canvas
 TITLE_SIZE = 30.0        # canvas units: an area's title at full zoom
 TITLE_SCREEN = 18.0      # px: what it stays on screen while the canvas is zoomed out
 TITLE_FLOOR = 12.0       # px: never smaller on screen; a short word if need be
 TITLE_GAP = 16.0         # canvas units kept clear before the next title on its row
-THROUGH_ALPHA = 0.5      # a through wire over off effects: drawn, but plainly not a cable
 COPY_NOTHING = "nothing to copy: select an effect, then ⌘C"
 PASTE_NOTHING = "nothing copied yet: select an effect and press ⌘C"
 COPIED = "{of} copied: ⌘V adds a slot to it — one more picture through it, with its knobs"
-THROUGH_NO_DELETE = ("a through wire stands for off effects: turn one on (FX) or open the "
-                     "off effects line to edit its cables")
 AREA_TIP = "Frame the canvas on this area's boxes (a click on its title does the same)" 
 TITLE_ALPHA = 0.30       # faint: behind the nodes, never one of them
 # the canvas's ground: a dot at each grid crossing instead of the editor's
@@ -350,9 +348,6 @@ DOT_MIN_PX = 16.0        # the closest two dots come on screen at full strength;
 #                          the grid below sits at half that and fades in over the step
 DOT_FLOOR = 0.08         # of `DOT_ALPHA`: fainter than this, a dot is not drawn at all
 DOT_MAX = 24000          # dots in one frame, at most
-IDLE_TIP = ("Nothing in, nothing out: not drawn so the canvas stays readable. + shows "
-            "them here to patch one; patched, it is drawn like any node. The picker "
-            "(right-click the canvas) still offers every idle macro.")
 BESIDE_TIP = ("Where the selection's details go: beside the canvas or under it — widen "
               "the window to give both room (in a window this wide they sit beside by themselves)")
 FAINT_TIP = (f"{graphview.REACHES_NOTHING}: no path from it ends at an output, the faces, "
@@ -495,14 +490,13 @@ def _state(panel) -> dict:
                     ("onto", lambda: None), ("sprout", lambda: None),
                     ("sprout_wire", lambda: None)):
         st.setdefault(k, make())
-    st.setdefault("idle_open", set())       # the areas whose idle line is open
     st.setdefault("backdrop", True)         # output 1 behind the canvas
     st.setdefault("backdrop_alpha", BACKDROP_ALPHA)
     st.setdefault("pan", (0.0, 0.0))        # canvas units every position is moved by
     st.setdefault("patch_only", PATCH_ONLY)     # on for every loadable patch, kept across loads
     st.setdefault("hide", frozenset())      # the node ids that view leaves off this frame
     # the nodes the picker added this session (canvas ids), drawn
-    # whatever the chip and the idle lines say until deleted (`reveal_node`):
+    # whatever the chip says, and though idle, until deleted (`reveal_node`):
     # never saved, not an undo step
     st.setdefault("revealed", set())
     st.setdefault("tint", False)            # plain red until lit
@@ -753,15 +747,12 @@ def expand_all(st: dict, view: graphview.View, on: bool) -> None:
 def drawn_node(st: dict, n: graphview.VNode) -> bool:
     """Is node `n` drawn? Every node but an idle one
     (`graphview.VNode.idle`: nothing in, nothing out), which is drawn only
-    while its area's idle line is open — unless the picker added it this
-    session (`reveal_node`): a fresh node has no cable yet, and a
-    node that is not drawn cannot be cabled. A folded group's member stays
+    once the picker brought it on this session (`reveal_node`): a fresh
+    node has no cable yet, and a node that is not drawn cannot be cabled. A folded group's member stays
     folded whatever else says."""
     if n.id in st.get("hide", ()):         # left off by the preset-only view
         return False
-    if n.id in st.get("revealed", ()):
-        return True
-    return not n.idle or n.area in st.setdefault("idle_open", set())
+    return not n.idle or n.id in st.get("revealed", ())
 
 
 def hidden_ids(st: dict, view: graphview.View) -> frozenset[str]:
@@ -783,9 +774,9 @@ def hidden_ids(st: dict, view: graphview.View) -> frozenset[str]:
 
 
 def reveal_node(st: dict, nid: str) -> None:
-    """Node `nid` (a canvas id) drawn from now on whatever the preset-only
-    chip and its area's idle line say (`drawn_node`): in preset only a fresh
-    node would otherwise land hidden. Page state for this session only:
+    """Node `nid` (a canvas id) drawn from now on, idle or not and whatever
+    the preset-only chip says (`drawn_node`): a fresh node would otherwise
+    land hidden. Page state for this session only:
     never saved, not an undo step, forgotten when the node is deleted
     (`remove_node`). Once the node is cabled into the section, preset only
     draws it on its own."""
@@ -797,10 +788,18 @@ def _drawn_id(st: dict, view: graphview.View, nid: str) -> bool:
     return n is None or drawn_node(st, n)
 
 
-def toggle_idle(st: dict, area: str) -> None:
-    """Open an area's idle line (its idle nodes drawn under it), or close it."""
-    st.setdefault("idle_open", set())
-    st["idle_open"] ^= {area}
+OFF_CANVAS = "{label}: off the canvas (the picker brings it back)"
+
+
+def take_off(st: dict, n: graphview.VNode) -> str | None:
+    """Delete on an idle node the picker brought on: its reveal goes, so it
+    is not drawn (nothing of the patch changes: no undo step). Returns the
+    words said, or None for any other node."""
+    if not n.idle or n.id not in st.get("revealed", ()):
+        return None
+    st["revealed"].discard(n.id)
+    st["note"], st["said"] = "", OFF_CANVAS.format(label=n.label)
+    return st["said"]
 
 
 def drawn_cable(st: dict, c: graphview.VCable) -> bool:
@@ -849,14 +848,14 @@ ALREADY_TIDY = "already tidy"
 
 def areas_of(st: dict, view: graphview.View, stored=None) -> graphview.Layout:
     """`graphview.layout` with this page's state: a collapsed node its
-    title and lines, an expanded one its ports, the open idle lines'
-    nodes under them; a node the preset only view hides takes no room (a
+    title and lines, an expanded one its ports, the idle nodes brought
+    on (`reveal_node`) in their areas; a node the preset only view hides takes no room (a
     folded group's member still does: its group's node sits where it is)."""
     hidden = frozenset(st.get("hide", ())) - frozenset(graphview.folded(view))
     return graphview.layout(
         view, stored, lambda nid: full(st, nid),
         st["folds"], collapsed=lambda nid: collapsed(st, nid),
-        idle_open=st.setdefault("idle_open", set()),
+        revealed=st.get("revealed", ()),
         shown=lambda nid: nid not in hidden)
 
 
@@ -878,15 +877,14 @@ def tidy(panel, st: dict, view: graphview.View) -> str:
     """The head's **tidy** (it always does something you can
     see, or says why not): every node collapsed, every position on the
     canvas forgotten (`forget`, one undo step), every node laid out again
-    in its area, the idle lines closed — and the head says
+    in its area — and the head says
     what it did (`tidied`: "laid out 36 nodes in 6 areas, every one
     collapsed · 12 idle off the canvas"), or "already tidy" when nothing
     moved or folded. The canvas itself does not move: the zoom and the
     place you are looking at are yours, and a tidy under them lays the
     nodes out where they were laid out before."""
-    was_open = bool(st["open"]) or bool(st.setdefault("idle_open", set()))
+    was_open = bool(st["open"])
     st["open"] = set()
-    st["idle_open"] = set()
     st["flip"].clear()
     before = dict(st["applied"])
     forget(panel, view)
@@ -1378,7 +1376,7 @@ def share(panel, st: dict, sel) -> None:
 def select_effect(panel, name: str) -> None:
     """Select effect instance `name` (the FX page's "show on
     GRAPH"): the panel's selection, and its node selected and centred on the
-    canvas next frame — its area's idle line opened if it sits there."""
+    canvas next frame — brought on first (`reveal_node`) if it is not drawn."""
     st = _state(panel)
     panel.fx_selected = st["fx_seen"] = name
     st["select"] = name
@@ -1621,8 +1619,8 @@ def _select(st: dict, view: graphview.View) -> None:
     if n is None:
         st.pop("select", None)
         return
-    if not drawn_node(st, n):               # on its area's idle line: opened, then next frame
-        st.setdefault("idle_open", set()).add(n.area)
+    if not drawn_node(st, n):               # hidden by preset only: brought on, then next frame
+        reveal_node(st, n.id)
         return
     st.pop("select", None)
     ed.clear_selection()
@@ -2261,8 +2259,7 @@ def cable_tints(st: dict, view: graphview.View) -> dict[str, imgui.ImVec4]:
     if not st.get("tint") or th is None or not hasattr(th, "hue"):
         return {}
     out: dict[str, imgui.ImVec4] = {}
-    cables = list(view.cables) + list(st.get("throughs", {}).values())
-    for c in cables:
+    for c in view.cables:
         if c.type != graphview.IMAGE:
             continue
         hit = view.owner(c.src_port)
@@ -2392,7 +2389,7 @@ def _area_chips(st: dict) -> None:
 def _place(panel, st: dict, view: graphview.View) -> None:
     """Every node where it belongs this frame: the loadable patch's or the show's
     position, else where it already sits on the canvas, else its place in
-    its area (`areas_of`) — and each area's idle line; set on the canvas
+    its area (`areas_of`); set on the canvas
     only when that differs from what was last set, so a node being dragged
     is left alone. The layout never moves a node that is on the canvas: a
     node dragged away leaves its spot empty (no layout runs on
@@ -2410,7 +2407,7 @@ def _place(panel, st: dict, view: graphview.View) -> None:
     px, py = panned(st)                        # the canvas as the fingers moved it (whole units)
     stored = {**(show or {}), **(pre or {})}
     k = (id(view), frozenset(st["open"]), frozenset(st["flip"]), st["patched_only"],
-         frozenset(st["folds"]), frozenset(st["idle_open"]), frozenset(st.get("hide", ())),
+         frozenset(st["folds"]), frozenset(st.get("revealed", ())), frozenset(st.get("hide", ())),
          tuple(sorted((n, tuple(xy)) for n, xy in stored.items())))
     held = st.get("auto")
     if held is None or held[0] != k:          # the areas, kept while nothing moves them
@@ -2429,12 +2426,6 @@ def _place(panel, st: dict, view: graphview.View) -> None:
             ed.set_node_position(ed.NodeId(_id(st, "n:" + n.id)), imgui.ImVec2(*target))
             applied[n.id] = target
     _place_groups(panel, st, view, applied, px, py)
-    for area, xy in lay.lines.items():        # each area's idle line
-        lid = graphview.idle_id(area)
-        target = (float(xy[0]) + px, float(xy[1]) + py)
-        if applied.get(lid) != target:
-            ed.set_node_position(ed.NodeId(_id(st, "n:" + lid)), imgui.ImVec2(*target))
-            applied[lid] = target
 
 
 def _moved(panel, st: dict, view: graphview.View) -> None:
@@ -2571,16 +2562,11 @@ def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
         else:
             st["thumbs"].stop_hues()
     _select(st, view)                   # the FX page's selection, here too
-    for area in lay.lines:
-        ids = lay.idle.get(area, [])
-        if ids and all(i in st["hide"] for i in ids):    # nothing there to say
-            continue
-        _idle_line(st, view, area, ids)
     _drop_target(panel, st, view)       # a dragged patch's cable, lit below
     _drag_preview(panel, st, view)      # a dragged node's cable, lit below
     # one wire per node pair while either end is collapsed
     singles, bundles = _wiring(st, view)
-    st["tints"] = cable_tints(st, view)     # the through wires known
+    st["tints"] = cable_tints(st, view)
     wires = 0
     want: dict[str, float] = {}               # the sling pins the next frame draws
     st["curves"] = {}
@@ -2793,13 +2779,9 @@ def _title_click(st: dict) -> None:
 
 
 def area_nodes(st: dict, view: graphview.View, area: str) -> list[str]:
-    """The canvas ids an area's framing selects: its drawn nodes and its
-    idle line (the head's areas menu, a click on its title)."""
-    ids = [n.id for n in view.nodes if n.area == area and drawn_node(st, n)]
-    lay = st.get("auto")
-    if lay and area in lay[1].lines:
-        ids.append(graphview.idle_id(area))
-    return ids
+    """The canvas ids an area's framing selects: its drawn nodes (the
+    head's areas menu, a click on its title)."""
+    return [n.id for n in view.nodes if n.area == area and drawn_node(st, n)]
 
 
 def frame_area(st: dict, view: graphview.View, area: str) -> list[str]:
@@ -2814,41 +2796,6 @@ def frame_area(st: dict, view: graphview.View, area: str) -> list[str]:
     ed.navigate_to_selection(True)
     ed.clear_selection()
     return ids
-
-
-def idle_line(view: graphview.View, ids) -> str:
-    """An area's idle line's words: its idle nodes by kind."""
-    held = set(ids)
-    return graphview.idle_words(n for n in view.nodes if n.id in held)
-
-
-def _idle_line(st: dict, view: graphview.View, area: str, ids) -> None:
-    """An area's idle line: one small node standing for the
-    nodes with nothing in and nothing out, its chevron drawing them under
-    it (and shut again). It wears the canvas's chevron, in the column a
-    node's sits in, because it is the same gesture; it wears no title band,
-    because it is a count of nodes and not one."""
-    lid = graphview.idle_id(area)
-    ed.begin_node(ed.NodeId(_id(st, "n:" + lid)))
-    imgui.push_id(lid)
-    opened = area in st["idle_open"]
-    at_chev, at_words, room = head_x()
-    y0 = imgui.get_cursor_pos_y()
-    imgui.dummy(imgui.ImVec2(PIN, PIN))         # the stubs' column: a node has one here
-    imgui.same_line(at_chev)
-    _mid(y0, head_row(), CHEV)
-    if _chevron(not opened, True):
-        toggle_idle(st, area)
-    if imgui.is_item_hovered():
-        ed.suspend()
-        ui.tooltip(IDLE_TIP)
-        ed.resume()
-    imgui.same_line(at_words)
-    _mid(y0, head_row(), imgui.get_font_size())
-    imgui.text_disabled(ui.fit_text(idle_line(view, ids), room))
-    imgui.dummy(imgui.ImVec2(NODE_W, 0))
-    imgui.pop_id()
-    ed.end_node()
 
 
 def _fit_on_a_load(panel, st: dict) -> None:
@@ -2913,12 +2860,10 @@ def fit_box(content: tuple[float, float, float, float], canvas: tuple[float, flo
 
 
 def _content_ids(st: dict, view: graphview.View, lay) -> list[str]:
-    """The editor names of what the canvas draws: its nodes, its groups
-    (folded, or an open one's title) and the idle lines it shows."""
+    """The editor names of what the canvas draws: its nodes and its groups
+    (folded, or an open one's title)."""
     names = ["n:" + n.id for n in view.nodes if drawn_node(st, n)]
     names += ["n:" + (region_id(g.id) if g.open else g.id) for g in view.groups]
-    names += ["n:" + graphview.idle_id(a) for a in lay.lines
-              if not all(i in st["hide"] for i in lay.idle.get(a, []))]
     return names
 
 
@@ -3069,13 +3014,12 @@ def _wiring(st: dict, view: graphview.View):
     """`graphview.wiring` for this frame, kept while the view and the
     expanded nodes hold (only the bundles' readings move each frame)."""
     lay = st["auto"][1] if st.get("auto") else areas_of(st, view)
-    k = (id(view), frozenset(st["open"]), frozenset(st["idle_open"]), id(lay))
+    k = (id(view), frozenset(st["open"]), id(lay))
     held = st.get("wiring")
     if held is None or held[0] != k:
-        st["throughs"] = {c.id: c for c in lay.throughs}
         held = st["wiring"] = (k, graphview.wiring(
             view, lambda nid: collapsed(st, nid), lambda c: drawn_cable(st, c),
-            lambda nid: _drawn_id(st, view, nid), lay.throughs,
+            lambda nid: _drawn_id(st, view, nid),
             folded=graphview.folded(view)))
     else:
         graphview.readings(held[1][1])
@@ -3278,7 +3222,7 @@ def _set_detail(st: dict, view: graphview.View) -> None:
 def _sketch_key(st: dict, n: graphview.VNode) -> tuple:
     """What a node's size and its pins' places follow from, beside the view."""
     return (n.id in st["open"], n.id in st["flip"], st["patched_only"], st["fold_key"],
-            n.grey, n.faint, n.unfed, bool(getattr(n.ref, "said", "")),
+            n.grey, n.faint, n.off, n.unfed, bool(getattr(n.ref, "said", "")),
             imgui.get_font_size())
 
 
@@ -3324,7 +3268,7 @@ def _node_sketch(st: dict, n: graphview.VNode, sk: Sketch, drawn: set[str], seen
     if seen:
         err = st.get("errors", {}).get(n.id)
         if err or imgui.get_font_size() / st["zoom"] >= TITLE_PX:
-            col = ui.WARN if err else ui.FAINT if n.grey or not n.up or n.faint else ui.TEXT
+            col = ui.WARN if err else ui.FAINT if n.grey or not n.up or n.faint or n.off else ui.TEXT
             _at_chev, room, fits = head_x()
             imgui.get_window_draw_list().add_text(
                 imgui.ImVec2(at.x + room, at.y), ui.u32(col), ui.fit_text(n.label, fits))
@@ -3408,6 +3352,17 @@ HEAD_ON = 0.55              # a band's alpha
 HEAD_OFF = 0.20             # …while the node is grey, down or reaches nothing
 HEAD_RULE = imgui.ImVec4(0, 0, 0, 0.35)      # the hairline under a band
 SHUT_ICON, OPEN_ICON = "chevron_right", "chevron_down"
+# the mark on the title of a node outside the patch (`graphview.outside`),
+# right-justified before the out stub: the band's own hue, lifted towards
+# white just enough to read on it
+OUTSIDE_ICON = "lock"
+MARK = 12.0                 # its box
+MARK_PEN = 1.4              # …its stroke
+MARK_LIFT = 0.45            # how far from the band's hue towards white
+MARK_ALPHA = 0.85
+OUTSIDE_TIP = ("Outside the patch: the rig has this whatever patch is loaded. A patch "
+               "wires to it and never holds it, so Delete only cuts its wires or takes "
+               "it off the canvas.")
 SHUT_GLYPH, OPEN_GLYPH = "\u25b8", "\u25be"      # …off the kit
 
 # a band's colour by its node's area. Red and orange are the error's and
@@ -3480,13 +3435,35 @@ def _chevron(shut: bool, live: bool) -> bool:
     return hit
 
 
+def mark_tint(band: imgui.ImVec4) -> tuple[float, float, float, float]:
+    """The outside mark's colour on a title band of colour `band`: the
+    band's hue lifted towards white (`MARK_LIFT`), as quiet as the band is."""
+    lift = [c + (1.0 - c) * MARK_LIFT for c in (band.x, band.y, band.z)]
+    return (*lift, MARK_ALPHA * min(band.w / HEAD_ON, 1.0))
+
+
+def _outside_mark(st: dict, n: graphview.VNode) -> None:
+    """The outside mark, at the cursor: a `MARK` square, its tip on hover."""
+    p = imgui.get_cursor_screen_pos()
+    imgui.dummy(imgui.ImVec2(MARK, MARK))
+    if imgui.is_item_hovered():
+        ed.suspend()
+        ui.tooltip(OUTSIDE_TIP)
+        ed.resume()
+    if ui_kit.ready():
+        d = ui_kit.mod("draw")
+        d.icon_centred(imgui.get_window_draw_list(), OUTSIDE_ICON, p.x + MARK / 2,
+                       p.y + MARK / 2, MARK, mark_tint(head_tint(st, n)),
+                       width=MARK_PEN * d.ICON_BOX / MARK)
+
+
 def head_tint(st: dict, n: graphview.VNode) -> imgui.ImVec4:
     """Node `n`'s title band: its area's hue, WARN while it holds a compile
-    error, and quiet while it is grey, down or reaches nothing."""
+    error, and quiet while it is grey, down, switched off or reaches nothing."""
     err = bool(st.get("errors", {}).get(n.id))
     rgb = ((ui.WARN.x, ui.WARN.y, ui.WARN.z) if err else
            AREA_HUE.get(n.area, GROUP_HUE if n.kind == "group" else AREA_HUE[graphview.OTHER]))
-    quiet = not err and (n.grey or not n.up or n.faint)
+    quiet = not err and (n.grey or not n.up or n.faint or n.off)
     return imgui.ImVec4(rgb[0], rgb[1], rgb[2], HEAD_OFF if quiet else HEAD_ON)
 
 
@@ -3514,8 +3491,9 @@ def _head_band(st: dict, nid: str, deep: float, col: imgui.ImVec4) -> None:
 
 def _node_head(st: dict, n: graphview.VNode, live: bool, shut: bool,
                has_in: bool, has_out: bool, drawn: set[str]) -> float:
-    """Node `n`'s title row — [in stub] [chevron] label [out stub], each
-    centred on the row — and how deep its band runs from the node's top.
+    """Node `n`'s title row — [in stub] [chevron] label [outside mark]
+    [out stub], each centred on the row — and how deep its band runs from
+    the node's top.
     The band keeps the node's own top padding under the row as well as over
     it, so the title sits in the middle of its own air."""
     pad, gap = ed.get_style().node_padding.y, imgui.get_style().item_spacing.y
@@ -3538,12 +3516,19 @@ def _node_head(st: dict, n: graphview.VNode, live: bool, shut: bool,
     imgui.same_line(at_words)
     _mid(y0, head_row(), imgui.get_font_size())
     # a desk layer that is down reads like a lost device: faint;
-    # so does a node that reaches nothing; a compile error is red
+    # so does a node that reaches nothing and an effect switched off; a
+    # compile error is red
     err = st.get("errors", {}).get(n.id)
     imgui.push_style_color(imgui.Col_.text, ui.WARN if err else ui.FAINT if (
-        n.grey or not n.up or n.faint) else ui.TEXT)
-    imgui.text(ui.fit_text(n.label, room))
+        n.grey or not n.up or n.faint or n.off) else ui.TEXT)
+    marked = graphview.outside(n)
+    mark_gap = imgui.get_style().item_spacing.x
+    imgui.text(ui.fit_text(n.label, room - (MARK + mark_gap if marked else 0.0)))
     imgui.pop_style_color()
+    if marked:
+        imgui.same_line(NODE_W - PIN - mark_gap - MARK)
+        _mid(y0, head_row(), MARK)
+        _outside_mark(st, n)
     if has_out:
         imgui.same_line(NODE_W - PIN)
         _mid(y0, head_row(), PIN)
@@ -3711,7 +3696,7 @@ def selected_ids(st: dict) -> list[str]:
     out = []
     for nk in ed.get_selected_nodes():
         name = st["names"].get(nk.id(), "")[2:]
-        if name and not name.startswith(("idle:", REGION, "back:")):
+        if name and not name.startswith((REGION, "back:")):
             out.append(name)
     return list(dict.fromkeys(out))
 
@@ -4816,8 +4801,7 @@ def _cable(st: dict, c: graphview.VCable, a: str | None = None, b: str | None = 
     k = st.get("tints", {}).get(c.id)          # tinted while the switch is lit
     if k is None:
         k = KIND_COLOURS.get(c.kind) or COLOURS.get(c.type, ui.DIM)
-    col = imgui.ImVec4(k.x, k.y, k.z, DORMANT_ALPHA if c.dormant else
-                       THROUGH_ALPHA if c.kind == graphview.THROUGH else k.w)
+    col = imgui.ImVec4(k.x, k.y, k.z, DORMANT_ALPHA if c.dormant else k.w)
     if c.type == graphview.VALUE:
         u = c.live if c.live is not None else 0.0
         thick = THIN + (THICK - THIN) * max(0.0, min(1.0, abs(u)))
@@ -4903,10 +4887,8 @@ def _hover(st: dict, view: graphview.View, panel=None) -> None:
         cid = names.get(link, "")[2:]
         bundle = st["bundles"].get(cid)
         c = next((x for x in view.cables if x.id == cid), None) if bundle is None else None
-        through = st.get("throughs", {}).get(cid)
         tip = (graphview.bundle_tip(view, bundle) if bundle is not None
-               else cable_tip(view, c) if c is not None
-               else f"{through.label}\n{THROUGH_NO_DELETE}" if through is not None else None)
+               else cable_tip(view, c) if c is not None else None)
     elif pin and graphview.is_group_pin(names.get(pin, "")):
         g = graphview.view_group_of_pin(view, names[pin])
         port = g.port(names[pin]) if g is not None else None
@@ -5054,11 +5036,24 @@ def _delete_render_node(panel, st: dict, view: graphview.View, n) -> None:
     graph with its wires; a window keeps itself, its wires
     gone (said, accepted as an edit: the node stays drawn); the camera is
     the look's one, refused in words."""
-    if _render_said(panel, render_edit(panel), lambda e: e.drop_node(n.id), st) is None:
+    if delete_render_node(panel, st, n) is None:
         st.setdefault("dropped", set()).add(n.id)
         ed.accept_deleted_item(False)
     else:
         ed.reject_deleted_item()
+
+
+def delete_render_node(panel, st: dict, n) -> str | None:
+    """A render node deleted (the Delete key, its menu): an idle one the
+    picker brought on goes off the canvas (`take_off`); any other out of
+    the section (`Edit.drop_node`), its reveal with it. Returns the
+    refusal, or None."""
+    if take_off(st, n) is not None:
+        return None
+    why = _render_said(panel, render_edit(panel), lambda e: e.drop_node(n.id), st)
+    if why is None:
+        st.setdefault("revealed", set()).discard(n.id)
+    return why
 
 
 EFFECTS_GROUP = "effects"             # the picker group the effect picker replaces
@@ -5272,7 +5267,7 @@ def render_node_menu(panel, n, m: ui_menu.Menu) -> None:
     feeds = graphview.picture_feeds(e, name) if name else None   # (the spec's wires, no copy)
     if feeds is not None:
         _feedback_after_menu(panel, name, feeds, m)
-    m.item("delete", lambda: _render_said(panel, e, lambda e: e.drop_node(n.id)),
+    m.item("delete", lambda: delete_render_node(panel, _state(panel), n),
            variant="destructive")
 
 
@@ -6348,24 +6343,23 @@ def drop_plan(panel, view: graphview.View, plan: dict) -> graphview.VCable | Non
 ONTO_TIE = 1.0          # canvas units: two cables this near each other's distance are a tie
 PICTURE_ON_VALUE = "{node} goes onto a picture cable, not a route"
 MOD_ON_PICTURE = "a modifier goes onto a route or a modifier's input, not a picture cable"
-THROUGH_DROP = "{through} — turn {it} on to splice here"
 
 
 def _cold(panel, st: dict, view: graphview.View, n: graphview.VNode,
           never: str | None) -> set[str]:
     """The cables dragged node `n` could never go onto, wherever it is let
     go (drawn undimmed while it is dragged, `_cable`): for a
-    picture node every value cable, every through wire and every render
+    picture node every value cable and every render
     cable `onto_refusal` refuses (the meta controller's bus, a mask, a depth, a pin's);
     for a node that never splices (`never`) or a modifier, every render
-    cable and through wire, and for a modifier every cable with no source
+    cable, and for a modifier every cable with no source
     to take. Kept across the drag's frames while the view and the node
     hold (`st["onto_cold"]`): the refusals are asked once, not a frame."""
-    key = (id(view), n.id, len(view.cables), len(st.get("throughs", {})))
+    key = (id(view), n.id, len(view.cables))
     held = st.get("onto_cold")
     if held is not None and held[0] == key:
         return held[1]
-    cold: set[str] = set(st.get("throughs", {}))
+    cold: set[str] = set()
     e = render_edit(panel) if n.kind in graphview.FRAME_VKINDS and never is None else None
     for c in view.cables:
         if n.kind == "modifier":
@@ -6389,8 +6383,8 @@ def onto_plan(panel, view: graphview.View, nid: str, centre, size=None,
     cables it may go onto through its box, nearest its centre first
     (`lit`), the one it will (`best`), the cables as near as that one when
     there are two or more (`tie`: the chooser's), the cables under it it
-    may not go onto with why (`refused`: a value cable, a bus cable, a
-    through wire over an off effect, a mask; or every cable, for a node
+    may not go onto with why (`refused`: a value cable, a bus cable,
+    a mask; or every cable, for a node
     that never splices — a geometry, a matte, a window), the cables it
     could never go onto wherever it is (`cold`: drawn undimmed); `lift`, a
     wired node lifted with ⌘; `ask`, the inlets the drop will ask between
@@ -6437,16 +6431,6 @@ def onto_plan(panel, view: graphview.View, nid: str, centre, size=None,
                 ok.append((d, c))
     else:
         return None
-    # a through wire over an off effect is drawn, not a cable: under the
-    # node it says what to turn on (`st["throughs"]`, `graphview.throughs`)
-    thr = st.get("throughs", {})
-    if thr:
-        tv = graphview.View(nodes=view.nodes, cables=list(thr.values()), pins=view.pins)
-        for d, c in graphview.cables_near(tv, pins, centre, near, kinds=(graphview.THROUGH,),
-                                          skip={nid}, size=size, curves=st.get("curves")):
-            plural = "effects:" in c.label
-            refused.setdefault(c.id, never or THROUGH_DROP.format(
-                through=c.label, it="them" if plural else "it"))
     plan["cold"] = cold
     plan["refused"] = refused
     if never is not None:                       # a node that never splices: said, never hot
@@ -6632,6 +6616,37 @@ def _onto_inlet(panel, st: dict, view: graphview.View, c, port: str) -> None:
         insert_node(panel, c, kind, file, port, held.get("at"))
     else:
         put_onto(panel, view, held["node"], c, port)
+
+
+EXTERNAL = "external"
+
+
+def external(st: dict, view: graphview.View) -> list[graphview.VNode]:
+    """The nodes the picker's **external ▸** offers: every node outside the
+    patch (`graphview.outside`: the ones whose title wears the lock) with
+    nothing in and nothing out that is not on the canvas, but a channel
+    (the picker's media ▸ offers those)."""
+    return [n for n in view.nodes if n.idle and n.kind != "channel"
+            and graphview.outside(n) and not drawn_node(st, n)]
+
+
+def unused(st: dict, view: graphview.View, kind: str) -> list[graphview.VNode]:
+    """The patch's own nodes of `kind` ("lfo", "env", the sequencer's) with
+    nothing in and nothing out that are not on the canvas: what the picker
+    lists beside "new" under that kind."""
+    return [n for n in view.nodes if n.kind == kind and n.idle and not drawn_node(st, n)]
+
+
+def bring_on(panel, n: graphview.VNode, at=None) -> None:
+    """The picker's external ▸ <node>: the node drawn from now on
+    (`reveal_node`), selected and centred next frame — one of the loadable
+    patch's put where the menu opened, the meta controller's laid in its
+    area (`graphview.home`). Nothing is made and nothing is wired."""
+    if graphview.home(n) == graphview.PATCH_SECTION:
+        _place_new(panel, n.id, at)
+    else:
+        reveal_node(_state(panel), n.id)
+    select_id(panel, n.id)
 
 
 def macros_free(panel, view: graphview.View) -> list[str]:
@@ -6955,8 +6970,12 @@ def _value_node_cut(panel, st: dict, view: graphview.View, n: graphview.VNode) -
 
 
 def _fixture_node_cut(panel, st: dict, view: graphview.View, n: graphview.VNode) -> None:
-    """Delete pressed on the meta controller's node (a device, the analyzer, an LFO, a
-    group): kept, said."""
+    """Delete pressed on the meta controller's node (a device, the analyzer, the
+    sequencer, a group): an idle one the picker brought on goes off the
+    canvas (`take_off`); any other is kept, said."""
+    if take_off(st, n) is not None:
+        ed.accept_deleted_item(False)
+        return
     ed.reject_deleted_item()
     _note(st, graphview.NOT_REMOVABLE.format(label=n.label))
 
@@ -7020,14 +7039,6 @@ def delete_bundle(st: dict, b: graphview.VBundle) -> str:
     return said
 
 
-def delete_through(st: dict) -> str:
-    """Delete pressed on a through wire: kept — it is no render
-    edge — and the head says what it stands for. Returns the words."""
-    ed.reject_deleted_item()
-    _note(st, THROUGH_NO_DELETE)
-    return THROUGH_NO_DELETE
-
-
 def _delete_key() -> None:
     """Inside the editor: Delete or ⌫ with the canvas focused queues the
     selection for `_delete` (next frame's query). The editor answers only
@@ -7064,9 +7075,6 @@ def _delete(panel, st: dict, view: graphview.View) -> None:
                 cid = names.get(lk.id(), "")[2:]
                 if cid in st["bundles"]:                # refused in words
                     delete_bundle(st, st["bundles"][cid])
-                    continue
-                if cid in st.get("throughs", {}):       # a through wire, refused
-                    delete_through(st)
                     continue
                 c = next((x for x in view.cables if x.id == cid), None)
                 if c is None:
@@ -7351,12 +7359,19 @@ def picker(panel, view: graphview.View, at, m: ui_menu.Menu) -> None:
     with m.sub("modifier"):
         for kind in modifiers.KINDS:
             m.item(kind, lambda kind=kind: add_modifier(panel, kind, at))
-    for scheme in graphview.BANK_SCHEMES:       # another LFO, envelope
+    st = _state(panel)
+    for scheme in graphview.BANK_SCHEMES:       # an LFO, an envelope: one not drawn, or another
         why = add_refusal(panel, scheme)
         one = graphview.BANK_WORDS[scheme][0]
-        m.item(one if why is None else f"{one}: {why}",
-               (lambda scheme=scheme: add_voice(panel, scheme, at)) if why is None else None,
-               enabled=why is None)
+        with m.sub(one):
+            for n in unused(st, view, scheme):
+                m.item(n.label, lambda n=n: bring_on(panel, n, at), id=n.id)
+            new = NEW_VOICE.format(what=one)
+            m.item(new if why is None else f"{new}: {why}",
+                   (lambda scheme=scheme: add_voice(panel, scheme, at)) if why is None else None,
+                   enabled=why is None)
+    for n in unused(st, view, graphview.SEQ):   # the one sequencer, while it is not drawn
+        m.item(n.label, lambda n=n: bring_on(panel, n, at), id=n.id)
     render_picker(panel, at, m)                 # an effect, a switch …
     _spawn_menu(panel, at, m)                   # a patch, spawned here
     free = macros_free(panel, view)
@@ -7364,3 +7379,8 @@ def picker(panel, view: graphview.View, at, m: ui_menu.Menu) -> None:
         with m.sub("macro"):
             for mid in free:
                 m.item(mid, lambda mid=mid: show_macro(panel, mid, at))
+    idle = external(st, view)
+    if idle:
+        with m.sub(EXTERNAL):
+            for n in idle:
+                m.item(n.label, lambda n=n: bring_on(panel, n, at), id=n.id)

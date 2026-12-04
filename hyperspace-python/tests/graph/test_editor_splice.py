@@ -357,27 +357,19 @@ def test_a_drop_that_cannot_splice_is_refused_in_words_and_dims_nothing(rig, mon
     assert lit["refused"][c.id] == graphview.MASK_NODE.format(label="Matte")
     assert wires_of(rig.lib) == set(RUN)
 
-    # acid switched off: the drawn `scene -> output.all` wire is a through
-    # wire, no cable; a free wobble.2 dragged onto it is refused with "turn it
-    # on to splice here", the wire cold
+    # acid switched off: its node stays on the canvas, quiet, on its own two
+    # cables — nothing is drawn in its place
     gs, probe = drag_rig(rig, monkeypatch, *FRAME0, ("scene", "acid.image"),
                          ("acid", "output.all.image"),
                          nodes=[{"kind": "effect", "file": "wobble", "instance": 2}],
                          on=(), layout={**PLACES, "render:wobble.2": [250, 400],
                                         "render:acid": [300, -300]})
     st = ui_graph._state(rig.panel)
-    thr = list(st["throughs"].values())
-    assert len(thr) == 1 and thr[0].label == "through 1 off effect: acid"
-    a = st["pin_xy"][graphview.stub_out("render:scene")]
-    b = st["pin_xy"][graphview.stub_in("render:output.all")]
-    mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-    centre_on(rig, probe, (mid[0], mid[1] + 150))
-    a = st["pin_xy"][graphview.stub_out("render:scene")]
-    b = st["pin_xy"][graphview.stub_in("render:output.all")]
-    pressed, lit = drag_to(rig, probe, "render:wobble.2", ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
-    assert pressed[0] == "render:wobble.2" and lit["best"] is None
-    assert lit["refused"] == {thr[0].id: "through 1 off effect: acid — turn it on to splice here"}
-    assert thr[0].id in lit["cold"]
+    acid = st["view"].node("render:acid")
+    assert acid.off and not acid.idle and ui_graph.drawn_node(st, acid)
+    assert "throughs" not in st
+    assert {(c.src_port, c.dst_port) for c in st["view"].cables if c.kind == "render"} >= {
+        ("rout:scene", "rin:acid/image"), ("rout:acid", "rin:output.all/image")}
     assert G.run_back(gs.spec, "output.all.image") == ("acid",)
 
     # every inlet `INSERT_PORTS` names is a picture port of its kind, and every
