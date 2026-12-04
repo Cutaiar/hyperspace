@@ -338,6 +338,7 @@ def _a_route_at_rest_says_so_and_comes_back(rig):
 
 
 def _a_route_a_loop_will_cut_is_promised_nothing(rig):
+    rig.one.lfos.add(1)
     route = Binding("lfo:0", "lfo.1.rate", "push", 0.5)     # the voice's output onto its own knob
     router, t = rig.one.router, rig.one.table
     t.set_routes([*t.routes(), route])

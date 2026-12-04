@@ -14,7 +14,18 @@ from support.ui_pane import _st
 from support.ui_shell import build_rig, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
-from hyperspace import app, devices, graphview, kinect, ui, ui_graph, ui_kinect, ui_pane
+from hyperspace import (
+    app,
+    devices,
+    graphview,
+    kinect,
+    ui,
+    ui_graph,
+    ui_kinect,
+    ui_lfo,
+    ui_pane,
+    ui_tempo,
+)
 from hyperspace.ui import PAGE_KEYS
 
 from ._3 import pane  # noqa: F401
@@ -51,18 +62,13 @@ def test_select_graph_node_publishes_the_selection_and_the_pane_shows_it(pane, m
     r, d = pane
     st = _st(r)
     seen = node_point(monkeypatch, st)
-    # nothing selected: the pane is on, with the selection view, and says so
+    # nothing selected: the pane is on, with the selection view, and it is empty
     assert r.panel.graph_selected is None
     assert st["details_rect"] is not None
     assert {f"pane.{k}" for k in ui_pane.TABS} | {"pane.sections"} <= set(d.rects)
     assert not [k for k in d.rects if k.startswith("page") and k[4:].isdigit()]    # no rail
-    said: list[str] = []
-    real = imgui.text_wrapped
-    monkeypatch.setattr(imgui, "text_wrapped", lambda s, *a: (said.append(s), real(s, *a)))
     d.run(d.wait(1))
-    assert ui_pane.NOTHING in said
     assert st["pane_drawn"] == ["selection"] and ui_pane.showing(r.panel) == ui_pane.SELECTION
-    monkeypatch.setattr(imgui, "text_wrapped", real)
 
     # a click on a node, while a section is up, brings the selection view up with it; a click
     # on the bare canvas, which selects nothing, leaves the view as it is
@@ -212,6 +218,47 @@ def test_open_on_shows_the_nodes_section_and_back_returns(pane):  # noqa: F811
     other = next(k for k in ui_pane.TABS if k not in ("selection", home[0]))
     d.run(d.click(f"pane.{other}"), d.park(), d.wait(1))
     assert "pane.back" not in d.rects
+
+
+def test_an_lfo_nodes_view_is_its_whole_editor_its_scope_above_its_knobs(pane, monkeypatch):  # noqa: F811
+    """A selected LFO shows the where line and the two-cycle scope of the
+    LFO it stands for, then its knobs, and no "open on" chip: there is no LFO
+    page to open."""
+    r, d = pane
+    r.router.use_lfos(r.lfos, r.clock)
+    r.lfos.voice(2).sync = 4                          # 1/2: the where line names the tempo
+    scoped, said = [], []
+    real_scope, real_where = ui_lfo.scope, ui_lfo.where
+    monkeypatch.setattr(ui_lfo, "scope", lambda lf, *a, **k: (scoped.append(lf),
+                                                              real_scope(lf, *a, **k))[1])
+    monkeypatch.setattr(ui_lfo, "where", lambda lf, clock: said.append(real_where(lf, clock))
+                        or said[-1])
+    d.run(d.wait(1))
+    node = next(n for n in ui_graph.view_of(r.panel).nodes if n.id == "lfo.2")
+    ui_graph.bring_on(r.panel, node)                  # the picker's LFO ▸ LFO 2
+    d.run(d.wait(3))
+    assert ui_pane.showing(r.panel) == "selection" and r.panel.graph_selected == "lfo.2"
+    assert scoped and all(lf is r.lfos.voice(2) for lf in scoped)
+    assert said[-1].startswith("1/2 · 120 bpm · out ")
+    assert "graph.side.open" not in d.rects and "lfo.2.depth" in d.rects
+    assert ui_graph.home_page(next(n for n in ui_graph.view_of(r.panel).nodes
+                                   if n.id == "lfo.2")) is None
+
+
+def test_the_clock_is_on_the_head_whatever_the_pane_shows(pane):  # noqa: F811
+    """Tempo is the meta controller's: tap, nudge, the bpm and the trigger sit on
+    GRAPH's head beside the decks, drawn on every view the pane shows, and a tap
+    there reaches the one clock."""
+    r, d = pane
+    for key in ("selection", "seq", "routing"):
+        r.reg["ui.page"].set(PAGE_KEYS.index("graph" if key == "selection" else key))
+        d.run(d.wait(2))
+        assert ui_pane.showing(r.panel) == key
+        for pid in (ui_tempo.TAP, ui_tempo.TRIGGER, ui_tempo.BPM, f"{ui_tempo.NUDGE}.+"):
+            assert pid in d.rects, (key, pid)
+    assert "lfo" not in ui_pane.KEYS
+    d.run(d.click(ui_tempo.TAP), d.park(), d.wait(1))
+    assert len(r.clock.taps) == 1
 
 
 def test_a_selected_effects_key_toggles_are_switches(pane, monkeypatch):  # noqa: F811

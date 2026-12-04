@@ -956,6 +956,16 @@ class LoadedPatch:
                "desk": desk_json(fresh_desk(self.router.table.profile)),
                GRAPH_KEY: read_graph({FRAME_KEY: WIRED_FRAME, "wires": [
                    {"from": a, "to": b} for a, b in graphview.SCENE_CHAIN]}).to_json()}
+        # each bank's voices a new patch starts with, and only their knobs
+        voices = {f"{bank.SCHEME}.{n}." for bank in self.banks().values() for n in bank.fresh()}
+        for bank in self.banks().values():
+            if bank.fresh() != list(bank.DEFAULT):
+                doc[bank.KEY] = bank.fresh()
+        banked = {bank.SCHEME for bank in self.banks().values()}
+        values = {k: v for k, v in values.items()
+                  if k.partition(".")[0] not in banked or not _bank_prefix(k)
+                  or _bank_prefix(k) in voices}
+        doc["values"] = values
         if at is not None:
             doc[LAYOUT_KEY] = graphview.chain_layout(graphview.NEW_CHAIN, at)
         lib.land_unsaved(GROUP, name, doc)

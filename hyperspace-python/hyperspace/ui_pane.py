@@ -5,7 +5,7 @@ under it, on a narrow page) and shows **one view** at the pane's full
 height:
 
 - **selection**: the selected thing's details (`ui_graph._side`), or,
-  with nothing selected, a line saying so;
+  with nothing selected, an empty view;
 - every other section (`SECTIONS`): the body that was a page, drawn by
   the page's own function (`Panel._page_loadable`, `Panel._page_media`, …), so a
   section is one row there.
@@ -25,9 +25,9 @@ node B to node A selects A again and centres it (`ui.go_view`).
 stranded). Over the body, a row of chips (`_bar`) wrapping at the pane's
 edge: **selection** and the five sections no node's **open on …** leads
 to (`TABS`: patches, audio, routing, players, system), then a **sections**
-chip whose menu holds the other nine (`MENU`; most also a node's
+chip whose menu holds the other eight (`MENU`; most also a node's
 **open on …**, or a page node's click). The lit chip is the view; the
-menu's chip names the view while it is one of the nine. A section opened from the selected node's
+menu's chip names the view while it is one of the eight. A section opened from the selected node's
 **open on …** has a **← <node>** chip back to it (`draw`'s `home`).
 
 **A click on the canvas shows the selection** (`ui_graph.page`): a node,
@@ -60,7 +60,7 @@ view's chip, and each menu row, is ``##pane.<key>``; the menu's chip is
 **Narrow.** The pages were laid out for the panel's width; at the pane's
 (`ui_graph.SIDE_MIN`, 240 px, at the narrowest) a chip or a tick that
 would pass the right edge starts a new row (`ui.beside`), and the MEDIA
-grid, the SEQ grid, the LFO and envelope strips and the OUTPUT blocks
+grid, the SEQ grid, the envelope strips and the OUTPUT blocks
 lay themselves out for the room they are given, as do
 VIEW's rows, ROUTING's head, HANDS and SYSTEM. In the narrow
 band under the canvas a section's view grows the band
@@ -117,7 +117,6 @@ SECTIONS: tuple[tuple[str, str, tuple[str, ...], Callable | None], ...] = (
     ("fractal", "fractal", ("view",), _paged("fractal")),
     ("faces", "faces", ("pattern",), _paged("faces")),
     ("media", "media", ("media",), _paged("media")),
-    ("lfo", "lfo", ("lfo", "tempo"), _paged("lfo")),
     ("seq", "seq", ("seq", "env"), _paged("seq")),
     ("hands", "hands", ("hands",), _wrapped("hands")),
     ("routing", "routing", (), _paged("routing")),
@@ -142,7 +141,6 @@ CHIP_MAX = 220.0         # px: the most a chip's words take
 SECTIONS_WORD = "sections"
 WRITE_AFTER_S = 0.5      # a setting in ui.json is written this long after the last change
 COST_KEEP = 0.9          # a body's running mean: this much the last mean, the rest the newest
-NOTHING = "nothing selected — click a node, a cable or a group on the canvas"
 VIEW_TIP = "Show this in the pane (⌘[ / ⌘] step back and forward)"
 MENU_TIP = "The sections that do not fit the row: show one in the pane"
 BACK_TIP = "Back to what is selected on the canvas"
@@ -260,7 +258,7 @@ def draw(panel, st: dict, dt: float, selection: Callable[[], None] | None,
          said: str = "", home: str | None = None) -> None:
     """The pane inside the pane's child: the row of chips (`_bar`), then the
     view's body at all the height left. `selection` draws the selected
-    thing's details (None: nothing is selected, and the view says so);
+    thing's details (None: nothing is selected, and the view is empty);
     `said` names it on the back chip and the selection chip's tooltip. `home`: the section the selected node's
     **open on …** leads to — shown, it has a **←** chip back to the
     selection."""
@@ -331,8 +329,8 @@ def _dot() -> None:
 def _body(panel, st: dict, key: str, body, dt: float, selection, h: float,
           drawn: list) -> None:
     """Section `key`'s body, `h` tall (0: all the height left), under its
-    own id: the page's draw, or the selection's details (or words saying
-    there is none). Its time is kept for the SYSTEM section
+    own id: the page's draw, or the selection's details (or nothing, when
+    none is selected). Its time is kept for the SYSTEM section
     (`timing_line`). While a desk control is picked every body but
     ROUTING's is drawn disabled, and a click on a param is
     `Panel._ctx_pick`'s (ROUTING: the picked control's own line is what the
@@ -349,9 +347,7 @@ def _body(panel, st: dict, key: str, body, dt: float, selection, h: float,
             t0 = time.perf_counter()
             if body is not None:
                 body(panel, dt)
-            elif selection is None:
-                imgui.text_wrapped(NOTHING)
-            else:
+            elif selection is not None:
                 selection()
             drawn.append(key)
             ms = (time.perf_counter() - t0) * 1000.0

@@ -25,10 +25,13 @@ def _a_new_epoch_on_the_clock():
     assert log.indexes()[-1] == 1 and log.times()[-1] == pytest.approx(1.55)
 
 
-def _lfo_trigger_through_the_router(after_the_pass):
+def _lfo_trigger_through_the_router(after_the_pass, no_lfo=False):
     """lfo.trigger fired before the frame's pass fires step 0 that frame at its t; fired
-    after it (the panel's chip), it is held and fires step 0 at the next frame's t."""
+    after it (the panel's chip), it is held and fires step 0 at the next frame's t —
+    with no LFO in the patch too."""
     r = wiring_rig()
+    if no_lfo:
+        r.lfos.set([])
     r.seq.run = True
     r.seq.lanes[0].steps = [(j + 1) / 10 for j in range(STEPS)]   # step j has (j + 1) / 10
     fired = []
@@ -61,12 +64,14 @@ def _lfo_trigger_through_the_router(after_the_pass):
     assert fired[-1] == (1, pytest.approx(t0 + 0.25), 0.2)
 
 
-@pytest.mark.parametrize("how", ["clock", "before_the_pass", "after_the_pass"])
+@pytest.mark.parametrize("how", ["clock", "before_the_pass", "after_the_pass",
+                                 "before_the_pass_no_lfo", "after_the_pass_no_lfo"])
 def test_the_global_trigger_fires_step_zero_that_frame_at_its_time(how):
     if how == "clock":
         _a_new_epoch_on_the_clock()
     else:
-        _lfo_trigger_through_the_router(how == "after_the_pass")
+        _lfo_trigger_through_the_router(how.startswith("after_the_pass"),
+                                        no_lfo=how.endswith("no_lfo"))
 
 
 def test_seq_restart_shifts_the_grid_until_a_global_trigger_clears_it():

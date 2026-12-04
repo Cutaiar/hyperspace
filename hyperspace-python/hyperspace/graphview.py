@@ -1859,7 +1859,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             rid = render_owner(p, ctx)
             owner = nodes.get(rid) if rid is not None else None
             if owner is None:
-                owner = _group_node(nodes, p.group or "misc", add_node)
+                owner = _group_node(nodes, ON_GROUP.get(pid, p.group or "misc"), add_node)
         add_port(owner, param_port(pid, p))
     # a macro's knob port sits above its bus output
     for n in nodes.values():
@@ -2147,6 +2147,12 @@ def _sub_group(pid: str, p: Param | None) -> str:
     return p.group
 
 
+# a param drawn on another group's node than its own: the global trigger sets
+# the clock's downbeat, so it is a port of the tempo node (``group:tempo``)
+# DEBT: lfo-trigger-id
+ON_GROUP = {"lfo.trigger": "tempo"}
+
+
 def _group_node(nodes: dict[str, VNode], group: str, add_node) -> VNode:
     nid = f"group:{group}"
     # the id keeps the key, a saved layout key; only its title is words
@@ -2289,7 +2295,7 @@ AREA: dict[str, str] = {
     # a group node, by its param group
     "group:band": AUDIO, "group:bands": AUDIO, "group:tempo": AUDIO,
     "group:master": AUDIO, "group:audio": AUDIO, "group:scene": AUDIO,
-    "group:lfo": MODULATION, "group:mod": MODULATION, "group:macro": MODULATION,
+    "group:mod": MODULATION, "group:macro": MODULATION,
     "group:env": MODULATION, "group:seq": MODULATION,
     "group:pad": CONTROLLERS,
     "group:view": SCENE_AREA, "group:rot": SCENE_AREA, "group:pattern": SCENE_AREA,

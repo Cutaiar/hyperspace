@@ -46,9 +46,11 @@ each group, an alias left out — so an edit is the param's (undo, dirt,
 modulation as on every page); past `FOLD_AT` rows each group folds, a
 group holding a patched port open at first. A node with a page has an
 **open on <PAGE>** chip at the top (`home_page`, `open_on`: a media
-channel's MEDIA with it selected, an effect's FX, an LFO's LFO …); a
+channel's MEDIA with it selected, an envelope's SEQ …); a
 switch has none — its side panel is its control: a chip per input named
-by what feeds it, the pick lit, a click its pick (`_switch_block`).
+by what feeds it, the pick lit, a click its pick (`_switch_block`) — and
+nor has an LFO: its view is its whole editor, the where line and the
+scope (`ui_lfo.view`) above its knobs.
 A **page node** has no side panel: the meta controller's things whose
 controls are all on a section (`page_node`: the Leap, the analyzer, an
 output window and All outputs, the master, band, output and hands
@@ -204,7 +206,7 @@ menu where the pointer is (`ADD_KEY`, `add_pressed`), the same picker the
 background's right-click offers, searchable from the first keystroke.
 **The side pane is always on** (`ui_pane.py`), one
 view at a time at its full height: the selection's details
-(`_side`; with nothing selected, a line saying so), or the body of one
+(`_side`; with nothing selected, an empty view), or the body of one
 of the other pages, which this page's pane is the only home of (no rail; this page is always drawn, and `ui.page` is the view).
 A left click on the canvas that leaves something selected brings the
 selection view up (`_note_pick`). It lies under the canvas on the panel's narrow
@@ -264,6 +266,7 @@ from . import (
     ui_fx,
     ui_kinect,
     ui_kit,
+    ui_lfo,
     ui_loadable,
     ui_menu,
     ui_pad,
@@ -271,6 +274,7 @@ from . import (
     ui_players,
     ui_playlist,
     ui_routing,
+    ui_tempo,
     undo,
 )
 from . import ui_effect_picker as fxpick
@@ -532,6 +536,7 @@ def _state(panel) -> dict:
     st.setdefault("press", None)            # … and the node the mouse went down on
     st.setdefault("press_plan", None)       # the last plan the drag lit (the drop's)
     st.setdefault("onto_cold", None)        # … and the cables that could never take it, cached
+    st.setdefault("carry", None)            # the nodes in hand (`pick_up`), until a click
     st.setdefault("drop_why", "")
     st.setdefault("patch_form", None)
     st.setdefault("patch_list", None)
@@ -1370,17 +1375,13 @@ def select_node(panel, name: str) -> None:
     select_id(panel, f"render:{name}")
 
 
-def select_id(panel, nid: str, centre: bool = True) -> None:
+def select_id(panel, nid: str) -> None:
     """Select canvas node `nid` — `Panel.graph_selected`'s form: a frame
     node's `render:acid.2`, a modifier's own id — and centre it on the
     canvas next frame (`_select`): the one request path, `select_node`'s
     and `Panel.select_graph_node`'s. The canvas is always drawn, so the
-    pane's view stays where it is: a section being worked in is not thrown away.
-    `centre` False selects it where it stands: a node put under the pointer
-    is already where the person is looking, and the canvas does not move."""
-    st = _state(panel)
-    st["select_node"] = nid
-    st["select_still"] = not centre
+    pane's view stays where it is: a section being worked in is not thrown away."""
+    _state(panel)["select_node"] = nid
 
 
 # ---------------------------------------------------------------- the selection, published
@@ -1583,13 +1584,11 @@ def _select(st: dict, view: graphview.View) -> None:
         ed.select_node(ed.NodeId(_id(st, "n:" + (region_id(g.id) if g.open else g.id))))
         return
     nid = st.pop("select_node", None)
-    still = st.pop("select_still", False)
     got = view.node(nid) if nid else None
     if got is not None and drawn_node(st, got):
         ed.clear_selection()
         ed.select_node(ed.NodeId(_id(st, "n:" + got.id)))
-        if not still:
-            ed.navigate_to_selection(False)
+        ed.navigate_to_selection(False)
 
 
 def beside_chip(selected: bool, width: float, beside: bool) -> str | None:
@@ -1858,7 +1857,17 @@ def _fader_w(panel, meta, width: float) -> float:
 
 
 def _deck_row(panel, st: dict, width: float) -> None:
-    """The head's first line, the patch's own chips then the deck's. **open**
+    """The head's first line: the decks (`_decks`), then the clock's controls
+    (`ui_tempo.row`), the meta controller's one tempo, on the line when they fit
+    and on a line of their own when not."""
+    _decks(panel, st, width)
+    if ui_tempo.shown(panel):
+        _wrap_for(ui_tempo.row_w())
+        ui_tempo.row(panel)
+
+
+def _decks(panel, st: dict, width: float) -> None:
+    """The patch's own chips then the deck's. **open**
     (a patch from the library onto the deck off air, ui_browse), **new** (a blank
     patch on this deck), **duplicate** (this deck as a new patch, one press, and
     under its ▾ **save**, this deck over the patch it came from — ui_loadable) and
@@ -1930,6 +1939,7 @@ def _arrive(panel, st: dict) -> None:
     to = st.pop("panel_to", None)
     if to is not None:
         ui_loadable.cancel_naming(panel)
+        put_down(panel, st)                 # a node in hand stays on the deck it was made on
         panel.meta.point_panel(to)
 
 
@@ -2397,8 +2407,7 @@ def _place(panel, st: dict, view: graphview.View) -> None:
     node dragged away leaves its spot empty (no layout runs on
     its own) — only a new loadable patch, or the head's **tidy** (`tidy`, which
     collapses every node and forgets the positions in both maps), lays
-    them out. A node first drawn while a pick's landing is held goes
-    beside that pick's node instead of into its area (`_land_beside`)."""
+    them out."""
     if st["tidy"]:
         st["tidy"] = False
         tidy(panel, st, view)
@@ -2419,13 +2428,13 @@ def _place(panel, st: dict, view: graphview.View) -> None:
     auto = lay.nodes
     applied = st["applied"]
     px, py = panned(st)                        # the canvas as the fingers moved it
-    if st.get("landing") is not None:
-        _land_beside(panel, st, view, stored, sat, auto, _taken(st, view, sat))
+    in_hand = (st.get("carry") or {}).get("at", {})
     for n in view.nodes:
         if not drawn_node(st, n):              # an idle node is not on the canvas
             continue
         xy = stored.get(n.id) or sat.get(n.id) or auto.get(n.id) or (0.0, 0.0)
         sat.setdefault(n.id, (float(xy[0]), float(xy[1])))
+        xy = in_hand.get(n.id, xy)             # carried: under the pointer
         target = (float(xy[0]) + px, float(xy[1]) + py)
         if applied.get(n.id) != target:
             ed.set_node_position(ed.NodeId(_id(st, "n:" + n.id)), imgui.ImVec2(*target))
@@ -2462,7 +2471,7 @@ def _moved(panel, st: dict, view: graphview.View) -> None:
         # (a node the loadable patch's map already places — a new
         # loadable patch's All outputs — moves there, or that entry would hold it;
         # a leaver was placed by `leave_groups`)
-        m = pre if graphview.home(n) == graphview.PATCH_SECTION or (pre and n.id in pre) else show
+        m = _home_map(n, pre, show)
         if m is not None and n.id not in left:
             px, py = panned(st)                 # saved in layout units, not panned ones
             m[n.id] = [round(now[0] - px), round(now[1] - py)]
@@ -2482,6 +2491,13 @@ def _moved(panel, st: dict, view: graphview.View) -> None:
                         (size.x, size.y), lift_held(), zoom=st.get("zoom", 1.0))
     st["press"] = None
     st["press_plan"] = None
+
+
+def _home_map(n: graphview.VNode, pre: dict | None, show: dict | None) -> dict | None:
+    """The layout map node `n`'s position is saved in: the loadable patch's
+    for one of its own nodes, or one that map already places; else the
+    show's."""
+    return pre if graphview.home(n) == graphview.PATCH_SECTION or (pre and n.id in pre) else show
 
 
 def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
@@ -2528,6 +2544,7 @@ def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
     density = imgui.internal.get_font_rasterizer_density()
     imgui.internal.set_font_rasterizer_density(held_density(st, canvas_density(density, st["zoom"])))
     _dots(st)                           # the ground, behind everything
+    _carry(panel, st, view)             # a node in hand, under the pointer
     _place(panel, st, view)
     lay = st["auto"][1]
     _titles(st, lay)                    # behind the nodes
@@ -2569,6 +2586,7 @@ def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
     _select(st, view)                   # the FX page's selection, here too
     _drop_target(panel, st, view)       # a dragged patch's cable, lit below
     _drag_preview(panel, st, view)      # a dragged node's cable, lit below
+    _carry_drop(panel, st, view)        # a node in hand: its cable lit, a click puts it down
     # one wire per pair of collapsed nodes; an expanded node's leave its ports
     singles, bundles = _wiring(st, view)
     st["tints"] = cable_tints(st, view)
@@ -3836,9 +3854,10 @@ def group_tip(panel, view: graphview.View, g) -> str:
 
 def _laid(panel, st: dict, nid: str):
     """Where node `nid` sits in layout units: the loadable patch's or the show's
-    position, else where the canvas put it, else its place in its area."""
+    position, else where the canvas put it, else its place in its area —
+    or, in hand, where the pointer has it (`_carry`)."""
     pre, show = _layouts(panel)
-    for m in (pre, show, st.get("sat"), st["auto"][1].nodes if st.get("auto") else None):
+    for m in ((st.get("carry") or {}).get("at"), pre, show, st.get("sat"), st["auto"][1].nodes if st.get("auto") else None):
         if m and m.get(nid) is not None:
             return m[nid]
     return None
@@ -4303,14 +4322,15 @@ def view_centre(panel) -> tuple[float, float]:
     return (round((x0 + x1) / 2 - px), round((y0 + y1) / 2 - py))
 
 
-def spawn(panel, slug: str, at=None, splice=None) -> str | None:
+def spawn(panel, slug: str, at=None, splice=None, hand: bool = False) -> str | None:
     """Spawn patch `slug`: `Library.read_patch`, then
     `patches.spawn` over a `Host` of the live parts, its layout placed at
     `at` (layout units; None: the canvas's centre) — and, when its control rows
     collide with the loadable patch's, the conflict sheet first
     (`panel.spawn_question`, drawn by `ui_routing.modal`: every row the
     patch's) — else landed at once (`land_spawn`: one undo step).
-    `splice`: a picture cable it was dropped on. Returns the refusal (said
+    `splice`: a picture cable it was dropped on. `hand`: once landed, its
+    nodes are in hand (`pick_up`: the add menu's). Returns the refusal (said
     on the head), or None."""
     st = _state(panel)
     lib = getattr(panel, "library", None)
@@ -4341,7 +4361,7 @@ def spawn(panel, slug: str, at=None, splice=None) -> str | None:
             _note(st, why)
             return why
     if not landing.conflicts:
-        return land_spawn(panel, landing, {}, splice)
+        return land_spawn(panel, landing, {}, splice, hand)
     name = landing.group.get("name") or stem
 
     def cancelled() -> None:
@@ -4349,7 +4369,7 @@ def spawn(panel, slug: str, at=None, splice=None) -> str | None:
         st["said"] = SPAWN_CANCELLED.format(name=name)
     panel.spawn_question = (landing, {k: graphview.PATCH_SIDE
                                       for k in range(len(landing.conflicts))},
-                            lambda choices: land_spawn(panel, landing, choices, splice),
+                            lambda choices: land_spawn(panel, landing, choices, splice, hand),
                             cancelled)
     lrn = getattr(panel, "learn", None)
     if lrn is not None and hasattr(lrn, "hold"):
@@ -4360,7 +4380,7 @@ def spawn(panel, slug: str, at=None, splice=None) -> str | None:
     return None
 
 
-def land_spawn(panel, landing, choices, splice=None) -> str | None:
+def land_spawn(panel, landing, choices, splice=None, hand: bool = False) -> str | None:
     """Land `landing` with the sheet's `choices` (`Edit.spawn` / `Edit.splice`:
     one undo step through the doors); its words on the head. Returns the
     refusal, or None. What its rows wait for is said after the landing
@@ -4374,6 +4394,9 @@ def land_spawn(panel, landing, choices, splice=None) -> str | None:
         waits = ui_routing.sheet_wants(panel, landing, choices)
         if waits:
             e.said = f"{e.said}; {WAITS_FOR}" + " · ".join(waits)
+    if why is None and hand:
+        # every member, not only the ones the patch saved a place for
+        pick_up(panel, list(dict.fromkeys([*landing.group.get("nodes", ()), *landing.layout])))
     return _group_said(panel, e, why)
 
 
@@ -4494,7 +4517,8 @@ def _patch_rows(panel) -> None:
 
 def _spawn_menu(panel, at, m: ui_menu.Menu) -> None:
     """The canvas's **spawn ▸**: the browser's list, each item
-    spawning at the point the menu opened (`at`, canvas units)."""
+    spawning at the point the menu opened (`at`, canvas units) — in hand
+    when that point is the add menu's (`InHand`)."""
     rows = patch_list(panel)
     if not rows:
         return
@@ -4502,7 +4526,8 @@ def _spawn_menu(panel, at, m: ui_menu.Menu) -> None:
 
     def at_pointer(slug: str) -> None:
         px, py = panned(st)
-        spawn(panel, slug, None if not at else (at[0] - px, at[1] - py))
+        spawn(panel, slug, None if not at else (at[0] - px, at[1] - py),
+              hand=isinstance(at, InHand))
 
     with m.sub("spawn"):
         for row in rows:
@@ -5406,16 +5431,17 @@ def switch_channels(panel, e: graphview.Edit, port: str, at=None) -> str | None:
 def pick_channel(panel, c: str, at=None) -> None:
     """The picker's media ▸ channel a–h. Nothing is made — the
     eight channels always exist (`graphview.build`) — and nothing is wired:
-    the channel's node is revealed (`reveal_node`) and selected: put where
-    the menu opened, the canvas left as it is — unless the loadable patch's
-    layout already places it, when it stays there and is centred next
-    frame."""
+    the channel's node is revealed (`reveal_node`) and, from the add menu,
+    in hand (`InHand`); else put at `at` unless the loadable patch's layout
+    already places it, and selected and centred next frame (`select_node`)."""
     name = rgraph.channel_name(c)
     nid = f"render:{name}"
+    if isinstance(at, InHand):
+        _place_new(panel, nid, at)
+        return
     pre, _ = _layouts(panel)
-    placed = pre is not None and pre.get(nid) is not None
-    _place_new(panel, nid, None if placed else _picked_point(_state(panel), at, PICTURE_CARD))
-    select_id(panel, nid, centre=placed or not at)
+    _place_new(panel, nid, None if pre is not None and pre.get(nid) is not None else at)
+    select_node(panel, name)
 
 
 def add_render(panel, e: graphview.Edit, kind: str, file: str | None = None, at=None):
@@ -5673,6 +5699,8 @@ def _side(panel, st: dict, view: graphview.View, sel) -> None:
 
 
 FRAME_READINGS = ("render", "output", "channel")    # nodes whose port readings are not content
+TEMPO_NODE = "group:tempo"
+TEMPO_SAID = "One clock for both decks, on the head above too: a patch never moves it."
 
 
 def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode) -> None:
@@ -5716,6 +5744,15 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
     if ui_kinect.is_kinect_node(n):             # the Kinect's controls and telemetry
         ui_kinect.body(panel, n.ref)
         return
+    if n.id == TEMPO_NODE and ui_tempo.shown(panel):   # the clock: the head's controls
+        ui_tempo.row(panel)
+        imgui.push_text_wrap_pos(0.0)
+        imgui.text_disabled(TEMPO_SAID)
+        imgui.pop_text_wrap_pos()
+        return
+    lf = lfo_of(router, n)
+    if lf is not None:                          # an LFO: its scope above its knobs
+        ui_lfo.view(panel, lf, getattr(getattr(router, "sources", None), "clock", None))
     if n.id == f"render:{rgraph.wired_hands_name(1)}":     # the hands node IS the hands page: where they are,
         ui_hands.body(panel, 1 / 60, strip=False)   # the pinches, the axes, calibration, the grip
         return
@@ -5726,6 +5763,16 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
     for port in n.ports:
         if port.patched:
             imgui.text_disabled(f"{port.name}: {_said(port.live)}")
+
+
+def lfo_of(router, n: graphview.VNode):
+    """The LFO (lfo.LFO) node `n` stands for, from the router's bank; None
+    for any other node, or an id the bank no longer holds."""
+    voice = graphview.voice_of(n.id)
+    if voice is None or voice[0] != "lfo":
+        return None
+    bank = graphview.bank_of(router, "lfo")
+    return bank.voice(voice[1]) if bank is not None else None
 
 
 def _node_desk(panel):
@@ -5993,13 +6040,6 @@ def _media_sel(c: str):
     return sel
 
 
-def _lfo_sel(k: int):
-    def sel(panel) -> None:
-        from . import ui_lfo
-        ui_lfo.select(panel, k)
-    return sel
-
-
 def _env_sel(k: int):
     def sel(panel) -> None:
         from . import ui_seq
@@ -6059,14 +6099,15 @@ def home_page(n: graphview.VNode):
     nothing to select) — the side panel's "open on <PAGE>" chip. None for a
     page node (`page_node`: its selection is its page) and for a node with
     no page: a switch (the side panel is its control), a modifier (GRAPH is
-    its editor), a macro, a controller. Pure: no imgui."""
+    its editor), an LFO (its selection view is its whole editor), a macro,
+    a controller. Pure: no imgui."""
     if page_node(n) is not None:
         return None
     r = n.ref
     voice = graphview.voice_of(n.id)
     if voice is not None:
         scheme, k = voice
-        return ("lfo", _lfo_sel(k)) if scheme == "lfo" else ("seq", _env_sel(k))
+        return ("seq", _env_sel(k)) if scheme == "env" else None
     if n.kind == graphview.SEQ:
         return ("seq", None)
     if n.kind == "group":
@@ -6325,111 +6366,183 @@ def insert_modifier(panel, cable: graphview.VCable, kind: str):
                 lambda: e.insert_modifier(cable, kind))
 
 
-LANDING_FRAMES = 3       # how long a landing waits for the nodes its edit brings on
-
-
-def _place_new(panel, nid: str, at, meta: bool = False) -> None:
-    """A node the picker made or brought on: revealed (`reveal_node`) and,
-    when the picker opened at a point, put there — in the loadable patch's
-    layout, or the show's for a node of the meta controller (`meta`:
-    `graphview.home`). The point is kept as the page's **landing** for
-    `LANDING_FRAMES` frames, so that what the same pick brings onto the
-    canvas with no place of its own (the channels a switch over them
-    wires, a starter's source) is laid beside it (`_land_beside`) and not
-    in its area, which can be screens away."""
-    st = _state(panel)
-    reveal_node(st, nid)
-    pre, show = _layouts(panel)
-    where = show if meta else pre
-    if at and where is not None:
-        px, py = panned(st)                     # the menu's point is the panned canvas's
-        xy = [round(at[0] - px), round(at[1] - py)]
-        where[nid] = xy
-        held = st.get("landing")
-        if held is None or held["left"] < LANDING_FRAMES:
-            st["landing"] = {"at": (float(xy[0]), float(xy[1])), "left": LANDING_FRAMES}
-        else:                                   # a group's later nodes: its first is the corner
-            held["at"] = (min(held["at"][0], float(xy[0])), min(held["at"][1], float(xy[1])))
-
-
-def _taken(st: dict, view: graphview.View, sat: dict) -> list[tuple[float, float, float, float]]:
-    """The boxes (x0, y0, x1, y1, layout units) of the nodes already on the
-    canvas, as the editor last drew them; a node it has not measured has none."""
-    px, py = panned(st)
-    out = []
-    for n in view.nodes:
-        if n.id not in sat or not drawn_node(st, n):
-            continue
-        k = ed.NodeId(_id(st, "n:" + n.id))
-        p, z = ed.get_node_position(k), ed.get_node_size(k)
-        if z.x > 0 and z.y > 0:
-            out.append((p.x - px, p.y - py, p.x - px + z.x, p.y - py + z.y))
-    return out
-
-
-LANDING_TRIES = 32       # columns a landing's block steps left looking for room
-
-
-def _land_beside(panel, st: dict, view: graphview.View, stored: dict, sat: dict,
-                 auto: dict, taken=()) -> None:
-    """The nodes this frame draws for the first time with no stored place,
-    while a landing is held (`_place_new`): each column their areas gave
-    them, its nodes spaced as they were, one column further left of the
-    landing with its top on the landing's row — and saved where each lives
-    (`graphview.home`), as a dropped node is. The block steps a column
-    further left while any of its columns would cover a node already there
-    (`taken`: their boxes). The landing is then spent; with nothing new it
-    runs down and is dropped."""
-    held = st.get("landing")
-    if held is None:
-        return
-    fresh = [n for n in view.nodes if drawn_node(st, n) and n.id not in stored
-             and n.id not in sat and n.id in auto]
-    if not fresh:
-        held["left"] -= 1
-        if held["left"] <= 0:
-            st["landing"] = None
-        return
-    st["landing"] = None
-    x, y = held["at"]
-    cols = sorted({auto[n.id][0] for n in fresh}, reverse=True)
-    top = {c: min(auto[n.id][1] for n in fresh if auto[n.id][0] == c) for c in cols}
-    # a column's box: as wide as a node, as tall as its nodes' span and one
-    # more node, taken to be as tall as the gap between two of them
-    tall = {}
-    for c in cols:
-        ys = sorted(auto[n.id][1] for n in fresh if auto[n.id][0] == c)
-        tall[c] = ys[-1] - ys[0] + (ys[1] - ys[0] if len(ys) > 1 else graphview.COL_W)
-
-    def covers(step: int) -> bool:
-        for i, c in enumerate(cols):
-            cx = x - (i + 1 + step) * graphview.COL_W
-            if any(cx < bx1 and bx0 < cx + NODE_W and y < by1 and by0 < y + tall[c]
-                   for bx0, by0, bx1, by1 in taken):
-                return True
-        return False
-    step = next((k for k in range(LANDING_TRIES) if not covers(k)), 0)
-    pre, show = _layouts(panel)
-    for n in fresh:
-        ax, ay = auto[n.id]
-        xy = (float(round(x - (cols.index(ax) + 1 + step) * graphview.COL_W)),
-              float(round(y + ay - top[ax])))
-        sat[n.id] = xy
-        where = pre if graphview.home(n) == graphview.PATCH_SECTION else show
-        if where is not None:
-            where[n.id] = [xy[0], xy[1]]
+def _place_new(panel, nid: str, at) -> None:
+    """A node the picker made: revealed (`reveal_node`) and, when
+    the picker opened at a point, put there (the loadable patch's layout:
+    modifiers and macros are the loadable patch's) — and picked up
+    (`pick_up`) when that point is the add menu's (`InHand`)."""
+    reveal_node(_state(panel), nid)
+    pre, _ = _layouts(panel)
+    placed = pre is not None and pre.get(nid) is not None
+    # (in hand, a node that has a place keeps it until it is put down)
+    if at and pre is not None and not (placed and isinstance(at, InHand)):
+        px, py = panned(_state(panel))          # the menu's point is the panned canvas's
+        pre[nid] = [round(at[0] - px), round(at[1] - py)]
+    if isinstance(at, InHand):
+        pick_up(panel, [nid])
 
 
 def _place_group(panel, e: graphview.Edit, at) -> None:
     """A starter's new nodes (`Edit.placed`) laid left to right
     from where the menu opened (`graphview.chain_layout`), in the step the
-    starter pushed; with no point, the last add's node alone."""
+    starter pushed; with no point, the last add's node alone. From the add
+    menu (`InHand`) the whole run is in hand as one."""
     if e.placed:
         if at:
-            for nid, xy in graphview.chain_layout(e.placed, at).items():
+            laid = graphview.chain_layout(e.placed, at)
+            for nid, xy in laid.items():
                 _place_new(panel, nid, xy)
+            if isinstance(at, InHand):
+                pick_up(panel, list(laid))
     elif e.added:
         _place_new(panel, f"render:{e.added}", at)
+
+
+# ---- a node in hand ----
+#
+# What the add menu makes is not put anywhere: it is in the hand, its centre
+# under the pointer, until a click puts it down — on a cable, spliced, exactly
+# as a drag let go there would be.
+
+class InHand(tuple):
+    """A canvas point that says what lands there is picked up (`pick_up`):
+    the point the add menu hands its rows. Any other point is a place, and
+    what lands there stays."""
+
+
+CARRY_WORDS = ("let go", "click")       # a drag's tip, said for a node in hand
+CARRY_TIP = "click: put {node} down (on a cable: spliced in)"
+
+
+def pick_up(panel, ids: list[str]) -> None:
+    """Canvas nodes `ids` in hand from the next frame (`_carry`): they
+    follow the pointer, the centre of their boxes under it, until a click
+    on the canvas puts them down (`_carry_drop`). Nodes already in hand are
+    put down where they are first."""
+    st = _state(panel)
+    put_down(panel, st)
+    st["carry"] = {"ids": list(ids), "at": {}, "armed": False, "of": _hand_of(panel)}
+
+
+def _hand_of(panel) -> tuple:
+    """What a hand belongs to: the deck the panel is on and the layout map
+    of the patch loaded on it (a load makes a new map). Node ids repeat
+    across both (every deck has channel a), so a hand is only ever carried
+    or put down where it was picked up."""
+    pointer = getattr(getattr(panel, "meta", None), "panel_pointer", None)
+    return (getattr(pointer, "deck", None), _layouts(panel)[0])
+
+
+def _same_hand(panel, held: dict) -> bool:
+    of, now = held["of"], _hand_of(panel)
+    return of[0] is now[0] and of[1] is now[1]
+
+
+def put_down(panel, st: dict) -> None:
+    """The nodes in hand left where they are: each one's place saved in the
+    map it lives in (`_home_map`), in layout units, and the hand empty. A
+    hand picked up on another deck or patch is emptied and nothing written."""
+    held, st["carry"] = st.get("carry"), None
+    view = st.get("view")
+    if held is None or view is None or not _same_hand(panel, held):
+        return
+    pre, show = _layouts(panel)
+    for nid, (x, y) in held["at"].items():
+        n = view.node(nid)
+        m = _home_map(n, pre, show) if n is not None else None
+        if m is not None:
+            m[nid] = [round(x), round(y)]
+
+
+def _carry(panel, st: dict, view: graphview.View) -> None:
+    """Where each node in hand sits this frame (`st["carry"]["at"]`, layout
+    units, read by `_place`): the pointer at the centre of the box round
+    them all, so a run made together keeps its shape — a folded group's
+    members by their group's node, which sits at their top-left. Inside the
+    editor, before the nodes are placed. A node no longer in the view (an
+    undo took it) leaves the hand, and all of it does when the panel is on
+    another deck or patch than it was picked up on."""
+    held = st.get("carry")
+    if held is None:
+        return
+    if not _same_hand(panel, held):
+        st["carry"] = None
+        return
+    px, py = panned(st)
+    fold = graphview.folded(view)
+    at, boxes, groups = {}, [], {}
+    for nid in held["ids"]:
+        n = view.node(nid)
+        if n is None or not (nid in fold or drawn_node(st, n)):
+            continue
+        # (where it was laid when it was made, a place the canvas gave it
+        # included: a run's shape)
+        x, y = _laid(panel, st, nid) or (0.0, 0.0)
+        at[nid] = (float(x), float(y))
+        if nid in fold:
+            groups.setdefault(fold[nid].id, []).append(at[nid])
+        else:
+            boxes.append((*at[nid], *_size(st, nid)))
+    for gid, pts in groups.items():
+        boxes.append((min(p[0] for p in pts), min(p[1] for p in pts), *_size(st, gid)))
+    if not boxes:
+        st["carry"] = None
+        return
+    held["ids"] = list(at)
+    if not imgui.is_mouse_pos_valid():         # no pointer: they wait where they are
+        return
+    x0 = min(b[0] for b in boxes)
+    y0 = min(b[1] for b in boxes)
+    x1 = max(b[0] + b[2] for b in boxes)
+    y1 = max(b[1] + b[3] for b in boxes)
+    m = imgui.get_mouse_pos()                  # canvas units, inside the editor
+    # one whole step for them all: the editor floors what it is given, so a
+    # fraction would read back as a drag, and a step rounded per node would
+    # creep them apart
+    dx, dy = round(m.x - px - (x0 + x1) / 2), round(m.y - py - (y0 + y1) / 2)
+    held["at"] = {nid: (float(round(x)) + dx, float(round(y)) + dy)
+                  for nid, (x, y) in at.items()}
+
+
+def _carry_drop(panel, st: dict, view: graphview.View) -> None:
+    """While nodes are in hand, after they are drawn: one node alone lights
+    the cable a click would put it on (`onto_plan`, as a drag does, its
+    words said beside the pointer); a click on the canvas puts them down
+    (`put_down`) and does what was lit (`drop_plan`); Esc puts them down
+    and splices nothing. The click that picked the row is not that click:
+    the hand is armed once the button is seen up. Nothing while a menu is
+    open."""
+    held = st.get("carry")
+    if held is None or not held["at"] or _menu_up():
+        return
+    left = imgui.MouseButton_.left
+    if not held["armed"]:
+        held["armed"] = not imgui.is_mouse_down(left)
+        return
+    plan = None
+    alone = view.node(held["ids"][0]) if len(held["ids"]) == 1 else None
+    if alone is not None and drawn_node(st, alone):
+        nid = alone.id
+        k = ed.NodeId(_id(st, "n:" + nid))
+        p, size = ed.get_node_position(k), ed.get_node_size(k)
+        plan = onto_plan(panel, view, nid, (p.x + size.x / 2, p.y + size.y / 2),
+                         (size.x, size.y), lift_held(), st.get("zoom", 1.0))
+        words = drag_words(view, plan).replace(*CARRY_WORDS) if plan is not None else ""
+        st["onto_lit"] = plan
+        _drag_tip(words or CARRY_TIP.format(node=alone.label))
+    if imgui.is_key_pressed(imgui.Key.escape, False):
+        put_down(panel, st)
+        return
+    if not imgui.is_mouse_clicked(left):
+        return
+    ed.suspend()
+    over = over_canvas(panel, st)              # (asked in screen pixels)
+    ed.resume()
+    if not over:
+        return
+    put_down(panel, st)
+    if plan is not None:
+        drop_plan(panel, view, plan)
 
 
 # a new loadable patch's chain sits this far in from the view's top-left corner
@@ -7027,48 +7140,20 @@ def unused(st: dict, view: graphview.View, kind: str) -> list[graphview.VNode]:
     return [n for n in view.nodes if n.kind == kind and n.idle and not drawn_node(st, n)]
 
 
-CARD = (NODE_W + graphview.GAP, 4 * graphview.ROW_H)   # a collapsed node's room, canvas units
-# … and one drawn with its picture, which stands where its lines would (`graphview.height`)
-PICTURE_CARD = (CARD[0], graphview.HEAD_H + graphview.BAND_AIR + graphview.THUMB_H)
-
-
-def clear_of_pane(at, seen, pane: tuple[float, float], zoom: float,
-                  card: tuple[float, float] = CARD):
-    """Canvas point `at` moved left and up just enough that a collapsed
-    node standing there (`card`: its room) is whole in the part of the canvas the
-    pane leaves: `seen` is the canvas rect on screen (canvas units), `pane`
-    the pane's size in screen px (a column on the right when it is as tall
-    as the canvas, else a band along the bottom), `zoom` px a unit. Never
-    moved past the canvas's own top-left corner. Pure."""
-    (x0, y0), (x1, y1) = seen
-    z = max(zoom, 1e-3)
-    pw, ph = pane[0] / z, pane[1] / z
-    if ph >= (y1 - y0) - 1:
-        x1 -= pw
-    else:
-        y1 -= ph
-    return (max(x0, min(at[0], x1 - card[0])), max(y0, min(at[1], y1 - card[1])))
-
-
-def _picked_point(st: dict, at, card: tuple[float, float] = CARD):
-    """The picker's point for a node that is selected where it lands and
-    not centred: `clear_of_pane`, by the canvas as last drawn."""
-    seen, det = st.get("seen_rect"), st.get("details_rect")
-    if not at or seen is None or det is None:
-        return at
-    return clear_of_pane(at, seen, det[1], _zoom_now(st), card)
-
-
 def bring_on(panel, n: graphview.VNode, at=None) -> None:
     """The picker's external ▸ <node>: the node drawn from now on
-    (`reveal_node`), put where the menu opened (in the layout map it lives
-    in, `graphview.home`; clear of the pane, `clear_of_pane`) and selected
-    there, the canvas left as it is;
-    with no point it takes its place in its area and is centred next frame.
+    (`reveal_node`) and, from the add menu, in hand (`InHand`); else
+    selected and centred next frame — one of the loadable patch's put at
+    `at`, the meta controller's laid in its area (`graphview.home`).
     Nothing is made and nothing is wired."""
-    at = _picked_point(_state(panel), at)
-    _place_new(panel, n.id, at, meta=graphview.home(n) != graphview.PATCH_SECTION)
-    select_id(panel, n.id, centre=not at)
+    if graphview.home(n) == graphview.PATCH_SECTION:
+        _place_new(panel, n.id, at)
+    else:
+        reveal_node(_state(panel), n.id)
+    if isinstance(at, InHand):
+        pick_up(panel, [n.id])
+    else:
+        select_id(panel, n.id)
 
 
 def macros_free(panel, view: graphview.View) -> list[str]:
@@ -7639,7 +7724,7 @@ def menu(panel, st: dict, view: graphview.View, m: ui_menu.Menu) -> None:
             _group_menu(panel, st, view, g, m)
     elif what == "picker":
         _group_item(panel, st, m)               # with nodes selected
-        picker(panel, view, st["menu_at"], m)
+        picker(panel, view, InHand(st["menu_at"]), m)
 
 
 def port_param(pin: str) -> str | None:
@@ -7770,8 +7855,9 @@ def _node_menu(panel, view: graphview.View, n: graphview.VNode, m: ui_menu.Menu)
 
 def picker(panel, view: graphview.View, at, m: ui_menu.Menu) -> None:
     """The node picker (right-click on the canvas): a modifier of each
-    kind, a macro not on the canvas yet; the node lands where the menu
-    opened.
+    kind, a macro not on the canvas yet; the node lands at `at` — in hand,
+    under the pointer until a click, when `at` is the add menu's (`InHand`);
+    where a cable was let go when it is the sprout's.
 
     It SEARCHES (`ui_menu.Menu.search`): typing filters every row under it
     to one breadcrumbed list, so a node is reached by its name rather than

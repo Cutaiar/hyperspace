@@ -70,7 +70,7 @@ def build_rig(tmp_path, renderer=None):
     hands.register(reg, settings)
     grips.register(reg, grips.GripState())  # the HANDS page's grip section
     hands_io = hands.HandsIO(settings, {"out": ""}, source=FakeLeap(), clock=lambda: 0.0)
-    clock, lfos = tempo.Clock(now=lambda: 0.0), lfo.LFOs()   # the LFO page (ui_lfo.py)
+    clock, lfos = tempo.Clock(now=lambda: 0.0), lfo.LFOs()   # the head's tempo, the LFO nodes
     tempo.register(reg, clock)
     lfo.register(reg, lfos, clock)
     output = Output(None, None)
@@ -111,7 +111,7 @@ def build_rig(tmp_path, renderer=None):
     loaded_patch.graph.land(today, today.to_json())
     panel.router = router
     r = SimpleNamespace(panel=panel, lib=lib, reg=reg, view=view, chain=chain, router=router,
-                        slots=slots)
+                        slots=slots, clock=clock, lfos=lfos)
     try:
         yield r
     finally:
