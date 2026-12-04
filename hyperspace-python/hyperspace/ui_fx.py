@@ -28,11 +28,16 @@ compile error under its title — and **Show on GRAPH** selects and centres
 its node there (`ui_graph.select_effect`). The strip is the GRAPH page's
 side pane for a selected effect node too.
 
-An effect that is not running says why on its strip (`why_idle`): one line
-over its rows — off, reaching nothing, on the faces
-with Faces off, every effect bypassed, FX mix at 0, its own mix at 0 — with
-a chip that mends the ones a click can ("turn on", "faces on", "effects
-on"). The rows under the line are dimmed but live.
+An effect that is not running for a cause its strip does not show says why
+(`why_idle`, `IDLE`): an amber notice over its rows — on the faces with
+Faces off, every effect bypassed, FX mix at 0 — with a chip that mends the
+ones a click can ("faces on", "effects on"). The other causes have no
+notice, being on the strip already: its own switch and mix are its first
+row, and its title says where it ends ("reaches nothing", "fed by
+nothing"). The rows stay live, and are dimmed while a switch holds the
+effect dark (it is off, Faces is off, every effect is bypassed). An effect
+that is only unwired or mixed to 0 keeps its rows at full strength: that is
+how it is set up before it is wired or faded in.
 
 A function over the Panel, like ui_lfo: no state of its own, and a
 save of this file lands live (hotreload.MODULES). The effects are whatever
@@ -50,7 +55,6 @@ from .graph import (
     _PICTURE_PORTS,
     FED_BY_NOTHING,
     FIELD_PORT,
-    WIRE_ITS_INPUT,
     hungry,
     is_knob_port,
     run_back,
@@ -73,19 +77,22 @@ SHOW = "Show on graph"
 NAME_W = 0.42       # of the page's width: a row's name chip
 MIX_W = 0.30        # …and its mix
 IDLE_ALPHA = 0.45   # how much of an idle strip's rows shows through the veil
-# why_idle's reason → the strip's line, then the chip beside it, the param
-# the chip sets and the chip's hover (None: a fader or GRAPH mends it, not a click)
+# the idle notice's plate: its padding, and how much of the amber its ground and edge take
+NOTICE_PAD = imgui.ImVec2(10.0, 7.0)
+NOTICE_FILL = 0.10
+NOTICE_EDGE = 0.38
+CAUTION_ICON = "triangle_alert"     # Lucide's name (hyperspace/dkit/icons.py)
+# idle by its wires or a mix at 0 alone: no veil
+UNVEILED = frozenset({UNREACHED, UNFED, "fx mix 0", "mix 0"})
+# why_idle's reasons whose cause is not on the strip → the notice's line,
+# then the chip beside it, the param the chip sets and the chip's hover
+# (None: a fader mends it, not a click)
 IDLE = {
-    "off": ("off — nothing below shows until it is on", "turn on", "fx.{name}.on",
-            "Switch this effect on."),
-    UNREACHED: ("it reaches nothing — wire it on graph to see it", None, None, None),
     "faces off": ("it ends on the faces, and Faces is off", "faces on", "view.faces",
                   "Switch the faces on (the Faces check in the view and faces sections)."),
     "bypassed": ("every effect is bypassed", "effects on", "fx.on",
                  "Switch the effects on (the Effects check at the top)."),
     "fx mix 0": ("FX mix is at 0", None, None, None),     # its fader is at the top of the page
-    "mix 0": ("its mix is at 0", None, None, None),       # its fader is the next row
-    UNFED: (f"{UNFED} — {WIRE_ITS_INPUT} on graph", None, None, None),
 }
 # one line at the page's width
 RESET_NOTE = "a patch load resets these: save a patch to keep them"
@@ -353,18 +360,21 @@ def strip(panel, sel: str) -> None:
     err = _error(chain, fx, sel)
     if err:
         imgui.text_colored(ui.WARN, err)
-    # an effect that is not running says why, and the rows under the line
-    # are dimmed but live — set it up dark, then switch it on.
+    # an effect idle for a cause that is not on its strip says why (`IDLE`).
+    # Its rows are dimmed but live while a switch holds it dark — set it up
+    # dark, then switch it on — and not while it is only unwired or mixed
+    # to 0 (`UNVEILED`).
     # "faces off" and "reaches nothing" read its paths
     faces_on = bool(getattr(panel.view, "faces", True)) or not where or where != [FACES]
     idle = why_idle(fx, sel, faces_on, reached=where != [UNREACHED] if where else True,
                     fed=where != [UNFED] if where else True)
-    if idle is not None:
+    if idle in IDLE:
         _idle_line(panel, sel, idle)
     panel._check(f"{pre}.on")
     imgui.same_line()
     panel._slider(f"{pre}.mix")
-    if idle not in (None, "mix 0"):     # at "mix 0" this fader is the one the line names
+    veiled = idle is not None and idle not in UNVEILED
+    if veiled:
         _dim(imgui.get_item_rect_min(), imgui.get_item_rect_max())
     top = imgui.get_cursor_screen_pos()
     right = top.x + imgui.get_content_region_avail().x
@@ -432,7 +442,7 @@ def strip(panel, sel: str) -> None:
             drawn(f"{pre}.{k}")
         if pair and _is_palette(sel) and keys[0] == "hue_from":
             _hue_bar(fx.values[sel])
-    if idle is not None:
+    if veiled:
         _dim(top, imgui.ImVec2(right, imgui.get_cursor_screen_pos().y))
         _relearn_frame(panel, rects)
 
@@ -600,22 +610,59 @@ def why_idle(fx, name: str, faces_on: bool = True, reached: bool = True,
 
 
 def _idle_line(panel, name: str, reason: str) -> None:
-    """The open strip's one line saying why its effect is not running, and
-    for the three reasons a click mends, the chip that mends it. The chip
-    writes a base through Param.set, as the checks do."""
+    """The open strip's notice saying why its effect is not running, for a
+    reason in `IDLE`: an amber plate the pane's width, Lucide's caution
+    triangle, the reason (wrapped where the pane is narrow) and, for the
+    two a click mends, the chip that mends it at the right end. The chip writes a base through
+    Param.set, as the checks do."""
     text, chip, pid, tip = IDLE[reason]
-    if chip is None:
-        imgui.text_colored(ui.WARN, text)
-        return
-    p = panel.reg[pid.format(name=name)]
-    _chip_baseline()
-    imgui.text_colored(ui.WARN, text)
-    imgui.same_line()
-    if ui.chip(f"{chip}##idle.{p.id}"):
-        p.set(True)
-    # the line reads what runs (the effective value), the chip writes the
-    # base: while a source holds the switch off the hover names it
-    panel._tip(p, lambda: f"{tip}\n{panel._mod_line(p)}" if p.modulated else tip)
+    start = imgui.get_cursor_screen_pos()
+    width = imgui.get_content_region_avail().x
+    line = imgui.get_text_line_height()
+    chip_w = ui.chip_w(chip) if chip else 0.0
+    gap = imgui.get_style().item_spacing.x
+    dl = imgui.get_window_draw_list()
+    dl.channels_split(2)                # the plate is sized by what it holds: drawn after, under
+    dl.channels_set_current(1)
+    imgui.set_cursor_screen_pos(imgui.ImVec2(start.x + NOTICE_PAD.x + line + gap,
+                                             start.y + NOTICE_PAD.y))
+    imgui.begin_group()
+    text_y = imgui.get_cursor_screen_pos().y
+    if chip:
+        _chip_baseline()
+        text_y += ui.CHIP_PAD.y
+    room = start.x + width - NOTICE_PAD.x - (chip_w + gap if chip else 0.0)
+    imgui.push_text_wrap_pos(imgui.get_cursor_pos_x() + room - imgui.get_cursor_screen_pos().x)
+    imgui.text_colored(ui.CAUTION, text)
+    imgui.pop_text_wrap_pos()
+    if chip:
+        p = panel.reg[pid.format(name=name)]
+        imgui.same_line()
+        imgui.set_cursor_screen_pos(imgui.ImVec2(start.x + width - NOTICE_PAD.x - chip_w,
+                                                 start.y + NOTICE_PAD.y))
+        if ui.chip(f"{chip}##idle.{p.id}"):
+            p.set(True)
+        # the line reads what runs (the effective value), the chip writes the
+        # base: while a source holds the switch off the hover names it
+        panel._tip(p, lambda: f"{tip}\n{panel._mod_line(p)}" if p.modulated else tip)
+    imgui.end_group()
+    end = imgui.ImVec2(start.x + width, imgui.get_item_rect_max().y + NOTICE_PAD.y)
+    dl.channels_set_current(0)
+    c = ui.CAUTION
+    dl.add_rect_filled(start, end, ui.u32(imgui.ImVec4(c.x, c.y, c.z, NOTICE_FILL)), ui.ROUND)
+    dl.add_rect(start, end, ui.u32(imgui.ImVec4(c.x, c.y, c.z, NOTICE_EDGE)), ui.ROUND)
+    _caution_mark(dl, imgui.ImVec2(start.x + NOTICE_PAD.x, text_y), line)
+    dl.channels_merge()
+    imgui.set_cursor_screen_pos(imgui.ImVec2(start.x, end.y))
+    imgui.dummy(imgui.ImVec2(width, 0.0))
+
+
+def _caution_mark(dl, at: imgui.ImVec2, size: float) -> None:
+    """Lucide's `triangle_alert`, stroked in the caution amber, `size` square
+    at `at`. Off the kit there is no icon to draw: its room is left empty."""
+    if ui_kit.ready():
+        c = ui.CAUTION
+        ui_kit.mod("draw").icon(dl, CAUTION_ICON, at.x, at.y, size, (c.x, c.y, c.z, c.w))
 
 
 def _relearn_frame(panel, rects: dict) -> None:

@@ -99,12 +99,13 @@ from .pointer import Through, deck_number
 from .view import RED as RED_RGB
 from .view import ViewState
 
-# ---- palette: black ground, three greys of text, one red ----
+# ---- palette: black ground, three greys of text, one red, an amber for cautions ----
 RED = imgui.ImVec4(*RED_RGB, 1.0)     # the points' colour (view.RED): one red everywhere
 TEXT = imgui.ImVec4(0.96, 0.96, 0.96, 1.0)      # values, names: what is read first
 DIM = imgui.ImVec4(0.70, 0.70, 0.72, 1.0)       # labels and idle state, still legible
 FAINT = imgui.ImVec4(0.58, 0.58, 0.61, 1.0)     # notes and hints, the quietest text
 WARN = imgui.ImVec4(1, 0.45, 0.35, 1)
+CAUTION = imgui.ImVec4(1.0, 0.72, 0.25, 1.0)    # amber: a state to know about, nothing broken
 NOM = 1.0  # the meters' nominal line — a band working normally (the chain has no use for it)
 FILL = imgui.ImVec4(1.0, 43 / 255, 43 / 255, 0.42)  # a fader's value fill
 GHOST = imgui.ImVec4(1, 1, 1, 0.92)             # the effective value under modulation
