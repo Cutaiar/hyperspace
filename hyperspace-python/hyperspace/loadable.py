@@ -1112,6 +1112,9 @@ class LoadedPatch:
         # settled as the table's are: on a
         # macro a depth subscriber, on a patch param dropped, noted
         held = routing.macros_of(doc.get("macros"))
+        for m in held.values():
+            m.subs = [s for s in m.subs
+                      if (s.base if s.depth is None else s.depth[1]) not in schema.RETIRED_IDS]
         notes += routing.migrate_scales(routes, held)
         macros = {mid: m.to_json() for mid, m in held.items()}
         # the file parsed, nothing landed yet: one undo step for the whole

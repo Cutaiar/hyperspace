@@ -118,8 +118,9 @@ def _settle(r):
 
 
 def test_a_file_naming_the_retired_effects_bypass_and_mix_loads_without_a_word(rig):
-    """`fx.on` and `fx.mix` name nothing any more: a file's value, route or desk row on either
-    is dropped without a note, the rest of the file lands, and a save writes neither back."""
+    """`fx.on` and `fx.mix` name nothing any more: a file's value, route, desk row or macro
+    subscriber (by base or by a route's depth) on either is dropped without a note, the rest
+    of the file lands, and a save writes neither back."""
     lib, reg, table = rig.lib, rig.reg, rig.router.table
     assert "fx.on" not in reg and "fx.mix" not in reg
     put(rig.home, "OLD FX",
@@ -127,17 +128,24 @@ def test_a_file_naming_the_retired_effects_bypass_and_mix_loads_without_a_word(r
         routes=[{"source": "lfo:0", "target": "fx.mix", "op": "push", "value": 0.3},
                 {"source": "lane:2", "target": "view.speed", "op": "push", "value": 0.2}],
         desk=[{"source": "note:0:86", "target": "fx.on", "op": "toggle"},
-              {"source": "cc:*:16", "target": "view.speed", "op": "abs"}])
+              {"source": "cc:*:16", "target": "view.speed", "op": "abs"}],
+        macros={"macro.1": {"label": "INT", "subs": [
+            {"base": "fx.mix", "from": 0.0, "to": 0.8},
+            {"depth": {"source": "lfo:0", "target": "fx.mix"}, "from": 0.0, "to": 1.0},
+            {"base": "view.speed", "from": 0.5, "to": 1.5}]}})
     lib.warning = ""
     assert rig.loaded_patch.load("OLD FX") == []
     assert rig.loaded_patch.notes == [] and lib.warning == ""
     assert reg["view.bright"].base == pytest.approx(1.5)
     assert [b.target for b in table.routes()] == ["view.speed"]
     assert [b.target for b in table.desk()] == ["view.speed"]
+    assert table.macros_doc()["macro.1"] == {
+        "label": "INT", "subs": [{"base": "view.speed", "from": 0.5, "to": 1.5}]}
     saved = json.loads(rig.loaded_patch.save_as("OLD FX AGAIN").read_text())
     assert not {"fx.on", "fx.mix"} & set(saved["values"])
     assert all(r["target"] not in ("fx.on", "fx.mix")
                for r in (*saved["routes"], *saved["desk"]))
+    assert "fx." not in json.dumps(saved["macros"])
 
 
 @pytest.mark.parametrize("pid, saved_after_commit, undoes", [
