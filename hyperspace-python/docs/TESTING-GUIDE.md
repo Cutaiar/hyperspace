@@ -430,6 +430,7 @@ libraries gets `@pytest.mark.live` as well.
 | L201 | Every channel of an audio interface reaches the analyzer | 1 | laptop, Scarlett 18i20 | — |
 | L202 | FL Studio's mixer through BlackHole 16 | 1 | laptop, BlackHole 16ch, FL Studio | — |
 | L203 | What eighteen analyzers cost on the Mac | 1 | laptop | — |
+| L204 | Two analyzers on two inputs drive two things | 1 | laptop, Scarlett 18i20 | — |
 | A1 | Knobs follow the app when it changes a value | 2a | APC40 | 31 |
 | A2 | The desk wakes up; knobs, rings, faders | 2a | APC40 | 10 |
 | A3 | SHIFT latches and lights | 2a | APC40 | 34 |
@@ -5204,6 +5205,31 @@ means the pooled analyzer can wait until last; well over it means it
 comes first after the analyzer devices.
 
 **Wrong if:** it does not run.
+
+**Changes:** nothing.
+
+#### L204. Two analyzers on two inputs drive two things
+
+**Needs:** laptop, the Scarlett listed as in L201, a kick on input 1 and a
+voice on input 5.
+
+**Do:**
+1. List two analyzers: `role = "scar-1"`, `kind = "analyzer"`, `source =
+   "scarlett"`, `taps = [[1, 1.0]]`, `name = "kick"`; and `role = "scar-5"`,
+   the same with `taps = [[5, 1.0]]` and `name = "vox"`.
+2. On GRAPH, route `kick`'s lowest band to brightness and `vox`'s highest to
+   a face pattern's knob. Play both, then only the voice.
+3. Switch to the other deck's look; save the show, quit, open it again.
+4. Unplug the Scarlett, then plug it back in.
+
+**Right if:** (1) SYSTEM lists both `connected`, "kick · scarlett:1 · 6
+bands". (2) brightness follows the kick alone, the knob the voice alone.
+(3) the routes still work on the other look; after reopening, both
+analyzers' tuning is as left. (4) both read "waiting for scarlett", their
+routes rest, and they come back by themselves.
+
+**Wrong if:** the kick moves the voice's knob; a look switch or a reopen
+resets an analyzer; a route stuck at its last value while unplugged.
 
 **Changes:** nothing.
 

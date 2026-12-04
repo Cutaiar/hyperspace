@@ -77,7 +77,7 @@ and the old one stands.
 **Sinks.** A sink takes values *out* of the app: a device's
 `sinks` are its sink ports (a `Port` whose `scheme` is the device's role and
 whose `name` is the channel, so its `address` is ``<role>:<channel>`` —
-``bridge:3``), and its `send(reg, analyzer)` runs in the slot after
+``bridge:3``), and its `send(reg, audio)` runs in the slot after
 `reg.apply`, reading **effective** values. What a sink sends is the
 meta controller's *sink rows* (routing.py, `SINK_OP`): a `Binding` from a param
 (``param:<id>``) or a lane (``lane:<i>``, ``lane:*``) to a sink port, in
@@ -129,6 +129,14 @@ SCHEME_ROLE = {"hand": "leap", "hands": "leap", "axis": "pad", "pair": "pad", "p
                "hat": "pad",
                "touch": "pad", "motion": "pad",
                "cc": "apc40", "note": "apc40", "pitch": "apc40"}
+
+
+def main_analyzer(audio):
+    """The main analyzer while it runs, from what a sink is handed: the
+    audio engine (its `chain` while `on`, else None) or the analyzer itself."""
+    if audio is not None and hasattr(audio, "lanes_of"):
+        return audio.chain if audio.on else None
+    return audio
 
 
 def retry_after(misses: int) -> float:
@@ -275,6 +283,9 @@ class Base:
     repeatable = False
     # the device's qualifier: "" for its kind's primary, else its role
     qualifier = ""
+    # is it a controller a player holds (one that feeds or has rows)? An
+    # analyzer is not: its lanes are the environment's, nobody's
+    controller = True
     # which deck this controller is on (`pointer.Pointer`); None,
     # no meta controller yet: `ctx`'s registry and table, and the frame's router
     pointer = None
@@ -1219,12 +1230,13 @@ class BridgeDevice(Base):
             return
         table = self.table
         if table is None or not hasattr(table, "sinks"):
-            io.transmit(analyzer)                    # a bare shim: the old `send` list
+            io.transmit(main_analyzer(analyzer))     # a bare shim: the old `send` list
             return
         from .routing import sink_values
         io.send_values(sink_values(table.sinks(self.role), reg, analyzer, self._n))
-        if analyzer is not None:
-            self._n = int(getattr(analyzer, "n", self._n))
+        main = main_analyzer(analyzer)
+        if main is not None:
+            self._n = int(getattr(main, "n", self._n))
 
     def targets(self) -> list[tuple]:
         return [(self.io, "bridge", "Bridge")] if self.io is not None else []
@@ -1362,8 +1374,9 @@ class MidiOutDevice(Base):
                 for m in self.sender.messages(sink_values(rows, reg, analyzer, self._n)):
                     if not self._send(m):
                         break
-        if analyzer is not None:
-            self._n = int(getattr(analyzer, "n", self._n))
+        main = main_analyzer(analyzer)
+        if main is not None:
+            self._n = int(getattr(main, "n", self._n))
 
     def targets(self) -> list[tuple]:
         return [(self.io, "bridge", "OutPort")] if self.io is not None else []
@@ -1853,6 +1866,90 @@ class AudioInDevice(Base):
         return f"{name}  ·  {self.bus.channels} ch  ·  {self.bus.rate / 1000:.1f} kHz"
 
 
+class AnalyzerDevice(Base):
+    """An analyzer as a device of the environment (`kind = "analyzer"`):
+    pointed at one source — an `audio-in` device's role, or the engine's own
+    ``mic``, ``file`` or ``mix`` — through its `taps` (``[channel, gain]``
+    pairs, 1-based, summed to mono; ``[[1, 1.0]]`` by default), and named
+    for its use by `name` (``kick``). Its role is its id, fixed when it is
+    made: what its lanes (``lane@<id>:3``) and its settings
+    (``band.<id>.*``) are saved under, so renaming it (`name`) moves
+    nothing stored.
+
+    The device is a view: the engine owns the analysis
+    (`AudioEngine.add_analyzer`, a `audio.Listener`), steps it once a
+    frame and feeds its lanes. Opening lists it with the engine; closing
+    unlists it, its settings kept for its return. It is `connected` while
+    its source is there and `lost` ("waiting for <source>") while not,
+    its lanes resting. No player holds it (`controller` False), and a
+    Learn is never armed for it."""
+
+    kind = "analyzer"
+    wants: tuple[str, ...] = ()
+    controller = False
+
+    def __init__(self, role: str, entry: dict | None = None, ctx: Context | None = None, *,
+                 io=None):
+        super().__init__(role, entry, ctx, io=io)
+        self.schemes, self.feeds, _ = self.publishes(role, entry)
+
+    @classmethod
+    def publishes(cls, role: str, entry: dict | None = None
+                  ) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
+        scheme = f"lane@{role}"
+        return (scheme,), (scheme,), ()
+
+    @property
+    def source(self) -> str:
+        return str(self.entry.get("source") or "")
+
+    @property
+    def listener(self):
+        find = getattr(self.ctx.audio, "analyzer", None)
+        return find(self.role) if find is not None else None
+
+    def open(self) -> None:
+        add = getattr(self.ctx.audio, "add_analyzer", None)
+        if add is None:
+            raise ValueError("no audio engine to analyse with")
+        if not self.source:
+            raise ValueError("an analyzer entry needs a source (an audio-in role, mic, file or mix)")
+        self.io = add(self.role, self.source, self.entry.get("taps"),
+                      str(self.entry.get("name") or ""))
+
+    def close(self) -> None:
+        drop = getattr(self.ctx.audio, "drop_analyzer", None)
+        if self.io is not None and drop is not None:
+            drop(self.role)
+        self.io = None
+
+    @property
+    def status(self) -> str:
+        if self.error or self.io is None:
+            return super().status
+        return "connected" if self.io.live else "lost"
+
+    @property
+    def last(self) -> str:
+        lst = self.io
+        if lst is None:
+            return ""
+        if not lst.live:
+            return f"waiting for {lst.source}"
+        taps = ", ".join(f"{lst.source}:{ch}" + ("" if g == 1.0 else f" ×{g:g}")
+                         for ch, g in lst.taps)
+        return f"{lst.label}  ·  {taps}  ·  {lst.chain.n} bands"
+
+    @property
+    def sources(self) -> tuple[Port, ...]:
+        lst = self.io
+        if lst is None:
+            return ()
+        scheme = f"lane@{self.role}"
+        return tuple(Port(str(i), name, scheme=scheme)
+                     for i, name in enumerate(lst.chain.band_names))
+
+
 def _new_tracker(old: bodytrack.BodyTracker | None, name: str) -> bodytrack.BodyTracker:
     """A fresh tracker for a device opening (its thread starts on the first
     ask), keeping the fit's settings of the one it had."""
@@ -1889,6 +1986,7 @@ def kinds() -> dict[str, type[Base]]:
         "syphon": SyphonKind,
         "camera": CameraKind,
         "audio-in": AudioInDevice,          # an interface's channels, for the analyzers
+        "analyzer": AnalyzerDevice,         # lanes of its own, from one source's taps
     }
 
 
@@ -1948,7 +2046,7 @@ def _controllers_in(entries: list[dict]) -> list[str]:
     out = []
     for e in entries:
         cls = kind_class(str(e.get("kind", "")))
-        if cls is not None:
+        if cls is not None and cls.controller:
             _, feeds, rows = cls.publishes(str(e.get("role", "")), e)
             if feeds or rows:
                 out.append(str(e.get("role", "")))
@@ -2490,14 +2588,15 @@ class DeviceRegistry:
     def holders(self) -> dict:
         """scheme → the pointer of the controller that feeds it: what
         `Sources.away_from` asks, so a row acts only on the deck its controller
-        is on. A device with no pointer holds nothing. Made once per device
+        is on. A device with no pointer, or that is no controller (an
+        analyzer: both decks hear it), holds nothing. Made once per device
         list; a pointer's move is seen through the pointer."""
         got = self.__dict__.get("_holders")
         if got is None:
             got = {}
             for d in self.devices:
                 p = getattr(d, "pointer", None)
-                if p is not None:
+                if p is not None and getattr(d, "controller", True):
                     for s in getattr(d, "feeds", ()):
                         got.setdefault(s, p)
             self._holders = got

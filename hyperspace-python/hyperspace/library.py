@@ -2686,10 +2686,15 @@ class Library:
         self._landed(group, *mark)
 
     def restore(self, values: dict[str, Any]) -> list[str]:
-        """restore() in registry order, whatever order the file had."""
+        """restore() in registry order, whatever order the file had. A value
+        whose param a value landed before it made — an analyzer device's
+        band, built when its layout landed — lands on a second pass."""
         reg = self._need_reg()
         ordered = {p.id: values[p.id] for p in reg if p.id in values}
         reg.restore(ordered)
+        later = {p.id: values[p.id] for p in reg if p.id in values and p.id not in ordered}
+        if later:
+            reg.restore(later)
         return [k for k in values if k not in reg]
 
     def _need_reg(self) -> Registry:
