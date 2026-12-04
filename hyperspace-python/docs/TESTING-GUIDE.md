@@ -427,6 +427,9 @@ libraries gets `@pytest.mark.live` as well.
 | L198 | Drop a node on a cable: the drag shows what will happen, ⌘ for a wired effect | 1 | laptop | 404 |
 | L199 | The Flow mark and the Flow capsules (row 543) | 1 | laptop | 405 |
 | L200 | A flat shape facing you is at full brightness (row 542) | 1 | laptop | 406 |
+| L201 | Every channel of an audio interface reaches the analyzer | 1 | laptop, Scarlett 18i20 | — |
+| L202 | FL Studio's mixer through BlackHole 16 | 1 | laptop, BlackHole 16ch, FL Studio | — |
+| L203 | What eighteen analyzers cost on the Mac | 1 | laptop | — |
 | A1 | Knobs follow the app when it changes a value | 2a | APC40 | 31 |
 | A2 | The desk wakes up; knobs, rings, faders | 2a | APC40 | 10 |
 | A3 | SHIFT latches and lights | 2a | APC40 | 34 |
@@ -5147,6 +5150,62 @@ face-on; the Heart's back or the tesseract brighter than before.
 **Changes:** nothing.
 
 *(check 406)*
+
+#### L201. Every channel of an audio interface reaches the analyzer
+
+**Needs:** laptop, the Scarlett 18i20 by USB, a mic or a line source on
+inputs 1 and 5.
+
+**Do:**
+1. AUDIO: press **rescan**, pick the Scarlett in the input list, then
+   **Listen to mic**.
+2. Pick **input 1** under the list, play into input 1; then pick
+   **input 5** and play into input 5.
+3. Add to the device list an entry `role = "scarlett"`, `kind =
+   "audio-in"`, `device = "Scarlett 18i20"` (config.toml's `[[devices]]`
+   on a Mac with no list yet, else `devices.json`). Look at SYSTEM.
+4. Unplug the Scarlett for ten seconds, then plug it back in.
+
+**Right if:** (1) the stream opens with no error. (2) the meters move only
+for the input picked, and the switch is immediate. (3) SYSTEM says
+`scarlett  connected` and "Scarlett 18i20 · 18 ch · 48.0 kHz" (CoreAudio
+hands all 18 on one stream). (4) the line goes `lost`, "went away", and
+comes back `connected` within a few seconds of the plug, with no restart.
+
+**Wrong if:** fewer than 18 channels; an error opening the stream; a
+channel's sound heard on another input; no reconnect.
+
+**Changes:** nothing.
+
+#### L202. FL Studio's mixer through BlackHole 16
+
+**Needs:** laptop, BlackHole 16ch installed, FL Studio with its mixer
+inserts routed to BlackHole's outputs 1–16.
+
+**Do:** list `role = "fl"`, `kind = "audio-in"`, `device = "BlackHole
+16ch"`; play a beat in FL with the kick on insert 1.
+
+**Right if:** SYSTEM says "BlackHole 16ch · 16 ch"; on AUDIO, BlackHole
+picked and **input 1** chosen, the meters follow the kick alone.
+
+**Wrong if:** fewer than 16 channels, or every insert summed on input 1.
+
+**Changes:** nothing.
+
+#### L203. What eighteen analyzers cost on the Mac
+
+**Needs:** laptop.
+
+**Do:** on the show Mac, on power, the app closed, in `hyperspace-python/`:
+`uv run python tools/analyzer_cost.py`. Send the author the table.
+
+**Right if:** it prints four lines, `1x6` to `32x8`. Under about 1 ms for `18x6`
+means the pooled analyzer can wait until last; well over it means it
+comes first after the analyzer devices.
+
+**Wrong if:** it does not run.
+
+**Changes:** nothing.
 
 ## (a) The APC40
 

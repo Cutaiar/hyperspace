@@ -80,7 +80,7 @@ never raises: a voice whose `read` raises or hands back the wrong shape is
 skipped (`errors` counts them) and anything else wrong is silence.
 
 **The analyzer can listen to the mix.** `listen(ring)` hands
-the mixer the analyzer's input ring (`audio._Ring`, `AudioEngine.start_mix`);
+the mixer the analyzer's input bus (`audio.Bus`, `AudioEngine.start_mix`);
 each callback then pushes the block it just wrote to the output — after the
 gains and after the clip, what the room hears — as mono, the mean of L and
 R, into that ring, and a callback with no voice pushes a block of zeros so

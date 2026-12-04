@@ -2997,6 +2997,14 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
            lambda: [("● " if d["loopback"] else "") + d["name"]
                     for d in (getattr(audio, "devices", None) or [])],
            group=g, persist=False, modulatable=False)
+    if hasattr(audio, "device_channels"):
+        r.enum("audio.channel", "Input channel",
+               lambda: int(getattr(audio, "channel", 0)),
+               lambda i: setattr(audio, "channel", int(i)),
+               lambda: [f"input {k + 1}" for k in range(audio.device_channels)],
+               group=g, persist=False, modulatable=False,
+               tip="Which of the input device's channels the analyzer hears. An interface "
+                   "opens all its channels; this picks one, and changing it is immediate.")
     if hasattr(audio, "rescan"):
         r.trigger("audio.rescan", "Rescan devices", audio.rescan, group=g, modulatable=False,
                   tip="Read the input device list again — for a driver or an interface "
