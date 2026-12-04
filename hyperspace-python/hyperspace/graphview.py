@@ -45,7 +45,7 @@ this one read the same rows, so an edit on either is on both next frame.
   declares or wires that reaches nothing (`unreached`) ``faint``
   ("reaches nothing");
 - ``channel`` — the eight media channels (``render:channel.<c>``), always, each with its picture out and its `media.<c>.*` params;
-  one with an empty bin and no cable sits on MEDIA's idle line;
+  one with no cable is idle (not drawn until picked);
 - ``group`` — a node per group of params no render node owns
   (``group:tempo``, ``group:master`` …).
 
@@ -102,8 +102,8 @@ frame — into `lookback.capture`, into a delay (`returns`). `AREA` is the one t
 each area's title is drawn on the canvas over its first column
 (`layout`). A node with nothing in and nothing out (`VNode.idle`: an
 unused macro, an unpatched LFO, a group node no cable reaches, a lost
-device with no rows) is not drawn: its area shows one "n idle" line in
-its place that expands to show them.
+device with no rows) is not drawn until it is wired or picked onto the
+canvas (`layout`'s `revealed`).
 
 Imports `routing`, `params`, `graph`, `modgraph`, `modifiers` — the device
 registry is handed in and read through `devices.Device`'s protocol
@@ -268,9 +268,12 @@ class VNode:
     wires: int = 0
     # the concern area the canvas lays this node out in
     # (`area_of`, `AREA`), and whether it sits with nothing in and nothing
-    # out (`build`: not drawn until its area's idle line is opened)
+    # out (`build`: not drawn until it is wired or picked)
     area: str = ""
     idle: bool = False
+    # an effect switched off (`effect_off`): in the section and drawn, its
+    # title quiet — the picture passes it by
+    off: bool = False
     # an effect, composite or switch the loadable patch's graph holds
     # that no path leads from to a sink (`graph.reaches`): kept, never run,
     # drawn faint with the line "reaches nothing" — never idle
@@ -837,8 +840,8 @@ def _port_type(kind: str) -> str:
 # the shape to the outputs, is a name of the section's entries or wires, in
 # the owner's ids. The canvas draws the section itself: a
 # node per name (`frame_names`), a cable per wire, All outputs and each
-# window always, the eight channels (idle while empty and unwired, on the
-# area's idle line) and the look's camera. Each node's `ref` is the
+# window always, the eight
+# channels (idle while unwired) and the look's camera. Each node's `ref` is the
 # render node the renderer built for that name, else a stand-in of its
 # kind (`_stand_in`: never built into a graph, never run), so its area, its
 # side panel and its page are its kind's whatever was built. A node the
@@ -2032,29 +2035,16 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             cloud.label = cloud.label.replace(LABELS["cloud"], KINECT_CLOUD, 1)
     # each node's area, and which sit with nothing in and out
     named = {b.scale for b in routes if b.scale} | {b.when for b in routes if b.when}
-    # an effect switched off whose nodes no value cable
-    # reaches is idle (its render cables do not count: the chain draws a
-    # through wire over it)
-    cabled: set[str] = set()
-    for c in view.cables:
-        if c.kind == "render":
-            continue
-        for nid in (view.pins.get(c.src_port, ("",))[0], view.pins.get(c.dst_port, ("",))[0]):
-            ref = nodes[nid].ref if nid in nodes else None
-            if isinstance(ref, rgraph.Effect):
-                cabled.add(ref.effect)
     for n in nodes.values():
         n.area = area_of(n)
         # a node of the section that reaches nothing
         # is drawn faint, and so never idle — it was just added, or it
-        # waits to be wired in; a channel with nothing in its
-        # bin and no cable sits on MEDIA's idle line, as an idle macro does
+        # waits to be wired in; a channel with no cable is idle, as an
+        # unused macro is, whatever its bin holds
         n.faint = n.kind in FRAME_VKINDS and n.id.partition(":")[2] in gone
         n.unfed = n.faint and n.id.partition(":")[2] in hungry
-        n.idle = not n.faint and (
-            (n.kind == "channel" and is_idle(n, macros, named) and channel_empty(n, reg))
-            or (n.kind != "channel" and is_idle(n, macros, named))
-            or (n.kind == "render" and effect_off(n, reg) and n.ref.effect not in cabled))
+        n.idle = not n.faint and is_idle(n, macros, named)
+        n.off = effect_off(n, reg)
     view.nodes = list(nodes.values())
     # an effect is laid where its consumers are (`laid_areas`)
     for nid, area in laid_areas(view).items():
@@ -2332,7 +2322,6 @@ HEAD_H = float(round(34 * SCALE))  # a node's title and padding
 BAND_AIR = float(round(7 * SCALE))
 GAP = float(round(28 * SCALE))     # between two nodes of a column
 TITLE_H = float(round(64 * SCALE))  # an area's title, above its first node
-IDLE_H = HEAD_H        # an area's idle line
 
 
 def chain_layout(names: Iterable[str], at: tuple[float, float]) -> dict[str, list[int]]:
@@ -2444,20 +2433,11 @@ def laid_areas(view: View) -> dict[str, str]:
 
 # which kinds may sit idle (`is_idle`): a node of any other kind is always
 # drawn — the analyzer, a modifier just picked (it is dropped onto a cable
-# next), a render node, a connected device, a placeholder (it has rows);
-# a channel, while its bin is empty too (`channel_empty`)
+# next), a render node, a connected device, a placeholder (it has rows)
 IDLE_KINDS = ("macro", "lfo", "env", SEQ, "group", "device", "channel")
-IDLE_NOUNS = {"macro": ("idle macro", "idle macros"), "lfo": ("idle LFO", "idle LFOs"),
-              "env": ("idle envelope", "idle envelopes"),
-              SEQ: ("idle sequencer", "idle sequencers"),
-              "group": ("idle param group", "idle param groups"),
-              "effect": ("off effect", "off effects"),
-              "channel": ("empty channel", "empty channels"),
-              "off": ("off device", "off devices"), "lost": ("lost device", "lost devices")}
 # The backdrop is a node of the section, drawn when wired or declared, and
 # its group node idles like any group (none is always drawn).
 ALWAYS_DRAWN: tuple[str, ...] = ()
-NOUN_ORDER = ("macro", "lfo", "env", SEQ, "effect", "channel", "group", "off", "lost")
 
 
 def effect_off(n: VNode, reg: Registry | None) -> bool:
@@ -2470,25 +2450,9 @@ def effect_off(n: VNode, reg: Registry | None) -> bool:
     return p is not None and not bool(p.value)
 
 
-def channel_empty(n: VNode, reg: Registry | None) -> bool:
-    """Is node `n` a media channel with nothing to show and nothing to say:
-    no cable at either end, no param of it named by a
-    route, and every entry of its bin empty (`reg.media`, the channels the
-    ``media.*`` params write)? Such a channel sits on its area's idle line,
-    as an unused macro does; one with a source in its bin is drawn though
-    nothing reads it yet — it is what a wire would start from."""
-    if not isinstance(n.ref, rgraph.MediaNode) or n.wires:
-        return False
-    if any(p.patched for p in n.ports):
-        return False
-    media = getattr(reg, "media", None)
-    ch = getattr(media, "channels", {}).get(n.ref.channel) if media is not None else None
-    return ch is None or not any(ch.bin)
-
-
 def channel_bins(reg: Registry) -> tuple:
-    """Which channels hold anything, for `key`: a bin filled or emptied on
-    the MEDIA page rebuilds the view (an empty channel is idle)."""
+    """Which channels hold anything, for `key` and `picture_choices`: a bin
+    filled or emptied on the MEDIA page rebuilds the view."""
     media = getattr(reg, "media", None)
     chans = getattr(media, "channels", None) or {}
     return tuple(c for c, ch in chans.items() if any(getattr(ch, "bin", ())))
@@ -2496,7 +2460,7 @@ def channel_bins(reg: Registry) -> tuple:
 
 def effect_switches(reg: Registry) -> tuple:
     """Every effect's on switch, for `key`: turning one on or off from the
-    FX page rebuilds the view (an off effect with no cable is idle)."""
+    FX page rebuilds the view (an off effect's title is quiet)."""
     group = getattr(reg, "group", None)
     params = group("fx") if group is not None else ()
     return tuple((p.id, bool(p.value)) for p in params if p.id.endswith(".on"))
@@ -2512,9 +2476,7 @@ def is_idle(n: VNode, macros: Mapping[str, Macro] | None = None,
     names one to bring it on); an LFO and a group node are idle on that
     alone; a device only while it is lost or off (grey, not a placeholder:
     a connected device is drawn even unmapped — it says the meta controller has it).
-    An effect switched off is idle by `build`'s own rule (`effect_off`):
-    its render cables do not count, a value cable on any
-    node of that effect does."""
+    A render node is never idle: an effect switched off stays drawn (`VNode.off`)."""
     if n.kind not in IDLE_KINDS or n.wires or n.id in ALWAYS_DRAWN:
         return False
     names = set(named)
@@ -2528,37 +2490,6 @@ def is_idle(n: VNode, macros: Mapping[str, Macro] | None = None,
     return True
 
 
-def _idle_noun(n: VNode) -> str:
-    if isinstance(n.ref, rgraph.MediaNode):
-        return "channel"
-    if n.kind == "render":
-        return "effect"
-    if n.kind == "device":
-        return "off" if n.status.rpartition(" · ")[2].strip() == "off" else "lost"
-    return n.kind
-
-
-def idle_words(nodes: Iterable[VNode]) -> str:
-    """An idle line's words: how many of each kind ("8 idle macros · 3 idle
-    LFOs", "10 off effects", "1 off device")."""
-    counts: dict[str, int] = {}
-    for n in nodes:
-        k = _idle_noun(n)
-        counts[k] = counts.get(k, 0) + 1
-    words = []
-    for kind in NOUN_ORDER:
-        k = counts.get(kind, 0)
-        if k:
-            one, many = IDLE_NOUNS[kind]
-            words.append(f"{k} {one if k == 1 else many}")
-    return " · ".join(words)
-
-def idle_id(area: str) -> str:
-    """The page's id for an area's idle line (no node of the view has it)."""
-    return f"idle:{area}"
-
-
-THROUGH = "through"    # a display-only wire over a run of hidden (off) effects
 NODE_MODE = "node_mode"    # a controller's control on a node's param (`nodemode`)
 NODE_PIN = "node"          # the pin such a cable lands on when its param's port is another node's
 UNDER_NODE_MODE = "  (under node mode)"
@@ -2568,46 +2499,6 @@ LOOP_OFF = "off: a loop needs a delay"
 # while `ui` is being imported, and reads this at its top)
 NODE_MODE_RGB = (0.30, 0.90, 0.55)
 LEAVE_WORDS = "a node mode cable is no row: leave the node to end it (right-click, or the side pane)"
-
-
-def throughs(view: View, shown: Callable[[VNode], bool]) -> list[VCable]:
-    """The display-only wires over the runs of hidden render nodes (an off
-    effect with no cable is idle): from a drawn node's
-    output, through every hidden node its render cables reach, to the
-    input of each drawn node at the end of the run — one wire per (start
-    pin, end pin), kind `THROUGH`, no `ref`. Not a render edge: nothing
-    deletes it, nothing is inserted into it."""
-    out_of: dict[str, list[VCable]] = {}
-    for c in view.cables:
-        if c.kind == "render":
-            out_of.setdefault(node_of(view, c.src_port), []).append(c)
-    made: dict[str, VCable] = {}
-    for c in view.cables:
-        if c.kind != "render":
-            continue
-        s, d = view.node(node_of(view, c.src_port)), view.node(node_of(view, c.dst_port))
-        if s is None or d is None or not shown(s) or shown(d):
-            continue
-        stack, seen = [(d, (d.label,))], set()
-        while stack:
-            m, path = stack.pop()
-            if m.id in seen:
-                continue
-            seen.add(m.id)
-            for c2 in out_of.get(m.id, ()):
-                e = view.node(node_of(view, c2.dst_port))
-                if e is None:
-                    continue
-                if not shown(e):
-                    stack.append((e, (*path, e.label)))
-                    continue
-                cid = f"{THROUGH}:{c.src_port}>{c2.dst_port}"
-                if cid not in made:
-                    k = len(path)
-                    made[cid] = VCable(cid, c.src_port, c2.dst_port, c.type, kind=THROUGH,
-                                       label=f"through {k} off effect{'' if k == 1 else 's'}: "
-                                             f"{', '.join(path)}")
-    return list(made.values())
 
 
 # ---------------------------------------------------------------- the flow layout
@@ -2661,21 +2552,20 @@ SETTLE = 12                 # height sweeps (each one down and one up)
 PIN_DY = HEAD_H / 2         # a collapsed node's pins: on its title line
 
 
-def _flow_links(view: View, ids: set[str], extra: Iterable[VCable]
-                ) -> dict[tuple[str, str], float]:
+def _flow_links(view: View, ids: set[str]) -> dict[tuple[str, str], float]:
     """The cables between the nodes `ids` as (maker, taker) → pull: a
     picture cable `PICTURE_PULL`, any other 1, summed per pair (capped at
     `PICTURE_PULL`); a cable kept for the next frame (`kept`) and a node's
     cable to itself left out — a loop by design is no part of the flow."""
     out: dict[tuple[str, str], float] = {}
-    for c in (*view.cables, *extra):
+    for c in view.cables:
         a, b = node_of(view, c.src_port), node_of(view, c.dst_port)
         if a == b or a not in ids or b not in ids:
             continue
         bn = view.node(b)
         if bn is not None and kept(c, bn):
             continue
-        w = PICTURE_PULL if c.kind in ("render", THROUGH) or c.type in RENDER_TYPES else 1.0
+        w = PICTURE_PULL if c.kind == "render" or c.type in RENDER_TYPES else 1.0
         out[(a, b)] = min(PICTURE_PULL, out.get((a, b), 0.0) + w)
     return out
 
@@ -2911,24 +2801,24 @@ def flow(nodes: list[VNode], links: Mapping[tuple[str, str], float],
     return {k: rank[k] for k in by}, {k: y[k] - PIN_DY for k in by}
 
 
-def _grid(view: View, opened: set, extra: Iterable[VCable]):
-    """The nodes the canvas lays out — every drawn node but an idle one,
-    and an idle render node or channel while its area's line is open (an
-    off effect in its place in the chain) — and their links (`_flow_links`)."""
+def _grid(view: View, revealed: set):
+    """The nodes the canvas lays out — every node but an idle one, and an
+    idle channel in `revealed` (laid with the media) — and their links
+    (`_flow_links`)."""
     def gridded(n: VNode) -> bool:
-        return not n.idle or (n.area in opened and n.kind in ("render", "channel"))
+        return not n.idle or (n.id in revealed and n.kind == "channel")
 
     nodes = [n for n in view.nodes if gridded(n)]
-    return nodes, _flow_links(view, {n.id for n in nodes}, extra)
+    return nodes, _flow_links(view, {n.id for n in nodes})
 
 
 def _columns(view: View, render_graph=None) -> None:
-    """Each node's column on the default canvas (every idle line shut):
+    """Each node's column on the default canvas (no idle node revealed):
     the flow layout's (`_ranks`); an idle node its area's first column."""
     for n in view.nodes:
         if not n.area:
             n.area = area_of(n)
-    nodes, links = _grid(view, set(), throughs(view, lambda n: not n.idle))
+    nodes, links = _grid(view, set())
     cols = _ranks(nodes, links)
     first: dict[str, int] = {}
     for n in nodes:
@@ -2940,21 +2830,16 @@ def _columns(view: View, render_graph=None) -> None:
 @dataclass
 class Layout:
     """`layout`'s answer: a position for each node (`nodes`), each area's
-    title (`titles`, over its first column), each area's idle line
-    (`lines`) and the idle nodes it stands for (`idle`); how many columns
+    title (`titles`, over its first column); how many columns
     each area spans (`spans`); each laid-out node's column (`cols`) and row
     (`rows`: 0 for every node since the flow layout, which wraps nothing —
-    kept for `returns`); the through wires over the hidden effects
-    (`throughs`)."""
+    kept for `returns`)."""
 
     nodes: dict[str, tuple[float, float]] = field(default_factory=dict)
     titles: dict[str, tuple[float, float]] = field(default_factory=dict)
-    lines: dict[str, tuple[float, float]] = field(default_factory=dict)
-    idle: dict[str, list[str]] = field(default_factory=dict)
     spans: dict[str, int] = field(default_factory=dict)
     cols: dict[str, int] = field(default_factory=dict)
     rows: dict[str, int] = field(default_factory=dict)
-    throughs: list[VCable] = field(default_factory=list)
 
 
 # the sinks of the media and the geometry a picture is taken
@@ -2976,7 +2861,7 @@ def returns(view: View, lay: Layout) -> set[str]:
     Every other wire runs right."""
     out = set()
     order = {a: k for k, a in enumerate(AREAS)}
-    for c in (*view.cables, *lay.throughs):
+    for c in view.cables:
         a, b = view.node(node_of(view, c.src_port)), view.node(node_of(view, c.dst_port))
         if a is None or b is None:
             continue
@@ -3040,17 +2925,15 @@ def height(n: VNode, unfolded=frozenset(), collapsed: bool = False) -> float:
 def layout(view: View, placed: Mapping[str, Any] | None = None,
            unfolded=frozenset(),
            collapsed: Callable[[str], bool] | None = None,
-           idle_open: Iterable[str] = (),
+           revealed: Iterable[str] = (),
            shown: Callable[[str], bool] | None = None) -> Layout:
     """The canvas laid out left to right by the flow layout (`flow`):
     every node `placed` does not hold at its column
     and height; each area's title in a row over the canvas, over its first
     column (a title whose column another took moves right inside its own
-    columns, else up a row); and each area with idle nodes (`VNode.idle`)
-    its idle line under the canvas, at its title's column, the idle nodes
-    sitting at it — unless the area is in `idle_open`, when they are laid
-    out (an off effect in its place in the chain, any other under the
-    line). The nodes already placed keep their positions (a tidy passes
+    columns, else up a row). An idle node (`VNode.idle`) has no place
+    unless its id is in `revealed`: then a channel is laid with the
+    media, any other under the canvas at its area's title's column. The nodes already placed keep their positions (a tidy passes
     none). `shown(node id)` False leaves a node out altogether (the preset
     only view's hidden nodes: no room for what is not drawn). `collapsed(node
     id)` (the page's default, every node) says which nodes draw only their
@@ -3058,10 +2941,9 @@ def layout(view: View, placed: Mapping[str, Any] | None = None,
     their sections are (`visible`), so an expanded node is as tall as it
     is drawn."""
     placed = placed or {}
-    opened = set(idle_open)
+    seen = set(revealed)
     keep = shown or (lambda nid: True)
-    thr = throughs(view, lambda n: (not n.idle or n.area in opened) and keep(n.id))
-    nodes, links = _grid(view, opened, thr)
+    nodes, links = _grid(view, seen)
     nodes = [n for n in nodes if keep(n.id)]
     ids = {n.id for n in nodes}
     links = {ab: w for ab, w in links.items() if ab[0] in ids and ab[1] in ids}
@@ -3072,7 +2954,7 @@ def layout(view: View, placed: Mapping[str, Any] | None = None,
 
     cols, tops = flow(nodes, links, size)
     lift = TITLE_H - min(tops.values(), default=0.0)
-    out = Layout(cols=cols, rows=dict.fromkeys(cols, 0), throughs=thr)
+    out = Layout(cols=cols, rows=dict.fromkeys(cols, 0))
     for n in nodes:
         if n.id not in placed:
             out.nodes[n.id] = (cols[n.id] * COL_W, float(round(tops[n.id] + lift)))
@@ -3086,7 +2968,7 @@ def layout(view: View, placed: Mapping[str, Any] | None = None,
         b = band_of(n)
         band_at[b] = min(band_at.get(b, cols[n.id]), cols[n.id])
     taken: set[tuple[int, int]] = set()
-    lines_at: dict[int, float] = {}
+    under_at: dict[int, float] = {}
     for area in ORDER:
         mine = [n for n in view.nodes if n.area == area and keep(n.id)]
         if not mine:
@@ -3105,25 +2987,19 @@ def layout(view: View, placed: Mapping[str, Any] | None = None,
             row += 1
         taken.add((row, free))
         out.titles[area] = (free * COL_W, -row * TITLE_H)
-        idle = [n for n in mine if n.idle and n.id not in cols]
-        if not idle:
+        under = [n for n in mine if n.idle and n.id in seen and n.id not in cols]
+        if not under:
             continue
-        out.idle[area] = [n.id for n in idle]
-        y = lines_at.get(free, bottom + FLOW_GAP)
-        out.lines[area] = (free * COL_W, float(round(y)))
-        y += IDLE_H + GAP
-        for n in idle:
-            if area in opened:
-                if n.id not in placed:
-                    out.nodes[n.id] = (free * COL_W, float(round(y)))
-                y += size(n) + GAP
-            elif n.id not in placed:
-                out.nodes[n.id] = out.lines[area]
-        lines_at[free] = y
-    y = max(lines_at.values(), default=bottom + FLOW_GAP)
-    for n in view.nodes:                    # an idle node of no area (a hand-made view)
+        y = under_at.get(free, bottom + FLOW_GAP)
+        for n in under:
+            if n.id not in placed:
+                out.nodes[n.id] = (free * COL_W, float(round(y)))
+            y += size(n) + GAP
+        under_at[free] = y
+    y = max(under_at.values(), default=bottom + FLOW_GAP)
+    for n in view.nodes:                    # a node of no area (a hand-made view)
         if n.id not in cols and n.id not in out.nodes and n.id not in placed and keep(n.id) \
-                and n.area not in ORDER:
+                and n.area not in ORDER and (not n.idle or n.id in seen):
             out.nodes[n.id] = (0.0, float(round(y)))
             y += size(n) + GAP
     return out
@@ -3132,11 +3008,11 @@ def layout(view: View, placed: Mapping[str, Any] | None = None,
 def auto_layout(view: View, placed: Mapping[str, Any] | None = None,
                 unfolded=frozenset(),
                 collapsed: Callable[[str], bool] | None = None,
-                idle_open: Iterable[str] = (),
+                revealed: Iterable[str] = (),
                 shown: Callable[[str], bool] | None = None) -> dict[str, tuple[float, float]]:
-    """A position for every node `placed` does not hold: `layout`'s nodes
-    (its titles and idle lines left out)."""
-    return layout(view, placed, unfolded, collapsed, idle_open, shown).nodes
+    """A position for every laid-out node `placed` does not hold: `layout`'s
+    nodes (its titles left out)."""
+    return layout(view, placed, unfolded, collapsed, revealed, shown).nodes
 
 
 def patch_only(view: View) -> frozenset[str]:
@@ -3187,6 +3063,15 @@ def _patch_only(view: View) -> frozenset[str]:
     # of the meta controller's: `patches.groupable`), so a group is drawn, open or folded
     shown |= {n.id for g in view.groups for n in g.members}
     return frozenset(shown)
+
+
+def outside(n: VNode) -> bool:
+    """Is node `n` outside the loadable patch: the meta controller's own (a
+    device, the analyzer, a source, a meta controller group's node — `home`)
+    or one of its render kinds (a window, All outputs, a media channel:
+    `FIXTURE_KINDS`)? A patch wires to such a node and never holds it; the
+    canvas marks its title (`ui_graph.OUTSIDE_ICON`)."""
+    return n.kind in patches.FIXTURE_KINDS or home(n) == META_SECTION
 
 
 def home(n: VNode) -> str:
@@ -3402,7 +3287,6 @@ def node_of(view: View, pin: str) -> str:
 def wiring(view: View, collapsed: Callable[[str], bool],
            drawn: Callable[[VCable], bool] | None = None,
            shown: Callable[[str], bool] | None = None,
-           extra: Iterable[VCable] = (),
            folded: Mapping[str, Any] | None = None
            ) -> tuple[list[tuple[VCable, str, str]], list[VBundle]]:
     """What the canvas draws this frame for `view`: the cables drawn one
@@ -3417,8 +3301,7 @@ def wiring(view: View, collapsed: Callable[[str], bool],
     `drawn(cable)` (a desk template's
     closed rows: False) leaves a cable out altogether, and so does
     `shown(node id)` False for either end (an idle node is not
-    drawn); `extra` are the through wires over hidden effects, drawn as
-    render cables are. Bundles are in the order of their first cable;
+    drawn). Bundles are in the order of their first cable;
     their readings are this frame's.
 
     `folded` (`folded(view)`: a folded group's member id
@@ -3432,7 +3315,7 @@ def wiring(view: View, collapsed: Callable[[str], bool],
     rows: list[tuple[VCable, str, str, tuple[str, str, str, str, bool] | None]] = []
     pairs: dict[tuple[str, str, str, str, bool], VBundle] = {}
     ported: set[tuple[str, str, str, str, bool]] = set()    # an end is a node's own port
-    for c in (*view.cables, *extra):
+    for c in view.cables:
         if drawn is not None and not drawn(c):
             continue
         s, d = node_of(view, c.src_port), node_of(view, c.dst_port)
@@ -3451,7 +3334,7 @@ def wiring(view: View, collapsed: Callable[[str], bool],
         shut_d = not z and collapsed(d)
         src = a or (stub_out(s) if shut_s else c.src_port)
         dst = z or (stub_in(d) if shut_d else c.dst_port)
-        if c.kind in ("render", THROUGH) or c.type in RENDER_TYPES:
+        if c.kind == "render" or c.type in RENDER_TYPES:
             rows.append((c, src, dst, None))
         elif shut_s or shut_d:
             # node mode's rows have a bundle of their own, or a mixed one on a

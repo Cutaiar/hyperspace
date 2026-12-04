@@ -102,12 +102,13 @@ def test_an_unreached_node_is_drawn_faint_never_hidden(shell_rig):  # noqa: F811
     assert "reaches nothing" not in groups
 
 
-def test_the_media_area_draws_one_node_per_channel_and_only_what_is_filled_or_wired(
+def test_the_media_area_has_one_node_per_channel_and_draws_only_what_is_wired_or_picked(
         shell_rig, monkeypatch):  # noqa: F811
     """The eight channels are eight source nodes in the media area
     (`render:channel.<c>`, kind `channel`, a picture out each, the channel's
-    `media.<c>.*` params on it); a channel no cable leaves and whose bin is empty
-    is idle. The backdrop is drawn only when the section wires or declares it. A
+    `media.<c>.*` params on it); a channel no cable leaves is idle, whatever its bin
+    holds: not on the canvas until the picker brings it on, and Delete takes
+    it off again. The backdrop is drawn only when the section wires or declares it. A
     wire from `channel.a` — into an effect's `aux` port, or under the scene as
     the backdrop — is drawn from the one `channel.a` node."""
     from hyperspace.media.channels import CHANNELS
@@ -123,12 +124,25 @@ def test_the_media_area_draws_one_node_per_channel_and_only_what_is_filled_or_wi
     assert view.node("render:backdrop") is None
     assert owner_of(view, "backdrop.alpha") == "group:backdrop"
     assert all(n.idle for n in chans)                       # nothing in a bin, no cable
+    # a channel is outside the patch (its title is marked); a modifier or an LFO is not
+    assert all(graphview.outside(n) for n in chans)
+    assert not [n.id for n in view.nodes if n.kind in ("lfo", "modifier") and graphview.outside(n)]
     assert graphview.AREAS.index(graphview.MEDIA) < graphview.AREAS.index(graphview.SCENE_AREA)
     lay = graphview.layout(view, collapsed=lambda nid: True)
-    assert lay.idle[graphview.MEDIA]
-    # a bin with something in it: drawn, though nothing is wired
+    assert not [n.id for n in chans if n.id in lay.nodes]
+    # one brought on has a place; every area's line of idle nodes is gone
+    lay = graphview.layout(view, collapsed=lambda nid: True, revealed={"render:channel.c"})
+    assert [n.id for n in chans if n.id in lay.nodes] == ["render:channel.c"]
+    assert not hasattr(lay, "lines")
+    st = {"revealed": {"render:channel.c"}}
+    c = view.node("render:channel.c")
+    assert ui_graph.drawn_node(st, c) and not ui_graph.drawn_node(st, view.node("render:channel.d"))
+    # Delete on it: off the canvas, nothing refused, nothing of the patch changed
+    assert ui_graph.take_off(st, c) == ui_graph.OFF_CANVAS.format(label=c.label)
+    assert not ui_graph.drawn_node(st, c) and ui_graph.take_off(st, c) is None
+    # a bin with something in it is still idle: a channel is drawn once wired or picked
     rig.reg.media.assign("b", 0, "shared:loops/tunnel.mp4")
-    assert not build(rig).node("render:channel.b").idle
+    assert build(rig).node("render:channel.b").idle
     # a wire from channel.a into an effect's aux, with the backdrop on a as well
     spec = G.read_graph({"frame": "wired", "wires": [
         {"from": "channel.a", "to": "backdrop.image"}, {"from": "shape", "to": "scene.geometry"},
@@ -149,12 +163,13 @@ def test_the_media_area_draws_one_node_per_channel_and_only_what_is_filled_or_wi
     assert graphview.spec_name(wired.src_port, g) == ("channel.a", None)
     assert graphview.spec_name("rout:channel.e", g) == ("channel.e", None)  # not in the graph
 
-    # the page draws a channel's node once its bin is filled
+    # the page draws a channel's node once the picker brings it on, a filled bin or not
     rig.reg.media.assign("a", 0, "shared:x.png")
+    ui_graph.pick_channel(rig.panel, "c")
     frame(rig.panel, "graph")
     frame(rig.panel, "graph")
-    assert "render:channel.a" in drawn_ids(rig, monkeypatch)
-    assert "render:channel.c" not in drawn_ids(rig, monkeypatch)
+    assert "render:channel.c" in drawn_ids(rig, monkeypatch)
+    assert "render:channel.a" not in drawn_ids(rig, monkeypatch)
 
 
 def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
