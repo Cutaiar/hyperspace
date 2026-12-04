@@ -10,13 +10,16 @@ read only the current schema:
    (`pan_world`, silent);
 3. the palette's old ids as its slice (`palettecompat.palette_slice`);
 4. the depths onto the effects' retapered params measured along their
-   tapers, for a file with no depth marker (`params.retaper_depths`, said);
+   tapers, for a file with no depth marker (`retaper.retaper_depths`, said);
 5. the one ladder, `graphmigrate.forward`: the free graph, the wired frame,
    the eye, the look, the kind, the slots, the clouds, then the retired Hue
    cycle, look-back and dream as their parts;
-6. the GRAPH layout in today's canvas ids (`graphmigrate.renamed_layout`).
+6. the GRAPH layout in today's canvas ids (`graphmigrate.renamed_layout`);
+7. the one bitmap file's ids (`bitmap_ids`, said).
 
-A file already at ``/13`` comes back as it is. The result is the document
+A file already at ``/13`` comes back as it is, but for the steps keyed on
+its content: the retired Hue cycle, look-back and dream (`retired_words`)
+and the bitmap ids. The result is the document
 the app then loads (`hyperspace.headless.resave`); the app's own save of it
 is what the tool writes.
 """
@@ -31,17 +34,24 @@ from typing import Any
 from hyperspace import schema
 from hyperspace.geometry import pan_px_to_world
 from hyperspace.graph import BusCuts
-from hyperspace.params import DEPTH_TAPER, DEPTH_UNIT, PAN_IDS, UNITS_KEY, fx_files, retaper_depths
+from hyperspace.params import DEPTH_TAPER, DEPTH_UNIT, PAN_IDS, UNITS_KEY
 
 from . import graphmigrate
 from .lookback import LEGACY, fade_depth, migrate_row, migrate_values
 from .palettecompat import palette_slice
+from .retaper import fx_files, retaper_depths
 
 GRAPH_KEY = "graph"
 LAYOUT_KEY = "layout"
 
 # what the migration says when a file has no depth-units marker and its
 # depths onto the effects' speed and amount params are rescaled as an old file's
+# the one bitmap file's ids (`view.bmp_*`): gone, the faces read a media
+# channel. Its alpha (the factory desk's knob 7) is the media's alpha
+BMP_PREFIX = "view.bmp_"
+BMP_RENAMES = {"view.bmp_alpha": "view.media_alpha"}
+BMP_FILE = "view.bmp_file"
+BMP_FILE_NOTE = "bitmap file {file} is no longer read: put it on a media channel"
 RETAPER_NOTE = (f'no "{UNITS_KEY}" marker, so read as a file from before the effect '
                 "tapers: {count} rescaled ({rows}). A file written by hand wants "
                 f'"{UNITS_KEY}": {{{{"{DEPTH_UNIT}": "{DEPTH_TAPER}"}}}}')
@@ -73,7 +83,7 @@ class Migrated:
 
 
 def retaper_note(moved: list[str]) -> str:
-    """The note for the depths `params.retaper_depths` moved: every row, with its
+    """The note for the depths `retaper.retaper_depths` moved: every row, with its
     old and new depth, since a hand-written file's author meant the old number."""
     count = f"{len(moved)} depth" + ("s" if len(moved) != 1 else "")
     return RETAPER_NOTE.format(count=count, rows="; ".join(moved))
@@ -164,6 +174,45 @@ def echo_seconds(doc: dict) -> tuple[dict, list[str]]:
     return out, notes
 
 
+def bitmap_ids(doc: dict) -> tuple[dict, list[str]]:
+    """A document (a loadable patch or a patch) without the one bitmap file's
+    ids (`BMP_PREFIX`): its values dropped — the alpha's kept as the media's
+    (`BMP_RENAMES`) where the file does not name that already, and the file it
+    named said (`BMP_FILE_NOTE`) — and every row, macro base and depth
+    subscriber onto the alpha moved to the media's. Returns (a copy, the
+    notes); the document itself when it names none."""
+    if BMP_PREFIX not in json.dumps(doc):
+        return doc, []
+    out = copy.deepcopy(doc)
+    notes: list[str] = []
+    values = out.get("values")
+    if isinstance(values, dict):
+        kept: dict[str, Any] = {}
+        for pid in [k for k in values if k.startswith(BMP_PREFIX)]:
+            v = values.pop(pid)
+            if pid in BMP_RENAMES:
+                kept[BMP_RENAMES[pid]] = v
+            elif pid == BMP_FILE and v:
+                notes.append(BMP_FILE_NOTE.format(file=v))
+        for pid, v in kept.items():
+            values.setdefault(pid, v)
+    for key in ("routes", "desk", "bindings"):
+        for row in out.get(key) or []:
+            if isinstance(row, dict) and row.get("target") in BMP_RENAMES:
+                row["target"] = BMP_RENAMES[row["target"]]
+    macros = out.get("macros")
+    for m in (macros.values() if isinstance(macros, dict) else ()):
+        for sub in (m.get("subs") or []) if isinstance(m, dict) else []:
+            if not isinstance(sub, dict):
+                continue
+            if sub.get("base") in BMP_RENAMES:
+                sub["base"] = BMP_RENAMES[sub["base"]]
+            dep = sub.get("depth")
+            if isinstance(dep, dict) and dep.get("target") in BMP_RENAMES:
+                dep["target"] = BMP_RENAMES[dep["target"]]
+    return (doc, []) if out == doc else (out, notes)
+
+
 def retired_words(doc: dict, specs: graphmigrate.Specs) -> tuple[dict, list[str]]:
     """The ladder's last steps, which run on any version: Hue cycle as Hue
     turn and its bands, the look-back and the dream as their parts
@@ -187,21 +236,23 @@ def migrate(doc: dict, *, specs: graphmigrate.Specs | None = None, files: dict |
     """`doc` (a loadable patch of any schema the ladder knows) as its
     ``/13``, a copy. `specs`: each effect file's `(@order, @mix)`
     (`graphmigrate.specs_of`; the shader folder's when None); `files`: the
-    effect specs the depths are measured against (`params.fx_files`); `show`:
+    effect specs the depths are measured against (`retaper.fx_files`); `show`:
     what the old show held (`Show`); `clouds`: the environment's cloud devices'
     roles, what a file from before `/13` draws a point cloud for. A file
     already current is returned untouched, with no note — unless it still
     names the retired Hue cycle, look-back or dream, whose parts are made
-    as for an older file (`retired_words`). Any other schema is a
-    ValueError, in words."""
+    as for an older file (`retired_words`), or the bitmap's ids
+    (`bitmap_ids`). Any other schema is a ValueError, in words."""
     if specs is None:
         from hyperspace.fx import FxState
         specs = graphmigrate.specs_of(FxState())
     if is_current(doc):
         out, notes = retired_words(doc, specs)
+        out, more = bitmap_ids(out)
         if out == doc:
             return Migrated(doc)
-        return Migrated(out, notes, f"{doc.get('schema')}: the retired words made their parts")
+        return Migrated(out, notes + more,
+                        f"{doc.get('schema')}: rewritten in today's words")
     if not schema.is_old(doc.get("schema")):
         raise ValueError(f"schema {doc.get('schema')!r} is no loadable patch this ladder knows")
     notes: list[str] = []
@@ -223,6 +274,8 @@ def migrate(doc: dict, *, specs: graphmigrate.Specs | None = None, files: dict |
     layout = out.get(LAYOUT_KEY)
     if isinstance(layout, dict):
         out[LAYOUT_KEY] = graphmigrate.renamed_layout(layout)
+    out, more = bitmap_ids(out)
+    notes += more
     out["schema"] = schema.SAVE_SCHEMA
     return Migrated(out, notes, fwd.migrated or f"{doc.get('schema')} migrated to "
                     f"{schema.SAVE_SCHEMA}", fwd.from_show)

@@ -5,7 +5,7 @@
 
 The library is the folder ``[library] path`` names in ``~/Hyperspace/config.toml``,
 read as desktop startup reads it (``config.load()``, `app.main`). The set goes into its
-own folder there, ``<library>/loadable/<SET>/`` (`library.loadable_dir`), never loose
+own folder there, ``<library>/loadable/<SET>/``, never loose
 into ``loadable/``, and lists as ``<SET>/<name>``.
 
 It refuses, writing nothing, when no ``[library] path`` is set (no library),
@@ -59,7 +59,7 @@ def destination() -> Path:
     if root.resolve() == library.home().resolve():
         raise SystemExit(f"[library] path {root} is this Mac's home, never a library: "
                          f"nothing copied (point it at the shared folder in {where})")
-    return library.loadable_dir(root)
+    return root / library.LOADABLE
 
 
 def _write_all(fh, data: bytes) -> None:

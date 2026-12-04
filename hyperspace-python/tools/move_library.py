@@ -3,9 +3,8 @@
 
     uv run python tools/move_library.py DEST [--from HOME] [--dry-run]
 
-Copies the library — ``presets/`` every folder down (hidden
-folders skipped), ``projects/`` and every module-preset group folder
-(``fx/``, ``dream/``, ``band/`` …) — from HOME (default:
+Copies the library — ``loadable/`` and ``patches/`` every folder down
+(hidden folders skipped), ``installs/``, ``playlists/`` — from HOME (default:
 ``$HYPERSPACE_HOME``, else ``~/Hyperspace``) into DEST, which it creates if
 missing. Then add the two lines it prints to HOME's config.toml
 and start Hyperspace: the library is read and written in DEST from then on.
@@ -13,9 +12,10 @@ and start Hyperspace: the library is read and written in DEST from then on.
 It never overwrites: a file DEST already has is left alone — identical is
 ``have``, different is ``KEPT THEIRS`` (yours is kept, at the path it
 prints). The machine files (config.toml, bindings.json and its backups, hands.json,
-windows.json, last_show, logs, weights/, media/, media-cache/), the trash, the legacy
-bindings/ folder, backups, dot-files and ``.git`` stay behind — and so does a
-legacy ``hidden.json`` (the library has no hidden loadable patches).
+windows.json, last_install, logs, weights/, media/, media-cache/), the trash,
+backups, dot-files and ``.git`` stay behind. A home still in an older build's
+folders (``presets/``, ``projects/``) is refused: tools/migrate_library.py goes
+first.
 
 Then it clears HOME of the library (the shared folder is the one
 place patches live): every folder it copied from is moved, whole, into
@@ -35,7 +35,9 @@ HERE = Path(__file__).resolve().parent.parent
 # folders of the home that are not the library, or not to be copied
 SKIP_DIRS = {"weights", "trash", "bindings", "media", "media-cache"}
 # the folders copied every folder down, as the app lists them
-DEEP_DIRS = ("loadable", "presets", "patches")
+DEEP_DIRS = ("loadable", "patches")
+# an older build's folders: tools/migrate_library.py moves them first
+OLD_DIRS = ("presets", "projects")
 # where `clear` puts what was copied: HOME/old-local-library-<YYYYMMDD-HHMMSS>/
 ARCHIVE = "old-local-library-"
 # folders of copies, never the library: `clear`'s archive, migrate_library.py's backup of
@@ -64,7 +66,7 @@ def _walk(folder: Path) -> list[Path]:
 
 def files(root: Path) -> list[Path]:
     """The library documents under `root`, relative: every ``<folder>/*.json``
-    one level down, and ``presets/`` every folder down as the library lists
+    one level down, and ``loadable/`` and ``patches/`` every folder down as the library lists
     it (hidden folders skipped) — backups, dot-files and
     the machine's folders left out."""
     out: list[Path] = []
@@ -91,30 +93,21 @@ def move(dest: Path, home: Path, *, dry_run: bool = False,
         raise SystemExit(f"move_library: {home} is not a folder")
     if dest.resolve() == home.resolve():
         raise SystemExit("move_library: DEST is HOME — nothing to move")
-    # loadable patches still in the old `presets/`: copied as they are, they would sit in a
-    # folder a library with `loadable/` never reads (`library.loadable_dir`) — so the one
-    # migration goes first. Counted as `files` copies them (hidden folders,
-    # backups and dot-files are not patches); `projects/` shows need no such step, being
-    # read from either folder (`library.install_files`)
-    old = [rel for rel in files(home) if rel.parts[0] == "presets"]
+    # files still in an older build's folders: copied as they are, they would sit
+    # where the app never reads — so the one migration goes first. Counted as
+    # `files` copies them (hidden folders, backups and dot-files are not patches)
+    old = sorted({rel.parts[0] for rel in files(home) if rel.parts[0] in OLD_DIRS})
     if old:
-        raise SystemExit(f"move_library: {home} still has loadable patches in presets/ (the "
-                         "old layout): quit Hyperspace, run tools/migrate_library.py --library "
-                         f'"{home}" --apply, then run this again. Nothing was copied')
+        raise SystemExit(f"move_library: {home} still has files in {' and '.join(old)}/ (an "
+                         "older build's layout): quit Hyperspace, run "
+                         f'tools/migrate_library.py --library "{home}" --apply, then run this '
+                         "again. Nothing was copied")
     done: list[tuple[str, Path]] = []
     if not dry_run:
         dest.mkdir(parents=True, exist_ok=True)
     for rel in files(home):
         src, dst = home / rel, dest / rel
         data = src.read_bytes()
-        # an old show is one entry with the install of its stem, which the app opens
-        # instead (`library.install_files`): copied beside one, it would never show
-        # — kept back like any other conflict
-        shadow = _install_of(rel)
-        if shadow is not None and ((dest / shadow).exists() or (home / shadow).exists()):
-            done.append(("KEPT THEIRS", rel))
-            out(f"KEPT THEIRS {rel} — {shadow} is opened instead; yours stays at {src}")
-            continue
         if dst.exists():
             if dst.read_bytes() == data:
                 done.append(("have", rel))
@@ -130,16 +123,6 @@ def move(dest: Path, home: Path, *, dry_run: bool = False,
         done.append(("copied", rel))
         out(f"copied      {rel}")
     return done
-
-
-def _install_of(rel: Path) -> Path | None:
-    """The install file an old show at `rel` (``projects/<stem>.hyp.json``) is one entry
-    with: ``installs/<stem>.json``; None for anything else."""
-    lib = _library()
-    if len(rel.parts) == 2 and rel.parts[0] == lib.PROJECTS and rel.name.endswith(
-            lib.PROJECT_SUFFIX):
-        return Path(lib.INSTALLS) / (lib.install_stem(rel.name) + lib.INSTALL_SUFFIX)
-    return None
 
 
 def clear(home: Path, done: list[tuple[str, Path]], *, out=print) -> Path | None:

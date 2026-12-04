@@ -272,3 +272,80 @@ def test_an_old_show_hands_its_eye_to_the_old_loadables_it_lifts():
     in its meta controller and the camera node's GRAPH position."""
     got = shows_tool.show_of(_old_show())
     assert got.eye == _EYE and got.camera_at == _CAMERA_AT
+
+
+def test_an_install_in_old_ids_is_tidied_and_a_current_one_is_left():
+    """An install file still holding an old show's leftovers is written in
+    today's ids: the per-hands mirror and the hands' instance ids and the
+    nudge dropped, the stick spring renamed, the camera out of its layout,
+    the retired module groups out of `modules`. Then a fixed point."""
+    old = {"schema": "hyperspace.install/1", "name": "rig", "bank": [], "startup": None,
+           "tuning": {"tempo.bpm": 120.0, "tempo.nudge": 0.1, "ghost.mirror": True,
+                      "ghost.2.mirror": False, "ghost.2.alpha": 0.5, "desk.pad.hz": 4.0},
+           "modules": {"band": "Balanced", "hands": "soft", "dream": "x"},
+           "layout": {"render:camera": [1, 2], "device:apc40": [3, 4]}}
+    new = shows_tool.install_tidy(old)
+    assert new["tuning"] == {"tempo.bpm": 120.0, "ghost.mirror": True,
+                             "desk.pad.duration": pytest.approx(0.25)}
+    assert new["modules"] == {"band": "Balanced"}
+    assert new["layout"] == {"device:apc40": [3, 4]}
+    assert shows_tool.install_tidy(new) is None
+    assert old["tuning"]["ghost.2.mirror"] is False                # the input is untouched
+
+
+def test_the_bitmap_ids_become_the_medias_on_any_schema():
+    """The one bitmap file's ids: its alpha is the media's (the file's own
+    media alpha wins), every row and macro onto it moves, the file it named
+    is said, the rest of its values dropped; a current file too."""
+    doc = {"schema": loadable.SAVE_SCHEMA, "name": "B",
+           "values": {"view.bmp_alpha": 0.4, "view.bmp_file": "a.png", "view.bmp_amp": 0.2},
+           "routes": [{"source": "lfo:0", "target": "view.bmp_alpha", "op": "push"}],
+           "desk": [{"source": "cc:0:54", "target": "view.bmp_alpha", "op": "abs"}],
+           "macros": {"macro.1": {"subs": [{"base": "view.bmp_alpha", "from": 0, "to": 1}]}}}
+    out, notes = loadables.bitmap_ids(doc)
+    assert out["values"] == {"view.media_alpha": 0.4}
+    assert notes == ["bitmap file a.png is no longer read: put it on a media channel"]
+    assert {r["target"] for r in out["routes"] + out["desk"]} == {"view.media_alpha"}
+    assert out["macros"]["macro.1"]["subs"][0]["base"] == "view.media_alpha"
+    assert loadables.bitmap_ids(out) == (out, [])
+    both = {**doc, "values": {"view.bmp_alpha": 0.4, "view.media_alpha": 0.9}}
+    assert loadables.bitmap_ids(both)[0]["values"] == {"view.media_alpha": 0.9}
+    got = loadables.migrate(doc)
+    assert got.doc["desk"][0]["target"] == "view.media_alpha" and got.notes == notes
+
+
+def test_apply_moves_what_an_older_build_left_in_the_library_and_the_home(tmp_path,
+                                                                           monkeypatch):
+    """`--apply` writes an install in today's ids, deletes the retired module
+    groups' folders, moves this Mac's trash out of its old folder names and its
+    `last_show` into `last_install`; the run after finds nothing to do."""
+    tool = _tool()
+    lib, machine = tmp_path / "lib", tmp_path / "machine"
+    (lib / "installs").mkdir(parents=True)
+    (lib / "installs" / "rig.json").write_text(json.dumps({
+        "schema": "hyperspace.install/1", "name": "rig", "bank": [], "startup": None,
+        "tuning": {"tempo.bpm": 120.0, "ghost.2.mirror": True}, "modules": {}}))
+    (lib / "patches" / "dream").mkdir(parents=True)
+    (lib / "patches" / "dream" / "wake.json").write_text("{}")
+    (machine / "trash" / "presets" / "party").mkdir(parents=True)
+    (machine / "trash" / "presets" / "party" / "trip.20261101-010101.json").write_text("{}")
+    (machine / "trash" / "projects").mkdir(parents=True)
+    (machine / "trash" / "projects" / "rig.hyp.20261101-010101.json").write_text("{}")
+    (machine / "last_show").write_text("rig\n")
+    monkeypatch.setenv("HYPERSPACE_HOME", str(machine))
+    assert tool.main(["--library", str(lib)], picture=same_picture, running=_closed) == 0
+    assert (machine / "last_show").exists() and (lib / "patches" / "dream").exists()
+    assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
+                     running=_closed) == 0
+    assert json.loads((lib / "installs" / "rig.json").read_text())["tuning"] == {
+        "tempo.bpm": 120.0}
+    assert not (lib / "patches" / "dream").exists()
+    assert (machine / "trash" / "loadable" / "party" / "trip.20261101-010101.json").is_file()
+    assert not (machine / "trash" / "presets").exists()
+    assert not (machine / "trash" / "projects").exists()
+    assert not (machine / "last_show").exists()
+    assert (machine / "last_install").read_text() == "rig\n"
+    backups = sorted(p for p in machine.iterdir() if p.name.startswith(tool.BACKUP_PREFIX))
+    assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
+                     running=_closed) == 0
+    assert sorted(p for p in machine.iterdir() if p.name.startswith(tool.BACKUP_PREFIX)) == backups
