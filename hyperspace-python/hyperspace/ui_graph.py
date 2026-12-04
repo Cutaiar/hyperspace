@@ -3387,21 +3387,6 @@ def hot(st: dict, nid: str) -> bool:
     return True
 
 
-def _hot_button(label: str, live: bool) -> bool:
-    """A node's `small_button` while the node is `hot`; else its words alone,
-    faint, at the same place and in the same room, so hovering a node moves
-    nothing and what the button says (a group's name, open or folded) stays."""
-    if live:
-        return ui.small_button(label)
-    words = label.split("##")[0]
-    p, pad = imgui.get_cursor_screen_pos(), imgui.get_style().frame_padding.x
-    size = imgui.calc_text_size(words)
-    imgui.dummy(imgui.ImVec2(size.x + 2 * pad, size.y))
-    imgui.get_window_draw_list().add_text(
-        imgui.ImVec2(round(p.x + pad), round(p.y)), ui.u32(ui.DIM), words)
-    return False
-
-
 # ------------------------------------------------------------- title row
 #
 # Every node wears a title row of its own: the chevron that opens and
@@ -3496,6 +3481,70 @@ def _chevron(shut: bool, live: bool) -> bool:
     return hit
 
 
+# An expanded node's sections are accordions: a header row — a chevron and
+# the section's name and port count — over a band of its own, and the
+# section's port rows under it over another, both the node's full width, so
+# where a section starts and ends and what is in it are read off the bands.
+SECTION_HEAD = imgui.ImVec4(1.0, 1.0, 1.0, 0.09)     # a header's band, over the node's ground
+SECTION_BODY = imgui.ImVec4(0.0, 0.0, 0.0, 0.30)     # …and its rows' band
+
+
+def _section_head(group: str, words: str, folded: bool, live: bool) -> bool:
+    """A section's header row: Lucide's chevron (right while folded, down
+    while open) and its words, the whole row one button while the node is
+    `hot`; off it, drawn the same with nothing to press. True on a click."""
+    p, row = imgui.get_cursor_screen_pos(), port_row()
+    hit = hover = False
+    if live:
+        hit = imgui.invisible_button(f"section##{group}", imgui.ImVec2(NODE_W, row))
+        hover = imgui.is_item_hovered()
+    else:
+        imgui.dummy(imgui.ImVec2(NODE_W, row))
+    col = ui.TEXT if hover else ui.DIM
+    dl = imgui.get_window_draw_list()
+    box = min(CHEV, row)
+    if ui_kit.ready():
+        d = ui_kit.mod("draw")
+        d.icon_centred(dl, SHUT_ICON if folded else OPEN_ICON, p.x + box / 2, p.y + row / 2,
+                       box, (col.x, col.y, col.z, col.w), width=CHEV_PEN * d.ICON_BOX / box)
+    else:
+        g = SHUT_GLYPH if folded else OPEN_GLYPH
+        sz = imgui.calc_text_size(g)
+        dl.add_text(imgui.ImVec2(round(p.x + (box - sz.x) / 2), round(p.y + (row - sz.y) / 2)),
+                    ui.u32(col), g)
+    at = box + imgui.get_style().item_spacing.x
+    dl.add_text(imgui.ImVec2(round(p.x + at), round(p.y + (row - imgui.get_font_size()) / 2)),
+                ui.u32(col), ui.fit_text(words, NODE_W - at))
+    return hit
+
+
+def _section_bands(st: dict, nid: str, bands: list[tuple[float, bool | None]]) -> None:
+    """The bands behind an expanded node's sections, on its background
+    layer after `end_node` (where its width is known): `bands` is every row
+    from the first header down — its top, and True for a header, False for
+    a section's port row, None for a row in no section (no band). Each band
+    runs edge to edge inside the node's border and from its row's top to the
+    next row's; the last row's runs to the node's foot, rounded like it."""
+    k = ed.NodeId(_id(st, "n:" + nid))
+    p, sz = ed.get_node_position(k), ed.get_node_size(k)
+    if sz.x <= 0:
+        return
+    dl = ed.get_node_background_draw_list(k)
+    style = ed.get_style()
+    edge = style.node_border_width
+    half = imgui.get_style().item_spacing.y / 2
+    x0, x1, foot = p.x + edge, p.x + sz.x - edge, p.y + sz.y - edge
+    for i, (y, head) in enumerate(bands):
+        if head is None:
+            continue
+        last = i == len(bands) - 1
+        y1 = foot if last else bands[i + 1][0] - half
+        dl.add_rect_filled(imgui.ImVec2(x0, y - half), imgui.ImVec2(x1, y1),
+                           ui.u32(SECTION_HEAD if head else SECTION_BODY),
+                           max(style.node_rounding - edge, 0.0) if last else 0.0,
+                           int(imgui.ImDrawFlags_.round_corners_bottom) if last else 0)
+
+
 def head_tint(st: dict, n: graphview.VNode) -> imgui.ImVec4:
     """Node `n`'s title band: its area's hue, WARN while it holds a compile
     error, and quiet while it is grey, down or reaches nothing."""
@@ -3587,21 +3636,28 @@ def _node(st: dict, n: graphview.VNode, drawn: set[str]) -> None:
         ports = shown(st, n)
         group = ""
         heads = graphview.sections(n)
+        bands: list[tuple[float, bool]] = []    # each section row's top, and is it a header
         for port in (n.ports if heads else ports):
             if port.group != group:
                 group = port.group
                 if group in heads:
                     folded = (n.id, group) not in st["unfolded"]
                     count = sum(1 for p in n.ports if p.group == group)
-                    sign = SHUT_GLYPH if folded else OPEN_GLYPH
-                    if _hot_button(f"{sign} {group_title(group)} ({count})##{group}", live):
+                    bands.append((imgui.get_cursor_screen_pos().y, True))
+                    if _section_head(group, f"{group_title(group)} ({count})", folded, live):
                         st["unfolded"] ^= {(n.id, group)}
             if port not in ports:
                 continue
+            if group in heads:
+                bands.append((imgui.get_cursor_screen_pos().y, False))
+            elif bands:
+                bands.append((imgui.get_cursor_screen_pos().y, None))    # a row in no section
             _port(st, port, drawn)
     imgui.dummy(imgui.ImVec2(NODE_W, 0))
     imgui.pop_id()
     ed.end_node()
+    if not shut and bands:
+        _section_bands(st, n.id, bands)
     if st.get("rec") is not None:               # `_node_shown`
         st["rec"].head = deep
     _head_band(st, n.id, deep, head_tint(st, n))

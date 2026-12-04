@@ -2005,7 +2005,10 @@ retired (plan 28 N7, the owner's decision of 2026-10-20).
   row per port, an ``in`` stub at the left of its title and an ``out``
   stub at its right. Its **+** expands it: its ports in one view, a section per port
   group (`graphview.sections`), each folded to its header ("buttons
-  (17)") and its patched ports until its header is clicked; a port in no
+  (17)") and its patched ports until its header is clicked. A section is
+  an accordion: its header a chevron (right folded, down open) and its
+  words on a band of its own, its port rows on a darker band, both the
+  node's full width (`ui_graph._section_head`, `_section_bands`); a port in no
   group (an output, a picture port) is always drawn. An input's name
   sits beside its pins on the left, an output's ends at its pin on the
   right. A pin is lit (filled, in its
