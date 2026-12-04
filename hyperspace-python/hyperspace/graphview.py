@@ -1228,10 +1228,12 @@ def hover_of(name: str, slots=(), *, tip: str = "") -> str:
 
 
 def side_head(n: VNode) -> str:
-    """A frame node's side-panel header: its title, its id and, where it
-    differs, its params' prefix — "Hands 2 · hands.2 · params ghost.2.*"."""
+    """A frame node's side-panel header: its title, its id where that says
+    more than the title does, and, where it differs, its params' prefix —
+    "Hands 2 · hands.2 · params ghost.2.*", and plain "Shape" for `shape`."""
     name = n.id.partition(":")[2]
-    return f"{n.label} · {name}" + _params_said(name)
+    said = "" if name.lower() == n.label.lower() else f" · {name}"
+    return n.label + said + _params_said(name)
 
 
 def _tip(reg, name: str) -> str:
