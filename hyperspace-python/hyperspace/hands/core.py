@@ -20,7 +20,7 @@ when it returns. The output y ∈ [0, 1] goes two ways:
     presence note per hand, and a note per pinch switch. This module
     makes the messages and opens no port: each frame's go
     to `outbox`, and whoever carries them out drains it (`carry`) — the
-    host's `hands-daw` sink, a `midi-out` port the `[hands] out` setting
+    host's `hands-daw` sink, a `midi-out` port the hands entry's `out`
     becomes (a virtual "Hyperspace Hands" port unless it names another),
     which also brings the DAW up to date when its port comes back
     (`resync`). A caller with a port of its own hands it in as `out`.
@@ -49,7 +49,7 @@ more signals, on top of the analog axes: a Schmitt trigger so they don't
 chatter where the fingers hover, then a debounce so one noisy frame
 can't flip them. The switches work whether or not the ratios were chosen
 as dofs, and go out as the last eight hand lanes and as note on/off
-(`[hands] pinch_note`). Thumb-index is by far the most reliable; ring
+(the hands entry's `pinch_note`). Thumb-index is by far the most reliable; ring
 and pinky are weaker — occlusion when the palm turns away, and the two
 fingers don't move independently, so a thumb-ring pinch tends to bring
 the pinky with it.
@@ -65,7 +65,7 @@ APC40 knob can be learned onto, say, the smoothing. The calibrated
 ranges belong to the box, not to a setup: they live in
 ``<home>/hands.json`` (the HANDS page's calibrate button, or
 tools/hands_probe.py --calibrate). Meta controller choices — tracking mode, which
-features, the MIDI port — are the ``[hands]`` section of config.toml.
+features, the MIDI port — are a hands entry in config.toml's ``[[devices]]``.
 
 The same file holds the interaction box: bounds on the palm's
 x, y and z in the Leap's millimetres, one box for both hands, any
@@ -260,7 +260,7 @@ BIPOLAR = {"x", "z", "roll", "pitch", "yaw"}
 DEFAULT_DOFS = ["x", "y", "z", "roll", "pitch", "yaw"]
 DEADZONE_CENTRED = 0.04  # a level hand reads exactly neutral; a height axis starts at 0
 
-# [hands] in config.toml — the meta controller, not the performance. The one table:
+# a hands entry's keys in config.toml — the meta controller, not the performance. The one table:
 # config.DEFAULTS["hands"] is this dict, HandSettings.from_config and
 # HandsIO fill from it, so a key exists exactly here.
 DEFAULTS: dict = {
@@ -764,7 +764,7 @@ class HandSettings(Observed):
 
 
 def filled_config(cfg: dict | None) -> dict:
-    """A ``[hands]`` section with every default filled in, as a copy that
+    """A hands entry's keys with every default filled in, as a copy that
     shares nothing with the table. Idempotent: config.load fills the
     section from the same DEFAULTS, and `from_config` and `HandsIO` each
     accept a partial one (tests, the probe's overrides), so the fill runs
@@ -1143,7 +1143,7 @@ class LeapSource:
     """
 
     def __init__(self, mode: str = "desktop", clock=time.monotonic):
-        import leap  # optional: only here, only when [hands] is enabled
+        import leap  # optional: only here, only when a hands entry is on
 
         self.clock = clock
         self.status = "connecting"
@@ -1287,7 +1287,7 @@ def grab_name(side: str) -> str:
 
 def addresses(axes: list[AxisSettings]) -> list[str]:
     """Every hand lane's address name, in lane order: the axes as
-    `[hands] dofs` spells them (`AxisSettings.name`, "left.roll"), then
+    the hands entry's `dofs` spells them (`AxisSettings.name`, "left.roll"), then
     "left.present" / "right.present", then the pinch switches
     ("left.pinch.index" … "right.pinch.pinky"), then each hand's dance
     sources ("left.curl.thumb" … "left.flick", then the right's: `DANCE`),

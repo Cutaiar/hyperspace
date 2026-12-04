@@ -851,7 +851,7 @@ def loads(text: str | None, path: Path, *, error: str = "") -> dict:
     `path` (a relative path in it is relative to that file's folder); None
     is no file. An older form (`older_form`) is refused whole: the defaults
     stand and ``cfg["error"]`` says why."""
-    from .hands.core import DEFAULTS as HANDS  # the one [hands] table
+    from .hands.core import DEFAULTS as HANDS  # the hands entry's one table of defaults
 
     cfg = copy.deepcopy(DEFAULTS)                 # a file may append to a list
     cfg["hands"] = copy.deepcopy(HANDS)
