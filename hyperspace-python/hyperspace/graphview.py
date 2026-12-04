@@ -18,7 +18,7 @@ this one read the same rows, so an edit on either is on both next frame.
 - ``device`` — one per listed device, by role (``device:<role>``), grey
   while it is not connected (its cables dormant); a device with `layers`
   one per layer (*apc40* and *apc40 (SHIFT)*,
-  ``device:<role>/global``, `device_nodes`); a role this rig lists no
+  ``device:<role>/global``, `device_nodes`); a role this environment lists no
   device for, a grey placeholder of that id (its cables waiting);
   ``source`` — the
   keys, which are no device; ``analyzer`` — one port per band lane;
@@ -256,7 +256,7 @@ class VNode:
     column: int = 0
     # a layered device's node is one layer's (`layer`, of the
     # device of `role`), lit while that layer is up (`up`, `refresh`); a
-    # `placeholder` is a role this rig lists no device for (grey, its
+    # `placeholder` is a role this environment lists no device for (grey, its
     # cables waiting)
     layer: str = ""
     role: str = ""
@@ -722,7 +722,7 @@ def device_node(d) -> tuple[VNode, list]:
 # layer's rows. Each port is lit while its layer is up — the table's latch,
 # the one `MidiIO` reads (`Bindings.layer_of(role)`) — and each row's cable
 # leaves the node of the layer it belongs to. Presentation only: no row,
-# no home, no layer changes here. A row whose role this rig lists no
+# no home, no layer changes here. A row whose role this environment lists no
 # device for draws from a grey placeholder ``device:<role>``.
 
 PATCH_DESK_LAYER, GLOBAL_LAYER = "preset", "global"
@@ -1654,7 +1654,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             elif d is not None:
                 owner = nodes.get(f"device:{d.role}")
         if owner is None and base not in NO_DEVICE:
-            # roles not serials: a device this rig
+            # roles not serials: a device this environment
             # lists none for is a grey placeholder named by its role — the
             # row's qualifier, else the desk's first role, else the kind's
             # usual role — its cables dormant until a device of that role
@@ -1961,7 +1961,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                                       addr=seq_node.port(src).addr))
     # each wire of the section, as it stands, a render cable —
     # `ground`'s from the Ground node, a wire into a
-    # window this rig has not open dormant (it builds nothing)
+    # window this environment has not open dormant (it builds nothing)
     windows = {r.name for r in rnodes if isinstance(r, rgraph.Output)}
     # (`after X`, kept in an old loadable patch's frame: what reads X
     # reads the effect — drawn from it, the cable still X's wire)
@@ -4217,8 +4217,8 @@ class Edit:
         # placed by the page from where the menu opened)
         self.placed: tuple[str, ...] = ()
         self.slots = ()         # the meta controller's outputs (a window's name in the words)
-        # the open show, which holds the meta controller's own wires (its
-        # `rig`, `graph.BusCuts`): a bus cable cut or joined lands there
+        # the open show (`library.Install`); the bus cables cut are the loaded
+        # patch's (`loadable.LoadedPatch.bus`, a `graph.BusCuts`)
         self.show = None
         # the loaded `loadable.LoadedPatch`, whose `groups` and
         # `layout` the group verbs edit (None: no group verb lands)
@@ -4953,7 +4953,7 @@ class Edit:
         loadable patch saves — whether it saves as a patch is asked at the save) made
         one group, folded, named "group <n>" — one undo step. Returns (the
         entry, or None when nothing was grouped; the words for what was
-        left out: "output.all is the rig's window; left out", a node another group
+        left out: "output.all is the meta controller's window; left out", a node another group
         held moved here, said; "nothing to group"). A node is in one group
         at most: grouping a member of another moves it (an emptied group
         goes); a group holds nodes, never a group."""
@@ -7642,7 +7642,7 @@ def picture_now(spec, port: str, bus_cuts=None) -> str:
     """The combo's pick for `port` as section `spec` wires it: the source's
     name; `ground`, or no wire (All outputs', the capture), "nothing"; a
     window with no wire of its own, "as All outputs" while the meta controller's bus
-    cable into its picture stands (`rig`; None: every one),
+    cable into its picture stands (`bus_cuts`; None: every one),
     else "nothing"; one putting the hands through All outputs' picture
     (`is_through`), "as All outputs" (a through over nothing — the scene
     off — "nothing")."""
@@ -7668,7 +7668,7 @@ def picture_label(spec, name: str, slots=()) -> str:
 def is_through(spec, n: int, bus_cuts=None) -> bool:
     """Whether window `n` puts the hands through the effects: its picture
     a chain over a composite laying a hands layer (`graph.through_of`;
-    `rig`, the bus cables standing)."""
+    `bus_cuts`, the bus cables standing)."""
     return spec is not None and rgraph.through_of(spec.wiring(), n, bus_cuts) is not None
 
 
@@ -7748,7 +7748,7 @@ def through_refusal(spec, n: int, slots=(), bus_cuts=None) -> str | None:
     """Why window `n` cannot put the hands through the effects (the
     checkbox drawn disabled, its hover these words), or None: All outputs
     lays no hands layer over its picture (no hands to put through),
-    the window shows a picture of its own by a wire, (`rig`)
+    the window shows a picture of its own by a wire, (`bus_cuts`)
     its picture cable from All outputs is cut so it shows none, or the
     loadable patch wires its hands port itself — the toggle would drop that wire,
     and it never drops a wire it did not write (through off puts back

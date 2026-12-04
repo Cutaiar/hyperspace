@@ -1708,7 +1708,7 @@ def _off_air(h: Host, what: str, step: Callable[[Deck], object]) -> str:
 def _space(h: Host, reg) -> None:
     """Is the on-air view inside its fractal? Outside, a grab
     holds the shape as an object (the world's offset); inside — the
-    shape too big to keep whole in the rig's box, or the view gone into a cell
+    shape too big to keep whole in the hand rig's box, or the view gone into a cell
     (`fractal.wants_inside`) — it holds the space, whose placement and flight
     are the view's own. Crosses when that changes, redrawing nothing: the
     view takes the object's offset in (`fractal.go_inside`, `World.to_space`)

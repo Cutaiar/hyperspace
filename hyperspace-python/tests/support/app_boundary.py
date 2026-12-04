@@ -101,7 +101,7 @@ def _host(log: list[str], *, pad_on=True, pressed=(), held=(), super_=False, sti
         devices.HandsDevice("leap", io=Stub("hands", log, status="tracking", last="",
                                             source=SimpleNamespace(on=True))),
         # the bridge's sink half reads the table's sink rows:
-        # `table.sinks` then `bridge.send_values`, the path a live rig runs
+        # `table.sinks` then `bridge.send_values`, the path a live environment runs
         devices.BridgeDevice(
             "bridge", None,
             devices.Context(table=SimpleNamespace(

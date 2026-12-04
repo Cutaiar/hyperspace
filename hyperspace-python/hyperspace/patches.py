@@ -1148,7 +1148,7 @@ def touches(members: _Members, source: Any, target: Any) -> bool:
 
 def side(members: _Members, source: Any, target: Any) -> str:
     """Where a route or desk row sits against the region (`read`'s rule):
-    `RIG` — its source is no lane, the absolute address it is (a knob, a
+    `CONTROL` — its source is no lane, the absolute address it is (a knob, a
     hand axis, an audio band); `INTO` — a lane the region does not hold
     (a host LFO) onto it; `OUT` — a member's lane onto a param the region
     does not hold; else `INSIDE`. Ask `touches` first: a row that touches
@@ -1177,7 +1177,7 @@ def sub_side(members: _Members, mid: Any, pid: Any) -> str | None:
 
 def input_side(members: _Members, mid: Any, addr: Any) -> str | None:
     """Where modifier `mid`'s input reading `addr` sits: a member
-    modifier's input from its own lane `INSIDE`, from a control source `RIG`,
+    modifier's input from its own lane `INSIDE`, from a control source `CONTROL`,
     from a host lane `INTO`; a host modifier reading a member's lane
     `OUT`; None when it touches nothing of the region."""
     own_m = modmod.number(mid) in members.mods

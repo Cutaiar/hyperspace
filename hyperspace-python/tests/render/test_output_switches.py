@@ -1,4 +1,4 @@
-"""The output switches and the window cover as rig settings, headless against a fake backend."""
+"""The output switches and the window cover as environment settings, headless against a fake backend."""
 
 from types import SimpleNamespace
 
@@ -365,7 +365,7 @@ def test_the_flips_come_from_the_config_never_a_loadable(tmp_path):
     assert _slots(cfg)[0].switches.flip_y is False and any("flip_y" in n for n in cfg["notes"])
 
 
-def test_the_output_switches_are_rig_settings(rig):
+def test_the_output_switches_are_environment_settings(rig):
     from hyperspace import undo
     from hyperspace.overlay import register_switches
     from hyperspace.params import part_of

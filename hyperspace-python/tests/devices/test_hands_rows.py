@@ -299,7 +299,7 @@ def test_a_pinch_gate_opens_only_on_its_own_pinch(app, tmp_path):
     _frame(app)
     assert p.norm == pytest.approx(0.5) and not p.modulated
 
-    # a named gate opens on its pinch and on nothing else; a name the rig
+    # a named gate opens on its pinch and on nothing else; a name the environment
     # lacks holds the row shut
     app = fresh_app(tmp_path, "named")
     r = rig()
@@ -327,7 +327,7 @@ def test_a_pinch_gate_opens_only_on_its_own_pinch(app, tmp_path):
 
 
 def test_a_named_hand_address_resolves_only_through_the_published_map(app, tmp_path):
-    # one patch row, two rigs: the default six dofs (right roll is lane 9) and
+    # one patch row, two environments: the default six dofs (right roll is lane 9) and
     # a trimmed, reordered list (right roll is lane 5); through the same
     # router, so a republished layout re-resolves the cached address
     app.table.add(Binding("hand:right.roll", "view.inst_amp", "position"))
@@ -350,7 +350,7 @@ def test_a_named_hand_address_resolves_only_through_the_published_map(app, tmp_p
         assert not p.modulated and p.norm == pytest.approx(0.2)
     assert seen == [9, 5]                                           # two different lanes
 
-    # a rig without roll: the row does nothing, not the lane where the default
+    # an environment without roll: the row does nothing, not the lane where the default
     # layout's roll would sit
     app = fresh_app(tmp_path, "dormant")
     r = rig(dofs=["x", "y", "z"])

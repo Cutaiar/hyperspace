@@ -6,7 +6,7 @@ from hyperspace import graph as G
 
 
 def test_a_show_with_every_cable_standing_writes_no_meta():
-    """The rig as it ships writes nothing (a factory show's file is as it
+    """The environment as it ships writes nothing (a factory show's file is as it
     was); a hand-edited `rig` that is not wires is left out, never an error."""
     assert G.BusCuts().to_json() == {}
     bus_cuts = G.BusCuts().cutting(G.bus_wire(2, "image")).cutting(G.bus_wire(1, "guide"))

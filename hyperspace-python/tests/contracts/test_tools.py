@@ -220,8 +220,8 @@ def _touch(directory: Path, *names: str) -> None:
         pytest.param(["libLeapC.6.dylib"], None, "symlink", id="a symlink staged as its real name"),
     ],
 )
-def test_the_leapc_build_picks_the_library_the_rig_has(setup_py, tmp_path, monkeypatch, files,
-                                                       override, want):
+def test_the_leapc_build_picks_the_library_the_environment_has(setup_py, tmp_path, monkeypatch,
+                                                               files, override, want):
     _touch(tmp_path, *files)
     if want == "symlink":
         # Hand Tracking 6.2: libLeapC.dylib -> libLeapC.6.dylib, whose install name

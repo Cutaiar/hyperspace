@@ -263,7 +263,7 @@ def _learn_desk_and_hand(rig, monkeypatch):
     assert _learn_items(items) == ["Learn desk", "Learn hand ▸", "Learn hand/left",
                                    "Learn hand/right"]
     assert "Learn" not in items
-    # unmapped, a rig with hands: Learn desk, Learn hand, Route a lane here
+    # unmapped, an environment with hands: Learn desk, Learn hand, Route a lane here
     # (and Route from ▸ after the Learn items)
     rig.router.table.unbind("view.speed")
     _, items = menu(panel, monkeypatch, "view.speed", "view")
@@ -306,7 +306,7 @@ def _learn_desk_and_hand(rig, monkeypatch):
     _, items = menu(panel, monkeypatch, "view.speed", "view")
     assert [i for i in items if "/" not in i] == ["Learn desk", "Route from ▸",
                                                   "Route a lane here…"]
-    # a rig whose axes are one hand's: that side only
+    # an environment whose axes are one hand's: that side only
     panel.hands = SimpleNamespace(axes=[SimpleNamespace(side="right")])
     assert panel._hand_sides() == ["right"]
 

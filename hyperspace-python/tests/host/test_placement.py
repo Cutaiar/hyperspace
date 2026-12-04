@@ -623,7 +623,7 @@ def test_the_exits_save_each_windowed_rect_by_its_display(monkeypatch, tmp_path)
     assert app.library_home is library.home
 
     # one rect per output, in the config's order; an output not opened this run (or minimised)
-    # keeps its old entry, and an old one-entry file still loads for a two-output rig
+    # keeps its old entry, and an old one-entry file still loads for a two-output environment
     home = tmp_path / "per_output"
     home.mkdir()
     g = _OutGlfw()
