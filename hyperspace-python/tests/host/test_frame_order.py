@@ -258,6 +258,8 @@ def test_an_off_air_deck_reads_this_frames_meta_values_and_its_own_lfos(tmp_path
 
     solo = boot(tmp_path / "solo")
     a, b = _pair(tmp_path / "lfo")
+    for bank in (solo.lfos, a.lfos, b.lfos):     # a patch's LFO, added as a node is
+        bank.set([1])
     for r in (solo, a):
         r.table.add(Binding("lfo:0", "view.bright", "push", 0.5))
         r.reg["lfo.1.depth"].set(1.0)

@@ -39,7 +39,6 @@ from hyperspace.library import LOADABLE, RETIRED_MODULES
 from hyperspace.players import Duty
 from hyperspace.playlist import Entry, Playing, Playlist
 from hyperspace.ui import PAGE_KEYS
-from panel._4 import bank, lfo_frame, lfo_rig
 
 # ---- every section, at three layouts ----
 
@@ -750,29 +749,6 @@ def test_the_playlist_popup_stays_on_screen_and_a_click_hits_its_row(tmp_path, m
         d.run(d.click("playlist.out.35", frames=2), d.wait(1))     # scrolled to, then clicked
         assert [e.loadable for e in p.playlist.entries][35] == "look 36"
         assert len(p.playlist.entries) == 39
-
-
-# ---- the LFO page ----
-
-
-def test_sixteen_lfos_scroll_so_every_strip_is_reachable(tmp_path, monkeypatch):
-    from hyperspace import ui_lfo
-    from hyperspace.ui import Panel
-
-    with lfo_rig(tmp_path) as rig:
-        bank(rig.lfos, list(range(1, 17)))
-        ui_lfo.select(rig.panel, 9)
-        over = {}
-        draw = Panel._page_lfo
-
-        def measured(self, dt):
-            draw(self, dt)
-            over["lfo"] = imgui.get_scroll_max_y()
-        monkeypatch.setattr(Panel, "_page_lfo", measured)
-        for _ in range(3):
-            lfo_frame(rig.panel)
-        assert over["lfo"] > 0                       # the page child scrolls
-        assert ui_lfo.selected(rig.panel, rig.lfos) == 9
 
 
 # ---- the narrow band ----

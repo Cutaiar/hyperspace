@@ -32,6 +32,7 @@ from hyperspace import (
     ui_patterns,
     ui_routing,
     ui_seq,
+    ui_tempo,
 )
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
@@ -198,22 +199,27 @@ def _seq_page(tmp_path, monkeypatch, extras):
             monkeypatch.undo()
 
 
-def _lfo_page(tmp_path, monkeypatch, ids):
-    """4, 7, 16 and a bank with gaps."""
+def _tempo_row(tmp_path, monkeypatch, ids):
+    """The head's clock controls beside an LFO's view (its scope and where line), with 4, 16
+    or a gapped bank: no id built twice."""
     with lfo_rig(tmp_path) as rig:
         bank(rig.lfos, ids)
         rig.lfos.step(1 / 60, 0.5, rig.clock)
         for _ in range(2):
             lfo_frame(rig.panel)
         seen = record_ids(monkeypatch, *LFO_WIDGETS)
-        _draw_page(ui_lfo.page, rig.panel)
+
+        def body(panel, dt):
+            ui_tempo.row(panel)
+            ui_lfo.view(panel, rig.lfos.voice(ids[-1]), rig.clock)
+        _draw_page(body, rig.panel)
         assert seen
         no_repeats(seen)
 
 
-def _lfo_nudge_popups(tmp_path, monkeypatch):
+def _nudge_popups(tmp_path, monkeypatch):
     """A right-click on either nudge chip draws its own menu: no popup id is built twice on the
-    page, whichever param it stands for."""
+    head's clock, whichever param it stands for."""
     with lfo_rig(tmp_path) as rig:
         popups: list[str] = []
         real = imgui.begin_popup_context_item
@@ -222,7 +228,7 @@ def _lfo_nudge_popups(tmp_path, monkeypatch):
             popups.append(popup_id)
             return real(popup_id, *a, **k)
         monkeypatch.setattr(imgui, "begin_popup_context_item", rec)
-        _draw_page(ui_lfo.page, rig.panel)
+        _draw_page(lambda panel, dt: ui_tempo.row(panel), rig.panel)
         assert popups
         assert len(popups) == len(set(popups)), sorted(p for p in popups if popups.count(p) > 1)
         assert len([p for p in popups if p.startswith("##ctx.tempo.nudge.")]) == 2, popups
@@ -232,10 +238,10 @@ ID_CASES = [
     pytest.param(_every_pane_body, (), id="every pane view"),
     pytest.param(_routing_page, (), id="ROUTING"),
     *(pytest.param(_seq_page, (n,), id=f"SEQ with {5 + n} envelopes") for n in (0, 3, 11)),
-    *(pytest.param(_lfo_page, (ids,), id=f"LFO page with {name}")
-      for name, ids in (("4", [1, 2, 3, 4]), ("7", [1, 2, 3, 4, 5, 6, 7]),
-                        ("16", list(range(1, 17))), ("a gapped bank", [1, 3, 9]))),
-    pytest.param(_lfo_nudge_popups, (), id="LFO nudge popups"),
+    *(pytest.param(_tempo_row, (ids,), id=f"the clock and an LFO's view with {name}")
+      for name, ids in (("4", [1, 2, 3, 4]), ("16", list(range(1, 17))),
+                        ("a gapped bank", [1, 3, 9]))),
+    pytest.param(_nudge_popups, (), id="the nudge popups"),
 ]
 
 

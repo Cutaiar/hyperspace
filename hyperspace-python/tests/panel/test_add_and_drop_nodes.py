@@ -7,7 +7,7 @@ from types import SimpleNamespace as NS
 from support.graph_edit import free_rig
 from support.ui_shell import frame
 
-from hyperspace import envelope, graphview, ui_graph, ui_lfo, ui_seq, undo
+from hyperspace import envelope, graphview, ui_graph, ui_seq, undo
 from hyperspace import ui_effect_picker as fxpick
 from hyperspace.routing import Bindings, Router
 
@@ -75,23 +75,11 @@ def test_the_picker_offers_every_effect_file_and_each_cloud_device():
     assert graphview.cloud_devices(graphview.Edit(graph=NS(renderer=None))) == []
 
 
-def test_an_lfo_or_envelope_added_or_removed_is_one_undo_step_through_its_bank(bank_rig):  # noqa: F811
-    """The chips' actions (add_lfo, remove_lfo, add_env, remove_env) are one undo
-    step each, and × asks nothing."""
+def test_an_envelope_added_or_removed_is_one_undo_step_through_its_bank(bank_rig):  # noqa: F811
+    """The SEQ page's chips (add_env, remove_env) are one undo step each, and
+    × asks nothing."""
     rig = bank_rig
     try:
-        u, settle = bank_undo(rig, lfo=rig.lfos)
-        n = ui_lfo.add_lfo(rig.panel, rig.lfos)
-        settle()
-        assert n == 5 and rig.lfos.ids() == [1, 2, 3, 4, 5]
-        ui_lfo.remove_lfo(rig.panel, rig.lfos, 2)
-        settle()
-        assert rig.lfos.ids() == [1, 3, 4, 5] and "lfo.2.rate" not in rig.reg
-        assert u.undo() and rig.lfos.ids() == [1, 2, 3, 4, 5]
-        assert u.undo() and rig.lfos.ids() == [1, 2, 3, 4] and "lfo.5.rate" not in rig.reg
-        assert u.redo() and rig.lfos.ids() == [1, 2, 3, 4, 5]
-        frame(rig.panel, "lfo")
-
         u, settle = bank_undo(rig, env=rig.envs)
         n = ui_seq.add_env(rig.panel, rig.envs)
         settle()
@@ -117,7 +105,9 @@ def test_a_full_bank_refuses_another_lfo_or_envelope(bank_rig):  # noqa: F811
     router.use_bank(rig.envs, rig.clock)
     panel.router = router
     e = graphview.Edit(router.table, reg, router, graphview.build(router.table, reg, router))
-    adds = {"lfo": (rig.lfos, lambda: ui_lfo.add_lfo(panel, rig.lfos), "lfo.5"),
+    # each bank's own door beside the canvas's: an envelope has the SEQ page's
+    # chip, an LFO the canvas alone
+    adds = {"lfo": (rig.lfos, lambda: None, "lfo.5"),
             "env": (rig.envs, lambda: ui_seq.add_env(panel, rig.envs), "env.6")}
     for scheme, (bank, add, nid) in adds.items():
         # with room: allowed
@@ -133,8 +123,7 @@ def test_a_full_bank_refuses_another_lfo_or_envelope(bank_rig):  # noqa: F811
         assert ui_graph.add_refusal(panel, scheme)
         assert isinstance(e.add_voice(scheme), graphview.Refusal)
         assert bank.ids() == held
-    frame(panel, "lfo")                              # the disabled chip draws
-    frame(panel, "seq")
+    frame(panel, "seq")                              # the disabled chip draws
 
 
 def test_lane_envelopes_are_never_removed(bank_rig):  # noqa: F811

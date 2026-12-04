@@ -35,7 +35,7 @@ What the bank owns, and what a kind supplies:
                LFO rule, lfo.py; the envelopes' fire with no `at`)
 
 A kind subclasses `Bank` and sets the class attributes — `SCHEME`,
-`LABEL`, `KEY`, `DEFAULT`, `REST`, `KNOBS`, `SHARED` — and `make`; the
+`LABEL`, `KEY`, `DEFAULT`, `FRESH`, `REST`, `KNOBS`, `SHARED` — and `make`; the
 router learns its scheme from `routing.BANKS` and steps an instance
 handed to `Router.use_bank`.
 
@@ -63,6 +63,7 @@ class Bank:
     LABEL = ""                     # a voice's name: "LFO" → "LFO 3"
     KEY = ""                       # the loadable patch's membership key: ``"lfos": [1, 2, 3, 4]``
     DEFAULT: tuple[int, ...] = ()  # the membership a file without `KEY` gets
+    FRESH: tuple[int, ...] | None = None  # a new patch's membership; None: `DEFAULT`
     REST = 0.0                     # where a lane rests (`Router.rests`)
     KNOBS: tuple[str, ...] = ()    # ``<scheme>.<n>.<knob>`` params that feed the voice's node
     SHARED: ClassVar[dict[str, str]] = {}  # bank-wide param id → the port it feeds on every voice
@@ -182,6 +183,13 @@ class Bank:
     def doc(self) -> list[int]:
         """The membership as a loadable patch holds it."""
         return self.ids()
+
+    @classmethod
+    def fresh(cls) -> list[int]:
+        """The membership a new patch starts with (`FRESH`, else `DEFAULT`).
+        `DEFAULT` stays what a file without `KEY` means, so a file saved
+        before a kind's fresh membership changed keeps its voices."""
+        return list(cls.DEFAULT if cls.FRESH is None else cls.FRESH)
 
     def set(self, ids: Iterable[int]) -> list[str]:
         """The membership becomes `ids` (a loadable patch load, an undo): voices not

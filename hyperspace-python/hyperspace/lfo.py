@@ -62,8 +62,14 @@ the moment it is chosen.
 Addresses: the router's source addresses are 0-based (``lfo:0`` is
 "LFO 1") while the param ids are 1-based (``lfo.1.depth``).
 
-**N of them**: the bank is a `modbank.Bank` — four by
-default (`N`), up to 16, each added or removed by its stable id. Ids
+**The trigger is the clock's control.** The panel draws ``lfo.trigger``
+beside tap and nudge (`ui_tempo`) and GRAPH on the tempo node
+(``group:tempo``). Each deck registers its own, whose press also restarts
+that deck's synced LFOs; a patch with no LFOs still has it.
+
+**N of them**: the bank is a `modbank.Bank` — none in a new patch
+(`FRESH`), four in a file without ``"lfos"`` (`N`, `DEFAULT`), up to 16,
+each added or removed by its stable id. Ids
 never compact: with LFO 2 removed, LFO 3 is still ``lfo:2`` and
 ``lfo.3.*``, so every route and loadable patch keeps its meaning, and
 LFO 2's lane reads NaN (dormant). The membership is the loadable patch's
@@ -201,7 +207,8 @@ class LFOs(Bank):
     """The bank (modbank.Bank): stepped once a frame, published as the ``lfo`` source."""
 
     SCHEME, LABEL, KEY = GROUP, "LFO", "lfos"
-    DEFAULT = tuple(range(1, N + 1))
+    DEFAULT = tuple(range(1, N + 1))   # a file without "lfos": LFO 1–4
+    FRESH = ()                         # a new patch: none, each added as a node
     REST = REST
     KNOBS = KNOBS
     SHARED: ClassVar[dict[str, str]] = {f"{GROUP}.trigger": "trigger"}
@@ -272,11 +279,12 @@ def register(reg, lfos: LFOs, clock) -> None:
     knobs the same way and one removed drops them."""
     if f"{GROUP}.trigger" in reg:
         return
-    reg.trigger(f"{GROUP}.trigger", "LFO trigger", lambda: lfos.trigger(clock), group=GROUP,
+    # DEBT: lfo-trigger-id
+    reg.trigger(f"{GROUP}.trigger", "Trigger", lambda: lfos.trigger(clock), group=GROUP,
                 lit=clock.on_beat,
-                tip="The downbeat is now: every synced LFO restarts together, on this "
-                    "press (⇧B, the APC's METRONOME — its LED blinks on the beat). "
-                    "Free-running Hz LFOs are untouched.")
+                tip="The downbeat is now: every synced LFO and the sequencer's grid "
+                    "restart together, on this press (⇧B, the APC's METRONOME — its LED "
+                    "blinks on the beat). Free-running Hz LFOs are untouched.")
     lfos.bind(reg, lambda reg, n, lf: declare(reg, lfos, clock, n, lf))
 
 

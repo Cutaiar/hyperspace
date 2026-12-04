@@ -2361,7 +2361,7 @@ def main(argv: list[str] | None = None) -> None:
         panel = Panel(control, audio, s, renderer, library.install, registry=reg, library=library)
         panels.append(panel)
         panel.graph_start_zoom = placement.window_zoom(glfw, ctrl_win)
-        panel.clock, panel.lfos = clock, lfos     # the LFO page's scopes and beat light
+        panel.clock, panel.lfos = clock, lfos     # the head's tempo controls, the deck's LFOs
         panel.envs, panel.seq = envs, seq         # what a SEQ page draws
         panel.output = output
         panel.outputs = slots                  # the OUTPUT page: a block per output

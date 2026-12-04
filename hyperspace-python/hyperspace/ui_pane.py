@@ -25,9 +25,9 @@ node B to node A selects A again and centres it (`ui.go_view`).
 stranded). Over the body, a row of chips (`_bar`) wrapping at the pane's
 edge: **selection** and the five sections no canvas node leads to (`TABS`:
 patches, audio, routing, players, system), then a **sections**
-chip whose menu holds the other eleven (`MENU`, each also a node's
+chip whose menu holds the rest (`MENU`, most also a node's
 **open on …**). The lit chip is the view; the menu's chip names the view
-while it is one of the eleven. A section opened from the selected node's
+while it is one of those. A section opened from the selected node's
 **open on …** has a **← <node>** chip back to it (`draw`'s `home`).
 
 **A click on the canvas shows the selection** (`ui_graph.page`): a node,
@@ -56,7 +56,7 @@ view's chip, and each menu row, is ``##pane.<key>``; the menu's chip is
 **Narrow.** The pages were laid out for the panel's width; at the pane's
 (`ui_graph.SIDE_MIN`, 240 px, at the narrowest) a chip or a tick that
 would pass the right edge starts a new row (`ui.beside`), and the MEDIA
-grid, the SEQ grid, the LFO and envelope strips and the OUTPUT blocks
+grid, the SEQ grid, the envelope strips and the OUTPUT blocks
 lay themselves out for the room they are given, as do
 VIEW's rows, ROUTING's head, HANDS and SYSTEM. In the narrow
 band under the canvas a section's view grows the band
@@ -119,7 +119,6 @@ SECTIONS: tuple[tuple[str, str, tuple[str, ...], Callable | None], ...] = (
     ("fx", "fx", ("fx",), _fx),
     ("faces", "faces", ("pattern",), _paged("faces")),
     ("media", "media", ("media", "backdrop"), _paged("media")),
-    ("lfo", "lfo", ("lfo", "tempo"), _paged("lfo")),
     ("seq", "seq", ("seq", "env"), _paged("seq")),
     ("hands", "hands", ("hands",), _wrapped("hands")),
     ("routing", "routing", (), _paged("routing")),
@@ -184,9 +183,10 @@ def write_key(machine, key: str, value, who: str = "panel") -> None:
 
 # ---------------------------------------------------------------- the view
 
-# a retired page's slot (its index stays, `ui.PAGE_KEYS`) → the section it
-# retired into (the LOOKBACK page into fx)
-RETIRED_SLOTS = {"lookback": "fx"}
+# a retired page's slot (its index stays, `ui.PAGE_KEYS`) → the view it
+# retired into: the LOOKBACK page into fx; the LFO page into the selection,
+# since an LFO is edited on its node and the tempo is on GRAPH's head
+RETIRED_SLOTS = {"lookback": "fx", "lfo": SELECTION}
 
 
 def section_of(page: str | None) -> str:

@@ -220,6 +220,36 @@ def test_a_load_never_touches_a_shared_meta_param(rig, tmp_path):
     assert not table.routes_to("output.dim")
 
 
+def test_tempo_is_one_clock_no_patch_load_or_deck_switch_moves(tmp_path):
+    """The tempo, the downbeat and the nudge are the meta controller's: both decks step
+    on one clock, and a patch saying another tempo, a new patch, the default patch and the
+    panel moving to the other deck leave it where the performer put it."""
+    from support.meta_controller import _pointed
+
+    m = _pointed(boot(tmp_path / "home"))
+    one, two, meta = m.one, m.two, m.meta
+    clock = one.clock
+    assert two.clock is clock and one.router.sources.clock is clock is two.router.sources.clock
+    assert one.reg["tempo.bpm"] is two.reg["tempo.bpm"]           # one param, shared
+    one.reg["tempo.bpm"].set(128.0)
+    one.reg["tempo.nudge"].set(0.1)
+    one.reg["lfo.trigger"].fire()
+    held = (clock.bpm, clock.t0, clock.nudge, clock.epoch)
+    assert held[0] == pytest.approx(128.0)
+    put(m.r.home, "SLOW", values={"tempo.bpm": 90.0, "view.shape": 2}, lfos=[1, 2])
+    m.r.lib.poll()
+    for deck in (one, two):
+        deck.loaded_patch.load("SLOW")
+        assert deck.lfos.ids() == [1, 2]
+        assert (clock.bpm, clock.t0, clock.nudge, clock.epoch) == held
+        deck.loaded_patch.new()
+        deck.loaded_patch.default()
+        assert (clock.bpm, clock.t0, clock.nudge, clock.epoch) == held
+    meta.point_panel(two)
+    meta.point_panel(one)
+    assert (clock.bpm, clock.t0, clock.nudge, clock.epoch) == held
+
+
 def _ids(reg) -> list[str]:
     return list(reg._p)
 
