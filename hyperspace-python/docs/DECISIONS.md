@@ -201,6 +201,8 @@ replaces a row, rewrite that row instead of adding a new one.
 | Per-band **AUTO / MANUAL** normalisation (`band.{i}.norm`, default AUTO). AUTO is the reference chain, bit for bit, known trim quirk included. MANUAL applies trim once as a plain gain. | `bands.NORMS` | owner |
 | `master.dyn` keeps its 0.06×–4× range. Up to 1× it blends toward the normaliser; past 1× only the expansion grows. | `tapers.T_DYN` | owner |
 | The eleven files under `library/band/` are the one scene store. | `control.SCENES`, `Analyzer.apply_scene` | owner |
+| **An audio interface is a device of the environment** (`kind = "audio-in"`): one per interface, opening every input channel it has on one stream (PortAudio has no channel subset) into a bus the engine lists under its role; its channels are `<role>:1` … `<role>:<C>`. It feeds the Router nothing — analyzers listen to it — and, unplugged, it waits and opens again itself. The engine's own sources are named `mic`, `file` and `mix`, which no role may take. | `devices.AudioInDevice`, `audio.Bus`, `AudioEngine.attach_bus` | rec — pending the owner (the plan's open decision 4) |
+| **The analyzer hears one channel of its input device** (`audio.channel`, not saved, input 1 by default as before): the mic opens all the device's channels and the choice is immediate; a file is heard as its channels' mean, what its one output stream plays. | `AudioEngine.channel`, `params.build_meta` | plan 99 WP B; rec — pending the owner |
 
 ## Shapes
 

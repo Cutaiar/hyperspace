@@ -45,9 +45,9 @@ def test_the_mix_lands_in_the_ring_as_the_mean_mono_with_the_gains_and_no_stream
     m.poll(DT, 0.0)
     s = opened(m, f)
     s.pull()                                  # a new voice's first block fades in
-    a._ring.drain()
+    a._bus.drain()[:, 0]
     out = s.pull()
-    got = a._ring.drain()
+    got = a._bus.drain()[:, 0]
     assert len(got) == M.BLOCK
     np.testing.assert_allclose(got, out.mean(axis=1), atol=1e-6)    # what is heard, mono
     at = round(m.channels["a"].transport.playhead * AUDIO_RATE) + M.BLOCK     # the head's
@@ -59,7 +59,7 @@ def test_the_mix_lands_in_the_ring_as_the_mean_mono_with_the_gains_and_no_stream
     b = AudioEngine()
     b.start_mix(mx)
     mx._push(np.array([[0.3, 0.6, 0.9]] * 4, np.float32), 4)
-    np.testing.assert_allclose(b._ring.drain(), 0.6, atol=1e-6)
+    np.testing.assert_allclose(b._bus.drain()[:, 0], 0.6, atol=1e-6)
     assert mx.tap_errors == 0
 
 
@@ -69,7 +69,7 @@ def test_the_mix_is_taken_after_the_clip():
     a.start_mix(m.mixer)
     m.poll(DT, 0.0)
     out = opened(m, f).pull()
-    got = a._ring.drain()
+    got = a._bus.drain()[:, 0]
     assert np.abs(got).max() <= M.CEILING + 1e-6
     np.testing.assert_allclose(got, out.mean(axis=1), atol=1e-6)
 
@@ -102,7 +102,7 @@ def test_a_silent_or_stalled_mix_reads_silence():
     m.channels["a"].play_audio = False
     m.poll(DT, 0.2)
     s.pull()
-    got = a._ring.drain()
+    got = a._bus.drain()[:, 0]
     assert len(got) == M.BLOCK and not got.any(), "no voice pushes zeros: the bands decay"
 
     m, f = heard(1, amp=0.5)
@@ -130,15 +130,15 @@ def test_switching_away_from_the_mix_releases_only_this_engines_tap():
     a = AudioEngine()
     a.chain.gain = 1.6
     a.start_mix(m.mixer)
-    assert m.mixer.tap is a._ring
+    assert m.mixer.tap is a._bus
     a.start_mic(0)                            # mix → mic
     assert m.mixer.tap is None and a.mode == "mic" and a.chain.gain == 1.6
     m.poll(DT, 0.0)
     opened(m, f).pull()
-    assert a._ring.avail == 0, "the mix no longer reaches the analyzer"
+    assert a._bus.avail == 0, "the mix no longer reaches the analyzer"
     mic = FakeStream.opened[-1]
     a.start_mix(m.mixer)                      # mic → mix: the mic's stream closes
-    assert mic.closed and m.mixer.tap is a._ring and a.chain.gain == 1.6
+    assert mic.closed and m.mixer.tap is a._bus and a.chain.gain == 1.6
     a.stop()
     assert m.mixer.tap is None and not a.on
 
@@ -149,7 +149,7 @@ def test_switching_away_from_the_mix_releases_only_this_engines_tap():
     assert mix.value is False and not mix.persist
     streams = len(FakeStream.opened)
     mix.set(True)
-    assert a.mode == "mix" and m.mixer.tap is a._ring
+    assert a.mode == "mix" and m.mixer.tap is a._bus
     assert len(FakeStream.opened) == streams, "the toggle grabs no input device"
     assert mix.value is True and mic.value is False
     mic.set(True)
@@ -249,6 +249,6 @@ def test_a_mixer_without_a_tap_attribute_learns_to_listen_after_a_hot_reload():
     mx._callback(out, M.BLOCK, None, None)     # no tap: the plain callback, untouched
     assert not out.any()
     a = AudioEngine()
-    assert a.start_mix(mx) and mx.tap is a._ring
+    assert a.start_mix(mx) and mx.tap is a._bus
     mx._callback(out, M.BLOCK, None, None)
-    assert a._ring.avail == M.BLOCK
+    assert a._bus.avail == M.BLOCK

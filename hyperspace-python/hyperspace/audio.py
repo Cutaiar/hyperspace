@@ -42,6 +42,8 @@ MIX_IDLE_FRAMES = 6    # frames with no push from the mixer before the mix reads
 _SILENCE = np.zeros(FFT_SIZE)    # the analyser's window of nothing (mix mode, no push)
 
 LOOPBACK_NAMES = ("blackhole", "loopback", "soundflower")
+# the sources the engine runs itself; a source device's role may not be one
+INTERNAL_SOURCES = ("mic", "file", "mix")
 
 
 def is_loopback(name: str) -> bool:
@@ -50,12 +52,27 @@ def is_loopback(name: str) -> bool:
 
 
 def input_devices() -> list[dict]:
-    """Input-capable devices: [{index, name, loopback}], in device order."""
+    """Input-capable devices: [{index, name, loopback, channels}], in device
+    order. `channels` is the device's `max_input_channels`: an interface
+    opens all of them on one stream (PortAudio has no channel subset)."""
     out = []
     for i, d in enumerate(sd.query_devices()):
         if d["max_input_channels"] > 0:
-            out.append({"index": i, "name": d["name"], "loopback": is_loopback(d["name"])})
+            out.append({"index": i, "name": d["name"], "loopback": is_loopback(d["name"]),
+                        "channels": int(d["max_input_channels"])})
     return out
+
+
+def find_input(name: str) -> dict | None:
+    """The first input device whose name holds `name` (case folded), as
+    `input_devices` lists it; None when no such device is plugged in."""
+    key = name.lower()
+    return next((d for d in input_devices() if key in d["name"].lower()), None)
+
+
+def channel_names(source: str, channels: int) -> list[str]:
+    """A source's channels as a tap names them: ``<source>:1`` … ``<source>:<C>``."""
+    return [f"{source}:{k + 1}" for k in range(channels)]
 
 
 def preselect(devices: list[dict]) -> int:
@@ -66,12 +83,17 @@ def preselect(devices: list[dict]) -> int:
     return next((k for k, d in enumerate(devices) if d["loopback"]), 0)
 
 
-class _Ring:
-    """Single-producer single-consumer sample ring for callback → frame loop."""
+class Bus:
+    """One source's samples, callback → frame loop: a single-producer
+    single-consumer ring of `channels` columns at `rate`. A capture
+    callback pushes its block whole (`frames × channels`); the frame loop
+    drains everything pushed since its last drain, once a frame."""
 
-    def __init__(self, capacity: int):
-        self.buf = np.zeros(capacity)
-        self.cap = capacity
+    def __init__(self, channels: int = 1, rate: float = 48_000.0, seconds: float = 2.0):
+        self.channels = max(1, int(channels))
+        self.rate = float(rate)
+        self.cap = max(1, int(self.rate * seconds))
+        self.buf = np.zeros((self.cap, self.channels))
         self.w = 0
         self.avail = 0
         self.lock = threading.Lock()
@@ -79,8 +101,14 @@ class _Ring:
     def push(self, x: np.ndarray) -> None:
         """Copy `x` into the ring's own buffer, under the lock: no reference
         to `x` is kept, so a caller may reuse it at once (the mixer's
-        `_mono`)."""
+        `_mono`). A 1-D `x` is one channel's samples, or every channel's
+        alike."""
+        x = np.asarray(x)
+        if x.ndim == 1:
+            x = x[:, None]
         n = len(x)
+        if n > self.cap:
+            x, n = x[-self.cap:], self.cap
         with self.lock:
             i = self.w % self.cap
             first = min(n, self.cap - i)
@@ -91,11 +119,13 @@ class _Ring:
             self.avail = min(self.avail + n, self.cap)
 
     def drain(self) -> np.ndarray:
+        """Everything pushed since the last drain, oldest first, `n × channels`
+        (at most the ring's capacity: an older overrun is lost)."""
         with self.lock:
             n = self.avail
             self.avail = 0
             if n == 0:
-                return np.empty(0)
+                return np.empty((0, self.channels))
             i = (self.w - n) % self.cap
             first = min(n, self.cap - i)
             out = np.concatenate([self.buf[i : i + first], self.buf[: n - first]])
@@ -103,8 +133,20 @@ class _Ring:
 
 
 class AudioEngine:
-    """One live source at a time (mic, file or the media mix), driving one
-    Analyser+Analyzer."""
+    """The environment's audio: its source buses, and the analyzer that
+    listens to one of them.
+
+    `buses` holds every source the environment has this frame, by name: an
+    `audio-in` device's (its role, all its channels; `attach_bus`), and the
+    internal ones while they run — ``mic`` (the selected input device),
+    ``file`` (the track, one column per channel of the file) and ``mix``
+    (the media mix, mono). Each is drained once a frame in `step` into
+    `blocks`, so whatever reads a source reads this frame's samples, and a
+    bus nobody reads never fills.
+
+    The analyzer listens to one source at a time (`mode`: mic, file or
+    mix), mono: the mic's `channel`, the file's channels averaged, the
+    mix as it comes."""
 
     MIX_RATE = 48_000.0    # media.video.AUDIO_RATE — not imported: the audio stack stays below media
 
@@ -118,7 +160,10 @@ class AudioEngine:
         self.error = ""
         self._devices: list[dict] | None = None   # see `devices`
         self._device_sel: int | None = None
-        self._ring = _Ring(int(sample_rate * 2))
+        self.buses: dict[str, Bus] = {}          # source name → its bus
+        self.blocks: dict[str, np.ndarray] = {}   # this frame's samples, by source
+        self.channel = 0                          # the mic's channel the analyzer hears
+        self._bus = Bus(1, sample_rate)           # the analyzer's source's bus
         self._stream: sd.InputStream | sd.OutputStream | None = None
         # transport (file mode)
         self.track: np.ndarray | None = None   # mono, at the file's own rate (_track_sr)
@@ -171,14 +216,49 @@ class AudioEngine:
     def device_sel(self, k: int) -> None:
         self._device_sel = int(k)
 
+    @property
+    def device_channels(self) -> int:
+        """How many input channels the selected device has (1 with none)."""
+        devs = self.devices
+        sel = self.device_sel
+        if not devs or not 0 <= sel < len(devs):
+            return 1
+        return max(1, int(devs[sel].get("channels", 1)))
+
+    # ---- the environment's source buses ----
+
+    def attach_bus(self, name: str, bus: Bus) -> None:
+        """A source device's bus (`devices.AudioInDevice`), under its role.
+        The internal names (mic, file, mix) are the engine's own."""
+        if name in INTERNAL_SOURCES:
+            raise ValueError(f"{name!r} is an internal source's name")
+        self.buses[name] = bus
+
+    def detach_bus(self, name: str, bus: Bus | None = None) -> None:
+        """Drop a source device's bus (closed, or gone); with `bus`, only
+        while that bus is still the one listed."""
+        if bus is None or self.buses.get(name) is bus:
+            self.buses.pop(name, None)
+            self.blocks.pop(name, None)
+
+    def _own_bus(self, name: str, bus: Bus) -> None:
+        """The analyzer's source: an internal bus, listed under its name."""
+        for k in INTERNAL_SOURCES:
+            self.buses.pop(k, None)
+        self._bus = bus
+        self.buses[name] = bus
+
     # ---- shared teardown ----
 
     def stop(self) -> None:
         mixer = getattr(self, "_mixer", None)
         if mixer is not None:
             self._mixer = None
-            if getattr(mixer, "tap", None) is self._ring:
+            if getattr(mixer, "tap", None) is self._bus:
                 mixer.listen(None)
+        for k in INTERNAL_SOURCES:
+            self.buses.pop(k, None)
+            self.blocks.pop(k, None)
         if self._stream is not None:
             try:
                 self._stream.stop()
@@ -189,6 +269,7 @@ class AudioEngine:
         self.mode = None
         self.playing = False
         self.track = None
+        self._track_ch = None
         self._offset = 0
         self._played = 0
 
@@ -200,12 +281,12 @@ class AudioEngine:
         new.gain, new.dyn, new.trim = old.gain, old.dyn, old.trim
         return new
 
-    def _attach(self, mode: str, label: str, rate: float) -> None:
+    def _attach(self, mode: str, label: str, rate: float, channels: int = 1) -> None:
         """Fresh trackers per source, like the reference's attach() — once,
         at the source's own rate (the capture rate, or the track's)."""
         self.analyser = Analyser(rate)
         self.chain = self._fresh_chain()
-        self._ring = _Ring(int(rate * 2))
+        self._own_bus(mode, Bus(channels, rate))
         self.mode = mode
         self.label = label
         self.error = ""
@@ -219,11 +300,16 @@ class AudioEngine:
     # ---- mic / loopback ----
 
     def start_mic(self, device: int | None = None) -> bool:
+        """Capture from `device` (a PortAudio index; None, the default
+        input), every channel it has on one stream; the analyzer hears
+        `channel` of them."""
         self.stop()
         try:
-            name = sd.query_devices(device)["name"] if device is not None else "default input"
+            info = sd.query_devices(device) if device is not None else None
+            name = info["name"] if info is not None else "default input"
+            channels = max(1, int(info["max_input_channels"])) if info is not None else 1
             stream = sd.InputStream(
-                device=device, channels=1, samplerate=self.sr,
+                device=device, channels=channels, samplerate=self.sr,
                 callback=self._on_input,
             )
             stream.start()
@@ -231,11 +317,12 @@ class AudioEngine:
             self.error = f"could not open input: {e}"
             return False
         self._stream = stream
-        self._attach("mic", ("System · " if is_loopback(name) else "") + name, self.sr)
+        self._attach("mic", ("System · " if is_loopback(name) else "") + name, self.sr,
+                     channels)
         return True
 
     def _on_input(self, indata, _frames, _t, _status) -> None:
-        self._ring.push(indata[:, 0].copy())
+        self._bus.push(indata)
 
     # ---- the media mix ----
 
@@ -251,7 +338,7 @@ class AudioEngine:
         self._attach("mix", "video sound (media mix)", self.MIX_RATE)
         self._mixer = mixer
         self._mix_idle = 0
-        mixer.listen(self._ring)
+        mixer.listen(self._bus)
         return True
 
     # ---- file transport ----
@@ -264,6 +351,7 @@ class AudioEngine:
             self.error = f"could not decode {Path(path).name}: {e}"
             return False
         self.track = data.mean(axis=1)
+        self._track_ch = data                 # the file's own channels, for the ``file`` bus
         self._track_sr = float(sr)
         try:
             stream = sd.OutputStream(
@@ -275,7 +363,7 @@ class AudioEngine:
             self.track = None
             return False
         self._stream = stream
-        self._attach("file", Path(path).name[:20], self._track_sr)
+        self._attach("file", Path(path).name[:20], self._track_sr, data.shape[1])
         self._offset = 0
         self._played = 0
         self.playing = True
@@ -285,13 +373,13 @@ class AudioEngine:
         if self.track is None or not self.playing:
             outdata.fill(0.0)
             # feed the analyser silence so envelopes decay (coast-to-rest)
-            self._ring.push(np.zeros(frames))
+            self._bus.push(np.zeros(frames))
             return
         n = len(self.track)
         idx = (self._offset + self._played + np.arange(frames)) % n  # loop fold
-        chunk = self.track[idx]
-        outdata[:, 0] = chunk
-        self._ring.push(chunk)
+        outdata[:, 0] = self.track[idx]
+        both = self._track_ch
+        self._bus.push(self.track[idx] if both is None else both[idx])
         self._played += frames
 
     # position measured against frames the stream actually played
@@ -324,10 +412,12 @@ class AudioEngine:
     # ---- per-frame ----
 
     def step(self, dt: float) -> None:
-        """Called once per render frame: drain captured samples, run the chain."""
+        """Called once per render frame: drain every source bus into
+        `blocks`, then run the chain on the analyzer's source."""
+        self.blocks = {name: bus.drain() for name, bus in self.buses.items()}
         if not self.on:
             return
-        pending = self._ring.drain()
+        pending = self._mono(self.blocks.get(self.mode or ""))
         if len(pending):
             self.analyser.feed(pending)
         if self.mode == "mix":
@@ -340,6 +430,16 @@ class AudioEngine:
             if idle >= MIX_IDLE_FRAMES:
                 self.analyser.feed(_SILENCE)
         self.chain.step(dt)
+
+    def _mono(self, block: np.ndarray | None) -> np.ndarray:
+        """The analyzer's mono from its source's block: the mic's `channel`
+        (the last one, past the device's count), every channel's mean for
+        the file (what its output stream plays), the mix's one."""
+        if block is None or len(block) == 0:
+            return np.empty(0)
+        if self.mode == "mic":
+            return block[:, min(max(int(self.channel), 0), block.shape[1] - 1)]
+        return block[:, 0] if block.shape[1] == 1 else block.mean(axis=1)
 
     def publish(self, sources) -> None:
         """The lanes' names to the shared sources (routing_sources.Sources;

@@ -3178,6 +3178,8 @@ class Panel:
                 imgui.same_line()
             if "audio.rescan" in self.reg:
                 self._button("audio.rescan", "rescan")
+            if getattr(a, "device_channels", 1) > 1:     # (declared with it: params.build_meta)
+                self._combo("audio.channel", width=-1)
         if a.error:
             imgui.text_colored(WARN, a.error)
         elif a.on:

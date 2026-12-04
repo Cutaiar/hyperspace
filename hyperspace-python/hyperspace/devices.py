@@ -1738,6 +1738,121 @@ class CloudDevice(Base):
         super().close()
 
 
+class AudioInDevice(Base):
+    """An audio interface as a source (`kind = "audio-in"`): the input
+    device whose name holds `device` (``"Scarlett 18i20"``, ``"BlackHole
+    16ch"``), every channel it has (or the first `channels` of them) on one
+    stream at `rate` (0: the engine's capture rate), pushed whole into a
+    bus (`audio.Bus`) the engine lists under the role (`AudioEngine.attach_bus`).
+    Its channels are ``<role>:1`` … ``<role>:<C>`` (`channel_names`).
+
+    It feeds the Router nothing: it is what analyzers listen to. An
+    interface that is not plugged in, or that stops under us (its stream no
+    longer `active`), is `lost`, and the device looks for it again itself,
+    on the registry's retry schedule (`retry_after`); its bus leaves the
+    engine while it is gone. A role that is an internal source's name (mic,
+    file, mix) is an error."""
+
+    kind = "audio-in"
+    schemes: tuple[str, ...] = ()
+    feeds: tuple[str, ...] = ()
+    wants: tuple[str, ...] = ()
+
+    def __init__(self, role: str, entry: dict | None = None, ctx: Context | None = None, *,
+                 io=None):
+        super().__init__(role, entry, ctx, io=io)
+        self.bus = None          # audio.Bus while the stream runs
+        self.info: dict | None = None
+        self._misses = 0
+        self._retry_at = 0.0
+        self._why = ""
+
+    @property
+    def device(self) -> str:
+        return str(self.entry.get("device") or "")
+
+    @property
+    def channels(self) -> int:
+        return self.bus.channels if self.bus is not None else 0
+
+    def channel_names(self) -> list[str]:
+        from .audio import channel_names
+        return channel_names(self.role, self.channels)
+
+    def open(self) -> None:
+        from .audio import INTERNAL_SOURCES
+        if not self.device:
+            raise ValueError("an audio-in entry needs a device (a name, or part of one)")
+        if self.role in INTERNAL_SOURCES:
+            raise ValueError(f"{self.role!r} is an internal source's name: pick another role")
+        self._connect()
+
+    def _connect(self) -> bool:
+        """Open the stream if the device is there; False (and `lost`) if not."""
+        from . import audio
+        info = audio.find_input(self.device)
+        if info is None:
+            self._why = f"waiting for {self.device}"
+            return False
+        channels = int(info["channels"])
+        cap = int(self.entry.get("channels") or 0)
+        if cap > 0:
+            channels = min(channels, cap)
+        engine = self.ctx.audio
+        rate = float(self.entry.get("rate") or 0) or float(getattr(engine, "sr", 48_000.0))
+        bus = audio.Bus(channels, rate)
+        stream = audio.sd.InputStream(device=info["index"], channels=channels, samplerate=rate,
+                                      callback=lambda indata, *_: bus.push(indata))
+        stream.start()
+        self.io, self.bus, self.info, self._why = stream, bus, info, ""
+        self._misses = 0
+        attach = getattr(engine, "attach_bus", None)
+        if attach is not None:
+            attach(self.role, bus)
+        return True
+
+    def _drop(self) -> None:
+        io, bus = self.io, self.bus
+        self.io = self.bus = None
+        detach = getattr(self.ctx.audio, "detach_bus", None)
+        if detach is not None:
+            detach(self.role, bus)
+        if io is not None:
+            try:
+                io.stop()
+                io.close()
+            except Exception as e:  # noqa: BLE001 — a stream gone with its device
+                self._why = f"{self.device}: {e}"
+
+    def poll(self, dt: float, now: float) -> None:
+        if self.io is not None:
+            if getattr(self.io, "active", True):
+                return
+            self._drop()                       # unplugged, or stopped under us
+            self._why = f"{self.device} went away"
+            self._retry_at = now + retry_after(self._misses)
+            return
+        if now < self._retry_at:
+            return
+        try:
+            ok = self._connect()
+        except Exception as e:  # noqa: BLE001 — a device that will not open is said, then retried
+            ok, self._why = False, f"could not open {self.device}: {e}"
+        if not ok:
+            self._misses += 1
+            self._retry_at = now + retry_after(self._misses)
+
+    def close(self) -> None:
+        self._drop()
+
+    @property
+    def last(self) -> str:
+        if self.bus is None:
+            return self._why
+        name = (self.info or {}).get("name", self.device)
+        return f"{name}  ·  {self.bus.channels} ch  ·  {self.bus.rate / 1000:.1f} kHz"
+
+
 def _new_tracker(old: bodytrack.BodyTracker | None, name: str) -> bodytrack.BodyTracker:
     """A fresh tracker for a device opening (its thread starts on the first
     ask), keeping the fit's settings of the one it had."""
@@ -1773,6 +1888,7 @@ def kinds() -> dict[str, type[Base]]:
         "ndi": NdiKind,                     # live media feeds, `media_feeds`
         "syphon": SyphonKind,
         "camera": CameraKind,
+        "audio-in": AudioInDevice,          # an interface's channels, for the analyzers
     }
 
 
