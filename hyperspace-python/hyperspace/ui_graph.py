@@ -2580,12 +2580,14 @@ def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
 
     for c, a, b in singles:
         if a in drawn and b in drawn:
-            _cable(st, c, *_ends(st, view, c.id, a, b, drawn, want, boxes))
+            po, pi = _ends(st, view, c.id, a, b, drawn, want, boxes)
+            _risers(st, view, ((a, po), (b, pi)), *_cable(st, c, po, pi))
             wires += 1
     st["bundles"] = {}
     for b in bundles:
         if b.src_port in drawn and b.dst_port in drawn:
-            _bundle(st, b, *_ends(st, view, b.id, b.src_port, b.dst_port, drawn, want, boxes))
+            po, pi = _ends(st, view, b.id, b.src_port, b.dst_port, drawn, want, boxes)
+            _risers(st, view, ((b.src_port, po), (b.dst_port, pi)), *_bundle(st, b, po, pi))
             st["bundles"][b.id] = b
             wires += 1
     st["wires"] = wires
@@ -4898,9 +4900,34 @@ def _port(st: dict, port: graphview.VPort, drawn: set[str]) -> None:
     imgui.text_colored(ui.TEXT if port.patched else ui.DIM, text)
 
 
-def _cable(st: dict, c: graphview.VCable, a: str | None = None, b: str | None = None) -> None:
+RISER_OUT = 7.0             # how far outside its node's edge a riser runs
+
+
+def _risers(st: dict, view: graphview.View, ends, col: imgui.ImVec4, thick: float) -> None:
+    """A slung wire leaves its nodes at their corners (`_ends`), not at its
+    own pins. For each of `ends` — (the wire's own pin, the pin it is drawn
+    from) — that differ, a riser in the wire's colour joins the two: out
+    from the pin past the node's edge, along the edge to the corner, and in
+    to the sling pin. So a lit pin always has its wire on it, and two wires
+    slung round the same corner still part at their own ports."""
+    xy = st["pin_xy"]
+    for own, slung in ends:
+        if own == slung or own not in xy or slung not in xy:
+            continue
+        k = ed.NodeId(_id(st, "n:" + graphview.node_of(view, own)))
+        p, sz = ed.get_node_position(k), ed.get_node_size(k)
+        (ax, ay), (bx, by) = xy[own], xy[slung]
+        x = p.x + sz.x + RISER_OUT if ax > p.x + sz.x / 2 else p.x - RISER_OUT
+        dl = imgui.get_window_draw_list()
+        dl.add_polyline([imgui.ImVec2(*at) for at in ((ax, ay), (x, ay), (x, by), (bx, by))],
+                        ui.u32(col), thick, 0)
+
+
+def _cable(st: dict, c: graphview.VCable, a: str | None = None,
+           b: str | None = None) -> tuple[imgui.ImVec4, float]:
     """One cable, from pin `a` to pin `b` (its own ends, or a collapsed
-    node's stub for a render cable)."""
+    node's stub for a render cable). Returns the colour and the width it
+    was drawn in."""
     k = st.get("tints", {}).get(c.id)          # tinted while the switch is lit
     if k is None:
         k = KIND_COLOURS.get(c.kind) or COLOURS.get(c.type, ui.DIM)
@@ -4923,6 +4950,7 @@ def _cable(st: dict, c: graphview.VCable, a: str | None = None, b: str | None = 
             col = imgui.ImVec4(col.x, col.y, col.z, min(col.w, SPOT_ALPHA))
     ed.link(ed.LinkId(_id(st, "c:" + c.id)), ed.PinId(_id(st, a or c.src_port)),
             ed.PinId(_id(st, b or c.dst_port)), col, thick)
+    return col, thick
 
 
 def bundle_thickness(count: int) -> float:
@@ -4939,9 +4967,11 @@ def _bundle_colour(b: graphview.VBundle) -> imgui.ImVec4:
     return k or COLOURS.get(b.type, ui.DIM)
 
 
-def _bundle(st: dict, b: graphview.VBundle, a: str | None = None, z: str | None = None) -> None:
+def _bundle(st: dict, b: graphview.VBundle, a: str | None = None,
+            z: str | None = None) -> tuple[imgui.ImVec4, float]:
     """Several cables drawn as one wire (`graphview.VBundle`): coloured
-    by what it carries, as thick as it is many, faint while dormant."""
+    by what it carries, as thick as it is many, faint while dormant.
+    Returns the colour and the width it was drawn in."""
     k = _bundle_colour(b)
     col = imgui.ImVec4(k.x, k.y, k.z, DORMANT_ALPHA if b.dormant else k.w)
     lit = st.get("onto_lit")
@@ -4953,6 +4983,7 @@ def _bundle(st: dict, b: graphview.VBundle, a: str | None = None, z: str | None 
             col = imgui.ImVec4(col.x, col.y, col.z, min(col.w, SPOT_ALPHA))
     ed.link(ed.LinkId(_id(st, "c:" + b.id)), ed.PinId(_id(st, a or b.src_port)),
             ed.PinId(_id(st, z or b.dst_port)), col, thick)
+    return col, thick
 
 
 def _said(v: float | None) -> str:
@@ -6496,6 +6527,8 @@ def onto_plan(panel, view: graphview.View, nid: str, centre, size=None,
     plan = {"node": nid, "hot": not mine or lift, "lift": False, "lit": [], "best": None,
             "tie": [], "refused": {}, "hint": "", "cold": set(), "ask": (), "source": False}
     kinds = graphview.CABLE_KINDS               # every cable: the wrong ones refused in words
+    # where each wire drawn alone runs: a collapsed end is its node's stub
+    ends = {c.id: (a, b) for c, a, b in _wiring(st, view)[0]}
     if n.kind in graphview.FRAME_VKINDS:
         name = n.id.partition(":")[2]
         never = graphview.drop_refusal(name, n.label)
@@ -6503,7 +6536,7 @@ def onto_plan(panel, view: graphview.View, nid: str, centre, size=None,
         e = render_edit(panel) if never is None else None
         ok, refused = [], {}
         for d, c in graphview.cables_near(view, pins, centre, near, kinds=kinds,
-                                          skip={nid}, size=size, curves=st.get("curves")):
+                                          skip={nid}, size=size, curves=st.get("curves"), ends=ends):
             if c.kind != "render":
                 refused[c.id] = never or PICTURE_ON_VALUE.format(node=n.label)
             elif c.id in cold:
@@ -6518,7 +6551,7 @@ def onto_plan(panel, view: graphview.View, nid: str, centre, size=None,
         ok, refused = [], {}
         # (only a cable with a source to take: `insert_modifier`'s rule)
         for d, c in graphview.cables_near(view, pins, centre, near, kinds=kinds,
-                                          skip=(nid,), size=size, curves=st.get("curves")):
+                                          skip=(nid,), size=size, curves=st.get("curves"), ends=ends):
             if c.kind == "render":
                 refused[c.id] = MOD_ON_PICTURE
             elif c.kind in ("route", "input") and c.addr:

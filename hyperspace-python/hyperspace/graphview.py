@@ -5623,7 +5623,9 @@ def _seg_hits_box(a, b, lo, hi) -> bool:
 def cables_near(view: View, pins: Mapping[str, tuple], point, within: float = NEAR,
                 kinds=("route", "input"), skip: Iterable[str] = (),
                 size: tuple[float, float] | None = None,
-                curves: Mapping[str, list] | None = None) -> list[tuple[float, VCable]]:
+                curves: Mapping[str, list] | None = None,
+                ends: Mapping[str, tuple[str, str]] | None = None
+                ) -> list[tuple[float, VCable]]:
     """Every cable of `kinds` under a dragged node centred on `point`
     (canvas units), as (distance from the centre, cable), nearest first —
     by the curve the widget draws between its pins' positions (`pins`: pin
@@ -5632,8 +5634,12 @@ def cables_near(view: View, pins: Mapping[str, tuple], point, within: float = NE
     cable into or out of a node in `skip` (the node being dropped) is
     passed over. A render cable with a collapsed end is drawn to that
     node's stub, so the stub's position stands for the pin it
-    does not draw. A cable drawn as a sling (`curves`: cable id → its
-    points, as the page drew them) is measured along that."""
+    does not draw. So does a value cable drawn one wire to a collapsed
+    node's stub: `ends` (cable id → the pins the page drew it between,
+    `wiring`'s singles) says where each wire runs, and a value cable not in
+    it is in a bundle, which nothing splices into. A cable drawn as a sling
+    (`curves`: cable id → its points, as the page drew them) is measured
+    along that."""
     skip = set(skip)
     curves = curves or {}
     box = None
@@ -5646,7 +5652,9 @@ def cables_near(view: View, pins: Mapping[str, tuple], point, within: float = NE
             continue
         s, d = node_of(view, c.src_port), node_of(view, c.dst_port)
         a, b = pins.get(c.src_port), pins.get(c.dst_port)
-        if c.type in RENDER_TYPES:           # (a value cable's collapsed end is a bundle)
+        if ends is not None and c.id in ends:
+            a, b = pins.get(ends[c.id][0]), pins.get(ends[c.id][1])
+        elif c.type in RENDER_TYPES:
             a = a or pins.get(stub_out(s))
             b = b or pins.get(stub_in(d))
         if a is None or b is None or {s, d} & skip:
