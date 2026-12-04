@@ -165,6 +165,7 @@ uniform vec3 u_face;     // brightness, × (0.35 + 0.65 · the faces' density), 
 out vec2 v_uv;
 out float v_alpha;
 out float v_fid;
+out vec3 v_world;        // render.FACE_VS's: the world point, for the face's facing
 void main() {
     vec3 P0, P1, P2;
     float w0, w1, w2, d0, d1, d2, l0, l1, l2;
@@ -177,10 +178,12 @@ void main() {
     vec3 P = in_k < 0.5 ? P0 : (in_k < 1.5 ? P1 : P2);
     float w4 = in_k < 0.5 ? w0 : (in_k < 1.5 ? w1 : w2);
     vec4 q = vec4(P * u_inst.z + vec3(u_inst.xy, 0.0), 1.0);
-    gl_Position = (u_vp * (u_model * q)) * w4;
+    vec4 wp = u_model * q;
+    gl_Position = (u_vp * wp) * w4;
     v_uv = in_uv;
     v_alpha = fa * u_inst.w;
     v_fid = in_fid;
+    v_world = wp.xyz;
 }
 """
 

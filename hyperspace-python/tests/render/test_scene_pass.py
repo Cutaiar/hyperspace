@@ -101,6 +101,30 @@ def test_faces_grow_brighter_as_their_opacity_rises(ctx):
 
 
 @pytest.mark.slow
+def test_opaque_faces_are_lit_by_how_squarely_they_face_the_eye(ctx):
+    from hyperspace.render import FACING_FLOOR, render_offscreen
+
+    s = ViewState(shape=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
+                  points=False, lines=False, faces=True, faces_opacity=1.0)
+    grey = render_offscreen(s, 320, 240, ctx=ctx, t_now=0.0).astype(int)[..., 0]
+    tones = grey[grey > 8]
+    flat = 255 / 2.8                     # a plain face's shade, unlit
+    assert tones.max() <= flat + 1
+    assert tones.min() >= FACING_FLOOR * flat - 1
+    assert tones.max() - tones.min() > 20
+
+
+def test_the_eye_point_is_where_the_eye_matrix_looks_from():
+    from hyperspace.geometry import eye_matrix
+    from hyperspace.render import _eye_point
+
+    assert _eye_point(eye_matrix(400, 300, distance=3.0)) == pytest.approx((0, 0, 3.0))
+    yawed = np.array(_eye_point(eye_matrix(400, 300, distance=3.0, yaw=0.5)))
+    assert np.linalg.norm(yawed) == pytest.approx(3.0)
+    assert yawed[0] != pytest.approx(0.0)
+
+
+@pytest.mark.slow
 @pytest.mark.parametrize("zoom", [0.5, 2.0])
 def test_on_the_fitted_field_the_strokes_scale_with_the_copies(ctx, zoom):
     """Fit frames the copy (its scale is never under the framed size, as a

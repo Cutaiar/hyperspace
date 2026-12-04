@@ -458,12 +458,15 @@ uniform mat4 u_model;
 out vec2 v_uv;
 out float v_alpha;
 out float v_fid;
+out vec3 v_world;    // the world point, for the face's facing (FACE_FS_TAIL)
 void main() {
     vec4 q = vec4(in_pos * in_inst.z + vec3(in_inst.xy, 0.0), 1.0);
-    gl_Position = (u_vp * (u_model * q)) * in_w4;
+    vec4 wp = u_model * q;
+    gl_Position = (u_vp * wp) * in_w4;
     v_uv = in_uv;
     v_alpha = in_alpha * in_inst.w;
     v_fid = in_fid;
+    v_world = wp.xyz;
 }
 """
 
@@ -489,11 +492,16 @@ uniform vec2 u_bmp_scale;    // (w, h) in face-UV units, aspect preserved
 uniform int u_bmp_flip;      // 1: the texture is in GL's row order (a feed's own), drawn as it is
 """
 
+# an opaque face seen edge-on is lit this much of one seen face-on
+FACING_FLOOR = 0.35
+
+
 FACE_FS_HEAD = """
 #version 330
 in vec2 v_uv;
 in float v_alpha;
 in float v_fid;
+in vec3 v_world;
 out vec4 f_color;
 """ + FACE_UNIFORMS + """
 uniform sampler2D u_pic;     // the faces' effects' picture (Renderer._face_picture)
@@ -501,6 +509,7 @@ uniform int u_pic_on;        // 0 none: pattern and bitmap; 1 the picture per fa
 uniform vec2 u_pic_fb;       // the scene pass's framebuffer size, px
 uniform float u_depth_alpha; // < 0 the colour pass; else the depth pass's threshold
 uniform vec2 u_solid;        // the faces' opacity (view.faces_opacity), the brightness
+uniform vec3 u_eye;          // the eye's point in the world (_eye_point)
 """
 
 # the seed pass: a fullscreen triangle (glsl.QUAD_VS) over the picture
@@ -561,10 +570,18 @@ void main() {
     // the opacity moves the shade from the coverage into the colour: at 0
     // the shade is how much the face covers; at 1 the face covers by its
     // vertex alpha alone, lit by its shade (÷ 2.8, its full intensity) ×
-    // the brightness
+    // the brightness × its facing — full face-on to the eye, FACING_FLOOR
+    // edge-on, either side (a projected 4D face has no outside)
     float k = u_solid.x;
     float a = v_alpha * mix(shade, 1.0, k);
-    rgb *= mix(1.0, clamp(shade / 2.8, 0.0, 1.0) * u_solid.y, k);
+    float lit = clamp(shade / 2.8, 0.0, 1.0) * u_solid.y;
+    if (k > 0.0) {
+        vec3 n = cross(dFdx(v_world), dFdy(v_world));
+        vec3 e = u_eye - v_world;
+        float c = abs(dot(n, e)) * inversesqrt(max(dot(n, n) * dot(e, e), 1e-30));
+        lit *= mix(""" + f"{FACING_FLOOR:.4f}" + """, 1.0, c);
+    }
+    rgb *= mix(1.0, lit, k);
     if (a <= 0.0 || (u_depth_alpha >= 0.0 && a <= u_depth_alpha)) discard;
     f_color = vec4(rgb, a);
 }
@@ -583,6 +600,13 @@ void main() {
     f_color = vec4(rgb * s, s);
 }
 """
+
+
+def _eye_point(vp: np.ndarray) -> tuple[float, float, float]:
+    """The eye's point in the world: where view-projection `vp` (4×4,
+    column vectors) sends the clip x, y and w all to 0."""
+    a = np.asarray(vp, dtype=float)[[0, 1, 3]]
+    return tuple(float(x) for x in np.linalg.solve(a[:, :3], -a[:, 3]))
 
 
 def _faces_opacity(s: ViewState) -> float:
@@ -4141,6 +4165,7 @@ class Renderer:
         mats = (np.asarray(vp, dtype="f4").T.tobytes(),
                 np.asarray(ps.model, dtype="f4").T.tobytes())
         self._scene_mats = mats
+        eye_at = _eye_point(vp)
         n_inst, t_m, legacy = ps.n_inst, ps.t_m, ps.legacy
         near, span, wsc = ps.near, ps.span, ps.wsc
 
@@ -4212,6 +4237,10 @@ class Renderer:
                 self._camera_uniforms(p, mats, -1.0)
                 self._face_uniforms(p, s, t_m)
                 p["u_solid"].value = (_faces_opacity(s), float(s.bright))
+                try:                    # a face program built without the facing has none
+                    p["u_eye"].value = eye_at
+                except KeyError:
+                    pass
                 if getattr(self, "_face_plain", False):
                     # `shape.faces` unwired — plain faces, no
                     # pattern and no media layer (mode 0: FACE_PX's flat face)
@@ -4317,6 +4346,7 @@ class Renderer:
                     k = _faces_opacity(s)
                     put(fp, "u_face", (float(s.bright), 0.35 + 0.65 * fdens, k))
                     put(fp, "u_solid", (k, float(s.bright)))
+                    put(fp, "u_eye", _eye_point(np.frombuffer(mats[0], "f4").reshape(4, 4).T))
                     # opaque faces blend over, not add, and write their
                     # depth, so they hide what is behind them unsorted
                     fbo = self.ctx.fbo
