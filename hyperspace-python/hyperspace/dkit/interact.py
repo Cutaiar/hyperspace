@@ -291,7 +291,7 @@ def slider(ui: Ui, key, x, y, w, h, value, lo=0.0, hi=1.0, *, detents=(),
     mouse delta while the item is active.
 
     Three hooks for a caller that owns its own value model
-    (`hyperspace/ui_camera.py`):
+    (`hyperspace/ui_fields.py`):
 
     * `flags` go to the stock slider - `SliderFlags_.logarithmic` for a log
       param, so Ctrl+click still types a VALUE rather than a fraction, which

@@ -1,5 +1,6 @@
 """Rigs and helpers the panel batch's tests share: the effect strip driven by the mouse, the FACES
-page, the CAMERA section, the VIEW page, a route's rows, and the Shift-drag measurements."""
+page, the VIEW section in the pane, the VIEW page, a route's rows, and the Shift-drag
+measurements."""
 
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ from support.fx import PageRig
 from support.ui_shell import build_rig, frame, page_frame
 from ui_driver import Driver
 
-from hyperspace import fx, ui, ui_camera, ui_graph, ui_patterns, ui_routing
+from hyperspace import fx, ui, ui_fx, ui_graph, ui_patterns, ui_routing
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.field import NAMES
 from hyperspace.fx import FxState
@@ -20,11 +21,22 @@ from hyperspace.ui import PAGE_KEYS
 
 # ---- the effect strip ----
 
+STRIP_PAGE = "media"    # the pane section whose body the strip rigs replace with a strip
+
+
+def show_strip(monkeypatch, panel, sel: str) -> str:
+    """Effect `sel`'s strip as the body of a section of GRAPH's pane, at the pane's width, as a
+    selected effect node's view draws it; that section brought up. Returns its key."""
+    monkeypatch.setattr(type(panel), f"_page_{STRIP_PAGE}",
+                        lambda self, dt: ui_fx.strip(self, sel))
+    panel.reg["ui.page"].set(PAGE_KEYS.index(STRIP_PAGE))
+    return STRIP_PAGE
+
 
 @contextmanager
 def strip(tmp_path, monkeypatch, sel: str, fx_dir=None):
     """The real panel over a live FxState (the shipped effects, or `fx_dir`'s), effect `sel`'s
-    strip open in the fx section, a Driver recording every control."""
+    strip in GRAPH's pane (`show_strip`), a Driver recording every control."""
     st = FxState() if fx_dir is None else FxState(fx_dir)
     stand_in = SimpleNamespace(fx=SimpleNamespace(state=st, error=lambda n: ""))
     with build_rig(tmp_path, renderer=stand_in) as r:
@@ -32,8 +44,8 @@ def strip(tmp_path, monkeypatch, sel: str, fx_dir=None):
         st.set_instances({})                # every file, once: the effect's params declared
         fx.declare(r.reg, st)
         imgui.get_io().display_size = imgui.ImVec2(1600, 2400)
-        r.panel.fx_selected = sel
-        d = Driver(step=lambda: frame(r.panel, "fx"))
+        page = show_strip(monkeypatch, r.panel, sel)
+        d = Driver(step=lambda: frame(r.panel, page))
         d.record(monkeypatch.setattr)
         d.run(d.wait(3))
         yield r, d, st
@@ -84,15 +96,16 @@ def faces_page(tmp_path, monkeypatch):
         rig.close()
 
 
-# ---- the CAMERA section ----
+# ---- the VIEW section in the pane ----
 
 WIDE = (1600, 900)      # the pane beside the canvas
-SLIDERS = ui_camera.ORBIT + ui_camera.EYE
+# kit slider fields the VIEW section draws (`ui_fields.slider`), linear ranges
+SLIDERS = ("view.points_alpha", "view.lines_alpha")
 
 
 @contextmanager
-def camera(tmp_path, monkeypatch):
-    """The panel on the CAMERA section in GRAPH's pane, driven by mouse and keys."""
+def view_pane(tmp_path, monkeypatch):
+    """The panel on the VIEW section in GRAPH's pane, driven by mouse and keys."""
     with build_rig(tmp_path) as r:
         r.panel.desk = False
         imgui.get_io().display_size = imgui.ImVec2(*WIDE)
@@ -100,7 +113,7 @@ def camera(tmp_path, monkeypatch):
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))
         ui_graph._state(r.panel)["side_w"] = ui_graph.SIDE_W
-        r.reg["ui.page"].set(PAGE_KEYS.index("camera"))
+        r.reg["ui.page"].set(PAGE_KEYS.index("view"))
         d.run(d.wait(4))
         yield r, d
 

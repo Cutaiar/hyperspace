@@ -136,7 +136,7 @@ One performer per parameter — the model::
                                                   rest (push; the source's, or a number) · when (a gate)
 
    chaining:  hand:right.y ──position──▶ lfo.1.depth   lfo:0 ──push──▶ view.bright
-              lane:0 ──push──▶ macro.2   hand:left.y ──position──▶ fx.mix  × macro.2 (depth sub)
+              lane:0 ──push──▶ macro.2   hand:left.y ──position──▶ fx.acid.mix  × macro.2 (depth sub)
 
 A *performer* is an enabled row whose source is a continuous scheme
 (`is_continuous`: anything but a key, pad, D-pad or MIDI row — which

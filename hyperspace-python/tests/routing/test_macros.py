@@ -93,7 +93,7 @@ def test_a_performer_on_a_macro_moves_only_its_depth_subscribers_the_same_frame(
 def test_a_scale_on_a_patch_param_is_refused_with_a_note(tmp_path):
     rows = [{"source": "hand:1", "target": "view.bright", "op": "push", "value": 0.3,
              "scale": "view.speed"},                                  # performance: dropped
-            {"source": "lfo:1", "target": "fx.mix", "op": "push", "value": 0.3,
+            {"source": "lfo:1", "target": "view.lines_alpha", "op": "push", "value": 0.3,
              "scale": "macro.4"},                                     # a macro: a subscriber
             {"source": "lane:0", "target": "rot.rate.ZW", "op": "push", "value": 0.0625,
              "scale": "master.gain"}]                                 # session: kept
@@ -103,14 +103,14 @@ def test_a_scale_on_a_patch_param_is_refused_with_a_note(tmp_path):
     assert t.bindings[0].value == 0.3 and t.changed
     assert any("dropped the scale view.speed of hand:1 → view.bright" in n and "meta controller param" in n
                for n in t.notes)
-    assert t.macros_doc() == {"macro.4": {"subs": [depth_sub("lfo:1", "fx.mix")]}}
+    assert t.macros_doc() == {"macro.4": {"subs": [depth_sub("lfo:1", "view.lines_alpha")]}}
     # a loadable patch's load
     r = boot(tmp_path)
     put(tmp_path, "SCALED", routes=rows, macros={})
     r.loaded_patch.load("SCALED")
     assert [b.scale for b in r.router.table.routes()] == [None, None, "master.gain"]
     assert any("dropped the scale view.speed" in n for n in r.loaded_patch.notes)
-    assert r.router.table.macros_doc()["macro.4"]["subs"] == [depth_sub("lfo:1", "fx.mix")]
+    assert r.router.table.macros_doc()["macro.4"]["subs"] == [depth_sub("lfo:1", "view.lines_alpha")]
     # the ROUTING page's combo offers shared meta params only
     from types import SimpleNamespace
 
@@ -142,11 +142,11 @@ def test_a_depth_range_crossing_zero_flips_the_route():
 
 
 def test_a_depth_subscriber_follows_its_route_when_the_row_moves():
-    table = Bindings([Binding("lfo:1", "fx.mix", "push", 0.3)])
-    table.set_macros({"macro.1": {"subs": [depth_sub("lfo:1", "fx.mix")]}})
+    table = Bindings([Binding("lfo:1", "view.lines_alpha", "push", 0.3)])
+    table.set_macros({"macro.1": {"subs": [depth_sub("lfo:1", "view.lines_alpha")]}})
     b = table.bindings[0]
     table.move_route(b, source="lfo:0")
-    assert [s.depth for _, s in table.depth_subs(b)] == [("lfo:0", "fx.mix")]
+    assert [s.depth for _, s in table.depth_subs(b)] == [("lfo:0", "view.lines_alpha")]
     table.move_route(b, target="view.bright")
     assert table.macros["macro.1"].subs[0].depth == ("lfo:0", "view.bright")
     table.remove(b)

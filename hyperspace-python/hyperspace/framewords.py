@@ -14,7 +14,7 @@ from typing import Any
 from . import graph as G
 from .schema import wired_kind
 
-CAMERA_NODE = "render:camera"      # the camera's canvas id (`graphview.CAMERA`'s node)
+CAMERA_NODE = "render:camera"      # an old show layout's camera entry: no node now, dropped on read
 # the scene's pins the hidden edges are wired from: its depth (a
 # composite laid `depth`) and its cover (the look-back's)
 DEPTH_PIN = "scene.depth"

@@ -237,8 +237,7 @@ def blocked(table: Bindings, source: str) -> str | None:
 #                                                their layer (`pattern.media`)
 #   view.points_alpha / view.lines_alpha         points / lines off
 #   view.screen_strokes                          points and lines both off
-#   fx.mix                                       the effects are off (fx.on)
-#   fx.<effect>.<key> (not .on)                  fx.on off, or that effect off
+#   fx.<effect>.<key> (not .on)                  that effect off
 #   dream.<look-back knob>                       no look-back drawn (the graph's)
 #   dream.<dream knob> (not dream.on)            no dream drawn, or the dream off (dream.on)
 #   rot.rate.*, view.plane.*                     rotation is off (view.rotate)
@@ -304,13 +303,9 @@ def cannot_show(pid: str, values, media: bool | None = None,
         # routed zoom makes it live
         both = off("view.points") and off("view.lines")
         return "points and lines off" if both else None
-    if pid == "fx.mix":
-        return "effects off" if off("fx.on") else None
     if pid.startswith("fx."):
         parts = pid.split(".")
         if len(parts) >= 3 and parts[-1] != "on":
-            if off("fx.on"):
-                return "effects off"
             name = ".".join(parts[1:-1])
             return f"{name} off" if off(f"fx.{name}.on") else None
         return None
@@ -397,7 +392,7 @@ def _switched_on(pid: str, values, drawn: frozenset[str] | None = None) -> bool:
         return bool(values.get("view.points")) or bool(values.get("view.lines"))
     if pid.startswith("fx.") and pid.count(".") >= 2 and not pid.endswith(".on"):
         name = pid.split(".", 1)[1].rsplit(".", 1)[0]
-        return bool(values.get("fx.on")) and bool(values.get(f"fx.{name}.on"))
+        return bool(values.get(f"fx.{name}.on"))
     if pid.startswith("dream.") and pid != "dream.on":
         return bool(values.get("dream.on")) and (drawn is None or "dream" in drawn)
     return False
