@@ -6,8 +6,9 @@ from hyperspace.fx import FxState
 
 
 class PageRig:
-    """The FX page over a real Panel in a headless imgui context, with the
-    mouse: `rects` holds every button's screen rect from the last frame."""
+    """A page's body over a real Panel in a headless imgui context, with the
+    mouse: `rects` holds every button's screen rect from the last frame. A
+    subclass names the body (`body`), or draws its own `frame`."""
 
     def __init__(self, tmp_path, monkeypatch, r=None):
         from imgui_bundle import imgui, implot
@@ -128,9 +129,12 @@ class PageRig:
         imgui.set_next_window_pos(imgui.ImVec2(0, 0))
         imgui.set_next_window_size(imgui.ImVec2(*self.size))
         imgui.begin("page", None, imgui.WindowFlags_.no_title_bar | imgui.WindowFlags_.no_move)
-        self.ui_fx.page(self.panel, 1 / 60)
+        self.body(self.panel, 1 / 60)
         imgui.end()
         imgui.end_frame()
+
+    def body(self, panel, dt: float) -> None:
+        raise NotImplementedError
 
     def click(self, item: str, at: float = 0.5) -> None:
         """A left click on the button whose id is `item`, `at` of the way

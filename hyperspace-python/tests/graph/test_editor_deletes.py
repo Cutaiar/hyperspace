@@ -92,9 +92,6 @@ def test_a_delete_the_patch_cannot_take_is_refused_in_words(rig, monkeypatch):
     from imgui_bundle import imgui_node_editor as ed
     monkeypatch.setattr(ed, "reject_deleted_item", lambda: None)
     st = {"note": ""}
-    shape = graphview.VNode("render:camera", "render", "Camera")
-    ui_graph.DELETE_NODE[shape.kind](rig.panel, st, None, shape)
-    assert st["note"] == graphview.CAMERA_KEPT.format(label="Camera")
     assert ui_graph.DELETE_NODE["output"] is ui_graph._delete_render_node
     group = graphview.VNode("group:tempo", "group", "tempo")
     ui_graph.DELETE_NODE.get(group.kind, ui_graph._fixture_node_cut)(rig.panel, st, None, group)

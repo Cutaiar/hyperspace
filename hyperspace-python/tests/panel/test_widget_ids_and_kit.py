@@ -45,6 +45,7 @@ from hyperspace.patterns import INPUTS, MODES
 from hyperspace.routing import Binding, Bindings, Router
 from hyperspace.ui import PAGE_KEYS, Panel, apply_style, load_fonts
 from hyperspace.view import ViewState
+from panel._1 import show_strip
 from panel._4 import bank, lfo_frame, lfo_rig, no_repeats, record_ids
 
 # ---- no two widgets on a view share an id ----
@@ -333,8 +334,8 @@ def _packed_pad(tmp_path, monkeypatch):
         st.set_instances({})                # every file, once: the effect's params declared
         fx.declare(r.reg, st)
         imgui.get_io().display_size = imgui.ImVec2(1600, 2400)
-        r.panel.fx_selected = "packed"
-        d = Driver(step=lambda: frame(r.panel, "fx"))
+        page = show_strip(monkeypatch, r.panel, "packed")
+        d = Driver(step=lambda: frame(r.panel, page))
         d.record(monkeypatch.setattr)
         d.run(d.wait(3))
         assert not st.errors
@@ -342,7 +343,7 @@ def _packed_pad(tmp_path, monkeypatch):
         assert "fx.packed.sat_lo" in d.rects and "fx.packed.sat_hi" in d.rects
 
 
-def _camera_stock_slider(tmp_path, monkeypatch):
+def _view_stock_slider(tmp_path, monkeypatch):
     """``HYPERSPACE_KIT=0``: the stock widgets, at the stock frame's height."""
     monkeypatch.setenv(ui_kit.ENV, "0")
     with build_rig(tmp_path) as r:
@@ -352,15 +353,15 @@ def _camera_stock_slider(tmp_path, monkeypatch):
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))
         ui_graph._state(r.panel)["side_w"] = ui_graph.SIDE_W
-        r.reg["ui.page"].set(PAGE_KEYS.index("camera"))
+        r.reg["ui.page"].set(PAGE_KEYS.index("view"))
         d.run(d.wait(4))
         assert ui_kit.STATE not in r.panel.__dict__
-        rect = d.rect("camera.zoom")
+        rect = d.rect("view.points_alpha")
         assert rect[3] - rect[1] == pytest.approx(imgui.get_frame_height())
 
 
-@pytest.mark.parametrize("run", [_packed_pad, _camera_stock_slider],
-                         ids=["a packed pad", "the camera section"])
+@pytest.mark.parametrize("run", [_packed_pad, _view_stock_slider],
+                         ids=["a packed pad", "the view section"])
 def test_without_the_kit_sections_draw_stock_imgui_with_the_same_ids(tmp_path, monkeypatch, run):
     run(tmp_path, monkeypatch)
 

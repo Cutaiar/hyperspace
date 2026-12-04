@@ -73,9 +73,9 @@ def test_the_pane_shows_one_view_at_a_time_owned_by_ui_page(tmp_path, monkeypatc
 
         # a click on the selection's chip with a section up: `ui.page` and `Panel.page` say so
         # too, so the history has it
-        r.reg["ui.page"].set(PAGE_KEYS.index("fx"))
+        r.reg["ui.page"].set(PAGE_KEYS.index("media"))
         d.run(d.wait(3))
-        assert r.reg["ui.page"].value == PAGE_KEYS.index("fx")
+        assert r.reg["ui.page"].value == PAGE_KEYS.index("media")
         d.run(d.click("pane.selection"), d.park())
         assert ui_pane.showing(r.panel) == "selection" and PAGE_KEYS[r.panel.page] == "graph"
         assert r.reg["ui.page"].value == PAGE_KEYS.index("graph")
@@ -92,19 +92,17 @@ def test_the_pane_shows_one_view_at_a_time_owned_by_ui_page(tmp_path, monkeypatc
 def test_page_keys_are_append_only_so_saved_indices_keep_their_slot(pane):  # noqa: F811
     r, d = pane
     st = _st(r)
-    # the FX page is gone; its slot stays, so a key row or an old show that names it lands on
-    # the effects
+    # the FX and CAMERA sections are gone; their slots stay, so a key row or an old show that
+    # names one lands on the selection
     assert PAGE_KEYS == [
         "output", "view", "faces", "media", "camera", "lookback", "fx", "audio", "analyzer",
         "routing", "graph", "lfo", "seq", "hands", "loadable", "system", "players", "playlist",
         "fractal"]                                       # (appended, every slot kept)
-    fx = PAGE_KEYS.index("fx")
-    assert "fx" not in st["pane_drawn"]
-    r.reg["ui.page"].set(fx)
-    assert PAGE_KEYS[r.panel.page] == "fx"
-    d.run(d.wait(3))
-    assert ui_pane.showing(r.panel) == "fx" and st["pane_drawn"] == ["fx"]
-    assert inside(d.rect("fx.on"), st["details_rect"])
+    for retired in ("fx", "camera"):
+        r.reg["ui.page"].set(PAGE_KEYS.index(retired))
+        assert PAGE_KEYS[r.panel.page] == retired
+        d.run(d.wait(3))
+        assert ui_pane.showing(r.panel) == "selection" and st["pane_drawn"] == ["selection"]
     # set straight, not through the param (⌘[ / ⌘]'s history): the same
     r.panel.page = PAGE_KEYS.index("seq")
     d.run(d.wait(3))
@@ -115,11 +113,13 @@ def test_page_keys_are_append_only_so_saved_indices_keep_their_slot(pane):  # no
     assert ui_pane.showing(r.panel) == "selection" and "lfo" not in st["pane_drawn"]
 
     # the table `ui.page` indexes names a section in every slot, GRAPH's being the selection;
-    # the playlist's slot is kept for saved bindings (the meta controller's now) and shows the
-    # selection, the LFO page's too, and the LOOKBACK page's shows fx
+    # the retired slots are kept for saved bindings and show the selection
     assert ui_pane.section_of("graph") == "selection"
     assert {k for k in PAGE_KEYS if ui_pane.section_of(k) != k} == {"graph", "playlist",
-                                                                    "lookback", "lfo"}
+                                                                    "lookback", "fx", "camera",
+                                                                    "lfo"}
+    assert {ui_pane.section_of(k) for k in ("playlist", "lookback", "fx", "camera", "lfo")} == {
+        "selection"}
     assert set(ui_pane.KEYS) - set(PAGE_KEYS) == {"selection"}
     # append-only: every saved binding keeps its slot
     assert PAGE_KEYS.index("players") == 16 and PAGE_KEYS.index("system") == 15
@@ -148,7 +148,7 @@ def test_every_section_has_an_icon_and_a_place_in_the_row():
     assert whole[:len(ui_pane.TABS)] == ui_pane.TABS
 
 
-@pytest.mark.parametrize("w, kept", [(0.0, 1), (80.0, 1), (320.0, 7), (10_000.0, 16)])
+@pytest.mark.parametrize("w, kept", [(0.0, 1), (80.0, 1), (320.0, 7), (10_000.0, 14)])
 def test_the_row_holds_what_its_width_allows_and_the_ellipsis_the_rest(w, kept):
     """`split` hands the row as many sections as fit and the ellipsis the
     rest — every section, once, in the row's order; a row wide enough for all
@@ -244,11 +244,9 @@ def test_a_section_shown_by_a_click_has_its_controls_found_by_id(pane, key):  # 
 
 
 STAGE2_IDS = {
-    "fx": "fx.on",
     "media": "media.a.rate",
     "seq": "chip.seq.run",
     "audio": "audio.mic",
-    "camera": "camera.zoom",
     "output": "output.fullscreen",
 }
 
