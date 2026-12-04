@@ -94,6 +94,7 @@ from . import modbank
 from . import modifiers as modmod
 from . import schema as schemawords
 from .groupwords import group_word
+from .media import ids as media_ids
 from .routing import Binding, Macro, base_scheme, is_continuous, is_macro, meta_refusal
 from .routing_sources import nsew
 
@@ -907,7 +908,7 @@ def _bins_of(doc: Mapping, render: Iterable[str]) -> dict[str, list]:
 def _check_media(doc: Mapping, render: Iterable[str]) -> list[str]:
     """`check`'s words on a fragment's `media` section: a map of
     `channels`, each a member channel's letter to a bin of at most sixteen
-    source ids or nulls."""
+    source ids (`media.ids.parse`'s) or nulls."""
     if MEDIA not in doc:
         return []
     media = doc[MEDIA]
@@ -922,6 +923,14 @@ def _check_media(doc: Mapping, render: Iterable[str]) -> list[str]:
         elif not isinstance(b, list) or len(b) > BIN or not all(
                 x is None or isinstance(x, str) for x in b):
             out.append(f"{MEDIA}: channel.{c}'s bin is not {BIN} source ids at most")
+        else:
+            for i, sid in enumerate(b):
+                if sid is None:
+                    continue
+                try:
+                    media_ids.parse(sid)
+                except ValueError:
+                    out.append(f"{MEDIA}: channel.{c}[{i}] {sid!r} is not a source id")
     return out
 
 
