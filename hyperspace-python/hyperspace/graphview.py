@@ -6257,7 +6257,8 @@ def _seen_copied(doc: dict, name: str) -> list[str]:
 
 
 NO_CHANNELS = "the patch has no channel: add one from media ▸ channel"
-CHANNEL_ADDED = "{name} added: fill its bin on MEDIA and wire it into a picture port"
+CHANNEL_ADDED = ("{name} added: pick its sources in its side pane and wire it into a "
+                 "picture port")
 CHANNELS_FULL = f"{len(rgraph.MEDIA_CHANNELS)} channels is the most: delete one to add another"
 
 

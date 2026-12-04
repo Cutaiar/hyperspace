@@ -268,6 +268,7 @@ from . import (
     ui_kit,
     ui_lfo,
     ui_loadable,
+    ui_media,
     ui_menu,
     ui_pad,
     ui_pane,
@@ -5705,6 +5706,9 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
     if ui_kinect.is_kinect_node(n):             # the Kinect's controls and telemetry
         ui_kinect.body(panel, n.ref)
         return
+    if n.kind == "channel":                     # a channel: picture, bin, source, transport
+        ui_media.body(panel, rgraph.channel_letter(n.id.partition(":")[2]) or "a")
+        return
     if n.id == TEMPO_NODE and ui_tempo.shown(panel):   # the clock: the head's controls
         ui_tempo.row(panel)
         imgui.push_text_wrap_pos(0.0)
@@ -5962,13 +5966,6 @@ def _page_of_group(group: str) -> str | None:
     return None
 
 
-def _media_sel(c: str):
-    def sel(panel) -> None:
-        from . import ui_media
-        ui_media._state(panel)["sel"] = c
-    return sel
-
-
 def _env_sel(k: int):
     def sel(panel) -> None:
         from . import ui_seq
@@ -6028,8 +6025,8 @@ def home_page(n: graphview.VNode):
     nothing to select) — the side panel's "open on <PAGE>" chip. None for a
     page node (`page_node`: its selection is its page) and for a node with
     no page: a switch (the side panel is its control), a modifier (GRAPH is
-    its editor), an LFO (its selection view is its whole editor), a macro,
-    a controller. Pure: no imgui."""
+    its editor), an LFO and a media channel (each one's selection view is
+    its whole editor), a macro, a controller. Pure: no imgui."""
     if page_node(n) is not None:
         return None
     r = n.ref
@@ -6042,9 +6039,6 @@ def home_page(n: graphview.VNode):
     if n.kind == "group":
         key = _page_of_group(n.id.partition(":")[2])    # the group's key; the label is words
         return (key, None) if key is not None else None
-    # by the wired frame's ids — a channel `render:channel.<c>`
-    if isinstance(r, rgraph.MediaNode):
-        return ("media", _media_sel(r.channel))
     if isinstance(r, rgraph.PatternNode):
         return ("faces", None)
     if isinstance(r, rgraph.Shape):

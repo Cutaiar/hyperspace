@@ -296,7 +296,7 @@ ruff and the prose audit, with ARCHITECTURE, DECISIONS and DEBT kept true.
 |---|---|---|
 | **A — channels the patch has** (built) | the `channel` entry; `Channels.hold`; `params.declare_channels`; `_settle`; the alphabet; a filled bin keeps a channel on load; a new patch has `channel.a`; the picker adds the next letter, Delete removes (with what it fed said), undo; a channel is never idle; the switch spawn over the patch's channels; the starters bring their own channel; the MEDIA page draws only the patch's channels | done |
 | **B — the patch's own** (built) | out of `FIXTURE_KINDS` (no lock; groupable); patch files carry a channel and its bin (a `media` key; no bump, an older build refuses it in words); a spawn lands it at the next free letter; `MediaTextures.keep` | done |
-| **C — the selection view is the editor** | picture, playhead, status, bin grid, source picker popup, transport and key rows in the side pane at `SIDE_MIN`; `media_watch` follows the selection; checked in the real app with drive-the-app | 3–4 days |
+| **C — the selection view is the editor** (built) | picture, playhead, status, bin grid, source picker popup, transport and key rows in the side pane; `media_watch` follows the selection; a drop with no channel makes one; checked in the real app with drive-the-app | done |
 | **D — the MEDIA page retired** | the section, the chip and the page go; the `PAGE_KEYS` slot retired; GRAPH's missing-media line; NDI send on the output node; `ui_media` cut to what C uses; DECISIONS rows superseded | 1–2 days |
 
 A and B could merge as one if the owner prefers fewer, larger PRs. C does
