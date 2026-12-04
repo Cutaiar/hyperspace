@@ -80,6 +80,10 @@ GAIN_W = 110.0             # the channel's sound level on the source's line
 COL_MIN = 40.0             # px: a channel column thinner than this (the side pane) and
                            # the row is halved
 ROW_MAX = 8                # channels to a row at most
+CELL_COLS = 4              # a channel node's bin: sixteen cells, four to a row
+PICKER_W = 420.0           # the source picker's popup: the library's width on MEDIA
+SOURCE_POPUP = "##media.source.{c}"    # a channel's source picker, by its letter
+CELL_MENU = "##media.cell.{c}"         # a full cell's menu
 PIC_MAX_H = 25.0           # a channel's picture is 16:9 of its column, never taller than
                            # this (the panel at ui.PANEL_W): the page fits on a wider one
 THUMBS_KEPT = 512          # decoded thumbnails held for the renderer: the least recently
@@ -230,10 +234,14 @@ def _banner(state) -> None:
 
 # ---- the library ----
 
-def _library(panel, st: dict, rows_shown: int = LIST_ROWS) -> None:
+def _library(panel, st: dict, rows_shown: int = LIST_ROWS, cell: str = "") -> None:
+    """The library: its tabs, Add file…, the search and the rows. `cell`
+    (`"A 3"`) draws it as the picker for that cell — a row clicked goes
+    there, so there is no Copy to shared (a cell's menu has it)."""
     folder = folder_of(panel)
     # the last thing done (an add, a copy, an assign) in the title's note
-    note = st["said"] or "pick, then click a cell"
+    note = (f"click one: it goes in {cell}" if cell
+            else st["said"] or "pick, then click a cell")
     panel._section("library", note=_fit_note("library", note))
     for k, label in enumerate(TABS):
         if k:
@@ -258,10 +266,14 @@ def _library(panel, st: dict, rows_shown: int = LIST_ROWS) -> None:
         ui.tooltip("A file anywhere on this Mac, read where it is: listed under "
                           "This Mac. Copy to shared puts it in the cloud folder.")
     copy = "Copy to shared"
-    imgui.set_next_item_width(-(ui.button_w(copy) + imgui.get_style().item_spacing.x))
+    imgui.set_next_item_width(-1 if cell else
+                              -(ui.button_w(copy) + imgui.get_style().item_spacing.x))
     imgui.push_font(ui._FONTS["ui"], ui.FONT_BASE)
     _, st["search"] = ui.input_text_with_hint("##media.search", "search", st["search"])
     imgui.pop_font()
+    if cell:
+        _rows(panel, st, rows_shown)
+        return
     imgui.same_line()
     pick = st["pick"] or ""
     can = (folder is not None and getattr(folder, "shared", None) is not None
@@ -274,6 +286,12 @@ def _library(panel, st: dict, rows_shown: int = LIST_ROWS) -> None:
         ui.tooltip("The picked file copied into the shared folder, so the other Mac "
                           "has it too" if getattr(folder, "shared", None) is not None else
                           "no shared folder: set [library] path in config.toml")
+    _rows(panel, st, rows_shown)
+
+
+def _rows(panel, st: dict, rows_shown: int) -> None:
+    """The library's list on its tab, in a child of `rows_shown` rows (only
+    those in view drawn and thumbnailed), then Find NDI on the Live tab."""
     rows = items(panel, st["tab"])
     if imgui.begin_child("##media.list", imgui.ImVec2(0, rows_shown * ROW_H + 4)):
         if not rows:
@@ -389,10 +407,12 @@ def _empty_words(panel, tab: int) -> str:
 
 def _row(panel, st: dict, it: Item) -> None:
     w = imgui.get_content_region_avail().x
-    imgui.invisible_button(f"##item.{it.sid}", imgui.ImVec2(w, ROW_H - 4))
+    # a pick on the click's release over the row: pressed and dragged off,
+    # nothing is picked (in a cell's picker a pick lands in the cell)
+    hit = imgui.invisible_button(f"##item.{it.sid}", imgui.ImVec2(w, ROW_H - 4))
     a, b = imgui.get_item_rect_min(), imgui.get_item_rect_max()
     st["rects"][("item", it.sid)] = (a.x, a.y, b.x, b.y)
-    if imgui.is_item_clicked(imgui.MouseButton_.left):
+    if hit:
         st["pick"] = None if st["pick"] == it.sid else it.sid
     picked = st["pick"] == it.sid
     dl = imgui.get_window_draw_list()
@@ -595,10 +615,10 @@ def _free_cells(state, first: str):
 
 def intake(panel, paths) -> str:
     """Files dropped on the window: each into the next empty cell of the
-    selected channel (then the next channel with room), the channel's slot
-    cued on the last one — so its `channel.<c>` node on GRAPH has the
-    picture, and is no longer an idle empty channel. One undo step. Returns
-    what it said (also on the MEDIA page's line)."""
+    channel last selected on GRAPH (then the next channel with room), the
+    channel's slot cued on the last one. A patch with no channel gets one
+    first (GRAPH's add, its own undo step). One undo step for the files.
+    Returns what it said (also in the channel's side pane)."""
     st = _state(panel)
     state, folder = media_of(panel), folder_of(panel)
     files = media_paths(paths)
@@ -608,8 +628,11 @@ def intake(panel, paths) -> str:
         st["said"] = "nothing to add: drop a picture or a clip"
         return st["said"]
     if not state.channels:
-        st["said"] = "the patch has no channel: add one on GRAPH (media ▸ channel)"
-        return st["said"]
+        from . import ui_graph  # (GRAPH's edit; imported late: a cycle)
+        why = ui_graph.add_render(panel, ui_graph.render_edit(panel), "channel")
+        if why is not None or not state.channels:
+            st["said"] = why or "no channel to put it in"
+            return st["said"]
     cells = _free_cells(state, _sel(st, state))
     put = list(zip(cells, files))
     if not put:
@@ -913,6 +936,184 @@ def _selected(panel, st: dict, state) -> None:
         imgui.same_line(imgui.get_content_region_avail().x + imgui.get_cursor_pos_x()
                         - ui._readout_width(clock))
         ui._readout(clock, ui.DIM)
+
+
+# ---------------------------------------------------------------- a channel node
+
+def body(panel, c: str) -> None:
+    """Channel `c`'s node's side pane on GRAPH, its whole editor: the
+    picture with its status and playhead, the bin as sixteen cells — an
+    empty one's click opens the library as a picker for that cell (one pick
+    puts it there), a full one's click cues it, a right-click its menu
+    (another source, copy to shared, empty) — then its transport, sound and
+    black is clear. The renderer reads this channel alone for the picture
+    (`media_watch`)."""
+    st = _state(panel)
+    st["rects"] = {}
+    st["uploads"] = 0
+    _poll_jobs(panel, st)
+    state = media_of(panel)
+    if state is None or c not in state.channels:
+        imgui.text_disabled(f"channel {c.upper()} is not this patch's")
+        return
+    st["sel"] = c
+    r = getattr(panel, "renderer", None)
+    if r is not None and hasattr(r, "media_watch"):
+        r.media_watch = {c}
+    w = imgui.get_content_region_avail().x
+    _picture(panel, state, c, w)
+    _cells(panel, st, state, c, w)
+    _selected(panel, st, state)
+    _source_popup(panel, st, c)
+    _cell_menu(panel, st, state, c)
+    if st["said"]:
+        imgui.push_text_wrap_pos(0.0)
+        imgui.text_disabled(st["said"])
+        imgui.pop_text_wrap_pos()
+
+
+def _picture(panel, state, c: str, w: float) -> None:
+    """Channel `c`'s picture at the pane's width, 16:9, its border the
+    status's colour, the playhead under it; a source this Mac lacks said."""
+    r = getattr(panel, "renderer", None)
+    status = state.status(c)
+    dl = imgui.get_window_draw_list()
+    p0 = imgui.get_cursor_screen_pos()
+    p1 = imgui.ImVec2(p0.x + w, p0.y + w * 9 / 16)
+    dl.add_rect_filled(p0, p1, ui.u32(DEAD), 3.0)
+    shown = r.media_shown(c) if r is not None and hasattr(r, "media_shown") else None
+    if shown is not None:
+        tex, flipped = shown
+        _image(dl, tex.glo, tuple(tex.size), p0, p1, flipped)
+    dl.add_rect(p0, p1, ui.u32(_status_colour(status)), 3.0, 1.5)
+    y = p1.y + 3
+    head = state.playhead(c)
+    dl.add_rect_filled(imgui.ImVec2(p0.x, y), imgui.ImVec2(p1.x, y + BAR_H), ui.u32(ui.LINE))
+    if head is not None and head[1] > 0:
+        u = min(max(head[0] / head[1], 0.0), 1.0)
+        dl.add_rect_filled(imgui.ImVec2(p0.x, y), imgui.ImVec2(p0.x + w * u, y + BAR_H),
+                           ui.u32(ui.RED))
+    imgui.dummy(imgui.ImVec2(w, p1.y - p0.y + BAR_H + 6))
+    ch = state.channels[c]
+    sid = ch.bin[ch.index()]
+    if sid is not None and sid in set(state.missing()):
+        imgui.push_text_wrap_pos(0.0)
+        imgui.text_colored(ui.WARN, f"{sid}: not on this Mac — shows black")
+        imgui.pop_text_wrap_pos()
+
+
+def _cells(panel, st: dict, state, c: str, w: float) -> None:
+    """Channel `c`'s bin, four cells to a row in reading order: the slot on
+    the channel solid red, a held source grey, a missing one outlined in the
+    warning colour. An empty cell's click opens the source picker for it, a
+    full one's cues it; a right-click opens the cell's menu."""
+    ch = state.channels[c]
+    on = ch.index()
+    gone = set(state.missing())
+    cell_w = (w - CELL_GAP * (CELL_COLS - 1)) / CELL_COLS
+    top = imgui.get_cursor_screen_pos()
+    dl = imgui.get_window_draw_list()
+    for i in range(BIN):
+        cx = top.x + (i % CELL_COLS) * (cell_w + CELL_GAP)
+        cy = top.y + (i // CELL_COLS) * (CELL_H + CELL_GAP)
+        imgui.set_cursor_screen_pos(imgui.ImVec2(cx, cy))
+        hit = imgui.invisible_button(
+            f"##cell.{c}.{i}", imgui.ImVec2(cell_w, CELL_H),
+            imgui.ButtonFlags_.mouse_button_left | imgui.ButtonFlags_.mouse_button_right)
+        a, b = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+        st["rects"][("cell", c, i)] = (a.x, a.y, b.x, b.y)
+        sid = ch.bin[i]
+        if hit and imgui.is_mouse_released(imgui.MouseButton_.right):
+            if sid is not None:
+                st["menu"] = i
+                imgui.open_popup(CELL_MENU.format(c=c))
+        elif hit and sid is None:
+            _pick_for(st, c, i)
+        elif hit:
+            slot = panel.reg.get(f"media.{c}.slot")
+            if slot is not None:
+                panel._real(slot).set_value(float(i))
+        if imgui.is_item_hovered():
+            words = [f"{c.upper()} {i + 1}: {sid or 'empty'}"]
+            if sid in gone:
+                words.append("not on this Mac: shows black")
+            words.append("click: cue it" if sid else "click: pick its source")
+            if sid:
+                words.append("right-click: another source, copy to shared, empty")
+            ui.tooltip("\n".join(words))
+        if i == on and sid:
+            dl.add_rect_filled(a, b, ui.u32(ui.RED), 3.0)
+        elif sid:
+            dl.add_rect_filled(a, b, ui.u32(FULL), 3.0)
+        if sid in gone:
+            dl.add_rect(a, b, ui.u32(ui.WARN), 3.0, 2.0)
+        elif i == on and not sid:
+            dl.add_rect(a, b, ui.u32(ui.RED), 3.0, 2.0)
+        elif not sid:
+            dl.add_rect(a, b, ui.u32(ui.LINE), 3.0, 1.0)
+    rows = BIN // CELL_COLS
+    imgui.set_cursor_screen_pos(imgui.ImVec2(top.x, top.y + rows * (CELL_H + CELL_GAP)))
+    imgui.dummy(imgui.ImVec2(w, 4))
+
+
+def _pick_for(st: dict, c: str, i: int) -> None:
+    """The source picker opened for channel `c`'s cell `i`."""
+    st["target"], st["pick"] = (c, i), None
+    imgui.open_popup(SOURCE_POPUP.format(c=c))
+
+
+def _source_popup(panel, st: dict, c: str) -> None:
+    """The library as a picker for one cell (`st["target"]`): its tabs,
+    search, Add file… and Find NDI; a row picked goes into the cell, one
+    undo step, and the picker closes."""
+    imgui.set_next_window_size(imgui.ImVec2(PICKER_W, 0))
+    if not imgui.begin_popup(SOURCE_POPUP.format(c=c)):
+        return
+    target = st.get("target")
+    if target is None or target[0] != c:
+        imgui.close_current_popup()
+        imgui.end_popup()
+        return
+    _library(panel, st, cell=f"{c.upper()} {target[1] + 1}")
+    if st["pick"]:
+        assign(panel, c, target[1], st["pick"])
+        slot = panel.reg.get(f"media.{c}.slot")
+        if slot is not None:
+            panel._real(slot).set_value(float(target[1]))
+        st["pick"], st["target"] = None, None
+        imgui.close_current_popup()
+    imgui.end_popup()
+
+
+def _cell_menu(panel, st: dict, state, c: str) -> None:
+    """A full cell's menu: another source (the picker), copy it to the
+    shared folder (a file only this Mac has), empty it."""
+    if not imgui.begin_popup(CELL_MENU.format(c=c)):
+        return
+    got = st.get("menu")
+    i = got if isinstance(got, int) and 0 <= got < BIN else -1
+    sid = state.channels[c].bin[i] if i >= 0 else None
+    if sid is None:
+        imgui.close_current_popup()
+        imgui.end_popup()
+        return
+    if imgui.selectable(f"another source…##media.cell.{c}.pick", False)[0]:
+        imgui.close_current_popup()
+        imgui.end_popup()
+        _pick_for(st, c, i)
+        return
+    folder = folder_of(panel)
+    can = (folder is not None and getattr(folder, "shared", None) is not None
+           and sid.startswith(("local:", "file:")) and st["copy"] is None)
+    imgui.begin_disabled(not can)
+    if imgui.selectable(f"copy to shared##media.cell.{c}.copy", False)[0]:
+        st["pick"] = sid
+        copy_to_shared(panel)
+        st["pick"] = None
+    imgui.end_disabled()
+    if imgui.selectable(f"empty##media.cell.{c}.empty", False)[0]:
+        assign(panel, c, i, None)
+    imgui.end_popup()
 
 
 # the switch's id, what a driver clicks
