@@ -155,8 +155,8 @@ setters never prompt and are never blocked — an APC knob turned on a
 hand-owned param moves the value the hand returns to.
 
 Gating (`when`): any row may name a second *fed* source address — one an
-adapter hands in with `feed` (hand, ext, lfo), which is where switch-like
-lanes live; the analyzer's own lanes are not switches at all, so a row
+adapter hands in with `feed` (hand, ext, lfo, a pad's buttons as ``pad:RP``),
+which is where switch-like lanes live; the analyzer's own lanes are not switches at all, so a row
 gated on one stays shut. A gate has to read on (≥ 0.5) before the row
 acts at all — a pinch switch over a hand axis, so the same movement means
 one thing pinched and nothing open. A gated-off row stops modulating and
@@ -3692,6 +3692,11 @@ class Router:
         if quiet:
             lanes = [math.nan if i in quiet else v for i, v in enumerate(lanes)]
         self.sources.feed(axis, lanes)
+        # the buttons as gates: a route's `when` may name one (``pad:RP``)
+        held = qualified("pad", role)
+        held_lanes = getattr(pad, "held_lanes", None)       # (a shim pad may have none)
+        if held in self.sources.names and held_lanes is not None:
+            self.sources.feed(held, held_lanes())
         # each published pair's lane (nothing published, nothing fed)
         pairs = qualified(PAIR_SCHEME, role)
         pair_names = self.sources.names.get(pairs)
@@ -3783,6 +3788,9 @@ class Router:
         """The pad is gone, asleep, unplugged or its device closed: no release
         is coming. Its lanes off, and all `pad_left` does."""
         self.sources.feed(qualified("axis", role), None)
+        held = qualified("pad", role)            # a row gated on a button shuts
+        if held in self.sources.names:
+            self.sources.feed(held, None)
         pairs = qualified(PAIR_SCHEME, role)     # a pair's route lets go too
         if pairs in self.sources.names:
             self.sources.feed(pairs, None)
