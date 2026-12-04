@@ -552,7 +552,7 @@ APC_NEW_ROWS = (
 RETIRED_ROWS: frozenset[tuple[str, str, str, float]] = frozenset(
     (f"note:{k}:{apc40.N_CLIPSTOP}", "preset.save_new", "hold", 1.0) for k in range(8))
 # T belongs to GRAPH's tidy, not the overlay: the key lays the
-# canvas out again (`ui_graph.KEY`, no row here, as the player board's O), and the
+# canvas out again (`ui_graph.KEY`, no row here), and the
 # overlay keeps the panel's toggle and the APC40's MASTER select. A file written
 # earlier holds the old factory row, which would fire the overlay under every tidy;
 # `remap_factory` drops that exact row, with a note. A row the owner put on T is kept
