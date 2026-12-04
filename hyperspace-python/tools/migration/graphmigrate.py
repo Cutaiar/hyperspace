@@ -79,9 +79,10 @@ from hyperspace.schema import (
     group_number,
     schema_version,
     wire_end,
-    wired_kind,
 )
-from hyperspace.schema import section_effects as _wired_effects_of
+
+from . import oldsection as O
+from .oldsection import wired_kind
 
 FREE_SCHEMA = "hyperspace.preset/5"
 # `/6` is `/5` with the wired frame in the new ids; `/5` and below are
@@ -331,7 +332,7 @@ def _files(specs: Specs | None) -> set[str] | None:
     return {n.partition(".")[0] for n in specs} if specs else None
 
 
-def _wired_effects(spec: G.GraphSpec) -> set[str]:
+def _wired_effects(spec: O.OldSpec) -> set[str]:
     """The effects the section places or wires (a wire's end, a placement's too) —
     but for an `aux` wire, which places neither end: the effect
     stays in its run."""
@@ -340,7 +341,7 @@ def _wired_effects(spec: G.GraphSpec) -> set[str]:
         if G.is_aux(w):
             continue
         for name in (w.src, w.node):
-            if G.wire_node_kind(name) == "effect":
+            if O.wire_node_kind(name) == "effect":
                 out.add(name)
     return out
 
@@ -359,7 +360,7 @@ def _next_switch(nodes: list) -> int:
     return next(i for i in range(1, len(taken) + 2) if i not in taken)
 
 
-def _explicit_placements(spec: G.GraphSpec, nodes: list, wires: list) -> tuple[list, list]:
+def _explicit_placements(spec: O.OldSpec, nodes: list, wires: list) -> tuple[list, list]:
     """An unplaced section's (`nodes`, `wires`) with each wire a placement entry would write
     short (`graph.split_wires`: an effect fed by one wire and wired into
     nothing sits `after` its source; one wired into one output's or the
@@ -474,7 +475,7 @@ def migrate(doc: dict, specs: Specs, *, desk: list | None = None,
     # placement on an effect not on disk is refused there, and its effect
     # takes the run like any other)
     try:
-        spec = G.read_graph(section, effects=_files(specs), placements=True)
+        spec = O.read(section, effects=_files(specs), placements=True)
     except G.GraphError:
         spec = None                     # the loader says so and takes the default graph
     if spec is None or spec.wired:
@@ -547,7 +548,7 @@ def migrate(doc: dict, specs: Specs, *, desk: list | None = None,
         # frame off the section as left above (old ids)
         sec = out.get("graph") if isinstance(out.get("graph"), dict) else {}
         try:
-            old = G.read_graph(sec, effects=_files(specs), placements=True)
+            old = O.read(sec, effects=_files(specs), placements=True)
         except G.GraphError:
             return out, notes           # (not reached: the steps above write what reads)
         out["graph"] = wired_section(renamed(sec), old, backdrop_history=held_backdrop,
@@ -597,7 +598,7 @@ def wiring_for(values: dict, specs: Specs | None = None, section: dict | None = 
         doc["graph"] = section
     out, _ = migrate(doc, specs or {}, wire=False)
     section = out.get("graph")
-    spec = G.read_graph(section, effects=_files(specs)) if isinstance(section, dict) else None
+    spec = O.read(section, effects=_files(specs)) if isinstance(section, dict) else None
     got = spec.wiring() if spec is not None else G.Wiring(run=())
     return wired_wiring(got, look_of(values)) if wired else got
 
@@ -641,7 +642,7 @@ def _guide_of(n: int) -> str:
     return f"{G.wired_hands_name(n)}.guide"
 
 
-def frame_wires(spec: G.GraphSpec, *, backdrop_history: bool = False
+def frame_wires(spec: O.OldSpec, *, backdrop_history: bool = False
                 ) -> tuple[list[dict], list[dict]]:
     """The frame the retired `default_graph` built for `spec` under the default
     switches (`Shows()`: the scene, the hands over, not through), as
@@ -702,11 +703,11 @@ def _new_dst(dst: Any) -> Any:
     `output.2.guide`), else its node's (`history.image` → `lookback.image`)."""
     if not isinstance(dst, str):
         return dst
-    got = G.new_id(dst)
+    got = O.new_id(dst)
     if got != dst:
         return got
     node, dot, port = dst.rpartition(".")
-    return f"{G.new_id(node)}{dot}{port}" if dot else dst
+    return f"{O.new_id(node)}{dot}{port}" if dot else dst
 
 
 # the GRAPH canvas's node ids before the wired frame —
@@ -732,7 +733,7 @@ def renamed_canvas_id(nid: str) -> str:
         return nid
     if name.startswith("media.") and name.endswith("(wire)"):
         name = name[:-len("(wire)")]
-    return f"render:{G.new_id(name)}"
+    return f"render:{O.new_id(name)}"
 
 
 def renamed_layout(layout: dict[str, Any]) -> dict[str, Any]:
@@ -774,13 +775,13 @@ def renamed(section: Any) -> Any:
             continue
         if e.get("kind") == "history":
             e["kind"] = "lookback"
-        for key in G.PLACE_KEYS:
+        for key in O.PLACE_KEYS:
             if key in e:
-                e[key] = G.new_id(e[key])
+                e[key] = O.new_id(e[key])
     for w in out.get("wires") or []:
         if isinstance(w, dict):
             if "from" in w:
-                w["from"] = G.new_id(w["from"])
+                w["from"] = O.new_id(w["from"])
             if "to" in w:
                 w["to"] = _new_dst(w["to"])
     return out
@@ -801,7 +802,7 @@ def with_output_wires(section: dict, n: int, shows: Shows) -> dict:
 def _output_wires_into(section: dict, n: int, shows: Shows) -> dict:
     """`with_output_wires` less the hidden edges (`wired_section` writes
     those once, after every output)."""
-    spec = G.read_graph(section, placements=True)
+    spec = O.read(section, placements=True)
     got = output_wires(spec, n, shows)
     port = f"output.{n}."
     stood = {(w.src, w.dst) for w in spec.wires}
@@ -831,7 +832,7 @@ def _output_wires_into(section: dict, n: int, shows: Shows) -> dict:
 # `thirteen` makes each a node and a wire of the patch's own.)
 
 
-def _pictures_of(section: dict, spec: G.GraphSpec) -> list[str]:
+def _pictures_of(section: dict, spec: O.OldSpec) -> list[str]:
     """Every hands layer and guide `section` names, by a wire's end or an
     entry, in section order."""
     names: list[str] = []
@@ -868,12 +869,12 @@ def drawn_edges(section: Any, files: set[str] | None = None, *, guard: bool = Tr
     if not isinstance(section, dict) or section.get(G.FRAME_KEY) != G.WIRED_FRAME:
         return section
     try:
-        spec = G.read_graph(section, effects=files, placements=True)
+        spec = O.read(section, effects=files, placements=True)
     except G.GraphError:
         return section
     raw = [w for w in section.get("wires") or [] if isinstance(w, dict)]
     into = {w.get("to") for w in raw}
-    reach = G._wired_reach(spec.wires)
+    reach = O._wired_reach(spec.wires)
     add: list[dict] = []
 
     def put(src: str, dst: str) -> None:
@@ -900,7 +901,7 @@ def drawn_edges(section: Any, files: set[str] | None = None, *, guard: bool = Tr
         return section
     # (never a wire on a loop: the edge it stands for was never one either)
     every = [*spec.wires, *(G.Wire(w["from"], w["to"]) for w in add)]
-    loops = G.wire_loops(every, wired=True) if guard else {}
+    loops = O.wire_loops(every, wired=True) if guard else {}
     add = [w for w in add if G.Wire(w["from"], w["to"]) not in loops]
     if not add:
         return section
@@ -922,10 +923,10 @@ def _frame_loops(own: list, frame: list[dict]) -> list[tuple[dict, str]]:
             wires.append(G.Wire(x["from"], x["to"]))
         except (KeyError, TypeError, ValueError):
             wires.append(None)
-    return [(own[k], why) for k, why in sorted(G.loop_closers(stand, wires).items())]
+    return [(own[k], why) for k, why in sorted(O.loop_closers(stand, wires).items())]
 
 
-def wired_section(section: dict, spec: G.GraphSpec, *, backdrop_history: bool = False,
+def wired_section(section: dict, spec: O.OldSpec, *, backdrop_history: bool = False,
                   notes: list[str] | None = None) -> dict:
     """`section` (in the new ids already: `renamed`) as a wired frame:
     `"frame": "wired"` first; the hands entries without `into` and
@@ -960,7 +961,7 @@ def wired_section(section: dict, spec: G.GraphSpec, *, backdrop_history: bool = 
     for _ in range(rounds):
         entries, frame = frame_wires(now, backdrop_history=backdrop_history)
         run = now.wiring().run
-        drop = {(w.src, w.dst) for w in G._run_wires(tuple(run))} if run is not None else set()
+        drop = {(w.src, w.dst) for w in O._run_wires(tuple(run))} if run is not None else set()
         own, said = [], []
         for w in section.get("wires") or []:
             if isinstance(w, dict):
@@ -988,7 +989,7 @@ def wired_section(section: dict, spec: G.GraphSpec, *, backdrop_history: bool = 
         # (read again without them: the run, the look-back's picture, the
         # backdrop are the section's less what its read would refuse)
         now = replace(spec, wires=tuple(w for w in spec.wires
-                                        if (G.new_id(w.src), _new_dst(w.dst)) not in gone))
+                                        if (O.new_id(w.src), _new_dst(w.dst)) not in gone))
     else:
         raise RuntimeError(f"wired_section: the frame did not settle in {rounds} rounds")
     out = {G.FRAME_KEY: G.WIRED_FRAME, "nodes": [*nodes, *entries], "wires": [*own, *frame]}
@@ -1011,7 +1012,7 @@ def section_of(wiring: G.Wiring) -> dict:
     held = {e.name for e in effects}
     names = [*(wiring.run or ()), *(x for w in wiring.wires for x in (w.src, w.node))]
     for name in names:
-        if G.wire_node_kind(name) != "effect" or name in held:
+        if O.wire_node_kind(name) != "effect" or name in held:
             continue
         file, n = G.split_instance(name)
         if n > 1:
@@ -1022,17 +1023,17 @@ def section_of(wiring: G.Wiring) -> dict:
     # look-back frames (the dream is an effect)
     others: list[tuple[str, Any]] = [("composite", c) for c in wiring.composites]
     made = {"switch": G.SwitchAt, "delay": G.DelayAt, "resize": G.ResizeAt,
-            "echo": G.EchoAt}
+            "echo": O.EchoAt}
     seen: set[str] = set()
     for w in wiring.wires:
         for name in (w.src, w.node):
-            kind = G.wire_node_kind(name)
+            kind = O.wire_node_kind(name)
             if kind in made and name not in seen:
                 seen.add(name)
                 n = name.partition(".")[2]
                 others.append((kind, made[kind](int(n) if n.isdigit() else 1)))
-    spec = G.GraphSpec(hands=tuple(wiring.nodes()), laid=wiring.blend,
-                       history=G.HistoryAt(wiring.history), effects=tuple(effects),
+    spec = O.OldSpec(hands=tuple(wiring.nodes()), laid=wiring.blend,
+                       history=O.HistoryAt(wiring.history), effects=tuple(effects),
                        others=tuple(others))
     out = {"nodes": spec.to_json()["nodes"],
            "wires": _chain("frame", list(wiring.run or ()), "fx.image")}
@@ -1058,7 +1059,7 @@ def wired_of(wiring: G.Wiring, *, placements: bool = True, look: str = "off") ->
     default, draws no look-back) — only with `placements`, the last step —
     and made public parts (`retire_lookbacks`)."""
     section = section_of(wiring)
-    out = wired_section(renamed(section), G.read_graph(section),
+    out = wired_section(renamed(section), O.read(section),
                         backdrop_history=wiring.backdrop_history)
     if not placements:
         return out
@@ -1099,7 +1100,7 @@ def wired_wiring(wiring: G.Wiring, look: str = "off") -> G.Wiring:
 
 @functools.lru_cache(maxsize=64)
 def _wired_wiring(wiring: G.Wiring, look: str = "off") -> G.Wiring:
-    return G.read_graph(wired_of(wiring, look=look)).wiring()
+    return O.read(wired_of(wiring, look=look)).wiring()
 
 
 # ---------------------------------------------------------------- placements as wires
@@ -1151,7 +1152,7 @@ def placed_wires(section: Any, files: set[str] | None = None,
     if not isinstance(section, dict) or section.get(G.FRAME_KEY) != G.WIRED_FRAME:
         return section
     try:
-        spec = G.read_graph(section, effects=files, placements=True)
+        spec = O.read(section, effects=files, placements=True)
     except G.GraphError:
         return section
     pending = [e for e in spec.effects if e.placed]
@@ -1162,7 +1163,7 @@ def placed_wires(section: Any, files: set[str] | None = None,
         notes += [f"{n}: not wired" for n in refused]
     if not pending and not refused:
         return section
-    reached = G.reaches(spec)
+    reached = O.reaches(spec)
     wires = list(section.get("wires") or [])
 
     def into(port: str) -> str | None:
@@ -1205,7 +1206,7 @@ def placed_wires(section: Any, files: set[str] | None = None,
                     wires[k] = {**wires[k], "from": e.name}
                 at = read[0] if read else len(wires)
                 wires.insert(at, wire(node, f"{e.name}.image"))
-    nodes = [{k: v for k, v in n.items() if k not in G.PLACE_KEYS}
+    nodes = [{k: v for k, v in n.items() if k not in O.PLACE_KEYS}
              if isinstance(n, dict) and n.get("kind") == "effect" else n
              for n in section.get("nodes") or []]
     return {**section, "nodes": nodes, "wires": wires}
@@ -1216,13 +1217,11 @@ def placed_wires(section: Any, files: set[str] | None = None,
 
 def section_effects(section: Any) -> set[str]:
     """Every effect instance a `section` names — by an entry, a wire's
-    end (`schema.section_effects`), or (a section not yet through `twelve`)
+    end, in the old ids too (`oldsection.wired_kind`), or (a section not yet through `twelve`)
     a copy's `of` — the effects that exist in its loadable patch."""
-    out = _wired_effects_of(section)
-    for e in (section.get("nodes") or []) if isinstance(section, dict) else []:
-        if isinstance(e, dict) and e.get("kind") == "copy" and isinstance(e.get("of"), str):
-            out.add(e["of"])
-    return out
+    out: set[str] = set()
+    if not isinstance(section, dict):
+        return out
     for e in section.get("nodes") or []:
         if not isinstance(e, dict):
             continue
@@ -1518,7 +1517,7 @@ def seven(doc: dict, specs: Specs, *, desk: list | None = None) -> tuple[dict, l
     section = out.get("graph")
     if isinstance(section, dict) and section.get(G.FRAME_KEY) == G.WIRED_FRAME:
         try:
-            G.read_graph(section, effects=_files(specs), placements=True)
+            O.read(section, effects=_files(specs), placements=True)
         except G.GraphError:
             pass                            # (unreadable: the loader says so)
         else:
@@ -1541,7 +1540,7 @@ def seven(doc: dict, specs: Specs, *, desk: list | None = None) -> tuple[dict, l
     return out, notes
 
 
-def output_wires(spec: G.GraphSpec, n: int, shows: Shows) -> list[dict]:
+def output_wires(spec: O.OldSpec, n: int, shows: Shows) -> list[dict]:
     """Output `n`'s overrides of All outputs under `shows`:
     exactly the picture, hands and guide the retired `default_graph` gave output `n`
     for that switch state, with `_Wiring._put`'s output rules applied to
@@ -2696,7 +2695,7 @@ def master_switch(values: dict, ours: set[str], out_nodes: list, wires: list, re
         for end in (w.get("from"), w.get("to")) if isinstance(w, dict) else ():
             if isinstance(end, str) and not skip(end):
                 base = _effect_base(end)
-                if G.wire_node_kind(base, wired=True) == "effect":
+                if O.wire_node_kind(base, wired=True) == "effect":
                     declared.add(base)
     others = sorted(declared - ours)
     what = []
@@ -3256,7 +3255,7 @@ def thirteen(doc: dict, clouds: tuple[str, ...] | list[str] = ()) -> tuple[dict,
     got = doc.get(BUS_KEY)
     bus: dict = got if isinstance(got, dict) else {}
     cut = G.BusCuts.read(bus).cut
-    old_cut = {w for w in cut if G.is_old_cloud_wire(w)}
+    old_cut = {w for w in cut if O.is_old_cloud_wire(w)}
     section = doc.get("graph")
     out = dict(doc)
     if old_cut:
