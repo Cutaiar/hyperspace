@@ -52,8 +52,8 @@ def page(panel, dt: float) -> None:
 
 def spec(panel) -> list:
     """VIEW's form, as `ui_fields.rows` takes it: what shows depends on the
-    copies (more than one: their rows) and on the layout (a lattice: its
-    perspective)."""
+    faces (on: their opacity), the copies (more than one: their rows) and
+    on the layout (a lattice: its perspective)."""
     v = panel.view
     fh, rh = ui_fields.slider_h(), ui.FIELD_ROW_H
     out = [[("view.bright", fh)], [("view.speed", fh)], [("view.depth4", fh)],
@@ -62,8 +62,10 @@ def spec(panel) -> list:
     while sw:
         out.append([(pid, rh) for pid in sw[:2]] + ([("blank", rh)] if len(sw) == 1 else []))
         sw = sw[2:]
-    out += [[None], [("view.points_alpha", fh), ("view.lines_alpha", fh)],
-            [("view.screen_strokes", rh)]]
+    out += [[None], [("view.points_alpha", fh), ("view.lines_alpha", fh)]]
+    # the faces' opacity only while there are faces to show it
+    out.append([("view.faces_opacity", fh), ("view.screen_strokes", rh)] if v.faces
+               else [("view.screen_strokes", rh)])
     out += [[None], [("view.instances", fh, 2.0), ("view.inst_fit", fh, 1.0)]]
     if v.instances > 1:
         out.append([("view.inst_layout", rh), ("view.inst_motion", rh)])

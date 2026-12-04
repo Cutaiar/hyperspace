@@ -370,6 +370,9 @@ class ViewState(writes.Observed):
     yaw: float = 0.0
     pitch: float = 0.0
     faces: bool = False          # translucent face fills under the wireframe
+    # the faces' opacity: 0 the faint see-through fill, 1 opaque — the
+    # faces then write depth before the lines and points, which they hide
+    faces_opacity: float = 0.0
     three_d: bool = False        # hold a 4D shape's pose, turn it on in 3D (integrate)
     held: bool = False           # whether body is the held pose (three_d, as integrate last saw it)
     body: object = None          # a 4D shape's turn before its angles (4×4), None for none
