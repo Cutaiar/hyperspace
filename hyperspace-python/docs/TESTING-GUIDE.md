@@ -3141,7 +3141,7 @@ page open.
 
 **Needs:** laptop.
 
-**Do:** load ACID; GRAPH; click **expand all**, untick **patched only**.
+**Do:** load ACID; GRAPH; click **expand all**, then unfold a section on each box.
 
 **Right if:** the view settings are on the `shape` box, the acid's on
 `acid`, the trail's on `history`, the camera's on `eye`; tempo and the
@@ -3187,8 +3187,8 @@ cleanly.
 
 **Needs:** laptop alone, the control window at its normal size.
 
-**Do:** load TRIP; GRAPH; open (**+**) the analyzer and `shape` and untick
-**patched only**. 1. Drag from band 2's pin to `view.bright`'s round pin. 2. Drag
+**Do:** load TRIP; GRAPH; open (**+**) the analyzer and `shape` and unfold
+`shape`'s **view** section. 1. Drag from band 2's pin to `view.bright`'s round pin. 2. Drag
 that cable's end, from the round pin, onto `view.speed`'s round pin. 3.
 Drag a band onto a setting a route already drives: answer **Keep**, then
 again and **Replace**. 4. Right-click the empty canvas → **modifier ▸
@@ -3403,13 +3403,14 @@ between the same two boxes; SYSTEM over 2.3 ms.
 
 **Right if:** the hover says "24 cables: …", ten of them and "+ 14
 more"; the click lists those rows under the canvas; with only *apc40*
-open it is still one wire; with both open each control has its own
+open each mapped control has its own wire into *shape*'s one pin and an
+unmapped control has none; with both open each control has its own
 cable; **collapse all** brings the boxes back. (A wire of desk rows
 lists them as plain lines in the details: the desk's own lines on
 ROUTING edit them.) Pressing Delete on a
 wire says "expand a node to edit its cables" and deletes nothing.
 
-**Wrong if:** cables while one box is closed; a wire ending in mid-air.
+**Wrong if:** one fat wire from *apc40*'s title while it is open; a wire ending in mid-air.
 
 *(check 262)*
 
@@ -5935,7 +5936,7 @@ depth stub".
 
 **Needs:** the APC40; the hand camera for the last step.
 
-**Do:** load TRIP; GRAPH; untick **patched only** on both desk boxes.
+**Do:** load TRIP; GRAPH; open (**+**) both desk boxes and unfold their sections.
 Press SHIFT (it latches), then again. Drag a pin of *apc40 (SHIFT)* onto
 a square pin. With the hand camera on, open the hands box's folds.
 

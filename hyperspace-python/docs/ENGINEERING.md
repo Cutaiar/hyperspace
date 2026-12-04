@@ -2003,21 +2003,36 @@ retired (plan 28 N7, the owner's decision of 2026-10-20).
   patched", its loudest patched port "> right y 0.83", its layer, "51
   params · 32 patched", a modifier's kind and output, a macro's knob), no
   row per port, an ``in`` stub at the left of its title and an ``out``
-  stub at its right. Its **+** expands it (N2's ports: **patched only**
-  in the head's canvas menu and the node's own **all ports / patched only** chip within;
-  its port groups fold); **−** collapses it; that menu's **expand all** /
+  stub at its right. Its **+** expands it: its ports in one view, a section per port
+  group (`graphview.sections`), each folded to its header ("buttons
+  (17)") and its patched ports until its header is clicked. A section is
+  an accordion: its header a chevron (right folded, down open) and its
+  words on a band of its own, its port rows on a darker band, both the
+  node's full width (`ui_graph._section_head`, `_section_bands`); a port in no
+  group (an output, a picture port) is always drawn. An input's name
+  sits beside its pins on the left, an output's ends at its pin on the
+  right. A pin is lit (filled, in its
+  wire's colour) only while a wire drawn this frame ends on it
+  (`ui_graph.lit_pins`); unlit, it is an outline. **−**
+  collapses it; that menu's **expand all** /
   **collapse all** does every node. Which nodes are expanded is UI state
   only (not in the loadable patch or the show; every node collapsed at launch).
-- **One wire a node pair** (N7). While either end is collapsed, every
+- **One wire a node pair** (N7). While both ends are collapsed, every
   value and trigger cable from one node to another is one wire
   (`graphview.VBundle`, `graphview.wiring`) from stub to stub: coloured
   by what it carries (trigger only when all are), 2.5 px plus 0.5 px a
-  cable up to 7 px, faint while every cable is dormant. Hover: "<n>
+  cable up to 7 px, faint while every cable is dormant, dark stripes
+  leaning across it, flush with its edges (`ui_graph.stripes`; not
+  drawn zoomed out) so it never reads
+  as a single cable. Hover: "<n>
   cables: <source port> → <param>, …" (ten, then "+ k more"). Selected,
   the side pane lists its rows (each route as ROUTING's row); Delete is
-  refused: "expand a node to edit its cables". Both ends expanded, the
-  real cables. Render cables stay one each, ending on a collapsed node's
-  stub. On party-trip at 960 × 900: 64 wires for 238 cables, 1.27 ms.
+  refused: "expand a node to edit its cables". One end expanded, each
+  cable leaves that node's own port and ends on the collapsed node's
+  stub, an ordinary cable (hover, select, Delete); several cables from
+  one port to one node are one wire on that port. An expanded node's
+  stubs are unlit. Both ends expanded, the real cables. Render cables
+  stay one each, ending on a collapsed node's stub. On party-trip at 960 × 900: 64 wires for 238 cables, 1.27 ms.
 - **Patching a collapsed node** (N7): drag a cable onto its stub; let go
   and pick one of its ports from the menu (only what `Edit.refusal` lets
   through), and it lands through `Edit.connect` as any drag. Right-click
@@ -2069,7 +2084,7 @@ retired (plan 28 N7, the owner's decision of 2026-10-20).
   Hover: from → to, the reading, the depth, the `scale` and the gate; a
   cable a loop keeps off says so.
 - **The head** (row 1160): the deck row; **patches**; the **areas** menu; the **canvas**
-  menu (**expand all** / **collapse all**, **patched only**, **patch only**,
+  menu (**expand all** / **collapse all**, **patch only**,
   **output behind**, tint cables, gpu cost — its chip's words are what is on);
   **Turbo Tidy** — every node collapsed, the idle lines shut, every position
   forgotten (one undo step), laid out again in the areas and the canvas

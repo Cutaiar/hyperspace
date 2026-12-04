@@ -77,6 +77,13 @@ def test_cable_nearness_follows_the_drawn_curve_nearest_first():
     assert graphview.cable_near(view, pins, (40.0, 80.0)) is None
     assert graphview.cable_near(view, pins, mid, skip=("n2",)) is None
 
+    # a wire drawn to a collapsed node's stub is found where it is drawn: by
+    # the ends the page drew it between, its own pin not being on the canvas
+    stubbed = {"out:a": pins["out:a"], graphview.stub_in("n2"): pins["mod:x"]}
+    assert graphview.cable_near(view, stubbed, mid) is None
+    drawn = {"c": ("out:a", graphview.stub_in("n2"))}
+    assert [c.id for _, c in graphview.cables_near(view, stubbed, mid, ends=drawn)] == ["c"]
+
     # a dragged node over cables: each within `NEAR` of its centre - or, given
     # its size, through its box - with its distance from the centre, nearest
     # first; one outside the box is not under it

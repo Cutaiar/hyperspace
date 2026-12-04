@@ -148,6 +148,7 @@ from typing import cast
 import mido
 
 from . import apc40, generic, seq_page
+from .desk_shape import Shape
 from .idle_lights import IdleLights
 from .learn import Learn
 from .midiports import port_names
@@ -422,6 +423,9 @@ class MidiIO:
     # the entry's idle animation (idle_lights.py), set by `devices.MidiDevice.open`;
     # a class default so a desk made before it existed reads None after a hot reload
     idle: IdleLights | None = None
+    # what this desk's knobs and faders are, as heard (desk_shape.py): set by
+    # `devices.MidiDevice.open` for a desk whose profile lists none
+    shape: Shape | None = None
 
     def __init__(self, registry: Registry, table: Bindings | None = None, *,
                  path: Path | None = None, port: str | None = None, profile: str = "apc40",
@@ -851,6 +855,8 @@ class MidiIO:
         if fell:
             self._reenter()
         ch = getattr(self.profile, "in_channel", lambda k, c, n: c)(kind, ch, number)
+        if kind == "cc" and self.shape is not None:
+            self.shape.hear(ch, number, value)
         if kind != "note":          # where the control is now (`redraw`)
             full = 16383.0 if kind == "pitch" else 127.0
             self.__dict__.setdefault("_hw", {})[(kind, ch, number)] = value / full

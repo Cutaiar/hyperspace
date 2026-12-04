@@ -49,17 +49,19 @@ def test_saved_positions_are_kept_and_the_auto_layout_overlaps_nothing(shell_rig
     assert apart(boxes)
 
     # an expanded node is as tall as it is drawn, and the node under it clears it
-    ports = [graphview.VPort(f"p{i}", "p", "in", param=f"x{i}") for i in range(10)]
+    ports = [graphview.VPort(f"p{i}", "p", "in", param=f"x{i}", group="ab"[i % 2])
+             for i in range(10)]
     tall = graphview.View(nodes=[graphview.VNode("a", "lfo", "a", ports=ports),
                                  graphview.VNode("b", "lfo", "b")])
-    flat = graphview.auto_layout(tall)
-    full = graphview.auto_layout(tall, expanded=lambda nid: nid == "a")
     a, b = tall.node("a"), tall.node("b")
-    assert graphview.height(a, full=True) > graphview.height(a)
-    for lay, full_a in ((flat, False), (full, True)):
-        assert apart([("a", *lay["a"], graphview.height(a, full=full_a)),
+    opened = frozenset({("a", "a")})
+    folded = graphview.auto_layout(tall)
+    unfolded = graphview.auto_layout(tall, unfolded=opened)
+    assert graphview.height(a, opened) > graphview.height(a)
+    for lay, sections in ((folded, frozenset()), (unfolded, opened)):
+        assert apart([("a", *lay["a"], graphview.height(a, sections)),
                       ("b", *lay["b"], graphview.height(b))])
-    assert full["b"][1] > flat["b"][1]                       # pushed down by the expanded node
+    assert unfolded["b"][1] > folded["b"][1]                 # pushed down by the unfolded section
 
 
 @pytest.mark.slow
