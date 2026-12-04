@@ -3717,6 +3717,8 @@ def group_edit(panel) -> graphview.Edit | None:
     e.push = lambda label: undo.push(label, load=True)
     e.loaded_patch = getattr(getattr(panel, "library", None), "loaded_patch", None)
     e.slots = getattr(panel, "outputs", None) or ()     # (a window's name, in the chip's words)
+    store = getattr(getattr(panel, "devices", None), "store", None)
+    e.device_entries = (lambda: list(store.raw)) if store is not None else (lambda: ())
     return e
 
 

@@ -1647,7 +1647,7 @@ class LoadedPatch:
             left = [cid for cid in nodes if cid in held]
             if len(left) == len(nodes):
                 continue
-            if left:
+            if left or g.get("devices"):           # (a group of devices alone stands)
                 g["nodes"] = left
             else:
                 groups.remove(g)
@@ -1664,7 +1664,7 @@ class LoadedPatch:
         out = []
         for g in groups:
             nodes = [cid for cid in g.get("nodes", ()) if cid in held]
-            if nodes:
+            if nodes or g.get("devices"):           # (a group of devices alone stands)
                 out.append(group_entry({**g, "nodes": nodes}))
         return out
 
