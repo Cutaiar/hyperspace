@@ -111,13 +111,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** read `input_queue_characters` in the trigger path of `interact.select` and run `next_match` over the items.
 - **Cost while it stays:** a keyboard parity gap with the browser's Select.
 
-### legacy-ghost-n-mirror-id
-
-- **Where:** `hyperspace/params.py:SHARED_META_KEYS`
-- **What it does now:** `ghost.<n>.mirror` is no param (a hands node's state follows `ghost.mirror`), but an old show may still hold the id. Shared meta is matched on an id's last segment, so `SHARED_META_KEYS` keeps classing that id as the meta controller's, and no look takes it.
-- **The proper fix:** once old shows no longer carry `ghost.<n>.mirror` (a migration drops it on read), match shared meta on the exact id and drop the leftover case.
-- **Cost while it stays:** shared meta is matched by last segment rather than exact id, so a future `ghost.<n>.<key>` param named `mirror` would be classed as the room's without anyone choosing it.
-
 ### family-from-order-band
 
 - **Where:** `hyperspace/previews.py:ORDER_FAMILIES`, `hyperspace/previews.py:family_of`
@@ -159,13 +152,6 @@ fix deletes the entry and its pointers.
 - **What it does now:** the migration tests that stood on these files read them through `tools/migration/` (`tests/lifted.py`) and check what the app makes of the result, rather than building a minimal old document in code.
 - **The proper fix:** replace each with the smallest old document its test needs, built in the test, and drop the fixture.
 - **Cost while it stays:** a test's old input is a file to read rather than the two or three keys it is about.
-
-### install-tuning-old-ids
-
-- **Where:** `hyperspace/library.py:Install._take` (`routing.renamed_session`, the stick spring's `desk.pad.hz` / `.damp` read as today's knobs) and `Install.write` (`SPRING_BACKUP`); `hyperspace/loadable.py:LoadedPatch.load_doc` (`BMP_PREFIX`, the one bitmap file's ids)
-- **What it does now:** an install file's tuning, or a current loadable patch's values, that still names one of these old ids is read as it was at load, keyed on the id rather than a schema.
-- **The proper fix:** move the renames into the tool's migration (`tools/migration/shows.py`, `loadables.py`) and drop them from the app, as the schema ladders were.
-- **Cost while it stays:** two small content-keyed migrations still run at load, against the rule that old files are the tool's.
 
 ### bodymask-first-eye-first-copy
 
@@ -283,7 +269,7 @@ fix deletes the entry and its pointers.
 
 ### runtime-migrations-outside-the-tool
 
-- **Where:** `hyperspace/routing.py` (`Bindings.load`, `from_json` with `/1`–`/3` and no schema, `Binding.from_midi_v1`, `LEGACY_MIDI_FILE`, `Carried`, `legacy6_routes`, `migrate_v1`, `old_words`, `OVERLAY_ALIASES`, `migrate_scales`, `_drop_latches`, `remap_factory` with `OLD_DIAL`, `THEME_TO_BANK`, `APC_REMAP`, `BANK_REMAP`, `RETIRED_ROWS`, `RETIRED_KEY_ROWS`, `GONE_TARGETS`, `backup`, `announce`); `hyperspace/loadable.py:LoadedPatch.load_doc` (`migrate_scales` on every load, the retired module labels); `hyperspace/params.py` (`retaper_depths` at load, the `view.bmp_alpha` alias); `hyperspace/overlay.py` (the `overlay.*` alias params); `hyperspace/config.py` (`[overlay]` read as `[output]`, `_translate` of old device tables); `hyperspace/hands/core.py` (`hands.json` `/1` and `/2`); `hyperspace/surfaces.py` (`surfaces/1` and `/2`); `hyperspace/library.py` (the `presets/` and `projects/` folders still read and written, `last_show`, `LEGACY_DIRS`, `strays`, `RETIRED_MODULES`, `Install._take` dropping `render:camera`, `without_unsaved`, `_held_back`, `mirrors_apart`, the `.bak-v2-*` backups, the first-run copy of `config.toml` and `midi_map.json`); `hyperspace/graph.py:read_graph` (an old `dream` entry, a retired `lookback` entry); also `install-tuning-old-ids`, `legacy-ghost-n-mirror-id` and `graph-reads-old-sections`
-- **What it does now:** loadable patches, patches and installs of an older schema are refused and lifted by `tools/migrate_library.py`, but everything else that is stored still migrates itself in the app: `bindings.json` is migrated and rewritten at every launch, `config.toml`, `hands.json` and `surfaces.json` are read in old forms, the library still reads its old folders, and some old ids are aliases or content rules on the live load path. The tool covers loadables, patches, module presets and shows, and not `bindings.json`, `config.toml`, `devices.json`, `displays.json`, `hands.json`, `last_show`, the repository's `loadable/` folder or the test fixtures.
+- **Where:** `hyperspace/routing.py` (`Bindings.load`, `from_json` with `/1`–`/3` and no schema, `Binding.from_midi_v1`, `LEGACY_MIDI_FILE`, `Carried`, `legacy6_routes`, `migrate_v1`, `old_words`, `OVERLAY_ALIASES`, `migrate_scales`, `_drop_latches`, `remap_factory` with `OLD_DIAL`, `THEME_TO_BANK`, `APC_REMAP`, `BANK_REMAP`, `RETIRED_ROWS`, `RETIRED_KEY_ROWS`, `GONE_TARGETS`, `backup`, `announce`); `hyperspace/loadable.py:LoadedPatch.load_doc` (`migrate_scales` on every load); `hyperspace/overlay.py` (the `overlay.*` alias params); `hyperspace/config.py` (`[overlay]` read as `[output]`, `_translate` of old device tables); `hyperspace/hands/core.py` (`hands.json` `/1` and `/2`); `hyperspace/surfaces.py` (`surfaces/1` and `/2`); `hyperspace/graph.py:read_graph` (an old `dream` entry, a retired `lookback` entry); also `graph-reads-old-sections`
+- **What it does now:** loadable patches, patches and installs of an older schema are refused and lifted by `tools/migrate_library.py`, but everything else that is stored still migrates itself in the app: `bindings.json` is migrated and rewritten at every launch, `config.toml`, `hands.json` and `surfaces.json` are read in old forms, and some old ids are aliases or content rules on the live load path. The tool covers loadables, patches, module presets, shows, installs, the library's and the trash's folder names, `last_show` and the depths' retaper, and not `bindings.json` (beyond its retaper), `config.toml`, `devices.json`, `displays.json`, `hands.json`, the repository's `loadable/` folder or the test fixtures.
 - **The proper fix:** one migration tool covers every stored surface that names an id, a node or a kind (the loadable patch's values, pose, fractal, dive, units, graph, routes, desk, macros, modifiers, layout, groups, node mode and bus; patches and module presets, including their folder names; installs; `bindings.json`; `config.toml`'s `send`; `devices.json`; `displays.json`; the factory tables in code that stored rows are compared against), and the app reads only the current form of each, refusing anything else in words. Enum values saved as indices (`view.shape`, the copy layouts) are mapped by meaning, not just their ids renamed. The world model's migration is the first that has to cover all of them.
 - **Cost while it stays:** the app carries the history of every format it has had, and each change of an id has to be taught to several load paths, not one tool.
