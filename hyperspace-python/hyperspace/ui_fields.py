@@ -291,10 +291,17 @@ def field(panel, k, key: str, rect, label: str, value: float, lo: float, hi: flo
     own, t = panel._fine_throw(t0, w - thumb - 2 * GRAB_PAD)
     if own:
         changed = t is not None
-        v = value if t is None else z * (hi / z) ** t if log else lo + t * (hi - lo)
+        if t is None:
+            v = value
+        elif log:
+            v = lo if t <= 0.0 else z * (hi / z) ** t
+        else:
+            v = lo + t * (hi - lo)
     if tip and imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
         ui.tooltip(tip)
     if changed:
+        if not math.isfinite(v):            # a typed "nan" or "inf" writes nothing
+            return Reading(False, value, bool(active), False)
         undo.by_hand(True)
         v = min(max(round(v) if whole else v, lo), hi)
     return Reading(bool(changed), float(v), bool(active), bool(let_go))

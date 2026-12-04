@@ -168,6 +168,15 @@ def test_every_control_asks_through_request_with_its_value(rig, monkeypatch, tel
     case(Pane(rig, monkeypatch, dev, ui_graph.SIDE_W).d, dev)
 
 
+def test_a_typed_value_that_is_not_a_number_sends_nothing(rig, monkeypatch):
+    dev = Dev()
+    p = Pane(rig, monkeypatch, dev, ui_graph.SIDE_W)
+    for word in (float("nan"), float("inf"), 1e40):
+        p.d.run(p.d.enter("kinect.ir", word), p.d.park())
+    p.d.run(p.d.wait(2))
+    assert [k for k, v in dev.asked if k == "ir" and not 1 <= v <= 50] == []
+
+
 def test_drawing_asks_nothing_and_writes_no_param(rig, monkeypatch):
     dev = Dev()
     dev.watched = 0
