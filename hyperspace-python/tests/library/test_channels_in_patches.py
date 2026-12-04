@@ -1,5 +1,5 @@
 """A media channel is a patch's own node: a group holds it, a saved patch
-carries it with its bin under the lowest letter, and a spawn lands it at
+carries it with its bin under its own letter, and a spawn lands it at
 the host's next free letter with its bin and its params."""
 
 from support.graph_groups import rig, spawned, wires  # noqa: F401
@@ -32,37 +32,37 @@ def test_a_channel_is_the_patchs_own_node_no_lock_and_groupable():
     assert refused == [] and set(members.render) == {"channel.c", "backdrop"}
 
 
-def test_lift_carries_a_member_channels_bin_under_the_lowest_letter():
+def test_lift_carries_a_member_channels_bin_under_its_own_letter():
     bins = {"a": ["shared:a.png"], "c": [None, CLIP, None]}
     doc, refused = patches.lift(*parts(_doc()), ["render:channel.c", "render:backdrop"], bins)
     assert refused == []
-    assert {"kind": "channel", "channel": "a"} in doc["nodes"]
-    assert {"from": "channel.a", "to": "backdrop.image"} in doc["wires"]
-    assert doc["values"]["media.a.rate"] == -2.0 and "media.c.rate" not in doc["values"]
-    assert doc[patches.MEDIA] == {"channels": {"a": [None, CLIP]}}
-    assert "render:channel.a" in doc["layout"]
+    assert {"kind": "channel", "channel": "c"} in doc["nodes"]
+    assert {"from": "channel.c", "to": "backdrop.image"} in doc["wires"]
+    assert doc["values"]["media.c.rate"] == -2.0 and "media.a.rate" not in doc["values"]
+    assert doc[patches.MEDIA] == {"channels": {"c": [None, CLIP]}}
+    assert "render:channel.c" in doc["layout"]
     assert patches.check({**doc, "name": "x"}) == []
 
 
 def test_a_spawn_lands_a_channel_at_the_hosts_next_letter_with_its_bin():
     doc, _ = patches.lift(*parts(_doc()), ["render:channel.c", "render:backdrop"],
                           {"c": [CLIP]})
-    landing = spawn(doc, Host(names=frozenset({"channel.a", "channel.b", "backdrop"})))
+    landing = spawn(doc, Host(names=frozenset({"channel.a", "channel.c", "backdrop"})))
     assert landing.refusal is None
-    assert landing.renames == {"channel.a": "channel.c", "backdrop": "backdrop.2"}
-    assert {"kind": "channel", "channel": "c"} in landing.nodes
-    assert {"from": "channel.c", "to": "backdrop.2.image"} in landing.wires
-    assert landing.values["media.c.rate"] == -2.0
-    assert landing.bins == {"c": [CLIP]}
+    assert landing.renames == {"channel.c": "channel.b", "backdrop": "backdrop.2"}
+    assert {"kind": "channel", "channel": "b"} in landing.nodes
+    assert {"from": "channel.b", "to": "backdrop.2.image"} in landing.wires
+    assert landing.values["media.b.rate"] == -2.0
+    assert landing.bins == {"b": [CLIP]}
     alone = spawn(doc, Host(names=frozenset()))
-    assert alone.renames == {} and alone.bins == {"a": [CLIP]}
+    assert alone.renames == {"channel.c": "channel.a"} and alone.bins == {"a": [CLIP]}
 
 
 def test_a_spawn_with_no_letter_left_is_refused_whole():
     doc, _ = patches.lift(*parts(_doc()), ["render:channel.c"], {})
     full = frozenset(G.channel_name(c) for c in G.MEDIA_CHANNELS)
     landing = spawn(doc, Host(names=full))
-    assert landing.full == ("channel.a",) and "every letter" in landing.refusal
+    assert landing.full == ("channel.c",) and "every letter" in landing.refusal
 
 
 def test_check_refuses_a_bin_of_no_member_and_a_bin_too_long():
@@ -70,8 +70,8 @@ def test_check_refuses_a_bin_of_no_member_and_a_bin_too_long():
     doc["name"] = "x"
     assert patches.check({**doc, "media": {"channels": {"b": [CLIP]}}}) == [
         "media: channel.b is no member"]
-    assert patches.check({**doc, "media": {"channels": {"a": [CLIP] * 17}}}) == [
-        "media: channel.a's bin is not 16 source ids at most"]
+    assert patches.check({**doc, "media": {"channels": {"c": [CLIP] * 17}}}) == [
+        "media: channel.c's bin is not 16 source ids at most"]
     assert patches.check({**doc, "media": []}) == ["media is not a map of channels"]
 
 
@@ -86,6 +86,39 @@ def test_a_spawned_channel_lands_its_bin_in_the_host(rig):  # noqa: F811
     assert list(media.channels) == ["a", "b"]
     assert media.channels["b"].bin[0] == CLIP and rig.reg["media.b.rate"].value == -2.0
     assert ("channel.b", "backdrop.image") in wires(rig)
+
+
+def test_a_route_onto_a_channel_outside_the_patch_stays_on_it():
+    doc = _doc()
+    doc["routes"] = [{"source": "lfo:0", "target": "media.a.rate", "op": "push"}]
+    lifted, _ = patches.lift(*parts(doc), ["render:channel.c", "lfo.1"], {"c": [CLIP]})
+    landing = spawn(lifted, Host(names=frozenset({"channel.a", "channel.c"})))
+    assert landing.renames.get("channel.c") == "channel.b"
+    assert [r["target"] for r in landing.routes] == ["media.a.rate"]
+
+
+def test_a_spawn_takes_no_letter_a_landed_key_alone_declared(rig):  # noqa: F811
+    gs = rig.loaded_patch.graph
+    keyed = G.read_graph({"frame": "wired", "keys": ["channel.b"]})
+    gs.land(keyed, keyed.to_json())
+    rig.reg.media.assign("b", 0, "shared:mine.png")
+    doc, _ = patches.lift(*parts(_doc()), ["render:channel.c"], {"c": [CLIP]})
+    doc["name"] = "one channel"
+    rig.lib.save_patch(doc)
+    spawned(rig, "one-channel")
+    media = rig.reg.media
+    assert media.channels["b"].bin[0] == "shared:mine.png"
+    assert [c for c in media.channels if media.channels[c].bin[0] == CLIP] == ["a"]
+
+
+def test_a_spawned_bin_is_the_saved_ids_as_they_are(rig, monkeypatch):  # noqa: F811
+    doc, _ = patches.lift(*parts(_doc()), ["render:channel.c"], {"c": ["local:loop.mp4"]})
+    doc["name"] = "local loop"
+    rig.lib.save_patch(doc)
+    media = rig.reg.media
+    monkeypatch.setattr(media, "assign", lambda *a: (_ for _ in ()).throw(AssertionError(a)))
+    spawned(rig, "local-loop")
+    assert media.channels["b"].bin[0] == "local:loop.mp4"
 
 
 def test_the_canvas_marks_no_channel_outside_the_patch():

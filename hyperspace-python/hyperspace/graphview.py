@@ -5144,9 +5144,10 @@ class Edit:
                 notes.append(f"{len(missing)} value(s) for no param: " + ", ".join(missing[:4]))
         media = getattr(reg, "media", None)
         for c, sids in getattr(landing, "bins", {}).items():
-            if media is not None and c in media.channels:     # (each member channel's bin)
-                for i, sid in enumerate(sids):
-                    media.assign(c, i, sid)
+            if media is not None and c in media.channels:     # (each member channel's bin,
+                bin_ = media.channels[c].bin                  # as saved: no shared twin
+                for i, sid in enumerate(sids[:len(bin_)]):    # put for a local id)
+                    bin_[i] = sid
         kept = self._spawn_rows(landing, choices or {}, notes)
         if landing.macros:
             notes += table.set_macros({**table.macros_doc(), **copy.deepcopy(landing.macros)},
