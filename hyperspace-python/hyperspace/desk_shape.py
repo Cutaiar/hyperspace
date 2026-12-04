@@ -5,8 +5,9 @@ A profile that knows its device (`apc40`) lists its freedoms in code
 (`degrees_of_freedom`). A generic desk has no list until it is played: every CC it sends
 is heard here (`Shape.hear`), and a control is added once it has said what it is:
 
-  * CC n (n < 32) with CC n + 32 on the same channel is a 14-bit fader or knob, ``abs14``
-    on CC n (MIDI 1.0's pair, as `midi.heard_as`); CC n + 32 is never a control of its own.
+  * CC n (n < 32) whose messages come back to back with CC n + 32's on the same channel
+    is a 14-bit fader or knob, ``abs14`` on CC n (MIDI 1.0's pair, as `midi.heard_as`);
+    that CC n + 32 is then no control of its own. Moved apart, the two are two controls.
   * A control that sends one value twice running is a relative encoder or a jog (an
     absolute control sends only when it moved): never added.
   * Anything else that has sent `MIN_DISTINCT` values is ``abs``.
@@ -112,13 +113,16 @@ class Shape:
         self.controls: list[tuple[str, str]] = (
             _valid(_read(self.path).get(port)) if self.path is not None else [])
         self._values: dict[tuple[int, int], list[int]] = {}
-        self._seen: set[tuple[int, int]] = set()
+        self._pairs: dict[tuple[int, int], int] = {}     # MSB → times its LSB came beside it
+        self._prev: tuple[int, int] | None = None
         self._rejected: set[tuple[int, int]] = set()
+        self._rev = 0
 
     @property
     def serial(self) -> int:
-        """Moves whenever a control is added (what a cache of the rows keys on)."""
-        return len(self.controls)
+        """Moves whenever the controls change: one added, or a low half replaced by its
+        14-bit pair (what a cache of the rows keys on)."""
+        return self._rev
 
     def freedoms(self) -> list[tuple[str, ...]]:
         """What node mode fills, as a profile's `degrees_of_freedom` spells them."""
@@ -129,19 +133,28 @@ class Shape:
         return next((op for s, op in self.controls if s == source), ABS)
 
     def hear(self, ch: int, number: int, value: int) -> bool:
-        """One CC from the desk. True when it confirmed a control just now."""
-        key = (ch, number)
-        self._seen.add(key)
+        """One CC from the desk. True when it confirmed a control just now.
+
+        A 14-bit pair is told by its halves arriving back to back, message after message,
+        never by both having been heard at some time: two separate controls n and n + 32
+        meet only where one gesture ends and the next begins."""
+        key, prev = (ch, number), self._prev
+        self._prev = key
+        lo = number - LSB_OFFSET if number >= LSB_OFFSET else number
+        beside = (prev is not None and prev != key and prev[0] == ch and lo < LSB_OFFSET
+                  and {prev[1], number} == {lo, lo + LSB_OFFSET})
+        if beside:
+            self._pairs[(ch, lo)] = self._pairs.get((ch, lo), 0) + 1
+            if number != lo:
+                return False                # the low half: its MSB is the control
         if key in self._rejected or self._known(key):
             return False
-        if number >= LSB_OFFSET and number < 2 * LSB_OFFSET and (ch, number - LSB_OFFSET) in self._seen:
-            return False                    # a 14-bit pair's low half
         vals = self._values.setdefault(key, [])
         vals.append(value)
         del vals[:-KEEP]
         if len(vals) < MIN_MSGS:
             return False
-        if number < LSB_OFFSET and (ch, number + LSB_OFFSET) in self._seen:
+        if number < LSB_OFFSET and self._pairs.get(key, 0) * 2 >= len(vals):
             op = ABS14
         elif any(a == b for a, b in pairwise(vals)):
             self._rejected.add(key)         # an encoder or a jog
@@ -156,6 +169,7 @@ class Shape:
         lsb = f"cc:{ch}:{number + LSB_OFFSET}" if op == ABS14 else None
         self.controls = [c for c in self.controls if c[0] != lsb]
         self.controls.append((source, op))
+        self._rev += 1
         self._save()
         return True
 

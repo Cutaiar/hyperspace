@@ -53,6 +53,23 @@ def test_a_low_half_heard_first_is_dropped_once_its_pair_is_known():
     assert s.controls == [("cc:0:19", ABS14)]
 
 
+@pytest.mark.parametrize("first", [19, 51])
+def test_two_separate_faders_32_apart_stay_two_controls_in_either_order(first):
+    s = Shape()
+    second = 70 - first
+    turn(s, 0, first, range(10, 10 + MIN_MSGS))
+    turn(s, 0, second, range(40, 40 + MIN_MSGS + 1))   # its first message meets the other's last
+    assert sorted(s.controls) == [("cc:0:19", ABS), ("cc:0:51", ABS)]
+
+
+def test_the_serial_moves_when_a_low_half_is_replaced_by_its_pair():
+    s = Shape()
+    turn(s, 0, 51, range(1, 1 + MIN_MSGS))
+    before = s.serial
+    turn14(s, 0, 19)
+    assert len(s.controls) == 1 and s.serial != before
+
+
 def test_the_shape_is_kept_per_port_and_merged_on_disk(tmp_path):
     s = Shape("DDJ-FLX4", tmp_path)
     turn14(s, 0, 19)
@@ -114,3 +131,14 @@ def test_a_heard_14_bit_control_moves_its_param_through_both_halves(rig):  # noq
     assert p.norm > start
     rig.push(cc(3, 64, 5), cc(35, 1, 5))
     assert rig.midi._hw[("cc", 5, 3)] == pytest.approx((64 * 128 + 1) / 16383)
+
+
+def test_node_mode_rows_follow_a_low_half_replaced_by_its_14_bit_pair(rig):  # noqa: F811
+    node, _ = pick_node(rig.one)
+    rig.desk.entry = {"profile": "generic"}
+    rig.midi.shape = Shape()
+    turn(rig.midi.shape, 5, 35, range(1, 1 + MIN_MSGS))
+    assert rig.nd1.enter(DESK, node) is None
+    assert [(b.source, b.op) for b in rig.nd1.rows(DESK)] == [("cc:5:35", "abs")]
+    turn14(rig.midi.shape, 5, 3)
+    assert [(b.source, b.op) for b in rig.nd1.rows(DESK)] == [("cc:5:3", ROUTING_ABS14)]
