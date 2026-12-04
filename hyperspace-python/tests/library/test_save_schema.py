@@ -55,8 +55,8 @@ def _pattern_and_bin(app) -> None:
     reg["seq.1.1"].set(True)
     reg["seq.3.5"].set(True)
     reg["env.1.attack"].set(0.4)
+    _backdrop(app, "a")                 # (its wire gives the patch channel a)
     reg.media.assign("a", 0, CLIP)
-    _backdrop(app, "a")
 
 
 def test_the_app_reads_one_schema_and_the_tool_every_older_one():

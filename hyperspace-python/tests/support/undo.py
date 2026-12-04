@@ -23,14 +23,15 @@ DT = 1 / 60
 SETTLE = math.ceil(undo.SETTLE_S / DT) + 3      # frames that end a step for sure
 
 
-def boot(home, show: str | None = None, *, fx=None, ghost=None, sources=None):
+def boot(home, show: str | None = None, *, fx=None, ghost=None, sources=None, lfos=None):
     """app.main's construction order, headless, over `home` (opening `show`
     last when one is named). The deck is `Deck.build`'s, the one order
     `app.main` runs too; the rig around it is stand-ins: no GL (no renderer), a namespace for the audio
     engine, a bare `Output`, the panel's params without imgui, and one
     `MidiIO` over fake ports. `sources`: shared
     sources (routing_sources.Sources) for the deck's router to read, as a
-    second deck's would; None, its own."""
+    second deck's would; None, its own. `lfos`: the bank the deck starts
+    with; None, four seeded LFOs."""
     if show:
         opened_last(home, show)
     chain = Analyzer(Analyser())
@@ -79,7 +80,7 @@ def boot(home, show: str | None = None, *, fx=None, ghost=None, sources=None):
                       # shared sources bring their one clock
                       clock=(sources.clock if sources is not None and sources.clock
                              is not None else tempo.Clock(now=lambda: r.t)),
-                      lfos=lfo.LFOs(seed=1),
+                      lfos=lfos if lfos is not None else lfo.LFOs(seed=1),
                       hands=hands_setup, outputs=outputs_setup, panel=panel_setup,
                       devices=devices_setup, sources=sources)
     # the meta controller's stack, as `MetaController` builds it

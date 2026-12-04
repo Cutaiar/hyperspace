@@ -9,7 +9,7 @@ import av
 import numpy as np
 import pytest
 from support.media_audio import WAIT_S, _until, _write_clip
-from support.media_channels import FakeOpener, Here
+from support.media_channels import EIGHT, FakeOpener, Here
 from support.media_mixer import opened as opened_stream
 from support.media_mixer import rig
 
@@ -21,7 +21,7 @@ from hyperspace.media.source import FETCHING, READY
 
 def state(*files, **kw):
     op = FakeOpener(**kw)
-    return Channels(Here(*files), opener=op), op
+    return Channels(Here(*files), opener=op, letters=EIGHT), op
 
 
 @pytest.fixture(scope="module")
@@ -304,7 +304,7 @@ def test_a_video_stuck_opening_never_jams_the_closer(monkeypatch, tmp_path):
         if sid.endswith(".mp4"):
             return VideoSource(sid, tmp_path / "stuck.mp4")
         return op(sid, resolver)
-    m = Channels(Here("shared:stuck.mp4", "shared:a.png", "shared:b.png"), opener=opener)
+    m = Channels(Here("shared:stuck.mp4", "shared:a.png", "shared:b.png"), opener=opener, letters=EIGHT)
     try:
         ch = m.channels["a"]
         ch.bin[:3] = ["shared:stuck.mp4", "shared:a.png", "shared:b.png"]

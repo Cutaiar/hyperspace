@@ -1602,7 +1602,7 @@ def popup(ui, key: str, items, *, min_w: float = MIN_W, anchor=None,
     """Draw the menu `key` if ImGui has it open. Returns the chosen item id.
 
     `row_id(item, index)` names each row's hit target, for a host whose
-    tests find a row by its own id (Hyperspace's side pane: ``pane.fx``);
+    tests find a row by its own id (Hyperspace's side pane: ``pane.media``);
     by default a row is ``<key>.<index>``.
 
     `max_h` caps the panel's height: past it the rows scroll — the wheel

@@ -12,6 +12,7 @@ import time
 
 import numpy as np
 import pytest
+from support.media_channels import EIGHT
 from support.media_render import (
     RED,
     Still,
@@ -541,7 +542,7 @@ def test_the_media_page_previews_cost_two_small_uploads_a_frame(ctx):
     from hyperspace.media_tex import PREVIEW_W
     from hyperspace.render import PREVIEW_HZ, PREVIEWS_PER_FRAME
 
-    fakes = {c: Playing() for c in channels.CHANNELS}
+    fakes = {c: Playing() for c in EIGHT}
     r = _renderer(ctx, _media(**fakes))
     mt = r._media_textures()
     seen: set[str] = set()
@@ -549,21 +550,21 @@ def test_the_media_page_previews_cost_two_small_uploads_a_frame(ctx):
     t0 = time.monotonic()
     for _ in range(12):
         was = mt.uploads + mt.previews
-        r.media_watch = set(channels.CHANNELS)
+        r.media_watch = set(EIGHT)
         _draw(ctx, r, _empty())
         per_frame.append(mt.uploads + mt.previews - was)
-        seen |= {c for c in channels.CHANNELS if r.media_shown(c) is not None}
+        seen |= {c for c in EIGHT if r.media_shown(c) is not None}
         time.sleep(0.02)
     took = time.monotonic() - t0
     assert max(per_frame) <= PREVIEWS_PER_FRAME and mt.uploads == 0, per_frame
     assert mt.preview_bytes_max <= PREVIEW_W * (PREVIEW_W * 720 // 1280 + 1) * 4
-    assert seen == set(channels.CHANNELS)
-    assert mt.previews <= len(channels.CHANNELS) * (took * PREVIEW_HZ + 1)
+    assert seen == set(EIGHT)
+    assert mt.previews <= len(EIGHT) * (took * PREVIEW_HZ + 1)
     tex, flipped = r.media_shown("a")
     assert tex.size[0] <= PREVIEW_W and flipped
     # channel a under the scene: read and uploaded in full as the frame
     # needs it, and that is what the page shows
-    r.media_watch = set(channels.CHANNELS)
+    r.media_watch = set(EIGHT)
     _draw(ctx, _back(r), _empty())
     tex, _ = r.media_shown("a")
     assert tex.size == (1280, 720) and mt.uploads == 1
@@ -571,7 +572,7 @@ def test_the_media_page_previews_cost_two_small_uploads_a_frame(ctx):
 
 def test_the_tables_other_parts_mirror_stay_equal():
     """graph.py may not import the media package (the render stack's rule),
-    so it keeps the channel letters itself: the same eight, and the fit
+    so it keeps the channel letters itself: the same alphabet, and the fit
     modes `media_tex` draws are the channels' in order."""
     from hyperspace import media_tex
     from hyperspace.media import frame

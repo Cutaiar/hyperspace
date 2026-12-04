@@ -61,8 +61,8 @@ from hyperspace.graph import (
     LOOP_FACES,
     LOOP_PLAIN,
     MASK,
-    MEDIA_CHANNELS,
     NO_SOURCE,
+    OLD_CHANNELS,
     PICTURE_INTO_FIELD,
     PICTURE_INTO_MASK,
     PIN_WORDS,
@@ -234,7 +234,7 @@ def _id_pattern(template: str) -> re.Pattern:
     1, a hands node's from 2), `<c>` a channel."""
     n = r"[1-9][0-9]*" if template.startswith("output.") else _INSTANCE
     out = re.escape(template).replace(re.escape("<n>"), f"(?P<n>{n})")
-    return re.compile(out.replace(re.escape("<c>"), f"(?P<c>[{MEDIA_CHANNELS}])"))
+    return re.compile(out.replace(re.escape("<c>"), f"(?P<c>[{OLD_CHANNELS}])"))
 
 
 _NEW_MAP = [(_id_pattern(src), dst) for src, dst in NEW_IDS.items()]

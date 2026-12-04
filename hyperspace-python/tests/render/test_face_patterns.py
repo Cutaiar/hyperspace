@@ -440,8 +440,7 @@ def test_with_nothing_on_the_faces_no_face_pass_runs_and_the_frame_is_the_old_on
     """Off is bit-identical: with a pattern and with a bitmap, plain and
     multisampled, opaque and see-through, one copy and four, a frame is the
     frame a face program built from the frozen source draws, with an effect
-    aimed at the faces but off, the stack bypassed, fx.mix at 0 or the faces
-    off. No face target exists until an effect on the faces' run is on; then
+    aimed at the faces but off, at its mix 0 or the faces off. No face target exists until an effect on the faces' run is on; then
     it is FACE_PIC squared and never resized with the window."""
     from hyperspace.render import FACE_PIC, Renderer
 
@@ -466,13 +465,8 @@ def test_with_nothing_on_the_faces_no_face_pass_runs_and_the_frame_is_the_old_on
     want = _fdraw(ctx, old, _face_view(card, pattern=2))
     off = _aimed("plasma", "kaleido")
     off.values["plasma"]["on"] = off.values["kaleido"]["on"] = False
-    bypassed = _aimed("plasma")
-    bypassed.on = False
-    dry = _aimed("plasma")
-    dry.mix = 0.0
     dry_one = _aimed("plasma", mix=0.0)
-    for what, fx in (("off", off), ("bypassed", bypassed), ("fx.mix 0", dry),
-                     ("its mix 0", dry_one), ("none", FxState())):
+    for what, fx in (("off", off), ("its mix 0", dry_one), ("none", FxState())):
         r = _carded(Renderer(ctx, fx=fx), card)
         assert np.array_equal(_fdraw(ctx, r, _face_view(card, pattern=2)), want), what
         assert _unused(r) and r.face_error == "", what
@@ -754,3 +748,23 @@ def test_pulses_hats_still_sparkle_hours_into_a_set():
             assert 0.5 * start < lit(t) < 2.0 * start, t
     finally:
         ctx.release()
+
+
+@pytest.mark.slow
+def test_half_opaque_faces_under_opaque_media_never_cover_fully(ctx):
+    """Each pixel of a tetrahedron is under two faces: at opacity 0.5 each
+    covers half its full coverage more than its translucent one, so the
+    window's alpha stays short of 1; at 1 it reaches it."""
+    from hyperspace.render import Renderer
+
+    card = _card()
+
+    def alpha(k):
+        r = _carded(Renderer(ctx), card)
+        r.bg_alpha = 0.0
+        a = _fdraw(ctx, r, _face_view(card, shape=26, cut_through=False,
+                                      faces_opacity=k))[..., 3]
+        return int(a.max())
+
+    assert alpha(0.0) < alpha(0.5) < 240
+    assert alpha(1.0) == 255

@@ -64,17 +64,17 @@ def test_the_pass_runs_every_dependency_before_what_reads_it():
     g = P.ModGraph()
     for nid, kind in [("view.bright", "param"), ("lane:0", "source"), ("lfo:0", "lfo"),
                       ("lfo.1.depth", "param"), ("hand:right.y", "source"),
-                      ("fx.mix", "param"), ("macro.1", "macro")]:
+                      ("view.lines_alpha", "param"), ("macro.1", "macro")]:
         g.add(nid, kind)
     g.link("lfo:0", "view.bright", "mod", ("lfo:0", "view.bright"))
     g.link("lfo.1.depth", "lfo:0", "depth")
     g.link("hand:right.y", "lfo.1.depth", "mod", ("hand:right.y", "lfo.1.depth"))
-    g.link("lane:0", "fx.mix", "mod", ("lane:0", "fx.mix"))
-    g.link("macro.1", "fx.mix", "depth", ("lane:0", "fx.mix"))
+    g.link("lane:0", "view.lines_alpha", "mod", ("lane:0", "view.lines_alpha"))
+    g.link("macro.1", "view.lines_alpha", "depth", ("lane:0", "view.lines_alpha"))
     g.link("macro.1", "view.bright", "base")       # a scene-setter: never orders
     got = _ids(P.order(g))
     assert got == ["hand:right.y", "lfo.1.depth", "lfo:0", "view.bright", "lane:0",
-                   "macro.1", "fx.mix"]
+                   "macro.1", "view.lines_alpha"]
     for e in g.edges:                                # every ordering edge points forward
         if P.orders(g, e):
             assert got.index(e.src) < got.index(e.dst), e
@@ -90,22 +90,22 @@ def test_the_pass_runs_every_dependency_before_what_reads_it():
     assert _ids(P.order(h)) == ["b", "c", "a"]
     # a table's routes: an LFO owning another's depth runs before it, a scale before its push
     reg = Registry()
-    for pid in ("view.bright", "fx.mix", "master.gain", "lfo.1.depth", "macro.1", "view.speed"):
+    for pid in ("view.bright", "view.lines_alpha", "master.gain", "lfo.1.depth", "macro.1", "view.speed"):
         reg.continuous(pid, pid, lambda: 0.5, lambda v: None)
     table = Bindings([
         Binding("lane:0", "view.bright", "push", 0.5, scale="master.gain"),
         Binding("hand:right.y", "lfo.1.depth", "position"),
-        Binding("lfo:0", "fx.mix", "push", 0.3, when="hand:right.pinch.index"),
+        Binding("lfo:0", "view.lines_alpha", "push", 0.3, when="hand:right.pinch.index"),
         Binding("lane:1", "view.speed", "push", 0.2, enabled=False),
     ])
-    table.macros = {"macro.1": Macro("m", [Sub(depth=("lfo:0", "fx.mix")),
+    table.macros = {"macro.1": Macro("m", [Sub(depth=("lfo:0", "view.lines_alpha")),
                                            Sub(base="view.speed", lo=0.5, hi=0.25)])}
     router = Router(reg, table)
     order = _ids(P.order(router.build_modgraph()))
-    assert order.index("lfo.1.depth") < order.index("lfo:0") < order.index("fx.mix")
+    assert order.index("lfo.1.depth") < order.index("lfo:0") < order.index("view.lines_alpha")
     assert order.index("master.gain") < order.index("view.bright")
-    assert order.index("hand:right.pinch.index") < order.index("fx.mix")
-    assert order.index("macro.1") < order.index("fx.mix")
+    assert order.index("hand:right.pinch.index") < order.index("view.lines_alpha")
+    assert order.index("macro.1") < order.index("view.lines_alpha")
     assert router.modgraph is router.modgraph                 # cached, not rebuilt per read
 
 

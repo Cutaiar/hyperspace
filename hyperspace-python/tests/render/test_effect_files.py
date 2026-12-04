@@ -286,10 +286,10 @@ def test_the_effect_params_are_declared_as_ordinary_params():
     st = FxState()
     r = Registry()
     declare(r, st)
-    for pid in ("fx.on", "fx.mix", "fx.face_map", "fx.warp.on", "fx.warp.mix",
+    for pid in ("fx.face_map", "fx.warp.on", "fx.warp.mix",
                 "fx.warp.speed", "fx.warp.blend", "fx.warp.amount", "fx.kaleido.segments"):
         assert pid in r, pid
-    for pid in ("fx.select", "fx.warp.order", "fx.warp.target"):     # retired ids
+    for pid in ("fx.select", "fx.warp.order", "fx.warp.target", "fx.on", "fx.mix"):  # retired
         assert pid not in r, pid
     assert all(p.group == "fx" for p in r)
     assert r["fx.kaleido.segments"].integer

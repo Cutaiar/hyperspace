@@ -1,12 +1,12 @@
-"""The eight channels and their bins, saved in and loaded from the patch."""
+"""The channels' bins, saved in and loaded from the patch."""
 
 from __future__ import annotations
 
 import json
 
 import pytest
-from support.loadable import boot, put
-from support.media_channels import FakeOpener, Here
+from support.loadable import boot, have_channels, put
+from support.media_channels import EIGHT, FakeOpener, Here
 from support.undo import boot as undo_boot
 from support.undo import frames, settle
 
@@ -16,7 +16,7 @@ from hyperspace.media.channels import FITS, MediaState
 
 def state(*files, **kw):
     op = FakeOpener(**kw)
-    return MediaState(Here(*files), opener=op), op
+    return MediaState(Here(*files), opener=op, letters=EIGHT), op
 
 
 @pytest.fixture()
@@ -24,10 +24,10 @@ def rig(tmp_path):
     return boot(tmp_path)
 
 
-def test_there_are_eight_channels_each_with_a_bin_of_sixteen():
+def test_each_channel_held_has_a_bin_of_sixteen():
     assert FITS == ("cover", "contain", "stretch")
     m, _ = state()
-    assert list(m.channels) == list("abcdefgh")
+    assert list(m.channels) == list(EIGHT)
     for name, ch in m.channels.items():
         assert ch.name == name and ch.bin == [None] * 16
         assert ch.source is None and ch.transport is None
@@ -46,7 +46,7 @@ def test_the_bins_section_round_trips_and_each_bad_thing_is_a_note():
     assert n.from_json(doc) == []
     assert n.to_json() == doc
     notes = n.from_json({"channels": {"a": ["nope", "shared:ok.png", 3],
-                                      "z": ["shared:x.png"],
+                                      "zz": ["shared:x.png"],
                                       "b": ["shared:b.png"] * 17}})
     assert n.channels["a"].bin[:3] == [None, "shared:ok.png", None]
     assert n.channels["b"].bin == ["shared:b.png"] * 16
@@ -57,6 +57,7 @@ def test_the_bins_section_round_trips_and_each_bad_thing_is_a_note():
 
 def test_a_saved_patch_loads_its_bins_back_and_one_without_them_empties_every_bin(rig):
     media = rig.reg.media
+    have_channels(rig, "ab")
     assert rig.loaded_patch.document("x")[loadable.MEDIA_KEY] == {"channels": {}}
     media.assign("a", 0, "shared:loops/tunnel.mp4")
     doc = rig.loaded_patch.document("x")
@@ -94,6 +95,7 @@ def test_a_bad_entry_in_a_saved_bin_is_one_note_and_the_rest_loads(rig):
 
 
 def test_editing_a_bin_marks_the_patch_unsaved(rig):
+    have_channels(rig, "e")
     rig.loaded_patch.save_as("CLEAN")
     rig.loaded_patch.load("CLEAN")
     assert not rig.lib.is_dirty("loadable")

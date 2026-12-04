@@ -348,6 +348,20 @@ class MediaTextures:
         slot = self._slots.get(c)
         return True if slot is None else slot.flipped
 
+    def keep(self, letters) -> None:
+        """Only channels `letters`' textures kept: each other channel's own
+        texture, framebuffer and preview released (a wrapper is the source's
+        and stays until its turn in `_wrappers`)."""
+        keep = set(letters)
+        for slots in (self._slots, getattr(self, "_previews", {})):
+            for c in [c for c in slots if c not in keep]:
+                slot = slots.pop(c)
+                for res in (slot.fbo, slot.tex):
+                    if res is not None:
+                        res.release()
+        for c in [c for c in self._shown if c not in keep]:
+            del self._shown[c]
+
     def release(self) -> None:
         """Every texture made here, and every wrapper, released; the next
         `texture` uploads afresh."""

@@ -170,9 +170,9 @@ def test_a_keyed_picture_draws_with_its_black_clear(ctx):
 
 
 def test_a_key_naming_no_node_is_dropped_with_a_note():
-    spec = G.read_graph(_section(["media.a", "scene", "channel.i", "channel.a"]))
+    spec = G.read_graph(_section(["media.a", "scene", "channel.aa", "channel.a"]))
     assert spec.keys == ("channel.a", "scene")
     assert spec.notes == (G.KEY_NOT_A_NODE.format(name="media.a"),
-                          G.KEY_NOT_A_NODE.format(name="channel.i"))
+                          G.KEY_NOT_A_NODE.format(name="channel.aa"))
     assert spec.to_json()["keys"] == ["channel.a", "scene"]
     assert spec.wiring().keys == ("channel.a", "scene")
