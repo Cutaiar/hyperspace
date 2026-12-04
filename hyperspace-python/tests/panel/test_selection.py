@@ -114,6 +114,9 @@ def test_page_nodes_are_the_meta_controllers_nodes_with_a_section():
     pages = [
         (V("device:leap", "device", "leap", ref=NS(kind="hands")), "hands"),
         (V("device:hands", "device", "hands", ref=NS(kind="hands")), "hands"),
+        (V("device:leap", "device", "leap", placeholder=True,
+           ports=[graphview.VPort("hand:left.y", "left.y", "out", addr="hand:left.y")]),
+         "hands"),
         (V("analyzer", "analyzer", "analyzer"), "analyzer"),
         (V("render:output.2", "output", "output.2"), "output"),
         (V("render:output.all", "output", "All outputs"), "output"),
@@ -130,7 +133,9 @@ def test_page_nodes_are_the_meta_controllers_nodes_with_a_section():
               V("device:pad", "device", "pad"), V("device:apc40", "device", "apc40"),
               V("group:fx", "group", "fx"), V("group:tempo", "group", "tempo"),
               V("lfo.1", "lfo", "lfo 1"), V("render:channel.a", "channel", "a"),
-              V("device:leap", "device", "leap", ref=NS(kind="kinect"))):
+              V("device:leap", "device", "leap", ref=NS(kind="kinect")),
+              V("device:apc40", "device", "apc40", placeholder=True,
+                ports=[graphview.VPort("cc:0:16", "16", "out", addr="cc:0:16")])):
         assert ui_graph.page_node(n) is None, n.id
     assert ui_graph.home_page(V("group:fx", "group", "fx")) == ("fx", None)
 

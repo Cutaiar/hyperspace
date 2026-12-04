@@ -5975,8 +5975,19 @@ def _env_sel(k: int):
     return sel
 
 
-# a device entry's kind for the Leap (its role is whatever the config names it)
+# a device entry's kind for the Leap (its role is whatever the config names it),
+# and the source schemes a hands device publishes
 LEAP_KIND = "hands"
+HAND_SCHEMES = ("hand", "hands")
+
+
+def _stands_for_hands(n: graphview.VNode) -> bool:
+    """Is device node `n` the Leap: a listed device of the hands kind, or the
+    grey placeholder for hand rows this environment lists no device for?"""
+    if getattr(n.ref, "kind", "") == LEAP_KIND:
+        return True
+    return n.placeholder and any(
+        (p.addr or "").partition(":")[0].partition("@")[0] in HAND_SCHEMES for p in n.ports)
 
 
 def page_node(n: graphview.VNode) -> str | None:
@@ -5991,7 +6002,7 @@ def page_node(n: graphview.VNode) -> str | None:
     view. Pure: no imgui."""
     if n.kind == "analyzer":
         return "analyzer"
-    if n.kind == "device" and getattr(n.ref, "kind", "") == LEAP_KIND:
+    if n.kind == "device" and _stands_for_hands(n):
         return "hands"
     if n.kind == "output":                      # a window's node and All outputs
         return "output"
