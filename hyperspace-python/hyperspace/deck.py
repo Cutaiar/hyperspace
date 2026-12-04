@@ -336,7 +336,7 @@ class Deck:
         router.use_lfos(lfos, clock)           # they step inside the pass
         router.use_bank(envs, clock)           # …and so do the envelopes
         router.use_sequencer(seq, envs)        # after the banks begin, before the plan
-        # the loadable patches (loadable.py): the library's `presets/` files, landed on the
+        # the loadable patches (loadable.py): the library's `loadable/` files, landed on the
         # registry and the table; the project's bank loads through it
         loaded_patch = LoadedPatch(on_deck, reg, router)
         if renderer is not None:

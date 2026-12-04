@@ -22,6 +22,7 @@ from hyperspace.routing import (
     bindings_path,
 )
 from hyperspace.routing_sources import Sources
+from tools.migration.retaper import fx_files, retaper_depths
 
 from ._3 import meta_rows
 
@@ -197,26 +198,20 @@ def test_an_unknown_schema_is_reported_and_the_file_left_alone(tmp_path):
         Bindings.from_json({"schema": "hyperspace.bindings/9", "bindings": []})
 
 
-def test_a_saved_table_carries_the_units_marker_and_an_old_one_is_backed_up_and_written_once(
-        tmp_path):
+def test_a_saved_table_carries_the_units_marker_and_the_tool_converts_an_unmarked_one():
     row = {"source": "note:0:53", "target": "fx.warp.amount", "op": "set", "value": 0.5}
     data = {"schema": SCHEMA, "profile": "apc40", "bindings": [dict(row)]}
     t = Bindings.from_json(data)
     got = next(b for b in t.bindings if b.target == "fx.warp.amount")
-    assert t.changed and any("fx.warp.amount" in n for n in t.notes)
+    assert not t.changed and got.value == 0.5                 # read as it is
     assert t.to_json()[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER}
     assert '"units": {"fx.depth": "taper"}' in t.dumps()
-    again = Bindings.from_json(t.to_json())
-    assert not again.changed
-    assert next(b for b in again.bindings if b.target == "fx.warp.amount").value == got.value
     assert json.loads(routing.FACTORY_FILE.read_text())[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER}
-    # through `load`: written back once, the old file kept beside it
-    path = tmp_path / "bindings.json"
-    path.write_text(routing.dumps_doc(data))
-    loaded = Bindings.load(path)
-    assert loaded.error == "" and json.loads(path.read_text())[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER}
-    assert list(tmp_path.glob("bindings.json.bak-*"))
-    assert not Bindings.load(path).changed
+    # an unmarked table is the migration tool's: its depth measured along the taper
+    out, moved = retaper_depths(data, fx_files())
+    assert out[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER} and len(moved) == 1
+    assert out["bindings"][0]["value"] != 0.5
+    assert retaper_depths(out, fx_files()) == (out, [])
 
 
 # ---------------------------------------------------------------- an older file moves forward

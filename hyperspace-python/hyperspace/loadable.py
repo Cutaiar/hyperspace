@@ -91,7 +91,7 @@ replaces rows, never an offset. In order:
    scene-setter of record: a param a base subscriber names ends at the
    subscriber's value even when ``values`` names it too;
 6. each patch group's strip is clean against the values just
-   landed, naming no module preset (the ``modules`` labels are retired);
+   landed, naming no module preset (a loadable patch names none);
 7. the notes from step 1 are kept in ``notes`` and summed up in
    ``Library.warning`` for the panel.
 
@@ -146,7 +146,6 @@ from .graph import (
 )
 from .library import (
     LOADABLE,
-    RETIRED_MODULES,
     DocKind,
     LibraryError,
     read_positions,
@@ -264,7 +263,6 @@ UNWIRED_SAID = ("graph: a section is a wired frame (\"frame\": \"wired\"); this 
 
 # the media section
 MEDIA_KEY = "media"
-BMP_PREFIX = "view.bmp_"          # DEBT: install-tuning-old-ids
 
 
 # the largest saved angle: π rounded *down* to the file's six places, so a
@@ -587,18 +585,15 @@ GROUP_REFUSED = "group {name}: {why}"
 GROUP_EMPTY = "group {name}: nothing of it is in the patch — left out"
 GROUP_TWICE = "group {name}: {node} is in group {other} already — left out"
 GROUP_BAD = "groups: an entry that is not a group, ignored"
-# the patch groups with no module presets: a macro's meaning is its
+# the patch groups a load leaves unlabelled: a macro's meaning is its
 # subscribers and a modifier's params are its entry, both the loadable patch's
 # (a switch's pick means nothing without the loadable patch's graph; nor a
-# resize's values, a matte's, a cut's or a segment's) — and the effects',
-# whose module loadable patches are retired outright: a save writes no fx label
+# resize's values, a matte's, a cut's or a segment's). The effects' group has
+# no module presets either (`library.NO_PRESETS`), and is labelled clean like
+# any other patch group
 NO_MODULE = ("macro", modifiers.GROUP, SWITCH_GROUP, DELAY_GROUP, RESIZE_GROUP, MATTE_GROUP, CUT_GROUP,
              HANDMASK_GROUP, BODYMASK_GROUP,
-             SEGMENT_GROUP, FX_GROUP)
-# the groups whose module presets are retired
-# (`library.RETIRED_MODULES`): a file that still names one keeps the label
-# on load, quietly — it never loaded anything — and the next save
-# drops it (`NO_MODULE`)
+             SEGMENT_GROUP)
 
 
 group_number = schema.group_number    # `group.3` → 3 (the one rule, GRAPH's too)
@@ -999,20 +994,10 @@ class LoadedPatch:
             members[scheme], bank_notes = bank.parse(doc.get(bank.KEY))
             notes += bank_notes
         bank_ids = {f"{s}.{n}." for s, ids in members.items() for n in ids}
-        bmp_alpha: dict[str, Any] = {}    # an old view.bmp_alpha, by the id it stands for
         for pid, v in dict(doc.get("values") or {}).items():
             p = reg.get(pid)
             if p is None and _bank_prefix(pid) in bank_ids:
                 later[pid] = v
-            elif pid.startswith(BMP_PREFIX):
-                # the one bitmap file is gone; the faces
-                # read a media channel (view.media). Its values are dropped
-                # and the file it named is said — but for the alpha, whose
-                # alias (params.BMP_ALPHA) lands it on view.media_alpha
-                if p is not None and p.alias:
-                    bmp_alpha[reg.real(p).id] = v
-                elif pid == "view.bmp_file" and v:
-                    notes.append(f"bitmap file {v} is no longer read: put it on a media channel")
             elif pid.startswith(modifiers.PREFIX):
                 # a modifier's param is set by its entry (`modifiers`), never here
                 notes.append(f"{pid} is a modifier's: set in its entry, ignored")
@@ -1034,8 +1019,6 @@ class LoadedPatch:
                 notes.append(f"{pid} is not part of a patch, ignored")
             else:
                 values[pid] = v
-        for pid, v in bmp_alpha.items():      # the file's own new id wins
-            values.setdefault(pid, v)
         if unknown:
             shown = ", ".join(unknown[:4]) + ("…" if len(unknown) > 4 else "")
             notes.append(f"{len(unknown)} unknown id(s): {shown}")
@@ -1230,7 +1213,7 @@ class LoadedPatch:
         # 6. each patch group's strip clean against what landed, naming
         #    no module preset (the labels are retired)
         for group in PATCH_GROUPS:
-            if group in NO_MODULE and group not in RETIRED_MODULES:
+            if group in NO_MODULE:
                 continue
             lib.label(group, None)
         # 6¼. the bus cuts: the file's, else every cable standing

@@ -3196,12 +3196,6 @@ class Panel:
                       "(restart once it is there)"), True)]
         else:
             lines = [(f"library: {root}", False)]
-            said = getattr(lib, "not_moved", "")
-            if said:
-                lines.append((said, True))
-        said = getattr(lib, "strays", "")
-        if said:
-            lines.append((said, True))
         if machine != root:
             lines.append((f"machine: {machine}", False))
         return lines
@@ -3215,7 +3209,7 @@ class Panel:
             if imgui.is_item_hovered():
                 tooltip(
                     "this machine's own files: config.toml, bindings.json, windows.json, "
-                    "hands.json, last_show, logs" if text.startswith("machine:") else
+                    "hands.json, last_install, logs" if text.startswith("machine:") else
                     "patches and installs as JSON, in the [library] path folder alone; "
                     "edit a file and the app follows")
 

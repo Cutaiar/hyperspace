@@ -300,13 +300,11 @@ from .params import (
     Kind,
     Param,
     Registry,
-    fx_files,
     is_meta_id,
     is_per_deck_meta_id,
     is_shared_meta_id,
     part_of,
     part_of_id,
-    retaper_depths,
 )
 from .routing_sources import (  # noqa: F401
     _NO_LANES,
@@ -2070,33 +2068,6 @@ def _register_pad_feel(reg: Registry, table: Bindings) -> None:
 
 
 
-# the stick spring's shared meta params in an older build — a natural frequency
-# and a damping ratio: an old show's values read as the perceptual knobs
-# (`renamed_session`), and its file is kept before a save drops them
-# (library.SPRING_BACKUP)
-PAD_FEEL_OLD = (f"{PAD_FEEL}.hz", f"{PAD_FEEL}.damp")
-
-
-def renamed_session(session: dict) -> dict:
-    """A show's session with the stick spring's old values (`desk.pad.hz`,
-    `desk.pad.damp`) as today's `desk.pad.duration` and `desk.pad.bounce`,
-    each on its own and exactly (`motion.spring_feel`); a value the
-    session already holds under today's id wins, one that is no number is
-    dropped. The session given is left as it is."""
-    hz_id, damp_id = PAD_FEEL_OLD
-    if hz_id not in session and damp_id not in session:
-        return session
-    out = {k: v for k, v in session.items() if k not in PAD_FEEL_OLD}
-    for old, new, part in ((hz_id, f"{PAD_FEEL}.duration", 0), (damp_id, f"{PAD_FEEL}.bounce", 1)):
-        if old not in session or new in out:
-            continue
-        try:
-            v = float(session[old])
-        except (TypeError, ValueError):
-            continue
-        out[new] = motion.spring_feel(v, 1.0)[0] if part == 0 else motion.spring_feel(1.0, v)[1]
-    return out
-
 def legacy_planedrive(lanes, gain: float = 1.0) -> np.ndarray:
     """The reference's PLANEDRIVE from six lanes — what the legacy6 routes
     must land on rot.rate.* (tests/audio/test_lanes_in_range.py computes it from the
@@ -2630,21 +2601,14 @@ class Bindings:
         schema = data.get("schema")
         if schema not in (SCHEMA, SCHEMA_V3, SCHEMA_V2, SCHEMA_V1, None):
             raise ValueError(f"unknown schema {schema!r}")
-        # a file without the `units` marker has its rows' depths
-        # onto the effects' retapered params — a button's `set` norm, a
-        # hand-edited push — measured along the linear ranges: read as they
-        # were (`params.retaper_depths`, against the shader folder's effect
-        # files: a meta row has no base of its own, so a push is measured
-        # about the effect's default), noted, and the file written back once
-        data, retapered = retaper_depths(data, fx_files())
         rows = [Binding.from_json(b) for b in data.get("bindings", [])]
-        notes: list[str] = list(retapered)
+        notes: list[str] = []
         migrated = schema in (SCHEMA_V1, None)
         if migrated:
             rows, v1_notes = migrate_v1(rows)
             notes += v1_notes
         profile = data.get("profile", "apc40")
-        changed = bool(retapered)
+        changed = False
         if desk and schema not in (SCHEMA, SCHEMA_V3) and any(b.is_midi for b in rows):
             rows, sorted_notes = sort_layers(rows, profile)
             notes += sorted_notes

@@ -538,7 +538,7 @@ def spec_of(file: str) -> EffectSpec | None:
 
 # a retired effect file (Hue cycle) — no longer drawn, but its spec is
 # still what an old file's depths onto it are measured against
-# (`params.fx_files`, `params.retaper_depths`) before the ladder rewrites it
+# (tools/migration/retaper.py) before the ladder rewrites it
 RETIRED_DIR = FX_DIR / "retired"
 _RETIRED: dict[str, EffectSpec] = globals().get("_RETIRED", {})
 
@@ -1144,8 +1144,7 @@ def retaper_of(pid: str, files: dict[str, EffectSpec]
     the param had before (and still declares as `lo` / `hi`), its default
     (the base a loadable patch that does not name it takes), and the taper it is
     on now — for an effect's `speed` and for each `amount` param. What
-    `params.retaper_depths` and tools/retaper_routes.py measure a saved
-    depth against."""
+    tools/migration/retaper.py measures a saved depth against."""
     got = param_of(pid, files)
     if got is None:
         return None

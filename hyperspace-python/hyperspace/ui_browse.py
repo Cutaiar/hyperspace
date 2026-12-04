@@ -39,7 +39,7 @@ from pathlib import Path
 from imgui_bundle import imgui
 
 from . import routing
-from .library import LOADABLE, LibraryError, loadable_dir
+from .library import LOADABLE, LibraryError
 
 TITLE = "Load a patch off air"
 LABEL = "open"
@@ -68,7 +68,7 @@ def _target(panel):
 def start_dir(lib) -> Path:
     """Where the dialog opens: the folder the deck's patch file is in,
     else the patches' folder."""
-    base = loadable_dir(lib.home)
+    base = lib.home / LOADABLE
     cur = lib.current(LOADABLE)
     try:
         path = lib.path_of(LOADABLE, cur) if cur else None
@@ -198,7 +198,7 @@ def take(panel, path: Path) -> str | None:
     name = lib.name_at(path)
     if name is None:
         lib.say(warning=f"{path.name}: not a patch in this library — "
-                        f"its patches are under {loadable_dir(lib.home)}")
+                        f"its patches are under {lib.home / LOADABLE}")
         return None
     meta = getattr(panel, "meta", None)
     where = meta.off_air_project() if meta is not None else None
@@ -217,7 +217,7 @@ def save_name(lib, path: Path) -> str | None:
     """The patch name a file picked in the save dialog stands for: its folder under
     the patches' folder and its file name less ``.json`` (``party/moo final``);
     None for a place outside that folder."""
-    base = loadable_dir(lib.home)
+    base = lib.home / LOADABLE
     path = Path(path)
     stem = path.name[:-5] if path.name.lower().endswith(".json") else path.name
     try:
@@ -249,7 +249,7 @@ def save_at(panel, path: Path) -> str | None:
     name = save_name(lib, path)
     if name is None:
         lib.say(warning=f"{path}: not saved — a patch saves under the library's "
-                        f"patches folder, {loadable_dir(lib.home)}, where open and "
+                        f"patches folder, {lib.home / LOADABLE}, where open and "
                         "the pads can find it")
         return None
     if not Path(path).exists():

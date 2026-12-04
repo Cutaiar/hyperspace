@@ -541,7 +541,7 @@ DEFAULT_MAP: list[dict] = [
     _cc("view.bright", 0x30, 0, layer=P), _cc("view.speed", 0x31, 0, layer=P),
     _cc("view.instances", 0x32, 0, layer=P), _cc("view.pattern_mix", 0x33, 0, layer=P),
     _cc("view.inst_amp", 0x34, 0, layer=P), _cc("view.inst_rate", 0x35, 0, layer=P),
-    _cc("view.bmp_alpha", 0x36, 0, layer=P), _cc("camera.zoom", 0x37, 0, layer=P),
+    _cc("view.media_alpha", 0x36, 0, layer=P), _cc("camera.zoom", 0x37, 0, layer=P),
     # track knobs 1–5, global layer: the hand feel and the clock
     # (the list is these rows, nothing else decides it); 6–8 are free, so dark and dead under SHIFT
     _cc("hands.smooth", 0x30, 0, layer=G), _cc("hands.response", 0x31, 0, layer=G),

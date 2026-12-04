@@ -6,7 +6,6 @@
   "view.points_alpha": 0.5,
   "view.lines_alpha": 0.75,
   "view.pattern_mix": 0.25,
-  "view.bmp_alpha": 1.0,
   "view.inst_amp": 0.25,
   "view.media_alpha": 0.5
  },
@@ -16,7 +15,7 @@
   {"source": "cc:0:7", "target": "view.points_alpha", "op": "abs", "ring": 0},
   {"source": "cc:1:7", "target": "view.lines_alpha", "op": "abs", "ring": 0},
   {"source": "cc:2:7", "target": "view.pattern_mix", "op": "abs", "ring": 0},
-  {"source": "cc:3:7", "target": "view.bmp_alpha", "op": "abs", "ring": 0},
+  {"source": "cc:3:7", "target": "view.media_alpha", "op": "abs", "ring": 0},
   {"source": "cc:4:7", "target": "view.bright", "op": "abs", "ring": 0},
   {"source": "cc:5:7", "target": "view.speed", "op": "abs", "ring": 0},
   {"source": "cc:6:7", "target": "view.inst_amp", "op": "abs", "ring": 0},

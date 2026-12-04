@@ -52,8 +52,8 @@ from . import loadable, ui, ui_kit, undo
 from .groupwords import group_word
 from .library import (
     LOADABLE,
+    NO_PRESETS,
     PATCHES,
-    RETIRED_MODULES,
     LibraryError,
     harmless,
 )
@@ -543,8 +543,8 @@ def strip(panel, group: str) -> None:
     PRESETS page's list is under it. A module strip's name opens the
     group's list."""
     lib = panel.library
-    if lib is None or lib.reg is None or group in RETIRED_MODULES:
-        return                  # (a retired module group has no strip)
+    if lib is None or lib.reg is None or group in NO_PRESETS:
+        return                  # (a group with no module presets has no strip)
     if ui_kit.ready():
         from . import ui_strip  # (late: it imports this module) — on the kit (hyperspace/dkit)
         ui_strip.strip(panel, group)

@@ -22,7 +22,7 @@ from tools.migration import graphmigrate
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "desk-faders"
 FADER = apc40.CC_FADER
 GLYPHS = [f"S{k + 1}" for k in range(8)]
-TARGETS = ("view.points_alpha", "view.lines_alpha", "view.pattern_mix", "view.bmp_alpha",
+TARGETS = ("view.points_alpha", "view.lines_alpha", "view.pattern_mix", "view.media_alpha",
            "view.bright", "view.speed", "view.inst_amp", "view.media_alpha")
 # (a file with no dream drawn leaves the `dream.mix` row out, so the
 # fixture's S8 rides another plain knob)
