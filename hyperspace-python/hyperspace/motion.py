@@ -2,9 +2,10 @@
 
 The analyzer's expressiveness is a handful of one-pole followers: the level
 path's asymmetric attack / decay per band, the transient path's fast
-tracker, the STAC and SLEW shapers. They are `pole` and `follow` here, and
-the chain calls them (analyzer.py, bands.py) — the same arithmetic, to the
-bit, so the parity oracle still holds. Beside them, `spring`: a damped
+tracker, the STAC and SLEW shapers. They are `pole` and `follow` here:
+bands.py's scalar shapers call them, and the pooled chain
+(analyzer_pool.py) runs the same arithmetic over arrays. Beside them,
+`spring`, which the SPRG shaper runs band by band: a damped
 spring, solved exactly per step, so it is frame-rate independent and stable
 at any dt.
 

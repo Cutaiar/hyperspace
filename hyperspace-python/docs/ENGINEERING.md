@@ -3566,7 +3566,7 @@ on this figure, and the tier markers are re-measured from the same list.
   app (`tools/record_golden.py`, which needs Playwright's Chromium) hold
   geometry exact and the audio chain's behaviour; `tests/legacy_chain.py`
   is a frozen copy of the reference chain that the analyzer's "Legacy 6"
-  layout must match bit for bit. Re-freeze it only when the maths
+  layout must follow within the parity tolerance (DECISIONS, Audio). Re-freeze it only when the maths
   changes on purpose.
 - GL and imgui run headless: every shape renders offscreen, every panel
   page draws and fits, every factory effect compiles. Extra windows and
