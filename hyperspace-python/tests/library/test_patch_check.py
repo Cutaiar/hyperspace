@@ -27,15 +27,13 @@ def _swap(doc):
     (lambda d: d["nodes"].append({"kind": "output"}),
      "output is the meta controller's window; left out — a patch's picture leaves by a port",
      True),
-    (lambda d: d["nodes"].append({"kind": "channel"}),
-     ("channel is a media channel, this Mac's files; left out — a patch reads one through "
-      "a port"), True),
+    (lambda d: d.update(media={"channels": {"b": ["shared:x.png"]}}),
+     "media: channel.b is no member", True),
     (lambda d: d["wires"].append({"from": "delay", "to": "output.2.image"}),
      ("wire delay → output.2.image: output.2 is the meta controller's window; left out — a patch's "
       "picture leaves by a port"), True),
     (lambda d: d["wires"].append({"from": "channel.a", "to": "wobble.aux"}),
-     ("wire channel.a → wobble.aux: channel.a is a media channel, this Mac's files; left "
-      "out — a patch reads one through a port"), True),
+     "wire channel.a → wobble.aux crosses the edge: a port says it", True),
     (lambda d: d["wires"].append({"from": "cloud.2", "to": "acid.aux"}),
      "wire cloud.2 → acid.aux crosses the edge: a port says it", True),
     (lambda d: d["ports"][0].update(type="colour"),
@@ -86,9 +84,10 @@ def test_check_refuses_what_a_patch_may_not_hold_in_words(edit, said, exact):
 @pytest.mark.parametrize("name, words", [
     *[(n, None) for n in ("scene", "shape", "backdrop", "pattern", "lookback", "lookback.2",
                           "dream", "hands", "hands.layer", "hands.guide", "hands.2", "acid",
-                          "composite.2", "segment", "cloud", "cloud.2", "backdrop.2")],
+                          "composite.2", "segment", "cloud", "cloud.2", "backdrop.2",
+                          "channel.a", "channel.z")],
     ("output.all", patches.WINDOW_WORDS), ("output.2", patches.WINDOW_WORDS),
-    ("channel.a", patches.CHANNEL_WORDS), ("camera", patches.CAMERA_WORDS),
+    ("camera", patches.CAMERA_WORDS),
     ("fx", patches.NOT_HELD_WORDS), ("lookback.echo.1", patches.NOT_HELD_WORDS),
 ])
 def test_every_frame_kind_may_be_held_and_every_meta_kind_is_refused(name, words):
@@ -107,9 +106,8 @@ def test_every_frame_kind_may_be_held_and_every_meta_kind_is_refused(name, words
         {"from": "channel.a", "to": "warp.image"}, {"from": "warp", "to": "output.all.image"}]})
     held, said = patches.groupable(spec, None, ["render:channel.a", "render:warp",
                                                 "render:output.all"])
-    assert held.render == ("warp",)
-    assert said == [patches.CHANNEL_WORDS.format(name="channel.a"),
-                    patches.WINDOW_WORDS.format(name="output.all")]
+    assert set(held.render) == {"channel.a", "warp"}
+    assert said == [patches.WINDOW_WORDS.format(name="output.all")]
 
 
 @pytest.fixture()

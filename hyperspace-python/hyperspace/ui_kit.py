@@ -1,7 +1,8 @@
 """The panel's bridge to dkit (`hyperspace/dkit`), the measured shadcn kit
 (its docs beside it, its tests, gallery and oracles in `hyperspace/dkit/dev`). ``HYPERSPACE_KIT=0``
-switches it off: `ready` says so and every section that uses it draws as
-it did before (`ui_camera.page` → `Panel._camera_stock`).
+switches it off: `ready` says so and every section that uses it draws
+with the stock widgets instead (the effect strip's pads fall back to
+packed sliders, `ui_fx.strip`).
 
 What a section gets from here:
 

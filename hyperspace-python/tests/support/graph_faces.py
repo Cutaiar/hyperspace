@@ -15,6 +15,8 @@ from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
 from tools.migration.graphmigrate import wired_wiring
 
+from .media_channels import EIGHT
+
 moderngl = pytest.importorskip("moderngl")
 
 RED = (255, 0, 0)
@@ -53,7 +55,7 @@ class Still:
 
 def _media(**sources) -> MediaState:
     by_id = {f"file:/fake/{c}.png": s for c, s in sources.items()}
-    m = MediaState(opener=lambda sid, resolver: by_id[sid])
+    m = MediaState(opener=lambda sid, resolver: by_id[sid], letters=EIGHT)
     for c in sources:
         m.assign(c, 0, f"file:/fake/{c}.png")
     m.poll(0.0, 0.0)

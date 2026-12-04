@@ -48,10 +48,10 @@ uniform gets the index. Every effect also gets four params
 of its own: ``on``, ``mix`` (wet/dry against its input), ``speed`` (the
 rate its clock ``u_phase`` runs at — integrated here, so a lane riding
 the speed never jumps the phase; on the signed exponential taper
-`T_SPEED`, stop in the middle, ±8× at the ends) and ``blend``. Three more are every
-effect's: ``fx.on`` (bypass everything), ``fx.mix`` (scales every
-effect's mix — one fader that fades the whole trip in) and
-``fx.face_map`` (how the faces show a picture wired into them).
+`T_SPEED`, stop in the middle, ±8× at the ends) and ``blend``. One more
+is no effect's own: ``fx.face_map`` (how the faces show a picture wired
+into them). There is no bypass or mix over every effect: each runs at its
+own settings.
 
 **No shader multiplies time by a param**: ``u_phase * u_drift`` shifts the
 field by ``phase × Δdrift`` — whole screens, hours into a set — on one
@@ -740,8 +740,6 @@ class FxState(writes.Observed):
 
     def __init__(self, directory: Path | str = FX_DIR):
         self.dir = Path(directory)
-        self.on = True           # fx.on — the chain's bypass
-        self.mix = 1.0           # fx.mix — scales every effect's mix
         self.face_map = PER_FACE # fx.face_map — how the faces show a picture wired into them
         self._t_last: float | None = None      # the frame time of the last advance_to
         self.specs: dict[str, EffectSpec] = {}
@@ -951,13 +949,11 @@ class FxState(writes.Observed):
         return sorted(self.specs)
 
     def live(self, name: str) -> bool:
-        """Whether effect `name` draws this frame where it is wired:
-        the effects on (`fx.on`) and above mix 0 (`fx.mix`), the effect
-        on and above mix 0. Its place is its wires, and whether it compiled
-        is the chain's to say (`FxChain.ready`)."""
+        """Whether effect `name` draws this frame where it is wired: the
+        effect on and above mix 0. Its place is its wires, and whether it
+        compiled is the chain's to say (`FxChain.ready`)."""
         v = self.values.get(name)
-        return (bool(self.on) and self.mix > 0.0 and v is not None
-                and bool(v.get("on")) and float(v.get("mix", 0.0)) > 0.0)
+        return v is not None and bool(v.get("on")) and float(v.get("mix", 0.0)) > 0.0
 
     def advance(self, dt: float) -> None:
         """Every effect's clock by dt at its speed — on or not, so an effect
@@ -1004,12 +1000,6 @@ def declare(r, fx: FxState, names: set[str] | None = None) -> None:
     g = "fx"
     if names is None:
         r.remove_prefix("fx.")
-        r.toggle("fx.on", "Effects", *_attr(fx, "on"), group=g,
-                 tip="Every effect's bypass: off, each reads its picture straight "
-                     "through, wherever it is wired.")
-        r.continuous("fx.mix", "FX mix", *_attr(fx, "mix"), lo=0.0, hi=1.0,
-                     fmt=lambda v: f"mix {v:.2f}", group=g,
-                     tip="Scales every effect's mix — one fader to fade them all in.")
         r.enum("fx.face_map", "Faces show", lambda: getattr(fx, "face_map", PER_FACE),
                lambda x: setattr(fx, "face_map", x), FACE_MAPS, group=g,
                tip="How a picture wired into the faces sits on the shape: per face, every "
@@ -1058,7 +1048,7 @@ def declare(r, fx: FxState, names: set[str] | None = None) -> None:
                          fmt=_fmt(p), group=g, tip=p.tip)
 
 
-_attr, _key = writes.cell, writes.key
+_key = writes.key
 
 
 def _fmt(p: ParamSpec) -> Callable[[float], str]:
@@ -1150,7 +1140,7 @@ uniform sampler2D u_src;   // the frame so far
 uniform vec2 u_res;        // its size, px
 uniform float u_phase;     // the effect's clock: seconds × its speed
 uniform float u_time;      // seconds, wall clock
-uniform float u_mix;       // its mix × fx.mix
+uniform float u_mix;       // its mix (wet/dry)
 uniform int u_blend;       // index into BLENDS
 uniform int u_opaque;      // 1 on an opaque ground (window, fullscreen): alpha stays 1
                            // (always 0 on the faces' chain: there alpha is a face's intensity)
@@ -1454,7 +1444,7 @@ class FxChain:
         self._set(prog, "u_res", (float(w), float(h)))
         self._set(prog, "u_phase", float(st.phase.get(name, 0.0)))
         self._set(prog, "u_time", float(t))
-        self._set(prog, "u_mix", float(v["mix"]) * float(st.mix))
+        self._set(prog, "u_mix", float(v["mix"]))
         self._set(prog, "u_blend", int(v["blend"]))
         self._set(prog, "u_opaque", opaque)
         self._set(prog, "u_aux", 1)

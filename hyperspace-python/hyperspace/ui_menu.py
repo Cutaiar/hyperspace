@@ -423,7 +423,8 @@ def kit_items(rows: list[Row]):
     return out
 
 
-def draw_kit(panel, m: Menu, at: tuple[float, float] | None = None) -> str | None:
+def draw_kit(panel, m: Menu, at: tuple[float, float] | None = None,
+             anchor: tuple[float, float, float, float] | None = None) -> str | None:
     """Draw `m` as dkit's ContextMenu panel at `at` (screen px).
 
     The popup is ImGui's — `imgui.open_popup(m.key)` is the caller's, on the
@@ -433,7 +434,10 @@ def draw_kit(panel, m: Menu, at: tuple[float, float] | None = None) -> str | Non
 
     Placement is `comp_context_menu.place_at_pointer`, the measured law for
     a panel opened at a pointer rather than against a trigger, so a menu on
-    the canvas lands where the one on the side pane would.
+    the canvas lands where the one on the side pane would. A menu a control
+    opened gives `anchor`, that control's rect (x, y, w, h), in place of
+    `at`: it hangs under the control, their right edges in line
+    (`rect.place_popover`), wherever the pointer pressed it.
 
     A menu that SEARCHES (`Menu.search`) is drawn with the field at its head
     and, while anything has been typed, with the flat ranked list in place of
@@ -454,7 +458,11 @@ def draw_kit(panel, m: Menu, at: tuple[float, float] | None = None) -> str | Non
     if imgui.is_popup_open(m.key):
         w, h = M.panel_size(kit, items, CX.MIN_W, search=hint, max_h=max_h)
         px, py = at if at is not None else (0.0, 0.0)
-        panel_rect = CX.place_at_pointer(px, py, w, h, kit.viewport)
+        if anchor is not None:
+            R = ui_kit.mod("rect")
+            panel_rect = R.place_popover(R.Rect(*anchor), w, h, kit.viewport)[0]
+        else:
+            panel_rect = CX.place_at_pointer(px, py, w, h, kit.viewport)
         imgui.set_next_window_pos(imgui.ImVec2(panel_rect.x, panel_rect.y))
     rid = M.popup(kit, m.key, items, min_w=CX.MIN_W,
                   row_id=lambda it, i: it.id or f"{m.key}.{i}",

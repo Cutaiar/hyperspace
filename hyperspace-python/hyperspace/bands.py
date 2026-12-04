@@ -4,7 +4,7 @@ Every constant keeps its reference name (ENGINEERING §4). The known input-trim
 non-monotonicity is ported as-is on the AUTO path; a band switched to MANUAL
 normalisation (``Params.norm``) takes a plain monotonic trim instead.
 
-The chain itself lives in analyzer.py (N bands, not six);
+The chain itself lives in analyzer.py and analyzer_pool.py (N bands, not six);
 this module keeps what it is made of — the reference band table (the six
 edges, planes and directions the legacy6 loadable patch and the parity oracle
 need), the headroom constants, the transfer functions and the per-band
@@ -186,6 +186,13 @@ SHAPERS = [
 
 # ----------------------------------------------------- per-band parameters
 
+# How many times any Params field has changed value. The pooled chain
+# (analyzer_pool.Pool) gathers every band's knobs into arrays and reads them
+# again only when this has moved.
+EDITS = [0]
+_UNSET = object()
+
+
 @dataclass
 class Params:
     fn: int
@@ -199,9 +206,15 @@ class Params:
     trn: float
     norm: int = 0    # NORMS index: 0 auto (the reference's adaptive window), 1 manual
 
+    def __setattr__(self, name, value):
+        if self.__dict__.get(name, _UNSET) != value:
+            EDITS[0] += 1
+        object.__setattr__(self, name, value)
 
-# per-band normalisation: auto is the reference chain
-# bit for bit; manual bypasses the adaptive window and trim is a plain gain
+
+# per-band normalisation: auto is the reference chain (within the parity
+# tolerance in DECISIONS); manual bypasses the adaptive window and trim is a
+# plain gain
 NORMS = ["auto", "manual"]
 
 

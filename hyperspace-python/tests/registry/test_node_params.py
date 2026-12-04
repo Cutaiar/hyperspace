@@ -27,6 +27,7 @@ from hyperspace.params import (
     instance_id,
     instance_of,
     is_key_id,
+    is_media_id,
     key_ids,
 )
 from hyperspace.view import MatteState, ViewState
@@ -191,6 +192,10 @@ def test_the_cloud_test_patch_opens_with_its_clouds_declared(tmp_path):
         ("cloud", "scan"), ("cloud.2", "room"), ("cloud.3", "")]
     geo = [w.src for w in spec.wires if w.dst == "scene.geometry"]
     assert "cloud" in geo and "cloud.2" in geo and "cloud.3" not in geo
+    assert list(app.reg.media.channels) == []      # it wires and fills no channel
     for pid, value in doc["values"].items():
+        if is_media_id(pid):
+            assert pid not in app.reg, pid
+            continue
         assert app.reg[pid].base == pytest.approx(value), pid
     assert app.reg["cloud.instances"].base == 4

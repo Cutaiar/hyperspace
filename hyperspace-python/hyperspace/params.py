@@ -67,6 +67,7 @@ is not touched: a route's depth is the depth it was.
 from __future__ import annotations
 
 import copy
+import json
 import math
 import re
 import warnings
@@ -191,7 +192,7 @@ PATCH_GROUPS = ("view", "rot", "camera", "eye", "pattern", "fx", "media",
 # `grip` (the hand rig): a patch's own, each deck's. The on-air deck's acts on the one world
 # `world`: `world.reset`, over the one `world.World` both decks draw from
 SHARED_META_GROUPS = ("tempo", "hands", "band", "master", "scene", "audio", "output",
-                  "overlay", "ui", "desk", "playlist", "world")
+                  "overlay", "ui", "desk", "playlist", "world", "analyzer")
 # the shared meta params inside a patch group, by
 # group → the last segment of their ids — `ghost.mirror`. They keep their group
 # (the HANDS page lists the group; an id is a saved format) and are the meta
@@ -832,6 +833,17 @@ def chase_reaches(p: Param) -> bool:
     deck's verb never writes it; a macro is left out (`CHASE_REFUSED_GROUPS`)."""
     return (p.kind is Kind.CONTINUOUS and p.modulatable and part_of(p) == "patch"
             and p.group not in CHASE_REFUSED_GROUPS)
+
+
+def is_main_band_id(pid: str) -> bool:
+    """Is `pid` one of the main analyzer's ``band.*`` params — ``band.3.atk``,
+    ``band.select``, ``band.sel.fn`` — rather than an analyzer device's
+    (``band.<id>.*``, an id never decimal and never one of these words)?"""
+    head, dot, rest = pid.partition(".")
+    if head != "band" or not dot:
+        return False
+    seg = rest.partition(".")[0]
+    return seg.isdecimal() or seg in ("select", "add", "remove", "reset", "sel")
 
 
 def part_of(p: Param) -> str | None:
@@ -1987,6 +1999,78 @@ def _cloud_state(r: Registry) -> dict[str, CloudState]:
     return state
 
 
+# ---- the media channels ----
+# `media.<c>.*`, one set a channel the patch has: the bin entry on it, how it
+# fits a frame, its transport and its sound — all performance, all
+# routable; the bins themselves are the loadable patch's `media` section
+_MEDIA_ID = re.compile(rf"media\.[{media_channels.CHANNELS}]\.[a-z]+")
+
+
+def is_media_id(pid: str) -> bool:
+    """Is `pid` a media channel's param (`media.b.rate`) — one that exists
+    only while the loadable patch has that channel?"""
+    return bool(_MEDIA_ID.fullmatch(pid))
+
+
+def _declare_channel(r: Registry, c: str, ch) -> None:
+    g = "media"
+    fmt_rate = lambda v: "hold" if v == 0 else f"×{v:.2f}"
+    r.continuous(f"media.{c}.slot", f"{c.upper()} slot", *_attr(ch, "slot"),
+                 lo=0, hi=media_channels.BIN - 1, integer=True,
+                 fmt=lambda v: f"slot {int(v) + 1}", group=g,
+                 tip="Which of the channel's sixteen bin entries is on it; an empty "
+                     "entry, or a source not on this Mac, is black.")
+    r.enum(f"media.{c}.fit", f"{c.upper()} fit", *_attr(ch, "fit"),
+           list(media_channels.FITS), group=g,
+           tip="How the picture fills a frame of another shape: cover crops, "
+               "contain letterboxes, stretch distorts.")
+    r.continuous(f"media.{c}.rate", f"{c.upper()} rate", *_attr(ch, "rate"),
+                 lo=-4.0, hi=4.0, fmt=fmt_rate, group=g,
+                 tip="× the clip's own speed; negative plays backwards, 0 holds. "
+                     "On a live feed, 0 freezes the frame.")
+    r.continuous(f"media.{c}.pos", f"{c.upper()} position", *_attr(ch, "pos"),
+                 lo=0.0, hi=1.0, fmt=lambda v: f"pos {v:.3f}", group=g,
+                 tip="The scrub: while it moves the playhead is put there; when it "
+                     "rests the clip plays on at the rate from where it was left.")
+    r.continuous(f"media.{c}.jog", f"{c.upper()} jog", *_attr(ch, "jog"),
+                 lo=-1.0, hi=1.0, fmt=lambda v: f"jog {v:+.2f}", group=g,
+                 tip="A push of playhead speed that coasts back to the rate, like a "
+                     "platter spun and let go — learn a relative encoder (the cue "
+                     "knob) to it.")
+    r.enum(f"media.{c}.loop", f"{c.upper()} loop", *_attr(ch, "loop"), list(MEDIA_LOOPS),
+           group=g, tip="At the clip's end: loop, play back (pingpong), or hold the "
+                        "last frame (once).")
+    r.toggle(f"media.{c}.audio", f"{c.upper()} audio", *_attr(ch, "play_audio"), group=g,
+             tip="Play the video's own sound, read at the playhead. Forward "
+                 "play only, with an occasional click; other rates stutter.")
+    r.continuous(f"media.{c}.gain", f"{c.upper()} gain", *_attr(ch, "gain"),
+                 taper=tapers.T_MEDIA_GAIN, fmt=tapers.fmt_level, group=g,
+                 tip="The channel's sound level, off to +6 dB; unity at the notch.")
+
+
+def declare_channels(r: Registry, letters: Iterable[str]) -> list[str]:
+    """The media channels the patch has, by letter: the deck's `Channels`
+    made to hold exactly those (`Channels.hold`: a dropped one's source to
+    the closer), each new one's `media.<c>.*` declared, each dropped one's
+    removed. Returns the ids that appeared or went."""
+    media = getattr(r, "media", None)
+    if media is None:
+        return []
+    media.hold(letters)
+    changed: list[str] = []
+    for p in [p for p in r if is_media_id(p.id)
+              and p.id.split(".")[1] not in media.channels]:
+        r.remove(p.id)
+        changed.append(p.id)
+    for c, ch in media.channels.items():
+        if f"media.{c}.slot" in r:
+            continue
+        before = {p.id for p in r}
+        _declare_channel(r, c, ch)
+        changed += [p.id for p in r if p.id not in before]
+    return changed
+
+
 # ---- a backdrop past the first's alpha ----
 # the first's is `backdrop.alpha` (`ViewState.backdrop_alpha`, declared with the
 # view); `backdrop.<n>.alpha` (n ≥ 2) is declared from the loadable patch's graph
@@ -2735,7 +2819,7 @@ def build_registry(view, control, audio, bank=None, fx=None,
     effects' values, the dream's among them, `fx.dream.*`) — a
     fresh one stands in when there is no renderer — and `ghost` (ghost.GhostState, the
     renderer's ghost hands), and `media` (media.channels.MediaState, the
-    eight channels the ``media.*`` params write; kept as ``r.media``, the
+    channels the ``media.*`` params write; kept as ``r.media``, the
     one the loadable patch's bins and the renderer read). `bank` is the open project
     (library.Install), whose loadable patch slots the ``preset.*`` params
     load, save and cycle. `restart` is the host's request to
@@ -2802,8 +2886,8 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
     fmt_hz = lambda v: f"{v:.0f} Hz" if v < 1000 else f"{v / 1000:.2f} kHz"
 
     def band_params(prefix: str, idx: Callable[[], int], label_of: Callable[[str], str],
-                    alias: bool = False):
-        g = "band"
+                    alias: bool = False, chain=chain, g: str = "band", set_shaper=None):
+        set_shaper = control.set_shaper if set_shaper is None else set_shaper
         # where the band listens: centre, Q and curve retune the analyzer in
         # place (weights recomputed, trackers keep running)
         r.continuous(f"{prefix}.f", label_of("Centre"),
@@ -2826,7 +2910,7 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
                    "bin equally (the reference), the others taper toward the edges.")
         r.enum(f"{prefix}.fn", label_of("Transfer"),
                lambda: chain().params[idx()].fn,
-               lambda fn: control.set_shaper(idx(), fn), shaper_tags, group=g, alias=alias)
+               lambda fn: set_shaper(idx(), fn), shaper_tags, group=g, alias=alias)
         r.enum(f"{prefix}.norm", label_of("Normalise"),
                lambda: chain().params[idx()].norm,
                lambda v: setattr(chain().params[idx()], "norm", int(v)), NORMS,
@@ -2845,7 +2929,8 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
 
     def build_bands():
         g = "band"
-        r.remove_prefix("band.")
+        for pid in [p.id for p in r if is_main_band_id(p.id)]:
+            r.remove(pid)
         r.enum("band.select", "Analyzer band", lambda: control.selb,
                lambda i: setattr(control, "selb", i), lambda: chain().band_names, group=g,
                persist=False, modulatable=False,
@@ -2878,6 +2963,61 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
     r.real_of = real_of
     build_bands()
     control.on_layout = build_bands
+
+    # ---- the analyzer devices ----
+    # One block per analyzer the engine lists (`AudioEngine.listed`), each
+    # under ``band.<id>.``, group `analyzer`: its layout as text (what a
+    # show saves; landing it rebuilds this block), its three master knobs
+    # and a strip per band. Rebuilt whenever the set of analyzers or one's
+    # layout changes (`AudioEngine.on_analyzers`).
+    def analyzer_params(lst) -> None:
+        g = "analyzer"
+        pre = f"band.{lst.id}"
+        ch = lambda: lst.chain
+
+        def set_layout(text: str) -> None:
+            try:
+                layout = json.loads(text)
+                before = ch().layout_version
+                ch().apply_layout(layout)
+            except (ValueError, TypeError, KeyError) as e:
+                warnings.warn(f"{pre}.layout: {e}", stacklevel=2)
+                return
+            if ch().layout_version != before:
+                audio.analyzers_changed()
+
+        def set_shaper(i: int, fn: int) -> None:
+            ch().params[i].fn = fn
+            ch().st[i] = {}
+
+        r.text(f"{pre}.layout", f"{lst.label} layout",
+               lambda: json.dumps(ch().layout(), sort_keys=True), set_layout, group=g,
+               tip="The analyzer's bands, where each listens. Saved with the show.")
+        r.continuous(f"{pre}.gain", f"{lst.label} drive",
+                     lambda: ch().gain, lambda v: setattr(ch(), "gain", v),
+                     taper=tapers.T_DRIVE, fmt=tapers.fmt_gain, group=g, modulatable=False,
+                     tip="Gain on every band's fader of this analyzer, after the transfer stage.")
+        r.continuous(f"{pre}.dyn", f"{lst.label} dynamics",
+                     lambda: ch().dyn, lambda v: setattr(ch(), "dyn", v),
+                     taper=tapers.T_DYN, fmt=tapers.fmt_gain, group=g, modulatable=False)
+        r.continuous(f"{pre}.trim", f"{lst.label} trim",
+                     lambda: ch().trim, lambda v: setattr(ch(), "trim", v),
+                     taper=tapers.T_TRIM, fmt=tapers.fmt_db, group=g, modulatable=False,
+                     tip="One offset added to every band's trim of this analyzer.")
+        for i, name in enumerate(ch().band_names):
+            band_params(f"{pre}.{i}", (lambda i=i: i),
+                        lambda lb, b=name: f"{lst.label} {b} {lb.lower()}",
+                        chain=ch, g=g, set_shaper=set_shaper)
+
+    def build_analyzers() -> None:
+        for pid in [p.id for p in r if p.group == "analyzer"]:
+            r.remove(pid)
+        for lst in (audio.listed() if hasattr(audio, "listed") else ()):
+            analyzer_params(lst)
+
+    build_analyzers()
+    if hasattr(audio, "on_analyzers"):
+        audio.on_analyzers = build_analyzers
 
     # ---- audio transport (only what the engine exposes headlessly) ----
     g = "audio"
@@ -2923,6 +3063,14 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
            lambda: [("● " if d["loopback"] else "") + d["name"]
                     for d in (getattr(audio, "devices", None) or [])],
            group=g, persist=False, modulatable=False)
+    if hasattr(audio, "device_channels"):
+        r.enum("audio.channel", "Input channel",
+               lambda: int(getattr(audio, "channel", 0)),
+               lambda i: setattr(audio, "channel", int(i)),
+               lambda: [f"input {k + 1}" for k in range(audio.device_channels)],
+               group=g, persist=False, modulatable=False,
+               tip="Which of the input device's channels the analyzer hears. An interface "
+                   "opens all its channels; this picks one, and changing it is immediate.")
     if hasattr(audio, "rescan"):
         r.trigger("audio.rescan", "Rescan devices", audio.rescan, group=g, modulatable=False,
                   tip="Read the input device list again — for a driver or an interface "
@@ -3139,6 +3287,11 @@ def build_patch(view, bank=None, fx=None, ghost=None, media=None, *,
     r.toggle("view.faces", "Faces", *_attr(view, "faces"), group=g,
              tip="Translucent fills on the true 2-faces, under the wireframe. "
                  "First build per shape takes a moment (extraction is cached).")
+    r.continuous("view.faces_opacity", "Faces opacity", *_attr(view, "faces_opacity"),
+                 lo=0.0, hi=1.0, fmt=lambda v: f"faces {v:.2f}", group=g,
+                 tip="The faces' opacity: 0 the faint see-through fill, up to 1 opaque. "
+                     "Opaque faces hide what is behind them — the far faces, lines and "
+                     "points — and show their pattern as colour.")
     r.toggle("view.three_d", "3D", *_attr(view, "three_d"), group=g,
              tip="Hold the fourth dimension: a 4D shape keeps the 4D pose it has and "
                  "turns on as a rigid 3D body (XY, XZ, YZ); the W planes stop until it goes "
@@ -3188,43 +3341,10 @@ def build_patch(view, bank=None, fx=None, ghost=None, media=None, *,
                      *_item(lambda: view.pattern_mod, k), lo=0.0, hi=2.6,
                      fmt=lambda v: f"{v:.2f}", group="pattern", tip=patterns.tip(k))
 
-    # ---- the media channels (media/channels.py): the bin entry
-    # on each, how it fits a frame, and its transport — all performance,
-    # all routable; the bins themselves are the loadable patch's `media` section ----
-    g = "media"
-    fmt_rate = lambda v: "hold" if v == 0 else f"×{v:.2f}"
+    # ---- the media channels (media/channels.py): one set of params a
+    # channel the patch has (`declare_channels`) ----
     for c, ch in media.channels.items():
-        r.continuous(f"media.{c}.slot", f"{c.upper()} slot", *_attr(ch, "slot"),
-                     lo=0, hi=media_channels.BIN - 1, integer=True,
-                     fmt=lambda v: f"slot {int(v) + 1}", group=g,
-                     tip="Which of the channel's sixteen bin entries is on it; an empty "
-                         "entry, or a source not on this Mac, is black.")
-        r.enum(f"media.{c}.fit", f"{c.upper()} fit", *_attr(ch, "fit"),
-               list(media_channels.FITS), group=g,
-               tip="How the picture fills a frame of another shape: cover crops, "
-                   "contain letterboxes, stretch distorts.")
-        r.continuous(f"media.{c}.rate", f"{c.upper()} rate", *_attr(ch, "rate"),
-                     lo=-4.0, hi=4.0, fmt=fmt_rate, group=g,
-                     tip="× the clip's own speed; negative plays backwards, 0 holds. "
-                         "On a live feed, 0 freezes the frame.")
-        r.continuous(f"media.{c}.pos", f"{c.upper()} position", *_attr(ch, "pos"),
-                     lo=0.0, hi=1.0, fmt=lambda v: f"pos {v:.3f}", group=g,
-                     tip="The scrub: while it moves the playhead is put there; when it "
-                         "rests the clip plays on at the rate from where it was left.")
-        r.continuous(f"media.{c}.jog", f"{c.upper()} jog", *_attr(ch, "jog"),
-                     lo=-1.0, hi=1.0, fmt=lambda v: f"jog {v:+.2f}", group=g,
-                     tip="A push of playhead speed that coasts back to the rate, like a "
-                         "platter spun and let go — learn a relative encoder (the cue "
-                         "knob) to it.")
-        r.enum(f"media.{c}.loop", f"{c.upper()} loop", *_attr(ch, "loop"), list(MEDIA_LOOPS),
-               group=g, tip="At the clip's end: loop, play back (pingpong), or hold the "
-                            "last frame (once).")
-        r.toggle(f"media.{c}.audio", f"{c.upper()} audio", *_attr(ch, "play_audio"), group=g,
-                 tip="Play the video's own sound, read at the playhead. Forward "
-                     "play only, with an occasional click; other rates stutter.")
-        r.continuous(f"media.{c}.gain", f"{c.upper()} gain", *_attr(ch, "gain"),
-                     taper=tapers.T_MEDIA_GAIN, fmt=tapers.fmt_level, group=g,
-                     tip="The channel's sound level, off to +6 dB; unity at the notch.")
+        _declare_channel(r, c, ch)
 
     # ---- the backdrop: a picture under the scene ----
     # (which is the graph's wire into `backdrop.image`: `backdrop.channel` and

@@ -48,7 +48,7 @@ def expected(lib, values):
 def test_a_load_sets_every_patch_param_to_the_file_or_its_build_value(rig):
     lib, reg, table = rig.lib, rig.reg, rig.router.table
     reg["view.bright"].set(3.3)                         # a view base off default
-    reg["fx.on"].set(not reg["fx.on"].value)            # an fx toggle
+    reg["view.lines"].set(not reg["view.lines"].value)  # a toggle
     reg["ghost.alpha"].set(0.2)                         # a hands value
     table.add(Binding("hand:7", "view.speed", "push", 0.3))    # a hand route
     keys = [b.to_json() for b in table.bindings
@@ -115,6 +115,37 @@ def _go(r, n=1):
 
 def _settle(r):
     _go(r, int(SETTLE_S * 60) + 5)
+
+
+def test_a_file_naming_the_retired_effects_bypass_and_mix_loads_without_a_word(rig):
+    """`fx.on` and `fx.mix` name nothing any more: a file's value, route, desk row or macro
+    subscriber (by base or by a route's depth) on either is dropped without a note, the rest
+    of the file lands, and a save writes neither back."""
+    lib, reg, table = rig.lib, rig.reg, rig.router.table
+    assert "fx.on" not in reg and "fx.mix" not in reg
+    put(rig.home, "OLD FX",
+        values={"fx.on": False, "fx.mix": 0.25, "view.bright": 1.5},
+        routes=[{"source": "lfo:0", "target": "fx.mix", "op": "push", "value": 0.3},
+                {"source": "lane:2", "target": "view.speed", "op": "push", "value": 0.2}],
+        desk=[{"source": "note:0:86", "target": "fx.on", "op": "toggle"},
+              {"source": "cc:*:16", "target": "view.speed", "op": "abs"}],
+        macros={"macro.1": {"label": "INT", "subs": [
+            {"base": "fx.mix", "from": 0.0, "to": 0.8},
+            {"depth": {"source": "lfo:0", "target": "fx.mix"}, "from": 0.0, "to": 1.0},
+            {"base": "view.speed", "from": 0.5, "to": 1.5}]}})
+    lib.warning = ""
+    assert rig.loaded_patch.load("OLD FX") == []
+    assert rig.loaded_patch.notes == [] and lib.warning == ""
+    assert reg["view.bright"].base == pytest.approx(1.5)
+    assert [b.target for b in table.routes()] == ["view.speed"]
+    assert [b.target for b in table.desk()] == ["view.speed"]
+    assert table.macros_doc()["macro.1"] == {
+        "label": "INT", "subs": [{"base": "view.speed", "from": 0.5, "to": 1.5}]}
+    saved = json.loads(rig.loaded_patch.save_as("OLD FX AGAIN").read_text())
+    assert not {"fx.on", "fx.mix"} & set(saved["values"])
+    assert all(r["target"] not in ("fx.on", "fx.mix")
+               for r in (*saved["routes"], *saved["desk"]))
+    assert "fx." not in json.dumps(saved["macros"])
 
 
 @pytest.mark.parametrize("pid, saved_after_commit, undoes", [
@@ -218,6 +249,36 @@ def test_a_load_never_touches_a_shared_meta_param(rig, tmp_path):
     rig.loaded_patch.load("LEANS")
     assert all(any(x is b for x in table.bindings) for b in master)
     assert not table.routes_to("output.dim")
+
+
+def test_tempo_is_one_clock_no_patch_load_or_deck_switch_moves(tmp_path):
+    """The tempo, the downbeat and the nudge are the meta controller's: both decks step
+    on one clock, and a patch saying another tempo, a new patch, the default patch and the
+    panel moving to the other deck leave it where the performer put it."""
+    from support.meta_controller import _pointed
+
+    m = _pointed(boot(tmp_path / "home"))
+    one, two, meta = m.one, m.two, m.meta
+    clock = one.clock
+    assert two.clock is clock and one.router.sources.clock is clock is two.router.sources.clock
+    assert one.reg["tempo.bpm"] is two.reg["tempo.bpm"]           # one param, shared
+    one.reg["tempo.bpm"].set(128.0)
+    one.reg["tempo.nudge"].set(0.1)
+    one.reg["lfo.trigger"].fire()
+    held = (clock.bpm, clock.t0, clock.nudge, clock.epoch)
+    assert held[0] == pytest.approx(128.0)
+    put(m.r.home, "SLOW", values={"tempo.bpm": 90.0, "view.shape": 2}, lfos=[1, 2])
+    m.r.lib.poll()
+    for deck in (one, two):
+        deck.loaded_patch.load("SLOW")
+        assert deck.lfos.ids() == [1, 2]
+        assert (clock.bpm, clock.t0, clock.nudge, clock.epoch) == held
+        deck.loaded_patch.new()
+        deck.loaded_patch.default()
+        assert (clock.bpm, clock.t0, clock.nudge, clock.epoch) == held
+    meta.point_panel(two)
+    meta.point_panel(one)
+    assert (clock.bpm, clock.t0, clock.nudge, clock.epoch) == held
 
 
 def _ids(reg) -> list[str]:

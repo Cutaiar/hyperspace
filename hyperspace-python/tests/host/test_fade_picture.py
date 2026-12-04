@@ -286,6 +286,47 @@ def test_the_graph_preview_rides_on_output_1_only_when_asked():
     assert not pv.wanted
 
 
+def test_a_picture_wired_into_the_canvas_is_the_backdrop_and_output_1_is_not_copied(
+        monkeypatch):
+    """With a wire into `canvas.image` the page's backdrop is the renderer's own
+    canvas picture: output 1's view gets no publisher and no tap for it, and
+    the renderer is asked only on a frame the page wanted it."""
+    log: list[str] = []
+    ctx, slots, root = _draws(monkeypatch, log)
+    calls, asked = [], []
+
+    def draw(s, w, h, dpr, views, t_now=None):
+        calls.append(views)
+        asked.append(main.canvas_wanted)
+        main.canvas_tex = "canvas-tex" if main.canvas_wanted else None
+
+    main = NS(bg_alpha=1.0, draw_outputs=draw, canvas_wired=lambda: True)
+    preview = Preview()
+    preview.tap = object()
+    app._draw_render(main, ctx, object(), slots, root, flush=lambda: log.append("flush"),
+                     preview=preview)
+    preview.want()
+    app._draw_render(main, ctx, object(), slots, root, flush=lambda: log.append("flush"),
+                     preview=preview)
+    assert asked == [False, True]
+    assert all(not views[0].publish and views[0].tap is None for views in calls)
+    assert preview.tex == "canvas-tex" and preview.own and log.count("flush") == 1
+    # the page's Output 1 node then asks the other preview for output 1 itself
+    monitor = Preview()
+    monitor.tap = object()
+    monitor.want()
+    app._draw_render(main, ctx, object(), slots, root, flush=lambda: None,
+                     preview=preview, monitor=monitor)
+    assert calls[-1][0].publish == [monitor] and calls[-1][0].tap is monitor.tap
+    # unwired again, the backdrop is output 1's and the other preview is left alone
+    main.canvas_wired = lambda: False
+    preview.want()
+    monitor.want()
+    app._draw_render(main, ctx, object(), slots, root, flush=lambda: None,
+                     preview=preview, monitor=monitor)
+    assert calls[-1][0].publish == [preview] and not preview.own and monitor.wanted
+
+
 def test_a_new_graph_off_air_is_warm_drawn_once_and_a_save_is_not():
     f = _warming()
     f.fade.ask_warm(f.b)
