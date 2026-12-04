@@ -406,6 +406,43 @@ def test_an_expanded_nodes_cables_leave_its_own_ports_for_a_collapsed_neighbour(
     assert wires("lfo.2", "lfo.3", "lfo.4")[1] == {}
 
 
+def test_an_expanded_node_folds_its_unpatched_ports_into_sections():
+    """An expanded node draws a header for each named port group and, under a
+    folded one, only its patched ports; a port in no group is always drawn.
+    Unfolding a section draws the rest of it. A node whose ports are all in
+    one group has no header and draws them all."""
+    P = graphview.VPort
+    n = graphview.VNode("n", "device", "n", ports=[
+        P("out", "out", "out"),
+        P("a1", "a1", "in", param="a1", group="a", patched=True), P("a2", "a2", "in", param="a2", group="a"),
+        P("b1", "b1", "in", param="b1", group="b")])
+    assert graphview.sections(n) == ["a", "b"]
+    assert [p.id for p in graphview.visible(n)] == ["out", "a1"]
+    assert [p.id for p in graphview.visible(n, {("n", "a")})] == ["out", "a1", "a2"]
+    assert graphview.height(n) == (graphview.HEAD_H + graphview.BAND_AIR
+                                   + graphview.ROW_H * (2 + 2))
+    one = graphview.VNode("m", "device", "m", ports=[P("x", "x", "in", param="x", group="a"),
+                                                     P("y", "y", "in", param="y", group="a")])
+    assert graphview.sections(one) == [] and len(graphview.visible(one)) == 2
+
+
+def test_a_pin_is_lit_only_while_a_drawn_wire_ends_on_it():
+    """The lit pins are the ends of this frame's wires: an expanded node's
+    patched ports and a collapsed node's stub, never an expanded node's stub,
+    and not a port whose cable is not drawn because its other node is not."""
+    r = wiring_rig([Binding("lfo:1", "lfo.3.rate", "position", 1.0),
+                    Binding("lfo:1", "lfo.4.rate", "position", 1.0)])
+    view = graphview.build(r.router.table, r.reg, r.router)
+
+    def lit(opened, hidden=()):
+        return ui_graph.lit_pins(*graphview.wiring(
+            view, lambda nid: nid not in opened, shown=lambda nid: nid not in hidden))
+
+    assert lit({"lfo.2"}) == {"out:lfo:1", graphview.stub_in("lfo.3"), graphview.stub_in("lfo.4")}
+    assert lit({"lfo.2", "lfo.3"}, hidden={"lfo.4"}) == {"out:lfo:1", "mod:lfo.3.rate"}
+    assert lit({"lfo.2"}, hidden={"lfo.3", "lfo.4"}) == set()
+
+
 def test_every_node_starts_collapsed_and_the_state_is_saved_nowhere(shell_rig):  # noqa: F811
     """A freshly loaded patch draws every node collapsed to its title and at most
     five lines; expand all shows the real ports; saving writes no collapse

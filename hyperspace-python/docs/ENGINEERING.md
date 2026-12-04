@@ -2003,9 +2003,12 @@ retired (plan 28 N7, the owner's decision of 2026-10-20).
   patched", its loudest patched port "> right y 0.83", its layer, "51
   params · 32 patched", a modifier's kind and output, a macro's knob), no
   row per port, an ``in`` stub at the left of its title and an ``out``
-  stub at its right. Its **+** expands it (N2's ports: **patched only**
-  in the head's canvas menu and the node's own **all ports / patched only** chip within;
-  its port groups fold); **−** collapses it; that menu's **expand all** /
+  stub at its right. Its **+** expands it: its ports in one view, a section per port
+  group (`graphview.sections`), each folded to its header ("buttons
+  (17)") and its patched ports until its header is clicked; a port in no
+  group (an output, a picture port) is always drawn. A pin is lit only
+  while a wire drawn this frame ends on it (`ui_graph.lit_pins`). **−**
+  collapses it; that menu's **expand all** /
   **collapse all** does every node. Which nodes are expanded is UI state
   only (not in the loadable patch or the show; every node collapsed at launch).
 - **One wire a node pair** (N7). While both ends are collapsed, every
@@ -2072,7 +2075,7 @@ retired (plan 28 N7, the owner's decision of 2026-10-20).
   Hover: from → to, the reading, the depth, the `scale` and the gate; a
   cable a loop keeps off says so.
 - **The head** (row 1160): the deck row; **patches**; the **areas** menu; the **canvas**
-  menu (**expand all** / **collapse all**, **patched only**, **patch only**,
+  menu (**expand all** / **collapse all**, **patch only**,
   **output behind**, tint cables, gpu cost — its chip's words are what is on);
   **Turbo Tidy** — every node collapsed, the idle lines shut, every position
   forgotten (one undo step), laid out again in the areas and the canvas

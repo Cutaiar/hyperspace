@@ -19,9 +19,10 @@ rows, each route as ROUTING's `_row`; Delete is refused in words). An
 expanded node's cables leave its own ports and meet at a collapsed
 neighbour's stub, so its patched ports show. A render cable stays one wire each,
 drawn to a collapsed node's stub. A node's **+** (or the head's **expand
-all**) expands it: its ports — the page's **patched
-only** chip and the node's own **all ports / patched only** chip within
-— and, both ends expanded, the real cables. A drag onto a collapsed
+all**) expands it: its ports, a folded section a port group
+(`graphview.sections`: its header and its patched ports, until it is
+unfolded), and, both ends expanded, the real cables. A pin is lit while
+a wire drawn this frame ends on it (`lit_pins`). A drag onto a collapsed
 node's stub opens a picker of its ports (`open_land`, `land`) and lands
 through `Edit.connect`; right-click a node for Learn on any of its params.
 The collapse state is the page's UI state (`st["open"]`), saved nowhere.
@@ -317,8 +318,6 @@ GRIP_W = 8.0             # the drag grip on the column's left edge
 WIDE = 720.0             # …which is this wide; narrower, the selection goes below
 BELOW_H = 240.0          # the selection's height below the canvas
 TIMES = 120              # draws the SYSTEM line's median is over
-PATCHED_TIP = ("Patched only: an expanded node shows just its patched ports — "
-               "its own all / patched chip flips it")
 KEY = "T"                # tidies: no row in `routing.keymap` (a test holds it so)
 FIT_KEY = "0"            # …and fits: every node in view, as a load does. No row either
 ADD_KEY = "A"            # …and opens the add menu where the pointer is. No row either
@@ -437,9 +436,9 @@ TINT_TIP = ("Lit: each picture cable's red leans by the colour of the picture it
 AREAS_LABEL = "areas##graph.areas"
 AREAS_POPUP, CANVAS_POPUP = "##graph.areas_menu", "##graph.canvas_menu"
 AREAS_TIP = "Frame the canvas on one of its areas (a click on an area's title does the same)"
-CANVAS_TIP = ("What the canvas draws: expand all, patched only, patch only, output behind, "
+CANVAS_TIP = ("What the canvas draws: expand all, patch only, output behind, "
               "tint cables, gpu cost. Its words are what is on")
-CANVAS_TOGGLES = (("patched_only", "patched only"), ("patch_only", "patch only"),
+CANVAS_TOGGLES = (("patch_only", "patch only"),
                   ("backdrop", "output behind"), ("tint", "tint"), ("cost", "gpu cost"))
 SAID_MIN_W = 240.0          # px: the words after the chips need this much of their row
 TINT_SPAN = 20.0 / 360.0
@@ -479,7 +478,7 @@ def _state(panel) -> dict:
     hot reload."""
     st = panel.__dict__.setdefault(STATE, {})
     for k, v in (("editor", None), ("ids", {}), ("names", {}), ("applied", {}),
-                 ("flip", set()), ("folds", set()), ("patched_only", True), ("view", None),
+                 ("unfolded", set()), ("view", None),
                  ("key", None), ("tidy", False), ("times", []), ("created", 0),
                  ("beside", False)):
         if k not in st:
@@ -722,12 +721,6 @@ def groups_key(groups) -> tuple:
                  for g in groups or () if isinstance(g, dict))
 
 
-def full(st: dict, nid: str) -> bool:
-    """Does expanded node `nid` show every port, not just its patched ones?
-    The page's **patched only** chip, flipped by the node's own."""
-    return (not st["patched_only"]) != (nid in st["flip"])
-
-
 def is_open(st: dict, nid: str) -> bool:
     """Is node `nid` expanded (every node starts collapsed: its
     title and a few lines, one wire per neighbour)? For a node standing for
@@ -825,7 +818,7 @@ def shown(st: dict, n: graphview.VNode) -> list[graphview.VPort]:
     expanded, `graphview.visible` with this page's state."""
     if collapsed(st, n.id):
         return []
-    return graphview.visible(n, full(st, n.id), st["folds"])
+    return graphview.visible(n, st["unfolded"])
 
 
 def forget(panel, view: graphview.View) -> None:
@@ -855,8 +848,7 @@ def areas_of(st: dict, view: graphview.View, stored=None) -> graphview.Layout:
     folded group's member still does: its group's node sits where it is)."""
     hidden = frozenset(st.get("hide", ())) - frozenset(graphview.folded(view))
     return graphview.layout(
-        view, stored, lambda nid: full(st, nid),
-        st["folds"], collapsed=lambda nid: collapsed(st, nid),
+        view, stored, st["unfolded"], collapsed=lambda nid: collapsed(st, nid),
         idle_open=st.setdefault("idle_open", set()),
         shown=lambda nid: nid not in hidden)
 
@@ -888,7 +880,6 @@ def tidy(panel, st: dict, view: graphview.View) -> str:
     was_open = bool(st["open"]) or bool(st.setdefault("idle_open", set()))
     st["open"] = set()
     st["idle_open"] = set()
-    st["flip"].clear()
     before = dict(st["applied"])
     forget(panel, view)
     st["sat"] = {}                          # the layout's own places go too
@@ -1769,12 +1760,7 @@ def _canvas_menu(panel, st: dict, view: graphview.View, words: str) -> None:
         expand_all(st, view, not any_open)
     if imgui.is_item_hovered():
         ui.tooltip(ALL_TIP)
-    hit = ui.chip_group(["patched only##graph", "patch only##graph"],
-                        [st["patched_only"], st["patch_only"]], [PATCHED_TIP, PATCH_ONLY_TIP])
-    if hit == 0:
-        st["patched_only"] = not st["patched_only"]
-        st["flip"].clear()
-    elif hit == 1:
+    if ui.chip_group(["patch only##graph"], [st["patch_only"]], [PATCH_ONLY_TIP]) == 0:
         st["patch_only"] = not st["patch_only"]
     _backdrop_chips(panel, st)
     _tint_chip(st)
@@ -2410,8 +2396,8 @@ def _place(panel, st: dict, view: graphview.View) -> None:
     sat = st.setdefault("sat", {})
     px, py = panned(st)                        # the canvas as the fingers moved it (whole units)
     stored = {**(show or {}), **(pre or {})}
-    k = (id(view), frozenset(st["open"]), frozenset(st["flip"]), st["patched_only"],
-         frozenset(st["folds"]), frozenset(st["idle_open"]), frozenset(st.get("hide", ())),
+    k = (id(view), frozenset(st["open"]),
+         frozenset(st["unfolded"]), frozenset(st["idle_open"]), frozenset(st.get("hide", ())),
          tuple(sorted((n, tuple(xy)) for n, xy in stored.items())))
     held = st.get("auto")
     if held is None or held[0] != k:          # the areas, kept while nothing moves them
@@ -3040,7 +3026,8 @@ def _pin(st: dict, pin: str, kind, port: graphview.VPort, stub: str, drawn: set[
     imgui.dummy(imgui.ImVec2(PIN, PIN))
     ed.pin_rect(imgui.ImVec2(hx, hy), imgui.ImVec2(hx + w, hy + h))
     dl = imgui.get_window_draw_list()
-    col = ui.u32(COLOURS.get(port.type, ui.DIM) if port.patched else ui.DIM)
+    lit = pin in st.get("lit", ())
+    col = ui.u32(COLOURS.get(port.type, ui.DIM) if lit else ui.DIM)
     p1 = imgui.ImVec2(p0.x + PIN, p0.y + PIN)
     if stub == graphview.BASE:           # base: a square (many setters, last touch wins)
         dl.add_rect(p0, p1, col, 0.0, 1.5)
@@ -3049,7 +3036,7 @@ def _pin(st: dict, pin: str, kind, port: graphview.VPort, stub: str, drawn: set[
                     imgui.ImVec2(p0.x, cy), col, 1.5)
     else:                                # mod, a source, a render port: a disc
         c = imgui.ImVec2(cx, cy)
-        if port.patched:
+        if lit:
             dl.add_circle_filled(c, PIN / 2, col)
         else:
             dl.add_circle(c, PIN / 2, col, 0, 1.5)
@@ -3064,6 +3051,14 @@ def _pin(st: dict, pin: str, kind, port: graphview.VPort, stub: str, drawn: set[
     if st.get("rec") is not None and (pin in st["wired"] or graphview.is_stub(pin)):  # `_node_shown`
         st["rec"].pins.append(((p0.x, p0.y), pin, kind, port, stub, room, grow))
     st["pin_xy"][pin] = (cx, cy)        # canvas units, inside the editor
+
+
+def lit_pins(singles, bundles) -> set[str]:
+    """The pins a wire ends on this frame (`graphview.wiring`'s answer): a
+    pin is drawn lit only while it is one, so a port whose cable is not
+    drawn (its other end off the canvas) does not read as wired."""
+    return ({p for _c, a, b in singles for p in (a, b)}
+            | {p for b in bundles for p in (b.src_port, b.dst_port)})
 
 
 def _wiring(st: dict, view: graphview.View):
@@ -3108,13 +3103,13 @@ def reveal(st: dict, view: graphview.View, b) -> str | None:
     return wid
 
 
-def _stub(st: dict, pin: str, kind, lit: bool, drawn: set[str]) -> None:
+def _stub(st: dict, pin: str, kind, drawn: set[str]) -> None:
     """A node's single in or out stub: where its bundles and
     its collapsed render cables end, and where a drag lands to pick a port.
     Its hit grows outward, past the node's edge (an in stub left, an out
     stub right: the chevron and the label keep their room), and down to
     the title line."""
-    _pin(st, pin, kind, graphview.VPort(pin, "", "", patched=lit), "", drawn,
+    _pin(st, pin, kind, graphview.VPort(pin, "", ""), "", drawn,
          room=(STUB_REACH, graphview.HEAD_H),
          grow=GROW_LEFT if kind == ed.PinKind.input else GROW_RIGHT)
 
@@ -3268,7 +3263,8 @@ def own_sketches(st: dict) -> None:
 def _set_detail(st: dict, view: graphview.View) -> None:
     st["far"] = is_far(st.get("far", False), st["zoom"], imgui.get_font_size(),
                        imgui.is_mouse_down(0))
-    st["fold_key"] = frozenset(st["folds"])
+    st["fold_key"] = frozenset(st["unfolded"])
+    st["lit"] = lit_pins(*_wiring(st, view))
     own_sketches(st)
     if st.get("sketch_view") is not view or "wired" not in st:     # its nodes and ports are other objects
         st["sketch_view"], st["sketches"] = view, {}
@@ -3278,7 +3274,7 @@ def _set_detail(st: dict, view: graphview.View) -> None:
 
 def _sketch_key(st: dict, n: graphview.VNode) -> tuple:
     """What a node's size and its pins' places follow from, beside the view."""
-    return (n.id in st["open"], n.id in st["flip"], st["patched_only"], st["fold_key"],
+    return (n.id in st["open"], st["fold_key"],
             n.grey, n.faint, n.unfed, bool(getattr(n.ref, "said", "")),
             imgui.get_font_size())
 
@@ -3353,7 +3349,7 @@ def _note_hot(st: dict) -> None:
 
 
 def hot(st: dict, nid: str) -> bool:
-    """Are node `nid`'s widgets (its chevron, **all ports**, its groups' folds)
+    """Are node `nid`'s widgets (its chevron, its sections' folds)
     drawn as widgets this frame? Asked right after `begin_node`: the pointer
     is over it (by this frame's pointer, so a press the frame the pointer
     arrives lands), it is selected, the mouse went down on it and is still
@@ -3525,7 +3521,7 @@ def _node_head(st: dict, n: graphview.VNode, live: bool, shut: bool,
     y0 = imgui.get_cursor_pos_y()
     _mid(y0, head_row(), PIN)
     if has_in:
-        _stub(st, graphview.stub_in(n.id), ed.PinKind.input, shut and n.wires > 0, drawn)
+        _stub(st, graphview.stub_in(n.id), ed.PinKind.input, drawn)
     else:
         imgui.dummy(imgui.ImVec2(PIN, PIN))     # the stub's room: every title lines up
     imgui.same_line(at_chev)
@@ -3548,7 +3544,7 @@ def _node_head(st: dict, n: graphview.VNode, live: bool, shut: bool,
     if has_out:
         imgui.same_line(NODE_W - PIN)
         _mid(y0, head_row(), PIN)
-        _stub(st, graphview.stub_out(n.id), ed.PinKind.output, shut and n.wires > 0, drawn)
+        _stub(st, graphview.stub_out(n.id), ed.PinKind.output, drawn)
     foot = imgui.get_cursor_screen_pos().y - gap + pad
     imgui.dummy(imgui.ImVec2(1.0, max(pad - gap, 0.0)))     # what is left of the air under the row
     return foot - top
@@ -3569,20 +3565,18 @@ def _node(st: dict, n: graphview.VNode, drawn: set[str]) -> None:
         for line in (graphview.summary(n) if n.thumb is None else ()):
             imgui.text_disabled(ui.fit_text(line, NODE_W))
     else:
-        every = full(st, n.id)
-        if _hot_button("patched only" if every else "all ports", live):
-            st["flip"] ^= {n.id}
         ports = shown(st, n)
-        group = None
-        many = graphview.grouped(n, every)
-        for port in (n.ports if many else ports):
-            if many and port.group != group:
+        group = ""
+        heads = graphview.sections(n)
+        for port in (n.ports if heads else ports):
+            if port.group != group:
                 group = port.group
-                folded = (n.id, group) in st["folds"]
-                count = sum(1 for p in n.ports if p.group == group)
-                sign = SHUT_GLYPH if folded else OPEN_GLYPH
-                if _hot_button(f"{sign} {group_title(group) or 'misc'} ({count})##{group}", live):
-                    st["folds"] ^= {(n.id, group)}
+                if group in heads:
+                    folded = (n.id, group) not in st["unfolded"]
+                    count = sum(1 for p in n.ports if p.group == group)
+                    sign = SHUT_GLYPH if folded else OPEN_GLYPH
+                    if _hot_button(f"{sign} {group_title(group)} ({count})##{group}", live):
+                        st["unfolded"] ^= {(n.id, group)}
             if port not in ports:
                 continue
             _port(st, port, drawn)
@@ -3939,7 +3933,7 @@ def _group_node(panel, st: dict, view: graphview.View, g, drawn: set[str]) -> No
     _mid(y0, head_row(), PIN)
     # (its stubs: where a cable no boundary pin names would end — none, by
     # `attach_groups`; kept so no cable can lose an end)
-    _stub(st, graphview.stub_in(g.id), ed.PinKind.input, False, drawn)
+    _stub(st, graphview.stub_in(g.id), ed.PinKind.input, drawn)
     imgui.same_line(at_chev)
     _mid(y0, head_row(), CHEV)
     if _chevron(True, True):
@@ -3953,7 +3947,7 @@ def _group_node(panel, st: dict, view: graphview.View, g, drawn: set[str]) -> No
     imgui.text(ui.fit_text(g.name, room))
     imgui.same_line(NODE_W - PIN)
     _mid(y0, head_row(), PIN)
-    _stub(st, graphview.stub_out(g.id), ed.PinKind.output, False, drawn)
+    _stub(st, graphview.stub_out(g.id), ed.PinKind.output, drawn)
     deep = imgui.get_cursor_screen_pos().y - gap + pad - top
     imgui.dummy(imgui.ImVec2(1.0, max(pad - gap, 0.0)))
     n = graphview.group_picture(view, g)

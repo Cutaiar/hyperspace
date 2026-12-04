@@ -2997,40 +2997,40 @@ def kept(c: VCable, b: VNode) -> bool:
         return True
     return c.kind == "render" and f" {D1_AFTER} " in c.label
 
-def visible(n: VNode, full: bool, folds=frozenset()) -> list[VPort]:
-    """The ports node `n` draws: a patched port and a render port always;
-    the rest only while the node is expanded (`full`) and its group is not
-    folded (`(node id, group)` in `folds`) — so no cable ever ends on a
-    pin that is not drawn."""
+def sections(n: VNode) -> list[str]:
+    """The port groups expanded node `n` draws a header line for, in port
+    order: every named group, when its ports are in more than one group.
+    Ports in no group (an output, a picture port) have no header."""
+    groups = list(dict.fromkeys(p.group for p in n.ports))
+    return [g for g in groups if g] if len(groups) > 1 else []
+
+
+def visible(n: VNode, unfolded=frozenset()) -> list[VPort]:
+    """The ports expanded node `n` draws. A section (`sections`) starts
+    folded: its header says how many ports it holds, and under it are only
+    its patched ports — so no cable ever ends on a pin that is not drawn —
+    until it is unfolded (`(node id, group)` in `unfolded`). A port in no
+    section is always drawn."""
+    folds = set(sections(n))
     return [p for p in n.ports
-            if p.patched or (p.param is None and p.addr is None)
-            or (full and (n.id, p.group) not in folds)]
+            if p.patched or p.group not in folds or (n.id, p.group) in unfolded]
 
 
-def grouped(n: VNode, full: bool) -> bool:
-    """Does node `n` draw a header line per port group (expanded, more than one)?"""
-    return full and len({p.group for p in n.ports}) > 1
-
-
-def height(n: VNode, full: bool = False, folds=frozenset(), collapsed: bool = False) -> float:
+def height(n: VNode, unfolded=frozenset(), collapsed: bool = False) -> float:
     """A node's height as auto_layout stacks it: its title and the air
-    under its band, the ports it shows (`visible`) and, expanded, a line
-    per port group — or, while it is `collapsed`, its title and its lines
+    under its band, the ports it shows (`visible`) and a line per section
+    (`sections`) — or, while it is `collapsed`, its title and its lines
     (`summary`)."""
     pic = THUMB_H if n.thumb is not None else 0.0
     head = HEAD_H + BAND_AIR
     if collapsed:
         # (a picture node's lines are its hover's)
         return head + (pic if n.thumb is not None else ROW_H * len(summary(n)))
-    rows = len(visible(n, full, folds))
-    if grouped(n, full):
-        rows += len({p.group for p in n.ports})
-    return head + pic + ROW_H * rows
+    return head + pic + ROW_H * (len(visible(n, unfolded)) + len(sections(n)))
 
 
 def layout(view: View, placed: Mapping[str, Any] | None = None,
-           expanded: Callable[[str], bool] | None = None,
-           folds=frozenset(),
+           unfolded=frozenset(),
            collapsed: Callable[[str], bool] | None = None,
            idle_open: Iterable[str] = (),
            shown: Callable[[str], bool] | None = None) -> Layout:
@@ -3044,12 +3044,11 @@ def layout(view: View, placed: Mapping[str, Any] | None = None,
     out (an off effect in its place in the chain, any other under the
     line). The nodes already placed keep their positions (a tidy passes
     none). `shown(node id)` False leaves a node out altogether (the preset
-    only view's hidden nodes: no room for what is not drawn). `expanded(node
-    id)` says which nodes show every port (default none) and `folds` which
-    of their groups are folded, so an expanded node is as tall as it is
-    drawn. `collapsed(node id)` (the page's default, every
-    node) says which nodes draw only their title and lines; such a node
-    takes that much room whatever `expanded` says."""
+    only view's hidden nodes: no room for what is not drawn). `collapsed(node
+    id)` (the page's default, every node) says which nodes draw only their
+    title and lines; the rest are expanded, and `unfolded` says which of
+    their sections are (`visible`), so an expanded node is as tall as it
+    is drawn."""
     placed = placed or {}
     opened = set(idle_open)
     keep = shown or (lambda nid: True)
@@ -3060,11 +3059,8 @@ def layout(view: View, placed: Mapping[str, Any] | None = None,
     links = {ab: w for ab, w in links.items() if ab[0] in ids and ab[1] in ids}
 
     def size(n: VNode) -> float:
-        full = bool(expanded(n.id)) if expanded is not None else False
         shut = bool(collapsed(n.id)) if collapsed is not None else False
-        # an expanded node on the collapsing page has its all ports / patched only line
-        chip = ROW_H if collapsed is not None and not shut else 0.0
-        return height(n, full, folds, shut) + chip
+        return height(n, unfolded, shut)
 
     cols, tops = flow(nodes, links, size)
     lift = TITLE_H - min(tops.values(), default=0.0)
@@ -3126,14 +3122,13 @@ def layout(view: View, placed: Mapping[str, Any] | None = None,
 
 
 def auto_layout(view: View, placed: Mapping[str, Any] | None = None,
-                expanded: Callable[[str], bool] | None = None,
-                folds=frozenset(),
+                unfolded=frozenset(),
                 collapsed: Callable[[str], bool] | None = None,
                 idle_open: Iterable[str] = (),
                 shown: Callable[[str], bool] | None = None) -> dict[str, tuple[float, float]]:
     """A position for every node `placed` does not hold: `layout`'s nodes
     (its titles and idle lines left out)."""
-    return layout(view, placed, expanded, folds, collapsed, idle_open, shown).nodes
+    return layout(view, placed, unfolded, collapsed, idle_open, shown).nodes
 
 
 def patch_only(view: View) -> frozenset[str]:
