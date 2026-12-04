@@ -277,12 +277,14 @@ def test_an_old_show_hands_its_eye_to_the_old_loadables_it_lifts():
 def test_an_install_in_old_ids_is_tidied_and_a_current_one_is_left():
     """An install file still holding an old show's leftovers is written in
     today's ids: the per-hands mirror and the hands' instance ids and the
-    nudge dropped, the stick spring renamed, the camera out of its layout,
-    the retired module groups out of `modules`. Then a fixed point."""
+    nudge and the analyzer's old scene ids dropped, the stick spring renamed,
+    the camera out of its layout, the retired module groups (the scene's
+    among them) out of `modules`. Then a fixed point."""
     old = {"schema": "hyperspace.install/1", "name": "rig", "bank": [], "startup": None,
            "tuning": {"tempo.bpm": 120.0, "tempo.nudge": 0.1, "ghost.mirror": True,
-                      "ghost.2.mirror": False, "ghost.2.alpha": 0.5, "desk.pad.hz": 4.0},
-           "modules": {"band": "Balanced", "hands": "soft", "dream": "x"},
+                      "ghost.2.mirror": False, "ghost.2.alpha": 0.5, "desk.pad.hz": 4.0,
+                      "scene.select": 2, "scene.reset_all": False},
+           "modules": {"band": "Balanced", "hands": "soft", "dream": "x", "scene": "club"},
            "layout": {"render:camera": [1, 2], "device:apc40": [3, 4]}}
     new = shows_tool.install_tidy(old)
     assert new["tuning"] == {"tempo.bpm": 120.0, "ghost.mirror": True,

@@ -50,8 +50,13 @@ PAD_FEEL_NEW = ("desk.pad.duration", "desk.pad.bounce")
 # what an install's tuning never holds: the nudge (not saved: a nudge does not
 # come back at launch)
 UNSAVED = ("tempo.nudge",)
+# the analyzer's old scene group (`scene.select`, `scene.reset_all`): gone, its
+# preset opened by `band.preset`, which no install stores
+SCENE_PREFIX = "scene."
 # the module groups whose presets are gone: never in an install's `modules`
 RETIRED_GROUPS = ("fx", "hands", "dream")
+# …and the groups an install's `modules` never names: those, and the old scene's
+NO_INSTALL_MODULES = (*RETIRED_GROUPS, "scene")
 
 
 def renamed_tuning(session: dict) -> dict:
@@ -75,18 +80,20 @@ def renamed_tuning(session: dict) -> dict:
 
 
 def saved_tuning(session: dict) -> dict:
-    """A tuning less what a save does not write: `UNSAVED`, and every id of an
-    extra node instance (`params.is_instance_id`: ``ghost.<n>.mirror``, no
-    param, and the ``ghost.<n>.*`` an old show held, which are a loadable
-    patch's)."""
+    """A tuning less what a save does not write: `UNSAVED`, every ``scene.*``
+    id (`SCENE_PREFIX`), and every id of an extra node instance
+    (`params.is_instance_id`: ``ghost.<n>.mirror``, no param, and the
+    ``ghost.<n>.*`` an old show held, which are a loadable patch's)."""
     return {pid: v for pid, v in session.items()
-            if pid not in UNSAVED and not is_instance_id(pid)}
+            if pid not in UNSAVED and not pid.startswith(SCENE_PREFIX)
+            and not is_instance_id(pid)}
 
 
 def install_tidy(doc: dict) -> dict | None:
     """An install file (``hyperspace.install/1``) in today's ids: its tuning
     renamed (`renamed_tuning`) and less what no save writes (`saved_tuning`),
-    the retired module groups out of `modules`, and the camera node out of
+    the retired module groups and the old scene out of `modules` (`NO_INSTALL_MODULES`),
+    and the camera node out of
     its `layout` (either id, `CAMERA_NODES`: the camera is the look's). None
     when there is nothing to change (or `doc` is no install file)."""
     if not isinstance(doc, dict) or doc.get("schema") != INSTALL_SCHEMA:
@@ -97,7 +104,7 @@ def install_tidy(doc: dict) -> dict | None:
         out[TUNING] = saved_tuning(renamed_tuning(dict(tuning)))
     modules = doc.get("modules")
     if isinstance(modules, dict):
-        out["modules"] = {g: m for g, m in modules.items() if g not in RETIRED_GROUPS}
+        out["modules"] = {g: m for g, m in modules.items() if g not in NO_INSTALL_MODULES}
     layout = doc.get(LAYOUT)
     if isinstance(layout, dict) and any(k in layout for k in CAMERA_NODES):
         rest = {k: v for k, v in layout.items() if k not in CAMERA_NODES}
