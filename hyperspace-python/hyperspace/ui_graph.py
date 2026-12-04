@@ -4902,23 +4902,56 @@ def _port(st: dict, port: graphview.VPort, drawn: set[str]) -> None:
 
 
 RISER_OUT = 7.0             # how far outside its node's edge a riser runs
-STRIPE = imgui.ImVec4(0.0, 0.0, 0.0, 0.45)      # the dark line down a bundle's middle
-STRIPE_PART = 0.34          # …its share of the bundle's width
+STRIPE = imgui.ImVec4(0.0, 0.0, 0.0, 0.42)      # a bundle's dark stripes
+STRIPE_EVERY = 9.0          # canvas units from one stripe to the next, along the wire
+STRIPE_PEN = 2.0            # a stripe's width
+STRIPE_LEAN = 0.6           # how far a stripe leans along the wire, in half-widths
+
+
+def stripes(curve: list[tuple], wide: float) -> list[tuple[tuple, tuple]]:
+    """The stripes across a wire `wide` units thick that runs along `curve`
+    (its points): one every `STRIPE_EVERY` units of its length, each a
+    short line from one edge of the wire to the other, leaning along it."""
+    out = []
+    half, due = wide / 2, STRIPE_EVERY / 2
+    for (x0, y0), (x1, y1) in itertools.pairwise(curve):
+        dx, dy = x1 - x0, y1 - y0
+        run = math.hypot(dx, dy)
+        if run <= 0:
+            continue
+        tx, ty = dx / run, dy / run
+        ox, oy = (-ty + tx * STRIPE_LEAN) * half, (tx + ty * STRIPE_LEAN) * half
+        while due <= run:
+            cx, cy = x0 + tx * due, y0 + ty * due
+            out.append(((cx - ox, cy - oy), (cx + ox, cy + oy)))
+            due += STRIPE_EVERY
+        due -= run
+    return out
 
 
 def _stripe(st: dict, b: graphview.VBundle, a: str, z: str) -> None:
-    """What tells a bundle from a cable at a glance: a dark line down the
-    middle of its wire, so it reads as strands side by side. Along the
-    curve the widget draws between pins `a` and `z` (`graphview.bezier`),
-    or its sling's (`st["curves"]`); fainter with a dormant bundle."""
+    """What tells a bundle from a cable at a glance: dark stripes across
+    its wire (`stripes`), along the curve the widget draws between pins `a`
+    and `z` (`graphview.bezier`) or its sling's (`st["curves"]`); fainter
+    with a dormant bundle. The stripes are kept while the wire's ends and
+    width hold, and not drawn zoomed out (`st["far"]`), where they are too
+    small to see."""
     xy = st["pin_xy"]
-    if a not in xy or z not in xy:
+    if st.get("far") or a not in xy or z not in xy:
         return
-    curve = st["curves"].get(b.id) or graphview.bezier(xy[a], xy[z])
-    col = imgui.ImVec4(STRIPE.x, STRIPE.y, STRIPE.z, STRIPE.w * (0.4 if b.dormant else 1.0))
-    imgui.get_window_draw_list().add_polyline(
-        [imgui.ImVec2(*p) for p in curve], ui.u32(col),
-        max(1.0, bundle_thickness(b.count) * STRIPE_PART), 0)
+    wide = bundle_thickness(b.count)
+    slung = st["curves"].get(b.id)
+    key = (xy[a], xy[z], wide, slung[len(slung) // 2] if slung else None)
+    held = st.setdefault("stripes", {}).get(b.id)
+    if held is None or held[0] != key:
+        lines = stripes(slung or graphview.bezier(xy[a], xy[z]), wide)
+        held = st["stripes"][b.id] = (key, [(imgui.ImVec2(*p), imgui.ImVec2(*q))
+                                            for p, q in lines])
+    col = ui.u32(imgui.ImVec4(STRIPE.x, STRIPE.y, STRIPE.z,
+                              STRIPE.w * (0.5 if b.dormant else 1.0)))
+    dl = imgui.get_window_draw_list()
+    for p, q in held[1]:
+        dl.add_line(p, q, col, STRIPE_PEN)
 
 
 def _risers(st: dict, view: graphview.View, ends, col: imgui.ImVec4, thick: float) -> None:

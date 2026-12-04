@@ -3,6 +3,7 @@ is drawn; collapsed nodes and bundles."""
 
 from __future__ import annotations
 
+import itertools
 import json
 import time
 
@@ -428,6 +429,18 @@ def test_an_expanded_node_folds_its_unpatched_ports_into_sections():
     one = graphview.VNode("m", "device", "m", ports=[P("x", "x", "in", param="x", group="a"),
                                                      P("y", "y", "in", param="y", group="a")])
     assert graphview.sections(one) == [] and len(graphview.visible(one)) == 2
+
+
+def test_a_bundles_stripes_cross_its_wire_at_even_steps():
+    """A bundle's stripes sit one step apart along its wire, each as long as
+    the wire is wide (leaning along it), centred on the wire."""
+    lines = ui_graph.stripes([(0.0, 0.0), (50.0, 0.0), (50.0, 40.0)], 6.0)
+    assert len(lines) == round(90.0 / ui_graph.STRIPE_EVERY)
+    mids = [((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) for p, q in lines]
+    assert all(abs(y) < 1e-6 or abs(x - 50.0) < 1e-6 for x, y in mids)     # on the wire
+    first = [x for x, y in mids if abs(y) < 1e-6]
+    assert all(abs(b - a - ui_graph.STRIPE_EVERY) < 1e-6 for a, b in itertools.pairwise(first))
+    assert abs(abs(lines[0][1][1] - lines[0][0][1]) - 6.0) < 1e-6                                  # edge to edge
 
 
 def test_a_pin_is_lit_only_while_a_drawn_wire_ends_on_it():
