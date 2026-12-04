@@ -552,10 +552,87 @@ def meta_stack(first: Deck, moves: MetaPlayers | None = None) -> undos.Undo:
     """The meta controller's undo stack: an `Undo` over the
     `MetaRegistry` and the `MetaTable` every deck holds by reference, what
     is loaded through the library's `MetaMarks`, and with `moves` who holds what.
-    `first` is whichever deck has the band hooks; the stack is no deck's."""
+    `first` is whichever deck has the band hooks; the stack is no deck's. An
+    environment device's own settings are its own stack's (`DeviceStacks`)."""
     return undos.Undo(first.meta_reg, MetaRows(first.meta_table), moves=moves,
                       called="on the meta controller",
-                      marks=MetaMarks(first.loaded_patch.lib.base), tag=first.band_shape)
+                      marks=MetaMarks(first.loaded_patch.lib.base), tag=first.band_shape,
+                      only=lambda p: p.group not in DEVICE_GROUPS)
+
+
+# the param groups that are environment devices' own settings, each device on a
+# stack of its own (`DeviceStacks`): an analyzer device's `band.<id>.*`
+DEVICE_GROUPS = ("analyzer",)
+
+
+class NoRows:
+    """A table with nothing in it, as `undo.Undo` reads one: a device's stack
+    watches params alone."""
+
+    bindings: tuple = ()
+    macros: dict = {}  # noqa: RUF012 — never mutated: there are none
+
+    def routes(self) -> tuple:
+        return ()
+
+    def desk(self) -> tuple:
+        return ()
+
+    def macros_doc(self) -> dict:
+        return {}
+
+
+class LayoutMarks:
+    """What is loaded, for an analyzer device's stack: its band layout
+    (`band.<id>.layout`), put back first so its bands exist before their values."""
+
+    def __init__(self, reg, role: str):
+        self.reg, self.pid = reg, f"band.{role}.layout"
+
+    def take(self):
+        p = self.reg.get(self.pid)
+        return None if p is None else p.base
+
+    def before(self, mark) -> None:
+        p = self.reg.get(self.pid)
+        if p is not None and mark is not None and p.base != mark:
+            p.set(mark)
+
+    def put(self, mark) -> None:
+        pass
+
+
+class DeviceStacks:
+    """An undo stack for each environment device with settings of its own — each
+    analyzer device the engine lists (`AudioEngine.listed`), over its
+    `band.<id>.*` params on the `MetaRegistry`, its layout as what is loaded —
+    kept in step with the list and ticked with the other stacks, each installed
+    for ⌘Z by its role (`undo.install_device`)."""
+
+    def __init__(self, reg, audio=None):
+        self.reg, self.audio = reg, audio
+        self.stacks: dict[str, undos.Undo] = {}
+
+    def _sync(self) -> None:
+        listed = getattr(self.audio, "listed", None)
+        have = {lst.id: lst for lst in listed()} if listed is not None else {}
+        for role in [r for r in self.stacks if r not in have]:
+            del self.stacks[role]
+            undos.install_device(role, None)
+        for role, lst in have.items():
+            if role not in self.stacks:
+                pre = f"band.{role}."
+                u = undos.Undo(self.reg, NoRows(), tagged=(), watches_reg=False,
+                               marks=LayoutMarks(self.reg, role),
+                               called=f"on analyzer {lst.label}",
+                               only=lambda p, pre=pre: p.id.startswith(pre))
+                self.stacks[role] = u
+                undos.install_device(role, u)
+
+    def tick(self, now: float) -> None:
+        self._sync()
+        for u in list(self.stacks.values()):
+            u.tick(now)
 
 
 def _carry(src: Deck, dst: Deck) -> None:
@@ -668,6 +745,7 @@ class MetaController:
         self.pointers: dict[str, Pointer] = {}
         self.on_panel: list[Callable[[Deck], Any]] = []   # told after the panel moves
         self.undo = meta_stack(first, MetaPlayers(self))
+        self.device_undo = DeviceStacks(getattr(first, "meta_reg", None))   # its engine: `app.main`
         undos.install_meta(self.undo)
         undos.on_air(first.undo)
 
@@ -739,7 +817,7 @@ class MetaController:
 
     @property
     def stacks(self) -> tuple[undos.Undo, ...]:
-        """Every undo stack: each deck's and this one's."""
+        """Every deck's undo stack and this one's; the devices' are `device_undo`'s."""
         return (self.decks[0].undo, self.decks[1].undo, self.undo)
 
     def pointer(self, holder: str) -> Pointer:
