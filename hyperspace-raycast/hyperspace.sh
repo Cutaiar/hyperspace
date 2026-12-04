@@ -26,7 +26,9 @@ while [ -L "$SELF" ]; do
     *) SELF="$(dirname "$SELF")/$TARGET" ;;   # relative to the link, not to $PWD
   esac
 done
-HERE="$(cd "$(dirname "$SELF")" && pwd)"
+# -P, so the sibling is found beside the real directory and not beside an
+# alias a link climbed out of.
+HERE="$(cd -P "$(dirname "$SELF")" && pwd)"
 REPO="$HERE/../hyperspace-python"
 [ -d "$REPO" ] || REPO="$HOME/Dev/hyperspace/hyperspace-python"
 
