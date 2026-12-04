@@ -5653,8 +5653,8 @@ def cables_near(view: View, pins: Mapping[str, tuple], point, within: float = NE
         s, d = node_of(view, c.src_port), node_of(view, c.dst_port)
         a, b = pins.get(c.src_port), pins.get(c.dst_port)
         if ends is not None and c.id in ends:
-            a, b = pins.get(ends[c.id][0]), pins.get(ends[c.id][1])
-        elif c.type in RENDER_TYPES:
+            a, b = a or pins.get(ends[c.id][0]), b or pins.get(ends[c.id][1])
+        if c.type in RENDER_TYPES:
             a = a or pins.get(stub_out(s))
             b = b or pins.get(stub_in(d))
         if a is None or b is None or {s, d} & skip:
