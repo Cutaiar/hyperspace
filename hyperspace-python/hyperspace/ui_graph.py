@@ -7028,7 +7028,8 @@ def unused(st: dict, view: graphview.View, kind: str) -> list[graphview.VNode]:
 
 
 CARD = (NODE_W + graphview.GAP, 4 * graphview.ROW_H)   # a collapsed node's room, canvas units
-PICTURE_CARD = (CARD[0], CARD[1] + graphview.THUMB_H)  # … and one drawn with its picture
+# … and one drawn with its picture, which stands where its lines would (`graphview.height`)
+PICTURE_CARD = (CARD[0], graphview.HEAD_H + graphview.BAND_AIR + graphview.THUMB_H)
 
 
 def clear_of_pane(at, seen, pane: tuple[float, float], zoom: float,
