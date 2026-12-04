@@ -4,10 +4,11 @@ strip.
 
 The analysis is the engine's (`audio.Listener`, `AudioEngine.analyzer`); every
 control here is its shared meta param (`band.<id>.*`, `params.build_meta`), drawn
-as the side pane draws any param (`ui_graph._param_row`), so an edit is undoable
-and saved with the show as the main analyzer's are. Adding a band appends it to
-the layout through `band.<id>.layout`, so no band's number moves; removing one is
-the analyzer's own (`Analyzer.remove_band`), and the bands above it are renumbered.
+as the side pane draws any param (`ui_graph._param_row`), so a knob's edit is
+undoable and saved with the show as the main analyzer's are. Adding a band appends
+it to the layout through `band.<id>.layout`, so no band's number moves; removing one
+is the analyzer's own (`Analyzer.remove_band`), and the bands above it are
+renumbered. Neither is an undo step, as for the main analyzer's bands.
 
 Pure draw over the panel: no state but which band's strip is open, per analyzer.
 """
@@ -62,8 +63,9 @@ def taps_words(lst) -> str:
 
 
 def add_band(panel, lst) -> bool:
-    """Append a band in the widest gap through the layout param (one undoable
-    edit; no band's number moves). False at `N_MAX`."""
+    """Append a band in the widest gap through the layout param (no band's
+    number moves; no undo step, as a band added to the main analyzer). False
+    at `N_MAX`."""
     if lst.chain.n >= N_MAX:
         return False
     layout = lst.chain.layout()
