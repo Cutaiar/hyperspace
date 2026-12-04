@@ -1881,6 +1881,7 @@ class Library:
         self._loaded: dict[str, Any] = {}             # group → what that load produced
         self._layout_hooks: dict[str, Any] = {}
         self._extra_hooks: dict[str, Any] = {}    # group → what a save adds beside values
+        self._fresh_hooks: dict[str, Any] = {}    # group → the built-with values of late ids
         self._load_hooks: dict[str, Any] = {}     # group → told the name after a load
         self._adopted: dict[str, Any] = {}        # group → how to re-apply an adopted loadable patch
         self._kinds: dict[str, DocKind] = {}      # group → a document kind of its own
@@ -1977,7 +1978,9 @@ class Library:
             new = [k for k in reg.snapshot(group) if k not in self._fresh]
             if new:
                 snap = reg.snapshot(group)
-                self._fresh.update((k, snap[k]) for k in new)
+                hook = self._fresh_hooks.get(group)
+                built = hook(new) if hook is not None else {}
+                self._fresh.update((k, built.get(k, snap[k])) for k in new)
                 self._defaults.pop(group, None)
         return {k: v for k, v in self._fresh.items() if reg is not None and k in reg
                 and in_group(reg[k], group)}       # (a shared meta key of the group left out)
@@ -2001,6 +2004,13 @@ class Library:
     def on_layout(self, group: str, hook) -> None:
         """Register who rebuilds a group's params from a loadable patch's `layout`."""
         self._layout_hooks[group] = hook
+
+    def fresh_from(self, group: str, hook) -> None:
+        """Register where a param of `group` registered after `attach` gets
+        its fresh value: ``hook(ids)`` returns {id: value} for those it knows
+        (a bank voice's knobs, as a fresh voice holds them); the rest are
+        adopted at the value they hold when first asked about."""
+        self._fresh_hooks[group] = hook
 
     def extra(self, group: str, hook) -> None:
         """Register what a save of this group writes beside its values — the

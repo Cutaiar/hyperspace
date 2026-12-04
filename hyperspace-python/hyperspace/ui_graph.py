@@ -46,9 +46,11 @@ each group, an alias left out — so an edit is the param's (undo, dirt,
 modulation as on every page); past `FOLD_AT` rows each group folds, a
 group holding a patched port open at first. A node with a page has an
 **open on <PAGE>** chip at the top (`home_page`, `open_on`: a media
-channel's MEDIA with it selected, an effect's FX, an LFO's LFO …); a
+channel's MEDIA with it selected, an envelope's SEQ …); a
 switch has none — its side panel is its control: a chip per input named
-by what feeds it, the pick lit, a click its pick (`_switch_block`).
+by what feeds it, the pick lit, a click its pick (`_switch_block`) — and
+nor has an LFO: its view is its whole editor, the where line and the
+scope (`ui_lfo.view`) above its knobs.
 A **page node** has no side panel: the meta controller's things whose
 controls are all on a section (`page_node`: the Leap, the analyzer, an
 output window and All outputs, the master, band, output and hands
@@ -264,6 +266,7 @@ from . import (
     ui_fx,
     ui_kinect,
     ui_kit,
+    ui_lfo,
     ui_loadable,
     ui_menu,
     ui_pad,
@@ -271,6 +274,7 @@ from . import (
     ui_players,
     ui_playlist,
     ui_routing,
+    ui_tempo,
     undo,
 )
 from . import ui_effect_picker as fxpick
@@ -1852,7 +1856,17 @@ def _fader_w(panel, meta, width: float) -> float:
 
 
 def _deck_row(panel, st: dict, width: float) -> None:
-    """The head's first line, the patch's own chips then the deck's. **open**
+    """The head's first line: the decks (`_decks`), then the clock's controls
+    (`ui_tempo.row`), the meta controller's one tempo, on the line when they fit
+    and on a line of their own when not."""
+    _decks(panel, st, width)
+    if ui_tempo.shown(panel):
+        _wrap_for(ui_tempo.row_w())
+        ui_tempo.row(panel)
+
+
+def _decks(panel, st: dict, width: float) -> None:
+    """The patch's own chips then the deck's. **open**
     (a patch from the library onto the deck off air, ui_browse), **new** (a blank
     patch on this deck), **duplicate** (this deck as a new patch, one press, and
     under its ▾ **save**, this deck over the patch it came from — ui_loadable) and
@@ -5662,6 +5676,8 @@ def _side(panel, st: dict, view: graphview.View, sel) -> None:
 
 
 FRAME_READINGS = ("render", "output", "channel")    # nodes whose port readings are not content
+TEMPO_NODE = "group:tempo"
+TEMPO_SAID = "One clock for both decks, on the head above too: a patch never moves it."
 
 
 def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode) -> None:
@@ -5706,6 +5722,15 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
     if ui_kinect.is_kinect_node(n):             # the Kinect's controls and telemetry
         ui_kinect.body(panel, n.ref)
         return
+    if n.id == TEMPO_NODE and ui_tempo.shown(panel):   # the clock: the head's controls
+        ui_tempo.row(panel)
+        imgui.push_text_wrap_pos(0.0)
+        imgui.text_disabled(TEMPO_SAID)
+        imgui.pop_text_wrap_pos()
+        return
+    lf = lfo_of(router, n)
+    if lf is not None:                          # an LFO: its scope above its knobs
+        ui_lfo.view(panel, lf, getattr(getattr(router, "sources", None), "clock", None))
     if n.id == f"render:{rgraph.wired_hands_name(1)}":     # the hands node IS the hands page: where they are,
         ui_hands.body(panel, 1 / 60, strip=False)   # the pinches, the axes, calibration, the grip
         return
@@ -5716,6 +5741,16 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
     for port in n.ports:
         if port.patched:
             imgui.text_disabled(f"{port.name}: {_said(port.live)}")
+
+
+def lfo_of(router, n: graphview.VNode):
+    """The LFO (lfo.LFO) node `n` stands for, from the router's bank; None
+    for any other node, or an id the bank no longer holds."""
+    voice = graphview.voice_of(n.id)
+    if voice is None or voice[0] != "lfo":
+        return None
+    bank = graphview.bank_of(router, "lfo")
+    return bank.voice(voice[1]) if bank is not None else None
 
 
 def _node_desk(panel):
@@ -5951,13 +5986,6 @@ def _media_sel(c: str):
     return sel
 
 
-def _lfo_sel(k: int):
-    def sel(panel) -> None:
-        from . import ui_lfo
-        ui_lfo.select(panel, k)
-    return sel
-
-
 def _env_sel(k: int):
     def sel(panel) -> None:
         from . import ui_seq
@@ -6017,14 +6045,15 @@ def home_page(n: graphview.VNode):
     nothing to select) — the side panel's "open on <PAGE>" chip. None for a
     page node (`page_node`: its selection is its page) and for a node with
     no page: a switch (the side panel is its control), a modifier (GRAPH is
-    its editor), a macro, a controller. Pure: no imgui."""
+    its editor), an LFO (its selection view is its whole editor), a macro,
+    a controller. Pure: no imgui."""
     if page_node(n) is not None:
         return None
     r = n.ref
     voice = graphview.voice_of(n.id)
     if voice is not None:
         scheme, k = voice
-        return ("lfo", _lfo_sel(k)) if scheme == "lfo" else ("seq", _env_sel(k))
+        return ("seq", _env_sel(k)) if scheme == "env" else None
     if n.kind == graphview.SEQ:
         return ("seq", None)
     if n.kind == "group":

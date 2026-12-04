@@ -292,15 +292,16 @@ class Deck:
         made = made if made is not None else DeckHooksMade()
         if hands is not None:
             made.hands = hands(reg)            # before attach: "default" includes them
-        # the tap-tempo clock and the LFO bank (tempo.py, lfo.py; four by
-        # default, up to 16): their knobs are params too, so a
-        # loadable patch carries a tempo and an LFO arrangement
+        # the tap-tempo clock (tempo.py, the meta controller's) and the LFO
+        # bank (lfo.py: a new patch's, none, up to 16, each LFO's knobs params
+        # a loadable patch carries); the bank starts as a new patch does, so
+        # the first LFO added is LFO 1
         # one clock for every deck: shared sources that have
         # one bring it, and the router refuses any other (`Router.use_bank`)
         if clock is None and sources is not None:
             clock = sources.clock
         clock = clock if clock is not None else tempo.Clock()
-        lfos = lfos if lfos is not None else lfo.LFOs()
+        lfos = lfos if lfos is not None else lfo.LFOs(n=0)
         if not beside:                         # the meta controller's, declared by the first deck
             tempo.register(reg, clock)
         lfo.register(reg, lfos, clock)
@@ -325,6 +326,10 @@ class Deck:
         bindings = table(reg)
         if attach:
             library.attach(reg)
+            # a voice added later is fresh at its kind's defaults, not at the
+            # values it was edited to before its group was first asked about
+            library.fresh_from("lfo", lfos.fresh_values)
+            library.fresh_from("env", envs.fresh_values)
         if panel is not None:
             # the panel's own ui.* params, and its handles on what exists now
             made.panel = panel(reg, s, clock=clock, lfos=lfos, envs=envs, seq=seq,

@@ -53,7 +53,6 @@ from . import (
     ui_fractal,
     ui_graph,
     ui_kit,
-    ui_lfo,
     ui_loadable,
     ui_media,
     ui_menu,
@@ -1103,8 +1102,8 @@ class Panel:
         self.output = None    # set by app.py (overlay.Output); its params draw below
         self.hands = None          # set by app.py when the tracker is on (hands.HandsIO)
         self.hand_settings = None  # set by app.py (hands.HandSettings): the HANDS page
-        self.clock = None          # set by app.py (tempo.Clock): the LFO page's beat light
-        self.lfos = None           # set by app.py (lfo.LFOs): the LFO page's scopes
+        self.clock = None          # set by app.py (tempo.Clock): the head's tempo controls
+        self.lfos = None           # set by app.py (lfo.LFOs): the deck's LFO bank
         # set by app.py (deck.Deck); `pointer`'s once it has one
         self.deck = None
         self.pointer = None
@@ -3124,9 +3123,6 @@ class Panel:
         """The routing matrix — lanes → params (ui_routing.py)."""
         ui_routing.page(self, dt)
 
-    def _page_lfo(self, dt: float) -> None:
-        """The tap-tempo clock and the four LFOs (ui_lfo.py)."""
-        ui_lfo.page(self, dt)
 
     def _page_seq(self, dt: float) -> None:
         """The step sequencer's grid and the envelopes (ui_seq.py)."""

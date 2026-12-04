@@ -84,7 +84,7 @@ def _a_rows_label(rig, monkeypatch):
     opened, items = _popups(monkeypatch)
     for page, pid in (("view", "view.bright"),        # a `_fader`
                       ("audio", "master.gain"),       # a fader with no desk row, the panel's
-                      ("lfo", "tempo.bpm")):          # a `half`, in a table cell
+                      ("view", "rot.rate.XY")):       # a `half`, in a table cell
         labels.clear()
         page_frame(panel, page)
         page_frame(panel)
