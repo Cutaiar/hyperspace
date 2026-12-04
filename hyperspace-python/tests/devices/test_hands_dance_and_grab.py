@@ -31,7 +31,7 @@ FIXTURE = FIXTURES / "dance-sources" / "dance-sources.json"
 GRAB_FIXTURE = FIXTURES / "grab-follow" / "grab-follow.json"
 FPS = 90.0
 
-# the twenty-two lanes every rig had first, in their places
+# the twenty-two lanes every environment had first, in their places
 OLD = ([f"{s}.{a}" for s in hands.SIDES for a in hands.DEFAULTS["dofs"]]
        + ["left.present", "right.present"]
        + [f"{s}.pinch.{f}" for s in hands.SIDES for f in hands.PINCHES])

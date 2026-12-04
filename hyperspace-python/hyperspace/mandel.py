@@ -426,7 +426,7 @@ def render_size(size: int, w: int, h: int) -> tuple[int, int]:
 # TERM_RATE; never faster than a pan (an unused term, R → ∞, keeps the
 # a pan's rate). Pan and Dive are not scaled.
 TERM_RATE = 0.1         # an off-screen term at full throw: a tenth of a pan's change a
-                        # second (tuned on the rig)
+                        # second (tuned in the environment)
 SENS_GRID = (16, 9)     # the points across the view it is measured at
 SENS_STEPS = 192        # … iterated at most this far
 SENS_EVERY = 0.25       # seconds of a running drive between measurements

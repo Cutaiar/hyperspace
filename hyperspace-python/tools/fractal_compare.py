@@ -13,7 +13,7 @@ frame is the real pipeline offscreen (`render.render_offscreen`'s
 - `<slug>.mp4`: the dive (`--seconds`, 30 fps, two-pass H.264), with
   `--video`.
 
-An offscreen render on whatever GL this machine has, not the rig: it shows
+An offscreen render on whatever GL this machine has, not the environment: it shows
 what the passes put in the framebuffer, not what a projector shows.
 
     uv run python tools/fractal_compare.py --out docs/plans/assets/64-recursive-geometry --video

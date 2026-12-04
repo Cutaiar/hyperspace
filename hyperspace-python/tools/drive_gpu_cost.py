@@ -9,7 +9,7 @@ effect switched off saying it made nothing.
 The frames worth a look are named in ``<out>/marks.json`` when
 ``GPU_COST_MARKS`` names a file (app_driver's frame numbers). Under Xvfb the
 times are Mesa's software rasteriser's: the marks are right, the numbers say
-nothing about the rig.
+nothing about the environment.
 """
 
 import json

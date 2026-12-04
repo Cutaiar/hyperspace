@@ -731,7 +731,7 @@ class Learn:
         return la[1] >= 0 and la == lane(b)
 
     def wants(self) -> tuple[str, ...]:
-        """What a learn may wait for on this rig, in offer order: "desk"
+        """What a learn may wait for in this environment, in offer order: "desk"
         (the on-screen desk, and every MIDI role), then each listed
         device's (`DeviceRegistry.wants`: the pad's "pad", the hands'
         "hand:left" / "hand:right", a new device's role). With no registry,

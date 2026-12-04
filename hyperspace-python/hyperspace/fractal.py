@@ -95,7 +95,7 @@ BUDGET = 30000
 # apart, short enough that a hand-edited file can't make a load crawl
 MAX_PATH = 4096
 # the view goes inside once the shape no longer fits the
-# rig's box (a corner past its half, across or up), and comes back out only
+# hand rig's box (a corner past its half, across or up), and comes back out only
 # within this share of it, so a zoom riding the edge doesn't flip it
 FIT_OUT = 0.9
 # the same along w, for a 4D fractal, in octaves of the distance from the
@@ -814,7 +814,7 @@ def _land(s, reg, zoom0: float, p0: np.ndarray, zoom: float, p: np.ndarray,
 #
 # Outside, the shape is an object: the world's offset on it is
 # drawn home ∘ offset, as any shape's. Inside — once it no longer fits the
-# rig's box, or the view has gone into a cell (`wants_inside`) — a grab holds
+# hand rig's box, or the view has gone into a cell (`wants_inside`) — a grab holds
 # the space: its motion is folded into this view (`fold_flight`), turning it
 # about the middle of the screen and moving it through the fractal's own 4D
 # space, and the offset the object had is kept as `Dive.turn` and
@@ -850,7 +850,7 @@ def drawn_corners(s, off=None) -> np.ndarray:
 def wants_inside(s, box, off=None) -> bool:
     """Whether the view of a fractal is inside it: it has
     gone into a cell, or is about to, or the shape no longer fits `box` (the
-    rig's: half the view across and up, world units, at depth 0) — what can't
+    hand rig's: half the view across and up, world units, at depth 0) — what can't
     be kept whole on screen is not an object you hold. Out again only once
     every corner is within `FIT_OUT` of the box and the view is at the top."""
     d = s.dive

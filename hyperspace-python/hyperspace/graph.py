@@ -1605,7 +1605,7 @@ def bus_cuts_of(source: Any) -> BusCuts:
 def window_ports(wires, n: int, bus_cuts: BusCuts | None = None) -> dict[str, Wire | None]:
     """Window `n`'s four ports (`BUS_PORTS`) → the one wire into each, or
     None: its own wire of `wires` (the loadable patch's), else the bus cable when
-    `rig` has it standing — then the wire into All outputs' same port (the
+    `bus_cuts` has it standing — then the wire into All outputs' same port (the
     bus carries it; None while nothing is wired there). Nothing else reaches
     a window."""
     bus_cuts = bus_cuts if bus_cuts is not None else BusCuts()
@@ -3374,7 +3374,7 @@ def _reached_edges(edges: tuple[Wire, ...], run: tuple[str, ...],
 def output_ports(wiring: Wiring, n: int, bus_cuts: BusCuts | None = None
                  ) -> dict[str, str | None]:
     """Output `n`'s three ports under a wired frame: each port's source by
-    `window_ports` (its own wire, else All outputs' by the bus cable `rig`
+    `window_ports` (its own wire, else All outputs' by the bus cable `bus_cuts`
     has standing) — None where nothing is wired or `ground` is."""
     got = window_ports(wiring.wires, n, bus_cuts)
     return {p: None if w is None or w.src == GROUND else w.src for p, w in got.items()}
@@ -3397,7 +3397,7 @@ def through_of(wiring: Wiring, n: int, bus_cuts: BusCuts | None = None
     """(the hands layer output `n` puts through the effects, what it is laid
     over — None: nothing, the hands alone) — its picture a chain
     over a composite whose `over` is a layer, "hands through the effects"
-    as wiring — or None. `rig`: the bus cables standing (`output_ports`)."""
+    as wiring — or None. `bus_cuts`: the bus cables standing (`output_ports`)."""
     w = wiring
     head = _picture_head(w, output_ports(w, n, bus_cuts)["image"])
     if wire_node_kind(head or "", wired=True) != "composite":
@@ -3430,7 +3430,7 @@ def hands_words(wiring: Wiring, sw, n: int = 1, bus_cuts: BusCuts | None = None)
     for a node drawn as lines, and how a layer is laid on when it is not
     plainly over (`· depth-aware`, `· added`). `hands: off` with the
     window's hands muted — but an output whose scene holds the hands says
-    so whatever its mute. `rig`: the bus cables standing (`output_ports`)."""
+    so whatever its mute. `bus_cuts`: the bus cables standing (`output_ports`)."""
     w = wiring
     inside = in_scene_hands(w)
     thru = through_of(w, n, bus_cuts)
@@ -7755,7 +7755,7 @@ def build_graph(views: list[View], wiring: Wiring | None = None,
     then one `Shown` per distinct picture an output takes; then the capture
     (`lookback.capture`'s) after every end and every delay's write; then one
     `Output` per view, each port its own wire else All outputs' by the bus
-    cable `rig` has standing (`window_ports`; None: the meta controller as it
+    cable `bus_cuts` has standing (`window_ports`; None: the meta controller as it
     ships, every cable standing), through its window's mutes.
 
     Every frame is this one's, and nothing is built that the wiring does not
@@ -7764,7 +7764,7 @@ def build_graph(views: list[View], wiring: Wiring | None = None,
     (`graphmigrate.wired_wiring`); placements are wires, so none is placed
     here. The render nodes are named `hands`, `hands.layer`, `hands.guide`,
     `lookback`, `lookback(capture)`, `lookback(cover)`, `channel.a`,
-    `backdrop`: the SYSTEM lines and `Graph.timed` say them. A wire into an output this rig
+    `backdrop`: the SYSTEM lines and `Graph.timed` say them. A wire into an output this environment
     has not open builds nothing (dormant, `no output 3 this frame`)."""
     wiring = wiring if wiring is not None else EMPTY
     if not wiring.wired:
@@ -7856,7 +7856,7 @@ class _Build:
         self.bus_cuts = bus_cuts if bus_cuts is not None else BusCuts()     # the bus cables
         self.have = set(g.effects)
         wires = tuple(getattr(wiring, "wires", ()))
-        # a wire into an output this rig has not open (`output.3` with two
+        # a wire into an output this environment has not open (`output.3` with two
         # windows) reaches nothing — what only it shows is not built (a window
         # opened is a new count, so a new graph that builds it); said dormant
         self.closed = [w for w in wires if _kind(w.node) == "output" and w.node != ALL_OUTPUTS

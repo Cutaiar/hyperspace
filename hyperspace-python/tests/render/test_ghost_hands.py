@@ -1,7 +1,7 @@
 """The ghost hands: drawn in the shape's camera, in every style, with the
 guide in a layer of its own.
 
-The hands' calibration is fitted to the rig's reference eye, so hands drawn in
+The hands' calibration is fitted to the environment's reference eye, so hands drawn in
 the scene scale with the shape and a hands layer keeps its size; every style
 draws from the same tracked poses under any material; the guide and tethers
 stay plain and unbent; with ghost off or no hand visible nothing is drawn.
@@ -179,7 +179,7 @@ def test_desktop_keeps_left_on_the_left_and_mirror_flips_it(camera):
 
 
 def test_the_hands_calibration_is_the_meta_reference_eye():
-    """No GL: the box is fitted into the world against the rig's
+    """No GL: the box is fitted into the world against the environment's
     reference eye whatever the loadable patch's; through a zoomed eye the hands'
     picture scales about the centre as the shape's does (the scene's
     camera), and the reference eye's picture — a layer's — does not move."""

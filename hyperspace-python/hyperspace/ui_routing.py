@@ -614,8 +614,8 @@ def conflict_words(c) -> tuple[str, str, str]:
 
 def sheet_wants(panel, landing, choices=None) -> list[str]:
     """The patch's wants the meta controller lacks, one line per device role
-    (the words over the landing's rows): "apc40 (lost): K1", "leap (not
-    in this rig): right hand y". With the sheet's `choices` (conflict index
+    (the words over the landing's rows): "apc40 (lost): K1", "leap (not set up
+    on this Mac): right hand y". With the sheet's `choices` (conflict index
     → ``"patch"`` / ``"preset"``), a row the loadable patch kept is not the patch's
     and waits for nothing (what `land_spawn` says after the landing)."""
     from types import SimpleNamespace
@@ -834,7 +834,7 @@ def source_schemes(router: Router) -> list[str]:
     in order (no fixed list here): the router's — the device
     registry's `continuous_schemes`, `lfo` then each listed device's feeds
     — then any other scheme a performer row names, so a loadable patch's row on a
-    device this rig lacks still shows its source."""
+    device this environment lacks still shows its source."""
     out = [sc for sc in router.schemes() if sc != "lane"]
     for b in router.table.routes():
         # its Router key, qualifier and all (``axis@p2``)
@@ -1508,7 +1508,7 @@ def _dark_signature(table) -> tuple:
 
 def unmapped(table) -> list[Binding]:
     """The patch-layer controls the loaded patch leaves dark.
-    A pairwise scan of the table (~10 ms on the rig), so the ROUTING page
+    A pairwise scan of the table (~10 ms on the environment), so the ROUTING page
     draw remembers the last answer until the table's signature changes."""
     sig = _dark_signature(table)
     if _DARK.get("sig") != sig:

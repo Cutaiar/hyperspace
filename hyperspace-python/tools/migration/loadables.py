@@ -188,7 +188,7 @@ def migrate(doc: dict, *, specs: graphmigrate.Specs | None = None, files: dict |
     ``/13``, a copy. `specs`: each effect file's `(@order, @mix)`
     (`graphmigrate.specs_of`; the shader folder's when None); `files`: the
     effect specs the depths are measured against (`params.fx_files`); `show`:
-    what the old show held (`Show`); `clouds`: the rig's cloud devices'
+    what the old show held (`Show`); `clouds`: the environment's cloud devices'
     roles, what a file from before `/13` draws a point cloud for. A file
     already current is returned untouched, with no note — unless it still
     names the retired Hue cycle, look-back or dream, whose parts are made
