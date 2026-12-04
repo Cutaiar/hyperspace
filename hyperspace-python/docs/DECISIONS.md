@@ -739,6 +739,7 @@ nuance). Built so far: D1, D2, D3, D4.
 |---|---|---|
 | **Undo reaches single edits.** A step is one gesture or one replacing action (any load, home, a Learn, an Unbind, a delete). Once a frame `Undo.tick` fingerprints every watched base and the loaded preset's tables, and 0.4 s of quiet ends a step. A performer makes no step. Undo puts back only what differs and writes no file. The stack holds 100 steps. | `undo.py`, `undo.SETTLE_S`, `undo.LIMIT` | owner |
 | Undo is on ⌘Z and Ctrl+Z, and ⇧ redoes. | `routing.LOOP_KEY_ROWS` | row 34 |
+| **A device that lives outside the patch has its own undo stack** (the owner, 2026-12-04: "devices that live outside of the patch … should have their own undo stack"). Each analyzer device's settings (`band.<id>.*`, group `analyzer`) are on a stack of its own, never the meta controller's: its knobs, and a band added or removed, which is a step holding its layout, put back first so the bands exist before their values. ⌘Z reaches it with the mouse on one of its params or over its pane on GRAPH, and nowhere else. The stacks come and go with the analyzers the engine lists. | `deck.DeviceStacks`, `deck.DEVICE_GROUPS`, `undo.install_device`, `undo.push_device`, `Panel.in_meta_section` | owner, 2026-12-04 |
 | A tap, a nudge or a typed BPM is not an undo step: the `tempo` group is not watched. | `undo.EXCLUDED_GROUPS` | row 36 |
 | Camera moves are undo steps. | `undo.watched` | row 39 |
 | A drag that pauses for longer than the settle time becomes two steps. | `undo.SETTLE_S` | row 43 |
@@ -862,7 +863,7 @@ nuance). Built so far: D1, D2, D3, D4.
 | Auto BPM: deferred, so tempo stays tap-only. | owner |
 | *Superseded by plan 48 (2026-11-02): folders are built, stage 1 — "Library and persistence".* Preset folders. Hide and trash instead. | owner |
 | Drag-to-map. Click a control, then a param, instead. | owner |
-| A band added, removed or moved is not an undo step — the main analyzer's or an analyzer device's. A `band.*` value is put back only onto the band layout it was taken on. | row 35 |
+| A band added, removed or moved on the main analyzer is not an undo step. A `band.*` value is put back only onto the band layout it was taken on. (An analyzer device's bands are steps on its own stack: Undo, above.) | row 35 |
 | The two-hand "steering wheel" camera. `hands-orbit` instead. | row 56 |
 | A source-first hand learn (click an axis, then a param). | row 64 |
 | A thumbnail of each output in the control window. | row 85 |
