@@ -5,7 +5,7 @@ under it, on a narrow page) and shows **one view** at the pane's full
 height:
 
 - **selection**: the selected thing's details (`ui_graph._side`), or,
-  with nothing selected, a line saying so;
+  with nothing selected, an empty view;
 - every other section (`SECTIONS`): the body that was a page, drawn by
   the page's own function (`Panel._page_loadable`, `ui_fx.page`, …), so a
   section is one row there.
@@ -145,7 +145,6 @@ CHIP_MAX = 220.0         # px: the most a chip's words take
 SECTIONS_WORD = "sections"
 WRITE_AFTER_S = 0.5      # a setting in ui.json is written this long after the last change
 COST_KEEP = 0.9          # a body's running mean: this much the last mean, the rest the newest
-NOTHING = "nothing selected — click a node, a cable or a group on the canvas"
 VIEW_TIP = "Show this in the pane (⌘[ / ⌘] step back and forward)"
 MENU_TIP = "The sections that do not fit the row: show one in the pane"
 BACK_TIP = "Back to what is selected on the canvas"
@@ -263,7 +262,7 @@ def draw(panel, st: dict, dt: float, selection: Callable[[], None] | None,
          said: str = "", home: str | None = None) -> None:
     """The pane inside the pane's child: the row of chips (`_bar`), then the
     view's body at all the height left. `selection` draws the selected
-    thing's details (None: nothing is selected, and the view says so);
+    thing's details (None: nothing is selected, and the view is empty);
     `said` names it on the back chip and the selection chip's tooltip. `home`: the section the selected node's
     **open on …** leads to — shown, it has a **←** chip back to the
     selection."""
@@ -334,8 +333,8 @@ def _dot() -> None:
 def _body(panel, st: dict, key: str, body, dt: float, selection, h: float,
           drawn: list) -> None:
     """Section `key`'s body, `h` tall (0: all the height left), under its
-    own id: the page's draw, or the selection's details (or words saying
-    there is none). Its time is kept for the SYSTEM section
+    own id: the page's draw, or the selection's details (or nothing, when
+    none is selected). Its time is kept for the SYSTEM section
     (`timing_line`). While a desk control is picked every body but
     ROUTING's is drawn disabled, and a click on a param is
     `Panel._ctx_pick`'s (ROUTING: the picked control's own line is what the
@@ -352,9 +351,7 @@ def _body(panel, st: dict, key: str, body, dt: float, selection, h: float,
             t0 = time.perf_counter()
             if body is not None:
                 body(panel, dt)
-            elif selection is None:
-                imgui.text_wrapped(NOTHING)
-            else:
+            elif selection is not None:
                 selection()
             drawn.append(key)
             ms = (time.perf_counter() - t0) * 1000.0

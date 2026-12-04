@@ -200,7 +200,7 @@ menu where the pointer is (`ADD_KEY`, `add_pressed`), the same picker the
 background's right-click offers, searchable from the first keystroke.
 **The side pane is always on** (`ui_pane.py`), one
 view at a time at its full height: the selection's details
-(`_side`; with nothing selected, a line saying so), or the body of one
+(`_side`; with nothing selected, an empty view), or the body of one
 of the other pages, which this page's pane is the only home of (no rail; this page is always drawn, and `ui.page` is the view).
 A left click on the canvas that leaves something selected brings the
 selection view up (`_note_pick`). It lies under the canvas on the panel's narrow
