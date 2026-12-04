@@ -32,9 +32,13 @@ ROUTE = {"source": "lane@scar-1:0", "target": "view.bright", "op": "push", "valu
 
 def test_a_patch_may_carry_devices_and_says_what_is_wrong_with_one():
     assert patches.check(_doc(KIT)) == []
-    bad = patches.check(_doc([{"kind": "analyzer"}, {"role": "a:b", "kind": "x"},
-                              {"role": "x"}, {"role": "y", "kind": "z"}, {"role": "y", "kind": "z"}]))
+    bad = patches.check(_doc([{"kind": "analyzer"}, {"role": "a:b", "kind": "analyzer"},
+                              {"role": "x"}, {"role": "y", "kind": "analyzer"},
+                              {"role": "y", "kind": "analyzer"}]))
     assert len(bad) == 4 and any("twice" in w for w in bad) and any("no kind" in w for w in bad)
+    pads = patches.check(_doc([{"role": "guest-pad", "kind": "gamepad", "joystick": 0}]))
+    words = "devices: guest-pad is a gamepad: a group carries audio-in and analyzer devices only"
+    assert pads == [words], "a controller's entry is each Mac's, never a group's"
     assert patches.read(_doc(KIT)).devices == tuple(KIT)
 
 
@@ -148,3 +152,35 @@ def test_without_a_device_list_the_devices_are_said_not_added(rig):
     rig.panel.devices = None
     assert spawned(rig, SCARLETT.slug) is None
     assert "not added" in ui_graph._state(rig.panel)["said"]
+
+
+def test_a_group_of_devices_alone_survives_a_save_and_its_members_going(rig):
+    assert spawned(rig, SCARLETT.slug) is None
+    gid = _groups(rig)[-1]["id"]
+    saved = rig.loaded_patch.live_groups()
+    assert any(g["id"] == gid and g["devices"][0] == "scarlett" for g in saved)
+    rig.loaded_patch.settle_groups()
+    assert any(g["id"] == gid for g in _groups(rig))
+
+
+def test_updating_a_mixed_groups_patch_keeps_its_devices(rig):
+    doc = {**_doc(KIT, [{**ROUTE, "target": "fx.acid.speed"}]), "name": "kick wash",
+           "nodes": [{"kind": "effect", "file": "acid"}], "values": {"fx.acid.on": True},
+           "layout": {"render:acid": [0, 0]}}
+    (rig.lib.home / PATCHES / "kick-wash.json").write_text(json.dumps(doc))
+    assert spawned(rig, "kick-wash") is None
+    g = _groups(rig)[-1]
+    assert g["devices"] == ["scarlett", "scar-1"]
+    e = ui_graph.group_edit(rig.panel)
+    store = rig.panel.devices.store
+    store.raw = [{**KIT[0], "enabled": True}, {**KIT[1], "taps": [[2, 1.0]]}]
+    assert e.save_patch(g["id"], "kick wash") is None
+    back = rig.lib.read_patch("kick-wash")[patches.DEVICES]
+    assert back == [KIT[0], {**KIT[1], "taps": [[2, 1.0]]}], "the environment's, less enabled"
+    store.raw = []                                # a fresh list: the patch's own stand
+    assert e.save_patch(g["id"], "kick wash") is None
+    assert [d["role"] for d in rig.lib.read_patch("kick-wash")[patches.DEVICES]] == \
+        ["scarlett", "scar-1"]
+    g["devices"] = ["scarlett", "nowhere"]
+    why = e.save_patch(g["id"], "kick wash")
+    assert why is not None and "nowhere" in why

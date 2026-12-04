@@ -154,6 +154,10 @@ BIN = 16
 # it has any. A spawn lands them in the environment, never in the patch
 # (`Landing.devices`, `device_plan`): an interface and its analyzers
 DEVICES = "devices"
+# the device kinds a group may carry (restated: a leaf): an interface and its
+# analyzers, entries that stand alone. A controller's entry is each Mac's
+# (pinned joysticks, ports, who holds it) and is adopted from the tray instead
+DEVICE_KINDS = ("audio-in", "analyzer")
 # (a patch of one group's keys are `GROUP_KEYS`: `check` reads it apart)
 
 # what a patch may hold of the render graph: the kinds a loadable patch's section
@@ -913,6 +917,9 @@ def _check_devices(entries: Iterable) -> list[str]:
             continue
         if not isinstance(e.get("kind"), str) or not e["kind"]:
             out.append(f"devices: {role} has no kind")
+        elif e["kind"] not in DEVICE_KINDS:
+            out.append(f"devices: {role} is a {e['kind']}: a group carries "
+                       f"{' and '.join(DEVICE_KINDS)} devices only")
         if role in seen:
             out.append(f"devices: {role} is listed twice")
         seen.add(role)
