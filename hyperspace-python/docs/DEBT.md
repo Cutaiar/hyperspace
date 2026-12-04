@@ -20,6 +20,13 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
+### group-device-keeps-the-environments
+
+- **Where:** `hyperspace/patches.py:device_plan`, `hyperspace/ui_graph.py:land_devices`
+- **What it does now:** a group's device member whose role the environment lists, set up differently (another channel, another source), keeps the environment's entry, and the landing says so. There is no way, at the spawn, to take the group's.
+- **The proper fix:** the device list taking an update of an entry it holds (`DeviceList` has `adopt` only, and roles never rewritten), and the landing asking, as the conflict sheet does for rows, environment or group, per device.
+- **Cost while it stays:** a group re-spawned to put an analyzer back on its saved channel changes nothing; the entry is edited by hand in the device list.
+
 ### analyzer-bands-by-position
 
 - **Where:** `hyperspace/analyzer.py:Analyzer.add_band`, `remove_band`, `move_band`; every `lane:<i>`, `lane@<id>:<i>` and `band.<id>.<i>.*`

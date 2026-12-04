@@ -3533,6 +3533,7 @@ PATCH_EXISTS = "a patch named {name} exists — Update patch, or another name"
 # a group holds any node the loadable patch saves; the save is where what a
 # patch cannot carry (a lane envelope) is refused
 SAVE_REFUSED = "{name} not saved as a patch: {why}"
+DEVICES_GONE = "{roles} not in this environment's device list, nor in the patch it came from"
 FIXTURE_KINDS = patches.FIXTURE_KINDS   # always there: the meta controller's own nodes
 # …and All outputs, whose kind is its own, so an outlet lands on it with
 # nothing yet wired in: what a patch's wire may name though no section does
@@ -4162,6 +4163,9 @@ class Edit:
         # `layout` the group verbs edit (None: no group verb lands)
         self.loaded_patch = None
         self.spawned = None     # the group entry the last spawn landed
+        # the environment's device entries (the shared device list's), for a
+        # group's device members at its save; none: only the patch's own
+        self.device_entries: Callable[[], Iterable[dict]] = tuple
 
     # ---- the render graph: each returns None (done; its
     # words in `said`) or a refusal in words, nothing changed ----
@@ -4878,6 +4882,8 @@ class Edit:
         if entry.get("patch"):
             g["patch"] = str(entry["patch"])
         g["nodes"] = list(dict.fromkeys(entry.get("nodes") or ()))
+        if entry.get("devices"):
+            g["devices"] = list(dict.fromkeys(entry["devices"]))
         g["open"] = bool(entry.get("open"))
         if entry.get("kept_by_host"):
             g["kept_by_host"] = list(entry["kept_by_host"])
@@ -5362,6 +5368,27 @@ class Edit:
             wired.append(f"{w['from']} → {w['to']}")
         return doc, wired, cuts, refused
 
+    def _group_devices(self, g: dict, lib) -> tuple[list[dict], list[str]]:
+        """Group `g`'s device members as full entries for its patch, and the
+        roles found nowhere: each from the environment's list as it stands
+        (`device_entries`, the shared entries: an `enabled = false` there is kept,
+        so the device lands off where it is new), else from the patch the group
+        came from."""
+        roles = list(g.get("devices") or ())
+        if not roles:
+            return [], []
+        have = {str(e.get("role", "")): e for e in self.device_entries()}
+        if lib is not None and g.get("patch") and any(r not in have for r in roles):
+            try:
+                saved = lib.read_patch(g["patch"]).get(patches.DEVICES) or ()
+            except Exception:  # noqa: BLE001 — gone or unreadable: the environment's alone
+                saved = ()
+            for e in saved:
+                have.setdefault(str(e.get("role", "")), e)
+        out = [{k: v for k, v in have[r].items() if k != "enabled" or v is False}
+               for r in roles if r in have]
+        return out, [r for r in roles if r not in have]
+
     def save_patch(self, gid: str, name: str, note: str = "") -> str | None:
         """**Save as patch…** / **Update patch**: group
         `gid` cut out of the loaded patch (`patches.lift` over
@@ -5392,8 +5419,14 @@ class Edit:
             return SAVE_REFUSED.format(name=g["name"], why="; ".join(refused))
         media = getattr(self.loaded_patch, "media", None)
         bins = media.to_json()["channels"] if media is not None else None
+        devices, missing = self._group_devices(g, lib)
+        if missing:
+            return SAVE_REFUSED.format(name=g["name"], why=DEVICES_GONE.format(
+                roles=", ".join(missing)))
         doc, said = patches.lift(spec, table, values, layout, g["nodes"], bins)
         doc["name"], doc["note"] = name, str(note or "").strip()
+        if devices:
+            doc[patches.DEVICES] = devices
         try:
             path = self.loaded_patch.lib.save_patch(doc)
         except Exception as e:  # noqa: BLE001 — LibraryError, OSError: said, nothing landed
@@ -7247,7 +7280,7 @@ def _drop_members(groups: list[dict], g: dict, cids: set[str]) -> bool:
     """Canvas ids `cids` off group `g`; a group emptied goes. Returns whether it
     went (`Edit.group`, `leave_groups`)."""
     g["nodes"] = [cid for cid in g["nodes"] if cid not in cids]
-    if g["nodes"]:
+    if g["nodes"] or g.get("devices"):      # (a group of devices alone stands)
         return False
     groups.remove(g)
     return True

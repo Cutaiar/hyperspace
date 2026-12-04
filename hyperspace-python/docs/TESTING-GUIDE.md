@@ -431,6 +431,7 @@ libraries gets `@pytest.mark.live` as well.
 | L202 | FL Studio's mixer through BlackHole 16 | 1 | laptop, BlackHole 16ch, FL Studio | — |
 | L203 | What eighteen analyzers cost on the Mac | 1 | laptop | — |
 | L204 | Two analyzers on two inputs drive two things | 1 | laptop, Scarlett 18i20 | — |
+| L205 | Spawn the Scarlett's group: the interface and its eighteen analyzers | 1 | laptop, Scarlett 18i20 | — |
 | A1 | Knobs follow the app when it changes a value | 2a | APC40 | 31 |
 | A2 | The desk wakes up; knobs, rings, faders | 2a | APC40 | 10 |
 | A3 | SHIFT latches and lights | 2a | APC40 | 34 |
@@ -5232,6 +5233,27 @@ routes rest, and they come back by themselves.
 resets an analyzer; a route stuck at its last value while unplugged.
 
 **Changes:** nothing.
+
+#### L205. Spawn the Scarlett's group: the interface and its eighteen analyzers
+
+**Needs:** laptop, the Scarlett by USB, no Scarlett entries in the device list.
+
+**Do:**
+1. In `hyperspace-python/`: `uv run python tools/interface_groups.py --library
+   <your library folder>`.
+2. GRAPH ▸ the patch browser: spawn **Scarlett 18i20**.
+3. Switch the panel to the other deck and spawn it again.
+4. Delete the group on one deck.
+
+**Right if:** (1) it says it wrote two patches. (2) the head says "added
+scarlett, scar-1, …"; SYSTEM lists `scarlett` and `scar-1` … `scar-18`, the
+analyzers on inputs with sound `connected`. (3) "already here: …", nothing
+listed twice, the meters undisturbed. (4) the devices stay on SYSTEM.
+
+**Wrong if:** a second copy of any device; an analyzer's meter reset by the
+second spawn; devices gone with the group.
+
+**Changes:** the device list (both Macs see the new entries).
 
 ## (a) The APC40
 
