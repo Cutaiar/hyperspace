@@ -62,6 +62,8 @@ INPUTS = {"curve": 1, "scale": 1, "smooth": 1, "combine": 2, "threshold": 1, "de
 INPUT_NAMES = {"gate": ("signal", "switch")}
 # the inputs a kind steps without (`step` is handed None for one not live)
 OPTIONAL = {"gate": frozenset({1})}
+# the inputs that read a switch: a button or a pinch may feed one, as it may a route's `when`
+SWITCHES = {"gate": frozenset({1})}
 # the kinds whose output is their first input or its rest, so their lane
 # rests where that input does (`Router.rests`)
 RESTS_AS_INPUT = frozenset({"gate"})

@@ -2994,7 +2994,8 @@ Plan 28 (the node editor). Three things changed. **The modulation has no
 one-frame lag any more**: a setting that drives another (an LFO on
 another LFO's depth, a macro scaling a route) acts in the same frame.
 **Modifiers**: small boxes between a source and a route — curve, scale,
-smooth, combine two sources, threshold to a trigger, a one-frame delay —
+smooth, combine two sources, threshold to a trigger, a one-frame delay, a gate
+(a signal passes while a switch is held) —
 built on GRAPH (right-click the canvas → modifier; click one for its
 settings; ROUTING's MODIFIERS strip did this before the legible graph)
 and saved in the preset. And
@@ -8553,7 +8554,8 @@ can be set but not performed.
 
 **Modifier** — a small box between a source (a hand, a band, an LFO) and
 a route: curve, scale, smooth, combine two sources, threshold (turns a
-level into a trigger), delay (one frame). Built on the GRAPH page
+level into a trigger), delay (one frame), gate (a signal passes while a
+switch is held, else it sits at its rest). Built on the GRAPH page
 (ROUTING's MODIFIERS strip before the legible graph); saved in the preset.
 
 **OSC** — Open Sound Control: messages a phone app or a music program

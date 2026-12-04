@@ -4438,13 +4438,20 @@ class Edit:
             return MACRO_NO_LANE
         if addr is None:
             return NOT_A_PORT
-        if not is_continuous(addr.partition(":")[0]):
+        if not is_continuous(addr.partition(":")[0]) and not (
+                int(k) in modmod.SWITCHES.get(m.kind, ()) and self._is_switch(addr)):
             return NO_LANE.format(what=_desk_noun(addr))
         if modmod.id_of(addr) == mid:
             return SELF_LOOP
         if m.inputs[int(k)] and self._same_lane(m.inputs[int(k)], addr):
             return ALREADY
         return None
+
+    def _is_switch(self, addr: str) -> bool:
+        """Is `addr` a switch an adapter offers as a gate (`Router.gates`): a pad's button, a pinch?"""
+        r = self.router
+        return r is not None and any(self._same_lane(r.address(scheme, i), addr)
+                                     for scheme, lanes in r.gates.items() for i, _ in lanes)
 
     def _macro_refusal(self, mid: str, kind: str, p: Param) -> str | None:
         if kind == MOD:

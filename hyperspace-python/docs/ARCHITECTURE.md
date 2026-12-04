@@ -1258,6 +1258,12 @@ one input a node steps without is a `gate`'s switch
 (`modifiers.OPTIONAL`): not live, or not chosen, it is shut, never
 open, as a route's `when` is
 (`::test_a_gate_on_a_pinch_returns_a_bipolar_lane_to_its_centre_when_shut`).
+That input reads a switch (`modifiers.SWITCHES`), so it alone takes
+what a route's `when` takes — a pad's button, a pinch (`Router.gates`) —
+beside any lane, in the side pane's picker (`ui_routing.input_sources`)
+and by a drag on GRAPH (`graphview.Edit._input_refusal`); every other
+modifier input refuses a button
+(`tests/routing/test_pad_buttons.py::test_a_gates_switch_takes_a_pad_button_and_its_signal_does_not`).
 A `gate` is the drawn form of a clutch — one node GRAPH shows, feeding
 as many routes as read its lane; a route's own `when` stays for the
 simple case and for `turn`, and GRAPH says it on the cable.

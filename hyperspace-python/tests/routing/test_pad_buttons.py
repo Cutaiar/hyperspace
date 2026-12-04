@@ -14,7 +14,7 @@ from support.paired_axes import rig as pair_rig  # noqa: F401
 from support.routing import rig as registry_rig
 
 import hyperspace.gamepad as gp
-from hyperspace import devices, osc, routing, totem
+from hyperspace import devices, graphview, modifiers, osc, routing, totem, ui_routing
 from hyperspace.pads.models import MODELS
 from hyperspace.params import CHASE_LABEL, CHASE_PARAM
 from hyperspace.players import Duty
@@ -869,3 +869,23 @@ def test_a_gate_modifier_on_a_pad_button_opens_only_while_it_is_held(tmp_path):
     router.modulate(None, DT, 0.0)
     r.reg.apply()
     assert math.isnan(router.feeds["mod"][gate.n]) and zoom.value == rest   # the pad gone
+
+
+def test_a_gates_switch_takes_a_pad_button_and_its_signal_does_not(tmp_path):
+    r = registry_rig(tmp_path=tmp_path, full=True)
+    table = Bindings([])
+    router = Router(r.reg, table)
+    router.pad(GatePad(), buttons=False)
+    gate = table.add_modifier("gate", ["axis:RT", ""], r.reg)
+    edit = graphview.Edit(table, r.reg, router)
+    signal, switch = f"in:{gate.id}.0", f"in:{gate.id}.1"
+
+    assert edit.refusal("out:pad:RP", switch) is None
+    assert edit.refusal("out:pad:RP", signal) == graphview.NO_LANE.format(what="a pad button")
+    assert edit.refusal("out:key:a", switch) is not None          # no switch an adapter offers
+    assert "pad:RP" in [a for a, _ in ui_routing.input_sources(router, gate, 1, [])]
+    assert ui_routing.input_sources(router, gate, 0, []) == []
+
+    edit.connect("out:pad:RP", switch)
+    kept = modifiers.Modifier.from_json(table.modifier(gate.id).to_json())
+    assert kept.inputs[1] == "pad:RP"
