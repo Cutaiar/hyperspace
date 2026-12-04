@@ -157,6 +157,10 @@ def _a_click_on_a_param(rig, monkeypatch):
     _click(panel, spot)
     assert lrn.control == target.source and reg.snapshot() == values
     assert [b.to_json() for b in table.desk()] == desk and len(pushes) == n
+    # the pane's tabs stay live under a pick, and that spot is over them: the
+    # clicks moved the view, so the section is brought back for the param
+    frame(panel, "view")
+    frame(panel)
     # once the mouse has left that spot a click on a param maps as ever
     _click(panel, rects["view.bright"])
     assert lrn.control is None and len(pushes) == n + 1

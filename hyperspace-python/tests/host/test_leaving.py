@@ -1,4 +1,4 @@
-"""Every way out: the one teardown and its order, Ctrl-C, Cmd+R's exec and keep-awake."""
+"""Every way out: the one teardown and its order, Ctrl-C, ⌘Q, Cmd+R's exec and keep-awake."""
 
 from __future__ import annotations
 
@@ -54,6 +54,32 @@ print("closing", time.time(), flush=True)
 t = time.monotonic()
 app.close_all(SimpleNamespace(stop=lambda: None), media)
 print("closed", time.monotonic() - t, flush=True)
+"""
+
+
+_CMD_Q = r"""
+import glfw
+from AppKit import (NSApplication, NSEvent, NSEventModifierFlagCommand,
+                    NSEventTypeKeyDown)
+
+assert glfw.init()
+win = glfw.create_window(240, 140, "cmd-q", None, None)
+assert win
+glfw.poll_events()
+nsapp = NSApplication.sharedApplication()
+make = getattr(NSEvent, "keyEventWithType_location_modifierFlags_timestamp_"
+               "windowNumber_context_characters_charactersIgnoringModifiers_"
+               "isARepeat_keyCode_")
+cmd_q = make(NSEventTypeKeyDown, (0.0, 0.0), NSEventModifierFlagCommand, 0.0, 0, None,
+             "q", "q", False, 12)
+# the keystroke as AppKit delivers it: through the main menu's key equivalents,
+# which fire the Quit item's `terminate:` on NSApp. An uncancelled terminate:
+# ends the process here and the lines below never print
+print("handled", nsapp.mainMenu().performKeyEquivalent_(cmd_q), flush=True)
+print("should_close", glfw.window_should_close(win), flush=True)
+glfw.destroy_window(win)
+glfw.terminate()
+print("alive after-cmd-q", flush=True)
 """
 
 
@@ -210,6 +236,33 @@ def test_the_app_exits_within_two_seconds_with_reads_and_a_transcode_stuck(tmp_p
     lines = dict(line.split(" ", 1) for line in out.splitlines() if " " in line)
     assert float(lines["closed"]) < 2.0, out
     assert ended - float(lines["closing"]) < 2.0, (ended, out)
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="⌘Q is the Mac's own menu item")
+def test_cmd_q_asks_the_loop_to_quit_and_never_ends_the_process(gl_window_ok, tmp_path):
+    """⌘Q reaches the loop, so the one teardown runs.
+
+    GLFW builds the Mac's application menu at `glfwInit`, and its Quit item
+    is `terminate:` on NSApp — which on its own would end the process under
+    the loop, with the audio stream, the devices, the publishers and the
+    panel's layout all unsaved. GLFW's own application delegate answers
+    `applicationShouldTerminate:` with NSTerminateCancel and asks every
+    window to close instead, which is the door `Host.quit` and the close
+    button use. Nothing of ours has to be installed for that; this holds it,
+    so a GLFW whose delegate stopped cancelling is caught here.
+    """
+    import gl_probe
+
+    script = tmp_path / "cmd_q.py"
+    script.write_text(_CMD_Q)
+    p = subprocess.run([sys.executable, str(script), *gl_probe.APPKIT_ARGS],
+                       capture_output=True, text=True, timeout=30, check=False,
+                       cwd=Path(__file__).parents[2])
+    said = dict(line.split(" ", 1) for line in p.stdout.splitlines() if " " in line)
+    # the process is still ours after the ⌘Q, and the window was asked to close
+    assert said.get("alive") == "after-cmd-q", (p.returncode, p.stdout, p.stderr[-2000:])
+    assert said["handled"] == "True", p.stdout
+    assert said["should_close"] == "1", p.stdout
 
 
 def test_the_first_ctrl_c_asks_the_loop_to_quit_and_arms_the_backstop(no_deadline_of_its_own,

@@ -1174,7 +1174,7 @@ class Install:
         It never overwrites: the name's slug is free among the loadable patch
         folder's file stems, every listed name (`_taken`) and the bank's
         names. The new loadable patch becomes the loaded one with a
-        clean dot, as the panel's "as…" does, so a second save counts on.
+        clean dot, as the panel's "as" does, so a second save counts on.
         A full bank saves to the list and says so. The show is written at
         once; no undo step — nothing live changes. True when a loadable patch was
         saved; False when none was (the reason is in `bank_error`), which
@@ -1182,8 +1182,8 @@ class Install:
         return self._save_new(None)
 
     def save_named(self, name: str) -> bool:
-        """`save_new` under a name the person gave (**save as name…** and
-        **save to location…** on GRAPH's deck row): `name` is folder-qualified
+        """`save_new` under a name the person gave (**save as** and
+        **save to** on GRAPH's deck row): `name` is folder-qualified
         (``4-install-nov/distort/moo final``), its folder made when it is new. The
         same save as `save_new` in every other way — the new patch becomes the loaded
         one, takes the next empty pad, the show is written — and it never writes over
@@ -1355,7 +1355,7 @@ class Install:
         (`Library.list`: by name, case folded), wrapping at both ends;
         from a loadable patch not in it (none loaded) the first or the last
         (`Library.next` / `prev`). The list is read from disk each step, so a loadable patch saved
-        a moment ago (`save_new`, the strip's "as…") is in it. On
+        a moment ago (`save_new`, the strip's "as") is in it. On
         `preset.list.next` / `prev`, which no factory row reaches (Learn
         puts them on a control) — not the bank,
         which the desk walks (`cycle`). A load is the drop-down's pick:
@@ -1708,8 +1708,10 @@ class Marks(_Landings):
         the media channels' bins (`LoadedPatch.media`), the GRAPH
         page's groups (`LoadedPatch.groups`) and the floor under
         their numbers (`LoadedPatch.group_high`), the loadable patch's bus
-        cuts (`LoadedPatch.bus`) and its node mode
-        (`LoadedPatch.node_mode`)."""
+        cuts (`LoadedPatch.bus`), its node mode
+        (`LoadedPatch.node_mode`) and whether it was opened from no file
+        (`LoadedPatch.unsaved`: undoing New hands back a patch that has one,
+        and Save writes that file as it always did)."""
         pre = self.lib.loaded_patch
         gs = getattr(pre, "graph", None)
         return (self._show(), self.lands(),
@@ -1721,7 +1723,8 @@ class Marks(_Landings):
                 copy.deepcopy(getattr(pre, "groups", None) or []),
                 getattr(pre, "group_high", 0),
                 getattr(pre, "bus", None),
-                getattr(pre, "node_mode", None))
+                getattr(pre, "node_mode", None),
+                bool(getattr(pre, "unsaved", False)))
 
     @staticmethod
     def _bins(pre):
@@ -1754,12 +1757,15 @@ class Marks(_Landings):
         until it is saved). The rest of the show is `MetaMarks`'."""
         lib, pr = self.lib, self.lib.install
         (show, landed, note, _graph, layout, bins, groups, group_high, bus) = mark[:9]
-        # (a step from before a hot reload has no node mode)
+        # (a step from before a hot reload has no node mode and no unsaved flag)
         mode = mark[9] if len(mark) > 9 else None
+        unsaved = mark[10] if len(mark) > 10 else None
         if show[0] == pr.ident():
             pr.layout = copy.deepcopy(show[1])
         self._reland(landed)
-        pre = lib.loaded_patch
+        # the loaded patch is duck-typed here: this module never imports
+        # `loadable` (that import runs the other way)
+        pre: Any = lib.loaded_patch
         if pre is not None:
             pre.note, pre.notes, pre.desk_notes = note[0], list(note[1]), list(note[2])
             pre.layout = copy.deepcopy(layout)   # the GRAPH page's positions
@@ -1772,6 +1778,8 @@ class Marks(_Landings):
                 pre.bus = bus
             if mode is not None:                 # the node mode
                 pre.node_mode = mode
+            if unsaved is not None:              # opened from a file, or from none
+                pre.unsaved = unsaved
         pr.follow()
 
 
@@ -2380,14 +2388,25 @@ class Library:
     def name_at(self, path: Path, group: str = LOADABLE) -> str | None:
         """The name the file at `path` is listed by — a file picked in a
         file dialog (ui_browse) — or None for a file that is no patch of
-        the group in this library."""
+        the group in this library.
+
+        The **path itself** is answered before a file that resolves to it, so a
+        symlink beside the patch it points at is its own listed name and not the
+        target's: a pick is the file the dialog named, and which of the two the
+        index holds first cannot decide it. Resolving is the second road, for the
+        same file reached by another path (``/var`` for ``/private/var``, a
+        symlinked folder above it)."""
+        path = Path(path)
+        for name, p in self._index(group).items():
+            if p == path:
+                return name
         try:
-            want = Path(path).resolve()
+            want = path.resolve()
         except OSError:
             return None
         for name, p in self._index(group).items():
             try:
-                if p == path or p.resolve() == want:
+                if p.resolve() == want:
                     return name
             except OSError:
                 continue
@@ -3846,7 +3865,7 @@ class DeckInstall(DeckInstallSlots, Install):
     def load_named(self, name: str) -> str | None:
         """The loadable patch `name`, by the meta controller's road (a pad's): onto
         the deck off air, never the room; refused, said, while the crossfader is
-        between its ends. The **load…** chip's pick on GRAPH (ui_browse). Returns
+        between its ends. The **open** chip's pick on GRAPH (ui_browse). Returns
         the name loaded, None when it was not."""
         where = self._landing(name)
         if where is None:

@@ -62,10 +62,17 @@ def _with_seq(r):
     r.panel.envs, r.panel.seq = envs, seq
 
 
+def _tabs() -> tuple[str, ...]:
+    """The sections the switcher drew as tabs last frame; at the kit's width
+    the rest are behind the ellipsis (`ui_switcher.split`)."""
+    from hyperspace import ui_kit, ui_switcher
+    return tuple(ui_switcher.SHOWN) if ui_kit.ready() else ui_pane.TABS
+
+
 def _chip(key: str) -> str:
-    """The id of the chip that lights for view `key`: its own, or the sections chip for one of
-    the menu's."""
-    return "pane.sections" if key in ui_pane.MENU else f"pane.{key}"
+    """The id of the chip that lights for view `key`: its own where the width
+    holds it, else the ellipsis."""
+    return f"pane.{key}" if key in _tabs() else "pane.sections"
 
 
 @pytest.mark.slow
@@ -779,7 +786,10 @@ def test_the_narrow_band_holds_the_chips_and_one_view(tmp_path, monkeypatch):
         st = _st(r)
         assert st["details_rect"][1][1] == ui_graph.BELOW_H
         assert st["pane_drawn"] == ["selection"]
-        heads = [d.rect(f"pane.{k}") for k in ui_pane.TABS] + [d.rect("pane.sections")]
+        shown = _tabs()
+        heads = [d.rect(f"pane.{k}") for k in shown]
+        if len(shown) < len(ui_pane.KEYS):
+            heads.append(d.rect("pane.sections"))
         (bx, _by), (bw, _bh) = st["details_rect"]
         assert all(bx <= rc[0] and rc[2] <= bx + bw + 1 for rc in heads)
         rows = sorted({round(rc[1]) for rc in heads})

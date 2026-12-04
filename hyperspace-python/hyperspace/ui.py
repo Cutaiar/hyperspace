@@ -148,6 +148,8 @@ KNOB_R = 18.0
 KNOB_COL = 84.0     # the column a knob and its words under it stand in ("z 0.100" fits)
 KNOB_THROW = 200.0
 PAD_BG = imgui.ImVec4(1, 1, 1, 0.045)           # the pad's ground, a shade over the panel's
+PALETTE_VEIL = imgui.ImVec4(0, 0, 0, 0.62)      # over the part of a Palette bar the slice leaves out
+PALETTE_INK = imgui.ImVec4(0.05, 0.05, 0.06, 1.0)  # a number on a light Palette dot
 LABEL_GAP = 12   # px between a label cell's text room and its control (Panel._label_cell)
 SCENE_COMBO_MIN = 100   # px; the analyzer's scene combo keeps this beside its label and Reset all
 ROUND = 8.0      # corner radius of frames; chips and grabs go rounder
@@ -410,6 +412,22 @@ def checkbox(label: str, value: bool) -> tuple[bool, bool]:
     return imgui.checkbox(label, value)
 
 
+def icon_chip(label: str, icon: str, lit: bool = False) -> bool:
+    """A square chip the frame's height showing Lucide's `icon` where its words
+    would be — for a verb that is reached rarely and said in its hover, so the
+    row it is on stays short. Off the kit there is no icon to draw: the words,
+    as `lit_chip`."""
+    if ui_kit.ready():                  # on the kit (hyperspace/dkit): the same size and id
+        fh = imgui.get_frame_height()
+        return ui_fields.chip(label, imgui.ImVec2(fh, fh), lit=lit, color=DIM, icon=icon)
+    return lit_chip(label, lit)
+
+
+def icon_chip_w(label: str) -> float:
+    """The room `icon_chip` takes — its words' off the kit, where it draws them."""
+    return imgui.get_frame_height() if ui_kit.ready() else chip_w(label)
+
+
 def chip_group(labels, lit=None, tips=None) -> int | None:
     """Chips side by side as ONE group, each `lit` (a list; None: none lit)
     solid red while on, `tips` (a list; None for none) their hovers; on the
@@ -474,6 +492,23 @@ def dirty_dot(tip: str) -> tuple[float, float, float, float]:
     if imgui.is_item_hovered():
         tooltip(tip)
     return (cx - DOT_R, cy - DOT_R, cx + DOT_R, cy + DOT_R)
+
+
+CORNER_DOT_R = 4.0
+
+
+def corner_dot(colour=RED) -> tuple[float, float, float, float]:
+    """A filled disc of radius `CORNER_DOT_R` on the top-right corner of the item
+    just drawn, over it and taking no room of its own, so no row moves when it comes
+    and goes — a badge on a chip (GRAPH's deck row: the save menu's ▾ while the deck
+    has moved off its patch). Call it right after that item; it makes no item of its
+    own, so the item queries beside it still read the one under it. Returns the
+    disc's bounding box on screen (x0, y0, x1, y1)."""
+    a, b = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+    cx, cy = b.x - CORNER_DOT_R, a.y + CORNER_DOT_R
+    imgui.get_window_draw_list().add_circle_filled(
+        imgui.ImVec2(cx, cy), CORNER_DOT_R, u32(colour))
+    return (cx - CORNER_DOT_R, cy - CORNER_DOT_R, cx + CORNER_DOT_R, cy + CORNER_DOT_R)
 
 
 def fit_text(text: str, width: float) -> str:
@@ -824,12 +859,13 @@ CHEATSHEET = [
     ("B", "tap tempo · ⇧B LFO trigger"),
     ("Cmd+Z", "undo, after a change here · ⇧ redo (or Ctrl+Z)"),
     ("Home", "home patch, off air (fn ←)"),
+    ("Cmd+O", "load a patch off air: the file picker (or Ctrl+O)"),
     ("Cmd+R", "restart process"),
     ("Cmd+[ ]", "panel section back · forward"),
     ("H / ?", "panel / this sheet"),
     ("T", "tidy the graph: lay every node out again, where you are"),
+    ("A", "add a node, where the pointer is"),
     ("G", "overlay: clicks through / back"),
-    ("Q", "quit"),
     # Xbox-layout gamepad, Bluetooth or USB (gamepad.py holds the map)
     ("pad S N · E W", "faces · lines · points · screen strokes"),
     ("pad BACK", "held: the base chase keeps what the sources moved"),
@@ -1126,6 +1162,8 @@ class Panel:
         r.enum("ui.pad_view", "Pad view", lambda: self.__dict__.get("pad_view", 0),
                lambda i: setattr(self, "pad_view", int(i)), list(ui_pad_views.VIEW_LABELS),
                group="ui", persist=False, modulatable=False, tip=ui_pad_views.VIEW_TIP)
+        from . import ui_palette
+        ui_palette.declare(self, r)
         r.enum("ui.page", "Side pane view", lambda: self.page, lambda i: Panel.go_page(self, i),
                list(PAGE_KEYS), group="ui", persist=False, modulatable=False,
                tip="What the graph's side pane shows, at its full height: a section, or graph "
@@ -3130,7 +3168,7 @@ class Panel:
     def _page_loadable(self, dt: float) -> None:
         """The PRESETS page, top to bottom
         (ui_loadable.page): the preset strip — ◀ name ● ▶ · new · save ·
-        as… — then every loadable patch as a list that fills the room it has, its
+        as — then every loadable patch as a list that fills the room it has, its
         trash at the foot, the patches fold, one line for the show, and the
         library's notes. GRAPH's side pane draws it as its loadable patches section
         (ui_pane.py)."""

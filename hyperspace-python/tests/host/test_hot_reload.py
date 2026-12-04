@@ -233,14 +233,15 @@ def test_every_package_module_but_the_cold_core_is_watched():
     # must outlive whatever a reload does, being what diagnoses a freeze;
     # headless is the tests' and tools/migrate_library.py's app,
     # never the running app's
-    # pinch is cold too: its AppKit monitor adds to the module it was made
-    # in, so a reloaded copy would sum nothing
+    # pinch and multitouch are cold too: each adds to the module its callback
+    # was made in, so a reloaded copy would sum nothing
     # segment and bodytrack are cold: worker modules, their threads outlive a reload
     # hot_slots is what a hot class's slots stand on across a reload
     # imgui_gl holds the control window's backend: one live object, made at launch
     # dkit.dev is the kit's workbench (its tests, gallery, oracles): the app
     # never imports it
-    cold = {"app", "hotreload", "offline", "watchdog", "headless", "pinch", "segment", "bodytrack",
+    cold = {"app", "hotreload", "offline", "watchdog", "headless", "pinch", "multitouch",
+            "segment", "bodytrack",
             "hot_slots",
             "imgui_gl"}
     names = {n for n in names if n != "dkit.dev" and not n.startswith("dkit.dev.")}

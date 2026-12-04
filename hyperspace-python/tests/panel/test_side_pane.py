@@ -130,6 +130,33 @@ def test_page_keys_are_append_only_so_saved_indices_keep_their_slot(pane):  # no
         assert ui_pane.section_of(PAGE_KEYS[ui_pane.slot_of(k)]) == k
 
 
+def test_every_section_has_an_icon_and_a_place_in_the_row():
+    """Any section can be a tab, so each needs a glyph; the row's order holds
+    every section once, the ones no canvas node leads to first."""
+    from hyperspace import ui_switcher
+    from hyperspace.dkit import icons
+
+    assert set(ui_switcher.ICONS) == set(ui_pane.KEYS) | {ui_switcher.MORE}
+    for key, name in ui_switcher.ICONS.items():
+        assert name in icons.ICONS, (key, name)
+    whole = ui_switcher.order()
+    assert sorted(whole) == sorted(ui_pane.KEYS)
+    assert whole[:len(ui_pane.TABS)] == ui_pane.TABS
+
+
+@pytest.mark.parametrize("w, kept", [(0.0, 1), (80.0, 1), (320.0, 7), (10_000.0, 17)])
+def test_the_row_holds_what_its_width_allows_and_the_ellipsis_the_rest(w, kept):
+    """`split` hands the row as many sections as fit and the ellipsis the
+    rest — every section, once, in the row's order; a row wide enough for all
+    of them leaves nothing over, and so has no ellipsis."""
+    from hyperspace import ui_switcher
+
+    shown, rest = ui_switcher.split(w)
+    assert shown + rest == list(ui_switcher.order())
+    assert len(shown) == kept
+    assert (rest == []) == (len(shown) == len(ui_pane.KEYS))
+
+
 @pytest.mark.slow
 @pytest.mark.parametrize("key", [k for k in ui_pane.KEYS if k != "selection"])
 def test_every_view_is_reachable_by_the_mouse(pane, key):  # noqa: F811

@@ -19,9 +19,12 @@ def _only(r, key):
 
 
 def _click_view(d, key: str):
-    """Bring view `key` up by the mouse: its chip, or the sections chip and
-    then its row in the menu."""
-    if key in ui_pane.MENU:
+    """Bring view `key` up by the mouse: its own tab, or the ellipsis and then
+    its row in the menu — which of the two depends on the pane's width
+    (`ui_switcher.split`)."""
+    from hyperspace import ui_kit, ui_switcher
+    tabs = ui_switcher.SHOWN if ui_kit.ready() else ui_pane.TABS
+    if key not in tabs:
         yield from d.click("pane.sections")
         yield from d.park()
         yield from d.wait(1)

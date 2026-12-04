@@ -207,6 +207,28 @@ def test_new_then_save_never_writes_over_untitled(tmp_path, monkeypatch):
         assert not lib.loaded_patch.unsaved
 
 
+def test_the_launch_default_never_writes_over_a_saved_patch_of_its_name(tmp_path):
+    """A library with a patch called `hypercube` keeps it: the default patch
+    was opened from no file, so save acts as the as chip and the file's bytes stand."""
+    with build_rig(tmp_path / "home") as rig:
+        panel, lib = rig.panel, rig.lib
+        path = lib.loaded_patch.save_as(loadable.DEFAULT_PATCH)
+        was = path.read_bytes()
+        lib.loaded_patch.default()                      # as a launch lands it
+        assert lib.current(LOADABLE) == loadable.DEFAULT_PATCH and lib.loaded_patch.unsaved
+        _page(panel)
+        _click(panel, _rects(panel)[f"{STRIP}.save"])
+        st = ui_loadable._state(panel)
+        assert st["naming"] == LOADABLE and st["buf"] == ""
+        assert path.read_bytes() == was
+        st["naming"] = None
+        lib.loaded_patch.load(loadable.DEFAULT_PATCH)   # opened from the file: save writes it
+        assert not lib.loaded_patch.unsaved
+        page_frame(panel)
+        _click(panel, _rects(panel)[f"{STRIP}.save"])
+        assert ui_loadable._state(panel)["naming"] is None
+
+
 def _open_patches(monkeypatch):
     real = imgui.collapsing_header
     monkeypatch.setattr(imgui, "collapsing_header", lambda label, *a, **k: (

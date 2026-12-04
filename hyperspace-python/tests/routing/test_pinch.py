@@ -15,6 +15,7 @@ def clock(monkeypatch):
     monkeypatch.setattr(pinch, "_sum", 0.0)
     monkeypatch.setattr(pinch, "_at", 0.0)
     monkeypatch.setattr(pinch, "_monitor", None)
+    monkeypatch.setattr(pinch, "_natural", False)
     return now
 
 
@@ -43,3 +44,11 @@ def test_a_pinch_is_handed_over_once_and_a_stale_one_is_dropped(clock, monkeypat
     monkeypatch.setitem(sys.modules, "AppKit", None)     # the import fails
     assert pinch.install() is False
     assert pinch.take() == 0.0
+
+
+def test_the_last_scroll_says_whether_natural_scrolling_is_on(clock):
+    assert pinch.natural() is False                  # nothing has said: the plain way
+    pinch._scrolled(True)
+    assert pinch.natural() is True
+    pinch._scrolled(False)
+    assert pinch.natural() is False
