@@ -2008,16 +2008,19 @@ retired (plan 28 N7, the owner's decision of 2026-10-20).
   its port groups fold); **−** collapses it; that menu's **expand all** /
   **collapse all** does every node. Which nodes are expanded is UI state
   only (not in the loadable patch or the show; every node collapsed at launch).
-- **One wire a node pair** (N7). While either end is collapsed, every
+- **One wire a node pair** (N7). While both ends are collapsed, every
   value and trigger cable from one node to another is one wire
   (`graphview.VBundle`, `graphview.wiring`) from stub to stub: coloured
   by what it carries (trigger only when all are), 2.5 px plus 0.5 px a
   cable up to 7 px, faint while every cable is dormant. Hover: "<n>
   cables: <source port> → <param>, …" (ten, then "+ k more"). Selected,
   the side pane lists its rows (each route as ROUTING's row); Delete is
-  refused: "expand a node to edit its cables". Both ends expanded, the
-  real cables. Render cables stay one each, ending on a collapsed node's
-  stub. On party-trip at 960 × 900: 64 wires for 238 cables, 1.27 ms.
+  refused: "expand a node to edit its cables". One end expanded, each
+  cable leaves that node's own port and ends on the collapsed node's
+  stub, an ordinary cable (hover, select, Delete); several cables from
+  one port to one node are one wire on that port. An expanded node's
+  stubs are unlit. Both ends expanded, the real cables. Render cables
+  stay one each, ending on a collapsed node's stub. On party-trip at 960 × 900: 64 wires for 238 cables, 1.27 ms.
 - **Patching a collapsed node** (N7): drag a cable onto its stub; let go
   and pick one of its ports from the menu (only what `Edit.refusal` lets
   through), and it lands through `Edit.connect` as any drag. Right-click

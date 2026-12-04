@@ -9,6 +9,7 @@ import time
 import numpy as np
 from support.graph_areas import drawn_ids
 from support.graphview import stacked, views
+from support.modulator_wiring import rig as wiring_rig
 from support.node_desk import pick_node
 from support.node_desk import rig as desk_rig  # noqa: F401
 from support.ui_shell import frame
@@ -20,6 +21,7 @@ from hyperspace import graph as G
 from hyperspace.fx import FxState
 from hyperspace.outputs import Switches
 from hyperspace.params import Registry
+from hyperspace.routing import Binding
 from tools.migration.graphmigrate import wired_wiring
 
 from ._2 import build, every_file, node_mode_view, owner_of, pane_words, thru
@@ -375,6 +377,33 @@ def test_collapsed_ends_bundle_their_cables_and_expanding_shows_each(
     said = pane_words(shell_rig.panel, view, ("bundle", other), monkeypatch, rig.nd1)
     assert any(graphview.EXPAND_TO_EDIT in s for s in said)
     assert graphview.LEAVE_WORDS not in said
+
+
+def test_an_expanded_nodes_cables_leave_its_own_ports_for_a_collapsed_neighbour():
+    """Two collapsed nodes share one wire from stub to stub. An expanded node
+    keeps each cable on its own port, ending on a collapsed neighbour's stub:
+    a wire of its own, or one bundle on that port where several cables join
+    the port to the same node — so an unpatched port has no wire."""
+    r = wiring_rig([Binding("lfo:1", "lfo.3.rate", "position", 1.0),
+                    Binding("lfo:1", "lfo.3.depth", "position", 1.0),
+                    Binding("lfo:1", "lfo.4.rate", "position", 1.0)])
+    view = graphview.build(r.router.table, r.reg, r.router)
+    out, to3, to4 = "out:lfo:1", graphview.stub_in("lfo.3"), graphview.stub_in("lfo.4")
+
+    def wires(*opened):
+        singles, bundles = graphview.wiring(view, lambda nid: nid not in opened)
+        return ({(a, b) for _c, a, b in singles},
+                {(b.src_port, b.dst_port): b.count for b in bundles})
+
+    stub = graphview.stub_out("lfo.2")
+    assert wires() == (set(), {(stub, to3): 2, (stub, to4): 1})
+    # the source expanded: its port's cables, merged only where they share both ends
+    assert wires("lfo.2") == ({(out, to4)}, {(out, to3): 2})
+    # the target expanded: each param's own wire from the collapsed source's stub
+    singles, bundles = wires("lfo.3")
+    assert singles == {(stub, "mod:lfo.3.rate"), (stub, "mod:lfo.3.depth")}
+    assert bundles == {(stub, to4): 1}
+    assert wires("lfo.2", "lfo.3", "lfo.4")[1] == {}
 
 
 def test_every_node_starts_collapsed_and_the_state_is_saved_nowhere(shell_rig):  # noqa: F811

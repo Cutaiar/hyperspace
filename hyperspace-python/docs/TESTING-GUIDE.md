@@ -3403,13 +3403,14 @@ between the same two boxes; SYSTEM over 2.3 ms.
 
 **Right if:** the hover says "24 cables: …", ten of them and "+ 14
 more"; the click lists those rows under the canvas; with only *apc40*
-open it is still one wire; with both open each control has its own
+open each mapped control has its own wire into *shape*'s one pin and an
+unmapped control has none; with both open each control has its own
 cable; **collapse all** brings the boxes back. (A wire of desk rows
 lists them as plain lines in the details: the desk's own lines on
 ROUTING edit them.) Pressing Delete on a
 wire says "expand a node to edit its cables" and deletes nothing.
 
-**Wrong if:** cables while one box is closed; a wire ending in mid-air.
+**Wrong if:** one fat wire from *apc40*'s title while it is open; a wire ending in mid-air.
 
 *(check 262)*
 

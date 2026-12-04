@@ -12,11 +12,12 @@ cable's thickness follows its reading; a dormant one is faint.
 every node starts **collapsed** — its title and at most five short lines
 (`graphview.summary`: what it holds, how much is patched, its live
 reading), no row per port, one ``in`` and one ``out`` stub on its title
-line. While either end of a pair is collapsed, every value / trigger
-cable between the two nodes is **one wire** (`graphview.VBundle`, drawn
-from stub to stub, as thick as it is many, capped; hover lists its
-cables; selected, the side pane lists its rows, each route as ROUTING's
-`_row`; Delete is refused in words). A render cable stays one wire each,
+line. Every value / trigger cable between two collapsed nodes is **one
+wire** (`graphview.VBundle`, drawn from stub to stub, as thick as it is
+many, capped; hover lists its cables; selected, the side pane lists its
+rows, each route as ROUTING's `_row`; Delete is refused in words). An
+expanded node's cables leave its own ports and meet at a collapsed
+neighbour's stub, so its patched ports show. A render cable stays one wire each,
 drawn to a collapsed node's stub. A node's **+** (or the head's **expand
 all**) expands it: its ports — the page's **patched
 only** chip and the node's own **all ports / patched only** chip within
@@ -2578,7 +2579,7 @@ def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
         _idle_line(st, view, area, ids)
     _drop_target(panel, st, view)       # a dragged patch's cable, lit below
     _drag_preview(panel, st, view)      # a dragged node's cable, lit below
-    # one wire per node pair while either end is collapsed
+    # one wire per pair of collapsed nodes; an expanded node's leave its ports
     singles, bundles = _wiring(st, view)
     st["tints"] = cable_tints(st, view)     # the through wires known
     wires = 0
@@ -3524,7 +3525,7 @@ def _node_head(st: dict, n: graphview.VNode, live: bool, shut: bool,
     y0 = imgui.get_cursor_pos_y()
     _mid(y0, head_row(), PIN)
     if has_in:
-        _stub(st, graphview.stub_in(n.id), ed.PinKind.input, n.wires > 0, drawn)
+        _stub(st, graphview.stub_in(n.id), ed.PinKind.input, shut and n.wires > 0, drawn)
     else:
         imgui.dummy(imgui.ImVec2(PIN, PIN))     # the stub's room: every title lines up
     imgui.same_line(at_chev)
@@ -3547,7 +3548,7 @@ def _node_head(st: dict, n: graphview.VNode, live: bool, shut: bool,
     if has_out:
         imgui.same_line(NODE_W - PIN)
         _mid(y0, head_row(), PIN)
-        _stub(st, graphview.stub_out(n.id), ed.PinKind.output, n.wires > 0, drawn)
+        _stub(st, graphview.stub_out(n.id), ed.PinKind.output, shut and n.wires > 0, drawn)
     foot = imgui.get_cursor_screen_pos().y - gap + pad
     imgui.dummy(imgui.ImVec2(1.0, max(pad - gap, 0.0)))     # what is left of the air under the row
     return foot - top
@@ -4852,7 +4853,7 @@ def _bundle_colour(b: graphview.VBundle) -> imgui.ImVec4:
 
 
 def _bundle(st: dict, b: graphview.VBundle, a: str | None = None, z: str | None = None) -> None:
-    """The one wire between two nodes while either is collapsed: coloured
+    """Several cables drawn as one wire (`graphview.VBundle`): coloured
     by what it carries, as thick as it is many, faint while dormant."""
     k = _bundle_colour(b)
     col = imgui.ImVec4(k.x, k.y, k.z, DORMANT_ALPHA if b.dormant else k.w)

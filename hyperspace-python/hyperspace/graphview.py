@@ -61,9 +61,10 @@ its bundles end while it is collapsed) ``nin:<node>`` / ``nout:<node>``.
 Pins are strings; the page maps them to the widget's integer ids.
 
 **Collapsed nodes and bundles**: `summary` is a collapsed
-node's lines (five at most); `wiring` folds every value / trigger cable
-with a collapsed end into one `VBundle` per (source node, target node)
-pair; `land_choices` is the picker a drag onto a stub opens.
+node's lines (five at most); `wiring` folds the value / trigger cables
+between two collapsed nodes into one `VBundle`, and leaves an expanded
+node's cables on their own ports, merging where they reach a collapsed
+node's stub; `land_choices` is the picker a drag onto a stub opens.
 
 **Cables** (`VCable.kind`): ``route`` (one per performer row, `ref` the
 `Binding`, into ``mod``), ``setter`` (a desk / pad / key row, into
@@ -3218,12 +3219,14 @@ def split(view: View, positions: Mapping[str, Any]) -> tuple[dict, dict]:
 #
 # **Every node starts collapsed** — its
 # title and at most five short lines (`summary`), no row per port — and
-# **one wire between two nodes while either end is collapsed**, however
-# many params are mapped between them (`VBundle`, `wiring`); the real
-# cables appear when both ends are expanded. A collapsed node has one pin
-# pair, an ``in`` and an ``out`` stub (`stub_in`, `stub_out`) on its title
-# line: the bundles end there, and so does a render cable (image /
-# geometry / mask: few, kept one wire each) whose end is collapsed. A drag
+# **one wire between two collapsed nodes**, however many params are mapped
+# between them (`VBundle`, `wiring`). **An expanded node's cables leave
+# its own ports**: a port wired to a collapsed node has a wire to that
+# node's stub, where the wires from the other ports meet it, so an
+# expanded node shows which of its ports are patched. A collapsed node has
+# one pin pair, an ``in`` and an ``out`` stub (`stub_in`, `stub_out`) on
+# its title line: the bundles end there, and so does a render cable (image
+# / geometry / mask: few, kept one wire each) whose end is collapsed. A drag
 # onto a stub lands on one of that node's ports, picked from a list
 # (`land_choices`), through `Edit.connect` unchanged. Presentation only:
 # nothing here changes a row.
@@ -3356,11 +3359,12 @@ def switch_pick(n: VNode) -> str:
 
 @dataclass
 class VBundle:
-    """The one wire between two nodes while either is collapsed: every
-    value and trigger cable from node `src` to node `dst`. `type` is
-    TRIGGER when every cable is a trigger, else VALUE; `live` the largest
-    |reading| of its live cables (None while none is live); `dormant`
-    while every cable is."""
+    """Several value and trigger cables from node `src` to node `dst`
+    drawn as one wire: all of them while both nodes are collapsed; while
+    one is expanded, those on one of its ports (`out_pin` or `in_pin`).
+    `type` is TRIGGER when every cable is a trigger, else VALUE; `live`
+    the largest |reading| of its live cables (None while none is live);
+    `dormant` while every cable is."""
 
     id: str
     src: str
@@ -3369,8 +3373,8 @@ class VBundle:
     cables: list[VCable] = field(default_factory=list)
     live: float | None = None
     dormant: bool = False
-    # a folded group's end is its boundary pin (a param's row,
-    # a lane's out), not a stub: "" for a node's stub
+    # an end that is not a stub: an expanded node's port, or a folded
+    # group's boundary pin (a param's row, a lane's out); "" for a stub
     out_pin: str = ""
     in_pin: str = ""
 
@@ -3400,10 +3404,14 @@ def wiring(view: View, collapsed: Callable[[str], bool],
            ) -> tuple[list[tuple[VCable, str, str]], list[VBundle]]:
     """What the canvas draws this frame for `view`: the cables drawn one
     wire each, as (cable, the pin it leaves, the pin it lands on), and the
-    bundles. A value or trigger cable with a `collapsed` end goes into the
-    bundle of its (source node, target node) pair; a render cable stays
-    itself, its collapsed ends moved to the node's stub; a cable between
-    two expanded nodes is drawn as it is. `drawn(cable)` (a desk template's
+    bundles. A value or trigger cable between two `collapsed` nodes goes
+    into the bundle of its (source node, target node) pair. One with a
+    single collapsed end keeps its expanded end's port and is drawn to the
+    collapsed node's stub: one wire of its own, or, where several cables
+    join that port to that node, their bundle (`VBundle.out_pin`,
+    `in_pin`). A render cable stays itself, its collapsed ends moved to
+    the node's stub; a cable between two expanded nodes is drawn as it is.
+    `drawn(cable)` (a desk template's
     closed rows: False) leaves a cable out altogether, and so does
     `shown(node id)` False for either end (an idle node is not
     drawn); `extra` are the through wires over hidden effects, drawn as
@@ -3416,9 +3424,11 @@ def wiring(view: View, collapsed: Callable[[str], bool],
     one end inside is re-ended at the group node, at the boundary pin its
     `ends` say (else the group's stub), as an expanded end: a render cable
     one wire to its typed pin, a value cable bundled per (node, pin) when
-    its other end is collapsed, so each row keeps its own wire."""
-    singles: list[tuple[VCable, str, str]] = []
+    its other end is collapsed, so each row keeps its own wire; a group's
+    bundle stays a bundle when it holds one cable."""
+    rows: list[tuple[VCable, str, str, tuple[str, str, str, str, bool] | None]] = []
     pairs: dict[tuple[str, str, str, str, bool], VBundle] = {}
+    ported: set[tuple[str, str, str, str, bool]] = set()    # an end is a node's own port
     for c in (*view.cables, *extra):
         if drawn is not None and not drawn(c):
             continue
@@ -3439,19 +3449,28 @@ def wiring(view: View, collapsed: Callable[[str], bool],
         src = a or (stub_out(s) if shut_s else c.src_port)
         dst = z or (stub_in(d) if shut_d else c.dst_port)
         if c.kind in ("render", THROUGH) or c.type in RENDER_TYPES:
-            singles.append((c, src, dst))
+            rows.append((c, src, dst, None))
         elif shut_s or shut_d:
-            # N1b: node mode's rows have a bundle of their own, or a mixed one on a
+            # node mode's rows have a bundle of their own, or a mixed one on a
             # collapsed node reads white (`ui_graph._bundle_colour`)
             own = c.kind == NODE_MODE
-            k = (s, d, a, z, own)
+            p, q = ("" if shut_s else src), ("" if shut_d else dst)
+            k = (s, d, p, q, own)
             b = pairs.get(k)
             if b is None:
-                bid = f"bundle:{a or s}>{z or d}" + ("|node" if own else "")
-                b = pairs[k] = VBundle(bid, s, d, out_pin=a, in_pin=z)
+                bid = f"bundle:{p or s}>{q or d}" + ("|node" if own else "")
+                b = pairs[k] = VBundle(bid, s, d, out_pin=p, in_pin=q)
+            if (p or q) and not (a or z):
+                ported.add(k)
             b.cables.append(c)
+            rows.append((c, src, dst, k))
         else:
-            singles.append((c, a or c.src_port, z or c.dst_port))
+            rows.append((c, src, dst, None))
+    # the only cable between a node's own port and a collapsed node is itself
+    alone = {k for k in ported if pairs[k].count == 1}
+    singles = [(c, src, dst) for c, src, dst, k in rows if k is None or k in alone]
+    for k in alone:
+        del pairs[k]
     for b in pairs.values():
         b.type = TRIGGER if all(c.type == TRIGGER for c in b.cables) else VALUE
     bundles = list(pairs.values())
