@@ -61,13 +61,9 @@ def fxdir(tmp_path):
 @pytest.mark.slow
 def test_an_effect_that_is_off_is_the_frame_with_no_effect(ctx, tmp_path):
     base = render(ctx, FxState())
-    bypassed = FxState()
-    bypassed.values["warp"]["on"] = True
-    bypassed.on = False
-    assert np.array_equal(render(ctx, bypassed), base)
     dry = FxState()
     dry.values["warp"]["on"] = True
-    dry.mix = 0.0
+    dry.values["warp"]["mix"] = 0.0
     assert np.array_equal(render(ctx, dry), base)
 
     absent = frame(ctx, state(tmp_path, palette=False))
@@ -447,20 +443,18 @@ def test_every_pixel_is_its_place_on_the_cylinder(ctx, h, s, v):
     assert np.abs(flat_[0] - colour_want(h, s, v)).max() <= 2, (flat_[0], colour_want(h, s, v))
 
 
-def test_live_follows_the_bypass_and_the_mixes():
-    """`FxState.live`: an effect draws where it is wired while it
-    is on above mix 0 and the effects are on above FX mix 0: no order, no
-    target."""
+def test_live_follows_each_effects_own_switch_and_mix():
+    """`FxState.live`: an effect draws where it is wired while it is on above mix 0, at its own
+    settings alone: no order, no target, no switch or mix over every effect."""
     st = FxState()
     for n in ("warp", "acid", "hueturn"):
         st.values[n]["on"] = True
     assert {n for n in st.names() if st.live(n)} == {"warp", "acid", "hueturn"}
     st.values["warp"]["mix"] = 0.0
     assert not st.live("warp") and st.live("acid")              # a dry effect reads through
-    st.on = False
-    assert not any(st.live(n) for n in st.names())
-    st.on, st.mix = True, 0.0
-    assert not any(st.live(n) for n in st.names())
+    st.values["acid"]["on"] = False
+    assert not st.live("acid") and st.live("hueturn")
+    assert not hasattr(st, "on") and not hasattr(st, "mix")
     assert not st.live("no_such_effect")
 
 

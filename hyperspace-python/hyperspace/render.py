@@ -135,6 +135,7 @@ from .geometry import (
 from .ghost import Ghost, GhostState
 from .glsl import QUAD_VS, common, common_mtime, gl_error
 from .graph import (
+    CANVAS,
     EMPTY,
     FACE_PIC,
     FIELD,
@@ -2219,7 +2220,9 @@ class Renderer:
         frame = Frame(self, ctx, s, w, h, dpr, t, views, size,
                       samples if samples is not None else _samples_of(ctx, target),
                       target, vp, bg_alpha=getattr(self, "bg_alpha", 1.0), fx_on=fx_on,
-                      stats=stats, selects=selects, resizes=resizes, delays=delays)
+                      stats=stats, selects=selects, resizes=resizes, delays=delays,
+                      canvas_wanted=bool(getattr(self, "canvas_wanted", False)))
+        self.canvas_tex = None
         timer = self._pass_timer()
         # What each node runs this frame, only while GRAPH's **gpu
         # cost** chip asks (`gpu_watch`, set by the page each frame it is lit
@@ -2232,6 +2235,7 @@ class Renderer:
         try:
             graph.evaluate(frame)
             self._thumb_frame = frame       # the panel's thumbnails read it
+            self.canvas_tex = frame.canvas
         finally:
             timer.end_frame(graph.timed_in(frame))
             stats["gpu_ms"] = timer.medians()
@@ -2327,6 +2331,15 @@ class Renderer:
             self.drop_scene_passes({n.name for n in graph.nodes.values()
                                     if isinstance(n, Scene)})
         return graph
+
+    # ---- the picture behind the GRAPH page's nodes ----
+
+    def canvas_wired(self) -> bool:
+        """Whether the wiring holds a wire into `canvas.image`: the GRAPH
+        page's backdrop is then that picture (`canvas_tex`, made on a frame
+        `canvas_wanted` is set), not output 1's."""
+        wiring = getattr(self, "wiring", None) or EMPTY
+        return any(w.node == CANVAS for w in getattr(wiring, "wires", ()))
 
     # ---- what the control panel draws of the media ----
 

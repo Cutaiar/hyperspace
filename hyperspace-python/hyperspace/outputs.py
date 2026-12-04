@@ -406,9 +406,54 @@ def preview_size(full: tuple[int, int], cap: tuple[int, int] | None = None) -> t
     return max(round(w * k), 1), max(round(h * k), 1)
 
 
+CANVAS_ALPHA = 0.75      # how strongly the canvas's picture shows by default
+CANVAS_ON, CANVAS_ALPHA_ID = "output.canvas.on", "output.canvas.alpha"
+CANVAS_TIP = ("The picture behind the GRAPH page's nodes, fixed to the page: output 1's, "
+              "or what is wired into the Canvas node. Never saved.")
+CANVAS_ALPHA_TIP = "How strongly the picture behind the GRAPH page's nodes shows. Never saved."
+CANVAS_FIT_ID = "output.canvas.fit"
+# how the picture meets a canvas of another shape, by index (`CanvasState.fit`)
+CANVAS_FITS = ("fill", "fit", "stretch")
+CANVAS_FIT_TIP = ("How the picture behind the GRAPH page's nodes meets a canvas of another "
+                  "shape. fill: it covers the canvas, its overhang cut. fit: the whole "
+                  "picture, with bars beside it. stretch: the whole picture, its shape "
+                  "bent to the canvas's. Never saved.")
+
+
+@dataclass
+class CanvasState:
+    """The canvas node's values (`output.canvas.on`, `.alpha`, `.fit`): whether
+    the GRAPH page draws a picture behind its nodes, how strongly, and how it
+    meets a canvas of another shape (an index into `CANVAS_FITS`)."""
+
+    on: bool = True
+    alpha: float = CANVAS_ALPHA
+    fit: int = 0
+
+
+def register_canvas(reg, state: CanvasState) -> list[str]:
+    """`output.canvas.on`, `output.canvas.alpha` and `output.canvas.fit` over `state`: the meta
+    controller's, group `output`, never persisted and not modulatable — how
+    the editor is looked at, part of no look — so a desk can learn them and no
+    file holds them."""
+    settings = {"group": "output", "persist": False}
+    reg.toggle(CANVAS_ON, "Canvas on", lambda: state.on,
+               lambda v: setattr(state, "on", bool(v)), tip=CANVAS_TIP,
+               modulatable=False, **settings)
+    reg.continuous(CANVAS_ALPHA_ID, "Canvas alpha", lambda: state.alpha,
+                   lambda v: setattr(state, "alpha", min(1.0, max(0.0, float(v)))),
+                   lo=0.0, hi=1.0, fmt=lambda v: f"canvas {v:.2f}", tip=CANVAS_ALPHA_TIP,
+                   modulatable=False, **settings)
+    reg.enum(CANVAS_FIT_ID, "Canvas fit", lambda: state.fit,
+             lambda i: setattr(state, "fit", min(len(CANVAS_FITS) - 1, max(0, int(i)))),
+             list(CANVAS_FITS), tip=CANVAS_FIT_TIP, modulatable=False, **settings)
+    return [CANVAS_ON, CANVAS_ALPHA_ID, CANVAS_FIT_ID]
+
+
 class Preview:
-    """Output 1's picture for the control window (the GRAPH
-    page's backdrop): a publisher in shape — `_draw_render` adds it to
+    """The picture behind the GRAPH page's nodes, for the control window:
+    output 1's, or the canvas node's own when one is wired into it
+    (`Renderer.canvas_tex`). A publisher in shape — `_draw_render` adds it to
     output 1's view, with this tap when the window has none of its own, on
     a frame after the page `want`ed it — that keeps the texture it is
     handed. Wanted only while the page draws it, so a closed page costs no
@@ -425,6 +470,9 @@ class Preview:
         self.tap = Offscreen(ctx) if ctx is not None else None
         self.tex: Any = None
         self.wanted = False
+        # its picture is what the deck wires into `canvas.image`, not output
+        # 1's: the page then reads output 1 from its other `Preview`
+        self.own = False
 
     def want(self) -> None:
         """The page draws the picture this frame: copy it next frame."""

@@ -22,6 +22,7 @@ def test_undoing_a_slider_does_not_rerun_a_load(rig):
     that is up, a caught fader and an LFO's running phase are as they
     were: the faders keep their catch."""
     table, reg = rig.table, rig.reg
+    rig.lfos.add(1)
     fader = next(b for b in table.active()
                  if b.kind == "cc" and b.op == "abs" and b.feedback != "ring" and b.pickup)
     rig.inp.queue.append(cc(fader.number, round(reg[fader.target].norm * 127),

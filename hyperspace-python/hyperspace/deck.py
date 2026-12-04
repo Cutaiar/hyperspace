@@ -292,15 +292,16 @@ class Deck:
         made = made if made is not None else DeckHooksMade()
         if hands is not None:
             made.hands = hands(reg)            # before attach: "default" includes them
-        # the tap-tempo clock and the LFO bank (tempo.py, lfo.py; four by
-        # default, up to 16): their knobs are params too, so a
-        # loadable patch carries a tempo and an LFO arrangement
+        # the tap-tempo clock (tempo.py, the meta controller's) and the LFO
+        # bank (lfo.py: a new patch's, none, up to 16, each LFO's knobs params
+        # a loadable patch carries); the bank starts as a new patch does, so
+        # the first LFO added is LFO 1
         # one clock for every deck: shared sources that have
         # one bring it, and the router refuses any other (`Router.use_bank`)
         if clock is None and sources is not None:
             clock = sources.clock
         clock = clock if clock is not None else tempo.Clock()
-        lfos = lfos if lfos is not None else lfo.LFOs()
+        lfos = lfos if lfos is not None else lfo.LFOs(n=0)
         if not beside:                         # the meta controller's, declared by the first deck
             tempo.register(reg, clock)
         lfo.register(reg, lfos, clock)
@@ -325,6 +326,10 @@ class Deck:
         bindings = table(reg)
         if attach:
             library.attach(reg)
+            # a voice added later is fresh at its kind's defaults, not at the
+            # values it was edited to before its group was first asked about
+            library.fresh_from("lfo", lfos.fresh_values)
+            library.fresh_from("env", envs.fresh_values)
         if panel is not None:
             # the panel's own ui.* params, and its handles on what exists now
             made.panel = panel(reg, s, clock=clock, lfos=lfos, envs=envs, seq=seq,
@@ -1270,13 +1275,15 @@ class Fade:
         """The deck off air for the panel's backdrop (`panel_view`, an
         `outputs.Preview`), after `draw`: a fade's own picture on a frame the deck
         already drew, since its delays turn once a frame (`render.py`), else one
-        draw at `draw_size(full, cap, False)` into the preview's tap. A raise is
-        said on `error`, and a frame that fails leaves the last picture lit. True when
+        draw at `draw_size(full, cap, False)` into the preview's tap — and the
+        picture the deck wires into `canvas.image`, when it wires one, in
+        place of the tap's. A raise is said on `error`, and a frame that fails leaves the last picture lit. True when
         it published."""
         self.previewed = True
         if self.drew and self.targets:
             if not self.first_ok:
                 return False
+            panel_view.own = False
             panel_view.publish(self.targets[0].tex, 0.0)
             self.shown = panel_view         # (a texture of ours: `_forget_shown`)
             return True
@@ -1286,19 +1293,26 @@ class Fade:
             return False
         r = self.off_air.renderer
         self.resting = 0                   # its frame-sized targets rest as a fade's do
+        # a picture the deck wires into `canvas.image` is its backdrop
+        wired = getattr(r, "canvas_wired", None)
+        own = wired is not None and wired()
         try:
             hand_over(self.on_air.renderer, r)
             size = draw_size(full, r.max_frame, False)
             view = View(replace(switches, dim=1.0), size, target=tap.fit(size),
                         viewport=(0, 0, *size))
+            r.canvas_wanted = own
             r.draw_outputs(self.off_air.view, w, h, dpr, [view])
         except Exception as e:  # noqa: BLE001 — the deck off air must not cost the on-air deck
             self.error = f"{type(e).__name__}: {e}"[:160]
             return False
+        finally:
+            r.canvas_wanted = False
         if view.error:
             self.error = view.error
             return False
-        panel_view.publish(tap.tex, 0.0)
+        panel_view.own = own
+        panel_view.publish(r.canvas_tex if own else tap.tex, 0.0)
         return True
 
     def draw(self, views: list[View], w: int, h: int, dpr: float,

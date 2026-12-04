@@ -126,7 +126,7 @@ def drop(d, grip, to):
     d.run(d.move(to(), frames=6), d.wait(1), d.press(False), d.wait(1))
 
 
-# ---- the LFO page's panel ----
+# ---- a panel with the clock ----
 
 
 @contextmanager
@@ -160,7 +160,7 @@ def lfo_rig(tmp_path):
 
 
 def lfo_frame(panel):
-    panel.reg["ui.page"].set(PAGE_KEYS.index("lfo"))
+    panel.reg["ui.page"].set(PAGE_KEYS.index("graph"))
     imgui.new_frame()
     panel.draw(1 / 60, 60.0)
     imgui.end_frame()
