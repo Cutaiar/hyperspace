@@ -326,6 +326,10 @@ class Deck:
         bindings = table(reg)
         if attach:
             library.attach(reg)
+            # a voice added later is fresh at its kind's defaults, not at the
+            # values it was edited to before its group was first asked about
+            library.fresh_from("lfo", lfos.fresh_values)
+            library.fresh_from("env", envs.fresh_values)
         if panel is not None:
             # the panel's own ui.* params, and its handles on what exists now
             made.panel = panel(reg, s, clock=clock, lfos=lfos, envs=envs, seq=seq,

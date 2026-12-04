@@ -8,7 +8,7 @@ from support.loadable import boot, put
 from support.undo import boot as boot_deck
 
 from hyperspace import graph as G
-from hyperspace import graphview, loadable, routing
+from hyperspace import graphview, lfo, loadable, routing
 from tools.migration import graphmigrate
 
 from ._2 import make
@@ -113,6 +113,24 @@ def test_a_new_patch_has_no_lfos_and_saves_it(deck):
     deck.lfos.set([1, 2])
     lp.load_doc(doc)
     assert deck.lfos.ids() == []
+
+
+def test_an_lfo_edited_before_a_load_comes_back_fresh_where_the_file_says_nothing(tmp_path):
+    """A deck that starts with no LFO, as the app's does: LFO 1 added and edited, then a
+    file that keeps that LFO but sets none of its knobs lands it at a fresh LFO's values,
+    not at the edits."""
+    deck = boot_deck(tmp_path, lfos=lfo.LFOs(n=0, seed=1))
+    deck.lfos.add(1)
+    reg = deck.reg
+    fresh = {k: reg[k].value for k in ("lfo.1.shape", "lfo.1.depth")}
+    reg["lfo.1.shape"].set(fresh["lfo.1.shape"] + 1)
+    reg["lfo.1.depth"].set(fresh["lfo.1.depth"] * 0.5)
+    reg.apply()
+    put(deck.home, "OLD", values={"lfo.2.depth": 0.25})
+    deck.lib.poll()
+    deck.loaded_patch.load("OLD")
+    assert deck.lfos.ids() == [1, 2, 3, 4]
+    assert {k: reg[k].value for k in fresh} == pytest.approx(fresh)
 
 
 def test_an_old_file_without_lfos_keeps_its_four_lfos(deck):

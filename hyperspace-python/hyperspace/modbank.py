@@ -236,6 +236,21 @@ class Bank:
         """Voice `n`'s param prefix: ``lfo.3.``."""
         return f"{self.SCHEME}.{n}."
 
+    def fresh_values(self, ids) -> dict[str, Any]:
+        """{id: value} for those of `ids` that are a voice's knobs: the values a
+        fresh voice is declared with (`make`), whatever the live voice holds
+        now. Declared onto a registry of their own, never `reg`."""
+        if self.reg is None or self.declare is None:
+            return {}
+        want = set(ids)
+        out: dict[str, Any] = {}
+        for n in sorted({int(k.split(".")[1]) for k in want
+                         if k.startswith(f"{self.SCHEME}.") and k.split(".")[1].isdecimal()}):
+            scratch = type(self.reg)()
+            self.declare(scratch, n, self.make())
+            out.update((k, v) for k, v in scratch.snapshot().items() if k in want)
+        return out
+
     def bind(self, reg, declare: Callable[[Any, int, Any], None]) -> None:
         """The registry voices declare onto, and the kind's `declare(reg, n,
         voice)`: from now on an add declares, a remove drops. Every voice
@@ -270,6 +285,7 @@ class Bank:
         """The frame's start for the bank, before any voice steps:
         `outputs` becomes this frame's list (last frame's values until each
         voice steps). A kind with a held gesture lands it here, then calls this."""
+        self.begun_at = t
         if len(self.outputs) != self.width:
             self._resize()
         self.outputs = list(self.outputs)
