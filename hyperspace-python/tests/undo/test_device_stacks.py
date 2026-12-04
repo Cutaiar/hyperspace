@@ -104,3 +104,20 @@ def test_a_device_stack_comes_and_goes_with_its_analyzer(rig):
     eng.step(1 / 60)                              # running analysis moves no knob: no step
     clock.settle(meta, devs)
     assert devs.stacks["kick"].stack == []
+
+
+def test_a_panel_edit_on_a_device_opens_its_stack_for_the_first_cmd_z(rig):
+    _eng, reg, meta, devs, kick, clock = rig
+    undo.install_meta(meta)
+    try:
+        undo._focus(meta)                          # focus elsewhere when the edit begins
+        undo.where(lambda: undo.DEVICE + "kick")
+        undo.by_hand(True)
+        reg["band.kick.gain"].set(1.8)
+        clock.settle(meta, devs)
+        undo.by_hand(False)
+        undo.undo()                                # the shortcut's own path
+        assert kick.chain.gain != pytest.approx(1.8), "taken back on the first press"
+    finally:
+        undo.where(None)
+        undo.install_meta(None)

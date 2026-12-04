@@ -1230,10 +1230,11 @@ def _focus(u: Undo | None) -> None:
 
 def _begun_on(u: Undo) -> bool:
     """A step begins on `u`: does it open the latch when it lands? The person's own
-    change in the panel takes the focus there (only a stack ⌘Z can reach: a bank pad on
+    change in the panel takes the focus there (only a stack ⌘Z can reach, a device's own
+    among them: a bank pad on
     the on-screen desk loads off air), by the step's own stack and not by the mouse. A
     controller's opens the stack in focus and moves nothing."""
-    if _hand and (u is _installed or u is _meta):
+    if _hand and (u is _installed or u is _meta or any(u is d for d in _devices.values())):
         _focus(u)
     return u is _focused
 
