@@ -1374,6 +1374,9 @@ FRAME_KEY = "frame"           # the section's third key …
 WIRED_FRAME = "wired"         # … and its one value
 ALL_OUTPUTS = "output.all"    # the bus: what a window shows by the meta controller's cable from it
 GROUND = "ground"             # a source with no node: wired into an output's port, nothing
+# the picture behind the GRAPH page's nodes: the meta controller's own sink,
+# one port. Nothing wired in, it is output 1's picture (`outputs.Preview`)
+CANVAS = "canvas"
 # the frame's entry kinds (`layer` and `guide` take `instance`): a frame
 # node exists when a wire names it or an entry declares it (GRAPH keeps
 # an unwired one so, faint)
@@ -1388,8 +1391,9 @@ def is_many_port(dst: Any) -> bool:
     geometry (`scene.geometry`, `scene.2.geometry` …)?"""
     return isinstance(dst, str) and bool(_SCENE_GEOMETRY.fullmatch(dst))
 # what a picture is for in a wired frame (`reaches`): every port of an
-# `output.<n>` or `output.all`, and what the look-back records
-SINK_PORTS = ("output", "lookback.capture")
+# `output.<n>` or `output.all`, the canvas's picture, and what the look-back
+# records
+SINK_PORTS = ("output", CANVAS, "lookback.capture")
 # No edge is read that no wire says. A node's second
 # outputs are pins, named `<node>.<pin>` as a wire's `from` (as All
 # outputs' bus pins are): the scene's faces' coverage mask, which the
@@ -1505,6 +1509,10 @@ SLOT_NOT_DECLARED = ('no {name}: {effect} has {have} slot{s} (say "slots": {k} o
                      'effect entry)')
 SLOTS_RANGE = "effect {name}: slots {slots!r}, a whole number from 1 to {most}"
 MAX_SLOTS = 8
+OUTPUT_MAKES_NOTHING = ("{src} is an output: it makes nothing to wire on (output 1's "
+                        "picture goes on to the canvas alone, by its own cable)")
+CANVAS_MAKES_NOTHING = ("canvas is the picture behind the GRAPH page's nodes: it makes "
+                        "nothing to wire on")
 GROUND_ONLY_INTO_OUTPUTS = "ground goes only into an output's port: it shows nothing there"
 OLD_ID_IN_A_WIRED_FRAME = "{old} is the old name: in a wired frame it is {new}"
 # (a frame kind's entry outside a wired frame: the table has no such node)
@@ -1518,6 +1526,11 @@ FRAME_KIND_UNWIRED = ("{kind} node: only in a wired frame (the section says "
 # scene is an ordinary wire of the patch.
 
 BUS_PORTS = ("image", "hands", "guide", "depth")   # the ports a bus cable feeds, per window
+
+
+# the canvas's default: with nothing wired into `canvas.image`, output 1's
+# picture is what it shows. Drawn as a cable; no wire of any section
+CANVAS_FOLLOWS = Wire("output.1", f"{CANVAS}.image")
 
 
 def bus_wire(n: int, port: str) -> Wire:
@@ -1545,9 +1558,10 @@ def is_old_cloud_wire(w: Wire) -> bool:
 
 def is_fixture_wire(w: Wire) -> bool:
     """Whether `w` is one of the meta controller's own wires — a bus cable (a
-    cloud's wire is the patch's own) — the loadable patch's to cut and join,
-    never a wire of its section."""
-    return is_bus(w)
+    cloud's wire is the patch's own), the loadable patch's to cut and join, or
+    the canvas's default (`CANVAS_FOLLOWS`), which stays — never a wire of a
+    section."""
+    return is_bus(w) or w == CANVAS_FOLLOWS
 
 
 @dataclass(frozen=True)
@@ -1631,7 +1645,8 @@ OLD_IDS = {new: old for old, new in NEW_IDS.items()}
 # params keep their ids: a node's params' prefix by its kind — the
 # rest of the node's id after the kind's head (`hands.2` → `ghost.2`); an
 # effect's is `fx.<id>`, any other node's its own id (`param_prefix`)
-PARAM_PREFIX = {"hands": "ghost", "lookback": "dream", "channel": "media", "camera": "eye"}
+PARAM_PREFIX = {"hands": "ghost", "lookback": "dream", "channel": "media", "camera": "eye",
+                CANVAS: "output.canvas"}
 
 
 def _id_pattern(template: str) -> re.Pattern:
@@ -1756,7 +1771,7 @@ def _wired_kind(name: str) -> str | None:
     and `fx` are named so `wire_error` can say they are gone; an old id
     (`new_id(name) != name`) and the cover are no node."""
     if name in ("scene", "shape", "backdrop", "pattern", "lookback", "frame", "fx",
-                GROUND):
+                GROUND, CANVAS):
         return name
     if name in PINS or _SEGMENT_PIN.fullmatch(name) or _SCENE_PIN.fullmatch(name):
         # each scene's mask and depth pins; a segment's fg, bg and mask
@@ -2176,7 +2191,7 @@ def wire_error(w: Wire, ctx: _WireCtx | None = None) -> str | None:
 # it and the guide over all; `ground` makes nothing, as a picture
 WIRED_MAKES = {"scene": IMAGE, "shape": GEOMETRY, "hands": GEOMETRY, "layer": IMAGE,
                "guide": IMAGE, "lookback": IMAGE, "channel": IMAGE, "backdrop": IMAGE,
-               "slot": IMAGE, "output": None, GROUND: IMAGE, "effect": IMAGE,
+               "slot": IMAGE, "output": None, CANVAS: None, GROUND: IMAGE, "effect": IMAGE,
                "composite": IMAGE, "pattern": IMAGE, "switch": IMAGE, "delay": IMAGE,
                "resize": IMAGE, "echo": IMAGE,
                # the scene's pins (`PINS`)
@@ -2201,6 +2216,7 @@ WIRED_TAKES: dict[str, dict[str, str]] = {
     "backdrop": {"image": IMAGE, "scene": IMAGE},
     "slot": {"image": IMAGE, "aux": IMAGE},
     "output": {"image": IMAGE, "hands": IMAGE, "guide": IMAGE, DEPTH_PORT: IMAGE},
+    CANVAS: {"image": IMAGE},
     "composite": {**WIRE_TAKES["composite"], DEPTH_PORT: IMAGE},
     **{k: WIRE_TAKES[k] for k in ("effect", "pattern", "switch", "delay",
                                   "resize", "echo")},
@@ -2215,7 +2231,8 @@ WIRED_TAKES: dict[str, dict[str, str]] = {
     # the body mask takes a point cloud (the body fitted to it)
     "bodymask": {"cloud": GEOMETRY},
 }
-WIRED_TO_WORDS = ("output.1 …, output.all (image, hands, guide, depth), scene.geometry, "
+WIRED_TO_WORDS = ("output.1 …, output.all (image, hands, guide, depth), canvas.image, "
+                  "scene.geometry, "
                   "shape.faces, backdrop.image / scene, hands.layer.hands …, "
                   "hands.guide.hands …, "
                   "pattern.media, an effect's or its slot's image or aux, a composite's under "
@@ -2266,7 +2283,9 @@ def _wired_error(w: Wire, ctx: _WireCtx) -> str | None:
     if src_kind is None:
         return f"no node {w.src!r}: a wire leaves {WIRED_FROM_WORDS}"
     if src_kind == "output":
-        return f"{w.src} is an output: it makes nothing to wire on"
+        return OUTPUT_MAKES_NOTHING.format(src=w.src)
+    if src_kind == CANVAS:
+        return CANVAS_MAKES_NOTHING
     if src_kind == "segment":
         return SEGMENT_IS_ITS_PINS.format(name=w.src)
     node, port = w.node, w.port
@@ -3661,6 +3680,10 @@ class Frame:
     hands: bool = False                      # the hands' layer drew (a hand shows)
     readout: moderngl.Texture | None = None
     frames: dict[str, moderngl.Texture | None] = field(default_factory=dict)  # end → texture; None: direct
+    # the GRAPH page draws the canvas's picture this frame (`Canvas`), and the
+    # texture it was given (None: none wired, not asked, or its end failed)
+    canvas_wanted: bool = False
+    canvas: moderngl.Texture | None = None
     failed: set[str] = field(default_factory=set)            # (by the end's name)
     data: dict[str, Any] = field(default_factory=dict)    # a node's per-frame values, by name
     graph: Graph | None = None
@@ -7285,7 +7308,9 @@ class Shown(Node):
     straight into its one user's window when exactly one output takes it this
     frame (`Frame.users`, counted through the mutes) at the frame's size,
     unflipped, with no tap and no fold — else once into a frame texture under
-    its name, for every output that takes it. Each end that runs is one of
+    its name, for every output that takes it. The canvas's end (`Canvas`)
+    paints into its frame texture while the GRAPH page asks, with no output
+    on it too. Each end that runs is one of
     `stats["ends"]`, by name. An end is always itself: what is wired is what
     shows."""
 
@@ -7300,11 +7325,14 @@ class Shown(Node):
 
     def run(self, frame: Frame) -> None:
         users = frame.users(self)
-        if not users:
+        # the canvas reads this end's texture, so it is never painted direct
+        canvas = frame.canvas_wanted and getattr(frame.graph, "canvas_end", None) is self
+        if not users and not canvas:
             return
         r, views, stats = frame.r, frame.views, frame.stats
-        only = views[users[0]]
-        direct = (len(users) == 1 and only.target is not None
+        # (the one view it may paint straight into)
+        only = views[users[0]] if len(users) == 1 and not canvas else None
+        direct = (only is not None and only.target is not None
                   and getattr(only, "tap", None) is None
                   and tuple(only.rect[2:]) == frame.size
                   and not getattr(only.switches, "flip_x", False)
@@ -7312,7 +7340,7 @@ class Shown(Node):
                   and not (frame.graph is not None and frame.graph.folds(users[0])))
         stats.setdefault("ends", []).append(self.key)
         try:
-            if direct:
+            if direct and only is not None:
                 dst, tex = only.target, None
                 dst.viewport = only.rect
             else:
@@ -7338,6 +7366,27 @@ class Shown(Node):
             src.paint(frame, dst)
         if live:
             frame.stats["chain_runs"] += 1
+
+
+# ---------------------------------------------------------------- canvas
+
+class Canvas(Node):
+    """The picture behind the GRAPH page's nodes (`CANVAS`): the end the wire
+    into `canvas.image` shows (a `Shown`, shared with any output showing the
+    same picture), handed to the page as that end's frame texture
+    (`Frame.canvas`). It runs only while the page asks (`Frame.
+    canvas_wanted`); unasked, nothing pulls it (`Graph.pulled`), so what only
+    it reads makes no picture."""
+
+    KIND = "canvas"
+    INPUTS: ClassVar[dict[str, str]] = {"image": IMAGE}
+    OUTPUT = None
+    TIMED = False
+
+    def run(self, frame: Frame) -> None:
+        end = self.inputs["image"]
+        if frame.canvas_wanted and isinstance(end, Shown) and end.key not in frame.failed:
+            frame.canvas = frame.frames.get(end.key)
 
 
 # ---------------------------------------------------------------- output
@@ -7522,6 +7571,8 @@ class Graph:
         # the effects the wires reach, first to last — the renderer's `fx_on`
         # is any of them live
         self.run: tuple[str, ...] = ()
+        # the end the canvas shows (`Canvas`), None with nothing wired into it
+        self.canvas_end: Shown | None = None
         self._readers: dict[str, int] = {}
         self._pool: int | None = None
         self._framed: frozenset[str] | None = None     # `at_frame`, settled
@@ -7657,8 +7708,8 @@ class Graph:
     def pulled(self, frame: Frame) -> frozenset[str]:
         """The nodes some consumer pulls this frame: every node
         on a path from one nothing reads (an output, the capture, the
-        pattern, the backdrop) that runs through each switch's picked input
-        alone. A branch only an unpicked input reads is not made: its folds
+        pattern, the backdrop, the canvas while the GRAPH page asks for it)
+        that runs through each switch's picked input alone. A branch only an unpicked input reads is not made: its folds
         do not run (`evaluate`) and nothing pulls its picture, so its
         channels are not read or uploaded. Every node with no switch in the
         graph; with switches, settled once per set of picks — `select`
@@ -7667,11 +7718,13 @@ class Graph:
         cache = getattr(self, "_pulled", None)          # (a graph made before a reload lacks it)
         if cache is None:
             cache = self._pulled = {}
-        key = tuple(sw.index(frame) for sw in switches)
+        asked = bool(getattr(frame, "canvas_wanted", False))
+        key = (asked, *(sw.index(frame) for sw in switches))
         got = cache.get(key)
         if got is not None:
             return got
-        todo = [n for n in self.nodes.values() if self.readers(n) == 0]
+        todo = [n for n in self.nodes.values() if self.readers(n) == 0
+                and (asked or not isinstance(n, Canvas))]
         seen: set[str] = set()
         while todo:
             n = todo.pop()
@@ -7752,7 +7805,8 @@ def build_graph(views: list[View], wiring: Wiring | None = None,
     composite's and an output's depth the wire into its `depth`, an
     output's hands laid as their layer's `laid` says; effects, their slots,
     composites, switches, channels, the pattern, delays and ring pictures);
-    then one `Shown` per distinct picture an output takes; then the capture
+    then one `Shown` per distinct picture an output or the canvas
+    (`canvas.image`, `Canvas`) takes; then the capture
     (`lookback.capture`'s) after every end and every delay's write; then one
     `Output` per view, each port its own wire else All outputs' by the bus
     cable `bus_cuts` has standing (`window_ports`; None: the meta controller as it
@@ -8302,6 +8356,11 @@ class _Build:
             ports.append(got)
         layers = tuple(n for n in self.built if isinstance(n, HandsLayer))
         shown = [self._end(p["image"]) if p["image"] is not None else None for p in ports]
+        # the canvas's own picture, an end like a window's (shared with one
+        # showing the same): none wired, the page shows output 1's
+        behind = self._from(f"{CANVAS}.image")
+        canvas = Canvas(CANVAS, image=self._end(behind)) if behind is not None else None
+        g.canvas_end = canvas.inputs["image"] if canvas is not None else None
         for end in self.ends:
             # (the users an end counts are settled through the layers'
             # pictures, `Output.settle`: the layers run first)
@@ -8345,7 +8404,7 @@ class _Build:
         for end in shown:
             if end is not None and _through_chain(end.inputs["image"]):
                 roots += [*_effects_of(end.inputs["image"]), end]
-        roots += [*self.ends, *writes, *outputs, *self.built]
+        roots += [*self.ends, *writes, *outputs, canvas, *self.built]
         seen: set[int] = set()
 
         def add(node: Node | None) -> None:

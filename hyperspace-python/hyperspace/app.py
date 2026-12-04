@@ -132,6 +132,7 @@ from .outputs import (
     FRAME_SAMPLES,
     MAX_OUTPUTS,
     Also,
+    CanvasState,
     CanvasTap,
     Handoff,
     Offscreen,
@@ -142,6 +143,7 @@ from .outputs import (
     Switches,
     View,
     fit,
+    register_canvas,
 )
 from .overlay import RENDER_DEFAULT, GlfwBackend, Output, register_switches, render_index
 from .pacing import Pacer
@@ -1090,7 +1092,9 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
     present; its failing is said on its own row. `preview` (an `outputs.Preview`), when
     the GRAPH page asked for it, rides on output 1's view as one more
     publisher — through output 1's own tap, else its own — and is flushed
-    for the control window as a presenter's frame is.
+    for the control window as a presenter's frame is. With a picture wired
+    into `canvas.image` the preview is that picture instead, made by the
+    renderer (`Renderer.canvas_tex`), and output 1 gets no copy for it.
 
     `fade` (a `deck.Fade`). At `output.xfade` 0, exactly the
     above. Above 0, before output 1's draw, deck 2 draws every output
@@ -1137,10 +1141,19 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
     panel_off = fade is not None and panel_deck is not None and panel_deck is fade.off_air
     off_preview = wanted and panel_off
     shown_to_panel = wanted and not panel_off
-    watched = panel_off and monitor is not None and monitor.take()
+    # a picture wired into `canvas.image` is the page's backdrop: the deck's
+    # renderer makes it (`Renderer.canvas_tex`), and output 1 is not copied
+    # for it — the page's Output 1 node then reads `monitor`, as off air
+    wired = getattr(renderer, "canvas_wired", None)
+    wired_now = not panel_off and wired is not None and wired()
+    own = shown_to_panel and wired_now
+    renderer.canvas_wanted = own
+    if preview is not None and not panel_off:
+        preview.own = wired_now
+    watched = (panel_off or wired_now) and monitor is not None and monitor.take()
     pubs, tap = first.publishers, first.tap
-    if shown_to_panel or watched:
-        pv = preview if shown_to_panel else monitor
+    if (shown_to_panel and not own) or watched:
+        pv = monitor if watched else preview
         pubs, tap = [*pubs, pv], tap if tap is not None else pv.tap
     try:
         target = root.frame.fit((fbw, fbh))
@@ -1173,6 +1186,8 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
                 target.use()                      # the frame target again, with its viewport
                 ctx.viewport = (0, 0, fbw, fbh)
         renderer.draw_outputs(s, max(w, 1), max(h, 1), fbw / max(w, 1), views)
+        if own and preview is not None:
+            preview.publish(getattr(renderer, "canvas_tex", None), 0.0)
         _say_gl_error(ctx, watch)
         if presented or shown_to_panel or watched or off_preview:
             (flush or _gl_flush)()
@@ -2301,6 +2316,7 @@ def main(argv: list[str] | None = None) -> None:
     # panel, the devices — are the hooks below, each run at its place
     made = DeckHooksMade()          # what each hook below returned, filled by Deck.build
     mix = Mix()               # output.xfade and its seconds
+    canvas = CanvasState()          # output.canvas.*: the picture behind GRAPH's nodes
     rendering = [renderer]    # the renderers whose segment workers an exit closes
 
     def hands_setup(reg: Registry):
@@ -2313,6 +2329,7 @@ def main(argv: list[str] | None = None) -> None:
         # includes output.* and reset / the dirty dot see them
         output = _make_output(render_win, reg, cfg)
         register_xfade(reg, mix)               # the deck fade: meta controls
+        register_canvas(reg, canvas)
         slots[0].output = output
         for sl in slots[1:]:                   # no params: the config says
             if sl.opened:
@@ -2370,7 +2387,8 @@ def main(argv: list[str] | None = None) -> None:
             panel.displays = Running(display_list, lambda: placement.screens(glfw), slots,
                                      opened_of(slots, want.control if want is not None else None),
                                      surfaces=surface_list)
-        panel.preview = Preview(ctx)           # output 1 behind the GRAPH page
+        panel.preview = Preview(ctx)           # the picture behind the GRAPH page's nodes
+        panel.canvas = canvas
         panel.monitor = Preview(ctx)           # on the deck off air, what is on air's inset there
         panel.canvas_tap = CanvasTap(ui_gl)    # the GRAPH canvas as `panel:graph`
         return panel

@@ -150,10 +150,10 @@ def _graph_backdrop(rig, monkeypatch):
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))
         st = ui_graph._state(r.panel)
-        st["backdrop"] = True
+        st["canvas"].on = True
         d.run(d.wait(2), d.click("graph.canvas", frames=2), d.wait(2))      # its menu
-        fine, plain = fine_and_plain(d, "graph.backdrop", lambda: st["backdrop_alpha"],
-                                     lambda: st.__setitem__("backdrop_alpha", 0.3), 20)
+        fine, plain = fine_and_plain(d, "graph.backdrop", lambda: st["canvas"].alpha,
+                                     lambda: setattr(st["canvas"], "alpha", 0.3), 20)
         assert plain > 0.1 and fine == pytest.approx(plain * ui.FINE, rel=0.1)
 
 
