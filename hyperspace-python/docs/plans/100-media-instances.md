@@ -141,47 +141,30 @@ letters exist is the patch's: a graph entry per channel (§4).
 
 ## 4. The save format and the old files
 
-**A schema bump, `hyperspace.loadable/14`.** From /14, a channel's entry is
-what makes it exist.
+**No schema bump, no migration** (changed while building WP A). A channel
+exists while any of these is true:
 
-The bump is needed because a file with no channel entries must be readable
-two ways:
+- the graph section has its entry, `{"kind": "channel", "channel": "b"}`;
+- a wire comes out of it (as a wire declares `backdrop` or `lookback`);
+- the section keys it.
 
-- an old file, whose channels are implied;
-- a new patch whose channels were all deleted.
+A load also adds an entry for every channel whose bin holds anything. So a
+file from before reads as it did: it has the channels it wires or fills. Its
+other letters' `media.<c>.*` values are dropped without a note (every file
+saved all eight channels' values, so a note would be on every load). The
+next save writes an entry for each channel the patch has.
 
-Only the version tells them apart. The loader reads /14 only, as today
-(`loadable.VERSIONS`).
+The design above had a bump to `/14` because "no entries" was ambiguous
+between an old file and a patch with every channel deleted. Letting wires and
+filled bins declare removes the ambiguity: a patch with no entry, no wire
+from a channel and no filled bin has no channel, whichever build wrote it.
 
-**The migration**, as `graphmigrate`'s next rung. `tools/migrate_library.py
---apply` takes the whole-library backup before the first write, as every
-rung does. An old file gets an entry for each letter that any of these
-holds:
+A build from before refuses a file holding a channel entry in words ("no
+node kind"), as it does `backdrop.2`. Both Macs run one build (DECISIONS'
+precedent for the backdrops' and scenes' rows).
 
-- a wire names it, directly or as a switch input;
-- its bin holds anything;
-- it is keyed;
-- `pattern.media` or `backdrop.image` reads it.
-
-The other letters are not declared, and their `media.<c>.*` values are
-dropped. Nothing could see them: no wire, nothing in the bin.
-
-An old file using no channel gets none (§12 Q3).
-
-`hyperspace.patch` files (saved groups) get the same treatment, and can now
-carry a channel (§7). `patches.VERSION` goes to 5.
-
-**A build from before** refuses a /14 file whole, as it refuses any other
-version. Both Macs run one build (the precedent for the backdrops' and
-scenes' rows).
-
-**Tests:**
-
-- an old /13 file opened end to end through the migration: channels
-  declared, bins and values in place, the golden frame unchanged;
-- the unit rung;
-- a fixed point;
-- the four shipped loadables migrated in the same PR.
+`hyperspace.patch` files (saved groups) carry a channel and its bin in WP B,
+with their own bump.
 
 ## 5. A new patch, the picker, Delete
 
@@ -311,8 +294,8 @@ ruff and the prose audit, with ARCHITECTURE, DECISIONS and DEBT kept true.
 
 | WP | what | rough size |
 |---|---|---|
-| **A — channels the patch declares** | the `channel` entry; `Channels.hold`; `params.declare_channels`; `MediaTextures.drop`; `_settle`; the alphabet; schema /14 and its migration rung, with an end-to-end old-file test; the shipped loadables migrated; a new patch has `channel.a`; the MEDIA page draws only the declared channels (so A changes nothing a performer sees except a new patch's set) | 3–4 days |
-| **B — on the canvas like any node** | picker add, Delete removes (with what it fed said), undo; out of `FIXTURE_KINDS` (no lock; groupable); the switch spawn over the patch's channels; the starters bring their own channel; drop a file on the canvas or a node; patch files carry a channel and its bin (`hyperspace.patch/5`) | 3–4 days |
+| **A — channels the patch has** (built) | the `channel` entry; `Channels.hold`; `params.declare_channels`; `_settle`; the alphabet; a filled bin keeps a channel on load; a new patch has `channel.a`; the picker adds the next letter, Delete removes (with what it fed said), undo; a channel is never idle; the switch spawn over the patch's channels; the starters bring their own channel; the MEDIA page draws only the patch's channels | done |
+| **B — the patch's own** | out of `FIXTURE_KINDS` (no lock; groupable); patch files carry a channel and its bin (`hyperspace.patch/5`); drop a file on the canvas or a node; `MediaTextures.drop` | 2–3 days |
 | **C — the selection view is the editor** | picture, playhead, status, bin grid, source picker popup, transport and key rows in the side pane at `SIDE_MIN`; `media_watch` follows the selection; checked in the real app with drive-the-app | 3–4 days |
 | **D — the MEDIA page retired** | the section, the chip and the page go; the `PAGE_KEYS` slot retired; GRAPH's missing-media line; NDI send on the output node; `ui_media` cut to what C uses; DECISIONS rows superseded | 1–2 days |
 

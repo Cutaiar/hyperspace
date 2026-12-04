@@ -47,6 +47,7 @@ started.wait(2)
 av.open = lambda *a, **k: never.wait()
 media.state.opener = lambda sid, r: VideoSource(sid, clip)
 media.state.resolver.path = lambda sid: clip
+media.state.hold("a")
 media.state.assign("a", 0, "local:clip.mp4")
 media.poll(1 / 60, 0.0)
 time.sleep(0.1)

@@ -16,7 +16,6 @@ from support.media_mixer import track
 from support.meta_controller import DESK, _pointed
 from support.undo import DT, boot
 
-from hyperspace.params import is_media_id
 from hyperspace import app, graphview, lfo, loadable, tempo, undo
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import CEIL, Analyzer
@@ -29,7 +28,7 @@ from hyperspace.graph import EMPTY
 from hyperspace.library import LOADABLE, Library
 from hyperspace.media.channels import Channels, MediaSources
 from hyperspace.media.frame import MediaFrame
-from hyperspace.params import part_of
+from hyperspace.params import is_media_id, part_of
 from hyperspace.pointer import Pointer
 from hyperspace.routing import Binding, Bindings, Sources
 from hyperspace.routing_sources import DECK_SCHEMES
