@@ -1,0 +1,378 @@
+"""Old machine files to the current form: this Mac's ``config.toml`` and
+``hands.json``, and the surfaces both Macs share (``<library>/surfaces.json``
+and this Mac's copy of it).
+
+The app refuses an older form of each in words naming
+`tools/migrate_library.py`:
+
+- **config.toml** (`config.older_form`): the ``[overlay]`` section is
+  ``[output]`` (a real ``[output]`` wins key by key); the device tables
+  ``[gamepad]``, ``[midi]``, ``[hands]`` and ``[bridge]`` are ``[[devices]]``
+  entries, all four in their poll order (``pad``, the MIDI profile's name,
+  ``leap``, ``bridge``) — or, beside a list that already says, are dropped,
+  as the app ignored them; ``[library] git`` is dropped. The owner writes
+  this file by hand, so it is rewritten as text: every line that is not
+  moved keeps its place and its comments, and a device table's comments go
+  with it into its entry. The result is checked against the meaning of
+  the old file (`config_text`); one that would not read the same is not
+  written.
+- **hands.json** ``hyperspace.hands/1`` and ``/2`` (and a file with no
+  schema): ``/3`` with no box where it had none and the units from the
+  box (what the app read them as).
+- **surfaces.json** ``surfaces/1`` and ``/2``: ``/3``, each slice with its
+  name, on and feather written (``""``, on, 0 where the row had none).
+
+Nothing here is imported under `hyperspace/`.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import re
+import shutil
+import time
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from hyperspace import config, surfaces
+from hyperspace.hands import core as hands_core
+
+# the old device tables, in their poll order: (section, kind, role; None: the
+# MIDI profile's name), and whether the kind was off with nothing said
+OLD_TABLES = (("gamepad", "gamepad", "pad", False), ("midi", "midi", None, False),
+              ("hands", "hands", "leap", True), ("bridge", "bridge", "bridge", True))
+OLD_OUTPUT = "overlay"
+BACKUP_PREFIX = "machine-backup-"
+
+_HEADER = re.compile(r"^\s*(\[\[?)\s*([A-Za-z0-9_.\-\" ]+?)\s*(\]\]?)\s*(#.*)?$")
+_KEY = re.compile(r"^\s*([A-Za-z0-9_\-]+)\s*=")
+
+
+@dataclass
+class Lift:
+    """One file and what it becomes."""
+
+    path: Path
+    old: bytes
+    new: bytes
+    where: str                   # "home" or "library": the backup's folder
+    notes: list[str] = field(default_factory=list)
+
+
+# ---------------------------------------------------------------- config.toml
+
+@dataclass
+class _Block:
+    name: str | None             # the header's dotted name; None: the lines before any
+    array: bool
+    lines: list[str]
+
+    @property
+    def root(self) -> str | None:
+        return None if self.name is None else self.name.split(".")[0].strip().strip('"')
+
+
+def _blocks(text: str) -> list[_Block]:
+    out = [_Block(None, False, [])]
+    for line in text.splitlines(keepends=True):
+        m = _HEADER.match(line)
+        if m and (m.group(1) == "[[") == (m.group(3) == "]]"):
+            out.append(_Block(m.group(2).replace(" ", ""), m.group(1) == "[[", [line]))
+        else:
+            out[-1].lines.append(line)
+    return out
+
+
+def _trailing(header: str) -> str:
+    """A header line's own comment, with the space before it; "" for none."""
+    m = _HEADER.match(header)
+    return f"  {m.group(4)}" if m and m.group(4) else ""
+
+
+def _body(block: _Block, drop: set[str] = frozenset()) -> list[str]:
+    """A block's lines after its header, less the one-line keys in `drop`."""
+    return [ln for ln in block.lines[1:]
+            if not ((m := _KEY.match(ln)) and m.group(1) in drop)]
+
+
+def _ended(lines: list[str]) -> list[str]:
+    """`lines` ending in a newline (a file's last line may not)."""
+    if lines and not lines[-1].endswith("\n"):
+        return [*lines[:-1], lines[-1] + "\n"]
+    return lines
+
+
+def _midi_role(t: dict) -> str:
+    prof = t.get("profile", config.DEFAULTS["midi"]["profile"])
+    return prof if isinstance(prof, str) and prof and ":" not in prof else "midi"
+
+
+def _toml_str(s: str) -> str:
+    return json.dumps(s, ensure_ascii=False)
+
+
+def lifted_config(data: dict) -> tuple[dict, list[str]]:
+    """Parsed config `data` as the current form means it, and what was said
+    of what did not carry over. A ValueError when an old section is not a
+    table."""
+    out = copy.deepcopy(data)
+    notes: list[str] = []
+    for section in config.OLDER_SECTIONS:
+        if section in out and not isinstance(out[section], dict):
+            raise ValueError(f"[{section}] is not a table ({out[section]!r}): edit it by hand")
+    old = out.pop(OLD_OUTPUT, None)
+    if old is not None:
+        real = out.get("output", {})
+        if not isinstance(real, dict):
+            raise ValueError(f"[output] is not a table ({real!r}): edit it by hand")
+        out["output"] = {**old, **real}
+        shadowed = sorted(k for k in old if k in real)
+        notes.append("[overlay] is [output]" + (
+            f" ([output]'s {', '.join(shadowed)} stood, and stands)" if shadowed else ""))
+    lib = out.get("library")
+    if isinstance(lib, dict) and "git" in lib:
+        del lib["git"]
+        notes.append("[library] git dropped: the library is shared through [library] path")
+    tables = {s: out.pop(s) for s, *_ in OLD_TABLES if s in out}
+    if tables and "devices" in out:
+        notes.append(f"{', '.join(f'[{s}]' for s in tables)} dropped: [[devices]] says, "
+                     "as it did")
+        if tables.get("midi", {}).get("enabled") is False:
+            notes.append("[midi] enabled = false dropped: this Mac looks for MIDI ports "
+                         "unless every MIDI entry it lists is off")
+    elif tables:
+        entries = []
+        for section, kind, role, off in OLD_TABLES:
+            t = tables.get(section, {})
+            entry: dict[str, Any] = {"role": role or _midi_role(t), "kind": kind}
+            if off and "enabled" not in t:
+                entry["enabled"] = False
+            entry.update(t)
+            entries.append(entry)
+        out["devices"] = entries
+        notes.append(f"{', '.join(f'[{s}]' for s in tables)} → [[devices]] entries "
+                     f"({', '.join(e['role'] for e in entries)})")
+    return out, notes
+
+
+def _entry_lines(section: str, kind: str, role: str, off: bool,
+                 block: _Block | None, t: dict) -> list[str]:
+    head = "[[devices]]" + (_trailing(block.lines[0]) if block is not None else "") + "\n"
+    lines = [head, f"role = {_toml_str(role)}\n", f"kind = {_toml_str(kind)}\n"]
+    if off and "enabled" not in t:
+        lines.append("enabled = false\n")
+    body = _ended(_body(block)) if block is not None else []
+    if not body or body[-1].strip():
+        body = [*body, "\n"]
+    return [*lines, *body]
+
+
+def config_text(text: str) -> tuple[str, list[str]]:
+    """config.toml `text` in the current form, keeping its lines and comments,
+    and what was said of the move; `text` itself, and no note, when it is
+    current. A ValueError, in words, when it does not parse or could not be
+    rewritten to mean what it meant."""
+    data = tomllib.loads(text)
+    if not config.older_form(data):
+        return text, []
+    want, notes = lifted_config(data)
+    blocks = _blocks(text)
+    if any(b.root in config.OLDER_SECTIONS and b.name != b.root for b in blocks):
+        raise ValueError("an old section has a sub-table: edit it by hand")
+    if any(b.root in config.OLDER_SECTIONS and b.array for b in blocks):
+        raise ValueError("an old section is an array of tables: edit it by hand")
+    named = {b.name: b for b in blocks if b.name is not None and not b.array}
+    tables = {s: named.get(s) for s, *_ in OLD_TABLES if s in data}
+    listed = "devices" in data
+    out: list[str] = []
+    placed_devices = False
+    output_body: list[str] = []
+    overlay = named.get(OLD_OUTPUT)
+    real_output = named.get("output")
+    if overlay is not None and real_output is not None:
+        real = data.get("output", {})
+        output_body = [ln for ln in _body(overlay, set(real)) if ln.strip()]
+    # [overlay] renamed where it is, or before the first output.* block (a table
+    # before its sub-tables)
+    rename = min((i for i, b in enumerate(blocks) if b.root in ("output", OLD_OUTPUT)),
+                 default=None)
+    for i, b in enumerate(blocks):
+        if overlay is not None and real_output is None and i == rename:
+            head = "[output]" + _trailing(overlay.lines[0]) + "\n"
+            body = _ended(_body(overlay))
+            out += [head, *body] + ([] if body and not body[-1].strip() else ["\n"])
+        if b.name == OLD_OUTPUT:
+            continue
+        if overlay is not None and b is real_output:
+            lines = _ended(b.lines)
+            k = len(lines)
+            while k > 1 and not lines[k - 1].strip():
+                k -= 1
+            out += [*lines[:k], *_ended(output_body), *(lines[k:] or ["\n"])]
+            continue
+        if b.root in tables:
+            if not listed and not placed_devices:
+                placed_devices = True
+                for section, kind, role, off in OLD_TABLES:
+                    t = data.get(section, {})
+                    out += _entry_lines(section, kind, role or _midi_role(t), off,
+                                        tables.get(section), t)
+            continue
+        if b.root == "library" and not b.array and b.name == "library":
+            out += _ended([b.lines[0], *_body(b, {"git"})])
+            continue
+        out += _ended(b.lines) if i < len(blocks) - 1 else b.lines
+    new = "".join(out)
+    try:
+        got = tomllib.loads(new)
+    except ValueError as e:
+        raise ValueError(f"the rewrite would not parse ({e}): edit it by hand") from e
+    if got != want:
+        raise ValueError("the rewrite would not mean what the file meant: edit it by hand")
+    return new, notes
+
+
+def read_config(path: Path) -> dict:
+    """The config at `path` as the app reads it once this tool has lifted it
+    (`config.loads`): an older form read as its current one, nothing written."""
+    try:
+        text = path.read_text()
+    except OSError as e:
+        return config.loads("", path, error=f"config: {e}")
+    try:
+        text, _ = config_text(text)
+    except ValueError:
+        pass                    # (it doesn't parse, or the rewrite failed: the app's words)
+    return config.loads(text, path)
+
+
+# ---------------------------------------------------------------- hands.json
+
+def hands_doc(doc: dict) -> dict | None:
+    """A calibration file's document as ``hyperspace.hands/3``; None when it is
+    current. A ValueError for a schema that is not an older one."""
+    schema = doc.get("schema")
+    if schema == hands_core.CAL_SCHEMA:
+        return None
+    if schema not in hands_core.CAL_OLDER:
+        raise ValueError(f"schema {schema!r} is no hands.json this tool knows")
+    axes = doc.get("axes")
+    out: dict[str, Any] = {"schema": hands_core.CAL_SCHEMA,
+                           "axes": axes if isinstance(axes, dict) else {},
+                           "box": doc.get("box"),
+                           "units": hands_core.Units().to_json()}
+    if "room" in doc:
+        out["room"] = doc["room"]
+    return out
+
+
+# ---------------------------------------------------------------- surfaces.json
+
+def surfaces_doc(doc: dict) -> dict | None:
+    """A surfaces file's document as `surfaces.SCHEMA`; None when it is current.
+    A ValueError for a schema that is not an older one."""
+    schema = doc.get("schema")
+    if schema == surfaces.SCHEMA:
+        return None
+    if schema not in surfaces.OLDER:
+        raise ValueError(f"schema {schema!r} is no surfaces file this tool knows")
+    out = copy.deepcopy(doc)
+    out["schema"] = surfaces.SCHEMA
+    rows = out.get("displays")
+    for row in (rows.values() if isinstance(rows, dict) else ()):
+        for sl in (row.get("slices") or ()) if isinstance(row, dict) else ():
+            if isinstance(sl, dict):
+                sl.setdefault("name", "")
+                sl.setdefault("on", True)
+                sl.setdefault("feather", 0.0)
+    return out
+
+
+# ---------------------------------------------------------------- the files
+
+def _json_lift(path: Path, where: str, lift, indent, sort_keys: bool = False,
+               problems: list[str] | None = None) -> Lift | None:
+    try:
+        old = path.read_bytes()
+    except FileNotFoundError:
+        return None
+    try:
+        doc = json.loads(old)
+        got = lift(doc) if isinstance(doc, dict) else None
+    except ValueError as e:
+        if problems is not None:
+            problems.append(f"{path}: not migrated ({e})")
+        return None
+    if got is None:
+        return None
+    new = (json.dumps(got, indent=indent, sort_keys=sort_keys) + "\n").encode()
+    return Lift(path, old, new, where, [f"{doc.get('schema')} → {got['schema']}"])
+
+
+def plan(home: Path, library: Path | None) -> tuple[list[Lift], list[str]]:
+    """Every machine file this Mac and its library hold in an older form, with
+    what each becomes; and the files that could not be lifted, in words."""
+    lifts: list[Lift] = []
+    problems: list[str] = []
+    cfg_path = home / config.FILE
+    if cfg_path.is_file():
+        old = cfg_path.read_bytes()
+        try:
+            new, notes = config_text(old.decode("utf-8"))
+            if new.encode() != old:
+                lifts.append(Lift(cfg_path, old, new.encode(), "home", notes))
+        except (UnicodeDecodeError, ValueError) as e:
+            problems.append(f"{cfg_path}: not migrated ({e})")
+    cals = {home / hands_core.CAL_FILE}
+    if cfg_path.is_file():
+        cals |= {Path(e["calibration"]) for e in config.devices(read_config(cfg_path))
+                 if e.get("kind") == "hands" and isinstance(e.get("calibration"), str)
+                 and e["calibration"]}
+    for cal in sorted(cals):
+        got = _json_lift(cal, "home", hands_doc, 1, problems=problems)
+        if got is not None:
+            lifts.append(got)
+    from hyperspace import surfacelist
+    for path, where in ((home / surfacelist.COPY, "home"),
+                        *(((library / surfacelist.FILE, "library"),) if library else ())):
+        got = _json_lift(path, where, surfaces_doc, 2, sort_keys=True, problems=problems)
+        if got is not None:
+            lifts.append(got)
+    return lifts, problems
+
+
+def said(lifts: list[Lift]) -> list[str]:
+    return [f"{lift.path.name} ({lift.where}): " + "; ".join(lift.notes) for lift in lifts]
+
+
+def write(lifts: list[Lift], home: Path) -> tuple[Path | None, list[str]]:
+    """Each file first copied into ``<home>/machine-backup-<stamp>/<where>/``,
+    then written whole; (the backup folder, a line per file that failed). A file
+    whose copy fails is not written."""
+    if not lifts:
+        return None, []
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    dest = home / f"{BACKUP_PREFIX}{stamp}"
+    k = 2
+    while dest.exists():
+        dest = home / f"{BACKUP_PREFIX}{stamp}-{k}"
+        k += 1
+    problems: list[str] = []
+    for lift in lifts:
+        try:
+            (dest / lift.where).mkdir(parents=True, exist_ok=True)
+            shutil.copy2(lift.path, dest / lift.where / lift.path.name)
+        except OSError as e:
+            problems.append(f"{lift.path}: not written, no backup ({e})")
+            continue
+        tmp = lift.path.with_name(lift.path.name + ".migrate.tmp")
+        try:
+            tmp.write_bytes(lift.new)
+            tmp.replace(lift.path)
+        except OSError as e:
+            tmp.unlink(missing_ok=True)
+            problems.append(f"{lift.path}: not written ({e})")
+    return dest, problems

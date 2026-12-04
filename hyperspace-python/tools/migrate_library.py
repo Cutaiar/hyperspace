@@ -43,6 +43,11 @@ never see the other Mac: quit there first), then, in this order, because of what
 7. **The folder move, last of all:** ``presets/`` to ``loadable/``, a rename, so a failure
    before it leaves today's paths.
 
+**This Mac's machine files** come first, each lifted on its own (`migration.machine`):
+``config.toml`` (as text, its comments kept), ``hands.json``, and ``surfaces.json`` with
+this Mac's copy of it. ``--apply`` copies each into ``<home>/machine-backup-<stamp>/``
+before writing it; ``--to`` leaves them alone.
+
 A second run does nothing, and makes no backup. A run after an old build saved into the old
 folders takes those files as well. Each Mac's ``bindings.json`` moves at its own next launch,
 by the road it already has; ``last_show`` is read into ``last_install`` the same way.
@@ -122,12 +127,14 @@ def machine_home() -> Path:
 
 
 def configured_library(home: Path) -> Path:
-    """The config's ``[library] path`` (home/config.toml), else `home`. A config.toml that
-    won't parse raises LookupError: the run never falls back to the home then."""
+    """The config's ``[library] path`` (home/config.toml, an older form read as it is
+    lifted), else `home`. A config.toml that won't parse raises LookupError: the run
+    never falls back to the home then."""
     from hyperspace import config
+    from tools.migration import machine
     cfg_path = home / config.FILE
     if cfg_path.is_file():
-        cfg = config.load(cfg_path)
+        cfg = machine.read_config(cfg_path)
         if cfg.get("error"):
             raise LookupError(f"{cfg_path} does not read ({cfg['error']}): fix it, or give "
                               "--library FOLDER")
@@ -148,6 +155,7 @@ def cloud_roles_of(library: Path, home: Path) -> tuple[str, ...]:
     (`graphmigrate.thirteen`). None found is none."""
     from hyperspace import config, devicelist
     from hyperspace.graph import CLOUD_DEVICES
+    from tools.migration import machine
     entries: list[dict] | None = None
     listed = library / "devices.json"
     if listed.is_file():
@@ -157,7 +165,7 @@ def cloud_roles_of(library: Path, home: Path) -> tuple[str, ...]:
         except (OSError, ValueError):
             entries = None
     if entries is None:
-        entries = (config.devices(config.load(home / config.FILE))
+        entries = (config.devices(machine.read_config(home / config.FILE))
                    if (home / config.FILE).is_file() else [])
     return tuple(str(e["role"]) for e in entries
                  if e.get("kind") in CLOUD_DEVICES and e.get("role"))
@@ -878,6 +886,17 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
     if a.apply:
         print("the other Mac can't be seen from here: it must be closed too, and stay closed "
               "until this finishes")
+    # this Mac's config.toml and hands.json, and the surfaces, each lifted on its own
+    from tools.migration import machine
+    lifts, machine_troubles = machine.plan(home, library) if a.to is None else ([], [])
+    for words in machine.said(lifts):
+        print(("migrate: " if a.apply else "would migrate: ") + words)
+    if a.apply and lifts:
+        kept, problems = machine.write(lifts, home)
+        print(f"machine files backed up in {kept}")
+        machine_troubles += problems
+    for words in machine_troubles:
+        print(words)
     try:
         _show, show, said = environment_show(library, home, a.show)
     except LookupError as e:
@@ -927,7 +946,7 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
         if not (stale or retapers or installs or moves or trash or tidy or empties or old_folder
                 or stayed):
             print("nothing to do: this library is already moved")
-            return 0
+            return 1 if machine_troubles else 0
         try:
             where = backup(library, home)
         except OSError as e:
@@ -1025,7 +1044,7 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
                 "" if r.fixed else f"its {NEW} is not a fixed point",
                 "" if r.picture == "same" else f"round-trip picture {r.picture}") if w)
             print(f"  {r.file.removesuffix('.json')}: {why}")
-    return 1 if skipped or troubles else 0
+    return 1 if skipped or troubles or machine_troubles else 0
 
 
 if __name__ == "__main__":

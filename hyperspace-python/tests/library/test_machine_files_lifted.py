@@ -1,0 +1,225 @@
+"""This Mac's config.toml and hands.json, and the shared surfaces, lifted by the tool
+to the one form the app reads."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from hyperspace import config, surfacelist
+from hyperspace.hands import HandSettings, HandsIO
+from hyperspace.hands import core as hc
+from hyperspace.surfaces import WHOLE, Slice
+from tools.migration import machine
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _tool():
+    if "migrate_library" in sys.modules:
+        return sys.modules["migrate_library"]
+    spec = importlib.util.spec_from_file_location("migrate_library",
+                                                  ROOT / "tools" / "migrate_library.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["migrate_library"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _tree(root: Path) -> dict[str, tuple[bytes, int]]:
+    return {str(p.relative_to(root)): (p.read_bytes(), p.stat().st_mtime_ns)
+            for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+def same_picture(path, *, library=None):
+    """A stand-in for the golden rig: every file draws one picture."""
+    return ["x"] * 8, []
+
+
+def _closed():
+    return False, "Hyperspace is not open on this Mac"
+
+OLD_CONFIG = """\
+# the show Mac
+[overlay]   # the window
+on_start = true
+bg = 0.3    # a little ground
+
+[midi]  # the desk
+port = "Launchpad"  # mine
+enabled = false
+
+[hands]
+enabled = true
+tape = "t.json"
+
+[dream]
+enabled = false
+
+[library]
+path = "lib"
+git = true
+"""
+
+
+def test_an_old_config_becomes_the_current_form_keeping_its_comments():
+    new, notes = machine.config_text(OLD_CONFIG)
+    assert new == """\
+# the show Mac
+[output]  # the window
+on_start = true
+bg = 0.3    # a little ground
+
+[[devices]]
+role = "pad"
+kind = "gamepad"
+
+[[devices]]  # the desk
+role = "apc40"
+kind = "midi"
+port = "Launchpad"  # mine
+enabled = false
+
+[[devices]]
+role = "leap"
+kind = "hands"
+enabled = true
+tape = "t.json"
+
+[[devices]]
+role = "bridge"
+kind = "bridge"
+enabled = false
+
+[dream]
+enabled = false
+
+[library]
+path = "lib"
+"""
+    assert notes == ["[overlay] is [output]",
+                     "[library] git dropped: the library is shared through [library] path",
+                     "[midi], [hands] → [[devices]] entries (pad, apc40, leap, bridge)"]
+    assert machine.config_text(new) == (new, [])          # a fixed point
+
+
+def test_the_lifted_config_reads_as_the_old_one_did(tmp_path):
+    p = tmp_path / "config.toml"
+    p.write_text(OLD_CONFIG)
+    assert "older form" in config.load(p)["error"]
+    p.write_text(machine.config_text(OLD_CONFIG)[0])
+    cfg = config.load(p)
+    assert "error" not in cfg and "notes" not in cfg
+    assert (cfg["output"]["on_start"], cfg["output"]["bg"]) == (True, 0.3)
+    got = {e["role"]: e for e in config.devices(cfg)}
+    assert list(got) == ["pad", "apc40", "leap", "hands-daw", "bridge"]
+    assert got["apc40"]["port"] == "Launchpad" and not got["apc40"]["enabled"]
+    assert got["leap"]["enabled"] and got["leap"]["tape"] == str(tmp_path / "t.json")
+    assert not got["bridge"]["enabled"] and got["pad"]["enabled"]
+    assert cfg["no_midi_look"]                    # the old [midi] enabled = false: no look
+    assert cfg["dream"]["enabled"] is False
+    assert cfg["library"]["path"] == str((tmp_path / "lib").resolve())
+
+
+@pytest.mark.parametrize("text, want, said", [
+    ("[output]\nmonitor = 1\nbg = 0.9\n\n[overlay]\n# hm\non_start = true\nbg = 0.3\n",
+     "[output]\nmonitor = 1\nbg = 0.9\n# hm\non_start = true\n\n",
+     ["[overlay] is [output] ([output]'s bg stood, and stands)"]),
+    ("[[output.screens]]\nmonitor = 1\n[overlay]\nbg = 0.3\n",
+     "[output]\nbg = 0.3\n\n[[output.screens]]\nmonitor = 1\n",
+     ["[overlay] is [output]"]),
+    ('[midi]\nenabled = false\n[[devices]]\nrole = "a"\nkind = "midi"\n',
+     '[[devices]]\nrole = "a"\nkind = "midi"\n',
+     ["[midi] dropped: [[devices]] says, as it did",
+      "[midi] enabled = false dropped: this Mac looks for MIDI ports unless every MIDI entry "
+      "it lists is off"]),
+    ('[gamepad]\nusb = false\n', None, None),
+])
+def test_each_old_section_is_lifted_where_it_stands(text, want, said):
+    new, notes = machine.config_text(text)
+    if want is not None:
+        assert (new, notes) == (want, said)
+    assert not config.older_form(tomllib.loads(new))
+
+
+def test_a_config_the_rewrite_cannot_keep_is_not_written(tmp_path):
+    for text in ("overlay.bg = 0.3\n", "midi = true\n", "[midi.extra]\nx = 1\n"):
+        with pytest.raises(ValueError, match="by hand"):
+            machine.config_text(text)
+    assert machine.config_text("[output]\nmonitor = 1\n") == ("[output]\nmonitor = 1\n", [])
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "config.toml").write_text("overlay.bg = 0.3\n")
+    lifts, problems = machine.plan(home, None)
+    assert lifts == [] and len(problems) == 1 and "by hand" in problems[0]
+
+
+def test_an_old_hands_json_reads_as_it_did(tmp_path):
+    path = tmp_path / "hands.json"
+    for old in ({"schema": "hyperspace.hands/1", "axes": {"right.y": {"lo": 150.0, "hi": 250.0}}},
+                {"schema": "hyperspace.hands/2", "axes": {"right.y": {"lo": 150.0, "hi": 250.0}},
+                 "box": {"x": [-100.0, 100.0], "y": None, "z": None}},
+                {"axes": {"right.y": {"lo": 150.0, "hi": 250.0}}}):
+        new = machine.hands_doc(old)
+        assert machine.hands_doc(new) is None
+        path.write_text(json.dumps(new))
+        io = HandsIO(HandSettings.from_config(), source=object(), out=object(), cal_path=path)
+        assert io.cal_refused == ""
+        st = io.state[io.axis("right.y")]
+        assert (st.lo, st.hi) == (150.0, 250.0)
+        assert io.box == ({"x": (-100.0, 100.0), "y": None, "z": None} if old.get("box") else None)
+        assert io.units == hc.Units()
+    with pytest.raises(ValueError, match="hands/9"):
+        machine.hands_doc({"schema": "hyperspace.hands/9"})
+
+
+def test_an_old_surfaces_file_reads_as_it_did(tmp_path):
+    row = {"on": True, "at": 1.0, "masks": [],
+           "slices": [{"src": [list(p) for p in WHOLE], "dst": [[0.1, 0.1], [0.9, 0.1],
+                                                               [0.9, 0.9], [0.1, 0.9]]}]}
+    for schema in ("surfaces/1", "surfaces/2"):
+        new = machine.surfaces_doc({"schema": schema, "displays": {"EPSON": row}})
+        assert machine.surfaces_doc(new) is None and new["schema"] == surfacelist.SCHEMA
+        (tmp_path / surfacelist.FILE).write_text(json.dumps(new))
+        (sl,) = surfacelist.SurfaceList(tmp_path, None).get("EPSON").slices
+        assert sl == Slice(dst=((0.1, 0.1), (0.9, 0.1), (0.9, 0.9), (0.1, 0.9)))
+
+
+def test_the_tool_lifts_this_macs_files_and_backs_them_up(tmp_path, monkeypatch, capsys):
+    tool = _tool()
+    home, lib = tmp_path / "machine", tmp_path / "machine" / "lib"
+    (lib / "loadable").mkdir(parents=True)
+    monkeypatch.setenv("HYPERSPACE_HOME", str(home))
+    (home / "config.toml").write_text(OLD_CONFIG)
+    (home / "hands.json").write_text(json.dumps({"schema": "hyperspace.hands/1", "axes": {}}))
+    one = {"on": True, "at": 1.0, "masks": [], "slices": [{"src": [list(p) for p in WHOLE],
+                                                           "dst": [list(p) for p in WHOLE]}]}
+    (home / surfacelist.COPY).write_text(json.dumps({"schema": "surfaces/1",
+                                                     "displays": {"EPSON": one}}))
+    (lib / surfacelist.FILE).write_text(json.dumps({"schema": "surfaces/2",
+                                                    "displays": {"EPSON": one}}))
+    before = _tree(home)
+    # the library is the old config's [library] path, read as the tool lifts it
+    assert tool.main([], picture=same_picture, running=_closed) == 0
+    assert _tree(home) == before
+    out = capsys.readouterr().out
+    assert "would migrate: config.toml (home)" in out and "hyperspace.hands/1 → " in out
+    assert tool.main(["--apply", "--closed"], picture=same_picture, running=_closed) == 0
+    (backup,) = [p for p in home.iterdir() if p.name.startswith(machine.BACKUP_PREFIX)]
+    assert (backup / "home" / "config.toml").read_text() == OLD_CONFIG
+    assert (backup / "library" / surfacelist.FILE).read_bytes() == before[
+        f"lib/{surfacelist.FILE}"][0]
+    cfg = config.load(home / "config.toml")
+    assert "error" not in cfg and cfg["library"]["path"] == str(lib.resolve())
+    assert json.loads((home / "hands.json").read_text())["schema"] == hc.CAL_SCHEMA
+    for path in (home / surfacelist.COPY, lib / surfacelist.FILE):
+        assert json.loads(path.read_text())["schema"] == surfacelist.SCHEMA
+    # a second run finds nothing to do, and makes no second backup
+    after = _tree(home)
+    assert tool.main(["--apply", "--closed"], picture=same_picture, running=_closed) == 0
+    assert {k: v[0] for k, v in _tree(home).items()} == {k: v[0] for k, v in after.items()}
