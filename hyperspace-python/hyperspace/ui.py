@@ -2957,6 +2957,8 @@ class Panel:
         self._slider("view.lines_alpha", half)
         beside(strokes_w)
         self._check("view.screen_strokes")
+        if v.faces:                 # the faces' opacity only while there are faces
+            self._slider("view.faces_opacity", imgui.get_content_region_avail().x)
         # the count, and Fit beside it: whole copies only, framed to the screen
         fit_w = imgui.calc_text_size("Fit").x + imgui.get_frame_height() + 2 * imgui.get_style(
             ).item_inner_spacing.x
