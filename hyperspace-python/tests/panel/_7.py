@@ -360,6 +360,7 @@ def block(panel, nd, monkeypatch, chips, press=None):
         return press is not None and label.startswith(press)
     monkeypatch.setattr(ui, "chip", chip)
     monkeypatch.setattr(ui, "lit_chip", lambda label, lit, color=None, size=None: chip(label))
+    monkeypatch.setattr(ui, "word_chip", lambda label, icon, short, lit=False: chip(label))
     imgui.new_frame()
     imgui.begin("t")
     ui_graph.node_mode_block(panel, SimpleNamespace(id="render:acid"))

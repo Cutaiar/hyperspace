@@ -31,6 +31,9 @@ const WANT = [
   "save", "save-all", "rotate-ccw", "folder-open",
   // an effect strip's idle notice (hyperspace/ui_fx.py)
   "triangle-alert",
+  // GRAPH's side pane (hyperspace/ui_graph.py): a controller pointed at
+  // the selected node, by its kind
+  "gamepad-2", "sliders-vertical",
 ]
 
 // __dirname is <repo>/hyperspace-python/hyperspace/dkit/dev, and prototypes/ is

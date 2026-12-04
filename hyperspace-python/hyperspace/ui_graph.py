@@ -1380,13 +1380,17 @@ def select_node(panel, name: str) -> None:
     select_id(panel, f"render:{name}")
 
 
-def select_id(panel, nid: str) -> None:
+def select_id(panel, nid: str, centre: bool = True) -> None:
     """Select canvas node `nid` — `Panel.graph_selected`'s form: a frame
     node's `render:acid.2`, a modifier's own id — and centre it on the
     canvas next frame (`_select`): the one request path, `select_node`'s
     and `Panel.select_graph_node`'s. The canvas is always drawn, so the
-    pane's view stays where it is: a section being worked in is not thrown away."""
-    _state(panel)["select_node"] = nid
+    pane's view stays where it is: a section being worked in is not thrown away.
+    `centre` False selects it where it stands: a node put under the pointer
+    is already where the person is looking, and the canvas does not move."""
+    st = _state(panel)
+    st["select_node"] = nid
+    st["select_still"] = not centre
 
 
 # ---------------------------------------------------------------- the selection, published
@@ -1598,11 +1602,13 @@ def _select(st: dict, view: graphview.View) -> None:
         ed.select_node(ed.NodeId(_id(st, "n:" + (region_id(g.id) if g.open else g.id))))
         return
     nid = st.pop("select_node", None)
+    still = st.pop("select_still", False)
     got = view.node(nid) if nid else None
     if got is not None and drawn_node(st, got):
         ed.clear_selection()
         ed.select_node(ed.NodeId(_id(st, "n:" + got.id)))
-        ed.navigate_to_selection(False)
+        if not still:
+            ed.navigate_to_selection(False)
         return
     name = st.get("select")
     if not name:
@@ -2382,7 +2388,8 @@ def _place(panel, st: dict, view: graphview.View) -> None:
     node dragged away leaves its spot empty (no layout runs on
     its own) — only a new loadable patch, or the head's **tidy** (`tidy`, which
     collapses every node and forgets the positions in both maps), lays
-    them out."""
+    them out. A node first drawn while a pick's landing is held goes
+    beside that pick's node instead of into its area (`_land_beside`)."""
     if st["tidy"]:
         st["tidy"] = False
         tidy(panel, st, view)
@@ -2403,6 +2410,7 @@ def _place(panel, st: dict, view: graphview.View) -> None:
     auto = lay.nodes
     applied = st["applied"]
     px, py = panned(st)                        # the canvas as the fingers moved it
+    _land_beside(panel, st, view, stored, sat, auto)
     for n in view.nodes:
         if not drawn_node(st, n):              # an idle node is not on the canvas
             continue
@@ -5383,14 +5391,16 @@ def switch_channels(panel, e: graphview.Edit, port: str, at=None) -> str | None:
 def pick_channel(panel, c: str, at=None) -> None:
     """The picker's media ▸ channel a–h. Nothing is made — the
     eight channels always exist (`graphview.build`) — and nothing is wired:
-    the channel's node is revealed (`reveal_node`), put where the menu opened
-    unless the loadable patch's layout already places it, and selected and centred
-    next frame (`select_node`)."""
+    the channel's node is revealed (`reveal_node`) and selected: put where
+    the menu opened, the canvas left as it is — unless the loadable patch's
+    layout already places it, when it stays there and is centred next
+    frame."""
     name = rgraph.channel_name(c)
     nid = f"render:{name}"
     pre, _ = _layouts(panel)
-    _place_new(panel, nid, None if pre is not None and pre.get(nid) is not None else at)
-    select_node(panel, name)
+    placed = pre is not None and pre.get(nid) is not None
+    _place_new(panel, nid, None if placed else at)
+    select_id(panel, nid, centre=placed or not at)
 
 
 def add_render(panel, e: graphview.Edit, kind: str, file: str | None = None, at=None):
@@ -5656,8 +5666,7 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
     label and status, a switch's chips (`_switch_block`) and a row per
     param (`_param_rows`); a node with no param keeps its patched ports'
     readings in words."""
-    _open_chip(panel, n)
-    node_mode_block(panel, n)
+    node_mode_block(panel, n, row=_open_chip(panel, n))
     if isinstance(n.ref, Effect):
         ui_fx.strip(panel, n.ref.effect)
         _key_rows(panel, n)
@@ -5744,29 +5753,53 @@ def node_mode_words(nd, h, nid: str) -> list[str]:
     return out
 
 
-def _node_chip(panel, nd, h, nid: str, label: str, cid: str, tip: str) -> None:
+DESK_ICONS = {"gamepad": "gamepad_2"}    # a controller's icon by its kind (Lucide's names) …
+DESK_ICON = "sliders_vertical"           # … and any other kind's: a desk of knobs and faders
+
+
+def _side_icon(label: str, icon: str, short: str, tip: str, row: bool,
+               lit: bool = False) -> bool:
+    """One chip of the selected node's row of verbs (`ui.word_chip`: an
+    icon and `short`, the word that tells it from its neighbours), beside
+    the last one (`row`: one is already there) or under it where the pane
+    has no room left; its hover says `label`'s words whole, then `tip`.
+    True when clicked."""
+    if row:
+        imgui.same_line()
+        if imgui.get_content_region_avail().x < ui.word_chip_w(label, short):
+            imgui.new_line()
+    hit = ui.word_chip(label, icon, short, lit)
+    if imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
+        words = label.split("##")[0]
+        ui.tooltip(f"{words}\n{tip}" if tip else words)
+    return hit
+
+
+def _node_chip(panel, nd, h, nid: str, label: str, cid: str, tip: str, row: bool) -> None:
     """A chip that enters: grey with the reason when it may not, and a refusal said."""
     why = nd.refusal(h.role, nid)
     imgui.begin_disabled(why is not None)
-    hit = ui.chip(f"{label}##{cid}")
+    hit = _side_icon(f"{label}##{cid}", DESK_ICONS.get(h.kind, DESK_ICON), h.role,
+                     why or tip, row)
     imgui.end_disabled()
-    if imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
-        ui.tooltip(why or tip)
     if hit and why is None:
         said = nd.enter(h.role, nid)
         if said:
             panel.library.say(warning=said)
 
 
-def node_mode_block(panel, n: graphview.VNode) -> None:
-    """Entering node mode: a chip per controller a patch can point, on a
-    selected node it can point at. An edit of the patch on the deck the panel looks
-    at, one undo step; the controller comes here. The map below it, in the cable's colour,
-    wrapped: what did not fit is listed whole, however narrow the pane."""
+def node_mode_block(panel, n: graphview.VNode, row: bool = False) -> None:
+    """Entering node mode: a chip per controller a patch can point (its
+    kind's icon, `DESK_ICONS`, and its role; the verb in its hover), on a selected node it can point
+    at, in one row with the node's other verbs (`row`: one is drawn already).
+    An edit of the patch on the deck the panel looks at, one undo step; the
+    controller comes here, and its chip is lit while it is (a click leaves).
+    The maps under the row, in the cable's colour, wrapped: what did not fit
+    is listed whole, however narrow the pane."""
     nd = _node_desk(panel)
     if nd is None or not nd.pointable(n.id):
         return
-    ink = KIND_COLOURS[graphview.NODE_MODE]
+    here = []
     for h in nd.held():
         cid = f"graph.side.node_mode.{h.role}"
         if h.node != n.id:
@@ -5777,18 +5810,26 @@ def node_mode_block(panel, n: graphview.VNode) -> None:
                 f"Fill {h.role}'s {FILLS.get(h.kind, 'knobs and faders')} with this node's "
                 "params, saved in this patch. One undo step.")
             _node_chip(panel, nd, h, n.id,
-                       f"move {h.role} here" if h.node else f"point {h.role} here", cid, tip)
+                       f"move {h.role} here" if h.node else f"point {h.role} here", cid, tip, row)
+            row = True
             continue
-        if ui.lit_chip(f"{h.role} on this node · leave##{cid}", False, ink):
+        left = _side_icon(f"{h.role} on this node · leave##{cid}",
+                          DESK_ICONS.get(h.kind, DESK_ICON), h.role, "", row, lit=True)
+        row = True
+        if left:
             nd.leave(h.role)
             continue
         # saved here, its player elsewhere: the operator's "you're on this for a while"
         if not h.on_here:
-            _node_chip(panel, nd, h, n.id, f"bring {h.role} here", f"{cid}.bring", OTHER_DECK_TIP)
-        imgui.push_style_color(imgui.Col_.text, ink)
+            _node_chip(panel, nd, h, n.id, f"bring {h.role} here", f"{cid}.bring",
+                       OTHER_DECK_TIP, row)
+        here.append(h)
+    ink = KIND_COLOURS[graphview.NODE_MODE]
+    imgui.push_style_color(imgui.Col_.text, ink)
+    for h in here:
         for line in node_mode_words(nd, h, n.id):
             imgui.text_wrapped(line)
-        imgui.pop_style_color()
+    imgui.pop_style_color()
 
 
 def is_pad_node(panel, n: graphview.VNode) -> bool:
@@ -6014,14 +6055,19 @@ def open_on(panel, home) -> None:
     ui_pane.show(panel, key)
 
 
-def _open_chip(panel, n: graphview.VNode) -> None:
+def _open_chip(panel, n: graphview.VNode) -> bool:
+    """The selected node's "open on <page>": the section's own icon (the
+    pane's tab for it shows the same one) and its name, the verb in its hover. False
+    for a node with no page: nothing drawn."""
+    from . import ui_switcher
     home = home_page(n)
     if home is None:
-        return
-    if ui.chip(f"open on {home[0]}##graph.side.open"):
+        return False
+    if _side_icon(f"open on {home[0]}##graph.side.open",
+                  ui_switcher.ICONS.get(home[0], ui_switcher.ICONS[ui_switcher.MORE]),
+                  home[0], OPEN_TIP, False):
         open_on(panel, home)
-    if imgui.is_item_hovered():
-        ui.tooltip(OPEN_TIP)
+    return True
 
 
 def switch_feeds(view: graphview.View, n: graphview.VNode) -> list[str | None]:
@@ -6241,15 +6287,64 @@ def insert_modifier(panel, cable: graphview.VCable, kind: str):
                 lambda: e.insert_modifier(cable, kind))
 
 
-def _place_new(panel, nid: str, at) -> None:
-    """A node the picker made: revealed (`reveal_node`) and, when
-    the picker opened at a point, put there (the loadable patch's layout:
-    modifiers and macros are the loadable patch's)."""
-    reveal_node(_state(panel), nid)
-    pre, _ = _layouts(panel)
-    if at and pre is not None:
-        px, py = panned(_state(panel))          # the menu's point is the panned canvas's
-        pre[nid] = [round(at[0] - px), round(at[1] - py)]
+LANDING_FRAMES = 3       # how long a landing waits for the nodes its edit brings on
+
+
+def _place_new(panel, nid: str, at, meta: bool = False) -> None:
+    """A node the picker made or brought on: revealed (`reveal_node`) and,
+    when the picker opened at a point, put there — in the loadable patch's
+    layout, or the show's for a node of the meta controller (`meta`:
+    `graphview.home`). The point is kept as the page's **landing** for
+    `LANDING_FRAMES` frames, so that what the same pick brings onto the
+    canvas with no place of its own (the channels a switch over them
+    wires, a starter's source) is laid beside it (`_land_beside`) and not
+    in its area, which can be screens away."""
+    st = _state(panel)
+    reveal_node(st, nid)
+    pre, show = _layouts(panel)
+    where = show if meta else pre
+    if at and where is not None:
+        px, py = panned(st)                     # the menu's point is the panned canvas's
+        xy = [round(at[0] - px), round(at[1] - py)]
+        where[nid] = xy
+        held = st.get("landing")
+        if held is None or held["left"] < LANDING_FRAMES:
+            st["landing"] = {"at": (float(xy[0]), float(xy[1])), "left": LANDING_FRAMES}
+        else:                                   # a group's later nodes: its first is the corner
+            held["at"] = (min(held["at"][0], float(xy[0])), min(held["at"][1], float(xy[1])))
+
+
+def _land_beside(panel, st: dict, view: graphview.View, stored: dict, sat: dict,
+                 auto: dict) -> None:
+    """The nodes this frame draws for the first time with no stored place,
+    while a landing is held (`_place_new`): each column their areas gave
+    them, its nodes spaced as they were, one column further left of the
+    landing with its top on the landing's row — and saved where each lives
+    (`graphview.home`), as a dropped node is. The landing is then spent;
+    with nothing new it runs down and is dropped."""
+    held = st.get("landing")
+    if held is None:
+        return
+    fresh = [n for n in view.nodes if drawn_node(st, n) and n.id not in stored
+             and n.id not in sat and n.id in auto]
+    if not fresh:
+        held["left"] -= 1
+        if held["left"] <= 0:
+            st["landing"] = None
+        return
+    st["landing"] = None
+    x, y = held["at"]
+    cols = sorted({auto[n.id][0] for n in fresh}, reverse=True)
+    top = {c: min(auto[n.id][1] for n in fresh if auto[n.id][0] == c) for c in cols}
+    pre, show = _layouts(panel)
+    for n in fresh:
+        ax, ay = auto[n.id]
+        xy = (float(round(x - (cols.index(ax) + 1) * graphview.COL_W)),
+              float(round(y + ay - top[ax])))
+        sat[n.id] = xy
+        where = pre if graphview.home(n) == graphview.PATCH_SECTION else show
+        if where is not None:
+            where[n.id] = [xy[0], xy[1]]
 
 
 def _place_group(panel, e: graphview.Edit, at) -> None:
@@ -6861,14 +6956,12 @@ def unused(st: dict, view: graphview.View, kind: str) -> list[graphview.VNode]:
 
 def bring_on(panel, n: graphview.VNode, at=None) -> None:
     """The picker's external ▸ <node>: the node drawn from now on
-    (`reveal_node`), selected and centred next frame — one of the loadable
-    patch's put where the menu opened, the meta controller's laid in its
-    area (`graphview.home`). Nothing is made and nothing is wired."""
-    if graphview.home(n) == graphview.PATCH_SECTION:
-        _place_new(panel, n.id, at)
-    else:
-        reveal_node(_state(panel), n.id)
-    select_id(panel, n.id)
+    (`reveal_node`), put where the menu opened (in the layout map it lives
+    in, `graphview.home`) and selected there, the canvas left as it is;
+    with no point it takes its place in its area and is centred next frame.
+    Nothing is made and nothing is wired."""
+    _place_new(panel, n.id, at, meta=graphview.home(n) != graphview.PATCH_SECTION)
+    select_id(panel, n.id, centre=not at)
 
 
 def macros_free(panel, view: graphview.View) -> list[str]:

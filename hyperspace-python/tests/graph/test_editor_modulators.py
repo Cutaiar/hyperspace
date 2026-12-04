@@ -225,3 +225,53 @@ def test_the_picker_brings_an_idle_node_on_and_delete_takes_it_off(page):  # noq
     # Delete: off the canvas again, the sequencer itself untouched
     assert ui_graph.take_off(st, seq) is not None
     assert not ui_graph.drawn_node(st, seq) and ui_graph.view_of(panel).node(graphview.SEQ) is not None
+
+
+def test_a_node_brought_on_at_the_pointer_is_selected_without_moving_the_canvas(page, monkeypatch):  # noqa: F811
+    """The picker's point is where the person is looking: the node goes there
+    and the canvas stays; brought on with no point, it is centred instead."""
+    panel = page.panel
+    st = ui_graph._state(panel)
+    view = ui_graph.view_of(panel)
+    pre: dict = {}
+    monkeypatch.setattr(ui_graph, "_layouts", lambda _p: (pre, {}))
+    ui_graph.bring_on(panel, view.node("env.1"), at=(310.0, 220.0))
+    px, py = ui_graph.panned(st)
+    assert pre["env.1"] == [round(310 - px), round(220 - py)]
+    assert st["select_node"] == "env.1" and st["select_still"] is True
+    ui_graph.bring_on(panel, view.node("env.2"))
+    assert "env.2" not in pre
+    assert st["select_node"] == "env.2" and st["select_still"] is False
+
+
+def test_what_a_pick_brings_on_unplaced_lands_beside_its_node(monkeypatch):
+    """Nodes first drawn while a landing is held go left of it, a column per
+    column their areas gave them, each column's top on the landing's row,
+    and are saved in the map each lives in; a node with a place keeps it, and
+    with nothing new the landing runs out."""
+    pre, show = {"render:switch": [500, 300]}, {}
+    monkeypatch.setattr(ui_graph, "_layouts", lambda _p: (pre, show))
+    monkeypatch.setattr(ui_graph, "drawn_node", lambda _st, _n: True)
+
+    def node(nid, kind):
+        return SimpleNamespace(id=nid, kind=kind)
+    nodes = [node("render:switch", "render"), node("render:channel.a", "channel"),
+             node("render:channel.b", "channel"), node("render:pattern", "render"),
+             node("device:pad", "device"), node("render:scene", "render")]
+    view = SimpleNamespace(nodes=nodes)
+    auto = {"render:channel.a": (40.0, 80.0), "render:channel.b": (40.0, 230.0),
+            "render:pattern": (900.0, 60.0), "device:pad": (-300.0, 10.0),
+            "render:scene": (700.0, 0.0), "render:switch": (0.0, 0.0)}
+    sat = {"render:scene": (700.0, 0.0)}
+    st = {"landing": {"at": (500.0, 300.0), "left": ui_graph.LANDING_FRAMES}}
+    ui_graph._land_beside(None, st, view, dict(pre), sat, auto)
+    w = graphview.COL_W
+    assert pre == {"render:switch": [500, 300], "render:pattern": [500 - w, 300],
+                   "render:channel.a": [500 - 2 * w, 300], "render:channel.b": [500 - 2 * w, 450]}
+    assert show == {"device:pad": [500 - 3 * w, 300]}
+    assert sat["render:scene"] == (700.0, 0.0) and st["landing"] is None
+
+    st = {"landing": {"at": (0.0, 0.0), "left": ui_graph.LANDING_FRAMES}}
+    for _ in range(ui_graph.LANDING_FRAMES):
+        ui_graph._land_beside(None, st, view, pre | show, sat, auto)
+    assert st["landing"] is None and len(pre) == 4

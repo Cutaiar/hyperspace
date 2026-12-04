@@ -424,6 +424,24 @@ def icon_chip(label: str, icon: str, lit: bool = False) -> bool:
     return lit_chip(label, lit)
 
 
+def word_chip(label: str, icon: str, short: str, lit: bool = False) -> bool:
+    """A chip showing Lucide's `icon` and `short` — a word or two standing
+    for `label`'s words, which its hover says whole — so several verbs sit
+    in one row. The id is `label`'s. Off the kit there is no icon to draw:
+    the label's words, as `lit_chip`."""
+    if ui_kit.ready():
+        return ui_fields.chip(label, lit=lit, icon=icon, short=short)
+    return lit_chip(label, lit)
+
+
+def word_chip_w(label: str, short: str) -> float:
+    """The room `word_chip` takes."""
+    if not ui_kit.ready():
+        return chip_w(label)
+    g = min(16.0, imgui.get_text_line_height() + 2 * CHIP_PAD.y - 6.0)
+    return g + ui_fields.ICON_GAP + imgui.calc_text_size(short).x + 2 * CHIP_PAD.x
+
+
 def icon_chip_w(label: str) -> float:
     """The room `icon_chip` takes — its words' off the kit, where it draws them."""
     return imgui.get_frame_height() if ui_kit.ready() else chip_w(label)
