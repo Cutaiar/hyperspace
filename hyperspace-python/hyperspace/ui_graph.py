@@ -255,6 +255,7 @@ from . import (
     pinch,
     ui,
     ui_browse,
+    ui_fields,
     ui_fx,
     ui_kinect,
     ui_kit,
@@ -5856,22 +5857,16 @@ def _param_rows(panel, st: dict, n: graphview.VNode) -> bool:
 
 
 def _param_row(panel, pid: str) -> None:
-    """One param in the side panel: `Panel._row` (a slider, or a combo for
-    an enum) — a toggle its checkbox, a trigger its fire chip, a path its
-    name, each beside the same label (whose menu is Learn / Unbind)."""
-    p = panel.reg[pid]
-    kind = panel._real(p).kind
-    if kind in (Kind.CONTINUOUS, Kind.ENUM):
-        panel._row(pid)
-        return
-    panel._label_cell(p.label)
-    panel._ctx_label(p)
-    if kind is Kind.TOGGLE:
-        panel._check(pid, label="")
-    elif kind is Kind.TRIGGER:
-        panel._button(pid, label="fire", small=True)
-    else:
-        panel._path(pid)
+    """One param in the side panel as the kit's field for its kind
+    (`ui_fields.labelled`): a slider field, a select under its label, a
+    switch or a button — an edit is the param's, with its right-click menu
+    (Learn / Unbind) on the label."""
+    k = ui_kit.begin(panel)
+    x, y, w, _ = ui_kit.block(0.0)
+    h = ui_fields.labelled_h(panel, pid)
+    with ui_kit.mod("uictx").chrome(k):
+        ui_fields.labelled(panel, k, pid, (x, y, w, h))
+    ui_kit.end_block((x, y, w, h + ui_kit.mod("tokens").SPACE[3]))
 
 
 def _page_of_group(group: str) -> str | None:
