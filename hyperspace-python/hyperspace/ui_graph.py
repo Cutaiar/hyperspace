@@ -3443,8 +3443,8 @@ def _chevron(shut: bool, live: bool) -> bool:
 def mark_tint(band: imgui.ImVec4) -> tuple[float, float, float, float]:
     """The outside mark's colour on a title band of colour `band`: the
     band's hue lifted towards white (`MARK_LIFT`), as quiet as the band is."""
-    lift = [c + (1.0 - c) * MARK_LIFT for c in (band.x, band.y, band.z)]
-    return (*lift, MARK_ALPHA * min(band.w / HEAD_ON, 1.0))
+    r, g, b = (c + (1.0 - c) * MARK_LIFT for c in (band.x, band.y, band.z))
+    return (r, g, b, MARK_ALPHA * min(band.w / HEAD_ON, 1.0))
 
 
 def _outside_mark(st: dict, n: graphview.VNode) -> None:
