@@ -277,7 +277,7 @@ class _FrozenProgram:
 def _freeze_faces(ctx, r):
     """Swap `r`'s face program for one built from the frozen source."""
     from hyperspace import glsl
-    from hyperspace.render import FACE_FORMAT, FACE_VS, PATTERNS_GLSL
+    from hyperspace.render import FACE_ATTRS, FACE_FORMAT, FACE_VS, PATTERNS_GLSL
     from hyperspace.view import N_MOD
 
     prog = ctx.program(
@@ -286,7 +286,7 @@ def _freeze_faces(ctx, r):
                          + "\n#line 1 2\n" + PATTERNS_GLSL.read_text() + OLD_FACE_FS_TAIL))
     r._face_prog = _FrozenProgram(prog)
     r._fvao = ctx.vertex_array(
-        prog, [(r._fbuf, FACE_FORMAT, "in_pos", "in_w4", "in_uv", "in_alpha", "in_fid"),
+        prog, [(r._fbuf, FACE_FORMAT, *FACE_ATTRS),
                (r._ibuf, "4f/i", "in_inst")])
     r._seed_prog = r._seed_vao = None
     return r

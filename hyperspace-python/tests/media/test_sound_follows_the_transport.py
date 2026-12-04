@@ -11,6 +11,7 @@ visible as a slope that moved."""
 import numpy as np
 import pytest
 from support.media_audio import _peak_hz, _until, _write_clip
+from support.media_channels import EIGHT
 from support.media_mixer import DT, Factory, opened, rig, track
 
 from hyperspace.media import adapters, video
@@ -140,7 +141,7 @@ def test_a_real_clip_at_rate_2_is_an_octave_up_and_reversed_is_the_same_tone(tmp
         def live(self, s):
             return None
 
-    m = MediaState(R(), opener=adapters.open_source)
+    m = MediaState(R(), opener=adapters.open_source, letters=EIGHT)
     f = Factory()
     m.mixer = M.Mixer(make=f)
     m.assign("a", 0, "file:" + str(clip))

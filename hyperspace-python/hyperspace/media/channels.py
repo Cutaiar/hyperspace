@@ -51,7 +51,10 @@ from .frame import MediaFrame
 from .source import FETCHING, MISSING, Source, error
 from .transport import LOOPS, Transport
 
-CHANNELS = "abcdefgh"
+# the letters a channel is named by; which of them a deck has is its
+# patch's graph's (`Channels.hold`)
+CHANNELS = "abcdefghijklmnopqrstuvwxyz"
+FIRST = CHANNELS[0]      # the channel a new patch has
 BIN = 16
 FITS = ("cover", "contain", "stretch")
 EMPTY = "empty"          # a bin entry with nothing in it: black
@@ -345,8 +348,27 @@ def _through(name: str) -> property:
                     doc=f"The media sources' `{name}` (`MediaSources`).")
 
 
+# a channel param's key → the `Channel` field it writes (`params._declare_channel`)
+PARAM_FIELDS = {"slot": "slot", "fit": "fit", "rate": "rate", "pos": "pos", "jog": "jog",
+                "loop": "loop", "audio": "play_audio", "gain": "gain"}
+
+
+def fresh_values(pids) -> dict:
+    """The values a new channel's params hold, for those of `pids` that are
+    a channel's (`media.<c>.<key>`): what the library's fresh look gives a
+    channel declared after it attached."""
+    ch = Channel(FIRST)
+    out = {}
+    for pid in pids:
+        head, _, rest = str(pid).partition(".")
+        c, _, key = rest.partition(".")
+        if head == "media" and len(c) == 1 and key in PARAM_FIELDS:
+            out[pid] = getattr(ch, PARAM_FIELDS[key])
+    return out
+
+
 class Channels:
-    """A deck's eight media channels: each `Channel`'s bin,
+    """A deck's media channels, the ones its patch has (`hold`): each `Channel`'s bin,
     slot, fit and transport — what the deck's `media.*` params write
     (`params.build_patch`), the loadable patch's `media` section (`to_json`
     / `from_json`), what the deck's renderer reads (`frame`) — over the
@@ -361,11 +383,28 @@ class Channels:
     sound = _through("sound")
 
     def __init__(self, resolver=None, opener=adapters.open_source, *,
-                 sources: MediaSources | None = None):
+                 sources: MediaSources | None = None, letters: str = ""):
         self.__dict__["_media_sources"] = (sources if sources is not None
                                            else MediaSources(resolver, opener))
-        self.channels: dict[str, Channel] = {c: Channel(c) for c in CHANNELS}
+        self.channels: dict[str, Channel] = {c: Channel(c) for c in sorted(set(letters))}
         self._closed = False
+
+    def hold(self, letters) -> tuple[str, ...]:
+        """Have exactly the channels `letters` names: a new one made empty, a
+        dropped one's source handed to the closer and its sound forgotten
+        (nothing joined here). The letters added or dropped, sorted."""
+        want = set(letters)
+        bad = want - set(CHANNELS)
+        if bad:
+            raise ValueError(f"no channel {min(bad)!r}: a letter a to z")
+        changed = want ^ set(self.channels)
+        for c in sorted(set(self.channels) - want):
+            self._switch(self.channels.pop(c), None, 0.0)
+        for c in sorted(want - set(self.channels)):
+            self.channels[c] = Channel(c)
+        if changed:
+            self.channels = dict(sorted(self.channels.items()))
+        return tuple(sorted(changed))
 
     @property
     def sources(self) -> MediaSources:
@@ -606,17 +645,25 @@ class Channels:
 
     def missing(self) -> list[str]:
         """The ids in any bin the resolver cannot find on this Mac, in bin
-        order, once each — the MEDIA page's banner. Each is asked of the
-        resolver (`_found`): a file by its path, a live feed by `live`,
-        which the folder's resolver answers None for (the app's
-        resolver answers live feeds). A `phone:` id is reserved and never listed."""
+        order, once each. Each is asked of the resolver (`_found`): a file
+        by its path, a live feed by `live`, which the folder's resolver
+        answers None for (the app's resolver answers live feeds). A
+        `phone:` id is reserved and never listed."""
         out: list[str] = []
-        for ch in self.channels.values():
-            for sid in ch.bin:
-                if sid is None or sid in out:
-                    continue
-                if not self._found(sid):
-                    out.append(sid)
+        for sids in self.missing_by_channel().values():
+            out += [sid for sid in sids if sid not in out]
+        return out
+
+    def missing_by_channel(self) -> dict[str, list[str]]:
+        """`missing`, by channel: each channel whose bin names an id this Mac
+        lacks, with those ids in bin order (a channel lacking none is left
+        out)."""
+        out: dict[str, list[str]] = {}
+        for c, ch in self.channels.items():
+            gone = [sid for sid in dict.fromkeys(ch.bin) if sid is not None
+                    and not self._found(sid)]
+            if gone:
+                out[c] = gone
         return out
 
     def _found(self, sid: str) -> bool:
@@ -666,6 +713,8 @@ class Channels:
         return notes
 
     def set_bins(self, bins: dict[str, list[str | None]]) -> None:
+        """Every held channel's bin replaced by `bins`' (none named: empty);
+        a bin of a channel not held is not kept."""
         for c, ch in self.channels.items():
             ch.bin = list(bins.get(c) or [None] * BIN)
 

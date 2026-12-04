@@ -21,6 +21,10 @@ SAVE_SCHEMA = f"{LOADABLE_KIND}/{SAVE_VERSION}"
 BUS_KEY = "bus"
 # the GRAPH page's groups
 GROUPS_KEY = "groups"
+# param ids a saved file may still name that no build declares: a value,
+# route or desk row on one is dropped without a note. Every effect runs at
+# its own settings, so the bypass and the mix over all of them are gone
+RETIRED_IDS = frozenset({"fx.on", "fx.mix"})
 
 
 def schema_version(doc: Any) -> int | None:
@@ -47,7 +51,7 @@ def group_number(gid: Any) -> int:
 def effect_of(pid: str) -> str | None:
     """The effect instance an `fx.<name>.<key>` id belongs to (`fx.acid.mix`
     → `acid`, `fx.acid.2.mix` → `acid.2`); None for anything else,
-    `fx.on` and `fx.mix` included."""
+    `fx.face_map` included."""
     parts = pid.split(".")
     if parts[0] != "fx" or len(parts) < 3:
         return None
