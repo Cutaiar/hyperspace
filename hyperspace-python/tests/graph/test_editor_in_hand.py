@@ -170,22 +170,21 @@ def test_a_spawned_patch_with_no_saved_places_is_in_hand_whole(rig, monkeypatch)
     assert members <= set(rig.lib.loaded_patch.layout)
 
 
-def test_a_placed_channel_in_hand_keeps_its_place_until_it_is_put_down(rig, monkeypatch):
-    from hyperspace import graph as rgraph
-
-    nid = f"render:{rgraph.channel_name('a')}"
-    _, probe = drag_rig(rig, monkeypatch, *RUN, layout={**PLACES, nid: [100, 200]})
+def test_a_channel_made_from_the_add_menu_is_in_hand_until_it_is_put_down(rig, monkeypatch):
+    _, probe = drag_rig(rig, monkeypatch, *RUN, layout=PLACES)
     st = ui_graph._state(rig.panel)
     layout = rig.lib.loaded_patch.layout
     _point(rig, probe, (400.0, 300.0))
-    ui_graph.pick_channel(rig.panel, "a", ui_graph.InHand((400.0, 300.0)))
+    e = ui_graph.render_edit(rig.panel)
+    assert ui_graph.add_render(rig.panel, e, "channel", None,
+                               ui_graph.InHand((400.0, 300.0))) is None
+    nid = f"render:{e.added}"
     _point(rig, probe, (400.0, 300.0))
     assert st["carry"]["ids"] == [nid]
     assert _centre(rig, nid) == pytest.approx((400.0, 300.0), abs=2.0)
-    assert layout[nid] == [100, 200]
     _click(rig)
     (x, y), _ = node_box(rig, nid)
-    assert st["carry"] is None and layout[nid] == [round(x), round(y)] != [100, 200]
+    assert st["carry"] is None and layout[nid] == [round(x), round(y)]
 
 
 def test_a_hand_is_put_down_on_its_own_deck_and_never_on_another_patch(rig, monkeypatch):

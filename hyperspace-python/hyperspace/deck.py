@@ -72,6 +72,7 @@ from .graph import wire_node_kind
 from .learn import Learn
 from .library import DeckInstall, Marks, MetaMarks
 from .loadable import LoadedPatch
+from .media import channels as media_channels
 from .outputs import Offscreen, View, preview_size
 from .params import MetaRegistry, Registry, build_registry, part_of
 from .players import THERE, UNPLUGGED, Duty, Players
@@ -330,6 +331,8 @@ class Deck:
             # values it was edited to before its group was first asked about
             library.fresh_from("lfo", lfos.fresh_values)
             library.fresh_from("env", envs.fresh_values)
+            # …and a media channel at a new channel's
+            library.fresh_from("media", media_channels.fresh_values)
         if panel is not None:
             # the panel's own ui.* params, and its handles on what exists now
             made.panel = panel(reg, s, clock=clock, lfos=lfos, envs=envs, seq=seq,

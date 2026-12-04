@@ -78,7 +78,8 @@ CELL_GAP = 2.0
 BAR_H = 4.0                # the playhead bar under a channel's picture
 GAIN_W = 110.0             # the channel's sound level on the source's line
 COL_MIN = 40.0             # px: a channel column thinner than this (the side pane) and
-                           # the eight go four to a row, A–D over E–H
+                           # the row is halved
+ROW_MAX = 8                # channels to a row at most
 PIC_MAX_H = 25.0           # a channel's picture is 16:9 of its column, never taller than
                            # this (the panel at ui.PANEL_W): the page fits on a wider one
 THUMBS_KEPT = 512          # decoded thumbnails held for the renderer: the least recently
@@ -579,10 +580,16 @@ def media_paths(paths) -> list[str]:
             if os.path.splitext(str(p))[1].lower() in MEDIA_EXT and os.path.isfile(p)]
 
 
+def _sel(st: dict, state) -> str:
+    """The selected channel: the page's pick while the patch has it, else
+    the patch's first."""
+    return st["sel"] if st["sel"] in state.channels else next(iter(state.channels))
+
+
 def _free_cells(state, first: str):
     """Every empty bin cell as (channel, index): the selected channel's
     first, then the others in order."""
-    order = [first, *(c for c in CHANNELS if c != first)]
+    order = [first, *(c for c in state.channels if c != first)]
     return [(c, i) for c in order for i, sid in enumerate(state.channels[c].bin) if sid is None]
 
 
@@ -600,7 +607,10 @@ def intake(panel, paths) -> str:
     if not files:
         st["said"] = "nothing to add: drop a picture or a clip"
         return st["said"]
-    cells = _free_cells(state, st["sel"] if st["sel"] in CHANNELS else "a")
+    if not state.channels:
+        st["said"] = "the patch has no channel: add one on GRAPH (media ▸ channel)"
+        return st["said"]
+    cells = _free_cells(state, _sel(st, state))
     put = list(zip(cells, files))
     if not put:
         st["said"] = "every channel's bin is full: empty a cell first"
@@ -701,13 +711,16 @@ def _channels(panel, st: dict, state) -> None:
     panel._section("channels", note="right-click a cell: empty it")
     r = getattr(panel, "renderer", None)
     if r is not None and hasattr(r, "media_watch"):
-        r.media_watch = set(CHANNELS)        # the next frame reads them (`media_shown`)
+        r.media_watch = set(state.channels)  # the next frame reads them (`media_shown`)
+    letters = list(state.channels)
+    if not letters:
+        return
     avail = imgui.get_content_region_avail().x
-    # eight across on the page; four to a row where a column would be
-    # thinner than COL_MIN (GRAPH's side pane): A–D over E–H
-    per = len(CHANNELS)
-    if (avail - GAP * (per - 1)) / per < COL_MIN:
-        per = len(CHANNELS) // 2
+    # up to eight across; half that to a row where a column would be
+    # thinner than COL_MIN (GRAPH's side pane)
+    per = min(len(letters), ROW_MAX)
+    while per > 1 and (avail - GAP * (per - 1)) / per < COL_MIN:
+        per = (per + 1) // 2
     cw = (avail - GAP * (per - 1)) / per
     top = imgui.get_cursor_screen_pos()
     row_top = top.y
@@ -717,7 +730,7 @@ def _channels(panel, st: dict, state) -> None:
     pic_h = min(cw * 9 / 16, PIC_MAX_H)
     bottom = top.y
     dl = imgui.get_window_draw_list()
-    for k, c in enumerate(CHANNELS):
+    for k, c in enumerate(letters):
         if k and k % per == 0:              # the next row of four (the pane)
             row_top = bottom + GAP
         x = top.x + (k % per) * (cw + GAP)
@@ -858,13 +871,15 @@ def _channel_of(panel, port: str) -> str | None:
     src, _ = _feed(panel, port)
     old, new = wire_node_kind(src), wire_node_kind(src, wired=True)
     c = src.partition(".")[2] if old == "media" or new == "channel" else None
-    return c if c and c in CHANNELS else None
+    return c if c and len(c) == 1 and c in CHANNELS else None
 
 
 # ---- the selected channel ----
 
 def _selected(panel, st: dict, state) -> None:
-    c = st["sel"] if st["sel"] in CHANNELS else "a"
+    if not state.channels:
+        return
+    c = _sel(st, state)
     ch = state.channels[c]
     status = state.status(c)
     # the hint is the title's note: the desk is not bound here, so no

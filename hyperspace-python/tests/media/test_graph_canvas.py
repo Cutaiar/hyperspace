@@ -8,6 +8,7 @@ from __future__ import annotations
 import threading
 from types import SimpleNamespace as NS
 
+from support.media_channels import EIGHT
 from support.ui_shell import build_rig, frame, page_frame
 
 from hyperspace import app, ui_media
@@ -75,7 +76,7 @@ def test_the_resolver_answers_panel_graph_with_one_shared_object():
     assert r.live(GRAPH) is src and r.live(GRAPH) is src
     assert r.live("ndi:X") is feeds["ndi:X"]
     assert r.live("panel:other") is None
-    ms = MediaState(r)
+    ms = MediaState(r, letters=EIGHT)
     ms.channels["a"].bin[0] = GRAPH
     ms.poll(1 / 60, 1.0)
     assert ms.channels["a"].source is src and src.held == 1
@@ -167,7 +168,7 @@ def test_a_frozen_channel_keeps_its_texture_through_the_lease():
     clock, tap = Clock(), FakeTap()
     src = PanelSource(tap, clock=clock)
     r = app.MediaResolver(NS(path=lambda sid: None), builtin={GRAPH: src})
-    ms = MediaState(r)
+    ms = MediaState(r, letters=EIGHT)
     for c in "ab":
         ms.channels[c].bin[0] = GRAPH
     ms.poll(1 / 60, 1.0)

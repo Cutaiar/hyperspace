@@ -7,13 +7,15 @@ from types import SimpleNamespace as NS
 
 import pytest
 from imgui_bundle import imgui
+from support.loadable import have_channels
+from support.media_channels import EIGHT
 from support.ui_shell import _click, _drawn, _mouse, frame, page_frame
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 from support.undo import boot, settle
 
 from hyperspace import ui, ui_media
 from hyperspace.media import publish
-from hyperspace.media.channels import BIN, CHANNELS
+from hyperspace.media.channels import BIN
 from hyperspace.media.folder import Entry
 from hyperspace.outputs import Slot
 
@@ -61,6 +63,7 @@ def attach(rig, folder=None, feeds=None):
     """The page's inputs as app.py gives them: the folder and the channels (`panel.media`), the
     device registry's live feeds."""
     state = rig.reg.media
+    have_channels(rig, EIGHT)
     rig.panel.media = NS(folder=folder, state=state)
     if feeds is not None:
         rig.panel.devices = NS(media_feeds=lambda: feeds, devices=[], lines=list)
@@ -122,7 +125,7 @@ def test_a_bin_edit_assigns_empties_cues_and_is_one_undo_step(rig, tmp_path):
     # a full channel overflows into the next
     folder = FakeFolder()
     state = attach(rig, folder)
-    for c in CHANNELS:
+    for c in state.channels:
         for i in range(BIN):
             state.assign(c, i, None)
     for i in range(BIN):
@@ -185,7 +188,7 @@ def test_the_page_never_opens_a_source_and_shows_the_renderers_picture(rig, monk
     state.opener = opener
     monkeypatch.setattr(state, "frame", lambda c: (calls.append(("frame", c)), 1 / 0))
     monkeypatch.setattr(state, "poll", lambda *a: (calls.append("poll"), 1 / 0))
-    for c in CHANNELS:
+    for c in state.channels:
         state.assign(c, 0, sid)
     panel = rig.panel
     page_frame(panel, "media")
@@ -208,8 +211,8 @@ def test_the_page_never_opens_a_source_and_shows_the_renderers_picture(rig, monk
                         media_shown=lambda c: seen.append(c) or None,
                         ui_texture=lambda key: None, ui_upload=lambda *a: None)
     frame(panel, "media")
-    assert set(seen) == set(CHANNELS)
-    assert set(panel.renderer.media_watch) == set(CHANNELS)
+    assert set(seen) == set(EIGHT)
+    assert set(panel.renderer.media_watch) == set(EIGHT)
 
 
 # ---- NDI ----

@@ -5364,8 +5364,7 @@ def render_picker(panel, at, m: ui_menu.Menu) -> None:
     (`graphview.PICKER_GROUP`): starters ▸ at the top
     (`graphview.STARTERS`), then scene ▸, pictures ▸ (the dream; R28's
     switch over the channels under the switch), media ▸
-    (channel a–h, each selecting a channel that always exists,
-    `pick_channel`; the segment), masks ▸, effects ▸ and slot on ▸. A
+    (channel, a new one at the next free letter; the segment), masks ▸, effects ▸ and slot on ▸. A
     frame node the section has already — the scene, the
     shape, the backdrop, the pattern, the dream —
     is drawn disabled (`graphview.picked`): there is one of each. A node
@@ -5396,9 +5395,6 @@ def render_picker(panel, at, m: ui_menu.Menu) -> None:
             for kind, f, label in mine:
                 if kind == "channels":               # (their own submenu)
                     continue
-                if kind == "channel":                # selects, makes nothing
-                    m.item(label, lambda f=f: pick_channel(panel, f, at))
-                    continue
                 free = graphview.picked_name(kind, f) not in have
                 m.item(label,
                        (lambda kind=kind, f=f: add_render(panel, e, kind, f, at))
@@ -5420,28 +5416,12 @@ def _channels_menu(panel, e: graphview.Edit, items, at, m: ui_menu.Menu) -> None
 
 
 def switch_channels(panel, e: graphview.Edit, port: str, at=None) -> str | None:
-    """R28: a switch over the eight channels into `port`, one undo step,
+    """R28: a switch over the patch's channels into `port`, one undo step,
     put where the menu opened. Returns the refusal, or None."""
     why = _render_said(panel, e, lambda e: e.switch_channels(port))
     if why is None and e.added:
         _place_new(panel, f"render:{e.added}", at)
     return why
-
-
-def pick_channel(panel, c: str, at=None) -> None:
-    """The picker's media ▸ channel a–h. Nothing is made — the
-    eight channels always exist (`graphview.build`) — and nothing is wired:
-    the channel's node is revealed (`reveal_node`) and, from the add menu,
-    in hand (`InHand`); else put at `at` unless the loadable patch's layout
-    already places it, and selected and centred next frame (`select_node`)."""
-    name = rgraph.channel_name(c)
-    nid = f"render:{name}"
-    if isinstance(at, InHand):
-        _place_new(panel, nid, at)
-        return
-    pre, _ = _layouts(panel)
-    _place_new(panel, nid, None if pre is not None and pre.get(nid) is not None else at)
-    select_node(panel, name)
 
 
 def add_render(panel, e: graphview.Edit, kind: str, file: str | None = None, at=None):

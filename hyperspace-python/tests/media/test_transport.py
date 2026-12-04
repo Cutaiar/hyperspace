@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from support.media_channels import FakeOpener, Here, _frame
+from support.media_channels import EIGHT, FakeOpener, Here, _frame
 
 from hyperspace.media.channels import MediaState
 from hyperspace.media.transport import Transport
@@ -20,7 +20,7 @@ def run(t, n, rate=1.0, pos=0.0, jog=0.0, loop="loop", dt=DT):
 
 def state(*files, **kw):
     op = FakeOpener(**kw)
-    return MediaState(Here(*files), opener=op), op
+    return MediaState(Here(*files), opener=op, letters=EIGHT), op
 
 
 def test_the_playhead_moves_at_the_rate_from_the_step_it_changes():
@@ -158,7 +158,7 @@ def test_the_transport_tells_a_drag_of_pos_from_a_jump():
 @pytest.mark.parametrize("kind", ["camera", "syphon"])
 def test_a_live_channel_at_rate_zero_holds_its_frame_and_says_frozen(kind):
     sid = f"{kind}:cam"
-    m = MediaState(Here(live={sid: object()}), opener=FakeOpener(kind=kind))
+    m = MediaState(Here(live={sid: object()}), opener=FakeOpener(kind=kind), letters=EIGHT)
     m.assign("a", 0, sid)
     m.poll(1 / 60, 0.0)
     feed = m.channels["a"].source
