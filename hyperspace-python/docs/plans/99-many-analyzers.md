@@ -1,20 +1,32 @@
 # Plan 99 — many analyzers over a multichannel interface
 
 **A design, not a build** (2026-12-01, revised twice the same day; revised
-again 2026-12-04 for a 16 × 16 ceiling). Asked for:
-work with a professional interface (the Scarlett 18i20), have any number of
-analyzers each listening to an arbitrary combination of individual line inputs,
-with basic mixer capabilities, and a way to scale the analyzer count that stays
-cheap.
+twice more 2026-12-04). Asked for: work with a professional interface (the
+Scarlett 18i20), have any number of analyzers each listening to an arbitrary
+combination of individual line inputs, with basic mixer capabilities, and a
+way to scale the analyzer count that stays cheap.
 
-**The ceiling is sixteen analyzers of sixteen bands** (the owner,
-2026-12-04; it replaces the 8 × 8 of 2026-12-01), and that answer sizes the
-whole plan: 256 bands across the rack, which the code as it stands runs in
-**4.69 ms a frame** [M] — too much to leave — so **WP F, pooling the band axis
-across analyzers, is in the build**, and the build is **19–28 days** (§6.1,
-§9). The owner does **not** need bit-identical outputs (2026-12-04), so the
-reference parity becomes a tolerance and F is plain numpy throughout (§7).
-The GPU is still the wrong tool, and §6.3 says why.
+**Analyzers are the patch's, and a patch grows them as it wants** (the owner,
+2026-12-04). A new patch starts with **one analyzer of eight bands**; the
+performer adds analyzers as nodes, and bands up to **sixteen** an analyzer
+(`N_MAX`, today's limit). This overturns the part of DECISIONS D1 that puts
+"the analyzer" in the rig: an analyzer, its bands and its knobs become part of
+the look, like a shape or an effect. Which socket an analyzer hears stays the
+rig's, by name (§5).
+
+**The ceiling is sixteen analyzers of sixteen bands a patch** — a peak the
+performer chooses, not a default. Both decks run their patch every frame
+(`app.frame`: the on-air pass, then `off_air_pass`), so the true peak is two
+patches at 16 × 16: 512 bands, ≈ 9.4 ms a frame with the code as it stands
+[Est from 4.69 ms per 16 × 16, M]. The everyday case — one analyzer of eight
+on each deck — is ≈ 0.34 ms [M]. **WP F, pooling the band axis**, brings the
+peak to ≈ 2 ms [Est] and is in the build, last, so the Mac measurement can
+still move it (§6.1). The owner does **not** need bit-identical outputs
+(2026-12-04), so the reference parity becomes a tolerance (§7). The GPU is
+still the wrong tool (§6.3). The build is **24–35 days** (§9).
+
+**The panel never shows every lane at once.** A picker lists only the
+analyzers the patch has made, each with only the bands it has (§9, WP E).
 
 Tags: **[V]** read in the code, **[M]** measured (Linux containers, numpy
 2.5.3 — a Mac will differ, so the Mac numbers are a hand check, not an
@@ -57,9 +69,24 @@ One source, one spectrum, one chain, one set of lanes.
   (`control.on_layout`). Ids are `band.{i}.{knob}` plus the `band.sel.*`
   alias views.
 
-So the single analyzer is wired in at six distinct seams: the engine, the
-param namespace, the lane scheme, the frame loop, the `Device.send` protocol,
-and the panel.
+- **The band count already grows and shrinks**: `control.add_band` /
+  `remove_band` behind the `band.add` / `band.remove` triggers, up to
+  `analyzer.N_MAX` (16). The default layout is `legacy_layout()`, **six**
+  bands at the reference edges, which is also the parity anchor.
+- **The analyzer is the rig's.** DECISIONS D1, the preset contract: the rig
+  is "devices, tempo, the analyzer, the outputs …, and a preset never touches
+  it". `band` is in `params.SHARED_META_GROUPS`, not `PATCH_GROUPS`, so its
+  values are saved with the show and shared by both decks. A module preset of
+  the `band` group (`patches/band/<slug>.json`, its `values` and its band
+  `layout`) already exists, which is the nearest precedent for an analyzer
+  travelling in a file.
+- **Both decks modulate every frame.** `app.frame` runs
+  `router.modulate(chain, …)` for the on-air deck and `off_air_pass` for the
+  other, each with the one `chain`.
+
+So the single analyzer is wired in at seven distinct seams: the engine, the
+param namespace, the file tier, the lane scheme, the frame loop, the
+`Device.send` protocol, and the panel.
 
 ## 2. What a second analyzer costs today [M]
 
@@ -119,7 +146,7 @@ It is not a numpy problem; it is a Python-loop problem.
                                        A spectra
                                             │  band weights W[ΣN, bins]
                                             ▼
-                        the chain over ΣN bands (≤ 256 at the ceiling)
+                        the chain over ΣN bands (≤ 512: two decks at 16 × 16)
                                             │
                                             ▼
                                lanes, published per analyzer
@@ -141,10 +168,10 @@ gain 0 is mute, and the per-analyzer output trim already exists
 (`Analyzer.trim`). No pan (the chain is mono), no per-tap EQ, no sends.
 
 **The rack.** The thing that replaces `Host.audio`: it owns the inputs, the
-bus, the mix matrix and the analyzers, and exposes `step(dt)` and
-`publish(sources)` the way `AudioEngine` does now. One rack per rig, the meta
-controller's (as `band`, `master`, `scene` and `audio` already are), shared by
-both decks.
+bus and the mix matrix, and **runs the analyzers both decks' patches declare**,
+exposing `step(dt)` and `publish(sources)` the way `AudioEngine` does now.
+One rack per rig; the analyzers in it are the patches'. A patch load adds and
+drops analyzers in the rack the way it adds and drops effect nodes.
 
 ### Who opens the stream
 
@@ -167,20 +194,22 @@ the LFO banks and the sequencer, not on the device list.
 
 Both halves already have a convention for "a second one of these", and in
 both the first one stays unprefixed — which is what keeps every saved file
-readable.
+readable. With analyzers in the patch, the second one is made the way plan 92
+makes `shape.2`: a second node of the kind, and a spawn into a host that has
+one lands its own as the next free instance.
 
-### Lanes: the `@role` qualifier [V]
+### Lanes [V]
 
-`routing_sources.QUALIFIER` exists for precisely this: "two enabled devices
-never feed one Router key … for a continuous scheme the qualified head
-(`axis@p2`) is its own Sources key — its own feed, labels, rests and names".
+`routing_sources.QUALIFIER` gives a scheme a second head of its own
+(`axis@p2`: its own Sources key, feed, labels, rests and names), and
+`Sources.resolve` strips a qualifier that names the primary.
 
-- analyzer 1: `lane:3` — **unchanged**
-- analyzer *kick*: `lane@kick:3`
+- analyzer 1: `lane:3` — **unchanged**, so `bindings.json`, every patch and
+  every show keep working with no migration of their route rows
+- a second analyzer: `lane@<name>:3`, where `<name>` is decision 1
 
-`Sources.resolve` already strips a qualifier that names the primary, so a row
-written `lane@<primary>:3` means `lane:3`. `bindings.json`, every patch and
-every show keep working with **no migration and no schema bump**.
+Lanes are per deck, as the deck's params are: each deck's `Router` resolves
+`lane:` against its own patch's analyzers.
 
 ### Params: the collision, and the way round it
 
@@ -192,93 +221,101 @@ decimal segment right after the prefix is the marker"**.
 index. `band.2.atk` is band 2's attack today, so `band.2.3.atk` for
 analyzer 2 band 3 is only distinguishable by segment count — and
 `analyzer.scene_rows` parses on `len(parts) == 3`. That is the one real
-naming hazard in this plan.
+naming hazard in this plan, and decision 1 (§10) settles it:
 
-**[Rec] Spell the analyzer with its role, not a number**, matching the
-standing "roles, not serials" decision and the lane spelling above:
+- **A name the patch gives the analyzer** (`band.kick.3.atk`, `lane@kick:3`),
+  a non-decimal name refused if decimal, which keeps `instance_of`'s
+  invariant. Analyzer 1 stays `band.{i}.{knob}`. The name is the patch's, set
+  when the node is added and renamable in GRAPH; renaming renames its params
+  and its rows, as renaming a device's role does.
+- **A number, the patch-instance way** (`band.2.3.atk`, `lane@2:3`), matching
+  `shape.2`, with one parser that reads three segments as analyzer 1 and four
+  as analyzer *a*. No names to choose, but `instance_of` needs a special case
+  for `band`.
 
-- analyzer 1: `band.{i}.{knob}` — **unchanged**
-- analyzer *kick*: `band.kick.{i}.{knob}`
-
-and refuse a purely decimal role, which restores `instance_of`'s invariant
-instead of breaking it. One parser (`band_id` / `band_of`) beside
-`instance_id`, used by `build_bands`, `scene_rows`, `scene_strip`,
+[Rec] The name: it is what a performer will read on a route ("kick 3", not
+"2 · 3"), and the invariant stays whole. One parser (`band_id` / `band_of`)
+beside `instance_id`, used by `build_bands`, `scene_rows`, `scene_strip`,
 `groupwords` and `part_of`.
 
-Consequences to accept:
-- Renaming an analyzer renames its params. Precedented — renaming a device's
-  role renames its rows — but it is a **file format change** the moment a show
-  stores them, so it needs the three things REVIEW asks for: a mapping, a
-  backup before the first rewrite, and an end-to-end old-file test.
-- `apc40.SHIFT_FADERS` hard-codes `band.{i}.post` for `i in range(6)`, and
-  `_note("band.select", …)` for six. Those stay analyzer 1's; nothing in the
-  APC40 map changes.
+`apc40.SHIFT_FADERS` hard-codes `band.{i}.post` for `i in range(6)`, and
+`_note("band.select", …)` for six. Those stay analyzer 1's first six bands of
+the on-air deck; nothing in the APC40 map changes.
 
 ## 5. Where the mix lives
 
-Three candidates, and the project has already ruled on the analogous case: "A
-Kinect's placement is its device entry's, never a param or a patch's: it is
-where the sensor stands."
+**The owner has ruled that analyzers are the patch's** (2026-12-04). A look
+that named the owner's sockets would not open on another rig, so the line is
+drawn between *what an analyzer hears* by name and *which socket that name
+is*:
 
-**[Rec] Split it the same way:**
-
-- **Which channels an analyzer taps, and the analyzer's role** — rig. It is
-  which mic is plugged into which socket. Lives beside the device list, in a
-  `[[analyzers]]` table in `config.toml` (watched and re-read like
-  `[[devices]]`), not in a look.
-- **Tap gain, and the per-analyzer trim / drive / dynamics** — shared meta
-  params (group `band` or `master`), so a show stores them, undo covers them,
-  and the APC40 or a macro can ride them. Same tier as `master.trim` today.
-- **Nothing analyzer-shaped goes in a patch.** A look that named the owner's
-  input wiring would not open on another rig.
+- **The rig names its inputs.** An `[[inputs]]` table in `config.toml`
+  (watched and re-read like `[[devices]]`) maps a name to a bus channel:
+  `kick = "scarlett:1"`, `vox = "scarlett:5"`, `room = "mix"`. Which mic is
+  plugged into which socket is the rig's, as D1 says.
+- **The patch's analyzer taps names, with a gain each**: `kick × 1.0,
+  room × 0.3`. Its taps, its band layout, its knobs, its trim / drive /
+  dynamics are patch params and the patch's layout, so a preset carries them,
+  each deck has its own, and undo covers them as it covers any patch param.
+- **A tap whose name the rig does not have** is silent, and the analyzer's
+  node and the SYSTEM line say which name is missing; a patch whose taps all
+  miss hears the rig's default input (today's `mic` / `file` / `mix` choice),
+  so an old look on a new rig still moves.
+- **A new analyzer** taps the default input at gain 1.
 
 ## 6. Efficiency: pool the band axis (WP F) [M]
 
-**The ceiling is sixteen analyzers of sixteen bands** (the owner, 2026-12-04;
-the 8 × 8 of 2026-12-01 is replaced). At that ceiling the rack's 256 bands cost
-**4.69 ms a frame with the code as it stands** (§2) — so, unlike at 8 × 8,
-**WP F is in the build.** §6.1 is the budget, §6.2 the measurements behind
+**The ceiling is sixteen analyzers of sixteen bands a patch** (the owner,
+2026-12-04; the 8 × 8 of 2026-12-01 is replaced), and both decks run their
+patch. One 16 × 16 patch costs **4.69 ms a frame with the code as it stands**
+(§2), two ≈ 9.4 ms — so, unlike at 8 × 8, **WP F is in the build**, last. §6.1 is the budget, §6.2 the measurements behind
 pooling, §6.3 why not the GPU.
 
-### 6.1 The budget at 16 × 16
+### 6.1 The budget
 
 On the 2.30 GHz container; the Mac column is the 2–3× hand check, not a
-measurement:
+measurement. Both decks run their patch's analyzers every frame, so each row
+is the frame's total:
 
-| | this container | Mac estimate |
-|---|---|---|
-| **today's code, untouched** [M] | **4.69 ms** | 1.6–2.3 ms |
-| + history only for the shown analyzer [M] | ≈ 4.63 ms | — |
-| **+ pooled chain, WP F** [Est] | **≈ 1.0 ms** | 0.3–0.5 ms |
-| + the cheap extras in §6.2 [Est] | ≈ 0.7 ms | 0.25–0.35 ms |
+| both decks' patches | today's code | + WP F | Mac, today's code |
+|---|---|---|---|
+| **1 × 8 each (the default)** | **0.34 ms** [M] | — | ≈ 0.1–0.2 ms |
+| 16 × 16 on one deck, 1 × 8 on the other | 4.86 ms [M+Est] | ≈ 1.1 ms [Est] | 1.6–2.4 ms |
+| **16 × 16 on both (the peak)** | **≈ 9.4 ms** [Est] | **≈ 2.0 ms** [Est] | 3.1–4.7 ms |
 
-Where the pooled figure comes from: the front end stays a loop, 16 × 0.036 =
-0.58 ms [M] (batching the FFT is slower, §6.2). The pooled chain was
+Where the F figures come from: the front end stays a loop, 0.036 ms an
+analyzer [M] (batching the FFT is slower, §6.2). The pooled chain was
 prototyped on the 2.10 GHz container at 0.20 ms for 64 bands and 0.42 ms for
-192 [M]; that is ≈ 0.09 ms plus ≈ 1.7 µs a band, so ≈ 0.53 ms for 256 there and
-≈ 0.4 ms on the faster container [Est]. Without the bit-exact constraint the
-three per-band transcendentals the prototype kept scalar (§7) go to numpy too,
-which takes a little more off. **WP F's first step re-measures this on a real
-pooled chain**, and its target is **16 × 16 under 1.2 ms a frame on the
-2.30 GHz container**.
+192 [M]: ≈ 0.09 ms plus ≈ 1.7 µs a band, a little less on the faster container
+and with the per-band transcendentals in numpy (§7). At the peak that is
+1.15 ms of front end and ≈ 0.8 ms of chain [Est]. **WP F's first step
+re-measures this on a real pooled chain**, and its target is **the peak under
+2.5 ms a frame on the 2.30 GHz container**.
 
-**What this buys:** about 3.7 ms a frame back on the container (≈ 1.3–2 ms on
-a Mac [Est]) for 3–4 days, against heavy scenes the GPU-cost work measured at
-~32 ms a frame. It is worth it at 16 × 16 and was not at 8 × 8 (1.9 → 0.6 ms).
+**One analyzer, one FFT per input mix.** The front end depends only on what
+an analyzer hears, not on its bands. Two analyzers with the same taps and
+gains — the same look on both decks, or two analyzers splitting one input into
+different band sets — can share one `Analyser`. The rack keys front ends by
+their tap set. [Rec] in WP F: at the peak with both decks on one look it halves
+the front end, and it costs a dict.
 
-**One thing the Mac measurement could change.** If WP B's hand check finds
-16 × 16 under ~1.5 ms on the owner's Mac as the code stands, F can be
-sequenced last, or deferred: the state is already per-band numpy arrays, so
-deferring costs nothing. [Rec] Build it unless that number says otherwise.
+**What F buys:** ≈ 7 ms a frame back at the peak on the container (≈ 2.5–4 ms
+on a Mac [Est]) for 3–4 days, against heavy scenes the GPU-cost work measured
+at ~32 ms a frame. Nothing at the default: 1 × 8 a deck costs 0.34 ms either
+way.
+
+**Its place in the order.** The default case does not need F, so it is the
+build's **last** package. If WP B's hand check finds the peak under ~2 ms on
+the owner's Mac as the code stands, F can wait without anything else
+changing: the state is already per-band numpy arrays.
 
 **The history ring only for the analyzer whose heat map is on screen** is
-still worth taking, in WP E: a few lines, 0.004 ms an analyzer on this
-container.
+worth taking in WP E: a few lines, 0.004 ms an analyzer on this container.
 
-**The one number to watch.** The chain is linear in `analyzers × bands` and
-nothing else. 16 bands is `N_MAX`, so the band ceiling is also the code's; the
-analyzer count is the only thing left to move, and after F each analyzer adds
-about 0.04 ms (its front end) plus ≈ 1.7 µs a band [Est].
+**The one number to watch.** The chain is linear in total bands across both
+decks and nothing else. 16 bands is `N_MAX`, so the band ceiling is also the
+code's; after F each analyzer adds ≈ 0.04 ms (its front end, unless it shares
+one) plus ≈ 1.7 µs a band [Est].
 
 ### 6.2 Pooling: the measurements behind WP F [M]
 
@@ -322,7 +359,8 @@ pocketfft is already near-optimal per contiguous 1-D transform at this size and
 batching only adds a temporary. The FFT stays a loop.
 
 At 8 × 8 pooling was 0.60 ms against 1.90 — not worth 3–4 days. At 16 × 16
-it is ≈ 1.0 ms against 4.69 on the faster container (§6.1), which is.
+it is ≈ 1.0 ms against 4.69 for one patch on the faster container, and the
+peak is two (§6.1), which is.
 
 ### 6.3 The GPU [V]
 
@@ -350,8 +388,8 @@ alone is in the hundreds of microseconds. **The sync costs more than the
 work**: the pooled numpy chain is 0.20 ms at 8 × 8 and 0.42 ms at 12 × 16
 [M], ≈ 0.4–0.5 ms at 16 × 16 [Est].
 
-**The work is far too small for a GPU.** 16 × 16 is 256 band states of
-scalar arithmetic — 256 lanes of occupancy on a device built for tens of thousands,
+**The work is far too small for a GPU.** The peak is 512 band states of
+scalar arithmetic — 512 lanes of occupancy on a device built for tens of thousands,
 and a ~45-step dependent chain that would have to be one fused kernel to
 avoid 45 launches. The FFT is no better: sixteen 4096-point real transforms
 are about 0.5 ms on the CPU [Est from 0.033 ms each], which is launch-bound
@@ -439,14 +477,17 @@ The inventory, since this is what the sizing is made of. 13 modules under
 |---|---|---|
 | `audio.AudioEngine` | one source, one mono ring, one chain | becomes the rack; mode/transport move per-input |
 | `audio.input_devices` | 1 channel a device | read `max_input_channels` |
-| `analyzer.Analyzer.step` | a Python band loop over its own arrays | **WP F**: the rack owns the per-band arrays, an `Analyzer` is a view on its slice, one pooled step for all 256 bands (§6) |
-| `analyzer.scene_rows` / `scene_strip` | `band.{i}.{key}`, 3 segments | the role parser, §4 |
+| `analyzer.Analyzer.step` | a Python band loop over its own arrays | **WP F**: the rack owns the per-band arrays, an `Analyzer` is a view on its slice, one pooled step for every band of both decks (§6) |
+| `analyzer.scene_rows` / `scene_strip` | `band.{i}.{key}`, 3 segments | the name parser, §4 |
 | `params.build_meta` / `build_bands` | one `chain()`, one `band.*` block | per analyzer, rebuilt per analyzer |
-| `params.SHARED_META_GROUPS` | `band` is one group | stays one group, wider ids |
-| `control.Control` | one `chain`, one `selb`, one `on_layout` | per analyzer; a selected *analyzer* beside `selb` |
+| `params.SHARED_META_GROUPS` / `PATCH_GROUPS` | `band` is shared meta, saved with the show | `band` moves to `PATCH_GROUPS`: each deck's, saved in the preset (WP H) |
+| `analyzer.legacy_layout` as the default | a new analyzer is six bands | a new `default_layout()` of eight; `legacy_layout` stays the parity anchor (WP H) |
+| `loadable` / the preset schema, DECISIONS D1 | a preset never holds the analyzer | a preset holds its analyzers; a schema step that writes the show's analyzer into every old preset (WP H) |
+| `graph` / `patches` node kinds | one fixed `analyzer` node | a patch node kind with instances, added from GRAPH, spawned as the next free one (WP H) |
+| `control.Control` | one `chain`, one `selb`, one `on_layout` | per deck and per analyzer; a selected *analyzer* beside `selb` |
 | `app.frame` | `audio.step`, one `chain` into `modulate`/`send`/`bands` | rack step; a named analyzer for the shader |
 | `routing.Router.modulate(analyzer, …)` | one analyzer's `lanes` | a rack, or a dict of lanes by scheme |
-| `routing.sink_values`, `sink_spec` | `lane:<i>`, `lane:*` | `lane@role:<i>`, `lane@role:*` |
+| `routing.sink_values`, `sink_spec` | `lane:<i>`, `lane:*` | `lane@<name>:<i>`, `lane@<name>:*` |
 | `devices.Device.send(reg, analyzer)` | **protocol signature** | `send(reg, rack)`; 7 implementations |
 | `bridge.BridgeIO.lanes(analyzer)` | one analyzer | which analyzer(s) go out the bridge |
 | `render` `u_levels[8]` / `app._bands` | the analyzer's first 8 lanes | which analyzer feeds the patterns |
@@ -472,104 +513,107 @@ Sizes are **engineering days of focused work including tests**, assuming the
 house rules are honoured (a DECISIONS row per decision, ARCHITECTURE's tables
 updated, a hand check where only a person at the rig can judge).
 
-Sized for the **16 analyzers × 16 bands** ceiling, so pooling (WP F) is in the
-build and vectorising inside one analyzer (WP A) stays out (§6.2).
-
 | WP | What | Size | Depends on |
 |---|---|---|---|
-| **B** | **Multichannel capture.** `audio-in` device kind, `max_input_channels` read, the 2-D channel bus, the file player and media mix as bus channels. One interface, no analyzer changes: analyzer 1 taps channel 1. **Starts with the hand checks** (§11): the 18i20 on the owner's Mac, and today's chain at 16 × 16 there, which decides F's place in the order (§6.1). | **2–3 d** | — |
-| **C** | **The mixer.** Taps as `(channel, gain)`, the `M[A, C]` matmul, `[[analyzers]]` in `config.toml` with its watch, gains as shared meta params, the panel's tap strip. | **3–4 d** | B |
-| **D** | **The rack and the naming.** `AudioRack` replaces `Host.audio`; the `band.<role>.{i}.*` parser; `lane@<role>`; `Device.send(reg, rack)`; `Router.modulate` taking the rack; `sink_values` qualified; the file-format mapping, backup and old-show test. | **5–7 d** | C |
-| **F** | **Pool the band axis.** The rack owns one set of per-band arrays (256 long at the ceiling); each `Analyzer` is a view on its slice (`_reshape` already re-lays the arrays by index list); one pooled `step` runs each of the chain's ~45 operations once for every band; shapers grouped by `fn`, only `sprg` scalar. First the drift measurement that sets the parity tolerance (§7); then the test, the DECISIONS rows and ARCHITECTURE's audio row. Target: 16 × 16 under 1.2 ms a frame on the 2.30 GHz container. | **3–4 d** | D |
-| **E** | **The panel.** An analyzer picker; the band editor, meters, strip and GRAPH node per analyzer; **the lane pickers for 256 lanes**, grouped by analyzer, which needs a design pass and a hand check before it is built; `graphview` one node an analyzer; which analyzer feeds `u_levels` and the bridge; the history ring only for the shown analyzer. | **5–8 d** | D |
-| **G** | **Docs, decisions, hand checks.** ARCHITECTURE §1 and §5, DECISIONS' Audio section, DEBT for anything cut, the hand checks only the rig can answer (an 18i20 plugged in, sixteen analyzers running a set). | **1–2 d** | all |
+| **I** | **Eight bands by default.** `default_layout()` of eight bands for a new analyzer and a new show; `legacy_layout()` stays the parity anchor and the `legacy6` loadable. A saved show keeps the bands it has (its layout lands first). Stands alone and can ship first. | **0.5–1 d** | — |
+| **B** | **Multichannel capture.** `audio-in` device kind, `max_input_channels` read, the 2-D channel bus, the file player and media mix as bus channels, `[[inputs]]` naming them. One interface, no analyzer changes. **Starts with the hand checks** (§11): the 18i20 on the owner's Mac, and today's chain at 16 × 16 there, which decides F's place (§6.1). | **2–3 d** | — |
+| **C** | **The mixer.** Taps as `(input name, gain)`, the `M[A, C]` matmul rebuilt when a tap or `[[inputs]]` changes, a missing name silent and said, the all-missing fallback to the default input (§5). | **3–4 d** | B |
+| **D** | **The rack and the naming.** `AudioRack` replaces `Host.audio`; the `band.<name>.{i}.*` parser; `lane@<name>`; `Device.send(reg, rack)`; `Router.modulate` taking the deck's analyzers; `sink_values` qualified. | **5–7 d** | C |
+| **H** | **Analyzers in the patch.** `band` from shared meta to `PATCH_GROUPS`; an analyzer node kind with instances, added from GRAPH and spawned as the next free one (plan 92's machinery); a patch load adding and dropping analyzers in the rack; a preset schema step that writes the show's current analyzer into every old preset, a backup before the first rewrite, the mapping and an end-to-end old-file test; module presets of the `band` group as patches of one analyzer; DECISIONS D1 amended. | **5–8 d** | D |
+| **E** | **The panel.** The analyzer section shows the selected analyzer node (editor, meters, strip, history ring only for it); add and remove analyzer from GRAPH, add and remove band as today; one GRAPH node an analyzer, one port a band; **lane pickers that list only the patch's analyzers, each with only its bands**, folded by analyzer; which analyzer feeds `u_levels` and the bridge. | **4–6 d** | H |
+| **F** | **Pool the band axis.** The rack owns one set of per-band arrays across both decks' analyzers; each `Analyzer` is a view on its slice (`_reshape` already re-lays the arrays by index list); one pooled `step` runs each of the chain's ~45 operations once for every band; shapers grouped by `fn`, only `sprg` scalar; front ends shared by tap set. First the drift measurement that sets the parity tolerance (§7); then the test, the DECISIONS rows and ARCHITECTURE's audio row. Target: the peak under 2.5 ms on the 2.30 GHz container. | **3–4 d** | D |
+| **G** | **Docs, decisions, hand checks.** ARCHITECTURE §1 and §5, DECISIONS' Audio section and D1, DEBT for anything cut, the hand checks only the rig can answer (an 18i20 plugged in, a set played with several analyzers on each deck). | **1–2 d** | all |
 
-**Total: 19–28 days.** Four to six weeks of one person's full attention;
-call it **seven to ten weeks** at a realistic pace alongside everything else.
-E is the least certain number: 3–4 days was the panel at 64 lanes, and four
-times the lanes is a design problem, not a quantity (§11).
+**Total: 24–35 days.** Five to seven weeks of one person's full attention;
+call it **nine to twelve weeks** at a realistic pace alongside everything else.
+H is the least certain number: it moves a group across file tiers, and every
+saved preset with it.
 
-F and E both depend only on D, so they can run side by side.
+Order: I any time; B → C → D; then H → E and F side by side; G last. F is
+last in priority, not in dependency: it can be cut without touching the rest.
 
 Not in the build:
 
 | WP | What | Size |
 |---|---|---|
-| ~~**A**~~ | Vectorise `Analyzer.step` inside one analyzer. Superseded by F: each analyzer would still pay the ~70 µs numpy floor, sixteen times (§6.2). | 2–3 d |
+| ~~**A**~~ | Vectorise `Analyzer.step` inside one analyzer. Superseded by F: each analyzer would still pay the ~70 µs numpy floor (§6.2). | 2–3 d |
 
-Cuts, if 19–28 days is too much:
+Cuts, if 24–35 days is too much:
 
-- **B alone (2–3 d)** — an 18i20 the one analyzer can listen to on any one of
-  its channels. No second analyzer, no mixer. The cheapest genuinely useful
-  thing, and nothing in it is thrown away later.
-- **B + C + D + F, no panel (13–18 d)** — sixteen working analyzers
-  addressable from routes, the APC40 and a show, at ≈ 1 ms a frame, with the
-  panel only able to edit analyzer 1. Usable at a rig driven from the desk.
-- **F last or not at all** — if the Mac runs today's chain at 16 × 16 under
-  ~1.5 ms (§6.1), F can wait without anything else changing.
+- **I alone (0.5–1 d)** — eight bands for every new show, today.
+- **I + B (3–4 d)** — eight bands, and an 18i20 the one analyzer can listen
+  to on any one of its channels. Nothing in it is thrown away later.
+- **I + B + C + D (11–15 d)** — several analyzers, still the rig's and shared
+  by both decks as today, configured in `config.toml`, addressable from routes.
+  H then moves them into the patch without redoing anything.
+- **Without F (−3–4 d)** — everything else, at up to ≈ 9.4 ms a frame at the
+  peak and 0.34 ms at the default.
 
 ## 10. Decisions wanted from the owner
 
-Four open, two answered.
+Four open, four answered.
 
-1. **The param spelling.** `band.<role>.{i}.{knob}` with a non-decimal role
-   (§4, [Rec]), against `band.{a}.{i}.{knob}` with a numeric analyzer index
-   and a segment-count parse. The first keeps `instance_of`'s invariant; the
-   second keeps analyzer names out of the file format. With up to 16 × 16 × the
-   band knobs in every saved show, this is the decision with the longest tail.
+1. **How a second analyzer is named** (§4): a name the patch gives it
+   (`band.kick.3.atk`, `lane@kick:3`, [Rec]), or a number like `shape.2`
+   (`band.2.3.atk`, `lane@2:3`). Every route and saved preset carries it, so
+   this is the decision with the longest tail.
 2. **One `audio-in` device per interface** (§3, [Rec]) — or the rack opens
    PortAudio itself and stays off the device list.
-3. **Where the mix lives** (§5, [Rec]): channels and roles rig, gains shared
-   meta, nothing in a patch.
-4. **Which analyzer feeds `u_levels`** (the pattern shaders read 8 lanes) and
-   **which goes out the bridge**. Simplest answer is analyzer 1; the
-   alternative is a `band.shader` / `band.bridge` picker.
+3. **Which analyzer feeds `u_levels`** (the pattern shaders read 8 lanes) and
+   **which goes out the bridge**. Simplest answer is the on-air deck's
+   analyzer 1; the alternative is a per-patch picker.
+4. **What an old preset gets when it is migrated** (WP H): the show's current
+   analyzer written into every old preset ([Rec]: every old look moves as it
+   did the day it was saved, or as near as the show allows), or the new
+   default of one analyzer of eight bands.
 
 **Answered.**
 
-5. ~~How many is the real target?~~ **Sixteen analyzers × sixteen bands**
-   (the owner, 2026-12-04; it replaces eight × eight of 2026-12-01). §6 is the
-   consequence: 4.69 ms a frame as the code stands, WP F in the build, 256
-   lanes across the rack, and the sizing in §9.
-6. ~~Keep the reference parity bit-exact?~~ **No** (the owner, 2026-12-04: no
-   need for byte-identical outputs). The parity becomes a measured tolerance
-   (§7), and F is plain numpy throughout.
+5. ~~How many is the real target?~~ **Up to sixteen analyzers × sixteen bands
+   a patch** (the owner, 2026-12-04), a peak the performer chooses.
+6. ~~Keep the reference parity bit-exact?~~ **No** (the owner, 2026-12-04).
+   The parity becomes a measured tolerance (§7).
+7. ~~Rig or patch?~~ **The patch** (the owner, 2026-12-04): analyzers, their
+   bands and their knobs are the look's, each deck's, saved in the preset;
+   DECISIONS D1 is amended for it. Which socket a name means stays the rig's
+   (§5).
+8. ~~What does a patch start with?~~ **One analyzer of eight bands**; more
+   analyzers are added as nodes, more bands up to sixteen (the owner,
+   2026-12-04).
 
 ## 11. Risks
 
+- **Moving a group across file tiers.** `band` goes from the show to the
+  preset, so every saved preset and show is touched. The schema step, the
+  backup, the mapping and the end-to-end old-file test are not optional, and
+  a look saved before must still move as it did (decision 4).
+- **Two decks, two sets.** Both decks run their patch every frame, so the peak
+  is two patches' worth of analyzers. F and the shared front ends are the
+  answer; until F, a performer who builds 16 × 16 on both decks pays ≈ 9.4 ms
+  on the container.
 - **Parity drift.** The chain carries state from frame to frame, so a
   last-bit difference compounds over a trace. The tolerance has to be measured
   over every golden trace (§7) and stay tight enough to catch a real
-  regression; a bound picked by hand would either flake or hide bugs.
-- **Shows are a file format.** `band.*` is shared meta, so every id decision
-  reaches saved shows, and at 16 × 16 there are up to sixteen times as many
-  band rows. The mapping, the backup and the end-to-end old-file test are not
-  optional.
+  regression.
 - **Hot reload.** The rack, the bus, the mix matrix and the pooled arrays are
   new fields on live objects, which hot reload does not backfill: these PRs
   say **restart**. New modules go into `hotreload.MODULES` beside `bands,
   analyzer, audio`.
-- **The ceiling is load-bearing, and now it is the code's.** 16 bands is
-  `N_MAX`, so the band count cannot grow without a code change. Cost is linear
-  in `analyzers × bands`; after F an analyzer costs ≈ 0.04 ms plus ≈ 1.7 µs a
-  band [Est], so raising the analyzer count is cheap in CPU and expensive in
-  the panel.
+- **Eight bands by default changes what a new show does.** `u_levels` reads
+  the first eight lanes, so a new show's pattern shaders get two more live
+  lanes than today's six; the APC40's shift faders stay on the first six.
+  Saved shows keep their own band count.
 - **The pooled numbers are extrapolated.** The 2026-12-01 prototype stopped at
-  192 bands; 256 is a straight-line extension of two points [Est]. F's first
-  step measures the real thing, and its 1.2 ms target is the check.
+  192 bands; 512 is a straight-line extension of two points [Est]. F's first
+  step measures the real thing.
 - **The device the owner actually has.** Everything above is measured on
   Linux containers with no interface attached. The 18i20's channel count,
   whether CoreAudio hands all 18 channels on one stream, the real block size
-  and the real Mac cost of the rack at 16 × 16 are **hand checks**, and WP B
-  starts with them.
+  and the real Mac cost are **hand checks**, and WP B starts with them.
 - **PortAudio has no channel subset** in `sounddevice`'s plain API: the stream
   opens all 18 inputs and the selection happens in software. At 48 kHz that is
-  6.9 MB/s, which is nothing, but it means an interface's full channel count
-  is always being carried.
-- **Lane sprawl in the UI — now the largest risk.** 256 lanes across the
-  rack, sixteen analyzers of sixteen. A flat picker is unusable; even grouped
-  by analyzer it is sixteen groups of sixteen. WP E needs a design and a hand
-  check before it is built, and it is the most likely package to overrun.
+  6.9 MB/s, which is nothing, but an interface's full channel count is always
+  being carried.
 
 ## 12. Not in this plan
 
