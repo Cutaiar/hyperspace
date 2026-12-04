@@ -3,12 +3,14 @@ is drawn; collapsed nodes and bundles."""
 
 from __future__ import annotations
 
+import itertools
 import json
 import time
 
 import numpy as np
 from support.graph_areas import drawn_ids
 from support.graphview import stacked, views
+from support.modulator_wiring import rig as wiring_rig
 from support.node_desk import pick_node
 from support.node_desk import rig as desk_rig  # noqa: F401
 from support.ui_shell import frame
@@ -20,6 +22,7 @@ from hyperspace import graph as G
 from hyperspace.fx import FxState
 from hyperspace.outputs import Switches
 from hyperspace.params import Registry
+from hyperspace.routing import Binding
 from tools.migration.graphmigrate import wired_wiring
 
 from ._2 import build, every_file, node_mode_view, owner_of, pane_words, thru
@@ -375,6 +378,115 @@ def test_collapsed_ends_bundle_their_cables_and_expanding_shows_each(
     said = pane_words(shell_rig.panel, view, ("bundle", other), monkeypatch, rig.nd1)
     assert any(graphview.EXPAND_TO_EDIT in s for s in said)
     assert graphview.LEAVE_WORDS not in said
+
+
+def test_an_expanded_nodes_cables_leave_its_own_ports_for_a_collapsed_neighbour():
+    """Two collapsed nodes share one wire from stub to stub. An expanded node
+    keeps each cable on its own port, ending on a collapsed neighbour's stub:
+    a wire of its own, or one bundle on that port where several cables join
+    the port to the same node — so an unpatched port has no wire."""
+    r = wiring_rig([Binding("lfo:1", "lfo.3.rate", "position", 1.0),
+                    Binding("lfo:1", "lfo.3.depth", "position", 1.0),
+                    Binding("lfo:1", "lfo.4.rate", "position", 1.0)])
+    view = graphview.build(r.router.table, r.reg, r.router)
+    out, to3, to4 = "out:lfo:1", graphview.stub_in("lfo.3"), graphview.stub_in("lfo.4")
+
+    def wires(*opened):
+        singles, bundles = graphview.wiring(view, lambda nid: nid not in opened)
+        return ({(a, b) for _c, a, b in singles},
+                {(b.src_port, b.dst_port): b.count for b in bundles})
+
+    stub = graphview.stub_out("lfo.2")
+    assert wires() == (set(), {(stub, to3): 2, (stub, to4): 1})
+    # the source expanded: its port's cables, merged only where they share both ends
+    assert wires("lfo.2") == ({(out, to4)}, {(out, to3): 2})
+    # the target expanded: each param's own wire from the collapsed source's stub
+    singles, bundles = wires("lfo.3")
+    assert singles == {(stub, "mod:lfo.3.rate"), (stub, "mod:lfo.3.depth")}
+    assert bundles == {(stub, to4): 1}
+    assert wires("lfo.2", "lfo.3", "lfo.4")[1] == {}
+
+
+def test_an_expanded_node_folds_its_unpatched_ports_into_sections():
+    """An expanded node draws a header for each named port group and, under a
+    folded one, only its patched ports; a port in no group is always drawn.
+    Unfolding a section draws the rest of it. A node whose ports are all in
+    one group has no header and draws them all."""
+    P = graphview.VPort
+    n = graphview.VNode("n", "device", "n", ports=[
+        P("out", "out", "out"),
+        P("a1", "a1", "in", param="a1", group="a", patched=True), P("a2", "a2", "in", param="a2", group="a"),
+        P("b1", "b1", "in", param="b1", group="b")])
+    assert graphview.sections(n) == ["a", "b"]
+    assert [p.id for p in graphview.visible(n)] == ["out", "a1"]
+    assert [p.id for p in graphview.visible(n, {("n", "a")})] == ["out", "a1", "a2"]
+    assert graphview.height(n) == (graphview.HEAD_H + graphview.BAND_AIR
+                                   + graphview.ROW_H * (2 + 2))
+    # a section's ports scattered among the others are drawn together, under one header
+    n.ports.append(P("a3", "a3", "in", param="a3", group="a", patched=True))
+    assert graphview.sections(n) == ["a", "b"]
+    assert [p.id for p in graphview.visible(n)] == ["out", "a1", "a3"]
+    one = graphview.VNode("m", "device", "m", ports=[P("x", "x", "in", param="x", group="a"),
+                                                     P("y", "y", "in", param="y", group="a")])
+    assert graphview.sections(one) == [] and len(graphview.visible(one)) == 2
+
+
+def test_a_slung_wires_riser_runs_outside_its_node_and_takes_a_drop():
+    """A riser leaves the pin on the pin's side of the node, clear of its edge,
+    and ends on the corner pin; a point on it is on the wire for a drop."""
+    out = ui_graph.riser((190.0, 40.0), (180.0, 120.0), 0.0, 200.0)
+    assert out[0] == (190.0, 40.0) and out[-1] == (180.0, 120.0)
+    assert {x for x, _y in out[1:3]} == {200.0 + ui_graph.RISER_OUT}
+    into = ui_graph.riser((10.0, 40.0), (12.0, 120.0), 0.0, 200.0)
+    assert {x for x, _y in into[1:3]} == {-ui_graph.RISER_OUT}
+    view = graphview.View(cables=[graphview.VCable("c", "out:a", "mod:x", kind="route")],
+                          pins={"out:a": ("n1", "a"), "mod:x": ("n2", "x")})
+    pins = {"out:a": out[0], "mod:x": (-300.0, 40.0)}
+    on_riser = (200.0 + ui_graph.RISER_OUT, 80.0)
+    assert graphview.cable_near(view, pins, on_riser, curves={"c": out}) is view.cables[0]
+
+
+def test_a_drop_where_two_wires_share_a_line_chooses_neither():
+    """A patch dropped where two wires run together is for neither; where one
+    runs alone, or is clearly the nearer, it is for that one."""
+    a, b = graphview.VCable("a", "x", "y"), graphview.VCable("b", "x", "z")
+    assert ui_graph.shared_drop([(0.0, a), (0.0, b)]) is None
+    assert ui_graph.shared_drop([(0.0, a), (ui_graph.ONTO_TIE + 3.0, b)]) is a
+    assert ui_graph.shared_drop([(2.0, b)]) is b
+
+
+def test_a_bundles_stripes_sit_inside_its_wire_at_even_steps():
+    """A bundle's stripes sit one step apart along its wire, and each has two
+    sides on the wire's two edges, so none of it shows past the wire."""
+    wide = 6.0
+    quads = ui_graph.stripes([(0.0, 0.0), (300.0, 0.0)], wide)
+    step = wide * ui_graph.STRIPE_EVERY
+    assert len(quads) == round(300.0 / step)
+    assert all({abs(y) for _x, y in q} == {wide / 2} for q in quads)        # on the two edges
+    mids = [sum(x for x, _y in q) / 4 for q in quads]
+    assert all(abs(b - a - step) < 1e-6 for a, b in itertools.pairwise(mids))
+    top = sorted(x for x, y in quads[0] if y > 0)
+    assert abs(top[1] - top[0] - step * ui_graph.STRIPE_PART) < 1e-6        # how much is dark
+
+
+def test_a_pin_is_lit_only_while_a_drawn_wire_ends_on_it():
+    """The lit pins are the ends of this frame's wires: an expanded node's
+    patched ports and a collapsed node's stub, never an expanded node's stub,
+    and not a port whose cable is not drawn because its other node is not."""
+    r = wiring_rig([Binding("lfo:1", "lfo.3.rate", "position", 1.0),
+                    Binding("lfo:1", "lfo.4.rate", "position", 1.0)])
+    view = graphview.build(r.router.table, r.reg, r.router)
+
+    def lit(opened, hidden=()):
+        return set(ui_graph.lit_pins(*graphview.wiring(
+            view, lambda nid: nid not in opened, shown=lambda nid: nid not in hidden)))
+
+    assert lit({"lfo.2"}) == {"out:lfo:1", graphview.stub_in("lfo.3"), graphview.stub_in("lfo.4")}
+    assert lit({"lfo.2", "lfo.3"}, hidden={"lfo.4"}) == {"out:lfo:1", "mod:lfo.3.rate"}
+    assert lit({"lfo.2"}, hidden={"lfo.3", "lfo.4"}) == set()
+    # a lit pin wears its wire's colour
+    tints = ui_graph.lit_pins(*graphview.wiring(view, lambda nid: nid != "lfo.2"))
+    assert tints["out:lfo:1"] is ui_graph.COLOURS[graphview.VALUE]
 
 
 def test_every_node_starts_collapsed_and_the_state_is_saved_nowhere(shell_rig):  # noqa: F811
