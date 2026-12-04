@@ -211,6 +211,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a shared meta param `tempo.trigger` that only calls `Clock.trigger`, with each LFO dropping its reset offset when it sees `clock.epoch` move and holding a late trigger itself; the bindings file, the APC40's map, ⇧B and any loadable patch route renamed through a mapping that reads an old file as it was, with a backup before the first rewrite and a test that opens an old `bindings.json` end to end.
 - **Cost while it stays:** the trigger's id and group say LFO, so a param list, ROUTING and a Learn message name an LFO control for what is the clock's; a route onto it is a patch's row on each deck rather than one meta row; and a special case in `graphview` moves its port onto the tempo node.
 
+### canvas-shares-hands-mute
+
+- **Where:** `hyperspace/graph.py:_Build._mute_hands`, `graph.Canvas`
+- **What it does now:** a picture wired into both a window and `canvas.image` is one `Shown` end, painted once. A hands composite heading that picture lays nothing over while the window's hands are muted (`Composite.mute_hands`), so the GRAPH backdrop loses the hands too, although the canvas has no mute of its own. The canvas is deliberately not counted as a reader that keeps the hands: that would switch a window's mute off whenever the page asked for its backdrop.
+- **The proper fix:** paint the chain a second time for the canvas with the mute left out: its own end, and its own key for every picture and pool texture the chain holds for the frame (`picture`, `Frame.data`), with an effect that keeps state between frames (trail, a delay's write) stepped once, not once per variant.
+- **Cost while it stays:** with a hands composite wired to a window and to the canvas, muting that window's hands hides them on the backdrop as well. A canvas wired to its own composite, or to anything the window does not show, is not affected.
+
 ### migration-writes-retired-fx-ids
 
 - **Where:** `tools/migration/graphmigrate.py` (`state_values`, `master_switch`, and the look-back and dream steps that call it)

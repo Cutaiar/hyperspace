@@ -62,18 +62,13 @@ def test_select_graph_node_publishes_the_selection_and_the_pane_shows_it(pane, m
     r, d = pane
     st = _st(r)
     seen = node_point(monkeypatch, st)
-    # nothing selected: the pane is on, with the selection view, and says so
+    # nothing selected: the pane is on, with the selection view, and it is empty
     assert r.panel.graph_selected is None
     assert st["details_rect"] is not None
     assert {f"pane.{k}" for k in ui_pane.TABS} | {"pane.sections"} <= set(d.rects)
     assert not [k for k in d.rects if k.startswith("page") and k[4:].isdigit()]    # no rail
-    said: list[str] = []
-    real = imgui.text_wrapped
-    monkeypatch.setattr(imgui, "text_wrapped", lambda s, *a: (said.append(s), real(s, *a)))
     d.run(d.wait(1))
-    assert ui_pane.NOTHING in said
     assert st["pane_drawn"] == ["selection"] and ui_pane.showing(r.panel) == ui_pane.SELECTION
-    monkeypatch.setattr(imgui, "text_wrapped", real)
 
     # a click on a node, while a section is up, brings the selection view up with it; a click
     # on the bare canvas, which selects nothing, leaves the view as it is
