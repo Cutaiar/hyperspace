@@ -2581,14 +2581,15 @@ def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
     for c, a, b in singles:
         if a in drawn and b in drawn:
             po, pi = _ends(st, view, c.id, a, b, drawn, want, boxes)
-            _risers(st, view, ((a, po), (b, pi)), *_cable(st, c, po, pi))
+            _risers(st, view, c.id, (a, po), (b, pi), *_cable(st, c, po, pi))
             wires += 1
     st["bundles"] = {}
     for b in bundles:
         if b.src_port in drawn and b.dst_port in drawn:
             po, pi = _ends(st, view, b.id, b.src_port, b.dst_port, drawn, want, boxes)
-            _risers(st, view, ((b.src_port, po), (b.dst_port, pi)), *_bundle(st, b, po, pi))
             _stripe(st, b, po, pi)
+            _risers(st, view, b.id, (b.src_port, po), (b.dst_port, pi),
+                    *_bundle(st, b, po, pi))
             st["bundles"][b.id] = b
             wires += 1
     st["wires"] = wires
@@ -4954,24 +4955,37 @@ def _stripe(st: dict, b: graphview.VBundle, a: str, z: str) -> None:
         dl.add_line(p, q, col, STRIPE_PEN)
 
 
-def _risers(st: dict, view: graphview.View, ends, col: imgui.ImVec4, thick: float) -> None:
+def riser(own: tuple, slung: tuple, left: float, right: float) -> list[tuple]:
+    """A riser's points, from a wire's `own` pin to the corner pin it is
+    `slung` from (canvas positions), round a node whose edges are at `left`
+    and `right`: out from the pin past the nearer edge, along that edge to
+    the corner's height, and in to the corner pin."""
+    (ax, ay), (bx, by) = own, slung
+    x = right + RISER_OUT if ax > (left + right) / 2 else left - RISER_OUT
+    return [(ax, ay), (x, ay), (x, by), (bx, by)]
+
+
+def _risers(st: dict, view: graphview.View, wid: str, out: tuple[str, str],
+            into: tuple[str, str], col: imgui.ImVec4, thick: float) -> None:
     """A slung wire leaves its nodes at their corners (`_ends`), not at its
-    own pins. For each of `ends` — (the wire's own pin, the pin it is drawn
-    from) — that differ, a riser in the wire's colour joins the two: out
-    from the pin past the node's edge, along the edge to the corner, and in
-    to the sling pin. So a lit pin always has its wire on it, and two wires
-    slung round the same corner still part at their own ports."""
+    own pins. At each end — `out` and `into`, each (the wire's own pin, the
+    pin it is drawn from) — where the two differ, a riser (`riser`) in the
+    wire's colour joins them. So a lit pin always has its wire on it, and
+    two wires slung round the same corner still part at their own ports.
+    The risers join wire `wid`'s points in `st["curves"]`, so a drop onto
+    one lands on the wire."""
     xy = st["pin_xy"]
-    for own, slung in ends:
+    dl = imgui.get_window_draw_list()
+    for (own, slung), first in ((out, True), (into, False)):
         if own == slung or own not in xy or slung not in xy:
             continue
         k = ed.NodeId(_id(st, "n:" + graphview.node_of(view, own)))
         p, sz = ed.get_node_position(k), ed.get_node_size(k)
-        (ax, ay), (bx, by) = xy[own], xy[slung]
-        x = p.x + sz.x + RISER_OUT if ax > p.x + sz.x / 2 else p.x - RISER_OUT
-        dl = imgui.get_window_draw_list()
-        dl.add_polyline([imgui.ImVec2(*at) for at in ((ax, ay), (x, ay), (x, by), (bx, by))],
-                        ui.u32(col), thick, 0)
+        points = riser(xy[own], xy[slung], p.x, p.x + sz.x)
+        dl.add_polyline([imgui.ImVec2(*at) for at in points], ui.u32(col), thick, 0)
+        curve = st["curves"].get(wid)
+        if curve is not None:                   # the pin end first, the corner end last
+            st["curves"][wid] = [*points[:-1], *curve] if first else [*curve, *points[-2::-1]]
 
 
 def _cable(st: dict, c: graphview.VCable, a: str | None = None,

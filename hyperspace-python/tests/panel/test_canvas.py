@@ -431,6 +431,21 @@ def test_an_expanded_node_folds_its_unpatched_ports_into_sections():
     assert graphview.sections(one) == [] and len(graphview.visible(one)) == 2
 
 
+def test_a_slung_wires_riser_runs_outside_its_node_and_takes_a_drop():
+    """A riser leaves the pin on the pin's side of the node, clear of its edge,
+    and ends on the corner pin; a point on it is on the wire for a drop."""
+    out = ui_graph.riser((190.0, 40.0), (180.0, 120.0), 0.0, 200.0)
+    assert out[0] == (190.0, 40.0) and out[-1] == (180.0, 120.0)
+    assert {x for x, _y in out[1:3]} == {200.0 + ui_graph.RISER_OUT}
+    into = ui_graph.riser((10.0, 40.0), (12.0, 120.0), 0.0, 200.0)
+    assert {x for x, _y in into[1:3]} == {-ui_graph.RISER_OUT}
+    view = graphview.View(cables=[graphview.VCable("c", "out:a", "mod:x", kind="route")],
+                          pins={"out:a": ("n1", "a"), "mod:x": ("n2", "x")})
+    pins = {"out:a": out[0], "mod:x": (-300.0, 40.0)}
+    on_riser = (200.0 + ui_graph.RISER_OUT, 80.0)
+    assert graphview.cable_near(view, pins, on_riser, curves={"c": out}) is view.cables[0]
+
+
 def test_a_bundles_stripes_cross_its_wire_at_even_steps():
     """A bundle's stripes sit one step apart along its wire, each as long as
     the wire is wide (leaning along it), centred on the wire."""
