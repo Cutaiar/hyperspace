@@ -14,27 +14,34 @@ from support.ui_pane import _st
 from support.ui_shell import build_rig, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
-from hyperspace import app, devices, graphview, kinect, ui_graph, ui_kinect, ui_pane
+from hyperspace import app, devices, graphview, kinect, ui, ui_graph, ui_kinect, ui_pane
 from hyperspace.ui import PAGE_KEYS
 
 from ._3 import pane  # noqa: F401
 
 
 def node_point(monkeypatch, st) -> dict:
-    """Each frame: a node drawn on the canvas, left of the pane, as (its id, a screen point
-    inside its title) — read while the editor draws."""
+    """Each frame: the left-most node with a selection view drawn on the canvas, left of the
+    pane, as (its id, a screen point inside its title) —
+    read while the editor draws — and under "points" every such node's point, by id."""
     seen: dict = {}
     real = ui_graph._moved
 
     def moved(panel, st_, view):
-        left = st_["details_rect"][0][0] if st_.get("details_rect") else 1e9
+        (left, top), (_w, h) = st_.get("details_rect") or ((1e9, 0.0), (0.0, 1e9))
+        points = seen["points"] = {}
         for n in view.nodes:
             if n.kind == "modifier" or not ui_graph.drawn_node(st_, n):
                 continue
             at = ed.canvas_to_screen(ed.get_node_position(ed.NodeId(ui_graph._id(st_, "n:" + n.id))))
-            if 0 < at.x + 12 < left - 20 and at.y > 0:
-                seen["node"] = (n.id, (at.x + 12, at.y + 8))
-                break
+            if 0 < at.x + 12 < left - 20 and 0 < at.y < top + h - 20:
+                points[n.id] = (at.x + 12, at.y + 8)
+        plain = [(xy, nid) for nid, xy in points.items()
+                 if ui_graph.page_node(view.node(nid)) is None
+                 and view.node(nid).kind not in graphview.FRAME_VKINDS]
+        if plain:
+            xy, nid = min(plain)
+            seen["node"] = (nid, xy)
         return real(panel, st_, view)
     monkeypatch.setattr(ui_graph, "_moved", moved)
     return seen
@@ -75,7 +82,7 @@ def test_select_graph_node_publishes_the_selection_and_the_pane_shows_it(pane, m
     d.run(d.click("pane.selection"), d.park(), d.wait(1))
     view = ui_graph.view_of(r.panel)
     node = next(n for n in view.nodes if n.kind != "modifier" and n.id != nid
-                and ui_graph.drawn_node(st, n))
+                and ui_graph.page_node(n) is None and ui_graph.drawn_node(st, n))
     r.panel.select_graph_node(node.id)
     d.run(d.wait(3))
     assert r.panel.graph_selected == node.id
@@ -100,6 +107,92 @@ def test_select_graph_node_publishes_the_selection_and_the_pane_shows_it(pane, m
     assert ui_pane.showing(r.panel) == "output" and st["pane_drawn"] == ["output"]
 
 
+def test_page_nodes_are_the_meta_controllers_nodes_with_a_section():
+    """The Leap, the analyzer, a window, All outputs and the meta sections' param groups
+    each name their section and have no open-on chip; every other node has no section."""
+    V = graphview.VNode
+    pages = [
+        (V("device:leap", "device", "leap", ref=NS(kind="hands")), "hands"),
+        (V("device:hands", "device", "hands", ref=NS(kind="hands")), "hands"),
+        (V("device:leap", "device", "leap", placeholder=True,
+           ports=[graphview.VPort("hand:left.y", "left.y", "out", addr="hand:left.y")]),
+         "hands"),
+        (V("analyzer", "analyzer", "analyzer"), "analyzer"),
+        (V("render:output.2", "output", "output.2"), "output"),
+        (V("render:output.all", "output", "All outputs"), "output"),
+        (V("group:master", "group", "master"), "audio"),
+        (V("group:band", "group", "band"), "analyzer"),
+        (V("group:output", "group", "output"), "output"),
+        (V("group:hands", "group", "hands"), "hands"),
+    ]
+    for n, key in pages:
+        assert ui_graph.page_node(n) == key, n.id
+        assert ui_graph.home_page(n) is None, n.id
+        assert key in ui_pane.KEYS
+    for n in (V("render:hands", "render", "hands"), V("render:hands.2", "render", "hands.2"),
+              V("device:pad", "device", "pad"), V("device:apc40", "device", "apc40"),
+              V("group:fx", "group", "fx"), V("group:tempo", "group", "tempo"),
+              V("lfo.1", "lfo", "lfo 1"), V("render:channel.a", "channel", "a"),
+              V("device:leap", "device", "leap", ref=NS(kind="kinect")),
+              V("device:apc40", "device", "apc40", placeholder=True,
+                ports=[graphview.VPort("cc:0:16", "16", "out", addr="cc:0:16")])):
+        assert ui_graph.page_node(n) is None, n.id
+    assert ui_graph.home_page(V("group:fx", "group", "fx")) is None       # no FX page
+
+
+def test_a_page_node_shows_its_section_in_place_of_the_selection(pane, monkeypatch):  # noqa: F811
+    """A click on a page node selects it on the canvas and shows its section, with no ←
+    chip; one selected by code while the selection is up shows its section too, as does
+    the selection chip while one is selected. The history holds the sections, never a
+    selection view of a page node, so ⌘[ walks back past them. A click on any other node
+    shows the selection."""
+    r, d = pane
+    p, st = r.panel, _st(r)
+    seen = node_point(monkeypatch, st)
+    hist = p.history = ui.PageHistory(ui.view_of(p))
+
+    def note(frames=1):
+        for _ in range(frames):
+            yield
+            hist.note(ui.view_of(p))
+
+    d.run(note(2))
+    view = ui_graph.view_of(p)
+    pages = {n.id: ui_graph.page_node(n) for n in view.nodes if ui_graph.page_node(n) is not None}
+    assert {"analyzer", "render:output.all", "group:master", "group:band", "group:output",
+            "group:hands"} <= set(pages)
+    clicked = [pid for pid in pages if pid in seen["points"]]
+    assert "analyzer" in clicked
+    nid, at = seen["node"]
+
+    def shows(pid):
+        key = pages[pid]
+        assert p.graph_selected == pid, pid
+        assert ui_pane.showing(p) == key and st["pane_drawn"] == [key], pid
+        assert "pane.back" not in d.rects and "graph.side.open" not in d.rects
+        d.run(d.click("pane.selection"), d.park(), note(2))
+        assert ui_pane.showing(p) == key and p.graph_selected == pid
+
+    for pid in clicked:
+        d.run(d.click(at), note(3))                     # an ordinary node: its selection view
+        assert p.graph_selected == nid and ui_pane.showing(p) == "selection"
+        d.run(d.click(seen["points"][pid]), d.park(), note(3))
+        shows(pid)
+    for pid in (pid for pid in pages if pid not in clicked):    # off screen: by code
+        p.select_graph_node(nid)
+        d.run(note(4))
+        d.run(d.click("pane.selection"), d.park(), note(2))
+        assert p.graph_selected == nid and ui_pane.showing(p) == "selection"
+        p.select_graph_node(pid)
+        d.run(note(4))
+        shows(pid)
+    slot = PAGE_KEYS.index("graph")
+    assert not [v for v in hist.visited if v[0] == slot and v[1] in pages]
+    ui.go_view(p, hist.step(-1))                        # back from the last section: the node before
+    d.run(note(4))
+    assert ui_pane.showing(p) == "selection" and p.graph_selected == nid
+
+
 def test_open_on_shows_the_nodes_section_and_back_returns(pane):  # noqa: F811
     """A node's **open on …** shows its section at the pane's height, with a
     ← chip back to the node; a section the node does not lead to has none."""
@@ -107,7 +200,7 @@ def test_open_on_shows_the_nodes_section_and_back_returns(pane):  # noqa: F811
     st = _st(r)
     view = ui_graph.view_of(r.panel)
     node, home = next((n, ui_graph.home_page(n)) for n in view.nodes
-                      if ui_graph.home_page(n) is not None)
+                      if ui_graph.home_page(n) is not None and ui_graph.drawn_node(st, n))
     r.panel.select_graph_node(node.id)
     d.run(d.wait(3))
     d.run(d.click("graph.side.open"), d.park(), d.wait(2))

@@ -23,18 +23,22 @@ node B to node A selects A again and centres it (`ui.go_view`).
 
 **Every view has a mouse route** (nothing
 stranded). Over the body, a row of chips (`_bar`) wrapping at the pane's
-edge: **selection** and the five sections no canvas node leads to (`TABS`:
-patches, audio, routing, players, system), then a **sections**
-chip whose menu holds the other nine (`MENU`, each also a node's
-**open on …**). The lit chip is the view; the menu's chip names the view
-while it is one of the nine. A section opened from the selected node's
+edge: **selection** and the five sections no node's **open on …** leads
+to (`TABS`: patches, audio, routing, players, system), then a **sections**
+chip whose menu holds the other nine (`MENU`; most also a node's
+**open on …**, or a page node's click). The lit chip is the view; the
+menu's chip names the view while it is one of the nine. A section opened from the selected node's
 **open on …** has a **← <node>** chip back to it (`draw`'s `home`).
 
 **A click on the canvas shows the selection** (`ui_graph.page`): a node,
 a cable or a group picked by the mouse brings the selection view up, so
-what was clicked is what the pane shows. A selection made by code
-(OUTPUT's open on GRAPH, a controller) leaves the view
-where it is: the section being worked in is not thrown away.
+what was clicked is what the pane shows. A selection made by code (OUTPUT's
+open on GRAPH, a controller) leaves the view
+where it is: the section being worked in is not thrown away. A page node
+(`ui_graph.page_node`: the Leap, the analyzer, an output, the meta
+controller's param groups) has no selection view: the selection, while
+one is selected, is its section (`show`), so a click on it shows that
+section and the history holds the section, not the node.
 
 Each section's body is a child of its own (``pane.<key>/##body``), so it
 scrolls by itself and imgui keeps each one's scroll: back to a section is
@@ -200,7 +204,12 @@ def showing(panel) -> str:
 def show(panel, key: str) -> None:
     """Show view `key` in the pane: through ``ui.page`` (so its history, ⌘[
     / ⌘], has it too), straight on `Panel.page` for a panel without the
-    param."""
+    param. The selection, while a page node is what is selected
+    (`ui_graph.page_node`, as of the latest draw), is that node's section:
+    the history never holds a selection view of one."""
+    if key == SELECTION:
+        from . import ui_graph  # (late: ui_graph imports this module)
+        key = (panel.__dict__.get(ui_graph.STATE) or {}).get("sel_page") or key
     k = slot_of(key)
     if "ui.page" in getattr(panel, "reg", ()):
         panel.reg["ui.page"].set(k)
