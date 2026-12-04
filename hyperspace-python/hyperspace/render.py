@@ -102,6 +102,7 @@ from __future__ import annotations
 import contextlib
 import math
 import time
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, Self, cast
@@ -245,6 +246,9 @@ EYE_W = f"{EYE_NEAR * 1.2:.6f}"     # the nearest clip w a stroke end is kept at
 # writes depth only above this alpha (`Renderer._depth_pass`). Faint
 # fills and far edges stay see-through to depth as they are to the eye
 DEPTH_ALPHA = 0.25
+# an opaque face's fragment writes depth before its colour only over this
+# coverage (`Renderer._solid_faces`): a fading face hides nothing
+SOLID_ALPHA = 0.99
 
 # The depth-aware composite (`LAYER_FS`, `Renderer.lay`): a
 # layer's texel is hidden where the scene's visible surface is nearer the
@@ -452,12 +456,14 @@ in float in_w4;      // the 4D divisor: × the clip w, so the uv is perspective-
 in vec2 in_uv;       // face-local coordinates
 in float in_alpha;
 in float in_fid;     // face index within the shape
+in float in_weight;  // the alpha without its depth cue (FACE_FORMAT)
 in vec4 in_inst;     // this copy: centre (xy, world), scale (z), alpha (w)
 uniform mat4 u_vp;
 uniform mat4 u_model;
 out vec2 v_uv;
 out float v_alpha;
 out float v_fid;
+out float v_weight;
 out vec3 v_world;    // the world point, for the face's facing (FACE_FS_TAIL)
 void main() {
     vec4 q = vec4(in_pos * in_inst.z + vec3(in_inst.xy, 0.0), 1.0);
@@ -466,6 +472,7 @@ void main() {
     v_uv = in_uv;
     v_alpha = in_alpha * in_inst.w;
     v_fid = in_fid;
+    v_weight = in_weight * in_inst.w;
     v_world = wp.xyz;
 }
 """
@@ -501,6 +508,7 @@ FACE_FS_HEAD = """
 in vec2 v_uv;
 in float v_alpha;
 in float v_fid;
+in float v_weight;           // what the face covers when opaque
 in vec3 v_world;
 out vec4 f_color;
 """ + FACE_UNIFORMS + """
@@ -568,12 +576,12 @@ void main() {
         face_px(v_uv, v_fid, rgb, shade);
     }
     // the opacity moves the shade from the coverage into the colour: at 0
-    // the shade is how much the face covers; at 1 the face covers by its
-    // vertex alpha alone, lit by its shade (÷ 2.8, its full intensity) ×
-    // the brightness × its facing — full face-on to the eye, FACING_FLOOR
-    // edge-on, either side (a projected 4D face has no outside)
+    // the face covers its alpha × its shade; at 1 its weight, lit by its
+    // shade (÷ 2.8, its full intensity) × the brightness × its facing —
+    // full face-on to the eye, FACING_FLOOR edge-on, either side (a
+    // projected 4D face has no outside)
     float k = u_solid.x;
-    float a = v_alpha * mix(shade, 1.0, k);
+    float a = mix(v_alpha * shade, v_weight, k);
     float lit = clamp(shade / 2.8, 0.0, 1.0) * u_solid.y;
     if (k > 0.0) {
         vec3 n = cross(dFdx(v_world), dFdy(v_world));
@@ -692,11 +700,13 @@ void main() {
 """
 
 # the three vertex buffers' layouts, one row per vertex, and the copies':
-#   face  — position (3), 4D divisor, uv (2), alpha, face id
+#   face  — position (3), 4D divisor, uv (2), alpha, face id, weight (the
+#           alpha without its depth cue: what an opaque face covers)
 #   edge  — end a (3), end b (3), corner (end, side), width (logical px), alpha, rgb (3)
 #   point — position (3), corner (2), radius (framebuffer px), alpha, rgb (3)
 #   inst  — per copy: centre (2, world), scale, alpha
-FACE_FORMAT = "3f 1f 2f 1f 1f"
+FACE_FORMAT = "3f 1f 2f 1f 1f 1f"
+FACE_ATTRS = ("in_pos", "in_w4", "in_uv", "in_alpha", "in_fid", "in_weight")
 LINE_FORMAT = "3f 3f 2f 1f 1f 3f"
 POINT_FORMAT = "3f 2f 1f 1f 3f"
 INST_FORMAT = "4f/i"
@@ -1575,7 +1585,7 @@ class Renderer:
         self._blank = ctx.texture((1, 1), 4)
         self._lbuf = ctx.buffer(reserve=1200 * 6 * 13 * 4, dynamic=True)
         self._pbuf = ctx.buffer(reserve=600 * 6 * 10 * 4, dynamic=True)
-        self._fbuf = ctx.buffer(reserve=2160 * 3 * 8 * 4, dynamic=True)
+        self._fbuf = ctx.buffer(reserve=2160 * 3 * 9 * 4, dynamic=True)
         self._ibuf = ctx.buffer(reserve=MAX_INSTANCES * 4 * 4, dynamic=True)   # the copies
         self._build_wire_programs()
         # the media channels (media/channels.MediaState): app.main
@@ -1748,7 +1758,7 @@ class Renderer:
             cover_prog = ctx.program(vertex_shader=COVER_VS, fragment_shader=COVER_FS)
             made.append(cover_prog)
             cvao = ctx.vertex_array(cover_prog,
-                                    [(self._fbuf, "3f 1f 16x", "in_pos", "in_w4"), inst])
+                                    [(self._fbuf, "3f 1f 20x", "in_pos", "in_w4"), inst])
             made.append(cvao)
             pvao = ctx.vertex_array(points, [(self._pbuf, POINT_FORMAT, "in_pos", "in_corner",
                                               "in_size", "in_alpha", "in_rgb"), inst])
@@ -1923,7 +1933,7 @@ class Renderer:
             made.append(seed)
             fvao = ctx.vertex_array(
                 prog,
-                [(self._fbuf, FACE_FORMAT, "in_pos", "in_w4", "in_uv", "in_alpha", "in_fid"),
+                [(self._fbuf, FACE_FORMAT, *FACE_ATTRS),
                  (self._ibuf, INST_FORMAT, "in_inst")],
             )
             made.append(fvao)
@@ -4041,19 +4051,18 @@ class Renderer:
                 nfaces = int(tris[:, 3].max()) + 1
                 fdens = min(1.0, 24.0 / max(nfaces, 1))
                 fa = (0.010 + 0.055 * tt * tt) * s.bright * (0.35 + 0.65 * fdens)
-                # the opacity takes the fill to 1 (the brightness then lights
-                # the face's colour, FACE_FS_TAIL)
-                k = _faces_opacity(s)
-                fa = fa * (1.0 - k) + k
                 to = tris[torder]
+                weight = np.ones(len(tris))
                 if st is not None:
                     fa = fa * st["f_alpha"][to[:, 3]]
+                    weight = weight * st["f_alpha"][to[:, 3]]
                 if tri_alpha is not None:
                     # each triangle's own weight (a fractal's solid: out as
                     # it splits, in the fog)
                     fa = fa * tri_alpha[torder]
+                    weight = weight * tri_alpha[torder]
                 uv = tri_uv[torder]
-                fverts = np.empty((len(tris) * 3, 8), dtype=np.float32)
+                fverts = np.empty((len(tris) * 3, 9), dtype=np.float32)
                 for corner in range(3):
                     fverts[corner::3, 0:3] = P[to[:, corner]]
                     fverts[corner::3, 3] = w4[to[:, corner]]
@@ -4061,13 +4070,16 @@ class Renderer:
                     fverts[corner::3, 5] = uv[:, corner, 1]
                     fverts[corner::3, 6] = fa
                     fverts[corner::3, 7] = to[:, 3]
+                    fverts[corner::3, 8] = weight
                 # a fill is at most 2.8× its vertex alpha: the face shader's
                 # shade is mix(1, 2.8·v.a, mix) with v clamped to [0, 1] in
                 # FACE_PX, mix(shade, 2.8, ba) under a bitmap, and 2.8·t.a
-                # from an RGBA8 picture, and its alpha mix(shade, 1, opacity)
-                # — the depth pass's skip bound rests on that clamp
-                # (patterns.glsl cannot exceed it)
-                ps.fverts, ps.f_top = fverts, float(fa.max()) * 2.8
+                # from an RGBA8 picture, and its alpha is mixed from that
+                # toward its weight by the opacity — the depth pass's skip
+                # bound rests on that clamp (patterns.glsl cannot exceed it)
+                k = _faces_opacity(s)
+                ps.fverts = fverts
+                ps.f_top = float(fa.max()) * 2.8 * (1.0 - k) + float(weight.max()) * k
 
         if s.lines:
             eo = E[order]
@@ -4236,9 +4248,9 @@ class Renderer:
                 p = self._face_prog
                 self._camera_uniforms(p, mats, -1.0)
                 self._face_uniforms(p, s, t_m)
-                p["u_solid"].value = (_faces_opacity(s), float(s.bright))
+                cast(moderngl.Uniform, p["u_solid"]).value = (_faces_opacity(s), float(s.bright))
                 try:                    # a face program built without the facing has none
-                    p["u_eye"].value = eye_at
+                    cast(moderngl.Uniform, p["u_eye"]).value = eye_at
                 except KeyError:
                     pass
                 if getattr(self, "_face_plain", False):
@@ -4260,9 +4272,12 @@ class Renderer:
                     screen = int(getattr(self.fx.state, "face_map", 0)) == SCREEN
                     p["u_pic_on"].value = 2 if screen else 1
                     p["u_pic_fb"].value = tuple(float(x) for x in self.scene.size)
-                with self._solid_faces(fbo, has_depth and _faces_opacity(s) >= 1.0) as solid:
-                    self._fvao.render(moderngl.TRIANGLES, vertices=len(fverts),
-                                      instances=copies)
+                vao, n = self._fvao, len(fverts)
+
+                def faces() -> None:
+                    vao.render(moderngl.TRIANGLES, vertices=n, instances=copies)
+                solid = self._solid_faces(fbo, has_depth and _faces_opacity(s) >= 1.0, p,
+                                          blend, faces)
                 self._face_verts = len(fverts)
                 if not solid:          # opaque: their depth is written already
                     draws.append((self._fvao, len(fverts), p, ps.f_top))
@@ -4344,25 +4359,30 @@ class Renderer:
                     nfaces = int(spec.tri_face.max()) + 1
                     fdens = min(1.0, 24.0 / max(nfaces, 1))
                     k = _faces_opacity(s)
-                    put(fp, "u_face", (float(s.bright), 0.35 + 0.65 * fdens, k))
+                    put(fp, "u_face", (float(s.bright), 0.35 + 0.65 * fdens))
                     put(fp, "u_solid", (k, float(s.bright)))
                     put(fp, "u_eye", _eye_point(np.frombuffer(mats[0], "f4").reshape(4, 4).T))
-                    # opaque faces blend over, not add, and write their
-                    # depth, so they hide what is behind them unsorted
+                    # opaque faces blend over, not add, and their depth goes
+                    # first, so they hide what is behind them unsorted
                     fbo = self.ctx.fbo
                     on = k >= 1.0 and getattr(fbo, "depth_attachment", None) is not None
-                    if on:
-                        fractal_gl.blend(self.ctx, blend)
-                    try:
-                        with self._solid_faces(fbo, on) as solid:
+                    go = None
+
+                    def faces() -> None:
+                        nonlocal go
+                        if go is None:
                             go = cd.draw(name, "faces", "faces", fp, inst)
-                    finally:
-                        fractal_gl.blend(self.ctx, add)
+                        else:
+                            go()
+                    solid = self._solid_faces(fbo, on, fp, blend, faces)
+                    fractal_gl.blend(self.ctx, add)
                     if go is not None:
                         if not solid:
-                            # the most a fill's vertex alpha can be, × 2.8 (draw_scene)
-                            top = float(wk.face_a.max()) * (0.065 * s.bright * (1.0 - k) + k)
-                            draws.append((None, 0, fp, top * 2.8, go))
+                            # the most a fill's alpha can be (draw_scene's
+                            # bound: 2.8 × its alpha, mixed toward its weight)
+                            wmax = float(wk.face_a.max())
+                            top = wmax * 0.065 * s.bright * 2.8 * (1.0 - k) + wmax * k
+                            draws.append((None, 0, fp, top, go))
 
                         def cover(cp=cd.cover, rows=inst):
                             vp, model = self._scene_mats
@@ -4401,26 +4421,43 @@ class Renderer:
         finally:
             fractal_gl.blend(self.ctx, blend)
 
-    @contextlib.contextmanager
-    def _solid_faces(self, fbo: moderngl.Framebuffer, on: bool):
-        """Opaque faces' draw (`view.faces_opacity` at 1), when `on`: depth
-        written with the colour, before the lines and points, which it then
-        hides behind them. The faces' depth is pushed back a little
-        (polygon offset) so their own edges, at the same depth, stay in
-        front. Yields `on`."""
+    def _solid_faces(self, fbo: moderngl.Framebuffer, on: bool, prog: moderngl.Program,
+                     blend: tuple, draw: Callable[[], None]) -> bool:
+        """The faces' draw, `draw()`; when `on` (`view.faces_opacity` at 1,
+        a depth buffer bound), opaque: first their depth alone, written only
+        where a fragment covers fully (over `SOLID_ALPHA`), then their colour
+        over the pass's `blend`, depth-tested (≤) against it and writing
+        none. A fully covering face hides what is behind it, the lines and
+        points drawn after included, whatever order the faces come in; a
+        fading one (a layer's weight, a fractal's fog) hides nothing. Their
+        depth is pushed back a little (polygon offset) so their own edges,
+        at the same depth, stay in front. Returns `on`."""
         if not on:
-            yield False
-            return
-        ctx = self.ctx
-        fbo.depth_mask = True
-        fbo.use()
-        cast(Any, ctx).polygon_offset = (1.0, 1.0)
+            draw()
+            return False
+        ctx = cast(Any, self.ctx)
+        depth_alpha = cast(moderngl.Uniform, prog["u_depth_alpha"])
+        ctx.polygon_offset = (1.0, 1.0)
         try:
-            yield True
-        finally:
-            cast(Any, ctx).polygon_offset = (0.0, 0.0)
+            fbo.depth_mask = True
+            fbo.use()
+            ctx.blend_func = moderngl.ZERO, moderngl.ONE
+            depth_alpha.value = SOLID_ALPHA
+            draw()
+            depth_alpha.value = -1.0
             fbo.depth_mask = False
             fbo.use()
+            ctx.blend_func = blend
+            ctx.depth_func = "<="
+            draw()
+        finally:
+            ctx.polygon_offset = (0.0, 0.0)
+            ctx.depth_func = "<"
+            depth_alpha.value = -1.0
+            ctx.blend_func = blend
+            fbo.depth_mask = False
+            fbo.use()
+        return True
 
     def _depth_pass(self, fbo: moderngl.Framebuffer, draws: list[tuple], mats: tuple,
                     blend: tuple, copies: int = 1) -> None:

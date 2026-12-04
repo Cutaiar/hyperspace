@@ -754,3 +754,23 @@ def test_pulses_hats_still_sparkle_hours_into_a_set():
             assert 0.5 * start < lit(t) < 2.0 * start, t
     finally:
         ctx.release()
+
+
+@pytest.mark.slow
+def test_half_opaque_faces_under_opaque_media_never_cover_fully(ctx):
+    """Each pixel of a tetrahedron is under two faces: at opacity 0.5 each
+    covers half its full coverage more than its translucent one, so the
+    window's alpha stays short of 1; at 1 it reaches it."""
+    from hyperspace.render import Renderer
+
+    card = _card()
+
+    def alpha(k):
+        r = _carded(Renderer(ctx), card)
+        r.bg_alpha = 0.0
+        a = _fdraw(ctx, r, _face_view(card, shape=26, cut_through=False,
+                                      faces_opacity=k))[..., 3]
+        return int(a.max())
+
+    assert alpha(0.0) < alpha(0.5) < 240
+    assert alpha(1.0) == 255
