@@ -3005,6 +3005,14 @@ def sections(n: VNode) -> list[str]:
     return [g for g in groups if g] if len(groups) > 1 else []
 
 
+def by_section(n: VNode) -> list[VPort]:
+    """Node `n`'s ports with each group's together, the groups in the order
+    their first ports come and each group's ports in their own order — so a
+    section is drawn once, however its ports are scattered among the rest."""
+    order = {g: i for i, g in enumerate(dict.fromkeys(p.group for p in n.ports))}
+    return sorted(n.ports, key=lambda p: order[p.group])
+
+
 def visible(n: VNode, unfolded=frozenset()) -> list[VPort]:
     """The ports expanded node `n` draws. A section (`sections`) starts
     folded: its header says how many ports it holds, and under it are only
@@ -3012,7 +3020,7 @@ def visible(n: VNode, unfolded=frozenset()) -> list[VPort]:
     until it is unfolded (`(node id, group)` in `unfolded`). A port in no
     section is always drawn."""
     folds = set(sections(n))
-    return [p for p in n.ports
+    return [p for p in by_section(n)
             if p.patched or p.group not in folds or (n.id, p.group) in unfolded]
 
 

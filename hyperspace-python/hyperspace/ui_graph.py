@@ -3637,7 +3637,7 @@ def _node(st: dict, n: graphview.VNode, drawn: set[str]) -> None:
         group = ""
         heads = graphview.sections(n)
         bands: list[tuple[float, bool]] = []    # each section row's top, and is it a header
-        for port in (n.ports if heads else ports):
+        for port in (graphview.by_section(n) if heads else ports):
             if port.group != group:
                 group = port.group
                 if group in heads:
@@ -4765,10 +4765,11 @@ def _body_of(st: dict, n: graphview.VNode):
 
 
 def _thumb(st: dict, n: graphview.VNode) -> None:
-    """Node `n`'s picture as its body: a box at the node's width,
-    `graphview.THUMB_H` tall, black, the thumbnail fitted whole in it
-    (`backdrop_rect`) at its shade; GL's rows, so drawn upside down in v
-    as the backdrop is."""
+    """Node `n`'s picture as its body: a black box from the title band's
+    foot down `graphview.THUMB_H` of the node's content, and from one side
+    of the node to the other inside its border — no padding over it or
+    beside it — the thumbnail fitted whole in it (`backdrop_rect`) at its
+    shade; GL's rows, so drawn upside down in v as the backdrop is."""
     p0 = imgui.get_cursor_screen_pos()
     if st.get("rec") is not None:               # `_node_shown`
         st["rec"].thumb = (p0.x, p0.y)
@@ -4776,12 +4777,16 @@ def _thumb(st: dict, n: graphview.VNode) -> None:
     hovered = imgui.is_item_hovered()
     if hovered:                                 # the hover gives details
         st["thumb_hover"] = n.id
-    p1 = imgui.ImVec2(p0.x + NODE_W, p0.y + graphview.THUMB_H)
+    style = ed.get_style()
+    pad, edge = style.node_padding, style.node_border_width     # (left, top, right, bottom)
+    # the title row leaves one item gap over the first thing under its band
+    q0 = imgui.ImVec2(p0.x - pad.x + edge, p0.y - imgui.get_style().item_spacing.y)
+    q1 = imgui.ImVec2(p0.x + NODE_W + pad.z - edge, p0.y + graphview.THUMB_H)
     dl = imgui.get_window_draw_list()
-    dl.add_rect_filled(p0, p1, ui.u32(imgui.ImVec4(*THUMB_GROUND)))
+    dl.add_rect_filled(q0, q1, ui.u32(imgui.ImVec4(*THUMB_GROUND)))
     tex, k = _body_of(st, n)
     if tex is not None and k > 0.0 and getattr(tex, "glo", 0) != 0:
-        a, b = backdrop_rect((p0.x, p0.y), (NODE_W, graphview.THUMB_H), tuple(tex.size))
+        a, b = backdrop_rect((q0.x, q0.y), (q1.x - q0.x, q1.y - q0.y), tuple(tex.size))
         dl.add_image(imgui.ImTextureRef(tex.glo), imgui.ImVec2(*a), imgui.ImVec2(*b),
                      imgui.ImVec2(0, 1), imgui.ImVec2(1, 0), ui.u32(imgui.ImVec4(k, k, k, 1.0)))
     if has_card(n) and not st.get("far"):       # (zoomed out: too small to read or click)

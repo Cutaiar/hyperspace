@@ -421,6 +421,10 @@ def test_an_expanded_node_folds_its_unpatched_ports_into_sections():
     assert [p.id for p in graphview.visible(n, {("n", "a")})] == ["out", "a1", "a2"]
     assert graphview.height(n) == (graphview.HEAD_H + graphview.BAND_AIR
                                    + graphview.ROW_H * (2 + 2))
+    # a section's ports scattered among the others are drawn together, under one header
+    n.ports.append(P("a3", "a3", "in", param="a3", group="a", patched=True))
+    assert graphview.sections(n) == ["a", "b"]
+    assert [p.id for p in graphview.visible(n)] == ["out", "a1", "a3"]
     one = graphview.VNode("m", "device", "m", ports=[P("x", "x", "in", param="x", group="a"),
                                                      P("y", "y", "in", param="y", group="a")])
     assert graphview.sections(one) == [] and len(graphview.visible(one)) == 2
