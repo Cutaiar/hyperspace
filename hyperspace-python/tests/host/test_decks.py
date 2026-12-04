@@ -18,7 +18,8 @@ from support.undo import DT, boot
 
 from hyperspace import app, graphview, lfo, loadable, tempo, undo
 from hyperspace.analysis import Analyser
-from hyperspace.analyzer import CEIL, Analyzer
+from hyperspace.analyzer import Analyzer
+from hyperspace.bands import CEIL
 from hyperspace.control import Control
 from hyperspace.deck import KEYS, MIDDLE, MOUSE, Deck, MetaController
 from hyperspace.fx import FxState
