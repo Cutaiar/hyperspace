@@ -904,7 +904,7 @@ META_SECTIONS = ("output", "audio", "analyzer", "hands")
 # look off air's routes; the panel says so.
 VIDEO_SOUND_REACHES = "Off air reacts to on air's video sound."
 
-# (the slots of retired sections — `camera`, `lookback`, `fx`, `playlist` —
+# (the slots of retired sections — `media`, `camera`, `lookback`, `fx`, `playlist` —
 # are kept)
 PAGE_KEYS = ["output", "view", "faces", "media", "camera", "lookback", "fx", "audio", "analyzer",
              "routing", "graph", "lfo", "seq", "hands", "loadable", "system", "players", "playlist",
@@ -2544,6 +2544,7 @@ class Panel:
         if rows is not None:                # which display shows what (SC2)
             ui_displays.section(self, rows)
         self._output_blocks()
+        ui_media.ndi_send_row(self)         # each output this Mac can send over NDI
         for want in ui_graph.window_wants(self):   # a window the meta controller lacks
             imgui.text_colored(WARN, want)
         if rows is None and len(self.reg["output.monitor"].names) > 1:
@@ -2999,12 +3000,6 @@ class Panel:
 
     def _page_faces(self, dt: float) -> None:
         ui_patterns.page(self, dt)     # the faces, the pattern browser, the eight inputs
-
-    def _page_media(self, dt: float) -> None:
-        """The media channels: the missing banner, the library,
-        the eight channels and their bins, the backdrop's and the faces'
-        pickers (ui_media.py). The bitmap page's one file is a channel now."""
-        ui_media.draw(self, dt)
 
     def open_file_dialog(self, title: str, filters: list[str]):
         """The native file dialog (portable_file_dialogs), or None with the

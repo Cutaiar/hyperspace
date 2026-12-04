@@ -1642,6 +1642,9 @@ def _head(panel, st: dict, view: graphview.View, selected: bool = False) -> None
     _canvas_menu(panel, st, view, words)
     if (w := wants_chip_w(panel)) > 0:      # N devices missing
         _wants_chip(panel, ui.fits_beside(w - imgui.get_style().item_spacing.x))
+    # N channels missing media: their bins name sources this Mac lacks
+    ui_media.missing_chip(panel, time.monotonic(),
+                          ui.fits_beside(ui.chip_w(ui_media.MISSING_CHIP.format(n=26, s="s"))))
     _head_words(st, view)
     if st["cost"]:                          # the frame's total and its costliest
         imgui.text(ui.fit_text(st.get("cost_line", ""), imgui.get_content_region_avail().x))

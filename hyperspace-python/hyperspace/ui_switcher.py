@@ -53,7 +53,6 @@ ICONS = {               # Lucide's names (hyperspace/dkit/icons.py): one a secti
     "view": "shapes",
     "fractal": "snowflake",
     "faces": "grid_3x3",
-    "media": "film",
     "seq": "list_music",
     "hands": "hand",
     "routing": "route",

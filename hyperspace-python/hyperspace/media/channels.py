@@ -626,17 +626,25 @@ class Channels:
 
     def missing(self) -> list[str]:
         """The ids in any bin the resolver cannot find on this Mac, in bin
-        order, once each — the MEDIA page's banner. Each is asked of the
-        resolver (`_found`): a file by its path, a live feed by `live`,
-        which the folder's resolver answers None for (the app's
-        resolver answers live feeds). A `phone:` id is reserved and never listed."""
+        order, once each. Each is asked of the resolver (`_found`): a file
+        by its path, a live feed by `live`, which the folder's resolver
+        answers None for (the app's resolver answers live feeds). A
+        `phone:` id is reserved and never listed."""
         out: list[str] = []
-        for ch in self.channels.values():
-            for sid in ch.bin:
-                if sid is None or sid in out:
-                    continue
-                if not self._found(sid):
-                    out.append(sid)
+        for sids in self.missing_by_channel().values():
+            out += [sid for sid in sids if sid not in out]
+        return out
+
+    def missing_by_channel(self) -> dict[str, list[str]]:
+        """`missing`, by channel: each channel whose bin names an id this Mac
+        lacks, with those ids in bin order (a channel lacking none is left
+        out)."""
+        out: dict[str, list[str]] = {}
+        for c, ch in self.channels.items():
+            gone = [sid for sid in dict.fromkeys(ch.bin) if sid is not None
+                    and not self._found(sid)]
+            if gone:
+                out[c] = gone
         return out
 
     def _found(self, sid: str) -> bool:
