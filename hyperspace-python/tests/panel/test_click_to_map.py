@@ -20,7 +20,7 @@ from hyperspace.ui import PAGE_KEYS, Panel
 
 # the sections `ui.page` focuses with a `_page_<key>` body of their own (GRAPH is always drawn,
 # the fx section is `ui_fx.page`'s; playlist is GRAPH's deck row, lookback shows fx)
-DRAWN = [k for k in PAGE_KEYS if k not in ("fx", "graph", "playlist", "lookback")]
+DRAWN = [k for k in PAGE_KEYS if k not in ("fx", "graph", "playlist", "lookback", "lfo")]
 
 
 def _a_file_path(rig, monkeypatch) -> str:
