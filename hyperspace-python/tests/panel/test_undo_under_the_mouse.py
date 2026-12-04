@@ -41,18 +41,17 @@ def test_cmd_z_over_the_players_board_is_the_meta_stack(tmp_path, monkeypatch):
         r.tick()
         assert meta.players.get(2).duty == Duty.OFF_AIR and said(r) == "redid player 2 to off air"
 
-    with players_rig(tmp_path / "large", monkeypatch) as r:
+    with players_rig(tmp_path / "controllers", monkeypatch) as r:
         d, meta = r.d, r.meta
         stack = real_stack(r, monkeypatch)
         told = []
         meta.on_players.append(lambda: told.append(1))
-        ui_players._state(r.panel)["large"] = True
         d.run(d.wait(3))
-        drop(d, "players.big.ctl.leap", lambda: head(d, "players.big.p2"))
+        drop(d, "players.ctl.leap", lambda: head(d, "players.p2"))
         assert meta.players.player_of("leap").number == 2 and told == [1]
         assert said(r) == "leap to player 2, on deck 1. ⌘Z takes it back."
         r.tick()
-        over(d, "players.big.lane.on_air")
+        over(d, "players.lane.on_air")
         assert undo.here() is stack
         undo.undo()
         assert meta.players.player_of("leap").number == 1 and told == [1], \

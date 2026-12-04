@@ -846,7 +846,6 @@ CHEATSHEET = [
     ("← →", "previous / next shape"),
     ("space", "pause rotation"),
     ("P / L / F", "points / lines / faces"),
-    ("O", "who is on air: the player screen"),
     ("1–6", "planes XY XZ YZ XW YW ZW"),
     ("↑ ↓", "4D depth · hold accelerates"),
     ("[ ]  , .", "brightness · speed"),
@@ -1420,8 +1419,8 @@ class Panel:
                 self._learn_pairs(a, p, m)
                 # plugged in, held by nobody (the board's tray): said, so it is found
                 for h in ui_players.tray(self):
-                    m.note(f"{h.name}: nobody holds it — press "
-                           f"{ui_players.KEY} and drag it to a player")
+                    m.note(f"{h.name}: nobody holds it — drag it to a player "
+                           "in the PLAYERS section")
             ui_graph.route_from_menu(self, p, m)
             self._learn_sinks(a, p, m)
             return
@@ -2335,8 +2334,8 @@ class Panel:
         # the poi's dials, their own window while the poi is on: out
         # of the pad window, whose room stays the pad's; GRAPH's side pane too
         ui_pad.poi_window(self)
-        # the player screen, large (ui_players.py): over everything, the panel folded too
-        ui_players.window(self)
+        # the players' per-frame bookkeeping (ui_players.py): first, so Esc is theirs before GRAPH's
+        ui_players.tick(self)
         if getattr(self, "desk", True):     # (a Panel from before a hot reload)
             ui_desk.diagram(self)
         if not self.open:
@@ -2456,7 +2455,6 @@ class Panel:
         imgui.push_font(_FONTS["num"], FONT_MICRO + 1)
         imgui.text_colored(FAINT, f"{fps:5.1f} FPS")
         imgui.pop_font()
-        ui_players.footer(self)
         note, warn = self._message()
         color = WARN if warn else FAINT
         # an armed learn has the slot, on every page: what it
