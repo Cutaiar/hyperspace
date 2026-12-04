@@ -378,7 +378,8 @@ class AudioEngine:
         n = len(self.track)
         idx = (self._offset + self._played + np.arange(frames)) % n  # loop fold
         outdata[:, 0] = self.track[idx]
-        self._bus.push(self._track_ch[idx])
+        both = self._track_ch
+        self._bus.push(self.track[idx] if both is None else both[idx])
         self._played += frames
 
     # position measured against frames the stream actually played
@@ -416,7 +417,7 @@ class AudioEngine:
         self.blocks = {name: bus.drain() for name, bus in self.buses.items()}
         if not self.on:
             return
-        pending = self._mono(self.blocks.get(self.mode))
+        pending = self._mono(self.blocks.get(self.mode or ""))
         if len(pending):
             self.analyser.feed(pending)
         if self.mode == "mix":

@@ -1806,16 +1806,17 @@ class AudioInDevice(Base):
         stream.start()
         self.io, self.bus, self.info, self._why = stream, bus, info, ""
         self._misses = 0
-        if engine is not None and hasattr(engine, "attach_bus"):
-            engine.attach_bus(self.role, bus)
+        attach = getattr(engine, "attach_bus", None)
+        if attach is not None:
+            attach(self.role, bus)
         return True
 
     def _drop(self) -> None:
         io, bus = self.io, self.bus
         self.io = self.bus = None
-        engine = self.ctx.audio
-        if engine is not None and hasattr(engine, "detach_bus"):
-            engine.detach_bus(self.role, bus)
+        detach = getattr(self.ctx.audio, "detach_bus", None)
+        if detach is not None:
+            detach(self.role, bus)
         if io is not None:
             try:
                 io.stop()
