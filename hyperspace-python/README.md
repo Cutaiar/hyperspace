@@ -62,7 +62,7 @@ live render error is a red banner at the bottom of the control window.
 - `tests/` — pytest suite plus committed `golden/` traces recorded from
   `hyperspace-web/hyperspace.html` (the oracle for geometry and audio
   parity) and `legacy_chain.py`, the frozen six-band chain the analyzer
-  reproduces bit for bit.
+  follows within the parity tolerance (DECISIONS, Audio).
 - `tools/` — `record_golden.py` (re-records goldens via Playwright against
   the HTML oracle), `compare_render.py` (side-by-side diff),
   `gen_test_audio.py`, `midi_probe.py` (echoes what a controller sends;

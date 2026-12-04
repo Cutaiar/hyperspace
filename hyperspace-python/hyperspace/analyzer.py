@@ -6,6 +6,11 @@ is the shape. A band is not a fixed row of the BANDS table but a
 `BandSpec` — centre frequency, Q and a weighting curve — and there are
 1..N_MAX of them, added, removed and reordered at runtime.
 
+The chain itself runs over arrays in analyzer_pool.py: an Analyzer's
+per-band state (`env`, `peak`, … `out`, the shaper scratch `sc`) is a view
+into the `Pool` that last stepped it — its own, when `step` runs it alone,
+or the engine's, which steps every analyzer at once.
+
 Band model. The stored form is (f, q): f is the geometric centre in Hz and
 q = f / (hi − lo), the usual band-pass Q, so lo and hi are derived
 (`edges`) and the centre sits at the log midpoint of the two — which is
@@ -16,9 +21,10 @@ band keeps its shape. The edges are a readout.
 
 Weighting. Each band owns a weight vector over the FFT bins, recomputed
 only when f/q/curve change; band RMS is the weighted mean of the power
-spectrum under it. `RECT` is today's behaviour bit for bit — every bin
-between the edges at the reference's exact rounding (`Analyser.band_bins`),
-weight 1.0 — and the other curves are shaped in log frequency about the
+spectrum under it, read off the smoothed linear magnitude (`_matrix`), never
+through dB. `RECT` is the reference's band — every bin between the edges at
+the reference's exact rounding (`Analyser.band_bins`), weight 1.0 — and the
+other curves are shaped in log frequency about the
 centre with the edges as their half-power points (TRI: zero at the edges).
 Weights are normalised to mean 1 over their support so the u/dB
 calibration, the gate threshold and every constant keep their meaning.
@@ -39,47 +45,20 @@ into a preallocated row — no per-frame allocation.
 from __future__ import annotations
 
 import math
+from collections.abc import MutableMapping, Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
 
-from .analysis import Analyser
+from .analysis import Analyser, to_db
+from .analyzer_pool import SCRATCH, SEEDS, Pool
 from .bands import (
     BANDS,
-    CEIL,
-    CONF_LO,
-    CONF_SPAN,
-    COUPLE,
-    DEV_AIM,
-    DEV_MIN,
-    FAST_A,
-    FAST_R,
-    FLUX_G,
-    FLUX_K,
-    FLUX_MIN,
-    HEAD,
-    KNEE,
-    MEAN_TAU,
-    OPEN_SPAN,
-    PK_MIN,
-    PK_TAU,
-    SHAPERS,
-    SLOW_T,
-    SPAN_MIN,
-    SQ_FLOOR,
-    TARGET,
-    TRN_HEAD,
-    U_LO,
-    U_SPAN,
-    VAL_TAU,
-    WARM_F,
     Params,
     clamp,
     default_band_params,
     default_params,
-    soft_ceil,
 )
-from .motion import follow
 
 N_MAX = 16
 F_LO, F_HI = 20.0, 20000.0     # centre frequency range, Hz
@@ -238,12 +217,71 @@ def _spec_of(row: dict) -> BandSpec:
                     curve_index(row.get("curve", RECT)), row.get("name") or None)
 
 
-# per-band tracker arrays and what a fresh band starts from
-_SEEDS = (
-    ("env", 0.0), ("fast", 0.0), ("slow", 0.0), ("fpk", 0.2), ("peak", 0.25),
-    ("val", 0.25), ("avg", 0.5), ("dvr", DEV_AIM * DEV_AIM), ("norm", 0.0),
-    ("inp", 0.0), ("out", 0.0),
-)
+class BandScratch(MutableMapping):
+    """One band's shaper scratch as a dict: a key is there while its value
+    is not 0 (a fresh or reset band reads ``{}``). A view on the analyzer's
+    `sc` row: writing a key writes the array the chain reads."""
+
+    def __init__(self, row: np.ndarray):
+        self._row = row
+
+    def __getitem__(self, k):
+        if k not in SCRATCH or self._row[SCRATCH.index(k)] == 0:
+            raise KeyError(k)
+        return float(self._row[SCRATCH.index(k)])
+
+    def __setitem__(self, k, v):
+        if k not in SCRATCH:
+            raise KeyError(f"{k!r} is no shaper's scratch ({', '.join(SCRATCH)})")
+        self._row[SCRATCH.index(k)] = v
+
+    def __delitem__(self, k):
+        if k not in self:
+            raise KeyError(k)
+        self._row[SCRATCH.index(k)] = 0.0
+
+    def __iter__(self):
+        return (k for k, v in zip(SCRATCH, self._row.tolist(), strict=True) if v != 0)
+
+    def __len__(self):
+        return sum(1 for _ in self)
+
+    def __repr__(self):
+        return repr(dict(self))
+
+
+class Scratch(Sequence):
+    """Every band's shaper scratch, a list of `BandScratch`. ``st[i] = {}``
+    resets band i's (a shaper change does: the scratch belongs to the old
+    transfer); ``st[i] = {"h": 1.0}`` sets it."""
+
+    def __init__(self, sc: np.ndarray):
+        self._sc = sc
+
+    def __getitem__(self, i):
+        if isinstance(i, slice):
+            return [BandScratch(self._sc[k]) for k in range(len(self._sc))[i]]
+        return BandScratch(self._sc[i])
+
+    def __setitem__(self, i, d) -> None:
+        self._sc[i] = 0.0
+        row = BandScratch(self._sc[i])
+        for k, v in dict(d).items():
+            row[k] = v
+
+    def __len__(self) -> int:
+        return len(self._sc)
+
+    def __eq__(self, other) -> bool:
+        if isinstance(other, Sequence):
+            return [dict(b) for b in self] == [dict(b) for b in other]
+        return NotImplemented
+
+    def __hash__(self) -> int:
+        raise TypeError("a band's scratch is mutable: unhashable")
+
+    def __repr__(self) -> str:
+        return repr([dict(b) for b in self])
 
 
 # ---------------------------------------------------------------- analyzer
@@ -263,15 +301,21 @@ class Analyzer:
         self.trim = 0.0  # global input trim, dB
         self.spec: list[BandSpec] = []
         self.params: list[Params] = []
-        self.st: list[dict] = []
-        for name, _seed in _SEEDS:
+        for name, _seed in SEEDS:
             setattr(self, name, np.zeros(0))
+        self.sc = np.zeros((0, len(SCRATCH)))      # shaper scratch, a row a band
         self._wlo: list[int] = []
         self._whi: list[int] = []
         self._w: list[np.ndarray] = []
+        self._W: np.ndarray | None = None          # see `_matrix`
+        self._rank = np.zeros(0, dtype=int)
         self._next = np.zeros(0, dtype=int)
+        self._tune = 0              # bumped whenever the coupling or _rank changes
+        self._pool: Pool | None = None   # the pool whose arrays this one's state views
+        self._solo = Pool()         # the pool `step` runs this analyzer alone in
         self.warm = 0
         self.layout_version = 0     # bumped whenever the band set changes shape
+        self.show_history = True    # keep the spectrum history (the heat map)
         self._hist_init()
         if layout is None:
             layout = legacy_layout()
@@ -288,6 +332,11 @@ class Analyzer:
     @property
     def band_names(self) -> list[str]:
         return [s.label for s in self.spec]
+
+    @property
+    def st(self) -> Scratch:
+        """Each band's shaper scratch as a dict (`Scratch`)."""
+        return Scratch(self.sc)
 
     @property
     def lanes(self) -> np.ndarray:
@@ -322,7 +371,7 @@ class Analyzer:
         self.spec = specs
         if params is not None:
             self.params = list(params)
-            self.st = [{} for _ in params]
+            self.sc[:] = 0.0
         self._rebuild()
 
     def add_band(self, f: float | None = None, q: float = 1.0, curve=RECT,
@@ -381,11 +430,15 @@ class Analyzer:
     def _reshape(self, idx: list[int | None]) -> None:
         """Re-lay every per-band array/list along idx: an int keeps that
         band's state, None seeds a fresh one."""
-        for name, seed in _SEEDS:
+        for name, seed in SEEDS:
             a = getattr(self, name)
             setattr(self, name, np.array([seed if k is None else a[k] for k in idx]))
+        sc = np.zeros((len(idx), len(SCRATCH)))
+        for j, k in enumerate(idx):
+            if k is not None:
+                sc[j] = self.sc[k]
+        self.sc = sc
         self.params = [default_band_params() if k is None else self.params[k] for k in idx]
-        self.st = [{} if k is None else self.st[k] for k in idx]
         self.layout_version += 1
 
     def _rebuild(self) -> None:
@@ -401,7 +454,9 @@ class Analyzer:
         nxt = np.zeros(self.n, dtype=int)
         for k, i in enumerate(order):
             nxt[i] = order[k + 1] if k + 1 < self.n else i
-        self._next = nxt
+        if not np.array_equal(nxt, self._next):
+            self._next = nxt
+            self._tune += 1
 
     # ---- weighting ----
 
@@ -428,6 +483,26 @@ class Analyzer:
                 w = w[on[0] : on[-1] + 1]
                 w = w / w.mean()
         self._wlo[i], self._whi[i], self._w[i] = blo, bhi, w
+        self._W = None
+
+    def _matrix(self) -> np.ndarray:
+        """The band-power matrix: ``_W @ |X|²`` is every band's mean of
+        w·|X|² over its support, row ``_rank[i]`` band i's. Rows are in
+        (f, q, curve) order, so a band's power does not depend on where the
+        strip puts it. Rebuilt after a weighting changed."""
+        if self._W is None:
+            order = sorted(range(self.n), key=lambda i: (self.spec[i].f, self.spec[i].q,
+                                                         self.spec[i].curve, i))
+            rank = np.empty(self.n, dtype=int)
+            rank[order] = np.arange(self.n)
+            if not np.array_equal(rank, self._rank):
+                self._rank = rank
+                self._tune += 1
+            W = np.zeros((self.n, self.an.bins))
+            for i in range(self.n):
+                W[rank[i], self._wlo[i] : self._whi[i] + 1] = self._w[i] / len(self._w[i])
+            self._W = W
+        return self._W
 
     def weights(self, i: int) -> np.ndarray:
         """Band i's weight over every FFT bin (zero outside its support)."""
@@ -510,114 +585,11 @@ class Analyzer:
     # ---- the frame ----
 
     def step(self, dt: float) -> np.ndarray:
-        """One frame: read the analyser, run the chain, return the lanes."""
-        freq = self.an.float_frequency_data()
-        self._hist_push(freq, dt)
-        dyn = self.dyn
-        n = self.n
-
-        k_pk = 1 - math.exp(-dt / PK_TAU)
-        k_val = 1 - math.exp(-dt / VAL_TAU)
-        k_slow = 1 - math.exp(-dt / SLOW_T)
-        fpk_dec = math.exp(-dt / 2.5)
-
-        self.warm += 1
-        seeding = self.warm <= 3
-        k_avg = 1 - math.exp(-dt / (0.25 if self.warm < 60 else MEAN_TAU))
-
-        for i in range(n):
-            P = self.params[i]
-
-            # band RMS — the weighted mean of the power spectrum under the
-            # band's curve, into u where 1.0 is nominal. RECT weights are
-            # exactly 1.0, so this is the reference's mean over the slice.
-            mags = 10.0 ** (freq[self._wlo[i] : self._whi[i] + 1] / 20.0)
-            rms = math.sqrt(float(np.mean(self._w[i] * (mags * mags))))
-            db = 20 * math.log10(rms + 1e-9)
-
-            # input trim, applied pre-envelope AND (AUTO only) as tU offset
-            # below — the double application is the reference's design, and
-            # why a cut can drive harder there; MANUAL applies it once
-            t_db = P.trim + self.trim
-            t_u = t_db / U_SPAN
-            u = clamp((db + t_db - U_LO) / U_SPAN, 0, 2.5)
-
-            # LEVEL path — asymmetric one-pole
-            # (motion.follow at rest 0 — the same follower a route row runs)
-            self.env[i] = follow(self.env[i], u, dt, P.atk, P.dec)
-
-            # TRANSIENT path — fast minus slow, relative flux, peak-normalised
-            self.fast[i] = follow(self.fast[i], u, dt, FAST_A, FAST_R)
-            self.slow[i] += (u - self.slow[i]) * k_slow
-            flux = clamp((self.fast[i] - self.slow[i]) / (self.slow[i] + FLUX_K) * FLUX_G, 0, 1.5)
-            self.fpk[i] = max(flux, self.fpk[i] * fpk_dec, FLUX_MIN)
-            trn = clamp(flux / self.fpk[i], 0, 1) * TRN_HEAD
-
-            # WINDOW — moving ceiling and floor
-            if seeding:
-                self.peak[i] = self.val[i] = self.env[i]
-            self.peak[i] = max(self.env[i], self.peak[i] + (self.env[i] - self.peak[i]) * k_pk)
-            self.val[i] = min(self.env[i], self.val[i] + (self.env[i] - self.val[i]) * k_val)
-
-            lo, hi = self.val[i], max(self.peak[i], PK_MIN)
-            if hi - lo < SPAN_MIN:
-                c = (hi + lo) * 0.5
-                lo, hi = c - SPAN_MIN * 0.5, c + SPAN_MIN * 0.5
-
-            conf = clamp((hi - CONF_LO) / CONF_SPAN, 0, 1)
-            da = clamp(dyn, 0, 1) * conf
-            n_dyn = clamp((self.env[i] - lo) / (hi - lo), 0, 1)
-            n_abs = clamp(self.env[i] / max(hi, PK_MIN), 0, 1)
-            nrm = n_abs + (n_dyn - n_abs) * da
-            self.norm[i] = nrm
-
-            # EXPANSION about the running mean, scaled by how squashed the band is
-            squash = clamp(1 - (self.peak[i] - self.val[i]) / OPEN_SPAN, 0, 1)
-            if seeding:
-                self.avg[i] = nrm
-            self.avg[i] += (nrm - self.avg[i]) * k_avg
-            c_ratio = 1 + P.exp * dyn * conf * (SQ_FLOOR + (1 - SQ_FLOOR) * squash)
-            dev = (nrm - self.avg[i]) * c_ratio
-
-            # gain staging on the expanded deviation (attenuate-only), warm-up fade
-            if seeding:
-                self.dvr[i] = dev * dev
-            self.dvr[i] += (dev * dev - self.dvr[i]) * k_avg
-            dev *= min(1, DEV_AIM / max(math.sqrt(self.dvr[i]), DEV_MIN))
-            dev *= min(1, self.warm / WARM_F)
-            lvl = TARGET * conf + dev
-
-            if P.norm:
-                # MANUAL: no adaptive window, no confidence, no
-                # expansion, no warm-up. The level is the envelope itself in
-                # u (1.0 = nominal), which already carries the trim once, as
-                # a plain gain; the transient knob blends toward the
-                # peak-normalised flux scaled by that level, so it too falls
-                # with the trim. The trackers above still run, so switching
-                # back to AUTO resumes where the window would have been.
-                lvl = self.env[i]
-                x = lvl + (trn * lvl - lvl) * P.trn
-            else:
-                x = lvl + (trn * conf - lvl) * P.trn + t_u
-            if self.env[i] < P.thr:
-                x = 0.0  # gate: band goes quiet, plane stops
-            self.inp[i] = x if x > 0 else 0.0
-
-        # harmonic coupling — last thing before the single input saturation.
-        # Every band reads its neighbour's uncoupled value, whatever the
-        # strip order, so the result is order-independent.
-        raw = self.inp.copy()
-        for i in range(n):
-            up = min(raw[self._next[i]], 1)
-            coh = math.sqrt(min(raw[i], 1) * up)
-            self.inp[i] = soft_ceil(raw[i] * (1 + COUPLE * coh), KNEE, HEAD)
-
-        # TRANSFER stage — pre-drive → shaper → post-drive → fader
-        for i in range(n):
-            P = self.params[i]
-            x = soft_ceil(self.inp[i] * P.pre, KNEE, HEAD)
-            y = SHAPERS[P.fn].f(self.st[i], x, dt)
-            self.out[i] = soft_ceil(y * P.post, KNEE, CEIL)
-
+        """One frame alone: read the analyser, run the chain, return the
+        lanes. The engine steps its analyzers together instead
+        (`AudioEngine.step`, one `analyzer_pool.Pool`)."""
+        mag = self.an.magnitude()
+        if self.show_history:
+            self._hist_push(to_db(mag), dt)
+        self._solo.step((self,), (mag * mag,), (0,), (1.0,), dt)
         return self.out
-

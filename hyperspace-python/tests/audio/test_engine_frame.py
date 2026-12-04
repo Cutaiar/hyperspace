@@ -71,7 +71,8 @@ def test_callbacks_only_fill_the_ring_and_the_frame_step_runs_the_chain(fake_sd)
     fed = []
     a.analyser.feed = lambda x: fed.append(x)   # the frame loop drains the ring…
     stepped = []
-    a.chain.step = lambda dt: stepped.append(dt)
+    a.pool.step = lambda members, power, rows, scales, dt: stepped.extend(
+        dt for m in members if m is a.chain)
     a.step(1 / 60)
     assert len(fed) == 1 and len(fed[0]) == n and a._bus.avail == 0
     assert stepped == [1 / 60]                # …and runs the chain, once per frame
