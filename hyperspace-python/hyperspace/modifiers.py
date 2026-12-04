@@ -15,9 +15,20 @@ and never in `bindings.json`.
                      balance
   threshold  1       on, off (hysteresis), hold        trigger
   delay      1       —                                 value (last frame's input)
+  gate       2       latch                             value (signal, or its rest)
+
+`gate` reads a signal and a switch: its output is the signal while the
+switch reads on (≥ `GATE_ON`), otherwise where the signal rests
+(`Router.rest_of`: a bipolar lane's centre, not 0), and its lane rests
+there too, so a push row on it pushes nothing while it is shut. A switch
+that is not live, or not chosen, is shut, never open; a signal that is
+not live leaves the node dormant like any other. With `latch` each
+press of the switch flips it and it stays; a switch that stops being
+live lets the latch go.
 
 `step(m, inputs, state, dt)` is pure but for `state` (the smoother's
-follower, the threshold's gate and hold, the delay's held value); the
+follower, the threshold's gate and hold, the delay's held value, the
+gate's latch); the
 Router steps each modifier once a frame and feeds the output into its
 ``mod`` lane (`routing.Router._step_modifier`). The registry params
 ``mod.<n>.<p>`` are the router module's to declare — this module is a
@@ -42,10 +53,19 @@ from .tapers import clamp
 SCHEME = "mod"              # the output lanes' scheme: ``mod:<n>``
 PREFIX = "mod."             # the ids, and the registry group's params: ``mod.<n>.<p>``
 GROUP = "mod"               # the registry group (params.PATCH_GROUPS)
-KINDS = ("curve", "scale", "smooth", "combine", "threshold", "delay")
+KINDS = ("curve", "scale", "smooth", "combine", "threshold", "delay", "gate")
 HOW = ("add", "mul", "min", "max", "cross")
 # how many inputs each kind reads
-INPUTS = {"curve": 1, "scale": 1, "smooth": 1, "combine": 2, "threshold": 1, "delay": 1}
+INPUTS = {"curve": 1, "scale": 1, "smooth": 1, "combine": 2, "threshold": 1, "delay": 1,
+          "gate": 2}
+# what a kind calls its inputs, where "in 1", "in 2" would not say
+INPUT_NAMES = {"gate": ("signal", "switch")}
+# the inputs a kind steps without (`step` is handed None for one not live)
+OPTIONAL = {"gate": frozenset({1})}
+# the kinds whose output is their first input or its rest, so their lane
+# rests where that input does (`Router.rests`)
+RESTS_AS_INPUT = frozenset({"gate"})
+GATE_ON = 0.5               # a switch reading this or more is on, as a route's `when`
 VALUE, TRIGGER = "value", "trigger"     # the two signal kinds
 OUT = {"threshold": TRIGGER}            # every other kind's output is a value
 REST = 0.0                  # where every modifier's lane rests (`Router.rests`)
@@ -99,6 +119,11 @@ PARAMS: dict[str, tuple[Spec, ...]] = {
         Spec("hold", "hold", 0.1, 0.0, 2.0, tip="Seconds the output stays at 1 after a fire"),
     ),
     "delay": (),
+    "gate": (
+        Spec("latch", "latch", 0.0, kind="toggle",
+             tip="Each press of the switch flips the gate and it stays, instead of "
+                 "open only while held"),
+    ),
 }
 
 
@@ -224,12 +249,15 @@ def param_id(mid: str, key: str) -> str:
 class ModState:
     """A modifier's memory between frames: the smoother's follower, the
     threshold's gate and the time its fire has left, the delay's held
-    input. Fresh when the modifier is made, or when its input goes away."""
+    input, a latched gate's state (`gate`) and whether its switch was on
+    last frame (`down`). Fresh when the modifier is made, or when its
+    input goes away."""
 
     follower: Follower | None = None
     gate: bool = False
     left: float = 0.0
     held: float | None = None
+    down: bool = False
 
 
 def _curve(x: float, p: dict) -> float:
@@ -291,12 +319,33 @@ def _threshold(x: float, p: dict, state: ModState, dt: float) -> float:
     return 0.0
 
 
-def step(m: Modifier, inputs: tuple[float, ...], state: ModState, dt: float) -> float:
-    """One frame of `m` on its inputs' readings (every one live: the
-    caller makes the node dormant otherwise), reading its params as they
-    are now (`m.params`). Pure but for `state`."""
+def _gate(x: float, switch: float | None, rest: float, p: dict, state: ModState) -> float:
+    if switch is None:                        # not live: shut, and a latch lets go
+        state.gate = state.down = False
+        return rest
+    on = switch >= GATE_ON
+    if p.get("latch", 0.0) >= 0.5:
+        if on and not state.down:
+            state.gate = not state.gate
+        state.down = on
+        on = state.gate
+    else:
+        state.gate = state.down = False       # latch switched off: nothing held over
+    return x if on else rest
+
+
+def step(m: Modifier, inputs: tuple[float | None, ...], state: ModState, dt: float,
+         rest: float = REST) -> float:
+    """One frame of `m` on its inputs' readings (every one live but a
+    kind's `OPTIONAL` ones, None while not live: the caller makes the
+    node dormant otherwise), reading its params as they are now
+    (`m.params`). `rest`: where the first input rests, which a shut
+    `gate` puts out. Pure but for `state`."""
     p, x = m.params, float(inputs[0])
     k = m.kind
+    if k == "gate":
+        sw = inputs[1]
+        return _gate(x, None if sw is None else float(sw), rest, p, state)
     if k == "curve":
         return _curve(x, p)
     if k == "scale":

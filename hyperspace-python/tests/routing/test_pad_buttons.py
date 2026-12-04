@@ -1,6 +1,7 @@
 # ruff: noqa: F811 — the fixtures `learn_rig` and `pair_rig` are the support modules', taken as arguments
 """The pad's buttons: momentary, hold and learn presses, per pad and per deck."""
 
+import math
 from types import SimpleNamespace as NS
 
 import numpy as np
@@ -834,3 +835,37 @@ def test_a_route_gated_on_a_pad_button_acts_only_while_it_is_held(tmp_path):
     router.modulate(None, DT, 0.0)
     r.reg.apply()
     assert zoom.value == rest                           # the pad gone: shut, not held open
+
+
+def test_a_gate_modifier_on_a_pad_button_opens_only_while_it_is_held(tmp_path):
+    r = registry_rig(tmp_path=tmp_path, full=True)
+    table = Bindings([])
+    router = Router(r.reg, table)
+    pad = GatePad()
+    router.pad(pad, buttons=False)
+    gate = table.add_modifier("gate", ["axis:RT", "pad:RP"], r.reg)
+    lacks = table.add_modifier("gate", ["axis:RT", "pad:TOUCH"], r.reg)
+    table.add(Binding(gate.address, "camera.zoom", "push", 0.5))
+    zoom = r.reg["camera.zoom"]
+    rest = zoom.value
+
+    def frame():
+        router.pad(pad, buttons=False)
+        router.modulate(None, DT, 0.0)
+        r.reg.apply()
+        return router.feeds["mod"][gate.n]
+
+    assert frame() == 0.0 and zoom.value == rest        # up: shut, the trigger's rest
+    pad.down_now = {gp.RP}
+    assert frame() == 1.0 and zoom.value != rest        # held: the trigger's reading
+    pad.down_now = {gp.RP, gp.TOUCH}
+    frame()
+    assert router.feeds["mod"][lacks.n] == 0.0          # a button this pad lacks never opens
+    pad.down_now = set()
+    assert frame() == 0.0 and zoom.value == rest
+    pad.down_now = {gp.RP}
+    frame()
+    router.pad_lost()
+    router.modulate(None, DT, 0.0)
+    r.reg.apply()
+    assert math.isnan(router.feeds["mod"][gate.n]) and zoom.value == rest   # the pad gone

@@ -1001,7 +1001,7 @@ desk).
 | `lfo:` | an LFO's id − 1 (`lfo:0` is LFO 1; four by default, up to 16 ids; a removed id's lane reads NaN, dormant) | `LFOs.publish`, then each LFO's node in the pass (`Bank.step_one`, plan 28, plan 31) | performer |
 | `env:` | an envelope's id − 1 (`env:0` is env 1; 1–5 always there, extras to 16) | `Envelopes.publish`, then each envelope's node in the pass; rests 0 | performer |
 | `seq:` | a sequencer lane, 0–4 (`seq:0` is lane 1, params `seq.1.*`) | `Router._step_sequencer` → `Sequencer.publish`: the step's velocity on the frame the lane fires, else 0; a trigger kind (`Router.lane_kinds`) | performer; on a trigger param, its rising edge fires it |
-| `mod:` | a modifier's number (`mod:2` is `mod.2`; plan 28 N1) | the modifier's node in the pass (`Router._step_modifier` → `feeds["mod"]`); labels `<n> <kind>`, rests 0; NaN while its input is not live; a `threshold`'s lane is a trigger and a gate (`Router.lane_kinds`) | performer |
+| `mod:` | a modifier's number (`mod:2` is `mod.2`; plan 28 N1) | the modifier's node in the pass (`Router._step_modifier` → `feeds["mod"]`); labels `<n> <kind>`, rests 0 (a `gate`'s where its signal rests, `Router._modifier_rest`); NaN while its input is not live; a `threshold`'s lane is a trigger and a gate (`Router.lane_kinds`) | performer |
 | `<role>:` (a new device's) | an OSC address without its `/`: `phone:x`, `phone:1/fader3` | the OSC device's feed → `Router.feed("<role>")`, names, labels, rests; its `hits` as rows under the same scheme in its `act` | performer (axes); a hit row: `fire`, `toggle`, `step`, `set`, `abs`, `momentary` on the base (`osc.fire`) |
 
 **`hand:` lanes only append.** A `hand:` lane is addressed by name, mapped to its index by `hands.core.Layout.index` and published as `router.names["hand"]`, so a row keeps its axis whatever order or subset `[hands] dofs` lists. `hand:<i>` still reads as the lane at index i, so every lane added (the dance sources, the grab switches, the room lanes) goes after the existing ones and no older lane moves.
@@ -1242,7 +1242,9 @@ other way to chain: a value node between sources and a route —
 `curve`, `scale`, `smooth`, `combine` (two inputs: the explicit way to
 combine two performers, since a param still has one), `threshold` (a
 trigger lane, also a gate), `delay` (last frame's input; the one place
-a loop may close). Each reads one or two lanes and publishes `mod:<n>`,
+a loop may close), `gate` (a signal and a switch: the signal while the
+switch reads ≥ 0.5, otherwise where the signal rests, and its lane
+rests there; with `latch`, each press flips it). Each reads one or two lanes and publishes `mod:<n>`,
 which a route sources like any lane, so the Router, Learn, the referee
 and ROUTING need no other path. Its params `mod.<n>.<p>` are ordinary
 patch params (group `mod`), ownable like an LFO's knobs. They
@@ -1251,7 +1253,14 @@ live in the loaded patch (`loadable.MODIFIERS_KEY`), never in
 (§3.11, with the graph region they sit in). A modifier whose input
 is not live is dormant: its lane reads NaN and a route on it lets go
 (`tests/routing/test_modifiers.py::test_a_modifier_publishes_its_lane_and_routes_on_it_let_go_when_an_input_drops`,
-`::test_modifiers_live_in_the_patch_and_never_in_bindings_json`).
+`::test_modifiers_live_in_the_patch_and_never_in_bindings_json`). The
+one input a node steps without is a `gate`'s switch
+(`modifiers.OPTIONAL`): not live, or not chosen, it is shut, never
+open, as a route's `when` is
+(`::test_a_gate_on_a_pinch_returns_a_bipolar_lane_to_its_centre_when_shut`).
+A `gate` is the drawn form of a clutch — one node GRAPH shows, feeding
+as many routes as read its lane; a route's own `when` stays for the
+simple case and for `turn`, and GRAPH says it on the cable.
 
 ### 3.7 Where a controller's value goes
 
