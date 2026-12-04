@@ -435,12 +435,15 @@ def test_a_pin_is_lit_only_while_a_drawn_wire_ends_on_it():
     view = graphview.build(r.router.table, r.reg, r.router)
 
     def lit(opened, hidden=()):
-        return ui_graph.lit_pins(*graphview.wiring(
-            view, lambda nid: nid not in opened, shown=lambda nid: nid not in hidden))
+        return set(ui_graph.lit_pins(*graphview.wiring(
+            view, lambda nid: nid not in opened, shown=lambda nid: nid not in hidden)))
 
     assert lit({"lfo.2"}) == {"out:lfo:1", graphview.stub_in("lfo.3"), graphview.stub_in("lfo.4")}
     assert lit({"lfo.2", "lfo.3"}, hidden={"lfo.4"}) == {"out:lfo:1", "mod:lfo.3.rate"}
     assert lit({"lfo.2"}, hidden={"lfo.3", "lfo.4"}) == set()
+    # a lit pin wears its wire's colour
+    tints = ui_graph.lit_pins(*graphview.wiring(view, lambda nid: nid != "lfo.2"))
+    assert tints["out:lfo:1"] is ui_graph.COLOURS[graphview.VALUE]
 
 
 def test_every_node_starts_collapsed_and_the_state_is_saved_nowhere(shell_rig):  # noqa: F811

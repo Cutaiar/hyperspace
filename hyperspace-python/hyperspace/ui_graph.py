@@ -3026,14 +3026,24 @@ def _pin(st: dict, pin: str, kind, port: graphview.VPort, stub: str, drawn: set[
     imgui.dummy(imgui.ImVec2(PIN, PIN))
     ed.pin_rect(imgui.ImVec2(hx, hy), imgui.ImVec2(hx + w, hy + h))
     dl = imgui.get_window_draw_list()
-    lit = pin in st.get("lit", ())
-    col = ui.u32(COLOURS.get(port.type, ui.DIM) if lit else ui.DIM)
+    # lit: filled, in its wire's colour (a node's stub, where wires of
+    # every colour meet, in none); unlit: an outline
+    wire = st.get("lit", {}).get(pin)
+    lit = wire is not None
+    col = ui.u32(ui.DIM if not lit or graphview.is_stub(pin) else wire)
     p1 = imgui.ImVec2(p0.x + PIN, p0.y + PIN)
     if stub == graphview.BASE:           # base: a square (many setters, last touch wins)
-        dl.add_rect(p0, p1, col, 0.0, 1.5)
+        if lit:
+            dl.add_rect_filled(p0, p1, col)
+        else:
+            dl.add_rect(p0, p1, col, 0.0, 1.5)
     elif stub == graphview.DEPTH:        # depth: a diamond
-        dl.add_quad(imgui.ImVec2(cx, p0.y), imgui.ImVec2(p1.x, cy), imgui.ImVec2(cx, p1.y),
-                    imgui.ImVec2(p0.x, cy), col, 1.5)
+        quad = (imgui.ImVec2(cx, p0.y), imgui.ImVec2(p1.x, cy), imgui.ImVec2(cx, p1.y),
+                imgui.ImVec2(p0.x, cy))
+        if lit:
+            dl.add_quad_filled(*quad, col)
+        else:
+            dl.add_quad(*quad, col, 1.5)
     else:                                # mod, a source, a render port: a disc
         c = imgui.ImVec2(cx, cy)
         if lit:
@@ -3053,12 +3063,21 @@ def _pin(st: dict, pin: str, kind, port: graphview.VPort, stub: str, drawn: set[
     st["pin_xy"][pin] = (cx, cy)        # canvas units, inside the editor
 
 
-def lit_pins(singles, bundles) -> set[str]:
-    """The pins a wire ends on this frame (`graphview.wiring`'s answer): a
-    pin is drawn lit only while it is one, so a port whose cable is not
+def lit_pins(singles, bundles) -> dict[str, imgui.ImVec4]:
+    """The pins a wire ends on this frame (`graphview.wiring`'s answer),
+    each with the colour of the first wire on it: a pin is drawn lit only
+    while it is one, in its wire's colour, so a port whose cable is not
     drawn (its other end off the canvas) does not read as wired."""
-    return ({p for _c, a, b in singles for p in (a, b)}
-            | {p for b in bundles for p in (b.src_port, b.dst_port)})
+    lit: dict[str, imgui.ImVec4] = {}
+    for c, a, b in singles:
+        k = KIND_COLOURS.get(c.kind) or COLOURS.get(c.type, ui.DIM)
+        lit.setdefault(a, k)
+        lit.setdefault(b, k)
+    for b in bundles:
+        k = _bundle_colour(b)
+        lit.setdefault(b.src_port, k)
+        lit.setdefault(b.dst_port, k)
+    return lit
 
 
 def _wiring(st: dict, view: graphview.View):
