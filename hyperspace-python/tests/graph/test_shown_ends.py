@@ -9,6 +9,7 @@ from support.outputs import rig, run, views
 from hyperspace import graph as G
 from hyperspace.outputs import Switches
 from tools.migration import graphmigrate as M
+from tools.migration import oldsection as O
 
 S = Switches
 
@@ -17,7 +18,7 @@ def landed(section: dict | None = None, look: str = "off", **kw) -> dict:
     """`section` (an old one) as a load lands it: renamed, written as a wired
     frame, its look-back split as `look` says."""
     section = section or {}
-    return M.split_lookback(M.wired_section(M.renamed(section), G.read_graph(section), **kw),
+    return M.split_lookback(M.wired_section(M.renamed(section), O.read(section), **kw),
                             look)
 
 

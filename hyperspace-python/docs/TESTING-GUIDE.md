@@ -427,6 +427,12 @@ libraries gets `@pytest.mark.live` as well.
 | L198 | Drop a node on a cable: the drag shows what will happen, ⌘ for a wired effect | 1 | laptop | 404 |
 | L199 | The Flow mark and the Flow capsules (row 543) | 1 | laptop | 405 |
 | L200 | A flat shape facing you is at full brightness (row 542) | 1 | laptop | 406 |
+| L201 | Every channel of an audio interface reaches the analyzer | 1 | laptop, Scarlett 18i20 | — |
+| L202 | FL Studio's mixer through BlackHole 16 | 1 | laptop, BlackHole 16ch, FL Studio | — |
+| L203 | What eighteen analyzers cost on the Mac | 1 | laptop | — |
+| L204 | Two analyzers on two inputs drive two things | 1 | laptop, Scarlett 18i20 | — |
+| L205 | Spawn the Scarlett's group: the interface and its eighteen analyzers | 1 | laptop, Scarlett 18i20 | — |
+| L206 | An analyzer device's pane, picker and SYSTEM line | 1 | laptop, Scarlett 18i20 | — |
 | A1 | Knobs follow the app when it changes a value | 2a | APC40 | 31 |
 | A2 | The desk wakes up; knobs, rings, faders | 2a | APC40 | 10 |
 | A3 | SHIFT latches and lights | 2a | APC40 | 34 |
@@ -1133,7 +1139,7 @@ session's: see A28).
    folder (`<home>/fx/`, or the shared library's).
 2. FX page, open Palette. Look at its controls with Mode on compress, then gradient.
 3. From the FX page's preset strip (under its title) load **sunset**.
-   Change one anchor colour, save it as your own (**as…**), load another
+   Change one anchor colour, save it as your own (**as**), load another
    effect preset, then yours again.
 
 **Right if:** (2) the page never scrolls; on compress you see Mode, a
@@ -1692,7 +1698,7 @@ hand).
 **Needs:** the copy.
 
 **Do:**
-1. Load a preset of yours (or make one with **as…**: "CHECK 53"). Change
+1. Load a preset of yours (or make one with **as**: "CHECK 53"). Change
    the brightness, press **save**. Press save again with no change. Then
    open the list and × it. `ls <home>/trash/presets/`.
 2. The list → **trash (n) ▸**. Restore the preset from L39.
@@ -1754,7 +1760,7 @@ them away (L122).
 
 **Do:**
 1. Both Macs pointed at the same folder (`[library] path`). On Mac A,
-   save a new preset (**as…**). Watch Mac B's PRESETS list.
+   save a new preset (**as**). Watch Mac B's PRESETS list.
 2. On Mac B, load that preset. On Mac A, change it and save it again.
 3. Check `config.toml`, `bindings.json` and `windows.json` in each home:
    their dates do not change on a save, and none of them is in the
@@ -3141,7 +3147,7 @@ page open.
 
 **Needs:** laptop.
 
-**Do:** load ACID; GRAPH; click **expand all**, untick **patched only**.
+**Do:** load ACID; GRAPH; click **expand all**, then unfold a section on each box.
 
 **Right if:** the view settings are on the `shape` box, the acid's on
 `acid`, the trail's on `history`, the camera's on `eye`; tempo and the
@@ -3187,8 +3193,8 @@ cleanly.
 
 **Needs:** laptop alone, the control window at its normal size.
 
-**Do:** load TRIP; GRAPH; open (**+**) the analyzer and `shape` and untick
-**patched only**. 1. Drag from band 2's pin to `view.bright`'s round pin. 2. Drag
+**Do:** load TRIP; GRAPH; open (**+**) the analyzer and `shape` and unfold
+`shape`'s **view** section. 1. Drag from band 2's pin to `view.bright`'s round pin. 2. Drag
 that cable's end, from the round pin, onto `view.speed`'s round pin. 3.
 Drag a band onto a setting a route already drives: answer **Keep**, then
 again and **Replace**. 4. Right-click the empty canvas → **modifier ▸
@@ -3403,13 +3409,14 @@ between the same two boxes; SYSTEM over 2.3 ms.
 
 **Right if:** the hover says "24 cables: …", ten of them and "+ 14
 more"; the click lists those rows under the canvas; with only *apc40*
-open it is still one wire; with both open each control has its own
+open each mapped control has its own wire into *shape*'s one pin and an
+unmapped control has none; with both open each control has its own
 cable; **collapse all** brings the boxes back. (A wire of desk rows
 lists them as plain lines in the details: the desk's own lines on
 ROUTING edit them.) Pressing Delete on a
 wire says "expand a node to edit its cables" and deletes nothing.
 
-**Wrong if:** cables while one box is closed; a wire ending in mid-air.
+**Wrong if:** one fat wire from *apc40*'s title while it is open; a wire ending in mid-air.
 
 *(check 262)*
 
@@ -4321,7 +4328,7 @@ older build, so L173 is last.
 **Needs:** laptop; the TV for two windows; the copy; a trackpad for the pan.
 
 **Do:** on GRAPH, add nodes from the right-click menu, drag nodes about,
-turn **output behind** on, scroll with two fingers and with ⌘. Then load
+switch **Canvas on** on the Canvas node, scroll with two fingers and with ⌘. Then load
 `party-trip`, drag another picture onto `output.1.image`, and mute the hands
 on one window. Delete the `output.all.image` to `output.2.image` cable, save,
 reopen, undo, and drag it back from All outputs' pin. Press **new** and drag
@@ -4941,7 +4948,7 @@ named an fx module, and save it.
 
 **Right if:** no fx entry under module presets; the FX page is as before
 except the small strip under its "effects" title (name, arrows, save,
-as…, reset) is gone; no preset puts a note in the footer; your old preset
+as, reset) is gone; no preset puts a note in the footer; your old preset
 loads quietly and saves without the fx label.
 
 **Wrong if:** an fx strip or fx entry is still there, or a load says
@@ -5003,14 +5010,14 @@ the new line; the knob moves nothing; macro ▸ on the BPM.
    press Enter. Click **×** on a third.
 3. Open **trash (n) ▸** at the foot of the list and take the third back.
 4. Open the **patches** fold; rename one, × one.
-5. Open **open ▾** on the show line, then **as…**, name a show, and
+5. Open **open ▾** on the show line, then **as**, name a show, and
    **new**.
 6. On the desk press F1–F8 and a clip-row pad; hold an empty pad.
 
-**Right if:** (1) the strip reads ◀ name ● ▶ · new · save · as…; the list
+**Right if:** (1) the strip reads ◀ name ● ▶ · new · save · as; the list
 fills the page with every preset in the library and no others; the show
 line reads "show · the desk's pads, the session, the rig's wires", then
-the show's name, a red dot while unsaved, **open ▾**, **save**, **as…**,
+the show's name, a red dot while unsaved, **open ▾**, **save**, **as**,
 **new**. Nothing reads "starts on", "F1–F8", "show hidden", "factory" or
 "save copy", and no row is dim. (2) the click loads it and the strip
 names it; the rename sticks and the shows that name it follow; the × puts
@@ -5147,6 +5154,130 @@ face-on; the Heart's back or the tesseract brighter than before.
 
 *(check 406)*
 
+#### L201. Every channel of an audio interface reaches the analyzer
+
+**Needs:** laptop, the Scarlett 18i20 by USB, a mic or a line source on
+inputs 1 and 5.
+
+**Do:**
+1. AUDIO: press **rescan**, pick the Scarlett in the input list, then
+   **Listen to mic**.
+2. Pick **input 1** under the list, play into input 1; then pick
+   **input 5** and play into input 5.
+3. Add to the device list an entry `role = "scarlett"`, `kind =
+   "audio-in"`, `device = "Scarlett 18i20"` (config.toml's `[[devices]]`
+   on a Mac with no list yet, else `devices.json`). Look at SYSTEM.
+4. Unplug the Scarlett for ten seconds, then plug it back in.
+
+**Right if:** (1) the stream opens with no error. (2) the meters move only
+for the input picked, and the switch is immediate. (3) SYSTEM says
+`scarlett  connected` and "Scarlett 18i20 · 18 ch · 48.0 kHz" (CoreAudio
+hands all 18 on one stream). (4) the line goes `lost`, "went away", and
+comes back `connected` within a few seconds of the plug, with no restart.
+
+**Wrong if:** fewer than 18 channels; an error opening the stream; a
+channel's sound heard on another input; no reconnect.
+
+**Changes:** nothing.
+
+#### L202. FL Studio's mixer through BlackHole 16
+
+**Needs:** laptop, BlackHole 16ch installed, FL Studio with its mixer
+inserts routed to BlackHole's outputs 1–16.
+
+**Do:** list `role = "fl"`, `kind = "audio-in"`, `device = "BlackHole
+16ch"`; play a beat in FL with the kick on insert 1.
+
+**Right if:** SYSTEM says "BlackHole 16ch · 16 ch"; on AUDIO, BlackHole
+picked and **input 1** chosen, the meters follow the kick alone.
+
+**Wrong if:** fewer than 16 channels, or every insert summed on input 1.
+
+**Changes:** nothing.
+
+#### L203. What eighteen analyzers cost on the Mac
+
+**Needs:** laptop.
+
+**Do:** on the show Mac, on power, the app closed, in `hyperspace-python/`:
+`uv run python tools/analyzer_cost.py`. Send the author the table.
+
+**Right if:** it prints four lines, `1x6` to `32x8`. Under about 1 ms for `18x6`
+means the pooled analyzer can wait until last; well over it means it
+comes first after the analyzer devices.
+
+**Wrong if:** it does not run.
+
+**Changes:** nothing.
+
+#### L204. Two analyzers on two inputs drive two things
+
+**Needs:** laptop, the Scarlett listed as in L201, a kick on input 1 and a
+voice on input 5.
+
+**Do:**
+1. List two analyzers: `role = "scar-1"`, `kind = "analyzer"`, `source =
+   "scarlett"`, `taps = [[1, 1.0]]`, `name = "kick"`; and `role = "scar-5"`,
+   the same with `taps = [[5, 1.0]]` and `name = "vox"`.
+2. On GRAPH, route `kick`'s lowest band to brightness and `vox`'s highest to
+   a face pattern's knob. Play both, then only the voice.
+3. Switch to the other deck's look; save the show, quit, open it again.
+4. Unplug the Scarlett, then plug it back in.
+
+**Right if:** (1) SYSTEM lists both `connected`, "kick · scarlett:1 · 6
+bands". (2) brightness follows the kick alone, the knob the voice alone.
+(3) the routes still work on the other look; after reopening, both
+analyzers' tuning is as left. (4) both read "waiting for scarlett", their
+routes rest, and they come back by themselves.
+
+**Wrong if:** the kick moves the voice's knob; a look switch or a reopen
+resets an analyzer; a route stuck at its last value while unplugged.
+
+**Changes:** nothing.
+
+#### L205. Spawn the Scarlett's group: the interface and its eighteen analyzers
+
+**Needs:** laptop, the Scarlett by USB, no Scarlett entries in the device list.
+
+**Do:**
+1. In `hyperspace-python/`: `uv run python tools/interface_groups.py --library
+   <your library folder>`.
+2. GRAPH ▸ the patch browser: spawn **Scarlett 18i20**.
+3. Switch the panel to the other deck and spawn it again.
+4. Delete the group on one deck.
+
+**Right if:** (1) it says it wrote two patches. (2) the head says "added
+scarlett, scar-1, …"; SYSTEM lists `scarlett` and `scar-1` … `scar-18`, the
+analyzers on inputs with sound `connected`. (3) "already here: …", nothing
+listed twice, the meters undisturbed. (4) the devices stay on SYSTEM.
+
+**Wrong if:** a second copy of any device; an analyzer's meter reset by the
+second spawn; devices gone with the group.
+
+**Changes:** the device list (both Macs see the new entries).
+
+#### L206. An analyzer device's pane, picker and SYSTEM line
+
+**Needs:** laptop, the Scarlett and two analyzers listed as in L204.
+
+**Do:**
+1. GRAPH ▸ external ▸ bring on `kick`; click it.
+2. Play into input 1; move its drive; pick its third band, move its attack.
+3. Press **+**, then **−** on the new band.
+4. On any param, right-click ▸ **Route a lane here…** and open the source list.
+5. SYSTEM.
+
+**Right if:** (1) the pane says "listens to scarlett:1" over six meters.
+(2) the meters follow the kick; the knobs act and ⌘Z takes them back.
+(3) a seventh band appears and goes; routes on the first six never move.
+(4) after the main analyzer's lanes come "kick sub" … "kick air", then
+"vox …". (5) `scar-1` and `scar-5` stand indented under `scarlett`.
+
+**Wrong if:** the pane's meters move with the main analyzer; a route jumps
+band after +; the analyzers listed by id where they have a name.
+
+**Changes:** nothing (the knobs are the show's, as the main analyzer's).
+
 ## (a) The APC40
 
 Plug the APC40 in by USB before launching. On the desk: the 8 × 5 grid
@@ -5274,10 +5405,10 @@ press a filled pad in rows 4–5; turn the cue knob; press STOP ALL.
 **Right if:** as L20 (BPM right, a tap never jumps the swell); the
 METRONOME light blinks on the beat; NUDGE moves the tempo nudge by 0.01
 and the swell with it; QUANT steps to the next filled slot (empty ones are skipped); row 1 picks
-presets 1–8; rows 2–3 with SHIFT pick a sound-band scene; rows 4–5 load
-presets 9–24 (on both layers); the cue knob changes the shape; STOP ALL
-resets every band to the selected scene, and a second press within 8 s
-undoes that reset (the ANALYZER page's button says so meanwhile).
+presets 1–8; rows 2–3 with SHIFT open the first eleven analyzer presets
+of the band strip's list; rows 4–5 load presets 9–24 (on both layers); the
+cue knob changes the shape; STOP ALL reloads the current analyzer preset,
+and undo puts back what it replaced.
 
 **Wrong if:** METRONOME's light steady; a button doing an older job (your
 `bindings.json` kept an old line: it shows on the ROUTING page's session
@@ -5935,7 +6066,7 @@ depth stub".
 
 **Needs:** the APC40; the hand camera for the last step.
 
-**Do:** load TRIP; GRAPH; untick **patched only** on both desk boxes.
+**Do:** load TRIP; GRAPH; open (**+**) both desk boxes and unfold their sections.
 Press SHIFT (it latches), then again. Drag a pin of *apc40 (SHIFT)* onto
 a square pin. With the hand camera on, open the hands box's folds.
 
@@ -8568,7 +8699,7 @@ each output's switches.
 desktop; only possible when the config has `[output] overlay = true`.
 
 **Pad** — one of the 40 square buttons in the APC40's grid. Pad row 1
-loads presets 1–8; rows 2–3 with SHIFT pick band scenes; rows 4–5 load
+loads presets 1–8; rows 2–3 with SHIFT open analyzer presets; rows 4–5 load
 presets 9–24.
 
 **Party show** — the show the app used to open with (F1 TUMBLE, F2
@@ -8596,7 +8727,7 @@ what the desk's knobs do.
 
 **PRESETS page** — the preset strip over a list of every preset (click
 loads; rename, ×), the trash at its foot, the patches fold and one line
-for the show (open ▾ · save · as… · new).
+for the show (open ▾ · save · as · new).
 
 **Projector** — here, any second screen.
 

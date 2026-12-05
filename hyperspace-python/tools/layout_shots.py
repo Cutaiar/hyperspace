@@ -12,7 +12,7 @@ The render grid is the real pipeline (render.py) on a standalone context:
 one row per layout — grid, hex, ring — at 7, 19 and 37 copies, and a last
 row with a motion on in each layout (mid-motion, the clock pinned). Each
 tile's camera is zoomed to fit its field, and its label says by how much.
-An offscreen render, not the rig: it shows what the scene pass puts in the
+An offscreen render, not the environment: it shows what the scene pass puts in the
 framebuffer, not what a projector shows.
 
 The page shot is the control panel's VIEW page at the control size, drawn

@@ -23,6 +23,7 @@ from hyperspace import graph as G
 from hyperspace.outputs import Switches, View
 from hyperspace.schema import wired_kind
 from tools.migration import graphmigrate as M
+from tools.migration import oldsection as O
 
 Shows = M.Shows
 
@@ -56,13 +57,13 @@ def section(src: Any = None, **kw) -> dict:
         src = src.to_json()
     if src.get(G.FRAME_KEY) == G.WIRED_FRAME:
         return src
-    if not has_frame_run(G.read_graph(src)):
+    if not has_frame_run(O.read(src)):
         # a section from before the frame run: the load's migration, which
         # writes each wire that was written short as the entry it stood for
         values = {"backdrop.history": True} if kw.get("backdrop_history") else {}
         doc, _ = M.migrate({"values": values, "graph": src}, {})
         return doc["graph"]
-    return M.wired_section(M.renamed(src), G.read_graph(src), **kw)
+    return M.wired_section(M.renamed(src), O.read(src), **kw)
 
 
 def old_style(sec: Any) -> bool:
@@ -176,17 +177,17 @@ def _old_dst(dst: Any) -> Any:
     """A wire's `to` back in the old ids (`_new_dst`'s inverse)."""
     if not isinstance(dst, str):
         return dst
-    got = G.old_id(dst)
+    got = O.old_id(dst)
     if got != dst:
         return got
     node, dot, port = dst.rpartition(".")
-    return f"{G.old_id(node)}{dot}{port}" if dot else dst
+    return f"{O.old_id(node)}{dot}{port}" if dot else dst
 
 
 def _canonical(section: dict, files: set[str] | None) -> dict | None:
     try:
         # a frame before the split, read as the migration reads one
-        return G.read_graph(section, effects=files, placements=True).to_json()
+        return O.read(section, effects=files, placements=True).to_json()
     except G.GraphError:
         return None
 
@@ -318,7 +319,7 @@ def unwired(section: Any, specs: M.Specs | None = None) -> tuple[dict, bool] | N
             continue
         if comp is not None and (node == comp or a == comp):
             continue
-        wires.append({**w, "from": G.old_id(a), "to": _old_dst(b)})
+        wires.append({**w, "from": O.old_id(a), "to": _old_dst(b)})
     wires += M._chain("frame", run, "fx.image")
     in_scene = {a for a, b in pairs if b == "scene.geometry" and wired_kind(a) == "hands"}
     nodes: list[dict] = []
@@ -338,9 +339,9 @@ def unwired(section: Any, specs: M.Specs | None = None) -> tuple[dict, bool] | N
             seen.add(n)
             if G.wired_hands_name(n) in in_scene:
                 e["into"] = "scene"
-        for key in G.PLACE_KEYS:
+        for key in O.PLACE_KEYS:
             if key in e:
-                e[key] = G.old_id(e[key])
+                e[key] = O.old_id(e[key])
         nodes.append(e)
     for name in sorted(in_scene, key=lambda h: G.split_instance(h)[1]):
         n = G.split_instance(name)[1] if name != "hands" else 1
@@ -351,7 +352,7 @@ def unwired(section: Any, specs: M.Specs | None = None) -> tuple[dict, bool] | N
         nodes.append({"kind": "history", "holds": holds})
     rest = {"nodes": nodes, "wires": wires}
     try:
-        old = G.read_graph(rest, effects=files)
+        old = O.read(rest, effects=files)
     except G.GraphError:
         return None
     # (a placement or wire the read refuses stays as the file had it, refused

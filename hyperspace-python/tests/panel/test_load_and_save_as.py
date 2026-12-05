@@ -1,6 +1,7 @@
-"""GRAPH's deck row: load… opens the library's patch folder and loads a pick onto the deck off air;
-save as writes a new patch beside the loaded one, and save as name / to location never write over a
-file."""
+"""GRAPH's deck row: open opens the library's patch folder and loads a pick onto the deck off air;
+duplicate writes a new patch beside the loaded one; save as never writes over a file, and save to
+replaces the patch whose file the dialog asked to replace; new starts a blank patch and save writes
+the deck back over its own file."""
 
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ from imgui_bundle import imgui
 from support.save_live import _graph
 from support.ui_shell import build_rig, rig  # noqa: F401 — the headless panel fixture
 
-from hyperspace import ui_loadable
+from hyperspace import loadable, ui, ui_graph, ui_loadable
 from hyperspace.library import LOADABLE
 
 FOLDER = "4-install-nov/distort"
@@ -20,8 +21,11 @@ FOLDER = "4-install-nov/distort"
 def _stand_in_meta(r):
     """Enough of a meta controller for GRAPH's deck row: the panel on deck 1, on air."""
     one, two = NS(name="deck 1"), NS(name="deck 2")
-    return NS(decks=(one, two), panel=one, on_air=one, timed=None,
-              words=lambda deck: f"{deck.name} · on air", playing=None)
+    m = NS(decks=(one, two), panel=one, on_air=one, timed=None, moved=[],
+           deck_name=lambda deck: deck.name, playing=None)
+    m.words = lambda deck: f"{deck.name} · {'on air' if deck is m.on_air else 'off air'}"
+    m.point_panel = m.moved.append
+    return m
 
 
 def _values(reg) -> dict:
@@ -58,7 +62,7 @@ def test_a_picked_patch_loads_off_air_by_the_pads_road(rig):  # noqa: F811
     assert "between its ends" in said[-1]["warning"]
 
 
-# ---- save as ----
+# ---- duplicate ----
 
 
 def _one_click(tmp_path, monkeypatch):
@@ -68,25 +72,25 @@ def _one_click(tmp_path, monkeypatch):
         r.panel.meta = _stand_in_meta(r)
         d = _graph(r, monkeypatch)
         d.run(d.wait(2))
-        assert ui_loadable.SAVE_AS_ID in d.rects                     # beside load…
-        load, save = d.rects["graph.load"], d.rects[ui_loadable.SAVE_AS_ID]
+        assert ui_loadable.DUPLICATE_ID in d.rects                   # beside open
+        load, save = d.rects["graph.load"], d.rects[ui_loadable.DUPLICATE_ID]
         assert save[0] > load[2] and abs(save[1] - load[1]) < 1      # on its line, right of it
         r.reg["view.bright"].set(0.37)
         want = _values(r.reg)
         files = set((lib.home / "loadable").rglob("*.json"))
 
-        d.run(d.click(ui_loadable.SAVE_AS_ID, frames=2))
+        d.run(d.click(ui_loadable.DUPLICATE_ID, frames=2))
 
         made = set((lib.home / "loadable").rglob("*.json")) - files
         assert len(made) == 1
         new = made.pop()
         assert new.parent == lib.home / "loadable" / FOLDER          # the loaded one's folder
         assert lib.current(LOADABLE) == f"{FOLDER}/moo 2"
-        assert ui_loadable.save_as_label(r.panel) == "saved moo 2"   # the name, for a moment
+        assert ui_loadable.duplicate_label(r.panel) == "saved moo 2"   # the name, for a moment
         d.run(d.wait(1))
-        assert d.rects.get("saved moo 2##" + ui_loadable.SAVE_AS_ID)
-        assert ui_loadable.save_as_label(
-            r.panel, imgui.get_time() + ui_loadable.SAVED_S) == "save as"
+        assert d.rects.get("saved moo 2##" + ui_loadable.DUPLICATE_ID)
+        assert ui_loadable.duplicate_label(
+            r.panel, imgui.get_time() + ui_loadable.SAVED_S) == "duplicate"
         # loads back equal: move away, load it, every saved value as it was
         r.reg["view.bright"].set(0.9)
         lib.load(LOADABLE, f"{FOLDER}/moo 2")
@@ -100,9 +104,9 @@ def _second_click(tmp_path, monkeypatch):
         r.panel.meta = _stand_in_meta(r)
         d = _graph(r, monkeypatch)
         d.run(d.wait(2))
-        first = ui_loadable.save_as(r.panel)
+        first = ui_loadable.duplicate(r.panel)
         moo = (lib.home / "loadable" / FOLDER / "moo.json").read_text()
-        second = ui_loadable.save_as(r.panel)
+        second = ui_loadable.duplicate(r.panel)
         assert (first, second) == (f"{FOLDER}/moo 2", f"{FOLDER}/moo 3")
         assert (lib.home / "loadable" / FOLDER / "moo.json").read_text() == moo
         assert len(list((lib.home / "loadable" / FOLDER).glob("*.json"))) == 3
@@ -113,13 +117,13 @@ def _nothing_loaded(tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
         lib = r.panel.library
         assert lib.current(LOADABLE) is None
-        name = ui_loadable.save_as(r.panel)
+        name = ui_loadable.duplicate(r.panel)
         assert name is not None and "/" not in name and name.startswith("PATCH ")
         assert lib.path_of(LOADABLE, name).parent == lib.home / "loadable"
 
 
 def _dialog(tmp_path, monkeypatch):
-    """No ImFileDialog headless: the native one is asked, where the loaded patch is, with the
+    """The Mac's dialog is asked, where the loaded patch is, with the
     one-press name typed in; its answer saves there."""
     from imgui_bundle import portable_file_dialogs as pfd
 
@@ -139,7 +143,6 @@ def _dialog(tmp_path, monkeypatch):
             def result(self):
                 return str(lib.home / "loadable" / FOLDER / "picked.json")
 
-        monkeypatch.setattr(ui_browse, "_setup", lambda: False)
         monkeypatch.setattr(pfd, "save_file", Dialog)
         ui_browse.open_save(r.panel)
         assert asked["at"] == str(lib.home / "loadable" / FOLDER / "moo 2.json")
@@ -149,7 +152,7 @@ def _dialog(tmp_path, monkeypatch):
         assert lib.current(LOADABLE) == f"{FOLDER}/picked"
 
 
-SAVE_AS_CASES = {
+DUPLICATE_CASES = {
     "one click saves a new patch that loads back equal": _one_click,
     "a second click never overwrites": _second_click,
     "nothing loaded saves at the top": _nothing_loaded,
@@ -157,12 +160,12 @@ SAVE_AS_CASES = {
 }
 
 
-@pytest.mark.parametrize("case", sorted(SAVE_AS_CASES))
-def test_save_as_writes_a_new_patch_beside_the_loaded_one(tmp_path, monkeypatch, case):
-    SAVE_AS_CASES[case](tmp_path, monkeypatch)
+@pytest.mark.parametrize("case", sorted(DUPLICATE_CASES))
+def test_duplicate_writes_a_new_patch_beside_the_loaded_one(tmp_path, monkeypatch, case):
+    DUPLICATE_CASES[case](tmp_path, monkeypatch)
 
 
-# ---- save as name, save to location ----
+# ---- save as, save to ----
 
 
 def _more_arrow(tmp_path, monkeypatch):
@@ -170,10 +173,11 @@ def _more_arrow(tmp_path, monkeypatch):
         r.panel.meta = _stand_in_meta(r)
         d = _graph(r, monkeypatch)
         d.run(d.wait(2))
-        d.rect(ui_loadable.SAVE_AS_ID), d.rect(ui_loadable.MORE_ID)          # both drawn
-        assert ui_loadable.BY_NAME_ID not in d.rects
+        d.rect(ui_loadable.DUPLICATE_ID), d.rect(ui_loadable.MORE_ID)        # both drawn
+        assert ui_loadable.SAVE_ID not in d.rects and ui_loadable.SAVE_AS_ID not in d.rects
         d.run(d.click(ui_loadable.MORE_ID, frames=2), d.wait(1))
-        assert ui_loadable.BY_NAME_ID in d.rects and ui_loadable.AT_ID in d.rects
+        assert ui_loadable.SAVE_ID in d.rects                                # save, first
+        assert ui_loadable.SAVE_AS_ID in d.rects and ui_loadable.SAVE_TO_ID in d.rects
 
 
 def _typed_name(tmp_path, monkeypatch):
@@ -183,7 +187,7 @@ def _typed_name(tmp_path, monkeypatch):
         r.panel.meta = _stand_in_meta(r)
         d = _graph(r, monkeypatch)
         d.run(d.wait(2), d.click(ui_loadable.MORE_ID, frames=2), d.wait(1),
-              d.click(ui_loadable.BY_NAME_ID, frames=2), d.wait(2))
+              d.click(ui_loadable.SAVE_AS_ID, frames=2), d.wait(2))
         assert _naming(r) == ui_loadable.NAMING
         assert lib.install.next_save_name() == f"{FOLDER}/moo 2"
         assert ui_loadable._state(r.panel)["buf"] == "moo 2"     # one press's name, to type over
@@ -195,7 +199,7 @@ def _typed_name(tmp_path, monkeypatch):
         assert lib.path_of(LOADABLE, f"{FOLDER}/closing look").parent \
             == lib.home / "loadable" / FOLDER
         assert f"{FOLDER}/closing look" in lib.install.bank               # it took a pad
-        assert ui_loadable.save_as_label(r.panel) == "saved closing look"
+        assert ui_loadable.duplicate_label(r.panel) == "saved closing look"
         r.reg["view.bright"].set(0.9)
         lib.load(LOADABLE, f"{FOLDER}/closing look")
         assert _values(r.reg) == want
@@ -209,7 +213,7 @@ def _taken_name(tmp_path, monkeypatch):
         r.panel.meta = _stand_in_meta(r)
         d = _graph(r, monkeypatch)
         d.run(d.wait(2))
-        ui_loadable.begin_save_by_name(r.panel)
+        ui_loadable.begin_save_as(r.panel)
         d.run(d.wait(2), d.key(imgui.Key.a, d.ctrl), d.type("MOO"), d.key(imgui.Key.enter),
               d.wait(2))
         assert _naming(r) == ui_loadable.NAMING                  # still open, to type another
@@ -247,22 +251,397 @@ def _location_refused(tmp_path, monkeypatch):
         before = set(tmp_path.rglob("*.json"))
         assert ui_browse.save_at(r.panel, tmp_path / "Desktop" / "x.json") is None
         assert "patches folder" in lib.warning
-        moo = lib.path_of(LOADABLE, "moo")
-        text = moo.read_text()
-        assert ui_browse.save_at(r.panel, moo) is None                  # the dialog's "Replace?"
-        assert "already" in lib.warning and moo.read_text() == text
         assert set(tmp_path.rglob("*.json")) == before
 
 
-NEVER_OVER_CASES = {
+def _location_replaces(tmp_path, monkeypatch):
+    """A file already there is the one the dialog asked to replace: the deck is
+    written over that patch and its old text is kept in the trash."""
+    from hyperspace import ui_browse
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        lib.loaded_patch.save_as("moo")
+        lib.loaded_patch.save_as("other")           # the one loaded is not "moo"
+        moo = lib.path_of(LOADABLE, "moo")
+        was = moo.read_text()
+        r.reg["view.bright"].set(0.37)              # something to write over it
+        assert ui_browse.save_at(r.panel, moo) == "moo"
+        assert moo.read_text() != was
+        assert any(item.name == "moo" for item in lib.trash())
+
+
+def _location_replaces_the_file_picked(tmp_path, monkeypatch):
+    """The file the dialog asked to replace is the one written, and it keeps the
+    name it was listed by: a stem is no name (`Library.path_of` answers a name
+    inside a file before a file stem), so the pick is mapped by `Library.name_at`
+    and every pad and startup entry naming it still loads it."""
+    from hyperspace import ui_browse
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        base = lib.home / "loadable"
+        # one patch named "last-one" in a file of another stem…
+        lib.poll(1e9)
+        lib.loaded_patch.save_as("last-one")
+        (base / "last-one.json").rename(base / "other.json")
+        lib.poll(2e9)
+        # …and another whose own stem is "last-one"
+        lib.loaded_patch.save_as("Last One")
+        picked, bystander = base / "last-one.json", base / "other.json"
+        assert picked.exists() and lib.name_at(picked) == "Last One"
+        assert lib.name_at(bystander) == "last-one"
+        safe = bystander.read_text()
+
+        r.reg["view.bright"].set(0.37)
+        assert ui_browse.save_at(r.panel, picked) == "Last One"
+
+        assert bystander.read_text() == safe        # not the file the dialog asked about
+        assert lib.name_at(picked) == "Last One"    # its name, so a pad still finds it
+        assert any(item.name == "Last One" for item in lib.trash())
+
+
+def _location_replaces_a_link_not_its_target(tmp_path, monkeypatch):
+    """A symlink beside the patch it points at: the file the dialog asked about is
+    the one replaced. `Library.name_at` answers an exact path before a resolved
+    one, so which of the two the index lists first cannot decide the write."""
+    from hyperspace import ui_browse
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        base = lib.home / "loadable"
+        lib.poll(1e9)
+        lib.loaded_patch.save_as("A")
+        target = base / "a.json"
+        link = base / "b.json"
+        link.symlink_to(target)
+        lib.poll(2e9)
+        assert lib.name_at(link) == "b" and lib.name_at(target) == "A"
+
+        r.reg["view.bright"].set(0.37)
+        assert ui_browse.save_at(r.panel, link) == "b"
+        assert not link.is_symlink()                # written as a patch of its own
+        assert lib.name_at(target) == "A"           # the target is untouched
+
+
+OVER_CASES = {
     "the more arrow offers two ways to save": _more_arrow,
     "a typed name lands in the loaded folder": _typed_name,
     "a taken name is refused and the box stays open": _taken_name,
     "a location is named from the folder and file picked": _location_names,
-    "a location outside the library or over a file writes nothing": _location_refused,
+    "a location outside the library writes nothing": _location_refused,
+    "a location already there replaces that patch": _location_replaces,
+    "a replace writes the file picked, by its own name": _location_replaces_the_file_picked,
+    "a replace writes a link, not what it points at": _location_replaces_a_link_not_its_target,
 }
 
 
-@pytest.mark.parametrize("case", sorted(NEVER_OVER_CASES))
-def test_save_as_name_and_to_location_never_write_over_a_file(tmp_path, monkeypatch, case):
-    NEVER_OVER_CASES[case](tmp_path, monkeypatch)
+@pytest.mark.parametrize("case", sorted(OVER_CASES))
+def test_save_as_and_save_to(tmp_path, monkeypatch, case):
+    OVER_CASES[case](tmp_path, monkeypatch)
+
+
+# ---- ⌘O ----
+
+
+def _chord_opens(tmp_path, monkeypatch):
+    """⌘O (or Ctrl+O) asks what the chip asks: the dialog on the patch's folder,
+    and its pick loads off air."""
+    from imgui_bundle import portable_file_dialogs as pfd
+
+    from hyperspace import ui_browse
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        lib.loaded_patch.save_as(f"{FOLDER}/moo")
+        lib.loaded_patch.save_as(f"{FOLDER}/other")
+        asked = []
+
+        class Dialog:
+            def __init__(self, title, default_path, filters):
+                asked.append(default_path)
+
+            def ready(self):
+                return bool(asked)
+
+            def result(self):
+                return [str(lib.home / "loadable" / FOLDER / "moo.json")]
+
+        monkeypatch.setattr(pfd, "open_file", Dialog)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+
+        d.run(d.key(imgui.Key.o, d.ctrl), d.wait(2))
+
+        assert asked == [str(lib.home / "loadable" / FOLDER)]
+        assert lib.current(LOADABLE) == f"{FOLDER}/moo"
+        assert not ui_browse.is_open(r.panel)
+
+
+def _bare_o_is_the_player_screen(tmp_path, monkeypatch):
+    """Bare O belongs to the player screen, so it opens no dialog."""
+    from imgui_bundle import portable_file_dialogs as pfd
+
+    from hyperspace import ui_browse
+    with build_rig(tmp_path) as r:
+        asked = []
+
+        class Dialog:
+            def __init__(self, title, default_path, filters):
+                asked.append(default_path)
+
+            def ready(self):
+                return False
+
+        monkeypatch.setattr(pfd, "open_file", Dialog)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2), d.key(imgui.Key.o), d.wait(2))
+        assert asked == [] and not ui_browse.is_open(r.panel)
+
+
+def _a_row_on_the_chord_wins(tmp_path, monkeypatch):
+    """A row the owner learned onto ⌘O is the owner's: the panel stands down for
+    the press that row fires, by the table's own rule (`routing.keys_fire`) —
+    so a row on ⌘O leaves Ctrl+O, a row on bare O takes both, and a row on
+    ⌘⇧O takes neither."""
+    from hyperspace import routing, ui_browse
+
+    def rows(*sources):
+        return [routing.Binding(f"key:{s}", "view.points", "toggle") for s in sources]
+
+    fires = ui_browse.routing.keys_fire
+    cmd, ctrl, bare = frozenset({"SUPER"}), frozenset({"CONTROL"}), frozenset()
+    assert fires(rows("SUPER+O"), "O", cmd) and not fires(rows("SUPER+O"), "O", ctrl)
+    assert fires(rows("CONTROL+O"), "O", ctrl) and not fires(rows("CONTROL+O"), "O", cmd)
+    assert all(fires(rows("O"), "O", held) for held in (cmd, ctrl, bare))
+    assert not any(fires(rows("SHIFT+SUPER+O"), "O", held) for held in (cmd, ctrl))
+    assert not fires(rows("SUPER+Z"), "O", cmd)                  # another key's row
+    off = [routing.Binding("key:O", "view.points", "toggle", enabled=False)]
+    assert not any(fires(off, "O", held) for held in (cmd, ctrl))   # a row that acts on nothing
+
+
+def _a_learned_chord_stands_the_picker_down(tmp_path, monkeypatch):
+    """The same, through the panel: a row learned onto one of the two chords
+    takes that one, and leaves the other to the picker. Which modifier the
+    driver sends is the platform's — imgui swaps Ctrl and ⌘ at the queue
+    under a Mac's behaviours — so the row is named to match it."""
+    from imgui_bundle import portable_file_dialogs as pfd
+
+    from hyperspace import routing, ui_browse
+    with build_rig(tmp_path) as r:
+        asked = []
+
+        class Dialog:
+            def __init__(self, title, default_path, filters):
+                asked.append(default_path)
+
+            def ready(self):
+                return False
+
+        monkeypatch.setattr(pfd, "open_file", Dialog)
+        mac = imgui.get_io().config_mac_osx_behaviors
+        learned, other = ("SUPER", imgui.Key.mod_ctrl) if mac else ("CONTROL",
+                                                                    imgui.Key.mod_super)
+        r.router.table.add(routing.Binding(f"key:{learned}+O", "view.points", "toggle"))
+        d = _graph(r, monkeypatch)
+
+        d.run(d.wait(2), d.key(imgui.Key.o, d.ctrl), d.wait(2))
+        assert asked == [] and not ui_browse.is_open(r.panel)       # the row's chord
+
+        d.run(d.key(imgui.Key.o, other), d.wait(2))
+        assert asked == [str(r.panel.library.home / "loadable")]    # the other one, still ours
+
+
+KEY_CASES = {
+    "the chord opens the dialog and a pick loads": _chord_opens,
+    "bare O opens no dialog": _bare_o_is_the_player_screen,
+    "a learned row on the chord takes it": _a_row_on_the_chord_wins,
+    "a learned row stands the picker down": _a_learned_chord_stands_the_picker_down,
+}
+
+
+@pytest.mark.parametrize("case", sorted(KEY_CASES))
+def test_the_load_chord_opens_the_file_picker(tmp_path, monkeypatch, case):
+    KEY_CASES[case](tmp_path, monkeypatch)
+
+
+# ---- new and save, beside save as ----
+
+
+def _save_writes_over_the_loaded_patch(tmp_path, monkeypatch):
+    """The ▾'s first item, no new file: the deck goes over the patch it was loaded from."""
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        lib.loaded_patch.save_as(f"{FOLDER}/moo")
+        r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+        r.reg["view.bright"].set(0.37)
+        want = _values(r.reg)
+        files = set((lib.home / "loadable").rglob("*.json"))
+
+        d.run(d.click(ui_loadable.MORE_ID, frames=2), d.wait(1),
+              d.click(ui_loadable.SAVE_ID, frames=2), d.wait(2))
+
+        assert set((lib.home / "loadable").rglob("*.json")) == files
+        assert lib.current(LOADABLE) == f"{FOLDER}/moo"
+        r.reg["view.bright"].set(0.9)
+        lib.load(LOADABLE, f"{FOLDER}/moo")
+        assert _values(r.reg) == want
+
+
+def _save_of_an_unwritten_patch_asks_for_a_name(tmp_path, monkeypatch):
+    """A patch **new** made has no file: the ▾'s save opens the row's name field."""
+    with build_rig(tmp_path) as r:
+        r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+        r.panel.library.loaded_patch.new((0.0, 0.0))
+        d.run(d.wait(2))
+        assert _naming(r) is None
+
+        d.run(d.click(ui_loadable.MORE_ID, frames=2), d.wait(1),
+              d.click(ui_loadable.SAVE_ID, frames=2), d.wait(2))
+
+        assert _naming(r) == ui_loadable.NAMING
+
+
+def _new_starts_a_blank_patch(tmp_path, monkeypatch):
+    """The chip is on the row, right of open, and makes the untitled patch."""
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        lib.loaded_patch.save_as(f"{FOLDER}/moo")
+        r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+        load, new = d.rects["graph.load"], d.rects[ui_loadable.NEW_ID]
+        assert new[0] > load[2] and abs(new[1] - load[1]) < 1    # on its line, right of it
+
+        d.run(d.click(ui_loadable.NEW_ID, frames=2))
+
+        assert lib.current(LOADABLE) == loadable.UNTITLED_PATCH
+
+
+
+
+def _edited_dot_on_the_arrow(tmp_path, monkeypatch):
+    """Save is inside the menu, so the ▾ carries the dot the pane strip shows."""
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        lib.loaded_patch.save_as(f"{FOLDER}/moo")
+        r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+        rects = ui_loadable._state(r.panel)["rects"]
+        assert ui_loadable.MORE_DOT not in rects          # saved: nothing to say
+
+        r.reg["view.bright"].set(0.37)
+        d.run(d.wait(int(ui_loadable.LIST_POLL * 60) + 4))   # the dot is on the poll cadence
+
+        dot = rects[ui_loadable.MORE_DOT]
+        arrow = d.rect(ui_loadable.MORE_ID)
+        assert dot[0] >= arrow[0] and dot[2] <= arrow[2]  # on the ▾, not beside it
+        assert dot[1] >= arrow[1] and dot[3] <= arrow[3]
+
+
+
+
+def _deck_toggle(tmp_path, monkeypatch):
+    """A deck at each end of the fader, the panel's lit; the other moves the panel."""
+    from hyperspace.deck import Mix, register_xfade
+
+    with build_rig(tmp_path) as r:
+        register_xfade(r.reg, Mix())                               # the row draws the fader
+        meta = r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+        one, two = d.rect("graph.deck.0"), d.rect("graph.deck.1")
+        fader = d.rect("##output.xfade")
+        assert abs(two[1] - one[1]) < 1 and abs(fader[1] - one[1]) < 1     # all on one line
+        assert one[2] <= fader[0] and fader[2] <= two[0]        # a deck at each end of it
+
+        d.run(d.click("graph.deck.1", frames=2))
+        assert meta.moved == [meta.decks[1]]
+
+        d.run(d.click("graph.deck.0", frames=2))
+        assert meta.moved == [meta.decks[1]]       # still on deck 1: its own chip moves nothing
+
+
+def _on_air_swap_does_not_move_the_fader(tmp_path, monkeypatch):
+    """A drag past the middle swaps what each deck says. "off air" is the wider
+    word, so a chip that took its words' width would shift the track beside it
+    under the pointer — and the track is absolute, so the mix would jump."""
+    from hyperspace.deck import Mix, register_xfade
+
+    with build_rig(tmp_path) as r:
+        register_xfade(r.reg, Mix())
+        meta = r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+        before = d.rect("##output.xfade"), d.rect("graph.deck.0")
+
+        meta.on_air = meta.decks[1]          # what `follow_fader` does mid-drag
+        d.run(d.wait(2))
+
+        assert meta.words(meta.decks[0]).endswith("off air")      # the words did change
+        assert d.rect("##output.xfade") == before[0]              # the track did not move
+        assert d.rect("graph.deck.0") == before[1]
+
+
+def _a_narrow_row_squeezes_the_fader(tmp_path, monkeypatch):
+    """Everything on the line but the fader is a fixed width, so the fader is what
+    gives: the narrowest panel (`ui.PANEL_W`) has less room than the mixer wants."""
+    from hyperspace.deck import Mix, register_xfade
+
+    with build_rig(tmp_path) as r:
+        register_xfade(r.reg, Mix())
+        r.panel.meta = _stand_in_meta(r)
+        wide, tight = 1200.0, ui.PANEL_W - 2 * ui.PANEL_EDGE
+        seen, real = {}, ui_graph._fader_w
+
+        def spy(panel, meta, width):          # the widths, measured inside a frame
+            seen["wide"] = real(panel, meta, wide)
+            seen["tight"] = real(panel, meta, tight)
+            seen["fits"] = ui_graph._mixer_w(panel, meta, seen["tight"])
+            return real(panel, meta, width)
+
+        monkeypatch.setattr(ui_graph, "_fader_w", spy)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+
+        assert seen["wide"] == ui_graph.XFADE_W                  # room to spare: full width
+        assert ui_graph.XFADE_MIN_W <= seen["tight"] < ui_graph.XFADE_W
+        assert seen["fits"] <= tight + 0.5                       # and the line holds it
+
+
+def _moving_deck_drops_a_name_being_typed(tmp_path, monkeypatch):
+    """The field commits to whatever deck the panel is on when it is answered, so a
+    name begun for one deck must not be left standing over another."""
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        lib.loaded_patch.save_as(f"{FOLDER}/moo")
+        meta = r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2), d.click(ui_loadable.MORE_ID, frames=2), d.wait(1),
+              d.click(ui_loadable.SAVE_AS_ID, frames=2), d.wait(2))
+        assert _naming(r) == ui_loadable.NAMING
+        files = set((lib.home / "loadable").rglob("*.json"))
+
+        d.run(d.click("graph.deck.1", frames=2), d.wait(2))
+
+        assert meta.moved == [meta.decks[1]]
+        assert _naming(r) is None
+        assert set((lib.home / "loadable").rglob("*.json")) == files
+
+
+ROW_CASES = {
+    "new starts a blank patch": _new_starts_a_blank_patch,
+    "save writes over the loaded patch": _save_writes_over_the_loaded_patch,
+    "save of an unwritten patch asks for a name": _save_of_an_unwritten_patch_asks_for_a_name,
+    "the arrow carries the edited dot": _edited_dot_on_the_arrow,
+    "the deck toggle shows both and moves the panel": _deck_toggle,
+    "an on-air swap does not move the fader": _on_air_swap_does_not_move_the_fader,
+    "a narrow row squeezes the fader": _a_narrow_row_squeezes_the_fader,
+    "moving deck drops a name being typed": _moving_deck_drops_a_name_being_typed,
+}
+
+
+@pytest.mark.parametrize("case", sorted(ROW_CASES))
+def test_the_deck_rows_new_and_save(tmp_path, monkeypatch, case):
+    ROW_CASES[case](tmp_path, monkeypatch)

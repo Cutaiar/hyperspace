@@ -8,23 +8,28 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from built import patch, put, put_show, show
 from support.app_boundary import ORDER, Stub, _host
+from support.media_channels import EIGHT
 from support.media_mixer import rig as media_rig
 from support.media_mixer import track
 from support.meta_controller import DESK, _pointed
 from support.undo import DT, boot
 
-from hyperspace import app, lfo, tempo, undo
+from hyperspace import app, graphview, lfo, loadable, tempo, undo
 from hyperspace.analysis import Analyser
-from hyperspace.analyzer import CEIL, Analyzer
+from hyperspace.analyzer import Analyzer
+from hyperspace.bands import CEIL
 from hyperspace.control import Control
 from hyperspace.deck import KEYS, MIDDLE, MOUSE, Deck, MetaController
 from hyperspace.fx import FxState
+from hyperspace.geometry import SHAPES
 from hyperspace.ghost import GhostState
+from hyperspace.graph import EMPTY
 from hyperspace.library import LOADABLE, Library
 from hyperspace.media.channels import Channels, MediaSources
 from hyperspace.media.frame import MediaFrame
-from hyperspace.params import part_of
+from hyperspace.params import is_media_id, part_of
 from hyperspace.pointer import Pointer
 from hyperspace.routing import Binding, Bindings, Sources
 from hyperspace.routing_sources import DECK_SCHEMES
@@ -46,6 +51,10 @@ def rig(tmp_path):
 def pointed(tmp_path):
     yield _pointed(boot(tmp_path / "home"))
     undo.install(None)
+
+
+# the shape a fresh look is built with: the tesseract's place in `SHAPES`
+TESSERACT = next(i for i, sh in enumerate(SHAPES) if sh.name == "Tesseract")
 
 
 def _mods(r) -> np.ndarray:
@@ -97,6 +106,30 @@ def test_deck_build_refuses_a_foreign_clock_or_stand_in_states_with_a_renderer(t
                    table=lambda reg: Bindings(), renderer=renderer, **kw)
 
 
+def test_a_launch_with_no_startup_patch_comes_up_on_the_default_patch(tmp_path):
+    """Nothing landed is a black frame, so a show that names no startup patch
+    lands the default patch: the tesseract turning, wired to All outputs."""
+    r = boot(tmp_path / "home")
+    lp = r.loaded_patch
+    assert lp.current == loadable.DEFAULT_PATCH and lp.unsaved
+    assert lp.graph.wiring != EMPTY
+    assert [(w.src, w.dst) for w in lp.graph.wiring.wires] == list(graphview.SCENE_CHAIN)
+    assert r.view.shape == TESSERACT and r.view.playing and r.view.speed > 0.0
+    assert any(r.view.planes)                      # it turns on its own, with nothing routed
+    assert r.deck.undo.stack == []                 # the launch starts on an empty stack
+    assert "unknown id" not in r.lib.warning       # the effects it holds none of are no news
+    assert lp.layout == {}                         # no stored positions: GRAPH opens tidy
+
+
+def test_a_show_that_names_a_startup_patch_lands_that_one_instead(tmp_path):
+    home = tmp_path / "home"
+    put(home, patch("TRIP", values={"view.bright": 0.5}))
+    put_show(home, show("party", [None] * 8, startup="TRIP"))
+    r = boot(home, show="party")
+    assert r.loaded_patch.current == "TRIP" and not r.loaded_patch.unsaved
+    assert r.reg["view.bright"].value == 0.5
+
+
 def test_a_deck_beside_shares_the_meta_and_holds_its_own_look(tmp_path):
     a, b = pair(tmp_path)
     assert b.meta_reg is a.deck.meta_reg and b.sources is a.deck.sources
@@ -112,7 +145,7 @@ def test_a_deck_beside_installs_and_writes_nothing(tmp_path, monkeypatch):
     from hyperspace.library import Library as Lib
 
     calls: list[str] = []
-    ONCE = ["on_layout:band", "extra:band", "on_load:band"]
+    ONCE = ["on_layout:band", "extra:band"]
 
     def band() -> list[str]:          # the loadable patches kind's own on_load is the deck's
         return [c for c in calls if c.endswith(":band")]
@@ -124,7 +157,7 @@ def test_a_deck_beside_installs_and_writes_nothing(tmp_path, monkeypatch):
     r = boot(tmp_path / "home")
     assert band() == ONCE
     assert r.control.library is r.lib
-    hooks = (r.lib._layout_hooks["band"], r.lib._extra_hooks["band"], r.lib._load_hooks["band"])
+    hooks = (r.lib._layout_hooks["band"], r.lib._extra_hooks["band"])
     startups: list = []
     real_startup = type(r.lib.install).load_startup
     monkeypatch.setattr(type(r.lib.install), "load_startup",
@@ -138,8 +171,7 @@ def test_a_deck_beside_installs_and_writes_nothing(tmp_path, monkeypatch):
     assert startups == [] and r.loaded_patch.current == loaded         # nothing re-landed
     assert second.loaded_patch.current is None and r.lib.loaded_patch is r.loaded_patch
     assert band() == ONCE                                                 # still once
-    assert (r.lib._layout_hooks["band"], r.lib._extra_hooks["band"],
-            r.lib._load_hooks["band"]) == hooks
+    assert (r.lib._layout_hooks["band"], r.lib._extra_hooks["band"]) == hooks
     assert second.reg is not r.reg and r.control.library is r.lib
 
     b = Deck.beside(r.deck)
@@ -193,6 +225,8 @@ def test_each_deck_has_its_own_lanes_over_one_sources(tmp_path):
     a.table.add_modifier("scale", ["lane:0"], a.reg, mul=0.5)
     a.table.add_modifier("scale", ["lane:1"], a.reg, mul=0.5)
     b.table.add_modifier("scale", ["lane:2"], b.reg, mul=2.0)
+    for deck in (a.deck, b):
+        deck.lfos.set([1])
     a.chain.out = CEIL * np.linspace(0.1, 0.9, len(a.chain.out))
     b.reg["lfo.1.rate"].set(0.5 * a.reg["lfo.1.rate"].value + 0.3)
     one_pass((a.router, a.reg), (b.router, b.reg), chain=a.chain)
@@ -216,7 +250,8 @@ def test_the_experiments_are_on_both_decks_over_one_state(pointed):
     poi.register(one.reg, swing, {})
     app._share_experiments(one.reg, two.reg, poi_cfg={})
     assert totem.state_of(two.reg) is state and poi.state_of(two.reg) is swing
-    assert {p.id for p in one.reg} - {p.id for p in two.reg} == set()
+    # (a media channel's params are its deck's patch's, as an effect's)
+    assert {p.id for p in one.reg if not is_media_id(p.id)} - {p.id for p in two.reg} == set()
     two.reg["totem.on"].set(True)
     assert state.on is True
 
@@ -486,7 +521,7 @@ def test_media_starts_the_frame_polls_the_deck_not_heard_first_and_plays_only_on
 def test_each_channel_is_read_once_a_frame_for_both_decks():
     feed = _Feed()
     src = MediaSources(opener=lambda sid, resolver: feed)
-    one, two = Channels(sources=src), Channels(sources=src)
+    one, two = Channels(sources=src, letters=EIGHT), Channels(sources=src, letters=EIGHT)
     for c in (one, two):
         c.channels["a"].source = feed
     src.begin_frame()
@@ -503,9 +538,9 @@ def test_a_deck_off_air_feeds_the_mixer_nothing_and_lets_its_soundtrack_go():
     src = MediaSources()
     src.mixer = SimpleNamespace(feed=lambda voices, asked: fed.append(asked), close=lambda b: True)
     src._mixer = lambda: src.mixer
-    Channels(sources=src).poll(DT, 1.0, heard=False)
+    Channels(sources=src, letters=EIGHT).poll(DT, 1.0, heard=False)
     assert fed == []
-    Channels(sources=src).poll(DT, 1.0)
+    Channels(sources=src, letters=EIGHT).poll(DT, 1.0)
     assert fed == [False]
 
     # the deck left does not decode on, and turning play-audio off on the other

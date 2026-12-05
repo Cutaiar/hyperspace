@@ -6,7 +6,7 @@ offscreen framebuffers standing in for the windows, with two synthetic
 ghost hands (tests/support/ghost.py's open hand and fist — no tracker) over
 a 24-cell with face patterns and effects on. No window, screen, glass or
 projector is involved: the sheets show what the renderer writes into
-each output's framebuffer, not how it looks on the rig.
+each output's framebuffer, not how it looks in the environment.
 
     uv run python tools/outputs_shots.py compose   # outputs-compose.png
     uv run python tools/outputs_shots.py eight     # eight-states.png

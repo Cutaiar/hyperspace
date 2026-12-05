@@ -147,8 +147,17 @@ def zoom_out(rig, probe, notches: int) -> None:
         frame(rig.panel)
         _cmd(False)
         frame(rig.panel)
-    for _ in range(40):                    # the smooth zoom settles
+    # the smooth zoom settles: it is timed, not counted, so the same number of
+    # frames carries it further on a slower machine. Run it out to where it
+    # stops moving, which every machine agrees on.
+    last, still = probe["zoom"], 0
+    for _ in range(600):
         frame(rig.panel)
+        now = probe["zoom"]
+        still = still + 1 if abs(now - last) < 1e-4 else 0
+        last = now
+        if still >= 8:
+            break
 
 
 def drag_to(rig, probe, nid, centre_to, cmd=False, steps=12):
@@ -157,7 +166,10 @@ def drag_to(rig, probe, nid, centre_to, cmd=False, steps=12):
     Returns (what was pressed, the last plan lit)."""
     io = imgui.get_io()
     (px, py), (sx, sy) = node_box(rig, nid)
-    grab = (px + sx * 0.35, py + 6.0)
+    # the middle of the title row, which no pin's hit rect reaches across:
+    # once the canvas is zoomed out its top edge is a fraction of a screen
+    # pixel from the node's own, too fine a target to press on purpose
+    grab = (px + sx * 0.35, py + min(sy, graphview.HEAD_H) / 2)
     dx, dy = centre_to[0] - (px + sx / 2), centre_to[1] - (py + sy / 2)
     s0 = to_screen(probe, grab)
     k = probe["k"]
@@ -170,6 +182,16 @@ def drag_to(rig, probe, nid, centre_to, cmd=False, steps=12):
     io.add_mouse_button_event(0, True)
     frame(rig.panel)
     pressed = probe.get("press")
+    if pressed is None:
+        from imgui_bundle import imgui_node_editor as ed
+        st = ui_graph._state(rig.panel)
+        hp, hn = ed.get_hovered_pin().id(), ed.get_hovered_node().id()
+        raise AssertionError(
+            f"the press on {nid}'s title landed on nothing the canvas drags: "
+            f"box={(px, py)}+{(sx, sy)} grab={grab} zoom={probe.get('zoom')} k={k} "
+            f"hovered pin={hp}/{st['names'].get(hp)} node={hn}/{st['names'].get(hn)} "
+            f"hot={st.get('pin_hot')} seen={st.get('seen_rect')} "
+            f"display={tuple(imgui.get_io().display_size)} pins={sorted(st['pin_xy'])}")
     for i in range(1, steps + 1):
         u = i / steps
         io.add_mouse_pos_event(s0[0] + dx * k * u, s0[1] + dy * k * u)

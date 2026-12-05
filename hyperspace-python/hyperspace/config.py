@@ -130,7 +130,7 @@ like the rename above. The SYSTEM page shows both.
     role = "apc40"          # the name rows and the SYSTEM page use; unique; no ":"
     kind = "midi"           # "midi", "gamepad", "hands", "bridge", "midi-out",
                             # "osc", "cloud", "kinect", "ndi", "syphon",
-                            # "camera";
+                            # "camera", "audio-in", "analyzer";
                             # an unknown kind is an
                             # error line on the SYSTEM page, never a dead launch
     enabled = true          # false lists it as `off`: nothing opened, nothing imported
@@ -205,6 +205,22 @@ like the rename above. The SYSTEM page shows both.
                             #                step = 2  mirror = true  colors = false
                             #                motor = true  (false leaves the tilt, LED and
                             #                accelerometer part unopened)
+                            # An audio interface (devices.AudioInDevice): every
+                            # input channel of the device whose name holds
+                            # `device`, on one stream, as the source
+                            # <role>:1 … <role>:<n> that analyzers listen to.
+                            # Unplugged, it waits and opens again by itself:
+                            #   [[devices]]  role = "scarlett"  kind = "audio-in"
+                            #                device = "Scarlett 18i20"
+                            #                channels = 0  (0: all)  rate = 0  (0: 48 kHz)
+                            # An analyzer of its own (devices.AnalyzerDevice) on
+                            # one source's channels — an audio-in role, or mic,
+                            # file, mix — each tap [channel, gain] summed;
+                            # its role is its id (lane@scar-1:3,
+                            # band.scar-1.3.atk) and `name` what it is called:
+                            #   [[devices]]  role = "scar-1"  kind = "analyzer"
+                            #                source = "scarlett"  taps = [[1, 1.0]]
+                            #                name = "kick"
 
     [gamepad]               # a game controller (gamepad.py, pads/): an Xbox pad through
                             # GLFW, a DualSense / DualSense Edge over USB or Bluetooth,
@@ -274,6 +290,19 @@ like the rename above. The SYSTEM page shows both.
     tape = ""               # a hand tape (tools/hands_tape.py record) to play instead
                             # of the camera, relative to this file; "" = the camera
 
+    [trackpad]              # the GRAPH canvas's trackpad (multitouch.py)
+    multitouch = false      # true reads every contact from the private
+                            # MultitouchSupport framework, so one gesture pans
+                            # and zooms the canvas at the same time — which the
+                            # public API refuses (a touch is a scroll or a
+                            # pinch, never both). The record layout is
+                            # undocumented and version-fragile, so a macOS that
+                            # moves a field falls the trackpad back to scroll
+                            # and pinch for the rest of the run, with a line on
+                            # stderr. False is the two-finger scroll and the
+                            # pinch exactly as they have always been
+                            # (docs/DEBT.md: private-multitouch)
+
     [library]               # where the loadable patches live
     path = ""               # the one place patches live: a folder, typically the
                             # cloud-synced one (Google Drive) shared with whoever you
@@ -331,6 +360,10 @@ DEFAULTS: dict = {
     # Its section is not here: load() fills it from hands/core.py's DEFAULTS,
     # the one table (every key documented there), read at call time so this
     # module imports no adapter
+    # multitouch.py: every trackpad contact from a private framework, so the
+    # GRAPH canvas pans and zooms from one gesture — off, and the public
+    # scroll and pinch stand
+    "trackpad": {"multitouch": False},
     # library.py: [library] path, the library root; "" = no library (never the home).
     # load() resolves it to an absolute path
     "library": {"path": ""},
@@ -371,6 +404,12 @@ DAW_ROLE = "hands-daw"     # the entry `[hands] out` becomes
 # an `ndi` entry's own keys: addresses of senders on another
 # subnet, written into the app's NDI config (media/ndi.py)
 NDI: dict = {"extra_ips": []}
+# an `audio-in` entry's keys (devices.AudioInDevice): which input device by
+# name, how many of its channels (0: all), at what rate (0: the capture rate)
+AUDIO_IN: dict = {"device": "", "channels": 0, "rate": 0}
+# an `analyzer` entry's (devices.AnalyzerDevice): its source, its taps on that
+# source's channels ([channel, gain], 1-based), its name on screen ("": its role)
+ANALYZER: dict = {"source": "", "taps": [[1, 1.0]], "name": ""}
 
 
 def _note(cfg: dict, note: str) -> None:
@@ -547,6 +586,10 @@ def _kind_defaults(kind: str) -> dict:
         return copy.deepcopy(MIDI_OUT)
     if kind == "ndi":
         return copy.deepcopy(NDI)
+    if kind == "audio-in":
+        return copy.deepcopy(AUDIO_IN)
+    if kind == "analyzer":
+        return copy.deepcopy(ANALYZER)
     for section, k, _ in DEVICE_TABLES:
         if k != kind:
             continue
@@ -930,6 +973,12 @@ def load(path: Path | None = None) -> dict:
         if not isinstance(v, bool):
             cfg["output"][key] = False
             _note(cfg, f"config: [output] {key} = {v!r} is not true or false — false")
+    # [trackpad] multitouch is a switch, and a private framework is not asked
+    # for by accident: anything that is not true or false is off, said
+    v = cfg["trackpad"].get("multitouch", False)
+    if not isinstance(v, bool):
+        cfg["trackpad"]["multitouch"] = False
+        _note(cfg, f"config: [trackpad] multitouch = {v!r} is not true or false — false")
     # [output] syphon / ndi / window (the one-output form):
     # output 1's publishing, checked as an entry's would be. With a list
     # the entries say (`_screens` noted these were ignored)

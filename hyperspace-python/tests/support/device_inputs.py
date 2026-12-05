@@ -96,7 +96,7 @@ class HandSource:
 
 
 def entries(*extra: dict, apc: bool = True, launch: bool = True) -> list[dict]:
-    """The rig as checked `[[devices]]` entries: the APC40 first, a generic
+    """The environment as checked `[[devices]]` entries: the APC40 first, a generic
     second desk, the pad and the hands off unless `extra` says."""
     out = []
     if apc:

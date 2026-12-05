@@ -21,13 +21,26 @@ const WANT = [
   "chevron-left", "chevron-up", "plus", "minus", "x", "check", "search",
   "trash-2", "copy", "link", "unlink", "eye", "eye-off", "lock", "unlock",
   "play", "pause", "grip-vertical", "pencil", "circle", "info",
-  // Hyperspace's side pane (hyperspace/ui_switcher.py): its seven views and
-  // its patch strip
+  // GRAPH's deck row (hyperspace/ui_graph.py): the crossfade and the copy
+  // between decks, said in an icon each
+  "arrow-left-right", "clipboard-paste",
+  // Hyperspace's side pane (hyperspace/ui_switcher.py): one icon per
+  // section, since any of them can be a tab, and its patch strip
   "mouse-pointer-2", "list-music", "users", "route", "cpu", "audio-lines",
+  "snowflake", "grid-3x3", "film", "hand", "video", "monitor",
   "save", "save-all", "rotate-ccw", "folder-open",
+  // an effect strip's idle notice (hyperspace/ui_fx.py)
+  "triangle-alert",
+  // GRAPH's side pane (hyperspace/ui_graph.py): a controller pointed at
+  // the selected node, by its kind
+  "gamepad-2", "sliders-vertical",
+  // … and the selected node's kind, in its tag
+  "chart-spline", "square-function", "sliders-horizontal", "image", "keyboard",
 ]
 
-const dir = path.join(__dirname, "../../../prototypes/dashboard/node_modules/lucide-react/dist/esm/icons")
+// __dirname is <repo>/hyperspace-python/hyperspace/dkit/dev, and prototypes/ is
+// beside hyperspace-python at the repo root
+const dir = path.join(__dirname, "../../../../prototypes/dashboard/node_modules/lucide-react/dist/esm/icons")
 const out = {}
 const missing = []
 

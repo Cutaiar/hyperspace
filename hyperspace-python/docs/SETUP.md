@@ -114,7 +114,7 @@ MIDI adapter is on by default and looks for a port whose name contains
   pad blinks. Nothing is ever overwritten or trashed from the desk.
   Holding an empty pad alone also saves into it.
 - **SHIFT** latches the second layer: the band strip on the device
-  knobs, the hand feel and BPM on track knobs 1–5, the band scenes on
+  knobs, the hand feel and BPM on track knobs 1–5, the analyzer presets on
   clip rows 2–3, and the sound on the track faders (S1–S6 the bands'
   drive, S7 dynamics, S8 trim). Without SHIFT the knobs and track faders
   are the loaded preset's.

@@ -1,4 +1,4 @@
-"""The rig bench: a fractal's frame on the CPU path (sorted) against
+"""The bench for the environment: a fractal's frame on the CPU path (sorted) against
 the GPU path (additive), for every fractal, a few depths into it, the faces
 off and on.
 
@@ -16,7 +16,7 @@ Per case, the median over `--frames` frames of:
   no timer queries;
 - `cells` and `edges`: how much the frame drew.
 
-Mesa's software rasteriser (a cloud session) says nothing about the rig:
+Mesa's software rasteriser (a cloud session) says nothing about the environment:
 run it on the Mac.
 
     uv run python tools/fractal_bench.py                      # 1920×1080, every fractal

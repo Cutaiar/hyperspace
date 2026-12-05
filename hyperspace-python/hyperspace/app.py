@@ -17,7 +17,7 @@ fullscreen, overlay) through the output.* params. ``hyperspace --laptop``
 
   ← / →  shape      space  pause      P  points     R  reset view
   [ / ]  brightness , / .  speed      1–6  planes   H  panel
-  M  mic on/off     K  play/pause     0  restart    Q  quit
+  M  mic on/off     K  play/pause     0  restart
   Cmd+R  restart the whole process (same terminal, cold reload)
   ↑ / ↓  4D perspective — holding accelerates toward the range limit
   drag  orbit       ⇧drag / right-drag  pan   scroll  zoom about cursor
@@ -95,7 +95,7 @@ from . import (
     surfaces,
     tempo,
     totem,
-    ui_browse,
+    ui_kit,
     ui_media,
 )
 from . import field as field_mod
@@ -127,10 +127,12 @@ from .media.folder import MediaFolder
 from .media.panel import GRAPH as PANEL_GRAPH
 from .media.panel import PanelSource
 from .midiports import port_names
+from .multitouch import install as install_multitouch
 from .outputs import (
     FRAME_SAMPLES,
     MAX_OUTPUTS,
     Also,
+    CanvasState,
     CanvasTap,
     Handoff,
     Offscreen,
@@ -141,6 +143,7 @@ from .outputs import (
     Switches,
     View,
     fit,
+    register_canvas,
 )
 from .overlay import RENDER_DEFAULT, GlfwBackend, Output, register_switches, render_index
 from .pacing import Pacer
@@ -179,7 +182,7 @@ D4_RAMP = 1.8     # seconds of hold to reach full rate
 # these are the keys the loop still handles itself (the cheat-sheet test reads
 # it). R and F1–F8 / ⇧F1–F8 are table rows (routing.LOOP_KEY_ROWS).
 LOOP_KEYS = ("SUPER+R", "SUPER+LEFT_BRACKET", "SUPER+RIGHT_BRACKET",
-             "UP", "DOWN", "Q")
+             "UP", "DOWN")
 
 
 def _err(where: str, e: Exception) -> str:
@@ -408,7 +411,7 @@ class MediaResolver:
 
 class MediaIO:
     """The media side of the app: the folder (scanned on its own
-    timer), the eight channels, polled once a frame in the scene-setter
+    timer), the deck's channels, polled once a frame in the scene-setter
     slot, and the close that both exits run — every source closed on the
     channels' closer thread within a 1.5 s budget
     (`channels.CLOSE_BUDGET_S`), the folder's timer stopped, the proxy
@@ -1089,7 +1092,9 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
     present; its failing is said on its own row. `preview` (an `outputs.Preview`), when
     the GRAPH page asked for it, rides on output 1's view as one more
     publisher — through output 1's own tap, else its own — and is flushed
-    for the control window as a presenter's frame is.
+    for the control window as a presenter's frame is. With a picture wired
+    into `canvas.image` the preview is that picture instead, made by the
+    renderer (`Renderer.canvas_tex`), and output 1 gets no copy for it.
 
     `fade` (a `deck.Fade`). At `output.xfade` 0, exactly the
     above. Above 0, before output 1's draw, deck 2 draws every output
@@ -1136,10 +1141,19 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
     panel_off = fade is not None and panel_deck is not None and panel_deck is fade.off_air
     off_preview = wanted and panel_off
     shown_to_panel = wanted and not panel_off
-    watched = panel_off and monitor is not None and monitor.take()
+    # a picture wired into `canvas.image` is the page's backdrop: the deck's
+    # renderer makes it (`Renderer.canvas_tex`), and output 1 is not copied
+    # for it — the page's Output 1 node then reads `monitor`, as off air
+    wired = getattr(renderer, "canvas_wired", None)
+    wired_now = not panel_off and wired is not None and wired()
+    own = shown_to_panel and wired_now
+    renderer.canvas_wanted = own
+    if preview is not None and not panel_off:
+        preview.own = wired_now
+    watched = (panel_off or wired_now) and monitor is not None and monitor.take()
     pubs, tap = first.publishers, first.tap
-    if shown_to_panel or watched:
-        pv = preview if shown_to_panel else monitor
+    if (shown_to_panel and not own) or watched:
+        pv = monitor if watched else preview
         pubs, tap = [*pubs, pv], tap if tap is not None else pv.tap
     try:
         target = root.frame.fit((fbw, fbh))
@@ -1172,6 +1186,8 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
                 target.use()                      # the frame target again, with its viewport
                 ctx.viewport = (0, 0, fbw, fbh)
         renderer.draw_outputs(s, max(w, 1), max(h, 1), fbw / max(w, 1), views)
+        if own and preview is not None:
+            preview.publish(getattr(renderer, "canvas_tex", None), 0.0)
         _say_gl_error(ctx, watch)
         if presented or shown_to_panel or watched or off_preview:
             (flush or _gl_flush)()
@@ -1398,7 +1414,7 @@ class Keys:
     router's key rows read: pressed() is an edge, shift() / super() /
     control() the modifier state a "key:SHIFT+B" or "key:CONTROL+Z" row
     needs (routing.MODIFIERS). R and F1–F8 / ⇧F1–F8 are
-    table rows; Cmd+R, Q and ↑ / ↓ stay in the
+    table rows; Cmd+R and ↑ / ↓ stay in the
     loop (`frame`), Cmd+R claiming R's edge before the table reads it.
     """
 
@@ -1707,7 +1723,7 @@ def _off_air(h: Host, what: str, step: Callable[[Deck], object]) -> str:
 def _space(h: Host, reg) -> None:
     """Is the on-air view inside its fractal? Outside, a grab
     holds the shape as an object (the world's offset); inside — the
-    shape too big to keep whole in the rig's box, or the view gone into a cell
+    shape too big to keep whole in the hand rig's box, or the view gone into a cell
     (`fractal.wants_inside`) — it holds the space, whose placement and flight
     are the view's own. Crosses when that changes, redrawing nothing: the
     view takes the object's offset in (`fractal.go_inside`, `World.to_space`)
@@ -1887,10 +1903,10 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
     reloader.poll()     # its own throttle clock (monotonic): a file watch, not a frame clock
 
     # ---- polled keys, from either window ----
-    # Esc does not quit: it is too easy to hit mid-show (Q, Ctrl+C or the
-    # window's close button do)
-    if keys.pressed(glfw.KEY_Q):
-        h.quit()
+    # No bare letter quits, Esc included: they are all too easy to hit
+    # mid-show, and every letter is a key a row can be learned onto. The
+    # window's close button and Ctrl+C ask the loop to quit; ⌘Q is the
+    # window manager's, and does not come through here.
     shift = keys.shift()
     # Cmd+R restarts; it claims R's edge first, so the table's `key:R`
     # (camera.reset) never hears it — a press with ⌘ held is the loop's
@@ -2015,7 +2031,7 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
         if said := _off_air(h, "pass", off_air_pass):
             ok, reloader.runtime_error = False, said
         if devs is not None:        # the sinks read effective values out
-            devs.send(reg, chain)
+            devs.send(reg, audio)   # every analyzer's lanes, the main one's while it runs
             if devs.error and ok:
                 ok, reloader.runtime_error = False, devs.error
     except Exception as e:  # noqa: BLE001
@@ -2248,6 +2264,9 @@ def main(argv: list[str] | None = None) -> None:
     load_fonts()
     impl = ControlRenderer(ctrl_win)
     install_pinch()     # the trackpad's pinch, which GLFW drops: GRAPH zooms on it
+    # every contact, under the gesture recognizer, so GRAPH pans and zooms at
+    # once — only where [trackpad] multitouch asks for the private framework
+    install_multitouch(bool(cfg["trackpad"]["multitouch"]))
     io = imgui.get_io()
     # hot-reloaded panel code can raise mid-window; let imgui unwind the
     # stack itself instead of asserting the process away
@@ -2275,7 +2294,7 @@ def main(argv: list[str] | None = None) -> None:
         if said:
             print(f"library: {said}", file=sys.stderr)
             library.say(warning=said)
-    # the media folder and the eight channels: the channels'
+    # the media folder and the channels: the channels'
     # params are declared over this one `MediaState`, the loadable patch's bins are
     # its, and the renderer reads its frames
     media = _open_media(str(lib_root) if lib_root != home and not unknown else "", home)
@@ -2284,10 +2303,8 @@ def main(argv: list[str] | None = None) -> None:
     # an analyzer loadable patch carries its band layout; the library hands it to
     # control before restoring values
     library.on_layout("band", control.apply_layout)
-    # …and a saved band preset carries the layout back out; the
-    # scene combo and the strip keep each other posted
+    # …and a saved band preset carries the layout back out
     library.extra("band", lambda: {"layout": audio.chain.layout()})
-    library.on_load("band", control.scene_loaded)
     control.library = library
 
     # the deck (deck.py): the registry, the view state, the
@@ -2297,6 +2314,7 @@ def main(argv: list[str] | None = None) -> None:
     # panel, the devices — are the hooks below, each run at its place
     made = DeckHooksMade()          # what each hook below returned, filled by Deck.build
     mix = Mix()               # output.xfade and its seconds
+    canvas = CanvasState()          # output.canvas.*: the picture behind GRAPH's nodes
     rendering = [renderer]    # the renderers whose segment workers an exit closes
 
     def hands_setup(reg: Registry):
@@ -2309,6 +2327,7 @@ def main(argv: list[str] | None = None) -> None:
         # includes output.* and reset / the dirty dot see them
         output = _make_output(render_win, reg, cfg)
         register_xfade(reg, mix)               # the deck fade: meta controls
+        register_canvas(reg, canvas)
         slots[0].output = output
         for sl in slots[1:]:                   # no params: the config says
             if sl.opened:
@@ -2357,7 +2376,7 @@ def main(argv: list[str] | None = None) -> None:
         panel = Panel(control, audio, s, renderer, library.install, registry=reg, library=library)
         panels.append(panel)
         panel.graph_start_zoom = placement.window_zoom(glfw, ctrl_win)
-        panel.clock, panel.lfos = clock, lfos     # the LFO page's scopes and beat light
+        panel.clock, panel.lfos = clock, lfos     # the head's tempo controls, the deck's LFOs
         panel.envs, panel.seq = envs, seq         # what a SEQ page draws
         panel.output = output
         panel.outputs = slots                  # the OUTPUT page: a block per output
@@ -2366,7 +2385,8 @@ def main(argv: list[str] | None = None) -> None:
             panel.displays = Running(display_list, lambda: placement.screens(glfw), slots,
                                      opened_of(slots, want.control if want is not None else None),
                                      surfaces=surface_list)
-        panel.preview = Preview(ctx)           # output 1 behind the GRAPH page
+        panel.preview = Preview(ctx)           # the picture behind the GRAPH page's nodes
+        panel.canvas = canvas
         panel.monitor = Preview(ctx)           # on the deck off air, what is on air's inset there
         panel.canvas_tap = CanvasTap(ui_gl)    # the GRAPH canvas as `panel:graph`
         return panel
@@ -2467,6 +2487,7 @@ def main(argv: list[str] | None = None) -> None:
     # the owner of the two decks: every holder's pointer, each on
     # deck 1 and moved by nothing yet. Each handle reads through its own from here
     meta = MetaController(deck, deck2, players, mix=mix)
+    meta.device_undo.audio = audio            # each analyzer device's own undo stack
     fade = Fade(deck, deck2, mix, ctx, dream=dream_io, pointer=meta.on_air_pointer)
     media.seat(meta)
     meta.fade = fade                   # whose warm draw a load's own fade waits for
@@ -2515,6 +2536,7 @@ def main(argv: list[str] | None = None) -> None:
         *([(panel._pad_nvg, "ui_pad_nvg", "Surface")] if "_pad_nvg" in panel.__dict__ else []),
         (control, "control", "Control"),
         (audio, "audio", "AudioEngine"),
+        *audio.targets(),
         (audio.chain, "analyzer", "Analyzer"),
         *[(p, "bands", "Params") for p in audio.chain.params],
         *([(audio.analyser, "analysis", "Analyser")] if audio.analyser is not None else []),
@@ -2669,7 +2691,7 @@ def main(argv: list[str] | None = None) -> None:
                 devices=device_reg, dream_io=dream_io, learn=deck.learn, render_watch=render_watch,
                 undo=deck.undo, media=media,
                 outputs=_outputs_now(slots), deck=deck,
-                off_air=meta.parked, stacks=meta.stacks, on_air_pointer=meta.on_air_pointer,
+                off_air=meta.parked, stacks=(*meta.stacks, meta.device_undo), on_air_pointer=meta.on_air_pointer,
                 panel_pointer=meta.panel_pointer, keys_pointer=meta.pointer(KEYS), meta=meta,
                 world=world)
 
@@ -2719,7 +2741,11 @@ def main(argv: list[str] | None = None) -> None:
             imgui.set_current_context(ui_ctx)
             impl.process_inputs()
             imgui.new_frame()
-            keys.typing = io.want_capture_keyboard
+            # a menu's search field takes characters with no ImGui text item
+            # active, so `want_capture_keyboard` does not cover it and a
+            # letter typed into the field would fire the key row learned
+            # onto that letter as well (`ui_kit.typing_in_menu`)
+            keys.typing = io.want_capture_keyboard or ui_kit.typing_in_menu(panel)
             # the one frame clock: keys' hold timing, the tempo clock and the
             # LFOs all read this `now` (the file watchers keep their own)
             now = time.perf_counter()
@@ -2733,7 +2759,6 @@ def main(argv: list[str] | None = None) -> None:
                 _hot_error_toast(reloader.error or reloader.runtime_error)
 
             imgui.render()
-            ui_browse.scrub(panel, imgui.get_draw_data())    # a deleted icon texture: see there
             impl.render(imgui.get_draw_data())
             # the GRAPH canvas into its tap, from the lists just drawn, on a frame
             # a channel asked for `panel:graph` (replay.py)

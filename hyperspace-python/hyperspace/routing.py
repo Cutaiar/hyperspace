@@ -136,11 +136,11 @@ One performer per parameter — the model::
                                                   rest (push; the source's, or a number) · when (a gate)
 
    chaining:  hand:right.y ──position──▶ lfo.1.depth   lfo:0 ──push──▶ view.bright
-              lane:0 ──push──▶ macro.2   hand:left.y ──position──▶ fx.mix  × macro.2 (depth sub)
+              lane:0 ──push──▶ macro.2   hand:left.y ──position──▶ fx.acid.mix  × macro.2 (depth sub)
 
 A *performer* is an enabled row whose source is a continuous scheme
 (`is_continuous`: anything but a key, pad, D-pad or MIDI row — which
-continuous schemes this rig has is the device registry's, `Router.schemes`)
+continuous schemes this environment has is the device registry's, `Router.schemes`)
 and whose op is in MOD_OPS. A target has at most one:
 `Bindings.add` / `bind` raise `Owned(existing, new)` when another enabled
 performer already has it (`Bindings.owner`), and the caller asks — the
@@ -155,8 +155,8 @@ setters never prompt and are never blocked — an APC knob turned on a
 hand-owned param moves the value the hand returns to.
 
 Gating (`when`): any row may name a second *fed* source address — one an
-adapter hands in with `feed` (hand, ext, lfo), which is where switch-like
-lanes live; the analyzer's own lanes are not switches at all, so a row
+adapter hands in with `feed` (hand, ext, lfo, a pad's buttons as ``pad:RP``),
+which is where switch-like lanes live; the analyzer's own lanes are not switches at all, so a row
 gated on one stays shut. A gate has to read on (≥ 0.5) before the row
 acts at all — a pinch switch over a hand axis, so the same movement means
 one thing pinched and nothing open. A gated-off row stops modulating and
@@ -552,7 +552,7 @@ APC_NEW_ROWS = (
 RETIRED_ROWS: frozenset[tuple[str, str, str, float]] = frozenset(
     (f"note:{k}:{apc40.N_CLIPSTOP}", "preset.save_new", "hold", 1.0) for k in range(8))
 # T belongs to GRAPH's tidy, not the overlay: the key lays the
-# canvas out again (`ui_graph.KEY`, no row here, as the player board's O), and the
+# canvas out again (`ui_graph.KEY`, no row here), and the
 # overlay keeps the panel's toggle and the APC40's MASTER select. A file written
 # earlier holds the old factory row, which would fire the overlay under every tidy;
 # `remap_factory` drops that exact row, with a note. A row the owner put on T is kept
@@ -1089,6 +1089,35 @@ def layout_of(model, role: str = "") -> PadLayout:
     return _layout(spec, role) if spec else NO_LAYOUT
 
 
+def chord_rows(rows: Iterable[Binding], held: Iterable[str]) -> list[Binding]:
+    """Of `rows`, all on one key, those a press with the `held` modifiers
+    (`MODIFIERS` names) fires: a row fires when its modifiers **equal** the
+    held modifiers that some row on the key names, so ``key:B`` and
+    ``key:SHIFT+B`` never hear each other's press and a held modifier no
+    row names changes nothing. `Router.keys` fires these; a panel key asks
+    the same question to stand down for a row (`keys_fire`)."""
+    rows = list(rows)
+    if not rows:
+        return []
+    used = frozenset().union(*(b.modifiers for b in rows))
+    chord = frozenset(m.upper() for m in held) & used
+    return [b for b in rows if b.modifiers == chord]
+
+
+def keys_fire(table_rows: Iterable[Binding], name: str, held: Iterable[str]) -> bool:
+    """Does the live table fire anything on key `name` (a GLFW name, "O")
+    pressed with the `held` modifiers? A panel key of its own — GRAPH's,
+    the picker's ⌘O — asks this and stands down where it is True: a row the
+    owner learns onto the key is the owner's.
+
+    A disabled row acts on nothing (`act`), so it holds no key: it still
+    claims its chord against the other rows on the key, as it does in
+    `Router.keys`, but the press it claims fires nothing and the panel
+    keeps it."""
+    on_key = [b for b in table_rows if b.scheme == "key" and b.key_name == name.upper()]
+    return any(b.enabled for b in chord_rows(on_key, held))
+
+
 def act(reg: Registry, b: Binding) -> None:
     """A discrete row fires: keys, pad buttons and MIDI buttons share this.
     A `hold` row does nothing here: only midi.py times a press."""
@@ -1141,8 +1170,9 @@ def sink_refusal(b: Binding) -> str | None:
     """Why a sink row cannot stand, or None: its source must be a param
     (``param:<id>``) or a lane (``lane:<i>``, ``lane:*``), its target a
     sink port (``<role>:<channel>``)."""
-    scheme, _, addr = b.source.partition(":")
-    if scheme not in SINK_SCHEMES or not addr:
+    head, _, addr = b.source.partition(":")
+    scheme = base_scheme(head)
+    if scheme not in SINK_SCHEMES or not addr or (scheme == "param" and head != scheme):
         return (f"a sink row sends a param or a lane (param:<id>, lane:<i>), "
                 f"not {b.source!r}")
     if scheme == "lane" and addr != "*" and not addr.isdigit():
@@ -1178,6 +1208,17 @@ def sink_rows_from_send(role: str, send: Iterable, lanes: int | None = None
     return rows, bad
 
 
+def _lane_vectors(audio) -> Callable[[str], np.ndarray | None]:
+    """A lane scheme → this frame's vector (out / CEIL) or None, over what a
+    sink is handed: the audio engine (`AudioEngine.lanes_of`: ``lane`` and
+    every ``lane@<id>``), or the main analyzer alone (``lane``)."""
+    if audio is None:
+        return lambda scheme: None
+    if hasattr(audio, "lanes_of"):
+        return audio.lanes_of
+    return lambda scheme: audio.lanes / CEIL if scheme == "lane" else None
+
+
 def sink_values(rows: Iterable[Binding], reg: Registry, analyzer=None,
                 lanes: int = 0) -> dict[int, float]:
     """This frame's readings for one sink, channel → u in [0, 1] (the
@@ -1186,35 +1227,48 @@ def sink_values(rows: Iterable[Binding], reg: Registry, analyzer=None,
     (`eff_norm`: base + this frame's modulation; 0 for a trigger or an id
     the registry lacks, as the bridge always sent); ``lane:<i>`` the
     analyzer's lane as a route reads it, ``lane / CEIL`` (0 with no
-    analyzer running); ``lane:*`` every lane from its channel on — the
-    analyzer's count, or `lanes` (the count last seen) while none runs, so
-    the lanes fall to 0 once. A row on a channel a star also fills wins
-    it."""
+    analyzer running), and ``lane@<id>:<i>`` an analyzer device's;
+    ``lane:*`` every lane from its channel on — the analyzer's count, or
+    `lanes` (the count last seen) while none runs, so the lanes fall to 0
+    once (``lane@<id>:*`` its own count, nothing while it rests). A row on
+    a channel a star also fills wins it. `analyzer` is the audio engine,
+    or the main analyzer alone."""
     out: dict[int, float] = {}
     rows = [b for b in rows if b.enabled and b.is_sink]
     if not rows:
         return out
-    n_live = analyzer.n if analyzer is not None else int(lanes)
+    vector = _lane_vectors(analyzer)
+    seen: dict[str, np.ndarray | None] = {}
 
-    def lane(i: int) -> float:
-        if analyzer is None or not 0 <= i < analyzer.n:
+    def vec(head: str) -> np.ndarray | None:
+        if head not in seen:
+            seen[head] = vector(head)
+        return seen[head]
+
+    def lane(head: str, i: int) -> float:
+        v = vec(head)
+        if v is None or not 0 <= i < len(v):
             return 0.0
-        return float(analyzer.lanes[i]) / CEIL
+        return float(v[i])
 
     for b in rows:                       # the stars first: an explicit row wins its channel
-        if b.source == "lane:*":
+        head, _, addr = b.source.partition(":")
+        if addr == "*" and base_scheme(head) == "lane":
             k = b.sink[1]
-            for i in range(n_live):
-                out[k + i] = lane(i)
+            v = vec(head)
+            n = len(v) if v is not None else (int(lanes) if head == "lane" else 0)
+            for i in range(n):
+                out[k + i] = lane(head, i)
     for b in rows:
-        if b.source == "lane:*":
+        head, _, addr = b.source.partition(":")
+        scheme = base_scheme(head)
+        if addr == "*" and scheme == "lane":
             continue
         k = b.sink[1]
         if k < 0:
             continue
-        scheme, _, addr = b.source.partition(":")
         if scheme == "lane":
-            out[k] = lane(int(addr)) if addr.isdigit() else 0.0
+            out[k] = lane(head, int(addr)) if addr.isdigit() else 0.0
         elif scheme == "param":
             p = reg.get(addr)
             out[k] = 0.0 if p is None or p.kind is Kind.TRIGGER else float(p.eff_norm)
@@ -2197,7 +2251,7 @@ class MetaTable:
     # ``pad@p2:S``). Empty — a bare table — names no role
     primaries: dict[str, str] = {}  # noqa: RUF012 — never mutated: replaced whole
     # the schemes delivered as rows, never read as lanes (`_check`): the
-    # table's own kinds, and any a device of this rig adds (`Router.use`)
+    # table's own kinds, and any a device of this environment adds (`Router.use`)
     row_schemes: tuple[str, ...] = ROW_SCHEMES
 
     # the file's migrations and its backup (module functions, the one copy)
@@ -3088,7 +3142,7 @@ class Bindings:
 
     def _lane_only(self, b: Binding) -> bool:
         """Is `b`'s source read only as a lane — continuous, and not a
-        scheme some device of this rig delivers as rows (`row_schemes`)?"""
+        scheme some device of this environment delivers as rows (`row_schemes`)?"""
         if b.scheme == PAIR_SCHEME and b.op == "step":   # `Router.pad`'s row
             return False
         return is_continuous(b.scheme) and b.scheme not in getattr(self, "row_schemes", ())
@@ -3608,12 +3662,10 @@ class Router:
         object without one of them reads as "not held").
 
         Rows on one key are settled together, and a press fires only its
-        own chord: a row fires when its modifiers **equal** the held
-        modifiers that some row on this key names. So ``key:B`` taps and
+        own chord (`chord_rows` holds that rule): ``key:B`` taps and
         ``key:SHIFT+B`` triggers, neither hearing the other's press;
         ``key:SUPER+Z`` undoes and ``key:SHIFT+SUPER+Z`` redoes, and ⌘⇧Z
-        fires the second alone. A held modifier no row
-        on the key names changes nothing.
+        fires the second alone.
         """
         by_code: dict[int, list[Binding]] = {}
         for b in self.table.of("key"):
@@ -3627,11 +3679,8 @@ class Router:
             if held is None:
                 held = frozenset(m for m in MODIFIERS
                                  if getattr(keys, m.lower(), bool)())
-            used = frozenset().union(*(b.modifiers for b in rows))
-            chord = held & used
-            for b in rows:
-                if b.modifiers == chord:
-                    act(self.reg, b)
+            for b in chord_rows(rows, held):
+                act(self.reg, b)
 
     def pad(self, pad, now: float | None = None, *, buttons: bool = True,
             role: str = "", skip=frozenset(), quiet=frozenset()) -> None:
@@ -3676,6 +3725,11 @@ class Router:
         if quiet:
             lanes = [math.nan if i in quiet else v for i, v in enumerate(lanes)]
         self.sources.feed(axis, lanes)
+        # the buttons as gates: a route's `when` may name one (``pad:RP``)
+        held = qualified("pad", role)
+        held_lanes = getattr(pad, "held_lanes", None)       # (a shim pad may have none)
+        if held in self.sources.names and held_lanes is not None:
+            self.sources.feed(held, held_lanes())
         # each published pair's lane (nothing published, nothing fed)
         pairs = qualified(PAIR_SCHEME, role)
         pair_names = self.sources.names.get(pairs)
@@ -3767,6 +3821,9 @@ class Router:
         """The pad is gone, asleep, unplugged or its device closed: no release
         is coming. Its lanes off, and all `pad_left` does."""
         self.sources.feed(qualified("axis", role), None)
+        held = qualified("pad", role)            # a row gated on a button shuts
+        if held in self.sources.names:
+            self.sources.feed(held, None)
         pairs = qualified(PAIR_SCHEME, role)     # a pair's route lets go too
         if pairs in self.sources.names:
             self.sources.feed(pairs, None)

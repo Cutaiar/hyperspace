@@ -63,6 +63,6 @@ def test_stop_closes_the_stream_and_the_frame_step_does_nothing(fake_sd):
     a.stop()
     assert stream.closed and not stream.running and not a.on and a.mode is None
     stepped = []
-    a.chain.step = lambda dt: stepped.append(dt)
+    a.pool.step = lambda members, power, rows, scales, dt: stepped.extend(members)
     a.step(1 / 60)
     assert stepped == [], "off: nothing steps, every lane row lets go"

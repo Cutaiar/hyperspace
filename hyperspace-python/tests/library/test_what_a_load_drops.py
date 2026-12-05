@@ -34,14 +34,14 @@ def _lanes(n=64):
 def test_ids_a_patch_may_not_carry_are_dropped_with_a_note_and_the_rest_lands(tmp_path):
     rig = boot(tmp_path / "a")
     put(rig.home, "NOISY",
-        values={"view.shape": 6, "tempo.bpm": 150.0, "scene.select": 2, "nebula.glow": 0.3},
+        values={"view.shape": 6, "tempo.bpm": 150.0, "master.gain": 2.0, "nebula.glow": 0.3},
         routes=[{"source": "key:X", "target": "view.faces", "op": "toggle"},
                 {"source": "hand:7", "target": "view.bright", "op": "push", "value": 0.2},
                 {"source": "hand:8", "target": "view.bright", "op": "push", "value": 0.4}])
     assert rig.loaded_patch.load("NOISY") == ["nebula.glow"]
     notes = rig.loaded_patch.notes
     assert "tempo.bpm is the meta controller's, ignored" in notes
-    assert "scene.select is the meta controller's, ignored" in notes
+    assert "master.gain is the meta controller's, ignored" in notes
     assert "1 unknown id(s): nebula.glow" in notes
     assert "dropped key:X → view.faces (toggle): not a performer row" in notes
     assert any(n.startswith("dropped hand:8 → view.bright") for n in notes)

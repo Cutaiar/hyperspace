@@ -29,7 +29,7 @@ def test_ids_are_unique_and_stable_and_every_layout_row_names_one(rig):
     reg = rig[0]
     ids = reg.ids()
     assert len(ids) == len(set(ids))
-    for must in ("view.bright", "view.shape", "master.gain", "scene.select",
+    for must in ("view.bright", "view.shape", "master.gain", "band.preset", "band.reload",
                  "band.0.atk", "band.5.thr", "band.sel.pre", "band.select",
                  "preset.load.0", "preset.save.7", "camera.zoom", "view.plane.ZW"):
         assert must in reg, must
@@ -47,7 +47,7 @@ def test_ids_are_unique_and_stable_and_every_layout_row_names_one(rig):
 
 
 def test_declared_params_start_at_the_undriven_look_and_write_their_objects(rig):
-    reg, view, control, audio, _ = rig
+    reg, view, _control, audio, _ = rig
     # a file-path param: the registry declares no TEXT param of its own
     view.test_file = ""
     reg.text("view.test_file", "Test file", lambda: view.test_file,
@@ -64,10 +64,7 @@ def test_declared_params_start_at_the_undriven_look_and_write_their_objects(rig)
     reg["rot.rate.XY"].set_value(-2.0)   # signed: a plane can run backwards
     assert view.rate[0] == -2.0
 
-    # the scene and band params write the live control and chain
-    reg["scene.select"].set(4)
-    assert control.scene == 4
-    assert audio.chain.params[3].trim == -10  # Bass Engine's MID trim
+    # the band params write the live chain
     audio.chain.st[2]["e"] = 0.7
     reg["band.2.fn"].set(9)
     assert audio.chain.params[2].fn == 9 and audio.chain.st[2] == {}

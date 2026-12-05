@@ -17,7 +17,7 @@ from hyperspace.params import PLANES, Kind
 from hyperspace.players import Players
 from hyperspace.routing import Binding, Bindings, Router
 from hyperspace.ui import Panel
-from panel._1 import camera
+from panel._1 import view_pane
 
 # ---- the menu of a param opens from its widget or its label ----
 
@@ -49,19 +49,19 @@ FIELD_ROW = ("view.inst_layout", "view.inst_motion", "view.inst_amp", "view.inst
 ROT_RATES = tuple(f"rot.rate.{name}" for name in PLANES)
 
 
-def _camera_slider_and_label(rig_, monkeypatch):
-    """On the slider and on its label."""
+def _kit_slider_and_label(rig_, monkeypatch):
+    """On a kit slider field and on its label."""
     r, d = rig_
     shown: list[str] = []
     real = r.panel._ctx_learn_block
     r.panel._ctx_learn_block = lambda a, p, m: (shown.append(a.id), real(a, p, m))[1]
-    d.run(d.click("camera.yaw", button=1), d.wait(2))
-    assert "camera.yaw" in shown
+    d.run(d.click("view.points_alpha", button=1), d.wait(2))
+    assert "view.points_alpha" in shown
     d.run(d.key(imgui.Key.escape), d.park(), d.wait(2))
     shown.clear()
-    x0, y0, _x1, _ = d.rect("camera.pitch")
+    x0, y0, _x1, _ = d.rect("view.lines_alpha")
     d.run(d.click((x0 + 8, y0 - 10), button=1), d.wait(2))   # its header, above the slider
-    assert "camera.pitch" in shown
+    assert "view.lines_alpha" in shown
 
 
 def _a_rows_label(rig, monkeypatch):
@@ -82,10 +82,9 @@ def _a_rows_label(rig, monkeypatch):
         return real(self, a)
     monkeypatch.setattr(Panel, "_ctx_label", ctx_label)
     opened, items = _popups(monkeypatch)
-    for page, pid in (("camera", "camera.zoom"),      # a `_row`
-                      ("view", "view.bright"),        # a `_fader`
+    for page, pid in (("view", "view.bright"),        # a `_fader`
                       ("audio", "master.gain"),       # a fader with no desk row, the panel's
-                      ("lfo", "tempo.bpm")):          # a `half`, in a table cell
+                      ("view", "rot.rate.XY")):       # a `half`, in a table cell
         labels.clear()
         page_frame(panel, page)
         page_frame(panel)
@@ -214,7 +213,7 @@ def _every_meter(rig, monkeypatch):
 
 
 CLICKS = {
-    "camera_slider_and_label": _camera_slider_and_label,
+    "kit_slider_and_label": _kit_slider_and_label,
     "row_label": _a_rows_label,
     "field_row_and_rate_cells": _the_field_row_and_the_rate_cells,
     "meters": _every_meter,
@@ -224,8 +223,8 @@ CLICKS = {
 @pytest.mark.parametrize("case", CLICKS)
 def test_right_clicking_a_widget_or_its_label_opens_that_params_own_menu(
         case, tmp_path, monkeypatch):
-    if case == "camera_slider_and_label":
-        with camera(tmp_path, monkeypatch) as rig_:
+    if case == "kit_slider_and_label":
+        with view_pane(tmp_path, monkeypatch) as rig_:
             CLICKS[case](rig_, monkeypatch)
     else:
         with build_rig(tmp_path) as r:
@@ -236,14 +235,14 @@ def test_right_clicking_a_widget_or_its_label_opens_that_params_own_menu(
 
 
 def _a_file_path(rig, monkeypatch) -> str:
-    """A file-path param (Kind.TEXT) drawn on the media page by the
+    """A file-path param (Kind.TEXT) drawn in the fractal section by the
     panel's own widget (`Panel._path`); no page draws a TEXT param of its
     own, and the widget's contract holds. Returns its id."""
     view, pid = rig.view, "view.test_file"
     view.test_file = ""
     rig.reg.text(pid, "Test file", lambda: view.test_file,
                  lambda v: setattr(view, "test_file", v), group="view")
-    monkeypatch.setattr(type(rig.panel), "_page_media", lambda self, dt: self._path(pid))
+    monkeypatch.setattr(type(rig.panel), "_page_fractal", lambda self, dt: self._path(pid))
     return pid
 
 
@@ -263,7 +262,7 @@ def _learn_desk_and_hand(rig, monkeypatch):
     assert _learn_items(items) == ["Learn desk", "Learn hand ▸", "Learn hand/left",
                                    "Learn hand/right"]
     assert "Learn" not in items
-    # unmapped, a rig with hands: Learn desk, Learn hand, Route a lane here
+    # unmapped, an environment with hands: Learn desk, Learn hand, Route a lane here
     # (and Route from ▸ after the Learn items)
     rig.router.table.unbind("view.speed")
     _, items = menu(panel, monkeypatch, "view.speed", "view")
@@ -299,14 +298,14 @@ def _learn_desk_and_hand(rig, monkeypatch):
     # a file path: nothing to learn (a knob cannot set a path)
     path = _a_file_path(rig, monkeypatch)
     assert rig.reg[path].kind is Kind.TEXT
-    lines, items = menu(panel, monkeypatch, path, "media")
+    lines, items = menu(panel, monkeypatch, path, "fractal")
     assert items == [] and "not modulatable" in lines
     # no tracker: Learn desk only, and Route a lane here
     panel.hands = None
     _, items = menu(panel, monkeypatch, "view.speed", "view")
     assert [i for i in items if "/" not in i] == ["Learn desk", "Route from ▸",
                                                   "Route a lane here…"]
-    # a rig whose axes are one hand's: that side only
+    # an environment whose axes are one hand's: that side only
     panel.hands = SimpleNamespace(axes=[SimpleNamespace(side="right")])
     assert panel._hand_sides() == ["right"]
 

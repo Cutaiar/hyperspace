@@ -72,7 +72,7 @@ def test_an_unknown_node_kind_lands_black_with_a_note_and_the_file_is_kept(tmp_p
     rig = boot(tmp_path)
     stub = Stub()
     rig.loaded_patch.graph.attach(stub)
-    section = {"nodes": [{"kind": "teapot", "spout": 3}, {"kind": "hands", "into": "scene"}]}
+    section = {"frame": "wired", "nodes": [{"kind": "teapot", "spout": 3}]}
     put(rig.home, "Odd", values={"view.bright": 3.0}, graph=section)
     rig.lib.load(LOADABLE, "Odd")
     assert rig.reg["view.bright"].value == 3.0

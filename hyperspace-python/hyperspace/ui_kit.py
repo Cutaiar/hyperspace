@@ -1,7 +1,8 @@
 """The panel's bridge to dkit (`hyperspace/dkit`), the measured shadcn kit
 (its docs beside it, its tests, gallery and oracles in `hyperspace/dkit/dev`). ``HYPERSPACE_KIT=0``
-switches it off: `ready` says so and every section that uses it draws as
-it did before (`ui_camera.page` → `Panel._camera_stock`).
+switches it off: `ready` says so and every section that uses it draws
+with the stock widgets instead (the effect strip's pads fall back to
+packed sliders, `ui_fx.strip`).
 
 What a section gets from here:
 
@@ -134,6 +135,22 @@ def tables() -> dict:
 # ---------------------------------------------------------------- per frame
 
 _SHARED: dict = globals().get("_SHARED", {})   # `begin(None)`'s state: kept across a reload
+
+
+def typing_in_menu(panel=None) -> bool:
+    """Is a menu's search field live (`dkit.menu.searching`)?
+
+    The loop's polled keys ask before they fire: the field reads characters
+    with no ImGui text item active, so `io.want_capture_keyboard` is False
+    while it is being typed into and a letter would otherwise reach the
+    window's own keys (Q quits). False with no kit, which draws no field,
+    and before the first section has drawn.
+    """
+    if not ready():
+        return False
+    holder = _SHARED if panel is None else panel.__dict__
+    st = holder.get(STATE)
+    return st is not None and mod("menu").searching(st["ui"])
 
 
 def begin(panel=None):

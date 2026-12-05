@@ -9,6 +9,7 @@ from conftest import opened_last
 from lifted import lifted
 
 from hyperspace import envelope, framewords, lfo, loadable, routing, sequencer, tempo
+from hyperspace import graph as G
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
@@ -33,7 +34,6 @@ def boot(home, show: str | None = None):
     reg = build_registry(view, control, audio, lib.install, fx=FxState())
     lib.on_layout("band", control.apply_layout)
     lib.extra("band", lambda: {"layout": chain.layout()})
-    lib.on_load("band", control.scene_loaded)
     control.library = lib
     clock = tempo.Clock(now=lambda: 0.0)
     tempo.register(reg, clock)
@@ -88,3 +88,13 @@ def boot_registry():
     envelope.register(reg, envelope.Envelopes(), clock)       # seq-demo's ids
     sequencer.register(reg, sequencer.Sequencer(), clock)
     return reg
+
+
+def have_channels(rig, letters: str) -> None:
+    """The loaded patch's graph given a channel entry for each of `letters`
+    it lacks, landed (no undo step): the deck then holds those channels and
+    their `media.<c>.*` params."""
+    gs = rig.loaded_patch.graph
+    spec = gs.spec if gs.spec is not None else G.read_graph({G.FRAME_KEY: G.WIRED_FRAME})
+    spec = G.with_channels(spec, letters)
+    gs.land(spec, spec.to_json())

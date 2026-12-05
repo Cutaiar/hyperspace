@@ -142,6 +142,7 @@ from hyperspace.render import Renderer
 from hyperspace.routing import Bindings, Router
 from hyperspace.view import ViewState
 from tools.migration import graphmigrate
+from tools.migration import oldsection as O
 
 
 def renderer_name(ctx: moderngl.Context) -> str:
@@ -557,7 +558,7 @@ def _placements_wait(loaded_patch, slug: str) -> dict | None:
     out, _ = graphmigrate.hue_turns(out)        # (as the load's ladder ends)
     section = out.get("graph")
     if not isinstance(section, dict) or not any(
-            isinstance(e, dict) and any(k in e for k in G.PLACE_KEYS)
+            isinstance(e, dict) and any(k in e for k in O.PLACE_KEYS)
             for e in section.get("nodes") or []):
         return None
     return section
@@ -684,7 +685,7 @@ def _shoot_rig(slug, hands, states, size, logical, dpr, *,
             # entry says what feeds the wire (`wired`, in the old ids, as
             # the manifest has them)
             port = f"output.{k + 1}.image"
-            wired = next((G.old_id(w["from"]) for w in base.get("wires", [])
+            wired = next((O.old_id(w["from"]) for w in base.get("wires", [])
                           if w.get("to") == port), None)
             if wired is not None or key is None:
                 route_name = "none"

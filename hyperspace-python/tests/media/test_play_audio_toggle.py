@@ -8,12 +8,13 @@ import threading
 import numpy as np
 import pytest
 from lifted import lifted
-from support.loadable import boot
+from support.loadable import boot, have_channels
+from support.media_channels import EIGHT
 from support.media_loadable import save_text
 from support.media_mixer import DT, Factory, FakeTrack, opened, rig, track
 
 from hyperspace.media import mixer as M
-from hyperspace.media.channels import CHANNELS, OFF_FRAMES, MediaState
+from hyperspace.media.channels import OFF_FRAMES, MediaState
 from hyperspace.media.video import AUDIO_RATE
 from hyperspace.params import Kind
 
@@ -233,7 +234,7 @@ def test_a_real_clip_is_heard_through_the_channel_at_its_gain(tmp_path):
         def live(self, s):
             return None
 
-    m = MediaState(R(), opener=adapters.open_source)
+    m = MediaState(R(), opener=adapters.open_source, letters=EIGHT)
     f = Factory()
     m.mixer = M.Mixer(make=f)
     m.assign("a", 0, "file:" + str(clip))
@@ -266,9 +267,10 @@ def booted(tmp_path):
 
 
 def test_the_audio_and_gain_params_load_and_drive_each_channel(booted):
+    have_channels(booted, EIGHT)
     reg = booted.reg
     m = reg.media
-    for c in CHANNELS:
+    for c in EIGHT:
         a, g = reg[f"media.{c}.audio"], reg[f"media.{c}.gain"]
         assert a.kind is Kind.TOGGLE and a.value is False
         assert g.kind is Kind.CONTINUOUS and g.value == 1.0
@@ -276,7 +278,7 @@ def test_the_audio_and_gain_params_load_and_drive_each_channel(booted):
         a.set(True)
         g.set(0.5)
         assert m.channels[c].play_audio is True and m.channels[c].gain == 0.5
-    for c in CHANNELS:
+    for c in EIGHT:
         reg[f"media.{c}.audio"].set(False)
         reg[f"media.{c}.gain"].set(1.0)
     # a save lacking the params loads with no note, each channel off at unity,
@@ -288,7 +290,7 @@ def test_the_audio_and_gain_params_load_and_drive_each_channel(booted):
     assert booted.loaded_patch.load_doc(lifted(on)) == [] and booted.loaded_patch.notes == []
     assert reg["media.a.audio"].value is True and reg["media.a.gain"].value == 0.5
     old = json.loads(json.dumps(doc))
-    for c in CHANNELS:
+    for c in EIGHT:
         del old["values"][f"media.{c}.audio"], old["values"][f"media.{c}.gain"]
     assert booted.loaded_patch.load_doc(lifted(old)) == [] and booted.loaded_patch.notes == []
     assert reg["media.a.audio"].value is False and reg["media.a.gain"].value == 1.0

@@ -98,16 +98,18 @@ def test_keying_a_node_is_one_undo_step_that_saves_and_reloads(edit_rig, shell_r
 
 @pytest.mark.slow
 @pytest.mark.parametrize("layout", ["band", "min", "default"])
-def test_keying_on_the_media_page_by_the_mouse_fits_at_three_widths(
+def test_keying_a_channel_in_its_side_pane_by_the_mouse_fits_at_three_widths(
         shell_rig, monkeypatch, layout):  # noqa: F811
-    """MEDIA, channel A, driven by control id: the switch is drawn and the knobs
-    are not; a click keys `channel.a` in the graph (the same edit as GRAPH's
-    menu) and its knobs appear, none past the pane's right edge at any width; a
-    typed level lands; a second click un-keys it."""
+    """Channel A selected on GRAPH, its side pane driven by control id: the
+    switch is drawn and the knobs are not; a click keys `channel.a` in the
+    graph (the same edit as GRAPH's menu) and its knobs appear, none past the
+    pane's right edge at any width; a typed level lands; a second click
+    un-keys it."""
     knobs = [i for i in key_ids("channel.a") if not i.endswith((".keep", ".invert"))]
     r = shell_rig
     d = _focus_rig(r, monkeypatch, layout)
-    r.reg["ui.page"].set(PAGE_KEYS.index("media"))
+    r.reg["ui.page"].set(PAGE_KEYS.index("graph"))
+    ui_graph.select_node(r.panel, "channel.a")
     d.run(d.wait(4))
     assert "media.a.key" in d.rects and not any(k in d.rects for k in knobs)
     d.run(d.click("media.a.key"), d.park(), d.wait(2))

@@ -1,7 +1,7 @@
 """The ROUTING page — one page over the loaded patch.
 
 Top to bottom: the **head** (the loaded patch's name, its dirty dot,
-save / as… over it — a factory one gets a user shadow, `Library.overwrite`
+save / as over it — a factory one gets a user shadow, `Library.overwrite`
 — and the desk's layer, PRESET or GLOBAL, SHIFT's latch; then what the
 last learn did, a refusal in the warning colour, and the notes of the
 last load: the desk rows it dropped for sitting on an invariant control,
@@ -147,6 +147,7 @@ from .motion import Motion
 from .params import Kind, Param, is_shared_meta_id, part_of
 from .routing import (
     OP_WORDS,
+    QUALIFIER,
     SAVE_PARAM,
     SHIFT_PARAM,
     TURN_OP,
@@ -156,6 +157,7 @@ from .routing import (
     Router,
     Sub,
     base_refusal,
+    base_scheme,
     base_sub,
     factory_desk,
     is_meta_row,
@@ -163,7 +165,7 @@ from .routing import (
     whole_circle,
 )
 
-NAMING = "routing.preset"  # the head's save as… name field (ui_loadable._name_field)
+NAMING = "routing.preset"  # the head's save as name field (ui_loadable._name_field)
 DEPTH_MOD = 1.0           # ±, the depth slider's throw
 # the op chip cycles push ↔ position, or position ↔ turn from a whole-circle
 # lane (`_next_op`); what each one's depth means
@@ -614,8 +616,8 @@ def conflict_words(c) -> tuple[str, str, str]:
 
 def sheet_wants(panel, landing, choices=None) -> list[str]:
     """The patch's wants the meta controller lacks, one line per device role
-    (the words over the landing's rows): "apc40 (lost): K1", "leap (not
-    in this rig): right hand y". With the sheet's `choices` (conflict index
+    (the words over the landing's rows): "apc40 (lost): K1", "leap (not set up
+    on this Mac): right hand y". With the sheet's `choices` (conflict index
     → ``"patch"`` / ``"preset"``), a row the loadable patch kept is not the patch's
     and waits for nothing (what `land_spawn` says after the landing)."""
     from types import SimpleNamespace
@@ -834,7 +836,7 @@ def source_schemes(router: Router) -> list[str]:
     in order (no fixed list here): the router's — the device
     registry's `continuous_schemes`, `lfo` then each listed device's feeds
     — then any other scheme a performer row names, so a loadable patch's row on a
-    device this rig lacks still shows its source."""
+    device this environment lacks still shows its source."""
     out = [sc for sc in router.schemes() if sc != "lane"]
     for b in router.table.routes():
         # its Router key, qualifier and all (``axis@p2``)
@@ -861,7 +863,25 @@ def _sources(panel, router: Router) -> list[tuple[str, str]]:
     # chain's own names, so the combo always offers the lanes
     lanes = labels.get("lane") or panel.audio.chain.band_names
     out = [(f"lane:{i}", f"{i} {name}") for i, name in enumerate(lanes)]
-    for scheme in source_schemes(router):
+    schemes = source_schemes(router)
+    # each analyzer device's lanes next, by the analyzer's name (`analyzer_words`);
+    # one whose name another shares is told apart by its id, and one this
+    # environment does not list offers the lanes its rows name, by number
+    analyzers = [sc for sc in schemes if base_scheme(sc) == "lane"]
+    words = {sc: analyzer_words(panel, sc) for sc in analyzers}
+    for scheme in analyzers:
+        ident = scheme.partition(QUALIFIER)[2]
+        who = words[scheme]
+        if who != ident and list(words.values()).count(who) > 1:
+            who = f"{who} ({ident})"
+        names = list(labels.get(scheme) or ())
+        named = [b.index + 1 for b in router.table.bindings if b.head == scheme]
+        n = len(names) or max(named, default=0)
+        out += [(f"{scheme}:{i}", f"{who} {names[i] if i < len(names) else i}")
+                for i in range(n)]
+    for scheme in schemes:
+        if scheme in analyzers:
+            continue
         names = labels.get(scheme) or []
         vec = router.feeds.get(scheme)
         used = any(b.head == scheme for b in router.table.bindings)
@@ -874,6 +894,15 @@ def _sources(panel, router: Router) -> list[tuple[str, str]]:
         out += [(router.address(scheme, i), f"{scheme} {names[i] if i < len(names) else i}")
                 for i in range(n) if not (i < len(names) and names[i] == "")]
     return out
+
+
+def analyzer_words(panel, scheme: str) -> str:
+    """An analyzer device's lane scheme (``lane@scar-1``) as a person calls it:
+    the analyzer's name (``kick``), else its id; its id while the engine does
+    not list it."""
+    ident = scheme.partition(QUALIFIER)[2]
+    lst = getattr(getattr(panel, "audio", None), "analyzer", lambda _i: None)(ident)
+    return lst.label if lst is not None else ident
 
 
 def _gates(router: Router) -> list[tuple[str, str]]:
@@ -1313,9 +1342,9 @@ def _save_as(panel, name: str) -> None:
 
 
 def head(panel, router: Router) -> None:
-    """The loaded patch · its dirty dot · the layer up · save · as…; then
+    """The loaded patch · its dirty dot · the layer up · save · as; then
     the last learn and the last load's notes. The preset strip's own
-    save / as… (ui_loadable), over the same loadable patch — a factory one gets a
+    save / as (ui_loadable), over the same loadable patch — a factory one gets a
     user shadow (`Library.overwrite`)."""
     lib, table, st = panel.library, router.table, _state(panel)
     pr = _loaded_patch(panel)
@@ -1368,7 +1397,7 @@ def _loadable_line(panel, pr, table) -> None:
     word = ui_loadable.save_label(lib, LOADABLE) if lib is not None else "save"
     sp = imgui.get_style().item_spacing.x
     # flush right; in a narrow pane on a row of its own
-    right = ui.chip_w(word, "as…") + ui._micro_width(layer) + sp
+    right = ui.chip_w(word, "as") + ui._micro_width(layer) + sp
     avail = imgui.get_content_region_avail().x
     if imgui.get_item_rect_max().x + sp + right <= imgui.get_cursor_screen_pos().x + avail:
         imgui.same_line(avail - right)
@@ -1377,7 +1406,7 @@ def _loadable_line(panel, pr, table) -> None:
         ui.tooltip("The desk's layer — SHIFT latches it (desk.shift). Global: "
                           "the meta controller's controls, never learned (a learn is refused); "
                           "patch: the loaded patch's desk. A patch load drops to it.")
-    ui.beside(ui.chip_w(word, "as…"))
+    ui.beside(ui.chip_w(word, "as"))
     # the preset strip's own save chip,
     # lit while there is something to save
     if lib is None:
@@ -1389,7 +1418,7 @@ def _loadable_line(panel, pr, table) -> None:
         ui_loadable.invalidate(panel, LOADABLE)
     imgui.same_line()
     imgui.begin_disabled(pr is None)
-    if ui.chip("as…"):
+    if ui.chip("as"):
         ui_loadable._begin_naming(panel, NAMING, cur or "")
     imgui.end_disabled()
     if imgui.is_item_hovered():
@@ -1508,7 +1537,7 @@ def _dark_signature(table) -> tuple:
 
 def unmapped(table) -> list[Binding]:
     """The patch-layer controls the loaded patch leaves dark.
-    A pairwise scan of the table (~10 ms on the rig), so the ROUTING page
+    A pairwise scan of the table (~10 ms on the environment), so the ROUTING page
     draw remembers the last answer until the table's signature changes."""
     sig = _dark_signature(table)
     if _DARK.get("sig") != sig:

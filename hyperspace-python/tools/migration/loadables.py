@@ -166,14 +166,17 @@ def echo_seconds(doc: dict) -> tuple[dict, list[str]]:
 
 def retired_words(doc: dict, specs: graphmigrate.Specs) -> tuple[dict, list[str]]:
     """The ladder's last steps, which run on any version: Hue cycle as Hue
-    turn and its bands, the look-back and the dream as their parts
-    (`graphmigrate.hue_turns`, `lookbacks`, `dreams`). Returns (the
+    turn and its bands, the look-back and the dream as their parts, and a
+    wired frame's placements and echo entries left out
+    (`graphmigrate.hue_turns`, `lookbacks`, `dreams`, `stale_entries`). Returns (the
     document, the notes); the document itself when it names none of them."""
     specs = {**graphmigrate.RETIRED_SPECS, **specs}
     out, notes = graphmigrate.hue_turns(doc)
     out, more = graphmigrate.lookbacks(out, specs)
     notes += more
     out, more = graphmigrate.dreams(out, specs)
+    notes += more
+    out, more = graphmigrate.stale_entries(out)
     return out, notes + more
 
 
@@ -188,7 +191,7 @@ def migrate(doc: dict, *, specs: graphmigrate.Specs | None = None, files: dict |
     ``/13``, a copy. `specs`: each effect file's `(@order, @mix)`
     (`graphmigrate.specs_of`; the shader folder's when None); `files`: the
     effect specs the depths are measured against (`params.fx_files`); `show`:
-    what the old show held (`Show`); `clouds`: the rig's cloud devices'
+    what the old show held (`Show`); `clouds`: the environment's cloud devices'
     roles, what a file from before `/13` draws a point cloud for. A file
     already current is returned untouched, with no note — unless it still
     names the retired Hue cycle, look-back or dream, whose parts are made

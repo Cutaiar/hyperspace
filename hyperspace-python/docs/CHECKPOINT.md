@@ -80,13 +80,13 @@ then plan 37), which goes to `main` in one final PR the owner merges.
 They ran in parallel, one branch each.
 
 - **Plan 38, hold the projector** ([`plans/38-hold.md`](plans/38-hold.md)).
-  **hold** keeps every output on the wiring, the rig's bus cables and the
+  **hold** keeps every output on the wiring, the environment's bus cables and the
   look as they were at the press, still live under the bands and LFOs,
   while every edit (a GRAPH change, **new**, a load) lands as the preview
   behind GRAPH's nodes, drawn by a second renderer only while the page
   shows it, with a PROJECTOR inset of what the room sees. **take** cuts
   to the preview; **drop** goes back to the hold point as one undo step
-  (the preset's part, not the rig). A landing during a hold keeps the
+  (the preset's part, not the environment). A landing during a hold keeps the
   projector's effects, switches, resizes, mattes, cuts and segments; a
   load's delay reset goes to the preview.
 - **Plan 39, vision** ([`plans/39-vision.md`](plans/39-vision.md), every
@@ -137,7 +137,7 @@ writes the file; the **patches** chip and **spawn ▸** land one in any
 preset under fresh ids as one undo step through the existing doors, its
 host ports open pins, or spliced in when dropped on a picture cable; a
 knob or hand that collides is asked in one sheet, every row starting on
-the patch. The devices the loaded preset wants and the rig lacks are said
+the patch. The devices the loaded preset wants and the environment lacks are said
 on the group, as **N devices missing** on GRAPH's head and the PRESET
 strip, and on SYSTEM; a device coming back is said in the footer. The fx
 module presets are retired outright (the FX page stays, less its module
@@ -160,7 +160,7 @@ cut with everything made from them).
 The band scenes are code data (`hyperspace/scenes/band/`). The PRESETS
 page is the preset strip over a flat list of every preset (click loads;
 rename, ×), the trash at its foot, the patches fold and one line for the
-show (what it is, its name ●, open ▾, save, as…, new) — no pills, no
+show (what it is, its name ●, open ▾, save, as, new) — no pills, no
 "starts on", no drop-down, no module-preset fold. The pads are the desk's
 to set; `startup` stays in the show file for Home. The Drive library's
 `hidden.json` was deleted and the four unhidden shipped presets adopted
@@ -228,12 +228,12 @@ an idealized control object; draft PR #342 is its record.
   272–276). Above all: a cable dragged on the GRAPH page (247), which no
   test can do. Plans 37, 38 and 39 add groups AH (370–376: the pictures
   on GRAPH, their cost, the hover, the faces sheets, `acid-scene`), AI
-  (377–383: the hold on the rig with the projector up, take, drop, the
+  (377–383: the hold on the environment with the projector up, take, drop, the
   desk buttons, the preview's cost) and AJ (384–393: the camera, a
   dancer, the party light, two cameras, an unplugged camera, and the
   honest cut-through by eye). Plan 40 adds group AK (394–401: group and
   ungroup, save and spawn, splice, the conflict sheet with the APC40, the
-  desk unplugged and plugged back, a rig without a Leap, the fx module
+  desk unplugged and plugged back, an environment without a Leap, the fx module
   presets gone, a patch twice).
 - **The owner's keep or overturn** on register rows 34–310 (the answer
   sheet at the top of [`DECISION-REGISTER.md`](DECISION-REGISTER.md)),

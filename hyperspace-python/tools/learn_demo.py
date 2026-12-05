@@ -242,8 +242,7 @@ def learn_demo() -> None:
     lrn, table, reg = r.learn, r.router.table, r.reg
     # a param nothing performs and no knob maps in this loadable patch, and the page that draws it
     pid, page = next(
-        (p.id, k) for g, k in (("view", "view"), ("view", "faces"), ("camera", "camera"),
-                               ("fx", "fx")) for p in reg.group(g)
+        (p.id, k) for g, k in (("view", "view"), ("view", "faces")) for p in reg.group(g)
         if p.kind is Kind.CONTINUOUS and p.modulatable and not learn.bound(table, p.id)[0] and not table.routes_to(p.id)
         and read_menu(panel, pytest.MonkeyPatch(), p.id, k)[0])
 

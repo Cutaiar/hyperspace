@@ -187,6 +187,21 @@ def test_a_library_not_yet_moved_gets_the_set_where_it_reads(tmp_path):
     assert not (drive / library.LOADABLE).exists()
 
 
+def test_the_band_presets_are_copied_where_the_library_lists_band_module_presets(tmp_path):
+    """``copy_patches.py band``: the analyzer's presets into ``patches/band/``,
+    listed and loaded by the library as the band group's."""
+    drive, machine = _library(tmp_path)
+    band = readme_copy.ROOT / "patches" / "band"
+    done = readme_copy.run(band / "README.md", machine, drive)
+    assert done.returncode == 0, done.stderr
+    landed = drive / library.group_folder("band")
+    files = sorted(band.glob("*.json"))
+    assert len(files) == 11
+    assert [f.read_bytes() for f in files] == [(landed / f.name).read_bytes() for f in files]
+    assert len(library.Library(drive, machine=machine, period=0.0).list("band")) == 11
+    assert not (drive / library.LOADABLE / "band").exists()
+
+
 # ---------------------------------------------------------------- the leapc build
 
 
@@ -220,8 +235,8 @@ def _touch(directory: Path, *names: str) -> None:
         pytest.param(["libLeapC.6.dylib"], None, "symlink", id="a symlink staged as its real name"),
     ],
 )
-def test_the_leapc_build_picks_the_library_the_rig_has(setup_py, tmp_path, monkeypatch, files,
-                                                       override, want):
+def test_the_leapc_build_picks_the_library_the_environment_has(setup_py, tmp_path, monkeypatch,
+                                                               files, override, want):
     _touch(tmp_path, *files)
     if want == "symlink":
         # Hand Tracking 6.2: libLeapC.dylib -> libLeapC.6.dylib, whose install name

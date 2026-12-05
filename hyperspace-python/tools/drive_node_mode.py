@@ -95,6 +95,8 @@ def script(d, panel):
     say(f"deck's patch {deck.loaded_patch.current!r}, node {node}, K1 will hold {pid}")
 
     # an LFO's route on the param K1 will hold, and it moves it
+    if 1 not in deck.lfos:                          # a new patch has no LFO
+        deck.lfos.add(1)
     route = Binding("lfo:0", pid, "push", 0.4)
     table.set_routes([*(b for b in table.routes() if b.target != pid), route])
     deck.reg[pid].set_norm(0.5)

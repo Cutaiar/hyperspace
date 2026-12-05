@@ -13,11 +13,7 @@ Two kinds of file, both plain JSON you can open in a text editor:
                   restore hands the layout to a hook registered with
                   ``on_layout`` *before* the values, so a loadable patch can
                   rebuild its params first, and a save asks the group's
-                  ``extra`` hook for it. The analyzer's *scenes* are their own
-                  data, shipped with the code (hyperspace/scenes/band/,
-                  control.py) — a band loadable patch in the library is the
-                  user's own, and a strip load tells the scene combo through
-                  ``on_load``.
+                  ``extra`` hook for it.
   install file    the meta controller's file, one per install:
                   ``installs/<name>.json``, ``{"schema": "hyperspace.install/1",
                   "name", "note", "startup", "bank", "plays", "tuning", "modules",
@@ -798,15 +794,6 @@ def forward_group(doc: dict, where: str = "") -> dict:
         raise LibraryError(f"{where}{': ' if where else ''}{e}") from e
 
 
-def scene_doc(path: Path) -> dict:
-    """A band scene's file (hyperspace/scenes/band/, control.py) in today's
-    words — a patch of the band group, through the one ladder
-    (`forward_group`; the files are code data, read without a Library)."""
-    if not path.is_file():
-        raise LibraryError(f"no scene file {path.name}")
-    return forward_group(_read_json(path), path.name)
-
-
 def _module_values(group: str, doc: dict) -> dict[str, Any]:
     """A group patch's values as they land — every road a group's values
     take (a strip load, an install's module list, a file re-applied, the
@@ -1174,7 +1161,7 @@ class Install:
         It never overwrites: the name's slug is free among the loadable patch
         folder's file stems, every listed name (`_taken`) and the bank's
         names. The new loadable patch becomes the loaded one with a
-        clean dot, as the panel's "as…" does, so a second save counts on.
+        clean dot, as the panel's "as" does, so a second save counts on.
         A full bank saves to the list and says so. The show is written at
         once; no undo step — nothing live changes. True when a loadable patch was
         saved; False when none was (the reason is in `bank_error`), which
@@ -1182,8 +1169,8 @@ class Install:
         return self._save_new(None)
 
     def save_named(self, name: str) -> bool:
-        """`save_new` under a name the person gave (**save as name…** and
-        **save to location…** on GRAPH's deck row): `name` is folder-qualified
+        """`save_new` under a name the person gave (**save as** and
+        **save to** on GRAPH's deck row): `name` is folder-qualified
         (``4-install-nov/distort/moo final``), its folder made when it is new. The
         same save as `save_new` in every other way — the new patch becomes the loaded
         one, takes the next empty pad, the show is written — and it never writes over
@@ -1355,7 +1342,7 @@ class Install:
         (`Library.list`: by name, case folded), wrapping at both ends;
         from a loadable patch not in it (none loaded) the first or the last
         (`Library.next` / `prev`). The list is read from disk each step, so a loadable patch saved
-        a moment ago (`save_new`, the strip's "as…") is in it. On
+        a moment ago (`save_new`, the strip's "as") is in it. On
         `preset.list.next` / `prev`, which no factory row reaches (Learn
         puts them on a control) — not the bank,
         which the desk walks (`cycle`). A load is the drop-down's pick:
@@ -1664,8 +1651,7 @@ class _Landings:
     def mend(self, pre: dict, lands: dict) -> None:
         """After the restore of a step that is not a load: a group whose
         landed state the restore itself moved (`pre` is `lands()` from
-        just before it) — a `scene.select` put back adopts its scene —
-        gets the step's own back, so the strip names what it named before
+        just before it) gets the step's own back, so the strip names what it named before
         the step. A group the restore left alone is left alone: a slider
         undone after a save-as stays on the new name."""
         lib = self.lib
@@ -1714,8 +1700,10 @@ class Marks(_Landings):
         the media channels' bins (`LoadedPatch.media`), the GRAPH
         page's groups (`LoadedPatch.groups`) and the floor under
         their numbers (`LoadedPatch.group_high`), the loadable patch's bus
-        cuts (`LoadedPatch.bus`) and its node mode
-        (`LoadedPatch.node_mode`)."""
+        cuts (`LoadedPatch.bus`), its node mode
+        (`LoadedPatch.node_mode`) and whether it was opened from no file
+        (`LoadedPatch.unsaved`: undoing New hands back a patch that has one,
+        and Save writes that file as it always did)."""
         pre = self.lib.loaded_patch
         gs = getattr(pre, "graph", None)
         return (self._show(), self.lands(),
@@ -1727,7 +1715,8 @@ class Marks(_Landings):
                 copy.deepcopy(getattr(pre, "groups", None) or []),
                 getattr(pre, "group_high", 0),
                 getattr(pre, "bus", None),
-                getattr(pre, "node_mode", None))
+                getattr(pre, "node_mode", None),
+                bool(getattr(pre, "unsaved", False)))
 
     @staticmethod
     def _bins(pre):
@@ -1760,12 +1749,15 @@ class Marks(_Landings):
         until it is saved). The rest of the show is `MetaMarks`'."""
         lib, pr = self.lib, self.lib.install
         (show, landed, note, _graph, layout, bins, groups, group_high, bus) = mark[:9]
-        # (a step from before a hot reload has no node mode)
+        # (a step from before a hot reload has no node mode and no unsaved flag)
         mode = mark[9] if len(mark) > 9 else None
+        unsaved = mark[10] if len(mark) > 10 else None
         if show[0] == pr.ident():
             pr.layout = copy.deepcopy(show[1])
         self._reland(landed)
-        pre = lib.loaded_patch
+        # the loaded patch is duck-typed here: this module never imports
+        # `loadable` (that import runs the other way)
+        pre: Any = lib.loaded_patch
         if pre is not None:
             pre.note, pre.notes, pre.desk_notes = note[0], list(note[1]), list(note[2])
             pre.layout = copy.deepcopy(layout)   # the GRAPH page's positions
@@ -1778,6 +1770,8 @@ class Marks(_Landings):
                 pre.bus = bus
             if mode is not None:                 # the node mode
                 pre.node_mode = mode
+            if unsaved is not None:              # opened from a file, or from none
+                pre.unsaved = unsaved
         pr.follow()
 
 
@@ -1879,6 +1873,7 @@ class Library:
         self._loaded: dict[str, Any] = {}             # group → what that load produced
         self._layout_hooks: dict[str, Any] = {}
         self._extra_hooks: dict[str, Any] = {}    # group → what a save adds beside values
+        self._fresh_hooks: dict[str, Any] = {}    # group → the built-with values of late ids
         self._load_hooks: dict[str, Any] = {}     # group → told the name after a load
         self._adopted: dict[str, Any] = {}        # group → how to re-apply an adopted loadable patch
         self._kinds: dict[str, DocKind] = {}      # group → a document kind of its own
@@ -1975,7 +1970,9 @@ class Library:
             new = [k for k in reg.snapshot(group) if k not in self._fresh]
             if new:
                 snap = reg.snapshot(group)
-                self._fresh.update((k, snap[k]) for k in new)
+                hook = self._fresh_hooks.get(group)
+                built = hook(new) if hook is not None else {}
+                self._fresh.update((k, built.get(k, snap[k])) for k in new)
                 self._defaults.pop(group, None)
         return {k: v for k, v in self._fresh.items() if reg is not None and k in reg
                 and in_group(reg[k], group)}       # (a shared meta key of the group left out)
@@ -2000,6 +1997,13 @@ class Library:
         """Register who rebuilds a group's params from a loadable patch's `layout`."""
         self._layout_hooks[group] = hook
 
+    def fresh_from(self, group: str, hook) -> None:
+        """Register where a param of `group` registered after `attach` gets
+        its fresh value: ``hook(ids)`` returns {id: value} for those it knows
+        (a bank voice's knobs, as a fresh voice holds them); the rest are
+        adopted at the value they hold when first asked about."""
+        self._fresh_hooks[group] = hook
+
     def extra(self, group: str, hook) -> None:
         """Register what a save of this group writes beside its values — the
         analyzer's ``{"layout": …}`` — so a loadable patch saved from the strip
@@ -2017,8 +2021,7 @@ class Library:
         self.__dict__.setdefault("_apply_hooks", {})[group] = hook
 
     def on_load(self, group: str, hook) -> None:
-        """Register who is told the name a load of this group landed — the
-        scene combo, so a strip load moves the selected scene."""
+        """Register who is told the name a load of this group landed."""
         self._load_hooks[group] = hook
 
     def last_show(self) -> str | None:
@@ -2386,14 +2389,25 @@ class Library:
     def name_at(self, path: Path, group: str = LOADABLE) -> str | None:
         """The name the file at `path` is listed by — a file picked in a
         file dialog (ui_browse) — or None for a file that is no patch of
-        the group in this library."""
+        the group in this library.
+
+        The **path itself** is answered before a file that resolves to it, so a
+        symlink beside the patch it points at is its own listed name and not the
+        target's: a pick is the file the dialog named, and which of the two the
+        index holds first cannot decide it. Resolving is the second road, for the
+        same file reached by another path (``/var`` for ``/private/var``, a
+        symlinked folder above it)."""
+        path = Path(path)
+        for name, p in self._index(group).items():
+            if p == path:
+                return name
         try:
-            want = Path(path).resolve()
+            want = path.resolve()
         except OSError:
             return None
         for name, p in self._index(group).items():
             try:
-                if p == path or p.resolve() == want:
+                if p.resolve() == want:
                     return name
             except OSError:
                 continue
@@ -2578,8 +2592,7 @@ class Library:
 
     def resolved(self, group: str, values: dict[str, Any]) -> dict[str, Any]:
         """A loadable patch's values over the group's defaults, ids this registry
-        has — the one fill-in for a partial file, whichever road applies it
-        (a strip load, or the scene combo re-tuning from a scene)."""
+        has — the one fill-in for a partial file, whichever road applies it."""
         out = self.defaults(group)
         out.update(values)
         # (a group's shared meta key — `ghost.mirror` — is no
@@ -2659,14 +2672,19 @@ class Library:
         return out
 
     def reland(self, group: str, mark: tuple) -> None:
-        """Put back what landed() returned — the analyzer's reset undo."""
+        """Put back what landed() returned — an undo's."""
         self._landed(group, *mark)
 
     def restore(self, values: dict[str, Any]) -> list[str]:
-        """restore() in registry order, whatever order the file had."""
+        """restore() in registry order, whatever order the file had. A value
+        whose param a value landed before it made — an analyzer device's
+        band, built when its layout landed — lands on a second pass."""
         reg = self._need_reg()
         ordered = {p.id: values[p.id] for p in reg if p.id in values}
         reg.restore(ordered)
+        later = {p.id: values[p.id] for p in reg if p.id in values and p.id not in ordered}
+        if later:
+            reg.restore(later)
         return [k for k in values if k not in reg]
 
     def _need_reg(self) -> Registry:
@@ -2675,6 +2693,9 @@ class Library:
         return self.reg
 
     def report(self, missing: list[str], where: str) -> None:
+        """Say the ids a file named that nothing has, but for the retired
+        ones (`schema.RETIRED_IDS`), which go quietly."""
+        missing = [k for k in missing if k not in schemawords.RETIRED_IDS]
         if missing:
             shown = ", ".join(missing[:4]) + ("…" if len(missing) > 4 else "")
             self.say(warning=f"{where}: {len(missing)} unknown id(s): {shown}")
@@ -2763,24 +2784,6 @@ class Library:
         missing = self._apply_doc(group, name, doc)
         self._landed(group, name, ())
         return missing
-
-    def adopt(self, group: str, name: str, reapply) -> None:
-        """A loadable patch applied by someone else — the scene combo landing a
-        scene's values on the analyzer itself: make it the group's current
-        loadable patch, with the group's state as it now stands as what "clean"
-        means (the combo applies no layout, so the file's layout ids are
-        not the reference), and `reapply` as what poll() calls when the
-        file changes on disk, in place of a whole load."""
-        loaded = self.reg.snapshot(group) if self.reg is not None else None
-        again = self.current(group) == name
-        self._landed(group, name, loaded, reapply)
-        if again:
-            # the same scene set again — a knob on `scene.select` sends the
-            # same choice many times in one turn: no news, and the footer's
-            # slot is not taken from a line that is
-            self.status = f"{group_word(group)}: {name}"
-        else:
-            self.say(f"{group_word(group)}: {name}")
 
     def neighbour(self, group: str, cur: str | None, n: int) -> str | None:
         """The name `n` steps from `cur` in the group's list (read from disk now),
@@ -3862,7 +3865,7 @@ class DeckInstall(DeckInstallSlots, Install):
     def load_named(self, name: str) -> str | None:
         """The loadable patch `name`, by the meta controller's road (a pad's): onto
         the deck off air, never the room; refused, said, while the crossfader is
-        between its ends. The **load…** chip's pick on GRAPH (ui_browse). Returns
+        between its ends. The **open** chip's pick on GRAPH (ui_browse). Returns
         the name loaded, None when it was not."""
         where = self._landing(name)
         if where is None:

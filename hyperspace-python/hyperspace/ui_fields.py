@@ -225,6 +225,108 @@ def _slider(panel, k, a, p, x, y, w, h, box=None) -> bool:
     return True
 
 
+LOG_ZERO = 1e-3           # the floor imgui's logarithmic slider uses where its range starts at 0
+
+
+@dataclass(frozen=True)
+class Reading:
+    """What a `field` did this frame: `changed` when the value moved (`value`
+    is the new one), `active` while the pointer holds the thumb, `let_go` on
+    the frame it is released after an edit."""
+
+    changed: bool
+    value: float
+    active: bool
+    let_go: bool
+
+
+def field_h() -> float:
+    """The height `field` wants: a slider field's."""
+    return slider_h()
+
+
+def field(panel, k, key: str, rect, label: str, value: float, lo: float, hi: float,
+          fmt: str, tip: str = "", *, whole: bool = False, log: bool = False,
+          disabled: bool = False, origin: float | None = None) -> Reading:
+    """A slider field with no `Param` behind it, in `rect` (`field_h` tall):
+    `label` (DIM, cut to fit) and the readout (`fmt % value`) in a header over
+    the kit's slider — the look `slider` gives a param. The caller owns the
+    value: it reads `Reading.value` when `changed`. `whole` steps through whole
+    numbers, `log` is logarithmic (`lo` > 0), `origin` the throw fraction the
+    fill starts from (0, or the zero of a range that holds one). ⇧-drag is the
+    panel's fine mode. The control's imgui id is ``##<key>`` and its item is
+    the last one when this returns; `tip` shows over it."""
+    B, T = _m("box"), _m("tokens")
+    x, y, w, _ = rect
+    value = float(value)
+    log = log and lo >= 0 and hi > 0
+    z = lo if lo > 0 else LOG_ZERO         # imgui's log scale starts from a floor where lo is 0
+    t0 = ((math.log(value / z) / math.log(hi / z) if value > z else 0.0) if log
+          else (value - lo) / ((hi - lo) or 1.0))
+    if origin is None:
+        origin = -lo / (hi - lo) if lo < 0 < hi else 0.0
+    shown = fmt % (round(value) if whole else value) if "%" in fmt else fmt
+    hh = head_h()
+    tw = ui._readout_width(shown)
+    lab, val = B.flex(B.Rect(x, y, w, hh), [B.Item(grow=1), B.Item(w=tw, shrink=0)],
+                      direction="row", gap=T.SPACE[2])
+    text(k.dl, lab.x, y, hh, ui.fit_micro(label, lab.w), "micro", ui.FONT_MICRO, ui.DIM)
+    text(k.dl, val.x, y, hh, shown, "num", ui.FONT_NUM, ui.DIM if disabled else ui.TEXT)
+    sy, sh = y + hh + T.SPACE[1], ui.FIELD_SLIDER_H
+    thumb = k.slider_tbl["thumb"]
+    imgui.push_style_var(imgui.StyleVar_.frame_padding, imgui.ImVec2(0, (sh - ui.FONT_NUM) / 2))
+    imgui.push_style_var(imgui.StyleVar_.grab_min_size, thumb)
+    imgui.push_font(ui._FONTS["num"], ui.FONT_NUM)
+    try:
+        changed, v = _m("interact").slider(
+            k, key, x, sy, w, sh, value, lo, hi, fine=False, disabled=disabled,
+            fmt=shown.replace("%", "%%"),
+            flags=imgui.SliderFlags_.logarithmic if log else 0,
+            frac=min(max(t0, 0.0), 1.0), origin=origin)
+    finally:
+        imgui.pop_font()
+        imgui.pop_style_var(2)
+    active = imgui.is_item_active()
+    let_go = imgui.is_item_deactivated_after_edit()
+    own, t = panel._fine_throw(t0, w - thumb - 2 * GRAB_PAD)
+    if own:
+        changed = t is not None
+        if t is None:
+            v = value
+        elif log:
+            v = lo if t <= 0.0 else z * (hi / z) ** t
+        else:
+            v = lo + t * (hi - lo)
+    if tip and imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
+        ui.tooltip(tip)
+    if changed:
+        if not math.isfinite(v):            # a typed "nan" or "inf" writes nothing
+            return Reading(False, value, bool(active), False)
+        undo.by_hand(True)
+        v = min(max(round(v) if whole else v, lo), hi)
+    return Reading(bool(changed), float(v), bool(active), bool(let_go))
+
+
+def choice(panel, k, key: str, rect, names, cur: int, tip: str = "", *,
+           disabled: bool = False) -> int | None:
+    """A Select with no `Param` behind it, in `rect`: a row per name, `cur`
+    checked. The chosen index when another is picked, else None. The
+    control's imgui id is ``##<key>``; `tip` shows over it."""
+    M = _m("menu")
+    x, y, w, h = rect
+    items = [M.Item(id=str(i), label=n, checked=i == cur) for i, n in enumerate(names)]
+    cap = 2 * M.PAD + SELECT_ROWS_MAX * M.ITEM_H
+    chosen, _open = _m("interact").select(
+        k, key, x, y + (h - ui.FIELD_ROW_H) / 2, w,
+        names[cur] if 0 <= cur < len(names) else "", items,
+        size=SELECT_SIZE, disabled=disabled, max_h=cap)
+    if tip and imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
+        ui.tooltip(tip)
+    if chosen is not None and int(chosen) != cur:
+        return int(chosen)
+    return None
+
+
 # ---------------------------------------------------------------- shapes
 #
 # One abstraction draws every continuous fader: what kind of quantity it is
@@ -806,6 +908,30 @@ def height(panel, pid: str) -> float:
     return slider_h() if panel._real(panel.reg[pid]).kind is Kind.CONTINUOUS else ui.FIELD_ROW_H
 
 
+def labelled_h(panel, pid: str) -> float:
+    """The row `labelled` wants for `pid`: a slider field's, or — an enum
+    under its label — a header and the select."""
+    if panel._real(panel.reg[pid]).kind is Kind.ENUM:
+        return head_h() + _m("tokens").SPACE[1] + ui.FIELD_ROW_H
+    return height(panel, pid)
+
+
+def labelled(panel, k, pid: str, rect) -> bool:
+    """`any_param`, with an enum's label over its select as a slider field's
+    is over its track (a switch and a button carry theirs): every kind of
+    param as a row a pane can stack. True when written."""
+    a = panel.reg[pid]
+    if panel._real(a).kind is not Kind.ENUM:
+        return any_param(panel, k, pid, rect)
+    T = _m("tokens")
+    x, y, w, _ = rect
+    hh = head_h()
+    text(k.dl, x, y, hh, ui.fit_micro(a.label, w), "micro", ui.FONT_MICRO, ui.DIM)
+    _label_hit(panel, a, x, y, w, hh)
+    sy = y + hh + T.SPACE[1]
+    return select(panel, k, pid, (x, sy, w, ui.FIELD_ROW_H))
+
+
 # ---------------------------------------------------------------- forms
 
 def rows(w: float, spec, *, gap_x: float | None = None, gap_y: float | None = None
@@ -960,6 +1086,16 @@ def _widest(panel, a, p, now: str) -> float:
     return max(w, ui._readout_width(now)) if p.modulated else w
 
 
+def _track_w(panel, a, p, value: str, w: float) -> float:
+    """How much of a cell `w` wide `inline_slider` gives the track: the readout
+    at the row's end takes the rest, unless that would leave no readable track
+    (`SLIDER_TRACK_MIN`), where the value box takes the whole of it — so a track
+    of `w` means there is no readout beside it."""
+    gap = _m("tokens").SPACE[2]
+    rw = _widest(panel, a, p, value)
+    return w - rw - gap if w - rw - gap >= SLIDER_TRACK_MIN else w
+
+
 def inline_slider(panel, pid: str, width: float = -1) -> bool:
     """`Panel._slider` on the kit, in the room the stock one had (`width`:
     -1 the rest of the line, under 0 that much short of it): the kit's track,
@@ -975,11 +1111,10 @@ def inline_slider(panel, pid: str, width: float = -1) -> bool:
     fh = imgui.get_frame_height()
     x, y, _, _ = ui_kit.block(fh)
     value = readout(a.label, panel._mod_text(p) if p.modulated else p.text())
-    rw = _widest(panel, a, p, value)
-    gap = _m("tokens").SPACE[2]
     col = ui.RED if p.modulated else ui.TEXT
-    beside = w - rw - gap >= SLIDER_TRACK_MIN
-    track = w - rw - gap if beside else w
+    gap = _m("tokens").SPACE[2]
+    track = _track_w(panel, a, p, value, w)
+    beside = track != w
     with _m("uictx").chrome(k):
         # the hit is the whole row, as the stock slider's frame was: the
         # track is centred in it, and a row of controls keeps one top. Too
@@ -1019,15 +1154,19 @@ CHIP_VARIANT = "outline"  # an unlit chip: the kit's outline Button, a border an
 CHIP_RADIUS = "sm"        # its corners (tokens.RADII): a button's, not a pill's
 
 
+ICON_GAP = 5.0           # px between a chip's icon and the short word after it
+
+
 def chip(label: str, size=None, lit: bool = False, color=None, *, pad=None,
          pill: bool = False, icon: str | None = None, variant: str | None = None,
-         reveal: float = 1.0, join=None) -> bool:
+         reveal: float = 1.0, join=None, short: str = "") -> bool:
     """`ui.chip` / `ui.lit_chip` on the kit — and, with `pill` off and its
     own `pad`, `ui.button` / `ui.small_button` / `ui.arrow_button`: the kit's
     Button chrome at the stock widget's size (its words and `pad`, by
     default `ui.CHIP_PAD`; or `size`), lit solid in the one red; the words
     in the panel's own face through imgui's RenderText — TEXT, or `color`
-    (an unlit `lit_chip`'s DIM) — or a Lucide `icon` in their place.
+    (an unlit `lit_chip`'s DIM) — or a Lucide `icon` in their place, with
+    `short` (a word or two standing for the label) after it where given.
 
     The hit is an `invisible_button` with the widget's own label, so its
     imgui id is the stock one's exactly (the label's hash), and the panel
@@ -1041,12 +1180,20 @@ def chip(label: str, size=None, lit: bool = False, color=None, *, pad=None,
     k = ui_kit.begin(None)
     D = _m("draw")
     pad = ui.CHIP_PAD if pad is None else pad
-    words = "" if icon else label.split("##")[0]
+    words = (short if icon else label.split("##")[0])
     sx = size.x if size is not None else 0.0
     sy = size.y if size is not None else 0.0
     line = imgui.get_text_line_height()
-    w = sx if sx > 0 else (line + 2 * pad.y if icon else imgui.calc_text_size(words).x + 2 * pad.x)
     h = sy if sy > 0 else line + 2 * pad.y
+    g = min(16.0, h - 6.0)                      # an icon's box
+    if sx > 0:
+        w = sx
+    elif icon and words:
+        w = g + ICON_GAP + imgui.calc_text_size(words).x + 2 * pad.x
+    elif icon:
+        w = line + 2 * pad.y
+    else:
+        w = imgui.calc_text_size(words).x + 2 * pad.x
     p = imgui.get_cursor_screen_pos()
     x, y = p.x, p.y
     dl = imgui.get_window_draw_list()
@@ -1066,19 +1213,23 @@ def chip(label: str, size=None, lit: bool = False, color=None, *, pad=None,
     # lit: white on the red; an unlit lit_chip: its colour; anything else: TEXT
     ink = imgui.ImVec4(1, 1, 1, 1) if lit else (color if color is not None else ui.TEXT)
     ink = imgui.ImVec4(ink.x, ink.y, ink.z, ink.w * reveal)
+    tx = None                                   # where the words start; None: centred
     if icon:
-        g = min(16.0, h - 6.0)
+        tw = imgui.calc_text_size(words).x if words else 0.0
+        ix = x + (w - g - (ICON_GAP + tw if words else 0.0)) / 2
+        tx = ix + g + ICON_GAP
         if reveal > 0.01:
-            D.icon(dl, icon, x + (w - g) / 2, y + (h - g) / 2, g,
+            D.icon(dl, icon, ix, y + (h - g) / 2, g,
                    (ink.x, ink.y, ink.z, ink.w * (0.5 if dim else 1.0)))
-    elif words and reveal > 0.01:
+    if words and reveal > 0.01:
         tw = imgui.calc_text_size(words).x
         # through imgui's own RenderText, as a stock button draws its words:
         # no item, and nothing a reader of the draw list's add_text calls
         # (the desk's glyph tests) would take for a drawing of its own
         imgui.push_style_color(imgui.Col_.text, ink)
-        imgui.internal.render_text(imgui.ImVec2(round(x + (w - tw) / 2), round(y + (h - line) / 2)),
-                                   words)
+        imgui.internal.render_text(
+            imgui.ImVec2(round(x + (w - tw) / 2 if tx is None else tx), round(y + (h - line) / 2)),
+            words)
         imgui.pop_style_color()
     return bool(hit)
 

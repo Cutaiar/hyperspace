@@ -4,7 +4,7 @@ the MEDIA banner names as missing."""
 from __future__ import annotations
 
 import pytest
-from support.media_channels import FakeOpener, FakeSource, Here
+from support.media_channels import EIGHT, FakeOpener, FakeSource, Here
 
 from hyperspace.media import channels
 from hyperspace.media.channels import MediaState
@@ -14,7 +14,7 @@ from hyperspace.media.source import MISSING, READY
 
 def state(*files, **kw):
     op = FakeOpener(**kw)
-    return MediaState(Here(*files), opener=op), op
+    return MediaState(Here(*files), opener=op, letters=EIGHT), op
 
 
 class Fetching(Here):
@@ -56,7 +56,7 @@ def test_a_file_still_downloading_is_black_until_it_lands_and_never_named_missin
             opened.append(sid)
             return FakeSource(sid, FakeOpener())
         return src
-    m = MediaState(here, opener=opener)
+    m = MediaState(here, opener=opener, letters=EIGHT)
     m.assign("a", 0, "shared:x.png")
     m.poll(1 / 60, 0.0)
     assert m.status("a") == "fetching" and m.frame("a") is None and not opened
@@ -72,7 +72,7 @@ def test_at_the_recheck_a_new_file_opens_a_replaced_one_reopens_and_a_gone_one_i
     here.stamps = {}
     here.stamp = lambda sid: here.stamps.get(sid)
     op = FakeOpener()
-    m = MediaState(here, opener=op)
+    m = MediaState(here, opener=op, letters=EIGHT)
     m.assign("a", 0, "shared:x.png")
     m.poll(1 / 60, 0.0)
     assert m.status("a") == MISSING
@@ -100,7 +100,7 @@ def test_missing_names_each_absent_id_once_in_bin_order(resolver, mk):
     else:
         f = mk()
         f.scan()
-        m = MediaState(f)
+        m = MediaState(f, letters=EIGHT)
         m.from_json({"channels": {"a": ["local:x.png"]}})
         m.poll(0.016, 0.0)
     m.assign("c", 0, "local:x.png")            # listed once

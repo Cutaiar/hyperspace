@@ -34,7 +34,7 @@ case with w = 0 (the world stays 3D); the general form is stored so a
 4D world changes no stored pose. Quaternions are (x, y, z, w), w the real
 part, the layout of a point and of the Leap's bone rotations.
 
-**The rig's physics** (`grip.py` sets the joint from its params and
+**The hand rig's physics** (`grip.py` sets the joint from its params and
 gates). A body with a joint is a rigid body: its angular momentum L is what
 carries over, ω = I⁻¹ L with I = R · I_body · Rᵀ, so an uneven inertia fixed
 in the body precesses and nutates (I ω̇ = τ − ω × Iω, integrated as L) and a

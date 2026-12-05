@@ -20,7 +20,7 @@ The stills (`docs/plans/assets/63-mandelbrot/` holds the committed set):
 
 The video is the zoom and the sweeps as motion, 1280×720 at 30 fps,
 captioned. Videos stay out of the repository. Frame times here are Mesa's:
-`tools/mandel_bench.py` on the rig is the measure.
+`tools/mandel_bench.py` in the environment is the measure.
 """
 
 from __future__ import annotations

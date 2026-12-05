@@ -409,7 +409,7 @@ on the one-copy path and a flat field with Fit off; while it is the identity
 the matrix is built exactly as before. Bodies (velocity, drag), joints,
 puppets and clipping are separate registries keyed by an object's id; the
 world steps once a frame after the integrator (puppets, then fixed physics
-steps of 1/960 s). **Reset world** (`world.reset`, the camera section) puts
+steps of 1/960 s). **Reset world** (`world.reset`, under the grip's switch in HANDS) puts
 every one home. Runtime state only — never saved, never undone.
 
 **The hand rig** (plan 60, `grip.py`; the HANDS page's **grip** section) moves
@@ -434,8 +434,7 @@ the grip moves nothing there.
 **The eye** is a fixed perspective camera on the world's +z axis looking
 at the origin: `eye.fov` (47.6°, `geometry.EYE_FOV`, across the
 picture's shorter side; 10–120°) and `eye.distance` (3.78 shape radii,
-`EYE_DISTANCE`; 1.5–40, log), on the CAMERA page in its one
-section. Since plan 43 C2 they are the **loadable patch's** — with `camera.*` the
+`EYE_DISTANCE`; 1.5–40, log), on the scene node. Since plan 43 C2 they are the **loadable patch's** — with `camera.*` the
 one orbit camera (group `eye`, a patch group: a load lands the
 framing) — and modulatable: a lane breathes the framing (register rows
 555, 574). The defaults are the meta controller's **reference eye** too: the hands'
@@ -779,8 +778,8 @@ program (hot reload as before). Each pipeline's chain is a **run** of
 them, one per instance in `Wiring.run` — every instance of the run, on or
 off — between the pipeline's source and its end, so switching an effect
 on or off changes no node and rebuilds nothing. Whether an effect runs is
-asked once a frame (`Effect.on`: `FxState.live(name)` — `fx.on`, `fx.mix`,
-its own `on` and `mix`, and that it compiled; no target, no order). **Off**, it is read through: it
+asked once a frame (`Effect.on`: `FxState.live(name)` — its own `on` and
+`mix`, and that it compiled; no target, no order). **Off**, it is read through: it
 paints its input straight into its consumer's framebuffer and its
 `image` is its input's — no pass, no texture. **On**, it paints its
 input into a texture of the effects' pool and runs its pass from there
@@ -851,8 +850,8 @@ itself, then out of the chain). The proof fixtures (test fixtures):
   before the history`, or the dormant words), and the LOOKBACK line those
   on the history's way (`history: the scene · acid 2 before the
   history`) — `graph.placement_words`, `output_placement_words`,
-  `history_words`, `graph_words(spec, dormant)`. The FX page's group
-  headers say where an effect ends (`ui_fx.groups`: `→ faces`, `→ output 2`).
+  `history_words`, `graph_words(spec, dormant)`. An effect's strip says
+  where it ends in its title's note (`ui_fx.groups`: `→ faces`, `→ output 2`).
 
 **The wire list; outputs as nodes** (plan 28 N4). A section may carry
 `wires` beside `nodes`, one `{"from": "<node>", "to": "<node>.<port>"}`
@@ -973,7 +972,7 @@ If the worker cannot start, the reason is on the SYSTEM page, the
 LOOKBACK page and the red banner, and the look-back runs echoes only; a
 loadable patch that asks for the dream with no worker is a warning, once.
 
-**Effects** (`fx.py`, FX page, GRAPH). One GLSL file per effect in
+**Effects** (`fx.py`, GRAPH). One GLSL file per effect in
 `shaders/fx/` — acid, blend, deconverge, displace, doublevision, edges,
 fade (wave 0 E1, 2026-11-02: the whole premultiplied picture, colour and
 alpha, times its level — the feedback starter's decay), fractals,
@@ -982,7 +981,8 @@ zoomblur (`_lib.glsl` is shared). **A new effect is a new `.glsl` file, not
 Python**: every `// @param` uniform becomes `fx.<file>.<key>`, plus
 `on mix speed blend` per effect (plan 33 removed `order` and `target`);
 `// @mix <value>` sets the effect's default wet/dry (1 when absent);
-`fx.on` bypasses every effect and `fx.mix` scales them. **Coarse and
+there is no bypass or mix over every effect (`fx.on` and `fx.mix` are
+retired ids, dropped on load: `schema.RETIRED_IDS`). **Coarse and
 fine through tapers** (wave 0 T1, register row 561): every effect's
 `speed` is on a signed exponential taper (`fx.T_SPEED`: 401 detents, the
 stop in the middle, ±1× 140 steps out at 20 a doubling, ±8× at the ends,
@@ -1073,34 +1073,19 @@ On a see-through ground the result is scaled by the pixel's alpha. A
 palette is kept in a loadable patch's values, or in a patch with its node (plan
 40); until plan 40 a saved palette was an `fx` module preset, and the fx
 module presets (`library/fx/*.json`) are retired (D6: no factory folder,
-no strip on the FX page, `library.RETIRED_MODULES`; an old
+no strip, `library.RETIRED_MODULES`; an old
 `<library>/fx/` folder is ignored, its files untouched). The effects folder
 is polled every 30 frames; a parse error keeps the last version, a compile
 error skips the pass.
 
-- **The page** (plan 33, rows 341 and 348): a browser of the effect nodes
-  in the loaded graph, not a place structure lives. Bypass (`fx.on`) and
-  mix (`fx.mix`) at the head. `ui_fx.groups(spec)` lists every effect
-  instance, grouped by where its path ends: **Run** (in wire order),
-  **→ faces**, **→ pattern media**, **→ backdrop**, **→ output N**,
-  **→ <effect> aux**, any other end (the history, a D1 `after`), and
-  **reaches nothing** last; an effect that ends in two places is listed
-  under each. A row is the name (click to open its strip), an `on`
-  check, a small `mix` and one state word: `running`, `off`, the
-  `why_idle` reason ("the whole stack is bypassed", "FX mix is at 0",
-  "its mix is at 0", "it ends on the faces, and Faces is off", "reaches
-  nothing") or `error: …`. The `→ faces` header carries `fx.face_map`.
-  Below the list, **Show on GRAPH** (`ui_graph.select_effect`) selects and
-  centres the node, and the open **strip** is every param of that node
-  (`ui_fx.strip`). The selection, `Panel.fx_selected`, is one name shared
-  with GRAPH's side pane and saved nowhere. The strip packs params that
-  share a stem and end `_lo`/`_hi` or `_hue`/`_sat`/`_val` onto one row
+- **The strip** (`ui_fx.strip`) is a selected effect node's view in
+  GRAPH's side pane: every param of that node, with where its path ends
+  (`ui_fx.groups`) in its title's note, and the `why_idle` notice for a
+  cause the strip does not show (Faces off). It packs params that share a
+  stem and end `_lo`/`_hi` or `_hue`/`_sat`/`_val` onto one row
   (`ui_fx.strip_rows`), and the palette shows only its open mode's rows
-  (`ui_fx.HIDDEN_BY_MODE`; the hidden ones stay routable). With nothing in
-  the graph: "no effects in the graph — add one on GRAPH (right-click the
-  canvas)". The page adds, removes, wires and reorders nothing; the chip
-  grid and its drag, the placed grid, the order slider, the ONTO chips and
-  the faces row are gone.
+  (`ui_fx.HIDDEN_BY_MODE`; the hidden ones stay routable). There is no
+  page listing every effect.
 - **Adding, wiring and ordering are on GRAPH.** The right-click picker
   adds an effect (`acid.2`, …) or a switch **unwired**, faint and "reaches
   nothing", where the menu opened. A free effect dropped on a picture
@@ -1249,7 +1234,25 @@ loads, is a fixed point and draws what the migrated file draws on the golden
 rig (`golden_frames.picture`); `--force NAME` writes one anyway). **A new loadable patch**
 (`LoadedPatch.new`) is the library's fresh values, routes cleared, the desk
 written as the default patch layer (`fresh_desk()`), and
-`{"frame": "wired"}`; it is named `untitled` and dirty until saved. **Tools:**
+`{"frame": "wired"}`; it is named `untitled` and dirty until saved. **The
+default patch** (`LoadedPatch.default`) is that same look named `hypercube`,
+landed by `Deck.build` when the show a launch opens names no startup patch
+(or names one that is gone), with no undo step — so the app comes up on a
+tesseract turning in the scene instead of a black frame. It is `unsaved`
+like a new patch but clean against the look it just landed, so the dirty dot
+lights at the first move rather than at the launch, and it carries **no
+layout**, so GRAPH lays every node out in its area and the page opens as a
+tidy leaves it (`ui_graph.tidy` forgets the stored positions for the same
+picture); a new patch places its chain where the canvas is looking, a launch
+is looking nowhere yet. **A patch opened from no file is never saved over
+one**: while `LoadedPatch.unsaved` stands — the blank patch and the launch's
+default — the strip's save acts as the as chip and asks for a name
+(`ui_loadable.unsaved_patch`, read by both strips and by the save hover), so
+a library that holds a `hypercube` (or an `untitled`) keeps it. The flag is
+the landing's: the undo marks carry it (`library.Marks.take` / `put`), so
+undoing New hands back a patch that has a file and its save writes that file. The ids its landing finds nothing for are every effect file's params,
+dropped by a frame that holds no effect: that one warning is taken back, and
+whatever the launch itself warned of stands. **Tools:**
 `tools/golden_frames.py` writes each golden state as the output's own
 wires with the mutes all on; `--names` rewrites only the fixtures'
 recorded node names and asserts the `goldens` list is unchanged.
@@ -1912,8 +1915,8 @@ The panel is built to be read from a few feet back in a dark room. It
 is GRAPH, always drawn, and a side pane that shows one view at a time at
 its full height (plan 49, then 2026-11-07: `ui_pane.SECTIONS`): the
 selection, or one section. A row of chips over the body brings each up —
-the selection and the six sections no node leads to, then a **sections**
-chip whose menu holds the other eleven — and a chip shows a red dirty dot
+the selection and the five sections no node leads to, then a **sections**
+chip whose menu holds the other nine — and a chip shows a red dirty dot
 where its group has moved off its loaded patch. `ui.page` is the view, by
 index into `ui.PAGE_KEYS` (GRAPH's slot the selection), so ⌘[ / ⌘] step
 back and forward through every view, the selection's with the node it showed; a section scrolls in its own body
@@ -1940,7 +1943,7 @@ the panel at 540 and the desk takes what is left.
 | LFO | The tap-tempo clock and the LFOs (four by default, up to 16: `+ lfo`, `×`; above four all but the open strip fold to a line; plan 31). |
 | SEQ | The step sequencer (plan 31, `ui_seq.py`): run · span · restart, length and swing; the 5 × 8 grid in the APC40's LED colours (the playhead's column in red, columns past the length dimmed); each lane's select, mute and envelope; a strip per envelope, one open, `+ env` for extras. |
 | HANDS | The tracker, the box, the axes and their setup, feel and calibration, the ghost hands (§12). |
-| PRESETS | The preset strip (◀ name ● ▶ · new · save · as…), every loadable patch as a list filling the page (click loads; rename, ×), the trash at its foot, your patches under **patches** (rename and ×; a click spawns nothing — spawn is GRAPH's, plan 40), and one line for the show: its name ●, open ▾, save, as…, new (§10). |
+| PRESETS | The preset strip (◀ name ● ▶ · new · save · as), every loadable patch as a list filling the page (click loads; rename, ×), the trash at its foot, your patches under **patches** (rename and ×; a click spawns nothing — spawn is GRAPH's, plan 40), and one line for the show: its name ●, open ▾, save, as, new (§10). |
 | SYSTEM | Cheat sheet and desk-diagram switches, Restart process, hot reload status, the library path, config errors and notes, the dream worker's state, the stall log's line; **devices**: one line per `[[devices]]` entry — `role · kind · status · n sources · last` (MIDI: the port, its binding count, the last message; the pad's road and its GLFW joystick (`glfw 1`, plan 27 B6); the hands' tracker; a sink's `n sinks`, port and what it sent), `error:` lines in the warning colour; **midi**: knob smoothing, the desk log, the learn line; **gamepad**: the sticks' feel (a spring's loadable patch beside it: snappy, smooth, bouncy, wobbly, lazy or custom, each drawn as its curve in the list), its knobs — attack and release, or a spring's perceptual duration and bounce — and beside them the feel's shape (how it carries a jump, a picture of the knobs) over the feel working live: the stick that moved most lately, as read (dim) and after the feel (white), over the last few seconds (`ui_feel.py`). |
 
 **The FACES page** (`ui_patterns.py`), top to bottom:
@@ -1985,21 +1988,36 @@ retired (plan 28 N7, the owner's decision of 2026-10-20).
   patched", its loudest patched port "> right y 0.83", its layer, "51
   params · 32 patched", a modifier's kind and output, a macro's knob), no
   row per port, an ``in`` stub at the left of its title and an ``out``
-  stub at its right. Its **+** expands it (N2's ports: **patched only**
-  in the head's canvas menu and the node's own **all ports / patched only** chip within;
-  its port groups fold); **−** collapses it; that menu's **expand all** /
+  stub at its right. Its **+** expands it: its ports in one view, a section per port
+  group (`graphview.sections`), each folded to its header ("buttons
+  (17)") and its patched ports until its header is clicked. A section is
+  an accordion: its header a chevron (right folded, down open) and its
+  words on a band of its own, its port rows on a darker band, both the
+  node's full width (`ui_graph._section_head`, `_section_bands`); a port in no
+  group (an output, a picture port) is always drawn. An input's name
+  sits beside its pins on the left, an output's ends at its pin on the
+  right. A pin is lit (filled, in its
+  wire's colour) only while a wire drawn this frame ends on it
+  (`ui_graph.lit_pins`); unlit, it is an outline. **−**
+  collapses it; that menu's **expand all** /
   **collapse all** does every node. Which nodes are expanded is UI state
   only (not in the loadable patch or the show; every node collapsed at launch).
-- **One wire a node pair** (N7). While either end is collapsed, every
+- **One wire a node pair** (N7). While both ends are collapsed, every
   value and trigger cable from one node to another is one wire
   (`graphview.VBundle`, `graphview.wiring`) from stub to stub: coloured
   by what it carries (trigger only when all are), 2.5 px plus 0.5 px a
-  cable up to 7 px, faint while every cable is dormant. Hover: "<n>
+  cable up to 7 px, faint while every cable is dormant, dark stripes
+  leaning across it, flush with its edges (`ui_graph.stripes`; not
+  drawn zoomed out) so it never reads
+  as a single cable. Hover: "<n>
   cables: <source port> → <param>, …" (ten, then "+ k more"). Selected,
   the side pane lists its rows (each route as ROUTING's row); Delete is
-  refused: "expand a node to edit its cables". Both ends expanded, the
-  real cables. Render cables stay one each, ending on a collapsed node's
-  stub. On party-trip at 960 × 900: 64 wires for 238 cables, 1.27 ms.
+  refused: "expand a node to edit its cables". One end expanded, each
+  cable leaves that node's own port and ends on the collapsed node's
+  stub, an ordinary cable (hover, select, Delete); several cables from
+  one port to one node are one wire on that port. An expanded node's
+  stubs are unlit. Both ends expanded, the real cables. Render cables
+  stay one each, ending on a collapsed node's stub. On party-trip at 960 × 900: 64 wires for 238 cables, 1.27 ms.
 - **Patching a collapsed node** (N7): drag a cable onto its stub; let go
   and pick one of its ports from the menu (only what `Edit.refusal` lets
   through), and it lands through `Edit.connect` as any drag. Right-click
@@ -2051,8 +2069,8 @@ retired (plan 28 N7, the owner's decision of 2026-10-20).
   Hover: from → to, the reading, the depth, the `scale` and the gate; a
   cable a loop keeps off says so.
 - **The head** (row 1160): the deck row; **patches**; the **areas** menu; the **canvas**
-  menu (**expand all** / **collapse all**, **patched only**, **patch only**,
-  **output behind**, tint cables, gpu cost — its chip's words are what is on);
+  menu (**expand all** / **collapse all**, **patch only**,
+  tint cables, gpu cost — its chip's words are what is on);
   **Turbo Tidy** — every node collapsed, the idle lines shut, every position
   forgotten (one undo step), laid out again in the areas and the canvas
   framed on them; it says "laid out 31 nodes in 6 areas, every one
@@ -2635,7 +2653,7 @@ learn takes that axis's other routes with it (the line says "moved
 from …"; one ⌘Z puts them back). An armed learn never times out.
 
 **The ROUTING page** is one page over the loaded preset: its head (the
-loadable patch, its dirty dot, save / as…, which desk layer is up), then a
+loadable patch, its dirty dot, save / as, which desk layer is up), then a
 pointer line, "routes and modifiers: the GRAPH page" (a click opens
 GRAPH: since plan 28 N7 the routes and the MODIFIERS strip are drawn and
 edited there, ROUTING's own `_row` in GRAPH's side pane; their functions
@@ -2761,8 +2779,9 @@ trashed alike — and a fresh library is empty: the app starts on a blank
 loadable patch (`new`) in an unsaved show. The twenty-five loadable patches the build
 used to ship (TUMBLE, FACES, BIG BLUE WAVE, legacy6, seq-demo…), their
 generator and the `party` / `house` shows left the app that day (kept as
-a test corpus until 2026-11-29, then cut). The eleven band **scenes** are code
-data (`hyperspace/scenes/band/`, §13), not loadable patches.
+a test corpus until 2026-11-29, then cut). The analyzer's eleven presets are
+band module presets in the repository's `patches/band/` (§13), copied into a
+library by `tools/copy_patches.py band`.
 
 **Folders** (plan 48, stage 1). Make folders under `presets/` in Finder
 and move loadable patches into them; the app lists every folder down (hidden ones
@@ -2771,7 +2790,7 @@ whose own `name` is `TRIP`, is `party/TRIP` in the list, on the strip,
 on a pad and in a show's bank (a top-level loadable patch's name is bare, as
 before, so every older show reads unchanged). The file keeps only its
 own name; the folder is where it is. **save** writes back to the file
-the loadable patch came from; **as…** writes the name you type, into its folder
+the loadable patch came from; **as** writes the name you type, into its folder
 if it has one (`party/NEW`, made if need be); a new loadable patch grown from
 the loaded one — the two-handed save, `preset.save_new`, an empty pad's
 hold — lands beside it, in its folder; **rename** keeps the folder (its
@@ -2811,7 +2830,7 @@ strip** — ◀ the loaded patch's name ● ▶ (the name is a readout; the
 arrows step the list by name), **new** (a blank preset: default values,
 shape → scene → All outputs, named `untitled` and dirty until saved),
 **save** (over the loaded patch's file; on `untitled` it asks for a
-name) and **as…**; **the list** — every loadable patch by name, case folded,
+name) and **as**; **the list** — every loadable patch by name, case folded,
 filling the page (never shorter than three rows, scrolling past the room
 it has), the loaded one selected, a folder's loadable patch drawn `party / TRIP`
 with the folder dim: a click loads, **rename** turns the
@@ -2825,7 +2844,7 @@ Mac's only; **patches ▸**,
 folded — every patch, rename and × (a patch is spawned on GRAPH, never
 loaded here); **show** — one line saying what a show is ("the desk's
 pads, the session, the rig's wires"), then its name ● (red while it
-differs from its file), **open ▾** (your shows), **save**, **as…**,
+differs from its file), **open ▾** (your shows), **save**, **as**,
 **new**; then the library's warning, error and status lines. Nothing
 drops down but **open ▾**, nothing is dim, no row is special.
 
@@ -2845,11 +2864,9 @@ step: the trash is their net.
 
 **Module presets** (one group each, `hyperspace.preset/1`) replace only
 their group; each module's strip is on its own page (band on AUDIO,
-patterns on FACES…) with its popup list, save, as… and reset — the
-PRESETS page shows none of them. The analyzer's **scenes** are not module
-loadable patches since 2026-10-28: they are the eleven files under
-`hyperspace/scenes/band/`, read by the scene combo (§13); a band preset
-you save is yours, in `band/`, and never stands in for a scene.
+patterns on FACES…) with its popup list, save, as and reset — the
+PRESETS page shows none of them. The analyzer's presets are band module
+presets like any other (§13).
 
 ## 11. Undo
 
@@ -2873,7 +2890,7 @@ macros.
 
 **Not a step:** a performer (a hand, a band, an LFO writes an offset,
 never the base); the rotation phases; the tempo (a tap is never undone);
-triggers; selections and panel state (`band.select`, `Panel.fx_selected`,
+triggers; selections and panel state (`band.select`, `Panel.graph_selected`,
 `preset.select`, `desk.shift`, `ui.*`); the transport; the meta controller's output
 settings (screen, fullscreen, overlay, the master dim, every
 `output.N.*` switch); `bindings.json`'s meta rows; a band added,
@@ -3072,15 +3089,15 @@ prints a sweep.
 CHOP TREM S&H SLEW (CHOP, TREM and S&H run at fixed rates, not the
 tempo clock).
 
-**Eleven scenes**: Balanced, Kick & Sizzle, Glacial Drift, Strobe Cage,
-Bass Engine, Air & Lace, Inverse World, Percussive, Tremolo Web,
-Harmonic Bloom, Slow Bass / Fast Air. A scene is a band document shipped
-with the code (`hyperspace/scenes/band/*.json`, `control.SCENES_DIR`),
-never a library loadable patch since 2026-10-28 — a band preset you save is yours
-alone. The scene combo, the APC40's scene pads and
-**Reset** re-tune the bands you have from the scene; the band preset
-strip loads a file whole, layout included. **Reset all** relabels to
-**Undo** for 8 s.
+**Analyzer presets** are band module presets in the library
+(`patches/band/`), loaded whole, layout included, by the band strip. The
+repository's `patches/band/` holds eleven — Balanced, Kick & Sizzle,
+Glacial Drift, Strobe Cage, Bass Engine, Air & Lace, Inverse World,
+Percussive, Tremolo Web, Harmonic Bloom, Slow Bass / Fast Air — that
+`tools/copy_patches.py band` copies in. The APC40's clip rows 2–3 under
+SHIFT open the first eleven of the band presets' list (`band.preset`),
+STOP ALL CLIPS reloads the current one (`band.reload`, undone by undo),
+and a band's **Reset** puts its strip back to the current preset's.
 
 **Faders** are integer positions on tapers that map exactly both ways
 (`tapers.py`): logarithmic for gains and time constants, linear where
@@ -3559,7 +3576,7 @@ on this figure, and the tier markers are re-measured from the same list.
   app (`tools/record_golden.py`, which needs Playwright's Chromium) hold
   geometry exact and the audio chain's behaviour; `tests/legacy_chain.py`
   is a frozen copy of the reference chain that the analyzer's "Legacy 6"
-  layout must match bit for bit. Re-freeze it only when the maths
+  layout must follow within the parity tolerance (DECISIONS, Audio). Re-freeze it only when the maths
   changes on purpose.
 - GL and imgui run headless: every shape renders offscreen, every panel
   page draws and fits, every factory effect compiles. Extra windows and

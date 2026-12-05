@@ -17,6 +17,7 @@ from wiredframe import Thru
 from hyperspace import graph as G
 from hyperspace.outputs import Switches, View
 from tools.migration import graphmigrate as M
+from tools.migration import oldsection as O
 from tools.migration.graphmigrate import wired_wiring, wiring_of
 
 from ._2 import _count, _effects, _end, section
@@ -185,8 +186,8 @@ def test_an_effect_whose_file_is_missing_reads_through_and_comes_back(ctx, tmp_p
     for n in ("acid", "warp"):
         st.values[n]["on"] = True
     r = Renderer(ctx, fx=st)
-    spec = G.read_graph(section(("frame", "warp.image"), ("warp", "acid.image"),
-                                ("acid", "fx.image")))
+    spec = O.read(section(("frame", "warp.image"), ("warp", "acid.image"),
+                          ("acid", "fx.image")))
     r.wiring = wired_wiring(spec.wiring())
     vs = views(ctx, Switches())
     with_acid = run(ctx, r, vs, frames=2)[0]
@@ -208,8 +209,8 @@ def test_an_effect_whose_file_is_missing_reads_through_and_comes_back(ctx, tmp_p
     bare = FxState(folder)
     bare.values["warp"]["on"] = True
     plain = Renderer(ctx, fx=bare)
-    plain.wiring = wired_wiring(G.read_graph(section(("frame", "warp.image"),
-                                        ("warp", "fx.image"))).wiring())
+    plain.wiring = wired_wiring(O.read(section(("frame", "warp.image"),
+                                    ("warp", "fx.image"))).wiring())
     pvs = views(ctx, Switches())
     run(ctx, plain, pvs, frames=2)
     assert np.array_equal(got, run(ctx, plain, pvs, frames=2)[0])
@@ -222,7 +223,7 @@ def test_an_effect_whose_file_is_missing_reads_through_and_comes_back(ctx, tmp_p
     assert [e.effect for e in G._effects_of(end.inputs["image"])] == ["warp", "acid"]
     assert "acid" not in r._graph.dormant
 
-    spec = G.read_graph(section(*MISSING_RUN), effects={"acid", "wobble"})
+    spec = O.read(section(*MISSING_RUN), effects={"acid", "wobble"})
     assert spec.notes == ()
     assert G.run_of(spec) == ("foo", "acid")
     g = G.build_graph(plain_views(Switches()), wired_wiring(spec.wiring()), effects=("acid", "wobble"))
@@ -231,8 +232,8 @@ def test_an_effect_whose_file_is_missing_reads_through_and_comes_back(ctx, tmp_p
             ] == ["acid"]
     assert "no foo effect in this build" in g.dormant["foo"]
     # a wire on a missing effect that is no run's stays refused
-    branch = G.read_graph(section(("frame", "fx.image"), ("media.a", "foo.image"),
-                                  ("foo", "output.2.image")), effects={"acid"})
+    branch = O.read(section(("frame", "fx.image"), ("media.a", "foo.image"),
+                              ("foo", "output.2.image")), effects={"acid"})
     assert len(branch.notes) == 2 and all("no foo effect" in n for n in branch.notes)
 
 
@@ -303,9 +304,8 @@ def test_a_slot_is_its_effects_and_an_undeclared_slot_is_refused():
     the entry does not declare is a note; `slots` is a count from 1 to
     `MAX_SLOTS`."""
     for entry in ({"kind": "copy", "instance": 2}, {"kind": "copy", "of": "acid"}):
-        with pytest.raises(G.GraphError) as err:
+        with pytest.raises(G.GraphError, match="unknown node kind 'copy'"):
             G.read_graph(wired(nodes=[entry]))
-        assert str(err.value) == G.COPY_IS_A_SLOT
     spec = G.read_graph(wired(("scene", "acid.2.slot.3.image"),
                               ("acid.2.slot.3", "output.all.image"),
                               nodes=[{"kind": "effect", "file": "acid", "instance": 2,

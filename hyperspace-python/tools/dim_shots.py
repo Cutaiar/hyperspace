@@ -9,7 +9,7 @@ docs/plans/assets/15-safety-net/dim.png. Under each tile it
 prints the mean of the picture and its lowest alpha: the colour scales,
 the opaque ground's alpha does not.
 
-An offscreen render, not the rig: it shows what the pass does to the
+An offscreen render, not the environment: it shows what the pass does to the
 framebuffer, not how the throw feels on the glass.
 
     uv run python tools/dim_shots.py [--effect warp] [--frames 30]

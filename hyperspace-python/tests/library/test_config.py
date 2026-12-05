@@ -198,7 +198,7 @@ def test_the_library_path_is_resolved_to_an_absolute_path(tmp_path, monkeypatch,
         assert "[library] path" in capsys.readouterr().err
 
 
-def test_laptop_reads_a_rig_config_as_one_plain_window(tmp_path, capsys):
+def test_laptop_reads_an_environment_config_as_one_plain_window(tmp_path, capsys):
     p = tmp_path / "config.toml"
     p.write_text('[output]\noverlay = true\non_start = true\ncontrol_monitor = 1\n'
                  '[[output.screens]]\nname = "glass"\nmonitor = 1\nfullscreen = true\n'

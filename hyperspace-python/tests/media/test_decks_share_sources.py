@@ -7,7 +7,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 from support.audio import fake_sd  # noqa: F401 — the fixture
-from support.media_channels import FakeOpener, Here
+from support.media_channels import EIGHT, FakeOpener, Here
 from support.media_mixer import DT, Factory, VideoOpener
 from support.undo import boot
 
@@ -24,7 +24,7 @@ BLOCKS_A_FRAME = max(1, round(AUDIO_RATE * DT / M.BLOCK))  # the sound card keep
 
 def state(*files, **kw):
     op = FakeOpener(**kw)
-    return Channels(Here(*files), opener=op), op
+    return Channels(Here(*files), opener=op, letters=EIGHT), op
 
 
 def test_a_gl_poll_source_hands_its_gpu_frame_to_the_channel():
@@ -58,7 +58,7 @@ class Counting:
 def test_a_source_is_read_once_a_frame_however_many_ask(gl):
     sources = MediaSources(Here())
     src = Counting(gl)
-    one, two = Channels(sources=sources), Channels(sources=sources)
+    one, two = Channels(sources=sources, letters=EIGHT), Channels(sources=sources, letters=EIGHT)
     one.channels["a"].source = two.channels["a"].source = src
 
     first, second = one.frame("a"), two.frame("a")      # before any begin_frame: fresh reads
@@ -74,8 +74,8 @@ def test_a_source_is_read_once_a_frame_however_many_ask(gl):
 
 
 def test_two_decks_share_the_sources_and_mixer_but_not_their_channels():
-    a = Channels(resolver=NoResolver())
-    b = Channels(sources=a.sources)
+    a = Channels(resolver=NoResolver(), letters=EIGHT)
+    b = Channels(sources=a.sources, letters=EIGHT)
     assert isinstance(a.sources, MediaSources) and b.sources is a.sources
     assert b.resolver is a.resolver and b.live_mixer() is a.live_mixer()
     assert b.closer is a.closer and b.opener is a.opener
@@ -96,7 +96,7 @@ def road(tmp_path, fake_sd):  # noqa: F811
     sources = MediaSources(Here(ON_AIR_VIDEO, OFF_AIR_VIDEO), opener=VideoOpener())
     streams = Factory()
     sources.mixer = M.Mixer(make=streams)
-    first, second = Channels(sources=sources), Channels(sources=sources)
+    first, second = Channels(sources=sources, letters=EIGHT), Channels(sources=sources, letters=EIGHT)
     one = Deck.beside(r.deck, media=first, lfos=lfo.LFOs(seed=1))
     two = Deck.beside(r.deck, media=second, lfos=lfo.LFOs(seed=1))
     meta = MetaController(one, two, mix=r.mix)
