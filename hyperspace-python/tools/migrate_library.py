@@ -594,7 +594,7 @@ def install_plan(library: Path) -> tuple[list[InstallMove], list[str]]:
                 new["startup"] = lift(new["startup"], "startup", said)
             new["bank"] = [lift(n, f"slot {k + 1}", said) if n else n
                            for k, n in enumerate(new.get("bank") or [])]
-            # a name that would land on another patch: the show waits for the next run
+            # a name that would land on another patch: the show is left for a run after the clash is resolved
             clash = sorted({why for n in [new.get("startup"), *new["bank"]] if n
                             for why in [blocked(n)] if why})
             if clash:

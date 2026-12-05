@@ -469,7 +469,7 @@ def test_a_show_whose_patch_cannot_move_waits_for_the_next_run(tmp_path, monkeyp
     """Two different patches at one relative file name, `presets/party/intro.json`
     and `loadable/party/intro.json`: the old one cannot move, so the show naming it
     is not converted (its name would open the other patch) and the run says so. Once
-    the other is moved aside, the next run converts the show onto the right patch."""
+    the other is moved aside, running again converts the show onto the right patch."""
     tool = _tool()
     lib = tmp_path / "lib"
     for folder, name in (("presets", "Intro"), ("loadable", "Other Look")):
@@ -488,7 +488,7 @@ def test_a_show_whose_patch_cannot_move_waits_for_the_next_run(tmp_path, monkeyp
                      running=_closed) == 1
     assert show.is_file() and not (lib / "installs" / "room.json").exists()
     assert (lib / "presets" / "party" / "intro.json").is_file()
-    # the other patch moved aside: the next run converts the show
+    # the other patch moved aside: running again converts the show
     (lib / "loadable" / "party" / "intro.json").rename(lib / "loadable" / "party" / "other.json")
     assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
                      running=_closed) == 0
