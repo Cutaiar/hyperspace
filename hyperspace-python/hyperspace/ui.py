@@ -94,6 +94,7 @@ from .library import NO_LIBRARY
 from .media import publish
 from .params import Kind, Param, Registry, build_registry, dial_id, part_of
 from .pointer import Through, deck_number
+from .ui_diagram import EDGE  # the desk and pad column's gutter (panel_w)
 from .view import RED as RED_RGB
 from .view import ViewState
 
@@ -117,7 +118,6 @@ PIN_HOLD = 0.5
 MESSAGE_S = 4.0  # how long the footer's message slot shows a line after it changes
 CANCEL_TIP = "click to cancel"  # the footer's armed-learn line: on it where it fits, and on hover
 PANEL_W = 540   # beside the left column the panel is never narrower (panel_w)
-PANEL_EDGE = 12.0   # the panel's margin from the control window's edges (panel_rect)
 COLUMN_MAX = 0.5    # the desk and pad column never takes more of the window than this (panel_w)
 DESK_ASPECT = 4 / 3   # at launch the desk diagram left of the panel is this wide per unit of height
 LABEL_W = 104    # the label column in a _row
@@ -219,16 +219,16 @@ def panel_w(display: tuple[float, float], desk: bool = True, pad: bool = False) 
     two when both are up. Never more than `COLUMN_MAX` of the window, so
     the graph keeps room; the panel never under `PANEL_W` either, and a
     narrow window keeps the panel whole and the column takes what is left
-    (ui_desk.room). On the default window (app.CONTROL_SIZE) the desk and
-    the panel come out the same size."""
+    (ui_desk.room). The column keeps a gutter of `EDGE` at each side; the
+    panel has none."""
     from . import ui_pad  # (late: ui_pad imports this module)
     dw, dh = display
     want = 0.0
     if desk:
-        want = DESK_ASPECT * (dh - 2 * PANEL_EDGE)
+        want = DESK_ASPECT * (dh - 2 * EDGE)
     if pad:
         want = max(want, ui_pad.room(display, None)[2])
-    room = dw - 3 * PANEL_EDGE
+    room = dw - 2 * EDGE
     return float(int(max(PANEL_W, room - min(want, COLUMN_MAX * room))))
 
 
@@ -237,14 +237,13 @@ def panel_rect(display: tuple[float, float], desk: bool = False,
     """(x, y, w, h) of CONTROLS in a control window of `display`: pinned,
     never dragged. With the left column up (the `desk` or the `pad`
     diagram) it is `panel_w` wide at the right; without, it fills the
-    window. Both `PANEL_EDGE` from the window's edges, and never wider
-    than the window allows: in a window too narrow for `PANEL_W` beside
-    the column, the panel keeps the window and the column is under it
-    (the graph is primary; nothing can drag it back into view)."""
+    window. Flush with the window's edges both ways, and never wider than
+    the window: in a window too narrow for `PANEL_W` beside the column,
+    the panel keeps the window and the column is under it (the graph is
+    primary; nothing can drag it back into view)."""
     dw, dh = display
-    full = dw - 2 * PANEL_EDGE
-    w = min(panel_w(display, desk, pad), full) if desk or pad else full
-    return float(int(dw - w - PANEL_EDGE)), PANEL_EDGE, float(int(w)), dh - 2 * PANEL_EDGE
+    w = min(panel_w(display, desk, pad), dw) if desk or pad else dw
+    return float(int(dw - w)), 0.0, float(int(w)), dh
 
 
 def load_fonts() -> None:
@@ -2497,16 +2496,20 @@ class Panel:
             return
         # pinned, never dragged: the whole window, or right of the left column
         # while the desk or the pad diagram is up (`panel_left`). H, the
-        # desk's chip and `ui.panel` show and hide it; there is no title bar.
+        # desk's chip and `ui.panel` show and hide it; there is no title bar,
+        # and flush with the OS window it has no corners or border of its own.
         # It stays behind the windows over it (cheat sheet, poi, players)
         # when clicked. The name stays: `replay` and the tests find the page by it.
         x, y, w, h = self.panel_rect()
         imgui.set_next_window_pos(imgui.ImVec2(x, y), imgui.Cond_.always)
         imgui.set_next_window_size(imgui.ImVec2(w, h), imgui.Cond_.always)
+        imgui.push_style_var(imgui.StyleVar_.window_rounding, 0.0)
+        imgui.push_style_var(imgui.StyleVar_.window_border_size, 0.0)
         imgui.begin("CONTROLS", None,
                     imgui.WindowFlags_.no_decoration | imgui.WindowFlags_.no_move
                     | imgui.WindowFlags_.no_saved_settings
                     | imgui.WindowFlags_.no_bring_to_front_on_focus)
+        imgui.pop_style_var(2)
         self._panel_x = x
         self.ghosts = 0
         self.page = max(0, min(self.page, len(PAGE_KEYS) - 1))

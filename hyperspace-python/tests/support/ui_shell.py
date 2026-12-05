@@ -269,8 +269,8 @@ def page_frame(panel, page=None):
     imgui.new_frame()
     panel._fine_frame()
     panel.ghosts = 0
-    imgui.set_next_window_pos(imgui.ImVec2(12, 12))
-    imgui.set_next_window_size(imgui.ImVec2(panel_w(size), size[1] - 24))
+    imgui.set_next_window_pos(imgui.ImVec2(0, 0))
+    imgui.set_next_window_size(imgui.ImVec2(panel_w(size), size[1]))
     imgui.begin("CONTROLS")
     if imgui.begin_child("##page", imgui.ImVec2(0, -imgui.get_frame_height_with_spacing())):
         body(1 / 60)

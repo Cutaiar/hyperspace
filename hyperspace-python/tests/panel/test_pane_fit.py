@@ -543,7 +543,7 @@ def _ghost_rects(rig, monkeypatch, display, panel_w):
             m.setattr(ui.imgui, fn, item(fn, getattr(imgui, fn)))
         m.setattr(hp, "_ghost", ghost)
         if panel_w is not None:
-            display = (panel_w + 2 * ui.PANEL_EDGE, display[1])
+            display = (panel_w, display[1])
             rig.panel.desk = False
         imgui.get_io().display_size = imgui.ImVec2(*display)
         for _ in range(3):

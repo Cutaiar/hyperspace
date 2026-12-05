@@ -17,7 +17,7 @@ from ._5 import pad_frames
 WINDOWS = [
     (placement.MIN_SIZE[0], 900),
     (400, 900),
-    (ui.PANEL_W + 2 * ui.PANEL_EDGE + 1, 900),
+    (ui.PANEL_W + 1, 900),
     NARROW_CONTROL,
     (1100, 900),
     CONTROL_SIZE,
@@ -37,23 +37,22 @@ def test_controls_fills_the_window_or_sits_right_of_the_column(tmp_path):
         fresh.draw(1 / 60, 60.0)
         imgui.end_frame()
         win = imgui.internal.find_window_by_name("CONTROLS")
-        e = ui.PANEL_EDGE
-        assert (win.pos.x, win.pos.y, win.size.x, win.size.y) == (e, e, 820 - 2 * e, 820 - 2 * e)
+        assert (win.pos.x, win.pos.y, win.size.x, win.size.y) == (0, 0, 820, 820)
+        assert win.window_rounding == 0 and win.window_border_size == 0
         fresh.close()
 
     for dw, dh in WINDOWS:
         display = (dw, dh)
-        e = ui.PANEL_EDGE
-        # nothing in the column: the panel is the whole window
-        x, y, w, h = ui.panel_rect(display)
-        assert (x, y, w) == (e, e, dw - 2 * e), display
+        e = ui.EDGE
+        # nothing in the column: the panel is the whole window, edge to edge
+        assert ui.panel_rect(display) == (0, 0, dw, dh), display
         for desk, pad in COLUMNS:
             x, y, w, h = ui.panel_rect(display, desk, pad)
-            assert x >= e and x + w <= dw - e + 1e-6, (display, desk, pad, x, w)
-            assert y >= 0 and y + h <= dh, (display, desk, pad)
-            assert w >= min(ui.PANEL_W, dw - 2 * e), (display, desk, pad, w)
+            assert x >= 0 and x + w == dw, (display, desk, pad, x, w)
+            assert (y, h) == (0, dh), (display, desk, pad)
+            assert w >= min(ui.PANEL_W, dw), (display, desk, pad, w)
             column = x - 2 * e
-            assert column <= ui.COLUMN_MAX * (dw - 3 * e) + 1e-6, (display, desk, pad, column)
+            assert column <= ui.COLUMN_MAX * (dw - 2 * e) + 1e-6, (display, desk, pad, column)
             if desk:
                 assert ui_desk.room(display, x, None)[2] >= ui_desk.MIN_W
                 assert ui_desk.room(display, None, None)[2] >= ui_desk.MIN_W
@@ -68,7 +67,7 @@ def test_controls_fills_the_window_or_sits_right_of_the_column(tmp_path):
     # layout unit never taller than it is wide
     room, E = ui_desk.room, ui_desk.EDGE
     display = tuple(float(v) for v in NARROW_CONTROL)
-    panel_x = display[0] - ui.PANEL_W - 12
+    panel_x = display[0] - ui.PANEL_W
 
     def unit(w, h):
         return ((w - 2 * ui_desk.PAD) / apc40.LAYOUT_W,
@@ -83,8 +82,8 @@ def test_controls_fills_the_window_or_sits_right_of_the_column(tmp_path):
     ux, uy = unit(w, h)
     assert uy <= ux + 1e-6 and ux >= ui_desk.LABEL_UNIT
     wide = (1512.0, 900.0)
-    x, y, w, h = room(wide, wide[0] - ui.PANEL_W - 12, None)
-    assert unit(w, h)[0] >= ui_desk.LABEL_UNIT and x + w == wide[0] - ui.PANEL_W - 12 - E
+    x, y, w, h = room(wide, wide[0] - ui.PANEL_W, None)
+    assert unit(w, h)[0] >= ui_desk.LABEL_UNIT and x + w == wide[0] - ui.PANEL_W - E
     sheet = (372.0, 620.0)
     x, y, w, h = room(display, panel_x, sheet)
     assert x == E and y + h == display[1] - E - sheet[1] - ui_desk.GAP
@@ -100,7 +99,7 @@ def test_controls_fills_the_window_or_sits_right_of_the_column(tmp_path):
 
     # the pad's room: top-left, left of the panel, never over MAX_H of the display; the desk,
     # which grows up from the foot of the same column, starts under it
-    panel_x = display[0] - 540 - 12
+    panel_x = display[0] - ui.PANEL_W
     P = ui_pad.EDGE
     x, y, w, h = ui_pad.room(display, panel_x)
     assert (x, y) == (P, P) and x + w <= panel_x - P
