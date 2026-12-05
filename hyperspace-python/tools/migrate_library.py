@@ -803,7 +803,11 @@ def group_plan(library: Path) -> tuple[list[tuple[Path, Path, bytes]], list[str]
                 _companion(library, path, folder.name, other, todo, said)
             # (under its group as named today: `cameraids.GROUPS`)
             group = _renamed_group(folder.name, new.get(patches.GROUP_KEY))
-            dest = _group_folder(library, group) / path.name
+            try:
+                dest = _group_folder(library, group) / path.name
+            except ValueError as e:
+                said.append(f"{folder.name}/{path.name}: {e} — left as it is")
+                continue
             data = _json_text(new).encode()
             if not _takes(dest, data, todo):
                 said.append(f"{folder.name}/{path.name}: patches/{group}/{path.name} "
@@ -841,7 +845,11 @@ def group_plan(library: Path) -> tuple[list[tuple[Path, Path, bytes]], list[str]
             group = _renamed_group(folder.name, new.get(patches.GROUP_KEY))
             if folder != folders[0] and group != folder.name:
                 # a group renamed (`cameraids.GROUPS`): into today's group's folder
-                dest = _group_folder(library, group) / path.name
+                try:
+                    dest = _group_folder(library, group) / path.name
+                except ValueError as e:
+                    said.append(f"{where}: {e} — left as it is")
+                    continue
                 if not _takes(dest, data, todo):
                     said.append(f"{where}: patches/{group}/{path.name} holds another file — "
                                 "left as it is")
@@ -856,7 +864,8 @@ def _renamed_group(folder: str, group) -> str:
     else the folder it is in. Only a rename the tool knows moves a file; a
     group a document names is never a path."""
     from tools.migration.cameraids import GROUPS
-    return group if GROUPS.get(folder) == group else folder
+    renamed = GROUPS.get(folder)
+    return renamed if renamed is not None and renamed == group else folder
 
 
 def _group_folder(library: Path, group: str) -> Path:

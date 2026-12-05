@@ -173,6 +173,33 @@ def test_two_placement_presets_of_one_name_never_write_over_each_other(tmp_path)
         del sys.modules["migrate_library_cameras"]
 
 
+def test_an_older_graph_patch_with_no_group_is_rewritten_where_it_is(tmp_path):
+    """A patch of no group in a folder the rename table does not name (a graph
+    patch filed under `patches/band/`) is lifted in place, and the run goes on
+    to the next file."""
+    where = tmp_path / "patches" / "band" / "graph.json"
+    where.parent.mkdir(parents=True)
+    where.write_text(json.dumps({"schema": "hyperspace.patch/10", "name": "graph",
+                                 "nodes": [{"kind": "scene", "instance": 2}], "wires": []}))
+    other = tmp_path / "patches" / "eye" / "tele.json"
+    other.parent.mkdir(parents=True)
+    other.write_text(json.dumps({"schema": "hyperspace.patch/10", "name": "tele",
+                                 "group": "eye", "values": {"eye.fov": 20.0}}))
+    tool = _tool()
+    try:
+        assert tool._renamed_group("band", None) == "band"
+        todo, said = tool.group_plan(tmp_path)
+        assert said == []
+        assert [(src, dest) for src, dest, _ in todo] == [
+            (where, where), (other, tmp_path / "patches" / "camera" / "tele.json")]
+        assert tool.group_write(todo) == []
+    finally:
+        del sys.modules["migrate_library_cameras"]
+    doc = json.loads(where.read_text())
+    assert doc["schema"] == patches.SCHEMA and "group" not in doc
+    assert doc["wires"] == [{"from": "camera.2", "to": "scene.2.camera"}]
+
+
 def test_a_patchs_group_is_never_a_path(tmp_path):
     """Only a rename the tool knows moves a group patch (`cameraids.GROUPS`):
     a group a document names stays a word, and a folder name that is no
