@@ -2884,7 +2884,7 @@ class Panel:
             self._check(f"{pre}.hands", "hands")
             beside(check_w(THROUGH_WORDS))
             self._through_check(frame, sl.n, slots, bus_cuts)
-            if sl.n == 1 and f"{pre}.cut_through" in self.reg:
+            if sl.n == 1:
                 # overlay mode's: the window it floats is output 1's
                 beside(check_w("cut-through"))
                 self._check(f"{pre}.cut_through", "cut-through")

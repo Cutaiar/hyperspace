@@ -258,9 +258,9 @@ def test_cut_through_is_taken_only_on_a_see_through_window(ctx):
     over the ground and never drops below it."""
     rig = Rig(ctx, 256, 256, bg_alpha=Output(None, None).bg_alpha)   # window mode: 1
     rig.s.faces, rig.s.lines, rig.s.points = True, True, False
-    assert rig.s.cut_through
+    assert rig.r.cut_through
     for cut in (True, False):
-        rig.s.cut_through = cut
+        rig.r.cut_through = cut
         rig.frame()
         out = rig.read()
         assert (out[..., 3] == 255).all(), f"cut_through={cut} let the desktop through"
@@ -272,10 +272,10 @@ def test_cut_through_is_taken_only_on_a_see_through_window(ctx):
     rig = Rig(ctx, 256, 256, bg_alpha=out_.bg_alpha)
     ground = round(0.6 * 255)
     rig.s.faces, rig.s.lines, rig.s.points = True, False, False
-    rig.s.cut_through = True
+    rig.r.cut_through = True
     rig.frame()
     assert rig.read()[..., 3].min() < ground - 2, "in overlay the fills must cut the alpha"
-    rig.s.cut_through = False
+    rig.r.cut_through = False
     rig.frame()
     out = rig.read()
     assert out[..., 3].min() >= ground - 1

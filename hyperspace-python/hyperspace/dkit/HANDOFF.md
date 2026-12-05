@@ -509,7 +509,7 @@ Checkbox is 47 toggle params and the cheapest of them.
 `claude/dkit-port-ui-pane`, cut from `claude/magical-ritchie-fkh5e0` so it
 can be kept or dropped whole.
 
-What was ported: the seven continuous params (`camera.zoom/yaw/pitch/pan.x/
+What was ported: the seven continuous params (`shape.1.scale/yaw/pitch/position.x/
 pan.y`, `eye.fov/distance`), Reset view, and its key hint. Each field is a
 header (label left, readout right) over the kit's `interact.slider`, laid out
 by `box.flex` on `tokens.SPACE`; Reset view is `comp_button.ui_button`

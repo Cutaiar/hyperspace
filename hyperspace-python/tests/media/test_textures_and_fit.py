@@ -481,7 +481,7 @@ def test_a_half_transparent_scene_over_white_is_premultiplied_over(ctx):
     """Alpha is honest: the scene's
     translucent faces laid into a composite's `over` (so the scene clears
     to a zero ground) over a white still, on an opaque window.
-    `view.cut_through` is the see-through window's blend, not a ground's:
+    Cut-through is the see-through window's blend, not a ground's:
     on and off draw the same picture, and that picture is the premultiplied
     over of the scene drawn alone — `face + white × (1 − face.a)` — never
     brighter (a squared alpha would let too much white through)."""
@@ -495,7 +495,8 @@ def test_a_half_transparent_scene_over_white_is_premultiplied_over(ctx):
             ("scene", "composite.1.over"), ("composite.1", "output.all.image"))]}).wiring())
     pics, faces = {}, {}
     for cut in (False, True):
-        (pic,) = _draw(ctx, r, _shape(lines=False, points=False, cut_through=cut))
+        r.cut_through = cut
+        (pic,) = _draw(ctx, r, _shape(lines=False, points=False))
         pics[cut] = pic
         w, h = r.scene.tex.size
         faces[cut] = np.frombuffer(r.scene.tex.read(), np.uint8).reshape(h, w, 4)[::-1] \

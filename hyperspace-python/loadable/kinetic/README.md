@@ -158,7 +158,7 @@ A 4D shape that is still until a back button is held.
 | Hold neither | The controller moves freely and nothing turns |
 
 The clutches are each route's `when` (`pad:RP`, `pad:LP`). The one-to-one
-depths assume `view.speed` at 1, which the preset sets. The tilt is measured
+depths assume `shape.1.speed` at 1, which the preset sets. The tilt is measured
 from level, so a controller held tipped back turns YW as soon as the left
 button is held.
 

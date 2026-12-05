@@ -870,7 +870,7 @@ def test_undoing_a_pan_takes_its_framing_back(tmp_path, monkeypatch, steady_rout
     framed = pytest.approx(0.1, abs=1e-6) if steady_route else pytest.approx(0.1)
     assert r.view.dive.frame[0] == framed
     if not steady_route:
-        assert r.undo.stack[-1].label.startswith("Pan X")
+        assert r.undo.stack[-1].label.startswith("Position X")
     r.undo.undo()
     _run(r, 60)
     if steady_route:

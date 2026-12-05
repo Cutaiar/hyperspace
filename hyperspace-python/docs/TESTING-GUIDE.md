@@ -1539,9 +1539,9 @@ floating with a gap.
 tracking on), one **Unbind** with a submenu "desk — K2", "route — R
 height", "both", then (hand tracking on) "Gate: none", and "Route a lane
 here…". After "both" the two lines and Unbind are gone, the preset's
-unsaved dot is lit, and the footer said "unbound view.speed from K2
+unsaved dot is lit, and the footer said "unbound shape.1.speed from K2
 (track knob 2) and R height …"; ⌘Z brings both back ("undid unbind
-view.speed"). (2) lines "K1 (track knob 1)", "B16 (▲) · step +3", "B17 (▼)
+shape.1.speed"). (2) lines "K1 (track knob 1)", "B16 (▲) · step +3", "B17 (▼)
 · step -3", and Unbind is a single item. (3) the same with MIDI off. (4)
 "S8 (track fader 8) · global layer", dim, and no Unbind.
 
@@ -2005,7 +2005,7 @@ bus); the copy.
 ch7`. Make brightness move by itself: ROUTING → `+ route`, LFO 1 →
 Brightness. Watch channel 7 in FL. Load another preset.
 
-**Right if:** the footer says "sent view.bright → bridge:6 (into
+**Right if:** the footer says "sent shape.1.bright → bridge:6 (into
 bindings.json)"; channel 7's pitch bend follows the brightness as it
 moves with the LFO — not just the slider — and nothing is sent while it
 holds still; the other preset leaves the sending in place.
@@ -2022,14 +2022,14 @@ holds still; the other preset leaves the sending in place.
 
 **Do:**
 1. In the config set the bridge on with `send = ["lane:*",
-   "param:view.bright"]` (on `[bridge]`, or on the bridge entry); launch.
+   "param:shape.1.bright"]` (on `[bridge]`, or on the bridge entry); launch.
 2. Quit and launch again.
 3. ROUTING → **sinks**: × every row. Change anything in the config file,
    save; quit and launch again.
 
 **Right if:** (1) one note "bindings: [bridge] send is now sink rows in
-bindings.json (lane:* → bridge:0, param:view.bright → bridge:6) …"; the
-sinks section lists "every lane → bridge:0" and "param view.bright →
+bindings.json (lane:* → bridge:0, param:shape.1.bright → bridge:6) …"; the
+sinks section lists "every lane → bridge:0" and "param shape.1.bright →
 bridge:6"; SYSTEM: `bridge · bridge · connected · 16 sources · 2 sinks
 …`; FL gets the lanes as before and brightness on channel 7; the source
 list on ROUTING has `ext ext 0` … `ext ext 15`. (2) no note. (3) no row
@@ -2052,7 +2052,7 @@ Brightness → **Learn sink** → any port. Then right-click Speed →
 **Learn sink** → the same port. Right-click Speed → **Unbind**.
 
 **Right if:** no Replace / Keep question either time; the LFO still
-moves brightness; the second time the footer adds "…; param:view.bright
+moves brightness; the second time the footer adds "…; param:shape.1.bright
 let go"; Speed's menu lists the sending dimmed, and Unbind leaves it;
 the preset's unsaved dot stays off.
 
@@ -3194,16 +3194,16 @@ cleanly.
 **Needs:** laptop alone, the control window at its normal size.
 
 **Do:** load TRIP; GRAPH; open (**+**) the analyzer and `shape` and unfold
-`shape`'s **view** section. 1. Drag from band 2's pin to `view.bright`'s round pin. 2. Drag
-that cable's end, from the round pin, onto `view.speed`'s round pin. 3.
+`shape`'s **view** section. 1. Drag from band 2's pin to `shape.1.bright`'s round pin. 2. Drag
+that cable's end, from the round pin, onto `shape.1.speed`'s round pin. 3.
 Drag a band onto a setting a route already drives: answer **Keep**, then
 again and **Replace**. 4. Right-click the empty canvas → **modifier ▸
 smooth**; drag the new box over the band 2 cable and let go. 5. ⌘Z four
 times.
 
 **Right if:** the cable appears when you let go and clicking it shows the
-route's row; it then ends on `view.speed`; Replace / Keep comes up; the smooth
-sits between band 2 and `view.speed`; each ⌘Z takes one step back; a
+route's row; it then ends on `shape.1.speed`; Replace / Keep comes up; the smooth
+sits between band 2 and `shape.1.speed`; each ⌘Z takes one step back; a
 drop on a wrong pin turns red with words and makes nothing.
 
 **Wrong if:** a drag that never makes a cable; pins too small to hit;
@@ -3324,12 +3324,12 @@ preset just loaded.
 into `<home>/desk/` and `tests/fixtures/desk-templates/presets/templated.json`
 into `<home>/presets/`; load TEMPLATED; GRAPH. Find the box *template
 fixture shape* and click its **+**. Delete D1's cable. Drag D3's pin on
-the template box onto `view.speed`'s square pin. Save as a new preset
+the template box onto `shape.1.speed`'s square pin. Save as a new preset
 and open its file.
 
 **Right if:** closed, the box lists 7 controls and no cables; opened, 5
 cables; the saved file says `"desk_template": "fixture shape"` and its
-`"desk"` has D1 dark and D3 on `view.speed`; the template file is
+`"desk"` has D1 dark and D3 on `shape.1.speed`; the template file is
 unchanged.
 
 **Wrong if:** no template box; the template file changed.
@@ -4620,7 +4620,7 @@ or the echo cut at the load.
 
 **Needs:** the show Mac; music; a Syphon or NDI source if you have one.
 
-**Do:** route a band to the brightness (`view.bright`). Press **hold**,
+**Do:** route a band to the brightness (`shape.1.bright`). Press **hold**,
 move the brightness on the panel, and turn the speed. Read the frame rate
 on the SYSTEM page with GRAPH open and with it closed. Wire a Syphon or
 NDI input into the preview.
@@ -5516,10 +5516,10 @@ Brightness → **Learn desk**, turn D3. ⌘Z. Right-click a setting a desk
 knob drives → **Unbind** (choose **both** if it has a route too); ⌘Z.
 Delete a route with its ×; ⌘Z. `ls -l` again.
 
-**Right if:** after the Learn the DESK section shows "D3 view.bright",
+**Right if:** after the Learn the DESK section shows "D3 shape.1.bright",
 D3's old job is gone, and the footer line ends "; K1 let go"; ⌘Z gives
 D3 its old job, K1 its row and the footer says "undid learn
-view.bright", the unsaved dot as it was; after Unbind the ring goes dark
+shape.1.bright", the unsaved dot as it was; after Unbind the ring goes dark
 and ⌘Z brings row and ring back ("both" is one ⌘Z); the route returns
 with its depth and gate; no preset file's time moved.
 
@@ -5662,7 +5662,7 @@ scrolls to D6's line, framed red; ROUTING not dimmed; the footer counts
 down "D6 picked (20 s): click a param on any other page". (2) VIEW is
 dimmed and takes no input except the click — page list and footer still
 work; Speed is framed red with "click: put D6 on Speed"; the click says
-"learned view.speed ← D6 (device knob 6) (into the preset); K2 let go",
+"learned shape.1.speed ← D6 (device knob 6) (into the preset); K2 let go",
 Speed does not move, the page brightens; D6's ring lights and moves
 Speed; K2 goes dark; ⌘Z undoes it. (3) the page comes back by itself:
 "D6 let go — no click for 20 s"; any click restarts the count. (4) each
@@ -5671,7 +5671,7 @@ click without moving maps nothing; after moving, the click maps. (6) S2:
 "… is invariant (the session's): Audio drive", VIEW
 not dimmed, ROUTING scrolls to it; K1 under SHIFT: "… on the global
 layer … latch SHIFT off to map into the preset: Steadiness". (7)
-"learned view.bright ← D7 (device knob 7) (into the preset); K1 let go",
+"learned shape.1.bright ← D7 (device knob 7) (into the preset); K1 let go",
 K1 dark (▲ ▼ keep Brightness). (8) the same lines, the dot lit.
 
 **Judge:** whether the dimming reads as "waiting for a click", whether
@@ -5905,7 +5905,7 @@ line.
 opacity, pattern mix, bitmap alpha, brightness, speed, field amp, dream
 mix. (2) each fader does nothing until it reaches its setting's value,
 then moves it. (3) the same eight. (4) on TRIP they are dark and do
-nothing. (5) the footer says "learned view.lines_alpha ← S1 … (into the
+nothing. (5) the footer says "learned shape.1.lines_alpha ← S1 … (into the
 preset)", TRIP's unsaved dot lights, and S1 then fades the lines once it
 catches them.
 
@@ -5979,7 +5979,7 @@ marked ✕.
 3. In the template file add a row for D5 (copy D4's line, change `19` to
    `20` and the target); load TEMPLATED 2 again.
 4. Load TEMPLATED. In the template file change D3's target to
-   `camera.zoom`; without reloading, save as TEMPLATED 3, open its file,
+   `shape.1.scale`; without reloading, save as TEMPLATED 3, open its file,
    then load it.
 5. Move the template file out of `desk/` and load TEMPLATED.
 
@@ -6050,10 +6050,10 @@ crossfader, the knobs and the pads work at once, with no restart.
 
 **Needs:** the APC40.
 
-**Do:** GRAPH; right-click `view.bright`'s round pin → **Learn desk**;
+**Do:** GRAPH; right-click `shape.1.bright`'s round pin → **Learn desk**;
 turn a track knob. Then drag a macro's box output onto a round pin.
 
-**Right if:** a faint cable from the knob lands on `view.bright`'s
+**Right if:** a faint cable from the knob lands on `shape.1.bright`'s
 square pin (a desk learn always sets the setting itself); the macro drag
 is refused: "a macro sets a base or scales a depth; aim at base or a
 depth stub".
@@ -6319,7 +6319,7 @@ once more and press **Cancel**. Then load `party-noita` and spawn it
 there.
 
 **Right if:** the sheet says "K1: acid.2.speed (the patch) or
-view.bright (the preset)" with the patch chosen; after Spawn K1 turns the
+shape.1.bright (the preset)" with the patch chosen; after Spawn K1 turns the
 new acid's speed and its ring agrees; one ⌘Z takes the whole spawn back
 and K1 is the brightness again; nothing learns while the sheet is up;
 after **keep all existing** K1 stays the brightness and the box says "K1
@@ -6511,13 +6511,13 @@ hand ▸ left**; move the left hand up and down. Choose **Keep**. Repeat
 and choose **Replace**. Optionally set `[midi] enabled = false`, launch
 and repeat, then put it back.
 
-**Right if:** while armed, the footer reads "learning view.bright — move
+**Right if:** while armed, the footer reads "learning shape.1.bright — move
 the left hand…" on every page and only the left hand can complete it; a
 prompt appears whichever page you are on — "ONE PERFORMER PER
 PARAMETER", "Brightness is already performed by R height positions.",
 "L height positions asks for it.", **Replace** / **Keep**; moving hands while it is up
 learns nothing more; Keep changes nothing (the route's row, on GRAPH);
-Replace makes the row read "L height positions", the line ends "moved from view.speed"
+Replace makes the row read "L height positions", the line ends "moved from shape.1.speed"
 (the preset's own left-height row on Speed is gone), the unsaved dot
 lights, and `<home>/bindings.json` is not written. (Had a tilt moved
 most, the row would read "pushes +0.25" — also fine.) With MIDI off it
@@ -6615,8 +6615,8 @@ click the footer's line to cancel, arm again at once and keep both hands
 still.
 
 **Right if:** nothing is learned from the right hand; the footer reads
-"learning camera.zoom — move the left hand… (click to cancel)"; raising
-the left hand gives "learned camera.zoom ← hand left.y positions (into
+"learning shape.1.scale — move the left hand… (click to cancel)"; raising
+the left hand gives "learned shape.1.scale ← hand left.y positions (into
 the preset)" — any left-hand axis is a pass —
 ROUTING lists "L height" and Zoom follows the left hand only.
 After re-arming, nothing is learned until the left hand moves.
@@ -6639,7 +6639,7 @@ rate.
 the speed is the preset's; a full roll takes it to about half or double,
 not to stop or flat out; the XY rate turns as set with the hand level,
 and a small turn nudges it; the XZ row carries the new depth, the others
-keep 0.25, and the line ends "moved from view.depth4". Learning the same
+keep 0.25, and the line ends "moved from shape.1.depth4". Learning the same
 axis onto the same setting again changes only its gate.
 
 **Wrong if:** "positions" on a tilt; the setting jumping when the hand
@@ -6672,8 +6672,8 @@ Instances: "positions". Every factory preset's rows read as before.
 **Do:** F1 (TUMBLE): right roll turns the XW plane. Learn right roll
 onto Brightness (**Learn hand ▸ right**, roll). ⌘Z.
 
-**Right if:** the line says "learned view.bright ← … pushes +0.25 (into
-the preset; moved from rot.phase.XW)", ROUTING no longer has the XW row,
+**Right if:** the line says "learned shape.1.bright ← … pushes +0.25 (into
+the preset; moved from shape.1.phase.XW)", ROUTING no longer has the XW row,
 roll moves brightness only; ⌘Z brings the XW row back and removes the
 new one.
 
@@ -6826,14 +6826,14 @@ ghost drawn outside.
    the footer's line.
 
 **Right if:** (1) its control framed red, the footer in red "learning
-view.depth4 — turn a knob or press a button on th…" on every page (the
+shape.1.depth4 — turn a knob or press a button on th…" on every page (the
 full line in its hover). (2) still armed; no new route (TUMBLE's own
 hand route still moves depth). (3) S3 moves the third band's drive and
 TAP taps, nothing said, still armed; SHIFT lights and the desk header
 says GLOBAL LAYER; K2 shows for four seconds in the warning colour "K2
 (track knob 2) is on the global layer (the session's) — latch SHIFT off
 to learn into the preset", then the red line returns — still armed —
-and K2 did not move Response. (4) "learned view.depth4 ← D5 (device
+and K2 did not move Response. (4) "learned shape.1.depth4 ← D5 (device
 knob 5) (into the preset); D1 let go" (D1 had 4D depth), D5's ring
 lights, the frame and red line go.
 (5) the preset loads and the Learn stays armed.
@@ -6857,7 +6857,7 @@ line.
 
 **Right if:** FX mix moves with D1, the cue knob changes the shape; a
 filled row-4 pad loads its preset (Learn still armed), an empty one says
-"slot N: an empty slot"; the footer still reads "learning view.speed —
+"slot N: an empty slot"; the footer still reads "learning shape.1.speed —
 move the right hand…"; no new desk line, K2 still has Speed; the click
 on the drawing does nothing; the footer click cancels.
 
@@ -7219,11 +7219,11 @@ preset; load this one again.
 
 **Needs:** the hand camera.
 
-**Do:** GRAPH; right-click `camera.zoom`'s round pin → **Learn hand ▸
+**Do:** GRAPH; right-click `shape.1.scale`'s round pin → **Learn hand ▸
 right**; lift the right hand. Then drag a hand's pin onto a square pin.
 
 **Right if:** the menu is the same as a slider's right-click menu; a
-cable from the right hand lands on `camera.zoom` at once; the drag onto
+cable from the right hand lands on `shape.1.scale` at once; the drag onto
 the square pin is refused: "a hand sets no base; aim at mod".
 
 **Wrong if:** an empty menu; the cable only after reopening the page.
@@ -7375,7 +7375,7 @@ before this build with the shape off-centre.
 
 **Right if:** the mandala sits where it did on the projector, a little
 right of centre; CAMERA shows Pan X `+0.59`; the saved file has a line
-`"units": {"camera.pan": "world"}` and loads to the same place with no
+`"units": {"shape.1.position": "world"}` and loads to the same place with no
 red dot; your older preset sits where it did on the projector. (On the
 laptop's smaller window an off-centre shape sits nearer the centre than
 it used to: expected.)
@@ -8100,10 +8100,10 @@ backwards.
 pad. Then right-click Brightness → **Learn pad** and press the D-pad's
 down. Afterwards put Y back: right-click Lines → **Learn pad**, press Y.
 
-**Right if:** the footer says `learned view.points ← …(into
-bindings.json); view.lines let go`; Y now flips points; the D-pad's
+**Right if:** the footer says `learned shape.1.points ← …(into
+bindings.json); shape.1.lines let go`; Y now flips points; the D-pad's
 down still dims (one detent a press); `bindings.json` holds `pad:Y` →
-`view.points`. Pressing Y during the learn did not also flip the lines.
+`shape.1.points`. Pressing Y during the learn did not also flip the lines.
 
 **Wrong if:** the press does nothing; Y does two things; a desk knob
 turned during the learn completes it.

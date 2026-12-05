@@ -209,7 +209,7 @@ def _until_done(cache, names, loop=None, frames=400) -> int:
     raise AssertionError("never settled")
 
 
-EVERY = {"shape": "scene", "scene": "picture", "kaleido.1": "picture",
+EVERY = {"shape.1": "scene", "scene": "picture", "kaleido.1": "picture",
          "composite.1": "picture", "output.2": "window", "delay.1": "picture",
          "delay.2": "picture", "trail.1": "picture", "switch.1": "picture"}
 
@@ -682,7 +682,7 @@ def test_graph_picture_is_asked_only_for_the_wanted_nodes(ctx, monkeypatch):
     r.draw_outputs(S, *SIZE, 1.0, views, t_now=2.1)
     assert asked == ["kaleido.1"]
     asked.clear()
-    r.thumbs.want({"shape": "scene"})           # a geometry: its scene's picture
+    r.thumbs.want({"shape.1": "scene"})         # a geometry: its scene's picture
     r.draw_outputs(S, *SIZE, 1.0, views, t_now=2.2)
     assert asked == ["scene"]
     asked.clear()

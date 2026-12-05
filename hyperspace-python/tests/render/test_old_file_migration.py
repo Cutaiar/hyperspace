@@ -26,9 +26,8 @@ from hyperspace.fx import FxState
 from hyperspace.media.channels import MediaState
 from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
-from tools.migration import fragments
+from tools.migration import fragments, shapeids
 from tools.migration import graphmigrate as GM
-from tools.migration import shapeids
 
 # a fragment from before `/4`: the one the tool lifts, its retired words with it
 OLD_FRAGMENT = "hyperspace.patch/3"
@@ -730,7 +729,7 @@ def test_the_migrated_trail_is_the_old_pass(ctx, values):
     r = Renderer(ctx)
     r.ghost_of("hands.1").state.on = False
     r.media = media
-    spec = G.read_graph(doc["graph"], effects=set(r.fx.state.specs))
+    spec = G.read_graph(shapeids.section(doc["graph"]), effects=set(r.fx.state.specs))
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
     s = ViewState(lines=False, points=False, faces=False)
