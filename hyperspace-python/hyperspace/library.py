@@ -803,6 +803,30 @@ class Install:
         """`ident` as of a `mark`."""
         return (mark[0], mark[2], mark[3])
 
+    def _module_docs(self, modules: dict) -> list[tuple[str, str, dict | None, dict[str, Any]]]:
+        """Each shared meta group's module of `modules`: (group, name, its
+        document or None when the library no longer has it, the values its
+        layout sets). A layout that won't read is a LibraryError, raised
+        before anything lands."""
+        lib = self.lib
+        docs: list[tuple[str, str, dict | None, dict[str, Any]]] = []
+        for group, ref in modules.items():
+            if (group in lib._kinds or group not in SHARED_META_GROUPS
+                    or group in NO_PRESETS):
+                continue          # a loadable patch's, a document kind's, or no module's
+            doc: dict | None
+            if isinstance(ref, dict):                 # inline copy of a loadable patch
+                name, doc = str(ref.get("name") or ""), dict(ref)
+            else:                                     # by name in the library
+                name = str(ref)
+                try:
+                    doc = lib.read(group, name)
+                except LibraryError:                  # gone from the library: not dirty
+                    doc = None
+            laid = lib._laid(group, name, doc) if doc is not None else {}
+            docs.append((group, name, doc, laid))
+        return docs
+
     def _apply(self) -> list[str]:
         """Push the document's meta controller into the registry; returns unknown
         ids. A module's `layout` lands first (a project saved on eight
@@ -824,31 +848,12 @@ class Install:
         for group, mark in kept.items():
             if mark[0] is not None or mark[1] is not None:
                 lib.reland(group, mark)
-        docs: list[tuple[str, str, dict | None, dict[str, Any]]] = []
-        for group, ref in self.modules.items():
-            if (group in lib._kinds or group not in SHARED_META_GROUPS
-                    or group in NO_PRESETS):
-                continue          # a loadable patch's, a document kind's, or no module's
-            if isinstance(ref, dict):                 # inline copy of a loadable patch
-                name, doc = str(ref.get("name") or ""), dict(ref)
-            else:                                     # by name in the library
-                name = str(ref)
-                try:
-                    doc = lib.read(group, name)
-                except LibraryError:                  # gone from the library: not dirty
-                    doc = None
-            laid: dict[str, Any] = {}
-            if doc is not None:
-                try:
-                    laid = lib._laid(group, name, doc)
-                except LibraryError as e:             # a layout that won't read: as gone
-                    lib.error = f"library: {e}"
-                    doc = None
+        docs = self._module_docs(self.modules)
+        for group, _name, doc, _laid in docs:
             hook = lib._layout_hooks.get(group)
             if doc is not None and hook is not None and doc.get("layout") is not None:
                 hook(doc["layout"])                   # its params exist before the values land
                 lib._fresh_of(group)                  # …and their build values are "fresh"
-            docs.append((group, name, doc, laid))
         missing = lib.restore(self.session) if self.session else []
         # ids the file lacks (a param added since) take the state this load
         # left, so an untouched project is not dirty the moment it opens
@@ -1286,6 +1291,10 @@ class Install:
         else:
             path = self.path_for(name)
         doc = _read_json(path)
+        try:                                          # a module that won't land: refused whole
+            self._module_docs(dict(doc.get("modules") or {}))
+        except LibraryError as e:
+            raise LibraryError(f"{path.name}: {e}") from e
         # the file is read, nothing replaced yet: one step on the meta controller's
         # stack for the show; the startup loadable patch it brings up is a load, a step
         # on its deck's (undo.py)

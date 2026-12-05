@@ -2,8 +2,10 @@
 
 import json
 
+import pytest
+
 from hyperspace import library, playlist
-from hyperspace.library import INSTALL_SCHEMA, Library
+from hyperspace.library import INSTALL_SCHEMA, Library, LibraryError
 from tools.migration.shows import install_doc
 
 from ._3 import band, make
@@ -108,6 +110,36 @@ def test_an_install_saved_and_opened_again_restores_its_meta_tuning_modules_and_
     assert inline["name"] == "Gone" and "schema" not in inline and "group" not in inline
     assert [b.get("name") for b in inline["layout"]["bands"]][6] == "HIGH"
     assert len(inline["layout"]["bands"]) == 7 and "band.6.atk" in inline["values"]
+
+
+def test_an_install_whose_module_layout_wont_read_is_refused_whole(tmp_path):
+    """An eight-band inline band module with a row that won't read, opened on
+    six bands: refused in words naming the file and module, nothing lands,
+    and the file is left as it was."""
+    rig = make(tmp_path)
+    lib, control, chain = _eight_bands(rig)
+    band(tmp_path, "Balanced")
+    lib.load("band", "Balanced")
+    control.add_band()
+    control.add_band()
+    rig.reg["band.7.atk"].set_value(0.9)
+    lib.save_as("band", "Eight")
+    path = lib.install.save("Wide")
+    doc = json.loads(path.read_text())
+    inline = lib.read("band", "Eight")
+    del inline["layout"]["bands"][7]["q"]
+    doc["modules"]["band"] = inline
+    path.write_text(json.dumps(doc))
+    text = path.read_text()
+
+    lib.install.new()
+    assert chain.n == 6
+    before = (chain.layout(), rig.reg.snapshot(), lib.install.name, lib.current("band"))
+    with pytest.raises(LibraryError, match=r"wide\.json: analyzer/Eight: layout"):
+        lib.install.load(path)
+    assert (chain.layout(), rig.reg.snapshot(), lib.install.name,
+            lib.current("band")) == before
+    assert path.read_text() == text
 
 
 def test_the_bank_is_written_to_its_last_filled_slot_and_never_fewer_than_eight():
