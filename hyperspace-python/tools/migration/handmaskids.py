@@ -14,8 +14,8 @@ with none wired; it has no such param. So:
   that camera and that mask, else no wire, said;
 - anything else naming the param — a row's target or `param:<id>` source, a
   macro's or modifier's target, a wire into its knob port, a patch's inlet,
-  a group patch's value, a device's send — has nothing left to drive or
-  read, and is dropped, said.
+  a group patch's value, a device's send (`machine.sends_text`,
+  `devices_doc`) — has nothing left to drive or read, and is dropped, said.
 
 A document's words (`schema`, `name`, `note`) are left as they are. On a
 document in today's form it changes nothing. It runs last, after every

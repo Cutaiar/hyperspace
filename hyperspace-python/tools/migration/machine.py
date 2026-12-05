@@ -187,10 +187,27 @@ _SCAN = re.compile(r'#[^\n]*|^[ \t]*\[\[?[^\]\n]*\]\]?|^[ \t]*(?:send|"send"|\'s
 _SEND_TABLES = ("[[devices]]", "[bridge]")
 
 
-# a send naming a hand mask's old camera choice: no param today, edited by hand
-SEND_GONE = ("send {send} names a hand mask's old camera choice, a wire into its camera "
-             "today: no param to send; the app refuses it until it is taken out of "
-             "config.toml")
+# a send naming a hand mask's old camera choice: no param today, so dropped
+SEND_GONE = ("dropped send {send}: a hand mask's old camera choice, a wire into its "
+             "camera today, is no param to send")
+# such a send in config.toml's text: an element with the comma after it (and
+# the space to the next), else with the comma before it, else alone; or a
+# whole `send = "…"` line
+_GONE_ID = r"param:handmask\.[1-9][0-9]*\.eye"
+_GONE_SEND = (re.compile(rf"""(["']){_GONE_ID}\1[ \t]*,[ \t]*(?:\n[ \t]*)?"""),
+              re.compile(rf"""[ \t]*,[ \t]*(?:\n[ \t]*)?(["']){_GONE_ID}\1"""),
+              re.compile(rf"""(["']){_GONE_ID}\1"""))
+_GONE_LINE = re.compile(rf"""^[ \t]*["']?send["']?[ \t]*=[ \t]*(["']){_GONE_ID}\1[ \t]*\n?""",
+                        re.MULTILINE)
+
+
+def _drop_gone_sends(text: str) -> str:
+    """config.toml `text` less every send naming a hand mask's old camera
+    choice (`_GONE_SEND`, `_GONE_LINE`)."""
+    text = _GONE_LINE.sub("", text)
+    for rx in _GONE_SEND:
+        text = rx.sub("", text)
+    return text
 
 
 def _source(x: Any) -> Any:
@@ -199,8 +216,9 @@ def _source(x: Any) -> Any:
     the faces pattern's `pattern.1.<key>` (`patternids.rename`), a scene's
     eye's its camera's `camera.<n>.<key>` (`cameraids.rename`), the copies'
     their instancing node's `instances.<n>.<key>` (`instanceids.rename`). A
-    hand mask's old camera choice is no param today: it is left as it is,
-    said (`sends_text`) and dropped from a shared list (`devices_doc`)."""
+    hand mask's old camera choice is no param today: it is left as it is
+    here, and dropped, said, from config.toml's text (`sends_text`) and from
+    a shared list (`devices_doc`)."""
     return instanceids.rename(
         cameraids.rename(patternids.rename(shapeids.rename(idrule.source(x)))))
 
@@ -227,8 +245,11 @@ def _sends_lifted(data: dict) -> dict:
     for t in _device_tables(out):
         if isinstance(t, dict) and "send" in t:
             send = t["send"]
-            t["send"] = ([_source(x) for x in send] if isinstance(send, list)
-                         else _source(send))
+            if isinstance(send, str) and handmaskids.old(send):
+                del t["send"]
+                continue
+            t["send"] = ([_source(x) for x in send if not handmaskids.old(x)]
+                         if isinstance(send, list) else _source(send))
     return out
 
 
@@ -300,7 +321,7 @@ def sends_text(text: str) -> tuple[str, list[str]]:
             if not depth:
                 armed = False
     out.append(text[pos:])
-    new_text = "".join(out)
+    new_text = _drop_gone_sends("".join(out))
     got = tomllib.loads(new_text)
     if not _same(got, _sends_lifted(old)):
         stale = [f"{x} as {_source(x)}" for x in _sends(got) if _source(x) != x]

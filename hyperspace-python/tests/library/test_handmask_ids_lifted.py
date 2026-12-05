@@ -118,11 +118,33 @@ def test_a_bindings_eleven_drops_a_row_on_the_choice_and_keeps_the_rest_as_it_wa
     assert bindings.migrate(out)[0] == out
 
 
-def test_a_devices_send_on_the_choice_is_said_and_dropped_from_the_shared_list():
-    new, notes = machine.config_text('[[devices]]\nkind = "bridge"\nrole = "b"\n'
-                                     'send = ["param:handmask.3.eye", "param:delay.1.hz"]\n')
-    assert '"param:handmask.3.eye"' in new
-    assert len(notes) == 1 and "param:handmask.3.eye" in notes[0]
+HEAD = '# my rig\n[[devices]]\nkind = "bridge"\nrole = "b"\n'
+
+
+@pytest.mark.parametrize(("send", "want"), [
+    # an inline list: first, last, middle
+    ('send = ["param:handmask.3.eye", "param:delay.1.hz"]\n',
+     'send = ["param:delay.1.hz"]\n'),
+    ("send = ['param:delay.1.hz', 'param:handmask.3.eye']\n",
+     "send = ['param:delay.1.hz']\n"),
+    ('send = ["param:delay.1.hz", "param:handmask.3.eye", "param:shape.1.bright"]  # out\n',
+     'send = ["param:delay.1.hz", "param:shape.1.bright"]  # out\n'),
+    # a list over several lines
+    (('send = [\n    "param:delay.1.hz",\n    "param:handmask.3.eye",\n'
+      '    "param:shape.1.bright",\n]\n'),
+     'send = [\n    "param:delay.1.hz",\n    "param:shape.1.bright",\n]\n'),
+    # the list's only element, and a send that is the choice alone
+    ('send = ["param:handmask.3.eye"]\n', 'send = []\n'),
+    ('send = "param:handmask.3.eye"\nchannel = 2\n', 'channel = 2\n'),
+])
+def test_a_send_on_the_choice_is_dropped_from_config_and_said(send, want):
+    new, notes = machine.config_text(HEAD + send)
+    assert new == HEAD + want
+    assert len(notes) == 1 and "dropped send param:handmask.3.eye" in notes[0]
+    assert machine.config_text(new) == (new, [])
+
+
+def test_a_devices_send_on_the_choice_is_dropped_from_the_shared_list():
     doc = {"schema": "devices/1",
            "devices": [{"kind": "bridge", "role": "b",
                         "send": ["param:handmask.1.eye", "param:delay.1.hz"]},
