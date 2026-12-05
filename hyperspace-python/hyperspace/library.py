@@ -72,9 +72,7 @@ the app starts on a blank loadable patch in an unsaved show.
   $HYPERSPACE_HOME/installs/<slug>.json      install files
   $HYPERSPACE_HOME/config.toml, bindings.json
   <machine>/trash/<group>/[<folder>/]<slug>.<date>-<time>.json
-                                 (this Mac's home, never the shared library;
-                                 a ``<library>/trash`` from before
-                                 is listed, restorable, never emptied)
+                                 (this Mac's home, never the shared library)
                                  a loadable patch file as it was before a save
                                  overwrote it or a delete removed it
                                  (``to_trash``) or a rename replaced
@@ -583,8 +581,6 @@ class Trashed:
                         # for a loadable patch from a folder ("party/TRIP")
     when: str           # "Oct 4 01:12", from the stamp in the file name ("" if none)
     folder: str = ""    # the folder under the group it came from ("party")
-    old: bool = False   # in the library's own trash, not the machine's:
-                        # listed and restorable, never emptied by the app
 
 
 def _when(stamp: str) -> str:
@@ -3113,21 +3109,6 @@ class Library:
         a synced library, so one Mac's deletes do not fill the other's."""
         return self._machine() / TRASH
 
-    def _old_trash(self) -> Path | None:
-        """``<library>/trash`` when the library is a folder of its own: the
-        trash every Mac wrote into before the trash moved to ``<machine>`` —
-        listed and restorable, never written, never emptied. None when
-        the library is the machine home (the same folder) or missing."""
-        if self.__dict__.get("missing") is not None:
-            return None
-        try:                                           # a symlinked home is the same folder
-            if self.home.resolve() == self._machine().resolve():
-                return None
-        except OSError:
-            return None
-        old = self.home / TRASH
-        return old if old.is_dir() else None
-
     def _to_trash(self, path: Path) -> Path | None:
         """`to_trash` into this Mac's trash, under the folder `path` came
         from relative to the library (``loadable/party``), so a restore puts
@@ -3138,42 +3119,36 @@ class Library:
             origin = path.parent.name
         return to_trash(path, self._machine(), origin)
 
-    def _trash_roots(self) -> list[tuple[Path, Path, bool]]:
-        """(root, root resolved, whether it is the old library trash) for
-        this Mac's trash and the library's old one, each resolved once."""
-        out: list[tuple[Path, Path, bool]] = []
-        for root, old in ((self._trash_dir(), False), (self._old_trash(), True)):
-            if root is None:
-                continue
-            try:
-                resolved = root.resolve()
-            except OSError:
-                continue
-            if all(resolved != r for _root, r, _old in out):   # one folder, listed once
-                out.append((root, resolved, old))
-        return out
+    def _trash_roots(self) -> list[tuple[Path, Path]]:
+        """(root, root resolved) for this Mac's trash, resolved once; none when
+        it does not resolve."""
+        root = self._trash_dir()
+        try:
+            return [(root, root.resolve())]
+        except OSError:
+            return []
 
     @staticmethod
-    def _under(path: Path, roots) -> tuple[Path, str, str, bool] | None:
+    def _under(path: Path, roots) -> tuple[Path, str, str] | None:
         """Where a trashed file lies among `roots` (`_trash_roots`) — its
         symlinks and any ``..`` resolved: (the trash root, its group, the
-        folder under the group, whether it is the old library trash), or
-        None when it lies in none at least one folder down."""
+        folder under the group), or None when it lies in none at least one
+        folder down."""
         try:
             real = path.resolve()
         except OSError:
             return None
-        for root, resolved, old in roots:
+        for root, resolved in roots:
             try:
                 parts = real.parent.relative_to(resolved).parts
             except ValueError:
                 continue
             if parts and not any(p.startswith(".") for p in parts):
-                return root, parts[0], "/".join(parts[1:]), old
+                return root, parts[0], "/".join(parts[1:])
         return None
 
-    def _trash_of(self, path: Path) -> tuple[Path, str, str, bool] | None:
-        """`_under` both trashes: the guard on every file the trash's view
+    def _trash_of(self, path: Path) -> tuple[Path, str, str] | None:
+        """`_under` the trash: the guard on every file the trash's view
         restores or deletes."""
         return self._under(path, self._trash_roots())
 
@@ -3181,11 +3156,10 @@ class Library:
         """Every file under this Mac's ``<machine>/trash/<group>/…`` (a
         loadable patch from a folder one folder down per folder), newest
         first — what "empty" removes, and nothing else: what you see is
-        what goes; then the library's old trash (`_old_trash`), each marked
-        ``old``: restorable (a copy: the file stays), never emptied."""
+        what goes."""
         out = []
         roots = self._trash_roots()
-        for root, _resolved, old in roots:
+        for root, _resolved in roots:
             if not root.is_dir():
                 continue
             for group in sorted(root.iterdir()):
@@ -3213,9 +3187,8 @@ class Library:
                     if folder and shown_group == LOADABLE:
                         name = f"{folder}/{name}"
                     out.append(Trashed(path, shown_group, name,
-                                       _when(m["stamp"]) if m else "", folder, old))
-        return sorted(out, key=lambda t: (not t.old, _order(t.path), t.path.name),
-                      reverse=True)
+                                       _when(m["stamp"]) if m else "", folder))
+        return sorted(out, key=lambda t: (_order(t.path), t.path.name), reverse=True)
 
     def restore_trash(self, item: Trashed) -> str:
         """Put a trashed file back as ``<home>/<group>/<stem><suffix>`` —
@@ -3236,7 +3209,7 @@ class Library:
             raise LibraryError(f"{path.name}: not restored — not a file the trash kept")
         # the group and the folder it came from are where it lies in the
         # trash (``trash/loadable/party/`` → ``loadable/party/``)
-        _root, group, sub, _old = where
+        _root, group, sub = where
         if sub and group == LOADABLE:
             # the folder as it is on disk now (APFS folds
             # case), so what is taken there is read from the right place
@@ -3305,11 +3278,6 @@ class Library:
             self.say(f"restored as {what} — {pre}{name} is taken")
         else:
             self.say(f"restored {what}" + (" — it is in the install list" if show else ""))
-        if where[3]:
-            # the library's old trash is never written: a
-            # restore from it is a copy, and the file stays where it is —
-            # the other Mac may be restoring it too
-            return now
         try:
             path.unlink()                                  # only after the write
         except OSError as e:
@@ -3319,19 +3287,15 @@ class Library:
     def empty_trash(self) -> int:
         """Delete every file `trash()` lists, and then the trash's folders
         left empty — the one delete in the app that keeps no copy (the
-        panel asks twice). This Mac's trash only: the
-        library's old trash (`_old_trash`) is listed but never emptied
-        here. A path that does not resolve under ``<machine>/trash/`` (a
+        panel asks twice). A path that does not resolve under ``<machine>/trash/`` (a
         symlink out, a ``..``) is refused and left, and said. Returns how
         many files went."""
         self.writable()
         gone, refused, roots = 0, [], self._trash_roots()
         for item in self.trash():
-            if item.old:
-                continue
             path = item.path
             where = None if path.is_symlink() else self._under(path, roots)
-            if where is None or where[3]:
+            if where is None:
                 refused.append(path.name)
                 continue
             try:

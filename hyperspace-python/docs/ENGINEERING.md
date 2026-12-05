@@ -1467,7 +1467,6 @@ root and `Library.machine` the home.
 | `installs/<slug>.json` | Your installs: the meta controller's values (`tuning`), the pads, `startup`. An older build's `presets/` and `projects/` (its shows, `*.hyp.json`) are not read: `tools/migrate_library.py` moves `presets/` here as `loadable/` and writes each show as its install file. | `hyperspace.install/1` |
 | `patches/<slug>.json` | Your patches (plan 40): a group of GRAPH nodes and its boundary, spawned into a loadable patch, never loaded. Written only by **save as patch…** / **update patch**. | `hyperspace.patch/4` |
 | `<group>/<slug>.json` | Module presets, one registry group each (`band/`, `dream/`, `hands/`, `view/` …). The tool deletes the retired groups' folders (`fx/`, `hands/`, `dream/`): `fx` and `hands` have no module presets (`library.NO_PRESETS`). | `hyperspace.preset/1`, lifted by the tool to a patch of its group (`patches/<group>/`) |
-| `trash/…` | Only in a library from before plan 48: the trash every Mac shared. Listed at the foot of the trash popup (marked old); a restore copies a file back and leaves it there; never written, never emptied by the app — clear it in Finder. | as the original |
 
 **The home** (`Library.machine`; never in a shared folder):
 
@@ -1500,7 +1499,7 @@ folder of old routing loadable patches is no longer read.
 | `bindings.json` | At launch, when a newer build adds factory rows (the bank pads, OVERDUB, the clip-stop row, Home, the undo keys) where the control or key is free. A row you changed is left as you had it. | `bindings.json.bak-v<schema>` (`.bak-v3` for today's files; a dated name if that exists, never over any `.bak-*`). No copy, no rewrite: the table runs from memory for the meta controller and the next launch tries again. |
 | `hands.json` | A calibration sweep or "reset ranges". A schema-1 file is read as it is and never rewritten at launch. | The first rewrite of a schema-1 file: `hands.json.bak-v1`. |
 | `<group>/…` | Restore from the trash. | Nothing to keep: a restore never writes over a file — a taken name restores as the next free name. |
-| this Mac's `trash/**` | **Empty trash.** | **Nothing. Emptying the trash is the one action in the app that keeps no copy.** It deletes exactly the files its popup lists as this Mac's, after a second click; the library's old trash is left. |
+| this Mac's `trash/**` | **Empty trash.** | **Nothing. Emptying the trash is the one action in the app that keeps no copy.** It deletes exactly the files its popup lists as this Mac's, after a second click. |
 | `windows.json`, `last_install` | Every quit and Cmd+R / every install load and save as. | Nothing (machine state). |
 
 Every library write is atomic: the text goes to a dot-named temp file
@@ -2824,9 +2823,7 @@ it has), the loaded one selected, a folder's loadable patch drawn `party / TRIP`
 with the folder dim: a click loads, **rename** turns the
 row into a name field, **×** sends the file to this Mac's trash; **trash (n) ▸**
 at the list's foot, only while the trash holds something — every file in
-it, newest first, each with **restore**, then (when the shared library
-still has an old trash) one dim line saying how many of the rows are
-from it, then **empty trash…**, which
+it, newest first, each with **restore**, then **empty trash…**, which
 asks "delete N files for good? — click again" for 4 s and empties this
 Mac's only; **patches ▸**,
 folded — every patch, rename and × (a patch is spawned on GRAPH, never

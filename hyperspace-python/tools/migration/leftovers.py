@@ -7,8 +7,10 @@ reads now, for `tools/migrate_library.py`.
   groups and the camera node left out;
 - the Mac's ``last_show`` as its ``last_install``;
 - the Mac's trash under its old folder names: ``trash/presets/`` into
-  ``trash/loadable/`` (never over a file), ``trash/projects/`` (old shows,
-  each already an install file) deleted;
+  ``trash/loadable/`` (never over a file), and each old show in
+  ``trash/projects/`` written as an install file into ``trash/installs/``
+  (`shows.install_doc`), so a restore brings back an install; a trashed
+  current loadable patch's bitmap ids as the media's (`loadables.bitmap_ids`);
 - the retired module groups' folders (``<library>/<group>/`` and
   ``<library>/patches/<group>/`` for `shows.RETIRED_GROUPS`) deleted.
 
@@ -24,13 +26,23 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from hyperspace.library import INSTALLS, LAST_INSTALL, LOADABLE, TRASH, _json_text
+from hyperspace.library import (
+    _TRASHED,
+    INSTALLS,
+    LAST_INSTALL,
+    LOADABLE,
+    TRASH,
+    LibraryError,
+    _json_text,
+)
 
-from .shows import RETIRED_GROUPS, install_tidy
+from .loadables import bitmap_ids, is_current
+from .shows import RETIRED_GROUPS, install_doc, install_tidy
 
 LAST_SHOW = "last_show"           # <home>/last_show: the install opened last, as it was named
 OLD_TRASH = {"presets": LOADABLE}  # a trash folder's old name → its group now
 OLD_SHOWS_TRASH = "projects"
+SHOW_STEM = ".hyp"                 # a trashed show's stem: <name>.hyp.<stamp>.json
 
 
 @dataclass
@@ -112,9 +124,63 @@ def trash_steps(home: Path) -> list[Step]:
         out.append(Step(f"trash: {old}/ into {group}/ in {trash}", merge))
     shows = trash / OLD_SHOWS_TRASH
     if shows.is_dir():
-        out.append(Step(f"trash: delete {OLD_SHOWS_TRASH}/ in {trash} (old shows)",
-                        lambda: _delete(shows)))
+        out.append(Step(f"trash: the old shows in {OLD_SHOWS_TRASH}/ as install files in "
+                        f"{INSTALLS}/ in {trash}", lambda: _shows_as_installs(shows, trash / INSTALLS)))
+    loadables = [trash / LOADABLE, *(trash / old for old in OLD_TRASH)]
+    if any(_bitmapped(f) is not None for d in loadables if d.is_dir() for f in d.rglob("*.json")):
+        out.append(Step(f"trash: bitmap ids of trashed loadable patches in {trash}",
+                        lambda: _rewrite_bitmaps(trash / LOADABLE)))
     return out
+
+
+def _bitmapped(path: Path) -> bytes | None:
+    """A trashed current loadable patch's bytes with its bitmap ids as the
+    media's (`loadables.bitmap_ids`); None when it has none, or is no such file."""
+    from hyperspace import loadable
+
+    doc = _read(path)
+    if not is_current(doc):
+        return None
+    new, _ = bitmap_ids(doc)
+    return None if new is doc else loadable.dumps(new).encode()
+
+
+def _rewrite_bitmaps(folder: Path) -> None:
+    for f in sorted(folder.rglob("*.json")) if folder.is_dir() else []:
+        data = _bitmapped(f)
+        if data is not None:
+            _write(f, data)
+
+
+def _shows_as_installs(shows: Path, dest: Path) -> None:
+    """Each trashed show (``<name>.hyp.<stamp>.json``) written as its install file
+    (``<name>.<stamp>.json``) under `dest`, never over a file, then removed; one
+    that does not read or lift stays where it is, and is said (OSError)."""
+    left = []
+    for f in sorted(p for p in shows.rglob("*") if p.is_file()):
+        m = _TRASHED.fullmatch(f.name)
+        doc = _read(f)
+        if m is None or doc is None:
+            left.append(f.name)
+            continue
+        try:
+            new = install_doc(doc)
+        except (LibraryError, ValueError, TypeError, KeyError):
+            left.append(f.name)
+            continue
+        stem = m["stem"].removesuffix(SHOW_STEM)
+        n = f"-{m['n']}" if m["n"] else ""
+        to = dest / f"{stem}.{m['stamp']}{n}{m['suffix']}"
+        if to.exists():
+            left.append(f.name)
+            continue
+        dest.mkdir(parents=True, exist_ok=True)
+        to.write_bytes(_json_text(new).encode())
+        f.unlink()
+    if not any(p.is_file() for p in shows.rglob("*")):
+        shutil.rmtree(shows)
+    if left:
+        raise OSError(f"{', '.join(left)} left in {shows}: not a show this tool lifts, or its install is there")
 
 
 def retired_steps(library: Path) -> list[Step]:

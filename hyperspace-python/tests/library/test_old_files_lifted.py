@@ -330,9 +330,14 @@ def test_apply_moves_what_an_older_build_left_in_the_library_and_the_home(tmp_pa
     (lib / "patches" / "dream").mkdir(parents=True)
     (lib / "patches" / "dream" / "wake.json").write_text("{}")
     (machine / "trash" / "presets" / "party").mkdir(parents=True)
-    (machine / "trash" / "presets" / "party" / "trip.20261101-010101.json").write_text("{}")
+    (machine / "trash" / "presets" / "party" / "trip.20261101-010101.json").write_text(
+        loadable.dumps({"schema": loadable.SAVE_SCHEMA, "name": "TRIP", "values": {},
+                        "desk": [{"source": "cc:0:54", "target": "view.bmp_alpha",
+                                  "op": "abs"}]}))
     (machine / "trash" / "projects").mkdir(parents=True)
-    (machine / "trash" / "projects" / "rig.hyp.20261101-010101.json").write_text("{}")
+    (machine / "trash" / "projects" / "rig.hyp.20261101-010101.json").write_text(json.dumps({
+        "schema": "hyperspace.project/3", "name": "rig", "bank": ["TRIP"],
+        "session": {"tempo.bpm": 99.0}}))
     (machine / "last_show").write_text("rig\n")
     monkeypatch.setenv("HYPERSPACE_HOME", str(machine))
     assert tool.main(["--library", str(lib)], picture=same_picture, running=_closed) == 0
@@ -342,12 +347,60 @@ def test_apply_moves_what_an_older_build_left_in_the_library_and_the_home(tmp_pa
     assert json.loads((lib / "installs" / "rig.json").read_text())["tuning"] == {
         "tempo.bpm": 120.0}
     assert not (lib / "patches" / "dream").exists()
-    assert (machine / "trash" / "loadable" / "party" / "trip.20261101-010101.json").is_file()
+    trip = machine / "trash" / "loadable" / "party" / "trip.20261101-010101.json"
+    assert json.loads(trip.read_text())["desk"][0]["target"] == "view.media_alpha"
     assert not (machine / "trash" / "presets").exists()
     assert not (machine / "trash" / "projects").exists()
+    # the trashed show is a restorable install now
+    rig = json.loads((machine / "trash" / "installs" / "rig.20261101-010101.json").read_text())
+    assert rig["schema"] == "hyperspace.install/1" and rig["tuning"] == {"tempo.bpm": 99.0}
     assert not (machine / "last_show").exists()
     assert (machine / "last_install").read_text() == "rig\n"
     backups = sorted(p for p in machine.iterdir() if p.name.startswith(tool.BACKUP_PREFIX))
     assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
                      running=_closed) == 0
     assert sorted(p for p in machine.iterdir() if p.name.startswith(tool.BACKUP_PREFIX)) == backups
+
+
+def test_a_startup_patch_still_in_the_old_folder_is_kept(tmp_path, monkeypatch):
+    """A library on the old layout alone (`presets/`, `projects/`): the show's startup
+    and bank name a patch that is `loadable/`'s by the end of the run, so `--apply`
+    keeps them, and the install opens on it."""
+    from hyperspace import headless
+
+    tool = _tool()
+    lib = tmp_path / "lib"
+    (lib / "presets").mkdir(parents=True)
+    (lib / "presets" / "intro.json").write_text(json.dumps({
+        "schema": "hyperspace.preset/2", "name": "Intro", "values": {}, "routes": [],
+        "desk": [], "macros": {}}))
+    (lib / "projects").mkdir()
+    (lib / "projects" / "room.hyp.json").write_text(json.dumps({
+        "schema": "hyperspace.project/3", "name": "room", "startup": "Intro",
+        "bank": ["Intro"], "session": {}}))
+    monkeypatch.setenv("HYPERSPACE_HOME", str(tmp_path / "machine"))
+    assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
+                     running=_closed) == 0
+    doc = json.loads((lib / "installs" / "room.json").read_text())
+    assert doc["startup"] == "Intro" and doc["bank"][0] == "Intro"
+    assert (lib / "loadable" / "intro.json").is_file() and not (lib / "presets").exists()
+    app = headless.make_app(lib, machine=tmp_path / "other")
+    assert app.lib.install.load("room", startup=False) == []
+    assert app.lib.path_of("loadable", "Intro", loose=True) is not None
+
+
+def test_move_library_refuses_a_home_with_patches_deep_in_the_old_folder(tmp_path):
+    """A home whose old `presets/` holds patches only in a subfolder is still an
+    older build's layout: refused before anything is copied."""
+    spec = importlib.util.spec_from_file_location("move_library",
+                                                  ROOT / "tools" / "move_library.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    home, dest = tmp_path / "home", tmp_path / "drive"
+    (home / "presets" / "party").mkdir(parents=True)
+    (home / "presets" / "party" / "intro.json").write_text("{}")
+    (home / "installs").mkdir()
+    (home / "installs" / "room.json").write_text("{}")
+    with pytest.raises(SystemExit, match="presets"):
+        mod.move(dest, home, out=lambda *_: None)
+    assert not dest.exists()

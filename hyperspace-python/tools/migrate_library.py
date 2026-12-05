@@ -510,6 +510,20 @@ def install_plan(library: Path) -> tuple[list[InstallMove], list[str]]:
     made = not (library / INSTALLS).exists()
     with tempfile.TemporaryDirectory(prefix="hyperspace-names-") as machine:
         names = Library(library, machine=Path(machine), period=0.0)
+        # the loadable patches still in `presets/` are `loadable/`'s by the end of the
+        # run (`folder_move`): a name is checked against both, the old folder read
+        # through a scratch root whose `loadable` is it
+        moved = None
+        if (library / OLD_LOADABLE).is_dir():
+            root = Path(machine) / "moved"
+            root.mkdir()
+            (root / LOADABLE).symlink_to((library / OLD_LOADABLE).resolve(),
+                                         target_is_directory=True)
+            moved = Library(root, machine=Path(machine), period=0.0)
+
+        def found(n: str) -> bool:
+            return (names.path_of(GROUP, n, loose=True) is not None
+                    or (moved is not None and moved.path_of(GROUP, n, loose=True) is not None))
         for path in shows:
             doc = _read(path)
             if doc is None:
@@ -522,11 +536,11 @@ def install_plan(library: Path) -> tuple[list[InstallMove], list[str]]:
                 continue
             said: list[str] = []
             start = new.get("startup")
-            if start and names.path_of(GROUP, start, loose=True) is None:
+            if start and not found(start):
                 said.append(f"its startup {start!r} names no file: cleared")
                 new["startup"] = None
             empty = [str(k + 1) for k, n in enumerate(new.get("bank") or [])
-                     if n and names.path_of(GROUP, n, loose=True) is None]
+                     if n and not found(n)]
             if empty:
                 said.append(f"bank slots naming nothing, left as they are: {', '.join(empty)}")
             if not new.get("tuning"):

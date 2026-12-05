@@ -35,7 +35,7 @@ HERE = Path(__file__).resolve().parent.parent
 # folders of the home that are not the library, or not to be copied
 SKIP_DIRS = {"weights", "trash", "bindings", "media", "media-cache"}
 # the folders copied every folder down, as the app lists them
-DEEP_DIRS = ("loadable", "patches")
+DEEP_DIRS = ("loadable", "patches", "presets")   # (presets/: walked to be refused whole)
 # an older build's folders: tools/migrate_library.py moves them first
 OLD_DIRS = ("presets", "projects")
 # where `clear` puts what was copied: HOME/old-local-library-<YYYYMMDD-HHMMSS>/
