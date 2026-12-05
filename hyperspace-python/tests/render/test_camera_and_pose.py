@@ -115,7 +115,8 @@ def test_zoom_scales_about_the_world_origin_and_pan_moves_in_world_units(ctx):
     # pan is in world units: 150 px at 600x400 through the default eye
     # (min(w, h)*SCALE = 120 px a unit at the origin)
     panned = render_offscreen(
-        _deck(ShapeState.at(form=3, ang=list(VIEW["ang"]), pan=[150.0 / 120.0, 0.0])), 600, 400, ctx=ctx
+        _deck(ShapeState.at(form=3, ang=list(VIEW["ang"]), pan=[150.0 / 120.0,
+                                                                0.0])), 600, 400, ctx=ctx
     )
     # panning right moves the lit centroid right by ~the pan distance
     ys, xs = np.nonzero(base.max(axis=2) > 8)
@@ -286,3 +287,20 @@ def test_the_3d_switch_holds_the_pose_and_turns_it_rigidly():
         s.integrate(0.6)
         assert np.allclose(radii(), r0)
         assert np.allclose((G.geom(3)["V"] @ s.body.T)[:, 3], w0)
+
+
+def test_the_shapes_placement_is_its_pose():
+    """`shape.1.scale`, `.position.*`, `.yaw` and `.pitch` read and write the
+    shape's `world.Pose`: its scale, its position (y up: the param's y
+    negated) and its orientation, the turn `geometry._camera` makes; a value
+    set reads back the same, and an orientation set on the pose reads back as
+    its angles."""
+    s = ShapeState()
+    s.zoom, s.pan, s.yaw, s.pitch = 1.7, [0.25, -0.5], 0.3, -1.2
+    assert (s.zoom, s.pan, s.yaw, s.pitch) == (1.7, [0.25, -0.5], 0.3, -1.2)
+    assert s.pose.scale == 1.7 and np.array_equal(s.pose.position, [0.25, 0.5, 0.0, 0.0])
+    assert np.allclose(s.pose.rotation4()[:3, :3], G.turn_matrix(0.3, -1.2), atol=1e-12)
+    t = ShapeState(pose=s.pose)
+    assert (t.yaw, t.pitch) == pytest.approx((0.3, -1.2), abs=1e-12)
+    s.zoom = 0.5                                      # a new scale keeps the turn's angles
+    assert (s.yaw, s.pitch) == (0.3, -1.2)

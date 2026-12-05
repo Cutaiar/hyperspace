@@ -104,7 +104,8 @@ def test_a_bad_scene_instance_refuses_the_load_and_an_undeclared_wire_is_said():
 def test_two_scenes_draw_one_world_from_two_eyes(ctx):
     # one tesseract seen by two scenes, each into its own output through its own eye,
     # its CPU half (turn, projection, sort) made once that frame
-    s = ViewState(eyes={"scene.2": EyeState(eye_yaw=TURN)}, nodes={SHAPE: ShapeState(form=TESSERACT)})
+    s = ViewState(eyes={"scene.2": EyeState(eye_yaw=TURN)},
+                  nodes={SHAPE: ShapeState(form=TESSERACT)})
     r, (front, side) = _draw(ctx, s, _two())
     assert r.stats.get("posed") == 1                       # once a frame, not once a scene
     assert (front[..., :3] > 0).sum() > 100 and (side[..., :3] > 0).sum() > 100
@@ -114,7 +115,8 @@ def test_two_scenes_draw_one_world_from_two_eyes(ctx):
     assert np.array_equal(front, alone)
     # ...and the second, the tesseract seen from 60 degrees round: the same as the
     # first scene's eye standing there (the orbit is the eye's alone)
-    _, (turned,) = _draw(ctx, ViewState(eyes={"scene.2": EyeState(eye_yaw=TURN)}, nodes={SHAPE: ShapeState(form=TESSERACT)}),
+    _, (turned,) = _draw(ctx, ViewState(eyes={"scene.2": EyeState(eye_yaw=TURN)},
+                                        nodes={SHAPE: ShapeState(form=TESSERACT)}),
                          {"frame": "wired", "nodes": [{"kind": "scene", "instance": 2}],
                           "wires": [{"from": "shape.1", "to": "scene.2.geometry"},
                                     {"from": "scene.2", "to": "output.1.image"}]}, n=1)
@@ -144,6 +146,7 @@ def test_two_scenes_draw_one_world_from_two_eyes(ctx):
         assert G.read_graph(doc).notes == ()
         g = G.build_graph(_views(), G.read_graph(doc).wiring())
         assert g.nodes["scene(cover)"].of() == "scene" and g.nodes["scene.2(cover)"].of() == "scene.2"
-        r, (one, two) = _draw(ctx, ViewState(nodes={SHAPE: ShapeState(form=TESSERACT, faces=True)}), doc)
+        r, (one, two) = _draw(ctx, ViewState(nodes={SHAPE: ShapeState(form=TESSERACT, faces=True)}),
+                              doc)
         assert "scene(key)" not in r._scene_passes() and "scene.2(key)" not in r._scene_passes()
         assert (one[..., :3] > 0).any() and (two[..., :3] > 0).any()

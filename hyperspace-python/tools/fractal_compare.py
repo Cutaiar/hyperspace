@@ -52,7 +52,8 @@ def views(name: str) -> list[ViewState]:
     out = []
     for faces in (False, True):
         for additive in (False, True):
-            s = ViewState(nodes={SHAPE: ShapeState(form=shape_index(name), faces=faces, lines=True, points=True)})
+            s = ViewState(nodes={SHAPE: ShapeState(form=shape_index(name), faces=faces, lines=True,
+                                                   points=True)})
             s.ang = [0.3, 0.7, 1.1, 0.2, 0.0, 0.1]
             s.yaw, s.pitch = 0.45, 0.3
             s.zoom = 1.3

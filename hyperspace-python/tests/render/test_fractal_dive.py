@@ -432,7 +432,8 @@ def test_a_wheel_notch_that_takes_the_view_back_outside_holds_the_middle():
     out = 0
     while s.dive.inside and out < 200:               # notches out until it fits again
         z0, x0, last = s.zoom, s.pan[0], s.dive.last
-        app._zoom_about(reg["shape.1.scale"], reg["shape.1.position.x"], reg["shape.1.position.y"], _deck(s),
+        app._zoom_about(reg["shape.1.scale"], reg["shape.1.position.x"], reg["shape.1.position.y"],
+                        _deck(s),
                         -0.2, WD / 2, HT / 2, WD, HT)
         reg.apply()
         s.integrate(1 / 60)
@@ -462,7 +463,8 @@ def test_a_wheel_zoom_at_the_middle_inside_a_dive_is_about_the_middle():
     spec = fractal.spec_of(s.form)
     x, path = _under_middle(s), list(s.dive.path)
     assert fractal.about_middle(s)
-    app._zoom_about(reg["shape.1.scale"], reg["shape.1.position.x"], reg["shape.1.position.y"], _deck(s),
+    app._zoom_about(reg["shape.1.scale"], reg["shape.1.position.x"], reg["shape.1.position.y"],
+                    _deck(s),
                     -1.0, WD / 2, HT / 2, WD, HT)               # a notch out, at the middle
     _frame_reg(s, reg, 1 / 60)
     assert s.dive.path == path
@@ -474,7 +476,8 @@ def test_a_wheel_zoom_outside_a_fractal_is_about_the_cursor_as_before():
     s = ShapeState.at(form=geometry.shape_index("Tesseract"), zoom=1.3, pan=[0.2, 0.1])
     reg = _reg(s)
     assert not fractal.about_middle(s)
-    app._zoom_about(reg["shape.1.scale"], reg["shape.1.position.x"], reg["shape.1.position.y"], _deck(s),
+    app._zoom_about(reg["shape.1.scale"], reg["shape.1.position.x"], reg["shape.1.position.y"],
+                    _deck(s),
                     -1.0, WD / 2, HT / 2, WD, HT)
     reg.apply()
     f = s.zoom / 1.3

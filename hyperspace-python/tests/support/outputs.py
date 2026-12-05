@@ -126,7 +126,10 @@ def scene_view() -> object:
     keeps `ECHOES` frames, taking one every frame."""
     from hyperspace.view import DelayState, ViewState
 
-    return ViewState(pattern=2, nodes={SHAPE: ShapeState.at(form=10, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"], faces=True), "delay.1": DelayState(depth=ECHOES)})
+    return ViewState(pattern=2, nodes={SHAPE: ShapeState.at(form=10, ang=list(VIEW["ang"]),
+                                                            yaw=VIEW["yaw"], pitch=VIEW["pitch"],
+                                                            faces=True),
+                                       "delay.1": DelayState(depth=ECHOES)})
 
 
 def history(r):

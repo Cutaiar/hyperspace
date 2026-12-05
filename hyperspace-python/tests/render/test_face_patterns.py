@@ -252,7 +252,8 @@ def test_bitmap_layer(ctx):
 
     card = CardMedia(np.full((8, 8, 4), (40, 220, 60, 255), dtype=np.uint8))
     base = render_offscreen(
-        ViewState(nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]), faces=True)}), 600, 400, ctx=ctx
+        ViewState(nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]),
+                                           faces=True)}), 600, 400, ctx=ctx
     )
     lit = render_offscreen(
         ViewState(nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]), faces=True)}),
@@ -263,7 +264,8 @@ def test_bitmap_layer(ctx):
     )
     # the alpha fader at 0 removes the layer entirely
     faded = render_offscreen(
-        ViewState(media_alpha=0.0, nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]), faces=True)}),
+        ViewState(media_alpha=0.0, nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]),
+                                                            faces=True)}),
         600, 400, ctx=ctx, media=card, wiring=_on_faces("a"),
     )
     assert np.array_equal(faded, base)
@@ -579,11 +581,13 @@ def test_pattern_modes_render(ctx):
     from hyperspace.params import PATTERNS
 
     flat = render_offscreen(
-        ViewState(pattern=0, nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]), faces=True)}), 600, 400, ctx=ctx
+        ViewState(pattern=0, nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]),
+                                                      faces=True)}), 600, 400, ctx=ctx
     )
     for mode in range(1, len(PATTERNS)):
         img = render_offscreen(
-            ViewState(pattern=mode, nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]), faces=True)}),
+            ViewState(pattern=mode, nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]),
+                                                             faces=True)}),
             600, 400, ctx=ctx,
         )
         assert ctx.error == "GL_NO_ERROR"

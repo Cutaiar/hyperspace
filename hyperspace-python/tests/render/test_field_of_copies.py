@@ -461,7 +461,8 @@ def test_grid_layout_is_the_frame_it_was(ctx, monkeypatch):
 def test_instances_grid(ctx):
     from hyperspace.render import render_offscreen
 
-    s = ViewState(instances=9, nodes={SHAPE: ShapeState.at(form=0, ang=list(H.VIEW["ang"]), zoom=0.25)})
+    s = ViewState(instances=9, nodes={SHAPE: ShapeState.at(form=0, ang=list(H.VIEW["ang"]),
+                                                           zoom=0.25)})
     img = render_offscreen(s, 800, 600, ctx=ctx)
     assert ctx.error == "GL_NO_ERROR"
     assert img.max() > 0

@@ -99,7 +99,8 @@ def _renderer(ctx, pairs=OUT, skel=None, nodes=(HANDMASK,)):
 def _s(**kw):
     from hyperspace.view import ViewState
 
-    return ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False), "handmask.1": HandMaskState(**kw)})
+    return ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False),
+                            "handmask.1": HandMaskState(**kw)})
 
 
 def _fbo(ctx, w, h):

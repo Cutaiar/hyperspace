@@ -28,7 +28,10 @@ def rgba(ctx, fbo, w, h, samples=0):
 
 def face_view(bitmap="", **kw) -> ViewState:
     """A tesseract's faces alone, big in the window: no lines, no points."""
-    s = ViewState(media_scale=1.0, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"], faces=True, lines=False, points=False, bright=2.0, zoom=1.6)})
+    s = ViewState(media_scale=1.0, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]),
+                                                               yaw=VIEW["yaw"], pitch=VIEW["pitch"],
+                                                               faces=True, lines=False,
+                                                               points=False, bright=2.0, zoom=1.6)})
     s.media = 1 if bitmap else 0
     for k, v in kw.items():
         setattr(s, k, v)

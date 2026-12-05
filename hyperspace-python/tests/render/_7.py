@@ -87,7 +87,9 @@ def _dim_renderer(ctx, *, effect=True, hands=True, bg_alpha=1.0, echoes=False):
 
 
 def _inst_view(n) -> ViewState:
-    s = ViewState(pattern=2, nodes={SHAPE: ShapeState.at(form=10, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"], faces=True, points=True, lines=True)})
+    s = ViewState(pattern=2, nodes={SHAPE: ShapeState.at(form=10, ang=list(VIEW["ang"]),
+                                                         yaw=VIEW["yaw"], pitch=VIEW["pitch"],
+                                                         faces=True, points=True, lines=True)})
     s.instances = n
     return s
 

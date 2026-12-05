@@ -144,7 +144,11 @@ def test_the_post_pass_off_draws_the_plain_scene_byte_for_byte(ctx, samples, bg_
     r = Renderer(ctx)
     r.bg_alpha = bg_alpha
     for shape, faces, pattern, t in ((3, False, 0, 0.0), (10, True, 2, 1.7), (14, True, 5, 0.4)):
-        s = ViewState(pattern=pattern, nodes={SHAPE: ShapeState.at(form=shape, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"], faces=faces)})
+        s = ViewState(pattern=pattern, nodes={SHAPE: ShapeState.at(form=shape,
+                                                                   ang=list(VIEW["ang"]),
+                                                                   yaw=VIEW["yaw"],
+                                                                   pitch=VIEW["pitch"],
+                                                                   faces=faces)})
         _direct(ctx, r, s, fbo, w, h, t)
         want = rgba(ctx, fbo, w, h, samples)
         _via_post(ctx, r, s, fbo, w, h, t)

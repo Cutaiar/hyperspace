@@ -78,7 +78,8 @@ MASKED = [("channel.a", "matte.1.image"), ("matte.1", "cut.1.mask"), ("channel.b
 
 def matte_state(**kw) -> view.ViewState:
     resize = kw.pop("resize", None)
-    s = view.ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False), "matte.1": MatteState(**kw)})
+    s = view.ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False),
+                              "matte.1": MatteState(**kw)})
     if resize is not None:
         s.nodes["resize.1"] = resize
     return s
@@ -121,7 +122,8 @@ def cut_renderer(ctx, media, pairs, nodes=(CUT, MATTE)):
 
 
 def cut_state(cut=None, matte=None, resize=None) -> view.ViewState:
-    s = view.ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False), "matte.1": matte or MatteState(),
+    s = view.ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False),
+                              "matte.1": matte or MatteState(),
                               "cut.1": cut or CutState()})
     if resize is not None:
         s.nodes["resize.1"] = resize

@@ -132,7 +132,8 @@ def test_a_keyed_picture_draws_with_its_black_clear(ctx):
              ("composite.1", "composite.2.over"), ("channel.c", "composite.2.under"),
              ("composite.2", "output.all.image"))
     r.wiring = wired_wiring(G.read_graph(_section(["channel.a"], wires, nodes)).wiring())
-    s = view.ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False), "switch.1": SwitchState(2)})
+    s = view.ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False),
+                              "switch.1": SwitchState(2)})
     (pic,) = media_draw(ctx, r, s, size=(96, 64), frames=2)
     red = (pic[..., 0] > 200) & (pic[..., 1] < 60) & (pic[..., 2] < 60)
     assert red.mean() > 0.95, red.mean()
@@ -184,7 +185,8 @@ def test_a_keyed_branch_faded_under_a_composite_keeps_its_holes_clear(ctx):
                  ("composite.2", "composite.1.over"), ("channel.c", "composite.1.under"),
                  ("composite.1", "output.all.image"))
         r.wiring = wired_wiring(G.read_graph(_section(["switch.1"], wires, nodes)).wiring())
-        s = view.ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False), "switch.1": SwitchState(1),
+        s = view.ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False),
+                                  "switch.1": SwitchState(1),
                                   "composite.2": view.CompositeState(alpha)})
         (pic,) = media_draw(ctx, r, s, size=(96, 64), frames=2)
         return pic

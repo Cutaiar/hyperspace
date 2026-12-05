@@ -114,7 +114,8 @@ def sheet(ctx, renderer, i: int, frames: int) -> Image.Image:
             ang = [0.0] * 6
             ang[p] = 2 * math.pi * k / frames
             ratio = G.volume_ratio(G.project3(V, G.view_angles(i, ang)))
-            s = ViewState(nodes={SHAPE: ShapeState.at(form=i, playing=False, faces=True, bright=1.2, zoom=ZOOM)})
+            s = ViewState(nodes={SHAPE: ShapeState.at(form=i, playing=False, faces=True, bright=1.2,
+                                                      zoom=ZOOM)})
             s.ang, s.yaw, s.pitch = ang, YAW, PITCH
             fbo.use()
             ctx.viewport = (0, 0, big, big)

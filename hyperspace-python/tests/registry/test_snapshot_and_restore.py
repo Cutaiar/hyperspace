@@ -66,7 +66,8 @@ def test_snapshot_and_restore_round_trip_and_name_the_unknown_ids(rig):
     reg["band.2.atk"].set_norm(0.9)
     missing = reg.restore({**snap, "gone.param": 1})
     assert missing == ["gone.param"]
-    assert (shape_of(view).bright, shape_of(view).form, shape_of(view).faces, shape_of(view).pan[1]) == (1.5, 7, True, -4.0)
+    assert (shape_of(view).bright, shape_of(view).form, shape_of(view).faces,
+            shape_of(view).pan[1]) == (1.5, 7, True, -4.0)
     assert view.test_file == "a.png"
     assert reg["band.2.atk"].norm == pytest.approx(0.3, abs=1.0 / reg["band.2.atk"].steps)
     assert reg.snapshot() == snap

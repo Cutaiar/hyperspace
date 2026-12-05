@@ -115,7 +115,8 @@ class Rig:
         lin = poi._norm(poi._sub(up, [0.0, st.g_mag, 0.0]))
         lo, hi = poi.box_limits(st)
         off = st.offset()
-        shape = (abs(shape_of(self.view).pan[0]) >= st.box[0] - 1e-9, abs(shape_of(self.view).pan[1]) >= st.box[1] - 1e-9,
+        shape = (abs(shape_of(self.view).pan[0]) >= st.box[0] - 1e-9,
+                 abs(shape_of(self.view).pan[1]) >= st.box[1] - 1e-9,
                  st.depth and abs(off[2]) >= st.box[2] - 1e-9)
         walls = "".join(ax for i, ax in enumerate("xyz") if shape[i]
                         or st.wrist[i] <= lo[i] + 1e-9 or st.wrist[i] >= hi[i] - 1e-9)

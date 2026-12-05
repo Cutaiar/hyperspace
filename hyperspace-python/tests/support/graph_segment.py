@@ -97,7 +97,8 @@ def _renderer(ctx, media, pairs, nodes=(SEGMENT,), worker=None, cfg=None):
 def _s(**seg) -> view.ViewState:
     from hyperspace.view import ViewState
 
-    return ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False), "segment.1": SegmentState(**seg)})
+    return ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False),
+                            "segment.1": SegmentState(**seg)})
 
 
 def _draw(ctx, r, s, size=SIZE, n=2, t=2.0, views=None):

@@ -215,7 +215,8 @@ def sheet() -> None:
     rows = math.ceil(len(ids) / cols)
     out = Image.new("RGB", (tw * cols, th * rows))
     for k, i in enumerate(ids):
-        v = ViewState(nodes={SHAPE: ShapeState.at(form=i, ang=list(G.GENERIC_POSE), yaw=0.4, pitch=0.25, faces=True, bright=1.3)})
+        v = ViewState(nodes={SHAPE: ShapeState.at(form=i, ang=list(G.GENERIC_POSE), yaw=0.4,
+                                                  pitch=0.25, faces=True, bright=1.3)})
         im = stage.shot(v, 1.0)
         d = ImageDraw.Draw(im)
         d.text((10, 8), f"{i + 1} {G.SHAPES[i].name}", font=font(15), fill=(230, 230, 230))

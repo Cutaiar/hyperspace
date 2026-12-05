@@ -106,7 +106,8 @@ def run(out: Path, w: int, hh: int, seconds: float) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         k = 0
         for name, how, pose in SEGMENTS:
-            s = ViewState(nodes={SHAPE: ShapeState(form=geometry.shape_index(name), lines=True, points=True)})
+            s = ViewState(nodes={SHAPE: ShapeState(form=geometry.shape_index(name), lines=True,
+                                                   points=True)})
             s.ang = [0.3, 0.7, 1.1, 0.2, 0.0, 0.1]
             s.yaw, s.pitch, s.zoom, s.pan = 0.45, 0.3, 1.0, [0.03, -0.02]
             world = W.World.default()

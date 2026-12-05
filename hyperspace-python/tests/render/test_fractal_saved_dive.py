@@ -757,7 +757,8 @@ def test_the_fractal_controls_are_the_looks_own_under_the_fractal_key(tmp_path):
     assert "fractal" not in shape_state(json.loads(rig.loaded_patch.save_as("Cube").read_text()))
     put(rig.home, "Old fractal", values={"shape.1.form": geometry.shape_index("Menger sponge")})
     rig.loaded_patch.load("Old fractal")
-    assert (shape_of(rig.view).frac_detail, shape_of(rig.view).frac_far, shape_of(rig.view).frac_near) == (1.0, 0.0, 0.0)
+    assert (shape_of(rig.view).frac_detail, shape_of(rig.view).frac_far,
+            shape_of(rig.view).frac_near) == (1.0, 0.0, 0.0)
 
 
 def test_the_shape_goes_inside_once_it_no_longer_fits_the_box():

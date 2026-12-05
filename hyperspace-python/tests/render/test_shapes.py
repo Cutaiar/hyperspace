@@ -533,7 +533,8 @@ def test_the_renderer_draws_a_3d_shape_without_its_w_turns():
 def test_shape_renders(ctx, i):
     from hyperspace.render import render_offscreen
 
-    s = ViewState(nodes={SHAPE: ShapeState.at(form=i, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25)})
+    s = ViewState(nodes={SHAPE: ShapeState.at(form=i, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4,
+                                              pitch=0.25)})
     img = render_offscreen(s, 600, 400, ctx=ctx)
     assert ctx.error == "GL_NO_ERROR"
     assert img.shape == (400, 600, 3)
@@ -547,7 +548,8 @@ def test_shape_renders(ctx, i):
 # ------------------------------------------------------- what shapeframe gives
 
 def _turned(i: int, **kw) -> ViewState:
-    s = ViewState(nodes={SHAPE: ShapeState.at(form=i, ang=[0.3, 0.1, 0.2, 0.4, 0.5, 0.6], yaw=0.4, pitch=0.2, faces=True, lines=True, points=True)})
+    s = ViewState(nodes={SHAPE: ShapeState.at(form=i, ang=[0.3, 0.1, 0.2, 0.4, 0.5, 0.6], yaw=0.4,
+                                              pitch=0.2, faces=True, lines=True, points=True)})
     for k, v in kw.items():
         setattr(s, k, v)
     return s

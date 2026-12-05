@@ -30,7 +30,8 @@ def script(d, panel):
                 reg["shape.1.position.x"].nudge(pan[0])
             if pan[1]:
                 reg["shape.1.position.y"].nudge(pan[1])
-            log.append({"zoom": float(shape_of(view).zoom), "depth": len(shape_of(view).dive.path), "say": say})
+            log.append({"zoom": float(shape_of(view).zoom), "depth": len(shape_of(view).dive.path),
+                        "say": say})
             yield
 
     tour = os.environ.get("FRACTAL_TOUR")

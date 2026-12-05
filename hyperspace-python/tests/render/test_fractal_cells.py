@@ -16,7 +16,8 @@ WD, HT = 480, 320
 
 def _dived(name: str, steps: int = 40, **kw) -> ShapeState:
     """A view some levels into fractal `name`, re-rooted on the way."""
-    s = ShapeState.at(form=geometry.shape_index(name), yaw=0.45, pitch=0.3, faces=True, lines=True, points=True)
+    s = ShapeState.at(form=geometry.shape_index(name), yaw=0.45, pitch=0.3, faces=True, lines=True,
+                      points=True)
     s.ang = [0.3, 0.7, 1.1, 0.2, 0.0, 0.1]
     for k, v in kw.items():
         setattr(s, k, v)

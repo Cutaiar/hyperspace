@@ -49,5 +49,6 @@ def _px(fbo) -> np.ndarray:
     return np.frombuffer(fbo.read(components=4), np.uint8).copy()
 
 
-S = ViewState(pattern=2, nodes={SHAPE: ShapeState.at(form=10, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25, faces=True)})
+S = ViewState(pattern=2, nodes={SHAPE: ShapeState.at(form=10, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3],
+                                                     yaw=0.4, pitch=0.25, faces=True)})
 S.nodes["switch.1"] = SwitchState(1)

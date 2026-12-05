@@ -259,7 +259,8 @@ def test_a_wheel_zoom_keeps_the_point_under_the_cursor_even_with_the_zoom_pinned
     if not pinned:
         # no performer: the picture zooms by the wheel's factor about the
         # projection centre, and the pan moves so the cursor's point stays put
-        _zoom_about(zoom, px, py, SimpleNamespace(nodes={SHAPE: obj}), 1.0, 100.0, 500.0, 800.0, 600.0)
+        _zoom_about(zoom, px, py, SimpleNamespace(nodes={SHAPE: obj}), 1.0, 100.0, 500.0, 800.0,
+                    600.0)
         assert obj.zoom == pytest.approx(f)
         # the pan in world units, 0.3 × 600 = 180 px a unit here
         assert obj.pan[0] == pytest.approx((400 - 100) / 180 * (f - 1))

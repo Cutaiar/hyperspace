@@ -44,7 +44,8 @@ def _chain(n):
 
 def _s(**kw) -> view.ViewState:
     resize = kw.pop("resize", None)
-    s = view.ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False), "matte.1": MatteState(**kw)})
+    s = view.ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False),
+                              "matte.1": MatteState(**kw)})
     if resize is not None:
         s.nodes["resize.1"] = resize
     return s

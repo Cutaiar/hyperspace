@@ -42,7 +42,8 @@ from hyperspace.view import SHAPE, ShapeState, ViewState
 
 def dive(name: str, levels: int, faces: bool, additive: bool) -> ViewState:
     """A view `levels` re-roots into fractal `name` (0: the whole shape)."""
-    s = ViewState(nodes={SHAPE: ShapeState.at(form=shape_index(name), yaw=0.45, pitch=0.3, faces=faces, lines=True, points=True)})
+    s = ViewState(nodes={SHAPE: ShapeState.at(form=shape_index(name), yaw=0.45, pitch=0.3,
+                                              faces=faces, lines=True, points=True)})
     s.ang = [0.3, 0.7, 1.1, 0.2, 0.0, 0.1]
     s.frac_additive = additive
     s.zoom = 1.3

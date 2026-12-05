@@ -141,12 +141,14 @@ def test_a_channel_on_an_aux_is_drawn_at_the_mix(ctx):
     r.wiring = wired_wiring(wired(r, {"wires": [{"from": "media.a", "to": "blend.1.aux"}]}))
     from hyperspace.view import ViewState
 
-    pic = _pic(ctx, r, ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)}), frames=2)
+    pic = _pic(ctx, r, ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)}),
+               frames=2)
     assert "blend.1" in r.stats["effects"]
     assert (pic[..., :3] == RED).all()
     # the blend's mix is the amount: half the still over the black ground
     r.fx.state.values["blend.1"]["mix"] = 0.5
-    half = _pic(ctx, r, ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)}))
+    half = _pic(ctx, r, ViewState(nodes={SHAPE: ShapeState(lines=False, points=False,
+                                                           faces=False)}))
     assert abs(half[10, 10, 0] - 128) <= 2 and half[10, 10, 1] == 0
 
 
