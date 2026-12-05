@@ -29,6 +29,7 @@ from hyperspace import media_tex
 from hyperspace.fx import FxState
 from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
+from tools.migration import oldsection as O
 from tools.migration.graphmigrate import wired_wiring
 
 from ._3 import (
@@ -148,8 +149,8 @@ def test_the_first_frame_and_a_frame_after_nothing_read_nothing(ctx):
 def test_the_delay_write_runs_once_after_its_readers_and_every_end():
     # after the delay and what reads it
     vs = [View(Switches(), (64, 48))]
-    spec = G.read_graph(section(("frame", "fx.image"), ("scene", "delay.image"),
-                                ("delay", "shape.faces"), nodes=DELAY))
+    spec = O.read(section(("frame", "fx.image"), ("scene", "delay.image"),
+                          ("delay", "shape.faces"), nodes=DELAY))
     assert not spec.notes, spec.notes
     g = G.build_graph(vs, wired_wiring(spec.wiring()))
     order = [n.name for n in g.order]
@@ -325,7 +326,7 @@ def test_a_delay_survives_a_rebuild_and_a_size_change_and_a_load_resets_it(ctx):
     for k in range(2):
         _frame(ctx, r, s, vs, size, k)
     old = r._graph
-    r.wiring = wired_wiring(G.read_graph(section(("frame", "fx.image"), *pairs,
+    r.wiring = wired_wiring(O.read(section(("frame", "fx.image"), *pairs,
                                     ("media.b", "output.3.image"), nodes=DELAY)).wiring())
     got = _frame(ctx, r, s, vs, size, 2)
     assert r._graph is not old and r.delay_pair("delay").holds
@@ -336,7 +337,7 @@ def test_a_delay_survives_a_rebuild_and_a_size_change_and_a_load_resets_it(ctx):
     vs = _views(ctx, size)
     for k in range(2):
         assert _mid(_frame(ctx, r, s, vs, size, k)[1]) == ((0, 0, 0) if k == 0 else RED)
-    r.wiring = wired_wiring(G.read_graph(section(("frame", "fx.image"), *pairs, nodes=DELAY)).wiring())
+    r.wiring = wired_wiring(O.read(section(("frame", "fx.image"), *pairs, nodes=DELAY)).wiring())
     assert _mid(_frame(ctx, r, s, vs, size, 2)[1]) == RED
     r.reset_delays()
     assert _mid(_frame(ctx, r, s, vs, size, 3)[1]) == (0, 0, 0)
