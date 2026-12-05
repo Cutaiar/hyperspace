@@ -4,6 +4,7 @@ from types import SimpleNamespace as NS
 
 import mido
 import pytest
+from support.faces_view import copies_of
 from support.midi import FakeIn, FakeOut, cc, note, push, rig, shift  # noqa: F401
 
 from hyperspace import apc40, midi, ui_desk
@@ -50,17 +51,17 @@ def test_an_armed_learn_takes_the_next_cc_as_a_patch_layer_row(rig, tmp_path):  
     m = rig.midi
     path = tmp_path / "midi_map.json"
     before = path.read_text() if path.exists() else None
-    m.learner.arm("view.inst_amp")
-    assert m.learner.learning == "view.inst_amp"
+    m.learner.arm("instances.1.amplitude")
+    assert m.learner.learning == "instances.1.amplitude"
     push(rig, cc(0x57, 40))                   # send-A knob-ish: an unused CC
     assert m.learner.learning is None
-    b = m.binding_for("view.inst_amp")
+    b = m.binding_for("instances.1.amplitude")
     assert b is not None and b.kind == "cc" and b.number == 0x57 and b.op == "abs"
     assert b.layer == "preset" and "CC 87" in b.describe()
     # the learning message itself did not move the param
-    assert rig.view.inst_amp == 0.25
+    assert copies_of(rig.view).amplitude == 0.25
     # the old track-knob binding for the same param is gone
-    assert not any(x.target == "view.inst_amp" and x.number == 0x34 for x in m.bindings)
+    assert not any(x.target == "instances.1.amplitude" and x.number == 0x34 for x in m.bindings)
     # and nothing went to disk
     assert (path.read_text() if path.exists() else None) == before
 
@@ -187,9 +188,9 @@ HEARD = [
 
 
 def _cue_encoder_is_rel(rig):  # noqa: F811
-    rig.midi.learner.arm("view.instances")
+    rig.midi.learner.arm("instances.1.count")
     push(rig, cc(apc40.CC_CUE, 1))
-    assert rig.midi.binding_for("view.instances").op == "rel"
+    assert rig.midi.binding_for("instances.1.count").op == "rel"
 
 
 def _heard_as_reads_each_message_run(_):
@@ -198,34 +199,34 @@ def _heard_as_reads_each_message_run(_):
 
 
 def _a_fader_pair_is_abs14(f):
-    f.lrn.arm("view.inst_amp", "desk")
+    f.lrn.arm("instances.1.amplitude", "desk")
     f.send(cc(19, 64), cc(51, 3), at=0.0)
-    assert f.lrn.learning == "view.inst_amp" and not _learned(f, "view.inst_amp")   # still listening
+    assert f.lrn.learning == "instances.1.amplitude" and not _learned(f, "instances.1.amplitude")   # still listening
     f.send(cc(19, 64), cc(51, 9), at=0.05)
     f.send(at=midi.LISTEN_S + 0.01)
-    (b,) = _learned(f, "view.inst_amp")
+    (b,) = _learned(f, "instances.1.amplitude")
     assert (b.source, b.op) == ("cc@flx4:0:19", ABS14)
     assert f.lrn.learning is None and "14-bit" in f.lrn.last
     assert f.out.sent == []                       # a generic desk is sent nothing
 
 
 def _a_jog_is_rel64_and_steps(f):
-    f.lrn.arm("view.inst_amp", "desk")
+    f.lrn.arm("instances.1.amplitude", "desk")
     f.send(cc(33, 65, channel=1), cc(33, 65, channel=1), cc(33, 66, channel=1), at=0.0)
     f.send(at=midi.LISTEN_S + 0.01)
-    (b,) = _learned(f, "view.inst_amp")
+    (b,) = _learned(f, "instances.1.amplitude")
     assert (b.source, b.op) == ("cc@flx4:1:33", "rel64")
-    p = f.reg["view.inst_amp"]
+    p = f.reg["instances.1.amplitude"]
     before = p.value
     f.send(cc(33, 66, channel=1))
     assert p.value != before
 
 
 def _a_plain_knob_is_abs(f):
-    f.lrn.arm("view.inst_amp", "desk")
+    f.lrn.arm("instances.1.amplitude", "desk")
     f.send(cc(7, 60), cc(7, 61), at=0.0)
     f.send(at=midi.LISTEN_S + 0.01)
-    (b,) = _learned(f, "view.inst_amp")
+    (b,) = _learned(f, "instances.1.amplitude")
     assert (b.source, b.op) == ("cc@flx4:0:7", "abs")
 
 
@@ -249,8 +250,8 @@ def test_the_learned_op_is_the_one_the_control_spoke(request, fixture, scenario)
 
 def test_a_learn_disarmed_while_listening_writes_nothing(flx):
     f = flx
-    f.lrn.arm("view.inst_amp", "desk")
+    f.lrn.arm("instances.1.amplitude", "desk")
     f.send(cc(19, 64), cc(51, 3), at=0.0)
     f.lrn.arm(None)
     f.send(at=1.0)
-    assert not _learned(f, "view.inst_amp")
+    assert not _learned(f, "instances.1.amplitude")

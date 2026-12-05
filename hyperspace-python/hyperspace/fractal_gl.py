@@ -39,7 +39,7 @@ uniform vec3 u_wfade;    // w_near, w_far, w_lost (fractal.W_*)
 uniform vec2 u_pan;      // the walk's p.xy: shape.1.position, y up
 uniform vec2 u_clamp;    // the cue's ends, (−far, top)
 uniform mat4 u_off;      // the world's offset on the shape (identity: none)
-uniform vec4 u_inst;     // this copy: centre (xy, world), scale (z), alpha (w)
+uniform vec4 u_inst;     // this copy: centre (xy, the shape's frame), scale (z), alpha (w)
 
 void frac_place(vec4 x, vec4 centre, float R, out vec3 P, out float w4, out float pd,
                 out float along) {
@@ -75,7 +75,6 @@ in vec2 in_corner;
 uniform vec2 u_size;
 uniform float u_wscale;
 uniform vec4 u_stroke;   // bright × density, wscale, the lines' opacity, heavy (0 / 1)
-uniform float u_legacy;  // 1: the legacy path (the fold here, as draw_scene's)
 out float v_alpha;
 out vec3 v_rgb;
 void main() {
@@ -86,12 +85,7 @@ void main() {
     float t = ((pda + pdb) * 0.5 - u_tspan.x) / u_tspan.y;
     float alpha = clamp((0.10 + 0.90 * t * t) * u_stroke.x, 0.015, 1.0) * (in_cr.y * min(la, lb));
     float width = (u_stroke.w > 0.5 ? 0.35 + 0.85 * t : 0.5 + 1.5 * t) * u_stroke.y;
-    if (u_legacy > 0.5) {
-        alpha = alpha * min(width, 1.0) * u_stroke.z;
-        width = max(width, 1.0);
-    } else {
-        alpha = alpha * u_stroke.z;
-    }
+    alpha = alpha * u_stroke.z;
     vec3 o = vec3(u_inst.xy, 0.0);
     vec4 ca = u_vp * (u_model * vec4(Pa * u_inst.z + o, 1.0));
     vec4 cb = u_vp * (u_model * vec4(Pb * u_inst.z + o, 1.0));
@@ -123,7 +117,6 @@ in vec2 in_corner;
 uniform vec2 u_px;
 uniform float u_wscale;
 uniform vec4 u_dot;      // bright × clamp(dens · 1.5), the points' opacity, dpr, heavy
-uniform float u_legacy;
 uniform vec3 u_rgb;      // RED
 out float v_alpha;
 out vec2 v_corner;
@@ -134,7 +127,6 @@ void main() {
     frac_place(in_pos, in_cell, in_cr.x, P, w4, pd, along);
     float tp = (pd - u_tspan.x) / u_tspan.y;
     float r = ((u_dot.w > 0.5 ? 1.0 : 1.7) + 2.3 * tp * tp) * u_dot.z;
-    if (u_legacy > 0.5) r = floor(2.0 * r + 0.5) / 2.0;
     float pa = clamp((0.32 + 0.68 * tp) * u_dot.x, 0.05, 1.0) * u_dot.y;
     float k = in_cr.y * along;
     pa = pa * k;

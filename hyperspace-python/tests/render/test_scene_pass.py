@@ -165,8 +165,8 @@ def test_on_the_fitted_field_the_strokes_scale_with_the_copies(ctx, zoom):
     zoom under 1 does not shrink a fitted field): the fitted copies are
     larger than the framed size, so in world space they draw heavier ink than the
     same frame in screen space, whatever the zoom."""
-    world, _ = _draw(ctx, _view(lines=True, zoom=zoom, bright=1.6, inst_fit=True))
-    screen, _ = _draw(ctx, _view(lines=True, zoom=zoom, bright=1.6, inst_fit=True,
+    world, _ = _draw(ctx, _view(lines=True, zoom=zoom, bright=1.6, fit=True))
+    screen, _ = _draw(ctx, _view(lines=True, zoom=zoom, bright=1.6, fit=True,
                                  screen_strokes=True))
     assert _ink(world) > _ink(screen)
 
@@ -234,8 +234,8 @@ def test_world_strokes_scale_with_the_zoom_and_screen_strokes_do_not(ctx, lines,
             assert _ink(world) > _ink(screen)
         else:
             assert _ink(world) < _ink(screen)
-        fit1, _ = _draw(ctx, _view(zoom=1.0, screen_strokes=True, inst_fit=True, **kw))
-        fitz, _ = _draw(ctx, _view(zoom=zoom, screen_strokes=True, inst_fit=True, **kw))
+        fit1, _ = _draw(ctx, _view(zoom=1.0, screen_strokes=True, fit=True, **kw))
+        fitz, _ = _draw(ctx, _view(zoom=zoom, screen_strokes=True, fit=True, **kw))
         assert np.array_equal(fit1, fitz)
 
 

@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/20",
+ "schema": "hyperspace.loadable/21",
  "name": "field-rings-lens",
  "note": "Rings, as a direction, push every pixel out from a Point: a lens. The sub band pumps Displace's Amount; the right hand's height moves the Point across.",
  "graph": {"frame": "wired",

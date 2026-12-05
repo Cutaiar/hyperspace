@@ -100,18 +100,18 @@ def test_an_armed_learn_is_completed_only_by_the_source_kind_it_waits_for():
 
 def test_a_learn_armed_for_one_controller_takes_only_its_own_sources(rig):
     lrn = learn.Learn(rig.reg, rig.midi.table, devices=Regs(APC, FLX, PAD))
-    lrn.arm("view.inst_amp", learn.only_want("ddj-flx4"))
+    lrn.arm("instances.1.amplitude", learn.only_want("ddj-flx4"))
     assert lrn.accepts("cc@ddj-flx4:0:19") and lrn.accepts("note@ddj-flx4:0:11")
     assert not lrn.accepts("cc:0:19")            # the APC40's
     assert not lrn.accepts("pad:A")
     assert lrn.is_desk_want()
-    lrn.arm("view.inst_amp", learn.only_want("apc40"))
+    lrn.arm("instances.1.amplitude", learn.only_want("apc40"))
     assert lrn.accepts("cc:0:48") and not lrn.accepts("cc@ddj-flx4:0:19")
-    lrn.arm("view.inst_amp", learn.only_want("xbox"))
+    lrn.arm("instances.1.amplitude", learn.only_want("xbox"))
     assert lrn.accepts("pad:A") and lrn.accepts("axis:LX") and not lrn.accepts("cc:0:1")
     assert not lrn.is_desk_want()
     with pytest.raises(ValueError):
-        lrn.arm("view.inst_amp", learn.only_want("nobody"))
+        lrn.arm("instances.1.amplitude", learn.only_want("nobody"))
     assert learn.only_want("ddj-flx4") not in lrn.wants()    # offered by player, not listed
 
 

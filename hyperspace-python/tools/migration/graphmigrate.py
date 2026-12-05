@@ -79,7 +79,7 @@ from hyperspace.schema import (
     wire_end,
 )
 
-from . import backdrops, cameraids, idrule, patternids, shapeids
+from . import backdrops, cameraids, idrule, instanceids, patternids, shapeids
 from . import oldsection as O
 from .oldsection import wired_kind
 
@@ -162,7 +162,11 @@ NINETEEN = 19
 # `/20`: each scene's camera a camera node wired into it (`cameraids`)
 TWENTY_SCHEMA = f"{LOADABLE_KIND}/20"
 TWENTY = 20
-SAVE_SCHEMA = TWENTY_SCHEMA
+# `/21`: each geometry's copies an instancing node between it and its scene
+# (`instanceids`)
+TWENTY_ONE_SCHEMA = f"{LOADABLE_KIND}/21"
+TWENTY_ONE = 21
+SAVE_SCHEMA = TWENTY_ONE_SCHEMA
 # an old section's first backdrop, which an effect placed after the scene sat after
 OLD_BACKDROP = "backdrop"
 # the keys `/10` retired: the module labels and the desk templates
@@ -3608,4 +3612,9 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
         doc = cameraids.loadable(doc, migrate_notes)
         from_show = {cameraids.rename(k) for k in from_show}
         doc = {**doc, "schema": TWENTY_SCHEMA}
+    if version is None or version < TWENTY_ONE:
+        # the copies, last: every step above reads and writes the old ids
+        doc = instanceids.loadable(doc, migrate_notes)
+        from_show = {instanceids.rename(k) for k in from_show}
+        doc = {**doc, "schema": TWENTY_ONE_SCHEMA}
     return Forward(doc, tuple(notes), tuple(migrate_notes), migrated, frozenset(from_show))

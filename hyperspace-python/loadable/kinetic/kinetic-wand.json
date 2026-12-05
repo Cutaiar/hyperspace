@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/20",
+ "schema": "hyperspace.loadable/21",
  "name": "kinetic-wand",
  "note": "Hold a Joy-Con or a DualSense like a wand. Tilt it and the whole field tilts with it, like a tray of marbles. Wave it about and the field sparkles; shake it hard for a burst. The trigger spreads the field out. With hands instead: pull them apart to spread the field, raise the right hand to make it swarm.",
  "graph": {
@@ -11,7 +11,8 @@
    },
    {
     "kind": "camera"
-   }
+   },
+   {"kind": "instances"}
   ],
   "wires": [
    {
@@ -20,6 +21,10 @@
    },
    {
     "from": "shape.1",
+    "to": "instances.1.geometry"
+   },
+   {
+    "from": "instances.1",
     "to": "scene.geometry"
    },
    {
@@ -58,12 +63,12 @@
   "shape.1.form": 7,
   "shape.1.faces": true,
   "pattern.1.mode": 11,
-  "view.instances": 27,
-  "view.inst_layout": 3,
-  "view.inst_motion": 1,
-  "view.inst_amp": 0.1,
-  "view.inst_spacing": 1.2,
-  "view.inst_fit": true,
+  "instances.1.count": 27,
+  "instances.1.layout": 3,
+  "instances.1.motion": 1,
+  "instances.1.amplitude": 0.1,
+  "instances.1.spacing": 1.2,
+  "instances.1.fit": true,
   "shape.1.speed": 0.3,
   "glimmer.1.on": true,
   "glimmer.1.amount": 0.0,
@@ -114,19 +119,19 @@
   },
   {
    "source": "hands:gap",
-   "target": "view.inst_spacing",
+   "target": "instances.1.spacing",
    "op": "push",
    "value": 0.6
   },
   {
    "source": "hand:right.y",
-   "target": "view.inst_amp",
+   "target": "instances.1.amplitude",
    "op": "position",
    "value": 1.0
   },
   {
    "source": "hand:left.y",
-   "target": "view.inst_rate",
+   "target": "instances.1.rate",
    "op": "position",
    "value": 0.7
   },

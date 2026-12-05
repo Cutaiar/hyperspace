@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The one migration: a library to the schemas this build reads — every
-loadable patch to ``hyperspace.loadable/20``, every patch to the current
+loadable patch to ``hyperspace.loadable/21``, every patch to the current
 ``hyperspace.patch``, its shows to install files, and this Mac's ``bindings.json``
-to ``hyperspace.bindings/10``.
+to ``hyperspace.bindings/11``.
 
 The app opens only those schemas and refuses an older file in words naming
 this tool; every step that lifts an old file lives in `tools/migration/`,
@@ -20,11 +20,11 @@ never see the other Mac: quit there first), then, in this order, because of what
 2. **The trash is deleted, not converted**: ``<library>/trash`` and
    ``presets-backup-*``.
 3. **The retaper,** a no-op after the first (`retaper_plan`); then this Mac's
-   ``<home>/bindings.json`` to ``hyperspace.bindings/10`` (`migration.bindings`: kept beside
+   ``<home>/bindings.json`` to ``hyperspace.bindings/11`` (`migration.bindings`: kept beside
    itself as ``bindings.json.bak-v<schema>`` first; with no ``bindings.json``, an old
    ``<home>/midi_map.json`` is read into one, and left as it is); then module presets and
    older patches into the current one (`group_plan`, `migration.fragments`).
-4. **Every loadable patch to** ``hyperspace.loadable/20``, in place: lifted by
+4. **Every loadable patch to** ``hyperspace.loadable/21``, in place: lifted by
    `migration.loadables.migrate` (the point clouds the patch's own nodes, one per cloud
    device this Mac lists that its scene drew; an old file takes the eye, looks and cuts of
    **the environment's show**: ``--show NAME``, else this Mac's last show, else the library's one
@@ -95,7 +95,7 @@ PROJECTS = "projects"
 INSTALLS = "installs"
 SHOW_SUFFIX = ".hyp.json"
 BACKUP_PREFIX = "library-backup-"
-NEWEST = "hyperspace.loadable/20"
+NEWEST = "hyperspace.loadable/21"
 NEW = "/" + NEWEST.rpartition("/")[2]     # how the words say it ("/17")
 OLD_BACKUPS = "presets-backup-"           # a hand-made copy, deleted with the trash
 TRASH = "trash"
@@ -763,7 +763,8 @@ def group_plan(library: Path) -> tuple[list[tuple[Path, Path, bytes]], list[str]
     in place. A group patch's values that another group holds today move
     into a patch of that group of the same name (`migration.fragments.split`,
     ``<library>/patches/<that group>/<file>``: a view patch's faces pattern
-    values, an fx patch's faces map; a name that group already holds is not
+    values, an fx patch's faces map, a view or cloud patch's copies; a name
+    that group already holds is not
     written over: the patch takes the next free name, said).
     Returns ((from, to, the
     bytes) — a file it makes from where it comes from, `Made` —, the words for what is left: a file that will not read, a

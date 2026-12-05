@@ -73,9 +73,11 @@ def test_lift_renames_to_the_lowest_ids_and_records_each_crossing_as_a_port():
 
 def test_a_lifted_node_takes_its_own_knobs_and_no_shared_ones(tmp_path):
     # over the whole registry: where `patches._param_rows` gives a frame kind's param an
-    # owner it is the node the canvas puts it on; no frame kind owns a shared meta group's
+    # owner it is the node the canvas puts it on (`graphview.OWNERS`); no frame kind owns a
+    # shared meta group's, and none owns one by a table: the shape's, the faces pattern's
+    # and an instancing node's are read off their ids
     app = headless.make_app(tmp_path)
-    frame_kinds = ("scene", "shape.1", "pattern.1")
+    frame_kinds = ("scene", "shape.1", "pattern.1", "instances.1")
     mem = patches._Members(frame_kinds)
     owned = 0
     for p in app.reg:
@@ -88,10 +90,10 @@ def test_a_lifted_node_takes_its_own_knobs_and_no_shared_ones(tmp_path):
         rule = graphview.OWNERS.get(p.group)
         got = rule(pid, None) if callable(rule) else rule
         assert got == who, pid
-    # (the shape's copies, `view.instances` and `view.inst_*`: every other
-    # frame node's params are read off their ids)
-    assert owned == 8
+    assert owned == 0
     assert mem.owns("pattern.1.mode") and mem.owns("pattern.1.mod.3")
+    assert mem.owns("instances.1.count") and mem.owns("shape.1.scale")
+    assert not patches._Members(("shape.1",)).owns("instances.1.count")
     # the dream is an effect: it owns its `fx.dream.*`, no other part's; the trail's parts
     # own their own
     only_dream = patches._Members(("dream.1",))

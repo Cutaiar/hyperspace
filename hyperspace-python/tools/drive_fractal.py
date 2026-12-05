@@ -48,7 +48,8 @@ def script(d, panel):
                 else:
                     panel.library.loaded_patch.load(patch)
                 reg["shape.1.faces"].set(True)
-                reg["view.instances"].set_value(1)
+                if "instances.1.count" in reg:      # one copy, where the look copies it
+                    reg["instances.1.count"].set_value(1)
                 yield from d.wait(2)
             reg["shape.1.form"].set(shape_index(name))
             reg["shape.1.reset"].fire()

@@ -55,7 +55,7 @@ def test_a_source_qualified_with_the_primarys_own_role_reads_the_bare_lanes(tmp_
 
     r = rig(tmp_path=tmp_path, full=True)
     table = Bindings([Binding("pad@pad:S", "shape.1.faces", "toggle"),
-                      Binding("axis@pad:RT", "view.inst_amp", "position", 1.0)])
+                      Binding("axis@pad:RT", "instances.1.amplitude", "position", 1.0)])
     table.primaries = {"axis": "pad", "pad": "pad", "hat": "pad"}
     router = Router(r.reg, table)
     one, two = TwoPadsPad(), TwoPadsPad()
@@ -70,7 +70,7 @@ def test_a_source_qualified_with_the_primarys_own_role_reads_the_bare_lanes(tmp_
     assert router.claimed("axis") == {5}
     router.modulate()
     r.reg.apply()
-    amp = r.reg["view.inst_amp"]
+    amp = r.reg["instances.1.amplitude"]
     assert amp.value == pytest.approx(amp.hi)             # TwoPadsPad's RT is all the way
 
     # two routers over one `Sources`, two tables with different primaries: two answers

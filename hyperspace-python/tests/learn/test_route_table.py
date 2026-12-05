@@ -26,18 +26,18 @@ def test_a_hand_learn_lands_a_position_route_in_the_patch_with_no_file_or_midi(r
     loadable patch's) — no MidiIO exists here. On an owned target it is held
     in `pending`; a new learn forgets it."""
     lrn, t = rig.learn, rig.table
-    lrn.arm("view.inst_amp")
-    assert lrn.learning == "view.inst_amp"
+    lrn.arm("instances.1.amplitude")
+    assert lrn.learning == "instances.1.amplitude"
     lrn.learn_source("hand:3", when="hand:14")
     assert lrn.learning is None and lrn.pending is None
-    b = t.owner("view.inst_amp")
+    b = t.owner("instances.1.amplitude")
     assert (b.source, b.op, b.value, b.when) == ("hand:3", "position", 1.0, "hand:14")
-    assert "learned view.inst_amp" in lrn.last and not lrn.refused
+    assert "learned instances.1.amplitude" in lrn.last and not lrn.refused
     assert not (tmp_path / "bindings.json").exists()
-    lrn.arm("view.inst_amp")
+    lrn.arm("instances.1.amplitude")
     lrn.learn_source("hand:7")
     assert lrn.pending is not None and lrn.pending[1] is b and "replace?" in lrn.last
-    assert t.owner("view.inst_amp") is b                       # untouched while it asks
+    assert t.owner("instances.1.amplitude") is b                       # untouched while it asks
     lrn.arm("no.such.param")
     assert lrn.pending is None                                 # a new learn forgets it
     lrn.learn_source("hand:7")                                 # unknown target: nothing
@@ -125,7 +125,7 @@ def test_a_one_sided_axis_on_a_one_sided_param_is_the_fader_at_one(rig):
     for u in (0.0, 0.4, 1.0):                    # the hand is the fader, end to end
         played(rig, u, 0.0, lane=7)
         assert p.eff_norm == pytest.approx(u)
-    for pid in ("shape.1.speed", "view.inst_amp", "shape.1.scale", "shape.1.lines_alpha"):
+    for pid in ("shape.1.speed", "instances.1.amplitude", "shape.1.scale", "shape.1.lines_alpha"):
         b = learned(rig, pid, "hand:2")          # neither keyword: today's row
         assert b == Binding("hand:2", pid, "position", 1.0), pid
 
@@ -182,7 +182,7 @@ def test_a_discrete_or_whole_number_target_keeps_the_position_row(rig, pid):
         seen.add(int(p.value))
     assert seen == {2}                           # the push that is not learned: stuck
     rig.table.remove(rig.table.owner(pid))
-    for other in ("view.instances", pid):        # the axis ends on fx.dream.steps
+    for other in ("instances.1.count", pid):        # the axis ends on fx.dream.steps
         b = learned(rig, other, centred=True, depth=0.25)
         assert b == Binding("hand:3", other, "position", 1.0), other
     seen = set()

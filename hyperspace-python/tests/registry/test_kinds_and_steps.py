@@ -4,6 +4,7 @@ the has-predicate walk."""
 import math
 
 import pytest
+from support.faces_view import copies_of
 from support.params import make
 
 from hyperspace.geometry import SHAPES
@@ -30,13 +31,13 @@ def _frame(reg, *mods):
 
 def test_each_range_clamps_or_wraps_by_its_kind(rig):
     reg, view, *_ = rig
-    inst = reg["view.instances"]
+    inst = reg["instances.1.count"]
     inst.set_norm(1.0)
-    assert view.instances == 4096 and isinstance(view.instances, int)
+    assert copies_of(view).count == 4096 and isinstance(copies_of(view).count, int)
     inst.set_value(-5)
-    assert view.instances == 0          # the floor is zero
+    assert copies_of(view).count == 0          # the floor is zero
     inst.step(3)
-    assert view.instances == 3
+    assert copies_of(view).count == 3
     z = reg["shape.1.scale"]
     z.set_norm(0.5)  # log: halfway is the geometric middle — 1×, the range's ends about it
     assert shape_of(view).zoom == pytest.approx(math.sqrt(z.lo * z.hi)) == pytest.approx(1.0)
@@ -118,7 +119,7 @@ def test_nudge_and_scale_move_the_base_and_return_what_they_applied(rig):
     was applied — and never snapped to a detent, so a tapered param takes a
     fraction of a step per frame and adds it up."""
     reg, view, *_ = rig
-    yaw, zoom, inst = reg["shape.1.yaw"], reg["shape.1.scale"], reg["view.instances"]
+    yaw, zoom, inst = reg["shape.1.yaw"], reg["shape.1.scale"], reg["instances.1.count"]
     # wrap: the whole delta always lands
     yaw.set_value(math.pi - 0.1)
     assert yaw.nudge(0.3) == 0.3
@@ -136,8 +137,8 @@ def test_nudge_and_scale_move_the_base_and_return_what_they_applied(rig):
     assert zoom.scale(2.0) == pytest.approx(2.0)          # lo is above zero: fine
     # an integer range stays integer
     inst.set_value(4)
-    assert inst.nudge(0.4) == 0 and view.instances == 4
-    assert inst.nudge(0.6) == 1 and view.instances == 5
+    assert inst.nudge(0.4) == 0 and copies_of(view).count == 4
+    assert inst.nudge(0.6) == 1 and copies_of(view).count == 5
     # a tapered param: 20 sub-detent nudges add up to one detent's move
     d = reg["shape.1.depth4"]
     d.set_position(80)

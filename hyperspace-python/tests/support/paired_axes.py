@@ -10,7 +10,7 @@ from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.learn import Learn
 from hyperspace.library import Library
-from hyperspace.params import build_registry
+from hyperspace.params import build_registry, declare_nodes
 from hyperspace.render import ViewState
 from hyperspace.routing import Bindings, Router
 
@@ -41,6 +41,7 @@ def rig(tmp_path):
     control = Control(chain)
     lib = Library(tmp_path)
     reg = build_registry(ViewState(), control, NS(chain=chain), lib.install)
+    declare_nodes(reg, "instances", ["instances.1"])   # the shape's copies' node
     path = tmp_path / "bindings.json"
     table = Bindings.load(path)
     router = Router(reg, table)

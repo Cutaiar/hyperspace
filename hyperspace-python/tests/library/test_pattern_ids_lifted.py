@@ -44,7 +44,7 @@ def _eighteen(**over):
 def test_an_eighteen_names_the_pattern_and_its_params():
     got = loadables.migrate(_eighteen())
     out = got.doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/20"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/21"
     assert out["values"] == {"pattern.1.mode": 3, "pattern.1.mix": 0.5,
                              "pattern.1.media_path": 2, "pattern.1.media_alpha": 0.4,
                              "pattern.1.mod.3": 1.5, "shape.1.faces": True}
@@ -88,7 +88,7 @@ def test_a_patch_nine_names_the_pattern_in_its_wires_ports_and_rows():
            "layout": {"render:pattern": [0, 0]}}
     notes: list[str] = []
     out = fragments.forward(doc, None, notes)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/11"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/12"
     assert out["nodes"] == [{"kind": "pattern"}]
     assert out["wires"] == [{"from": "pattern.1", "to": "acid.1.image"}]
     assert out["values"] == {"pattern.1.mode": 2, "pattern.1.mod.7": 0.5}
@@ -104,10 +104,10 @@ def test_a_patch_nine_names_the_pattern_in_its_wires_ports_and_rows():
 
 def test_a_group_patch_moves_the_values_another_group_holds_into_that_groups_patch():
     view_doc = {"schema": "hyperspace.patch/9", "name": "v", "note": "n", "group": "view",
-                "values": {"view.pattern": 4, "view.instances": 3}}
+                "values": {"view.pattern": 4, "view.bright": 0.7}}
     notes: list[str] = []
     out, moved = fragments.split(view_doc, None, notes)
-    assert out["values"] == {"view.instances": 3}
+    assert out["values"] == {"shape.1.bright": 0.7}
     said = ("pattern.1.mode from the view group's patch 'v'. Recalling it sets pattern.1.mode "
             "and puts the pattern group's other settings back to their defaults.")
     assert moved == [{"schema": patches.SCHEMA, "name": "v", "note": f"{said} n",
@@ -155,8 +155,8 @@ def test_a_librarys_view_and_fx_presets_recall_their_moved_values_from_their_new
     (tmp_path / "view" / "look.json").write_text(json.dumps({
         "schema": "hyperspace.preset/1", "name": "look", "group": "view",
         "values": {"view.pattern": 4, "view.pattern_mix": 0.3, "view.media_mode": 2,
-                   "view.instances": 3}}))
-    for group, name, values in (("view", "glow", {"view.pattern": 6, "view.instances": 2}),
+                   "view.bright": 0.7}}))
+    for group, name, values in (("view", "glow", {"view.pattern": 6, "view.bright": 0.6}),
                                 ("fx", "map", {"shape.1.face_map": 1})):
         (tmp_path / "patches" / group).mkdir(parents=True, exist_ok=True)
         (tmp_path / "patches" / group / f"{name}.json").write_text(json.dumps({
@@ -177,7 +177,7 @@ def test_a_librarys_view_and_fx_presets_recall_their_moved_values_from_their_new
     lib.attach(reg)
     lib.load("view", "look")
     lib.load("pattern", "look")
-    assert reg["view.instances"].value == 3
+    assert reg["shape.1.bright"].value == pytest.approx(0.7)
     assert (reg["pattern.1.mode"].value, reg["pattern.1.mix"].value,
             reg["pattern.1.media_path"].value) == (4, pytest.approx(0.3), 2)
     lib.load("pattern", "glow")                        # the pattern group's own, kept
@@ -201,7 +201,7 @@ def test_a_companion_that_is_not_written_leaves_its_source_unmigrated_and_says_w
     """A write failure on a file the migration makes is said by that file's
     path, its source preset is neither moved nor rewritten, and the run says
     something is left (so the tool's status is a failure)."""
-    src = _view_preset(tmp_path, "look", "look", {"view.pattern": 4, "view.instances": 3})
+    src = _view_preset(tmp_path, "look", "look", {"view.pattern": 4, "view.bright": 0.7})
     before = src.read_bytes()
     tool = _tool()
     try:
@@ -232,7 +232,7 @@ def test_a_companion_is_never_named_by_a_name_its_group_lists_already(tmp_path):
     view)`, and that name recalls the moved values."""
     from support.params import make
 
-    _view_preset(tmp_path, "My Look Final", "look", {"view.pattern": 4, "view.instances": 3})
+    _view_preset(tmp_path, "My Look Final", "look", {"view.pattern": 4, "view.bright": 0.7})
     (tmp_path / "patches" / "pattern").mkdir(parents=True)
     (tmp_path / "patches" / "pattern" / "look-v2.json").write_text(json.dumps({
         "schema": patches.SCHEMA, "name": "look", "group": "pattern",
@@ -252,7 +252,7 @@ def test_a_companion_is_never_named_by_a_name_its_group_lists_already(tmp_path):
     lib.load("pattern", "look (from view)")
     assert reg["pattern.1.mode"].value == 4
     lib.load("view", "look")
-    assert reg["view.instances"].value == 3
+    assert reg["shape.1.bright"].value == pytest.approx(0.7)
 
 
 def test_a_companion_never_writes_over_anything_at_its_path_or_a_patch_of_any_case(tmp_path):
@@ -310,7 +310,7 @@ def test_a_bindings_eight_names_the_patterns_params_and_nothing_else():
                         {"source": "param:pattern.mod.0", "target": "b:0", "op": "abs"},
                         {"source": "key:Z", "target": "shape.1.reset", "op": "fire"}]}
     out, notes = bindings.migrate(doc)
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/10"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/11"
     rows = [(r["source"], r["target"]) for r in out["bindings"]]
     assert rows == [("cc:0:51", "pattern.1.mix"), ("param:pattern.1.mod.0", "b:0"),
                     ("key:Z", "shape.1.reset")]
@@ -340,7 +340,7 @@ def test_the_app_reads_no_eighteen_and_no_old_pattern_id():
                                                         where="t")
     with pytest.raises(ValueError, match="run tools/migrate_library.py"):
         patches.forward({"schema": "hyperspace.patch/9", "name": "p"})
-    assert "hyperspace.bindings/10" in routing.refusal({"schema": "hyperspace.bindings/8",
+    assert "hyperspace.bindings/11" in routing.refusal({"schema": "hyperspace.bindings/8",
                                                        "bindings": []})
     spec = G.read_graph({"frame": "wired",
                          "wires": [{"from": "pattern", "to": "shape.1.faces"}]})

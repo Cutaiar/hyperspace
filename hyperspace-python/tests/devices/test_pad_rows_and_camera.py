@@ -33,7 +33,7 @@ def test_the_pad_feeds_its_lanes_fires_its_rows_and_its_unrouted_stick_orbits(bu
     assert r.router.rests["axis"] == list(gp.LANE_RESTS)
     assert float(r.router.feeds["axis"][0]) == pytest.approx(1.0)
     assert yaw.base > y0                                     # the left stick orbits
-    r.table.add(Binding("axis:LX", "view.inst_amp", "position", 1.0))
+    r.table.add(Binding("axis:LX", "instances.1.amplitude", "position", 1.0))
     y1 = yaw.base
     pad.frame(axes=[1.0, 0.0, 0.0, 0.0, -1.0, -1.0])
     frame(r)

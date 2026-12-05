@@ -8117,7 +8117,7 @@ turned during the learn completes it.
 
 **Do:** Shape panel: right-click Position X (or any centred setting) →
 **Learn pad**, push the right stick left. Then right-click
-Field amp (shape panel) → **Learn pad**, squeeze RT.
+Amplitude (an instancing node's panel) → **Learn pad**, squeeze RT.
 
 **Right if:** the ROUTING page shows `right stick X pushes` on the first
 and `right trigger positions` on the second; the first swings about its
@@ -8227,17 +8227,17 @@ copy.
 1. Plug in the second controller. Add an entry: `role = "launch"`,
    `kind = "midi"`, `profile = "generic"`, `port = "<part of its
    name>"`; save.
-2. Right-click Field amp (shape panel) → **Learn desk**, turn a knob on the
+2. Right-click Amplitude (an instancing node's panel) → **Learn desk**, turn a knob on the
    second controller, and sweep it through the slider's value.
 3. Turn the APC40 knob with the same number. Save the preset as a copy,
    load another, load it back.
 
 **Right if:** (1) `launch · midi · connected · 0 sources · <its port> ·
 0 bindings`; its lights do nothing new (the app sends it nothing). (2)
-the footer says "learned view.inst_amp ← MIDI CC n ch1 on launch (into
+the footer says "learned instances.1.amplitude ← MIDI CC n ch1 on launch (into
 the preset)"; the knob takes hold once it passes the value, then drives
 it. (3) the APC40's knob does not move it; any APC40 knob already on
-Field amp still works; after the reload the second knob still works.
+Amplitude still works; after the reload the second knob still works.
 
 **Wrong if:** "error: … matches no port" (give the entry a `port`); the
 APC40's same knob moves it; the controller's lights flicker.

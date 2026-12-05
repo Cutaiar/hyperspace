@@ -5,6 +5,8 @@ while changes keep coming and closes after the settle time."""
 import math
 
 import pytest
+from support.faces_view import copies_of
+from support.loadable import have_instances
 from support.undo import DT, SETTLE, boot, cc, frames, labels, settle
 
 from hyperspace import routing, undo
@@ -172,20 +174,23 @@ def test_the_desk_glide_can_never_outlast_the_settle_time(rig):
 def test_a_count_taken_to_zero_is_one_step_and_comes_back(rig):
     """The instance count reaches 0 (nothing drawn) from the slider's left end as
     one step; Ctrl+Z, the `edit.undo` trigger, brings it back and redo takes it again."""
-    p = rig.reg["view.instances"]
+    have_instances(rig)        # an instancing node copies the shape: its count is a param
     settle(rig)
-    was = rig.view.instances
+    rig.undo.clear()
+    p = rig.reg["instances.1.count"]
+    settle(rig)
+    was = copies_of(rig.view).count
     assert was >= 1 and labels(rig) == []
     p.set_norm(0.0)
     settle(rig)
-    assert rig.view.instances == 0
+    assert copies_of(rig.view).count == 0
     assert len(rig.undo.stack) == 1
     rig.reg["edit.undo"].fire()
     frames(rig, 5)
-    assert rig.view.instances == was and rig.undo.stack == []
+    assert copies_of(rig.view).count == was and rig.undo.stack == []
     rig.reg["edit.redo"].fire()
     frames(rig, 5)
-    assert rig.view.instances == 0
+    assert copies_of(rig.view).count == 0
 
 
 

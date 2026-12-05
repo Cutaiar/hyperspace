@@ -1,8 +1,8 @@
 """The loadable patch: one file that holds everything a performance moment is.
-A save writes ``hyperspace.loadable/20`` (`SAVE_SCHEMA`), and a load reads
+A save writes ``hyperspace.loadable/21`` (`SAVE_SCHEMA`), and a load reads
 that schema only.
 
-  {"schema": "hyperspace.loadable/20", "name": "TRIP", "note": "…",
+  {"schema": "hyperspace.loadable/21", "name": "TRIP", "note": "…",
    "values": {id: base, …},            the patch part (params.PARTS)
    "routes": [row, …],                 the performer rows (routing.Binding)
    "desk":   [row, …],                 the APC40's patch layer (routing.Binding)
@@ -455,12 +455,13 @@ class GraphSection:
         ``hands``, ``switch``, ``resize``, ``delay``, ``matte``, ``cut``,
         ``segment``, ``key`` (the nodes keyed), ``handmask``, ``bodymask``,
         ``cloud``, ``composite``, ``pattern`` (the faces pattern, entered or
-        wired), ``camera`` and ``channel`` (the media channels' letters)."""
+        wired), ``camera``, ``instances`` and ``channel`` (the media channels'
+        letters)."""
         if spec is None:
             return {"fx": frozenset(), "hands": [], "switch": [], "resize": [], "delay": [],
                     "matte": [], "cut": [], "segment": [], "key": [], "cloud": [],
                     "handmask": [], "bodymask": [], "composite": [], "pattern": [],
-                    "camera": [], "channel": []}
+                    "camera": [], "instances": [], "channel": []}
         return {"fx": frozenset(spec.effect_names()),
                 # the hands nodes, by their entries
                 "hands": [wired_hands_name(h.n) for h in spec.hands],
@@ -482,6 +483,8 @@ class GraphSection:
                 or any(PATTERN in (w.src, w.node) for w in spec.all_wires()) else [],
                 # the cameras, by their entries
                 "camera": [x.name for x in spec.cameras],
+                # the instancing nodes, by their entries
+                "instances": [x.name for x in spec.instancers],
                 # the nodes the graph keys (black is clear)
                 "key": list(getattr(spec, "keys", ())),
                 # the media channels, by letter: entered, wired or keyed

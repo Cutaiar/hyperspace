@@ -220,7 +220,7 @@ def test_a_value_typed_into_a_slider_commits_at_enter_or_tab_and_takes_focus(scr
 
     def body():
         screen.panel._slider(pid)
-        screen.panel._slider("view.inst_persp")
+        screen.panel._slider("shape.1.lines_alpha")
     screen.body = body
     screen.frame(2)
     click_for_text(screen.frame, screen.d.centre(pid), ctrl())
@@ -246,7 +246,7 @@ def test_every_typed_writer_reports_the_hand_before_it_writes(screen, writer):
     label on the real macros panel: the typed commit takes focus to the deck and opens it."""
     rig = screen.rig
     if writer == "fader":
-        pid = "view.instances"
+        pid = "shape.1.depth4"
         meta_has_the_focus(rig)
         p = rig.one.reg[pid]
         was = p.base

@@ -19,31 +19,24 @@ def test_the_faces_opacity_shows_only_while_the_faces_are_on(tmp_path, monkeypat
         assert x1 - x0 > 100
 
 
-def test_the_copies_rows_past_the_count_show_only_with_more_than_one(tmp_path, monkeypatch):
-    with shape_page(tmp_path, monkeypatch) as (r, d):
-        assert "view.inst_persp" in d.rects and "view.inst_layout" in d.rects
-        r.reg["view.instances"].set(1)
-        d.run(d.wait(2))
-        assert "view.instances" in d.rects and "view.inst_fit" in d.rects
-        assert "view.inst_layout" not in d.rects and "view.inst_persp" not in d.rects
-
-
 def test_selecting_the_shape_shows_its_state_in_sections_under_the_wireframe(tmp_path,
                                                                              monkeypatch):
     with shape_pane(tmp_path, monkeypatch) as (r, d):
         assert ui_pane.showing(r.panel) == "selection"
         assert r.panel.graph_selected == "render:shape.1"
-        assert ui_shape.shown(r.panel) == ("shape", "transform", "spin", "look", "copies")
+        assert ui_shape.shown(r.panel) == ("shape", "transform", "spin", "look")
         # every section's params, by id, in the pane
         for pid in ("shape.1.form", *ui_shape.TRANSFORM, *ui_shape.SPIN, "shape.1.bright",
                     "shape.1.depth4", "shape.1.points", "shape.1.lines", "shape.1.three_d",
-                    "shape.1.screen_strokes", "shape.1.face_map", "view.instances"):
+                    "shape.1.screen_strokes", "shape.1.face_map"):
             d.rect(pid)                                     # drawn (raises if not)
         # the sections run top to bottom in their order
         tops = [d.rect(pid)[1] for pid in ("shape.1.form", "shape.1.position.x",
                                            "shape.1.plane.XY", "shape.1.bright",
-                                           "view.instances")]
+                                           "shape.1.face_map")]
         assert tops == sorted(tops)
+        # its copies are an instancing node's: none of their controls here
+        assert not any(pid.startswith("instances.") for pid in d.rects)
         # no section page and no "open on" chip: the panel is the shape's whole editor
         assert "graph.side.open" not in d.rects
         node = next(n for n in ui_graph.view_of(r.panel).nodes if n.id == "render:shape.1")
@@ -57,12 +50,10 @@ def test_the_fractal_section_shows_only_while_the_shape_is_a_fractal(tmp_path, m
         assert not any(pid in d.rects for pid in ui_shape.FRACTAL)
         r.reg["shape.1.form"].set(shape_index("Menger sponge"))
         d.run(d.wait(3))
-        assert ui_shape.shown(r.panel) == ("shape", "transform", "spin", "look", "fractal",
-                                           "copies")
+        assert ui_shape.shown(r.panel) == ("shape", "transform", "spin", "look", "fractal")
         for pid in ui_shape.FRACTAL:
             d.rect(pid)
-        assert d.rect("shape.1.face_map")[1] < d.rect("shape.1.frac_dive")[1] \
-            < d.rect("view.instances")[1]
+        assert d.rect("shape.1.face_map")[1] < d.rect("shape.1.frac_dive")[1]
         r.reg["shape.1.form"].set(shape_index("24-cell"))
         d.run(d.wait(3))
         assert not any(pid in d.rects for pid in ui_shape.FRACTAL)
@@ -93,12 +84,11 @@ def test_the_fractal_words_say_how_deep_the_view_is_and_what_a_grab_holds(tmp_pa
 
 
 def test_a_select_on_the_shapes_panel_keeps_clear_of_every_label(tmp_path, monkeypatch):
-    """The copies' selects and what the faces show, with every row up and the fractal's section
-    drawn: each select's trigger ends before the next row's slider label (a binding menu's own
-    target) begins, so a right-click on a label opens that label's param's menu."""
+    """What the faces show, with every row up and the fractal's section drawn: the select's
+    trigger ends before the next row's slider label (a binding menu's own target) begins, so a
+    right-click on a label opens that label's param's menu."""
     from imgui_bundle import imgui
 
-    from hyperspace.field import NAMES
     from hyperspace.ui import Panel
 
     labels: dict[str, tuple] = {}
@@ -111,14 +101,11 @@ def test_a_select_on_the_shapes_panel_keeps_clear_of_every_label(tmp_path, monke
     monkeypatch.setattr(Panel, "_ctx_label", ctx_label)
     with shape_pane(tmp_path, monkeypatch) as (r, d):
         r.reg["shape.1.form"].set(shape_index("Menger sponge"))
-        r.reg["view.instances"].set(12)
-        r.reg["view.inst_layout"].set(NAMES.index("fcc"))
-        r.reg["view.inst_motion"].set(1)
         d.run(d.wait(3))
         labels.clear()
         d.run(d.wait(1))
-        assert {"view.inst_amp", "view.inst_rate", "shape.1.frac_dive"} <= set(labels)
-        for pid in ("shape.1.face_map", "view.inst_layout", "view.inst_motion"):
+        assert {"shape.1.frac_dive"} <= set(labels)
+        for pid in ("shape.1.face_map",):
             x0, y0, x1, y1 = d.rect(pid)
             for other, (lx0, ly0, lx1, ly1) in labels.items():
                 if other != pid:

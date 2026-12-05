@@ -13,7 +13,7 @@ from imgui_bundle import imgui, implot
 from support.fx import PageRig
 from support.routing import legacy6_routes
 from support.ui_pane import WIDE, _only
-from support.ui_shell import build_rig, frame, shape_frame
+from support.ui_shell import build_rig, frame, instances_frame, shape_frame, with_instances
 from ui_driver import WIDGETS, Driver
 
 from hyperspace import (
@@ -94,17 +94,13 @@ def _every_pane_body(tmp_path, monkeypatch):
 
 
 def _shape_panel(tmp_path, monkeypatch, form):
-    """The shape node selected, on a polytope and on a fractal, every copies row up: its
-    panel's sections draw no id twice."""
-    from hyperspace.field import NAMES
+    """The shape node selected, on a polytope and on a fractal: its panel's sections draw no
+    id twice."""
     from hyperspace.geometry import shape_index
     with build_rig(tmp_path) as r:
         r.panel.desk = False
         imgui.get_io().display_size = imgui.ImVec2(*WIDE)
         r.reg["shape.1.form"].set(shape_index(form))
-        r.reg["view.instances"].set(12)
-        r.reg["view.inst_layout"].set(NAMES.index("fcc"))
-        r.reg["view.inst_motion"].set(1)
         d = Driver(step=lambda: shape_frame(r.panel))
         d.record(monkeypatch.setattr)
         d.run(d.wait(3))
@@ -118,6 +114,32 @@ def _shape_panel(tmp_path, monkeypatch, form):
             monkeypatch.setattr(imgui, fn, rec)
         d.step()
         assert any("shape.1.rate.XY" in label for _, label in ids)
+        no_repeats(ids)
+
+
+def _instances_panel(tmp_path, monkeypatch):
+    """The instancing node selected, every copies row up: its panel draws no id twice."""
+    from hyperspace.field import NAMES
+    with build_rig(tmp_path) as r:
+        with_instances(r.loaded_patch)
+        r.panel.desk = False
+        imgui.get_io().display_size = imgui.ImVec2(*WIDE)
+        r.reg["instances.1.count"].set(12)
+        r.reg["instances.1.layout"].set(NAMES.index("fcc"))
+        r.reg["instances.1.motion"].set(1)
+        d = Driver(step=lambda: instances_frame(r.panel))
+        d.record(monkeypatch.setattr)
+        d.run(d.wait(3))
+        ids: list[tuple[int, str]] = []
+        for fn in PANE_WIDGETS:
+            real = getattr(imgui, fn)
+
+            def rec(label, *a, _real=real, **k):
+                ids.append((imgui.get_id(label), label))
+                return _real(label, *a, **k)
+            monkeypatch.setattr(imgui, fn, rec)
+        d.step()
+        assert any("instances.1.perspective" in label for _, label in ids)
         no_repeats(ids)
 
 
@@ -270,6 +292,7 @@ ID_CASES = [
     pytest.param(_routing_page, (), id="ROUTING"),
     *(pytest.param(_shape_panel, (form,), id=f"the shape's panel on {form}")
       for form in ("24-cell", "Menger sponge")),
+    pytest.param(_instances_panel, (), id="the instancing node's panel"),
     *(pytest.param(_seq_page, (n,), id=f"SEQ with {5 + n} envelopes") for n in (0, 3, 11)),
     *(pytest.param(_tempo_row, (ids,), id=f"the clock and an LFO's view with {name}")
       for name, ids in (("4", [1, 2, 3, 4]), ("16", list(range(1, 17))),
