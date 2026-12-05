@@ -76,6 +76,7 @@ if "PYGLFW_LIBRARY" not in os.environ:
 import glfw
 import moderngl
 import numpy as np
+import setproctitle
 from imgui_bundle import imgui
 
 from . import (
@@ -2790,5 +2791,21 @@ def main(argv: list[str] | None = None) -> None:
     _restore_quit_signals(quitting)
 
 
-if __name__ == "__main__":
+PROCESS_NAME = "Hyperspace"
+
+
+def run() -> None:
+    """The console entry point: the process named, then `main`.
+
+    Named so that `ps`, `pgrep -x`, `pkill -x` and `killall` find Hyperspace
+    where they would find python. The name macOS gives the app itself (the Dock,
+    ⌘-Tab) is the interpreter's and stays python. Set here and not in `main`, so a
+    tool that calls `main` inside its own process keeps its own name. A restart
+    execs this entry point again, and the new image names itself the same way.
+    The title replaces the whole command line `ps` prints, flags included."""
+    setproctitle.setproctitle(PROCESS_NAME)
     main()
+
+
+if __name__ == "__main__":
+    run()
