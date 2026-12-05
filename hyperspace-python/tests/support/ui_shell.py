@@ -209,7 +209,7 @@ def instances_frame(panel):
 
 
 def head_menu(panel, key="graph.canvas"):
-    """One of GRAPH's head menus ("graph.canvas", "graph.areas"),
+    """One of GRAPH's head menus ("graph.canvas"),
     opened as a click on its chip opens it: one frame with the chip pressed."""
     real = ui.chip, ui.lit_chip
 
