@@ -1,0 +1,147 @@
+"""A whole band on one audio interface: node groups that bring the interface and
+one analyzer per microphone, and a loadable patch that gives each player a part
+of the shape of their own.
+
+A player is a **voice**: a family of the shape's params nothing else drives (a
+target has one performer). Drums are size and punch, the bass the 4D turns, the guitar the 3D tumble, the vocals the 4D
+cross-section's phases, and the backing track (FL Studio) the copies. Each
+analyzer keeps the default six bands, so a route picks its lane by what the band
+hears: lane 0 sub, 1 bass, 2 low mid, 3 mid, 4 upper mid, 5 air.
+
+The devices are the environment's and the routes the look's, so they are two
+documents: `group_doc` (`patches.DEVICES`, no routes: a group's rows must
+involve its own members) and `look_doc` (a loadable patch whose rows read the
+analyzers' lanes by id). `tools/band_rig.py` writes both into a library. A
+mic moves to another input, or the interface to another name, without
+touching a route: `taps` and `device` are all that name hardware.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from . import patches, schema
+
+NAME = "Full band"
+LOOK = "full-band"
+FOLDER = "live-band"
+NOTE = ("A band on a Scarlett 18i20 and a backing track on BlackHole 16: an analyzer per "
+        "microphone. Spawn this group once; the look reads the analyzers by id. Input 8 is free.")
+LOOK_NOTE = ("Each player drives a part of the shape of their own. Drums: kick is size, snare "
+             "spins it and flashes the faces, the room tilts it. Bass: the three W turns. "
+             "Guitar: the 3D tumble and its sway. Vocals: the 4D phases. FL Studio: the copies. "
+             "Spawn the Full band group first, or its sections.")
+
+
+@dataclass(frozen=True)
+class Mic:
+    """One analyzer: its id, what it is called, the role of the interface it
+    listens to and the input (1-based)."""
+
+    ident: str
+    name: str
+    source: str
+    channel: int
+
+
+FACES = {"scarlett": "Scarlett 18i20", "fl": "BlackHole 16ch"}
+
+# a section of the band: its name and its analyzers
+SECTIONS: dict[str, tuple[Mic, ...]] = {
+    "Drums": (Mic("kick", "kick", "scarlett", 1), Mic("snare", "snare", "scarlett", 2),
+              Mic("room-l", "room left", "scarlett", 3), Mic("room-r", "room right", "scarlett", 4)),
+    "Bass": (Mic("bass", "bass", "scarlett", 5),),
+    "Guitar": (Mic("gtr", "guitar", "scarlett", 6),),
+    "Vocals": (Mic("vox", "vocals", "scarlett", 7),),
+    "FL Studio": (Mic("fl-mix", "FL master", "fl", 1), Mic("fl-drums", "FL drums", "fl", 2),
+                  Mic("fl-bass", "FL bass", "fl", 3), Mic("fl-lead", "FL lead", "fl", 4)),
+}
+MICS: tuple[Mic, ...] = tuple(m for mics in SECTIONS.values() for m in mics)
+
+# a route's feel: follow's attack and release in seconds (`motion.Motion`)
+HIT = {"mode": "follow", "atk": 0.004, "rel": 0.18}       # a drum hit
+SWELL = {"mode": "follow", "atk": 0.05, "rel": 0.5}       # a sustained note
+DRIFT = {"mode": "follow", "atk": 0.15, "rel": 0.9}       # an ambience
+
+# (analyzer, lane, target, depth, feel): a depth is a fraction of the target's
+# throw along its taper, so a wide or logarithmic throw takes a small one
+# DEBT: band-rig-one-shape
+ROUTES: tuple[tuple[str, int, str, float, dict], ...] = (
+    ("kick", 1, "shape.1.scale", 0.04, HIT),
+    ("kick", 0, "shape.1.position.y", 0.02, HIT),
+    ("snare", 2, "shape.1.speed", 0.25, HIT),
+    ("snare", 4, "shape.1.faces_opacity", 0.8, HIT),
+    ("room-l", 3, "shape.1.yaw", 0.1, DRIFT),
+    ("room-r", 3, "shape.1.pitch", 0.1, DRIFT),
+    ("bass", 0, "shape.1.rate.XW", 0.04, SWELL),
+    ("bass", 1, "shape.1.rate.YW", 0.04, SWELL),
+    ("bass", 2, "shape.1.rate.ZW", -0.04, SWELL),
+    ("gtr", 2, "shape.1.rate.XY", 0.04, SWELL),
+    ("gtr", 3, "shape.1.rate.XZ", -0.04, SWELL),
+    ("gtr", 4, "shape.1.rate.YZ", 0.04, SWELL),
+    ("gtr", 5, "shape.1.position.x", 0.03, SWELL),
+    ("vox", 2, "shape.1.phase.XY", 0.15, SWELL),
+    ("vox", 3, "shape.1.phase.XW", 0.15, SWELL),
+    ("vox", 4, "shape.1.phase.YW", -0.15, SWELL),
+    ("vox", 5, "shape.1.phase.ZW", 0.15, SWELL),
+    ("fl-mix", 1, "view.instances", 0.02, SWELL),
+    ("fl-drums", 1, "view.inst_amp", 0.5, HIT),
+    ("fl-bass", 0, "view.inst_spacing", 0.3, SWELL),
+    ("fl-lead", 4, "view.inst_rate", 0.5, SWELL),
+)
+
+# what the look sets under the routes: the faces on, so the snare's flash
+# shows, the copies fitted to the frame, and a base for each driven param that
+# has room to move
+VALUES: dict[str, float | bool] = {
+    "shape.1.faces": True,
+    "shape.1.faces_opacity": 0.15,
+    "shape.1.speed": 0.15,
+    "view.inst_fit": True,
+}
+
+
+def devices_of(mics: tuple[Mic, ...], device: str = FACES["scarlett"],
+               moved: dict[str, int] | None = None) -> list[dict]:
+    """The device members for `mics`: each interface they listen to once, then
+    the analyzers in order. `device` is the Scarlett's name as the system
+    lists it (a substring of it will do), `moved` an analyzer id to the input
+    it listens to instead."""
+    moved = moved or {}
+    names = {**FACES, "scarlett": device}
+    out = [{"role": role, "kind": "audio-in", "device": names[role], "channels": 0, "rate": 0}
+           for role in dict.fromkeys(m.source for m in mics)]
+    out += [{"role": m.ident, "kind": "analyzer", "source": m.source,
+             "taps": [[moved.get(m.ident, m.channel), 1.0]], "name": m.name} for m in mics]
+    return out
+
+
+def group_doc(section: str | None = None, device: str = FACES["scarlett"],
+              moved: dict[str, int] | None = None) -> dict:
+    """A group's patch document: the whole band's, or one `section`'s (a key of
+    `SECTIONS`)."""
+    mics = MICS if section is None else SECTIONS[section]
+    name = NAME if section is None else f"Band: {section}"
+    note = NOTE if section is None else f"{section}: " + ", ".join(m.name for m in mics) + "."
+    return {"schema": patches.SCHEMA, "name": name, "note": note, "nodes": [], "wires": [],
+            "values": {}, "modifiers": [], "routes": [], "desk": [], "macros": {}, "lfos": [],
+            "envs": [], "ports": [], "layout": {}, patches.DEVICES: devices_of(mics, device, moved)}
+
+
+def routes_of(mics: tuple[Mic, ...] = MICS) -> list[dict]:
+    """The look's routes, for the analyzers `mics` holds."""
+    held = {m.ident for m in mics}
+    return [{"source": f"lane@{who}:{lane}", "target": target, "op": "push", "value": depth,
+             "motion": dict(feel)} for who, lane, target, depth, feel in ROUTES if who in held]
+
+
+def look_doc() -> dict:
+    """The loadable patch: the scene chain, the rows from every analyzer and
+    the bases they push from."""
+    return {"schema": schema.SAVE_SCHEMA, "name": LOOK,
+            "note": LOOK_NOTE, "values": dict(VALUES), "routes": routes_of(), "macros": {},
+            "units": dict(patches.UNITS), "media": {"channels": {}},
+            "graph": {"frame": "wired", "nodes": [{"kind": "camera"}],
+                      "wires": [{"from": "camera.1", "to": "scene.camera"},
+                                {"from": "shape.1", "to": "scene.geometry"},
+                                {"from": "scene", "to": "output.all.image"}]}}
