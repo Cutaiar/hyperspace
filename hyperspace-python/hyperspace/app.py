@@ -2303,10 +2303,8 @@ def main(argv: list[str] | None = None) -> None:
     # an analyzer loadable patch carries its band layout; the library hands it to
     # control before restoring values
     library.on_layout("band", control.apply_layout)
-    # …and a saved band preset carries the layout back out; the
-    # scene combo and the strip keep each other posted
+    # …and a saved band preset carries the layout back out
     library.extra("band", lambda: {"layout": audio.chain.layout()})
-    library.on_load("band", control.scene_loaded)
     control.library = library
 
     # the deck (deck.py): the registry, the view state, the

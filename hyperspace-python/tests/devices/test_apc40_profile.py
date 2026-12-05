@@ -1,6 +1,7 @@
 """The APC40: modes on open and close, falling back to power-up mode, its default map."""
 
 import pytest
+from support import band_presets
 from support.hands_orbit import GRAB, YAW, Run, closing, fist
 from support.hands_orbit import app as orbit_app  # noqa: F401
 from support.midi import note, push, rig, shift  # noqa: F401
@@ -29,6 +30,7 @@ def test_a_desk_that_fell_back_to_generic_mode_is_put_back_once(rig):  # noqa: F
 
 
 def test_the_default_map_binds_real_params_one_control_per_key(rig):  # noqa: F811
+    band_presets.seed(rig.home)             # the analyzer rows open the repository's presets
     ids = set(rig.reg.ids())
     for b in rig.midi.bindings:
         assert b.target in ids, b

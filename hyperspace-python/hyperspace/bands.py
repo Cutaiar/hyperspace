@@ -8,10 +8,11 @@ The chain itself lives in analyzer.py and analyzer_pool.py (N bands, not six);
 this module keeps what it is made of — the reference band table (the six
 edges, planes and directions the legacy6 loadable patch and the parity oracle
 need), the headroom constants, the transfer functions and the per-band
-Params. The scenes are the band presets in library/band/*.json
-(control.SCENES names them). The reference's per-band attack / release
-windows live once, in `default_params()`, and `balanced.json` is pinned
-to that table by a test. The constants that belong to other layers live
+Params. The analyzer's presets are band module presets in the library
+(the repository's patches/band/*.json, copied in by tools/copy_patches.py).
+The reference's per-band attack / release windows live once, in
+`default_params()`, and `balanced.json` is pinned to that table by a
+test. The constants that belong to other layers live
 there: `DRIVE` (fader → rotation rate) is `params.DRIVE`, the meter's
 nominal line is `ui.NOM`.
 """
@@ -234,8 +235,7 @@ def default_band_params() -> Params:
     return Params(0, 0, 1, 1, 0.050, 0.300, 0.075, 0.80, 0.22)
 
 
-# A band past a scene's rows takes default_band_params() — the linear,
-# MID-timed strip above. The scenes themselves are the band presets in
-# library/band/*.json (control.SCENES names them in combo order); this
-# module holds no copy of them.
+# A band past a preset's rows takes default_band_params() — the linear,
+# MID-timed strip above. The presets themselves are band module presets in
+# the library; this module holds no copy of them.
 
