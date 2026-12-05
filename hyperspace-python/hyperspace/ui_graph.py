@@ -1055,7 +1055,6 @@ def band_height(avail_h: float, section: bool) -> float:
 
 def page(panel, dt: float) -> None:
     t0 = time.perf_counter()
-    ui._micro("graph")
     view = view_of(panel)
     st = _state(panel)
     if view is None:            # no canvas without a router; the sections all the same
