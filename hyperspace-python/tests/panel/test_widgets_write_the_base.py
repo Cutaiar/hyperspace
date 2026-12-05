@@ -8,8 +8,9 @@ import math
 
 import pytest
 from imgui_bundle import imgui
+from support.faces_view import copies_of
 from support.pad_learn import ScriptedPad
-from support.ui_shell import SHAPE_BODY, build_rig, frame
+from support.ui_shell import INSTANCES_BODY, SHAPE_BODY, build_rig, frame, with_instances
 from ui_driver import Driver
 
 from hyperspace import tapers, ui, ui_kit, ui_pattern, ui_routing
@@ -444,34 +445,36 @@ def test_a_click_on_a_section_control_in_the_pane_writes_the_base(case, tmp_path
 
 
 @pytest.mark.slow
-def test_the_shape_panels_copies_controls_answer_mouse_and_keys_by_param_id(
+def test_the_instancing_nodes_controls_answer_mouse_and_keys_by_param_id(
         tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
-        # the real route: the shape node selected, its panel in the pane, the
-        # window tall enough to hold the whole of it
+        # the real route: the instancing node selected (the frame copies the
+        # shape through it), its panel in the pane, the window tall enough to
+        # hold the whole of it
+        with_instances(r.loaded_patch)
         r.panel.desk = False
         imgui.get_io().display_size = imgui.ImVec2(1600, TALL)
-        d = Driver(step=lambda: frame(r.panel, SHAPE_BODY))
+        d = Driver(step=lambda: frame(r.panel, INSTANCES_BODY))
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))
         v, reg = r.view, r.reg
-        d.run(d.enter("view.instances", 12))                 # Ctrl+click, type, Enter
-        assert v.instances == 12
-        assert not v.inst_fit
-        d.run(d.click("view.inst_fit"), d.park())
-        assert v.inst_fit
-        d.run(d.pick("view.inst_layout", NAMES.index("fcc")))
-        assert NAMES[v.inst_layout] == "fcc"
+        d.run(d.enter("instances.1.count", 12))                 # Ctrl+click, type, Enter
+        assert copies_of(v).count == 12
+        assert not copies_of(v).fit
+        d.run(d.click("instances.1.fit"), d.park())
+        assert copies_of(v).fit
+        d.run(d.pick("instances.1.layout", NAMES.index("fcc")))
+        assert NAMES[copies_of(v).layout] == "fcc"
         d.run(d.wait(1))                                     # the lattice's depth slider appears
-        d.run(d.slide("view.inst_persp", 1.0), d.park())
-        assert v.inst_persp > 0.9
-        d.run(d.enter("view.inst_persp", 0.25))
-        assert v.inst_persp == pytest.approx(0.25)
-        d.run(d.pick("view.inst_layout", NAMES.index("grid")))
-        assert v.inst_layout == 0
-        d.run(d.click("view.inst_fit"), d.park())
-        assert not v.inst_fit
-        assert reg["view.instances"].value == 12             # nothing else moved
+        d.run(d.slide("instances.1.perspective", 1.0), d.park())
+        assert copies_of(v).perspective > 0.9
+        d.run(d.enter("instances.1.perspective", 0.25))
+        assert copies_of(v).perspective == pytest.approx(0.25)
+        d.run(d.pick("instances.1.layout", NAMES.index("grid")))
+        assert copies_of(v).layout == 0
+        d.run(d.click("instances.1.fit"), d.park())
+        assert not copies_of(v).fit
+        assert reg["instances.1.count"].value == 12             # nothing else moved
 
 
 # ---- the faces pattern panel's chips ----

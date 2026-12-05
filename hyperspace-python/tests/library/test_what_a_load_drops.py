@@ -57,13 +57,13 @@ def test_routes_onto_settings_or_meta_params_drop_with_a_note_and_the_file_is_un
         {"source": "hand:right.x", "target": "hands.mirror", "op": "position"},
         {"source": "hand:left.roll", "target": "hands.1.guide", "op": "position"},
         {"source": "lfo:0", "target": "hands.1.tethers", "op": "push", "value": 0.5},
-        {"source": "hand:right.y", "target": "view.inst_amp", "op": "position"}])
+        {"source": "hand:right.y", "target": "instances.1.amplitude", "op": "position"}])
     before = (path.read_bytes(), path.stat().st_mtime_ns)
     rig.loaded_patch.load("MIRRORED")
     table = rig.router.table
     for pid in ("hands.mirror", "hands.1.guide", "hands.1.tethers"):
         assert not table.routes_to(pid), pid
-    assert table.owner("view.inst_amp").source == "hand:right.y"
+    assert table.owner("instances.1.amplitude").source == "hand:right.y"
     notes = rig.loaded_patch.notes
     assert ("dropped hand:right.x → hands.mirror: hands.mirror is the meta controller's, "
             "tuned before the show; no patch row may drive it") in notes

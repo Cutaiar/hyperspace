@@ -42,13 +42,34 @@ if [ -z "$UV" ]; then
 fi
 LOG="$HOME/Hyperspace/launch.log"
 
-# Already up? Bring it forward rather than starting a second process. The
-# pattern is bracketed so that it matches the app's own command line and not
-# the pgrep of a second press racing this one.
-PID=$(pgrep -f "[b]in/hyperspace" | head -1)
+# Already up? Bring it forward rather than starting a second process. The app
+# names its own process Hyperspace; until it has, a few seconds into a launch,
+# it is still python running bin/hyperspace. That pattern is bracketed so that
+# it matches the app's command line and not the pgrep of a second press racing
+# this one.
+PID=$(pgrep -x Hyperspace | head -1)
+[ -n "$PID" ] || PID=$(pgrep -f "[b]in/hyperspace" | head -1)
 if [ -n "$PID" ]; then
-  osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $PID) to true" >/dev/null 2>&1
-  echo "Already running (pid $PID)"
+  # Ask AppKit and System Events to front the app, then read back which
+  # process is frontmost. Success is that read-back, not either call's return:
+  # AppKit can report true without the window coming forward. Errors go to
+  # the log.
+  mkdir -p "$(dirname "$LOG")"
+  osascript -l JavaScript -e "ObjC.import('AppKit'); \$.NSRunningApplication.runningApplicationWithProcessIdentifier($PID).activateWithOptions(\$.NSApplicationActivateIgnoringOtherApps)" >/dev/null 2>>"$LOG"
+  osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $PID) to true" 2>>"$LOG"
+  # Activation takes a moment to land, so poll the frontmost process for up to
+  # about 1.5 seconds before deciding it did not move focus.
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    FRONT=$(osascript -e 'tell application "System Events" to get unix id of first process whose frontmost is true' 2>>"$LOG")
+    [ "$FRONT" = "$PID" ] && break
+    sleep 0.1
+  done
+  echo "focus pid $PID: frontmost is pid ${FRONT:-unknown}" >> "$LOG"
+  if [ "$FRONT" = "$PID" ]; then
+    echo "Hyperspace brought to front"
+  else
+    echo "Hyperspace is running; could not bring it forward (see $LOG)"
+  fi
   exit 0
 fi
 

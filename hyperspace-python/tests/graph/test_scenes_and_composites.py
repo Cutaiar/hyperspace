@@ -117,7 +117,7 @@ def test_a_point_in_front_of_the_shape_hides_it_and_one_behind_is_hidden(ctx, tm
     points in front of the shape's surface are drawn over its strokes,
     and the shape's bright strokes are laid over the points behind it."""
     reg = registry(tmp_path)
-    s = cloud_view({"scale": 0.6, "size": 6.0}, {"form": 10, "bright": 1.6}, instances=1)
+    s = cloud_view({"scale": 0.6, "size": 6.0}, {"form": 10, "bright": 1.6}, drawn=True)
     alone = cloud_draw(ctx, rig(ctx, effects=(), hands=False), views(ctx, S()), s)
     r = clouded(ctx, reg)
     both = cloud_draw(ctx, r, views(ctx, S()), s, reg)

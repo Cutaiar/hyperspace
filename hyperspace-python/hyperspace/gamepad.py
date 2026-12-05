@@ -640,6 +640,13 @@ class Claims:
         if self.hub is not None:
             self.hub.release(pad)
 
+    def close(self) -> None:
+        """Stop the hid hub's scan thread and its readers, for the quit: a thread
+        left running into interpreter shutdown can hang the exit."""
+        hub, self.hub = self.hub, None
+        if hub is not None:
+            hub.close()
+
     def hid_hub(self):
         """The one hub every `hid` pad borrows from (pads.hid), made on
         first ask; None where hidapi cannot be imported."""

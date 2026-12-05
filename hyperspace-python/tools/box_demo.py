@@ -135,7 +135,7 @@ def main() -> None:
     say("    the box as saved: " + " ".join(path.read_text().split('"box":')[1].split())[:-2])
 
     say()
-    target = next(pid for pid in ("view.inst_amp", "shape.1.depth4", "shape.1.bright")
+    target = next(pid for pid in ("instances.1.amplitude", "shape.1.depth4", "shape.1.bright")
                   if r.router.table.owner(pid) is None)
     r.router.table.add(Binding("hand:right.y", target, "position"))
     p = r.reg[target]

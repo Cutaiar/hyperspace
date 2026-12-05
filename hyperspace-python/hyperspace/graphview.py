@@ -147,7 +147,15 @@ from .routing import (
     row_words,
 )
 from .schema import group_number
-from .view import CAMERA_KIND, PATTERN, PATTERN_KIND, SHAPE, SHAPE_KIND, node_owner
+from .view import (
+    CAMERA_KIND,
+    INSTANCES_KIND,
+    PATTERN,
+    PATTERN_KIND,
+    SHAPE,
+    SHAPE_KIND,
+    node_owner,
+)
 
 # signal kinds a port and a cable carry: values and triggers, then image,
 # geometry and mask
@@ -394,16 +402,13 @@ def _output_owner(pid: str, ctx: _Ctx) -> str | None:
 
 
 # a param's group → the canvas node that owns it, for the kinds whose
-# params are not `<node id>.<key>` (a node of an id-rule kind, an effect, and
-# a keyed node's black is clear, is read off its id: `view.node_owner`): a
-# node id, or a rule over the param id (an instance's number).
-# The shape owns its copies' `view.instances` and `view.inst_*` (its own
-# `shape.1.*` is read off the id, as the pattern's `pattern.1.*` and a
-# camera's `camera.<n>.*`). A group not listed has no render node: a node per group
-# (`group:<group>`)
+# params are not `<node id>.<key>` (a node of an id-rule kind — the shape's
+# `shape.1.*`, the pattern's, a camera's, an instancing node's — an effect,
+# and a keyed node's black is clear, is read off its id: `view.node_owner`):
+# a rule over the param id (an output's number). A group not listed has no
+# render node: a node per group (`group:<group>`)
 # DEBT: world-ownership-tables-disagree
 OWNERS: dict[str, str | Callable[[str, _Ctx], str | None]] = {
-    "view": SHAPE,
     "output": _output_owner,
 }
 
@@ -752,7 +757,7 @@ LABELS: dict[str, str] = {
     "channel": "Channel", "composite": "Composite", "switch": "Switch", "delay": "Delay",
     "resize": "Resize", "slot": "slot",
     "matte": "Matte", "cut": "Cut", "segment": "Segment", "handmask": "Hand mask",
-    "bodymask": "Body mask", "camera": "Camera",
+    "bodymask": "Body mask", "camera": "Camera", INSTANCES_KIND: "Instances",
     "output": "Output", rgraph.ALL_OUTPUTS: "All outputs", rgraph.GROUND: "Ground",
     rgraph.CANVAS: "Canvas",
 }
@@ -770,6 +775,9 @@ HOVERS: dict[str, str] = {
     "guide": "The hands' labels and tethers, laid over last and never bent.",
     "cloud": ("Points from a cloud device you pick on its menu — a shape with only "
               "vertices: wire it into a scene to see it."),
+    INSTANCES_KIND: ("Copies of the shape or point cloud wired into it, laid out in a grid, "
+                     "a ring or a 3D lattice and moving as one: wire it into a scene in "
+                     "the geometry's place."),
     "pattern": ("What the faces show unless a picture is wired into them, and its media "
                 "layer."),
     "channel": "A clip, still or live feed.",
@@ -955,7 +963,7 @@ THUMBS: dict[str, str] = {
     # matte's is its mask, and a segment's its matte (fg, bg are its pins)
     "cut": PICTURE, "matte": MASK_PIC, "segment": MASK_PIC, "handmask": MASK_PIC,
     "bodymask": MASK_PIC,
-    "shape": SCENE_PIC, "cloud": SCENE_PIC, "hands": LAYER_PIC,
+    "shape": SCENE_PIC, "cloud": SCENE_PIC, INSTANCES_KIND: SCENE_PIC, "hands": LAYER_PIC,
     "output": WINDOW_PIC,
 }
 THUMB_FAINT = frozenset({SCENE_PIC})     # drawn faint (`ui_graph.FAINT_PIC`)
@@ -1256,6 +1264,7 @@ FRAME_CLASS: dict[str, type] = {
     "matte": rgraph.MatteNode, "cut": rgraph.CutNode, "segment": rgraph.SegmentNode,
     "handmask": rgraph.HandMaskNode,
     "bodymask": rgraph.BodyMaskNode, CAMERA_KIND: CameraNode,
+    INSTANCES_KIND: rgraph.Instances,
     "output": rgraph.Output, rgraph.ALL_OUTPUTS: rgraph.Output,
     rgraph.GROUND: GroundNode, rgraph.CANVAS: rgraph.Canvas,
 }
@@ -1311,6 +1320,11 @@ def _bodymask_said(name: str, into: dict[str, str]) -> str:
     return f"the polygon the body in {src} makes" if src else rgraph.BODYMASK_UNWIRED
 
 
+def _instances_said(name: str, into: dict[str, str]) -> str:
+    src = into.get("geometry")
+    return f"copies of {src}" if src else rgraph.INSTANCES_UNFED.format(name=name)
+
+
 def _handmask_said(name: str, into: dict[str, str]) -> str:
     src = into.get("hands")
     return f"the polygon {src}'s fingertips make" if src else rgraph.HANDMASK_UNWIRED
@@ -1330,7 +1344,7 @@ CUT_NO_MASK = "no mask wired: its picture through, whole"
 SEGMENT_UNWIRED = "nothing wired into its image: no worker runs"
 STAND_IN_SAID: dict[str, Callable[[str, dict[str, str]], str]] = {
     "matte": _matte_said, "cut": _cut_said, "segment": _segment_said,
-    "handmask": _handmask_said, "bodymask": _bodymask_said}
+    "handmask": _handmask_said, "bodymask": _bodymask_said, INSTANCES_KIND: _instances_said}
 
 
 def _built(rnodes: Iterable[rgraph.Node]) -> dict[str, rgraph.Node]:
@@ -2151,13 +2165,10 @@ def chain_layout(names: Iterable[str], at: tuple[float, float]) -> dict[str, lis
     return {f"render:{n}": [round(x + i * COL_W), round(y)] for i, n in enumerate(names)}
 
 
-def new_layout(at: tuple[float, float], channel: str) -> dict[str, list[int]]:
-    """A new loadable patch's layout from `at`: its channel (`channel`, a
-    canvas name) first, then the scene chain (`NEW_CHAIN`) one column on —
-    the picture flows left to right."""
-    x, y = at
-    return {f"render:{channel}": [round(x), round(y)],
-            **chain_layout(NEW_CHAIN, (x + COL_W, y))}
+def new_layout(at: tuple[float, float]) -> dict[str, list[int]]:
+    """A new loadable patch's layout from `at`: the scene chain
+    (`NEW_CHAIN`), the picture flowing left to right."""
+    return chain_layout(NEW_CHAIN, at)
 
 
 # which kinds may sit idle (`is_idle`): a node of any other kind is always
@@ -5379,7 +5390,7 @@ def spec_name(pin: str, render_graph=None) -> tuple[str | None, str | None]:
 PICKER_GROUP: dict[str, str] = {
     "starter": "starters",
     "scene": "scene", "shape": "scene", "hands": "scene", "layer": "scene", "guide": "scene",
-    "cloud": "scene", "camera": "scene",
+    "cloud": "scene", "camera": "scene", INSTANCES_KIND: "scene",
     "pattern": "pictures", "composite": "pictures", "switch": "pictures",
     "channels": "pictures", "resize": "pictures", "delay": "pictures",
     # a new channel under media ▸ (the next free letter); the
@@ -5401,7 +5412,8 @@ def picker(edit: Edit) -> list[tuple[str, str | None, str]]:
     """The right-click picker's list: (kind, file, label), in
     the owner's groups (`PICKER_GROUP`) — starters ▸ (`STARTERS`: each
     item's file its key); scene ▸ (the
-    scene, the shape, hands, a hands layer, a hands guide, a point cloud);
+    scene, the shape, hands, a hands layer, a hands guide, a point cloud, a
+    camera, an instancing node);
     pictures ▸ (the faces pattern, a composite, a switch,
     a switch over the channels, resize and delay); media ▸
     (channel a … channel h, each the channel's letter as its
@@ -5415,7 +5427,8 @@ def picker(edit: Edit) -> list[tuple[str, str | None, str]]:
     out: list[tuple[str, str | None, str]] = [("starter", k, w) for k, w in STARTERS]
     out += [("scene", None, "scene"), ("shape", None, "shape"), ("hands", None, "hands"),
             ("layer", None, "hands layer"), ("guide", None, "hands guide"),
-            ("cloud", None, "point cloud"), ("camera", None, "camera")]
+            ("cloud", None, "point cloud"), ("camera", None, "camera"),
+            (INSTANCES_KIND, None, "instances")]
     out += [("pattern", None, "faces pattern"), ("composite", None, "composite"),
             ("switch", None, "switch"),
             *(("channels", port, label) for port, label in CHANNEL_SWITCH_PORTS),
@@ -5920,6 +5933,8 @@ ADD_SAID = {
                  "their thumbs and index fingers make; wire it into a cut's mask"),
     "bodymask": ("{name} added: wire a point cloud into {name}.cloud — it makes a mask of the "
                  "polygon the body fitted to it makes; wire it into a cut's mask"),
+    INSTANCES_KIND: ("{name} added: wire a shape or a point cloud into {name}.geometry and "
+                     "{name} into a scene's geometry in its place — {name}.count copies of it"),
 }
 
 
@@ -6441,7 +6456,7 @@ def drop_refusal(name: str, label: str | None = None) -> str | None:
     if kind in INSERT_PORTS:
         return None
     label = label or label_of(name)
-    if kind in ("shape", "hands", "cloud"):
+    if kind in ("shape", "hands", "cloud", INSTANCES_KIND):
         return GEOMETRY_NODE.format(label=label)
     if kind == "scene":
         return SCENE_NODE.format(label=label)
@@ -6712,7 +6727,8 @@ def _new_node(edit: Edit, spec, doc: dict, kind: str, file: str | None = None,
         at = {"matte": rgraph.MatteAt, "cut": rgraph.CutAt,
               "segment": rgraph.SegmentAt, "cloud": rgraph.CloudAt,
               "handmask": rgraph.HandMaskAt, "camera": rgraph.CameraAt,
-              "bodymask": rgraph.BodyMaskAt}[kind](_next(spec, kind))
+              "bodymask": rgraph.BodyMaskAt,
+              INSTANCES_KIND: rgraph.InstancesAt}[kind](_next(spec, kind))
         doc["nodes"].append(at.to_json())
         return at.name, ADD_SAID[kind].format(name=at.name)
     return f"no node kind {kind!r}: the picker adds what its groups list"

@@ -7,7 +7,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from support.faces_view import faces_view
+from support.faces_view import COPIES, COPIES_FIELDS, copied, copies_of, faces_view
 from support.ghost import tracker
 from support.outputs import ECHOES, with_echoes
 
@@ -91,17 +91,22 @@ def _inst_view(n) -> ViewState:
     s = faces_view(mode=2, nodes={SHAPE: ShapeState.at(form=10, ang=list(VIEW["ang"]),
                                                          yaw=VIEW["yaw"], pitch=VIEW["pitch"],
                                                          faces=True, points=True, lines=True)})
-    s.instances = n
+    copies_of(s).count = n
     return s
 
 
 def _inst_frames(ctx, r, counts, t0=2.0, spin=0.05):
-    """One frame per entry of `counts` on a stand-in window, 30 fps apart;
-    the last as RGBA ints. Every frame has to end on the window."""
+    """One frame per entry of `counts` copies (an instancing node between the
+    shape and the scene, `copied`) on a stand-in window, 30 fps apart; the
+    last as RGBA ints. Every frame has to end on the window."""
+    from hyperspace.framewords import factory_wiring
+
     win = ctx.framebuffer(color_attachments=[ctx.renderbuffer((DW, DH), 4)])
     s = _echo_view(_inst_view(1))
+    wiring = r.wiring if r.wiring.wires else factory_wiring()
+    r.wiring = copied(wiring)
     for k, n in enumerate(counts):
-        s.instances = n
+        copies_of(s).count = n
         shape_of(s).ang = [a + spin for a in shape_of(s).ang]
         win.use()
         ctx.viewport = (0, 0, DW, DH)
@@ -155,7 +160,10 @@ def _face_view(bitmap="", **kw) -> ViewState:
     s.media = 1 if bitmap else 0
     shape = shape_of(s)
     for k, v in kw.items():
-        setattr(shape if hasattr(shape, k) else s, k, v)
+        if k in COPIES_FIELDS:
+            setattr(copies_of(s), k, v)
+        else:
+            setattr(shape if hasattr(shape, k) else s, k, v)
     return s
 
 def _aimed(*names, **values):
@@ -180,7 +188,9 @@ def _shown():
 def _wire(r, s):
     """`r`'s wiring as a load lands it for these values (`graphmigrate.wiring_for`): the effects `_aimed` for the faces that are
     on, by order, wired `pattern → … → shape.faces`; the view's channel
-    (`_face_view`) wired into `pattern.1.media`; the others on in the run."""
+    (`_face_view`) wired into `pattern.1.media`; the others on in the run;
+    an instancing node between the shape and the scene while the view has
+    copies (`copied`)."""
     from tools.migration.graphmigrate import specs_of, state_values, wiring_for
 
     st = r.fx.state
@@ -193,6 +203,8 @@ def _wire(r, s):
         with_echoes(r, words)
     else:
         r.wiring = wired_wiring(words)
+    if COPIES in s.nodes:
+        r.wiring = copied(r.wiring)
     return r
 
 
@@ -257,64 +269,51 @@ def _frozen_grid(n: int, layout: int = 0):
 
 
 def _layout_view(n, layout=0, motion=0, **kw) -> ViewState:
-    """`n` copies of the tesseract in `layout`; `kw` the deck's fields or
-    its shape's (its placement among them)."""
-    s = faces_view(mode=2, instances=n, inst_layout=layout, inst_motion=motion, inst_amp=0.4,
-                  nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"],
-                                              pitch=VIEW["pitch"], faces=True, points=True,
-                                              lines=True, zoom=0.3)})
-    shape = shape_of(s)
+    """`n` copies of the tesseract in `layout` (the instancing node's state,
+    `copies_of`); `kw` its fields, the deck's or its shape's (its placement
+    among them)."""
+    s = faces_view(mode=2, count=n, layout=layout, motion=motion, amplitude=0.4,
+                   nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"],
+                                               pitch=VIEW["pitch"], faces=True, points=True,
+                                               lines=True, zoom=0.3)})
+    shape, copies = shape_of(s), copies_of(s)
     for k, v in kw.items():
-        setattr(shape if hasattr(shape, k) else s, k, v)
+        setattr(copies if hasattr(copies, k) else shape if hasattr(shape, k) else s, k, v)
     return s
 
 
-def _offsets(s, w, h, place=None):
-    """Every copy's centre from the camera's (the viewport's centre plus the
-    pan), as `field.field` places them before the cull: what the pre-field
-    renderer called the copies' offsets. `place` the shape's state (None:
-    the deck's shape)."""
+def _offsets(c, w, h, place):
+    """Every copy's centre from the shape's (the viewport's centre plus its
+    pan), as `field.field` lays copies `c` out about `place` before the cull,
+    in px."""
     from hyperspace import field
 
-    place = shape_of(s) if place is None else place
-    rows = field.field(s, w, h, place=place)
+    rows = field.field(c, w, h, place)
     pan = place.pan
     return rows[:, :2] - np.array([w / 2 + pan[0], h / 2 + pan[1]], dtype=np.float32)
 
 
-def _legacy_offsets(s, rows, w, h):
-    """`Renderer._legacy_field`'s world rows as on-screen px from the
-    camera's centre, y down: × the zoom, through the default eye."""
-    from hyperspace.render import SCALE
-
-    k = SCALE * min(w, h) * max(float(shape_of(s).zoom), 1e-3)
-    return np.stack([rows[:, 0] * k, -rows[:, 1] * k], axis=1).astype(np.float32)
-
-
 def _scene(ctx, r, s, t=2.0):
-    """One `draw_scene` into a small framebuffer: (pixels as RGBA ints, the
-    copies' offsets in px from the camera's centre for each time the pass
-    asked for the field — once a pass that draws anything, never one with
-    no copies). The field is field.py's (Fit, a lattice) or the flat
-    field as it always was (`_legacy_field`), whichever the pass asked.
-    The motion's phase is the one `t` seconds at `inst_rate` give (the
-    host integrates it, `ViewState.integrate`)."""
-    s.inst_phase = t * s.inst_rate
+    """One `draw_scene` of `s`'s copies (`copies_of`) into a small
+    framebuffer: (pixels as RGBA ints, the copies' offsets in px from the
+    shape's centre each time the pass asked for the field — once a pass that
+    draws anything, never one with no copies). The motion's phase is the one
+    `t` seconds at the rate give (the host integrates it, `ViewState.integrate`)."""
+    copies = copies_of(s)
+    copies.phase = t * copies.rate
     seen = []
     real = r._field
-    r._field = lambda s_, w, h, place=None: (seen.append(_offsets(s_, w, h, place)),
-                                             real(s_, w, h, place))[1]
-    real_legacy = r._legacy_field
-    r._legacy_field = lambda s_: (seen.append(_legacy_offsets(s_, real_legacy(s_), LW, LH)),
-                                  real_legacy(s_))[1]
+    r._field = lambda c, w, h, place, extent=None: (
+        seen.append(_offsets(c, w, h, place)),
+        real(c, w, h, place) if extent is None else real(c, w, h, place, extent))[1]
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((LW, LH), 4)])
     fbo.use()
     ctx.viewport = (0, 0, LW, LH)
     try:
-        r.draw_scene(s, LW, LH, t_now=t)
+        r.draw_scene(s, LW, LH, t_now=t, copies=copies)
         out = np.frombuffer(fbo.read(components=4), dtype=np.uint8).reshape(LH, LW, 4)
     finally:
-        del r._field, r._legacy_field
+        del r._field
         fbo.release()
     assert ctx.error == "GL_NO_ERROR"
     return out.astype(int), seen

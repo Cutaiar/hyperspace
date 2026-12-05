@@ -2,6 +2,7 @@
 
 import json
 
+from support.loadable import have_instances
 from support.undo import boot, frames, labels, settle
 
 from hyperspace.routing import Binding, Macro, Sub
@@ -70,11 +71,12 @@ def test_unbind_removes_desk_rows_and_routes_by_kind_and_never_a_meta_row(tmp_pa
     assert lrn.unbind("view.zoom_rate") == [mine] and lrn.last.count("MIDI CC 117") == 1
     assert lrn.unbind("view.zoom_rate") == [] and lrn.refused and odd in table.bindings
     # a question held against a route that Unbind removes is withdrawn
-    old = table.add(Binding("hand:left.y", "view.inst_amp", "position"))
-    lrn.arm("view.inst_amp")
+    have_instances(r)                         # (the shape's copies: their params there)
+    old = table.add(Binding("hand:left.y", "instances.1.amplitude", "position"))
+    lrn.arm("instances.1.amplitude")
     lrn.learn_source("hand:right.y")
     assert lrn.pending is not None and lrn.pending[1] is old
-    assert lrn.unbind("view.inst_amp", desk=False) == [old] and lrn.pending is None
+    assert lrn.unbind("instances.1.amplitude", desk=False) == [old] and lrn.pending is None
 
 
 def test_unbind_is_one_undo_step_and_none_when_nothing_goes(tmp_path):

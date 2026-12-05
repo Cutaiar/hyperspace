@@ -204,7 +204,7 @@ def test_a_dialed_stick_is_labelled_and_an_absent_pad_rests(rig, monkeypatch):  
     panel, table = rig.panel, rig.router.table
     pad = AxisPad()
     panel.pad = pad
-    table.add(Binding("axis:L.E", "view.inst_amp", "push", 1.0))
+    table.add(Binding("axis:L.E", "instances.1.amplitude", "push", 1.0))
     ui_pad._state(panel)["dialed"] = ui_pad.dialed(table)
     lx, rx = gamepad.control("axis:LX"), gamepad.control("axis:RX")
     left = ui_pad.says(panel, lx, None)
@@ -240,7 +240,7 @@ def test_a_dialed_stick_is_labelled_and_an_absent_pad_rests(rig, monkeypatch):  
     assert pad.on and not panel.pad_reads_here()
     assert ui_pad._sectors(panel, pad, stick) == [0.0] * gamepad.DIAL
     # a second pad's dial route leaves the primary's stick alone
-    other = Bindings([Binding("axis@p2:L.N", "view.inst_amp", "push", 1.0)])
+    other = Bindings([Binding("axis@p2:L.N", "instances.1.amplitude", "push", 1.0)])
     assert ui_pad.dialed(other) == set()
     other.add(Binding("axis:R.N", "shape.1.bright", "push", 1.0))
     assert ui_pad.dialed(other) == {"R"}

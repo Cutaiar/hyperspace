@@ -1,12 +1,11 @@
 {
- "schema": "hyperspace.loadable/20",
+ "schema": "hyperspace.loadable/21",
  "name": "FADERS",
  "note": "plan 24 C2 fixture: a preset whose desk binds the eight track faders S1-S8 on the preset layer (the mechanism only: no factory preset has fader rows in this run). Device knob 1 keeps a row so knobs and faders are seen side by side",
  "values": {
   "shape.1.points_alpha": 0.5,
   "shape.1.lines_alpha": 0.75,
   "pattern.1.mix": 0.25,
-  "view.inst_amp": 0.25,
   "pattern.1.media_alpha": 0.5
  },
  "routes": [],
@@ -18,7 +17,7 @@
   {"source": "cc:3:7", "target": "pattern.1.media_alpha", "op": "abs", "ring": 0},
   {"source": "cc:4:7", "target": "shape.1.bright", "op": "abs", "ring": 0},
   {"source": "cc:5:7", "target": "shape.1.speed", "op": "abs", "ring": 0},
-  {"source": "cc:6:7", "target": "view.inst_amp", "op": "abs", "ring": 0},
+  {"source": "cc:6:7", "target": "shape.1.faces_opacity", "op": "abs", "ring": 0},
   {"source": "cc:7:7", "target": "pattern.1.media_alpha", "op": "abs", "ring": 0}
  ],
  "macros": {},

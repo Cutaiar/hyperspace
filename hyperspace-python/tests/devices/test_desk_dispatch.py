@@ -94,9 +94,9 @@ def test_an_unmapped_control_is_dark_and_does_nothing_on_either_layer(rig):
     shift(rig)
     for k in (5, 6, 7):
         assert sent_cc(rig, 0x30 + k + 8) == [apc40.RING_OFF], k
-    rate = reg["view.inst_rate"].norm
+    rate = reg["instances.1.rate"].norm
     push(rig, cc(0x35, 3), cc(0x35, 125))
-    assert reg["view.inst_rate"].norm == pytest.approx(rate)
+    assert reg["instances.1.rate"].norm == pytest.approx(rate)
     # and the loadable patch's buttons: dark under SHIFT, and a press does nothing
     # (activator 1, view.plane.ZW: the render toggles on scene launch 1–4
     # are invariant)
@@ -129,9 +129,9 @@ def test_shift_latches_the_layer_per_desk(rig, build):
     assert shift_p.value is True and t.layer_of("apc40") == "global"
     assert t.layer_of("launch") == "preset"
     assert blocked(t, "cc:0:21") == "global" and blocked(t, "cc@launch:0:21") is None
-    r.learn.arm("view.inst_amp", "desk")
+    r.learn.arm("instances.1.amplitude", "desk")
     push_to(r, APC, cc(apc40.TRACK_KNOBS[0], 70))      # an APC40 knob: the global layer's
-    assert r.learn.learning == "view.inst_amp"
+    assert r.learn.learning == "instances.1.amplitude"
     push_to(r, LAUNCH, cc(22, 70))                     # the second desk: learned
     listened(r)
     assert any(x.source == "cc@launch:0:22" for x in t.desk())

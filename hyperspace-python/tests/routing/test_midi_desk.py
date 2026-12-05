@@ -48,17 +48,17 @@ def test_a_midi_message_goes_to_its_own_devices_rows_only():
 
     t = Bindings([Binding("cc:0:7", "shape.1.speed", "abs"),
                   Binding("cc@apc40:0:7", "shape.1.bright", "abs"),
-                  Binding("cc@gen:0:7", "view.inst_amp", "abs")])
+                  Binding("cc@gen:0:7", "instances.1.amplitude", "abs")])
     # a table told no roles: the unqualified rows are its one desk's, a qualified row
     # some other device's
     assert [b.target for b in t.dispatch("cc", 0, 7)] == ["shape.1.speed"]
     t.midi_roles = ("gen", "apc40")                  # an environment listing the generic desk first
-    assert [b.target for b in t.dispatch("cc", 0, 7, "gen")] == ["shape.1.speed", "view.inst_amp"]
+    assert [b.target for b in t.dispatch("cc", 0, 7, "gen")] == ["shape.1.speed", "instances.1.amplitude"]
     assert [b.target for b in t.dispatch("cc", 0, 7, "apc40")] == ["shape.1.bright"]
-    assert [b.target for b in t.dispatch("cc", 0, 7)] == ["shape.1.speed", "view.inst_amp"]
+    assert [b.target for b in t.dispatch("cc", 0, 7)] == ["shape.1.speed", "instances.1.amplitude"]
     t.midi_roles = ("apc40", "gen")
     assert [b.target for b in t.dispatch("cc", 0, 7, "apc40")] == ["shape.1.speed", "shape.1.bright"]
-    assert [b.target for b in t.dispatch("cc", 0, 7, "gen")] == ["view.inst_amp"]
+    assert [b.target for b in t.dispatch("cc", 0, 7, "gen")] == ["instances.1.amplitude"]
     assert t.role_of(t.bindings[0]) == "apc40" and t.role_of(t.bindings[2]) == "gen"
 
 

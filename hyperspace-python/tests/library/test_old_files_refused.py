@@ -154,7 +154,7 @@ def test_the_tools_ladder_lifts_every_fragment_to_the_current_patch():
     assert four == {**OLD_PATCH, "schema": patches.SCHEMA}    # no copy to move
     assert fragments.forward(four) == four                    # the current one is a fixed point
     assert patches.check(four) == []
-    for bad, words in (({"schema": "hyperspace.patch/12"}, "newer than this build"),
+    for bad, words in (({"schema": "hyperspace.patch/13"}, "newer than this build"),
                        ({"schema": "hyperspace.preset/10"}, "is not a hyperspace.patch"),
                        ({"name": "no schema"}, "is not a hyperspace.patch")):
         with pytest.raises(ValueError, match=words):
@@ -169,7 +169,7 @@ def test_the_app_reads_the_current_patch_and_refuses_an_older_one_in_words():
             patches.forward(old)
     assert patches.check(OLD_PATCH) == [
         f"schema 'hyperspace.patch/1' is not {patches.SCHEMA}"]
-    for bad, words in (({"schema": "hyperspace.patch/12"}, "newer than this build"),
+    for bad, words in (({"schema": "hyperspace.patch/13"}, "newer than this build"),
                        ({"schema": "hyperspace.preset/10"}, "is not a hyperspace.patch"),
                        ({"schema": "hyperspace.preset/2", "group": "dream"}, "newer"),
                        ({"name": "no schema"}, "is not a hyperspace.patch")):

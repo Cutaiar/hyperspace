@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 from imgui_bundle import imgui
 from support.graph_json import Stub
+from support.loadable import have_channels
 from support.meta_controller import DESK, _pointed
 from support.midi import FakeIn, FakeOut
 from support.node_desk import K1, K2, K3, pick_node
@@ -245,6 +246,8 @@ def push(**axes):
 
 def make_pad_rig(tmp_path, model=None, *, second=None, desk=False):
     p = _pointed(boot(tmp_path / "home"))
+    for deck in (p.one, p.two):         # a channel each: its dropdowns are a node's to hold
+        have_channels(deck, "a")
     ctx = devices.Context(reg=p.one.reg, table=p.one.table)
     made = []
     if desk:

@@ -539,8 +539,8 @@ DEFAULT_MAP: list[dict] = [
     *[_cc(t, cc, layer=P) for t, cc in zip(SCENE, DEVICE_KNOBS)],
     # track knobs, patch layer: the view faders (a fresh loadable patch's own eight)
     _cc("shape.1.bright", 0x30, 0, layer=P), _cc("shape.1.speed", 0x31, 0, layer=P),
-    _cc("view.instances", 0x32, 0, layer=P), _cc("pattern.1.mix", 0x33, 0, layer=P),
-    _cc("view.inst_amp", 0x34, 0, layer=P), _cc("view.inst_rate", 0x35, 0, layer=P),
+    _cc("instances.1.count", 0x32, 0, layer=P), _cc("pattern.1.mix", 0x33, 0, layer=P),
+    _cc("instances.1.amplitude", 0x34, 0, layer=P), _cc("instances.1.rate", 0x35, 0, layer=P),
     _cc("pattern.1.media_alpha", 0x36, 0, layer=P), _cc("shape.1.scale", 0x37, 0, layer=P),
     # track knobs 1–5, global layer: the hand feel and the clock
     # (the list is these rows, nothing else decides it); 6–8 are free, so dark and dead under SHIFT
@@ -591,7 +591,7 @@ DEFAULT_MAP: list[dict] = [
       for k in range(8)],
     *[_note("band.preset", N_CLIP[2], k, op="set", value=8 + k, on=YELLOW, layer=G)
       for k in range(3)],
-    *[_note("view.inst_motion", N_CLIP[2], 4 + k, op="set", value=k, on=RED, layer=P)
+    *[_note("instances.1.motion", N_CLIP[2], 4 + k, op="set", value=k, on=RED, layer=P)
       for k in range(4)],
     # scene launch column: the render toggles, invariant (the same on both
     # layers, their LEDs the live state), and the view reset on the patch layer

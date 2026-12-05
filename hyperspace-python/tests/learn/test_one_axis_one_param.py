@@ -25,20 +25,20 @@ def test_a_learned_axis_drives_one_param(rig):
     other = t.add(Binding("hand:7", "shape.1.depth4", "push", 0.5))   # another axis
     lfo = t.add(Binding("lfo:3", "shape.1.lines_alpha", "push", 0.2))       # the same number, another scheme
     off = t.add(Binding("hand:3", "shape.1.scale", "push", 0.3, enabled=False))
-    lrn.arm("view.inst_amp")
+    lrn.arm("instances.1.amplitude")
     lrn.learn_source("hand:3")                                 # a position row (today's)
-    assert lrn.last == ("learned view.inst_amp ← hand 3 positions "
+    assert lrn.last == ("learned instances.1.amplitude ← hand 3 positions "
                         "(into the patch; moved from shape.1.bright, shape.1.scale)")
     assert not t.routes_to("shape.1.bright")                      # the push row went with it
     assert off not in t.bindings                               # and the one switched off
     twin = t.add(Binding("hand:3", "shape.1.speed", "position", enabled=False))
     lrn.arm("shape.1.speed")
     lrn.learn_source("hand:3", when="hand:14", centred=True)   # moves: inst_amp lets go
-    assert t.owner("view.inst_amp") is None and lrn.pending is None
+    assert t.owner("instances.1.amplitude") is None and lrn.pending is None
     speed = t.owner("shape.1.speed")
     assert (speed.source, speed.op, speed.value, speed.when) == ("hand:3", "push", 0.25, "hand:14")
     assert lrn.last == ("learned shape.1.speed ← hand 3 pushes +0.25 while hand:14 "
-                        "(into the patch; moved from view.inst_amp)")
+                        "(into the patch; moved from instances.1.amplitude)")
     assert twin not in t.bindings and t.routes_to("shape.1.speed") == [speed]   # not held twice
     lrn.arm("shape.1.yaw")
     lrn.learn_source("hand:3", centred=True)                   # a push row moves too
@@ -121,7 +121,7 @@ def test_rows_already_in_the_table_are_never_rewritten_by_a_learn(rig):
     for b in mine:
         t.add(b)
     was = [b.to_json() for b in mine]
-    learned(rig, "view.inst_amp", "hand:3", centred=True, depth=0.25)
+    learned(rig, "instances.1.amplitude", "hand:3", centred=True, depth=0.25)
     learned(rig, "shape.1.rate.XW", "hand:7", depth=0.25)
     assert [b.to_json() for b in mine] == was
     assert all(any(b is x for x in t.bindings) for b in mine)
@@ -129,8 +129,8 @@ def test_rows_already_in_the_table_are_never_rewritten_by_a_learn(rig):
 
 
 @pytest.mark.parametrize("owner, pid, source, kw, other, want", [
-    (Binding("hand:3", "view.inst_amp", "position"), "view.inst_amp", "hand:7", {}, None,
-     Binding("hand:7", "view.inst_amp", "position", 1.0, motion=DEFAULT_ROUTE_FEEL)),
+    (Binding("hand:3", "instances.1.amplitude", "position"), "instances.1.amplitude", "hand:7", {}, None,
+     Binding("hand:7", "instances.1.amplitude", "position", 1.0, motion=DEFAULT_ROUTE_FEEL)),
     (Binding("lfo:0", "shape.1.rate.XY", "push", 0.1), "shape.1.rate.XY", "hand:3",
      {"centred": True, "depth": 0.25}, Binding("hand:3", "shape.1.bright", "push", 0.5),
      Binding("hand:3", "shape.1.rate.XY", "push", 0.25, motion=DEFAULT_ROUTE_FEEL)),

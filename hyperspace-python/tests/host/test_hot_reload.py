@@ -505,8 +505,8 @@ def test_a_save_of_view_py_keeps_the_node_states_a_switch_picks_and_a_cloud_move
         tmp_path, monkeypatch):
     """A reload of view.py re-classes each node state in the view's store
     (`Deck.targets`): a switch keeps its pick in the renderer's picks
-    (`ViewState.selects`), a cloud's copies and the faces pattern's media path
-    keep moving (`integrate`), the pattern's params still write it, a camera
+    (`ViewState.selects`), a cloud is re-classed, the faces pattern's media path
+    keeps moving (`integrate`), the pattern's params still write it, a camera
     and its orbit are re-classed and its orbit params still write its pose, and an
     effect node's values stay the ones its params write and its chain reads.
     The reload is a copy of view.py executed into a fresh module (as the
@@ -525,7 +525,6 @@ def test_a_save_of_view_py_keeps_the_node_states_a_switch_picks_and_a_cloud_move
     paramsmod.declare_nodes(deck.reg, "pattern", ["pattern.1"])
     paramsmod.declare_nodes(deck.reg, "camera", ["camera.1"])
     deck.reg["switch.1.select"].set(2)
-    deck.reg["cloud.1.inst_rate"].set(1.0)
     deck.reg["pattern.1.media_rate"].set(2.0)
     mod = sys.modules["hyperspace.view"]
     copy = tmp_path / "view.py"
@@ -552,10 +551,7 @@ def test_a_save_of_view_py_keeps_the_node_states_a_switch_picks_and_a_cloud_move
         assert fresh is not mod and type(deck.view) is fresh.ViewState
         assert type(deck.view.nodes["switch.1"]) is fresh.SwitchState
         assert deck.view.selects() == {"switch.1": 2}
-        cloud = deck.view.nodes["cloud.1"]
-        before = cloud.inst_phase
-        deck.view.integrate(0.5)
-        assert cloud.inst_phase == pytest.approx(before + 0.5)
+        assert type(deck.view.nodes["cloud.1"]) is fresh.CloudState
         deck.reg["switch.1.select"].set(3)
         assert deck.view.selects() == {"switch.1": 3}     # its param still writes it
         pattern = deck.view.nodes["pattern.1"]
@@ -581,6 +577,58 @@ def test_a_save_of_view_py_keeps_the_node_states_a_switch_picks_and_a_cloud_move
             o.__class__ = cls
     assert type(deck.view.nodes["switch.1"]) is viewmod.SwitchState
     assert type(deck.view.nodes["acid.1"]) is viewmod.EffectState
+
+
+def test_a_save_of_view_py_keeps_an_instancing_nodes_copies_its_params_write(
+        tmp_path, monkeypatch):
+    """An instancing node's `InstancesState` is in the view's store
+    (`Deck.targets`): a reload of view.py re-classes it, never replaces it —
+    its motion still moves (`ViewState.integrate`) and its params still
+    write it. The reload is a copy of view.py executed into a fresh module;
+    the classes are put back afterwards."""
+    from hyperspace import params as paramsmod
+    from hyperspace import view as viewmod
+
+    r = boot(tmp_path / "home")
+    deck = r.deck
+    paramsmod.declare_nodes(deck.reg, "instances", ["instances.1"])
+    copies = deck.view.nodes["instances.1"]
+    assert ("view", "InstancesState") in {(m, c) for o, m, c in deck.targets() if o is copies}
+    deck.reg["instances.1.count"].set(7)
+    deck.reg["instances.1.rate"].set(2.0)
+    mod = sys.modules["hyperspace.view"]
+    copy = tmp_path / "view.py"
+    src = (PKG / "view.py").read_text()
+    copy.write_text(src)
+    monkeypatch.setattr(mod, "__file__", str(copy))
+
+    def reload(m):
+        spec = importlib.util.spec_from_file_location("hyperspace.view", copy)
+        fresh = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fresh)
+        monkeypatch.setitem(sys.modules, "hyperspace.view", fresh)
+        return fresh
+
+    monkeypatch.setattr(hotreload, "importlib", SimpleNamespace(reload=reload))
+    kept = [(o, type(o)) for o, m, _ in deck.targets() if m == "view"]
+    try:
+        hot = HotReloader(deck.targets, modules=("view",), period=0.0)
+        copy.write_text(src + "\n")
+        st = copy.stat()
+        os.utime(copy, (st.st_atime, st.st_mtime + 5))
+        assert hot.poll(now=1.0) and hot.error == "", hot.error
+        fresh = sys.modules["hyperspace.view"]
+        assert deck.view.nodes["instances.1"] is copies
+        assert type(copies) is fresh.InstancesState and copies.count == 7
+        before = copies.phase
+        deck.view.integrate(0.25)                           # its motion still moves
+        assert copies.phase == pytest.approx(before + 0.5)
+        deck.reg["instances.1.layout"].set(3)
+        assert copies.layout == 3                           # …and its params still write it
+    finally:
+        for o, cls in kept:
+            o.__class__ = cls
+    assert type(copies) is viewmod.InstancesState
 
 
 def test_a_save_of_view_py_keeps_the_shapes_state_its_params_write(tmp_path, monkeypatch):

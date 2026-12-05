@@ -10,6 +10,8 @@ import numpy as np
 import pytest
 from built import patch, put, put_show, show
 from support.app_boundary import ORDER, Stub, _host
+from support.faces_view import copies_of
+from support.loadable import have_instances
 from support.media_channels import EIGHT
 from support.media_mixer import rig as media_rig
 from support.media_mixer import track
@@ -307,12 +309,13 @@ def test_a_copy_carries_the_running_state_as_separate_objects(rig):
 
     spec = G.read_graph(framewords.FACTORY_SECTION)     # the faces pattern among its nodes
     one.loaded_patch.graph.land(spec, spec.to_json())
-    one.view.inst_phase, pattern_of(one.view).media_phase = 1.25, 2.5
+    have_instances(one)                                  # and an instancing node
+    copies_of(one.view).phase, pattern_of(one.view).media_phase = 1.25, 2.5
     one.reg["pad.dial.left"].set(1)
     one.table.add(Binding("axis:LX", "shape.1.bright", "push", 0.5))
     assert meta.copy_on_air() == []
     assert shape_of(two.view).ang == shape_of(one.view).ang and shape_of(two.view).ang is not shape_of(one.view).ang
-    assert two.view.inst_phase == 1.25 and pattern_of(two.view).media_phase == 2.5
+    assert copies_of(two.view).phase == 1.25 and pattern_of(two.view).media_phase == 2.5
     assert pattern_of(two.view) is not pattern_of(one.view)
     assert two.reg["pad.dial.left"].text() == "blend"
     assert two.reg["pad.dial.left"] is not one.reg["pad.dial.left"]

@@ -34,7 +34,7 @@ def _row_on_desk(rig, src: str = "note:0:94") -> Binding:
 def _abs14_rig(rig):
     """An abs14 row on CC 19 / 51 with no pickup, on a continuous param."""
     t = rig.midi.table
-    pid = "view.inst_amp"
+    pid = "instances.1.amplitude"
     t.add(Binding("cc:0:19", pid, ABS14, pickup=False))
     t.slew = 0.0
     return rig.reg[pid]

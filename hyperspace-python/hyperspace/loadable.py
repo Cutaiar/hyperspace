@@ -1,8 +1,8 @@
 """The loadable patch: one file that holds everything a performance moment is.
-A save writes ``hyperspace.loadable/20`` (`SAVE_SCHEMA`), and a load reads
+A save writes ``hyperspace.loadable/21`` (`SAVE_SCHEMA`), and a load reads
 that schema only.
 
-  {"schema": "hyperspace.loadable/20", "name": "TRIP", "note": "…",
+  {"schema": "hyperspace.loadable/21", "name": "TRIP", "note": "…",
    "values": {id: base, …},            the patch part (params.PARTS)
    "routes": [row, …],                 the performer rows (routing.Binding)
    "desk":   [row, …],                 the APC40's patch layer (routing.Binding)
@@ -455,12 +455,13 @@ class GraphSection:
         ``hands``, ``switch``, ``resize``, ``delay``, ``matte``, ``cut``,
         ``segment``, ``key`` (the nodes keyed), ``handmask``, ``bodymask``,
         ``cloud``, ``composite``, ``pattern`` (the faces pattern, entered or
-        wired), ``camera`` and ``channel`` (the media channels' letters)."""
+        wired), ``camera``, ``instances`` and ``channel`` (the media channels'
+        letters)."""
         if spec is None:
             return {"fx": frozenset(), "hands": [], "switch": [], "resize": [], "delay": [],
                     "matte": [], "cut": [], "segment": [], "key": [], "cloud": [],
                     "handmask": [], "bodymask": [], "composite": [], "pattern": [],
-                    "camera": [], "channel": []}
+                    "camera": [], "instances": [], "channel": []}
         return {"fx": frozenset(spec.effect_names()),
                 # the hands nodes, by their entries
                 "hands": [wired_hands_name(h.n) for h in spec.hands],
@@ -482,6 +483,8 @@ class GraphSection:
                 or any(PATTERN in (w.src, w.node) for w in spec.all_wires()) else [],
                 # the cameras, by their entries
                 "camera": [x.name for x in spec.cameras],
+                # the instancing nodes, by their entries
+                "instances": [x.name for x in spec.instancers],
                 # the nodes the graph keys (black is clear)
                 "key": list(getattr(spec, "keys", ())),
                 # the media channels, by letter: entered, wired or keyed
@@ -878,12 +881,11 @@ class LoadedPatch:
         nothing of the loadable patch loaded before survives), no routes, the desk
         written out as the default patch layer (a file with no `desk` key
         gets that layer and `"desk": []` an empty one — the blank loadable patch
-        says which), and a section of the scene chain
-        and one media channel, `channel.a`, unwired and empty —
+        says which), and a section of the scene chain and no media channel —
         `shape → scene → output.all.image`, plain faces
         (`graphview.SCENE_CHAIN`) — so, with the meta controller's bus cables, a shape
-        on every window. Its four nodes are laid left to right in the
-        loadable patch's layout map from `at`, the channel first
+        on every window. Its three nodes are laid left to right in the
+        loadable patch's layout map from `at`
         (`graphview.new_layout`; layout units: the GRAPH page's
         `ui_graph.in_view`), not left to the automatic layout. The
         meta controller's params stay. One undo step, named `untitled`, dirty and
@@ -928,7 +930,7 @@ class LoadedPatch:
         """Land the fresh look — the library's fresh values for every patch
         group, no routes, the default patch layer, the scene chain — as the
         unsaved loadable patch `name`, and say `said`. `at` lays the chain's
-        four nodes out from there; None carries no layout at all, leaving
+        three nodes out from there; None carries no layout at all, leaving
         every node to the canvas's own."""
         lib, reg = self.lib, self.reg
         values = {k: v for k, v in lib._fresh_all().items()
@@ -938,8 +940,7 @@ class LoadedPatch:
         doc = {"schema": SAVE_SCHEMA, "name": name, "values": values,
                "routes": [], "macros": {},
                "desk": desk_json(fresh_desk(self.router.table.profile)),
-               GRAPH_KEY: read_graph({FRAME_KEY: WIRED_FRAME, "nodes": [
-                   {"kind": "channel", "channel": media_channels.FIRST}], "wires": [
+               GRAPH_KEY: read_graph({FRAME_KEY: WIRED_FRAME, "wires": [
                    {"from": a, "to": b} for a, b in graphview.SCENE_CHAIN]}).to_json()}
         # each bank's voices a new patch starts with, and only their knobs
         voices = {f"{bank.SCHEME}.{n}." for bank in self.banks().values() for n in bank.fresh()}
@@ -952,8 +953,7 @@ class LoadedPatch:
                   or _bank_prefix(k) in voices}
         doc["values"] = values
         if at is not None:
-            doc[LAYOUT_KEY] = graphview.new_layout(
-                at, channel_name(media_channels.FIRST))
+            doc[LAYOUT_KEY] = graphview.new_layout(at)
         lib.land_unsaved(GROUP, name, doc)
         self.unsaved = True               # (after the load hook cleared it)
         lib.say(said)

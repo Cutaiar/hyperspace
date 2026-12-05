@@ -145,8 +145,9 @@ def shot(ctx, r, eye_fov):
     """Four frames of `draw_outputs` with the first camera at `eye_fov`: output 1."""
     s = scene_view()
     shape_of(s).lines, shape_of(s).bright = True, 1.6
-    if getattr(r, "_no_shape", False):
-        s.instances = 0
+    if getattr(r, "_no_shape", False):              # (no stroke and no face: nothing drawn)
+        sh = shape_of(s)
+        sh.lines = sh.points = sh.faces = False
     s.nodes["camera.1"] = CameraState(fov=eye_fov)
     cam = rgraph.Wire("camera.1", "scene.camera")
     if r.wiring.wired and cam not in r.wiring.wires:     # the scene seen through it

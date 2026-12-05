@@ -111,7 +111,7 @@ def test_a_glide_arrives_desk_slew_after_the_last_message_where_set_norm_would(r
 def test_only_abs_rows_on_continuous_params_glide(rig):
     """With smoothing on: the cue knob (`rel`) and a `rel64` encoder step
     detents at once, a note `set` lands at once, and an `abs` row on an
-    enum, on a toggle and on an integer param (`view.instances`: its steps
+    enum, on a toggle and on an integer param (`instances.1.count`: its steps
     are the integers) writes the value in the poll that reads it."""
     reg, t = rig.reg, rig.midi.table
     for src, target, op in (("cc:0:60", "pattern.1.mix", "rel64"),
@@ -120,7 +120,7 @@ def test_only_abs_rows_on_continuous_params_glide(rig):
                             ("note:0:120", "pattern.1.mix", "set")):
         t.add(Binding(src, target, op, value=0.25, layer="preset", pickup=False))
     assert reg["shape.1.form"].kind is Kind.ENUM and reg["shape.1.faces"].kind is Kind.TOGGLE
-    assert reg["view.instances"].integer
+    assert reg["instances.1.count"].integer
     at = slew_rig(rig)
     mix = reg["pattern.1.mix"]
     mix.set_norm(0.5)
@@ -137,7 +137,7 @@ def test_only_abs_rows_on_continuous_params_glide(rig):
     faces = reg["shape.1.faces"].value
     at(6 * TICK, cc(62, 0 if faces else 127))       # abs on a toggle
     assert reg["shape.1.faces"].value is (not faces)
-    inst = reg["view.instances"]
+    inst = reg["instances.1.count"]
     at(7 * TICK, cc(0x32, 127))                     # abs on an integer param
     assert inst.norm == 1.0 and inst.value == inst.hi
     assert rig.midi._slews == {}
@@ -278,7 +278,7 @@ def test_slew_0_the_port_going_or_close_lands_every_glide(rig, how):
     """Each road out lands every glide on the detent the knob was sending it
     to, and leaves a glide someone else has ended where they put it."""
     reg = rig.reg
-    mix, amp, rate = reg["pattern.1.mix"], reg["view.inst_amp"], reg["view.inst_rate"]
+    mix, amp, rate = reg["pattern.1.mix"], reg["instances.1.amplitude"], reg["instances.1.rate"]
     dim = reg["output.dim"]
     push(rig, cc(apc40.CC_MASTER, 127))
     for p in (mix, amp, rate):
