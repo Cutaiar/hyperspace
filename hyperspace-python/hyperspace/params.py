@@ -845,7 +845,7 @@ def is_main_band_id(pid: str) -> bool:
     if head != "band" or not dot:
         return False
     seg = rest.partition(".")[0]
-    return seg.isdecimal() or seg in ("select", "add", "remove", "reset", "sel")
+    return seg.isdecimal() or seg in ("select", "add", "remove", "reset", "sel", "preset", "reload")
 
 
 def part_of(p: Param) -> str | None:
