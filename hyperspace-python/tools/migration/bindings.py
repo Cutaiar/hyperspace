@@ -4,8 +4,9 @@ The app reads ``hyperspace.bindings/5`` only (`routing.Bindings.load`) and
 refuses anything else in words naming `tools/migrate_library.py`, leaving the
 file as it is (`routing.refusal`). What lifts an older table lives here:
 
-- `migrate`: a table of schema ``/1`` … ``/4`` or none, or a ``/5`` one
-  the app refuses (an earlier build's holds ``pad_layout``), to the ``/5``
+- `migrate`: a ``/4`` table the app read as it was with only its ids
+  moved (`id_rule`); any other table of schema ``/1`` … ``/4`` or none, or a
+  ``/5`` one the app refuses (an earlier build's holds ``pad_layout``), to the ``/5``
   document the app reads. In order: a ``midi_map.json`` row read as a row
   (`from_midi_v1`); schema 1's performer ops renamed (`migrate_v1`); the
   MIDI rows of a file before schema 3 sorted into the desk's layers
@@ -479,6 +480,13 @@ def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
     schema = data.get("schema")
     if schema not in (*OLD_SCHEMAS, SCHEMA):
         raise ValueError(f"unknown schema {schema!r}")
+    if schema == SCHEMA_V4:
+        # a /4 the app read as it was: only its ids move, every row as the
+        # user left it (a relearned factory control is no old factory row)
+        rows, notes = id_rule([read_row(d) for d in data.get("bindings") or []])
+        out = {**data, "schema": SCHEMA, "bindings": [b.to_json() for b in rows]}
+        if routing.refusal(out) is None:
+            return out, notes
     # depths along the effect tapers first, as every other document's
     data, retapered = retaper_depths(data, fx_files())
     profile = str(data.get("profile") or "apc40")

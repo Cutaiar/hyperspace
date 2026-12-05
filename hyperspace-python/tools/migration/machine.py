@@ -175,21 +175,44 @@ def _entry_lines(section: str, kind: str, role: str, off: bool,
     return [*lines, *body]
 
 
-_SEND = re.compile(r'"(param:[^"\\]+)"')
+# a TOML string as written (a basic string with its escapes, a literal one),
+# or a comment, which holds none
+_TOKEN = re.compile(r'#[^\n]*|"(?:[^"\\\n]|\\.)*"|\'[^\'\n]*\'')
+
+
+def _sent(v: Any) -> Any:
+    """`v` (a parsed config) with each ``param:<id>`` string by the id rule."""
+    if isinstance(v, str):
+        return idrule.source(v)
+    if isinstance(v, dict):
+        return {k: _sent(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_sent(x) for x in v]
+    return v
 
 
 def sends_text(text: str) -> tuple[str, list[str]]:
     """config.toml `text` with each device's `send` naming a node's param by
     the id rule (`idrule.source`: ``"param:delay.hz"`` → ``"param:delay.1.hz"``),
-    its other text as it is; and a note per id that moved."""
+    whichever way the string is quoted; its other text, comments included, as
+    it is; and a note per id that moved. A ValueError, in words, when the
+    rewrite would not mean what it should."""
     notes: list[str] = []
 
     def one(m: re.Match) -> str:
-        new = idrule.source(m.group(1))
-        if new != m.group(1):
-            notes.append(f"send {m.group(1)} is {new} (each node numbered from 1)")
-        return f'"{new}"'
-    return _SEND.sub(one, text), notes
+        token = m.group(0)
+        if token.startswith("#"):
+            return token
+        value = tomllib.loads(f"v = {token}")["v"]
+        new = idrule.source(value)
+        if new == value:
+            return token
+        notes.append(f"send {value} is {new} (each node numbered from 1)")
+        return json.dumps(new)
+    out = _TOKEN.sub(one, text)
+    if out != text and tomllib.loads(out) != _sent(tomllib.loads(text)):
+        raise ValueError("a device's send could not be rewritten: edit it by hand")
+    return out, notes
 
 
 def config_text(text: str) -> tuple[str, list[str]]:
@@ -470,6 +493,8 @@ def seed_lifts(data: dict, home: Path, library: Path | None, cfg: dict
         roles = {str(e.get("role", "")) for e in raw}
         add = [e for e in seed if e not in devicelist.DEFAULTS and e["role"] not in roles]
         new, said_new = [*raw, *add], [e["role"] for e in add]
+    # (each entry's send by the id rule, in the one write of the list)
+    new = (devices_doc({"devices": new}) or {"devices": new})["devices"]
     if new != (raw if old else None):
         lifts.append(Lift(path, old, devicelist._text(new, **more).encode(), "library",
                           [f"{whence} {', '.join(said_new) or 'nothing'}"], chain="seed"))
@@ -547,8 +572,12 @@ def plan(home: Path, library: Path | None) -> tuple[list[Lift], list[str]]:
         got = _json_lift(cal, "home", hands_doc, 1, problems=problems)
         if got is not None:
             lifts.append(got)
+    # (a list the seed writes has its sends lifted in that one write)
+    seeded = {lift.path.resolve() for lift in lifts}
     for path, where in ((copy_path, "home"),
                         *(((listed, "library"),) if listed is not None else ())):
+        if path.resolve() in seeded:
+            continue
         got = _json_lift(path, where, devices_doc, 2, problems=problems)
         if got is not None:
             lifts.append(got)

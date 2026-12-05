@@ -5,6 +5,9 @@ reads only the lifted form and refuses the older one in words."""
 
 from __future__ import annotations
 
+import json
+import tomllib
+
 import pytest
 
 from hyperspace import graph as G
@@ -154,7 +157,7 @@ def test_a_learned_device_send_follows_the_id_rule_and_sends_the_param():
     assert [r["source"] for r in out["bindings"]] == ["param:delay.1.hz", "param:acid.key.level"]
     assert any("delay.1.hz" in n for n in notes)
     assert routing.refusal(out) is None
-    assert B.migrate(out)[0] == out                                  # a fixed point
+    assert not B.owed(out)                                           # nothing more to lift
     # the lifted row sends the param the patch declares
     r = Registry()
     declare_nodes(r, "delay", ["delay.1"])
@@ -186,6 +189,90 @@ def test_a_devices_send_in_config_and_the_shared_list_follows_the_id_rule():
     assert got["devices"][0]["send"] == ["param:cloud.1.size"]
     assert got["unwritten"][0]["entry"]["send"] == "param:matte.1.key"
     assert machine.devices_doc(got) is None
+
+
+def test_a_send_is_lifted_whichever_way_its_strings_are_quoted_and_keeps_its_channels():
+    from hyperspace import routing
+    from tools.migration import machine
+
+    text = ("[[devices]] # the bridge\nkind = 'bridge'\nrole = 'b'\n"
+            "send = ['param:delay.hz', \"param:matte\\u002Ekey\", 'param:view.bright']"
+            "  # 'param:delay.hz' stays in a comment\n")
+    new, notes = machine.config_text(text)
+    assert tomllib.loads(new)["devices"][0]["send"] == [
+        "param:delay.1.hz", "param:matte.1.key", "param:view.bright"]
+    assert "# the bridge" in new and "# 'param:delay.hz' stays in a comment" in new
+    assert len(notes) == 2
+    rows, bad = routing.sink_rows_from_send("b", tomllib.loads(new)["devices"][0]["send"])
+    assert bad == [] and [(b.source, b.target) for b in rows] == [
+        ("param:delay.1.hz", "b:0"), ("param:matte.1.key", "b:1"), ("param:view.bright", "b:2")]
+
+
+def _seeding(tmp_path, monkeypatch, listed):
+    from hyperspace import devicelist
+
+    home, lib = tmp_path / "machine", tmp_path / "Drive"
+    (lib / "loadable").mkdir(parents=True)
+    home.mkdir()
+    monkeypatch.setenv("HYPERSPACE_HOME", str(home))
+    (home / "config.toml").write_text(
+        f'[library]\npath = "{lib}"\n[bridge]\nenabled = true\n'
+        "send = ['param:delay.hz', \"lane:3\"]\n")
+    if listed is not None:
+        (lib / devicelist.FILE).write_text(devicelist._text(listed))
+    lifts, problems = machine_plan(home, lib)
+    assert problems == []
+    return home, lib, lifts
+
+
+def machine_plan(home, lib):
+    from tools.migration import machine
+    return machine.plan(home, lib)
+
+
+@pytest.mark.parametrize("listed", [None, [{"role": "other", "kind": "bridge",
+                                            "send": ["param:cloud.size"]}]],
+                         ids=["no shared list", "a shared list"])
+def test_the_device_seed_and_its_sends_are_one_write_of_the_shared_list(
+        tmp_path, monkeypatch, listed):
+    from hyperspace import devicelist
+    from tools.migration import machine
+
+    home, lib, lifts = _seeding(tmp_path, monkeypatch, listed)
+    path = lib / devicelist.FILE
+    mine = [x for x in lifts if x.path == path]
+    assert len(mine) == 1 and mine[0].old == (path.read_bytes() if listed else b"")
+    assert [x.path for x in lifts].index(path) < [x.path for x in lifts].index(
+        home / devicelist.HERE) < [x.path for x in lifts].index(home / "config.toml")
+    assert machine.write(lifts, home)[1] == []
+    sends = {e["role"]: e.get("send") for e in json.loads(path.read_text())["devices"]}
+    assert sends["bridge"] == ["param:delay.1.hz", "lane:3"]
+    if listed:
+        assert sends["other"] == ["param:cloud.1.size"]
+    assert "param:delay.1.hz" in (home / "config.toml").read_text()
+
+
+def test_a_relearned_four_keeps_every_row_and_opens(tmp_path):
+    from hyperspace import routing
+    from hyperspace.routing import Binding, Bindings
+    from tools.migration import bindings as B
+
+    table = Bindings.factory()
+    view = Binding("pad:VIEW", "tempo.tap", "fire")
+    table.bindings = [b for b in table.bindings if b.source != "pad:VIEW"] + [view]
+    four = {**table.to_json(), "schema": "hyperspace.bindings/4"}
+    four["bindings"].append({"source": "param:delay.hz", "target": "bridge:3",
+                             "op": routing.SINK_OP})
+    out, notes = B.migrate(four)
+    assert out["schema"] == routing.SCHEMA
+    assert out["bindings"][:-1] == four["bindings"][:-1]           # every row as it was
+    assert out["bindings"][-1]["source"] == "param:delay.1.hz"
+    assert len(notes) == 1
+    path = tmp_path / "bindings.json"
+    path.write_text(json.dumps(out))
+    got = Bindings.load(path)
+    assert got.error == "" and not got.refused
+    assert any(b.source == "pad:VIEW" and b.target == "tempo.tap" for b in got.bindings)
 
 
 def test_a_twelve_that_cut_its_first_cloud_keeps_it_out_of_the_scene():
