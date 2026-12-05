@@ -343,3 +343,21 @@ def test_a_route_scale_is_settled_and_a_latching_row_dropped():
     assert len(notes) == 2
     kept, dropped = M.drop_latches(rows)
     assert rows[0] not in kept and len(dropped) == 1
+
+
+def test_the_configured_midi_map_and_profile_are_the_ones_read(tmp_path):
+    (tmp_path / "config.toml").write_text('[midi]\nprofile = "apc40"\nmap = "stage-map.json"\n')
+    (tmp_path / M.MIDI_MAP).write_text(json.dumps({"bindings": [
+        {"param": "view.lines", "kind": "note", "number": 1, "channel": 0, "mode": "trigger"}]}))
+    (tmp_path / "stage-map.json").write_text(json.dumps({"bindings": []}))
+    assert M.midi_map_of(tmp_path) == (tmp_path / "stage-map.json", "apc40")
+    move = _lift(tmp_path)
+    assert move.source == tmp_path / "stage-map.json"
+
+
+def test_a_blank_route_scale_is_settled_by_the_tool():
+    from tools.migration.loadables import route_scales
+    doc = {"routes": [{"source": "lane:0", "target": "view.bright", "op": "push", "value": 0.3,
+                       "scale": ""}], "macros": {}}
+    out, notes = route_scales(doc)
+    assert "scale" not in out["routes"][0] and len(notes) == 1

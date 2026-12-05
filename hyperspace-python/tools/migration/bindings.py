@@ -59,8 +59,9 @@ SCHEMA_V1 = f"{KIND}/1"
 SCHEMA_V2 = f"{KIND}/2"
 SCHEMA_V3 = f"{KIND}/3"
 OLD_SCHEMAS = (None, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3)
-# midi.py's version-1 file, in the machine home beside the config
-MIDI_MAP = "midi_map.json"
+# midi.py's version-1 file: the config's `[midi] map` (or its first MIDI
+# `[[devices]]` entry's), relative to the config's folder, else this name there
+MIDI_MAP = routing.MIDI_MAP
 
 # midi_map.json's `mode` → op
 MODE_TO_OP = {"abs": "abs", "rel": "rel", "rel64": "rel64", "trigger": "toggle",
@@ -520,11 +521,32 @@ def plan(home: Path) -> Move | None:
             return None
         doc, notes = migrate(data)
         return Move(path, path, _version(data.get("schema")), _text(doc), notes)
-    old = home / MIDI_MAP
+    old, profile = midi_map_of(home)
     if old.is_file():
-        doc, notes = from_midi_map(json.loads(old.read_text()))
+        doc, notes = from_midi_map(json.loads(old.read_text()), profile)
         return Move(path, old, "midi", _text(doc), notes)
     return None
+
+
+def midi_map_of(home: Path) -> tuple[Path, str]:
+    """Where this machine's old MIDI map is, and the profile its rows were
+    written for when the map names none: the config's `[midi] map` and
+    `profile`, else its first MIDI `[[devices]]` entry's, a relative map
+    against the config's folder; else ``midi_map.json`` beside it, APC40."""
+    import tomllib
+
+    cfg = home / "config.toml"
+    try:
+        data = tomllib.loads(cfg.read_text()) if cfg.is_file() else {}
+    except (OSError, tomllib.TOMLDecodeError):
+        data = {}
+    tables = [data.get("midi")] + [e for e in data.get("devices") or []
+                                   if isinstance(e, dict) and e.get("kind") == "midi"]
+    midi = next((t for t in tables if isinstance(t, dict)), {})
+    name = midi.get("map") if isinstance(midi.get("map"), str) and midi.get("map") else MIDI_MAP
+    profile = midi.get("profile") if isinstance(midi.get("profile"), str) else "apc40"
+    old = Path(name).expanduser()
+    return (old if old.is_absolute() else home / old), profile or "apc40"
 
 
 def survey(home: Path) -> tuple[Move | None, list[str], list[str]]:

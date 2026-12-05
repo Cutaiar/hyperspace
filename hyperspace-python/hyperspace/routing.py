@@ -1716,6 +1716,10 @@ def is_meta_row(b: Binding) -> bool:
 
 # what a refused `bindings.json` is told: the tool that lifts an older one
 MIGRATE_TOOL = "tools/migrate_library.py"
+# midi.py's old map, which the tool reads into a `bindings.json` where none is
+MIDI_MAP = "midi_map.json"
+MIDI_MAP_WORDS = ("bindings: no bindings.json, but {file} — run " + MIGRATE_TOOL
+                  + " to read it into one. Nothing is written until then")
 OLD_WORDS = ("{file} is a {schema} file: this build reads " + SCHEMA + " only — run "
              + MIGRATE_TOOL + ". The file is untouched")
 BAD_WORDS = ("{file}: {why} — this build reads the meta controller's rows of a " + SCHEMA
@@ -1977,6 +1981,12 @@ class Bindings:
     # learn's, and no pair asks over one (`Learn`). None: no rows
     node_desk: NodeRows | None = None
 
+    # what the launch found in the file (`MetaTable.said`, `error`, `refused`):
+    # properties onto the meta table, made from `META_TABLE_ATTRS` below
+    said: str
+    error: str
+    refused: bool
+
     # the meta table's state (`META_TABLE_ATTRS`) is read and
     # written through this table — one property per name, made from the
     # list below the class (one list, one copy)
@@ -2086,7 +2096,15 @@ class Bindings:
         loadable patch's part, a file that won't parse) is refused in words:
         the table is the factory's, `error` and `said` say why, and the file
         stays as it is (`MetaTable.refused`) for `tools/migrate_library.py`,
-        which lifts an older one."""
+        which lifts an older one. With no file but midi.py's ``midi_map.json``
+        beside it (`MIDI_MAP`), the table is refused the same way, so no write
+        makes a ``bindings.json`` before the tool has read the old map."""
+        if path is not None and not path.exists() and path.with_name(MIDI_MAP).exists():
+            t = cls.factory(profile, path)
+            t.error = t.said = MIDI_MAP_WORDS.format(file=path.with_name(MIDI_MAP))
+            t.refused = True
+            print(t.error, file=sys.stderr)
+            return t
         if path is not None and path.exists():
             try:
                 t = cls.from_json(json.loads(path.read_text()), path=path)

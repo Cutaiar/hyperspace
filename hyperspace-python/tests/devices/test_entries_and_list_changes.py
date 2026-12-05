@@ -248,7 +248,7 @@ def test_a_second_pad_publishes_under_its_qualifier_instead_of_colliding(monkeyp
             {"role": "p2", "kind": "gamepad", "enabled": True, "usb": False}]
     r = build(entries() + pads, bindings=text)
     t = r.table
-    assert t.notes == [] and t.said == "" and not t.changed and t.error == ""
+    assert t.notes == [] and t.said == "" and not t.refused and t.error == ""
     rows = t.of("pad", "hat")
     assert rows and all(not b.device and t.role_of(b) == "pad" for b in rows)
     lib = r.lib

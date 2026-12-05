@@ -194,8 +194,8 @@ def route_scales(doc: dict) -> tuple[dict, list[str]]:
     dropped. Returns (the document, the notes); the document itself when no
     route needs it."""
     rows = doc.get("routes") or []
-    if not any(isinstance(r, dict) and r.get("scale") and not is_shared_meta_id(r["scale"])
-               for r in rows):
+    if not any(isinstance(r, dict) and r.get("scale") is not None
+               and not is_shared_meta_id(r["scale"]) for r in rows):
         return doc, []
     routes = [Binding.from_json(r) for r in rows]
     macros = macros_of(doc.get("macros"))

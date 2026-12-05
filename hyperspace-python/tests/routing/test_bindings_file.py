@@ -255,3 +255,30 @@ def test_missing_factory_rows_are_added_only_where_free_and_never_written(tmp_pa
     assert t.notes == []
     assert not [b for b in t.bindings if b.target == "preset.home"]
     assert t.for_param("view.plane.ZW").source == over
+
+
+def test_a_refused_file_takes_no_learned_row_and_says_so(tmp_path):
+    from support.routing import rig as registry_rig
+
+    from hyperspace.learn import Learn
+    path = bindings_path(tmp_path)
+    text = json.dumps({"schema": "hyperspace.bindings/3", "bindings": []})
+    path.write_text(text)
+    t = Bindings.load(path)
+    reg = registry_rig(tmp_path=tmp_path, full=True).reg
+    learn = Learn(reg, t)
+    before = [b.to_json() for b in t.bindings]
+    learn.arm("view.lines", "pad")
+    assert not learn.learn_pad_button("pad:S")
+    assert learn.refused and "bindings.json was refused at launch" in learn.last
+    assert learn.learn_sink("view.bright", "bridge:3") is None and learn.refused
+    assert [b.to_json() for b in t.bindings] == before and path.read_text() == text
+
+
+def test_no_file_but_an_old_midi_map_is_refused_and_nothing_written(tmp_path):
+    path = bindings_path(tmp_path)
+    (tmp_path / routing.MIDI_MAP).write_text(json.dumps({"bindings": []}))
+    t = Bindings.load(path)
+    assert t.refused and "run tools/migrate_library.py to read it" in t.said
+    t.bind(Binding("cc:0:99", "view.zoom", "abs"))
+    assert not path.exists()

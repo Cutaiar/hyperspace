@@ -520,6 +520,15 @@ KEEP_BOTH, TAKE_OVER, CANCEL = "keep both", "take over", "cancel"
 # where a meta row's step is: the stack, not a promise of the next ⌘Z (a stack just
 # come to may refuse until a change is made on it). `ui.META_SECTIONS`
 META_UNDO = "undo it on the meta controller's stack: mouse over OUTPUT, AUDIO, ANALYZER or HANDS"
+
+
+def file_refusal(table) -> str | None:
+    """Why a meta row may not land in `table` this session, or None: the
+    launch refused its `bindings.json` (`MetaTable.refused`), so nothing
+    written to it would be kept."""
+    if not getattr(table, "refused", False):
+        return None
+    return f"not learned: bindings.json was refused at launch ({table.error})"
 DECK_UNDO = "undo the route taken on this deck's stack"
 
 
@@ -629,6 +638,8 @@ def settle_pair(ask: PairAsk, choice: str, reg: Registry | None = None) -> str:
     if ask.stale:
         return withdrawn_words(ask)
     why = table.refusal(new)             # before any push: a push moves the focus
+    if why is None and (is_meta_row(new) or any(is_meta_row(x) for x in ask.rows)):
+        why = file_refusal(table)
     if why is not None:
         return f"nothing landed: {why}"
     rows = ask.rows
@@ -992,6 +1003,10 @@ class Learn:
         if pid == SAVE_PARAM:
             self.refuse(SAVE_REFUSAL)
             return False
+        if (why := file_refusal(self.table)) is not None:
+            self.take()
+            self.refuse(why)
+            return False
         if p.kind is Kind.TRIGGER:
             op, value = "fire", 0.0
         elif p.kind is Kind.CONTINUOUS:
@@ -1070,6 +1085,9 @@ class Learn:
             self.learn_source(source, centred=True)
             return True
         self.take()
+        if (why := file_refusal(table)) is not None:
+            self.refuse(why)
+            return True
 
         def land() -> None:
             self._land_step(b)
@@ -1131,6 +1149,9 @@ class Learn:
             self.refuse(f"{port!r} is not a sink port (<role>:<channel>) — nothing sent")
             return None
         table = self.table
+        if (why := file_refusal(table)) is not None:
+            self.refuse(why)
+            return None
         b = Binding(f"param:{pid}", port, SINK_OP)
         gone = [x for x in table.bindings if x.is_sink and x.target == port]
         if any(x.source == b.source and x.enabled for x in gone) and len(gone) == 1:

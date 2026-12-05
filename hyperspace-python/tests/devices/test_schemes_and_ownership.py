@@ -99,7 +99,7 @@ def test_the_factory_bindings_and_every_library_patch_load_quietly_with_two_desk
     r = build(entries() + [{"role": "pad", "kind": "gamepad", "enabled": True, "usb": False}],
               bindings=text)
     t = r.table
-    assert t.notes == [] and t.said == "" and not t.changed and t.error == ""
+    assert t.notes == [] and t.said == "" and not t.refused and t.error == ""
     assert r.path.read_text() == text
     assert all(not b.device for b in t.midi())
     assert len(r.devices.get("apc40").io.bindings) == len(t.midi())

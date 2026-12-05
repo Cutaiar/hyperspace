@@ -415,8 +415,11 @@ def retaper_plan(library: Path, home: Path) -> list[tuple[Path, object]]:
     out = [(p, rt.plan(p, files, kind="patch")) for p in rt.json_files(library / rt.PATCHES)]
     # (no desk templates — a `desk/` folder left over is never read,
     # never rewritten)
+    # (a bindings.json the bindings step lifts is left to it: that step reads it
+    # through the app's reader, which measures its depths along the tapers)
+    from tools.migration import bindings as table_tool
     table = home / routing.FILE
-    if table.is_file():
+    if table.is_file() and not table_tool.owed(_read(table)):
         out.append((table, rt.plan(table, files, kind="bindings")))
     return [(p, c) for p, c in out if c.changed]
 
@@ -937,7 +940,7 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
         if not (stale or retapers or installs or moves or trash or tidy or empties or old_folder
                 or stayed or table):
             print("nothing to do: this library is already moved")
-            return 0
+            return 1 if table_problems else 0
         try:
             where = backup(library, home)
         except OSError as e:
