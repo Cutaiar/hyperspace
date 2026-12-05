@@ -4,10 +4,12 @@ node and rows following; the app refuses the files that still hold one."""
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from hyperspace import graph as G
-from hyperspace import patches, schema
+from hyperspace import headless, library, patches, schema
 from tools.migration import backdrops, fragments
 from tools.migration import graphmigrate as M
 
@@ -91,6 +93,87 @@ def test_a_patch_with_a_backdrop_lifts_to_a_composite_and_its_port_follows():
     assert patches.check(out) == []
     with pytest.raises(ValueError, match="run tools/migrate_library.py"):
         patches.forward(doc)
+
+
+def _keyed_thirteen():
+    return {"schema": "hyperspace.loadable/13", "name": "keyed",
+            "graph": {"frame": "wired", "nodes": [{"kind": "channel", "channel": "a"}],
+                      "wires": [{"from": "shape", "to": "scene.geometry"},
+                                {"from": "scene", "to": "backdrop.scene"},
+                                {"from": "channel.a", "to": "backdrop.image"},
+                                {"from": "backdrop", "to": "output.all.image"}],
+                      "keys": ["backdrop"]},
+            "values": {"key.backdrop.level": 0.73},
+            "routes": [{"source": "lfo:1", "target": "key.backdrop.soft", "op": "push",
+                        "value": 0.25}]}
+
+
+def test_a_keyed_backdrops_knobs_and_rows_are_its_composites(tmp_path):
+    out = M.forward(_keyed_thirteen(), {}).doc
+    assert out["graph"]["keys"] == ["composite"]
+    assert out["values"] == {"key.composite.level": 0.73}
+    assert out["routes"][0]["target"] == "key.composite.soft"
+    # and the app lands them on the composite's knobs
+    folder = tmp_path / library.LOADABLE
+    folder.mkdir(parents=True)
+    (folder / "keyed.json").write_text(json.dumps(out))
+    app = headless.make_app(tmp_path)
+    assert app.loaded_patch.load("keyed") == []
+    assert app.reg["key.composite.level"].base == pytest.approx(0.73)
+    assert [(b.source, b.target) for b in app.router.table.routes()
+            if b.target.startswith("key.")] == [("lfo:1", "key.composite.soft")]
+
+
+def test_a_keyed_backdrop_in_a_patch_spawns_with_its_knobs():
+    doc = {"schema": "hyperspace.patch/4", "name": "keyed",
+           "nodes": [{"kind": "channel", "channel": "a"}, {"kind": "backdrop"}],
+           "wires": [{"from": "channel.a", "to": "backdrop.image"}],
+           "keys": ["backdrop"], "values": {"key.backdrop.level": 0.73}}
+    out = fragments.forward(doc)
+    assert out["keys"] == ["composite"] and out["values"] == {"key.composite.level": 0.73}
+    assert patches.check(out) == []
+    landing = patches.spawn(out, patches.Host(names=frozenset({"composite"})))
+    assert landing.refusal is None
+    assert landing.values == {"key.composite.2.level": 0.73}
+
+
+def test_a_patchs_row_onto_the_hosts_backdrop_is_kept_and_said():
+    doc = {"schema": "hyperspace.patch/4", "name": "drives",
+           "nodes": [{"kind": "effect", "file": "acid"}], "wires": [],
+           "lfos": [{"id": 1}],
+           "routes": [{"source": "lfo:1", "target": "backdrop.alpha", "op": "push",
+                       "value": 0.5}]}
+    notes: list[str] = []
+    out = fragments.forward(doc, notes=notes)
+    assert out["routes"] == doc["routes"]
+    assert notes == [backdrops.HOST_ROW_NOTE.format(key="routes", source="lfo:1",
+                                                    pid="backdrop.alpha")]
+
+
+def _old(back: bool) -> dict:
+    values = {"fx.acid.on": True, "fx.acid.mix": 1.0}
+    if back:
+        values.update({"backdrop.channel": 1, "backdrop.alpha": 0.5})
+    return {"schema": "hyperspace.preset/6", "name": "t", "values": values,
+            "graph": {"nodes": [{"kind": "composite"},
+                                {"kind": "effect", "file": "acid", "after": "scene"}],
+                      "wires": [{"from": "frame", "to": "fx.image"},
+                                {"from": "media.b", "to": "composite.under"},
+                                {"from": "scene", "to": "composite.over"},
+                                {"from": "composite", "to": "output.2.image"}]}}
+
+
+def test_an_old_effect_after_the_scene_sits_after_the_backdrop_only():
+    """An old file's effect placed after the scene: after the scene itself
+    when there is no backdrop, though a composite lays the scene over a
+    picture; after the backdrop's composite when there is one."""
+    pairs = {(w["from"], w["to"]) for w in M.forward(_old(False), {}).doc["graph"]["wires"]}
+    assert {("scene", "acid.image"), ("acid", "composite.over")} <= pairs
+    out = M.forward(_old(True), {}).doc
+    pairs = {(w["from"], w["to"]) for w in out["graph"]["wires"]}
+    assert {("channel.a", "composite.2.under"), ("scene", "composite.2.over"),
+            ("composite.2", "acid.image"), ("scene", "composite.over")} <= pairs
+    assert out["values"]["composite.2.under_alpha"] == 0.5
 
 
 def test_the_app_reads_no_backdrop():

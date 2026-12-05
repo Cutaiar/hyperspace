@@ -171,10 +171,12 @@ def _retire_hue_cycle(doc: dict) -> dict:
     return out
 
 
-def forward(doc: Mapping, files: dict | None = None) -> dict:
+def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = None) -> dict:
     """Fragment `doc` as a ``patch/5``, a copy; one already current as it
     is. `files`: the effect specs its depths are measured against
-    (`params.fx_files`; the shader folder's when None). Anything else (a
+    (`params.fx_files`; the shader folder's when None); `notes`, given,
+    takes what the lift says (`backdrops.fragment`'s rows kept onto a host's
+    backdrop). Anything else (a
     whole loadable patch, another kind, a newer patch) is a ValueError, in
     words."""
     kind, version = _schema(doc)
@@ -194,7 +196,7 @@ def forward(doc: Mapping, files: dict | None = None) -> dict:
     while version < 3:
         out = STEPS[(KIND, version)](out)
         version += 1
-    out = _retire_dreams(_retire_lookbacks(_retire_hue_cycle(backdrops.fragment(out))))
+    out = _retire_dreams(_retire_lookbacks(_retire_hue_cycle(backdrops.fragment(out, notes))))
     if GROUP_KEY not in out:
         out, _ = retaper_depths(out, files if files is not None else fx_files())
     elif out.get(GROUP_KEY) == "camera":

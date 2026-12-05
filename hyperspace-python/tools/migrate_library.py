@@ -694,11 +694,13 @@ def group_plan(library: Path) -> tuple[list[tuple[Path, Path, bytes]], list[str]
                 said.append(f"{folder.name}/{path.name}: a retired group's — deleted")
                 continue
             doc.setdefault(patches.GROUP_KEY, folder.name)
+            lifted: list[str] = []
             try:
-                new = fragments.forward(doc)
+                new = fragments.forward(doc, notes=lifted)
             except ValueError as e:
                 said.append(f"{folder.name}/{path.name}: {e} — left as it is")
                 continue
+            said += [f"{folder.name}/{path.name}: {n}" for n in lifted]
             dest = library / "patches" / folder.name / path.name
             data = _json_text(new).encode()
             if dest.exists() and dest.read_bytes() != data:
@@ -720,11 +722,13 @@ def group_plan(library: Path) -> tuple[list[tuple[Path, Path, bytes]], list[str]
             kind, _, v = str(doc.get("schema") or "").rpartition("/")
             if kind != patches.KIND or not v.isdigit() or int(v) >= patches.VERSION:
                 continue                         # (already current, or the next build's)
+            lifted = []
             try:
-                new = fragments.forward(doc)
+                new = fragments.forward(doc, notes=lifted)
             except ValueError as e:
                 said.append(f"{where}: {e} — left as it is")
                 continue
+            said += [f"{where}: {n}" for n in lifted]
             todo.append((path, path, _json_text(new).encode()))
     return todo, said
 

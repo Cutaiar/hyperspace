@@ -5867,14 +5867,24 @@ class Composite(Node):
         # `MediaNode.alpha_of`)
         folded = isinstance(under, MediaNode) and under.alpha_of == self.under_alpha_of
         if under is not None and a < 1.0 and not folded:
-            # (made before the lay: its own passes time themselves; a
-            # switch at off, or on an unwired input, is not painted:
-            # the ground alone)
-            tex = (None if isinstance(under, SwitchNode) and under.selected(frame) is None
-                   else picture(frame, under))
+            # (made before the lay, into a texture of its own — never
+            # `dst`'s: `dst`'s pool texture is held while it is made, as
+            # for `over`; its own passes time themselves; a switch at off,
+            # or on an unwired input, is not painted: the ground alone)
+            tex = None
+            if not (isinstance(under, SwitchNode) and under.selected(frame) is None):
+                held = frame.data.setdefault("fx#held", set())
+                guard = {id(t) for t, f in frame.pool(0) if f is dst} - held
+                held |= guard
+                try:
+                    tex = picture(frame, under)
+                finally:
+                    held -= guard
             dst.use()
             ctx.viewport = (0, 0, *size)
-            ctx.clear(0.0, 0.0, 0.0, frame.bg_alpha)
+            # (an under that keeps its holes lies over a clear ground, as
+            # it does unfaded: its holes stay see-through)
+            ctx.clear(0.0, 0.0, 0.0, 0.0 if under.keeps_alpha else frame.bg_alpha)
             if tex is not None and a > 0.0:
                 r.lay(tex, dst, (0, 0, *size), blend="over", alpha=a,
                       opaque=r.fx.opaque and not under.keeps_alpha)

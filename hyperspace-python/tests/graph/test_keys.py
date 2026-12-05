@@ -166,6 +166,39 @@ def test_a_keyed_picture_draws_with_its_black_clear(ctx):
     np.testing.assert_allclose(got[-1][0], _hue_rgb(HUES[-3]), atol=2)
 
 
+def test_a_keyed_branch_faded_under_a_composite_keeps_its_holes_clear(ctx):
+    """A keyed black-and-white picture (through a switch, so not a channel's
+    own fit) under a composite at under alpha 0.5, that composite laid over
+    solid blue on an opaque window: the black holes still show the blue, as
+    at full alpha; the white lies over it at half."""
+    def draw(alpha):
+        m = _media(a=Still(_rgba(16, 9, (0, 0, 0), (255, 255, 255))),
+                   c=Still(_rgba(16, 9, (0, 0, 255))))
+        for c in "ac":
+            m.channels[c].fit = 2
+        r = _renderer(ctx, m)
+        nodes = [{"kind": "composite"}, {"kind": "composite", "instance": 2},
+                 {"kind": "switch"}]
+        wires = (("channel.a", "switch.in1"), ("switch", "composite.2.under"),
+                 ("composite.2", "composite.over"), ("channel.c", "composite.under"),
+                 ("composite", "output.all.image"))
+        r.wiring = wired_wiring(G.read_graph(_section(["switch"], wires, nodes)).wiring())
+        s = view.ViewState(lines=False, points=False, faces=False, switch={"switch": 1},
+                           composites={"composite.2": view.CompositeState(alpha)})
+        (pic,) = media_draw(ctx, r, s, size=(96, 64), frames=2)
+        return pic
+
+    for alpha in (1.0, 0.5):
+        pic = draw(alpha)
+        assert (pic[..., 3] == 255).all()
+        blue = (pic[..., 2] > 200) & (pic[..., 0] < 60) & (pic[..., 1] < 60)
+        assert blue.mean() > 0.3, (alpha, blue.mean())              # the holes: blue
+    half = draw(0.5)
+    lit = half[..., 0] > 60
+    assert lit.mean() > 0.3                                         # the white, at half
+    assert abs(int(np.median(half[lit][:, 0])) - 128) <= 3
+
+
 def test_a_key_naming_no_node_is_dropped_with_a_note():
     spec = G.read_graph(_section(["media.a", "scene", "channel.aa", "channel.a"]))
     assert spec.keys == ("channel.a", "scene")

@@ -135,6 +135,8 @@ THIRTEEN = 13
 FOURTEEN_SCHEMA = f"{LOADABLE_KIND}/14"
 FOURTEEN = 14
 SAVE_SCHEMA = FOURTEEN_SCHEMA
+# an old section's first backdrop, which an effect placed after the scene sat after
+OLD_BACKDROP = "backdrop"
 # the keys `/10` retired: the module labels and the desk templates
 TEN_RETIRED = ("modules", "desk_template")
 # the look a /2 show held that /10 makes the loadable patch's (one id set,
@@ -422,7 +424,8 @@ def _members(values: dict, specs: Specs | None, driven: frozenset[str],
 
 
 def migrate(doc: dict, specs: Specs, *, desk: list | None = None,
-            wire: bool = True) -> tuple[dict, list[str]]:
+            wire: bool = True,
+            backdrops_as: dict[str, str] | None = None) -> tuple[dict, list[str]]:
     """`doc` read as the free graph: (a copy with the graph section holding
     the runs and channel wires, the retired values dropped, any switch's
     `select` set and the rows that drove a channel choice retargeted; the
@@ -561,8 +564,11 @@ def migrate(doc: dict, specs: Specs, *, desk: list | None = None,
         out["graph"] = wired_section(renamed(sec), old, backdrop_history=held_backdrop,
                                      notes=notes, backdrops_as=made)
         if made:
-            # (the backdrop's alpha and canvas node, its composite's)
+            # (the backdrop's alpha, black-is-clear knobs and canvas node,
+            # its composite's)
             out = {**backdrops.rest(out, made), "graph": out["graph"]}
+            if backdrops_as is not None:
+                backdrops_as.update(made)
     return out, notes
 
 
@@ -1080,12 +1086,13 @@ def wired_of(wiring: G.Wiring, *, placements: bool = True, look: str = "off") ->
     default, draws no look-back) — only with `placements`, the last step —
     and made public parts (`retire_lookbacks`)."""
     section = section_of(wiring)
+    made: dict[str, str] = {}
     out = wired_section(renamed(section), O.read(section),
-                        backdrop_history=wiring.backdrop_history)
+                        backdrop_history=wiring.backdrop_history, backdrops_as=made)
     if not placements:
         return out
     # (and the look-back it drew made public parts, at its defaults)
-    return split_retired(placed_wires(out), look)
+    return split_retired(placed_wires(out, backdrop=made.get(OLD_BACKDROP)), look)
 
 
 def split_retired(section: Any, look: str, rest: dict | None = None) -> Any:
@@ -1150,7 +1157,7 @@ def _insert_on(wires: list, src: str, port: str, name: str) -> list:
 
 
 def placed_wires(section: Any, files: set[str] | None = None,
-                 notes: list[str] | None = None) -> Any:
+                 notes: list[str] | None = None, backdrop: str | None = None) -> Any:
     """A wired `section` with each placement written as the wires it
     stood for, and the entry's `after` / `into` dropped — what the builder did
     on the built graph, said in wires:
@@ -1160,9 +1167,9 @@ def placed_wires(section: Any, files: set[str] | None = None,
     - `into` the look-back or an effect: on the wire into its `image`;
     - `after` a node: on its picture — `X → e.image`, and every wire that
       read X's picture (not a reference port, `_REF_PORTS`) reads `e`
-      instead; after the scene while a reached composite lays it over (the
-      old section's backdrop, `wired_section`), after that composite (as
-      the builder did).
+      instead; after the scene while the old section's backdrop lays it
+      over, after that backdrop's composite (`backdrop`, the name
+      `wired_section` gave it), when it is reached (as the builder did).
 
     One placed on another placed effect is written after it, as the
     builder placed it. One with nothing to sit on (no wire into the port,
@@ -1220,14 +1227,8 @@ def placed_wires(section: Any, files: set[str] | None = None,
                     continue
                 wires = _insert_on(wires, src, port, e.name)
             else:
-                node = where
-                if where == "scene":
-                    node = next((str(w.get("to")).rpartition(".")[0] for w in wires
-                                 if isinstance(w, dict) and w.get("from") == "scene"
-                                 and wired_kind(str(w.get("to")).rpartition(".")[0])
-                                 == "composite" and str(w.get("to")).endswith(".over")
-                                 and str(w.get("to")).rpartition(".")[0] in reached),
-                                where)
+                node = (backdrop if where == "scene" and backdrop is not None
+                        and backdrop in reached else where)
                 read = [k for k, w in enumerate(wires) if isinstance(w, dict)
                         and w.get("from") == node
                         and str(w.get("to")).rpartition(".")[2] not in _REF_PORTS]
@@ -1544,7 +1545,8 @@ def seven(doc: dict, specs: Specs, *, desk: list | None = None) -> tuple[dict, l
     `dream.mix` at 0, draws the chain, said), and `dream.on` — which gated
     the whole look-back — is the dream's own switch: on exactly when the
     split drew a dream, but for a driven one, whose rest value stands."""
-    out, notes = migrate(doc, specs, desk=desk)
+    made: dict[str, str] = {}
+    out, notes = migrate(doc, specs, desk=desk, backdrops_as=made)
     section = out.get("graph")
     if isinstance(section, dict) and section.get(G.FRAME_KEY) == G.WIRED_FRAME:
         try:
@@ -1552,7 +1554,8 @@ def seven(doc: dict, specs: Specs, *, desk: list | None = None) -> tuple[dict, l
         except G.GraphError:
             pass                            # (unreadable: the loader says so)
         else:
-            section = placed_wires(section, _files(specs), notes)
+            section = placed_wires(section, _files(specs), notes,
+                                   backdrop=made.get(OLD_BACKDROP))
             values = _values(out)
             look, live = live_look_of(values, targets(out, desk))
             notes += [LIVE_LOOK_NOTES[pid] for pid in live]

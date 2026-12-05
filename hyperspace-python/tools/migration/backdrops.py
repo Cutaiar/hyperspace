@@ -15,12 +15,14 @@ composite the document already names:
 - its name in the section's `keys`, a patch's `ports`, the layout and
   every other mention (`render:<backdrop>` on the canvas, in groups and
   node mode) → the composite's;
-- its alpha id → `<composite>.under_alpha` in values, rows, macros and
+- its alpha id → `<composite>.under_alpha`, and its black-is-clear knobs
+  `key.<backdrop>.*` → `key.<composite>.*`, in values, rows, macros and
   modifiers.
 
 `backdrop.alpha` was the view's and existed with no backdrop in the
-graph: where the document has no first backdrop its value goes, and every
-row on it, said.
+graph: where a loadable patch has no first backdrop its value goes, and
+every row on it, said. A patch's row onto a backdrop it does not hold
+drives the host's, so it is kept as it is and said (`fragment`).
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ import re
 from typing import Any
 
 from hyperspace import graph as G
+from hyperspace.params import key_ids
 
 KIND = "backdrop"
 _NAME = re.compile(r"backdrop(?:\.([1-9][0-9]*))?")
@@ -38,6 +41,9 @@ _ROW_KEYS = ("routes", "desk", "bindings")
 NO_BACKDROP_NOTE = ("{pid}: there is no backdrop in this patch, so its alpha laid nothing — "
                     "the {n} row{s} on it dropped")
 BACKDROP_NOTE = "{old} is {new} now: {new}.over takes the scene, {new}.under the picture"
+HOST_ROW_NOTE = ("{key} row {source} → {pid}: it drives the host's backdrop, which is a "
+                 "composite now, under a name this patch cannot know — kept as it is; "
+                 "learn it again onto that composite's under alpha")
 
 
 def _number(m: re.Match | None) -> int | None:
@@ -174,10 +180,12 @@ def alpha_of(name: str) -> str:
 
 def ids(names: dict[str, str]) -> dict[str, str]:
     """Every id a backdrop of `names` was mentioned by outside its graph →
-    its composite's: the alpha param, the canvas node."""
+    its composite's: the alpha param, its black-is-clear knobs
+    (`key.backdrop.level` …), the canvas node."""
     out: dict[str, str] = {}
     for name, comp in names.items():
         out[alpha_of(name)] = f"{comp}.under_alpha"
+        out.update(zip(key_ids(name), key_ids(comp), strict=True))
         out[f"render:{name}"] = f"render:{comp}"
     return out
 
@@ -259,18 +267,34 @@ def loadable(doc: dict) -> tuple[dict, list[str], int]:
     return out, notes, len(names)
 
 
-def fragment(doc: dict) -> dict:
+def _host_rows(doc: dict, gone: set[str]) -> list[str]:
+    """The notes for a patch's rows onto a backdrop alpha it does not hold:
+    the host's backdrop, which became a composite of a name the patch
+    cannot know. Each row is kept as it is."""
+    return [HOST_ROW_NOTE.format(key=key, source=r.get("source"), pid=r["target"])
+            for key in _ROW_KEYS for r in doc.get(key) or ()
+            if isinstance(r, dict) and r.get("target") in gone]
+
+
+def fragment(doc: dict, notes: list[str] | None = None) -> dict:
     """A patch with every backdrop it holds a composite (the module's
     rules, its boundary `ports` too); the patch itself when it names none.
-    A group patch holds no graph: its values keep only the alpha ids of
-    nothing, which go."""
+    A row onto a backdrop alpha the patch does not hold drives the host's
+    backdrop, whose composite's name no patch can know: it is kept as it
+    is, and said in `notes` (`HOST_ROW_NOTE`). A value on one is no
+    member's (`patches.check` refuses it) and goes."""
     if not isinstance(doc, dict):
         return doc
     nodes = doc.get("nodes") if isinstance(doc.get("nodes"), list) else []
     wires = doc.get("wires") if isinstance(doc.get("wires"), list) else []
     ports = doc.get("ports") if isinstance(doc.get("ports"), list) else None
     names = renames(nodes, wires, ports)
-    out, _ = _drop_gone(doc, _gone_alphas(doc, names))
+    gone = _gone_alphas(doc, names)
+    if notes is not None:
+        notes += _host_rows(doc, gone)
+    out = doc
+    if gone and isinstance(doc.get("values"), dict):
+        out = {**doc, "values": {k: v for k, v in doc["values"].items() if k not in gone}}
     if not names:
         return out
     nodes, wires, keys = rewired(nodes, wires, doc.get(G.KEYS_KEY), names)
