@@ -9,7 +9,7 @@ from hyperspace.lfo import register as register_lfo
 from hyperspace.params import Kind, Registry
 from hyperspace.routing import Binding, Bindings, Router
 from hyperspace.sequencer import SPANS, STEPS
-from hyperspace.tempo import Clock
+from hyperspace.tempo import METERS, Clock
 from hyperspace.tempo import register as register_tempo
 
 from ._3 import Log, registered
@@ -156,7 +156,12 @@ def test_the_tempo_group_keeps_bpm_out_of_the_patch():
     c.tick(1.5)
     tap.fire()
     assert c.bpm == pytest.approx(120.0)
-    assert reg.snapshot("tempo") == {"tempo.bpm": 120.0}    # a nudge doesn't come back at launch
+    meter = reg["tempo.meter"]
+    assert meter.kind is Kind.ENUM and meter.persist and not meter.modulatable
+    meter.set(METERS.index("7/8"))
+    assert c.beats_per_bar == 7
+    # a nudge doesn't come back at launch; the tempo and the meter do
+    assert reg.snapshot("tempo") == {"tempo.bpm": 120.0, "tempo.meter": METERS.index("7/8")}
 
 
 def test_a_performer_on_tap_tempo_is_dormant_but_one_on_the_trigger_fires():

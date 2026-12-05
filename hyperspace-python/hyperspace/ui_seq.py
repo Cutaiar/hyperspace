@@ -219,7 +219,7 @@ def _transport(panel, seq) -> None:
     panel._button(f"{g}.trigger", "restart", small=True)
     clock = getattr(panel, "clock", None)
     step = "stopped" if seq.playhead is None else f"step {seq.playhead + 1}/{seq.length}"
-    w = ui._micro_width(step) + (ui_tempo.beats_w() + 8 if clock else 0)
+    w = ui._micro_width(step) + (ui_tempo.beats_w(clock) + 8 if clock else 0)
     # flush right on the transport's line, or (the side pane) on a line of its own
     if ui.beside(w + 4):
         imgui.same_line(imgui.get_content_region_avail().x + imgui.get_cursor_pos_x() - w - 4)

@@ -329,6 +329,7 @@ FIT_A, FIT_B = "n:@fit.a", "n:@fit.b"   # the fit's two invisible corners (`_fit
 CANVAS_MIN = 240.0       # …and the canvas it must leave beside it
 GRIP_W = 8.0             # the drag grip on the column's left edge
 WIDE = 720.0             # …which is this wide; narrower, the selection goes below
+TEMPO_GAP = 12.0         # px between the head's rows and the clock's block (`_head`)
 BELOW_H = 240.0          # the selection's height below the canvas
 TIMES = 120              # draws the SYSTEM line's median is over
 KEY = "T"                # tidies: no row in `routing.keymap` (a test holds it so)
@@ -1619,7 +1620,37 @@ def head_line(st: dict, view: graphview.View) -> str:
             f"  ·  {live} live")
 
 
+def tempo_beside(width: float) -> bool:
+    """Does the clock's block sit beside the head's rows: where it and its gap
+    take no more than a third of the head."""
+    return ui_tempo.BLOCK_W + TEMPO_GAP <= width / 3
+
+
 def _head(panel, st: dict, view: graphview.View, selected: bool = False) -> None:
+    """The head's rows (`_head_rows`), and the clock's block (`ui_tempo.block`)
+    at their right, as tall as it is; on a head too narrow for that, the block
+    is on a line of its own under them, at the right."""
+    width = imgui.get_content_region_avail().x
+    if not ui_tempo.shown(panel):
+        _head_rows(panel, st, view, selected)
+        return
+    if tempo_beside(width):
+        flags = (imgui.WindowFlags_.no_scrollbar | imgui.WindowFlags_.no_scroll_with_mouse
+                 | imgui.WindowFlags_.no_background)
+        # a child, so the rows wrap at their own width: every chip asks the room left
+        if imgui.begin_child("##graph.head", imgui.ImVec2(width - ui_tempo.BLOCK_W - TEMPO_GAP, 0),
+                             imgui.ChildFlags_.auto_resize_y, flags):
+            _head_rows(panel, st, view, selected)
+        imgui.end_child()
+        imgui.same_line(0.0, TEMPO_GAP)
+    else:
+        _head_rows(panel, st, view, selected)
+        imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + imgui.get_content_region_avail().x
+                               - ui_tempo.BLOCK_W)
+    ui_tempo.block(panel)
+
+
+def _head_rows(panel, st: dict, view: graphview.View, selected: bool = False) -> None:
     """Two rows: the deck row, then the canvas's own
     — patches, Turbo Tidy, the **areas** and **canvas** menus, the warnings, and
     what the page says in what is left. A page too narrow for a chip wraps it."""
@@ -1862,13 +1893,9 @@ def _fader_w(panel, meta, width: float) -> float:
 
 
 def _deck_row(panel, st: dict, width: float) -> None:
-    """The head's first line: the decks (`_decks`), then the clock's controls
-    (`ui_tempo.row`), the meta controller's one tempo, on the line when they fit
-    and on a line of their own when not."""
+    """The head's first line: the decks (`_decks`). The meta controller's one
+    tempo is beside the head's rows (`_head`)."""
     _decks(panel, st, width)
-    if ui_tempo.shown(panel):
-        _wrap_for(ui_tempo.row_w())
-        ui_tempo.row(panel)
 
 
 def _decks(panel, st: dict, width: float) -> None:
@@ -5739,8 +5766,8 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
     if n.kind == "channel":                     # a channel: picture, bin, source, transport
         ui_media.body(panel, rgraph.channel_letter(n.id.partition(":")[2]) or "a")
         return
-    if n.id == TEMPO_NODE and ui_tempo.shown(panel):   # the clock: the head's controls
-        ui_tempo.row(panel)
+    if n.id == TEMPO_NODE and ui_tempo.shown(panel):   # the clock: the head's block and more
+        ui_tempo.view(panel)
         imgui.push_text_wrap_pos(0.0)
         imgui.text_disabled(TEMPO_SAID)
         imgui.pop_text_wrap_pos()

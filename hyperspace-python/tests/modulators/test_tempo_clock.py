@@ -4,7 +4,7 @@ change never moves."""
 import pytest
 
 from hyperspace.lfo import SHAPES, SYNCS, LFOs
-from hyperspace.tempo import GAP, Clock
+from hyperspace.tempo import GAP, METERS, Clock
 
 
 def taps(clock, bpm, n, start=0.0):
@@ -143,3 +143,48 @@ def test_a_tap_changes_a_synced_lfos_rate_not_its_place():
     assert bar.x == 0.0 and bar.out == pytest.approx(0.0)  # saw at -1
     assert hz.x == pytest.approx((x_hz + 2 * dt * 0.7) % 1.0, abs=1e-6)   # two more steps
     assert hz.x != pytest.approx(0.0, abs=0.05)
+
+
+@pytest.mark.parametrize("meter, n, groups, accents", [
+    ("4/4", 4, (4,), (0,)),
+    ("3/4", 3, (3,), (0,)),
+    ("5/4", 5, (3, 2), (0, 3)),
+    ("6/8", 6, (3, 3), (0, 3)),
+    ("7/8", 7, (2, 2, 3), (0, 2, 4)),
+    ("12/8", 12, (3, 3, 3, 3), (0, 3, 6, 9)),
+])
+def test_a_meter_sets_the_bars_beats_and_how_it_is_felt(meter, n, groups, accents):
+    c = Clock(now=lambda: 0.0)
+    c.set_meter(METERS.index(meter))
+    assert (c.meter_words, c.beats_per_bar, c.groups(), c.accents()) == (meter, n, groups,
+                                                                          accents)
+    assert sum(groups) == n
+
+
+def test_a_new_meter_cuts_the_bar_anew_and_moves_no_beat():
+    c = Clock(bpm=120.0, now=lambda: 0.0)
+    c.trigger(0.0)
+    t = 3.5                                       # seven beats in
+    assert c.bar(t) == pytest.approx(3.0)         # 4/4: beat 4 of bar 2
+    c.set_meter(METERS.index("3/4"))
+    assert c.beat(t) == pytest.approx(7.0) and c.t0 == 0.0
+    assert c.bar(t) == pytest.approx(1.0)         # 3/4: beat 2 of bar 3
+    c.set_meter(99)
+    assert c.meter_words == METERS[-1]            # out of range is clamped
+
+
+def test_a_bar_long_lfo_spans_the_bar_in_any_meter():
+    c, lfos = Clock(bpm=120.0, now=lambda: 0.0), LFOs()
+    c.set_meter(METERS.index("3/4"))
+    c.trigger(0.0)
+    bar = lfos[0]
+    bar.sync, bar.shape = SYNCS.index("1 bar"), SHAPES.index("saw")
+    lfos.step(1 / 60, 0.0, c)
+    assert bar.x == 0.0
+    lfos.step(1 / 60, 0.75, c)                    # a beat and a half at 120: half a 3/4 bar
+    assert bar.x == pytest.approx(0.5)
+    lfos.step(1 / 60, 1.5, c)                     # three beats: the bar wave is back at 0
+    assert bar.x == pytest.approx(0.0)
+    c.set_meter(METERS.index("4/4"))
+    lfos.step(1 / 60, 2.0, c)                     # four beats: a 4/4 bar, on the one
+    assert bar.x == pytest.approx(0.0)

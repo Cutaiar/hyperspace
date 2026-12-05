@@ -24,10 +24,19 @@ Two things a tap must never do decide the shape of `Clock`:
     averaged against a minute of the old one. Before and after the first
     trigger alike, a tap never places `t0`.
 
-``beat(t) = (t − t0) · bpm / 60 + nudge``, ``bar(t) = beat mod 4`` (4/4
-assumed), ``phase(t, ratio) = (beat · ratio) mod 1`` — `ratio` in cycles
-per beat, so a bar-long wave is 1/4 and a sixteenth is 4 (lfo.py's
-DIVISIONS). `nudge` shifts the downbeat by a fraction of a beat without
+``beat(t) = (t − t0) · bpm / 60 + nudge``, ``bar(t) = beat mod n`` with
+`n` the meter's beats to the bar, ``phase(t, ratio) = (beat · ratio) mod 1``
+— `ratio` in cycles per beat, so a sixteenth is 4 and a bar-long wave
+is 1/n (lfo.py's DIVISIONS and BARS).
+
+**The meter** (`METERS`, the ``tempo.meter`` param) is beats to the bar
+over the beat's note value. A beat is what the performer taps and what the
+BPM counts, whatever its value: 6/8 is six taps to the bar, and its BPM
+counts eighths. The value says how the bar is felt — `groups`, the
+accented beats each group starts on (6/8 is 3+3, 7/8 is 2+2+3) — and
+changes no timing. A new meter leaves `beat` and the downbeat alone: the
+bar is cut anew from the same beat count, so the trigger is what puts
+beat 1 back under the performer. `nudge` shifts the downbeat by a fraction of a beat without
 touching the tempo — the APC40's NUDGE buttons step it by a hundredth.
 `trigger` places `t0` so that ``beat(now) == 0`` with the current nudge
 folded in: the swell lands on the "one" whatever the nudge reads, and a
@@ -52,7 +61,13 @@ import time
 GAP = 2.0                # s between taps that starts a new burst
 TAPS = 8                 # the BPM is the mean of the burst's last this many
 BPM_LO, BPM_HI = 20.0, 300.0
-BEATS_PER_BAR = 4
+# append-only: a saved meter is its index here
+METERS = ("2/4", "3/4", "4/4", "5/4", "6/8", "7/8", "9/8", "12/8")
+METER = METERS.index("4/4")
+# how a meter is felt, where it is not one group of all its beats: the
+# beats each group spans, in order
+GROUPS = {"5/4": (3, 2), "6/8": (3, 3), "7/8": (2, 2, 3), "9/8": (3, 3, 3),
+          "12/8": (3, 3, 3, 3)}
 LIT = 0.15               # the fraction of a beat the beat light stays on
 GROUP = "tempo"
 
@@ -71,6 +86,7 @@ class Clock:
     # moves `beat` the same way. Class-level so a clock from before a hot
     # reload has it
     epoch: int = 0
+    meter: int = METER      # an index into METERS; class-level so a reloaded clock has it
 
     def __init__(self, bpm: float = 120.0, now=time.perf_counter):
         self.bpm = float(bpm)
@@ -130,8 +146,34 @@ class Clock:
         return (self._t(t) - self.t0) * self.bpm / 60.0 + self.nudge
 
     def bar(self, t: float | None = None) -> float:
-        """Beats into the bar, 0 ≤ bar < 4."""
-        return self.beat(t) % BEATS_PER_BAR
+        """Beats into the bar, 0 ≤ bar < `beats_per_bar`."""
+        return self.beat(t) % self.beats_per_bar
+
+    # ---- the meter ----
+
+    @property
+    def meter_words(self) -> str:
+        return METERS[int(_clamp(self.meter, 0, len(METERS) - 1))]
+
+    @property
+    def beats_per_bar(self) -> int:
+        return int(self.meter_words.split("/")[0])
+
+    def groups(self) -> tuple[int, ...]:
+        """The bar's groups, in beats: (3, 3) for 6/8, (4,) for 4/4."""
+        return GROUPS.get(self.meter_words, (self.beats_per_bar,))
+
+    def accents(self) -> tuple[int, ...]:
+        """The beats (0-based) that start a group: beat 0 always."""
+        out, k = [], 0
+        for g in self.groups():
+            out.append(k)
+            k += g
+        return tuple(out)
+
+    def set_meter(self, i: int) -> None:
+        """A new meter: the beat count and the downbeat stay, the bar is cut anew."""
+        self.meter = int(_clamp(int(i), 0, len(METERS) - 1))
 
     def phase(self, t: float | None = None, ratio: float = 1.0) -> float:
         """Where a wave of `ratio` cycles per beat is, in [0, 1)."""
@@ -143,7 +185,7 @@ class Clock:
 
 
 def register(reg, clock: Clock) -> None:
-    """The clock's params in the ``tempo`` group: bpm and nudge persist as
+    """The clock's params in the ``tempo`` group: bpm and the meter persist as
     **meta controller** state (a project's session part — a loadable patch never carries
     or moves a tempo), tap is the key's and the APC's
     button."""
@@ -161,6 +203,12 @@ def register(reg, clock: Clock) -> None:
     reg.trigger(f"{GROUP}.tap", "Tap tempo", clock.tap, group=GROUP,
                 tip="Tap on the beat: two or more taps within 2 s of each other set "
                     "the BPM. Tapping never restarts the LFOs — the trigger does.")
+    reg.enum(f"{GROUP}.meter", "Meter", lambda: clock.meter, clock.set_meter, list(METERS),
+             group=GROUP, modulatable=False,
+             tip="Beats to the bar over the beat's value. A tap is one beat whatever "
+                 "its value, so 6/8 is six taps to the bar; the value only says how "
+                 "the bar is felt (6/8 as 3+3). The bar-long LFO divisions and the "
+                 "sequencer's spans follow it; the trigger puts beat 1 back on the one.")
     reg.continuous(f"{GROUP}.nudge", "Nudge", lambda: clock.nudge,
                    lambda v: setattr(clock, "nudge", float(v)), lo=-0.5, hi=0.5,
                    fmt=lambda v: f"{v:+.2f} beat", group=GROUP, persist=False,

@@ -6,6 +6,7 @@ import random
 import pytest
 
 from hyperspace.sequencer import SPANS, STEPS, Sequencer
+from hyperspace.tempo import METERS, Clock
 
 from ._3 import STEP_S, at_60fps, frames, rig
 
@@ -15,7 +16,17 @@ from ._3 import STEP_S, at_60fps, frames, rig
 def test_steps_per_beat_for_every_span(span, spb):
     seq = Sequencer()
     seq.span = SPANS.index(span)
-    assert seq.steps_per_beat == spb
+    assert seq.steps_per_beat() == spb
+
+
+@pytest.mark.parametrize("meter, spb", [("3/4", 8 / 3), ("4/4", 2.0), ("6/8", 8 / 6),
+                                         ("7/8", 8 / 7)])
+def test_a_bar_span_covers_the_meters_bar(meter, spb):
+    clock = Clock()
+    clock.set_meter(METERS.index(meter))
+    seq = Sequencer()
+    seq.span = SPANS.index("1 bar")
+    assert seq.steps_per_beat(clock) == pytest.approx(spb)
 
 
 def _sixty_fps():

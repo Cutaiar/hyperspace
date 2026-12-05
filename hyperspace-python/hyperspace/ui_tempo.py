@@ -2,27 +2,37 @@
 
 Tempo is one clock for both decks and every patch: a patch load, a deck
 switch or a crossfade never moves it, and the LFOs and the sequencer only
-read it. So its controls sit on the head's deck row (`ui_graph._deck_row`),
-beside the decks and the crossfade, drawn whatever the side pane shows:
+read it. So its controls sit at the head's right (`ui_graph._head`),
+beside the decks and the canvas's chips, drawn whatever the side pane
+shows — one block, `BLOCK_W` × `BLOCK_H`:
 
-  ● ∘∘∘∘  [ 120.0 BPM ]  tap  −  +  trigger
+  ┌──────────────────────┐ ┌───┐
+  │ TAP           3 taps │ │ + │
+  │       120.0          │ │4/4│
+  │                      │ │ − │
+  │ ▬▬▬ ▬▬▬ ▬▬▬ ▬▬▬      │ │one│
+  └──────────────────────┘ └───┘
 
-- the **beat light** (red on the first `tempo.LIT` of every beat, the
-  predicate the APC's METRONOME LED reads) and the bar's four beats, the
-  current one lit (`beats`);
-- **bpm**, the panel's compact slider on ``tempo.bpm``: drag or type a
-  tempo;
-- **tap** fires ``tempo.tap`` (B, the APC's TAP TEMPO);
-- **−** / **+** step ``tempo.nudge`` a hundredth of a beat back or on
-  (the APC's NUDGE);
-- **trigger** fires ``lfo.trigger`` (⇧B, the APC's METRONOME): the
+- the **pad** (`pad`) is ``tempo.tap`` (B, the APC's TAP TEMPO), the
+  tempo printed on it. It taps on the press, not the release: a tap is
+  when the finger lands. It goes red for `PRESS_S` after any tap, the key's
+  and the APC's too, counts the burst in its corner, and its border is the
+  beat light (red on the one). Along its foot, one segment per beat of
+  the bar, the current one lit, a wider gap where a group starts (6/8 is
+  3+3: `tempo.Clock.accents`);
+- the **rail** (`rail`): **+** / **−** step ``tempo.bpm`` a whole BPM,
+  a tenth with ⇧; the **meter** (``tempo.meter``) opens the meters to
+  pick from; **one** fires ``lfo.trigger`` (⇧B, the APC's METRONOME): the
   downbeat is now, and every synced LFO and the sequencer's grid land on
   it.
 
 The tempo node on the canvas (``group:tempo``, there while a desk row or a
-route reaches the clock) shows the same controls as its selection view.
+route reaches the clock) shows the block as its selection view, and under
+it what the head leaves out (`view`): the bpm as a slider to drag or type,
+and nudge − / +, which step ``tempo.nudge`` a hundredth of a beat (the
+APC's NUDGE).
 
-Every chip stands for its param: its hover is the param's, a right-click
+Every control stands for its param: its hover is the param's, a right-click
 opens the param's menu (Learn, Unbind) and a learn frames it. Nothing is
 drawn without a clock (`Panel.clock`, a panel built without app.py).
 """
@@ -33,28 +43,256 @@ from imgui_bundle import imgui
 
 from . import ui
 from .lfo import GROUP as LFO_GROUP
-from .tempo import BEATS_PER_BAR
+from .tempo import GAP, METERS
 from .tempo import GROUP as TEMPO_GROUP
 
-BEAT_R = 7.0          # the beat light's radius, px
+PAD_W = 176.0         # the pad, px
+BLOCK_H = 88.0        # the pad's height, and the rail's
+RAIL_W = 36.0
+RAIL_GAP = 6.0        # px between the pad and the rail
+RAIL_STEP_GAP = 4.0   # px between the rail's chips
+BLOCK_W = PAD_W + RAIL_GAP + RAIL_W
+PAD_ROUND = 14.0
+PAD_INSET = imgui.ImVec2(10, 8)
+READ_PX = 38.0        # the tempo's whole beats on the pad
+FRAC_PX = 18.0        # …and its tenth
+SEG_H = 4.0           # a beat's segment along the pad's foot
+SEG_GAP = 2.0
+GROUP_GAP = 5.0       # where a group starts, the gap is this wide instead
+PRESS_S = 0.11        # s the pad stays red after a tap
+SURFACE = imgui.ImVec4(0.086, 0.086, 0.094, 1.0)
+ACCENT = imgui.ImVec4(0.36, 0.36, 0.39, 1.0)       # a group's first beat, idle
+BEAT_EDGE = imgui.ImVec4(0.42, 0.42, 0.45, 1.0)    # the border on a beat that is not the one
+PRESSED_SEG = imgui.ImVec4(1, 1, 1, 0.4)
+
+BEAT_R = 7.0          # the sequencer's beat light (`beats`): its radius, px
 BAR_PITCH = 12.0      # px between the bar's beat dots
 BAR_R = 3.0           # a beat dot's radius
 BEATS_GAP = 10.0      # px between the beat light and the first beat dot
-BPM_W = 104.0         # the bpm slider, px
+BPM_W = 104.0         # the bpm slider in `view`, px
+
 BPM = f"{TEMPO_GROUP}.bpm"
 TAP = f"{TEMPO_GROUP}.tap"
 NUDGE = f"{TEMPO_GROUP}.nudge"
+METER = f"{TEMPO_GROUP}.meter"
 TRIGGER = f"{LFO_GROUP}.trigger"
-NUDGES = ((-1, "−", "back"), (1, "+", "on"))
-CHIPS = ("tap", *(tag for _, tag, _ in NUDGES), "trigger")
+METER_POPUP = "##tempo.meters"
+STEPS = ((1, "+", "on"), (-1, "−", "back"))
 NUDGE_TIP = "Nudge the downbeat {way} a hundredth of a beat (APC NUDGE {tag}): now {now}"
-BEATS_TIP = ("beat {beat} of {of}. The light is the METRONOME LED; trigger puts beat 1 here. "
+STEP_TIP = "{dir} BPM {way}; with ⇧ a tenth. Now {now}"
+PAD_TIP = ("Tap on the beat (B, the APC's TAP TEMPO): two or more taps within 2 s set the "
+           "BPM. Tapping never moves the downbeat; one does. The border is the beat light, "
+           "red on the one; the foot is the bar")
+ONE_TIP = ("The downbeat is now (⇧B, the APC's METRONOME): every synced LFO and the "
+           "sequencer land on it. Press it on the one after tapping")
+BEATS_TIP = ("beat {beat} of {of}. The light is the METRONOME LED; one puts beat 1 here. "
              "One clock for both decks: a patch load never moves it")
 
 
-def beats_w() -> float:
+def shown(panel) -> bool:
+    """Is there a clock to draw: the panel has one and its params are declared."""
+    reg = getattr(panel, "reg", None)
+    return (getattr(panel, "clock", None) is not None and reg is not None
+            and all(pid in reg for pid in (BPM, TAP, NUDGE, METER)))
+
+
+def block(panel) -> None:
+    """The pad and its rail from the cursor, `BLOCK_W` × `BLOCK_H`."""
+    imgui.begin_group()
+    pad(panel)
+    imgui.same_line(0.0, RAIL_GAP)
+    rail(panel)
+    imgui.end_group()
+
+
+# ---------------------------------------------------------------- the pad
+
+def _face(role: str):
+    """The panel's face for `role`, or imgui's own where none was loaded."""
+    return ui._FONTS.get(role) or imgui.get_font()
+
+
+def pressed(clock, held: bool = False) -> bool:
+    """Lit as pressed: held down, or a tap from anywhere under `PRESS_S` ago."""
+    return held or bool(clock.taps) and clock.t - clock.taps[-1] < PRESS_S
+
+
+def burst_words(clock) -> str:
+    """The pad's corner: how many taps the running burst has, else what it reads."""
+    taps = clock.taps
+    if not taps or clock.t - taps[-1] > GAP:
+        return "BPM"
+    return f"{len(taps)} tap" + ("s" if len(taps) > 1 else "")
+
+
+def bpm_parts(bpm: float) -> tuple[str, str]:
+    """``120.0`` as ("120", ".0"): the pad draws the tenth smaller."""
+    whole, _, frac = f"{bpm:.1f}".partition(".")
+    return whole, "." + frac
+
+
+def segments(width: float, n: int, accents) -> list[tuple[float, float]]:
+    """The bar's segments across `width`: (x, w) per beat from 0, a group's
+    first beat after a `GROUP_GAP` (beat 0 after none)."""
+    starts = set(accents) - {0}
+    gaps = (n - 1 - len(starts)) * SEG_GAP + len(starts) * GROUP_GAP
+    w = max(1.0, (width - gaps) / n)
+    out, x = [], 0.0
+    for k in range(n):
+        if k:
+            x += GROUP_GAP if k in starts else SEG_GAP
+        out.append((x, w))
+        x += w
+    return out
+
+
+def pad(panel) -> None:
+    """``tempo.tap`` as the pad, the tempo on it (see the module docstring)."""
+    clock, p = panel.clock, panel.reg[TAP]
+    pos = imgui.get_cursor_screen_pos()
+    imgui.invisible_button(f"tap##{TAP}", imgui.ImVec2(PAD_W, BLOCK_H))
+    if imgui.is_item_activated():           # on the press: the tap is when it lands
+        p.toggle()
+    lit = pressed(clock, imgui.is_item_active())
+    beat = int(clock.bar())
+    on = clock.on_beat()
+    dl = imgui.get_window_draw_list()
+    lo, hi = pos, imgui.ImVec2(pos.x + PAD_W, pos.y + BLOCK_H)
+    dl.add_rect_filled(lo, hi, ui.u32(ui.RED if lit else SURFACE), PAD_ROUND)
+    edge = ui.RED if lit or (on and beat == 0) else (BEAT_EDGE if on else ui.LINE)
+    dl.add_rect(lo, hi, ui.u32(edge), PAD_ROUND, 1.5)
+    ink = ui.TEXT
+    sub = ui.TEXT if lit else ui.DIM
+    x0, y0 = pos.x + PAD_INSET.x, pos.y + PAD_INSET.y
+    inner = PAD_W - 2 * PAD_INSET.x
+    micro = _face("micro")
+    dl.add_text(micro, ui.FONT_MICRO, imgui.ImVec2(x0, y0), ui.u32(sub), "TAP")
+    words = burst_words(clock)
+    imgui.push_font(micro, ui.FONT_MICRO)
+    ww = imgui.calc_text_size(words).x
+    imgui.pop_font()
+    dl.add_text(micro, ui.FONT_MICRO, imgui.ImVec2(x0 + inner - ww, y0), ui.u32(sub), words)
+    whole, frac = bpm_parts(clock.bpm)
+    num = _face("num")
+    imgui.push_font(num, READ_PX)
+    w_whole = imgui.calc_text_size(whole).x
+    imgui.pop_font()
+    imgui.push_font(num, FRAC_PX)
+    w_frac = imgui.calc_text_size(frac).x
+    imgui.pop_font()
+    tx = pos.x + (PAD_W - w_whole - w_frac) / 2
+    ty = pos.y + (BLOCK_H - READ_PX) / 2 + 1
+    dl.add_text(num, READ_PX, imgui.ImVec2(tx, ty), ui.u32(ink), whole)
+    # the tenth on the whole's baseline: both faces' baselines sit at ~0.8 of a size
+    dl.add_text(num, FRAC_PX, imgui.ImVec2(tx + w_whole, ty + 0.8 * (READ_PX - FRAC_PX)),
+                ui.u32(sub), frac)
+    n = clock.beats_per_bar
+    accents = clock.accents()
+    sy = pos.y + BLOCK_H - PAD_INSET.y - SEG_H
+    for k, (sx, sw) in enumerate(segments(inner, n, accents)):
+        if k == beat:
+            col = ui.TEXT if lit or k else ui.RED
+        elif lit:
+            col = PRESSED_SEG
+        else:
+            col = ACCENT if k in accents else ui.LINE
+        dl.add_rect_filled(imgui.ImVec2(x0 + sx, sy), imgui.ImVec2(x0 + sx + sw, sy + SEG_H),
+                           ui.u32(col), SEG_H / 2)
+    if burst_words(clock) == "BPM":         # no hover over the bar while tapping
+        panel._tip(p, PAD_TIP)
+    panel._ctx(p)
+    panel._learn_frame(p)
+
+
+# ---------------------------------------------------------------- the rail
+
+def rail_chip_h() -> float:
+    return (BLOCK_H - 3 * RAIL_STEP_GAP) / 4
+
+
+def rail(panel) -> None:
+    """+, the meter, −, one: stacked down the pad's right, each the pad's quarter."""
+    clock, reg = panel.clock, panel.reg
+    pos = imgui.get_cursor_screen_pos()
+    h = rail_chip_h()
+    size = imgui.ImVec2(RAIL_W, h)
+    imgui.begin_group()
+    for row, what in enumerate(("+", "meter", "−", "one")):
+        imgui.set_cursor_screen_pos(imgui.ImVec2(pos.x, pos.y + row * (h + RAIL_STEP_GAP)))
+        if what == "meter":
+            _meter_chip(panel, size)
+        elif what == "one":
+            if TRIGGER in reg:
+                p = reg[TRIGGER]
+                if ui.chip(f"one##{TRIGGER}", size):
+                    p.toggle()
+                panel._tip(p, ONE_TIP)
+                panel._ctx(p)
+                panel._learn_frame(p)
+        else:
+            sign = 1 if what == "+" else -1
+            _step_chip(panel, clock, sign, what, size)
+    imgui.end_group()
+
+
+def step_bpm(clock, sign: int, fine: bool) -> float:
+    """The tempo a + / − press asks for: a whole BPM, a tenth when `fine`."""
+    return round(clock.bpm + sign * (0.1 if fine else 1.0), 1)
+
+
+def _step_chip(panel, clock, sign: int, tag: str, size) -> None:
+    bpm = panel.reg[BPM]
+    if ui.chip(f"{tag}##{BPM}.{tag}", size):
+        bpm.set(step_bpm(clock, sign, imgui.get_io().key_shift))
+    panel._tip(bpm, lambda: STEP_TIP.format(dir="+1" if sign > 0 else "−1",
+                                            way="faster" if sign > 0 else "slower",
+                                            now=bpm.text()))
+    panel._ctx(bpm, f".{tag}")    # (two chips, one param: each its own popup)
+    panel._learn_frame(bpm)
+
+
+def _meter_chip(panel, size) -> None:
+    """The meter in words; a click opens every meter to pick from."""
+    meter = panel.reg[METER]
+    imgui.push_font(_face("micro"), ui.FONT_MICRO)
+    if ui.chip(f"{meter.text()}##{METER}", size):
+        imgui.open_popup(METER_POPUP)
+    imgui.pop_font()
+    panel._tip(meter)
+    panel._ctx(meter)
+    panel._learn_frame(meter)
+    if imgui.begin_popup(METER_POPUP):
+        ui._micro("meter")
+        for i, words in enumerate(METERS):
+            if imgui.selectable(f"{words}##{METER}.{i}", i == meter.base)[0]:
+                meter.set(i)
+        imgui.end_popup()
+
+
+# ---------------------------------------------------------------- the node's view
+
+def view(panel) -> None:
+    """The tempo node's selection view: the block, then the bpm to drag or
+    type and nudge − / +."""
+    block(panel)
+    panel._slider(BPM, BPM_W)
+    nudge = panel.reg[NUDGE]
+    for sign, tag, way in STEPS:
+        ui.beside(ui.chip_w(tag))
+        # a step chip on the nudge param: the menu and the learn frame are
+        # the param's, as on every control that stands for one
+        if ui.chip(f"{tag}##{NUDGE}.{tag}"):
+            nudge.step(sign)
+        panel._tip(nudge, NUDGE_TIP.format(way=way, tag=tag, now=nudge.text()))
+        panel._ctx(nudge, f".{tag}")    # (two chips, one param: each its own popup)
+        panel._learn_frame(nudge)
+
+
+# ---------------------------------------------------------------- the sequencer's light
+
+def beats_w(clock) -> float:
     """The beat light and the bar's dots, side by side."""
-    return 2 * BEAT_R + BEATS_GAP + BEATS_PER_BAR * BAR_PITCH
+    return 2 * BEAT_R + BEATS_GAP + clock.beats_per_bar * BAR_PITCH
 
 
 def beats(clock, h: float) -> None:
@@ -65,58 +303,11 @@ def beats(clock, h: float) -> None:
     on = clock.on_beat()
     dl.add_circle_filled(imgui.ImVec2(pos.x + BEAT_R, cy), BEAT_R,
                          ui.u32(ui.RED if on else ui.LINE))
-    bar = int(clock.bar())
+    bar, n = int(clock.bar()), clock.beats_per_bar
     x = pos.x + 2 * BEAT_R + BEATS_GAP
-    for k in range(BEATS_PER_BAR):
+    for k in range(n):
         col = ui.TEXT if k == bar else ui.LINE
         dl.add_circle_filled(imgui.ImVec2(x + k * BAR_PITCH, cy), BAR_R, ui.u32(col))
-    imgui.dummy(imgui.ImVec2(beats_w(), h))
+    imgui.dummy(imgui.ImVec2(beats_w(clock), h))
     if imgui.is_item_hovered():
-        ui.tooltip(BEATS_TIP.format(beat=bar + 1, of=BEATS_PER_BAR))
-
-
-def shown(panel) -> bool:
-    """Is there a clock to draw: the panel has one and its params are declared."""
-    reg = getattr(panel, "reg", None)
-    return (getattr(panel, "clock", None) is not None and reg is not None
-            and all(pid in reg for pid in (BPM, TAP, NUDGE)))
-
-
-def row_w() -> float:
-    """What the controls take on one line."""
-    sp = imgui.get_style().item_spacing.x
-    return beats_w() + sp + BPM_W + sp + ui.chip_w(*CHIPS)
-
-
-def row(panel) -> None:
-    """The controls from the cursor: on one line where the room holds them
-    (`row_w`), each going under the last where it does not (the side pane)."""
-    clock = panel.clock
-    beats(clock, imgui.get_frame_height())
-    ui.beside(BPM_W)
-    panel._slider(BPM, BPM_W)
-    ui.beside(ui.chip_w("tap"))
-    _chip(panel, TAP, "tap")
-    nudge = panel.reg[NUDGE]
-    for sign, tag, way in NUDGES:
-        ui.beside(ui.chip_w(tag))
-        # a step chip on the nudge param: the menu and the learn frame are
-        # the param's, as on every control that stands for one
-        if ui.chip(f"{tag}##{NUDGE}.{tag}"):
-            nudge.step(sign)
-        panel._tip(nudge, NUDGE_TIP.format(way=way, tag=tag, now=nudge.text()))
-        panel._ctx(nudge, f".{tag}")    # (two chips, one param: each its own popup)
-        panel._learn_frame(nudge)
-    if TRIGGER in panel.reg:
-        ui.beside(ui.chip_w("trigger"))
-        _chip(panel, TRIGGER, "trigger")
-
-
-def _chip(panel, pid: str, words: str) -> None:
-    """A trigger param as a chip of the head's size: a click fires it."""
-    p = panel.reg[pid]
-    if ui.chip(f"{words}##{pid}"):
-        p.toggle()
-    panel._tip(p)
-    panel._ctx(p)
-    panel._learn_frame(p)
+        ui.tooltip(BEATS_TIP.format(beat=bar + 1, of=n))

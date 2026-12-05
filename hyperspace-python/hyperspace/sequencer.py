@@ -13,9 +13,10 @@ velocity later without a new file format.
 
 Per sequencer (all global):
 
-  span    1/2 bar · 1 bar · 2 bars · 4 bars — the time the eight steps
-          cover, so a step is a 16th, an 8th, a quarter or a half
-          (``steps_per_beat = 8 / (bars · 4)``)
+  span    1/2 bar · 1 bar · 2 bars · 4 bars of the clock's meter — the
+          time the eight steps cover, so in 4/4 a step is a 16th, an 8th,
+          a quarter or a half (``steps_per_beat = 8 / (bars · n)``, n the
+          meter's beats to the bar; a clock that names none is in 4/4)
   length  1–8: the pattern wraps after this many steps
   swing   0–0.5 of a step: how late every odd step lands
   gate    0.05–1 of a step: how long a fired gate-mode envelope holds
@@ -92,7 +93,7 @@ LANES = 5
 STEPS = 8
 SPANS = ["1/2 bar", "1 bar", "2 bars", "4 bars"]
 BARS = {"1/2 bar": 0.5, "1 bar": 1.0, "2 bars": 2.0, "4 bars": 4.0}
-BEATS_PER_BAR = 4            # 4/4, as tempo.py assumes
+BEATS_PER_BAR = 4            # a clock that names no meter (a test's) is in 4/4
 SWING_HI = 0.5
 GATE_LO, GATE_HI, GATE = 0.05, 1.0, 0.5   # a fired note's gate, in steps
 # the highest envelope id a lane may name: modbank.MAX_ID, copied (a leaf
@@ -153,10 +154,11 @@ class Sequencer(writes.Observed):
         self.gate = GATE
         self.run = False
 
-    @property
-    def steps_per_beat(self) -> float:
-        """8 steps over the span: 4 (16ths) at 1/2 bar … 0.5 (halves) at 4 bars."""
-        return STEPS / (BARS[SPANS[self.span]] * BEATS_PER_BAR)
+    def steps_per_beat(self, clock=None) -> float:
+        """8 steps over the span in `clock`'s meter: in 4/4, 4 (16ths) at 1/2 bar
+        … 0.5 (halves) at 4 bars."""
+        n = getattr(clock, "beats_per_bar", BEATS_PER_BAR)
+        return STEPS / (BARS[SPANS[self.span]] * n)
 
     def gate_seconds(self, clock) -> float:
         """How long a step's fire holds a gate-mode envelope open: `gate`
@@ -164,7 +166,7 @@ class Sequencer(writes.Observed):
         ``gate · 60 / (bpm · steps_per_beat)``, so a tempo change or a new
         span changes the next note's gate."""
         g = float(_clamp(getattr(self, "gate", GATE), GATE_LO, GATE_HI))
-        return g * 60.0 / (clock.bpm * self.steps_per_beat)
+        return g * 60.0 / (clock.bpm * self.steps_per_beat(clock))
 
     @property
     def labels(self) -> list[str]:
@@ -186,7 +188,7 @@ class Sequencer(writes.Observed):
     def time_of(self, k: int, clock) -> float:
         """t_k: the clock time step k's boundary falls on — tempo.py's
         ``beat(t) = (t − t0) · bpm / 60 + nudge`` inverted."""
-        beat = self.boundary(k) / self.steps_per_beat - self.shift
+        beat = self.boundary(k) / self.steps_per_beat(clock) - self.shift
         return clock.t0 + (beat - clock.nudge) * 60.0 / clock.bpm
 
     # ---- the frame ----
@@ -200,7 +202,7 @@ class Sequencer(writes.Observed):
         """One frame at time t: fire every step crossed since the last call
         (see the module docstring), set `playhead` and `pulses`, and return
         `pulses`."""
-        spb = self.steps_per_beat
+        spb = self.steps_per_beat(clock)
         length = int(_clamp(self.length, 1, STEPS))
         restart = False
         epoch = getattr(clock, "epoch", 0)
