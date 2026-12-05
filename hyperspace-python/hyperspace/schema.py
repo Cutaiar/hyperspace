@@ -14,12 +14,13 @@ from . import graph as G
 LOADABLE_KIND = "hyperspace.loadable"
 # the version every save writes and the one shape a current file has: the
 # point clouds the patch's own nodes, an effect's second picture a slot of
-# its own, the eye and the hands' and clouds' looks in `values`, no backdrop
+# its own, the hands' and clouds' looks in `values`, no backdrop
 # node (a composite lays a picture under the scene), every node by the id
 # rule (a hands node `hands.<n>`, its params `hands.<n>.*`; a channel's
 # `channel.<c>.*`; the shape `shape.1`, its params `shape.1.*` and its pose,
-# fractal settings and dive in its state, `state`)
-SAVE_VERSION = 19
+# fractal settings and dive in its state, `state`; each scene's camera a
+# camera node, `camera.<n>`, wired into its `camera`)
+SAVE_VERSION = 20
 SAVE_SCHEMA = f"{LOADABLE_KIND}/{SAVE_VERSION}"
 # the loadable patch's bus cuts, `graph.BusCuts`'s JSON
 BUS_KEY = "bus"

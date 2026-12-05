@@ -431,14 +431,16 @@ shape springing home. Routes can read `grip:held`, `grip:flying`,
 depth (`geometry.turned_depth`). Fit and the 3D lattices take no offset, so
 the grip moves nothing there.
 
-**The eye** is a fixed perspective camera on the world's +z axis looking
-at the origin: `eye.fov` (47.6°, `geometry.EYE_FOV`, across the
-picture's shorter side; 10–120°) and `eye.distance` (3.78 shape radii,
-`EYE_DISTANCE`; 1.5–40, log), on the scene node. Since plan 43 C2 they are the **loadable patch's** — with `camera.*` the
-one orbit camera (group `eye`, a patch group: a load lands the
-framing) — and modulatable: a lane breathes the framing (register rows
-555, 574). The defaults are the meta controller's **reference eye** too: the hands'
-calibration is fitted to them, never to the loadable patch's eye. The defaults are
+**A camera** is a node, `camera.<n>`, wired into a scene's `camera`: a
+stored pose and a field of view, `camera.<n>.fov` (47.6°,
+`geometry.EYE_FOV`, across the picture's shorter side; 10–120°), its orbit
+placing it — `camera.<n>.distance` (3.78 shape radii, `EYE_DISTANCE`;
+1.5–40, log), `.yaw`, `.pitch` and `.target.*` about the world origin by
+default. Its params are the **loadable patch's** (group `camera`: a load
+lands the framing) and modulatable: a lane breathes the framing. A scene
+with no camera wired sees through the default camera. Its defaults are the
+meta controller's **reference eye** too: the hands' calibration is fitted
+to them, never to a scene's camera. The defaults are
 `project_h`'s old 3D divide: at zoom 1 and pan 0 every vertex lands
 within 2.3e-13 px of `project_h` in float64 and 1.1e-4 px in float32,
 against a bar of half a pixel

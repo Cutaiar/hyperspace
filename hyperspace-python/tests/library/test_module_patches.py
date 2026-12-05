@@ -17,7 +17,7 @@ from ._3 import band, make
 
 ROOT = Path(__file__).resolve().parents[2]
 ACID_WASH = ROOT / "tests" / "fixtures" / "patches" / "acid-wash.json"
-WIDE = {"schema": patches.SCHEMA, "name": "wide", "group": "camera",
+WIDE = {"schema": patches.SCHEMA, "name": "wide", "group": "transform",
         "values": {"shape.1.scale": 0.7}}
 
 
@@ -185,28 +185,28 @@ def test_a_module_patch_saves_as_patch_3_with_its_group(tmp_path):
                       )["values"]["band.0.atk"] == 0.7
 
     # a camera preset lives in its group's folder and loads as a patch of its group
-    home = tmp_path / "camera"
-    folder = home / PATCHES / "camera"
+    home = tmp_path / "transform"
+    folder = home / PATCHES / "transform"
     folder.mkdir(parents=True)
     (folder / "wide.json").write_text(json.dumps(WIDE))
     app = headless.make_app(home)
     lib, reg = app.lib, app.reg
-    assert lib.list("camera") == ["wide"]
+    assert lib.list("transform") == ["wide"]
     # never among the spawnable patches, and refused by name at GRAPH's door
     assert lib.list(PATCHES) == []
-    assert lib.load("camera", "wide") == [] and not lib.warning
+    assert lib.load("transform", "wide") == [] and not lib.warning
     assert reg["shape.1.scale"].value == pytest.approx(0.7)
-    assert lib.current("camera") == "wide" and not lib.is_dirty("camera")
+    assert lib.current("transform") == "wide" and not lib.is_dirty("transform")
     # a save writes the one shape into the group's folder
     reg["shape.1.scale"].set_value(0.9)
-    path = lib.save_as("camera", "WIDER")
-    assert path == home / PATCHES / "camera" / "wider.json"
+    path = lib.save_as("transform", "WIDER")
+    assert path == home / PATCHES / "transform" / "wider.json"
     doc = json.loads(path.read_text())
-    assert doc["schema"] == patches.SCHEMA and doc["group"] == "camera"
+    assert doc["schema"] == patches.SCHEMA and doc["group"] == "transform"
     assert doc["values"]["shape.1.scale"] == pytest.approx(0.9)
     assert set(doc) == {"schema", "name", "group", "values"}
     assert lib.list(PATCHES) == []
-    with pytest.raises(LibraryError, match="a patch of the camera group"):
+    with pytest.raises(LibraryError, match="a patch of the transform group"):
         shutil.copy(path, home / PATCHES / "loud.json")
         lib._sync()
         lib.read_patch("loud")
@@ -246,16 +246,16 @@ def test_a_groups_folder_refuses_another_groups_patch_or_a_whole_patch(tmp_path)
 
 
 def test_a_group_patch_spawns_as_its_values():
-    doc = {**WIDE, "values": {"shape.1.scale": 0.7, "camera.pan": 0.1}}
+    doc = {**WIDE, "values": {"shape.1.scale": 0.7, "shape.1.position.x": 0.1}}
     assert patches.check(doc) == []
     landing = patches.spawn(doc, patches.Host())
-    assert landing.replaces == "camera" and landing.values == doc["values"]
+    assert landing.replaces == "transform" and landing.values == doc["values"]
     assert landing.conflicts == () and landing.nodes == () and landing.group == {}
     # a group patch holds values only: the canvas, rows and voices are refused in words
     said = patches.check({**doc, "routes": [], "nodes": []})
-    assert said == [patches.GROUP_ONLY_WORDS.format(key="nodes", group="camera"),
-                    patches.GROUP_ONLY_WORDS.format(key="routes", group="camera")]
-    assert patches.read(doc).group == "camera" and patches.read(doc).layout == {}
+    assert said == [patches.GROUP_ONLY_WORDS.format(key="nodes", group="transform"),
+                    patches.GROUP_ONLY_WORDS.format(key="routes", group="transform")]
+    assert patches.read(doc).group == "transform" and patches.read(doc).layout == {}
 
 
 def test_the_repository_band_presets_are_band_patches_the_library_lists_and_loads(tmp_path):

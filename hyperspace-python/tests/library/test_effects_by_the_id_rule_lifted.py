@@ -50,16 +50,17 @@ def _fifteen():
 
 def test_a_fifteen_names_every_effect_node_its_params_and_its_slots_by_the_rule():
     out = M.forward(_fifteen(), {}).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/19"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/20"
     sec = out["graph"]
     # an entry names no node; hands 1, every old frame's, is given its own
-    assert sec["nodes"] == [{"kind": "hands"}, *_fifteen()["graph"]["nodes"]]
+    # and the scene its camera (`cameraids`)
+    assert sec["nodes"] == [{"kind": "hands"}, *_fifteen()["graph"]["nodes"], {"kind": "camera"}]
     assert [(w["from"], w["to"]) for w in sec["wires"]] == [
-        ("shape.1", "scene.geometry"), ("scene", "acid.1.image"), ("acid.1", "wobble.1.image"),
+        ("camera.1", "scene.camera"), ("shape.1", "scene.geometry"), ("scene", "acid.1.image"), ("acid.1", "wobble.1.image"),
         ("line.1", "wobble.1.amount"), ("wobble.1", "acid.2.image"),
         ("acid.2", "output.all.image"), ("scene", "acid.1.slot.2.image"),
         ("acid.1.slot.2", "output.2.image")]
-    assert sec["wires"][3]["depth"] == 0.5
+    assert sec["wires"][4]["depth"] == 0.5
     assert sec["keys"] == ["acid.1", "acid.1.slot.2"]
     assert out["values"] == {"acid.1.mix": 0.5, "acid.2.twist": 1.5, "acid.1.key.soft": 0.2,
                              "acid.1.slot.2.key.level": 0.3, "shape.1.face_map": 1,
@@ -119,7 +120,7 @@ def test_a_patch_six_lifts_its_effects_and_spawns_beside_a_hosts_acid():
                       "was": "output.all.image"}],
            "layout": {"render:acid": [0, 0]}}
     out = fragments.forward(doc)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/10"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/11"
     assert out["wires"] == [{"from": "acid.1", "to": "wobble.1.image"}]
     assert out["keys"] == ["acid.1"]
     assert out["values"] == {"acid.1.mix": 0.5, "acid.1.key.level": 0.2,
@@ -144,7 +145,7 @@ def test_a_bindings_five_moves_its_effect_ids_and_nothing_else():
                          {"source": "key:F10", "target": "tempo.tap", "op": "fire"}]}
     assert "tools/migrate_library.py" in routing.refusal(five)
     out, notes = B.migrate(five)
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/9"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/10"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [
         ("key:F9", "acid.1.on"), ("param:acid.2.mix", "bridge:4"), ("key:F10", "tempo.tap")]
     assert out["units"] == {"fx.depth": "taper"}

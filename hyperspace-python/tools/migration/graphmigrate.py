@@ -56,7 +56,6 @@ from typing import Any
 
 from hyperspace import graph as G
 from hyperspace.framewords import (
-    CAMERA_NODE,
     COVER_PIN,
     DEPTH_PIN,
     DREAM_GROUP,
@@ -80,7 +79,7 @@ from hyperspace.schema import (
     wire_end,
 )
 
-from . import backdrops, idrule, patternids, shapeids
+from . import backdrops, cameraids, idrule, patternids, shapeids
 from . import oldsection as O
 from .oldsection import wired_kind
 
@@ -160,7 +159,10 @@ EIGHTEEN = 18
 # What every save writes
 NINETEEN_SCHEMA = f"{LOADABLE_KIND}/19"
 NINETEEN = 19
-SAVE_SCHEMA = NINETEEN_SCHEMA
+# `/20`: each scene's camera a camera node wired into it (`cameraids`)
+TWENTY_SCHEMA = f"{LOADABLE_KIND}/20"
+TWENTY = 20
+SAVE_SCHEMA = TWENTY_SCHEMA
 # an old section's first backdrop, which an effect placed after the scene sat after
 OLD_BACKDROP = "backdrop"
 # the keys `/10` retired: the module labels and the desk templates
@@ -178,6 +180,8 @@ def is_look_id(pid: Any) -> bool:
     return (isinstance(pid, str) and pid.partition(".")[0] in LOOK_GROUPS
             and pid.rpartition(".")[2] != "mirror")
 EYE_IDS = ("eye.fov", "eye.distance")
+# the canvas id an old show layout placed the look's camera at (`/9`)
+CAMERA_NODE = "render:camera"
 # …and every id a file may hold it under: today's and the old canvas's
 CAMERA_NODES = (CAMERA_NODE, "render:eye")
 
@@ -3599,4 +3603,9 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
         doc = patternids.loadable(doc, migrate_notes)
         from_show = {patternids.rename(k) for k in from_show}
         doc = {**doc, "schema": NINETEEN_SCHEMA}
+    if version is None or version < TWENTY:
+        # the cameras, last: every step above reads and writes the eye
+        doc = cameraids.loadable(doc, migrate_notes)
+        from_show = {cameraids.rename(k) for k in from_show}
+        doc = {**doc, "schema": TWENTY_SCHEMA}
     return Forward(doc, tuple(notes), tuple(migrate_notes), migrated, frozenset(from_show))

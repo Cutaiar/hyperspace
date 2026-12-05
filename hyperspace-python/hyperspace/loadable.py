@@ -1,8 +1,8 @@
 """The loadable patch: one file that holds everything a performance moment is.
-A save writes ``hyperspace.loadable/19`` (`SAVE_SCHEMA`), and a load reads
+A save writes ``hyperspace.loadable/20`` (`SAVE_SCHEMA`), and a load reads
 that schema only.
 
-  {"schema": "hyperspace.loadable/19", "name": "TRIP", "note": "…",
+  {"schema": "hyperspace.loadable/20", "name": "TRIP", "note": "…",
    "values": {id: base, …},            the patch part (params.PARTS)
    "routes": [row, …],                 the performer rows (routing.Binding)
    "desk":   [row, …],                 the APC40's patch layer (routing.Binding)
@@ -23,7 +23,7 @@ A ``media`` section holds the channels' bins:
 wired frame that says everything (every edge a wire, the hands entries and
 `laid` written, effects only where the section names them), today's node ids
 and canvas ids, every value the registry holds (the media family, the
-envelopes and the sequencer, the eye), the groups where there are any, the
+envelopes and the sequencer, the cameras), the groups where there are any, the
 spin's pose, no retired id written back. Both Macs run the same build, so
 nothing is written for an older one. **A file of any other schema is refused
 whole**, in words that name the tool (`schema.old_words`): nothing lands and
@@ -42,7 +42,7 @@ and what the renderer reads (`bus_source` is the loadable patches,
 
 **The shape's state**: a loadable patch is a complete look, so the shape's
 scale, turn and place (`shape.1.scale`, `shape.1.yaw` …, `shape.1.position.*`)
-and the eye it is seen through (`eye.*`) land like any value; what of the
+and the camera's it is seen through (`camera.<n>.*`) land like any value; what of the
 shape is no base is under ``"state"`` → ``"shape.1"`` (`STATE_KEY`): the
 **spin's pose**, every save's six plane angles by plane name (`POSE_KEY`: a
 phase is no base, so ``values`` stays the bases), its body folded in
@@ -177,9 +177,7 @@ from .params import (  # noqa: F401 — UNITS, POSE_IDS…: re-exported, loadabl
     UNITS_KEY,
     declare_channels,
     declare_nodes,
-    declare_scenes,
     is_channel_id,
-    is_eye_id,
     is_meta_id,
     is_node_param,
     node_store,
@@ -457,12 +455,12 @@ class GraphSection:
         ``hands``, ``switch``, ``resize``, ``delay``, ``matte``, ``cut``,
         ``segment``, ``key`` (the nodes keyed), ``handmask``, ``bodymask``,
         ``cloud``, ``composite``, ``pattern`` (the faces pattern, entered or
-        wired), ``scene`` and ``channel`` (the media channels' letters)."""
+        wired), ``camera`` and ``channel`` (the media channels' letters)."""
         if spec is None:
             return {"fx": frozenset(), "hands": [], "switch": [], "resize": [], "delay": [],
                     "matte": [], "cut": [], "segment": [], "key": [], "cloud": [],
                     "handmask": [], "bodymask": [], "composite": [], "pattern": [],
-                    "scene": [], "channel": []}
+                    "camera": [], "channel": []}
         return {"fx": frozenset(spec.effect_names()),
                 # the hands nodes, by their entries
                 "hands": [wired_hands_name(h.n) for h in spec.hands],
@@ -482,8 +480,8 @@ class GraphSection:
                 # the faces pattern, by its entry or a wire naming it
                 "pattern": [PATTERN] if any(isinstance(x, PatternAt) for x in spec.frame_nodes)
                 or any(PATTERN in (w.src, w.node) for w in spec.all_wires()) else [],
-                # the scenes past the first, by their entries
-                "scene": [x.name for x in spec.scenes],
+                # the cameras, by their entries
+                "camera": [x.name for x in spec.cameras],
                 # the nodes the graph keys (black is clear)
                 "key": list(getattr(spec, "keys", ())),
                 # the media channels, by letter: entered, wired or keyed
@@ -503,8 +501,6 @@ class GraphSection:
         # deck has whatever the section names (`NodeParams.always`: the shape)
         for kind, kept in NODE_PARAMS.items():
             declare_nodes(reg, kind, [*kept.always, *names.get(kind, [])])
-        # each scene past the first's eye, by its entry, as a matte's
-        declare_scenes(reg, names.get("scene", []))
         # each media channel's params, and the deck's channels held
         declare_channels(reg, names.get("channel", []))
 
@@ -938,8 +934,7 @@ class LoadedPatch:
         values = {k: v for k, v in lib._fresh_all().items()
                   if k in reg and reg[k].group in PATCH_GROUPS
                   and reg[k].group != modifiers.GROUP and reg[k].persist
-                  and not is_node_param(k)
-                  and not is_eye_id(k)}
+                  and not is_node_param(k)}
         doc = {"schema": SAVE_SCHEMA, "name": name, "values": values,
                "routes": [], "macros": {},
                "desk": desk_json(fresh_desk(self.router.table.profile)),
@@ -1009,7 +1004,7 @@ class LoadedPatch:
             elif pid.startswith(modifiers.PREFIX):
                 # a modifier's param is set by its entry (`modifiers`), never here
                 notes.append(f"{pid} is a modifier's: set in its entry, ignored")
-            elif (is_node_param(pid) or is_eye_id(pid) or is_channel_id(pid)
+            elif (is_node_param(pid) or is_channel_id(pid)
                   or schema.effect_of(pid) is not None):
                 # (a switch's `select` too — its graph declares it;
                 # and a resize's, matte's and cut's values; and every

@@ -16,6 +16,7 @@ import textwrap
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 from support.meta_controller import _pointed
 from support.undo import boot
@@ -505,7 +506,8 @@ def test_a_save_of_view_py_keeps_the_node_states_a_switch_picks_and_a_cloud_move
     """A reload of view.py re-classes each node state in the view's store
     (`Deck.targets`): a switch keeps its pick in the renderer's picks
     (`ViewState.selects`), a cloud's copies and the faces pattern's media path
-    keep moving (`integrate`), the pattern's params still write it, and an
+    keep moving (`integrate`), the pattern's params still write it, a camera
+    and its orbit are re-classed and its orbit params still write its pose, and an
     effect node's values stay the ones its params write and its chain reads.
     The reload is a copy of view.py executed into a fresh module (as the
     deck's own test does); the classes are put back afterwards."""
@@ -521,6 +523,7 @@ def test_a_save_of_view_py_keeps_the_node_states_a_switch_picks_and_a_cloud_move
     paramsmod.declare_nodes(deck.reg, "switch", ["switch.1"])
     paramsmod.declare_nodes(deck.reg, "cloud", ["cloud.1"])
     paramsmod.declare_nodes(deck.reg, "pattern", ["pattern.1"])
+    paramsmod.declare_nodes(deck.reg, "camera", ["camera.1"])
     deck.reg["switch.1.select"].set(2)
     deck.reg["cloud.1.inst_rate"].set(1.0)
     deck.reg["pattern.1.media_rate"].set(2.0)
@@ -562,6 +565,13 @@ def test_a_save_of_view_py_keeps_the_node_states_a_switch_picks_and_a_cloud_move
         assert pattern.media_phase == pytest.approx(before + 0.5)
         deck.reg["pattern.1.mode"].set(3)
         assert pattern.mode == 3                            # …and its params still write it
+        camera = deck.view.nodes["camera.1"]
+        assert type(camera) is fresh.CameraState and type(camera.orbit) is fresh.Orbit
+        assert fresh.scene_camera(deck.view) is camera
+        deck.reg["camera.1.yaw"].set(0.5)                   # its orbit still writes its pose
+        assert camera.orbit.yaw == 0.5
+        assert np.allclose(camera.pose.position, fresh.orbit_pose(camera.orbit.distance,
+                                                                  0.5).position)
         acid = deck.view.nodes["acid.1"]
         assert type(acid) is fresh.EffectState and acid["mix"] == 0.25
         deck.reg["acid.1.mix"].set(0.5)

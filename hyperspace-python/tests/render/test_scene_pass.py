@@ -10,7 +10,15 @@ from support.faces_view import faces_view
 
 from hyperspace import graph as G
 from hyperspace.overlay import Output
-from hyperspace.view import SHAPE, CompositeState, EyeState, ShapeState, shape_of
+from hyperspace.view import (
+    SHAPE,
+    CameraState,
+    CompositeState,
+    Orbit,
+    ShapeState,
+    orbit_pose,
+    shape_of,
+)
 
 moderngl = pytest.importorskip("moderngl")
 
@@ -140,14 +148,14 @@ def test_opaque_faces_are_lit_by_how_squarely_they_face_the_eye(ctx):
     assert tones.max() - tones.min() > 20
 
 
-def test_the_eye_point_is_where_the_eye_matrix_looks_from():
+def test_the_eye_point_is_where_the_camera_stands():
     from hyperspace.geometry import eye_matrix
     from hyperspace.render import _eye_point
 
-    assert _eye_point(eye_matrix(400, 300, distance=3.0)) == pytest.approx((0, 0, 3.0))
-    yawed = np.array(_eye_point(eye_matrix(400, 300, distance=3.0, yaw=0.5)))
-    assert np.linalg.norm(yawed) == pytest.approx(3.0)
-    assert yawed[0] != pytest.approx(0.0)
+    assert _eye_point(eye_matrix(400, 300, orbit_pose(3.0))) == pytest.approx((0, 0, 3.0))
+    yawed = orbit_pose(3.0, yaw=0.5, target=(1.0, 0.0, 0.0))
+    assert _eye_point(eye_matrix(400, 300, yawed)) == pytest.approx(tuple(yawed.position[:3]))
+    assert np.linalg.norm(yawed.position[:3] - (1.0, 0.0, 0.0)) == pytest.approx(3.0)
 
 
 @pytest.mark.slow
@@ -289,13 +297,21 @@ def test_cut_through_is_taken_only_on_a_see_through_window(ctx):
 
 def _two_scenes() -> dict:
     """One shape seen by two scenes, each into its own output."""
-    return {"frame": "wired", "nodes": [{"kind": "scene", "instance": 2}], "wires": [
+    return {"frame": "wired", "nodes": [{"kind": "scene", "instance": 2},
+                                        {"kind": "camera", "instance": 2}], "wires": [
         {"from": "shape.1", "to": "scene.geometry"}, {"from": "shape.1", "to": "scene.2.geometry"},
+        {"from": "camera.2", "to": "scene.2.camera"},
         {"from": "scene", "to": "output.1.image"}, {"from": "scene.2", "to": "output.2.image"}]}
 
 
+def _camera(**orbit) -> CameraState:
+    cam = CameraState(orbit=Orbit(**orbit))
+    cam.aim()
+    return cam
+
+
 @pytest.mark.slow
-def test_two_scenes_pose_a_shared_shape_once_and_draw_it_through_each_eye(ctx):
+def test_two_scenes_pose_a_shared_shape_once_and_draw_it_through_each_camera(ctx):
     from hyperspace.outputs import Switches, View
     from hyperspace.render import Renderer
 
@@ -313,8 +329,8 @@ def test_two_scenes_pose_a_shared_shape_once_and_draw_it_through_each_eye(ctx):
     fbos = [ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h), 4)]) for _ in range(2)]
     views = [View(Switches(), (w, h), target=f) for f in fbos]
 
-    def frame(eye2, k=0):
-        s = faces_view(eyes={"scene.2": eye2}, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"], lines=True, points=True)})
+    def frame(cam2, k=0):
+        s = faces_view(nodes={"camera.2": cam2, SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"], lines=True, points=True)})
         before = len(poses)
         r.draw_outputs(s, w, h, 1.0, views, t_now=2.0 + k / 60)
         assert len(poses) == before + 1 and r.stats["posed"] == 1   # once a frame, not a scene
@@ -322,16 +338,16 @@ def test_two_scenes_pose_a_shared_shape_once_and_draw_it_through_each_eye(ctx):
         return [np.frombuffer(f.read(components=4), dtype=np.uint8).copy() for f in fbos]
 
     try:
-        first, second = frame(EyeState(eye_yaw=0.6, eye_distance=6.0))
+        first, second = frame(_camera(yaw=0.6, distance=6.0))
         a, b = r.scene_pass_of("scene"), r.scene_pass_of("scene.2")
         assert a is not b and a.target is not b.target and a.cover is not b.cover
         assert a.target.tex is not None and a.target.tex is not b.target.tex
-        assert isinstance(b.eye, EyeState) and b.eye.eye_yaw == 0.6
+        assert isinstance(b.camera, CameraState) and b.camera.orbit.yaw == 0.6
         assert first.max() > 0 and second.max() > 0
-        assert not np.array_equal(first, second)    # each through its own eye
-        again, _ = frame(EyeState(eye_yaw=0.6, eye_distance=6.0), 1)
+        assert not np.array_equal(first, second)    # each through its own camera
+        again, _ = frame(_camera(yaw=0.6, distance=6.0), 1)
         assert np.array_equal(first, again)
-        kept, moved = frame(EyeState(eye_yaw=-0.9, eye_pitch=0.3, eye_distance=4.0), 2)
+        kept, moved = frame(_camera(yaw=-0.9, pitch=0.3, distance=4.0), 2)
         assert not np.array_equal(moved, second)
         assert np.array_equal(kept, first)          # the other scene's bytes are alone
     finally:

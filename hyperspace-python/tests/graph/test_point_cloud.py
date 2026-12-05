@@ -12,7 +12,7 @@ from hyperspace import devices
 from hyperspace import graph as G
 from hyperspace import outputs as O
 from hyperspace.field import SHAPE_EXTENT
-from hyperspace.geometry import EYE_DISTANCE, EYE_FOV, eye_matrix, turn_matrix
+from hyperspace.geometry import eye_matrix, turn_matrix
 
 from ._4 import cloud_draw, cloud_view, clouded, lit, project, registry
 
@@ -89,7 +89,7 @@ def test_the_cloud_is_copied_and_fitted_as_the_shape_is(ctx, tmp_path):
     reg = registry(tmp_path)
     r = clouded(ctx, reg)
     vs = views(ctx, S())
-    eye = eye_matrix(W, H, EYE_FOV, EYE_DISTANCE)
+    eye = eye_matrix(W, H)
     one = cloud_draw(ctx, r, vs, cloud_view({"size": 1.0}), reg)
     assert r.stats["clouds"]["cloud.1"] == reg.clouds["cloud:scan"].n
     two_s = cloud_view({"size": 1.0, "instances": 2, "scale": 0.1})

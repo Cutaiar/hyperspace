@@ -44,8 +44,10 @@ def test_the_shared_leaves_import_only_the_graph(path):
 
 def test_the_factory_frame_is_what_a_patch_with_no_section_migrates_to():
     """A renderer with no loadable patch draws the frame an old file with no
-    graph section is lifted to."""
-    assert W.factory_wiring() == M.wired_wiring(G.Wiring())
+    graph section is lifted to: the old words' factory look, its scene given
+    its camera (`cameraids`)."""
+    from tools.migration import cameraids
+    assert W.factory_wiring() == G.read_graph(cameraids.section(M.wired_of(G.Wiring()))).wiring()
     assert W.factory_wiring().wired
 
 

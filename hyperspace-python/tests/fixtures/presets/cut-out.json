@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/19",
+ "schema": "hyperspace.loadable/20",
  "name": "cut-out",
  "note": "plan 39 T3's proof preset (a test fixture, never a factory preset): the owner's \"image as a mask\" — the still on channel a made a mask by its brightness (matte.key 0.95, feathered 4 px: the white disc passes), the scene through a kaleidoscope cut by it (channel.a → matte.image, matte → cut.mask, scene → kaleido.image, kaleido → cut.image), laid over the scene (cut → composite.over, scene → composite.under, composite → output.all.image): the kaleidoscope in the disc, the scene everywhere else (hand check AJ.5)",
  "values": {
@@ -121,9 +121,11 @@
   {"kind": "hands"},
   {"kind": "matte"},
   {"kind": "cut"},
-  {"kind": "composite"}
+  {"kind": "composite"},
+  {"kind": "camera"}
  ],
  "wires": [
+  {"from": "camera.1", "to": "scene.camera"},
   {"from": "shape.1", "to": "scene.geometry"},
   {"from": "pattern.1", "to": "shape.1.faces"},
   {"from": "channel.a", "to": "matte.1.image"},

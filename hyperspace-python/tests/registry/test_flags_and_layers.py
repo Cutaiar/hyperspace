@@ -169,7 +169,7 @@ def test_every_param_of_the_app_is_in_exactly_one_layer(which, tmp_path):
         assert p.id.partition(".")[0] == p.group or (
             p.group == "fx" and view.effect_owner(p.id) is not None) or (
             p.group == "ghost" and view.node_owner(p.id) is not None) or (
-            p.group in ("view", "rot", "camera") and view.node_owner(p.id) == view.SHAPE), p.id
+            p.group in ("view", "rot", "transform") and view.node_owner(p.id) == view.SHAPE), p.id
 
 
 def test_part_of_id_agrees_with_part_of_and_classes_unknown_ids(tmp_path):

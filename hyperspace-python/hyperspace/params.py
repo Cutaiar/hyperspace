@@ -90,6 +90,7 @@ from .view import (
     BODYMASK_FEATHER,
     BODYMASK_GROW,
     BODYMASK_QUADS,
+    CAMERA_KIND,
     DELAY_DEPTH,
     DELAY_EVERY,
     DELAY_FRAMES_MAX,
@@ -116,11 +117,11 @@ from .view import (
     SHAPE,
     SHAPE_KIND,
     BodyMaskState,
+    CameraState,
     CloudState,
     CompositeState,
     CutState,
     DelayState,
-    EyeState,
     HandMaskState,
     KeyState,
     MatteState,
@@ -130,7 +131,6 @@ from .view import (
     ShapeState,
     SwitchState,
     effect_owner,
-    eye_prefix,
     key_state_id,
     node_owner,
 )
@@ -172,8 +172,10 @@ F_KEYS = 8
 # likewise (`declare_nodes`); `channel`: each media channel's,
 # `channel.<c>.<key>` (`channel.a.rate`), while the patch has the channel
 # (`declare_channels`)
-# `eye`: the eye the world is seen through (`eye.*`), the look's.
-# `view`, `rot` and `camera`: the shape node's (`shape.1.*`: its look, its
+# `camera`: each camera node's (`camera.<n>.*`: its field of view and the
+# orbit that places it), the loadable patch's, declared while its graph
+# holds the node (`declare_nodes`).
+# `view`, `rot` and `transform`: the shape node's (`shape.1.*`: its look, its
 # spin, its pose and scale in the world), the sections that show them
 # the hands nodes' look and the point clouds' are the look's — a loadable
 # patch carries them, a load lands them; the mirror the hands follow is
@@ -183,7 +185,7 @@ F_KEYS = 8
 # (`pad.dial.left` / `.right`, `declare_dial`): the loadable patch's, since a reading
 # changes what its own `axis:L.*` / `axis:R.*` routes do. The pad's feel (`desk.pad.*`)
 # is about the hardware, and stays the meta controller's
-PATCH_GROUPS = ("view", "rot", "camera", "eye", "pattern", "fx", "channel",
+PATCH_GROUPS = ("view", "rot", "transform", "camera", "pattern", "fx", "channel",
                       "composite", "switch", "resize", "matte", "cut", "segment", "key", "delay",
                       "ghost",
                       "cloud", "lfo", "env", "seq", "macro", "pad", "grip", "handmask", "bodymask", "mod")
@@ -235,9 +237,9 @@ ROT_RATE_MAX = CEIL * DRIVE * tapers.T_DRIVE.map(tapers.T_DRIVE.steps)
 # of 0.1 moves the shape ±1.2 units (≈ ±390 px) for a hand across the box,
 # where it moved ±400 px
 PAN_RANGE = 12.0
-# the eye's ranges: a field of view from a long lens to a wide one, and a
+# a camera's ranges: a field of view from a long lens to a wide one, and a
 # distance from just outside a unit shape to far off. Both are modulatable;
-# their tapers are `eye.fov` linear and `eye.distance` log, so a desk row or macro
+# their tapers are `camera.<n>.fov` linear and `.distance` log, so a desk row or macro
 # learned onto either lands the same value for the same knob position
 EYE_FOV_RANGE = (10.0, 120.0)
 EYE_DISTANCE_RANGE = (1.5, 40.0)
@@ -912,8 +914,6 @@ class Registry:
     # each node's state by the id its params hang under, `ViewState.nodes`
     # (`node_store`)
     node_state: dict[str, Any]
-    # each scene past the first's eye, `ViewState.eyes`'s dict
-    eye_state: dict[str, Any]
 
     @staticmethod
     def group_word(group: str) -> str:
@@ -1694,7 +1694,7 @@ INSTANCES_TIP = ("Synchronized copies, laid out as Layout says — one at a time
 def _turn_params(r: Registry, obj, pid: Callable[[str], str], label: Callable[[str], str],
                  g: str, pan_tip: str, place: str = "pan") -> None:
     """An object's turn and place in the world — `yaw`, `pitch` (the shape's
-    turntable, `geometry._camera`) and `<place>.x`, `<place>.y` (world units,
+    turntable, `geometry._turn3`) and `<place>.x`, `<place>.y` (world units,
     y down) — over `obj`'s `yaw`, `pitch` and `pan`: the shape's
     `shape.1.yaw` … `shape.1.position.x` and a point cloud's `cloud.<n>.pan.x`,
     one set of ranges and words."""
@@ -1775,8 +1775,8 @@ CLOUD_INSTANCES_TIP = ("Copies of the cloud, laid out as Layout says, as the sha
 # ---- the shape node's params ----
 # `shape.1.<key>` over its `ShapeState` (`ViewState.nodes`), in four
 # sections — its look, its spin, its placement, its faces' picture map — that
-# `build_patch` declares in the registry's order, the copies', the pattern's
-# and the eye's between them (the order a save writes `values` in), and
+# `build_patch` declares in the registry's order, the copies' and the
+# media channels' between them (the order a save writes `values` in), and
 # `declare_nodes` all at once (`NODE_PARAMS["shape"]`)
 _SHAPE_KEYS = ("form", "bright", "speed", "depth4", *(f"plane.{n}" for n in PLANE_NAMES),
                "points", "lines", "points_alpha", "lines_alpha", "screen_strokes",
@@ -1923,10 +1923,14 @@ def _shape_spin(r: Registry, st: ShapeState) -> None:
                   "the shape's 4D pose at its origin. The other planes keep turning.")
 
 
+# the shape's placement's group: its scale, turn, position and reset
+SHAPE_PLACE_GROUP = "transform"
+
+
 def _shape_place(r: Registry, st: ShapeState) -> None:
     """The shape's placement: its scale, turn and position (its pose), and
     the reset of its spin and placement."""
-    g = "camera"
+    g = SHAPE_PLACE_GROUP
     # the field of thousands needs far more zoom-out than one shape did: a
     # 4096-copy grid at spacing 4 stands 184 screens tall, and 0.005 frames
     # it. The ends are geometric about 1×, so the knob's middle,
@@ -2054,93 +2058,75 @@ def declare_channels(r: Registry, letters: Iterable[str]) -> list[str]:
     return changed
 
 
-# ---- the eyes — each scene a camera onto the one world ----
-# the first scene's is `eye.fov`, `eye.distance` (the view's, declared with the
-# view; no orbit, so no saved show moves);
-# `eye.<n>.*` (n ≥ 2), scene `scene.<n>`'s, is declared from the loadable patch's graph
-EYE_KEYS = ("fov", "distance", "yaw", "pitch")
-_EYE_ID = re.compile(r"eye\.(?:[2-9]|[1-9][0-9]+)\.(?:fov|distance|yaw|pitch)")
-# the eye's pitch stops short of straight up or down: it orbits with y up
-EYE_PITCH_MOST = 1.55
+# ---- the cameras: each `camera.<n>` a world object a scene sees through ----
+CAMERA_GROUP = CAMERA_KIND
+# its params, `camera.<n>.<key>` (`_camera_params`), in order: its projection,
+# then the orbit that writes its pose
+CAMERA_KEYS = ("fov", "distance", "yaw", "pitch", "target.x", "target.y", "target.z")
+# the orbit's pitch stops short of straight up or down: it orbits with y up
+CAMERA_PITCH_MOST = 1.55
+# the orbit's target's reach, world units (the shape's position's)
+CAMERA_TARGET_RANGE = 12.0
 
 
-def _eye_params(r: Registry, st, pre: str, title: str, orbit: bool = True) -> None:
-    """An eye's params over `st`'s `eye_fov`, `eye_distance` and, with `orbit`,
-    `eye_yaw`, `eye_pitch` (a `ViewState`, the first scene's — no orbit —, or
-    an `EyeState`): group `eye` (the loadable patch's), modulatable. `eye.fov`
-    and `eye.distance` keep the first scene's ids and ranges."""
-    g = "eye"
-    r.continuous(f"{pre}.fov", f"{title} field of view", *_attr(st, "eye_fov"),
+def _orbit_cell(st: CameraState, get, put):
+    """A param's cell over camera `st`'s orbit: a write moves the orbit and
+    the orbit writes the camera's pose (`CameraState.aim`)."""
+    def write(v) -> None:
+        put(st.orbit, v)
+        st.aim()
+    return (lambda: get(st.orbit)), write
+
+
+def _target_cell(st: CameraState, i: int):
+    def put(o, v) -> None:
+        at = list(o.target)
+        at[i] = float(v)
+        o.target = at
+    return _orbit_cell(st, lambda o: o.target[i], put)
+
+
+def _camera_params(r: Registry, name: str, st: CameraState) -> None:
+    """Camera node `name`'s params over its state `st` (`<name>.<key>`):
+    its field of view, and the orbit that places it — how far from its
+    target it stands, its yaw and pitch about it, and the target. Group
+    `camera`, the loadable patch's, modulatable: a lane on the field of view
+    breathes the framing. The fov's taper is linear, the distance's log."""
+    g = CAMERA_GROUP
+    n = name.rpartition(".")[2]
+    r.continuous(f"{name}.fov", f"Camera {n} field of view", *_attr(st, "fov"),
                  lo=EYE_FOV_RANGE[0], hi=EYE_FOV_RANGE[1],
                  fmt=lambda v: f"{v:.1f}°", group=g,
-                 tip="How wide the eye sees, across the shorter side of the picture. "
+                 tip="How wide the camera sees, across the shorter side of the picture. "
                      f"Wider shows more of the world, smaller; {EYE_FOV:.1f}° is the "
-                     "view the shape was always drawn in. The patch's: a lane on it "
-                     "breathes the framing.")
-    r.continuous(f"{pre}.distance", f"{title} distance", *_attr(st, "eye_distance"),
+                     "default camera's.")
+    r.continuous(f"{name}.distance", f"Camera {n} distance",
+                 *_orbit_cell(st, lambda o: o.distance, lambda o, v: setattr(o, "distance", v)),
                  lo=EYE_DISTANCE_RANGE[0], hi=EYE_DISTANCE_RANGE[1], log=True,
                  fmt=lambda v: f"{v:.2f}", group=g,
-                 tip="How far the eye stands from the centre of the world, in shape "
-                     "radii. Nearer: a stronger perspective and a bigger shape. "
-                     f"{EYE_DISTANCE:.2f} is the view the shape was always drawn in.")
-    if not orbit:
-        return
-    r.continuous(f"{pre}.yaw", f"{title} yaw", *_attr(st, "eye_yaw"), lo=-math.pi, hi=math.pi,
-                 wrap=True, fmt=lambda v: f"{math.degrees(v):.0f}°", group=g,
-                 tip="Where the eye stands round the world, still looking at its centre: "
-                     "0° in front, as it always stood. Turns the camera, not the shape "
-                     "(the shape's own yaw is shape.1.yaw).")
-    r.continuous(f"{pre}.pitch", f"{title} pitch", *_attr(st, "eye_pitch"),
-                 lo=-EYE_PITCH_MOST, hi=EYE_PITCH_MOST,
+                 tip="How far the camera stands from its target, in shape radii. Nearer: "
+                     f"a stronger perspective and a bigger picture. {EYE_DISTANCE:.2f} is "
+                     "the default camera's.")
+    r.continuous(f"{name}.yaw", f"Camera {n} yaw",
+                 *_orbit_cell(st, lambda o: o.yaw, lambda o, v: setattr(o, "yaw", v)),
+                 lo=-math.pi, hi=math.pi, wrap=True,
                  fmt=lambda v: f"{math.degrees(v):.0f}°", group=g,
-                 tip="How high the eye stands over the world's centre, looking at it: "
-                     "0° level, as it always stood; up to just short of straight down.")
-
-
-def is_eye_id(pid: str) -> bool:
-    """Is `pid` a scene past the first's eye (`eye.2.fov` …) — one that exists
-    only while a loadable patch's graph holds that scene?
-    A load sorts such ids against the graph it lands, as it does a matte's."""
-    return bool(_EYE_ID.fullmatch(pid))
-
-
-def _eye_state(r: Registry) -> dict[str, EyeState]:
-    """The states the eye params past the first write, scene name → `EyeState`:
-    the view state's (`ViewState.eyes`), kept by `build_registry` as
-    `r.eye_state`; the registry's own without a view."""
-    state = getattr(r, "eye_state", None)
-    if not isinstance(state, dict):
-        state = r.eye_state = {}
-    return state
-
-
-def declare_scenes(r: Registry, names: Iterable[str]) -> list[str]:
-    """The eyes of the scenes past the first, as
-    `declare_nodes` does a node's: for each scene `names`
-    holds but the first (whose `eye.*` is the view's, always there),
-    `eye.<n>.fov`, `.distance`, `.yaw`, `.pitch` over an `EyeState` made when
-    first declared — the default eye, at the world origin — and kept while the
-    name stays; those of every scene no longer named dropped, with their
-    states. Returns the ids that appeared or went."""
-    state = _eye_state(r)
-    want = [n for n in dict.fromkeys(names) if n != "scene"]
-    keep = {f"{eye_prefix(n)}.{k}" for n in want for k in EYE_KEYS}
-    changed: list[str] = []
-    for p in [p for p in r if is_eye_id(p.id) and p.id not in keep]:
-        r.remove(p.id)
-        changed.append(p.id)
-    for name in [n for n in state if n not in want]:
-        del state[name]
-    for name in want:
-        st = state.get(name)
-        if st is None:
-            st = state[name] = EyeState()
-        pre = eye_prefix(name)
-        if f"{pre}.fov" in r:
-            continue
-        _eye_params(r, st, pre, f"Eye {pre.rpartition('.')[2]}")
-        changed += [f"{pre}.{k}" for k in EYE_KEYS]
-    return changed
+                 tip="Where the camera stands round its target, still looking at it: 0° in "
+                     "front. Turns the camera, not the shape (the shape's own yaw is "
+                     "shape.1.yaw).")
+    r.continuous(f"{name}.pitch", f"Camera {n} pitch",
+                 *_orbit_cell(st, lambda o: o.pitch, lambda o, v: setattr(o, "pitch", v)),
+                 lo=-CAMERA_PITCH_MOST, hi=CAMERA_PITCH_MOST,
+                 fmt=lambda v: f"{math.degrees(v):.0f}°", group=g,
+                 tip="How high the camera stands over its target, looking at it: 0° level; "
+                     "up to just short of straight down.")
+    for i, axis in enumerate("xyz"):
+        r.continuous(f"{name}.target.{axis}", f"Camera {n} target {axis}",
+                     *_target_cell(st, i), lo=-CAMERA_TARGET_RANGE, hi=CAMERA_TARGET_RANGE,
+                     fmt=lambda v: f"{v:+.2f}", group=g,
+                     tip="The point the camera orbits and looks at, in world units (shape "
+                         "radii): x right, y up, z toward the default camera. 0 is the "
+                         "world's centre.")
 
 
 # ---- the mattes' values ----
@@ -2478,6 +2464,7 @@ NODE_PARAMS: dict[str, NodeParams] = {
     COMPOSITE_GROUP: NodeParams(CompositeState, ("under_alpha",), _composite_param),
     SHAPE_KIND: NodeParams(ShapeState, _SHAPE_KEYS, params=_shape_params, always=(SHAPE,)),
     PATTERN_GROUP: NodeParams(PatternState, PATTERN_KEYS, params=_pattern_params),
+    CAMERA_GROUP: NodeParams(CameraState, CAMERA_KEYS, params=_camera_params),
 }
 
 
@@ -2781,7 +2768,7 @@ def build_patch(view, bank=None, fx=None, media=None, *,
                       meta_reg: MetaRegistry | None = None) -> Registry:
     """Declare a deck's own params: the look's — the view, the
     media channels' (`media`, the deck's `Channels`), the
-    turn, the camera and the eye, the clouds' and the hands' looks, the
+    shape's look, spin and placement, the clouds' and the hands' looks, the
     effects (the dream among them), the macros — and the bank's
     (`bank`, the show's loadable patch slots, which load into this deck), on a
     registry that follows `meta_reg` (the meta controller's params by reference: one
@@ -2814,8 +2801,8 @@ def build_patch(view, bank=None, fx=None, media=None, *,
                  "into its values; let go and the look stays where they left it. One undo "
                  "step per hold.")
     # ---- the shape node: its state in the store, its params in the
-    # registry's order, its sections between the copies', the pattern's and
-    # the eye's (`declare_nodes` then finds them all there)
+    # registry's order, its sections between the copies' and the channels'
+    # (`declare_nodes` then finds them all there)
     shape = store.get(SHAPE)
     if not isinstance(shape, ShapeState):
         shape = store[SHAPE] = ShapeState()
@@ -2830,26 +2817,6 @@ def build_patch(view, bank=None, fx=None, media=None, *,
 
     _shape_spin(r, shape)
     _shape_place(r, shape)
-
-    # ---- the eye: the one fixed camera the shape and the
-    # hands drawn in the scene are seen through. The loadable patch's — a
-    # load lands it like any look value — and modulatable: a lane breathes the framing (the eye is not
-    # the room's, so a lane cannot swing the whole room). The defaults are the
-    # old 3D divide, so the shape lands where it always did; the hands' calibration is fitted to those defaults,
-    # the meta controller's reference eye, never to this one (`ghost.calibration`)
-    # Each scene is a camera; this is the first's (`eye.*`),
-    # a scene past it has its own (`eye.<n>.*`, `declare_scenes`)
-    # (its fov and distance only: an orbit would be two new saved ids on every
-    # show, so the first eye stands in front of the world, unorbited)
-    _eye_params(r, view, "eye", "Eye", orbit=False)
-
-    # a scene past the first's eye, likewise (`declare_scenes`)
-    eyes = getattr(view, "eyes", None)
-    if not isinstance(eyes, dict):
-        eyes = {}
-        if view is not None:
-            view.eyes = eyes
-    r.eye_state = eyes
 
     # ---- effects: one param per annotated uniform in shaders/fx/*.glsl ----
     # (fx.py), each node's `<node id>.<key>` over its values in the node

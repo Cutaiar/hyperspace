@@ -40,8 +40,7 @@ this one read the same rows, so an edit on either is on both next frame.
   that owns them (read off the param's id for an id-rule node, an effect
   and any keyed node's black is clear, `view.node_owner`; `OWNERS` for the
   other kinds); ``render:output.all`` and each
-  window ``render:output.<n>`` always (the eye has no node of its own:
-  `eye.*` is a scene's); a node the section
+  window ``render:output.<n>`` always; a node the section
   declares or wires that reaches nothing (`unreached`) ``faint``
   ("reaches nothing");
 - ``channel`` — the eight media channels (``render:channel.<c>``), always, each with its picture out and its `channel.<c>.*` params;
@@ -139,7 +138,7 @@ from .framewords import (
     through_wires,
 )
 from .groupwords import group_title
-from .params import PATCH_GROUPS, Kind, Param, Registry, eye_prefix, rename_keys
+from .params import PATCH_GROUPS, Kind, Param, Registry, rename_keys
 from .routing import (
     MOD_OPS,
     PAIR_SCHEME,
@@ -161,7 +160,7 @@ from .routing import (
     row_words,
 )
 from .schema import group_number
-from .view import PATTERN, PATTERN_KIND, SHAPE, SHAPE_KIND, node_owner
+from .view import CAMERA_KIND, PATTERN, PATTERN_KIND, SHAPE, SHAPE_KIND, node_owner
 
 # signal kinds a port and a cable carry: values and triggers, then image,
 # geometry and mask
@@ -401,15 +400,6 @@ class View:
 # ---------------------------------------------------------------- params → render nodes
 
 
-def _eye_owner(pid: str, ctx: _Ctx) -> str | None:
-    """Each scene is a camera: `eye.*` (its fov, distance,
-    yaw and pitch) is the first scene's, `eye.<n>.*` scene `scene.<n>`'s. With
-    that scene not in the frame, the group's node."""
-    seg = pid.split(".")
-    name = f"scene.{seg[1]}" if len(seg) >= 3 and seg[1].isdecimal() else "scene"
-    return name if name in ctx.names else None
-
-
 def _output_owner(pid: str, ctx: _Ctx) -> str | None:
     seg = pid.split(".")
     if len(seg) >= 3 and seg[:2] == ["output", rgraph.CANVAS]:
@@ -424,13 +414,12 @@ def _output_owner(pid: str, ctx: _Ctx) -> str | None:
 # a keyed node's black is clear, is read off its id: `view.node_owner`): a
 # node id, or a rule over the param id (an instance's number).
 # The shape owns its copies' `view.instances` and `view.inst_*` (its own
-# `shape.1.*` is read off the id, as the pattern's `pattern.1.*`); a scene
-# its eye. A group not listed has no render node: a node per group
+# `shape.1.*` is read off the id, as the pattern's `pattern.1.*` and a
+# camera's `camera.<n>.*`). A group not listed has no render node: a node per group
 # (`group:<group>`)
 # DEBT: world-ownership-tables-disagree
 OWNERS: dict[str, str | Callable[[str, _Ctx], str | None]] = {
     "view": SHAPE,
-    "eye": _eye_owner,          # …the eye is the scene's: what its geometries are seen through
     "output": _output_owner,
 }
 
@@ -779,7 +768,7 @@ LABELS: dict[str, str] = {
     "channel": "Channel", "composite": "Composite", "switch": "Switch", "delay": "Delay",
     "resize": "Resize", "slot": "slot",
     "matte": "Matte", "cut": "Cut", "segment": "Segment", "handmask": "Hand mask",
-    "bodymask": "Body mask",
+    "bodymask": "Body mask", "camera": "Camera",
     "output": "Output", rgraph.ALL_OUTPUTS: "All outputs", rgraph.GROUND: "Ground",
     rgraph.CANVAS: "Canvas",
 }
@@ -787,8 +776,10 @@ LABELS: dict[str, str] = {
 # has one)
 HOVERS: dict[str, str] = {
     "shape": "The polytope. Its faces show the faces pattern, or the picture wired into faces.",
-    "scene": ("A camera onto the world: draws what is wired into its geometry, through its "
-              "own eye (eye.* the first scene's, eye.2.* scene 2's)."),
+    "scene": ("A picture of the world: draws what is wired into its geometry, through the "
+              "camera wired into its camera (none: the default camera)."),
+    "camera": ("A camera in the world: where it stands and how it looks, and how wide it "
+               "sees. Its orbit places it about a target. Wire it into a scene's camera."),
     "hands": ("The tracked hands as geometry: wire them into a scene, or draw them alone as "
               "a hands layer."),
     "layer": "The hands drawn alone, to lay over a picture or put through effects.",
@@ -1080,8 +1071,8 @@ def label_of(name: str, slots=()) -> str:
 
 def params_of(name: str) -> str:
     """The prefix the params of node `name` of a kind not under the id rule
-    are found by (`graph.param_prefix`: `camera` → `eye`); an effect's
-    slot's knobs are its effect's. An id-rule node's and an effect's params
+    are found by (`graph.param_prefix`: the canvas's `output.canvas`); an
+    effect's slot's knobs are its effect's. An id-rule node's and an effect's params
     are read off their ids (`param_ids`), and its prefix is its id."""
     kind = kind_of(name)
     if kind == "slot":
@@ -1093,7 +1084,7 @@ def params_of(name: str) -> str:
 
 def _under(pid: str, pre: str) -> bool:
     """Is `pid` a param `<pre>.<key>` of the node whose prefix is `pre` — not of a
-    later instance's (`eye.2.fov` is scene.2's, never the first scene's): `patches._owning_row`'s
+    later instance's (`output.canvas.x` is never output 1's): `patches._owning_row`'s
     rule, a number right after the prefix being the instance's."""
     if not pid.startswith(pre + "."):
         return False
@@ -1121,9 +1112,6 @@ def param_ids(reg, nid: str) -> list[str]:
         ids = [p.id for p in reg if not p.alias and (p.id == pre or _under(p.id, pre))
                and node_owner(p.id) is None]
     ids += own
-    if kind_of(name) == "scene":   # each scene's eye is its own (`_eye_owner`):
-        # `eye.*` the first scene's, `eye.<n>.*` scene n's
-        ids += [p.id for p in reg if not p.alias and _under(p.id, eye_prefix(name))]
     return sorted(ids, key=lambda pid: reg[pid].kind is not Kind.CONTINUOUS)
 
 
@@ -1137,8 +1125,8 @@ def _params_said(name: str) -> str:
 def hover_of(name: str, slots=(), *, tip: str = "") -> str:
     """Node `name`'s hover (`HOVERS`): what it is in one line (an
     effect's own `@tip`, when its file has one), then its id and its params'
-    prefix (`_params_said`) — "… · id camera · params eye.*", so
-    `eye.fov` under a node called Camera reads why."""
+    prefix (`_params_said`) — "… · id canvas · params output.canvas.*", so
+    `output.canvas.x` under a node called Canvas reads why."""
     kind = kind_of(name)
     text = tip if kind == "effect" and tip else HOVERS.get(kind or "", "")
     out = f"{text} · id {name}" if text else f"id {name}"
@@ -1262,6 +1250,16 @@ class GroundNode(rgraph.Node):
     OUTPUT = IMAGE
 
 
+class CameraNode(rgraph.Node):
+    """A camera (`camera.<n>`) on the canvas: a world object whose state the
+    scene it is wired into reads (`graph.Frame.camera_of`). No render node
+    is ever built for it; this stands in so it and its wire are drawn,
+    selected and deleted like any other."""
+
+    KIND = CAMERA_KIND
+    OUTPUT = rgraph.CAMERA
+
+
 # a frame kind → the render class its node is (a built one is taken only
 # when it is of this class: a guide split out of its layer is the layer's
 # node; each such stands in)
@@ -1273,7 +1271,7 @@ FRAME_CLASS: dict[str, type] = {
     "delay": rgraph.Delay, "resize": rgraph.ResizeNode,
     "matte": rgraph.MatteNode, "cut": rgraph.CutNode, "segment": rgraph.SegmentNode,
     "handmask": rgraph.HandMaskNode,
-    "bodymask": rgraph.BodyMaskNode,
+    "bodymask": rgraph.BodyMaskNode, CAMERA_KIND: CameraNode,
     "output": rgraph.Output, rgraph.ALL_OUTPUTS: rgraph.Output,
     rgraph.GROUND: GroundNode, rgraph.CANVAS: rgraph.Canvas,
 }
@@ -2222,7 +2220,7 @@ AREA: dict[str, str] = {
     "group:env": MODULATION, "group:seq": MODULATION,
     "group:pad": CONTROLLERS,
     "group:view": SCENE_AREA, "group:rot": SCENE_AREA, "group:pattern": SCENE_AREA,
-    "group:camera": SCENE_AREA, "group:eye": SCENE_AREA, "group:ghost": SCENE_AREA,
+    "group:transform": SCENE_AREA, "group:camera": SCENE_AREA, "group:ghost": SCENE_AREA,
     "group:hands": SCENE_AREA, "group:cloud": SCENE_AREA,
     "group:fx": EFFECTS_AREA,
     "group:output": OUTPUTS_AREA, "group:overlay": OUTPUTS_AREA,
@@ -2230,7 +2228,7 @@ AREA: dict[str, str] = {
     # a render node, by its class. The scene: what it draws and what it is
     # laid on — the shape, the hands, their layers and guides, a cloud
     "Shape": SCENE_AREA, "Hands": SCENE_AREA, "HandsLayer": SCENE_AREA, "Readout": SCENE_AREA,
-    "PointCloud": SCENE_AREA, "Scene": SCENE_AREA,
+    "PointCloud": SCENE_AREA, "Scene": SCENE_AREA, "CameraNode": SCENE_AREA,
     # the effects (the dream among them) and what lays or crops a picture
     # between them
     "Effect": EFFECTS_AREA, "Composite": EFFECTS_AREA, "ResizeNode": EFFECTS_AREA,
@@ -3121,7 +3119,7 @@ def summary(n: VNode) -> list[str]:
     macro's knob)."""
     outs = [p for p in n.ports if p.direction == OUT]
     params = [p for p in n.ports if p.param is not None and p.direction == IN]
-    pics = [p for p in n.ports if p.type in RENDER_TYPES]
+    pics = [p for p in n.ports if p.type in RENDER_TYPES and p.type != rgraph.CAMERA]
     patched = sum(p.patched for p in n.ports)
     lines: list[str]
     if n.kind in ("device", "source", "analyzer"):
@@ -3695,7 +3693,8 @@ def group_words(view: View, g: VGroup) -> list[str]:
     """A group's boundary in words (the side pane, the hover): its picture
     pins by type ("in: picture · out: picture"), then each row's cables as
     a bundle lists them ("cc:0:48 → acid.2.speed")."""
-    noun = {IMAGE: "picture", GEOMETRY: "geometry", MASK: "mask", FIELD: "field"}
+    noun = {IMAGE: "picture", GEOMETRY: "geometry", MASK: "mask", FIELD: "field",
+            rgraph.CAMERA: "camera"}
     pics = [p for p in g.ports if p.type in RENDER_TYPES]
     lines = []
     if pics:
@@ -3742,7 +3741,7 @@ def kept_words(row: Any) -> str:
 # ---- a spawn's open pins, a patch's boundary in words ----
 
 PICTURE_NOUNS = {IMAGE: "picture", GEOMETRY: "geometry", MASK: "mask", FIELD: "field",
-                 rgraph.STACK: "stack"}   # a saved stack inlet
+                 rgraph.STACK: "stack", rgraph.CAMERA: "camera"}   # a saved stack inlet
 OPEN_PIN = "{id} · open (was {was})"
 
 
@@ -3957,7 +3956,7 @@ def real_pin(view: View, pin: str) -> str:
 # looked up by name (`_render`; a plain-words refusal from them becomes a
 # `Refusal`). `RENDER_NOT_YET` is said only by an Edit without them.
 
-RENDER_TYPES = (IMAGE, GEOMETRY, MASK, FIELD, rgraph.STACK)   # a saved stack inlet too
+RENDER_TYPES = (IMAGE, GEOMETRY, MASK, FIELD, rgraph.STACK, rgraph.CAMERA)   # a saved stack inlet too
 RENDER_NOT_YET = "render cables: not yet"
 # the words a refusal says
 NOT_A_PORT = "not a port"
@@ -5674,7 +5673,7 @@ def spec_name(pin: str, render_graph=None) -> tuple[str | None, str | None]:
 PICKER_GROUP: dict[str, str] = {
     "starter": "starters",
     "scene": "scene", "shape": "scene", "hands": "scene", "layer": "scene", "guide": "scene",
-    "cloud": "scene",
+    "cloud": "scene", "camera": "scene",
     "pattern": "pictures", "composite": "pictures", "switch": "pictures",
     "channels": "pictures", "resize": "pictures", "delay": "pictures",
     # a new channel under media ▸ (the next free letter); the
@@ -5710,7 +5709,7 @@ def picker(edit: Edit) -> list[tuple[str, str | None, str]]:
     out: list[tuple[str, str | None, str]] = [("starter", k, w) for k, w in STARTERS]
     out += [("scene", None, "scene"), ("shape", None, "shape"), ("hands", None, "hands"),
             ("layer", None, "hands layer"), ("guide", None, "hands guide"),
-            ("cloud", None, "point cloud")]
+            ("cloud", None, "point cloud"), ("camera", None, "camera")]
     out += [("pattern", None, "faces pattern"), ("composite", None, "composite"),
             ("switch", None, "switch"),
             *(("channels", port, label) for port, label in CHANNEL_SWITCH_PORTS),
@@ -6151,9 +6150,9 @@ ADDED = {
 }
 
 
-# a scene past the first — a second camera onto the one world
-SCENE_ADDED = ("{name} added: a camera onto the world, its eye ({eye}.*) on the world's "
-               "centre; it sees what scene sees ({seen}) — wire it into a picture port")
+# a scene past the first — a second picture of the one world
+SCENE_ADDED = ("{name} added: it sees what scene sees ({seen}) through the default camera — "
+               "wire a camera into {name}.camera, and it into a picture port")
 
 
 def next_scene(doc: Mapping) -> int:
@@ -6209,6 +6208,8 @@ ADD_SAID = {
     # a point cloud, its device picked on its menu
     "cloud": ("{name} added: pick its device on its menu (device ▸) and wire it into "
               "scene.geometry"),
+    "camera": ("{name} added: wire it into a scene's camera — the scene is seen through it; "
+               "its orbit ({name}.distance, .yaw, .pitch, .target.*) places it"),
     "handmask": ("{name} added: wire hands into {name}.hands — it makes a mask of the polygon "
                  "their thumbs and index fingers make; wire it into a cut's mask"),
     "bodymask": ("{name} added: wire a point cloud into {name}.cloud — it makes a mask of the "
@@ -6977,8 +6978,7 @@ def _new_node(edit: Edit, spec, doc: dict, kind: str, file: str | None = None,
         if sc.n == 1:
             return sc.name, f"{label_of('scene')} added: {ADDED['scene']}"
         seen = _seen_copied(doc, sc.name)
-        return sc.name, SCENE_ADDED.format(name=sc.name, eye=eye_prefix(sc.name),
-                                           seen=", ".join(seen) or "nothing yet")
+        return sc.name, SCENE_ADDED.format(name=sc.name, seen=", ".join(seen) or "nothing yet")
     if kind == "effect":
         files = edit.graph.files() if hasattr(edit.graph, "files") else None
         if not file or (files is not None and file not in files):
@@ -7005,7 +7005,7 @@ def _new_node(edit: Edit, spec, doc: dict, kind: str, file: str | None = None,
     if kind in ADD_SAID:
         at = {"matte": rgraph.MatteAt, "cut": rgraph.CutAt,
               "segment": rgraph.SegmentAt, "cloud": rgraph.CloudAt,
-              "handmask": rgraph.HandMaskAt,
+              "handmask": rgraph.HandMaskAt, "camera": rgraph.CameraAt,
               "bodymask": rgraph.BodyMaskAt}[kind](_next(spec, kind))
         doc["nodes"].append(at.to_json())
         return at.name, ADD_SAID[kind].format(name=at.name)

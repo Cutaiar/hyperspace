@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/19",
+ "schema": "hyperspace.loadable/20",
  "name": "3 fit",
  "note": "659 again: nine copies, Fit on (no offset there, row 851)",
  "values": {
@@ -104,8 +104,8 @@
   "shape.1.pitch": 0.35,
   "shape.1.position.x": 0.0,
   "shape.1.position.y": 0.0,
-  "eye.fov": 47.611887036915434,
-  "eye.distance": 3.7777777777777777,
+  "camera.1.fov": 47.611887036915434,
+  "camera.1.distance": 3.7777777777777777,
   "fx.on": true,
   "fx.mix": 1.0,
   "shape.1.face_map": 0,
@@ -318,9 +318,11 @@
  "graph": {"frame": "wired",
  "nodes": [
   {"kind": "hands", "laid": "over"},
-  {"kind": "effect", "file": "palette"}
+  {"kind": "effect", "file": "palette"},
+  {"kind": "camera"}
  ],
  "wires": [
+  {"from": "camera.1", "to": "scene.camera"},
   {"from": "shape.1", "to": "scene.geometry"},
   {"from": "hands.1", "to": "scene.geometry"},
   {"from": "scene", "to": "palette.1.image"},

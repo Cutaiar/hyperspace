@@ -440,6 +440,9 @@ class Deck:
             # replaced), by the module its class is of (a hands node's `ghost`)
             *[(st, type(st).__module__.rpartition(".")[2], type(st).__name__)
               for st in self.view.nodes.values()],
+            # a camera's orbit, which writes its pose
+            *[(st.orbit, "view", "Orbit") for st in self.view.nodes.values()
+              if type(st).__name__ == "CameraState"],
             (self.reg, "params", "Registry"),
             # the meta controller's params this deck holds by reference
             *([(sr, "params", "MetaRegistry")]

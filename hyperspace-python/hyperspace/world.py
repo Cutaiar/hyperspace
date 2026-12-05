@@ -539,7 +539,7 @@ class World:
     def to_object(self, oid: str, offset, zoom: float, pan) -> None:
         """The view came out; the shape is an object again,
         `offset` (a 4×4 in the home's frame, `fractal.go_outside`) its offset
-        and the camera its home. A body's motion is re-referenced to its own
+        and its placement params (`shape.1.scale`, `.position.*`) its home. A body's motion is re-referenced to its own
         drawn centre and put in the home's units; a joint keeps hold."""
         obj = self.objects.get(oid)
         if obj is None:
@@ -939,5 +939,5 @@ def register(reg, world: World) -> None:
     # (`World.targets`), and the trigger then runs the new `reset`
     reg.trigger(f"{GROUP}.reset", "Reset world", lambda: world.reset(), group=GROUP,
                 tip="Every world object back where its source puts it: the shape where "
-                    "the camera params say, the hands on the palms — wherever a grip "
+                    "its transform params say, the hands on the palms — wherever a grip "
                     "left it, still, its inertia even.")

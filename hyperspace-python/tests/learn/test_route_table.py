@@ -299,24 +299,27 @@ def test_every_modulatable_param_takes_a_learn_from_each_axis_kind(rig):
 
 
 
-def test_a_hand_axis_learned_onto_the_eye_rides_the_framing_and_lets_go(tmp_path):
+def test_a_hand_axis_learned_onto_a_camera_rides_the_framing_and_lets_go(tmp_path):
+    from hyperspace.params import declare_nodes
     chain = Analyzer(Analyser())
     view = ViewState()
     reg = build_registry(view, Control(chain), NS(chain=chain), L.Library(tmp_path).install)
+    declare_nodes(reg, "camera", ["camera.1"])
     table = Bindings.load(tmp_path / "bindings.json")
     lrn = Learn(reg, table)
-    for pid, axis in (("eye.fov", "hand:right.y"), ("eye.distance", "hand:left.y")):
+    for pid, axis in (("camera.1.fov", "hand:right.y"), ("camera.1.distance", "hand:left.y")):
         lrn.arm(pid, axis.partition(".")[0])
         lrn.learn_source(axis)
         assert not lrn.refused and table.owner(pid).source == axis, (pid, lrn.last)
-    p = reg["eye.fov"]
+    p = reg["camera.1.fov"]
+    cam = view.nodes["camera.1"]
     base = p.base
     p.modulate(0.1)
     p.apply()
-    assert view.eye_fov == pytest.approx(base + 0.1 * (p.hi - p.lo), rel=1e-6)
+    assert cam.fov == pytest.approx(base + 0.1 * (p.hi - p.lo), rel=1e-6)
     assert p.base == pytest.approx(base)
     p.apply()                                                    # let go: the base back
-    assert view.eye_fov == pytest.approx(base)
+    assert cam.fov == pytest.approx(base)
 
 
 def test_a_room_lane_onto_a_wrapping_target_is_a_turn_gated_by_the_same_hands_grab(rig):

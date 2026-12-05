@@ -9,8 +9,8 @@ through the effects or into the look-back. An output's hands switch
 (`output.N.hands`) mutes it with the hands; `poi.guide` turns it off.
 Nothing draws while the poi is off or has not yet written the pan.
 
-**Where things are**, in the world the shape is drawn in (y up; the eye at
-`eye.distance` on +z, `geometry.eye_matrix`):
+**Where things are**, in the world the shape is drawn in (y up; the camera at
+the first scene's camera's orbit distance on +z, `geometry.eye_matrix`):
 
 - the poi's own space (`PoiState`: the wrist at its origin) sits on the
   pan's home (`pan_home`, x right and y down, so the world's y is −home.y);
@@ -32,10 +32,10 @@ import math
 import moderngl
 import numpy as np
 
-from .geometry import EYE_DISTANCE, EYE_FOV, eye_matrix
+from .geometry import eye_matrix
 from .ghost import COMPOSITE_FS, SAMPLES, Geometry
 from .glsl import QUAD_VS
-from .view import SHAPE
+from .view import SHAPE, orbit_pose, scene_camera
 
 HANDLE_COL = (0.82, 0.84, 0.88)          # the handle: the Joy-Con's grey
 TIP_COL = (0.42, 0.70, 1.0)              # the tip the string hangs from
@@ -168,8 +168,9 @@ class PoiGuide:
         self.geometry = self._comp = self._vao = None
 
     def layer(self, size: tuple[int, int], view, state) -> bool:
-        """Draw the guide at `size` (the frame's) through the shape's eye
-        (`view.eye_fov`, `.eye_distance`), about the shape as `view` places
+        """Draw the guide at `size` (the frame's) through the first scene's
+        camera (`view.scene_camera`: its field of view and its orbit's
+        distance, unorbited), about the shape as `view` places
         it (its shape node's `pan`, `zoom`); False — no GL touched — when
         nothing shows. Leaves blending on and the depth test off, and its
         own framebuffer bound: the caller binds its target next."""
@@ -182,9 +183,9 @@ class PoiGuide:
         if not self._build() or not self._ensure((w, h)):
             return False
         ctx = self.ctx
-        fov = float(getattr(view, "eye_fov", EYE_FOV))
-        distance = float(getattr(view, "eye_distance", EYE_DISTANCE))
-        vp = eye_matrix(w, h, fov, distance)
+        cam = scene_camera(view)
+        fov, distance = float(cam.fov), float(cam.orbit.distance)
+        vp = eye_matrix(w, h, orbit_pose(distance), fov)
         eye = np.array([0.0, 0.0, distance])
         draw = self._msaa if self._msaa is not None else self._fbo
         try:
