@@ -141,7 +141,7 @@ def test_a_wired_loadable_saves_as_the_one_schema_it_reads(rig):
 
 def test_the_tool_lifts_an_old_library_that_the_app_then_opens(tmp_path, monkeypatch, capsys):
     """A dry run writes nothing. `--apply` backs the library up first, then
-    lifts the loadable patch to `/13` — the show's eye handed to it, the pan
+    lifts the loadable patch to `/14` — the show's eye handed to it, the pan
     in world units, the route kept — and the show to its install file, both
     of which the app then opens with nothing to say."""
     from hyperspace import headless, loadable
@@ -178,7 +178,7 @@ def test_the_tool_lifts_an_old_library_that_the_app_then_opens(tmp_path, monkeyp
 
 
 def test_a_current_file_is_left_byte_for_byte(tmp_path, monkeypatch):
-    """A `/13` the app has loaded and saved is already what the tool would
+    """A `/14` the app has loaded and saved is already what the tool would
     write: checked, and left as it is."""
     from hyperspace import headless
 
@@ -226,7 +226,7 @@ def test_a_library_of_shows_alone_is_lifted(tmp_path, monkeypatch):
 
 def test_apply_lifts_a_current_file_that_still_names_a_retired_word(tmp_path, monkeypatch,
                                                                      capsys):
-    """A `/13` whose frame still holds the old look-back is work for
+    """A `/14` whose frame still holds the old look-back is work for
     `--apply` (backed up first), and the run after finds nothing to do."""
     from hyperspace import loadable
 
