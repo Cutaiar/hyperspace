@@ -1157,7 +1157,7 @@ at most 256); `Graph.evaluate` skips `run` for a `MAKES` node or an
 uploaded. Changing `select` rebuilds nothing. A pick of off, or of an
 unwired input, reads nothing: the faces show the pattern, a composite's
 under the ground. A switch that picks a channel feeding `pattern.1.media` reads it
-raw, as a wire straight in would. The switch sits in GRAPH's MEDIA area.
+raw, as a wire straight in would.
 
 **Branches and sizes** (plan 33). A picture is made once a frame per
 **size** its consumers ask: the frame-size consumers (an output, a
@@ -1252,7 +1252,7 @@ landed by `Deck.build` when the show a launch opens names no startup patch
 tesseract turning in the scene instead of a black frame. It is `unsaved`
 like a new patch but clean against the look it just landed, so the dirty dot
 lights at the first move rather than at the launch, and it carries **no
-layout**, so GRAPH lays every node out in its area and the page opens as a
+layout**, so GRAPH lays every node out by its cables and the page opens as a
 tidy leaves it (`ui_graph.tidy` forgets the stored positions for the same
 picture); a new patch places its chain where the canvas is looking, a launch
 is looking nowhere yet. **A patch opened from no file is never saved over
@@ -1936,7 +1936,7 @@ the panel at 540 and the desk takes what is left.
 | AUDIO | Listen to mic / Listen to video sound (the media mix, plan 45 V3; while on, a line under it says off air reacts, row 790) / Load track / Stop, the device and **rescan**, the transport, the master faders (gain, dynamics, trim). |
 | ANALYZER | Under its head, ANALYZER TUNING: the analyzer's scene and Reset all, the meters, the band editor (spectrogram with the bands over it, the selected band's strip). |
 | ROUTING | One page over the loaded preset: a pointer to GRAPH (where the routes and the modifiers are edited since plan 28 N7), desk rows, macros, the meta controller's MIDI rows read-only, the sinks, and a filter (§9). |
-| GRAPH | Both graphs on one canvas — devices, the analyzer, LFOs, modifiers, macros, params under their render nodes, the render graph, the outputs — laid out in titled areas by concern, every node collapsed by default, one wire a node pair, the idle macros off the canvas; the routes and the modifiers are edited here (below). |
+| GRAPH | Both graphs on one canvas — devices, the analyzer, LFOs, modifiers, macros, params under their render nodes, the render graph, the outputs — laid out left to right by their cables, every node collapsed by default, one wire a node pair, the idle macros off the canvas; the routes and the modifiers are edited here (below). |
 | LFO | The tap-tempo clock and the LFOs (four by default, up to 16: `+ lfo`, `×`; above four all but the open strip fold to a line; plan 31). |
 | SEQ | The step sequencer (plan 31, `ui_seq.py`): run · span · restart, length and swing; the 5 × 8 grid in the APC40's LED colours (the playhead's column in red, columns past the length dimmed); each lane's select, mute and envelope; a strip per envelope, one open, `+ env` for extras. |
 | HANDS | The tracker, the box, the axes and their setup, feel and calibration, the ghost hands (§12). |
@@ -2024,25 +2024,11 @@ retired (plan 28 N7, the owner's decision of 2026-10-20).
   through), and it lands through `Edit.connect` as any drag. Right-click
   a node: expand / collapse and **learn ▸** its params, by group.
 
-- **By concern** (N9, the owner's decision of 2026-10-20). The auto
-  layout lays the canvas in five areas, left to right, each titled
-  faintly on the canvas behind its boxes (30 canvas units, kept 18 px on
-  screen zoomed out, no wider than the area): **CONTROLLERS** (devices,
-  keys, placeholders, a desk template), **AUDIO** (the analyzer and the
-  band, tempo, master, audio and band-scene params; **OTHER** — the
-  loadable patch, ui and desk params, the missing ones — under it in its
-  column), **MODULATION** (LFOs, modifiers, macros), **GEOMETRY** (the
-  shape, the hands, a cloud, the eye, and the scene, cover and hands'
-  layer that draw them) and **SHADERS** (capture, history, effects,
-  composites, outputs last), the render nodes by their depth within
-  theirs and every other area by its own depth (an LFO or macro fed by
-  nothing first, a modifier one past what feeds it), the shaders' chain
-  wrapped in rows of four — so every wire runs left to right but a row's
-  return. One table, `graphview.AREA`. The head's areas menu
-  (**CONTROLLERS · AUDIO · MODULATION · GEOMETRY · SHADERS**) and a click
-  on a canvas title frame that area. A title stays 18 px on screen
-  zoomed out, never under 12 px, a short word (CTRL, MOD …) when the
-  long one will not fit before the next. A node with nothing in
+- **The layout.** The auto layout lays the canvas out by its cables
+  alone (`graphview.flow`): a node one column past the deepest node
+  feeding it, so every wire runs left to right but a loop's closing one.
+  The canvas has no areas and draws no titles; a node's title band is
+  coloured by what kind of node it is (`ui_graph.node_hue`). A node with nothing in
   and nothing out (`graphview.is_idle`: a macro with no label and no
   subscriber, an LFO or a group node no cable reaches, a lost or off
   device, an effect switched off that no cable reaches — the chain then
@@ -2069,12 +2055,11 @@ retired (plan 28 N7, the owner's decision of 2026-10-20).
   mask ports. Colour by kind, thickness by reading, faint when dormant.
   Hover: from → to, the reading, the depth, the `scale` and the gate; a
   cable a loop keeps off says so.
-- **The head** (row 1160): the deck row; **patches**; the **areas** menu; the **canvas**
+- **The head** (row 1160): the deck row; **patches**; the **canvas**
   menu (**expand all** / **collapse all**, **patch only**,
   tint cables, gpu cost — its chip's words are what is on);
   **Turbo Tidy** — every node collapsed, the idle lines shut, every position
-  forgotten (one undo step), laid out again in the areas and the canvas
-  framed on them; it says "laid out 31 nodes in 6 areas, every one
+  forgotten (one undo step), laid out again by their cables; it says "laid out 31 nodes, every one
   collapsed · 22 idle off the canvas", or "already tidy" — and,
   only while something is selected on a page narrower than 720 px,
   **details beside** / **details below** (where the selection's pane

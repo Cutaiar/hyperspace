@@ -84,7 +84,7 @@ def test_an_unreached_node_is_drawn_faint_never_hidden(shell_rig):  # noqa: F811
     assert "acid.2" not in g.nodes
     view = graphview.build(rig.router.table, rig.reg, rig.router, None, g, spec)
     n = view.node("render:acid.2")
-    assert n is not None and n.faint and n.area == graphview.MEDIA
+    assert n is not None and n.faint
     assert graphview.summary(n)[0] == graphview.REACHES_NOTHING
     assert any((c.src_port, c.dst_port) == ("rout:channel.a", "rin:acid.2/image")
                for c in view.cables if c.kind == "render")
@@ -104,8 +104,8 @@ def test_an_unreached_node_is_drawn_faint_never_hidden(shell_rig):  # noqa: F811
     assert "reaches nothing" not in groups
 
 
-def test_the_media_area_has_one_node_per_channel_the_patch_has(shell_rig, monkeypatch):  # noqa: F811
-    """The patch's channels are source nodes in the media area
+def test_the_canvas_has_one_node_per_channel_the_patch_has(shell_rig, monkeypatch):  # noqa: F811
+    """The patch's channels are source nodes
     (`render:channel.<c>`, kind `channel`, a picture out each, the channel's
     `media.<c>.*` params on it), and no other letter is; one the patch has is
     drawn, wired or not, filled or not, as any node of its section. A wire
@@ -115,8 +115,7 @@ def test_the_media_area_has_one_node_per_channel_the_patch_has(shell_rig, monkey
     have_channels(rig, EIGHT)
 
     view = build(rig)
-    media = [n for n in view.nodes if n.area == graphview.MEDIA]
-    chans = [n for n in media if n.id.startswith("render:channel.")]
+    chans = [n for n in view.nodes if n.id.startswith("render:channel.")]
     assert [n.id for n in chans] == [f"render:channel.{c}" for c in EIGHT]
     assert all(n.kind == "channel" and n.ports[0].id == f"rout:channel.{n.id[-1]}"
                for n in chans)
@@ -126,7 +125,6 @@ def test_the_media_area_has_one_node_per_channel_the_patch_has(shell_rig, monkey
     # a channel is the patch's own (no lock on its title), as a modifier or an LFO is
     assert not any(graphview.outside(n) for n in chans)
     assert not [n.id for n in view.nodes if n.kind in ("lfo", "modifier") and graphview.outside(n)]
-    assert graphview.AREAS.index(graphview.MEDIA) < graphview.AREAS.index(graphview.SCENE_AREA)
     lay = graphview.layout(view, collapsed=lambda nid: True)
     assert [n.id for n in chans if n.id in lay.nodes] == [n.id for n in chans]
     assert not hasattr(lay, "lines")
@@ -148,7 +146,6 @@ def test_the_media_area_has_one_node_per_channel_the_patch_has(shell_rig, monkey
     assert {c.dst_port for c in froms} == {"rin:acid.1/aux", "rin:composite.1/under"}
     assert all(c.type == graphview.IMAGE for c in froms)
     assert not view.node("render:channel.a").idle
-    assert view.node("render:composite.1").area == graphview.EFFECTS_AREA
     assert owner_of(view, "composite.1.under_alpha") == "render:composite.1"
     wired = next(c for c in froms if c.dst_port == "rin:acid.1/aux")
     assert graphview.spec_name(wired.src_port, g) == ("channel.a", None)
@@ -259,8 +256,7 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     assert graphview.node_owner("composite.1.under_alpha") == "composite.1"
     assert graphview.node_owner("composite.2.under_alpha") == "composite.2"
 
-    # the new nodes sit in their areas: the pattern, a switch and the channels in
-    # the media, an effect the effects', All outputs the outputs'
+    # the pattern, a switch, a channel, an effect and All outputs are each a node
     spec = G.read_graph({"frame": "wired", "nodes": [{"kind": "switch"}],
                          "wires": [{"from": "shape.1", "to": "scene.geometry"},
                                    {"from": "scene", "to": "acid.1.image"},
@@ -272,13 +268,10 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     declare_nodes(rig.reg, "switch", ["switch.1"])
     g = G.build_graph(views(Switches()), wired_wiring(spec.wiring()), effects=("acid.1",))
     view = graphview.build(rig.router.table, rig.reg, rig.router, None, g, spec)
-    area = {n.id: n.area for n in view.nodes}
-    for nid in ("render:pattern.1", "render:switch.1", "render:channel.a"):
-        assert area[nid] == graphview.MEDIA, nid
-    assert area["render:scene"] == graphview.SCENE_AREA
-    assert area["render:acid.1"] == graphview.EFFECTS_AREA
-    assert area["render:output.all"] == graphview.OUTPUTS_AREA
-    assert "render:frame" not in area
+    ids = {n.id for n in view.nodes}
+    assert {"render:pattern.1", "render:switch.1", "render:channel.a", "render:scene",
+            "render:acid.1", "render:output.all"} <= ids
+    assert "render:frame" not in ids
     assert owner_of(view, "pattern.1.mix") == "render:pattern.1"
     assert owner_of(view, "pattern.1.media_alpha") == "render:pattern.1"
     assert owner_of(view, "switch.1.select") == "render:switch.1"
