@@ -30,7 +30,7 @@ def wired(tmp_path):
     audio = SimpleNamespace(chain=chain)
     reg = build_registry(ViewState(), control, audio)
     lib = Library(tmp_path)
-    lib.on_layout("band", control.apply_layout)
+    lib.on_layout("band", control.apply_layout, control.layout_values)
     lib.extra("band", lambda: {"layout": audio.chain.layout()})
     control.library = lib
     lib.attach(reg)

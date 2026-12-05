@@ -5,11 +5,13 @@ refuses anything else in words naming `tools/migrate_library.py`, leaving the
 file as it is (`routing.refusal`). What lifts an older table lives here:
 
 - `migrate`: a ``/4`` table the app read as it was with only its ids
-  moved (`id_rule`); any other table of schema ``/1`` … ``/4`` or none, or a
+  moved (`id_rule`) and, unmarked, its depths retapered (`retaper_rows`);
+  any other table of schema ``/1`` … ``/4`` or none, or a
   ``/5`` one the app refuses (an earlier build's holds ``pad_layout``), to the ``/5``
   document the app reads. In order: a ``midi_map.json`` row read as a row
   (`from_midi_v1`); schema 1's performer ops renamed (`migrate_v1`); the
-  MIDI rows of a file before schema 3 sorted into the desk's layers
+  file's own depths onto retapered effect params measured along their
+  tapers, unless it is marked (`retaper_rows`); the MIDI rows of a file before schema 3 sorted into the desk's layers
   (`sort_layers`); the sources and the ``overlay.*`` targets of a file before
   ``/4`` in today's words (`old_words`); the band scenes' params by the
   analyzer presets' ids (`renamed_params`); every node's param named by
@@ -478,7 +480,7 @@ def owed(data: Any) -> bool:
 
 
 def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]]:
-    """An older ``bindings.json`` document as a ``/4`` one, and a note per
+    """An older ``bindings.json`` document as a ``/5`` one, and a note per
     change; `bands`, the library's band presets in list order
     (`renamed_params`). Raises ValueError or TypeError for a document that is
     no binding table this tool knows (a newer schema, another kind)."""
@@ -498,14 +500,14 @@ def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
                            DEPTH_UNIT: DEPTH_TAPER}}
         if routing.refusal(out) is None:
             return out, [*retapered, *notes]
-    # depths along the effect tapers first, as every other document's
-    data, retapered = retaper_depths(data, fx_files())
     profile = str(data.get("profile") or "apc40")
     rows = [read_row(d) for d in data.get("bindings") or []]
-    notes: list[str] = list(retapered)
+    notes: list[str] = []
     if schema in (SCHEMA_V1, None):
         rows, more = migrate_v1(rows)
         notes += more
+    rows, more = retaper_rows(data, rows)
+    notes += more
     if schema in (SCHEMA_V1, SCHEMA_V2, None) and any(b.is_midi for b in rows):
         rows, more = sort_layers(rows, profile)
         notes += more
@@ -535,9 +537,10 @@ def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
     notes += [f"dropped {b.source} → {b.target}: {why}" for b, why in dropped]
     out: dict[str, Any] = {"schema": SCHEMA, "profile": profile,
                            "bindings": [b.to_json() for b in kept]}
-    for k in ("sinks_seeded", routing.UNITS_KEY):
-        if k in data:
-            out[k] = data[k]
+    if "sinks_seeded" in data:
+        out["sinks_seeded"] = data["sinks_seeded"]
+    units = data.get(UNITS_KEY)
+    out[UNITS_KEY] = {**(units if isinstance(units, dict) else {}), DEPTH_UNIT: DEPTH_TAPER}
     return out, notes
 
 
@@ -568,12 +571,14 @@ def from_midi_map(data: dict, profile: str = "apc40", bands: list[str] | None = 
     rows = [read_row(d) for d in data.get("bindings") or []]
     for b in rows:
         b.layer = None
+    rows, retapered = retaper_rows(data, rows)
     factory = routing.Bindings.factory(profile)
     doc = {"schema": SCHEMA_V2, "profile": profile, PAD_LAYOUT_KEY: PAD_LAYOUT_NEWEST,
+           UNITS_KEY: {DEPTH_UNIT: DEPTH_TAPER},
            "bindings": [*(b.to_json() for b in factory.bindings if not b.is_midi),
                         *(b.to_json() for b in rows)]}
     out, notes = migrate(doc, bands)
-    return out, [f"read {len(rows)} rows from {MIDI_MAP}", *notes]
+    return out, [f"read {len(rows)} rows from {MIDI_MAP}", *retapered, *notes]
 
 
 @dataclass

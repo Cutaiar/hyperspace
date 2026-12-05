@@ -86,8 +86,8 @@ as). None, or one that is gone or will not read (the reason in `error`),
 and the app starts on an unsaved show called ``untitled`` with an empty
 bank (``_open_default``).
 
-Loading a module preset fills ids it doesn't name from the group's
-*default* loadable patch (DEFAULT_NAMES, else one called "default", else the
+Loading a module preset fills ids it doesn't name (in its values, or
+through its layout: `on_layout`) from the group's *default* loadable patch (DEFAULT_NAMES, else one called "default", else the
 values the objects were constructed with); a whole loadable patch (loadable.py)
 fills them from the values the objects were constructed with alone
 (`_fresh_of`; never a ``default.json``), so a loadable patch is the
@@ -803,6 +803,40 @@ class Install:
         """`ident` as of a `mark`."""
         return (mark[0], mark[2], mark[3])
 
+    def _module_docs(self, modules: dict) -> list[tuple[str, str, dict | None, dict[str, Any]]]:
+        """Each shared meta group's module of `modules`: (group, name, its
+        document or None when the library no longer has it, the values its
+        layout sets). A layout that won't read is a LibraryError, raised
+        before anything lands."""
+        lib = self.lib
+        docs: list[tuple[str, str, dict | None, dict[str, Any]]] = []
+        for group, ref in modules.items():
+            if (group in lib._kinds or group not in SHARED_META_GROUPS
+                    or group in NO_PRESETS):
+                continue          # a loadable patch's, a document kind's, or no module's
+            doc: dict | None
+            if isinstance(ref, dict):                 # inline copy of a loadable patch
+                name, doc = str(ref.get("name") or ""), dict(ref)
+            else:                                     # by name in the library
+                name = str(ref)
+                try:
+                    doc = lib.read(group, name)
+                except LibraryError:                  # gone from the library: not dirty
+                    doc = None
+            laid = lib._laid(group, name, doc) if doc is not None else {}
+            docs.append((group, name, doc, laid))
+        return docs
+
+    def check(self, doc: dict, where: str) -> None:
+        """Refuse a show whose modules won't land — a layout that won't read —
+        in words naming `where` and the module: the one check every road
+        that applies a show takes (`load`, `Library.attach`) before anything
+        lands."""
+        try:
+            self._module_docs(dict(doc.get("modules") or {}))
+        except LibraryError as e:
+            raise LibraryError(f"{where}: {e}") from e
+
     def _apply(self) -> list[str]:
         """Push the document's meta controller into the registry; returns unknown
         ids. A module's `layout` lands first (a project saved on eight
@@ -824,20 +858,8 @@ class Install:
         for group, mark in kept.items():
             if mark[0] is not None or mark[1] is not None:
                 lib.reland(group, mark)
-        docs: list[tuple[str, str, dict | None]] = []
-        for group, ref in self.modules.items():
-            if (group in lib._kinds or group not in SHARED_META_GROUPS
-                    or group in NO_PRESETS):
-                continue          # a loadable patch's, a document kind's, or no module's
-            if isinstance(ref, dict):                 # inline copy of a loadable patch
-                name, doc = str(ref.get("name") or ""), dict(ref)
-            else:                                     # by name in the library
-                name = str(ref)
-                try:
-                    doc = lib.read(group, name)
-                except LibraryError:                  # gone from the library: not dirty
-                    doc = None
-            docs.append((group, name, doc))
+        docs = self._module_docs(self.modules)
+        for group, _name, doc, _laid in docs:
             hook = lib._layout_hooks.get(group)
             if doc is not None and hook is not None and doc.get("layout") is not None:
                 hook(doc["layout"])                   # its params exist before the values land
@@ -847,9 +869,9 @@ class Install:
         # left, so an untouched project is not dirty the moment it opens
         for pid, v in (lib.reg.snapshot(part="shared_meta") if lib.reg is not None else {}).items():
             self.session.setdefault(pid, v)
-        for group, name, doc in docs:
+        for group, name, doc, laid in docs:
             vals = (lib.reg.snapshot(group) if doc is None
-                    else lib.resolved(group, _module_values(group, doc)))
+                    else lib.resolved(group, {**laid, **_module_values(group, doc)}))
             lib._landed(group, name, vals)
             hook = lib._load_hooks.get(group)
             if hook is not None:
@@ -858,7 +880,7 @@ class Install:
         # show left it — the section's dot compares against the show, not fresh
         # defaults
         if lib.reg is not None:
-            named = {g for g, _n, _d in docs}
+            named = {g for g, _n, _d, _l in docs}
             for group in SHARED_META_GROUPS:
                 if group not in named and group not in lib._kinds:
                     lib._landed(group, None, lib.reg.snapshot(group))
@@ -1279,6 +1301,7 @@ class Install:
         else:
             path = self.path_for(name)
         doc = _read_json(path)
+        self.check(doc, path.name)
         # the file is read, nothing replaced yet: one step on the meta controller's
         # stack for the show; the startup loadable patch it brings up is a load, a step
         # on its deck's (undo.py)
@@ -1316,8 +1339,6 @@ class Install:
         if name:
             self.name = name
             self.path = self.path_for(name)
-        elif self.path is None:
-            self.path = self.path_for(self.name)
         self.session = lib.reg.snapshot(part="shared_meta")
         self.modules = {}
         for group, cur in lib._current.items():
@@ -1331,7 +1352,7 @@ class Install:
                 self.modules[group] = {k: v for k, v in doc.items()
                                        if k not in ("schema", "group")}
         try:
-            self.write()
+            path = self.write()
         except (LibraryError, OSError):
             # nothing was written (a backup that could not be made, a full
             # disk): the show is still the one it was, under its own name
@@ -1339,15 +1360,25 @@ class Install:
             raise
         lib.say(f"install: saved {self.name}")
         lib.remember(self.stem)
-        return self.path
+        return path
 
     def write(self) -> Path:
-        """Write the document as held — the bank's autosave. A show from
+        """Write the document as held — the bank's autosave. A show never
+        written has no file yet, so it never takes another's: when its name's
+        file is there it is written under the next free name (`next_name`:
+        ``untitled`` → ``untitled 2``) and renamed to it. A show from
         before install files in the file's place (a ``hyperspace.project``) is
         never written over: LibraryError, in words naming the tool that lifts
         it."""
         self.lib.writable()
-        path = self.path_for(self.name) if self.path is None else self.path
+        path, name = self.path, self.name
+        if path is None:
+            path = self.path_for(name)
+            taken = {slug(n) for n in self.list()}
+            while path.exists():   # the listing, and the volume's own lookup (its case rules)
+                taken.add(slug(name))
+                name = next_name(name, taken)
+                path = self.path_for(name)
         try:
             old = json.loads(path.read_text()) if path.is_file() else None
         except (OSError, ValueError):
@@ -1358,6 +1389,8 @@ class Install:
                    and str(old.get("schema") or "").startswith(f"{PROJECT_KIND}/") else None)
         if refused:
             raise LibraryError(f"not written: {refused}")
+        if name != self.name:
+            self.name = doc["name"] = name
         self.path = path
         _write_json(self.path, doc)
         self.lib._sync(self.path)
@@ -1636,6 +1669,7 @@ class Library:
         self._current: dict[str, str | None] = {}     # group → loaded patch name
         self._loaded: dict[str, Any] = {}             # group → what that load produced
         self._layout_hooks: dict[str, Any] = {}
+        self._layout_values: dict[str, Any] = {}
         self._extra_hooks: dict[str, Any] = {}    # group → what a save adds beside values
         self._fresh_hooks: dict[str, Any] = {}    # group → the built-with values of late ids
         self._load_hooks: dict[str, Any] = {}     # group → told the name after a load
@@ -1703,8 +1737,14 @@ class Library:
         # app started — is the fresh layout `Install.new` goes back to
         self._fresh_extra = {g: hook() for g, hook in self._extra_hooks.items()}
         self._defaults.clear()
-        missing = self.install._apply()
-        self.report(missing, self.install.name)
+        pr = self.install
+        try:                       # the remembered show, read before its hooks were here
+            pr.check({"modules": pr.modules}, pr.path.name if pr.path else pr.name)
+        except LibraryError as e:  # launch on an untitled show; the file stays as it is
+            self.error = f"library: {e}"
+            pr._take({"schema": INSTALL_SCHEMA, "name": UNTITLED}, None)
+        missing = pr._apply()
+        self.report(missing, pr.name)
         return missing
 
     def _fresh_layouts(self) -> None:
@@ -1748,9 +1788,28 @@ class Library:
     def kinds(self) -> tuple[str, ...]:
         return tuple(self._kinds)
 
-    def on_layout(self, group: str, hook) -> None:
-        """Register who rebuilds a group's params from a loadable patch's `layout`."""
+    def on_layout(self, group: str, hook, values=None) -> None:
+        """Register who rebuilds a group's params from a loadable patch's `layout`,
+        and, as `values`, who reads the {id: value} a layout sets (a band's
+        centre, Q and curve) without applying it (`_laid`)."""
         self._layout_hooks[group] = hook
+        if values is None:
+            self._layout_values.pop(group, None)
+        else:
+            self._layout_values[group] = values
+
+    def _laid(self, group: str, name: str, doc: dict) -> dict[str, Any]:
+        """The values `doc`'s layout sets, read without applying it: a patch's
+        own, under any its ``values`` name and over the group's defaults.
+        A layout the reader can't read is a LibraryError, the file named."""
+        read = self._layout_values.get(group)
+        layout = doc.get("layout")
+        if read is None or layout is None:
+            return {}
+        try:
+            return dict(read(layout))
+        except (ValueError, KeyError, TypeError, AttributeError, IndexError) as e:
+            raise LibraryError(f"{group_word(group)}/{name}: layout: {e!r}") from e
 
     def fresh_from(self, group: str, hook) -> None:
         """Register where a param of `group` registered after `attach` gets
@@ -2303,7 +2362,8 @@ class Library:
         return name if self.path_of(group, name) is not None else None
 
     def defaults(self, group: str) -> dict[str, Any]:
-        """What reset(group) produces: the default loadable patch over the fresh values.
+        """What reset(group) produces: the default loadable patch (its layout's
+        values, then its own) over the fresh values.
         Cached until a file in the tree moves (_sync, poll) or attach()."""
         if group in self._kinds:                   # no values of its own to fall back on
             return {}
@@ -2314,9 +2374,20 @@ class Library:
         name = self.default_name(group)
         if name is not None:
             try:
-                out.update(_module_values(group, self.read(group, name)))
+                doc = self.read(group, name)
             except LibraryError as e:
                 self.error = f"library: {e}"
+                return out                             # not cached: the file may be fixed
+            try:
+                # its layout's values for the ids the group has now: a
+                # default of another band count reshapes nothing
+                laid = self._laid(group, name, doc)
+            except LibraryError as e:
+                self.error = f"library: {e}"
+                laid = None                            # its own values still count
+            out.update((k, v) for k, v in (laid or {}).items() if k in out)
+            out.update(_module_values(group, doc))
+            if laid is None:
                 return out                             # not cached: the file may be fixed
         self._defaults[group] = dict(out)
         return out
@@ -2472,6 +2543,7 @@ class Library:
         else:
             # a module preset load, step or file-watch re-apply: one undo
             # step, the layout it may rebuild included (undo.py)
+            laid = self._laid(group, name, doc)        # refused before anything lands
             self._push(group, f"{group_word(group)}: {doc.get('name') or name}")
             hook = self._layout_hooks.get(group)
             if hook is not None and doc.get("layout") is not None:
@@ -2480,8 +2552,9 @@ class Library:
             # a patch of one group replaces that group's values —
             # what `patches.spawn` of it says (`Landing.replaces`; nothing can
             # collide, so no sheet). Landed here directly: the
-            # spawn would only hand its values back, at a full read's cost
-            values = _module_values(group, doc)
+            # spawn would only hand its values back, at a full read's cost.
+            # The values its layout set are its own, never the group default's
+            values = {**laid, **_module_values(group, doc)}
             missing = [k for k in values if k not in self.reg]
             resolved = self.resolved(group, values)
             self.restore(resolved)
