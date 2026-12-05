@@ -1339,8 +1339,6 @@ class Install:
         if name:
             self.name = name
             self.path = self.path_for(name)
-        elif self.path is None:
-            self.path = self.path_for(self.name)
         self.session = lib.reg.snapshot(part="shared_meta")
         self.modules = {}
         for group, cur in lib._current.items():
@@ -1365,12 +1363,20 @@ class Install:
         return self.path
 
     def write(self) -> Path:
-        """Write the document as held — the bank's autosave. A show from
+        """Write the document as held — the bank's autosave. A show never
+        written has no file yet, so it never takes another's: when its name's
+        file is there it is written under the next free name (`next_name`:
+        ``untitled`` → ``untitled 2``) and renamed to it. A show from
         before install files in the file's place (a ``hyperspace.project``) is
         never written over: LibraryError, in words naming the tool that lifts
         it."""
         self.lib.writable()
-        path = self.path_for(self.name) if self.path is None else self.path
+        path, name = self.path, self.name
+        if path is None:
+            path = self.path_for(name)
+            if path.exists():
+                name = next_name(name, {slug(n) for n in self.list()})
+                path = self.path_for(name)
         try:
             old = json.loads(path.read_text()) if path.is_file() else None
         except (OSError, ValueError):
@@ -1381,6 +1387,8 @@ class Install:
                    and str(old.get("schema") or "").startswith(f"{PROJECT_KIND}/") else None)
         if refused:
             raise LibraryError(f"not written: {refused}")
+        if name != self.name:
+            self.name = doc["name"] = name
         self.path = path
         _write_json(self.path, doc)
         self.lib._sync(self.path)
