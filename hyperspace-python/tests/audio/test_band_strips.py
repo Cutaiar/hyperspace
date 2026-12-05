@@ -81,3 +81,12 @@ def test_every_repository_band_preset_applies_with_valid_strips():
             assert isinstance(p.fn, int) and 0 <= p.fn < len(SHAPERS)
             assert isinstance(p.norm, int)
             assert p.atk > 0 and p.dec > 0
+
+
+def test_a_reference_band_is_known_by_its_name_whatever_its_capitals():
+    from hyperspace.bands import default_params
+
+    values = A.stock_values(["sub", "BASS", "Midb", "440 Hz"])
+    assert values["band.1.atk"] == default_params()[1].atk
+    assert values["band.2.fn"] == default_params()[2].fn
+    assert not any(k.startswith("band.3.") for k in values)

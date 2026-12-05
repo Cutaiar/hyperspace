@@ -202,13 +202,13 @@ def band_strip(values: dict, n: int, bands=None) -> dict:
 
 def stock_values(names: list[str]) -> dict:
     """Each band of `names` that is one of the six reference bands (by its
-    name, `bands.BANDS`) with that band's own strip (`bands.default_params`),
-    as ``band.{i}.*`` values: what a band reset goes back to when no preset
-    has landed. A band of any other name has no row, so takes the default
-    strip (`band_strip`)."""
-    stock = {b.id: p for b, p in zip(BANDS, default_params(), strict=True)}
-    return {f"band.{i}.{k}": getattr(stock[n], k) for i, n in enumerate(names)
-            if n in stock for k in _STRIP_KEYS}
+    name, `bands.BANDS`, case folded: a stored label keeps its capitals) with
+    that band's own strip (`bands.default_params`), as ``band.{i}.*`` values:
+    what a band reset goes back to when no preset has landed. A band of any
+    other name has no row, so takes the default strip (`band_strip`)."""
+    stock = {b.id.lower(): p for b, p in zip(BANDS, default_params(), strict=True)}
+    return {f"band.{i}.{k}": getattr(stock[n.lower()], k) for i, n in enumerate(names)
+            if n.lower() in stock for k in _STRIP_KEYS}
 
 
 def strip_rows(values: dict) -> dict[int, dict]:
