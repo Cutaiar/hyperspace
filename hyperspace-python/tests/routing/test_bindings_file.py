@@ -193,6 +193,27 @@ def test_a_saved_table_carries_the_units_marker_and_the_tool_converts_an_unmarke
     assert any("fx.warp.amount" in n for n in notes)
 
 
+def test_a_kept_midi_map_row_is_retapered_and_a_seeded_factory_row_is_not(tmp_path,
+                                                                          monkeypatch):
+    from tools.migration import bindings as table_tool
+    # a factory row on a retapered param, in today's units, that the lift seeds
+    seeded = Binding("note:0:120", "fx.warp.amount", "set", 0.5, layer="global")
+    factory = routing.factory_desk("apc40")
+    monkeypatch.setattr(table_tool, "factory_desk", lambda profile="apc40": [*factory, seeded])
+    old = {"kind": "note", "channel": 0, "number": 53, "param": "fx.warp.amount",
+           "mode": "set", "value": 0.5}
+    path = bindings_path(tmp_path)
+    path.write_text(json.dumps({"bindings": [old]}))
+    move = table_tool.plan(tmp_path)
+    assert move is not None and not table_tool.write(move)
+    t = Bindings.load(path)
+    assert json.loads(path.read_text())[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER}
+    assert t.to_json()[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER}
+    got = {b.source: b.value for b in t.bindings if b.target == "fx.warp.amount"}
+    assert got["note:0:53"] == pytest.approx(0.9)
+    assert got["note:0:120"] == 0.5
+
+
 # ---------------------------------------------------------------- factory rows and the owner's
 
 
