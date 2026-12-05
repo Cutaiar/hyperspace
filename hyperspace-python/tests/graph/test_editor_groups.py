@@ -39,7 +39,7 @@ def test_a_group_made_taken_apart_and_remade_by_the_mouse(rig, monkeypatch):
              ("wobble.1", "output.all.image"))
     places = {"render:shape.1": [-800, 0], "render:scene": [0, 0],
               "render:acid.1": [320, 0], "render:wobble.1": [640, 0], "render:output.all": [960, 0],
-              "render:hands.1": [-800, 900]}      # (out of the box drawn round the two)
+              "render:hands.1": [-800, 900], "render:camera.1": [-800, -900]}   # (out of the box)
     _gs, probe = drag_rig(rig, monkeypatch, *pairs, layout=places, effects=("acid.1", "wobble.1"),
                           on=("acid.1", "wobble.1"))
     st, pre = ui_graph._state(rig.panel), rig.lib.loaded_patch

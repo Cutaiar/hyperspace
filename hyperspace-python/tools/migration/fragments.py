@@ -26,7 +26,7 @@ from typing import Any
 from hyperspace import patches as P
 from hyperspace.patches import GROUP_KEY, KEYED, KIND, MODULE_KIND, MODULE_VERSION, SCHEMA
 
-from . import backdrops, graphmigrate, idrule, patternids, shapeids
+from . import backdrops, cameraids, graphmigrate, idrule, patternids, shapeids
 from .loadables import bitmap_ids, pan_world
 from .palettecompat import palette_slice
 from .retaper import fx_files, retaper_depths
@@ -203,7 +203,7 @@ def moved_note(src: str, dst: str, name: str, values: dict) -> str:
 
 def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = None,
             moved: dict | None = None) -> dict:
-    """Fragment `doc` as a ``patch/10``, a copy; one already current as it
+    """Fragment `doc` as a ``patch/11``, a copy; one already current as it
     is, less the bitmap's ids (`loadables.bitmap_ids`). `files`: the effect specs its depths are measured against
     (`retaper.fx_files`; the shader folder's when None); `notes`, given,
     takes what the lift says (`backdrops.fragment`'s rows kept onto a host's
@@ -243,4 +243,6 @@ def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = N
     # the shape's names, last: every step above reads and writes the old
     out = shapeids.fragment(out, notes)
     out = patternids.fragment(out, notes, moved)
+    # the cameras, last of all: a scene's eye its camera's, the groups renamed
+    out = cameraids.fragment(out, notes)
     return {**out, "schema": SCHEMA}

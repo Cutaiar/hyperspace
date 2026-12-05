@@ -136,12 +136,15 @@ def _keyed_composite() -> dict:
 
 
 def _numbered_scene() -> dict:
-    loaded = {"graph": _two(), "values": {"eye.2.yaw": 0.5}, "routes": [
-        {"source": "lfo.1", "target": "eye.2.yaw", "op": "add", "depth": 0.2}]}
-    doc, refused = patches.lift(*parts(loaded), ["render:scene.2"])
+    graph = _two({"from": "camera.2", "to": "scene.2.camera"},
+                 nodes=({"kind": "scene", "instance": 2}, {"kind": "camera", "instance": 2}))
+    loaded = {"graph": graph, "values": {"camera.2.yaw": 0.5}, "routes": [
+        {"source": "lfo.1", "target": "camera.2.yaw", "op": "add", "depth": 0.2}]}
+    doc, refused = patches.lift(*parts(loaded), ["render:scene.2", "render:camera.2"])
     assert refused == [] and patches.check(doc) == []
-    assert [patches.entry_name(e) for e in doc["nodes"]] == ["scene.2"]
-    assert doc["values"] == {"eye.2.yaw": 0.5}
+    # (a lifted id-rule node is numbered from 1, as any: its camera is `camera.1`)
+    assert [patches.entry_name(e) for e in doc["nodes"]] == ["camera.1", "scene.2"]
+    assert doc["values"] == {"camera.1.yaw": 0.5}
     return doc
 
 
@@ -207,9 +210,9 @@ def _small(*nodes: dict, **more) -> dict:
     (lambda: _small({"kind": "delay"}, values={"delay.1.depth": 0.5}),
      {"delay.1"}, {"renames": {"delay.1": "delay.2"}, "values": {"delay.2.depth": 0.5}},
      {"renames": {}, "values": {"delay.1.depth": 0.5}}, None),
-    (_numbered_scene, {"scene", "scene.2"},
-     {"renames": {"scene.2": "scene.3"}, "values": {"eye.3.yaw": 0.5}},
-     {"renames": {}, "values": {"eye.2.yaw": 0.5}}, None),
+    (_numbered_scene, {"scene", "scene.2", "camera.1"},
+     {"renames": {"scene.2": "scene.3", "camera.1": "camera.2"}, "values": {"camera.2.yaw": 0.5}},
+     {"renames": {}, "values": {"camera.1.yaw": 0.5}}, None),
     (lambda: _small({"kind": "scene"}), {"scene"}, {"renames": {"scene": "scene.2"}},
      {"renames": {}}, None),
 ])

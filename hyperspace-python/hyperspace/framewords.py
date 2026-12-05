@@ -14,7 +14,6 @@ from typing import Any
 from . import graph as G
 from .schema import wired_kind
 
-CAMERA_NODE = "render:camera"      # an old show layout's camera entry: no node now, dropped on read
 # the scene's pins the hidden edges are wired from: its depth (a
 # composite laid `depth`) and its cover (the look-back's)
 DEPTH_PIN = "scene.depth"
@@ -33,8 +32,9 @@ DREAM_LEVEL = 0.7  # the level of the dream's Fade: how much of it is laid over 
 # what a renderer with no loadable patch draws: the shape in the scene, the
 # hands' layer over it and its guide, every output reading All outputs
 FACTORY_SECTION: dict[str, Any] = {
-    "frame": "wired", "nodes": [{"kind": "hands"}],
-    "wires": [{"from": "shape.1", "to": "scene.geometry"},
+    "frame": "wired", "nodes": [{"kind": "hands"}, {"kind": "camera"}],
+    "wires": [{"from": "camera.1", "to": "scene.camera"},
+              {"from": "shape.1", "to": "scene.geometry"},
               {"from": "scene", "to": "output.all.image"},
               {"from": "hands.1.layer", "to": "output.all.hands"},
               {"from": "hands.1.layer", "to": "output.all.guide"},

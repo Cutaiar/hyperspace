@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The one migration: a library to the schemas this build reads — every
-loadable patch to ``hyperspace.loadable/19``, every patch to the current
+loadable patch to ``hyperspace.loadable/20``, every patch to the current
 ``hyperspace.patch``, its shows to install files, and this Mac's ``bindings.json``
-to ``hyperspace.bindings/9``.
+to ``hyperspace.bindings/10``.
 
 The app opens only those schemas and refuses an older file in words naming
 this tool; every step that lifts an old file lives in `tools/migration/`,
@@ -20,11 +20,11 @@ never see the other Mac: quit there first), then, in this order, because of what
 2. **The trash is deleted, not converted**: ``<library>/trash`` and
    ``presets-backup-*``.
 3. **The retaper,** a no-op after the first (`retaper_plan`); then this Mac's
-   ``<home>/bindings.json`` to ``hyperspace.bindings/9`` (`migration.bindings`: kept beside
+   ``<home>/bindings.json`` to ``hyperspace.bindings/10`` (`migration.bindings`: kept beside
    itself as ``bindings.json.bak-v<schema>`` first; with no ``bindings.json``, an old
    ``<home>/midi_map.json`` is read into one, and left as it is); then module presets and
    older patches into the current one (`group_plan`, `migration.fragments`).
-4. **Every loadable patch to** ``hyperspace.loadable/19``, in place: lifted by
+4. **Every loadable patch to** ``hyperspace.loadable/20``, in place: lifted by
    `migration.loadables.migrate` (the point clouds the patch's own nodes, one per cloud
    device this Mac lists that its scene drew; an old file takes the eye, looks and cuts of
    **the environment's show**: ``--show NAME``, else this Mac's last show, else the library's one
@@ -95,7 +95,7 @@ PROJECTS = "projects"
 INSTALLS = "installs"
 SHOW_SUFFIX = ".hyp.json"
 BACKUP_PREFIX = "library-backup-"
-NEWEST = "hyperspace.loadable/19"
+NEWEST = "hyperspace.loadable/20"
 NEW = "/" + NEWEST.rpartition("/")[2]     # how the words say it ("/17")
 OLD_BACKUPS = "presets-backup-"           # a hand-made copy, deleted with the trash
 TRASH = "trash"
@@ -801,9 +801,11 @@ def group_plan(library: Path) -> tuple[list[tuple[Path, Path, bytes]], list[str]
             said += [f"{folder.name}/{path.name}: {n}" for n in lifted]
             for other in moved:
                 _companion(library, path, folder.name, other, todo, said)
-            dest = library / "patches" / folder.name / path.name
+            # (under its group as named today: `cameraids.GROUPS`)
+            group = str(new.get(patches.GROUP_KEY) or folder.name)
+            dest = library / "patches" / group / path.name
             data = _json_text(new).encode()
-            if dest.exists() and dest.read_bytes() != data:
+            if dest.exists() and dest not in _moved_away(todo) and dest.read_bytes() != data:
                 said.append(f"{folder.name}/{path.name}: patches/{folder.name}/{path.name} "
                             "holds another file — left as it is")
                 continue
@@ -834,8 +836,23 @@ def group_plan(library: Path) -> tuple[list[tuple[Path, Path, bytes]], list[str]
                            todo, said)
             if new == doc:
                 continue                         # (already current, in today's ids)
-            todo.append((path, path, _json_text(new).encode()))
+            dest = path
+            group = new.get(patches.GROUP_KEY)
+            if folder != folders[0] and isinstance(group, str) and group != folder.name:
+                # a group renamed (`cameraids.GROUPS`): into today's group's folder
+                dest = folders[0] / group / path.name
+                data = _json_text(new).encode()
+                if dest.exists() and dest not in _moved_away(todo) and dest.read_bytes() != data:
+                    said.append(f"{where}: patches/{group}/{path.name} holds another file — "
+                                "left as it is")
+                    continue
+            todo.append((path, dest, _json_text(new).encode()))
     return todo, said
+
+
+def _moved_away(todo) -> set[Path]:
+    """The files `group_plan`'s list moves elsewhere: a destination may be one."""
+    return {src for src, dest, _ in todo if not isinstance(src, Made) and src != dest}
 
 
 @dataclass(frozen=True)

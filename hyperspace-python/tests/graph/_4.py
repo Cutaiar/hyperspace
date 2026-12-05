@@ -7,7 +7,7 @@ from support.cloud_node import registry
 from support.outputs import H, W, px, rig, views
 
 from hyperspace import graph as G
-from hyperspace.geometry import EYE_DISTANCE, EYE_FOV, eye_matrix
+from hyperspace.geometry import eye_matrix
 from hyperspace.view import CloudState, ViewState, shape_of
 from tools.migration import graphmigrate as M
 
@@ -61,7 +61,7 @@ def cloud_draw(ctx, r, vs, s, reg=None, frames=3, t0=2.0, dt=0.0):
 def project(points: np.ndarray, scale: float) -> tuple[np.ndarray, np.ndarray]:
     """The shared camera on the CPU: (x, y) in pixels, top row first, and
     the clip w (> 0: in front of the eye)."""
-    vp = eye_matrix(W, H, EYE_FOV, EYE_DISTANCE)
+    vp = eye_matrix(W, H)
     q = np.c_[points.astype(np.float64) * scale, np.ones(len(points))]
     c = q @ vp.T
     return np.c_[(c[:, 0] / c[:, 3] + 1) * W / 2, (1 - c[:, 1] / c[:, 3]) * H / 2], c[:, 3]

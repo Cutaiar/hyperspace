@@ -63,7 +63,7 @@ def test_a_load_sets_every_patch_param_to_the_file_or_its_build_value(rig):
     assert reg.snapshot(part="patch") == expected(lib, values)
     assert shape_of(rig.view).form == 4 and reg["lfo.1.depth"].value == 0.25
     assert reg["shape.1.bright"].value == lib.defaults("view")["shape.1.bright"]
-    assert reg["shape.1.scale"].value == lib.defaults("camera")["shape.1.scale"]
+    assert reg["shape.1.scale"].value == lib.defaults("transform")["shape.1.scale"]
     assert [b.to_json() for b in table.routes()] == routes   # exactly the file's, disabled too
     assert [b.to_json() for b in table.bindings
             if b.op not in routing.MOD_OPS and b.layer != "preset"] == keys
@@ -71,29 +71,29 @@ def test_a_load_sets_every_patch_param_to_the_file_or_its_build_value(rig):
     assert rig.loaded_patch.current == "PARTIAL" and not lib.is_dirty("loadable")
 
     # an old file's module labels name nothing, and a missing id is the build value
-    fresh = lib._fresh_of("camera")
+    fresh = lib._fresh_of("transform")
     other = {pid: (v + 0.5 if isinstance(v, float) else v) for pid, v in fresh.items()}
-    folder = rig.home / "patches" / "camera"
+    folder = rig.home / "patches" / "transform"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "default.json").write_text(json.dumps(
         {"schema": "hyperspace.patch/2", "name": "default", "values": other}))
     lib._sync()
-    assert lib.default_name("camera") == "default"
-    lib.label("camera", "stale")                          # a label from before
+    assert lib.default_name("transform") == "default"
+    lib.label("transform", "stale")                          # a label from before
     put(rig.home, "LABELS", schema="hyperspace.preset/9", values={"shape.1.scale": 1.25},
-        modules={"camera": "default", "fx": "trip"})
+        modules={"transform": "default", "fx": "trip"})
     rig.loaded_patch.load("LABELS")
-    assert lib.current("camera") is None
-    assert lib.current("fx") is None and not lib.is_dirty("camera")
+    assert lib.current("transform") is None
+    assert lib.current("fx") is None and not lib.is_dirty("transform")
     assert reg["shape.1.scale"].base == pytest.approx(1.25)
     left = next(pid for pid, v in fresh.items() if pid != "shape.1.scale"
                 and isinstance(v, float) and pid in reg)
     assert reg[left].base == fresh[left]
     assert reg[left].base != other[left]                  # no default.json
     doc = rig.loaded_patch.document("LABELS")
-    assert "modules" not in doc and doc["schema"] == "hyperspace.loadable/19"
+    assert "modules" not in doc and doc["schema"] == "hyperspace.loadable/20"
     reg["shape.1.scale"].set(1.5)
-    assert lib.is_dirty("camera")                           # the dot is live against the load
+    assert lib.is_dirty("transform")                           # the dot is live against the load
 
 
 # --- a load under a live route: the chase rig

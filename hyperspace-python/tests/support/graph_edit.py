@@ -42,5 +42,10 @@ def free_rig(tmp_path, *pairs, nodes=(), undo_rig=False):
     return rig, graphview.Edit(graph=rig.loaded_patch.graph, push=push), pushed
 
 
+# the camera the lift gives a file's scene (`tools/migration/cameraids.py`)
+CAMERA = ("camera.1", "scene.camera")
+
+
 def wired_wires(rig) -> set[tuple[str, str]]:
-    return {(w.src, w.dst) for w in rig.loaded_patch.graph.spec.wires}
+    """The section's wires, less the scene's camera."""
+    return {(w.src, w.dst) for w in rig.loaded_patch.graph.spec.wires} - {CAMERA}

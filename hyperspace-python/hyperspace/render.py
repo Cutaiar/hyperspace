@@ -124,9 +124,7 @@ from .field import (  # noqa: F401 — re-exported: the layouts were render.py's
 from .framewords import factory_wiring
 from .fx import SCREEN, FxChain, FxState
 from .geometry import (
-    EYE_DISTANCE,
     EYE_FAR,
-    EYE_FOV,
     EYE_NEAR,
     SCALE,
     eye_matrix,
@@ -192,15 +190,18 @@ from .patterns import MODES, SPEED
 from .previews import CARD_EFFECT, EffectPreviews
 from .tapers import clamp
 from .view import (  # re-exported for callers that had them from here
+    DEFAULT_CAMERA,
     N_MOD,
     PATTERN,
     RED,
     SHAPE,
+    CameraState,
     PatternState,
     ShapeState,
     ViewState,
     node_name,
     pattern_of,
+    scene_camera,
     shape_of,
 )
 
@@ -912,8 +913,9 @@ class ScenePass:
     for its cover (`face_verts`, `copies`, `inst` — the copies' rows it drew
     through this eye —, `mats`, `cover_cells`); what the shape's `prepare`
     hands the pass (`pic`, `face_layer`, `face_plain`); its `ground` (the
-    `scene_ground`, 0 laid over another picture) and its `eye` (an
-    `EyeState`, or None: the view's own `eye_*`, the first scene's).
+    `scene_ground`, 0 laid over another picture) and its `camera` (the
+    `view.CameraState` its scene is seen through, `graph.Frame.camera_of`;
+    None before its scene first ran: the first scene's, `view.scene_camera`).
     `Renderer.scene_pass` makes one current; the renderer's `scene`, `cover`,
     `_face_verts` … are the current one's fields."""
 
@@ -930,7 +932,7 @@ class ScenePass:
         self.face_layer: Any = False
         self.face_plain = False
         self.ground: float | None = None
-        self.eye: Any = None
+        self.camera: Any = None
 
     def release(self) -> None:
         self.target.release()
@@ -954,7 +956,7 @@ def _on_pass(name: str, doc: str) -> property:
 # a fresh pass's face state, what a field deleted reads as (`_on_pass`)
 _PASS_FRESH = {"face_verts": 0, "copies": 0, "inst": None, "mats": (b"", b""),
                "cover_cells": None, "pic": None, "face_layer": False,
-               "face_plain": False, "ground": None, "eye": None}
+               "face_plain": False, "ground": None, "camera": None}
 
 
 # the first scene's name: its pass is the renderer's own, current outside any
@@ -1752,11 +1754,11 @@ class Renderer:
         for name in [n for n in passes if n != FIRST_SCENE and n not in keep]:
             passes.pop(name).release()
 
-    def eye_now(self, s) -> Any:
-        """The eye the current scene sees through: its pass's `EyeState`, else
-        `s` (the view state: the first scene's `eye_*`)."""
-        eye = self.scene_pass_now().eye
-        return eye if eye is not None else s
+    def camera_now(self, s) -> CameraState:
+        """The camera the current scene sees through: its pass's, else the
+        first scene's of view state `s` (`view.scene_camera`)."""
+        cam = getattr(self.scene_pass_now(), "camera", None)
+        return cam if cam is not None else scene_camera(s)
 
     def _build_wire_programs(self) -> None:
         """Compile the line, point and coverage programs and their VAOs; the
@@ -2273,7 +2275,8 @@ class Renderer:
             return
         try:
             if hasattr(state, "box"):    # the limit the poi holds the hand and the shape to
-                state.box = poi.box_for(*size, s.eye_fov, s.eye_distance)
+                cam = scene_camera(s)
+                state.box = poi.box_for(*size, cam.fov, cam.orbit.distance)
             if guide is None:
                 from .poi_guide import PoiGuide
                 guide = self.poi_guide = PoiGuide(self.ctx)
@@ -2627,12 +2630,12 @@ class Renderer:
             wire = replace(shape_of(frame.s).placed(1.0, [0.0, 0.0]), faces=False,
                            points=False, lines=True, lines_alpha=1.0, bright=1.0,
                            screen_strokes=False)
-            ws = replace(frame.s, instances=1, inst_fit=False, eye_fov=EYE_FOV,
-                         eye_distance=EYE_DISTANCE, nodes={**frame.s.nodes, SHAPE: wire})
+            ws = replace(frame.s, instances=1, inst_fit=False,
+                         nodes={**frame.s.nodes, SHAPE: wire})
             got[1].use()
             ctx.viewport = (0, 0, px, px)
             ctx.clear(0.0, 0.0, 0.0, 1.0)
-            self.draw_scene(ws, px, px, clear=False)
+            self.draw_scene(ws, px, px, clear=False, camera=DEFAULT_CAMERA)
             _flush()                    # (the control window samples it: as `_thumbnails`)
             self.wire_error = ""
         except Exception as e:  # noqa: BLE001 — a wireframe not drawn stays black
@@ -3945,7 +3948,7 @@ class Renderer:
 
     def draw_scene(
         self, s: ViewState, w: int, h: int, dpr: float = 1.0,
-        t_now: float | None = None, clear: bool = True,
+        t_now: float | None = None, clear: bool = True, camera: CameraState | None = None,
     ) -> None:
         """The scene pass alone, into whatever is bound: clear, faces, edges,
         points. The pattern uniforms come from the pattern's state (`view.pattern_of`); `t_now` pins
@@ -3959,8 +3962,9 @@ class Renderer:
         The one camera: the CPU takes the shape to 3D
         (`geometry.shape_world`), the GPU on to the clip through each
         copy's place (its scale and centre, the camera's zoom and pan with
-        them: `_copies_of`, field.py) and the eye (`eye.*`,
-        `geometry.eye_matrix`). The see-through shape is painter-sorted
+        them: `_copies_of`, field.py) and the scene's camera (`camera`; None
+        the current scene's, `camera_now`: `geometry.eye_matrix`). The
+        see-through shape is painter-sorted
         as before and drawn with the depth test on but no depth written
         (whatever solid geometry is already in the depth buffer hides it;
         the hands), then `_depth_pass` writes its nearest visible
@@ -3971,8 +3975,8 @@ class Renderer:
         depth hides the shape behind them.
 
         `pose_shape` (the CPU half, once a frame) then
-        `draw_posed` (through the current scene's eye, once a scene)."""
-        self.draw_posed(self.pose_shape(s, w, h, dpr, t_now), s, clear=clear)
+        `draw_posed` (through the scene's camera, once a scene)."""
+        self.draw_posed(self.pose_shape(s, w, h, dpr, t_now), s, camera, clear=clear)
 
     def pose_shape(self, s: ViewState, w: int, h: int, dpr: float = 1.0,
                    t_now: float | None = None) -> PosedShape:
@@ -4012,7 +4016,7 @@ class Renderer:
         # with the 3D switch holding it (ShapeState.held) by its 3D angles alone
         # —, a scene each layer at its own (the catalog), a fractal made
         # for the frame (fractal.py). The offset turns a 3D shape's cue; a fractal culls by it
-        sf = shapeframe.frame(sh, w, h, off, s)
+        sf = shapeframe.frame(sh, w, h, off, scene_camera(s))
         g, P, w4, pd = sf.g, sf.P, sf.w4, sf.pd
         # a scene's per-layer weights (geometry._scene_style), else None
         st = sf.style
@@ -4207,27 +4211,25 @@ class Renderer:
         self._ibuf.write(inst.tobytes())
         self._ibuf_holds = inst
 
-    def draw_posed(self, ps: PosedShape, s: ViewState, eye=None, clear: bool = True) -> None:
-        """A posed shape (`pose_shape`) into whatever is bound, through `eye`
-        (anything with `eye_fov`, `eye_distance`, `eye_yaw`, `eye_pitch`: an
-        `EyeState`; None the current scene's, `eye_now`): the scene pass's
-        GPU half — the eye's matrix, the copies it sees (`_copies_of`), the
-        clear, the faces, the edges, the points and the depth pass. `s` is
-        the view state the pose was made from."""
-        eye = self.eye_now(s) if eye is None else eye
+    def draw_posed(self, ps: PosedShape, s: ViewState, camera: CameraState | None = None,
+                   clear: bool = True) -> None:
+        """A posed shape (`pose_shape`) into whatever is bound, through
+        `camera` (a `view.CameraState`; None the current scene's,
+        `camera_now`): the scene pass's GPU half — the camera's matrix, the
+        copies it sees (`_copies_of`), the clear, the faces, the edges, the
+        points and the depth pass. `s` is the view state the pose was made
+        from."""
+        cam = self.camera_now(s) if camera is None else camera
         sh = shape_of(s)
         w, h, dpr, sf = ps.w, ps.h, ps.dpr, ps.sf
         g, P = sf.g, sf.P
-        fov = getattr(eye, "eye_fov", EYE_FOV)
-        dist = getattr(eye, "eye_distance", EYE_DISTANCE)
         world = getattr(self, "world", None)
-        if eye is s and world is not None and hasattr(world, "box"):
-            # the box the hand rig holds the shape to, what the eye sees at
-            # depth 0 — set from the scene drawn, as the poi's (`poi.box_for`):
-            # the first scene's eye (the hand rig's)
-            world.box = tuple(poi.box_for(w, h, fov, dist))
-        vp = eye_matrix(w, h, fov, dist, yaw=getattr(eye, "eye_yaw", 0.0),
-                        pitch=getattr(eye, "eye_pitch", 0.0))
+        if cam is scene_camera(s) and world is not None and hasattr(world, "box"):
+            # the box the hand rig holds the shape to, what the camera sees
+            # at depth 0 — set from the scene drawn, as the poi's
+            # (`poi.box_for`): the first scene's camera (the hand rig's)
+            world.box = tuple(poi.box_for(w, h, cam.fov, cam.orbit.distance))
+        vp = eye_matrix(w, h, cam.pose, cam.fov)
         mats = (np.asarray(vp, dtype="f4").T.tobytes(),
                 np.asarray(ps.model, dtype="f4").T.tobytes())
         self._scene_mats = mats

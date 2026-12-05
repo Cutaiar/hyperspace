@@ -12,8 +12,8 @@ against the recorded reference (`tests/fixtures/frame-signatures.json`).
 
 Node kinds:
 
-- **Geometry** (`Shape`, `Hands`): draw calls in the shared camera (the
-  eye, `eye.*`), no framebuffer of its own. The shape is the see-through
+- **Geometry** (`Shape`, `Hands`): draw calls in the scene's camera (the
+  camera node wired into its `camera`, `camera.<n>`), no framebuffer of its own. The shape is the see-through
   4D shape; the hands (`ghost.py`'s parts and styles) are solid geometry,
   settled once a frame (`Hands.run`) and drawn by whatever holds them: the
   scene, the hands' layer, or both. There is one node per instance
@@ -130,12 +130,14 @@ import numpy as np
 from . import crops as _crops
 from . import fx as _fx
 from .field import SHAPE_EXTENT
-from .geometry import EYE_DISTANCE, EYE_FOV, EYE_NEAR, eye_matrix, turn_matrix
+from .geometry import EYE_NEAR, eye_matrix, turn_matrix
 from .outputs import View
 from .view import (
     BODYMASK_FEATHER,
     BODYMASK_GROW,
     BODYMASK_QUADS,
+    CAMERA_KIND,
+    DEFAULT_CAMERA,
     DELAY_BEATS,
     DELAY_EVERY,
     GRAPH_WORDS,
@@ -160,6 +162,7 @@ from .view import (
     SHAPE,
     SHAPE_KIND,
     BodyMaskState,
+    CameraState,
     CloudState,
     CutState,
     DelayState,
@@ -169,11 +172,11 @@ from .view import (
     ResizeState,
     SegmentState,
     effect_owner,  # noqa: F401 — re-exported (graphview, patches)
-    eye_prefix,  # noqa: F401 — re-exported (patches)
     key_state_id,
     node_name,
     node_owner,  # noqa: F401 — re-exported (patches, graphview)
     pattern_of,
+    scene_camera,
 )
 
 # port types: a colour picture at the frame's size, a one-channel mask at
@@ -183,18 +186,18 @@ from .view import (
 # never in a picture's alpha; wired where a picture is taken it reads as one
 # (white where it passes: `MaskPicture`), one way only
 IMAGE, MASK, GEOMETRY = "image", "mask", "geometry"
-# the fourth port type  # DEBT: value-port-unbuilt
+# a camera node's own wire: what a scene is seen through (`<scene>.camera`)
+CAMERA = "camera"
+# a port type no node publishes or reads  # DEBT: value-port-unbuilt
 VALUE = "value"
 """A port type beside `IMAGE`, `MASK` and `GEOMETRY`: a scalar or a
-small vector of floats a node publishes once a frame (plan 30, "Designed,
-not built: the auxiliary ports"). Plan 28's modulation graph (`modgraph.py`,
-whose `RENDER_VALUE` is this name) may read one as a source, like a fed
-lane. Two uses are named so the node editor can draw them later without a
+small vector of floats a node publishes once a frame. The modulation
+graph (`modgraph.py`, whose `RENDER_VALUE` is this name) may read one as a
+source, like a fed lane. Two uses are named so the node editor can draw them later without a
 schema change:
 
 - the palette's ``palette`` value **out** — its slice (the hue, sat and
-  val ends, N8) and the ramp's anchors — for a lights sink (plan 29) to
-  take;
+  val ends) and the ramp's anchors — for a lights sink to take;
 - an image-in ``sample`` port on the palette that would set its params
   from a bitmap (a camera frame of a neighbouring install) — an `IMAGE`
   port whose reading becomes values.
@@ -216,7 +219,7 @@ FIELD_PORT = "field"     # an effect's third port, the field it reads (`fx.FIELD
 STACK = "stack"
 STACK_PORT = "stack"
 PORT_NAMES = ("image", "aux", FIELD_PORT, STACK_PORT)   # an effect's own; a knob's is its key
-PORT_TYPES = (IMAGE, MASK, GEOMETRY, VALUE, FIELD, STACK)
+PORT_TYPES = (IMAGE, MASK, GEOMETRY, VALUE, FIELD, STACK, CAMERA)
 
 # ---------------------------------------------------------------- the wiring
 
@@ -660,7 +663,7 @@ WIRE_TAKES: dict[str, dict[str, str]] = {
     "delay": {"image": IMAGE}, "resize": {"image": IMAGE}, "echo": {},
 }
 TYPE_WORDS = {IMAGE: "a picture", GEOMETRY: "geometry", MASK: "a mask", FIELD: "a field",
-              STACK: "a stack of past frames", None: "nothing"}
+              STACK: "a stack of past frames", CAMERA: "a camera", None: "nothing"}
 
 
 def effect_ports(name: str) -> tuple[str, dict[str, str]]:
@@ -1241,6 +1244,38 @@ def _bodymask_entry(e: dict) -> BodyMaskAt:
 NODE_KINDS["bodymask"] = _bodymask_entry
 
 
+@dataclass(frozen=True)
+class CameraAt:
+    """A camera node the loadable patch's graph adds: a world object — its
+    pose and field of view are its state (`camera.<n>.*`, values, never the
+    entry) — that the scene its wire goes into is seen through
+    (`camera.<n>` → `<scene>.camera`). `camera.1`, `camera.2` …"""
+
+    n: int = 1
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.n, int) or isinstance(self.n, bool) or self.n < 1:
+            raise ValueError(f"camera instance {self.n!r}: a whole number from 1")
+
+    @property
+    def name(self) -> str:
+        return node_name(CAMERA_KIND, self.n)
+
+    def to_json(self) -> dict:
+        d: dict[str, Any] = {"kind": CAMERA_KIND}
+        if self.n != 1:
+            d["instance"] = self.n
+        return d
+
+
+def _camera_entry(e: dict) -> CameraAt:
+    _entry_keys(e, CAMERA_KIND, ("instance",))
+    return CameraAt(_instance(e))
+
+
+NODE_KINDS[CAMERA_KIND] = _camera_entry
+
+
 # ---------------------------------------------------------------- the wired frame
 #
 # A section that says `"frame": "wired"` holds the whole frame in its wires
@@ -1301,6 +1336,8 @@ ONE_SHAPE = "{name}: a frame holds one shape, shape.1"
 ONE_PATTERN = "{name}: a frame holds one faces pattern, pattern.1"
 # the pattern's media layer's input
 PATTERN_MEDIA = f"{PATTERN}.media"
+SCENE_TAKES_CAMERA = ("{dst} takes a camera (camera.1, camera.2 …): what the scene is "
+                      "seen through")
 HANDMASK_TAKES_HANDS = ("{dst} takes a hands node (hands.1, hands.2 …): the fingertips its "
                         "polygon is made of")
 
@@ -1472,12 +1509,12 @@ def window_ports(wires, n: int, bus_cuts: BusCuts | None = None) -> dict[str, Wi
 
 
 # the params' prefix of a node of a kind not under the id rule, by its kind —
-# the rest of the node's id after the kind's head (`camera` → `eye`);
-# any other node's its own id (`param_prefix`). An id-rule node's, an
+# the rest of the node's id after the kind's head (the canvas's
+# `output.canvas`); any other node's its own id (`param_prefix`). An id-rule node's, an
 # effect's, a hands node's and a channel's params are `<node id>.<key>`
 # (`node_owner`)
 # DEBT: world-first-instance-is-special
-PARAM_PREFIX = {"camera": "eye", CANVAS: "output.canvas"}
+PARAM_PREFIX = {CANVAS: "output.canvas"}
 
 
 def wired_hands_name(n: int) -> str:
@@ -1507,11 +1544,12 @@ def hands_of(name: str) -> str:
 
 
 def param_prefix(name: str) -> str:
-    """A wired frame's node id → its params' prefix: `camera` → `eye`, the
-    canvas `output.canvas`; any other node's prefix is its own id (an
-    id-rule node's `switch.1`, an effect's `acid.2`, a hands node's
-    `hands.2` — its layer's and its guide's too — a channel's `channel.a`)."""
-    kind = "camera" if name == "camera" else wire_node_kind(name, wired=True)
+    """A wired frame's node id → its params' prefix: the canvas
+    `output.canvas`; any other node's prefix is its own id (an id-rule
+    node's `switch.1`, a camera's `camera.2`, an effect's `acid.2`, a hands
+    node's `hands.2` — its layer's and its guide's too — a channel's
+    `channel.a`)."""
+    kind = wire_node_kind(name, wired=True)
     if kind in ("layer", "guide"):
         return hands_of(name)
     head = PARAM_PREFIX.get(kind)
@@ -1605,9 +1643,10 @@ class _FrameAt:
 
 @dataclass(frozen=True)
 class SceneAt(_FrameAt):
-    """A scene: a camera onto the one world — its own eye (`eye.*` the first's, `eye.<n>.*` scene
-    `scene.<n>`'s), its target and its pins, drawing what is wired into its
-    `geometry` (the world objects it may see). `scene` is declared by a wire
+    """A scene: a picture of the one world, seen through the camera wired
+    into its `camera` (`camera.<n>`; none: the default camera), with its
+    target and its pins, drawing what is wired into its `geometry` (the
+    world objects it may see). `scene` is declared by a wire
     naming it, as a frame kind; `scene.<n>` by its entry, `{"kind": "scene",
     "instance": n}` (`entry_declares`)."""
 
@@ -1736,7 +1775,7 @@ del _cls
 # but a wire of a wired frame naming one of those declares it. (An effect's
 # slots are its entry's `slots`, `_WireCtx.slots`, never an entry of their own)
 DECLARED = ("composite", "switch", "delay", "resize", "matte",
-            "cut", "segment", "cloud", "handmask", "bodymask", *FRAME_KINDS)
+            "cut", "segment", "cloud", "handmask", "bodymask", CAMERA_KIND, *FRAME_KINDS)
 
 
 @dataclass
@@ -1772,6 +1811,8 @@ class _WireCtx:
     handmasks: frozenset[str] = frozenset()
     # the body masks declared (their names)
     bodymasks: frozenset[str] = frozenset()
+    # the cameras declared (their names)
+    cameras: frozenset[str] = frozenset()
     # the scenes declared (`scene` by a wire, `scene.<n>` by an entry)
     scenes: frozenset[str] = frozenset({"scene"})
 
@@ -1782,7 +1823,7 @@ class _WireCtx:
                 "resize": self.resizes, "matte": self.mattes,
                 "cut": self.cuts, "segment": self.segments,
                 "cloud": self.clouds, "handmask": self.handmasks, "bodymask": self.bodymasks,
-                "scene": self.scenes}.get(kind, frozenset())
+                CAMERA_KIND: self.cameras, "scene": self.scenes}.get(kind, frozenset())
 
 
 # the words for a wired frame's loop (`loop_words`): which drawn wire it
@@ -1817,11 +1858,13 @@ WIRED_MAKES = {"scene": IMAGE, "shape": GEOMETRY, "hands": GEOMETRY, "layer": IM
                # the hand mask: the polygon its hands' fingertips make, a mask
                "handmask": MASK,
                # the body mask: the polygon its cloud's fitted body makes, a mask
-               "bodymask": MASK}
+               "bodymask": MASK,
+               # a camera: what the scene its wire goes into is seen through
+               CAMERA_KIND: CAMERA}
 # every edge a port — a layer's and a guide's hands, a composite's and an
 # output's depth
 WIRED_TAKES: dict[str, dict[str, str]] = {
-    "scene": {"geometry": GEOMETRY}, "shape": {"faces": IMAGE},
+    "scene": {"geometry": GEOMETRY, "camera": CAMERA}, "shape": {"faces": IMAGE},
     "hands": {}, "layer": {"hands": GEOMETRY}, "guide": {"hands": GEOMETRY}, "channel": {},
     GROUND: {}, "cover": {}, DEPTH_PORT: {},
     "slot": {"image": IMAGE, "aux": IMAGE},
@@ -1839,9 +1882,10 @@ WIRED_TAKES: dict[str, dict[str, str]] = {
     "handmask": {"hands": GEOMETRY},
     # the body mask takes a point cloud (the body fitted to it)
     "bodymask": {"cloud": GEOMETRY},
+    CAMERA_KIND: {},
 }
 WIRED_TO_WORDS = ("output.1 …, output.all (image, hands, guide, depth), canvas.image, "
-                  "scene.geometry, "
+                  "scene.geometry, scene.camera, "
                   "shape.1.faces, hands.1.layer.hands …, "
                   "hands.1.guide.hands …, "
                   "pattern.1.media, an effect's or its slot's image or aux, a composite's under "
@@ -1852,7 +1896,7 @@ WIRED_FROM_WORDS = ("scene, scene.cover, scene.depth, shape.1, hands.1 …, hand
                     "hands.1.guide …, pattern.1, "
                     "an effect, an effect's slot (acid.1.slot.2 …), a composite, a switch, "
                     "a delay, a resize, a matte, a cut, segment.1.fg / .bg / .mask, a hand mask, "
-                    "a body mask, "
+                    "a body mask, a camera (camera.1 …), "
                     "a channel (channel.a …) or ground")
 # a picture into a mask port is refused with the converter's name; a mask
 # is promoted to a picture where one is taken, never the reverse
@@ -1925,6 +1969,8 @@ def wire_error(w: Wire, ctx: _WireCtx | None = None) -> str | None:
         return HANDMASK_TAKES_HANDS.format(dst=w.dst)
     if kind == "bodymask" and port == "cloud" and src_kind != "cloud":
         return BODYMASK_TAKES_CLOUD.format(dst=w.dst)
+    if want == CAMERA and makes != CAMERA:
+        return SCENE_TAKES_CAMERA.format(dst=w.dst)
     if makes == GEOMETRY and want != GEOMETRY and kind != "output":
         return GEOMETRY_INTO_SCENE.format(src=w.src)
     if makes == IMAGE and want == MASK:
@@ -2205,6 +2251,11 @@ class GraphSpec:
         return self._of("cloud")
 
     @property
+    def cameras(self) -> tuple[CameraAt, ...]:
+        """The camera nodes the section adds, by instance."""
+        return self._of(CAMERA_KIND)
+
+    @property
     def handmasks(self) -> tuple[HandMaskAt, ...]:
         """The hand masks the section adds, by instance."""
         return self._of("handmask")
@@ -2407,6 +2458,7 @@ def read_graph(section: Any, effects: set[str] | frozenset[str] | None = None) -
                    clouds=frozenset(c.name for c in spec.clouds),
                    handmasks=frozenset(x.name for x in spec.handmasks),
                    bodymasks=frozenset(x.name for x in spec.bodymasks),
+                   cameras=frozenset(x.name for x in spec.cameras),
                    slots=frozenset(x.name for x in spec.slots),
                    scenes=frozenset({"scene", *(x.name for x in spec.scenes)}))
     raw_wires = section.get("wires")
@@ -2982,12 +3034,12 @@ class Frame:
         while its params are not declared yet."""
         return self.nodes.get(sid) or default
 
-    @property
-    def eyes(self) -> dict[str, Any]:
-        """Each scene past the first's eye this frame (scene name → its
-        `view.EyeState`, the `eye.<n>.*` params'); the first's is the view
-        state's own `eye_*` (getattr: a view state without eyes has none)."""
-        return getattr(self.root.s, "eyes", None) or {}
+    def camera_of(self, name: str | None) -> CameraState:
+        """Camera node `name`'s state this frame (`nodes`): what a scene
+        it is wired into sees through. The default camera for None (no
+        camera wired) or while its params are not declared yet."""
+        got = self.nodes.get(name) if name is not None else None
+        return got if isinstance(got, CameraState) else DEFAULT_CAMERA
 
     def clear(self, name: str) -> KeyState:
         """Node `name`'s black is clear this frame (its state under
@@ -3341,9 +3393,7 @@ class Hands(Node):
         frame.data[self.name] = None
         try:
             frame.data[self.name] = self.ghost(frame).settle(
-                frame.t, max(w, 1) / max(h, 1), getattr(s, "eye_fov", None),
-                getattr(s, "eye_distance", None), float(getattr(s, "eye_yaw", 0.0)),
-                float(getattr(s, "eye_pitch", 0.0)))
+                frame.t, max(w, 1) / max(h, 1), scene_camera(s))
         except Exception as e:  # noqa: BLE001 — a malformed skeleton costs the hands only
             r._hands_failed(e, frame.target, frame.vp, ghost=self.ghost(frame))
 
@@ -3358,10 +3408,11 @@ class Hands(Node):
         r, gh = frame.r, self.ghost(frame)
         try:
             now = self.now(frame)
-            eye = _pass_eye(r)
-            if eye is not None and now is not None and hasattr(now, "through"):
-                # settled once, seen through this scene's eye
-                now = now.through(eye)
+            cam = _pass_camera(r)
+            if (cam is not None and cam is not scene_camera(frame.s) and now is not None
+                    and hasattr(now, "through")):
+                # settled once, seen through this scene's camera
+                now = now.through(cam)
             drew = bool(gh.draw_solid(now, lines=True) if self.draw_as == "lines"
                         else gh.draw_solid(now))
             frame.stats["in_scene"] = bool(frame.stats.get("in_scene")) or drew
@@ -3663,22 +3714,20 @@ def ghost_of(r, name: str):
 
 # ---------------------------------------------------------------- scene
 
-def _pass_eye(r) -> Any:
-    """The current scene pass's own eye (a scene past the first's
-    `EyeState`), or None — the view's `eye_*`, the first scene's."""
+def _pass_camera(r) -> CameraState | None:
+    """The current scene pass's camera (`ScenePass.camera`), or None outside
+    a renderer's scene pass."""
     now = getattr(r, "scene_pass_now", None)
-    return now().eye if now is not None else None
+    return now().camera if now is not None else None
 
 
 def eye_of_frame(frame: Frame) -> np.ndarray:
-    """The eye's view-projection the scene being drawn sees through: its
-    pass's eye, else the view's (`eye.*`), at the frame's size."""
-    eye = _pass_eye(frame.r)
-    eye = frame.s if eye is None else eye
-    return eye_matrix(frame.w, frame.h, getattr(eye, "eye_fov", EYE_FOV),
-                      getattr(eye, "eye_distance", EYE_DISTANCE),
-                      yaw=float(getattr(eye, "eye_yaw", 0.0)),
-                      pitch=float(getattr(eye, "eye_pitch", 0.0)))
+    """The view-projection the scene being drawn sees through: its pass's
+    camera, else the first scene's (`view.scene_camera`), at the frame's
+    size."""
+    cam = _pass_camera(frame.r)
+    cam = scene_camera(frame.s) if cam is None else cam
+    return eye_matrix(frame.w, frame.h, cam.pose, cam.fov)
 
 
 def _in_pass(r, name: str):
@@ -3723,7 +3772,7 @@ class Scene(Node):
 
     def __init__(self, name: str, geometries: tuple[Node, ...] | list[Node] = (),
                  after: tuple[Node, ...] = (), ground: float | None = None,
-                 **inputs: Node | None):
+                 camera: str | None = None, **inputs: Node | None):
         geoms = list(geometries)
         if "geometry" in inputs:
             geoms.insert(0, inputs.pop("geometry"))
@@ -3731,6 +3780,8 @@ class Scene(Node):
         super().__init__(name, after, **{_geometry_port(i): g for i, g in enumerate(geoms)},
                          **inputs)
         self.ground = ground
+        # the camera node wired into its `camera` (None: the default camera)
+        self.camera = camera
 
     def geometries(self) -> list[Node]:
         return [g for g in self.inputs.values() if g is not None]
@@ -3738,10 +3789,10 @@ class Scene(Node):
     def run(self, frame: Frame) -> None:
         r = frame.r
         # each scene its own pass — its target, its cover, its
-        # face state, its ground and its eye (`eye.<n>.*`; the first's the view's)
+        # face state, its ground and its camera (`Frame.camera_of`)
         with _in_pass(r, self.name) as sp:
             if sp is not None:
-                sp.eye = frame.eyes.get(self.name) if self.name != "scene" else None
+                sp.camera = frame.camera_of(self.camera)
             self._run_in(frame)
 
     def _run_in(self, frame: Frame) -> None:
@@ -7383,11 +7434,14 @@ class _Build:
         if pin is not None:
             return self.node(pin[0])              # (a depth is its scene's: `Node.depth`)
         if kind == "scene":
-            # any number, each a camera onto the one world —
-            # what it may see the wires into its `geometry`, its eye its own
+            # any number, each a picture of the one world — what it may see
+            # the wires into its `geometry`, through the camera wired into
+            # its `camera` (a camera is state, no node of the graph)
             geos = [self.node(w.src) for w in self.into.get(f"{name}.geometry", ())]
+            cam = self._one(f"{name}.camera")
             return self._keep(Scene(name, geometries=[x for x in geos if x is not None],
-                                    ground=0.0 if self.laid_over(name) else None))
+                                    ground=0.0 if self.laid_over(name) else None,
+                                    camera=cam.src if cam is not None else None))
         if kind == "channel":
             c = name.partition(".")[2]
             return self._keep(MediaNode(channel_name(c), c))

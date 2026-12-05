@@ -156,6 +156,6 @@ def provider(i: int, by_geom: bool = False) -> Fixed | Fractal:
 
 def frame(s, w: int, h: int, offset=None, eye=None) -> ShapeFrame:
     """The shape `s` (a `view.ShapeState`) shows this frame, seen through
-    `eye` (its `eye_fov`, `eye_distance`: the first scene's, `ViewState`;
-    None the default eye's) — `provider(s.form).frame`."""
+    `eye` (a `view.CameraState`: the first scene's, `view.scene_camera`;
+    None the default camera) — `provider(s.form).frame`."""
     return provider(s.form, by_geom=not hasattr(s, "dive")).frame(s, w, h, offset, eye)

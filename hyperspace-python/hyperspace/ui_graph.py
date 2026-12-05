@@ -54,7 +54,8 @@ scope (`ui_lfo.view`) above its knobs. Nor has the shape: its side panel
 is its whole state, the wireframe preview (`_wireframe`) over its sections
 (`ui_shape.draw`: shape, transform, spin, look, the fractal's while it is
 one, copies). Nor has the faces pattern: its side panel is its whole state
-(`ui_pattern.draw`: the pattern and its swatches, the eight inputs, the media).
+(`ui_pattern.draw`: the pattern and its swatches, the eight inputs, the media);
+a camera's (`ui_camera.draw`: its field of view, its orbit and where it stands).
 A **page node** has no side panel: the meta controller's things whose
 controls are all on a section (`page_node`: the Leap, the analyzer, an
 output window and All outputs, the master, band, output and hands
@@ -267,6 +268,7 @@ from . import (
     ui,
     ui_analyzers,
     ui_browse,
+    ui_camera,
     ui_fields,
     ui_fx,
     ui_kinect,
@@ -295,8 +297,8 @@ from .library import LibraryError
 from .outputs import CANVAS_FITS, CanvasState
 from .params import KEY_GROUP, Kind
 from .routing import PAIR_SCHEME, Binding, base_refusal, is_macro, row_words
+from .view import CAMERA_KIND, SHAPE
 from .view import RED as RED_RGB
-from .view import SHAPE
 
 STATE = "_graph"         # the panel's attribute: survives a reload of this module
 COLOURS = {
@@ -308,6 +310,8 @@ COLOURS = {
     # a field cable, green — no other cable is, and it reads as
     # "a map", not a picture
     graphview.FIELD: imgui.ImVec4(0.36, 0.86, 0.56, 1.0),
+    # a camera cable, amber: what a scene is seen through
+    rgraph.CAMERA: imgui.ImVec4(0.95, 0.80, 0.30, 1.0),
 }
 # a cable of a kind with a colour of its own, whatever it carries (not white,
 # as the value cables nearly are)
@@ -5763,6 +5767,12 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
     if isinstance(n.ref, rgraph.PatternNode):   # the pattern's panel: its state in sections
         ui_pattern.draw(panel, [pid for _, pids in side_groups(panel, n) for pid in pids])
         return
+    name = n.id.partition(":")[2] if n.id.startswith("render:") else ""
+    if graphview.kind_of(name) == CAMERA_KIND:  # a camera's panel: its state in sections
+        wires = view.spec.all_wires() if view.spec is not None else ()
+        ui_camera.draw(panel, name, [pid for _, pids in side_groups(panel, n) for pid in pids],
+                       tuple(w.node for w in wires if w.src == name and w.port == "camera"))
+        return
     if isinstance(n.ref, rgraph.SwitchNode):
         _switch_block(panel, view, n)
     if is_pad_node(panel, n):                   # the pad, drawn: what each control does
@@ -7307,7 +7317,7 @@ CREATE = {graphview.VALUE: _value_drag, graphview.TRIGGER: _value_drag,
           graphview.IMAGE: _create_render, graphview.GEOMETRY: _create_render,
           graphview.MASK: _create_render, graphview.FIELD: _create_render,
           # a delay dragged onto a reader's stack pin, or the other way
-          rgraph.STACK: _create_render}
+          rgraph.STACK: _create_render, rgraph.CAMERA: _create_render}
 
 
 def _drag_type(view: graphview.View, a: str, b: str) -> str:

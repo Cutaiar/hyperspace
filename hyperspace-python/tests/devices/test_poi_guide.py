@@ -11,7 +11,7 @@ from support.totem import FakePad
 
 from hyperspace import geometry, poi, poi_guide
 from hyperspace.render import Renderer
-from hyperspace.view import shape_of
+from hyperspace.view import CameraState, Orbit, orbit_pose, shape_of
 
 W, H = 320, 240
 
@@ -25,7 +25,7 @@ def hanging(**dials):
 
 def project(p, fov=geometry.EYE_FOV, distance=geometry.EYE_DISTANCE):
     """A world point to (column, row) in a W×H picture, rows down."""
-    clip = geometry.eye_matrix(W, H, fov, distance) @ np.array([*p, 1.0])
+    clip = geometry.eye_matrix(W, H, orbit_pose(distance), fov) @ np.array([*p, 1.0])
     ndc = clip[:3] / clip[3]
     return (ndc[0] + 1) / 2 * W, (1 - ndc[1]) / 2 * H
 
@@ -132,10 +132,10 @@ def test_the_renderer_lays_the_guide_over_the_output_and_mutes_it_with_the_hands
 
 
 def test_the_renderer_tells_the_poi_what_the_frame_shows():
-    """The box is the frame's, through this view's eye, with nothing
+    """The box is the frame's, through the first scene's camera, with nothing
     drawn and no GL touched (the poi's guide switched off)."""
     state = poi.PoiState(on=True, guide=False)
-    view = SimpleNamespace(pan=(0.0, 0.0), zoom=1.0, eye_fov=50.0, eye_distance=6.0)
+    view = SimpleNamespace(nodes={"camera.1": CameraState(fov=50.0, orbit=Orbit(distance=6.0))})
     host = SimpleNamespace(poi_source=state, poi_guide=None, deck_reg=None, ctx=None)
     Renderer._poi_layer(host, view, (1000, 500), None, None)
     assert state.box == poi.box_for(1000, 500, 50.0, 6.0)
