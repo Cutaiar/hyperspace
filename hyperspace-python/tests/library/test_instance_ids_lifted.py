@@ -173,6 +173,41 @@ def test_a_patch_eleven_puts_the_node_on_its_wires_and_its_outlet_and_keeps_was(
     assert fragments.forward(out) == out
 
 
+CLOUD_COPIES = {"cloud.1.instances": 4}
+
+
+def test_a_copied_clouds_wire_into_a_body_mask_stays_the_clouds():
+    """Only a wire into a scene's geometry is the instancing node's: a body
+    mask takes the cloud itself, so its wire is left on the cloud."""
+    doc = _twenty(CLOUD_COPIES)
+    doc["graph"]["nodes"].append({"kind": "bodymask"})
+    doc["graph"]["wires"].append({"from": "cloud.1", "to": "bodymask.1.cloud"})
+    sec = instanceids.loadable(doc)["graph"]
+    assert ("cloud.1", "bodymask.1.cloud") in _wires(sec)
+    assert ("instances.2", "scene.geometry") in _wires(sec)
+    assert not any(w["from"] == "instances.2" and w["to"].startswith("bodymask")
+                   for w in sec["wires"])
+
+
+def test_a_copied_clouds_outlet_into_a_body_mask_stays_the_clouds():
+    """A patch's outlet is the instancing node's only where its wire went
+    into a scene's geometry (`was`); one into a body mask stays the cloud's."""
+    doc = _patch(CLOUD_COPIES,
+                 nodes=[{"kind": "cloud"}, {"kind": "scene", "instance": 2}],
+                 wires=[{"from": "cloud.1", "to": "scene.2.geometry"}],
+                 ports=[{"id": "out", "type": "geometry", "from": "cloud.1",
+                         "was": "scene.geometry"},
+                        {"id": "mask", "type": "geometry", "from": "cloud.1",
+                         "was": "bodymask.1.cloud"}])
+    out = fragments.forward(doc)
+    assert out["wires"] == [{"from": "cloud.1", "to": "instances.2.geometry"},
+                            {"from": "instances.2", "to": "scene.2.geometry"}]
+    assert out["ports"] == [
+        {"id": "out", "type": "geometry", "from": "instances.2", "was": "scene.geometry"},
+        {"id": "mask", "type": "geometry", "from": "cloud.1", "was": "bodymask.1.cloud"}]
+    assert fragments.forward(out) == out
+
+
 def test_a_patch_eleven_whose_copies_were_one_gets_no_node():
     out = fragments.forward(_patch({"view.instances": 1, "view.inst_amp": 0.25}))
     assert out["nodes"] == [{"kind": "shape"}, {"kind": "scene", "instance": 2}]

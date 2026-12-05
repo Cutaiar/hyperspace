@@ -3941,8 +3941,8 @@ class Renderer:
     def clear_scene(self) -> None:
         """The scene's clear, into whatever is bound: the premultiplied
         ground (black at `bg_alpha`) and the depth to the far plane. The
-        scene node clears before its solid geometry; a scene
-        of the shape alone clears inside `draw_scene`, as it always did.
+        scene node clears once, before any of its geometry; `draw_scene`
+        called on its own clears inside (`clear`).
         At `scene_ground` instead while a scene node sets it
         (0 laid over a picture)."""
         self.ctx.clear(*BG, self._scene_ground())
