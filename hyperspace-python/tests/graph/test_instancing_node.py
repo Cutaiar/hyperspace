@@ -100,6 +100,68 @@ def test_the_shape_draws_its_copies_through_the_node_and_one_copy_is_the_shape(c
     assert r.scene_pass_of("scene").copies == 0 and not zero[..., :3].any()
 
 
+def _wired(ctx, *pairs, media=None, nodes=()):
+    """A renderer, hands off, wired with exactly `pairs`, instancing nodes 1
+    and 2 and `nodes` (`_4.wired_renderer`)."""
+    from ._4 import wired_renderer
+
+    return wired_renderer(ctx, media, pairs, [{"kind": "instances"},
+                                              {"kind": "instances", "instance": 2}, *nodes])
+
+
+def _two(**second) -> ViewState:
+    s = _view(count=9)
+    s.nodes["instances.2"] = InstancesState(**second)
+    return s
+
+
+@pytest.mark.parametrize("order", ["nine first", "none first"])
+def test_two_instancing_nodes_of_one_shape_draw_both_into_one_scene(ctx, order):
+    """A scene with no solid geometry clears once: an instancing node of the
+    shape drawn after another adds to it, and one of no copies takes nothing
+    away, whichever comes first."""
+    one = _wired(ctx, ("shape.1", "instances.1.geometry"), ("instances.1", "scene.geometry"),
+                 ("scene", ALL))
+    want = _frame(ctx, one, _view(count=9))
+    assert one._copies == 9 and want[..., :3].any()
+    feeds = [("instances.1", "scene.geometry"), ("instances.2", "scene.geometry")]
+    if order == "none first":
+        feeds.reverse()
+    r = _wired(ctx, ("shape.1", "instances.1.geometry"), ("shape.1", "instances.2.geometry"),
+               *feeds, ("scene", ALL))
+    assert np.array_equal(_frame(ctx, r, _two(count=0)), want)
+    both = _frame(ctx, r, _two(count=4, spacing=2.0))
+    assert both[..., :3].astype(int).sum() > want[..., :3].astype(int).sum()
+
+
+def test_two_instancing_nodes_of_a_textured_shape_draw_its_picture_both_times(ctx):
+    """With solid geometry in the scene, the shape's wired faces picture is
+    handed to each instancing node's draw of it, not to the first alone."""
+    from support.graph_faces import Still, _faces, _media, _rgba
+
+    r = _wired(ctx, ("channel.a", "kaleido.1.image"), ("kaleido.1", "shape.1.faces"),
+               ("shape.1", "instances.1.geometry"), ("shape.1", "instances.2.geometry"),
+               ("hands.1", "scene.geometry"), ("instances.1", "scene.geometry"),
+               ("instances.2", "scene.geometry"), ("scene", ALL),
+               media=_media(a=Still(_rgba(16, 9))),
+               nodes=[{"kind": "effect", "file": "kaleido"}])
+    seen = []
+    real = r.draw_posed
+
+    def spy(*a, **k):
+        seen.append((r._pic, r._face_plain))
+        return real(*a, **k)
+    r.draw_posed = spy
+    s = _faces(nodes={"instances.1": InstancesState(count=4),
+                      "instances.2": InstancesState(count=4, spacing=2.0)})
+    _frame(ctx, r, s)
+    assert r.face_error == ""
+    assert r._graph.nodes["scene"].geometries()[0].SOLID
+    assert len(seen) == 2
+    assert all(pic is not None and not plain for pic, plain in seen), seen
+    assert seen[0] == seen[1]
+
+
 def test_the_shape_behind_an_instancing_node_keeps_its_thumbnail(ctx, monkeypatch):
     """A geometry's thumbnail is the scene that draws it: the shape copied by
     an instancing node is drawn by that scene still, and so is the node."""

@@ -3405,6 +3405,11 @@ class Shape(Node):
         node's state: `Instances`; None one copy)."""
         r = frame.r
         more = {} if copies is None else {"copies": copies}
+        # this frame's faces (`prepare`), handed to each draw of the shape:
+        # an instancing node draws it again after the last draw let them go
+        got = frame.root.data.get(self.name + "#prepared")
+        if got is not None:
+            r._pic, r._face_layer, r._face_plain = got
         try:
             if hasattr(r, "pose_shape"):
                 # one pose a frame a camera, drawn through this scene's
@@ -3894,9 +3899,8 @@ class Scene(Node):
     into its texture. Any number of geometries, one port each
     (`geometry`, `geometry.2`, …): the solid ones first (the hands, depth
     written), then the see-through shape, painter-sorted and depth-tested
-    against them (the depth pass then writes its visible surface). With
-    no solid geometry the shape clears and
-    draws. The blank texture takes the sampler units first, so the scene
+    against them (the depth pass then writes its visible surface). The
+    scene clears once, before any of them. The blank texture takes the sampler units first, so the scene
     texture is never bound while it is the target.
 
     `ground`, the alpha the scene clears to when not the
@@ -3966,13 +3970,13 @@ class Scene(Node):
         for g in rest:
             g.prepare(frame)
         if not solids:
+            # one clear, then every see-through geometry over it
             with frame.timed(self.name):
                 r.scene.draw_fbo.use()
                 ctx.viewport = (0, 0, *frame.size)
-                if not geometries:        # (a wired scene with no geometry)
-                    r.clear_scene()
+                r.clear_scene()
                 for g in geometries:
-                    g.draw(frame)
+                    g.draw(frame, clear=False)
                 r.scene.resolve()
             return
         with frame.timed(self.name):

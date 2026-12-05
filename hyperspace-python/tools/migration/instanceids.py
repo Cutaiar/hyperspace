@@ -173,8 +173,10 @@ def insert(nodes: list, wires: list, geometry: str, ports: list | None = None
     """`geometry`'s instancing node put between it and its scenes: its entry
     (after the last entry), a wire from the geometry into its `geometry`, and
     the node in the geometry's place on every wire into a scene's `geometry`
-    and on every outlet the geometry fed (`ports`) — the new wire where the
-    first wire it takes over was, else last. (nodes, wires, ports), new lists."""
+    and on every outlet whose wire was one (`ports`: its `was` a scene's
+    `geometry`) — the new wire where the first wire it takes over was, else
+    last. A wire or outlet into anything else (a body mask's `cloud`) stays
+    the geometry's. (nodes, wires, ports), new lists."""
     node = node_of(geometry)
     assert node is not None
     nodes, wires = list(nodes), list(wires)
@@ -186,8 +188,7 @@ def insert(nodes: list, wires: list, geometry: str, ports: list | None = None
     at = None
     out: list = []
     for w in wires:
-        if (isinstance(w, dict) and w.get("from") == geometry
-                and isinstance(w.get("to"), str) and _SCENE_GEOMETRY.fullmatch(w["to"])):
+        if isinstance(w, dict) and w.get("from") == geometry and _into_scene(w.get("to")):
             if at is None:
                 at = len(out)
             w = {**w, "from": node}
@@ -195,8 +196,14 @@ def insert(nodes: list, wires: list, geometry: str, ports: list | None = None
     out.insert(len(out) if at is None else at, feed)
     if ports is not None:
         ports = [{**p, "from": node} if isinstance(p, dict) and "to" not in p
-                 and p.get("from") == geometry else p for p in ports]
+                 and p.get("from") == geometry and _into_scene(p.get("was")) else p
+                 for p in ports]
     return nodes, out, ports
+
+
+def _into_scene(dst: Any) -> bool:
+    """Whether `dst` is a scene's `geometry` input."""
+    return isinstance(dst, str) and _SCENE_GEOMETRY.fullmatch(dst) is not None
 
 
 def _drop(values: dict, geometries: set[str]) -> dict:
