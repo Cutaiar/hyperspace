@@ -153,10 +153,12 @@ def copies_spec(panel) -> list:
     """The copies' form: their rows past the count only with more than one,
     the motion's depth and rate only while they move, a lattice's
     perspective only for a lattice."""
-    fh, rh = ui_fields.slider_h(), ui.FIELD_ROW_H
+    fh = ui_fields.slider_h()
     out: list[list] = [[("view.instances", fh, 2.0), ("view.inst_fit", fh, 1.0)]]
     if value(panel, "view.instances") > 1:
-        out.append([("view.inst_layout", rh), ("view.inst_motion", rh)])
+        # a select under its label: as tall as `ui_fields.labelled` draws it
+        out.append([(pid, ui_fields.labelled_h(panel, pid))
+                    for pid in ("view.inst_layout", "view.inst_motion")])
         if int(value(panel, "view.inst_motion")):
             out.append([("view.inst_amp", fh), ("view.inst_rate", fh)])
         if field.is_3d(int(value(panel, "view.inst_layout"))):

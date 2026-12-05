@@ -90,3 +90,37 @@ def test_the_fractal_words_say_how_deep_the_view_is_and_what_a_grab_holds(tmp_pa
         assert ui_shape.fractal_lines(r.panel, deep)[0] == "Menger sponge"
         assert ui_shape.fractal_lines(r.panel, deep)[1].startswith("2 levels in")
         assert ui_shape.fractal_lines(r.panel, deep)[2] == "inside: a grab holds the space"
+
+
+def test_a_select_on_the_shapes_panel_keeps_clear_of_every_label(tmp_path, monkeypatch):
+    """The copies' selects and what the faces show, with every row up and the fractal's section
+    drawn: each select's trigger ends before the next row's slider label (a binding menu's own
+    target) begins, so a right-click on a label opens that label's param's menu."""
+    from imgui_bundle import imgui
+
+    from hyperspace.field import NAMES
+    from hyperspace.ui import Panel
+
+    labels: dict[str, tuple] = {}
+    real = Panel._ctx_label
+
+    def ctx_label(self, a):
+        lo, hi = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+        labels[a.id] = (lo.x, lo.y, hi.x, hi.y)
+        return real(self, a)
+    monkeypatch.setattr(Panel, "_ctx_label", ctx_label)
+    with shape_pane(tmp_path, monkeypatch) as (r, d):
+        r.reg["shape.1.form"].set(shape_index("Menger sponge"))
+        r.reg["view.instances"].set(12)
+        r.reg["view.inst_layout"].set(NAMES.index("fcc"))
+        r.reg["view.inst_motion"].set(1)
+        d.run(d.wait(3))
+        labels.clear()
+        d.run(d.wait(1))
+        assert {"view.inst_amp", "view.inst_rate", "shape.1.frac_dive"} <= set(labels)
+        for pid in ("shape.1.face_map", "view.inst_layout", "view.inst_motion"):
+            x0, y0, x1, y1 = d.rect(pid)
+            for other, (lx0, ly0, lx1, ly1) in labels.items():
+                if other != pid:
+                    apart = lx1 <= x0 or lx0 >= x1 or ly1 <= y0 or ly0 >= y1
+                    assert apart, (pid, other, (x0, y0, x1, y1), (lx0, ly0, lx1, ly1))
