@@ -28,9 +28,8 @@ it (`ui_players.loose`), and dragging it to a player calls `adopt`.
 **What's in charge.** `[[devices]]` in config.toml is a seed, read once per Mac: the Mac
 that finds no list writes one from it; a Mac that finds a list adds what its config names
 and the list lacks, the first time, and the shared entry stands where a role is in both.
-From then on the file is not read for the list, and a note says so. RT1 retires it. With
-no `[[devices]]`, the old tables are the seed (`DEFAULTS` is that seed for a file that says
-nothing, and what CL3 needs when `config._translate` goes). **A config.toml that didn't
+From then on the file is not read for the list, and a note says so. With no
+`[[devices]]`, the seed is `DEFAULTS` (`config.DEFAULT_DEVICES`). **A config.toml that didn't
 read seeds nothing and spends nothing:** the read waits for a launch that can do it, and
 the board says so. With no list yet, nothing is made, as that would be the defaults: an adopt
 waits in this Mac's copy, which marks its own list as only those.
@@ -103,12 +102,7 @@ LAUNCH_S = 3.0                  # how long a launch waits for the first read
 CLOSE_S = 0.5                   # how long a quit waits for a write already under way, then writes anyway
 SYNC_S = 60.0                   # `sync`'s ceiling: past it, an error, not a guess
 # nothing listed and nothing in config.toml: the devices that are there with no config
-DEFAULTS: tuple[dict, ...] = (
-    {"role": "pad", "kind": "gamepad"},
-    {"role": "apc40", "kind": "midi"},
-    {"role": "leap", "kind": "hands", "enabled": False},
-    {"role": "bridge", "kind": "bridge", "enabled": False},
-)
+DEFAULTS = config.DEFAULT_DEVICES
 
 _OK, _ABSENT, _GONE, _BAD, _SAME = (sharedfile.OK, sharedfile.ABSENT, sharedfile.GONE, sharedfile.BAD,
                                     sharedfile.SAME)
@@ -442,7 +436,7 @@ class DeviceList:
             self.here = here or {}
         elif here is None and self.has_home:
             # this Mac's one read of its config.toml: what it says of on and off, and what
-            # it adds. A role the list has keeps the list's. (The old tables' defaults add
+            # it adds. A role the list has keeps the list's. (The default list adds
             # nothing: a Mac that said nothing has nothing to add.)
             self.here = dict(said_here)
             self._save_here()

@@ -486,3 +486,14 @@ def test_a_crowded_row_leaves_the_other_handles_their_whole_reach(ed):
     x, y = _point(r, sl, 9)                                      # row 2, far from the crowd
     d.run(d.click((x + 3, y)), d.wait(1))
     assert ed.surfaces.editing.points == (9,)
+
+
+def test_the_editor_shows_why_and_no_controls_while_no_file_could_keep_an_edit(ed):
+    old = '{"schema": "surfaces/2", "displays": {}}'
+    ed.surfaces._copy_refused = f"surfaces.last.json: surfaces/2 is an older schema: {old}"
+    ed.surfaces._shared_ok = False
+    d = ed.d
+    d.run(d.click("display.1.surface"), d.park(), d.wait(2))
+    assert ed.surfaces.editing is not None
+    assert not {"surface.1.canvas", "surface.1.on"} & set(d.rects)
+    assert ed.surfaces.editing.draft is None and ed.surfaces.editing.marks == ()
