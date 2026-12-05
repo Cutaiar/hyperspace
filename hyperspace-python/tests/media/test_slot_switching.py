@@ -109,6 +109,7 @@ def test_the_channel_params_drive_the_channels(rig):
 
 def test_undoing_a_slot_change_brings_the_old_source_back(tmp_path):
     r = undo_boot(tmp_path / "home")
+    have_channels(r, "a")
     m = r.reg.media
     op = FakeOpener()
     m.resolver, m.opener = Here("shared:x.png", "shared:y.png"), op

@@ -878,12 +878,11 @@ class LoadedPatch:
         nothing of the loadable patch loaded before survives), no routes, the desk
         written out as the default patch layer (a file with no `desk` key
         gets that layer and `"desk": []` an empty one — the blank loadable patch
-        says which), and a section of the scene chain
-        and one media channel, `channel.a`, unwired and empty —
+        says which), and a section of the scene chain and no media channel —
         `shape → scene → output.all.image`, plain faces
         (`graphview.SCENE_CHAIN`) — so, with the meta controller's bus cables, a shape
-        on every window. Its four nodes are laid left to right in the
-        loadable patch's layout map from `at`, the channel first
+        on every window. Its three nodes are laid left to right in the
+        loadable patch's layout map from `at`
         (`graphview.new_layout`; layout units: the GRAPH page's
         `ui_graph.in_view`), not left to the automatic layout. The
         meta controller's params stay. One undo step, named `untitled`, dirty and
@@ -928,7 +927,7 @@ class LoadedPatch:
         """Land the fresh look — the library's fresh values for every patch
         group, no routes, the default patch layer, the scene chain — as the
         unsaved loadable patch `name`, and say `said`. `at` lays the chain's
-        four nodes out from there; None carries no layout at all, leaving
+        three nodes out from there; None carries no layout at all, leaving
         every node to the canvas's own."""
         lib, reg = self.lib, self.reg
         values = {k: v for k, v in lib._fresh_all().items()
@@ -938,8 +937,7 @@ class LoadedPatch:
         doc = {"schema": SAVE_SCHEMA, "name": name, "values": values,
                "routes": [], "macros": {},
                "desk": desk_json(fresh_desk(self.router.table.profile)),
-               GRAPH_KEY: read_graph({FRAME_KEY: WIRED_FRAME, "nodes": [
-                   {"kind": "channel", "channel": media_channels.FIRST}], "wires": [
+               GRAPH_KEY: read_graph({FRAME_KEY: WIRED_FRAME, "wires": [
                    {"from": a, "to": b} for a, b in graphview.SCENE_CHAIN]}).to_json()}
         # each bank's voices a new patch starts with, and only their knobs
         voices = {f"{bank.SCHEME}.{n}." for bank in self.banks().values() for n in bank.fresh()}
@@ -952,8 +950,7 @@ class LoadedPatch:
                   or _bank_prefix(k) in voices}
         doc["values"] = values
         if at is not None:
-            doc[LAYOUT_KEY] = graphview.new_layout(
-                at, channel_name(media_channels.FIRST))
+            doc[LAYOUT_KEY] = graphview.new_layout(at)
         lib.land_unsaved(GROUP, name, doc)
         self.unsaved = True               # (after the load hook cleared it)
         lib.say(said)

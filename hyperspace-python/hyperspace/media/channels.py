@@ -54,7 +54,7 @@ from .transport import LOOPS, Transport
 # the letters a channel is named by; which of them a deck has is its
 # patch's graph's (`Channels.hold`)
 CHANNELS = "abcdefghijklmnopqrstuvwxyz"
-FIRST = CHANNELS[0]      # the channel a new patch has
+FIRST = CHANNELS[0]      # the lowest letter: the first channel a patch is given
 BIN = 16
 FITS = ("cover", "contain", "stretch")
 EMPTY = "empty"          # a bin entry with nothing in it: black

@@ -2275,13 +2275,10 @@ def chain_layout(names: Iterable[str], at: tuple[float, float]) -> dict[str, lis
     return {f"render:{n}": [round(x + i * COL_W), round(y)] for i, n in enumerate(names)}
 
 
-def new_layout(at: tuple[float, float], channel: str) -> dict[str, list[int]]:
-    """A new loadable patch's layout from `at`: its channel (`channel`, a
-    canvas name) first, then the scene chain (`NEW_CHAIN`) one column on —
-    the picture flows left to right."""
-    x, y = at
-    return {f"render:{channel}": [round(x), round(y)],
-            **chain_layout(NEW_CHAIN, (x + COL_W, y))}
+def new_layout(at: tuple[float, float]) -> dict[str, list[int]]:
+    """A new loadable patch's layout from `at`: the scene chain
+    (`NEW_CHAIN`), the picture flowing left to right."""
+    return chain_layout(NEW_CHAIN, at)
 
 
 def area_of(n: VNode) -> str:
