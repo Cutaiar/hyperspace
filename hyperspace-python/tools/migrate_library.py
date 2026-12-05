@@ -802,11 +802,11 @@ def group_plan(library: Path) -> tuple[list[tuple[Path, Path, bytes]], list[str]
             for other in moved:
                 _companion(library, path, folder.name, other, todo, said)
             # (under its group as named today: `cameraids.GROUPS`)
-            group = str(new.get(patches.GROUP_KEY) or folder.name)
-            dest = library / "patches" / group / path.name
+            group = _renamed_group(folder.name, new.get(patches.GROUP_KEY))
+            dest = _group_folder(library, group) / path.name
             data = _json_text(new).encode()
-            if dest.exists() and dest not in _moved_away(todo) and dest.read_bytes() != data:
-                said.append(f"{folder.name}/{path.name}: patches/{folder.name}/{path.name} "
+            if not _takes(dest, data, todo):
+                said.append(f"{folder.name}/{path.name}: patches/{group}/{path.name} "
                             "holds another file — left as it is")
                 continue
             todo.append((path, dest, data))
@@ -837,17 +837,48 @@ def group_plan(library: Path) -> tuple[list[tuple[Path, Path, bytes]], list[str]
             if new == doc:
                 continue                         # (already current, in today's ids)
             dest = path
-            group = new.get(patches.GROUP_KEY)
-            if folder != folders[0] and isinstance(group, str) and group != folder.name:
+            data = _json_text(new).encode()
+            group = _renamed_group(folder.name, new.get(patches.GROUP_KEY))
+            if folder != folders[0] and group != folder.name:
                 # a group renamed (`cameraids.GROUPS`): into today's group's folder
-                dest = folders[0] / group / path.name
-                data = _json_text(new).encode()
-                if dest.exists() and dest not in _moved_away(todo) and dest.read_bytes() != data:
+                dest = _group_folder(library, group) / path.name
+                if not _takes(dest, data, todo):
                     said.append(f"{where}: patches/{group}/{path.name} holds another file — "
                                 "left as it is")
                     continue
-            todo.append((path, dest, _json_text(new).encode()))
+            todo.append((path, dest, data))
     return todo, said
+
+
+def _renamed_group(folder: str, group) -> str:
+    """The folder a group patch found in `folder` lands in: today's name of
+    that folder's group when the patch's own group is it (`cameraids.GROUPS`),
+    else the folder it is in. Only a rename the tool knows moves a file; a
+    group a document names is never a path."""
+    from tools.migration.cameraids import GROUPS
+    return group if GROUPS.get(folder) == group else folder
+
+
+def _group_folder(library: Path, group: str) -> Path:
+    """``<library>/patches/<group>``, refused (ValueError) unless `group` is
+    one plain path component and the folder stays under the library."""
+    if (not group or group in (".", "..") or "/" in group or "\\" in group
+            or Path(group).is_absolute()):
+        raise ValueError(f"group {group!r} is no folder name")
+    out = library / "patches" / group
+    if not out.resolve().is_relative_to(library.resolve()):
+        raise ValueError(f"group {group!r} leaves the library")
+    return out
+
+
+def _takes(dest: Path, data: bytes, todo) -> bool:
+    """Whether `dest` may take `data` in `group_plan`'s list: no file there
+    (or one the list moves away), or the same bytes; and no write the list
+    already plans there of other bytes."""
+    planned = [d for _src, to, d in todo if to == dest]
+    if any(d != data for d in planned):
+        return False
+    return not dest.exists() or dest in _moved_away(todo) or dest.read_bytes() == data
 
 
 def _moved_away(todo) -> set[Path]:

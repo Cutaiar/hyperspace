@@ -3976,16 +3976,19 @@ class Renderer:
 
         `pose_shape` (the CPU half, once a frame) then
         `draw_posed` (through the scene's camera, once a scene)."""
-        self.draw_posed(self.pose_shape(s, w, h, dpr, t_now), s, camera, clear=clear)
+        self.draw_posed(self.pose_shape(s, w, h, dpr, t_now, camera), s, camera, clear=clear)
 
     def pose_shape(self, s: ViewState, w: int, h: int, dpr: float = 1.0,
-                   t_now: float | None = None) -> PosedShape:
+                   t_now: float | None = None, camera: CameraState | None = None
+                   ) -> PosedShape:
         """The shape's CPU half of the scene pass (one world, any number of
         cameras): its 4D turn and projection to 3D
         (`shapeframe.frame`), its painter sort and its depth cue, and the
         faces', edges' and points' vertices — none of it the eye's — made once
         a frame however many scenes see it (`graph.Shape.posed`), each drawing
-        it through its own eye (`draw_posed`)."""
+        it through its own camera (`draw_posed`). A fractal's cells are culled
+        through `camera` (None: the first scene's, `view.scene_camera`; a
+        standalone draw passes the camera it draws through)."""
         # the camera: the shape's world transform, as the vertex shaders take
         # it (column-major). Two ways to place the copies: a flat layout (or
         # one copy) with Fit off is the field it always was — the copies'
@@ -4016,7 +4019,7 @@ class Renderer:
         # with the 3D switch holding it (ShapeState.held) by its 3D angles alone
         # —, a scene each layer at its own (the catalog), a fractal made
         # for the frame (fractal.py). The offset turns a 3D shape's cue; a fractal culls by it
-        sf = shapeframe.frame(sh, w, h, off, scene_camera(s))
+        sf = shapeframe.frame(sh, w, h, off, scene_camera(s) if camera is None else camera)
         g, P, w4, pd = sf.g, sf.P, sf.w4, sf.pd
         # a scene's per-layer weights (geometry._scene_style), else None
         st = sf.style

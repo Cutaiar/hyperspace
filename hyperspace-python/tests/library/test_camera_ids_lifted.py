@@ -136,6 +136,66 @@ def test_the_tool_moves_each_group_patch_into_its_groups_folder_today(tmp_path):
     assert not (tmp_path / "patches" / "eye").exists() and again == []
 
 
+def test_two_placement_presets_of_one_name_never_write_over_each_other(tmp_path):
+    """An old module preset `camera/wide.json` and a patch `patches/camera/wide.json`
+    both land at `patches/transform/wide.json`: the first moves, the second,
+    of other values, is left where it is and said; of the same values, it
+    moves too."""
+    def write(where, doc):
+        where.parent.mkdir(parents=True, exist_ok=True)
+        where.write_text(json.dumps(doc))
+    old = tmp_path / "camera" / "wide.json"
+    patch = tmp_path / "patches" / "camera" / "wide.json"
+    write(old, {"schema": "hyperspace.preset/1", "name": "wide", "group": "camera",
+                "values": {"shape.1.scale": 0.5}})
+    write(patch, {"schema": "hyperspace.patch/10", "name": "wide", "group": "camera",
+                  "values": {"shape.1.scale": 0.25}})
+    tool = _tool()
+    try:
+        todo, said = tool.group_plan(tmp_path)
+        assert tool.group_write(todo) == []
+        dest = tmp_path / "patches" / "transform" / "wide.json"
+        assert json.loads(dest.read_text())["values"] == {"shape.1.scale": 0.5}
+        assert patch.exists() and json.loads(patch.read_text())["schema"] == "hyperspace.patch/10"
+        assert said == [("patches/camera/wide.json: patches/transform/wide.json holds another "
+                        "file — left as it is")]
+        # the same values: the second lands on the first, bytes equal, and both move
+        write(old, {"schema": "hyperspace.preset/1", "name": "wide", "group": "camera",
+                    "values": {"shape.1.scale": 0.5}})
+        dest.unlink()
+        patch.write_text(json.dumps({"schema": "hyperspace.patch/10", "name": "wide",
+                                     "group": "camera", "values": {"shape.1.scale": 0.5}}))
+        todo, said = tool.group_plan(tmp_path)
+        assert said == [] and tool.group_write(todo) == []
+        assert not old.exists() and not patch.exists()
+        assert json.loads(dest.read_text())["values"] == {"shape.1.scale": 0.5}
+    finally:
+        del sys.modules["migrate_library_cameras"]
+
+
+def test_a_patchs_group_is_never_a_path(tmp_path):
+    """Only a rename the tool knows moves a group patch (`cameraids.GROUPS`):
+    a group a document names stays a word, and a folder name that is no
+    plain component, or leaves the library, is refused."""
+    where = tmp_path / "patches" / "camera" / "evil.json"
+    where.parent.mkdir(parents=True)
+    where.write_text(json.dumps({"schema": "hyperspace.patch/10", "name": "evil",
+                                 "group": "../../outside", "values": {"eye.fov": 20.0}}))
+    tool = _tool()
+    try:
+        todo, _ = tool.group_plan(tmp_path)
+        assert [dest for _src, dest, _ in todo] == [where]          # rewritten in place
+        assert tool._renamed_group("camera", "transform") == "transform"
+        assert tool._renamed_group("camera", "../x") == "camera"
+        assert tool._renamed_group("view", "camera") == "view"
+        for bad in ("", ".", "..", "a/b", "a\\b", "/abs", "../up"):
+            with pytest.raises(ValueError):
+                tool._group_folder(tmp_path, bad)
+        assert tool._group_folder(tmp_path, "transform") == tmp_path / "patches" / "transform"
+    finally:
+        del sys.modules["migrate_library_cameras"]
+
+
 def test_a_bindings_nine_names_the_cameras_params_and_nothing_else():
     doc = {"schema": "hyperspace.bindings/9", "profile": "apc40",
            "bindings": [{"source": "cc:0:51", "target": "eye.fov", "op": "abs"},
