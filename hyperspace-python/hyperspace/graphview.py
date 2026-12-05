@@ -7480,6 +7480,11 @@ def render_drop(edit: Edit, node: str) -> str | None:
     return _land(edit, doc, f"delete {name}", f"{label} deleted{also}")
 
 
+# where the hands are drawn is a wire, never a setting of the hands node
+HANDS_INTO_IS_A_WIRE = ("{hands} into: the hands go into the scene by a wire — "
+                        "wire {hands} into scene.geometry")
+
+
 def render_set(edit: Edit, node: str, **settings) -> str | None:
     name, why = spec_name(node, edit.render)
     if name is None:
@@ -7490,7 +7495,7 @@ def render_set(edit: Edit, node: str, **settings) -> str | None:
         hands = name if kind == "hands" else rgraph.hands_of(name)
         _, n = rgraph.split_instance(hands)
         if "into" in settings:
-            return rgraph.INTO_IS_A_WIRE.format(hands=hands)
+            return HANDS_INTO_IS_A_WIRE.format(hands=hands)
         e = _hands_entry(doc, n)
         if e is None:
             if n > 1:

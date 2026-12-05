@@ -2750,6 +2750,39 @@ def lookbacks(doc: dict, specs: Specs | None = None) -> tuple[dict, list[str]]:
     return out, notes
 
 
+STALE_PLACEMENT_NOTE = "{name}: its {key} {where!r} was not read since /7 — left out"
+STALE_ECHO_NOTE = "echo.{k}: the look-back's frame, an entry nothing reads — left out"
+
+
+def stale_entries(doc: dict) -> tuple[dict, list[str]]:
+    """A whole loadable patch whose wired frame keeps none of the words a
+    wired frame's reader passed over: an effect entry's `after` / `into`
+    (not read since `/7`: the effect stands where its wires put it) and an
+    `echo` entry (no wire of a wired frame reads one). Returns (the
+    document, the notes); the document itself when it holds neither."""
+    section = doc.get("graph") if isinstance(doc, dict) else None
+    if (not isinstance(section, dict) or section.get(G.FRAME_KEY) != G.WIRED_FRAME
+            or not isinstance(section.get("nodes", []), list)):
+        return doc, []
+    nodes, notes = [], []
+    for e in section.get("nodes", []):
+        if isinstance(e, dict) and e.get("kind") == "echo":
+            notes.append(STALE_ECHO_NOTE.format(k=e.get("index")))
+            continue
+        if isinstance(e, dict) and e.get("kind") == "effect":
+            for key in O.PLACE_KEYS:
+                if key in e:
+                    n = e.get("instance", 1)
+                    name = G.instance_name(e.get("file"), n if isinstance(n, int) else 1)
+                    notes.append(STALE_PLACEMENT_NOTE.format(name=name, key=key,
+                                                             where=e[key]))
+            e = {k: v for k, v in e.items() if k not in O.PLACE_KEYS}
+        nodes.append(e)
+    if not notes:
+        return doc, []
+    return {**doc, "graph": {**section, "nodes": nodes}}, notes
+
+
 # ---------------------------------------------------------------- the dream
 
 # A saved dream (`{"kind": "dream"}`) opens as public parts folded
@@ -3419,4 +3452,7 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
     # a saved dream made public parts, last, whatever the version
     doc, dream_notes = dreams(doc, specs)
     migrate_notes += dream_notes
+    # and the words a wired frame's reader passed over, left out
+    doc, stale_notes = stale_entries(doc)
+    migrate_notes += stale_notes
     return Forward(doc, tuple(notes), tuple(migrate_notes), migrated, frozenset(from_show))
