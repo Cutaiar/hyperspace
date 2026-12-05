@@ -83,23 +83,10 @@ has no output pin. Sink rows are not drawn.
 loadable patch's (`loadable.LAYOUT_KEY`) for the nodes a loadable patch holds (modifiers,
 macros, the render nodes and their params, a patch group's node,
 the LFOs, the envelopes, the sequencer) and the show's for the meta controller's
-(devices, sources, the analyzer, the outputs, a shared meta group's node). An unplaced node is laid out in its
-**area** (the canvas organised by concern), left to right: *controllers* (the devices, the
-keys, a placeholder) → *audio* (the analyzer, the band,
-tempo, master, audio and scene params; the small *other* area — the
-loadable patch, ui and desk params — stacked under it) → *modulation* (the LFOs,
-the modifiers, the macros) → *media* (by primitive: the
-channels, the pattern, the switches, and any
-effect or composite made of the media alone, `media_made`; the
-delays) → *scene* (the shape, the hands, their layers and guides, a
-cloud, the camera, the scene that draws them) →
-*effects* (the effects — the dream, the Trail and Read among them — an
-effect's slots on its node, the composites, a resize) → *outputs* (All outputs,
-then each window). Every wire runs right but the effects' wrapped rows,
-a scene picture taken back into a switch, and what is kept for the next
-frame — into `lookback.capture`, into a delay (`returns`). `AREA` is the one table (`area_of`);
-each area's title is drawn on the canvas over its first column
-(`layout`). A node with nothing in and nothing out (`VNode.idle`: an
+(devices, sources, the analyzer, the outputs, a shared meta group's node). An unplaced node is laid out by
+its cables alone (the flow layout, `flow`): one column past the deepest
+node feeding it, so every wire runs right but a loop's closing one and
+what is kept for the next frame (`kept`: into a delay). A node with nothing in and nothing out (`VNode.idle`: an
 unused macro, an unpatched LFO, a group node no cable reaches, a lost
 device with no rows) is not drawn until it is wired or picked onto the
 canvas (`layout`'s `revealed`).
@@ -244,7 +231,7 @@ class VNode:
     in drawing order, `grey` (a device that is not connected, a source no
     device publishes), `status` (the device's, said on hover), `ref` the
     live object it stands for (the device, the render node, the
-    `Modifier`), `column` (auto_layout's)."""
+    `Modifier`)."""
 
     id: str
     kind: str
@@ -253,7 +240,6 @@ class VNode:
     grey: bool = False
     status: str = ""
     ref: Any = None
-    column: int = 0
     # a layered device's node is one layer's (`layer`, of the
     # device of `role`), lit while that layer is up (`up`, `refresh`); a
     # `placeholder` is a role this environment lists no device for (grey, its
@@ -265,10 +251,8 @@ class VNode:
     # how many cables start or end on this node (`build`), for
     # its collapsed lines
     wires: int = 0
-    # the concern area the canvas lays this node out in
-    # (`area_of`, `AREA`), and whether it sits with nothing in and nothing
-    # out (`build`: not drawn until it is wired or picked)
-    area: str = ""
+    # whether it sits with nothing in and nothing out (`build`: not drawn
+    # until it is wired or picked)
     idle: bool = False
     # an effect switched off (`effect_off`): in the section and drawn, its
     # title quiet — the picture passes it by
@@ -738,7 +722,7 @@ def _port_type(kind: str) -> str:
 # window always, the eight
 # channels (idle while unwired) and the look's camera. Each node's `ref` is the
 # render node the renderer built for that name, else a stand-in of its
-# kind (`_stand_in`: never built into a graph, never run), so its area, its
+# kind (`_stand_in`: never built into a graph, never run), so its
 # side panel and its page are its kind's whatever was built. A node the
 # section declares or wires that reaches no sink (`unreached`) is drawn
 # faint, "reaches nothing", its wires in, so it can be wired on. Nothing
@@ -758,7 +742,7 @@ def needs_input(n) -> str:
     takes = rgraph.effect_ports(rgraph.effect_of(name) or name)[1].get("image")
     return "a field" if takes == rgraph.FIELD else "a picture"
 MAKER_KINDS = ("effect", "composite", "switch")    # (`unreached` before the wired frame)
-D1_AFTER = "sits after"     # a cable drawn from an `after` effect (`build`, `returns`)
+D1_AFTER = "sits after"     # a cable drawn from an `after` effect (`build`, `kept`)
 
 # a node's title by its kind …
 LABELS: dict[str, str] = {
@@ -1394,43 +1378,6 @@ def frame_of(spec, render_graph=None):
     return rgraph.read_graph({rgraph.FRAME_KEY: rgraph.WIRED_FRAME})
 
 
-# (a resize of the media alone counts too: `channel.a → resize → acid.2`
-# runs on from the media, as a switch over the channels does)
-MEDIA_MADE = (rgraph.Effect, rgraph.Composite, rgraph.SwitchNode, rgraph.ResizeNode)
-
-
-def media_made(r) -> bool:
-    """Is render node `r` an effect, composite or switch whose picture is
-    made of the media alone: every path back
-    from it through its picture inputs starts at a channel or the pattern,
-    and there is one. Such a node is a branch of the media and sits in the
-    media area, so `channel.a → acid.2 → shape.faces` runs left to right."""
-    if not isinstance(r, MEDIA_MADE):
-        return False
-    seen: set[int] = set()
-    todo = [r]
-    heads = 0
-    while todo:
-        n = todo.pop()
-        if id(n) in seen:
-            continue
-        seen.add(id(n))
-        if isinstance(n, (rgraph.MediaNode, rgraph.PatternNode)):
-            heads += 1
-            continue
-        if isinstance(n, rgraph.Scene):
-            # a scene picture (its faces' pattern is a wire, and a scene of
-            # patterned faces is still the scene)
-            return False
-        ins = [x for x in getattr(n, "inputs", {}).values() if x is not None]
-        if not ins:
-            if n is not r:
-                return False            # a scene picture (the scene …)
-            continue
-        todo.extend(ins)
-    return heads > 0
-
-
 def build(table: Bindings, reg: Registry, router: Router | None = None, devices=None,
           render_graph: rgraph.Graph | None = None, spec=None, *, lanes=None,
           bands: Iterable[str] | None = None, slots=(), bus_cuts=None,
@@ -1658,8 +1605,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                 continue
             stood.add(name)
         refs[name] = r
-    # a stand-in's inputs are the section's wires into it (what the layout
-    # reads its picture as made of: `media_made`)
+    # a stand-in's inputs are the section's wires into it
     for w in frame.all_wires():
         r, src = refs.get(w.node), refs.get(w.src)
         if w.node in stood and src is not None and w.port in r.INPUTS:
@@ -1969,10 +1915,9 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         if (cloud is not None and isinstance(r, rgraph.PointCloud)
                 and r.role and r.role in sensor_roles):
             cloud.label = cloud.label.replace(LABELS["cloud"], KINECT_CLOUD, 1)
-    # each node's area, and which sit with nothing in and out
+    # which nodes sit with nothing in and out
     named = {b.scale for b in routes if b.scale} | {b.when for b in routes if b.when}
     for n in nodes.values():
-        n.area = area_of(n)
         # a node of the section that reaches nothing
         # is drawn faint, and so never idle — it was just added, or it
         # waits to be wired in; a channel with no cable is idle, as an
@@ -1982,10 +1927,6 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         n.idle = not n.faint and is_idle(n, macros, named)
         n.off = effect_off(n, reg)
     view.nodes = list(nodes.values())
-    # an effect is laid where its consumers are (`laid_areas`)
-    for nid, area in laid_areas(view).items():
-        nodes[nid].area = area
-    _columns(view, render_graph)
     attach_groups(view, groups, table)      # after the nodes and cables
     refresh(view, reg, router, lanes)
     return view
@@ -2186,70 +2127,6 @@ def seq_key(reg: Registry) -> tuple:
 
 # ---------------------------------------------------------------- layout
 
-# The canvas is organised by concern, in areas laid left to right so the
-# wires read one way: the controllers, the audio (the analyzer is a
-# source: what the music says, read by the modulation and the look), the
-# modulation (the LFOs, the modifiers, the macros), the media (the eight
-# channels are sources of pictures, what the folder and the feeds say,
-# read by the shaders and by the faces), then the areas by primitive, the
-# way a picture is made, in the render graph's own order: the scene, the
-# effects, the outputs. A group no area claims goes to the small `OTHER`
-# area, stacked under the audio in its column.
-CONTROLLERS, AUDIO, MODULATION, MEDIA = "controllers", "audio", "modulation", "media"
-SCENE_AREA, EFFECTS_AREA, OUTPUTS_AREA = "scene", "effects", "outputs"
-OTHER = "other"
-AREAS = (CONTROLLERS, AUDIO, MODULATION, MEDIA, SCENE_AREA, EFFECTS_AREA,
-         OUTPUTS_AREA)                                       # left to right
-SHARES = {OTHER: AUDIO}       # an area drawn under another's, in its column
-ORDER = (CONTROLLERS, AUDIO, OTHER, MODULATION, MEDIA, SCENE_AREA, EFFECTS_AREA,
-         OUTPUTS_AREA)
-
-# the one table: a node's area by its kind, a group node by its id
-# (``group:<param group>``), a render node by its class (or a base class)
-AREA: dict[str, str] = {
-    # by kind
-    "device": CONTROLLERS, "source": CONTROLLERS,
-    "analyzer": AUDIO,
-    "lfo": MODULATION, "env": MODULATION, SEQ: MODULATION,
-    "modifier": MODULATION, "macro": MODULATION,
-    "output": OUTPUTS_AREA, "channel": MEDIA,
-    # a group node, by its param group
-    "group:band": AUDIO, "group:bands": AUDIO, "group:tempo": AUDIO,
-    "group:master": AUDIO, "group:audio": AUDIO, "group:scene": AUDIO,
-    "group:mod": MODULATION, "group:macro": MODULATION,
-    "group:env": MODULATION, "group:seq": MODULATION,
-    "group:pad": CONTROLLERS,
-    "group:view": SCENE_AREA, "group:rot": SCENE_AREA, "group:pattern": SCENE_AREA,
-    "group:transform": SCENE_AREA, "group:camera": SCENE_AREA, "group:ghost": SCENE_AREA,
-    "group:hands": SCENE_AREA, "group:cloud": SCENE_AREA,
-    "group:fx": EFFECTS_AREA,
-    "group:output": OUTPUTS_AREA, "group:overlay": OUTPUTS_AREA,
-    "group:media": MEDIA, "group:switch": MEDIA,
-    # a render node, by its class. The scene: what it draws and what it is
-    # laid on — the shape, the hands, their layers and guides, a cloud
-    "Shape": SCENE_AREA, "Hands": SCENE_AREA, "HandsLayer": SCENE_AREA, "Readout": SCENE_AREA,
-    "PointCloud": SCENE_AREA, "Scene": SCENE_AREA, "CameraNode": SCENE_AREA,
-    # the effects (the dream among them) and what lays or crops a picture
-    # between them
-    "Effect": EFFECTS_AREA, "Composite": EFFECTS_AREA, "ResizeNode": EFFECTS_AREA,
-    # the windows, All outputs and the canvas
-    "Output": OUTPUTS_AREA, "GroundNode": OUTPUTS_AREA, "Canvas": OUTPUTS_AREA,
-    # the media channels, and the pictures made
-    # beside them: the pattern the faces draw, a switch picking one of them,
-    # a delay's last frame — and any effect or composite made of the media
-    # alone (`media_made`, by `area_of`)
-    "MediaNode": MEDIA, "PatternNode": MEDIA, "SwitchNode": MEDIA, "Delay": MEDIA,
-}
-# An area's title over its column, lower case like the rest of the
-# interface. Nothing stores one: an area is keyed by its constant, never
-# by its title.
-TITLES = {CONTROLLERS: "controllers", AUDIO: "audio", OTHER: "other",
-          MODULATION: "modulation", MEDIA: "media", SCENE_AREA: "scene",
-          EFFECTS_AREA: "effects", OUTPUTS_AREA: "outputs"}
-# a title too long for its room at the floor size
-SHORT_TITLES = {CONTROLLERS: "ctrl", AUDIO: "aud", OTHER: "oth", MODULATION: "mod",
-                MEDIA: "med", SCENE_AREA: "scn", EFFECTS_AREA: "fx",
-                OUTPUTS_AREA: "out"}
 # The canvas's text, boxes, pins and spacing are all a quarter bigger than
 # the panel's — one factor, so the
 # layout's units still hold what the page draws in them; each unit whole
@@ -2264,7 +2141,6 @@ HEAD_H = float(round(34 * SCALE))  # a node's title and padding
 # how much room a steep cable is given (`LANE_MAX`)
 BAND_AIR = float(round(7 * SCALE))
 GAP = float(round(28 * SCALE))     # between two nodes of a column
-TITLE_H = float(round(64 * SCALE))  # an area's title, above its first node
 
 
 def chain_layout(names: Iterable[str], at: tuple[float, float]) -> dict[str, list[int]]:
@@ -2282,105 +2158,6 @@ def new_layout(at: tuple[float, float], channel: str) -> dict[str, list[int]]:
     x, y = at
     return {f"render:{channel}": [round(x), round(y)],
             **chain_layout(NEW_CHAIN, (x + COL_W, y))}
-
-
-def area_of(n: VNode) -> str:
-    """The area node `n` is laid out in (`AREA`): a group node by its id, a
-    render node by its class or a base of it (a render class no row names
-    is an effect's: it is in the picture's chain), every other node by its
-    kind; a node the table does not name is `OTHER`. An
-    effect, composite or switch made of the media alone (`media_made`) is
-    the media's."""
-    if n.kind == "group":
-        return AREA.get(n.id, OTHER)
-    if n.kind in FRAME_VKINDS and n.ref is not None:
-        if media_made(n.ref):
-            return MEDIA
-        for cls in type(n.ref).__mro__:
-            if cls.__name__ in AREA:
-                return AREA[cls.__name__]
-        return EFFECTS_AREA
-    return AREA.get(n.kind, OTHER)
-
-
-def area_column(area: str) -> int | None:
-    """Area `area`'s place left to right (`AREAS`; an area drawn under
-    another's, `SHARES`, at that one's); None for an area of no column."""
-    area = SHARES.get(area, area)
-    return AREAS.index(area) if area in AREAS else None
-
-
-def laid_areas(view: View) -> dict[str, str]:
-    """The nodes `area_of` lays in the effects
-    that are laid where their consumers are instead, so no cable runs back
-    across areas — by node id, the area each is laid in.
-
-    An effect, composite or resize (a node of the frame `area_of`
-    gives the effects) whose consumers sit left of the effects is laid in
-    the leftmost of their areas that is not left of what feeds it: with
-    one consumer area, that area; with several, the leftmost. Tie-breaks: a consumer left of what feeds the
-    node (a picture of the scene taken back into a switch) is a return by
-    design and does not count; neither does a cable kept for the next
-    frame (`kept`: into a delay's `image`) — such a cable
-    is not counted as a consumer but still counts in `makers`, as a feed
-    bounding its taker from the left, so "not left of what feeds it"
-    holds across every drawn cable, kept ones included; a consumer of
-    no area is not counted; a chain whose only consumer is in another area
-    goes there whole (consumers first, to a fixed point); what feeds the
-    node bounds it from the left (a node of the chain at the earliest
-    area its own feeds allow). A node with no consumer left of the
-    effects keeps the effects.
-
-    This names an *area*, the one `layout` lays an unplaced node in — a
-    node with a saved position keeps it (`layout` skips what `placed`
-    holds), nothing re-lays on a later frame, and a tidy lays out by the
-    same areas."""
-    by = {n.id: n for n in view.nodes}
-    col = {k: area_column(n.area) for k, n in by.items()}
-    free = [k for k, n in by.items() if n.kind in FRAME_VKINDS and n.area == EFFECTS_AREA]
-    if not free:
-        return {}
-    makers: dict[str, list[str]] = {}
-    takers: dict[str, list[str]] = {}
-    for c in view.cables:
-        a, b = node_of(view, c.src_port), node_of(view, c.dst_port)
-        if a == b or a not in by or b not in by:
-            continue
-        makers.setdefault(b, []).append(a)
-        if not kept(c, by[b]):
-            takers.setdefault(a, []).append(b)
-    movable = set(free)
-    # The caps (len(free) + 1 passes each): a pass carries a change one more
-    # node along a chain, so for any chain without a loop — all a built
-    # graph can hold (a loop closes only through a kept cable, which is no
-    # consumer here) — both passes settle before the cap. Should a cap be
-    # hit, the result is partial: some nodes not yet where the rule would
-    # lay them (never a saved position moved; only areas named).
-    # the earliest column each may sit at: past every fixed node feeding it
-    lo = dict.fromkeys(free, 0)
-    for _ in range(len(free) + 1):
-        moved = False
-        for k in free:
-            feeds = [lo[m] if m in movable else col[m] for m in makers.get(k, ())]
-            v = max((f for f in feeds if f is not None), default=0)
-            if v > lo[k]:
-                lo[k], moved = v, True
-        if not moved:
-            break
-    # where each is laid: the leftmost of its consumers' (as laid) not left of `lo`
-    home = {k: col[k] for k in free}
-    at = dict(home)
-    for _ in range(len(free) + 1):
-        moved = False
-        for k in free:
-            seen = [at[t] if t in movable else col[t] for t in takers.get(k, ())]
-            seen = [s for s in seen if s is not None and s >= lo[k]]
-            v = min(seen) if seen and min(seen) < home[k] else home[k]
-            if v != at[k]:
-                at[k], moved = v, True
-        if not moved:
-            break
-    return {k: AREAS[at[k]] for k in free if at[k] != home[k]}
 
 
 # which kinds may sit idle (`is_idle`): a node of any other kind is always
@@ -2462,13 +2239,11 @@ LEAVE_WORDS = "a node mode cable is no row: leave the node to end it (right-clic
 # layered drawing (Sugiyama's method, kept small), in four steps, each one
 # tunable below:
 #
-# 1. columns (`_ranks`): each node's *band* (`BANDS`, by its area) is a run
-#    of columns; the bands follow one another left to right, and inside a
-#    band a node sits one column past the deepest node of its band that
-#    feeds it — so every cable inside a band runs right, and so does every
-#    cable between bands (`laid_areas` keeps a cable from running back
-#    across areas). A node fed by nothing of its band sits just left of
-#    what it feeds there, not at the band's edge.
+# 1. columns (`_ranks`): a node sits one column past the deepest node that
+#    feeds it, so every cable runs right but a loop's closing one. A node
+#    fed by nothing sits just left of the nearest node it feeds, not at the
+#    canvas's left edge; a node with no cable at all sits in the first
+#    column.
 # 2. lanes: a cable that passes columns gets a *lane* in each (a short
 #    stand-in item, `LANE_H` tall), so the column makes room for it rather
 #    than drawing a node across it.
@@ -2482,15 +2257,6 @@ LEAVE_WORDS = "a node mode cable is no row: leave the node to end it (right-clic
 #    picture cable pulls `PICTURE_PULL` times as hard, so the signal chain
 #    reads as one straight run.
 
-# a node's band by its area: the bands run left to right in their numbers'
-# order; two areas of one band share its columns, laid by their cables
-BANDS: dict[str, int] = {
-    CONTROLLERS: 0, AUDIO: 0, OTHER: 0,          # what moves the params
-    MODULATION: 1,                               # LFOs, modifiers, macros
-    MEDIA: 2, SCENE_AREA: 2,                     # what makes a picture: the shape, the hands
-    EFFECTS_AREA: 3,                             # what works on a picture
-    OUTPUTS_AREA: 4,
-}
 FLOW_GAP = GAP * 1.5        # between two nodes of a column ("room to breathe")
 LANE_H = ROW_H * 0.6        # a passing cable's room in a column
 PICTURE_PULL = 4.0          # a picture cable's pull on its ends, a value cable's 1
@@ -2521,28 +2287,21 @@ def _flow_links(view: View, ids: set[str]) -> dict[tuple[str, str], float]:
     return out
 
 
-def band_of(n: VNode) -> int:
-    """Node `n`'s band (`BANDS`); an area no row names (or none: a
-    hand-made view), after the last."""
-    return BANDS.get(n.area, max(BANDS.values()) + 1)
-
-
 def _ranks(nodes: list[VNode], links: Iterable[tuple[str, str]]) -> dict[str, int]:
-    """Each node's column (step 1 of the flow layout): the bands left to
-    right, a band as many columns as its longest chain of cables; inside
-    one, a node one past the deepest node of its band feeding it (a loop's
-    closing cable left out: a DFS in view order drops each cable back onto
-    its stack), then a node fed by nothing of its band moved right to just
-    left of the nearest node it feeds there."""
-    band = {n.id: band_of(n) for n in nodes}
+    """Each node's column (step 1 of the flow layout): one past the deepest
+    node feeding it (a loop's closing cable left out: a DFS in view order
+    drops each cable back onto its stack), then a node fed by nothing moved
+    right to just left of the nearest node it feeds."""
+    ids = [n.id for n in nodes]
+    known = set(ids)
     succ: dict[str, list[str]] = {}
     for a, b in links:
-        if a != b and a in band and b in band and band[a] == band[b]:
+        if a != b and a in known and b in known:
             succ.setdefault(a, []).append(b)
-    dag: dict[str, list[str]] = {k: [] for k in band}
+    dag: dict[str, list[str]] = {k: [] for k in ids}
     state: dict[str, int] = {}
     post: list[str] = []
-    for root in band:
+    for root in ids:
         if root in state:
             continue
         state[root] = 1
@@ -2563,18 +2322,14 @@ def _ranks(nodes: list[VNode], links: Iterable[tuple[str, str]]) -> dict[str, in
                 stack.pop()
     topo = post[::-1]
     fed = {w for v in dag for w in dag[v]}
-    depth = dict.fromkeys(band, 0)
+    depth = dict.fromkeys(ids, 0)
     for v in topo:
         for w in dag[v]:
             depth[w] = max(depth[w], depth[v] + 1)
     for v in post:                             # (reverse topological: what it feeds is settled)
         if v not in fed and dag[v]:
             depth[v] = max(depth[v], min(depth[w] for w in dag[v]) - 1)
-    start, col = {}, 0
-    for b in sorted(set(band.values())):
-        start[b] = col
-        col += 1 + max(depth[k] for k in band if band[k] == b)
-    return {k: start[band[k]] + depth[k] for k in band}
+    return depth
 
 
 def _crossings(order: list[list[str]], edges: list[tuple[str, str, float]],
@@ -2740,10 +2495,8 @@ def flow(nodes: list[VNode], links: Mapping[tuple[str, str], float],
         edges.append((prev, b, w * (LANE_PULL if prev != a else 1.0)))
     cols = 1 + max(rank.values(), default=-1)
     order: list[list[str]] = [[] for _ in range(cols)]
-    first = {n.id: (band_of(n), ORDER.index(n.area) if n.area in ORDER else len(ORDER), i)
-             for i, n in enumerate(nodes)}
-    for k in sorted(by, key=first.__getitem__):
-        order[rank[k]].append(k)
+    for n in nodes:                        # in view order, until `_order` sorts them
+        order[rank[n.id]].append(n.id)
     for a, b, _ in edges:                  # each lane after its maker's, in the order made
         if b.startswith("lane:"):
             order[rank[b]].append(b)
@@ -2754,7 +2507,7 @@ def flow(nodes: list[VNode], links: Mapping[tuple[str, str], float],
 
 def _grid(view: View, revealed: set):
     """The nodes the canvas lays out — every node but an idle one, and an
-    idle channel in `revealed` (laid with the media) — and their links
+    idle channel in `revealed` — and their links
     (`_flow_links`)."""
     def gridded(n: VNode) -> bool:
         return not n.idle or (n.id in revealed and n.kind == "channel")
@@ -2763,71 +2516,18 @@ def _grid(view: View, revealed: set):
     return nodes, _flow_links(view, {n.id for n in nodes})
 
 
-def _columns(view: View, render_graph=None) -> None:
-    """Each node's column on the default canvas (no idle node revealed):
-    the flow layout's (`_ranks`); an idle node its area's first column."""
-    for n in view.nodes:
-        if not n.area:
-            n.area = area_of(n)
-    nodes, links = _grid(view, set())
-    cols = _ranks(nodes, links)
-    first: dict[str, int] = {}
-    for n in nodes:
-        first[n.area] = min(first.get(n.area, cols[n.id]), cols[n.id])
-    for n in view.nodes:
-        n.column = cols.get(n.id, first.get(n.area, 0))
-
-
 @dataclass
 class Layout:
-    """`layout`'s answer: a position for each node (`nodes`), each area's
-    title (`titles`, over its first column); how many columns
-    each area spans (`spans`); each laid-out node's column (`cols`) and row
-    (`rows`: 0 for every node since the flow layout, which wraps nothing —
-    kept for `returns`)."""
+    """`layout`'s answer: a position for each node (`nodes`) and each
+    laid-out node's column (`cols`)."""
 
     nodes: dict[str, tuple[float, float]] = field(default_factory=dict)
-    titles: dict[str, tuple[float, float]] = field(default_factory=dict)
-    spans: dict[str, int] = field(default_factory=dict)
     cols: dict[str, int] = field(default_factory=dict)
-    rows: dict[str, int] = field(default_factory=dict)
-
-
-# the sinks of the media and the geometry a picture is taken
-# back into — the faces, the pattern's layer, a switch
-TAKEN_BACK = (rgraph.Shape, rgraph.PatternNode, rgraph.SwitchNode)
-
-
-def returns(view: View, lay: Layout) -> set[str]:
-    """The ids of the wires that run back by design: a wire from one row
-    of a wrapped chain to a later one (none under the flow layout, which
-    wraps nothing: every row is 0); a picture the
-    scene made, taken back into a sink that sits left of where it was made
-    (`TAKEN_BACK`: `scene → acid.2 → switch.<n>.in1`; into the faces or the
-    pattern such a picture is a loop — the scene draws
-    them — and is never built) — a picture made of the media alone sits
-    with the media (`media_made`), so its wire runs right; and
-    every wire into a delay's `image`: what is kept for the frames after,
-    read back where its delay sits.
-    Every other wire runs right."""
-    out = set()
-    order = {a: k for k, a in enumerate(AREAS)}
-    for c in view.cables:
-        a, b = view.node(node_of(view, c.src_port)), view.node(node_of(view, c.dst_port))
-        if a is None or b is None:
-            continue
-        wrapped = (a.area == b.area == EFFECTS_AREA
-                   and lay.rows.get(b.id, 0) > lay.rows.get(a.id, 0))
-        taken = (order.get(a.area, 0) > order.get(b.area, 0) and isinstance(b.ref, TAKEN_BACK)
-                 and c.type in (IMAGE, MASK, FIELD))   # (a promoted mask too, and a field)
-        if kept(c, b) or wrapped or taken:
-            out.add(c.id)
-    return out
 
 
 def kept(c: VCable, b: VNode) -> bool:
     """Is cable `c` (into node `b`) what is kept for the frames after — a
-    loop by design, drawn back where its delay sits (`returns`)? An old
+    loop by design, drawn back where its delay sits? An old
     loadable patch's `after X` effect is drawn where X's readers read it."""
     if isinstance(b.ref, rgraph.Delay) and c.dst_port.endswith("/image"):
         return True
@@ -2873,6 +2573,14 @@ def height(n: VNode, unfolded=frozenset(), collapsed: bool = False) -> float:
     return head + pic + ROW_H * (len(visible(n, unfolded)) + len(sections(n)))
 
 
+def folded_height(g: VGroup) -> float:
+    """A folded group's node as the layout stacks it: its title, a line
+    saying what it holds and one per boundary pin (at most `SUMMARY_LINES`
+    in all), and its picture where it has one."""
+    lines = min(SUMMARY_LINES, 1 + len(g.ports))
+    return HEAD_H + BAND_AIR + ROW_H * lines + (THUMB_H if g.thumb is not None else 0.0)
+
+
 def layout(view: View, placed: Mapping[str, Any] | None = None,
            unfolded=frozenset(),
            collapsed: Callable[[str], bool] | None = None,
@@ -2880,11 +2588,11 @@ def layout(view: View, placed: Mapping[str, Any] | None = None,
            shown: Callable[[str], bool] | None = None) -> Layout:
     """The canvas laid out left to right by the flow layout (`flow`):
     every node `placed` does not hold at its column
-    and height; each area's title in a row over the canvas, over its first
-    column (a title whose column another took moves right inside its own
-    columns, else up a row). An idle node (`VNode.idle`) has no place
-    unless its id is in `revealed`: then a channel is laid with the
-    media, any other under the canvas at its area's title's column. The nodes already placed keep their positions (a tidy passes
+    and height. An idle node (`VNode.idle`) has no place
+    unless its id is in `revealed`: then a channel is laid with the rest,
+    any other under the canvas in the first column. A folded group is laid
+    as one node, and its members from its corner, so the group's node (drawn
+    at their top-left) sits where the layout made room for it. The nodes already placed keep their positions (a tidy passes
     none). `shown(node id)` False leaves a node out altogether (the preset
     only view's hidden nodes: no room for what is not drawn). `collapsed(node
     id)` (the page's default, every node) says which nodes draw only their
@@ -2903,56 +2611,54 @@ def layout(view: View, placed: Mapping[str, Any] | None = None,
         shut = bool(collapsed(n.id)) if collapsed is not None else False
         return height(n, unfolded, shut)
 
-    cols, tops = flow(nodes, links, size)
-    lift = TITLE_H - min(tops.values(), default=0.0)
-    out = Layout(cols=cols, rows=dict.fromkeys(cols, 0))
+    # a folded group is one node on the canvas, so it is one item here: its
+    # members stand aside for it, and take their places from where it lands
+    fold = {nid: g for nid, g in folded(view).items() if nid in ids}
+    packs: dict[str, list[VNode]] = {}
+    items: list[VNode] = []
+    for n in nodes:
+        g = fold.get(n.id)
+        if g is None:
+            items.append(n)
+            continue
+        if g.id not in packs:
+            items.append(VNode(g.id, "group", g.name))
+        packs.setdefault(g.id, []).append(n)
+    heights = {g.id: folded_height(g) for g in fold.values()}
+
+    def room(n: VNode) -> float:
+        return heights[n.id] if n.id in packs else size(n)
+
+    outer: dict[tuple[str, str], float] = {}
+    for (a, b), w in links.items():
+        ab = (fold[a].id if a in fold else a, fold[b].id if b in fold else b)
+        if ab[0] != ab[1]:
+            outer[ab] = min(PICTURE_PULL, outer.get(ab, 0.0) + w)
+    cols, tops = flow(items, outer, room)
+    lift = -min(tops.values(), default=0.0)
+    at = {k: (cols[k] * COL_W, float(round(tops[k] + lift))) for k in cols}
+    for gid, members in packs.items():       # the members, from the group's corner
+        mine = {m.id for m in members}
+        inner = {ab: w for ab, w in links.items() if ab[0] in mine and ab[1] in mine}
+        mcols, mtops = flow(members, inner, size)
+        top = min(mtops.values())
+        for m in members:
+            cols[m.id] = cols[gid] + mcols[m.id]
+            at[m.id] = (at[gid][0] + mcols[m.id] * COL_W,
+                        float(round(at[gid][1] + mtops[m.id] - top)))
+            tops[m.id] = tops[gid]
+        del cols[gid], at[gid]
+    out = Layout(cols=cols)
     for n in nodes:
         if n.id not in placed:
-            out.nodes[n.id] = (cols[n.id] * COL_W, float(round(tops[n.id] + lift)))
-    bottom = max((tops[n.id] + lift + size(n) for n in nodes), default=TITLE_H)
-    # each area: its columns, or (none laid out) the first column of its band's place
-    span: dict[str, list[int]] = {}
-    for n in nodes:
-        span.setdefault(n.area, []).append(cols[n.id])
-    band_at: dict[int, int] = {}
-    for n in nodes:
-        b = band_of(n)
-        band_at[b] = min(band_at.get(b, cols[n.id]), cols[n.id])
-    taken: set[tuple[int, int]] = set()
-    under_at: dict[int, float] = {}
-    for area in ORDER:
-        mine = [n for n in view.nodes if n.area == area and keep(n.id)]
-        if not mine:
+            out.nodes[n.id] = at[n.id]
+    y = max((tops[n.id] + lift + room(n) for n in items), default=0.0) + FLOW_GAP
+    for n in view.nodes:                    # a revealed idle node: under the canvas
+        if n.id in cols or not keep(n.id) or (n.idle and n.id not in seen):
             continue
-        if area in span:
-            lo, hi = min(span[area]), max(span[area])
-        else:
-            b = BANDS.get(area, max(BANDS.values()) + 1)
-            lo = hi = min((c for k, c in band_at.items() if k >= b), default=0)
-        out.spans[area] = hi - lo + 1
-        row = 0
-        while True:
-            free = next((c for c in range(lo, hi + 1) if (row, c) not in taken), None)
-            if free is not None:
-                break
-            row += 1
-        taken.add((row, free))
-        out.titles[area] = (free * COL_W, -row * TITLE_H)
-        under = [n for n in mine if n.idle and n.id in seen and n.id not in cols]
-        if not under:
-            continue
-        y = under_at.get(free, bottom + FLOW_GAP)
-        for n in under:
-            if n.id not in placed:
-                out.nodes[n.id] = (free * COL_W, float(round(y)))
-            y += size(n) + GAP
-        under_at[free] = y
-    y = max(under_at.values(), default=bottom + FLOW_GAP)
-    for n in view.nodes:                    # a node of no area (a hand-made view)
-        if n.id not in cols and n.id not in out.nodes and n.id not in placed and keep(n.id) \
-                and n.area not in ORDER and (not n.idle or n.id in seen):
+        if n.id not in placed:
             out.nodes[n.id] = (0.0, float(round(y)))
-            y += size(n) + GAP
+        y += size(n) + GAP
     return out
 
 
@@ -2962,7 +2668,7 @@ def auto_layout(view: View, placed: Mapping[str, Any] | None = None,
                 revealed: Iterable[str] = (),
                 shown: Callable[[str], bool] | None = None) -> dict[str, tuple[float, float]]:
     """A position for every laid-out node `placed` does not hold: `layout`'s
-    nodes (its titles left out)."""
+    nodes."""
     return layout(view, placed, unfolded, collapsed, revealed, shown).nodes
 
 
@@ -7438,14 +7144,13 @@ def render_key(edit: Edit, node: str, on: bool) -> str | None:
 
 AS_ALL = "as All outputs"      # a window's picture port by the meta controller's bus cable
 NOTHING = "nothing"            # a window's: `ground` wired; All outputs', the capture: no wire
-# the areas a page lists the graph's pictures in (the canvas's, left to right)
-PICTURE_AREA: dict[str, str] = {
-    "channel": MEDIA, "pattern": MEDIA, "switch": MEDIA, "delay": MEDIA,
-    "scene": SCENE_AREA, "layer": SCENE_AREA, "guide": SCENE_AREA,
-    "effect": EFFECTS_AREA, "slot": EFFECTS_AREA, "composite": EFFECTS_AREA,
-    "resize": EFFECTS_AREA,
+# the order a page lists the graph's pictures in, by kind: what brings a
+# picture in, then what draws one, then what works on one
+PICTURE_ORDER: dict[str, int] = {
+    "channel": 0, "pattern": 0, "switch": 0, "delay": 0,
+    "scene": 1, "layer": 1, "guide": 1,
+    "effect": 2, "slot": 2, "composite": 2, "resize": 2,
 }
-PICTURE_AREAS = (MEDIA, SCENE_AREA, EFFECTS_AREA)
 THROUGH_NO_LAYER = ("hands through the effects: All outputs lays no hands layer over its "
                     "picture — wire a hands layer into output.all.hands on GRAPH")
 THROUGH_OWN_PICTURE = ("{label} shows {src} by its own wire: the hands go through All "
@@ -7474,16 +7179,16 @@ def page_spec(spec):
 
 def picture_sources(spec) -> list[str]:
     """Every picture-making node section `spec` reaches or declares
-    (`frame_names`: its entries and its wires' ends), in area order —
-    MEDIA, SCENE, LOOK-BACK, EFFECTS — and section order within one: what
+    (`frame_names`: its entries and its wires' ends), in `PICTURE_ORDER`
+    and section order within one rank: what
     a page's picture combo may offer. No geometry, no window,
     no `ground` (the combo's "nothing" says that). An effect's
     slots past the first right after it, each its own picture. No
     field maker (a field is no picture to pick)."""
-    names = [x for n in frame_names(spec) if kind_of(n) in PICTURE_AREA
+    names = [x for n in frame_names(spec) if kind_of(n) in PICTURE_ORDER
              and _makes(kind_of(n), n) == IMAGE
              for x in (n, *(slot_names(spec, n) if kind_of(n) == "effect" else ()))]
-    return sorted(names, key=lambda n: PICTURE_AREAS.index(PICTURE_AREA[kind_of(n)]))
+    return sorted(names, key=lambda n: PICTURE_ORDER[kind_of(n)])
 
 
 def _window(port: str) -> int | None:

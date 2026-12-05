@@ -188,7 +188,7 @@ def test_the_head_and_its_notes_stay_inside_the_page_and_move_no_node(
             assert 0 <= x0 and x1 <= right, (k, x0, x1, right)
 
 
-def test_the_head_menus_toggle_and_jump_in_two_clicks(tmp_path, monkeypatch):
+def test_the_canvas_menu_toggles_in_two_clicks(tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
         d = _graph(r, monkeypatch)
         d.run(d.wait(2))
@@ -202,12 +202,3 @@ def test_the_head_menus_toggle_and_jump_in_two_clicks(tmp_path, monkeypatch):
         assert st["cost"] is True
         d.run(d.key(imgui.Key.escape), d.wait(2))
         assert ui_graph.COST_LABEL not in d.rects
-
-        asked = []
-        monkeypatch.setattr(ui_graph, "frame_area",
-                            lambda st_, view, area: asked.append(area) or [])
-        d.run(d.click("graph.areas", frames=2), d.wait(2))
-        label = f"{graphview.TITLES[graphview.SCENE_AREA]}##area"
-        d.run(d.click(label, frames=2), d.wait(2))
-        assert asked == [graphview.SCENE_AREA]
-        assert label not in d.rects                              # and it shut
