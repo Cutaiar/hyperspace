@@ -3576,19 +3576,19 @@ eight.
 
 *(check 273)*
 
-#### L133. Tidy puts everything back in its area
+#### L133. Tidy lays everything out again by its cables
 
 **Needs:** laptop.
 
 **Do:** drag *shape* far away, open the idle box, open *apc40*; click
 **tidy**; press ⌘Z.
 
-**Right if:** everything closed and back under its title, the idle box
-shut, the view framed; the line under the buttons says "laid out 31
-nodes in 6 areas, every one collapsed · 22 idle off the canvas"; ⌘Z puts
+**Right if:** everything closed and laid out left to right, each box past
+what feeds it; the line under the buttons says "laid out 31
+nodes, every one collapsed · 22 idle off the canvas"; ⌘Z puts
 *shape* back where you dropped it.
 
-**Wrong if:** idle macros left on the canvas; a box outside its area.
+**Wrong if:** idle macros left on the canvas; a cable running right to left.
 
 *(check 274)*
 
@@ -3611,20 +3611,16 @@ come back when switched on.
 
 *(check 275)*
 
-#### L135. Five buttons frame the areas
+#### L135. The canvas has no areas
 
 **Needs:** laptop.
 
-**Do:** on party-trip, GRAPH: click **tidy**; then the buttons
-**CONTROLLERS**, **AUDIO**, **MODULATION**, **GEOMETRY**, **SHADERS** one
-after another; then click the faint GEOMETRY title on the canvas.
+**Do:** on party-trip, GRAPH: click **Turbo Tidy**.
 
-**Right if:** after tidy everything fits with the titles readable; each
-button fills the canvas with that area's boxes, close enough to read
-them; the title click does the same; the shaders sit four across, row
-under row.
+**Right if:** no faint title is drawn on the canvas and the head has no
+areas menu; the boxes sit left to right by their cables.
 
-**Wrong if:** a button frames nothing; the shaders in one long row.
+**Wrong if:** a title on the canvas; an areas button in the head.
 
 *(check 276)*
 
