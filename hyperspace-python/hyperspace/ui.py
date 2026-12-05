@@ -115,6 +115,7 @@ PIN_AT = CEIL * 0.92
 PIN_HOLD = 0.5
 
 # the panel: GRAPH and its side pane of sections (ui_pane.py), a footer
+FPS_HOLD_S = 0.5  # the footer's frame rate is read this often: slow enough to be a number
 MESSAGE_S = 4.0  # how long the footer's message slot shows a line after it changes
 CANCEL_TIP = "click to cancel"  # the footer's armed-learn line: on it where it fits, and on hover
 PANEL_W = 540   # beside the left column the panel is never narrower (panel_w)
@@ -2607,9 +2608,26 @@ class Panel:
             room -= imgui.calc_text_size(black).x + gap
         return room
 
+    def _fps_text(self, fps: float, now: float | None = None) -> str:
+        """The footer's frame rate: whole frames, as `fps` read every
+        `FPS_HOLD_S` — the same words between two readings, so the line
+        holds still."""
+        now = time.monotonic() if now is None else now
+        held = self.__dict__.get("_fps_held")       # (a Panel from before a hot reload has none)
+        if held is None or not 0.0 <= now - held[1] < FPS_HOLD_S:
+            held = self._fps_held = (f"{round(fps)} FPS", now)
+        return held[0]
+
     def _footer(self, fps: float) -> None:
+        # flush left, in a slot as wide as three digits: what follows on
+        # the line starts at the same place whatever the rate
         imgui.push_font(_FONTS["num"], FONT_MICRO + 1)
-        imgui.text_colored(FAINT, f"{fps:5.1f} FPS")
+        text = self._fps_text(fps)
+        slot, w = imgui.calc_text_size("000 FPS").x, imgui.calc_text_size(text).x
+        imgui.text_colored(FAINT, text)
+        if slot > w:
+            imgui.same_line(0.0, 0.0)
+            imgui.dummy(imgui.ImVec2(slot - w, 0.0))
         imgui.pop_font()
         note, warn = self._message()
         color = WARN if warn else FAINT

@@ -178,3 +178,11 @@ def test_the_renderer_draws_in_cpp_or_as_it_did(monkeypatch, native):
     r.render(NS(scale_clip_rects=lambda k: said.append(k)))
     # the clip rects are left in framebuffer pixels, after the draw: `replay.grab` reads them so
     assert said == (["textures", "new", "draw", (2.0, 2.0)] if native else ["python"])
+
+
+def test_the_footer_frame_rate_is_whole_and_read_twice_a_second(rig):  # noqa: F811
+    panel = rig.panel
+    assert panel._fps_text(59.6, now=10.0) == "60 FPS"
+    assert panel._fps_text(71.2, now=10.0 + ui.FPS_HOLD_S - 0.01) == "60 FPS"
+    assert panel._fps_text(71.2, now=10.0 + ui.FPS_HOLD_S) == "71 FPS"
+    assert panel._fps_text(120.4, now=3.0) == "120 FPS"      # a clock that went back reads again
