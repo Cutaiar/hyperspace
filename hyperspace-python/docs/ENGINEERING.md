@@ -1123,14 +1123,15 @@ error skips the pass.
   nodes: SYSTEM times each one on its own line, and a source that reads
   nothing (a lost channel) makes the faces show the pattern for that
   frame.
-- **Where the pattern's media layer and the backdrop get theirs.**
+- **Where the pattern's media layer and a composite's under get theirs.**
   `pattern.media` wired straight from a channel is the raw channel
   texture (`Renderer._channel_layer`), as `view.media` was; from a branch
-  it is the branch's picture at its head's size. `backdrop.image` wired
-  straight from a channel is plan 32's `MediaNode` under the scene; from
-  a branch it is laid under the scene in `grounded` at the frame size with
-  `backdrop.alpha` applied (`Composite(under_alpha_of="backdrop_alpha")`).
-  `view.media` and `backdrop.channel` are not params; `graph.source_into`
+  it is the branch's picture at its head's size. A composite's `under`
+  wired straight from a channel is the composite's own `MediaNode` fit of
+  it (`channel.a(composite)`), its `under_alpha` folded into the fit; from
+  a branch it is laid over the ground at the frame size at that alpha
+  (`Composite.under_alpha_of`, the composite's own name; at 1 it paints as
+  it is). `view.media` and `backdrop.channel` are not params; `graph.source_into`
   and `graph.channel_into` read which channel a port is fed, through a
   switch's pick, for the FACES and MEDIA pages and Learn.
 
@@ -1147,13 +1148,13 @@ no readers and follows each switch's pick only (cached per tuple of picks,
 at most 256); `Graph.evaluate` skips `run` for a `MAKES` node or an
 `Effect` that is not pulled, and a channel no pulled path reads is not
 uploaded. Changing `select` rebuilds nothing. A pick of off, or of an
-unwired input, reads nothing: the faces show the pattern, the backdrop
-nothing. A switch that picks a channel feeding `pattern.media` reads it
+unwired input, reads nothing: the faces show the pattern, a composite's
+under the ground. A switch that picks a channel feeding `pattern.media` reads it
 raw, as a wire straight in would. The switch sits in GRAPH's MEDIA area.
 
 **Branches and sizes** (plan 33). A picture is made once a frame per
 **size** its consumers ask: the frame-size consumers (an output, a
-composite, the backdrop, the history, `fx`, an `aux`) the frame's,
+composite, the history, `fx`, an `aux`) the frame's,
 `shape.faces` 1024², `pattern.media` its head's own. `Frame.at(size)` is
 the frame at another size, with its own pool (`Renderer.pool_at`) and
 data keyed `(name, size)`; `Node.size_for(port, frame)` says what a port
@@ -1199,7 +1200,10 @@ readable old section becomes one when the tool lifts it:
 `migration.loadables.migrate` runs `graphmigrate.migrate`, which runs plan 33's steps, then `renamed`, then
 `wired_section`, and writes the frame `frame_wires` gives (today's frame
 for the default switches) once into `output.all`. A window's mutes are
-not in the file. `backdrop.history` is retired into the capture wire
+not in the file. The section's backdrop is written as the composite it was
+(`migration.backdrops.section`: `scene` → `over`, `image` → `under`), its
+alpha the composite's `under_alpha`; a `/13` file's backdrops are made so
+by `migration.backdrops.loadable`, a `patch/4`'s by `backdrops.fragment`. `backdrop.history` is retired into the capture wire
 (`lookback.capture`); a route or desk row on it is dropped with a note.
 **The ids** are renamed in one table (`graph.NEW_IDS` / `OLD_IDS`,
 `new_id` / `old_id`): `ghost` → `hands`, the hands layer → `hands.layer`,
@@ -1213,7 +1217,7 @@ refused in words, and saved canvas positions follow the rename
 `render:fx`, `render:capture` … — is dropped, so a re-read is the
 identity). **Save (row 394, the owner, 2026-10-25: "anytime we update a
 schema, both machines will comply with that"):** every performance loadable patch
-save is the newest schema, `hyperspace.loadable/13` today (`loadable.SAVE_SCHEMA`; `LoadedPatch.document`)
+save is the newest schema, `hyperspace.loadable/14` today (`loadable.SAVE_SCHEMA`; `LoadedPatch.document`)
 in today's words — the wired frame the load or the GRAPH page landed (with
 nothing loaded, the factory frame `framewords.factory_wiring()`),
 today's node and canvas ids, every value the registry holds (the media
@@ -1304,7 +1308,7 @@ centre and size, normalised on the input, y from the top; past the edge is
 transparent). A crop is a value: an LFO on it rebuilds nothing. A size is
 stepped, and a route on it remakes the delay pair and the effect pools
 after the resize at each step, bounded by `SIZED_KEEP_FRAMES`. A loop
-drag on GRAPH is refused red in `LOOP_FACES`, `LOOP_BACKDROP` or (any
+drag on GRAPH is refused red in `LOOP_FACES` or (any
 other loop in a wired frame) `LOOP_PLAIN`. **Both Macs:** a graph with
 a delay, resize, echo or dream saves `/6` like every loadable patch (row 394),
 which a plan 33/34 build refuses; both run the newest build. No factory
@@ -1463,7 +1467,7 @@ root and `Library.machine` the home.
 
 | Path | What it is | Format |
 |---|---|---|
-| `presets/<slug>.json`, `presets/<folder>/…/<slug>.json` | Your loadable patches (§10), in folders you make in Finder if you like (plan 48): one in `presets/party/` is named `party/<its name>`. A hidden folder (`.cache`) is not read. | `hyperspace.loadable/13` (every save, the one the app reads; older ones are lifted by `tools/migrate_library.py`) |
+| `presets/<slug>.json`, `presets/<folder>/…/<slug>.json` | Your loadable patches (§10), in folders you make in Finder if you like (plan 48): one in `presets/party/` is named `party/<its name>`. A hidden folder (`.cache`) is not read. | `hyperspace.loadable/14` (every save, the one the app reads; older ones are lifted by `tools/migrate_library.py`) |
 | `projects/<slug>.hyp.json` | Your shows (the code calls them projects): the meta controller, the pads, `startup`. | `hyperspace.project/2` or `/3`: not read by the app; `tools/migrate_library.py` writes each as `installs/<stem>.json` (`hyperspace.install/1`) |
 | `patches/<slug>.json` | Your patches (plan 40): a group of GRAPH nodes and its boundary, spawned into a loadable patch, never loaded. Written only by **save as patch…** / **update patch**. | `hyperspace.patch/4` |
 | `<group>/<slug>.json` | Module presets, one registry group each (`band/`, `dream/`, `hands/`, `view/` …). An `fx/` folder from before plan 40 is ignored: the fx module presets are retired (`library.RETIRED_MODULES`). | `hyperspace.preset/1`, lifted by the tool to a patch of its group (`patches/<group>/`) |
@@ -1552,8 +1556,8 @@ once (never over a file) and prints the two lines to add;
   offline": an evicted file is invisible to the app.
 - **Both Macs on one library run the newest build** (row 394, the
   owner's 2026-10-25 decision). Every save is the newest schema — a
-  loadable patch **`hyperspace.loadable/13`**, a patch
-  **`hyperspace.patch/4`**, an install **`hyperspace.install/1`** — and
+  loadable patch **`hyperspace.loadable/14`**, a patch
+  **`hyperspace.patch/5`**, an install **`hyperspace.install/1`** — and
   the app reads those only: an older file is refused whole, in words naming
   `tools/migrate_library.py`, and left as it is; a newer one says to update
   this build. To move a whole library — **between shows, both Macs updated
@@ -1562,8 +1566,8 @@ once (never over a file) and prints the two lines to add;
   retaper, every loadable patch's check), then `--apply`: it backs the
   library up to `~/Hyperspace/library-backup-<stamp>/`, measures the
   unmarked route depths along the effect tapers first, lifts every older
-  patch and module preset to `patch/4`, writes every loadable patch —
-  every folder down — as `/13` with the show's eye, looks and cuts, and
+  patch and module preset to `patch/5`, writes every loadable patch —
+  every folder down — as `/14` with the show's eye, looks and cuts, and
   writes every show as its install file. The steps that lift each schema
   live in `tools/migration/`, and the app imports none of them.
 
@@ -1575,7 +1579,8 @@ once (never over a file) and prints the two lines to add;
 | `/7`, `/8` | the frame that says everything (plan 36); `groups` (plan 40) | no: lifted by the tool, the eye filled in (`graphmigrate.nine`) | never |
 | `/9`, `/10` | the one orbit camera (plan 43 C2); the look made whole (plan 44) | no: lifted by the tool | never |
 | `hyperspace.loadable/11`, `/12` | the new kind; an effect's copies as slots (plan 89) | no: lifted by the tool | never |
-| **`hyperspace.loadable/13`** | the point clouds the patch's own nodes (plan 93) | **as it is** | **every save** |
+| `hyperspace.loadable/13` | the point clouds the patch's own nodes (plan 93) | no: lifted by the tool | never |
+| **`hyperspace.loadable/14`** | no backdrop: each is the composite it was, its alpha the composite's `under_alpha` | **as it is** | **every save** |
 
 The macro candidates to audition (plan 22) are in the owner's library;
 [`plans/22-macro-candidates.md`](plans/22-macro-candidates.md) says what
@@ -2719,7 +2724,7 @@ how in its side pane, a cable from it onto acid's `fx.acid.mix` mod.
 
 A **loadable patch** (`presets/<slug>.json`) is one whole performance moment —
 a complete look (plan 43): the patch groups' values (`view rot
-camera eye pattern dream fx media backdrop … lfo env seq macro pad mod`,
+camera eye pattern dream fx media composite … lfo env seq macro pad mod`,
 `params.PATCH_GROUPS`; the eye since C2), the spin's pose (`pose`,
 right after `values`: the six `rot.phase.*`, `view.body` folded in — a
 load sets the turn there; a file without one leaves it spinning), the
