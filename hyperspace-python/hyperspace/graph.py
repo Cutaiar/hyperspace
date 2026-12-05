@@ -19,8 +19,10 @@ Node kinds:
   scene, the hands' layer, or both. There is one node per instance
   (`hands.1`, `hands.2`), solid or as lines. The point cloud (`PointCloud`,
   kind `cloud`, the patch's own node, `CloudAt`) draws the points of the
-  cloud device it names, solid, posed and copied as the shape, where a wire
-  puts it into a scene.
+  cloud device it names, solid, posed as the shape, where a wire puts it
+  into a scene. An instancing node (`Instances`, kind `instances`,
+  `InstancesAt`) takes the shape or a cloud and is geometry itself: their
+  copies, in a scene in that geometry's place.
 - **Scene** (`Scene`): any number of geometries into one colour + depth
   target (`render.SceneTarget`): the solid geometry first (the hands,
   depth written), then the sorted see-through shape, depth-tested against
@@ -130,7 +132,7 @@ import numpy as np
 from . import crops as _crops
 from . import fx as _fx
 from .field import SHAPE_EXTENT
-from .geometry import EYE_NEAR, eye_matrix, turn_matrix
+from .geometry import EYE_NEAR, eye_matrix, model_matrix, turn_matrix
 from .outputs import View
 from .view import (
     BODYMASK_FEATHER,
@@ -146,9 +148,11 @@ from .view import (
     HANDMASK_GROW,
     HANDS_KIND,
     ID_RULE_KINDS,
+    INSTANCES_KIND,
     KEY_RAMPS,
     MATTE_FEATHER,
     MATTE_FROM,
+    ONE_COPY,
     PATTERN,
     PATTERN_KIND,
     RESIZE_ASPECTS,
@@ -167,6 +171,7 @@ from .view import (
     CutState,
     DelayState,
     HandMaskState,
+    InstancesState,
     KeyState,
     MatteState,
     ResizeState,
@@ -1032,8 +1037,9 @@ class CloudAt:
     """A point-cloud node the loadable patch's graph adds: a shape with only
     vertices — the latest points of the cloud
     device it names (`device`, a role, picked by hand on its node: "" none),
-    drawn where it is wired (`cloud → scene.geometry`), posed and copied as
-    the shape is (`cloud.<n>.*`, values, not the graph) — `cloud.1`,
+    drawn where it is wired (`cloud → scene.geometry`), posed as the shape
+    is (`cloud.<n>.*`, values, not the graph) and copied by an instancing
+    node wired after it — `cloud.1`,
     `cloud.2` …. `crop`: the patch's crop quads for that device
     (`crops.py`, `"crop": [...]`, written only when there are any), which
     the device applies to its depth while this patch is on air
@@ -1276,6 +1282,39 @@ def _camera_entry(e: dict) -> CameraAt:
 NODE_KINDS[CAMERA_KIND] = _camera_entry
 
 
+@dataclass(frozen=True)
+class InstancesAt:
+    """An instancing node the loadable patch's graph adds: the copies of the
+    geometry wired into its `geometry` (a shape or a point cloud), itself
+    geometry a scene draws — how many and how laid out and moving are its
+    values (`instances.<n>.*`), never the entry. `instances.1`,
+    `instances.2` …"""
+
+    n: int = 1
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.n, int) or isinstance(self.n, bool) or self.n < 1:
+            raise ValueError(f"instances instance {self.n!r}: a whole number from 1")
+
+    @property
+    def name(self) -> str:
+        return node_name(INSTANCES_KIND, self.n)
+
+    def to_json(self) -> dict:
+        d: dict[str, Any] = {"kind": INSTANCES_KIND}
+        if self.n != 1:
+            d["instance"] = self.n
+        return d
+
+
+def _instances_entry(e: dict) -> InstancesAt:
+    _entry_keys(e, INSTANCES_KIND, ("instance",))
+    return InstancesAt(_instance(e))
+
+
+NODE_KINDS[INSTANCES_KIND] = _instances_entry
+
+
 # ---------------------------------------------------------------- the wired frame
 #
 # A section that says `"frame": "wired"` holds the whole frame in its wires
@@ -1336,6 +1375,8 @@ ONE_SHAPE = "{name}: a frame holds one shape, shape.1"
 ONE_PATTERN = "{name}: a frame holds one faces pattern, pattern.1"
 # the pattern's media layer's input
 PATTERN_MEDIA = f"{PATTERN}.media"
+INSTANCES_TAKES = ("{dst} takes a shape or a point cloud (shape.1, cloud.1 …): the "
+                   "geometry it copies")
 SCENE_TAKES_CAMERA = ("{dst} takes a camera (camera.1, camera.2 …): what the scene is "
                       "seen through")
 HANDMASK_TAKES_HANDS = ("{dst} takes a hands node (hands.1, hands.2 …): the fingertips its "
@@ -1775,7 +1816,8 @@ del _cls
 # but a wire of a wired frame naming one of those declares it. (An effect's
 # slots are its entry's `slots`, `_WireCtx.slots`, never an entry of their own)
 DECLARED = ("composite", "switch", "delay", "resize", "matte",
-            "cut", "segment", "cloud", "handmask", "bodymask", CAMERA_KIND, *FRAME_KINDS)
+            "cut", "segment", "cloud", "handmask", "bodymask", CAMERA_KIND, INSTANCES_KIND,
+            *FRAME_KINDS)
 
 
 @dataclass
@@ -1813,6 +1855,8 @@ class _WireCtx:
     bodymasks: frozenset[str] = frozenset()
     # the cameras declared (their names)
     cameras: frozenset[str] = frozenset()
+    # the instancing nodes declared (their names)
+    instancers: frozenset[str] = frozenset()
     # the scenes declared (`scene` by a wire, `scene.<n>` by an entry)
     scenes: frozenset[str] = frozenset({"scene"})
 
@@ -1823,7 +1867,8 @@ class _WireCtx:
                 "resize": self.resizes, "matte": self.mattes,
                 "cut": self.cuts, "segment": self.segments,
                 "cloud": self.clouds, "handmask": self.handmasks, "bodymask": self.bodymasks,
-                CAMERA_KIND: self.cameras, "scene": self.scenes}.get(kind, frozenset())
+                CAMERA_KIND: self.cameras, INSTANCES_KIND: self.instancers,
+                "scene": self.scenes}.get(kind, frozenset())
 
 
 # the words for a wired frame's loop (`loop_words`): which drawn wire it
@@ -1860,7 +1905,9 @@ WIRED_MAKES = {"scene": IMAGE, "shape": GEOMETRY, "hands": GEOMETRY, "layer": IM
                # the body mask: the polygon its cloud's fitted body makes, a mask
                "bodymask": MASK,
                # a camera: what the scene its wire goes into is seen through
-               CAMERA_KIND: CAMERA}
+               CAMERA_KIND: CAMERA,
+               # an instancing node: the copies of its geometry, geometry
+               INSTANCES_KIND: GEOMETRY}
 # every edge a port — a layer's and a guide's hands, a composite's and an
 # output's depth
 WIRED_TAKES: dict[str, dict[str, str]] = {
@@ -1883,6 +1930,8 @@ WIRED_TAKES: dict[str, dict[str, str]] = {
     # the body mask takes a point cloud (the body fitted to it)
     "bodymask": {"cloud": GEOMETRY},
     CAMERA_KIND: {},
+    # an instancing node takes the geometry it copies (a shape or a cloud)
+    INSTANCES_KIND: {"geometry": GEOMETRY},
 }
 WIRED_TO_WORDS = ("output.1 …, output.all (image, hands, guide, depth), canvas.image, "
                   "scene.geometry, scene.camera, "
@@ -1890,13 +1939,13 @@ WIRED_TO_WORDS = ("output.1 …, output.all (image, hands, guide, depth), canvas
                   "hands.1.guide.hands …, "
                   "pattern.1.media, an effect's or its slot's image or aux, a composite's under "
                   "/ over / depth, a switch's in1 … in8, a delay's, a resize's, a "
-                  "matte's or a segment's image, a cut's image / mask, a hand mask's hands or a body mask's "
-                  "cloud")
+                  "matte's or a segment's image, a cut's image / mask, a hand mask's hands, a body "
+                  "mask's cloud or an instancing node's geometry")
 WIRED_FROM_WORDS = ("scene, scene.cover, scene.depth, shape.1, hands.1 …, hands.1.layer …, "
                     "hands.1.guide …, pattern.1, "
                     "an effect, an effect's slot (acid.1.slot.2 …), a composite, a switch, "
                     "a delay, a resize, a matte, a cut, segment.1.fg / .bg / .mask, a hand mask, "
-                    "a body mask, a camera (camera.1 …), "
+                    "a body mask, a camera (camera.1 …), an instancing node (instances.1 …), "
                     "a channel (channel.a …) or ground")
 # a picture into a mask port is refused with the converter's name; a mask
 # is promoted to a picture where one is taken, never the reverse
@@ -1969,6 +2018,8 @@ def wire_error(w: Wire, ctx: _WireCtx | None = None) -> str | None:
         return HANDMASK_TAKES_HANDS.format(dst=w.dst)
     if kind == "bodymask" and port == "cloud" and src_kind != "cloud":
         return BODYMASK_TAKES_CLOUD.format(dst=w.dst)
+    if kind == INSTANCES_KIND and port == "geometry" and src_kind not in (SHAPE_KIND, "cloud"):
+        return INSTANCES_TAKES.format(dst=w.dst)
     if want == CAMERA and makes != CAMERA:
         return SCENE_TAKES_CAMERA.format(dst=w.dst)
     if makes == GEOMETRY and want != GEOMETRY and kind != "output":
@@ -2256,6 +2307,11 @@ class GraphSpec:
         return self._of(CAMERA_KIND)
 
     @property
+    def instancers(self) -> tuple[InstancesAt, ...]:
+        """The instancing nodes the section adds, by instance."""
+        return self._of(INSTANCES_KIND)
+
+    @property
     def handmasks(self) -> tuple[HandMaskAt, ...]:
         """The hand masks the section adds, by instance."""
         return self._of("handmask")
@@ -2459,6 +2515,7 @@ def read_graph(section: Any, effects: set[str] | frozenset[str] | None = None) -
                    handmasks=frozenset(x.name for x in spec.handmasks),
                    bodymasks=frozenset(x.name for x in spec.bodymasks),
                    cameras=frozenset(x.name for x in spec.cameras),
+                   instancers=frozenset(x.name for x in spec.instancers),
                    slots=frozenset(x.name for x in spec.slots),
                    scenes=frozenset({"scene", *(x.name for x in spec.scenes)}))
     raw_wires = section.get("wires")
@@ -3339,14 +3396,19 @@ class Shape(Node):
             frame.stats["posed"] = frame.stats.get("posed", 0) + 1
         return got
 
-    def draw(self, frame: Frame, clear: bool = True) -> None:
+    def draw(self, frame: Frame, clear: bool = True,
+             copies: InstancesState | None = None) -> None:
+        """The shape into the scene's target, `copies` of it (an instancing
+        node's state: `Instances`; None one copy)."""
         r = frame.r
+        more = {} if copies is None else {"copies": copies}
         try:
             if hasattr(r, "pose_shape"):
                 # one pose a frame, drawn through this scene's eye
-                r.draw_posed(self.posed(frame), frame.s, clear=clear)
+                r.draw_posed(self.posed(frame), frame.s, clear=clear, **more)
             else:                        # (a stand-in renderer: the one pass)
-                r.draw_scene(frame.s, frame.w, frame.h, frame.dpr, frame.t, clear=clear)
+                r.draw_scene(frame.s, frame.w, frame.h, frame.dpr, frame.t, clear=clear,
+                             **more)
         finally:
             frame.r._pic = None          # handed to that one scene pass only
             frame.r._face_layer = False  # (and the layer: outside a frame, the wiring's)
@@ -3436,7 +3498,7 @@ class Hands(Node):
 # a `clouds` mapping ``cloud:<role>`` → the latest cloud with `points`,
 # `colors`, `frame`, `t`, `n`. The node is the loadable patch's own
 # (`CloudAt`, `{"kind": "cloud", "device": <role>}`), seen where it is wired
-# into a scene; its look, pose and copies are its `cloud.<n>.*` params
+# into a scene; its look and pose are its `cloud.<n>.*` params
 # (`ViewState.nodes`). No device named, a role with no device, a device not
 # open, or a frame not yet published draws nothing and raises nothing.
 
@@ -3559,15 +3621,6 @@ class _CloudGL:
 _CLOUD_DEFAULT = CloudState()
 
 
-class _Sized:
-    """A cloud's state as the copies' layout reads it (`field.field`): itself,
-    and `inst_extent`, the cells the cloud's widest reach takes at scale 1."""
-
-    def __init__(self, state: CloudState, extent: float):
-        self._state, self.inst_extent = state, extent
-
-    def __getattr__(self, name: str):
-        return getattr(self._state, name)
 # what a cloud node says of itself on GRAPH (`PointCloud.said`)
 CLOUD_NO_DEVICE = "no device: pick one on its menu"
 CLOUD_NOT_LISTED = "{role} is not listed on this Mac"
@@ -3578,11 +3631,13 @@ class PointCloud(Node):
     """A point-cloud geometry, a shape with only vertices: the latest frame
     of ``cloud:<role>`` (`Renderer.cloud_source.clouds`) — `role` the device
     its entry names, "" none — as round points in the shared camera. Posed
-    and copied as the shape is, by the shape's own code (`view.CloudState`
-    has the shape's names): each copy of `Renderer._copies_of` (the field's
-    rows, culled by the cloud's turned box) draws the cloud once at its
-    centre and scale (the scale `cloud.<n>.scale`, the pan `cloud.<n>.pan.*`),
-    turned by `geometry.turn_matrix` (`cloud.<n>.yaw` / `.pitch`, the shape's
+    as the shape is, by the shape's own code (`view.CloudState` has the
+    shape's names), and copied by an instancing node wired after it
+    (`Instances`): each copy of `Renderer._copies_of` (the field's rows,
+    about the cloud's pose, culled by its turned box) draws the cloud once
+    at its centre and scale, the cloud's pose (the scale `cloud.<n>.scale`,
+    the pan `cloud.<n>.pan.*`) placing the field, each copy turned by
+    `geometry.turn_matrix` (`cloud.<n>.yaw` / `.pitch`, the shape's
     turntable). Solid, like the hands: drawn into the scene before the
     see-through shape, depth tested and depth written. `size` is each
     point's radius in logical px (a whole number of framebuffer pixels
@@ -3618,18 +3673,21 @@ class PointCloud(Node):
             return None
 
     def state(self, frame: Frame) -> CloudState:
-        """This frame's look, pose and copies (`Frame.state`), else the defaults."""
+        """This frame's look and pose (`Frame.state`), else the defaults."""
         return frame.state(self.name, _CLOUD_DEFAULT)
 
     def prepare(self, frame: Frame) -> None:
         """Nothing before the scene's target is bound."""
 
-    def placement(self, frame: Frame, box: np.ndarray) -> tuple[np.ndarray, np.ndarray, Any]:
+    def placement(self, frame: Frame, box: np.ndarray, copies: InstancesState | None = None
+                  ) -> tuple[np.ndarray, np.ndarray, Any]:
         """Where this frame draws the cloud: the eye's view-projection, the
-        cloud's turn (3×3) and its copies' rows `(cx, cy, scale, alpha)`
-        (`Renderer._copies_of`, culled by `box`, the cloud's lo and hi in its
-        own units, turned)."""
+        cloud's turn (3×3) and its copies' rows `(cx, cy, scale, alpha)` in
+        the world — `copies` (an instancing node's state; None one copy)
+        about the cloud's pose (`Renderer._copies_of`, culled by `box`, the
+        cloud's lo and hi in its own units, turned), the pose then applied."""
         st = self.state(frame)
+        copies = ONE_COPY if copies is None else copies
         w, h = frame.size
         vp = eye_of_frame(frame)
         turn = turn_matrix(float(st.yaw), float(st.pitch))
@@ -3639,11 +3697,21 @@ class PointCloud(Node):
         # it gives a shape room for any shape's: `field.SHAPE_EXTENT` per
         # unit of radius, the radius the turned box's farthest corner)
         reach = float(np.linalg.norm(corners, axis=1).max()) if len(corners) else 1.0
-        inst = frame.r._copies_of(_Sized(st, SHAPE_EXTENT * max(reach, 1e-3)), w, h, corners,
-                                  vp, frame.dpr)
+        zoom = max(float(st.zoom), 1e-3)
+        inst = frame.r._copies_of(copies, w, h, corners, vp, frame.dpr,
+                                  model_matrix(zoom, st.pan), place=st,
+                                  extent=SHAPE_EXTENT * max(reach, 1e-3))
+        if len(inst):
+            # the rows are about the cloud's pose: placed by it, into the world
+            inst = np.array(inst, dtype=np.float64)
+            inst[:, 0] = inst[:, 0] * zoom + float(st.pan[0])
+            inst[:, 1] = inst[:, 1] * zoom - float(st.pan[1])
+            inst[:, 2] = inst[:, 2] * zoom
         return vp, turn, inst
 
-    def draw(self, frame: Frame) -> None:
+    def draw(self, frame: Frame, copies: InstancesState | None = None) -> None:
+        """The cloud into the scene's target, `copies` of it (an instancing
+        node's state: `Instances`; None one copy)."""
         drawn = frame.stats.setdefault("clouds", {})
         drawn[self.name] = 0
         cloud = self.cloud(frame)
@@ -3657,10 +3725,10 @@ class PointCloud(Node):
                 gl = r._cloud_gl = _CloudGL(ctx)
             slot = gl.upload(self.name, cloud)
             w, h = frame.size
-            # the copies, as the shape's (`Renderer._copies_of`, the field's
-            # path: the scale and the pan in each row), culled by the cloud's
-            # box turned — its own units, before its copy's scale
-            vp, turn, inst = self.placement(frame, slot["box"])
+            # the copies, as the shape's (`Renderer._copies_of`, about the
+            # cloud's pose), culled by the cloud's box turned — its own
+            # units, before its copy's scale
+            vp, turn, inst = self.placement(frame, slot["box"], copies)
             p = gl.prog
             p["u_vp"].write(np.asarray(vp, dtype="f4").T.tobytes())
             p["u_px"].value = (float(max(w, 1)), float(max(h, 1)))
@@ -3704,6 +3772,54 @@ def cloud_said(role: str, source) -> str:
     if got is None or not getattr(got, "n", 0):
         return CLOUD_WAITING.format(role=role)
     return ""
+
+
+# ---------------------------------------------------------------- instancing
+
+
+INSTANCES_UNFED = "{name} is fed by nothing here: wire a shape or a point cloud into it"
+
+
+class Instances(Node):
+    """An instancing node, `instances.<n>`: the copies of the geometry wired
+    into its `geometry` (a shape or a point cloud), itself geometry a scene
+    draws. Its state (`view.InstancesState`: `instances.<n>.*`) says how
+    many, laid out how (`field.py`) and moving how; the geometry draws them
+    about its own pose (`Shape.draw`, `PointCloud.draw`: `copies`), so the
+    pose places the whole field. Solid or see-through as its geometry is:
+    a cloud's copies are drawn with the solids, the shape's after them. Its
+    time is its scene's."""
+
+    KIND = INSTANCES_KIND
+    INPUTS: ClassVar[dict[str, str]] = {"geometry": GEOMETRY}
+    OUTPUT = GEOMETRY
+    TIMED = False
+
+    def __init__(self, name: str, after: tuple[Node, ...] = (), **inputs: Node | None):
+        super().__init__(name, after, **inputs)
+        self.SOLID = bool(getattr(self.inputs["geometry"], "SOLID", False))
+
+    def state(self, frame: Frame) -> InstancesState:
+        """This frame's copies (`Frame.state`), else one copy."""
+        got = frame.state(self.name, ONE_COPY)
+        return got if isinstance(got, InstancesState) else ONE_COPY
+
+    def prepare(self, frame: Frame) -> None:
+        """The geometry's own prepare (the shape's faces' picture) — none for
+        no copies, which draw nothing."""
+        g = self.inputs["geometry"]
+        if isinstance(g, (Shape, PointCloud)) and int(self.state(frame).count) > 0:
+            g.prepare(frame)
+
+    def draw(self, frame: Frame, clear: bool = True) -> None:
+        """The geometry `copies` times (`state`); with none wired, the clear alone."""
+        g = self.inputs["geometry"]
+        if isinstance(g, PointCloud):
+            g.draw(frame, copies=self.state(frame))
+        elif isinstance(g, Shape):
+            g.draw(frame, clear=clear, copies=self.state(frame))
+        elif clear:
+            frame.r.clear_scene()
 
 
 # ---------------------------------------------------------------- end point cloud
@@ -7515,6 +7631,14 @@ class _Build:
             # its body is the cloud wired into its `cloud` (none: a mask that
             # passes nothing)
             return self._keep(BodyMaskNode(name, cloud=self._from(f"{name}.cloud")))
+        if kind == INSTANCES_KIND:
+            # the copies of the geometry wired in — fed by nothing, it builds
+            # nothing (as a resize)
+            src = self._from(f"{name}.geometry")
+            if src is None:
+                self.g.dormant[name] = INSTANCES_UNFED.format(name=name)
+                return None
+            return self._keep(Instances(name, geometry=src))
         if kind == "handmask":
             # its hands are the wire into its `hands` (none: a mask that
             # passes nothing, as a layer with none draws nothing)

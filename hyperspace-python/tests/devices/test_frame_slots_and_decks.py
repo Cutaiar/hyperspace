@@ -10,6 +10,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 from support.device_inputs import build, entries, frame  # noqa: F401
+from support.loadable import have_instances
 from support.meta_controller import DESK, _pointed
 from support.midi import cc, note, push
 from support.pad_learn import ScriptedPad
@@ -326,11 +327,12 @@ def _pad_on_deck_2(rig):
 def _learn_on_the_panels_deck(rig):
     meta, one, two, midi = rig.meta, rig.one, rig.two, rig.r.midi
     meta.point_panel(two)
+    have_instances(two)                       # deck 2 copies its shape
     before = _look(one)
-    midi.learner.arm("view.inst_amp")
-    assert two.learn.learning == "view.inst_amp" and one.learn.learning is None
+    midi.learner.arm("instances.1.amplitude")
+    assert two.learn.learning == "instances.1.amplitude" and one.learn.learning is None
     _send(rig, cc(99, 64), cc(99, 90))
-    assert [b for b in two.table.bindings if b.target == "view.inst_amp" and "99" in b.source]
+    assert [b for b in two.table.bindings if b.target == "instances.1.amplitude" and "99" in b.source]
     assert _look(one) == before
 
 

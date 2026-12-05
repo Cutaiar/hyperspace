@@ -15,7 +15,7 @@ what it is.
 
 A fractal's differences from a fixed shape are fields here: the depth
 cue's fixed ends (`cue`), the count the stroke density reads (`dens_m`),
-whether a legacy stroke scales with shape.1.scale (`zoom_strokes`), and the
+whether a stroke scales with shape.1.scale (`zoom_strokes`), and the
 frame's own triangles and their uvs and weights. For a fixed shape or a
 scene every field is what `geometry` gives for it.
 """
@@ -39,7 +39,7 @@ class ShapeFrame:
     curve's `curve`, a star's `corners`); `P`, `w4`, `pd`: each point in 3D before shape.1.scale and
     pan, its 4D divisor and its depth cue (nearer is larger). `cue`: the
     cue's fixed ends, None for `pd`'s own extent. `dens_m`: the edge count
-    the stroke density reads. `zoom_strokes`: on the legacy path a stroke
+    the stroke density reads. `zoom_strokes`: a stroke
     scales with shape.1.scale. `walk`: a fractal drawn on the GPU (its cells;
     `P` is then only their bounding box's corners, for the copies' cull)."""
 

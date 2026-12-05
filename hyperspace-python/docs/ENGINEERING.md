@@ -452,8 +452,9 @@ eye is inside the shape.
 
 **Zoom and pan are the shape's, in the world.** `shape.1.scale` scales the
 shape about the world origin (the whole-frame 2D zoom is gone): a scaled
-shape has its own perspective, and copies (`view.instances`) are copies
-in the world, a cell `render.CELL` = 2.4 radii apart before the zoom.
+shape has its own perspective, and copies (an instancing node's,
+`instances.<n>.count`) are copies in the shape's own frame, a cell
+`render.CELL` = 2.4 radii apart before the zoom, which its pose places.
 `shape.1.position.x/y` are in world units — shape radii, ±12
 (`params.PAN_RANGE`), y positive down the screen. An old loadable patch
 or camera module without `"units": {"camera.pan": "world"}` stored logical
@@ -569,19 +570,23 @@ KALEIDO six wedges, whatever the inputs. FLAT reads none.
   4.19× FLAT on the 600-cell); `Renderer.pattern_tile(s, size,
   t_now, fid)` renders one face's pattern alone, for tools and tests.
 
-**Instances** (`view.instances`, 0–4096 on a count taper: every count
-to 64 one detent apart, then 40 detents a doubling): copies laid out by
-`view.inst_layout` and moved by `view.inst_motion` (STILL, ORBIT, WAVE,
-RIPPLE) with `inst_amp` and `inst_rate`. At 0 nothing is drawn but the
-ground, the echoes, the effects and the hands carry on. The motion's
-phase is `view.inst_phase`, `inst_rate` integrated by the host in
+**Instances** are an instancing node's, `instances.<n>`, between a
+geometry (the shape, a point cloud) and its scene: `instances.<n>.count`,
+0–4096 on a count taper (every count to 64 one detent apart, then 40
+detents a doubling), copies laid out by `.layout` and moved by `.motion`
+(STILL, ORBIT, WAVE, RIPPLE) with `.amplitude` and `.rate`. At 0 nothing is
+drawn but the ground, the echoes, the effects and the hands carry on. The
+motion's phase is `.phase`, the rate integrated by the host in
 `ViewState.integrate` (wrapped at 20π, a whole period of every use: ph,
 0.7·ph, 0.9·ph), not t × rate in the draw — so a step on the rate changes
-how fast the field moves and never where it is (register row 578, K3);
-the media path (`pattern.1.media_path`, orbit / figure-8 / sway) reads
-`view.media_phase`, `media_rate` integrated the same way (wrapped at 2π).
-Neither is a param or saved; like the turn's angles, the draw only reads
-them (`field.field`, `Renderer._legacy_field`, `_face_uniforms`).
+how fast the field moves and never where it is (register row 578, K3); it
+is a param with no base, never saved. The media path
+(`pattern.1.media_path`, orbit / figure-8 / sway) reads its pattern's
+`media_phase`, `media_rate` integrated the same way (wrapped at 2π). Like
+the turn's angles, the draw only reads them (`field.field`,
+`Renderer._copies_of`, `_face_uniforms`). Every layout is laid out in the
+geometry's own frame and placed by its pose (`Renderer._copies_of`), so
+the grip's offset moves a field as it moves one shape.
 
 - *Flat layouts*, in the screen's plane: **GRID** (rows of ⌈√n⌉),
   **HEX** (a honeycomb spiral from the centre; a copy never moves as the
@@ -589,13 +594,13 @@ them (`field.field`, `Renderer._legacy_field`, `_face_uniforms`).
 - *3D lattices*, nearest neighbours one cell apart: **CUBIC**, **BCC**
   (body-centred), **FCC** (face-centred), **HCP** (hexagonal
   close-packed), **HEX PRISM** (stacked honeycombs) and **DIAMOND**.
-  The camera's yaw and pitch turn the lattice as they turn each copy;
-  `view.inst_persp` (Field depth, 0–1) is the field's own perspective —
+  The shape's yaw and pitch turn the lattice as they turn each copy;
+  `.perspective` (0–1) is the field's own perspective —
   0 every copy one size, 1 the nearest drawn 2.5× the middle's. Far
   copies draw first and fade to a quarter. Fit off, a lattice grows as a
   ball from the centre; motion runs in 3D.
-- `view.inst_spacing` (0.5–4 cells, log): the room between neighbours.
-- **Fit** (`view.inst_fit`): every copy whole on the screen, none cut by
+- `.spacing` (0.5–4 cells, log): the room between neighbours.
+- **Fit** (`.fit`): every copy whole on the screen, none cut by
   its edge. A grid or honeycomb takes the rows and columns that give a
   copy the most room at the screen's aspect (a full rectangle when one is
   nearly as roomy — 12 is 4 × 3 at 16:9; a part row is centred) and
@@ -916,9 +921,10 @@ pixels across — before the see-through shape, so a dot in front of an edge
 hides it and an edge in front of a dot is drawn over it. It is a shape
 with only vertices: its pose is the shape's (`cloud.<n>.yaw`, `.pitch` —
 `geometry.turn_matrix`, the shape's turntable — `.pan.x`, `.pan.y` in
-world units, y down, and `cloud.<n>.scale` as its zoom) and so are its copies
-(`cloud.<n>.instances` and `cloud.<n>.inst_*`, laid out by `Renderer._copies_of`,
-one draw per copy, its brightness × the copy's alpha). Its look: `.size`
+world units, y down, and `cloud.<n>.scale` as its zoom), and it is copied
+as the shape is, by an instancing node wired after it (`instances.<n>`, laid
+out by `Renderer._copies_of` about its pose, one draw per copy, its
+brightness × the copy's alpha). Its look: `.size`
 (radius, logical px, 0.5–12, 2), `.scale` (0.01–10, 0.3: the fixture knot
 at about the shape's size), `.bright` (0–2, 1), `.colors` (the source's
 colours, on; off or none, white). Each cloud's params are its own
@@ -1030,8 +1036,8 @@ every call but a constructor opaque, so `u_amount * sin(u_phase)` is an
 amplitude and passes — with an allowlist of today's offenders as exact
 (shader, param) pairs — after K2 (row 577: warp and tripcolour ported)
 only the RINGS pattern × `m_colour`, which K4 takes out. K3
-(`pattern.1.media_rate`, `view.inst_rate`) was Python-side, outside the lint —
-`ViewState.integrate` moves `media_phase` and `inst_phase`, and
+(`pattern.1.media_rate`, `instances.<n>.rate`) was Python-side, outside the lint —
+`ViewState.integrate` moves `media_phase` and each instancing node's `phase`, and
 `tests/render/test_field_of_copies.py` pins that render.py and field.py read no rate
 and measures a field-rate step against one frame's motion (row 578). `tests/uv_flow.py` is the
 continuity harness: an effect run over a UV-encoded source gives its
@@ -3564,7 +3570,7 @@ on this figure, and the tier markers are re-measured from the same list.
   `HYPERSPACE_FRAMES=n uv run hyperspace` is a windowed smoke run.
 - Driving the panel: `tests/ui_driver.py` clicks, picks from combos and
   types into sliders through imgui's own input queue, finding each
-  control by its id (`view.inst_fit`), not by where it was drawn —
+  control by its id (`instances.1.fit`), not by where it was drawn —
   `tests/panel/test_widgets_write_the_base.py` on the headless rig. `tools/app_driver.py`
   runs the same actions in the real app, from a seeded fresh home, and
   captures both windows (`tools/drive_instances.py`, a demo script). The

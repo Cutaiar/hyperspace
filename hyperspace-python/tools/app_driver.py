@@ -6,7 +6,7 @@ windows — for a demo video or a look at a change working end to end.
 
 A script is a Python file with ``script(d, panel)``: a generator of
 `tests/ui_driver.Driver` actions, one ``yield`` a frame, finding controls by
-param id (``yield from d.click("view.inst_fit")``). The app's own loop steps
+param id (``yield from d.click("instances.1.fit")``). The app's own loop steps
 it once a frame after the panel draws; when it ends, the app closes.
 
 Each window's frames land in ``OUT/<window>/NNNNN.png`` every ``--every``

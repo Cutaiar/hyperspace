@@ -184,7 +184,7 @@ def when_the_pairs_hold_continuous_params_the_dropdowns_go_to_the_stick_clicks(t
 def a_node_of_only_dropdowns_lets_a_desk_and_a_pad_in(app):
     """A pad fills a dropdown on a button, not on its sticks."""
     reg = app.reg
-    ids = ["shape.1.form", "view.inst_layout"]
+    ids = ["shape.1.form", "shape.1.face_map"]
     assert nodemode.enter_refusal(reg, "render:view", ids) is None
     assert nodemode.enter_refusal(reg, "render:view", ids, routed=True) is None
     assert nodemode.fillable(reg, ids, routed=True) == []

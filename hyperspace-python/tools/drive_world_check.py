@@ -14,6 +14,7 @@ import os
 import shutil
 from pathlib import Path
 
+from hyperspace.schema import SAVE_SCHEMA
 from hyperspace.ui import PAGE_KEYS
 
 OUT = Path(os.environ.get("WC_OUT", "/tmp/world-check"))
@@ -35,7 +36,7 @@ STILL = {f"shape.1.rate.{p}": 0.0 for p in ("XY", "XZ", "YZ", "XW", "YW", "ZW")}
 BASE = {
     **STILL, "shape.1.rotate": False, "shape.1.form": 3,           # the tesseract, standing still
     "shape.1.lines": True, "shape.1.points": True, "shape.1.faces": False, "shape.1.bright": 1.4,
-    "shape.1.depth4": 2.6, "view.instances": 1, "view.inst_fit": False, "view.inst_motion": 0,
+    "shape.1.depth4": 2.6,
     "shape.1.scale": 1.0, "shape.1.yaw": 0.5, "shape.1.pitch": 0.35,
     "shape.1.position.x": 0.0, "shape.1.position.y": 0.0,
     "hands.1.on": True, "hands.1.alpha": 1.0, "hands.1.guide": 1, "hands.1.style": 0,
@@ -46,24 +47,29 @@ BASE = {
 # where the still shape stands in its 4D turn: pinned, so a rebuild writes the same files
 POSE = {"shape.1.phase.XY": 0.0, "shape.1.phase.XZ": 0.0, "shape.1.phase.YZ": 0.09,
         "shape.1.phase.XW": 0.29, "shape.1.phase.YW": 0.0, "shape.1.phase.ZW": 0.0}
+# the frame with an instancing node between the shape and the scene: the copies
+COPIED = {**GRAPH, "nodes": [*GRAPH["nodes"], {"kind": "instances"}],
+          "wires": [{"from": "shape.1", "to": "instances.1.geometry"},
+                    {"from": "instances.1", "to": "scene.geometry"},
+                    *(w for w in GRAPH["wires"] if w["from"] != "shape.1")]}
 VARIANTS = [
-    ("1 one shape", "659: the shape, hands in the scene, one effect", {}),
-    ("2 field", "659 again: seven copies, Fit off (the offset's path)",
-     {"view.instances": 7, "view.inst_layout": 1, "shape.1.scale": 0.55}),
-    ("3 fit", "659 again: nine copies, Fit on (no offset there)",
-     {"view.instances": 9, "view.inst_layout": 0, "view.inst_fit": True}),
+    ("1 one shape", "659: the shape, hands in the scene, one effect", GRAPH, {}),
+    ("2 field", "659 again: seven copies, Fit off", COPIED,
+     {"instances.1.count": 7, "instances.1.layout": 1, "shape.1.scale": 0.55}),
+    ("3 fit", "659 again: nine copies, Fit on", COPIED,
+     {"instances.1.count": 9, "instances.1.layout": 0, "instances.1.fit": True}),
 ]
 
 
 def script(d, panel):
     lp = panel.library.loaded_patch
     report = {}
-    for name, note, extra in VARIANTS:
+    for name, note, graph, extra in VARIANTS:
         # landed straight from the document (`LoadedPatch.load_doc`): no seed file
         # is written into the library, so nothing of a real library is touched
         # but the three patches the save writes
-        missing = lp.load_doc({"schema": "hyperspace.preset/7", "name": name, "note": note,
-                               "graph": GRAPH, "values": {**BASE, **extra}, "pose": POSE,
+        missing = lp.load_doc({"schema": SAVE_SCHEMA, "name": name, "note": note,
+                               "graph": graph, "values": {**BASE, **extra, **POSE},
                                "routes": [], "macros": {}})
         yield from d.wait(10)
         path = lp.save_as(f"{FOLDER}/{name}")

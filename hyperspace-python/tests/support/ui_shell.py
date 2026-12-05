@@ -127,6 +127,7 @@ def build_rig(tmp_path, renderer=None, audio=None):
 
 SHAPE_BODY = "shape"     # `frame`'s and `page_frame`'s word for the shape's panel (`ui_shape`)
 PATTERN_BODY = "pattern"  # …and for the faces pattern's panel (`ui_pattern`)
+INSTANCES_BODY = "instances"  # …and for the instancing node's (`ui_instances`)
 
 
 @pytest.fixture()
@@ -138,12 +139,16 @@ def rig(tmp_path):
 def frame(panel, page=None):
     """One frame of the whole panel, the pane on `page` (a `PAGE_KEYS` name) or, for
     `SHAPE_BODY`, on the shape's panel (`shape_frame`), for `PATTERN_BODY` on
-    the faces pattern's (`pattern_frame`)."""
+    the faces pattern's (`pattern_frame`), for `INSTANCES_BODY` on the
+    instancing node's (`instances_frame`)."""
     if page == SHAPE_BODY:
         shape_frame(panel)
         return
     if page == PATTERN_BODY:
         pattern_frame(panel)
+        return
+    if page == INSTANCES_BODY:
+        instances_frame(panel)
         return
     if page is not None:
         panel.reg["ui.page"].set(PAGE_KEYS.index(page))
@@ -155,6 +160,8 @@ def frame(panel, page=None):
 
 SHAPE_NODE = "render:shape.1"
 PATTERN_NODE = "render:pattern.1"
+INSTANCES = "instances.1"
+INSTANCES_NODE = f"render:{INSTANCES}"
 
 
 def _selected_frame(panel, node: str) -> None:
@@ -178,6 +185,27 @@ def pattern_frame(panel):
     """One frame of the faces pattern's panel (`ui_pattern`): the rig's
     frame holds the pattern node (`pattern.1 → shape.1.faces`)."""
     _selected_frame(panel, PATTERN_NODE)
+
+
+def with_instances(loaded_patch) -> None:
+    """The loaded patch's frame with an instancing node, `INSTANCES`, between
+    the shape and the scene (as the tool puts one), landed (no undo step):
+    the deck then holds its `instances.1.*` params and the canvas its node."""
+    from hyperspace import graph as G
+    from tools.migration import instanceids
+
+    gs = loaded_patch.graph
+    doc = gs.spec.to_json()
+    nodes, wires, _ = instanceids.insert(doc.get("nodes") or [], doc.get("wires") or [],
+                                         "shape.1")
+    spec = G.read_graph({**doc, "nodes": nodes, "wires": wires})
+    gs.land(spec, spec.to_json())
+
+
+def instances_frame(panel):
+    """One frame of the instancing node's panel (`ui_instances`): the rig's
+    frame holds it between the shape and the scene (`build_rig`)."""
+    _selected_frame(panel, INSTANCES_NODE)
 
 
 def head_menu(panel, key="graph.canvas"):
@@ -249,17 +277,22 @@ def page_frame(panel, page=None):
     was: a body's own layout and widgets are tested so. The real route — GRAPH, the pane, `ui.page`
     focusing a section — is `frame` (tests/panel/test_side_pane.py). `page` `SHAPE_BODY`: the
     shape's panel's sections (`ui_shape.draw`), the real route to which is `shape_frame`;
-    `PATTERN_BODY`: the faces pattern's (`ui_pattern.draw`, `pattern_frame`)."""
+    `PATTERN_BODY`: the faces pattern's (`ui_pattern.draw`, `pattern_frame`);
+    `INSTANCES_BODY`: the instancing node's (`ui_instances.draw`,
+    `instances_frame`)."""
     panel._body_frames = True           # `_mouse`'s frames are these from now on
     if page is None and panel.__dict__.get("_node_body"):
         page = panel._node_body         # no page named: the body drawn last
-    panel._node_body = page if page in (SHAPE_BODY, PATTERN_BODY) else None
+    panel._node_body = page if page in (SHAPE_BODY, PATTERN_BODY, INSTANCES_BODY) else None
     if page == SHAPE_BODY:
         from hyperspace import ui_shape
         body = lambda dt: ui_shape.draw(panel, (), getattr(panel.view, "dive", None))
     elif page == PATTERN_BODY:
         from hyperspace import ui_pattern
         body = lambda dt: ui_pattern.draw(panel, ())
+    elif page == INSTANCES_BODY:
+        from hyperspace import ui_instances
+        body = lambda dt: ui_instances.draw(panel, INSTANCES, (), "shape.1")
     else:
         if page is not None:
             panel.reg["ui.page"].set(PAGE_KEYS.index(page))
@@ -385,6 +418,8 @@ def menu(panel, monkeypatch, pid: str, page: str, click: str | None = None
         shape_frame(panel)          # selected first: the menu's frame is one frame
     elif page == PATTERN_BODY:
         pattern_frame(panel)
+    elif page == INSTANCES_BODY:
+        instances_frame(panel)
     lines: list[str] = []
     items: list[str] = []
     st = {"open": False, "path": []}

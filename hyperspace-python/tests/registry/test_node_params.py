@@ -149,18 +149,17 @@ def _clouds():
     declare_nodes(reg, "cloud", ["cloud.1", "cloud.2"])
     ids = [p.id for p in reg if p.group == "cloud"]
     assert ids[:4] == ["cloud.1.size", "cloud.1.scale", "cloud.1.bright", "cloud.1.colors"]
-    assert ids[4:16] == [f"cloud.1.{k}" for k in (
-        "yaw", "pitch", "pan.x", "pan.y", "instances", "inst_layout", "inst_motion",
-        "inst_amp", "inst_rate", "inst_fit", "inst_spacing", "inst_persp")]
-    assert ids[16:] == [f"cloud.2.{k}" for k in (x.split(".", 2)[2] for x in ids[:16])]
-    for k in ("yaw", "pitch", "pan.x", "instances", "inst_layout", "inst_spacing"):
+    assert ids[4:8] == [f"cloud.1.{k}" for k in ("yaw", "pitch", "pan.x", "pan.y")]
+    assert ids[8:] == [f"cloud.2.{k}" for k in (x.split(".", 2)[2] for x in ids[:8])]
+    for k in ("yaw", "pitch", "pan.x"):
         mine, shapes = reg[f"cloud.2.{k}"], reg[{"yaw": "shape.1.yaw", "pitch": "shape.1.pitch",
-                                                 "pan.x": "shape.1.position.x"}.get(k, f"view.{k}")]
+                                                 "pan.x": "shape.1.position.x"}[k]]
         assert (mine.lo, mine.hi, mine.kind, mine.choices) == \
             (shapes.lo, shapes.hi, shapes.kind, shapes.choices), k
+    # its copies are an instancing node's: none of a cloud's own
+    assert not [x for x in ids if "inst" in x]
     assert reg["cloud.1.size"].value == 2.0 and reg["cloud.1.scale"].value == 0.3
     assert reg["cloud.1.bright"].value == 1.0 and reg["cloud.1.colors"].value is True
-    assert reg["cloud.1.instances"].value == 1
     reg["cloud.2.scale"].set(0.5)
     reg["cloud.2.yaw"].set(0.25)
     assert state.nodes["cloud.2"].scale == 0.5 == state.nodes["cloud.2"].zoom
@@ -190,11 +189,13 @@ def test_the_cloud_test_patch_opens_with_its_clouds_declared(tmp_path):
     assert [(c.name, c.device) for c in spec.clouds] == [
         ("cloud.1", "scan"), ("cloud.2", "room"), ("cloud.3", "")]
     geo = [w.src for w in spec.wires if w.dst == "scene.geometry"]
-    assert "cloud.1" in geo and "cloud.2" in geo and "cloud.3" not in geo
+    # cloud 1's copies are an instancing node's, in its place in the scene
+    assert "instances.2" in geo and "cloud.2" in geo and "cloud.3" not in geo
+    assert [w.src for w in spec.wires if w.dst == "instances.2.geometry"] == ["cloud.1"]
     assert list(app.reg.media.channels) == []      # it wires and fills no channel
     for pid, value in doc["values"].items():
         if is_channel_id(pid):
             assert pid not in app.reg, pid
             continue
         assert app.reg[pid].base == pytest.approx(value), pid
-    assert app.reg["cloud.1.instances"].base == 4
+    assert app.reg["instances.2.count"].base == 4

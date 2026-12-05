@@ -454,7 +454,7 @@ def test_with_nothing_on_the_faces_no_face_pass_runs_and_the_frame_is_the_old_on
     card = _card()
     views = ({"mode": 2}, {"mode": 5, "form": 10},
              {"bitmap": card, "media_scale": 0.9}, {"bitmap": card, "mode": 2, "media_path": 1},
-             {"mode": 2, "instances": 4, "zoom": 0.6, "inst_motion": 1},
+             {"mode": 2, "count": 4, "zoom": 0.6, "motion": 1},
              {"mode": 3, "lines": True, "points": True, "cut_through": False})
     for bg_alpha, samples in ((1.0, 0), (0.0, 0), (1.0, 4)):
         if samples and ctx.info["GL_MAX_SAMPLES"] < samples:
@@ -480,7 +480,7 @@ def test_with_nothing_on_the_faces_no_face_pass_runs_and_the_frame_is_the_old_on
         assert np.array_equal(_fdraw(ctx, r, _face_view(card, mode=2)), want), what
         assert _unused(r) and r.face_error == "", what
     # faces off, and no copies: an effect aimed at the faces and on runs nothing
-    for kw in ({"faces": False, "lines": True}, {"instances": 0, "lines": True}):
+    for kw in ({"faces": False, "lines": True}, {"count": 0, "lines": True}):
         want = _fdraw(ctx, old, _face_view(card, **kw))
         r = _carded(Renderer(ctx, fx=_aimed("plasma")), card)
         assert np.array_equal(_fdraw(ctx, r, _face_view(card, **kw)), want), kw

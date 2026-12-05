@@ -3,9 +3,9 @@
 One camera: the CPU takes the shape to 3D
 (geometry.shape_world: per layer, world_points' rotate4, the 4D divide
 and the yaw/pitch turntable) and the vertex shaders take it to the clip
-through one shared 4×4, the eye (`u_vp`, geometry.eye_matrix, the `eye.*`
-params), after each copy's place in the world (`in_inst`, below: the
-camera's zoom and pan are a copy's scale and centre). The default eye
+through one shared 4×4, the eye (`u_vp`, geometry.eye_matrix, the scene's
+camera), after each copy's place in the shape's own frame (`in_inst`,
+below) and the shape's pose (`u_model`). The default eye
 is project_h's old 3D divide, so at zoom 1 and pan 0 every vertex lands
 within a ten-thousandth of a pixel of where project_h — the renderer's
 path before the camera, and geometry.project's, the parity oracle — puts it
@@ -13,19 +13,19 @@ path before the camera, and geometry.project's, the parity oracle — puts it
 view.py so nothing has to import moderngl to hold a view.
 
 The shape is taken to 3D once and drawn once per copy by instanced draws:
-each copy is one vec4 (`in_inst`: its centre in the world, its scale, its
-alpha) and the vertex shaders place it — a copy's point is the shape's
-point × its scale + its centre, before the world transform and the eye.
-A flat layout (or one copy) with Fit off is the field as it always was,
-the same arithmetic (`Renderer._legacy_field`): the copies at scale 1, the
-camera's zoom and pan the world transform (`u_model`), the strokes scaled
-by the zoom on the CPU, so its frames are byte for byte what they were.
-Fit and the 3D lattices are field.py's (`Renderer._field`): each copy's
-scale and centre carry the camera, `u_model` is the identity, and edge
-widths and point sizes are scaled per copy in the shaders (in world-space
-strokes), folding into alpha below a pixel there. Either way a field of
-thousands costs one 3D pass and a few kilobytes of upload a frame, and a
-copy wholly off screen is not drawn.
+each copy is one vec4 (`in_inst`: its centre in the shape's own frame, its
+scale, its alpha) and the vertex shaders place it — a copy's point is the
+shape's point × its scale + its centre, then the shape's pose (`u_model`:
+its scale and position, `geometry.model_matrix`, with the world's offset
+on it) and the eye. The copies are an instancing node's (`graph.Instances`,
+its `InstancesState`; one copy without one), laid out by field.py and
+handed over in the shape's frame (`Renderer._copies_of`), one way for
+every layout: the pose places the whole field, so the grip moves a field
+as it moves one shape. A stroke's width is scaled by the shape's scale on
+the CPU and by its copy's scale in the shaders (world-space strokes),
+folding into alpha below a pixel there. A field of thousands costs one 3D
+pass and a few kilobytes of upload a frame, and a copy wholly off screen
+is not drawn.
 
 Blending: alpha-over in painter order, not additive. The CPU already
 computes every edge depth per frame, so the argsort is free and alpha-over +
@@ -110,7 +110,6 @@ from typing import Any, Self, cast
 import moderngl
 import numpy as np
 
-from . import field as _field_mod
 from . import fractal as _fractal
 from . import fractal_gl, poi, shapeframe
 from .field import (  # noqa: F401 — re-exported: the layouts were render.py's
@@ -118,6 +117,7 @@ from .field import (  # noqa: F401 — re-exported: the layouts were render.py's
     LAYOUT_HEX,
     LAYOUT_RING,
     MAX_INSTANCES,
+    SHAPE_EXTENT,
     field,
     inst_positions,
 )
@@ -146,6 +146,7 @@ from .graph import (
     Graph,
     Hands,
     HandsLayer,
+    Instances,
     Output,
     Scene,
     SegmentNode,
@@ -192,10 +193,12 @@ from .tapers import clamp
 from .view import (  # re-exported for callers that had them from here
     DEFAULT_CAMERA,
     N_MOD,
+    ONE_COPY,
     PATTERN,
     RED,
     SHAPE,
     CameraState,
+    InstancesState,
     PatternState,
     ShapeState,
     ViewState,
@@ -243,9 +246,9 @@ _UNSET = object()        # `_face_uniforms`: no media layer handed in
 # The one camera: the scene's vertices arrive in 3D — the
 # shape after the 4D tumble, the 4D divide and the yaw/pitch turntable
 # (geometry.shape_world) — and the vertex shaders place each copy (in_inst:
-# the point × the copy's scale + its centre, in the world; field.py, with
-# the camera's zoom and pan) and take it to the clip through the world
-# transform (u_model: the identity since the instanced field) and the
+# the point × the copy's scale + its centre, in the shape's own frame;
+# field.py) and take it to the clip through the shape's pose (u_model: its
+# scale and position, the world's offset on it) and the
 # eye (u_vp: the one shared 4×4, geometry.eye_matrix; the same matrix the
 # ghost hands' Geometry takes). Edges and points are quads expanded here,
 # in screen space, so they keep their pixel widths and carry a real depth.
@@ -277,7 +280,7 @@ in vec2 in_corner;   // x: which end (0 a, 1 b); y: which side of the edge (±1)
 in float in_width;   // logical px at scale 1 (below 1 it folds into alpha)
 in float in_alpha;
 in vec3 in_rgb;      // white, but for a scene's tinted layer
-in vec4 in_inst;     // this copy: centre (xy, world), scale (z), alpha (w)
+in vec4 in_inst;     // this copy: centre (xy, the shape's frame), scale (z), alpha (w)
 uniform mat4 u_vp;   // the eye
 uniform mat4 u_model; // the world transform
 uniform vec2 u_size; // logical viewport size
@@ -469,7 +472,7 @@ in vec2 in_uv;       // face-local coordinates
 in float in_alpha;
 in float in_fid;     // face index within the shape
 in float in_weight;  // the alpha without its depth cue (FACE_FORMAT)
-in vec4 in_inst;     // this copy: centre (xy, world), scale (z), alpha (w)
+in vec4 in_inst;     // this copy: centre (xy, the shape's frame), scale (z), alpha (w)
 uniform mat4 u_vp;
 uniform mat4 u_model;
 out vec2 v_uv;
@@ -673,7 +676,7 @@ in vec2 in_corner;   // the quad's corner, (±1, ±1)
 in float in_size;    // radius in framebuffer pixels at scale 1
 in float in_alpha;
 in vec3 in_rgb;      // RED, but for a scene's tinted layer
-in vec4 in_inst;     // this copy: centre (xy, world), scale (z), alpha (w)
+in vec4 in_inst;     // this copy: centre (xy, the shape's frame), scale (z), alpha (w)
 uniform mat4 u_vp;
 uniform mat4 u_model;
 uniform vec2 u_px;   // the framebuffer viewport, px
@@ -736,10 +739,10 @@ _EDGE_CORNERS = np.array([(0, 1), (0, -1), (1, 1), (0, -1), (1, -1), (1, 1)],
 
 
 
-# a field's pixels in the world: through the default eye a unit at the
-# origin is SCALE·min(w, h) px, so the field (field.py, laid out in px)
-# keeps the world spacing it had — a cell is field.CELL / SCALE shape radii
-# — whatever the eye (`Renderer._copies_of`)
+# a field's pixels in the shape's frame: through the default eye a unit at
+# the origin is SCALE·min(w, h) px, so the field (field.py, laid out in px)
+# has one spacing in the world — a cell is field.CELL / SCALE shape radii
+# at scale 1 — whatever the eye (`Renderer._copies_of`)
 CELL = 0.72 / SCALE
 
 
@@ -887,16 +890,18 @@ class CoverTarget:
 class PosedShape:
     """The shape posed for a frame (`Renderer.pose_shape`):
     what the CPU makes of it once — the view state and size it was made at,
-    its `shapeframe` frame (the 4D turn and the projection to 3D), its world
-    transform, its depth cue's ends and its stroke weights, and the faces',
-    edges' and points' vertices, painter-sorted (None: not drawn) with the
-    most alpha a fragment of each can have — none of it any eye's. Each
-    scene that sees it draws it through its own (`Renderer.draw_posed`)."""
+    its `shapeframe` frame (the 4D turn and the projection to 3D), its pose
+    as the world transform (`model`, the world's offset `off` on it), its
+    depth cue's ends and its stroke weights, and the faces', edges' and
+    points' vertices, painter-sorted (None: not drawn) with the most alpha a
+    fragment of each can have — none of it any eye's or any copy's. Each
+    scene that sees it draws it through its own camera, with the copies it
+    is handed (`Renderer.draw_posed`)."""
 
     def __init__(self, *, s, w: int, h: int, dpr: float, sf, model: np.ndarray,
-                 legacy: bool, off, n_inst: int, t_m: float):
+                 off, t_m: float):
         self.s, self.w, self.h, self.dpr, self.sf = s, w, h, dpr, sf
-        self.model, self.legacy, self.off, self.n_inst, self.t_m = model, legacy, off, n_inst, t_m
+        self.model, self.off, self.t_m = model, off, t_m
         self.near = self.span = self.dens = self.wscale = 0.0
         self.wsc = 0.0
         self.heavy = False
@@ -1303,8 +1308,9 @@ def thumb_source(frame: Frame, name: str, how: str,
     - ``picture``: a node whose output is a picture, asked for it
       (`graph.picture`: the texture it made, else painted once into a
       frame texture of its own);
-    - ``scene``: a geometry (the shape, a cloud): the picture of the first
-      scene that draws it (the page draws it faint);
+    - ``scene``: a geometry (the shape, a cloud, an instancing node): the
+      picture of the first scene that draws it, itself or through an
+      instancing node (the page draws it faint);
     - ``layer``: a hands node: the first hands layer drawing it, else the
       scene it is drawn in;
     - ``window``: an output after the first: its presenter's picture (the
@@ -1347,7 +1353,9 @@ def thumb_source(frame: Frame, name: str, how: str,
             if layer is not None:
                 return layer.image(frame)
         scene = next((n for n in g.order if isinstance(n, Scene)
-                      and any(x is node for x in n.inputs.values())), None)
+                      and any(x is node or (isinstance(x, Instances)
+                                            and x.inputs.get("geometry") is node)
+                              for x in n.inputs.values())), None)
         if scene is None:
             return None
         node = scene
@@ -1651,7 +1659,7 @@ class Renderer:
         self._seed_vao: moderngl.VertexArray | None = None
         self._patterns_mtime = (0.0, 0.0)   # (patterns.glsl, _common.glsl)
         self._reload_check = 0
-        self._t0 = time.perf_counter()   # the one wall clock: patterns, instances, effects
+        self._t0 = time.perf_counter()   # the one wall clock: patterns, copies, effects
         # the analyzer's lanes, normalized, set by the app each frame (app._bands):
         # render input for the patterns that draw the bands (u_levels)
         self.bands: tuple[float, ...] = ()
@@ -2600,8 +2608,8 @@ class Renderer:
         """The end of a frame (`_for_the_panel`), when the page asked: the
         shape as this frame drew it (`_thumb_frame`'s view state: its shape,
         angles, 3D hold, yaw and pitch) through `draw_scene` with the edges
-        alone — no faces, no points, one copy, the camera's zoom and pan and
-        the eye left at rest, brightness 1 — over black, into the wire's
+        alone — no faces, no points, one copy, the shape's scale and position
+        and the eye left at rest, brightness 1 — over black, into the wire's
         own square. The scene pass's buffers it writes are rewritten by the
         next frame's before anything reads them; what the cover pass reads
         of the last pass (`_face_verts`, `_copies`, `_scene_mats`) is put
@@ -2630,8 +2638,7 @@ class Renderer:
             wire = replace(shape_of(frame.s).placed(1.0, [0.0, 0.0]), faces=False,
                            points=False, lines=True, lines_alpha=1.0, bright=1.0,
                            screen_strokes=False)
-            ws = replace(frame.s, instances=1, inst_fit=False,
-                         nodes={**frame.s.nodes, SHAPE: wire})
+            ws = replace(frame.s, nodes={**frame.s.nodes, SHAPE: wire})
             got[1].use()
             ctx.viewport = (0, 0, px, px)
             ctx.clear(0.0, 0.0, 0.0, 1.0)
@@ -3526,7 +3533,7 @@ class Renderer:
         pic = getattr(self, "face_pic", None)
         seed, vao = getattr(self, "_seed_prog", None), getattr(self, "_seed_vao", None)
         if (paint is None or pic is None or seed is None or vao is None
-                or self._face_prog is None or not shape_of(s).faces or int(s.instances) <= 0):
+                or self._face_prog is None or not shape_of(s).faces):
             self.face_error = ""     # no pass asked for: nothing is wrong with it
             return None
         ctx = self.ctx
@@ -3949,10 +3956,12 @@ class Renderer:
     def draw_scene(
         self, s: ViewState, w: int, h: int, dpr: float = 1.0,
         t_now: float | None = None, clear: bool = True, camera: CameraState | None = None,
+        copies: InstancesState | None = None,
     ) -> None:
         """The scene pass alone, into whatever is bound: clear, faces, edges,
         points. The pattern uniforms come from the pattern's state (`view.pattern_of`); `t_now` pins
-        pattern time for deterministic renders. With `s.instances` at 0 it
+        pattern time for deterministic renders. `copies` the shape's copies
+        (an instancing node's state; None one copy). With their count at 0 it
         clears to the ground and draws nothing; the passes after it (cover,
         look-back, effects, ghost hands, dim) run as on any frame. Called on
         its own it shows no face picture, as it shows no frame effect: the
@@ -3961,8 +3970,8 @@ class Renderer:
 
         The one camera: the CPU takes the shape to 3D
         (`geometry.shape_world`), the GPU on to the clip through each
-        copy's place (its scale and centre, the camera's zoom and pan with
-        them: `_copies_of`, field.py) and the scene's camera (`camera`; None
+        copy's place in the shape's frame (its scale and centre: `_copies_of`,
+        field.py), the shape's pose and the scene's camera (`camera`; None
         the current scene's, `camera_now`: `geometry.eye_matrix`). The
         see-through shape is painter-sorted
         as before and drawn with the depth test on but no depth written
@@ -3976,7 +3985,8 @@ class Renderer:
 
         `pose_shape` (the CPU half, once a frame) then
         `draw_posed` (through the scene's camera, once a scene)."""
-        self.draw_posed(self.pose_shape(s, w, h, dpr, t_now, camera), s, camera, clear=clear)
+        self.draw_posed(self.pose_shape(s, w, h, dpr, t_now, camera), s, camera, clear=clear,
+                        copies=copies)
 
     def pose_shape(self, s: ViewState, w: int, h: int, dpr: float = 1.0,
                    t_now: float | None = None, camera: CameraState | None = None
@@ -3989,30 +3999,20 @@ class Renderer:
         it through its own camera (`draw_posed`). A fractal's cells are culled
         through `camera` (None: the first scene's, `view.scene_camera`; a
         standalone draw passes the camera it draws through)."""
-        # the camera: the shape's world transform, as the vertex shaders take
-        # it (column-major). Two ways to place the copies: a flat layout (or
-        # one copy) with Fit off is the field it always was — the copies'
-        # offsets in the world at scale 1, the camera's zoom and pan the world
-        # transform (`model_matrix`), the strokes scaled on the CPU — so its
-        # frames are byte for byte what they were; Fit and the 3D lattices
-        # are field.py's, each copy's own scale and centre with the camera in
-        # them, the world transform the identity, the strokes scaled per copy
-        # in the shaders (`_copies_of`)
+        # the shape's pose as the world transform, as the vertex shaders take
+        # it (column-major): its scale and position, and the world's offset
+        # on the shape object (home ∘ offset, the home being zoom and pan),
+        # None while it is the identity — the matrix of zoom and pan alone.
+        # The copies are placed in the shape's frame, before it
+        # (`_copies_of`), so the offset moves the whole field
         sh = shape_of(s)
         zoom = max(sh.zoom, 1e-3)
-        legacy = _field_mod.takes_offset(s)
-        # The world's offset on the shape object (home ∘ offset, the
-        # home being zoom and pan), None while it is the identity — the matrix
-        # of before, built exactly as before. Fit and the 3D lattices carry the
-        # camera in each copy's row and take no offset
         world = getattr(self, "world", None)
-        off = None
-        if legacy:
-            obj = getattr(world, "objects", {}).get("shape") if world is not None else None
-            off = shapeframe.drawn_offset(
-                sh, world.offset_matrix("shape") if world is not None else None,
-                getattr(obj, "bounded", True))
-        model = model_matrix(zoom, sh.pan, off) if legacy else model_matrix(1.0, (0.0, 0.0))
+        obj = getattr(world, "objects", {}).get("shape") if world is not None else None
+        off = shapeframe.drawn_offset(
+            sh, world.offset_matrix("shape") if world is not None else None,
+            getattr(obj, "bounded", True))
+        model = model_matrix(zoom, sh.pan, off)
         # what the shape is this frame (shapeframe.py): a fixed shape
         # its cached geometry, turned — a 3D shape with no W turn, cueing on its
         # depth toward the 3D camera; a 4D shape turned to its body first, and
@@ -4023,8 +4023,8 @@ class Renderer:
         g, P, w4, pd = sf.g, sf.P, sf.w4, sf.pd
         # a scene's per-layer weights (geometry._scene_style), else None
         st = sf.style
-        ps = PosedShape(s=s, w=w, h=h, dpr=dpr, sf=sf, model=model, legacy=legacy,
-                        off=off, n_inst=max(0, int(s.instances)), t_m=self.now(t_now))
+        ps = PosedShape(s=s, w=w, h=h, dpr=dpr, sf=sf, model=model, off=off,
+                        t_m=self.now(t_now))
 
         if sf.cue is not None:
             # fixed ends (a fractal's: the octaves about the eye's distance),
@@ -4054,21 +4054,21 @@ class Renderer:
 
         # the reference's depth- and brightness-scaled line width (CSS px)
         # at scale 1. With `shape.1.screen_strokes` off, in world space (the
-        # default) LINE_VS scales it by the copy's scale — the camera's zoom
-        # with it — so a stroke grows and shrinks with the shape as it did
-        # before the camera and a zoomed-out field thins out naturally; in screen
+        # default) it is scaled here by the shape's scale and in LINE_VS by
+        # its copy's, so a stroke grows and shrinks with the shape and a
+        # zoomed-out field thins out naturally; in screen
         # space it keeps its weight whatever the shape's size in the world.
         # The shape's strokes only: the hands are not drawn here —
         # their tubes are world-sized geometry (ghost.py WIRE_R / BONE_R) that
         # never follows shape.1.scale, and the hand lines are 1 px edges drawn
         # by ghost.Geometry, not by this width, in both modes
         screen_strokes = sh.screen_strokes
-        # the shaders scale a stroke by its copy (field path, world space);
-        # the legacy path scales it here, by the zoom, as before
-        wsc = 0.0 if screen_strokes or legacy else 1.0
-        # (a fractal's zoom is re-rooted as it grows — fractal.step — so its
-        # strokes take their weight from the depth cue alone: zoom_strokes)
-        sz = 1.0 if screen_strokes or not legacy or not sf.zoom_strokes else zoom
+        # the shaders scale a stroke by its copy's scale (world space)
+        wsc = 0.0 if screen_strokes else 1.0
+        # and here by the shape's (a fractal's zoom is re-rooted as it grows
+        # — fractal.step — so its strokes take their weight from the depth
+        # cue alone: zoom_strokes)
+        sz = 1.0 if screen_strokes or not sf.zoom_strokes else zoom
         wscale = clamp(0.75 + 0.35 * sh.bright, 0.6, 1.35)
         width = ((0.35 + 0.85 * t) if heavy else (0.5 + 1.5 * t)) * wscale
         if st is not None:
@@ -4081,24 +4081,18 @@ class Renderer:
             width = np.where(em > 500, 0.35 + 0.85 * t, 0.5 + 1.5 * t) * wscale
             width = width * st["e_width"][order]
         # the edges' alpha: depth × brightness × density (floored above),
-        # a sub-pixel width folded in, × the lines opacity —
-        # before the vertex fill, so the depth pass's skip test (`draws`)
-        # sees the faded alpha. On the legacy path the zoom (`sz`) is in the
-        # width and the fold is done here, as before; on the field path
-        # LINE_VS folds per copy (this alpha an upper bound)
-        if legacy:
-            width = width * sz
-            alpha = alpha * np.minimum(width, 1.0) * sh.lines_alpha
-            width = np.maximum(width, 1.0)
-        else:
-            alpha = alpha * sh.lines_alpha
+        # × the lines opacity — before the vertex fill, so the depth pass's
+        # skip test (`draws`) sees the faded alpha. The shape's scale (`sz`)
+        # is in the width; LINE_VS folds a sub-pixel width into alpha per
+        # copy (this alpha an upper bound)
+        width = width * sz
+        alpha = alpha * sh.lines_alpha
         ps.near, ps.span, ps.dens, ps.heavy, ps.wscale, ps.wsc = near, span, dens, heavy, wscale, wsc
 
         if sh.faces:
             self._maybe_reload_patterns()
-        if ps.n_inst == 0 or sf.walk is not None:
-            # no copies: nothing to fill (the cleared ground is the scene); a
-            # fractal's cells are on the GPU (`_draw_cells`), nothing to make
+        if sf.walk is not None:
+            # a fractal's cells are on the GPU (`_draw_cells`), nothing to make
             return ps
 
         # ---- face fills, under the wireframe (agent-validated prototype) ----
@@ -4161,17 +4155,13 @@ class Renderer:
             n = g.get("corners", g["n"])
             tp = (pd[:n] - near) / span
             order_p = np.argsort(pd[:n], kind="stable")
-            # radius in framebuffer px (× dpr) at scale 1; POINT_VS scales
-            # it by the copy in world space and rounds the
-            # diameter to whole pixels, as the point sprites the quads
-            # replace were rasterised (the driver rounded gl_PointSize —
-            # measured: with it the quads draw the sprites' frame byte for
-            # byte, without it every dot grows)
-            r = ((1.0 if heavy else 1.7) + 2.3 * tp * tp) * dpr
-            if legacy:
-                # × the zoom in world space, rounded here as before: the
-                # shader's own rounding of a whole diameter is the identity
-                r = np.floor(2.0 * r * sz + 0.5) / 2.0
+            # radius in framebuffer px (× dpr) at scale 1, × the shape's
+            # scale in world space; POINT_VS scales it by the copy in world
+            # space and rounds the diameter to whole pixels, as the point
+            # sprites the quads replace were rasterised (the driver rounded
+            # gl_PointSize — measured: with it the quads draw the sprites'
+            # frame byte for byte, without it every dot grows)
+            r = ((1.0 if heavy else 1.7) + 2.3 * tp * tp) * dpr * sz
             # the points' alpha: depth × brightness, floored, × the points
             # opacity after the floor — the one place it is derived
             PB = sh.bright * clamp(dens * 1.5, 0.55, 1)
@@ -4215,13 +4205,13 @@ class Renderer:
         self._ibuf_holds = inst
 
     def draw_posed(self, ps: PosedShape, s: ViewState, camera: CameraState | None = None,
-                   clear: bool = True) -> None:
+                   clear: bool = True, copies: InstancesState | None = None) -> None:
         """A posed shape (`pose_shape`) into whatever is bound, through
         `camera` (a `view.CameraState`; None the current scene's,
         `camera_now`): the scene pass's GPU half — the camera's matrix, the
-        copies it sees (`_copies_of`), the clear, the faces, the edges, the
-        points and the depth pass. `s` is the view state the pose was made
-        from."""
+        copies it sees (`copies`, an instancing node's state, None one copy:
+        `_copies_of`), the clear, the faces, the edges, the points and the
+        depth pass. `s` is the view state the pose was made from."""
         cam = self.camera_now(s) if camera is None else camera
         sh = shape_of(s)
         w, h, dpr, sf = ps.w, ps.h, ps.dpr, ps.sf
@@ -4237,7 +4227,8 @@ class Renderer:
                 np.asarray(ps.model, dtype="f4").T.tobytes())
         self._scene_mats = mats
         eye_at = _eye_point(vp)
-        n_inst, t_m, legacy = ps.n_inst, ps.t_m, ps.legacy
+        copies = ONE_COPY if copies is None else copies
+        n_inst, t_m = max(0, int(copies.count)), ps.t_m
         near, span, wsc = ps.near, ps.span, ps.wsc
 
         # premultiplied ground: black at bg_alpha, so SRC_ALPHA/ONE_MINUS
@@ -4276,14 +4267,12 @@ class Renderer:
             return
         # the copies: where each goes, how big, how bright — far to near,
         # those wholly off screen through this eye dropped (`_copies_of`)
-        inst = self._copies_of(s, w, h, P, vp, dpr, legacy,
-                               ps.model if ps.off is not None else None, place=sh)
+        inst = self._copies_of(copies, w, h, P, vp, dpr, ps.model, place=sh)
         self.scene_pass_now().inst = inst
         if not len(inst):
             return                     # every copy is off screen: the ground alone
         self._rows_into_ibuf(inst)
-        copies = len(inst)
-        self._copies = copies
+        drawn = self._copies = len(inst)
         self._upload_posed(ps)
         # the see-through shape: tested against what depth is there, never
         # writing any (the painter order is its own order); `_depth_pass`
@@ -4300,7 +4289,7 @@ class Renderer:
                 # a fractal on the GPU (fractal_gl.py): its cells, one
                 # instance each, unsorted and additive
                 self._draw_cells(sf, s, w, h, dpr, inst, mats, blend, near, span, ps.dens,
-                                 ps.heavy, ps.wscale, legacy, wsc, t_m, draws)
+                                 ps.heavy, ps.wscale, wsc, t_m, draws)
             elif ps.fverts is not None and sh.faces and self._face_prog is not None:
                 fverts = ps.fverts
                 p = self._face_prog
@@ -4333,7 +4322,7 @@ class Renderer:
                 vao, n = self._fvao, len(fverts)
 
                 def faces() -> None:
-                    vao.render(moderngl.TRIANGLES, vertices=n, instances=copies)
+                    vao.render(moderngl.TRIANGLES, vertices=n, instances=drawn)
                 solid = self._solid_faces(fbo, has_depth and _faces_opacity(sh) >= 1.0, p,
                                           blend, faces)
                 self._face_verts = len(fverts)
@@ -4345,7 +4334,7 @@ class Renderer:
                 self._camera_uniforms(self._lines, mats, -1.0)
                 self._lines["u_size"].value = (float(w), float(h))
                 self._lines["u_wscale"].value = wsc
-                self._lvao.render(moderngl.TRIANGLES, vertices=len(verts), instances=copies)
+                self._lvao.render(moderngl.TRIANGLES, vertices=len(verts), instances=drawn)
                 draws.append((self._lvao, len(verts), self._lines, ps.l_top))
 
             if sh.points and not g.get("curve") and sf.walk is None and ps.pverts is not None:
@@ -4354,12 +4343,12 @@ class Renderer:
                 vpx = self.ctx.viewport
                 self._points["u_px"].value = (float(max(vpx[2], 1)), float(max(vpx[3], 1)))
                 self._points["u_wscale"].value = wsc
-                self._pvao.render(moderngl.TRIANGLES, vertices=len(pverts), instances=copies)
+                self._pvao.render(moderngl.TRIANGLES, vertices=len(pverts), instances=drawn)
                 self._point_verts = len(pverts)
                 draws.append((self._pvao, len(pverts), self._points, ps.p_top))
 
             if has_depth:
-                self._depth_pass(fbo, draws, mats, blend, copies)
+                self._depth_pass(fbo, draws, mats, blend, drawn)
         finally:
             if has_depth:
                 self.ctx.disable(moderngl.DEPTH_TEST)
@@ -4368,7 +4357,7 @@ class Renderer:
 
     def _draw_cells(self, sf, s: ViewState, w: int, h: int, dpr: float, inst: np.ndarray,
                     mats: tuple, blend: tuple, near: float, span: float, dens: float,
-                    heavy: bool, wscale: float, legacy: bool, wsc: float, t_m: float,
+                    heavy: bool, wscale: float, wsc: float, t_m: float,
                     draws: list) -> None:
         """A fractal's cells on the GPU (fractal_gl.py): the walk's
         rows uploaded, each mesh drawn once per cell and per copy — the
@@ -4457,7 +4446,6 @@ class Renderer:
                 put(lp, "u_wscale", wsc)
                 put(lp, "u_stroke", (float(sh.bright * dens), float(wscale),
                                      float(sh.lines_alpha), 1.0 if heavy else 0.0))
-                put(lp, "u_legacy", 1.0 if legacy else 0.0)
                 for mesh, kind in (("lines", "lines"), ("outline", "outline")):
                     go = cd.draw(name, mesh, kind, lp, inst)
                     if go is not None:
@@ -4471,7 +4459,6 @@ class Renderer:
                 pb = sh.bright * clamp(dens * 1.5, 0.55, 1)
                 put(pp, "u_dot", (float(pb), float(sh.points_alpha), float(dpr),
                                   1.0 if heavy else 0.0))
-                put(pp, "u_legacy", 1.0 if legacy else 0.0)
                 put(pp, "u_rgb", tuple(float(x) for x in RED))
                 for mesh, kind in (("dots", "lines"), ("corners", "corners")):
                     go = cd.draw(name, mesh, kind, pp, inst)
@@ -4563,127 +4550,74 @@ class Renderer:
         prog["u_model"].write(mats[1])
         prog["u_depth_alpha"].value = depth_alpha
 
-    def _field(self, s, w: int, h: int, place=None) -> np.ndarray:
+    def _field(self, copies, w: int, h: int, place, extent: float = SHAPE_EXTENT
+               ) -> np.ndarray:
         """The copies this scene pass lays out: `field.field`'s rows
-        (centre px, scale, alpha), far to near, none culled — `s`'s copies
-        about `place` (what they are copies of: its scale, position and
-        turn; None `s` itself, a point cloud's), its position handed over in
-        px through the default eye (`CELL`). Its own method so a test can
-        see what the pass was handed."""
-        place = s if place is None else place
-        return field(s, w, h, place=_PanPx(place, SCALE * min(w, h)))
+        (centre px, scale, alpha), far to near, none culled — `copies` about
+        `place` (the geometry they are copies of: its scale, position and
+        turn), its position handed over in px through the default eye
+        (`CELL`). Its own method so a test can see what the pass was handed."""
+        return field(copies, w, h, _PanPx(place, SCALE * min(w, h)), extent=extent)
 
-    def _legacy_field(self, s: ViewState) -> np.ndarray:
-        """The copies of a flat layout with Fit off, as the field was laid out
-        before the instanced draws — the same float arithmetic: (m, 4) rows
-        of (x, y) in the world at scale 1 (a cell CELL shape radii, y up),
-        scale 1, alpha 1, before the world transform; none culled. Its own
-        method so a test can see what the pass was handed."""
-        n = max(0, int(s.instances))
-        if n == 0:
-            return np.zeros((0, 4), dtype=np.float64)
-        inst = np.zeros((max(n, 1), 4), dtype=np.float64)
-        inst[:, 2:] = 1.0
-        if n > 1:
-            gx, gy = _field_mod.inst_positions(n, int(getattr(s, "inst_layout", 0)))
-            gx, gy = gx.astype(np.float64), gy.astype(np.float64)
-            spacing = max(float(getattr(s, "inst_spacing", 1.0)), 0.05)
-            ox, oy = gx * CELL, gy * CELL
-            if spacing != 1.0:
-                ox, oy = ox * spacing, oy * spacing
-            if s.inst_motion and s.inst_amp > 0.0:
-                # trigonometric motion over the field: each instance's
-                # phase comes from its position, so the field moves as
-                # one figure (field._motion's flat formulas)
-                ph = float(s.inst_phase)    # K3: inst_rate integrated by the host
-                if s.inst_motion == 1:    # ORBIT — circles in a traveling wave
-                    th = ph + (gx + gy) * 0.9
-                    dx, dy = np.cos(th), np.sin(th)
-                elif s.inst_motion == 2:  # WAVE — bob by column, sway by row
-                    dx = 0.35 * np.sin(ph * 0.7 + gy * 1.1)
-                    dy = np.sin(ph + gx * 1.1)
-                else:                     # RIPPLE — radial swell from the centre
-                    rr = np.hypot(gx, gy)
-                    u = np.sin(ph - rr * 1.2) / np.maximum(rr, 1.0)
-                    dx, dy = gx * u, gy * u
-                ox = ox + s.inst_amp * CELL * dx
-                oy = oy + s.inst_amp * CELL * dy
-            # the cells are laid out y down the screen; the world's y is up
-            inst[:, 0] = ox.astype(np.float32)
-            inst[:, 1] = (-oy).astype(np.float32)
-        return inst
-
-    def _copies_of(self, s, w: int, h: int, P: np.ndarray,
-                   vp: np.ndarray, dpr: float, legacy: bool = False,
-                   model: np.ndarray | None = None, place=None) -> np.ndarray:
+    def _copies_of(self, copies, w: int, h: int, P: np.ndarray, vp: np.ndarray, dpr: float,
+                   model: np.ndarray, place, extent: float = SHAPE_EXTENT) -> np.ndarray:
         """The instance rows for the scene pass, (m, 4) float32: each copy's
-        centre in the world (x, y on the plane through the origin, y up),
-        its scale and its alpha. A copy wholly off screen through the eye
-        is dropped (its bounding box's corners, projected).
+        centre in the geometry's own frame (x, y on its plane through its
+        origin, y up), its scale and its alpha — what the geometry's pose,
+        `model` (its world transform: `geometry.model_matrix`, the world's
+        offset on it), then places, so every layout is placed one way, the
+        whole field moving with the pose. A copy wholly off screen is dropped
+        (its bounding box's corners through `model` and the eye, `vp`).
 
-        `legacy` (a flat layout, Fit off): the field as it was before the
-        instanced draws, the same float arithmetic — a cell CELL shape
-        radii, the motion's formulas — at scale 1 and alpha 1, before the
-        world transform (the camera's zoom and pan, `model_matrix`).
-        Otherwise `_field`'s px through the default eye (SCALE·min(w, h)
-        px a unit), so the field keeps its world spacing whatever the eye;
-        the camera is in the rows and the world transform is the identity.
-
-        `model` (legacy only): the world transform when the world's
-        offset is on it (turned, moved in z). Each copy's box then goes
-        through the whole matrix for the cull; None, the cull of before.
-
-        `s` holds the copies (`instances`, `inst_*`); `place` what they are
-        copies of — its scale, position and turn, and whether its strokes
-        are in screen space (the shape's `ShapeState`); None `s` itself (a
-        point cloud's state)."""
-        place = s if place is None else place
-        if legacy:
-            inst = self._legacy_field(s)
-            if not len(inst):
-                return np.zeros((0, 4), dtype=np.float32)
-            # where the copies land in the world, for the cull alone
-            zoom = max(float(place.zoom), 1e-3)
-            pan = place.pan
-            seen = inst.copy()
-            seen[:, 0] = inst[:, 0] * zoom + float(pan[0])
-            seen[:, 1] = inst[:, 1] * zoom - float(pan[1])
-            seen[:, 2] = zoom
-        else:
-            rows = self._field(s, w, h, place)
-            if not len(rows):
-                return np.zeros((0, 4), dtype=np.float32)
-            ppu0 = SCALE * min(w, h)
-            inst = np.empty((len(rows), 4), dtype=np.float64)
-            inst[:, 0] = (rows[:, 0] - w / 2) / ppu0
-            inst[:, 1] = -(rows[:, 1] - h / 2) / ppu0
-            inst[:, 2:] = rows[:, 2:]
-            seen = inst
+        `copies` (an instancing node's `view.InstancesState`) are laid out
+        by `field.field` in px through the default eye (SCALE·min(w, h) px a
+        unit), so the field has one spacing in the world whatever the eye:
+        about the geometry at its home (scale 1, at the origin, turned as
+        it is), which is its own frame; a fitted field about the geometry
+        as it stands — Fit chooses its rows and cells for the screen — then
+        taken back into the geometry's frame through its scale and position.
+        `place` is the geometry (`zoom`, `pan`, `yaw`, `pitch`, and whether
+        its strokes are in screen space: the shape's `ShapeState`, a point
+        cloud's `CloudState`); `extent` the cells its widest pose takes at
+        scale 1 (`field.field`)."""
+        zoom = max(float(place.zoom), 1e-3)
+        pan = (float(place.pan[0]), float(place.pan[1]))
+        fit = bool(copies.fit)
+        rows = self._field(copies, w, h, place if fit else _Home(place), extent)
+        if not len(rows):
+            return np.zeros((0, 4), dtype=np.float32)
+        ppu0 = SCALE * min(w, h)
+        inst = np.empty((len(rows), 4), dtype=np.float64)
+        inst[:, 0] = (rows[:, 0] - w / 2) / ppu0
+        inst[:, 1] = -(rows[:, 1] - h / 2) / ppu0
+        inst[:, 2:] = rows[:, 2:]
+        if fit:
+            # laid out with the scale and position in it: into the geometry's frame
+            inst[:, 0] = (inst[:, 0] - pan[0]) / zoom
+            inst[:, 1] = (inst[:, 1] + pan[1]) / zoom
+            inst[:, 2] = inst[:, 2] / zoom
         if len(P):
-            # each copy's box (the shape's bounding box × its scale + its
-            # centre) through the eye: a box in front of the eye projects
-            # inside its corners' projections, so this reach is exact for
-            # the box; a corner at or behind the eye keeps the copy. The pad
-            # is a stroke's reach past its vertices (a dot's radius, half a
-            # line), × the copy's scale in world-space strokes
+            # each copy's box (the geometry's bounding box × its scale + its
+            # centre) through the pose and the eye: a box in front of the eye
+            # projects inside its corners' projections, so this reach is exact
+            # for the box; a corner at or behind the eye keeps the copy. The
+            # pad is a stroke's reach past its vertices (a dot's radius, half
+            # a line), × the copy's scale in the world in world-space strokes
             lo, hi = P.min(axis=0), P.max(axis=0)
             box = np.array([[x, y, z] for x in (lo[0], hi[0]) for y in (lo[1], hi[1])
                             for z in (lo[2], hi[2])])
-            k = seen[:, 2]
-            if model is None:
-                q = k[:, None, None] * box[None] + np.c_[seen[:, :2], np.zeros(len(seen))][:, None]
-            else:      # the box at each copy, through the world transform with its offset
-                m = np.asarray(model, dtype=np.float64)
-                local = (inst[:, 2, None, None] * box[None]
-                         + np.c_[inst[:, :2], np.zeros(len(inst))][:, None])
-                q = local @ m[:3, :3].T + m[:3, 3]
+            m = np.asarray(model, dtype=np.float64)
+            local = (inst[:, 2, None, None] * box[None]
+                     + np.c_[inst[:, :2], np.zeros(len(inst))][:, None])
+            q = local @ m[:3, :3].T + m[:3, 3]
             c = q @ np.asarray(vp)[:3, :3].T + np.asarray(vp)[:, 3][:3]
             cw = q @ np.asarray(vp)[3, :3] + np.asarray(vp)[3, 3]
             front = (cw > EYE_NEAR).all(axis=1)
             cw = np.where(cw > EYE_NEAR, cw, 1.0)
             x = (c[..., 0] / cw + 1.0) * (w / 2)
             y = (1.0 - c[..., 1] / cw) * (h / 2)
-            scale = 1.0 if getattr(place, "screen_strokes", False) else np.maximum(k, 1.0)
+            scale = (1.0 if getattr(place, "screen_strokes", False)
+                     else np.maximum(inst[:, 2] * zoom, 1.0))
             pad = 6.0 * dpr * scale
             keep = ~front | ((x.max(axis=1) + pad >= 0) & (x.min(axis=1) - pad <= w)
                              & (y.max(axis=1) + pad >= 0) & (y.min(axis=1) - pad <= h))
@@ -4705,6 +4639,17 @@ def _pub_failed(p, why: str, errors: dict) -> None:
             fail(why)
         except Exception:  # noqa: BLE001, S110 — telling it must not take the frame down
             pass
+
+
+class _Home:
+    """A placement at its home — scale 1, at the origin — turned as
+    `place` is (`yaw`, `pitch`: a 3D lattice's turn): the geometry's own
+    frame, which the copies are laid out in (`Renderer._copies_of`)."""
+
+    def __init__(self, place):
+        self.zoom, self.pan = 1.0, (0.0, 0.0)
+        self.yaw = float(getattr(place, "yaw", 0.0))
+        self.pitch = float(getattr(place, "pitch", 0.0))
 
 
 class _PanPx:

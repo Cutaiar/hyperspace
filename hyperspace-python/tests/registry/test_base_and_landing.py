@@ -4,6 +4,7 @@ values, detents vs modulation, discrete hysteresis."""
 import math
 
 import pytest
+from support.faces_view import copies_of
 from support.params import make
 from support.undo import SETTLE, boot, frames
 
@@ -31,13 +32,13 @@ def test_a_non_finite_offset_is_dropped_and_named_and_the_base_stands(rig):
     assert clamp(math.nan, 0.0, 1.0) == 0.0
     assert clamp(math.inf, 0.0, 1.0) == 1.0 and clamp(-math.inf, 0.0, 1.0) == 0.0
     reg, *_ = rig
-    speed, shape, inst = reg["shape.1.speed"], reg["shape.1.form"], reg["view.instances"]
+    speed, shape, inst = reg["shape.1.speed"], reg["shape.1.form"], reg["instances.1.count"]
     base_speed, base_shape, base_inst = speed.base, shape.base, inst.base
     for p in (speed, shape, inst):
         p.modulate(math.nan)
     inst.modulate(math.inf)
     reg.apply()                                   # no ValueError: NaN to integer
-    assert sorted(reg.nonfinite) == ["shape.1.form", "shape.1.speed", "view.instances"]
+    assert sorted(reg.nonfinite) == ["instances.1.count", "shape.1.form", "shape.1.speed"]
     assert speed.value == pytest.approx(base_speed)
     assert shape.value == base_shape and inst.value == base_inst
     for p in (speed, shape, inst):
@@ -200,12 +201,12 @@ def test_discrete_targets_follow_a_lane_with_hysteresis(rig):
     assert shape_of(view).form == 1
     _frame(reg, (s, 0.4 / n))                  # back inside the deadband: still 1
     assert shape_of(view).form == 1
-    inst = reg["view.instances"]
+    inst = reg["instances.1.count"]
     inst.set_value(1)
     _frame(reg, (inst, 2.0 / inst.steps))
-    assert view.instances == 3 and isinstance(view.instances, int)
+    assert copies_of(view).count == 3 and isinstance(copies_of(view).count, int)
     _frame(reg)
-    assert shape_of(view).form == 0 and view.instances == 1 and shape_of(view).faces is False
+    assert shape_of(view).form == 0 and copies_of(view).count == 1 and shape_of(view).faces is False
     t = reg["shape.1.reset"]
     shape_of(view).yaw = 1.0
     _frame(reg, (t, 0.3))

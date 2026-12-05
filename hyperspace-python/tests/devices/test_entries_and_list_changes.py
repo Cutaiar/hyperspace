@@ -277,7 +277,7 @@ def test_a_second_pad_publishes_under_its_qualifier_instead_of_colliding(monkeyp
     assert offered["axis@p2:LX"] == "axis@p2 left stick X"
     assert offered["axis:LX"] == "axis left stick X"
     # a route on a pad this environment does not list still shows its source
-    r.table.add(Binding("axis@p3:RT", "view.inst_amp", "position", 1.0))
+    r.table.add(Binding("axis@p3:RT", "instances.1.amplitude", "position", 1.0))
     assert "axis@p3" in ui_routing.source_schemes(r.router)
     assert r.path.read_text() == text                    # never rewritten
     assert not r.notes

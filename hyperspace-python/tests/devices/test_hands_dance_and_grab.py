@@ -130,7 +130,7 @@ ROUTES = {                    # the fixture's rows: source -> the param it posit
     "hand:right.curl.index": "pattern.1.mod.0", "hand:right.curl.middle": "pattern.1.mod.1",
     "hand:right.curl.ring": "pattern.1.mod.2", "hand:right.curl.pinky": "pattern.1.mod.3",
     "hand:left.spread": "pattern.1.mod.4", "hand:right.spread": "pattern.1.mod.5",
-    "hand:left.energy": "view.inst_amp", "hand:right.energy": "shape.1.speed",
+    "hand:left.energy": "shape.1.points_alpha", "hand:right.energy": "shape.1.speed",
     "hand:left.flick": "shape.1.bright", "hand:right.flick": "shape.1.lines_alpha",
     "hands:gap": "shape.1.scale", "hands:twist": "shape.1.yaw",
 }

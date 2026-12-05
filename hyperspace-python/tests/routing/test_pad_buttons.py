@@ -576,7 +576,7 @@ def _the_router_keeps_two_pads_apart(tmp_path):
     assert router.feeds["axis@p2"] is None and router.feeds["axis"] is not None
     # the pad's feel is one set, applied to every pad
     assert router.source_feel("axis@p2") == router.source_feel("axis")
-    a2 = Binding("axis@p2:LX", "view.inst_amp", "push", 0.25)
+    a2 = Binding("axis@p2:LX", "instances.1.amplitude", "push", 0.25)
     assert router.feel_of(a2) == router.source_feel("axis")
     # the primary's camera job counts only its own axes as claimed
     table.add(a2)
@@ -585,9 +585,9 @@ def _the_router_keeps_two_pads_apart(tmp_path):
 
 def _two_pads_drive_their_own_routes(rig):
     one, two, r, t = ScriptedPad(), ScriptedPad(), rig.router, rig.table
-    t.add(Binding("axis@p2:RT", "view.inst_amp", "position", 1.0))
+    t.add(Binding("axis@p2:RT", "instances.1.amplitude", "position", 1.0))
     t.add(Binding("axis:RT", "shape.1.rate.XY", "position", 1.0))
-    amp, rate = rig.reg["view.inst_amp"], rig.reg["shape.1.rate.XY"]
+    amp, rate = rig.reg["instances.1.amplitude"], rig.reg["shape.1.rate.XY"]
     one.frame()
     two.frame(axes=[0, 0, 0, 0, -1, 1.0])               # p2's right trigger, all the way
     r.pad(one)
@@ -607,16 +607,16 @@ def _two_pads_drive_their_own_routes(rig):
 
 def _a_routed_axis_drives_its_param_and_is_claimed(rig):
     pad, r = ScriptedPad(), rig.router
-    rig.table.add(Binding("axis:RT", "view.inst_amp", "position", 1.0))
+    rig.table.add(Binding("axis:RT", "instances.1.amplitude", "position", 1.0))
     gp.publish(r)                       # the pad names its axes, not the router
     assert r.claimed("axis") == {gp.AX_RT}
     pad.frame(axes=[0, 0, 0, 0, -1, 1.0])
     r.pad(pad)
     assert list(r.feeds["axis"][:6]) == [0.5, 0.5, 0.5, 0.5, 0.0, 1.0]
-    assert r.describe(rig.table.owner("view.inst_amp")).startswith("right trigger")
+    assert r.describe(rig.table.owner("instances.1.amplitude")).startswith("right trigger")
     r.modulate()
     rig.reg.apply()
-    amp = rig.reg["view.inst_amp"]
+    amp = rig.reg["instances.1.amplitude"]
     assert amp.value == pytest.approx(amp.hi)
     pad.source = None                   # unplugged: the lanes go dark
     r.pad(pad)

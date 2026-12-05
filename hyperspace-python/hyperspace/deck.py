@@ -77,7 +77,7 @@ from .params import MetaRegistry, Registry, build_registry, part_of
 from .players import THERE, UNPLUGGED, Duty, Players
 from .pointer import Pointer, deck_number
 from .routing import Bindings, Router, Sources
-from .view import CloudState, PatternState, ShapeState, ViewState, shape_of
+from .view import InstancesState, PatternState, ShapeState, ViewState, shape_of
 
 
 def _unseen(shape) -> None:
@@ -641,7 +641,7 @@ class DeviceStacks:
 
 def _carry(src: Deck, dst: Deck) -> None:
     """What `LoadedPatch.document` does not hold and a copy must: the turn as it stands (`pose` folds
-    it, which is not the same bits), the field's and the media path's phases, each
+    it, which is not the same bits), each instancing node's and the media path's phases, each
     param's running state with its chase ledger (`Registry.take_running`: the pose's
     ledger too, which no snapshot holds), each row's and bank's, and the renderer's
     clocks. One clock steps both
@@ -649,13 +649,12 @@ def _carry(src: Deck, dst: Deck) -> None:
     A clip's place and the trails are not carried: a load's start empty."""
     dst.router.modgraph                  # noqa: B018 — its lost rows forgotten first
     sv, dv = src.view, dst.view
-    dv.inst_phase = sv.inst_phase
     for name, c in dv.nodes.items():
         got = sv.nodes.get(name)
         if isinstance(c, ShapeState) and isinstance(got, ShapeState):
             c.ang, c.body, c.held = list(got.ang), copy.copy(got.body), got.held
-        elif isinstance(c, CloudState) and isinstance(got, CloudState):
-            c.inst_phase = got.inst_phase     # a cloud's phase, as the shape's field
+        elif isinstance(c, InstancesState) and isinstance(got, InstancesState):
+            c.phase = got.phase               # an instancing node's motion
         elif isinstance(c, PatternState) and isinstance(got, PatternState):
             c.media_phase = got.media_phase   # the pattern's media path
     dst.reg.take_running(src.reg)

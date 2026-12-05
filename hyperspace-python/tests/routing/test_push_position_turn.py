@@ -74,10 +74,10 @@ def test_a_push_adds_depth_times_deflection_from_the_rest_the_source_publishes(p
     # a dial route pushes its param from the base
     pad, rt = ScriptedPad(), pad_rig.router
     gp.publish(rt)
-    pad_rig.table.add(Binding("axis:L.E", "view.inst_amp", "push", 1.0))
+    pad_rig.table.add(Binding("axis:L.E", "instances.1.amplitude", "push", 1.0))
     assert gp.claims(rt.claimed("axis")) == {gp.AX_LX, gp.AX_LY}
-    assert rt.describe(pad_rig.table.owner("view.inst_amp")).startswith("left dial E")
-    amp = pad_rig.reg["view.inst_amp"]
+    assert rt.describe(pad_rig.table.owner("instances.1.amplitude")).startswith("left dial E")
+    amp = pad_rig.reg["instances.1.amplitude"]
     amp_base = amp.value
     pad.frame()
     rt.pad(pad)

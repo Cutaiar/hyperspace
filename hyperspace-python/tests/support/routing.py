@@ -17,7 +17,7 @@ from hyperspace.view import PATTERN, ViewState
 
 def rig(sr: float = 48_000.0, tmp_path: Path | None = None, full: bool = False):
     """A registry over a legacy-layout analyzer, with the faces pattern node
-    (`pattern.1`); `full` adds the app-level
+    (`pattern.1`) and an instancing node (`instances.1`); `full` adds the app-level
     params (panel, audio transport, overlay, themes) the factory table names."""
     chain = Analyzer(Analyser(sr), default_params(), layout=legacy_layout())
     control = Control(chain)
@@ -28,6 +28,8 @@ def rig(sr: float = 48_000.0, tmp_path: Path | None = None, full: bool = False):
     reg = build_registry(view, control, audio, project)
     # the faces pattern node, as a loadable patch's graph that holds it declares it
     declare_nodes(reg, "pattern", [PATTERN])
+    # an instancing node, as a graph that copies the shape declares it
+    declare_nodes(reg, "instances", ["instances.1"])
     if full:
         lib.attach(reg)
     if full:

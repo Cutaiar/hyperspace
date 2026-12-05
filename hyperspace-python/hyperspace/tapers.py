@@ -172,7 +172,7 @@ def count(lin: int, top: int, per_oct: int) -> Taper:
     )
 
 
-# the instance count (view.instances): 0–64 one at a time, then to 4096 at
+# the copies' count (instances.<n>.count): 0–64 one at a time, then to 4096 at
 # 40 steps a doubling — 304 detents, every copy count to 64 on the throw
 T_INSTANCES = count(64, 4096, 40)
 

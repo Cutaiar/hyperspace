@@ -53,9 +53,10 @@ nor has an LFO: its view is its whole editor, the where line and the
 scope (`ui_lfo.view`) above its knobs. Nor has the shape: its side panel
 is its whole state, the wireframe preview (`_wireframe`) over its sections
 (`ui_shape.draw`: shape, transform, spin, look, the fractal's while it is
-one, copies). Nor has the faces pattern: its side panel is its whole state
+one). Nor has the faces pattern: its side panel is its whole state
 (`ui_pattern.draw`: the pattern and its swatches, the eight inputs, the media);
-a camera's (`ui_camera.draw`: its field of view, its orbit and where it stands).
+a camera's (`ui_camera.draw`: its field of view, its orbit and where it stands);
+an instancing node's (`ui_instances.draw`: its copies, what they are of).
 A **page node** has no side panel: the meta controller's things whose
 controls are all on a section (`page_node`: the Leap, the analyzer, an
 output window and All outputs, the master, band, output and hands
@@ -271,6 +272,7 @@ from . import (
     ui_camera,
     ui_fields,
     ui_fx,
+    ui_instances,
     ui_kinect,
     ui_kit,
     ui_lfo,
@@ -297,7 +299,7 @@ from .library import LibraryError
 from .outputs import CANVAS_FITS, CanvasState
 from .params import KEY_GROUP, Kind
 from .routing import PAIR_SCHEME, Binding, base_refusal, is_macro, row_words
-from .view import CAMERA_KIND, SHAPE
+from .view import CAMERA_KIND, INSTANCES_KIND, SHAPE
 from .view import RED as RED_RGB
 
 STATE = "_graph"         # the panel's attribute: survives a reload of this module
@@ -5772,6 +5774,12 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
         wires = view.spec.all_wires() if view.spec is not None else ()
         ui_camera.draw(panel, name, [pid for _, pids in side_groups(panel, n) for pid in pids],
                        tuple(w.node for w in wires if w.src == name and w.port == "camera"))
+        return
+    if graphview.kind_of(name) == INSTANCES_KIND:   # an instancing node's panel: its copies
+        wires = view.spec.all_wires() if view.spec is not None else ()
+        ui_instances.draw(panel, name, [pid for _, pids in side_groups(panel, n) for pid in pids],
+                          next((w.src for w in wires if w.node == name
+                                and w.port == "geometry"), None))
         return
     if isinstance(n.ref, rgraph.SwitchNode):
         _switch_block(panel, view, n)

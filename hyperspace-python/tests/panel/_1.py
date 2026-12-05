@@ -9,7 +9,15 @@ from types import SimpleNamespace
 
 from imgui_bundle import imgui
 from support.fx import PageRig
-from support.ui_shell import SHAPE_BODY, build_rig, frame, page_frame, shape_frame
+from support.ui_shell import (
+    INSTANCES_BODY,
+    SHAPE_BODY,
+    build_rig,
+    frame,
+    page_frame,
+    shape_frame,
+    with_instances,
+)
 from ui_driver import Driver
 
 from hyperspace import fx, ui, ui_fx, ui_graph, ui_pattern, ui_routing
@@ -130,12 +138,27 @@ DX = 120.0     # px the mouse travels in each drag
 @contextmanager
 def shape_page(tmp_path, monkeypatch):
     """The shape's panel's sections alone at the control window's width, tall enough that every
-    section is on screen, 12 fcc instances so the depth slider shows."""
+    section is on screen."""
     with build_rig(tmp_path) as r:
         imgui.get_io().display_size = imgui.ImVec2(CONTROL_SIZE[0], TALL)
-        r.reg["view.instances"].set(12)
-        r.reg["view.inst_layout"].set(NAMES.index("fcc"))
         d = Driver(step=lambda: page_frame(r.panel, SHAPE_BODY))
+        d.record(monkeypatch.setattr)
+        d.run(d.wait(2))
+        yield r, d
+
+
+@contextmanager
+def copies_page(tmp_path, monkeypatch):
+    """The instancing node's panel alone (the frame copies the shape through
+    `instances.1`, `with_instances`) at the control window's width, tall
+    enough that every row is on screen, 12 fcc copies so the perspective
+    slider shows."""
+    with build_rig(tmp_path) as r:
+        with_instances(r.loaded_patch)
+        imgui.get_io().display_size = imgui.ImVec2(CONTROL_SIZE[0], TALL)
+        r.reg["instances.1.count"].set(12)
+        r.reg["instances.1.layout"].set(NAMES.index("fcc"))
+        d = Driver(step=lambda: page_frame(r.panel, INSTANCES_BODY))
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))
         yield r, d
