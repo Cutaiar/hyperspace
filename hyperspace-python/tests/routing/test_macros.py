@@ -10,6 +10,7 @@ from hyperspace import routing
 from hyperspace.bands import CEIL
 from hyperspace.library import LibraryError
 from hyperspace.routing import Binding, Bindings, Router
+from hyperspace.view import shape_of
 
 
 def depth_sub(source, target, lo=0.0, hi=1.0):
@@ -71,25 +72,25 @@ def test_a_performer_on_a_macro_moves_only_its_depth_subscribers_the_same_frame(
     r.reg.apply()
     # frame 1: the macro reads the hand, and brightness is pushed x 0.6 already
     assert macro.modulated and macro.value == pytest.approx(0.6) and macro.base == 1.0
-    assert bright.modulated and r.view.bright == at(0.5 * 0.6 * 0.5)
+    assert bright.modulated and shape_of(r.view).bright == at(0.5 * 0.6 * 0.5)
     router.modulate(r.chain)
     r.reg.apply()
-    assert r.view.bright == at(0.5 * 0.6 * 0.5)      # frame 2: still x 0.6
+    assert shape_of(r.view).bright == at(0.5 * 0.6 * 0.5)      # frame 2: still x 0.6
     router.feed("hand", [0.2])
     router.modulate(r.chain)
     r.reg.apply()
-    assert macro.value == pytest.approx(0.2) and r.view.bright == at(0.5 * 0.2 * 0.5)
+    assert macro.value == pytest.approx(0.2) and shape_of(r.view).bright == at(0.5 * 0.2 * 0.5)
     router.modulate(r.chain)
     r.reg.apply()
-    assert r.view.bright == at(0.5 * 0.2 * 0.5)
+    assert shape_of(r.view).bright == at(0.5 * 0.2 * 0.5)
     router.feed("hand", None)                       # the hand leaves: the macro lets go
     router.modulate(r.chain)
     r.reg.apply()
     assert not macro.modulated and macro.value == 1.0
-    assert r.view.bright == at(0.5 * 1.0 * 0.5)      # and the push is x 1 this frame
+    assert shape_of(r.view).bright == at(0.5 * 1.0 * 0.5)      # and the push is x 1 this frame
     router.modulate(r.chain)
     r.reg.apply()
-    assert r.view.bright == at(0.5 * 1.0 * 0.5)
+    assert shape_of(r.view).bright == at(0.5 * 1.0 * 0.5)
     assert bright.modulated and bright.norm == base  # the lane never touched the base
 
 

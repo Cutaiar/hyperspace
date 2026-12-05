@@ -26,6 +26,7 @@ from hyperspace.fx import FxState
 from hyperspace.media.channels import MediaState
 from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
+from hyperspace.view import SHAPE, ShapeState
 from tools.migration import fragments
 from tools.migration import graphmigrate as GM
 
@@ -732,7 +733,7 @@ def test_the_migrated_trail_is_the_old_pass(ctx, values):
     spec = G.read_graph(GM.todays_names(doc["graph"]), effects=set(r.fx.state.specs))
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
-    s = ViewState(lines=False, points=False, faces=False)
+    s = ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)})
     _land(r, s, doc)
     for i in range(N):
         a.i = b.i = i

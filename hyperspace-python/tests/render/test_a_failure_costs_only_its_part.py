@@ -35,7 +35,7 @@ from hyperspace.hands import HandSettings, HandsIO
 from hyperspace.overlay import Output
 from hyperspace.params import build_registry
 from hyperspace.render import Renderer
-from hyperspace.view import DelayState
+from hyperspace.view import SHAPE, DelayState, ShapeState, shape_of
 
 from ._1 import (
     VIEW,
@@ -68,7 +68,8 @@ def frame(ctx, *, src=None, on=True, alpha=1.0, fx: FxState | None = None, frame
         r.wiring = wiring_of(fx)
     r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = on, alpha
     r.hands_source = src
-    s = faces_view(ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"])
+    s = faces_view(nodes={SHAPE: ShapeState.at(ang=list(VIEW["ang"]), yaw=VIEW["yaw"],
+                                              pitch=VIEW["pitch"])})
     for k in range(frames):
         f.use()
         ctx.viewport = (0, 0, W, H)
@@ -214,7 +215,7 @@ def test_a_face_pass_that_raises_leaves_the_frame_and_the_window_bound(ctx):
     with pytest.raises(RuntimeError, match="one bad frame"):
         r.draw(s, 160, 100, t_now=1.0)
     assert ctx.fbo is win and ctx.viewport == (0, 0, 160, 100) and r._pic is None   # …and taken back
-    s.ang = [a + 0.4 for a in s.ang]
+    shape_of(s).ang = [a + 0.4 for a in shape_of(s).ang]
     r.draw(s, 160, 100, t_now=2.0)
     assert ctx.fbo is win and np.abs(pixels(win) - before).mean() > 0.2
     win.release()
@@ -479,7 +480,7 @@ def test_backend_error_is_reported_not_raised():
 def _frames(ctx, r, f, n):
     s = scene_view()
     for k in range(n):
-        s.ang = [a + 0.05 for a in s.ang]
+        shape_of(s).ang = [a + 0.05 for a in shape_of(s).ang]
         f.use()
         ctx.viewport = (0, 0, W, H)
         r.draw(s, W, H, t_now=2.0 + k / 60)
@@ -573,7 +574,7 @@ def test_the_gpu_timer_failing_or_asked_never_changes_the_frame(ctx, how):
 # ---- the window is bound again on every exit ----
 
 def _history_view():
-    s = faces_view(shape=3, planes=[True] * 6)
+    s = faces_view(nodes={SHAPE: ShapeState(form=3, planes=[True] * 6)})
     s.nodes["delay.1"] = DelayState(every=0, frames=2, depth=16)
     return s
 
@@ -591,7 +592,7 @@ def test_every_exit_of_draw_outputs_leaves_the_window_bound(ctx, case):
     if case == "raise":
         win = window(ctx)
         r = Renderer(ctx)
-        s = faces_view(shape=3, planes=[True] * 6)
+        s = faces_view(nodes={SHAPE: ShapeState(form=3, planes=[True] * 6)})
         r.draw(s, 160, 100, t_now=0.0)
         before = pixels(win)
         real = r.draw_posed              # (the graph's shape draws a pose)
@@ -601,11 +602,11 @@ def test_every_exit_of_draw_outputs_leaves_the_window_bound(ctx, case):
             raise RuntimeError("one bad frame")
 
         r.draw_posed = once
-        s.ang = [a + 0.3 for a in s.ang]
+        shape_of(s).ang = [a + 0.3 for a in shape_of(s).ang]
         with pytest.raises(RuntimeError):
             r.draw(s, 160, 100, t_now=1.0)
         assert ctx.fbo is win
-        s.ang = [a + 0.3 for a in s.ang]
+        shape_of(s).ang = [a + 0.3 for a in shape_of(s).ang]
         r.draw(s, 160, 100, t_now=2.0)
         assert ctx.fbo is win
         assert np.abs(pixels(win) - before).mean() > 0.5, "the next frame must reach the window"
@@ -617,7 +618,7 @@ def test_every_exit_of_draw_outputs_leaves_the_window_bound(ctx, case):
         s = _history_view()
         prev = None
         for k in range(3):
-            s.ang = [a + 0.3 for a in s.ang]
+            shape_of(s).ang = [a + 0.3 for a in shape_of(s).ang]
             r.draw(s, 160, 100, t_now=float(k))
             assert ctx.fbo is win, f"frame {k} left framebuffer {ctx.fbo.glo} bound"
             assert ctx.viewport == (0, 0, 160, 100)
@@ -628,7 +629,7 @@ def test_every_exit_of_draw_outputs_leaves_the_window_bound(ctx, case):
         win.release()
     else:
         r = Renderer(ctx)
-        s = faces_view(shape=3, ang=list(VIEW["ang"]))
+        s = faces_view(nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]))})
         for w, h in ((320, 200), (640, 400), (320, 200)):
             f = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h))])
             f.use()

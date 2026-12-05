@@ -9,7 +9,7 @@ from support.midi import FakeIn, FakeOut, cc, note, push, rig, shift  # noqa: F4
 from hyperspace import apc40, midi, ui_desk
 from hyperspace.midi import MidiIO, heard_as
 from hyperspace.routing import ABS14
-from hyperspace.view import pattern_of
+from hyperspace.view import pattern_of, shape_of
 
 FADER = apc40.CC_FADER
 
@@ -85,7 +85,7 @@ def test_a_note_learns_a_toggle_and_its_release_does_nothing(rig):  # noqa: F811
     b = next(x for x in m.bindings if x.target == "shape.1.lines" and x.number == free)
     assert b.kind == "note" and b.channel == 3 and b.feedback == "led" and b.on == apc40.GREEN
     push(rig, note(free, 0, channel=3), note(free, channel=3))
-    assert not rig.view.lines                  # was True by default, flipped once
+    assert not shape_of(rig.view).lines                  # was True by default, flipped once
 
 
 def _hand_learn(rig):  # noqa: F811

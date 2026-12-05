@@ -45,8 +45,8 @@ scale, turn and place (`shape.1.scale`, `shape.1.yaw` …, `shape.1.position.*`)
 and the eye it is seen through (`eye.*`) land like any value; what of the
 shape is no base is under ``"state"`` → ``"shape.1"`` (`STATE_KEY`): the
 **spin's pose**, every save's six plane angles by plane name (`POSE_KEY`: a
-phase is no base, so ``values`` stays the bases), `view.body` folded in
-(`ViewState.pose`), which a load **sets** (`set_pose`), so the same loadable
+phase is no base, so ``values`` stays the bases), its body folded in
+(`ShapeState.angles`), which a load **sets** (`set_angles`), so the same loadable
 patch opens on the same turn; the fractal's settings (`FRACTAL_KEY`) and
 where the view is inside it (`DIVE_KEY`). A file with no pose (one the
 migration rewrote: `headless.resave`) leaves the turn spinning.
@@ -498,10 +498,11 @@ class GraphSection:
             if changed:
                 declare_fx(reg, self.fx, changed)
         # each node of an id-rule kind its params, by its entry — reached
-        # or not, so an unwired node keeps its knobs — and each keyed node
-        # its black is clear, by the section's `keys`
-        for kind in NODE_PARAMS:
-            declare_nodes(reg, kind, names.get(kind, []))
+        # or not, so an unwired node keeps its knobs —, each keyed node
+        # its black is clear, by the section's `keys`, and the nodes every
+        # deck has whatever the section names (`NodeParams.always`: the shape)
+        for kind, kept in NODE_PARAMS.items():
+            declare_nodes(reg, kind, [*kept.always, *names.get(kind, [])])
         # each scene past the first's eye, by its entry, as a matte's
         declare_scenes(reg, names.get("scene", []))
         # each media channel's params, and the deck's channels held
@@ -1186,9 +1187,9 @@ class LoadedPatch:
                 self._restore(before)
                 raise ValueError(f"a value would not land ({e}); nothing loaded") from e
             # 2. and the turn: set to the file's pose
-            view = getattr(reg, "view", None)
-            if turn is not None and callable(getattr(view, "set_pose", None)):
-                view.set_pose(turn)
+            shape = self._shape()
+            if turn is not None and shape is not None:
+                shape.set_angles(turn)
                 reg.forget_commits(POSE_IDS)    # (a load's pose holds no commit)
         except BaseException:
             if table.modifiers_doc(reg) != held_mods:     # the modifiers as they were
@@ -1421,13 +1422,21 @@ class LoadedPatch:
             p.set(held)
         return notes
 
+    def _shape(self):
+        """This deck's shape node's state (`view.ShapeState`, read by its
+        methods: a hot reload of `view` re-classes it), None on a registry
+        with none."""
+        shape = node_store(self.reg).get(SHAPE)
+        return shape if callable(getattr(shape, "angles", None)) else None
+
     def _view_dive(self) -> tuple[Any, Any] | None:
-        """This deck's view and its dive (`fractal.Dive`, read by its fields: a
-        hot reload leaves the live one an older class); None with no view."""
-        view = getattr(self.reg, "view", None)
-        dive = getattr(view, "dive", None)
+        """This deck's shape's state and its dive (`fractal.Dive`, read by its
+        fields: a hot reload leaves the live one an older class); None with no
+        shape."""
+        shape = self._shape()
+        dive = getattr(shape, "dive", None)
         ok = isinstance(getattr(dive, "path", None), list) and hasattr(dive, "inside")
-        return (view, dive) if ok else None
+        return (shape, dive) if ok else None
 
     def _dive_part(self) -> dict | None:
         """This deck's view's dive as a loadable patch keeps it, None while the
@@ -1437,9 +1446,9 @@ class LoadedPatch:
         # on-air crossing, so its dive has a path and no `inside` of its own)
         if vd is None or not (vd[1].inside or vd[1].path):
             return None
-        if fractal.spec_of(vd[0].shape) is None:
+        if fractal.spec_of(vd[0].form) is None:
             return None
-        return vd[1].to_json(SHAPES[int(vd[0].shape)].name)
+        return vd[1].to_json(SHAPES[int(vd[0].form)].name)
 
     def _land_dive(self, doc) -> str:
         """The file's dive onto this deck's view (`fractal.Dive.from_json`): the
@@ -1447,11 +1456,11 @@ class LoadedPatch:
         vd = self._view_dive()
         if vd is None:
             return ""
-        view, dive = vd
+        shape, dive = vd
         # the shape drawn now, or the one this load landed (the param's base:
         # a route may hold the live shape elsewhere) — a dive is saved for the
         # shape drawn, and lands on whichever of the two it names
-        live = int(view.shape)
+        live = int(shape.form)
         p = self.reg.get(f"{SHAPE}.form")
         landed = int(p.base) if p is not None else live
         named = doc.get("shape") if isinstance(doc, dict) else None
@@ -1480,13 +1489,13 @@ class LoadedPatch:
         return banks() if callable(banks) else {}
 
     def _pose(self) -> dict[str, float]:
-        """The spin's pose, the shape state's `pose`: the view's six
-        angles, its body folded in (`ViewState.pose`), by plane name — none
-        on a registry with no view (a test's)."""
-        view = getattr(self.reg, "view", None)
-        if not callable(getattr(view, "pose", None)):
+        """The spin's pose, the shape state's `pose`: its six angles, its
+        body folded in (`ShapeState.angles`), by plane name — none on a
+        registry with no shape."""
+        shape = self._shape()
+        if shape is None:
             return {}
-        return {plane: pose_angle(a) for plane, a in zip(PLANES, view.pose(), strict=True)}
+        return {plane: pose_angle(a) for plane, a in zip(PLANES, shape.angles(), strict=True)}
 
     def _values(self) -> dict[str, Any]:
         """The loadable patch's `values`: every performance base but the modifiers'

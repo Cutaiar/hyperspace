@@ -35,7 +35,7 @@ from hyperspace.devices import Context, PadDevice
 from hyperspace.pads import gesture, models, nintendo
 from hyperspace.pads.models import MODELS
 from hyperspace.params import build_registry
-from hyperspace.view import ViewState
+from hyperspace.view import ViewState, shape_of
 
 EDGE = models.MODELS["edge"]
 
@@ -193,7 +193,7 @@ def test_only_new_reports_turn_and_a_still_pad_does_not_drift():
     reg, state, view = rig()
     reg["totem.on"].set(True)
     pad = FakePad()
-    view.planes = [True] * 6                           # every plane spinning on its own
+    shape_of(view).planes = [True] * 6                           # every plane spinning on its own
     run(reg, state, pad, 1)
     before = [phase(reg, n) for n in totem.PLANES]
     for _ in range(120):
@@ -321,14 +321,14 @@ def test_a_reset_zeroes_the_pose_and_re_references():
     run(reg, state, pad, 60, gyro=(50.0, -40.0, 30.0), accel=(-s, c, 0.0))
     run(reg, state, pad, 120, accel=(-s, c, 0.0))      # gravity's low-pass settles
     reg["shape.1.yaw"].set(0.4)
-    view.body = np.eye(4)
+    shape_of(view).body = np.eye(4)
     assert reg["shape.1.position.x"].value > 0.5 and abs(phase(reg, "YZ")) > 0.3
     run(reg, state, pad, 1, accel=(-s, c, 0.0), hold=("S",))
     for n in totem.PLANES:
         assert phase(reg, n) == pytest.approx(0.0, abs=1e-9), n
     for pid in ("shape.1.position.x", "shape.1.position.y", "shape.1.yaw", "shape.1.pitch"):
         assert reg[pid].value == pytest.approx(0.0, abs=1e-9), pid
-    assert view.body is None
+    assert shape_of(view).body is None
     # held where it was reset, the pad is the new level: the pan stays at 0
     run(reg, state, pad, 60, accel=(-s, c, 0.0))
     assert reg["shape.1.position.x"].value == pytest.approx(0.0, abs=1e-3)
@@ -367,12 +367,12 @@ def test_a_reset_zeroes_the_pose_and_re_references():
         reg["shape.1.scale"].set(2.5)
         reg["shape.1.position.x"].set(1.2)
         reg["shape.1.phase.XW"].set(0.9)
-        view.body = np.eye(4)
+        shape_of(view).body = np.eye(4)
         return reg, state, view
 
     def snap(reg, view):
         ids = [p.id for p in reg if p.group == "camera" or p.id.startswith("shape.1.phase.")]
-        return {i: reg[i].value for i in ids}, view.body
+        return {i: reg[i].value for i in ids}, shape_of(view).body
 
     a_reg, a_state, a_view = posed()
     a_reg["totem.on"].set(True)

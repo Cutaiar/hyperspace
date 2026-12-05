@@ -13,7 +13,7 @@ from support.graph_wired import wired
 from hyperspace import graph as G
 from hyperspace import view
 from hyperspace.outputs import Switches, View
-from hyperspace.view import ResizeState, SwitchState
+from hyperspace.view import SHAPE, ResizeState, ShapeState, SwitchState
 from tools.migration import oldsection as O
 from tools.migration.graphmigrate import wired_wiring
 
@@ -56,9 +56,7 @@ def _switch_frame(ctx, r, s, vs, k=0):
 
 def _faces_view():
 
-    return faces_view(shape=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
-                     faces=True, lines=False, points=False, bright=2.0, zoom=1.6,
-                     media_scale=1.0)
+    return faces_view(media_scale=1.0, nodes={SHAPE: ShapeState.at(form=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25, faces=True, lines=False, points=False, bright=2.0, zoom=1.6)})
 
 
 def _spec(*pairs, nodes=(), effects=None):

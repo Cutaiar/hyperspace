@@ -15,6 +15,7 @@ import pytest
 from support.faces_view import faces_view
 
 from hyperspace.fx import FX_DIR, FxChain, FxState
+from hyperspace.view import SHAPE, ShapeState
 
 from ._1 import (
     VIEW,
@@ -176,7 +177,7 @@ def test_a_reload_rebuilds_the_face_seed_and_wire_programs_and_draws(ctx, monkey
     # the next frame draws, lit
     w, h = 320, 200
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h))])
-    s = faces_view(shape=10, ang=list(VIEW["ang"]), faces=True, mode=2)
+    s = faces_view(mode=2, nodes={SHAPE: ShapeState(form=10, ang=list(VIEW["ang"]), faces=True)})
     fbo.use()
     ctx.viewport = (0, 0, w, h)
     r.draw_scene(s, w, h, t_now=0.3)

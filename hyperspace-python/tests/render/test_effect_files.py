@@ -337,17 +337,18 @@ def test_face_map_is_one_switch_for_every_effect():
     from hyperspace.control import Control
     from hyperspace.fx import FACE_MAPS, PER_FACE, SCREEN
     from hyperspace.params import Kind, build_registry
-    from hyperspace.view import ViewState
+    from hyperspace.view import ViewState, shape_of
     assert FACE_MAPS == ["per face", "screen"] and (PER_FACE, SCREEN) == (0, 1)
     st = FxState()
     chain = Analyzer(Analyser())
-    r = build_registry(ViewState(), Control(chain), SimpleNamespace(chain=chain), fx=st)
+    v = ViewState()
+    r = build_registry(v, Control(chain), SimpleNamespace(chain=chain), fx=st)
     m = r["shape.1.face_map"]
     assert m.kind is Kind.ENUM and m.names == FACE_MAPS and m.value == PER_FACE
     assert m.persist and m.modulatable and m.group == "view" and undo.watched(m)
     assert not [p.id for p in r if p.id.endswith(".target")]
     r["shape.1.face_map"].set(SCREEN)
-    assert st.face_map == SCREEN
+    assert shape_of(v).face_map == SCREEN
 
 
 # ---------------------------------------------------------------- live files

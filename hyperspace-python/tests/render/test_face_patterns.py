@@ -17,7 +17,7 @@ from hyperspace import patterns
 from hyperspace.fx import FxState
 from hyperspace.patterns import INPUTS, MODES, N_INPUTS
 from hyperspace.render import render_offscreen
-from hyperspace.view import pattern_of
+from hyperspace.view import SHAPE, ShapeState, pattern_of, shape_of
 from render._8 import (
     FH,
     FW,
@@ -127,8 +127,8 @@ def face_frame(ctx, fx: FxState, frames: int = 3, pattern: int = 2, faces: tuple
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H))])
     r = Renderer(ctx, fx=fx)
     r.wiring = wired_wiring(faces_run(*faces))
-    s = faces_view(shape=10, faces=True, mode=pattern, bright=1.3)
-    s.ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
+    s = faces_view(mode=pattern, nodes={SHAPE: ShapeState(form=10, faces=True, bright=1.3)})
+    shape_of(s).ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
     for k in range(frames):
         fbo.use()
         ctx.viewport = (0, 0, W, H)
@@ -162,8 +162,8 @@ def test_the_face_target_keeps_an_opaque_grounds_alpha(ctx):
     from hyperspace.fx import BLENDS
     from hyperspace.render import Renderer
 
-    def renderer(bg_alpha, face_map):
-        fx = _aimed("plasma", "tripcolour", face_map=face_map)
+    def renderer(bg_alpha):
+        fx = _aimed("plasma", "tripcolour")
         fx.values["tripcolour.1"]["blend"] = BLENDS.index("multiply")
         r = Renderer(ctx, fx=fx)
         r.bg_alpha = bg_alpha
@@ -171,20 +171,20 @@ def test_the_face_target_keeps_an_opaque_grounds_alpha(ctx):
 
     for face_map in (0, 1):
         for cut in (True, False):
-            r = renderer(1.0, face_map)
+            r = renderer(1.0)
             r.cut_through = cut
-            got = _fdraw(ctx, r, _face_view(mode=2, lines=True))
+            got = _fdraw(ctx, r, _face_view(mode=2, lines=True, face_map=face_map))
             assert r.face_pic.tex is not None and r.face_error == ""
             assert got[..., :3].max() > 40
             assert (got[..., 3] == 255).all(), (face_map, cut)
         ground = round(0.6 * 255)
-        r = renderer(0.6, face_map)
+        r = renderer(0.6)
         r.cut_through = True
-        on = _fdraw(ctx, r, _face_view(mode=2))
+        on = _fdraw(ctx, r, _face_view(mode=2, face_map=face_map))
         inside = _cover(ctx, r)
-        r = renderer(0.6, face_map)
+        r = renderer(0.6)
         r.cut_through = False
-        off = _fdraw(ctx, r, _face_view(mode=2))
+        off = _fdraw(ctx, r, _face_view(mode=2, face_map=face_map))
         assert (on[~inside][:, 3] == ground).all() and (off[~inside][:, 3] == ground).all()
         assert on[inside][:, 3].min() < ground - 4            # the desktop shows through a fill
         assert off[..., 3].min() >= ground                    # never below the ground
@@ -253,10 +253,11 @@ def test_bitmap_layer(ctx):
 
     card = CardMedia(np.full((8, 8, 4), (40, 220, 60, 255), dtype=np.uint8))
     base = render_offscreen(
-        faces_view(shape=3, ang=list(VIEW["ang"]), faces=True), 600, 400, ctx=ctx
+        faces_view(nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]),
+                                           faces=True)}), 600, 400, ctx=ctx
     )
     lit = render_offscreen(
-        faces_view(shape=3, ang=list(VIEW["ang"]), faces=True),
+        faces_view(nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]), faces=True)}),
         600, 400, ctx=ctx, media=card, wiring=_on_faces("a"),
     )
     assert np.abs(lit.astype(int) - base.astype(int)).mean() > 0.005, (
@@ -264,14 +265,15 @@ def test_bitmap_layer(ctx):
     )
     # the alpha fader at 0 removes the layer entirely
     faded = render_offscreen(
-        faces_view(shape=3, ang=list(VIEW["ang"]), faces=True, media_alpha=0.0),
+        faces_view(media_alpha=0.0, nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]),
+                                                            faces=True)}),
         600, 400, ctx=ctx, media=card, wiring=_on_faces("a"),
     )
     assert np.array_equal(faded, base)
     # a channel with nothing on it (b), and no channels at all: the plain faces
     for media in (card, None):
         empty = render_offscreen(
-            faces_view(shape=3, ang=list(VIEW["ang"]), faces=True),
+            faces_view(nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]), faces=True)}),
             600, 400, ctx=ctx, media=media, wiring=_on_faces("b"),
         )
         assert np.array_equal(empty, base)
@@ -348,9 +350,9 @@ def test_per_face_turns_with_the_shape_and_screen_stays_still(ctx):
     def pair(face_map):
         out = []
         for turn in (0.0, 0.9):
-            r = _carded(Renderer(ctx, fx=_shown(face_map)), card)
-            s = _face_view(card)
-            s.ang = [a + turn for a in s.ang]
+            r = _carded(Renderer(ctx, fx=_shown()), card)
+            s = _face_view(card, face_map=face_map)
+            shape_of(s).ang = [a + turn for a in shape_of(s).ang]
             img = _fdraw(ctx, r, s)
             out.append((_hue(img), _cover(ctx, r)))
         (h0, c0), (h1, c1) = out
@@ -374,8 +376,8 @@ def test_screen_mapping_is_a_cover_fit_window_onto_the_picture(ctx):
 
     # quarters on a 3:2 window: the picture's centre is the window's centre
     card = _card()
-    r = _carded(Renderer(ctx, fx=_shown(SCREEN)), card)
-    got = _hue(_fdraw(ctx, r, _face_view(card)))
+    r = _carded(Renderer(ctx, fx=_shown()), card)
+    got = _hue(_fdraw(ctx, r, _face_view(card, face_map=SCREEN)))
     inside = _cover(ctx, r)
     yy, xx = np.mgrid[0:FH, 0:FW]
     clear = inside & (np.abs(xx - FW / 2) > 6) & (np.abs(yy - FH / 2) > 6)
@@ -389,8 +391,8 @@ def test_screen_mapping_is_a_cover_fit_window_onto_the_picture(ctx):
     # the second band over the third; a stretch would show all four
     w, h = 640, 160
     card = _card("bands")
-    r = _carded(Renderer(ctx, fx=_shown(SCREEN)), card)
-    got = _hue(_fdraw(ctx, r, _face_view(card, zoom=1.0), w=w, h=h))
+    r = _carded(Renderer(ctx, fx=_shown()), card)
+    got = _hue(_fdraw(ctx, r, _face_view(card, zoom=1.0, face_map=SCREEN), w=w, h=h))
     inside = _cover(ctx, r, w, h)
     yy = np.mgrid[0:h, 0:w][0]
     top, bottom = inside & (yy < h / 2 - 4), inside & (yy > h / 2 + 4)
@@ -450,7 +452,7 @@ def test_with_nothing_on_the_faces_no_face_pass_runs_and_the_frame_is_the_old_on
     from hyperspace.render import FACE_PIC, Renderer
 
     card = _card()
-    views = ({"mode": 2}, {"mode": 5, "shape": 10},
+    views = ({"mode": 2}, {"mode": 5, "form": 10},
              {"bitmap": card, "media_scale": 0.9}, {"bitmap": card, "mode": 2, "media_path": 1},
              {"mode": 2, "instances": 4, "zoom": 0.6, "inst_motion": 1},
              {"mode": 3, "lines": True, "points": True, "cut_through": False})
@@ -563,13 +565,11 @@ def test_pattern_mod_uniform_react(ctx):
     """The patterns read u_mod[] — the pattern node's `mod`, the pattern.1.mod.*
     params a lane is routed to (routing.py); the draw takes nothing else."""
     quiet = render_offscreen(
-        faces_view(shape=3, ang=list(VIEW["ang"]), faces=True, mode=1,
-                  mod=[0.1] * 8),
+        faces_view(mode=1, mod=[0.1] * 8, nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]), faces=True)}),
         600, 400, ctx=ctx,
     )
     loud = render_offscreen(
-        faces_view(shape=3, ang=list(VIEW["ang"]), faces=True, mode=1,
-                  mod=[2.0] * 8),
+        faces_view(mode=1, mod=[2.0] * 8, nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]), faces=True)}),
         600, 400, ctx=ctx,
     )
     assert np.abs(loud.astype(int) - quiet.astype(int)).mean() > 0.001, (
@@ -582,11 +582,13 @@ def test_pattern_modes_render(ctx):
     from hyperspace.params import PATTERNS
 
     flat = render_offscreen(
-        faces_view(shape=3, ang=list(VIEW["ang"]), faces=True, mode=0), 600, 400, ctx=ctx
+        faces_view(mode=0, nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]),
+                                                      faces=True)}), 600, 400, ctx=ctx
     )
     for mode in range(1, len(PATTERNS)):
         img = render_offscreen(
-            faces_view(shape=3, ang=list(VIEW["ang"]), faces=True, mode=mode),
+            faces_view(mode=mode, nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]),
+                                                             faces=True)}),
             600, 400, ctx=ctx,
         )
         assert ctx.error == "GL_NO_ERROR"
@@ -770,7 +772,7 @@ def test_half_opaque_faces_under_opaque_media_never_cover_fully(ctx):
     def alpha(k):
         r = _carded(Renderer(ctx), card)
         r.bg_alpha, r.cut_through = 0.0, False
-        a = _fdraw(ctx, r, _face_view(card, shape=26, faces_opacity=k))[..., 3]
+        a = _fdraw(ctx, r, _face_view(card, form=26, faces_opacity=k))[..., 3]
         return int(a.max())
 
     assert alpha(0.0) < alpha(0.5) < 240

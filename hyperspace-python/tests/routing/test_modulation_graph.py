@@ -17,6 +17,7 @@ from hyperspace import modgraph as P
 from hyperspace.bands import BANDS, CEIL
 from hyperspace.params import DRIVE, ROT_RATE_MAX, Registry
 from hyperspace.routing import Binding, Bindings, Macro, Router, Sources, Sub
+from hyperspace.view import shape_of
 
 
 def _ids(nodes):
@@ -389,20 +390,20 @@ def test_editing_a_row_changes_the_next_pass():
     router.modulate(r.chain)
     r.reg.apply()
     plane, pid = BANDS[0].plane, f"shape.1.rate.{BANDS[0].pl}"
-    assert r.view.rate[plane] == pytest.approx(1.0 + BANDS[0].dir * DRIVE, rel=1e-12)  # on 1
+    assert shape_of(r.view).rate[plane] == pytest.approx(1.0 + BANDS[0].dir * DRIVE, rel=1e-12)  # on 1
     row = router.table.routes_to(pid)[0]
     row.value = 0.0                                    # push nothing: held at the base
     router.modulate(r.chain)
     r.reg.apply()
-    assert r.view.rate[plane] == 1.0 and r.reg[pid].modulated
+    assert shape_of(r.view).rate[plane] == 1.0 and r.reg[pid].modulated
     row.op, row.value, row.scale = "position", 1.0, None   # the lane is the fader
     router.modulate(r.chain)
     r.reg.apply()
-    assert r.view.rate[plane] == pytest.approx(-ROT_RATE_MAX + 2 * ROT_RATE_MAX / CEIL)
+    assert shape_of(r.view).rate[plane] == pytest.approx(-ROT_RATE_MAX + 2 * ROT_RATE_MAX / CEIL)
     router.table.remove(row)
     router.modulate(r.chain)
     r.reg.apply()
-    assert not r.reg[pid].modulated and r.view.rate[plane] == 1.0
+    assert not r.reg[pid].modulated and shape_of(r.view).rate[plane] == 1.0
     added = router.table.add(Binding("lane:0", "shape.1.bright", "push", 0.5))
     router.modulate(r.chain)
     r.reg.apply()

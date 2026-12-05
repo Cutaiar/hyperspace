@@ -18,7 +18,7 @@ import pytest
 from hyperspace import fractal, shapeframe
 from hyperspace import geometry as G
 from hyperspace import world as W
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
 
 TESTS = Path(__file__).parents[1]
 GOLDEN = TESTS / "golden"
@@ -514,10 +514,10 @@ def test_the_renderer_draws_a_3d_shape_without_its_w_turns():
     from hyperspace.render import render_offscreen
 
     def frame(i, plane=None):
-        s = ViewState(shape=i, playing=False)
-        s.ang = [0.0] * 6
+        s = ViewState(nodes={SHAPE: ShapeState(form=i, playing=False)})
+        shape_of(s).ang = [0.0] * 6
         if plane:
-            s.ang[G.PLANE_NAMES.index(plane)] = 1.1
+            shape_of(s).ang[G.PLANE_NAMES.index(plane)] = 1.1
         return render_offscreen(s, 96, 96)
 
     rest = frame(HEART)
@@ -533,7 +533,8 @@ def test_the_renderer_draws_a_3d_shape_without_its_w_turns():
 def test_shape_renders(ctx, i):
     from hyperspace.render import render_offscreen
 
-    s = ViewState(shape=i, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25)
+    s = ViewState(nodes={SHAPE: ShapeState.at(form=i, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4,
+                                              pitch=0.25)})
     img = render_offscreen(s, 600, 400, ctx=ctx)
     assert ctx.error == "GL_NO_ERROR"
     assert img.shape == (400, 600, 3)
@@ -547,10 +548,11 @@ def test_shape_renders(ctx, i):
 # ------------------------------------------------------- what shapeframe gives
 
 def _turned(i: int, **kw) -> ViewState:
-    s = ViewState(shape=i, ang=[0.3, 0.1, 0.2, 0.4, 0.5, 0.6], yaw=0.4, pitch=0.2,
-                  faces=True, lines=True, points=True)
+    s = ViewState(nodes={SHAPE: ShapeState.at(form=i, ang=[0.3, 0.1, 0.2, 0.4, 0.5, 0.6], yaw=0.4,
+                                              pitch=0.2, faces=True, lines=True, points=True)})
+    shape = shape_of(s)
     for k, v in kw.items():
-        setattr(s, k, v)
+        setattr(shape if hasattr(shape, k) else s, k, v)
     return s
 
 
@@ -572,7 +574,7 @@ def _draw(ctx, s, world=None) -> bytes:
         r.draw_scene(s, WD, HT, t_now=0.0)
         assert ctx.error == "GL_NO_ERROR"
         out = fbo.read(components=4) + dep.read()
-        if s.faces:
+        if shape_of(s).faces:
             r.scene.ensure((WD, HT), 0)
             r._draw_cover(WD, HT)               # the look-back's cover, too
             assert ctx.error == "GL_NO_ERROR"
@@ -587,7 +589,7 @@ def _draw(ctx, s, world=None) -> bytes:
 def test_the_provider_gives_a_fixed_shape_what_draw_scene_made(i):
     """Every field draw_scene computes for a fixed shape or a scene,
     byte for byte, from the same calls."""
-    s = _turned(i)
+    s = shape_of(_turned(i))
     sf = shapeframe.frame(s, WD, HT)
     P, w4, pd = G.shape_world(i, s.ang, s.yaw, s.pitch, d4=s.depth4,
                               flat=s.held, body=s.body)
@@ -611,7 +613,7 @@ def test_the_provider_gives_a_fixed_shape_what_draw_scene_made(i):
 @pytest.mark.parametrize("i", [3, 10, next(i for i, x in enumerate(G.SHAPES)
                                              if x.family == "Scenes")])
 def test_the_line_order_switch_leaves_a_fixed_shape_alone(ctx, i):
-    """`view.frac_additive` is a fractal's alone: a fixed shape's frame is
+    """`shape.1.frac_additive` is a fractal's alone: a fixed shape's frame is
     the same bytes with it on."""
     shots = []
     for add in (False, True):

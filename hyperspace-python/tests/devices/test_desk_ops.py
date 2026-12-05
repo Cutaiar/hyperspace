@@ -12,7 +12,7 @@ from hyperspace import apc40
 from hyperspace.midi import Binding
 from hyperspace.params import CHASE_PARAM, Kind
 from hyperspace.routing import ABS14
-from hyperspace.view import pattern_of
+from hyperspace.view import pattern_of, shape_of
 
 
 @pytest.fixture()
@@ -155,11 +155,11 @@ def test_abs14_joins_the_msb_and_its_lsb(rig):
 
 
 def test_relative_step_and_pitch_bend_ops(rig):
-    rig.view.shape = 5
+    shape_of(rig.view).form = 5
     push(rig, cc(apc40.CC_CUE, 1))    # +1
-    assert rig.view.shape == 6
+    assert shape_of(rig.view).form == 6
     push(rig, cc(apc40.CC_CUE, 126))  # −2 in two's complement
-    assert rig.view.shape == 4
+    assert shape_of(rig.view).form == 4
     b = rig.reg["shape.1.bright"]
     p0 = b.position()
     push(rig, note(apc40.N_UP))
@@ -175,18 +175,18 @@ def test_relative_step_and_pitch_bend_ops(rig):
 
 
 def test_note_toggles_and_triggers_act_on_the_press(rig):
-    assert not rig.view.faces
+    assert not shape_of(rig.view).faces
     push(rig, note(apc40.N_SCENE[2]), note(apc40.N_SCENE[2], 0))
-    assert rig.view.faces
+    assert shape_of(rig.view).faces
     last = [m for m in rig.out.sent if m.type == "note_on" and m.note == apc40.N_SCENE[2]][-1]
     assert last.velocity == 1
     push(rig, note(apc40.N_SCENE[2]), note(apc40.N_SCENE[2], 0))
-    assert not rig.view.faces
+    assert not shape_of(rig.view).faces
     last = [m for m in rig.out.sent if m.type == "note_on" and m.note == apc40.N_SCENE[2]][-1]
     assert last.velocity == 0
-    rig.view.yaw = 1.0
+    shape_of(rig.view).yaw = 1.0
     push(rig, note(apc40.N_SCENE[4]))
-    assert rig.view.yaw == 0.0
+    assert shape_of(rig.view).yaw == 0.0
     lit = [m for m in rig.out.sent if m.type == "note_on" and m.note == apc40.N_SCENE[4]]
     assert lit[-1].velocity == 1
     push(rig, note(apc40.N_SCENE[4], 0))

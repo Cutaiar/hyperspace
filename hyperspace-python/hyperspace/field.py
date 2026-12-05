@@ -370,10 +370,13 @@ def perspective(z: np.ndarray, radius: float, persp: float) -> np.ndarray:
     return eye / np.maximum(eye - z, 0.25 * eye)     # never past 4×, whatever moves
 
 
-def field(s, w: float, h: float, *, radius_px: float | None = None,
+def field(s, w: float, h: float, *, place=None, radius_px: float | None = None,
           pad_px: float = PAD_PX) -> np.ndarray:
-    """Where the copies of view `s` go in a (w, h) viewport at its motion's
-    phase `s.inst_phase` (`inst_rate` integrated by the host):
+    """Where the copies `s` holds (`instances`, `inst_*`) go in a (w, h)
+    viewport at its motion's phase `s.inst_phase` (`inst_rate` integrated
+    by the host), about `place` — what they are copies of: its `zoom`,
+    `pan` (px, y down) and its `yaw`, `pitch` (a 3D lattice's turn); None
+    `s` itself (a point cloud's state holds both):
     (m, 4) float32 rows of (cx, cy, k, alpha) — each drawn copy's centre
     on screen (logical px), its scale against the shape at zoom 1, and its
     alpha. Ordered far to near; copies wholly off screen are dropped when
@@ -391,8 +394,9 @@ def field(s, w: float, h: float, *, radius_px: float | None = None,
     fit = bool(getattr(s, "inst_fit", False))
     spacing = max(float(getattr(s, "inst_spacing", 1.0)), 0.05)
     persp = float(getattr(s, "inst_persp", 0.5))
-    zoom = max(float(s.zoom), 1e-3)
-    pan = (float(s.pan[0]), float(s.pan[1]))
+    place = s if place is None else place
+    zoom = max(float(place.zoom), 1e-3)
+    pan = (float(place.pan[0]), float(place.pan[1]))
     cell0 = CELL * min(w, h)                    # a cell at zoom 1, px
     # the widest a copy draws at scale 1, in cells — never under one, so a
     # fitted copy keeps the gap it has a cell from its neighbour
@@ -404,7 +408,7 @@ def field(s, w: float, h: float, *, radius_px: float | None = None,
         return np.array([[w / 2 + pan[0], h / 2 + pan[1], zoom, 1.0]], dtype=np.float32)
     if is_3d(layout):
         out = _field_3d(n, layout, fit, spacing, persp, zoom, pan, w, h, cell0, size,
-                        s.yaw, s.pitch, mode, amp, ph)
+                        place.yaw, place.pitch, mode, amp, ph)
     elif fit and layout in SNAPS:
         out = _field_snapped(n, layout, spacing, zoom, pan, w, h, cell0, size, mode, amp, ph)
     elif fit:

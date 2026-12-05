@@ -5,11 +5,11 @@ on a stand-in window."""
 from __future__ import annotations
 
 import numpy as np
-from support.faces_view import faces_view, put
+from support.faces_view import faces_view
 from support.ghost import tracker
 from support.outputs import ECHOES, with_echoes
 
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
 from tools.migration.graphmigrate import wired_wiring
 
 VIEW = {"ang": [0.3, 0.7, 1.1, 0.5, 0.9, 1.3], "yaw": 0.4, "pitch": 0.25}
@@ -120,31 +120,33 @@ def _face_view(bitmap="", **kw) -> ViewState:
     pattern.1.media` `_wire` makes of this view's `media` (an old loadable patch's
     `view.media`): the renderer drawing it holds the card as its channels
     (`_carded`)."""
-    s = faces_view(shape=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"],
-                  faces=True, lines=False, points=False, bright=2.0, zoom=1.6,
-                  media_scale=1.0)
+    s = faces_view(media_scale=1.0, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]),
+                                                               yaw=VIEW["yaw"], pitch=VIEW["pitch"],
+                                                               faces=True, lines=False,
+                                                               points=False, bright=2.0, zoom=1.6)})
     s.media = 1 if bitmap else 0
-    put(s, **kw)
+    shape = shape_of(s)
+    for k, v in kw.items():
+        setattr(shape if hasattr(shape, k) else s, k, v)
     return s
 
-def _aimed(*names, face_map=0, **values):
+def _aimed(*names, **values):
     """An FxState with `names` on, for the faces: `_wire` wires them there,
     as a load of an old loadable patch aiming them at the faces (`target` 1) does —
     `aimed`, this file's own note of them (there is no target param)."""
     from hyperspace.fx import FxState
 
     fx = FxState()
-    fx.face_map = face_map
     for n in names:
         fx.values[n if "." in n else f"{n}.1"].update(on=True, **values)
     fx.aimed = tuple(n if "." in n else f"{n}.1" for n in names)
     return fx
 
 
-def _shown(face_map=0):
+def _shown():
     """The picture as seeded, on the faces: a pass that changes nothing
     (Hue cycle at a mix of one in a million, its clock stopped)."""
-    return _aimed("hueturn", face_map=face_map, mix=1e-6, speed=0.0)
+    return _aimed("hueturn", mix=1e-6, speed=0.0)
 
 
 def _wire(r, s):
@@ -173,7 +175,7 @@ def _fdraw(ctx, r, s, w=FW, h=FH, t=2.0, frames=1, spin=0.0, samples=0):
     _wire(r, s)
     win = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h), 4, samples=samples)])
     for k in range(frames):
-        s.ang = [a + spin for a in s.ang]
+        shape_of(s).ang = [a + spin for a in shape_of(s).ang]
         win.use()
         ctx.viewport = (0, 0, w, h)
         r.draw(s, w, h, t_now=t + k / 30)
@@ -312,10 +314,12 @@ def _dim_frames(ctx, r, dim, frames=4, t0=2.0, spin=0.0):
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((DW, DH), 4)])
     if dim is not None:
         r.dim = dim
-    s = _echo_view(faces_view(shape=10, ang=list(VIEW["ang"]), yaw=VIEW["yaw"],
-                             pitch=VIEW["pitch"], faces=True, mode=2))
+    s = _echo_view(faces_view(mode=2, nodes={SHAPE: ShapeState.at(form=10, ang=list(VIEW["ang"]),
+                                                                    yaw=VIEW["yaw"],
+                                                                    pitch=VIEW["pitch"],
+                                                                    faces=True)}))
     for k in range(frames):
-        s.ang = [a + spin for a in s.ang]
+        shape_of(s).ang = [a + spin for a in shape_of(s).ang]
         fbo.use()
         ctx.viewport = (0, 0, DW, DH)
         r.draw(s, DW, DH, t_now=t0 + k / 30)

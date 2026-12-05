@@ -296,6 +296,7 @@ from .outputs import CANVAS_FITS, CanvasState
 from .params import KEY_GROUP, Kind
 from .routing import PAIR_SCHEME, Binding, base_refusal, is_macro, row_words
 from .view import RED as RED_RGB
+from .view import SHAPE
 
 STATE = "_graph"         # the panel's attribute: survives a reload of this module
 COLOURS = {
@@ -5757,7 +5758,7 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
         imgui.pop_text_wrap_pos()
     if isinstance(n.ref, rgraph.Shape):         # the shape's panel: its state in sections
         ui_shape.draw(panel, [pid for _, pids in side_groups(panel, n) for pid in pids],
-                      getattr(panel.view, "dive", None))
+                      getattr(getattr(panel.view, "nodes", {}).get(SHAPE), "dive", None))
         return
     if isinstance(n.ref, rgraph.PatternNode):   # the pattern's panel: its state in sections
         ui_pattern.draw(panel, [pid for _, pids in side_groups(panel, n) for pid in pids])

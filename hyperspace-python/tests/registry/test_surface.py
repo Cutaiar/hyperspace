@@ -17,7 +17,7 @@ from hyperspace.control import Control
 from hyperspace.fx import FxState
 from hyperspace.pads import models
 from hyperspace.params import Kind, Registry, build_registry
-from hyperspace.view import ViewState
+from hyperspace.view import ViewState, shape_of
 
 
 @pytest.fixture()
@@ -58,9 +58,9 @@ def test_declared_params_start_at_the_undriven_look_and_write_their_objects(rig)
     assert reg["shape.1.position.x"].value == 0.0 and reg["shape.1.position.y"].value == 0.0
     assert reg["view.test_file"].kind is Kind.TEXT
     reg["shape.1.position.x"].set_value(2.5)     # world units, ±12
-    assert view.pan[0] == 2.5
+    assert shape_of(view).pan[0] == 2.5
     reg["shape.1.rate.XY"].set_value(-2.0)   # signed: a plane can run backwards
-    assert view.rate[0] == -2.0
+    assert shape_of(view).rate[0] == -2.0
 
     # the band params write the live chain
     audio.chain.st[2]["e"] = 0.7
@@ -160,7 +160,7 @@ def test_removing_a_param_drops_it_and_hands_its_object_the_base(rig):
     b = reg["shape.1.bright"]
     b.set_value(1.0)
     _frame(reg, (b, 0.3))
-    assert view.bright != 1.0
+    assert shape_of(view).bright != 1.0
     reg.remove("shape.1.bright")
-    assert view.bright == 1.0
+    assert shape_of(view).bright == 1.0
     assert "shape.1.bright" not in [p.id for p in reg.group("view")]

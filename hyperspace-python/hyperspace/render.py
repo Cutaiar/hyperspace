@@ -195,10 +195,13 @@ from .view import (  # re-exported for callers that had them from here
     N_MOD,
     PATTERN,
     RED,
+    SHAPE,
     PatternState,
+    ShapeState,
     ViewState,
     node_name,
     pattern_of,
+    shape_of,
 )
 
 # The MEDIA page's previews of channels nothing
@@ -627,7 +630,7 @@ def _eye_point(vp: np.ndarray) -> tuple[float, float, float]:
     return tuple(float(x) for x in np.linalg.solve(a[:, :3], -a[:, 3]))
 
 
-def _faces_opacity(s: ViewState) -> float:
+def _faces_opacity(s: ShapeState) -> float:
     """`shape.1.faces_opacity`, held to [0, 1]: what the face fill's alpha is
     mixed toward 1 by (`FACE_FS_TAIL`)."""
     return clamp(float(s.faces_opacity), 0.0, 1.0)
@@ -2621,9 +2624,11 @@ class Renderer:
                 tex = ctx.texture((px, px), 4)
                 tex.filter = (moderngl.LINEAR, moderngl.LINEAR)
                 got = self._wire_gl = (tex, ctx.framebuffer(color_attachments=[tex]))
-            ws = replace(frame.s, faces=False, points=False, lines=True, lines_alpha=1.0,
-                         bright=1.0, instances=1, inst_fit=False, zoom=1.0, pan=[0.0, 0.0],
-                         eye_fov=EYE_FOV, eye_distance=EYE_DISTANCE, screen_strokes=False)
+            wire = replace(shape_of(frame.s).placed(1.0, [0.0, 0.0]), faces=False,
+                           points=False, lines=True, lines_alpha=1.0, bright=1.0,
+                           screen_strokes=False)
+            ws = replace(frame.s, instances=1, inst_fit=False, eye_fov=EYE_FOV,
+                         eye_distance=EYE_DISTANCE, nodes={**frame.s.nodes, SHAPE: wire})
             got[1].use()
             ctx.viewport = (0, 0, px, px)
             ctx.clear(0.0, 0.0, 0.0, 1.0)
@@ -3518,7 +3523,7 @@ class Renderer:
         pic = getattr(self, "face_pic", None)
         seed, vao = getattr(self, "_seed_prog", None), getattr(self, "_seed_vao", None)
         if (paint is None or pic is None or seed is None or vao is None
-                or self._face_prog is None or not s.faces or int(s.instances) <= 0):
+                or self._face_prog is None or not shape_of(s).faces or int(s.instances) <= 0):
             self.face_error = ""     # no pass asked for: nothing is wrong with it
             return None
         ctx = self.ctx
@@ -3986,7 +3991,8 @@ class Renderer:
         # are field.py's, each copy's own scale and centre with the camera in
         # them, the world transform the identity, the strokes scaled per copy
         # in the shaders (`_copies_of`)
-        zoom = max(s.zoom, 1e-3)
+        sh = shape_of(s)
+        zoom = max(sh.zoom, 1e-3)
         legacy = _field_mod.takes_offset(s)
         # The world's offset on the shape object (home ∘ offset, the
         # home being zoom and pan), None while it is the identity — the matrix
@@ -3997,16 +4003,16 @@ class Renderer:
         if legacy:
             obj = getattr(world, "objects", {}).get("shape") if world is not None else None
             off = shapeframe.drawn_offset(
-                s, world.offset_matrix("shape") if world is not None else None,
+                sh, world.offset_matrix("shape") if world is not None else None,
                 getattr(obj, "bounded", True))
-        model = model_matrix(zoom, s.pan, off) if legacy else model_matrix(1.0, (0.0, 0.0))
+        model = model_matrix(zoom, sh.pan, off) if legacy else model_matrix(1.0, (0.0, 0.0))
         # what the shape is this frame (shapeframe.py): a fixed shape
         # its cached geometry, turned — a 3D shape with no W turn, cueing on its
         # depth toward the 3D camera; a 4D shape turned to its body first, and
-        # with the 3D switch holding it (ViewState.held) by its 3D angles alone
+        # with the 3D switch holding it (ShapeState.held) by its 3D angles alone
         # —, a scene each layer at its own (the catalog), a fractal made
         # for the frame (fractal.py). The offset turns a 3D shape's cue; a fractal culls by it
-        sf = shapeframe.frame(s, w, h, off)
+        sf = shapeframe.frame(sh, w, h, off, s)
         g, P, w4, pd = sf.g, sf.P, sf.w4, sf.pd
         # a scene's per-layer weights (geometry._scene_style), else None
         st = sf.style
@@ -4036,7 +4042,7 @@ class Renderer:
         dens_m = sf.dens_m        # (a fractal's: a constant, fractal.DENS_M)
         dens = clamp(340 / max(dens_m, 1), 0.42, 1)
         heavy = dens_m > 500
-        B = s.bright * dens
+        B = sh.bright * dens
         alpha = np.clip((0.10 + 0.90 * t * t) * B, 0.015, 1)
 
         # the reference's depth- and brightness-scaled line width (CSS px)
@@ -4049,21 +4055,21 @@ class Renderer:
         # their tubes are world-sized geometry (ghost.py WIRE_R / BONE_R) that
         # never follows shape.1.scale, and the hand lines are 1 px edges drawn
         # by ghost.Geometry, not by this width, in both modes
-        screen_strokes = getattr(s, "screen_strokes", False)
+        screen_strokes = sh.screen_strokes
         # the shaders scale a stroke by its copy (field path, world space);
         # the legacy path scales it here, by the zoom, as before
         wsc = 0.0 if screen_strokes or legacy else 1.0
         # (a fractal's zoom is re-rooted as it grows — fractal.step — so its
         # strokes take their weight from the depth cue alone: zoom_strokes)
         sz = 1.0 if screen_strokes or not legacy or not sf.zoom_strokes else zoom
-        wscale = clamp(0.75 + 0.35 * s.bright, 0.6, 1.35)
+        wscale = clamp(0.75 + 0.35 * sh.bright, 0.6, 1.35)
         width = ((0.35 + 0.85 * t) if heavy else (0.5 + 1.5 * t)) * wscale
         if st is not None:
             # a scene: each edge's density, weight and width are its own
             # layer's, not the whole compound's
             em = st["e_m"][order]
             edens = np.clip(340 / np.maximum(em, 1), 0.42, 1)
-            alpha = np.clip((0.10 + 0.90 * t * t) * s.bright * edens, 0.015, 1)
+            alpha = np.clip((0.10 + 0.90 * t * t) * sh.bright * edens, 0.015, 1)
             alpha = alpha * st["e_alpha"][order]
             width = np.where(em > 500, 0.35 + 0.85 * t, 0.5 + 1.5 * t) * wscale
             width = width * st["e_width"][order]
@@ -4075,13 +4081,13 @@ class Renderer:
         # LINE_VS folds per copy (this alpha an upper bound)
         if legacy:
             width = width * sz
-            alpha = alpha * np.minimum(width, 1.0) * s.lines_alpha
+            alpha = alpha * np.minimum(width, 1.0) * sh.lines_alpha
             width = np.maximum(width, 1.0)
         else:
-            alpha = alpha * s.lines_alpha
+            alpha = alpha * sh.lines_alpha
         ps.near, ps.span, ps.dens, ps.heavy, ps.wscale, ps.wsc = near, span, dens, heavy, wscale, wsc
 
-        if s.faces:
+        if sh.faces:
             self._maybe_reload_patterns()
         if ps.n_inst == 0 or sf.walk is not None:
             # no copies: nothing to fill (the cleared ground is the scene); a
@@ -4089,7 +4095,7 @@ class Renderer:
             return ps
 
         # ---- face fills, under the wireframe (agent-validated prototype) ----
-        if s.faces and self._face_prog is not None:
+        if sh.faces and self._face_prog is not None:
             tris, tri_uv, tri_alpha = sf.faces()
             if len(tris):
                 td = (pd[tris[:, 0]] + pd[tris[:, 1]] + pd[tris[:, 2]]) / 3.0
@@ -4097,7 +4103,7 @@ class Renderer:
                 tt = (td[torder] - near) / span
                 nfaces = int(tris[:, 3].max()) + 1
                 fdens = min(1.0, 24.0 / max(nfaces, 1))
-                fa = (0.010 + 0.055 * tt * tt) * s.bright * (0.35 + 0.65 * fdens)
+                fa = (0.010 + 0.055 * tt * tt) * sh.bright * (0.35 + 0.65 * fdens)
                 to = tris[torder]
                 weight = np.ones(len(tris))
                 if st is not None:
@@ -4124,11 +4130,11 @@ class Renderer:
                 # from an RGBA8 picture, and its alpha is mixed from that
                 # toward its weight by the opacity — the depth pass's skip
                 # bound rests on that clamp (patterns.glsl cannot exceed it)
-                k = _faces_opacity(s)
+                k = _faces_opacity(sh)
                 ps.fverts = fverts
                 ps.f_top = float(fa.max()) * 2.8 * (1.0 - k) + float(weight.max()) * k
 
-        if s.lines:
+        if sh.lines:
             eo = E[order]
             m = g["m"]
             rgb = st["e_rgb"][order] if st is not None else (1.0, 1.0, 1.0)
@@ -4142,7 +4148,7 @@ class Renderer:
                 verts[k::6, 10:13] = rgb
             ps.lverts, ps.l_top = verts, float(alpha.max())
 
-        if s.points and not g.get("curve"):   # a curve has no corners to dot
+        if sh.points and not g.get("curve"):   # a curve has no corners to dot
             # V's corners only: the rows after them (a pentagram's
             # crossings) are points a face needs, not corners to dot
             n = g.get("corners", g["n"])
@@ -4161,8 +4167,8 @@ class Renderer:
                 r = np.floor(2.0 * r * sz + 0.5) / 2.0
             # the points' alpha: depth × brightness, floored, × the points
             # opacity after the floor — the one place it is derived
-            PB = s.bright * clamp(dens * 1.5, 0.55, 1)
-            pa = np.clip((0.32 + 0.68 * tp) * PB, 0.05, 1) * s.points_alpha
+            PB = sh.bright * clamp(dens * 1.5, 0.55, 1)
+            pa = np.clip((0.32 + 0.68 * tp) * PB, 0.05, 1) * sh.points_alpha
             prgb = RED
             if st is not None:
                 # a layer's weight scales its points' alpha and size; a
@@ -4209,6 +4215,7 @@ class Renderer:
         clear, the faces, the edges, the points and the depth pass. `s` is
         the view state the pose was made from."""
         eye = self.eye_now(s) if eye is None else eye
+        sh = shape_of(s)
         w, h, dpr, sf = ps.w, ps.h, ps.dpr, ps.sf
         g, P = sf.g, sf.P
         fov = getattr(eye, "eye_fov", EYE_FOV)
@@ -4265,7 +4272,7 @@ class Renderer:
         # the copies: where each goes, how big, how bright — far to near,
         # those wholly off screen through this eye dropped (`_copies_of`)
         inst = self._copies_of(s, w, h, P, vp, dpr, legacy,
-                               ps.model if ps.off is not None else None)
+                               ps.model if ps.off is not None else None, place=sh)
         self.scene_pass_now().inst = inst
         if not len(inst):
             return                     # every copy is off screen: the ground alone
@@ -4289,12 +4296,12 @@ class Renderer:
                 # instance each, unsorted and additive
                 self._draw_cells(sf, s, w, h, dpr, inst, mats, blend, near, span, ps.dens,
                                  ps.heavy, ps.wscale, legacy, wsc, t_m, draws)
-            elif ps.fverts is not None and s.faces and self._face_prog is not None:
+            elif ps.fverts is not None and sh.faces and self._face_prog is not None:
                 fverts = ps.fverts
                 p = self._face_prog
                 self._camera_uniforms(p, mats, -1.0)
                 self._face_uniforms(p, s, t_m)
-                cast(moderngl.Uniform, p["u_solid"]).value = (_faces_opacity(s), float(s.bright))
+                cast(moderngl.Uniform, p["u_solid"]).value = (_faces_opacity(sh), float(sh.bright))
                 try:                    # a face program built without the facing has none
                     cast(moderngl.Uniform, p["u_eye"]).value = eye_at
                 except KeyError:
@@ -4315,20 +4322,20 @@ class Renderer:
                     p["u_pic_on"].value = 0
                 else:
                     pic.use(location=1)
-                    screen = int(getattr(self.fx.state, "face_map", 0)) == SCREEN
+                    screen = int(sh.face_map) == SCREEN
                     p["u_pic_on"].value = 2 if screen else 1
                     p["u_pic_fb"].value = tuple(float(x) for x in self.scene.size)
                 vao, n = self._fvao, len(fverts)
 
                 def faces() -> None:
                     vao.render(moderngl.TRIANGLES, vertices=n, instances=copies)
-                solid = self._solid_faces(fbo, has_depth and _faces_opacity(s) >= 1.0, p,
+                solid = self._solid_faces(fbo, has_depth and _faces_opacity(sh) >= 1.0, p,
                                           blend, faces)
                 self._face_verts = len(fverts)
                 if not solid:          # opaque: their depth is written already
                     draws.append((self._fvao, len(fverts), p, ps.f_top))
 
-            if s.lines and sf.walk is None and ps.lverts is not None:
+            if sh.lines and sf.walk is None and ps.lverts is not None:
                 verts = ps.lverts
                 self._camera_uniforms(self._lines, mats, -1.0)
                 self._lines["u_size"].value = (float(w), float(h))
@@ -4336,7 +4343,7 @@ class Renderer:
                 self._lvao.render(moderngl.TRIANGLES, vertices=len(verts), instances=copies)
                 draws.append((self._lvao, len(verts), self._lines, ps.l_top))
 
-            if s.points and not g.get("curve") and sf.walk is None and ps.pverts is not None:
+            if sh.points and not g.get("curve") and sf.walk is None and ps.pverts is not None:
                 pverts = ps.pverts
                 self._camera_uniforms(self._points, mats, -1.0)
                 vpx = self.ctx.viewport
@@ -4365,6 +4372,7 @@ class Renderer:
         draws to `draws`, for the depth pass; the faces' cover is
         `_cover_cells`. The CPU path (`fractal.geometry_of`, sorted) is the
         oracle the shaders are tested against."""
+        sh = shape_of(s)
         cd = getattr(self, "_cells", None)
         if cd is None:
             cd = self._cells = fractal_gl.CellDraw(self.ctx, LINE_FS, POINT_FS, COVER_FS)
@@ -4386,7 +4394,7 @@ class Renderer:
             fractal_gl.view_uniforms(prog, wk, near, span)
 
         try:
-            if s.faces and self._face_prog is not None:
+            if sh.faces and self._face_prog is not None:
                 fp = cd.face_program(getattr(self, "_face_fs", ""))
                 if fp is not None:
                     setup(fp)
@@ -4399,14 +4407,14 @@ class Renderer:
                         put(fp, "u_pic_on", 0)
                     else:
                         pic.use(location=1)
-                        screen = int(getattr(self.fx.state, "face_map", 0)) == SCREEN
+                        screen = int(sh.face_map) == SCREEN
                         put(fp, "u_pic_on", 2 if screen else 1)
                         put(fp, "u_pic_fb", tuple(float(x) for x in self.scene.size))
                     nfaces = int(spec.tri_face.max()) + 1
                     fdens = min(1.0, 24.0 / max(nfaces, 1))
-                    k = _faces_opacity(s)
-                    put(fp, "u_face", (float(s.bright), 0.35 + 0.65 * fdens))
-                    put(fp, "u_solid", (k, float(s.bright)))
+                    k = _faces_opacity(sh)
+                    put(fp, "u_face", (float(sh.bright), 0.35 + 0.65 * fdens))
+                    put(fp, "u_solid", (k, float(sh.bright)))
                     put(fp, "u_eye", _eye_point(np.frombuffer(mats[0], "f4").reshape(4, 4).T))
                     # opaque faces blend over, not add, and their depth goes
                     # first, so they hide what is behind them unsorted
@@ -4427,7 +4435,7 @@ class Renderer:
                             # the most a fill's alpha can be (draw_scene's
                             # bound: 2.8 × its alpha, mixed toward its weight)
                             wmax = float(wk.face_a.max())
-                            top = wmax * 0.065 * s.bright * 2.8 * (1.0 - k) + wmax * k
+                            top = wmax * 0.065 * sh.bright * 2.8 * (1.0 - k) + wmax * k
                             draws.append((None, 0, fp, top, go))
 
                         def cover(cp=cd.cover, rows=inst):
@@ -4437,33 +4445,33 @@ class Renderer:
                             fractal_gl.view_uniforms(cp, wk, near, span)
                             cd.draw(name, "faces", "faces", cp, rows)
                         self._cover_cells = cover
-            if s.lines:
+            if sh.lines:
                 lp = cd.lines
                 setup(lp)
                 put(lp, "u_size", (float(w), float(h)))
                 put(lp, "u_wscale", wsc)
-                put(lp, "u_stroke", (float(s.bright * dens), float(wscale),
-                                     float(s.lines_alpha), 1.0 if heavy else 0.0))
+                put(lp, "u_stroke", (float(sh.bright * dens), float(wscale),
+                                     float(sh.lines_alpha), 1.0 if heavy else 0.0))
                 put(lp, "u_legacy", 1.0 if legacy else 0.0)
                 for mesh, kind in (("lines", "lines"), ("outline", "outline")):
                     go = cd.draw(name, mesh, kind, lp, inst)
                     if go is not None:
-                        draws.append((None, 0, lp, float(s.bright * dens) * s.lines_alpha, go))
-            if s.points:
+                        draws.append((None, 0, lp, float(sh.bright * dens) * sh.lines_alpha, go))
+            if sh.points:
                 pp = cd.points
                 setup(pp)
                 vpx = self.ctx.viewport
                 put(pp, "u_px", (float(max(vpx[2], 1)), float(max(vpx[3], 1))))
                 put(pp, "u_wscale", wsc)
-                pb = s.bright * clamp(dens * 1.5, 0.55, 1)
-                put(pp, "u_dot", (float(pb), float(s.points_alpha), float(dpr),
+                pb = sh.bright * clamp(dens * 1.5, 0.55, 1)
+                put(pp, "u_dot", (float(pb), float(sh.points_alpha), float(dpr),
                                   1.0 if heavy else 0.0))
                 put(pp, "u_legacy", 1.0 if legacy else 0.0)
                 put(pp, "u_rgb", tuple(float(x) for x in RED))
                 for mesh, kind in (("dots", "lines"), ("corners", "corners")):
                     go = cd.draw(name, mesh, kind, pp, inst)
                     if go is not None:
-                        draws.append((None, 0, pp, float(pb) * s.points_alpha, go))
+                        draws.append((None, 0, pp, float(pb) * sh.points_alpha, go))
         finally:
             fractal_gl.blend(self.ctx, blend)
 
@@ -4550,12 +4558,15 @@ class Renderer:
         prog["u_model"].write(mats[1])
         prog["u_depth_alpha"].value = depth_alpha
 
-    def _field(self, s: ViewState, w: int, h: int) -> np.ndarray:
+    def _field(self, s, w: int, h: int, place=None) -> np.ndarray:
         """The copies this scene pass lays out: `field.field`'s rows
-        (centre px, scale, alpha), far to near, none culled — the camera's
-        pan handed over in px through the default eye (`CELL`). Its own
-        method so a test can see what the pass was handed."""
-        return field(_PanPx(s, SCALE * min(w, h)), w, h)
+        (centre px, scale, alpha), far to near, none culled — `s`'s copies
+        about `place` (what they are copies of: its scale, position and
+        turn; None `s` itself, a point cloud's), its position handed over in
+        px through the default eye (`CELL`). Its own method so a test can
+        see what the pass was handed."""
+        place = s if place is None else place
+        return field(s, w, h, place=_PanPx(place, SCALE * min(w, h)))
 
     def _legacy_field(self, s: ViewState) -> np.ndarray:
         """The copies of a flat layout with Fit off, as the field was laid out
@@ -4597,9 +4608,9 @@ class Renderer:
             inst[:, 1] = (-oy).astype(np.float32)
         return inst
 
-    def _copies_of(self, s: ViewState, w: int, h: int, P: np.ndarray,
+    def _copies_of(self, s, w: int, h: int, P: np.ndarray,
                    vp: np.ndarray, dpr: float, legacy: bool = False,
-                   model: np.ndarray | None = None) -> np.ndarray:
+                   model: np.ndarray | None = None, place=None) -> np.ndarray:
         """The instance rows for the scene pass, (m, 4) float32: each copy's
         centre in the world (x, y on the plane through the origin, y up),
         its scale and its alpha. A copy wholly off screen through the eye
@@ -4615,19 +4626,26 @@ class Renderer:
 
         `model` (legacy only): the world transform when the world's
         offset is on it (turned, moved in z). Each copy's box then goes
-        through the whole matrix for the cull; None, the cull of before."""
+        through the whole matrix for the cull; None, the cull of before.
+
+        `s` holds the copies (`instances`, `inst_*`); `place` what they are
+        copies of — its scale, position and turn, and whether its strokes
+        are in screen space (the shape's `ShapeState`); None `s` itself (a
+        point cloud's state)."""
+        place = s if place is None else place
         if legacy:
             inst = self._legacy_field(s)
             if not len(inst):
                 return np.zeros((0, 4), dtype=np.float32)
             # where the copies land in the world, for the cull alone
-            zoom = max(float(s.zoom), 1e-3)
+            zoom = max(float(place.zoom), 1e-3)
+            pan = place.pan
             seen = inst.copy()
-            seen[:, 0] = inst[:, 0] * zoom + float(s.pan[0])
-            seen[:, 1] = inst[:, 1] * zoom - float(s.pan[1])
+            seen[:, 0] = inst[:, 0] * zoom + float(pan[0])
+            seen[:, 1] = inst[:, 1] * zoom - float(pan[1])
             seen[:, 2] = zoom
         else:
-            rows = self._field(s, w, h)
+            rows = self._field(s, w, h, place)
             if not len(rows):
                 return np.zeros((0, 4), dtype=np.float32)
             ppu0 = SCALE * min(w, h)
@@ -4660,7 +4678,7 @@ class Renderer:
             cw = np.where(cw > EYE_NEAR, cw, 1.0)
             x = (c[..., 0] / cw + 1.0) * (w / 2)
             y = (1.0 - c[..., 1] / cw) * (h / 2)
-            scale = 1.0 if getattr(s, "screen_strokes", False) else np.maximum(k, 1.0)
+            scale = 1.0 if getattr(place, "screen_strokes", False) else np.maximum(k, 1.0)
             pad = 6.0 * dpr * scale
             keep = ~front | ((x.max(axis=1) + pad >= 0) & (x.min(axis=1) - pad <= w)
                              & (y.max(axis=1) + pad >= 0) & (y.min(axis=1) - pad <= h))
@@ -4685,12 +4703,14 @@ def _pub_failed(p, why: str, errors: dict) -> None:
 
 
 class _PanPx:
-    """A view whose shape.1.position is in px (field.py's unit) — the world pan ×
-    `ppu` — and is otherwise the view itself."""
+    """A placement (`zoom`, `pan`, `yaw`, `pitch`) whose position is in px
+    (field.py's unit) — the world pan × `ppu` — and is otherwise the
+    placement itself."""
 
     def __init__(self, s, ppu: float):
         self._s = s
-        self.pan = (float(s.pan[0]) * ppu, float(s.pan[1]) * ppu)
+        pan = s.pan
+        self.pan = (float(pan[0]) * ppu, float(pan[1]) * ppu)
 
     def __getattr__(self, name):
         return getattr(self._s, name)

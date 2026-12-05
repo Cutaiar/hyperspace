@@ -84,7 +84,7 @@ def test_the_core_never_imports_the_dream_worker():
 def test_the_render_stack_imports_no_registry():
     """ARCHITECTURE §3: the render stack only reads. render.py and fx.py
     import nothing from params, routing or library — the face target reads
-    `values[name]["target"]`, `face_map` and the ViewState like every other
+    `values[name]["target"]` and the ViewState like every other
     value — and neither names the registry's write calls."""
     pytest.importorskip("moderngl")
     import hyperspace.fx as F

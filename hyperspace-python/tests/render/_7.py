@@ -7,11 +7,11 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from support.faces_view import faces_view, put
+from support.faces_view import faces_view
 from support.ghost import tracker
 from support.outputs import ECHOES, with_echoes
 
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
 from tools.migration.graphmigrate import wired_wiring
 
 VIEW = {"ang": [0.3, 0.7, 1.1, 0.5, 0.9, 1.3], "yaw": 0.4, "pitch": 0.25}
@@ -88,8 +88,9 @@ def _dim_renderer(ctx, *, effect=True, hands=True, bg_alpha=1.0, echoes=False):
 
 
 def _inst_view(n) -> ViewState:
-    s = faces_view(shape=10, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"],
-                  faces=True, mode=2, points=True, lines=True)
+    s = faces_view(mode=2, nodes={SHAPE: ShapeState.at(form=10, ang=list(VIEW["ang"]),
+                                                         yaw=VIEW["yaw"], pitch=VIEW["pitch"],
+                                                         faces=True, points=True, lines=True)})
     s.instances = n
     return s
 
@@ -101,7 +102,7 @@ def _inst_frames(ctx, r, counts, t0=2.0, spin=0.05):
     s = _echo_view(_inst_view(1))
     for k, n in enumerate(counts):
         s.instances = n
-        s.ang = [a + spin for a in s.ang]
+        shape_of(s).ang = [a + spin for a in shape_of(s).ang]
         win.use()
         ctx.viewport = (0, 0, DW, DH)
         r.draw(s, DW, DH, t_now=t0 + k / 30)
@@ -148,31 +149,32 @@ def _face_view(bitmap="", **kw) -> ViewState:
     pattern.1.media` `_wire` makes of this view's `media` (an old loadable patch's
     `view.media`): the renderer drawing it holds the card as its channels
     (`_carded`)."""
-    s = faces_view(shape=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"],
-                  faces=True, lines=False, points=False, bright=2.0, zoom=1.6,
-                  media_scale=1.0)
+    s = faces_view(media_scale=1.0, nodes={SHAPE: ShapeState.at(
+        form=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"], faces=True,
+        lines=False, points=False, bright=2.0, zoom=1.6)})
     s.media = 1 if bitmap else 0
-    put(s, **kw)
+    shape = shape_of(s)
+    for k, v in kw.items():
+        setattr(shape if hasattr(shape, k) else s, k, v)
     return s
 
-def _aimed(*names, face_map=0, **values):
+def _aimed(*names, **values):
     """An FxState with `names` on, for the faces: `_wire` wires them there,
     as a load of an old loadable patch aiming them at the faces (`target` 1) does —
     `aimed`, this file's own note of them (there is no target param)."""
     from hyperspace.fx import FxState
 
     fx = FxState()
-    fx.face_map = face_map
     for n in names:
         fx.values[n if "." in n else f"{n}.1"].update(on=True, **values)
     fx.aimed = tuple(n if "." in n else f"{n}.1" for n in names)
     return fx
 
 
-def _shown(face_map=0):
+def _shown():
     """The picture as seeded, on the faces: a pass that changes nothing
     (Hue cycle at a mix of one in a million, its clock stopped)."""
-    return _aimed("hueturn", face_map=face_map, mix=1e-6, speed=0.0)
+    return _aimed("hueturn", mix=1e-6, speed=0.0)
 
 
 def _wire(r, s):
@@ -201,7 +203,7 @@ def _fdraw(ctx, r, s, w=FW, h=FH, t=2.0, frames=1, spin=0.0, samples=0):
     _wire(r, s)
     win = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h), 4, samples=samples)])
     for k in range(frames):
-        s.ang = [a + spin for a in s.ang]
+        shape_of(s).ang = [a + spin for a in shape_of(s).ang]
         win.use()
         ctx.viewport = (0, 0, w, h)
         r.draw(s, w, h, t_now=t + k / 30)
@@ -255,21 +257,29 @@ def _frozen_grid(n: int, layout: int = 0):
 
 
 def _layout_view(n, layout=0, motion=0, **kw) -> ViewState:
-    s = faces_view(shape=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"],
-                  faces=True, mode=2, points=True, lines=True, zoom=0.3,
-                  instances=n, inst_layout=layout, inst_motion=motion, inst_amp=0.4)
-    put(s, **kw)
+    """`n` copies of the tesseract in `layout`; `kw` the deck's fields or
+    its shape's (its placement among them)."""
+    s = faces_view(mode=2, instances=n, inst_layout=layout, inst_motion=motion, inst_amp=0.4,
+                  nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"],
+                                              pitch=VIEW["pitch"], faces=True, points=True,
+                                              lines=True, zoom=0.3)})
+    shape = shape_of(s)
+    for k, v in kw.items():
+        setattr(shape if hasattr(shape, k) else s, k, v)
     return s
 
 
-def _offsets(s, w, h):
+def _offsets(s, w, h, place=None):
     """Every copy's centre from the camera's (the viewport's centre plus the
     pan), as `field.field` places them before the cull: what the pre-field
-    renderer called the copies' offsets."""
+    renderer called the copies' offsets. `place` the shape's state (None:
+    the deck's shape)."""
     from hyperspace import field
 
-    rows = field.field(s, w, h)
-    return rows[:, :2] - np.array([w / 2 + s.pan[0], h / 2 + s.pan[1]], dtype=np.float32)
+    place = shape_of(s) if place is None else place
+    rows = field.field(s, w, h, place=place)
+    pan = place.pan
+    return rows[:, :2] - np.array([w / 2 + pan[0], h / 2 + pan[1]], dtype=np.float32)
 
 
 def _legacy_offsets(s, rows, w, h):
@@ -277,7 +287,7 @@ def _legacy_offsets(s, rows, w, h):
     camera's centre, y down: × the zoom, through the default eye."""
     from hyperspace.render import SCALE
 
-    k = SCALE * min(w, h) * max(float(s.zoom), 1e-3)
+    k = SCALE * min(w, h) * max(float(shape_of(s).zoom), 1e-3)
     return np.stack([rows[:, 0] * k, -rows[:, 1] * k], axis=1).astype(np.float32)
 
 
@@ -292,7 +302,8 @@ def _scene(ctx, r, s, t=2.0):
     s.inst_phase = t * s.inst_rate
     seen = []
     real = r._field
-    r._field = lambda s_, w, h: (seen.append(_offsets(s_, w, h)), real(s_, w, h))[1]
+    r._field = lambda s_, w, h, place=None: (seen.append(_offsets(s_, w, h, place)),
+                                             real(s_, w, h, place))[1]
     real_legacy = r._legacy_field
     r._legacy_field = lambda s_: (seen.append(_legacy_offsets(s_, real_legacy(s_), LW, LH)),
                                   real_legacy(s_))[1]

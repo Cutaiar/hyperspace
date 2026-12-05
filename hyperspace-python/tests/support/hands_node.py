@@ -4,6 +4,7 @@ in the world, the rig that wires them and the frame drawer."""
 from __future__ import annotations
 
 from hyperspace.hands import core as hc
+from hyperspace.view import shape_of
 from support.outputs import H, W, keep_run, px, rig, scene_view, with_echoes
 from tools.migration.graphmigrate import wired_wiring
 
@@ -31,11 +32,11 @@ def _rig(ctx, wiring=None, z0=None, *, effects=(), shape=True, **kw):
 def _draw(ctx, r, vs, frames=4, t0=2.0):
     """`frames` frames of `draw_outputs`; each target view's picture."""
     s = scene_view()
-    s.lines, s.bright = True, 1.6
+    shape_of(s).lines, shape_of(s).bright = True, 1.6
     if getattr(r, "_no_shape", False):
         s.instances = 0
     for k in range(frames):
-        s.ang = [a + 0.05 for a in s.ang]
+        shape_of(s).ang = [a + 0.05 for a in shape_of(s).ang]
         r.draw_outputs(s, W, H, 1.0, vs, t_now=t0 + k / 30)
         assert ctx.fbo is vs[0].target and ctx.viewport == vs[0].rect
     assert ctx.error == "GL_NO_ERROR"

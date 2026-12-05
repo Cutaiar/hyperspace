@@ -29,7 +29,7 @@ from hyperspace import graph as G
 from hyperspace.media import channels
 from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
-from hyperspace.view import CompositeState
+from hyperspace.view import SHAPE, CompositeState, ShapeState
 from tools.migration.graphmigrate import wired_wiring
 
 BLUE = (0, 0, 255)
@@ -53,7 +53,9 @@ def _empty(**kw):
     """A view with nothing of the shape drawn."""
     from hyperspace.view import ViewState
 
-    return ViewState(lines=False, points=False, faces=False, **kw)
+    nodes = kw.pop("nodes", {})
+    return ViewState(**kw, nodes={SHAPE: ShapeState(lines=False, points=False, faces=False),
+                                  **nodes})
 
 
 class Playing(Still):

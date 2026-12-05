@@ -43,7 +43,7 @@ from hyperspace.outputs import (
     PreviewTextures,
     thumb_size,
 )
-from hyperspace.view import MatteState, SwitchState, ViewState
+from hyperspace.view import SHAPE, MatteState, ShapeState, SwitchState, ViewState
 from tools.migration import oldsection as O
 from tools.migration.graphmigrate import wired_wiring
 
@@ -475,7 +475,7 @@ def test_a_node_behind_an_unpicked_switch_input_is_not_made(ctx):
     clock = Clock()
     r.thumbs.clock = clock
     views = _views(ctx)[:1]
-    s = ViewState(lines=False, points=False, faces=False)
+    s = ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)})
     s.nodes["switch.1"] = SwitchState(2)                    # picked: made, copied
     r.thumbs.want({"composite.1": "picture"})
     r.draw_outputs(s, *SIZE, 1.0, views, t_now=2.0)

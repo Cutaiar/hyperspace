@@ -13,6 +13,7 @@ import hyperspace.gamepad as gp
 from hyperspace.bands import CEIL
 from hyperspace.players import Duty
 from hyperspace.routing import TURN_GRACE_S, TURN_OP, Binding, Bindings, Router
+from hyperspace.view import shape_of
 
 from ._1 import DT, GRAB, YAW, players_rig, turning  # noqa: F401
 
@@ -27,7 +28,7 @@ def test_a_push_adds_depth_times_deflection_from_the_rest_the_source_publishes(p
     router.feed("hand", [0.5])                                       # idle: a no-op
     router.modulate()
     r.reg.apply()
-    assert p.modulated and p.eff_norm == pytest.approx(base) and r.view.bright == 1.0
+    assert p.modulated and p.eff_norm == pytest.approx(base) and shape_of(r.view).bright == 1.0
     router.feed("hand", [1.0])                                       # full swing: +depth/2
     router.modulate()
     r.reg.apply()
@@ -37,14 +38,14 @@ def test_a_push_adds_depth_times_deflection_from_the_rest_the_source_publishes(p
     r.reg.apply()
     assert p.eff_norm == pytest.approx(base - 0.2, abs=1e-9)
     t.mods()[0].scale = "shape.1.speed"                                 # scale on the depth
-    r.view.speed = 0.5
+    shape_of(r.view).speed = 0.5
     router.modulate()
     r.reg.apply()
     assert p.eff_norm == pytest.approx(base - 0.1, abs=1e-9)
     router.feed("hand", None)                                        # gone: the base
     router.modulate()
     r.reg.apply()
-    assert not p.modulated and r.view.bright == 1.0
+    assert not p.modulated and shape_of(r.view).bright == 1.0
     # no rest of its own: the source's, as its adapter publishes it this frame
     auto = Binding("hand:0", "shape.1.bright", "push", 0.4)
     assert auto.rest is None and "rest" not in auto.to_json()
@@ -110,14 +111,14 @@ def test_an_analyzer_lane_is_read_as_lane_over_ceil():
     router.table.mods()[0].scale = "no.such.param"                   # dormant
     router.modulate(r.chain)
     r.reg.apply()
-    assert not b.modulated and r.view.bright == 1.0
+    assert not b.modulated and shape_of(r.view).bright == 1.0
     router.table.mods()[0].scale = None
     router.modulate(r.chain)
     r.reg.apply()
     assert b.modulated
     router.modulate(None)              # no audio: the lane is not a source
     r.reg.apply()
-    assert not b.modulated and r.view.bright == 1.0
+    assert not b.modulated and shape_of(r.view).bright == 1.0
 
 
 @pytest.mark.parametrize("pid", ["shape.1.bright", "shape.1.speed", "shape.1.depth4", "shape.1.scale"])

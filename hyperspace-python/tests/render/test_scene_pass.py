@@ -10,7 +10,7 @@ from support.faces_view import faces_view
 
 from hyperspace import graph as G
 from hyperspace.overlay import Output
-from hyperspace.view import CompositeState, EyeState
+from hyperspace.view import SHAPE, CompositeState, EyeState, ShapeState, shape_of
 
 moderngl = pytest.importorskip("moderngl")
 
@@ -28,13 +28,14 @@ class Rig:
         self.fbo = ctx.framebuffer(color_attachments=[self.tex])
         self.r = Renderer(ctx)
         self.r.bg_alpha = bg_alpha
-        self.s = faces_view(shape=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"])
+        self.s = faces_view(nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]),
+                                                       yaw=VIEW["yaw"], pitch=VIEW["pitch"])})
 
     def frame(self, t=0.0):
         self.fbo.use()
         self.ctx.viewport = (0, 0, self.w, self.h)
         self.r.draw(self.s, self.w, self.h, t_now=t)
-        self.s.ang[3] += 0.03
+        shape_of(self.s).ang[3] += 0.03
 
     def read(self):
         return np.frombuffer(self.fbo.read(components=4), dtype=np.uint8).reshape(
@@ -54,7 +55,8 @@ def test_an_opacity_at_zero_takes_its_layer_away_and_one_changes_nothing(ctx):
     from hyperspace.render import render_offscreen
 
     def frame(**kw):
-        s = faces_view(shape=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25, **kw)
+        s = faces_view(nodes={SHAPE: ShapeState.at(**kw, form=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3],
+                                                        yaw=0.4, pitch=0.25)})
         return render_offscreen(s, 320, 240, ctx=ctx, t_now=0.0)
 
     both = frame()
@@ -72,8 +74,8 @@ def test_opaque_faces_hide_the_edges_behind_them_and_translucent_ones_hide_none(
     from hyperspace.render import render_offscreen
 
     def frame(**kw):
-        s = faces_view(shape=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
-                      points=False, **kw)
+        s = faces_view(nodes={SHAPE: ShapeState.at(**kw, form=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3],
+                                                        yaw=0.4, pitch=0.25, points=False)})
         return render_offscreen(s, 320, 240, ctx=ctx, t_now=0.0).astype(int)
 
     ink = int((frame(faces=False).max(axis=2) > 8).sum())
@@ -98,8 +100,7 @@ def test_opaque_faces_of_a_partial_weight_hide_no_edges(ctx):
                  if s.name.startswith("Mysterium"))
 
     def frame(**kw):
-        s = faces_view(shape=shape, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4,
-                      pitch=0.25, points=False, faces=True, **kw)
+        s = faces_view(nodes={SHAPE: ShapeState.at(**kw, form=shape, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25, points=False, faces=True)})
         return render_offscreen(s, 320, 240, ctx=ctx, t_now=0.0).astype(int)
 
     def edges_seen(k):
@@ -114,8 +115,9 @@ def test_faces_grow_brighter_as_their_opacity_rises(ctx):
     from hyperspace.render import render_offscreen
 
     def fill(k):
-        s = faces_view(shape=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
-                      points=False, lines=False, faces=True, faces_opacity=k)
+        s = faces_view(nodes={SHAPE: ShapeState.at(form=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3],
+                                                  yaw=0.4, pitch=0.25, points=False, lines=False,
+                                                  faces=True, faces_opacity=k)})
         return render_offscreen(s, 320, 240, ctx=ctx, t_now=0.0).astype(int)
 
     faint, solid = fill(0.0), fill(1.0)
@@ -127,8 +129,9 @@ def test_faces_grow_brighter_as_their_opacity_rises(ctx):
 def test_opaque_faces_are_lit_by_how_squarely_they_face_the_eye(ctx):
     from hyperspace.render import FACING_FLOOR, render_offscreen
 
-    s = faces_view(shape=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
-                  points=False, lines=False, faces=True, faces_opacity=1.0)
+    s = faces_view(nodes={SHAPE: ShapeState.at(form=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4,
+                                              pitch=0.25, points=False, lines=False, faces=True,
+                                              faces_opacity=1.0)})
     grey = render_offscreen(s, 320, 240, ctx=ctx, t_now=0.0).astype(int)[..., 0]
     tones = grey[grey > 8]
     flat = 255 / 2.8                     # a plain face's shade, unlit
@@ -174,9 +177,9 @@ def test_only_a_shapes_corners_are_dotted(ctx):
     ctx.viewport = (0, 0, 300, 200)
     r = Renderer(ctx)
     snub, cube = shape_index("Snub icosidodecadodecahedron"), shape_index("Cube")
-    r.draw(faces_view(shape=snub, **VIEW), 300, 200)
+    r.draw(faces_view(nodes={SHAPE: ShapeState.at(form=snub, **VIEW)}), 300, 200)
     assert geom(snub)["n"] == 120 and r._point_verts == 60 * 6
-    r.draw(faces_view(shape=cube, **VIEW), 300, 200)
+    r.draw(faces_view(nodes={SHAPE: ShapeState.at(form=cube, **VIEW)}), 300, 200)
     assert r._point_verts == geom(cube)["n"] * 6
     fbo.release()
 
@@ -189,14 +192,14 @@ def test_the_shapes_depth_is_its_nearest_visible_surface(ctx):
     threshold; a faint shape writes none."""
     from hyperspace.render import DEPTH_ALPHA
 
-    s = _view(shape=3, lines=True, faces=True, bright=1.6)
+    s = _view(form=3, lines=True, faces=True, bright=1.6)
     plain, _ = _draw(ctx, s)
     col, z = _draw(ctx, s, depth=True)
     assert np.array_equal(plain, col)
     lit = z < 1.0
     assert lit.any() and (col[lit][:, :3].max(axis=1) > 0).all()
     assert 0.5 < z[lit].min() < 1.0
-    faint = _view(shape=3, lines=True, faces=True, bright=0.05)
+    faint = _view(form=3, lines=True, faces=True, bright=0.05)
     _, z = _draw(ctx, faint, depth=True)
     assert (z == 1.0).all() and DEPTH_ALPHA > 0.05
 
@@ -211,11 +214,11 @@ def test_world_strokes_scale_with_the_zoom_and_screen_strokes_do_not(ctx, lines,
     scale) the screen-space frame is the zoom-1 frame."""
     for shape in (0, 3):
         for bright in ({}, {"bright": 1.6}):
-            one = {"shape": shape, "lines": lines, "points": points, "zoom": 1.0, **bright}
+            one = {"form": shape, "lines": lines, "points": points, "zoom": 1.0, **bright}
             w1, _ = _draw(ctx, _view(**one))
             s1, _ = _draw(ctx, _view(screen_strokes=True, **one))
             assert np.array_equal(w1, s1)
-        kw = {"shape": shape, "lines": lines, "points": points, "bright": 1.6}
+        kw = {"form": shape, "lines": lines, "points": points, "bright": 1.6}
         world, _ = _draw(ctx, _view(zoom=zoom, **kw))
         screen, _ = _draw(ctx, _view(zoom=zoom, screen_strokes=True, **kw))
         assert not np.array_equal(world, screen)
@@ -240,11 +243,11 @@ def _section(c: str) -> dict:
 @pytest.mark.parametrize("alpha", [1.0, 0.4, 0.0])
 def test_a_second_composite_lays_its_under_as_the_first_at_its_own_alpha(alpha):
     from hyperspace.render import render_offscreen
-    one = render_offscreen(faces_view(faces=True, mode=1,
-                                     nodes={"composite.1": CompositeState(alpha)}),
+    one = render_offscreen(faces_view(mode=1, nodes={SHAPE: ShapeState(faces=True),
+                                                       "composite.1": CompositeState(alpha)}),
                            160, 100, wiring=G.read_graph(_section("composite.1")).wiring())
-    two = render_offscreen(faces_view(faces=True, mode=1,
-                                     nodes={"composite.1": CompositeState(0.9),
+    two = render_offscreen(faces_view(mode=1, nodes={SHAPE: ShapeState(faces=True),
+                                                       "composite.1": CompositeState(0.9),
                                                  "composite.2": CompositeState(alpha)}),
                            160, 100, wiring=G.read_graph(_section("composite.2")).wiring())
     assert np.array_equal(one, two)
@@ -258,7 +261,7 @@ def test_cut_through_is_taken_only_on_a_see_through_window(ctx):
     fills lower the window's alpha below the ground's; off, alpha composites
     over the ground and never drops below it."""
     rig = Rig(ctx, 256, 256, bg_alpha=Output(None, None).bg_alpha)   # window mode: 1
-    rig.s.faces, rig.s.lines, rig.s.points = True, True, False
+    shape_of(rig.s).faces, shape_of(rig.s).lines, shape_of(rig.s).points = True, True, False
     assert rig.r.cut_through
     for cut in (True, False):
         rig.r.cut_through = cut
@@ -272,7 +275,7 @@ def test_cut_through_is_taken_only_on_a_see_through_window(ctx):
     out_.overlay, out_.bg = True, 0.6
     rig = Rig(ctx, 256, 256, bg_alpha=out_.bg_alpha)
     ground = round(0.6 * 255)
-    rig.s.faces, rig.s.lines, rig.s.points = True, False, False
+    shape_of(rig.s).faces, shape_of(rig.s).lines, shape_of(rig.s).points = True, False, False
     rig.r.cut_through = True
     rig.frame()
     assert rig.read()[..., 3].min() < ground - 2, "in overlay the fills must cut the alpha"
@@ -311,8 +314,7 @@ def test_two_scenes_pose_a_shared_shape_once_and_draw_it_through_each_eye(ctx):
     views = [View(Switches(), (w, h), target=f) for f in fbos]
 
     def frame(eye2, k=0):
-        s = faces_view(shape=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"],
-                      lines=True, points=True, eyes={"scene.2": eye2})
+        s = faces_view(eyes={"scene.2": eye2}, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"], lines=True, points=True)})
         before = len(poses)
         r.draw_outputs(s, w, h, 1.0, views, t_now=2.0 + k / 60)
         assert len(poses) == before + 1 and r.stats["posed"] == 1   # once a frame, not a scene
@@ -350,7 +352,7 @@ def _two_faces(ctx, near_first: bool):
     r = Renderer(ctx)
     p = r._face_prog
     vp = eye_matrix(W, W)
-    s = faces_view(faces=True, faces_opacity=1.0)
+    s = faces_view(nodes={SHAPE: ShapeState(faces=True, faces_opacity=1.0)})
     r._camera_uniforms(p, (np.asarray(vp, "f4").T.tobytes(), np.eye(4, dtype="f4").tobytes()),
                        -1.0)
     r._face_uniforms(p, s, 0.0)

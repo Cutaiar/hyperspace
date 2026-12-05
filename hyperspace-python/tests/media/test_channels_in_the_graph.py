@@ -16,6 +16,7 @@ from support.outputs import wired
 
 from hyperspace import graph as G
 from hyperspace.outputs import Switches, View
+from hyperspace.view import SHAPE, ShapeState
 from tools.migration import oldsection as O
 from tools.migration.graphmigrate import wired_wiring
 
@@ -28,9 +29,7 @@ def _view(**kw) -> View:
 
 def _faces(**kw):
 
-    return faces_view(shape=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
-                     faces=True, lines=False, points=False, bright=2.0, zoom=1.6,
-                     media_scale=1.0, **kw)
+    return faces_view(media_scale=1.0, **kw, nodes={SHAPE: ShapeState.at(form=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25, faces=True, lines=False, points=False, bright=2.0, zoom=1.6)})
 
 
 def _pic(ctx, r, s, size=(96, 64), frames=1):
@@ -141,12 +140,14 @@ def test_a_channel_on_an_aux_is_drawn_at_the_mix(ctx):
     # (blend in the run, as a load lands it, its aux wired)
     r.wiring = wired_wiring(wired(r, {"wires": [{"from": "media.a", "to": "blend.1.aux"}]}))
 
-    pic = _pic(ctx, r, faces_view(lines=False, points=False, faces=False), frames=2)
+    pic = _pic(ctx, r, faces_view(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)}),
+               frames=2)
     assert "blend.1" in r.stats["effects"]
     assert (pic[..., :3] == RED).all()
     # the blend's mix is the amount: half the still over the black ground
     r.fx.state.values["blend.1"]["mix"] = 0.5
-    half = _pic(ctx, r, faces_view(lines=False, points=False, faces=False))
+    half = _pic(ctx, r, faces_view(nodes={SHAPE: ShapeState(lines=False, points=False,
+                                                           faces=False)}))
     assert abs(half[10, 10, 0] - 128) <= 2 and half[10, 10, 1] == 0
 
 

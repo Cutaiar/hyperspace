@@ -14,7 +14,7 @@ from support.graph_switch import BLUE, Still, _centre, _empty, _media, _rgba
 
 from hyperspace import graph as G
 from hyperspace.outputs import Switches, View
-from hyperspace.view import SwitchState
+from hyperspace.view import SHAPE, ShapeState, SwitchState
 from tools.migration.graphmigrate import wired_wiring
 
 RED, GREEN = (255, 0, 0), (0, 255, 0)
@@ -207,7 +207,7 @@ def test_a_route_drives_select_and_goes_dormant_when_the_switch_goes(ctx):
 
     m = _media(a=Still(_rgba(16, 9, RED)), b=Still(_rgba(16, 9, GREEN)),
                c=Still(_rgba(16, 9, BLUE)))
-    view = faces_view(lines=False, points=False, faces=False)
+    view = faces_view(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)})
     app = _app(m, view)
     doc = {"schema": "hyperspace.preset/5", "name": "lfo-switch",
            "values": {"switch.1.select": 2},
@@ -238,7 +238,7 @@ def test_a_route_drives_select_and_goes_dormant_when_the_switch_goes(ctx):
     assert colours == ["red" if v == 1 else "blue" for v in seen], (seen, colours)
 
     m = _media(a=Still(_rgba(16, 9, RED)))
-    view = faces_view(lines=False, points=False, faces=False)
+    view = faces_view(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)})
     app = _app(m, view)
     doc = {"schema": "hyperspace.preset/5", "name": "two", "values": {"switch.2.select": 1},
            "graph": section(("channel.a", "switch.2.in1"),

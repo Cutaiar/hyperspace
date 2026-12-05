@@ -20,7 +20,7 @@ from support.graph_wired import wired
 from hyperspace import ghost, masks
 from hyperspace import graph as G
 from hyperspace.outputs import Switches, View
-from hyperspace.view import HANDMASK_EYES, HandMaskState
+from hyperspace.view import HANDMASK_EYES, SHAPE, HandMaskState, ShapeState
 
 HANDMASK = {"kind": "handmask"}
 CUT = {"kind": "cut"}
@@ -99,8 +99,8 @@ def _renderer(ctx, pairs=OUT, skel=None, nodes=(HANDMASK,)):
 def _s(**kw):
     from hyperspace.view import ViewState
 
-    return ViewState(lines=False, points=False, faces=False,
-                     nodes={"handmask.1": HandMaskState(**kw)})
+    return ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False),
+                            "handmask.1": HandMaskState(**kw)})
 
 
 def _fbo(ctx, w, h):
@@ -236,7 +236,7 @@ def test_the_hand_mask_cuts_a_picture(ctx):
 
     def shown(pairs, nodes):
         r = _renderer(ctx, pairs=pairs, nodes=nodes)
-        s = ViewState(nodes={"handmask.1": HandMaskState(grow=8.0)})
+        s = ViewState(nodes={SHAPE: ShapeState(), "handmask.1": HandMaskState(grow=8.0)})
         vs = _draw(ctx, r, s)
         return r, _px(vs[1].target)
 

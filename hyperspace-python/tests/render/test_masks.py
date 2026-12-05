@@ -20,7 +20,7 @@ from support.media_render import _draw, _rgba, _shape
 from hyperspace import graph as G
 from hyperspace import media_tex, view
 from hyperspace.outputs import Switches, View
-from hyperspace.view import MatteState, ViewState
+from hyperspace.view import SHAPE, MatteState, ShapeState, ViewState
 from tools.migration.graphmigrate import wired_wiring
 
 moderngl = pytest.importorskip("moderngl")
@@ -93,7 +93,8 @@ CASES = [
 
 
 def _s(**kw) -> ViewState:
-    return ViewState(lines=False, points=False, faces=False, nodes={"matte.1": MatteState(**kw)})
+    return ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False),
+                            "matte.1": MatteState(**kw)})
 
 
 def _flat(rgb, w=64, h=48) -> np.ndarray:
@@ -120,8 +121,8 @@ def _cut_frame(ctx, wires, nodes, delay=False):
     r.fx.state.values["plasma.1"].update(on=True, level=0.0)
     if delay:
         r.fx.state.values["trail.1"].update(on=True, level=1.0, fade=10.0)
-    s = ViewState(shape=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], faces=True,
-                  nodes={"cut.1": CutState(amount=1.0, invert=True)})
+    s = ViewState(nodes={SHAPE: ShapeState(form=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], faces=True),
+                         "cut.1": CutState(amount=1.0, invert=True)})
     if delay:
         s.nodes["delay.1"] = DelayState(depth=4)
     out = None
@@ -152,8 +153,8 @@ def test_a_keyed_picture_keeps_its_alpha_through_an_effect(ctx):
     def red(keys):
         r.wiring = wired_wiring(G.read_graph(_section(keys, wires, nodes)).wiring())
         # (level 0.2: the card's dark-grey ground, ~0.08, all clear)
-        s = view.ViewState(lines=False, points=False, faces=False,
-                           nodes={"testcard.1.key": view.KeyState(level=0.2)})
+        s = view.ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False),
+                                  "testcard.1.key": view.KeyState(level=0.2)})
         (pic,) = _draw(ctx, r, s, size=(96, 64), frames=2)
         return ((pic[..., 0] > 200) & (pic[..., 1] < 60) & (pic[..., 2] < 60)).mean()
 

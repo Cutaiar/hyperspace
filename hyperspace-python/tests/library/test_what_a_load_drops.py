@@ -16,6 +16,7 @@ from hyperspace import apc40
 from hyperspace.bands import CEIL
 from hyperspace.learn import Learn
 from hyperspace.routing import Binding
+from hyperspace.view import shape_of
 
 from ._carry1 import FADER, load_fixture
 
@@ -45,7 +46,7 @@ def test_ids_a_patch_may_not_carry_are_dropped_with_a_note_and_the_rest_lands(tm
     assert "dropped key:X → shape.1.faces (toggle): not a performer row" in notes
     assert any(n.startswith("dropped hand:8 → shape.1.bright") for n in notes)
     assert rig.lib.warning.startswith("patch NOISY: ")
-    assert rig.view.shape == 6 and [b.source for b in rig.router.table.routes()] == ["hand:7"]
+    assert shape_of(rig.view).form == 6 and [b.source for b in rig.router.table.routes()] == ["hand:7"]
 
 
 
