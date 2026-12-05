@@ -603,8 +603,16 @@ def effect_report(ctx, state: fx.FxState, r: Registry, name: str,
     return out
 
 
+# Mandelbrot's sweep (twenty knobs under four settings of its choices, each
+# at 512 steps) runs near three minutes on a software GL, past the run's
+# per-test timeout, whose thread method ends the whole worker.
+SLOW_EFFECTS = {"mandel": 480}
+
+
 @pytest.mark.slow
-@pytest.mark.parametrize("name", EFFECTS)
+@pytest.mark.parametrize("name", [
+    pytest.param(n, marks=pytest.mark.timeout(SLOW_EFFECTS[n])) if n in SLOW_EFFECTS else n
+    for n in EFFECTS])
 def test_every_knob_of_every_effect_steps_the_same_an_hour_in(ctx, shipped, name):
     """Each param's small step, late against early: no growth. A failure
     names the param and both sizes; the fix is the shader's: integrate a
