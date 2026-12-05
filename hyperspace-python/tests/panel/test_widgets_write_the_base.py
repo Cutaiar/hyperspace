@@ -9,7 +9,7 @@ import math
 import pytest
 from imgui_bundle import imgui
 from support.pad_learn import ScriptedPad
-from support.ui_shell import build_rig, frame
+from support.ui_shell import SHAPE_BODY, build_rig, frame
 from ui_driver import Driver
 
 from hyperspace import tapers, ui, ui_kit, ui_patterns, ui_routing
@@ -19,11 +19,12 @@ from hyperspace.params import Kind
 from hyperspace.routing import Binding, Bindings, Router
 from panel._1 import (
     SLIDERS,
+    TALL,
     faces_page,
     hold,
     rows,
+    shape_pane,
     strip,
-    view_pane,
 )
 
 # ---- a modulated widget draws its base and a ghost ----
@@ -32,7 +33,7 @@ from panel._1 import (
 def _fader_toggle_and_enum(tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
         panel, reg = r.panel, r.reg
-        frame(panel, "view")
+        frame(panel, SHAPE_BODY)
         assert panel.ghosts == 0
         bright = reg["shape.1.bright"]
         base = bright.base
@@ -61,7 +62,7 @@ def _fader_in_a_table(tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
         # a half-width slider and a fader, both on the view page
         hold(r.reg, {"shape.1.points_alpha": 0.1, "shape.1.bright": -0.1})
-        frame(r.panel, "view")
+        frame(r.panel, SHAPE_BODY)
         assert r.panel.ghosts == 2
 
 
@@ -222,7 +223,7 @@ def _readout_of_a_fader(tmp_path, monkeypatch):
         assert "L height" in panel._performer(bright) and "hand 0" not in panel._performer(bright)
         assert panel._performer(reg["shape.1.speed"]) == ""       # owned by nothing
         assert panel._hint(bright, reg["shape.1.speed"]) == bright.tip   # not modulated: the tip
-        frame(panel, "view")                                   # draws with a router attached
+        frame(panel, SHAPE_BODY)                                   # draws with a router attached
         assert panel.ghosts == 1
 
 
@@ -332,7 +333,7 @@ def test_a_drag_or_double_click_on_the_kits_knobs_faders_and_pad_writes_their_ba
         body(r, d)
 
 
-# ---- the kit's slider fields, in the VIEW section ----
+# ---- the kit's slider fields, on the shape's panel ----
 
 
 def _drag_moves_each_slider(r, d):
@@ -377,7 +378,7 @@ SLIDER_FIELDS = {
 
 @pytest.mark.parametrize("case", SLIDER_FIELDS)
 def test_a_kit_slider_press_drag_or_typed_value_writes_its_base(case, tmp_path, monkeypatch):
-    with view_pane(tmp_path, monkeypatch) as (r, d):
+    with shape_pane(tmp_path, monkeypatch) as (r, d):
         SLIDER_FIELDS[case](r, d)
 
 
@@ -456,18 +457,18 @@ def test_a_click_on_a_section_control_in_the_pane_writes_the_base(case, tmp_path
     PANE[case](tmp_path, monkeypatch)
 
 
-# ---- the VIEW section's instance controls ----
+# ---- the copies' controls on the shape's panel ----
 
 
 @pytest.mark.slow
-def test_the_view_sections_instance_controls_answer_mouse_and_keys_by_param_id(
+def test_the_shape_panels_copies_controls_answer_mouse_and_keys_by_param_id(
         tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
-        # the real route: the VIEW section focused in the pane, the window
-        # tall enough to hold the whole of it
+        # the real route: the shape node selected, its panel in the pane, the
+        # window tall enough to hold the whole of it
         r.panel.desk = False
-        imgui.get_io().display_size = imgui.ImVec2(1600, 2000)
-        d = Driver(step=lambda: frame(r.panel, "view"))
+        imgui.get_io().display_size = imgui.ImVec2(1600, TALL)
+        d = Driver(step=lambda: frame(r.panel, SHAPE_BODY))
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))
         v, reg = r.view, r.reg

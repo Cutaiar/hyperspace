@@ -619,11 +619,6 @@ class ShapeState(writes.Observed):
     # never runs out. Empty for every other shape; not saved
     dive: Dive = field(default_factory=Dive)
 
-    def __setattr__(self, name, value):  # TEMPGUARD
-        if name not in self.__dataclass_fields__ and name not in ("zoom", "pan", "yaw", "pitch", "__class__"):  # TEMPGUARD
-            raise AttributeError(f"ShapeState has no {name}")  # TEMPGUARD
-        super().__setattr__(name, value)  # TEMPGUARD
-
     # ---- the placement, by the params' names
     @property
     def zoom(self) -> float:
@@ -780,9 +775,6 @@ class ShapeState(writes.Observed):
         self.held = False
 
 
-_TEMPGUARD = frozenset({"shape", "speed", "depth4", "bright", "points", "lines", "lines_alpha", "points_alpha", "screen_strokes", "frac_additive", "frac_detail", "frac_far", "frac_near", "frac_dive", "playing", "planes", "ang", "yaw", "pitch", "faces", "faces_opacity", "three_d", "held", "body", "zoom", "pan", "dive", "rate", "form", "face_map", "pose"})  # TEMPGUARD
-
-
 def shape_of(view) -> ShapeState:
     """The shape node's state in `view`'s store (`ViewState.nodes`, `SHAPE`)."""
     return view.nodes[SHAPE]
@@ -844,11 +836,6 @@ class ViewState(writes.Observed):
     # look; an audio lane routed to them (routing.py) is what the reference
     # called u_bands (here the u_mod[8] uniform)
     pattern_mod: list[float] = field(default_factory=lambda: [1.0] * N_MOD)
-
-    def __setattr__(self, name, value):  # TEMPGUARD
-        if name in _TEMPGUARD:  # TEMPGUARD
-            raise AttributeError(f"ViewState.{name} moved to ShapeState")  # TEMPGUARD
-        super().__setattr__(name, value)  # TEMPGUARD
 
     def seed_phases(self, t: float) -> None:
         """Set the field's and the media path's phases as if their rates had

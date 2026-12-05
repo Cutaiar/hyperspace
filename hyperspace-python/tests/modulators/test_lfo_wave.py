@@ -69,7 +69,7 @@ def test_a_division_reads_the_clocks_beat_times_its_ratio():
     assert lfos[3].x == pytest.approx(2 / 16)   # 2 of 16 beats
     lfos.step(DT, 2.0, c)                      # a bar: the bar wave is back at 0
     assert lfos[0].x == pytest.approx(0.0)
-    assert DIVISIONS["1 bar"] * 4 == 1.0        # four beats to the bar
+    assert DIVISIONS["1/4"] == 1.0              # a quarter is a cycle a beat
 
 
 def test_the_phase_knob_rides_on_top_in_both_modes():

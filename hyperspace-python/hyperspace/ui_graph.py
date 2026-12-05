@@ -50,7 +50,10 @@ channel's MEDIA with it selected, an envelope's SEQ …); a
 switch has none — its side panel is its control: a chip per input named
 by what feeds it, the pick lit, a click its pick (`_switch_block`) — and
 nor has an LFO: its view is its whole editor, the where line and the
-scope (`ui_lfo.view`) above its knobs.
+scope (`ui_lfo.view`) above its knobs. Nor has the shape: its side panel
+is its whole state, the wireframe preview (`_wireframe`) over its sections
+(`ui_shape.draw`: shape, transform, spin, look, the fractal's while it is
+one, copies).
 A **page node** has no side panel: the meta controller's things whose
 controls are all on a section (`page_node`: the Leap, the analyzer, an
 output window and All outputs, the master, band, output and hands
@@ -276,6 +279,7 @@ from . import (
     ui_players,
     ui_playlist,
     ui_routing,
+    ui_shape,
     ui_tempo,
     undo,
 )
@@ -290,6 +294,7 @@ from .outputs import CANVAS_FITS, CanvasState
 from .params import KEY_GROUP, Kind
 from .routing import PAIR_SCHEME, Binding, base_refusal, is_macro, row_words
 from .view import RED as RED_RGB
+from .view import SHAPE
 
 STATE = "_graph"         # the panel's attribute: survives a reload of this module
 COLOURS = {
@@ -329,6 +334,7 @@ FIT_A, FIT_B = "n:@fit.a", "n:@fit.b"   # the fit's two invisible corners (`_fit
 CANVAS_MIN = 240.0       # …and the canvas it must leave beside it
 GRIP_W = 8.0             # the drag grip on the column's left edge
 WIDE = 720.0             # …which is this wide; narrower, the selection goes below
+TEMPO_GAP = 12.0         # px between the head's rows and the clock's block (`_head`)
 BELOW_H = 240.0          # the selection's height below the canvas
 TIMES = 120              # draws the SYSTEM line's median is over
 KEY = "T"                # tidies: no row in `routing.keymap` (a test holds it so)
@@ -1619,10 +1625,43 @@ def head_line(st: dict, view: graphview.View) -> str:
             f"  ·  {live} live")
 
 
+def tempo_beside(width: float) -> bool:
+    """Does the clock's block sit beside the head's rows: where it and its gap
+    take no more than a third of the head."""
+    return ui_tempo.BLOCK_W + TEMPO_GAP <= width / 3
+
+
 def _head(panel, st: dict, view: graphview.View, selected: bool = False) -> None:
+    """The head's rows (`_head_rows`), and the clock's block (`ui_tempo.block`)
+    at their right, as tall as it is; on a head too narrow for that, the block
+    is on a line of its own under them, at the right."""
+    width = imgui.get_content_region_avail().x
+    if not ui_tempo.shown(panel):
+        _head_rows(panel, st, view, selected, width)
+        return
+    if tempo_beside(width):
+        flags = (imgui.WindowFlags_.no_scrollbar | imgui.WindowFlags_.no_scroll_with_mouse
+                 | imgui.WindowFlags_.no_background)
+        # a child, so the rows wrap at their own width: every chip asks the room left
+        if imgui.begin_child("##graph.head", imgui.ImVec2(width - ui_tempo.BLOCK_W - TEMPO_GAP, 0),
+                             imgui.ChildFlags_.auto_resize_y, flags):
+            _head_rows(panel, st, view, selected, width)
+        imgui.end_child()
+        imgui.same_line(0.0, TEMPO_GAP)
+    else:
+        _head_rows(panel, st, view, selected, width)
+        imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + imgui.get_content_region_avail().x
+                               - ui_tempo.BLOCK_W)
+    ui_tempo.block(panel)
+
+
+def _head_rows(panel, st: dict, view: graphview.View, selected: bool = False,
+               page: float | None = None) -> None:
     """Two rows: the deck row, then the canvas's own
     — patches, Turbo Tidy, the **areas** and **canvas** menus, the warnings, and
-    what the page says in what is left. A page too narrow for a chip wraps it."""
+    what the page says in what is left. A page too narrow for a chip wraps it.
+    `page` is the whole page's width, which places the details (`beside_chip`);
+    the rows wrap at their own."""
     width = imgui.get_content_region_avail().x
     _deck_row(panel, st, width)
     if _patches_chip(panel):                # the browser
@@ -1630,7 +1669,7 @@ def _head(panel, st: dict, view: graphview.View, selected: bool = False) -> None
     _tidy_chip(st)
     ui.beside(ui.chip_w(AREAS_LABEL))
     _areas_menu(st)
-    label = beside_chip(selected, width, st["beside"])
+    label = beside_chip(selected, width if page is None else page, st["beside"])
     if label is not None:
         ui.beside(ui.chip_w(label))
         if ui.chip(f"{label}##graph"):
@@ -1862,13 +1901,9 @@ def _fader_w(panel, meta, width: float) -> float:
 
 
 def _deck_row(panel, st: dict, width: float) -> None:
-    """The head's first line: the decks (`_decks`), then the clock's controls
-    (`ui_tempo.row`), the meta controller's one tempo, on the line when they fit
-    and on a line of their own when not."""
+    """The head's first line: the decks (`_decks`). The meta controller's one
+    tempo is beside the head's rows (`_head`)."""
     _decks(panel, st, width)
-    if ui_tempo.shown(panel):
-        _wrap_for(ui_tempo.row_w())
-        ui_tempo.row(panel)
 
 
 def _decks(panel, st: dict, width: float) -> None:
@@ -5719,6 +5754,10 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
         imgui.text_disabled(n.status.partition(" · id ")[0]
                             if n.kind in graphview.FRAME_VKINDS else n.status)
         imgui.pop_text_wrap_pos()
+    if isinstance(n.ref, rgraph.Shape):         # the shape's panel: its state in sections
+        ui_shape.draw(panel, [pid for _, pids in side_groups(panel, n) for pid in pids],
+                      getattr(getattr(panel.view, "nodes", {}).get(SHAPE), "dive", None))
+        return
     if isinstance(n.ref, rgraph.SwitchNode):
         _switch_block(panel, view, n)
     if is_pad_node(panel, n):                   # the pad, drawn: what each control does
@@ -5739,8 +5778,8 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
     if n.kind == "channel":                     # a channel: picture, bin, source, transport
         ui_media.body(panel, rgraph.channel_letter(n.id.partition(":")[2]) or "a")
         return
-    if n.id == TEMPO_NODE and ui_tempo.shown(panel):   # the clock: the head's controls
-        ui_tempo.row(panel)
+    if n.id == TEMPO_NODE and ui_tempo.shown(panel):   # the clock: the head's block and more
+        ui_tempo.view(panel)
         imgui.push_text_wrap_pos(0.0)
         imgui.text_disabled(TEMPO_SAID)
         imgui.pop_text_wrap_pos()
@@ -6123,8 +6162,8 @@ def home_page(n: graphview.VNode):
     nothing to select) — the side panel's "open on <PAGE>" chip. None for a
     page node (`page_node`: its selection is its page) and for a node with
     no page: a switch (the side panel is its control), a modifier (GRAPH is
-    its editor), an LFO and a media channel (each one's selection view is
-    its whole editor), a macro, a controller. Pure: no imgui."""
+    its editor), an LFO, a media channel and the shape (each one's
+    selection view is its whole editor), a macro, a controller. Pure: no imgui."""
     if page_node(n) is not None:
         return None
     r = n.ref
@@ -6139,8 +6178,6 @@ def home_page(n: graphview.VNode):
         return (key, None) if key is not None else None
     if isinstance(r, rgraph.PatternNode):
         return ("faces", None)
-    if isinstance(r, rgraph.Shape):
-        return ("view", None)
     if isinstance(r, (rgraph.Hands, rgraph.HandsLayer, rgraph.Readout)):
         return ("hands", None)
     return None
@@ -6161,6 +6198,7 @@ KIND_ICONS = {           # a node's kind as an icon, in the tag after its name (
     "group": "boxes", "output": "monitor", "channel": "film",
 }
 PICTURE_ICON = "image"   # a render node no section's icon says more of
+SHAPE_ICON = "shapes"    # the shape node, whose panel is its own
 KIND_TIP = "This node's kind: {kind}"
 KIND_GAP = 8.0           # px a name keeps from the kind's tag on its row
 
@@ -6168,12 +6206,14 @@ KIND_GAP = 8.0           # px a name keeps from the kind's tag on its row
 def kind_icon(n: graphview.VNode) -> str:
     """The icon that says what kind of node `n` is: its kind's
     (`KIND_ICONS`); a controller's by what it is (`DESK_ICONS`); a render
-    node's its section's own (an effect's is FX's, the shape's VIEW's), a
-    picture where it has no section. Pure: no imgui."""
+    node's its section's own (an effect's is FX's), the shape's `SHAPE_ICON`,
+    a picture where it has no section. Pure: no imgui."""
     from . import ui_switcher
     if n.kind == "device":
         return DESK_ICONS.get(getattr(n.ref, "kind", ""), DESK_ICON)
     if n.kind == "render":
+        if isinstance(n.ref, rgraph.Shape):
+            return SHAPE_ICON
         home = home_page(n)
         return ui_switcher.ICONS.get(home[0], PICTURE_ICON) if home else PICTURE_ICON
     return KIND_ICONS.get(n.kind, PICTURE_ICON)
