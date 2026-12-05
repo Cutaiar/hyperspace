@@ -21,6 +21,9 @@
   "hyperspace-python/tools/catalog_demo.py": {
    "provenance": 1
   },
+  "hyperspace-python/tools/migration/bindings.py": {
+   "provenance": 3
+  },
   "hyperspace-web/hyperspace.html": {
    "provenance": 6
   }
