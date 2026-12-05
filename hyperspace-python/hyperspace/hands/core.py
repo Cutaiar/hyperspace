@@ -952,7 +952,9 @@ def refusal(path: Path | None) -> str:
         doc = json.loads(path.read_text())
     except (OSError, ValueError) as e:
         return f"{path.name} does not read ({str(e)[:60]}): not written over"
-    schema = doc.get("schema") if isinstance(doc, dict) else CAL_SCHEMA
+    if not isinstance(doc, dict):
+        return f"{path.name} is not a calibration object: not read and not written over"
+    schema = doc.get("schema")
     if schema == CAL_SCHEMA:
         return ""
     if schema in CAL_OLDER:

@@ -46,7 +46,8 @@ never see the other Mac: quit there first), then, in this order, because of what
 **This Mac's machine files** come first, each lifted on its own (`migration.machine`):
 ``config.toml`` (as text, its comments kept), ``hands.json``, and ``surfaces.json`` with
 this Mac's copy of it. ``--apply`` copies each into ``<home>/machine-backup-<stamp>/``
-before writing it; ``--to`` leaves them alone.
+before writing it; ``--to`` leaves them alone. With no library there (the Drive
+unmounted), this Mac's own files are still lifted, and the run then stops.
 
 A second run does nothing, and makes no backup. A run after an old build saved into the old
 folders takes those files as well. Each Mac's ``bindings.json`` moves at its own next launch,
@@ -870,10 +871,8 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
         print(str(e), file=sys.stderr)
         return 2
     library = library.resolve()
-    if not any((library / d).is_dir() for d in (LOADABLE, OLD_LOADABLE, PROJECTS, INSTALLS)):
-        print(f"no library at {library}: no {LOADABLE}/, {OLD_LOADABLE}/, {PROJECTS}/ or "
-              f"{INSTALLS}/", file=sys.stderr)
-        return 2
+    has_library = any((library / d).is_dir()
+                      for d in (LOADABLE, OLD_LOADABLE, PROJECTS, INSTALLS))
     is_open, words = running()
     print(words)
     if a.apply and is_open:
@@ -888,7 +887,8 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
               "until this finishes")
     # this Mac's config.toml and hands.json, and the surfaces, each lifted on its own
     from tools.migration import machine
-    lifts, machine_troubles = machine.plan(home, library) if a.to is None else ([], [])
+    lifts, machine_troubles = (machine.plan(home, library if has_library else None)
+                               if a.to is None else ([], []))
     for words in machine.said(lifts):
         print(("migrate: " if a.apply else "would migrate: ") + words)
     if a.apply and lifts:
@@ -897,6 +897,11 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
         machine_troubles += problems
     for words in machine_troubles:
         print(words)
+    if not has_library:
+        print(f"no library at {library}: no {LOADABLE}/, {OLD_LOADABLE}/, {PROJECTS}/ or "
+              f"{INSTALLS}/" + (" (this Mac's own files done)" if a.apply and lifts else ""),
+              file=sys.stderr)
+        return 2
     try:
         _show, show, said = environment_show(library, home, a.show)
     except LookupError as e:

@@ -240,7 +240,7 @@ def read_config(path: Path) -> dict:
     (`config.loads`): an older form read as its current one, nothing written."""
     try:
         text = path.read_text()
-    except OSError as e:
+    except (OSError, UnicodeError) as e:
         return config.loads("", path, error=f"config: {e}")
     try:
         text, _ = config_text(text)
@@ -326,11 +326,21 @@ def plan(home: Path, library: Path | None) -> tuple[list[Lift], list[str]]:
                 lifts.append(Lift(cfg_path, old, new.encode(), "home", notes))
         except (UnicodeDecodeError, ValueError) as e:
             problems.append(f"{cfg_path}: not migrated ({e})")
+    # every hands entry's calibration: the config's seed, and the shared device list the
+    # app opens from (its relative paths are this Mac's home's, as `DeviceList` reads them)
     cals = {home / hands_core.CAL_FILE}
-    if cfg_path.is_file():
-        cals |= {Path(e["calibration"]) for e in config.devices(read_config(cfg_path))
-                 if e.get("kind") == "hands" and isinstance(e.get("calibration"), str)
-                 and e["calibration"]}
+    entries = config.devices(read_config(cfg_path)) if cfg_path.is_file() else []
+    listed = library / "devices.json" if library is not None else None
+    if listed is not None and listed.is_file():
+        from hyperspace import devicelist
+        try:
+            raw, _ = devicelist._parse(listed.read_bytes())
+            entries += config.listed_devices(raw, home)[0]
+        except (OSError, ValueError) as e:
+            problems.append(f"{listed}: its calibration paths not read ({e})")
+    cals |= {Path(e["calibration"]) for e in entries
+             if e.get("kind") == "hands" and isinstance(e.get("calibration"), str)
+             and e["calibration"]}
     for cal in sorted(cals):
         got = _json_lift(cal, "home", hands_doc, 1, problems=problems)
         if got is not None:
@@ -348,8 +358,26 @@ def said(lifts: list[Lift]) -> list[str]:
     return [f"{lift.path.name} ({lift.where}): " + "; ".join(lift.notes) for lift in lifts]
 
 
+def _backup_path(folder: Path, path: Path, home: Path | None) -> Path:
+    """Where `path`'s copy goes in `folder`: its path under `home` when it is
+    there (``rig/hands.json``), else its name, and a free name either way, so two
+    files of one name never share a copy."""
+    rel = Path(path.name)
+    if home is not None:
+        try:
+            rel = path.resolve().relative_to(home.resolve())
+        except ValueError:
+            pass
+    got, k = folder / rel, 2
+    while got.exists():
+        got = folder / rel.with_name(f"{rel.stem}-{k}{rel.suffix}")
+        k += 1
+    return got
+
+
 def write(lifts: list[Lift], home: Path) -> tuple[Path | None, list[str]]:
-    """Each file first copied into ``<home>/machine-backup-<stamp>/<where>/``,
+    """Each file first copied into ``<home>/machine-backup-<stamp>/<where>/`` (a
+    home file under its path there, `_backup_path`),
     then written whole; (the backup folder, a line per file that failed). A file
     whose copy fails is not written."""
     if not lifts:
@@ -363,8 +391,10 @@ def write(lifts: list[Lift], home: Path) -> tuple[Path | None, list[str]]:
     problems: list[str] = []
     for lift in lifts:
         try:
-            (dest / lift.where).mkdir(parents=True, exist_ok=True)
-            shutil.copy2(lift.path, dest / lift.where / lift.path.name)
+            kept = _backup_path(dest / lift.where, lift.path,
+                                home if lift.where == "home" else None)
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(lift.path, kept)
         except OSError as e:
             problems.append(f"{lift.path}: not written, no backup ({e})")
             continue

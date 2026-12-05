@@ -165,6 +165,7 @@ def test_an_unlevelled_file_is_written_as_it_was(tmp_path):
                 "box": {"x": [-1, 1], "y": None, "z": None}}),
     json.dumps({"axes": {"right.y": {"lo": 1, "hi": 2}}}),
     json.dumps({"schema": "hyperspace.hands/9", "axes": {}}),
+    json.dumps([{"schema": "hyperspace.hands/3"}]),
     "not json at all",
 ])
 def test_a_file_of_another_form_is_not_read_and_never_written_over(tmp_path, capsys, text):
@@ -174,7 +175,8 @@ def test_a_file_of_another_form_is_not_read_and_never_written_over(tmp_path, cap
     assert r.io.cal_refused and r.io.cal_note == r.io.cal_refused
     assert "hands: " + r.io.cal_refused in capsys.readouterr().err
     old = "older form" in r.io.cal_refused
-    assert old == (text != "not json at all" and "hands/9" not in text)
+    assert old == (text != "not json at all" and "hands/9" not in text
+                   and not text.startswith("["))
     assert ("tools/migrate_library.py" in r.io.cal_refused) == old
     assert r.io.box is None and r.io.units == hc.Units() and r.io.level is None
     st = r.io.state[ax(r, "right.y")]

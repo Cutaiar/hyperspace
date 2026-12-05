@@ -223,3 +223,49 @@ def test_the_tool_lifts_this_macs_files_and_backs_them_up(tmp_path, monkeypatch,
     after = _tree(home)
     assert tool.main(["--apply", "--closed"], picture=same_picture, running=_closed) == 0
     assert {k: v[0] for k, v in _tree(home).items()} == {k: v[0] for k, v in after.items()}
+
+
+def test_every_hands_calibration_is_lifted_and_kept_apart(tmp_path, monkeypatch):
+    """The home's hands.json, one the config names elsewhere in the home, and one only the
+    shared device list names: each lifted, each backed up under its own path."""
+    tool = _tool()
+    home, lib = tmp_path / "machine", tmp_path / "Drive"
+    (lib / "loadable").mkdir(parents=True)
+    (home / "rig").mkdir(parents=True)
+    (home / "shared").mkdir()
+    monkeypatch.setenv("HYPERSPACE_HOME", str(home))
+    (home / "config.toml").write_text(
+        f'[library]\npath = "{lib}"\n'
+        '[[devices]]\nrole = "leap"\nkind = "hands"\ncalibration = "rig/hands.json"\n')
+    (lib / "devices.json").write_text(json.dumps({"schema": "devices/1", "devices": [
+        {"role": "leap2", "kind": "hands", "calibration": "shared/hands.json"}]}))
+    old = {p: json.dumps({"schema": "hyperspace.hands/2", "axes": {}, "n": i})
+           for i, p in enumerate((home / "hands.json", home / "rig" / "hands.json",
+                                  home / "shared" / "hands.json"))}
+    for p, text in old.items():
+        p.write_text(text)
+    assert tool.main(["--apply", "--closed"], picture=same_picture, running=_closed) == 0
+    (backup,) = [p for p in home.iterdir() if p.name.startswith(machine.BACKUP_PREFIX)]
+    for p, text in old.items():
+        assert json.loads(p.read_text())["schema"] == hc.CAL_SCHEMA
+        assert (backup / "home" / p.relative_to(home)).read_text() == text
+
+
+def test_this_macs_files_are_lifted_with_the_library_away(tmp_path, monkeypatch):
+    tool = _tool()
+    home = tmp_path / "machine"
+    home.mkdir()
+    monkeypatch.setenv("HYPERSPACE_HOME", str(home))
+    gone = tmp_path / "gone"
+    (home / "config.toml").write_text(f'[library]\npath = "{gone}"\n[overlay]\nbg = 0.3\n')
+    assert tool.main(["--apply", "--closed"], picture=same_picture, running=_closed) == 2
+    assert "error" not in config.load(home / "config.toml")
+    assert [p for p in home.iterdir() if p.name.startswith(machine.BACKUP_PREFIX)]
+
+
+def test_a_config_in_another_encoding_is_the_defaults_with_the_error_said(tmp_path):
+    p = tmp_path / "config.toml"
+    p.write_bytes("[output]\nmonitor = 1\n".encode("utf-16"))
+    cfg = config.load(p)
+    assert cfg["error"].startswith("config:") and cfg["output"] == config.DEFAULTS["output"]
+    assert machine.read_config(p)["error"].startswith("config:")

@@ -867,7 +867,7 @@ def load(path: Path | None = None) -> dict:
     if path.exists():
         try:
             text = path.read_text()
-        except OSError as e:
+        except (OSError, UnicodeError) as e:
             return loads("", path, error=f"config: {e}")
     return loads(text, path)
 
