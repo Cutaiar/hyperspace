@@ -1776,7 +1776,13 @@ primary, else the first listed publisher, else `devices.SCHEME_ROLE`
 compares each device's status with last frame's and, on a change, tells
 the listeners once and calls `said(role, before, after)`, which app.py
 points at `lib.say(devices.arrival(…))`: "apc40 connected — n controls
-live". An error on an open device is no change. The bindings themselves
+live". An error on an open device is no change. `connected` means the
+hardware is there, not that something answered for it: the hands device
+(`hands/device.py`) reads `connected` only once a camera is seen
+(`LeapSource.on`: an SDK device event or a tracking frame); the Ultraleap
+service answering alone, an unplugged camera and a lost service are `lost`,
+with the source's word for which (`hands.core.WAITING`) as the device's
+`last`. The bindings themselves
 were always dormant and waiting (§3.3); the MIDI relight is unchanged.
 
 ---

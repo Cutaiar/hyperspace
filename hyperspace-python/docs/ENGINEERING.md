@@ -2901,10 +2901,12 @@ instrument's one call, `HandsIO.poll(dt, learn, router)`, in the
 registry's feed slot — after the audio step, before the LFOs — which
 reads the tracker, feeds `hand` and `hands`, completes a hand Learn and
 makes the frame's DAW messages. Its SYSTEM line counts the instrument's
-lanes as sources (42 with six axes a hand) and reads `connected` while
-the tracker gives frames, `lost` while it connects, and the tracker's
-own words otherwise (`error: no camera`, `error: service lost`) — the
-Leap SDK's thread reconnects by itself. A hands entry whose `open`
+lanes as sources (42 with six axes a hand) and reads `connected` only
+while a camera is there (the SDK reported a device, or a tracking frame
+came), `lost` while there is none, with the reason as the line's last
+word (`connecting`, `service up, no camera`, `no camera`, `service
+lost`), and `error: …` for a fault the SDK reports — the Leap SDK's
+thread reconnects by itself, and a tracking frame ends any of them. A hands entry whose `open`
 fails (a missing tape) is retried on the registry's schedule. **The DAW
 out is a sink**: `HandsIO` opens no MIDI port; its messages wait in
 `HandsIO.outbox` and the `hands-daw` device (`kind = "midi-out"`,

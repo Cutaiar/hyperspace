@@ -1136,12 +1136,26 @@ def save_calibration(path: Path, ranges: dict[str, tuple[float, float]],
 
 # --------------------------------------------------------------- source
 
+# A source's status words while it has no camera to read: the tracking
+# service answered and no camera has shown, a camera went away, the service
+# went away. None of them is a fault; "tracking" is the one live word.
+SERVICE_ONLY = "service up, no camera"
+NO_CAMERA = "no camera"
+SERVICE_LOST = "service lost"
+WAITING = ("", "connecting", SERVICE_ONLY, NO_CAMERA, SERVICE_LOST)
+
+
 class LeapSource:
     """The Ultraleap tracking service through the ``leap`` bindings.
 
     Connects on a thread (the service may be slow or absent; the show
     must not wait), sets the tracking mode, and keeps the newest frame.
     `latest()` is what the render loop reads.
+
+    `status` is "tracking" once a camera is there (the SDK reported a
+    device, or a tracking frame came: frames come whenever a camera is
+    attached, hands in view or not) and `on` is true only then. The
+    service answering is not a camera: that reads `SERVICE_ONLY`.
     """
 
     def __init__(self, mode: str = "desktop", clock=time.monotonic):
@@ -1158,16 +1172,16 @@ class LeapSource:
 
         class _Listener(leap.Listener):
             def on_connection_event(self, event):
-                src.status = "connected"
+                src.status = SERVICE_ONLY
 
             def on_connection_lost_event(self, event):
-                src.status = "service lost"
+                src.status = SERVICE_LOST
 
             def on_device_event(self, event):
                 src.status = "tracking"
 
             def on_device_lost_event(self, event):
-                src.status = "no camera"
+                src.status = NO_CAMERA
 
             def on_tracking_event(self, event):
                 src._frame(event.hands)
@@ -1210,12 +1224,11 @@ class LeapSource:
         with self._lock:
             self._hands, self._skel = out, skel
             self._seq, self._t = self._seq + 1, self.clock()
-        # a tracking frame is proof the tracker is live: an error, a lost
-        # service or a lost camera the SDK reported before it (a USB or
-        # HDMI re-sync, one callback that raised) is over. Without this the
-        # status stayed bad while frames kept coming, `on` stayed false and
-        # HandsIO fed the router nothing: the ghost hands drew, but no
-        # route moved, in any loadable patch, until the next launch
+        # a tracking frame is proof a camera is there and the tracker is
+        # live: it ends an error, a lost service or a lost camera the SDK
+        # reported before it (a USB or HDMI re-sync, one callback that
+        # raised), and it is what makes `on` true when the SDK sends no
+        # device event. With `on` false HandsIO feeds the router nothing.
         self.status = "tracking"
 
     def latest(self) -> tuple[int, float, dict[str, tuple[dict, float]]]:
@@ -1243,7 +1256,7 @@ class LeapSource:
 
     @property
     def on(self) -> bool:
-        return self.status in ("connected", "tracking")
+        return self.status == "tracking"
 
     def close(self) -> None:
         try:
