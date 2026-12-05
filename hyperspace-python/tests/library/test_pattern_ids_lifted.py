@@ -181,6 +181,73 @@ def test_a_librarys_view_and_fx_presets_recall_their_moved_values_from_their_new
     assert reg["shape.1.face_map"].value == 1
 
 
+def _view_preset(root: Path, stem: str, name: str, values: dict) -> Path:
+    (root / "view").mkdir(exist_ok=True)
+    path = root / "view" / f"{stem}.json"
+    path.write_text(json.dumps({"schema": "hyperspace.preset/1", "name": name,
+                                "group": "view", "values": values}))
+    return path
+
+
+def test_a_companion_that_is_not_written_leaves_its_source_unmigrated_and_says_where(
+        tmp_path, monkeypatch):
+    """A write failure on a file the migration makes is said by that file's
+    path, its source preset is neither moved nor rewritten, and the run says
+    something is left (so the tool's status is a failure)."""
+    src = _view_preset(tmp_path, "look", "look", {"view.pattern": 4, "view.instances": 3})
+    before = src.read_bytes()
+    tool = _tool()
+    try:
+        todo, _said = tool.group_plan(tmp_path)
+        made = [(s, d) for s, d, _ in todo if isinstance(s, tool.Made)]
+        assert [(s.of, d.parent.name) for s, d in made] == [(src, "pattern")]
+        real = tool.write
+
+        def refuse(path, data):
+            if path.parent.name == "pattern":
+                raise OSError("disk full")
+            real(path, data)
+        monkeypatch.setattr(tool, "write", refuse)
+        said = tool.group_write(todo)
+    finally:
+        del sys.modules["migrate_library_patterns"]
+    dest = made[0][1]
+    assert said == [f"{dest}: not written — disk full; {src} left as it is"]
+    assert src.read_bytes() == before and not dest.exists()
+    assert not (tmp_path / "patches" / "view" / "look.json").exists()
+    assert not list((tmp_path / "patches").rglob(".migrate-*"))
+
+
+def test_a_companion_is_never_named_by_a_name_its_group_lists_already(tmp_path):
+    """A preset's listed name is its document's: a pattern patch filed as
+    `look-v2.json` but named `look` takes the name, so the companion of a
+    view preset named `look` (filed under another stem) is `look (from
+    view)`, and that name recalls the moved values."""
+    from support.params import make
+
+    _view_preset(tmp_path, "My Look Final", "look", {"view.pattern": 4, "view.instances": 3})
+    (tmp_path / "patches" / "pattern").mkdir(parents=True)
+    (tmp_path / "patches" / "pattern" / "look-v2.json").write_text(json.dumps({
+        "schema": patches.SCHEMA, "name": "look", "group": "pattern",
+        "values": {"pattern.1.mode": 9}}))
+    tool = _tool()
+    try:
+        todo, said = tool.group_plan(tmp_path)
+        assert tool.group_write(todo) == []
+    finally:
+        del sys.modules["migrate_library_patterns"]
+    assert any("'look (from view)'" in w for w in said), said
+    reg = make(tmp_path)[0]
+    lib = Library(tmp_path, period=0.0)
+    lib.attach(reg)
+    lib.load("pattern", "look")
+    assert reg["pattern.1.mode"].value == 9
+    lib.load("pattern", "look (from view)")
+    assert reg["pattern.1.mode"].value == 4
+    lib.load("view", "look")
+    assert reg["view.instances"].value == 3
+
+
 def test_a_keyed_patterns_black_is_clear_keeps_its_values_rows_and_sources(tmp_path):
     from hyperspace import headless
 

@@ -766,7 +766,7 @@ def group_plan(library: Path) -> tuple[list[tuple[Path, Path, bytes]], list[str]
     values, an fx patch's faces map; a name that group already holds is not
     written over: the patch takes the next free name, said).
     Returns ((from, to, the
-    bytes) — a new file's from is None —, the words for what is left: a file that will not read, a
+    bytes) — a file it makes from where it comes from, `Made` —, the words for what is left: a file that will not read, a
     retired group's (`migration.shows.RETIRED_GROUPS`: deleted, `migration.leftovers`),
     a destination already holding other bytes). A dot-file and a backup are
     left out, as everywhere."""
@@ -838,30 +838,71 @@ def group_plan(library: Path) -> tuple[list[tuple[Path, Path, bytes]], list[str]
     return todo, said
 
 
+@dataclass(frozen=True)
+class Made:
+    """Where a file the migration makes comes from, in `group_plan`'s list
+    in place of a file it moves: `of`, the group patch whose values it holds
+    (`_companion`). Its `name` and `parent` are `of`'s, so a list that reads
+    a move's source reads which preset it came from."""
+
+    of: Path
+
+    @property
+    def name(self) -> str:
+        return self.of.name
+
+    @property
+    def parent(self) -> Path:
+        return self.of.parent
+
+
+def _names_in(folder: Path, todo: list) -> tuple[set[str], set[Path]]:
+    """What a patch to be written into `folder` may not be named: every name
+    a file there or one `todo` writes there is listed or reached by (its own
+    ``name``, its stem, and the slugs of both: `Library._index`), and their
+    paths."""
+    from hyperspace.library import slug
+    names: set[str] = set()
+    paths: set[Path] = set()
+    found = [(p, p.read_bytes()) for p in folder.glob("*.json")] if folder.is_dir() else []
+    found += [(d, data) for _, d, data in todo if d.parent == folder]
+    for p, data in found:
+        paths.add(p)
+        try:
+            doc = json.loads(data)
+        except ValueError:
+            doc = None
+        own = doc.get("name") if isinstance(doc, dict) else None
+        for n in (own, p.stem):
+            if isinstance(n, str) and n:
+                names |= {n, slug(n)}
+    return names, paths
+
+
 def _companion(library: Path, path: Path, src: str, doc: dict,
-               todo: list[tuple[Path | None, Path, bytes]], said: list[str]) -> None:
+               todo: list[tuple[Path | Made, Path, bytes]], said: list[str]) -> None:
     """Group patch `doc` (`fragments.split`: values group patch `path`, of
     group `src`, held that `doc`'s group holds today) onto `group_plan`'s
-    list as ``<library>/patches/<its group>/<path's name>``; where that name is taken
-    (a file there with other bytes, or one this run writes), the first free
-    ``<name> (from <src>)``, ``<name> (from <src> 2)`` … instead, said."""
+    list, before `path`'s own move, as ``<library>/patches/<its group>/<slug
+    of its name>.json``, its source `Made(path)`. Its name is the source's
+    unless that group lists or reaches a patch by it already, on disk or in
+    this run (`_names_in`): then the first free ``<name> (from <src>)``,
+    ``<name> (from <src> 2)`` …, said."""
     from hyperspace import patches
     from hyperspace.library import _json_text, slug
     group = str(doc.get(patches.GROUP_KEY))
     folder = library / "patches" / group
-    taken = {d for _, d, _ in todo}
+    names, paths = _names_in(folder, todo)
     base = str(doc.get("name") or path.stem)
-    name, dest, k = base, folder / path.name, 1
-    data = _json_text(doc).encode()
-    while dest in taken or (dest.exists() and dest.read_bytes() != data):
+    name, k = base, 1
+    while name in names or slug(name) in names or folder / f"{slug(name)}.json" in paths:
         k += 1
         name = f"{base} (from {src}{'' if k == 2 else f' {k - 1}'})"
-        doc = {**doc, "name": name}
-        dest, data = folder / f"{slug(name)}.json", _json_text(doc).encode()
     if k > 1:
         said.append(f"{path.name}: the {group} group holds {base!r} already — the values that "
                     f"moved there from {src} are its patch {name!r}")
-    todo.append((None, dest, data))
+    doc = {**doc, "name": name}
+    todo.append((Made(path), folder / f"{slug(name)}.json", _json_text(doc).encode()))
 
 
 def _patch_schema() -> str:
@@ -872,20 +913,35 @@ def _patch_schema() -> str:
 def group_write(todo) -> list[str]:
     """Write `group_plan`'s files (after the run's backup): each to its
     place atomically (`write`), then a moved module preset's old file
-    removed — the backup holds it. Returns what went wrong, in words."""
+    removed — the backup holds it. A file the migration makes (`Made`)
+    comes before its source's own entry; one that is not written leaves its
+    source as it is, unmoved and unrewritten, so a later run makes it
+    again. Returns what went wrong, in words, by the file it was for:
+    nothing when all is written."""
     said = []
+    kept: set[Path] = set()
     for src, dest, data in todo:
+        if isinstance(src, Made):
+            try:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                write(dest, data)
+            except OSError as e:
+                kept.add(src.of)
+                said.append(f"{dest}: not written — {e}; {src.of} left as it is")
+            continue
+        if src in kept:
+            continue
         try:
             dest.parent.mkdir(parents=True, exist_ok=True)
             write(dest, data)
-            if src is not None and src != dest:
+            if src != dest:
                 src.unlink()
                 try:
                     src.parent.rmdir()                  # an emptied group folder goes
                 except OSError:
                     pass
         except OSError as e:
-            said.append(f"{src.name}: not moved — {e}")
+            said.append(f"{src}: not moved — {e}")
     return said
 
 
@@ -923,7 +979,7 @@ def write(path: Path, data: bytes) -> None:
     """`data` over `path` atomically: a dot-named temp file beside it (no
     ``*.json``, so neither the library nor a cloud client takes it for a
     loadable patch), then renamed over the file."""
-    tmp = path.parent / f".{path.name}.migrate-{time.time_ns()}.tmp"
+    tmp = path.parent / f".migrate-{os.getpid()}-{time.time_ns()}.tmp"
     try:
         with open(tmp, "xb") as f:
             f.write(data)
@@ -1075,15 +1131,15 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
     # this Mac's bindings.json, or its old MIDI map: a band preset's place is
     # read from the band presets as the moves above leave them
     from tools.migration import bindings as table_tool
+    unmoved: list[str] = []                     # (a group patch left unmigrated: `group_write`)
     table, table_said, table_problems = (table_tool.survey(home, library, moves)
                                          if a.to is None else (None, [], []))
     for words in (*table_said, *table_problems):
         print(words)
     if moves:
         print(f"patches to write as {_patch_schema()}: {len(moves)} — "
-              + ", ".join((f"{s.parent.name}/{s.name}" + (
-                  f" → patches/{d.parent.name}/{d.name}" if s != d else "")) if s is not None
-                  else f"new patches/{d.parent.name}/{d.name}"
+              + ", ".join(f"{s.parent.name}/{s.name}" + (
+                  f" → patches/{d.parent.name}/{d.name}" if s != d else "")
                   for s, d, _ in moves))
     for words in left:
         print(f"  {words}")
@@ -1115,7 +1171,8 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
         if retapers:
             print(f"retapered {len(retapers)} document(s) along the effect tapers")
         moves, _ = group_plan(library)          # (over what the retaper wrote)
-        for problem in group_write(moves):
+        unmoved = group_write(moves)
+        for problem in unmoved:
             print(problem)
         if moves:
             print(f"wrote {len(moves)} patch(es) as {_patch_schema()}")
@@ -1207,7 +1264,7 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
                 "" if r.fixed else f"its {NEW} is not a fixed point",
                 "" if r.picture == "same" else f"round-trip picture {r.picture}") if w)
             print(f"  {r.file.removesuffix('.json')}: {why}")
-    return 1 if skipped or troubles or table_problems or machine_troubles else 0
+    return 1 if skipped or troubles or table_problems or machine_troubles or unmoved else 0
 
 
 if __name__ == "__main__":
