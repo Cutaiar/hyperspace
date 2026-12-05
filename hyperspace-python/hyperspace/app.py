@@ -1525,8 +1525,10 @@ class Mouse:
         if self.pointer is not None and self.pointer.deck.reg is not self.reg:
             self.use(self.pointer.deck.reg, self.pointer.deck.view)
         win, s, drag = self.win, self.view, self.drag
-        if win is None or None in (self.yaw, self.pitch, self.zoom, self.pan_x, self.pan_y):
-            return
+        yaw, pitch, zoom, pan_x, pan_y = self.yaw, self.pitch, self.zoom, self.pan_x, self.pan_y
+        if (win is None or yaw is None or pitch is None or zoom is None or pan_x is None
+                or pan_y is None):
+            return                      # no window, or a target with no pose params
         x, y = glfw.get_cursor_pos(win)
         w, h = glfw.get_window_size(win)
         left = glfw.get_mouse_button(win, glfw.MOUSE_BUTTON_LEFT) == glfw.PRESS
@@ -1541,19 +1543,19 @@ class Mouse:
         if btn != drag["btn"]:
             drag.update(btn=btn, x=x, y=y)
         elif btn == "orbit":
-            self.yaw.nudge((x - drag["x"]) * 0.005)
-            self.pitch.nudge((y - drag["y"]) * 0.005)
+            yaw.nudge((x - drag["x"]) * 0.005)
+            pitch.nudge((y - drag["y"]) * 0.005)
             drag.update(x=x, y=y)
         elif btn == "pan":
             # the pan is in world units: the shape's centre
             # follows the cursor
             unit = _px_per_unit(self.camera(), w, h)
-            self.pan_x.nudge((x - drag["x"]) / unit)
-            self.pan_y.nudge((y - drag["y"]) / unit)
+            pan_x.nudge((x - drag["x"]) / unit)
+            pan_y.nudge((y - drag["y"]) / unit)
             drag.update(x=x, y=y)
         wheel, self._wheel = self._wheel, 0.0
         if wheel:
-            _zoom_about(self.zoom, self.pan_x, self.pan_y, s.nodes.get(self.target),
+            _zoom_about(zoom, pan_x, pan_y, s.nodes.get(self.target),
                         wheel, x, y, w, h, self.camera())
 
 
