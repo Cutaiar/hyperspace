@@ -292,8 +292,8 @@ def _joining_mid_drag(rig, monkeypatch):
 
 def _letting_go_on_the_pad(rig, monkeypatch):
     r, d, _st = rig
-    cx = r.reg["fx.prism.cx"]
-    x0, y0, x1, y1 = d.rect("pad.fx.prism.cx")
+    cx = r.reg["prism.1.cx"]
+    x0, y0, x1, y1 = d.rect("pad.prism.1.cx")
     mx, my = (x0 + x1) / 2, (y0 + y1) / 2
     io = imgui.get_io()
     d.run(d.move((mx, my)), d.press(True))
@@ -331,7 +331,7 @@ NO_JUMP = {
     "press_between_detents": ("bare", _press_between_detents),
     "letting_go_mid_drag": ("view", _letting_go_mid_drag),
     "joining_mid_drag": ("view", _joining_mid_drag),
-    "letting_go_on_the_pad": ("strip:prism", _letting_go_on_the_pad),
+    "letting_go_on_the_pad": ("strip:prism.1", _letting_go_on_the_pad),
     "depth_out_of_range": ("route", _depth_out_of_range),
 }
 
@@ -348,9 +348,9 @@ def _slow_drag_on_a_tapered_knob(rig, monkeypatch):
     """A Shift drag a few px a frame on Zoom burst's Amount (a 200-detent taper): each frame's
     move is under half a detent, and together they cross several."""
     r, d, _st = rig
-    amt = r.reg["fx.zoomblur.amount"]
+    amt = r.reg["zoomblur.1.amount"]
     pos = amt.position()
-    x, y = d.centre("fx.zoomblur.amount")
+    x, y = d.centre("zoomblur.1.amount")
     io = imgui.get_io()
     d.run(d.move((x, y)), d.press(True))
     io.add_key_event(imgui.Key.mod_shift, True)
@@ -387,7 +387,7 @@ def _slider_keeps_its_shape(rig, monkeypatch):
 
 
 SLOW = {
-    "tapered_knob_adds_up": ("strip:zoomblur", _slow_drag_on_a_tapered_knob),
+    "tapered_knob_adds_up": ("strip:zoomblur.1", _slow_drag_on_a_tapered_knob),
     "raw_slider_keeps_its_shape": ("route", _slider_keeps_its_shape),
 }
 

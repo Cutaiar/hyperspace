@@ -267,7 +267,7 @@ def test_a_selected_effects_key_toggles_are_switches(pane, monkeypatch):  # noqa
     st = _st(r)
     e = ui_graph.group_edit(r.panel)
     assert e.add_node("effect", "acid") is None
-    assert e.set_key("acid", True) is None
+    assert e.set_key("acid.1", True) is None
     d.run(d.wait(3))
     drawn: dict[str, str] = {}
     for how in ("switch", "slider", "select"):
@@ -277,11 +277,11 @@ def test_a_selected_effects_key_toggles_are_switches(pane, monkeypatch):  # noqa
             drawn[pid] = _how
             return _real(panel, k, pid, *a, **kw)
         monkeypatch.setattr(ui_fields, how, spy)
-    r.panel.select_graph_node("render:acid")
+    r.panel.select_graph_node("render:acid.1")
     d.run(d.wait(4))
-    assert st["pane_drawn"] == ["selection"] and r.panel.graph_selected == "render:acid"
-    assert drawn["acid.key.keep"] == drawn["acid.key.invert"] == "switch"
-    assert drawn["acid.key.level"] == "slider" and drawn["acid.key.measure"] == "select"
+    assert st["pane_drawn"] == ["selection"] and r.panel.graph_selected == "render:acid.1"
+    assert drawn["acid.1.key.keep"] == drawn["acid.1.key.invert"] == "switch"
+    assert drawn["acid.1.key.level"] == "slider" and drawn["acid.1.key.measure"] == "select"
 
 
 def _fake_pick(monkeypatch, pick: dict[str, int]) -> None:
@@ -407,7 +407,7 @@ def test_only_an_enabled_kinect_node_reaches_the_kinect_pane(kinect_rig, monkeyp
         _node_side(rig, n)
     assert calls == []
     assert ui_kinect.is_kinect_node(_kinect_node(Dev()))
-    assert not ui_kinect.is_kinect_node(graphview.VNode("render:acid", "render", "acid", ref=Dev()))
+    assert not ui_kinect.is_kinect_node(graphview.VNode("render:acid.1", "render", "acid", ref=Dev()))
     _node_side(rig, _kinect_node(Dev()))
     assert len(calls) == 1
 

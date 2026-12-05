@@ -41,7 +41,7 @@ And the kinds that wrap what exists:
 - **FX** (`Effect`, `Slot`, `Shown`): each effect instance is an image
   node (`Effect`: one pass of its file's program, `FxChain.run_one`), the
   run a chain of them in wire order ending in an output's end (`Shown`, one
-  per picture an output shows); an effect's slot (`acid.slot.2`) runs the
+  per picture an output shows); an effect's slot (`acid.1.slot.2`) runs the
   instance again on another picture (a through output's), with the one set
   of knobs. An effect that is off reads its input through: no pass, no
   texture.
@@ -97,11 +97,11 @@ section, a wired frame: plain JSON listing node instances by kind and
 their wires, never a param (`GraphSpec`, `read_graph`; the kinds in
 `NODE_KINDS`). What it says becomes the `Wiring` the graph is built
 from — every wire, each hands node solid or as lines, how a hands layer
-is laid on — and the effect instances the chain holds
-(`FxState.set_instances`). A second instance of a node is named by the
-naming rule (ENGINEERING §2): `hands.2` (its own `Ghost`,
-`Renderer.ghost_of`, its own `ghost.2.*` params), `hands.2.layer` its
-layer, `fx.acid.2.*` a second acid. No section is the empty frame; one
+is laid on — and the effect nodes the chain holds (`FxState.hold`). An
+effect node is named by the id rule, `<file>.<n>` from 1 (`acid.1`,
+`acid.2`, its params `acid.2.*`); a second hands node by the naming rule
+(ENGINEERING §2): `hands.2` (its own `Ghost`, `Renderer.ghost_of`, its own
+`ghost.2.*` params), `hands.2.layer` its layer. No section is the empty frame; one
 this build cannot read (an older file's among them: the migration reads
 those, `tools/migration/oldsection.py`) is a note and black (loadable.py,
 `GraphSection`). The words the OUTPUT and LOOKBACK pages say an old
@@ -162,6 +162,7 @@ from .view import (
     MatteState,
     ResizeState,
     SegmentState,
+    effect_owner,  # noqa: F401 — re-exported (graphview, patches)
     eye_prefix,  # noqa: F401 — re-exported (patches)
     key_state_id,
     node_name,
@@ -439,30 +440,36 @@ MAX_SLOTS = 8         # the most pictures one effect node draws on (as a switch'
 # old frame's, which only the migration reads; `dream` is an effect file,
 # its own name), `copy` (an old frame's, now an effect's slot), the source
 # word `ground`, the composite, the mask nodes `matte` (`matte.<n>`), `cut` (`cut.<n>`)
-# and `segment` (`segment.<n>`), and the hand mask (`handmask.<n>`) and the
-# body mask (`bodymask.<n>`)
+# and `segment` (`segment.<n>`), the hand mask (`handmask.<n>`) and the
+# body mask (`bodymask.<n>`); and the kinds whose numbered names are their
+# own (`hands.2`, `scene.2`, `output.1`, `channel.a`, the canvas, the old
+# table's `ghost`, `history` and `media`), so `hands.1` is no effect node;
+# and the canvas's other numbered nodes, no render node's (`lfo.1`, `env.2`,
+# `mod.3`, `macro.1`, `group.1`)
 RESERVED = ("frame", "fx", "pattern", "shape", "switch", "delay", "resize", "echo",
             "lookback", "copy", "ground", "matte", "cut", "segment", "cloud", "handmask",
-            "bodymask", "composite")
+            "bodymask", "composite", "hands", "scene", "output", "channel", "camera",
+            "canvas", "ghost", "history", "media", "lfo", "env", "mod", "macro", "group",
+            "seq", "band", "key", "slot")
+# an effect node: `<file>.<n>`, numbered from 1 (the id rule)
 _PLACE_EFFECT = re.compile(rf"(?!(?:{'|'.join(RESERVED)})(?![a-z0-9_]))"
-                           rf"[a-z][a-z0-9_]*(?:\.{_INSTANCE})?")
+                           r"[a-z][a-z0-9_]*\.[1-9][0-9]*")
 
 
 def instance_name(file: str, n: int) -> str:
-    """An effect instance's name as `FxState` knows it: `acid`, `acid.2`."""
-    return file if n == 1 else f"{file}.{n}"
+    """Effect node `n` of file `file`, as the graph and `FxState` know it:
+    `acid.1`, `acid.2` (`view.node_name`)."""
+    return node_name(file, n)
 
 
 @dataclass(frozen=True)
 class EffectAt:
     """An effect instance the loadable patch's graph names.
 
-    Unplaced: an instance of a file — an extra one, `fx.<file>.<n>.*`
-    (n ≥ 2), its own params and clock, or instance 1, the file's own
-    `fx.<file>.*`, named with no `instance` when the section keeps it on no
-    wire (taken out of the run: kept, unreached, faint on the canvas).
-    Where it draws is its wires (a run from `frame`, a branch), never its
-    `order`; one on no wire has no node.
+    Unplaced: node `<file>.<n>` of a file, its params `<file>.<n>.*`,
+    its own clock; an entry declares it (kept on no wire: unreached, faint
+    on the canvas), and so does a wire naming it. Where it draws is its
+    wires (a run from `frame`, a branch), never its `order`.
 
     Placed: `after` a node — on that node's output, every consumer
     of its picture reading the effect instead — or `into` one — on that
@@ -479,7 +486,7 @@ class EffectAt:
     into: str | None = None
     # how many pictures the instance draws on, each its own slot
     # (`image`/`aux` in, a picture out) with the one set of knobs — slot 1
-    # its own name, slot k `acid.slot.<k>` (`SlotAt`)
+    # its own name, slot k `acid.1.slot.<k>` (`SlotAt`)
     slots: int = 1
 
     def __post_init__(self) -> None:
@@ -504,8 +511,8 @@ class EffectAt:
 
     @property
     def name(self) -> str:
-        """The instance's name (`palette`, `acid.2`): its params' prefix
-        after `fx.`, its node's name in the scene's pipeline."""
+        """The node's id (`palette.1`, `acid.2`): its params' prefix,
+        its node's name in the graph."""
         return instance_name(self.file, self.n)
 
     @property
@@ -768,7 +775,7 @@ def is_aux(w: Wire) -> bool:
 
 
 def split_instance(name: str) -> tuple[str, int]:
-    """`acid.2` → ("acid", 2); `palette` → ("palette", 1)."""
+    """`acid.2` → ("acid", 2); `hands` → ("hands", 1)."""
     head, _, n = name.partition(".")
     return head, int(n) if n else 1
 
@@ -1470,9 +1477,9 @@ def window_ports(wires, n: int, bus_cuts: BusCuts | None = None) -> dict[str, Wi
 
 
 # the params' prefix of a node of a kind not under the id rule, by its kind —
-# the rest of the node's id after the kind's head (`hands.2` → `ghost.2`); an
-# effect's is `fx.<id>`, any other node's its own id (`param_prefix`). An
-# id-rule node's params are `<node id>.<key>` (`node_owner`)
+# the rest of the node's id after the kind's head (`hands.2` → `ghost.2`);
+# any other node's its own id (`param_prefix`). An id-rule node's and an
+# effect's params are `<node id>.<key>` (`node_owner`)
 # DEBT: world-first-instance-is-special
 PARAM_PREFIX = {"hands": "ghost", "channel": "media", "camera": "eye",
                 CANVAS: "output.canvas"}
@@ -1506,14 +1513,12 @@ def hands_of(name: str) -> str:
 
 def param_prefix(name: str) -> str:
     """A wired frame's node id → its params' prefix: `hands.2` → `ghost.2`
-    (its layer and guide too), `channel.a` → `media.a`, `camera` → `eye`,
-    an effect `acid.2` → `fx.acid.2`; any other node's prefix is its own id
-    (an id-rule node's `switch.1` → `switch.1`)."""
+    (its layer and guide too), `channel.a` → `media.a`, `camera` → `eye`;
+    any other node's prefix is its own id (an id-rule node's `switch.1`, an
+    effect's `acid.2`)."""
     kind = "camera" if name == "camera" else wire_node_kind(name, wired=True)
     if kind in ("layer", "guide"):
         name, kind = hands_of(name), "hands"
-    if kind == "effect":
-        return f"fx.{name}"
     head = PARAM_PREFIX.get(kind)
     if head is None:
         return name
@@ -1525,28 +1530,29 @@ _HANDS_W = re.compile(rf"hands(?:\.{_INSTANCE})?")
 _LAYER_W = re.compile(rf"hands(?:\.{_INSTANCE})?\.layer")
 _GUIDE_W = re.compile(rf"hands(?:\.{_INSTANCE})?\.guide")
 _CHANNEL = re.compile(rf"channel\.[{MEDIA_CHANNELS}]")
-# an effect's slot past the first — `acid.slot.2`, `acid.2.slot.3`
+# an effect's slot past the first — `acid.1.slot.2`, `acid.2.slot.3`
 # (slot 1 is the effect's own name and ports)
+# DEBT: effect-first-slot-is-the-effect
 SLOT_WORD = "slot"
 _SLOT = re.compile(rf"({_PLACE_EFFECT.pattern})\.{SLOT_WORD}\.({_INSTANCE})")
 
 
 def slot_name(effect: str, k: int) -> str:
     """Slot `k` of effect instance `effect` as a wire names it: the
-    effect's own name for slot 1, `acid.slot.2` past it."""
+    effect's own name for slot 1, `acid.1.slot.2` past it."""
     return effect if k == 1 else f"{effect}.{SLOT_WORD}.{k}"
 
 
 def slot_of(name: Any) -> tuple[str, int] | None:
-    """`acid.slot.2` → ("acid", 2); None for anything that is no slot past
+    """`acid.1.slot.2` → ("acid.1", 2); None for anything that is no slot past
     the first."""
     m = _SLOT.fullmatch(name) if isinstance(name, str) else None
     return (m.group(1), int(m.group(2))) if m else None
 
 
 def split_slot(name: str) -> tuple[str, int]:
-    """An effect's wire name → (its effect instance, its slot): `acid.slot.2`
-    → ("acid", 2), `acid` → ("acid", 1) — slot 1 is the effect itself."""
+    """An effect's wire name → (its effect node, its slot): `acid.1.slot.2`
+    → ("acid.1", 2), `acid.1` → ("acid.1", 1) — slot 1 is the effect itself."""
     got = slot_of(name)
     return got if got is not None else (name, 1)
 
@@ -1686,7 +1692,7 @@ class GuideAt(_HandsPictureAt):
 class SlotAt:
     """An effect's slot past the first: effect instance `effect` run again on another picture — its own
     `image` and `aux` and its own picture out — with the one set of knobs
-    and the one clock. `acid.slot.2`, `acid.2.slot.3`. Declared by the
+    and the one clock. `acid.1.slot.2`, `acid.2.slot.3`. Declared by the
     effect's entry (`"slots": 2`), never an entry of its own."""
 
     effect: str
@@ -1732,8 +1738,9 @@ DECLARED = ("composite", "switch", "delay", "resize", "matte",
 @dataclass
 class _WireCtx:
     """What a wired frame's wire is checked against: the hands nodes, the
-    effect instances this build has (None: any well-formed name), and the
-    nodes declared of each kind that is declared."""
+    effect files this build has (None: any well-formed name; any node of
+    one may be wired), and the nodes declared of each kind that is
+    declared."""
 
     ghosts: frozenset[str] = frozenset({"hands"})
     effects: set[str] | frozenset[str] | None = None
@@ -1745,7 +1752,7 @@ class _WireCtx:
     # the delays and resizes declared (their names)
     delays: frozenset[str] = frozenset()
     resizes: frozenset[str] = frozenset()
-    # the effects' slots past the first (their names, `acid.slot.2`), None:
+    # the effects' slots past the first (their names, `acid.1.slot.2`), None:
     # any (a drag on the canvas)
     slots: frozenset[str] | None = None
     # the mattes declared (their names)
@@ -1838,7 +1845,7 @@ WIRED_TO_WORDS = ("output.1 …, output.all (image, hands, guide, depth), canvas
                   "cloud")
 WIRED_FROM_WORDS = ("scene, scene.cover, scene.depth, shape, hands …, hands.layer …, "
                     "hands.guide …, pattern, "
-                    "an effect, an effect's slot (acid.slot.2 …), a composite, a switch, "
+                    "an effect, an effect's slot (acid.1.slot.2 …), a composite, a switch, "
                     "a delay, a resize, a matte, a cut, segment.1.fg / .bg / .mask, a hand mask, "
                     "a body mask, "
                     "a channel (channel.a …) or ground")
@@ -1930,14 +1937,15 @@ def wire_error(w: Wire, ctx: _WireCtx | None = None) -> str | None:
         if k == "slot":
             # a slot is its effect's, declared by the effect's entry
             effect, n = split_slot(name)
-            if ctx.effects is not None and effect not in ctx.effects:
-                return f"no {effect} effect in this build"
+            if ctx.effects is not None and split_instance(effect)[0] not in ctx.effects:
+                return f"no {split_instance(effect)[0]} effect in this build"
             if ctx.slots is not None and name not in ctx.slots:
                 have = 1 + sum(1 for x in ctx.slots if effect_of(x) == effect)
                 return SLOT_NOT_DECLARED.format(name=name, effect=effect, have=have,
                                                 s="" if have == 1 else "s", k=n)
-        if k == "effect" and ctx.effects is not None and name not in ctx.effects:
-            return f"no {name} effect in this build"
+        if k == "effect" and ctx.effects is not None \
+                and split_instance(name)[0] not in ctx.effects:
+            return f"no {split_instance(name)[0]} effect in this build"
         if k in ("hands", "layer", "guide"):
             hands = name if k == "hands" else hands_of(name)
             if hands != "hands" and hands not in ctx.ghosts:   # (hands 1 is always there)
@@ -2232,10 +2240,9 @@ class GraphSpec:
         return {f: n for f, n in out.items() if n > 1}
 
     def effect_names(self) -> frozenset[str]:
-        """Every effect instance the section names — by an
-        entry, a wire's end, a slot's effect — the ones that exist
-        while it is landed (`FxState.hold`): instance 1 of a file too, only
-        when named."""
+        """Every effect node the section names — by an entry, a wire's
+        end, a slot's effect — the ones that exist while it is landed
+        (`FxState.hold`)."""
         out = {e.name for e in self.effects}
         out |= {effect_of(name) for w in self.all_wires() for name in (w.src, w.node)
                 if wire_node_kind(name, wired=True) == "slot"}
@@ -2268,7 +2275,7 @@ class GraphSpec:
             nodes.append(d)
         for e in sorted(self.effects, key=lambda e: (e.file, e.n)):
             d = {"kind": "effect", "file": e.file}
-            if e.n != 1:                       # instance 1: no instance key (kept unwired)
+            if e.n != 1:                       # (an entry's instance 1 is implied)
                 d["instance"] = e.n
             if e.slots != 1:                   # its slots, only when more than one
                 d["slots"] = e.slots
@@ -2372,11 +2379,10 @@ def read_graph(section: Any, effects: set[str] | frozenset[str] | None = None) -
     # the wire list — each wire this build cannot honour (no such node or
     # port, a port of another type, two into one port, a loop) is a note and
     # left out; the rest stand
-    known = None
-    if effects is not None:
-        known = set(effects) | {instance_name(f, k) for (f, n) in found for k in range(2, n + 1)}
+    # the effect files on disk (a node's id names its file)
+    present = None if effects is None else frozenset(split_instance(f)[0] for f in effects)
     ctx = _WireCtx(ghosts=frozenset(wired_hands_name(n) for n in hands),
-                   effects=None if known is None else known | {e.name for e in effects_at},
+                   effects=None if present is None else present | {e.file for e in effects_at},
                    composites=frozenset(c.name for c in spec.composites()),
                    switches=frozenset(s.name for s in spec.switches),
                    delays=frozenset(d.name for d in spec.delays),
@@ -2393,7 +2399,7 @@ def read_graph(section: Any, effects: set[str] | frozenset[str] | None = None) -
     wires, wire_notes = _read_wires(raw_wires, ctx)
     if ctx.effects is not None and wire_notes:
         wires, wire_notes = _through_missing(raw_wires, ctx, wires, wire_notes, spec,
-                                             set(effects))
+                                             set(present or ()))
     spec = replace(spec, wires=wires, notes=spec.notes + tuple(wire_notes))
     try:
         spec.wiring()
@@ -2756,7 +2762,7 @@ def output_placement_words(wiring: Wiring, n: int, scene: bool, hands: bool) -> 
 
 
 def _effect_words(name: str) -> str:
-    """An effect instance in words: `palette`, `acid 2`."""
+    """An effect node in words: `palette 1`, `acid 2`."""
     return name.replace(".", " ")
 
 
@@ -5952,11 +5958,11 @@ def generators_of(state) -> frozenset[str]:
 
 
 class Effect(Node):
-    """One effect instance as an image node: one effect file's
-    program (`fx.FxChain`) over its input. `effect` is the instance's name
-    as `FxState` knows it (`acid`, `acid.2`, `palette`) and its params are
-    `fx.<effect>.*`; the node's own `name` is the effect's (a slot's its
-    own, `acid.slot.2`).
+    """One effect node as an image node: one effect file's
+    program (`fx.FxChain`) over its input. `effect` is the node's id
+    as `FxState` knows it (`acid.1`, `acid.2`, `palette.1`) and its params are
+    `<effect>.*`; the node's own `name` is the effect's (a slot's its
+    own, `acid.1.slot.2`).
 
     **Off** this frame — not `FxState.live` (switched off, mix 0, the
     stack bypassed; no target and no order, its place is its
@@ -6470,7 +6476,7 @@ class FieldPicture(Node):
 
 class Slot(Effect):
     """An effect's slot past the first: effect instance `effect` run again on
-    another picture — `acid.slot.2` … — with the instance's knobs, its
+    another picture — `acid.1.slot.2` … — with the instance's knobs, its
     `FxState.live` and its clock, its own `image` and `aux`. Made only where a
     wire says one."""
 
@@ -7446,7 +7452,7 @@ class _Build:
             return None
         src = self._from(f"{name}.image")
         if effect not in self.have:
-            self.g.dormant[name] = f"{name} — no {effect} effect in this build"
+            self.g.dormant[name] = f"{name} — no {split_instance(effect)[0]} effect in this build"
             return src
         if kind == "effect" and effect_ports(name)[0] == FIELD:
             # a field maker; a generator takes no input

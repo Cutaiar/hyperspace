@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/15",
+ "schema": "hyperspace.loadable/16",
  "name": "distort-blocks-sync",
  "note": "Long strips, each row out of step with the next: a picture losing sync, with a colour fringe. The sub band pushes Amount. The right hand's height brings in the colour split; the left hand's height moves the strip height.",
  "graph": {
@@ -21,10 +21,10 @@
    },
    {
     "from": "scene",
-    "to": "blocks.image"
+    "to": "blocks.1.image"
    },
    {
-    "from": "blocks",
+    "from": "blocks.1",
     "to": "output.all.image"
    },
    {
@@ -50,32 +50,32 @@
   "view.speed": 0.3,
   "view.bright": 1.35,
   "camera.zoom": 1.5,
-  "fx.blocks.on": true,
-  "fx.blocks.amount": 0.2,
-  "fx.blocks.cell": 14.0,
-  "fx.blocks.aspect": 16.0,
-  "fx.blocks.rule": 0,
-  "fx.blocks.shape": 4,
-  "fx.blocks.spread": 0.37,
-  "fx.blocks.drift": 5.0,
-  "fx.blocks.split": 0.6
+  "blocks.1.on": true,
+  "blocks.1.amount": 0.2,
+  "blocks.1.cell": 14.0,
+  "blocks.1.aspect": 16.0,
+  "blocks.1.rule": 0,
+  "blocks.1.shape": 4,
+  "blocks.1.spread": 0.37,
+  "blocks.1.drift": 5.0,
+  "blocks.1.split": 0.6
  },
  "routes": [
   {
    "source": "lane:0",
-   "target": "fx.blocks.amount",
+   "target": "blocks.1.amount",
    "op": "push",
    "value": 0.3
   },
   {
    "source": "hand:right.y",
-   "target": "fx.blocks.split",
+   "target": "blocks.1.split",
    "op": "push",
    "value": 0.8
   },
   {
    "source": "hand:left.y",
-   "target": "fx.blocks.cell",
+   "target": "blocks.1.cell",
    "op": "push",
    "value": 0.4
   },

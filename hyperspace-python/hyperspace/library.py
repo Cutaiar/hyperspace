@@ -1531,7 +1531,7 @@ class Marks(_Landings):
 
     def before(self, mark: tuple) -> None:
         """First in a restore: the loaded patch's graph goes back first of all:
-        an effect instance's params (`fx.acid.2.*`) exist before
+        an effect instance's params (`acid.2.*`) exist before
         their values land."""
         gs = getattr(self.lib.loaded_patch, "graph", None)
         if mark[3] is not None and gs is not None:

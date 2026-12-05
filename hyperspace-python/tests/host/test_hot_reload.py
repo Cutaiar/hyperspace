@@ -504,14 +504,19 @@ def test_a_save_of_view_py_keeps_the_node_states_a_switch_picks_and_a_cloud_move
         tmp_path, monkeypatch):
     """A reload of view.py re-classes each node state in the view's store
     (`Deck.targets`): a switch keeps its pick in the renderer's picks
-    (`ViewState.selects`) and a cloud's copies keep moving (`integrate`).
+    (`ViewState.selects`), a cloud's copies keep moving (`integrate`) and an
+    effect node's values stay the ones its params write and its chain reads.
     The reload is a copy of view.py executed into a fresh module (as the
     deck's own test does); the classes are put back afterwards."""
+    from hyperspace import fx as fxmod
     from hyperspace import params as paramsmod
     from hyperspace import view as viewmod
 
     r = boot(tmp_path / "home")
     deck = r.deck
+    fx = deck.reg.fx_state
+    fxmod.declare(deck.reg, fx, fx.hold({"acid.1"}))
+    deck.reg["acid.1.mix"].set(0.25)
     paramsmod.declare_nodes(deck.reg, "switch", ["switch.1"])
     paramsmod.declare_nodes(deck.reg, "cloud", ["cloud.1"])
     deck.reg["switch.1.select"].set(2)
@@ -547,10 +552,15 @@ def test_a_save_of_view_py_keeps_the_node_states_a_switch_picks_and_a_cloud_move
         assert cloud.inst_phase == pytest.approx(before + 0.5)
         deck.reg["switch.1.select"].set(3)
         assert deck.view.selects() == {"switch.1": 3}     # its param still writes it
+        acid = deck.view.nodes["acid.1"]
+        assert type(acid) is fresh.EffectState and acid["mix"] == 0.25
+        deck.reg["acid.1.mix"].set(0.5)
+        assert fx.values["acid.1"] is acid and acid["mix"] == 0.5
     finally:
         for o, cls in kept:
             o.__class__ = cls
     assert type(deck.view.nodes["switch.1"]) is viewmod.SwitchState
+    assert type(deck.view.nodes["acid.1"]) is viewmod.EffectState
 
 
 def test_every_swap_target_lives_in_a_watched_module(tmp_path):

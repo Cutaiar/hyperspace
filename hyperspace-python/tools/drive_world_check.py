@@ -25,8 +25,8 @@ GRAPH = {
     "wires": [
         {"from": "shape", "to": "scene.geometry"},
         {"from": "hands", "to": "scene.geometry"},      # the hands inside the scene, with depth
-        {"from": "scene", "to": "palette.image"},       # one effect after the scene
-        {"from": "palette", "to": "output.all.image"},
+        {"from": "scene", "to": "palette.1.image"},       # one effect after the scene
+        {"from": "palette.1", "to": "output.all.image"},
         {"from": "hands", "to": "hands.layer.hands"},
         {"from": "hands.layer", "to": "output.all.guide"},   # the guide over it, clean
     ],
@@ -40,8 +40,8 @@ BASE = {
     "camera.pan.x": 0.0, "camera.pan.y": 0.0,
     "ghost.on": True, "ghost.alpha": 1.0, "ghost.guide": 1, "ghost.style": 0,
     "dream.on": False,
-    "fx.palette.on": True, "fx.palette.mix": 1.0, "fx.palette.mode": 0,
-    "fx.palette.hue_from": 170.0, "fx.palette.hue_to": 300.0, "fx.palette.sat_from": 0.55,
+    "palette.1.on": True, "palette.1.mix": 1.0, "palette.1.mode": 0,
+    "palette.1.hue_from": 170.0, "palette.1.hue_to": 300.0, "palette.1.sat_from": 0.55,
 }
 # where the still shape stands in its 4D turn: pinned, so a rebuild writes the same files
 POSE = {"rot.phase.XY": 0.0, "rot.phase.XZ": 0.0, "rot.phase.YZ": 0.09,

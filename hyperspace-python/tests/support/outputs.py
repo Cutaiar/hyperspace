@@ -35,7 +35,7 @@ def _src(guide: bool = False, tmp=None):
 W, H = 480, 320                 # the ghost's size: its hand masks line up
 
 
-def rig(ctx, *, effects=("warp",), hands=True, bg=1.0, echoes=False, dim=1.0, guide=0,
+def rig(ctx, *, effects=("warp.1",), hands=True, bg=1.0, echoes=False, dim=1.0, guide=0,
         alpha=1.0, faces=False):
     """A renderer with `effects` on, the ghost hands on (synthetic), the
     master dim and the ground as asked. The run is as a load lands it
@@ -55,7 +55,7 @@ def rig(ctx, *, effects=("warp",), hands=True, bg=1.0, echoes=False, dim=1.0, gu
     r.old_wiring = wiring_for(state_values(fx), specs_of(fx), wired=False)
     r.wiring = wired_wiring(r.old_wiring)
     if faces:
-        fx.values["hueturn"]["on"] = True
+        fx.values["hueturn.1"]["on"] = True
     r.bg_alpha, r.dim = bg, dim
     if echoes:
         with_echoes(r, r.old_wiring)
@@ -88,13 +88,13 @@ def with_echoes(r, words) -> None:
                 and not w["to"].startswith("composite"))
     held = "composite.1" if words.history == "scene+hands" else "scene"
     wires.remove(head)
-    wires += [{"from": held, "to": "delay.1.image"}, {"from": "delay.1", "to": "trail.stack"},
-              {"from": "scene", "to": f"{add}.under"}, {"from": "trail", "to": f"{add}.over"},
+    wires += [{"from": held, "to": "delay.1.image"}, {"from": "delay.1", "to": "trail.1.stack"},
+              {"from": "scene", "to": f"{add}.under"}, {"from": "trail.1", "to": f"{add}.over"},
               {"from": add, "to": head["to"]}]
     nodes += [{"kind": "delay"}, {"kind": "effect", "file": "trail"},
               {"kind": "composite", "blend": "add", **({"instance": k} if k > 1 else {})}]
     sec = {**sec, "nodes": nodes, "wires": wires}
-    r.fx.state.values["trail"].update(on=True, lay=1)       # (lay: add)
+    r.fx.state.values["trail.1"].update(on=True, lay=1)       # (lay: add)
     r._wiredframe_base = sec
     spec = G.read_graph(sec)
     assert not spec.notes, spec.notes

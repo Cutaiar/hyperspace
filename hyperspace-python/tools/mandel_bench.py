@@ -64,7 +64,7 @@ VARIANTS = {"black": {"interior": 0, "skip": 0},
             "coloured": {"interior": 1, "skip": 0}}
 
 
-DEFAULTS = dict(FxState().values["mandel"], on=True)
+DEFAULTS = dict(FxState().values["mandel.1"], on=True)
 
 # the owner's cases (Size 810, Steps 2000, at the seahorse):
 # name, the values over the defaults, and the ms recorded in the environment
@@ -107,7 +107,7 @@ def bench(ctx, chain, st, out, src, view: dict, frames: int) -> float | None:
     timer = PassTimer(ctx)
     if not timer.on:
         return None
-    v = st.values["mandel"]
+    v = st.values["mandel.1"]
     v.clear()
     v.update(DEFAULTS)
     v.update(view)
@@ -115,11 +115,11 @@ def bench(ctx, chain, st, out, src, view: dict, frames: int) -> float | None:
     if chain.mandel is not None and "mandel" in chain.mandel.states:
         chain.mandel.states["mandel"].gate = M.SkipGate(free=chain.mandel.queries)
     for _ in range(M.SKIP_LAG + 2):
-        chain.run_one("mandel", src, out, t, opaque=1)
+        chain.run_one("mandel.1", src, out, t, opaque=1)
         t += 1 / 60
     for _ in range(frames + PassTimer.LAG + 1):
         with timer.time("mandel"):
-            chain.run_one("mandel", src, out, t, opaque=1)
+            chain.run_one("mandel.1", src, out, t, opaque=1)
         timer.end_frame(["mandel"])
         t += 1 / 60
     return timer.medians().get("mandel")
@@ -127,7 +127,7 @@ def bench(ctx, chain, st, out, src, view: dict, frames: int) -> float | None:
 
 def ref_ms(view: dict, cap: int) -> float:
     """The CPU's reference orbit at this view and cap, ms (best of three)."""
-    v = dict(FxState().values["mandel"])
+    v = dict(FxState().values["mandel.1"])
     v.update(view)
     c, z0 = M.terms(complex(v["centre_x"], v["centre_y"]), v)
     best = float("inf")
@@ -160,7 +160,7 @@ def main(argv=None) -> int:
     ctx = moderngl.create_context(standalone=True)
     renderer = ctx.info.get("GL_RENDERER", "?")
     st = FxState()
-    st.values["mandel"].update(on=True)
+    st.values["mandel.1"].update(on=True)
     chain = FxChain(ctx, st)
     src = ctx.texture((w, h), 4)
     out = ctx.framebuffer(color_attachments=[ctx.texture((w, h), 4, dtype="f2")])

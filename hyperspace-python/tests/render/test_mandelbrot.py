@@ -66,16 +66,16 @@ def test_switched_off_after_drawing_unwired_it_leaves_the_ground(ctx, flip):
     off with the wiring as it was, left its last picture on the output —
     its paint wrote nothing. Off, it clears to the ground, on a direct
     output and on a flipped one (the cached-texture path)."""
-    r, s, vs = _wired(ctx, [("mandel", "output.1.image")],
+    r, s, vs = _wired(ctx, [("mandel.1", "output.1.image")],
                       {"mandel": {"on": True, "iters": 64.0, "output": 1}}, flip=flip)
     assert _drawn(ctx, r, s, vs).max() > 100
-    r.fx.state.values["mandel"]["on"] = False
+    r.fx.state.values["mandel.1"]["on"] = False
     assert _drawn(ctx, r, s, vs).max() < 5
 
 
 def test_the_drives_run_only_while_the_effect_draws():
     st = FxState()
-    v = st.values["mandel"]
+    v = st.values["mandel.1"]
     v.update(pan_y=1.0)
     st.advance(0.5)
     assert v["centre_y"] == 0.0
@@ -87,9 +87,9 @@ def test_the_drives_run_only_while_the_effect_draws():
 def test_the_picture_is_the_same_a_second_and_two_hours_in(rig):
     kw = {"centre_x": SEAHORSE.real, "centre_y": SEAHORSE.imag, "zoom": 1e6, "iters": 300.0}
     rig.v.update(kw)
-    rig.chain.run_one("mandel", rig.src, rig.out, 1.0, opaque=1)
+    rig.chain.run_one("mandel.1", rig.src, rig.out, 1.0, opaque=1)
     early = rig.shot()
-    rig.chain.run_one("mandel", rig.src, rig.out, 7231.9, opaque=1)
+    rig.chain.run_one("mandel.1", rig.src, rig.out, 7231.9, opaque=1)
     late = rig.shot()
     assert np.array_equal(early, late)
 
@@ -108,7 +108,7 @@ def test_a_drive_after_rest_measures_where_the_terms_are_now():
     """Measure at c = 0.156i, let the drive rest, set c to −0.8 + 0.156i by
     hand, start again: the first frame moves at the rate measured there,
     not at the old one."""
-    spec = FxState().specs["mandel"]
+    spec = FxState().specs["mandel.1"]
     v = values(**dict(JULIA, c_x=0.0, c_drive_x=1.0))
     M.advance(spec, v, 1 / 60)                   # measured at c = 0.156i
     v["c_drive_x"] = 0.0
@@ -122,7 +122,7 @@ def test_a_drive_after_rest_measures_where_the_terms_are_now():
 
 
 def test_a_drive_at_rest_writes_nothing_and_a_term_stays_in_range():
-    spec = FxState().specs["mandel"]
+    spec = FxState().specs["mandel.1"]
     v = values()
     before = dict(v)
     M.advance(spec, v, 0.5)
@@ -140,7 +140,7 @@ def test_a_drive_held_an_hour_moves_by_the_view_and_no_more():
     jumps (nearer 10¹³× the step nears the centre's last digit: the deep
     tier's reach) — and a step of the drive an hour in moves the
     picture on screen as a step a second in does."""
-    spec = FxState().specs["mandel"]
+    spec = FxState().specs["mandel.1"]
     v = values(zoom=1e9, centre_x=-0.75, pan_x=0.01)
     for _ in range(3600 * 60):
         M.advance(spec, v, 1 / 60)
@@ -158,7 +158,7 @@ def test_a_drive_held_an_hour_moves_by_the_view_and_no_more():
 def test_a_drive_moves_the_picture_through_the_pass(rig):
     rig.v.update(pan_x=1.0)
     rig.shot(iters=32.0)
-    rig.chain.run_one("mandel", rig.src, rig.out, 0.2, opaque=1)
+    rig.chain.run_one("mandel.1", rig.src, rig.out, 0.2, opaque=1)
     assert rig.v["centre_x"] == pytest.approx(-0.5 + 0.2 * M.VIEW)
 
 
@@ -194,7 +194,7 @@ def test_a_pan_and_dive_move_by_the_view_at_any_depth():
     view-height rate, one view height a second; z0 there is an off-screen
     term, moved by the view times its measured scale, never faster than the
     view."""
-    spec = FxState().specs["mandel"]
+    spec = FxState().specs["mandel.1"]
     moved = []
     for zoom in (1.0, 1e6):
         v = values(zoom=zoom, centre_x=-0.5, pan_x=1.0)
@@ -218,7 +218,7 @@ def test_a_step_of_a_drive_moves_nothing_until_the_next_frame(rig):
 
 
 def test_an_unused_term_and_pan_keep_their_rates_and_the_rate_never_jumps():
-    spec = FxState().specs["mandel"]
+    spec = FxState().specs["mandel.1"]
     h = M.view_height(1.7)
     v = values(**dict(JULIA, slice=0.0, centre_x=-0.5, c_drive_x=1.0))   # c is the screen
     before = v["c_x"]
@@ -405,12 +405,12 @@ def test_the_direct_tier_is_its_float32_twin_and_the_oracle(rig, kw):
 def test_the_mandel_gl_objects_are_freed_on_delete_and_reload(rig, how):
     rig.shot(iters=32.0)
     gl = rig.chain.mandel
-    st = gl.states["mandel"]
+    st = gl.states["mandel.1"]
     assert st.border.tex is not None            # the skip ran: three targets made
     if how == "delete":
         rig.st.hold([])                         # a patch without it lands
         rig.chain.tick()
-        assert "mandel" not in rig.chain.mandel.states
+        assert "mandel.1" not in rig.chain.mandel.states
         assert st.border.tex is None and st.tiles.tex is None and st.ref.tex is None
     elif how == "module-reload":
         class Old(M.Gl):        # what a live Gl is once mandel.py is reloaded
@@ -472,22 +472,22 @@ def test_the_smooth_count_holds_for_every_power(p):
 
 @pytest.mark.slow
 def test_with_nothing_wired_in_it_draws_the_whole_frame(ctx):
-    """The owner's report: mandel → output.1 with nothing into mandel.image
+    """The owner's report: mandel → output.1 with nothing into mandel.1.image
     was black, with no note. It paints the whole frame from nothing, so it
     draws — the same picture as with a picture wired in (at mix 1 that
     picture is not seen) — and an ordinary effect with no input still reads
     nothing."""
     on = {"mandel": {"on": True, "iters": 64.0, "output": 1}}
-    r, s, vs = _wired(ctx, [("mandel", "output.1.image")], on)
+    r, s, vs = _wired(ctx, [("mandel.1", "output.1.image")], on)
     alone = _drawn(ctx, r, s, vs)
     assert alone.max() > 100, "the frame is black with nothing wired in"
     g = r._graph
-    assert "mandel" in g.nodes and g.nodes["mandel"].inputs["image"] is None
-    assert "mandel" not in g.dormant
-    r2, s2, vs2 = _wired(ctx, [("scene", "mandel.image"), ("mandel", "output.1.image")], on)
+    assert "mandel.1" in g.nodes and g.nodes["mandel.1"].inputs["image"] is None
+    assert "mandel.1" not in g.dormant
+    r2, s2, vs2 = _wired(ctx, [("scene", "mandel.1.image"), ("mandel.1", "output.1.image")], on)
     fed = _drawn(ctx, r2, s2, vs2)
     assert np.abs(alone - fed).max() <= 2.0
-    r3, s3, vs3 = _wired(ctx, [("acid", "output.1.image")], {"acid": {"on": True}})
+    r3, s3, vs3 = _wired(ctx, [("acid.1", "output.1.image")], {"acid": {"on": True}})
     assert _drawn(ctx, r3, s3, vs3).max() < 5
 
 
@@ -513,7 +513,7 @@ def test_z0_at_zero_on_the_mandelbrot_slice_does_not_lurch():
     term the picture ignores and ran at a whole view a second: 15 frames at
     full throw took z₀ to 0.75. A used term the measure cannot read starts
     at `TERM_RATE` of the view; only an unused one keeps the full rate."""
-    spec = FxState().specs["mandel"]
+    spec = FxState().specs["mandel.1"]
     v = values(z0_drive_x=1.0)
     for _ in range(15):
         M.advance(spec, v, 1 / 60)

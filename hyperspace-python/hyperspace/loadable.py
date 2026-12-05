@@ -326,9 +326,9 @@ class GraphSection:
 
     Landing a graph (`land`) is a scene-setter over three objects:
 
-    - **the registry**: an extra effect instance's params, `fx.acid.2.*`
-      (`FxState.set_instances` + `fx.declare`: its own on, mix, order,
-      clock — patch params, so the loadable patch's `values` carry them),
+    - **the registry**: each effect node's params, `acid.1.*`, `acid.2.*`
+      (`FxState.hold` + `fx.declare`: its own on, mix, speed, blend and
+      knobs — patch params, so the loadable patch's `values` carry them),
       and an extra hands node's, `ghost.2.*` (`ghost.register`: the
       loadable patch's, like `ghost.*`, its values in the loadable patch's `values`, on a
       `GhostState` of its own that is kept while the app runs and follows the
@@ -342,8 +342,8 @@ class GraphSection:
       the frame is built from: `graph.EMPTY` with nothing landed) and
       `Renderer.ghost_states` (the extra hands nodes' states, each drawn
       by its own `Ghost`);
-    - **the effects**: exactly the instances the section
-      names exist (`FxState.hold`) — instance 1 of a file too.
+    - **the effects**: exactly the nodes the section names exist
+      (`FxState.hold`).
 
     Owned by `LoadedPatch` (`LoadedPatch.graph`); the app and the tools attach the
     renderer."""
@@ -977,7 +977,7 @@ class LoadedPatch:
         notes += graph_notes
         # 1. what the file names that a loadable patch may not carry — all parsed
         #    before anything lands, so a bad row leaves the state alone. An
-        #    id of a node instance (`fx.acid.2.mix`, `ghost.2.on`) is looked
+        #    id of a node instance (`acid.2.mix`, `ghost.2.on`) is looked
         #    at once this file's graph has landed — against the params that
         #    graph holds, never the ones the last loadable patch's graph left
         values: dict[str, Any] = {}
@@ -1005,7 +1005,7 @@ class LoadedPatch:
                   or schema.effect_of(pid) is not None):
                 # (a switch's `select` too — its graph declares it;
                 # and a resize's, matte's and cut's values; and every
-                # effect's — instance 1 exists only where its graph names it)
+                # effect node's — it exists only where its graph names it)
                 later[pid] = v
             elif p is None:
                 unknown.append(pid)

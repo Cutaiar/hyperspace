@@ -52,7 +52,7 @@ def test_a_node_from_the_add_menu_follows_the_pointer_by_its_centre(rig, monkeyp
     ui_graph.add_render(rig.panel, ui_graph.render_edit(rig.panel), "effect", "wobble",
                         ui_graph.InHand((-600.0, 700.0)))
     _point(rig, probe, (200.0, 400.0))
-    nid = "render:wobble"
+    nid = "render:wobble.1"
     assert st["carry"]["ids"] == [nid]
     assert _centre(rig, nid) == pytest.approx((200.0, 400.0), abs=2.0)
     _point(rig, probe, (350.0, 300.0))
@@ -82,7 +82,7 @@ def test_a_click_over_a_cable_splices_the_node_in_hand(rig, monkeypatch):
     assert _run(gs) == ()                            # … and nothing done until the click
     _click(rig)
     assert st["carry"] is None
-    assert _run(gs) == ("wobble",)
+    assert _run(gs) == ("wobble.1",)
 
 
 def test_escape_puts_the_node_down_and_splices_nothing(rig, monkeypatch):
@@ -98,7 +98,7 @@ def test_escape_puts_the_node_down_and_splices_nothing(rig, monkeypatch):
     io.add_key_event(imgui.Key.escape, False)
     frame(rig.panel)
     assert st["carry"] is None and _run(gs) == ()
-    assert _centre(rig, "render:wobble") == pytest.approx(mid, abs=2.0)
+    assert _centre(rig, "render:wobble.1") == pytest.approx(mid, abs=2.0)
 
 
 def test_only_the_add_menu_puts_a_node_in_hand(rig, monkeypatch):

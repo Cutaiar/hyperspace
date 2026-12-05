@@ -1,13 +1,13 @@
 {
- "schema": "hyperspace.loadable/15",
+ "schema": "hyperspace.loadable/16",
  "name": "MOD ENERGY",
  "note": "plan 28 N1's fixture preset: the right hand's energy, smoothed, times band 0, into the acid's mix",
  "values": {
   "fx.on": true,
-  "fx.acid.on": true
+  "acid.1.on": true
  },
  "routes": [
-  {"source": "mod:2", "target": "fx.acid.mix", "op": "position", "value": 1.0}
+  {"source": "mod:2", "target": "acid.1.mix", "op": "position", "value": 1.0}
  ],
  "modifiers": [
   {"id": "mod.1", "kind": "smooth", "in": ["hand:right.energy"], "attack": 0.05, "release": 0.6},
@@ -22,8 +22,8 @@
  "nodes": [],
  "wires": [
   {"from": "shape", "to": "scene.geometry"},
-  {"from": "scene", "to": "acid.image"},
-  {"from": "acid", "to": "output.all.image"},
+  {"from": "scene", "to": "acid.1.image"},
+  {"from": "acid.1", "to": "output.all.image"},
   {"from": "hands.layer", "to": "output.all.hands"},
   {"from": "hands.layer", "to": "output.all.guide"},
   {"from": "pattern", "to": "shape.faces"},

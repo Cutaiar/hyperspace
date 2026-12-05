@@ -1,7 +1,7 @@
 """Old loadable patches as wires, and wires back as old values.
 
-An effect's place in the picture used to be a number: `fx.<n>.order`
-in the stack, `fx.<n>.target` (the frame or the faces), and the faces' and
+An effect's place in the picture used to be a number: `fx.<file>.order`
+in the stack, `fx.<file>.target` (the frame or the faces), and the faces' and
 backdrop's channel were `view.media` / `backdrop.channel`. The free graph
 says all of that as wires, so a loadable patch written before it has to be read as
 wires (`migrate`). A save always writes the newest schema
@@ -75,7 +75,6 @@ from hyperspace.schema import (
     BUS_KEY,
     GROUPS_KEY,
     LOADABLE_KIND,
-    effect_of,
     group_number,
     schema_version,
     wire_end,
@@ -135,10 +134,15 @@ FOURTEEN_SCHEMA = f"{LOADABLE_KIND}/14"
 FOURTEEN = 14
 # `/15` is `/14` with every node of an id-rule kind `<kind>.<n>` from 1 and
 # its params `<node id>.<key>`, a keyed node's knobs `<node id>.key.<knob>`
-# (`idrule.loadable`). What every save writes
+# (`idrule.loadable`)
 FIFTEEN_SCHEMA = f"{LOADABLE_KIND}/15"
 FIFTEEN = 15
-SAVE_SCHEMA = FIFTEEN_SCHEMA
+# `/16` is `/15` with every effect node `<file>.<n>` from 1, its params
+# `<node id>.<key>` (no `fx.`), its slots `<node id>.slot.<k>`
+# (`idrule.loadable`). What every save writes
+SIXTEEN_SCHEMA = f"{LOADABLE_KIND}/16"
+SIXTEEN = 16
+SAVE_SCHEMA = SIXTEEN_SCHEMA
 # an old section's first backdrop, which an effect placed after the scene sat after
 OLD_BACKDROP = "backdrop"
 # the keys `/10` retired: the module labels and the desk templates
@@ -172,7 +176,9 @@ CHANNELS = "abcdefgh"
 DEFAULT_ORDER, DEFAULT_MIX = 50, 1.0
 Specs = dict[str, tuple[int, float]]   # effect name -> its file's (@order, @mix)
 
-_RETIRED_FX = re.compile(r"fx\..+\.(order|target)")
+# (read after the first `idrule` pass: an effect node's `acid.1.order`)
+_RETIRED_FX = re.compile(rf"(?!(?:{'|'.join(G.ID_RULE_KINDS)})\.)[a-z][a-z0-9_]*"
+                         r"\.[1-9][0-9]*\.(order|target)")
 # the load note for an effect left out of a run while the loadable patch drives it
 LEFT_OUT = "{name} was off, so it is not in the run: wire it in on GRAPH to use it"
 
@@ -282,6 +288,17 @@ def _drop_driven(doc: dict, pid: str, desk: list | None = None) -> bool:
 
 # ---------------------------------------------------------------- the section as wires
 
+def effect_of(pid: Any) -> str | None:
+    """The effect node an effect's own param `<file>.<n>.<key>` is of, a
+    retired file's too (`RETIRED_SPECS`: `huecycle.1.spread` → `huecycle.1`);
+    None for any other id."""
+    got = G.effect_owner(pid)
+    if got is not None or not isinstance(pid, str):
+        return got
+    head, n, _ = (pid.split(".") + ["", ""])[:3] if pid.count(".") == 2 else ("", "", "")
+    return f"{head}.{n}" if head in RETIRED_SPECS and n.isdecimal() else None
+
+
 def _values(doc: dict) -> dict:
     """`doc`'s values, the dict itself (made when it has none, so what is
     written into it stays in the document)."""
@@ -299,13 +316,13 @@ def _spec_of(specs: Specs | None, name: str) -> tuple[int, float]:
 def _mix_of(values: dict, name: str, specs: Specs | None = None) -> float:
     default = float(_spec_of(specs, name)[1])
     try:
-        return float(values.get(f"fx.{name}.mix", default))
+        return float(values.get(f"{name}.mix", default))
     except (TypeError, ValueError):
         return default
 
 
 def _is_on(values: dict, name: str) -> bool:
-    return bool(values.get(f"fx.{name}.on", False))
+    return bool(values.get(f"{name}.on", False))
 
 
 def _file_order(specs: Specs | None, name: str) -> int:
@@ -324,14 +341,15 @@ def _live(values: dict, specs: Specs | None, driven_fx: set[str], name: str) -> 
 
 
 def _order_of(values: dict, specs: Specs | None, name: str) -> int:
-    got = values.get(f"fx.{name}.order")
+    got = values.get(f"{name}.order")
     return int(got) if isinstance(got, (int, float)) and not isinstance(got, bool) \
         else _file_order(specs, name)
 
 
 def _candidates(values: dict, specs: Specs | None) -> list[str]:
-    """Every effect instance the values or the specs name."""
-    names = set(specs or ())
+    """Every effect node the values or the specs name (a file's first)."""
+    names = {f if G.wire_node_kind(f) == "effect" else G.instance_name(f, 1)
+             for f in specs or ()}
     names.update(n for n in (effect_of(k) for k in values) if n)
     if specs:                       # an effect no file is to hand for is not in this build
         names = {n for n in names if n in specs or n.partition(".")[0] in specs}
@@ -418,7 +436,7 @@ def _members(values: dict, specs: Specs | None, driven: frozenset[str],
         if name in taken:
             continue
         if _live(values, specs, driven_fx, name):
-            side = 1 if values.get(f"fx.{name}.target", 0) == 1 else 0
+            side = 1 if values.get(f"{name}.target", 0) == 1 else 0
             runs[side].append(name)
         elif name in driven_fx:
             left_out.append(name)
@@ -591,11 +609,12 @@ def specs_of(fx: Any) -> Specs:
 
 def state_values(fx: Any) -> dict:
     """An `FxState`'s settings as loadable patch values (`fx.on`, `fx.mix`, every
-    `fx.<n>.<key>`): what a meta controller that set them by hand hands `wiring_for`."""
+    node's `<node id>.<key>`): what a meta controller that set them by hand hands
+    `wiring_for`."""
     out: dict[str, Any] = {"fx.on": bool(getattr(fx, "on", True)),
                            "fx.mix": float(getattr(fx, "mix", 1.0))}
     for name, v in sorted((getattr(fx, "values", None) or {}).items()):
-        out.update({f"fx.{name}.{k}": x for k, x in v.items()})
+        out.update({f"{name}.{k}": x for k, x in v.items()})
     return out
 
 
@@ -1709,9 +1728,9 @@ def slots_of_copies(section: Any) -> tuple[Any, dict[str, str], list[str]]:
     made a slot of the effect it drew again: (the section, a copy's name → its slot's name, the notes).
 
     The rule: a section's copies of one effect instance, lowest copy
-    instance first, become that effect's next slots — `copy` of `acid`
-    with `acid` holding one slot is `acid.slot.2`, the next copy of `acid`
-    `acid.slot.3`. The effect's entry says `slots` (an entry is added for
+    instance first, become that effect's next slots — `copy` of `acid.1`
+    with `acid.1` holding one slot is `acid.1.slot.2`, the next copy of
+    `acid.1` `acid.1.slot.3`. The effect's entry says `slots` (an entry is added for
     an effect only its wires named); every wire end naming the copy (its
     picture out, its `image` and `aux` in) and a `keys` member names the
     slot. A slot runs the effect on its own picture with the one set of
@@ -1881,13 +1900,13 @@ HUE_ABS_NOTE = ("{row}: a row that placed Hue cycle's Spread (0 … 4) places th
 HUE_RINGS_NOTE = ("{row}: Hue cycle's Rings is two Scales of the bands now (1 − Rings and "
                   "Rings), so this row is left out")
 _HUE_BASE = re.compile(r"^huecycle(?:\.(\d+))?(?=\.|$)")
-_HUE_PARAM = re.compile(r"^fx\.huecycle(?:\.(\d+))?\.([a-z_][a-z0-9_]*)$")
+_HUE_PARAM = re.compile(r"^huecycle\.(\d+)\.([a-z_][a-z0-9_]*)$")
 _ROW_LISTS = ("routes", "desk", "bindings")
 
 
 def _effect_base(name: str) -> str:
-    """`scale.2.image` → `scale.2`; `hueturn.slot.2` → `hueturn`: the effect
-    instance a wire's end names."""
+    """`scale.2.image` → `scale.2`; `hueturn.1.slot.2` → `hueturn.1`: the effect
+    node a wire's end names."""
     parts = name.split(".")
     return parts[0] + (f".{parts[1]}" if len(parts) > 1 and parts[1].isdigit() else "")
 
@@ -1982,10 +2001,10 @@ def retire_hue_cycle(nodes: list, wires: list, rest: dict, ports: list | None = 
     out_wires = [w for w in out_wires if not any(w is k for k in knob_fields)]
     notes: list[str] = []
     band: list[dict] = []
-    spread_to: dict[str, str] = {}      # a Hue cycle → its bands' × (`fx.scale.<n>.mul`)
+    spread_to: dict[str, str] = {}      # a Hue cycle → its bands' × (`scale.<n>.mul`)
     for old in olds:
         if old not in drawn:
-            values.update({f"fx.{renames[old]}.{k}": v for k, v in knobs.get(old, {}).items()
+            values.update({f"{renames[old]}.{k}": v for k, v in knobs.get(old, {}).items()
                            if k not in HUE_CYCLE_DEFAULTS})
             notes.append(HUE_TURN_NOTE.format(old=old, new=renames[old]))
             continue
@@ -2003,16 +2022,16 @@ def retire_hue_cycle(nodes: list, wires: list, rest: dict, ports: list | None = 
         had = knobs.get(old, {})
         r = float(had.get("rings", HUE_CYCLE_DEFAULTS["rings"]))
         sp = float(had.get("spread", HUE_CYCLE_DEFAULTS["spread"]))
-        pre = f"fx.{new}."
+        pre = f"{new}."
         values.update({pre + k: v for k, v in had.items() if k not in HUE_CYCLE_DEFAULTS})
         for name, kv in ((line, {"angle": 0.7853981633974483, "scale": 1.4142135623730951,
                                  "out": 0}),
                          (rings, {"scale": 2.0, "out": 0}),
                          (wa, {"mul": 1.0 - r, "offset": 0.0}), (wb, {"mul": r, "offset": 0.0}),
                          (add, {"how": 0}), (spread, {"mul": sp, "offset": 0.0})):
-            values[f"fx.{name}.on"] = True
-            values.update({f"fx.{name}.{k}": v for k, v in kv.items()})
-        spread_to[old] = f"fx.{spread}.mul"
+            values[f"{name}.on"] = True
+            values.update({f"{name}.{k}": v for k, v in kv.items()})
+        spread_to[old] = f"{spread}.mul"
         for w in knob_fields:
             if w["to"].rpartition(".")[0] != new:
                 continue
@@ -2034,7 +2053,7 @@ def retire_hue_cycle(nodes: list, wires: list, rest: dict, ports: list | None = 
             return pid
         if m.group(2) == "spread" and old in spread_to:
             return spread_to[old]
-        return f"fx.{renames[old]}.{m.group(2)}"
+        return f"{renames[old]}.{m.group(2)}"
 
     def row(r: Any, where: str) -> Any:
         if not isinstance(r, dict):
@@ -2435,9 +2454,9 @@ def retire_lookbacks(nodes: list, wires: list, rest: dict, ports: list | None = 
             maker = role["deep"] if k > depth else role["delay"]
             wl.append(wire(maker, f"{read}.stack"))
             pins[(old, k)] = read
-            values[f"fx.{read}.on"] = True
-            values[f"fx.{read}.at"] = float(k - 1)
-            values[f"fx.{read}.between"] = 1
+            values[f"{read}.on"] = True
+            values[f"{read}.at"] = float(k - 1)
+            values[f"{read}.between"] = 1
             notes.append(LB_ECHO_NOTE.format(pin=f"{old}.echo.{k}", read=read, delay=maker,
                                              at=k - 1))
         new_wires += wl
@@ -2447,11 +2466,11 @@ def retire_lookbacks(nodes: list, wires: list, rest: dict, ports: list | None = 
                 values.pop(pre + k, None)
         darken = _num(v["darken"], LB_DEFAULTS["darken"])
         if curve_on:
-            values[f"fx.{role['curve']}.on"] = True
-            values[f"fx.{role['curve']}.shape"] = min(max(
+            values[f"{role['curve']}.on"] = True
+            values[f"{role['curve']}.shape"] = min(max(
                 math.log(max(contrast, 1e-6)) / math.log(4.0), -1.0), 1.0)
-        values[f"fx.{role['fade']}.on"] = True
-        values[f"fx.{role['fade']}.level"] = min(max(1.0 - darken, 0.0), 1.0)
+        values[f"{role['fade']}.on"] = True
+        values[f"{role['fade']}.level"] = min(max(1.0 - darken, 0.0), 1.0)
         values.update({f"{role['fade']}.key.{k}": x for k, x in LB_KEY.items()})
         values.update({f"{role['resize']}.size": LB_RESIZE, f"{role['resize']}.aspect": 0,
                        f"{role['resize']}.fit": 0, f"{role['resize']}.filter": 0})
@@ -2467,10 +2486,10 @@ def retire_lookbacks(nodes: list, wires: list, rest: dict, ports: list | None = 
                                f"{d}.hz": round(min(max(1.0 / gap, LB_HZ[0]), LB_HZ[1]), 3)})
         if "trail" in role:
             t = role["trail"]
-            values[f"fx.{t}.on"] = echoes > 0
-            values[f"fx.{t}.level"] = _num(v["echo_mix"], LB_DEFAULTS["echo_mix"])
-            values[f"fx.{t}.fade"] = _num(v["fade"], LB_DEFAULTS["fade"])
-            values[f"fx.{t}.lay"] = 0
+            values[f"{t}.on"] = echoes > 0
+            values[f"{t}.level"] = _num(v["echo_mix"], LB_DEFAULTS["echo_mix"])
+            values[f"{t}.fade"] = _num(v["fade"], LB_DEFAULTS["fade"])
+            values[f"{t}.lay"] = 0
             if echoes <= 0:
                 notes.append(LB_NONE_NOTE.format(old=old))
         occlude = min(max(_num(v["occlude"], LB_DEFAULTS["occlude"]), 0.0), 1.0)
@@ -2539,12 +2558,12 @@ def retire_lookbacks(nodes: list, wires: list, rest: dict, ports: list | None = 
         keep = [pid] if lb == "lookback" and k in LB_SHARED else []
         if role is None:
             return keep
-        new = {"echo_mix": [f"fx.{role['trail']}.level"] if "trail" in role else [],
-               "fade": [f"fx.{role['trail']}.fade"] if "trail" in role else [],
+        new = {"echo_mix": [f"{role['trail']}.level"] if "trail" in role else [],
+               "fade": [f"{role['trail']}.fade"] if "trail" in role else [],
                "echoes": [f"{role['delay']}.depth"],
                "gap": [],
-               "darken": [f"fx.{role['fade']}.level"],
-               "contrast": [f"fx.{role['curve']}.shape"] if "curve" in role else [],
+               "darken": [f"{role['fade']}.level"],
+               "contrast": [f"{role['curve']}.shape"] if "curve" in role else [],
                "occlude": [f"{c}.amount" for c in (role.get("cut"), role.get("cover_cut"))
                            if c is not None],
                "res": []}[k]
@@ -2746,17 +2765,17 @@ def master_switch(values: dict, ours: set[str], out_nodes: list, wires: list, re
         values["fx.on"] = True
         what.append("fx.on is on")
         for o in others:
-            if values.get(f"fx.{o}.on") is True:
-                values[f"fx.{o}.on"] = False
+            if values.get(f"{o}.on") is True:
+                values[f"{o}.on"] = False
     if mix != 1.0:
         values["fx.mix"] = 1.0
         what.append(f"fx.mix is 1 (was {mix:g})")
         for o in others:
-            own = values.get(f"fx.{o}.mix")
+            own = values.get(f"{o}.mix")
             if not isinstance(own, (int, float)) or isinstance(own, bool):
                 own = (specs or {}).get(G.split_instance(o)[0],
                                         (DEFAULT_ORDER, DEFAULT_MIX))[1]
-            values[f"fx.{o}.mix"] = own * mix
+            values[f"{o}.mix"] = own * mix
     if what:
         notes.append(note.format(what=" and ".join(what)))
         for key in _ROW_LISTS:
@@ -2862,7 +2881,7 @@ DREAM_OFF_NOTE = ("{old} was off, with nothing to turn it on: it drew nothing, s
                   "out — spawn the dream starter to dream again")
 DREAM_SECOND_NOTE = "{old} is a second dream, which drew nothing (one live dream): left out"
 DREAM_LINGER_NOTE = ("{old}'s linger (dream.mask_decay {was:g}) merges into Hold "
-                     "(fx.{dream}.k): its region fades with its picture now")
+                     "({dream}.k): its region fades with its picture now")
 DREAM_SCENE_TINT_NOTE = ("{old}'s tint from the scene keeps its chosen colour ({hue:g}°) on "
                          "{palette}")
 DREAM_ROW_NOTE = "{row}: {old} has no part now: left out"
@@ -3047,38 +3066,38 @@ def retire_dreams(nodes: list, wires: list, rest: dict, ports: list | None = Non
         values.update({f"{r}.size": DREAM_RESIZE.get(res, 5), f"{r}.aspect": 0, f"{r}.fit": 0,
                        f"{r}.filter": 0})
         values.update({f"{r}.key.{k}": x for k, x in DREAM_KEY.items()})
-        values.update({f"fx.{d}.on": bool(v["on"]), f"fx.{d}.mix": 1.0, f"fx.{d}.blend": 0,
-                       f"fx.{d}.k": min(max(_num(v["k"], 0.05), NEW_K[0]), NEW_K[1])})
+        values.update({f"{d}.on": bool(v["on"]), f"{d}.mix": 1.0, f"{d}.blend": 0,
+                       f"{d}.k": min(max(_num(v["k"], 0.05), NEW_K[0]), NEW_K[1])})
         for k in DREAM_WORKER:          # (whole numbers but strength: an old file's 2.0 is 2)
-            values[f"fx.{d}.{k}"] = (_num(v[k], DREAM_DEFAULTS[k]) if k == "step"
+            values[f"{d}.{k}"] = (_num(v[k], DREAM_DEFAULTS[k]) if k == "step"
                                      else round(_num(v[k], DREAM_DEFAULTS[k])))
         mix, darken = _num(v["mix"], 0.7), _num(v["darken"], 0.1)
-        values.update({f"fx.{f}.on": True, f"fx.{f}.mix": 1.0,
-                       f"fx.{f}.level": min(max(mix, 0.0), 1.0)})
+        values.update({f"{f}.on": True, f"{f}.mix": 1.0,
+                       f"{f}.level": min(max(mix, 0.0), 1.0)})
         if "darken" in role:
             dk = role["darken"]
-            values.update({f"fx.{dk}.on": True, f"fx.{dk}.mix": 1.0,
-                           f"fx.{dk}.level": min(max(1.0 - darken, 0.0), 1.0)})
+            values.update({f"{dk}.on": True, f"{dk}.mix": 1.0,
+                           f"{dk}.level": min(max(1.0 - darken, 0.0), 1.0)})
         if "hueturn" in role:
             h = role["hueturn"]
-            values.update({f"fx.{h}.on": True, f"fx.{h}.mix": 1.0, f"fx.{h}.speed": 0.0,
-                           f"fx.{h}.turn": hue % 360.0, f"fx.{h}.sat": sat,
-                           f"fx.{h}.paint": 0.0})
+            values.update({f"{h}.on": True, f"{h}.mix": 1.0, f"{h}.speed": 0.0,
+                           f"{h}.turn": hue % 360.0, f"{h}.sat": sat,
+                           f"{h}.paint": 0.0})
         if "palette" in role:
             pl = role["palette"]
-            values.update({f"fx.{pl}.on": True, f"fx.{pl}.mix": tint, f"fx.{pl}.mode": 1,
-                           f"fx.{pl}.anchors": 2, f"fx.{pl}.a1_hue": 0.0,
-                           f"fx.{pl}.a1_sat": 0.0, f"fx.{pl}.a1_val": 0.0,
-                           f"fx.{pl}.a2_hue": _num(v["tint_hue"], 200.0),
-                           f"fx.{pl}.a2_sat": _num(v["tint_sat"], 1.0),
-                           f"fx.{pl}.a2_val": 1.0})
+            values.update({f"{pl}.on": True, f"{pl}.mix": tint, f"{pl}.mode": 1,
+                           f"{pl}.anchors": 2, f"{pl}.a1_hue": 0.0,
+                           f"{pl}.a1_sat": 0.0, f"{pl}.a1_val": 0.0,
+                           f"{pl}.a2_hue": _num(v["tint_hue"], 200.0),
+                           f"{pl}.a2_sat": _num(v["tint_sat"], 1.0),
+                           f"{pl}.a2_val": 1.0})
             if round(_num(v["tint_from"], 0)) == 1:
                 notes.append(DREAM_SCENE_TINT_NOTE.format(old="dream", palette=pl,
                                                           hue=_num(v["tint_hue"], 200.0)))
         if "curve" in role:
             c = role["curve"]
-            values.update({f"fx.{c}.on": True, f"fx.{c}.mix": 1.0, f"fx.{c}.invert": 0,
-                           f"fx.{c}.shape": min(max(
+            values.update({f"{c}.on": True, f"{c}.mix": 1.0, f"{c}.invert": 0,
+                           f"{c}.shape": min(max(
                                math.log(max(contrast, 1e-6)) / math.log(4.0), -1.0), 1.0)})
         if _num(v["mask_decay"], 0.99) != DREAM_DEFAULTS["mask_decay"]:
             notes.append(DREAM_LINGER_NOTE.format(old="dream", was=_num(v["mask_decay"], 0.99),
@@ -3117,13 +3136,13 @@ def retire_dreams(nodes: list, wires: list, rest: dict, ports: list | None = Non
         if not built or k is None or k in DREAM_GONE:
             return None
         if k in DREAM_WORKER or k in ("on", "k"):
-            return f"fx.{role['dream']}.{k}"
-        return {"mix": f"fx.{role['fade']}.level", "darken": f"fx.{role.get('darken')}.level",
-                "contrast": f"fx.{role.get('curve')}.shape",
-                "hue": f"fx.{role.get('hueturn')}.turn", "sat": f"fx.{role.get('hueturn')}.sat",
-                "tint": f"fx.{role.get('palette')}.mix",
-                "tint_hue": f"fx.{role.get('palette')}.a2_hue",
-                "tint_sat": f"fx.{role.get('palette')}.a2_sat"}[k]
+            return f"{role['dream']}.{k}"
+        return {"mix": f"{role['fade']}.level", "darken": f"{role.get('darken')}.level",
+                "contrast": f"{role.get('curve')}.shape",
+                "hue": f"{role.get('hueturn')}.turn", "sat": f"{role.get('hueturn')}.sat",
+                "tint": f"{role.get('palette')}.mix",
+                "tint_hue": f"{role.get('palette')}.a2_hue",
+                "tint_sat": f"{role.get('palette')}.a2_sat"}[k]
 
     k0 = min(max(_num(v["k"], 0.05), OLD_K[0]), OLD_K[1])
 
@@ -3171,7 +3190,7 @@ def retire_dreams(nodes: list, wires: list, rest: dict, ports: list | None = Non
         if k == "k" and op in ("abs", "abs14", "position", "push"):
             notes.append(DREAM_K_NOTE.format(row=label))
         if k == "darken" and op in ("abs", "abs14", "position"):
-            notes.append(DREAM_DARKEN_NOTE.format(row=label, fade=f"fx.{role['darken']}"))
+            notes.append(DREAM_DARKEN_NOTE.format(row=label, fade=f"{role['darken']}"))
         return [out]
 
     def macros(ms: dict) -> dict:
@@ -3352,7 +3371,7 @@ def thirteen(doc: dict, clouds: tuple[str, ...] | list[str] = ()) -> tuple[dict,
             n = i + 1
             name = G.node_name("cloud", n)
             # (the cut names the cloud as the meta controller did: `cloud`, `cloud.2`)
-            if G.Wire(G.instance_name("cloud", n), "scene.geometry") in old_cut or n in held:
+            if G.Wire("cloud" if n == 1 else f"cloud.{n}", "scene.geometry") in old_cut or n in held:
                 continue
             add_nodes.append(G.CloudAt(n, str(role)).to_json())
             add_wires.append(wire(name, "scene.geometry"))
@@ -3441,8 +3460,9 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
     the meta controller drew made nodes of the patch's own (`thirteen`;
     `clouds` this Mac's cloud devices' roles; said when it made any), before
     `/14` each backdrop the composite it was (`backdrops.loadable`; said), and —
-    first, before any step reads the section — before `/15` every node of an
-    id-rule kind and its params named by today's rule (`idrule.loadable`,
+    first, before any step reads the section — before `/16` every node of an
+    id-rule kind and every effect node and their params named by today's
+    rule (`idrule.loadable`,
     again after the steps that may write the old names), before `/12` its copies made
     slots of their effects (`twelve`; said when there were any), and before
     `/14` a wired section's backdrops made composites, so no step after reads
@@ -3460,7 +3480,7 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
     specs = {**RETIRED_SPECS, **specs}      # (Hue cycle, retired below)
     backdropped, first = False, str(doc.get("schema"))
     early: dict[str, str] = {}
-    if version is None or version < FIFTEEN:
+    if version is None or version < SIXTEEN:
         # today's node names first, so every step below reads and writes
         # them (before `/13` a bare `cloud.<key>` was no node's: `thirteen`)
         doc = idrule.loadable(doc, clouds=version is not None and version >= THIRTEEN)
@@ -3521,8 +3541,8 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
     migrate_notes += dream_notes
     # whatever a step above wrote in the old names, in today's
     doc = idrule.loadable(doc)
-    if version is None or version < FIFTEEN:
-        doc = {**doc, "schema": FIFTEEN_SCHEMA}
+    if version is None or version < SIXTEEN:
+        doc = {**doc, "schema": SIXTEEN_SCHEMA}
     # and the words a wired frame's reader passed over, left out
     doc, stale_notes = stale_entries(doc)
     migrate_notes += stale_notes

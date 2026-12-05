@@ -357,20 +357,20 @@ def block(panel, nd, monkeypatch, chips, press=None):
     words under the name drawn."""
     monkeypatch.setattr(ui_graph, "_node_desk", lambda _p: nd)
     m = ui_menu.Menu("t")
-    ui_graph.desk_rows(panel, nd, "render:acid", m)
+    ui_graph.desk_rows(panel, nd, "render:acid.1", m)
     chips.extend(m.labels())
     row = m.starting(press) if press is not None else None
     if row is not None:
         m.pick(row.id)
     imgui.new_frame()
     imgui.begin("t")
-    ui_graph._desk_words(panel, nd, SimpleNamespace(id="render:acid"))
+    ui_graph._desk_words(panel, nd, SimpleNamespace(id="render:acid.1"))
     imgui.end()
     imgui.end_frame()
 
 
 def fake_nd(**kw) -> Any:
-    h = SimpleNamespace(role="apc40", player=1, node="render:acid", on_here=False,
+    h = SimpleNamespace(role="apc40", player=1, node="render:acid.1", on_here=False,
                         fit=nodemode.Fit(), rows=(), kind="midi")
     h.__dict__.update(kw)
     entered = []

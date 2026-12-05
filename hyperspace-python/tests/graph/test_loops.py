@@ -42,23 +42,23 @@ def _wires(*pairs):
 
 
 @pytest.mark.parametrize("sec, effects, loop, found, stands, notes, placed", [
-    (section(("acid.2", "palette.image"), ("palette", "acid.2.image"),
+    (section(("acid.2", "palette.1.image"), ("palette.1", "acid.2.image"),
              ("hands", "output.1.hands"),
              nodes=[{"kind": "effect", "file": "acid", "instance": 2}]),
-     FILES, [("acid.2", "palette.image"), ("palette", "acid.2.image")], 2,
+     FILES, [("acid.2", "palette.1.image"), ("palette.1", "acid.2.image")], 2,
      [("hands", "output.1.hands")],
-     ("wire acid.2 → palette.image — that makes a loop (palette → acid.2 → palette)",
-      "wire palette → acid.2.image — that makes a loop (acid.2 → palette → acid.2)"), ()),
+     ("wire acid.2 → palette.1.image — that makes a loop (palette.1 → acid.2 → palette.1)",
+      "wire palette.1 → acid.2.image — that makes a loop (acid.2 → palette.1 → acid.2)"), ()),
     (section(("acid.2", "tripcolour.2.image"), ("tripcolour.2", "acid.2.aux")),
      None, [("acid.2", "tripcolour.2.image"), ("tripcolour.2", "acid.2.aux")], 2, [], None, ()),
-    ({"wires": _wires(("history", "acid.image"), ("acid", "history.image"))},
-     None, [("history", "acid.image"), ("acid", "history.image")], 2, [], None, ()),
+    ({"wires": _wires(("history", "acid.1.image"), ("acid.1", "history.image"))},
+     None, [("history", "acid.1.image"), ("acid.1", "history.image")], 2, [], None, ()),
     # a short-key placement takes part in the loop
-    ({"nodes": [{"kind": "effect", "file": "palette", "after": "acid"}],
-      "wires": _wires(("palette", "acid.image"))},
-     None, [("palette", "acid.image")], 0, [],
-     ("wire palette → acid.image — that makes a loop (acid → palette → acid)",),
-     (G.EffectAt("palette", 1, after="acid"),)),
+    ({"nodes": [{"kind": "effect", "file": "palette", "after": "acid.1"}],
+      "wires": _wires(("palette.1", "acid.1.image"))},
+     None, [("palette.1", "acid.1.image")], 0, [],
+     ("wire palette.1 → acid.1.image — that makes a loop (acid.1 → palette.1 → acid.1)",),
+     (G.EffectAt("palette", 1, after="acid.1"),)),
     (section(RUN, ("delay.1", "delay.1.image"), nodes=[DELAY]), None, [("delay.1", "delay.1.image")], 0,
      [RUN], None, ()),
 ], ids=["two-nodes", "through-aux", "through-the-history", "through-a-placement",
@@ -75,7 +75,7 @@ def test_a_wire_closing_a_loop_is_refused_and_the_rest_stand(
     assert spec.wires == tuple(G.Wire(*p) for p in stands)
     assert spec.wiring().placed == placed
     assert len(O.wire_loops([G.Wire(*p) for p in loop])) == found
-    assert O.wire_loops([G.Wire("scene", "acid.image")]) == {}
+    assert O.wire_loops([G.Wire("scene", "acid.1.image")]) == {}
 
 
 def test_loop_words_name_the_faces_or_a_plain_loop():
@@ -115,7 +115,7 @@ def _wired_renderer(ctx, media, pairs, nodes, instances=None, values=None):
     if instances:
         st.set_instances(instances)
     for name, v in (values or {}).items():
-        st.values[name].update(v)
+        st.values[name if "." in name else f"{name}.1"].update(v)
     spec = G.read_graph(wired(*pairs, *FACTORY_FRAME, nodes=nodes), effects=set(st.specs))
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
@@ -133,8 +133,8 @@ def _written(r, name):
 
 def test_a_feedback_loop_never_samples_its_own_target(ctx):
     # an inline loop of effects: zoomblur, palette and a composite round a delay
-    pairs = [("delay.1", "zoomblur.2.image"), ("zoomblur.2", "palette.image"),
-             ("palette", "composite.1.under"), ("scene", "composite.1.over"),
+    pairs = [("delay.1", "zoomblur.2.image"), ("zoomblur.2", "palette.1.image"),
+             ("palette.1", "composite.1.under"), ("scene", "composite.1.over"),
              ("composite.1", "delay.1.image"), ("composite.1", "output.1.image")]
     nodes = [{"kind": "composite"}, DELAY, {"kind": "effect", "file": "zoomblur", "instance": 2},
              {"kind": "effect", "file": "palette"}]
@@ -155,7 +155,7 @@ def test_a_feedback_loop_never_samples_its_own_target(ctx):
     for k in range(8):
         _delay_frame(ctx, r, s, vs, WIDE, k)
     assert ctx.error == "GL_NO_ERROR"
-    assert {"zoomblur.2", "palette"} <= ran, (ran, r.stats["effects"])
+    assert {"zoomblur.2", "palette.1"} <= ran, (ran, r.stats["effects"])
     for src, dst, write in seen:
         assert src != dst, (src, dst)
         assert src != write, (src, write)
@@ -188,7 +188,7 @@ def test_a_feedback_loop_never_samples_its_own_target(ctx):
         assert tex != write, (tex, write)
 
 
-LOOP = {("composite.1", "delay.1.image"), ("delay.1", "fade.image"), ("fade", "composite.1.under")}
+LOOP = {("composite.1", "delay.1.image"), ("delay.1", "fade.1.image"), ("fade.1", "composite.1.under")}
 FB_PAIRS = [("scene", "composite.1.over"), ("composite.1", "output.1.image"), *LOOP]
 FB_NODES = [{"kind": "composite"}, {"kind": "delay"}]
 FB_VALUES = {"fade": {"on": True, "mix": 1.0, "level": graphview.FEEDBACK_LEVEL}}
@@ -202,7 +202,7 @@ def test_the_feedback_starter_draws_and_its_trail_fades_to_clear(ctx):
     vs = [View(Switches(), size, target=_fbo(ctx, *size))]
     va = [View(Switches(), size, target=_fbo(ctx, *size))]
     (first,) = _delay_frame(ctx, r, _faces(), vs, size, 0)
-    assert int(first[..., :3].max()) > 0 and "fade" in r.stats["effects"]
+    assert int(first[..., :3].max()) > 0 and "fade.1" in r.stats["effects"]
     for k in range(1, 8):                                   # (on the opaque ground, a window's)
         (over,) = _delay_frame(ctx, r, _faces(), vs, size, k)
         (piled,) = _delay_frame(ctx, add, _faces(), va, size, k)
@@ -252,11 +252,11 @@ def test_loops_in_a_wired_frame_keep_the_loop_words():
                 G.LOOP_FACES.format(path="shape → scene → shape")) in spec.notes
     assert G.Wire("scene", "shape.faces") not in spec.wires
     comp = {"kind": "composite"}
-    spec = G.read_graph(wired(("scene", "composite.1.over"), ("composite.1", "acid.image"),
-                              ("acid", "composite.1.under"), nodes=[comp]))
+    spec = G.read_graph(wired(("scene", "composite.1.over"), ("composite.1", "acid.1.image"),
+                              ("acid.1", "composite.1.under"), nodes=[comp]))
     # (an effect between a composite and itself is a plain loop)
-    w = ("acid", "composite.1.under")
-    assert note(w, G.LOOP_PLAIN.format(path="composite.1 → acid → composite.1")) in spec.notes
+    w = ("acid.1", "composite.1.under")
+    assert note(w, G.LOOP_PLAIN.format(path="composite.1 → acid.1 → composite.1")) in spec.notes
     assert G.Wire(*w) not in spec.wires
     # (what a delay keeps is for the frames after: a composite's past under
     # it is no loop)
@@ -275,8 +275,8 @@ def test_loops_in_a_wired_frame_keep_the_loop_words():
     assert G.Wire("cut.1", "shape.faces") not in spec.wires
     assert not hasattr(G, "HIDDEN_EDGES") and not hasattr(G, "IMPLICIT_EDGES")
     # a wire into what a delay keeps is for the frames after: no loop
-    spec = G.read_graph(wired(("delay.1", "acid.image"), ("acid", "delay.1.image"),
-                              ("acid", "output.all.image"), nodes=[{"kind": "delay"}]))
+    spec = G.read_graph(wired(("delay.1", "acid.1.image"), ("acid.1", "delay.1.image"),
+                              ("acid.1", "output.all.image"), nodes=[{"kind": "delay"}]))
     assert spec.notes == ()
     # through a delay a loop is legal
     spec = G.read_graph(wired(("shape", "scene.geometry"), ("scene", "delay.1.image"),

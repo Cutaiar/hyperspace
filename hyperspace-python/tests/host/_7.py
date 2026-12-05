@@ -53,7 +53,7 @@ class _Target:
 
 def _spec(dreams=True):
     """A stand-in graph spec: a `dream` instance of the effect, or none."""
-    effects = [SimpleNamespace(name="dream", file="dream")] if dreams else []
+    effects = [SimpleNamespace(name="dream.1", file="dream")] if dreams else []
     return SimpleNamespace(effects=effects, wires=[])
 
 
@@ -85,7 +85,7 @@ class _Dream:
 
 def _fading(dreams=(True, True)):
     def deck(name, on):
-        effects = [SimpleNamespace(name="dream", file="dream")] if on else []
+        effects = [SimpleNamespace(name="dream.1", file="dream")] if on else []
         spec = SimpleNamespace(effects=effects, wires=[])
         return SimpleNamespace(reg=f"reg {name}", graph=SimpleNamespace(spec=spec),
                                renderer=SimpleNamespace(fx=SimpleNamespace(

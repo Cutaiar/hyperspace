@@ -549,7 +549,7 @@ def test_every_style_behaves_as_the_hands_in_every_state(ctx, style):
     the style alone on the ground in 5, bent by the effects in 2 and 6 —
     and with the guide on and a through pipeline the guide is the readout
     layer, unbent: the same pixels over and through."""
-    fx = ("warp", "kaleido")
+    fx = ("warp.1", "kaleido.1")
     r = rig(ctx, effects=fx, guide=1)
     r.ghost.state.style = style
     p = run(ctx, r, wviews(ctx, r, *EIGHT))
@@ -691,7 +691,7 @@ def test_the_effects_never_touch_the_hands(ctx):
     assert inner.sum() > 500
     plain, r0 = frame(ctx, src=src)
     fx = FxState()
-    fx.values["warp"]["on"] = True
+    fx.values["warp.1"]["on"] = True
     effected, r1 = frame(ctx, src=src, fx=fx)
     assert r1.stats["fx_on"]
     outside = ~mask
@@ -832,7 +832,7 @@ def test_the_guide_is_drawn_plain_and_unbent_under_every_material_and_effect(
         r.ghost.state.style = G.STYLES.index(style)
         return r
 
-    fx = ("warp", "kaleido")
+    fx = ("warp.1", "kaleido.1")
     r = make_rig(effects=fx, guide=guide)
     over, through, alone = run(ctx, r, wviews(ctx, r, O.Switches(), Thru(), Thru(scene=False)))
     assert r.stats["readout"] is True and r.ghost.readout is not None

@@ -20,16 +20,16 @@ def test_a_node_dropped_on_a_cable_is_spliced_into_it(tmp_path):
     dropped node must come to a cable grows with the canvas zoomed out, so it is
     never under `NEAR` screen px; zoomed in it stays `NEAR`."""
     rig, e, pushed = free_rig(
-        tmp_path, ("scene", "output.all.image"), ("acid.slot.2", "output.2.image"),
+        tmp_path, ("scene", "output.all.image"), ("acid.1.slot.2", "output.2.image"),
         nodes=[{"kind": "effect", "file": "acid", "slots": 2}])
-    assert e.place_node(("scene", "output.all.image"), "acid") is None
+    assert e.place_node(("scene", "output.all.image"), "acid.1") is None
     gs = rig.loaded_patch.graph
     assert [n for n in gs.doc["nodes"] if n["kind"] == "effect"] == [
         {"kind": "effect", "file": "acid", "slots": 2}]
     assert not gs.spec.notes
     wires = {(w.src, w.dst) for w in gs.spec.wires}
-    assert {("scene", "acid.image"), ("acid", "output.all.image"),
-            ("acid.slot.2", "output.2.image")} <= wires
+    assert {("scene", "acid.1.image"), ("acid.1", "output.all.image"),
+            ("acid.1.slot.2", "output.2.image")} <= wires
     assert len(pushed) == 1
 
     assert graphview.drop_reach() == graphview.NEAR
@@ -40,7 +40,7 @@ def test_a_node_dropped_on_a_cable_is_spliced_into_it(tmp_path):
 def test_a_node_with_several_inlets_asks_which_on_release_and_a_source_takes_over(tmp_path):
     rig, e, pushed = free_rig(
         tmp_path, ("scene", "composite.1.under"), ("channel.c", "composite.1.over"),
-        ("composite.1", "acid.image"), ("acid", "output.all.image"), ("channel.a", "pattern.media"),
+        ("composite.1", "acid.1.image"), ("acid.1", "output.all.image"), ("channel.a", "pattern.media"),
         nodes=[{"kind": "composite"}])
     gs = rig.loaded_patch.graph
 
@@ -48,14 +48,14 @@ def test_a_node_with_several_inlets_asks_which_on_release_and_a_source_takes_ove
         return {(w.src, w.dst) for w in gs.spec.wires}
     before, steps = wires(), len(pushed)
     # two inlets: asked which, and nothing lands until answered
-    asked = e.place_node(("acid", "output.all.image"), "composite.1")
-    assert asked == graphview.PICK_INLET.format(name="composite.1", ports="under or over", src="acid")
+    asked = e.place_node(("acid.1", "output.all.image"), "composite.1")
+    assert asked == graphview.PICK_INLET.format(name="composite.1", ports="under or over", src="acid.1")
     assert wires() == before and len(pushed) == steps
-    assert e.place_node(("acid", "output.all.image"), "composite.1", "between")
+    assert e.place_node(("acid.1", "output.all.image"), "composite.1", "between")
     assert wires() == before and len(pushed) == steps
     # answered: it lands
-    assert e.place_node(("acid", "output.all.image"), "composite.1", "under") is None
-    assert {("acid", "composite.1.under"), ("composite.1", "output.all.image")} <= wires()
+    assert e.place_node(("acid.1", "output.all.image"), "composite.1", "under") is None
+    assert {("acid.1", "composite.1.under"), ("composite.1", "output.all.image")} <= wires()
     assert len(pushed) == steps + 1
     # a source dropped on a cable takes it over, and says what it leaves
     assert e.place_node(("composite.1", "output.all.image"), "channel.a") is None

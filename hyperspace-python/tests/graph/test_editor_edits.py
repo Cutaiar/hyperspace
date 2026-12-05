@@ -39,11 +39,11 @@ def test_an_edit_lands_through_the_section_as_one_undo_step_and_a_refusal_change
     assert G.Wire("hands.layer", "output.2.hands") not in wires
     # an effect wired after a node: a branch reaching nothing, not a
     # short-key `after`
-    assert edit.wire("hands.layer", "palette.image") is None
+    assert edit.wire("hands.layer", "palette.1.image") is None
     assert stub.wiring.placed == ()
-    assert "palette" in graphview.unreached(rig.loaded_patch.graph.spec)
-    assert edit.unwire("hands.layer", "palette.image") is None
-    assert edit.drop_node("palette") is None
+    assert "palette.1" in graphview.unreached(rig.loaded_patch.graph.spec)
+    assert edit.unwire("hands.layer", "palette.1.image") is None
+    assert edit.drop_node("palette.1") is None
     assert edit.unwire("scene", "output.2.hands") is None
     assert not [w for w in rig.loaded_patch.graph.spec.wires if w.node == "output.2"]
     # (no default edge is left to refuse - a wire the section
@@ -56,9 +56,9 @@ def test_an_edit_lands_through_the_section_as_one_undo_step_and_a_refusal_change
                                               "after": "hands"}]})
     rig.lib.load(LOADABLE, "Placed")
     before = set(rig.loaded_patch.graph.spec.wires)
-    assert edit.wire("palette", "output.1.hands") is None
+    assert edit.wire("palette.1", "output.1.hands") is None
     spec = rig.loaded_patch.graph.spec
-    assert set(spec.wires) - before == {G.Wire("palette", "output.1.hands")}
+    assert set(spec.wires) - before == {G.Wire("palette.1", "output.1.hands")}
     assert not [e for e in spec.effects if e.placed]
     # a geometry cable: the hands into the scene is a wire before the shape
     assert edit.wire("hands", "scene.geometry") is None
@@ -100,20 +100,20 @@ def test_a_drag_that_closes_a_loop_is_refused_pointing_at_a_delay(tmp_path):
     # in `LOOP_PLAIN`'s words, which point at a delay; wired through one it
     # lands, the section read with no notes
     rig, e, _ = free_rig(
-        tmp_path / "plain", *FRAME0, ("scene", "acid.image"), ("acid", "wobble.image"),
-        ("wobble", "output.all.image"),
+        tmp_path / "plain", *FRAME0, ("scene", "acid.1.image"), ("acid.1", "wobble.1.image"),
+        ("wobble.1", "output.all.image"),
         nodes=[{"kind": "effect", "file": "acid"}, {"kind": "effect", "file": "wobble"}])
     before = rig.loaded_patch.graph.spec.to_json()
-    why = e.refusal("rout:wobble", "rin:acid/aux")
+    why = e.refusal("rout:wobble.1", "rin:acid.1/aux")
     assert isinstance(why, str) and why.startswith("wire ") and "that makes a loop (" in why
     assert why.endswith(": wire it through a delay for last frame's picture")
     assert rig.loaded_patch.graph.spec.to_json() == before
     assert e.add_node("delay") is None
-    assert graphview.render_wire(e, "rout:wobble", "rin:delay.1/image") is None
-    assert graphview.render_wire(e, "rout:delay.1", "rin:acid/aux") is None
+    assert graphview.render_wire(e, "rout:wobble.1", "rin:delay.1/image") is None
+    assert graphview.render_wire(e, "rout:delay.1", "rin:acid.1/aux") is None
     spec = rig.loaded_patch.graph.spec
     assert not spec.notes
-    assert any((w.src, w.dst) == ("delay.1", "acid.aux") for w in spec.wires)
+    assert any((w.src, w.dst) == ("delay.1", "acid.1.aux") for w in spec.wires)
 
 
 CHANNELS_BUT_C = [{"kind": "channel", "channel": c} for c in "abdefghi"]
@@ -152,26 +152,26 @@ def test_inserting_an_effect_on_a_cable_is_one_undo_step_with_its_on_value(tmp_p
     cable = graphview.VCable("c", "rout:channel.a", "rin:shape/faces", graphview.IMAGE,
                              kind="render")
     # no wire, node or placement holds kaleido, so it is instance 1
-    assert e.insert_effect(cable, "kaleido") is None and e.added == "kaleido"
+    assert e.insert_effect(cable, "kaleido") is None and e.added == "kaleido.1"
     got = wires_of(rig)
-    assert ("channel.a", "kaleido.image") in got and ("kaleido", "shape.faces") in got
+    assert ("channel.a", "kaleido.1.image") in got and ("kaleido.1", "shape.faces") in got
     assert ("channel.a", "shape.faces") not in got and len(pushed) == 1
     settle(rig)
     assert rig.undo.undo()
     assert ("channel.a", "shape.faces") in wires_of(rig)
-    assert "kaleido" not in {x.name for x in rig.loaded_patch.graph.spec.effects}
+    assert "kaleido.1" not in {x.name for x in rig.loaded_patch.graph.spec.effects}
     assert e.insert_effect(("scene", "output.all.image"), "acid") is None
-    assert run_of(rig) == ("acid",)
+    assert run_of(rig) == ("acid.1",)
     assert ("scene", "output.all.image") not in wires_of(rig)
     assert e.insert_effect(cable, "teapot") == "no teapot effect in this build"
 
     # the insert and its `on` are one undo step: the effect leaves the cable
-    # and `fx.kaleido.on` goes back off
+    # and `kaleido.1.on` goes back off
     rig, e, _ = free_rig(tmp_path / "on", ("scene", "output.all.image"), undo_rig=True)
-    assert "fx.kaleido.on" not in rig.reg            # not in the section
+    assert "kaleido.1.on" not in rig.reg            # not in the section
     assert e.insert_effect(("scene", "output.all.image"), "kaleido") is None
-    assert rig.reg["fx.kaleido.on"].value is True
+    assert rig.reg["kaleido.1.on"].value is True
     settle(rig)
     assert len(rig.undo.stack) == 1 and rig.undo.undo()
-    assert "fx.kaleido.on" not in rig.reg           # gone with its node
+    assert "kaleido.1.on" not in rig.reg           # gone with its node
     assert run_of(rig) == () and wires_of(rig) == {("scene", "output.all.image")}

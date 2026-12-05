@@ -78,7 +78,7 @@ def test_a_broken_effect_edit_keeps_the_last_good_program_and_says_its_line(ctx,
         write(fxdir, "test", EFFECT.replace("vec4 effect(", "vec4 oops("))
         st.poll()
         assert "no 'vec4 effect" in st.errors["test"]
-        assert "test" in st.specs and st.specs["test"].params
+        assert "test.1" in st.specs and st.specs["test.1"].params
         return
 
     # a file that does not compile says why (`error`), and its node reads
@@ -87,16 +87,16 @@ def test_a_broken_effect_edit_keeps_the_last_good_program_and_says_its_line(ctx,
     write(fxdir, "bad", EFFECT.replace("src(uv) * u_amount", "src(uv) * nope"))
     st = FxState(fxdir)
     for n in ("good", "bad"):
-        st.values[n]["on"] = True
+        st.values[f"{n}.1"]["on"] = True
     chain = FxChain(ctx, st)
     errs = chain.compile_all()
     assert set(errs) == {"bad"} and "line" in errs["bad"]
     assert chain.error("bad") == errs["bad"]
-    assert chain.ready("good") and not chain.ready("bad")
+    assert chain.ready("good.1") and not chain.ready("bad.1")
     (src, src_fbo), (_, dst_fbo) = chain.pool((8, 8))
     src_fbo.use()
     ctx.clear(0.5, 0.25, 0.75, 1.0)
-    chain.run_one("bad", src, dst_fbo, 0.0)
+    chain.run_one("bad.1", src, dst_fbo, 0.0)
     px = np.frombuffer(dst_fbo.read(components=4, dtype="f2"), dtype=np.float16)
     assert np.allclose(px.reshape(8, 8, 4)[4, 4], [0.5, 0.25, 0.75, 1.0], atol=1e-3)
 
@@ -269,8 +269,8 @@ def test_the_file_hot_reloads(ctx, tmp_path):
                                              '@param 0 360 180 "Hue to"'))
     later = path.stat().st_mtime + 5
     os.utime(path, (later, later))
-    assert "palette" in st.poll()
-    assert {p.key: p.default for p in st.specs["palette"].params}["hue_to"] == 180.0
+    assert "palette.1" in st.poll()
+    assert {p.key: p.default for p in st.specs["palette.1"].params}["hue_to"] == 180.0
     assert chain.compile_all() == {}
 
 

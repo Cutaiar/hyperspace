@@ -1,5 +1,5 @@
 # ruff: noqa: F811 — the fixture `learn_rig` is support.pad_learn's, taken as an argument
-"""bindings.json: the meta controller's rows only, a ``hyperspace.bindings/5``
+"""bindings.json: the meta controller's rows only, a ``hyperspace.bindings/6``
 read as it is, and anything else refused in words and left untouched."""
 
 import json
@@ -136,7 +136,7 @@ ROW = {"source": "key:F9", "target": "view.lines", "op": "toggle"}
 @pytest.mark.parametrize(("doc", "words"), [
     ({"schema": "hyperspace.bindings/9", "bindings": []}, "unknown schema"),
     ({"schema": "hyperspace.bindings/3", "bindings": [ROW]},
-     ("is a hyperspace.bindings/3 file: this build reads hyperspace.bindings/5 only — run "
+     ("is a hyperspace.bindings/3 file: this build reads hyperspace.bindings/6 only — run "
       "tools/migrate_library.py")),
     ({"bindings": [ROW]}, "is a schema-less file"),
     ({"schema": SCHEMA, "pad_layout": "newest", "bindings": [ROW]},
@@ -172,10 +172,10 @@ def test_anything_but_a_current_table_is_refused_in_words_and_left_untouched(tmp
 
 
 def test_a_saved_table_carries_the_units_marker_and_the_tool_converts_an_unmarked_one():
-    row = {"source": "note:0:53", "target": "fx.warp.amount", "op": "set", "value": 0.5}
+    row = {"source": "note:0:53", "target": "warp.1.amount", "op": "set", "value": 0.5}
     data = {"schema": SCHEMA, "profile": "apc40", "bindings": [dict(row)]}
     t = Bindings.from_json(data)
-    got = next(b for b in t.bindings if b.target == "fx.warp.amount")
+    got = next(b for b in t.bindings if b.target == "warp.1.amount")
     assert not t.notes and got.value == 0.5                 # read as it is
     assert t.to_json()[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER}
     assert '"units": {"fx.depth": "taper"}' in t.dumps()
@@ -190,17 +190,17 @@ def test_a_saved_table_carries_the_units_marker_and_the_tool_converts_an_unmarke
     lifted, notes = table_tool.migrate({**data, "schema": "hyperspace.bindings/3"})
     assert lifted[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER}
     assert lifted["bindings"][0]["value"] == out["bindings"][0]["value"]
-    assert any("fx.warp.amount" in n for n in notes)
+    assert any("warp.1.amount" in n for n in notes)
 
 
 def test_a_kept_midi_map_row_is_retapered_and_a_seeded_factory_row_is_not(tmp_path,
                                                                           monkeypatch):
     from tools.migration import bindings as table_tool
     # a factory row on a retapered param, in today's units, that the lift seeds
-    seeded = Binding("note:0:120", "fx.warp.amount", "set", 0.5, layer="global")
+    seeded = Binding("note:0:120", "warp.1.amount", "set", 0.5, layer="global")
     factory = routing.factory_desk("apc40")
     monkeypatch.setattr(table_tool, "factory_desk", lambda profile="apc40": [*factory, seeded])
-    old = {"kind": "note", "channel": 0, "number": 53, "param": "fx.warp.amount",
+    old = {"kind": "note", "channel": 0, "number": 53, "param": "warp.1.amount",
            "mode": "set", "value": 0.5}
     path = bindings_path(tmp_path)
     path.write_text(json.dumps({"bindings": [old]}))
@@ -209,7 +209,7 @@ def test_a_kept_midi_map_row_is_retapered_and_a_seeded_factory_row_is_not(tmp_pa
     t = Bindings.load(path)
     assert json.loads(path.read_text())[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER}
     assert t.to_json()[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER}
-    got = {b.source: b.value for b in t.bindings if b.target == "fx.warp.amount"}
+    got = {b.source: b.value for b in t.bindings if b.target == "warp.1.amount"}
     assert got["note:0:53"] == pytest.approx(0.9)
     assert got["note:0:120"] == 0.5
 

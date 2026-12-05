@@ -1,7 +1,7 @@
 """The view — the live object the view, rotation and camera params write.
 
 `ViewState` mirrors the reference's S object (its render-relevant fields),
-holds every id-rule node's state in its one store (`ViewState.nodes`, the
+holds every id-rule node's and effect node's state in its one store (`ViewState.nodes`, the
 id rule below), and is the thing `Renderer.draw` reads; `integrate` is the one direct
 writer of `ang` (ARCHITECTURE §3.2, "object writer"). It lives here, apart
 from render.py, so that the registry, the library and every test that
@@ -11,9 +11,11 @@ render.py re-exports it.
 
 from __future__ import annotations
 
+import functools
 import math
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -149,10 +151,43 @@ ID_RULE_KINDS = ("composite", "switch", "delay", "resize", "matte", "cut", "segm
 # a keyed node's black is clear knobs, in the panel's order
 KEY_KNOBS = ("level", "soft", "measure", "feather", "keep", "invert", "ramp")
 _ID_RULE_PARAM = re.compile(rf"(?:{'|'.join(ID_RULE_KINDS)})\.[1-9][0-9]*(?=\.)")
+# An effect node is `<file>.<n>` by the same rule, its kind its effect
+# file's name (`acid.1`, `acid.2`), its params `<node id>.<key>` over its
+# `EffectState` in the same store; an effect's slot past the first is
+# `<node id>.slot.<k>` (`acid.1.slot.2`)
+EFFECT_DIR = Path(__file__).parent / "shaders" / "fx"
+_EFFECT_PARAM = re.compile(r"([a-z][a-z0-9_]*)\.([1-9][0-9]*)\.([a-z0-9_]*[a-z_][a-z0-9_]*)")
+_OLD_EFFECT_KEY = re.compile(rf"[a-z][a-z0-9_]*(?:\.slot\.[1-9][0-9]*)?\.key\."
+                             rf"(?:{'|'.join(KEY_KNOBS)})")
+# effect files met beyond the shipped folder (`note_effect_files`: a test
+# rig's own folder, a file added while the app runs)
+_NOTED: set[str] = set()
+
+
+@functools.cache
+def _shipped_effects() -> frozenset[str]:
+    try:
+        return frozenset(p.stem for p in EFFECT_DIR.glob("*.glsl")
+                         if not p.stem.startswith("_"))
+    except OSError:
+        return frozenset()
+
+
+def note_effect_files(names) -> None:
+    """Effect files `names` are effect kinds (`is_effect_kind`): what
+    `fx.FxState.load` finds in its folder."""
+    _NOTED.update(n for n in names if isinstance(n, str))
+
+
+def is_effect_kind(head: object) -> bool:
+    """Whether `head` names an effect file: one shipped in the effects
+    folder or met by an `FxState` (`note_effect_files`)."""
+    return isinstance(head, str) and (head in _shipped_effects() or head in _NOTED)
 
 
 def node_name(kind: str, n: int) -> str:
-    """Node `n` of `kind`'s id by the id rule: `switch.1`, `cloud.3`."""
+    """Node `n` of `kind`'s id by the id rule: `switch.1`, `cloud.3`, an
+    effect's `acid.2`."""
     if not isinstance(n, int) or isinstance(n, bool) or n < 1:
         raise ValueError(f"{kind} instance {n!r}: a whole number from 1")
     return f"{kind}.{n}"
@@ -165,25 +200,44 @@ def key_state_id(node: str) -> str:
 
 
 def before_id_rule(pid: object) -> bool:
-    """Whether `pid` names an id-rule node's param by its id before the rule:
-    a bare kind's (`delay.hz`, the first delay's then) or a keyed node's
-    black is clear as `key.<node>.<knob>`. No param of this build has such an
-    id; a stored one is the migration's to lift (`tools/migration/idrule.py`)."""
+    """Whether `pid` names a node's param by its id before the rule: a bare
+    id-rule kind's (`delay.hz`, the first delay's then), an effect's under
+    `fx.` (`fx.acid.mix`, `fx.acid.2.mix`), a keyed node's black is clear
+    as `key.<node>.<knob>` or under a bare effect (`acid.key.level`). No
+    param of this build has such an id; a stored one is the migration's to
+    lift (`tools/migration/idrule.py`)."""
     if not isinstance(pid, str):
         return False
     head, dot, rest = pid.partition(".")
     if head in ID_RULE_KINDS and dot and rest and not rest.split(".", 1)[0].isdecimal():
         return True
+    if head == "fx" and rest.count(".") >= 1:
+        return True
     knob = pid.rpartition(".")[2]
-    return head == "key" and pid.count(".") >= 2 and knob in KEY_KNOBS
+    if head == "key" and pid.count(".") >= 2 and knob in KEY_KNOBS:
+        return True
+    return bool(_OLD_EFFECT_KEY.fullmatch(pid)) and is_effect_kind(head)
+
+
+def effect_owner(pid: object) -> str | None:
+    """The effect node whose own param `pid` is, read off its id:
+    `acid.2.mix` → `acid.2`; None for any other id (an effect's black is
+    clear knobs, `acid.2.key.level`, are `node_owner`'s)."""
+    if not isinstance(pid, str):
+        return None
+    m = _EFFECT_PARAM.fullmatch(pid)
+    if m is None or not is_effect_kind(m.group(1)):
+        return None
+    return f"{m.group(1)}.{m.group(2)}"
 
 
 def node_owner(pid: object) -> str | None:
     """The node param `pid` is of, read off its id: an id-rule node's
     `<kind>.<n>.<key>` → `<kind>.<n>` (`delay.2.every` → `delay.2`, its
     black is clear `delay.2.key.level` too); any keyed node's
-    `<node>.key.<knob>` → `<node>` (`acid.key.level` → `acid`); None for
-    any other id."""
+    `<node>.key.<knob>` → `<node>` (`acid.1.key.level` → `acid.1`); an
+    effect's `<file>.<n>.<key>` → `<file>.<n>` (`acid.1.mix` → `acid.1`);
+    None for any other id."""
     if not isinstance(pid, str):
         return None
     m = _ID_RULE_PARAM.match(pid)
@@ -192,7 +246,7 @@ def node_owner(pid: object) -> str | None:
     head, _, knob = pid.rpartition(".")
     if knob in KEY_KNOBS and head.endswith(".key") and len(head) > 4:
         return head[:-4]
-    return None
+    return effect_owner(pid)
 
 
 @dataclass
@@ -205,10 +259,17 @@ class CompositeState:
     under_alpha: float = 1.0
 
 
+class EffectState(writes.ObservedDict):
+    """An effect node's values by key (`<node id>.<key>`: `fx.declare`): its
+    four own (`on`, `mix`, `speed`, `blend`) and one per annotated uniform
+    of its file, stored in `ViewState.nodes` under the node's id and read
+    once a frame by the renderer (`fx.FxState.values`). A value, never a
+    rebuild."""
+
+
 def eye_prefix(scene: str) -> str:
     """Scene `scene`'s eye's params' prefix: `eye` for the first, `eye.<n>`
-    for `scene.<n>` (`params.instance_id`'s rule: the first keeps the
-    unnumbered ids)."""
+    for `scene.<n>` (the first keeps the unnumbered ids)."""
     head, _, n = scene.rpartition(".")
     return f"eye.{n}" if head == "scene" and n.isdecimal() else "eye"
 
@@ -487,9 +548,10 @@ class ViewState(writes.Observed):
     # host, as inst_phase; not a param, never saved
     media_phase: float = 0.0
     # each node's state by the id its params hang under (`switch.1`, a
-    # keyed node's `<node>.key`), declared from the loadable patch's graph
-    # (`params.declare_nodes`, `params.declare_keys`) and read once a frame
-    # by the renderer (`graph.Frame.nodes`)
+    # keyed node's `<node>.key`, an effect node's `acid.1`), declared from
+    # the loadable patch's graph (`params.declare_nodes`, `params.declare_keys`,
+    # the effects' `fx.FxState.hold`) and read once a frame by the renderer
+    # (`graph.Frame.nodes`, an effect's through `fx.FxState.values`)
     nodes: dict[str, Any] = field(default_factory=dict)
     # each scene past the first's eye (`eye.<n>.*`, declared
     # from the loadable patch's graph: params.declare_scenes) — scene name → its

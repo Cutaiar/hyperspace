@@ -74,9 +74,9 @@ def test_hands_in_the_scene_are_solid_and_depth_tested(ctx):
     _draw(ctx, r, views(ctx, S()), frames=6)
     assert history(r)[0] and not np.array_equal(history(r)[1], want)
     plain = _draw(ctx, _rig(ctx, Wiring(hands="scene")), views(ctx, S()))[0]
-    bent = _draw(ctx, _rig(ctx, Wiring(hands="scene"), effects=("warp",)),
+    bent = _draw(ctx, _rig(ctx, Wiring(hands="scene"), effects=("warp.1",)),
                  views(ctx, S()))[0]
-    over = _draw(ctx, _rig(ctx, None, effects=("warp",)), views(ctx, S()))[0]
+    over = _draw(ctx, _rig(ctx, None, effects=("warp.1",)), views(ctx, S()))[0]
     assert not np.array_equal(plain, bent) and not np.array_equal(bent, over)
 
 
@@ -97,9 +97,9 @@ def test_a_depth_aware_layer_goes_behind_a_nearer_shape(ctx):
         assert hidden.sum() > 50
         assert np.array_equal(depth[hidden], bare[hidden])
     # through an effect too: the composite before the chain hides it
-    ra = _rig(ctx, None, BEHIND, effects=("warp",))
+    ra = _rig(ctx, None, BEHIND, effects=("warp.1",))
     a = _draw(ctx, ra, views(ctx, *wire_switches(ra, Thru())))[0]
-    rb = _rig(ctx, Wiring(blend="depth"), BEHIND, effects=("warp",))
+    rb = _rig(ctx, Wiring(blend="depth"), BEHIND, effects=("warp.1",))
     b = _draw(ctx, rb, views(ctx, *wire_switches(rb, Thru())))[0]
     assert not np.array_equal(a, b)
 

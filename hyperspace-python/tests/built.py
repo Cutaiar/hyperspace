@@ -60,9 +60,9 @@ def modulated(name: str = "MODULATED") -> dict:
       onto `view.speed`.
     """
     wires = [{"from": "shape", "to": "scene.geometry"},
-             {"from": "scene", "to": "acid.image"},
-             {"from": "acid", "to": "palette.image"},
-             {"from": "palette", "to": "output.all.image"},
+             {"from": "scene", "to": "acid.1.image"},
+             {"from": "acid.1", "to": "palette.1.image"},
+             {"from": "palette.1", "to": "output.all.image"},
              {"from": "pattern", "to": "shape.faces"},
              {"from": "hands", "to": "hands.layer.hands"},
              {"from": "hands.layer", "to": "output.all.hands"}]
@@ -76,7 +76,7 @@ def modulated(name: str = "MODULATED") -> dict:
             {"source": "cc:0:49", "target": "view.speed", "op": "abs", "feedback": "ring"}]
     return patch(name, graph={"frame": "wired", "nodes": [{"kind": "hands", "laid": "over"}],
                               "wires": wires},
-                 values={"fx.acid.on": True, "fx.palette.on": True, "lfo.1.depth": 1.0},
+                 values={"acid.1.on": True, "palette.1.on": True, "lfo.1.depth": 1.0},
                  routes=routes, desk=desk)
 
 

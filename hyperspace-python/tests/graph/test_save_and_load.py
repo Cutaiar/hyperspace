@@ -27,8 +27,8 @@ FULL_NODES = [
 FULL_WIRES = [
     ("shape", "scene.geometry"), ("hands", "scene.geometry"), ("scene", "composite.1.over"),
     ("channel.a", "composite.1.under"), ("composite.1", "cut.1.image"),
-    ("cut.1", "acid.image"), ("acid", "output.all.image"),
-    ("scene", "acid.slot.2.image"), ("acid.slot.2", "output.2.image"),
+    ("cut.1", "acid.1.image"), ("acid.1", "output.all.image"),
+    ("scene", "acid.1.slot.2.image"), ("acid.1.slot.2", "output.2.image"),
     ("hands.layer", "output.all.hands"), ("hands.layer", "output.all.guide"),
     ("pattern", "shape.faces"), ("scene.cover", "cut.1.mask"),
     ("hands", "hands.layer.hands"), ("hands", "hands.guide.hands")]
@@ -49,7 +49,7 @@ def test_every_frame_kind_and_its_wires_write_back_as_they_were_read():
     assert spec.frame_nodes == (G.SceneAt(), G.ShapeAt(), G.PatternAt(),
                                 G.LayerAt(2), G.GuideAt())
     assert spec.composites() == (G.CompositeAt(),)
-    assert spec.slots == (G.SlotAt("acid", 2),)
+    assert spec.slots == (G.SlotAt("acid.1", 2),)
     assert [w.to_json() for w in spec.wires] == [{"from": a, "to": b} for a, b in FULL_WIRES]
     for at, name, js in ((G.SceneAt(), "scene", {"kind": "scene"}),
                          (G.ShapeAt(), "shape", {"kind": "shape"}),
@@ -60,7 +60,7 @@ def test_every_frame_kind_and_its_wires_write_back_as_they_were_read():
                          (G.GuideAt(2), "hands.2.guide", {"kind": "guide", "instance": 2})):
         assert at.name == name and at.to_json() == js
     # an effect's slot is named off its effect, declared by its entry
-    assert G.SlotAt("acid", 2).name == "acid.slot.2"
+    assert G.SlotAt("acid.1", 2).name == "acid.1.slot.2"
     assert G.SlotAt("acid.2", 3).name == "acid.2.slot.3"
     assert G.SceneAt().n == 1
     assert set(G.FRAME_KINDS) <= set(G.DECLARED) and "copy" not in G.DECLARED
@@ -70,7 +70,7 @@ def test_every_frame_kind_and_its_wires_write_back_as_they_were_read():
     # echo, and the dream effect's old entry
     spec = O.read(section(
         RUN, ("scene", "delay.1.image"), ("delay.1", "shape.faces"), ("media.a", "resize.1.image"),
-        ("resize.1", "output.2.image"), ("echo.3", "output.3.image"), ("dream", "acid.2.aux"),
+        ("resize.1", "output.2.image"), ("echo.3", "output.3.image"), ("dream.1", "acid.2.aux"),
         nodes=[{"kind": "delay"}, {"kind": "delay", "instance": 2}, {"kind": "resize"},
                {"kind": "echo", "index": 3}, {"kind": "dream"},
                {"kind": "effect", "file": "acid", "instance": 2}]))
@@ -97,7 +97,7 @@ def test_every_frame_kind_and_its_wires_write_back_as_they_were_read():
         out = spec.to_json()
         assert out["nodes"] == [{"kind": "effect", "file": "acid"}]
         assert O.read(out, effects={"acid"}) == spec
-        assert "acid" not in O.reaches(spec) and spec.effect_counts() == {}
+        assert "acid.1" not in O.reaches(spec) and spec.effect_counts() == {}
     placed = {"nodes": [{"kind": "effect", "file": "palette", "after": "hands"}]}
     assert O.read(placed).to_json() == placed
 
@@ -146,20 +146,20 @@ def test_standalone_switches_round_trip_and_a_second_of_one_instance_is_refused(
         G.read_graph(wired(nodes=[{"kind": "switch"}, {"kind": "switch"}]))
 
 
-MISSING_RUN = (("shape", "scene.geometry"), ("scene", "foo.image"), ("foo", "acid.image"),
-               ("acid", "output.all.image"))
+MISSING_RUN = (("shape", "scene.geometry"), ("scene", "foo.1.image"), ("foo.1", "acid.1.image"),
+               ("acid.1", "output.all.image"))
 
 
 def test_an_absent_effects_wires_survive_a_save(tmp_path):
     app = make_app(tmp_path)
     doc = {"schema": loadable.SAVE_SCHEMA, "name": "t", "graph": wired(*MISSING_RUN),
-           "values": {"fx.acid.on": True}}
+           "values": {"acid.1.on": True}}
     assert app.loaded_patch.load_doc(doc) == [] and app.loaded_patch.notes == []
-    assert G.run_back(app.loaded_patch.graph.spec, "output.all.image") == ("foo", "acid")
+    assert G.run_back(app.loaded_patch.graph.spec, "output.all.image") == ("foo.1", "acid.1")
     out = app.loaded_patch.document("t")
-    assert G.run_back(G.read_graph(out["graph"]), "output.all.image") == ("foo", "acid")
-    assert [w for w in out["graph"]["wires"] if "foo" in (w["from"], w["to"].split(".")[0])] == [
-        {"from": "scene", "to": "foo.image"}, {"from": "foo", "to": "acid.image"}]
+    assert G.run_back(G.read_graph(out["graph"]), "output.all.image") == ("foo.1", "acid.1")
+    assert [w for w in out["graph"]["wires"] if "foo.1" in (w["from"], w["to"].rpartition(".")[0])] == [
+        {"from": "scene", "to": "foo.1.image"}, {"from": "foo.1", "to": "acid.1.image"}]
 
 
 FULL_FRAME = lifted({"schema": M.WIRED_SCHEMA, "name": "full", "values": {},
@@ -167,7 +167,7 @@ FULL_FRAME = lifted({"schema": M.WIRED_SCHEMA, "name": "full", "values": {},
 
 
 @pytest.mark.parametrize("slug, nodes, values, spec_fields", [
-    ("full", [], {}, {"slots": (G.SlotAt("acid", 2),)}),
+    ("full", [], {}, {"slots": (G.SlotAt("acid.1", 2),)}),
     ("cut-out", [{"kind": "cut"}], {"cut.1.amount": 1.0, "cut.1.invert": False, "matte.1.key": 0.95},
      {"cuts": (G.CutAt(1),), "mattes": (G.MatteAt(1),)}),
     ("mask-as-picture", [{"kind": "matte"}], {"matte.1.key": 0.95, "matte.1.feather": 4.0},

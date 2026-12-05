@@ -147,7 +147,7 @@ def test_edits_change_the_live_table_and_write_no_patch_file(tmp_path, monkeypat
         assert "desk layer: global" in texts
 
         # an output's mute is the window's own: it dirties nothing and leaves the graph section
-        acid = M.wired_of(G.Wiring(run=("acid",)), look="trail")
+        acid = M.wired_of(G.Wiring(run=("acid.1",)), look="trail")
         put(lib.home, "Free", schema="hyperspace.preset/6", graph=acid)
         lib.load(LOADABLE, "Free")
         gs = lib.loaded_patch.graph

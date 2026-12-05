@@ -16,7 +16,7 @@ S = Switches
 
 SCENE = (("shape", "scene.geometry"), ("scene", "output.1.image"))
 OTHER = (("channel.a", "output.2.image"),)
-FACES = (*SCENE, *OTHER, ("pattern", "kaleido.image"), ("kaleido", "shape.faces"))
+FACES = (*SCENE, *OTHER, ("pattern", "kaleido.1.image"), ("kaleido.1", "shape.faces"))
 HANDS = (*SCENE, *OTHER, ("hands", "scene.geometry"))
 LAYER = (*SCENE, *OTHER, ("hands", "hands.layer.hands"), ("hands.layer", "output.1.hands"))
 DELAY = (*SCENE, ("scene", "delay.1.image"), ("delay.1", "output.2.image"),
@@ -53,7 +53,7 @@ def _build(ctx, pairs, nodes):
     r = rig(ctx, effects=(), hands=True)
     r.media = _media(a=Still(_rgba(16, 9, (255, 0, 0), right=(0, 0, 255))))
     r.media.channels["a"].fit = 2
-    r.fx.state.values["kaleido"].update(on=True, mix=1.0)
+    r.fx.state.values["kaleido.1"].update(on=True, mix=1.0)
     spec = G.read_graph(wired(*pairs, nodes=nodes), effects=set(r.fx.state.specs))
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()

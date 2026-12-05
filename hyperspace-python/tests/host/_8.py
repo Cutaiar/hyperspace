@@ -69,7 +69,7 @@ class _R:
         self.log, self.name, self.boom = log, name, boom
         self.ghost = SimpleNamespace(source=None)
         self.fx = SimpleNamespace(dream_source=None,
-                                  state=SimpleNamespace(values={"dream": {"on": True}}))
+                                  state=SimpleNamespace(values={"dream.1": {"on": True}}))
         self.calls = []
         self.released = 0
 
@@ -100,7 +100,7 @@ class _Target:
 
 def _spec(dreams=True):
     """A stand-in graph spec: a `dream` instance of the effect, or none."""
-    return SimpleNamespace(effects=[SimpleNamespace(name="dream", file="dream")] if dreams else [],
+    return SimpleNamespace(effects=[SimpleNamespace(name="dream.1", file="dream")] if dreams else [],
                            wires=[])
 
 
@@ -122,12 +122,12 @@ class Dream:
 
 def fading(dreams=(True, True)):
     def deck(name, on):
-        effects = [SimpleNamespace(name="dream", file="dream")] if on else []
+        effects = [SimpleNamespace(name="dream.1", file="dream")] if on else []
         spec = SimpleNamespace(effects=effects, wires=[])
         return SimpleNamespace(reg=f"reg {name}", graph=SimpleNamespace(spec=spec),
                                renderer=SimpleNamespace(fx=SimpleNamespace(
                                    dream_source=None,
-                                   state=SimpleNamespace(values={"dream": {"on": True}}))))
+                                   state=SimpleNamespace(values={"dream.1": {"on": True}}))))
 
     a, b = deck("a", dreams[0]), deck("b", dreams[1])
     dream = Dream()

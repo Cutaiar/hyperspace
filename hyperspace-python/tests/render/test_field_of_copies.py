@@ -663,7 +663,7 @@ def test_zero_instances_still_runs_the_history_and_the_effects(ctx):
 
     # a generator on an empty scene: the frame is not black
     fx = FxState()
-    fx.values["plasma"]["on"] = True
+    fx.values["plasma.1"]["on"] = True
     r = Renderer(ctx, fx=fx)
     r.wiring = wired_wiring(wiring_of(fx))  # its run, as a load lands it
     plasma = H._inst_frames(ctx, r, [0, 0])
@@ -673,7 +673,7 @@ def test_zero_instances_still_runs_the_history_and_the_effects(ctx):
     # the echoes (a tracer)
     r = Renderer(ctx)
     with_echoes(r, Wiring())
-    r.fx.state.values["trail"]["level"] = 0.8
+    r.fx.state.values["trail.1"]["level"] = 0.8
     H._inst_frames(ctx, r, [1, 1, 1], spin=0.2)                    # fill the history
     trail = [H._inst_frames(ctx, r, [0], t0=2.1 + k / 30)[..., :3] for k in range(3)]
     assert r._face_verts == 0

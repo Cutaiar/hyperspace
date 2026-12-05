@@ -335,13 +335,13 @@ def _packed_pad(tmp_path, monkeypatch):
         st.set_instances({})                # every file, once: the effect's params declared
         fx.declare(r.reg, st)
         imgui.get_io().display_size = imgui.ImVec2(1600, 2400)
-        page = show_strip(monkeypatch, r.panel, "packed")
+        page = show_strip(monkeypatch, r.panel, "packed.1")
         d = Driver(step=lambda: frame(r.panel, page))
         d.record(monkeypatch.setattr)
         d.run(d.wait(3))
         assert not st.errors
         assert not pads
-        assert "fx.packed.sat_lo" in d.rects and "fx.packed.sat_hi" in d.rects
+        assert "packed.1.sat_lo" in d.rects and "packed.1.sat_hi" in d.rects
 
 
 def _view_stock_slider(tmp_path, monkeypatch):

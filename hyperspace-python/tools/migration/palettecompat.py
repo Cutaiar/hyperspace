@@ -35,7 +35,8 @@ import copy
 import re
 
 RENAMED = {"sat_lo": "sat_from", "sat_hi": "sat_to", "val_lo": "val_from", "val_hi": "val_to"}
-OLD = re.compile(r"^(fx\.palette(?:\.\d+)?)\.(centre|width|sat_lo|sat_hi|val_lo|val_hi)$")
+# (a palette node's param by either name: `fx.palette.centre`, `palette.1.centre`)
+OLD = re.compile(r"^(fx\.palette(?:\.\d+)?|palette\.\d+)\.(centre|width|sat_lo|sat_hi|val_lo|val_hi)$")
 FOLD_EXACT = 180.0      # a slice up to this wide is the old fold to the bit (palette.glsl)
 _ROWS = ("routes", "desk")
 

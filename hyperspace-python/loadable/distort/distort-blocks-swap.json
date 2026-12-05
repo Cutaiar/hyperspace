@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/15",
+ "schema": "hyperspace.loadable/16",
  "name": "distort-blocks-swap",
  "note": "Cells trade places with their neighbours, whole cells at a time. The sub band pushes Amount. The right hand's height brings in the colour split; the left hand's height moves the cell size.",
  "graph": {
@@ -21,10 +21,10 @@
    },
    {
     "from": "scene",
-    "to": "blocks.image"
+    "to": "blocks.1.image"
    },
    {
-    "from": "blocks",
+    "from": "blocks.1",
     "to": "output.all.image"
    },
    {
@@ -50,29 +50,29 @@
   "view.speed": 0.3,
   "view.bright": 1.35,
   "camera.zoom": 1.5,
-  "fx.blocks.on": true,
-  "fx.blocks.amount": 1.5,
-  "fx.blocks.cell": 80.0,
-  "fx.blocks.action": 5,
-  "fx.blocks.shape": 4,
-  "fx.blocks.drift": 2.0
+  "blocks.1.on": true,
+  "blocks.1.amount": 1.5,
+  "blocks.1.cell": 80.0,
+  "blocks.1.action": 5,
+  "blocks.1.shape": 4,
+  "blocks.1.drift": 2.0
  },
  "routes": [
   {
    "source": "lane:0",
-   "target": "fx.blocks.amount",
+   "target": "blocks.1.amount",
    "op": "push",
    "value": 0.25
   },
   {
    "source": "hand:right.y",
-   "target": "fx.blocks.split",
+   "target": "blocks.1.split",
    "op": "push",
    "value": 0.8
   },
   {
    "source": "hand:left.y",
-   "target": "fx.blocks.cell",
+   "target": "blocks.1.cell",
    "op": "push",
    "value": 0.4
   },

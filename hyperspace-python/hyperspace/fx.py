@@ -3,8 +3,9 @@
 An effect is one GLSL file in ``hyperspace/shaders/fx/``: a function
 ``vec4 effect(vec2 uv)`` plus the uniforms it reads, each annotated so the
 registry can declare it. Nothing about an effect lives in Python — drop a
-file in the folder and it appears on the FX page with its faders, as
-ordinary registry params (``fx.<file>.<uniform>``): MIDI-learnable,
+file in the folder and it can be added to the graph, each node of it
+``<file>.<n>`` from 1 (``acid.1``, ``acid.2``) with its faders as ordinary
+registry params (``<node id>.<uniform>``: ``acid.1.amount``): MIDI-learnable,
 routable from an audio lane, saved by loadable patches and projects. Edit a file
 while the app runs and it recompiles on save; a compile error keeps the
 last good program and shows the message on the page.
@@ -49,9 +50,9 @@ of its own: ``on``, ``mix`` (wet/dry against its input), ``speed`` (the
 rate its clock ``u_phase`` runs at — integrated here, so a lane riding
 the speed never jumps the phase; on the signed exponential taper
 `T_SPEED`, stop in the middle, ±8× at the ends) and ``blend``. One more
-is no effect's own: ``fx.face_map`` (how the faces show a picture wired
-into them). There is no bypass or mix over every effect: each runs at its
-own settings.
+param is declared here and is no effect's: ``fx.face_map`` (how the faces
+show a picture wired into them, the shape's). There is no bypass or mix
+over every effect: each runs at its own settings.
 
 **No shader multiplies time by a param**: ``u_phase * u_drift`` shifts the
 field by ``phase × Δdrift`` — whole screens, hours into a set — on one
@@ -113,6 +114,7 @@ import numpy as np
 
 from . import dreamhook, mandel, tapers, writes
 from .glsl import QUAD_VS, common, common_mtime, gl_error
+from .view import EffectState, node_name, note_effect_files
 
 FX_DIR = Path(__file__).parent / "shaders" / "fx"
 LIB_FILE = "_lib.glsl"          # helpers prepended to every effect; not an effect
@@ -120,8 +122,8 @@ BLENDS = ["mix", "add", "screen", "multiply"]
 FACE_MAPS = ["per face", "screen"]   # fx.face_map's choices: how the faces show their picture
 PER_FACE, SCREEN = 0, 1
 # the per-effect params' names — and `order` / `target`, retired
-# but still in old loadable patches as `fx.<n>.order`: a uniform of either name
-# would read as the retired id, so neither is ever a key
+# but still in old loadable patches as `fx.<file>.order`: a uniform of either
+# name would read as the retired id, so neither is ever a key
 RESERVED = {"on", "mix", "speed", "blend", "order", "target"}
 SPEED_MAX = 8.0
 # a knob on a linear −8 … +8 could not reach 0.05× (0.003 of its throw,
@@ -176,11 +178,11 @@ class SpecError(ValueError):
 
 
 def instance_of_name(name: str) -> int | None:
-    """The instance number an effect name carries (`acid.2` →
-    2, the naming rule's marker), or None for a file's own name (`acid`,
-    instance 1)."""
+    """The instance number an effect node's id carries (`acid.2` → 2,
+    `acid.1` → 1: the id rule's), or None for a name with none (a file's
+    own, as a picker card's state keys it)."""
     _, dot, mark = name.partition(".")
-    return int(mark) if dot and mark.isdecimal() and int(mark) >= 2 else None
+    return int(mark) if dot and mark.isdecimal() and mark[0] != "0" else None
 
 
 @dataclass
@@ -297,11 +299,10 @@ def _check_key(name: str, n: int, key: str, seen: set[str]) -> None:
         raise SpecError(f"{name}:{n}: u_{key} — {key!r} is a port's name (a knob's "
                         "field comes in on a port named by its key)")
     if key.isdecimal():
-        # the naming rule: a purely decimal segment
-        # right after `fx.<file>` is an instance marker — `fx.acid.2`
-        # is the second acid — so no key may be one
-        raise SpecError(f"{name}:{n}: u_{key} — a key of digits alone would read as an "
-                        "instance number (fx.<file>.2 is the second instance)")
+        # the id rule: the segment right after the file's name is the
+        # node's number — `acid.2` is the second acid — so no key is digits
+        raise SpecError(f"{name}:{n}: u_{key} — a key of digits alone would read as a "
+                        "node's number (acid.2 is the second acid)")
 
 
 def _is_period(word: str) -> bool:
@@ -715,27 +716,28 @@ def pad_of(spec: EffectSpec, key: str) -> PadSpec | None:
 
 
 class FxState(writes.Observed):
-    """The fx.* params' object: the specs on disk, their values, their clocks.
+    """The effects' params' object: the specs on disk, their values, their clocks.
 
-    `values[name]` holds one effect's settings by key — its four own
-    (on, mix, speed, blend) and one per annotated uniform. The dicts
-    are kept across a reload of the file, so a value survives an edit that
+    Each effect node is `<file>.<n>`, numbered from 1 (`view.node_name`):
+    `acid.1`, `acid.2` — in `specs` (the file's spec, labelled "Acid 1",
+    "Acid 2"), `values`, `phase` and `names()` alike, its params
+    `<node id>.<key>` (`declare`), its own clock, every node of a file
+    running on the file's one program. Where a node runs is the graph's
+    wires.
+
+    `values[name]` is node `name`'s settings by key — its four own (on,
+    mix, speed, blend) and one per annotated uniform — a `view.EffectState`
+    kept in the node store (`nodes`, the deck's `ViewState.nodes` once a
+    registry binds it, `bind`) under the node's id. A node's values are
+    kept across a reload of its file, so a value survives an edit that
     does not remove its uniform.
 
-    Instances: a loadable patch's graph may hold an effect file more
-    than once (`set_instances`). Instance n ≥ 2 of file `acid` is the
-    effect named `acid.2` — in `specs` (the file's spec, labelled "Acid
-    2"), `values`, `phase` and `names()` like any effect, so its params are
-    `fx.acid.2.*` by the naming rule (`declare`), it has its own clock,
-    and it runs on the file's one program. Instance 1 is the file itself,
-    `acid`; where any instance runs is the graph's wires.
-
-    `files` is every effect file on disk (the library the
-    GRAPH picker and the migration read); `specs` is the instances that
-    exist. Until a loadable patch's graph lands that is every file once and the
-    extra instances `set_instances` counts (a test rig's, a tool's); once one
-    does (`hold`), exactly the instances its section names — instance 1
-    of a file included — and nothing else has params.
+    `files` is every effect file on disk (the library the GRAPH picker and
+    the migration read); `specs` is the nodes that exist. Until a loadable
+    patch's graph lands that is node 1 of every file and the further nodes
+    `set_instances` counts (a test rig's, a tool's); once one does
+    (`hold`), exactly the nodes its section names, and nothing else has
+    params.
     """
 
     def __init__(self, directory: Path | str = FX_DIR):
@@ -747,7 +749,8 @@ class FxState(writes.Observed):
         # the instances a landed graph names (None: none landed —
         # every file, and `instances`' extras)
         self.held: frozenset[str] | None = None
-        self.values: dict[str, dict[str, Any]] = {}
+        # the node store each node's `EffectState` is kept in (`bind`)
+        self.nodes: dict[str, Any] = {}
         self.phase: dict[str, float] = {}
         # the `@clock` phases: effect name → uniform → phase (read through
         # `_clocks`: an FxState from before a hot reload has no dict yet)
@@ -759,10 +762,34 @@ class FxState(writes.Observed):
         # the effect names whose params changed shape on a reload
         self.on_specs: Callable[[set[str]], None] | None = None
         self._mtimes: dict[str, float] = {}
-        # file → how many instances the chain holds (a file not
-        # named here: one, itself)
+        # file → how many nodes of it exist before a graph lands (a file
+        # not named here: one, `<file>.1`)
         self.instances: dict[str, int] = {}
         self.load()
+
+    # ---- the node store ----
+
+    @property
+    def values(self) -> dict[str, EffectState]:
+        """Each effect node's values by its id: its `view.EffectState` in
+        the node store."""
+        store = self.nodes
+        return {n: store[n] for n in self.specs if n in store}
+
+    def bind(self, store: dict[str, Any]) -> None:
+        """Keep each node's values in `store` (a deck's `ViewState.nodes`,
+        `params.build_patch`): the values held so far move there."""
+        if store is self.nodes:
+            return
+        for name in list(self.specs):
+            st = self.nodes.pop(name, None)
+            if st is not None:
+                store[name] = st
+        self.nodes = store
+
+    def set_values(self, name: str, values: dict[str, Any]) -> None:
+        """Node `name`'s values made `values` (a picker card's own state)."""
+        self.nodes[name] = EffectState(values)
 
     # ---- the folder ----
 
@@ -794,12 +821,12 @@ class FxState(writes.Observed):
                 continue
             name = fname[:-5]
             if not _NAME.match(name):
-                # the naming rule: `acid.2` is the second acid
-                # instance, so a file stem with a dot or of digits would read
-                # as one — refused before parsing, and never kept as last good
+                # the id rule: `acid.2` is the second acid node, so a file
+                # stem with a dot or of digits would read as one — refused
+                # before parsing, and never kept as last good
                 self.errors[name] = (f"{fname}: file names are lower_snake_case, no dot and "
                                      "not digits alone (acid.2 would read as the second "
-                                     "acid instance)")
+                                     "acid node)")
                 continue
             try:
                 found[name] = parse(name, (self.dir / fname).read_text())
@@ -809,6 +836,7 @@ class FxState(writes.Observed):
                 if last is not None:          # a broken edit keeps the last good spec
                     found[name] = last
         self.files = dict(found)
+        note_effect_files(found)
         if Path(self.dir).resolve() == FX_DIR.resolve():
             for name, spec in found.items():          # what the graph reads
                 _PORTS[name] = ports(spec)
@@ -817,7 +845,7 @@ class FxState(writes.Observed):
         found = self._wanted(found)
         for name in set(self.specs) - set(found):
             changed.add(name)
-            self.values.pop(name, None)
+            self.nodes.pop(name, None)
             self.phase.pop(name, None)
             self._clocks().pop(name, None)
         for name, spec in found.items():
@@ -828,52 +856,48 @@ class FxState(writes.Observed):
         self.specs = found
         return changed
 
-    def _extras(self, files: dict[str, EffectSpec]) -> dict[str, EffectSpec]:
-        """The extra instances' specs: for each file with n > 1
-        instances that is on disk, `<file>.2` … `<file>.<n>`, the file's
-        spec labelled with its number."""
+    def _every(self, files: dict[str, EffectSpec]) -> dict[str, EffectSpec]:
+        """The nodes before a graph lands: for each file on disk,
+        `<file>.1` … `<file>.<n>` (`instances`; one when not named), each
+        the file's spec labelled with its number."""
+        counts = getattr(self, "instances", None) or {}
         out: dict[str, EffectSpec] = {}
-        for file, n in sorted((getattr(self, "instances", None) or {}).items()):
-            spec = files.get(file)
-            if spec is None:
-                continue
-            for k in range(2, n + 1):
-                out[f"{file}.{k}"] = replace(spec, label=f"{spec.label} {k}")
+        for file, spec in sorted(files.items()):
+            for k in range(1, counts.get(file, 1) + 1):
+                out[node_name(file, k)] = replace(spec, label=f"{spec.label} {k}")
         return out
 
     def _wanted(self, files: dict[str, EffectSpec]) -> dict[str, EffectSpec]:
-        """The instances that exist over the files on disk `files`: the
-        held ones (`hold`) whose file is there, else every file
-        and its `instances` extras."""
+        """The nodes that exist over the files on disk `files`: the held
+        ones (`hold`) whose file is there, else every file's (`_every`)."""
         held = getattr(self, "held", None)
         if held is None:
-            return {**files, **self._extras(files)}
+            return self._every(files)
         out: dict[str, EffectSpec] = {}
         for name in sorted(held):
             spec = files.get(name.partition(".")[0])
             n = instance_of_name(name)
-            if spec is not None and (n is not None or name == spec.name):
-                out[name] = spec if n is None else replace(spec, label=f"{spec.label} {n}")
+            if spec is not None and n is not None:
+                out[name] = replace(spec, label=f"{spec.label} {n}")
         return out
 
     def set_instances(self, counts: dict[str, int]) -> set[str]:
         """Hold each effect file `counts` names that many times (a file
         not named, once) — a test rig's or a tool's, with no graph landed
-        (it lets go of any `hold`). Returns the effect names
-        whose params appeared or went (`acid.2`, …) — the registry
-        re-declares those (`declare`). A file that is not on disk keeps its
-        count and gets its instances when it appears."""
+        (it lets go of any `hold`). Returns the node ids whose params
+        appeared or went (`acid.2`, …) — the registry re-declares those
+        (`declare`). A file that is not on disk keeps its count and gets its
+        nodes when it appears."""
         self.instances = {f: int(n) for f, n in counts.items() if int(n) > 1}
         self.held = None
         return self._settle()
 
     def hold(self, names) -> set[str]:
-        """Exactly the effect instances `names` exist (a
-        landed graph's, `graph.GraphSpec.effect_names`) — instance 1 of a
-        file only when named; None, every file once as before a graph
-        landed. Returns the names whose params appeared or went, as
-        `set_instances`. A name whose file is not on disk gets its instance
-        when the file appears."""
+        """Exactly the effect nodes `names` exist (a landed graph's,
+        `graph.GraphSpec.effect_names`); None, node 1 of every file as
+        before a graph landed. Returns the ids whose params appeared or
+        went, as `set_instances`. A name whose file is not on disk gets its
+        node when the file appears."""
         self.held = None if names is None else frozenset(names)
         if names is None:
             self.instances = {}
@@ -883,12 +907,12 @@ class FxState(writes.Observed):
         """`specs` made what `_wanted` says over the files on disk: the
         names that went and came."""
         want = self._wanted(getattr(self, "files", None) or {
-            n: s for n, s in self.specs.items() if not instance_of_name(n)})
+            s.name: s for s in self.specs.values()})
         changed: set[str] = set()
         for name in [n for n in self.specs if n not in want]:
             changed.add(name)
             del self.specs[name]
-            self.values.pop(name, None)
+            self.nodes.pop(name, None)
             self.phase.pop(name, None)
             self._clocks().pop(name, None)
         for name, spec in want.items():
@@ -899,22 +923,26 @@ class FxState(writes.Observed):
         return changed
 
     def file_of(self, name: str) -> str:
-        """The effect file an effect name runs (`acid.2` → `acid`)."""
+        """The effect file an effect node runs (`acid.2` → `acid`)."""
         spec = self.specs.get(name)
         return spec.name if spec is not None else name.partition(".")[0]
 
-    def _adopt(self, spec: EffectSpec, name: str | None = None) -> None:
-        """Values for a new or re-shaped spec: keep what still exists.
-        `name`: the effect's name when it is not the file's (an instance)."""
-        name = spec.name if name is None else name
-        old = self.values.get(name, {})
+    def _adopt(self, spec: EffectSpec, name: str) -> None:
+        """Node `name`'s values for a new or re-shaped spec: keep what
+        still exists."""
+        old = self.nodes.get(name, {})
         v = {"on": bool(old.get("on", False)), "mix": float(old.get("mix", spec.mix)),
              "speed": float(old.get("speed", spec.speed)),
              "blend": int(old.get("blend", spec.blend))}
         for p in spec.params:
             x = old.get(p.key, p.default)
             v[p.key] = round(x) if p.integer else float(x)
-        self.values[name] = writes.ObservedDict(v)
+        st = self.nodes.get(name)
+        if isinstance(st, EffectState):          # (its params are bound to it)
+            st.clear()
+            st.update(v)
+        else:
+            self.nodes[name] = EffectState(v)
         self.phase.setdefault(name, 0.0)
         # a `@clock` keeps its phase across an edit that keeps the clock;
         # one the edit dropped is forgotten, one it added starts at 0
@@ -952,7 +980,7 @@ class FxState(writes.Observed):
         """Whether effect `name` draws this frame where it is wired: the
         effect on and above mix 0. Its place is its wires, and whether it
         compiled is the chain's to say (`FxChain.ready`)."""
-        v = self.values.get(name)
+        v = self.nodes.get(name) if name in self.specs else None
         return v is not None and bool(v.get("on")) and float(v.get("mix", 0.0)) > 0.0
 
     def advance(self, dt: float) -> None:
@@ -994,12 +1022,15 @@ class FxState(writes.Observed):
 
 
 def declare(r, fx: FxState, names: set[str] | None = None) -> None:
-    """The fx.* params on registry `r`: everything, or with `names` just
-    those effects' (a file changed shape on reload). Bindings to an id that
+    """Each effect node's params on registry `r`, `<node id>.<key>` (group
+    `fx`), and `fx.face_map`: everything, or with `names` just those nodes'
+    (a file changed shape on reload, a graph landed). Bindings to an id that
     goes away go dormant, as for a deleted band."""
     g = "fx"
     if names is None:
-        r.remove_prefix("fx.")
+        for pid in [p.id for p in r if p.group == g]:
+            r.remove(pid)
+        # DEBT: world-viewstate-is-not-a-view
         r.enum("fx.face_map", "Faces show", lambda: getattr(fx, "face_map", PER_FACE),
                lambda x: setattr(fx, "face_map", x), FACE_MAPS, group=g,
                tip="How a picture wired into the faces sits on the shape: per face, every "
@@ -1008,17 +1039,17 @@ def declare(r, fx: FxState, names: set[str] | None = None) -> None:
                    "shape moves across it.")
         names = set(fx.specs)
     for name in sorted(names):
-        # this effect's own ids, `fx.<name>.<key>` (a key has no dot) —
-        # never an instance's under it (`fx.acid.` also starts
-        # `fx.acid.2.mix`, the second acid's)
-        own = f"fx.{name}."
-        for pid in [p.id for p in r if p.id.startswith(own) and "." not in p.id[len(own):]]:
+        # this node's own ids, `<name>.<key>` (a key has no dot: its black
+        # is clear's `<name>.key.<knob>` and its slots' are not its own)
+        own = f"{name}."
+        for pid in [p.id for p in r if p.group == g and p.id.startswith(own)
+                    and "." not in p.id[len(own):]]:
             r.remove(pid)
         spec = fx.specs.get(name)
         if spec is None:
             continue
-        v = fx.values[name]
-        pre, lb = f"fx.{name}", spec.label
+        v = fx.nodes[name]
+        pre, lb = name, spec.label
         r.toggle(f"{pre}.on", lb, *_key(v, "on"), group=g, tip=spec.tip)
         r.continuous(f"{pre}.mix", f"{lb} mix", *_key(v, "mix"), lo=0.0, hi=1.0,
                      fmt=lambda x: f"mix {x:.2f}", group=g,
@@ -1092,21 +1123,14 @@ def amount_taper(hi: float) -> tapers.Taper:
 
 
 def param_of(pid: str, files: dict[str, EffectSpec]) -> tuple[EffectSpec, str] | None:
-    """The effect file and key behind param id `pid` — ``fx.<file>.<key>``
-    or an instance's ``fx.<file>.<n>.<key>`` — over the specs
-    `files` (`FxState.files`, file name → spec), or None for any other id."""
+    """The effect file and key behind param id `pid` — an effect node's
+    ``<file>.<n>.<key>`` — over the specs `files` (`FxState.files`, file
+    name → spec), or None for any other id."""
     parts = pid.split(".")
-    if len(parts) < 3 or parts[0] != "fx":
+    if len(parts) != 3 or instance_of_name(f"{parts[0]}.{parts[1]}") is None:
         return None
-    spec = files.get(parts[1])
-    if spec is None:
-        return None
-    if len(parts) == 3:
-        return spec, parts[2]
-    mark = parts[2]
-    if len(parts) == 4 and mark.isdecimal() and str(int(mark)) == mark and int(mark) >= 2:
-        return spec, parts[3]
-    return None
+    spec = files.get(parts[0])
+    return (spec, parts[2]) if spec is not None else None
 
 
 def retaper_of(pid: str, files: dict[str, EffectSpec]
@@ -1438,7 +1462,7 @@ class FxChain:
         before each pass."""
         st = self.state
         w, h = size
-        v = st.values[name]
+        v = st.nodes[name]
         self._set(prog, "u_src", 0)
         self._set(prog, "u_res", (float(w), float(h)))
         self._set(prog, "u_phase", float(st.phase.get(name, 0.0)))
@@ -1531,7 +1555,7 @@ class FxChain:
                 self._set(prog, "u_field_on", 1)
             if "u_stack" in prog:
                 self._bind_stack(prog, stack)
-            v = self.state.values[name]
+            v = self.state.nodes[name]
             for i, key in enumerate(wired):     # each knob's field and depth
                 tex, depth = knobs[key]
                 tex.use(location=KNOB_UNIT0 + i)

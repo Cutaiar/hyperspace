@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/15",
+ "schema": "hyperspace.loadable/16",
  "name": "distort-blocks-turn",
  "note": "A checkerboard of cells snapping a quarter turn each way. The sub band pushes Amount. The right hand's height brings in the colour split; the left hand's height moves the cell size.",
  "graph": {
@@ -21,10 +21,10 @@
    },
    {
     "from": "scene",
-    "to": "blocks.image"
+    "to": "blocks.1.image"
    },
    {
-    "from": "blocks",
+    "from": "blocks.1",
     "to": "output.all.image"
    },
    {
@@ -50,30 +50,30 @@
   "view.speed": 0.3,
   "view.bright": 1.35,
   "camera.zoom": 1.5,
-  "fx.blocks.on": true,
-  "fx.blocks.amount": 1.0,
-  "fx.blocks.cell": 90.0,
-  "fx.blocks.action": 3,
-  "fx.blocks.rule": 2,
-  "fx.blocks.shape": 2,
-  "fx.blocks.drift": 0.7
+  "blocks.1.on": true,
+  "blocks.1.amount": 1.0,
+  "blocks.1.cell": 90.0,
+  "blocks.1.action": 3,
+  "blocks.1.rule": 2,
+  "blocks.1.shape": 2,
+  "blocks.1.drift": 0.7
  },
  "routes": [
   {
    "source": "lane:0",
-   "target": "fx.blocks.amount",
+   "target": "blocks.1.amount",
    "op": "push",
    "value": 0.25
   },
   {
    "source": "hand:right.y",
-   "target": "fx.blocks.split",
+   "target": "blocks.1.split",
    "op": "push",
    "value": 0.8
   },
   {
    "source": "hand:left.y",
-   "target": "fx.blocks.cell",
+   "target": "blocks.1.cell",
    "op": "push",
    "value": 0.4
   },

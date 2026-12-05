@@ -21,8 +21,8 @@ def wired(*pairs, nodes=("rings", "displace")):
                       *({"from": a, "to": b} for a, b in pairs)]}
 
 
-BASIC = wired(("scene", "displace.image"), ("rings", "displace.field"),
-              ("displace", "output.1.image"), ("rings", "output.2.image"))
+BASIC = wired(("scene", "displace.1.image"), ("rings.1", "displace.1.field"),
+              ("displace.1", "output.1.image"), ("rings.1", "output.2.image"))
 
 ON = {"rings": {"on": True}, "displace": {"on": True, "mix": 1.0, "amount": 0.1}}
 
@@ -40,7 +40,7 @@ def rig(ctx, section, values):
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
     for name, v in values.items():
-        r.fx.state.values[name].update(v)
+        r.fx.state.values[name if "." in name else f"{name}.1"].update(v)
     return r
 
 
@@ -63,8 +63,8 @@ def shots(ctx, section, values):
         assert not spec.notes, spec.notes
         r.wiring = spec.wiring()
         for name, v in values.items():
-            r.fx.state.values[name].update(v)
-        r.fx.state.values["displace"].update(on=True, amount=amount)
+            r.fx.state.values[name if "." in name else f"{name}.1"].update(v)
+        r.fx.state.values["displace.1"].update(on=True, amount=amount)
         vs = _views(ctx, 1)
         r.draw_outputs(_faces(), 160, 120, 1.0, vs, t_now=2.0)
         assert ctx.error == "GL_NO_ERROR"
@@ -73,6 +73,7 @@ def shots(ctx, section, values):
 
 
 def one_pass(ctx, name, values, picture=None, dtype="f4", field=None):
+    name = name if "." in name else f"{name}.1"
     st = FxState()
     st.values[name].update(on=True, **values)
     chain = FxChain(ctx, st)
@@ -105,7 +106,7 @@ def render_knob(ctx, section, values):
     r.ghost.state.on = False
     r.wiring = spec_of(section).wiring()
     for name, v in values.items():
-        r.fx.state.values[name].update(on=True, **v)
+        r.fx.state.values[name if "." in name else f"{name}.1"].update(on=True, **v)
     vs = [View(Switches(), (160, 120), target=_fbo(ctx, 160, 120))]
     r.draw_outputs(_faces(), 160, 120, 1.0, vs, t_now=2.0)
     assert ctx.error == "GL_NO_ERROR"
@@ -127,6 +128,7 @@ def field_tex(ctx, values: np.ndarray):
 
 
 def draw_knob(ctx, name, src, t=0.4, knobs=None, **values) -> np.ndarray:
+    name = name if "." in name else f"{name}.1"
     st = FxState()
     st.values[name].update(on=True, mix=1.0, **values)
     chain = FxChain(ctx, st)

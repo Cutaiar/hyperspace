@@ -292,7 +292,7 @@ def _micro(text: str, color: imgui.ImVec4 | None = None) -> None:
 
     The face — small, tracked, dim — is what says "label", not capitals;
     the words are the words the param carries, so a label reads as the
-    rest of the panel reads and an id like `fx.hue` is not shouted back.
+    rest of the panel reads and an id like `palette.1.hue` is not shouted back.
     """
     imgui.push_font(_FONTS["micro"], FONT_MICRO)
     imgui.text_colored(DIM if color is None else color, text)

@@ -16,7 +16,7 @@ from tools.migration.graphmigrate import wired_wiring, wiring_of
 # ---------------------------------------------------------------- the frame
 
 FW, FH = 320, 200
-AUX_ONLY = {"displace", "blend"}
+AUX_ONLY = {"displace.1", "blend.1"}
 
 CONST = """// @blend {blend}
 uniform float u_level; // @param 0 1 0.25 "Level" the constant
@@ -103,11 +103,11 @@ def edges_run(ctx, picture: np.ndarray, **values) -> np.ndarray:
     """One `edges` pass over `picture` (H x W x 4, uint8, premultiplied) on a
     see-through ground: the pixels the tail leaves."""
     st = FxState()
-    st.values["edges"].update(on=True, **values)
+    st.values["edges.1"].update(on=True, **values)
     chain = FxChain(ctx, st)
     src = ctx.texture((W, H), 4, np.ascontiguousarray(picture).tobytes())
     out = ctx.framebuffer(color_attachments=[ctx.texture((W, H), 4)])
-    chain.run_one("edges", src, out, 0.0, opaque=0)
+    chain.run_one("edges.1", src, out, 0.0, opaque=0)
     assert ctx.error == "GL_NO_ERROR"
     px = np.frombuffer(out.read(components=4), dtype=np.uint8).reshape(H, W, 4).copy()
     for o in (src, out):
@@ -118,6 +118,7 @@ def edges_run(ctx, picture: np.ndarray, **values) -> np.ndarray:
 def light_run(ctx, name: str, picture: np.ndarray, t: float = 0.0, **values) -> np.ndarray:
     """One pass of `name` over `picture` on a see-through ground; the pixels
     the tail leaves."""
+    name = name if "." in name else f"{name}.1"
     st = FxState()
     st.values[name].update(on=True, **values)
     chain = FxChain(ctx, st)
@@ -141,6 +142,7 @@ def distort_speckle() -> np.ndarray:
 def distort_frames(ctx, name: str, picture: np.ndarray, times, **values) -> list[np.ndarray]:
     """One pass of `name` at each of `times` on one chain (the clocks run
     by the gap between calls; the first call sees phase 0)."""
+    name = name if "." in name else f"{name}.1"
     st = FxState()
     st.values[name].update(on=True, **values)
     chain = FxChain(ctx, st)
@@ -161,7 +163,8 @@ def distort_frames(ctx, name: str, picture: np.ndarray, times, **values) -> list
 def distort_modes(name: str) -> list[dict]:
     """Every value of every choice the effect has, one at a time."""
     from hyperspace.fx import parse
-    spec = parse(name, (FX_DIR / f"{name}.glsl").read_text())
+    file = name.split(".")[0]
+    spec = parse(file, (FX_DIR / f"{file}.glsl").read_text())
     return [{p.key: k} for p in spec.params if p.choices for k in range(len(p.choices))]
 
 
@@ -172,11 +175,11 @@ CW, CH = 96, 64
 
 def card_run(ctx, picture: np.ndarray, **values) -> np.ndarray:
     st = FxState()
-    st.values["testcard"].update(on=True, **values)
+    st.values["testcard.1"].update(on=True, **values)
     chain = FxChain(ctx, st)
     src = ctx.texture((CW, CH), 4, np.ascontiguousarray(picture).tobytes())
     out = ctx.framebuffer(color_attachments=[ctx.texture((CW, CH), 4)])
-    chain.run_one("testcard", src, out, 0.0, opaque=0)
+    chain.run_one("testcard.1", src, out, 0.0, opaque=0)
     assert ctx.error == "GL_NO_ERROR" and st.errors == {}
     px = np.frombuffer(out.read(components=4), dtype=np.uint8).reshape(CH, CW, 4).copy()
     for o in (src, out):
@@ -192,7 +195,7 @@ def card_speckle(seed: int) -> np.ndarray:
 
 # ---------------------------------------------------------------- wave table
 
-WAVETABLE = "wavetable"
+WAVETABLE = "wavetable.1"
 
 
 def wavetable_run(ctx, picture: np.ndarray, **values) -> np.ndarray:
@@ -242,7 +245,7 @@ def rainbow() -> np.ndarray:
 def palette_run(ctx, **vals) -> tuple[np.ndarray, np.ndarray]:
     """The rainbow through the palette alone (on, mix 1, `vals`): (in, out), floats."""
     st = FxState()
-    st.values["palette"].update(on=True, mix=1.0, **vals)
+    st.values["palette.1"].update(on=True, mix=1.0, **vals)
     chain = FxChain(ctx, st)
     src = rainbow()
     rgba = np.concatenate([src, np.ones((PH, PW, 1))], axis=2)
@@ -250,7 +253,7 @@ def palette_run(ctx, **vals) -> tuple[np.ndarray, np.ndarray]:
     out = ctx.texture((PW, PH), 4)
     fbo = ctx.framebuffer(color_attachments=[out])
     ctx.viewport = (0, 0, PW, PH)
-    chain.run_one("palette", tex, fbo, 0.0)
+    chain.run_one("palette.1", tex, fbo, 0.0)
     assert ctx.error == "GL_NO_ERROR" and chain.error("palette") in ("", None)
     px = np.frombuffer(fbo.read(components=4), dtype=np.uint8).reshape(PH, PW, 4)
     got = px[..., :3].astype(float) / 255.0
@@ -293,12 +296,12 @@ def ramp():
 
 def curve(ctx, shape, invert=0, px=None):
     st = FxState()
-    st.values["curve"].update(on=True, mix=1.0, shape=shape, invert=invert)
+    st.values["curve.1"].update(on=True, mix=1.0, shape=shape, invert=invert)
     chain = FxChain(ctx, st)
     px = ramp() if px is None else px
     src = ctx.texture((KW, KH), 4, px.tobytes())
     out = ctx.framebuffer(color_attachments=[ctx.texture((KW, KH), 4)])
-    chain.run_one("curve", src, out, 0.0, opaque=0, res=(KW, KH))
+    chain.run_one("curve.1", src, out, 0.0, opaque=0, res=(KW, KH))
     assert chain.errors == {} and ctx.error == "GL_NO_ERROR"
     return np.frombuffer(out.read(components=4), np.uint8).reshape(KH, KW, 4).astype(int)
 
@@ -310,12 +313,12 @@ OW, OH = 32, 16
 
 def colour_run(ctx, picture=None, t=0.0, **values) -> np.ndarray:
     st = FxState()
-    st.values["colour"].update(on=True, **values)
+    st.values["colour.1"].update(on=True, **values)
     chain = FxChain(ctx, st)
     pic = picture if picture is not None else np.zeros((OH, OW, 4), np.uint8)
     src = ctx.texture((OW, OH), 4, np.ascontiguousarray(pic).tobytes())
     out = ctx.framebuffer(color_attachments=[ctx.texture((OW, OH), 4)])
-    chain.run_one("colour", src, out, t, opaque=0)
+    chain.run_one("colour.1", src, out, t, opaque=0)
     assert ctx.error == "GL_NO_ERROR" and st.errors == {}
     px = np.frombuffer(out.read(components=4), dtype=np.uint8).reshape(OH, OW, 4).copy()
     for o in (src, out):
@@ -337,16 +340,16 @@ def dream_rig(ctx, source=None, values=None):
     section = {"frame": "wired",
                "nodes": [{"kind": "effect", "file": n} for n in ("colour", "dream")],
                "wires": [{"from": a, "to": b} for a, b in
-                         (("colour", "dream.image"), ("dream", "output.1.image"))]}
+                         (("colour.1", "dream.1.image"), ("dream.1", "output.1.image"))]}
     spec = G.read_graph(section, effects=set(FxState().specs))
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
     r.fx.dream_source = source
-    r.fx.state.values["colour"].update({"on": True, "hue": 0.0, "saturation": 1.0,
+    r.fx.state.values["colour.1"].update({"on": True, "hue": 0.0, "saturation": 1.0,
                                        "value": 1.0})
-    r.fx.state.values["dream"]["on"] = True
+    r.fx.state.values["dream.1"]["on"] = True
     for name, v in (values or {}).items():
-        r.fx.state.values[name].update(v)
+        r.fx.state.values[name if "." in name else f"{name}.1"].update(v)
     return r
 
 

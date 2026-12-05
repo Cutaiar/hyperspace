@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/15",
+ "schema": "hyperspace.loadable/16",
  "name": "DANCE SOURCES",
  "note": "Test fixture (plan 24 C4), not a show: each dance source positions one param over its whole throw, so the param reads the source.",
  "values": {},

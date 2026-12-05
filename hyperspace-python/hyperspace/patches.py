@@ -6,19 +6,19 @@ modifiers, voices and macro subscribers among them — and every cable that
 crosses the region's edge. Its file is ``<library>/patches/<slug>.json``,
 ``hyperspace.patch/6``, in the loadable patch's own keys plus one, ``ports``::
 
-    {"schema": "hyperspace.patch/6", "name": "acid wash", "note": "…",
+    {"schema": "hyperspace.patch/7", "name": "acid wash", "note": "…",
      "nodes":  [{"kind": "effect", "file": "acid"}, {"kind": "delay"}, …],
-     "wires":  [{"from": "acid", "to": "wobble.image"}, …],
-     "values": {"fx.acid.speed": 0.4, …},
+     "wires":  [{"from": "acid.1", "to": "wobble.1.image"}, …],
+     "values": {"acid.1.speed": 0.4, …},
      "modifiers": [{"id": "mod.1", "kind": "smooth", "in": ["hand:right.y"], …}],
-     "routes": [{"source": "mod:1", "target": "fx.wobble.amount", "op": "push", …}],
-     "desk":   [{"source": "cc:0:48", "target": "fx.acid.speed", "op": "abs", …}],
+     "routes": [{"source": "mod:1", "target": "wobble.1.amount", "op": "push", …}],
+     "desk":   [{"source": "cc:0:48", "target": "acid.1.speed", "op": "abs", …}],
      "macros": {}, "lfos": [], "envs": [],
-     "ports":  [{"id": "in", "type": "image", "to": "acid.image", "was": "scene"},
+     "ports":  [{"id": "in", "type": "image", "to": "acid.1.image", "was": "scene"},
                 {"id": "out", "type": "image", "from": "delay", "was": "output.all.image"}],
-     "layout": {"render:acid": [0, 0], …}}
+     "layout": {"render:acid.1": [0, 0], …}}
 
-Its ids are its own, the lowest as if it were alone (`acid`, `mod.1`,
+Its ids are its own, the lowest as if it were alone (`acid.1`, `mod.1`,
 `lfo.1`; an envelope from 6, the lane envelopes 1–5 being every loadable patch's;
 a macro keeps its number, there are eight); its layout is relative to its
 own origin. ``ports`` holds only the picture / geometry / mask cables that
@@ -105,7 +105,7 @@ KIND = "hyperspace.patch"
 # could hold a backdrop, and a `/3` the retired Hue cycle, look-back or
 # dream, so each is lifted by tools/migrate_library.py
 # (`tools/migration/fragments.py`), as is every older patch and module preset
-VERSION = 6
+VERSION = 7
 SCHEMA = f"{KIND}/{VERSION}"
 READS = (VERSION,)
 # a module preset — `hyperspace.preset/1` with a `group`: refused, in
@@ -344,7 +344,7 @@ def _kind(name: str) -> str | None:
 def _node_of(src: str) -> str:
     """A wire's end → the node it is drawn on (a pin is its node:
     `segment.2.fg` → `segment.2`, `scene.depth` → `scene`; an
-    effect's slot its effect, `acid.slot.2` → `acid`)."""
+    effect's slot its effect, `acid.1.slot.2` → `acid.1`)."""
     return G.pin_node(src) or G.effect_of(src)
 
 
@@ -353,7 +353,7 @@ def _family(name: str) -> tuple[str, int, str]:
     ("acid", 2, ""), `hands.3.layer` → ("hands", 3, ".layer"). The base and
     instance are what a rename moves — a hands node, its layer and its
     guide move together; an effect's slot moves with its effect,
-    `acid.slot.2` → ("acid", 1, ".slot.2")."""
+    `acid.1.slot.2` → ("acid", 1, ".slot.2")."""
     kind = _kind(name)
     if kind == "slot":
         effect, k = G.split_slot(name)
@@ -373,7 +373,7 @@ def _family(name: str) -> tuple[str, int, str]:
 def _join(base: str, n: int, suffix: str = "") -> str:
     if base == CHANNEL:
         return G.channel_name(G.MEDIA_CHANNELS[n - 1]) + suffix
-    if base in G.ID_RULE_KINDS:
+    if base in G.ID_RULE_KINDS or _kind(G.node_name(base, 1)) == "effect":
         return G.node_name(base, n) + suffix
     return (base if n == 1 else f"{base}.{n}") + suffix
 
@@ -503,12 +503,12 @@ class _Members:
     @cached_property
     def param_rows(self) -> tuple[_ParamRow, ...]:
         """Which params the members own beside those read off the id
-        (`_owner`): each ``(prefix, member, keys)`` (`fx.acid.2` is
-        `acid.2`'s, `ghost.2` `hands.2`'s, `lfo.3` `lfo.3`'s, `rot` the
-        shape's)."""
+        (`_owner`): each ``(prefix, member, keys)`` (`ghost.2` is
+        `hands.2`'s, `lfo.3` `lfo.3`'s, `rot` the shape's)."""
         out: list[_ParamRow] = []
         for name in self.render:
-            if G.node_number(name) is None:      # (an id-rule node's: read off the id)
+            # (an id-rule node's and an effect's are read off the id)
+            if G.node_number(name) is None and _kind(name) not in ("effect", "slot"):
                 out += [(pre, name, keys) for pre, keys in _param_rows(name)]
         for scheme in (MOD, LFO, ENV):
             for n in self.ids(scheme):
@@ -555,8 +555,8 @@ def _is_shape_view_key(key: str) -> bool:
 def _param_rows(name: str) -> list[tuple[str, Callable[[str], bool]]]:
     """Render node `name`'s params as ``(prefix, keys)`` — what is its to
     carry and to rename — for a kind not under the id rule (an id-rule
-    node's params, and any keyed node's black is clear, are read off their
-    ids: `graph.node_owner`). The canvas's owners where a frame kind's
+    node's and an effect's params, and any keyed node's black is clear, are
+    read off their ids: `graph.node_owner`). The canvas's owners where a frame kind's
     params are not under its own name (`graphview.OWNERS`, the app's, so
     restated here; tests/library/test_lift_and_spawn.py holds the two equal):
     `rot.*`, `view.*` and `fx.face_map` the shape's, `pattern.*`,
@@ -579,7 +579,7 @@ def _param_rows(name: str) -> list[tuple[str, Callable[[str], bool]]]:
 def _owning_row(pid: str, rows: Iterable[_ParamRow]) -> _ParamRow | None:
     """The row `pid` falls under, the longest prefix. A prefix owns
     ``<prefix>.<key>`` unless the key's first part is a number —
-    ``fx.acid.2.mix`` is acid.2's, never acid's."""
+    ``ghost.2.alpha`` is hands.2's, never hands's."""
     best = None
     for row in rows:
         pre, _who, keys = row

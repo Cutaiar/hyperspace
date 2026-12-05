@@ -78,7 +78,7 @@ def test_a_wire_to_an_undeclared_node_is_dropped_with_a_note_naming_it(section_o
 
 
 def test_a_wire_from_frame_or_to_fx_or_by_an_old_id_is_dropped_with_a_note():
-    for pair, name in ((("scene", "fx.image"), "fx"), (("frame", "acid.image"), "frame")):
+    for pair, name in ((("scene", "fx.image"), "fx"), (("frame", "acid.1.image"), "frame")):
         spec = G.read_graph(wired(pair))
         assert spec.notes == (note(pair, G.GONE_IN_A_WIRED_FRAME.format(name=name)),)
         assert spec.wires == ()
@@ -91,11 +91,11 @@ def test_a_wire_from_frame_or_to_fx_or_by_an_old_id_is_dropped_with_a_note():
     with pytest.raises(G.GraphError, match="unknown node kind 'history'"):
         G.read_graph(wired(nodes=[{"kind": "history"}]))
     # in an old section, the migration's reader: `frame` feeds the run only
-    for dst in ("delay.1.image", "acid.aux", "output.2.image"):
+    for dst in ("delay.1.image", "acid.1.aux", "output.2.image"):
         spec = O.read(section(RUN, ("frame", dst), nodes=[{"kind": "delay"}]))
         assert spec.notes == (f"wire frame → {dst} — {O.FRAME_SOURCE_REFUSAL}",)
         assert G.Wire("frame", dst) not in spec.wires
-    assert O.read(section(("frame", "acid.image"), ("acid", "fx.image"))).notes == ()
+    assert O.read(section(("frame", "acid.1.image"), ("acid.1", "fx.image"))).notes == ()
     # fx.image takes a branch from frame only
     spec = O.read(section(("media.a", "acid.2.image"), ("acid.2", "fx.image")))
     assert spec.notes and G.Wire("acid.2", "fx.image") not in spec.wires
@@ -106,8 +106,8 @@ def test_geometry_and_ground_go_only_where_they_belong():
     spec = G.read_graph(wired(("shape", "output.all.image")))
     assert spec.notes == (note(("shape", "output.all.image"),
                                "shape makes geometry, output.all.image takes a picture"),)
-    spec = G.read_graph(wired(("hands", "acid.image")))
-    assert spec.notes == (note(("hands", "acid.image"),
+    spec = G.read_graph(wired(("hands", "acid.1.image")))
+    assert spec.notes == (note(("hands", "acid.1.image"),
                                G.GEOMETRY_INTO_SCENE.format(src="hands")),)
     spec = G.read_graph(wired(("shape", "scene.geometry")))
     assert spec.notes == () and spec.wires == (G.Wire("shape", "scene.geometry"),)
@@ -123,8 +123,8 @@ def test_geometry_and_ground_go_only_where_they_belong():
                               ("shape", "scene.geometry"), ("scene", "output.all.image")))
     assert spec.notes == ()
     assert "ground" not in G.reaches(spec)
-    spec = G.read_graph(wired(("ground", "acid.image")))
-    assert spec.notes == (note(("ground", "acid.image"), G.GROUND_ONLY_INTO_OUTPUTS),)
+    spec = G.read_graph(wired(("ground", "acid.1.image")))
+    assert spec.notes == (note(("ground", "acid.1.image"), G.GROUND_ONLY_INTO_OUTPUTS),)
     assert G.GROUND == "ground"
 
 
@@ -142,8 +142,8 @@ def test_a_switch_takes_eight_pictures_and_a_ninth_is_dropped():
 
 def test_a_depth_on_a_picture_wire_is_dropped():
     spec = G.read_graph(
-        _knob_section(("wave", "output.all.image"),
-                      {"from": "scene", "to": "wave.image", "depth": 2.0}),
+        _knob_section(("wave.1", "output.all.image"),
+                      {"from": "scene", "to": "wave.1.image", "depth": 2.0}),
         effects=set(FxState().specs))
     assert any("only a field into a knob takes one" in n for n in spec.notes), spec.notes
 
@@ -154,18 +154,18 @@ def test_a_refused_wire_takes_nothing_and_the_save_writes_what_runs(tmp_path):
          "ghost makes geometry, output.1.image takes a picture"),
         (("history", "scene.geometry"), "history makes a picture, scene.geometry takes geometry"),
         (("cover", "output.1.hands"), "cover makes a mask, output.1.hands takes a picture"),
-        (("palette", "output.1.picture"),
+        (("palette.1", "output.1.picture"),
          "output.1 has no port 'picture' (it takes image, hands, readout)"),
         (("Teapot", "output.1.image"), "no node 'Teapot': a wire leaves"),
-        (("teapot", "output.1.image"), "no teapot effect in this build"),
-        (("palette", "teapot.image"), "no teapot effect in this build"),
+        (("teapot.1", "output.1.image"), "no teapot.1 effect in this build"),
+        (("palette.1", "teapot.1.image"), "no teapot.1 effect in this build"),
         # `fx` is the pipeline end, not an effect file
-        (("palette", "fx.image"), "fx.image takes the run from frame; to replace"),
+        (("palette.1", "fx.image"), "fx.image takes the run from frame; to replace"),
         (("output.1", "output.2.image"), "output.1 is an output: it makes nothing"),
         (("hands.2", "output.1.hands"), "no hands.2 layer in this graph (hands makes"),
         (("ghost", "scene.geometry"), "a hands node's place is its into"),
-        (("palette", "output.1.readout"), "output.1.readout takes a hands layer's guide"),
-        (("palette", "palette.image"), "palette into itself makes a loop"),
+        (("palette.1", "output.1.readout"), "output.1.readout takes a hands layer's guide"),
+        (("palette.1", "palette.1.image"), "palette.1 into itself makes a loop"),
         (("scene", "acid.3.image"), "no acid.3 effect in this build"),
     ]
     for (a, b), why in cases:
@@ -190,8 +190,8 @@ def test_a_refused_wire_takes_nothing_and_the_save_writes_what_runs(tmp_path):
     assert spec.wiring().placed == (G.EffectAt("palette", 1, into="output.1"),)
     # an effect a short key places is not wired elsewhere
     spec = O.read({"nodes": [{"kind": "effect", "file": "palette", "after": "hands"}],
-                   "wires": _wires(("palette", "output.2.hands"))})
-    assert spec.notes == (("wire palette → output.2.hands — palette sits after 'hands' already "
+                   "wires": _wires(("palette.1", "output.2.hands"))})
+    assert spec.notes == (("wire palette.1 → output.2.hands — palette.1 sits after 'hands' already "
                            "(its node says so): one place"),)
     # unreadable wires are a GraphError
     for bad in ("x", [1], [{"from": "a"}], [{"from": "scene", "to": "history"}],

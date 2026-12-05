@@ -46,10 +46,10 @@ def spawned(rig, slug="acid-wash", at=(100.0, 50.0), keep=False, splice=None):
 
 BREATH = {"schema": patches.SCHEMA, "name": "breath", "note": "",
           "nodes": [{"kind": "effect", "file": "acid"}], "wires": [],
-          "values": {"fx.acid.on": True, "lfo.1.rate": 0.3}, "modifiers": [],
-          "routes": [{"source": "lfo:0", "target": "fx.acid.speed", "op": "push", "value": 0.2}],
+          "values": {"acid.1.on": True, "lfo.1.rate": 0.3}, "modifiers": [],
+          "routes": [{"source": "lfo:0", "target": "acid.1.speed", "op": "push", "value": 0.2}],
           "desk": [],
           "macros": {"macro.3": {"label": "wash", "subs": [
-              {"base": "fx.acid.speed", "from": 0.1, "to": 0.9}]}},
+              {"base": "acid.1.speed", "from": 0.1, "to": 0.9}]}},
           "lfos": [1], "envs": [], "ports": [],
-          "layout": {"render:acid": [0, 0], "lfo.1": [0, 200]}}
+          "layout": {"render:acid.1": [0, 0], "lfo.1": [0, 200]}}

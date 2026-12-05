@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/15",
+ "schema": "hyperspace.loadable/16",
  "name": "stack-trail",
  "note": "A tracer: a delay keeps 16 frames of the shape, one every 1/30 s, and Trail lays them by age \u2014 each halving in Fade seconds \u2014 added over the shape now.",
  "graph": {"frame": "wired",
@@ -16,8 +16,8 @@
   {"from": "hands.layer", "to": "output.all.hands"},
   {"from": "hands.layer", "to": "output.all.guide"},
   {"from": "scene", "to": "delay.1.image"},
-  {"from": "delay.1", "to": "trail.stack"},
-  {"from": "trail", "to": "composite.1.over"},
+  {"from": "delay.1", "to": "trail.1.stack"},
+  {"from": "trail.1", "to": "composite.1.over"},
   {"from": "scene", "to": "composite.1.under"},
   {"from": "composite.1", "to": "output.all.image"}
  ]},
@@ -33,13 +33,13 @@
   "delay.1.depth": 16,
   "delay.1.every": 1,
   "delay.1.hz": 30.0,
-  "fx.trail.on": true,
-  "fx.trail.level": 0.6,
-  "fx.trail.fade": 0.2252,
-  "fx.trail.lay": 1
+  "trail.1.on": true,
+  "trail.1.level": 0.6,
+  "trail.1.fade": 0.2252,
+  "trail.1.lay": 1
  },
  "routes": [
-  {"source": "lane:1", "target": "fx.trail.fade", "op": "push", "value": 0.3},
+  {"source": "lane:1", "target": "trail.1.fade", "op": "push", "value": 0.3},
   {"source": "lane:0", "target": "rot.rate.ZW", "op": "push", "value": 0.0625, "scale": "master.gain"},
   {"source": "lane:1", "target": "rot.rate.XW", "op": "push", "value": 0.0625, "scale": "master.gain"},
   {"source": "lane:2", "target": "rot.rate.YW", "op": "push", "value": -0.0625, "scale": "master.gain"},

@@ -103,7 +103,7 @@ def pane_words(panel, view, sel, monkeypatch, nd, press=None) -> list[str]:
 # the factory frame, as a load wires it: the look-back its public parts
 # (a delay, a trail, cuts), the trail added onto the scene by a composite
 DEFAULT = M.wired_of(G.Wiring(), look="trail")
-ACID = M.wired_of(G.Wiring(run=("acid",)), look="trail")
+ACID = M.wired_of(G.Wiring(run=("acid.1",)), look="trail")
 
 
 def section_with(section: dict, *pairs) -> dict:

@@ -25,7 +25,7 @@ HUES = [0.0, 1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6]
 READ = {"frame": "wired",
         "nodes": [{"kind": "effect", "file": n} for n in ("colour", "read")] + [{"kind": "delay"}],
         "wires": [{"from": a, "to": b} for a, b in (
-            ("colour", "delay.1.image"), ("delay.1", "read.stack"), ("read", "output.1.image"),
+            ("colour.1", "delay.1.image"), ("delay.1", "read.1.stack"), ("read.1", "output.1.image"),
             ("delay.1", "output.2.image"))]}
 
 
@@ -38,16 +38,16 @@ def _rig(ctx, section, depth=4, values=None):
     spec = G.read_graph(section, effects=set(FxState().specs))
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
-    r.fx.state.values["colour"].update({"on": True, "saturation": 1.0, "value": 1.0})
+    r.fx.state.values["colour.1"].update({"on": True, "saturation": 1.0, "value": 1.0})
     for name, v in (values or {}).items():
-        r.fx.state.values[name].update({"on": True, **v})
+        r.fx.state.values[name if "." in name else f"{name}.1"].update({"on": True, **v})
     s = _faces()
     s.nodes["delay.1"] = DelayState(depth=depth, frames=1)
     return r, s
 
 
 def _hue_draw(ctx, r, s, hue, t):
-    r.fx.state.values["colour"]["hue"] = hue
+    r.fx.state.values["colour.1"]["hue"] = hue
     vs = [View(Switches(), (32, 24), target=_fbo(ctx, 32, 24)) for _ in range(2)]
     r.draw_outputs(s, 32, 24, 1.0, vs, t_now=t)
     assert ctx.error == "GL_NO_ERROR"
@@ -75,11 +75,11 @@ def test_a_keyed_node_is_read_through_one_key_by_every_consumer():
     assert comp.inputs["under"] is keys[0]
 
     # Blend keyed still reads its aux picture
-    wires = (("scene", "blend.image"), ("channel.a", "blend.aux"),
-             ("blend", "output.all.image"))
+    wires = (("scene", "blend.1.image"), ("channel.a", "blend.1.aux"),
+             ("blend.1", "output.all.image"))
     nodes = [{"kind": "effect", "file": "blend"}]
-    for keys in (None, ["blend"]):
-        g = _built(keys, wires, nodes, effects=("blend",))
+    for keys in (None, ["blend.1"]):
+        g = _built(keys, wires, nodes, effects=("blend.1",))
         (blend,) = [n for n in g.order if isinstance(n, G.Effect)]
         assert isinstance(blend.inputs[G.AUX], G.MediaNode), keys
 
@@ -87,9 +87,9 @@ def test_a_keyed_node_is_read_through_one_key_by_every_consumer():
     # keeps its alpha (a switch paints its pick straight in); not laid over,
     # it paints as ever
     nodes = [{"kind": "switch"}, {"kind": "composite"}, {"kind": "effect", "file": "fade"}]
-    over = (("channel.a", "switch.1.in1"), ("switch.1", "fade.image"), ("fade", "composite.1.over"),
+    over = (("channel.a", "switch.1.in1"), ("switch.1", "fade.1.image"), ("fade.1", "composite.1.over"),
             ("channel.b", "composite.1.under"), ("composite.1", "output.all.image"))
-    g = _built(["channel.a"], over, nodes, effects=("fade",))
+    g = _built(["channel.a"], over, nodes, effects=("fade.1",))
     (a,) = [n for n in g.order if isinstance(n, G.MediaNode) and n.channel == "a"]
     assert a.keyed == "channel.a" and a.keeps_alpha
     straight = (("channel.a", "switch.1.in1"), ("switch.1", "output.all.image"))

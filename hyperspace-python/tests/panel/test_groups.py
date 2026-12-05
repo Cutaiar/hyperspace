@@ -9,7 +9,7 @@ from support.ui_shell import rig as shell_rig  # noqa: F401
 
 from hyperspace import graphview, ui_graph
 
-MEMBERS = ["render:acid", "render:wobble"]
+MEMBERS = ["render:acid.1", "render:wobble.1"]
 
 
 def landed(rig):  # noqa: F811
@@ -40,7 +40,7 @@ def test_each_group_edit_is_one_undo_step_on_the_loaded_patch(rig):  # noqa: F81
         assert u.undo() and state(rig)[1:4] == was[1:4]     # layout, groups, section
         assert u.redo() and state(rig)[1:4] == now[1:4]
 
-    pre.layout.update({"render:acid": [10, 20], "render:wobble": [30, 40]})
+    pre.layout.update({"render:acid.1": [10, 20], "render:wobble.1": [30, 40]})
     made = []
     step(lambda: made.append(e.group(MEMBERS, "pair")))
     (entry, said), = made
@@ -59,9 +59,9 @@ def test_each_group_edit_is_one_undo_step_on_the_loaded_patch(rig):  # noqa: F81
     n = len(u.stack)
     assert e.set_open(gid, True) is None and len(u.stack) == n
 
-    where = {"render:acid": (10, 20), "render:wobble": (30, 40)}
+    where = {"render:acid.1": (10, 20), "render:wobble.1": (30, 40)}
     step(lambda: e.move_group(gid, (5, 7), where))
-    assert pre.layout["render:acid"] == [15, 27] and pre.layout["render:wobble"] == [35, 47]
+    assert pre.layout["render:acid.1"] == [15, 27] and pre.layout["render:wobble.1"] == [35, 47]
     n = len(u.stack)
     assert e.move_group(gid, (0, 0), where) is None and len(u.stack) == n
 

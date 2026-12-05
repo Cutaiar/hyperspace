@@ -2529,8 +2529,8 @@ starts `"graph": {"nodes": [` and ends `]},` with the line given:
 - `hands-depth.json`: `"graph": {"nodes": [{"kind": "hands", "laid":
   "depth"}]},`
 - `two-acids.json`: `"graph": {"nodes": [{"kind": "effect", "file":
-  "acid", "instance": 2}]},` — and after `"fx.acid.on": true,` add
-  `"fx.acid.2.on": true, "fx.acid.2.twist": 0.3,`
+  "acid", "instance": 2}]},` — and after `"acid.1.on": true,` add
+  `"acid.2.on": true, "acid.2.twist": 0.3,`
 - `two-hands.json`: `"graph": {"nodes": [{"kind": "hands", "into":
   "scene"}, {"kind": "hands", "instance": 2}]},`
 
@@ -2688,7 +2688,7 @@ unticked; anything changing in step 4.
 instances: the naming rule". With TWO-ACIDS loaded (L90), look at the
 ROUTING page's setting names.
 
-**Right if:** the rule is clear, and "Acid 2 mix" (`fx.acid.2.mix`)
+**Right if:** the rule is clear, and "Acid 2 mix" (`acid.2.mix`)
 reads right as the second acid's mix.
 
 **Judge:** whether you would rather another form — say so before you
@@ -6318,7 +6318,7 @@ again; while the sheet is up, arm a learn and move a hand or a knob. Press
 once more and press **Cancel**. Then load `party-noita` and spawn it
 there.
 
-**Right if:** the sheet says "K1: fx.acid.2.speed (the patch) or
+**Right if:** the sheet says "K1: acid.2.speed (the patch) or
 view.bright (the preset)" with the patch chosen; after Spawn K1 turns the
 new acid's speed and its ring agrees; one ⌘Z takes the whole spawn back
 and K1 is the brightness again; nothing learns while the sheet is up;
@@ -7205,7 +7205,7 @@ Right-click the canvas: add a **smooth** and a **combine**. Drag
 **right energy** onto the smooth's input; the smooth's output onto the
 combine's first input, band 0 onto its second; set the combine's **how**
 to mul (click it: its details); drag the combine's output onto
-`fx.acid.mix`'s round pin (or *acid*'s left-hand dot). Save; load another
+`acid.1.mix`'s round pin (or *acid*'s left-hand dot). Save; load another
 preset; load this one again.
 
 **Right if:** it feels as B43; the same modifiers and route come back

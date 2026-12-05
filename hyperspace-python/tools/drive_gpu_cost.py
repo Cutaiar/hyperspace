@@ -65,6 +65,6 @@ def script(d, panel):
     yield from _wait(120)
     _mark("effects")
     # Bloom switched off: it made nothing from the next frame
-    panel.reg["fx.bloom.on"].set(False)
+    panel.reg["bloom.1.on"].set(False)
     yield from _wait(40)
     _mark("bloom-off")

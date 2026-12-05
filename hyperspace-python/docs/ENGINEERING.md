@@ -755,7 +755,7 @@ loaded patch's graph back before its values (`library.Marks`).
 
 **Two of a node.** `{"kind": "effect", "file": "acid", "instance": 2}`
 adds a second acid: the effect `acid.2` in `FxState`
-(`set_instances`), its params `fx.acid.2.*` ("Acid 2 mix", performance
+(`set_instances`), its params `acid.2.*` ("Acid 2 mix", performance
 params in the loadable patch's `values`), its own clock and place in the chain,
 on the acid file's one compiled program. `{"kind": "hands", "instance":
 2}` adds a second hands node `ghost.2`: its own `Ghost`
@@ -773,7 +773,7 @@ solid.
 
 **The effect nodes** (`graph.Effect`, plan 30 D0). Every effect instance
 is an image node: one `image` port in, an image out, its params
-`fx.<name>.*`, its pass `FxChain.run_one` on the file's one compiled
+`<name>.*`, its pass `FxChain.run_one` on the file's one compiled
 program (hot reload as before). Each pipeline's chain is a **run** of
 them, one per instance in `Wiring.run` — every instance of the run, on or
 off — between the pipeline's source and its end, so switching an effect
@@ -978,7 +978,7 @@ fade (wave 0 E1, 2026-11-02: the whole premultiplied picture, colour and
 alpha, times its level — the feedback starter's decay), fractals,
 glimmer, hueturn, kaleido, palette, plasma, tripcolour, warp, wobble,
 zoomblur (`_lib.glsl` is shared). **A new effect is a new `.glsl` file, not
-Python**: every `// @param` uniform becomes `fx.<file>.<key>`, plus
+Python**: every `// @param` uniform becomes `<file>.<n>.<key>` on each node of the file, plus
 `on mix speed blend` per effect (plan 33 removed `order` and `target`);
 `// @mix <value>` sets the effect's default wet/dry (1 when absent);
 there is no bypass or mix over every effect (`fx.on` and `fx.mix` are
@@ -1314,30 +1314,19 @@ a delay, resize, echo or dream saves `/6` like every loadable patch (row 394),
 which a plan 33/34 build refuses; both run the newest build. No factory
 loadable patch has a delay, resize, echo or dream. The nodes' internals (`delay(write)`) are not on the canvas.
 
-**Node instances: the naming rule** (plan 26 A0; `params.instance_id`,
-`params.instance_of`, pinned by `tests/registry/test_node_params.py`). A render node's
-params are `<node>.<key>`, where `<node>` is the node's prefix —
-`fx.<file>` for an effect, `ghost` for the hands, `dream` for the
-look-back. **The first instance of a node keeps today's ids**
-(`fx.acid.mix`, `ghost.alpha`, `dream.mix`). Only an extra instance is
-marked, and the marker is its number, 2 or more, as a segment **right
-after the prefix**: `fx.acid.2.mix`, `ghost.2.alpha`, `dream.3.mix`.
-The marker is never a new first segment: the first segment is the
-group, the group decides whether a param is in a loadable patch (`part_of`),
-and an extra instance belongs where its first does. So a graph with one
-instance of everything — every loadable patch and binding written before the
-graph — never migrates. No effect file and no param key may be purely
-decimal, or it would read as a marker.
-
-The rule as built (plan 26 A4): `fx.<file>.<n>.*` for an effect (the
-effect named `acid.2` in `FxState`), `ghost.<n>.*` for a hands node,
-its layer `hands.<n>` and readout `readout.<n>` (node names, not param
-prefixes), and a point cloud's nodes `cloud.<n>` (`cloud.<n>.*`, plan 93). No `dream` instance exists yet. A load sorts the instance ids
-in a loadable patch's `values` (`params.is_instance_id`) against the graph it
-lands, so an id whose node is not in the graph is an unknown id with a
-note. `fx.parse` refuses a `@param` key of digits alone, and
-`FxState.load` an effect file whose stem has a dot or is digits alone
-(`acid.2.glsl` would read as an instance). The pipeline nodes
+**Node instances: the id rule** (`view.node_name`, `view.node_owner`,
+pinned by `tests/registry/test_node_params.py`). A node is `<kind>.<n>`,
+numbered from 1, and each of its params `<node id>.<key>`: `switch.1.select`,
+`cloud.2.size`, an effect node's `acid.1.mix` (its kind its effect file).
+None is special, and which node a param is of is read off its id. The kinds
+not yet under it keep the older rule, where the first instance keeps
+unnumbered ids and an extra one carries its number right after the prefix:
+a hands node's `ghost.alpha`, `ghost.2.alpha` (`params.is_instance_id`). A
+load sorts a node's ids in a loadable patch's `values` against the graph it
+lands, so an id whose node is not in the graph is an unknown id with a note.
+`fx.parse` refuses a `@param` key of digits alone, and `FxState.load` an
+effect file whose stem has a dot or is digits alone (`acid.2.glsl` would read
+as a node). The pipeline nodes
 `fx(scene+hands)` and `composite(hands)` are names only, never param
 prefixes.
 
@@ -2061,7 +2050,7 @@ retired (plan 28 N7, the owner's decision of 2026-10-20).
   band); each LFO (its knobs as input ports); the modifiers; the macros
   (bus nodes); a node per param group no render node owns (`tempo`,
   `master` …); the render nodes with their params as input ports
-  (`graphview.OWNERS`: `view` / `rot` / `pattern` on `shape`, `fx.acid.*`
+  (`graphview.OWNERS`: `view` / `rot` / `pattern` on `shape`, `acid.1.*`
   on `acid`, `dream.*` on `history`, `camera.*` on `eye`); the outputs.
 - **Ports and cables.** A param has a round `mod` stub (one performer: a
   route's solid cable) and a square `base` stub (the setters: desk, pad
@@ -2712,10 +2701,10 @@ feel's shape and its feel working live — its input as read, its output
 after the feel (`ui_feel.py`, `modifiers.smooth_motion`). Each add, remove, input picked and
 param drag is an undo step. "Right hand energy, smoothed, times band 0,
 into acid mix": + smooth on `hand R energy`; + combine on `mod 1 smooth`
-and `0 sub`, how mul; + route from `mod 2 combine` onto `fx.acid.mix`.
+and `0 sub`, how mul; + route from `mod 2 combine` onto `acid.1.mix`.
 On GRAPH (§6): the picker's smooth and combine, cables into their
 inputs (or onto their collapsed stubs, picking the input), the combine's
-how in its side pane, a cable from it onto acid's `fx.acid.mix` mod.
+how in its side pane, a cable from it onto acid's `acid.1.mix` mod.
 
 ## 10. Loadable patches, shows and the bank
 

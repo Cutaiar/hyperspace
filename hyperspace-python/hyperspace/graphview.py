@@ -37,9 +37,9 @@ this one read the same rows, so an edit on either is on both next frame.
   owner's words (`label_of`, `LABELS`) and hovered by what each is
   (`hover_of`, `HOVERS`), their ports a wired frame's (`graph.WIRED_TAKES`,
   ``rin:lookback/capture``) and, as input ports, the params of the node
-  that owns them (read off the param's id for an id-rule node and any
-  keyed node's black is clear, `view.node_owner`; `OWNERS` for the other
-  kinds); ``render:output.all`` and each
+  that owns them (read off the param's id for an id-rule node, an effect
+  and any keyed node's black is clear, `view.node_owner`; `OWNERS` for the
+  other kinds); ``render:output.all`` and each
   window ``render:output.<n>`` always (the look's orbit camera has no
   node: `camera.*` is the shape's, `eye.*` a scene's); a node the section
   declares or wires that reaches nothing (`unreached`) ``faint``
@@ -414,18 +414,6 @@ def _hands_owner(pid: str, ctx: _Ctx) -> str | None:
     return rgraph.wired_hands_name(n)
 
 
-def _effect_owner(pid: str, ctx: _Ctx) -> str | None:
-    # `fx.<effect>.<key>`: the effect's node in the scene's pipeline (named
-    # by the effect), else the first node of that effect;
-    # `fx.face_map` the shape's, whose faces it maps the picture onto
-    if pid == "fx.face_map":
-        return "shape"
-    for e in ctx.effects:
-        if pid.startswith(f"fx.{e}."):
-            return ctx.effect_node.get(e)
-    return None
-
-
 def _eye_owner(pid: str, ctx: _Ctx) -> str | None:
     """Each scene is a camera: `eye.*` (its fov, distance,
     yaw and pitch) is the first scene's, `eye.<n>.*` scene `scene.<n>`'s. With
@@ -458,13 +446,13 @@ def _view_owner(pid: str, ctx: _Ctx) -> str | None:
 
 
 # a param's group → the canvas node that owns it, for the kinds whose
-# params are not `<node id>.<key>` (a node of an id-rule kind, and a keyed
-# node's black is clear, is read off its id: `params.node_of_param`): a node
-# id, or a rule over the param id (an instance's number, an effect's name).
+# params are not `<node id>.<key>` (a node of an id-rule kind, an effect, and
+# a keyed node's black is clear, is read off its id: `view.node_owner`): a
+# node id, or a rule over the param id (an instance's number).
 # The shape and the pattern own the view state's `view.*`, `rot.*` and
-# `camera.*`; a scene its eye; the hands `ghost[.n].*`; the dream's are an
-# effect's, `fx.dream.*`. A group not listed has no render node: a node per
-# group (`group:<group>`)
+# `camera.*`, the shape `fx.face_map` too (the one param of the `fx` group
+# that is no effect node's); a scene its eye; the hands `ghost[.n].*`. A
+# group not listed has no render node: a node per group (`group:<group>`)
 # DEBT: world-ownership-tables-disagree
 OWNERS: dict[str, str | Callable[[str, _Ctx], str | None]] = {
     "view": _view_owner,
@@ -473,7 +461,7 @@ OWNERS: dict[str, str | Callable[[str, _Ctx], str | None]] = {
     # with its selector, its mix and its media
     "pattern": "pattern",
     "ghost": _hands_owner,
-    "fx": _effect_owner,
+    "fx": "shape",
     "camera": "shape",          # its world pose and scale — not a camera
     "eye": _eye_owner,          # …the eye is the scene's: what its geometries are seen through
     "output": _output_owner,
@@ -484,8 +472,6 @@ OWNERS: dict[str, str | Callable[[str, _Ctx], str | None]] = {
 @dataclass
 class _Ctx:
     names: set[str] = field(default_factory=set)          # the render graph's node names
-    effects: list[str] = field(default_factory=list)      # effect instances, longest first
-    effect_node: dict[str, str] = field(default_factory=dict)
 
 
 def render_owner(p: Param, ctx: _Ctx) -> str | None:
@@ -1101,7 +1087,7 @@ def _slot_name(slots, n: int) -> str:
 def label_of(name: str, slots=()) -> str:
     """Node `name`'s title on the canvas (`LABELS`): `hands.2` "Hands 2",
     `channel.a` "Channel A", `hands.2.layer` "Hands layer 2", `echo.3` "Echo
-    3", an effect's slot `acid.slot.2` "acid slot 2", an effect its instance name
+    3", an effect's slot `acid.1.slot.2` "acid 1 slot 2", an effect its id
     with the dot a space ("acid 2"), a window its config name (`slots`: the
     outputs, each with `n` and `name`, or {n: name}), else "Output N"."""
     kind = kind_of(name)
@@ -1129,11 +1115,11 @@ def label_of(name: str, slots=()) -> str:
 def params_of(name: str) -> str:
     """The prefix the params of node `name` of a kind not under the id rule
     are found by (`graph.param_prefix`: `hands.2` → `ghost.2`); an effect's
-    slot's knobs are its effect's (`fx.<effect>`). An id-rule node's params
+    slot's knobs are its effect's. An id-rule node's and an effect's params
     are read off their ids (`param_ids`), and its prefix is its id."""
     kind = kind_of(name)
     if kind == "slot":
-        return f"fx.{rgraph.effect_of(name)}"
+        return rgraph.effect_of(name)
     if kind in (rgraph.ALL_OUTPUTS, None):
         return name
     return rgraph.param_prefix(name)
@@ -1141,9 +1127,8 @@ def params_of(name: str) -> str:
 
 def _under(pid: str, pre: str) -> bool:
     """Is `pid` a param `<pre>.<key>` of the node whose prefix is `pre` — not of a
-    later instance's (`fx.acid.2.mix` is acid.2's, never acid's; `composite.2.under_alpha`
-    composite.2's): `patches._owning_row`'s rule, a number right after the
-    prefix being the instance's."""
+    later instance's (`ghost.2.alpha` is hands.2's, never hands's): `patches._owning_row`'s
+    rule, a number right after the prefix being the instance's."""
     if not pid.startswith(pre + "."):
         return False
     return not pid[len(pre) + 1:].split(".", 1)[0].isdecimal()
@@ -1156,11 +1141,13 @@ def param_ids(reg, nid: str) -> list[str]:
     asked when something moves, never per frame. The panel's selection and node
     mode's rows both read this, so a node has one list of params."""
     name = nid.partition(":")[2] if nid.startswith("render:") else nid
-    # a node's own params, read off their ids (`params.node_owner`: an
-    # id-rule node's `<id>.<key>`, a keyed node's `<id>.key.<knob>`)
-    own = [p.id for p in reg if not p.alias and node_owner(p.id) == name]
+    # a node's own params, read off their ids (`view.node_owner`: an
+    # id-rule node's or an effect's `<id>.<key>`, a keyed node's
+    # `<id>.key.<knob>`; an effect's slot shows its effect's knobs)
+    mine = rgraph.effect_of(name) if kind_of(name) == "slot" else name
+    own = [p.id for p in reg if not p.alias and node_owner(p.id) in (name, mine)]
     ids = []
-    if rgraph.node_number(name) is None:
+    if rgraph.node_number(name) is None and kind_of(name) not in ("effect", "slot"):
         pre = params_of(name)
         ids = [p.id for p in reg if not p.alias and (p.id == pre or _under(p.id, pre))
                and node_owner(p.id) is None]
@@ -1225,8 +1212,8 @@ def aux_shown(reg, effect: str, wired: bool = False) -> bool:
 
 def canvas_node(name: Any) -> Any:
     """The canvas node a wire's end is drawn on: a pin's node (`scene.depth`
-    → `scene`), an effect's slot's effect (`acid.slot.2` →
-    `acid`: one node, one set of knobs), else the name itself."""
+    → `scene`), an effect's slot's effect (`acid.1.slot.2` →
+    `acid.1`: one node, one set of knobs), else the name itself."""
     return rgraph.pin_node(name) or rgraph.effect_of(name)
 
 
@@ -1722,7 +1709,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                            status=hover_of(name, slots,
                                            tip=_tip(reg, name) if kind == "effect" else "")))
         # an effect draws one row of ports per slot — its own, then
-        # `acid.slot.2`'s (`image 2`, `aux 2` in, `2` out) — on its one node;
+        # `acid.1.slot.2`'s (`image 2`, `aux 2` in, `2` out) — on its one node;
         # an effect's ports are its file's (a field port, a field out)
         for slot in [name, *(slot_names(frame, name) if kind == "effect" else ())]:
             k = rgraph.split_slot(slot)[1]
@@ -1755,8 +1742,6 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             # listed here, waiting) — its body's first line
             r.said = rgraph.cloud_said(r.role, devices)
     ctx.names = set(refs)
-    ctx.effect_node = {name: name for name in refs if kind_of(name) == "effect"}
-    ctx.effects = sorted(ctx.effect_node, key=len, reverse=True)   # `acid.2` before `acid`
 
     # ---- the params: every one a cable can reach ----
     rows = list(table.bindings)
@@ -2097,10 +2082,13 @@ def _macro_n(mid: str) -> int:
 
 def _sub_group(pid: str, p: Param | None) -> str:
     """A param port's group on its node — what folds: its param group's
-    next segment (`fx.acid.*` all one; `view.*` by its group), so a big
-    node lists its params in runs."""
+    next segment (`ghost.2.*` all one; `view.*` by its group), an effect's
+    its node's, so a big node lists its params in runs."""
     if p is None:
         return ""
+    node = rgraph.effect_owner(pid)
+    if node is not None:
+        return node
     if p.group in ("fx", "ghost", "output"):
         seg = pid.split(".")
         return ".".join(seg[:2]) if len(seg) > 2 else p.group
@@ -2437,12 +2425,12 @@ ALWAYS_DRAWN: tuple[str, ...] = ()
 
 
 def effect_off(n: VNode, reg: Registry | None) -> bool:
-    """Is render node `n` an effect switched off (`fx.<effect>.on` false
+    """Is render node `n` an effect switched off (`<effect>.on` false
     when the view is built)? Not `Effect.on(frame)`: a mix at 0 or the
     stack bypassed would reshape the chain mid-show."""
     if not isinstance(n.ref, rgraph.Effect) or reg is None:
         return False
-    p = reg.get(f"fx.{n.ref.effect}.on")
+    p = reg.get(f"{n.ref.effect}.on")
     return p is not None and not bool(p.value)
 
 
@@ -3737,7 +3725,7 @@ def group_picture(view: View, g: VGroup) -> VNode | None:
 def group_words(view: View, g: VGroup) -> list[str]:
     """A group's boundary in words (the side pane, the hover): its picture
     pins by type ("in: picture · out: picture"), then each row's cables as
-    a bundle lists them ("cc:0:48 → fx.acid.2.speed")."""
+    a bundle lists them ("cc:0:48 → acid.2.speed")."""
     noun = {IMAGE: "picture", GEOMETRY: "geometry", MASK: "mask", FIELD: "field"}
     pics = [p for p in g.ports if p.type in RENDER_TYPES]
     lines = []
@@ -3758,7 +3746,7 @@ def group_of(view: View, nid: str) -> VGroup | None:
 
 def group_params(g: VGroup) -> list[str]:
     """The ids group `g`'s members' params live under — a render node's
-    param prefix (``fx.acid.2``, ``ghost.2``), a modifier's, a voice's, a
+    param prefix (``acid.2``, ``ghost.2``), a modifier's, a voice's, a
     macro's id — what `devices.wants_for` keeps a group's rows by (the group
     node's status line)."""
     out = []
@@ -4151,8 +4139,8 @@ class Edit:
 
     def add_node(self, kind: str, file: str | None = None, **settings) -> str | None:
         """The picker (`picker`): a frame node (once each), a
-        hands node, an effect (R25: the file itself when nothing in the
-        section holds it, else the lowest free instance, switched on), a
+        hands node, an effect (R25: its lowest free node, `acid.1` when
+        nothing in the section holds the file, switched on), a
         slot on an instance (`file`: `add_slot`), a composite, a switch, a
         delay, resize, echo (`file`: its index) and dream — each on no wire
         (unreached, faint, until one is wired). The new node's name is
@@ -4181,8 +4169,8 @@ class Edit:
     def insert_effect(self, cable, file: str) -> Refusal | None:
         """Effect `file` onto picture cable `cable` — `insert_node`
         for an effect: `src → new.image`, `new → dst`, one landing — R25:
-        the file itself when nothing in the section holds it, else the
-        lowest free instance, switched on in the same step."""
+        its lowest free node (`acid.1` when nothing in the section holds
+        the file), switched on in the same step."""
         why = render_insert(self, cable, "effect", file)
         return Refusal(why) if why is not None else None
 
@@ -5676,19 +5664,14 @@ def set_wire_depth(edit: Edit, w: rgraph.Wire, depth: float) -> str | None:
 
 def knob_pin(pin: str) -> str | None:
     """A knob's row on GRAPH — its `param:`, `base:`, `mod:` or
-    `depth:` pin of `fx.<effect>[.<n>].<key>` — as the knob's field port,
+    `depth:` pin of an effect's `<effect>.<key>` — as the knob's field port,
     `rin:<effect>/<key>`, so a field cable dropped on the knob wires it (or
     is refused in words: a choice, a count, a rate); None for any other pin."""
     head, _, pid = pin.partition(":")
-    if head not in ("param", BASE, MOD, DEPTH) or not pid.startswith("fx."):
+    name = rgraph.effect_owner(pid) if head in ("param", BASE, MOD, DEPTH) else None
+    if name is None:
         return None
-    parts = pid.split(".")[1:]
-    if len(parts) >= 3 and parts[1].isdecimal():
-        name, key = f"{parts[0]}.{parts[1]}", ".".join(parts[2:])
-    elif len(parts) == 2:
-        name, key = parts
-    else:
-        return None
+    key = pid[len(name) + 1:]
     takes = rgraph.effect_ports(name)[1]
     if (key in rgraph.PORT_NAMES or takes.get(key) != FIELD) and rgraph.knob_refusal(name, key) is None:
         return None
@@ -6007,7 +5990,7 @@ def _keep_declared(doc: dict, names: Iterable[str]) -> None:
     """Each frame node of `names` that the section no longer names (its last
     wire just went) kept by its entry — a node unwired stays on the canvas,
     faint ("reaches nothing"), to wire on or delete; an
-    instance-1 effect by its entry, a channel by its entry. A hands node and
+    effect by its entry, a channel by its entry. A hands node and
     a declared kind keep theirs or need none."""
     named = _named(doc)
     # (a pin is its node's name: `scene.cover` names the scene)
@@ -6022,8 +6005,8 @@ def _keep_declared(doc: dict, names: Iterable[str]) -> None:
             doc["nodes"].append({"kind": kind})
         elif kind == "channel":
             doc["nodes"].append(rgraph.ChannelAt(rgraph.channel_letter(name) or "a").to_json())
-        elif kind == "effect" and rgraph.split_instance(name)[1] == 1:
-            doc["nodes"].append({"kind": "effect", "file": name})
+        elif kind == "effect":
+            doc["nodes"].append(_effect_entry(*rgraph.split_instance(name)))
         named.add(name)
 
 
@@ -6162,7 +6145,7 @@ def _new_instance(spec, file: str) -> int:
 
 
 def _set_after_landing(edit: Edit, name: str, **values) -> None:
-    """Effect `name`'s params `values` (`fx.<name>.<key>`) set after the
+    """Effect `name`'s params `values` (`<name>.<key>`) set after the
     landing that declared them, in the same undo step (the step `_land`
     pushed is still open this frame, so an undo puts each value back with
     the graph): the switch-on (`_switch_on`), the feedback starter's fade
@@ -6172,14 +6155,14 @@ def _set_after_landing(edit: Edit, name: str, **values) -> None:
     if reg is None:
         return
     for key, value in values.items():
-        pid = f"fx.{name}.{key}"
+        pid = f"{name}.{key}"
         if pid in reg:
             reg[pid].set(value)
 
 
 def _switch_on(edit: Edit, name: str) -> None:
     """Effect `name`, just added or inserted, switched on
-    (`fx.<name>.on`) — `_set_after_landing`."""
+    (`<name>.on`) — `_set_after_landing`."""
     _set_after_landing(edit, name, on=True)
 
 
@@ -6867,12 +6850,10 @@ def _lift(doc: dict, name: str) -> list[str]:
     # entry, its knobs kept, as an unwire leaves it)
     _keep_declared(doc, [t.rpartition(".")[0] for t in lost
                          if canvas_node(t.rpartition(".")[0]) != canvas_node(name)])
-    # an instance 1 left on no wire is kept, named (unreached, faint)
-    if kind_of(name) == "effect":
-        file, n = rgraph.split_instance(name)
-        if n == 1 and not any(_touches(x, {name}) for x in keep) \
-                and not any(_entry_name(e) == name for e in doc.get("nodes", [])):
-            doc.setdefault("nodes", []).append({"kind": "effect", "file": file})
+    # an effect left on no wire is kept, named (unreached, faint)
+    if kind_of(name) == "effect" and not any(_touches(x, {name}) for x in keep) \
+            and not any(_entry_name(e) == name for e in doc.get("nodes", [])):
+        doc.setdefault("nodes", []).append(_effect_entry(*rgraph.split_instance(name)))
     return lost
 
 
@@ -7208,10 +7189,10 @@ def _slots_in(doc: dict, effect: str) -> int:
 
 def drop_slots(doc: dict, names: Iterable[str],
                keyed: dict[str, str] | None = None) -> list[str]:
-    """Slots `names` (`acid.slot.2` …) out of section `doc`: each
+    """Slots `names` (`acid.1.slot.2` …) out of section `doc`: each
     lifted (`_lift`: what fed its picture goes on to what it fed), its other
     wires gone, and each effect's later slots numbered down to close the gap
-    (`acid.slot.3` is `acid.slot.2` now, its wires and its key with it), its
+    (`acid.1.slot.3` is `acid.1.slot.2` now, its wires and its key with it), its
     entry's `slots` one down per slot gone. `keyed`, when given, gets each
     keyed slot's old name → new (its knobs to move: `params.rename_keys`).
     Returns the ports left fed by nothing."""
@@ -7262,8 +7243,8 @@ def drop_slots(doc: dict, names: Iterable[str],
 def add_slot(edit: Edit, effect: str) -> str | None:
     """One more slot on effect instance `effect` (the picker's
     "slot on ▸" and an effect's menu; ⌘V of a copied effect): its entry's
-    `slots` one up, the new slot unwired — `acid.slot.2.image` in,
-    `acid.slot.2` out, the same knobs. One undo step. Refused in words: no
+    `slots` one up, the new slot unwired — `acid.1.slot.2.image` in,
+    `acid.1.slot.2` out, the same knobs. One undo step. Refused in words: no
     such instance in the section, or `graph.MAX_SLOTS` already."""
     spec = _spec(edit)
     if not effect or effect not in _instances(spec):
@@ -7281,7 +7262,7 @@ def add_slot(edit: Edit, effect: str) -> str | None:
 
 
 def drop_slot(edit: Edit, slot: str) -> str | None:
-    """Slot `slot` (`acid.slot.2`) off its effect (an effect's menu):
+    """Slot `slot` (`acid.1.slot.2`) off its effect (an effect's menu):
     `drop_slots`, one undo step. Slot 1 is the effect itself (deleting it
     is the node's delete)."""
     got = rgraph.slot_of(slot)
@@ -7585,7 +7566,7 @@ def picture_now(spec, port: str, bus_cuts=None) -> str:
 
 def picture_label(spec, name: str, slots=()) -> str:
     """A combo item's words: "as All outputs" and "nothing" as they are,
-    a node by its title (`label_of`; an effect's slot "acid slot 2")."""
+    a node by its title (`label_of`; an effect's slot "acid 1 slot 2")."""
     if name in (AS_ALL, NOTHING):
         return name
     return label_of(name, slots)

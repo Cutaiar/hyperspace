@@ -800,7 +800,7 @@ def _layer_word(table, b: Binding) -> str:
 
 
 def label(table, c: apc40.Control, b: Binding | None, reg=None) -> str:
-    """The hover: "D3 · fx.kaleido.segments · Kaleidoscope segments ·
+    """The hover: "D3 · kaleido.1.segments · Kaleidoscope segments ·
     preset layer", then Akai's name. Without a registry (or when the text
     is the id) the param's words are left out."""
     if b is None:

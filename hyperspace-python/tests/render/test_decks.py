@@ -24,8 +24,8 @@ def test_each_deck_has_its_own_budget_so_one_never_starves_the_other(ctx, monkey
     b = a.sibling()
     b.ghost.state.on = False
     b.wiring = a.wiring
-    b.fx.state.values["colour"].update({"on": True, "saturation": 1.0, "value": 1.0})
-    b.fx.state.values["read"]["on"] = True
+    b.fx.state.values["colour.1"].update({"on": True, "saturation": 1.0, "value": 1.0})
+    b.fx.state.values["read.1"]["on"] = True
     sb = _faces()
     sb.nodes["delay.1"] = type(sa.nodes["delay.1"])(depth=8)
     monkeypatch.setattr(stack, "BUDGET", stack.frame_bytes((32, 24)) * 4)   # 4 a deck
@@ -33,7 +33,7 @@ def test_each_deck_has_its_own_budget_so_one_never_starves_the_other(ctx, monkey
         v = View(Switches(), (32, 24), target=_fbo(ctx, 32, 24))
         a.draw_outputs(sa, 32, 24, 1.0, [v], t_now=1.0 + i / 60)
     for i, h in enumerate(HUES):           # then deck b comes on: it still keeps frames
-        b.fx.state.values["colour"]["hue"] = h
+        b.fx.state.values["colour.1"]["hue"] = h
         for r, s in ((a, sa), (b, sb)):
             v = View(Switches(), (32, 24), target=_fbo(ctx, 32, 24))
             r.draw_outputs(s, 32, 24, 1.0, [v], t_now=2.0 + i / 60)
@@ -60,14 +60,14 @@ def test_a_second_deck_shares_the_context_and_the_clock_and_takes_the_running_cl
 
     # copy on air takes the patterns' and effects' running clocks
     a._ptime, a._ptime_at = 7.5, 2.0
-    a.fx.state.phase["colour"] = 2.5
-    a.fx.state._clocks()["colour"] = {"u_x": 3.0}
+    a.fx.state.phase["colour.1"] = 2.5
+    a.fx.state._clocks()["colour.1"] = {"u_x": 3.0}
     a.fx.state.phase["not_in_b"] = 9.0
     b.take_running(a)
     assert (b._ptime, b._ptime_at) == (7.5, 2.0)
-    assert b.fx.state.phase["colour"] == 2.5
-    assert b.fx.state._clocks()["colour"] == {"u_x": 3.0}
-    assert b.fx.state._clocks()["colour"] is not a.fx.state._clocks()["colour"]
+    assert b.fx.state.phase["colour.1"] == 2.5
+    assert b.fx.state._clocks()["colour.1"] == {"u_x": 3.0}
+    assert b.fx.state._clocks()["colour.1"] is not a.fx.state._clocks()["colour.1"]
     assert "not_in_b" not in b.fx.state.phase
 
     # off air: frame-sized targets go, delays and their stacks stay

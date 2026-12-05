@@ -72,7 +72,7 @@ def test_the_pad_lights_each_rows_control_and_stops_at_once_when_disabled(rig): 
     assert gamepad.control_in(edge, "touch:pinch").kind == "touchpad"
     assert gamepad.control_in(edge, "motion:shake").kind == "tilt"
     assert gamepad.control_in(edge, "pad:S").glyph == "✕"
-    said = NS(of=lambda *s: [Binding("touch:x", "fx.zoomblur.cx", "position"),
+    said = NS(of=lambda *s: [Binding("touch:x", "zoomblur.1.cx", "position"),
                              Binding("motion:roll", "rot.phase.XY", "push", 0.25)])
     assert set(ui_pad.rows(said)) == {"pad:TOUCH", "motion:roll"}
     # a disabled row stops lighting

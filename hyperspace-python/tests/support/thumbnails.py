@@ -20,18 +20,18 @@ def _wire(*pairs, nodes=()):
 def _renderer(ctx):
     r = render.Renderer(ctx)
     r.ghost.state.on = False
-    r.fx.state.values["kaleido"].update(on=True, mix=1.0)
-    r.fx.state.values["trail"].update(on=True, mix=1.0)
+    r.fx.state.values["kaleido.1"].update(on=True, mix=1.0)
+    r.fx.state.values["trail.1"].update(on=True, mix=1.0)
     assert not r.fx.compile_all()
     # the scene through an effect to output 1; into output 2 a composite of
     # that effect a frame late (a delay) under a trail of the scene (a second
     # delay's stack) picked by a
     # switch: painted and made nodes, and the stateful kinds
-    r.wiring = _wire(("shape", "scene.geometry"), ("scene", "kaleido.image"),
-                     ("kaleido", "output.1.image"), ("kaleido", "delay.1.image"),
+    r.wiring = _wire(("shape", "scene.geometry"), ("scene", "kaleido.1.image"),
+                     ("kaleido.1", "output.1.image"), ("kaleido.1", "delay.1.image"),
                      ("delay.1", "composite.1.under"), ("scene", "delay.2.image"),
-                     ("delay.2", "trail.stack"),
-                     ("trail", "switch.1.in1"), ("switch.1", "composite.1.over"),
+                     ("delay.2", "trail.1.stack"),
+                     ("trail.1", "switch.1.in1"), ("switch.1", "composite.1.over"),
                      ("composite.1", "output.2.image"),
                      nodes=({"kind": "effect", "file": "kaleido"}, {"kind": "composite"},
                             {"kind": "delay"}, {"kind": "delay", "instance": 2},

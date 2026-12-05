@@ -59,7 +59,7 @@ def dim_renderer(ctx, *, effect=True, hands=True, bg_alpha=1.0):
     from hyperspace.render import Renderer
     from tools.migration.graphmigrate import wiring_of
     fx = FxState()
-    fx.values["warp"]["on"] = effect
+    fx.values["warp.1"]["on"] = effect
     r = Renderer(ctx, fx=fx)
     r.wiring = wired_wiring(wiring_of(fx))  # its run, as a load lands it
     r.bg_alpha = bg_alpha

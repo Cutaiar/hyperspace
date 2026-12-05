@@ -58,7 +58,7 @@ def _one(ctx, chain, name, src_px, aux_px=None):
     fbo = ctx.framebuffer(color_attachments=[out])
     fbo.use()
     ctx.viewport = (0, 0, w, h)
-    chain.run_one(name, src, fbo, 1.0, aux=aux)
+    chain.run_one(name if "." in name else f"{name}.1", src, fbo, 1.0, aux=aux)
     got = np.frombuffer(out.read(), np.uint8).reshape(h, w, 4)[::-1].astype(int)
     for res in (fbo, out, src, *([aux] if aux is not None else [])):
         res.release()
@@ -85,7 +85,7 @@ def _checker(w=32, h=24, cell=4):
 def test_the_channels_are_wire_sources_and_nothing_wires_into_one():
     """`media.a` … `media.h` leave a wire into any picture port; nothing
     goes into one, and there is no ninth."""
-    ok = [G.Wire("media.c", "output.1.image"), G.Wire("media.a", "acid.image"),
+    ok = [G.Wire("media.c", "output.1.image"), G.Wire("media.a", "acid.1.image"),
           G.Wire("media.h", "history.image"), G.Wire("media.b", "output.2.hands")]
     for w in ok:
         assert O.wire_error(w) is None, w
@@ -132,21 +132,21 @@ def test_a_channel_wired_to_the_faces_pattern_is_drawn_on_the_faces(ctx):
 
 @pytest.mark.slow
 def test_a_channel_on_an_aux_is_drawn_at_the_mix(ctx):
-    """`media.a → blend.aux`, blend over at mix 1: the frame is the still."""
+    """`media.a → blend.1.aux`, blend over at mix 1: the frame is the still."""
     m = _media(a=Still(_rgba(16, 9)))
     m.channels["a"].fit = 2                                  # stretch: fills
 
     r = _renderer(ctx, m)
-    r.fx.state.values["blend"].update(on=True, mix=1.0, mode=0)
+    r.fx.state.values["blend.1"].update(on=True, mix=1.0, mode=0)
     # (blend in the run, as a load lands it, its aux wired)
-    r.wiring = wired_wiring(wired(r, {"wires": [{"from": "media.a", "to": "blend.aux"}]}))
+    r.wiring = wired_wiring(wired(r, {"wires": [{"from": "media.a", "to": "blend.1.aux"}]}))
     from hyperspace.view import ViewState
 
     pic = _pic(ctx, r, ViewState(lines=False, points=False, faces=False), frames=2)
-    assert "blend" in r.stats["effects"]
+    assert "blend.1" in r.stats["effects"]
     assert (pic[..., :3] == RED).all()
     # the blend's mix is the amount: half the still over the black ground
-    r.fx.state.values["blend"]["mix"] = 0.5
+    r.fx.state.values["blend.1"]["mix"] = 0.5
     half = _pic(ctx, r, ViewState(lines=False, points=False, faces=False))
     assert abs(half[10, 10, 0] - 128) <= 2 and half[10, 10, 1] == 0
 
@@ -157,7 +157,7 @@ def test_each_blend_mode_with_an_aux_gives_its_colour(ctx):
     keeps red alone, screen lifts red, difference flips it, luma key shows
     the aux only above its key."""
     chain = _chain(ctx)
-    v = chain.state.values["blend"]
+    v = chain.state.values["blend.1"]
     v.update(on=True, mix=1.0)
     src = np.full((8, 8, 4), 100, np.uint8)
     src[..., 3] = 255
@@ -179,7 +179,7 @@ def test_displace_moves_pixels_by_the_aux(ctx):
     of flat mid-grey moves nothing (to within a hair: 128 of 255 is not
     quite the middle)."""
     chain = _chain(ctx)
-    chain.state.values["displace"].update(on=True, mix=1.0, amount=0.2, mode=0)
+    chain.state.values["displace.1"].update(on=True, mix=1.0, amount=0.2, mode=0)
     src = _checker()
     h, w = src.shape[:2]
     ramp = np.zeros((h, w, 4), np.uint8)
@@ -193,7 +193,7 @@ def test_displace_moves_pixels_by_the_aux(ctx):
     flat = _one(ctx, chain, "displace", src, grey)
     assert np.abs(flat - src).max() <= 8           # (128 is a hair above the middle)
     # red/green mode reads the aux's red and green
-    chain.state.values["displace"]["mode"] = 1
+    chain.state.values["displace.1"]["mode"] = 1
     assert np.abs(_one(ctx, chain, "displace", src, ramp) - src).sum() > w * h * 20
 
 
@@ -202,13 +202,13 @@ def test_an_unwired_aux_leaves_the_picture_unchanged(ctx):
     """Blend over with nothing on aux: the input, unchanged — in every
     mode; and displace with nothing on aux moves nothing."""
     chain = _chain(ctx)
-    v = chain.state.values["blend"]
+    v = chain.state.values["blend.1"]
     v.update(on=True, mix=1.0)
     src = _noise()
     for mode in range(5):
         v["mode"] = mode
         assert np.array_equal(_one(ctx, chain, "blend", src), src), mode
-    chain.state.values["displace"].update(on=True, mix=1.0, amount=0.5)
+    chain.state.values["displace.1"].update(on=True, mix=1.0, amount=0.5)
     assert np.array_equal(_one(ctx, chain, "displace", src), src)
 
 
@@ -217,13 +217,13 @@ def test_every_other_effect_draws_the_same_with_an_aux_bound(ctx):
     """Every effect that never reads `aux` draws the same with an aux
     bound as without."""
     chain = _chain(ctx)
-    assert {"displace", "blend"} <= set(chain.state.specs)
+    assert {"displace.1", "blend.1"} <= set(chain.state.specs)
     src, aux = _noise(), _noise(seed=9)
     for name in sorted(chain.state.specs):
         assert chain.ready(name), name
-        if name in ("displace", "blend"):
+        if name in ("displace.1", "blend.1"):
             continue
-        chain.state.values[name].update(on=True, mix=1.0)
+        chain.state.values[name if "." in name else f"{name}.1"].update(on=True, mix=1.0)
         assert np.array_equal(_one(ctx, chain, name, src),
                               _one(ctx, chain, name, src, aux)), name
 
@@ -237,16 +237,16 @@ def test_an_aux_wire_leaves_the_effect_in_its_run():
     assert "aux" in G.Effect.REFS
     from wiredframe import Shows, graph
 
-    effects = ("acid", "blend", "palette")
+    effects = ("acid.1", "blend.1", "palette.1")
     shows = [Shows(), Shows(through=True)]        # (a copy of blend through)
     base = graph(shows, stacked(effects), effects=effects, size=(96, 64))
-    spec = O.read({"wires": [{"from": "media.a", "to": "blend.aux"}]})
+    spec = O.read({"wires": [{"from": "media.a", "to": "blend.1.aux"}]})
     assert spec.notes == ()
     g = graph(shows, stacked(effects, spec.wiring()), effects=effects, size=(96, 64))
-    blends = [n for n in g.order if isinstance(n, G.Effect) and n.effect == "blend"]
+    blends = [n for n in g.order if isinstance(n, G.Effect) and n.effect == "blend.1"]
     assert len(blends) == 2
     assert {n.name for n in blends} == {n.name for n in base.order
-                                        if isinstance(n, G.Effect) and n.effect == "blend"}
+                                        if isinstance(n, G.Effect) and n.effect == "blend.1"}
     for n in blends:
         assert isinstance(n.inputs["aux"], G.MediaNode) and n.inputs["aux"].channel == "a"
         assert n.inputs["image"].name == base.nodes[n.name].inputs["image"].name
@@ -259,9 +259,9 @@ def test_a_mask_or_geometry_on_an_aux_is_refused_as_a_note():
     is a note, and the graph is the default one; a picture from a channel,
     the scene or the history is a wire."""
     for src, words in (("cover", "a mask"), ("ghost", "geometry")):
-        spec = O.read({"wires": [{"from": src, "to": "blend.aux"}]})
+        spec = O.read({"wires": [{"from": src, "to": "blend.1.aux"}]})
         assert len(spec.notes) == 1 and words in spec.notes[0], spec.notes
         assert spec.wiring() == G.Wiring()
     for src in ("media.a", "scene", "history"):
-        assert O.wire_error(G.Wire(src, "blend.aux")) is None, src
-    assert "no port" in O.wire_error(G.Wire("scene", "blend.extra"))
+        assert O.wire_error(G.Wire(src, "blend.1.aux")) is None, src
+    assert "no port" in O.wire_error(G.Wire("scene", "blend.1.extra"))

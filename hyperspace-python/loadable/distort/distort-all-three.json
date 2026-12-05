@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/15",
+ "schema": "hyperspace.loadable/16",
  "name": "distort-all-three",
  "note": "Wave into Blocks into Shake: ripples, strips losing sync and a smeared buzz, in a row. The sub band pushes all three Amounts; the right hand's height sets how many ripples, the left's the strip height.",
  "graph": {
@@ -21,18 +21,18 @@
    },
    {
     "from": "scene",
-    "to": "wave.image"
+    "to": "wave.1.image"
    },
    {
-    "from": "wave",
-    "to": "blocks.image"
+    "from": "wave.1",
+    "to": "blocks.1.image"
    },
    {
-    "from": "blocks",
-    "to": "shake.image"
+    "from": "blocks.1",
+    "to": "shake.1.image"
    },
    {
-    "from": "shake",
+    "from": "shake.1",
     "to": "output.all.image"
    },
    {
@@ -58,55 +58,55 @@
   "view.speed": 0.3,
   "view.bright": 1.35,
   "camera.zoom": 1.5,
-  "fx.wave.on": true,
-  "fx.wave.amount": 0.02,
-  "fx.wave.waves": 4.0,
-  "fx.wave.along": 1,
-  "fx.wave.push": 1,
-  "fx.wave.drift": 0.8,
-  "fx.wave.split": 0.5,
-  "fx.blocks.on": true,
-  "fx.blocks.amount": 0.1,
-  "fx.blocks.cell": 36.0,
-  "fx.blocks.aspect": 8.0,
-  "fx.blocks.rule": 0,
-  "fx.blocks.shape": 4,
-  "fx.blocks.spread": 0.37,
-  "fx.blocks.drift": 4.0,
-  "fx.shake.on": true,
-  "fx.shake.amount": 0.003,
-  "fx.shake.rate": 12.0,
-  "fx.shake.smear": 0.7,
-  "fx.shake.split": 0.6
+  "wave.1.on": true,
+  "wave.1.amount": 0.02,
+  "wave.1.waves": 4.0,
+  "wave.1.along": 1,
+  "wave.1.push": 1,
+  "wave.1.drift": 0.8,
+  "wave.1.split": 0.5,
+  "blocks.1.on": true,
+  "blocks.1.amount": 0.1,
+  "blocks.1.cell": 36.0,
+  "blocks.1.aspect": 8.0,
+  "blocks.1.rule": 0,
+  "blocks.1.shape": 4,
+  "blocks.1.spread": 0.37,
+  "blocks.1.drift": 4.0,
+  "shake.1.on": true,
+  "shake.1.amount": 0.003,
+  "shake.1.rate": 12.0,
+  "shake.1.smear": 0.7,
+  "shake.1.split": 0.6
  },
  "routes": [
   {
    "source": "lane:0",
-   "target": "fx.wave.amount",
+   "target": "wave.1.amount",
    "op": "push",
    "value": 0.2
   },
   {
    "source": "lane:0",
-   "target": "fx.blocks.amount",
+   "target": "blocks.1.amount",
    "op": "push",
    "value": 0.3
   },
   {
    "source": "lane:0",
-   "target": "fx.shake.amount",
+   "target": "shake.1.amount",
    "op": "push",
    "value": 0.4
   },
   {
    "source": "hand:right.y",
-   "target": "fx.wave.waves",
+   "target": "wave.1.waves",
    "op": "push",
    "value": 0.4
   },
   {
    "source": "hand:left.y",
-   "target": "fx.blocks.cell",
+   "target": "blocks.1.cell",
    "op": "push",
    "value": 0.4
   },

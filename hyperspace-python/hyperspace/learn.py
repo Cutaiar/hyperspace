@@ -92,7 +92,7 @@ from dataclasses import dataclass, replace
 
 from . import lfo, modifiers, undo
 from .envelope import GROUP as ENV_SCHEME
-from .graph import pin_node, source_into
+from .graph import effect_owner, pin_node, source_into
 from .motion import DEFAULT_ROUTE_FEEL
 from .params import (
     PATCH_GROUPS,
@@ -303,12 +303,9 @@ def cannot_show(pid: str, values, media: bool | None = None,
         # routed zoom makes it live
         both = off("view.points") and off("view.lines")
         return "points and lines off" if both else None
-    if pid.startswith("fx."):
-        parts = pid.split(".")
-        if len(parts) >= 3 and parts[-1] != "on":
-            name = ".".join(parts[1:-1])
-            return f"{name} off" if off(f"fx.{name}.on") else None
-        return None
+    effect = effect_owner(pid)
+    if effect is not None:
+        return f"{effect} off" if pid != f"{effect}.on" and off(f"{effect}.on") else None
     if pid.startswith("dream.") and pid != "dream.on":
         if drawn is not None and "dream" not in drawn:
             return "no dream"
@@ -390,9 +387,9 @@ def _switched_on(pid: str, values, drawn: frozenset[str] | None = None) -> bool:
         return bool(values.get("view.lines"))
     if pid == "view.screen_strokes":
         return bool(values.get("view.points")) or bool(values.get("view.lines"))
-    if pid.startswith("fx.") and pid.count(".") >= 2 and not pid.endswith(".on"):
-        name = pid.split(".", 1)[1].rsplit(".", 1)[0]
-        return bool(values.get(f"fx.{name}.on"))
+    effect = effect_owner(pid)
+    if effect is not None and pid != f"{effect}.on":
+        return bool(values.get(f"{effect}.on"))
     if pid.startswith("dream.") and pid != "dream.on":
         return bool(values.get("dream.on")) and (drawn is None or "dream" in drawn)
     return False

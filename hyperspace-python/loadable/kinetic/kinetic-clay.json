@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/15",
+ "schema": "hyperspace.loadable/16",
  "name": "kinetic-clay",
  "note": "Grab it. Close the right fist and turn: the shape turns with your hand and stays where you leave it. Pull two hands apart to stretch it bigger. Left hand height pushes it through 4D; a left fist twisted like a throttle sets the spin. Move fast and it leaves a wake.",
  "values": {
@@ -14,15 +14,15 @@
   "view.depth4": 2.6,
   "camera.zoom": 0.75,
   "view.plane.ZW": true,
-  "fx.fade.on": true,
-  "fx.fade.level": 0.9,
-  "fade.key.measure": 0,
-  "fade.key.level": 0.0,
-  "fade.key.soft": 1.0,
-  "fade.key.keep": true,
-  "fade.key.feather": 0.0,
-  "fade.key.invert": false,
-  "fade.key.ramp": 1,
+  "fade.1.on": true,
+  "fade.1.level": 0.9,
+  "fade.1.key.measure": 0,
+  "fade.1.key.level": 0.0,
+  "fade.1.key.soft": 1.0,
+  "fade.1.key.keep": true,
+  "fade.1.key.feather": 0.0,
+  "fade.1.key.invert": false,
+  "fade.1.key.ramp": 1,
   "resize.1.size": 5,
   "resize.1.aspect": 0,
   "resize.1.fit": 0,
@@ -31,10 +31,10 @@
   "delay.1.every": 1,
   "delay.1.frames": 1,
   "delay.1.hz": 20.0,
-  "fx.trail.on": true,
-  "fx.trail.level": 0.0,
-  "fx.trail.fade": 0.6,
-  "fx.trail.lay": 0,
+  "trail.1.on": true,
+  "trail.1.level": 0.0,
+  "trail.1.fade": 0.6,
+  "trail.1.lay": 0,
   "matte.1.from": 3,
   "matte.1.key": 0.125,
   "matte.1.soft": 0.125,
@@ -52,7 +52,7 @@
   {"source": "hands:gap", "target": "camera.zoom", "op": "push", "value": 0.065},
   {"source": "hand:left.y", "target": "view.depth4", "op": "push", "value": -0.45},
   {"source": "hand:left.room.roll", "target": "view.speed", "op": "turn", "value": -0.5, "when": "hand:left.grab"},
-  {"source": "hand:right.energy", "target": "fx.trail.level", "op": "position", "value": 0.9},
+  {"source": "hand:right.energy", "target": "trail.1.level", "op": "position", "value": 0.9},
   {"source": "lane:0", "target": "rot.rate.ZW", "op": "push", "value": 0.0625, "scale": "master.gain"},
   {"source": "lane:1", "target": "rot.rate.XW", "op": "push", "value": 0.0625, "scale": "master.gain"},
   {"source": "lane:2", "target": "rot.rate.YW", "op": "push", "value": -0.0625, "scale": "master.gain"},
@@ -69,7 +69,7 @@
   "channels": {}
  },
  "groups": [
-  {"id": "group.1", "name": "trail", "nodes": ["render:fade", "render:resize.1", "render:delay.1", "render:trail", "render:matte.1", "render:cut.1", "render:cut.2"], "open": false}
+  {"id": "group.1", "name": "trail", "nodes": ["render:fade.1", "render:resize.1", "render:delay.1", "render:trail.1", "render:matte.1", "render:cut.1", "render:cut.2"], "open": false}
  ],
  "graph": {"frame": "wired",
  "nodes": [
@@ -84,11 +84,11 @@
   {"kind": "cut", "instance": 2}
  ],
  "wires": [
-  {"from": "scene", "to": "fade.image"},
-  {"from": "fade", "to": "resize.1.image"},
+  {"from": "scene", "to": "fade.1.image"},
+  {"from": "fade.1", "to": "resize.1.image"},
   {"from": "resize.1", "to": "delay.1.image"},
-  {"from": "delay.1", "to": "trail.stack"},
-  {"from": "trail", "to": "cut.1.image"},
+  {"from": "delay.1", "to": "trail.1.stack"},
+  {"from": "trail.1", "to": "cut.1.image"},
   {"from": "scene", "to": "matte.1.image"},
   {"from": "matte.1", "to": "cut.1.mask"},
   {"from": "cut.1", "to": "cut.2.image"},
@@ -102,5 +102,5 @@
   {"from": "hands.layer", "to": "output.all.hands"},
   {"from": "hands.layer", "to": "output.all.guide"}
  ],
- "keys": ["fade"]}
+ "keys": ["fade.1"]}
 }
