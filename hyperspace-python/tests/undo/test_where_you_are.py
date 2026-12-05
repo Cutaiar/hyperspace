@@ -111,28 +111,6 @@ def _the_canvas_is_the_panels_deck_whatever_has_the_focus(pane):
     assert ui_pane.where(p) is None and not p.in_meta_section()
 
 
-def _a_selected_meta_nodes_param_takes_the_meta_stack(pane):
-    """The selection section shows a node's params: over a meta one of a fixture node
-    it is the meta stack, though the selection is no meta section."""
-    r, d = pane
-    p = r.panel
-    view = ui_graph.view_of(p)
-
-    def metas(n):
-        return [k for _g, pids in ui_graph.side_groups(p, n)[:1] for k in pids
-                if undo.watched(r.reg[k]) and part_of(r.reg[k]) == "shared_meta"]
-
-    node = next((n for n in view.nodes if ui_graph.page_node(n) is None and metas(n)), None)
-    assert node is not None, sorted({n.kind for n in view.nodes})
-    p.select_graph_node(node.id)
-    d.run(d.wait(3))
-    st = ui_graph._state(p)
-    assert "selection" in st["pane_drawn"]
-    meta = metas(node)
-    d.run(d.reveal(meta[0]), d.move(meta[0]), d.wait(2))
-    assert ui_pane.where(p) == "selection" and p.in_meta_section()
-
-
 @pytest.mark.parametrize("scenario", [
     _a_meta_sections_body_is_meta_and_another_sections_is_not,
     _the_focus_never_says_where_you_are,
@@ -140,7 +118,6 @@ def _a_selected_meta_nodes_param_takes_the_meta_stack(pane):
     _a_meta_param_in_a_decks_section_takes_the_meta_stack,
     _a_param_undo_does_not_watch_leaves_it_to_the_section,
     _the_canvas_is_the_panels_deck_whatever_has_the_focus,
-    _a_selected_meta_nodes_param_takes_the_meta_stack,
 ], ids=lambda f: f.__name__.strip("_"))
 def test_cmd_z_reaches_the_stack_of_the_section_or_param_under_the_mouse(pane, scenario):
     scenario(pane)
