@@ -6,7 +6,8 @@ The steps, in order: a module preset (``hyperspace.preset/1`` with a
 plus the optional `group`); ``/2`` → ``/3`` makes each copy a slot of its
 effect (`graphmigrate.slots_of_copies`); then the retired Hue cycle,
 look-back and dream are made their parts, which ``/4`` is the first
-version to promise. Last, the content-keyed fixes the app's doors ran: the
+version to promise, each backdrop first made the composite it was
+(`backdrops.fragment`), which ``/5`` is the first to promise. Last, the content-keyed fixes the app's doors ran: the
 depths onto the retapered effect params measured along their tapers (a
 patch with no depth marker, `retaper.retaper_depths`), a group patch's
 camera pan in world units and its palette as the slice, and the bitmap's
@@ -21,7 +22,7 @@ from typing import Any
 from hyperspace import patches as P
 from hyperspace.patches import GROUP_KEY, KEYED, KIND, MODULE_KIND, MODULE_VERSION, SCHEMA
 
-from . import graphmigrate
+from . import backdrops, graphmigrate
 from .loadables import bitmap_ids, pan_world
 from .palettecompat import palette_slice
 from .retaper import fx_files, retaper_depths
@@ -171,10 +172,12 @@ def _retire_hue_cycle(doc: dict) -> dict:
     return out
 
 
-def forward(doc: Mapping, files: dict | None = None) -> dict:
-    """Fragment `doc` as a ``patch/4``, a copy; one already current as it
+def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = None) -> dict:
+    """Fragment `doc` as a ``patch/5``, a copy; one already current as it
     is, less the bitmap's ids (`loadables.bitmap_ids`). `files`: the effect specs its depths are measured against
-    (`retaper.fx_files`; the shader folder's when None). Anything else (a
+    (`retaper.fx_files`; the shader folder's when None); `notes`, given,
+    takes what the lift says (`backdrops.fragment`'s rows kept onto a host's
+    backdrop). Anything else (a
     whole loadable patch, another kind, a newer patch) is a ValueError, in
     words."""
     kind, version = _schema(doc)
@@ -194,7 +197,7 @@ def forward(doc: Mapping, files: dict | None = None) -> dict:
     while version < 3:
         out = STEPS[(KIND, version)](out)
         version += 1
-    out = _retire_dreams(_retire_lookbacks(_retire_hue_cycle(out)))
+    out = _retire_dreams(_retire_lookbacks(_retire_hue_cycle(backdrops.fragment(out, notes))))
     if GROUP_KEY not in out:
         out, _ = retaper_depths(out, files if files is not None else fx_files())
     elif out.get(GROUP_KEY) == "camera":

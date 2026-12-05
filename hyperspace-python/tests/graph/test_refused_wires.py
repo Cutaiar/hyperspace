@@ -47,17 +47,11 @@ MATTE = {"kind": "matte"}
 SEGMENT = {"kind": "segment"}
 
 
-BACKDROP2_HINT = '(add one: {"kind": "backdrop", "instance": 2})'
-
-
 @pytest.mark.parametrize(("section_of", "name", "hint"), [
     (lambda: section(RUN, ("scene", "delay.2.image"), nodes=[{"kind": "delay"}]), "delay.2",
      None),
     (lambda: section(RUN, ("media.a", "resize.image")), "resize", None),
     (lambda: section(RUN, ("echo.3", "output.2.image")), "echo.3", None),
-    (lambda: wired(("pattern", "shape.faces"), ("shape", "scene.geometry"),
-                   ("scene", "backdrop.2.scene"), ("pattern", "backdrop.2.image"),
-                   ("backdrop.2", "output.all.image")), "backdrop.2", BACKDROP2_HINT),
     (lambda: wired(("channel.a", "matte.image"), ("matte", "output.2.image"), *FACTORY_FRAME),
      "matte", 'add one: {"kind": "matte"}'),
     (lambda: wired(("channel.a", "cut.image"), ("cut", "output.2.image"), *FACTORY_FRAME),
@@ -66,7 +60,7 @@ BACKDROP2_HINT = '(add one: {"kind": "backdrop", "instance": 2})'
                    *FACTORY_FRAME), "segment", 'add one: {"kind": "segment"}'),
     (lambda: wired(("channel.a", "segment.2.image"), ("segment.2.bg", "output.2.image"),
                    *FACTORY_FRAME, nodes=[SEGMENT]), "segment.2", 'add one: {"kind": "segment"}'),
-], ids=["delay.2", "resize", "echo.3", "backdrop.2", "matte", "cut", "segment", "segment.2"])
+], ids=["delay.2", "resize", "echo.3", "matte", "cut", "segment", "segment.2"])
 def test_a_wire_to_an_undeclared_node_is_dropped_with_a_note_naming_it(section_of, name, hint):
     sec = section_of()
     refused = [G.Wire(w["from"], w["to"]) for w in sec["wires"]

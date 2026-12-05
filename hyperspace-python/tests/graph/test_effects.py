@@ -166,6 +166,54 @@ def test_an_effect_read_twice_runs_once_into_a_held_texture_never_its_consumers_
     assert np.array_equal(got, want) and got.any()
 
 
+def test_a_faded_composite_makes_its_under_in_a_texture_of_its_own(ctx):
+    """A composite below its full under alpha, painted into a pool texture
+    for the effect after it: the effect under it never writes the texture
+    the composite paints into (which the composite clears before laying the
+    under on it)."""
+    from hyperspace.view import CompositeState, ViewState
+
+    r = rig(ctx, effects=("warp", "kaleido"))
+    run(ctx, r, views(ctx, S()), frames=1)                 # the scene's texture exists
+    Picture = _picture(r)
+    g = G.Graph()
+    pic = g.add(Picture("picture"))
+    warp = g.add(G.Effect("warp", image=pic))
+    comp = g.add(G.Composite("composite", under=warp, under_alpha_of="composite"))
+    kal = g.add(G.Effect("kaleido", image=comp))
+    g.add(G.Shown("fx", image=kal))
+    s = ViewState(composites={"composite": CompositeState(0.5)})
+    frame = G.Frame(r, ctx, s, W, H, 1.0, 2.0, [], (W, H), 0, r.scene.fbo,
+                    (0, 0, W, H), fx_on=True, stats={"chain_runs": 0})
+    frame.graph = g
+    painted, written = [], []
+    real_paint, real_run = G.Composite.paint, r.fx.run_one
+
+    def paint(fr, dst):
+        painted.append(dst)
+        real_paint(comp, fr, dst)
+
+    def run_one(name, src, dst, t):
+        written.append((name, dst))
+        real_run(name, src, dst, t)
+
+    comp.paint = paint
+    r.fx.run_one = run_one
+    out = fbo(ctx)
+    out.use()
+    ctx.viewport = (0, 0, W, H)
+    try:
+        g.nodes["fx"].paint(frame, out)
+    finally:
+        r.fx.run_one = real_run
+    got = np.frombuffer(out.read(components=4), dtype=np.uint8)
+    r.scene.fbo.use()
+    assert [n for n, _ in written] == ["warp", "kaleido"]
+    warp_dst = written[0][1]
+    assert painted and all(warp_dst is not d for d in painted)
+    assert got.any()
+
+
 def test_an_effect_whose_file_is_missing_reads_through_and_comes_back(ctx, tmp_path):
     """An effect not on disk is skipped with a dormant note naming it and the
     frame equals the run without it; a branch wire on it is dropped with a

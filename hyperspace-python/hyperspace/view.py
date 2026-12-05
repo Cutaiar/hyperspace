@@ -127,14 +127,13 @@ class MatteState:
 
 
 @dataclass
-class BackdropState:
-    """A backdrop past the first's alpha (`backdrop.<n>.alpha`:
-    params.declare_backdrops), read once a frame by the renderer
-    (`ViewState.backdrops`, `graph.Frame.backdrops`): how opaque the picture
-    under its scene lies. The first backdrop's is `ViewState.backdrop_alpha`
-    (`backdrop.alpha`). A value, never a rebuild."""
+class CompositeState:
+    """A composite node's values (`composite[.n].under_alpha`:
+    params.declare_composites), read once a frame by the renderer
+    (`ViewState.composites`, `graph.Frame.composites`): how opaque its
+    `under` picture lies over the ground. A value, never a rebuild."""
 
-    alpha: float = 1.0
+    under_alpha: float = 1.0
 
 
 def eye_prefix(scene: str) -> str:
@@ -418,10 +417,6 @@ class ViewState(writes.Observed):
     # the path's phase, rad — media_rate integrated by the
     # host, as inst_phase; not a param, never saved
     media_phase: float = 0.0
-    # the backdrop: a picture under the scene — which one is the
-    # loadable patch graph's wire into `backdrop.image`
-    backdrop_alpha: float = 1.0
-    backdrop_history: bool = False   # the look-back captures the backdrop too
     # each switch node's pick (`switch[.n].select`, declared from
     # the loadable patch's graph: params.declare_switches) — switch name → 0 off,
     # 1–8 its input; read once a frame by the renderer
@@ -454,9 +449,9 @@ class ViewState(writes.Observed):
     # declared from the loadable patch's graph: params.declare_clouds) — cloud
     # name → its state
     clouds: dict[str, CloudState] = field(default_factory=dict)
-    # each backdrop past the first's alpha (`backdrop.<n>.alpha`,
-    # declared from the loadable patch's graph: params.declare_backdrops)
-    backdrops: dict[str, BackdropState] = field(default_factory=dict)
+    # each composite node's values (`composite[.n].*`, declared from the
+    # loadable patch's graph: params.declare_composites) — composite name → its state
+    composites: dict[str, CompositeState] = field(default_factory=dict)
     # each scene past the first's eye (`eye.<n>.*`, declared
     # from the loadable patch's graph: params.declare_scenes) — scene name → its
     # eye; the first scene's is this view's `eye_*`

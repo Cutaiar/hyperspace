@@ -32,7 +32,9 @@ Node kinds:
   effect; the cover is the faces' coverage mask.
 - **Composite** (`Composite`): `over` laid on `under` — over, add, or
   depth-aware (hidden where the scene's visible surface is nearer,
-  `render.LAYER_DEPTH_BIAS`).
+  `render.LAYER_DEPTH_BIAS`); `under` lies over the ground at the
+  composite's own `under_alpha`. A scene wired into its `over` clears
+  see-through, so the picture under shows where the scene draws nothing.
 
 And the kinds that wrap what exists:
 
@@ -55,13 +57,13 @@ And the kinds that wrap what exists:
   the readout, the dim — exactly `Renderer._compose`, so an output in
   another context gets the same five-step `outputs.Handoff`.
 - **Media** (`MediaNode`, `channel.a` … `channel.h`): a media channel
-  fitted to the frame — the backdrop the scene is
-  laid over (`backdrop`, once `grounded`), or any picture port a wire names.
+  fitted to the frame, into any picture port a wire names; straight into
+  a composite's `under`, the composite's own fit of it, at its
+  `under_alpha`.
 - **Pattern** (`PatternNode`, `pattern`): the face pattern as a picture
-  with its media layer's input (`pattern.media`); and the **Backdrop** sink
-  (`BackdropNode`, `backdrop.image`). With the shape's `faces` port
-  (`shape.faces`) these are the three ends a channel's own shaders reach
-  the faces and the scene's ground by. A branch is made at the size its
+  with its media layer's input (`pattern.media`). With the shape's `faces`
+  port (`shape.faces`) these are the two ends a channel's own shaders reach
+  the faces by. A branch is made at the size its
   consumer asks (`Node.size_for`, `Frame.at`): the faces' `FACE_PIC`², the
   pattern's layer at its channel's own, the frame's for everything else.
 - **Switch** (`SwitchNode`, `switch`, `switch.2` …): eight pictures in, the
@@ -244,14 +246,12 @@ MEDIA_CHANNELS = "abcdefghijklmnopqrstuvwxyz"
 # the channels an old file's `media.<c>` names (`NEW_IDS`): its eight
 OLD_CHANNELS = "abcdefgh"
 # the render nodes are named in the new ids — the SYSTEM lines and
-# `Graph.timed` say these: the scene's faces' cover, and the scene laid over
-# `backdrop.image` (once `grounded`); a hands node is `hands` / `hands.<n>`
+# `Graph.timed` say these: the scene's faces' cover; a hands node is `hands` / `hands.<n>`
 # (`wired_hands_name`), its layer `hands.layer`, its guide `hands.guide`, a
 # channel `channel.a`. `lookback` is no node: the words of an old `Wiring`'s
 # placements say it (`placement_words`)
 LOOKBACK = "lookback"
 COVER = "scene(cover)"
-BACKDROP = "backdrop"
 # the side, in texels, of the picture the faces show while something other
 # than the pattern is wired into them (the size `shape.faces` asks of what
 # feeds it, `Node.size_for`): square, fixed, a
@@ -320,7 +320,7 @@ class Wiring:
     `composites`. Part of the renderer's graph key (`Renderer._graph_for`
     compares the wiring).
 
-    `backdrop`: the channel laid under the scene (`BACKDROP`), and
+    `backdrop`: the channel an old section laid under the scene, and
     `backdrop_history`, whether the capture takes it with the scene. The
     channel is the section's (`media.<c> → backdrop.image`,
     `oldsection.OldSpec.wiring`); a branch into `backdrop.image` is one of `wires`.
@@ -430,14 +430,14 @@ class GraphError(ValueError):
 _INSTANCE = r"(?:[2-9]|[1-9][0-9]+)"
 MAX_SLOTS = 8         # the most pictures one effect node draws on (as a switch's eight)
 # the wire ends that are no effect — `frame`, the pipeline end `fx`, the
-# faces' `shape`, `pattern`, `backdrop`, `switch` — so no effect file may
+# faces' `shape`, `pattern`, `switch` — so no effect file may
 # take them. Also feedback's `delay`, `resize`, `echo` and `lookback` (an
 # old frame's, which only the migration reads; `dream` is an effect file,
 # its own name), `copy` (an old frame's, now an effect's slot), the source
 # word `ground`, the mask nodes `matte` (`matte.<n>`), `cut` (`cut.<n>`)
 # and `segment` (`segment.<n>`), and the hand mask (`handmask.<n>`) and the
 # body mask (`bodymask.<n>`)
-RESERVED = ("frame", "fx", "pattern", "shape", "backdrop", "switch", "delay", "resize", "echo",
+RESERVED = ("frame", "fx", "pattern", "shape", "switch", "delay", "resize", "echo",
             "lookback", "copy", "ground", "matte", "cut", "segment", "cloud", "handmask",
             "bodymask")
 _PLACE_EFFECT = re.compile(rf"(?!(?:{'|'.join(RESERVED)})(?![a-z0-9_]))"
@@ -606,7 +606,6 @@ _SEGMENT = re.compile(rf"segment(?:\.{_INSTANCE})?")     # `segment`, `segment.2
 _HANDMASK = re.compile(rf"handmask(?:\.{_INSTANCE})?")   # the hand mask: `handmask`, `handmask.2` …
 _BODYMASK = re.compile(rf"bodymask(?:\.{_INSTANCE})?")   # the body mask: `bodymask`, `bodymask.2` …
 _CLOUD = re.compile(rf"cloud(?:\.{_INSTANCE})?")         # `cloud`, `cloud.2` …
-_BACKDROP = re.compile(rf"backdrop(?:\.{_INSTANCE})?")   # `backdrop`, `backdrop.2` …
 _SCENE = re.compile(rf"scene\.{_INSTANCE}")             # `scene.2` …
 # a scene's pins — its faces' cover and its depth
 # (`scene.cover`, `scene.2.depth` …)
@@ -627,9 +626,9 @@ WIRE_MAKES = {"scene": IMAGE, "history": IMAGE, "layer": IMAGE, "effect": IMAGE,
               "media": IMAGE,
               # the pipeline's picture before its effects, the
               # face pattern as a picture, a switch's selected input; the
-              # pipeline end, the faces and the backdrop make nothing
+              # pipeline end and the faces make nothing
               "frame": IMAGE, "pattern": IMAGE, "switch": IMAGE,
-              "fx": None, "shape": None, "backdrop": None,
+              "fx": None, "shape": None,
               # last frame's picture, a picture at a size of its
               # own, a look-back frame
               "delay": IMAGE, "resize": IMAGE, "echo": IMAGE}
@@ -641,10 +640,10 @@ WIRE_TAKES: dict[str, dict[str, str]] = {
     "scene": {"geometry": GEOMETRY},
     "layer": {"geometry": GEOMETRY},
     "ghost": {}, "cover": {}, "media": {}, "frame": {},
-    # the run's end, the pattern's media layer, the faces, the
-    # backdrop, and a switch's eight pictures
+    # the run's end, the pattern's media layer, the faces, and a switch's
+    # eight pictures
     "fx": {"image": IMAGE}, "pattern": {"media": IMAGE}, "shape": {"faces": IMAGE},
-    "backdrop": {"image": IMAGE}, "switch": {p: IMAGE for p in SWITCH_PORTS},
+    "switch": {p: IMAGE for p in SWITCH_PORTS},
     # what a delay keeps for next frame, what a resize crops; an
     # echo reads the look-back, never a wire
     "delay": {"image": IMAGE}, "resize": {"image": IMAGE}, "echo": {},
@@ -661,11 +660,11 @@ def effect_ports(name: str) -> tuple[str, dict[str, str]]:
 WIRE_FROM_WORDS = ("scene, hands …, history, frame, pattern, an effect, a composite, "
                    "a switch, a delay, a resize, echo.1 … or a channel (media.a …)")
 WIRE_TO_WORDS = ("output.1 … (image, hands, readout), history.image, fx.image, "
-                 "shape.faces, backdrop.image, pattern.media, an effect's image or aux, "
+                 "shape.faces, pattern.media, an effect's image or aux, "
                  "a composite's under / over, a switch's in1 … in8, or a delay's or a "
                  "resize's image")
 # a node that takes a picture and puts it outside the graph makes none
-NO_SOURCE = ("output", "fx", "shape", "backdrop")
+NO_SOURCE = ("output", "fx", "shape")
 AUX = "aux"     # an effect's second picture port (`Effect.INPUTS`)
 
 
@@ -736,7 +735,7 @@ def wire_node_kind(name: Any, wired: bool = False) -> str | None:
         return None
     if name in ("scene", "history", "cover"):
         return name
-    if name in ("frame", "fx", "pattern", "shape", "backdrop"):
+    if name in ("frame", "fx", "pattern", "shape"):
         return name
     for kind, pat in (("layer", _LAYER), ("ghost", _GHOST), ("output", _OUTPUT),
                       ("composite", _COMPOSITE), ("media", _MEDIA), ("switch", _SWITCH),
@@ -1256,7 +1255,7 @@ CANVAS = "canvas"
 # the frame's entry kinds (`layer` and `guide` take `instance`): a frame
 # node exists when a wire names it or an entry declares it (GRAPH keeps
 # an unwired one so, faint)
-FRAME_KINDS = ("scene", "shape", "backdrop", "pattern", "layer", "guide")
+FRAME_KINDS = ("scene", "shape", "pattern", "layer", "guide")
 # the one port several wires go into, drawn in their section order (each
 # scene's, `scene.2.geometry` too — `is_many_port`)
 MANY_PORTS = frozenset({"scene.geometry"})
@@ -1299,15 +1298,14 @@ HANDMASK_TAKES_HANDS = ("{dst} takes a hands node (hands, hands.2 …): the fing
 
 
 # the frame kinds whose instance past the first is declared by its entry: the
-# backdrop, the scene (not the shape or the pattern)
-NUMBERED_FRAME_KINDS = ("backdrop", "scene")
+# scene (not the shape or the pattern)
+NUMBERED_FRAME_KINDS = ("scene",)
 
 
 def entry_declares(kind: Any, n: Any = 1) -> bool:
     """Is a frame kind's entry of instance `n` what declares its node, wired
-    or not? `backdrop.<n>`'s and `scene.<n>`'s are; any other frame kind's
-    is only what keeps it while it is unwired, a wire naming it declaring
-    it."""
+    or not? `scene.<n>`'s is; any other frame kind's is only what keeps
+    it while it is unwired, a wire naming it declaring it."""
     return kind in NUMBERED_FRAME_KINDS and n != 1
 
 
@@ -1558,7 +1556,7 @@ def _wired_kind(name: str) -> str | None:
     and `fx` are named so `wire_error` can say they are gone; the cover
     and a name `RESERVED` for no node (`lookback`, `echo.<k>`, `copy`) are
     no node."""
-    if name in ("scene", "shape", "backdrop", "pattern", "frame", "fx", GROUND,
+    if name in ("scene", "shape", "pattern", "frame", "fx", GROUND,
                 CANVAS):
         return name
     if name in PINS or _SEGMENT_PIN.fullmatch(name) or _SCENE_PIN.fullmatch(name):
@@ -1571,7 +1569,7 @@ def _wired_kind(name: str) -> str | None:
                       ("switch", _SWITCH), ("delay", _DELAY), ("resize", _RESIZE),
                       ("matte", _MATTE),
                       ("cut", _CUT), ("segment", _SEGMENT), ("cloud", _CLOUD),
-                      ("backdrop", _BACKDROP), ("handmask", _HANDMASK),
+                      ("handmask", _HANDMASK),
                       ("bodymask", _BODYMASK),
                       ("scene", _SCENE)):
         if pat.fullmatch(name):
@@ -1631,37 +1629,6 @@ class ShapeAt(_FrameAt):
     """The polytope, its faces the pattern or what is wired into `faces`."""
 
     KIND: ClassVar[str] = "shape"
-
-
-@dataclass(frozen=True)
-class BackdropAt(_FrameAt):
-    """A backdrop: `backdrop.scene` laid over `backdrop.image` at
-    `backdrop.alpha`. Any number — `backdrop` is
-    declared by a wire naming it, as a frame kind; `backdrop.<n>` by its
-    entry, `{"kind": "backdrop", "instance": n}` (`entry_declares`), its
-    alpha `backdrop.<n>.alpha` (`params.declare_backdrops`)."""
-
-    n: int = 1
-    KIND: ClassVar[str] = "backdrop"
-
-    def __post_init__(self) -> None:
-        if not isinstance(self.n, int) or isinstance(self.n, bool) or self.n < 1:
-            raise ValueError(f"backdrop instance {self.n!r}: a whole number from 1")
-
-    @property
-    def name(self) -> str:
-        return backdrop_name(self.n)
-
-    def to_json(self) -> dict:
-        d: dict[str, Any] = {"kind": "backdrop"}
-        if self.n != 1:
-            d["instance"] = self.n
-        return d
-
-
-def backdrop_name(n: int) -> str:
-    """Backdrop `n`'s name (from 1): `backdrop`, `backdrop.2` …"""
-    return BACKDROP if n == 1 else f"{BACKDROP}.{n}"
 
 
 @dataclass(frozen=True)
@@ -1745,7 +1712,7 @@ def _picture_entry(cls):
 
 for _cls in (ShapeAt, PatternAt):
     NODE_KINDS[_cls.KIND] = _frame_entry(_cls)
-for _cls in (LayerAt, GuideAt, BackdropAt, SceneAt):
+for _cls in (LayerAt, GuideAt, SceneAt):
     NODE_KINDS[_cls.KIND] = _picture_entry(_cls)
 del _cls
 
@@ -1788,8 +1755,6 @@ class _WireCtx:
     handmasks: frozenset[str] = frozenset()
     # the body masks declared (their names)
     bodymasks: frozenset[str] = frozenset()
-    # the backdrops declared (`backdrop` by a wire, `backdrop.<n>` by an entry)
-    backdrops: frozenset[str] = frozenset({BACKDROP})
     # the scenes declared (`scene` by a wire, `scene.<n>` by an entry)
     scenes: frozenset[str] = frozenset({"scene"})
 
@@ -1800,7 +1765,7 @@ class _WireCtx:
                 "resize": self.resizes, "matte": self.mattes,
                 "cut": self.cuts, "segment": self.segments,
                 "cloud": self.clouds, "handmask": self.handmasks, "bodymask": self.bodymasks,
-                "backdrop": self.backdrops, "scene": self.scenes}.get(kind, frozenset())
+                "scene": self.scenes}.get(kind, frozenset())
 
 
 # the words for a wired frame's loop (`loop_words`): which drawn wire it
@@ -1809,8 +1774,6 @@ class _WireCtx:
 # to is the migration's, `graphmigrate.wired_section`)
 LOOP_FACES = ("that makes a loop through the faces ({path}): the faces are drawn inside "
               "the scene — wire it through a delay for last frame's picture")
-LOOP_BACKDROP = ("that makes a loop through the backdrop ({path}): the backdrop lies under "
-                 "the scene's picture — wire it through a delay for last frame's picture")
 # a wired frame's words for any other loop: there is
 # no frame to name, so they point at the delay that makes it legal
 LOOP_PLAIN = "that makes a loop ({path}): wire it through a delay for last frame's picture"
@@ -1818,12 +1781,11 @@ LOOP_PLAIN = "that makes a loop ({path}): wire it through a delay for last frame
 
 # a wired frame's ports (the table of the global constraints): what each
 # kind makes and takes. The shape and the hands make geometry, which goes
-# into the scene alone (several wires, `MANY_PORTS`); the backdrop lays
-# `scene` over `image`; a slot is an effect's; an output and All outputs
-# take a picture, the hands over it and the guide over all; `ground` makes
-# nothing, as a picture
+# into the scene alone (several wires, `MANY_PORTS`); a slot is an
+# effect's; an output and All outputs take a picture, the hands over it
+# and the guide over all; `ground` makes nothing, as a picture
 WIRED_MAKES = {"scene": IMAGE, "shape": GEOMETRY, "hands": GEOMETRY, "layer": IMAGE,
-               "guide": IMAGE, "channel": IMAGE, "backdrop": IMAGE,
+               "guide": IMAGE, "channel": IMAGE,
                "slot": IMAGE, "output": None, CANVAS: None, GROUND: IMAGE, "effect": IMAGE,
                "composite": IMAGE, "pattern": IMAGE, "switch": IMAGE, "delay": IMAGE,
                "resize": IMAGE,
@@ -1845,7 +1807,6 @@ WIRED_TAKES: dict[str, dict[str, str]] = {
     "scene": {"geometry": GEOMETRY}, "shape": {"faces": IMAGE},
     "hands": {}, "layer": {"hands": GEOMETRY}, "guide": {"hands": GEOMETRY}, "channel": {},
     GROUND: {}, "cover": {}, DEPTH_PORT: {},
-    "backdrop": {"image": IMAGE, "scene": IMAGE},
     "slot": {"image": IMAGE, "aux": IMAGE},
     "output": {"image": IMAGE, "hands": IMAGE, "guide": IMAGE, DEPTH_PORT: IMAGE},
     CANVAS: {"image": IMAGE},
@@ -1864,14 +1825,14 @@ WIRED_TAKES: dict[str, dict[str, str]] = {
 }
 WIRED_TO_WORDS = ("output.1 …, output.all (image, hands, guide, depth), canvas.image, "
                   "scene.geometry, "
-                  "shape.faces, backdrop.image / scene, hands.layer.hands …, "
+                  "shape.faces, hands.layer.hands …, "
                   "hands.guide.hands …, "
                   "pattern.media, an effect's or its slot's image or aux, a composite's under "
                   "/ over / depth, a switch's in1 … in8, a delay's, a resize's, a "
                   "matte's or a segment's image, a cut's image / mask, a hand mask's hands or a body mask's "
                   "cloud")
 WIRED_FROM_WORDS = ("scene, scene.cover, scene.depth, shape, hands …, hands.layer …, "
-                    "hands.guide …, backdrop, pattern, "
+                    "hands.guide …, pattern, "
                     "an effect, an effect's slot (acid.slot.2 …), a composite, a switch, "
                     "a delay, a resize, a matte, a cut, segment.fg / .bg / .mask, a hand mask, "
                     "a body mask, "
@@ -2065,13 +2026,9 @@ def loop_words(path: str, hops: set[tuple[str, str]]) -> str:
     """The refusal for a wired frame's loop `path` (`shape → scene →
     shape`) whose (reader, read) edges are `hops`: through the
     faces when it runs through a wire into `scene.geometry` (the scene's
-    one port), through the backdrop when through `backdrop.scene`, else
-    plain (`LOOP_PLAIN`)."""
+    one port), else plain (`LOOP_PLAIN`)."""
     if any(_kind(r) == "scene" for r, _ in hops):
         return LOOP_FACES.format(path=path)
-    kinds = {(_kind(r), _kind(x)) for r, x in hops}
-    if ("backdrop", "scene") in kinds:
-        return LOOP_BACKDROP.format(path=path)
     return LOOP_PLAIN.format(path=path)
 
 
@@ -2242,12 +2199,6 @@ class GraphSpec:
         """The scenes the section declares by an entry (`scene` may be,
         `scene.<n>` must be), by instance."""
         return self._of("scene")
-
-    @property
-    def backdrops(self) -> tuple[BackdropAt, ...]:
-        """The backdrops the section declares by an entry (`backdrop` may
-        be, `backdrop.<n>` must be), by instance."""
-        return self._of("backdrop")
 
     @property
     def channels(self) -> tuple[ChannelAt, ...]:
@@ -2432,7 +2383,6 @@ def read_graph(section: Any, effects: set[str] | frozenset[str] | None = None) -
                    handmasks=frozenset(x.name for x in spec.handmasks),
                    bodymasks=frozenset(x.name for x in spec.bodymasks),
                    slots=frozenset(x.name for x in spec.slots),
-                   backdrops=frozenset({BACKDROP, *(b.name for b in spec.backdrops)}),
                    scenes=frozenset({"scene", *(x.name for x in spec.scenes)}))
     raw_wires = section.get("wires")
     wires, wire_notes = _read_wires(raw_wires, ctx)
@@ -2649,7 +2599,7 @@ def run_of(spec: GraphSpec, head: str = "frame", end: str = "fx.image") -> tuple
 
 def source_into(wires, port: str, selects: dict[str, int] | None = None) -> str | None:
     """The node whose picture `wires` put into `port` (`pattern.media`,
-    `backdrop.image`) — straight, or through a switch, followed to the
+    a composite's `under`) — straight, or through a switch, followed to the
     input its pick selects (`selects`: switch name → 0 off, k `in<k>`) —
     or None: nothing wired, or a switch off or on an unwired input."""
     by_dst = {w.dst: w.src for w in wires}
@@ -3016,12 +2966,12 @@ class Frame:
         return getattr(self.root.s, "clouds", None) or {}
 
     @property
-    def backdrops(self) -> dict[str, Any]:
-        """Each backdrop past the first's alpha this frame (backdrop
-        name → its `view.BackdropState`): the view state's (`ViewState.backdrops`,
-        the `backdrop.<n>.alpha` params'); the first's is `ViewState.backdrop_alpha`
-        (getattr: a view state without backdrops has none)."""
-        return getattr(self.root.s, "backdrops", None) or {}
+    def composites(self) -> dict[str, Any]:
+        """Each composite's values this frame (composite name → its
+        `view.CompositeState`): the view state's (`ViewState.composites`,
+        the `composite[.n].under_alpha` params'; getattr: a view state
+        without composites has none)."""
+        return getattr(self.root.s, "composites", None) or {}
 
     @property
     def eyes(self) -> dict[str, Any]:
@@ -3161,7 +3111,7 @@ class Node:
     # 960×600 half-float") — GRAPH's summary reads it
     said: str = ""
     # a keyed picture laid over another keeps its alpha when it is
-    # painted into a consumer (an effect's input, a backdrop's ground), on an
+    # painted into a consumer (an effect's input, a composite's under), on an
     # opaque window too — the window's own end makes it opaque. Set by the
     # build on a keyed node alone (`_Build._keyed`)
     keeps_alpha: bool = False
@@ -3797,9 +3747,10 @@ class Scene(Node):
     texture is never bound while it is the target.
 
     `ground`, the alpha the scene clears to when not the
-    window's ground (`Renderer.scene_ground`): 0 when it is laid over the
-    backdrop (`BACKDROP`), so it is a premultiplied layer the backdrop
-    shows through; None, the window's (`bg_alpha`)."""
+    window's ground (`Renderer.scene_ground`): 0 when it is laid over
+    another picture (a composite's `over`: `_Build.laid_over`), so it is a
+    premultiplied layer that picture shows through; None, the window's
+    (`bg_alpha`)."""
 
     KIND = "scene"
     OUTPUT = IMAGE
@@ -3896,13 +3847,10 @@ class Scene(Node):
 # ---------------------------------------------------------------- media
 
 def alpha_of(frame: Frame, of: str) -> float:
-    """The opacity `of` names this frame, held to 0…1: a `ViewState` field
-    (`backdrop_alpha`, the first backdrop's), or a backdrop past the
-    first by its name (`backdrop.2`: `Frame.backdrops`); 1 for neither."""
-    got = getattr(frame.s, of, None) if of.isidentifier() else None
-    if got is None:
-        st = frame.backdrops.get(of)
-        got = getattr(st, "alpha", 1.0) if st is not None else 1.0
+    """The under alpha of composite `of` this frame (`Frame.composites`),
+    held to 0…1; 1 for a composite with no state."""
+    st = frame.composites.get(of)
+    got = getattr(st, "under_alpha", 1.0) if st is not None else 1.0
     return min(max(float(got), 0.0), 1.0)
 
 
@@ -3921,9 +3869,9 @@ class MediaNode(Node):
     empty slot, a file still decoding, a feed lost) is transparent black,
     never a wait.
 
-    `alpha_of` names the `ViewState` field that is its opacity — the
-    backdrop's is `backdrop_alpha`, folded into the picture — or None for
-    1 (a wire's)."""
+    `alpha_of` names the composite whose `under` this channel is wired
+    straight into, its under alpha folded into the picture in a fit of the
+    composite's own — or None for 1 (a wire's)."""
 
     KIND = "media"
     OUTPUT = IMAGE
@@ -3957,10 +3905,9 @@ class MediaNode(Node):
                 if fit is None:
                     frame.data[key] = None
                 else:
-                    # a later backdrop's partial fit in a target of its own
-                    # (`scope`); the first's in the shared one
-                    scope = ({"scope": self.alpha_of}
-                             if self.alpha_of not in (None, "backdrop_alpha") else {})
+                    # a composite's partial fit in a target of its own
+                    # (`scope`); a wire's in the shared one
+                    scope = {"scope": self.alpha_of} if self.alpha_of is not None else {}
                     if self.keyed is not None:
                         scope["key"] = frame.r.key_of(frame.clear(self.keyed))
                     frame.data[key] = fit(self.channel, frame.size, self.opacity(frame), **scope)
@@ -4109,21 +4056,6 @@ class PatternNode(Node):
         frame.r._pattern_into(dst, frame.s, frame.t, self.layer(frame))
 
 
-class BackdropNode(Node):
-    """The backdrop's node on the GRAPH canvas only: the stand-in
-    `graphview._stand_in` draws for `backdrop` (`graphview.FRAME_CLASS`),
-    never built into a graph and never run. In a wired frame the builder
-    makes `backdrop` itself (`_Build._make`): `backdrop.scene` laid over
-    `backdrop.image` at `backdrop.alpha` — a channel straight in as a
-    `MediaNode(alpha_of="backdrop_alpha")`, any other picture a
-    `Composite(…, under_alpha_of="backdrop_alpha")`."""
-
-    KIND = "backdrop"
-    INPUTS: ClassVar[dict[str, str]] = {"image": IMAGE}
-    OUTPUT = None
-    TIMED = False
-
-
 class SwitchNode(Node):
     """A switch: `switch`, `switch.2` …, eight
     picture inputs `in1` … `in8` and one picture out — the input its
@@ -4133,8 +4065,8 @@ class SwitchNode(Node):
     `depth` and `reads` are the picked input's.
 
     Off, or picking an input nothing is wired to, it reads nothing
-    (`reads` False, `image` None): the faces then show the pattern, the
-    backdrop nothing, an output its ground. Only the picked input's branch
+    (`reads` False, `image` None): the faces then show the pattern, a
+    composite's under the ground, an output its ground. Only the picked input's branch
     is made: what feeds the others is pulled by no consumer this frame,
     and `Graph.evaluate` runs none of their folds (`Graph.pulled`)."""
 
@@ -5886,7 +5818,9 @@ class Composite(Node):
     hidden where the image on the `depth` port (the scene) has a visible surface nearer the
     eye (`render.LAYER_DEPTH_BIAS`), so a separate hands layer can still
     go behind the shape. `under` None is the ground (the clear at the
-    renderer's `bg_alpha`). Painted into its consumer's framebuffer (the
+    renderer's `bg_alpha`); `under_alpha_of` names the composite whose
+    under alpha `under` lies over that ground at (`alpha_of`; None: as it
+    is). Painted into its consumer's framebuffer (the
     chain's input, before the effects: "through"), or made once a
     frame into a texture of its own for a consumer that needs one (the
     capture: the history with the hands). The layer failing here is
@@ -5903,9 +5837,8 @@ class Composite(Node):
             raise ValueError(f"composite {name!r}: blend {blend!r}, one of {', '.join(BLENDS)}")
         super().__init__(name, after, **inputs)
         self.blend = blend
-        # the `ViewState` field `under` is laid on at (the
-        # backdrop's `backdrop_alpha`, a branch under the scene), over the
-        # ground; None paints `under` as it is
+        # the composite (a wired one, its own name) whose under alpha
+        # `under` is laid on at, over the ground; None paints `under` as it is
         self.under_alpha_of = under_alpha_of
         # the windows (indexes into `Frame.views`) whose
         # picture this composite heads, laying their hands through the
@@ -5929,18 +5862,32 @@ class Composite(Node):
     def paint(self, frame: Frame, dst: moderngl.Framebuffer) -> None:
         r, ctx, size = frame.r, frame.ctx, frame.size
         under = self.inputs["under"]
-        if under is not None and self.under_alpha_of is not None:
-            # (made before the lay: its own passes time themselves; a
-            # switch at off, or on an unwired input, is not painted:
-            # the ground alone)
-            tex = (None if isinstance(under, SwitchNode) and under.selected(frame) is None
-                   else picture(frame, under))
+        a = 1.0 if self.under_alpha_of is None else alpha_of(frame, self.under_alpha_of)
+        # (a channel straight in folds the alpha into its own fit:
+        # `MediaNode.alpha_of`)
+        folded = isinstance(under, MediaNode) and under.alpha_of == self.under_alpha_of
+        if under is not None and a < 1.0 and not folded:
+            # (made before the lay, into a texture of its own — never
+            # `dst`'s: `dst`'s pool texture is held while it is made, as
+            # for `over`; its own passes time themselves; a switch at off,
+            # or on an unwired input, is not painted: the ground alone)
+            tex = None
+            if not (isinstance(under, SwitchNode) and under.selected(frame) is None):
+                held = frame.data.setdefault("fx#held", set())
+                guard = {id(t) for t, f in frame.pool(0) if f is dst} - held
+                held |= guard
+                try:
+                    tex = picture(frame, under)
+                finally:
+                    held -= guard
             dst.use()
             ctx.viewport = (0, 0, *size)
-            ctx.clear(0.0, 0.0, 0.0, frame.bg_alpha)
-            a = alpha_of(frame, self.under_alpha_of)
+            # (an under that keeps its holes lies over a clear ground, as
+            # it does unfaded: its holes stay see-through)
+            ctx.clear(0.0, 0.0, 0.0, 0.0 if under.keeps_alpha else frame.bg_alpha)
             if tex is not None and a > 0.0:
-                r.lay(tex, dst, (0, 0, *size), blend="over", alpha=a, opaque=r.fx.opaque)
+                r.lay(tex, dst, (0, 0, *size), blend="over", alpha=a,
+                      opaque=r.fx.opaque and not under.keeps_alpha)
         elif under is None:
             dst.use()
             ctx.viewport = (0, 0, *size)
@@ -5964,9 +5911,8 @@ class Composite(Node):
             if tex is None:
                 return
             with frame.timed(self.name):
-                # (on a keyed picture's holes — the backdrop's keyed
-                # channel, or an `under` painted keeping its alpha — the over
-                # adds its coverage)
+                # (on a keyed picture's holes — an `under` painted keeping
+                # its alpha — the over adds its coverage)
                 holes = self.keeps_alpha or (under is not None and under.keeps_alpha)
                 lay(frame, self.blend, over, self.inputs["depth"], dst, (0, 0, *size),
                     r.fx.opaque and not holes)
@@ -6098,8 +6044,8 @@ class Effect(Node):
     INPUTS: ClassVar[dict[str, str]] = {"image": IMAGE, "aux": IMAGE}
     OUTPUT = IMAGE
     TIMED = False            # a line on SYSTEM only in a frame it ran (`Graph.timed_in`)
-    # its picture is laid over another (a composite's `over`, the backdrop's
-    # scene: `_Build.laid_over`), so its pass keeps its own alpha — an opaque
+    # its picture is laid over another (a composite's `over`:
+    # `_Build.laid_over`), so its pass keeps its own alpha — an opaque
     # ground there would cover the picture under it wherever it draws nothing
     laid_over = False
     # `aux` is a second picture the pass reads, not the one it
@@ -7035,7 +6981,7 @@ class Graph:
     def pulled(self, frame: Frame) -> frozenset[str]:
         """The nodes some consumer pulls this frame: every node
         on a path from one nothing reads (an output, the capture, the
-        pattern, the backdrop, a delay's write; the canvas, and each write
+        pattern, a delay's write; the canvas, and each write
         only it reads (`canvas_only`), while the GRAPH page asks for it)
         that runs through each switch's picked input alone. A branch only an unpicked input reads is not made: its folds
         do not run (`evaluate`) and nothing pulls its picture, so its
@@ -7127,8 +7073,7 @@ def build_graph(views: list[View], wiring: Wiring | None = None,
     The build, by `_Build`: every reached name its node, made once what it
     reads is made (the shape and the hands as geometry; the scene, the
     clouds and the `scene.geometry` wires' sources in wire order, drawn
-    see-through when a `backdrop.scene` wire reads it; the backdrop, the
-    scene laid over `backdrop.image` at `backdrop.alpha`; the look-back
+    see-through when a composite's `over` reads it; the look-back
     over `lookback.image`, its cover the wire into `lookback.cover`
     (`scene.cover`, the scene's mask pin); each hands layer and guide
     drawing the hands node wired into its `hands` (none: empty) — a guide
@@ -7136,7 +7081,9 @@ def build_graph(views: list[View], wiring: Wiring | None = None,
     hands; the clouds by the section's wires into the scene, as the shape; a
     composite's and an output's depth the wire into its `depth`, an
     output's hands laid as their layer's `laid` says; effects, their slots,
-    composites, switches, channels, the pattern, delays and ring pictures);
+    composites (each `under` at the composite's own under alpha, a channel
+    straight in fitted at it), switches, channels, the pattern, delays and
+    ring pictures);
     then one `Shown` per distinct picture an output or the canvas
     (`canvas.image`, `Canvas`) takes; then the capture
     (`lookback.capture`'s) after every end and every delay's write; then one
@@ -7150,7 +7097,7 @@ def build_graph(views: list[View], wiring: Wiring | None = None,
     (`graphmigrate.wired_wiring`); placements are wires, so none is placed
     here. The render nodes are named `hands`, `hands.layer`, `hands.guide`,
     `lookback`, `lookback(capture)`, `lookback(cover)`, `channel.a`,
-    `backdrop`: the SYSTEM lines and `Graph.timed` say them. A wire into an output this environment
+    `channel.a(composite)` (a composite's own fit of its `under`): the SYSTEM lines and `Graph.timed` say them. A wire into an output this environment
     has not open builds nothing (dormant, `no output 3 this frame`)."""
     wiring = wiring if wiring is not None else EMPTY
     if not wiring.wired:
@@ -7172,7 +7119,7 @@ def _kind(name: str) -> str | None:
 
 # the order the reached names are first asked for (each makes what it reads
 # first): the frame's own nodes first
-_RANKS = ("pattern", "shape", "hands", "scene", "backdrop", "layer", "guide")
+_RANKS = ("pattern", "shape", "hands", "scene", "layer", "guide")
 
 
 def _build_rank(name: str) -> tuple[int, str]:
@@ -7256,9 +7203,6 @@ class _Build:
         self.blends = {c.name: c.blend for c in getattr(wiring, "composites", ())}
         self.slot_names = {x.name for x in getattr(wiring, "slots", ())}
         self.draws = {h.n: h.draw for h in wiring.nodes()}
-        back = self._one("backdrop.image")
-        self.back_channel = (back.src.partition(".")[2]
-                             if back is not None and _kind(back.src) == "channel" else "")
         self.made: dict[str, Node | None] = {}       # a wire's name → what it reads as
         self.built: list[Node] = []                  # every node made, in order
         # each point cloud the section declares, by name → the device it names
@@ -7283,7 +7227,7 @@ class _Build:
 
     def laid_over(self, src: str, seen: frozenset[str] = frozenset()) -> bool:
         """Whether `src`'s picture is laid over another picture: wired into
-        the backdrop's scene or the `over` of a composite that blends by it
+        the `over` of a composite that blends by it
         (over, depth — "add" ignores it: black adds nothing), straight or
         through effects or cuts. A scene laid over clears see-through
         (`Scene.ground` 0) and the effects between keep that ground
@@ -7299,8 +7243,7 @@ class _Build:
             if w.src != src or w.node in seen:
                 continue
             kind = _kind(w.node)
-            if ((kind == "backdrop" and w.port == "scene")
-                    or (kind == "composite" and w.port == "over"
+            if ((kind == "composite" and w.port == "over"
                         and self.blends.get(w.node, "over") != "add")
                     or (kind in ("effect", "cut") and w.port == "image"
                         and self.laid_over(w.node, seen | {w.node}))
@@ -7338,7 +7281,7 @@ class _Build:
 
     def _unique(self, name: str) -> str:
         out = name
-        while out in self._names or out in (COVER, BACKDROP):
+        while out in self._names or out == COVER:
             out = f"fx.{out}"
         self._names.add(out)
         return out
@@ -7377,16 +7320,20 @@ class _Build:
         return key
 
     def _keeps(self, name: str) -> bool:
-        """Whether keyed node `name`'s picture is laid over another —
-        `laid_over`, or through a switch that is (a switch paints its pick
-        straight into its consumer). Asked of keyed nodes alone, so no
+        """Whether keyed node `name`'s picture keeps its holes — laid over
+        another (`laid_over`), laid under one (a composite's `under`: its
+        black shows the ground under it, `Composite.keeps_alpha`), stacked
+        (`_stacked`), or through a switch that is one of those (a switch
+        paints its pick straight into its consumer). Asked of keyed nodes alone, so no
         unkeyed picture changes how it paints. A search by node, each switch
         asked once however many wires reach it (a path search is exponential
         in a reconverging chain of switches)."""
         todo, seen = [name], {name}
         while todo:
             at = todo.pop()
-            if self.laid_over(at) or self._stacked(at):
+            if self.laid_over(at) or self._stacked(at) or any(
+                    w.src == at and w.port == "under" and _kind(w.node) == "composite"
+                    for w in self.wires):
                 return True
             for w in self.wires:
                 if w.src == at and w.node not in seen and _kind(w.node) == "switch":
@@ -7452,36 +7399,9 @@ class _Build:
             geos = [self.node(w.src) for w in self.into.get(f"{name}.geometry", ())]
             return self._keep(Scene(name, geometries=[x for x in geos if x is not None],
                                     ground=0.0 if self.laid_over(name) else None))
-        if kind == "backdrop":
-            # every backdrop the same way — the first's alpha the view's
-            # (`backdrop_alpha`), a later one's its own (`backdrop.<n>.alpha`,
-            # `Frame.backdrops`, by its name: `alpha_of`)
-            alpha = "backdrop_alpha" if name == BACKDROP else name
-            over = self._from(f"{name}.scene")
-            chan = self._back_channel(name)
-            if chan:
-                # a channel straight in: the backdrop is that channel's node
-                # (a later backdrop's its own node: `channel.a(backdrop.2)`)
-                media = MediaNode(channel_name(chan) if name == BACKDROP
-                                  else f"{channel_name(chan)}({name})", chan, alpha_of=alpha)
-                keyed = channel_name(chan) in getattr(self.wiring, "keys", ())
-                if keyed:
-                    # keyed, its black shows the ground under it
-                    media.keyed = channel_name(chan)
-                    media.keeps_alpha = True
-                under = self._keep(media)
-                back = Composite(name, blend="over", over=over, under=under)
-                # (and the scene laid on it adds its own coverage over the holes)
-                back.keeps_alpha = keyed
-                return self._keep(back)
-            wired = self._one(f"{name}.image") is not None
-            return self._keep(Composite(name, blend="over", over=over,
-                                        under=self._from(f"{name}.image"),
-                                        under_alpha_of=alpha if wired else None))
         if kind == "channel":
             c = name.partition(".")[2]
-            nm = channel_name(c) if c != self.back_channel else f"{channel_name(c)}(wire)"
-            return self._keep(MediaNode(nm, c))
+            return self._keep(MediaNode(channel_name(c), c))
         if kind == "pattern":
             w = self._one("pattern.media")
             if w is not None and _kind(w.src) == "channel":
@@ -7491,11 +7411,26 @@ class _Build:
             return self._effect(name, kind)
         if kind == "composite":
             # its blend its own, its depth the wire into its `depth` (none:
-            # no depth test)
-            return self._keep(Composite(self._unique(name), blend=self.blends.get(name, "over"),
-                                        under=self._from(f"{name}.under"),
-                                        over=self._from(f"{name}.over"),
-                                        depth=self._from(f"{name}.{DEPTH_PORT}")))
+            # no depth test), its `under` at its own under alpha
+            chan = self._under_channel(name)
+            if chan:
+                # a channel straight in: the composite's own fit of it, its
+                # under alpha folded in (`channel.a(composite.2)`); keyed,
+                # its black shows the ground under it
+                media = MediaNode(f"{channel_name(chan)}({name})", chan, alpha_of=name)
+                if channel_name(chan) in getattr(self.wiring, "keys", ()):
+                    media.keyed = channel_name(chan)
+                    media.keeps_alpha = True
+                under: Node | None = self._keep(media)
+            else:
+                under = self._from(f"{name}.under")
+            comp = Composite(self._unique(name), blend=self.blends.get(name, "over"),
+                             under=under, over=self._from(f"{name}.over"),
+                             depth=self._from(f"{name}.{DEPTH_PORT}"), under_alpha_of=name)
+            # (an `under` with holes keeps them: the over adds its coverage
+            # there, and the composite's picture keeps its alpha)
+            comp.keeps_alpha = under is not None and under.keeps_alpha
+            return self._keep(comp)
         if kind == "switch":
             return self._keep(SwitchNode(name, **{p: self._from(f"{name}.{p}")
                                                   for p in SWITCH_PORTS
@@ -7626,22 +7561,20 @@ class _Build:
 
     # ---- the frame
 
-    def _back_channel(self, backdrop: str) -> str:
-        """The channel wired straight into `backdrop`'s image ("" none, or a
-        picture that is not a channel's own): the first's is `back_channel`."""
-        if backdrop == BACKDROP:
-            return self.back_channel
-        back = self._one(f"{backdrop}.image")
-        return back.src.partition(".")[2] if back is not None and _kind(back.src) == "channel" else ""
+    def _under_channel(self, composite: str) -> str:
+        """The channel wired straight into `composite`'s `under` ("" none, or
+        a picture that is not a channel's own)."""
+        w = self._one(f"{composite}.under")
+        return w.src.partition(".")[2] if w is not None and _kind(w.src) == "channel" else ""
 
     def _by_name(self, name: str) -> bool:
         """Whether every reached wire out of channel `name` goes where the
         channel is read by its letter, never by a node: `pattern.media` (`PatternNode.channel`) and, straight,
-        `backdrop.image` (the backdrop's own `MediaNode`) — so the reach
+        a composite's `under` (the composite's own `MediaNode`) — so the reach
         makes no second, unread node of it."""
         outs = [w for w in self.wires if w.src == name]
         return bool(outs) and all(w.dst == "pattern.media"
-                                  or (_kind(w.node) == "backdrop" and w.port == "image")
+                                  or (_kind(w.node) == "composite" and w.port == "under")
                                   for w in outs)
 
     def build(self) -> None:
@@ -7725,7 +7658,6 @@ class _Build:
         # (the scenes past the first, and their covers)
         roots += [n for n in self.built if isinstance(n, (Scene, Cover))]
         roots += [n for n in self.built if isinstance(n, MediaNode) and n.alpha_of]
-        roots += [n for n in self.built if _kind(n.name) == "backdrop" and isinstance(n, Composite)]
         roots += [*layers, *(n for n in self.built if isinstance(n, Readout))]
         # (each end right after its chain: an effect placed into an output
         # sits after it, `Graph.insert`)
@@ -7927,8 +7859,7 @@ def signature(g: Graph) -> tuple:
     """What a graph shows, node for node: per output, (its index, its
     picture's chain, its hands', its guide's, its blend, its depth's, and a
     fixed None slot that keeps the recorded signatures' shape); then every node the frame can show (`_live_nodes`) in
-    the graph's order but the outputs, the ends (`Shown`) and the backdrop
-    sink (which draws nothing), each (class, which, the ports wired).
+    the graph's order but the outputs and the ends (`Shown`), each (class, which, the ports wired).
     Names never count — `fx` and `shown(lookback)` are one end — and a
     slot counts as the `Effect` it draws again. A chain follows every wired
     port by name, and "which" is past the effect (`_sig_what`: a channel's
@@ -7943,7 +7874,7 @@ def signature(g: Graph) -> tuple:
     order = tuple((_sig_class(n), _sig_what(n),
                    tuple(sorted(k for k, v in n.inputs.items() if v is not None)))
                   for n in g.order
-                  if id(n) in live and not isinstance(n, (Output, Shown, BackdropNode)))
+                  if id(n) in live and not isinstance(n, (Output, Shown)))
     # (the sinks no output shows — what the look-back records and what each
     # delay writes — by what they read, port by port)
     sinks = tuple((_sig_class(n), getattr(n, "delay", None),

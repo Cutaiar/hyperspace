@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/13",
+ "schema": "hyperspace.loadable/14",
  "name": "channel-out-only",
  "note": "plan 35 T3's proof preset (a test fixture, never a factory preset): the still on channel a wired straight into All outputs and nothing else (channel.a \u2192 output.all.image) \u2014 no scene pass, the still on every output (hand check 344)",
  "values": {

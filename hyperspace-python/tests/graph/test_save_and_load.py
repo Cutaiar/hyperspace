@@ -21,12 +21,12 @@ from tools.migration import oldsection as O
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "presets"
 
 FULL_NODES = [
-    {"kind": "scene"}, {"kind": "shape"}, {"kind": "backdrop"}, {"kind": "pattern"},
+    {"kind": "scene"}, {"kind": "shape"}, {"kind": "composite"}, {"kind": "pattern"},
     {"kind": "layer", "instance": 2}, {"kind": "guide"},
     {"kind": "effect", "file": "acid", "slots": 2}, {"kind": "cut"}]
 FULL_WIRES = [
-    ("shape", "scene.geometry"), ("hands", "scene.geometry"), ("scene", "backdrop.scene"),
-    ("channel.a", "backdrop.image"), ("backdrop", "cut.image"),
+    ("shape", "scene.geometry"), ("hands", "scene.geometry"), ("scene", "composite.over"),
+    ("channel.a", "composite.under"), ("composite", "cut.image"),
     ("cut", "acid.image"), ("acid", "output.all.image"),
     ("scene", "acid.slot.2.image"), ("acid.slot.2", "output.2.image"),
     ("hands.layer", "output.all.hands"), ("hands.layer", "output.all.guide"),
@@ -40,27 +40,19 @@ def section(*pairs, nodes=()):
     return {"nodes": list(nodes), "wires": [{"from": a, "to": b} for a, b in pairs]}
 
 
-def _second_backdrop(b: str) -> dict:
-    nodes = [] if b == "backdrop" else [{"kind": "backdrop", "instance": int(b.split(".")[1])}]
-    return {"frame": "wired", "nodes": nodes, "wires": [
-        {"from": "pattern", "to": "shape.faces"}, {"from": "shape", "to": "scene.geometry"},
-        {"from": "scene", "to": f"{b}.scene"}, {"from": "pattern", "to": f"{b}.image"},
-        {"from": b, "to": "output.all.image"}]}
-
-
 def test_every_frame_kind_and_its_wires_write_back_as_they_were_read():
     spec = G.read_graph(wired(*FULL_WIRES, nodes=FULL_NODES))
     assert spec.notes == ()
     assert spec.wired
     assert G.read_graph(spec.to_json()) == spec
     assert spec.to_json()["frame"] == "wired" and next(iter(spec.to_json())) == "frame"
-    assert spec.frame_nodes == (G.SceneAt(), G.ShapeAt(), G.BackdropAt(), G.PatternAt(),
+    assert spec.frame_nodes == (G.SceneAt(), G.ShapeAt(), G.PatternAt(),
                                 G.LayerAt(2), G.GuideAt())
+    assert spec.composites() == (G.CompositeAt(),)
     assert spec.slots == (G.SlotAt("acid", 2),)
     assert [w.to_json() for w in spec.wires] == [{"from": a, "to": b} for a, b in FULL_WIRES]
     for at, name, js in ((G.SceneAt(), "scene", {"kind": "scene"}),
                          (G.ShapeAt(), "shape", {"kind": "shape"}),
-                         (G.BackdropAt(), "backdrop", {"kind": "backdrop"}),
                          (G.PatternAt(), "pattern", {"kind": "pattern"}),
                          (G.LayerAt(), "hands.layer", {"kind": "layer"}),
                          (G.LayerAt(3), "hands.3.layer", {"kind": "layer", "instance": 3}),
@@ -95,14 +87,6 @@ def test_every_frame_kind_and_its_wires_write_back_as_they_were_read():
     assert O.legacy_dream({"kind": "dream"}) == {"kind": "effect", "file": "dream"}
     assert O.legacy_dream({"kind": "dream", "instance": 2}) == {
         "kind": "effect", "file": "dream", "instance": 2}
-
-    # a second backdrop, declared by its entry
-    spec = G.read_graph(_second_backdrop("backdrop.2"))
-    assert spec.backdrops == (G.BackdropAt(2),) and spec.notes == ()
-    assert G.BackdropAt(2).to_json() == {"kind": "backdrop", "instance": 2}
-    assert G.BackdropAt(2).name == "backdrop.2" and G.backdrop_name(1) == "backdrop"
-    assert G.wire_node_kind("backdrop.2", wired=True) == "backdrop"
-    assert G.entry_declares("backdrop", 2) and not G.entry_declares("backdrop", 1)
 
     # an unplaced effect is written as {kind, file}, instance 1 or not
     for entry in ({"kind": "effect", "file": "acid"},

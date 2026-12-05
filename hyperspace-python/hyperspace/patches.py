@@ -4,9 +4,9 @@ A **patch** is a loadable patch fragment with a boundary: the nodes of a region 
 the GRAPH page, their values, the wires among them, the routes, desk rows,
 modifiers, voices and macro subscribers among them — and every cable that
 crosses the region's edge. Its file is ``<library>/patches/<slug>.json``,
-``hyperspace.patch/4``, in the loadable patch's own keys plus one, ``ports``::
+``hyperspace.patch/5``, in the loadable patch's own keys plus one, ``ports``::
 
-    {"schema": "hyperspace.patch/4", "name": "acid wash", "note": "…",
+    {"schema": "hyperspace.patch/5", "name": "acid wash", "note": "…",
      "nodes":  [{"kind": "effect", "file": "acid"}, {"kind": "delay"}, …],
      "wires":  [{"from": "acid", "to": "wobble.image"}, …],
      "values": {"fx.acid.speed": 0.4, …},
@@ -50,10 +50,10 @@ and scheme split and the modifiers' id rule, and nothing of the app.
 
 **One format**: a patch, a group and a loadable patch are one document
 shape (`shape_of`). A *loadable patch* is a patch that fills the whole frame — no
-``ports``, every part replaced when it opens (``hyperspace.loadable/13``);
+``ports``, every part replaced when it opens (``hyperspace.loadable/14``);
 a *group* is a patch not yet saved (its members and its boundary pins:
 `groupable` is the canvas's rule, `select` the save's); a *patch* is
-``hyperspace.patch/4``, with the optional ``group`` key: a **patch of one
+``hyperspace.patch/5``, with the optional ``group`` key: a **patch of one
 param group**
 (``{"group": "camera", "values": {…}}``, no canvas part) is what a module
 loadable patch was, kept under ``<library>/patches/<group>/`` and opened from that
@@ -65,7 +65,7 @@ ladder (`tools/migration/fragments.py`) lifts it.
 
 **Frame kinds**: a patch holds any render node a loadable patch file
 holds but the meta controller's own and the look's one camera — the scene, the shape,
-the backdrop, the pattern, hands 1, its layer and
+the pattern, hands 1, its layer and
 its guide as well as what `MAY_HOLD` always named — so a "dream + fx +
 composite" patch exists (the dream is an effect, renamed as
 any is; a second is said by its hook as it runs). The file's keys are the
@@ -98,11 +98,11 @@ from .routing import Binding, Macro, base_scheme, is_continuous, is_macro, meta_
 from .routing_sources import nsew
 
 KIND = "hyperspace.patch"
-# `/4` is what every save writes and the one version a load reads: a
-# `/3` could still hold the retired Hue cycle, look-back or dream, so it is
-# lifted by tools/migrate_library.py (`tools/migration/fragments.py`), as is
-# every older patch and module preset
-VERSION = 4
+# `/5` is what every save writes and the one version a load reads: a
+# `/4` could still hold a backdrop, and a `/3` the retired Hue cycle,
+# look-back or dream, so each is lifted by tools/migrate_library.py
+# (`tools/migration/fragments.py`), as is every older patch and module preset
+VERSION = 5
 SCHEMA = f"{KIND}/{VERSION}"
 READS = (VERSION,)
 # a module preset — `hyperspace.preset/1` with a `group`: refused, in
@@ -164,12 +164,12 @@ DEVICE_KINDS = ("audio-in", "analyzer")
 # frame's too. Not here: the meta controller's (`FIXTURE_KINDS`), the look's one camera, and
 # what is a name but no node of a wired frame (`fx`, `frame`)
 MAY_HOLD = ("effect", "composite", "switch", "delay", "resize", "matte", "cut",
-            "segment", "hands", "layer", "guide", "scene", "shape", "backdrop", "pattern",
+            "segment", "hands", "layer", "guide", "scene", "shape", "pattern",
             "cloud", "handmask", "bodymask", "channel")
 # what a frame holds one of: never renamed by a spawn (`shape.2` is no node),
 # so a host that already has one refuses the spawn in words (`Landing.taken`).
 # Hands 1 is no such thing — every other hands is a new number — nor is the
-# dream (an effect), the backdrop (`backdrop.2`) or the scene (`scene.2`)
+# dream (an effect) or the scene (`scene.2`)
 ONE_PER_FRAME = ("shape", "pattern")
 # a scene's eye's keys (`params.EYE_KEYS`, restated: patches never imports the
 # registry)
@@ -246,7 +246,7 @@ def _schema(doc: Mapping) -> tuple[str, int | None]:
 
 def forward(doc: Mapping) -> dict:
     """A fragment (a patch, or a patch of one group) as this build reads
-    it: a ``patch/4``, a copy — the input is never changed. Anything else is
+    it: a ``patch/5``, a copy — the input is never changed. Anything else is
     a ValueError, in words: an older patch or a module preset names the tool
     that lifts it (`schema.old_words`), a newer one says so, and a whole
     loadable patch is no fragment."""
@@ -294,7 +294,7 @@ def names_group(doc: Mapping) -> bool:
 def group_doc(group: str, name: str, values: Mapping[str, Any], *, note: str = "",
               extra: Mapping[str, Any] | None = None) -> dict:
     """A patch of one param group (what a module preset was):
-    ``{"schema": "hyperspace.patch/4", "name", ["note",] "group", "values",
+    ``{"schema": "hyperspace.patch/5", "name", ["note",] "group", "values",
     …extra}`` — `extra` the group's own keys beside the values (the
     analyzer's `layout`, the camera's `units`)."""
     doc: dict[str, Any] = {"schema": SCHEMA, "name": name}

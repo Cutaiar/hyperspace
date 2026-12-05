@@ -61,7 +61,7 @@ def into(g, port):
 
 
 def _doc(wires, values=None, nodes=(), **rest):
-    return {"schema": "hyperspace.loadable/13", "name": "t",
+    return {"schema": "hyperspace.loadable/14", "name": "t",
             "graph": {"frame": "wired", "nodes": [{"kind": "hands", "laid": "over"}, *nodes],
                       "wires": [{"from": "shape", "to": "scene.geometry"},
                                 {"from": "pattern", "to": "shape.faces"}, *wires]},
@@ -256,7 +256,7 @@ def test_a_look_back_a_group_of_the_file_held_brings_its_parts_into_it():
     """Old files could group the look-back itself (`render:lookback`): its
     parts join that group — a node is in one group at most — and no
     second group is made."""
-    doc = {"schema": "hyperspace.loadable/13", "name": "t",
+    doc = {"schema": "hyperspace.loadable/14", "name": "t",
            "graph": {"frame": "wired", "nodes": [{"kind": "effect", "file": "acid"}],
                      "wires": [{"from": "scene", "to": "lookback.image"},
                                {"from": "lookback", "to": "acid.image"},
@@ -270,7 +270,7 @@ def test_a_look_back_a_group_of_the_file_held_brings_its_parts_into_it():
 
 
 def test_a_look_back_into_a_look_back_takes_the_first_ones_parts():
-    doc = {"schema": "hyperspace.loadable/13", "name": "t",
+    doc = {"schema": "hyperspace.loadable/14", "name": "t",
            "graph": {"frame": "wired",
                      "wires": [{"from": "scene", "to": "lookback.image"},
                                {"from": "lookback", "to": "lookback.2.image"},
@@ -290,7 +290,7 @@ def test_a_look_back_lands_in_one_new_group_of_its_parts():
     """The parts a look-back becomes are one new group, numbered past every
     group the file named; the Reads of its echo pins are the patch's, not
     the group's."""
-    doc = {"schema": "hyperspace.loadable/13", "name": "t",
+    doc = {"schema": "hyperspace.loadable/14", "name": "t",
            "graph": {"frame": "wired", "nodes": [{"kind": "effect", "file": "acid"}],
                      "wires": [{"from": "scene", "to": "lookback.image"},
                                {"from": "scene", "to": "lookback.occluder"},
@@ -602,7 +602,7 @@ def test_the_master_switch_keeps_wire_declared_and_default_mix_effects_as_they_d
     """An effect declared by a wire alone is the patch's too: switched off
     where the master was; one with no saved mix is at its file's mix (here
     acid's 1), scaled by the master's."""
-    doc = {"schema": "hyperspace.loadable/13", "name": "t",
+    doc = {"schema": "hyperspace.loadable/14", "name": "t",
            "graph": {"frame": "wired",
                      "wires": [{"from": "scene", "to": "acid.image"},
                                {"from": "acid", "to": "lookback.image"},
@@ -651,7 +651,7 @@ def _pics(seed, n):
 
 
 def _migrated_trail(values):
-    doc = {"schema": "hyperspace.loadable/13", "name": "t",
+    doc = {"schema": "hyperspace.loadable/14", "name": "t",
            "graph": {"frame": "wired", "nodes": [{"kind": "composite", "blend": "add"}],
                      "wires": [{"from": "channel.a", "to": "lookback.image"},
                                {"from": "channel.b", "to": "lookback.occluder"},

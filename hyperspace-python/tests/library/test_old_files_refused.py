@@ -89,7 +89,7 @@ def test_a_newer_or_unknown_loadable_is_refused_in_its_words(tmp_path, doc, word
 
 
 @pytest.mark.parametrize("old", ["hyperspace.patch/1", "hyperspace.patch/2",
-                                 "hyperspace.patch/3"])
+                                 "hyperspace.patch/3", "hyperspace.patch/4"])
 def test_an_old_patch_is_refused_at_the_spawn_door_and_left_untouched(tmp_path, old):
     app = headless.make_app(tmp_path)
     path = tmp_path / PATCHES / "old.json"
@@ -154,7 +154,7 @@ def test_the_tools_ladder_lifts_every_fragment_to_the_current_patch():
     assert four == {**OLD_PATCH, "schema": patches.SCHEMA}    # no copy to move
     assert fragments.forward(four) == four                    # the current one is a fixed point
     assert patches.check(four) == []
-    for bad, words in (({"schema": "hyperspace.patch/5"}, "newer than this build"),
+    for bad, words in (({"schema": "hyperspace.patch/6"}, "newer than this build"),
                        ({"schema": "hyperspace.preset/10"}, "is not a hyperspace.patch"),
                        ({"name": "no schema"}, "is not a hyperspace.patch")):
         with pytest.raises(ValueError, match=words):
@@ -164,12 +164,12 @@ def test_the_tools_ladder_lifts_every_fragment_to_the_current_patch():
 def test_the_app_reads_the_current_patch_and_refuses_an_older_one_in_words():
     four = fragments.forward(OLD_PATCH)
     assert patches.forward(four) == four
-    for old in (OLD_PATCH, OLD_MODULE, {**four, "schema": "hyperspace.patch/3"}):
+    for old in (OLD_PATCH, OLD_MODULE, {**four, "schema": "hyperspace.patch/4"}):
         with pytest.raises(ValueError, match=r"older than .* run tools/migrate_library\.py"):
             patches.forward(old)
     assert patches.check(OLD_PATCH) == [
         f"schema 'hyperspace.patch/1' is not {patches.SCHEMA}"]
-    for bad, words in (({"schema": "hyperspace.patch/5"}, "newer than this build"),
+    for bad, words in (({"schema": "hyperspace.patch/6"}, "newer than this build"),
                        ({"schema": "hyperspace.preset/10"}, "is not a hyperspace.patch"),
                        ({"schema": "hyperspace.preset/2", "group": "dream"}, "newer"),
                        ({"name": "no schema"}, "is not a hyperspace.patch")):

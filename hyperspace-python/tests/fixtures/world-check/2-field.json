@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/13",
+ "schema": "hyperspace.loadable/14",
  "name": "2 field",
  "note": "659 again: seven copies, Fit off (the offset's path)",
  "values": {
@@ -109,7 +109,6 @@
   "media.h.loop": 0,
   "media.h.audio": false,
   "media.h.gain": 1.0,
-  "backdrop.alpha": 1.0,
   "rot.rate.XY": 0.0,
   "rot.rate.XZ": 0.0,
   "rot.rate.YZ": 0.0,

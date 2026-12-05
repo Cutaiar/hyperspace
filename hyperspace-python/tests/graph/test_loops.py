@@ -78,17 +78,17 @@ def test_a_wire_closing_a_loop_is_refused_and_the_rest_stand(
     assert O.wire_loops([G.Wire("scene", "acid.image")]) == {}
 
 
-def test_loop_words_name_the_faces_the_backdrop_or_a_plain_loop():
-    assert G.loop_words("a → b → a", {("scene", "shape"), ("lookback", "backdrop")}) == (
+def test_loop_words_name_the_faces_or_a_plain_loop():
+    assert G.loop_words("a → b → a", {("scene", "shape"), ("lookback", "composite")}) == (
         G.LOOP_FACES.format(path="a → b → a"))
     assert G.loop_words("a → b → a", {("scene", "hands")}) == (
         G.LOOP_FACES.format(path="a → b → a"))
-    assert G.loop_words("a → b → a", {("backdrop", "scene")}) == (
-        G.LOOP_BACKDROP.format(path="a → b → a"))
+    assert G.loop_words("a → b → a", {("composite", "scene")}) == (
+        G.LOOP_PLAIN.format(path="a → b → a"))
     assert G.loop_words("lookback → acid → lookback", {("acid", "lookback")}) == (
         G.LOOP_PLAIN.format(path="lookback → acid → lookback"))
     assert G.loop_words("a → b → a", {("acid", "b")}) == G.LOOP_PLAIN.format(path="a → b → a")
-    for words in (G.LOOP_FACES, G.LOOP_BACKDROP, G.LOOP_PLAIN):
+    for words in (G.LOOP_FACES, G.LOOP_PLAIN):
         assert "delay" in words
 
 
@@ -251,17 +251,18 @@ def test_loops_in_a_wired_frame_keep_the_loop_words():
     assert note(("scene", "shape.faces"),
                 G.LOOP_FACES.format(path="shape → scene → shape")) in spec.notes
     assert G.Wire("scene", "shape.faces") not in spec.wires
-    spec = G.read_graph(wired(("scene", "backdrop.scene"), ("backdrop", "acid.image"),
-                              ("acid", "backdrop.image")))
-    # (an effect between the backdrop and itself is a plain loop)
-    w = ("acid", "backdrop.image")
-    assert note(w, G.LOOP_PLAIN.format(path="backdrop → acid → backdrop")) in spec.notes
+    comp = {"kind": "composite"}
+    spec = G.read_graph(wired(("scene", "composite.over"), ("composite", "acid.image"),
+                              ("acid", "composite.under"), nodes=[comp]))
+    # (an effect between a composite and itself is a plain loop)
+    w = ("acid", "composite.under")
+    assert note(w, G.LOOP_PLAIN.format(path="composite → acid → composite")) in spec.notes
     assert G.Wire(*w) not in spec.wires
-    # (what a delay keeps is for the frames after: the backdrop's past under
-    # the backdrop is no loop)
-    assert G.read_graph(wired(("scene", "backdrop.scene"), ("backdrop", "delay.image"),
-                              ("delay", "backdrop.image"),
-                              nodes=[{"kind": "delay"}])).notes == ()
+    # (what a delay keeps is for the frames after: a composite's past under
+    # it is no loop)
+    assert G.read_graph(wired(("scene", "composite.over"), ("composite", "delay.image"),
+                              ("delay", "composite.under"),
+                              nodes=[comp, {"kind": "delay"}])).notes == ()
     # the cover reads the scene's faces by its drawn wire — a pin of the
     # scene, so a loop through it runs through the scene; unwired, no edge
     # is read (the cover into a cut's mask)

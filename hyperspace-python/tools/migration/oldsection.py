@@ -38,7 +38,6 @@ from hyperspace.graph import (
     _PLACE_EFFECT,
     ALL_OUTPUTS,
     AUX,
-    BACKDROP,
     BLENDS,
     BODYMASK_TAKES_CLOUD,
     DEPTH_PORT,
@@ -57,11 +56,9 @@ from hyperspace.graph import (
     KEYS_KEY,
     KNOB_FIELDS_MOST,
     LAYER_TAKES_HANDS,
-    LOOP_BACKDROP,
     LOOP_FACES,
     LOOP_PLAIN,
     MASK,
-    NO_SOURCE,
     OLD_CHANNELS,
     PICTURE_INTO_FIELD,
     PICTURE_INTO_MASK,
@@ -77,9 +74,6 @@ from hyperspace.graph import (
     WIRE_DEPTH_IS_A_KNOBS,
     WIRE_FROM_WORDS,
     WIRE_KEYS,
-    WIRE_MAKES,
-    WIRE_TAKES,
-    WIRE_TO_WORDS,
     WIRED_FRAME,
     WIRED_FROM_WORDS,
     WIRED_TO_WORDS,
@@ -140,6 +134,14 @@ SINK_PORTS = (*G.SINK_PORTS, "lookback.capture")
 # the kinds whose input ports end a path in an unwired section — what a
 # picture is for (`reaches`)
 SINKS = ("output", "fx", "shape", "pattern", "backdrop", "history")
+# an unwired section's backdrop: `backdrop.image` the picture laid under the
+# scene; it makes nothing to wire on. A wired frame's is a composite before
+# any reader here sees it (`backdrops.section`, `graphmigrate.forward`)
+BACKDROP = "backdrop"
+WIRE_MAKES = {**G.WIRE_MAKES, BACKDROP: None}
+WIRE_TAKES = {**G.WIRE_TAKES, BACKDROP: {"image": IMAGE}}
+NO_SOURCE = (*G.NO_SOURCE, BACKDROP)
+WIRE_TO_WORDS = G.WIRE_TO_WORDS.replace("shape.faces, ", "shape.faces, backdrop.image, ", 1)
 WIRED_MAKES = {**G.WIRED_MAKES, LOOKBACK: IMAGE, "echo": IMAGE}
 WIRED_TAKES = {**G.WIRED_TAKES, LOOKBACK: {"image": IMAGE, "occluder": IMAGE, "cover": MASK},
                "echo": {}}
@@ -154,7 +156,7 @@ def wire_node_kind(name: Any, wired: bool = False) -> str | None:
     if not isinstance(name, str):
         return None
     if not wired:
-        return G.wire_node_kind(name)
+        return BACKDROP if name == BACKDROP else G.wire_node_kind(name)
     if name == LOOKBACK:
         return LOOKBACK
     for kind, pat in (("echo", _ECHO_PIN), ("echo", _ECHO), (LOOKBACK, _LOOKBACK)):
@@ -583,8 +585,6 @@ class _WireCtx:
     handmasks: frozenset[str] = frozenset()
     # the body masks declared (their names)
     bodymasks: frozenset[str] = frozenset()
-    # the backdrops declared (`backdrop` by a wire, `backdrop.<n>` by an entry)
-    backdrops: frozenset[str] = frozenset({BACKDROP})
     # the scenes declared (`scene` by a wire, `scene.<n>` by an entry)
     scenes: frozenset[str] = frozenset({"scene"})
 
@@ -596,7 +596,7 @@ class _WireCtx:
                 "lookback": self.lookbacks, "matte": self.mattes,
                 "cut": self.cuts, "segment": self.segments,
                 "cloud": self.clouds, "handmask": self.handmasks, "bodymask": self.bodymasks,
-                "backdrop": self.backdrops, "scene": self.scenes}.get(kind, frozenset())
+                "scene": self.scenes}.get(kind, frozenset())
 
 
 FX_IMAGE_REFUSAL = ("fx.image takes the run from frame; to replace an output's picture "
@@ -924,13 +924,9 @@ def loop_words(path: str, hops: set[tuple[str, str]]) -> str:
     """The refusal for a wired frame's loop `path` (`shape → scene →
     shape`) whose (reader, read) edges are `hops`: through the
     faces when it runs through a wire into `scene.geometry` (the scene's
-    one port), through the backdrop when through `backdrop.scene` or the
-    look-back over the backdrop, else plain (`LOOP_PLAIN`)."""
+    one port), else plain (`LOOP_PLAIN`)."""
     if any(_kind(r) == "scene" for r, _ in hops):
         return LOOP_FACES.format(path=path)
-    kinds = {(_kind(r), _kind(x)) for r, x in hops}
-    if ("lookback", "backdrop") in kinds or ("backdrop", "scene") in kinds:
-        return LOOP_BACKDROP.format(path=path)
     return LOOP_PLAIN.format(path=path)
 
 
@@ -1003,8 +999,8 @@ def _read_wires(raw: Any, ctx: _WireCtx, d1: list[Wire]) -> tuple[tuple[Wire, ..
     for w in list(ok):
         if w in loops:
             ok.remove(w)
-            # a wired frame's wires say the faces and the backdrop themselves,
-            # so its loops are worded by `loop_words`
+            # a wired frame's wires say the faces themselves, so its loops
+            # are worded by `loop_words`
             why = (loop_words(loops[w], _hops(loops[w].split(" → ")))
                    if ctx.wired else f"that makes a loop ({loops[w]})")
             notes.append(f"wire {w} — {why}")
@@ -1365,7 +1361,6 @@ def read(section: Any, effects: set[str] | frozenset[str] | None = None, *,
                    placed={e.name: e.where for e in effects_at if e.placed},
                    wired=wired, slots=frozenset(x.name for x in spec.slots),
                    lookbacks=frozenset({"lookback", *(lb.name for lb in spec.lookbacks)}),
-                   backdrops=frozenset({BACKDROP, *(b.name for b in spec.backdrops)}),
                    scenes=frozenset({"scene", *(x.name for x in spec.scenes)}),
                    legacy=placements)
     wires, wire_notes = _read_wires(raw_wires, ctx, d1_wires(effects_at))

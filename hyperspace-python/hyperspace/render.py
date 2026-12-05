@@ -902,7 +902,7 @@ class ScenePass:
     for its cover (`face_verts`, `copies`, `inst` — the copies' rows it drew
     through this eye —, `mats`, `cover_cells`); what the shape's `prepare`
     hands the pass (`pic`, `face_layer`, `face_plain`); its `ground` (the
-    `scene_ground`, 0 laid over a backdrop) and its `eye` (an
+    `scene_ground`, 0 laid over another picture) and its `eye` (an
     `EyeState`, or None: the view's own `eye_*`, the first scene's).
     `Renderer.scene_pass` makes one current; the renderer's `scene`, `cover`,
     `_face_verts` … are the current one's fields."""
@@ -1597,7 +1597,7 @@ class Renderer:
         # first use; `_media_now` is what this frame read and fitted, so a
         # channel is read (a Syphon feed's `gl_poll`) and fitted once a frame
         # however many nodes read it. `scene_ground`: the alpha the scene
-        # clears to while a scene node says so (0 over the backdrop), None
+        # clears to while a scene node says so (0 laid over a picture), None
         # the window's ground
         self.media = None
         self.media_tex: MediaTextures | None = None
@@ -2186,8 +2186,8 @@ class Renderer:
                  "effects": [], "layer": False, "readout": False,
                  "routes": [(None, False)] * len(views)}
         self.stats = stats
-        # (the frame's view state, for the backdrop the graph is built with:
-        # kept on the renderer so `_graph_for` keeps its one-argument shape)
+        # (the frame's view state, for what a node reads of it while the
+        # graph runs: a delay's rate)
         self._view_now = s
         # The frame's size (what `_media_fit` keys its targets
         # by), and the textures made last frame at another size kept only
@@ -2300,7 +2300,7 @@ class Renderer:
         every frame, never a rebuild. The meta controller's own wires
         (`bus_source`, the open show: `graph.bus_cuts_of`) are part of the key —
         a bus cable cut on GRAPH builds again."""
-        # (`s`: the view state, unread — the backdrop is
+        # (`s`: the view state, unread — what is laid under the scene is
         # the section's wires, never laid on per frame)
         wiring = getattr(self, "wiring", None) or EMPTY
         key = graph_key(views)
@@ -2714,9 +2714,9 @@ class Renderer:
         node's black is clear, `graph.MediaNode`) keys it in the same pass,
         into a target of its own; with a feather, the ramp alone first into
         a one-channel target, blurred by `MaskPasses.feather`, and the pass
-        reads that. `scope`, the alpha's owner past the
-        first backdrop (`backdrop.2`), gives a partial fit a target of its own —
-        two backdrops on one channel at different alphas never share one (the
+        reads that. `scope`, the alpha's owner (the composite whose `under`
+        the channel is, `composite.2`), gives a partial fit a target of its own —
+        two composites on one channel at different alphas never share one (the
         owner, not the raw alpha, so a modulated alpha makes no new target).
         Leaves its target bound."""
         ch = getattr(getattr(self, "media", None), "channels", {}).get(c)
@@ -3902,12 +3902,12 @@ class Renderer:
         scene node clears before its solid geometry; a scene
         of the shape alone clears inside `draw_scene`, as it always did.
         At `scene_ground` instead while a scene node sets it
-        (0 over the backdrop)."""
+        (0 laid over a picture)."""
         self.ctx.clear(*BG, self._scene_ground())
 
     def _scene_ground(self) -> float:
         """The scene's ground alpha: `scene_ground` while a scene node sets
-        it (0, see-through over the backdrop), else `bg_alpha`."""
+        it (0, see-through laid over a picture), else `bg_alpha`."""
         g = getattr(self, "scene_ground", None)
         return float(g) if g is not None else float(getattr(self, "bg_alpha", 1.0))
 
@@ -4205,7 +4205,7 @@ class Renderer:
         # blending leaves the framebuffer correctly composited for a
         # transparent window (colour = Σ c·a, alpha = 1 − Π(1 − a)). The
         # clear clears the depth too (to the far plane)
-        bg_alpha = self._scene_ground()       # (0 over the backdrop)
+        bg_alpha = self._scene_ground()       # (0 laid over a picture)
         if clear:
             self.ctx.clear(*BG, bg_alpha)
         # cut-through: the plain blend also blends alpha (a² + (1 − a)·dst),
@@ -4217,8 +4217,7 @@ class Renderer:
         # the window (the Pepper's Ghost rig)
         # Alpha is honest: the see-through *window*'s ground
         # (`bg_alpha`), never a laid-over scene's zero one (`scene_ground`):
-        # a scene in a composite's `over` or laid over the
-        # backdrop (`backdrop.scene`). There the plain blend squared the alpha
+        # a scene in a composite's `over`. There the plain blend squared the alpha
         # against a colour of c·a, so what lay under showed too much
         if s.cut_through and float(getattr(self, "bg_alpha", 1.0)) < 1.0:
             blend = (moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA)

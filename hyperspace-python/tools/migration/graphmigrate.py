@@ -81,6 +81,7 @@ from hyperspace.schema import (
     wire_end,
 )
 
+from . import backdrops
 from . import oldsection as O
 from .oldsection import wired_kind
 
@@ -124,11 +125,18 @@ TWELVE_SCHEMA = f"{LOADABLE_KIND}/12"
 TWELVE = 12
 # `/13` is `/12` with the point cloud the patch's own node — declared
 # by an entry (`{"kind": "cloud", "device": <role>}`), seen where a wire puts
-# it in a scene. What every save writes; `/12` and older are read through
-# `thirteen`, which makes the clouds the meta controller drew into nodes
+# it in a scene; `/12` and older are read through `thirteen`, which makes
+# the clouds the meta controller drew into nodes
 THIRTEEN_SCHEMA = f"{LOADABLE_KIND}/13"
 THIRTEEN = 13
-SAVE_SCHEMA = THIRTEEN_SCHEMA
+# `/14` is `/13` with no backdrop node: each is the composite it was, its
+# alpha the composite's `under_alpha` (`backdrops.loadable`). What every save
+# writes
+FOURTEEN_SCHEMA = f"{LOADABLE_KIND}/14"
+FOURTEEN = 14
+SAVE_SCHEMA = FOURTEEN_SCHEMA
+# an old section's first backdrop, which an effect placed after the scene sat after
+OLD_BACKDROP = "backdrop"
 # the keys `/10` retired: the module labels and the desk templates
 TEN_RETIRED = ("modules", "desk_template")
 # the look a /2 show held that /10 makes the loadable patch's (one id set,
@@ -416,7 +424,8 @@ def _members(values: dict, specs: Specs | None, driven: frozenset[str],
 
 
 def migrate(doc: dict, specs: Specs, *, desk: list | None = None,
-            wire: bool = True) -> tuple[dict, list[str]]:
+            wire: bool = True,
+            backdrops_as: dict[str, str] | None = None) -> tuple[dict, list[str]]:
     """`doc` read as the free graph: (a copy with the graph section holding
     the runs and channel wires, the retired values dropped, any switch's
     `select` set and the rows that drove a channel choice retargeted; the
@@ -551,8 +560,15 @@ def migrate(doc: dict, specs: Specs, *, desk: list | None = None,
             old = O.read(sec, effects=_files(specs), placements=True)
         except G.GraphError:
             return out, notes           # (not reached: the steps above write what reads)
+        made: dict[str, str] = {}
         out["graph"] = wired_section(renamed(sec), old, backdrop_history=held_backdrop,
-                                     notes=notes)
+                                     notes=notes, backdrops_as=made)
+        if made:
+            # (the backdrop's alpha, black-is-clear knobs and canvas node,
+            # its composite's)
+            out = {**backdrops.rest(out, made), "graph": out["graph"]}
+            if backdrops_as is not None:
+                backdrops_as.update(made)
     return out, notes
 
 
@@ -927,7 +943,8 @@ def _frame_loops(own: list, frame: list[dict]) -> list[tuple[dict, str]]:
 
 
 def wired_section(section: dict, spec: O.OldSpec, *, backdrop_history: bool = False,
-                  notes: list[str] | None = None) -> dict:
+                  notes: list[str] | None = None,
+                  backdrops_as: dict[str, str] | None = None) -> dict:
     """`section` (in the new ids already: `renamed`) as a wired frame:
     `"frame": "wired"` first; the hands entries without `into` and
     no look-back entry (where the hands are and what the look-back holds
@@ -939,6 +956,11 @@ def wired_section(section: dict, spec: O.OldSpec, *, backdrop_history: bool = Fa
     output stay as overrides of All outputs, with `_Wiring._put`'s rules
     applied under the default switches (`with_output_wires(…, Shows())`:
     a picture by a wire drops the guide where the hands were in the scene).
+
+    The old section's backdrop is written as the composite it was
+    (`backdrops.section`, before anything reads the frame), its rename
+    (backdrop → composite) put in `backdrops_as` when given, so the
+    document's other keys can follow it.
 
     Then each hidden edge as its wire (`drawn_edges`); and a wire of the
     section's own that closes a loop through the frame and its hidden
@@ -976,14 +998,16 @@ def wired_section(section: dict, spec: O.OldSpec, *, backdrop_history: bool = Fa
             own.append(w)
         # (the frame's hidden edges count too, as they did: `drawn_edges` of
         # the frame with the section's own wires, unguarded)
-        probe = {G.FRAME_KEY: G.WIRED_FRAME, "nodes": [*nodes, *entries],
-                 "wires": [*own, *frame]}
+        probe, _ = backdrops.section({G.FRAME_KEY: G.WIRED_FRAME, "nodes": [*nodes, *entries],
+                                      "wires": [*own, *frame]})
+        own_c, frame_c = probe["wires"][:len(own)], probe["wires"][len(own):]
         edges = drawn_edges(probe, guard=False)["wires"][len(own) + len(frame):]
-        loops = _frame_loops(own, [*frame, *edges])
+        loops = _frame_loops(own_c, [*frame_c, *edges])
         if not loops:
             break
         for w, why in loops:
-            gone.add(said[next(i for i, x in enumerate(own) if x is w)])
+            k = next(i for i, x in enumerate(own_c) if x is w)
+            gone.add(said[k])
             if notes is not None:
                 notes.append(f"wire {w['from']} → {w['to']} — {why}")
         # (read again without them: the run, the look-back's picture, the
@@ -992,7 +1016,10 @@ def wired_section(section: dict, spec: O.OldSpec, *, backdrop_history: bool = Fa
                                         if (O.new_id(w.src), _new_dst(w.dst)) not in gone))
     else:
         raise RuntimeError(f"wired_section: the frame did not settle in {rounds} rounds")
-    out = {G.FRAME_KEY: G.WIRED_FRAME, "nodes": [*nodes, *entries], "wires": [*own, *frame]}
+    out, names = backdrops.section({G.FRAME_KEY: G.WIRED_FRAME, "nodes": [*nodes, *entries],
+                                    "wires": [*own, *frame]})
+    if backdrops_as is not None:
+        backdrops_as.update(names)
     outs = sorted({int(m.group(1)) for w in own if isinstance(w, dict)
                    for m in [re.fullmatch(r"output\.([1-9][0-9]*)\.[a-z]+", str(w.get("to")))]
                    if m is not None and int(m.group(1)) <= MAX_OUTPUTS})
@@ -1059,12 +1086,13 @@ def wired_of(wiring: G.Wiring, *, placements: bool = True, look: str = "off") ->
     default, draws no look-back) — only with `placements`, the last step —
     and made public parts (`retire_lookbacks`)."""
     section = section_of(wiring)
+    made: dict[str, str] = {}
     out = wired_section(renamed(section), O.read(section),
-                        backdrop_history=wiring.backdrop_history)
+                        backdrop_history=wiring.backdrop_history, backdrops_as=made)
     if not placements:
         return out
     # (and the look-back it drew made public parts, at its defaults)
-    return split_retired(placed_wires(out), look)
+    return split_retired(placed_wires(out, backdrop=made.get(OLD_BACKDROP)), look)
 
 
 def split_retired(section: Any, look: str, rest: dict | None = None) -> Any:
@@ -1129,7 +1157,7 @@ def _insert_on(wires: list, src: str, port: str, name: str) -> list:
 
 
 def placed_wires(section: Any, files: set[str] | None = None,
-                 notes: list[str] | None = None) -> Any:
+                 notes: list[str] | None = None, backdrop: str | None = None) -> Any:
     """A wired `section` with each placement written as the wires it
     stood for, and the entry's `after` / `into` dropped — what the builder did
     on the built graph, said in wires:
@@ -1139,8 +1167,9 @@ def placed_wires(section: Any, files: set[str] | None = None,
     - `into` the look-back or an effect: on the wire into its `image`;
     - `after` a node: on its picture — `X → e.image`, and every wire that
       read X's picture (not a reference port, `_REF_PORTS`) reads `e`
-      instead; after the scene while a backdrop lays it over, after the
-      backdrop (as the builder did).
+      instead; after the scene while the old section's backdrop lays it
+      over, after that backdrop's composite (`backdrop`, the name
+      `wired_section` gave it), when it is reached (as the builder did).
 
     One placed on another placed effect is written after it, as the
     builder placed it. One with nothing to sit on (no wire into the port,
@@ -1198,7 +1227,8 @@ def placed_wires(section: Any, files: set[str] | None = None,
                     continue
                 wires = _insert_on(wires, src, port, e.name)
             else:
-                node = G.BACKDROP if where == "scene" and G.BACKDROP in reached else where
+                node = (backdrop if where == "scene" and backdrop is not None
+                        and backdrop in reached else where)
                 read = [k for k, w in enumerate(wires) if isinstance(w, dict)
                         and w.get("from") == node
                         and str(w.get("to")).rpartition(".")[2] not in _REF_PORTS]
@@ -1239,6 +1269,8 @@ def section_effects(section: Any) -> set[str]:
 
 
 MIGRATED_NOTE = "{old} migrated to {new}: every edge drawn as it ran — save to keep it"
+BACKDROPS_MIGRATED_NOTE = ("{old} migrated to {new}: each backdrop is a composite now, its "
+                           "alpha the composite's under alpha — save to keep it")
 SLOTS_MIGRATED_NOTE = ("{old} migrated to {new}: each copy is a slot of its effect "
                        "now — save to keep it")
 
@@ -1491,7 +1523,8 @@ def split_lookback(section: Any, look: str) -> Any:
     return {**section, "nodes": nodes, "wires": out}
 
 
-def seven(doc: dict, specs: Specs, *, desk: list | None = None) -> tuple[dict, list[str]]:
+def seven(doc: dict, specs: Specs, *, desk: list | None = None,
+          backdrop: str | None = None) -> tuple[dict, list[str]]:
     """The one-way migration of a `/4`–`/6` document
     (or older: what the loader takes) to `/7` — (the document, the notes).
     `migrate` (the free graph, the wired frame, every hidden edge as its
@@ -1512,8 +1545,13 @@ def seven(doc: dict, specs: Specs, *, desk: list | None = None) -> tuple[dict, l
     what it drives, `live_look_of`: a driven `dream.on`, or a driven
     `dream.mix` at 0, draws the chain, said), and `dream.on` — which gated
     the whole look-back — is the dream's own switch: on exactly when the
-    split drew a dream, but for a driven one, whose rest value stands."""
-    out, notes = migrate(doc, specs, desk=desk)
+    split drew a dream, but for a driven one, whose rest value stands.
+
+    `backdrop`: the composite an already-wired section's first backdrop
+    became before this step (`forward`), what an effect placed after the
+    scene sits after, as `migrate` hands on an unwired section's."""
+    made: dict[str, str] = {}
+    out, notes = migrate(doc, specs, desk=desk, backdrops_as=made)
     section = out.get("graph")
     if isinstance(section, dict) and section.get(G.FRAME_KEY) == G.WIRED_FRAME:
         try:
@@ -1521,7 +1559,8 @@ def seven(doc: dict, specs: Specs, *, desk: list | None = None) -> tuple[dict, l
         except G.GraphError:
             pass                            # (unreadable: the loader says so)
         else:
-            section = placed_wires(section, _files(specs), notes)
+            section = placed_wires(section, _files(specs), notes,
+                                   backdrop=made.get(OLD_BACKDROP) or backdrop)
             values = _values(out)
             look, live = live_look_of(values, targets(out, desk))
             notes += [LIVE_LOOK_NOTES[pid] for pid in live]
@@ -3395,9 +3434,13 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
     module labels and the desk template's name dropped — the template
     said), before `/11` the kind's new word (`eleven`), before `/13` the clouds
     the meta controller drew made nodes of the patch's own (`thirteen`;
-    `clouds` this Mac's cloud devices' roles; said when it made any), and — first, before
-    any step reads the section — before `/12` its copies made slots of
-    their effects (`twelve`; said when there were any); last, at
+    `clouds` this Mac's cloud devices' roles; said when it made any), before
+    `/14` each backdrop the composite it was (`backdrops.loadable`; said), and —
+    first, before any step reads the section — before `/12` its copies made
+    slots of their effects (`twelve`; said when there were any), and before
+    `/14` a wired section's backdrops made composites, so no step after reads
+    one (a `/6` or older one's, which `seven` writes, are made so after the
+    `/13` step); last, at
     any version, a Hue cycle made Hue turn and its bands' field nodes
     (`hue_turns`; said). A
     fragment's ladder is `patches.forward`; the two are the one reader of
@@ -3408,6 +3451,12 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
     from_show: set[str] = set()
     version = schema_version(doc)
     specs = {**RETIRED_SPECS, **specs}      # (Hue cycle, retired below)
+    backdropped, first = False, str(doc.get("schema"))
+    early: dict[str, str] = {}
+    if version is None or version < FOURTEEN:
+        doc, back_notes, early = backdrops.loadable(doc)
+        migrate_notes += back_notes
+        backdropped = bool(early)
     if version is None or version < TWELVE:
         # copies are slots before anything reads the section (a
         # `/6` wired frame may hold one; the steps below read slots alone)
@@ -3416,12 +3465,12 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
         migrate_notes += slot_notes
         if doc is not was:
             migrated = SLOTS_MIGRATED_NOTE.format(old=str(doc.get("schema")),
-                                                  new=THIRTEEN_SCHEMA)
+                                                  new=SAVE_SCHEMA)
     if version is None or version < SEVEN:
         old = str(doc.get("schema"))
-        doc, seven_notes = seven(doc, specs)
+        doc, seven_notes = seven(doc, specs, backdrop=early.get(OLD_BACKDROP))
         migrate_notes += seven_notes
-        migrated = MIGRATED_NOTE.format(old=old, new=THIRTEEN_SCHEMA)
+        migrated = MIGRATED_NOTE.format(old=old, new=SAVE_SCHEMA)
     if version is None or version < NINE:
         doc = nine(doc, eye, camera_at)
     if version is None or version < TEN:
@@ -3440,9 +3489,16 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
         migrate_notes += cloud_notes
         if n and not migrated:
             migrated = CLOUDS_MIGRATED_NOTE.format(
-                old=old, new=THIRTEEN_SCHEMA, are="is" if n == 1 else "are",
+                old=old, new=SAVE_SCHEMA, are="is" if n == 1 else "are",
                 clouds="the point cloud" if n == 1 else f"the {n} point clouds")
         doc = {**doc, "schema": THIRTEEN_SCHEMA}
+    if version is None or version < FOURTEEN:
+        doc, back_notes, made = backdrops.loadable(doc)
+        migrate_notes += back_notes
+        backdropped = backdropped or bool(made)
+        if backdropped and not migrated:
+            migrated = BACKDROPS_MIGRATED_NOTE.format(old=first, new=SAVE_SCHEMA)
+        doc = {**doc, "schema": FOURTEEN_SCHEMA}
     # Hue cycle retired, whatever the version (keyed on the file)
     doc, hue_notes = hue_turns(doc)
     migrate_notes += hue_notes

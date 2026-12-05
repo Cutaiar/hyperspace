@@ -85,7 +85,7 @@ def with_echoes(r, words) -> None:
     add = "composite" if k == 1 else f"composite.{k}"
     # the run's head: the scene's picture into the first effect, or All outputs
     head = next(w for w in wires if w["from"] == "scene"
-                and not w["to"].startswith(("composite", "backdrop")))
+                and not w["to"].startswith("composite"))
     held = "composite" if words.history == "scene+hands" else "scene"
     wires.remove(head)
     wires += [{"from": held, "to": "delay.image"}, {"from": "delay", "to": "trail.stack"},

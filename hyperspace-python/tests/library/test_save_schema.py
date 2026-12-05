@@ -15,7 +15,7 @@ from hyperspace.library import LibraryError
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "merge-31-32"
 V2, V3, V4 = "hyperspace.preset/2", "hyperspace.preset/3", "hyperspace.preset/4"
-V6 = "hyperspace.loadable/13"
+V6 = "hyperspace.loadable/14"
 CLIP = "shared:loops/tunnel.mp4"
 
 
@@ -25,9 +25,9 @@ def app(tmp_path):
     return make_app(tmp_path)
 
 
-def _backdrop(app, c: str | None) -> None:
-    """Channel `c` under the scene (None: none) as the GRAPH page lands it
-    (the wire `media.<c> → backdrop.image`)."""
+def _under_scene(app, c: str | None) -> None:
+    """Channel `c` under the scene (None: none) as the GRAPH page lands an
+    old section's backdrop channel: a composite's `under`."""
     from hyperspace import graph as G
 
     gs = app.loaded_patch.graph
@@ -43,11 +43,11 @@ def _backdrop(app, c: str | None) -> None:
     gs.land(G.read_graph(section), section)
 
 
-def _backdrop_of(app) -> str | None:
+def _under_scene_of(app) -> str | None:
     from hyperspace import graph as G
 
     spec = app.loaded_patch.graph.spec
-    return G.channel_into(spec.all_wires(), "backdrop.image") if spec is not None else None
+    return G.channel_into(spec.all_wires(), "composite.under") if spec is not None else None
 
 
 def _pattern_and_bin(app) -> None:
@@ -55,13 +55,13 @@ def _pattern_and_bin(app) -> None:
     reg["seq.1.1"].set(True)
     reg["seq.3.5"].set(True)
     reg["env.1.attack"].set(0.4)
-    _backdrop(app, "a")                 # (its wire gives the patch channel a)
+    _under_scene(app, "a")                 # (its wire gives the patch channel a)
     reg.media.assign("a", 0, CLIP)
 
 
 def test_the_app_reads_one_schema_and_the_tool_every_older_one():
-    assert loadable.VERSIONS == (13,) and loadable.SAVE_SCHEMA == V6
-    assert all(schema.is_old(v) for v in (V2, V3, V4, "hyperspace.loadable/12"))
+    assert loadable.VERSIONS == (14,) and loadable.SAVE_SCHEMA == V6
+    assert all(schema.is_old(v) for v in (V2, V3, V4, "hyperspace.loadable/12", "hyperspace.loadable/13"))
     assert not schema.is_old(V6) and not schema.is_old("hyperspace.preset/1")
 
 
@@ -85,11 +85,11 @@ def test_a_pattern_and_a_bin_save_as_6_and_round_trip(app):
     reg["seq.3.5"].set(False)
     reg["env.1.attack"].set(0.01)
     reg.media.assign("a", 0, None)
-    _backdrop(app, None)
+    _under_scene(app, None)
     assert app.loaded_patch.load("both") == []
     assert reg["seq.1.1"].value is True and reg["seq.3.5"].value is True
     assert reg["env.1.attack"].value == pytest.approx(0.4)
-    assert _backdrop_of(app) == "a"
+    assert _under_scene_of(app) == "a"
     assert reg.media.channels["a"].bin[0] == CLIP
     # and stable through a load (once a load has read the file's integers
     # back as floats, as every loadable patch does)

@@ -81,34 +81,44 @@ def test_the_first_instance_keeps_its_id_and_extras_carry_a_number():
 
 def test_node_mode_rows_take_only_their_own_instances_params():
     reg = Registry()
-    for pid in ("backdrop.alpha", "backdrop.2.alpha", "fx.acid.mix", "fx.acid.2.mix",
-                "matte.key", "matte.2.key"):
+    for pid in ("composite.under_alpha", "composite.2.under_alpha", "fx.acid.mix",
+                "fx.acid.2.mix", "matte.key", "matte.2.key"):
         reg.continuous(pid, pid, lambda: 0.0, lambda v: None, lo=0.0, hi=1.0, group="t")
-    declare_keys(reg, ["backdrop", "backdrop.2"])
-    one = graphview.param_ids(reg, "render:backdrop")
-    two = graphview.param_ids(reg, "render:backdrop.2")
-    assert "backdrop.alpha" in one and not [p for p in one if p.startswith(("backdrop.2", "key.backdrop.2"))]
-    assert "backdrop.2.alpha" in two and any(p.startswith("key.backdrop.2.") for p in two)
-    assert "backdrop.alpha" not in two
+    declare_keys(reg, ["composite", "composite.2"])
+    one = graphview.param_ids(reg, "render:composite")
+    two = graphview.param_ids(reg, "render:composite.2")
+    assert "composite.under_alpha" in one and not [
+        p for p in one if p.startswith(("composite.2", "key.composite.2"))]
+    assert "composite.2.under_alpha" in two and any(
+        p.startswith("key.composite.2.") for p in two)
+    assert "composite.under_alpha" not in two
     assert graphview.param_ids(reg, "render:acid") == ["fx.acid.mix"]
     assert graphview.param_ids(reg, "render:matte") == ["matte.key"]
 
 
-def _backdrops():
+def _composites():
     chain = Analyzer(Analyser())
     state = ViewState()
     reg = params.build_registry(state, Control(chain), NS(chain=chain))
-    assert "backdrop.alpha" in reg and reg.backdrop_state is state.backdrops
-    got = params.declare_backdrops(reg, ["backdrop", "backdrop.2", "backdrop.3"])
-    assert sorted(got) == ["backdrop.2.alpha", "backdrop.3.alpha"]
-    assert reg["backdrop.2.alpha"].group == "backdrop" and "backdrop" in params.PATCH_GROUPS
-    reg["backdrop.2.alpha"].set(0.3)
-    assert state.backdrops["backdrop.2"].alpha == 0.3
-    assert params.declare_backdrops(reg, ["backdrop", "backdrop.2"]) == ["backdrop.3.alpha"]
-    assert "backdrop.alpha" in reg and "backdrop.3" not in state.backdrops
-    assert params.declare_backdrops(reg, ["backdrop.2"]) == []           # (nothing moved)
-    assert params.is_backdrop_id("backdrop.2.alpha") and params.is_backdrop_id("backdrop.12.alpha")
-    assert not params.is_backdrop_id("backdrop.alpha") and not params.is_backdrop_id("backdrop.1.alpha")
+    assert not [p for p in reg if p.group == "composite"]
+    assert reg.composite_state is state.composites
+    got = params.declare_composites(reg, ["composite", "composite.2", "composite.3"])
+    assert sorted(got) == ["composite.2.under_alpha", "composite.3.under_alpha",
+                           "composite.under_alpha"]
+    assert reg["composite.2.under_alpha"].group == "composite"
+    assert "composite" in params.PATCH_GROUPS and "backdrop" not in params.PATCH_GROUPS
+    assert reg["composite.under_alpha"].value == 1.0
+    reg["composite.2.under_alpha"].set(0.3)
+    assert state.composites["composite.2"].under_alpha == 0.3
+    assert params.declare_composites(reg, ["composite", "composite.2"]) == [
+        "composite.3.under_alpha"]
+    assert "composite.3" not in state.composites
+    assert params.declare_composites(reg, ["composite", "composite.2"]) == []   # (nothing moved)
+    assert state.composites["composite.2"].under_alpha == 0.3
+    assert params.is_composite_id("composite.under_alpha")
+    assert params.is_composite_id("composite.12.under_alpha")
+    assert not params.is_composite_id("composite.1.under_alpha")
+    assert not params.is_composite_id("composite.blend")
 
 
 def _keys():
@@ -173,8 +183,8 @@ def _clouds():
     assert 0.8 < float(np.abs(pts).max()) * 0.3 < 1.0
 
 
-@pytest.mark.parametrize("declares", [_backdrops, _keys, _mattes, _clouds],
-                         ids=["backdrops", "keys", "mattes", "clouds"])
+@pytest.mark.parametrize("declares", [_composites, _keys, _mattes, _clouds],
+                         ids=["composites", "keys", "mattes", "clouds"])
 def test_declare_adds_a_nodes_params_once_keeps_them_and_drops_the_gone(declares):
     declares()
 

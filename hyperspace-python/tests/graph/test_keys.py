@@ -15,7 +15,6 @@ from hyperspace import graph as G
 from hyperspace import view
 from hyperspace.fx import FxState
 from hyperspace.outputs import Switches, View
-from hyperspace.view import BackdropState
 from tools.migration import oldsection as O
 from tools.migration.graphmigrate import wired_wiring
 
@@ -137,26 +136,24 @@ def test_a_keyed_picture_draws_with_its_black_clear(ctx):
     red = (pic[..., 0] > 200) & (pic[..., 1] < 60) & (pic[..., 2] < 60)
     assert red.mean() > 0.95, red.mean()
 
-    # a keyed black-and-white channel under each backdrop, the backdrop laid
-    # over solid blue: the black holes show the blue under a later backdrop as
-    # under the first
+    # a keyed black-and-white channel straight into a composite's under, that
+    # composite laid over solid blue: the black holes show the blue, whichever
+    # composite it is
     for keyed in (True, False):
         pics = []
-        for b in ("backdrop", "backdrop.2"):
+        for b in ("composite.2", "composite.3"):
             m = _media(a=Still(_rgba(16, 9, (0, 0, 0), (255, 255, 255))),
                        c=Still(_rgba(16, 9, (0, 0, 255))))
             for c in "ac":
                 m.channels[c].fit = 2
             r = _renderer(ctx, m)
             nodes = [{"kind": "composite"},
-                     {"kind": "backdrop"} if b == "backdrop"
-                     else {"kind": "backdrop", "instance": 2}]
-            wires = (("channel.a", f"{b}.image"), (b, "composite.over"),
+                     {"kind": "composite", "instance": int(b.rpartition(".")[2])}]
+            wires = (("channel.a", f"{b}.under"), (b, "composite.over"),
                      ("channel.c", "composite.under"), ("composite", "output.all.image"))
             doc = _section(["channel.a"] if keyed else None, wires, nodes)
             r.wiring = wired_wiring(G.read_graph(doc).wiring())
-            s = view.ViewState(lines=False, points=False, faces=False,
-                               backdrops={"backdrop.2": BackdropState()})
+            s = view.ViewState(lines=False, points=False, faces=False)
             (pic,) = media_draw(ctx, r, s, size=(96, 64), frames=2)
             pics.append(pic)
         assert np.array_equal(pics[0], pics[1])
@@ -167,6 +164,39 @@ def test_a_keyed_picture_draws_with_its_black_clear(ctx):
     r, s = _rig(ctx, {**READ, "keys": ["delay"]}, depth=4, values={"read": {"at": 1.0}})
     got = [_hue_draw(ctx, r, s, h, t=1.0 + i / 60) for i, h in enumerate(HUES)]
     np.testing.assert_allclose(got[-1][0], _hue_rgb(HUES[-3]), atol=2)
+
+
+def test_a_keyed_branch_faded_under_a_composite_keeps_its_holes_clear(ctx):
+    """A keyed black-and-white picture (through a switch, so not a channel's
+    own fit) under a composite at under alpha 0.5, that composite laid over
+    solid blue on an opaque window: the black holes still show the blue, as
+    at full alpha; the white lies over it at half."""
+    def draw(alpha):
+        m = _media(a=Still(_rgba(16, 9, (0, 0, 0), (255, 255, 255))),
+                   c=Still(_rgba(16, 9, (0, 0, 255))))
+        for c in "ac":
+            m.channels[c].fit = 2
+        r = _renderer(ctx, m)
+        nodes = [{"kind": "composite"}, {"kind": "composite", "instance": 2},
+                 {"kind": "switch"}]
+        wires = (("channel.a", "switch.in1"), ("switch", "composite.2.under"),
+                 ("composite.2", "composite.over"), ("channel.c", "composite.under"),
+                 ("composite", "output.all.image"))
+        r.wiring = wired_wiring(G.read_graph(_section(["switch"], wires, nodes)).wiring())
+        s = view.ViewState(lines=False, points=False, faces=False, switch={"switch": 1},
+                           composites={"composite.2": view.CompositeState(alpha)})
+        (pic,) = media_draw(ctx, r, s, size=(96, 64), frames=2)
+        return pic
+
+    for alpha in (1.0, 0.5):
+        pic = draw(alpha)
+        assert (pic[..., 3] == 255).all()
+        blue = (pic[..., 2] > 200) & (pic[..., 0] < 60) & (pic[..., 1] < 60)
+        assert blue.mean() > 0.3, (alpha, blue.mean())              # the holes: blue
+    half = draw(0.5)
+    lit = half[..., 0] > 60
+    assert lit.mean() > 0.3                                         # the white, at half
+    assert abs(int(np.median(half[lit][:, 0])) - 128) <= 3
 
 
 def test_a_key_naming_no_node_is_dropped_with_a_note():

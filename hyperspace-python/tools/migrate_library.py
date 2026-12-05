@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The one migration: a library to the schemas this build reads — every
-loadable patch to ``hyperspace.loadable/13``, every patch to the current
+loadable patch to ``hyperspace.loadable/14``, every patch to the current
 ``hyperspace.patch``, its shows to install files, and this Mac's ``bindings.json``
 to ``hyperspace.bindings/4``.
 
@@ -24,7 +24,7 @@ never see the other Mac: quit there first), then, in this order, because of what
    itself as ``bindings.json.bak-v<schema>`` first; with no ``bindings.json``, an old
    ``<home>/midi_map.json`` is read into one, and left as it is); then module presets and
    older patches into the current one (`group_plan`, `migration.fragments`).
-4. **Every loadable patch to** ``hyperspace.loadable/13``, in place: lifted by
+4. **Every loadable patch to** ``hyperspace.loadable/14``, in place: lifted by
    `migration.loadables.migrate` (the point clouds the patch's own nodes, one per cloud
    device this Mac lists that its scene drew; an old file takes the eye, looks and cuts of
    **the environment's show**: ``--show NAME``, else this Mac's last show, else the library's one
@@ -95,8 +95,8 @@ PROJECTS = "projects"
 INSTALLS = "installs"
 SHOW_SUFFIX = ".hyp.json"
 BACKUP_PREFIX = "library-backup-"
-NEWEST = "hyperspace.loadable/13"
-NEW = "/" + NEWEST.rpartition("/")[2]     # how the words say it ("/13")
+NEWEST = "hyperspace.loadable/14"
+NEW = "/" + NEWEST.rpartition("/")[2]     # how the words say it ("/14")
 OLD_BACKUPS = "presets-backup-"           # a hand-made copy, deleted with the trash
 TRASH = "trash"
 # (OLD_LOADABLE too: a folder made under presets/ and left empty moves with it)
@@ -313,7 +313,7 @@ def _unknown_line(ids: list[str]) -> str:
 def check(path: Path, library: Path, scratch: Path, *, picture=None,
           show=None, file: str | None = None, clouds: tuple[str, ...] = ()) -> Result:
     """Migrate, load, save, re-save and draw loadable patch file `path`.
-    The old file is lifted to ``/13`` by the migration (`migration.loadables`,
+    The old file is lifted to ``/14`` by the migration (`migration.loadables`,
     the environment's show `show` handing it its eye and look, `clouds` this Mac's
     cloud devices' roles); the app then loads that and saves it, and what it
     saved is what a write puts there. Checked: it loads; it is a fixed point
@@ -787,11 +787,13 @@ def group_plan(library: Path) -> tuple[list[tuple[Path, Path, bytes]], list[str]
                 said.append(f"{folder.name}/{path.name}: a retired group's — deleted")
                 continue
             doc.setdefault(patches.GROUP_KEY, folder.name)
+            lifted: list[str] = []
             try:
-                new = fragments.forward(doc)
+                new = fragments.forward(doc, notes=lifted)
             except ValueError as e:
                 said.append(f"{folder.name}/{path.name}: {e} — left as it is")
                 continue
+            said += [f"{folder.name}/{path.name}: {n}" for n in lifted]
             dest = library / "patches" / folder.name / path.name
             data = _json_text(new).encode()
             if dest.exists() and dest.read_bytes() != data:
@@ -813,11 +815,13 @@ def group_plan(library: Path) -> tuple[list[tuple[Path, Path, bytes]], list[str]
             kind, _, v = str(doc.get("schema") or "").rpartition("/")
             if kind != patches.KIND or not v.isdigit() or int(v) > patches.VERSION:
                 continue                         # (the next build's)
+            lifted: list[str] = []
             try:
-                new = fragments.forward(doc)
+                new = fragments.forward(doc, notes=lifted)
             except ValueError as e:
                 said.append(f"{where}: {e} — left as it is")
                 continue
+            said += [f"{where}: {n}" for n in lifted]
             if new == doc:
                 continue                         # (already current, in today's ids)
             todo.append((path, path, _json_text(new).encode()))

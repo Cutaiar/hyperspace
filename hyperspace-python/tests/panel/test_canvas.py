@@ -23,7 +23,7 @@ from hyperspace import devices, graphview, kinect, ui_fx, ui_graph
 from hyperspace import graph as G
 from hyperspace.fx import FxState
 from hyperspace.outputs import Switches
-from hyperspace.params import Registry
+from hyperspace.params import Registry, declare_composites
 from hyperspace.routing import Binding
 from tools.migration.graphmigrate import wired_wiring
 
@@ -109,8 +109,8 @@ def test_the_media_area_has_one_node_per_channel_the_patch_has(shell_rig, monkey
     (`render:channel.<c>`, kind `channel`, a picture out each, the channel's
     `media.<c>.*` params on it), and no other letter is; one the patch has is
     drawn, wired or not, filled or not, as any node of its section. A wire
-    from `channel.a` — into an effect's `aux` port, or under the scene as the
-    backdrop — is drawn from the one `channel.a` node."""
+    from `channel.a` — into an effect's `aux` port, or under the scene into a
+    composite's `under` — is drawn from the one `channel.a` node."""
     rig = shell_rig
     have_channels(rig, EIGHT)
 
@@ -122,8 +122,6 @@ def test_the_media_area_has_one_node_per_channel_the_patch_has(shell_rig, monkey
                for n in chans)
     assert owner_of(view, "media.c.jog") == "render:channel.c"
     assert view.node("render:channel.i") is None
-    assert view.node("render:backdrop") is None
-    assert owner_of(view, "backdrop.alpha") == "group:backdrop"
     assert not any(n.idle for n in chans)                   # no cable, still the patch's
     # a channel is the patch's own (no lock on its title), as a modifier or an LFO is
     assert not any(graphview.outside(n) for n in chans)
@@ -133,22 +131,25 @@ def test_the_media_area_has_one_node_per_channel_the_patch_has(shell_rig, monkey
     assert [n.id for n in chans if n.id in lay.nodes] == [n.id for n in chans]
     assert not hasattr(lay, "lines")
 
-    # a wire from channel.a into an effect's aux, with the backdrop on a as well
-    spec = G.read_graph({"frame": "wired", "wires": [
-        {"from": "channel.a", "to": "backdrop.image"}, {"from": "shape", "to": "scene.geometry"},
-        {"from": "scene", "to": "backdrop.scene"}, {"from": "backdrop", "to": "acid.image"},
+    # a wire from channel.a into an effect's aux, with channel a under a
+    # composite as well (its own fit, at its under alpha)
+    spec = G.read_graph({"frame": "wired", "nodes": [{"kind": "composite"}], "wires": [
+        {"from": "channel.a", "to": "composite.under"},
+        {"from": "shape", "to": "scene.geometry"},
+        {"from": "scene", "to": "composite.over"}, {"from": "composite", "to": "acid.image"},
         {"from": "channel.a", "to": "acid.aux"}, {"from": "acid", "to": "output.all.image"}]})
     assert not spec.notes
+    declare_composites(rig.reg, ["composite"])
     g = G.build_graph(views(Switches()), wired_wiring(spec.wiring()), effects=("acid",))
-    assert {"channel.a", "channel.a(wire)"} <= set(g.nodes)
+    assert {"channel.a", "channel.a(composite)"} <= set(g.nodes)
     view = graphview.build(rig.router.table, rig.reg, rig.router, None, g, spec)
-    assert view.node("render:channel.a(wire)") is None       # one node per channel
+    assert view.node("render:channel.a(composite)") is None       # one node per channel
     froms = [c for c in view.cables if c.src_port == "rout:channel.a"]
-    assert {c.dst_port for c in froms} == {"rin:acid/aux", "rin:backdrop/image"}
+    assert {c.dst_port for c in froms} == {"rin:acid/aux", "rin:composite/under"}
     assert all(c.type == graphview.IMAGE for c in froms)
     assert not view.node("render:channel.a").idle
-    assert view.node("render:backdrop").area == graphview.SCENE_AREA
-    assert owner_of(view, "backdrop.alpha") == "render:backdrop"
+    assert view.node("render:composite").area == graphview.EFFECTS_AREA
+    assert owner_of(view, "composite.under_alpha") == "render:composite"
     wired = next(c for c in froms if c.dst_port == "rin:acid/aux")
     assert graphview.spec_name(wired.src_port, g) == ("channel.a", None)
     assert graphview.spec_name("rout:channel.e", g) == ("channel.e", None)  # not in the graph
@@ -167,7 +168,7 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     hands node; an LFO's knobs on that LFO; a group no render node owns on a node
     of its own. Every param port has a base and a mod pin and sits on one node
     only, its owner's. `pattern.mod.k` sit on the pattern node, a numbered
-    backdrop's alpha on its own node, the new nodes in their areas."""
+    composite's under alpha on its own node, the new nodes in their areas."""
     from hyperspace import patterns
     from hyperspace.params import declare_switches
     from hyperspace.routing import Binding
@@ -256,10 +257,11 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     assert view.owner(cable.dst_port)[0].id == "render:pattern"
     assert owner_of(build(rig), "pattern.mod.3") == "group:pattern"   # no render graph
 
-    # a numbered backdrop's alpha is on its own node
-    rule = graphview.OWNERS["backdrop"]
-    assert rule("backdrop.alpha", None) == "backdrop"
-    assert rule("backdrop.2.alpha", None) == "backdrop.2"
+    # a numbered composite's under alpha is on its own node
+    rule = graphview.OWNERS["composite"]
+    assert rule("composite.under_alpha", None) == "composite"
+    assert rule("composite.2.under_alpha", None) == "composite.2"
+    assert "backdrop" not in graphview.OWNERS
 
     # the new nodes sit in their areas: the pattern, a switch and the channels in
     # the media, an effect the effects', All outputs the outputs'
@@ -280,7 +282,7 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     assert area["render:scene"] == graphview.SCENE_AREA
     assert area["render:acid"] == graphview.EFFECTS_AREA
     assert area["render:output.all"] == graphview.OUTPUTS_AREA
-    assert "render:backdrop" not in area and "render:frame" not in area
+    assert "render:frame" not in area
     assert owner_of(view, "view.pattern_mix") == "render:pattern"
     assert owner_of(view, "view.media_alpha") == "render:pattern"
     assert owner_of(view, "switch.select") == "render:switch"
@@ -292,14 +294,13 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     assert ("rout:acid", "rin:output.all/image") in renders
     assert ("rout:switch", "rin:pattern/media") in renders
     assert all(c.kind != "feeds" for c in view.cables)
-    # with no render graph and no section: neither the pattern nor the backdrop
+    # with no render graph and no section: no pattern
     bare = build(rig)
-    assert bare.node("render:pattern") is None and bare.node("render:backdrop") is None
+    assert bare.node("render:pattern") is None
     # names a wire uses, from the canvas's pins (the shape too)
     assert graphview.spec_name("rout:scene", g) == ("scene", None)
     assert graphview.spec_name("rin:output.all/image", g) == ("output.all.image", None)
     assert graphview.spec_name("rin:shape/faces", g) == ("shape.faces", None)
-    assert graphview.spec_name("rin:backdrop/image", g) == ("backdrop.image", None)
     assert graphview.spec_name("rout:shape", g) == ("shape", None)
 
 

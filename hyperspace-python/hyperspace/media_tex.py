@@ -88,7 +88,7 @@ KEY_OFF, KEY_HERE, KEY_MASK, KEY_RAMP_OUT = range(4)
 
 # the fit pass (`Renderer._media_fit`): the channel's texture into a frame-
 # sized target, fitted, premultiplied — by its own alpha (a PNG's) and by
-# `u_alpha` (the backdrop's fader) — with the letterbox transparent black.
+# `u_alpha` (a composite's under alpha) — with the letterbox transparent black.
 # A keyed channel (black is clear): the shared ramp `k`
 # (`glsl.KEY_RAMP`, on the source's straight colour) multiplies the alpha;
 # keep colour leaves the premultiplied colour as it was (not inverted: a

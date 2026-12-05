@@ -512,7 +512,7 @@ def test_the_cable_menu_and_place_node_insert_any_kind_by_its_table(rig, tmp_pat
     assert e.add_node("pattern") is None
     items = {k: why for k, _, why in graphview.insert_items(e)}
     assert items["pattern"] == "Faces pattern is in the graph already: drag it onto the cable"
-    assert items["composite"] is None and items["backdrop"] is None   # (any number of each)
+    assert items["composite"] is None and "backdrop" not in items   # (any number)
     assert e.insert_node(c, "channel") == graphview.CHANNEL_INSERT
     assert e.insert_node(c, "composite") == graphview.PICK_INLET.format(
         name="composite", ports="under or over", src="acid")
@@ -530,7 +530,7 @@ def test_the_cable_menu_and_place_node_insert_any_kind_by_its_table(rig, tmp_pat
     # are refused in words; the effect wrappers stand
     rig2, e, pushed = free_rig(
         tmp_path, ("scene", "composite.under"), ("channel.c", "composite.over"),
-        ("composite", "acid.image"), ("acid", "output.all.image"), ("channel.a", "backdrop.image"),
+        ("composite", "acid.image"), ("acid", "output.all.image"), ("channel.a", "pattern.media"),
         nodes=[{"kind": "composite"}])
     assert e.place_node(("acid", "output.all.image"), "composite") == graphview.PICK_INLET.format(
         name="composite", ports="under or over", src="acid")
@@ -541,14 +541,14 @@ def test_the_cable_menu_and_place_node_insert_any_kind_by_its_table(rig, tmp_pat
     assert e.place_node(("acid", "output.all.image"), "composite", "under") is None
     assert wires_of(rig2) == {("scene", "acid.image"), ("channel.c", "composite.over"),
                               ("acid", "composite.under"), ("composite", "output.all.image"),
-                              ("channel.a", "backdrop.image")}
+                              ("channel.a", "pattern.media")}
     assert e.said == "composite moved: acid → composite under → output.all.image"
     assert pushed[-1] == "move composite onto acid → output.all.image"
     # a source lifted: its old consumer loses its feed, said
     assert e.place_node(("composite", "output.all.image"), "channel.a") is None
     assert e.said == ("channel.a feeds output.all.image instead of composite; "
-                      "composite feeds nothing now; backdrop.image fed by nothing now")
-    assert ("channel.a", "backdrop.image") not in wires_of(rig2)
+                      "composite feeds nothing now; pattern.media fed by nothing now")
+    assert ("channel.a", "pattern.media") not in wires_of(rig2)
     # a kind that never splices
     assert e.place_node(("scene", "acid.image"), "shape") == graphview.GEOMETRY_NODE.format(
         label="Shape")

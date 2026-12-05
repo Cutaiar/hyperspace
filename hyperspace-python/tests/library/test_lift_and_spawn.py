@@ -75,7 +75,7 @@ def test_a_lifted_node_takes_its_own_knobs_and_no_shared_ones(tmp_path):
     # over the whole registry: where `patches._param_rows` gives a frame kind's param an
     # owner it is the node the canvas puts it on; no frame kind owns a shared meta group's
     app = headless.make_app(tmp_path)
-    frame_kinds = ("scene", "shape", "backdrop", "pattern")
+    frame_kinds = ("scene", "shape", "pattern")
     mem = patches._Members(frame_kinds)
     owned = 0
     for p in app.reg:
@@ -180,10 +180,10 @@ def _small(*nodes: dict, **more) -> dict:
     (lambda: _small({"kind": "effect", "file": "warp"}, values={"fx.warp.amount": 0.3}),
      {"warp"}, {"renames": {"warp": "warp.2"}, "values": {"fx.warp.2.amount": 0.3}},
      {"renames": {}, "values": {"fx.warp.amount": 0.3}}, None),
-    (lambda: _small({"kind": "backdrop"}, values={"backdrop.alpha": 0.3}),
-     {"backdrop"}, {"renames": {"backdrop": "backdrop.2"},
-                    "values": {"backdrop.2.alpha": 0.3}},
-     {"renames": {}, "values": {"backdrop.alpha": 0.3}}, None),
+    (lambda: _small({"kind": "composite"}, values={"composite.under_alpha": 0.3}),
+     {"composite"}, {"renames": {"composite": "composite.2"},
+                     "values": {"composite.2.under_alpha": 0.3}},
+     {"renames": {}, "values": {"composite.under_alpha": 0.3}}, None),
     (_keyed_composite, {"composite", "scene"},
      {"renames": {"composite": "composite.2"}, "keys": ("composite.2",),
       "values": {"key.composite.2.keep": False, "key.composite.2.level": 0.25}},
@@ -212,7 +212,7 @@ def _small(*nodes: dict, **more) -> dict:
      {"renames": {}}, None),
 ])
 def test_a_spawn_renames_its_nodes_by_the_hosts_rules(make, host, there, alone, also):
-    assert "backdrop" not in patches.ONE_PER_FRAME and "scene" not in patches.ONE_PER_FRAME
+    assert "composite" not in patches.ONE_PER_FRAME and "scene" not in patches.ONE_PER_FRAME
     if also:
         also()
     doc = make()

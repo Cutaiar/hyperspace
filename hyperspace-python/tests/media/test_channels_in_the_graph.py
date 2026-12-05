@@ -99,11 +99,12 @@ def test_the_channels_are_wire_sources_and_nothing_wires_into_one():
     assert isinstance(end, G.Shown) and end.inputs["image"].name == "channel.c"
     assert isinstance(end.inputs["image"], G.MediaNode)
     assert end.inputs["image"].alpha_of is None
-    # the backdrop's channel wired too: two nodes, the wire's at alpha 1
+    # an old section's backdrop channel wired too: it is a composite's under
+    # now, the composite's own fit of it at its under alpha, and the wire's at 1
     both = G.build_graph([_view()], wired_wiring(G.Wiring(
         backdrop="c", wires=(G.Wire("media.c", "output.1.image"),))))
-    assert both.nodes["channel.c"].alpha_of == "backdrop_alpha"
-    assert both.nodes["channel.c(wire)"].alpha_of is None
+    assert both.nodes["channel.c(composite)"].alpha_of == "composite"
+    assert both.nodes["channel.c"].alpha_of is None
 
 
 @pytest.mark.slow
