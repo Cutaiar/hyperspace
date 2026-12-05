@@ -26,6 +26,7 @@ from wiredframe import Thru
 
 from hyperspace import outputs as O
 from hyperspace.outputs import Switches, fit, preview_size
+from hyperspace.view import shape_of
 from render._18 import (
     DH,
     DW,
@@ -217,7 +218,7 @@ def test_a_capped_frame_is_drawn_smaller_and_shown_whole_on_output_one(ctx):
     vs = views(ctx, S(), sizes={0: (2 * W, 2 * H)})
     s = scene_view()
     for k in range(4):
-        s.ang = [a + 0.05 for a in s.ang]
+        shape_of(s).ang = [a + 0.05 for a in shape_of(s).ang]
         r.draw_outputs(s, W, H, 2.0, vs, t_now=2.0 + k / 30)
     assert ctx.error == "GL_NO_ERROR"
     assert r.scene.size == (W, H) and r.stats["direct"] is False

@@ -16,6 +16,7 @@ from wiredframe import Thru
 
 from hyperspace import graph as G
 from hyperspace.outputs import Switches, View
+from hyperspace.view import SHAPE, ShapeState
 from tools.migration import graphmigrate as M
 from tools.migration import oldsection as O
 from tools.migration.graphmigrate import wired_wiring, wiring_of
@@ -182,7 +183,7 @@ def test_a_faded_composite_makes_its_under_in_a_texture_of_its_own(ctx):
     comp = g.add(G.Composite("composite.1", under=warp, under_alpha_of="composite.1"))
     kal = g.add(G.Effect("kaleido.1", image=comp))
     g.add(G.Shown("fx", image=kal))
-    s = ViewState(nodes={"composite.1": CompositeState(0.5)})
+    s = ViewState(nodes={SHAPE: ShapeState(), "composite.1": CompositeState(0.5)})
     frame = G.Frame(r, ctx, s, W, H, 1.0, 2.0, [], (W, H), 0, r.scene.fbo,
                     (0, 0, W, H), fx_on=True, stats={"chain_runs": 0})
     frame.graph = g

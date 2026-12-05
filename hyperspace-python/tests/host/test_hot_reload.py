@@ -563,6 +563,56 @@ def test_a_save_of_view_py_keeps_the_node_states_a_switch_picks_and_a_cloud_move
     assert type(deck.view.nodes["acid.1"]) is viewmod.EffectState
 
 
+def test_a_save_of_view_py_keeps_the_shapes_state_its_params_write(tmp_path, monkeypatch):
+    """The shape node's `ShapeState` is in the view's store (`Deck.targets`):
+    a reload of view.py re-classes it, never replaces it — its params still
+    write it, its placement reads back what was set, and its spin still
+    turns. The reload is a copy of view.py executed into a fresh module; the
+    classes are put back afterwards."""
+    from hyperspace import view as viewmod
+
+    r = boot(tmp_path / "home")
+    deck = r.deck
+    shape = deck.view.nodes[viewmod.SHAPE]
+    assert ("view", "ShapeState") in {(m, c) for o, m, c in deck.targets() if o is shape}
+    deck.reg["shape.1.yaw"].set(0.3)
+    deck.reg["shape.1.scale"].set(2.0)
+    mod = sys.modules["hyperspace.view"]
+    copy = tmp_path / "view.py"
+    src = (PKG / "view.py").read_text()
+    copy.write_text(src)
+    monkeypatch.setattr(mod, "__file__", str(copy))
+
+    def reload(m):
+        spec = importlib.util.spec_from_file_location("hyperspace.view", copy)
+        fresh = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fresh)
+        monkeypatch.setitem(sys.modules, "hyperspace.view", fresh)
+        return fresh
+
+    monkeypatch.setattr(hotreload, "importlib", SimpleNamespace(reload=reload))
+    kept = [(o, type(o)) for o, m, _ in deck.targets() if m == "view"]
+    try:
+        hot = HotReloader(deck.targets, modules=("view",), period=0.0)
+        copy.write_text(src + "\n")
+        st = copy.stat()
+        os.utime(copy, (st.st_atime, st.st_mtime + 5))
+        assert hot.poll(now=1.0) and hot.error == "", hot.error
+        fresh = sys.modules["hyperspace.view"]
+        assert deck.view.nodes[viewmod.SHAPE] is shape and type(shape) is fresh.ShapeState
+        assert shape.yaw == 0.3 and shape.zoom == 2.0
+        deck.reg["shape.1.position.x"].set(0.5)
+        assert shape.pan == [0.5, 0.0] and shape.yaw == 0.3
+        deck.reg["shape.1.plane.XY"].set(True)
+        before = shape.ang[0]
+        deck.view.integrate(0.5)
+        assert shape.ang[0] > before
+    finally:
+        for o, cls in kept:
+            o.__class__ = cls
+    assert type(shape) is viewmod.ShapeState
+
+
 def test_a_save_of_ghost_py_keeps_each_hands_nodes_state_in_the_store(tmp_path, monkeypatch):
     """A hands node's `GhostState` is in the view's store (`Deck.targets`,
     by its class's module): a reload of ghost.py re-classes it, its param

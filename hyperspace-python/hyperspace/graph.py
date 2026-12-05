@@ -3248,7 +3248,7 @@ class Shape(Node):
         try:
             # (the layer read only for faces that draw: a channel nothing
             # shows is not read)
-            if isinstance(pattern, PatternNode) and getattr(frame.s, "faces", True):
+            if isinstance(pattern, PatternNode) and _faces_on(frame.s):
                 r._face_layer = pattern.layer(frame)
             src = self.faces(frame)
         except Exception as e:  # noqa: BLE001 — the faces' picture must not take the frame down
@@ -6334,6 +6334,12 @@ class Effect(Node):
         said = getattr(frame.r.fx, "said", None)       # (a hook's words)
         if isinstance(said, dict) and self.effect in said:
             self.said = said[self.effect]
+
+
+def _faces_on(s) -> bool:
+    """Does the shape of view state `s` draw its faces (`shape.1.faces`)? A
+    state with no shape node (a stand-in's) is asked as if it did."""
+    return bool(getattr(getattr(s, "nodes", {}).get(SHAPE), "faces", True))
 
 
 def _field_of(node: Node | None, frame: Frame) -> moderngl.Texture | None:

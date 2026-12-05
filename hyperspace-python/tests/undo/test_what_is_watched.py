@@ -13,6 +13,7 @@ from hyperspace import params, undo, writes
 from hyperspace.params import CHASE_PARAM
 from hyperspace.routing import Binding
 from hyperspace.undo import SETTLE_S
+from hyperspace.view import shape_of
 from undo._1 import BRIGHT, press, stacks  # noqa: F401
 
 
@@ -43,7 +44,7 @@ def test_a_performer_moving_makes_no_step(rig):
     frames(rig, 10)                                    # no hand yet
     for _ in range(120):                               # in the box, moving
         frames(rig, hand=hand)
-        seen.append(rig.view.speed)
+        seen.append(shape_of(rig.view).speed)
     frames(rig, 40)                                    # gone: the base shows again
     assert max(seen) - min(seen) > 0.5                 # it really performed
     assert speed.base == pytest.approx(base, rel=1e-9)
@@ -102,7 +103,7 @@ def test_the_clock_and_integrated_state_are_not_watched(rig):
     reg["shape.1.rotate"].set(True)
     settle(rig)
     rig.undo.clear()
-    ang, bpm = list(rig.view.ang), reg["tempo.bpm"].base
+    ang, bpm = list(shape_of(rig.view).ang), reg["tempo.bpm"].base
     for _ in range(5):                                 # a burst at 100 BPM
         reg["tempo.tap"].fire()
         frames(rig, 36)
@@ -110,7 +111,7 @@ def test_the_clock_and_integrated_state_are_not_watched(rig):
     reg["output.fullscreen"].set(True)
     reg["band.select"].set(2)
     settle(rig)
-    assert rig.view.ang != ang and reg["tempo.bpm"].base != bpm
+    assert shape_of(rig.view).ang != ang and reg["tempo.bpm"].base != bpm
     assert rig.undo.stack == []
 
 
@@ -149,7 +150,7 @@ def test_a_turn_row_commits_with_no_step(rig):
     rig.reg[CHASE_PARAM].set(False)
     shown = p.value
     rig.out_value[0] = 0.5
-    rig.view.rate[0] = 0.0
+    shape_of(rig.view).rate[0] = 0.0
     assert labels(rig) == []
     go(rig, 2)
     assert p.base == pytest.approx(shown, abs=0.05)
@@ -216,7 +217,7 @@ def test_a_change_with_no_write_mark_is_still_seen(rig, undo_oracle):
     rig.undo.clear()
 
     # an unmarked change of a base the stack does not read every frame is the oracle's
-    vars(rig.view)["bright"] = rig.view.bright * 0.5
+    vars(shape_of(rig.view))["bright"] = shape_of(rig.view).bright * 0.5
     frames(rig)
     assert undo_oracle and undo_oracle[0].startswith("shape.1.bright: ")
     undo_oracle.clear()

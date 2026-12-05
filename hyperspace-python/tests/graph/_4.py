@@ -8,7 +8,7 @@ from support.outputs import H, W, px, rig, views
 
 from hyperspace import graph as G
 from hyperspace.geometry import EYE_DISTANCE, EYE_FOV, eye_matrix
-from hyperspace.view import CloudState, ViewState
+from hyperspace.view import CloudState, ViewState, shape_of
 from tools.migration import graphmigrate as M
 
 # the test shape (10, the 4D shape at the default view) lies inside |z| < 0.98
@@ -25,10 +25,15 @@ def with_clouds(wiring: G.Wiring, roles=("scan",)) -> G.Wiring:
     return G.read_graph(doc["graph"]).wiring()
 
 
-def cloud_view(cloud: dict | None = None, **kw) -> ViewState:
-    s = ViewState(instances=0)          # no shape: the cloud alone on the ground
+def cloud_view(cloud: dict | None = None, shape: dict | None = None, **kw) -> ViewState:
+    """A deck with cloud 1 (`cloud`, its state's fields), the shape's state
+    `shape` and the deck's own `kw`; no copies of the shape by default: the
+    cloud alone on the ground."""
+    s = ViewState(instances=0)
     for k, v in kw.items():
         setattr(s, k, v)
+    for k, v in (shape or {}).items():
+        setattr(shape_of(s), k, v)
     s.nodes["cloud.1"] = CloudState(**(cloud or {}))
     return s
 

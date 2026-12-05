@@ -6,7 +6,7 @@ from __future__ import annotations
 import numpy as np
 from support.outputs import with_echoes
 
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
 from tools.migration.graphmigrate import wired_wiring
 
 VIEW = {"ang": [0.3, 0.7, 1.1, 0.5, 0.9, 1.3], "yaw": 0.4, "pitch": 0.25}
@@ -28,22 +28,23 @@ def rgba(ctx, fbo, w, h, samples=0):
 
 def face_view(bitmap="", **kw) -> ViewState:
     """A tesseract's faces alone, big in the window: no lines, no points."""
-    s = ViewState(shape=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"],
-                  faces=True, lines=False, points=False, bright=2.0, zoom=1.6,
-                  media_scale=1.0)
+    s = ViewState(media_scale=1.0, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]),
+                                                               yaw=VIEW["yaw"], pitch=VIEW["pitch"],
+                                                               faces=True, lines=False,
+                                                               points=False, bright=2.0, zoom=1.6)})
     s.media = 1 if bitmap else 0
+    shape = shape_of(s)
     for k, v in kw.items():
-        setattr(s, k, v)
+        setattr(shape if hasattr(shape, k) else s, k, v)
     return s
 
 
-def aimed(*names, face_map=0, **values):
+def aimed(*names, **values):
     """An FxState with `names` on, for the faces: `wire` wires them there,
     as a load of a patch aiming them at the faces (`target` 1) does."""
     from hyperspace.fx import FxState
 
     fx = FxState()
-    fx.face_map = face_map
     for n in names:
         fx.values[n if "." in n else f"{n}.1"].update(on=True, **values)
     fx.aimed = tuple(n if "." in n else f"{n}.1" for n in names)
@@ -74,7 +75,7 @@ def fdraw(ctx, r, s, w=FW, h=FH, t=2.0, frames=1, spin=0.0, samples=0):
     wire(r, s)
     win = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h), 4, samples=samples)])
     for k in range(frames):
-        s.ang = [a + spin for a in s.ang]
+        shape_of(s).ang = [a + spin for a in shape_of(s).ang]
         win.use()
         ctx.viewport = (0, 0, w, h)
         r.draw(s, w, h, t_now=t + k / 30)

@@ -8,6 +8,7 @@ from support.ui_shell import rig as shell_rig  # noqa: F401
 
 from hyperspace import graphview, ui_graph
 from hyperspace.graphview import MASK_PIC
+from hyperspace.view import SHAPE, ShapeState
 
 from ._3 import segment_page
 
@@ -95,7 +96,7 @@ def test_drawing_swatches_moves_no_output_pixel():
     try:
         r = Renderer(ctx)
         fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((160, 120))])
-        s = ViewState(shape=3, faces=True, pattern=1)
+        s = ViewState(pattern=1, nodes={SHAPE: ShapeState(form=3, faces=True)})
 
         def frame(t):
             fbo.use()

@@ -21,7 +21,7 @@ from PIL import Image
 
 from hyperspace import geometry as G
 from hyperspace.patterns import NAMES as PATTERN_NAMES
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState
 
 MARK, CAPS = G.shape_index("Flow mark"), G.shape_index("Flow capsules")
 # what the patterns segment walks through, a second and a half each
@@ -106,10 +106,8 @@ def still() -> None:
     """The picture of the mark: the flat mark face-on with
     plaid on its bars, and the capsules turned with bloom."""
     stage = Stage(640, 480)
-    shots = [ViewState(shape=MARK, faces=True, pattern=PATTERN_NAMES.index("plaid"),
-                       bright=1.4),
-             ViewState(shape=CAPS, faces=True, pattern=PATTERN_NAMES.index("bloom"),
-                       bright=1.4, ang=[0.0, 0.5, 0.25, 0.0, 0.0, 0.0])]
+    shots = [ViewState(pattern=PATTERN_NAMES.index("plaid"), nodes={SHAPE: ShapeState(form=MARK, faces=True, bright=1.4)}),
+             ViewState(pattern=PATTERN_NAMES.index("bloom"), nodes={SHAPE: ShapeState(form=CAPS, faces=True, bright=1.4, ang=[0.0, 0.5, 0.25, 0.0, 0.0, 0.0])})]
     out = Image.new("RGB", (1280, 480))
     for k, v in enumerate(shots):
         out.paste(stage.shot(v, 1.5), (640 * k, 0))

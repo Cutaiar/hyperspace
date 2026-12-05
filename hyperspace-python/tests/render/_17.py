@@ -15,7 +15,7 @@ from hyperspace import outputs as O
 from hyperspace.fx import FxState
 from hyperspace.hands import HandSettings, HandsIO, features, skeleton
 from hyperspace.render import Renderer
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
 
 VIEW = {"ang": [0.3, 0.7, 1.1, 0.5, 0.9, 1.3], "yaw": 0.4, "pitch": 0.25}
 
@@ -98,7 +98,8 @@ def frame(ctx, *, src=None, on=True, alpha=1.0, fx: FxState | None = None, frame
         r.wiring = wiring_of(fx)
     r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = on, alpha
     r.hands_source = src
-    s = ViewState(ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"])
+    s = ViewState(nodes={SHAPE: ShapeState.at(ang=list(VIEW["ang"]), yaw=VIEW["yaw"],
+                                              pitch=VIEW["pitch"])})
     for k in range(frames):
         fbo.use()
         ctx.viewport = (0, 0, W, H)
@@ -141,13 +142,13 @@ def readout_alpha(r):
 def shot(ctx, r, eye_fov):
     """Four frames of `draw_outputs` with the eye at `eye_fov`: output 1."""
     s = scene_view()
-    s.lines, s.bright = True, 1.6
+    shape_of(s).lines, shape_of(s).bright = True, 1.6
     if getattr(r, "_no_shape", False):
         s.instances = 0
     s.eye_fov = eye_fov
     vs = views(ctx, O.Switches())
     for k in range(4):
-        s.ang = [a + 0.05 for a in s.ang]
+        shape_of(s).ang = [a + 0.05 for a in shape_of(s).ang]
         r.draw_outputs(s, W, H, 1.0, vs, t_now=2.0 + k / 30)
     assert ctx.error == "GL_NO_ERROR"
     return px(ctx, vs[0].target)
@@ -166,7 +167,7 @@ def today(ctx, r, frames=4, t0=2.0, spin=0.05, size=(W, H)):
     s = scene_view()
     win = fbo(ctx, *size)
     for k in range(frames):
-        s.ang = [a + spin for a in s.ang]
+        shape_of(s).ang = [a + spin for a in shape_of(s).ang]
         win.use()
         ctx.viewport = (0, 0, *size)
         r.draw(s, W, H, t_now=t0 + k / 30)

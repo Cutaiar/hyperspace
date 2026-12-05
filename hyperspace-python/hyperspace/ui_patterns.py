@@ -47,6 +47,7 @@ from imgui_bundle import imgui
 from . import learn, patterns, ui, ui_loadable, ui_routing, undo
 from .patterns import INPUTS, MODES, N_INPUTS
 from .routing import PATTERN_DEPTH
+from .view import SHAPE
 
 COLS = 4                # mode chips to a row
 CELL_H = 24.0           # a mode chip's height, px; its swatch is a disc inset in it
@@ -179,7 +180,7 @@ def _about(panel, p, mode: int) -> None:
     that switches them on."""
     m = MODES[mode]
     err = " ".join((getattr(panel.renderer, "pattern_error", "") or "").split())
-    off = not getattr(panel.view, "faces", True)
+    off = not getattr(getattr(panel.view, "nodes", {}).get(SHAPE), "faces", True)
     sp = imgui.get_style().item_spacing.x
     avail = imgui.get_content_region_avail().x
     left, y0 = imgui.get_cursor_pos_x(), imgui.get_cursor_pos_y()

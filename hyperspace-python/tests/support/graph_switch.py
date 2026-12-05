@@ -3,6 +3,7 @@ state and the centre-colour reader."""
 
 from __future__ import annotations
 
+from hyperspace.view import SHAPE, ShapeState
 from support.graph_faces import Still, _media, _rgba  # noqa: F401
 
 BLUE = (0, 0, 255)
@@ -15,7 +16,7 @@ def section(*pairs, nodes=()):
 def _empty(select=None, **kw):
     from hyperspace.view import SwitchState, ViewState
 
-    s = ViewState(lines=False, points=False, faces=False, **kw)
+    s = ViewState(**kw, nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)})
     s.nodes.update({name: SwitchState(k) for name, k in (select or {}).items()})
     return s
 

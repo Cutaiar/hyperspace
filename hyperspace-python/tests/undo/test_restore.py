@@ -11,6 +11,7 @@ from support.undo import DT, boot, cc, frames, labels, settle
 from hyperspace import app, geometry, undo
 from hyperspace.library import LOADABLE
 from hyperspace.routing import Binding
+from hyperspace.view import shape_of
 
 
 @pytest.fixture()
@@ -135,7 +136,7 @@ def _dive_rig(tmp_path):
     """A rig on the Menger sponge with its dive reset."""
     r = boot(tmp_path / "home")
     r.reg["shape.1.form"].set(geometry.shape_index("Menger sponge"))
-    r.view.dive.reset()
+    shape_of(r.view).dive.reset()
     settle(r)
     return r
 
@@ -145,7 +146,7 @@ def _run(r, n: int) -> None:
     for _ in range(n):
         frames(r)
         app._space(SimpleNamespace(view=r.view, world=None), r.reg)
-        r.view.reroot(r.reg, None, DT)
+        shape_of(r.view).reroot(r.reg, None, DT)
 
 
 def test_an_undo_under_a_running_dive_keeps_the_follow_moves(tmp_path):
@@ -159,19 +160,19 @@ def test_an_undo_under_a_running_dive_keeps_the_follow_moves(tmp_path):
     n = len(r.undo.stack)
     zoom0 = reg["shape.1.scale"].base
     _run(r, 120)
-    assert len(r.view.dive.path) >= 2 and reg["shape.1.scale"].base != zoom0
+    assert len(shape_of(r.view).dive.path) >= 2 and reg["shape.1.scale"].base != zoom0
     assert len(r.undo.stack) == n and r.undo._open is None      # the dive made no step
     detail = reg["shape.1.frac_detail"]
     d0 = detail.base
     detail.set(d0 + 0.3)
     _run(r, 60)
     assert len(r.undo.stack) == n + 1
-    path, zoom = list(r.view.dive.path), r.view.zoom
+    path, zoom = list(shape_of(r.view).dive.path), shape_of(r.view).zoom
     assert r.undo.undo()
     assert detail.base == pytest.approx(d0)
-    assert r.view.dive.path == path and r.view.zoom == pytest.approx(zoom)   # no yank back
+    assert shape_of(r.view).dive.path == path and shape_of(r.view).zoom == pytest.approx(zoom)   # no yank back
     _run(r, 30)
-    assert len(r.view.dive.path) > len(path)
+    assert len(shape_of(r.view).dive.path) > len(path)
     assert len(r.undo.stack) == n
 
     # across a load: the bases go back as they were, not with the dive's moves in them
@@ -186,7 +187,7 @@ def test_an_undo_under_a_running_dive_keeps_the_follow_moves(tmp_path):
         state={"shape.1": {"fractal": {"detail": 1.0, "far": 0.0, "near": 0.0, "dive": 1.0}}})
     r.loaded_patch.load("Sponge")
     _run(r, 180)
-    assert len(r.view.dive.path) >= 2
+    assert len(shape_of(r.view).dive.path) >= 2
     assert r.undo.undo()
     assert reg["shape.1.form"].base == geometry.shape_index("Tesseract")
     assert reg["shape.1.scale"].base == pytest.approx(base_zoom)

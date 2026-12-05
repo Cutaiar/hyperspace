@@ -46,6 +46,7 @@ from .graph import (
     run_of,
     wire_node_kind,
 )
+from .view import SHAPE
 
 # the groups `groups` makes, as their headers say them
 RUN = "Run"
@@ -214,7 +215,8 @@ def strip(panel, sel: str) -> None:
     # dark, then switch it on — and not while it is only unwired or mixed
     # to 0 (`UNVEILED`).
     # "faces off" and "reaches nothing" read its paths
-    faces_on = bool(getattr(panel.view, "faces", True)) or not where or where != [FACES]
+    faces_on = bool(getattr(getattr(panel.view, "nodes", {}).get(SHAPE), "faces",
+                            True)) or not where or where != [FACES]
     idle = why_idle(fx, sel, faces_on, reached=where != [UNREACHED] if where else True,
                     fed=where != [UNFED] if where else True)
     if idle in IDLE:

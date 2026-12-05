@@ -28,7 +28,7 @@ from hyperspace.fx import (
     parse,
 )
 from hyperspace.params import Registry
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState
 from tools.migration.graphmigrate import wired_wiring
 
 from ._11 import aimed, face_view, fdraw
@@ -228,7 +228,7 @@ def test_advance_to_moves_the_clocks_once_per_frame_time():
     assert st.advance_to(8.0) == 0.0                         # and time never runs back
     assert st.phase["warp.1"] == pytest.approx(0.7)
     old = FxState()                                          # a state without the later fields, as after a hot reload
-    del old._t_last, old.face_map
+    del old._t_last
     assert old.advance_to(1.0) == 0.0 and old.advance_to(1.5) == 0.25
 
 
@@ -282,10 +282,10 @@ def test_one_clock_reaches_the_patterns_and_the_effects(ctx):
     r.fx.run_one = lambda name, src, dst, t: seen.append(t)
     fbo = ctx.framebuffer(color_attachments=[ctx.texture((64, 48), 4)])
     fbo.use()
-    r.draw(ViewState(shape=3), 64, 48, t_now=2.5)
+    r.draw(ViewState(nodes={SHAPE: ShapeState(form=3)}), 64, 48, t_now=2.5)
     assert seen == [2.5]
     r._t0 -= 100.0                              # the free-running clock, moved on
-    r.draw(ViewState(shape=3), 64, 48)
+    r.draw(ViewState(nodes={SHAPE: ShapeState(form=3)}), 64, 48)
     assert 100.0 <= seen[1] < 101.0 and seen[1] == pytest.approx(r.now(), abs=0.5)
     fbo.release()
 

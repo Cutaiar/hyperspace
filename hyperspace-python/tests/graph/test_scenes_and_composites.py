@@ -21,7 +21,7 @@ from wiredframe import Shows, Thru, wire_switches, wiring
 
 from hyperspace import graph as G
 from hyperspace import view
-from hyperspace.view import CompositeState
+from hyperspace.view import SHAPE, CompositeState, ShapeState
 from tools.migration import oldsection as O
 from tools.migration.graphmigrate import wired_wiring
 
@@ -117,7 +117,7 @@ def test_a_point_in_front_of_the_shape_hides_it_and_one_behind_is_hidden(ctx, tm
     points in front of the shape's surface are drawn over its strokes,
     and the shape's bright strokes are laid over the points behind it."""
     reg = registry(tmp_path)
-    s = cloud_view({"scale": 0.6, "size": 6.0}, instances=1, shape=10, bright=1.6)
+    s = cloud_view({"scale": 0.6, "size": 6.0}, {"form": 10, "bright": 1.6}, instances=1)
     alone = cloud_draw(ctx, rig(ctx, effects=(), hands=False), views(ctx, S()), s)
     r = clouded(ctx, reg)
     both = cloud_draw(ctx, r, views(ctx, S()), s, reg)
@@ -432,8 +432,8 @@ def test_each_composite_lays_its_under_at_its_own_alpha(ctx):
                  ("composite.2", "composite.1.under"), ("composite.3", "composite.1.over"),
                  ("composite.1", "output.2.image"))
         r.wiring = wired_wiring(G.read_graph(_section(None, wires, nodes)).wiring())
-        s = view.ViewState(lines=False, points=False, faces=False,
-                           nodes={"composite.2": CompositeState(under_alpha=0.75),
+        s = view.ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False),
+                                  "composite.2": CompositeState(under_alpha=0.75),
                                        "composite.3": CompositeState(under_alpha=0.25)})
         vs = [View(Switches(), (96, 64), target=_fbo(ctx, 96, 64)) for _ in range(2)]
         pics.append(media_draw(ctx, r, s, size=(96, 64), views=vs, frames=2))

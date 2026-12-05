@@ -12,6 +12,7 @@ from devices._4 import row, sent_cc
 from hyperspace import apc40, routing
 from hyperspace.params import Kind
 from hyperspace.routing import Binding
+from hyperspace.view import shape_of
 
 SHIFT = apc40.N_SHIFT
 
@@ -124,9 +125,9 @@ def test_only_abs_rows_on_continuous_params_glide(rig):
     mix = reg["view.pattern_mix"]
     mix.set_norm(0.5)
     at(TICK)
-    rig.view.shape = 5
+    shape_of(rig.view).form = 5
     at(2 * TICK, cc(apc40.CC_CUE, 1))              # rel: the cue knob
-    assert rig.view.shape == 6
+    assert shape_of(rig.view).form == 6
     at(3 * TICK, cc(60, 64 + 3))                   # rel64: three detents
     assert mix.norm == pytest.approx(0.53)
     at(4 * TICK, note(120))                         # a note `set`
@@ -184,7 +185,7 @@ def test_anyone_elses_write_ends_the_glide_and_a_moving_param_is_written_at_once
     at = slew_rig(rig)
 
     def turning(t, *msgs):                         # the plane turns between polls
-        view.ang[0] += 0.01
+        shape_of(view).ang[0] += 0.01
         at(t, *msgs)
 
     turning(TICK, cc(60, 127))

@@ -17,7 +17,7 @@ from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.params import build_registry
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
 from tools.migration.graphmigrate import wired_wiring
 
 ECHOES = 8
@@ -33,7 +33,7 @@ def today(ctx, r, frames=4, t0=2.0, spin=0.05, samples=0, size=(W, H)):
     s = scene_view()
     win = fbo(ctx, *size, samples=samples)
     for k in range(frames):
-        s.ang = [a + spin for a in s.ang]
+        shape_of(s).ang = [a + spin for a in shape_of(s).ang]
         win.use()
         ctx.viewport = (0, 0, *size)
         r.draw(s, W, H, t_now=t0 + k / 30)
@@ -76,11 +76,12 @@ def dim_frames(ctx, r, dim, frames=4, t0=2.0, spin=0.0):
     target = ctx.framebuffer(color_attachments=[ctx.renderbuffer((DW, DH), 4)])
     if dim is not None:
         r.dim = dim
-    s = ViewState(shape=10, ang=list(VIEW["ang"]), yaw=VIEW["yaw"],
-                  pitch=VIEW["pitch"], faces=True, pattern=2)
+    s = ViewState(pattern=2, nodes={SHAPE: ShapeState.at(form=10, ang=list(VIEW["ang"]),
+                                                         yaw=VIEW["yaw"], pitch=VIEW["pitch"],
+                                                         faces=True)})
     s.nodes["delay.1"] = DelayState(depth=ECHOES)
     for k in range(frames):
-        s.ang = [a + spin for a in s.ang]
+        shape_of(s).ang = [a + spin for a in shape_of(s).ang]
         target.use()
         ctx.viewport = (0, 0, DW, DH)
         r.draw(s, DW, DH, t_now=t0 + k / 30)

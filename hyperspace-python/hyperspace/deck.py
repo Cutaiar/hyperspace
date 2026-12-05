@@ -77,21 +77,21 @@ from .params import MetaRegistry, Registry, build_registry, part_of
 from .players import THERE, UNPLUGGED, Duty, Players
 from .pointer import Pointer, deck_number
 from .routing import Bindings, Router, Sources
-from .view import CloudState, ViewState
+from .view import CloudState, ShapeState, ViewState, shape_of
 
 
-def _unseen(view) -> None:
-    """After an undo or redo restores the camera: the view's dive
+def _unseen(shape) -> None:
+    """After an undo or redo restores the shape's placement: its dive
     takes it as it is on the next step, not as a zoom about the middle of the
     screen since the view it last saw."""
-    d = getattr(view, "dive", None)
+    d = getattr(shape, "dive", None)
     if d is not None:
         d.seen = None
 
 
 class DiveFrame:
-    """What an undo step holds beside the camera (`undo.Undo`'s `beside`):
-    the view's dive framing (`fractal.Dive.frame`),
+    """What an undo step holds beside the shape's placement (`undo.Undo`'s
+    `beside`): its dive framing (`fractal.Dive.frame`),
     the pans made inside a fractal, which no param holds, and which life of the
     dive it was (`Dive.lives`). Put back only when a restore writes the camera,
     so an undone pan takes its framing with it and an unrelated edit leaves the
@@ -99,11 +99,11 @@ class DiveFrame:
 
     ids = ("shape.1.scale", "shape.1.position.x", "shape.1.position.y")
 
-    def __init__(self, view):
-        self.view = view
+    def __init__(self, shape):
+        self.shape = shape          # the shape node's state (`view.ShapeState`)
 
     def take(self):
-        d = getattr(self.view, "dive", None)
+        d = getattr(self.shape, "dive", None)
         fr = getattr(d, "frame", None)
         if fr is None:
             return None
@@ -111,7 +111,7 @@ class DiveFrame:
         return {"frame": tuple(float(x) for x in fr), "lives": getattr(d, "lives", 0),
                 # (the rooted cell, cheaply: how deep and its last few levels)
                 "cell": (len(path), tuple(path[-8:])),
-                "diving": bool(getattr(self.view, "frac_dive", 0.0))}
+                "diving": bool(getattr(self.shape, "frac_dive", 0.0))}
 
     @staticmethod
     def continues(then, now) -> bool:
@@ -132,7 +132,7 @@ class DiveFrame:
         restored zoom or turn is taken about the middle of the screen, as the
         edit it undoes was — so the cell lands back where it was — and a
         restored pan as it is; otherwise the whole camera as it is (`_unseen`)."""
-        d = getattr(self.view, "dive", None)
+        d = getattr(self.shape, "dive", None)
         if d is None:
             return
         fr = doc.get("frame") if isinstance(doc, dict) else None
@@ -140,7 +140,7 @@ class DiveFrame:
             d.frame = np.array(fr, dtype=np.float64)
         seen = getattr(d, "seen", None)
         if not kept or seen is None:
-            _unseen(self.view)
+            _unseen(self.shape)
             return
         # (the pan as it lands: a route on it writes the object at the next
         # `apply`, so the dive takes it then — `fractal.centre`, p None)
@@ -372,7 +372,7 @@ class Deck:
             # every shape's faces, triangles and UVs built now, off the frame, the
             # startup loadable patch's shape first, so the first switch to a big one
             # (rectified 600-cell, 600-cell, 120-cell, Clifford torus) does not stutter
-            geometry.warm_all(first=s.shape)
+            geometry.warm_all(first=shape_of(s).form)
         # undo (undo.py), built after the startup loadable patch so a
         # launch starts with an empty stack: this deck's preset only, bases through the registry, table parts through the table, what
         # is loaded through the deck's marks, and a restore tells the router its
@@ -382,7 +382,7 @@ class Deck:
                               on_restore=router.sync_macros,
                               # the dive's framing goes with the camera, and the
                               # dive is told how to take a restored camera
-                              beside=DiveFrame(s),
+                              beside=DiveFrame(shape_of(s)),
                               # the LFOs' membership, read off the
                               # router at each step, so a re-classed router counts
                               banks=lambda: router._banks(),
@@ -646,12 +646,13 @@ def _carry(src: Deck, dst: Deck) -> None:
     A clip's place and the trails are not carried: a load's start empty."""
     dst.router.modgraph                  # noqa: B018 — its lost rows forgotten first
     sv, dv = src.view, dst.view
-    dv.ang, dv.body, dv.held = list(sv.ang), copy.copy(sv.body), sv.held
     dv.inst_phase, dv.media_phase = sv.inst_phase, sv.media_phase
-    for name, c in dv.nodes.items():      # a cloud's phase, as the shape's field
+    for name, c in dv.nodes.items():
         got = sv.nodes.get(name)
-        if isinstance(c, CloudState) and isinstance(got, CloudState):
-            c.inst_phase = got.inst_phase
+        if isinstance(c, ShapeState) and isinstance(got, ShapeState):
+            c.ang, c.body, c.held = list(got.ang), copy.copy(got.body), got.held
+        elif isinstance(c, CloudState) and isinstance(got, CloudState):
+            c.inst_phase = got.inst_phase     # a cloud's phase, as the shape's field
     dst.reg.take_running(src.reg)
     dst.router.take_running(src.router)
     theirs = src.router._banks()

@@ -14,7 +14,7 @@ from hyperspace import graphview, params
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
-from hyperspace.view import EyeState, ViewState
+from hyperspace.view import SHAPE, EyeState, ShapeState, ViewState
 
 SIZE = (160, 100)
 TURN = math.radians(60)
@@ -104,30 +104,32 @@ def test_a_bad_scene_instance_refuses_the_load_and_an_undeclared_wire_is_said():
 def test_two_scenes_draw_one_world_from_two_eyes(ctx):
     # one tesseract seen by two scenes, each into its own output through its own eye,
     # its CPU half (turn, projection, sort) made once that frame
-    s = ViewState(shape=TESSERACT, eyes={"scene.2": EyeState(eye_yaw=TURN)})
+    s = ViewState(eyes={"scene.2": EyeState(eye_yaw=TURN)},
+                  nodes={SHAPE: ShapeState(form=TESSERACT)})
     r, (front, side) = _draw(ctx, s, _two())
     assert r.stats.get("posed") == 1                       # once a frame, not once a scene
     assert (front[..., :3] > 0).sum() > 100 and (side[..., :3] > 0).sum() > 100
     assert not np.array_equal(front, side)                 # two angles
     # each is what one scene draws through that eye: the first, at rest...
-    _, (alone,) = _draw(ctx, ViewState(shape=TESSERACT), _one(), n=1)
+    _, (alone,) = _draw(ctx, ViewState(nodes={SHAPE: ShapeState(form=TESSERACT)}), _one(), n=1)
     assert np.array_equal(front, alone)
     # ...and the second, the tesseract seen from 60 degrees round: the same as the
     # first scene's eye standing there (the orbit is the eye's alone)
-    _, (turned,) = _draw(ctx, ViewState(shape=TESSERACT, eyes={"scene.2": EyeState(eye_yaw=TURN)}),
+    _, (turned,) = _draw(ctx, ViewState(eyes={"scene.2": EyeState(eye_yaw=TURN)},
+                                        nodes={SHAPE: ShapeState(form=TESSERACT)}),
                          {"frame": "wired", "nodes": [{"kind": "scene", "instance": 2}],
                           "wires": [{"from": "shape.1", "to": "scene.2.geometry"},
                                     {"from": "scene.2", "to": "output.1.image"}]}, n=1)
     assert np.array_equal(side, turned)
 
     # each scene has its own target, dropped with the scene
-    r, _ = _draw(ctx, ViewState(shape=TESSERACT), _two())
+    r, _ = _draw(ctx, ViewState(nodes={SHAPE: ShapeState(form=TESSERACT)}), _two())
     one, two = r.scene_pass_of("scene"), r.scene_pass_of("scene.2")
     assert one is not two and one.target.tex is not None and two.target.tex is not None
     assert one.target.tex is not two.target.tex and r.scene is one.target
     from hyperspace.outputs import Switches, View
     r.wiring = G.read_graph(_one()).wiring()
-    r.draw_outputs(ViewState(shape=TESSERACT), *SIZE, 1.0,
+    r.draw_outputs(ViewState(nodes={SHAPE: ShapeState(form=TESSERACT)}), *SIZE, 1.0,
                    [View(Switches(), SIZE, target=_fbo(ctx, *SIZE))], t_now=2.0)
     assert "scene.2" not in r._scene_passes()
 
@@ -144,6 +146,7 @@ def test_two_scenes_draw_one_world_from_two_eyes(ctx):
         assert G.read_graph(doc).notes == ()
         g = G.build_graph(_views(), G.read_graph(doc).wiring())
         assert g.nodes["scene(cover)"].of() == "scene" and g.nodes["scene.2(cover)"].of() == "scene.2"
-        r, (one, two) = _draw(ctx, ViewState(shape=TESSERACT, faces=True), doc)
+        r, (one, two) = _draw(ctx, ViewState(nodes={SHAPE: ShapeState(form=TESSERACT, faces=True)}),
+                              doc)
         assert "scene(key)" not in r._scene_passes() and "scene.2(key)" not in r._scene_passes()
         assert (one[..., :3] > 0).any() and (two[..., :3] > 0).any()

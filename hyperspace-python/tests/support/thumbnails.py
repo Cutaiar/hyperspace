@@ -5,7 +5,7 @@ import numpy as np
 from hyperspace import graph as G
 from hyperspace import render
 from hyperspace.outputs import Switches, View
-from hyperspace.view import SwitchState, ViewState
+from hyperspace.view import SHAPE, ShapeState, SwitchState, ViewState
 from tools.migration.graphmigrate import wired_wiring
 
 SIZE = (96, 64)
@@ -49,6 +49,6 @@ def _px(fbo) -> np.ndarray:
     return np.frombuffer(fbo.read(components=4), np.uint8).copy()
 
 
-S = ViewState(shape=10, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
-              faces=True, pattern=2)
+S = ViewState(pattern=2, nodes={SHAPE: ShapeState.at(form=10, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3],
+                                                     yaw=0.4, pitch=0.25, faces=True)})
 S.nodes["switch.1"] = SwitchState(1)

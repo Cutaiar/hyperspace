@@ -29,6 +29,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from hyperspace.hands import tape
+from hyperspace.view import SHAPE, ShapeState
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -209,7 +210,8 @@ def _shots(args) -> None:
     r.wiring = wiring_of(fx)  # its run as a load lands it
     r.ghost_of("hands.1").state.on, r.hands_source = True, io
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h))])
-    s = ViewState(ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25, faces=True)
+    s = ViewState(nodes={SHAPE: ShapeState.at(ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4,
+                                              pitch=0.25, faces=True)})
     args.out.mkdir(parents=True, exist_ok=True)
     n = int(io.source.length * 60)
     for k in range(n):

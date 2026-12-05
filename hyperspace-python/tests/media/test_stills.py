@@ -12,6 +12,7 @@ from support.media_render import RED, Still, _draw, _media, _renderer, _rgba
 
 from hyperspace.media import source, still
 from hyperspace.media.frame import MediaFrame, to_rgba
+from hyperspace.view import SHAPE, ShapeState
 from tools.migration.graphmigrate import wired_wiring
 
 
@@ -107,7 +108,7 @@ def _empty(**kw):
     """A view with nothing of the shape drawn."""
     from hyperspace.view import ViewState
 
-    return ViewState(lines=False, points=False, faces=False, **kw)
+    return ViewState(**kw, nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)})
 
 
 @pytest.mark.slow
