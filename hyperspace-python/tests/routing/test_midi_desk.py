@@ -122,8 +122,8 @@ def test_a_row_that_could_latch_the_held_only_param_is_refused(row):
     assert latch_refusal(row) is not None
     with pytest.raises(ValueError):
         Bindings().bind(row, write=False)
-    kept = Bindings.from_json({"bindings": [row.to_json()]}, desk=False)
-    assert not [b for b in kept.bindings if b.target == CHASE_PARAM]
+    with pytest.raises(ValueError, match="takes only a momentary row"):
+        Bindings.from_json({"schema": routing.SCHEMA, "bindings": [row.to_json()]})
 
 
 def _light_reg() -> Registry:

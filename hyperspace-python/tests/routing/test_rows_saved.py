@@ -26,7 +26,7 @@ def _a_pair_push_survives_a_save_and_reload(rig, row):
     assert (other.source, other.op, other.value) == (PAIR, "push", 0.25)
     assert other.motion == DEFAULT_ROUTE_FEEL
     # read and acted on again by a fresh router over fresh sources
-    back = Bindings.load(rig.path, legacy_midi=None)
+    back = Bindings.load(rig.path)
     back.set_routes([other])
     router = Router(rig.reg, back)
     pad = ScriptedPad()
@@ -39,7 +39,7 @@ def _a_pair_push_survives_a_save_and_reload(rig, row):
 def _a_pair_step_survives_a_save_and_reload(rig, row):
     rig.table.add(row)
     rig.table.write()
-    back = Bindings.load(rig.path, legacy_midi=None)
+    back = Bindings.load(rig.path)
     assert any(b.source == PAIR and b.op == "step" and b.target == "view.speed"
                for b in back.bindings)
 

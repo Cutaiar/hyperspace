@@ -35,7 +35,7 @@ def learn_rig(home):
     chain = Analyzer(Analyser())
     reg = build_registry(ViewState(), Control(chain), NS(chain=chain), Library(home).install)
     path = home / "bindings.json"
-    table = routing.Bindings.load(path, legacy_midi=None)
+    table = routing.Bindings.load(path)
     router = routing.Router(reg, table)
     return NS(reg=reg, table=table, router=router, path=path,
               learn=Learn(reg, table, lane=router.lane))

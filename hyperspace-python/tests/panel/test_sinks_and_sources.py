@@ -6,6 +6,7 @@ import json
 
 import pytest
 from support.fx import PageRig
+from support.routing import legacy6_routes
 from support.ui_shell import frame
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 from support.undo import boot, settle
@@ -118,7 +119,7 @@ def test_the_faces_source_chip_adds_a_push_through_the_table(request, scenario):
 
 def _with_router(rig, tmp_path):
     table = Bindings.factory(path=routing.bindings_path(tmp_path))
-    table.set_routes(routing.legacy6_routes())     # a house preset's performer rows
+    table.set_routes(legacy6_routes())     # a house preset's performer rows
     rig.panel.router = Router(rig.reg, table)
     return rig.panel.router
 

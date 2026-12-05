@@ -2374,10 +2374,8 @@ class DeviceRegistry:
                        "ROUTING (sinks)")
             for why in bad:
                 self._note(f"bindings: [{e.get('kind', role)}] send {why} — not translated")
-        # a file still holding a loadable patch's part waits for the first-launch
-        # migration to rewrite it (routing.Bindings.load): the rows are in
-        # memory until then, and that rewrite keeps them
-        if added and hasattr(table, "write") and getattr(table, "carried", None) is None:
+        # (a file the launch refused is not written: `MetaTable.refused`)
+        if added and hasattr(table, "write"):
             table.write()
 
     def _say_players(self) -> None:

@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 from imgui_bundle import imgui
 from support.midi import rig as midi_rig  # noqa: F401
+from support.routing import legacy6_routes
 from support.ui_shell import _click, _learn_over, build_rig, frame, menu, page_frame
 
 from hyperspace import learn, routing, ui, ui_routing
@@ -468,7 +469,7 @@ def test_unbind_removes_exactly_what_is_bound(case, tmp_path, monkeypatch):
 
 def _with_router(rig, tmp_path):
     table = Bindings.factory(path=routing.bindings_path(tmp_path))
-    table.set_routes(routing.legacy6_routes())     # a house preset's performer rows
+    table.set_routes(legacy6_routes())     # a house preset's performer rows
     rig.panel.router = Router(rig.reg, table)
     return rig.panel.router
 

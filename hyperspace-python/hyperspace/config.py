@@ -19,11 +19,6 @@ dream.py, too, is imported only when its gate is open.
                             # off, this Mac never looks for MIDI ports at all
     port = "APC40"         # substring of the port name; default from the profile
     profile = "apc40"       # device profile (hyperspace/<profile>.py)
-    map = "midi_map.json"   # a legacy MIDI map, relative to this file's
-                            # folder (the library home when loaded from there);
-                            # read once, only when bindings.json does
-                            # not exist yet (Bindings.load). Learn writes
-                            # <home>/bindings.json (routing.py), not this file
 
     [output]                # where the render window goes and how it looks
                             # (overlay.py; app.py seeds the output.* params)
@@ -337,8 +332,7 @@ from . import library, placement
 FILE = Path("config.toml")
 
 DEFAULTS: dict = {
-    # midi.map: the legacy midi_map.json, merged once when bindings.json is missing
-    "midi": {"enabled": True, "port": None, "profile": "apc40", "map": "midi_map.json"},
+    "midi": {"enabled": True, "port": None, "profile": "apc40"},
     # overlay.py: the render window's placement and look; ground 0 = see-through.
     # overlay: off, the window is opaque and overlay cannot switch on
     # monitor / control_monitor: the screen each window opens on, by name or
@@ -733,7 +727,7 @@ def _devices(cfg: dict, data: dict, path: Path, problems: list[str]) -> None:
     """The device list, read in place as ``cfg["devices"]``: the checked
     `[[devices]]` entries, else `DEFAULT_DEVICES`. The first entry of each
     kind in `DEVICE_TABLES` is folded into its section (`take_devices`); a
-    relative `map`, `calibration` or `tape` is resolved against the file's
+    relative `calibration` or `tape` is resolved against the file's
     folder in both."""
     raw = data.get("devices")
     listed = raw is not None
@@ -773,9 +767,9 @@ def _devices(cfg: dict, data: dict, path: Path, problems: list[str]) -> None:
 
 
 def _resolve(entries: list[dict], base: Path) -> None:
-    """A relative `map`, `calibration` or `tape`, against `base`, in place."""
+    """A relative `calibration` or `tape`, against `base`, in place."""
     for e in entries:
-        for key in ("map", "calibration", "tape"):
+        for key in ("calibration", "tape"):
             v = e.get(key)
             if isinstance(v, str) and v and not Path(v).is_absolute():
                 e[key] = str(base / v)
@@ -994,10 +988,6 @@ def loads(text: str | None, path: Path, *, error: str = "") -> dict:
         cfg["library"]["path"] = str(q.resolve())
     else:
         cfg["library"]["path"] = ""
-    # the MIDI map lives next to the config unless it says otherwise
-    m = cfg["midi"].get("map")
-    if m and not Path(m).is_absolute():
-        cfg["midi"]["map"] = str(path.parent / m)
     for key in ("calibration", "tape"):
         c = cfg["hands"].get(key)
         if c and not Path(c).is_absolute():

@@ -95,7 +95,7 @@ def _app(media=None, view=None):
     lfos = lfo.LFOs(seed=1)
     tempo.register(reg, clock)
     lfo.register(reg, lfos, clock)
-    table = routing.Bindings.load(routing.bindings_path(home), legacy_midi=None)
+    table = routing.Bindings.load(routing.bindings_path(home))
     routing.register_desk(reg, table)
     lib.attach(reg)
     router = routing.Router(reg, table)

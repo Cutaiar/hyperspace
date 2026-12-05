@@ -9,6 +9,7 @@ from types import SimpleNamespace as NS
 import pytest
 from imgui_bundle import imgui, implot
 from support.graphview import views
+from support.routing import legacy6_routes
 from wiredframe import wiring as wired_for
 
 from hyperspace import (
@@ -56,7 +57,7 @@ def rows(panel) -> None:
 
 def with_router(rig, tmp_path):
     table = Bindings.factory(path=routing.bindings_path(tmp_path))
-    table.set_routes(routing.legacy6_routes())     # a house preset's performer rows
+    table.set_routes(legacy6_routes())     # a house preset's performer rows
     rig.panel.router = Router(rig.reg, table)
     return rig.panel.router
 

@@ -155,7 +155,7 @@ SLOTS = 24                # the bank: F1–F8, then the desk's clip rows 4 and 5
 # is the name the rest of the app reads.
 # BANK8_BACKUP: the copy `Install.write` makes before the first write that
 # puts more than F_KEYS entries in a show file, <file>.bak-v2-bank8
-# (routing.backup's schema argument)
+# (`_backup`'s version argument)
 BANK8_BACKUP = "2-bank8"
 # SPRING_BACKUP: the copy `Install.write` makes before the first write that
 # drops a show's stick spring in its old storage
@@ -1535,15 +1535,15 @@ class Install:
         if refused:
             raise LibraryError(f"not written: {refused}")
         if isinstance(old, dict):
-            from .routing import PAD_FEEL_OLD, backup
+            from .routing import PAD_FEEL_OLD
             if (len(doc["bank"]) > F_KEYS and _bank_len(old) <= F_KEYS
-                    and not _kept(path) and backup(path, BANK8_BACKUP) is None):
+                    and not _kept(path) and _backup(path, BANK8_BACKUP) is None):
                 raise LibraryError(f"{path.name}: not written — no backup of the "
                                    "eight-slot file could be made")
             session = old.get(TUNING)
             if (isinstance(session, dict) and any(k in session for k in PAD_FEEL_OLD)
                     and not _kept(path, SPRING_BACKUP)
-                    and backup(path, SPRING_BACKUP) is None):
+                    and _backup(path, SPRING_BACKUP) is None):
                 raise LibraryError(f"{path.name}: not written — no backup of the show "
                                    "with its stick spring as it was stored could be made")
         self.path = path
@@ -1592,6 +1592,31 @@ def mirrors_apart(session: dict) -> list[str]:
     return [pid for pid, v in session.items()
             if pid.startswith("ghost.") and pid.endswith(".mirror")
             and is_instance_id(pid) and bool(v) != room]
+
+
+def listed(index: dict[str, Path]) -> list[str]:
+    """A group's names in list order: case folded, and two names that differ
+    only in case by their files' paths, so the order never rests on the
+    folder's. `index`: listed name → its file."""
+    return sorted(index, key=lambda name: (name.lower(), str(index[name])))
+
+
+def _backup(path: Path, version: str) -> Path | None:
+    """The show as it is, kept beside itself before a write changes how it
+    is stored: ``<file>.bak-v<version>``, else ``<file>.bak-v<version>-<n>``
+    at the first free n, so nothing already there is overwritten. The path
+    written; None when it could not be made."""
+    for n in range(1, 1000):
+        bak = path.with_name(f"{path.name}.bak-v{version}" + (f"-{n}" if n > 1 else ""))
+        try:
+            with open(bak, "xb") as f:
+                f.write(path.read_bytes())
+            return bak
+        except FileExistsError:
+            continue
+        except OSError:
+            return None
+    return None
 
 
 def _kept(path: Path, tag: str = BANK8_BACKUP) -> bool:
@@ -2410,7 +2435,7 @@ class Library:
     def list(self, group: str) -> list[str]:
         """Every loadable patch of the group by name, case folded — the PRESETS
         page's list, the strip's arrows, the pad's walk."""
-        return sorted(self._index(group), key=str.lower)
+        return listed(self._index(group))
 
     def _taken(self, group: str) -> set[str]:
         """The slugs a new file of the group may not take: every file stem

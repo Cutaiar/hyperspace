@@ -604,8 +604,9 @@ def test_spread_at_0_plays_every_face_in_unison(tiles, mode):
 
 def test_the_factory_routes_put_lane_i_on_input_i():
     """The order is designed for this: SUB → SCALE … AIR → SHARP."""
+    from support.routing import legacy6_routes
+
     from hyperspace.bands import BANDS
-    from hyperspace.routing import legacy6_routes
 
     rows = {b.source: b.target for b in legacy6_routes() if b.target.startswith("pattern.")}
     assert rows == {f"lane:{i}": f"pattern.mod.{i}" for i in range(len(BANDS))}

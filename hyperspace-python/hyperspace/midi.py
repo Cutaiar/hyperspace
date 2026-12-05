@@ -85,9 +85,8 @@ value just sent; the faders keep soft pickup, and a desk replacement (a
 loadable patch load) clears the catch of a fader whose param it moved — the
 crossfader, MASTER and the meta controller's faders keep their hold through it.
 
-Bindings persist with every other source's in bindings.json (routing.py;
-an old midi_map.json is migrated on first run). With no file the device
-profile's default map is used. Right-click → Learn on any panel control,
+Bindings persist with every other source's in bindings.json (routing.py).
+With no file the device profile's default map is used. Right-click → Learn on any panel control,
 then a knob or button, writes a patch-layer row into the loaded patch
 (`_learned`): the loadable patch is dirty and bindings.json is not
 written; a learn on an invariant control or with the global layer up is
@@ -433,8 +432,7 @@ class MidiIO:
                  role: str | None = None):
         self.reg = registry
         # the binding table — the app's shared one, or one loaded from
-        # `path` (a bindings.json; an old midi_map.json beside it is
-        # migrated) — the home's own when neither is given, resolved now,
+        # `path` (a bindings.json) — the home's own when neither is given, resolved now,
         # not at import; this adapter reads its MIDI rows off it
         if table is None:
             table = Bindings.load(bindings_path() if path is None else path, profile)

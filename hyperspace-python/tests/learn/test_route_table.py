@@ -303,7 +303,7 @@ def test_a_hand_axis_learned_onto_the_eye_rides_the_framing_and_lets_go(tmp_path
     chain = Analyzer(Analyser())
     view = ViewState()
     reg = build_registry(view, Control(chain), NS(chain=chain), L.Library(tmp_path).install)
-    table = Bindings.load(tmp_path / "bindings.json", legacy_midi=None)
+    table = Bindings.load(tmp_path / "bindings.json")
     lrn = Learn(reg, table)
     for pid, axis in (("eye.fov", "hand:right.y"), ("eye.distance", "hand:left.y")):
         lrn.arm(pid, axis.partition(".")[0])
