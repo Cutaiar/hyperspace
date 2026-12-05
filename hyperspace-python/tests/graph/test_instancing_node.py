@@ -123,7 +123,7 @@ def test_two_instancing_nodes_of_one_shape_draw_both_into_one_scene(ctx, order):
     one = _wired(ctx, ("shape.1", "instances.1.geometry"), ("instances.1", "scene.geometry"),
                  ("scene", ALL))
     want = _frame(ctx, one, _view(count=9))
-    assert one._copies == 9 and want[..., :3].any()
+    assert one.scene_pass_of("scene").copies == 9 and want[..., :3].any()
     feeds = [("instances.1", "scene.geometry"), ("instances.2", "scene.geometry")]
     if order == "none first":
         feeds.reverse()
