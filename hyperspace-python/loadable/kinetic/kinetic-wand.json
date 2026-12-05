@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/15",
+ "schema": "hyperspace.loadable/16",
  "name": "kinetic-wand",
  "note": "Hold a Joy-Con or a DualSense like a wand. Tilt it and the whole field tilts with it, like a tray of marbles. Wave it about and the field sparkles; shake it hard for a burst. The trigger spreads the field out. With hands instead: pull them apart to spread the field, raise the right hand to make it swarm.",
  "graph": {
@@ -21,14 +21,14 @@
    },
    {
     "from": "scene",
-    "to": "glimmer.image"
+    "to": "glimmer.1.image"
    },
    {
-    "from": "glimmer",
-    "to": "zoomblur.image"
+    "from": "glimmer.1",
+    "to": "zoomblur.1.image"
    },
    {
-    "from": "zoomblur",
+    "from": "zoomblur.1",
     "to": "output.all.image"
    },
    {
@@ -58,11 +58,11 @@
   "view.inst_spacing": 1.2,
   "view.inst_fit": true,
   "view.speed": 0.3,
-  "fx.glimmer.on": true,
-  "fx.glimmer.amount": 0.0,
-  "fx.glimmer.density": 0.4,
-  "fx.zoomblur.on": true,
-  "fx.zoomblur.amount": 0.0,
+  "glimmer.1.on": true,
+  "glimmer.1.amount": 0.0,
+  "glimmer.1.density": 0.4,
+  "zoomblur.1.on": true,
+  "zoomblur.1.amount": 0.0,
   "env.1.mode": 1,
   "env.1.attack": 0.01,
   "env.1.decay": 0.6,
@@ -83,7 +83,7 @@
   },
   {
    "source": "motion:energy",
-   "target": "fx.glimmer.amount",
+   "target": "glimmer.1.amount",
    "op": "position",
    "value": 0.8
   },
@@ -95,7 +95,7 @@
   },
   {
    "source": "env:0",
-   "target": "fx.zoomblur.amount",
+   "target": "zoomblur.1.amount",
    "op": "push",
    "value": 0.7
   },

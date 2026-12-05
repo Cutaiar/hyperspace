@@ -62,21 +62,21 @@ def fxdir(tmp_path):
 def test_an_effect_that_is_off_is_the_frame_with_no_effect(ctx, tmp_path):
     base = render(ctx, FxState())
     dry = FxState()
-    dry.values["warp"]["on"] = True
-    dry.values["warp"]["mix"] = 0.0
+    dry.values["warp.1"]["on"] = True
+    dry.values["warp.1"]["mix"] = 0.0
     assert np.array_equal(render(ctx, dry), base)
 
     absent = frame(ctx, state(tmp_path, palette=False))
     off = frame(ctx, state(tmp_path))
     assert np.array_equal(off, absent)
     on = state(tmp_path)
-    on.values["palette"]["on"] = True                     # switched on at its defaults: mix 0
+    on.values["palette.1"]["on"] = True                     # switched on at its defaults: mix 0
     assert np.array_equal(frame(ctx, on), absent)
     # and on top of another effect, the picture is that effect's, untouched
     a, b = state(tmp_path, palette=False), state(tmp_path)
     for st in (a, b):
-        st.values["acid"]["on"] = True
-    b.values["palette"]["on"] = True
+        st.values["acid.1"]["on"] = True
+    b.values["palette.1"]["on"] = True
     assert np.array_equal(frame(ctx, b), frame(ctx, a))
 
 
@@ -89,7 +89,7 @@ def test_a_raised_floor_does_not_light_a_see_through_ground(ctx, tmp_path):
 
     def alpha(opaque: bool, **vals) -> int:
         st = state(tmp_path)
-        st.values["palette"].update(on=True, mix=1.0, **vals)
+        st.values["palette.1"].update(on=True, mix=1.0, **vals)
         fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((FW, FH))])
         r = Renderer(ctx, fx=st)
         r.bg_alpha = 1.0 if opaque else 0.0
@@ -106,13 +106,13 @@ def test_a_raised_floor_does_not_light_a_see_through_ground(ctx, tmp_path):
 @pytest.mark.slow
 def test_a_generator_lights_a_transparent_ground(ctx):
     st = FxState()
-    st.values["plasma"]["on"] = True
+    st.values["plasma.1"]["on"] = True
     chain = FxChain(ctx, st)
     fbo = ctx.framebuffer(color_attachments=[ctx.texture((64, 40), 4)])
     (src, src_fbo), _ = chain.pool((64, 40))
     src_fbo.use()
     ctx.clear(0.0, 0.0, 0.0, 0.0)
-    chain.run_one("plasma", src, fbo, 1.0)
+    chain.run_one("plasma.1", src, fbo, 1.0)
     px = np.frombuffer(fbo.read(components=4), dtype=np.uint8).reshape(40, 64, 4)
     assert px[..., 3].mean() > 20
     assert (px[..., :3].max(axis=2) <= px[..., 3].astype(int) + 1).all()   # premultiplied
@@ -174,7 +174,7 @@ def test_a_pass_on_a_see_through_ground_never_forces_alpha(ctx, fxdir):
     writes alpha 1."""
     write(fxdir, "flat", CONST.format(blend="mix"))
     st = FxState(fxdir)
-    st.values["flat"].update(on=True, level=0.1)
+    st.values["flat.1"].update(on=True, level=0.1)
     chain = FxChain(ctx, st)
     chain.opaque = True
     out = ctx.framebuffer(color_attachments=[ctx.texture((8, 8), 4)])
@@ -182,7 +182,7 @@ def test_a_pass_on_a_see_through_ground_never_forces_alpha(ctx, fxdir):
     for opaque, want in ((0, 102), (None, 255)):      # covers its 0.4; lifted to 1
         src_fbo.use()
         ctx.clear(0.0, 0.0, 0.0, 0.0)
-        chain.run_one("flat", src, out, 0.0, opaque=opaque)
+        chain.run_one("flat.1", src, out, 0.0, opaque=opaque)
         px = np.frombuffer(out.read(components=4), dtype=np.uint8).reshape(8, 8, 4)
         assert px[4, 4, 3] == want, opaque
 
@@ -195,7 +195,7 @@ def test_a_pass_reads_its_own_pixel_byte_for_byte(ctx, fxdir, monkeypatch):
     (Through a LINEAR sampler llvmpipe moves ~1 % of such pixels a step.)"""
     write(fxdir, "const", CONST.format(blend="mix"))
     st = FxState(fxdir)
-    st.values["const"].update(on=True, mix=0.0)          # c = a: the read alone
+    st.values["const.1"].update(on=True, mix=0.0)          # c = a: the read alone
     chain = FxChain(ctx, st)
     w, h = 64, 40
     rgb = np.random.default_rng(3).random((h, w, 3), dtype=np.float32)
@@ -222,12 +222,12 @@ def test_a_pass_reads_its_own_pixel_byte_for_byte(ctx, fxdir, monkeypatch):
 def test_a_turned_up_mix_changes_the_picture(ctx, tmp_path):
     base = frame(ctx, state(tmp_path, palette=False))
     st = state(tmp_path)
-    st.values["palette"].update(on=True, mix=1.0, hue_from=155.0, hue_to=245.0)
+    st.values["palette.1"].update(on=True, mix=1.0, hue_from=155.0, hue_to=245.0)
     img = frame(ctx, st)
     assert ctx.error == "GL_NO_ERROR"
     assert np.abs(img[..., :3].astype(int) - base[..., :3]).sum() > FW * FH * 0.05
     # one hue only: everything lit sits at the centre
-    st.values["palette"].update(hue_from=200.0, hue_to=200.0, sat_from=1.0)
+    st.values["palette.1"].update(hue_from=200.0, hue_to=200.0, sat_from=1.0)
     narrow = frame(ctx, st).astype(float)[..., :3] / 255.0
     lit = narrow[narrow.max(axis=2) > 0.3]
     mx, mn = lit.max(axis=1), lit.min(axis=1)
@@ -255,14 +255,14 @@ def test_an_inverted_val_range_turns_dark_to_bright(ctx):
 def test_blend_and_mix_match_numpy(ctx, fxdir, blend, mix):
     write(fxdir, "const", CONST.format(blend=blend))
     st = FxState(fxdir)
-    st.values["const"].update(on=True, mix=mix)
+    st.values["const.1"].update(on=True, mix=mix)
     chain = FxChain(ctx, st)
     fbo = ctx.framebuffer(color_attachments=[ctx.texture((4, 4), 4)])
     a = np.array([0.4, 0.2, 0.1, 0.5])            # a premultiplied, half-covered pixel
     (src, src_fbo), _ = chain.pool((4, 4))
     src_fbo.use()
     ctx.clear(*a)
-    chain.run_one("const", src, fbo, 0.0)
+    chain.run_one("const.1", src, fbo, 0.0)
     got = np.frombuffer(fbo.read(components=4), dtype=np.uint8).reshape(4, 4, 4)[1, 1] / 255
     b = np.array([0.25, 0.5, 1.0, 0.25])
     c = {"mix": b, "add": a + b, "screen": a + b - a * b, "multiply": a * b}[blend]
@@ -329,16 +329,16 @@ def test_each_effect_changes_the_frame(ctx, name):
     base = render(ctx, FxState())
     st = FxState()
     st.values[name]["on"] = True
-    if name == "glimmer":
+    if name == "glimmer.1":
         st.values[name]["density"] = 1.0
-    if name == "palette":                  # it starts at mix 0 (today's picture): turn it up
-        st.values[name].update(mix=1.0, hue_from=155.0, hue_to=245.0)
-    if name == "fade":                     # its level starts at 1 (today's picture): turn it down
+    if name == "palette.1":                  # it starts at mix 0 (today's picture): turn it up
+        st.values[name if "." in name else f"{name}.1"].update(mix=1.0, hue_from=155.0, hue_to=245.0)
+    if name == "fade.1":                     # its level starts at 1 (today's picture): turn it down
         st.values[name]["level"] = 0.5
-    if name == "curve":                    # shape 0 is the picture as it was: bend it
+    if name == "curve.1":                    # shape 0 is the picture as it was: bend it
         st.values[name]["shape"] = 0.8
     dream = None
-    if name == "dream":                    # with no worker it passes through
+    if name == "dream.1":                    # with no worker it passes through
         dream = Fake()
     img = render(ctx, st, dream=dream)
     assert ctx.error == "GL_NO_ERROR"
@@ -447,13 +447,13 @@ def test_live_follows_each_effects_own_switch_and_mix():
     """`FxState.live`: an effect draws where it is wired while it is on above mix 0, at its own
     settings alone: no order, no target, no switch or mix over every effect."""
     st = FxState()
-    for n in ("warp", "acid", "hueturn"):
+    for n in ("warp.1", "acid.1", "hueturn.1"):
         st.values[n]["on"] = True
-    assert {n for n in st.names() if st.live(n)} == {"warp", "acid", "hueturn"}
-    st.values["warp"]["mix"] = 0.0
-    assert not st.live("warp") and st.live("acid")              # a dry effect reads through
-    st.values["acid"]["on"] = False
-    assert not st.live("acid") and st.live("hueturn")
+    assert {n for n in st.names() if st.live(n)} == {"warp.1", "acid.1", "hueturn.1"}
+    st.values["warp.1"]["mix"] = 0.0
+    assert not st.live("warp.1") and st.live("acid.1")              # a dry effect reads through
+    st.values["acid.1"]["on"] = False
+    assert not st.live("acid.1") and st.live("hueturn.1")
     assert not hasattr(st, "on") and not hasattr(st, "mix")
     assert not st.live("no_such_effect")
 
@@ -469,7 +469,7 @@ def test_mix_lays_the_dreamed_picture_back_on_its_input(ctx):
 
 @pytest.mark.slow
 def test_the_defaults_are_the_whole_cylinder_and_the_identity(ctx):
-    v = FxState().values["palette"]
+    v = FxState().values["palette.1"]
     assert v["on"] is False and v["mix"] == 0.0           # off, and mix 0
     assert (v["mode"], v["hue_from"], v["hue_to"], v["hue_turn"], v["sat_from"], v["sat_to"],
             v["val_from"], v["val_to"]) == (0, 0.0, 360.0, 0.0, 0.0, 1.0, 0.0, 1.0)
@@ -509,14 +509,14 @@ def test_wired_straight_into_an_output_it_draws(ctx):
 
     from hyperspace import graphview, ui_fx
 
-    r, s, vs = _wired(ctx, [("colour", "output.1.image")],
+    r, s, vs = _wired(ctx, [("colour.1", "output.1.image")],
                       {"colour": {"on": True, "hue": 2 / 3, "saturation": 1.0, "value": 1.0}})
     px = _drawn(ctx, r, s, vs)
     g = r._graph
-    assert "colour" in g.nodes and "colour" not in g.dormant
+    assert "colour.1" in g.nodes and "colour.1" not in g.dormant
     assert np.abs(px.reshape(-1, 3) - colour_want(2 / 3, 1.0, 1.0)).max() <= 2
     spec_ = G.read_graph({"frame": "wired", "nodes": [{"kind": "effect", "file": "colour"}],
-                          "wires": [{"from": "colour", "to": "output.1.image"}]},
+                          "wires": [{"from": "colour.1", "to": "output.1.image"}]},
                          effects=set(FxState().specs))
-    assert "colour" not in G.unfed(spec_) and "colour" not in graphview.unreached(spec_)
-    assert dict(ui_fx.groups(spec_)) == {"→ output 1": ["colour"]}
+    assert "colour.1" not in G.unfed(spec_) and "colour.1" not in graphview.unreached(spec_)
+    assert dict(ui_fx.groups(spec_)) == {"→ output 1": ["colour.1"]}

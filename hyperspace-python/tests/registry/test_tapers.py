@@ -32,7 +32,7 @@ def detent(r: Registry, state: fx.FxState, name: str, key: str) -> tuple[float, 
     (the taper, log or linear, wrapped or not) — one down from the top,
     where a step up is a no-op. Leaves the value as it found it."""
     v = state.values[name]
-    par = r[f"fx.{name}.{key}"]
+    par = r[f"{name}.{key}"]
     before = v[key]
     par.step(1)
     if v[key] == before:
@@ -78,14 +78,14 @@ def test_a_shipped_knob_default_sits_one_detent_from_its_neighbour(shipped):
     (fade's level, palette's ends and its anchors sit there by default) —
     never two."""
     state, r = shipped
-    fade = state.specs["fade"].params[0]
-    assert fade.key == "level" and state.values["fade"]["level"] == fade.hi
-    assert detent(r, state, "palette", "anchors") == (4, 3)
+    fade = state.specs["fade.1"].params[0]
+    assert fade.key == "level" and state.values["fade.1"]["level"] == fade.hi
+    assert detent(r, state, "palette.1", "anchors") == (4, 3)
     for name, spec in state.specs.items():
         for p in spec.params:
             if p.choices:
                 continue
-            par = r[f"fx.{name}.{p.key}"]
+            par = r[f"{name}.{p.key}"]
             before, after = detent(r, state, name, p.key)
             k0 = par.position()
             state.values[name][p.key] = after

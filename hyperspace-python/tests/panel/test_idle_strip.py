@@ -23,9 +23,9 @@ def _veils(tmp_path, monkeypatch, where: str, on: bool = True, mix: dict | None 
     real = ui_fx._idle_line
     monkeypatch.setattr(ui_fx, "_idle_line",
                         lambda panel, name, why: (said.append(why), real(panel, name, why))[1])
-    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
-        r.reg["fx.palette.on"].set(on)
-        r.reg["fx.palette.mix"].set_value(1.0)
+    with strip(tmp_path, monkeypatch, "palette.1") as (r, d, _st):
+        r.reg["palette.1.on"].set(on)
+        r.reg["palette.1.mix"].set_value(1.0)
         r.reg["view.faces"].set(True)
         for pid, v in (mix or {}).items():
             r.reg[pid].set_value(v)
@@ -52,7 +52,7 @@ def test_a_running_effect_has_no_line_and_no_veil(tmp_path, monkeypatch):
 
 
 def test_an_effect_at_its_own_mix_0_has_no_notice_and_no_veil(tmp_path, monkeypatch):
-    assert _veils(tmp_path, monkeypatch, ui_fx.RUN, mix={"fx.palette.mix": 0.0}) == (False, set())
+    assert _veils(tmp_path, monkeypatch, ui_fx.RUN, mix={"palette.1.mix": 0.0}) == (False, set())
 
 
 def test_faces_off_holds_an_effect_on_the_faces_dark_with_a_notice_and_a_veil(

@@ -19,6 +19,8 @@ from hyperspace.fx import FxState
 from hyperspace.params import DEPTH_TAPER, DEPTH_UNIT, UNITS_KEY, Kind, Param
 from hyperspace.tapers import clamp as _clamp
 
+from . import idrule
+
 _RETAPER_OPS = ("push", "position", "set")
 # the row lists a document may hold: a loadable patch's or patch's `routes` and
 # `desk`, a desk template's `desk`, the meta table's `bindings`
@@ -86,7 +88,8 @@ def retaper_depths(doc: dict, files: dict) -> tuple[dict, list[str]]:
     probe = Param("", "", Kind.CONTINUOUS)
 
     def retapered(target):
-        return fx.retaper_of(target, files) if isinstance(target, str) else None
+        # (an effect's param by either name: `fx.acid.speed`, `acid.1.speed`)
+        return fx.retaper_of(idrule.pid(target), files) if isinstance(target, str) else None
 
     def new_norm(got, v: float) -> float:
         probe.taper = got[3]

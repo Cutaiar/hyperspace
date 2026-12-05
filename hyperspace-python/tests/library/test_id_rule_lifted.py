@@ -49,24 +49,24 @@ def _fourteen():
 def test_a_fourteen_names_every_id_rule_node_and_its_params_by_the_rule():
     fwd = M.forward(_fourteen(), {})
     out = fwd.doc
-    assert out["schema"] == M.FIFTEEN_SCHEMA == schema.SAVE_SCHEMA == "hyperspace.loadable/15"
+    assert out["schema"] == M.SIXTEEN_SCHEMA == schema.SAVE_SCHEMA == "hyperspace.loadable/16"
     sec = out["graph"]
     assert sec["nodes"] == _fourteen()["graph"]["nodes"]           # an entry names no node
     assert {(w["from"], w["to"]) for w in sec["wires"]} == {
         ("shape", "scene.geometry"), ("cloud.1", "scene.geometry"),
         ("scene", "switch.1.in1"), ("switch.1", "delay.1.image"),
         ("delay.1", "resize.1.image"), ("resize.1", "segment.1.image"),
-        ("segment.1.fg", "acid.image"), ("acid", "composite.1.over"),
+        ("segment.1.fg", "acid.1.image"), ("acid.1", "composite.1.over"),
         ("scene", "composite.1.under"), ("switch.2", "output.2.image"),
         ("composite.1", "output.all.image")}
-    assert sec["keys"] == ["delay.1", "acid"]
+    assert sec["keys"] == ["delay.1", "acid.1"]
     assert out["values"] == {"switch.1.select": 2, "switch.2.select": 1, "delay.1.every": 3,
                              "cloud.1.size": 4.0, "delay.1.key.level": 0.3,
-                             "acid.key.soft": 0.2, "composite.1.under_alpha": 0.5,
+                             "acid.1.key.soft": 0.2, "composite.1.under_alpha": 0.5,
                              "view.speed": 0.4}
     assert out["routes"][0]["target"] == "resize.1.crop_x"
     assert out["layout"] == {"render:switch.1": [1, 2], "render:switch.2": [3, 4]}
-    assert out["groups"][0]["nodes"] == ["render:delay.1", "render:acid"]
+    assert out["groups"][0]["nodes"] == ["render:delay.1", "render:acid.1"]
     spec = G.read_graph(sec)
     assert spec.notes == ()
     assert [s.name for s in spec.switches] == ["switch.1", "switch.2"]
@@ -112,12 +112,12 @@ def test_a_patch_five_lifts_its_nodes_ports_and_rows_and_spawns_by_the_rule():
                       "was": "composite.under"}],
            "layout": {"render:delay": [0, 0]}}
     out = fragments.forward(doc)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/6"
-    assert out["wires"] == [{"from": "delay.1", "to": "acid.image"}]
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/7"
+    assert out["wires"] == [{"from": "delay.1", "to": "acid.1.image"}]
     assert out["keys"] == ["delay.1"]
-    assert out["values"] == {"delay.1.depth": 4, "delay.1.key.level": 0.2, "fx.acid.mix": 0.5}
+    assert out["values"] == {"delay.1.depth": 4, "delay.1.key.level": 0.2, "acid.1.mix": 0.5}
     assert out["routes"][0]["target"] == "delay.1.hz"
-    assert [p.get("to") or p.get("from") for p in out["ports"]] == ["delay.1.image", "acid"]
+    assert [p.get("to") or p.get("from") for p in out["ports"]] == ["delay.1.image", "acid.1"]
     assert out["ports"][1]["was"] == "composite.1.under"
     assert out["layout"] == {"render:delay.1": [0, 0]}
     assert patches.check(out) == []
@@ -125,22 +125,22 @@ def test_a_patch_five_lifts_its_nodes_ports_and_rows_and_spawns_by_the_rule():
     # spawned beside a host's own delay: the next number, its params and knobs after it
     landing = patches.spawn(out, patches.Host(names=frozenset({"delay.1"})))
     assert landing.refusal is None
-    assert landing.values == {"delay.2.depth": 4, "delay.2.key.level": 0.2, "fx.acid.mix": 0.5}
-    assert {(w["from"], w["to"]) for w in landing.wires} == {("delay.2", "acid.image")}
+    assert landing.values == {"delay.2.depth": 4, "delay.2.key.level": 0.2, "acid.1.mix": 0.5}
+    assert {(w["from"], w["to"]) for w in landing.wires} == {("delay.2", "acid.1.image")}
 
 
 def test_whose_param_is_read_off_its_id():
     r = Registry()
     declare_nodes(r, "delay", ["delay.1", "delay.12"])
-    declare_keys(r, ["delay.1", "acid", "hands.2.layer"])
+    declare_keys(r, ["delay.1", "acid.1", "hands.2.layer"])
     for pid in ("delay.1.every", "delay.12.hz", "delay.1.key.level"):
         assert pid in r and is_node_param(pid)
     assert node_owner("delay.1.every") == node_owner("delay.1.key.level") == "delay.1"
-    assert node_owner("delay.12.hz") == "delay.12" and node_owner("acid.key.soft") == "acid"
+    assert node_owner("delay.12.hz") == "delay.12" and node_owner("acid.1.key.soft") == "acid.1"
     assert node_owner("hands.2.layer.key.ramp") == "hands.2.layer"
     assert node_owner("fx.acid.mix") is None and node_owner("delay.every") is None
     # a per-node param is the patch's whatever its node
-    assert part_of_id("acid.key.level") == part_of_id("delay.1.every") == "patch"
+    assert part_of_id("acid.1.key.level") == part_of_id("delay.1.every") == "patch"
 
 
 def test_a_learned_device_send_follows_the_id_rule_and_sends_the_param():
@@ -153,8 +153,8 @@ def test_a_learned_device_send_follows_the_id_rule_and_sends_the_param():
                          {"source": "param:key.acid.level", "target": "bridge:4", "op": "send"}]}
     assert "tools/migrate_library.py" in routing.refusal(four)
     out, notes = B.migrate(four)
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/5"
-    assert [r["source"] for r in out["bindings"]] == ["param:delay.1.hz", "param:acid.key.level"]
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/6"
+    assert [r["source"] for r in out["bindings"]] == ["param:delay.1.hz", "param:acid.1.key.level"]
     assert any("delay.1.hz" in n for n in notes)
     assert routing.refusal(out) is None
     assert not B.owed(out)                                           # nothing more to lift
@@ -291,13 +291,13 @@ def test_an_unmarked_four_has_its_depths_retapered_its_relearned_rows_kept():
     want, _ = retaper_depths({"bindings": [dict(row)]}, fx_files())
     out, notes = B.migrate(four)
     assert out[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER}
-    got = next(r for r in out["bindings"] if r["target"] == "fx.warp.amount")
+    got = next(r for r in out["bindings"] if r["target"] == "warp.1.amount")
     assert got["value"] == want["bindings"][0]["value"] != 0.5
     assert any("fx.warp.amount" in n for n in notes)
     assert {"source": "pad:VIEW", "target": "tempo.tap", "op": "fire"} in out["bindings"]
     # a marked one keeps its depths as they are
     marked, _ = B.migrate({**four, UNITS_KEY: {DEPTH_UNIT: DEPTH_TAPER}})
-    assert next(r for r in marked["bindings"] if r["target"] == "fx.warp.amount")["value"] == 0.5
+    assert next(r for r in marked["bindings"] if r["target"] == "warp.1.amount")["value"] == 0.5
 
 
 def test_only_a_devices_send_moves_and_a_nan_elsewhere_stands():

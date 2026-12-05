@@ -451,7 +451,7 @@ def test_a_composite_lays_the_scene_and_its_effect_over_the_media(ctx):
     see-through ground, so the still is never blacked out."""
     r = _renderer(ctx, _media(a=Still(_rgba(16, 9))))
     st = r.fx.state
-    st.values["kaleido"].update(on=True, mix=1.0)
+    st.values["kaleido.1"].update(on=True, mix=1.0)
     assert not r.fx.compile_all()
 
     def red(pic):
@@ -468,13 +468,13 @@ def test_a_composite_lays_the_scene_and_its_effect_over_the_media(ctx):
     (shaped,) = _draw(ctx, r, _shape())
     assert 0.2 < red(shaped) < 1.0, red(shaped)              # the faces over the still
     r.wiring = wired_wiring(wire(("shape", "scene.geometry"), ("channel.a", "composite.1.under"),
-                    ("scene", "kaleido.image"), ("kaleido", "composite.1.over"),
+                    ("scene", "kaleido.1.image"), ("kaleido.1", "composite.1.over"),
                     ("composite.1", "output.all.image"),
                     nodes=({"kind": "composite"}, {"kind": "effect", "file": "kaleido"})))
     (pic,) = _draw(ctx, r, _empty(), frames=2)
-    assert "kaleido" in r.stats["effects"] and red(pic) == 1.0, red(pic)
+    assert "kaleido.1" in r.stats["effects"] and red(pic) == 1.0, red(pic)
     (shaped,) = _draw(ctx, r, _shape(), frames=2)
-    assert "kaleido" in r.stats["effects"] and 0.2 < red(shaped) < 1.0, red(shaped)
+    assert "kaleido.1" in r.stats["effects"] and 0.2 < red(shaped) < 1.0, red(shaped)
 
 @pytest.mark.slow
 def test_a_half_transparent_scene_over_white_is_premultiplied_over(ctx):

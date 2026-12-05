@@ -2986,8 +2986,8 @@ def wants(table, registry, only=None) -> list[Want]:
     (graphview). A built-in scheme (`NO_DEVICE_SCHEMES`: ``lane``,
     ``lfo``, ``env``, ``seq``, ``mod``, the keys) is no device's and never
     named. `only`, when given, keeps the rows that land on those ids — a
-    param id, a modifier id, or an id a landing starts with (``fx.acid.2``
-    covers ``fx.acid.2.speed``): `wants_for`. Pure: reads the table and
+    param id, a modifier id, or an id a landing starts with (``acid.2``
+    covers ``acid.2.speed``): `wants_for`. Pure: reads the table and
     the registry (`registry` None: a test rig with nothing listed).
 
     >>> [(w.role, w.state, w.rows) for w in wants(table, meta controller)]   # doctest: +SKIP
@@ -3043,7 +3043,7 @@ def wants_for(table, registry, ids) -> list[Want]:
     """The wants whose rows land on `ids` (for a group node): a collection of param ids and modifier ids, each covering the
     ids under it — `wants(table, registry, only=ids)`.
 
-    >>> wants_for(table, device_reg, ["fx.acid.2", "mod.3"])            # doctest: +SKIP
+    >>> wants_for(table, device_reg, ["acid.2", "mod.3"])            # doctest: +SKIP
     [Want(role='apc40', state='lost', scheme='cc', rows=('K1', 'K2'))]
     """
     return wants(table, registry, only=frozenset(ids))

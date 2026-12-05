@@ -1,4 +1,4 @@
-"""An older bindings.json is lifted to hyperspace.bindings/5 by the migration
+"""An older bindings.json is lifted to hyperspace.bindings/6 by the migration
 tool (tools/migration/bindings.py), never by the app: today's words, the
 factory rows that moved, the pad layouts, a loadable patch's part dropped,
 a copy of the file kept first, and a file the app then reads as it is."""
@@ -109,7 +109,7 @@ def _prepare_the_last_layout(path):
 
 def _check_owners_file(move, t, path, before):
     doc = json.loads(path.read_text())
-    assert doc["schema"] == SCHEMA == "hyperspace.bindings/5"
+    assert doc["schema"] == SCHEMA == "hyperspace.bindings/6"
     assert "pad_layout" not in doc
     text = path.read_text()
     assert not re.search(r'"(pad|hat)(@\w+)?:(A|B|X|Y|UP|DOWN|LEFT|RIGHT)"', text)
@@ -157,14 +157,14 @@ def test_a_bindings_3_file_is_refused_then_lifted_to_todays_words_once(tmp_path,
          Binding("pad:VIEW", "ui.panel", "toggle"),
          Binding("pad:LSTICK", "camera.reset", "fire"),
          Binding("pad:RSTICK", "camera.reset", "fire"),
-         Binding("hat:N", "fx.wobble.freq", "step")],          # the owner's own
+         Binding("hat:N", "wobble.1.freq", "step")],          # the owner's own
         {"pad:S": ("view.faces", "toggle"),
          "pad:W": ("view.screen_strokes", "toggle"),           # straight to the newest
          "pad:N": ("view.lines", "toggle"),
          "pad:VIEW": ("deck.chase", "momentary"),              # the panel's row moved
          "pad:LSTICK": ("camera.reset", "fire"),
          "pad:RSTICK": ("rot.reset_w", "fire"),
-         "hat:N": ("fx.wobble.freq", "step")},
+         "hat:N": ("wobble.1.freq", "step")},
         ("pad:MENU",),                                         # the sheet's row gone
         {FIRST: 4, SECOND: 1, NEWEST: 1},
         id="old-factory-rows"),

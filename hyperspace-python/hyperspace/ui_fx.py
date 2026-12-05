@@ -199,7 +199,7 @@ def strip(panel, sel: str) -> None:
         imgui.text_disabled(f"no effect {sel}" if fx is not None else "no renderer")
         return
     spec = fx.specs[sel]
-    pre = f"fx.{sel}"
+    pre = sel
     where = _where(panel, sel)
     _strip_header(panel, fx, sel, " · ".join(where) if where else None)
     if spec.tip:

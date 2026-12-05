@@ -72,8 +72,8 @@ def hands(guide: bool = False) -> NS:
 def renderer(ctx, effects=("warp",), guide=0, **values) -> Renderer:
     fx = FxState()
     for n in effects:
-        fx.values[n]["on"] = True
-        fx.values[n].update(values.get(n, {}))
+        fx.values[f"{n}.1"]["on"] = True
+        fx.values[f"{n}.1"].update(values.get(n, {}))
     r = Renderer(ctx, fx=fx)
     r.wiring = wiring_of(fx)  # its run as a load lands it
     r.ghost.state.on, r.ghost.state.alpha, r.ghost.state.guide = True, 1.0, guide

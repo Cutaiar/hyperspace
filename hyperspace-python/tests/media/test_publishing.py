@@ -234,7 +234,7 @@ def test_each_published_output_hands_its_picture_to_its_publishers(ctx):
     that output shows, byte for byte."""
     from support.outputs import H, W, fbo, px, rig, scene_view
 
-    r = rig(ctx, effects=("warp",), dim=0.8)
+    r = rig(ctx, effects=("warp.1",), dim=0.8)
     win = fbo(ctx, W, H, samples=4)                    # output 1's window, multisampled
     ref = fbo(ctx, W, H)                               # what a plain target of output 2 shows
     a, b, c, d = Grab("one"), Grab("pres"), Grab("off"), Grab("off2")
@@ -275,7 +275,7 @@ def test_a_windowed_output_publishes_at_the_capped_size(ctx):
     of that size shows, byte for byte."""
     from support.outputs import H, W, fbo, rig, scene_view
 
-    r = rig(ctx, effects=("warp",), dim=0.8)
+    r = rig(ctx, effects=("warp.1",), dim=0.8)
     r.max_frame = (W // 2, H // 2)
     win = fbo(ctx, W, H, samples=4)
     a, b, c = Grab("one"), Grab("pres"), Grab("ref")

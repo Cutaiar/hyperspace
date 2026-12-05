@@ -39,6 +39,7 @@ from imgui_bundle import imgui
 
 from . import fx, ui, ui_kit, undo
 from .params import Kind
+from .view import effect_owner
 
 SELECT_SIZE = "sm"       # 28 tall, as `ui.FIELD_ROW_H`
 BUTTON_SIZE = "sm"
@@ -364,7 +365,7 @@ class Shape:
 def _spec_of(panel, p):
     """The effect file's `@param` behind `p` (`fx.ParamSpec`), or None for
     a param that is not an effect's own uniform."""
-    if not p.id.startswith("fx."):
+    if effect_owner(p.id) is None:
         return None
     files = getattr(getattr(panel.reg, "fx_state", None), "files", None)
     got = fx.param_of(p.id, files) if files else None

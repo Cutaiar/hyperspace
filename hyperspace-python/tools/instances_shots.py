@@ -57,7 +57,7 @@ def shot(ctx, counts: list[int], *, plasma: bool = False,
     """One frame per entry of `counts` at 60 fps, the scene turning; the
     last as RGB, with the face vertices its scene pass drew."""
     fx = FxState()
-    fx.values["plasma"]["on"] = plasma
+    fx.values["plasma.1"]["on"] = plasma
     r = Renderer(ctx, fx=fx)
     r.wiring = wiring_of(fx)  # its run as a load lands it
     if lookback:

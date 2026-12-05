@@ -64,7 +64,7 @@ def shot(ctx, dim: float, effect: str, frames: int) -> np.ndarray:
     """`frames` frames at 60 fps with the master at `dim`; the last as RGBA."""
     fx = FxState()
     if effect:
-        fx.values[effect]["on"] = True
+        fx.values[f"{effect}.1"]["on"] = True
     r = Renderer(ctx, fx=fx)
     r.wiring = wiring_of(fx)  # its run, as a load lands it
     r.ghost.state.on, r.ghost.state.alpha, r.ghost.source = True, 1.0, hands()

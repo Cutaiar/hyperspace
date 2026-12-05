@@ -51,8 +51,8 @@ def _fader_toggle_and_enum(tmp_path, monkeypatch):
 
 
 def _compact_slider(tmp_path, monkeypatch):
-    with strip(tmp_path, monkeypatch, "acid") as (r, _d, _st):
-        hold(r.reg, {"fx.acid.speed": 0.1})   # a _row on an effect's strip
+    with strip(tmp_path, monkeypatch, "acid.1") as (r, _d, _st):
+        hold(r.reg, {"acid.1.speed": 0.1})   # a _row on an effect's strip
         frame(r.panel)
         assert r.panel.ghosts == 1
 
@@ -75,8 +75,8 @@ def _meta_param_draws_none(tmp_path, monkeypatch):
 
 def _pad_axis(tmp_path, monkeypatch):
     """A lane on one axis: the pad draws where it has it now (a ghost) beside the bases."""
-    with strip(tmp_path, monkeypatch, "wave") as (r, d, _st):
-        p = r.reg["fx.wave.cx"]
+    with strip(tmp_path, monkeypatch, "wave.1") as (r, d, _st):
+        p = r.reg["wave.1.cx"]
         r.panel.ghosts = 0
         p.modulate(0.5)            # a lane's offset this frame, as the Router writes it
         d.run(d.wait(1))
@@ -239,13 +239,13 @@ def _readout_stays_in_its_column(tmp_path, monkeypatch):
         drawn.append((s, x, x + w))
         return w
     monkeypatch.setattr(ui_fields, "text", rec)
-    with strip(tmp_path, monkeypatch, "prism") as (r, d, _st):
-        p = r.reg["fx.prism.cx"]
+    with strip(tmp_path, monkeypatch, "prism.1") as (r, d, _st):
+        p = r.reg["prism.1.cx"]
         p.set_value(-0.5)
         p.modulate(0.125)                            # a lane's offset: -0.50 -> -0.25
         drawn.clear()
         d.run(d.wait(1))
-        kx0, _ky0, kx1, _ky1 = d.rect("fx.prism.cx")
+        kx0, _ky0, kx1, _ky1 = d.rect("prism.1.cx")
         cx = (kx0 + kx1) / 2
         lines = [t for t in drawn if "→" in t[0] or t[0] == "-0.50"]
         assert any(t[0].startswith("→") for t in lines), drawn
@@ -266,21 +266,21 @@ def test_the_modulated_readout_is_base_then_effective_and_names_the_performer(
 
 
 def _bipolar_fader(r, d):
-    swirl = r.reg["fx.kaleido.swirl"]
+    swirl = r.reg["kaleido.1.swirl"]
     assert swirl.value == 0 and swirl.norm == 0.5          # at rest, the thumb is the detent
-    d.run(d.slide("fx.kaleido.swirl", 0.9), d.park())
+    d.run(d.slide("kaleido.1.swirl", 0.9), d.park())
     assert swirl.value > 1.0
-    d.run(d.slide("fx.kaleido.swirl", 0.505), d.park())    # within the detent: on it
+    d.run(d.slide("kaleido.1.swirl", 0.505), d.park())    # within the detent: on it
     assert swirl.value == 0.0
-    d.run(d.enter("fx.kaleido.swirl", 0.01))               # a typed value is not snapped
+    d.run(d.enter("kaleido.1.swirl", 0.01))               # a typed value is not snapped
     assert swirl.value == pytest.approx(0.01)
 
 
 def _double_click_held_into_a_drag(r, d):
-    cx = r.reg["fx.prism.cx"]
+    cx = r.reg["prism.1.cx"]
     cx.set_value(0.6)
     d.run(d.wait(1))
-    x, y = d.centre("fx.prism.cx")
+    x, y = d.centre("prism.1.cx")
     d.run(d.click((x, y)), d.press(True))       # the second press, held
     assert cx.value == 0.0
     d.run(d.move((x, y - 2)), d.press(False), d.park())
@@ -288,27 +288,27 @@ def _double_click_held_into_a_drag(r, d):
 
 
 def _knob_turns_one_axis(r, d):
-    cx, cy, amt = (r.reg[f"fx.zoomblur.{k}"] for k in ("cx", "cy", "amount"))
+    cx, cy, amt = (r.reg[f"zoomblur.1.{k}"] for k in ("cx", "cy", "amount"))
     before = (cy.value, amt.value)
-    x, y = d.centre("fx.zoomblur.cx")
+    x, y = d.centre("zoomblur.1.cx")
     d.run(d.move((x, y)), d.press(True), d.move((x, y - 100), 5), d.press(False), d.park())
     assert cx.value == pytest.approx(0.0 + 2 * 0.5, abs=0.05)    # half the throw up: +1
     assert (cy.value, amt.value) == before
-    d.run(d.click("fx.zoomblur.cx"), d.click("fx.zoomblur.cx"), d.park())
+    d.run(d.click("zoomblur.1.cx"), d.click("zoomblur.1.cx"), d.park())
     assert cx.value == 0.0
     # the volume's third knob: the tapered amount, turned up
-    x, y = d.centre("fx.zoomblur.amount")
+    x, y = d.centre("zoomblur.1.amount")
     d.run(d.move((x, y)), d.press(True), d.move((x, y - 40), 4), d.press(False), d.park())
     assert amt.value > before[1]
 
 
 def _pad_drag(r, d):
-    cx, cy = r.reg["fx.prism.cx"], r.reg["fx.prism.cy"]
-    for pid in ("fx.prism.cx", "fx.prism.cy"):
+    cx, cy = r.reg["prism.1.cx"], r.reg["prism.1.cy"]
+    for pid in ("prism.1.cx", "prism.1.cy"):
         d.rect(pid)                                          # each axis keeps its own knob
-    x0, y0, x1, y1 = d.rect("pad.fx.prism.cx")
+    x0, y0, x1, y1 = d.rect("pad.prism.1.cx")
     assert x1 - x0 >= 120 and abs((x1 - x0) - (y1 - y0)) < 1   # a square, stage-sized
-    d.run(d.move("pad.fx.prism.cx"), d.press(True),
+    d.run(d.move("pad.prism.1.cx"), d.press(True),
           d.move((x0 + 0.75 * (x1 - x0), y0 + 0.25 * (y1 - y0)), 6), d.press(False), d.park())
     assert cx.value == pytest.approx(0.5, abs=0.02)        # right of centre
     assert cy.value == pytest.approx(0.5, abs=0.02)        # up is +
@@ -317,10 +317,10 @@ def _pad_drag(r, d):
 
 
 KITS = {
-    "bipolar_fader": ("kaleido", _bipolar_fader),
-    "double_click_into_a_drag": ("prism", _double_click_held_into_a_drag),
-    "knob": ("zoomblur", _knob_turns_one_axis),
-    "pad": ("prism", _pad_drag),
+    "bipolar_fader": ("kaleido.1", _bipolar_fader),
+    "double_click_into_a_drag": ("prism.1", _double_click_held_into_a_drag),
+    "knob": ("zoomblur.1", _knob_turns_one_axis),
+    "pad": ("prism.1", _pad_drag),
 }
 
 

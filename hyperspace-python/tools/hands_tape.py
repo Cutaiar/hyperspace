@@ -204,7 +204,7 @@ def _shots(args) -> None:
     ctx = moderngl.create_context(standalone=True)
     fx = FxState()
     for name in filter(None, args.fx.split(",")):
-        fx.values[name]["on"] = True
+        fx.values[f"{name}.1"]["on"] = True
     r = Renderer(ctx, fx=fx)
     r.wiring = wiring_of(fx)  # its run as a load lands it
     r.ghost.state.on, r.ghost.source = True, io

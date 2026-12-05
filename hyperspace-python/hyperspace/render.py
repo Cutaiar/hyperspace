@@ -192,7 +192,12 @@ from .outputs import (
 from .patterns import MODES, SPEED
 from .previews import CARD_EFFECT, EffectPreviews
 from .tapers import clamp
-from .view import N_MOD, RED, ViewState  # re-exported for callers that had them from here
+from .view import (  # re-exported for callers that had them from here
+    N_MOD,
+    RED,
+    ViewState,
+    node_name,
+)
 
 # The MEDIA page's previews of channels nothing
 # in the frame reads — each at most this often, at most this many a frame
@@ -2415,13 +2420,16 @@ class Renderer:
         if spec is None:
             return None
         own = self._card_fx
-        if own is None or own.state.specs[CARD_EFFECT].source != spec.source:
+        card = node_name(CARD_EFFECT, 1)        # (the chain's own: every file's node 1)
+        if own is None or own.state.specs[card].source != spec.source:
             own = self._card_fx = FxChain(self.ctx, FxState())
             self._card_key = None
-        if CARD_EFFECT not in own.state.specs or not own.ready(CARD_EFFECT):
+        if card not in own.state.specs or not own.ready(card):
             return None
-        knobs = st.values.get(CARD_EFFECT) or {}
-        vals = {q.key: knobs.get(q.key, q.default) for q in own.state.specs[CARD_EFFECT].params}
+        # the first Test card node the graph holds, else none
+        knobs = next((v for n, v in sorted(st.values.items())
+                      if st.file_of(n) == CARD_EFFECT), {})
+        vals = {q.key: knobs.get(q.key, q.default) for q in own.state.specs[card].params}
         size = (max(int(size[0]), 1), max(int(size[1]), 1))
         key = (size, tuple(vals.items()))
         if self._card is not None and self._card_key == key:
@@ -2436,8 +2444,8 @@ class Renderer:
         tex, fbo = self._card
         if "line" in vals:
             vals["line"] = float(vals["line"]) * max(size) / max(thumb_size(size, THUMB_PX))
-        own.state.values[CARD_EFFECT].update(on=True, mix=1.0, blend=0, **vals)
-        own.run_one(CARD_EFFECT, self._blank, fbo, t, opaque=1, res=size)
+        own.state.values[card].update(on=True, mix=1.0, blend=0, **vals)
+        own.run_one(card, self._blank, fbo, t, opaque=1, res=size)
         tex.build_mipmaps()
         self._card_key = key
         return tex

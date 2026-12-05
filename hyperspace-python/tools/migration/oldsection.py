@@ -1295,7 +1295,8 @@ def read(section: Any, effects: set[str] | frozenset[str] | None = None, *,
     # the section does not hold, a file not on disk) …
     known = None
     if effects is not None:
-        known = set(effects) | {instance_name(f, k) for (f, n) in found for k in range(2, n + 1)}
+        known = {instance_name(split_instance(f)[0], 1) for f in effects} | {
+            instance_name(f, k) for (f, n) in found for k in range(2, n + 1)}
     for key, at in list(found.items()):
         if at is None or at.where is None or _PLACE_NODE.fullmatch(at.where[1]):
             continue
@@ -1366,7 +1367,7 @@ def read(section: Any, effects: set[str] | frozenset[str] | None = None, *,
     wires, wire_notes = _read_wires(raw_wires, ctx, d1_wires(effects_at))
     if ctx.effects is not None and wire_notes:
         wires, wire_notes = _through_missing(raw_wires, ctx, d1_wires(effects_at),
-                                             wires, wire_notes, spec, set(effects))
+                                             wires, wire_notes, spec, {split_instance(f)[0] for f in effects})
     spec = replace(spec, wires=wires, notes=spec.notes + tuple(wire_notes))
     try:
         spec.wiring()

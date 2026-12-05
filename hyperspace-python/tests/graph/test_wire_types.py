@@ -150,15 +150,15 @@ def test_a_picture_into_a_mask_field_stack_depth_or_geometry_port_is_refused_nam
     _spec(("channel.a", "matte.1.image"), ("matte.1", "cut.1.mask"),
           ("cut.1", "output.2.image"), ("scene", "cut.1.image"), nodes=(MATTE, CUT))
     # a picture into a knob names To field
-    said = _notes(_knob(("scene", "wave.image"), ("wave", "output.all.image"),
-                        ("scene", "wave.amount")))
+    said = _notes(_knob(("scene", "wave.1.image"), ("wave.1", "output.all.image"),
+                        ("scene", "wave.1.amount")))
     assert any("put a To field (tofield) between" in n for n in said), said
     # a picture into a stack port names a delay
-    bad = _delay_stack(("colour", "read.stack"), ("read", "output.1.image"))
+    bad = _delay_stack(("colour.1", "read.1.stack"), ("read.1", "output.1.image"))
     said = " ".join(_notes(bad))
     assert "takes a stack of past frames" in said and "wire a delay into it" in said
-    good = _delay_stack(("colour", "delay.1.image"), ("delay.1", "read.stack"),
-                        ("read", "output.1.image"), ("delay.1", "output.2.image"))
+    good = _delay_stack(("colour.1", "delay.1.image"), ("delay.1", "read.1.stack"),
+                        ("read.1", "output.1.image"), ("delay.1", "output.2.image"))
     assert not _notes(good)
     # a mask is no geometry and no depth
     spec = _read(("channel.a", "matte.1.image"), ("matte.1", "scene.geometry"), nodes=(MATTE,))

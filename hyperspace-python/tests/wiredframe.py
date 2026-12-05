@@ -10,7 +10,7 @@ signatures prove it node for node against the retired `default_graph`
 switch states the same way: every window's mutes on, each state its
 output's wiring.
 
-    graph([Shows(), Shows(through=True)], src, effects=("acid",))
+    graph([Shows(), Shows(through=True)], src, effects=("acid.1",))
     r.wiring = wiring(r.wiring, Shows(), Shows(scene=False, through=True))
 """
 
@@ -215,7 +215,7 @@ def _unsplit(section: dict) -> dict:
         put = False
         for w in wires:
             node = w["to"].rpartition(".")[0]
-            if w["to"] in ("lookback.occluder", "dream.image") or node == comp:
+            if w["to"] in ("lookback.occluder", "dream.1.image") or node == comp:
                 if not put:
                     out.append({"from": under, "to": "lookback.image"})
                     if occ is not None and occ != under:

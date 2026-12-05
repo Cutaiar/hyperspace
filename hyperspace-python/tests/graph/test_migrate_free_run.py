@@ -20,10 +20,10 @@ def wires_of(section: dict) -> set[tuple[str, str]]:
 
 
 def test_a_free_graph_run_becomes_wires_to_all_outputs():
-    doc = {"values": {"fx.acid.on": True},
-           "graph": {"nodes": [], "wires": [{"from": "frame", "to": "acid.image"},
-                                            {"from": "acid", "to": "fx.image"}]}}
+    doc = {"values": {"acid.1.on": True},
+           "graph": {"nodes": [], "wires": [{"from": "frame", "to": "acid.1.image"},
+                                            {"from": "acid.1", "to": "fx.image"}]}}
     out, _ = M.migrate(doc, SPECS)
     got = wires_of(out["graph"])
-    assert {("lookback", "acid.image"), ("acid", "output.all.image")} <= got
+    assert {("lookback", "acid.1.image"), ("acid.1", "output.all.image")} <= got
     assert not any(x in ("frame", "fx") for a, b in got for x in (a, b.rpartition(".")[0]))

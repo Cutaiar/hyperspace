@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/15",
+ "schema": "hyperspace.loadable/16",
  "name": "through-one-output",
  "note": "plan 35 T3's proof preset (a test fixture, never a factory preset): acid on All outputs over the look-back with the hands laid over, and on output 2 alone a copy of acid over a composite of the look-back and the hands layer \u2014 the hands through the effects there (row 377), its hands port ground",
  "values": {
@@ -40,8 +40,8 @@
   "view.media_alpha": 0.8,
   "view.media_scale": 0.9,
   "fx.on": true,
-  "fx.acid.on": true,
-  "fx.acid.mix": 1
+  "acid.1.on": true,
+  "acid.1.mix": 1
  },
  "routes": [
   {"source": "lane:0", "target": "rot.rate.ZW", "op": "push", "value": 0.0625, "scale": "master.gain"},
@@ -107,14 +107,14 @@
  ],
  "wires": [
   {"from": "shape", "to": "scene.geometry"},
-  {"from": "scene", "to": "acid.image"},
-  {"from": "acid", "to": "output.all.image"},
+  {"from": "scene", "to": "acid.1.image"},
+  {"from": "acid.1", "to": "output.all.image"},
   {"from": "hands.layer", "to": "output.all.hands"},
   {"from": "hands.layer", "to": "output.all.guide"},
   {"from": "scene", "to": "composite.2.under"},
   {"from": "hands.layer", "to": "composite.2.over"},
-  {"from": "composite.2", "to": "acid.slot.2.image"},
-  {"from": "acid.slot.2", "to": "output.2.image"},
+  {"from": "composite.2", "to": "acid.1.slot.2.image"},
+  {"from": "acid.1.slot.2", "to": "output.2.image"},
   {"from": "ground", "to": "output.2.hands"},
   {"from": "pattern", "to": "shape.faces"},
   {"from": "hands", "to": "hands.layer.hands"}

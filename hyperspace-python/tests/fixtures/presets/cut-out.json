@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/15",
+ "schema": "hyperspace.loadable/16",
  "name": "cut-out",
  "note": "plan 39 T3's proof preset (a test fixture, never a factory preset): the owner's \"image as a mask\" \u2014 the still on channel a made a mask by its brightness (matte.key 0.95, feathered 4 px: the white disc passes), the scene through a kaleidoscope cut by it (channel.a \u2192 matte.image, matte \u2192 cut.mask, scene \u2192 kaleido.image, kaleido \u2192 cut.image), laid over the scene (cut \u2192 composite.over, scene \u2192 composite.under, composite \u2192 output.all.image): the kaleidoscope in the disc, the scene everywhere else (hand check AJ.5)",
  "values": {
@@ -46,13 +46,13 @@
   "matte.1.invert": false,
   "matte.1.feather": 4.0,
   "fx.mix": 1.0,
-  "fx.kaleido.on": true,
-  "fx.kaleido.mix": 1.0,
-  "fx.kaleido.speed": 0.2,
-  "fx.kaleido.blend": 0,
-  "fx.kaleido.segments": 6.0,
-  "fx.kaleido.zoom": 0.5,
-  "fx.kaleido.swirl": 0.0,
+  "kaleido.1.on": true,
+  "kaleido.1.mix": 1.0,
+  "kaleido.1.speed": 0.2,
+  "kaleido.1.blend": 0,
+  "kaleido.1.segments": 6.0,
+  "kaleido.1.zoom": 0.5,
+  "kaleido.1.swirl": 0.0,
   "cut.1.invert": false,
   "cut.1.amount": 1.0
  },
@@ -127,8 +127,8 @@
   {"from": "pattern", "to": "shape.faces"},
   {"from": "channel.a", "to": "matte.1.image"},
   {"from": "matte.1", "to": "cut.1.mask"},
-  {"from": "scene", "to": "kaleido.image"},
-  {"from": "kaleido", "to": "cut.1.image"},
+  {"from": "scene", "to": "kaleido.1.image"},
+  {"from": "kaleido.1", "to": "cut.1.image"},
   {"from": "cut.1", "to": "composite.1.over"},
   {"from": "scene", "to": "composite.1.under"},
   {"from": "composite.1", "to": "output.all.image"}

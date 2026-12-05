@@ -294,14 +294,14 @@ def test_the_patchs_wanted_devices_are_its_own_rows_in_words():
     assert devices.wants(t2, None)[0].rows == ("K1",)
 
     # wants_for keeps the rows that land on the ids, and want_words say them
-    t = table_of(Binding("cc:0:48", "fx.acid.2.speed", "abs", layer="preset"),
-                 Binding("cc:0:49", "fx.acid.2.mix", "abs", layer="preset"),
+    t = table_of(Binding("cc:0:48", "acid.2.speed", "abs", layer="preset"),
+                 Binding("cc:0:49", "acid.2.mix", "abs", layer="preset"),
                  Binding("cc:0:50", "view.bright", "abs", layer="preset"),
-                 Binding("hand:right.y", "fx.wobble.2.amount", "position"),
+                 Binding("hand:right.y", "wobble.2.amount", "position"),
                  Binding("hand:left.x", "view.zoom", "position"))
     t.modifiers = (modifiers.Modifier("mod.3", "smooth", ("hand:right.roll",)),)
     rig = rig_of(DESK)
-    ws = devices.wants_for(t, rig, ["fx.acid.2", "fx.wobble.2.amount", "mod.3"])
+    ws = devices.wants_for(t, rig, ["acid.2", "wobble.2.amount", "mod.3"])
     assert ws == [Want("apc40", "lost", "cc", ("K1", "K2")),
                   Want("leap", "missing", "hand", ("right hand y", "right hand roll"))]
     assert devices.want_words(ws) == ("waits for apc40 (lost): K1, K2 · "

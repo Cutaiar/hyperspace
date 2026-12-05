@@ -181,7 +181,7 @@ def test_each_of_the_eight_states_shows_its_picture(ctx):
     the copies of the two through outputs that show a hand), three chain
     runs."""
 
-    fx = ("warp", "kaleido")
+    fx = ("warp.1", "kaleido.1")
     r = rig(ctx, effects=fx)
     p = run(ctx, r, wviews(ctx, r, *EIGHT))
     assert len(r.stats["ends"]) == r.stats["chain_runs"] == 3
@@ -287,7 +287,7 @@ def test_a_crossfade_lines_up_on_a_further_display_of_another_shape(stage):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("effects", [(), ("warp", "kaleido")])
+@pytest.mark.parametrize("effects", [(), ("warp.1", "kaleido.1")])
 def test_a_presenter_output_flips_like_a_target_view(ctx, effects):
     """Output 2+ (the Presenter's own shader, the Handoff carrying the
     flags): the same picture a flipped target view gets, at the frame's
@@ -337,7 +337,7 @@ def test_the_frame_through_a_texture_is_the_same_bytes(ctx):
     the effects on and off, at 0 and 4 samples."""
     from hyperspace.render import Renderer
 
-    for effects in ((), ("warp",)):
+    for effects in ((), ("warp.1",)):
         want = today(ctx, rig(ctx, effects=effects))
         r = rig(ctx, effects=effects)
         vs = views(ctx, O.Switches(), O.Switches())
@@ -355,7 +355,7 @@ def test_the_frame_through_a_texture_is_the_same_bytes(ctx):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("effects", [(), ("warp", "kaleido")])
+@pytest.mark.parametrize("effects", [(), ("warp.1", "kaleido.1")])
 def test_the_presenter_shows_what_a_target_view_shows(ctx, effects):
     """The presenter follows the `Handoff`'s five steps with its own
     programs: for every switch state, at the frame's size and letterboxed
@@ -398,9 +398,9 @@ def test_a_flipped_output_is_its_picture_mirrored_once(ctx, fx, fy):
     assert np.array_equal(flipped[:y], plain[:y]) and np.array_equal(flipped[y + h:], plain[y + h:])
     assert np.array_equal(flipped[y:y + h, x:x + w], mirror(plain[y:y + h, x:x + w], fx, fy))
     # hands through an effect: flipped once, never twice
-    r0 = rig(ctx, effects=("warp",))
+    r0 = rig(ctx, effects=("warp.1",))
     plain = run(ctx, r0, wviews(ctx, r0, Thru()))[0]
-    r = rig(ctx, effects=("warp",))
+    r = rig(ctx, effects=("warp.1",))
     flipped = run(ctx, r, wviews(ctx, r, Thru(flip_x=fx, flip_y=fy)))[0]
     assert r.stats["chain_runs"] == 1
     assert np.array_equal(flipped, mirror(plain, fx, fy))
@@ -428,7 +428,7 @@ def test_a_screen_lay_is_premultiplied_screen(ctx):
 @pytest.mark.slow
 def test_an_opaque_grounds_alpha_is_untouched_in_every_state(ctx):
     S = O.Switches
-    for effects in ((), ("warp",), ("warp", "kaleido")):
+    for effects in ((), ("warp.1",), ("warp.1", "kaleido.1")):
         r = rig(ctx, effects=effects, alpha=0.6, dim=0.7)
         for img in run(ctx, r, wviews(ctx, r, *EIGHT, S(dim=0.2), sizes={4: (300, 300)})):
             assert img[..., 3].min() == 255

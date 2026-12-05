@@ -24,8 +24,6 @@ from hyperspace.params import (
     build_registry,
     declare_keys,
     declare_nodes,
-    instance_id,
-    instance_of,
     is_media_id,
     is_node_param,
     key_ids,
@@ -39,50 +37,35 @@ PATCH = CLOUDS / "cloud-test.json"
 KNOBS = ("level", "soft", "measure", "feather", "keep", "invert", "ramp")
 
 
-def test_the_first_instance_keeps_its_id_and_extras_carry_a_number():
-    for node, key in (("fx.acid", "mix"), ("ghost", "alpha"), ("dream", "mix")):
-        assert instance_id(node, key) == instance_id(node, key, 1) == f"{node}.{key}"
-        assert instance_of(f"{node}.{key}", node) == (1, key)
-        for n in (2, 3, 12):
-            pid = instance_id(node, key, n)
-            assert pid.split(".")[0] == node.split(".")[0]          # the group stays
-            assert instance_of(pid, node) == (n, key)
-    assert instance_id("fx.acid", "mix", 2) == "fx.acid.2.mix"
-    assert instance_id("ghost", "alpha", 2) == "ghost.2.alpha"
-    assert instance_of("fx.acid.mix", "fx.warp") is None
-    # an explicit `.1.` is never written, so it reads as a key, by design
-    assert instance_of("fx.acid.1.mix", "fx.acid") == (1, "1.mix")
-    with pytest.raises(ValueError):
-        instance_id("fx.acid", "mix", 0)
-
-    # every effect's (the dream's among them) and the hands' params as registered read back
-    # as instance 1 under their own id, in the group of their id's first segment
+def test_every_effect_node_is_numbered_from_one_and_its_params_read_off_its_id():
+    # every effect's (the dream's among them) params as registered are its
+    # node's, `<file>.<n>.<key>`, read back to that node by their id alone
     chain = Analyzer(Analyser())
     fx = FxState()
     reg = build_registry(ViewState(), Control(chain), NS(chain=chain), None,
                          fx=fx, ghost=GhostState())
-    nodes = [f"fx.{name}" for name in fx.names()] + ["ghost"]
-    assert "fx.dream" in nodes
-    assert len(nodes) > 2
-    assert not any(name.isdecimal() for name in fx.names())
+    assert "dream.1" in fx.names() and "acid.1" in fx.names()
+    assert all(view.node_owner(name) is None for name in fx.names())
     seen = set()
     for p in reg:
-        for node in nodes:
-            got = instance_of(p.id, node)
-            if got is None:
-                continue
-            n, key = got
-            assert n == 1 and f"{node}.{key}" == p.id, p.id
-            assert not key.split(".")[0].isdecimal(), p.id
-            assert p.group == p.id.split(".")[0], (p.id, p.group)
-            seen.add(node)
-    assert seen == set(nodes)
+        if p.group != "fx" or p.id == "fx.face_map":
+            continue
+        node = view.node_owner(p.id)
+        assert node in fx.specs and is_node_param(p.id), p.id
+        assert p.id.startswith(f"{node}.") and not p.id.startswith("fx."), p.id
+        seen.add(node)
+    assert seen == set(fx.names())
+    assert view.node_owner("fx.face_map") is None and not is_node_param("fx.face_map")
+    # the old names are no node's, and say so
+    for old in ("fx.acid.mix", "fx.acid.2.mix", "acid.key.level"):
+        assert view.node_owner(old) in (None, "acid") and view.before_id_rule(old)
+    assert not view.before_id_rule("acid.1.mix") and not view.before_id_rule("fx.face_map")
 
 
 def test_node_mode_rows_take_only_their_own_instances_params():
     reg = Registry()
-    for pid in ("composite.1.under_alpha", "composite.2.under_alpha", "fx.acid.mix",
-                "fx.acid.2.mix", "matte.1.key", "matte.2.key"):
+    for pid in ("composite.1.under_alpha", "composite.2.under_alpha", "acid.1.mix",
+                "acid.2.mix", "matte.1.key", "matte.2.key"):
         reg.continuous(pid, pid, lambda: 0.0, lambda v: None, lo=0.0, hi=1.0, group="t")
     declare_keys(reg, ["composite.1", "composite.2"])
     one = graphview.param_ids(reg, "render:composite.1")
@@ -92,11 +75,11 @@ def test_node_mode_rows_take_only_their_own_instances_params():
     assert "composite.2.under_alpha" in two and any(
         p.startswith("composite.2.key.") for p in two)
     assert "composite.1.under_alpha" not in two
-    assert graphview.param_ids(reg, "render:acid") == ["fx.acid.mix"]
+    assert graphview.param_ids(reg, "render:acid.1") == ["acid.1.mix"]
     # a keyed node of any kind lists its black is clear knobs, read off their ids
-    declare_keys(reg, ["composite.1", "composite.2", "acid"])
-    acid = graphview.param_ids(reg, "render:acid")
-    assert acid[0] == "fx.acid.mix" and set(acid[1:]) == {f"acid.key.{k}" for k in KNOBS}
+    declare_keys(reg, ["composite.1", "composite.2", "acid.1"])
+    acid = graphview.param_ids(reg, "render:acid.1")
+    assert acid[0] == "acid.1.mix" and set(acid[1:]) == {f"acid.1.key.{k}" for k in KNOBS}
     assert graphview.param_ids(reg, "render:matte.1") == ["matte.1.key"]
 
 
@@ -182,7 +165,8 @@ def _clouds():
     assert state.nodes["cloud.2"].scale == 0.5 == state.nodes["cloud.2"].zoom
     assert state.nodes["cloud.2"].yaw == 0.25 and state.nodes["cloud.1"].scale == 0.3
     declare_nodes(reg, "cloud", ["cloud.1"])
-    assert "cloud.2.size" not in reg and list(state.nodes) == ["cloud.1"]
+    assert "cloud.2.size" not in reg and [n for n in state.nodes if n.startswith("cloud.")] == [
+        "cloud.1"]
     pts = devices.read_clouds(FIXTURE).points
     assert 0.8 < float(np.abs(pts).max()) * 0.3 < 1.0
 

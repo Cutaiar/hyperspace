@@ -145,9 +145,9 @@ def test_each_source_routes_with_its_own_feel(banks, monkeypatch):  # noqa: F811
     assert r.envs.outputs[0] == 0.0 and box.v == pytest.approx(0.4)
     # an envelope on a toggle or an integer stays the position row
     flag = SimpleNamespace(on=False, n=1)
-    t = r.reg.toggle("fx.glimmer.on", "on", lambda: flag.on,
+    t = r.reg.toggle("glimmer.1.on", "on", lambda: flag.on,
                      lambda v: setattr(flag, "on", bool(v)), group="fx")
-    n = r.reg.continuous("fx.zoomblur.taps", "taps", lambda: flag.n,
+    n = r.reg.continuous("zoomblur.1.taps", "taps", lambda: flag.n,
                          lambda v: setattr(flag, "n", int(v)), lo=1, hi=16, integer=True,
                          group="fx")
     for q in (t, n):
@@ -180,11 +180,11 @@ def test_route_from_lists_what_may_drive_the_param(banks, rig, monkeypatch):  # 
     spec = G.read_graph({**gs.spec.to_json(), "nodes": [
         *gs.spec.to_json()["nodes"], {"kind": "effect", "file": "glimmer"}]})
     gs.land(spec, spec.to_json())
-    g = rig.reg["fx.glimmer.mix"]
+    g = rig.reg["glimmer.1.mix"]
     p._ctx_learn(g, g, ui_menu.Menu("t.1"))
     p._ctx_learn(rig.reg["band.sel.thr"], rig.reg["band.sel.thr"], ui_menu.Menu("t.2"))
     monkeypatch.undo()
-    assert seen == ["fx.glimmer.mix", "band.sel.thr"]
+    assert seen == ["glimmer.1.mix", "band.sel.thr"]
     assert ui_graph.route_from_items(p, rig.reg["band.sel.thr"]) is None   # an alias
     sections = ui_graph.route_from_items(p, g)
     assert list(sections) == ["lfo", "env", "macro"]

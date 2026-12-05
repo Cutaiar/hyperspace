@@ -70,7 +70,7 @@ def _dim_renderer(ctx, *, effect=True, hands=True, bg_alpha=1.0, echoes=False):
     from hyperspace.render import Renderer
     from tools.migration.graphmigrate import wiring_of
     fx = FxState()
-    fx.values["warp"]["on"] = effect
+    fx.values["warp.1"]["on"] = effect
     r = Renderer(ctx, fx=fx)
     r.wiring = wired_wiring(wiring_of(fx))  # its run, as a load lands it
     r.bg_alpha = bg_alpha
@@ -136,8 +136,8 @@ def _aimed(*names, face_map=0, **values):
     fx = FxState()
     fx.face_map = face_map
     for n in names:
-        fx.values[n].update(on=True, **values)
-    fx.aimed = tuple(names)
+        fx.values[n if "." in n else f"{n}.1"].update(on=True, **values)
+    fx.aimed = tuple(n if "." in n else f"{n}.1" for n in names)
     return fx
 
 
@@ -155,7 +155,7 @@ def _wire(r, s):
 
     st = r.fx.state
     values = state_values(st)
-    values.update({f"fx.{n}.target": 1 for n in getattr(st, "aimed", ())})
+    values.update({f"{n}.target": 1 for n in getattr(st, "aimed", ())})
     values["view.media"] = int(getattr(s, "media", 0) or 0)
     # a tracer where `r.echoes` asks (`support.outputs.with_echoes`)
     words = wiring_for(values, specs_of(st), wired=False)

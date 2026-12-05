@@ -32,14 +32,14 @@ def _swap(doc):
     (lambda d: d["wires"].append({"from": "delay.1", "to": "output.2.image"}),
      ("wire delay.1 → output.2.image: output.2 is the meta controller's window; left out — a patch's "
       "picture leaves by a port"), True),
-    (lambda d: d["wires"].append({"from": "channel.a", "to": "wobble.aux"}),
-     "wire channel.a → wobble.aux crosses the edge: a port says it", True),
-    (lambda d: d["wires"].append({"from": "cloud.2", "to": "acid.aux"}),
-     "wire cloud.2 → acid.aux crosses the edge: a port says it", True),
+    (lambda d: d["wires"].append({"from": "channel.a", "to": "wobble.1.aux"}),
+     "wire channel.a → wobble.1.aux crosses the edge: a port says it", True),
+    (lambda d: d["wires"].append({"from": "cloud.2", "to": "acid.1.aux"}),
+     "wire cloud.2 → acid.1.aux crosses the edge: a port says it", True),
     (lambda d: d["ports"][0].update(type="colour"),
      "port in: type 'colour' is not one of image, mask, geometry, value, field, stack", True),
-    (lambda d: d["wires"].append({"from": "acid", "to": "zoomblur.image"}),
-     "wire acid → zoomblur.image crosses the edge: a port says it", True),
+    (lambda d: d["wires"].append({"from": "acid.1", "to": "zoomblur.1.image"}),
+     "wire acid.1 → zoomblur.1.image crosses the edge: a port says it", True),
     (lambda d: d["values"].update({"view.bright": 0.8}),
      "view.bright is the host's: a patch drives a host param, never sets it", True),
     (lambda d: d.update(envs=[3]),
@@ -50,9 +50,9 @@ def _swap(doc):
     (lambda d: d["nodes"].append({"kind": "copy", "of": "zoomblur"}),
      patches.COPY_GONE_WORDS.format(name="copy"), True),
     # a crossing is a port, an open pin: a wire in the file is refused even where a port says it
-    (lambda d: d["wires"].extend([{"from": "scene", "to": "acid.image"},
+    (lambda d: d["wires"].extend([{"from": "scene", "to": "acid.1.image"},
                                   {"from": "delay.1", "to": "output.all.image"}]),
-     [("wire scene → acid.image crosses the edge: a port says it"),
+     [("wire scene → acid.1.image crosses the edge: a port says it"),
       ("wire delay.1 → output.all.image: output.all is the meta controller's window; left out — a "
        "patch's picture leaves by a port")], None),
     # a reading is a whole loadable patch's: no node of a patch owns it
@@ -83,7 +83,7 @@ def test_check_refuses_what_a_patch_may_not_hold_in_words(edit, said, exact):
 
 @pytest.mark.parametrize("name, words", [
     *[(n, None) for n in ("scene", "shape", "pattern",
-                          "dream", "hands", "hands.layer", "hands.guide", "hands.2", "acid",
+                          "dream.1", "hands", "hands.layer", "hands.guide", "hands.2", "acid.1",
                           "composite.2", "segment.1", "cloud.1", "cloud.2",
                           "channel.a", "channel.z")],
     ("output.all", patches.WINDOW_WORDS), ("output.2", patches.WINDOW_WORDS),
@@ -103,10 +103,10 @@ def test_every_frame_kind_may_be_held_and_every_meta_kind_is_refused(name, words
     # a group never holds the meta kinds either: one list with graphview
     assert graphview.FIXTURE_KINDS is patches.FIXTURE_KINDS
     spec = G.read_graph({"frame": "wired", "wires": [
-        {"from": "channel.a", "to": "warp.image"}, {"from": "warp", "to": "output.all.image"}]})
-    held, said = patches.groupable(spec, None, ["render:channel.a", "render:warp",
+        {"from": "channel.a", "to": "warp.1.image"}, {"from": "warp.1", "to": "output.all.image"}]})
+    held, said = patches.groupable(spec, None, ["render:channel.a", "render:warp.1",
                                                 "render:output.all"])
-    assert set(held.render) == {"channel.a", "warp"}
+    assert set(held.render) == {"channel.a", "warp.1"}
     assert said == [patches.WINDOW_WORDS.format(name="output.all")]
 
 
@@ -147,7 +147,7 @@ def test_read_classifies_the_boundary():
     assert p.control_rows == (doc["routes"][1], doc["desk"][0])
     assert [h["id"] for h in p.host_ports] == ["in", "out"]
     assert p.host_ports == tuple(sorted(doc["ports"], key=lambda x: x["id"]))
-    assert p.members.render == ("acid", "delay.1", "wobble")
+    assert p.members.render == ("acid.1", "delay.1", "wobble.1")
     assert p.members.mods == (1,)
 
     # a route from a patch lane onto a host param, a route from a host lane onto a member,
@@ -156,13 +156,13 @@ def test_read_classifies_the_boundary():
     doc = example()
     doc["lfos"] = [1]
     doc["routes"] += [{"source": "lfo:0", "target": "view.bright", "op": "push"},
-                      {"source": "lfo:3", "target": "fx.wobble.freq", "op": "push"}]
+                      {"source": "lfo:3", "target": "wobble.1.freq", "op": "push"}]
     doc["macros"] = {"macro.2": {"subs": [{"base": "view.speed", "from": 0, "to": 1}]}}
     doc["modifiers"].append({"id": "mod.2", "kind": "combine", "in": ["mod:1", "env:6"]})
     assert patches.check(doc) == []
     p = read(doc)
     values = [h for h in p.host_ports if h["type"] == G.VALUE]
     assert [(h.get("from"), h.get("to"), h["was"]) for h in values] == [
-        ("lfo:0", None, "view.bright"), (None, "fx.wobble.freq", "lfo:3"),
+        ("lfo:0", None, "view.bright"), (None, "wobble.1.freq", "lfo:3"),
         ("macro.2", None, "view.speed"), (None, "mod.2.in2", "env:6")]
     assert [r["source"] for r in p.control_rows] == ["lane:0", "cc:0:48"]

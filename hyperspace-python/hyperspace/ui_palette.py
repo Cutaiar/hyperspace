@@ -122,7 +122,7 @@ def body(panel, sel: str, mode: int) -> dict | None:
 
 
 def _pid(sel: str, key: str) -> str:
-    return f"fx.{sel}.{key}"
+    return f"{sel}.{key}"
 
 
 def _param(panel, sel: str, key: str):

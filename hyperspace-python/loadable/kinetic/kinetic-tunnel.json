@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/15",
+ "schema": "hyperspace.loadable/16",
  "name": "kinetic-tunnel",
  "note": "Reach in. The picture feeds back on itself into a tunnel. Pull two hands apart to draw it out longer, bring them together to snap it shut. Turn the hands against each other like a steering wheel to spiral it. Right hand height drives you forward or back. Right trigger floods it with colour.",
  "values": {
@@ -10,66 +10,66 @@
   "view.speed": 0.35,
   "camera.zoom": 0.5,
   "view.bright": 1.6,
-  "fx.kaleido.on": true,
-  "fx.kaleido.segments": 2,
-  "fx.kaleido.zoom": 0.8,
-  "fx.kaleido.swirl": 0.0,
-  "fx.fade.on": true,
-  "fx.fade.level": 0.7,
+  "kaleido.1.on": true,
+  "kaleido.1.segments": 2,
+  "kaleido.1.zoom": 0.8,
+  "kaleido.1.swirl": 0.0,
+  "fade.1.on": true,
+  "fade.1.level": 0.7,
   "view.faces": true,
   "view.pattern": 9,
   "view.pattern_mix": 0.8,
-  "fx.hueturn.on": true,
-  "fx.hueturn.paint": 0.45,
-  "fx.line.on": true,
-  "fx.line.angle": 0.7853981633974483,
-  "fx.line.scale": 1.4142135623730951,
-  "fx.line.out": 0,
-  "fx.rings.on": true,
-  "fx.rings.scale": 2.0,
-  "fx.rings.out": 0,
-  "fx.scale.on": true,
-  "fx.scale.mul": 1.0,
-  "fx.scale.offset": 0.0,
-  "fx.scale.2.on": true,
-  "fx.scale.2.mul": 0.0,
-  "fx.scale.2.offset": 0.0,
-  "fx.combine.on": true,
-  "fx.combine.how": 0,
-  "fx.scale.3.on": true,
-  "fx.scale.3.mul": 0.5,
-  "fx.scale.3.offset": 0.0
+  "hueturn.1.on": true,
+  "hueturn.1.paint": 0.45,
+  "line.1.on": true,
+  "line.1.angle": 0.7853981633974483,
+  "line.1.scale": 1.4142135623730951,
+  "line.1.out": 0,
+  "rings.1.on": true,
+  "rings.1.scale": 2.0,
+  "rings.1.out": 0,
+  "scale.1.on": true,
+  "scale.1.mul": 1.0,
+  "scale.1.offset": 0.0,
+  "scale.2.on": true,
+  "scale.2.mul": 0.0,
+  "scale.2.offset": 0.0,
+  "combine.1.on": true,
+  "combine.1.how": 0,
+  "scale.3.on": true,
+  "scale.3.mul": 0.5,
+  "scale.3.offset": 0.0
  },
  "routes": [
   {
    "source": "hands:gap",
-   "target": "fx.fade.level",
+   "target": "fade.1.level",
    "op": "push",
    "value": 0.28
   },
   {
    "source": "hands:twist",
-   "target": "fx.kaleido.swirl",
+   "target": "kaleido.1.swirl",
    "op": "push",
    "value": 0.6
   },
   {
    "source": "hand:right.y",
-   "target": "fx.kaleido.zoom",
+   "target": "kaleido.1.zoom",
    "op": "push",
    "value": 0.35,
    "rest": 0.5
   },
   {
    "source": "hand:left.y",
-   "target": "fx.kaleido.segments",
+   "target": "kaleido.1.segments",
    "op": "position",
    "value": 1.0,
    "when": "hand:left.pinch.index"
   },
   {
    "source": "axis:RT",
-   "target": "fx.hueturn.paint",
+   "target": "hueturn.1.paint",
    "op": "push",
    "value": 0.75
   },
@@ -166,28 +166,28 @@
   ],
   "wires": [
    {
-    "from": "line",
-    "to": "scale.image"
+    "from": "line.1",
+    "to": "scale.1.image"
    },
    {
-    "from": "rings",
+    "from": "rings.1",
     "to": "scale.2.image"
    },
    {
-    "from": "scale",
-    "to": "combine.image"
+    "from": "scale.1",
+    "to": "combine.1.image"
    },
    {
     "from": "scale.2",
-    "to": "combine.field"
+    "to": "combine.1.field"
    },
    {
-    "from": "combine",
+    "from": "combine.1",
     "to": "scale.3.image"
    },
    {
     "from": "scale.3",
-    "to": "hueturn.turn",
+    "to": "hueturn.1.turn",
     "depth": 360.0
    },
    {
@@ -212,18 +212,18 @@
    },
    {
     "from": "delay.1",
-    "to": "kaleido.image"
+    "to": "kaleido.1.image"
    },
    {
-    "from": "kaleido",
-    "to": "hueturn.image"
+    "from": "kaleido.1",
+    "to": "hueturn.1.image"
    },
    {
-    "from": "hueturn",
-    "to": "fade.image"
+    "from": "hueturn.1",
+    "to": "fade.1.image"
    },
    {
-    "from": "fade",
+    "from": "fade.1",
     "to": "composite.1.under"
    },
    {

@@ -2,9 +2,9 @@
 field example uses.
 
     noise (Out flow: two drifting octaves)  ─▶ combine (multiply) ─▶ scale (× 0.4 Amount) ─┐
-    rings (the distance from the middle)    ─▶ combine.field                               │
+    rings (the distance from the middle)    ─▶ combine.1.field                               │
     point ─▶ scale.2 (× the zoom)  ─────────────────────────────▶ combine.2 (add) ◀────────┘
-    combine.2 ─▶ displace.field (Amount 0.5);  the picture ─▶ displace.image
+    combine.2 ─▶ displace.1.field (Amount 0.5);  the picture ─▶ displace.1.image
 
 Near, not equal: warp.glsl
 counts in fractions of the frame's width and height, the field nodes in frame
@@ -23,18 +23,18 @@ NODES = [{"kind": "effect", "file": "point"},
          {"kind": "effect", "file": "scale", "instance": 2},
          {"kind": "effect", "file": "combine", "instance": 2},
          {"kind": "effect", "file": "displace"}]
-WIRES = [{"from": "noise", "to": "combine.image"},
-         {"from": "rings", "to": "combine.field"},
-         {"from": "combine", "to": "scale.image"},
-         {"from": "point", "to": "scale.2.image"},
-         {"from": "scale", "to": "combine.2.image"},
+WIRES = [{"from": "noise.1", "to": "combine.1.image"},
+         {"from": "rings.1", "to": "combine.1.field"},
+         {"from": "combine.1", "to": "scale.1.image"},
+         {"from": "point.1", "to": "scale.2.image"},
+         {"from": "scale.1", "to": "combine.2.image"},
          {"from": "scale.2", "to": "combine.2.field"},
-         {"from": "combine.2", "to": "displace.field"}]
+         {"from": "combine.2", "to": "displace.1.field"}]
 INSTANCES = {"scale": 2, "combine": 2}
 
 
 def trip_patch(v: dict) -> dict[str, dict]:
-    """Trip warp's values (`fx.warp.<key>` without the prefix) → each node's.
+    """Trip warp's values (`warp.1.<key>` without the prefix) → each node's.
     The file reads `w + flow × 0.2 × r × Amount`, `w` the frame zoomed in by
     up to 10 % (`1 − 0.1 × min(1, 1.5 Amount)`): the flow's gain is 0.2 Amount
     and the zoom's `−0.1 min(1, 1.5 Amount)`, each doubled for Displace's 0.5."""

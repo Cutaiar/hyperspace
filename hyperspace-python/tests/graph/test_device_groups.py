@@ -164,9 +164,9 @@ def test_a_group_of_devices_alone_survives_a_save_and_its_members_going(rig):
 
 
 def test_updating_a_mixed_groups_patch_keeps_its_devices(rig):
-    doc = {**_doc(KIT, [{**ROUTE, "target": "fx.acid.speed"}]), "name": "kick wash",
-           "nodes": [{"kind": "effect", "file": "acid"}], "values": {"fx.acid.on": True},
-           "layout": {"render:acid": [0, 0]}}
+    doc = {**_doc(KIT, [{**ROUTE, "target": "acid.1.speed"}]), "name": "kick wash",
+           "nodes": [{"kind": "effect", "file": "acid"}], "values": {"acid.1.on": True},
+           "layout": {"render:acid.1": [0, 0]}}
     (rig.lib.home / PATCHES / "kick-wash.json").write_text(json.dumps(doc))
     assert spawned(rig, "kick-wash") is None
     g = _groups(rig)[-1]

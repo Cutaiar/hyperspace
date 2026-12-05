@@ -99,7 +99,7 @@ def wired_renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values=N
     if instances:
         st.set_instances(instances)
     for name, v in (values or {}).items():
-        st.values[name].update(v)
+        st.values[name if "." in name else f"{name}.1"].update(v)
     effects = set(st.specs)
     spec = G.read_graph(wired(*pairs, nodes=nodes), effects=effects)
     assert not spec.notes, spec.notes

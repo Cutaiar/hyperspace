@@ -123,6 +123,7 @@ from .view import (
     ResizeState,
     SegmentState,
     SwitchState,
+    effect_owner,
     eye_prefix,
     key_state_id,
 )
@@ -158,7 +159,8 @@ F_KEYS = 8
 # `bodymask`, `segment`, `cloud` and `key`: each node's own params
 # (`<node id>.<key>`; a keyed node's black is clear `<node id>.key.<knob>`),
 # the loadable patch's, declared while its graph holds the node
-# (`declare_nodes`, `NODE_PARAMS`)
+# (`declare_nodes`, `NODE_PARAMS`); `fx`: each effect node's, `<node id>.<key>`
+# (`acid.1.mix`), likewise (`fx.declare`), and `fx.face_map`, the shape's
 # `eye`: the one orbit camera is
 # the look's — `camera.*` (the shape's pose and scale in the world) and
 # `eye.*` (the fixed eye the world is seen through) are one camera in the
@@ -902,48 +904,15 @@ def part_of_id(pid: str, group: str | None = None) -> str | None:
 
 
 # DEBT: world-first-instance-is-special
-def instance_id(node: str, key: str, n: int = 1) -> str:
-    """The param ids of the kinds not under the id rule (an effect, the
-    hands): `node` is the node's param prefix — ``fx.acid``, ``ghost`` — and
-    `key` the param's own name. The first instance's ids carry no number
-    (``fx.acid.mix``); instance n ≥ 2 carries its number right after the
-    prefix (``fx.acid.2.mix``, ``ghost.2.alpha``). The id-rule kinds'
-    params are `<node id>.<key>` (`declare_nodes`)."""
-    if n < 1:
-        raise ValueError(f"instance numbers start at 1, not {n}")
-    return f"{node}.{key}" if n == 1 else f"{node}.{n}.{key}"
-
-
-def instance_of(pid: str, node: str) -> tuple[int, str] | None:
-    """`instance_id` backwards: (n, key) when `pid` is a param of some
-    instance of `node`, else None. A purely decimal segment right after
-    the prefix is the marker (n ≥ 2); no key and no effect file is ever
-    purely decimal (tests/registry/test_node_params.py pins it), so today's ids all
-    read as the first instance."""
-    head = f"{node}."
-    if not pid.startswith(head):
-        return None
-    rest = pid[len(head):]
-    mark, dot, key = rest.partition(".")
-    if dot and mark.isdecimal() and key and int(mark) >= 2 and str(int(mark)) == mark:
-        return int(mark), key
-    # by design an explicit `.1.` (or `.02.`) is no marker: `instance_id`
-    # never writes one, so `fx.acid.1.mix` reads as instance 1, key `1.mix`
-    return (1, rest) if rest else None
-
-
 def is_instance_id(pid: str) -> bool:
-    """Is `pid` a param of an extra node instance — `fx.<file>.<n>.<key>`
-    or `ghost.<n>.<key>`, n ≥ 2 — one that exists only while a loadable patch's
-    graph holds that instance? A loadable patch load sorts such ids
-    against the graph it lands."""
+    """Is `pid` a param of a hands node past the first — `ghost.<n>.<key>`,
+    n ≥ 2 — one that exists only while a loadable patch's graph holds that
+    node? A loadable patch load sorts such ids against the graph it lands
+    (an effect node's, `is_node_param`, likewise)."""
     parts = pid.split(".")
-    if parts[0] == "fx" and len(parts) >= 4:
-        mark = parts[2]
-    elif parts[0] == "ghost" and len(parts) >= 3:
-        mark = parts[1]
-    else:
+    if parts[0] != "ghost" or len(parts) < 3:
         return False
+    mark = parts[1]
     return mark.isdecimal() and str(int(mark)) == mark and int(mark) >= 2
 
 
@@ -1534,8 +1503,12 @@ def node_ids(kind: str, sid: str) -> list[str]:
 
 def node_of_param(pid: str) -> str | None:
     """The store id a per-node param hangs under, read off the id —
-    `delay.2.every` → `delay.2`, `acid.key.level` → `acid.key` — or None for
-    an id that is no per-node param."""
+    `delay.2.every` → `delay.2`, `acid.1.key.level` → `acid.1.key`, an
+    effect's `acid.1.mix` → `acid.1` — or None for an id that is no
+    per-node param."""
+    effect = effect_owner(pid)
+    if effect is not None:
+        return effect
     head = pid.rpartition(".")[0]
     for sid in (head, pid.rsplit(".", 2)[0] if pid.count(".") >= 2 else ""):
         kind = store_kind(sid) if sid else None
@@ -2271,7 +2244,7 @@ def build_registry(view, control, audio, bank=None, fx=None,
     `devices` list (audio.AudioEngine) ``audio.mic`` and ``audio.device`` do
     something; without them they are declared anyway, so a key row (`M`)
     resolves with or without a panel. `fx` (fx.FxState, the renderer's
-    effects' values, the dream's among them, `fx.dream.*`) — a
+    effects' values, the dream's among them, `dream.<n>.*`) — a
     fresh one stands in when there is no renderer — and `ghost` (ghost.GhostState, the
     renderer's ghost hands), and `media` (media.channels.MediaState, the
     channels the ``media.*`` params write; kept as ``r.media``, the
@@ -2813,12 +2786,14 @@ def build_patch(view, bank=None, fx=None, ghost=None, media=None, *,
     r.eye_state = eyes
 
     # ---- effects: one param per annotated uniform in shaders/fx/*.glsl ----
-    # (fx.py). A file edited into a new shape re-declares its own ids.
+    # (fx.py), each node's `<node id>.<key>` over its values in the node
+    # store. A file edited into a new shape re-declares its own ids.
     fx = fx if fx is not None else FxState()
+    fx.bind(store)
     declare_fx(r, fx)
     fx.on_specs = lambda names: declare_fx(r, fx, names)
-    # the effects' state the fx.* params write, for whoever declares more:
-    # a loadable patch's graph holding an effect twice (loadable.GraphSection — `fx.acid.2.*`)
+    # the effects' state their params write, for whoever declares more: a
+    # loadable patch's graph landing its effect nodes (loadable.GraphSection)
     r.fx_state = fx
     # the ghost hands' display (ghost.py; the renderer's Ghost.state)
     declare_ghost(r, ghost if ghost is not None else GhostState())

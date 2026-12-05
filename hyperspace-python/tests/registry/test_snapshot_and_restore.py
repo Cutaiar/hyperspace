@@ -117,14 +117,14 @@ def test_a_marked_document_passes_as_the_same_object_and_an_unmarked_one_is_conv
     assert new["macros"]["macro.1"]["subs"] == [sub]
     assert old["values"]["camera.pan.x"] == 324.0      # a copy: the file's dict is untouched
     doc = {"values": {}, "units": {"camera.pan": "world", DEPTH_UNIT: DEPTH_TAPER},
-           "routes": [{"source": "hand:right.y", "target": "fx.warp.amount", "op": "push",
+           "routes": [{"source": "hand:right.y", "target": "warp.1.amount", "op": "push",
                        "value": 0.3}]}
     assert retaper_depths(doc, files) == (doc, [])
     assert retaper_depths(doc, files)[0] is doc
     assert UNITS[DEPTH_UNIT] == DEPTH_TAPER
     # a `units` that is not an object is no marker (as the pan's is not)
     odd = {"values": {}, "units": "world", "routes": [
-        {"source": "hand:right.y", "target": "fx.warp.amount", "op": "push", "value": 0.3}]}
+        {"source": "hand:right.y", "target": "warp.1.amount", "op": "push", "value": 0.3}]}
     out, moved = retaper_depths(odd, files)
     assert out["units"] == {DEPTH_UNIT: DEPTH_TAPER} and len(moved) == 1
     assert odd["units"] == "world" and odd["routes"][0]["value"] == 0.3   # the caller's is untouched

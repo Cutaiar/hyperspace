@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/15",
+ "schema": "hyperspace.loadable/16",
  "name": "distort-hand-wave",
  "note": "Ripples from the centre you raise with a hand. No sound needed: the right hand's height is Amount, from nothing at the bottom; the left hand's height brings in the colour split.",
  "graph": {
@@ -21,10 +21,10 @@
    },
    {
     "from": "scene",
-    "to": "wave.image"
+    "to": "wave.1.image"
    },
    {
-    "from": "wave",
+    "from": "wave.1",
     "to": "output.all.image"
    },
    {
@@ -50,23 +50,23 @@
   "view.speed": 0.3,
   "view.bright": 1.35,
   "camera.zoom": 1.5,
-  "fx.wave.on": true,
-  "fx.wave.amount": 0.0,
-  "fx.wave.waves": 5.0,
-  "fx.wave.along": 1,
-  "fx.wave.push": 1,
-  "fx.wave.drift": 1.0
+  "wave.1.on": true,
+  "wave.1.amount": 0.0,
+  "wave.1.waves": 5.0,
+  "wave.1.along": 1,
+  "wave.1.push": 1,
+  "wave.1.drift": 1.0
  },
  "routes": [
   {
    "source": "hand:right.y",
-   "target": "fx.wave.amount",
+   "target": "wave.1.amount",
    "op": "position",
    "value": 0.85
   },
   {
    "source": "hand:left.y",
-   "target": "fx.wave.split",
+   "target": "wave.1.split",
    "op": "push",
    "value": 0.8
   },

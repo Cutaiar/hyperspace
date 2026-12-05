@@ -53,7 +53,7 @@ runs the one frame loop.
 | **LFOs, envelopes, sequencer and clock** | `modbank.py`, `lfo.py`, `envelope.py`, `sequencer.py`, `tempo.py` | the modulator banks (plan 31: voices by stable id, up to 16 a bank) — the LFOs (none in a new patch, each added as a node; LFO 1–4 in a file with no `"lfos"`) and the envelopes (AHDSR, 1–5 always there for the sequencer's lanes); the step sequencer (five lanes × eight steps read off the clock); one tap-tempo clock with its trigger epoch | `Router.feed("lfo" / "env" / "seq", …)`, their labels and rests (`seq`'s lanes are trigger kinds); the sequencer queues envelope fires stamped with each step's time | `modbank`, `sequencer` and `tempo` import nothing from the package, `lfo` and `envelope` only `modbank`; registry, router and clock arrive as arguments (`tests/modulators/test_boundary.py`) |
 | **Render stack** | `geometry.py`, `fractal.py`, `fractal_gl.py`, `shapeframe.py`, `view.py`, `field.py`, `graph.py`, `render.py`, `glsl.py`, `fx.py`, `masks.py`, `dream.py`, `segment.py`, `ghost.py`, `handmesh.py`, `surfaces.py`, `outputs.py`, `overlay.py`, `shaders/` | GL resources, `ViewState`, the shared camera (the eye, `eye.*`), the render graph (below), the instance field, the frame history, the dream worker, the segment workers and the mask passes (plan 39), the faces' picture, the one wall clock (`Renderer.now`) | the screen; `ViewState.integrate` writes `ang` directly | reads parameters, never writes one: `render.py` and `fx.py` import no `params`, `routing`, `library`, `preset`, `undo`, `control` (`tests/render/test_boundary.py::test_the_render_stack_imports_no_registry`); `outputs.py` imports `moderngl`, `glsl` and `surfaces` (a leaf: numpy and the standard library, `tests/render/test_surfaces.py::test_surfaces_is_a_leaf`) only (`tests/render/test_boundary.py::test_outputs_imports_nothing_from_app_ui_or_params`); `dream` is imported only by `app._open_dream` behind `[dream] enabled` and is the one module that imports `torch` at its top (`tests/render/test_boundary.py::test_the_core_never_imports_the_dream_worker`, which reads `segment.py`'s top-level imports too); plan 39: `masks.py` (the mask passes) imports `moderngl`, `numpy` and `glsl` only (`tests/graph/test_segment.py::test_the_worker_is_fed_what_moved_and_reached_only_through_the_renderer`), and `segment.py` (the segment worker) is imported only inside `Renderer.segmenter`, on a segment's first need — never by `graph.py`, never on `import hyperspace.app`; Vision, `objc` and torch are imported inside the worker's first job (`Backend.open`) |
 | **World** (plans 59, 60) | `world.py`, `grip.py` | the hand rig's objects (`World.objects`: `shape`, `hand.left`, `hand.right`, each a `WorldObject` with a `home` and an `offset` `Pose`; the shape's home is copied each frame from `camera.zoom` / `camera.pan`, and only its offset reaches the renderer, dropped with Fit on or a 3D lattice; the hand objects are palm puppets the drawn hands never read — DEBT `world-model-not-built`) and the registries keyed by them — `bodies` (`Body`: velocity, drag, an inertia fixed in the body, `boxed` / `place` for the box), `joints` (`Joint`, plan 60: the hand rig's spring-damper and its inertia clutch), `puppets` (`Palm`), `clip` (empty); the hand rig's physics (plan 60: `World._joints`, a rigid body stepped as its angular momentum, `World.box`, `spring_of`, `shaped_inertia`, `rot3`); `WorldObject.bounded` and `World.to_space` / `World.to_object` (plan 64, part 2: the shape crossing between an object and the space a view is inside, its offset, body motion and joint's hold re-expressed so nothing moves, `app._space`); `grip.py` (plan 60): `GripState`, `grip.register` (the `grip.*` patch group, each deck's: `Deck.build`, `headless.make_app`), `grip.apply` (the on-air deck's grip onto the shape's body and joint, the two clutches, a new look sent home, once a frame), `grip.lanes` / `grip.publish` (the `grip:*` lanes), `lane_closed`, `clutch_of`, `shape_clutch_of`; `Pose` (a 4-vector, the pair qL, qR, a scale; 3D is qL = qR); `World.default`, `World.frame`, `World.offset_matrix`, `World.reset`, `World.targets` (what a hot reload re-classes), `shape_home`, `register`; the quaternion helpers `qmul`, `qconj`, `qnorm`, `qexp`, `qlog`, `quat_of`, `left_matrix`, `right_matrix` (`world.reset`, a shared meta trigger). One world on the host, every renderer's (`Renderer.world`) | the poses, in `_step_world` (step 13a); nothing in the registry but through `world.reset`; the renderer sets `World.box` from the scene drawn (as the poi's) | `world` a leaf: imports nothing from the package (`tests/world/test_objects_and_registries.py::test_the_world_and_the_grip_import_only_what_they_may`); `grip` imports only `world`, the lanes and the registry duck-typed; the renderer reads it duck-typed (`Renderer.world`, `World.offset_matrix` → `geometry.model_matrix(zoom, pan, offset)`), and an identity offset is the matrix of before, byte for byte (`tests/world/test_drawing.py::test_the_default_world_draws_every_frame_byte_for_byte_as_none`); a turned offset turns a 3D shape's depth cue (`geometry.turned_depth`, plan 60) |
-| **Graph** (in the render stack) | `graph.py` | the frame as nodes — geometries (the shape, the hands, a point cloud), the scene, layers, composites, one effect node per effect instance the loadable patch wires (wherever its wires put it: onto the faces, the pattern, a composite, an output or an `aux`), the pattern and switch nodes, the masks (plan 39: `matte`, `cut`, and `segment` with its `fg` / `bg` / `mask` pins), the history, the outputs — built by `build_graph` from the renderer's `Wiring` alone (a loadable patch's `/7` `graph` section, every edge a wire; a window's ports its own wires, else All outputs' by the meta controller's bus cables), the listed clouds and the effect files present, evaluated once a frame in dependency order; node instances (`ghost.2`, `fx.acid.2`), the graph JSON's reader (`read_graph`, `NODE_KINDS`) | the screens, through the render stack's passes; nothing in the registry | imports `moderngl`, `numpy`, `geometry` and `outputs` only — no `params`, `routing`, `library`, `preset`, `undo`, `control`, `devices`, and neither `masks` nor `segment`, `Vision` or `torch` (plan 39: the passes and the worker are reached duck-typed, `frame.r.mask_passes()`, `frame.r.segmenter(name)`); node methods are `run` / `paint` / `draw` / `image` / `depth`, never `apply`, `modulate`, `snapshot`, `set_value` (`tests/graph/test_boundaries.py::test_graph_imports_only_the_render_stack_and_names_no_write`); the device registry reaches it duck-typed (`Renderer.cloud_source`) |
+| **Graph** (in the render stack) | `graph.py` | the frame as nodes — geometries (the shape, the hands, a point cloud), the scene, layers, composites, one effect node per effect instance the loadable patch wires (wherever its wires put it: onto the faces, the pattern, a composite, an output or an `aux`), the pattern and switch nodes, the masks (plan 39: `matte`, `cut`, and `segment` with its `fg` / `bg` / `mask` pins), the history, the outputs — built by `build_graph` from the renderer's `Wiring` alone (a loadable patch's `/7` `graph` section, every edge a wire; a window's ports its own wires, else All outputs' by the meta controller's bus cables), the listed clouds and the effect files present, evaluated once a frame in dependency order; node instances (`ghost.2`, an effect node `acid.2`), the graph JSON's reader (`read_graph`, `NODE_KINDS`) | the screens, through the render stack's passes; nothing in the registry | imports `moderngl`, `numpy`, `geometry` and `outputs` only — no `params`, `routing`, `library`, `preset`, `undo`, `control`, `devices`, and neither `masks` nor `segment`, `Vision` or `torch` (plan 39: the passes and the worker are reached duck-typed, `frame.r.mask_passes()`, `frame.r.segmenter(name)`); node methods are `run` / `paint` / `draw` / `image` / `depth`, never `apply`, `modulate`, `snapshot`, `set_value` (`tests/graph/test_boundaries.py::test_graph_imports_only_the_render_stack_and_names_no_write`); the device registry reaches it duck-typed (`Renderer.cloud_source`) |
 | **Panel** | `ui.py`, `ui_*.py`, `hands/panel.py`, `control.py`, `graphview.py` | imgui state, page selection, the Replace / Keep modal, the routing page's edits, the GRAPH page (`ui_graph.py` drawing `graphview.py`'s model on `imgui_node_editor`; its editor context held on the panel; its selection published on the panel as `Panel.graph_selected` / `graph_selected_at`, driven from outside by `Panel.select_graph_node`, its params `Panel.graph_selected_params`; CONTROLS pinned to the control window, the whole of it or right of the desk and pad column, by `ui.panel_rect` / `ui.panel_w` (`Panel.panel_rect` this frame; `Panel.panel_left`, its left edge or None while hidden, which `ui_desk.room` and `ui_pad.room` read), shown and hidden by `ui.panel` (H, the desk's chip); the desk's × is `ui_desk._close`, the pad's `ui_pad.close`, each bringing a hidden panel back rather than leave the window empty, row 808; the two diagrams' shared geometry in `ui_diagram.py`, a leaf, so each module imports alone: `tests/contracts/test_kept_for_other_parts.py::test_every_module_imports_alone`) | param **bases** through `Param.set*`; table rows through the table's edit doors and `Learn` | only `app`, `hands/panel.py` and the `ui*` modules import `ui*`. By convention: no test holds it; `graphview` imports no imgui (`tests/panel/test_import_walls.py::test_graphview_imports_no_imgui`) and edits only through the table's own calls and the loadable patch's `graph` section |
 | **Media** | `media/` (`frame`, `source`, `ids`, `pool`, `adapters`, `still`, `video`, `proxy`, `transport`, `mixer`, `channels`, `folder`, `thumbs`, `live`, `ndi`, `syphon`, `camera`, `panel`, `publish`), `media_tex.py`, `ui_media.py` | the patch's media channels (`MediaState`: bins, sources, transports; which letters, `Channels.hold` from the graph section, `params.declare_channels`), the media folder (`MediaFolder`), live kinds, the built-in `panel:graph` (`media.panel.PanelSource`, 2026-11-02: the GRAPH canvas off `outputs.CanvasTap`, answered by `app.MediaResolver.builtin` before the devices' feeds; `media.live.SharedSource` is what it and `LiveSource` share — holders under one lock, the newest frame, the status words; whether GRAPH is drawing is read from the panel, `Panel.canvas_px`, through `on_page`), the publishers; `ui_media.body` (a channel node's side pane on GRAPH, its whole editor: picture, bin, the library as a picker for one cell, transport); `MediaTextures` (a texture per channel the patch has, `keep` releasing a deleted one's at the graph's rebuild; one wrapper per distinct GPU texture — name, size and the source's generation, every channel's together) on the renderer; a keyed channel's black is clear (plan 87: `media_tex.Key`, `key_of`, `FIT_FS`'s key modes, in `Renderer._media_fit` through `_fit_pass`, feathered by `_key_ramp`) | nothing in the registry: `media.<c>.*` params are read when a channel polls; `MediaTextures` writes textures, `publish` hands finished frames to Syphon / NDI | `import hyperspace.app` imports none of `av`, `pillow_heif`, `syphon`, `cyndilib`, `AVFoundation`: each adapter library is imported inside the function that opens a source (`tests/host/test_boundary.py`); the render graph reaches a channel duck-typed (`graph.MEDIA_CHANNELS`, the letters a channel may have, held equal to `channels.CHANNELS` by a test; which a patch has, `GraphSpec.channel_letters`); the frame thread never decodes, resizes, scans or joins (below); a `segment` (plan 39) wired straight from a channel whose newest `MediaFrame` has CPU pixels (a camera, NDI) and a cover fit hands the worker that array (`Renderer.media_now`) and no readback runs — the shortcut changes where the worker reads, never what is wired |
 | **Library** | `library.py`, `loadable.py`, `patches.py`, `config.py` | the library root (`Library.home`: module presets, loadable patches, patches (plan 40, §3.11), installs — the home, or the folder `[library] path` names; one tier since 2026-10-28: nothing ships with the app, every loadable patch is yours; loadable patches in folders, plan 48), the machine home (`Library.machine`: `last_install`, the trash since plan 48), the desk's bank of twenty-four, `config.toml` (its `[[devices]]` list checked per entry, else the default list; an older form refused whole, `config.older_form`; `config.read_devices` for the registry's watch) | bases through `Registry.restore`; a loadable patch load replaces the table's performer rows, desk layer and macros | `library` imports `params` and `undo` (and `routing`, `preset` lazily), never `config` |
@@ -82,8 +82,8 @@ and `masks` (plan 39) import only `glsl`, and `outputs` only `glsl` and `surface
 and the hot reloader's order test).
 
 **Old files are the tool's, never the app's.** The app reads the current
-schema of each of its files only — a loadable patch `hyperspace.loadable/15`
-(`schema.refusal`), a patch `hyperspace.patch/6` (`patches.forward`), an
+schema of each of its files only — a loadable patch `hyperspace.loadable/16`
+(`schema.refusal`), a patch `hyperspace.patch/7` (`patches.forward`), an
 install file `hyperspace.install/1` (`library.install_refusal`),
 `config.toml` without `[overlay]`, the device tables or `[library] git`
 (`config.older_form`), `hands.json` `hyperspace.hands/3` (`hands.core.refusal`),
@@ -112,7 +112,7 @@ specs an old file's depths are measured against), `idrule` (every node of
 an id-rule kind and its params named by today's rule, `<kind>.<n>` from 1:
 run first, so the older steps read today's names, and again last over what
 they wrote), and `bindings` (a
-machine's `bindings.json`, or its old MIDI map, to `hyperspace.bindings/5`)
+machine's `bindings.json`, or its old MIDI map, to `hyperspace.bindings/6`)
 — which only the tool, other tools and the tests import; nothing under `hyperspace/` does
 (`tests/library/test_old_files_refused.py`, `tests/library/test_machine_files_lifted.py`).
 `devices.json` and `displays.json` have had one schema each. **The graph
@@ -281,7 +281,7 @@ LAYER      scene(cover)      the faces' mask, `scene.cover`, only where a wire t
 COMPOSITE  composite.<n>   `over` laid on `under`, `under` over the ground at the composite's
                       own `under_alpha` (a channel straight in: its own fit at that alpha);
                       a scene wired into `over` clears see-through
-EFFECT     acid … palette, acid.slot.2 …   one node per wired effect instance, and a pass
+EFFECT     acid.1 … palette.1, acid.1.slot.2 …   one node per wired effect instance, and a pass
                       per slot past the first (plan 89: the instance on another picture, the
                       one set of knobs); on, its pass over its input into a
                       pool texture or its consumer; off, its input read through
@@ -351,7 +351,7 @@ recorded before them (`tests/render/test_golden_frames.py`).
 
 **Effects as nodes; placement** (plan 30, plan 33). Plan 30 made effects
 nodes; plan 33 removed the stack they sat in. Every effect instance is an
-`Effect` node (one `image` in, an image out, its params `fx.<name>.*`,
+`Effect` node (one `image` in, an image out, its params `<name>.*`,
 its pass `FxChain.run_one`), and it exists only where the loadable patch's graph
 wires it: there is no order and no target. (Plan 33's **run** — the
 effects wired from `frame` to `fx.image`, ending in an `Fx` node — is
@@ -548,7 +548,7 @@ a frame, `Renderer.pose_shape`, and drawn through each eye, `draw_posed`; plan 9
 `view.CloudState`), `pattern`,
 `hands[.n]` with its
 `.layer` and `.guide`, `channel.<c>`, effects and their slots (plan 89:
-`acid.slot.2`, declared by the effect's `"slots"`, drawn as ports of its one
+`acid.1.slot.2`, declared by the effect's `"slots"`, drawn as ports of its one
 node — the copy node is gone), and the
 outputs. `frame`, `fx`, `grounded`, `capture` and `cover` are not nodes of
 the section, and there are no pipelines: the old per-pipeline run is wires
@@ -683,7 +683,7 @@ no edge is hidden, and a window shows only its own wires.
   migrate to `scene → lookback → dream → composite → output`.
 - **Schema `/7`.** A save writes `/7` only; `graphmigrate` lifts `/4`-`/6`
   by an explicit one-way migration, and `tools/migrate_library.py` rewrites
-  a library with it (today: to `/14`, the one schema the app reads). The depths onto
+  a library with it (today: to `/16`, the one schema the app reads). The depths onto
   the effects' retapered params are moved without a schema bump
   (`units["fx.depth"]` marks a file; `tools/retaper_routes.py`, wave 0 T1).
 - **A new loadable patch and "preset only".** `LoadedPatch.new` lays `shape → scene →
@@ -895,7 +895,7 @@ only reads.
 ### 3.1 The registry
 
 Every settable thing is a `Param` with a stable id (`view.bright`,
-`rot.rate.XY`, `band.2.atk`, `fx.acid.speed`, `lfo.1.depth`, `macro.3`), a
+`rot.rate.XY`, `band.2.atk`, `acid.1.speed`, `lfo.1.depth`, `macro.3`), a
 `params.Kind` — `CONTINUOUS`, `ENUM`, `TOGGLE`, `TRIGGER`, `TEXT` — and a
 `get` / `put` pair onto the live object it is a view of.
 `params.build_registry` declares the whole surface. Flags:
@@ -922,12 +922,24 @@ panel and node mode (`graphview.param_ids`) and a patch's members
 (`patches._Members.owns`, `_Renamer.param`) need no table for these kinds;
 a per-node param is the patch's part whatever its node
 (`params.part_of_id`). The renderer reads the store once a frame
-(`graph.Frame.nodes`, `Frame.state`, `ViewState.selects`). The kinds not
-yet under the rule (the shape, the pattern, a scene's eye, an effect, a
-hands node, a channel, an output) keep their ids, their owners in
-`graphview.OWNERS` and `patches._param_rows`, and their prefixes in
-`graph.PARAM_PREFIX` (DEBT `world-first-instance-is-special`,
-`world-ownership-tables-disagree`).
+(`graph.Frame.nodes`, `Frame.state`, `ViewState.selects`). **An effect
+node** is under the same rule, its kind its effect file
+(`view.is_effect_kind`: the effects folder's files and any an `FxState`
+met, never a graph word, `view.GRAPH_WORDS`, which `FxState.load` refuses in words): `<file>.<n>` from 1 (`acid.1`), its params `<node id>.<key>`
+(`acid.1.mix`, group `fx`, `fx.declare`), its values a `view.EffectState`
+in `ViewState.nodes` under its id — `FxState.values` is that store's
+effect states (`FxState.bind`, which `params.build_patch` calls with the
+view's store), and its phases and clocks are keyed by the same id. Its
+slots past the first are `<node id>.slot.<k>` (`acid.1.slot.2`), the
+first its own ports (DEBT `effect-first-slot-is-the-effect`). Its params
+are read off their ids (`view.effect_owner`, within `node_owner`), so the
+canvas, the side panel, node mode and a patch's members need no table for
+it; a slot shows its effect's knobs. `fx.face_map` is the one `fx` param
+no effect owns: the shape's (`graphview.OWNERS["fx"]`). The kinds not yet
+under the rule (the shape, the pattern, a scene's eye, a hands node, a
+channel, an output) keep their ids, their owners in `graphview.OWNERS` and
+`patches._param_rows`, and their prefixes in `graph.PARAM_PREFIX` (DEBT
+`world-first-instance-is-special`, `world-ownership-tables-disagree`).
 
 A continuous param has a **taper** (`tapers.py`): an integer position ↔
 value map, exact on every detent
@@ -1292,7 +1304,7 @@ is an ordinary, ownable, persistent param:
 
 ```text
 hand:right.y ──position──▶ lfo.1.depth     lfo:0 ──push──▶ view.bright
-lane:0 ──push──▶ macro.2     hand:left.y ──position──▶ fx.acid.mix  × macro.2's depth subscriber
+lane:0 ──push──▶ macro.2     hand:left.y ──position──▶ acid.1.mix   × macro.2's depth subscriber
 ```
 
 A macro acts only through its **subscribers** (`routing.Macro`, `Sub`;
@@ -1387,7 +1399,7 @@ referee and `dispatch`; a meta row learned on one deck is every
 deck's. One deck today.
 
 `<home>/bindings.json`, schema `routing.SCHEMA`
-(`hyperspace.bindings/5`), holds the **meta controller's controls** only: the
+(`hyperspace.bindings/6`), holds the **meta controller's controls** only: the
 keys, the pad, OSC hit rows, the invariant and global-layer MIDI rows,
 and the sink rows (plan 27; with `"sinks_seeded"`, the roles whose old
 `send` list has been translated). Its top-level `"profile"` says which
@@ -1403,7 +1415,7 @@ factory meta table is exported to `hyperspace/bindings.default.json`
 (`python -m hyperspace.routing`;
 `tests/routing/test_factory_table.py::test_bindings_default_json_is_the_factory_table`).
 
-On load (`Bindings.load`) the app reads a `hyperspace.bindings/5` file of
+On load (`Bindings.load`) the app reads a `hyperspace.bindings/6` file of
 the meta controller's rows and nothing else (`routing.refusal`): an older
 schema, a file an earlier build wrote (it holds `pad_layout`), a loadable
 patch's part (a performer or patch-layer row, `macros`, `values`), a row
@@ -1545,7 +1557,7 @@ patch-layer desk rows and modifiers a loadable patch keeps only its overrides
 of). A desk template carries rows and nothing of the graph; a **patch**
 carries a region of the graph and every row inside it, with its edge.
 
-**The file.** `<library>/patches/<slug>.json`, `hyperspace.patch/6` (an older one the tool lifts), a
+**The file.** `<library>/patches/<slug>.json`, `hyperspace.patch/7` (an older one the tool lifts), a
 document kind of `library.Library` (`PATCHES`, `read_patch`, `save_patch`)
 that is listed, hidden, renamed and trashed like a loadable patch, but **spawned,
 never loaded**. Its keys are the loadable patch's own — `nodes`, `wires`,
@@ -1659,7 +1671,7 @@ docstring has the rest.
 
 | Module | For | Names | Rule (held by) |
 |---|---|---|---|
-| `params.py` | the registry: ids, base vs effective, the once-a-frame `apply()` | `Param` (`follow`, plan 64: the object moved by its owner — a fractal's re-root — the base moving with it once, held or not), `Registry` (`missing`: the ids of a list no param has), `Kind`, `build_registry`, `PATCH_GROUPS` / `SHARED_META_GROUPS`, `F_KEYS`, `pan_world`, `declare_nodes`, `NODE_PARAMS`, `NodeParams`, `node_store`, `node_ids`, `node_of_param`, `is_node_param`, `declare_keys`, `key_ids` (the id rule's params over the node-state store, §3.1; a cloud's look, pose and copies by the shape's own two helpers `_turn_params` and `_copy_params`), `instance_id` (the kinds not under the id rule), `declare_channels`, `is_media_id`, `declare_scenes`, `is_eye_id`, `EYE_KEYS` (plan 92 phase 2: a scene past the first's eye, `eye.<n>.fov` / `.distance` / `.yaw` / `.pitch`; the first's `eye.fov`, `eye.distance` the view's, no orbit), `retaper_depths` (a document's depths onto the effects' retapered params read as they were; `UNITS` marks a saved one) | never imports an adapter; every persisted group is performance or meta controller (`tests/registry/test_flags_and_layers.py::test_every_param_of_the_app_is_in_exactly_one_layer`); `Kind` keeps its identity across a reload (`tests/host/test_hot_reload.py::test_an_enum_keeps_its_identity_across_a_reload`) |
+| `params.py` | the registry: ids, base vs effective, the once-a-frame `apply()` | `Param` (`follow`, plan 64: the object moved by its owner — a fractal's re-root — the base moving with it once, held or not), `Registry` (`missing`: the ids of a list no param has), `Kind`, `build_registry`, `PATCH_GROUPS` / `SHARED_META_GROUPS`, `F_KEYS`, `pan_world`, `declare_nodes`, `NODE_PARAMS`, `NodeParams`, `node_store`, `node_ids`, `node_of_param`, `is_node_param`, `declare_keys`, `key_ids` (the id rule's params over the node-state store, §3.1; a cloud's look, pose and copies by the shape's own two helpers `_turn_params` and `_copy_params`), `is_instance_id` (a hands node past the first), `declare_channels`, `is_media_id`, `declare_scenes`, `is_eye_id`, `EYE_KEYS` (plan 92 phase 2: a scene past the first's eye, `eye.<n>.fov` / `.distance` / `.yaw` / `.pitch`; the first's `eye.fov`, `eye.distance` the view's, no orbit), `retaper_depths` (a document's depths onto the effects' retapered params read as they were; `UNITS` marks a saved one) | never imports an adapter; every persisted group is performance or meta controller (`tests/registry/test_flags_and_layers.py::test_every_param_of_the_app_is_in_exactly_one_layer`); `Kind` keeps its identity across a reload (`tests/host/test_hot_reload.py::test_an_enum_keeps_its_identity_across_a_reload`) |
 | `motion.py` | the envelope followers the analyzer is made of, and a damped spring, for any signal; a spring set by perceptual duration and bounce (Apple's model), exactly a frequency and a damping ratio (`spring_hz`, `spring_feel`, the named `SPRINGS`); what a feel does to a jump (`response`, `settle`) | `pole`, `follow`, `spring`, `Motion`, `Follower`, `response`, `settle`, `spring_hz`, `SPRINGS`, `DEFAULT_ROUTE_FEEL` (the feel a new route is made with) | the chain still matches the frozen oracle (`tests/render/test_shapes.py`); the spring is exact at any dt; a response is what a Follower stepping frame by frame lands on; a spring file written as hz / damp reads as the same spring (`tests/routing/test_motion.py`) |
 | `tapers.py` | position ↔ value for every fader | `Taper`, `exp_zero`, `exp_pure`, `exp_time`, `lin_t`, `lin_db`, `count`, `exp_signed` (the effects' speed: a hard zero in the middle, exponential either side), `exp_amount` (an amount's zero-safe log: off at 0, then its octaves) | exact round trip on every detent (`tests/panel/test_widgets_write_the_base.py::test_every_taper_round_trips_a_fader_position`, `tests/registry/test_tapers.py`) |
 | `routing.py` | the table, the file, the referee, the desk's layers, the macros, the modifiers, the modulation pass in dependency order, the banks and the sequencer stepped in it | `Binding`, `Bindings` (`modifiers`, `set_modifiers`, `set_modifier_input`), `Router` (`modgraph`, `build_modgraph`, `modgraph_notes`, `use_lfos`, `use_bank`, `bank`, `use_sequencer`, `modulate`, `felt_now`, `felt_lanes`), `BANKS`, `BUILTIN_LANES`, `declare_modifiers`, `Macro` / `Sub`, `Owned`, `act`, `referee`, `register_desk`, `led_level`, `LOOP_KEY_ROWS`, `refusal`, `seed_factory` | §3.3–§3.8; imports nothing above it (`tests/routing/test_import_walls.py`); `tests/routing/test_factory_table.py`, `tests/devices/test_desk_dispatch.py`, `tests/routing/test_macros.py`, `tests/devices/test_hands_rows.py` |
@@ -1721,7 +1733,7 @@ docstring has the rest.
 | `control.py` | the headless half of the analyzer page: band selection and layout, the band presets a desk opens and reloads, a band's reset | `Control` | a desk's preset open and reload are the library's own module-preset load; a band's reset goes to the current preset's strip and never changes the layout (`tests/audio/test_band_controls.py`) |
 | `library.py` | the library root (`Library.home`) and the machine home (`Library.machine`), document kinds (loadable patches; patches, spawned never loaded, plan 40), module presets (none for `NO_PRESETS`: fx, hands), installs, the bank, the trash — one tier since 2026-10-28: nothing ships, every loadable patch deletable and renameable | `Library`, `Project`, `Marks`, `SLOTS`, `RENAMABLE`, `scene_doc`, `to_trash`, `next_name`, `path_slug`, `bank_doc`, `PATCHES`, `read_patch`, `save_patch`, `NO_PRESETS`, `CLOUDS_BACKUP` (plan 93: a pre-`/13` loadable patch kept beside itself before its first rewrite) | a file is copied to the trash before it is overwritten or deleted; a load never rewrites a show; every write is atomic; a shared library missing at launch is never created and refuses every write; never imports `config` (`tests/library/test_trash.py`, `tests/library/test_what_a_load_replaces.py`, `tests/library/test_shared_folder.py`) |
 | `interfaces.py` | the audio interfaces the build knows as node groups: the interface (`audio-in`) and one analyzer per input; `tools/interface_groups.py` writes them into a library | `Interface`, `INTERFACES`, `by_slug`, `devices_of`, `group_doc` | the meta controller's side of the patch wall (`tests/contracts/test_walls.py`); every group passes `patches.check` (`tests/graph/test_device_groups.py`) |
-| `loadable.py` | the loadable patch document kind: values, routes, desk, macros, module labels, the `graph` section (nodes and wires), the modifiers, the banks' membership (`lfos`, `envs`), the GRAPH page's layout, and since plan 40 its `groups` (written only when one exists); since plan 64 its `dive` (written only while the view is inside a fractal, no schema of its own: row 889) and its `fractal` settings (only for a fractal look: row 902); every save `hyperspace.loadable/15`, the one schema a load reads (`schema.refusal`: any other refused whole, in words) | `LoadedPatch` (`load`, `load_doc`, `document`, `signature`, `layout`, `template_at_load`, `live_groups`, `settle_groups`, `group_high`, `parts`, `banks`), `SAVE_SCHEMA`, `VERSIONS`, `GraphSection`, `GRAPH_KEY`, `MODIFIERS_KEY`, `LAYOUT_KEY`, `GROUPS_KEY`, `DIVE_KEY`, `FRACTAL_KEY`, `read_groups`, `group_entry`, `merge_modifiers` | a load lands every performance base and replaces every performer row, never a shared meta param; a route onto a non-modulatable param is dropped with a note; an older file is refused, nothing landed and the file untouched (`tests/library/test_what_a_load_replaces.py`, `tests/library/test_old_files_refused.py`) |
+| `loadable.py` | the loadable patch document kind: values, routes, desk, macros, module labels, the `graph` section (nodes and wires), the modifiers, the banks' membership (`lfos`, `envs`), the GRAPH page's layout, and since plan 40 its `groups` (written only when one exists); since plan 64 its `dive` (written only while the view is inside a fractal, no schema of its own: row 889) and its `fractal` settings (only for a fractal look: row 902); every save `hyperspace.loadable/16`, the one schema a load reads (`schema.refusal`: any other refused whole, in words) | `LoadedPatch` (`load`, `load_doc`, `document`, `signature`, `layout`, `template_at_load`, `live_groups`, `settle_groups`, `group_high`, `parts`, `banks`), `SAVE_SCHEMA`, `VERSIONS`, `GraphSection`, `GRAPH_KEY`, `MODIFIERS_KEY`, `LAYOUT_KEY`, `GROUPS_KEY`, `DIVE_KEY`, `FRACTAL_KEY`, `read_groups`, `group_entry`, `merge_modifiers` | a load lands every performance base and replaces every performer row, never a shared meta param; a route onto a non-modulatable param is dropped with a note; an older file is refused, nothing landed and the file untouched (`tests/library/test_what_a_load_replaces.py`, `tests/library/test_old_files_refused.py`) |
 | `config.py` | `config.toml`: defaults, reading, `[[output.screens]]`, `[[devices]]` (checked per entry, else `DEFAULT_DEVICES`; a hands entry's `out` → `hands-daw`; every MIDI entry listed off → no MIDI port look); an older form refused whole (`older_form`) | `DEFAULTS`, `load`, `loads`, `older_form`, `screens`, `number`, `devices`, `read_devices`, `DEVICE_TABLES`, `DEFAULT_DEVICES`, `MIDI_OUT`, `DAW_ROLE` | a bad value is its default with a note, never a raise (`tests/library/test_config.py`) |
 | `undo.py` | undo and redo with no write hook; three stacks since plan 44 D5b, one per `Deck` scoped to its loadable patch (`only`) and the meta controller's, and one more for each environment device with settings of its own (an analyzer device: `deck.DeviceStacks`, its params alone, its band layout as what is loaded), and `here` says which ⌘Z reaches | `Undo` (`beside`: state a restore of the camera carries, row 1018; `watches_reg`), `watched`, `alike`, `own` (a base with the `Param.follow` moves made since put on, row 1018), `install`, `install_meta`, `install_device`, `device_stack`, `push_device`, `DEVICE`, `here`, `where`, `push`, `push_on`, `push_meta`, `by_hand`, `on_air`, `takes_back`, `SETTLE_S`, `LIMIT` | a leaf (`tests/undo/test_safety_net.py::test_undo_imports_nothing_from_the_package`); §3.2 (`tests/support/undo`) |
 | `groupwords.py` | what the panel calls a param group where that is not its saved key (wave 4 AZ, rows 737–738) | `GroupWords`, `GROUPS`, `group_word`, `group_title`, `group_part`, reached from `undo.py` through `Registry.group_word` | a leaf; `tests/audio/test_analyzer_words.py` |
@@ -2014,9 +2026,10 @@ pattern's phase. METER and PULSE also read the analyzer's lanes directly
 (`u_levels`, §2). While the FACES page is open the renderer draws a
 swatch of each mode in turn for its chips.
 
-**Effects.** Each `shaders/fx/*.glsl` file is an effect; its uniforms
-become `fx.<name>.*` params (`fx.declare`). Since plan 33 there is no
-`fx.<name>.order`, no `fx.<name>.target` and no faces chain: an effect is
+**Effects.** Each `shaders/fx/*.glsl` file is an effect; each node of it,
+`<file>.<n>` from 1 (the id rule, §3.1), has its uniforms as params
+`<node id>.<key>` (`acid.1.amount`, `fx.declare`) over its values in the
+node store. There is no order, no target and no faces chain: an effect is
 a `graph.Effect` node where the loadable patch's graph wires it (the run
 `frame → … → fx.image`, a branch onto `shape.faces`, `pattern.media`,
 a composite's `under` or `over`, an output or an `aux`), running its pass

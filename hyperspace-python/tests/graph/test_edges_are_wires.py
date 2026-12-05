@@ -101,8 +101,8 @@ def test_the_migration_wires_the_depth_for_laid_depth():
 
 def test_through_on_a_depth_laid_frame_wires_its_composites_depth():
     spec = G.read_graph(migrated({"nodes": [{"kind": "hands", "laid": "depth"}],
-                                  "wires": [{"from": "frame", "to": "acid.image"},
-                                            {"from": "acid", "to": "fx.image"}]}))
+                                  "wires": [{"from": "frame", "to": "acid.1.image"},
+                                            {"from": "acid.1", "to": "fx.image"}]}))
     got = W.through_wires(spec, 1)
     comp = next(e for e in got if e.get("kind") == "composite")
     assert comp["blend"] == "depth"

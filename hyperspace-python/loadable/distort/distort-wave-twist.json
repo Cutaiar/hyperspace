@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/15",
+ "schema": "hyperspace.loadable/16",
  "name": "distort-wave-twist",
  "note": "Each ring from the centre turns against the next. The sub band pushes Amount. The right hand's height brings in the colour split; the left hand's height moves how many rings.",
  "graph": {
@@ -21,10 +21,10 @@
    },
    {
     "from": "scene",
-    "to": "wave.image"
+    "to": "wave.1.image"
    },
    {
-    "from": "wave",
+    "from": "wave.1",
     "to": "output.all.image"
    },
    {
@@ -50,28 +50,28 @@
   "view.speed": 0.3,
   "view.bright": 1.35,
   "camera.zoom": 1.5,
-  "fx.wave.on": true,
-  "fx.wave.amount": 0.06,
-  "fx.wave.waves": 3.0,
-  "fx.wave.along": 1,
-  "fx.wave.drift": 0.4
+  "wave.1.on": true,
+  "wave.1.amount": 0.06,
+  "wave.1.waves": 3.0,
+  "wave.1.along": 1,
+  "wave.1.drift": 0.4
  },
  "routes": [
   {
    "source": "lane:0",
-   "target": "fx.wave.amount",
+   "target": "wave.1.amount",
    "op": "push",
    "value": 0.25
   },
   {
    "source": "hand:right.y",
-   "target": "fx.wave.split",
+   "target": "wave.1.split",
    "op": "push",
    "value": 0.8
   },
   {
    "source": "hand:left.y",
-   "target": "fx.wave.waves",
+   "target": "wave.1.waves",
    "op": "push",
    "value": 0.4
   },

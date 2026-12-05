@@ -179,10 +179,10 @@ def test_a_face_pass_that_raises_leaves_the_frame_and_the_window_bound(ctx):
     r._seed_vao = Raises("again")                    # and an error does not outlive its pass:
     fdraw(ctx, r, face_view(c, pattern=2))
     assert r.face_error
-    r.fx.state.values["plasma"]["on"] = False        # nothing aimed at the faces any more
+    r.fx.state.values["plasma.1"]["on"] = False        # nothing aimed at the faces any more
     fdraw(ctx, r, face_view(c, pattern=2))
     assert r.face_error == ""
-    r.fx.state.values["plasma"]["on"] = True
+    r.fx.state.values["plasma.1"]["on"] = True
     r._seed_vao = vao
 
     r = carded(Renderer(ctx, fx=aimed("plasma")), c)
@@ -407,7 +407,7 @@ def test_a_raising_view_falls_back_to_its_ground_and_the_rest_are_drawn(ctx, mon
         m.setattr(FxChain, "run_one",
                   lambda self, *a: (_ for _ in ()).throw(RuntimeError("chain")))
         broken, hands_only = run(ctx, r, (vs := views(ctx, S_(), S_(scene=False))))
-        assert vs[0].error == "shown(warp): RuntimeError: chain" and vs[1].error == ""
+        assert vs[0].error == "shown(warp.1): RuntimeError: chain" and vs[1].error == ""
         assert np.array_equal(broken, want_hands) and np.array_equal(hands_only, want_hands)
         win = fbo(ctx)
         win.use()
@@ -490,7 +490,7 @@ def _timed_rig(ctx, timer_ctx=None):
     the hands on, and a framebuffer."""
     from hyperspace.render import PassTimer
 
-    r = rig(ctx, effects=("warp",), echoes=True)
+    r = rig(ctx, effects=("warp.1",), echoes=True)
     if timer_ctx is not None:
         r.timer = PassTimer(timer_ctx)
     return r, fbo(ctx)
@@ -501,13 +501,13 @@ def _gpu_renderer(ctx):
     switched off, wave fed by the scene and reaching nothing."""
     r = render.Renderer(ctx)
     r.ghost.state.on = False
-    for n in ("kaleido", "wave", "acid"):
-        r.fx.state.values[n].update(on=True, mix=1.0)
-    r.fx.state.values["acid"]["on"] = False
+    for n in ("kaleido.1", "wave.1", "acid.1"):
+        r.fx.state.values[n if "." in n else f"{n}.1"].update(on=True, mix=1.0)
+    r.fx.state.values["acid.1"]["on"] = False
     assert not r.fx.compile_all()
-    r.wiring = _wire(("shape", "scene.geometry"), ("scene", "kaleido.image"),
-                     ("kaleido", "acid.image"), ("acid", "output.1.image"),
-                     ("scene", "wave.image"),
+    r.wiring = _wire(("shape", "scene.geometry"), ("scene", "kaleido.1.image"),
+                     ("kaleido.1", "acid.1.image"), ("acid.1", "output.1.image"),
+                     ("scene", "wave.1.image"),
                      nodes=({"kind": "effect", "file": "kaleido"},
                             {"kind": "effect", "file": "wave"},
                             {"kind": "effect", "file": "acid"}))
@@ -566,7 +566,7 @@ def test_the_gpu_timer_failing_or_asked_never_changes_the_frame(ctx, how):
             for a, b in zip(pv, av, strict=True):
                 assert np.array_equal(_px(a.target), _px(b.target)), k
             assert plain.stats["effects"] == asked.stats["effects"]
-        assert "wave" not in asked._graph.nodes       # still never built
+        assert "wave.1" not in asked._graph.nodes       # still never built
 
 
 # ---- the window is bound again on every exit ----

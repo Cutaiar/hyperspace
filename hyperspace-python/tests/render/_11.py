@@ -45,8 +45,8 @@ def aimed(*names, face_map=0, **values):
     fx = FxState()
     fx.face_map = face_map
     for n in names:
-        fx.values[n].update(on=True, **values)
-    fx.aimed = tuple(names)
+        fx.values[n if "." in n else f"{n}.1"].update(on=True, **values)
+    fx.aimed = tuple(n if "." in n else f"{n}.1" for n in names)
     return fx
 
 
@@ -58,7 +58,7 @@ def wire(r, s):
 
     st = r.fx.state
     values = state_values(st)
-    values.update({f"fx.{n}.target": 1 for n in getattr(st, "aimed", ())})
+    values.update({f"{n}.target": 1 for n in getattr(st, "aimed", ())})
     values["view.media"] = int(getattr(s, "media", 0) or 0)
     words = wiring_for(values, specs_of(st), wired=False)
     if getattr(r, "echoes", False):

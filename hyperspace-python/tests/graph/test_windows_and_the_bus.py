@@ -114,12 +114,12 @@ def test_a_wired_window_shows_its_picture_and_no_other_window_moves(ctx):
             r.wiring = wired_wiring(wired_of(r, section))
         return r, run(ctx, r, views(ctx, S(), S()), frames=2)
 
-    r, (a1, a2) = frame(("warp",), {"wires": _wires(("history", "output.2.image"))})
-    _, (b1, _) = frame(("warp",), None)
+    r, (a1, a2) = frame(("warp.1",), {"wires": _wires(("history", "output.2.image"))})
+    _, (b1, _) = frame(("warp.1",), None)
     _, (c1, _) = frame((), None)
     assert np.array_equal(a1, b1) and np.array_equal(a2, c1) and not np.array_equal(a1, a2)
     assert r.stats["chain_runs"] == 1 and r.stats["routes"][1] == ("shown(scene)", False)
-    assert r.stats["routes"][0] == ("shown(warp)", False)
+    assert r.stats["routes"][0] == ("shown(warp.1)", False)
 
     # `hands-glass-only`: ghost in the scene, ghost.2 the layer, wired to
     # output 2's hands only — output 2 is output 1 plus hands 2 laid over

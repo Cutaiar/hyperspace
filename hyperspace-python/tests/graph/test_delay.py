@@ -63,9 +63,9 @@ def _stack_rig(ctx, sec, depth=4, frames=1, values=None):
     spec = G.read_graph(sec, effects=set(FxState().specs))
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
-    r.fx.state.values["colour"].update({"on": True, "saturation": 1.0, "value": 1.0})
+    r.fx.state.values["colour.1"].update({"on": True, "saturation": 1.0, "value": 1.0})
     for name, v in (values or {}).items():
-        r.fx.state.values[name].update({"on": True, **v})
+        r.fx.state.values[name if "." in name else f"{name}.1"].update({"on": True, **v})
     s = _faces()
     s.nodes["delay.1"] = DelayState(depth=depth, frames=frames)
     return r, s
@@ -75,15 +75,15 @@ STACKED = {"frame": "wired", "nodes": [{"kind": "delay"}, {"kind": "effect", "fi
            "wires": [{"from": "shape", "to": "scene.geometry"},
                      {"from": "scene", "to": "output.all.image"},
                      {"from": "scene", "to": "delay.1.image"},
-                     {"from": "delay.1", "to": "trail.stack"},
-                     {"from": "trail", "to": "output.2.image"}]}
+                     {"from": "delay.1", "to": "trail.1.stack"},
+                     {"from": "trail.1", "to": "output.2.image"}]}
 
 
 def _stacked_graph(sec):
     spec = G.read_graph(sec, effects={"trail"})
     assert not spec.notes, spec.notes
     return G.build_graph([View(Switches(), (10, 10)), View(Switches(), (10, 10))],
-                         spec.wiring(), effects=("trail",))
+                         spec.wiring(), effects=("trail.1",))
 
 
 def _views(ctx, size, n=2):
@@ -386,8 +386,8 @@ def test_a_delay_is_read_fitted_by_cover_into_another_size(ctx):
     # for column through Read at 0 as through the delay itself
     from hyperspace.view import ResizeState
 
-    sec = _stack_wired(("line", "resize.1.image"), ("resize.1", "delay.1.image"),
-                       ("delay.1", "read.stack"), ("read", "output.1.image"),
+    sec = _stack_wired(("line.1", "resize.1.image"), ("resize.1", "delay.1.image"),
+                       ("delay.1", "read.1.stack"), ("read.1", "output.1.image"),
                        ("delay.1", "output.2.image"), nodes=("colour", "line", "read"))
     sec["nodes"].append({"kind": "resize"})
     r, s = _stack_rig(ctx, sec, depth=2,

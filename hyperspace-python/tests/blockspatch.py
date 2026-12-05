@@ -4,7 +4,7 @@ example uses.
     cells   (a value: the cell's number, its size riding along)
         ─▶ waveform (Shape, Drift, Phase ¼) ─▶ cell action.image
     cells.2 (Out place: the pixel's place in its cell) ─▶ cell action.field
-    cell action (Action, Amount, Angle) ─▶ displace.field (Amount 0.5, Split)
+    cell action (Action, Amount, Angle) ─▶ displace.1.field (Amount 0.5, Split)
 
 Cell action's push is in half frame heights, so Displace at its top Amount
 (0.5) pushes by it exactly.
@@ -23,10 +23,10 @@ NODES = [{"kind": "effect", "file": "cells"},
          {"kind": "effect", "file": "waveform"},
          {"kind": "effect", "file": "cellaction"},
          {"kind": "effect", "file": "displace"}]
-WIRES = [{"from": "cells", "to": "waveform.image"},
-         {"from": "waveform", "to": "cellaction.image"},
-         {"from": "cells.2", "to": "cellaction.field"},
-         {"from": "cellaction", "to": "displace.field"}]
+WIRES = [{"from": "cells.1", "to": "waveform.1.image"},
+         {"from": "waveform.1", "to": "cellaction.1.image"},
+         {"from": "cells.2", "to": "cellaction.1.field"},
+         {"from": "cellaction.1", "to": "displace.1.field"}]
 
 
 def pairs(v: dict) -> int:
@@ -38,7 +38,7 @@ def pairs(v: dict) -> int:
 
 
 def blocks_patch(v: dict, height: int) -> dict[str, dict]:
-    """Blocks' values (`fx.blocks.<key>` without the prefix), drawn `height`
+    """Blocks' values (`blocks.1.<key>` without the prefix), drawn `height`
     pixels high → each node's."""
     on = v.get("on", True)
     grid = {"scale": height / v["cell"], "aspect": v["aspect"], "group": v["group"],

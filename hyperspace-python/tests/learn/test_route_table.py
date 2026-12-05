@@ -156,7 +156,7 @@ def test_a_one_sided_axis_on_a_zero_centred_param_pushes_up_from_the_base(rig):
         assert rate.value == pytest.approx(want, abs=1e-3), u
 
 
-@pytest.mark.parametrize("pid", ["view.plane.XY", "view.shape", "camera.reset", "fx.dream.steps"])
+@pytest.mark.parametrize("pid", ["view.plane.XY", "view.shape", "camera.reset", "dream.1.steps"])
 def test_a_discrete_or_whole_number_target_keeps_the_position_row(rig, pid):
     """A toggle, an enum, a trigger and a whole-number param keep the fader
     from any axis: a push about their base never crosses `MOD_ON` or reaches
@@ -218,7 +218,7 @@ def test_a_band_lane_and_an_lfo_land_as_calm_pushes_about_the_base(rig):
         # a depth the caller names still wins, as for a hand
         assert row_for("lane:2", p, depth=0.3).value == pytest.approx(0.3)
         assert row_for("lfo:0", p, depth=0.3).value == pytest.approx(0.3)
-    for pid in ("view.plane.XY", "view.shape", "camera.reset", "fx.dream.steps"):   # discrete
+    for pid in ("view.plane.XY", "view.shape", "camera.reset", "dream.1.steps"):   # discrete
         for src in ("lane:2", "lfo:0"):
             assert (row_for(src, reg[pid]).op, row_for(src, reg[pid]).value) == \
                 ("position", 1.0), (pid, src)
@@ -256,11 +256,11 @@ def test_every_new_route_has_the_default_feel_but_an_envelopes(rig):
     assert (DEFAULT_ROUTE_FEEL.dur, DEFAULT_ROUTE_FEEL.bounce) == SPRINGS["smooth"]
     for pid, kw in (("view.speed", {"centred": True}), ("rot.rate.XY", {}),
                     ("view.bright", {"centred": False}), ("view.bright", {}),
-                    ("view.plane.XY", {}), ("view.shape", {}), ("fx.dream.steps", {})):
+                    ("view.plane.XY", {}), ("view.shape", {}), ("dream.1.steps", {})):
         row = row_for("hand:3", reg[pid], **kw)
         assert row.motion == DEFAULT_ROUTE_FEEL, (pid, kw)
         assert row.to_json()["motion"] == {"mode": "spring", "dur": 0.5, "bounce": 0.0}
-    for pid in ("view.bright", "view.speed", "rot.rate.XY", "view.plane.XY", "fx.dream.steps"):
+    for pid in ("view.bright", "view.speed", "rot.rate.XY", "view.plane.XY", "dream.1.steps"):
         assert row_for("env:0", reg[pid]).motion is None, pid       # on any target
     # through a Learn, the row the table keeps carries it
     rig.learn.arm("view.bright")
@@ -284,7 +284,7 @@ def test_every_modulatable_param_takes_a_learn_from_each_axis_kind(rig):
     ps = [p for p in rig.reg if p.kind is Kind.CONTINUOUS and p.modulatable
           and part_of(p) != "shared_meta"]
     ids = {p.id for p in ps}
-    assert {"rot.rate.XY", "rot.rate.ZW", "fx.warp.drift", "fx.tripcolour.pulse",
+    assert {"rot.rate.XY", "rot.rate.ZW", "warp.1.drift", "tripcolour.1.pulse",
             "view.speed"} <= ids and len(ps) > 150
     for p in ps:
         for centred in (True, False):

@@ -12,7 +12,7 @@ def _wired(ctx, pairs, values, flip=False):
     r = Renderer(ctx)
     r.ghost.state.on = False
     for name, v in values.items():
-        r.fx.state.values[name].update(v)
+        r.fx.state.values[name if "." in name else f"{name}.1"].update(v)
     # a wired frame, as every saved patch is now: no migration adds a wire
     # (without the marker the old frame's migration
     # fed `scene` in, and the test never met the unwired case)

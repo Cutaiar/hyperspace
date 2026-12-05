@@ -51,7 +51,7 @@ def _wired_renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values=
     if instances:
         st.set_instances(instances)
     for name, v in (values or {}).items():
-        st.values[name].update(v)
+        st.values[name if "." in name else f"{name}.1"].update(v)
     spec = G.read_graph(wired(*pairs, *FACTORY_FRAME, nodes=nodes), effects=set(st.specs))
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
@@ -166,28 +166,28 @@ def test_a_mute_toggle_or_value_reuses_the_graph_and_a_new_wiring_rebuilds_it(ct
     # graph object, and a rewire builds another. A wiring that says no run
     # has the empty one, whatever is switched on
     r = rig(ctx)
-    r.wiring = wired_wiring(O.read({"wires": [{"from": "frame", "to": "acid.image"},
-                                       {"from": "acid", "to": "warp.image"},
-                                       {"from": "warp", "to": "fx.image"}]}).wiring())
+    r.wiring = wired_wiring(O.read({"wires": [{"from": "frame", "to": "acid.1.image"},
+                                       {"from": "acid.1", "to": "warp.1.image"},
+                                       {"from": "warp.1", "to": "fx.image"}]}).wiring())
     vs = views(ctx, S())
     run(ctx, r, vs, frames=1)
     g = r._graph
     assert set(g.effects) == set(r.fx.state.specs) and len(g.effects) >= 12
-    assert _run_of(g, _end(g)) == ["acid", "warp"] == list(g.run)
-    r.fx.state.values["acid"]["on"] = True
+    assert _run_of(g, _end(g)) == ["acid.1", "warp.1"] == list(g.run)
+    r.fx.state.values["acid.1"]["on"] = True
     run(ctx, r, vs, frames=1)
     assert r._graph is g
-    r.wiring = wired_wiring(O.read({"wires": [{"from": "frame", "to": "warp.image"},
-                                       {"from": "warp", "to": "fx.image"}]}).wiring())
+    r.wiring = wired_wiring(O.read({"wires": [{"from": "frame", "to": "warp.1.image"},
+                                       {"from": "warp.1", "to": "fx.image"}]}).wiring())
     run(ctx, r, vs, frames=1)
-    assert r._graph is not g and _run_of(r._graph, _end(r._graph)) == ["warp"]
+    assert r._graph is not g and _run_of(r._graph, _end(r._graph)) == ["warp.1"]
     # no run said: the empty run, whatever is on
     r = rig(ctx)
     r.wiring = wired_wiring(G.Wiring())
     run(ctx, r, vs, frames=1)
     g = r._graph
     assert _run_of(g, _end(g)) == [] and g.run == ()
-    r.fx.state.values["acid"]["on"] = True
+    r.fx.state.values["acid.1"]["on"] = True
     run(ctx, r, vs, frames=1)
     assert r._graph is g and _run_of(g, _end(g)) == [] and not r.stats["fx_on"]
 
@@ -206,11 +206,11 @@ def test_a_hands_mute_strips_only_the_chain_that_window_alone_reads():
     records (or any reader outside the window's chain) keeps its hands, so
     one window's mute never reaches another's picture."""
     g = graph([Shows(through=True), Shows(scene=False, through=True)], look="trail",
-              effects=("fade", "trail"))
+              effects=("fade.1", "trail.1"))
     assert _names(g) == ["pattern", "shape", "hands", "scene", "scene(cover)", "hands.layer",
-                         "delay.1", "trail", "matte.1", "cut.1", "cut.2", "composite.3", "composite.1",
-                         "shown(composite.1)", "composite.2", "shown(composite.2)", "fade",
-                         "fade(key)", "resize.1", "delay.1(write)", "output.1", "output.2"]
+                         "delay.1", "trail.1", "matte.1", "cut.1", "cut.2", "composite.3", "composite.1",
+                         "shown(composite.1)", "composite.2", "shown(composite.2)", "fade.1",
+                         "fade.1(key)", "resize.1", "delay.1(write)", "output.1", "output.2"]
     assert g.nodes["composite.3"].inputs == {"under": g.nodes["scene"],
                                              "over": g.nodes["cut.2"], "depth": None}
     assert g.nodes["composite.1"].inputs == {"under": g.nodes["composite.3"],

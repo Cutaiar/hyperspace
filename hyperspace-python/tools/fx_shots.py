@@ -51,7 +51,7 @@ def shot(ctx, fbo, values: dict, frames: int, scene: bool = True) -> np.ndarray:
         if name in ("on", "mix"):
             setattr(fx, name, v)
         else:
-            fx.values[name].update(v)
+            fx.values[f"{name}.1"].update(v)
     r = Renderer(ctx, fx=fx)
     r.wiring = wiring_of(fx)  # its run as a load lands it
     s = view()
@@ -95,7 +95,7 @@ def main() -> None:
     p = OUT / "off.png"
     Image.fromarray(shot(ctx, fbo, {}, a.frames)).save(p)
     tiles.append(("off", p))
-    for name in FxState().names():
+    for name in sorted(FxState().files):
         if only and name not in only:
             continue
         p = OUT / f"effect-{name}.png"
@@ -108,7 +108,7 @@ def main() -> None:
     # the chain's cost: the heavy trip stack, render drained
     fx = FxState()
     for name, v in HEAVY.items():
-        fx.values[name].update(v)
+        fx.values[f"{name}.1"].update(v)
     for label, st in (("off", FxState()), ("tripping balls", fx)):
         r = Renderer(ctx, fx=st)
         r.wiring = wiring_of(st)  # its run as a load lands it

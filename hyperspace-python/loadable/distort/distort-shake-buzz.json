@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/15",
+ "schema": "hyperspace.loadable/16",
  "name": "distort-shake-buzz",
  "note": "The whole frame buzzes side to side, blurred across its travel, a camera on a speaker cabinet. It only shivers until the sub hits. The sub band pushes Amount. The right hand's height brings in the colour split; the left hand's height moves the rate.",
  "graph": {
@@ -21,10 +21,10 @@
    },
    {
     "from": "scene",
-    "to": "shake.image"
+    "to": "shake.1.image"
    },
    {
-    "from": "shake",
+    "from": "shake.1",
     "to": "output.all.image"
    },
    {
@@ -50,27 +50,27 @@
   "view.speed": 0.3,
   "view.bright": 1.35,
   "camera.zoom": 1.5,
-  "fx.shake.on": true,
-  "fx.shake.amount": 0.003,
-  "fx.shake.rate": 14.0,
-  "fx.shake.smear": 0.8
+  "shake.1.on": true,
+  "shake.1.amount": 0.003,
+  "shake.1.rate": 14.0,
+  "shake.1.smear": 0.8
  },
  "routes": [
   {
    "source": "lane:0",
-   "target": "fx.shake.amount",
+   "target": "shake.1.amount",
    "op": "push",
    "value": 0.4
   },
   {
    "source": "hand:right.y",
-   "target": "fx.shake.split",
+   "target": "shake.1.split",
    "op": "push",
    "value": 0.8
   },
   {
    "source": "hand:left.y",
-   "target": "fx.shake.rate",
+   "target": "shake.1.rate",
    "op": "push",
    "value": 0.4
   },

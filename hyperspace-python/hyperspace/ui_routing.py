@@ -602,7 +602,7 @@ def settle_sheet(panel, go: bool):
 def conflict_words(c) -> tuple[str, str, str]:
     """A conflict as the sheet says it (`patches.Conflict`): (what is
     contested, the patch's side, the loadable patch's side) — "K1", then
-    ``fx.acid.2.speed`` and ``view.bright``; a param a performer owns, then
+    ``acid.2.speed`` and ``view.bright``; a param a performer owns, then
     each side's source in words."""
     from .routing import row_words
 

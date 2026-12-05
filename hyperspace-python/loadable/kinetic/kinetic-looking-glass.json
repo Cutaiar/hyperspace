@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/15",
+ "schema": "hyperspace.loadable/16",
  "name": "kinetic-looking-glass",
  "note": "Step in front of the webcam. You are the backdrop, folded into a kaleidoscope, and you are on every face of the tesseract. Right hand height counts the mirrors, rolling it swirls them, two hands apart zooms in. Raise the left hand and you turn to neon line art.",
  "graph": {
@@ -24,14 +24,14 @@
    },
    {
     "from": "channel.a",
-    "to": "edges.image"
+    "to": "edges.1.image"
    },
    {
-    "from": "edges",
-    "to": "kaleido.image"
+    "from": "edges.1",
+    "to": "kaleido.1.image"
    },
    {
-    "from": "kaleido",
+    "from": "kaleido.1",
     "to": "composite.1.under"
    },
    {
@@ -66,37 +66,37 @@
   "camera.zoom": 0.9,
   "fx.face_map": 0,
   "composite.1.under_alpha": 1.0,
-  "fx.edges.on": true,
-  "fx.edges.mix": 0.0,
-  "fx.edges.threshold": 0.12,
-  "fx.edges.glow": 1.5,
-  "fx.edges.colour": 2,
-  "fx.kaleido.on": true,
-  "fx.kaleido.segments": 6,
-  "fx.kaleido.zoom": 1.0
+  "edges.1.on": true,
+  "edges.1.mix": 0.0,
+  "edges.1.threshold": 0.12,
+  "edges.1.glow": 1.5,
+  "edges.1.colour": 2,
+  "kaleido.1.on": true,
+  "kaleido.1.segments": 6,
+  "kaleido.1.zoom": 1.0
  },
  "routes": [
   {
    "source": "hand:right.y",
-   "target": "fx.kaleido.segments",
+   "target": "kaleido.1.segments",
    "op": "position",
    "value": 1.0
   },
   {
    "source": "hand:right.roll",
-   "target": "fx.kaleido.swirl",
+   "target": "kaleido.1.swirl",
    "op": "push",
    "value": 1.0
   },
   {
    "source": "hands:gap",
-   "target": "fx.kaleido.zoom",
+   "target": "kaleido.1.zoom",
    "op": "push",
    "value": 0.4
   },
   {
    "source": "hand:left.y",
-   "target": "fx.edges.mix",
+   "target": "edges.1.mix",
    "op": "position",
    "value": 0.85
   },

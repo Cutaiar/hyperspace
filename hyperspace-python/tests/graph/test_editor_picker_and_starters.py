@@ -19,7 +19,7 @@ from ._5 import run_of, wires_of
 
 ALL = "output.all.image"
 CHAIN = {("shape", "scene.geometry"), ("scene", ALL)}
-LOOP = {("composite.1", "delay.1.image"), ("delay.1", "fade.image"), ("fade", "composite.1.under")}
+LOOP = {("composite.1", "delay.1.image"), ("delay.1", "fade.1.image"), ("fade.1", "composite.1.under")}
 FED_BACK = CHAIN - {("scene", ALL)} | {("scene", "composite.1.over"), ("composite.1", ALL)} | LOOP
 
 
@@ -52,13 +52,13 @@ def test_the_picker_adds_a_node_unwired_and_faint(rig, tmp_path):
     # it reaches nothing, so the canvas draws it faint with "reaches nothing",
     # never idle; a switch is added the same way, its `select` declared; the
     # run is untouched
-    free, e, pushed = free_rig(tmp_path, ("scene", "acid.image"), ("acid", ALL))
+    free, e, pushed = free_rig(tmp_path, ("scene", "acid.1.image"), ("acid", ALL))
     before = wires_of(free)
     assert ("switch", None, "switch") in graphview.picker(e)
     assert e.add_node("effect", "acid") is None and e.added == "acid.2"
     spec = free.loaded_patch.graph.spec
     assert G.EffectAt("acid", 2) in spec.effects and wires_of(free) == before
-    assert "acid.2" not in G.reaches(spec) and run_of(free) == ("acid",)
+    assert "acid.2" not in G.reaches(spec) and run_of(free) == ("acid.1",)
     assert e.add_node("switch") is None and e.added == "switch.1"
     spec = free.loaded_patch.graph.spec
     assert [s.name for s in spec.switches] == ["switch.1"] and "switch.1.select" in free.reg
@@ -70,7 +70,7 @@ def test_the_picker_adds_a_node_unwired_and_faint(rig, tmp_path):
         n = view.node(nid)
         assert n is not None and n.faint and not n.idle, nid
         assert graphview.summary(n)[0] == graphview.REACHES_NOTHING == "reaches nothing"
-    assert not view.node("render:acid").faint
+    assert not view.node("render:acid.1").faint
 
     # the picker's modifier and macro, a modifier's input by a cable, and a
     # node delete: a modifier and a macro go (a route on the modifier's lane
@@ -139,24 +139,24 @@ def test_an_inserted_effect_takes_the_next_instance_and_is_switched_on(tmp_path)
     rig, e, pushed = free_rig(tmp_path / "first", ("scene", ALL))
     reg = rig.reg
     # neither exists before a gesture names it
-    assert "fx.kaleido.on" not in reg and "fx.wobble.on" not in reg
+    assert "kaleido.1.on" not in reg and "wobble.1.on" not in reg
     assert e.insert_effect(("scene", ALL), "kaleido") is None
-    assert e.added == "kaleido" and run_of(rig) == ("kaleido",)
-    assert reg["fx.kaleido.on"].value is True
-    assert pushed == ["insert kaleido into scene → output.all.image"]
-    assert e.add_node("effect", "wobble") is None and e.added == "wobble"
-    assert reg["fx.wobble.on"].value is True
-    assert "wobble" in {x.name for x in rig.loaded_patch.graph.spec.effects}
+    assert e.added == "kaleido.1" and run_of(rig) == ("kaleido.1",)
+    assert reg["kaleido.1.on"].value is True
+    assert pushed == ["insert kaleido.1 into scene → output.all.image"]
+    assert e.add_node("effect", "wobble") is None and e.added == "wobble.1"
+    assert reg["wobble.1.on"].value is True
+    assert "wobble.1" in {x.name for x in rig.loaded_patch.graph.spec.effects}
 
     # the run holds kaleido, so the next kaleido inserted is `kaleido.2`, and
     # it is switched on too
     rig, e, _ = free_rig(tmp_path / "second", ("scene", ALL))
     assert e.insert_effect(("scene", ALL), "kaleido") is None
-    assert e.added == "kaleido"
-    assert e.insert_effect(("kaleido", ALL), "kaleido") is None
+    assert e.added == "kaleido.1"
+    assert e.insert_effect(("kaleido.1", ALL), "kaleido") is None
     assert e.added == "kaleido.2"
-    assert run_of(rig) == ("kaleido", "kaleido.2")
-    assert rig.reg["fx.kaleido.2.on"].value is True and rig.reg["fx.kaleido.on"].value is True
+    assert run_of(rig) == ("kaleido.1", "kaleido.2")
+    assert rig.reg["kaleido.2.on"].value is True and rig.reg["kaleido.1.on"].value is True
 
 
 def test_a_starter_lands_left_to_right_as_one_undo_step(page):
@@ -195,7 +195,7 @@ def test_a_starter_lands_left_to_right_as_one_undo_step(page):
         assert ui_graph.add_render(page.panel, e, "starter", "tracers", (400.0, 300.0)) is None
         lay = lib.loaded_patch.layout
         assert lay["render:delay.1"] == [300, 350]
-        assert lay["render:trail"] == [300 + graphview.COL_W, 350]
+        assert lay["render:trail.1"] == [300 + graphview.COL_W, 350]
         assert lay["render:composite.1"] == [300 + 2 * graphview.COL_W, 350]
         assert len(lay) == len(was[1]) + 3              # nothing else placed or moved
         assert u.stack[-1].label == "starter: tracers"
@@ -232,7 +232,7 @@ def test_add_feedback_after_lays_the_loop_under_the_node_and_the_menus_offer_it(
         assert wired_wires(lib) == FED_BACK
         lay, (x, y) = lib.loaded_patch.layout, below
         assert lay["render:delay.1"] == [round(x), round(y)]
-        assert lay["render:fade"] == [round(x + graphview.COL_W), round(y)]
+        assert lay["render:fade.1"] == [round(x + graphview.COL_W), round(y)]
         assert lay["render:composite.1"] == [round(x + 2 * graphview.COL_W), round(y)]
         assert len(lay) == len(was[1]) + 3
         assert st["said"].startswith("feedback: scene → composite.1 over → output.all.image")

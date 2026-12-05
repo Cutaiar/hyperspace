@@ -8,7 +8,7 @@ import pytest
 from support.params import make
 from support.ui_shell import build_rig
 
-from hyperspace import headless, params, routing
+from hyperspace import headless, params, routing, view
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
@@ -164,7 +164,9 @@ def test_every_param_of_the_app_is_in_exactly_one_layer(which, tmp_path):
     for p in persisted:
         assert (p.group in PATCH_GROUPS) + (p.group in SHARED_META_GROUPS) == 1, p.id
         assert part_of(p) in ("patch", "shared_meta"), p.id
-        assert p.id.partition(".")[0] == p.group, p.id
+        # (an effect node's params are `<node id>.<key>`, in the effects' group)
+        assert p.id.partition(".")[0] == p.group or (
+            p.group == "fx" and view.effect_owner(p.id) is not None), p.id
 
 
 def test_part_of_id_agrees_with_part_of_and_classes_unknown_ids(tmp_path):

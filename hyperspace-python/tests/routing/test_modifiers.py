@@ -154,10 +154,10 @@ def test_smoothed_energy_times_a_band_drives_a_route_and_lets_go(rig):
                                  how=M.HOW.index("mul"))
     assert (smooth.id, combine.id) == ("mod.1", "mod.2")
     router.modulate(analyzer(0.5))
-    b = table.add(Binding("mod:2", "fx.acid.mix", "position", 1.0))
-    assert table.owner("fx.acid.mix") is b
+    b = table.add(Binding("mod:2", "acid.1.mix", "position", 1.0))
+    assert table.owner("acid.1.mix") is b
     b.motion = None            # the new row's spring off: the chain's arithmetic is under test
-    p = reg["fx.acid.mix"]
+    p = reg["acid.1.mix"]
     seen = []
     for _ in range(30):
         hands(router, 1.0)
@@ -176,7 +176,7 @@ def test_smoothed_energy_times_a_band_drives_a_route_and_lets_go(rig):
     # a removed modifier leaves its param gone and the table's owner standing
     table.remove_modifier("mod.2", reg)
     assert [m.id for m in table.modifiers] == ["mod.1"] and "mod.2.how" not in reg
-    assert table.owner("fx.acid.mix") is b and b.source == "mod:1"   # handed its first input
+    assert table.owner("acid.1.mix") is b and b.source == "mod:1"   # handed its first input
 
 
 def test_a_modifier_publishes_its_lane_and_routes_on_it_let_go_when_an_input_drops(rig):
@@ -204,12 +204,12 @@ def test_a_modifier_publishes_its_lane_and_routes_on_it_let_go_when_an_input_dro
     # a modifier whose input the meta never feeds is dormant, noted nowhere
     put(rig.lib, "mod-energy")
     rig.loaded_patch.load("mod-energy")
-    base = reg["fx.acid.mix"].norm
+    base = reg["acid.1.mix"].norm
     for _ in range(3):
         router.modulate(analyzer(0.9))
         reg.apply()
     assert math.isnan(router.feeds["mod"][1]) and math.isnan(router.feeds["mod"][2])
-    assert not reg["fx.acid.mix"].modulated and reg["fx.acid.mix"].norm == base
+    assert not reg["acid.1.mix"].modulated and reg["acid.1.mix"].norm == base
     assert [m.id for m in table.modifiers] == ["mod.1", "mod.2"]
 
 

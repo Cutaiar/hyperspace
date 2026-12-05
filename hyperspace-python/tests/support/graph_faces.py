@@ -104,7 +104,7 @@ def _renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values=None,
     if instances:
         st.set_instances(instances)
     for name, v in (values or {}).items():
-        st.values[name].update(v)
+        st.values[name if "." in name else f"{name}.1"].update(v)
     spec = O.read(section(("frame", "fx.image"), *pairs, nodes=nodes),
                   effects=set(st.specs))
     assert not spec.notes, spec.notes

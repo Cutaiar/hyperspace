@@ -16,7 +16,7 @@ LOADABLE_KIND = "hyperspace.loadable"
 # point clouds the patch's own nodes, an effect's second picture a slot of
 # its own, the eye and the hands' and clouds' looks in `values`, no backdrop
 # node (a composite lays a picture under the scene)
-SAVE_VERSION = 15
+SAVE_VERSION = 16
 SAVE_SCHEMA = f"{LOADABLE_KIND}/{SAVE_VERSION}"
 # the loadable patch's bus cuts, `graph.BusCuts`'s JSON
 BUS_KEY = "bus"
@@ -50,17 +50,14 @@ def group_number(gid: Any) -> int:
 
 
 def effect_of(pid: str) -> str | None:
-    """The effect instance an `fx.<name>.<key>` id belongs to (`fx.acid.mix`
-    → `acid`, `fx.acid.2.mix` → `acid.2`); None for anything else,
-    `fx.face_map` included."""
-    parts = pid.split(".")
-    if parts[0] != "fx" or len(parts) < 3:
-        return None
-    return ".".join(parts[1:-1])
+    """The effect node an effect's own param `<node id>.<key>` belongs to
+    (`acid.1.mix` → `acid.1`); None for anything else, `fx.face_map`
+    included."""
+    return G.effect_owner(pid)
 
 
 def wire_end(dst: Any) -> str | None:
-    """The node a wire's `to` names (`acid.image` → `acid`), None for none."""
+    """The node a wire's `to` names (`acid.1.image` → `acid.1`), None for none."""
     return dst.rpartition(".")[0] if isinstance(dst, str) and "." in dst else None
 
 

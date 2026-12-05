@@ -40,7 +40,7 @@ def _renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values=None):
     if instances:
         st.set_instances(instances)
     for name, v in (values or {}).items():
-        st.values[name].update(v)
+        st.values[name if "." in name else f"{name}.1"].update(v)
     spec = G.read_graph(section(*pairs, nodes=nodes), effects=set(st.specs))
     assert not spec.notes, spec.notes
     r.wiring = wired_wiring(spec.wiring())
@@ -59,11 +59,11 @@ def _frame(ctx, r, s, vs, k=0):
 
 
 def _eight(ctx):
-    """Eight playing channels, each through its own acid (`acid`, `acid.2`
+    """Eight playing channels, each through its own acid (`acid.1`, `acid.2`
     … `acid.8`, all on) into `in1` … `in8`, the switch on output 1."""
     stills = {c: Still(_rgba(16, 9, (30 * i, 255 - 30 * i, 90)))
               for i, c in enumerate("abcdefgh")}
-    names = ["acid", *[f"acid.{n}" for n in range(2, 9)]]
+    names = [f"acid.{n}" for n in range(1, 9)]
     pairs = [(f"channel.{c}", f"{n}.image") for c, n in zip("abcdefgh", names)]
     pairs += [(n, f"switch.1.in{i}") for i, n in enumerate(names, 1)]
     pairs.append(("switch.1", "output.1.image"))

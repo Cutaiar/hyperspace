@@ -103,34 +103,34 @@ def test_an_old_loadable_with_per_frame_echo_ids_is_lifted_in_seconds(rig):
     (rig.home / "loadable" / "oldwake.json").write_text(json.dumps(got.doc))
     assert rig.loaded_patch.load("OLDWAKE") == [] and rig.loaded_patch.notes == []
     reg, table = rig.reg, rig.router.table
-    assert reg["fx.trail.fade"].value == pytest.approx(fade_of_decay(0.93))
+    assert reg["trail.1.fade"].value == pytest.approx(fade_of_decay(0.93))
     assert reg["delay.1.hz"].value == pytest.approx(30.0)           # every 2 frames at 60 Hz
     (row,) = table.routes()
-    assert row.target == "fx.trail.fade" and row.value < 0      # reach in: longer, as before
+    assert row.target == "trail.1.fade" and row.value < 0      # reach in: longer, as before
     # the throw spans as far as the old one (0.87 … 0.99 a frame), in
     # fade's own (log) norm about the base: reach in lasts, pull back snaps
-    p = reg["fx.trail.fade"]
+    p = reg["trail.1.fade"]
     ends = [decay_per_frame(p._raw_value(p.norm + row.value * (u - 0.5))) for u in (0.0, 1.0)]
     assert ends[0] > 0.975 and ends[1] < 0.9, ends
     span = abs(p._raw_norm(fade_of_decay(0.99)) - p._raw_norm(fade_of_decay(0.87)))
     assert abs(row.value) == pytest.approx(span, abs=1e-3)
-    assert any(b.target == "fx.trail.fade" and b.source == "cc:*:17" for b in table.desk())
+    assert any(b.target == "trail.1.fade" and b.source == "cc:*:17" for b in table.desk())
 
 
 def test_a_wired_loadable_saves_as_the_one_schema_it_reads(rig):
     """Every save is the one schema a load reads — the frame edited or not —
     and a schema no build wrote is refused in its words."""
-    assert loadable.VERSIONS == (15,) and loadable.SAVE_SCHEMA == "hyperspace.loadable/15"
+    assert loadable.VERSIONS == (16,) and loadable.SAVE_SCHEMA == "hyperspace.loadable/16"
     rig.loaded_patch.load_doc({"schema": loadable.SAVE_SCHEMA, "name": "edited", "values": {},
                                "graph": copy.deepcopy(framewords.FACTORY_SECTION)})
     section = rig.loaded_patch.graph.free_doc()
     assert section["frame"] == "wired"
     edited = {**section, "wires": [w for w in section["wires"]
                                    if w["to"] != "lookback.capture"]}
-    assert rig.loaded_patch.document("edited")["schema"] == "hyperspace.loadable/15"
+    assert rig.loaded_patch.document("edited")["schema"] == "hyperspace.loadable/16"
     rig.loaded_patch.graph.land(G.read_graph(edited), edited)
     doc = rig.loaded_patch.document("edited")
-    assert doc["schema"] == "hyperspace.loadable/15" and doc["graph"] == edited
+    assert doc["schema"] == "hyperspace.loadable/16" and doc["graph"] == edited
     (rig.home / "loadable").mkdir(parents=True, exist_ok=True)
     (rig.home / "loadable" / "eleven.json").write_text(json.dumps(
         {"schema": "hyperspace.preset/11", "name": "ELEVEN"}))

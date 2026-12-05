@@ -131,12 +131,12 @@ def test_an_unreached_node_is_never_built_or_run(node, name, port, pin, kind, do
         # nothing runs for it, and no channel is read for it, while acid beside it runs
         ctx = request.getfixturevalue("ctx")
         r = _renderer(ctx, _media(a=Still(_rgba(16, 9))),
-                      [("media.a", "acid.2.image"), ("scene", "acid.image"),
-                       ("acid", "output.1.image")],
+                      [("media.a", "acid.2.image"), ("scene", "acid.1.image"),
+                       ("acid.1", "output.1.image")],
                       [node, {"kind": "effect", "file": "acid"}], {"acid": 2},
-                      {"acid.2": {"on": True, "mix": 1.0}, "acid": {"on": True}})
+                      {"acid.2": {"on": True, "mix": 1.0}, "acid.1": {"on": True}})
         _draw(ctx, r, _empty(), frames=2)
-        assert "acid.2" not in r.stats["effects"] and "acid" in r.stats["effects"]
+        assert "acid.2" not in r.stats["effects"] and "acid.1" in r.stats["effects"]
         assert "acid.2" not in {getattr(n, "effect", None) for n in r._graph.nodes.values()}
         assert not [n for n in r._graph.nodes if n.startswith("media.")]
 
@@ -145,10 +145,10 @@ def test_a_generator_placed_alone_draws_and_every_reader_agrees_it_runs_unfed(ct
     specs = FxState().specs
     # colour has no input port; mandel has one and says GENERATOR; acid is neither
     assert "image" not in G.effect_ports("colour")[1] and "image" in G.effect_ports("mandel")[1]
-    generators, plain = ("colour", "mandel"), "acid"
+    generators, plain = ("colour.1", "mandel.1"), "acid.1"
     for name in generators:
         assert G.runs_unfed(name) and G.Effect.generates(SimpleNamespace(effect=name), None)
-        assert G.runs_unfed(f"{name}.2")
+        assert G.runs_unfed(f"{name[:-2]}.2")
     assert not G.runs_unfed(plain)
     assert not G.Effect.generates(SimpleNamespace(effect=plain), None)
     assert G.generators_of(FxState()) >= set(generators) and plain not in G.generators_of(
@@ -156,7 +156,7 @@ def test_a_generator_placed_alone_draws_and_every_reader_agrees_it_runs_unfed(ct
 
     for name in (*generators, plain):
         spec = G.read_graph(wired(*FACTORY_FRAME, (name, "output.2.image"),
-                                  nodes=[{"kind": "effect", "file": name}]),
+                                  nodes=[{"kind": "effect", "file": name[:-2]}]),
                             effects=set(specs))
         assert spec.notes == ()
         g = G.build_graph([View(Switches(), (64, 48)) for _ in range(2)],
@@ -169,9 +169,9 @@ def test_a_generator_placed_alone_draws_and_every_reader_agrees_it_runs_unfed(ct
             assert "fed by nothing" in g.dormant[name]
 
     # drawn: a generator alone paints, a plain effect does not
-    for name, draws in (("colour", True), (plain, False)):
+    for name, draws in (("colour.1", True), (plain, False)):
         r = _renderer(ctx, None, [(name, "output.1.image")],
-                      [{"kind": "effect", "file": name}], None,
+                      [{"kind": "effect", "file": name[:-2]}], None,
                       {name: {"on": True, "mix": 1.0}})
         px = _draw(ctx, r, _empty())[0]
         assert name in r.stats["effects"] if draws else name not in r.stats["effects"]

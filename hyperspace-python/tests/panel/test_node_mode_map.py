@@ -76,7 +76,7 @@ def panel_rig(shell_rig):
 def the_params_fill_the_freedoms_in_order():
     got = fill(["a", "b"], [("axis:LX",), ("axis:LY",), ("axis:RX",)])
     assert got.slots == (Slot(("axis:LX",), "a"), Slot(("axis:LY",), "b"))
-    assert not got.over and not got.kept and got.too_many("render:acid") is None
+    assert not got.over and not got.kept and got.too_many("render:acid.1") is None
 
 
 def a_desk_fills_continuous_params_then_dropdowns_and_a_pad_only_continuous(app):
@@ -580,7 +580,7 @@ def what_does_not_fit_is_listed_and_not_paged(rig, monkeypatch):
 def a_node_that_does_not_fit_lists_what_is_over_and_does_not_page():
     got = fill(["a", "b", "c"], [("axis:LX",)])
     assert got.slots == (Slot(("axis:LX",), "a"),) and got.over == ("b", "c")
-    assert got.too_many("render:acid") == nodemode.TOO_MANY.format(node="acid", params="b, c")
+    assert got.too_many("render:acid.1") == nodemode.TOO_MANY.format(node="acid.1", params="b, c")
 
 
 def a_node_whose_continuous_params_fill_the_desk_leaves_its_dropdown_over(rig, monkeypatch):
@@ -647,14 +647,14 @@ def test_the_pane_lists_the_map_the_kept_and_the_over(request, case):
 def you_enter_with_a_node_selected_and_a_node_with_no_params_cannot(app):
     reg = app.reg
     assert nodemode.enter_refusal(reg, None, []) == nodemode.NO_NODE
-    assert nodemode.enter_refusal(reg, "render:acid", []) == nodemode.NO_PARAMS.format(node="acid")
+    assert nodemode.enter_refusal(reg, "render:acid.1", []) == nodemode.NO_PARAMS.format(node="acid.1")
     discrete = next(p.id for p in reg if p.kind is nodemode.Kind.TOGGLE
                     and routing.meta_refusal(p.id) is None)
     mixed = ["master.gain", discrete]                       # not only the meta one's fault
-    assert nodemode.enter_refusal(reg, "render:acid", mixed) == (
-        nodemode.NO_FILLABLE.format(node="acid"))
+    assert nodemode.enter_refusal(reg, "render:acid.1", mixed) == (
+        nodemode.NO_FILLABLE.format(node="acid.1"))
     pid = nodemode.fillable(reg, [p.id for p in reg])[0]
-    assert nodemode.enter_refusal(reg, "render:acid", [pid]) is None
+    assert nodemode.enter_refusal(reg, "render:acid.1", [pid]) is None
 
 
 def a_desk_of_no_known_shape_and_a_node_with_nothing_are_refused(rig):
@@ -687,7 +687,7 @@ def a_node_with_no_params_gets_no_point_row(panel_rig, monkeypatch):
     the refusal "has no params to point at" hides the row."""
     from hyperspace import nodemode
     nd = fake_nd(node="render:other")
-    nd.refusal = lambda *_a: nodemode.NO_PARAMS.format(node="acid")
+    nd.refusal = lambda *_a: nodemode.NO_PARAMS.format(node="acid.1")
     chips: list[str] = []
     block(panel_rig.panel, nd, monkeypatch, chips)
     assert chips == []
@@ -890,7 +890,7 @@ def test_the_menu_names_each_controller_under_point_here(panel_rig, monkeypatch)
         nd = fake_nd(**h)
         monkeypatch.setattr(ui_graph, "_node_desk", lambda _p, nd=nd: nd)
         m = ui_menu.Menu("t")
-        ui_graph.desk_rows(p, nd, "render:acid", m)
+        ui_graph.desk_rows(p, nd, "render:acid.1", m)
         assert m.rows[0].label == ui_graph.DESKS_HEAD
         assert m.labels() == want and m.row("apc40").checked is checked
     moved = m_tip(p, fake_nd(node="render:b", on_here=True))
@@ -899,7 +899,7 @@ def test_the_menu_names_each_controller_under_point_here(panel_rig, monkeypatch)
 
 def m_tip(panel, nd) -> str:
     m = ui_menu.Menu("t")
-    ui_graph.desk_rows(panel, nd, "render:acid", m)
+    ui_graph.desk_rows(panel, nd, "render:acid.1", m)
     return m.row("apc40").tip
 
 
@@ -920,7 +920,7 @@ def node_mode_on_an_effect_with_a_slot_lands_on_its_one_set_of_knobs(rig):
     node, spec = effect_with_slot(rig)
     assert rig.nd1.enter(rig.desk.role, node) is None
     rows = rig.nd1.rows()
-    assert rows and all(b.target.startswith("fx.acid") for b in rows)
+    assert rows and all(b.target.startswith("acid.1") for b in rows)
     view = graphview.build(rig.one.table, rig.one.reg, rig.one.router, rig.devs, None, spec)
     got = cables(view)
     assert len(got) == len(rows) and {view.owner(c.dst_port)[0].id for c in got} == {node}

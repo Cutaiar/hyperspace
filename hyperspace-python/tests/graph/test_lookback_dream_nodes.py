@@ -56,7 +56,7 @@ def test_an_old_dream_loadable_migrates_to_the_drawn_chain(values, dream):
     assert notes == [] and out["schema"] == M.WIRED_SCHEMA
     got = _pairs(out["graph"])
     done, lb_notes = M.lookbacks(out)
-    spec = O.read(done["graph"])
+    spec = O.read(M.dreams(done)[0]["graph"])
     assert spec.notes == () and G.read_graph(spec.to_json()).to_json() == spec.to_json()
     if dream is None:
         assert done is out and lb_notes == []
@@ -78,7 +78,7 @@ def test_an_old_dream_loadable_migrates_to_the_drawn_chain(values, dream):
     # (the parts, the scene recorded and cut by itself and its cover)
     parts = _pairs(done["graph"])
     assert not any("lookback" in a or "lookback" in b for a, b in parts)
-    assert {("scene", "fade.image"), ("delay.1", "trail.stack"), ("trail", "cut.1.image"),
+    assert {("scene", "fade.1.image"), ("delay.1", "trail.1.stack"), ("trail.1", "cut.1.image"),
             ("scene", "matte.1.image"), ("scene.cover", "cut.2.mask"),
             ("scene", "composite.1.under"), ("composite.1", "output.all.image")} <= set(parts)
     assert (("cut.2", "dream.image") in parts and ("dream", "composite.1.over") in parts) is dream
@@ -114,7 +114,7 @@ def test_a_driven_dream_on_at_rest_off_draws_the_chain_and_says_so():
     done, _ = M.lookbacks(out)
     assert ("cut.2", "dream.image") in _pairs(done["graph"])
     assert [r["target"] for r in done["routes"]] == ["dream.on", "dream.mix"]
-    assert O.read(done["graph"]).notes == ()
+    assert O.read(M.dreams(done)[0]["graph"]).notes == ()
 
 
 def test_a_driven_dream_on_with_no_mix_draws_the_trail_alone():
@@ -158,8 +158,8 @@ def test_the_old_echo_and_dream_readers_fold_into_the_two_nodes():
     assert out["values"]["dream.on"] is True
     done, _ = M.lookbacks(out)
     parts = _pairs(done["graph"])
-    assert ("delay.1", "read.stack") in parts and ("read", "shape.faces") in parts
-    assert ("trail", "dream.image") in parts and ("dream", "output.2.image") in parts
+    assert ("delay.1", "read.1.stack") in parts and ("read.1", "shape.faces") in parts
+    assert ("trail.1", "dream.image") in parts and ("dream", "output.2.image") in parts
     assert ("scene", "output.all.image") in parts
-    assert (done["values"]["fx.read.at"], done["values"]["fx.read.between"]) == (2.0, 1)
-    assert O.read(done["graph"]).notes == ()
+    assert (done["values"]["read.1.at"], done["values"]["read.1.between"]) == (2.0, 1)
+    assert O.read(M.dreams(done)[0]["graph"]).notes == ()

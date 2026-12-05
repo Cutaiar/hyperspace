@@ -72,17 +72,17 @@ def test_declared_params_start_at_the_undriven_look_and_write_their_objects(rig)
     # the palette's mode is a discrete choice writing the fx state
     chain = Analyzer(Analyser())
     fx = FxState()
-    spec = fx.specs["palette"]
+    spec = fx.specs["palette.1"]
     mode = next(p for p in spec.params if p.key == "mode")
     assert mode.choices == ("compress", "gradient") and mode.integer and mode.default == 0
     fxreg = build_registry(ViewState(), Control(chain), SimpleNamespace(chain=chain), fx=fx)
-    p = fxreg["fx.palette.mode"]
+    p = fxreg["palette.1.mode"]
     assert p.kind is Kind.ENUM and p.names == ["compress", "gradient"]
     assert p.text() == "compress"
     p.set(1)
-    assert p.text() == "gradient" and fxreg.fx_state.values["palette"]["mode"] == 1
+    assert p.text() == "gradient" and fxreg.fx_state.values["palette.1"]["mode"] == 1
     # a continuous param stays a slider's
-    assert fxreg["fx.palette.hue_to"].kind is Kind.CONTINUOUS
+    assert fxreg["palette.1.hue_to"].kind is Kind.CONTINUOUS
 
 
 def test_getters_read_the_live_object_after_a_chain_swap(rig):

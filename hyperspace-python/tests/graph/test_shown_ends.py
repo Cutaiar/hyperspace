@@ -51,7 +51,7 @@ def test_the_end_paints_straight_into_one_plain_window_and_via_a_texture_when_fl
     """One output at the frame's size, unflipped: the last effect's pass
     writes the output's own framebuffer (no frame texture); a flipped one
     takes its end's frame texture."""
-    r = rig(ctx, effects=("warp", "kaleido"))
+    r = rig(ctx, effects=("warp.1", "kaleido.1"))
     vs = views(ctx, S())
     run(ctx, r, vs, frames=1)
     calls = _count(r)
@@ -61,7 +61,7 @@ def test_the_end_paints_straight_into_one_plain_window_and_via_a_texture_when_fl
     assert len(calls) == 2 and calls[-1][1] is vs[0].target
     assert any(calls[0][1] is f for _, f in r.fx.pool(r.fx.size, 2))   # the first: the pool's
     assert end not in (getattr(r, "_frames", None) or {})              # no frame texture
-    r = rig(ctx, effects=("warp",))
+    r = rig(ctx, effects=("warp.1",))
     calls = _count(r)
     vs = views(ctx, S(flip_x=True))
     run(ctx, r, vs, frames=1)

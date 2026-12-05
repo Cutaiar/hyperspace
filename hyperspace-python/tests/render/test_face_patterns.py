@@ -163,7 +163,7 @@ def test_the_face_target_keeps_an_opaque_grounds_alpha(ctx):
 
     def renderer(bg_alpha, face_map):
         fx = _aimed("plasma", "tripcolour", face_map=face_map)
-        fx.values["tripcolour"]["blend"] = BLENDS.index("multiply")
+        fx.values["tripcolour.1"]["blend"] = BLENDS.index("multiply")
         r = Renderer(ctx, fx=fx)
         r.bg_alpha = bg_alpha
         return r
@@ -202,7 +202,7 @@ def test_a_face_effect_changes_the_faces_and_nothing_else(ctx):
     assert 0.1 < inside.mean() < 0.9
     r = Renderer(ctx, fx=_aimed("plasma"))
     got = _fdraw(ctx, r, _face_view())
-    assert r.face_error == "" and not r.stats["fx_on"] and r.stats["effects"] == ["plasma"]
+    assert r.face_error == "" and not r.stats["fx_on"] and r.stats["effects"] == ["plasma.1"]
     assert np.array_equal(_cover(ctx, r), inside)
     assert np.array_equal(got[~inside], base[~inside])
     assert not got[~inside][:, :3].any()                     # the ground, untouched
@@ -223,7 +223,7 @@ def test_a_frame_effect_runs_over_a_face_effect(ctx):
 
     def run(faces: bool, frame: bool):
         fx = _aimed("plasma") if faces else FxState()
-        fx.values["kaleido"]["on"] = frame
+        fx.values["kaleido.1"]["on"] = frame
         r = Renderer(ctx, fx=fx)
         ran = {}
         # every effect runs one pass (`FxChain.run_one`),
@@ -235,10 +235,10 @@ def test_a_frame_effect_runs_over_a_face_effect(ctx):
         return _fdraw(ctx, r, _face_view()), ran, fx
 
     both, ran, _ = run(True, True)
-    assert ran == {"faces": ["plasma"], "frame": ["kaleido"]}
+    assert ran == {"faces": ["plasma.1"], "frame": ["kaleido.1"]}
     only_faces, ran_a, _ = run(True, False)
     only_frame, ran_b, _ = run(False, True)
-    assert ran_a == {"faces": ["plasma"]} and ran_b == {"frame": ["kaleido"]}
+    assert ran_a == {"faces": ["plasma.1"]} and ran_b == {"frame": ["kaleido.1"]}
     assert np.abs(both - only_faces).sum() > 10000 and np.abs(both - only_frame).sum() > 10000
 
 
@@ -285,11 +285,11 @@ def test_every_effect_runs_on_the_face_target(ctx, name):
     base, r0 = face_frame(ctx, FxState())
     assert r0.face_pic.tex is None
     st = FxState()
-    st.values[name].update(on=True)
-    if name == "glimmer":
+    st.values[name if "." in name else f"{name}.1"].update(on=True)
+    if name == "glimmer.1":
         st.values[name]["density"] = 1.0
-    if name == "palette":                  # it starts at mix 0, which reads through
-        st.values[name].update(mix=1.0, hue_from=155.0, hue_to=245.0)
+    if name == "palette.1":                  # it starts at mix 0, which reads through
+        st.values[name if "." in name else f"{name}.1"].update(mix=1.0, hue_from=155.0, hue_to=245.0)
     img, r = face_frame(ctx, st, faces=(name,))
     assert ctx.error == "GL_NO_ERROR"
     assert r.face_error == "" and r.fx.errors == {} and r.stats["fx_on"] is False
@@ -413,10 +413,10 @@ def test_the_echoes_carry_the_faces_effects(ctx):
 
     atlas, scene = run(FxState())
     on_frame = FxState()
-    on_frame.values["plasma"]["on"] = True
+    on_frame.values["plasma.1"]["on"] = True
     atlas_f, scene_f = run(on_frame)
     assert np.array_equal(atlas_f, atlas) and np.array_equal(scene_f, scene)   # as ever
-    atlas_p, scene_p = run(_aimed("plasma"))
+    atlas_p, scene_p = run(_aimed("plasma.1"))
     assert np.abs(scene_p - scene).sum() > 10000
     assert np.abs(atlas_p - atlas).sum() > 10000
 
@@ -464,7 +464,7 @@ def test_with_nothing_on_the_faces_no_face_pass_runs_and_the_frame_is_the_old_on
     old = _freeze_faces(ctx, _carded(Renderer(ctx), card))
     want = _fdraw(ctx, old, _face_view(card, pattern=2))
     off = _aimed("plasma", "kaleido")
-    off.values["plasma"]["on"] = off.values["kaleido"]["on"] = False
+    off.values["plasma.1"]["on"] = off.values["kaleido.1"]["on"] = False
     dry_one = _aimed("plasma", mix=0.0)
     for what, fx in (("off", off), ("its mix 0", dry_one), ("none", FxState())):
         r = _carded(Renderer(ctx, fx=fx), card)
@@ -479,14 +479,14 @@ def test_with_nothing_on_the_faces_no_face_pass_runs_and_the_frame_is_the_old_on
 
     # the face target costs nothing while unused
     fx = _aimed("plasma")
-    fx.values["plasma"]["on"] = False
-    fx.values["warp"]["on"] = True                 # the frame chain runs meanwhile
+    fx.values["plasma.1"]["on"] = False
+    fx.values["warp.1"]["on"] = True                 # the frame chain runs meanwhile
     r = Renderer(ctx, fx=fx)
     calls = []
     _count_pictures(r, calls)
     _fdraw(ctx, r, _face_view(pattern=2), frames=3)
     assert _unused(r) and calls == [] and r.fx.size == (FW, FH)
-    fx.values["plasma"]["on"] = True
+    fx.values["plasma.1"]["on"] = True
     _fdraw(ctx, r, _face_view(pattern=2), frames=2)
     assert len(calls) == 2
     assert r.face_pic.tex.size == (FACE_PIC, FACE_PIC) and r.face_pic.tex.components == 4

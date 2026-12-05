@@ -412,7 +412,7 @@ def test_no_lend_without_a_dream_or_below_the_threshold(case):
             fade.lend()
     else:
         fade = fade_of([], 1.0, dream=worker, dreams=case != "no node")
-        fade.off_air.renderer.fx.state.values["dream"]["on"] = case != "off"
+        fade.off_air.renderer.fx.state.values["dream.1"]["on"] = case != "off"
         fade.on_air.renderer.fx.dream_source = worker
         fade.lend()
     assert lent == [] and fade.on_air.renderer.fx.dream_source is worker
@@ -420,7 +420,7 @@ def test_no_lend_without_a_dream_or_below_the_threshold(case):
 
 def test_the_lent_worker_dreams_from_a_clean_buffer():
     """`DreamWorker.lend` (dream.py): the knobs come with each picture (the
-    effect's `fx.dream.*`), the dream restarts on the new deck's frame, and
+    effect's `dream.1.*`), the dream restarts on the new deck's frame, and
     nothing of the last deck's is published as the new deck's."""
     dream = pytest.importorskip("hyperspace.dream")
     pytest.importorskip("torch")

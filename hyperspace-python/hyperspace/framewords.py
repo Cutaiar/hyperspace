@@ -54,9 +54,11 @@ def wire(src: str, dst: str) -> dict:
 
 
 def named(kind: str, n: int) -> str:
-    """Instance `n` of a node `kind`: `composite.1` by the id rule
-    (`graph.node_name`), else `scene`, `scene.2`."""
-    return G.node_name(kind, n) if kind in G.ID_RULE_KINDS else kind if n == 1 else f"{kind}.{n}"
+    """Instance `n` of a node `kind`: `composite.1`, an effect file's
+    `fade.1` by the id rule (`graph.node_name`), else `scene`, `scene.2`."""
+    if kind in G.ID_RULE_KINDS or G.wire_node_kind(G.node_name(kind, 1), wired=True) == "effect":
+        return G.node_name(kind, n)
+    return kind if n == 1 else f"{kind}.{n}"
 
 
 def src_into(wires, dst: str) -> str | None:
