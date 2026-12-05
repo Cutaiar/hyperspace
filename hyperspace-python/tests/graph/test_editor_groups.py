@@ -122,16 +122,16 @@ def test_a_member_leaves_its_group_by_a_drag_out_and_the_last_takes_the_group(ri
     pushed: list[str] = []
     pre = SimpleNamespace(groups=[{"id": "group.1", "name": "four", "open": True,
                                    "nodes": ["render:warp", "render:acid", "render:wobble",
-                                             "render:delay"]}], layout={})
+                                             "render:delay.1"]}], layout={})
     e = graphview.Edit(push=pushed.append)
     e.loaded_patch = pre
     assert e.leave_group("group.1", "render:warp", (10, 20)) is None
-    assert pre.groups[0]["nodes"] == ["render:acid", "render:wobble", "render:delay"]
+    assert pre.groups[0]["nodes"] == ["render:acid", "render:wobble", "render:delay.1"]
     assert pre.layout == {"render:warp": [10, 20]}
     assert pushed == ["render:warp leaves four"] and e.said == "warp left four"
     assert e.leave_groups([("group.1", "render:acid", (30, 40)),
                            ("group.1", "render:wobble", (50, 60))]) is None
-    assert pre.groups[0]["nodes"] == ["render:delay"]
+    assert pre.groups[0]["nodes"] == ["render:delay.1"]
     assert pre.layout["render:acid"] == [30, 40] and pre.layout["render:wobble"] == [50, 60]
     assert len(pushed) == 2 and pushed[1] == "2 nodes leave four"
     assert e.said == "acid, wobble left four"

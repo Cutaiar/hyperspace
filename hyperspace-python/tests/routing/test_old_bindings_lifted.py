@@ -1,4 +1,4 @@
-"""An older bindings.json is lifted to hyperspace.bindings/4 by the migration
+"""An older bindings.json is lifted to hyperspace.bindings/5 by the migration
 tool (tools/migration/bindings.py), never by the app: today's words, the
 factory rows that moved, the pad layouts, a loadable patch's part dropped,
 a copy of the file kept first, and a file the app then reads as it is."""
@@ -109,7 +109,7 @@ def _prepare_the_last_layout(path):
 
 def _check_owners_file(move, t, path, before):
     doc = json.loads(path.read_text())
-    assert doc["schema"] == SCHEMA == "hyperspace.bindings/4"
+    assert doc["schema"] == SCHEMA == "hyperspace.bindings/5"
     assert "pad_layout" not in doc
     text = path.read_text()
     assert not re.search(r'"(pad|hat)(@\w+)?:(A|B|X|Y|UP|DOWN|LEFT|RIGHT)"', text)

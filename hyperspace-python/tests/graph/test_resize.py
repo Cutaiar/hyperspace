@@ -22,7 +22,7 @@ from ._3 import (
 
 RED, GREEN, BLUE, WHITE = (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)
 ACID2 = {"kind": "effect", "file": "acid", "instance": 2}
-CHANNEL_OUT = [("channel.a", "resize.image"), ("resize", "output.2.image")]
+CHANNEL_OUT = [("channel.a", "resize.1.image"), ("resize.1", "output.2.image")]
 moderngl = pytest.importorskip("moderngl")
 
 
@@ -52,14 +52,14 @@ def test_the_resize_size_model():
 def test_a_resize_makes_its_own_size_once_a_frame_and_effects_after_run_at_it(ctx):
     r = wired_renderer(ctx, _media(a=Still(_rgba(16, 9))), CHANNEL_OUT, [RESIZE])
     draw_frame(ctx, r, resize_state(size=2), resize_views(ctx, WIDE), WIDE)
-    assert own(r) == [("resize#own", (64, 36))]
+    assert own(r) == [("resize.1#own", (64, 36))]
     assert own(r, (64, 36)).dtype == "f2"
-    assert "resize" in r._graph.timed
-    assert r._graph.nodes["resize"].said == "64×36 · cover · linear"
+    assert "resize.1" in r._graph.timed
+    assert r._graph.nodes["resize.1"].said == "64×36 · cover · linear"
 
     # acid.2 after the resize runs in the 64x36 pool, every pass into a 64x36 target
     r = wired_renderer(ctx, _media(a=Still(_rgba(16, 9))),
-                       [("channel.a", "resize.image"), ("resize", "acid.2.image"),
+                       [("channel.a", "resize.1.image"), ("resize.1", "acid.2.image"),
                         ("acid.2", "output.2.image")], [RESIZE, ACID2],
                        {"acid": 2}, {"acid.2": {"on": True, "mix": 1.0}})
     sizes = []
@@ -79,8 +79,8 @@ def test_a_resize_makes_its_own_size_once_a_frame_and_effects_after_run_at_it(ct
     # two consumers refit from the one small picture; in steady state no
     # frame target is made
     r = wired_renderer(ctx, _media(a=Still(_rgba(16, 9))),
-                       [("channel.a", "resize.image"), ("resize", "output.2.image"),
-                        ("resize", "shape.faces")], [RESIZE])
+                       [("channel.a", "resize.1.image"), ("resize.1", "output.2.image"),
+                        ("resize.1", "shape.faces")], [RESIZE])
     calls: list[tuple[int, tuple[int, int]]] = []
     real = r._refit
 

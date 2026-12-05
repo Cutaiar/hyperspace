@@ -1,18 +1,21 @@
-"""A machine's older ``bindings.json`` to ``hyperspace.bindings/4``.
+"""A machine's older ``bindings.json`` to ``hyperspace.bindings/5``.
 
-The app reads ``hyperspace.bindings/4`` only (`routing.Bindings.load`) and
+The app reads ``hyperspace.bindings/5`` only (`routing.Bindings.load`) and
 refuses anything else in words naming `tools/migrate_library.py`, leaving the
 file as it is (`routing.refusal`). What lifts an older table lives here:
 
-- `migrate`: a table of schema ``/1``, ``/2``, ``/3`` or none, or a ``/4`` one
-  the app refuses (an earlier build's holds ``pad_layout``), to the ``/4``
+- `migrate`: a ``/4`` table the app read as it was with only its ids
+  moved (`id_rule`) and, unmarked, its depths retapered (`retaper_rows`);
+  any other table of schema ``/1`` … ``/4`` or none, or a
+  ``/5`` one the app refuses (an earlier build's holds ``pad_layout``), to the ``/5``
   document the app reads. In order: a ``midi_map.json`` row read as a row
   (`from_midi_v1`); schema 1's performer ops renamed (`migrate_v1`); the
   file's own depths onto retapered effect params measured along their
   tapers, unless it is marked (`retaper_rows`); the MIDI rows of a file before schema 3 sorted into the desk's layers
   (`sort_layers`); the sources and the ``overlay.*`` targets of a file before
   ``/4`` in today's words (`old_words`); the band scenes' params by the
-  analyzer presets' ids (`renamed_params`); a route's ``scale`` settled
+  analyzer presets' ids (`renamed_params`); every node's param named by
+  the id rule, a sink's ``param:<id>`` source too (`id_rule`); a route's ``scale`` settled
   (`migrate_scales`); a row latching a held-only param dropped
   (`drop_latches`); the factory rows that moved brought up to date
   (`remap_old_rows`); and a loadable patch's part (performer rows,
@@ -64,13 +67,15 @@ from hyperspace.routing import (
 )
 from hyperspace.routing_sources import nsew
 
+from . import idrule
 from .retaper import fx_files, retaper_depths
 
 KIND = "hyperspace.bindings"
 SCHEMA_V1 = f"{KIND}/1"
 SCHEMA_V2 = f"{KIND}/2"
 SCHEMA_V3 = f"{KIND}/3"
-OLD_SCHEMAS = (None, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3)
+SCHEMA_V4 = f"{KIND}/4"
+OLD_SCHEMAS = (None, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4)
 # midi.py's version-1 file: the config's `[midi] map` (or its first MIDI
 # `[[devices]]` entry's), relative to the config's folder, else this name there
 MIDI_MAP = routing.MIDI_MAP
@@ -333,6 +338,22 @@ def renamed_params(rows: list[Binding], bands: list[str] | None = None
     return out, notes
 
 
+def id_rule(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
+    """Each row's target, and a sink row's ``param:<id>`` source, by the id
+    rule (`idrule.pid`: ``delay.hz`` → ``delay.1.hz``, ``key.acid.level`` →
+    ``acid.key.level``), on any schema. Returns (rows, a note per row that
+    moved)."""
+    out, notes = [], []
+    for b in rows:
+        target, source = idrule.pid(b.target), idrule.source(b.source)
+        if (source, target) != (b.source, b.target):
+            notes.append(f"renamed {b.source} → {b.target} to {source} → {target} "
+                         "(each node numbered from 1)")
+            b = replace(b, source=source, target=target)
+        out.append(b)
+    return out, notes
+
+
 def migrate_scales(rows: list[Binding], macros: dict[str, Macro]) -> list[str]:
     """A route's `scale` settled: it is the meta controller's attenuator, so it
     names a shared meta param (`master.gain`, the drive fader) and is kept
@@ -459,7 +480,7 @@ def owed(data: Any) -> bool:
 
 
 def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]]:
-    """An older ``bindings.json`` document as a ``/4`` one, and a note per
+    """An older ``bindings.json`` document as a ``/5`` one, and a note per
     change; `bands`, the library's band presets in list order
     (`renamed_params`). Raises ValueError or TypeError for a document that is
     no binding table this tool knows (a newer schema, another kind)."""
@@ -468,6 +489,17 @@ def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
     schema = data.get("schema")
     if schema not in (*OLD_SCHEMAS, SCHEMA):
         raise ValueError(f"unknown schema {schema!r}")
+    if schema == SCHEMA_V4:
+        # a /4 the app read as it was: only its ids move, every row as the
+        # user left it (a relearned factory control is no old factory row)
+        rows, notes = id_rule([read_row(d) for d in data.get("bindings") or []])
+        rows, retapered = retaper_rows(data, rows)
+        units = data.get(UNITS_KEY)
+        out = {**data, "schema": SCHEMA, "bindings": [b.to_json() for b in rows],
+               UNITS_KEY: {**(units if isinstance(units, dict) else {}),
+                           DEPTH_UNIT: DEPTH_TAPER}}
+        if routing.refusal(out) is None:
+            return out, [*retapered, *notes]
     profile = str(data.get("profile") or "apc40")
     rows = [read_row(d) for d in data.get("bindings") or []]
     notes: list[str] = []
@@ -479,10 +511,12 @@ def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
     if schema in (SCHEMA_V1, SCHEMA_V2, None) and any(b.is_midi for b in rows):
         rows, more = sort_layers(rows, profile)
         notes += more
-    if schema != SCHEMA:
+    if schema not in (SCHEMA_V4, SCHEMA):
         rows, more = old_words(rows)
         notes += more
     rows, more = renamed_params(rows, bands)
+    notes += more
+    rows, more = id_rule(rows)
     notes += more
     notes += migrate_scales(rows, macros_of(data.get("macros")))
     rows, more = drop_latches(rows)

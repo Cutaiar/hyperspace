@@ -4,7 +4,7 @@ Two kinds of file, both plain JSON you can open in a text editor:
 
   module preset   one registry *group* (view, camera, band…): a patch of one
                   group, ``<root>/patches/<group>/``,
-                  ``{"schema": "hyperspace.patch/5", "name", "group",
+                  ``{"schema": "hyperspace.patch/6", "name", "group",
                   "values": {id: base}}`` (an older patch or a
                   ``hyperspace.preset/1`` is refused, the tool's to lift),
                   produced by ``Registry.snapshot
@@ -43,7 +43,7 @@ Two kinds of file, both plain JSON you can open in a text editor:
 
 A third kind of document is *not* the library's own format but goes
 through the same doors: a **document kind** registered with ``kind()``
-— the loadable patches, ``hyperspace.loadable/14`` under ``loadable/``,
+— the loadable patches, ``hyperspace.loadable/15`` under ``loadable/``,
 which loadable.py's ``LoadedPatch`` loads and writes (the
 one kind: the routing loadable patches are loadable patches). For such a group the
 library does the file half — list, load / save as / delete / rename, the
@@ -154,7 +154,7 @@ LOADABLE = "loadable"       # the loadable patches' group and folder, a document
 # the spawnable patches (`_files` reads ``patches/`` one level), opened from
 # its group's strip (`load`: a spawn that replaces the group's values)
 PATCHES = "patches"
-PATCH_SCHEMA = patchdoc.SCHEMA          # "hyperspace.patch/5"
+PATCH_SCHEMA = patchdoc.SCHEMA          # "hyperspace.patch/6"
 PATCH_SPAWNED = "a patch is spawned, not loaded"
 # what `read_patch` says of a patch of one group asked for by name
 GROUP_PATCH_WORDS = "{name} is a patch of the {group} group: open it from that group's strip"

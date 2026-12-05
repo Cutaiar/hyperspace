@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/14",
+ "schema": "hyperspace.loadable/15",
  "name": "stack-echo",
  "note": "An echo: a delay keeps the last second of the shape (32 frames, one every 1/30 s) and Read shows the one 20 frames back, added over the shape now. The sub band pushes how far back.",
  "graph": {"frame": "wired",
@@ -15,11 +15,11 @@
   {"from": "hands", "to": "hands.layer.hands"},
   {"from": "hands.layer", "to": "output.all.hands"},
   {"from": "hands.layer", "to": "output.all.guide"},
-  {"from": "scene", "to": "delay.image"},
-  {"from": "delay", "to": "read.stack"},
-  {"from": "read", "to": "composite.over"},
-  {"from": "scene", "to": "composite.under"},
-  {"from": "composite", "to": "output.all.image"}
+  {"from": "scene", "to": "delay.1.image"},
+  {"from": "delay.1", "to": "read.stack"},
+  {"from": "read", "to": "composite.1.over"},
+  {"from": "scene", "to": "composite.1.under"},
+  {"from": "composite.1", "to": "output.all.image"}
  ]},
  "values": {
   "ghost.on": true,
@@ -30,9 +30,9 @@
   "view.speed": 0.3,
   "view.bright": 1.35,
   "camera.zoom": 1.5,
-  "delay.depth": 32,
-  "delay.every": 1,
-  "delay.hz": 30.0,
+  "delay.1.depth": 32,
+  "delay.1.every": 1,
+  "delay.1.hz": 30.0,
   "fx.read.on": true,
   "fx.read.at": 20.0
  },

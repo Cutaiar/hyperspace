@@ -133,12 +133,12 @@ def test_two_scenes_draw_one_world_from_two_eyes(ctx):
 
     # a keyed scene's cover masks its own pass, by name
     for keyed in ("scene", "scene.2"):
-        doc = _two({"from": "scene.2.cover", "to": "cut.mask"}, {"from": "scene", "to": "cut.image"},
+        doc = _two({"from": "scene.2.cover", "to": "cut.1.mask"}, {"from": "scene", "to": "cut.1.image"},
                    {"from": "scene.cover", "to": "cut.2.mask"}, {"from": "scene.2", "to": "cut.2.image"},
                    nodes=({"kind": "scene", "instance": 2}, {"kind": "cut"},
                           {"kind": "cut", "instance": 2}))
         doc["wires"] = [w for w in doc["wires"] if not w["to"].startswith("output.")]
-        doc["wires"] += [{"from": "cut", "to": "output.1.image"},
+        doc["wires"] += [{"from": "cut.1", "to": "output.1.image"},
                          {"from": "cut.2", "to": "output.2.image"}]
         doc["keys"] = [keyed]
         assert G.read_graph(doc).notes == ()

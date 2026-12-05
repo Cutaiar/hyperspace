@@ -88,7 +88,7 @@ def test_snapshot_by_part_partitions_the_whole_and_the_meta_flag_keeps_files_who
     # loadable patch's, but for the mirror — the room's (`SHARED_META_KEYS`, by exact id)
     assert "ghost.alpha" in perf and "ghost.style" in perf
     # (a cloud's params are declared as the graph names it, a patch group's)
-    assert "cloud.size" not in whole and part_of_id("cloud.size") == "patch"
+    assert "cloud.1.size" not in whole and part_of_id("cloud.1.size") == "patch"
     assert "ghost.mirror" in sess and "ghost.mirror" not in perf
     assert part_of_id("ghost.2.mirror") == "patch" and part_of_id("ghost.2.on") == "patch"
     # the filters combine

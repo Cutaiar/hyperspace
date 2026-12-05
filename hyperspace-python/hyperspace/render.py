@@ -1896,8 +1896,7 @@ class Renderer:
         `_face_layer`: a channel's raw texture, or a branch's picture at its
         head's size). Outside one (the FACES page's tiles, a tool) the
         channel the wiring puts in (`_channel_layer`) — straight, or through
-        a switch at its pick (`graph.channel_into`; getattr: a
-        view state from before the switch has no picks). None — the layer
+        a switch at its pick (`graph.channel_into`, `ViewState.selects`). None — the layer
         off — with nothing wired, no media state, or nothing on the
         channel."""
         got = getattr(self, "_face_layer", False)
@@ -1905,7 +1904,7 @@ class Renderer:
             return got
         wiring = getattr(self, "wiring", None)
         c = channel_into(getattr(wiring, "wires", ()), "pattern.media",
-                         getattr(s, "switch", None))
+                         s.selects() if hasattr(s, "selects") else None)
         return self._channel_layer(c) if c else None
 
     def _channel_layer(self, c: str) -> tuple[moderngl.Texture, bool] | None:
@@ -2210,19 +2209,14 @@ class Renderer:
         fx_on = any(fx.state.live(n) for n in getattr(graph, "run", ()))
         stats["fx_on"] = fx_on
         # Each switch's `select`, read once for the frame
-        # (`ViewState.switch`, the `switch[.n].select` params' — getattr: a
-        # view state from before the switch has none): what the switches
-        # pass and what the graph pulls, never a rebuild
-        selects = dict(getattr(s, "switch", None) or {})
-        # Each resize's values likewise (`ViewState.resize`)
-        resizes = dict(getattr(s, "resize", None) or {})
-        # Each delay's rate likewise (`ViewState.delay`)
-        delays = dict(getattr(s, "delay", None) or {})
+        # (`ViewState.selects`, the `switch.<n>.select` params'): what the
+        # switches pass and what the graph pulls, never a rebuild
+        selects = s.selects() if hasattr(s, "selects") else {}
         samples = getattr(first, "samples", None)   # (a deck drawn for a window)
         frame = Frame(self, ctx, s, w, h, dpr, t, views, size,
                       samples if samples is not None else _samples_of(ctx, target),
                       target, vp, bg_alpha=getattr(self, "bg_alpha", 1.0), fx_on=fx_on,
-                      stats=stats, selects=selects, resizes=resizes, delays=delays,
+                      stats=stats, selects=selects,
                       canvas_wanted=bool(getattr(self, "canvas_wanted", False)))
         self.canvas_tex = None
         timer = self._pass_timer()
@@ -3292,7 +3286,7 @@ class Renderer:
                     t: float | None) -> None:
         """A delay's stack at the turn — its clock moves; the
         picture its pair just took (at the delay's own rate, `graph.delay_due`)
-        is kept (`DelayStack.commit`) at its depth (`ViewState.delay`); a load forgets it.
+        is kept (`DelayStack.commit`) at its depth (its `view.DelayState`); a load forgets it.
         One no reader asked for in `SIZED_KEEP_FRAMES` is released.
         Never raises: a stack that cannot be kept says why on `error`."""
         from . import stack as _stack
@@ -3311,7 +3305,7 @@ class Renderer:
             stack.reset()
         if not committed or pair.read is None:
             return
-        st = (getattr(getattr(self, "_view_now", None), "delay", None) or {}).get(name)
+        st = (getattr(getattr(self, "_view_now", None), "nodes", None) or {}).get(name)
         depth = int(getattr(st, "depth", 1))
         size = tuple(pair.read[0].size)
         # (this deck's stacks on this context: each deck a budget of its own, so

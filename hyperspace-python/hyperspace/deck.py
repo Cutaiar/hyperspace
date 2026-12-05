@@ -78,7 +78,7 @@ from .params import MetaRegistry, Registry, build_registry, part_of
 from .players import THERE, UNPLUGGED, Duty, Players
 from .pointer import Pointer, deck_number
 from .routing import Bindings, Router, Sources
-from .view import ViewState
+from .view import CloudState, ViewState
 
 
 def _unseen(view) -> None:
@@ -439,6 +439,9 @@ class Deck:
                (r.ghost, "ghost", "Ghost"),
                (r.ghost.state, "ghost", "GhostState")] if r is not None else []),
             (self.view, "view", "ViewState"),
+            # each node's state in the view's store, as it is at this swap
+            # (its params are bound to it, so it is re-classed, never replaced)
+            *[(st, "view", type(st).__name__) for st in self.view.nodes.values()],
             (self.reg, "params", "Registry"),
             # the meta controller's params this deck holds by reference
             *([(sr, "params", "MetaRegistry")]
@@ -647,9 +650,9 @@ def _carry(src: Deck, dst: Deck) -> None:
     sv, dv = src.view, dst.view
     dv.ang, dv.body, dv.held = list(sv.ang), copy.copy(sv.body), sv.held
     dv.inst_phase, dv.media_phase = sv.inst_phase, sv.media_phase
-    for name, c in getattr(dv, "clouds", {}).items():      # a cloud's phase, as the shape's field
-        got = getattr(sv, "clouds", {}).get(name)
-        if got is not None:
+    for name, c in dv.nodes.items():      # a cloud's phase, as the shape's field
+        got = sv.nodes.get(name)
+        if isinstance(c, CloudState) and isinstance(got, CloudState):
             c.inst_phase = got.inst_phase
     dst.reg.take_running(src.reg)
     dst.router.take_running(src.router)

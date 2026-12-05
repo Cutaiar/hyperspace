@@ -15,7 +15,7 @@ from hyperspace.library import LibraryError
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "merge-31-32"
 V2, V3, V4 = "hyperspace.preset/2", "hyperspace.preset/3", "hyperspace.preset/4"
-V6 = "hyperspace.loadable/14"
+V6 = "hyperspace.loadable/15"
 CLIP = "shared:loops/tunnel.mp4"
 
 
@@ -47,7 +47,7 @@ def _under_scene_of(app) -> str | None:
     from hyperspace import graph as G
 
     spec = app.loaded_patch.graph.spec
-    return G.channel_into(spec.all_wires(), "composite.under") if spec is not None else None
+    return G.channel_into(spec.all_wires(), "composite.1.under") if spec is not None else None
 
 
 def _pattern_and_bin(app) -> None:
@@ -60,7 +60,7 @@ def _pattern_and_bin(app) -> None:
 
 
 def test_the_app_reads_one_schema_and_the_tool_every_older_one():
-    assert loadable.VERSIONS == (14,) and loadable.SAVE_SCHEMA == V6
+    assert loadable.VERSIONS == (15,) and loadable.SAVE_SCHEMA == V6
     assert all(schema.is_old(v) for v in (V2, V3, V4, "hyperspace.loadable/12", "hyperspace.loadable/13"))
     assert not schema.is_old(V6) and not schema.is_old("hyperspace.preset/1")
 

@@ -50,17 +50,17 @@ SEGMENT = {"kind": "segment"}
 @pytest.mark.parametrize(("section_of", "name", "hint"), [
     (lambda: section(RUN, ("scene", "delay.2.image"), nodes=[{"kind": "delay"}]), "delay.2",
      None),
-    (lambda: section(RUN, ("media.a", "resize.image")), "resize", None),
+    (lambda: section(RUN, ("media.a", "resize.1.image")), "resize.1", None),
     (lambda: section(RUN, ("echo.3", "output.2.image")), "echo.3", None),
-    (lambda: wired(("channel.a", "matte.image"), ("matte", "output.2.image"), *FACTORY_FRAME),
-     "matte", 'add one: {"kind": "matte"}'),
-    (lambda: wired(("channel.a", "cut.image"), ("cut", "output.2.image"), *FACTORY_FRAME),
-     "cut", None),
-    (lambda: wired(("channel.a", "segment.image"), ("segment.fg", "output.2.image"),
-                   *FACTORY_FRAME), "segment", 'add one: {"kind": "segment"}'),
+    (lambda: wired(("channel.a", "matte.1.image"), ("matte.1", "output.2.image"), *FACTORY_FRAME),
+     "matte.1", 'add one: {"kind": "matte"}'),
+    (lambda: wired(("channel.a", "cut.1.image"), ("cut.1", "output.2.image"), *FACTORY_FRAME),
+     "cut.1", None),
+    (lambda: wired(("channel.a", "segment.1.image"), ("segment.1.fg", "output.2.image"),
+                   *FACTORY_FRAME), "segment.1", 'add one: {"kind": "segment"}'),
     (lambda: wired(("channel.a", "segment.2.image"), ("segment.2.bg", "output.2.image"),
                    *FACTORY_FRAME, nodes=[SEGMENT]), "segment.2", 'add one: {"kind": "segment"}'),
-], ids=["delay.2", "resize", "echo.3", "matte", "cut", "segment", "segment.2"])
+], ids=["delay.2", "resize.1", "echo.3", "matte.1", "cut.1", "segment.1", "segment.2"])
 def test_a_wire_to_an_undeclared_node_is_dropped_with_a_note_naming_it(section_of, name, hint):
     sec = section_of()
     refused = [G.Wire(w["from"], w["to"]) for w in sec["wires"]
@@ -91,7 +91,7 @@ def test_a_wire_from_frame_or_to_fx_or_by_an_old_id_is_dropped_with_a_note():
     with pytest.raises(G.GraphError, match="unknown node kind 'history'"):
         G.read_graph(wired(nodes=[{"kind": "history"}]))
     # in an old section, the migration's reader: `frame` feeds the run only
-    for dst in ("delay.image", "acid.aux", "output.2.image"):
+    for dst in ("delay.1.image", "acid.aux", "output.2.image"):
         spec = O.read(section(RUN, ("frame", dst), nodes=[{"kind": "delay"}]))
         assert spec.notes == (f"wire frame → {dst} — {O.FRAME_SOURCE_REFUSAL}",)
         assert G.Wire("frame", dst) not in spec.wires
@@ -130,12 +130,12 @@ def test_geometry_and_ground_go_only_where_they_belong():
 
 def test_a_switch_takes_eight_pictures_and_a_ninth_is_dropped():
     nodes = [{"kind": "switch"}]
-    spec = G.read_graph(wired(("channel.a", "switch.in1"), ("channel.h", "switch.in8"),
-                              ("switch", "pattern.media"), ("pattern", "output.all.image"),
+    spec = G.read_graph(wired(("channel.a", "switch.1.in1"), ("channel.h", "switch.1.in8"),
+                              ("switch.1", "pattern.media"), ("pattern", "output.all.image"),
                               nodes=nodes))
     assert not spec.notes
-    assert G.reaches(spec) >= {"channel.a", "channel.h", "switch"}
-    spec = G.read_graph(wired(("channel.a", "switch.in9"), nodes=nodes))
+    assert G.reaches(spec) >= {"channel.a", "channel.h", "switch.1"}
+    spec = G.read_graph(wired(("channel.a", "switch.1.in9"), nodes=nodes))
     assert len(spec.notes) == 1 and "in9" in spec.notes[0]
     assert spec.wires == ()
 

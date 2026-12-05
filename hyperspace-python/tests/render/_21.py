@@ -21,8 +21,8 @@ def wired(*pairs, nodes=("colour", "read")):
             "wires": [{"from": a, "to": b} for a, b in pairs]}
 
 
-READ = wired(("colour", "delay.image"), ("delay", "read.stack"), ("read", "output.1.image"),
-             ("delay", "output.2.image"))
+READ = wired(("colour", "delay.1.image"), ("delay.1", "read.stack"), ("read", "output.1.image"),
+             ("delay.1", "output.2.image"))
 
 
 def _spec(section):
@@ -42,7 +42,7 @@ def _rig(ctx, section, depth=4, frames=1, values=None):
     for name, v in (values or {}).items():
         r.fx.state.values[name].update({"on": True, **v})
     s = _faces()
-    s.delay["delay"] = DelayState(depth=depth, frames=frames)
+    s.nodes["delay.1"] = DelayState(depth=depth, frames=frames)
     return r, s
 
 

@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/14",
+ "schema": "hyperspace.loadable/15",
  "name": "stack-trail",
  "note": "A tracer: a delay keeps 16 frames of the shape, one every 1/30 s, and Trail lays them by age \u2014 each halving in Fade seconds \u2014 added over the shape now.",
  "graph": {"frame": "wired",
@@ -15,11 +15,11 @@
   {"from": "hands", "to": "hands.layer.hands"},
   {"from": "hands.layer", "to": "output.all.hands"},
   {"from": "hands.layer", "to": "output.all.guide"},
-  {"from": "scene", "to": "delay.image"},
-  {"from": "delay", "to": "trail.stack"},
-  {"from": "trail", "to": "composite.over"},
-  {"from": "scene", "to": "composite.under"},
-  {"from": "composite", "to": "output.all.image"}
+  {"from": "scene", "to": "delay.1.image"},
+  {"from": "delay.1", "to": "trail.stack"},
+  {"from": "trail", "to": "composite.1.over"},
+  {"from": "scene", "to": "composite.1.under"},
+  {"from": "composite.1", "to": "output.all.image"}
  ]},
  "values": {
   "ghost.on": true,
@@ -30,9 +30,9 @@
   "view.speed": 0.3,
   "view.bright": 1.35,
   "camera.zoom": 1.5,
-  "delay.depth": 16,
-  "delay.every": 1,
-  "delay.hz": 30.0,
+  "delay.1.depth": 16,
+  "delay.1.every": 1,
+  "delay.1.hz": 30.0,
   "fx.trail.on": true,
   "fx.trail.level": 0.6,
   "fx.trail.fade": 0.2252,

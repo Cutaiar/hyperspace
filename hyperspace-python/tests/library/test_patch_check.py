@@ -29,8 +29,8 @@ def _swap(doc):
      True),
     (lambda d: d.update(media={"channels": {"b": ["shared:x.png"]}}),
      "media: channel.b is no member", True),
-    (lambda d: d["wires"].append({"from": "delay", "to": "output.2.image"}),
-     ("wire delay → output.2.image: output.2 is the meta controller's window; left out — a patch's "
+    (lambda d: d["wires"].append({"from": "delay.1", "to": "output.2.image"}),
+     ("wire delay.1 → output.2.image: output.2 is the meta controller's window; left out — a patch's "
       "picture leaves by a port"), True),
     (lambda d: d["wires"].append({"from": "channel.a", "to": "wobble.aux"}),
      "wire channel.a → wobble.aux crosses the edge: a port says it", True),
@@ -51,9 +51,9 @@ def _swap(doc):
      patches.COPY_GONE_WORDS.format(name="copy"), True),
     # a crossing is a port, an open pin: a wire in the file is refused even where a port says it
     (lambda d: d["wires"].extend([{"from": "scene", "to": "acid.image"},
-                                  {"from": "delay", "to": "output.all.image"}]),
+                                  {"from": "delay.1", "to": "output.all.image"}]),
      [("wire scene → acid.image crosses the edge: a port says it"),
-      ("wire delay → output.all.image: output.all is the meta controller's window; left out — a "
+      ("wire delay.1 → output.all.image: output.all is the meta controller's window; left out — a "
        "patch's picture leaves by a port")], None),
     # a reading is a whole loadable patch's: no node of a patch owns it
     (_swap({"schema": patches.SCHEMA, "name": "x", "nodes": [{"id": "wobble", "kind": "effect"}],
@@ -84,7 +84,7 @@ def test_check_refuses_what_a_patch_may_not_hold_in_words(edit, said, exact):
 @pytest.mark.parametrize("name, words", [
     *[(n, None) for n in ("scene", "shape", "pattern",
                           "dream", "hands", "hands.layer", "hands.guide", "hands.2", "acid",
-                          "composite.2", "segment", "cloud", "cloud.2",
+                          "composite.2", "segment.1", "cloud.1", "cloud.2",
                           "channel.a", "channel.z")],
     ("output.all", patches.WINDOW_WORDS), ("output.2", patches.WINDOW_WORDS),
     ("camera", patches.CAMERA_WORDS),
@@ -147,7 +147,7 @@ def test_read_classifies_the_boundary():
     assert p.control_rows == (doc["routes"][1], doc["desk"][0])
     assert [h["id"] for h in p.host_ports] == ["in", "out"]
     assert p.host_ports == tuple(sorted(doc["ports"], key=lambda x: x["id"]))
-    assert p.members.render == ("acid", "delay", "wobble")
+    assert p.members.render == ("acid", "delay.1", "wobble")
     assert p.members.mods == (1,)
 
     # a route from a patch lane onto a host param, a route from a host lane onto a member,

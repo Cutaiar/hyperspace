@@ -45,15 +45,15 @@ def draw_frame(ctx, r, s, vs, size, k=0):
 
 
 def resize_state(**kw) -> view.ViewState:
-    return _faces(resize={"resize": ResizeState(**kw)})
+    return _faces(nodes={"resize.1": ResizeState(**kw)})
 
 
 def own(r, size=None):
     """The resize's own-size frame targets (their keys), or the one at `size`."""
-    keys = [k for k in r._frames if isinstance(k, tuple) and k[0] == "resize#own"]
+    keys = [k for k in r._frames if isinstance(k, tuple) and k[0] == "resize.1#own"]
     if size is None:
         return keys
-    return r._frames[("resize#own", size)][0]
+    return r._frames[("resize.1#own", size)][0]
 
 
 def half_floats(tex) -> np.ndarray:
@@ -73,15 +73,15 @@ MATTE = {"kind": "matte"}
 COMPOSITE = {"kind": "composite"}
 # channel a: the mask's picture (dark left, bright right); b: what is cut;
 # c: what lies under
-MASKED = [("channel.a", "matte.image"), ("matte", "cut.mask"), ("channel.b", "cut.image")]
+MASKED = [("channel.a", "matte.1.image"), ("matte.1", "cut.1.mask"), ("channel.b", "cut.1.image")]
 
 
 def matte_state(**kw) -> view.ViewState:
     resize = kw.pop("resize", None)
     s = view.ViewState(lines=False, points=False, faces=False,
-                       mattes={"matte": MatteState(**kw)})
+                       nodes={"matte.1": MatteState(**kw)})
     if resize is not None:
-        s.resize = {"resize": resize}
+        s.nodes["resize.1"] = resize
     return s
 
 
@@ -123,10 +123,10 @@ def cut_renderer(ctx, media, pairs, nodes=(CUT, MATTE)):
 
 def cut_state(cut=None, matte=None, resize=None) -> view.ViewState:
     s = view.ViewState(lines=False, points=False, faces=False,
-                       mattes={"matte": matte or MatteState()},
-                       cuts={"cut": cut or CutState()})
+                       nodes={"matte.1": matte or MatteState(),
+                              "cut.1": cut or CutState()})
     if resize is not None:
-        s.resize = {"resize": resize}
+        s.nodes["resize.1"] = resize
     return s
 
 
@@ -137,7 +137,7 @@ def cut_draw(ctx, r, s, size=SIZE, n=2):
     return _px(vs[1].target)
 
 
-def cut_px(r, key="cut#cut") -> np.ndarray:
+def cut_px(r, key="cut.1#cut") -> np.ndarray:
     """The cut's own picture (its frame target), rows top first."""
     tex = r._frames[key][0]
     w, h = tex.size

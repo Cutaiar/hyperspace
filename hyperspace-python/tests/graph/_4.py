@@ -29,7 +29,7 @@ def cloud_view(cloud: dict | None = None, **kw) -> ViewState:
     s = ViewState(instances=0)          # no shape: the cloud alone on the ground
     for k, v in kw.items():
         setattr(s, k, v)
-    s.clouds["cloud"] = CloudState(**(cloud or {}))
+    s.nodes["cloud.1"] = CloudState(**(cloud or {}))
     return s
 
 

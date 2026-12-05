@@ -14,7 +14,7 @@ from support.graph_wired import wired
 MATTE = {"kind": "matte"}
 BLACK = (0, 0, 0)
 SIZE = (64, 48)
-OUT = [("channel.a", "matte.image"), ("matte", "output.2.image")]
+OUT = [("channel.a", "matte.1.image"), ("matte.1", "output.2.image")]
 
 
 def _views(n=2, size=(64, 48)):
@@ -41,7 +41,7 @@ def _draw(ctx, r, s, size=SIZE, n=2):
     return _px(vs[1].target)
 
 
-def _mask(r, name="matte"):
+def _mask(r, name="matte.1"):
     keys = [k for k in r._frames if isinstance(k, tuple) and k[0] == f"{name}#mask"]
     assert len(keys) == 1, keys
     return r._frames[keys[0]][0]

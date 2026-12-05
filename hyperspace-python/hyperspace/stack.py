@@ -28,7 +28,7 @@ renderer's time (`tick`); a frame whose time did not move counts one frame
 at REF_HZ (as the look-back's ring), so a test drawing at one fixed time
 still sees frames go by, and a reader knows each kept frame's age by that
 clock. What it keeps is what the delay takes: every frame, or at the
-delay's own rate (`delay[.n].every`: frames, Hz or the tempo), so a delay
+delay's own rate (`delay.<n>.every`: frames, Hz or the tempo), so a delay
 that takes a picture every 1/30 s keeps one every 1/30 s.
 """
 

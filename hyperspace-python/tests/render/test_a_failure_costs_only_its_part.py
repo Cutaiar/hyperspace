@@ -573,7 +573,7 @@ def test_the_gpu_timer_failing_or_asked_never_changes_the_frame(ctx, how):
 
 def _history_view():
     s = ViewState(shape=3, planes=[True] * 6)
-    s.delay = {"delay": DelayState(every=0, frames=2, depth=16)}
+    s.nodes["delay.1"] = DelayState(every=0, frames=2, depth=16)
     return s
 
 

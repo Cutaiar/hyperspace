@@ -95,10 +95,10 @@ def test_a_lifted_node_takes_its_own_knobs_and_no_shared_ones(tmp_path):
     only_dream = patches._Members(("dream",))
     for pid in ("fx.dream.on", "fx.dream.mix", "fx.dream.k", "fx.dream.layer"):
         assert only_dream.owns(pid), pid
-    assert not only_dream.owns("fx.trail.level") and not only_dream.owns("delay.depth")
-    trail, delay = patches._Members(("trail",)), patches._Members(("delay",))
+    assert not only_dream.owns("fx.trail.level") and not only_dream.owns("delay.1.depth")
+    trail, delay = patches._Members(("trail",)), patches._Members(("delay.1",))
     assert trail.owns("fx.trail.level") and not trail.owns("fx.dream.mix")
-    assert delay.owns("delay.depth") and not delay.owns("fx.trail.level")
+    assert delay.owns("delay.1.depth") and not delay.owns("fx.trail.level")
 
 
 def _two(*extra: dict, nodes=({"kind": "scene", "instance": 2},)) -> dict:
@@ -113,19 +113,19 @@ def _slot_patch() -> dict:
     return {"schema": patches.SCHEMA, "name": "f",
             "nodes": [{"kind": "effect", "file": "acid", "slots": 2}],
             "wires": [{"from": "acid", "to": "acid.slot.2.image"}], "keys": ["acid.slot.2"],
-            "values": {"key.acid.slot.2.level": 0.7}}
+            "values": {"acid.slot.2.key.level": 0.7}}
 
 
 def _keyed_composite() -> dict:
     doc = _section(["composite.2"], (("scene", "composite.2.under"),
                                      ("composite.2", "output.all.image")),
                    [{"kind": "composite", "instance": 2}])
-    values = {"key.composite.2.level": 0.25, "key.composite.2.keep": False, "view.bright": 1}
+    values = {"composite.2.key.level": 0.25, "composite.2.key.keep": False, "view.bright": 1}
     got, refused = patches.lift(G.read_graph(doc), Bindings([]), values, {},
                                 ["render:composite.2"])
-    assert refused == [] and got["keys"] == ["composite"]
-    assert got["values"] == {"key.composite.keep": False, "key.composite.level": 0.25}
-    assert read(got).keys == ("composite",)
+    assert refused == [] and got["keys"] == ["composite.1"]
+    assert got["values"] == {"composite.1.key.keep": False, "composite.1.key.level": 0.25}
+    assert read(got).keys == ("composite.1",)
     plain, _ = patches.lift(G.read_graph(_section(None, (("scene", "composite.2.under"),),
                                                   [{"kind": "composite", "instance": 2}])),
                             Bindings([]), {}, {}, ["render:composite.2"])
@@ -180,20 +180,20 @@ def _small(*nodes: dict, **more) -> dict:
     (lambda: _small({"kind": "effect", "file": "warp"}, values={"fx.warp.amount": 0.3}),
      {"warp"}, {"renames": {"warp": "warp.2"}, "values": {"fx.warp.2.amount": 0.3}},
      {"renames": {}, "values": {"fx.warp.amount": 0.3}}, None),
-    (lambda: _small({"kind": "composite"}, values={"composite.under_alpha": 0.3}),
-     {"composite"}, {"renames": {"composite": "composite.2"},
+    (lambda: _small({"kind": "composite"}, values={"composite.1.under_alpha": 0.3}),
+     {"composite.1"}, {"renames": {"composite.1": "composite.2"},
                      "values": {"composite.2.under_alpha": 0.3}},
-     {"renames": {}, "values": {"composite.under_alpha": 0.3}}, None),
-    (_keyed_composite, {"composite", "scene"},
-     {"renames": {"composite": "composite.2"}, "keys": ("composite.2",),
-      "values": {"key.composite.2.keep": False, "key.composite.2.level": 0.25}},
-     {"renames": {}, "keys": ("composite",),
-      "values": {"key.composite.keep": False, "key.composite.level": 0.25}}, None),
+     {"renames": {}, "values": {"composite.1.under_alpha": 0.3}}, None),
+    (_keyed_composite, {"composite.1", "scene"},
+     {"renames": {"composite.1": "composite.2"}, "keys": ("composite.2",),
+      "values": {"composite.2.key.keep": False, "composite.2.key.level": 0.25}},
+     {"renames": {}, "keys": ("composite.1",),
+      "values": {"composite.1.key.keep": False, "composite.1.key.level": 0.25}}, None),
     (_slot_patch, {"acid"},
      {"renames": {"acid": "acid.2"}, "keys": ("acid.2.slot.2",),
-      "values": {"key.acid.2.slot.2.level": 0.7},
+      "values": {"acid.2.slot.2.key.level": 0.7},
       "wires": ({"from": "acid.2", "to": "acid.2.slot.2.image"},)},
-     {"renames": {}, "keys": ("acid.slot.2",), "values": {"key.acid.slot.2.level": 0.7},
+     {"renames": {}, "keys": ("acid.slot.2",), "values": {"acid.slot.2.key.level": 0.7},
       "wires": ({"from": "acid", "to": "acid.slot.2.image"},)}, _slots_round_trip),
     # the first hands is the look's: a patch's lands as the second wherever it goes
     (lambda: _small({"kind": "hands"}, values={"ghost.alpha": 0.5}),
@@ -202,9 +202,9 @@ def _small(*nodes: dict, **more) -> dict:
     (lambda: _small({"kind": "effect", "file": "dream", "instance": 2}),
      {"dream", "dream.2"}, {"renames": {"dream.2": "dream.3"}},
      {"renames": {"dream.2": "dream"}}, _second_dream_selects),
-    (lambda: _small({"kind": "delay"}, values={"delay.depth": 0.5}),
-     {"delay"}, {"renames": {"delay": "delay.2"}, "values": {"delay.2.depth": 0.5}},
-     {"renames": {}, "values": {"delay.depth": 0.5}}, None),
+    (lambda: _small({"kind": "delay"}, values={"delay.1.depth": 0.5}),
+     {"delay.1"}, {"renames": {"delay.1": "delay.2"}, "values": {"delay.2.depth": 0.5}},
+     {"renames": {}, "values": {"delay.1.depth": 0.5}}, None),
     (_numbered_scene, {"scene", "scene.2"},
      {"renames": {"scene.2": "scene.3"}, "values": {"eye.3.yaw": 0.5}},
      {"renames": {}, "values": {"eye.2.yaw": 0.5}}, None),
@@ -212,7 +212,7 @@ def _small(*nodes: dict, **more) -> dict:
      {"renames": {}}, None),
 ])
 def test_a_spawn_renames_its_nodes_by_the_hosts_rules(make, host, there, alone, also):
-    assert "composite" not in patches.ONE_PER_FRAME and "scene" not in patches.ONE_PER_FRAME
+    assert "composite.1" not in patches.ONE_PER_FRAME and "scene" not in patches.ONE_PER_FRAME
     if also:
         also()
     doc = make()
@@ -257,9 +257,9 @@ def test_a_spawn_renames_the_modulation_and_says_what_will_not_fit():
     assert {"source": "cc:0:49", "target": "macro.3", "op": "abs"} in landing.desk
     assert landing.modifiers[0]["id"] == "mod.7"
     assert landing.layout == {"render:acid.3": [100, 50], "render:wobble": [360, 50],
-                              "render:delay": [620, 50], "mod.7": [100, 250],
+                              "render:delay.1": [620, 50], "mod.7": [100, 250],
                               "lfo.6": [100, 350]}
-    assert landing.group["nodes"] == ["render:acid.3", "render:delay", "render:wobble",
+    assert landing.group["nodes"] == ["render:acid.3", "render:delay.1", "render:wobble",
                                       "mod.7", "lfo.6", "env.6", "macro.3"]
     assert landing.ports[0] == {"id": "in", "type": "image", "to": "acid.3.image",
                                 "was": "scene"}
@@ -341,13 +341,13 @@ def test_a_spawn_lands_only_its_own_wires_and_values():
     # with an end outside the spawned members
     doc = example()
     doc["wires"] += [{"from": "scene", "to": "acid.image"},
-                     {"from": "delay", "to": "output.all.image"}]
+                     {"from": "delay.1", "to": "output.all.image"}]
     landing = spawn(doc, Host(names=frozenset({"acid", "scene"})))
     mine = {G.instance_name(e["file"], e.get("instance", 1)) if e["kind"] == "effect"
             else patches.entry_name(e) for e in landing.nodes}
-    assert mine == {"acid.2", "wobble", "delay"}
+    assert mine == {"acid.2", "wobble", "delay.1"}
     assert landing.wires == ({"from": "acid.2", "to": "wobble.image"},
-                             {"from": "wobble", "to": "delay.image"})
+                             {"from": "wobble", "to": "delay.1.image"})
     for w in landing.wires:
         assert patches._node_of(w["from"]) in mine and w["to"].rpartition(".")[0] in mine
     # a host param's value in the file does not land

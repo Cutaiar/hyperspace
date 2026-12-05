@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/14",
+ "schema": "hyperspace.loadable/15",
  "name": "cut-out",
  "note": "plan 39 T3's proof preset (a test fixture, never a factory preset): the owner's \"image as a mask\" \u2014 the still on channel a made a mask by its brightness (matte.key 0.95, feathered 4 px: the white disc passes), the scene through a kaleidoscope cut by it (channel.a \u2192 matte.image, matte \u2192 cut.mask, scene \u2192 kaleido.image, kaleido \u2192 cut.image), laid over the scene (cut \u2192 composite.over, scene \u2192 composite.under, composite \u2192 output.all.image): the kaleidoscope in the disc, the scene everywhere else (hand check AJ.5)",
  "values": {
@@ -40,11 +40,11 @@
   "view.media_alpha": 0.8,
   "view.media_scale": 0.9,
   "fx.on": true,
-  "matte.from": 0,
-  "matte.key": 0.95,
-  "matte.soft": 0.0,
-  "matte.invert": false,
-  "matte.feather": 4.0,
+  "matte.1.from": 0,
+  "matte.1.key": 0.95,
+  "matte.1.soft": 0.0,
+  "matte.1.invert": false,
+  "matte.1.feather": 4.0,
   "fx.mix": 1.0,
   "fx.kaleido.on": true,
   "fx.kaleido.mix": 1.0,
@@ -53,8 +53,8 @@
   "fx.kaleido.segments": 6.0,
   "fx.kaleido.zoom": 0.5,
   "fx.kaleido.swirl": 0.0,
-  "cut.invert": false,
-  "cut.amount": 1.0
+  "cut.1.invert": false,
+  "cut.1.amount": 1.0
  },
  "routes": [
   {"source": "lane:0", "target": "rot.rate.ZW", "op": "push", "value": 0.0625, "scale": "master.gain"},
@@ -125,12 +125,12 @@
  "wires": [
   {"from": "shape", "to": "scene.geometry"},
   {"from": "pattern", "to": "shape.faces"},
-  {"from": "channel.a", "to": "matte.image"},
-  {"from": "matte", "to": "cut.mask"},
+  {"from": "channel.a", "to": "matte.1.image"},
+  {"from": "matte.1", "to": "cut.1.mask"},
   {"from": "scene", "to": "kaleido.image"},
-  {"from": "kaleido", "to": "cut.image"},
-  {"from": "cut", "to": "composite.over"},
-  {"from": "scene", "to": "composite.under"},
-  {"from": "composite", "to": "output.all.image"}
+  {"from": "kaleido", "to": "cut.1.image"},
+  {"from": "cut.1", "to": "composite.1.over"},
+  {"from": "scene", "to": "composite.1.under"},
+  {"from": "composite.1", "to": "output.all.image"}
  ]}
 }

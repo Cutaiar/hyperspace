@@ -64,12 +64,12 @@ def test_an_old_dream_loadable_migrates_to_the_drawn_chain(values, dream):
         assert not any("lookback" in a or "lookback" in b for a, b in got)
         assert out["values"]["dream.on"] is False
         return
-    head = [("scene", "lookback.occluder"), ("scene", "composite.under")]
-    head += ([("lookback", "dream.image"), ("dream", "composite.over")] if dream
-             else [("lookback", "composite.over")])
+    head = [("scene", "lookback.occluder"), ("scene", "composite.1.under")]
+    head += ([("lookback", "dream.image"), ("dream", "composite.1.over")] if dream
+             else [("lookback", "composite.1.over")])
     i = got.index(head[0])
     assert got[i:i + len(head)] == head
-    assert {("composite", "output.all.image"), ("scene", "lookback.image"),
+    assert {("composite.1", "output.all.image"), ("scene", "lookback.image"),
             ("scene.cover", "lookback.cover")} <= set(got)
     assert {"kind": "composite", "blend": "add"} in out["graph"]["nodes"]
     assert ({"kind": "dream"} in out["graph"]["nodes"]) is dream
@@ -78,11 +78,11 @@ def test_an_old_dream_loadable_migrates_to_the_drawn_chain(values, dream):
     # (the parts, the scene recorded and cut by itself and its cover)
     parts = _pairs(done["graph"])
     assert not any("lookback" in a or "lookback" in b for a, b in parts)
-    assert {("scene", "fade.image"), ("delay", "trail.stack"), ("trail", "cut.image"),
-            ("scene", "matte.image"), ("scene.cover", "cut.2.mask"),
-            ("scene", "composite.under"), ("composite", "output.all.image")} <= set(parts)
-    assert (("cut.2", "dream.image") in parts and ("dream", "composite.over") in parts) is dream
-    assert (("cut.2", "composite.over") in parts) is not dream
+    assert {("scene", "fade.image"), ("delay.1", "trail.stack"), ("trail", "cut.1.image"),
+            ("scene", "matte.1.image"), ("scene.cover", "cut.2.mask"),
+            ("scene", "composite.1.under"), ("composite.1", "output.all.image")} <= set(parts)
+    assert (("cut.2", "dream.image") in parts and ("dream", "composite.1.over") in parts) is dream
+    assert (("cut.2", "composite.1.over") in parts) is not dream
     assert done["values"]["dream.on"] is dream and done["values"]["dream.mix"] == values[
         "dream.mix"]
     assert len(lb_notes) == 1 and lb_notes[0].startswith("lookback is public parts now")
@@ -104,8 +104,8 @@ def test_a_driven_dream_on_at_rest_off_draws_the_chain_and_says_so():
     out, notes = M.seven(doc, {})
     got = _pairs(out["graph"])
     assert ("scene", "lookback.image") in got
-    assert ("lookback", "dream.image") in got and ("dream", "composite.over") in got
-    assert ("composite", "output.all.image") in got
+    assert ("lookback", "dream.image") in got and ("dream", "composite.1.over") in got
+    assert ("composite.1", "output.all.image") in got
     assert out["values"]["dream.on"] is False
     assert [r["target"] for r in out["routes"]] == ["dream.on", "dream.mix"]
     assert M.LIVE_LOOK_NOTES["dream.on"] in notes
@@ -122,7 +122,7 @@ def test_a_driven_dream_on_with_no_mix_draws_the_trail_alone():
                           "values": {"dream.on": False, "dream.mix": 0.0},
                           "desk": [{"source": "apc40.pad.2", "target": "dream.on"}]}, {})
     got = _pairs(out["graph"])
-    assert ("lookback", "composite.over") in got
+    assert ("lookback", "composite.1.over") in got
     assert not any(n.get("kind") == "dream" for n in out["graph"]["nodes"])
     assert notes == [M.LIVE_LOOK_NOTES["dream.on"]]
 
@@ -134,7 +134,7 @@ def test_a_driven_dream_mix_at_zero_draws_the_dream():
            "macros": {"1": {"subs": [{"base": "dream.mix"}]}}}
     out, notes = M.seven(doc, {})
     got = _pairs(out["graph"])
-    assert ("lookback", "dream.image") in got and ("dream", "composite.over") in got
+    assert ("lookback", "dream.image") in got and ("dream", "composite.1.over") in got
     assert out["values"]["dream.on"] is True
     assert notes == [M.LIVE_LOOK_NOTES["dream.mix"]]
 
@@ -158,7 +158,7 @@ def test_the_old_echo_and_dream_readers_fold_into_the_two_nodes():
     assert out["values"]["dream.on"] is True
     done, _ = M.lookbacks(out)
     parts = _pairs(done["graph"])
-    assert ("delay", "read.stack") in parts and ("read", "shape.faces") in parts
+    assert ("delay.1", "read.stack") in parts and ("read", "shape.faces") in parts
     assert ("trail", "dream.image") in parts and ("dream", "output.2.image") in parts
     assert ("scene", "output.all.image") in parts
     assert (done["values"]["fx.read.at"], done["values"]["fx.read.between"]) == (2.0, 1)

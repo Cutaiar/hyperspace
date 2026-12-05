@@ -147,8 +147,8 @@ def test_a_current_file_is_never_migrated_or_filled_in(tmp_path):
     assert app.loaded_patch.notes == []
     got = _pairs(app.loaded_patch.document("lean")["graph"])
     assert sorted(got) == sorted([
-        ("shape", "scene.geometry"), ("scene", "fade.image"), ("fade", "resize.image"),
-        ("resize", "delay.image"), ("delay", "trail.stack"), ("trail", "output.all.image")])
+        ("shape", "scene.geometry"), ("scene", "fade.image"), ("fade", "resize.1.image"),
+        ("resize.1", "delay.1.image"), ("delay.1", "trail.stack"), ("trail", "output.all.image")])
 
 
 # ---------------------------------------------------------------- effects only where named

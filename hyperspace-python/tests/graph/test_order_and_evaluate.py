@@ -26,12 +26,12 @@ def test_order_puts_dependencies_first_and_ties_in_insertion_order():
     scene = g.add(G.Scene("scene", geometry=shape))
     hands = g.add(G.HandsLayer("hands.layer"))
     cover = g.add(G.Cover("scene(cover)", scene=scene))
-    cut = g.add(G.CutNode("cut", image=scene, mask=cover))
-    end = g.add(G.Shown("shown(cut)", after=(hands,), image=cut))
+    cut = g.add(G.CutNode("cut.1", image=scene, mask=cover))
+    end = g.add(G.Shown("shown(cut.1)", after=(hands,), image=cut))
     g.add(G.Output("output.1", 0, after=(end,), image=end, hands=hands))
-    assert _names(g) == ["shape", "scene", "hands.layer", "scene(cover)", "cut",
-                         "shown(cut)", "output.1"]
-    assert g.timed == ["scene", "hands.layer", "scene(cover)", "cut", "shown(cut)",
+    assert _names(g) == ["shape", "scene", "hands.layer", "scene(cover)", "cut.1",
+                         "shown(cut.1)", "output.1"]
+    assert g.timed == ["scene", "hands.layer", "scene(cover)", "cut.1", "shown(cut.1)",
                        "output.1"]
 
 
@@ -45,9 +45,9 @@ def test_a_bad_port_a_missing_input_or_a_second_node_of_one_name_raises():
     assert (scene.OUTPUT, cover.OUTPUT, shape.OUTPUT) == (G.IMAGE, G.MASK, G.GEOMETRY)
     # (a cut takes the same two types)
     with pytest.raises(TypeError, match="takes image, 'cover' makes mask"):
-        G.CutNode("cut", image=cover, mask=cover)
+        G.CutNode("cut.1", image=cover, mask=cover)
     with pytest.raises(TypeError, match="takes mask"):
-        G.CutNode("cut", image=scene, mask=scene)
+        G.CutNode("cut.1", image=scene, mask=scene)
     with pytest.raises(ValueError, match="no port \\['picture'\\]"):
         G.Composite("c", picture=scene)
     with pytest.raises(ValueError, match="two nodes named 'scene'"):
@@ -90,7 +90,7 @@ def test_the_built_run_is_in_wire_order(ctx, tmp_path):
     assert graph(shows, effects=RUN).run == ()
     assert "shown(palette)" not in g.nodes and g.nodes["palette"].inputs["image"] is \
         g.nodes["acid.2"]
-    for end, src, k in (("shown(palette.slot.2)", "composite", 2),
+    for end, src, k in (("shown(palette.slot.2)", "composite.1", 2),
                         ("shown(palette.slot.3)", "composite.2", 3)):
         names = [f"{e}.slot.{k}" for e in RUN]
         chain = _effects(g, end)

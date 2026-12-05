@@ -93,8 +93,8 @@ def test_a_drag_that_closes_a_loop_is_refused_pointing_at_a_delay(tmp_path):
     why = e.refusal("rout:scene", "rin:shape/faces")
     assert isinstance(why, str) and "a loop through the faces" in why and "delay" in why
     assert rig.loaded_patch.graph.spec.to_json() == before and pushed == []
-    assert e.add_node("delay") is None and e.added == "delay"
-    assert graphview.render_wire(e, "rout:delay", "rin:shape/faces", dry=True) is None
+    assert e.add_node("delay") is None and e.added == "delay.1"
+    assert graphview.render_wire(e, "rout:delay.1", "rin:shape/faces", dry=True) is None
 
     # a plain loop (`wobble -> acid.aux` with `acid -> wobble` wired) is refused
     # in `LOOP_PLAIN`'s words, which point at a delay; wired through one it
@@ -109,11 +109,11 @@ def test_a_drag_that_closes_a_loop_is_refused_pointing_at_a_delay(tmp_path):
     assert why.endswith(": wire it through a delay for last frame's picture")
     assert rig.loaded_patch.graph.spec.to_json() == before
     assert e.add_node("delay") is None
-    assert graphview.render_wire(e, "rout:wobble", "rin:delay/image") is None
-    assert graphview.render_wire(e, "rout:delay", "rin:acid/aux") is None
+    assert graphview.render_wire(e, "rout:wobble", "rin:delay.1/image") is None
+    assert graphview.render_wire(e, "rout:delay.1", "rin:acid/aux") is None
     spec = rig.loaded_patch.graph.spec
     assert not spec.notes
-    assert any((w.src, w.dst) == ("delay", "acid.aux") for w in spec.wires)
+    assert any((w.src, w.dst) == ("delay.1", "acid.aux") for w in spec.wires)
 
 
 CHANNELS_BUT_C = [{"kind": "channel", "channel": c} for c in "abdefghi"]
@@ -124,13 +124,13 @@ def test_switch_over_the_channels_wires_the_patchs_first_eight_in_one_undo_step(
                               ("channel.c", "pattern.media"), nodes=CHANNELS_BUT_C)
     items = graphview.picker(e)
     assert ("channels", "pattern.media", "faces media") in items
-    assert e.switch_channels("pattern.media") is None and e.added == "switch"
+    assert e.switch_channels("pattern.media") is None and e.added == "switch.1"
     got = wires_of(rig)
     for i, c in enumerate("abcdefgh", 1):
-        assert (f"channel.{c}", f"switch.in{i}") in got
+        assert (f"channel.{c}", f"switch.1.in{i}") in got
     assert not any(src == "channel.i" for src, _ in got)
-    assert ("switch", "pattern.media") in got and ("channel.c", "pattern.media") not in got
-    assert rig.reg["switch.select"].value == 3 and len(pushed) == 1
+    assert ("switch.1", "pattern.media") in got and ("channel.c", "pattern.media") not in got
+    assert rig.reg["switch.1.select"].value == 3 and len(pushed) == 1
     assert e.switch_channels("output.1.image") == (
         "a switch over the channels goes into pattern.media")
 
@@ -138,11 +138,11 @@ def test_switch_over_the_channels_wires_the_patchs_first_eight_in_one_undo_step(
     rig, e, _ = free_rig(tmp_path / "undo", ("scene", "output.all.image"),
                          ("channel.c", "pattern.media"), nodes=CHANNELS_BUT_C, undo_rig=True)
     assert e.switch_channels("pattern.media") is None
-    assert rig.reg["switch.select"].value == 3
+    assert rig.reg["switch.1.select"].value == 3
     settle(rig)
     assert len(rig.undo.stack) == 1 and rig.undo.undo()
     assert wires_of(rig) == {("scene", "output.all.image"), ("channel.c", "pattern.media")}
-    assert rig.loaded_patch.graph.spec.switches == () and "switch.select" not in rig.reg
+    assert rig.loaded_patch.graph.spec.switches == () and "switch.1.select" not in rig.reg
 
 
 @pytest.mark.slow

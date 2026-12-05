@@ -90,7 +90,7 @@ CLOUDS = [{"kind": "cloud", "device": "scan"}, {"kind": "cloud", "instance": 2, 
 def test_the_migration_wires_the_depth_for_laid_depth():
     got = pairs_of(migrated({"nodes": [{"kind": "hands", "laid": "depth"},
                                        {"kind": "history", "holds": "scene+hands"}]}))
-    assert ("scene.depth", "composite.depth") in got
+    assert ("scene.depth", "composite.1.depth") in got
     assert ("scene.depth", "output.all.depth") in got
     assert not [p for p in pairs_of(migrated()) if p[0] == "scene.depth"]
     # a window's own hands wire takes its own depth wire
@@ -106,7 +106,7 @@ def test_through_on_a_depth_laid_frame_wires_its_composites_depth():
     got = W.through_wires(spec, 1)
     comp = next(e for e in got if e.get("kind") == "composite")
     assert comp["blend"] == "depth"
-    name = "composite" if comp.get("instance", 1) == 1 else f"composite.{comp['instance']}"
+    name = "composite.1" if comp.get("instance", 1) == 1 else f"composite.{comp['instance']}"
     assert {"from": "scene.depth", "to": f"{name}.depth"} in got
 
 

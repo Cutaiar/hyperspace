@@ -39,8 +39,8 @@ def test_a_node_dropped_on_a_cable_is_spliced_into_it(tmp_path):
 
 def test_a_node_with_several_inlets_asks_which_on_release_and_a_source_takes_over(tmp_path):
     rig, e, pushed = free_rig(
-        tmp_path, ("scene", "composite.under"), ("channel.c", "composite.over"),
-        ("composite", "acid.image"), ("acid", "output.all.image"), ("channel.a", "pattern.media"),
+        tmp_path, ("scene", "composite.1.under"), ("channel.c", "composite.1.over"),
+        ("composite.1", "acid.image"), ("acid", "output.all.image"), ("channel.a", "pattern.media"),
         nodes=[{"kind": "composite"}])
     gs = rig.loaded_patch.graph
 
@@ -48,17 +48,17 @@ def test_a_node_with_several_inlets_asks_which_on_release_and_a_source_takes_ove
         return {(w.src, w.dst) for w in gs.spec.wires}
     before, steps = wires(), len(pushed)
     # two inlets: asked which, and nothing lands until answered
-    asked = e.place_node(("acid", "output.all.image"), "composite")
-    assert asked == graphview.PICK_INLET.format(name="composite", ports="under or over", src="acid")
+    asked = e.place_node(("acid", "output.all.image"), "composite.1")
+    assert asked == graphview.PICK_INLET.format(name="composite.1", ports="under or over", src="acid")
     assert wires() == before and len(pushed) == steps
-    assert e.place_node(("acid", "output.all.image"), "composite", "between")
+    assert e.place_node(("acid", "output.all.image"), "composite.1", "between")
     assert wires() == before and len(pushed) == steps
     # answered: it lands
-    assert e.place_node(("acid", "output.all.image"), "composite", "under") is None
-    assert {("acid", "composite.under"), ("composite", "output.all.image")} <= wires()
+    assert e.place_node(("acid", "output.all.image"), "composite.1", "under") is None
+    assert {("acid", "composite.1.under"), ("composite.1", "output.all.image")} <= wires()
     assert len(pushed) == steps + 1
     # a source dropped on a cable takes it over, and says what it leaves
-    assert e.place_node(("composite", "output.all.image"), "channel.a") is None
+    assert e.place_node(("composite.1", "output.all.image"), "channel.a") is None
     assert ("channel.a", "output.all.image") in wires()
     assert ("channel.a", "pattern.media") not in wires()
     assert "channel.a" in e.said and "nothing now" in e.said

@@ -103,7 +103,7 @@ def test_the_channels_are_wire_sources_and_nothing_wires_into_one():
     # now, the composite's own fit of it at its under alpha, and the wire's at 1
     both = G.build_graph([_view()], wired_wiring(G.Wiring(
         backdrop="c", wires=(G.Wire("media.c", "output.1.image"),))))
-    assert both.nodes["channel.c(composite)"].alpha_of == "composite"
+    assert both.nodes["channel.c(composite.1)"].alpha_of == "composite.1"
     assert both.nodes["channel.c"].alpha_of is None
 
 

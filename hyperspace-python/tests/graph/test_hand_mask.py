@@ -81,7 +81,7 @@ def frame_hands() -> dict:
 
 
 SIZE = (96, 64)
-OUT = [("hands", "handmask.hands"), ("handmask", "output.2.image")]
+OUT = [("hands", "handmask.1.hands"), ("handmask.1", "output.2.image")]
 
 
 def _renderer(ctx, pairs=OUT, skel=None, nodes=(HANDMASK,)):
@@ -100,7 +100,7 @@ def _s(**kw):
     from hyperspace.view import ViewState
 
     return ViewState(lines=False, points=False, faces=False,
-                     handmasks={"handmask": HandMaskState(**kw)})
+                     nodes={"handmask.1": HandMaskState(**kw)})
 
 
 def _fbo(ctx, w, h):
@@ -116,7 +116,7 @@ def _draw(ctx, r, s, frames=12):
 
 
 def _mask(r):
-    keys = [k for k in r._frames if isinstance(k, tuple) and k[0] == "handmask#mask"]
+    keys = [k for k in r._frames if isinstance(k, tuple) and k[0] == "handmask.1#mask"]
     assert len(keys) == 1, keys
     tex = r._frames[keys[0]][0]
     w, h = tex.size
@@ -236,13 +236,13 @@ def test_the_hand_mask_cuts_a_picture(ctx):
 
     def shown(pairs, nodes):
         r = _renderer(ctx, pairs=pairs, nodes=nodes)
-        s = ViewState(handmasks={"handmask": HandMaskState(grow=8.0)})
+        s = ViewState(nodes={"handmask.1": HandMaskState(grow=8.0)})
         vs = _draw(ctx, r, s)
         return r, _px(vs[1].target)
 
-    _, whole = shown([("hands", "handmask.hands"), ("scene", "output.2.image")], (HANDMASK,))
-    r, cut = shown([("hands", "handmask.hands"), ("scene", "cut.image"),
-                    ("handmask", "cut.mask"), ("cut", "output.2.image")], (HANDMASK, CUT))
+    _, whole = shown([("hands", "handmask.1.hands"), ("scene", "output.2.image")], (HANDMASK,))
+    r, cut = shown([("hands", "handmask.1.hands"), ("scene", "cut.1.image"),
+                    ("handmask.1", "cut.1.mask"), ("cut.1", "output.2.image")], (HANDMASK, CUT))
     m = _mask(r)
     out, inn = m == 0, m == 255
     assert out.any() and inn.any()
@@ -252,18 +252,18 @@ def test_the_hand_mask_cuts_a_picture(ctx):
 
 
 def test_a_hand_mask_round_trips_and_takes_only_hands():
-    spec = _spec(("hands", "handmask.hands"), ("channel.a", "cut.image"),
-                 ("handmask", "cut.mask"), ("cut", "output.2.image"), nodes=(HANDMASK, CUT))
+    spec = _spec(("hands", "handmask.1.hands"), ("channel.a", "cut.1.image"),
+                 ("handmask.1", "cut.1.mask"), ("cut.1", "output.2.image"), nodes=(HANDMASK, CUT))
     assert spec.handmasks == (G.HandMaskAt(1),)
     assert {"kind": "handmask"} in spec.to_json()["nodes"]
     assert G.HandMaskAt(2).to_json() == {"kind": "handmask", "instance": 2}
     assert G.read_graph(spec.to_json()).handmasks == spec.handmasks
-    bad = G.read_graph(wired(("shape", "handmask.hands"), ("handmask", "output.2.image"),
+    bad = G.read_graph(wired(("shape", "handmask.1.hands"), ("handmask.1", "output.2.image"),
                              *FACTORY_FRAME, nodes=[HANDMASK]))
-    took = G.HANDMASK_TAKES_HANDS.format(dst="handmask.hands")
-    assert bad.notes == (f"wire shape → handmask.hands — {took}",)
-    pic = G.read_graph(wired(("channel.a", "cut.mask"), ("cut", "output.2.image"),
-                             ("channel.a", "cut.image"), *FACTORY_FRAME, nodes=[CUT]))
+    took = G.HANDMASK_TAKES_HANDS.format(dst="handmask.1.hands")
+    assert bad.notes == (f"wire shape → handmask.1.hands — {took}",)
+    pic = G.read_graph(wired(("channel.a", "cut.1.mask"), ("cut.1", "output.2.image"),
+                             ("channel.a", "cut.1.image"), *FACTORY_FRAME, nodes=[CUT]))
     assert pic.notes            # (a picture is never a mask: the rule stands)
     # a hand mask's name is reserved: no effect file is named for it
     assert not G._PLACE_EFFECT.fullmatch("handmask")

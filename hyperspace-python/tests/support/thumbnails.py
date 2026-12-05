@@ -5,7 +5,7 @@ import numpy as np
 from hyperspace import graph as G
 from hyperspace import render
 from hyperspace.outputs import Switches, View
-from hyperspace.view import ViewState
+from hyperspace.view import SwitchState, ViewState
 from tools.migration.graphmigrate import wired_wiring
 
 SIZE = (96, 64)
@@ -28,11 +28,11 @@ def _renderer(ctx):
     # delay's stack) picked by a
     # switch: painted and made nodes, and the stateful kinds
     r.wiring = _wire(("shape", "scene.geometry"), ("scene", "kaleido.image"),
-                     ("kaleido", "output.1.image"), ("kaleido", "delay.image"),
-                     ("delay", "composite.under"), ("scene", "delay.2.image"),
+                     ("kaleido", "output.1.image"), ("kaleido", "delay.1.image"),
+                     ("delay.1", "composite.1.under"), ("scene", "delay.2.image"),
                      ("delay.2", "trail.stack"),
-                     ("trail", "switch.in1"), ("switch", "composite.over"),
-                     ("composite", "output.2.image"),
+                     ("trail", "switch.1.in1"), ("switch.1", "composite.1.over"),
+                     ("composite.1", "output.2.image"),
                      nodes=({"kind": "effect", "file": "kaleido"}, {"kind": "composite"},
                             {"kind": "delay"}, {"kind": "delay", "instance": 2},
                             {"kind": "effect", "file": "trail"}, {"kind": "switch"}))
@@ -51,4 +51,4 @@ def _px(fbo) -> np.ndarray:
 
 S = ViewState(shape=10, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
               faces=True, pattern=2)
-S.switch = {"switch": 1}
+S.nodes["switch.1"] = SwitchState(1)

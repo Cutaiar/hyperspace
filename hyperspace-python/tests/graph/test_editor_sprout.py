@@ -77,9 +77,9 @@ def test_a_picture_node_wired_from_a_pin_it_cannot_take_says_so(rig):
     st = _arm(panel, "rout:hands")
     ui_graph.add_render(panel, ui_graph.render_edit(panel), "resize")
     frame(panel, "graph")
-    assert st["view"].node("render:resize") is not None
+    assert st["view"].node("render:resize.1") is not None
     assert st["land"] is None and st["sprout_wire"] is None
-    assert st["note"].startswith(graphview.NOTHING_TAKES.format(label="Resize"))
+    assert st["note"].startswith(graphview.NOTHING_TAKES.format(label="Resize 1"))
 
 
 def test_a_node_that_fits_is_wired_from_a_render_pin(rig):

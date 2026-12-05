@@ -354,7 +354,7 @@ def test_a_patchs_crop_loads_saves_and_round_trips(tmp_path):
     assert crops.read(_cloud_entry(saved)["crop"]) == crops.read(ROWS)
 
     moved = Q((0.2, 0.0, 2.4), 2.0, 1.0, yaw=10.0)
-    assert graphview.set_cloud_crop(graphview.Edit(graph=r.loaded_patch.graph), "cloud", (moved,)) is None
+    assert graphview.set_cloud_crop(graphview.Edit(graph=r.loaded_patch.graph), "cloud.1", (moved,)) is None
     assert G.cloud_crops(r.loaded_patch.graph.spec) == {"room": (moved,)}
     assert r.loaded_patch.is_dirty()
     (b / "loadable").mkdir(parents=True)
@@ -363,7 +363,7 @@ def test_a_patchs_crop_loads_saves_and_round_trips(tmp_path):
     assert r2.loaded_patch.load("COUCH") == []
     assert G.cloud_crops(r2.loaded_patch.graph.spec) == {"room": (moved,)}
     edit = graphview.Edit(graph=r2.loaded_patch.graph)
-    assert graphview.set_cloud_device(edit, "cloud", "scan") is None
+    assert graphview.set_cloud_device(edit, "cloud.1", "scan") is None
     assert G.cloud_crops(r2.loaded_patch.graph.spec) == {"scan": (moved,)}    # the device moved, the crop kept
     assert graphview.set_cloud_crop(edit, "cloud.9", ()) == graphview.CLOUD_NO_SUCH.format(cloud="cloud.9")
 

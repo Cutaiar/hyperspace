@@ -22,7 +22,7 @@ from typing import Any
 from hyperspace import patches as P
 from hyperspace.patches import GROUP_KEY, KEYED, KIND, MODULE_KIND, MODULE_VERSION, SCHEMA
 
-from . import backdrops, graphmigrate
+from . import backdrops, graphmigrate, idrule
 from .loadables import bitmap_ids, pan_world
 from .palettecompat import palette_slice
 from .retaper import fx_files, retaper_depths
@@ -53,7 +53,7 @@ def _slots_step(doc: Mapping) -> dict:
     if got is section:
         return out
     out.update(got)
-    # (the copy's `key.<copy>.*` knobs and canvas mentions elsewhere, the slot's)
+    # (the copy's `<copy>.key.*` knobs and canvas mentions elsewhere, the slot's)
     for k in ("values", "routes", "desk", "macros", "modifiers"):
         if k in out:
             out[k] = graphmigrate.retarget_copies(out[k], renames)
@@ -173,7 +173,7 @@ def _retire_hue_cycle(doc: dict) -> dict:
 
 
 def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = None) -> dict:
-    """Fragment `doc` as a ``patch/5``, a copy; one already current as it
+    """Fragment `doc` as a ``patch/6``, a copy; one already current as it
     is, less the bitmap's ids (`loadables.bitmap_ids`). `files`: the effect specs its depths are measured against
     (`retaper.fx_files`; the shader folder's when None); `notes`, given,
     takes what the lift says (`backdrops.fragment`'s rows kept onto a host's
@@ -197,7 +197,9 @@ def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = N
     while version < 3:
         out = STEPS[(KIND, version)](out)
         version += 1
+    out = idrule.fragment(out)
     out = _retire_dreams(_retire_lookbacks(_retire_hue_cycle(backdrops.fragment(out, notes))))
+    out = idrule.fragment(out)
     if GROUP_KEY not in out:
         out, _ = retaper_depths(out, files if files is not None else fx_files())
     elif out.get(GROUP_KEY) == "camera":

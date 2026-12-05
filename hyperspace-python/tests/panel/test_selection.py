@@ -280,8 +280,8 @@ def test_a_selected_effects_key_toggles_are_switches(pane, monkeypatch):  # noqa
     r.panel.select_graph_node("render:acid")
     d.run(d.wait(4))
     assert st["pane_drawn"] == ["selection"] and r.panel.graph_selected == "render:acid"
-    assert drawn["key.acid.keep"] == drawn["key.acid.invert"] == "switch"
-    assert drawn["key.acid.level"] == "slider" and drawn["key.acid.measure"] == "select"
+    assert drawn["acid.key.keep"] == drawn["acid.key.invert"] == "switch"
+    assert drawn["acid.key.level"] == "slider" and drawn["acid.key.measure"] == "select"
 
 
 def _fake_pick(monkeypatch, pick: dict[str, int]) -> None:

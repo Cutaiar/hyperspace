@@ -58,7 +58,7 @@ def test_a_file_from_a_newer_build_is_refused_with_update_words(tmp_path, kind):
         return
     rig = boot_home(tmp_path / "h")
     path = _put(tmp_path / "h/loadable/next.json",
-                {"schema": "hyperspace.loadable/15", "name": "next"})
+                {"schema": "hyperspace.loadable/16", "name": "next"})
     body = path.read_text()
     with pytest.raises(LibraryError, match="git pull and uv sync"):
         rig.lib.read(LOADABLE, "next")
@@ -98,11 +98,11 @@ OLD = {"frame": "wired",
        "wires": [_w("shape", "scene.geometry"), _w("scene", "acid.image"),
                  _w("acid", "output.all.image"),
                  _w("scene", "acid.2.image"), _w("acid.2", "output.4.image"),
-                 _w("scene", "composite.under"), _w("hands.layer", "composite.over"),
+                 _w("scene", "composite.1.under"), _w("hands.layer", "composite.1.over"),
                  _w("hands", "hands.layer.hands"),
-                 _w("composite", "copy.image"), _w("scene", "copy.aux"),
+                 _w("composite.1", "copy.image"), _w("scene", "copy.aux"),
                  _w("copy", "output.2.image"),
-                 _w("composite", "copy.2.image"), _w("copy.2", "copy.3.image"),
+                 _w("composite.1", "copy.2.image"), _w("copy.2", "copy.3.image"),
                  _w("copy.3", "output.3.image"),
                  _w("scene", "copy.4.image"), _w("copy.4", "output.5.image")],
        "keys": ["copy.3", "acid"]}
@@ -120,9 +120,9 @@ def test_an_old_patch_with_copies_opens_with_them_as_effect_slots():
         {"kind": "effect", "file": "acid", "instance": 2, "slots": 2}]
     assert got["wires"] == [
         *OLD["wires"][:8],
-        _w("composite", "acid.slot.2.image"), _w("scene", "acid.slot.2.aux"),
+        _w("composite.1", "acid.slot.2.image"), _w("scene", "acid.slot.2.aux"),
         _w("acid.slot.2", "output.2.image"),
-        _w("composite", "acid.2.slot.2.image"), _w("acid.2.slot.2", "acid.slot.3.image"),
+        _w("composite.1", "acid.2.slot.2.image"), _w("acid.2.slot.2", "acid.slot.3.image"),
         _w("acid.slot.3", "output.3.image")]
     assert got["keys"] == ["acid.slot.3", "acid"]
     spec = G.read_graph(got)
@@ -130,8 +130,8 @@ def test_an_old_patch_with_copies_opens_with_them_as_effect_slots():
     assert spec.slots == (G.SlotAt("acid", 2), G.SlotAt("acid", 3), G.SlotAt("acid.2", 2))
     # the frame builds a Slot pass per copy, each its effect's, on the picture the copy took
     g = G.build_graph(views(5), spec.wiring(), effects=("acid", "acid.2"))
-    for name, effect, src in (("acid.slot.2", "acid", "composite"),
-                              ("acid.2.slot.2", "acid.2", "composite"),
+    for name, effect, src in (("acid.slot.2", "acid", "composite.1"),
+                              ("acid.2.slot.2", "acid.2", "composite.1"),
                               ("acid.slot.3", "acid", "acid.2.slot.2")):
         n = g.nodes[name]
         assert isinstance(n, G.Slot) and n.effect == effect and n.inputs["image"].name == src
@@ -156,9 +156,9 @@ def test_an_old_patch_with_copies_opens_with_them_as_effect_slots():
            "groups": [{"id": "group.1", "name": "g", "open": False,
                        "nodes": ["render:copy", "render:acid"]}]}
     fwd = M.forward(copy.deepcopy(doc), {})
-    assert fwd.doc["schema"] == M.FOURTEEN_SCHEMA == M.SAVE_SCHEMA
+    assert fwd.doc["schema"] == M.FIFTEEN_SCHEMA == M.SAVE_SCHEMA
     assert fwd.migrated == M.SLOTS_MIGRATED_NOTE.format(old=M.ELEVEN_SCHEMA,
-                                                        new=M.FOURTEEN_SCHEMA)
+                                                        new=M.FIFTEEN_SCHEMA)
     assert fwd.migrate_notes == (M.COPY_DROPPED.format(name="copy.4", of="teapot"),)
     assert fwd.doc["graph"] == M.slots_of_copies(OLD)[0]
     assert fwd.doc["layout"] == {"render:acid": [1, 2]}
@@ -168,21 +168,21 @@ def test_an_old_patch_with_copies_opens_with_them_as_effect_slots():
 
     # a keyed copy's knobs and node-mode pointer follow it to its slot
     keyed = {"schema": M.ELEVEN_SCHEMA, "name": "keyed", "graph": copy.deepcopy(OLD),
-             "values": {"key.copy.level": 0.7, "key.copy.2.soft": 0.3, "view.bright": 1.0},
-             "routes": [{"source": "lane:0", "target": "key.copy.level", "op": "push"}],
+             "values": {"copy.key.level": 0.7, "copy.2.key.soft": 0.3, "view.bright": 1.0},
+             "routes": [{"source": "lane:0", "target": "copy.key.level", "op": "push"}],
              "node_mode": [{"player": 1, "controller": "midi", "node": "render:copy"}]}
     got = M.forward(copy.deepcopy(keyed), {}).doc
     assert got["graph"]["keys"] == ["acid.slot.3", "acid"]
-    assert got["values"] == {"key.acid.slot.2.level": 0.7, "key.acid.2.slot.2.soft": 0.3,
+    assert got["values"] == {"acid.slot.2.key.level": 0.7, "acid.2.slot.2.key.soft": 0.3,
                              "view.bright": 1.0}
-    assert got["routes"][0]["target"] == "key.acid.slot.2.level"
+    assert got["routes"][0]["target"] == "acid.slot.2.key.level"
     assert got["node_mode"][0]["node"] == "render:acid"
     frag = {"schema": "hyperspace.patch/2", "name": "f",
             "nodes": [{"kind": "effect", "file": "acid"}, {"kind": "copy", "of": "acid"}],
             "wires": [_w("acid", "copy.image")], "keys": ["copy"],
-            "values": {"key.copy.level": 0.7}}
+            "values": {"copy.key.level": 0.7}}
     new = fragments.forward(frag)
-    assert new["keys"] == ["acid.slot.2"] and new["values"] == {"key.acid.slot.2.level": 0.7}
+    assert new["keys"] == ["acid.slot.2"] and new["values"] == {"acid.slot.2.key.level": 0.7}
     assert patches.check(new) == []
 
 
@@ -238,7 +238,7 @@ def _doc(**rest):
     section = _section([{"from": "scene", "to": "huecycle.image"},
                         {"from": "huecycle", "to": "output.all.image"}],
                        [{"kind": "effect", "file": "huecycle"}])
-    return {"schema": "hyperspace.loadable/14", "name": "t", "graph": section, **rest}
+    return {"schema": "hyperspace.loadable/15", "name": "t", "graph": section, **rest}
 
 
 def _plain():
@@ -283,11 +283,11 @@ def _plain():
 
 
 def _keyed():
-    doc = _doc(values={"fx.huecycle.on": True, "key.huecycle.level": 0.2})
+    doc = _doc(values={"fx.huecycle.on": True, "huecycle.key.level": 0.2})
     doc["graph"]["keys"] = ["huecycle"]
     got, _ = M.hue_turns(doc)
     assert got["graph"]["keys"] == ["hueturn"]
-    assert got["values"]["key.hueturn.level"] == 0.2 and "huecycle" not in json.dumps(got)
+    assert got["values"]["hueturn.key.level"] == 0.2 and "huecycle" not in json.dumps(got)
 
 
 def _second_instance():
@@ -394,7 +394,7 @@ def test_hands_through_the_effects_runs_through_every_pass_and_slot():
     assert [e for e in got if "kind" in e][1:] == [
         {"kind": "effect", "file": "acid", "slots": 4}]
     wires = [(w["from"], w["to"]) for w in got if "kind" not in w]
-    assert ("composite", "acid.slot.3.image") in wires
+    assert ("composite.1", "acid.slot.3.image") in wires
     assert ("scene", "acid.slot.3.aux") in wires
     assert ("acid.slot.3", "acid.slot.4.image") in wires
     assert ("hands.layer", "acid.slot.4.aux") in wires

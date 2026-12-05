@@ -23,7 +23,7 @@ from hyperspace import devices, graphview, kinect, ui_fx, ui_graph
 from hyperspace import graph as G
 from hyperspace.fx import FxState
 from hyperspace.outputs import Switches
-from hyperspace.params import Registry, declare_composites
+from hyperspace.params import Registry, declare_nodes
 from hyperspace.routing import Binding
 from tools.migration.graphmigrate import wired_wiring
 
@@ -134,22 +134,22 @@ def test_the_media_area_has_one_node_per_channel_the_patch_has(shell_rig, monkey
     # a wire from channel.a into an effect's aux, with channel a under a
     # composite as well (its own fit, at its under alpha)
     spec = G.read_graph({"frame": "wired", "nodes": [{"kind": "composite"}], "wires": [
-        {"from": "channel.a", "to": "composite.under"},
+        {"from": "channel.a", "to": "composite.1.under"},
         {"from": "shape", "to": "scene.geometry"},
-        {"from": "scene", "to": "composite.over"}, {"from": "composite", "to": "acid.image"},
+        {"from": "scene", "to": "composite.1.over"}, {"from": "composite.1", "to": "acid.image"},
         {"from": "channel.a", "to": "acid.aux"}, {"from": "acid", "to": "output.all.image"}]})
     assert not spec.notes
-    declare_composites(rig.reg, ["composite"])
+    declare_nodes(rig.reg, "composite", ["composite.1"])
     g = G.build_graph(views(Switches()), wired_wiring(spec.wiring()), effects=("acid",))
-    assert {"channel.a", "channel.a(composite)"} <= set(g.nodes)
+    assert {"channel.a", "channel.a(composite.1)"} <= set(g.nodes)
     view = graphview.build(rig.router.table, rig.reg, rig.router, None, g, spec)
-    assert view.node("render:channel.a(composite)") is None       # one node per channel
+    assert view.node("render:channel.a(composite.1)") is None       # one node per channel
     froms = [c for c in view.cables if c.src_port == "rout:channel.a"]
-    assert {c.dst_port for c in froms} == {"rin:acid/aux", "rin:composite/under"}
+    assert {c.dst_port for c in froms} == {"rin:acid/aux", "rin:composite.1/under"}
     assert all(c.type == graphview.IMAGE for c in froms)
     assert not view.node("render:channel.a").idle
-    assert view.node("render:composite").area == graphview.EFFECTS_AREA
-    assert owner_of(view, "composite.under_alpha") == "render:composite"
+    assert view.node("render:composite.1").area == graphview.EFFECTS_AREA
+    assert owner_of(view, "composite.1.under_alpha") == "render:composite.1"
     wired = next(c for c in froms if c.dst_port == "rin:acid/aux")
     assert graphview.spec_name(wired.src_port, g) == ("channel.a", None)
     assert graphview.spec_name("rout:channel.e", g) == ("channel.e", None)  # not in the graph
@@ -170,7 +170,7 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     only, its owner's. `pattern.mod.k` sit on the pattern node, a numbered
     composite's under alpha on its own node, the new nodes in their areas."""
     from hyperspace import patterns
-    from hyperspace.params import declare_switches
+    from hyperspace.params import declare_nodes
     from hyperspace.routing import Binding
     rig = shell_rig
     out1 = next(p.id for p in rig.reg if p.id.startswith("output.1."))
@@ -182,7 +182,7 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     names = {n.id for n in view.nodes}
     # (output 2's hands through are a slot of each effect over a composite,
     # on the effect's own node; no end nor `fx` is drawn — none is a node)
-    assert {"render:shape", "render:acid", "render:trail", "render:delay",
+    assert {"render:shape", "render:acid", "render:trail", "render:delay.1",
             "render:output.1", "render:output.2", "render:output.all"} <= names
     assert "render:camera" not in names      # (no node of its own)
     assert not {n for n in names if n.startswith(("render:shown", "render:history"))}
@@ -257,11 +257,10 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     assert view.owner(cable.dst_port)[0].id == "render:pattern"
     assert owner_of(build(rig), "pattern.mod.3") == "group:pattern"   # no render graph
 
-    # a numbered composite's under alpha is on its own node
-    rule = graphview.OWNERS["composite"]
-    assert rule("composite.under_alpha", None) == "composite"
-    assert rule("composite.2.under_alpha", None) == "composite.2"
-    assert "backdrop" not in graphview.OWNERS
+    # a numbered composite's under alpha is on its own node, read off its id
+    assert "composite" not in graphview.OWNERS and "backdrop" not in graphview.OWNERS
+    assert graphview.node_owner("composite.1.under_alpha") == "composite.1"
+    assert graphview.node_owner("composite.2.under_alpha") == "composite.2"
 
     # the new nodes sit in their areas: the pattern, a switch and the channels in
     # the media, an effect the effects', All outputs the outputs'
@@ -269,15 +268,15 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
                          "wires": [{"from": "shape", "to": "scene.geometry"},
                                    {"from": "scene", "to": "acid.image"},
                                    {"from": "acid", "to": "output.all.image"},
-                                   {"from": "channel.a", "to": "switch.in1"},
-                                   {"from": "switch", "to": "pattern.media"}]},
+                                   {"from": "channel.a", "to": "switch.1.in1"},
+                                   {"from": "switch.1", "to": "pattern.media"}]},
                         effects={"acid"})
     assert not spec.notes
-    declare_switches(rig.reg, ["switch"])
+    declare_nodes(rig.reg, "switch", ["switch.1"])
     g = G.build_graph(views(Switches()), wired_wiring(spec.wiring()), effects=("acid",))
     view = graphview.build(rig.router.table, rig.reg, rig.router, None, g, spec)
     area = {n.id: n.area for n in view.nodes}
-    for nid in ("render:pattern", "render:switch", "render:channel.a"):
+    for nid in ("render:pattern", "render:switch.1", "render:channel.a"):
         assert area[nid] == graphview.MEDIA, nid
     assert area["render:scene"] == graphview.SCENE_AREA
     assert area["render:acid"] == graphview.EFFECTS_AREA
@@ -285,14 +284,14 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     assert "render:frame" not in area
     assert owner_of(view, "view.pattern_mix") == "render:pattern"
     assert owner_of(view, "view.media_alpha") == "render:pattern"
-    assert owner_of(view, "switch.select") == "render:switch"
+    assert owner_of(view, "switch.1.select") == "render:switch.1"
     assert owner_of(view, "fx.face_map") == "render:shape"
     assert owner_of(view, "view.bright") == "render:shape"
     assert view.node("render:shape").port("rin:shape/faces").type == graphview.IMAGE
     renders = {(c.src_port, c.dst_port) for c in view.cables if c.kind == "render"}
     assert ("rout:scene", "rin:acid/image") in renders
     assert ("rout:acid", "rin:output.all/image") in renders
-    assert ("rout:switch", "rin:pattern/media") in renders
+    assert ("rout:switch.1", "rin:pattern/media") in renders
     assert all(c.kind != "feeds" for c in view.cables)
     # with no render graph and no section: no pattern
     bare = build(rig)

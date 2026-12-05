@@ -16,7 +16,7 @@ LOADABLE_KIND = "hyperspace.loadable"
 # point clouds the patch's own nodes, an effect's second picture a slot of
 # its own, the eye and the hands' and clouds' looks in `values`, no backdrop
 # node (a composite lays a picture under the scene)
-SAVE_VERSION = 14
+SAVE_VERSION = 15
 SAVE_SCHEMA = f"{LOADABLE_KIND}/{SAVE_VERSION}"
 # the loadable patch's bus cuts, `graph.BusCuts`'s JSON
 BUS_KEY = "bus"

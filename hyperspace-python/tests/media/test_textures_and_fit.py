@@ -409,11 +409,11 @@ def test_a_still_under_the_scene_shows_through_at_its_alpha(ctx):
     (pic,) = _draw(ctx, r, _empty())
     h, w = pic.shape[:2]
     assert tuple(pic[h // 2, w // 2, :3]) == RED and (pic[..., :3] == RED).all()
-    assert r._graph.nodes["composite"] and "channel.a(composite)" in r._graph.timed
+    assert r._graph.nodes["composite.1"] and "channel.a(composite.1)" in r._graph.timed
     (shaped,) = _draw(ctx, r, _shape())
     assert (shaped[..., :3] != RED).any(axis=-1).any()      # the faces over the red
     assert (shaped[..., :3] == RED).all(axis=-1).any()      # and the still between them
-    (half,) = _draw(ctx, r, _empty(composites={"composite": CompositeState(0.5)}))
+    (half,) = _draw(ctx, r, _empty(nodes={"composite.1": CompositeState(0.5)}))
     assert abs(half[h // 2, w // 2, 0] - 128) <= 1 and half[h // 2, w // 2, 1] == 0
     # off again (unwired): the graph without it, the frame black
     (none,) = _draw(ctx, _back(r, ""), _empty())
@@ -436,7 +436,7 @@ def test_a_still_under_the_scene_shows_through_an_effect_after_the_scene(ctx):
 
     (pic,) = _draw(ctx, r, _empty(), frames=2)
     assert "acid.2" in r.stats["effects"]
-    assert r._graph.nodes["acid.2"].inputs["image"] is r._graph.nodes["composite"]
+    assert r._graph.nodes["acid.2"].inputs["image"] is r._graph.nodes["composite.1"]
     assert red(pic) > 0.5, red(pic)
     (shaped,) = _draw(ctx, r, _shape(), frames=2)
     assert "acid.2" in r.stats["effects"] and red(shaped) > 0.2, red(shaped)
@@ -461,15 +461,15 @@ def test_a_composite_lays_the_scene_and_its_effect_over_the_media(ctx):
         return G.read_graph({"frame": "wired", "nodes": list(nodes),
                              "wires": [{"from": a, "to": b} for a, b in pairs]}).wiring()
 
-    r.wiring = wired_wiring(wire(("shape", "scene.geometry"), ("channel.a", "composite.under"),
-                    ("scene", "composite.over"), ("composite", "output.all.image")))
+    r.wiring = wired_wiring(wire(("shape", "scene.geometry"), ("channel.a", "composite.1.under"),
+                    ("scene", "composite.1.over"), ("composite.1", "output.all.image")))
     (pic,) = _draw(ctx, r, _empty())
     assert red(pic) == 1.0, red(pic)
     (shaped,) = _draw(ctx, r, _shape())
     assert 0.2 < red(shaped) < 1.0, red(shaped)              # the faces over the still
-    r.wiring = wired_wiring(wire(("shape", "scene.geometry"), ("channel.a", "composite.under"),
-                    ("scene", "kaleido.image"), ("kaleido", "composite.over"),
-                    ("composite", "output.all.image"),
+    r.wiring = wired_wiring(wire(("shape", "scene.geometry"), ("channel.a", "composite.1.under"),
+                    ("scene", "kaleido.image"), ("kaleido", "composite.1.over"),
+                    ("composite.1", "output.all.image"),
                     nodes=({"kind": "composite"}, {"kind": "effect", "file": "kaleido"})))
     (pic,) = _draw(ctx, r, _empty(), frames=2)
     assert "kaleido" in r.stats["effects"] and red(pic) == 1.0, red(pic)
@@ -491,8 +491,8 @@ def test_a_half_transparent_scene_over_white_is_premultiplied_over(ctx):
     r.wiring = wired_wiring(G.read_graph({
         "frame": "wired", "nodes": [{"kind": "composite"}],
         "wires": [{"from": a, "to": b} for a, b in (
-            ("shape", "scene.geometry"), ("channel.a", "composite.under"),
-            ("scene", "composite.over"), ("composite", "output.all.image"))]}).wiring())
+            ("shape", "scene.geometry"), ("channel.a", "composite.1.under"),
+            ("scene", "composite.1.over"), ("composite.1", "output.all.image"))]}).wiring())
     pics, faces = {}, {}
     for cut in (False, True):
         (pic,) = _draw(ctx, r, _shape(lines=False, points=False, cut_through=cut))

@@ -1,8 +1,8 @@
 """The loadable patch: one file that holds everything a performance moment is.
-A save writes ``hyperspace.loadable/14`` (`SAVE_SCHEMA`), and a load reads
+A save writes ``hyperspace.loadable/15`` (`SAVE_SCHEMA`), and a load reads
 that schema only.
 
-  {"schema": "hyperspace.loadable/14", "name": "TRIP", "note": "…",
+  {"schema": "hyperspace.loadable/15", "name": "TRIP", "note": "…",
    "values": {id: base, …},            the patch part (params.PARTS)
    "routes": [row, …],                 the performer rows (routing.Binding)
    "desk":   [row, …],                 the APC40's patch layer (routing.Binding)
@@ -160,6 +160,7 @@ from .params import (  # noqa: F401 — UNITS, POSE_IDS…: re-exported, loadabl
     DEPTH_UNIT,
     HANDMASK_GROUP,
     MATTE_GROUP,
+    NODE_PARAMS,
     PAN_IDS,
     PATCH_GROUPS,
     PLANES,
@@ -170,34 +171,14 @@ from .params import (  # noqa: F401 — UNITS, POSE_IDS…: re-exported, loadabl
     SWITCH_GROUP,
     UNITS,
     UNITS_KEY,
-    declare_bodymasks,
     declare_channels,
-    declare_clouds,
-    declare_composites,
-    declare_cuts,
-    declare_delays,
-    declare_handmasks,
-    declare_keys,
-    declare_mattes,
-    declare_resizes,
+    declare_nodes,
     declare_scenes,
-    declare_segments,
-    declare_switches,
-    is_bodymask_id,
-    is_cloud_id,
-    is_composite_id,
-    is_cut_id,
-    is_delay_id,
     is_eye_id,
-    is_handmask_id,
     is_instance_id,
-    is_key_id,
-    is_matte_id,
     is_media_id,
     is_meta_id,
-    is_resize_id,
-    is_segment_id,
-    is_switch_id,
+    is_node_param,
     part_of,
     part_of_id,
 )
@@ -352,12 +333,11 @@ class GraphSection:
       loadable patch's, like `ghost.*`, its values in the loadable patch's `values`, on a
       `GhostState` of its own that is kept while the app runs and follows the
       room's one mirror, `ghost.mirror`); and
-      each switch's `switch[.n].select` (`params.declare_switches`: a
-      patch param, its pick in the loadable patch's `values`); each resize's `resize[.n].*` (`params.declare_resizes`, by its
-      entry, reached or not); each matte's `matte[.n].*`
-      (`params.declare_mattes`, likewise); each cut's
-      `cut[.n].*` (`params.declare_cuts`, likewise); each
-      segment's `segment[.n].*` (`params.declare_segments`, likewise);
+      each node of an id-rule kind's `<node id>.<key>` (a switch's
+      `switch.1.select`, a resize's `resize.1.*` …: `params.declare_nodes`,
+      by its entry, reached or not; patch params, their values in the
+      loadable patch's `values`) and each keyed node's black is clear,
+      `<node id>.key.*`;
     - **the renderer** (when attached, `attach`): `Renderer.wiring` (what
       the frame is built from: `graph.EMPTY` with nothing landed) and
       `Renderer.ghost_states` (the extra hands nodes' states, each drawn
@@ -511,29 +491,11 @@ class GraphSection:
             changed = self.fx.hold(names["fx"])
             if changed:
                 declare_fx(reg, self.fx, changed)
-        # each switch's `select`, as the effect instances' params
-        declare_switches(reg, names["switch"])
-        # each resize's values, by its entry — reached or not, so
-        # an unwired resize keeps its knobs as an unwired switch its pick
-        declare_resizes(reg, names["resize"])
-        # each delay's rate, by its entry, as a resize's
-        declare_delays(reg, names["delay"])
-        # each matte's values, by its entry, as a resize's
-        declare_mattes(reg, names["matte"])
-        # each cut's values, by its entry, as a matte's
-        declare_cuts(reg, names["cut"])
-        # each hand mask's values, by its entry, as a cut's
-        declare_handmasks(reg, names["handmask"])
-        # each body mask's values, likewise
-        declare_bodymasks(reg, names["bodymask"])
-        # each segment's values, by its entry, as a cut's
-        declare_segments(reg, names["segment"])
-        # each keyed node's black is clear, by the section's `keys`
-        declare_keys(reg, names["key"])
-        # each point cloud's look, pose and copies, by its entry, as a matte's
-        declare_clouds(reg, names.get("cloud", []))
-        # each composite's under alpha, by its entry, as a matte's
-        declare_composites(reg, names.get("composite", []))
+        # each node of an id-rule kind its params, by its entry — reached
+        # or not, so an unwired node keeps its knobs — and each keyed node
+        # its black is clear, by the section's `keys`
+        for kind in NODE_PARAMS:
+            declare_nodes(reg, kind, names.get(kind, []))
         # each scene past the first's eye, by its entry, as a matte's
         declare_scenes(reg, names.get("scene", []))
         # each media channel's params, and the deck's channels held
@@ -967,12 +929,8 @@ class LoadedPatch:
         values = {k: v for k, v in lib._fresh_all().items()
                   if k in reg and reg[k].group in PATCH_GROUPS
                   and reg[k].group != modifiers.GROUP and reg[k].persist
-                  and not is_instance_id(k) and not is_switch_id(k)
-                  and not is_resize_id(k) and not is_delay_id(k)
-                  and not is_matte_id(k) and not is_cut_id(k) and not is_handmask_id(k)
-                  and not is_bodymask_id(k)
-                  and not is_segment_id(k) and not is_key_id(k) and not is_cloud_id(k)
-                  and not is_composite_id(k) and not is_eye_id(k)}
+                  and not is_instance_id(k) and not is_node_param(k)
+                  and not is_eye_id(k)}
         doc = {"schema": SAVE_SCHEMA, "name": name, "values": values,
                "routes": [], "macros": {},
                "desk": desk_json(fresh_desk(self.router.table.profile)),
@@ -1042,10 +1000,7 @@ class LoadedPatch:
             elif pid.startswith(modifiers.PREFIX):
                 # a modifier's param is set by its entry (`modifiers`), never here
                 notes.append(f"{pid} is a modifier's: set in its entry, ignored")
-            elif (is_instance_id(pid) or is_switch_id(pid) or is_resize_id(pid) or is_delay_id(pid)
-                  or is_matte_id(pid) or is_cut_id(pid) or is_handmask_id(pid)
-                  or is_bodymask_id(pid)
-                  or is_segment_id(pid) or is_key_id(pid) or is_cloud_id(pid) or is_composite_id(pid)
+            elif (is_instance_id(pid) or is_node_param(pid)
                   or is_eye_id(pid) or is_media_id(pid)
                   or schema.effect_of(pid) is not None):
                 # (a switch's `select` too — its graph declares it;

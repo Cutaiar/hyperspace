@@ -60,7 +60,7 @@ def test_a_conflicting_spawn_or_splice_asks_once_and_keeps_the_hosts_rows(rig):
     # keep all: the splice lands, the host's row on the control stays, one undo step
     ui_routing.keep_all(panel)
     assert ui_routing.settle_sheet(panel, True) is None
-    assert ("scene", "acid.image") in wires(rig) and ("delay", "output.all.image") in wires(rig)
+    assert ("scene", "acid.image") in wires(rig) and ("delay.1", "output.all.image") in wires(rig)
     assert ("scene", "output.all.image") not in wires(rig)
     desk = [(b.target) for b in table.bindings if b.source == "cc:0:48" and b.layer == "preset"]
     assert desk == ["view.bright"]
@@ -101,12 +101,12 @@ def test_wire_as_saved_wires_only_free_ports(rig):
     # the free inlet is wired, the taken outlet refused, in one undo step
     assert ui_graph.wire_as_saved(panel, gid) == "output.all.image is taken"
     assert ("scene", "acid.image") in wires(rig)
-    assert ("delay", "output.all.image") not in wires(rig)
+    assert ("delay.1", "output.all.image") not in wires(rig)
     assert closed(u, 20.0) == depth + 1
     # the port freed, it wires
     assert ui_graph.group_edit(panel).unwire("scene", "output.all.image") is None
     assert ui_graph.wire_as_saved(panel, gid) is None
-    assert ("delay", "output.all.image") in wires(rig)
+    assert ("delay.1", "output.all.image") in wires(rig)
     # a port naming a node the loadable patch lacks is refused, and nothing lands
     spec = G.read_graph({"frame": "wired", "wires": [{"from": "shape", "to": "scene.geometry"}],
                          "nodes": [{"kind": "effect", "file": "acid"}]})

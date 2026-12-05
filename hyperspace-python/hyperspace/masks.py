@@ -231,7 +231,7 @@ void main() {
 # background model — `d` the largest channel's difference (premultiplied,
 # alpha included), the mask `smoothstep(sense − soft, sense + soft, d)`;
 # and the model learning the picture, `bg ← mix(bg, picture, k)` (k from
-# `segment.learn`'s seconds)
+# `segment.<n>.learn`'s seconds)
 MOTION_FS = """
 #version 330
 in vec2 v_uv;
@@ -525,7 +525,7 @@ class MaskPasses:
         fits it, sampled bilinearly. `flip`: the mask's rows are top first
         (a CPU array uploaded as it is — a segment's matte), so
         it is read upside down. Callers: the `cut` node (`graph.CutNode`),
-        and `segment.fg` / `.bg` (the bg inverted)."""
+        and `segment.<n>.fg` / `.bg` (the bg inverted)."""
         rect = tuple(int(v) for v in dst.viewport)
         self._run("cut", dst, rect, (src, mask), u_src=0, u_mask=1,
                   u_scale=cover_scale(mask.size, rect[2:]),

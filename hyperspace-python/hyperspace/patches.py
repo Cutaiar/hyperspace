@@ -4,9 +4,9 @@ A **patch** is a loadable patch fragment with a boundary: the nodes of a region 
 the GRAPH page, their values, the wires among them, the routes, desk rows,
 modifiers, voices and macro subscribers among them — and every cable that
 crosses the region's edge. Its file is ``<library>/patches/<slug>.json``,
-``hyperspace.patch/5``, in the loadable patch's own keys plus one, ``ports``::
+``hyperspace.patch/6``, in the loadable patch's own keys plus one, ``ports``::
 
-    {"schema": "hyperspace.patch/5", "name": "acid wash", "note": "…",
+    {"schema": "hyperspace.patch/6", "name": "acid wash", "note": "…",
      "nodes":  [{"kind": "effect", "file": "acid"}, {"kind": "delay"}, …],
      "wires":  [{"from": "acid", "to": "wobble.image"}, …],
      "values": {"fx.acid.speed": 0.4, …},
@@ -50,10 +50,10 @@ and scheme split and the modifiers' id rule, and nothing of the app.
 
 **One format**: a patch, a group and a loadable patch are one document
 shape (`shape_of`). A *loadable patch* is a patch that fills the whole frame — no
-``ports``, every part replaced when it opens (``hyperspace.loadable/14``);
+``ports``, every part replaced when it opens (``hyperspace.loadable/15``);
 a *group* is a patch not yet saved (its members and its boundary pins:
 `groupable` is the canvas's rule, `select` the save's); a *patch* is
-``hyperspace.patch/5``, with the optional ``group`` key: a **patch of one
+``hyperspace.patch/6``, with the optional ``group`` key: a **patch of one
 param group**
 (``{"group": "camera", "values": {…}}``, no canvas part) is what a module
 loadable patch was, kept under ``<library>/patches/<group>/`` and opened from that
@@ -71,8 +71,10 @@ composite" patch exists (the dream is an effect, renamed as
 any is; a second is said by its hook as it runs). The file's keys are the
 same as ever; an older build's `check` refuses such a file in words. A patch owns of a
 frame kind only that kind's params (`_param_rows`: `rot.*` and most of
-`view.*` the shape's). What can be made twice is renamed as ever (hands 1 lands as
-`hands.2`); what a frame holds one of (`ONE_PER_FRAME`) keeps its name,
+`view.*` the shape's); an id-rule node's params, and any keyed node's black
+is clear, are read off their ids (`graph.node_owner`). What can be made
+twice is renamed as ever (hands 1 lands as `hands.2`, `switch.1` as
+`switch.2`); what a frame holds one of (`ONE_PER_FRAME`) keeps its name,
 and a host that already has it refuses the spawn in words, nothing landed
 (`Landing.taken`, `Landing.refusal`). Nothing is replaced: the kinds a
 host could hold a second of are numbered instead.
@@ -98,11 +100,12 @@ from .routing import Binding, Macro, base_scheme, is_continuous, is_macro, meta_
 from .routing_sources import nsew
 
 KIND = "hyperspace.patch"
-# `/5` is what every save writes and the one version a load reads: a
-# `/4` could still hold a backdrop, and a `/3` the retired Hue cycle,
-# look-back or dream, so each is lifted by tools/migrate_library.py
+# `/6` is what every save writes and the one version a load reads: a
+# `/5` still names a first node of an id-rule kind bare (`switch`), a `/4`
+# could hold a backdrop, and a `/3` the retired Hue cycle, look-back or
+# dream, so each is lifted by tools/migrate_library.py
 # (`tools/migration/fragments.py`), as is every older patch and module preset
-VERSION = 5
+VERSION = 6
 SCHEMA = f"{KIND}/{VERSION}"
 READS = (VERSION,)
 # a module preset — `hyperspace.preset/1` with a `group`: refused, in
@@ -246,7 +249,7 @@ def _schema(doc: Mapping) -> tuple[str, int | None]:
 
 def forward(doc: Mapping) -> dict:
     """A fragment (a patch, or a patch of one group) as this build reads
-    it: a ``patch/5``, a copy — the input is never changed. Anything else is
+    it: a ``patch/6``, a copy — the input is never changed. Anything else is
     a ValueError, in words: an older patch or a module preset names the tool
     that lifts it (`schema.old_words`), a newer one says so, and a whole
     loadable patch is no fragment."""
@@ -294,7 +297,7 @@ def names_group(doc: Mapping) -> bool:
 def group_doc(group: str, name: str, values: Mapping[str, Any], *, note: str = "",
               extra: Mapping[str, Any] | None = None) -> dict:
     """A patch of one param group (what a module preset was):
-    ``{"schema": "hyperspace.patch/5", "name", ["note",] "group", "values",
+    ``{"schema": "hyperspace.patch/6", "name", ["note",] "group", "values",
     …extra}`` — `extra` the group's own keys beside the values (the
     analyzer's `layout`, the camera's `units`)."""
     doc: dict[str, Any] = {"schema": SCHEMA, "name": name}
@@ -370,6 +373,8 @@ def _family(name: str) -> tuple[str, int, str]:
 def _join(base: str, n: int, suffix: str = "") -> str:
     if base == CHANNEL:
         return G.channel_name(G.MEDIA_CHANNELS[n - 1]) + suffix
+    if base in G.ID_RULE_KINDS:
+        return G.node_name(base, n) + suffix
     return (base if n == 1 else f"{base}.{n}") + suffix
 
 
@@ -497,20 +502,23 @@ class _Members:
 
     @cached_property
     def param_rows(self) -> tuple[_ParamRow, ...]:
-        """Which params the members own: each ``(prefix, member, keys)``
-        (`fx.acid.2` is `acid.2`'s, `ghost.2` `hands.2`'s, `lfo.3` `lfo.3`'s,
-        `rot` the shape's)."""
+        """Which params the members own beside those read off the id
+        (`_owner`): each ``(prefix, member, keys)`` (`fx.acid.2` is
+        `acid.2`'s, `ghost.2` `hands.2`'s, `lfo.3` `lfo.3`'s, `rot` the
+        shape's)."""
         out: list[_ParamRow] = []
         for name in self.render:
-            out += [(pre, name, keys) for pre, keys in _param_rows(name)]
-            # its black is clear knobs, while it is keyed
-            out.append((f"key.{name}", name, _any_key))
+            if G.node_number(name) is None:      # (an id-rule node's: read off the id)
+                out += [(pre, name, keys) for pre, keys in _param_rows(name)]
         for scheme in (MOD, LFO, ENV):
             for n in self.ids(scheme):
                 out.append((f"{scheme}.{n}", f"{scheme}.{n}", _any_key))
         return tuple(out)
 
     def owns(self, pid: Any) -> bool:
+        node = G.node_owner(pid)
+        if node is not None:                     # read off the id (a slot's: its effect's)
+            return _node_of(node) in self.render
         return _owner(pid, self.param_rows, self.macros) is not None
 
     def own_lane(self, addr: Any) -> bool:
@@ -543,9 +551,12 @@ def _is_shape_view_key(key: str) -> bool:
     return not is_pattern_view_key(key)
 
 
+# DEBT: world-ownership-tables-disagree
 def _param_rows(name: str) -> list[tuple[str, Callable[[str], bool]]]:
     """Render node `name`'s params as ``(prefix, keys)`` — what is its to
-    carry and to rename. The canvas's owners where a frame kind's
+    carry and to rename — for a kind not under the id rule (an id-rule
+    node's params, and any keyed node's black is clear, are read off their
+    ids: `graph.node_owner`). The canvas's owners where a frame kind's
     params are not under its own name (`graphview.OWNERS`, the app's, so
     restated here; tests/library/test_lift_and_spawn.py holds the two equal):
     `rot.*`, `view.*` and `fx.face_map` the shape's, `pattern.*`,
@@ -663,6 +674,10 @@ class _Renamer:
         if is_macro(pid):
             n = int(pid.partition(".")[2])
             return f"{MACRO}.{self.voice(MACRO, n)}" if n in self.members.macros else pid
+        node = G.node_owner(pid)
+        if node is not None:                     # read off the id: its node's, renamed
+            return self.src(node) + pid[len(node):] \
+                if _node_of(node) in self.members.render else pid
         row = _owning_row(pid, self._rows)
         if row is None:
             return pid
@@ -671,8 +686,6 @@ class _Renamer:
         if vo is not None:
             return f"{vo[0]}.{self.voice(*vo)}" + pid[len(pre):]
         moved = self.name(who)
-        if pre.startswith("key."):                # `key.<node>.*` by the node's name
-            return f"key.{moved}" + pid[len(pre):]
         # (a member that keeps its name keeps its ids: `rot.*` is no `shape.*`)
         if moved == who:
             return pid

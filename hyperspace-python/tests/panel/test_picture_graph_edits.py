@@ -46,14 +46,14 @@ def test_keying_a_node_is_one_undo_step_that_saves_and_reloads(edit_rig, shell_r
     assert stub.wiring.keys == ("scene",)
     assert all(i in keyed.reg for i in key_ids("scene"))
     assert graphview.keyed(edit, "scene") and "black is clear" in edit.said
-    keyed.reg["key.scene.level"].set(0.25)
+    keyed.reg["scene.key.level"].set(0.25)
     doc = json.loads(save_text(keyed, "keyed"))
-    assert doc["graph"]["keys"] == ["scene"] and doc["values"]["key.scene.level"] == 0.25
+    assert doc["graph"]["keys"] == ["scene"] and doc["values"]["scene.key.level"] == 0.25
     assert edit.set_key("scene", False) is None
     assert "keys" not in keyed.loaded_patch.document("x")["graph"]
     assert not any(i in keyed.reg for i in key_ids("scene"))
     assert keyed.loaded_patch.load_doc(doc) == [] and keyed.loaded_patch.notes == []
-    assert keyed.reg["key.scene.level"].value == 0.25
+    assert keyed.reg["scene.key.level"].value == 0.25
     assert edit.set_key("shape", True) == graphview.KEY_NO_PICTURE.format(name="shape")
 
     # the node menu: unchecked on a picture node, picked it keys the node and
@@ -73,7 +73,7 @@ def test_keying_a_node_is_one_undo_step_that_saves_and_reloads(edit_rig, shell_r
     assert row.checked is False
     assert m.pick(row.id)
     assert panel.library.loaded_patch.graph.spec.keys == ("scene",)
-    assert "key.scene.level" in shell_rig.reg
+    assert "scene.key.level" in shell_rig.reg
     frame(panel, "graph")
     view = ui_graph._state(panel)["view"]
     _, items = items_of("render:scene")
@@ -116,8 +116,8 @@ def test_keying_a_channel_in_its_side_pane_by_the_mouse_fits_at_three_widths(
     assert r.panel.library.loaded_patch.graph.spec.keys == ("channel.a",)
     assert all(k in d.rects for k in knobs), sorted(k for k in knobs if k not in d.rects)
     assert not _spills(d, _st(r)), sorted(_spills(d, _st(r)))
-    d.run(d.enter("key.channel.a.level", 0.1))
-    assert r.reg["key.channel.a.level"].value == pytest.approx(0.1)
+    d.run(d.enter("channel.a.key.level", 0.1))
+    assert r.reg["channel.a.key.level"].value == pytest.approx(0.1)
     d.run(d.click("media.a.key"), d.park(), d.wait(2))
     assert r.panel.library.loaded_patch.graph.spec.keys == ()
     assert not any(k in d.rects for k in knobs)
@@ -220,16 +220,16 @@ def test_picking_an_outputs_picture_wires_it_and_already_so_pushes_nothing(tmp_p
     spec = G.read_graph(DEFAULT)
     got = graphview.picture_choices(spec, "output.2.image", reg)
     # the faces' pattern is a picture of the graph's: a wire's
-    assert got == ["as All outputs", "nothing", "delay", "pattern", "scene", "hands.layer",
-                   "fade", "trail", "composite", "resize", "channel.b", "channel.c"]
+    assert got == ["as All outputs", "nothing", "delay.1", "pattern", "scene", "hands.layer",
+                   "fade", "trail", "composite.1", "resize.1", "channel.b", "channel.c"]
     assert graphview.picture_choices(spec, "output.all.image", reg)[-2:] == [
         "channel.b", "channel.c"]
-    assert "channel.b" not in graphview.picture_choices(spec, "delay.image", reg)
+    assert "channel.b" not in graphview.picture_choices(spec, "delay.1.image", reg)
     # a channel the graph wires already is listed once, where the graph has it
     both = G.read_graph(section_with(DEFAULT, ("channel.c", "shape.faces")))
     assert graphview.picture_choices(both, "output.2.image", reg) == [
-        "as All outputs", "nothing", "delay", "channel.c", "scene", "hands.layer", "fade",
-        "trail", "composite", "resize", "channel.b"]
+        "as All outputs", "nothing", "delay.1", "channel.c", "scene", "hands.layer", "fade",
+        "trail", "composite.1", "resize.1", "channel.b"]
     rig, e, pushed = free_rig(tmp_path / "pick", *pairs_of(DEFAULT), nodes=DEFAULT["nodes"])
     assert graphview.set_picture(e, "output.2.image", "channel.b") is None
     assert G.Wire("channel.b", "output.2.image") in rig.loaded_patch.graph.spec.wires
