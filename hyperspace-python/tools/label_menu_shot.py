@@ -121,7 +121,7 @@ class Hidden:
 
 
 def main() -> None:
-    pid, page = "view.bright", "view"
+    pid, page = "shape.1.bright", "view"
     h = Hidden("label menu shot")
     h.page(page)
     where: dict[str, tuple[float, float]] = {}

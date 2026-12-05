@@ -127,6 +127,7 @@ from .view import (
     effect_owner,
     eye_prefix,
     key_state_id,
+    node_owner,
 )
 
 PATTERNS = patterns.NAMES   # the face patterns, in patterns.glsl's mode order
@@ -883,10 +884,11 @@ def part_of_id(pid: str, group: str | None = None) -> str | None:
     """`part_of` by id alone: `group` is the param's, else the id's first
     segment (every group's ids start with it but the bank's, `preset`) — but
     a per-node param (`is_node_param`: a node's own, or a keyed node's black
-    is clear) is the patch's whatever its node."""
+    is clear) and the shape's (`shape.1.<key>`, filed under the sections that
+    show it) are the patch's whatever their node."""
     if pid in SHARED_META_IDS:
         return "shared_meta"
-    if group is None and is_node_param(pid):
+    if group is None and (is_node_param(pid) or node_owner(pid) == SHAPE):
         return "patch"
     group = pid.partition(".")[0] if group is None else group
     for name, groups in PARTS.items():

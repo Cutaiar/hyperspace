@@ -117,7 +117,7 @@ def faces_run(*names):
     from hyperspace import graph as G
     chain = ["pattern", *names]
     wires = [G.Wire(a, f"{b}.image") for a, b in zip(chain, names)]
-    return G.Wiring(wires=(*wires, G.Wire(chain[-1], "shape.faces")) if names else ())
+    return G.Wiring(wires=(*wires, G.Wire(chain[-1], "shape.1.faces")) if names else ())
 
 
 def face_frame(ctx, fx: FxState, frames: int = 3, pattern: int = 2, faces: tuple = ()):

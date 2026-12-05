@@ -9,8 +9,8 @@ def test_the_faces_opacity_shows_only_while_the_faces_are_on(tmp_path, monkeypat
     with view_page(tmp_path, monkeypatch) as (r, d):
         r.view.faces = False
         d.run(d.wait(2))
-        assert "view.faces_opacity" not in d.rects
+        assert "shape.1.faces_opacity" not in d.rects
         r.view.faces = True
         d.run(d.wait(2))
-        x0, _, x1, _ = d.rect("view.faces_opacity")
+        x0, _, x1, _ = d.rect("shape.1.faces_opacity")
         assert x1 - x0 > 100

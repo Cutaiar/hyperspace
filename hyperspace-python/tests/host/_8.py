@@ -45,16 +45,16 @@ def frame(rig) -> None:
 
 
 def chased(rig):
-    """On air: a chase with a push still out on `view.bright`, a real route."""
+    """On air: a chase with a push still out on `shape.1.bright`, a real route."""
     one = rig.one
-    one.table.add(Binding("axis:LX", "view.bright", "push", 0.5))
+    one.table.add(Binding("axis:LX", "shape.1.bright", "push", 0.5))
     one.chase(True)
     for _ in range(20):
         frame(rig)
     one.chase(False)
     for _ in range(3):
         frame(rig)
-    p = one.reg["view.bright"]
+    p = one.reg["shape.1.bright"]
     assert p._trim, "the proof needs a push out"
     return p
 

@@ -66,7 +66,7 @@ def routed_rig(tmp_path, rows):
     from hyperspace.routing import Binding, Bindings, Router
 
     reg = make(tmp_path)[0]
-    router = Router(reg, Bindings([Binding(src, "view.bright", "position") for src in rows]))
+    router = Router(reg, Bindings([Binding(src, "shape.1.bright", "position") for src in rows]))
     io = HandsIO(HandSettings.from_config({}), {}, source=NS(latest=lambda: (0, 0.0, {})),
                  out=NS(send=print))
     io.poll(1 / 60, router=router)                  # publishes hand:<name> → lane

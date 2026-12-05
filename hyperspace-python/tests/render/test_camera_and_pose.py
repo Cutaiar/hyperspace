@@ -88,7 +88,7 @@ def test_the_default_eye_lands_every_vertex_within_half_a_pixel_of_project_h():
 
 @pytest.mark.slow
 def test_zoom_scales_about_the_world_origin_and_pan_moves_in_world_units(ctx):
-    """camera.zoom / camera.pan are the shape's world transform: the
+    """shape.1.scale / camera.pan are the shape's world transform: the
     origin goes where the pan puts it, pan.y positive is down the screen,
     and a vertex at depth 0 lands zoom x as far out."""
     V = np.array([[0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0]])

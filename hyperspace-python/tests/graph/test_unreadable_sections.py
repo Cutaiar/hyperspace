@@ -72,9 +72,9 @@ def test_an_unknown_node_kind_lands_black_with_a_note_and_the_file_is_kept(tmp_p
     stub = Stub()
     rig.loaded_patch.graph.attach(stub)
     section = {"frame": "wired", "nodes": [{"kind": "teapot", "spout": 3}]}
-    put(rig.home, "Odd", values={"view.bright": 3.0}, graph=section)
+    put(rig.home, "Odd", values={"shape.1.bright": 3.0}, graph=section)
     rig.lib.load(LOADABLE, "Odd")
-    assert rig.reg["view.bright"].value == 3.0
+    assert rig.reg["shape.1.bright"].value == 3.0
     assert stub.wiring == G.EMPTY and rig.loaded_patch.graph.spec is None
     note = rig.loaded_patch.notes[0]
     assert note.startswith("graph: unknown node kind 'teapot'") and \

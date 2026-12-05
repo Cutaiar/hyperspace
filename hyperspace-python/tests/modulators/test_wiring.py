@@ -421,7 +421,7 @@ def test_nan_never_reaches_a_param_from_an_idle_bank():
 # ---- the envelopes and the sequencer in the loadable patch ----
 
 # V6 is the save schema (named for the version that first carried the envelopes)
-V2, V3, V6 = "hyperspace.preset/2", "hyperspace.preset/3", "hyperspace.loadable/17"
+V2, V3, V6 = "hyperspace.preset/2", "hyperspace.preset/3", "hyperspace.loadable/18"
 
 
 def _new_ids(doc) -> list[str]:
@@ -471,7 +471,7 @@ def test_an_untouched_loadable_saves_as_6_with_every_value(app, tmp_path):
     lambda a: a.reg["env.3.decay"].set(1.0),                    # an envelope's knob
     lambda a: a.envs.add(),                                     # an extra envelope
     lambda a: a.lfos.remove(4),                                 # LFO membership
-    lambda a: a.router.table.set_routes([Binding("env:0", "view.bright", "push", 0.5)]),
+    lambda a: a.router.table.set_routes([Binding("env:0", "shape.1.bright", "push", 0.5)]),
     lambda a: a.router.table.set_routes([Binding("lfo:0", "seq.swing", "push", 0.5)]),
 ], ids=["step", "swing", "gate", "env-knob", "extra-env", "lfos", "env-route",
         "seq-target"])
@@ -506,12 +506,12 @@ def test_a_3_round_trips_and_a_2_after_it_puts_the_defaults_back(app):
 def test_a_2_and_a_3_lift_to_the_same_state(app):
     """A /2 and a /3 document, lifted by the tool, load to the same state
     (/2 → /3 is the identity)."""
-    app.reg["view.bright"].set(1.5)
+    app.reg["shape.1.bright"].set(1.5)
     doc = {k: v for k, v in app.loaded_patch.document("p").items() if k != "graph"}
     doc["values"] = {k: v for k, v in doc["values"].items()
                      if not k.startswith(("env.", "seq."))}
     assert app.loaded_patch.load_doc(lifted({**doc, "schema": V2})) == []
     want = app.reg.snapshot(part="patch")
-    app.reg["view.bright"].set(0.2)
+    app.reg["shape.1.bright"].set(0.2)
     assert app.loaded_patch.load_doc(lifted({**doc, "schema": V3})) == []
     assert app.reg.snapshot(part="patch") == want

@@ -36,17 +36,17 @@ def test_each_range_clamps_or_wraps_by_its_kind(rig):
     assert view.instances == 0          # the floor is zero
     inst.step(3)
     assert view.instances == 3
-    z = reg["camera.zoom"]
+    z = reg["shape.1.scale"]
     z.set_norm(0.5)  # log: halfway is the geometric middle — 1×, the range's ends about it
     assert view.zoom == pytest.approx(math.sqrt(z.lo * z.hi)) == pytest.approx(1.0)
     z.set_value(1.0)
     assert z.norm == pytest.approx(math.log2(1.0 / z.lo) / math.log2(z.hi / z.lo))
-    yaw = reg["camera.yaw"]
+    yaw = reg["shape.1.yaw"]
     yaw.set_value(math.pi + 0.5)  # wraps, never clamps
     assert view.yaw == pytest.approx(-math.pi + 0.5)
     # the pitch is a whole turn that wraps, so a stick or a drag held tumbles the shape round and
     # round on both axes
-    pitch = reg["camera.pitch"]
+    pitch = reg["shape.1.pitch"]
     assert (pitch.lo, pitch.hi, pitch.wrap) == (-math.pi, math.pi, True)
     view.pitch = 0.0
     for _ in range(40):                   # a little over two whole turns, in steps
@@ -64,7 +64,7 @@ def test_each_range_clamps_or_wraps_by_its_kind(rig):
 
 def test_enum_toggle_and_trigger_norms_and_steps(rig):
     reg, view, _control, *_ = rig
-    s = reg["view.shape"]
+    s = reg["shape.1.form"]
     assert s.names == [x.name for x in SHAPES]
     s.set_norm(1.0)
     assert view.shape == len(SHAPES) - 1
@@ -76,7 +76,7 @@ def test_enum_toggle_and_trigger_norms_and_steps(rig):
     s.step(-1)
     assert view.shape == 0
     assert s.text() == SHAPES[0].name
-    f = reg["view.faces"]
+    f = reg["shape.1.faces"]
     assert not view.faces
     f.toggle()
     assert view.faces and f.norm == 1.0
@@ -84,17 +84,17 @@ def test_enum_toggle_and_trigger_norms_and_steps(rig):
     assert not view.faces
     f.step(1)
     assert view.faces
-    zw = reg["view.plane.ZW"]
+    zw = reg["shape.1.plane.ZW"]
     zw.set(True)
     assert view.planes[5] is True
     view.yaw = 1.0
-    reg["camera.reset"].fire()
+    reg["shape.1.reset"].fire()
     assert view.yaw == 0.0
     view.yaw = 1.0
-    reg["camera.reset"].set_norm(1.0)  # a note-on fires a trigger
+    reg["shape.1.reset"].set_norm(1.0)  # a note-on fires a trigger
     assert view.yaw == 0.0
     view.yaw = 1.0
-    reg["camera.reset"].set_norm(0.0)  # a note-off does not
+    reg["shape.1.reset"].set_norm(0.0)  # a note-off does not
     assert view.yaw == 1.0
 
 
@@ -117,7 +117,7 @@ def test_nudge_and_scale_move_the_base_and_return_what_they_applied(rig):
     was applied — and never snapped to a detent, so a tapered param takes a
     fraction of a step per frame and adds it up."""
     reg, view, *_ = rig
-    yaw, zoom, inst = reg["camera.yaw"], reg["camera.zoom"], reg["view.instances"]
+    yaw, zoom, inst = reg["shape.1.yaw"], reg["shape.1.scale"], reg["view.instances"]
     # wrap: the whole delta always lands
     yaw.set_value(math.pi - 0.1)
     assert yaw.nudge(0.3) == 0.3
@@ -138,7 +138,7 @@ def test_nudge_and_scale_move_the_base_and_return_what_they_applied(rig):
     assert inst.nudge(0.4) == 0 and view.instances == 4
     assert inst.nudge(0.6) == 1 and view.instances == 5
     # a tapered param: 20 sub-detent nudges add up to one detent's move
-    d = reg["view.depth4"]
+    d = reg["shape.1.depth4"]
     d.set_position(80)
     one = d.taper.map(81) - d.taper.map(80)
     for _ in range(20):
@@ -147,11 +147,11 @@ def test_nudge_and_scale_move_the_base_and_return_what_they_applied(rig):
     d.nudge(one / 20)
     assert view.depth4 > d.taper.map(81)                    # raw: not parked on the detent
     with pytest.raises(TypeError):
-        reg["view.shape"].nudge(1)
+        reg["shape.1.form"].nudge(1)
     # while a source holds the param, nudge and scale write the base — a
     # tapered one at a continuous position, so sub-detent moves still add
     # up — and the offset rides on top through apply()
-    zoom, d = reg["camera.zoom"], reg["view.depth4"]
+    zoom, d = reg["shape.1.scale"], reg["shape.1.depth4"]
     zoom.set_value(1.0)
     d.set_position(80)
     one = d.taper.map(81) - d.taper.map(80)                  # a detent, in depth units

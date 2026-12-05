@@ -34,16 +34,16 @@ def _fader_toggle_and_enum(tmp_path, monkeypatch):
         panel, reg = r.panel, r.reg
         frame(panel, "view")
         assert panel.ghosts == 0
-        bright = reg["view.bright"]
+        bright = reg["shape.1.bright"]
         base = bright.base
         # a fader, a toggle (corner tick) and an enum (corner tick), one frame
-        hold(reg, {"view.bright": 0.2, "view.faces": 1.0, "view.shape": 0.3})
+        hold(reg, {"shape.1.bright": 0.2, "shape.1.faces": 1.0, "shape.1.form": 0.3})
         assert bright.modulated and bright.base == base and bright.value != base
         frame(panel)
         assert panel.ghosts == 3
         # the readout shows base -> effective
         assert panel._eff_text(bright) == bright.fmt(bright.value)
-        assert panel._eff_text(reg["view.faces"]) == "on"
+        assert panel._eff_text(reg["shape.1.faces"]) == "on"
         # the frame nothing holds, the base comes back and the ghosts go
         reg.apply()
         frame(panel)
@@ -60,7 +60,7 @@ def _compact_slider(tmp_path, monkeypatch):
 def _fader_in_a_table(tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
         # a half-width slider and a fader, both on the view page
-        hold(r.reg, {"view.points_alpha": 0.1, "view.bright": -0.1})
+        hold(r.reg, {"shape.1.points_alpha": 0.1, "shape.1.bright": -0.1})
         frame(r.panel, "view")
         assert r.panel.ghosts == 2
 
@@ -106,13 +106,13 @@ def _macro(tmp_path, monkeypatch):
         assert all(p.kind is Kind.CONTINUOUS and not p.alias for p in ui_routing._scales(panel))
         assert {p.id for p in ui_routing._targets(panel)} >= {f"macro.{k}" for k in range(1, 9)}
         # never the row's own target (a self-scaled push strobes)
-        assert "view.bright" not in {p.id for p in ui_routing._scales(panel, "view.bright")}
+        assert "shape.1.bright" not in {p.id for p in ui_routing._scales(panel, "shape.1.bright")}
         table = Bindings([
-            Binding("lane:0", "view.bright", "push", 0.5),
+            Binding("lane:0", "shape.1.bright", "push", 0.5),
             Binding("hand:0", "macro.2", "position"),
         ])
         table.set_macros({"macro.2": {"subs": [
-            {"depth": {"source": "lane:0", "target": "view.bright"}, "from": 0.0, "to": 1.0}]}})
+            {"depth": {"source": "lane:0", "target": "shape.1.bright"}, "from": 0.0, "to": 1.0}]}})
         router = panel.router = Router(reg, table)
         assert ui_routing._depth_chips(router, table.bindings[0]) == ["× macro.2"]
         router.feed("hand", [0.6])
@@ -149,14 +149,14 @@ def _live_route_row(tmp_path, monkeypatch):
         panel, reg, chain = r.panel, r.reg, r.chain
         # one route only: the factory table's push rows on the rotation rates would each draw
         # a ghost bar under a live lane; one row keeps the count about this row
-        router = panel.router = Router(reg, Bindings([Binding("lane:1", "view.bright", "push",
+        router = panel.router = Router(reg, Bindings([Binding("lane:1", "shape.1.bright", "push",
                                                               0.5)]))
         panel.audio.on = True
         chain.out[:] = 0.0
         chain.out[1] = CEIL * 0.5
         router.modulate(chain)
         reg.apply()
-        bright = reg["view.bright"]
+        bright = reg["shape.1.bright"]
         assert bright.modulated
         assert ui_routing._live(panel, router, router.table.routes()[-1]) == pytest.approx(0.5)
         frame(panel, "routing")
@@ -196,8 +196,8 @@ def _readout_of_a_fader(tmp_path, monkeypatch):
 
     with build_rig(tmp_path) as r:
         panel, reg = r.panel, r.reg
-        bright = reg["view.bright"]
-        hold(reg, {"view.bright": 0.2})
+        bright = reg["shape.1.bright"]
+        hold(reg, {"shape.1.bright": 0.2})
         base_text, effective_text = bright.fmt(bright.base), bright.fmt(bright.value)
         assert base_text != effective_text
         assert panel._performer(bright) == ""                  # nothing owns it yet
@@ -209,7 +209,7 @@ def _readout_of_a_fader(tmp_path, monkeypatch):
         bright.tip = "How bright."                             # a tip goes first
         hint = panel._hint(bright, bright)
         assert hint.startswith(bright.tip) and hint.endswith(line)
-        panel.router = Router(reg, Bindings([Binding("hand:0", "view.bright", "push", 0.3)]))
+        panel.router = Router(reg, Bindings([Binding("hand:0", "shape.1.bright", "push", 0.3)]))
         panel.router.feed("hand", [1.0])
         panel.router.modulate()
         reg.apply()
@@ -220,8 +220,8 @@ def _readout_of_a_fader(tmp_path, monkeypatch):
         assert performer in line and base_text in line and effective_text in line
         panel.router.labels["hand"] = ["L height"]             # the adapter's name for it
         assert "L height" in panel._performer(bright) and "hand 0" not in panel._performer(bright)
-        assert panel._performer(reg["view.speed"]) == ""       # owned by nothing
-        assert panel._hint(bright, reg["view.speed"]) == bright.tip   # not modulated: the tip
+        assert panel._performer(reg["shape.1.speed"]) == ""       # owned by nothing
+        assert panel._hint(bright, reg["shape.1.speed"]) == bright.tip   # not modulated: the tip
         frame(panel, "view")                                   # draws with a router attached
         assert panel.ghosts == 1
 
@@ -350,11 +350,11 @@ def _drag_moves_each_slider(r, d):
 def _press_lands_where_the_thumb_is_drawn(r, d):
     """A press at a point of the track leaves the thumb's centre under it (to imgui's 2 px grab
     padding)."""
-    p = r.reg["view.points_alpha"]
+    p = r.reg["shape.1.points_alpha"]
     thumb = ui_kit.mod("tokens").SLIDER["thumb"]
     for u in (0.2, 0.75):
         d.run(d.wait(2))      # (a write dirties the patch: the strip above can move the body)
-        x0, y0, x1, y1 = d.rect("view.points_alpha")
+        x0, y0, x1, y1 = d.rect("shape.1.points_alpha")
         at = x0 + thumb / 2 + (x1 - x0 - thumb) * u
         d.run(d.click((at, (y0 + y1) / 2)), d.park())
         drawn = x0 + thumb / 2 + (x1 - x0 - thumb) * p.norm
@@ -362,10 +362,10 @@ def _press_lands_where_the_thumb_is_drawn(r, d):
 
 
 def _ctrl_click_types_a_value(r, d):
-    d.run(d.enter("view.points_alpha", 0.25), d.park())
-    assert r.reg["view.points_alpha"].base == pytest.approx(0.25)
-    d.run(d.enter("rot.rate.XY", 0.5), d.park())
-    assert r.reg["rot.rate.XY"].base == pytest.approx(0.5)
+    d.run(d.enter("shape.1.points_alpha", 0.25), d.park())
+    assert r.reg["shape.1.points_alpha"].base == pytest.approx(0.25)
+    d.run(d.enter("shape.1.rate.XY", 0.5), d.park())
+    assert r.reg["shape.1.rate.XY"].base == pytest.approx(0.5)
 
 
 SLIDER_FIELDS = {
@@ -434,9 +434,9 @@ def _click_in_the_faces_section(tmp_path, monkeypatch):
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))
         d.run(_click_view(d, "faces"), d.wait(1))
-        was = bool(r.reg["view.faces"].base)
-        d.run(d.click("view.faces"), d.park())
-        assert bool(r.reg["view.faces"].base) is (not was)
+        was = bool(r.reg["shape.1.faces"].base)
+        d.run(d.click("shape.1.faces"), d.park())
+        assert bool(r.reg["shape.1.faces"].base) is (not was)
 
 
 def _pick_the_stick_feel_on_system(tmp_path, monkeypatch):
@@ -513,11 +513,11 @@ def _prev_and_next(faces, monkeypatch):
 
 
 def _faces_off_mend(faces, monkeypatch):
-    f = faces.reg["view.faces"]
+    f = faces.reg["shape.1.faces"]
     f.set(False)
     faces.frame()
     assert ui_patterns.FACES_OFF in faces.texts
-    faces.click("idle.view.faces")
+    faces.click("idle.shape.1.faces")
     assert f.base is True
     faces.frame()
     assert ui_patterns.FACES_OFF not in faces.texts

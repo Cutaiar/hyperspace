@@ -133,7 +133,9 @@ def _port(p: Any) -> Any:
     return out
 
 
-def _graph(sec: dict) -> dict:
+def section(sec: dict) -> dict:
+    """A wired frame's section (its `wires` and `keys`) with the shape node
+    `shape.1`; the rest as it is."""
     out = dict(sec)
     if isinstance(out.get("wires"), list):
         out["wires"] = [_wire(w) for w in out["wires"]]
@@ -204,7 +206,7 @@ def loadable(doc: Any, notes: list[str] | None = None) -> Any:
         if k in _WORDS or k in (POSE_KEY, FRACTAL_KEY, DIVE_KEY, STATE_KEY):
             out[k] = v
         elif k == "graph" and isinstance(v, dict):
-            out[k] = _graph(v)
+            out[k] = section(v)
         elif k == "node_mode":
             out[k] = _node_mode(v)
         else:

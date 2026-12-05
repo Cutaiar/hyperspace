@@ -184,7 +184,7 @@ def when_the_pairs_hold_continuous_params_the_dropdowns_go_to_the_stick_clicks(t
 def a_node_of_only_dropdowns_lets_a_desk_and_a_pad_in(app):
     """A pad fills a dropdown on a button, not on its sticks."""
     reg = app.reg
-    ids = ["view.shape", "view.inst_layout"]
+    ids = ["shape.1.form", "view.inst_layout"]
     assert nodemode.enter_refusal(reg, "render:view", ids) is None
     assert nodemode.enter_refusal(reg, "render:view", ids, routed=True) is None
     assert nodemode.fillable(reg, ids, routed=True) == []
@@ -193,13 +193,13 @@ def a_node_of_only_dropdowns_lets_a_desk_and_a_pad_in(app):
 
 def a_dropdown_with_one_choice_or_a_list_asked_each_time_is_not_filled(app):
     reg = app.reg
-    shape = reg["view.shape"]
-    assert nodemode.fillable(reg, ["view.shape"]) == ["view.shape"]
-    assert nodemode.fillable(reg, ["view.shape"], routed=True) == []
+    shape = reg["shape.1.form"]
+    assert nodemode.fillable(reg, ["shape.1.form"]) == ["shape.1.form"]
+    assert nodemode.fillable(reg, ["shape.1.form"], routed=True) == []
     one = Param("t.one", "one", nodemode.Kind.ENUM, choices=["only"])
     asked = Param("t.asked", "asked", nodemode.Kind.ENUM, choices=lambda: ["a", "b"])
-    fake = {"t.one": one, "t.asked": asked, "view.shape": shape}
-    assert nodemode.fillable(fake, ["t.one", "t.asked", "view.shape"]) == ["view.shape"]
+    fake = {"t.one": one, "t.asked": asked, "shape.1.form": shape}
+    assert nodemode.fillable(fake, ["t.one", "t.asked", "shape.1.form"]) == ["shape.1.form"]
 
 
 @pytest.mark.parametrize("case", [
@@ -908,7 +908,7 @@ def the_eye_is_pointable_on_the_scene_as_it_was_on_the_camera_node(panel_rig):
     the node's removal, so a controller can still be pointed at the fov and the distance."""
     ids = graphview.param_ids(panel_rig.reg, "render:scene")
     assert {"eye.fov", "eye.distance"} <= set(ids)
-    assert not any(i.startswith("eye.") for i in graphview.param_ids(panel_rig.reg, "render:shape"))
+    assert not any(i.startswith("eye.") for i in graphview.param_ids(panel_rig.reg, "render:shape.1"))
     from hyperspace import nodemode
     assert nodemode.fillable(panel_rig.reg, ids)
 

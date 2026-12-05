@@ -86,7 +86,7 @@ def test_an_exception_inside_the_module_calls_is_printed_said_and_the_caller_goe
     if call in ("undo", "redo"):
         # a step to take back or put back, then the registry breaks under it
         target.reg = real
-        rig.reg["view.bright"].step(3)
+        rig.reg["shape.1.bright"].step(3)
         go(rig)
         if call == "redo":
             assert deck.undo()
@@ -112,14 +112,14 @@ def test_a_hot_reload_keeps_the_stacks_focus_and_watching(rig):
     assert list(undo._watching.keys()) == keys
     assert undo.here() is u and undo.watching(rig.one.reg) is u
     # the Undo built before the reload still works
-    orig = rig.reg["view.bright"].base
-    rig.reg["view.bright"].step(3)
-    was = rig.reg["view.bright"].base
+    orig = rig.reg["shape.1.bright"].base
+    rig.reg["shape.1.bright"].step(3)
+    was = rig.reg["shape.1.bright"].base
     assert was != orig
     go(rig)
     assert len(u.stack) == 1
-    assert u.undo() and rig.reg["view.bright"].base == orig
-    assert u.redo() and rig.reg["view.bright"].base == was
+    assert u.undo() and rig.reg["shape.1.bright"].base == orig
+    assert u.redo() and rig.reg["shape.1.bright"].base == was
 
 
 def test_undo_imports_nothing_from_the_package():

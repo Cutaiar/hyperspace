@@ -19,7 +19,7 @@ def script(d, panel):
     print("device:", e.set_cloud_device("cloud", "scan"))
     print("wire:", e.wire("rout:cloud", "rin:scene/geometry"))
     yield from d.wait(20)
-    reg["camera.zoom"].set_value(0.6)
+    reg["shape.1.scale"].set_value(0.6)
     reg["cloud.scale"].set_value(0.12)
     reg["cloud.size"].set_value(2.0)
     reg["cloud.yaw"].set_value(0.6)

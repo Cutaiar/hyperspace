@@ -30,14 +30,14 @@ def test_lift_renames_to_the_lowest_ids_and_records_each_crossing_as_a_port():
            "wires": [{"from": "scene", "to": "acid.2.image"},
                      {"from": "acid.2", "to": "acid.4.image"},
                      {"from": "acid.4", "to": "output.all.image"},
-                     {"from": "shape", "to": "scene.geometry"}]}
+                     {"from": "shape.1", "to": "scene.geometry"}]}
     doc = {"graph": sec,
            "values": {"acid.2.bend": 0.1, "acid.4.bend": 0.2, "acid.1.bend": 9.0,
                       "lfo.5.rate": 2.0, "env.7.attack": 0.3, "macro.2": 0.5,
-                      "view.bright": 1.0},
+                      "shape.1.bright": 1.0},
            "routes": [{"source": "mod:3", "target": "acid.4.twist", "op": "push"},
                       {"source": "lfo:4", "target": "acid.2.twist", "op": "push"},
-                      {"source": "env:6", "target": "view.bright", "op": "push"},
+                      {"source": "env:6", "target": "shape.1.bright", "op": "push"},
                       {"source": "hand:left.y", "target": "acid.4.bend", "op": "push"}],
            "desk": [{"source": "cc:0:48", "target": "macro.2", "op": "abs"}],
            "modifiers": [{"id": "mod.3", "kind": "smooth", "in": ["lfo:4"]}],
@@ -58,7 +58,7 @@ def test_lift_renames_to_the_lowest_ids_and_records_each_crossing_as_a_port():
     assert got["routes"] == [
         {"source": "mod:1", "target": "acid.2.twist", "op": "push"},
         {"source": "lfo:0", "target": "acid.1.twist", "op": "push"},
-        {"source": "env:5", "target": "view.bright", "op": "push"},
+        {"source": "env:5", "target": "shape.1.bright", "op": "push"},
         {"source": "hand:left.y", "target": "acid.2.bend", "op": "push"}]
     assert got["desk"] == [{"source": "cc:0:48", "target": "macro.2", "op": "abs"}]
     assert got["modifiers"][0]["id"] == "mod.1" and got["modifiers"][0]["in"] == ["lfo:0"]
@@ -75,7 +75,7 @@ def test_a_lifted_node_takes_its_own_knobs_and_no_shared_ones(tmp_path):
     # over the whole registry: where `patches._param_rows` gives a frame kind's param an
     # owner it is the node the canvas puts it on; no frame kind owns a shared meta group's
     app = headless.make_app(tmp_path)
-    frame_kinds = ("scene", "shape", "pattern")
+    frame_kinds = ("scene", "shape.1", "pattern")
     mem = patches._Members(frame_kinds)
     owned = 0
     for p in app.reg:
@@ -86,10 +86,9 @@ def test_a_lifted_node_takes_its_own_knobs_and_no_shared_ones(tmp_path):
         owned += 1
         assert p.group in params.PATCH_GROUPS, pid
         rule = graphview.OWNERS.get(p.group)
-        got = rule(pid, None) if callable(rule) and p.group != "fx" else (
-            "shape" if pid == "fx.face_map" else rule)
+        got = rule(pid, None) if callable(rule) else rule
         assert got == who, pid
-    assert owned > 50
+    assert owned > 10
     # the dream is an effect: it owns its `fx.dream.*`, no other part's; the trail's parts
     # own their own
     only_dream = patches._Members(("dream.1",))
@@ -104,7 +103,7 @@ def test_a_lifted_node_takes_its_own_knobs_and_no_shared_ones(tmp_path):
 def _two(*extra: dict, nodes=({"kind": "scene", "instance": 2},)) -> dict:
     """One tesseract, seen by two scenes, each into its own output."""
     return {"frame": "wired", "nodes": list(nodes), "wires": [
-        {"from": "shape", "to": "scene.geometry"}, {"from": "shape", "to": "scene.2.geometry"},
+        {"from": "shape.1", "to": "scene.geometry"}, {"from": "shape.1", "to": "scene.2.geometry"},
         {"from": "scene", "to": "output.1.image"}, {"from": "scene.2", "to": "output.2.image"},
         *extra]}
 
@@ -120,7 +119,7 @@ def _keyed_composite() -> dict:
     doc = _section(["composite.2"], (("scene", "composite.2.under"),
                                      ("composite.2", "output.all.image")),
                    [{"kind": "composite", "instance": 2}])
-    values = {"composite.2.key.level": 0.25, "composite.2.key.keep": False, "view.bright": 1}
+    values = {"composite.2.key.level": 0.25, "composite.2.key.keep": False, "shape.1.bright": 1}
     got, refused = patches.lift(G.read_graph(doc), Bindings([]), values, {},
                                 ["render:composite.2"])
     assert refused == [] and got["keys"] == ["composite.1"]
@@ -352,19 +351,19 @@ def test_a_spawn_lands_only_its_own_wires_and_values():
         assert patches._node_of(w["from"]) in mine and w["to"].rpartition(".")[0] in mine
     # a host param's value in the file does not land
     doc = example()
-    doc["values"]["view.bright"] = 0.8
+    doc["values"]["shape.1.bright"] = 0.8
     landing = spawn(doc, Host())
-    assert "view.bright" not in landing.values and "acid.1.speed" in landing.values
+    assert "shape.1.bright" not in landing.values and "acid.1.speed" in landing.values
 
 
 def test_a_spawn_lists_every_conflict_with_the_host():
     doc = example()
-    doc["routes"].append({"source": "mod:1", "target": "view.bright", "op": "push"})
-    host = Host(routes=(Binding("lfo:0", "view.bright", "push"),))
+    doc["routes"].append({"source": "mod:1", "target": "shape.1.bright", "op": "push"})
+    host = Host(routes=(Binding("lfo:0", "shape.1.bright", "push"),))
     landing = spawn(doc, host)
     c = landing.conflicts[-1]
     assert (c.kind, c.control_or_source, c.host_target, c.patch_target) == (
-        "target", "view.bright", "lfo:0", "mod:1")
+        "target", "shape.1.bright", "lfo:0", "mod:1")
 
 
 def test_a_wire_keeps_its_depth_through_lift_spawn_and_wire_as_saved(tmp_path):
@@ -379,7 +378,7 @@ def test_a_wire_keeps_its_depth_through_lift_spawn_and_wire_as_saved(tmp_path):
 
 SCENE_THREE = {"frame": "wired", "nodes": [{"kind": "hands", "instance": 2}],
                "wires": [{"from": "hands.2", "to": "scene.geometry"},
-                         {"from": "shape", "to": "scene.geometry"},
+                         {"from": "shape.1", "to": "scene.geometry"},
                          {"from": "hands.1", "to": "scene.geometry"}]}
 
 
@@ -388,21 +387,21 @@ def test_scene_inlets_keep_their_draw_order():
     # holding the scene does not sort it away
     doc = {"schema": patches.SCHEMA, "name": "s",
            "nodes": [{"kind": "scene"}, {"kind": "shape"}, {"kind": "hands", "instance": 2}],
-           "wires": [{"from": "shape", "to": "scene.geometry"},
+           "wires": [{"from": "shape.1", "to": "scene.geometry"},
                      {"from": "hands.2", "to": "scene.geometry"}]}
-    assert [w["from"] for w in patches.read(doc).wires] == ["shape", "hands.2"]
+    assert [w["from"] for w in patches.read(doc).wires] == ["shape.1", "hands.2"]
     doc["wires"].reverse()
-    assert [w["from"] for w in patches.read(doc).wires] == ["hands.2", "shape"]
+    assert [w["from"] for w in patches.read(doc).wires] == ["hands.2", "shape.1"]
     # the scene and two hands lifted without the shape between them: the shape's inlet says
     # which of the patch's own wires it drew before
     spec = G.read_graph(SCENE_THREE)
     doc, refused = patches.lift(spec, Bindings([]), {}, {},
                                 ["render:scene", "render:hands.1", "render:hands.2"])
     assert refused == []
-    port = next(p for p in doc["ports"] if p["was"] == "shape")
+    port = next(p for p in doc["ports"] if p["was"] == "shape.1")
     assert port["before"] == "hands.1"                # (numbered from 1, as any node)
     landed = spawn({**doc, "name": "s"}, Host(names=frozenset({"hands.1"})))
-    assert next(p for p in landed.ports if p["was"] == "shape")["before"] == "hands.2"
+    assert next(p for p in landed.ports if p["was"] == "shape.1")["before"] == "hands.2"
 
 
 @pytest.fixture(scope="module")

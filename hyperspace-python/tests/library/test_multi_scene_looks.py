@@ -24,14 +24,14 @@ TESSERACT = 3                     # (geometry.SHAPES[3], the tesseract)
 def _two(*extra: dict, nodes=({"kind": "scene", "instance": 2},)) -> dict:
     """One tesseract, seen by two scenes, each into its own output."""
     return {"frame": "wired", "nodes": list(nodes), "wires": [
-        {"from": "shape", "to": "scene.geometry"}, {"from": "shape", "to": "scene.2.geometry"},
+        {"from": "shape.1", "to": "scene.geometry"}, {"from": "shape.1", "to": "scene.2.geometry"},
         {"from": "scene", "to": "output.1.image"}, {"from": "scene.2", "to": "output.2.image"},
         *extra]}
 
 
 def _one(*extra: dict) -> dict:
     return {"frame": "wired", "nodes": [], "wires": [
-        {"from": "shape", "to": "scene.geometry"}, {"from": "scene", "to": "output.1.image"},
+        {"from": "shape.1", "to": "scene.geometry"}, {"from": "scene", "to": "output.1.image"},
         *extra]}
 
 
@@ -86,9 +86,9 @@ def test_a_scene_entry_brings_its_own_eye_params_and_keeps_the_firsts_ids():
     doc = _one({"from": "hands.1", "to": "scene.geometry"})
     assert graphview.next_scene(doc) == 2
     seen = graphview._seen_copied(doc, "scene.2")
-    assert seen == ["shape", "hands.1"]
+    assert seen == ["shape.1", "hands.1"]
     assert [w for w in doc["wires"] if w["to"] == "scene.2.geometry"] == [
-        {"from": "shape", "to": "scene.2.geometry"}, {"from": "hands.1", "to": "scene.2.geometry"}]
+        {"from": "shape.1", "to": "scene.2.geometry"}, {"from": "hands.1", "to": "scene.2.geometry"}]
     assert graphview.next_scene({"nodes": [{"kind": "scene", "instance": 2}]}) == 3
 
 
@@ -116,7 +116,7 @@ def test_two_scenes_draw_one_world_from_two_eyes(ctx):
     # first scene's eye standing there (the orbit is the eye's alone)
     _, (turned,) = _draw(ctx, ViewState(shape=TESSERACT, eyes={"scene.2": EyeState(eye_yaw=TURN)}),
                          {"frame": "wired", "nodes": [{"kind": "scene", "instance": 2}],
-                          "wires": [{"from": "shape", "to": "scene.2.geometry"},
+                          "wires": [{"from": "shape.1", "to": "scene.2.geometry"},
                                     {"from": "scene.2", "to": "output.1.image"}]}, n=1)
     assert np.array_equal(side, turned)
 

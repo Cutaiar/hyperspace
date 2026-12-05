@@ -25,7 +25,7 @@ def test_the_pad_feeds_its_lanes_fires_its_rows_and_its_unrouted_stick_orbits(bu
     d = r.devices.get("pad")
     pad = d.io
     assert isinstance(pad, ScriptedPad) and d.status == "connected" and pad.status == "connected"
-    yaw = r.reg["camera.yaw"]
+    yaw = r.reg["shape.1.yaw"]
     y0 = yaw.base
     pad.frame(axes=[1.0, 0.0, 0.0, 0.0, -1.0, -1.0])
     frame(r)
@@ -38,13 +38,13 @@ def test_the_pad_feeds_its_lanes_fires_its_rows_and_its_unrouted_stick_orbits(bu
     pad.frame(axes=[1.0, 0.0, 0.0, 0.0, -1.0, -1.0])
     frame(r)
     assert yaw.base == y1                                    # routed: off its camera job
-    faces = r.reg["view.faces"].value
-    r.learn.arm("view.points", "pad")
+    faces = r.reg["shape.1.faces"].value
+    r.learn.arm("shape.1.points", "pad")
     pad.frame()
     pad.frame(held={gp.A})                                   # pad:S is view.faces's
     frame(r)
-    assert any(b.source == "pad:S" and b.target == "view.points" for b in r.table.bindings)
-    assert r.reg["view.faces"].value == faces                # the learning press only learned
+    assert any(b.source == "pad:S" and b.target == "shape.1.points" for b in r.table.bindings)
+    assert r.reg["shape.1.faces"].value == faces                # the learning press only learned
     pad.source = None
     frame(r)
     assert d.status == "lost" and r.router.feeds["axis"] is None
@@ -57,7 +57,7 @@ def test_the_pad_feeds_its_lanes_fires_its_rows_and_its_unrouted_stick_orbits(bu
     d1 = devices.PadDevice("pad", ctx=ctx, io=one)
     d2 = devices.PadDevice("p2", ctx=ctx, io=two)
     d2.qualifier = "p2"
-    yaw = rig.reg["camera.yaw"]
+    yaw = rig.reg["shape.1.yaw"]
     y0 = yaw.base
     one.frame()
     two.frame(axes=[1.0, 0, 0, 0, -1, -1])
@@ -78,7 +78,7 @@ def test_a_routed_stick_leaves_the_camera_job():
     pad.frame()
     dev.act(router)
     assert lane(router) == 1.0
-    assert reg["camera.yaw"].base == pytest.approx(0.0, abs=1e-9)   # the route took it off the job
+    assert reg["shape.1.yaw"].base == pytest.approx(0.0, abs=1e-9)   # the route took it off the job
 
     # not the first pad on its deck: nothing else takes the stick, so a route is heard
     # (Learn accepts `axis@p2:LX`), or the stick would be dead
@@ -87,32 +87,32 @@ def test_a_routed_stick_leaves_the_camera_job():
     pad.frame()
     dev.act(router)
     assert lane(router) == 1.0
-    assert reg["camera.yaw"].base == pytest.approx(0.0, abs=1e-9)
+    assert reg["shape.1.yaw"].base == pytest.approx(0.0, abs=1e-9)
 
 
 def test_a_real_joycon_stick_orbits_with_the_totem_off():
     reg, _, _ = driven("rest")
-    assert reg["camera.yaw"].base == pytest.approx(0.0, abs=1e-3)      # at rest: nothing
-    assert reg["camera.pitch"].base == pytest.approx(0.0, abs=1e-3)
+    assert reg["shape.1.yaw"].base == pytest.approx(0.0, abs=1e-3)      # at rest: nothing
+    assert reg["shape.1.pitch"].base == pytest.approx(0.0, abs=1e-3)
     reg, _, _ = driven("stick right")
-    assert abs(reg["camera.yaw"].base) > 1e-3
+    assert abs(reg["shape.1.yaw"].base) > 1e-3
     reg, _, _ = driven("stick up")
-    assert abs(reg["camera.pitch"].base) > 1e-3
+    assert abs(reg["shape.1.pitch"].base) > 1e-3
     reg, _, _ = driven("axis:LT")
-    assert reg["view.depth4"].base == pytest.approx(totem_rig()[0]["view.depth4"].base, abs=1e-9)
+    assert reg["shape.1.depth4"].base == pytest.approx(totem_rig()[0]["shape.1.depth4"].base, abs=1e-9)
 
     # a routed stick is heard only with the totem on and orbits with it off
     reg, router, pad, dev = stick_rig()
     pad.frame()
     dev.act(router)
     assert math.isnan(lane(router))                           # off: the route lets go...
-    yaw = reg["camera.yaw"].base
+    yaw = reg["shape.1.yaw"].base
     assert yaw != pytest.approx(0.0, abs=1e-6)                # ...and the stick orbits
     reg["totem.on"].set(True)
     pad.frame()
     dev.act(router)
     assert lane(router) == 1.0                                # on: the route hears it...
-    assert reg["camera.yaw"].base == pytest.approx(yaw, abs=1e-9)   # ...and nothing orbits
+    assert reg["shape.1.yaw"].base == pytest.approx(yaw, abs=1e-9)   # ...and nothing orbits
     reg["totem.on"].set(False)
     pad.frame()
     dev.act(router)

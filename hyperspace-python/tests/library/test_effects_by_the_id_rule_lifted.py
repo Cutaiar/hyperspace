@@ -50,20 +50,20 @@ def _fifteen():
 
 def test_a_fifteen_names_every_effect_node_its_params_and_its_slots_by_the_rule():
     out = M.forward(_fifteen(), {}).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/17"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/18"
     sec = out["graph"]
     # an entry names no node; hands 1, every old frame's, is given its own
     assert sec["nodes"] == [{"kind": "hands"}, *_fifteen()["graph"]["nodes"]]
     assert [(w["from"], w["to"]) for w in sec["wires"]] == [
-        ("shape", "scene.geometry"), ("scene", "acid.1.image"), ("acid.1", "wobble.1.image"),
+        ("shape.1", "scene.geometry"), ("scene", "acid.1.image"), ("acid.1", "wobble.1.image"),
         ("line.1", "wobble.1.amount"), ("wobble.1", "acid.2.image"),
         ("acid.2", "output.all.image"), ("scene", "acid.1.slot.2.image"),
         ("acid.1.slot.2", "output.2.image")]
     assert sec["wires"][3]["depth"] == 0.5
     assert sec["keys"] == ["acid.1", "acid.1.slot.2"]
     assert out["values"] == {"acid.1.mix": 0.5, "acid.2.twist": 1.5, "acid.1.key.soft": 0.2,
-                             "acid.1.slot.2.key.level": 0.3, "fx.face_map": 1,
-                             "view.speed": 0.4}
+                             "acid.1.slot.2.key.level": 0.3, "shape.1.face_map": 1,
+                             "shape.1.speed": 0.4}
     assert out["routes"][0]["target"] == "wobble.1.amount"
     assert out["desk"][0]["target"] == "acid.2.speed"
     assert out["macros"]["macro.1"]["subs"][0]["base"] == "acid.1.mix"
@@ -91,7 +91,7 @@ def test_the_app_reads_no_fifteen_and_no_bare_effect_or_fx_id():
     for old in ("fx.acid.mix", "fx.acid.2.mix", "acid.key.level", "acid.slot.2.key.level"):
         assert view.before_id_rule(old), old
         assert view.node_owner(old) in (None, "acid", "acid.slot.2")
-    for new in ("acid.1.mix", "acid.2.mix", "acid.1.key.level", "fx.face_map", "band.1.f",
+    for new in ("acid.1.mix", "acid.2.mix", "acid.1.key.level", "shape.1.face_map", "band.1.f",
                 "hands.2.alpha", "lfo.1.rate", "output.1.fit"):
         assert not view.before_id_rule(new), new
 
@@ -119,7 +119,7 @@ def test_a_patch_six_lifts_its_effects_and_spawns_beside_a_hosts_acid():
                       "was": "output.all.image"}],
            "layout": {"render:acid": [0, 0]}}
     out = fragments.forward(doc)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/8"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/9"
     assert out["wires"] == [{"from": "acid.1", "to": "wobble.1.image"}]
     assert out["keys"] == ["acid.1"]
     assert out["values"] == {"acid.1.mix": 0.5, "acid.1.key.level": 0.2,
@@ -144,7 +144,7 @@ def test_a_bindings_five_moves_its_effect_ids_and_nothing_else():
                          {"source": "key:F10", "target": "tempo.tap", "op": "fire"}]}
     assert "tools/migrate_library.py" in routing.refusal(five)
     out, notes = B.migrate(five)
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/7"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/8"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [
         ("key:F9", "acid.1.on"), ("param:acid.2.mix", "bridge:4"), ("key:F10", "tempo.tap")]
     assert out["units"] == {"fx.depth": "taper"}
@@ -167,8 +167,8 @@ def test_a_devices_send_names_an_effects_param_by_the_rule():
             'send = ["param:fx.acid.mix", "param:fx.acid.2.speed", "param:view.bright"]\n')
     new, notes = machine.config_text(text)
     assert tomllib.loads(new)["devices"][0]["send"] == [
-        "param:acid.1.mix", "param:acid.2.speed", "param:view.bright"]
-    assert len(notes) == 2 and machine.config_text(new) == (new, [])
+        "param:acid.1.mix", "param:acid.2.speed", "param:shape.1.bright"]
+    assert len(notes) == 3 and machine.config_text(new) == (new, [])
     doc = {"schema": "devices/1",
            "devices": [{"kind": "bridge", "role": "b", "send": ["param:fx.warp.amount"]}]}
     got = machine.devices_doc(doc)

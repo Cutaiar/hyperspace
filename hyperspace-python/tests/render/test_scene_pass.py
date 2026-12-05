@@ -230,7 +230,7 @@ def test_world_strokes_scale_with_the_zoom_and_screen_strokes_do_not(ctx, lines,
 def _section(c: str) -> dict:
     n = int(c.split(".")[1]) if "." in c else 1
     return {"frame": "wired", "nodes": [{"kind": "composite", "instance": n}], "wires": [
-        {"from": "pattern", "to": "shape.faces"}, {"from": "shape", "to": "scene.geometry"},
+        {"from": "pattern", "to": "shape.1.faces"}, {"from": "shape.1", "to": "scene.geometry"},
         {"from": "scene", "to": f"{c}.over"}, {"from": "pattern", "to": f"{c}.under"},
         {"from": c, "to": "output.all.image"}]}
 
@@ -286,7 +286,7 @@ def test_cut_through_is_taken_only_on_a_see_through_window(ctx):
 def _two_scenes() -> dict:
     """One shape seen by two scenes, each into its own output."""
     return {"frame": "wired", "nodes": [{"kind": "scene", "instance": 2}], "wires": [
-        {"from": "shape", "to": "scene.geometry"}, {"from": "shape", "to": "scene.2.geometry"},
+        {"from": "shape.1", "to": "scene.geometry"}, {"from": "shape.1", "to": "scene.2.geometry"},
         {"from": "scene", "to": "output.1.image"}, {"from": "scene.2", "to": "output.2.image"}]}
 
 

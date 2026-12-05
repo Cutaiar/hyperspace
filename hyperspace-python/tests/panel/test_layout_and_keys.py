@@ -74,13 +74,13 @@ def test_undoing_a_load_puts_the_earlier_layout_back(tmp_path):
     r.undo.clear()
     lib, loaded_patch, pr = r.lib, r.loaded_patch, r.lib.install
     loaded_patch.save_as("plain")
-    loaded_patch.layout["render:shape"] = [40, 80]
+    loaded_patch.layout["render:shape.1"] = [40, 80]
     loaded_patch.save_as("laid")
     lib.load(LOADABLE, "plain")
     settle(r)
     lib.load(LOADABLE, "laid")
     settle(r)
-    assert loaded_patch.layout == {"render:shape": [40, 80]}
+    assert loaded_patch.layout == {"render:shape.1": [40, 80]}
     assert r.undo.undo()
     assert lib.current(LOADABLE) == "plain"
     assert loaded_patch.layout == {} and not lib.is_dirty(LOADABLE)
@@ -260,7 +260,7 @@ def test_graphs_keys_fire_only_bare_and_stand_down_for_a_table_row(canvas, monke
     assert press() == ["tidy", "fit"]
 
     for key, name in ((imgui.Key.t, "T"), (imgui.Key._0, "0")):       # a row learned onto the key
-        r.router.table.add(Binding(source=f"key:{name}", target="view.points", op="toggle"))
+        r.router.table.add(Binding(source=f"key:{name}", target="shape.1.points", op="toggle"))
         calls.clear()
         d.run(d.key(key), d.wait(2))
         assert calls == [], name
@@ -327,7 +327,7 @@ def test_a_opens_the_add_menu_where_the_pointer_is(canvas, monkeypatch):
         assert st["menu"] is None, mod
 
     # a row the owner learns onto A is the owner's: the canvas stands down
-    r.router.table.add(Binding(source=f"key:{ui_graph.ADD_KEY}", target="view.points",
+    r.router.table.add(Binding(source=f"key:{ui_graph.ADD_KEY}", target="shape.1.points",
                                op="toggle"))
     d.run(d.move(on, 3), _tap_a(d), d.wait(2))
     assert st["menu"] is None

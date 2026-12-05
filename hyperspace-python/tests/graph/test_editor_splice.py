@@ -177,7 +177,7 @@ def test_a_free_effect_let_go_on_a_cable_is_inserted_and_a_wired_one_moves_with_
     # `pattern -> shape.faces`) dragged onto `scene -> output.all.image`: out
     # of its place - its source bridged to its consumer - and spliced; without
     # the key the drag only moves it and says to hold it
-    more = (("channel.b", "pattern.media"), ("pattern", "shape.faces"))
+    more = (("channel.b", "pattern.media"), ("pattern", "shape.1.faces"))
     _, probe = drag_rig(rig, monkeypatch, *RUN, *more,
                         layout={**PLACES, "render:pattern": [250, 400],
                                 "render:channel.b": [-200, 400]})
@@ -193,7 +193,7 @@ def test_a_free_effect_let_go_on_a_cable_is_inserted_and_a_wired_one_moves_with_
     c, mid = cable_mid(rig, "rin:output.all/image")
     pressed, lit = drag_to(rig, probe, "render:pattern", mid, cmd=True)
     assert lit["lift"] and lit["hot"] and lit["best"] == c.id
-    assert wires_of(rig.lib) == {*FRAME0, ("channel.b", "shape.faces"),
+    assert wires_of(rig.lib) == {*FRAME0, ("channel.b", "shape.1.faces"),
                                  ("scene", "pattern.media"), ("pattern", "output.all.image")}
     assert st["said"] == "pattern moved: scene → pattern → output.all.image"
 
@@ -222,7 +222,7 @@ def test_a_source_dropped_on_a_cable_takes_it_over(rig, monkeypatch, tmp_path):
     # channel does: it feeds the port instead of what fed it, said so; its
     # inlets are its file's
     rig2, e, _pushed = free_rig(tmp_path, ("scene", "output.all.image"),
-                                ("channel.a", "shape.faces"))
+                                ("channel.a", "shape.1.faces"))
     assert graphview.insert_ports("colour.1") == ((), "colour.1") and graphview.is_source("colour.1")
     assert graphview.insert_ports("acid.1") == (("acid.1.image",), "acid.1")
     assert not graphview.is_source("acid")
@@ -238,9 +238,9 @@ def test_a_source_dropped_on_a_cable_takes_it_over(rig, monkeypatch, tmp_path):
     assert "scene" in graphview.frame_names(spec)
     assert not [w for w in got if w[0] == "scene"]
     # a drop of the one already there onto another cable
-    assert e.place_node(("channel.a", "shape.faces"), "colour.1") is None
+    assert e.place_node(("channel.a", "shape.1.faces"), "colour.1") is None
     got = wires_of(rig2)
-    assert ("colour.1", "shape.faces") in got and ("channel.a", "shape.faces") not in got
+    assert ("colour.1", "shape.1.faces") in got and ("channel.a", "shape.1.faces") not in got
     assert not [w for w in got if w[1].startswith("colour.")]
 
 
@@ -349,14 +349,14 @@ def test_a_drop_that_cannot_splice_is_refused_in_words_and_dims_nothing(rig, mon
     # cable cold), the words say it makes geometry, and nothing changes; a
     # matte says it makes a mask
     _, probe = drag_rig(rig, monkeypatch, *RUN, nodes=[{"kind": "matte"}],
-                        layout={**PLACES, "render:shape": [250, 400], "render:matte.1": [650, 400]})
+                        layout={**PLACES, "render:shape.1": [250, 400], "render:matte.1": [650, 400]})
     c, mid = cable_mid(rig, "rin:output.all/image")
     centre_on(rig, probe, (mid[0], mid[1] + 150))
     c, mid = cable_mid(rig, "rin:output.all/image")
     st = ui_graph._state(rig.panel)
-    pressed, lit = drag_to(rig, probe, "render:shape", mid)
-    assert pressed[0] == "render:shape" and not lit["hot"] and lit["best"] is None
-    assert lit["refused"][c.id] == graphview.GEOMETRY_NODE.format(label="Shape")
+    pressed, lit = drag_to(rig, probe, "render:shape.1", mid)
+    assert pressed[0] == "render:shape.1" and not lit["hot"] and lit["best"] is None
+    assert lit["refused"][c.id] == graphview.GEOMETRY_NODE.format(label="Shape 1")
     assert probe["words"] == lit["refused"][c.id]
     assert {x.id for x in st["view"].cables} <= lit["cold"]
     assert wires_of(rig.lib) == set(RUN)
@@ -550,8 +550,8 @@ def test_the_cable_menu_and_place_node_insert_any_kind_by_its_table(rig, tmp_pat
                       "composite.1 feeds nothing now; pattern.media fed by nothing now")
     assert ("channel.a", "pattern.media") not in wires_of(rig2)
     # a kind that never splices
-    assert e.place_node(("scene", "acid.1.image"), "shape") == graphview.GEOMETRY_NODE.format(
-        label="Shape")
+    assert e.place_node(("scene", "acid.1.image"), "shape.1") == graphview.GEOMETRY_NODE.format(
+        label="Shape 1")
     assert e.place_node(("scene", "acid.1.image"), "output.all") == \
         graphview.OUTPUT_NODE.format(label="All outputs")
     # a segment: in by image, out by fg

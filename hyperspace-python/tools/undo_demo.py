@@ -222,8 +222,8 @@ def main() -> None:
     stack(r)
 
     say()
-    say("1. Drag one slider over 24 frames (view.bright), then let go")
-    bright = reg["view.bright"]
+    say("1. Drag one slider over 24 frames (shape.1.bright), then let go")
+    bright = reg["shape.1.bright"]
     b0 = bright.base
     for k in range(24):
         bright.set(b0 * (1 + 0.02 * (k + 1)))
@@ -237,7 +237,7 @@ def main() -> None:
     say("2. Sweep a knob on the desk: CC messages through MidiIO, one a frame")
     knob = next(b for b in r.router.table.active()
                 if b.kind == "cc" and b.op == "abs" and b.feedback == "ring"
-                and b.layer == "preset" and b.target != "view.bright"
+                and b.layer == "preset" and b.target != "shape.1.bright"
                 and undo.watched(reg[b.target]))
     kp = reg[knob.target]
     k0 = kp.base

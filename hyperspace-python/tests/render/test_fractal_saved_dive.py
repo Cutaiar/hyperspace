@@ -20,6 +20,7 @@ from support.undo import boot as boot_deck
 
 from hyperspace import app, fractal, geometry, grip, shapeframe
 from hyperspace import world as W
+from hyperspace.loadable import shape_state
 from hyperspace.view import ViewState
 
 WD, HT = 960, 540
@@ -100,7 +101,7 @@ def _flown(h):
 
 def _dive_somewhere(rig, name="Sierpinski tetrahedron"):
     reg, view = rig.reg, rig.view
-    reg["view.shape"].set(geometry.shape_index(name))
+    reg["shape.1.form"].set(geometry.shape_index(name))
     view.dive.reset()
     view.zoom = 1.3
     for _ in range(50):
@@ -164,7 +165,7 @@ def _off_air(s, dt: float = 0.1) -> None:
 
 def _undoboot_patch(tmp_path):
     r = boot_deck(tmp_path / "home")
-    r.reg["view.shape"].set(geometry.shape_index("Menger sponge"))
+    r.reg["shape.1.form"].set(geometry.shape_index("Menger sponge"))
     r.view.dive.reset()
     settle(r)
     return r
@@ -252,8 +253,9 @@ def test_a_dive_round_trips_through_a_loadable_patch(tmp_path, case):
         zoom, pan = rig.view.zoom, list(rig.view.pan)
         path = rig.loaded_patch.save_as("Deep")
         doc = json.loads(path.read_text())
-        assert doc["dive"]["shape"] == "Sierpinski tetrahedron" and doc["dive"]["path"] == kept[0]
-        rig.reg["camera.reset"].fire()
+        dive = shape_state(doc)["dive"]
+        assert dive["shape"] == "Sierpinski tetrahedron" and dive["path"] == kept[0]
+        rig.reg["shape.1.reset"].fire()
         assert not rig.view.dive.inside
         rig.loaded_patch.load("Deep")
         d = rig.view.dive
@@ -262,26 +264,26 @@ def test_a_dive_round_trips_through_a_loadable_patch(tmp_path, case):
         assert rig.view.zoom == pytest.approx(zoom) and rig.view.pan == pytest.approx(pan)
     elif case == "made off air":
         reg, view = rig.reg, rig.view
-        reg["view.shape"].set(geometry.shape_index("Sierpinski tetrahedron"))
+        reg["shape.1.form"].set(geometry.shape_index("Sierpinski tetrahedron"))
         view.zoom = 1.3
         for _ in range(60):                          # the off-air road: the re-root alone
             view.zoom *= 1.1
             view.reroot(reg)
         assert view.dive.path and not view.dive.inside
         doc = json.loads(rig.loaded_patch.save_as("Off air").read_text())
-        assert doc["dive"]["path"] == view.dive.path
+        assert shape_state(doc)["dive"]["path"] == view.dive.path
         path = list(view.dive.path)
-        rig.reg["camera.reset"].fire()
+        rig.reg["shape.1.reset"].fire()
         rig.loaded_patch.load("Off air")
         assert rig.view.dive.path == path
     elif case == "at the top":
-        rig.reg["view.shape"].set(geometry.shape_index("Menger sponge"))
+        rig.reg["shape.1.form"].set(geometry.shape_index("Menger sponge"))
         doc = json.loads(rig.loaded_patch.save_as("Top").read_text())
-        assert "dive" not in doc
+        assert "dive" not in shape_state(doc)
     else:
         _dive_somewhere(rig)
-        put(rig.home, "Old", values={"view.shape": geometry.shape_index("Sierpinski tetrahedron"),
-                                     "camera.zoom": 1.2})
+        put(rig.home, "Old", values={"shape.1.form": geometry.shape_index("Sierpinski tetrahedron"),
+                                     "shape.1.scale": 1.2})
         rig.loaded_patch.load("Old")
         d = rig.view.dive
         assert not d.inside and d.path == [] and np.allclose(d.turn, np.eye(3))
@@ -291,7 +293,7 @@ def test_a_dive_saved_under_a_route_holding_another_fractal_comes_back(tmp_path)
     """The file names the shape's base, the dive the fractal drawn (a route
     holding it): reloaded with the route still holding, the dive lands."""
     rig = boot_patch(tmp_path)
-    p = rig.reg["view.shape"]
+    p = rig.reg["shape.1.form"]
     menger = geometry.shape_index("Menger sponge")
     p.set(menger)
     p.modulate(0.0)
@@ -306,10 +308,10 @@ def test_a_dive_saved_under_a_route_holding_another_fractal_comes_back(tmp_path)
     path = list(view.dive.path)
     assert path
     doc = json.loads(rig.loaded_patch.save_as("Held dive").read_text())
-    assert doc["dive"]["shape"] == "Menger sponge"
+    assert shape_state(doc)["dive"]["shape"] == "Menger sponge"
     view.dive.reset()
     # the load's last step, with the route still holding the Menger sponge
-    assert rig.loaded_patch._land_dive(doc["dive"]) == ""
+    assert rig.loaded_patch._land_dive(shape_state(doc)["dive"]) == ""
     assert rig.view.shape == menger and rig.view.dive.path == path
 
 
@@ -329,7 +331,7 @@ def test_a_dive_saves_and_loads_with_or_without_its_framing(tmp_path):
 
     rig = boot_patch(tmp_path)
     reg, view = rig.reg, rig.view
-    reg["view.shape"].set(geometry.shape_index("Menger sponge"))
+    reg["shape.1.form"].set(geometry.shape_index("Menger sponge"))
     view.dive.reset()
     view.zoom = 1.3
 
@@ -339,17 +341,17 @@ def test_a_dive_saves_and_loads_with_or_without_its_framing(tmp_path):
         app._space(SimpleNamespace(view=view, world=None), reg)
         view.reroot(reg, None, dt)
 
-    reg["view.frac_dive"].set(1.0)
+    reg["shape.1.frac_dive"].set(1.0)
     for _ in range(60):
         frame()
-    reg["camera.pan.x"].set(reg["camera.pan.x"].base + 0.1)
+    reg["shape.1.position.x"].set(reg["shape.1.position.x"].base + 0.1)
     for _ in range(5):
         frame()
     fr = view.dive.frame.copy()
     assert fr[0] == pytest.approx(0.1)
     doc = json.loads(rig.loaded_patch.save_as("Framed").read_text())
-    assert doc["dive"]["frame"] == pytest.approx(list(fr))
-    rig.reg["camera.reset"].fire()
+    assert shape_state(doc)["dive"]["frame"] == pytest.approx(list(fr))
+    rig.reg["shape.1.reset"].fire()
     assert not view.dive.frame.any()
     rig.loaded_patch.load("Framed")
     assert np.allclose(view.dive.frame, fr)
@@ -440,8 +442,8 @@ def test_a_flight_that_only_turns_leaves_no_framing():
                                            ({"detail": 99.0}, "held to")])
 def test_a_fractal_setting_that_cannot_land_is_said(tmp_path, bad, said):
     rig = boot_patch(tmp_path)
-    put(rig.home, "Odd", values={"view.shape": geometry.shape_index("Menger sponge")},
-        fractal=bad)
+    put(rig.home, "Odd", values={"shape.1.form": geometry.shape_index("Menger sponge")},
+        state={"shape.1": {"fractal": bad}})
     rig.loaded_patch.load("Odd")
     assert any(said in n for n in rig.loaded_patch.notes)
 
@@ -450,13 +452,13 @@ def test_a_load_under_a_route_holding_the_shape_says_why_its_dive_waits(tmp_path
     """A route holds the live shape on another: the load's dive is read for
     the shape it landed, and said, not dropped in silence."""
     rig = boot_patch(tmp_path)
-    p = rig.reg["view.shape"]
+    p = rig.reg["shape.1.form"]
     p.set(3)
     p.modulate(0.0)
     p.apply()                                        # held at shape 3
     menger = geometry.shape_index("Menger sponge")
-    put(rig.home, "Held", values={"view.shape": menger},
-        dive={"shape": "Menger sponge", "path": [0, 1]})
+    put(rig.home, "Held", values={"shape.1.form": menger},
+        state={"shape.1": {"dive": {"shape": "Menger sponge", "path": [0, 1]}}})
     rig.loaded_patch.load("Held")
     assert int(p.base) == menger and rig.view.shape == 3
     assert any("route holds the shape" in n for n in rig.loaded_patch.notes)
@@ -497,8 +499,8 @@ def test_a_malformed_dive_is_refused_whole_and_said(tmp_path, shape, bad):
     e = fractal.Dive()
     assert e.from_json(bad, shape) and not e.path and not e.frame.any()
     rig = boot_patch(tmp_path)
-    put(rig.home, "Bad", values={"view.shape": geometry.shape_index(shape),
-                                 "camera.zoom": 2.5}, dive=bad)
+    put(rig.home, "Bad", values={"shape.1.form": geometry.shape_index(shape),
+                                 "shape.1.scale": 2.5}, state={"shape.1": {"dive": bad}})
     rig.loaded_patch.load("Bad")
     assert rig.view.zoom == pytest.approx(2.5) and rig.loaded_patch.current == "Bad"
     d = rig.view.dive
@@ -563,11 +565,11 @@ def test_a_shape_export_carries_the_fractal_settings(tmp_path):
     exported."""
     rig = boot_patch(tmp_path)
     reg = rig.reg
-    reg["view.shape"].set(geometry.shape_index("Menger sponge"))
-    reg["view.frac_detail"].set(2.0)
+    reg["shape.1.form"].set(geometry.shape_index("Menger sponge"))
+    reg["shape.1.frac_detail"].set(2.0)
     _spec, _table, values, _layout = rig.loaded_patch.parts()
-    assert values["view.frac_detail"] == pytest.approx(2.0)
-    assert "view.frac_far" in values and "view.frac_near" in values
+    assert values["shape.1.frac_detail"] == pytest.approx(2.0)
+    assert "shape.1.frac_far" in values and "shape.1.frac_near" in values
 
 
 def test_an_endless_dive_clipped_to_the_longest_path_saves_and_loads():
@@ -641,12 +643,12 @@ def test_an_off_air_dive_centres_where_its_room_placement_draws_it():
 def test_an_unrelated_undo_leaves_the_framing(tmp_path):
     """An undo that writes no camera param leaves the framing as it is."""
     r = _undoboot_patch(tmp_path)
-    r.reg["view.frac_dive"].set(1.0)
+    r.reg["shape.1.frac_dive"].set(1.0)
     _run(r, 60)
-    pan = r.reg["camera.pan.x"]
+    pan = r.reg["shape.1.position.x"]
     pan.set(pan.base + 0.1)
     _run(r, 60)
-    detail = r.reg["view.frac_detail"]
+    detail = r.reg["shape.1.frac_detail"]
     detail.set(detail.base + 0.3)
     _run(r, 60)
     r.undo.undo()
@@ -655,7 +657,7 @@ def test_an_unrelated_undo_leaves_the_framing(tmp_path):
 
 
 def test_detail_reach_and_near_move_the_walk():
-    """`view.frac_detail`: up, more cells split; down, fewer; 1, the fractal's
+    """`shape.1.frac_detail`: up, more cells split; down, fewer; 1, the fractal's
     own. Reach and Near move the walk's far and near, held to a floor."""
     assert _cells(frac_detail=0.5) < _cells() < _cells(frac_detail=2.0)
 
@@ -706,10 +708,10 @@ def test_inside_the_grip_keeps_no_box_and_no_shaped_inertia():
 def test_moving_a_fractal_setting_dirties_the_look(tmp_path):
     rig = boot_patch(tmp_path)
     reg = rig.reg
-    reg["view.shape"].set(geometry.shape_index("Menger sponge"))
+    reg["shape.1.form"].set(geometry.shape_index("Menger sponge"))
     rig.loaded_patch.save_as("Clean")
     before = rig.loaded_patch.signature()
-    reg["view.frac_far"].set(1.0)
+    reg["shape.1.frac_far"].set(1.0)
     assert rig.loaded_patch.signature() != before
 
 
@@ -720,35 +722,35 @@ def test_the_fractal_controls_are_the_looks_own_under_the_fractal_key(tmp_path):
     look without it draws the fractal's own settings."""
     rig = boot_patch(tmp_path)
     reg = rig.reg
-    reg["view.shape"].set(geometry.shape_index("Menger sponge"))
-    reg["view.frac_detail"].set(1.8)
-    reg["view.frac_far"].set(0.75)
-    reg["view.frac_near"].set(-0.25)
-    reg["view.frac_additive"].set(True)
+    reg["shape.1.form"].set(geometry.shape_index("Menger sponge"))
+    reg["shape.1.frac_detail"].set(1.8)
+    reg["shape.1.frac_far"].set(0.75)
+    reg["shape.1.frac_near"].set(-0.25)
+    reg["shape.1.frac_additive"].set(True)
     doc = json.loads(rig.loaded_patch.save_as("Detailed").read_text())
-    assert doc["fractal"] == {"detail": 1.8, "far": 0.75, "near": -0.25, "dive": 0.0}
+    assert shape_state(doc)["fractal"] == {"detail": 1.8, "far": 0.75, "near": -0.25, "dive": 0.0}
     assert not any(k.startswith("view.frac_") for k in doc["values"])
-    reg["view.frac_detail"].set(1.0)
+    reg["shape.1.frac_detail"].set(1.0)
     rig.loaded_patch.load("Detailed")
     assert rig.view.frac_detail == pytest.approx(1.8) and rig.view.frac_far == pytest.approx(0.75)
     assert rig.view.frac_near == pytest.approx(-0.25)
 
-    reg["view.frac_dive"].set(0.75)
+    reg["shape.1.frac_dive"].set(0.75)
     path = rig.loaded_patch.save_as("Endless")
     doc = json.loads(path.read_text())
-    assert doc["fractal"]["dive"] == 0.75 and "view.frac_dive" not in doc["values"]
-    reg["view.frac_dive"].set(0.0)
+    assert shape_state(doc)["fractal"]["dive"] == 0.75 and "shape.1.frac_dive" not in doc["values"]
+    reg["shape.1.frac_dive"].set(0.0)
     rig.loaded_patch.load("Endless")
     assert rig.view.frac_dive == 0.75
-    put(rig.home, "Before", values={"view.shape": geometry.shape_index("Menger sponge")},
-        fractal={"detail": 1.0, "far": 0.0, "near": 0.0})
+    put(rig.home, "Before", values={"shape.1.form": geometry.shape_index("Menger sponge")},
+        state={"shape.1": {"fractal": {"detail": 1.0, "far": 0.0, "near": 0.0}}})
     rig.loaded_patch.load("Before")
     assert rig.view.frac_dive == 0.0
 
-    reg["view.shape"].set(3)
-    reg["view.frac_detail"].set(2.0)
-    assert "fractal" not in json.loads(rig.loaded_patch.save_as("Cube").read_text())
-    put(rig.home, "Old fractal", values={"view.shape": geometry.shape_index("Menger sponge")})
+    reg["shape.1.form"].set(3)
+    reg["shape.1.frac_detail"].set(2.0)
+    assert "fractal" not in shape_state(json.loads(rig.loaded_patch.save_as("Cube").read_text()))
+    put(rig.home, "Old fractal", values={"shape.1.form": geometry.shape_index("Menger sponge")})
     rig.loaded_patch.load("Old fractal")
     assert (rig.view.frac_detail, rig.view.frac_far, rig.view.frac_near) == (1.0, 0.0, 0.0)
 
@@ -775,15 +777,15 @@ def test_the_shape_goes_inside_once_it_no_longer_fits_the_box():
 
 @pytest.mark.slow
 def test_two_edits_during_a_dive_are_two_steps(tmp_path):
-    """A dive at a constant rate writes camera.zoom's base every frame
+    """A dive at a constant rate writes shape.1.scale's base every frame
     (`Param.follow`), which the watcher does not count: two slider
     edits a second apart are two steps, and undoing the second takes back that
     one alone — and does not yank the dive back to where it stood."""
     r = _undoboot_patch(tmp_path)
-    r.reg["view.frac_dive"].set(1.0)
+    r.reg["shape.1.frac_dive"].set(1.0)
     _run(r, 60)
     n = len(r.undo.stack)
-    detail = r.reg["view.frac_detail"]
+    detail = r.reg["shape.1.frac_detail"]
     d0 = detail.base
     detail.set(d0 + 0.2)
     _run(r, 60)                                      # a second on, still diving
@@ -806,21 +808,21 @@ def test_two_loads_within_the_settle_time_undo_one_at_a_time(tmp_path):
     """A second load before the first's step has settled: its step holds the
     camera as the first load left it, not as it was before both."""
     r = _undoboot_patch(tmp_path)
-    r.reg["view.shape"].set(geometry.shape_index("Tesseract"))
-    r.reg["camera.zoom"].set(1.0)
+    r.reg["shape.1.form"].set(geometry.shape_index("Tesseract"))
+    r.reg["shape.1.scale"].set(1.0)
     settle(r)
     for name, zoom in (("Two", 2.0), ("Three", 3.0)):
-        put(r.home, name, values={"view.shape": geometry.shape_index("Tesseract"),
-                                  "camera.zoom": zoom})
+        put(r.home, name, values={"shape.1.form": geometry.shape_index("Tesseract"),
+                                  "shape.1.scale": zoom})
     r.loaded_patch.load("Two")
     frames(r, 6)                                     # well within SETTLE_S
     r.loaded_patch.load("Three")
     settle(r)
-    assert r.reg["camera.zoom"].base == pytest.approx(3.0)
+    assert r.reg["shape.1.scale"].base == pytest.approx(3.0)
     r.undo.undo()
-    assert r.reg["camera.zoom"].base == pytest.approx(2.0)
+    assert r.reg["shape.1.scale"].base == pytest.approx(2.0)
     r.undo.undo()
-    assert r.reg["camera.zoom"].base == pytest.approx(1.0)
+    assert r.reg["shape.1.scale"].base == pytest.approx(1.0)
 
 
 @pytest.mark.slow
@@ -828,21 +830,21 @@ def test_undoing_a_load_puts_the_camera_back_as_it_was(tmp_path):
     """A load replaces the dive (another life): undoing it puts the camera
     back as it was, not with the loaded dive's motion carried onto it."""
     r = _undoboot_patch(tmp_path)
-    r.reg["view.shape"].set(geometry.shape_index("Tesseract"))
-    r.reg["camera.zoom"].set(1.0)
-    r.reg["camera.pan.x"].set(0.0)
+    r.reg["shape.1.form"].set(geometry.shape_index("Tesseract"))
+    r.reg["shape.1.scale"].set(1.0)
+    r.reg["shape.1.position.x"].set(0.0)
     settle(r)
-    zoom, pan = r.reg["camera.zoom"].base, r.reg["camera.pan.x"].base
-    put(r.home, "Sponge", values={"view.shape": geometry.shape_index("Menger sponge"),
-                                  "camera.zoom": 1.0},
-        fractal={"detail": 1.0, "far": 0.0, "near": 0.0, "dive": 1.0})
+    zoom, pan = r.reg["shape.1.scale"].base, r.reg["shape.1.position.x"].base
+    put(r.home, "Sponge", values={"shape.1.form": geometry.shape_index("Menger sponge"),
+                                  "shape.1.scale": 1.0},
+        state={"shape.1": {"fractal": {"detail": 1.0, "far": 0.0, "near": 0.0, "dive": 1.0}}})
     r.loaded_patch.load("Sponge")
     _run(r, 180)                                     # three levels in, past re-roots
     assert len(r.view.dive.path) >= 2
     r.undo.undo()
-    assert r.reg["view.shape"].base == geometry.shape_index("Tesseract")
-    assert r.reg["camera.zoom"].base == pytest.approx(zoom)
-    assert r.reg["camera.pan.x"].base == pytest.approx(pan, abs=1e-12)
+    assert r.reg["shape.1.form"].base == geometry.shape_index("Tesseract")
+    assert r.reg["shape.1.scale"].base == pytest.approx(zoom)
+    assert r.reg["shape.1.position.x"].base == pytest.approx(pan, abs=1e-12)
 
 
 @pytest.mark.slow
@@ -853,7 +855,7 @@ def test_undoing_a_pan_takes_its_framing_back(tmp_path, monkeypatch, steady_rout
     resumes, and a redo brings it back. A steady route on Pan X (its effective
     pan lands at the next `apply`) is not read as a pan the other way."""
     r = _undoboot_patch(tmp_path)
-    pan = r.reg["camera.pan.x"]
+    pan = r.reg["shape.1.position.x"]
     if steady_route:
         feed = r.router.modulate
 
@@ -861,7 +863,7 @@ def test_undoing_a_pan_takes_its_framing_back(tmp_path, monkeypatch, steady_rout
             feed(*a, **k)
             pan.modulate(0.01)                       # a steady offset, every frame
         monkeypatch.setattr(r.router, "modulate", modulate)
-    r.reg["view.frac_dive"].set(1.0)
+    r.reg["shape.1.frac_dive"].set(1.0)
     _run(r, 60)
     pan.set(pan.base + 0.1)
     _run(r, 60)
@@ -886,7 +888,7 @@ def test_undoing_a_pause_resumes_from_the_paused_view(tmp_path):
     the rate comes back and the camera stays where the pause left it (to a
     frame's motion), not where the last step before the dive had it."""
     r = _undoboot_patch(tmp_path)
-    rate = r.reg["view.frac_dive"]
+    rate = r.reg["shape.1.frac_dive"]
     rate.set(1.0)
     _run(r, 60)                                      # (that edit's step closes)
     _run(r, 180)                                     # three levels on

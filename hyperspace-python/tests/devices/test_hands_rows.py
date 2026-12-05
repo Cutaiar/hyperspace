@@ -31,8 +31,8 @@ def test_a_hand_that_leaves_releases_its_rows_and_the_base_returns(app, tmp_path
     r = boxed()
     ky, kx = ax(r, "right.y"), ax(r, "right.x")
     app.table.add(Binding(f"hand:{ky}", "view.inst_amp", "position"))
-    app.table.add(Binding(f"hand:{kx}", "view.speed", "push", 0.5))
-    p, q = app.reg["view.inst_amp"], app.reg["view.speed"]
+    app.table.add(Binding(f"hand:{kx}", "shape.1.speed", "push", 0.5))
+    p, q = app.reg["view.inst_amp"], app.reg["shape.1.speed"]
     bases = p.norm, q.norm
     run(r, 1, hand(pos=(180.0, 300.0, 0.0)), router=app.router)
     _frame(app)
@@ -305,11 +305,11 @@ def test_a_pinch_gate_opens_only_on_its_own_pinch(app, tmp_path):
     r = rig()
     app.table.add(Binding("hand:right.y", "view.inst_amp", "position",
                           when="hand:right.pinch.index"))
-    app.table.add(Binding("hand:right.roll", "view.bright", "position",
+    app.table.add(Binding("hand:right.roll", "shape.1.bright", "position",
                           when="hand:left.pinch.index"))                   # the other hand's
-    app.table.add(Binding("hand:right.pitch", "view.speed", "position",
+    app.table.add(Binding("hand:right.pitch", "shape.1.speed", "position",
                           when="hand:right.pinch.thumb"))                  # no such switch
-    inst, bright, speed = (app.reg[k] for k in ("view.inst_amp", "view.bright", "view.speed"))
+    inst, bright, speed = (app.reg[k] for k in ("view.inst_amp", "shape.1.bright", "shape.1.speed"))
     inst.set_norm(0.5)
     run(r, 2, hand(pos=(0.0, 300.0, 0.0), **wide), router=app.router)
     _frame(app)
@@ -320,7 +320,7 @@ def test_a_pinch_gate_opens_only_on_its_own_pinch(app, tmp_path):
     assert not bright.modulated and not speed.modulated
     row = app.table.owner("view.inst_amp")
     assert app.router.describe(row) == "R y positions while R ind"
-    assert app.router.describe(app.table.owner("view.speed")) == (
+    assert app.router.describe(app.table.owner("shape.1.speed")) == (
         "R pitch positions while hand:right.pinch.thumb")
     assert app.router.address("hand", r.io.gate_lane("right", "index")) == (
         "hand:right.pinch.index")
@@ -355,8 +355,8 @@ def test_a_named_hand_address_resolves_only_through_the_published_map(app, tmp_p
     app = fresh_app(tmp_path, "dormant")
     r = rig(dofs=["x", "y", "z"])
     app.table.add(Binding("hand:right.roll", "view.inst_amp", "position"))
-    app.table.add(Binding("hand:right.nosuch", "view.bright", "push", 0.5))
-    inst, bright = app.reg["view.inst_amp"], app.reg["view.bright"]
+    app.table.add(Binding("hand:right.nosuch", "shape.1.bright", "push", 0.5))
+    inst, bright = app.reg["view.inst_amp"], app.reg["shape.1.bright"]
     _roll(r, app, tips=(10.0, 60.0, 60.0, 60.0), palm_w=100.0)
     assert "right.roll" not in app.router.names["hand"]
     assert app.router.lane("hand:right.roll") == ("hand", -1)
@@ -379,8 +379,8 @@ def test_a_named_hand_address_resolves_only_through_the_published_map(app, tmp_p
     assert p.eff_norm == pytest.approx(0.75, abs=1e-3)
     assert app.router.describe(app.table.owner("view.inst_amp")) == "R roll positions"
     assert app.router.rest_of("hand:9") == app.router.rest_of("hand:right.roll") == 0.5
-    router = Router(app.reg, Bindings([Binding("hand:1", "view.bright", "position")]))
+    router = Router(app.reg, Bindings([Binding("hand:1", "shape.1.bright", "position")]))
     router.feed("hand", np.full(22, 0.25))                                 # no names published
     router.modulate()
     app.reg.apply()
-    assert app.reg["view.bright"].eff_norm == pytest.approx(0.25)
+    assert app.reg["shape.1.bright"].eff_norm == pytest.approx(0.25)

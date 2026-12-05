@@ -71,12 +71,12 @@ def _bridge_device(r, clock=None, **cfg):
 
 
 @pytest.mark.parametrize("pid, src, held, hat, op, value", [
-    ("view.faces", "pad:N", {gp.Y}, 0, "toggle", 0.0),
-    ("camera.reset", "pad:LB", {gp.LB}, 0, "fire", 0.0),
-    ("view.shape", "pad:RB", {gp.RB}, 0, "toggle", 0.0),
-    ("view.bright", "hat:S", (), gp.HAT_DOWN, "step", -1.0),
+    ("shape.1.faces", "pad:N", {gp.Y}, 0, "toggle", 0.0),
+    ("shape.1.reset", "pad:LB", {gp.LB}, 0, "fire", 0.0),
+    ("shape.1.form", "pad:RB", {gp.RB}, 0, "toggle", 0.0),
+    ("shape.1.bright", "hat:S", (), gp.HAT_DOWN, "step", -1.0),
     ("view.inst_amp", "pad:GUIDE", {gp.GUIDE}, 0, "step", 1.0),
-    ("view.points", "pad:SHARE", {gp.SHARE}, 0, "toggle", 0.0),
+    ("shape.1.points", "pad:SHARE", {gp.SHARE}, 0, "toggle", 0.0),
 ])
 def test_a_button_learns_a_meta_row_by_the_params_kind(rig, pid, src, held, hat, op, value):
     """The Share button (15) carries no factory row, and Learn pad puts a row
@@ -98,31 +98,31 @@ def test_a_button_learns_a_meta_row_by_the_params_kind(rig, pid, src, held, hat,
 
 def test_a_button_learn_replaces_the_buttons_row_and_keeps_the_params_others(rig):
     pad, lrn, t = ScriptedPad(), rig.learn, rig.table
-    assert any(b.source == "pad:S" and b.target == "view.faces" for b in t.bindings)
-    assert any(b.source == "pad:N" and b.target == "view.lines" for b in t.bindings)
-    lrn.arm("view.lines", "pad")
+    assert any(b.source == "pad:S" and b.target == "shape.1.faces" for b in t.bindings)
+    assert any(b.source == "pad:N" and b.target == "shape.1.lines" for b in t.bindings)
+    lrn.arm("shape.1.lines", "pad")
     pad.frame()
     pad.frame(held={gp.A})
     gp.learn_from(pad, lrn)
     on_a = [b for b in t.bindings if b.source == "pad:S"]
-    assert [(b.target, b.op) for b in on_a] == [("view.lines", "toggle")]
-    assert "view.faces let go" in lrn.last
-    assert any(b.source == "pad:N" and b.target == "view.lines" for b in t.bindings)
+    assert [(b.target, b.op) for b in on_a] == [("shape.1.lines", "toggle")]
+    assert "shape.1.faces let go" in lrn.last
+    assert any(b.source == "pad:N" and b.target == "shape.1.lines" for b in t.bindings)
 
 
 def test_a_button_learn_on_one_pole_of_a_pair_leaves_the_other_moving(rig):
-    p = rig.reg["view.speed"]
+    p = rig.reg["shape.1.speed"]
     clear_pad_rows(rig.table)
     rig.table.add(Binding("pair:hat.N/hat.S", p.id, "step", 2.0))
-    rig.learn.arm("view.bright")
+    rig.learn.arm("shape.1.bright")
     assert rig.learn.learn_pad_button("hat:N")
     assert not rig.table.of("pair")
     assert [(b.source, b.target, b.value) for b in rig.table.of("hat")] == [
-        ("hat:S", p.id, -2.0), ("hat:N", "view.bright", 1.0)]
-    assert "view.speed keeps" in rig.learn.last
+        ("hat:S", p.id, -2.0), ("hat:N", "shape.1.bright", 1.0)]
+    assert "shape.1.speed keeps" in rig.learn.last
     # the other way about, on a second pad
     rig.table.add(Binding("pair@p2:hat.N/hat.S", p.id, "step", 2.0))
-    rig.learn.arm("view.bright")
+    rig.learn.arm("shape.1.bright")
     assert rig.learn.learn_pad_button("hat@p2:S")
     assert ("hat@p2:N", 2.0) in [(b.source, b.value) for b in rig.table.of("hat")]
 
@@ -136,22 +136,22 @@ def test_learn_sink_sends_a_param_on_a_port_as_a_meta_row_at_once(tmp_path):
     d, _ = _bridge_device(r)
     rig = devices.DeviceRegistry(devices=[d], ctx=d.ctx)
     learn = Learn(r.reg, r.table, devices=rig)
-    hand_row = r.table.add(Binding("hand:right.y", "view.bright", "position"))
+    hand_row = r.table.add(Binding("hand:right.y", "shape.1.bright", "position"))
     assert [a for a, _ in ui.sink_items(learn)][:2] == ["bridge:0", "bridge:1"]
     assert ui.sink_items(learn)[2][1] == "bridge:2  ·  pitch ch3"
-    b = learn.learn_sink("view.bright", "bridge:2")
-    assert (b.source, b.target, b.op) == ("param:view.bright", "bridge:2", "send")
+    b = learn.learn_sink("shape.1.bright", "bridge:2")
+    assert (b.source, b.target, b.op) == ("param:shape.1.bright", "bridge:2", "send")
     assert learn.pending is None and not learn.refused and learn.learning is None
-    assert r.table.owner("view.bright") is hand_row
+    assert r.table.owner("shape.1.bright") is hand_row
     doc = json.loads((tmp_path / "bindings.json").read_text())
-    assert {"source": "param:view.bright", "target": "bridge:2", "op": "send"} in doc["bindings"]
-    assert "sent view.bright → bridge:2" in learn.last
-    learn.learn_sink("view.speed", "bridge:2")
-    assert [(x.source, x.target) for x in r.table.sinks()] == [("param:view.speed", "bridge:2")]
-    assert "param:view.bright let go" in learn.last
+    assert {"source": "param:shape.1.bright", "target": "bridge:2", "op": "send"} in doc["bindings"]
+    assert "sent shape.1.bright → bridge:2" in learn.last
+    learn.learn_sink("shape.1.speed", "bridge:2")
+    assert [(x.source, x.target) for x in r.table.sinks()] == [("param:shape.1.speed", "bridge:2")]
+    assert "param:shape.1.bright let go" in learn.last
     trig = next(p for p in r.reg if p.kind.name == "TRIGGER")
     assert learn.learn_sink(trig.id, "bridge:3") is None and learn.refused
-    assert learn.learn_sink("view.speed", "bridge") is None and learn.refused
+    assert learn.learn_sink("shape.1.speed", "bridge") is None and learn.refused
     # the rows the menu lists for the param
     from hyperspace import learn as learn_mod
-    assert [x.target for x in learn_mod.sinks_of(r.table, ("view.speed",))] == ["bridge:2"]
+    assert [x.target for x in learn_mod.sinks_of(r.table, ("shape.1.speed",))] == ["bridge:2"]

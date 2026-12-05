@@ -243,15 +243,15 @@ def test_a_stranded_target_nonfinite_params_and_warnings_are_logged_once(fake):
     rw.drew(0.1)
     for _ in range(3):
         rw.stranded(5)
-    rw.nonfinite(["view.speed", "view.shape"])
-    rw.nonfinite(["view.speed"])
+    rw.nonfinite(["shape.1.speed", "shape.1.form"])
+    rw.nonfinite(["shape.1.speed"])
     rw.nonfinite(lambda: None)                        # a stub registry: ignored
     for _ in range(2):
         rw.warn("patch WAKE: dream.on, but there is no dream worker")
     text = wd.path.read_text()
     assert text.count("=== stranded target ") == 1
     assert "framebuffer 5 was still bound" in text and "RuntimeError: once" in text
-    assert text.count("=== non-finite ") == 2 and "view.shape" in text
+    assert text.count("=== non-finite ") == 2 and "shape.1.form" in text
     assert text.count("=== warning ") == 1
     alerts = rw.alerts()
     assert any("stranded" in a for a in alerts) and any("dream.on" in a for a in alerts)

@@ -26,7 +26,7 @@ def _veils(tmp_path, monkeypatch, where: str, on: bool = True, mix: dict | None 
     with strip(tmp_path, monkeypatch, "palette.1") as (r, d, _st):
         r.reg["palette.1.on"].set(on)
         r.reg["palette.1.mix"].set_value(1.0)
-        r.reg["view.faces"].set(True)
+        r.reg["shape.1.faces"].set(True)
         for pid, v in (mix or {}).items():
             r.reg[pid].set_value(v)
         if switch_off:
@@ -57,7 +57,7 @@ def test_an_effect_at_its_own_mix_0_has_no_notice_and_no_veil(tmp_path, monkeypa
 
 def test_faces_off_holds_an_effect_on_the_faces_dark_with_a_notice_and_a_veil(
         tmp_path, monkeypatch):
-    assert _veils(tmp_path, monkeypatch, ui_fx.FACES, switch_off="view.faces") == (
+    assert _veils(tmp_path, monkeypatch, ui_fx.FACES, switch_off="shape.1.faces") == (
         True, {"faces off"})
 
 

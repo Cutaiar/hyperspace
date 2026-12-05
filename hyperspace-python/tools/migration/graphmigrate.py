@@ -154,7 +154,7 @@ SEVENTEEN = 17
 # output's) and no pan marker (`shapeids.loadable`). What every save writes
 EIGHTEEN_SCHEMA = f"{LOADABLE_KIND}/18"
 EIGHTEEN = 18
-SAVE_SCHEMA = SEVENTEEN_SCHEMA
+SAVE_SCHEMA = EIGHTEEN_SCHEMA
 # an old section's first backdrop, which an effect placed after the scene sat after
 OLD_BACKDROP = "backdrop"
 # the keys `/10` retired: the module labels and the desk templates
@@ -705,7 +705,7 @@ def frame_wires(spec: O.OldSpec, *, backdrop_history: bool = False
     output.all.image`.
 
     The canonical order, one group after another: the scene's geometry
-    (the in-scene hands by instance, then the shape), `backdrop.scene`,
+    (the in-scene hands by instance, then the shape, `shape.1`), `backdrop.scene`,
     `lookback.image`, `lookback.occluder`, the run, `output.all.image`,
     `.hands`, `.guide`, then the capture (its composite first, for `holds:
     scene+hands`). `backdrop_history` is the preset's `backdrop.history`
@@ -716,7 +716,7 @@ def frame_wires(spec: O.OldSpec, *, backdrop_history: bool = False
     backdrop = bool(wiring.backdrop) or any(w.dst == "backdrop.image" for w in wiring.wires)
     own_image = any(w.dst == "history.image" for w in spec.wires)
     wires = [wire(G.wired_hands_name(h.n), "scene.geometry") for h in inside]
-    wires.append(wire("shape", "scene.geometry"))
+    wires.append(wire(shapeids.SHAPE, "scene.geometry"))
     if backdrop:
         wires.append(wire("scene", "backdrop.scene"))
     if not own_image:
@@ -904,7 +904,8 @@ def drawn_edges(section: Any, files: set[str] | None = None, *, guard: bool = Tr
     wires — so a `/4`–`/6` frame draws what it drew:
 
     - `pattern → shape.faces`, the shape reached and its faces unwired (the
-      faces drew the pattern; unwired they are plain now);
+      faces drew the pattern; unwired they are plain now), under the name
+      the section gives the shape;
     - `scene.cover → lookback.cover`, the look-back and the scene reached
       (the look-back built its cover from the scene);
     - `hands.<n> → hands.<n>.layer.hands` / `.guide.hands`, for each layer
@@ -933,8 +934,9 @@ def drawn_edges(section: Any, files: set[str] | None = None, *, guard: bool = Tr
             into.add(dst)
             add.append(wire(src, dst))
 
-    if "shape" in reach:
-        put("pattern", "shape.faces")
+    for shape in (shapeids.OLD_SHAPE, shapeids.SHAPE):
+        if shape in reach:
+            put("pattern", f"{shape}.faces")
     if "lookback" in reach and "scene" in reach:
         put(COVER_PIN, "lookback.cover")
     held = {1, *(h.n for h in spec.hands)}     # (hands 1 is always there)
@@ -1062,7 +1064,7 @@ def wired_section(section: dict, spec: O.OldSpec, *, backdrop_history: bool = Fa
                    if m is not None and int(m.group(1)) <= MAX_OUTPUTS})
     for n in outs:
         out = _output_wires_into(out, n, Shows())
-    return drawn_edges(out)
+    return drawn_edges(shapeids.section(out))
 
 
 def section_of(wiring: G.Wiring) -> dict:
@@ -1121,15 +1123,17 @@ def wired_of(wiring: G.Wiring, *, placements: bool = True, look: str = "off") ->
     Then the look-back is split as `look` says the old values had
     it (`split_lookback`: the words hold no `dream.on`; "off", the
     default, draws no look-back) — only with `placements`, the last step —
-    and made public parts (`retire_lookbacks`)."""
+    and made public parts (`retire_lookbacks`). The shape node is named as
+    today (`shapeids.section`), as every step's result is."""
     section = section_of(wiring)
     made: dict[str, str] = {}
     out = wired_section(renamed(section), O.read(section),
                         backdrop_history=wiring.backdrop_history, backdrops_as=made)
     if not placements:
-        return out
+        return shapeids.section(out)
     # (and the look-back it drew made public parts, at its defaults)
-    return split_retired(placed_wires(out, backdrop=made.get(OLD_BACKDROP)), look)
+    return shapeids.section(split_retired(placed_wires(out, backdrop=made.get(OLD_BACKDROP)),
+                                          look))
 
 
 def split_retired(section: Any, look: str, rest: dict | None = None) -> Any:

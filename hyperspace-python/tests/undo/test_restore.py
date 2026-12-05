@@ -33,7 +33,7 @@ def test_undoing_a_slider_does_not_rerun_a_load(rig):
     table.set_layer("global")
     settle(rig)
     rig.undo.clear()
-    reg["view.bright"].step(5)
+    reg["shape.1.bright"].step(5)
     settle(rig)
     osc = rig.lfos.lfos[0]
     before = (table.desk_serial, table.layer, table.layer_serial, fader.caught, osc.acc,
@@ -51,7 +51,7 @@ def test_a_row_undo_brings_back_picks_up_afresh(rig):
     fader's catch, its last reading) starts over, while the rows that
     never left keep theirs."""
     table = rig.table
-    table.set_desk([*table.desk(), Binding("cc:5:99", "view.bright", "abs", pickup=True)],
+    table.set_desk([*table.desk(), Binding("cc:5:99", "shape.1.bright", "abs", pickup=True)],
                    load=False)
     settle(rig)
     rig.undo.clear()
@@ -72,10 +72,10 @@ def test_the_macros_do_not_re_land_after_an_undo(rig):
     subscriber's base back itself; `follow_macros` must not then write
     the subscriber over the value restored."""
     reg, table = rig.reg, rig.table
-    table.set_macros({"macro.1": {"subs": [{"base": "view.bright", "from": 0.0, "to": 1.0}]}},
+    table.set_macros({"macro.1": {"subs": [{"base": "shape.1.bright", "from": 0.0, "to": 1.0}]}},
                      reg)
     settle(rig)
-    bright, knob = reg["view.bright"], reg["macro.1"]
+    bright, knob = reg["shape.1.bright"], reg["macro.1"]
     bright.set_norm(0.9)                               # off where the macro put it
     settle(rig)
     rig.undo.clear()
@@ -124,7 +124,7 @@ def test_a_slider_undone_after_a_save_as_keeps_the_new_name(rig):
     reg = rig.reg
     # a slider, then a save-as, then undo: the value goes back, the name stays
     frames(rig, 3)
-    reg["view.bright"].step(3)
+    reg["shape.1.bright"].step(3)
     settle(rig)
     rig.loaded_patch.save_as("LATER")
     settle(rig)
@@ -134,7 +134,7 @@ def test_a_slider_undone_after_a_save_as_keeps_the_new_name(rig):
 def _dive_rig(tmp_path):
     """A rig on the Menger sponge with its dive reset."""
     r = boot(tmp_path / "home")
-    r.reg["view.shape"].set(geometry.shape_index("Menger sponge"))
+    r.reg["shape.1.form"].set(geometry.shape_index("Menger sponge"))
     r.view.dive.reset()
     settle(r)
     return r
@@ -149,19 +149,19 @@ def _run(r, n: int) -> None:
 
 
 def test_an_undo_under_a_running_dive_keeps_the_follow_moves(tmp_path):
-    """A running dive writes camera.zoom and camera.pan through `Param.follow`: no step.
+    """A running dive writes shape.1.scale and camera.pan through `Param.follow`: no step.
     Undoing the user's edit takes back that edit only and keeps the dive where it has got
     to; across a load the camera's bases go back exactly."""
     r = _dive_rig(tmp_path)
     reg = r.reg
-    reg["view.frac_dive"].set(1.0)
+    reg["shape.1.frac_dive"].set(1.0)
     _run(r, 60)
     n = len(r.undo.stack)
-    zoom0 = reg["camera.zoom"].base
+    zoom0 = reg["shape.1.scale"].base
     _run(r, 120)
-    assert len(r.view.dive.path) >= 2 and reg["camera.zoom"].base != zoom0
+    assert len(r.view.dive.path) >= 2 and reg["shape.1.scale"].base != zoom0
     assert len(r.undo.stack) == n and r.undo._open is None      # the dive made no step
-    detail = reg["view.frac_detail"]
+    detail = reg["shape.1.frac_detail"]
     d0 = detail.base
     detail.set(d0 + 0.3)
     _run(r, 60)
@@ -175,20 +175,20 @@ def test_an_undo_under_a_running_dive_keeps_the_follow_moves(tmp_path):
     assert len(r.undo.stack) == n
 
     # across a load: the bases go back as they were, not with the dive's moves in them
-    reg["view.frac_dive"].set(0.0)
-    reg["view.shape"].set(geometry.shape_index("Tesseract"))
-    reg["camera.zoom"].set(1.0)
-    reg["camera.pan.x"].set(0.0)
+    reg["shape.1.frac_dive"].set(0.0)
+    reg["shape.1.form"].set(geometry.shape_index("Tesseract"))
+    reg["shape.1.scale"].set(1.0)
+    reg["shape.1.position.x"].set(0.0)
     settle(r)
-    base_zoom, base_pan = reg["camera.zoom"].base, reg["camera.pan.x"].base
-    put(r.home, "Sponge", values={"view.shape": geometry.shape_index("Menger sponge"),
-                                  "camera.zoom": 1.0},
-        fractal={"detail": 1.0, "far": 0.0, "near": 0.0, "dive": 1.0})
+    base_zoom, base_pan = reg["shape.1.scale"].base, reg["shape.1.position.x"].base
+    put(r.home, "Sponge", values={"shape.1.form": geometry.shape_index("Menger sponge"),
+                                  "shape.1.scale": 1.0},
+        state={"shape.1": {"fractal": {"detail": 1.0, "far": 0.0, "near": 0.0, "dive": 1.0}}})
     r.loaded_patch.load("Sponge")
     _run(r, 180)
     assert len(r.view.dive.path) >= 2
     assert r.undo.undo()
-    assert reg["view.shape"].base == geometry.shape_index("Tesseract")
-    assert reg["camera.zoom"].base == pytest.approx(base_zoom)
-    assert reg["camera.pan.x"].base == pytest.approx(base_pan, abs=1e-12)
+    assert reg["shape.1.form"].base == geometry.shape_index("Tesseract")
+    assert reg["shape.1.scale"].base == pytest.approx(base_zoom)
+    assert reg["shape.1.position.x"].base == pytest.approx(base_pan, abs=1e-12)
 

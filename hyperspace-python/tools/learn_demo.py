@@ -132,7 +132,7 @@ def unbind_demo() -> None:
     r.undo.clear()
     t = r.router.table
     # a param only a fader maps (invariant, the meta controller's) with no route on it
-    pid, fader = "view.speed", next(i for i in ("master.trim", "master.dyn", "master.gain")
+    pid, fader = "shape.1.speed", next(i for i in ("master.trim", "master.dyn", "master.gain")
                                     if not t.routes_to(i))
     say("One Unbind (headless: no window, no device, no hand; the menu is read "
         "as text)")
@@ -266,7 +266,7 @@ def learn_demo() -> None:
     say("2. The session's wrong hand — the two measured cases, each replayed twice")
     hand_cases(r, panel, pid)
     say("3. A knob bump during a hand learn does its own job")
-    bright = reg["view.bright"]
+    bright = reg["shape.1.bright"]
     desk = [b.to_json() for b in table.desk()]
     lrn.arm(pid, "hand:left")
     step(r, panel, f"right-click {reg[pid].label} → Learn hand ▸ left", hands=())

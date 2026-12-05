@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/17",
+ "schema": "hyperspace.loadable/18",
  "name": "stack-echo",
  "note": "An echo: a delay keeps the last second of the shape (32 frames, one every 1/30 s) and Read shows the one 20 frames back, added over the shape now. The sub band pushes how far back.",
  "graph": {"frame": "wired",
@@ -10,8 +10,8 @@
   {"kind": "composite", "blend": "add"}
  ],
  "wires": [
-  {"from": "shape", "to": "scene.geometry"},
-  {"from": "pattern", "to": "shape.faces"},
+  {"from": "shape.1", "to": "scene.geometry"},
+  {"from": "pattern", "to": "shape.1.faces"},
   {"from": "hands.1", "to": "hands.1.layer.hands"},
   {"from": "hands.1.layer", "to": "output.all.hands"},
   {"from": "hands.1.layer", "to": "output.all.guide"},
@@ -24,12 +24,12 @@
  "values": {
   "hands.1.on": true,
   "hands.1.alpha": 0.35,
-  "view.shape": 55,
-  "view.faces": false,
-  "view.lines": true,
-  "view.speed": 0.3,
-  "view.bright": 1.35,
-  "camera.zoom": 1.5,
+  "shape.1.form": 55,
+  "shape.1.faces": false,
+  "shape.1.lines": true,
+  "shape.1.speed": 0.3,
+  "shape.1.bright": 1.35,
+  "shape.1.scale": 1.5,
   "delay.1.depth": 32,
   "delay.1.every": 1,
   "delay.1.hz": 30.0,
@@ -38,16 +38,15 @@
  },
  "routes": [
   {"source": "lane:0", "target": "read.1.at", "op": "push", "value": 0.3},
-  {"source": "lane:0", "target": "rot.rate.ZW", "op": "push", "value": 0.0625, "scale": "master.gain"},
-  {"source": "lane:1", "target": "rot.rate.XW", "op": "push", "value": 0.0625, "scale": "master.gain"},
-  {"source": "lane:2", "target": "rot.rate.YW", "op": "push", "value": -0.0625, "scale": "master.gain"},
-  {"source": "lane:3", "target": "rot.rate.XY", "op": "push", "value": -0.0625, "scale": "master.gain"},
-  {"source": "lane:4", "target": "rot.rate.XZ", "op": "push", "value": 0.0625, "scale": "master.gain"},
-  {"source": "lane:5", "target": "rot.rate.YZ", "op": "push", "value": -0.0625, "scale": "master.gain"}
+  {"source": "lane:0", "target": "shape.1.rate.ZW", "op": "push", "value": 0.0625, "scale": "master.gain"},
+  {"source": "lane:1", "target": "shape.1.rate.XW", "op": "push", "value": 0.0625, "scale": "master.gain"},
+  {"source": "lane:2", "target": "shape.1.rate.YW", "op": "push", "value": -0.0625, "scale": "master.gain"},
+  {"source": "lane:3", "target": "shape.1.rate.XY", "op": "push", "value": -0.0625, "scale": "master.gain"},
+  {"source": "lane:4", "target": "shape.1.rate.XZ", "op": "push", "value": 0.0625, "scale": "master.gain"},
+  {"source": "lane:5", "target": "shape.1.rate.YZ", "op": "push", "value": -0.0625, "scale": "master.gain"}
  ],
  "macros": {},
  "units": {
-  "camera.pan": "world",
   "fx.depth": "taper"
  },
  "media": {

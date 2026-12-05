@@ -14,10 +14,10 @@ from hyperspace import graph as G
 from hyperspace import graphview, ui_graph
 from hyperspace.outputs import Switches
 
-FRAME0 = (("shape", "scene.geometry"),)
+FRAME0 = (("shape.1", "scene.geometry"),)
 RUN = (*FRAME0, ("scene", "output.all.image"))
 # every node at hand on one screen: the run along y = 0, the free node below
-PLACES = {"render:scene": [0, 0], "render:output.all": [700, 0], "render:shape": [-800, 0]}
+PLACES = {"render:scene": [0, 0], "render:output.all": [700, 0], "render:shape.1": [-800, 0]}
 
 
 def wires_of(rig) -> set[tuple[str, str]]:

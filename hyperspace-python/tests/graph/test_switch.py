@@ -123,8 +123,8 @@ def test_the_switch_shows_its_selected_input_and_its_ground_when_off(ctx):
     switch into output 1's picture: the centre is red at `select` 1, blue at
     2, the black ground at off."""
     spec = G.read_graph(section(("channel.a", "switch.1.in1"), ("channel.c", "switch.1.in3"),
-                                ("switch.1", "pattern.media"), ("pattern", "shape.faces"),
-                                ("shape", "scene.geometry"), ("scene", "output.all.image"),
+                                ("switch.1", "pattern.media"), ("pattern", "shape.1.faces"),
+                                ("shape.1", "scene.geometry"), ("scene", "output.all.image"),
                                 nodes=[SWITCH]))
     assert not spec.notes
     w = spec.wiring()
@@ -183,7 +183,7 @@ def test_only_the_picked_branch_is_made_and_a_move_is_no_rebuild(ctx):
     # fresh renderer: the scene behind input 1 is not run, so the cover is not
     # drawn (at the scene's 0 × 0) — input 2 shows
     r = _renderer(ctx, _media(b=Still(_rgba(16, 9, BLUE))),
-                  [("shape", "scene.geometry"), ("pattern", "shape.faces"),
+                  [("shape.1", "scene.geometry"), ("pattern", "shape.1.faces"),
                    ("scene", "cut.1.image"), ("scene.cover", "cut.1.mask"),
                    ("cut.1", "switch.1.in1"), ("channel.b", "switch.1.in2"),
                    ("switch.1", "output.1.image")],
@@ -275,7 +275,7 @@ def test_a_branch_reading_nothing_leaves_the_faces_the_pattern(ctx):
     s = _faces(pattern=2)
     unwired = _draw(ctx, faces_renderer(ctx, _media()), s)[0]
     assert unwired[..., :3].max() > 40
-    pairs = [("media.a", "hueturn.2.image"), ("hueturn.2", "shape.faces")]
+    pairs = [("media.a", "hueturn.2.image"), ("hueturn.2", "shape.1.faces")]
     r = faces_renderer(ctx, _media(), pairs, [_instance("hueturn", 2)], HUE, HUE_ON)
     (got,) = _draw(ctx, r, s)
     assert np.array_equal(got, unwired) and r.face_error == "" and r._pic is None

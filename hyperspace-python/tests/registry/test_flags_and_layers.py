@@ -91,13 +91,13 @@ def test_the_flags_say_what_a_param_is_for(rig):
     reg, _view, control, *_ = rig
     a = reg["band.sel.atk"]
     assert a.alias and not a.persist and not a.modulatable
-    for pid in ("band.select", "preset.select", "rot.phase.XY"):
+    for pid in ("band.select", "preset.select", "shape.1.phase.XY"):
         assert not reg[pid].persist, pid
     assert not reg["preset.select"].modulatable
     assert not reg["preset.save.0"].modulatable
     assert not reg["preset.load.0"].modulatable  # a person's press, no row's
-    assert not reg["camera.reset"].persist       # triggers never persist
-    assert reg["view.bright"].persist and reg["view.bright"].modulatable
+    assert not reg["shape.1.reset"].persist       # triggers never persist
+    assert reg["shape.1.bright"].persist and reg["shape.1.bright"].modulatable
     assert not reg["view.test_file"].modulatable
     sel = reg["band.select"]
     sel.set(2)
@@ -114,7 +114,7 @@ def test_no_meta_param_is_modulatable_whatever_its_declaration_says(panel):
                 "band.reset", "tempo.bpm", "tempo.nudge", "output.bg", "output.alpha",
                 "band.preset", "band.reload", "audio.mic", "preset.load.0", "preset.next"):
         assert is_meta_id(pid) and not reg[pid].modulatable, pid
-    assert reg["view.bright"].modulatable and reg["view.speed"].modulatable
+    assert reg["shape.1.bright"].modulatable and reg["shape.1.speed"].modulatable
     say = {"kind": Kind.CONTINUOUS, "modulatable": True}
     assert not Param("master.new", "New", group="master", **say).modulatable
     assert Param("view.new", "New", group="view", **say).modulatable
@@ -150,7 +150,7 @@ def test_every_param_of_the_app_is_in_exactly_one_layer(which, tmp_path):
             # keeps it; the layer latch beside it is still never saved
             assert part_of(reg["desk.slew"]) == "shared_meta" and reg["desk.slew"].persist
             assert not reg["desk.shift"].persist and "desk" in SHARED_META_GROUPS
-            assert all(not p.persist for p in reg if p.id.startswith("rot.phase."))
+            assert all(not p.persist for p in reg if p.id.startswith("shape.1.phase."))
             assert all(part_of(p) == PER_DECK_META and not p.persist for p in reg.group("preset"))
     else:
         _meta, reg, (a, b) = _deck(which)
@@ -164,10 +164,12 @@ def test_every_param_of_the_app_is_in_exactly_one_layer(which, tmp_path):
         assert (p.group in PATCH_GROUPS) + (p.group in SHARED_META_GROUPS) == 1, p.id
         assert part_of(p) in ("patch", "shared_meta"), p.id
         # (an effect node's params are `<node id>.<key>`, in the effects'
-        # group; a hands node's in its look's, `ghost`)
+        # group; a hands node's in its look's, `ghost`; the shape's in the
+        # sections that show them)
         assert p.id.partition(".")[0] == p.group or (
             p.group == "fx" and view.effect_owner(p.id) is not None) or (
-            p.group == "ghost" and view.node_owner(p.id) is not None), p.id
+            p.group == "ghost" and view.node_owner(p.id) is not None) or (
+            p.group in ("view", "rot", "camera") and view.node_owner(p.id) == view.SHAPE), p.id
 
 
 def test_part_of_id_agrees_with_part_of_and_classes_unknown_ids(tmp_path):
@@ -189,13 +191,13 @@ def test_part_of_id_agrees_with_part_of_and_classes_unknown_ids(tmp_path):
 
 # the pad rows a table keeps: none of a model's layout rows is among them
 TABLE_ROWS = [
-    routing.Binding("pad:S", "view.faces", "toggle"),
-    routing.Binding("pad:LB", "view.shape", "step", -1.0),
-    routing.Binding("pad:RB", "view.shape", "step", 1.0),
+    routing.Binding("pad:S", "shape.1.faces", "toggle"),
+    routing.Binding("pad:LB", "shape.1.form", "step", -1.0),
+    routing.Binding("pad:RB", "shape.1.form", "step", 1.0),
     routing.Binding("pad:VIEW", "tempo.tap", "fire"),
-    routing.Binding("pad:LSTICK", "view.points", "toggle"),
-    routing.Binding("pad:LP", "view.lines", "toggle"),
-    routing.Binding("pad:MENU", "view.lines", "toggle"),
+    routing.Binding("pad:LSTICK", "shape.1.points", "toggle"),
+    routing.Binding("pad:LP", "shape.1.lines", "toggle"),
+    routing.Binding("pad:MENU", "shape.1.lines", "toggle"),
 ]
 
 
@@ -215,5 +217,5 @@ def test_a_layout_row_on_a_meta_param_is_a_persons_and_no_patch_route_reaches_it
             assert routing.meta_row_refusal(routing.Binding("axis:LX", b.target, "push")) is not None
     assert metas >= 1
     # a step row on a pair is the table's, a push route on a pair the patch's
-    assert is_meta_row(routing.Binding("pair:hat.N/hat.S", "view.bright", "step", 1.0))
-    assert not is_meta_row(routing.Binding("pair:hat.N/hat.S", "view.bright", "push", 0.5))
+    assert is_meta_row(routing.Binding("pair:hat.N/hat.S", "shape.1.bright", "step", 1.0))
+    assert not is_meta_row(routing.Binding("pair:hat.N/hat.S", "shape.1.bright", "push", 0.5))

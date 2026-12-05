@@ -33,7 +33,7 @@ def _wires(*pairs) -> list[dict]:
 
 def _knob_section(*wires, nodes=("line", "wave")):
     return {"frame": "wired", "nodes": [{"kind": "effect", "file": n} for n in nodes],
-            "wires": [{"from": "shape", "to": "scene.geometry"},
+            "wires": [{"from": "shape.1", "to": "scene.geometry"},
                       *(w if isinstance(w, dict) else {"from": w[0], "to": w[1]} for w in wires)]}
 
 
@@ -103,14 +103,14 @@ def test_a_wire_from_frame_or_to_fx_or_by_an_old_id_is_dropped_with_a_note():
 
 
 def test_geometry_and_ground_go_only_where_they_belong():
-    spec = G.read_graph(wired(("shape", "output.all.image")))
-    assert spec.notes == (note(("shape", "output.all.image"),
-                               "shape makes geometry, output.all.image takes a picture"),)
+    spec = G.read_graph(wired(("shape.1", "output.all.image")))
+    assert spec.notes == (note(("shape.1", "output.all.image"),
+                               "shape.1 makes geometry, output.all.image takes a picture"),)
     spec = G.read_graph(wired(("hands.1", "acid.1.image")))
     assert spec.notes == (note(("hands.1", "acid.1.image"),
                                G.GEOMETRY_INTO_SCENE.format(src="hands.1")),)
-    spec = G.read_graph(wired(("shape", "scene.geometry")))
-    assert spec.notes == () and spec.wires == (G.Wire("shape", "scene.geometry"),)
+    spec = G.read_graph(wired(("shape.1", "scene.geometry")))
+    assert spec.notes == () and spec.wires == (G.Wire("shape.1", "scene.geometry"),)
     # the scene takes geometry only; a guide takes a layer or a guide
     spec = G.read_graph(wired(("channel.a", "scene.geometry")))
     assert spec.notes == (note(("channel.a", "scene.geometry"),
@@ -120,7 +120,7 @@ def test_geometry_and_ground_go_only_where_they_belong():
     assert G.read_graph(wired(("scene", "output.all.guide"))).notes != ()
     # ground reads clean into an output and is dropped into an effect
     spec = G.read_graph(wired(("ground", "output.2.image"), ("ground", "output.all.hands"),
-                              ("shape", "scene.geometry"), ("scene", "output.all.image")))
+                              ("shape.1", "scene.geometry"), ("scene", "output.all.image")))
     assert spec.notes == ()
     assert "ground" not in G.reaches(spec)
     spec = G.read_graph(wired(("ground", "acid.1.image")))
@@ -204,7 +204,7 @@ def test_a_refused_wire_takes_nothing_and_the_save_writes_what_runs(tmp_path):
     rig.loaded_patch.graph.attach(stub)
     section_ = {"nodes": [{"kind": "hands", "into": "scene"}],
                 "wires": _wires(("ghost", "output.1.image"), ("hands", "output.2.hands"))}
-    put(rig.home, "Odd", values={"view.bright": 3.0}, graph=section_)
+    put(rig.home, "Odd", values={"shape.1.bright": 3.0}, graph=section_)
     rig.lib.load(LOADABLE, "Odd")
     assert rig.loaded_patch.notes == [       # (in the new ids — `ghost` is `hands.1`)
         ("graph: wire hands.1 → output.1.image — hands.1 makes geometry, output.1.image takes a "
@@ -218,11 +218,11 @@ def test_a_refused_wire_takes_nothing_and_the_save_writes_what_runs(tmp_path):
 
 def test_the_scene_takes_several_geometry_wires_in_order_and_other_ports_refuse_two():
     spec = G.read_graph(wired(("hands.1", "scene.geometry"), ("hands.2", "scene.geometry"),
-                              ("shape", "scene.geometry"),
+                              ("shape.1", "scene.geometry"),
                               nodes=[{"kind": "hands", "instance": 2}]))
     assert spec.notes == ()
     assert [w.src for w in spec.wires if w.dst == "scene.geometry"] == ["hands.1", "hands.2",
-                                                                         "shape"]
+                                                                         "shape.1"]
     assert "scene.geometry" in G.MANY_PORTS
     # any other port still takes one wire
     spec = G.read_graph(wired(("scene", "output.all.image"),
@@ -231,7 +231,7 @@ def test_the_scene_takes_several_geometry_wires_in_order_and_other_ports_refuse_
 
 
 def test_a_live_frame_refuses_look_backs_and_placements_and_the_migration_still_reads_them():
-    base = (("shape", "scene.geometry"), ("scene", "output.all.image"))
+    base = (("shape.1", "scene.geometry"), ("scene", "output.all.image"))
     # a look-back entry, its `holds`, the hands' `into`, a placement: refused in words
     for entry, words in (({"kind": "lookback"}, "unknown node kind 'lookback'"),
                          ({"kind": "lookback", "holds": "scene+hands"},

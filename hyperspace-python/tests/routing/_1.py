@@ -79,11 +79,11 @@ def players_rig(tmp_path):
 
 
 def turning(rig):
-    """Both decks carry a turn of the hand's room yaw onto camera.yaw, clutched by the
+    """Both decks carry a turn of the hand's room yaw onto shape.1.yaw, clutched by the
     grab; the hands are player 1's, the grab closed."""
     meta, one, two = rig.meta, rig.one, rig.two
     for d in (one, two):
-        d.table.set_routes([*d.table.routes(), Binding(YAW, "camera.yaw", TURN_OP, 1.0, when=GRAB)])
+        d.table.set_routes([*d.table.routes(), Binding(YAW, "shape.1.yaw", TURN_OP, 1.0, when=GRAB)])
     rig.hands.grab = 1.0
     meta.register("hands", 2)
     return meta, one, two

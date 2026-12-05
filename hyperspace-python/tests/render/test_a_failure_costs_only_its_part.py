@@ -84,7 +84,7 @@ def _routed_rig(tmp_path, rows):
     from hyperspace.routing import Binding, Bindings, Router
 
     reg = make(tmp_path)[0]
-    router = Router(reg, Bindings([Binding(src, "view.bright", "position") for src in rows]))
+    router = Router(reg, Bindings([Binding(src, "shape.1.bright", "position") for src in rows]))
     io = HandsIO(HandSettings.from_config({}), {}, source=NS(latest=lambda: (0, 0.0, {})),
                  out=NS(send=print))
     io.poll(1 / 60, router=router)                  # publishes hand:<name> → lane
@@ -505,7 +505,7 @@ def _gpu_renderer(ctx):
         r.fx.state.values[n if "." in n else f"{n}.1"].update(on=True, mix=1.0)
     r.fx.state.values["acid.1"]["on"] = False
     assert not r.fx.compile_all()
-    r.wiring = _wire(("shape", "scene.geometry"), ("scene", "kaleido.1.image"),
+    r.wiring = _wire(("shape.1", "scene.geometry"), ("scene", "kaleido.1.image"),
                      ("kaleido.1", "acid.1.image"), ("acid.1", "output.1.image"),
                      ("scene", "wave.1.image"),
                      nodes=({"kind": "effect", "file": "kaleido"},

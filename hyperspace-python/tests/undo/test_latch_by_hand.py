@@ -16,7 +16,7 @@ from hyperspace.library import LOADABLE
 from hyperspace.ui import Panel, apply_style, load_fonts
 
 # ruff: noqa: F811 — `rig` is the fixture of support.undo_stacks, taken as each test's argument
-BRIGHT = "view.bright"
+BRIGHT = "shape.1.bright"
 META = "hands.smooth"
 RIDE = "master.gain"
 IDLE = 30

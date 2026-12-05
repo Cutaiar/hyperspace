@@ -17,7 +17,7 @@ from ._3 import band, make
 ROOT = Path(__file__).resolve().parents[2]
 ACID_WASH = ROOT / "tests" / "fixtures" / "patches" / "acid-wash.json"
 WIDE = {"schema": patches.SCHEMA, "name": "wide", "group": "camera",
-        "values": {"camera.zoom": 0.7}}
+        "values": {"shape.1.scale": 0.7}}
 
 
 def test_a_module_patch_loads_by_replacing_its_groups_values_layout_first(tmp_path):
@@ -151,7 +151,7 @@ def test_a_module_patch_saves_as_patch_3_with_its_group(tmp_path):
     rig = make(tmp_path)
     lib, reg = rig.lib, rig.reg
     assert lib.current("view") is None and not lib.is_dirty("view")
-    reg["view.bright"].set_value(2.0)
+    reg["shape.1.bright"].set_value(2.0)
     assert lib.is_dirty("view")
     path = lib.save_as("view", "Loud One")
     assert path == tmp_path / "patches" / "view" / "loud-one.json"
@@ -159,14 +159,14 @@ def test_a_module_patch_saves_as_patch_3_with_its_group(tmp_path):
     assert lib.list("view") == ["Loud One"]
     doc = json.loads(path.read_text())
     assert doc["schema"] == patches.SCHEMA
-    assert doc["group"] == "view" and doc["values"]["view.bright"] == 2.0
+    assert doc["group"] == "view" and doc["values"]["shape.1.bright"] == 2.0
     assert set(doc["values"]) == {p.id for p in reg.group("view") if p.persist}
 
-    reg["view.shape"].set(9)
+    reg["shape.1.form"].set(9)
     assert lib.is_dirty("view")
     assert lib.overwrite("view") == path
     assert not lib.is_dirty("view")
-    assert json.loads(path.read_text())["values"]["view.shape"] == 9
+    assert json.loads(path.read_text())["values"]["shape.1.form"] == 9
 
     assert lib.reset("view") is None                 # view has no default preset: fresh
     assert rig.view.bright == 1.0 and rig.view.shape == 3
@@ -194,16 +194,16 @@ def test_a_module_patch_saves_as_patch_3_with_its_group(tmp_path):
     # never among the spawnable patches, and refused by name at GRAPH's door
     assert lib.list(PATCHES) == []
     assert lib.load("camera", "wide") == [] and not lib.warning
-    assert reg["camera.zoom"].value == pytest.approx(0.7)
+    assert reg["shape.1.scale"].value == pytest.approx(0.7)
     assert lib.current("camera") == "wide" and not lib.is_dirty("camera")
     # a save writes the one shape into the group's folder
-    reg["camera.zoom"].set_value(0.9)
+    reg["shape.1.scale"].set_value(0.9)
     path = lib.save_as("camera", "WIDER")
     assert path == home / PATCHES / "camera" / "wider.json"
     doc = json.loads(path.read_text())
     assert doc["schema"] == patches.SCHEMA and doc["group"] == "camera"
-    assert doc["values"]["camera.zoom"] == pytest.approx(0.9)
-    assert set(doc) == {"schema", "name", "group", "values", "units"}   # (the camera's units)
+    assert doc["values"]["shape.1.scale"] == pytest.approx(0.9)
+    assert set(doc) == {"schema", "name", "group", "values"}
     assert lib.list(PATCHES) == []
     with pytest.raises(LibraryError, match="a patch of the camera group"):
         shutil.copy(path, home / PATCHES / "loud.json")
@@ -218,7 +218,7 @@ def test_a_groups_folder_refuses_another_groups_patch_or_a_whole_patch(tmp_path)
     folder.mkdir(parents=True)
     (folder / "other.json").write_text(json.dumps(
         {"schema": patches.SCHEMA, "name": "other", "group": "view",
-         "values": {"view.bright": 1.0}}))
+         "values": {"shape.1.bright": 1.0}}))
     shutil.copy(ACID_WASH, folder / "whole.json")
     (folder / "empty.json").write_text(json.dumps(
         {**WIDE, "name": "empty", "group": ""}))
@@ -245,7 +245,7 @@ def test_a_groups_folder_refuses_another_groups_patch_or_a_whole_patch(tmp_path)
 
 
 def test_a_group_patch_spawns_as_its_values():
-    doc = {**WIDE, "values": {"camera.zoom": 0.7, "camera.pan": 0.1}}
+    doc = {**WIDE, "values": {"shape.1.scale": 0.7, "camera.pan": 0.1}}
     assert patches.check(doc) == []
     landing = patches.spawn(doc, patches.Host())
     assert landing.replaces == "camera" and landing.values == doc["values"]

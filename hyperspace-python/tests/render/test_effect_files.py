@@ -64,7 +64,7 @@ def fxdir(tmp_path):
 
 def wired(*pairs, nodes=("rings", "displace")):
     return {"frame": "wired", "nodes": [{"kind": "effect", "file": n} for n in nodes],
-            "wires": [{"from": "shape", "to": "scene.geometry"},
+            "wires": [{"from": "shape.1", "to": "scene.geometry"},
                       *({"from": a, "to": b} for a, b in pairs)]}
 
 
@@ -262,7 +262,7 @@ def test_a_field_makers_slot_is_never_built():
 
     def two(file):
         return {"frame": "wired", "nodes": [{"kind": "effect", "file": file, "slots": 2}],
-                "wires": [{"from": "shape", "to": "scene.geometry"},
+                "wires": [{"from": "shape.1", "to": "scene.geometry"},
                           {"from": f"{file}.1", "to": "output.1.image"},
                           {"from": f"{file}.1.slot.2", "to": "output.2.image"}]}
     g = _built(two("colour"))
@@ -287,7 +287,7 @@ def test_the_effect_params_are_declared_as_ordinary_params():
     st = FxState()
     r = Registry()
     declare(r, st)
-    for pid in ("fx.face_map", "warp.1.on", "warp.1.mix",
+    for pid in ("warp.1.on", "warp.1.mix",
                 "warp.1.speed", "warp.1.blend", "warp.1.amount", "kaleido.1.segments"):
         assert pid in r, pid
     for pid in ("fx.select", "warp.1.order", "warp.1.target", "fx.on", "fx.mix"):  # retired
@@ -327,22 +327,26 @@ def test_a_lane_rides_an_effect_param():
 
 
 def test_face_map_is_one_switch_for_every_effect():
-    """`fx.face_map`: how a picture wired into the faces sits on them —
+    """`shape.1.face_map`: how a picture wired into the faces sits on them —
     one enum for all of them (the mapping is a move, modulatable),
     persisted and watched by undo. No per-effect target goes with
     it: an effect is on the faces where a wire puts it."""
     from hyperspace import undo
+    from hyperspace.analysis import Analyser
+    from hyperspace.analyzer import Analyzer
+    from hyperspace.control import Control
     from hyperspace.fx import FACE_MAPS, PER_FACE, SCREEN
-    from hyperspace.params import Kind
+    from hyperspace.params import Kind, build_registry
+    from hyperspace.view import ViewState
     assert FACE_MAPS == ["per face", "screen"] and (PER_FACE, SCREEN) == (0, 1)
     st = FxState()
-    r = Registry()
-    declare(r, st)
-    m = r["fx.face_map"]
+    chain = Analyzer(Analyser())
+    r = build_registry(ViewState(), Control(chain), SimpleNamespace(chain=chain), fx=st)
+    m = r["shape.1.face_map"]
     assert m.kind is Kind.ENUM and m.names == FACE_MAPS and m.value == PER_FACE
-    assert m.persist and m.modulatable and m.group == "fx" and undo.watched(m)
+    assert m.persist and m.modulatable and m.group == "view" and undo.watched(m)
     assert not [p.id for p in r if p.id.endswith(".target")]
-    r["fx.face_map"].set(SCREEN)
+    r["shape.1.face_map"].set(SCREEN)
     assert st.face_map == SCREEN
 
 

@@ -120,17 +120,17 @@ def test_an_old_loadable_with_per_frame_echo_ids_is_lifted_in_seconds(rig):
 def test_a_wired_loadable_saves_as_the_one_schema_it_reads(rig):
     """Every save is the one schema a load reads — the frame edited or not —
     and a schema no build wrote is refused in its words."""
-    assert loadable.VERSIONS == (17,) and loadable.SAVE_SCHEMA == "hyperspace.loadable/17"
+    assert loadable.VERSIONS == (18,) and loadable.SAVE_SCHEMA == "hyperspace.loadable/18"
     rig.loaded_patch.load_doc({"schema": loadable.SAVE_SCHEMA, "name": "edited", "values": {},
                                "graph": copy.deepcopy(framewords.FACTORY_SECTION)})
     section = rig.loaded_patch.graph.free_doc()
     assert section["frame"] == "wired"
     edited = {**section, "wires": [w for w in section["wires"]
                                    if w["to"] != "lookback.capture"]}
-    assert rig.loaded_patch.document("edited")["schema"] == "hyperspace.loadable/17"
+    assert rig.loaded_patch.document("edited")["schema"] == "hyperspace.loadable/18"
     rig.loaded_patch.graph.land(G.read_graph(edited), edited)
     doc = rig.loaded_patch.document("edited")
-    assert doc["schema"] == "hyperspace.loadable/17" and doc["graph"] == edited
+    assert doc["schema"] == "hyperspace.loadable/18" and doc["graph"] == edited
     (rig.home / "loadable").mkdir(parents=True, exist_ok=True)
     (rig.home / "loadable" / "eleven.json").write_text(json.dumps(
         {"schema": "hyperspace.preset/11", "name": "ELEVEN"}))
@@ -162,8 +162,8 @@ def test_the_tool_lifts_an_old_library_that_the_app_then_opens(tmp_path, monkeyp
     assert (backup / "loadable" / "old.json").read_bytes() == before["loadable/old.json"][0]
     doc = json.loads((lib / "loadable" / "old.json").read_text())
     assert doc["schema"] == loadable.SAVE_SCHEMA
-    assert doc["values"]["eye.fov"] == 30.0 and doc["values"]["camera.pan.x"] == 0.5
-    assert doc["routes"] == [{"source": "lfo:0", "target": "view.speed", "op": "push",
+    assert doc["values"]["eye.fov"] == 30.0 and doc["values"]["shape.1.position.x"] == 0.5
+    assert doc["routes"] == [{"source": "lfo:0", "target": "shape.1.speed", "op": "push",
                               "value": 0.25}]
     install = json.loads((lib / "installs" / "rig.json").read_text())
     assert install["schema"] == "hyperspace.install/1" and "eye.fov" not in install["tuning"]
@@ -237,7 +237,7 @@ def test_apply_lifts_a_current_file_that_still_names_a_retired_word(tmp_path, mo
     path.write_text(json.dumps({
         "schema": loadable.SAVE_SCHEMA, "name": "WAKE", "values": {},
         "graph": {"frame": "wired", "nodes": [], "wires": [
-            {"from": "shape", "to": "scene.geometry"},
+            {"from": "shape.1", "to": "scene.geometry"},
             {"from": "scene", "to": "lookback.image"},
             {"from": "lookback", "to": "output.all.image"}]}}))
     old = path.read_bytes()
@@ -479,7 +479,7 @@ def test_a_current_files_placements_and_echo_entries_are_left_out_wires_as_they_
     `echo` entry, were passed over by the reader that wrote the file: the
     tool leaves them out, said, and the frame reads with its wires as they
     stood."""
-    wires = [{"from": "shape", "to": "scene.geometry"},
+    wires = [{"from": "shape.1", "to": "scene.geometry"},
              {"from": "scene", "to": "output.all.image"}]
     doc = {"schema": loadable.SAVE_SCHEMA, "name": "stale",
            "graph": {"frame": "wired",

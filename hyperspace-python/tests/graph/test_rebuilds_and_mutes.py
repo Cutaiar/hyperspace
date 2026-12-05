@@ -207,7 +207,7 @@ def test_a_hands_mute_strips_only_the_chain_that_window_alone_reads():
     one window's mute never reaches another's picture."""
     g = graph([Shows(through=True), Shows(scene=False, through=True)], look="trail",
               effects=("fade.1", "trail.1"))
-    assert _names(g) == ["pattern", "shape", "hands.1", "scene", "scene(cover)", "hands.1.layer",
+    assert _names(g) == ["pattern", "shape.1", "hands.1", "scene", "scene(cover)", "hands.1.layer",
                          "delay.1", "trail.1", "matte.1", "cut.1", "cut.2", "composite.3", "composite.1",
                          "shown(composite.1)", "composite.2", "shown(composite.2)", "fade.1",
                          "fade.1(key)", "resize.1", "delay.1(write)", "output.1", "output.2"]
@@ -238,13 +238,13 @@ def test_a_hands_mute_strips_only_the_chain_that_window_alone_reads():
     assert _names(g) == ["output.1"]
 
     d = [{"kind": "composite"}, {"kind": "delay"}]
-    shared = frame_wired(("shape", "scene.geometry"), ("composite.1", "delay.1.image"),
+    shared = frame_wired(("shape.1", "scene.geometry"), ("composite.1", "delay.1.image"),
                    ("scene", "composite.1.under"), ("hands.1.layer", "composite.1.over"),
                    ("composite.1", "output.2.image"),
                    ("delay.1", "output.all.image"), nodes=d)
     g = G.build_graph(frame_views(2), G.read_graph(shared).wiring())
     assert g.nodes["composite.1"].mute_hands == ()
-    alone = frame_wired(("shape", "scene.geometry"), ("scene", "delay.1.image"),
+    alone = frame_wired(("shape.1", "scene.geometry"), ("scene", "delay.1.image"),
                   ("scene", "composite.1.under"), ("hands.1.layer", "composite.1.over"),
                   ("composite.1", "output.2.image"),
                   ("delay.1", "output.all.image"), nodes=d)
@@ -252,7 +252,7 @@ def test_a_hands_mute_strips_only_the_chain_that_window_alone_reads():
     assert g.nodes["composite.1"].mute_hands == (1,)
 
     # a hands layer laid over the scene into one output, keyed: the mute still reaches
-    wires = (("hands.1", "hands.1.layer.hands"), ("shape", "scene.geometry"),
+    wires = (("hands.1", "hands.1.layer.hands"), ("shape.1", "scene.geometry"),
              ("scene", "composite.1.under"), ("hands.1.layer", "composite.1.over"),
              ("composite.1", "output.1.image"))
     nodes = [{"kind": "composite"}, {"kind": "layer"}]

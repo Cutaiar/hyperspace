@@ -112,9 +112,9 @@ def _routing_page(tmp_path, monkeypatch):
         panel.router = router = Router(rig.reg, table)
         router.table.add(Binding("hand:0", "macro.2", "position"))
         router.table.set_macros({
-            "macro.1": {"subs": [{"base": "view.depth4"}, {"base": "view.speed"},
+            "macro.1": {"subs": [{"base": "shape.1.depth4"}, {"base": "shape.1.speed"},
                                  {"depth": {"source": "hand:0", "target": "macro.2"}}]},
-            "macro.2": {"subs": [{"base": "view.depth4"}]}})
+            "macro.2": {"subs": [{"base": "shape.1.depth4"}]}})
         router.feed("hand", [0.5] * 20)
         router.labels["hand"] = [f"ax{i}" for i in range(12)]
         router.gates["hand"] = [(14, "L ind")]
@@ -290,7 +290,7 @@ class FacesRig(PageRig):
 def faces(tmp_path, monkeypatch):
     rig = FacesRig(tmp_path, monkeypatch)
     rig.panel.router = Router(rig.reg, Bindings([]))
-    rig.reg["view.faces"].set(True)
+    rig.reg["shape.1.faces"].set(True)
     yield rig
     rig.close()
 
@@ -357,7 +357,7 @@ def _view_stock_slider(tmp_path, monkeypatch):
         r.reg["ui.page"].set(PAGE_KEYS.index("view"))
         d.run(d.wait(4))
         assert ui_kit.STATE not in r.panel.__dict__
-        rect = d.rect("view.points_alpha")
+        rect = d.rect("shape.1.points_alpha")
         assert rect[3] - rect[1] == pytest.approx(imgui.get_frame_height())
 
 

@@ -24,7 +24,7 @@ def test_open_puts_the_desk_in_alternate_ableton_mode(rig):  # noqa: F811
 def test_a_desk_that_fell_back_to_generic_mode_is_put_back_once(rig):  # noqa: F811
     """The release of a press a desk learn took is not a note-off with
     no press: it puts nothing back and does nothing."""
-    rig.midi.learner.arm("view.points")
+    rig.midi.learner.arm("shape.1.points")
     push(rig, note(apc40.N_SOLO, 127, 2), note(apc40.N_SOLO, 0, 2))
     assert len(intros(rig)) == 1
 
@@ -54,22 +54,22 @@ def test_only_track_eights_clip_stop_is_reserved(rig):  # noqa: F811
             shift(rig)
         for k in range(7):
             assert t.route("note", k, n) == [] and t.dispatch("note", k, n) == []
-            assert not t.is_invariant(Binding(f"note:{k}:{n}", "view.points", "toggle",
+            assert not t.is_invariant(Binding(f"note:{k}:{n}", "shape.1.points", "toggle",
                                               layer="preset"))
             assert apc40.glyph(f"note:{k}:{n}") == f"G6·{k + 1}"
     assert "preset.save_new" in rig.reg               # still a param, learnable anywhere
     # a loadable patch's desk may map the row now: nothing is dropped
-    assert t.set_desk([{"source": f"note:0:{n}", "target": "view.points", "op": "toggle",
+    assert t.set_desk([{"source": f"note:0:{n}", "target": "shape.1.points", "op": "toggle",
                         "feedback": "led"}]) == []
 
 
 def test_no_performer_row_moves_a_meta_controller_param(orbit_app, tmp_path):  # noqa: F811
     """A real room lane and a closed clutch, which turn a patch's param through the
     same script: only the flag stops the row on `master.gain`."""
-    gain, bright = orbit_app.reg["master.gain"], orbit_app.reg["view.bright"]
+    gain, bright = orbit_app.reg["master.gain"], orbit_app.reg["shape.1.bright"]
     gain.set_norm(0.5)
     bright.set_norm(0.5)
-    for pid in ("master.gain", "view.bright"):
+    for pid in ("master.gain", "shape.1.bright"):
         orbit_app.table.bindings.append(Binding(YAW, pid, TURN_OP, when=GRAB))
     Run(orbit_app, tmp_path, closing() + [fist(yaw=float(k)) for k in range(31)],
         target="master.gain")

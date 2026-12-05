@@ -24,7 +24,7 @@ def test_a_save_that_changes_a_file_first_copies_it_to_the_trash(rig, tmp_path):
     rig.loaded_patch.save_as("LOOK")
     rig.loaded_patch.save_as("LOOK")
     assert not (tmp_path / library.TRASH).exists()
-    reg["view.bright"].set_value(1.5)
+    reg["shape.1.bright"].set_value(1.5)
     lib.overwrite("view")
     assert len(trash(tmp_path, "view")) == 1
 

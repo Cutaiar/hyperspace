@@ -63,7 +63,7 @@ class Stub:
         return call
 
     def __getitem__(self, pid):
-        """reg["view.depth4"]: a param stub named by its id, recording its
+        """reg["shape.1.depth4"]: a param stub named by its id, recording its
         relative writes (`nudge`, `scale`) on the same log."""
         return Stub(pid, self._log, base=2.0, lo=1.0, hi=20.0)
 

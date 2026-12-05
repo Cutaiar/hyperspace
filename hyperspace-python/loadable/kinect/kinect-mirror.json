@@ -1,16 +1,16 @@
 {
- "schema": "hyperspace.loadable/17",
+ "schema": "hyperspace.loadable/18",
  "name": "kinect-mirror",
  "note": "Stand 1 to 3 m from the Kinect. Look (switch select) 1 is everything; 2 you as a cloud of points around the tesseract, the picture bent by your depth; 3 a window cut to your body; 4 neon outlines that trail; 5 the raw depth. Channel B slot 2 puts the colour camera on the faces (colors = true); Cloud colours tints the points with it. Bass fattens the points, mids bend harder, treble spins the hue.",
  "values": {
   "switch.1.select": 1,
-  "view.shape": 3,
-  "view.faces": true,
-  "view.points": false,
-  "view.speed": 0.2,
+  "shape.1.form": 3,
+  "shape.1.faces": true,
+  "shape.1.points": false,
+  "shape.1.speed": 0.2,
   "view.media_alpha": 0.6,
-  "camera.zoom": 1.1,
-  "fx.face_map": 0,
+  "shape.1.scale": 1.1,
+  "shape.1.face_map": 0,
   "cloud.1.size": 1.5,
   "cloud.1.scale": 0.8,
   "cloud.1.bright": 0.9,
@@ -79,14 +79,14 @@
   },
   {
    "source": "lane:1",
-   "target": "rot.rate.XW",
+   "target": "shape.1.rate.XW",
    "op": "push",
    "value": 0.0625,
    "scale": "master.gain"
   },
   {
    "source": "lane:3",
-   "target": "rot.rate.YW",
+   "target": "shape.1.rate.YW",
    "op": "push",
    "value": -0.0625,
    "scale": "master.gain"
@@ -94,7 +94,6 @@
  ],
  "macros": {},
  "units": {
-  "camera.pan": "world",
   "fx.depth": "taper"
  },
  "media": {
@@ -199,12 +198,12 @@
     "depth": 360.0
    },
    {
-    "from": "shape",
+    "from": "shape.1",
     "to": "scene.geometry"
    },
    {
     "from": "channel.b",
-    "to": "shape.faces"
+    "to": "shape.1.faces"
    },
    {
     "from": "channel.a",

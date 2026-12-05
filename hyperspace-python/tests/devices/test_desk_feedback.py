@@ -19,7 +19,7 @@ def test_a_ring_shows_the_base_and_never_chases_a_performer(rig):
     the base, so a performer moving the effective value sends nothing, the base
     moving does, and the knob itself turns the base while the performer's
     offset stays exactly where it was."""
-    reg, b = rig.reg, rig.reg["view.bright"]
+    reg, b = rig.reg, rig.reg["shape.1.bright"]
 
     def bright_rings():
         return [m.value for m in rig.out.sent
@@ -92,7 +92,7 @@ def test_a_ring_shows_the_base_and_never_chases_a_performer(rig):
 
 
 def test_feedback_is_change_gated(rig):
-    b = rig.reg["view.bright"]
+    b = rig.reg["shape.1.bright"]
     sent = [m for m in rig.out.sent if m.type == "control_change" and m.control == 0x30]
     assert len(sent) == 1 and sent[0].value == round(b.norm * 127)  # sent on connect
     rig.out.sent.clear()
@@ -167,7 +167,7 @@ def test_a_load_relights_the_whole_desk_and_a_control_with_no_row_goes_dark(rig)
     # view.plane.ZW (activator 1) and view.inst_rate: preset-only (the
     # render toggles on scene launch 1-4 are invariant)
     points, knob6 = apc40.N_ACTIVATOR, 0x35
-    rig.reg["view.plane.ZW"].set(True)
+    rig.reg["shape.1.plane.ZW"].set(True)
     rig.midi.poll()
     assert sent_notes(rig, points)[-1] > 0                           # lit
     assert sent_cc(rig, knob6 + 8)[-1] != apc40.RING_OFF             # a ring style
@@ -194,7 +194,7 @@ def test_a_load_relights_the_whole_desk_and_a_control_with_no_row_goes_dark(rig)
                 assert off.value in sent_cc(rig, off.control, off.channel), c.source
     # a load whose desk leaves both unmapped
     rig.out.sent.clear()
-    t.set_desk([{"source": f"note:0:{apc40.N_SCENE[4]}", "target": "view.faces",
+    t.set_desk([{"source": f"note:0:{apc40.N_SCENE[4]}", "target": "shape.1.faces",
                  "op": "toggle", "feedback": "led", "on": 1}])
     rig.midi.poll()
     assert sent_notes(rig, points) == [0]

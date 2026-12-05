@@ -42,7 +42,7 @@ SETTLE = 12          # frames on a page before the shot (imgui needs a frame or 
 MOD = "--mod" in sys.argv
 BANDS = "--bands" in sys.argv
 HANDS = "--hands" in sys.argv
-MODULATED = {"view.bright": 0.18, "view.faces": 1.0, "camera.zoom": 0.12,
+MODULATED = {"shape.1.bright": 0.18, "shape.1.faces": 1.0, "shape.1.scale": 0.12,
              "pattern.mod.0": 0.3}
 
 state = {"frame": 0, "panel": None, "shot": None, "router": None, "t": 0.0}
@@ -148,9 +148,9 @@ def draw(self, dt, fps):
                 r.table.remove(b)
             y = self.hands.axis("right.y")
             gate = self.hands.gate_lane("right", "index")
-            r.table.add(Binding(f"hand:{y}", "view.bright", "push", 0.5,
+            r.table.add(Binding(f"hand:{y}", "shape.1.bright", "push", 0.5,
                                 when=f"hand:{gate}"))
-            r.table.add(Binding(f"hand:{y}", "view.speed", "push", 0.5))
+            r.table.add(Binding(f"hand:{y}", "shape.1.speed", "push", 0.5))
             self.router = r
     if MOD:
         for pid, u in MODULATED.items():
@@ -163,7 +163,7 @@ def draw(self, dt, fps):
             a.chain.warm = 0
             r = state["router"]
             if r is not None:
-                r.table.add(Binding("lane:1", "view.speed", "push", 0.25))
+                r.table.add(Binding("lane:1", "shape.1.speed", "push", 0.25))
                 self.router = r
         a.analyser.feed(synth(state["t"], int(a.rate / 60) + 64, a.rate))
         state["t"] += 1 / 60

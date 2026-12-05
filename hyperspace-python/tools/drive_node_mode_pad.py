@@ -99,11 +99,11 @@ def script(d, panel):
     assert moved > 0.01
 
     # the view has the stick, before
-    yaw = reg["camera.yaw"].base
+    yaw = reg["shape.1.yaw"].base
     io.axes = list(RIGHT)
     yield from d.wait(10)
     io.axes = list(AT_REST)
-    assert reg["camera.yaw"].base != yaw, "the view was not on the stick"
+    assert reg["shape.1.yaw"].base != yaw, "the view was not on the stick"
     yield from d.wait(2)
 
     # the chip, clicked
@@ -150,15 +150,15 @@ def script(d, panel):
     p = reg[pid]
     held_second = len(rows) > 1
     p.set_norm(0.5)
-    yaw, pitch = reg["camera.yaw"].base, reg["camera.pitch"].base
+    yaw, pitch = reg["shape.1.yaw"].base, reg["shape.1.pitch"].base
     io.axes = list(BOTH)
     yield from d.wait(40)
     say(f"stick over: {pid} shows {p.eff_norm:.3f}, base {p.base:.3f}; yaw moved "
-        f"{reg['camera.yaw'].base - yaw:.4f}, pitch {reg['camera.pitch'].base - pitch:.4f}")
+        f"{reg['shape.1.yaw'].base - yaw:.4f}, pitch {reg['shape.1.pitch'].base - pitch:.4f}")
     assert p.eff_norm > 0.75, "the stick did not reach the param"
-    assert reg["camera.yaw"].base == yaw, "the view orbits under a held stick"
+    assert reg["shape.1.yaw"].base == yaw, "the view orbits under a held stick"
     if held_second:
-        assert reg["camera.pitch"].base == pitch, "the view orbits under a held stick"
+        assert reg["shape.1.pitch"].base == pitch, "the view orbits under a held stick"
     io.axes = list(AT_REST)
     yield from d.wait(40)
     say(f"let go: {pid} shows {p.eff_norm:.3f}")
@@ -186,9 +186,9 @@ def script(d, panel):
     back = yield from _span(deck, pid, d)
     say(f"left: no rows, route as saved {route.to_json() == saved}, {pid} moved {back:.3f}")
     assert back > 0.01 and route.to_json() == saved
-    yaw = reg["camera.yaw"].base
+    yaw = reg["shape.1.yaw"].base
     io.axes = list(RIGHT)
     yield from d.wait(10)
     io.axes = list(AT_REST)
-    assert reg["camera.yaw"].base != yaw, "the view did not get its stick back"
+    assert reg["shape.1.yaw"].base != yaw, "the view did not get its stick back"
     say("all good")

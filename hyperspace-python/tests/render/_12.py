@@ -17,7 +17,7 @@ FW, FH = 320, 200
 
 def wired(*pairs, nodes=("rings", "displace")):
     return {"frame": "wired", "nodes": [{"kind": "effect", "file": n} for n in nodes],
-            "wires": [{"from": "shape", "to": "scene.geometry"},
+            "wires": [{"from": "shape.1", "to": "scene.geometry"},
                       *({"from": a, "to": b} for a, b in pairs)]}
 
 
@@ -94,7 +94,7 @@ def knob_wired(*wires, nodes=("line", "wave")):
     """A wired frame: shape into the scene, `nodes` declared, `wires` (pairs,
     or dicts with a depth)."""
     return {"frame": "wired", "nodes": [{"kind": "effect", "file": n} for n in nodes],
-            "wires": [{"from": "shape", "to": "scene.geometry"},
+            "wires": [{"from": "shape.1", "to": "scene.geometry"},
                       *(w if isinstance(w, dict) else {"from": w[0], "to": w[1]} for w in wires)]}
 
 
@@ -147,7 +147,7 @@ def faces_run(*names):
     """The faces' run as the wiring holds it: `pattern -> names... -> shape.faces`."""
     chain = ["pattern", *names]
     wires = [G.Wire(a, f"{b}.image") for a, b in zip(chain, names)]
-    return G.Wiring(wires=(*wires, G.Wire(chain[-1], "shape.faces")) if names else ())
+    return G.Wiring(wires=(*wires, G.Wire(chain[-1], "shape.1.faces")) if names else ())
 
 
 def face_frame(ctx, fx: FxState, frames: int = 3, pattern: int = 2, faces: tuple = ()):

@@ -198,8 +198,8 @@ _OLD_EFFECT_KEY = re.compile(rf"[a-z][a-z0-9_]*(?:\.slot\.[1-9][0-9]*)?\.key\."
                              rf"(?:{'|'.join(KEY_KNOBS)})")
 # the shape's params before the rule (`before_id_rule`)
 _OLD_SHAPE_IDS = frozenset({
-    "shape.1.form", "shape.1.face_map", "shape.1.reset_w", "shape.1.scale", "shape.1.position.x", "shape.1.position.y",
-    "shape.1.yaw", "shape.1.pitch", "shape.1.reset",
+    "view.shape", "fx.face_map", "rot.reset_w", "camera.zoom", "camera.pan.x", "camera.pan.y",
+    "camera.yaw", "camera.pitch", "camera.reset",
     *(f"view.{k}" for k in ("bright", "speed", "depth4", "points", "lines", "points_alpha",
                             "lines_alpha", "screen_strokes", "frac_detail", "frac_far",
                             "frac_near", "frac_dive", "frac_top", "frac_additive", "faces",
@@ -256,8 +256,8 @@ def before_id_rule(pid: object) -> bool:
     lift (`tools/migration/idrule.py`). So is a hands node's under `ghost`
     (`ghost.alpha`, `ghost.2.alpha`, the room's `ghost.mirror`), a
     channel's under `media` (`media.a.rate`) and the shape's under `view`,
-    `rot` and `camera` (`shape.1.bright`, `shape.1.rate.XY`, `shape.1.scale`,
-    `shape.1.face_map`: `tools/migration/shapeids.py`)."""
+    `rot` and `camera` (`view.bright`, `rot.rate.XY`, `camera.zoom`,
+    `fx.face_map`: `tools/migration/shapeids.py`)."""
     if not isinstance(pid, str):
         return False
     if pid in _OLD_SHAPE_IDS:

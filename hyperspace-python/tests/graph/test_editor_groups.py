@@ -37,7 +37,7 @@ def rig(shell_rig):  # noqa: F811
 def test_a_group_made_taken_apart_and_remade_by_the_mouse(rig, monkeypatch):
     pairs = (*FRAME0, ("scene", "acid.1.image"), ("acid.1", "wobble.1.image"),
              ("wobble.1", "output.all.image"))
-    places = {"render:shape": [-800, 0], "render:scene": [0, 0],
+    places = {"render:shape.1": [-800, 0], "render:scene": [0, 0],
               "render:acid.1": [320, 0], "render:wobble.1": [640, 0], "render:output.all": [960, 0],
               "render:hands.1": [-800, 900]}      # (out of the box drawn round the two)
     _gs, probe = drag_rig(rig, monkeypatch, *pairs, layout=places, effects=("acid.1", "wobble.1"),

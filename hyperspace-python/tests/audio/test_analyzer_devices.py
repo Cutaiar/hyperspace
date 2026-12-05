@@ -168,8 +168,8 @@ def test_a_route_from_an_analyzer_device_moves_a_param_on_any_router():
     reg = build_registry(ViewState(), Control(eng.chain), eng)
     src = Sources()
     router = Router(reg, Bindings(), sources=src)
-    router.table.add(Binding("lane@kick:0", "view.bright", "push", 0.5))
-    base = reg["view.bright"].value
+    router.table.add(Binding("lane@kick:0", "shape.1.bright", "push", 0.5))
+    base = reg["shape.1.bright"].value
     block = np.zeros((4800, 4))
     block[:, 0] = _tone(50)
     for _ in range(30):
@@ -178,13 +178,13 @@ def test_a_route_from_an_analyzer_device_moves_a_param_on_any_router():
         eng.publish(src)
         router.modulate(None, DT)
         reg.apply()
-    assert reg["view.bright"].value != pytest.approx(base)
+    assert reg["shape.1.bright"].value != pytest.approx(base)
     eng.detach_bus("scarlett", bus)
     eng.step(DT)
     eng.publish(src)
     router.modulate(None, DT)
     reg.apply()
-    assert reg["view.bright"].value == pytest.approx(base), "a resting analyzer lets go"
+    assert reg["shape.1.bright"].value == pytest.approx(base), "a resting analyzer lets go"
 
 
 def test_a_sink_sends_an_analyzer_devices_lanes():

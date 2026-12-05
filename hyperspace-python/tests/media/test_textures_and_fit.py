@@ -461,13 +461,13 @@ def test_a_composite_lays_the_scene_and_its_effect_over_the_media(ctx):
         return G.read_graph({"frame": "wired", "nodes": list(nodes),
                              "wires": [{"from": a, "to": b} for a, b in pairs]}).wiring()
 
-    r.wiring = wired_wiring(wire(("shape", "scene.geometry"), ("channel.a", "composite.1.under"),
+    r.wiring = wired_wiring(wire(("shape.1", "scene.geometry"), ("channel.a", "composite.1.under"),
                     ("scene", "composite.1.over"), ("composite.1", "output.all.image")))
     (pic,) = _draw(ctx, r, _empty())
     assert red(pic) == 1.0, red(pic)
     (shaped,) = _draw(ctx, r, _shape())
     assert 0.2 < red(shaped) < 1.0, red(shaped)              # the faces over the still
-    r.wiring = wired_wiring(wire(("shape", "scene.geometry"), ("channel.a", "composite.1.under"),
+    r.wiring = wired_wiring(wire(("shape.1", "scene.geometry"), ("channel.a", "composite.1.under"),
                     ("scene", "kaleido.1.image"), ("kaleido.1", "composite.1.over"),
                     ("composite.1", "output.all.image"),
                     nodes=({"kind": "composite"}, {"kind": "effect", "file": "kaleido"})))
@@ -491,7 +491,7 @@ def test_a_half_transparent_scene_over_white_is_premultiplied_over(ctx):
     r.wiring = wired_wiring(G.read_graph({
         "frame": "wired", "nodes": [{"kind": "composite"}],
         "wires": [{"from": a, "to": b} for a, b in (
-            ("shape", "scene.geometry"), ("channel.a", "composite.1.under"),
+            ("shape.1", "scene.geometry"), ("channel.a", "composite.1.under"),
             ("scene", "composite.1.over"), ("composite.1", "output.all.image"))]}).wiring())
     pics, faces = {}, {}
     for cut in (False, True):

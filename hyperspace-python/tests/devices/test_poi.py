@@ -1,5 +1,5 @@
 """The poi: off by default; on, the shape is a weight on a string from the pad's handle, written as
-home + offset onto camera.pan and camera.zoom, held to what the frame shows and its depth within
+home + offset onto camera.pan and shape.1.scale, held to what the frame shows and its depth within
 an octave each way, stepped at a fixed STEP_S whatever the frame rate. A Joy-Con gives no
 position."""
 
@@ -24,7 +24,7 @@ FINDINGS = ROOT / "docs" / "plans" / "assets" / "46-joycon" / "joycon-findings.j
 
 
 def pan(reg):
-    return reg["camera.pan.x"].value, reg["camera.pan.y"].value
+    return reg["shape.1.position.x"].value, reg["shape.1.position.y"].value
 
 
 def reach(state):
@@ -84,7 +84,7 @@ def test_the_poi_is_off_by_default_and_never_saved():
         p = reg[pid]
         assert not p.persist and not p.modulatable and p.group == "poi", pid
     pad = FakePad()
-    reg["camera.pan.x"].set(0.4)
+    reg["shape.1.position.x"].set(0.4)
     run(reg, state, pad, 30, gyro=(200.0, 0.0, 200.0))
     assert pan(reg) == (pytest.approx(0.4), pytest.approx(0.0))
     assert state.driving is None
@@ -98,7 +98,7 @@ def test_a_still_pad_hangs_the_shape_under_the_handle_and_it_does_not_creep():
     sag = state.weight * poi.G_WORLD / state.stiffness()
     assert x == pytest.approx(0.0, abs=1e-6)
     assert y == pytest.approx(state.length + sag, rel=0.02)       # pan.y is down
-    assert reg["camera.zoom"].value == pytest.approx(1.0, abs=1e-3)
+    assert reg["shape.1.scale"].value == pytest.approx(1.0, abs=1e-3)
     before = list(state.ball)
     run(reg, state, pad, 600)                                     # ten seconds still
     assert math.dist(before, state.ball) < 1e-3
@@ -305,14 +305,14 @@ def test_the_shape_is_held_to_what_the_frame_shows_and_its_depth_within_an_octav
     for _ in range(int(2.0 / DT)):                                 # toward the eye
         pad.frame(accel=(0.0, 1.0, 0.5), dt=DT)
         poi.step(state, pad, reg, DT)
-        zooms.append(reg["camera.zoom"].value)
+        zooms.append(reg["shape.1.scale"].value)
     assert max(zooms) <= 2.0 ** (hz * poi.DEPTH_OCTAVES) + 1e-6
 
     # a home off centre is held to the same screen
     reg, state, _ = rig()
     pad = FakePad()
     on(reg, state, pad)
-    reg["camera.pan.x"].set(1.0)
+    reg["shape.1.position.x"].set(1.0)
     run(reg, state, pad, 2)
     assert state.pan_home[0] == pytest.approx(1.0)
     _, _, panned = shove(reg, state, pad)
@@ -344,7 +344,7 @@ def test_the_shape_is_held_to_what_the_frame_shows_and_its_depth_within_an_octav
         run(reg, state, pad, 2)
         state.wrist[2], state.wrist_v[2] = sign * hz, 0.0
         run(reg, state, pad, 120)
-        zooms[sign] = reg["camera.zoom"].value
+        zooms[sign] = reg["shape.1.scale"].value
     assert zooms[1.0] * zooms[-1.0] == pytest.approx(1.0, abs=0.02)
 
     # waiting for gravity writes the shape on the screen
@@ -363,10 +363,10 @@ def test_the_shape_is_held_to_what_the_frame_shows_and_its_depth_within_an_octav
     state.ball = [0.0, 0.0, 1.0 + poi.HANDLE]
     state.ball_v = [0.0, 0.0, 0.0]
     run(reg, state, pad, 1)
-    assert reg["camera.zoom"].value == pytest.approx(2 ** poi.DEPTH_OCTAVES, rel=0.01)
+    assert reg["shape.1.scale"].value == pytest.approx(2 ** poi.DEPTH_OCTAVES, rel=0.01)
     reg["poi.depth"].set(False)
     run(reg, state, pad, 1)
-    assert reg["camera.zoom"].value == pytest.approx(1.0, rel=1e-6)
+    assert reg["shape.1.scale"].value == pytest.approx(1.0, rel=1e-6)
 
 
 def test_the_swing_is_stepped_at_step_s_whatever_the_frame_rate():
@@ -397,19 +397,19 @@ def test_a_violent_pad_stays_finite():
 def test_anyone_elses_write_is_the_new_home_and_off_puts_the_bases_back():
     reg, state, _ = rig()
     pad = FakePad()
-    reg["camera.pan.x"].set(0.5)
-    reg["camera.zoom"].set(2.0)
+    reg["shape.1.position.x"].set(0.5)
+    reg["shape.1.scale"].set(2.0)
     on(reg, state, pad, settle=120)
     assert pan(reg)[0] == pytest.approx(0.5, abs=1e-6)
     assert pan(reg)[1] == pytest.approx(state.length, rel=0.05)
-    assert reg["camera.zoom"].value == pytest.approx(2.0, rel=1e-3)
-    reg["camera.pan.x"].set(-1.0)                      # a knob, a reset, a load
+    assert reg["shape.1.scale"].value == pytest.approx(2.0, rel=1e-3)
+    reg["shape.1.position.x"].set(-1.0)                      # a knob, a reset, a load
     run(reg, state, pad, 2)
     assert state.pan_home[0] == pytest.approx(-1.0)
     assert pan(reg)[0] == pytest.approx(-1.0, abs=1e-6)
     reg["poi.on"].set(False)
     assert pan(reg) == (pytest.approx(-1.0), pytest.approx(0.0, abs=1e-3))
-    assert reg["camera.zoom"].value == pytest.approx(2.0, rel=1e-3)
+    assert reg["shape.1.scale"].value == pytest.approx(2.0, rel=1e-3)
 
     reg, _, _ = rig()
     dev = PadDevice("pad", {}, Context(reg=reg), io=FakePad())
@@ -446,7 +446,7 @@ def test_a_joycon_gives_no_position_and_an_edge_does():
             pad.frame()
             poi.step(state, pad, reg, DT)
         assert (state.driving is not None) is reads
-        assert (reg["camera.pan.y"].value != 0.0) is reads
+        assert (reg["shape.1.position.y"].value != 0.0) is reads
 
 
 def test_a_real_pickup_and_hold_stay_on_the_screen(monkeypatch):

@@ -63,7 +63,7 @@ def _hue_rgb(h):
 def test_a_keyed_node_is_read_through_one_key_by_every_consumer():
     """The scene keyed: one `KeyNode` after it, and what read the scene reads
     the key; nothing keyed builds no `KeyNode` at all (the graph as it was)."""
-    wires = (("shape", "scene.geometry"), ("scene", "composite.1.under"),
+    wires = (("shape.1", "scene.geometry"), ("scene", "composite.1.under"),
              ("channel.a", "composite.1.over"), ("composite.1", "output.all.image"))
     plain = _built(None, wires, [{"kind": "composite"}])
     assert not any(isinstance(n, G.KeyNode) for n in plain.order)

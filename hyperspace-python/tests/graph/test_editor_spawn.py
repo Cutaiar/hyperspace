@@ -63,15 +63,15 @@ def test_a_conflicting_spawn_or_splice_asks_once_and_keeps_the_hosts_rows(rig):
     assert ("scene", "acid.1.image") in wires(rig) and ("delay.1", "output.all.image") in wires(rig)
     assert ("scene", "output.all.image") not in wires(rig)
     desk = [(b.target) for b in table.bindings if b.source == "cc:0:48" and b.layer == "preset"]
-    assert desk == ["view.bright"]
+    assert desk == ["shape.1.bright"]
     assert closed(u, 30.0) == depth + 1
     assert u.undo() and state(rig) == before
     # a source conflict the table refuses leaves the host's rows whole, a note said
     from hyperspace.routing import Binding, Bindings
-    host = Binding("hand:right.y", "view.bright", "position")
+    host = Binding("hand:right.y", "shape.1.bright", "position")
     held = Bindings([host])
     row = {"source": "hand:right.y", "target": "acid.1.speed", "op": "abs", "value": 0.5}
-    c = patches.Conflict("source", "hand:right.y", "view.bright", "acid.1.speed", row,
+    c = patches.Conflict("source", "hand:right.y", "shape.1.bright", "acid.1.speed", row,
                          host.to_json())
     landing = SimpleNamespace(routes=[row], desk=[], conflicts=[c])
     e = graphview.Edit(held)
@@ -108,7 +108,7 @@ def test_wire_as_saved_wires_only_free_ports(rig):
     assert ui_graph.wire_as_saved(panel, gid) is None
     assert ("delay.1", "output.all.image") in wires(rig)
     # a port naming a node the loadable patch lacks is refused, and nothing lands
-    spec = G.read_graph({"frame": "wired", "wires": [{"from": "shape", "to": "scene.geometry"}],
+    spec = G.read_graph({"frame": "wired", "wires": [{"from": "shape.1", "to": "scene.geometry"}],
                          "nodes": [{"kind": "effect", "file": "acid"}]})
     entry = {"id": "group.1", "name": "g", "nodes": ["render:acid.1"],
              "ports": [{"id": "in", "type": "image", "to": "acid.1.image", "was": "tripcolour"}]}

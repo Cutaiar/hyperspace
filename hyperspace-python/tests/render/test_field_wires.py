@@ -300,7 +300,7 @@ def test_every_field_maker_shows_on_the_faces(ctx, name):
     base, _ = face_frame(ctx, FxState())
     st = FxState()
     st.set_instances({"cells": 2})
-    wires = [G.Wire(a, b) for a, b in FIELD_INTO.get(name, ())] + [G.Wire(name, "shape.faces")]
+    wires = [G.Wire(a, b) for a, b in FIELD_INTO.get(name, ())] + [G.Wire(name, "shape.1.faces")]
     for n in {name, *(w.src for w in wires if w.src != "pattern")}:
         st.values[n if "." in n else f"{n}.1"].update(on=True)
     if name in ("line.1", "rings.1", "spokes.1"):

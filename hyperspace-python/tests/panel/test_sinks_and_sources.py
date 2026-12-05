@@ -59,7 +59,7 @@ class FacesRig(PageRig):
 def faces(tmp_path, monkeypatch):
     r = FacesRig(tmp_path, monkeypatch)
     r.panel.router = Router(r.reg, Bindings([]))
-    r.reg["view.faces"].set(True)
+    r.reg["shape.1.faces"].set(True)
     yield r
     r.close()
 
@@ -128,17 +128,17 @@ def test_routing_add_lands_a_lane_push_and_delete_removes_only_it(rig, tmp_path)
     panel, reg = rig.panel, rig.reg
     router = _with_router(rig, tmp_path)
     frame(panel, "routing")
-    b = ui_routing.add_route(panel, "view.bright", depth=0.5)
+    b = ui_routing.add_route(panel, "shape.1.bright", depth=0.5)
     assert b.source == "lane:0" and b.op == "push" and b.value == 0.5
     assert b.motion == DEFAULT_ROUTE_FEEL        # a new route is the smooth spring
-    assert router.table.routes_to("view.bright") == [b]
+    assert router.table.routes_to("shape.1.bright") == [b]
     frame(panel)
     reg["band.select"].set(3)
-    b2 = ui_routing.add_route(panel, "camera.zoom", depth=-0.25)
+    b2 = ui_routing.add_route(panel, "shape.1.scale", depth=-0.25)
     assert b2.source == "lane:3" and b2.value == -0.25
     frame(panel)
     router.table.remove(b)
-    assert not router.table.routes_to("view.bright") and b2 in router.table.routes()
+    assert not router.table.routes_to("shape.1.bright") and b2 in router.table.routes()
     frame(panel)
 
 
@@ -149,11 +149,11 @@ def test_learn_sink_writes_a_session_row_with_no_question_undo_or_dirt(tmp_path)
         settle(r)
         steps = len(r.undo.stack)
         assert not r.lib.is_dirty("loadable")
-        row = r.learn.learn_sink("view.bright", "bridge:2")
-        assert (row.source, row.target, row.op) == ("param:view.bright", "bridge:2", "send")
+        row = r.learn.learn_sink("shape.1.bright", "bridge:2")
+        assert (row.source, row.target, row.op) == ("param:shape.1.bright", "bridge:2", "send")
         assert row in r.table.sinks()
         doc = json.loads(routing.bindings_path(home).read_text())
-        assert {"source": "param:view.bright", "target": "bridge:2", "op": "send"} in doc["bindings"]
+        assert {"source": "param:shape.1.bright", "target": "bridge:2", "op": "send"} in doc["bindings"]
         assert r.learn.pending is None and r.learn.pair_ask is None and not r.learn.refused
         settle(r)
         assert len(r.undo.stack) == steps

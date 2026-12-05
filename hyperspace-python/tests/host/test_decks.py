@@ -120,11 +120,11 @@ def test_a_launch_with_no_startup_patch_comes_up_on_the_default_patch(tmp_path):
 
 def test_a_show_that_names_a_startup_patch_lands_that_one_instead(tmp_path):
     home = tmp_path / "home"
-    put(home, patch("TRIP", values={"view.bright": 0.5}))
+    put(home, patch("TRIP", values={"shape.1.bright": 0.5}))
     put_show(home, show("party", [None] * 8, startup="TRIP"))
     r = boot(home, show="party")
     assert r.loaded_patch.current == "TRIP" and not r.loaded_patch.unsaved
-    assert r.reg["view.bright"].value == 0.5
+    assert r.reg["shape.1.bright"].value == 0.5
 
 
 def test_a_deck_beside_shares_the_meta_and_holds_its_own_look(tmp_path):
@@ -134,7 +134,7 @@ def test_a_deck_beside_shares_the_meta_and_holds_its_own_look(tmp_path):
     assert b.reg is not a.reg and b.view is not a.view and b.router is not a.router
     assert b.lfos is not a.lfos and b.undo is not a.deck.undo and b.loaded_patch is not a.deck.loaded_patch
     assert b.reg["output.dim"] is a.reg["output.dim"]             # the room's, by reference
-    assert b.reg["view.bright"] is not a.reg["view.bright"]       # the look's, its own
+    assert b.reg["shape.1.bright"] is not a.reg["shape.1.bright"]       # the look's, its own
     assert a.deck.meta_reg.on_air_reg is a.reg                           # the first stays the lead
 
 
@@ -303,7 +303,7 @@ def test_a_copy_carries_the_running_state_as_separate_objects(rig):
     one.view.ang = [100.5, -7.25, 3.0, 0.25, 9.0, 0.5]
     one.view.inst_phase, one.view.media_phase = 1.25, 2.5
     one.reg["pad.dial.left"].set(1)
-    one.table.add(Binding("axis:LX", "view.bright", "push", 0.5))
+    one.table.add(Binding("axis:LX", "shape.1.bright", "push", 0.5))
     assert meta.copy_on_air() == []
     assert two.view.ang == one.view.ang and two.view.ang is not one.view.ang
     assert two.view.inst_phase == 1.25 and two.view.media_phase == 2.5
@@ -311,7 +311,7 @@ def test_a_copy_carries_the_running_state_as_separate_objects(rig):
     assert two.reg["pad.dial.left"] is not one.reg["pad.dial.left"]
     look = one.reg.snapshot(part="patch")
     rows = [b.to_json() for b in one.table.routes()]
-    two.reg["view.bright"].set(0.1)
+    two.reg["shape.1.bright"].set(0.1)
     two.table.remove(two.table.routes()[0])
     two.lfos.add()
     assert one.reg.snapshot(part="patch") == look
@@ -323,7 +323,7 @@ def test_a_copy_carries_the_running_state_as_separate_objects(rig):
 def test_a_copy_after_a_chase_keeps_the_ledger_and_does_not_jump(rig, other_row):
     two = rig.two
     if other_row:                 # the deck copied onto had another row there
-        two.table.add(Binding("axis:RX", "view.bright", "push", 0.5))
+        two.table.add(Binding("axis:RX", "shape.1.bright", "push", 0.5))
         for _ in range(2):
             frame(rig)
     p = chased(rig)
@@ -578,7 +578,7 @@ def test_undoing_a_camera_step_inside_a_fractal_takes_its_framing_back(tmp_path)
     frames()
     framed(0.1, 0.2, 0.0, 0.0)
     frames()
-    pan = r.reg["camera.pan.x"]
+    pan = r.reg["shape.1.position.x"]
     was = pan.base
 
     # a pan made inside the fractal moves the framing; its undo takes both back
@@ -592,7 +592,7 @@ def test_undoing_a_camera_step_inside_a_fractal_takes_its_framing_back(tmp_path)
     # an edit that is not the camera's leaves the framing where the performer put it
     framed(0.7, 0.8, 0.0, 0.0)
     frames()
-    bright = r.reg["view.bright"]
+    bright = r.reg["shape.1.bright"]
     bright_was = bright.base
     bright.set(0.3)
     frames()

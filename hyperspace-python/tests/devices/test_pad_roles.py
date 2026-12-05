@@ -393,11 +393,11 @@ def test_a_models_layout_rows_stand_in_on_that_pad_alone():
     assert JOYCON.totem_layout and models.MODELS["joycon-r"].totem_layout
 
     reg, state, router, pad = layout_rig(EDGE)
-    start, lines = reg["view.shape"].base, reg["view.lines"].value
+    start, lines = reg["shape.1.form"].base, reg["shape.1.lines"].value
     press(router, pad, "LB")
-    assert reg["view.shape"].base != start                  # the factory's row
+    assert reg["shape.1.form"].base != start                  # the factory's row
     press(router, pad, "LP")
-    assert reg["view.lines"].value != lines
+    assert reg["shape.1.lines"].value != lines
     assert totem.skip_of(pad) == totem.SKIP
     dev = PadDevice("edge", {}, Context(reg=reg), io=pad)
     dev._dt = DT
@@ -416,11 +416,11 @@ def test_a_models_layout_rows_stand_in_on_that_pad_alone():
         dev = PadDevice("pad", {}, Context(reg=reg), io=pad)
         dev._dt = 1 / 60
         reg["totem.on"].set(True)
-        yaw = reg["camera.yaw"].base
+        yaw = reg["shape.1.yaw"].base
         for _ in range(5):
             pad.frame()
             dev.act(router)
-        assert (reg["camera.yaw"].base != pytest.approx(yaw, abs=1e-6)) is orbits, model.id
+        assert (reg["shape.1.yaw"].base != pytest.approx(yaw, abs=1e-6)) is orbits, model.id
 
     # the Edge's unrouted trigger keeps riding view.depth4 under the totem; a Joy-Con's is
     # kept off the camera job
@@ -431,11 +431,11 @@ def test_a_models_layout_rows_stand_in_on_that_pad_alone():
         dev = PadDevice("pad", {}, Context(reg=reg), io=pad)
         dev._dt = 1 / 60
         reg["totem.on"].set(True)
-        depth = reg["view.depth4"].base
+        depth = reg["shape.1.depth4"].base
         for _ in range(5):
             pad.frame()
             dev.act(router)
-        assert (reg["view.depth4"].base != pytest.approx(depth, abs=1e-6)) is rides, model.id
+        assert (reg["shape.1.depth4"].base != pytest.approx(depth, abs=1e-6)) is rides, model.id
 
     # a learn leaves the Edge's save alone and takes every other button
     reg, _, _, pad = layout_rig(EDGE)

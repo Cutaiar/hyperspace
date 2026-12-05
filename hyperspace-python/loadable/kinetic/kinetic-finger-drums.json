@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/17",
+ "schema": "hyperspace.loadable/18",
  "name": "kinetic-finger-drums",
  "note": "Play it with your fingertips. Each thumb-to-finger pinch on the right hand is a drum: index bursts, middle splits the colours, ring doubles the picture, pinky floods it magenta and green. Hold the pinch and it sustains; let go and it rings out. A left pinch punches the camera in, a flick of the left hand flashes, and its height sets the spin.",
  "graph": {
@@ -12,12 +12,12 @@
   ],
   "wires": [
    {
-    "from": "shape",
+    "from": "shape.1",
     "to": "scene.geometry"
    },
    {
     "from": "pattern",
-    "to": "shape.faces"
+    "to": "shape.1.faces"
    },
    {
     "from": "scene",
@@ -56,11 +56,11 @@
  "values": {
   "hands.1.on": true,
   "hands.1.alpha": 0.35,
-  "view.shape": 10,
-  "view.points": false,
-  "view.speed": 0.2,
-  "camera.zoom": 1.05,
-  "view.bright": 1.3,
+  "shape.1.form": 10,
+  "shape.1.points": false,
+  "shape.1.speed": 0.2,
+  "shape.1.scale": 1.05,
+  "shape.1.bright": 1.3,
   "zoomblur.1.on": true,
   "zoomblur.1.amount": 0.0,
   "deconverge.1.on": true,
@@ -95,7 +95,7 @@
   "env.5.decay": 0.15,
   "env.5.sustain": 0.85,
   "env.5.release": 0.5,
-  "view.faces": true,
+  "shape.1.faces": true,
   "view.pattern": 9,
   "view.pattern_mix": 1.0
  },
@@ -151,60 +151,60 @@
   },
   {
    "source": "env:4",
-   "target": "camera.zoom",
+   "target": "shape.1.scale",
    "op": "push",
    "value": 0.06
   },
   {
    "source": "hand:left.flick",
-   "target": "view.bright",
+   "target": "shape.1.bright",
    "op": "push",
    "value": 0.5
   },
   {
    "source": "hand:left.y",
-   "target": "view.speed",
+   "target": "shape.1.speed",
    "op": "push",
    "value": 0.5
   },
   {
    "source": "lane:0",
-   "target": "rot.rate.ZW",
+   "target": "shape.1.rate.ZW",
    "op": "push",
    "value": 0.0625,
    "scale": "master.gain"
   },
   {
    "source": "lane:1",
-   "target": "rot.rate.XW",
+   "target": "shape.1.rate.XW",
    "op": "push",
    "value": 0.0625,
    "scale": "master.gain"
   },
   {
    "source": "lane:2",
-   "target": "rot.rate.YW",
+   "target": "shape.1.rate.YW",
    "op": "push",
    "value": -0.0625,
    "scale": "master.gain"
   },
   {
    "source": "lane:3",
-   "target": "rot.rate.XY",
+   "target": "shape.1.rate.XY",
    "op": "push",
    "value": -0.0625,
    "scale": "master.gain"
   },
   {
    "source": "lane:4",
-   "target": "rot.rate.XZ",
+   "target": "shape.1.rate.XZ",
    "op": "push",
    "value": 0.0625,
    "scale": "master.gain"
   },
   {
    "source": "lane:5",
-   "target": "rot.rate.YZ",
+   "target": "shape.1.rate.YZ",
    "op": "push",
    "value": -0.0625,
    "scale": "master.gain"
@@ -212,7 +212,6 @@
  ],
  "macros": {},
  "units": {
-  "camera.pan": "world",
   "fx.depth": "taper"
  },
  "media": {

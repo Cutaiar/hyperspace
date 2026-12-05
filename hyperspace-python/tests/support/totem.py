@@ -74,7 +74,7 @@ def rig():
 
 
 def phase(reg, plane):
-    return reg[f"rot.phase.{plane}"].value
+    return reg[f"shape.1.phase.{plane}"].value
 
 
 class ShimRouter:

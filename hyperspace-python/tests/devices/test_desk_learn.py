@@ -65,8 +65,8 @@ def test_an_armed_learn_takes_the_next_cc_as_a_patch_layer_row(rig, tmp_path):  
 
     m.learner.arm("view.pattern_mix")
     push(rig, cc(0x30, 64))                   # the brightness knob
-    assert not [x for x in m.bindings if x.target == "view.bright" and x.kind == "cc"]
-    assert m.binding_for("view.bright").kind == "note"  # its step buttons survive
+    assert not [x for x in m.bindings if x.target == "shape.1.bright" and x.kind == "cc"]
+    assert m.binding_for("shape.1.bright").kind == "note"  # its step buttons survive
     assert m.binding_for("view.pattern_mix").number == 0x30
     m.unbind("view.pattern_mix")
     assert m.binding_for("view.pattern_mix") is None
@@ -77,11 +77,11 @@ def test_an_armed_learn_takes_the_next_cc_as_a_patch_layer_row(rig, tmp_path):  
 def test_a_note_learns_a_toggle_and_its_release_does_nothing(rig):  # noqa: F811
     m = rig.midi
     free = apc40.N_CLIP[2]                    # clip row 3, track 4: free on both layers
-    m.learner.arm("view.lines")
+    m.learner.arm("shape.1.lines")
     push(rig, note(free, 0, channel=3))       # a release is not a binding
-    assert m.learner.learning == "view.lines"
+    assert m.learner.learning == "shape.1.lines"
     push(rig, note(free, channel=3))
-    b = next(x for x in m.bindings if x.target == "view.lines" and x.number == free)
+    b = next(x for x in m.bindings if x.target == "shape.1.lines" and x.number == free)
     assert b.kind == "note" and b.channel == 3 and b.feedback == "led" and b.on == apc40.GREEN
     push(rig, note(free, 0, channel=3), note(free, channel=3))
     assert not rig.view.lines                  # was True by default, flipped once
@@ -91,27 +91,27 @@ def _hand_learn(rig):  # noqa: F811
     """Armed for a hand, the desk is not listening for the learn: K1 turns and
     Brightness moves, a pad toggles its param, the learn is still armed and no
     row was added or replaced."""
-    m, lrn, bright = rig.midi, rig.midi.learner, rig.reg["view.bright"]
+    m, lrn, bright = rig.midi, rig.midi.learner, rig.reg["shape.1.bright"]
     for x in m.bindings:
         x.pickup = False
     rows = [(b.to_json(), b.layer) for b in m.table.bindings]
-    lrn.arm("view.depth4", "hand:left")
+    lrn.arm("shape.1.depth4", "hand:left")
     push(rig, cc(0x30, 20))
     low = bright.norm
     push(rig, cc(0x30, 110))
     assert bright.norm > low and bright.norm == pytest.approx(110 / 127, abs=0.02)
     # a patch-layer pad (activator 1; the render toggles are invariant)
-    plane = rig.reg["view.plane.ZW"].value
-    pad = next(b for b in m.table.desk() if b.target == "view.plane.ZW" and b.kind == "note")
+    plane = rig.reg["shape.1.plane.ZW"].value
+    pad = next(b for b in m.table.desk() if b.target == "shape.1.plane.ZW" and b.kind == "note")
     push(rig, note(pad.number, channel=pad.channel or 0), note(pad.number, 0, channel=pad.channel or 0))
-    assert rig.reg["view.plane.ZW"].value != plane
-    assert lrn.learning == "view.depth4" and lrn.want == "hand:left" and not lrn.refused
+    assert rig.reg["shape.1.plane.ZW"].value != plane
+    assert lrn.learning == "shape.1.depth4" and lrn.want == "hand:left" and not lrn.refused
     assert [(b.to_json(), b.layer) for b in m.table.bindings] == rows
     # the hand then completes it; the knob had no part in it
     lrn.learn_source("hand:left.roll")
-    assert lrn.learning is None and m.table.owner("view.depth4").source == "hand:left.roll"
+    assert lrn.learning is None and m.table.owner("shape.1.depth4").source == "hand:left.roll"
     # no knob learned: depth's one desk row is the fresh layer's D1 (apc40.SCENE)
-    assert [b.source for b in m.table.desk() if b.target == "view.depth4" and b.is_midi] \
+    assert [b.source for b in m.table.desk() if b.target == "shape.1.depth4" and b.is_midi] \
         == ["cc:*:16"]
 
 
@@ -125,28 +125,28 @@ def _desk_learn(rig):  # noqa: F811
     for x in m.bindings:
         x.pickup = False
     rows = [(b.to_json(), b.layer) for b in m.table.bindings]
-    lrn.arm("view.depth4", "desk")
+    lrn.arm("shape.1.depth4", "desk")
     post = reg["output.xfade"]                                # the crossfader
     push(rig, cc(apc40.CC_XFADE, 0))                        # a fader's jitter
     low = post.norm
     push(rig, cc(apc40.CC_XFADE, 127))
     assert post.norm > low
-    assert lrn.learning == "view.depth4" and not lrn.refused and lrn.last == ""
+    assert lrn.learning == "shape.1.depth4" and not lrn.refused and lrn.last == ""
     shift(rig)                                               # SHIFT latches through it
-    assert m.table.layer == "global" and lrn.learning == "view.depth4"
+    assert m.table.layer == "global" and lrn.learning == "shape.1.depth4"
     shift(rig)
-    assert m.table.layer == "preset" and lrn.learning == "view.depth4"
+    assert m.table.layer == "preset" and lrn.learning == "shape.1.depth4"
     taps = len(rig.clock.taps)
     tap = next(b for b in m.table.midi() if b.target == "tempo.tap" and b.layer is None)
     push(rig, note(tap.number, channel=tap.channel or 0), note(tap.number, 0, channel=tap.channel or 0))
-    assert lrn.learning == "view.depth4" and len(rig.clock.taps) == taps + 1
+    assert lrn.learning == "shape.1.depth4" and len(rig.clock.taps) == taps + 1
     assert [(b.to_json(), b.layer) for b in m.table.bindings] == rows
-    depth4, bright = reg["view.depth4"].norm, reg["view.bright"].norm
+    depth4, bright = reg["shape.1.depth4"].norm, reg["shape.1.bright"].norm
     push(rig, cc(0x30, 100))                                 # K1: the loadable patch's to map
-    assert lrn.learning is None and "learned view.depth4 ← K1 (track knob 1)" in lrn.last
+    assert lrn.learning is None and "learned shape.1.depth4 ← K1 (track knob 1)" in lrn.last
     assert "B16" not in lrn.last                             # Brightness keeps its buttons
-    assert reg["view.depth4"].norm == depth4 and reg["view.bright"].norm == bright
-    assert [b.source for b in m.table.desk() if b.target == "view.depth4"] == ["cc:0:48"]
+    assert reg["shape.1.depth4"].norm == depth4 and reg["shape.1.bright"].norm == bright
+    assert [b.source for b in m.table.desk() if b.target == "shape.1.depth4"] == ["cc:0:48"]
 
 
 @pytest.mark.parametrize("scenario", [_desk_learn, _hand_learn])
@@ -160,9 +160,9 @@ def test_a_track_fader_is_learnable_on_the_patch_layer_with_pickup(rig):  # noqa
     t, m = rig.midi.table, rig.midi
     s1 = next(c for c in apc40.LAYOUT if c.glyph == "S1")
     assert t.layer == "preset" and ui_desk.mappable(t, s1) is None
-    m.learner.arm("view.lines_alpha", "desk")
+    m.learner.arm("shape.1.lines_alpha", "desk")
     push(rig, cc(FADER, 40))
-    (b,) = [x for x in t.desk() if x.target == "view.lines_alpha"]
+    (b,) = [x for x in t.desk() if x.target == "shape.1.lines_alpha"]
     assert (b.source, b.op, b.layer, b.pickup) == (f"cc:0:{FADER}", "abs", "preset", True)
     assert (b.feedback, b.ring) == (None, 0)               # no light: the map's fader row
     assert faders_lit(t)["S1"] is not None
@@ -229,9 +229,9 @@ def _a_plain_knob_is_abs(f):
 
 
 def _a_note_is_learned_at_once(f):
-    f.lrn.arm("view.points", "desk")
+    f.lrn.arm("shape.1.points", "desk")
     f.send(mido.Message("note_on", channel=0, note=11, velocity=127), at=0.0)
-    assert f.lrn.learning is None and _learned(f, "view.points")
+    assert f.lrn.learning is None and _learned(f, "shape.1.points")
 
 
 @pytest.mark.parametrize("fixture, scenario", [

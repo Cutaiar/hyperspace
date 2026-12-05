@@ -49,12 +49,12 @@ def _fourteen():
 def test_a_fourteen_names_every_id_rule_node_and_its_params_by_the_rule():
     fwd = M.forward(_fourteen(), {})
     out = fwd.doc
-    assert out["schema"] == M.SAVE_SCHEMA == schema.SAVE_SCHEMA == "hyperspace.loadable/17"
+    assert out["schema"] == M.SAVE_SCHEMA == schema.SAVE_SCHEMA == "hyperspace.loadable/18"
     sec = out["graph"]
     # an entry names no node; hands 1, every old frame's, is given its own
     assert sec["nodes"] == [{"kind": "hands"}, *_fourteen()["graph"]["nodes"]]
     assert {(w["from"], w["to"]) for w in sec["wires"]} == {
-        ("shape", "scene.geometry"), ("cloud.1", "scene.geometry"),
+        ("shape.1", "scene.geometry"), ("cloud.1", "scene.geometry"),
         ("scene", "switch.1.in1"), ("switch.1", "delay.1.image"),
         ("delay.1", "resize.1.image"), ("resize.1", "segment.1.image"),
         ("segment.1.fg", "acid.1.image"), ("acid.1", "composite.1.over"),
@@ -64,7 +64,7 @@ def test_a_fourteen_names_every_id_rule_node_and_its_params_by_the_rule():
     assert out["values"] == {"switch.1.select": 2, "switch.2.select": 1, "delay.1.every": 3,
                              "cloud.1.size": 4.0, "delay.1.key.level": 0.3,
                              "acid.1.key.soft": 0.2, "composite.1.under_alpha": 0.5,
-                             "view.speed": 0.4}
+                             "shape.1.speed": 0.4}
     assert out["routes"][0]["target"] == "resize.1.crop_x"
     assert out["layout"] == {"render:switch.1": [1, 2], "render:switch.2": [3, 4]}
     assert out["groups"][0]["nodes"] == ["render:delay.1", "render:acid.1"]
@@ -113,7 +113,7 @@ def test_a_patch_five_lifts_its_nodes_ports_and_rows_and_spawns_by_the_rule():
                       "was": "composite.under"}],
            "layout": {"render:delay": [0, 0]}}
     out = fragments.forward(doc)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/8"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/9"
     assert out["wires"] == [{"from": "delay.1", "to": "acid.1.image"}]
     assert out["keys"] == ["delay.1"]
     assert out["values"] == {"delay.1.depth": 4, "delay.1.key.level": 0.2, "acid.1.mix": 0.5}
@@ -154,7 +154,7 @@ def test_a_learned_device_send_follows_the_id_rule_and_sends_the_param():
                          {"source": "param:key.acid.level", "target": "bridge:4", "op": "send"}]}
     assert "tools/migrate_library.py" in routing.refusal(four)
     out, notes = B.migrate(four)
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/7"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/8"
     assert [r["source"] for r in out["bindings"]] == ["param:delay.1.hz", "param:acid.1.key.level"]
     assert any("delay.1.hz" in n for n in notes)
     assert routing.refusal(out) is None
@@ -179,8 +179,10 @@ def test_a_devices_send_in_config_and_the_shared_list_follows_the_id_rule():
     text = ('# my rig\n[[devices]]\nkind = "bridge"\nrole = "bridge"\n'
             'send = ["lane:*", "param:delay.hz", "param:view.bright"]  # out\n')
     new, notes = machine.config_text(text)
-    assert new == text.replace('"param:delay.hz"', '"param:delay.1.hz"')
-    assert notes == ["send param:delay.hz is param:delay.1.hz (each node numbered from 1)"]
+    assert new == text.replace('"param:delay.hz"', '"param:delay.1.hz"').replace(
+        '"param:view.bright"', '"param:shape.1.bright"')
+    assert notes == ["send param:delay.hz is param:delay.1.hz (today's ids)",
+                     "send param:view.bright is param:shape.1.bright (today's ids)"]
     assert machine.config_text(new) == (new, [])
     doc = {"schema": "devices/1",
            "devices": [{"kind": "bridge", "role": "b", "send": ["param:cloud.size"]}],
@@ -201,12 +203,12 @@ def test_a_send_is_lifted_whichever_way_its_strings_are_quoted_and_keeps_its_cha
             "  # 'param:delay.hz' stays in a comment\n")
     new, notes = machine.config_text(text)
     assert tomllib.loads(new)["devices"][0]["send"] == [
-        "param:delay.1.hz", "param:matte.1.key", "param:view.bright"]
+        "param:delay.1.hz", "param:matte.1.key", "param:shape.1.bright"]
     assert "# the bridge" in new and "# 'param:delay.hz' stays in a comment" in new
-    assert len(notes) == 2
+    assert len(notes) == 3
     rows, bad = routing.sink_rows_from_send("b", tomllib.loads(new)["devices"][0]["send"])
     assert bad == [] and [(b.source, b.target) for b in rows] == [
-        ("param:delay.1.hz", "b:0"), ("param:matte.1.key", "b:1"), ("param:view.bright", "b:2")]
+        ("param:delay.1.hz", "b:0"), ("param:matte.1.key", "b:1"), ("param:shape.1.bright", "b:2")]
 
 
 def _seeding(tmp_path, monkeypatch, listed):
@@ -310,9 +312,9 @@ def test_only_a_devices_send_moves_and_a_nan_elsewhere_stands():
     new, notes = machine.config_text(text)
     data = tomllib.loads(new)
     assert data["library"]["path"] == "param:delay.hz"
-    assert data["devices"][0]["send"] == ["param:delay.1.hz", "param:view.bright"]
+    assert data["devices"][0]["send"] == ["param:delay.1.hz", "param:shape.1.bright"]
     assert "# a folder" in new and "# one" in new and "alpha = nan" in new
-    assert len(notes) == 1
+    assert len(notes) == 2
     # the old bridge table's send, which becomes a listed entry
     old = '[library]\npath = "param:delay.hz"\n[bridge]\nsend = [\'param:cut.amount\']\n'
     new, _ = machine.config_text(old)

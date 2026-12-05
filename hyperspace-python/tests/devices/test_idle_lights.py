@@ -273,7 +273,7 @@ def test_the_apc40_holds_its_feedback_while_idle_and_redraws_it_after(rig):  # n
     touch ends it. The pad is on the `never` list so the animation never draws it.
     Every light the desk lit that the animation drew is redrawn to its own state
     after the animation's dark frame, though nothing about it changed."""
-    pad = next(b for b in rig.midi.table.desk() if b.target == "view.plane.ZW" and b.kind == "note")
+    pad = next(b for b in rig.midi.table.desk() if b.target == "shape.1.plane.ZW" and b.kind == "note")
     n, ch = pad.number, pad.channel or 0
     d = _desk(rig, "apc40", never=[f"note:{ch}:{n}"])
     d.io.poll()
@@ -286,7 +286,7 @@ def test_the_apc40_holds_its_feedback_while_idle_and_redraws_it_after(rig):  # n
     d.io.poll()
     assert d.io.idle.running
     since = len(rig.out.sent)
-    param = rig.reg["view.plane.ZW"]
+    param = rig.reg["shape.1.plane.ZW"]
     param.set(not param.value)                           # the pad's param moves while idle
     d.io.poll()
     assert d.io.idle.running and leds(rig, n, ch, since=since) == []

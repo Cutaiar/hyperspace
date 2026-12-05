@@ -99,21 +99,21 @@ def test_the_sticks_and_depth_ride_write_camera_bases_between_the_key_rows_and_t
     app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
     i = log.index
     assert app.gamepad.W_PLANES == ("XW", "YW", "ZW")
-    writers = ["view.depth4.nudge", "camera.yaw.nudge", "camera.pitch.nudge", "camera.zoom.scale",
-               *(f"rot.rate.{p}.nudge" for p in app.gamepad.W_PLANES)]
+    writers = ["shape.1.depth4.nudge", "shape.1.yaw.nudge", "shape.1.pitch.nudge", "shape.1.scale.scale",
+               *(f"shape.1.rate.{p}.nudge" for p in app.gamepad.W_PLANES)]
     for w in writers:
         assert i("router.keys") < i(w) < i("router.follow_macros"), w
-    assert log.count("view.depth4.nudge") == 1     # the triggers rest, so no second ride
+    assert log.count("shape.1.depth4.nudge") == 1     # the triggers rest, so no second ride
 
 
 def test_a_leads_row_offset_lands_in_the_same_pass_as_its_apply(tmp_path):
     a, b = _pair(tmp_path)
     a.table.set_routes([])               # (the startup loadable patch's own hand rows)
-    p = a.reg["view.bright"]
+    p = a.reg["shape.1.bright"]
     p.set(p._value_of_norm(0.25))
     was = p.norm
     a.deck.sources.feed("hand", [1.0])
-    a.table.add(Binding("hand:0", "view.bright", "push", 0.25))
+    a.table.add(Binding("hand:0", "shape.1.bright", "push", 0.25))
     _pass((a.router, a.reg), (b.router, b.reg), chain=a.chain)
     assert p.eff_norm == pytest.approx(was + 0.25)   # this frame, not the next
 
@@ -249,8 +249,8 @@ def test_an_off_air_deck_reads_this_frames_meta_values_and_its_own_lfos(tmp_path
     p = a.reg["master.gain"]
     p.set(p._value_of_norm(0.5))
     a.chain.out = CEIL * np.ones_like(a.chain.out)
-    b.table.add(Binding("lane:0", "view.bright", "push", 0.0625, scale="master.gain"))
-    q = b.reg["view.bright"]
+    b.table.add(Binding("lane:0", "shape.1.bright", "push", 0.0625, scale="master.gain"))
+    q = b.reg["shape.1.bright"]
     q.set(q._value_of_norm(0.25))
     base = q.norm
     _pass((a.router, a.reg), (b.router, b.reg), chain=a.chain)
@@ -261,20 +261,20 @@ def test_an_off_air_deck_reads_this_frames_meta_values_and_its_own_lfos(tmp_path
     for bank in (solo.lfos, a.lfos, b.lfos):     # a patch's LFO, added as a node is
         bank.set([1])
     for r in (solo, a):
-        r.table.add(Binding("lfo:0", "view.bright", "push", 0.5))
+        r.table.add(Binding("lfo:0", "shape.1.bright", "push", 0.5))
         r.reg["lfo.1.depth"].set(1.0)
-    b.table.add(Binding("lfo:0", "view.bright", "push", 0.5))
+    b.table.add(Binding("lfo:0", "shape.1.bright", "push", 0.5))
     b.reg["lfo.1.depth"].set(0.0)        # at rest: its route adds nothing
-    was = b.reg["view.bright"].value
+    was = b.reg["shape.1.bright"].value
     moved = set()
     for k in range(40):
         t = 100.0 + k * DT
         solo.router.modulate(solo.chain, DT, t)
         solo.reg.apply()
         _pass((a.router, a.reg), (b.router, b.reg), chain=a.chain, t=t)
-        assert a.reg["view.bright"].value == pytest.approx(solo.reg["view.bright"].value)
-        assert b.reg["view.bright"].value == pytest.approx(was)
-        moved.add(round(a.reg["view.bright"].value, 4))
+        assert a.reg["shape.1.bright"].value == pytest.approx(solo.reg["shape.1.bright"].value)
+        assert b.reg["shape.1.bright"].value == pytest.approx(was)
+        moved.add(round(a.reg["shape.1.bright"].value, 4))
     assert len(moved) > 3
 
 
@@ -282,12 +282,12 @@ def test_an_off_air_macro_never_writes_a_meta_base(tmp_path):
     """`follow_macros` runs off air, and a meta controller base is the
     lead's. Its own params still follow."""
     a, b = _pair(tmp_path)
-    p, own = a.reg["master.gain"], b.reg["view.bright"]
+    p, own = a.reg["master.gain"], b.reg["shape.1.bright"]
     was, own_was = p.base, own.base
     b.table.macros = {"macro.1": routing.Macro("m", [routing.Sub(base="master.gain"),
-                                                     routing.Sub(base="view.bright")])}
+                                                     routing.Sub(base="shape.1.bright")])}
     b.reg["macro.1"].set(0.5)
-    assert b.router.follow_macros(force=True) == ["view.bright"]
+    assert b.router.follow_macros(force=True) == ["shape.1.bright"]
     assert p.base == was and own.base != own_was
 
 
