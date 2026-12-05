@@ -211,6 +211,56 @@ def test_a_send_is_lifted_whichever_way_its_strings_are_quoted_and_keeps_its_cha
         ("param:delay.1.hz", "b:0"), ("param:matte.1.key", "b:1"), ("param:shape.1.bright", "b:2")]
 
 
+@pytest.mark.parametrize("text", [
+    '[[ devices ]]\nkind = "bridge"\nrole = "b"\nsend = ["param:delay.hz"]\n',
+    '[[ "devices" ]]\nkind = "bridge"\nrole = "b"\nsend = ["param:delay.hz"]\n',
+    '[[devices]]\nkind = "bridge"\nrole = "b"\n"send" = ["param:delay.hz"]\n',
+    "[[devices]]\nkind = 'bridge'\nrole = 'b'\n'send' = 'param:delay.hz'\n",
+    '[ bridge ]\nenabled = true\n"send" = ["param:delay.hz"]\n',
+], ids=["spaced header", "quoted table name", "quoted key", "literal key and one send",
+        "spaced old bridge table"])
+def test_a_send_is_lifted_however_its_table_header_and_key_are_spelled(text):
+    from tools.migration import machine
+
+    new, notes = machine.config_text(text)
+    sends = [e["send"] for e in tomllib.loads(new)["devices"] if "send" in e]
+    assert sends in ([["param:delay.1.hz"]], ["param:delay.1.hz"])
+    assert notes[0] == "send param:delay.hz is param:delay.1.hz (today's ids)"
+
+
+@pytest.mark.parametrize("text", [
+    '[[ devices ]]\nkind = "bridge"\nrole = "b"\nsend = ["param:camera.zoom"]\n',
+    "[[devices]]\nkind = 'bridge'\nrole = 'b'\n'send' = 'param:camera.zoom'\n",
+    '[ bridge ]\nenabled = true\n"send" = ["param:camera.zoom"]\n',
+], ids=["spaced header", "literal key and one send", "spaced old bridge table"])
+def test_a_send_on_the_shapes_old_ids_is_lifted_however_it_is_spelled(text):
+    from tools.migration import machine
+
+    new, notes = machine.config_text(text)
+    sends = [e["send"] for e in tomllib.loads(new)["devices"] if "send" in e]
+    assert sends in ([["param:shape.1.scale"]], ["param:shape.1.scale"])
+    assert notes[0] == "send param:camera.zoom is param:shape.1.scale (today's ids)"
+
+
+@pytest.mark.parametrize(("text", "want"), [
+    ('devices = [{kind = "bridge", role = "b", send = ["param:delay.hz"]}]\n', "param:delay.1.hz"),
+    ('bridge.enabled = true\nbridge.send = ["param:delay.hz"]\n', "param:delay.1.hz"),
+    ('devices = [{kind = "bridge", role = "b", send = ["param:view.bright"]}]\n',
+     "param:shape.1.bright"),
+], ids=["inline entry", "dotted key", "inline entry on the shape's old id"])
+def test_a_send_spelled_any_other_way_is_reported_and_its_file_left(tmp_path, text, want):
+    from tools.migration import machine
+
+    path = tmp_path / "config.toml"
+    path.write_text(text)
+    lifts, problems = machine.plan(tmp_path, None)
+    assert path not in [x.path for x in lifts]
+    assert len(problems) == 1 and str(path) in problems[0]
+    assert "edit it by hand" in problems[0] and want in problems[0]
+    machine.write(lifts, tmp_path)
+    assert path.read_text() == text
+
+
 def _seeding(tmp_path, monkeypatch, listed):
     from hyperspace import devicelist
 
