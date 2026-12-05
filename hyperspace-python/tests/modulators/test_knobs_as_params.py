@@ -185,19 +185,22 @@ def test_a_performer_on_tap_tempo_is_dormant_but_one_on_the_trigger_fires():
 def test_the_sequencer_registers_its_grid_and_globals():
     reg, _, _ = registered()
     ids = [p.id for p in reg.group("seq")]
-    want = [f"seq.{l}.{s}" for l in range(1, 6) for s in range(1, 9)]
+    want = [f"seq.{l}.{s}" for l in range(1, 6) for s in range(1, STEPS + 1)]
     want += [f"seq.{l}.{k}" for l in range(1, 6) for k in ("mute", "env")]
     want += ["seq.span", "seq.length", "seq.swing", "seq.gate", "seq.run", "seq.step",
-             "seq.trigger"]
-    assert sorted(ids) == sorted(want) and len(ids) == 57
-    assert all(reg[f"seq.{l}.{s}"].kind is Kind.TOGGLE for l in range(1, 6) for s in range(1, 9))
+             "seq.columns", "seq.trigger"]
+    assert sorted(ids) == sorted(want) and len(ids) == 5 * (STEPS + 2) + 8
+    assert all(reg[f"seq.{l}.{s}"].kind is Kind.TOGGLE for l in range(1, 6)
+               for s in range(1, STEPS + 1))
     assert reg["seq.span"].names == SPANS
     assert reg["seq.trigger"].kind is Kind.TRIGGER
     snap = reg.snapshot("seq")
     assert "seq.3.5" in snap and "seq.2.mute" in snap and "seq.1.env" in snap
     assert {"seq.span", "seq.length", "seq.swing"} <= set(snap)
     assert "seq.run" not in snap and "seq.step" not in snap   # the pattern is, the transport not
+    assert "seq.columns" not in snap                           # the meter's, read only
     assert not reg["seq.step"].modulatable and not reg["seq.1.env"].modulatable
+    assert not reg["seq.columns"].modulatable
 
 
 def test_the_step_params_and_the_sequencer_stay_in_sync():

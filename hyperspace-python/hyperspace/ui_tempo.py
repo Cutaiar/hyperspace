@@ -15,7 +15,9 @@ shows — one block, `BLOCK_W` × `BLOCK_H`:
 
 - the **pad** (`pad`) is ``tempo.tap`` (B, the APC's TAP TEMPO), the
   tempo printed on it. It taps on the press, not the release: a tap is
-  when the finger lands. It goes red for `PRESS_S` after any tap, the key's
+  when the finger lands. ⌘-click makes it a field to type a tempo into
+  (`_typed`), as ⌘-click does on every slider: Enter or a click away sets
+  ``tempo.bpm``, Esc leaves it. It goes red for `PRESS_S` after any tap, the key's
   and the APC's too, counts the burst in its corner, and its border is the
   beat light (red on the one). Along its foot, one segment per beat of
   the bar, the current one lit, a wider gap where a group starts (6/8 is
@@ -60,6 +62,7 @@ SEG_H = 4.0           # a beat's segment along the pad's foot
 SEG_GAP = 2.0
 GROUP_GAP = 5.0       # where a group starts, the gap is this wide instead
 PRESS_S = 0.11        # s the pad stays red after a tap
+TYPED_PX = 30.0       # the typed tempo's face
 SURFACE = imgui.ImVec4(0.086, 0.086, 0.094, 1.0)
 ACCENT = imgui.ImVec4(0.36, 0.36, 0.39, 1.0)       # a group's first beat, idle
 BEAT_EDGE = imgui.ImVec4(0.42, 0.42, 0.45, 1.0)    # the border on a beat that is not the one
@@ -81,8 +84,8 @@ STEPS = ((1, "+", "on"), (-1, "−", "back"))
 NUDGE_TIP = "Nudge the downbeat {way} a hundredth of a beat (APC NUDGE {tag}): now {now}"
 STEP_TIP = "{dir} BPM {way}; with ⇧ a tenth. Now {now}"
 PAD_TIP = ("Tap on the beat (B, the APC's TAP TEMPO): two or more taps within 2 s set the "
-           "BPM. Tapping never moves the downbeat; one does. The border is the beat light, "
-           "red on the one; the foot is the bar")
+           "BPM. ⌘-click to type a tempo. Tapping never moves the downbeat; one does. The "
+           "border is the beat light, red on the one; the foot is the bar")
 ONE_TIP = ("The downbeat is now (⇧B, the APC's METRONOME): every synced LFO and the "
            "sequencer land on it. Press it on the one after tapping")
 BEATS_TIP = ("beat {beat} of {of}. The light is the METRONOME LED; one puts beat 1 here. "
@@ -150,9 +153,15 @@ def pad(panel) -> None:
     """``tempo.tap`` as the pad, the tempo on it (see the module docstring)."""
     clock, p = panel.clock, panel.reg[TAP]
     pos = imgui.get_cursor_screen_pos()
+    if typing(panel):
+        _typed(panel, pos)
+        return
     imgui.invisible_button(f"tap##{TAP}", imgui.ImVec2(PAD_W, BLOCK_H))
     if imgui.is_item_activated():           # on the press: the tap is when it lands
-        p.toggle()
+        if imgui.get_io().key_ctrl:         # ⌘ on the Mac, where imgui reads it as Ctrl
+            panel._tempo_typed = {"text": f"{clock.bpm:.1f}", "focus": True}
+        else:
+            p.toggle()
     lit = pressed(clock, imgui.is_item_active())
     beat = int(clock.bar())
     on = clock.on_beat()
@@ -202,6 +211,55 @@ def pad(panel) -> None:
         panel._tip(p, PAD_TIP)
     panel._ctx(p)
     panel._learn_frame(p)
+
+
+# ---------------------------------------------------------------- a typed tempo
+
+def typing(panel) -> bool:
+    """Is a tempo being typed on the pad (`panel._tempo_typed`, the field's
+    text and whether it still wants the keyboard; the meta controller's, never
+    saved)?"""
+    return getattr(panel, "_tempo_typed", None) is not None
+
+
+def typed_bpm(text: str) -> float | None:
+    """The tempo the field says, or None where it says none."""
+    try:
+        v = float(text.strip().replace(",", "."))
+    except ValueError:
+        return None
+    return v if v > 0 else None
+
+
+def _typed(panel, pos) -> None:
+    """The pad as a field: Enter or a click away sets ``tempo.bpm`` (clamped
+    as the clock clamps), Esc or nothing typed leaves it."""
+    st, bpm = panel._tempo_typed, panel.reg[BPM]
+    dl = imgui.get_window_draw_list()
+    lo, hi = pos, imgui.ImVec2(pos.x + PAD_W, pos.y + BLOCK_H)
+    dl.add_rect_filled(lo, hi, ui.u32(SURFACE), PAD_ROUND)
+    dl.add_rect(lo, hi, ui.u32(ui.RED), PAD_ROUND, 1.5)
+    micro = _face("micro")
+    x0, y0 = pos.x + PAD_INSET.x, pos.y + PAD_INSET.y
+    dl.add_text(micro, ui.FONT_MICRO, imgui.ImVec2(x0, y0), ui.u32(ui.DIM), "TYPE A TEMPO")
+    imgui.push_font(_face("num"), TYPED_PX)
+    h = imgui.get_frame_height()
+    imgui.set_cursor_screen_pos(imgui.ImVec2(x0, pos.y + (BLOCK_H - h) / 2 + 4))
+    if st["focus"]:
+        imgui.set_keyboard_focus_here()
+        st["focus"] = False
+    imgui.set_next_item_width(PAD_W - 2 * PAD_INSET.x)
+    flags = (imgui.InputTextFlags_.chars_decimal | imgui.InputTextFlags_.enter_returns_true
+             | imgui.InputTextFlags_.auto_select_all)
+    entered, st["text"] = imgui.input_text(f"##{BPM}.typed", st["text"], flags)
+    imgui.pop_font()
+    if entered or imgui.is_item_deactivated():
+        v = typed_bpm(st["text"])
+        if v is not None and not imgui.is_key_pressed(imgui.Key.escape):
+            bpm.set(v)
+        panel._tempo_typed = None
+    imgui.set_cursor_screen_pos(pos)
+    imgui.dummy(imgui.ImVec2(PAD_W, BLOCK_H))
 
 
 # ---------------------------------------------------------------- the rail

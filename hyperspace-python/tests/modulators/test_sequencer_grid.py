@@ -19,14 +19,53 @@ def test_steps_per_beat_for_every_span(span, spb):
     assert seq.steps_per_beat() == spb
 
 
-@pytest.mark.parametrize("meter, spb", [("3/4", 8 / 3), ("4/4", 2.0), ("6/8", 8 / 6),
-                                         ("7/8", 8 / 7)])
-def test_a_bar_span_covers_the_meters_bar(meter, spb):
+@pytest.mark.parametrize("meter, span, spb, columns", [
+    ("4/4", "1 bar", 2.0, 8), ("4/4", "1/2 bar", 4.0, 8), ("4/4", "4 bars", 0.5, 8),
+    ("3/4", "1 bar", 2.0, 6), ("3/4", "1/2 bar", 4.0, 6), ("2/4", "1 bar", 2.0, 4),
+    ("5/4", "1 bar", 2.0, 10), ("5/4", "2 bars", 1.0, 10),
+    ("6/8", "1 bar", 1.0, 6), ("7/8", "1 bar", 1.0, 7), ("7/8", "1/2 bar", 2.0, 7),
+    ("9/8", "1 bar", 1.0, 9), ("12/8", "1 bar", 1.0, 12), ("12/8", "4 bars", 0.25, 12),
+])
+def test_a_step_keeps_its_note_value_and_the_span_holds_the_meters_steps(meter, span, spb,
+                                                                         columns):
     clock = Clock()
     clock.set_meter(METERS.index(meter))
     seq = Sequencer()
-    seq.span = SPANS.index("1 bar")
+    seq.span = SPANS.index(span)
     assert seq.steps_per_beat(clock) == pytest.approx(spb)
+    assert seq.columns(clock) == columns <= STEPS
+    assert seq.pattern(clock) == columns            # a new sequencer plays the whole span
+    seq.length = 5
+    assert seq.pattern(clock) == min(5, columns)
+
+
+def test_every_meter_and_span_fits_the_grid_in_whole_steps():
+    for meter in METERS:
+        clock = Clock()
+        clock.set_meter(METERS.index(meter))
+        for span in SPANS:
+            seq = Sequencer()
+            seq.span = SPANS.index(span)
+            cells = seq.columns(clock)
+            exact = ({"1/2 bar": 0.5, "1 bar": 1, "2 bars": 2, "4 bars": 4}[span]
+                     * clock.beats_per_bar * seq.steps_per_beat(clock))
+            assert cells == exact <= STEPS, (meter, span)
+
+
+def test_a_bar_of_7_8_plays_seven_steps_and_wraps_on_the_downbeat():
+    clock = Clock(bpm=120.0, now=lambda: 0.0)
+    clock.set_meter(METERS.index("7/8"))
+    clock.trigger(0.0)
+    seq = Sequencer()
+    seq.run = True
+    seq.lanes[0].steps[0] = 1.0
+    seq.lanes[0].steps[6] = 1.0
+    fired: list[tuple[int, float]] = []
+    t = 0.0
+    while t < 7.0:                                # two bars of 7/8 at 120: 3.5 s each
+        seq.step(t, clock, lambda li, env, at, v: fired.append((li, round(at, 6))))
+        t += 1 / 60
+    assert [at for _, at in fired] == [0.0, 3.0, 3.5, 6.5]   # steps 1 and 7, each bar
 
 
 def _sixty_fps():

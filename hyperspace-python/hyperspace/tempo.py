@@ -159,6 +159,11 @@ class Clock:
     def beats_per_bar(self) -> int:
         return int(self.meter_words.split("/")[0])
 
+    @property
+    def beat_value(self) -> int:
+        """The beat's note value: 4 for a quarter, 8 for an eighth."""
+        return int(self.meter_words.split("/")[1])
+
     def groups(self) -> tuple[int, ...]:
         """The bar's groups, in beats: (3, 3) for 6/8, (4,) for 4/4."""
         return GROUPS.get(self.meter_words, (self.beats_per_bar,))

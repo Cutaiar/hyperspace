@@ -1,4 +1,4 @@
-"""The step sequencer — five lanes of eight steps, read straight off the clock.
+"""The step sequencer — five lanes of up to sixteen steps, read straight off the clock.
 
 A sequencer is a source like the LFOs: `Sequencer.step` runs
 once a frame, fires each lane's envelope on the steps it crosses, and
@@ -13,11 +13,16 @@ velocity later without a new file format.
 
 Per sequencer (all global):
 
-  span    1/2 bar · 1 bar · 2 bars · 4 bars of the clock's meter — the
-          time the eight steps cover, so in 4/4 a step is a 16th, an 8th,
-          a quarter or a half (``steps_per_beat = 8 / (bars · n)``, n the
-          meter's beats to the bar; a clock that names none is in 4/4)
-  length  1–8: the pattern wraps after this many steps
+  span    1/2 bar · 1 bar · 2 bars · 4 bars of the clock's meter. It sets
+          a step's note value — a 16th, an 8th, a quarter or a half
+          (`PER_QUARTER`) — and the span holds as many steps as fit
+          (`columns`): in 4/4 eight at every span, at 1 bar six in 3/4,
+          ten in 5/4, seven in 7/8, twelve in 12/8. ``steps_per_beat =
+          PER_QUARTER · 4 / v``, v the beat's note value, since a beat of
+          an /8 meter is an eighth. A clock that names no meter is in 4/4
+  length  1–16: the pattern wraps after this many steps, and never later
+          than the span's last (`pattern`): a length past the span plays
+          the whole span, and comes back when a meter or a span has room
   swing   0–0.5 of a step: how late every odd step lands
   gate    0.05–1 of a step: how long a fired gate-mode envelope holds
           before it releases (`gate_seconds`; a one-shot ignores it)
@@ -90,10 +95,13 @@ from dataclasses import dataclass, field
 from . import writes
 
 LANES = 5
-STEPS = 8
+STEPS = 16                   # a lane's cells: twelve hold a bar of 12/8 in eighths
 SPANS = ["1/2 bar", "1 bar", "2 bars", "4 bars"]
 BARS = {"1/2 bar": 0.5, "1 bar": 1.0, "2 bars": 2.0, "4 bars": 4.0}
+# a step's note value at each span, as steps to a quarter: 16ths, 8ths, quarters, halves
+PER_QUARTER = {"1/2 bar": 4.0, "1 bar": 2.0, "2 bars": 1.0, "4 bars": 0.5}
 BEATS_PER_BAR = 4            # a clock that names no meter (a test's) is in 4/4
+BEAT_VALUE = 4               # …of quarters
 SWING_HI = 0.5
 GATE_LO, GATE_HI, GATE = 0.05, 1.0, 0.5   # a fired note's gate, in steps
 # the highest envelope id a lane may name: modbank.MAX_ID, copied (a leaf
@@ -102,7 +110,7 @@ GATE_LO, GATE_HI, GATE = 0.05, 1.0, 0.5   # a fired note's gate, in steps
 # the bank lacks fires nothing)
 ENV_HI = 64
 REST = 0.0                   # a trigger lane rests low: a pulse is its rising edge
-STALL = STEPS                # more steps than this in one call is a stall, not a slow frame
+STALL = 8                    # more steps than this in one call is a stall, not a slow frame
 REALIGN = STEPS              # a jump back further than this is a re-anchor, not a nudge
 GROUP = "seq"
 
@@ -129,7 +137,7 @@ class Lane(writes.Observed):
 
 
 class Sequencer(writes.Observed):
-    """Five lanes × eight steps over a span, stepped off the tempo clock."""
+    """Five lanes × up to sixteen steps over a span, stepped off the tempo clock."""
 
     LANES = LANES
     STEPS = STEPS
@@ -149,16 +157,26 @@ class Sequencer(writes.Observed):
     def __init__(self):
         self.lanes = [Lane(env=i + 1) for i in range(LANES)]
         self.span = SPANS.index("1 bar")
-        self.length = STEPS
+        self.length = STEPS          # the whole span, whatever it holds
         self.swing = 0.0
         self.gate = GATE
         self.run = False
 
     def steps_per_beat(self, clock=None) -> float:
-        """8 steps over the span in `clock`'s meter: in 4/4, 4 (16ths) at 1/2 bar
-        … 0.5 (halves) at 4 bars."""
+        """The span's step to `clock`'s beat: in 4/4, 4 (16ths) at 1/2 bar …
+        0.5 (halves) at 4 bars; in an /8 meter half that, a beat being an eighth."""
+        v = getattr(clock, "beat_value", BEAT_VALUE)
+        return PER_QUARTER[SPANS[self.span]] * 4.0 / v
+
+    def columns(self, clock=None) -> int:
+        """The steps the span holds in `clock`'s meter: 8 in 4/4, 6 at 1 bar of 3/4."""
         n = getattr(clock, "beats_per_bar", BEATS_PER_BAR)
-        return STEPS / (BARS[SPANS[self.span]] * n)
+        cells = round(BARS[SPANS[self.span]] * n * self.steps_per_beat(clock))
+        return int(_clamp(cells, 1, STEPS))
+
+    def pattern(self, clock=None) -> int:
+        """The steps that play: `length`, never past the span's last."""
+        return min(int(_clamp(self.length, 1, STEPS)), self.columns(clock))
 
     def gate_seconds(self, clock) -> float:
         """How long a step's fire holds a gate-mode envelope open: `gate`
@@ -203,7 +221,7 @@ class Sequencer(writes.Observed):
         (see the module docstring), set `playhead` and `pulses`, and return
         `pulses`."""
         spb = self.steps_per_beat(clock)
-        length = int(_clamp(self.length, 1, STEPS))
+        length = self.pattern(clock)
         restart = False
         epoch = getattr(clock, "epoch", 0)
         if self.epoch_seen is not None and epoch != self.epoch_seen:
@@ -280,7 +298,7 @@ def register(reg, seq: Sequencer, clock=None) -> None:
     """The grid and its globals as params in the ``seq`` group. The steps,
     mutes, envelope ids, span, length and swing persist — the pattern is
     the loadable patch's; `run` and the read-only playhead do not.
-    `clock` is unused; it is taken for the shape of lfo.register."""
+    `clock` says how many steps the span holds (``seq.columns``)."""
     if f"{GROUP}.run" in reg:
         return
     g = GROUP
@@ -309,11 +327,18 @@ def register(reg, seq: Sequencer, clock=None) -> None:
                        tip="The envelope this lane's steps fire.")
     reg.enum(f"{g}.span", "Seq span", *writes.cell(seq, "span", lambda v: int(_clamp(int(v), 0, len(SPANS) - 1))), SPANS,
              group=g,
-             tip="The time the eight steps cover: 1/2 bar is 16ths, 1 bar 8ths, 2 bars "
-                 "quarters, 4 bars halves.")
+             tip="A step's note value: 1/2 bar is 16ths, 1 bar 8ths, 2 bars quarters, 4 "
+                 "bars halves. The span holds as many as fit the meter: eight in 4/4, six "
+                 "at 1 bar of 3/4, seven at 1 bar of 7/8.")
     reg.continuous(f"{g}.length", "Seq length", *writes.cell(seq, "length", lambda v: int(_clamp(round(v), 1, STEPS))),
-                   lo=1, hi=STEPS, integer=True, fmt=lambda v: f"{int(v)} steps", group=g,
-                   tip="The pattern wraps after this many steps.")
+                   lo=1, hi=STEPS, integer=True,
+                   fmt=lambda v: f"{min(int(v), seq.columns(clock))} steps", group=g,
+                   tip="The pattern wraps after this many steps, and at the span's last "
+                       "at the latest.")
+    reg.continuous(f"{g}.columns", "Seq columns", lambda: seq.columns(clock), lambda v: None,
+                   lo=1, hi=STEPS, integer=True, fmt=lambda v: f"{int(v)} steps a span",
+                   group=g, persist=False, modulatable=False,
+                   tip="The steps the span holds in the clock's meter, read only.")
     reg.continuous(f"{g}.swing", "Seq swing", *writes.cell(seq, "swing", lambda v: float(_clamp(v, 0.0, SWING_HI))),
                    lo=0.0, hi=SWING_HI, fmt=lambda v: f"swing {v:.2f}", group=g,
                    tip="How late every odd step lands, as a fraction of a step.")

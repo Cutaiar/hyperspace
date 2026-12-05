@@ -231,8 +231,33 @@ def _a_bank_pad_held_across_send_a_never_saves(rig, seq):
     assert pr.bank[5] is None and seq.lanes[0].steps[5] == 0.0
 
 
+def _right_shows_steps_9_to_16_only_when_the_span_has_them(rig, seq):
+    enter(rig)
+    page = seq_page.page_of(rig.midi.table)
+    tap(rig, apc40.N_RIGHT)                                    # 4/4: eight steps, ▶ is dead
+    assert page.offset() == 0 and rig.reg["seq.columns"].value == 8
+    rig.clock.set_meter(tempo.METERS.index("5/4"))             # a bar of eighths is ten
+    assert rig.reg["seq.columns"].value == 10 and page.length() == 10
+    tap(rig, apc40.N_RIGHT)
+    assert page.offset() == 8 and page.header().endswith("· 9–16")
+    tap(rig, CLIP[0], channel=1)                               # column 2 is step 10
+    assert seq.lanes[0].steps[9] == 1.0
+    tap(rig, CLIP[0], channel=2)                               # column 3 is step 11: past the span
+    assert seq.lanes[0].steps[10] == 0.0
+    assert state(rig)[(2, CLIP[0])] == 0
+    tap(rig, STOP, channel=0)                                  # clip stop 1 here is length 9
+    assert seq.length == 9 and page.length() == 9
+    tap(rig, apc40.N_LEFT)
+    assert page.offset() == 0
+    tap(rig, CLIP[0], channel=1)                               # column 2 is step 2 again
+    assert seq.lanes[0].steps[1] == 1.0
+    rig.clock.set_meter(tempo.METERS.index("4/4"))             # the length outlives a short bar
+    assert page.length() == 8 and seq.length == 9
+
+
 @_named(_clip_stop_sets_the_length_and_clip_stop_8_does_not_save,
-        _a_bank_pad_held_across_send_a_never_saves)
+        _a_bank_pad_held_across_send_a_never_saves,
+        _right_shows_steps_9_to_16_only_when_the_span_has_them)
 def test_a_pad_toggles_its_step_and_clip_stop_sets_the_length(request, scenario):
     run_scenario(request, scenario)
 
@@ -435,7 +460,26 @@ def _a_mouse_click_on_a_cell_toggles_it(ui_rig, monkeypatch):
     assert ui_rig.seq.length == 7
 
 
-@_named(_a_click_toggles_a_step_and_is_undoable, _a_mouse_click_on_a_cell_toggles_it)
+def _the_grid_is_as_wide_as_the_span_in_the_clocks_meter(ui_rig, monkeypatch):
+    """A bar of 7/8 is seven cells across, of 12/8 twelve; the thirteenth is never drawn."""
+    rects = _cell_rects(monkeypatch)
+    for meter, cells in (("7/8", 7), ("12/8", 12), ("4/4", 8)):
+        ui_rig.clock.set_meter(tempo.METERS.index(meter))
+        rects.clear()
+        page_frame(ui_rig.panel, "seq")
+        drawn = {k for k in rects if k.startswith("##seq.1.") and k.rsplit(".", 1)[1].isdigit()}
+        assert drawn == {f"##seq.1.{s}" for s in range(1, cells + 1)}, meter
+        heads = {k for k in rects if k.startswith("##seq.head.")}
+        assert len(heads) == cells
+    ui_rig.clock.set_meter(tempo.METERS.index("12/8"))
+    page_frame(ui_rig.panel, "seq")
+    x, y, w, h = rects["##seq.2.11"]
+    _click(ui_rig.panel, x + w / 2, y + h / 2)
+    assert ui_rig.seq.lanes[1].steps[10] == 1.0
+
+
+@_named(_a_click_toggles_a_step_and_is_undoable, _a_mouse_click_on_a_cell_toggles_it,
+        _the_grid_is_as_wide_as_the_span_in_the_clocks_meter)
 def test_the_on_screen_grid_writes_steps_as_ordinary_params(request, scenario):
     run_scenario(request, scenario)
 

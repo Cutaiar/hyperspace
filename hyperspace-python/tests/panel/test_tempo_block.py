@@ -98,3 +98,32 @@ def test_the_pads_hover_waits_until_the_burst_is_over(pane, monkeypatch):  # noq
     said.clear()
     d.run(d.press(True), d.press(False), d.wait(2))
     assert ui_tempo.PAD_TIP not in said
+
+
+def test_cmd_click_on_the_pad_types_a_tempo_and_taps_nothing(pane):  # noqa: F811
+    r, d = pane
+    d.run(d.enter(ui_tempo.TAP, 87.5), d.park())
+    assert r.clock.bpm == 87.5 and r.clock.taps == []
+    assert not ui_tempo.typing(r.panel)
+    d.run(d.enter(ui_tempo.TAP, 999), d.park())              # clamped as the clock clamps
+    assert r.clock.bpm == 300.0
+
+
+def test_escape_leaves_the_tempo_as_it_was(pane):  # noqa: F811
+    r, d = pane
+    r.clock.set_bpm(120.0)
+    io = imgui.get_io()
+    d.run(d.move(ui_tempo.TAP))
+    io.add_key_event(d.ctrl, True)
+    d.run(d.press(True), d.press(False))
+    io.add_key_event(d.ctrl, False)
+    d.run(d.wait(1))
+    assert ui_tempo.typing(r.panel)
+    d.run(d.type("90"), d.key(imgui.Key.escape), d.park())
+    assert r.clock.bpm == 120.0 and not ui_tempo.typing(r.panel)
+
+
+@pytest.mark.parametrize("text, bpm", [("128", 128.0), (" 93,5 ", 93.5), ("", None),
+                                       ("abc", None), ("0", None)])
+def test_what_the_field_says_is_a_tempo_or_nothing(text, bpm):
+    assert ui_tempo.typed_bpm(text) == bpm
