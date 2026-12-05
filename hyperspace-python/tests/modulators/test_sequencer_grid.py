@@ -144,6 +144,24 @@ def test_swing_leaves_every_downbeat_of_an_odd_bar_on_time():
     assert fired == [0.0, 3.5, 7.0, 10.5]
 
 
+def test_a_meter_change_fires_no_boundary_that_has_already_passed():
+    clock = Clock(bpm=120.0, now=lambda: 0.0)
+    clock.set_meter(METERS.index("6/8"))
+    clock.trigger(0.0)
+    seq = Sequencer()
+    seq.run, seq.swing = True, 0.5
+    seq.lanes[0].steps[0] = 1.0
+    fired: list[float] = []
+    t = 0.0
+    while t < 7.2:
+        if t >= 3.617 and clock.meter_words == "6/8":
+            clock.set_meter(METERS.index("7/8"))   # the 7/8 downbeat at 3.5 s is past
+            fired.clear()
+        seq.step(t, clock, lambda li, env, at, v: fired.append(round(at, 6)))
+        t += 1 / 60
+    assert fired == [7.0]
+
+
 def test_a_length_under_eight_wraps():
     clock, seq, log = rig()
     seq.length = 3

@@ -151,6 +151,7 @@ class Sequencer(writes.Observed):
     shift: float = 0.0              # beats: seq.trigger's offset from the clock
     pending: bool = False           # a seq.trigger held for the next step
     last_spb: float | None = None   # the span last stepped in
+    last_cycle: int | None = None   # its steps, which place the swing
     was_running: bool = False
     stopped: bool = False           # this call saw `run` go off
 
@@ -250,11 +251,11 @@ class Sequencer(writes.Observed):
             # step 0's boundary is the trigger's time, and it fires this call
             # even when the float puts s a hair under 0 (the nudge folded in)
             self.k_last, k = -1, max(k, 0)
-        elif self.k_last is None or spb != self.last_spb:
-            # first call, or a new span: start at the next boundary — one
+        elif self.k_last is None or spb != self.last_spb or cycle != self.last_cycle:
+            # first call, a new span or meter: start at the next boundary — one
             # exactly now counts, so a fresh clock at beat 0 fires step 0
             self.k_last = k - 1 if s == self.boundary(k, cycle) else k
-        self.last_spb = spb
+        self.last_spb, self.last_cycle = spb, cycle
 
         self.stopped = self.was_running and not running
         self.was_running = running
