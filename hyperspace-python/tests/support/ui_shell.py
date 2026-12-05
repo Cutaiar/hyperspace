@@ -126,6 +126,7 @@ def build_rig(tmp_path, renderer=None, audio=None):
 
 
 SHAPE_BODY = "shape"     # `frame`'s and `page_frame`'s word for the shape's panel (`ui_shape`)
+PATTERN_BODY = "pattern"  # …and for the faces pattern's panel (`ui_pattern`)
 
 
 @pytest.fixture()
@@ -136,9 +137,13 @@ def rig(tmp_path):
 
 def frame(panel, page=None):
     """One frame of the whole panel, the pane on `page` (a `PAGE_KEYS` name) or, for
-    `SHAPE_BODY`, on the shape's panel (`shape_frame`)."""
+    `SHAPE_BODY`, on the shape's panel (`shape_frame`), for `PATTERN_BODY` on
+    the faces pattern's (`pattern_frame`)."""
     if page == SHAPE_BODY:
         shape_frame(panel)
+        return
+    if page == PATTERN_BODY:
+        pattern_frame(panel)
         return
     if page is not None:
         panel.reg["ui.page"].set(PAGE_KEYS.index(page))
@@ -149,18 +154,30 @@ def frame(panel, page=None):
 
 
 SHAPE_NODE = "render:shape.1"
+PATTERN_NODE = "render:pattern.1"
+
+
+def _selected_frame(panel, node: str) -> None:
+    """One frame of `node`'s side panel: the node selected on the canvas and
+    the pane on the selection. Selecting it takes a frame of its own the
+    first time."""
+    for _ in range(3):
+        if getattr(panel, "graph_selected", None) == node:
+            break
+        panel.select_graph_node(node)
+        frame(panel, "graph")
+    frame(panel, "graph")
 
 
 def shape_frame(panel):
-    """One frame of the shape's panel (`ui_shape`): the shape node selected
-    on the canvas and the pane on the selection. Selecting it takes a frame
-    of its own the first time."""
-    for _ in range(3):
-        if getattr(panel, "graph_selected", None) == SHAPE_NODE:
-            break
-        panel.select_graph_node(SHAPE_NODE)
-        frame(panel, "graph")
-    frame(panel, "graph")
+    """One frame of the shape's panel (`ui_shape`)."""
+    _selected_frame(panel, SHAPE_NODE)
+
+
+def pattern_frame(panel):
+    """One frame of the faces pattern's panel (`ui_pattern`): the rig's
+    frame holds the pattern node (`pattern.1 → shape.1.faces`)."""
+    _selected_frame(panel, PATTERN_NODE)
 
 
 def head_menu(panel, key="graph.canvas"):
@@ -231,14 +248,18 @@ def page_frame(panel, page=None):
     """One frame of a section's body alone, in a window the size the page
     was: a body's own layout and widgets are tested so. The real route — GRAPH, the pane, `ui.page`
     focusing a section — is `frame` (tests/panel/test_side_pane.py). `page` `SHAPE_BODY`: the
-    shape's panel's sections (`ui_shape.draw`), the real route to which is `shape_frame`."""
+    shape's panel's sections (`ui_shape.draw`), the real route to which is `shape_frame`;
+    `PATTERN_BODY`: the faces pattern's (`ui_pattern.draw`, `pattern_frame`)."""
     panel._body_frames = True           # `_mouse`'s frames are these from now on
-    if page is None and panel.__dict__.get("_shape_body"):
-        page = SHAPE_BODY               # no page named: the body drawn last
-    panel._shape_body = page == SHAPE_BODY
+    if page is None and panel.__dict__.get("_node_body"):
+        page = panel._node_body         # no page named: the body drawn last
+    panel._node_body = page if page in (SHAPE_BODY, PATTERN_BODY) else None
     if page == SHAPE_BODY:
         from hyperspace import ui_shape
         body = lambda dt: ui_shape.draw(panel, (), getattr(panel.view, "dive", None))
+    elif page == PATTERN_BODY:
+        from hyperspace import ui_pattern
+        body = lambda dt: ui_pattern.draw(panel, ())
     else:
         if page is not None:
             panel.reg["ui.page"].set(PAGE_KEYS.index(page))
@@ -362,6 +383,8 @@ def menu(panel, monkeypatch, pid: str, page: str, click: str | None = None
     into the page's own window."""
     if page == SHAPE_BODY:
         shape_frame(panel)          # selected first: the menu's frame is one frame
+    elif page == PATTERN_BODY:
+        pattern_frame(panel)
     lines: list[str] = []
     items: list[str] = []
     st = {"open": False, "path": []}

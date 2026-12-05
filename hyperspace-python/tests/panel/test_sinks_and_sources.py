@@ -11,7 +11,7 @@ from support.ui_shell import frame
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 from support.undo import boot, settle
 
-from hyperspace import patterns, routing, ui, ui_patterns, ui_routing, undo
+from hyperspace import patterns, routing, ui, ui_pattern, ui_routing, undo
 from hyperspace.motion import DEFAULT_ROUTE_FEEL
 from hyperspace.routing import Binding, Bindings, Router
 
@@ -24,11 +24,14 @@ def rig(shell_rig):
 
 
 class FacesRig(PageRig):
-    """PageRig with the FACES page in its frame, at the page's own width, and the links' rects
+    """PageRig with the faces pattern's panel in its frame, at the pane's width, and the links' rects
     recorded too."""
 
     def __init__(self, tmp_path, monkeypatch, r=None):
         super().__init__(tmp_path, monkeypatch, r)
+        from hyperspace.params import declare_nodes
+
+        declare_nodes(self.reg, "pattern", ["pattern.1"])    # the faces pattern node, its params
         imgui = self.imgui
         real = imgui.invisible_button
 
@@ -50,7 +53,7 @@ class FacesRig(PageRig):
         imgui.set_next_window_pos(imgui.ImVec2(0, 0))
         imgui.set_next_window_size(imgui.ImVec2(PANEL_W, self.size[1]))
         imgui.begin("page", None, imgui.WindowFlags_.no_title_bar | imgui.WindowFlags_.no_move)
-        ui_patterns.page(self.panel, 1 / 60)
+        ui_pattern.draw(self.panel, ())
         imgui.end()
         imgui.end_frame()
 
@@ -65,47 +68,47 @@ def faces(tmp_path, monkeypatch):
 
 
 def _an_undriven_input_offers_the_conventions_source_and_stays_here(faces, monkeypatch):
-    faces.reg["ui.page"].set(ui.PAGE_KEYS.index("faces"))
-    faces.reg["view.pattern"].set(4)
+    faces.reg["ui.page"].set(ui.PAGE_KEYS.index("graph"))
+    faces.reg["pattern.1.mode"].set(4)
     names = faces.panel.audio.chain.band_names
-    assert ui_patterns.suggest(faces.panel, 0) == ("lane:0", names[0])
-    assert ui_patterns.suggest(faces.panel, patterns.HUE) == ("lfo:0", "LFO 1")
-    assert ui_patterns.suggest(faces.panel, patterns.SPREAD) == ("lfo:1", "LFO 2")
+    assert ui_pattern.suggest(faces.panel, 0) == ("lane:0", names[0])
+    assert ui_pattern.suggest(faces.panel, patterns.HUE) == ("lfo:0", "LFO 1")
+    assert ui_pattern.suggest(faces.panel, patterns.SPREAD) == ("lfo:1", "LFO 2")
     asked = []
     real = ui_routing.add_route
     monkeypatch.setattr(ui_routing, "add_route",
                         lambda panel, pid, **kw: (asked.append((pid, kw)), real(panel, pid, **kw))[1])
     faces.frame()
-    faces.click("route.pattern.mod.0")
-    assert asked == [("pattern.mod.0", {"source": "lane:0", "depth": ui_patterns.ROUTE_DEPTH})]
-    (b,) = faces.panel.router.table.routes_to("pattern.mod.0")
-    assert (b.source, b.op, b.value) == ("lane:0", "push", ui_patterns.ROUTE_DEPTH)
-    assert faces.reg["ui.page"].value == ui.PAGE_KEYS.index("faces")
+    faces.click("route.pattern.1.mod.0")
+    assert asked == [("pattern.1.mod.0", {"source": "lane:0", "depth": ui_pattern.ROUTE_DEPTH})]
+    (b,) = faces.panel.router.table.routes_to("pattern.1.mod.0")
+    assert (b.source, b.op, b.value) == ("lane:0", "push", ui_pattern.ROUTE_DEPTH)
+    assert faces.reg["ui.page"].value == ui.PAGE_KEYS.index("graph")
     faces.frame()
-    assert "drv.pattern.mod.0" in faces.rects and "route.pattern.mod.0" not in faces.rects
+    assert "drv.pattern.1.mod.0" in faces.rects and "route.pattern.1.mod.0" not in faces.rects
 
 
 def _a_routed_input_shows_its_source_and_a_click_opens_routing(faces):
     table = faces.panel.router.table
-    table.add(Binding("lane:1", "pattern.mod.1", "push", 0.5))
-    faces.reg["view.pattern"].set(1)
-    said = ui_patterns.drivers(faces.panel, "pattern.mod.1")
+    table.add(Binding("lane:1", "pattern.1.mod.1", "push", 0.5))
+    faces.reg["pattern.1.mode"].set(1)
+    said = ui_pattern.drivers(faces.panel, "pattern.1.mod.1")
     assert said.startswith("lane 1 pushes +0.5") or "pushes +0.5" in said
     faces.frame()
-    assert "drv.pattern.mod.1" in faces.rects
-    assert "drv.pattern.mod.0" not in faces.rects                   # nothing on SCALE
-    faces.click("drv.pattern.mod.1")
+    assert "drv.pattern.1.mod.1" in faces.rects
+    assert "drv.pattern.1.mod.0" not in faces.rects                   # nothing on SCALE
+    faces.click("drv.pattern.1.mod.1")
     assert faces.reg["ui.page"].value == ui.PAGE_KEYS.index("routing")
-    assert ui_routing._state(faces.panel)["find"] == "pattern.mod.1"
+    assert ui_routing._state(faces.panel)["find"] == "pattern.1.mod.1"
 
 
 def _a_meta_control_on_an_input_is_named_and_nothing_is_offered(faces):
     table = faces.panel.router.table
-    table.bindings.append(Binding("cc:0:48", "pattern.mod.3", "abs", layer="global"))
-    faces.reg["view.pattern"].set(4)
-    assert ui_patterns.drivers(faces.panel, "pattern.mod.3").endswith("sets it")
+    table.bindings.append(Binding("cc:0:48", "pattern.1.mod.3", "abs", layer="global"))
+    faces.reg["pattern.1.mode"].set(4)
+    assert ui_pattern.drivers(faces.panel, "pattern.1.mod.3").endswith("sets it")
     faces.frame()
-    assert "drv.pattern.mod.3" in faces.rects and "route.pattern.mod.3" not in faces.rects
+    assert "drv.pattern.1.mod.3" in faces.rects and "route.pattern.1.mod.3" not in faces.rects
 
 
 @pytest.mark.parametrize("scenario", [

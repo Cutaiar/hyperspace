@@ -12,13 +12,14 @@ import time
 import numpy as np
 import pytest
 from support.dream_effect import Fake
+from support.faces_view import faces_view
 from support.graph_faces import _faces, _fbo, _px
 
 from hyperspace import config, dreamhook, segment
 from hyperspace import graph as G
 from hyperspace.dreamhook import params_of
 from hyperspace.fx import FxState
-from hyperspace.view import RESIZE_SIDES, SHAPE, ResizeState, ShapeState, ViewState
+from hyperspace.view import RESIZE_SIDES, SHAPE, ResizeState, ShapeState
 
 # ---------------------------------------------------------------- the dream worker's helpers
 
@@ -485,7 +486,7 @@ def test_end_to_end_offscreen(dream_mod, tmp_path):
         r = Renderer(ctx)
         r.wiring = alone.wiring()
         r.fx.state.values["dream.1"]["on"] = True
-        s = ViewState(pattern=2, nodes={SHAPE: ShapeState(form=10, faces=True, bright=1.3,
+        s = faces_view(mode=2, nodes={SHAPE: ShapeState(form=10, faces=True, bright=1.3,
                                                           speed=3.0)})
         s.ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
         s.yaw, s.pitch = 0.4, 0.25

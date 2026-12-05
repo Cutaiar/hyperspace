@@ -80,7 +80,7 @@ from hyperspace.schema import (
     wire_end,
 )
 
-from . import backdrops, idrule, shapeids
+from . import backdrops, idrule, patternids, shapeids
 from . import oldsection as O
 from .oldsection import wired_kind
 
@@ -151,10 +151,16 @@ SEVENTEEN = 17
 # `/18` is `/17` with the shape node `shape.1`, its params `shape.1.<key>`
 # (no `view`, `rot`, `camera` or `fx` head), its pose, fractal settings and
 # dive in its state (`state` → `shape.1`), no `view.cut_through` (each
-# output's) and no pan marker (`shapeids.loadable`). What every save writes
+# output's) and no pan marker (`shapeids.loadable`)
 EIGHTEEN_SCHEMA = f"{LOADABLE_KIND}/18"
 EIGHTEEN = 18
-SAVE_SCHEMA = EIGHTEEN_SCHEMA
+# `/19` is `/18` with the faces pattern node `pattern.1` and its params
+# `pattern.1.<key>` (no `view.pattern*`, `view.media_*` or bare `pattern.mod.*`),
+# none of them while the graph has no pattern node (`patternids.loadable`).
+# What every save writes
+NINETEEN_SCHEMA = f"{LOADABLE_KIND}/19"
+NINETEEN = 19
+SAVE_SCHEMA = NINETEEN_SCHEMA
 # an old section's first backdrop, which an effect placed after the scene sat after
 OLD_BACKDROP = "backdrop"
 # the keys `/10` retired: the module labels and the desk templates
@@ -904,8 +910,8 @@ def drawn_edges(section: Any, files: set[str] | None = None, *, guard: bool = Tr
     wires — so a `/4`–`/6` frame draws what it drew:
 
     - `pattern → shape.faces`, the shape reached and its faces unwired (the
-      faces drew the pattern; unwired they are plain now), under the name
-      the section gives the shape;
+      faces drew the pattern; unwired they are plain now), under the names
+      the section gives the shape (`pattern.1` beside `shape.1`);
     - `scene.cover → lookback.cover`, the look-back and the scene reached
       (the look-back built its cover from the scene);
     - `hands.<n> → hands.<n>.layer.hands` / `.guide.hands`, for each layer
@@ -934,9 +940,10 @@ def drawn_edges(section: Any, files: set[str] | None = None, *, guard: bool = Tr
             into.add(dst)
             add.append(wire(src, dst))
 
-    for shape in (shapeids.OLD_SHAPE, shapeids.SHAPE):
+    for shape, pattern in ((shapeids.OLD_SHAPE, patternids.OLD_PATTERN),
+                           (shapeids.SHAPE, patternids.PATTERN)):
         if shape in reach:
-            put("pattern", f"{shape}.faces")
+            put(pattern, f"{shape}.faces")
     if "lookback" in reach and "scene" in reach:
         put(COVER_PIN, "lookback.cover")
     held = {1, *(h.n for h in spec.hands)}     # (hands 1 is always there)
@@ -1036,11 +1043,11 @@ def wired_section(section: dict, spec: O.OldSpec, *, backdrop_history: bool = Fa
                 said.append(None)
             own.append(w)
         # (the frame's hidden edges count too, as they did: `drawn_edges` of
-        # the frame with the section's own wires, unguarded; the shape under
-        # one name, `shape.1`, as the frame names it — `own` keeps the
+        # the frame with the section's own wires, unguarded; the shape and the
+        # pattern under one name each, `shape.1` and `pattern.1`, as the frame names them — `own` keeps the
         # section's own words, `said` its wires as written, index for index)
         probe, _ = backdrops.section({G.FRAME_KEY: G.WIRED_FRAME, "nodes": [*nodes, *entries],
-                                      "wires": [*shapeids.section({"wires": own})["wires"],
+                                      "wires": [*todays_names({"wires": own})["wires"],
                                                 *frame]})
         own_c, frame_c = probe["wires"][:len(own)], probe["wires"][len(own):]
         edges = drawn_edges(probe, guard=False)["wires"][len(own) + len(frame):]
@@ -1067,7 +1074,13 @@ def wired_section(section: dict, spec: O.OldSpec, *, backdrop_history: bool = Fa
                    if m is not None and int(m.group(1)) <= MAX_OUTPUTS})
     for n in outs:
         out = _output_wires_into(out, n, Shows())
-    return drawn_edges(shapeids.section(out))
+    return drawn_edges(todays_names(out))
+
+
+def todays_names(section: dict) -> dict:
+    """A wired frame's section with the shape and the faces pattern named as
+    today (`shape.1`, `pattern.1`: `shapeids.section`, `patternids.section`)."""
+    return patternids.section(shapeids.section(section))
 
 
 def section_of(wiring: G.Wiring) -> dict:
@@ -1127,15 +1140,15 @@ def wired_of(wiring: G.Wiring, *, placements: bool = True, look: str = "off") ->
     it (`split_lookback`: the words hold no `dream.on`; "off", the
     default, draws no look-back) — only with `placements`, the last step —
     and made public parts (`retire_lookbacks`). The shape node is named as
-    today (`shapeids.section`), as every step's result is."""
+    today (`todays_names`), as every step's result is."""
     section = section_of(wiring)
     made: dict[str, str] = {}
     out = wired_section(renamed(section), O.read(section),
                         backdrop_history=wiring.backdrop_history, backdrops_as=made)
     if not placements:
-        return shapeids.section(out)
+        return todays_names(out)
     # (and the look-back it drew made public parts, at its defaults)
-    return shapeids.section(split_retired(placed_wires(out, backdrop=made.get(OLD_BACKDROP)),
+    return todays_names(split_retired(placed_wires(out, backdrop=made.get(OLD_BACKDROP)),
                                           look))
 
 
@@ -3581,4 +3594,9 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
         doc = shapeids.loadable(doc, migrate_notes)
         from_show = {shapeids.rename(k) for k in from_show}
         doc = {**doc, "schema": EIGHTEEN_SCHEMA}
+    if version is None or version < NINETEEN:
+        # the pattern's names, last: every step above reads and writes the old
+        doc = patternids.loadable(doc, migrate_notes)
+        from_show = {patternids.rename(k) for k in from_show}
+        doc = {**doc, "schema": NINETEEN_SCHEMA}
     return Forward(doc, tuple(notes), tuple(migrate_notes), migrated, frozenset(from_show))

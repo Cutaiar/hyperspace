@@ -28,8 +28,8 @@ def test_legacy6_routes_drive_the_reference_rate_and_a_gated_band_stops_its_plan
         row = rows[f"shape.1.rate.{band.pl}"]
         assert row.source == f"lane:{i}" and row.op == "push"
         assert row.value == band.dir * ROT_DEPTH and row.scale == "master.gain"
-        assert rows[f"pattern.mod.{i}"].source == f"lane:{i}"
-        assert rows[f"pattern.mod.{i}"].value == PATTERN_DEPTH
+        assert rows[f"pattern.1.mod.{i}"].source == f"lane:{i}"
+        assert rows[f"pattern.1.mod.{i}"].value == PATTERN_DEPTH
     for band in BANDS:
         r.reg[f"shape.1.rate.{band.pl}"].set(0.0)       # the reference's base: nothing under the push
     now = 0.0
@@ -47,5 +47,5 @@ def test_legacy6_routes_drive_the_reference_rate_and_a_gated_band_stops_its_plan
                 else:
                     assert got == pytest.approx(want[band.plane], rel=1e-9, abs=1e-12)
                 # the pattern input rises by PATTERN_DEPTH x out on its base of 1
-                assert r.reg[f"pattern.mod.{i}"].value == pytest.approx(
+                assert r.reg[f"pattern.1.mod.{i}"].value == pytest.approx(
                     1.0 + PATTERN_DEPTH * lanes[i], rel=1e-9)

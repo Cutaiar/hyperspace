@@ -92,7 +92,7 @@ from dataclasses import dataclass, replace
 
 from . import lfo, modifiers, undo
 from .envelope import GROUP as ENV_SCHEME
-from .graph import effect_owner, pin_node, source_into
+from .graph import PATTERN, effect_owner, pin_node, source_into
 from .motion import DEFAULT_ROUTE_FEEL
 from .params import (
     PATCH_GROUPS,
@@ -232,10 +232,10 @@ def blocked(table: Bindings, source: str) -> str | None:
 # value nobody sees. `cannot_show` is the one rule, by group, read off the
 # loadable patch's own bases (the values a load lands, not this frame's modulation):
 #
-#   pattern.*, view.pattern, view.pattern_mix,  the faces are off (shape.1.faces)
+#   pattern.1.* (not its media_*),              the faces are off (shape.1.faces)
 #   shape.1.faces_opacity
-#   view.media_*                                 the faces are off, or nothing wired into
-#                                                their layer (`pattern.media`)
+#   pattern.1.media_*                            the faces are off, or nothing wired into
+#                                                their layer (`pattern.1.media`)
 #   shape.1.points_alpha / shape.1.lines_alpha         points / lines off
 #   shape.1.screen_strokes                          points and lines both off
 #   fx.<effect>.<key> (not .on)                  that effect off
@@ -246,9 +246,9 @@ def blocked(table: Bindings, source: str) -> str | None:
 # Anything else can always show. tools/desk_coverage.py counts with it, and
 # click-to-map (`ranked`) never offers a dead param among a loadable patch's own.
 
-_PATTERN = ("view.pattern", "view.pattern_mix", "shape.1.faces_opacity")
-_MEDIA = ("view.media_alpha", "view.media_scale", "view.media_mode", "view.media_amp",
-          "view.media_rate")      # the faces' media channel
+_PATTERN = ("shape.1.faces_opacity",)
+_MEDIA = ("pattern.1.media_alpha", "pattern.1.media_scale", "pattern.1.media_path", "pattern.1.media_amp",
+          "pattern.1.media_rate")      # the faces' media channel
 _ROTATE = ("shape.1.rate.", "shape.1.plane.")
 # `dream.*` is the dream node's, shown while a dream is drawn
 # and `dream.on` (the look-back's knobs are its parts')
@@ -267,11 +267,11 @@ def drawn_of(spec) -> frozenset[str] | None:
 
 def faces_media(spec, selects=None) -> bool | None:
     """Whether the graph `spec` (a `graph.GraphSpec`) wires a picture into
-    the faces' media layer, `pattern.media` — straight, or through a switch
+    the faces' media layer, `pattern.1.media` — straight, or through a switch
     at its pick (`selects`, `ViewState.selects`). None with no graph to ask."""
     if spec is None:
         return None
-    return source_into(spec.all_wires(), "pattern.media", selects) is not None
+    return source_into(spec.all_wires(), f"{PATTERN}.media", selects) is not None
 
 
 def cannot_show(pid: str, values, media: bool | None = None,
@@ -287,12 +287,12 @@ def cannot_show(pid: str, values, media: bool | None = None,
     def off(sw: str) -> bool:
         v = values.get(sw)
         return v is not None and not bool(v)
-    if pid.startswith("pattern.") or pid in _PATTERN:
-        return "faces off" if off("shape.1.faces") else None
     if pid in _MEDIA:
         if off("shape.1.faces"):
             return "faces off"
         return "no media channel" if media is False else None
+    if pid.startswith(f"{PATTERN}.") or pid in _PATTERN:
+        return "faces off" if off("shape.1.faces") else None
     if pid == "shape.1.points_alpha":
         return "points off" if off("shape.1.points") else None
     if pid == "shape.1.lines_alpha":
@@ -379,7 +379,7 @@ def _switched_on(pid: str, values, drawn: frozenset[str] | None = None) -> bool:
     switch named in `values` and set? (A param of no such module: False.)
     A look-back's knob while its look-back is drawn (`drawn`),
     the dream's while the dream is drawn and on."""
-    if pid.startswith("pattern.") or pid in _PATTERN or pid in _MEDIA:
+    if pid.startswith(f"{PATTERN}.") or pid in _PATTERN:
         return bool(values.get("shape.1.faces"))
     if pid == "shape.1.points_alpha":
         return bool(values.get("shape.1.points"))

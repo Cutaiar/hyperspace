@@ -10,6 +10,7 @@ import colorsys
 
 import numpy as np
 import pytest
+from support.faces_view import faces_view
 from support.ghost import hand_mask, tracker
 from support.graph_faces import _faces, _fbo, _px
 from support.outputs import (
@@ -244,12 +245,12 @@ def _dim_renderer(ctx, *, hands=True):
 
 def _dim_frames(ctx, r, dim, frames=8, t0=2.0, spin=0.05):
     """RGBA (as ints) after `frames` frames at 30 fps with the master at `dim`."""
-    from hyperspace.view import DelayState, ViewState
+    from hyperspace.view import DelayState
 
     w, h = 480, 320
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h), 4)])
     r.dim = dim
-    s = ViewState(pattern=2, nodes={SHAPE: ShapeState.at(form=10, ang=list(VIEW["ang"]),
+    s = faces_view(mode=2, nodes={SHAPE: ShapeState.at(form=10, ang=list(VIEW["ang"]),
                                                          yaw=VIEW["yaw"], pitch=VIEW["pitch"],
                                                          faces=True),
                                     "delay.1": DelayState(depth=ECHOES)})

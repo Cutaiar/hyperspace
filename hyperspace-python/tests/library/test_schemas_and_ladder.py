@@ -25,7 +25,7 @@ from hyperspace.params import Kind, build_registry
 from hyperspace.routing import Bindings as _Bindings
 from hyperspace.routing import Router as _Router
 from hyperspace.view import ViewState
-from tools.migration import fragments, shapeids, shows
+from tools.migration import fragments, shows
 from tools.migration import graphmigrate as M
 
 from ._2 import make
@@ -58,7 +58,7 @@ def test_a_file_from_a_newer_build_is_refused_with_update_words(tmp_path, kind):
         return
     rig = boot_home(tmp_path / "h")
     path = _put(tmp_path / "h/loadable/next.json",
-                {"schema": "hyperspace.loadable/19", "name": "next"})
+                {"schema": "hyperspace.loadable/20", "name": "next"})
     body = path.read_text()
     with pytest.raises(LibraryError, match="git pull and uv sync"):
         rig.lib.read(LOADABLE, "next")
@@ -125,7 +125,7 @@ def test_an_old_patch_with_copies_opens_with_them_as_effect_slots():
         _w("composite.1", "acid.2.slot.2.image"), _w("acid.2.slot.2", "acid.1.slot.3.image"),
         _w("acid.1.slot.3", "output.3.image")]
     assert got["keys"] == ["acid.1.slot.3", "acid.1"]
-    spec = G.read_graph(shapeids.section(got))
+    spec = G.read_graph(M.todays_names(got))
     assert spec.notes == ()
     assert spec.slots == (G.SlotAt("acid.1", 2), G.SlotAt("acid.1", 3), G.SlotAt("acid.2", 2))
     # the frame builds a Slot pass per copy, each its effect's, on the picture the copy took
@@ -156,11 +156,11 @@ def test_an_old_patch_with_copies_opens_with_them_as_effect_slots():
            "groups": [{"id": "group.1", "name": "g", "open": False,
                        "nodes": ["render:copy", "render:acid.1"]}]}
     fwd = M.forward(copy.deepcopy(doc), {})
-    assert fwd.doc["schema"] == M.EIGHTEEN_SCHEMA == M.SAVE_SCHEMA
+    assert fwd.doc["schema"] == M.NINETEEN_SCHEMA == M.SAVE_SCHEMA
     assert fwd.migrated == M.SLOTS_MIGRATED_NOTE.format(old=M.ELEVEN_SCHEMA,
-                                                        new=M.EIGHTEEN_SCHEMA)
+                                                        new=M.NINETEEN_SCHEMA)
     assert fwd.migrate_notes == (M.COPY_DROPPED.format(name="copy.4", of="teapot.1"),)
-    assert fwd.doc["graph"] == shapeids.section(M.slots_of_copies(OLD)[0])
+    assert fwd.doc["graph"] == M.todays_names(M.slots_of_copies(OLD)[0])
     assert fwd.doc["layout"] == {"render:acid.1": [1, 2]}
     assert fwd.doc["groups"][0]["nodes"] == ["render:acid.1"]
     again = M.forward(copy.deepcopy(fwd.doc), {})
@@ -303,7 +303,7 @@ def _second_instance():
             ("hands.1.layer", "hueturn.2.slot.2.image"), ("line.2", "scale.1.image")} <= pairs
     assert {"kind": "effect", "file": "hueturn", "instance": 2, "slots": 2} in got["graph"]["nodes"]
     assert got["values"]["hueturn.2.paint"] == 0.1
-    spec = G.read_graph(shapeids.section(got["graph"]), effects=set(FxState().specs))
+    spec = G.read_graph(M.todays_names(got["graph"]), effects=set(FxState().specs))
     assert not spec.notes, spec.notes
 
 
@@ -330,7 +330,7 @@ def _field_wired():
     assert {"from": "noise.1", "to": "scale.2.mul", "depth": 0.25} in wires       # Rings
     assert {"from": "noise.1", "to": "scale.1.mul", "depth": -0.25} in wires        # 1 - Rings
     assert not any(w["to"].endswith((".spread", ".rings")) for w in wires)
-    spec = G.read_graph(shapeids.section(got["graph"]), effects=set(FxState().specs))
+    spec = G.read_graph(M.todays_names(got["graph"]), effects=set(FxState().specs))
     assert not spec.notes, spec.notes
 
 

@@ -77,7 +77,7 @@ from .params import MetaRegistry, Registry, build_registry, part_of
 from .players import THERE, UNPLUGGED, Duty, Players
 from .pointer import Pointer, deck_number
 from .routing import Bindings, Router, Sources
-from .view import CloudState, ShapeState, ViewState, shape_of
+from .view import CloudState, PatternState, ShapeState, ViewState, shape_of
 
 
 def _unseen(shape) -> None:
@@ -646,13 +646,15 @@ def _carry(src: Deck, dst: Deck) -> None:
     A clip's place and the trails are not carried: a load's start empty."""
     dst.router.modgraph                  # noqa: B018 — its lost rows forgotten first
     sv, dv = src.view, dst.view
-    dv.inst_phase, dv.media_phase = sv.inst_phase, sv.media_phase
+    dv.inst_phase = sv.inst_phase
     for name, c in dv.nodes.items():
         got = sv.nodes.get(name)
         if isinstance(c, ShapeState) and isinstance(got, ShapeState):
             c.ang, c.body, c.held = list(got.ang), copy.copy(got.body), got.held
         elif isinstance(c, CloudState) and isinstance(got, CloudState):
             c.inst_phase = got.inst_phase     # a cloud's phase, as the shape's field
+        elif isinstance(c, PatternState) and isinstance(got, PatternState):
+            c.media_phase = got.media_phase   # the pattern's media path
     dst.reg.take_running(src.reg)
     dst.router.take_running(src.router)
     theirs = src.router._banks()

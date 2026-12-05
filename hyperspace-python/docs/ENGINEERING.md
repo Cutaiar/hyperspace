@@ -485,17 +485,17 @@ between its edges.
 face-local UVs. `shaders/patterns.glsl` paints them: `vec4 pattern(int
 mode, vec2 uv, float fid)` (`.rgb` the colour, `.a` the intensity; `uv`
 face-local, (0.5, 0.5) the centre, circumradius 0.5; `fid` the face's
-index). Seventeen patterns (`view.pattern`, `params.PATTERNS` =
+index). Seventeen patterns (`pattern.1.mode`, `params.PATTERNS` =
 `patterns.NAMES`): FLAT, RINGS, PLAID, MOIRE, BLOOM, CAUSTIC, HEX,
 SPIRAL, CELLS, PLASMA, WEAVE, EMBER, METER, PULSE, MARBLE, TRUCHET,
 KALEIDO. Shared colour helpers (`hsv`, `pal`, `hue_rotate`, `luma`, `TAU`,
 `PI`) are `shaders/_common.glsl`, prepended. Both files hot-reload on
 save; a broken edit keeps the last good program and shows the GLSL error
-on the FACES page. The **bitmap** layer textures faces from a file; a bad
+on the pattern panel. The **bitmap** layer textures faces from a file; a bad
 file leaves the plain faces. **Cut-through** matters only in overlay
 mode.
 
-**The eight pattern inputs** are `pattern.mod.0`–`.7`, the shader's
+**The eight pattern inputs** are `pattern.1.mod.0`–`.7`, the shader's
 `u_mod[8]`: range 0–2.6, **1.0 the pattern as designed**. Each means one
 kind of change on every pattern, so a route that feels right on one
 reads the same on the next:
@@ -525,7 +525,7 @@ KALEIDO six wedges, whatever the inputs. FLAT reads none.
   each input does in that mode in a few words, `""` where it reads none),
   `NAMES`, `effect(mode, k)`, `ignores(mode)`, `label(k)` and `tip(k)`.
   `params` takes the mode names and each input's label and tip from it;
-  the FACES page takes the per-mode phrases (29 characters at most, so
+  the pattern panel takes the per-mode phrases (29 characters at most, so
   each fits a row).
 - **In the shader** a mode reads its inputs only through the accessors
   `m_scale()` … `m_spread()` and the helpers on them; GLOW, HUE and
@@ -564,8 +564,7 @@ KALEIDO six wedges, whatever the inputs. FLAT reads none.
   old modes (`before-NN-*`) into `docs/plans/assets/22-face-patterns/`;
   `tools/pattern_cost.py` times every mode offscreen against FLAT
   (`b3-cost.txt`; software GL: ratios only — MARBLE is the dearest,
-  4.19× FLAT on the 600-cell); `tools/faces_page_shots.py` shoots the
-  FACES page from a hidden real window. `Renderer.pattern_tile(s, size,
+  4.19× FLAT on the 600-cell); `Renderer.pattern_tile(s, size,
   t_now, fid)` renders one face's pattern alone, for tools and tests.
 
 **Instances** (`view.instances`, 0–4096 on a count taper: every count
@@ -577,7 +576,7 @@ phase is `view.inst_phase`, `inst_rate` integrated by the host in
 `ViewState.integrate` (wrapped at 20π, a whole period of every use: ph,
 0.7·ph, 0.9·ph), not t × rate in the draw — so a step on the rate changes
 how fast the field moves and never where it is (register row 578, K3);
-the media path (`view.media_mode`, orbit / figure-8 / sway) reads
+the media path (`pattern.1.media_path`, orbit / figure-8 / sway) reads
 `view.media_phase`, `media_rate` integrated the same way (wrapped at 2π).
 Neither is a param or saved; like the turn's angles, the draw only reads
 them (`field.field`, `Renderer._legacy_field`, `_face_uniforms`).
@@ -1029,7 +1028,7 @@ every call but a constructor opaque, so `u_amount * sin(u_phase)` is an
 amplitude and passes — with an allowlist of today's offenders as exact
 (shader, param) pairs — after K2 (row 577: warp and tripcolour ported)
 only the RINGS pattern × `m_colour`, which K4 takes out. K3
-(`view.media_rate`, `view.inst_rate`) was Python-side, outside the lint —
+(`pattern.1.media_rate`, `view.inst_rate`) was Python-side, outside the lint —
 `ViewState.integrate` moves `media_phase` and `inst_phase`, and
 `tests/render/test_field_of_copies.py` pins that render.py and field.py read no rate
 and measures a field-rate step against one frame's motion (row 578). `tests/uv_flow.py` is the
@@ -1123,7 +1122,7 @@ error skips the pass.
   nothing (a lost channel) makes the faces show the pattern for that
   frame.
 - **Where the pattern's media layer and a composite's under get theirs.**
-  `pattern.media` wired straight from a channel is the raw channel
+  `pattern.1.media` wired straight from a channel is the raw channel
   texture (`Renderer._channel_layer`), as `view.media` was; from a branch
   it is the branch's picture at its head's size. A composite's `under`
   wired straight from a channel is the composite's own `MediaNode` fit of
@@ -1132,7 +1131,7 @@ error skips the pass.
   (`Composite.under_alpha_of`, the composite's own name; at 1 it paints as
   it is). `view.media` and `backdrop.channel` are not params; `graph.source_into`
   and `graph.channel_into` read which channel a port is fed, through a
-  switch's pick, for the FACES and MEDIA pages and Learn.
+  switch's pick, for the pattern panel and Learn.
 
 **The switch** (plan 33, rows 350 and 352; `graph.SwitchNode`,
 `params.declare_switches`). Kind `switch`, instances `switch`, `switch.2`
@@ -1148,13 +1147,13 @@ at most 256); `Graph.evaluate` skips `run` for a `MAKES` node or an
 `Effect` that is not pulled, and a channel no pulled path reads is not
 uploaded. Changing `select` rebuilds nothing. A pick of off, or of an
 unwired input, reads nothing: the faces show the pattern, a composite's
-under the ground. A switch that picks a channel feeding `pattern.media` reads it
+under the ground. A switch that picks a channel feeding `pattern.1.media` reads it
 raw, as a wire straight in would. The switch sits in GRAPH's MEDIA area.
 
 **Branches and sizes** (plan 33). A picture is made once a frame per
 **size** its consumers ask: the frame-size consumers (an output, a
 composite, the history, `fx`, an `aux`) the frame's,
-`shape.faces` 1024², `pattern.media` its head's own. `Frame.at(size)` is
+`shape.faces` 1024², `pattern.1.media` its head's own. `Frame.at(size)` is
 the frame at another size, with its own pool (`Renderer.pool_at`) and
 data keyed `(name, size)`; `Node.size_for(port, frame)` says what a port
 asks. `Graph.at_frame` stops an effect only the faces read from being
@@ -1921,7 +1920,7 @@ the panel at 540 and the desk takes what is left.
 |---|---|
 | OUTPUT | The master dim; one block per render output (scene / hands / through ticks, its dim, what it shows in words); the screen and fullscreen of output 1; overlay and its click-through, ground and opacity (greyed, with the reason, unless `[output] overlay = true`). |
 | the shape's panel | Not a page: the side pane while the shape node is selected, under its wireframe. **shape**: the cell-count readout and shape name, the shape. **transform**: position x / y, scale (0.005–200×, log, so 1× sits at the knob's noon — far enough out to frame a field of thousands), yaw, pitch, reset. **spin**: the six rotation planes, rotate, the 4D reset, speed, the six plane rates and phases. **look**: brightness, 4D depth, points / lines / faces / 3D, the opacities, screen strokes, what the faces show. **fractal**, only on a fractal: dive, detail, reach, near, additive, to the top. **copies**: instances (0–4096) with Fit beside it and, above one copy, the field rows: layout, motion, amp, rate; spacing, and a lattice's field depth. |
-| FACES | Faces, cut-through and the pattern mix; every pattern as a chip with a live swatch; the pattern on show and its line, ‹ ›; the eight pattern inputs by name, each with what it does on this pattern and what drives it (below). |
+| the faces pattern's panel | Not a page: the side pane while the faces pattern (`pattern.1`) is selected (`ui_pattern.py`). **pattern**: the mix, the pattern group's preset strip, every pattern as a chip with a live swatch; the pattern on show and its line, ‹ ›; while the shape's faces are off a line says so, with a chip that switches them on. **inputs**: the eight pattern inputs by name, each with what it does on this pattern and what drives it; **all neutral**. **media**: the layer over the pattern (the picture wired into `pattern.1.media`): its alpha, size, path, amp and rate. |
 | BITMAP | A bitmap textured onto the faces: file, opacity, scale, mode. |
 | LOOKBACK | The look-back switch and three sections: ECHOES, DREAM, BOTH (§2). |
 | FX | The effect stack (§2). |
@@ -1935,31 +1934,35 @@ the panel at 540 and the desk takes what is left.
 | PRESETS | The preset strip (◀ name ● ▶ · new · save · as), every loadable patch as a list filling the page (click loads; rename, ×), the trash at its foot, your patches under **patches** (rename and ×; a click spawns nothing — spawn is GRAPH's, plan 40), and one line for the show: its name ●, open ▾, save, as, new (§10). |
 | SYSTEM | Cheat sheet and desk-diagram switches, Restart process, hot reload status, the library path, config errors and notes, the dream worker's state, the stall log's line; **devices**: one line per `[[devices]]` entry — `role · kind · status · n sources · last` (MIDI: the port, its binding count, the last message; the pad's road and its GLFW joystick (`glfw 1`, plan 27 B6); the hands' tracker; a sink's `n sinks`, port and what it sent), `error:` lines in the warning colour; **midi**: knob smoothing, the desk log, the learn line; **gamepad**: the sticks' feel (a spring's loadable patch beside it: snappy, smooth, bouncy, wobbly, lazy or custom, each drawn as its curve in the list), its knobs — attack and release, or a spring's perceptual duration and bounce — and beside them the feel's shape (how it carries a jump, a picture of the knobs) over the feel working live: the stick that moved most lately, as read (dim) and after the feel (white), over the last few seconds (`ui_feel.py`). |
 
-**The FACES page** (`ui_patterns.py`), top to bottom:
+**The pattern panel** (`ui_pattern.py`: the faces pattern node `pattern.1`
+selected on GRAPH), top to bottom:
 
-- **Faces**, **Cut-through** and the pattern **mix**.
+- The pattern **mix**, under the pattern group's preset strip.
 - **The patterns**: a chip per pattern, four to a row, each with a small
   live swatch of that pattern on the inputs as they are now; the one on
   show is solid red. Hover: the pattern's one line. Click: show it (one
-  undo step). Right-click: `view.pattern`'s menu, to learn a knob that
+  undo step). Right-click: `pattern.1.mode`'s menu, to learn a knob that
   steps the patterns. The renderer draws the swatches, one a frame, only
-  while the page is open (`Renderer.want_swatches`).
+  while the panel is shown (`Renderer.want_swatches`).
 - **The pattern on show**: its name and its line, ‹ › at the right (round
   the ends). While `patterns.glsl` does not compile the line is the GLSL
   error (in full on hover; the last good version keeps drawing); while
   Faces is off it is "Faces is off" and a **faces on** chip.
 - **INPUTS · <PATTERN>** with **all neutral** (every input back to 1.0, one
-  undo step), and the pattern group's preset strip.
+  undo step).
 - **Eight inputs, two lines each.** First: the name, what it does on this
   pattern, and at the right what drives it — "SUB pushes +0.35", "K3 sets
   it", "macro.4 sets its base", "(off)" — a link to ROUTING filtered to
   that input. An input nothing drives offers **+ SUB** … **+ AIR**
   (inputs 0–5), **+ LFO 1** (HUE) or **+ LFO 2** (SPREAD): a click adds a
   push route at the factory depth into the loaded patch and stays on
-  FACES; ⌘Z takes it back. Second: the slider (`base → effective` while
+  the pattern panel; ⌘Z takes it back. Second: the slider (`base → effective` while
   driven, a white bar at the effective value) and a **1** chip back to
   neutral. On FLAT every row reads "FLAT reads no input", dimmed but
   live.
+- **media**: the layer over the pattern, the picture wired into
+  `pattern.1.media`: its alpha, size, path, amp and rate, each under its name.
+- Any other param of the node (a keyed node's black is clear) under **other**.
 - A faint last line: "right-click an input: learn a knob or a hand".
 
 
@@ -2841,7 +2844,7 @@ step: the trash is their net.
 
 **Module presets** (one group each, `hyperspace.preset/1`) replace only
 their group; each module's strip is on its own page (band on AUDIO,
-patterns on FACES…) with its popup list, save, as and reset — the
+patterns on the pattern panel…) with its popup list, save, as and reset — the
 PRESETS page shows none of them. The analyzer's presets are band module
 presets like any other (§13).
 
@@ -3772,7 +3775,7 @@ What only a person at the machine can check is
   and ROUTING show the W planes turning though the shape does not; only
   the shape's panel's dimmed W keys say they do nothing.
 - **`patterns.glsl` on Apple's GL is unverified**: it was checked only
-  in a container with Mesa (hand check 121). The FACES page's fit is
+  in a container with Mesa (hand check 121). The pattern panel's fit is
   held in the bundled fonts, the same on the Mac (§16).
 - The amber "filled" pad light and the save-as blink use Akai's
   documented velocities and have not been confirmed on an APC40 mk1.

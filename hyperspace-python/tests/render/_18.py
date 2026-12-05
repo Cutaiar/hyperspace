@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from support.faces_view import faces_view
 from support.ghost import tracker
 from support.outputs import VIEW, H, W, fbo, px, scene_view
 from wiredframe import Thru
@@ -17,7 +18,7 @@ from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.params import build_registry
-from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
+from hyperspace.view import SHAPE, ShapeState, shape_of
 from tools.migration.graphmigrate import wired_wiring
 
 ECHOES = 8
@@ -76,7 +77,7 @@ def dim_frames(ctx, r, dim, frames=4, t0=2.0, spin=0.0):
     target = ctx.framebuffer(color_attachments=[ctx.renderbuffer((DW, DH), 4)])
     if dim is not None:
         r.dim = dim
-    s = ViewState(pattern=2, nodes={SHAPE: ShapeState.at(form=10, ang=list(VIEW["ang"]),
+    s = faces_view(mode=2, nodes={SHAPE: ShapeState.at(form=10, ang=list(VIEW["ang"]),
                                                          yaw=VIEW["yaw"], pitch=VIEW["pitch"],
                                                          faces=True)})
     s.nodes["delay.1"] = DelayState(depth=ECHOES)
@@ -140,7 +141,7 @@ class FakeBackend:
 
 def registry():
     chain = Analyzer(Analyser())
-    return build_registry(ViewState(), Control(chain), SimpleNamespace(chain=chain))
+    return build_registry(faces_view(), Control(chain), SimpleNamespace(chain=chain))
 
 
 class Stage:

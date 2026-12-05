@@ -59,8 +59,8 @@ from typing import Any
 from hyperspace.graph import RESERVED
 from hyperspace.view import KEY_KNOBS
 
-# the kinds this step numbers (the shape's own step is `shapeids`, after
-# every older one, which reads a bare `shape`)
+# the kinds this step numbers (the shape's and the faces pattern's own steps are
+# `shapeids` and `patternids`, after every older one, which reads them bare)
 ID_RULE_KINDS = ("composite", "switch", "delay", "resize", "matte", "cut", "segment",
                  "handmask", "bodymask", "cloud")
 _KINDS = frozenset(ID_RULE_KINDS)

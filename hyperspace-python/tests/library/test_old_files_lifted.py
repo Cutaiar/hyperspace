@@ -14,7 +14,7 @@ from support.loadable import boot
 from hyperspace import framewords, loadable
 from hyperspace import graph as G
 from hyperspace.library import LibraryError
-from tools.migration import graphmigrate, loadables
+from tools.migration import graphmigrate, loadables, patternids
 from tools.migration import shows as shows_tool
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -120,17 +120,17 @@ def test_an_old_loadable_with_per_frame_echo_ids_is_lifted_in_seconds(rig):
 def test_a_wired_loadable_saves_as_the_one_schema_it_reads(rig):
     """Every save is the one schema a load reads — the frame edited or not —
     and a schema no build wrote is refused in its words."""
-    assert loadable.VERSIONS == (18,) and loadable.SAVE_SCHEMA == "hyperspace.loadable/18"
+    assert loadable.VERSIONS == (19,) and loadable.SAVE_SCHEMA == "hyperspace.loadable/19"
     rig.loaded_patch.load_doc({"schema": loadable.SAVE_SCHEMA, "name": "edited", "values": {},
                                "graph": copy.deepcopy(framewords.FACTORY_SECTION)})
     section = rig.loaded_patch.graph.free_doc()
     assert section["frame"] == "wired"
     edited = {**section, "wires": [w for w in section["wires"]
                                    if w["to"] != "lookback.capture"]}
-    assert rig.loaded_patch.document("edited")["schema"] == "hyperspace.loadable/18"
+    assert rig.loaded_patch.document("edited")["schema"] == "hyperspace.loadable/19"
     rig.loaded_patch.graph.land(G.read_graph(edited), edited)
     doc = rig.loaded_patch.document("edited")
-    assert doc["schema"] == "hyperspace.loadable/18" and doc["graph"] == edited
+    assert doc["schema"] == "hyperspace.loadable/19" and doc["graph"] == edited
     (rig.home / "loadable").mkdir(parents=True, exist_ok=True)
     (rig.home / "loadable" / "eleven.json").write_text(json.dumps(
         {"schema": "hyperspace.preset/11", "name": "ELEVEN"}))
@@ -296,7 +296,7 @@ def test_an_install_in_old_ids_is_tidied_and_a_current_one_is_left():
 
 
 def test_the_bitmap_ids_become_the_medias_on_any_schema():
-    """The one bitmap file's ids: its alpha is the media's (the file's own
+    """The one bitmap file's ids: its alpha is the faces pattern's media alpha (the file's own
     media alpha wins), every row and macro onto it moves, the file it named
     is said, the rest of its values dropped; a current file too."""
     doc = {"schema": loadable.SAVE_SCHEMA, "name": "B",
@@ -305,15 +305,19 @@ def test_the_bitmap_ids_become_the_medias_on_any_schema():
            "desk": [{"source": "cc:0:54", "target": "view.bmp_alpha", "op": "abs"}],
            "macros": {"macro.1": {"subs": [{"base": "view.bmp_alpha", "from": 0, "to": 1}]}}}
     out, notes = loadables.bitmap_ids(doc)
-    assert out["values"] == {"view.media_alpha": 0.4}
+    assert out["values"] == {"pattern.1.media_alpha": 0.4}
     assert notes == ["bitmap file a.png is no longer read: put it on a media channel"]
-    assert {r["target"] for r in out["routes"] + out["desk"]} == {"view.media_alpha"}
-    assert out["macros"]["macro.1"]["subs"][0]["base"] == "view.media_alpha"
+    assert {r["target"] for r in out["routes"] + out["desk"]} == {"pattern.1.media_alpha"}
+    assert out["macros"]["macro.1"]["subs"][0]["base"] == "pattern.1.media_alpha"
     assert loadables.bitmap_ids(out) == (out, [])
     both = {**doc, "values": {"view.bmp_alpha": 0.4, "view.media_alpha": 0.9}}
     assert loadables.bitmap_ids(both)[0]["values"] == {"view.media_alpha": 0.9}
+    # (the tool names it as today, the faces pattern's; with no pattern node in
+    # the file's graph its value is dropped, said)
     got = loadables.migrate(doc)
-    assert got.doc["desk"][0]["target"] == "view.media_alpha" and got.notes == notes
+    assert got.doc["desk"][0]["target"] == "pattern.1.media_alpha"
+    assert got.notes == [*notes, patternids.NO_PATTERN_DROPPED.format(
+        ids="pattern.1.media_alpha", node="pattern.1")]
 
 
 def test_apply_moves_what_an_older_build_left_in_the_library_and_the_home(tmp_path,
@@ -352,7 +356,7 @@ def test_apply_moves_what_an_older_build_left_in_the_library_and_the_home(tmp_pa
         "tempo.bpm": 120.0}
     assert not (lib / "patches" / "dream").exists()
     trip = machine / "trash" / "loadable" / "party" / "trip.20261101-010101.json"
-    assert json.loads(trip.read_text())["desk"][0]["target"] == "view.media_alpha"
+    assert json.loads(trip.read_text())["desk"][0]["target"] == "pattern.1.media_alpha"
     assert not (machine / "trash" / "presets").exists()
     assert not (machine / "trash" / "projects").exists()
     # the trashed show is a restorable install now

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from support.faces_view import faces_view
 from support.graphview import stacked
 from support.media_render import RED, Still, _draw, _media, _renderer, _rgba
 from support.outputs import wired
@@ -27,9 +28,8 @@ def _view(**kw) -> View:
 
 
 def _faces(**kw):
-    from hyperspace.view import ViewState
 
-    return ViewState(media_scale=1.0, **kw, nodes={SHAPE: ShapeState.at(form=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25, faces=True, lines=False, points=False, bright=2.0, zoom=1.6)})
+    return faces_view(media_scale=1.0, **kw, nodes={SHAPE: ShapeState.at(form=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25, faces=True, lines=False, points=False, bright=2.0, zoom=1.6)})
 
 
 def _pic(ctx, r, s, size=(96, 64), frames=1):
@@ -109,13 +109,13 @@ def test_the_channels_are_wire_sources_and_nothing_wires_into_one():
 @pytest.mark.slow
 def test_a_channel_wired_to_the_faces_pattern_is_drawn_on_the_faces(ctx):
     """A red still on channel c wired into the pattern's layer (`media.c →
-    pattern.media`): the faces are red where the bitmap was drawn;
+    pattern.1.media`): the faces are red where the bitmap was drawn;
     unwired is the frame with no media (the wire is the layer)."""
     m = _media(c=Still(_rgba(16, 9)))
     plain = _pic(ctx, _renderer(ctx), _faces(), size=(160, 120))
     off = _pic(ctx, _renderer(ctx, m), _faces(), size=(160, 120))
     assert np.array_equal(off, plain)
-    r = _renderer(ctx, m, wires=[G.Wire("media.c", "pattern.media")])
+    r = _renderer(ctx, m, wires=[G.Wire("media.c", "pattern.1.media")])
     on = _pic(ctx, r, _faces(), size=(160, 120))
     h, w = on.shape[:2]
     centre = on[h // 2 - 4: h // 2 + 4, w // 2 - 4: w // 2 + 4, :3].reshape(-1, 3)
@@ -125,7 +125,7 @@ def test_a_channel_wired_to_the_faces_pattern_is_drawn_on_the_faces(ctx):
     base = plain[h // 2, w // 2, :3]
     assert abs(int(base[0]) - int(base[1])) < 10
     # a channel with nothing on it draws the plain faces
-    r = _renderer(ctx, m, wires=[G.Wire("media.e", "pattern.media")])
+    r = _renderer(ctx, m, wires=[G.Wire("media.e", "pattern.1.media")])
     assert np.array_equal(_pic(ctx, r, _faces(), size=(160, 120)), plain)
 
 
@@ -139,15 +139,14 @@ def test_a_channel_on_an_aux_is_drawn_at_the_mix(ctx):
     r.fx.state.values["blend.1"].update(on=True, mix=1.0, mode=0)
     # (blend in the run, as a load lands it, its aux wired)
     r.wiring = wired_wiring(wired(r, {"wires": [{"from": "media.a", "to": "blend.1.aux"}]}))
-    from hyperspace.view import ViewState
 
-    pic = _pic(ctx, r, ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)}),
+    pic = _pic(ctx, r, faces_view(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)}),
                frames=2)
     assert "blend.1" in r.stats["effects"]
     assert (pic[..., :3] == RED).all()
     # the blend's mix is the amount: half the still over the black ground
     r.fx.state.values["blend.1"]["mix"] = 0.5
-    half = _pic(ctx, r, ViewState(nodes={SHAPE: ShapeState(lines=False, points=False,
+    half = _pic(ctx, r, faces_view(nodes={SHAPE: ShapeState(lines=False, points=False,
                                                            faces=False)}))
     assert abs(half[10, 10, 0] - 128) <= 2 and half[10, 10, 1] == 0
 

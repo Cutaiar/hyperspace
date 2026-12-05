@@ -220,7 +220,7 @@ def test_picking_an_outputs_picture_wires_it_and_already_so_pushes_nothing(tmp_p
     spec = G.read_graph(DEFAULT)
     got = graphview.picture_choices(spec, "output.2.image", reg)
     # the faces' pattern is a picture of the graph's: a wire's
-    assert got == ["as All outputs", "nothing", "delay.1", "pattern", "scene", "hands.1.layer",
+    assert got == ["as All outputs", "nothing", "delay.1", "pattern.1", "scene", "hands.1.layer",
                    "fade.1", "trail.1", "composite.1", "resize.1", "channel.b", "channel.c"]
     assert graphview.picture_choices(spec, "output.all.image", reg)[-2:] == [
         "channel.b", "channel.c"]

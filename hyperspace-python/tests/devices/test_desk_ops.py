@@ -12,7 +12,7 @@ from hyperspace import apc40
 from hyperspace.midi import Binding
 from hyperspace.params import CHASE_PARAM, Kind
 from hyperspace.routing import ABS14
-from hyperspace.view import shape_of
+from hyperspace.view import pattern_of, shape_of
 
 
 @pytest.fixture()
@@ -52,7 +52,7 @@ def test_abs_rows_set_the_norm(rig):
     assert g.norm == 1.0
 
     # an abs knob on the pattern enum lands every pattern, in order, its ring following
-    # `view.pattern` is an enum on an absolute knob. Turned from one end to the other
+    # `pattern.1.mode` is an enum on an absolute knob. Turned from one end to the other
     # and back, it lands on every pattern, one step at a time, in order (never a skip,
     # never a jump back), each value where `set_norm` puts it, and the ring follows the
     # pattern the knob landed on. The knob smoothing never glides an enum (it is a
@@ -63,9 +63,9 @@ def test_abs_rows_set_the_norm(rig):
     slew0 = m.table.slew
     m.table.slew = 0.12                               # smoothing on, as in the app
     (row,) = [b for b in m.table.desk() if b.source == "cc:*:19"]
-    assert (row.target, row.op, row.feedback, row.layer) == ("view.pattern", "abs", "ring",
+    assert (row.target, row.op, row.feedback, row.layer) == ("pattern.1.mode", "abs", "ring",
                                                              "preset")
-    p = rig.reg["view.pattern"]
+    p = rig.reg["pattern.1.mode"]
     n = len(PATTERNS)
     assert p.kind is Kind.ENUM and p.steps == n - 1
     for x in m.bindings:
@@ -83,7 +83,7 @@ def test_abs_rows_set_the_norm(rig):
     up = seen[:n]
     assert up == list(range(n))                                   # every pattern, in order
     assert seen[n - 1:] == list(range(n - 1, -1, -1))             # and back down
-    assert rig.view.pattern == 0
+    assert pattern_of(rig.view).mode == 0
     # a global-layer abs row sets each meta param's norm, unmodulated
     m.table.slew = slew0
     for i, pid in enumerate(["master.gain", "master.dyn", "master.trim", "band.0.post",

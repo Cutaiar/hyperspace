@@ -54,7 +54,7 @@ def test_declared_params_start_at_the_undriven_look_and_write_their_objects(rig)
         assert reg[f"shape.1.rate.{name}"].value == 1.0
         assert reg[f"shape.1.phase.{name}"].value == 0.0
     for k in range(8):
-        assert reg[f"pattern.mod.{k}"].value == 1.0
+        assert reg[f"pattern.1.mod.{k}"].value == 1.0
     assert reg["shape.1.position.x"].value == 0.0 and reg["shape.1.position.y"].value == 0.0
     assert reg["view.test_file"].kind is Kind.TEXT
     reg["shape.1.position.x"].set_value(2.5)     # world units, ±12

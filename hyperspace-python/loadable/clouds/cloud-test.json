@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/18",
+ "schema": "hyperspace.loadable/19",
  "name": "cloud-test",
  "graph": {
   "frame": "wired",
@@ -68,21 +68,6 @@
   "view.inst_fit": false,
   "view.inst_spacing": 1.0,
   "view.inst_persp": 0.5,
-  "view.pattern": 0,
-  "view.pattern_mix": 1.0,
-  "view.media_alpha": 1.0,
-  "view.media_scale": 0.9,
-  "view.media_mode": 0,
-  "view.media_amp": 0.15,
-  "view.media_rate": 1.0,
-  "pattern.mod.0": 1.0,
-  "pattern.mod.1": 1.0,
-  "pattern.mod.2": 1.0,
-  "pattern.mod.3": 1.0,
-  "pattern.mod.4": 1.0,
-  "pattern.mod.5": 1.0,
-  "pattern.mod.6": 1.0,
-  "pattern.mod.7": 1.0,
   "channel.a.slot": 0.0,
   "channel.a.fit": 0,
   "channel.a.rate": 1.0,
@@ -377,7 +362,7 @@
   },
   {
    "source": "cc:*:19",
-   "target": "view.pattern",
+   "target": "pattern.1.mode",
    "op": "abs",
    "feedback": "ring"
   },
@@ -401,7 +386,7 @@
   },
   {
    "source": "cc:0:51",
-   "target": "view.pattern_mix",
+   "target": "pattern.1.mix",
    "op": "abs",
    "feedback": "ring"
   },
@@ -419,7 +404,7 @@
   },
   {
    "source": "cc:0:54",
-   "target": "view.media_alpha",
+   "target": "pattern.1.media_alpha",
    "op": "abs",
    "feedback": "ring"
   },

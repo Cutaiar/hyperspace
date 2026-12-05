@@ -55,7 +55,7 @@ PATTERN = "→ pattern media"
 UNREACHED = "reaches nothing"
 UNFED = FED_BY_NOTHING      # nothing wired into its input, so never built (`graph.hungry`)
 # a picture port's sink → the group it ends in (an output, an aux: by name)
-_ENDS = {"shape.1.faces": FACES, "pattern.media": PATTERN,
+_ENDS = {"shape.1.faces": FACES, "pattern.1.media": PATTERN,
          "fx.image": RUN, "output.all.image": RUN}     # (a wired frame's run's end)
 IDLE_ALPHA = 0.45   # how much of an idle strip's rows shows through the veil
 # the idle notice's plate: its padding, and how much of the amber its ground and edge take

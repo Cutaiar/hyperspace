@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/18",
+ "schema": "hyperspace.loadable/19",
  "name": "distort-blocks-swap",
  "note": "Cells trade places with their neighbours, whole cells at a time. The sub band pushes Amount. The right hand's height brings in the colour split; the left hand's height moves the cell size.",
  "graph": {
@@ -16,7 +16,7 @@
     "to": "scene.geometry"
    },
    {
-    "from": "pattern",
+    "from": "pattern.1",
     "to": "shape.1.faces"
    },
    {
@@ -46,7 +46,7 @@
   "hands.1.alpha": 0.35,
   "shape.1.form": 55,
   "shape.1.faces": true,
-  "view.pattern": 2,
+  "pattern.1.mode": 2,
   "shape.1.speed": 0.3,
   "shape.1.bright": 1.35,
   "shape.1.scale": 1.5,

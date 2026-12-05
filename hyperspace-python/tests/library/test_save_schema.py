@@ -15,7 +15,7 @@ from hyperspace.library import LibraryError
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "merge-31-32"
 V2, V3, V4 = "hyperspace.preset/2", "hyperspace.preset/3", "hyperspace.preset/4"
-V6 = "hyperspace.loadable/18"
+V6 = "hyperspace.loadable/19"
 CLIP = "shared:loops/tunnel.mp4"
 
 
@@ -60,7 +60,7 @@ def _pattern_and_bin(app) -> None:
 
 
 def test_the_app_reads_one_schema_and_the_tool_every_older_one():
-    assert loadable.VERSIONS == (18,) and loadable.SAVE_SCHEMA == V6
+    assert loadable.VERSIONS == (19,) and loadable.SAVE_SCHEMA == V6
     assert all(schema.is_old(v) for v in (V2, V3, V4, "hyperspace.loadable/12", "hyperspace.loadable/13"))
     assert not schema.is_old(V6) and not schema.is_old("hyperspace.preset/1")
 
@@ -138,17 +138,23 @@ def test_a_media_value_is_saved_wherever_it_stands(app):
     """A media value is written whatever it is — at the group's default
     module's value or at the build default — so a reload lands it rather
     than the module's."""
+    from hyperspace import graph as G
+
     reg, lib = app.reg, app.lib
-    build = reg["view.media_alpha"].value
-    reg["view.media_alpha"].set(0.5)
-    lib.save_as("view", "default")                 # the view group's default module
-    assert lib.defaults("view")["view.media_alpha"] == pytest.approx(0.5)
+    spec = G.read_graph({"frame": "wired", "wires": [
+        {"from": "shape.1", "to": "scene.geometry"}, {"from": "pattern.1", "to": "shape.1.faces"},
+        {"from": "scene", "to": "output.all.image"}]})
+    app.loaded_patch.graph.land(spec, spec.to_json())     # the faces pattern, its params
+    build = reg["pattern.1.media_alpha"].value
+    reg["pattern.1.media_alpha"].set(0.5)
+    lib.save_as("pattern", "default")              # the pattern group's default module
+    assert lib.defaults("pattern")["pattern.1.media_alpha"] == pytest.approx(0.5)
     doc = app.loaded_patch.document("x")
-    assert doc["schema"] == V6 and doc["values"]["view.media_alpha"] == pytest.approx(0.5)
-    reg["view.media_alpha"].set(build)
+    assert doc["schema"] == V6 and doc["values"]["pattern.1.media_alpha"] == pytest.approx(0.5)
+    reg["pattern.1.media_alpha"].set(build)
     doc = app.loaded_patch.document("x")
-    assert doc["schema"] == V6 and doc["values"]["view.media_alpha"] == build
+    assert doc["schema"] == V6 and doc["values"]["pattern.1.media_alpha"] == build
     app.loaded_patch.save_as("x")
-    reg["view.media_alpha"].set(0.5)
+    reg["pattern.1.media_alpha"].set(0.5)
     assert app.loaded_patch.load("x") == []
-    assert reg["view.media_alpha"].value == build
+    assert reg["pattern.1.media_alpha"].value == build

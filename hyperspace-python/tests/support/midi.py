@@ -15,9 +15,9 @@ from hyperspace.library import Library
 from hyperspace.loadable import LoadedPatch
 from hyperspace.midi import MidiIO
 from hyperspace.overlay import Output
-from hyperspace.params import build_registry
+from hyperspace.params import build_registry, declare_nodes
 from hyperspace.routing import Router
-from hyperspace.view import ViewState
+from hyperspace.view import PATTERN, ViewState
 
 
 class FakeIn:
@@ -55,6 +55,7 @@ def rig(tmp_path):
     lib = Library(tmp_path)
     project = lib.install
     reg = build_registry(view, control, audio, project)
+    declare_nodes(reg, "pattern", [PATTERN])      # the faces pattern node: the map's rows reach it
     lib.on_layout("band", control.apply_layout, control.layout_values)
     lib.extra("band", lambda: {"layout": chain.layout()})
     control.library = lib
@@ -99,7 +100,7 @@ TICK = 1 / 64               # a frame, exact in binary: so are the sums below
 GLIDE = 0.125               # desk.slew for these tests: eight frames
 
 
-K_MIX = 0x33                # track knob 4 on the patch layer: view.pattern_mix, 100 detents
+K_MIX = 0x33                # track knob 4 on the patch layer: pattern.1.mix, 100 detents
 
 
 def slew_rig(rig, seconds=GLIDE):

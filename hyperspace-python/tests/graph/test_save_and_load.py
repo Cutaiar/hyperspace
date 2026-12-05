@@ -30,7 +30,7 @@ FULL_WIRES = [
     ("cut.1", "acid.1.image"), ("acid.1", "output.all.image"),
     ("scene", "acid.1.slot.2.image"), ("acid.1.slot.2", "output.2.image"),
     ("hands.1.layer", "output.all.hands"), ("hands.1.layer", "output.all.guide"),
-    ("pattern", "shape.1.faces"), ("scene.cover", "cut.1.mask"),
+    ("pattern.1", "shape.1.faces"), ("scene.cover", "cut.1.mask"),
     ("hands.1", "hands.1.layer.hands"), ("hands.1", "hands.1.guide.hands")]
 
 RUN = ("frame", "fx.image")
@@ -53,7 +53,7 @@ def test_every_frame_kind_and_its_wires_write_back_as_they_were_read():
     assert [w.to_json() for w in spec.wires] == [{"from": a, "to": b} for a, b in FULL_WIRES]
     for at, name, js in ((G.SceneAt(), "scene", {"kind": "scene"}),
                          (G.ShapeAt(), "shape.1", {"kind": "shape"}),
-                         (G.PatternAt(), "pattern", {"kind": "pattern"}),
+                         (G.PatternAt(), "pattern.1", {"kind": "pattern"}),
                          (G.LayerAt(), "hands.1.layer", {"kind": "layer"}),
                          (G.LayerAt(3), "hands.3.layer", {"kind": "layer", "instance": 3}),
                          (G.GuideAt(), "hands.1.guide", {"kind": "guide"}),

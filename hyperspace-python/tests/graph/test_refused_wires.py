@@ -131,7 +131,7 @@ def test_geometry_and_ground_go_only_where_they_belong():
 def test_a_switch_takes_eight_pictures_and_a_ninth_is_dropped():
     nodes = [{"kind": "switch"}]
     spec = G.read_graph(wired(("channel.a", "switch.1.in1"), ("channel.h", "switch.1.in8"),
-                              ("switch.1", "pattern.media"), ("pattern", "output.all.image"),
+                              ("switch.1", "pattern.1.media"), ("pattern.1", "output.all.image"),
                               nodes=nodes))
     assert not spec.notes
     assert G.reaches(spec) >= {"channel.a", "channel.h", "switch.1"}

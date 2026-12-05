@@ -34,7 +34,7 @@ SAVED = M.SAVE_SCHEMA           # what a save writes
 # its look-back off in the old values — none drawn)
 TODAY = [("shape.1", "scene.geometry"), ("scene", "output.all.image"),
          ("hands.1.layer", "output.all.hands"), ("hands.1.layer", "output.all.guide"),
-         ("pattern", "shape.1.faces"), ("hands.1", "hands.1.layer.hands")]
+         ("pattern.1", "shape.1.faces"), ("hands.1", "hands.1.layer.hands")]
 
 
 def _views(n: int = 2) -> list[View]:

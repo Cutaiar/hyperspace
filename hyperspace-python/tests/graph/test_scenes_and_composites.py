@@ -58,25 +58,25 @@ def _wiring(*pairs, nodes=()):
 def test_the_faces_read_only_what_is_wired_into_them(ctx):
     vs = [View(S(), (64, 48))]
     bare = G.build_graph(vs, _wiring(*BASE), effects=("acid.1",))
-    assert "pattern" not in bare.nodes and bare.nodes["shape.1"].inputs["faces"] is None
-    flat = G.build_graph(vs, _wiring(*BASE, ("pattern", "shape.1.faces")), effects=("acid.1",))
-    assert flat.nodes["shape.1"].inputs["faces"] is flat.nodes["pattern"]
+    assert "pattern.1" not in bare.nodes and bare.nodes["shape.1"].inputs["faces"] is None
+    flat = G.build_graph(vs, _wiring(*BASE, ("pattern.1", "shape.1.faces")), effects=("acid.1",))
+    assert flat.nodes["shape.1"].inputs["faces"] is flat.nodes["pattern.1"]
     assert G.Shape.INPUTS == {"faces": G.IMAGE}
     assert G.PatternNode.KIND == "pattern" and G.PatternNode.INPUTS == {"media": G.IMAGE}
     assert G.PatternNode.OUTPUT == G.IMAGE and G.PatternNode.MAKES
     acid = [{"kind": "effect", "file": "acid"}]
-    g = G.build_graph(vs, _wiring(("shape.1", "scene.geometry"), ("pattern", "acid.1.image"),
+    g = G.build_graph(vs, _wiring(("shape.1", "scene.geometry"), ("pattern.1", "acid.1.image"),
                                   ("acid.1", "shape.1.faces"), ("scene", "output.all.image"),
                                   nodes=acid), effects=("acid.1",))
-    pat, acid = g.nodes["pattern"], g.nodes["acid.1"]
+    pat, acid = g.nodes["pattern.1"], g.nodes["acid.1"]
     assert isinstance(pat, G.PatternNode) and acid.inputs["image"] is pat
     assert g.nodes["shape.1"].inputs["faces"] is acid and "acid.1" not in g.run
     order = [n.name for n in g.order]
-    assert order.index("pattern") < order.index("acid.1") < order.index("shape.1")
+    assert order.index("pattern.1") < order.index("acid.1") < order.index("shape.1")
     # a channel straight into the pattern's layer: no fitted node of its own
-    g = G.build_graph(vs, _wiring(*BASE, ("channel.a", "pattern.media"),
-                                  ("pattern", "shape.1.faces")))
-    assert g.nodes["pattern"].channel == "a"
+    g = G.build_graph(vs, _wiring(*BASE, ("channel.a", "pattern.1.media"),
+                                  ("pattern.1", "shape.1.faces")))
+    assert g.nodes["pattern.1"].channel == "a"
     assert not [n for n in g.nodes if n.startswith(("media", "channel"))]
     assert g.timed == flat.timed
     # a branch under the scene, at the composite's own under alpha

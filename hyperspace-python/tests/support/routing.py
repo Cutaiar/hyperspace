@@ -11,12 +11,13 @@ from hyperspace.control import Control
 from hyperspace.deck import Mix, register_xfade
 from hyperspace.library import Library
 from hyperspace.overlay import Output
-from hyperspace.params import build_registry
-from hyperspace.view import ViewState
+from hyperspace.params import build_registry, declare_nodes
+from hyperspace.view import PATTERN, ViewState
 
 
 def rig(sr: float = 48_000.0, tmp_path: Path | None = None, full: bool = False):
-    """A registry over a legacy-layout analyzer; `full` adds the app-level
+    """A registry over a legacy-layout analyzer, with the faces pattern node
+    (`pattern.1`); `full` adds the app-level
     params (panel, audio transport, overlay, themes) the factory table names."""
     chain = Analyzer(Analyser(sr), default_params(), layout=legacy_layout())
     control = Control(chain)
@@ -25,6 +26,8 @@ def rig(sr: float = 48_000.0, tmp_path: Path | None = None, full: bool = False):
     lib = Library(tmp_path) if full else None
     project = lib.install if full else None
     reg = build_registry(view, control, audio, project)
+    # the faces pattern node, as a loadable patch's graph that holds it declares it
+    declare_nodes(reg, "pattern", [PATTERN])
     if full:
         lib.attach(reg)
     if full:
@@ -61,6 +64,6 @@ def legacy6_routes() -> list:
 
     rows = [Binding(f"lane:{i}", f"shape.1.rate.{b.pl}", "push", b.dir * ROT_DEPTH,
                     scale="master.gain") for i, b in enumerate(BANDS)]
-    rows += [Binding(f"lane:{i}", f"pattern.mod.{i}", "push", PATTERN_DEPTH)
+    rows += [Binding(f"lane:{i}", f"pattern.1.mod.{i}", "push", PATTERN_DEPTH)
              for i in range(len(BANDS))]
     return rows

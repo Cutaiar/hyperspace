@@ -4,6 +4,7 @@ it moves no output pixel."""
 from __future__ import annotations
 
 import pytest
+from support.faces_view import faces_view
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
 from hyperspace import graphview, ui_graph
@@ -88,7 +89,6 @@ def test_drawing_swatches_moves_no_output_pixel():
     import numpy as np
 
     from hyperspace.render import N_PATTERNS, SWATCH, SWATCH_HOLD, Renderer
-    from hyperspace.view import ViewState
     try:
         ctx = moderngl.create_context(standalone=True)
     except Exception as e:  # noqa: BLE001 — any GL failure means skip
@@ -96,7 +96,7 @@ def test_drawing_swatches_moves_no_output_pixel():
     try:
         r = Renderer(ctx)
         fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((160, 120))])
-        s = ViewState(pattern=1, nodes={SHAPE: ShapeState(form=3, faces=True)})
+        s = faces_view(mode=1, nodes={SHAPE: ShapeState(form=3, faces=True)})
 
         def frame(t):
             fbo.use()

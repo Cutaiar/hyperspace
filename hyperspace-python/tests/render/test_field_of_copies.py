@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from support.faces_view import faces_view, pattern_state
 from support.outputs import with_echoes
 
 from hyperspace import field as F
@@ -41,7 +42,7 @@ PLACEMENT = ("zoom", "pan", "yaw", "pitch")
 def _view(n, layout=0, **kw) -> ViewState:
     """`n` copies in `layout`, `kw` the deck's or, for its placement (`zoom`,
     `pan`, `yaw`, `pitch`), its shape's."""
-    s = ViewState(instances=n, inst_layout=layout)
+    s = faces_view(instances=n, inst_layout=layout)
     for k, v in kw.items():
         setattr(shape_of(s) if k in PLACEMENT else s, k, v)
     return s
@@ -76,7 +77,7 @@ def _run(s: ViewState, frames: int) -> list[tuple[float, float]]:
     out = []
     for _ in range(frames):
         s.integrate(DT)
-        out.append((s.inst_phase, s.media_phase))
+        out.append((s.inst_phase, pattern_state(s).media_phase))
     return out
 
 
@@ -129,7 +130,7 @@ def test_a_brick_takes_the_screens_shape_about_the_centre():
 
 
 def test_a_clouds_copies_integrate_their_rate_as_the_shapes():
-    s = ViewState()
+    s = faces_view()
     s.nodes["cloud.1"] = CloudState(inst_rate=2.0)
     s.integrate(0.5)
     assert s.nodes["cloud.1"].inst_phase == pytest.approx(1.0)
@@ -167,19 +168,19 @@ def test_a_rate_step_changes_the_slope_never_the_position(motion):
     seconds in at rate 1, the field's rate nudged to 1.5 in one frame: the
     copies move no further across the step than one frame's motion at the
     new rate."""
-    s = ViewState(inst_rate=1.0, media_rate=1.0)
+    s = faces_view(inst_rate=1.0, media_rate=1.0)
     _run(s, 60)
-    assert s.inst_phase == pytest.approx(1.0) and s.media_phase == pytest.approx(1.0)
-    before = (s.inst_phase, s.media_phase)
-    s.inst_rate, s.media_rate = 6.0, 0.0           # a knob step on each
-    assert (s.inst_phase, s.media_phase) == before  # the step alone moves nothing
+    assert s.inst_phase == pytest.approx(1.0) and pattern_state(s).media_phase == pytest.approx(1.0)
+    before = (s.inst_phase, pattern_state(s).media_phase)
+    s.inst_rate, pattern_state(s).media_rate = 6.0, 0.0           # a knob step on each
+    assert (s.inst_phase, pattern_state(s).media_phase) == before  # the step alone moves nothing
     s.integrate(DT)
     assert s.inst_phase - before[0] == pytest.approx(6.0 * DT)   # the new slope
-    assert s.media_phase == pytest.approx(before[1])               # rate 0: it stands
+    assert pattern_state(s).media_phase == pytest.approx(before[1])               # rate 0: it stands
     _run(s, 59)
     assert s.inst_phase == pytest.approx(1.0 + 6.0)
 
-    s = ViewState(instances=19, inst_layout=0, inst_motion=motion, inst_amp=0.5,
+    s = faces_view(instances=19, inst_layout=0, inst_motion=motion, inst_amp=0.5,
                   inst_rate=1.0)
     _run(s, 600)
     w, h = 1600, 900
@@ -196,7 +197,7 @@ def test_a_rate_step_changes_the_slope_never_the_position(motion):
     assert across <= max(steps) * 1.05 + 1e-3, (across, max(steps))
     # and the harness can see a jump: t × rate would have moved them
     t = 600 * DT
-    old = _field(ViewState(instances=19, inst_layout=0, inst_motion=motion, inst_amp=0.5,
+    old = _field(faces_view(instances=19, inst_layout=0, inst_motion=motion, inst_amp=0.5,
                             inst_phase=(t + DT) * 1.5), w, h)
     assert _max_step(before, old) > 3 * max(steps)
 
@@ -238,7 +239,7 @@ def test_any_count_layout_and_motion_gives_finite_copies_and_draws(request):
 
     ctx = request.getfixturevalue("ctx")    # the rows above need no GL
     r = Renderer(ctx)
-    s = H._layout_view(0, inst_amp=1.0, inst_rate=6.0, faces=False, pattern=0)
+    s = H._layout_view(0, inst_amp=1.0, inst_rate=6.0, faces=False, mode=0)
     for layout in (0, 1, 2):
         for motion in (0, 1, 2, 3):
             s.inst_layout, s.inst_motion = layout, motion
@@ -461,7 +462,7 @@ def test_grid_layout_is_the_frame_it_was(ctx, monkeypatch):
 def test_instances_grid(ctx):
     from hyperspace.render import render_offscreen
 
-    s = ViewState(instances=9, nodes={SHAPE: ShapeState.at(form=0, ang=list(H.VIEW["ang"]),
+    s = faces_view(instances=9, nodes={SHAPE: ShapeState.at(form=0, ang=list(H.VIEW["ang"]),
                                                            zoom=0.25)})
     img = render_offscreen(s, 800, 600, ctx=ctx)
     assert ctx.error == "GL_NO_ERROR"
@@ -498,20 +499,20 @@ def test_seeding_then_integrating_is_rate_times_t(t):
     """`seed_phases(t)` (a pinned clock's start: the golden harness, the
     shot tools) then k frames of `integrate` read (t + k·dt) · rate,
     wrapped."""
-    s = ViewState(inst_rate=1.4, media_rate=0.7)
+    s = faces_view(inst_rate=1.4, media_rate=0.7)
     s.seed_phases(t)
     _run(s, 30)
     end = t + 30 * DT
     assert s.inst_phase == pytest.approx((end * 1.4) % INST_PERIOD, abs=1e-9)
-    assert s.media_phase == pytest.approx((end * 0.7) % MEDIA_PERIOD, abs=1e-9)
+    assert pattern_state(s).media_phase == pytest.approx((end * 0.7) % MEDIA_PERIOD, abs=1e-9)
 
 
 def test_takes_offset_is_the_scene_passs_rule():
-    assert F.takes_offset(ViewState(instances=1))
-    assert F.takes_offset(ViewState(instances=7, inst_layout=0))
-    assert not F.takes_offset(ViewState(instances=1, inst_fit=True))
+    assert F.takes_offset(faces_view(instances=1))
+    assert F.takes_offset(faces_view(instances=7, inst_layout=0))
+    assert not F.takes_offset(faces_view(instances=1, inst_fit=True))
     lattice = next(i for i in range(len(F.NAMES)) if F.is_3d(i))
-    assert not F.takes_offset(ViewState(instances=7, inst_layout=lattice))
+    assert not F.takes_offset(faces_view(instances=7, inst_layout=lattice))
 
 
 def test_the_cull_drops_only_copies_wholly_off_screen():
@@ -532,7 +533,7 @@ def test_the_cull_drops_only_copies_wholly_off_screen():
 
 @pytest.mark.parametrize("name", ("render.py", "field.py"))
 def test_the_draw_reads_the_phase_never_the_rate(name):
-    """No `t * s.media_rate` / `t * s.inst_rate`: the draw reads no rate at
+    """No `t * media_rate` / `t * s.inst_rate`: the draw reads no rate at
     all — the host integrated it into the phase."""
     assert _rate_reads(name) == [], f"{name} reads a rate (lines {_rate_reads(name)})"
 
@@ -581,9 +582,9 @@ def test_the_face_picture_follows_instances_and_zero(ctx):
 
 def test_the_phases_run_while_the_turn_is_paused():
     """`playing` pauses the turn; the field and the path still run."""
-    s = ViewState(nodes={SHAPE: ShapeState(playing=False)})
+    s = faces_view(nodes={SHAPE: ShapeState(playing=False)})
     _run(s, 30)
-    assert s.inst_phase == pytest.approx(0.5) and s.media_phase == pytest.approx(0.5)
+    assert s.inst_phase == pytest.approx(0.5) and pattern_state(s).media_phase == pytest.approx(0.5)
 
 
 @pytest.mark.parametrize("motion", (1, 2, 3))
@@ -598,14 +599,14 @@ def test_the_wrap_is_a_whole_period_and_moves_no_copy(motion, layout):
     for k in (1.0, 0.7, 0.9):
         assert math.isclose(math.sin(k * INST_PERIOD), 0.0, abs_tol=1e-12)
         assert math.isclose(math.cos(k * INST_PERIOD), 1.0, abs_tol=1e-12)
-    s = ViewState(inst_rate=6.0, media_rate=6.0)
+    s = faces_view(inst_rate=6.0, media_rate=6.0)
     for _ in range(60 * 20):                        # 20 s at the top of the knob
         s.integrate(DT)
-        assert 0.0 <= s.inst_phase < INST_PERIOD and 0.0 <= s.media_phase < MEDIA_PERIOD
+        assert 0.0 <= s.inst_phase < INST_PERIOD and 0.0 <= pattern_state(s).media_phase < MEDIA_PERIOD
     assert s.inst_phase == pytest.approx((6.0 * 20) % INST_PERIOD, abs=1e-9)
 
     def at(ph):
-        return _field(ViewState(instances=19, inst_layout=layout, inst_motion=motion,
+        return _field(faces_view(instances=19, inst_layout=layout, inst_motion=motion,
                                  inst_amp=0.5, inst_phase=ph), 1600, 900)
     for ph in (0.3, 2.0):
         assert np.allclose(at(ph), at(ph + INST_PERIOD), atol=1e-2)

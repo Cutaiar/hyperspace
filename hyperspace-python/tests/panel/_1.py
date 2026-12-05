@@ -12,7 +12,7 @@ from support.fx import PageRig
 from support.ui_shell import SHAPE_BODY, build_rig, frame, page_frame, shape_frame
 from ui_driver import Driver
 
-from hyperspace import fx, ui, ui_fx, ui_graph, ui_patterns, ui_routing
+from hyperspace import fx, ui, ui_fx, ui_graph, ui_pattern, ui_routing
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.field import NAMES
 from hyperspace.fx import FxState
@@ -51,15 +51,18 @@ def strip(tmp_path, monkeypatch, sel: str, fx_dir=None):
         yield r, d, st
 
 
-# ---- the FACES page ----
+# ---- the faces pattern's panel ----
 
 
 class FacesRig(PageRig):
-    """PageRig with the FACES page in its frame, at the page's own width (the control window less
+    """PageRig with the faces pattern's panel in its frame, at the pane's width (the control window less
     the rail), and the mode chips' and the links' rects recorded too."""
 
     def __init__(self, tmp_path, monkeypatch, r=None):
         super().__init__(tmp_path, monkeypatch, r)
+        from hyperspace.params import declare_nodes
+
+        declare_nodes(self.reg, "pattern", ["pattern.1"])    # the faces pattern node, its params
         real = imgui.invisible_button
 
         def rec(label, *a, **k):
@@ -80,7 +83,7 @@ class FacesRig(PageRig):
         imgui.set_next_window_pos(imgui.ImVec2(0, 0))
         imgui.set_next_window_size(imgui.ImVec2(ui.PANEL_W, self.size[1]))
         imgui.begin("page", None, imgui.WindowFlags_.no_title_bar | imgui.WindowFlags_.no_move)
-        ui_patterns.page(self.panel, 1 / 60)
+        ui_pattern.draw(self.panel, ())
         imgui.end()
         imgui.end_frame()
 

@@ -30,7 +30,7 @@ from hyperspace import (
     ui_lfo,
     ui_menu,
     ui_pane,
-    ui_patterns,
+    ui_pattern,
     ui_routing,
     ui_seq,
     ui_tempo,
@@ -287,11 +287,14 @@ def test_no_two_widgets_on_a_view_share_an_id(tmp_path, monkeypatch, run, args):
 
 
 class FacesRig(PageRig):
-    """PageRig with the FACES page in its frame, at the page's own width (the control window less
+    """PageRig with the faces pattern's panel in its frame, at the pane's width (the control window less
     the rail), and the mode chips' and the links' rects recorded too."""
 
     def __init__(self, tmp_path, monkeypatch, r=None):
         super().__init__(tmp_path, monkeypatch, r)
+        from hyperspace.params import declare_nodes
+
+        declare_nodes(self.reg, "pattern", ["pattern.1"])    # the faces pattern node, its params
         real = imgui.invisible_button
 
         def rec(label, *a, **k):
@@ -312,7 +315,7 @@ class FacesRig(PageRig):
         imgui.set_next_window_pos(imgui.ImVec2(0, 0))
         imgui.set_next_window_size(imgui.ImVec2(ui.PANEL_W, self.size[1]))
         imgui.begin("page", None, imgui.WindowFlags_.no_title_bar | imgui.WindowFlags_.no_move)
-        ui_patterns.page(self.panel, 1 / 60)
+        ui_pattern.draw(self.panel, ())
         imgui.end()
         imgui.end_frame()
 
@@ -330,11 +333,11 @@ def faces(tmp_path, monkeypatch):
 def test_a_param_widget_keeps_its_label_and_param_id(faces, mode):
     from hyperspace import patterns
 
-    faces.reg["view.pattern"].set(mode)
+    faces.reg["pattern.1.mode"].set(mode)
     faces.frame()
     for k, i in enumerate(INPUTS):
-        assert f"pattern.mod.{k}" in faces.rects, i.name    # the slider
-        assert f"neutral.pattern.mod.{k}" in faces.rects
+        assert f"pattern.1.mod.{k}" in faces.rects, i.name    # the slider
+        assert f"neutral.pattern.1.mod.{k}" in faces.rects
         assert patterns.effect(mode, k) in faces.texts, (i.name, patterns.effect(mode, k))
     assert f"inputs · {MODES[mode].name}" in faces.texts
 

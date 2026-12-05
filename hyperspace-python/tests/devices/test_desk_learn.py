@@ -9,7 +9,7 @@ from support.midi import FakeIn, FakeOut, cc, note, push, rig, shift  # noqa: F4
 from hyperspace import apc40, midi, ui_desk
 from hyperspace.midi import MidiIO, heard_as
 from hyperspace.routing import ABS14
-from hyperspace.view import shape_of
+from hyperspace.view import pattern_of, shape_of
 
 FADER = apc40.CC_FADER
 
@@ -64,15 +64,15 @@ def test_an_armed_learn_takes_the_next_cc_as_a_patch_layer_row(rig, tmp_path):  
     # and nothing went to disk
     assert (path.read_text() if path.exists() else None) == before
 
-    m.learner.arm("view.pattern_mix")
+    m.learner.arm("pattern.1.mix")
     push(rig, cc(0x30, 64))                   # the brightness knob
     assert not [x for x in m.bindings if x.target == "shape.1.bright" and x.kind == "cc"]
     assert m.binding_for("shape.1.bright").kind == "note"  # its step buttons survive
-    assert m.binding_for("view.pattern_mix").number == 0x30
-    m.unbind("view.pattern_mix")
-    assert m.binding_for("view.pattern_mix") is None
+    assert m.binding_for("pattern.1.mix").number == 0x30
+    m.unbind("pattern.1.mix")
+    assert m.binding_for("pattern.1.mix") is None
     push(rig, cc(0x30, 10))                   # now nothing listens
-    assert rig.view.pattern_mix == 1.0
+    assert pattern_of(rig.view).mix == 1.0
 
 
 def test_a_note_learns_a_toggle_and_its_release_does_nothing(rig):  # noqa: F811

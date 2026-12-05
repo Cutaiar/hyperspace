@@ -7,6 +7,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from support.faces_view import faces_view
 from support.ghost import tracker
 from support.outputs import ECHOES, with_echoes
 
@@ -87,7 +88,7 @@ def _dim_renderer(ctx, *, effect=True, hands=True, bg_alpha=1.0, echoes=False):
 
 
 def _inst_view(n) -> ViewState:
-    s = ViewState(pattern=2, nodes={SHAPE: ShapeState.at(form=10, ang=list(VIEW["ang"]),
+    s = faces_view(mode=2, nodes={SHAPE: ShapeState.at(form=10, ang=list(VIEW["ang"]),
                                                          yaw=VIEW["yaw"], pitch=VIEW["pitch"],
                                                          faces=True, points=True, lines=True)})
     s.instances = n
@@ -145,10 +146,10 @@ def _hue(px):
 def _face_view(bitmap="", **kw) -> ViewState:
     """A tesseract's faces alone, big in the window: no lines, no points.
     `bitmap` (a card) puts channel a on the faces — the wire `media.a →
-    pattern.media` `_wire` makes of this view's `media` (an old loadable patch's
+    pattern.1.media` `_wire` makes of this view's `media` (an old loadable patch's
     `view.media`): the renderer drawing it holds the card as its channels
     (`_carded`)."""
-    s = ViewState(media_scale=1.0, nodes={SHAPE: ShapeState.at(
+    s = faces_view(media_scale=1.0, nodes={SHAPE: ShapeState.at(
         form=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"], faces=True,
         lines=False, points=False, bright=2.0, zoom=1.6)})
     s.media = 1 if bitmap else 0
@@ -179,7 +180,7 @@ def _shown():
 def _wire(r, s):
     """`r`'s wiring as a load lands it for these values (`graphmigrate.wiring_for`): the effects `_aimed` for the faces that are
     on, by order, wired `pattern → … → shape.faces`; the view's channel
-    (`_face_view`) wired into `pattern.media`; the others on in the run."""
+    (`_face_view`) wired into `pattern.1.media`; the others on in the run."""
     from tools.migration.graphmigrate import specs_of, state_values, wiring_for
 
     st = r.fx.state
@@ -258,7 +259,7 @@ def _frozen_grid(n: int, layout: int = 0):
 def _layout_view(n, layout=0, motion=0, **kw) -> ViewState:
     """`n` copies of the tesseract in `layout`; `kw` the deck's fields or
     its shape's (its placement among them)."""
-    s = ViewState(pattern=2, instances=n, inst_layout=layout, inst_motion=motion, inst_amp=0.4,
+    s = faces_view(mode=2, instances=n, inst_layout=layout, inst_motion=motion, inst_amp=0.4,
                   nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"],
                                               pitch=VIEW["pitch"], faces=True, points=True,
                                               lines=True, zoom=0.3)})

@@ -193,11 +193,14 @@ from .previews import CARD_EFFECT, EffectPreviews
 from .tapers import clamp
 from .view import (  # re-exported for callers that had them from here
     N_MOD,
+    PATTERN,
     RED,
     SHAPE,
+    PatternState,
     ShapeState,
     ViewState,
     node_name,
+    pattern_of,
     shape_of,
 )
 
@@ -494,7 +497,7 @@ N_BANDS = 8
 FACE_UNIFORMS = f"""
 uniform float u_time;
 uniform float u_ptime;       // the patterns' clock: seconds × SPEED (Renderer._pattern_clock)
-uniform float u_mod[{N_MOD}];  // pattern.mod.* — the routed pattern inputs
+uniform float u_mod[{N_MOD}];  // pattern.1.mod.* — the routed pattern inputs
 uniform float u_levels[{N_BANDS}];  // the analyzer's lanes, out / CEIL (Renderer.bands)
 uniform int u_nlevels;        // how many of them there are (0: no audio)
 uniform int u_mode;
@@ -1658,7 +1661,7 @@ class Renderer:
         self._ptime_at: float | None = None   # … and the wall time it was last moved to
         self._ptile: tuple | None = None   # the tiles' program, vao, and the mtimes it read
         self._tile_fbos: dict[int, moderngl.Framebuffer] = {}   # pattern_tile's, by size
-        # the FACES page's swatches (want_swatches): mode → (texture, framebuffer)
+        # the pattern panel's swatches (want_swatches): mode → (texture, framebuffer)
         self._swatches: dict[int, tuple] = {}
         self._swatch_frame = self._swatch_until = self._swatch_next = 0
         self.swatch_error = ""
@@ -1903,11 +1906,11 @@ class Renderer:
 
     def _face_media(self, s: ViewState) -> tuple[moderngl.Texture, bool] | None:
         """The texture the faces draw over their pattern (where the one bitmap file was) and whether it is in GL's row
-        order. What the loadable patch's graph wires into `pattern.media`
-        — not `view.media`. In a frame, what the graph's pattern node read
+        order. What the loadable patch's graph wires into `pattern.1.media`.
+        In a frame, what the graph's pattern node read
         for this scene pass (`graph.PatternNode.layer`, handed over as
         `_face_layer`: a channel's raw texture, or a branch's picture at its
-        head's size). Outside one (the FACES page's tiles, a tool) the
+        head's size). Outside one (the pattern panel's swatches, a tool) the
         channel the wiring puts in (`_channel_layer`) — straight, or through
         a switch at its pick (`graph.channel_into`, `ViewState.selects`). None — the layer
         off — with nothing wired, no media state, or nothing on the
@@ -1916,14 +1919,14 @@ class Renderer:
         if got is not False:
             return got
         wiring = getattr(self, "wiring", None)
-        c = channel_into(getattr(wiring, "wires", ()), "pattern.media",
+        c = channel_into(getattr(wiring, "wires", ()), f"{PATTERN}.media",
                          s.selects() if hasattr(s, "selects") else None)
         return self._channel_layer(c) if c else None
 
     def _channel_layer(self, c: str) -> tuple[moderngl.Texture, bool] | None:
         """Channel `c`'s raw texture (`media_texture`: at its own size and
         aspect) and whether it is in GL's row order — the layer a channel
-        wired straight into `pattern.media` draws — or None (nothing on it)."""
+        wired straight into `pattern.1.media` draws — or None (nothing on it)."""
         if not c or c not in MEDIA_CHANNELS:
             return None
         tex = self.media_texture(c)
@@ -3587,13 +3590,16 @@ class Renderer:
         return self._ptime
 
     def _face_uniforms(self, p: moderngl.Program, s: ViewState, t: float,
-                       ptime: float | None = None, media=_UNSET) -> None:
+                       ptime: float | None = None, media=_UNSET,
+                       pat: PatternState | None = None) -> None:
         """What the pattern and the bitmap read, on `p` — the face program
-        or the seed — with the bitmap's texture on unit 0. The patterns'
+        or the seed — with the bitmap's texture on unit 0: the pattern
+        node's state (`view.pattern_of`), or `pat`. The patterns'
         clock is the live one unless a still pins it (`ptime`); the clocks
         are set only if the patterns read them (an edit may not). `media`:
         the media layer's (texture, GL row order) or None, as the pattern
         node read it; left out, `_face_media`'s."""
+        ps = pattern_of(s) if pat is None else pat
         if ptime is None:
             ptime = self._pattern_clock(s, t)
         bands = tuple(float(v) for v in (getattr(self, "bands", ()) or ())[:N_BANDS])
@@ -3608,12 +3614,12 @@ class Renderer:
             ub.value = (bands + (0.0,) * N_BANDS)[:n]
         except KeyError:
             pass
-        p["u_mode"].value = int(s.pattern)
-        p["u_mix"].value = float(s.pattern_mix)
+        p["u_mode"].value = int(ps.mode)
+        p["u_mix"].value = float(ps.mix)
         # the driver trims the array to the highest index a pattern
         # reads; upload exactly that many
         u_mod = p["u_mod"]
-        u_mod.value = tuple(float(v) for v in s.pattern_mod[: u_mod.array_length])
+        u_mod.value = tuple(float(v) for v in ps.mod[: u_mod.array_length])
         # the media layer (a channel where the bitmap file
         # was), with the bitmap's alpha, size and path. Each uniform guarded:
         # a program that never reads the layer (an edit, a frozen test
@@ -3624,12 +3630,11 @@ class Renderer:
             except KeyError:
                 pass
 
-        # (the layer is what `pattern.media` reads — `media`,
-        # handed in by the pattern node, else `_face_media` — never
-        # `view.media`)
+        # (the layer is what `pattern.1.media` reads — `media`,
+        # handed in by the pattern node, else `_face_media`)
         if media is _UNSET:
-            media = self._face_media(s) if s.media_alpha > 0.0 else None
-        got = media if s.media_alpha > 0.0 else None
+            media = self._face_media(s) if ps.media_alpha > 0.0 else None
+        got = media if ps.media_alpha > 0.0 else None
         put("u_bmp_on", int(got is not None))
         if got is not None:
             tex, upright = got
@@ -3637,20 +3642,20 @@ class Renderer:
             put("u_bitmap", 0)
             put("u_bmp_flip", int(upright))
             tw, th = tex.size
-            put("u_bmp_scale", (s.media_scale, s.media_scale * th / tw))
-            put("u_bmp_alpha", float(s.media_alpha))
+            put("u_bmp_scale", (ps.media_scale, ps.media_scale * th / tw))
+            put("u_bmp_alpha", float(ps.media_alpha))
             # the layer's own path about the face centre — independent
             # of the instance-grid motion
-            ph = float(s.media_phase)    # K3: media_rate integrated by the host
-            if s.media_mode == 1:      # orbit
+            ph = float(ps.media_phase)    # media_rate integrated by the host
+            if ps.media_path == 1:      # orbit
                 ox, oy = math.cos(ph), math.sin(ph)
-            elif s.media_mode == 2:    # figure-8
+            elif ps.media_path == 2:    # figure-8
                 ox, oy = math.sin(ph), math.sin(2.0 * ph) * 0.5
-            elif s.media_mode == 3:    # sway
+            elif ps.media_path == 3:    # sway
                 ox, oy = math.sin(ph), 0.0
             else:                      # still
                 ox = oy = 0.0
-            put("u_bmp_pos", (s.media_amp * ox, s.media_amp * oy))
+            put("u_bmp_pos", (ps.media_amp * ox, ps.media_amp * oy))
 
     def _tile_program(self) -> tuple:
         """The program and vao a pattern tile or swatch is drawn with: the
@@ -3676,14 +3681,16 @@ class Renderer:
         return self._ptile[:2]
 
     def _tile_draw(self, fbo: moderngl.Framebuffer, size: int, s: ViewState, t: float,
-                   ptime: float, fid: float, opaque: bool = False) -> None:
-        """Face `fid`'s pattern for `s`, alone, into `fbo` (`size`²): the
+                   ptime: float, fid: float, opaque: bool = False,
+                   pat: PatternState | None = None) -> None:
+        """Face `fid`'s pattern for `s` (`pat` in place of its pattern's
+        state), alone, into `fbo` (`size`²): the
         viewport and blending are put back, `fbo` is left bound. `opaque`
         keeps the alpha at 1 (a swatch the panel draws as it is: the
         premultiplied colour over black)."""
         ctx = self.ctx
         prog, vao = self._tile_program()
-        self._face_uniforms(prog, s, t, ptime=ptime)
+        self._face_uniforms(prog, s, t, ptime=ptime, pat=pat)
         try:
             prog["v_fid"].value = float(fid)
         except KeyError:                       # a pattern that ignores the face index
@@ -3724,10 +3731,10 @@ class Renderer:
         img = np.frombuffer(fbo.read(components=3), dtype=np.uint8).reshape(size, size, 3)
         return img[::-1].copy()
 
-    # ---- the FACES page's swatches: every mode, small, on the live inputs ----
+    # ---- the pattern panel's swatches: every mode, small, on the live inputs ----
 
     def want_swatches(self) -> None:
-        """The FACES page is on show: keep the swatches drawing for the next
+        """The pattern's panel is on show: keep the swatches drawing for the next
         SWATCH_HOLD frames. Nothing is drawn while no page asks."""
         self._swatch_until = self._swatch_frame + SWATCH_HOLD
 
@@ -3755,8 +3762,8 @@ class Renderer:
                 tex = self.ctx.texture((SWATCH, SWATCH), 4)
                 tex.filter = (moderngl.LINEAR, moderngl.LINEAR)
                 got = self._swatches[mode] = (tex, self.ctx.framebuffer(color_attachments=[tex]))
-            one = replace(s, pattern=mode, pattern_mix=1.0, media_alpha=0.0)
-            self._tile_draw(got[1], SWATCH, one, t, self._ptime, 0.0, opaque=True)
+            one = replace(pattern_of(s), mode=mode, mix=1.0, media_alpha=0.0)
+            self._tile_draw(got[1], SWATCH, s, t, self._ptime, 0.0, opaque=True, pat=one)
             self.swatch_error = ""
         except Exception as e:  # noqa: BLE001 — a swatch must not take the frame down
             self.swatch_error = f"swatch: {type(e).__name__}: {e}"[:160]
@@ -3941,7 +3948,7 @@ class Renderer:
         t_now: float | None = None, clear: bool = True,
     ) -> None:
         """The scene pass alone, into whatever is bound: clear, faces, edges,
-        points. The pattern uniforms come from `s.pattern_mod`; `t_now` pins
+        points. The pattern uniforms come from the pattern's state (`view.pattern_of`); `t_now` pins
         pattern time for deterministic renders. With `s.instances` at 0 it
         clears to the ground and draws nothing; the passes after it (cover,
         look-back, effects, ghost hands, dim) run as on any frame. Called on
@@ -4710,13 +4717,14 @@ class _PanPx:
 
 
 N_PATTERNS = len(MODES)
-SWATCH = 64         # px: a mode's swatch (want_swatches), drawn smaller on the FACES page
+SWATCH = 64         # px: a mode's swatch (want_swatches), drawn smaller on the pattern's panel
 SWATCH_HOLD = 30    # frames the swatches keep drawing after the page last asked
 
 
 def _speed(s: ViewState) -> float:
     """The SPEED pattern input (patterns.SPEED), never below a standstill."""
-    return max(float(s.pattern_mod[SPEED]), 0.0) if len(s.pattern_mod) > SPEED else 1.0
+    mod = pattern_of(s).mod
+    return max(float(mod[SPEED]), 0.0) if len(mod) > SPEED else 1.0
 
 
 # a face's pattern on its own (Renderer.pattern_tile): the seed's fragment
@@ -4738,7 +4746,7 @@ def render_offscreen(
     Pattern time defaults to 0.0 so offscreen renders are deterministic.
     `media`: the channels the frame reads (`Renderer.media`), None for none;
     `wiring`: the graph's (`Renderer.wiring`; a channel on the faces is the
-    wire `media.<c> → pattern.media`). None means the factory frame
+    wire `channel.<c> → pattern.1.media`). None means the factory frame
     (`framewords.factory_wiring`), never the renderer's, whose own is the
     empty frame."""
     own = ctx is None

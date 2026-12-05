@@ -6,7 +6,7 @@ modifiers, voices and macro subscribers among them — and every cable that
 crosses the region's edge. Its file is ``<library>/patches/<slug>.json``,
 ``hyperspace.patch/6``, in the loadable patch's own keys plus one, ``ports``::
 
-    {"schema": "hyperspace.patch/9", "name": "acid wash", "note": "…",
+    {"schema": "hyperspace.patch/10", "name": "acid wash", "note": "…",
      "nodes":  [{"kind": "effect", "file": "acid"}, {"kind": "delay"}, …],
      "wires":  [{"from": "acid.1", "to": "wobble.1.image"}, …],
      "values": {"acid.1.speed": 0.4, …},
@@ -109,7 +109,7 @@ KIND = "hyperspace.patch"
 # backdrop, and a `/3` the retired Hue cycle, look-back or dream, so each
 # is lifted by tools/migrate_library.py (`tools/migration/fragments.py`),
 # as is every older patch and module preset
-VERSION = 9
+VERSION = 10
 SCHEMA = f"{KIND}/{VERSION}"
 READS = (VERSION,)
 # a module preset — `hyperspace.preset/1` with a `group`: refused, in
@@ -547,16 +547,6 @@ def _any_key(_key: str) -> bool:
     return True
 
 
-def is_pattern_view_key(key: str) -> bool:
-    """Is `view.<key>` the faces pattern's (the pattern and its media layer),
-    not the shape's? The one spelling: `graphview._view_owner` asks here."""
-    return key.startswith(("pattern", "media_"))
-
-
-def _is_shape_view_key(key: str) -> bool:
-    return not is_pattern_view_key(key)
-
-
 # DEBT: world-ownership-tables-disagree
 def _param_rows(name: str) -> list[tuple[str, Callable[[str], bool]]]:
     """Render node `name`'s params as ``(prefix, keys)`` — what is its to
@@ -566,9 +556,8 @@ def _param_rows(name: str) -> list[tuple[str, Callable[[str], bool]]]:
     The canvas's owners where a frame kind's params are not under its own
     name (`graphview.OWNERS`, the app's, so restated here;
     tests/library/test_lift_and_spawn.py holds the two equal): the copies'
-    `view.instances` and `view.inst_*` the shape's, `pattern.*`,
-    `view.pattern*` and `view.media_*` the pattern's
-    (the look-back's are its parts'). The first scene has none:
+    `view.instances` and `view.inst_*` the shape's (the faces pattern's
+    `pattern.1.*` is read off its ids). The first scene has none:
     `eye.*` is the look's; a scene past it (each scene a camera) carries
     its own eye, `eye.<n>.*`."""
     kind = _kind(name)
@@ -576,9 +565,7 @@ def _param_rows(name: str) -> list[tuple[str, Callable[[str], bool]]]:
         pre = G.eye_prefix(name)
         return [] if pre == "eye" else [(pre, lambda key: key in EYE_KEYS)]
     if kind == "shape":
-        return [("view", _is_shape_view_key)]
-    if kind == "pattern":
-        return [("pattern", _any_key), ("view", is_pattern_view_key)]
+        return [("view", _any_key)]
     return [(G.param_prefix(name), _any_key)]
 
 

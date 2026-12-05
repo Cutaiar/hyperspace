@@ -36,7 +36,7 @@ def test_hold_makes_and_drops_channels_and_a_dropped_source_goes_to_the_closer()
 
 def test_a_graph_has_the_channels_its_entries_wires_and_keys_name():
     spec = G.read_graph({"frame": "wired", "nodes": [_channel("d")],
-                         "wires": [{"from": "channel.b", "to": "pattern.media"}],
+                         "wires": [{"from": "channel.b", "to": "pattern.1.media"}],
                          "keys": ["channel.f"]})
     assert spec.channel_letters() == ("b", "d", "f")
     assert G.with_channels(spec, "ab").channel_letters() == ("a", "b", "d", "f")
@@ -67,7 +67,7 @@ def test_a_file_has_its_wired_and_filled_channels_and_drops_the_rest_unsaid(tmp_
     rig = boot(tmp_path)
     values = {f"channel.{c}.rate": 2.0 for c in "abcdefgh"}
     put(rig.home, "OLD", graph={"frame": "wired", "wires": [
-        {"from": "channel.c", "to": "pattern.media"}]},
+        {"from": "channel.c", "to": "pattern.1.media"}]},
         media={"channels": {"e": ["shared:e.png"]}}, values=values)
     assert rig.loaded_patch.load("OLD") == []
     assert not [n for n in rig.loaded_patch.notes if "unknown" in n], rig.loaded_patch.notes
@@ -81,7 +81,7 @@ def test_a_file_has_its_wired_and_filled_channels_and_drops_the_rest_unsaid(tmp_
 
 
 def test_the_picker_adds_the_next_free_letter(tmp_path):
-    rig, e, pushed = free_rig(tmp_path, ("channel.a", "pattern.media"), nodes=[_channel("c")])
+    rig, e, pushed = free_rig(tmp_path, ("channel.a", "pattern.1.media"), nodes=[_channel("c")])
     assert e.add_node("channel") is None and e.added == "channel.b"
     assert list(rig.reg.media.channels) == ["a", "b", "c"]
     assert "channel.b.gain" in rig.reg and pushed == ["add channel.b"]
@@ -89,7 +89,7 @@ def test_the_picker_adds_the_next_free_letter(tmp_path):
 
 
 def test_delete_removes_a_channel_with_its_bin_and_says_what_lost_its_picture(tmp_path):
-    rig, e, _ = free_rig(tmp_path, ("channel.b", "pattern.media"),
+    rig, e, _ = free_rig(tmp_path, ("channel.b", "pattern.1.media"),
                          nodes=[_channel("a")], undo_rig=True)
     media = rig.reg.media
     media.assign("b", 0, "shared:b.png")
@@ -108,15 +108,15 @@ def test_delete_removes_a_channel_with_its_bin_and_says_what_lost_its_picture(tm
 
 
 def test_an_unwired_channel_stays_when_its_last_wire_is_cut(tmp_path):
-    rig, e, _ = free_rig(tmp_path, ("channel.b", "pattern.media"))
-    assert e.drop_node("pattern") is None
+    rig, e, _ = free_rig(tmp_path, ("channel.b", "pattern.1.media"))
+    assert e.drop_node("pattern.1") is None
     assert "b" in rig.reg.media.channels
     assert {"kind": "channel", "channel": "b"} in rig.loaded_patch.document("x")["graph"]["nodes"]
 
 
 def test_the_switch_spawn_is_over_the_patchs_channels(tmp_path):
-    rig, e, _ = free_rig(tmp_path, ("channel.c", "pattern.media"), nodes=[_channel("a")])
-    assert e.switch_channels("pattern.media") is None
+    rig, e, _ = free_rig(tmp_path, ("channel.c", "pattern.1.media"), nodes=[_channel("a")])
+    assert e.switch_channels("pattern.1.media") is None
     wires = rig.loaded_patch.document("x")["graph"]["wires"]
     ins = sorted((x["to"], x["from"]) for x in wires if x["to"].startswith("switch.1.in"))
     assert ins == [("switch.1.in1", "channel.a"), ("switch.1.in2", "channel.c")]

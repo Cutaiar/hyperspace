@@ -32,7 +32,7 @@ from hyperspace.params import is_channel_id, part_of
 from hyperspace.pointer import Pointer
 from hyperspace.routing import Binding, Bindings, Sources
 from hyperspace.routing_sources import DECK_SCHEMES
-from hyperspace.view import shape_of
+from hyperspace.view import pattern_of, shape_of
 
 from ._8 import chased, fade_of, fading, frame, one_pass, pair
 
@@ -302,12 +302,18 @@ def test_the_keys_run_on_their_own_deck():
 def test_a_copy_carries_the_running_state_as_separate_objects(rig):
     meta, one, two = rig.meta, rig.one, rig.two
     shape_of(one.view).ang = [100.5, -7.25, 3.0, 0.25, 9.0, 0.5]
-    one.view.inst_phase, one.view.media_phase = 1.25, 2.5
+    from hyperspace import framewords
+    from hyperspace import graph as G
+
+    spec = G.read_graph(framewords.FACTORY_SECTION)     # the faces pattern among its nodes
+    one.loaded_patch.graph.land(spec, spec.to_json())
+    one.view.inst_phase, pattern_of(one.view).media_phase = 1.25, 2.5
     one.reg["pad.dial.left"].set(1)
     one.table.add(Binding("axis:LX", "shape.1.bright", "push", 0.5))
     assert meta.copy_on_air() == []
     assert shape_of(two.view).ang == shape_of(one.view).ang and shape_of(two.view).ang is not shape_of(one.view).ang
-    assert two.view.inst_phase == 1.25 and two.view.media_phase == 2.5
+    assert two.view.inst_phase == 1.25 and pattern_of(two.view).media_phase == 2.5
+    assert pattern_of(two.view) is not pattern_of(one.view)
     assert two.reg["pad.dial.left"].text() == "blend"
     assert two.reg["pad.dial.left"] is not one.reg["pad.dial.left"]
     look = one.reg.snapshot(part="patch")
