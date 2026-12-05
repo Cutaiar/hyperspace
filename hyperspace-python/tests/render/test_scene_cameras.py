@@ -101,7 +101,7 @@ def test_a_fitted_field_fills_the_same_cells_on_screen_through_a_nearer_camera(c
     r = Renderer(ctx)
     copies = InstancesState(count=9, fit=True)
     place = ShapeState()
-    model = geometry.model_matrix(place.zoom, place.pan)
+    model = geometry.posed_model(place.pose)
     none = np.zeros((0, 3))
     px = {}
     for d in (geometry.EYE_DISTANCE, geometry.EYE_DISTANCE / 2):
