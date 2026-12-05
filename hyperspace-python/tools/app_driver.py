@@ -18,8 +18,9 @@ A known start: a fresh home (``--home`` to keep one) with an empty library
 (``<home>/library``, its ``[library] path``), which opens the default patch
 — a tesseract turning in the scene, no node placed on the canvas — a config
 with no devices and no dream, the mouse parked. A script loads or builds what it shows. The panel opens where a fresh home
-opens it (GRAPH, the pane on the selection): a script shows the section it
-wants first — ``panel.reg["ui.page"].set(PAGE_KEYS.index("view"))``, a frame or
+opens it (GRAPH, the pane on the selection): a script shows the view it
+wants first — a node's panel with ``panel.select_graph_node("render:shape.1")``,
+a section with ``panel.reg["ui.page"].set(PAGE_KEYS.index("seq"))``, a frame or
 two before it looks for a control, or a click on its chip (``pane.<key>``, or
 ``pane.sections`` and then the menu's row) —
 and loads a loadable patch with ``panel.library.loaded_patch.load(name)`` if it wants another.

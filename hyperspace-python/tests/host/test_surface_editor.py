@@ -161,7 +161,7 @@ def test_leaving_the_section_closes_the_editor_and_its_test_card(ed):
     ed.surfaces.look()                                   # the loop's, each frame
     d.run(d.wait(1))
     assert ed.surfaces.shown("TV")[1] is True
-    ed.reg["ui.page"].set(PAGE_KEYS.index("view"))
+    ed.reg["ui.page"].set(PAGE_KEYS.index("seq"))
     d.run(d.wait(2))
     ed.surfaces.look()
     ed.surfaces.look()

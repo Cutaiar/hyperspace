@@ -9,7 +9,7 @@ import pytest
 from imgui_bundle import imgui
 from support.midi import rig as midi_rig  # noqa: F401
 from support.routing import legacy6_routes
-from support.ui_shell import _click, _learn_over, build_rig, frame, menu, page_frame
+from support.ui_shell import SHAPE_BODY, _click, _learn_over, build_rig, frame, menu, page_frame
 
 from hyperspace import learn, routing, ui, ui_routing
 from hyperspace.app import CONTROL_SIZE
@@ -18,7 +18,7 @@ from hyperspace.params import PLANES, Kind
 from hyperspace.players import Players
 from hyperspace.routing import Binding, Bindings, Router
 from hyperspace.ui import Panel
-from panel._1 import view_pane
+from panel._1 import TALL, shape_pane
 
 # ---- the menu of a param opens from its widget or its label ----
 
@@ -45,7 +45,7 @@ def _popups(monkeypatch) -> tuple[list[str], list[str]]:
     return opened, items
 
 
-# the VIEW page's field row
+# the copies' field row on the shape's panel
 FIELD_ROW = ("view.inst_layout", "view.inst_motion", "view.inst_amp", "view.inst_rate")
 ROT_RATES = tuple(f"shape.1.rate.{name}" for name in PLANES)
 
@@ -72,7 +72,8 @@ def _a_rows_label(rig, monkeypatch):
     in the same id scope. Real mouse events over the real Panel: the popup
     that opens is the param's own, with its items, and nothing moved."""
     panel, reg = rig.panel, rig.reg
-    imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)   # the desk clear of the panel
+    # the desk clear of the panel, the shape's panel whole on screen
+    imgui.get_io().display_size = imgui.ImVec2(CONTROL_SIZE[0], TALL)
     _learn_over(rig)
     labels: dict[str, tuple] = {}
     real = Panel._ctx_label
@@ -83,12 +84,12 @@ def _a_rows_label(rig, monkeypatch):
         return real(self, a)
     monkeypatch.setattr(Panel, "_ctx_label", ctx_label)
     opened, items = _popups(monkeypatch)
-    for page, pid in (("view", "shape.1.bright"),        # a `_fader`
+    for page, pid in ((SHAPE_BODY, "shape.1.bright"),        # a `_fader`
                       ("audio", "master.gain"),       # a fader with no desk row, the panel's
-                      ("view", "shape.1.rate.XY")):       # a `half`, in a table cell
+                      (SHAPE_BODY, "shape.1.rate.XY")):       # a `half`, in a table cell
         labels.clear()
         page_frame(panel, page)
-        page_frame(panel)
+        page_frame(panel, page)
         assert pid in labels, f"{pid}: no label on {page}"
         rect = labels[pid]
         assert rect[2] - rect[0] > 8 and rect[3] - rect[1] > 8
@@ -112,9 +113,9 @@ def _a_rows_label(rig, monkeypatch):
 def _the_field_row_and_the_rate_cells(rig, monkeypatch):
     """The controls the field row holds (the layout, motion, amp and rate) and the six plane
     rates each open their own binding menu on a right-click, and the right-click sets nothing.
-    The window is taller than the control size: on the kit VIEW is longer than one screen, and
-    a control scrolled out of view takes no click."""
-    imgui.get_io().display_size = imgui.ImVec2(CONTROL_SIZE[0], 1600)
+    The window is taller than the control size: on the kit the shape's panel is longer than one
+    screen, and a control scrolled out of view takes no click."""
+    imgui.get_io().display_size = imgui.ImVec2(CONTROL_SIZE[0], TALL)
     rects: dict[str, tuple[float, float, float, float]] = {}
     opened: list[str] = []
 
@@ -142,7 +143,7 @@ def _the_field_row_and_the_rate_cells(rig, monkeypatch):
     rig.reg["view.inst_layout"].set(1)
     rig.reg["view.inst_motion"].set(1)
     for _ in range(3):
-        page_frame(rig.panel, "view")
+        page_frame(rig.panel, SHAPE_BODY)
 
     io = imgui.get_io()
     io.config_flags |= imgui.ConfigFlags_.nav_enable_keyboard      # Escape closes a menu
@@ -225,7 +226,7 @@ CLICKS = {
 def test_right_clicking_a_widget_or_its_label_opens_that_params_own_menu(
         case, tmp_path, monkeypatch):
     if case == "kit_slider_and_label":
-        with view_pane(tmp_path, monkeypatch) as rig_:
+        with shape_pane(tmp_path, monkeypatch) as rig_:
             CLICKS[case](rig_, monkeypatch)
     else:
         with build_rig(tmp_path) as r:
@@ -236,14 +237,14 @@ def test_right_clicking_a_widget_or_its_label_opens_that_params_own_menu(
 
 
 def _a_file_path(rig, monkeypatch) -> str:
-    """A file-path param (Kind.TEXT) drawn in the fractal section by the
+    """A file-path param (Kind.TEXT) drawn in the SEQ section by the
     panel's own widget (`Panel._path`); no page draws a TEXT param of its
     own, and the widget's contract holds. Returns its id."""
     view, pid = rig.view, "view.test_file"
     view.test_file = ""
     rig.reg.text(pid, "Test file", lambda: view.test_file,
                  lambda v: setattr(view, "test_file", v), group="view")
-    monkeypatch.setattr(type(rig.panel), "_page_fractal", lambda self, dt: self._path(pid))
+    monkeypatch.setattr(type(rig.panel), "_page_seq", lambda self, dt: self._path(pid))
     return pid
 
 
@@ -259,32 +260,32 @@ def _learn_desk_and_hand(rig, monkeypatch):
     panel = rig.panel
     lrn = _learn_over(rig)
     assert panel.hands is not None and panel.midi is None
-    _, items = menu(panel, monkeypatch, "shape.1.speed", "view")
+    _, items = menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
     assert _learn_items(items) == ["Learn desk", "Learn hand ▸", "Learn hand/left",
                                    "Learn hand/right"]
     assert "Learn" not in items
     # unmapped, an environment with hands: Learn desk, Learn hand, Route a lane here
     # (and Route from ▸ after the Learn items)
     rig.router.table.unbind("shape.1.speed")
-    _, items = menu(panel, monkeypatch, "shape.1.speed", "view")
+    _, items = menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
     assert [i for i in items if "/" not in i] == ["Learn desk", "Learn hand ▸",
                                                   "Route from ▸", "Route a lane here…"]
     # each arms with its want
-    menu(panel, monkeypatch, "shape.1.speed", "view", click="Learn desk")
+    menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY, click="Learn desk")
     assert (lrn.learning, lrn.want) == ("shape.1.speed", "desk")
-    lines, items = menu(panel, monkeypatch, "shape.1.speed", "view")
+    lines, items = menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
     assert _learn_items(items) == ["Cancel learn"]
     assert "click a control on the desk diagram…" in lines   # no adapter: the on-screen desk
     panel.midi = SimpleNamespace(table=rig.router.table)
-    lines, _ = menu(panel, monkeypatch, "shape.1.speed", "view")
+    lines, _ = menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
     assert "turn a knob or press a button on the desk, or click one on the diagram…" in lines
     panel.midi = None
-    menu(panel, monkeypatch, "shape.1.speed", "view", click="Cancel learn")
+    menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY, click="Cancel learn")
     assert lrn.learning is None and lrn.want is None
     for side in ("left", "right"):
-        menu(panel, monkeypatch, "shape.1.speed", "view", click=f"Learn hand/{side}")
+        menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY, click=f"Learn hand/{side}")
         assert (lrn.learning, lrn.want) == ("shape.1.speed", f"hand:{side}")
-        lines, _ = menu(panel, monkeypatch, "shape.1.speed", "view")
+        lines, _ = menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
         assert f"move the {side} hand…" in lines
         lrn.arm(None)
     # a bare learn (no want) keeps the old words
@@ -294,16 +295,16 @@ def _learn_desk_and_hand(rig, monkeypatch):
     # not modulatable: a knob may still set it, a hand may not
     # (no page draws such a knob, so a drawn knob stands in, made one)
     monkeypatch.setattr(rig.reg["shape.1.bright"], "modulatable", False)
-    _, items = menu(panel, monkeypatch, "shape.1.bright", "view")
+    _, items = menu(panel, monkeypatch, "shape.1.bright", SHAPE_BODY)
     assert _learn_items(items) == ["Learn desk"]
     # a file path: nothing to learn (a knob cannot set a path)
     path = _a_file_path(rig, monkeypatch)
     assert rig.reg[path].kind is Kind.TEXT
-    lines, items = menu(panel, monkeypatch, path, "fractal")
+    lines, items = menu(panel, monkeypatch, path, "seq")
     assert items == [] and "not modulatable" in lines
     # no tracker: Learn desk only, and Route a lane here
     panel.hands = None
-    _, items = menu(panel, monkeypatch, "shape.1.speed", "view")
+    _, items = menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
     assert [i for i in items if "/" not in i] == ["Learn desk", "Route from ▸",
                                                   "Route a lane here…"]
     # an environment whose axes are one hand's: that side only
@@ -391,7 +392,7 @@ def _lists_and_unbinds_with_no_midi_adapter(rig, monkeypatch):
 
     # Brightness: a knob and two step buttons, no route -> a plain Unbind
     assert len(desk("shape.1.bright")) == 3 and not table.routes_to("shape.1.bright")
-    lines, items = menu(panel, monkeypatch, "shape.1.bright", "view")
+    lines, items = menu(panel, monkeypatch, "shape.1.bright", SHAPE_BODY)
     assert lines[0] == "shape.1.bright"
     assert len(lines[1:]) == 3 and all(lines[1:])                # one line per desk row
     assert "Unbind" in items and not any("▸" in i and "Unbind" in i for i in items)
@@ -402,7 +403,7 @@ def _lists_and_unbinds_with_no_midi_adapter(rig, monkeypatch):
     rig.router.labels["hand"] = ["L x", "L depth", "L height", "L pitch", "L roll", "L yaw",
                                  "R x", "R depth", "R height"]
     assert len(desk("shape.1.speed")) == 1 and len(table.routes_to("shape.1.speed")) == 2
-    lines, items = menu(panel, monkeypatch, "shape.1.speed", "view")
+    lines, items = menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
     assert lines[0] == "shape.1.speed" and len(lines[1:]) == 3      # the desk row, two routes
     assert "R height" in lines[2] and lines[3].endswith("(off)")
     assert not any(s.startswith("performed by") for s in lines)
@@ -410,28 +411,28 @@ def _lists_and_unbinds_with_no_midi_adapter(rig, monkeypatch):
     assert len(unbind) == 4 and unbind[0] == "Unbind ▸" and unbind[3] == "Unbind/both"
     assert unbind[1].startswith("Unbind/desk") and unbind[2].startswith("Unbind/route")
     # by kind, from the submenu
-    menu(panel, monkeypatch, "shape.1.speed", "view", click=unbind[1])
+    menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY, click=unbind[1])
     assert not desk("shape.1.speed")
     assert len(table.routes_to("shape.1.speed")) == 2 and "shape.1.speed" in lrn.last
-    lines, items = menu(panel, monkeypatch, "shape.1.speed", "view")
+    lines, items = menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
     assert len(lines[1:]) == 2                                   # the two routes
     assert "Unbind" in items and "Unbind ▸" not in items       # routes only now: plain
-    menu(panel, monkeypatch, "shape.1.speed", "view", click="Unbind")
+    menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY, click="Unbind")
     assert not table.routes_to("shape.1.speed")
-    lines, items = menu(panel, monkeypatch, "shape.1.speed", "view")
+    lines, items = menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
     assert lines == ["shape.1.speed"] and not any(i.startswith("Unbind") for i in items)
     # both at once
     table.add(Binding("lfo:1", "shape.1.bright", "push", 0.2))
     others = [b.to_json() for b in table.bindings
               if b.target == "shape.1.bright" and not (b.is_midi or b.op == "push")]
-    menu(panel, monkeypatch, "shape.1.bright", "view", click="Unbind/both")
+    menu(panel, monkeypatch, "shape.1.bright", SHAPE_BODY, click="Unbind/both")
     assert not [b for b in table.bindings if b.target == "shape.1.bright" and (b.is_midi or b.op == "push")]
     assert [b.to_json() for b in table.bindings if b.target == "shape.1.bright"] == others
     assert "shape.1.bright" in lrn.last
     # a panel with no learn object: the lines, and no Unbind
     table.bindings.append(Binding("cc:0:48", "shape.1.bright", "abs", layer="preset"))
     panel.learn = None
-    lines, items = menu(panel, monkeypatch, "shape.1.bright", "view")
+    lines, items = menu(panel, monkeypatch, "shape.1.bright", SHAPE_BODY)
     assert lines[0] == "shape.1.bright" and len(lines[1:]) >= len(desk("shape.1.bright"))
     assert not any(i.startswith("Unbind") for i in items)
 

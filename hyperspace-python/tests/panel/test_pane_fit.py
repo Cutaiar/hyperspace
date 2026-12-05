@@ -47,8 +47,10 @@ FRACTAL_CONTROLS = ("shape.1.frac_detail", "shape.1.frac_far", "shape.1.frac_nea
                     "shape.1.frac_top")
 SECTION_CASES = [pytest.param(k, None, id=k) for k in ui_pane.KEYS if k != "selection"] + [
     pytest.param("hands", "grip open", id="hands with the grip open whole"),
-    *(pytest.param("fractal", name, id=f"fractal on {name}") for name in FRACTALS),
 ]
+# the shape's panel on a polytope with many copies on a lattice (every copies row), and on each
+# fractal (its section)
+SHAPE_CASES = ["24-cell", *FRACTALS]
 
 
 def _with_seq(r):
@@ -78,7 +80,6 @@ def _chip(key: str) -> str:
 @pytest.mark.parametrize("key, variant", SECTION_CASES)
 def test_every_section_stays_inside_the_pane_at_every_layout(tmp_path, monkeypatch, key,
                                                              variant, layout):
-    from hyperspace.geometry import shape_index
 
     with build_rig(tmp_path) as r:
         _with_seq(r)
@@ -86,8 +87,6 @@ def test_every_section_stays_inside_the_pane_at_every_layout(tmp_path, monkeypat
             r.reg["grip.on"].set(True)
             r.reg["grip.inertia"].set(True)
         d = _focus_rig(r, monkeypatch, layout)
-        if variant in FRACTALS:
-            r.reg["shape.1.form"].set(shape_index(variant))
         r.reg["ui.page"].set(PAGE_KEYS.index(key))
         d.run(d.wait(4))
         st = _st(r)
@@ -95,12 +94,39 @@ def test_every_section_stays_inside_the_pane_at_every_layout(tmp_path, monkeypat
         (_x, y), (_w, h) = st["details_rect"]
         head = d.rect(_chip(key))
         assert y <= head[1] and head[3] <= y + h, (head, st["details_rect"])
-        for pid in FRACTAL_CONTROLS if variant in FRACTALS else ():
-            d.rect(pid)                                  # drawn (raises if not)
         spills = _spills(d, st)
         assert not spills, sorted(spills)
-        if variant in FRACTALS:
-            r.reg["shape.1.form"].set(3)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("layout", LAYOUTS)
+@pytest.mark.parametrize("name", SHAPE_CASES)
+def test_the_shapes_panel_stays_inside_the_pane_at_every_layout(tmp_path, monkeypatch, name,
+                                                                 layout):
+    """The shape node selected: its panel in the pane, every control inside its right edge; a
+    fractal's section drawn while the shape is one and gone once it is not."""
+    from hyperspace.field import NAMES
+    from hyperspace.geometry import shape_index
+
+    with build_rig(tmp_path) as r:
+        d = _focus_rig(r, monkeypatch, layout)
+        r.reg["shape.1.form"].set(shape_index(name))
+        r.reg["view.instances"].set(12)
+        r.reg["view.inst_layout"].set(NAMES.index("fcc"))
+        r.reg["view.inst_motion"].set(1)
+        r.reg["shape.1.faces"].set(True)
+        r.panel.select_graph_node("render:shape.1")
+        d.run(d.wait(4))
+        st = _st(r)
+        assert ui_pane.showing(r.panel) == "selection" and r.panel.graph_selected == "render:shape.1"
+        for pid in ("shape.1.bright", "shape.1.position.x", "shape.1.rate.ZW", "view.inst_persp"):
+            d.rect(pid)                                  # drawn (raises if not)
+        for pid in FRACTAL_CONTROLS if name in FRACTALS else ():
+            d.rect(pid)
+        spills = _spills(d, st)
+        assert not spills, sorted(spills)
+        if name in FRACTALS:
+            r.reg["shape.1.form"].set(shape_index("24-cell"))
             d.run(d.wait(3))
             assert "shape.1.frac_detail" not in d.rects
 

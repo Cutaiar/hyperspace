@@ -1,20 +1,19 @@
-"""tools/app_driver.py's example script: the instanced field on the VIEW
-page, by mouse and keys — the count typed in, Fit, a lattice picked from
+"""tools/app_driver.py's example script: the instanced field on the shape
+node's panel, by mouse and keys — the count typed in, Fit, a lattice picked from
 the Layout menu, its depth dragged, then 4096 copies of cubic.
 
     uv run python tools/app_driver.py tools/drive_instances.py --out /tmp/instances
 """
 
 from hyperspace.field import NAMES
-from hyperspace.ui import PAGE_KEYS
 
 
 def script(d, panel):
     reg = panel.reg
-    reg["shape.1.scale"].set_value(1.0)          # a known camera, whatever the home opened on
+    reg["shape.1.scale"].set_value(1.0)          # a known placement, whatever the home opened on
     reg["shape.1.yaw"].set_value(0.45)
     reg["shape.1.pitch"].set_value(0.3)
-    reg["ui.page"].set(PAGE_KEYS.index("view"))     # the VIEW section, the pane's view
+    panel.select_graph_node("render:shape.1")       # the shape's panel, the pane's view
     yield from d.wait(20)
     yield from d.enter("view.instances", 12, frames=20)
     yield from d.park()

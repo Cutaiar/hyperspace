@@ -12,7 +12,7 @@ import pytest
 from imgui_bundle import imgui
 from support.routing import legacy6_routes
 from support.ui_desk import _control
-from support.ui_shell import _click, _learn_over, frame, rig  # noqa: F401
+from support.ui_shell import SHAPE_BODY, _click, _learn_over, frame, rig  # noqa: F401
 
 from hyperspace import apc40, routing, ui, ui_desk, ui_pane, ui_routing
 from hyperspace.app import CONTROL_SIZE
@@ -25,14 +25,14 @@ DRAWN = [k for k in PAGE_KEYS if k in ui_pane.KEYS]
 
 
 def _a_file_path(rig, monkeypatch) -> str:
-    """A file-path param (Kind.TEXT) drawn in the fractal section by the
+    """A file-path param (Kind.TEXT) drawn in the SEQ section by the
     panel's own widget (`Panel._path`); no page draws a TEXT param of its
     own, and the widget's contract holds. Returns its id."""
     view, pid = rig.view, "view.test_file"
     view.test_file = ""
     rig.reg.text(pid, "Test file", lambda: view.test_file,
                  lambda v: setattr(view, "test_file", v), group="view")
-    monkeypatch.setattr(type(rig.panel), "_page_fractal", lambda self, dt: self._path(pid))
+    monkeypatch.setattr(type(rig.panel), "_page_seq", lambda self, dt: self._path(pid))
     return pid
 
 
@@ -88,7 +88,7 @@ def _a_click_on_a_param(rig, monkeypatch):
     monkeypatch.setattr(Panel, "_ctx_label", label)
     d3 = _control("D3")
     for _ in range(3):
-        frame(panel, "view")
+        frame(panel, SHAPE_BODY)
     assert [b.source for b in table.desk() if b.target == "shape.1.speed" and b.kind == "cc"] \
         == ["cc:0:49"]
     _click(panel, ui_desk.rect(panel, d3))
@@ -117,7 +117,7 @@ def _a_click_on_a_param(rig, monkeypatch):
     assert lrn.control is None and reg["shape.1.depth4"].base == depth
     assert any(b.source == "cc:*:23" and b.target == "shape.1.depth4" for b in table.desk())
     # a combo and a check are targets too; a file path is not
-    for page, pid in (("view", "shape.1.form"), ("view", "shape.1.rotate")):
+    for page, pid in ((SHAPE_BODY, "shape.1.form"), (SHAPE_BODY, "shape.1.rotate")):
         frame(panel, page)
         frame(panel)
         assert pid in rects, pid
@@ -128,7 +128,7 @@ def _a_click_on_a_param(rig, monkeypatch):
         assert lrn.control is None and reg[pid].base == before, pid
         assert any(b.source == "cc:*:19" and b.target == pid for b in table.desk()), pid
     path = _a_file_path(rig, monkeypatch)
-    frame(panel, "fractal")
+    frame(panel, "seq")
     frame(panel)
     lrn.pick(_control("D5").source)
     frame(panel)
@@ -140,7 +140,7 @@ def _a_click_on_a_param(rig, monkeypatch):
     # mouse — that click is the desk's, and maps nothing
     panel.reg["ui.panel"].set(False)
     for _ in range(3):
-        frame(panel, "view")
+        frame(panel, SHAPE_BODY)
     assert ui_desk._state(panel)["unit"][0] >= ui_desk.LABEL_UNIT
     target = next(c for c in ui_desk.apc40.LAYOUT if c.kind == "knob" and c.glyph.startswith("K")
                   and ui_desk.rect(panel, c)[0] > rects["shape.1.speed"][0])
@@ -160,7 +160,7 @@ def _a_click_on_a_param(rig, monkeypatch):
     assert [b.to_json() for b in table.desk()] == desk and len(pushes) == n
     # the pane's tabs stay live under a pick, and that spot is over them: the
     # clicks moved the view, so the section is brought back for the param
-    frame(panel, "view")
+    frame(panel, SHAPE_BODY)
     frame(panel)
     # once the mouse has left that spot a click on a param maps as ever
     _click(panel, rects["shape.1.bright"])
@@ -180,7 +180,7 @@ def _a_click_completes_an_armed_desk_learn(rig, monkeypatch):
     pushes = _pushes(monkeypatch)
     d5, s3 = _control("D5"), _control("SM")       # MASTER: S1-S8 are layered
     for _ in range(3):
-        frame(panel, "view")
+        frame(panel, SHAPE_BODY)
     lrn.arm("shape.1.depth4", "desk")
     _click(panel, ui_desk.rect(panel, d5))
     (row,) = [b for b in table.desk() if b.target == "shape.1.depth4" and b.kind == "cc"]
@@ -237,7 +237,7 @@ def _a_pick_lets_go_by_itself(rig, monkeypatch):
     monkeypatch.setattr(ui_desk.time, "monotonic", lambda: clock[0])
     d3 = _control("D3")
     for _ in range(3):
-        frame(panel, "view")
+        frame(panel, SHAPE_BODY)
     _click(panel, ui_desk.rect(panel, d3))
     assert lrn.control == d3.source
     line, can_map = ui_desk.footer_line(panel)
@@ -308,20 +308,20 @@ def _the_footer_shows_the_pick_on_every_page(rig, monkeypatch):
     def footer(page=None):
         return [x for x in lines(page) if x[0].startswith("·  ")]
     d3, sm = _control("D3"), _control("SM")
-    assert footer("view") == []
+    assert footer("faces") == []
     lrn.pick(d3.source)
     said_on = {}
-    for page in ("view", "system", "hands"):
+    for page in ("faces", "system", "hands"):
         (said,) = footer(page)
         said_on[page] = said[0]
         assert d3.glyph in said[0] and f"({ui_desk.PICK_S:.0f} s)" in said[0], page
     # ROUTING is not dimmed, a click there is the widget's own, and its line says otherwise
     (said,) = footer("routing")
-    assert d3.glyph in said[0] and said[0] != said_on["view"]
+    assert d3.glyph in said[0] and said[0] != said_on["faces"]
     assert [x for x in lines() if x[0].startswith(f"{d3.glyph} picked")]
-    frame(panel, "view")
+    frame(panel, SHAPE_BODY)
     clock[0] += 7.2
-    assert f"({math.ceil(ui_desk.PICK_S - 7.2)} s)" in footer("view")[0][0]
+    assert f"({math.ceil(ui_desk.PICK_S - 7.2)} s)" in footer("faces")[0][0]
     # the desk's header says it too
     head = [x for x in lines() if x[0].startswith(f"{d3.glyph} picked")]
     assert head
@@ -352,7 +352,7 @@ def _the_footer_shows_the_pick_on_every_page(rig, monkeypatch):
     # an invariant control: why it cannot be mapped
     lrn.pick(sm.source)
     clock[0] += 0.1
-    (said,) = footer("view")
+    (said,) = footer("faces")
     assert sm.glyph in said[0]
     # with the panel hidden the header alone carries it, the whole line
     panel.reg["ui.panel"].set(False)
@@ -441,12 +441,12 @@ def test_while_picked_every_page_but_routing_is_dimmed(rig, monkeypatch):
     table.set_layer("global")                                # the meta controller's layer: nothing maps
     assert pages() == idle
     table.set_layer("preset")
-    assert pages()["view"] == (1, True)
+    assert pages()["faces"] == (1, True)
     lrn.arm("shape.1.speed", "desk")                            # arming lets the pick go
     assert lrn.control is None and pages() == idle
     lrn.arm(None)
     lrn.pick(_control("D3").source)
-    assert pages()["view"] == (1, True)
+    assert pages()["faces"] == (1, True)
     ui_desk.let_go(panel)
     assert pages() == idle
 
@@ -461,7 +461,7 @@ def _no_offer(rig, monkeypatch, tmp_path):
     imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
     lrn = _learn_over(rig)
     for _ in range(3):
-        frame(panel, "view")
+        frame(panel, SHAPE_BODY)
     lrn.pick(_control("SM").source)
     frame(panel)
     frame(panel)

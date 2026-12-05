@@ -7,7 +7,7 @@ height:
 - **selection**: the selected thing's details (`ui_graph._side`), or,
   with nothing selected, an empty view;
 - every other section (`SECTIONS`): the body that was a page, drawn by
-  the page's own function (`Panel._page_loadable`, `Panel._page_view`, …), so a
+  the page's own function (`Panel._page_loadable`, `Panel._page_seq`, …), so a
   section is one row there.
 
 **The view is `ui.page`.** `Panel.page`, an index into `ui.PAGE_KEYS`, is
@@ -25,9 +25,9 @@ node B to node A selects A again and centres it (`ui.go_view`).
 stranded). Over the body, a row of chips (`_bar`) wrapping at the pane's
 edge: **selection** and the five sections no node's **open on …** leads
 to (`TABS`: patches, audio, routing, players, system), then a **sections**
-chip whose menu holds the other eight (`MENU`; most also a node's
+chip whose menu holds the rest (`MENU`; most also a node's
 **open on …**, or a page node's click). The lit chip is the view; the
-menu's chip names the view while it is one of the eight. A section opened from the selected node's
+menu's chip names the view while it is one of those. A section opened from the selected node's
 **open on …** has a **← <node>** chip back to it (`draw`'s `home`).
 
 **A click on the canvas shows the selection** (`ui_graph.page`): a node,
@@ -62,7 +62,7 @@ view's chip, and each menu row, is ``##pane.<key>``; the menu's chip is
 would pass the right edge starts a new row (`ui.beside`), and the MEDIA
 grid, the SEQ grid, the envelope strips and the OUTPUT blocks
 lay themselves out for the room they are given, as do
-VIEW's rows, ROUTING's head, HANDS and SYSTEM. In the narrow
+ROUTING's head, HANDS and SYSTEM. In the narrow
 band under the canvas a section's view grows the band
 (`ui_graph.band_height`); the selection's keeps it `BELOW_H`.
 
@@ -107,14 +107,12 @@ def _wrapped(key: str) -> Callable:
 
 # (key, title, the groups for its dirty dot, the body — the page's own
 # draw; None for selection, whose body `draw` is handed), in the sections
-# menu's order: the graph's own things first (what is selected, the loadable patch, the shape,
-# its effects and pictures), then the voices that move them and the desk's
+# menu's order: the graph's own things first (what is selected, the loadable patch, the
+# faces), then the voices that move them and the desk's
 # rows, then the room and the meta controller
 SECTIONS: tuple[tuple[str, str, tuple[str, ...], Callable | None], ...] = (
     ("selection", "selection", (), None),
     ("loadable", "patches", ("loadable",), _paged("loadable")),
-    ("view", "view", ("view",), _paged("view")),
-    ("fractal", "fractal", ("view",), _paged("fractal")),
     ("faces", "faces", ("pattern",), _paged("faces")),
     ("seq", "seq", ("seq", "env"), _paged("seq")),
     ("hands", "hands", ("hands",), _wrapped("hands")),
@@ -181,8 +179,8 @@ def write_key(machine, key: str, value, who: str = "panel") -> None:
 def section_of(page: str | None) -> str:
     """The view `ui.PAGE_KEYS`' name `page` shows: the section of its name,
     else the selection — for GRAPH's (the canvas is always there) and for a
-    retired slot (`lookback`, `fx`, `camera`, `playlist`, `media`), whose index stays
-    so a binding's `set` still names it."""
+    retired slot (`view`, `lookback`, `fx`, `camera`, `playlist`, `media`,
+    `fractal`), whose index stays so a binding's `set` still names a slot."""
     return page if page in KEYS else SELECTION
 
 

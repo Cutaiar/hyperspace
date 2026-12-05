@@ -84,7 +84,7 @@ from rest in 5° steps only the Flow mark and the Orbit; over 40 random
 poses of every shape none is. Every other pose draws as it always did
 (decision register row 542;
 `tests/render/test_camera_and_pose.py::test_a_shape_flat_toward_the_eye_draws_at_full_weight`,
-`::test_the_depth_floor_leaves_a_deep_shape_as_it_was`). On the VIEW page the header says 3D or 4D, the Shape menu lists
+`::test_the_depth_floor_leaves_a_deep_shape_as_it_was`). On the shape's panel the head says 3D or 4D, the Shape menu lists
 the 4D shapes and then the 3D ones under their own headings (the index
 stays the identity), and the W plane keys dim while they can do nothing.
 
@@ -340,7 +340,7 @@ each other, as a star's do; a pentagram is filled, its outline its five
 tips and the five points where its edges cross (`_star_crossings`).
 Those crossings are V's rows after its corners (`geom()["corners"]`):
 faces use them, no edge does, and the renderer dots only the corners,
-in a scene too (`_scene_style`). VIEW's header and the table above count
+in a scene too (`_scene_style`). The shape's panel's head and the table above count
 the corners as V
 (`tests/render/test_shapes.py::test_the_snub_icosidodecadodecahedron_is_uniform`,
 `::test_a_pentagram_face_is_filled_once`,
@@ -360,7 +360,7 @@ order (`geom()["layers"]`, `["style"]`); its faces are the layers' own.
 Each edge's line density is its own layer's, so a 864-edge glome thins
 out without thinning the star inside it.
 
-**The 3D switch** (`shape.1.three_d`, VIEW page "3D"). Holds a 4D shape's
+**The 3D switch** (`shape.1.three_d`, "3D" in the shape's panel's look). Holds a 4D shape's
 4D pose and turns it as a rigid 3D body. The renderer draws a 4D shape
 as R(ang)·body — `ViewState.body` a 4×4 turn applied first, None for
 none — and, while the switch holds it (`ViewState.held`), as T(ang)·body,
@@ -465,7 +465,7 @@ px-per-unit and the wheel zooms about the point under the cursor
 shape's placement: only the shape moves.
 
 **Strokes in world space or screen space** (`shape.1.screen_strokes`,
-"Screen strokes" on the VIEW page, a performance switch, off by
+"Screen strokes" in the shape's panel's look, a performance switch, off by
 default; the owner's toggle of 2026-10-14). Off — world space — the
 edges' width and the dots' radius are × `shape.1.scale`, the pre-plan-26
 feel: strokes grow and shrink with the shape, a sub-pixel width folding
@@ -1920,10 +1920,9 @@ the panel at 540 and the desk takes what is left.
 | Page | What is on it |
 |---|---|
 | OUTPUT | The master dim; one block per render output (scene / hands / through ticks, its dim, what it shows in words); the screen and fullscreen of output 1; overlay and its click-through, ground and opacity (greyed, with the reason, unless `[output] overlay = true`). |
-| VIEW | The cell-count readout and shape name, the shape, the six rotation planes, points / lines / rotate / faces, brightness, speed, 4D depth, instances (0–4096) with Fit beside it and, above one copy, the field rows: layout, motion, amp, rate; spacing, and a lattice's field depth; the six plane rates. |
+| the shape's panel | Not a page: the side pane while the shape node is selected, under its wireframe. **shape**: the cell-count readout and shape name, the shape. **transform**: position x / y, scale (0.005–200×, log, so 1× sits at the knob's noon — far enough out to frame a field of thousands), yaw, pitch, reset. **spin**: the six rotation planes, rotate, the 4D reset, speed, the six plane rates and phases. **look**: brightness, 4D depth, points / lines / faces / 3D, the opacities, screen strokes, what the faces show. **fractal**, only on a fractal: dive, detail, reach, near, additive, to the top. **copies**: instances (0–4096) with Fit beside it and, above one copy, the field rows: layout, motion, amp, rate; spacing, and a lattice's field depth. |
 | FACES | Faces, cut-through and the pattern mix; every pattern as a chip with a live swatch; the pattern on show and its line, ‹ ›; the eight pattern inputs by name, each with what it does on this pattern and what drives it (below). |
 | BITMAP | A bitmap textured onto the faces: file, opacity, scale, mode. |
-| CAMERA | Zoom (0.005–200×, log, so 1× sits at the knob's noon — far enough out to frame a field of thousands), yaw, pitch, pan, reset. |
 | LOOKBACK | The look-back switch and three sections: ECHOES, DREAM, BOTH (§2). |
 | FX | The effect stack (§2). |
 | AUDIO | Listen to mic / Listen to video sound (the media mix, plan 45 V3; while on, a line under it says off air reacts, row 790) / Load track / Stop, the device and **rescan**, the transport, the master faders (gain, dynamics, trim). |
@@ -3771,7 +3770,7 @@ What only a person at the machine can check is
   other Mac the test skips.
 - **On a 3D shape, the W planes' readouts keep counting**: `shape.1.phase.*`
   and ROUTING show the W planes turning though the shape does not; only
-  the VIEW page's dimmed W keys say they do nothing.
+  the shape's panel's dimmed W keys say they do nothing.
 - **`patterns.glsl` on Apple's GL is unverified**: it was checked only
   in a container with Mesa (hand check 121). The FACES page's fit is
   held in the bundled fonts, the same on the Mac (§16).

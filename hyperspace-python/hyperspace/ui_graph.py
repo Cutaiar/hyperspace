@@ -50,7 +50,10 @@ channel's MEDIA with it selected, an envelope's SEQ …); a
 switch has none — its side panel is its control: a chip per input named
 by what feeds it, the pick lit, a click its pick (`_switch_block`) — and
 nor has an LFO: its view is its whole editor, the where line and the
-scope (`ui_lfo.view`) above its knobs.
+scope (`ui_lfo.view`) above its knobs. Nor has the shape: its side panel
+is its whole state, the wireframe preview (`_wireframe`) over its sections
+(`ui_shape.draw`: shape, transform, spin, look, the fractal's while it is
+one, copies).
 A **page node** has no side panel: the meta controller's things whose
 controls are all on a section (`page_node`: the Leap, the analyzer, an
 output window and All outputs, the master, band, output and hands
@@ -276,6 +279,7 @@ from . import (
     ui_players,
     ui_playlist,
     ui_routing,
+    ui_shape,
     ui_tempo,
     undo,
 )
@@ -5749,6 +5753,10 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
         imgui.text_disabled(n.status.partition(" · id ")[0]
                             if n.kind in graphview.FRAME_VKINDS else n.status)
         imgui.pop_text_wrap_pos()
+    if isinstance(n.ref, rgraph.Shape):         # the shape's panel: its state in sections
+        ui_shape.draw(panel, [pid for _, pids in side_groups(panel, n) for pid in pids],
+                      getattr(panel.view, "dive", None))
+        return
     if isinstance(n.ref, rgraph.SwitchNode):
         _switch_block(panel, view, n)
     if is_pad_node(panel, n):                   # the pad, drawn: what each control does
@@ -6153,8 +6161,8 @@ def home_page(n: graphview.VNode):
     nothing to select) — the side panel's "open on <PAGE>" chip. None for a
     page node (`page_node`: its selection is its page) and for a node with
     no page: a switch (the side panel is its control), a modifier (GRAPH is
-    its editor), an LFO and a media channel (each one's selection view is
-    its whole editor), a macro, a controller. Pure: no imgui."""
+    its editor), an LFO, a media channel and the shape (each one's
+    selection view is its whole editor), a macro, a controller. Pure: no imgui."""
     if page_node(n) is not None:
         return None
     r = n.ref
@@ -6169,8 +6177,6 @@ def home_page(n: graphview.VNode):
         return (key, None) if key is not None else None
     if isinstance(r, rgraph.PatternNode):
         return ("faces", None)
-    if isinstance(r, rgraph.Shape):
-        return ("view", None)
     if isinstance(r, (rgraph.Hands, rgraph.HandsLayer, rgraph.Readout)):
         return ("hands", None)
     return None
@@ -6191,6 +6197,7 @@ KIND_ICONS = {           # a node's kind as an icon, in the tag after its name (
     "group": "boxes", "output": "monitor", "channel": "film",
 }
 PICTURE_ICON = "image"   # a render node no section's icon says more of
+SHAPE_ICON = "shapes"    # the shape node, whose panel is its own
 KIND_TIP = "This node's kind: {kind}"
 KIND_GAP = 8.0           # px a name keeps from the kind's tag on its row
 
@@ -6198,12 +6205,14 @@ KIND_GAP = 8.0           # px a name keeps from the kind's tag on its row
 def kind_icon(n: graphview.VNode) -> str:
     """The icon that says what kind of node `n` is: its kind's
     (`KIND_ICONS`); a controller's by what it is (`DESK_ICONS`); a render
-    node's its section's own (an effect's is FX's, the shape's VIEW's), a
-    picture where it has no section. Pure: no imgui."""
+    node's its section's own (an effect's is FX's), the shape's `SHAPE_ICON`,
+    a picture where it has no section. Pure: no imgui."""
     from . import ui_switcher
     if n.kind == "device":
         return DESK_ICONS.get(getattr(n.ref, "kind", ""), DESK_ICON)
     if n.kind == "render":
+        if isinstance(n.ref, rgraph.Shape):
+            return SHAPE_ICON
         home = home_page(n)
         return ui_switcher.ICONS.get(home[0], PICTURE_ICON) if home else PICTURE_ICON
     return KIND_ICONS.get(n.kind, PICTURE_ICON)

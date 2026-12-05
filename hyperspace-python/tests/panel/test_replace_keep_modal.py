@@ -12,7 +12,7 @@ from imgui_bundle import imgui
 from support.paired_axes import ScriptedPad, clear_pad_rows
 from support.paired_axes import rig as axes_rig  # noqa: F401
 from support.routing import legacy6_routes
-from support.ui_shell import frame
+from support.ui_shell import SHAPE_BODY, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
 from hyperspace import devices, graphview, routing, ui_graph, ui_routing
@@ -161,7 +161,7 @@ def _the_replace_prompt(rig, tmp_path, monkeypatch):
     owner = table.owner("shape.1.bright")
     assert router.describe(owner) == "R height positions while R ind"
     assert owner.describe() == "hand 7 positions while hand:18"       # the row's own words
-    frame(panel, "view")                                               # nothing asked: no modal
+    frame(panel, SHAPE_BODY)                                               # nothing asked: no modal
     assert not ui_routing._state(panel)["modal"] and ui_routing.prompt(panel) is None
     # add: Replace swaps
     assert ui_routing.add_route(panel, "shape.1.bright", source="lfo:0", depth=0.5) is None

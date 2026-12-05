@@ -40,7 +40,6 @@ from imgui_bundle import imgui
 from . import (
     apc40,
     devices,
-    field,
     gamepad,
     graphview,
     learn,
@@ -50,7 +49,6 @@ from . import (
     ui_displays,
     ui_feel,
     ui_fields,
-    ui_fractal,
     ui_graph,
     ui_kit,
     ui_loadable,
@@ -63,7 +61,6 @@ from . import (
     ui_playlist,
     ui_routing,
     ui_seq,
-    ui_view,
     undo,
 )
 from . import players as players_mod
@@ -75,7 +72,7 @@ from .analyzer import N_MAX
 from .audio import AudioEngine
 from .bands import CEIL, KNEE
 from .control import Control
-from .geometry import SHAPES, geom, menu
+from .geometry import SHAPES, menu
 from .graph import (
     ALL_OUTPUTS,
     EMPTY,
@@ -96,7 +93,7 @@ from .groupwords import group_title
 from .hands import panel as ui_hands
 from .library import NO_LIBRARY
 from .media import publish
-from .params import PLANES, Kind, Param, Registry, build_registry, dial_id, part_of
+from .params import Kind, Param, Registry, build_registry, dial_id, part_of
 from .pointer import Through, deck_number
 from .view import RED as RED_RGB
 from .view import ViewState
@@ -1055,8 +1052,9 @@ META_SECTIONS = ("output", "audio", "analyzer", "hands")
 # look off air's routes; the panel says so.
 VIDEO_SOUND_REACHES = "Off air reacts to on air's video sound."
 
-# (the slots of retired sections — `media`, `camera`, `lookback`, `fx`, `playlist` —
-# are kept)
+# (the slots of retired sections — `view`, `media`, `camera`, `lookback`, `fx`,
+# `playlist`, `fractal` — are kept: a binding's `set` on `ui.page` stores an
+# index, and a retired slot shows the selection, `ui_pane.section_of`)
 PAGE_KEYS = ["output", "view", "faces", "media", "camera", "lookback", "fx", "audio", "analyzer",
              "routing", "graph", "lfo", "seq", "hands", "loadable", "system", "players", "playlist",
              "fractal"]
@@ -3040,126 +3038,6 @@ class Panel:
                               "into the patch's graph: a composite before the effects)")
         if changed:
             self._graph_edit(lambda e: graphview.set_through(e, n, v), "output_said")
-
-    def _page_fractal(self, dt: float) -> None:
-        """The FRACTAL section: `ui_fractal.page`."""
-        ui_fractal.page(self, dt)
-
-    def _page_view(self, dt: float) -> None:
-        """The VIEW section, on the kit (hyperspace/dkit) where it is there
-        (`ui_view.page`); else `_view_stock`."""
-        ui_view.page(self, dt)
-
-    def _view_hero(self) -> None:
-        """VIEW's head: the big cell count, the shape's names beside it."""
-        v = self.view
-        sh = SHAPES[v.shape]
-        g = geom(v.shape)
-        # signature readout — the big cell count is the panel's identity
-        # (reference #cells: large white numeral), the shape's names in a
-        # block beside it so the header costs the page one numeral's height
-        imgui.push_font(_FONTS["micro"], FONT_BIG)
-        imgui.text(f"{sh.cells or '—'}")
-        imgui.pop_font()
-        imgui.same_line(0, 16)
-        imgui.begin_group()
-        _micro("cells", FAINT)
-        imgui.push_font(_FONTS["micro"], FONT_BASE + 4)
-        imgui.text(sh.name)
-        imgui.pop_font()
-        _micro(sh.alias, RED)
-        _micro(f"{sh.dims}D  ·  {g.get('corners', g['n'])}V {g['m']}E  ·  {sh.sym}")
-        imgui.end_group()
-        imgui.spacing()
-
-    def _view_stock(self, dt: float) -> None:
-        """VIEW as the stock widgets draw it: the section without the kit."""
-        v = self.view
-        sh = SHAPES[v.shape]
-        self._view_hero()
-        self._section("view", "view")
-        self._shape_combo()
-        self._fader("shape.1.bright")
-        self._fader("shape.1.speed")
-        self._fader("shape.1.depth4")
-        imgui.spacing()
-        # the plane keys tile the row, solid red while a plane spins
-        kw = (imgui.get_content_region_avail().x
-              - imgui.get_style().item_spacing.x * (len(PLANES) - 1)) / len(PLANES)
-        # the W planes cannot act on a 3D shape, nor on a 4D one while the
-        # 3D switch holds its w: their keys dim (still switchable — the
-        # next 4D shape, or the switch going off, picks them up)
-        held = ("a 3D shape has no w" if sh.dims == 3
-                else "the 3D switch holds w" if v.three_d else "")
-        for p, name in enumerate(PLANES):
-            if p:
-                imgui.same_line()
-            inert = held and name.endswith("W")
-            if inert:
-                imgui.push_style_var(imgui.StyleVar_.alpha, 0.35)
-            self._lit_button(f"shape.1.plane.{name}", name, v.planes[p], width=kw)
-            if inert:
-                imgui.pop_style_var()
-                if imgui.is_item_hovered():
-                    tooltip(f"{name} does nothing now: {held}")
-        self._check("shape.1.points")
-        for pid in ("shape.1.lines", "shape.1.rotate", "shape.1.faces", "shape.1.three_d"):
-            beside(check_w(self.reg[pid].label))
-            self._check(pid)
-        # the two layers' opacities, side by side, and at the
-        # row's end the strokes in world space (grow with the zoom) or screen
-        # space — one row, so a field's rows fit beneath
-        sp = imgui.get_style().item_spacing.x
-        strokes_w = check_w(self.reg["shape.1.screen_strokes"].label)
-        half = (imgui.get_content_region_avail().x - strokes_w - 2 * sp) / 2
-        if half < SLIDER_MIN:       # a narrow pane: the two share the row, the check under
-            half = (imgui.get_content_region_avail().x - sp) / 2
-        self._slider("shape.1.points_alpha", half)
-        imgui.same_line()
-        self._slider("shape.1.lines_alpha", half)
-        beside(strokes_w)
-        self._check("shape.1.screen_strokes")
-        if v.faces:                 # the faces' opacity only while there are faces
-            self._slider("shape.1.faces_opacity", imgui.get_content_region_avail().x)
-        # the count, and Fit beside it: whole copies only, framed to the screen
-        fit_w = imgui.calc_text_size("Fit").x + imgui.get_frame_height() + 2 * imgui.get_style(
-            ).item_inner_spacing.x
-        self._slider("view.instances", imgui.get_content_region_avail().x - fit_w
-                     - imgui.get_style().item_spacing.x)
-        imgui.same_line()
-        self._check("view.inst_fit")
-        if v.instances > 1:
-            # the field's rows: how the copies are laid out, how they move
-            # and — while they move — by how much and how fast; then how far
-            # apart, and a lattice's depth
-            # every layout at once: the flat three and the six lattices
-            self._combo("view.inst_layout", 104, rows=len(field.NAMES))
-            beside(96)
-            self._combo("view.inst_motion", 96)
-            if v.inst_motion:
-                beside(84)
-                self._slider("view.inst_amp", 84)
-                beside(SLIDER_MIN)
-                self._slider("view.inst_rate")
-            if field.is_3d(v.inst_layout):
-                half = (imgui.get_content_region_avail().x - imgui.get_style().item_spacing.x) / 2
-                self._slider("view.inst_spacing", half)
-                imgui.same_line()
-                self._slider("view.inst_persp")
-            else:
-                self._slider("view.inst_spacing")
-        imgui.spacing()
-
-        # per-plane rate: what a lane drives to spin a plane (base 1, signed);
-        # two to a row, so the field's row above has room on the page. The
-        # cell says only the plane (the section and the tooltip say "rate"):
-        # a driven rate reads `base → effective`, which needs the width
-        self._section("rotation", "rot")
-        if imgui.begin_table("##rot.rate", 2, imgui.TableFlags_.sizing_stretch_same):
-            for name in PLANES:
-                imgui.table_next_column()
-                self.half(f"shape.1.rate.{name}", name, label_w=32)
-            imgui.end_table()
 
     def _page_faces(self, dt: float) -> None:
         ui_patterns.page(self, dt)     # the faces, the pattern browser, the eight inputs

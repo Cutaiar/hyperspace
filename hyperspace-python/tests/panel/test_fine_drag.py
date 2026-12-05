@@ -9,7 +9,7 @@ from contextlib import contextmanager
 
 import pytest
 from imgui_bundle import imgui
-from support.ui_shell import build_rig, page_frame
+from support.ui_shell import SHAPE_BODY, build_rig, page_frame
 from ui_driver import Driver
 
 from hyperspace import ui, ui_kit, undo
@@ -21,25 +21,25 @@ from panel._1 import (
     fine_and_plain,
     plain_and_fine,
     route_page,
+    shape_page,
+    shape_pane,
     shift,
     strip,
-    view_page,
-    view_pane,
 )
 
 
 @contextmanager
 def _open(kind, tmp_path, monkeypatch):
-    """The rig a case runs on: the VIEW page, a route's rows, the VIEW section in the pane, an
-    effect's strip, or the bare `tmp_path`."""
-    if kind == "view":
-        with view_page(tmp_path, monkeypatch) as rig:
+    """The rig a case runs on: the shape's panel's body, a route's rows, the shape's panel in the
+    pane, an effect's strip, or the bare `tmp_path`."""
+    if kind == "shape":
+        with shape_page(tmp_path, monkeypatch) as rig:
             yield rig
     elif kind == "route":
         with route_page(tmp_path, monkeypatch) as rig:
             yield rig
     elif kind == "pane":
-        with view_pane(tmp_path, monkeypatch) as rig:
+        with shape_pane(tmp_path, monkeypatch) as rig:
             yield rig
     elif kind.startswith("strip:"):
         with strip(tmp_path, monkeypatch, kind.split(":")[1]) as rig:
@@ -142,8 +142,8 @@ def _log_feel(rig, monkeypatch):
 
 
 TENTH = {
-    "float_slider": ("view", _float_slider),
-    "tapered_fader": ("view", _tapered_fader),
+    "float_slider": ("shape", _float_slider),
+    "tapered_fader": ("shape", _tapered_fader),
     "kit_slider": ("pane", _kit_slider),
     "macro_subscriber": ("bare", _macro_subscriber),
     "route_depth_and_rest": ("route", _route_depth_and_rest),
@@ -191,7 +191,7 @@ def _press_on_a_log_slider(rig, monkeypatch):
     clock = [0.0]
 
     def step():
-        page_frame(r.panel, "view")
+        page_frame(r.panel, SHAPE_BODY)
         clock[0] += 1 / 60
         u.tick(clock[0])
 
@@ -325,12 +325,12 @@ def _depth_out_of_range(rig, monkeypatch):
 
 
 NO_JUMP = {
-    "press_far_from_the_grab": ("view", _press_far_from_the_grab),
+    "press_far_from_the_grab": ("shape", _press_far_from_the_grab),
     "press_on_an_auto_rest": ("route", _press_on_an_auto_rest),
-    "press_on_a_log_slider": ("view", _press_on_a_log_slider),
+    "press_on_a_log_slider": ("shape", _press_on_a_log_slider),
     "press_between_detents": ("bare", _press_between_detents),
-    "letting_go_mid_drag": ("view", _letting_go_mid_drag),
-    "joining_mid_drag": ("view", _joining_mid_drag),
+    "letting_go_mid_drag": ("shape", _letting_go_mid_drag),
+    "joining_mid_drag": ("shape", _joining_mid_drag),
     "letting_go_on_the_pad": ("strip:prism.1", _letting_go_on_the_pad),
     "depth_out_of_range": ("route", _depth_out_of_range),
 }
@@ -401,13 +401,13 @@ def test_a_slow_fine_drag_adds_up_and_carries_to_the_end(case, tmp_path, monkeyp
 
 
 def test_a_fine_drag_is_one_undo_step(tmp_path, monkeypatch):
-    with view_page(tmp_path, monkeypatch) as (r, d):
+    with shape_page(tmp_path, monkeypatch) as (r, d):
         p = r.reg["view.inst_persp"]
         u = undo.Undo(r.reg, r.router.table)
         clock = [0.0]
 
         def step():
-            page_frame(r.panel, "view")
+            page_frame(r.panel, SHAPE_BODY)
             clock[0] += 1 / 60
             u.tick(clock[0])
 
@@ -425,7 +425,7 @@ def test_a_fine_drag_is_one_undo_step(tmp_path, monkeypatch):
 
 
 def test_integers_enums_and_toggles_ignore_shift(tmp_path, monkeypatch):
-    with view_page(tmp_path, monkeypatch) as (r, d):
+    with shape_page(tmp_path, monkeypatch) as (r, d):
         v = r.view
         fit = v.inst_fit
         d.run(shift(True), d.click("view.inst_fit"), shift(False), d.park())
@@ -478,7 +478,7 @@ def _tooltip_over_a_raw_slider(rig, monkeypatch):
 
 
 TIPS = {
-    "float_and_integer": ("view", _tooltip_over_a_float_and_an_integer),
+    "float_and_integer": ("shape", _tooltip_over_a_float_and_an_integer),
     "raw_slider": ("route", _tooltip_over_a_raw_slider),
 }
 
