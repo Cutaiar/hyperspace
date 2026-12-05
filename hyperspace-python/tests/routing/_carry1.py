@@ -25,14 +25,14 @@ def _old_map() -> list[tuple[str, str]]:
         *[(n(a.N_SOLO, i), f"band.{i}.fn") for i in range(6)],
         *[(n(a.N_ARM, i), f"band.{i}.reset") for i in range(6)],
         *[(n(a.N_CLIP[0], k), "preset.select") for k in range(8)],
-        *[(n(a.N_CLIP[1], k), "scene.select") for k in range(8)],
-        *[(n(a.N_CLIP[2], k), "scene.select") for k in range(3)],
+        *[(n(a.N_CLIP[1], k), "band.preset") for k in range(8)],
+        *[(n(a.N_CLIP[2], k), "band.preset") for k in range(3)],
         *[(n(a.N_CLIP[2], 4 + k), "view.inst_motion") for k in range(4)],
         *[(n(a.N_CLIP[3], k), "view.shape") for k in range(8)],
         *[(n(a.N_CLIP[4], k), "view.shape") for k in range(8)],
         (n(a.N_SCENE[0]), "view.points"), (n(a.N_SCENE[1]), "view.lines"),
         (n(a.N_SCENE[2]), "view.faces"), (n(a.N_SCENE[3]), "view.rotate"),
-        (n(a.N_SCENE[4]), "camera.reset"), (n(a.N_STOP_ALL), "scene.reset_all"),
+        (n(a.N_SCENE[4]), "camera.reset"), (n(a.N_STOP_ALL), "band.reload"),
         (n(a.N_PLAY), "audio.play"), (n(a.N_STOP), "audio.stop"), (n(a.N_REC), "audio.mic"),
         (n(a.N_TAP), "tempo.tap"), (n(a.N_NUDGE_P), "tempo.nudge"),
         (n(a.N_NUDGE_M), "tempo.nudge"), (n(a.N_METRO), "lfo.trigger"),
@@ -61,7 +61,7 @@ def _layer_by_plan(source: str) -> str | None:
     if num in a.N_SCENE[:4]:
         return None             # the render toggles: invariant
     if num == a.N_CLIP[1] or (num == a.N_CLIP[2] and ch < 3):
-        return "global"                                    # the band scenes
+        return "global"                                    # the analyzer presets
     if (num in (a.N_ACTIVATOR, *a.N_SCENE, a.N_UP, a.N_DOWN)
             or (num == a.N_CLIP[2] and ch >= 4)):
         return "preset"

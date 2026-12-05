@@ -154,7 +154,6 @@ PAD_BG = imgui.ImVec4(1, 1, 1, 0.045)           # the pad's ground, a shade over
 PALETTE_VEIL = imgui.ImVec4(0, 0, 0, 0.62)      # over the part of a Palette bar the slice leaves out
 PALETTE_INK = imgui.ImVec4(0.05, 0.05, 0.06, 1.0)  # a number on a light Palette dot
 LABEL_GAP = 12   # px between a label cell's text room and its control (Panel._label_cell)
-SCENE_COMBO_MIN = 100   # px; the analyzer's scene combo keeps this beside its label and Reset all
 ROUND = 8.0      # corner radius of frames; chips and grabs go rounder
 # the dirty dot: a filled red disc 12 px across beside a
 # loadable patch's name — where the "●" glyph left about 7 px of ink — and the
@@ -3248,26 +3247,12 @@ class Panel:
         self._fader("master.trim")
 
     def _page_analyzer(self, dt: float) -> None:
-        """The ANALYZER page — scene, meters, then the band editor
-        (ui_bands.py): the spectrogram with the bands over it and the
-        selected band's strip. GRAPH's side pane draws it as its
+        """The ANALYZER page — the band presets' strip, meters, then the
+        band editor (ui_bands.py): the spectrogram with the bands over it
+        and the selected band's strip. GRAPH's side pane draws it as its
         analyzer section (ui_pane.py): the page is the section at
         full height."""
-        c = self.control
         self._section(group_title("band"), "band")
-        # scene + reset-all (relabels to Undo while the window is open); where
-        # the three would leave the combo too little, the button takes a row
-        # and the label only its own room
-        reset = "Undo" if c.undo_armed else "Reset all"
-        take = button_w("Reset all") + imgui.get_style().item_spacing.x
-        roomy = imgui.get_content_region_avail().x - LABEL_W - take >= SCENE_COMBO_MIN
-        self._label_cell("scene", width=LABEL_W if roomy
-                         else imgui.calc_text_size("scene").x + LABEL_GAP + 4)
-        self._combo("scene.select", -take if roomy else -1)
-        if roomy:
-            imgui.same_line()
-        self._button("scene.reset_all", reset)
-        imgui.spacing()
         self._meters(dt)
         ui_bands.section(self, dt)
 

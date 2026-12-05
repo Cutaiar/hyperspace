@@ -412,22 +412,3 @@ def test_the_footer_shows_each_library_line_once_per_saying(rig, monkeypatch):  
     assert shown[0] == HOME_UNSET and shown[-1] == "" and lib.said == said
     assert "" in shown and all(s == "" for s in shown[shown.index(""):])
     assert abs(shown.index("") * 0.1 - ui.MESSAGE_S) < 0.25   # gone on time
-    # the same scene sent many times in one turn is said once, when it changes
-    scene = reg["scene.select"]
-    panel.control.library = lib                               # as app.py wires it
-    clock[0] += ui.MESSAGE_S + 1
-    scene.set(1)
-    line = lib.status
-    assert line.startswith("analyzer: ") and panel._message() == (line, False)
-    said = dict(lib.said)
-    lib.say(warning=HOME_UNSET)                               # news, a frame later
-    seen = []
-    for _ in range(50):
-        scene.set(1)
-        assert lib.status == line
-        seen.append(panel._message()[0])
-        clock[0] += 0.1
-    assert seen[0] == HOME_UNSET and set(seen) == {HOME_UNSET, ""} and seen[-1] == ""
-    assert lib.said["status"] == said["status"]
-    scene.set(2)
-    assert lib.status != line and panel._message() == (lib.status, False)

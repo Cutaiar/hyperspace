@@ -140,7 +140,6 @@ def boot() -> SimpleNamespace:
                          ghost=GhostState())
     lib.on_layout("band", control.apply_layout)
     lib.extra("band", lambda: {"layout": chain.layout()})
-    lib.on_load("band", control.scene_loaded)
     control.library = lib
     settings = hands.HandSettings.from_config({})
     hands.register(reg, settings)

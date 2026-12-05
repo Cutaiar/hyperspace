@@ -191,7 +191,7 @@ PATCH_GROUPS = ("view", "rot", "camera", "eye", "pattern", "fx", "media",
                       "cloud", "lfo", "env", "seq", "macro", "pad", "grip", "handmask", "bodymask", "mod")
 # `grip` (the hand rig): a patch's own, each deck's. The on-air deck's acts on the one world
 # `world`: `world.reset`, over the one `world.World` both decks draw from
-SHARED_META_GROUPS = ("tempo", "hands", "band", "master", "scene", "audio", "output",
+SHARED_META_GROUPS = ("tempo", "hands", "band", "master", "audio", "output",
                   "overlay", "ui", "desk", "playlist", "world", "analyzer")
 # the shared meta params inside a patch group, by
 # group → the last segment of their ids — `ghost.mirror`. They keep their group
@@ -843,7 +843,7 @@ def is_main_band_id(pid: str) -> bool:
     if head != "band" or not dot:
         return False
     seg = rest.partition(".")[0]
-    return seg.isdecimal() or seg in ("select", "add", "remove", "reset", "sel")
+    return seg.isdecimal() or seg in ("select", "add", "remove", "reset", "sel", "preset", "reload")
 
 
 def part_of(p: Param) -> str | None:
@@ -2867,15 +2867,6 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
                  tip="One offset added to every analyzer band's trim, at the very head of the "
                      "chain — moves a whole song down into the 56 dB working window.")
 
-    # ---- scene ----
-    g = "scene"
-    r.enum("scene.select", "Scene", lambda: control.scene, control.select_scene,
-           control.scene_names, group=g,
-           tip="The eleven factory scenes, re-tuned onto the analyzer's bands; the "
-               "patch strip loads an analyzer file whole, layout included.")
-    r.trigger("scene.reset_all", "Reset all", control.reset_all_clicked, group=g,
-              tip="Reloads the selected scene across the whole analyzer. Undoable for 8 s.")
-
     # ---- bands ----
     # The analyzer has N bands, so this block is a function: it
     # drops every band.* id and declares them again for the current N, and
@@ -2943,7 +2934,19 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
         r.trigger("band.remove", "Remove analyzer band", control.remove_band, group=g,
                   modulatable=False, tip="Drops the open band. The last one stays.")
         r.trigger("band.reset", "Reset analyzer band", control.reset_band, group=g,
-                  tip="Puts this band's whole strip back to the selected scene.")
+                  tip="Puts this band's whole strip back to the current analyzer patch's, "
+                      "or to the default strip when none is loaded.")
+        # the band presets by their place in the library's list: what a desk's
+        # buttons open (the APC40's clip grid); a load may rebuild this block
+        r.enum("band.preset", "Analyzer patch", lambda: control.preset,
+               control.open_preset, control.preset_names, group=g, persist=False,
+               modulatable=False,
+               tip="Opens the analyzer patch at this place in the analyzer's list, "
+                   "layout included.")
+        r.trigger("band.reload", "Reload analyzer patch", control.reload_preset, group=g,
+                  modulatable=False,
+                  tip="Loads the current analyzer patch again, whole. Undo puts back "
+                      "what it replaced.")
         for i, name in enumerate(chain().band_names):
             # the band's own name, then the knob's: the name is lower case now,
             # so the knob's word follows it rather than standing up mid-label

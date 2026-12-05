@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Copy one of this repo's patch sets (``loadable/<set>/``) into the library.
+"""Copy one of this repo's patch sets into the library.
 
-    uv run python tools/copy_patches.py SET        # distort, kinetic …
+    uv run python tools/copy_patches.py SET        # distort, kinetic, band …
 
 The library is the folder ``[library] path`` names in ``~/Hyperspace/config.toml``,
-read as desktop startup reads it (``config.load()``, `app.main`). The set goes into its
-own folder there, ``<library>/loadable/<SET>/`` (`library.loadable_dir`), never loose
-into ``loadable/``, and lists as ``<SET>/<name>``.
+read as desktop startup reads it (``config.load()``, `app.main`). A set of loadable
+patches (``loadable/<SET>/``) goes into its own folder there,
+``<library>/loadable/<SET>/`` (`library.loadable_dir`), never loose into ``loadable/``,
+and lists as ``<SET>/<name>``. A set of module presets (``patches/<GROUP>/``: ``band``,
+the analyzer's presets) goes where the library keeps that group's,
+``<library>/patches/<GROUP>/`` (`library.group_folder`).
 
 It refuses, writing nothing, when no ``[library] path`` is set (no library),
 when the folder it names is not there (a missing shared folder is never created: a
@@ -29,6 +32,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
 SETS = HERE / "loadable"
+GROUP_SETS = HERE / "patches"          # module presets, a folder per group
 
 
 def _app():
@@ -41,12 +45,14 @@ def _app():
 
 
 def sets() -> list[str]:
-    """The patch sets this repo has: each folder of ``loadable/`` with a patch in it."""
-    return sorted(d.name for d in SETS.iterdir() if d.is_dir() and any(d.glob("*.json")))
+    """The patch sets this repo has: each folder of ``loadable/`` and of ``patches/``
+    with a patch in it."""
+    return sorted(d.name for top in (SETS, GROUP_SETS) if top.is_dir()
+                  for d in top.iterdir() if d.is_dir() and any(d.glob("*.json")))
 
 
-def destination() -> Path:
-    """``<library>/loadable/``, or SystemExit saying why there is none."""
+def library_root() -> Path:
+    """The library's root, or SystemExit saying why there is none."""
     config, library = _app()
     raw = config.load()["library"]["path"]
     where = library.home() / "config.toml"
@@ -59,7 +65,23 @@ def destination() -> Path:
     if root.resolve() == library.home().resolve():
         raise SystemExit(f"[library] path {root} is this Mac's home, never a library: "
                          f"nothing copied (point it at the shared folder in {where})")
-    return library.loadable_dir(root)
+    return root
+
+
+def destination() -> Path:
+    """``<library>/loadable/``, or SystemExit saying why there is none."""
+    _config, library = _app()
+    return library.loadable_dir(library_root())
+
+
+def source_and_target(name: str) -> tuple[Path, Path]:
+    """Where set `name` is in this repo and where it goes in the library: a module
+    presets' set (``patches/<group>/``) into ``<library>/patches/<group>/``, a loadable
+    patches' set into ``<library>/loadable/<name>/``."""
+    if (GROUP_SETS / name).is_dir():
+        _config, library = _app()
+        return GROUP_SETS / name, library_root() / library.group_folder(name)
+    return SETS / name, destination() / name
 
 
 def _write_all(fh, data: bytes) -> None:
@@ -107,11 +129,10 @@ def _publish(target: Path, data: bytes) -> bool:
 
 def copy(name: str, out=print) -> list[tuple[str, str]]:
     """Copy set `name` in; one ("copied" | "have" | "KEPT THEIRS", file) per patch."""
-    src = SETS / name
-    files = sorted(src.glob("*.json"))
-    if not files:
+    if name not in sets():
         raise SystemExit(f"no patch set {name!r}: the sets are {', '.join(sets())}")
-    dest = destination() / name
+    src, dest = source_and_target(name)
+    files = sorted(src.glob("*.json"))
     dest.mkdir(parents=True, exist_ok=True)
     done = []
     for f in files:

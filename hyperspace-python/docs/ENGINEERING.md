@@ -2766,8 +2766,9 @@ trashed alike — and a fresh library is empty: the app starts on a blank
 loadable patch (`new`) in an unsaved show. The twenty-five loadable patches the build
 used to ship (TUMBLE, FACES, BIG BLUE WAVE, legacy6, seq-demo…), their
 generator and the `party` / `house` shows left the app that day (kept as
-a test corpus until 2026-11-29, then cut). The eleven band **scenes** are code
-data (`hyperspace/scenes/band/`, §13), not loadable patches.
+a test corpus until 2026-11-29, then cut). The analyzer's eleven presets are
+band module presets in the repository's `patches/band/` (§13), copied into a
+library by `tools/copy_patches.py band`.
 
 **Folders** (plan 48, stage 1). Make folders under `presets/` in Finder
 and move loadable patches into them; the app lists every folder down (hidden ones
@@ -2851,10 +2852,8 @@ step: the trash is their net.
 **Module presets** (one group each, `hyperspace.preset/1`) replace only
 their group; each module's strip is on its own page (band on AUDIO,
 patterns on FACES…) with its popup list, save, as and reset — the
-PRESETS page shows none of them. The analyzer's **scenes** are not module
-loadable patches since 2026-10-28: they are the eleven files under
-`hyperspace/scenes/band/`, read by the scene combo (§13); a band preset
-you save is yours, in `band/`, and never stands in for a scene.
+PRESETS page shows none of them. The analyzer's presets are band module
+presets like any other (§13).
 
 ## 11. Undo
 
@@ -3076,15 +3075,15 @@ prints a sweep.
 CHOP TREM S&H SLEW (CHOP, TREM and S&H run at fixed rates, not the
 tempo clock).
 
-**Eleven scenes**: Balanced, Kick & Sizzle, Glacial Drift, Strobe Cage,
-Bass Engine, Air & Lace, Inverse World, Percussive, Tremolo Web,
-Harmonic Bloom, Slow Bass / Fast Air. A scene is a band document shipped
-with the code (`hyperspace/scenes/band/*.json`, `control.SCENES_DIR`),
-never a library loadable patch since 2026-10-28 — a band preset you save is yours
-alone. The scene combo, the APC40's scene pads and
-**Reset** re-tune the bands you have from the scene; the band preset
-strip loads a file whole, layout included. **Reset all** relabels to
-**Undo** for 8 s.
+**Analyzer presets** are band module presets in the library
+(`patches/band/`), loaded whole, layout included, by the band strip. The
+repository's `patches/band/` holds eleven — Balanced, Kick & Sizzle,
+Glacial Drift, Strobe Cage, Bass Engine, Air & Lace, Inverse World,
+Percussive, Tremolo Web, Harmonic Bloom, Slow Bass / Fast Air — that
+`tools/copy_patches.py band` copies in. The APC40's clip rows 2–3 under
+SHIFT open the first eleven of the band presets' list (`band.preset`),
+STOP ALL CLIPS reloads the current one (`band.reload`, undone by undo),
+and a band's **Reset** puts its strip back to the current preset's.
 
 **Faders** are integer positions on tapers that map exactly both ways
 (`tapers.py`): logarithmic for gains and time constants, linear where

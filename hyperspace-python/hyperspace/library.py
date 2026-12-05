@@ -13,11 +13,7 @@ Two kinds of file, both plain JSON you can open in a text editor:
                   restore hands the layout to a hook registered with
                   ``on_layout`` *before* the values, so a loadable patch can
                   rebuild its params first, and a save asks the group's
-                  ``extra`` hook for it. The analyzer's *scenes* are their own
-                  data, shipped with the code (hyperspace/scenes/band/,
-                  control.py) — a band loadable patch in the library is the
-                  user's own, and a strip load tells the scene combo through
-                  ``on_load``.
+                  ``extra`` hook for it.
   install file    the meta controller's file, one per install:
                   ``installs/<name>.json``, ``{"schema": "hyperspace.install/1",
                   "name", "note", "startup", "bank", "plays", "tuning", "modules",
@@ -796,15 +792,6 @@ def forward_group(doc: dict, where: str = "") -> dict:
         return patchdoc.forward(doc)
     except ValueError as e:
         raise LibraryError(f"{where}{': ' if where else ''}{e}") from e
-
-
-def scene_doc(path: Path) -> dict:
-    """A band scene's file (hyperspace/scenes/band/, control.py) in today's
-    words — a patch of the band group, through the one ladder
-    (`forward_group`; the files are code data, read without a Library)."""
-    if not path.is_file():
-        raise LibraryError(f"no scene file {path.name}")
-    return forward_group(_read_json(path), path.name)
 
 
 def _module_values(group: str, doc: dict) -> dict[str, Any]:
@@ -1658,8 +1645,7 @@ class _Landings:
     def mend(self, pre: dict, lands: dict) -> None:
         """After the restore of a step that is not a load: a group whose
         landed state the restore itself moved (`pre` is `lands()` from
-        just before it) — a `scene.select` put back adopts its scene —
-        gets the step's own back, so the strip names what it named before
+        just before it) gets the step's own back, so the strip names what it named before
         the step. A group the restore left alone is left alone: a slider
         undone after a save-as stays on the new name."""
         lib = self.lib
@@ -2029,8 +2015,7 @@ class Library:
         self.__dict__.setdefault("_apply_hooks", {})[group] = hook
 
     def on_load(self, group: str, hook) -> None:
-        """Register who is told the name a load of this group landed — the
-        scene combo, so a strip load moves the selected scene."""
+        """Register who is told the name a load of this group landed."""
         self._load_hooks[group] = hook
 
     def last_show(self) -> str | None:
@@ -2601,8 +2586,7 @@ class Library:
 
     def resolved(self, group: str, values: dict[str, Any]) -> dict[str, Any]:
         """A loadable patch's values over the group's defaults, ids this registry
-        has — the one fill-in for a partial file, whichever road applies it
-        (a strip load, or the scene combo re-tuning from a scene)."""
+        has — the one fill-in for a partial file, whichever road applies it."""
         out = self.defaults(group)
         out.update(values)
         # (a group's shared meta key — `ghost.mirror` — is no
@@ -2682,7 +2666,7 @@ class Library:
         return out
 
     def reland(self, group: str, mark: tuple) -> None:
-        """Put back what landed() returned — the analyzer's reset undo."""
+        """Put back what landed() returned — an undo's."""
         self._landed(group, *mark)
 
     def restore(self, values: dict[str, Any]) -> list[str]:
@@ -2794,24 +2778,6 @@ class Library:
         missing = self._apply_doc(group, name, doc)
         self._landed(group, name, ())
         return missing
-
-    def adopt(self, group: str, name: str, reapply) -> None:
-        """A loadable patch applied by someone else — the scene combo landing a
-        scene's values on the analyzer itself: make it the group's current
-        loadable patch, with the group's state as it now stands as what "clean"
-        means (the combo applies no layout, so the file's layout ids are
-        not the reference), and `reapply` as what poll() calls when the
-        file changes on disk, in place of a whole load."""
-        loaded = self.reg.snapshot(group) if self.reg is not None else None
-        again = self.current(group) == name
-        self._landed(group, name, loaded, reapply)
-        if again:
-            # the same scene set again — a knob on `scene.select` sends the
-            # same choice many times in one turn: no news, and the footer's
-            # slot is not taken from a line that is
-            self.status = f"{group_word(group)}: {name}"
-        else:
-            self.say(f"{group_word(group)}: {name}")
 
     def _step(self, group: str, n: int) -> str | None:
         names = self.list(group)

@@ -2,18 +2,13 @@
 
 import numpy as np
 import pytest
+from support import band_presets
 
 from hyperspace.analysis import FFT_SIZE, Analyser
 from hyperspace.analyzer import CURVES, Analyzer, centre_q, edges
 from hyperspace.bands import BANDS, default_params
-from hyperspace.control import SCENES_DIR
-from hyperspace.library import scene_doc, slug
 
 SR = 48_000.0
-
-
-def scene(name: str) -> dict:
-    return scene_doc(SCENES_DIR / f"{slug(name)}.json")
 
 
 def tone(freq: float, seconds: float = 0.2, sr: float = SR) -> np.ndarray:
@@ -87,12 +82,12 @@ def test_band_bins_round_like_the_reference_and_skip_dc():
 
 
 def test_balanced_is_the_default_strip_on_the_reference_edges():
-    """The Balanced scene file is the same numbers as `default_params`, and
+    """The Balanced band preset is the same numbers as `default_params`, and
     its layout is the six reference bands."""
     from hyperspace import analyzer as A
 
-    doc = scene("Balanced")
-    rows = A.scene_rows(doc["values"])
+    doc = band_presets.doc("Balanced")
+    rows = A.strip_rows(doc["values"])
     table = default_params()
     assert sorted(rows) == list(range(6))
     keys = ("fn", "trim", "pre", "post", "atk", "dec", "thr", "exp", "trn")

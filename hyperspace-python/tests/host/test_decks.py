@@ -145,7 +145,7 @@ def test_a_deck_beside_installs_and_writes_nothing(tmp_path, monkeypatch):
     from hyperspace.library import Library as Lib
 
     calls: list[str] = []
-    ONCE = ["on_layout:band", "extra:band", "on_load:band"]
+    ONCE = ["on_layout:band", "extra:band"]
 
     def band() -> list[str]:          # the loadable patches kind's own on_load is the deck's
         return [c for c in calls if c.endswith(":band")]
@@ -157,7 +157,7 @@ def test_a_deck_beside_installs_and_writes_nothing(tmp_path, monkeypatch):
     r = boot(tmp_path / "home")
     assert band() == ONCE
     assert r.control.library is r.lib
-    hooks = (r.lib._layout_hooks["band"], r.lib._extra_hooks["band"], r.lib._load_hooks["band"])
+    hooks = (r.lib._layout_hooks["band"], r.lib._extra_hooks["band"])
     startups: list = []
     real_startup = type(r.lib.install).load_startup
     monkeypatch.setattr(type(r.lib.install), "load_startup",
@@ -171,8 +171,7 @@ def test_a_deck_beside_installs_and_writes_nothing(tmp_path, monkeypatch):
     assert startups == [] and r.loaded_patch.current == loaded         # nothing re-landed
     assert second.loaded_patch.current is None and r.lib.loaded_patch is r.loaded_patch
     assert band() == ONCE                                                 # still once
-    assert (r.lib._layout_hooks["band"], r.lib._extra_hooks["band"],
-            r.lib._load_hooks["band"]) == hooks
+    assert (r.lib._layout_hooks["band"], r.lib._extra_hooks["band"]) == hooks
     assert second.reg is not r.reg and r.control.library is r.lib
 
     b = Deck.beside(r.deck)
