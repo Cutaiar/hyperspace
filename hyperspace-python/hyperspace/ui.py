@@ -2608,26 +2608,38 @@ class Panel:
             room -= imgui.calc_text_size(black).x + gap
         return room
 
-    def _fps_text(self, fps: float, now: float | None = None) -> str:
-        """The footer's frame rate: whole frames, as `fps` read every
-        `FPS_HOLD_S` — the same words between two readings, so the line
-        holds still."""
+    def _rates(self, fps: float, now: float | None = None) -> tuple[str, str]:
+        """The footer's rates: the loop's, in whole frames, and the dream
+        worker's — the steps it finished in the last second, "" while it
+        finished none (no worker, or nothing dreaming). The worker runs
+        beside the loop, so a slow dream never shows in the first. Both read
+        every `FPS_HOLD_S` — the same words between two readings, so the
+        line holds still."""
         now = time.monotonic() if now is None else now
         held = self.__dict__.get("_fps_held")       # (a Panel from before a hot reload has none)
-        if held is None or not 0.0 <= now - held[1] < FPS_HOLD_S:
-            held = self._fps_held = (f"{round(fps)} FPS", now)
-        return held[0]
+        if held is None or not 0.0 <= now - held[0] < FPS_HOLD_S:
+            worker = getattr(getattr(self.renderer, "fx", None), "dream_source", None)
+            stats = getattr(worker, "stats", None)
+            hz = stats().get("hz", 0.0) if callable(stats) else 0.0
+            held = self._fps_held = (now, f"{round(fps)} FPS",
+                                     f"dream {round(hz)} FPS" if hz > 0.0 else "")
+        return held[1], held[2]
 
     def _footer(self, fps: float) -> None:
         # flush left, in a slot as wide as three digits: what follows on
         # the line starts at the same place whatever the rate
         imgui.push_font(_FONTS["num"], FONT_MICRO + 1)
-        text = self._fps_text(fps)
-        slot, w = imgui.calc_text_size("000 FPS").x, imgui.calc_text_size(text).x
-        imgui.text_colored(FAINT, text)
-        if slot > w:
-            imgui.same_line(0.0, 0.0)
-            imgui.dummy(imgui.ImVec2(slot - w, 0.0))
+        for text, widest in zip(self._rates(fps), ("000 FPS", "·  dream 00 FPS"), strict=True):
+            if not text:
+                continue
+            if widest.startswith("·"):
+                imgui.same_line()
+                text = f"·  {text}"
+            slot, w = imgui.calc_text_size(widest).x, imgui.calc_text_size(text).x
+            imgui.text_colored(FAINT, text)
+            if slot > w:
+                imgui.same_line(0.0, 0.0)
+                imgui.dummy(imgui.ImVec2(slot - w, 0.0))
         imgui.pop_font()
         note, warn = self._message()
         color = WARN if warn else FAINT

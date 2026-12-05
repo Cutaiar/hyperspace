@@ -2715,7 +2715,7 @@ def main(argv: list[str] | None = None) -> None:
     _install_quit_signals(quitting)
 
     last = time.perf_counter()
-    fps = 0.0
+    fps, frame_s = 0.0, 0.0     # the panel's rate: frames a second over the mean frame, unclamped
     # the loop ends when a person closes a window (the smoke run closes output 1), or when
     # a Ctrl-C asked (`_install_quit_signals`). A window whose display went is
     # `hotplug.py`'s to close, and is in no slot by then
@@ -2749,9 +2749,13 @@ def main(argv: list[str] | None = None) -> None:
             # the one frame clock: keys' hold timing, the tempo clock and the
             # LFOs all read this `now` (the file watchers keep their own)
             now = time.perf_counter()
-            dt = min(now - last, 0.05)
+            took = now - last
+            dt = min(took, 0.05)
             last = now
-            fps = fps * 0.95 + (1.0 / max(dt, 1e-6)) * 0.05
+            # a mean of frame times, not of rates: a 1 ms frame beside a 16 ms
+            # one is two frames in 17 ms, and a frame over `dt`'s clamp counts whole
+            frame_s = took if frame_s <= 0.0 else frame_s * 0.95 + took * 0.05
+            fps = 1.0 / max(frame_s, 1e-6)
 
             frame(host, now, dt, fps)
 

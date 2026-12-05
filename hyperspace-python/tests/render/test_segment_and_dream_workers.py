@@ -186,6 +186,11 @@ def test_a_dream_that_fails_says_why_and_the_frame_goes_on(dream_mod, tmp_path, 
         pixels, idx = w.latest()
         assert idx == 3 and np.isfinite(pixels).all()
         assert "1 nan reset" in w.status()
+        # its rate is the jobs it finished in the last second; none since, none a second
+        assert w.stats()["hz"] == 3.0
+        w._times = type(w._times)(((t - 2 * dream_mod.HISTORY, ms) for t, ms in w._times),
+                                  maxlen=w._times.maxlen)
+        assert w.stats()["hz"] == 0.0
     finally:
         w.close()
 

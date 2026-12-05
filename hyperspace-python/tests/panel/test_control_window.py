@@ -180,9 +180,15 @@ def test_the_renderer_draws_in_cpp_or_as_it_did(monkeypatch, native):
     assert said == (["textures", "new", "draw", (2.0, 2.0)] if native else ["python"])
 
 
-def test_the_footer_frame_rate_is_whole_and_read_twice_a_second(rig):  # noqa: F811
+def test_the_footer_rates_are_whole_and_read_twice_a_second(rig):  # noqa: F811
     panel = rig.panel
-    assert panel._fps_text(59.6, now=10.0) == "60 FPS"
-    assert panel._fps_text(71.2, now=10.0 + ui.FPS_HOLD_S - 0.01) == "60 FPS"
-    assert panel._fps_text(71.2, now=10.0 + ui.FPS_HOLD_S) == "71 FPS"
-    assert panel._fps_text(120.4, now=3.0) == "120 FPS"      # a clock that went back reads again
+    assert panel._rates(59.6, now=10.0) == ("60 FPS", "")
+    assert panel._rates(71.2, now=10.0 + ui.FPS_HOLD_S - 0.01) == ("60 FPS", "")
+    assert panel._rates(71.2, now=10.0 + ui.FPS_HOLD_S) == ("71 FPS", "")
+    assert panel._rates(120.4, now=3.0) == ("120 FPS", "")      # a clock that went back reads again
+    # the dream worker's own rate beside it, only while it is finishing steps
+    worker = NS(stats=lambda: {"hz": 6.6})
+    panel.renderer = NS(fx=NS(dream_source=worker))
+    assert panel._rates(60.0, now=20.0) == ("60 FPS", "dream 7 FPS")
+    worker.stats = lambda: {"hz": 0.0}
+    assert panel._rates(60.0, now=30.0) == ("60 FPS", "")
