@@ -439,6 +439,9 @@ class Deck:
                (r.ghost, "ghost", "Ghost"),
                (r.ghost.state, "ghost", "GhostState")] if r is not None else []),
             (self.view, "view", "ViewState"),
+            # each node's state in the view's store, as it is at this swap
+            # (its params are bound to it, so it is re-classed, never replaced)
+            *[(st, "view", type(st).__name__) for st in self.view.nodes.values()],
             (self.reg, "params", "Registry"),
             # the meta controller's params this deck holds by reference
             *([(sr, "params", "MetaRegistry")]

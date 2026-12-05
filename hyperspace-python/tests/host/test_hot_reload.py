@@ -500,6 +500,59 @@ def test_a_refused_target_or_raising_hook_strands_no_other(pkg, src, bad, named)
     assert r.status == ""
 
 
+def test_a_save_of_view_py_keeps_the_node_states_a_switch_picks_and_a_cloud_moves_by(
+        tmp_path, monkeypatch):
+    """A reload of view.py re-classes each node state in the view's store
+    (`Deck.targets`): a switch keeps its pick in the renderer's picks
+    (`ViewState.selects`) and a cloud's copies keep moving (`integrate`).
+    The reload is a copy of view.py executed into a fresh module (as the
+    deck's own test does); the classes are put back afterwards."""
+    from hyperspace import params as paramsmod
+    from hyperspace import view as viewmod
+
+    r = boot(tmp_path / "home")
+    deck = r.deck
+    paramsmod.declare_nodes(deck.reg, "switch", ["switch.1"])
+    paramsmod.declare_nodes(deck.reg, "cloud", ["cloud.1"])
+    deck.reg["switch.1.select"].set(2)
+    deck.reg["cloud.1.inst_rate"].set(1.0)
+    mod = sys.modules["hyperspace.view"]
+    copy = tmp_path / "view.py"
+    src = (PKG / "view.py").read_text()
+    copy.write_text(src)
+    monkeypatch.setattr(mod, "__file__", str(copy))
+
+    def reload(m):
+        spec = importlib.util.spec_from_file_location("hyperspace.view", copy)
+        fresh = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fresh)
+        monkeypatch.setitem(sys.modules, "hyperspace.view", fresh)
+        return fresh
+
+    monkeypatch.setattr(hotreload, "importlib", SimpleNamespace(reload=reload))
+    kept = [(o, type(o)) for o, m, _ in deck.targets() if m == "view"]
+    try:
+        hot = HotReloader(deck.targets, modules=("view",), period=0.0)
+        copy.write_text(src + "\n")
+        st = copy.stat()
+        os.utime(copy, (st.st_atime, st.st_mtime + 5))
+        assert hot.poll(now=1.0) and hot.error == "", hot.error
+        fresh = sys.modules["hyperspace.view"]
+        assert fresh is not mod and type(deck.view) is fresh.ViewState
+        assert type(deck.view.nodes["switch.1"]) is fresh.SwitchState
+        assert deck.view.selects() == {"switch.1": 2}
+        cloud = deck.view.nodes["cloud.1"]
+        before = cloud.inst_phase
+        deck.view.integrate(0.5)
+        assert cloud.inst_phase == pytest.approx(before + 0.5)
+        deck.reg["switch.1.select"].set(3)
+        assert deck.view.selects() == {"switch.1": 3}     # its param still writes it
+    finally:
+        for o, cls in kept:
+            o.__class__ = cls
+    assert type(deck.view.nodes["switch.1"]) is viewmod.SwitchState
+
+
 def test_every_swap_target_lives_in_a_watched_module(tmp_path):
     """Over `Deck.targets()` and the app's own list: each (object, module,
     class) names a watched module that defines the class, and the object is

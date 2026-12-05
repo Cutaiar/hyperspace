@@ -14,7 +14,8 @@ document's every mention:
   `switch.1`, `segment.fg` → `segment.1.fg`, `delay.image` →
   `delay.1.image`);
 - a param id (`switch.select` → `switch.1.select`, `key.switch.level` →
-  `switch.1.key.level`, `key.acid.level` → `acid.key.level`) and a canvas
+  `switch.1.key.level`, `key.acid.level` → `acid.key.level`; a sink's
+  source `param:<id>` too) and a canvas
   id (`render:switch` → `render:switch.1`) wherever the document holds one
   beside its graph — values, rows, macros, modifiers, the layout, groups.
 
@@ -77,6 +78,8 @@ def pid(x: Any, *, clouds: bool = True) -> Any:
     False leaves a cloud's bare param ids (`cloud.size`) as they are."""
     if not isinstance(x, str):
         return x
+    if x.startswith("param:"):                   # (a sink row's source, a device's send)
+        return "param:" + pid(x[len("param:"):], clouds=clouds)
     for pre in _CANVAS:
         if x.startswith(pre):
             rest = x[len(pre):]
@@ -90,6 +93,12 @@ def pid(x: Any, *, clouds: bool = True) -> Any:
             and (clouds or head != "cloud"):
         return f"{head}.1.{rest}"
     return x
+
+
+def source(x: Any) -> Any:
+    """A row's source with a ``param:<id>`` (a sink's: a device send) in
+    today's form; any other source as it is."""
+    return pid(x) if isinstance(x, str) and x.startswith("param:") else x
 
 
 def _walk(v: Any, clouds: bool) -> Any:

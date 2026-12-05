@@ -164,6 +164,20 @@ def key_state_id(node: str) -> str:
     return f"{node}.key"
 
 
+def before_id_rule(pid: object) -> bool:
+    """Whether `pid` names an id-rule node's param by its id before the rule:
+    a bare kind's (`delay.hz`, the first delay's then) or a keyed node's
+    black is clear as `key.<node>.<knob>`. No param of this build has such an
+    id; a stored one is the migration's to lift (`tools/migration/idrule.py`)."""
+    if not isinstance(pid, str):
+        return False
+    head, dot, rest = pid.partition(".")
+    if head in ID_RULE_KINDS and dot and rest and not rest.split(".", 1)[0].isdecimal():
+        return True
+    knob = pid.rpartition(".")[2]
+    return head == "key" and pid.count(".") >= 2 and knob in KEY_KNOBS
+
+
 def node_owner(pid: object) -> str | None:
     """The node param `pid` is of, read off its id: an id-rule node's
     `<kind>.<n>.<key>` → `<kind>.<n>` (`delay.2.every` → `delay.2`, its

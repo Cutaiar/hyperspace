@@ -3351,7 +3351,8 @@ def thirteen(doc: dict, clouds: tuple[str, ...] | list[str] = ()) -> tuple[dict,
         for i, role in enumerate(clouds):
             n = i + 1
             name = G.node_name("cloud", n)
-            if G.Wire(name, "scene.geometry") in old_cut or n in held:
+            # (the cut names the cloud as the meta controller did: `cloud`, `cloud.2`)
+            if G.Wire(G.instance_name("cloud", n), "scene.geometry") in old_cut or n in held:
                 continue
             add_nodes.append(G.CloudAt(n, str(role)).to_json())
             add_wires.append(wire(name, "scene.geometry"))

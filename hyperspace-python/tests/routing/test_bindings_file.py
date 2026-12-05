@@ -1,5 +1,5 @@
 # ruff: noqa: F811 — the fixture `learn_rig` is support.pad_learn's, taken as an argument
-"""bindings.json: the meta controller's rows only, a ``hyperspace.bindings/4``
+"""bindings.json: the meta controller's rows only, a ``hyperspace.bindings/5``
 read as it is, and anything else refused in words and left untouched."""
 
 import json
@@ -136,7 +136,7 @@ ROW = {"source": "key:F9", "target": "view.lines", "op": "toggle"}
 @pytest.mark.parametrize(("doc", "words"), [
     ({"schema": "hyperspace.bindings/9", "bindings": []}, "unknown schema"),
     ({"schema": "hyperspace.bindings/3", "bindings": [ROW]},
-     ("is a hyperspace.bindings/3 file: this build reads hyperspace.bindings/4 only — run "
+     ("is a hyperspace.bindings/3 file: this build reads hyperspace.bindings/5 only — run "
       "tools/migrate_library.py")),
     ({"bindings": [ROW]}, "is a schema-less file"),
     ({"schema": SCHEMA, "pad_layout": "newest", "bindings": [ROW]},

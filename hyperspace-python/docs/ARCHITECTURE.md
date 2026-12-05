@@ -105,13 +105,14 @@ Mac's home), `machine` (this Mac's
 not seeded the shared device list, the tool seeds it with what the old
 device tables changed and writes `devices.here.json` — and `hands.json`
 (only a file that is an old calibration, in this Mac's home or the library),
-and the surfaces), with `graphmigrate`, `oldsection`, `lookback`,
+the surfaces, and each device's `send` in `config.toml`, the shared device
+list and this Mac's copy of it, by the id rule), with `graphmigrate`, `oldsection`, `lookback`,
 `palettecompat`, `retired` (the retired effect files, Hue cycle, whose
 specs an old file's depths are measured against), `idrule` (every node of
 an id-rule kind and its params named by today's rule, `<kind>.<n>` from 1:
 run first, so the older steps read today's names, and again last over what
 they wrote), and `bindings` (a
-machine's `bindings.json`, or its old MIDI map, to `hyperspace.bindings/4`)
+machine's `bindings.json`, or its old MIDI map, to `hyperspace.bindings/5`)
 — which only the tool, other tools and the tests import; nothing under `hyperspace/` does
 (`tests/library/test_old_files_refused.py`, `tests/library/test_machine_files_lifted.py`).
 `devices.json` and `displays.json` have had one schema each. **The graph
@@ -1386,7 +1387,7 @@ referee and `dispatch`; a meta row learned on one deck is every
 deck's. One deck today.
 
 `<home>/bindings.json`, schema `routing.SCHEMA`
-(`hyperspace.bindings/4`), holds the **meta controller's controls** only: the
+(`hyperspace.bindings/5`), holds the **meta controller's controls** only: the
 keys, the pad, OSC hit rows, the invariant and global-layer MIDI rows,
 and the sink rows (plan 27; with `"sinks_seeded"`, the roles whose old
 `send` list has been translated). Its top-level `"profile"` says which
@@ -1402,7 +1403,7 @@ factory meta table is exported to `hyperspace/bindings.default.json`
 (`python -m hyperspace.routing`;
 `tests/routing/test_factory_table.py::test_bindings_default_json_is_the_factory_table`).
 
-On load (`Bindings.load`) the app reads a `hyperspace.bindings/4` file of
+On load (`Bindings.load`) the app reads a `hyperspace.bindings/5` file of
 the meta controller's rows and nothing else (`routing.refusal`): an older
 schema, a file an earlier build wrote (it holds `pad_layout`), a loadable
 patch's part (a performer or patch-layer row, `macros`, `values`), a row

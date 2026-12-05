@@ -138,3 +138,65 @@ def test_whose_param_is_read_off_its_id():
     assert node_owner("fx.acid.mix") is None and node_owner("delay.every") is None
     # a per-node param is the patch's whatever its node
     assert part_of_id("acid.key.level") == part_of_id("delay.1.every") == "patch"
+
+
+def test_a_learned_device_send_follows_the_id_rule_and_sends_the_param():
+    from hyperspace import routing
+    from hyperspace.routing import Binding
+    from tools.migration import bindings as B
+
+    four = {"schema": "hyperspace.bindings/4", "profile": "apc40",
+            "bindings": [{"source": "param:delay.hz", "target": "bridge:3", "op": "send"},
+                         {"source": "param:key.acid.level", "target": "bridge:4", "op": "send"}]}
+    assert "tools/migrate_library.py" in routing.refusal(four)
+    out, notes = B.migrate(four)
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/5"
+    assert [r["source"] for r in out["bindings"]] == ["param:delay.1.hz", "param:acid.key.level"]
+    assert any("delay.1.hz" in n for n in notes)
+    assert routing.refusal(out) is None
+    assert B.migrate(out)[0] == out                                  # a fixed point
+    # the lifted row sends the param the patch declares
+    r = Registry()
+    declare_nodes(r, "delay", ["delay.1"])
+    r["delay.1.hz"].set(60.0)
+    rows = [Binding.from_json(d) for d in out["bindings"]]
+    got = routing.sink_values(rows[:1], r)
+    assert got[3] == pytest.approx(r["delay.1.hz"].eff_norm) and got[3] > 0.0
+    # a send still naming the old id is refused in words, never sent as zero
+    old = Binding("param:delay.hz", "bridge:3", routing.SINK_OP)
+    assert "tools/migrate_library.py" in routing.sink_refusal(old)
+    made, bad = routing.sink_rows_from_send("bridge", ["param:delay.hz", "param:delay.1.hz"])
+    assert [b.source for b in made] == ["param:delay.1.hz"] and len(bad) == 1
+
+
+def test_a_devices_send_in_config_and_the_shared_list_follows_the_id_rule():
+    from tools.migration import machine
+
+    text = ('# my rig\n[[devices]]\nkind = "bridge"\nrole = "bridge"\n'
+            'send = ["lane:*", "param:delay.hz", "param:view.bright"]  # out\n')
+    new, notes = machine.config_text(text)
+    assert new == text.replace('"param:delay.hz"', '"param:delay.1.hz"')
+    assert notes == ["send param:delay.hz is param:delay.1.hz (each node numbered from 1)"]
+    assert machine.config_text(new) == (new, [])
+    doc = {"schema": "devices/1",
+           "devices": [{"kind": "bridge", "role": "b", "send": ["param:cloud.size"]}],
+           "unwritten": [{"entry": {"kind": "bridge", "role": "c", "send": "param:matte.key"}}]}
+    got = machine.devices_doc(doc)
+    assert got is not None
+    assert got["devices"][0]["send"] == ["param:cloud.1.size"]
+    assert got["unwritten"][0]["entry"]["send"] == "param:matte.1.key"
+    assert machine.devices_doc(got) is None
+
+
+def test_a_twelve_that_cut_its_first_cloud_keeps_it_out_of_the_scene():
+    doc = {"schema": M.TWELVE_SCHEMA,
+           "graph": {"frame": "wired", "nodes": [],
+                     "wires": [{"from": "shape", "to": "scene.geometry"},
+                               {"from": "scene", "to": "output.all.image"}]},
+           "bus": {"cut": [{"from": "cloud", "to": "scene.geometry"}]}}
+    out = M.forward(doc, {}, clouds=("scan", "desk")).doc
+    sec = out["graph"]
+    assert {"from": "cloud.2", "to": "scene.geometry"} in sec["wires"]
+    assert not any(w["from"] == "cloud.1" for w in sec["wires"])
+    assert [e.get("instance", 1) for e in sec["nodes"] if e.get("kind") == "cloud"] == [2]
+    assert "cut" not in (out.get("bus") or {})

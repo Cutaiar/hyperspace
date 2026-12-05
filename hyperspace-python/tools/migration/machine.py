@@ -40,6 +40,8 @@ from typing import Any
 from hyperspace import config, surfaces
 from hyperspace.hands import core as hands_core
 
+from . import idrule
+
 # the old device tables, in their poll order: (section, kind, role; None: the
 # MIDI profile's name), and whether the kind was off with nothing said
 OLD_TABLES = (("gamepad", "gamepad", "pad", False), ("midi", "midi", None, False),
@@ -173,15 +175,36 @@ def _entry_lines(section: str, kind: str, role: str, off: bool,
     return [*lines, *body]
 
 
+_SEND = re.compile(r'"(param:[^"\\]+)"')
+
+
+def sends_text(text: str) -> tuple[str, list[str]]:
+    """config.toml `text` with each device's `send` naming a node's param by
+    the id rule (`idrule.source`: ``"param:delay.hz"`` → ``"param:delay.1.hz"``),
+    its other text as it is; and a note per id that moved."""
+    notes: list[str] = []
+
+    def one(m: re.Match) -> str:
+        new = idrule.source(m.group(1))
+        if new != m.group(1):
+            notes.append(f"send {m.group(1)} is {new} (each node numbered from 1)")
+        return f'"{new}"'
+    return _SEND.sub(one, text), notes
+
+
 def config_text(text: str) -> tuple[str, list[str]]:
     """config.toml `text` in the current form, keeping its lines and comments,
     and what was said of the move; `text` itself, and no note, when it is
-    current. A ValueError, in words, when it does not parse or could not be
+    current. A device's `send` names its params by the id rule (`sends_text`).
+    A ValueError, in words, when it does not parse or could not be
     rewritten to mean what it meant."""
+    tomllib.loads(text)
+    text, sent = sends_text(text)
     data = tomllib.loads(text)
     if not config.older_form(data):
-        return text, []
+        return text, sent
     want, notes = lifted_config(data)
+    notes = sent + notes
     blocks = _blocks(text)
     if any(b.root in config.OLDER_SECTIONS and b.name != b.root for b in blocks):
         raise ValueError("an old section has a sub-table: edit it by hand")
@@ -296,6 +319,25 @@ def surfaces_doc(doc: dict) -> dict | None:
                 sl.setdefault("on", True)
                 sl.setdefault("feather", 0.0)
     return out
+
+
+# ---------------------------------------------------------------- devices.json
+
+def devices_doc(doc: dict) -> dict | None:
+    """A shared device list's document (or this Mac's copy of it) with each
+    entry's `send` naming its params by the id rule (`idrule.source`); None
+    when none moves."""
+    out = copy.deepcopy(doc)
+    entries = [e for e in out.get("devices") or () if isinstance(e, dict)]
+    entries += [w["entry"] for w in out.get("unwritten") or ()
+                if isinstance(w, dict) and isinstance(w.get("entry"), dict)]
+    for e in entries:
+        send = e.get("send")
+        if isinstance(send, list):
+            e["send"] = [idrule.source(x) for x in send]
+        elif isinstance(send, str):
+            e["send"] = idrule.source(send)
+    return None if out == doc else out
 
 
 # ---------------------------------------------------------------- the files
@@ -503,6 +545,11 @@ def plan(home: Path, library: Path | None) -> tuple[list[Lift], list[str]]:
                                 "library: left as it is)")
             continue
         got = _json_lift(cal, "home", hands_doc, 1, problems=problems)
+        if got is not None:
+            lifts.append(got)
+    for path, where in ((copy_path, "home"),
+                        *(((listed, "library"),) if listed is not None else ())):
+        got = _json_lift(path, where, devices_doc, 2, problems=problems)
         if got is not None:
             lifts.append(got)
     from hyperspace import surfacelist
