@@ -54,7 +54,13 @@ if [ -n "$PID" ]; then
   mkdir -p "$(dirname "$LOG")"
   osascript -l JavaScript -e "ObjC.import('AppKit'); \$.NSRunningApplication.runningApplicationWithProcessIdentifier($PID).activateWithOptions(\$.NSApplicationActivateIgnoringOtherApps)" >/dev/null 2>>"$LOG"
   osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $PID) to true" 2>>"$LOG"
-  FRONT=$(osascript -e 'tell application "System Events" to get unix id of first process whose frontmost is true' 2>>"$LOG")
+  # Activation takes a moment to land, so poll the frontmost process for up to
+  # about 1.5 seconds before deciding it did not move focus.
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    FRONT=$(osascript -e 'tell application "System Events" to get unix id of first process whose frontmost is true' 2>>"$LOG")
+    [ "$FRONT" = "$PID" ] && break
+    sleep 0.1
+  done
   echo "focus pid $PID: frontmost is pid ${FRONT:-unknown}" >> "$LOG"
   if [ "$FRONT" = "$PID" ]; then
     echo "Hyperspace brought to front"
