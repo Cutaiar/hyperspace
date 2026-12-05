@@ -9,7 +9,7 @@ import threading
 from types import SimpleNamespace as NS
 
 from support.media_channels import EIGHT
-from support.ui_shell import build_rig, frame
+from support.ui_shell import SHAPE_BODY, build_rig, frame
 
 from hyperspace import app, ui_media
 from hyperspace.media import live
@@ -272,7 +272,7 @@ def test_the_canvas_size_is_recorded_while_the_panel_draws(tmp_path):
         assert size[0] >= 80 and size[1] >= 80 and scale == (1.0, 1.0)
         assert page.startswith("CONTROLS/##page_") and "/" not in page[len("CONTROLS/"):]
         assert omit[1] > omit[0]                      # the pane, selected or not
-        frame(panel, "view")
+        frame(panel, SHAPE_BODY)
         assert panel.canvas_px is not None            # GRAPH is always drawn
         panel.open = False
         frame(panel)

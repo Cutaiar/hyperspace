@@ -94,8 +94,8 @@ def build_rig(tmp_path, renderer=None, audio=None):
                   library=lib)
     # the launch defaults (GRAPH, no desk) asserted once, by
     # test_controls_fills_the_window_or_sits_right_of_the_column; the rig keeps the
-    # desk up and the VIEW page first, as these tests were measured
-    panel.desk, panel.page = True, PAGE_KEYS.index("view")
+    # desk up
+    panel.desk, panel.page = True, PAGE_KEYS.index("graph")
     # the canvas at its start zoom and corner, as the canvas tests were measured;
     # the fit on open and on a load has its own (tests/graph/test_editor_canvas.py)
     panel.graph_fit = False
@@ -125,6 +125,9 @@ def build_rig(tmp_path, renderer=None, audio=None):
         imgui.destroy_context(ctx)
 
 
+SHAPE_BODY = "shape"     # `frame`'s and `page_frame`'s word for the shape's panel (`ui_shape`)
+
+
 @pytest.fixture()
 def rig(tmp_path):
     with build_rig(tmp_path) as r:
@@ -132,12 +135,32 @@ def rig(tmp_path):
 
 
 def frame(panel, page=None):
+    """One frame of the whole panel, the pane on `page` (a `PAGE_KEYS` name) or, for
+    `SHAPE_BODY`, on the shape's panel (`shape_frame`)."""
+    if page == SHAPE_BODY:
+        shape_frame(panel)
+        return
     if page is not None:
         panel.reg["ui.page"].set(PAGE_KEYS.index(page))
         panel.__dict__.pop("_body_frames", None)    # the real route again (`_mouse`)
     imgui.new_frame()
     panel.draw(1 / 60, 60.0)
     imgui.end_frame()
+
+
+SHAPE_NODE = "render:shape.1"
+
+
+def shape_frame(panel):
+    """One frame of the shape's panel (`ui_shape`): the shape node selected
+    on the canvas and the pane on the selection. Selecting it takes a frame
+    of its own the first time."""
+    for _ in range(3):
+        if getattr(panel, "graph_selected", None) == SHAPE_NODE:
+            break
+        panel.select_graph_node(SHAPE_NODE)
+        frame(panel, "graph")
+    frame(panel, "graph")
 
 
 def head_menu(panel, key="graph.canvas"):
@@ -207,11 +230,19 @@ def graph_menus(monkeypatch, pick=None, once=True):
 def page_frame(panel, page=None):
     """One frame of a section's body alone, in a window the size the page
     was: a body's own layout and widgets are tested so. The real route — GRAPH, the pane, `ui.page`
-    focusing a section — is `frame` (tests/panel/test_side_pane.py)."""
+    focusing a section — is `frame` (tests/panel/test_side_pane.py). `page` `SHAPE_BODY`: the
+    shape's panel's sections (`ui_shape.draw`), the real route to which is `shape_frame`."""
     panel._body_frames = True           # `_mouse`'s frames are these from now on
-    if page is not None:
-        panel.reg["ui.page"].set(PAGE_KEYS.index(page))
-    key = PAGE_KEYS[panel.page]
+    if page is None and panel.__dict__.get("_shape_body"):
+        page = SHAPE_BODY               # no page named: the body drawn last
+    panel._shape_body = page == SHAPE_BODY
+    if page == SHAPE_BODY:
+        from hyperspace import ui_shape
+        body = lambda dt: ui_shape.draw(panel, (), getattr(panel.view, "dive", None))
+    else:
+        if page is not None:
+            panel.reg["ui.page"].set(PAGE_KEYS.index(page))
+        body = getattr(panel, f"_page_{PAGE_KEYS[panel.page]}")
     io = imgui.get_io()
     size = (io.display_size.x, io.display_size.y)
     imgui.new_frame()
@@ -221,7 +252,7 @@ def page_frame(panel, page=None):
     imgui.set_next_window_size(imgui.ImVec2(panel_w(size), size[1] - 24))
     imgui.begin("CONTROLS")
     if imgui.begin_child("##page", imgui.ImVec2(0, -imgui.get_frame_height_with_spacing())):
-        getattr(panel, f"_page_{key}")(1 / 60)
+        body(1 / 60)
     imgui.end_child()
     imgui.end()
     imgui.end_frame()
@@ -329,6 +360,8 @@ def menu(panel, monkeypatch, pid: str, page: str, click: str | None = None
     `click` names the one item that reports a click. Nothing here has a
     mouse: the popup's `begin` is answered for it, so its contents draw
     into the page's own window."""
+    if page == SHAPE_BODY:
+        shape_frame(panel)          # selected first: the menu's frame is one frame
     lines: list[str] = []
     items: list[str] = []
     st = {"open": False, "path": []}

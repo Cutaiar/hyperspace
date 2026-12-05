@@ -363,7 +363,7 @@ def _hidden(r):
     d.run(d.move(aim, frames=4), d.wait(1))
     st = ui_players._state(r.panel)
     assert st["drag"] is not None
-    r.reg["ui.page"].set(PAGE_KEYS.index("view"))
+    r.reg["ui.page"].set(PAGE_KEYS.index("seq"))
     d.run(d.press(False), d.wait(3))
     r.reg["ui.page"].set(PAGE_KEYS.index("players"))
     d.run(d.wait(3))

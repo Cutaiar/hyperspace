@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""The instance layouts, offscreen, and the VIEW page that picks them.
+"""The instance layouts, offscreen, and the shape's panel that picks them.
 
   uv run python tools/layout_shots.py           # the render grid → inst-layouts.png
-  uv run python tools/layout_shots.py --page    # the VIEW page   → view-page-layout.png
+  uv run python tools/layout_shots.py --page    # the shape's panel → view-page-layout.png
   uv run python tools/layout_shots.py --page RING RIPPLE /tmp/ring.png   # another state
   uv run python tools/layout_shots.py --page hex orbit /tmp/d.png --driven   # lanes on the rates
 
@@ -15,10 +15,10 @@ tile's camera is zoomed to fit its field, and its label says by how much.
 An offscreen render, not the environment: it shows what the scene pass puts in the
 framebuffer, not what a projector shows.
 
-The page shot is the control panel's VIEW page at the control size, drawn
-in a hidden GLFW window (never shown) with seven copies in hex and orbit
-on: the layout combo, the motion combo, amp and rate in one row, and the
-rotation rates two to a row. `tools/undo_demo.py` is imported first: it
+The page shot is the shape node's panel (`ui_shape.draw`) at the side
+pane's default width, drawn in a hidden GLFW window (never shown) with seven
+copies in hex and orbit on: the copies' layout and motion, amp and rate in
+one row, and the spin's rates two to a row. `tools/undo_demo.py` is imported first: it
 sets HYPERSPACE_HOME to a fresh temp home before anything reads it.
 """
 
@@ -109,13 +109,14 @@ def page(layout: str = "hex", motion: str = "orbit", name: str = "view-page-layo
     from imgui_bundle.python_backends.glfw_backend import GlfwRenderer
     from OpenGL import GL
 
+    from hyperspace import ui_graph, ui_shape
     from hyperspace.analysis import Analyser
     from hyperspace.analyzer import Analyzer
     from hyperspace.app import CONTROL_SIZE
     from hyperspace.control import Control
     from hyperspace.library import Library
     from hyperspace.params import build_registry
-    from hyperspace.ui import PAGE_KEYS, Panel, apply_style, load_fonts
+    from hyperspace.ui import Panel, apply_style, load_fonts
 
     if not glfw.init():
         raise SystemExit("GLFW failed to initialise (no display?)")
@@ -124,7 +125,7 @@ def page(layout: str = "hex", motion: str = "orbit", name: str = "view-page-layo
     glfw.window_hint(glfw.OPENGL_PROFILE, glfw.OPENGL_CORE_PROFILE)
     glfw.window_hint(glfw.OPENGL_FORWARD_COMPAT, True)
     glfw.window_hint(glfw.VISIBLE, False)             # never shown
-    win = glfw.create_window(*CONTROL_SIZE, "view page shot", None, None)
+    win = glfw.create_window(*CONTROL_SIZE, "shape panel shot", None, None)
     if not win:
         glfw.terminate()
         raise SystemExit("could not create the hidden window")
@@ -143,7 +144,6 @@ def page(layout: str = "hex", motion: str = "orbit", name: str = "view-page-layo
     reg = build_registry(v, control, audio, lib.install)
     lib.attach(reg)
     panel = Panel(control, audio, v, bank=lib.install, registry=reg, library=lib)
-    reg["ui.page"].set(PAGE_KEYS.index("view"))
     reg["view.instances"].set(7)
     # case-folded: the names are lower case, and the command line in this
     # file's own header asks for them in capitals
@@ -151,12 +151,6 @@ def page(layout: str = "hex", motion: str = "orbit", name: str = "view-page-layo
     reg["view.inst_motion"].set(INST_MOTION.index(motion.lower()))
 
     room: list[float] = []
-    draw_page = Panel._page_view
-
-    def measured(self, dt):
-        draw_page(self, dt)
-        room.append(imgui.get_content_region_avail().y + imgui.get_style().item_spacing.y)
-    Panel._page_view = measured
 
     for _ in range(8):
         if driven:
@@ -170,7 +164,12 @@ def page(layout: str = "hex", motion: str = "orbit", name: str = "view-page-layo
         imgui.new_frame()
         GL.glClearColor(0.0, 0.0, 0.0, 1.0)
         GL.glClear(GL.GL_COLOR_BUFFER_BIT)
-        panel.draw(1 / 60, 60.0)
+        imgui.set_next_window_pos(imgui.ImVec2(0, 0))
+        imgui.set_next_window_size(imgui.ImVec2(ui_graph.SIDE_W, CONTROL_SIZE[1]))
+        imgui.begin("shape", None, imgui.WindowFlags_.no_title_bar | imgui.WindowFlags_.no_move)
+        ui_shape.draw(panel, ())
+        room.append(imgui.get_content_region_avail().y + imgui.get_style().item_spacing.y)
+        imgui.end()
         imgui.render()
         impl.render(imgui.get_draw_data())
         GL.glFinish()
@@ -184,7 +183,6 @@ def page(layout: str = "hex", motion: str = "orbit", name: str = "view-page-layo
     Image.fromarray(px).save(path, optimize=True)
     print(f"wrote {path}  — 7 copies, {layout}, {motion}; "
           f"room under the last row {room[-1]:.0f} px (logical)")
-    Panel._page_view = draw_page
     impl.shutdown()
     glfw.terminate()
 

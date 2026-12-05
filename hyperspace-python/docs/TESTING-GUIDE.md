@@ -68,9 +68,10 @@ explained in the [glossary](#glossary) at the end.
    then launch again — except the device list (`[[devices]]`), which the
    app re-reads while it runs; the entries that say so edit it live.
 5. **The control window's pages** are the column of names down its left
-   edge — OUTPUT, VIEW, FACES, BITMAP, CAMERA, LOOKBACK, FX, AUDIO,
+   edge — OUTPUT, FACES, BITMAP, LOOKBACK, FX, AUDIO,
    ANALYZER, ROUTING, GRAPH, LFO, SEQ, HANDS, PRESETS, SYSTEM. Click a name to open
-   that page. Messages appear in the *footer*, the line along the bottom.
+   that page. The shape has no page: click the shape node on GRAPH and the
+   side pane shows the **shape panel** (see the glossary). Messages appear in the *footer*, the line along the bottom.
 
 Below, `<home>` means whichever home folder the app is using. ⌘ is the
 Command key, ⇧ is Shift; "right-click" is a two-finger click on the
@@ -985,7 +986,7 @@ back.
 3. Click **screen**, then **per face**.
 4. Unload the picture, set the FACES page's pattern to FLAT, aim Plasma
    at the faces too.
-5. VIEW page: switch Faces off. Then set Instances to 0.
+5. Shape panel: switch Faces off. Then set Instances to 0.
 6. ⌘Z after the **faces** click and after a screen / per face click.
 
 **Right if:** (2) **faces** lights; the outline shape is no longer folded
@@ -1079,7 +1080,7 @@ order slider and say so); the wrong effect moved; ⌘Z needed twice.
 window.
 
 **Do:**
-1. Press **F** (faces on). FACES page: pick a pattern. VIEW page: tick
+1. Press **F** (faces on). FACES page: pick a pattern. shape panel: tick
    and untick **Cut-through**. Do this in a window, then with the OUTPUT
    page's **Fullscreen** on.
 2. Quit, add `overlay = true` under `[output]` in the config, launch.
@@ -1334,7 +1335,7 @@ has that warning and no "stranded target" entry.
 **Needs:** laptop. (The APC40 and hand parts are A18 and B21.)
 
 **Do:**
-1. F1 (TUMBLE), VIEW page: drag **Instances** to the left end. ⌘Z. Set
+1. F1 (TUMBLE), shape panel: drag **Instances** to the left end. ⌘Z. Set
    it to 1 by hand.
 2. F4 (WAKE): take Instances to 0. F5 (TRIP) with Plasma's level up:
    Instances 0.
@@ -1355,7 +1356,7 @@ the picture half the time.
 
 **Needs:** laptop.
 
-**Do:** F3 (FIELD), VIEW page. Under Instances: set **layout** to HEX with
+**Do:** F3 (FIELD), shape panel. Under Instances: set **layout** to HEX with
 7, then 19 copies, raising the count slowly; RING with 12, then
 **motion** ORBIT and RIPPLE; in each layout take the count to 1 and 0;
 ⌘Z after a layout change. Then HEX + ORBIT with **amp** about 0.35.
@@ -1425,7 +1426,7 @@ opens (the last show opened is remembered).
 **Needs:** laptop.
 
 **Do:**
-1. VIEW page: note Brightness, drag it in one move, let go, wait a
+1. Shape panel: note Brightness, drag it in one move, let go, wait a
    second, ⌘Z (or Ctrl+Z). Then ⌘⇧Z.
 2. Drag Brightness, wait, drag Speed, wait, ⌘Z twice.
 3. ROUTING page: change a route's depth, ⌘Z.
@@ -1489,7 +1490,7 @@ for fn+←, and the key can be changed).
 
 **Needs:** laptop. Plan 24 (the party fixes).
 
-**Do:** F5 (TRIP); VIEW page: tick **Points** on (TRIP has them off).
+**Do:** F5 (TRIP); shape panel: tick **Points** on (TRIP has them off).
 Under the Points / Lines / Rotate / Faces ticks, move **Points opacity** from 1 to
 0 and back, then **Lines opacity**. Then ROUTING → `+ route`: LFO 1 →
 Lines opacity.
@@ -1527,7 +1528,7 @@ floating with a gap.
 **Needs:** laptop, APC40 unplugged, `[midi] enabled = true`.
 
 **Do:**
-1. F1 (TUMBLE), VIEW page, right-click **Speed**. Choose **Unbind** →
+1. F1 (TUMBLE), shape panel, right-click **Speed**. Choose **Unbind** →
    **both**. Right-click Speed again. ⌘Z.
 2. Right-click **Brightness**.
 3. Set `[midi] enabled = false`, launch, repeat 1–2.
@@ -1555,8 +1556,8 @@ shape.1.speed"). (2) lines "K1 (track knob 1)", "B16 (▲) · step +3", "B17 (�
 
 **Needs:** laptop, with hand tracking off for one step.
 
-**Do:** CAMERA page: right-click the word ZOOM. VIEW page: right-click
-the word BRIGHTNESS above its slider. ANALYZER page: right-click the
+**Do:** Shape panel: right-click the word SCALE, then the word BRIGHTNESS
+above its slider. ANALYZER page: right-click the
 fourth meter, choose **Learn desk**, cancel it by clicking the footer's
 line. BITMAP page: right-click the file name. HANDS page: right-click
 Steadiness.
@@ -2109,15 +2110,15 @@ strip — used to go flat, like a sheet of paper seen edge-on, whenever the
 bass turned them "through the fourth dimension". Now six of them have real
 4D depth, and the Heart stays an ordinary 3D shape that the bass turns in
 3D. There is a new 26th shape, the Klein bottle. Pick a shape in the
-VIEW page's **Shape** list (or with ← / →). The six round keys on the
-VIEW page (XY, XZ, YZ, XW, YW, ZW) switch each turning direction on and
+shape panel's **Shape** list (or with ← / →). The six round keys on the
+shape panel (XY, XZ, YZ, XW, YW, ZW) switch each turning direction on and
 off; XW, YW and ZW are the "fourth dimension" ones, driven by the bass.
 
 #### L48. A 3D shape ignores the W planes; a 4D shape turns through them
 
 **Needs:** laptop.
 
-**Do:** F1 (TUMBLE). On the VIEW page switch off every round key but
+**Do:** F1 (TUMBLE). On the shape panel switch off every round key but
 **XW**. Step through Star, Rose, Torus, Trefoil knot, Starfruit, Möbius
 strip and Klein bottle (all 3D since plan 28). Then look at the Clifford
 torus (shape 18) and the Tesseract. Do the same with only **YW** on,
@@ -2199,7 +2200,7 @@ reads more like a curled horn or a loop. Say what you see.
 
 **Needs:** laptop; the copy for the save. (The desk part is A19.)
 
-**Do:** VIEW page, Möbius strip (25). Press →, → again, then ←. If you have
+**Do:** Shape panel, Möbius strip (25). Press →, → again, then ←. If you have
 the gamepad, RB and LB do the same. On the copy: save a preset on the Klein bottle, load
 another, load it back.
 
@@ -2326,7 +2327,7 @@ explain the inputs and what drives them.
 **Needs:** laptop, music.
 
 **Do:** shape 600-cell, faces on. Note the frame rate in the footer with
-FACES open, then on VIEW. Back on FACES, drag SCALE and COLOUR. Then,
+FACES open, then with the shape panel up. Back on FACES, drag SCALE and COLOUR. Then,
 with FACES still open, break `patterns.glsl` (type a made-up word into a
 line), save, wait, undo the change and save again.
 
@@ -2576,7 +2577,7 @@ silence.)
 **Wrong if:** a preset blank, black or plainly different from its
 picture (note which; the SYSTEM page or `<home>/stall.log` may name a
 drawing error); lines thicker or thinner than the picture (check **Screen
-strokes** on the VIEW page is unticked).
+strokes** on the shape panel is unticked).
 
 *(check 192)*
 
@@ -2589,7 +2590,7 @@ strokes** on the VIEW page is unticked).
    copy the file in yet; save. Watch SYSTEM's last lines.
 2. Copy `hyperspace-python/tests/fixtures/clouds/knot.npz` into
    `<home>/clouds/`. Load LEGACY 6.
-3. Roll the mouse wheel and drag to pan; CAMERA page → **eye** → move
+3. Roll the mouse wheel and drag to pan; select the scene node → move
    Eye field of view, then put it back.
 4. ROUTING page: find Cloud point size, Cloud scale, Cloud brightness
    and Cloud colours (they have no page of their own); right-click each →
@@ -2644,11 +2645,10 @@ after its switch is off.
 
 **Needs:** laptop.
 
-**Do:** load LEGACY 6, then PLASMA HEART; CAMERA page.
+**Do:** load LEGACY 6, then PLASMA HEART; select the scene node.
 
 **Right if:** both look exactly as on earlier builds (size, place,
-dots); CAMERA has an **eye** section ("the room's camera, not the
-preset's") showing Eye field of view 47.6° and Eye distance 3.78, which
+dots); the scene node's panel shows Eye field of view 47.6° and Eye distance 3.78, which
 loading a preset never changes.
 
 **Wrong if:** the shape off-centre or another size; dots bigger.
@@ -2662,7 +2662,7 @@ loading a preset never changes.
 **Do:**
 1. Load PARTY FIELD, then HEX ENGINE, and look at the middle column of
    `hyperspace-python/docs/plans/assets/26-render-graph/a2b-moved.png`.
-   VIEW page: **Screen strokes** is unticked.
+   Shape panel: **Screen strokes** is unticked.
 2. Roll the zoom from small (about 0.3×) to big (about 5×).
 3. Tick **Screen strokes** and roll again.
 4. Load LEGACY 6 and flip **Screen strokes** on and off.
@@ -3631,7 +3631,7 @@ under row.
 
 **Needs:** laptop.
 
-**Do:** VIEW: shape the 120-cell, faces on. Drag Instances to the top
+**Do:** Shape panel: shape the 120-cell, faces on. Drag Instances to the top
 (4096), Layout GRID, then CUBIC. Scroll out until the whole field
 shows. Turn faces off, then on. Scroll back in.
 
@@ -3647,7 +3647,7 @@ the same zoom.
 
 **Needs:** laptop; the projector or a second screen if you have one.
 
-**Do:** VIEW: Instances 12, Layout GRID, tick **Fit**. Then 7 and 19
+**Do:** Shape panel: Instances 12, Layout GRID, tick **Fit**. Then 7 and 19
 on HEX, and 200 on FCC. Scroll in and out; right-drag.
 
 **Right if:** 12 copies sit four across and three down, evenly spaced,
@@ -3663,7 +3663,7 @@ time. A 3D lattice stays whole and centred.
 
 **Needs:** laptop; a mouse helps.
 
-**Do:** VIEW: 300 copies of the tesseract. Try each of CUBIC, BCC, FCC,
+**Do:** Shape panel: 300 copies of the tesseract. Try each of CUBIC, BCC, FCC,
 HCP, HEX PRISM and DIAMOND; orbit with the mouse. Set Field depth to 0,
 then 0.5, then 1. Turn a field motion on.
 
@@ -5044,7 +5044,7 @@ show file; remove them with × if you do not want them.
 1. Load a preset with a 4D shape (the 24-cell, the tesseract) and open
    GRAPH. Click the **Shape** node. Watch the top of its details and the
    frame rate on SYSTEM.
-2. Change the shape (VIEW, or the details' own **shape** row) to the
+2. Change the shape (the shape panel's **Shape** menu) to the
    120-cell, then the rectified 600-cell, then a 3D one (the cube).
 3. Turn the brightness down, switch faces and points on, zoom the camera.
 4. Click another node, then wait a second.
@@ -5109,7 +5109,7 @@ param stops moving after (4).
 **Needs:** laptop.
 
 **Do:**
-1. Open VIEW, open the Shape menu and scroll to the end of its 3D part.
+1. Select the shape node, open the Shape menu and scroll to the end of its 3D part.
 2. Pick **Flow mark** and stop every plane.
 3. Turn Faces on and pick the pattern PLAID.
 4. Pick **Flow capsules**, turn XZ and YZ on, and let it turn.
@@ -5321,7 +5321,7 @@ skip A4's knob half.
    first).
 
 **Right if:** at launch the desk's lights come on in their layout and
-the knob rings light; track knobs move the VIEW page's settings; without
+the knob rings light; track knobs move the shape panel's settings; without
 SHIFT the device knobs do the preset's job (on TUMBLE D1–D4: 4D depth,
 camera yaw, camera pitch, face pattern; D5–D8 dark and dead); with SHIFT
 latched they move the open band's settings; with SHIFT latched a track
@@ -5646,8 +5646,8 @@ what you see.
 
 **Do:**
 1. F1, ROUTING page. Click D6 on the drawn desk.
-2. Open VIEW. Point at Speed, click. Turn D6. ⌘Z.
-3. Click D6 again, open VIEW, wait 20 seconds without touching anything.
+2. Select the shape node. Point at Speed, click. Turn D6. ⌘Z.
+3. Click D6 again, select the shape node, wait 20 seconds without touching anything.
 4. Pick D6 and click it again; pick it and click empty ground between
    controls; pick it and click the footer's line.
 5. Press H, click D6. Click again without moving the pointer. Then move
@@ -5659,16 +5659,16 @@ what you see.
 
 **Right if:** (1) D6 framed red; ROUTING's row list (not the page)
 scrolls to D6's line, framed red; ROUTING not dimmed; the footer counts
-down "D6 picked (20 s): click a param on any other page". (2) VIEW is
+down "D6 picked (20 s): click a param on any other page". (2) the shape panel is
 dimmed and takes no input except the click — page list and footer still
 work; Speed is framed red with "click: put D6 on Speed"; the click says
 "learned shape.1.speed ← D6 (device knob 6) (into the preset); K2 let go",
 Speed does not move, the page brightens; D6's ring lights and moves
 Speed; K2 goes dark; ⌘Z undoes it. (3) the page comes back by itself:
 "D6 let go — no click for 20 s"; any click restarts the count. (4) each
-lets go at once. (5) the panel returns with VIEW dimmed; the second
+lets go at once. (5) the panel returns with the shape panel dimmed; the second
 click without moving maps nothing; after moving, the click maps. (6) S2:
-"… is invariant (the session's): Audio drive", VIEW
+"… is invariant (the session's): Audio drive", the shape panel
 not dimmed, ROUTING scrolls to it; K1 under SHIFT: "… on the global
 layer … latch SHIFT off to map into the preset: Steadiness". (7)
 "learned shape.1.bright ← D7 (device knob 7) (into the preset); K1 let go",
@@ -5835,12 +5835,12 @@ the trash; no blink.
 
 **Do:** press scene launch 1–4 (the top four buttons of the column right
 of the grid: points, lines, faces, rotate), then latch SHIFT and press
-them again. Unlatch. Tick Points on the VIEW page. Load TUMBLE (F1) from
+them again. Unlatch. Tick Points on the shape panel. Load TUMBLE (F1) from
 its pad, then latch SHIFT and load it again from the pad.
 
 **Right if:** each button switches its layer whether SHIFT is latched or
 not, and its light always shows whether that layer is on — it follows
-the VIEW page's tick too. Right after each load the four lights show
+the shape panel's tick too. Right after each load the four lights show
 TUMBLE's: points dark, the other three lit. No "dropped" line in the
 footer on a factory preset's load.
 
@@ -5898,7 +5898,7 @@ line.
 2. Move each of the eight track faders up and down.
 3. Save it as FADERS 2 and load it again.
 4. Load TRIP (F5) and move the track faders.
-5. On TRIP, VIEW page: right-click **Lines opacity** → **Learn desk**,
+5. On TRIP, shape panel: right-click **Lines opacity** → **Learn desk**,
    then move track fader 1 (S1). Move it again slowly.
 
 **Right if:** (1) the on-screen desk names S1–S8: points opacity, lines
@@ -6506,7 +6506,7 @@ read (the thresholds are the same for every finger).
 **Needs:** hand camera. (Optionally a relaunch with `[midi] enabled =
 false`.)
 
-**Do:** load `hands-play`. VIEW page: right-click Brightness → **Learn
+**Do:** load `hands-play`. shape panel: right-click Brightness → **Learn
 hand ▸ left**; move the left hand up and down. Choose **Keep**. Repeat
 and choose **Replace**. Optionally set `[midi] enabled = false`, launch
 and repeat, then put it back.
@@ -6593,7 +6593,7 @@ the row glides onto the hand.
 
 **Needs:** hand camera; music.
 
-**Do:** F1 (TUMBLE). VIEW page: drag Brightness, wait a second. Play for
+**Do:** F1 (TUMBLE). shape panel: drag Brightness, wait a second. Play for
 half a minute with both hands, in and out several times. ⌘Z once.
 
 **Right if:** Brightness goes back — the one thing you did by hand.
@@ -6608,7 +6608,7 @@ drives), or names a rotation or the BPM.
 **Needs:** hand camera; B1 done.
 
 **Do:** F1. Left hand still in the box. With the right hand on the
-trackpad, CAMERA page: right-click Zoom → **Learn hand ▸ left**. Move the
+trackpad, shape panel: right-click Scale → **Learn hand ▸ left**. Move the
 right hand freely over the box for five seconds. Raise the left hand
 slowly. ⌘Z. Repeat with **right** and the hands swapped. Then arm **left**,
 click the footer's line to cancel, arm again at once and keep both hands
@@ -6629,7 +6629,7 @@ After re-arming, nothing is learned until the left hand moves.
 
 **Needs:** hand camera.
 
-**Do:** `hands-play`. VIEW page: right-click Speed → **Learn hand ▸
+**Do:** `hands-play`. shape panel: right-click Speed → **Learn hand ▸
 right**, roll the right hand, choose **Replace**. Then learn the right
 hand's turn onto the XY rotation rate. Then lower **Learn depth** (HANDS
 page, feel & calibration) and learn the right hand's tilt onto the XZ
@@ -6818,7 +6818,7 @@ ghost drawn outside.
 **Needs:** hand camera, APC40.
 
 **Do:**
-1. F1. VIEW page: right-click 4D depth → **Learn desk**.
+1. F1. shape panel: right-click 4D depth → **Learn desk**.
 2. Wave both hands through the box for five seconds.
 3. Move S3 a little. Tap TAP TEMPO. Press SHIFT; turn K2.
 4. Press SHIFT again; turn D5.
@@ -6850,7 +6850,7 @@ latch.
 
 **Needs:** hand camera, APC40.
 
-**Do:** F5 (TRIP), hands out. VIEW page: right-click Speed → **Learn hand
+**Do:** F5 (TRIP), hands out. shape panel: right-click Speed → **Learn hand
 ▸ right**. Turn D1, turn the cue knob, press a filled pad in row 4 and
 an empty one. Click a control on the drawn desk. Click the footer's red
 line.
@@ -7001,7 +7001,7 @@ flashes for one flick.
 
 **Needs:** hand camera.
 
-**Do:** route `hands gap` → Zoom and `hands twist` → Yaw (CAMERA page).
+**Do:** route `hands gap` → Scale and `hands twist` → Yaw (shape panel).
 Both hands in: bring them together and apart; hold an imaginary steering
 wheel and turn it clockwise and back; hold them palm to palm (a clap).
 Take one hand out.
@@ -7369,12 +7369,12 @@ wrong way up and down.
 
 **Needs:** the projector at 1080p; the copy.
 
-**Do:** load PARTY MANDALA; CAMERA page. Save it as your own preset,
+**Do:** load PARTY MANDALA; select the shape node. Save it as your own preset,
 load another, and load it back. Then load any preset of yours saved
 before this build with the shape off-centre.
 
 **Right if:** the mandala sits where it did on the projector, a little
-right of centre; CAMERA shows Pan X `+0.59`; the saved file has a line
+right of centre; the shape panel shows Position X `+0.59`; the saved file has a line
 `"units": {"shape.1.position": "world"}` and loads to the same place with no
 red dot; your older preset sits where it did on the projector. (On the
 laptop's smaller window an off-centre shape sits nearer the centre than
@@ -8096,7 +8096,7 @@ backwards.
 
 **Needs:** a pad.
 
-**Do:** VIEW page: right-click Points → **Learn pad**. Press Y on the
+**Do:** Shape panel: right-click Points → **Learn pad**. Press Y on the
 pad. Then right-click Brightness → **Learn pad** and press the D-pad's
 down. Afterwards put Y back: right-click Lines → **Learn pad**, press Y.
 
@@ -8114,9 +8114,9 @@ turned during the learn completes it.
 
 **Needs:** a pad.
 
-**Do:** CAMERA page: right-click Pan X (or any centred setting) →
+**Do:** Shape panel: right-click Position X (or any centred setting) →
 **Learn pad**, push the right stick left. Then right-click
-Field amp (VIEW page) → **Learn pad**, squeeze RT.
+Field amp (shape panel) → **Learn pad**, squeeze RT.
 
 **Right if:** the ROUTING page shows `right stick X pushes` on the first
 and `right trigger positions` on the second; the first swings about its
@@ -8226,7 +8226,7 @@ copy.
 1. Plug in the second controller. Add an entry: `role = "launch"`,
    `kind = "midi"`, `profile = "generic"`, `port = "<part of its
    name>"`; save.
-2. Right-click Field amp (VIEW page) → **Learn desk**, turn a knob on the
+2. Right-click Field amp (shape panel) → **Learn desk**, turn a knob on the
    second controller, and sweep it through the slider's value.
 3. Turn the APC40 knob with the same number. Save the preset as a copy,
    load another, load it back.
@@ -8274,7 +8274,7 @@ as the Mac; the copy.
    Wi-Fi → Details) and the port to 9000; note its first two faders'
    addresses (TouchOSC's simple layout: `/1/fader1`, `/1/fader2`).
 2. Add the phone block with `axes = ["/1/fader1", "/1/fader2"]`; save.
-3. Move fader 1. Right-click Yaw (CAMERA page) → **Learn phone**, move
+3. Move fader 1. Right-click Yaw (shape panel) → **Learn phone**, move
    fader 1 a good way; move it again.
 
 **Right if:** (2) `phone · osc · lost · 2 sources · UDP 0.0.0.0:9000`;
@@ -8294,7 +8294,7 @@ firewall question was denied: System Settings → Network → Firewall); no
 **Needs:** G3's set-up.
 
 **Do:** add the app's first button's address to `hits` (TouchOSC:
-`/1/push1`); save. Right-click **Faces** (VIEW page) → **Learn phone** →
+`/1/push1`); save. Right-click **Faces** (shape panel) → **Learn phone** →
 press the button; then press it a few times.
 
 **Right if:** the learn lands (a row in `bindings.json`); each press
@@ -8436,7 +8436,7 @@ above follow the most likely reading, flagged here.
 ## Glossary
 
 **4D depth** — how strongly the four-dimensional shape is projected into
-three dimensions; a VIEW page setting.
+three dimensions; a shape panel setting.
 
 **ANALYZER page** — the page showing the sound split into frequency
 *bands*, with each band's settings.
@@ -8485,9 +8485,6 @@ for each palm.
 
 **Cage, joints, marionette, palms** — ghost-hand *styles*; see D9.
 
-**CAMERA page** — the shape's camera settings (zoom, yaw, pitch, pan),
-and under **eye** the fixed camera everything is seen through.
-
 **Catch** — how quickly a value glides onto a hand that has just come
 back into the box, instead of jumping.
 
@@ -8512,7 +8509,8 @@ the *master dimmer*.
 **Cue knob** — the single knob in the APC40's master column; here it
 steps through the 26 shapes.
 
-**Cut-through** — a VIEW page switch; it only matters in *overlay* mode,
+**Cut-through** — an output's switch (`output.<n>.cut_through`, on its
+node's panel); it only matters in *overlay* mode,
 where it lets the desktop show through overlapping faces.
 
 **DAW** — music software such as FL Studio.
@@ -8555,7 +8553,7 @@ moving shape.
 plasma, hue cycle…) applied in order; managed on the FX page.
 
 **Eye** — the fixed camera the shape and the ghost hands are both seen
-through; its field of view and distance are on the CAMERA page, and no
+through; its field of view and distance are on the scene node's panel, and no
 preset changes them.
 
 **FACES page** — the page for the faces' pattern and colours.
@@ -8748,7 +8746,7 @@ music software; the picture always returns).
 **Ring** — the circle of lights around an APC40 knob, showing its value.
 
 **Rotation planes (XY, XZ, YZ, XW…)** — the four-dimensional shape spins
-in six planes, each with its own rate on the VIEW page.
+in six planes, each with its own rate on the shape panel.
 
 **Route / routing** — a connection from a lane to a setting: **push**
 moves the setting up and down around its own value; **positions** sets
@@ -8761,8 +8759,15 @@ the setup's own controls (SESSION).
 **Scene buttons** — the column of buttons right of the APC40's pad grid;
 here they switch points, lines, faces and rotation.
 
-**Screen strokes** — a VIEW page switch: off (the default), the shape's
+**Screen strokes** — a shape panel switch: off (the default), the shape's
 lines and dots grow and shrink with the zoom; on, they keep one size.
+
+**Shape panel** — what the side pane shows while the shape node is
+selected on GRAPH: under its wireframe, its sections shape, transform
+(position, scale, yaw, pitch, reset), spin (planes, rotate, speed,
+rates, phases), look (brightness, 4D depth, points, lines, faces, 3D,
+opacities, screen strokes), fractal (only on a fractal) and copies
+(instances and the field rows). There is no VIEW, CAMERA or FRACTAL page.
 
 **Session** — the setup's own controls and settings, kept in the
 bindings file and config rather than in a preset.
@@ -8827,8 +8832,5 @@ are kept; viewable from the preset list.
 
 **Unmapped** — a desk control with no job on the loaded preset; its
 light is off and it does nothing.
-
-**VIEW page** — the page for the shape's look: brightness, speed,
-points, lines, faces, instances, rotation rates.
 
 **Weights** — the dream's neural-network data files.
