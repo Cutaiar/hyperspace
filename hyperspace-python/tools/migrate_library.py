@@ -858,7 +858,7 @@ class Made:
 
 def _names_in(folder: Path, todo: list) -> tuple[set[str], set[Path]]:
     """What a patch to be written into `folder` may not be named: every name
-    a file there or one `todo` writes there is listed or reached by (its own
+    a file there or one the plan writes there (`group_plan`'s list) is listed or reached by (its own
     ``name``, its stem, and the slugs of both: `Library._index`), and their
     paths."""
     from hyperspace.library import slug
@@ -915,8 +915,8 @@ def group_write(todo) -> list[str]:
     place atomically (`write`), then a moved module preset's old file
     removed — the backup holds it. A file the migration makes (`Made`)
     comes before its source's own entry; one that is not written leaves its
-    source as it is, unmoved and unrewritten, so a later run makes it
-    again. Returns what went wrong, in words, by the file it was for:
+    source as it is, unmoved and unrewritten, so running the tool again makes
+    it. Returns what went wrong, in words, by the file it was for:
     nothing when all is written."""
     said = []
     kept: set[Path] = set()

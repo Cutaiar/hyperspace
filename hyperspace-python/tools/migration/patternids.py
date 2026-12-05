@@ -48,8 +48,12 @@ RENAMES: dict[str, str] = {
 OLD_KEY = f"{OLD_PATTERN}.key"
 NO_PATTERN_DROPPED = ("{ids} dropped: the graph has no faces pattern ({node}), and its "
                       "params are the pattern node's")
+# what a moved-into patch's note and the tool say of recalling it: a group
+# patch replaces its whole group, so what it does not hold goes to defaults
+RECALL = ("Recalling it sets {ids} and puts the {dst} group's other settings back to "
+          "their defaults.")
 GROUP_MOVED = ("{ids} moved out of a {src} group patch into the {dst} group's patch "
-               "{name!r}: they are the {dst} group's")
+               "{name!r}: they are the {dst} group's. " + RECALL)
 FACE_MAP = "shape.1.face_map"
 # a group patch's values another group holds today: (the patch's group,
 # whether an id is one of them, the group they move to)

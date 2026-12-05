@@ -108,10 +108,15 @@ def test_a_group_patch_moves_the_values_another_group_holds_into_that_groups_pat
     notes: list[str] = []
     out, moved = fragments.split(view_doc, None, notes)
     assert out["values"] == {"view.instances": 3}
-    assert moved == [{"schema": patches.SCHEMA, "name": "v", "note": "n", "group": "pattern",
-                      "values": {"pattern.1.mode": 4}}]
+    said = ("pattern.1.mode from the view group's patch 'v'. Recalling it sets pattern.1.mode "
+            "and puts the pattern group's other settings back to their defaults.")
+    assert moved == [{"schema": patches.SCHEMA, "name": "v", "note": f"{said} n",
+                      "group": "pattern", "values": {"pattern.1.mode": 4}}]
+    # (a group patch replaces its group: the tool says what recalling it does)
     assert notes == [patternids.GROUP_MOVED.format(ids="pattern.1.mode", src="view",
                                                    dst="pattern", name="v")]
+    assert notes[0].endswith("Recalling it sets pattern.1.mode and puts the pattern group's "
+                             "other settings back to their defaults.")
     assert fragments.split(out) == (out, [])
     # the faces map was the fx group's before the shape's ids, the view group's now
     fx_doc = {"schema": "hyperspace.patch/9", "name": "m", "group": "fx",
@@ -119,6 +124,8 @@ def test_a_group_patch_moves_the_values_another_group_holds_into_that_groups_pat
     out, moved = fragments.split(fx_doc)
     assert out["values"] == {} and moved[0]["group"] == "view"
     assert moved[0]["values"] == {"shape.1.face_map": 1}
+    assert moved[0]["note"] == fragments.moved_note("fx", "view", "m", {"shape.1.face_map": 1})
+    assert "the view group's other settings back to their defaults" in moved[0]["note"]
     pattern_doc = {"schema": "hyperspace.patch/9", "name": "q", "group": "pattern",
                    "values": {"pattern.mod.2": 1.2}}
     assert fragments.split(pattern_doc) == (

@@ -181,11 +181,24 @@ def split(doc: Mapping, files: dict | None = None, notes: list[str] | None = Non
     """`forward`, and the group patches the values another group holds
     today move into (`patternids.GROUP_MOVES`: a view group patch's faces
     pattern values, an fx group patch's `shape.1.face_map`): each of that
-    group, of the same name and note, holding them; none when nothing moved."""
+    group, of the same name, holding them, its note saying where they came
+    from and that recalling it sets that group's other settings to their
+    defaults (`patternids.RECALL`: a group patch replaces its whole group),
+    the source's own note after; none when nothing moved."""
     moved: dict[str, dict] = {}
     out = forward(doc, files, notes, moved)
-    return out, [{"schema": SCHEMA, "name": out.get("name", ""), "note": out.get("note", ""),
+    name, note, src = out.get("name", ""), out.get("note", ""), out.get(GROUP_KEY)
+    return out, [{"schema": SCHEMA, "name": name,
+                  "note": " ".join(x for x in (moved_note(src, group, name, values), note) if x),
                   GROUP_KEY: group, "values": values} for group, values in moved.items()]
+
+
+def moved_note(src: str, dst: str, name: str, values: dict) -> str:
+    """The note of the `dst` group patch that holds `values`, moved out of
+    `src` group patch `name` (`split`)."""
+    ids = ", ".join(values)
+    return (f"{ids} from the {src} group's patch {name!r}. "
+            + patternids.RECALL.format(ids=ids, dst=dst))
 
 
 def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = None,
