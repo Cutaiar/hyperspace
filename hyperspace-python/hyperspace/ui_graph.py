@@ -1058,7 +1058,6 @@ def page(panel, dt: float) -> None:
     view = view_of(panel)
     st = _state(panel)
     if view is None:            # no canvas without a router; the sections all the same
-        imgui.separator()
         imgui.text_disabled("no router attached")
         st["sel_page"] = None
         if st["machine"] is None:
@@ -1085,7 +1084,6 @@ def page(panel, dt: float) -> None:
     # the pane is always on, so its chip is too (on a narrow page)
     with _dimmed(panel):
         _head(panel, st, view, True)
-    imgui.separator()
     avail = imgui.get_content_region_avail()
     wide = st["beside"] or avail.x >= WIDE
     # the canvas is always the page's whole size: the node editor re-centres
