@@ -308,20 +308,20 @@ def _the_footer_shows_the_pick_on_every_page(rig, monkeypatch):
     def footer(page=None):
         return [x for x in lines(page) if x[0].startswith("·  ")]
     d3, sm = _control("D3"), _control("SM")
-    assert footer("faces") == []
+    assert footer("seq") == []
     lrn.pick(d3.source)
     said_on = {}
-    for page in ("faces", "system", "hands"):
+    for page in ("seq", "system", "hands"):
         (said,) = footer(page)
         said_on[page] = said[0]
         assert d3.glyph in said[0] and f"({ui_desk.PICK_S:.0f} s)" in said[0], page
     # ROUTING is not dimmed, a click there is the widget's own, and its line says otherwise
     (said,) = footer("routing")
-    assert d3.glyph in said[0] and said[0] != said_on["faces"]
+    assert d3.glyph in said[0] and said[0] != said_on["seq"]
     assert [x for x in lines() if x[0].startswith(f"{d3.glyph} picked")]
     frame(panel, SHAPE_BODY)
     clock[0] += 7.2
-    assert f"({math.ceil(ui_desk.PICK_S - 7.2)} s)" in footer("faces")[0][0]
+    assert f"({math.ceil(ui_desk.PICK_S - 7.2)} s)" in footer("seq")[0][0]
     # the desk's header says it too
     head = [x for x in lines() if x[0].startswith(f"{d3.glyph} picked")]
     assert head
@@ -352,7 +352,7 @@ def _the_footer_shows_the_pick_on_every_page(rig, monkeypatch):
     # an invariant control: why it cannot be mapped
     lrn.pick(sm.source)
     clock[0] += 0.1
-    (said,) = footer("faces")
+    (said,) = footer("seq")
     assert sm.glyph in said[0]
     # with the panel hidden the header alone carries it, the whole line
     panel.reg["ui.panel"].set(False)
@@ -441,12 +441,12 @@ def test_while_picked_every_page_but_routing_is_dimmed(rig, monkeypatch):
     table.set_layer("global")                                # the meta controller's layer: nothing maps
     assert pages() == idle
     table.set_layer("preset")
-    assert pages()["faces"] == (1, True)
+    assert pages()["seq"] == (1, True)
     lrn.arm("shape.1.speed", "desk")                            # arming lets the pick go
     assert lrn.control is None and pages() == idle
     lrn.arm(None)
     lrn.pick(_control("D3").source)
-    assert pages()["faces"] == (1, True)
+    assert pages()["seq"] == (1, True)
     ui_desk.let_go(panel)
     assert pages() == idle
 
