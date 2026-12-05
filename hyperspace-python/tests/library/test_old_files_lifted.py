@@ -319,8 +319,9 @@ def test_the_bitmap_ids_become_the_medias_on_any_schema():
 def test_apply_moves_what_an_older_build_left_in_the_library_and_the_home(tmp_path,
                                                                            monkeypatch):
     """`--apply` writes an install in today's ids, deletes the retired module
-    groups' folders, moves this Mac's trash out of its old folder names and its
-    `last_show` into `last_install`; the run after finds nothing to do."""
+    groups' folders, moves this Mac's trash out of its old folder names (Finder's
+    metadata there failing nothing) and its `last_show` into `last_install`; the run
+    after finds nothing to do and makes no second backup."""
     tool = _tool()
     lib, machine = tmp_path / "lib", tmp_path / "machine"
     (lib / "installs").mkdir(parents=True)
@@ -339,6 +340,9 @@ def test_apply_moves_what_an_older_build_left_in_the_library_and_the_home(tmp_pa
         "schema": "hyperspace.project/3", "name": "rig", "bank": ["TRIP"],
         "session": {"tempo.bpm": 99.0}}))
     (machine / "last_show").write_text("rig\n")
+    # Finder's metadata holds no one's data: no file to lift, no folder to keep
+    for d in ("presets", "projects"):
+        (machine / "trash" / d / ".DS_Store").write_bytes(b"\0")
     monkeypatch.setenv("HYPERSPACE_HOME", str(machine))
     assert tool.main(["--library", str(lib)], picture=same_picture, running=_closed) == 0
     assert (machine / "last_show").exists() and (lib / "patches" / "dream").exists()
@@ -404,3 +408,34 @@ def test_move_library_refuses_a_home_with_patches_deep_in_the_old_folder(tmp_pat
     with pytest.raises(SystemExit, match="presets"):
         mod.move(dest, home, out=lambda *_: None)
     assert not dest.exists()
+
+
+def test_a_bare_name_of_a_patch_in_an_old_folder_takes_its_folder_or_is_left(tmp_path,
+                                                                             monkeypatch):
+    """The old layout named a patch in a folder of `presets/` by its leaf alone. A
+    bare name that is one such patch becomes its `folder/NAME`; one that is two is
+    reported and left as it is, never guessed."""
+    tool = _tool()
+    lib = tmp_path / "lib"
+    for folder, name in (("party", "Intro"), ("a", "Twin"), ("b", "Twin")):
+        (lib / "presets" / folder).mkdir(parents=True, exist_ok=True)
+        (lib / "presets" / folder / f"{name.lower()}.json").write_text(json.dumps({
+            "schema": "hyperspace.preset/2", "name": name, "values": {}, "routes": [],
+            "desk": [], "macros": {}}))
+    (lib / "projects").mkdir()
+    (lib / "projects" / "room.hyp.json").write_text(json.dumps({
+        "schema": "hyperspace.project/3", "name": "room", "startup": "Intro",
+        "bank": ["Intro", "Twin"], "session": {}}))
+    monkeypatch.setenv("HYPERSPACE_HOME", str(tmp_path / "machine"))
+    moves, _ = tool.install_plan(lib)
+    (move,) = moves
+    doc = json.loads(move.data)
+    assert doc["startup"] == "party/Intro" and doc["bank"][:2] == ["party/Intro", "Twin"]
+    assert any("'Twin' could be any of a/Twin, b/Twin" in w for w in move.said)
+    assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
+                     running=_closed) == 0
+    doc = json.loads((lib / "installs" / "room.json").read_text())
+    assert doc["startup"] == "party/Intro" and doc["bank"][:2] == ["party/Intro", "Twin"]
+    from hyperspace import headless
+    app = headless.make_app(lib, machine=tmp_path / "other")
+    assert app.lib.path_of("loadable", "party/Intro") is not None

@@ -77,6 +77,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from tools.migration import NOTHING_FILES  # what makes no folder worth keeping
+
 LOADABLE = "loadable"
 OLD_LOADABLE = "presets"
 PROJECTS = "projects"
@@ -87,7 +89,6 @@ NEWEST = "hyperspace.loadable/13"
 NEW = "/" + NEWEST.rpartition("/")[2]     # how the words say it ("/13")
 OLD_BACKUPS = "presets-backup-"           # a hand-made copy, deleted with the trash
 TRASH = "trash"
-NOTHING_FILES = ("Icon\r", "Icon", ".DS_Store")   # what makes no folder worth keeping
 # (OLD_LOADABLE too: a folder made under presets/ and left empty moves with it)
 KEPT_FOLDERS = {"media", "media-cache", "weights", "trash", LOADABLE, OLD_LOADABLE, INSTALLS,
                 "patches"}
@@ -489,7 +490,9 @@ class InstallMove:
 def install_plan(library: Path) -> tuple[list[InstallMove], list[str]]:
     """Every show (and an install file a Mac saved into ``projects/``) as its
     ``installs/<stem>.json`` (`library.install_doc`), each read back through the new reader;
-    ``startup`` naming no file cleared, bank slots naming nothing reported. Returns (the
+    a bare name of a patch in a folder of ``presets/`` written as its one ``folder/NAME``
+    (one it could be several of reported and left); ``startup`` naming no file cleared,
+    bank slots naming nothing reported. Returns (the
     moves, words for what is left: a file that won't read, a place already holding others)."""
     from hyperspace.library import (
         LOADABLE as GROUP,
@@ -498,6 +501,8 @@ def install_plan(library: Path) -> tuple[list[InstallMove], list[str]]:
         Library,
         LibraryError,
         _json_text,
+        fold,
+        split_name,
     )
     from tools.migration.shows import install_doc
 
@@ -524,6 +529,28 @@ def install_plan(library: Path) -> tuple[list[InstallMove], list[str]]:
         def found(n: str) -> bool:
             return (names.path_of(GROUP, n, loose=True) is not None
                     or (moved is not None and moved.path_of(GROUP, n, loose=True) is not None))
+
+        # the old layout named a patch in a folder of `presets/` by its leaf alone; after
+        # the move it is `folder/NAME`. A bare name that is no file takes the one
+        # folder-qualified name whose leaf it is (`by_leaf`); none, or several, is left
+        by_leaf: dict[str | None, list[str]] = {}
+        for listed in (moved.list(GROUP) if moved is not None else []):
+            folder, leaf = split_name(listed)
+            if folder:
+                by_leaf.setdefault(fold(leaf), []).append(listed)
+
+        def lift(n: str, where: str, said: list[str]) -> str:
+            """`n` as the run leaves it: itself when it names a file (or has a
+            folder of its own), else its one folder-qualified name, said."""
+            if found(n) or "/" in n:
+                return n
+            hits = by_leaf.get(fold(n), [])
+            if len(hits) == 1:
+                said.append(f"its {where} {n!r} is {hits[0]!r} now (the folder it is in)")
+                return hits[0]
+            if len(hits) > 1:
+                said.append(f"its {where} {n!r} could be any of {', '.join(hits)}: left as it is")
+            return n
         for path in shows:
             doc = _read(path)
             if doc is None:
@@ -535,12 +562,16 @@ def install_plan(library: Path) -> tuple[list[InstallMove], list[str]]:
                 left.append(f"{path.name}: {e} — left as it is")
                 continue
             said: list[str] = []
+            if new.get("startup"):
+                new["startup"] = lift(new["startup"], "startup", said)
+            new["bank"] = [lift(n, f"slot {k + 1}", said) if n else n
+                           for k, n in enumerate(new.get("bank") or [])]
             start = new.get("startup")
-            if start and not found(start):
+            if start and not found(start) and not by_leaf.get(fold(start)):
                 said.append(f"its startup {start!r} names no file: cleared")
                 new["startup"] = None
             empty = [str(k + 1) for k, n in enumerate(new.get("bank") or [])
-                     if n and not found(n)]
+                     if n and not found(n) and not by_leaf.get(fold(n))]
             if empty:
                 said.append(f"bank slots naming nothing, left as they are: {', '.join(empty)}")
             if not new.get("tuning"):

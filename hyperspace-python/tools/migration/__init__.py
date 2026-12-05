@@ -17,3 +17,7 @@ lives here, and nothing under `hyperspace/` imports it:
   that no build reads (installs in old ids, ``last_show``, the trash's old
   folder names, the retired module groups' folders).
 """
+
+# what a Mac or a Drive client leaves in a folder that holds no one's data: never
+# read, moved or reported as a file, and no reason to keep a folder
+NOTHING_FILES = ("Icon\r", "Icon", ".DS_Store")

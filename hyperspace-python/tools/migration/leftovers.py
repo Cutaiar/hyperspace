@@ -36,6 +36,7 @@ from hyperspace.library import (
     _json_text,
 )
 
+from . import NOTHING_FILES
 from .loadables import bitmap_ids, is_current
 from .shows import RETIRED_GROUPS, install_doc, install_tidy
 
@@ -113,13 +114,13 @@ def trash_steps(home: Path) -> list[Step]:
             continue
 
         def merge(src=src, dest=trash / group) -> None:
-            for f in sorted(p for p in src.rglob("*") if p.is_file()):
+            for f in _files(src):
                 to = dest / f.relative_to(src)
                 if to.exists():
                     continue
                 to.parent.mkdir(parents=True, exist_ok=True)
                 f.rename(to)
-            if not any(p.is_file() for p in src.rglob("*")):
+            if not _files(src):
                 shutil.rmtree(src)
         out.append(Step(f"trash: {old}/ into {group}/ in {trash}", merge))
     shows = trash / OLD_SHOWS_TRASH
@@ -131,6 +132,11 @@ def trash_steps(home: Path) -> list[Step]:
         out.append(Step(f"trash: bitmap ids of trashed loadable patches in {trash}",
                         lambda: _rewrite_bitmaps(trash / LOADABLE)))
     return out
+
+
+def _files(folder: Path) -> list[Path]:
+    """The files under `folder` that hold someone's data: all but `NOTHING_FILES`."""
+    return sorted(p for p in folder.rglob("*") if p.is_file() and p.name not in NOTHING_FILES)
 
 
 def _bitmapped(path: Path) -> bytes | None:
@@ -157,7 +163,7 @@ def _shows_as_installs(shows: Path, dest: Path) -> None:
     (``<name>.<stamp>.json``) under `dest`, never over a file, then removed; one
     that does not read or lift stays where it is, and is said (OSError)."""
     left = []
-    for f in sorted(p for p in shows.rglob("*") if p.is_file()):
+    for f in _files(shows):
         m = _TRASHED.fullmatch(f.name)
         doc = _read(f)
         if m is None or doc is None:
@@ -177,7 +183,7 @@ def _shows_as_installs(shows: Path, dest: Path) -> None:
         dest.mkdir(parents=True, exist_ok=True)
         to.write_bytes(_json_text(new).encode())
         f.unlink()
-    if not any(p.is_file() for p in shows.rglob("*")):
+    if not _files(shows):
         shutil.rmtree(shows)
     if left:
         raise OSError(f"{', '.join(left)} left in {shows}: not a show this tool lifts, or its install is there")
