@@ -228,6 +228,17 @@ def _spec_of(row: dict) -> BandSpec:
                     curve_index(row.get("curve", RECT)), row.get("name") or None)
 
 
+def layout_values(layout: dict) -> dict:
+    """A layout's knobs as ``band.{i}.*`` values — each band's centre, Q and
+    curve (its index in CURVES), what the band's params read — without
+    applying it."""
+    out: dict = {}
+    for i, row in enumerate(layout["bands"]):
+        s = _spec_of(row)
+        out.update({f"band.{i}.f": s.f, f"band.{i}.q": s.q, f"band.{i}.curve": s.curve})
+    return out
+
+
 class BandScratch(MutableMapping):
     """One band's shaper scratch as a dict: a key is there while its value
     is not 0 (a fresh or reset band reads ``{}``). A view on the analyzer's
@@ -353,14 +364,6 @@ class Analyzer:
     def lanes(self) -> np.ndarray:
         """The N band outputs in [0, CEIL) — valid after step()."""
         return self.out
-
-    def layout_values(self) -> dict:
-        """The layout knobs as ``band.{i}.*`` values — each band's centre, Q
-        and curve (its index in CURVES), what the band's params read."""
-        out: dict = {}
-        for i, s in enumerate(self.spec):
-            out.update({f"band.{i}.f": s.f, f"band.{i}.q": s.q, f"band.{i}.curve": s.curve})
-        return out
 
     def edges(self, i: int) -> tuple[float, float]:
         """The derived readout: (lo, hi) Hz of band i."""

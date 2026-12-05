@@ -420,7 +420,7 @@ def boot_home(home):
     lib = Library(home, period=0.0)
     reg = build_registry(view, control, SimpleNamespace(chain=chain), lib.install,
                          fx=FxState())
-    lib.on_layout("band", control.apply_layout)
+    lib.on_layout("band", control.apply_layout, control.layout_values)
     lib.extra("band", lambda: {"layout": chain.layout()})
     control.library = lib
     clock = tempo.Clock(now=lambda: 0.0)

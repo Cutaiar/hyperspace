@@ -2294,7 +2294,7 @@ def main(argv: list[str] | None = None) -> None:
     panels: list = []                  # app.restart raises the panel's flag; frame() polls it
     # an analyzer loadable patch carries its band layout; the library hands it to
     # control before restoring values
-    library.on_layout("band", control.apply_layout)
+    library.on_layout("band", control.apply_layout, control.layout_values)
     # …and a saved band preset carries the layout back out
     library.extra("band", lambda: {"layout": audio.chain.layout()})
     control.library = library

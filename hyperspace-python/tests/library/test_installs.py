@@ -18,7 +18,7 @@ SHOW = {"schema": "hyperspace.project/3", "name": "party", "note": "n", "startup
 
 def _eight_bands(rig):
     lib, control, chain = rig.lib, rig.control, rig.chain
-    lib.on_layout("band", control.apply_layout)
+    lib.on_layout("band", control.apply_layout, control.layout_values)
     lib.extra("band", lambda: {"layout": chain.layout()})
     return lib, control, chain
 

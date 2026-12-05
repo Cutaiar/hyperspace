@@ -47,7 +47,7 @@ def test_a_module_patch_loads_by_replacing_its_groups_values_layout_first(tmp_pa
     # restores eight bands, names included, onto a six-band analyzer
     other = make(tmp_path / "eight")
     lib, reg, control, chain = other.lib, other.reg, other.control, other.chain
-    lib.on_layout("band", control.apply_layout)
+    lib.on_layout("band", control.apply_layout, control.layout_values)
     lib.extra("band", lambda: {"layout": chain.layout()})
     control.add_band()
     control.add_band()
@@ -62,7 +62,7 @@ def test_a_module_patch_loads_by_replacing_its_groups_values_layout_first(tmp_pa
     assert len(json.loads(path.read_text())["layout"]["bands"]) == 8
 
     fresh = make(tmp_path / "eight")                  # a fresh six-band rig, same home
-    fresh.lib.on_layout("band", fresh.control.apply_layout)
+    fresh.lib.on_layout("band", fresh.control.apply_layout, fresh.control.layout_values)
     assert fresh.chain.n == 6
     assert fresh.lib.load("band", "Eight") == []      # nothing missing
     assert fresh.chain.n == 8 and fresh.chain.band_names[6] == "HIGH"
@@ -75,7 +75,7 @@ def test_a_band_presets_own_layout_wins_over_the_default_presets_values(tmp_path
     names each band's centre, Q and curve in its values. Loading another band
     preset lands that preset's layout, not Balanced's centre, Q and curve."""
     rig = make(tmp_path)
-    rig.lib.on_layout("band", rig.control.apply_layout)
+    rig.lib.on_layout("band", rig.control.apply_layout, rig.control.layout_values)
     folder = band_presets.seed(tmp_path, "Balanced", "Kick & Sizzle")
     custom = band_presets.doc("Balanced")
     custom["values"].update({"band.1.f": 440.0, "band.1.q": 5.0, "band.1.curve": 1})
@@ -88,6 +88,27 @@ def test_a_band_presets_own_layout_wins_over_the_default_presets_values(tmp_path
     assert [(s.f, s.q, CURVES[s.curve].tag) for s in rig.chain.spec] == [
         (pytest.approx(b["f"]), pytest.approx(b["q"]), b["curve"]) for b in own]
     assert not rig.lib.is_dirty("band")
+
+
+def test_a_band_preset_without_a_layout_takes_the_default_presets_layout_tuning(tmp_path):
+    """A preset naming neither a layout nor a band's tuning takes the centre, Q
+    and curve the default preset's layout gives that band — what a reset to it
+    lands — not the factory tuning."""
+    rig = make(tmp_path)
+    rig.lib.on_layout("band", rig.control.apply_layout, rig.control.layout_values)
+    folder = band_presets.seed(tmp_path, "Balanced")
+    custom = band_presets.doc("Balanced")
+    custom["layout"]["bands"][1].update({"f": 440.0, "q": 5.0, "curve": CURVES[1].tag})
+    (folder / "balanced.json").write_text(json.dumps(custom))
+    (folder / "sparse.json").write_text(json.dumps({
+        "schema": patches.SCHEMA, "group": "band", "name": "Sparse",
+        "values": {"band.0.atk": 0.9}}))
+    assert rig.lib.reset("band") == "Balanced"
+    assert (rig.chain.spec[1].f, rig.chain.spec[1].q, rig.chain.spec[1].curve) == (440.0, 5.0, 1)
+
+    rig.lib.load("band", "Sparse")
+    assert (rig.chain.spec[1].f, rig.chain.spec[1].q, rig.chain.spec[1].curve) == (440.0, 5.0, 1)
+    assert rig.chain.params[0].atk == 0.9 and not rig.lib.is_dirty("band")
 
 
 def test_a_module_patch_saves_as_patch_3_with_its_group(tmp_path):

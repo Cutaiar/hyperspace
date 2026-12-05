@@ -824,7 +824,7 @@ class Install:
         for group, mark in kept.items():
             if mark[0] is not None or mark[1] is not None:
                 lib.reland(group, mark)
-        docs: list[tuple[str, str, dict | None, dict[str, Any]]] = []
+        docs: list[tuple[str, str, dict | None]] = []
         for group, ref in self.modules.items():
             if (group in lib._kinds or group not in SHARED_META_GROUPS
                     or group in NO_PRESETS):
@@ -838,19 +838,19 @@ class Install:
                 except LibraryError:                  # gone from the library: not dirty
                     doc = None
             hook = lib._layout_hooks.get(group)
-            laid: dict[str, Any] = {}
             if doc is not None and hook is not None and doc.get("layout") is not None:
-                laid = hook(doc["layout"]) or {}      # its params exist before the values land
+                hook(doc["layout"])                   # its params exist before the values land
                 lib._fresh_of(group)                  # …and their build values are "fresh"
-            docs.append((group, name, doc, laid))
+            docs.append((group, name, doc))
         missing = lib.restore(self.session) if self.session else []
         # ids the file lacks (a param added since) take the state this load
         # left, so an untouched project is not dirty the moment it opens
         for pid, v in (lib.reg.snapshot(part="shared_meta") if lib.reg is not None else {}).items():
             self.session.setdefault(pid, v)
-        for group, name, doc, laid in docs:
+        for group, name, doc in docs:
             vals = (lib.reg.snapshot(group) if doc is None
-                    else lib.resolved(group, {**laid, **_module_values(group, doc)}))
+                    else lib.resolved(group, {**lib._laid(group, doc),
+                                              **_module_values(group, doc)}))
             lib._landed(group, name, vals)
             hook = lib._load_hooks.get(group)
             if hook is not None:
@@ -859,7 +859,7 @@ class Install:
         # show left it — the section's dot compares against the show, not fresh
         # defaults
         if lib.reg is not None:
-            named = {g for g, _n, _d, _l in docs}
+            named = {g for g, _n, _d in docs}
             for group in SHARED_META_GROUPS:
                 if group not in named and group not in lib._kinds:
                     lib._landed(group, None, lib.reg.snapshot(group))
@@ -1637,6 +1637,7 @@ class Library:
         self._current: dict[str, str | None] = {}     # group → loaded patch name
         self._loaded: dict[str, Any] = {}             # group → what that load produced
         self._layout_hooks: dict[str, Any] = {}
+        self._layout_values: dict[str, Any] = {}
         self._extra_hooks: dict[str, Any] = {}    # group → what a save adds beside values
         self._fresh_hooks: dict[str, Any] = {}    # group → the built-with values of late ids
         self._load_hooks: dict[str, Any] = {}     # group → told the name after a load
@@ -1749,13 +1750,22 @@ class Library:
     def kinds(self) -> tuple[str, ...]:
         return tuple(self._kinds)
 
-    def on_layout(self, group: str, hook) -> None:
-        """Register who rebuilds a group's params from a loadable patch's `layout`.
-        ``hook(layout)`` may return the {id: value} the layout set (a band's
-        centre, Q and curve): a load lands those as the patch's own values,
-        under any its ``values`` name, so the group's defaults never
-        overwrite them."""
+    def on_layout(self, group: str, hook, values=None) -> None:
+        """Register who rebuilds a group's params from a loadable patch's `layout`,
+        and, as `values`, who reads the {id: value} a layout sets (a band's
+        centre, Q and curve) without applying it (`_laid`)."""
         self._layout_hooks[group] = hook
+        if values is None:
+            self._layout_values.pop(group, None)
+        else:
+            self._layout_values[group] = values
+
+    def _laid(self, group: str, doc: dict) -> dict[str, Any]:
+        """The values `doc`'s layout sets, read without applying it: a patch's
+        own, under any its ``values`` name and over the group's defaults."""
+        read = self._layout_values.get(group)
+        layout = doc.get("layout")
+        return dict(read(layout)) if read is not None and layout is not None else {}
 
     def fresh_from(self, group: str, hook) -> None:
         """Register where a param of `group` registered after `attach` gets
@@ -2308,7 +2318,8 @@ class Library:
         return name if self.path_of(group, name) is not None else None
 
     def defaults(self, group: str) -> dict[str, Any]:
-        """What reset(group) produces: the default loadable patch over the fresh values.
+        """What reset(group) produces: the default loadable patch (its layout's
+        values, then its own) over the fresh values.
         Cached until a file in the tree moves (_sync, poll) or attach()."""
         if group in self._kinds:                   # no values of its own to fall back on
             return {}
@@ -2319,7 +2330,11 @@ class Library:
         name = self.default_name(group)
         if name is not None:
             try:
-                out.update(_module_values(group, self.read(group, name)))
+                doc = self.read(group, name)
+                # its layout's values for the ids the group has now: a
+                # default of another band count reshapes nothing
+                out.update((k, v) for k, v in self._laid(group, doc).items() if k in out)
+                out.update(_module_values(group, doc))
             except LibraryError as e:
                 self.error = f"library: {e}"
                 return out                             # not cached: the file may be fixed
@@ -2479,16 +2494,15 @@ class Library:
             # step, the layout it may rebuild included (undo.py)
             self._push(group, f"{group_word(group)}: {doc.get('name') or name}")
             hook = self._layout_hooks.get(group)
-            laid: dict[str, Any] = {}
             if hook is not None and doc.get("layout") is not None:
-                laid = hook(doc["layout"]) or {}       # rebuild params first
+                hook(doc["layout"])                    # rebuild params first
                 self._fresh_of(group)                  # …and their build values are "fresh"
             # a patch of one group replaces that group's values —
             # what `patches.spawn` of it says (`Landing.replaces`; nothing can
             # collide, so no sheet). Landed here directly: the
             # spawn would only hand its values back, at a full read's cost.
             # The values its layout set are its own, never the group default's
-            values = {**laid, **_module_values(group, doc)}
+            values = {**self._laid(group, doc), **_module_values(group, doc)}
             missing = [k for k in values if k not in self.reg]
             resolved = self.resolved(group, values)
             self.restore(resolved)
