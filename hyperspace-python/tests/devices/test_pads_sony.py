@@ -282,3 +282,19 @@ def test_recorded_motion_turns_the_way_the_lanes_say(pad, flat):
     assert motion("far up")["pitch"] > 0.65                 # far edge up: pitch high
     turn = motion("turn right")
     assert turn["spin.yaw"] > 0.52 and turn["yaw"] > 0.5    # turning right: yaw high
+
+
+def test_hub_close_stops_its_scan_thread_at_once():
+    hub = hid.HidHub(start=True, enumerate_=lambda *a: [])
+    thread = hub._thread
+    hub.close()
+    assert not thread.is_alive()
+
+
+def test_claims_close_stops_the_hub_it_made():
+    claims = gp.Claims()
+    claims.hub = hid.HidHub(start=True, enumerate_=lambda *a: [])
+    thread = claims.hub._thread
+    claims.close()
+    assert claims.hub is None
+    assert not thread.is_alive()
