@@ -58,7 +58,7 @@ def make_app(home: Path, env_seq: bool = True, *, machine: Path | None = None):
     if env_seq:
         envelope.register(reg, envs, clock)
         sequencer.register(reg, seq, clock)
-    table = routing.Bindings.load(routing.bindings_path(machine), legacy_midi=None)
+    table = routing.Bindings.load(routing.bindings_path(machine))
     routing.register_desk(reg, table)
     lib.attach(reg)
     router = routing.Router(reg, table)

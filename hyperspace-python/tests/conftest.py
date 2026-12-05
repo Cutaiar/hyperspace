@@ -426,7 +426,7 @@ def boot_home(home):
     clock = tempo.Clock(now=lambda: 0.0)
     tempo.register(reg, clock)
     lfo.register(reg, lfo.LFOs(), clock)
-    table = routing.Bindings.load(routing.bindings_path(home), legacy_midi=None)
+    table = routing.Bindings.load(routing.bindings_path(home))
     routing.register_desk(reg, table)
     lib.attach(reg)
     router = routing.Router(reg, table)

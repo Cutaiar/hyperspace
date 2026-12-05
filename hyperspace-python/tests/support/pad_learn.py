@@ -35,7 +35,7 @@ def rig(tmp_path):
     control = Control(chain)
     lib = Library(tmp_path)
     reg = build_registry(ViewState(), control, NS(chain=chain), lib.install)
-    table = Bindings.load(tmp_path / "bindings.json", legacy_midi=None)
+    table = Bindings.load(tmp_path / "bindings.json")
     router = Router(reg, table)
     return NS(reg=reg, table=table, router=router, path=tmp_path / "bindings.json",
               learn=Learn(reg, table, lane=router.lane))

@@ -16,6 +16,8 @@ lives here, and nothing under `hyperspace/` imports it:
 - `leftovers`: what an older build left in a library and a Mac's home
   that no build reads (installs in old ids, ``last_show``, the trash's old
   folder names, the retired module groups' folders).
+- `bindings`: a machine's ``bindings.json`` (or its old ``midi_map.json``)
+  to ``hyperspace.bindings/4``.
 """
 
 # what a Mac or a Drive client leaves in a folder that holds no one's data: never

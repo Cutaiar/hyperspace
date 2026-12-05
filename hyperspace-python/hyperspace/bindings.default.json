@@ -1,7 +1,6 @@
 {
  "schema": "hyperspace.bindings/4",
  "profile": "apc40",
- "pad_layout": "2026-11-04",
  "bindings": [
   {"source": "key:RIGHT", "target": "view.shape", "op": "step"},
   {"source": "key:LEFT", "target": "view.shape", "op": "step", "value": -1},

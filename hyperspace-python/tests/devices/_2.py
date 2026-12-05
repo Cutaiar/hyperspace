@@ -74,7 +74,7 @@ def table_rig(tmp_path):
     chain = Analyzer(Analyser(48_000.0), default_params(), layout=legacy_layout())
     control = Control(chain)
     reg = build_registry(ViewState(), control, NS(chain=chain, on=True), None)
-    table = Bindings.load(tmp_path / "bindings.json", legacy_midi=None)
+    table = Bindings.load(tmp_path / "bindings.json")
     router = Router(reg, table)
     return NS(reg=reg, chain=chain, table=table, router=router)
 

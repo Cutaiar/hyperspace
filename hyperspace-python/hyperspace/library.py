@@ -1376,6 +1376,13 @@ class Install:
                 or (self.bank, self.startup) != self._saved
                 or getattr(self, "layout", {}) != getattr(self, "_saved_layout", {}))
 
+def listed(index: dict[str, Path]) -> list[str]:
+    """A group's names in list order: case folded, and two names that differ
+    only in case by their files' paths, so the order never rests on the
+    folder's. `index`: listed name → its file."""
+    return sorted(index, key=lambda name: (name.lower(), str(index[name])))
+
+
 
 def _and(items: list[str]) -> str:
     """``F6``, ``F6 and the startup preset``, ``F2, F6 and slot 9``."""
@@ -2141,7 +2148,7 @@ class Library:
     def list(self, group: str) -> list[str]:
         """Every loadable patch of the group by name, case folded — the PRESETS
         page's list, the strip's arrows, the pad's walk."""
-        return sorted(self._index(group), key=str.lower)
+        return listed(self._index(group))
 
     def _taken(self, group: str) -> set[str]:
         """The slugs a new file of the group may not take: every file stem

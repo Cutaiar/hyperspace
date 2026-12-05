@@ -45,3 +45,22 @@ def rig(sr: float = 48_000.0, tmp_path: Path | None = None, full: bool = False):
         hands.register(reg, hands.HandSettings.from_config({}))  # the global track knobs
     return SimpleNamespace(reg=reg, view=view, control=control, audio=audio, chain=chain,
                            lib=lib, lfos=lfos if full else None, clock=clock if full else None)
+
+
+def legacy6_routes() -> list:
+    """The reference's band → plane table and shader inputs, as routes: the
+    house presets' performer rows.
+
+    The rate rows push dir · ROT_DEPTH · gain · u with u = out / CEIL, which
+    on a base of 0 is dir · out · DRIVE · gain on the plane in rate units.
+    The pattern rows push PATTERN_DEPTH · u on their base of 1: the input
+    rises by PATTERN_DEPTH · out.
+    """
+    from hyperspace.bands import BANDS
+    from hyperspace.routing import PATTERN_DEPTH, ROT_DEPTH, Binding
+
+    rows = [Binding(f"lane:{i}", f"rot.rate.{b.pl}", "push", b.dir * ROT_DEPTH,
+                    scale="master.gain") for i, b in enumerate(BANDS)]
+    rows += [Binding(f"lane:{i}", f"pattern.mod.{i}", "push", PATTERN_DEPTH)
+             for i in range(len(BANDS))]
+    return rows

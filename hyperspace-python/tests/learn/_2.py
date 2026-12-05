@@ -21,7 +21,7 @@ def rig(tmp_path):
     control = Control(chain)
     lib = Library(tmp_path)
     reg = build_registry(ViewState(), control, NS(chain=chain), lib.install)
-    table = Bindings.load(tmp_path / "bindings.json", legacy_midi=None)
+    table = Bindings.load(tmp_path / "bindings.json")
     return NS(reg=reg, control=control, table=table, learn=Learn(reg, table))
 
 

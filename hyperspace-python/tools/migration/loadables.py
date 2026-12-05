@@ -15,11 +15,12 @@ read only the current schema:
    the eye, the look, the kind, the slots, the clouds, then the retired Hue
    cycle, look-back and dream as their parts;
 6. the GRAPH layout in today's canvas ids (`graphmigrate.renamed_layout`);
-7. the one bitmap file's ids (`bitmap_ids`, said).
+7. a route's `scale` settled (`route_scales`, said);
+8. the one bitmap file's ids (`bitmap_ids`, said).
 
 A file already at ``/13`` comes back as it is, but for the steps keyed on
-its content: the retired Hue cycle, look-back and dream (`retired_words`)
-and the bitmap ids. The result is the document
+its content: the retired Hue cycle, look-back and dream (`retired_words`),
+the route scales and the bitmap ids. The result is the document
 the app then loads (`hyperspace.headless.resave`); the app's own save of it
 is what the tool writes.
 """
@@ -34,9 +35,17 @@ from typing import Any
 from hyperspace import schema
 from hyperspace.geometry import pan_px_to_world
 from hyperspace.graph import BusCuts
-from hyperspace.params import DEPTH_TAPER, DEPTH_UNIT, PAN_IDS, UNITS_KEY
+from hyperspace.params import (
+    DEPTH_TAPER,
+    DEPTH_UNIT,
+    PAN_IDS,
+    UNITS_KEY,
+    is_shared_meta_id,
+)
+from hyperspace.routing import Binding, macros_of
 
 from . import graphmigrate, retired
+from .bindings import migrate_scales
 from .lookback import LEGACY, fade_depth, migrate_row, migrate_values
 from .palettecompat import palette_slice
 from .retaper import fx_files, retaper_depths
@@ -229,6 +238,24 @@ def retired_words(doc: dict, specs: graphmigrate.Specs) -> tuple[dict, list[str]
     return out, notes + more
 
 
+def route_scales(doc: dict) -> tuple[dict, list[str]]:
+    """The routes' `scale` settled (`bindings.migrate_scales`): on a macro, a
+    depth subscriber of it; on any other param but a shared meta one,
+    dropped. Returns (the document, the notes); the document itself when no
+    route needs it."""
+    rows = doc.get("routes") or []
+    if not any(isinstance(r, dict) and r.get("scale") is not None
+               and not is_shared_meta_id(r["scale"]) for r in rows):
+        return doc, []
+    routes = [Binding.from_json(r) for r in rows]
+    macros = macros_of(doc.get("macros"))
+    notes = migrate_scales(routes, macros)
+    out = dict(doc)
+    out["routes"] = [b.to_json() for b in routes]
+    out["macros"] = {mid: m.to_json() for mid, m in macros.items()}
+    return out, notes
+
+
 def is_current(doc: Any) -> bool:
     """Whether `doc` is already a ``hyperspace.loadable/13``."""
     return isinstance(doc, dict) and doc.get("schema") == schema.SAVE_SCHEMA
@@ -245,18 +272,21 @@ def migrate(doc: dict, *, specs: graphmigrate.Specs | None = None, files: dict |
     roles, what a file from before `/13` draws a point cloud for. A file
     already current is returned untouched, with no note — unless it still
     names the retired Hue cycle, look-back or dream, whose parts are made
-    as for an older file (`retired_words`), or the bitmap's ids
-    (`bitmap_ids`). Any other schema is a ValueError, in words."""
+    as for an older file (`retired_words`), a route still has a scale to
+    settle (`route_scales`), or it names the bitmap's ids (`bitmap_ids`). Any
+    other schema is a ValueError, in words."""
     if specs is None:
         from hyperspace.fx import FxState
         specs = graphmigrate.specs_of(FxState())
     if is_current(doc):
         out, notes = retired_words(doc, specs)
+        out, more = route_scales(out)
+        notes += more
         out, more = bitmap_ids(out)
+        notes += more
         if out == doc:
             return Migrated(doc)
-        return Migrated(out, notes + more,
-                        f"{doc.get('schema')}: rewritten in today's words")
+        return Migrated(out, notes, f"{doc.get('schema')}: rewritten in today's words")
     if not schema.is_old(doc.get("schema")):
         raise ValueError(f"schema {doc.get('schema')!r} is no loadable patch this ladder knows")
     notes: list[str] = []
@@ -279,6 +309,8 @@ def migrate(doc: dict, *, specs: graphmigrate.Specs | None = None, files: dict |
     layout = out.get(LAYOUT_KEY)
     if isinstance(layout, dict):
         out[LAYOUT_KEY] = graphmigrate.renamed_layout(layout)
+    out, more = route_scales(out)
+    notes += more
     out, more = bitmap_ids(out)
     notes += more
     out["schema"] = schema.SAVE_SCHEMA

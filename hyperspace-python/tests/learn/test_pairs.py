@@ -368,3 +368,15 @@ def test_under_the_latch_the_meta_push_is_last(stacks):
     assert s.table.owner(TARGET).source == UP_DOWN
     press_z(s, meta=False)                           # the deck is shut: it says so
     assert s.table.owner(TARGET).source == UP_DOWN
+
+
+def test_with_bindings_json_refused_keep_both_lands_the_patch_route_and_take_over_is_refused(rig):
+    rig.table.refused = True                     # the launch refused the file
+    said = settle_pair(by_learn_spring(rig), KEEP_BOTH, rig.reg)
+    assert "nothing landed" not in said
+    assert any(b.source == UP_DOWN and b.target == TARGET for b in rig.table.routes())
+    assert not rig.path.exists()                 # a patch route: nothing for the file
+    rig.table.remove(next(b for b in rig.table.routes() if b.source == UP_DOWN))
+    said = settle_pair(by_learn_spring(rig), TAKE_OVER, rig.reg)
+    assert said.startswith("nothing landed") and "refused at launch" in said
+    assert rig.table.of("hat") and not rig.path.exists()

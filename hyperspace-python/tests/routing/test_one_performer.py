@@ -5,6 +5,7 @@ import math
 
 import pytest
 from support.paired_axes import ScriptedPad, rig  # noqa: F401
+from support.routing import legacy6_routes
 from support.routing import rig as registry_rig
 
 import hyperspace.gamepad as gp
@@ -18,7 +19,7 @@ TARGET = "view.speed"
 
 def house(**kw) -> Bindings:
     t = Bindings.factory(**kw)
-    t.set_routes(routing.legacy6_routes())
+    t.set_routes(legacy6_routes())
     return t
 
 
@@ -127,7 +128,7 @@ def test_a_file_load_keeps_pole_rows_and_a_pair_route_both_acting(rig, tmp_path)
     path.write_text(json.dumps({"schema": routing.SCHEMA, "profile": "apc40", "bindings": [
         {"source": "hat:N", "target": "view.bright", "op": "step", "value": 3.0},
         {"source": UP_DOWN, "target": TARGET, "op": "step", "value": 1.0}]}))
-    table = Bindings.load(path, legacy_midi=None)
+    table = Bindings.load(path)
     assert {b.source for b in table.bindings} >= {"hat:N", UP_DOWN}
     # a patch's route on a mapped pole, as a load sets it
     rig.table.set_routes([Binding(UP_DOWN, TARGET, "push", 0.5)])

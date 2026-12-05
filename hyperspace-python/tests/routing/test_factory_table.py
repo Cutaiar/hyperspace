@@ -25,6 +25,7 @@ from hyperspace.routing import (
     factory_desk,
     is_meta_row,
 )
+from tools.migration.bindings import OVERLAY_ALIASES
 
 from ._carry1 import _layer_by_plan, _old_map
 
@@ -46,7 +47,7 @@ def test_the_factory_table_binds_only_real_params(tmp_path):
     assert len(keys) == len(set(keys))                  # one row per control per layer
     assert t.mods() == []                               # no performer rows: the house presets carry them
     assert routing.referee(t.bindings)[1] == []           # one owner per target
-    assert routing.remap_factory(t.bindings)[1] == []     # the factory table is current
+    assert routing.seed_factory(t.bindings)[1] == []     # the factory table is current
 
 
 def test_bindings_default_json_is_the_factory_table():
@@ -56,7 +57,7 @@ def test_bindings_default_json_is_the_factory_table():
     assert doc == Bindings.factory().to_json() and doc["schema"] == SCHEMA
     assert re.search(r'^  \{"source": "key:RIGHT"', f.read_text(), re.MULTILINE)
     t = Bindings.from_json(doc)
-    assert not t.migrated and not t.changed and t.dropped == []
+    assert t.notes == [] and t.dropped == []
     assert all(routing.is_meta_row(b) for b in t.bindings) and t.macros == {}
 
 
@@ -64,19 +65,19 @@ def test_a_deleted_reserved_row_comes_back_and_a_changed_one_stays():
     table = Bindings.factory("apc40")
     gone = f"cc:0:{apc40.CC_XFADE}"
     rows = [b for b in table.bindings if b.is_midi and b.source != gone]
-    got, notes = routing.remap_factory(rows)
+    got, notes = routing.seed_factory(rows)
     (row,) = [b for b in got if b.source == gone]
     assert row.target == "output.xfade" and row.ring == 0 and row.pickup
     assert any(gone in n and "reserved" in n for n in notes)
-    assert routing.remap_factory(got)[1] == []
+    assert routing.seed_factory(got)[1] == []
     mine = [routing.Binding(gone, "view.bright", "abs"), *rows]
-    assert [b.target for b in routing.remap_factory(mine)[0] if b.source == gone] == ["view.bright"]
+    assert [b.target for b in routing.seed_factory(mine)[0] if b.source == gone] == ["view.bright"]
 
 
 def test_a_generic_table_gains_no_apc_rows():
-    rows, notes = routing.remap_factory([], "generic")
+    rows, notes = routing.seed_factory([], "generic")
     assert not [b for b in rows if b.is_midi] and not [n for n in notes if "APC40" in n]
-    rows, _ = routing.remap_factory([], "apc40")
+    rows, _ = routing.seed_factory([], "apc40")
     assert any(b.target == "preset.select" for b in rows)
 
 
@@ -239,10 +240,10 @@ def test_the_default_map_is_sorted_by_the_layer_tables():
     for pair in old:                                       # every old row left, sorted
         if pair in gone:
             continue
-        pair = (pair[0], routing.OVERLAY_ALIASES.get(pair[1], pair[1]))
+        pair = (pair[0], OVERLAY_ALIASES.get(pair[1], pair[1]))
         assert pair in have, pair
         assert have[pair] == _layer_by_plan(pair[0]), pair
-    renamed = {(s, routing.OVERLAY_ALIASES.get(t, t)) for s, t in old}
+    renamed = {(s, OVERLAY_ALIASES.get(t, t)) for s, t in old}
     new = [b for b in rows if (b.source, b.target) not in set(old) | renamed]
     # the new rows: SHIFT, invariant, and the global track knobs — which
     # are data, rows in the map: hand feel and BPM on 1–5, 6–8 free

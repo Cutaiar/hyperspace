@@ -8,7 +8,7 @@ route that feels right on one pattern means the same thing on the next:
 
   0 SCALE   1 GLOW   2 WARP   3 SPEED   4 COLOUR   5 SHARP   6 HUE   7 SPREAD
 
-The order is for the factory routes (`routing.legacy6_routes`), which put
+The order is for the legacy6 loadable patch's routes, which put
 the analyzer's lane i on input i — SUB BASS MIDB MID UPR AIR, slow and
 heavy to fast and bright: the sub swells the scale, the kick flashes the
 glow, the low mids bend the lines, the mids drive the speed, the upper

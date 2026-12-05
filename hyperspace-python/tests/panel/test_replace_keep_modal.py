@@ -11,6 +11,7 @@ import pytest
 from imgui_bundle import imgui
 from support.paired_axes import ScriptedPad, clear_pad_rows
 from support.paired_axes import rig as axes_rig  # noqa: F401
+from support.routing import legacy6_routes
 from support.ui_shell import frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
@@ -48,7 +49,7 @@ def shell(shell_rig, tmp_path):  # noqa: F811
 
 def _with_router(rig, tmp_path):
     table = Bindings.factory(path=routing.bindings_path(tmp_path))
-    table.set_routes(routing.legacy6_routes())     # a house preset's performer rows
+    table.set_routes(legacy6_routes())     # a house preset's performer rows
     rig.panel.router = Router(rig.reg, table)
     return rig.panel.router
 
