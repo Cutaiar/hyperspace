@@ -453,3 +453,21 @@ def test_a_missing_shared_list_is_made_from_this_macs_copy_and_the_seed(tmp_path
     assert tool.main(["--apply", "--closed"], picture=same_picture, running=_closed) == 0
     assert [e["role"] for e in json.loads((lib2 / devicelist.FILE).read_text())["devices"]] == [
         "pad", "apc40", "leap", "bridge"]
+
+
+def test_a_dry_run_draws_the_clouds_of_the_list_its_seed_would_write(tmp_path, monkeypatch,
+                                                                    capsys):
+    from hyperspace import devicelist
+
+    tool = _tool()
+    home, lib, _ = _unseeded(tmp_path, monkeypatch)
+    room = {"role": "room", "kind": "kinect"}
+    (home / devicelist.COPY).write_text(devicelist._text([room], library=str(lib)))
+    lifts, _ = machine.plan(home, lib)
+    (planned,) = [lf.new for lf in lifts if lf.path == lib / devicelist.FILE]
+    assert tool.cloud_roles_of(lib, home) == ()                 # nothing on disk yet
+    assert tool.cloud_roles_of(lib, home, planned) == ("room",)
+    capsys.readouterr()
+    assert tool.main([], picture=same_picture, running=_closed) == 0
+    assert "point clouds: room" in capsys.readouterr().out
+    assert not (lib / devicelist.FILE).exists()

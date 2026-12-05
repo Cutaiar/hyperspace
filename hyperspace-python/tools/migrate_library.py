@@ -145,7 +145,8 @@ def configured_library(home: Path) -> Path:
     return home
 
 
-def cloud_roles_of(library: Path, home: Path) -> tuple[str, ...]:
+def cloud_roles_of(library: Path, home: Path, planned: bytes | None = None
+                   ) -> tuple[str, ...]:
     """The cloud devices' roles this Mac draws, in list order — the
     shared device list's (``<library>/devices.json``, `devicelist`), checked as
     the app checks it (`config.listed_devices`: roles trimmed, a duplicate or a
@@ -153,15 +154,16 @@ def cloud_roles_of(library: Path, home: Path) -> tuple[str, ...]:
     no list that reads, the config's ``[[devices]]`` seed (checked by
     `config.load`) — the kinds `graph.CLOUD_DEVICES` (a cloud, a Kinect): what a
     loadable patch from before ``/13`` drew a point cloud for in its scene
-    (`graphmigrate.thirteen`). None found is none."""
+    (`graphmigrate.thirteen`). None found is none. `planned`: the device list
+    this run would write there and hasn't (a dry run's seed), read in its place."""
     from hyperspace import config, devicelist
     from hyperspace.graph import CLOUD_DEVICES
     from tools.migration import machine
     entries: list[dict] | None = None
     listed = library / "devices.json"
-    if listed.is_file():
+    if planned is not None or listed.is_file():
         try:
-            raw, _ = devicelist._parse(listed.read_bytes())
+            raw, _ = devicelist._parse(planned if planned is not None else listed.read_bytes())
             entries = config.listed_devices(raw, home)[0]
         except (OSError, ValueError):
             entries = None
@@ -970,7 +972,10 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
         if moves:
             print(f"wrote {len(moves)} patch(es) as {_patch_schema()}")
     # the clouds an old file's scene drew were this Mac's cloud devices
-    clouds = cloud_roles_of(library, home)
+    # (a dry run reads the device list its seed would write, as --apply reads it written)
+    planned = next((lf.new for lf in lifts if not a.apply
+                    and lf.path == library / "devices.json"), None)
+    clouds = cloud_roles_of(library, home, planned)
     if clouds:
         print(f"point clouds: {', '.join(clouds)} — an old file's scene gets a cloud node each")
     forced = set(a.force)
