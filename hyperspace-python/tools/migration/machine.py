@@ -41,7 +41,7 @@ from typing import Any
 from hyperspace import config, surfaces
 from hyperspace.hands import core as hands_core
 
-from . import cameraids, idrule, instanceids, patternids, shapeids
+from . import cameraids, handmaskids, idrule, instanceids, patternids, shapeids
 
 # the old device tables, in their poll order: (section, kind, role; None: the
 # MIDI profile's name), and whether the kind was off with nothing said
@@ -192,9 +192,10 @@ def _source(x: Any) -> Any:
     (`idrule.source`), the shape's params `shape.1.<key>` (`shapeids.rename`),
     the faces pattern's `pattern.1.<key>` (`patternids.rename`), a scene's
     eye's its camera's `camera.<n>.<key>` (`cameraids.rename`), the copies'
-    their instancing node's `instances.<n>.<key>` (`instanceids.rename`)."""
-    return instanceids.rename(
-        cameraids.rename(patternids.rename(shapeids.rename(idrule.source(x)))))
+    their instancing node's `instances.<n>.<key>` (`instanceids.rename`), a
+    hand mask's camera choice `handmask.<n>.camera` (`handmaskids.rename`)."""
+    return handmaskids.rename(instanceids.rename(
+        cameraids.rename(patternids.rename(shapeids.rename(idrule.source(x))))))
 
 
 def _table(header: str) -> str:

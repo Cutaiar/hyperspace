@@ -17,6 +17,7 @@ from support.totem import DT, FakePad, ShimRouter, real_reports
 from hyperspace import gamepad, geometry, poi, totem
 from hyperspace.devices import Context, PadDevice
 from hyperspace.pads import models, nintendo
+from hyperspace.view import DEFAULT_CAMERA, CameraState, Orbit
 
 ROOT = Path(__file__).resolve().parents[2]
 TAPE = ROOT / "tests" / "fixtures" / "pads" / "joycon-poi-excerpt.jsonl"
@@ -318,15 +319,25 @@ def test_the_shape_is_held_to_what_the_frame_shows_and_its_depth_within_an_octav
     _, _, panned = shove(reg, state, pad)
     assert panned == pytest.approx(state.box[0], abs=1e-6)
 
-    # the box is what the eye sees, and the default is a 16 by 9 output
+    # the box is what the camera sees, and the default is a 16 by 9 output
+    # through the default camera
     for w, h in ((1920, 1080), (1280, 1024), (800, 600)):
         ppu = geometry.px_per_unit(w, h, geometry.EYE_FOV, geometry.EYE_DISTANCE)
-        box = poi.box_for(w, h, geometry.EYE_FOV, geometry.EYE_DISTANCE)
+        box = poi.box_for(w, h)
+        assert box == poi.box_for(w, h, DEFAULT_CAMERA)
         assert box[0] == pytest.approx(w / 2 / ppu, abs=1e-9)
         assert box[1] == pytest.approx(h / 2 / ppu, abs=1e-9)
         assert box[2] == poi.DEPTH_HALF
-    want = poi.box_for(1920, 1080, geometry.EYE_FOV, geometry.EYE_DISTANCE)
+    want = poi.box_for(1920, 1080)
     assert poi.DEFAULT_BOX == pytest.approx(want, abs=1e-6)
+    # a camera by its pose: an orbit twice as far sees twice as much, a turned
+    # one at that distance the same
+    far = CameraState(orbit=Orbit(distance=2 * geometry.EYE_DISTANCE))
+    far.aim()
+    turned = CameraState(orbit=Orbit(distance=2 * geometry.EYE_DISTANCE, yaw=0.7, pitch=-0.3))
+    turned.aim()
+    assert poi.box_for(800, 600, far)[0] == pytest.approx(2 * poi.box_for(800, 600)[0])
+    assert poi.box_for(800, 600, turned) == pytest.approx(poi.box_for(800, 600, far))
 
     # the hand's depth wall is even toward and away from the eye: the shape's depth is `offset()`,
     # the weight less `HANDLE`, and a weight hanging from the tip has that equal to the wrist's, so
@@ -472,7 +483,9 @@ def test_a_real_pickup_and_hold_stay_on_the_screen(monkeypatch):
     assert stopped is not None and stopped < 34.75
 
     # the box is the output's, not 16:9's
-    small = poi.box_for(600, 600, 40.0, 4.0)
+    eye = CameraState(fov=40.0, orbit=Orbit(distance=4.0))
+    eye.aim()
+    small = poi.box_for(600, 600, eye)
     monkeypatch.setattr(poi, "DEFAULT_BOX", small)
     for _, _, _, tape_rig, n in _frames():
         assert tape_rig.state.box == small

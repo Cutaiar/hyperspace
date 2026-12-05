@@ -95,9 +95,9 @@ def test_the_shape_draws_its_copies_through_the_node_and_one_copy_is_the_shape(c
     r.wiring = copied(r.wiring)
     assert np.array_equal(_frame(ctx, r, _view()), want)
     nine = _frame(ctx, r, _view(count=9))
-    assert r._copies == 9 and not np.array_equal(nine, want)
+    assert r.scene_pass_of("scene").copies == 9 and not np.array_equal(nine, want)
     zero = _frame(ctx, r, _view(count=0))
-    assert r._copies == 0 and not zero[..., :3].any()
+    assert r.scene_pass_of("scene").copies == 0 and not zero[..., :3].any()
 
 
 def test_the_shape_behind_an_instancing_node_keeps_its_thumbnail(ctx, monkeypatch):

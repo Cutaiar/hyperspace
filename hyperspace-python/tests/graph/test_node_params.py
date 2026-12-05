@@ -14,7 +14,7 @@ from support.loadable import boot
 from support.modulator_wiring import make_app
 
 from hyperspace import params, view
-from hyperspace.view import BODYMASK_QUADS, HANDMASK_EYES, MatteState, SegmentState
+from hyperspace.view import BODYMASK_QUADS, HANDMASK_CHOICES, MatteState, SegmentState
 
 
 def _switch():
@@ -148,14 +148,14 @@ def _handmask():
     params.declare_nodes(reg, "handmask", ["handmask.1", "handmask.2"])
     ids = [p.id for p in reg if p.group == params.HANDMASK_GROUP]
     assert ids == [*params.node_ids("handmask", "handmask.1"), *params.node_ids("handmask", "handmask.2")]
-    assert params.node_ids("handmask", "handmask.1") == ["handmask.1.eye", "handmask.1.grow",
+    assert params.node_ids("handmask", "handmask.1") == ["handmask.1.camera", "handmask.1.grow",
                                                 "handmask.1.feather", "handmask.1.invert"]
     assert all(params.is_node_param(i) for i in ids)
     assert not params.is_node_param("handmask.1.key") and not params.is_node_param("handmask.eye")
     assert params.HANDMASK_GROUP in params.PATCH_GROUPS
     reg["handmask.2.grow"].set(12.0)
     assert reg["handmask.1.grow"].lo == -64.0 and reg["handmask.1.feather"].hi == 32.0
-    assert reg["handmask.1.eye"].choices == list(HANDMASK_EYES)
+    assert reg["handmask.1.camera"].choices == list(HANDMASK_CHOICES)
     assert all(reg[i].modulatable for i in ids)
     assert reg.node_state["handmask.2"].grow == 12.0
     params.declare_nodes(reg, "handmask", ["handmask.1"])

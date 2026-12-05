@@ -563,7 +563,6 @@ def test_a_save_of_view_py_keeps_the_node_states_a_switch_picks_and_a_cloud_move
         assert pattern.mode == 3                            # …and its params still write it
         camera = deck.view.nodes["camera.1"]
         assert type(camera) is fresh.CameraState and type(camera.orbit) is fresh.Orbit
-        assert fresh.scene_camera(deck.view) is camera
         deck.reg["camera.1.yaw"].set(0.5)                   # its orbit still writes its pose
         assert camera.orbit.yaw == 0.5
         assert np.allclose(camera.pose.position, fresh.orbit_pose(camera.orbit.distance,
@@ -577,6 +576,23 @@ def test_a_save_of_view_py_keeps_the_node_states_a_switch_picks_and_a_cloud_move
             o.__class__ = cls
     assert type(deck.view.nodes["switch.1"]) is viewmod.SwitchState
     assert type(deck.view.nodes["acid.1"]) is viewmod.EffectState
+
+
+def test_a_hot_reload_re_classes_the_renderers_own_pass_and_every_scenes(tmp_path, ctx):
+    """`Deck.targets` lists the renderer's own scene pass and every scene's,
+    each with its target and its cover, so a reload of render.py re-classes
+    them all, the first scene's no differently from any other's."""
+    from hyperspace.render import Renderer
+
+    deck = boot(tmp_path / "home").deck
+    deck.renderer = Renderer(ctx)
+    own = deck.renderer.scene_pass_now()
+    first, second = deck.renderer.scene_pass_of("scene"), deck.renderer.scene_pass_of("scene.2")
+    got = {(id(o), m, c) for o, m, c in deck.targets()}
+    for sp in (own, first, second):
+        assert (id(sp), "render", "ScenePass") in got
+        assert (id(sp.target), "render", "SceneTarget") in got
+        assert (id(sp.cover), "render", "CoverTarget") in got
 
 
 def test_a_save_of_view_py_keeps_an_instancing_nodes_copies_its_params_write(

@@ -303,9 +303,8 @@ def _scene(ctx, r, s, t=2.0):
     copies.phase = t * copies.rate
     seen = []
     real = r._field
-    r._field = lambda c, w, h, place, extent=None: (
-        seen.append(_offsets(c, w, h, place)),
-        real(c, w, h, place) if extent is None else real(c, w, h, place, extent))[1]
+    r._field = lambda c, w, h, place, *rest: (
+        seen.append(_offsets(c, w, h, place)), real(c, w, h, place, *rest))[1]
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((LW, LH), 4)])
     fbo.use()
     ctx.viewport = (0, 0, LW, LH)

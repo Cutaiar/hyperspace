@@ -705,9 +705,9 @@ def test_the_effects_never_touch_the_hands(ctx):
     # the scene texture — what the history captures — holds no hand
     _, r2 = frame(ctx, src=src, on=False)
     for r in (r0, r2):
-        r.scene.tex.use()
-    scene_on = np.frombuffer(r0.scene.tex.read(), dtype=np.uint8)
-    scene_off = np.frombuffer(r2.scene.tex.read(), dtype=np.uint8)
+        r.scene_pass_of("scene").target.tex.use()
+    scene_on = np.frombuffer(r0.scene_pass_of("scene").target.tex.read(), dtype=np.uint8)
+    scene_off = np.frombuffer(r2.scene_pass_of("scene").target.tex.read(), dtype=np.uint8)
     assert np.array_equal(scene_on, scene_off)
 
 

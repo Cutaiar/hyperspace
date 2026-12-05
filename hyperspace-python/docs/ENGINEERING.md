@@ -463,8 +463,9 @@ px: the tool (`tools/migration/loadables.py:pan_world`) divides them by
 render cap and the party projector), so it sits where it did on the 1080p
 projector (nearer the centre on a smaller window); a current file is in
 world units and carries no marker. The mouse pans by cursor px /
-px-per-unit and the wheel zooms about the point under the cursor
-(`app._px_per_unit`). The ghost hands and a point cloud never follow the
+px-per-unit, through the camera of the scene output 1 shows
+(`app._px_per_unit`, `Mouse.camera`), and the wheel zooms about the point
+under the cursor. The ghost hands and a point cloud never follow the
 shape's placement: only the shape moves.
 
 **Strokes in world space or screen space** (`shape.1.screen_strokes`,

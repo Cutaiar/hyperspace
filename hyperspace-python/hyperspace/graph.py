@@ -143,7 +143,7 @@ from .view import (
     DELAY_BEATS,
     DELAY_EVERY,
     GRAPH_WORDS,
-    HANDMASK_EYES,
+    HANDMASK_CHOICES,
     HANDMASK_FEATHER,
     HANDMASK_GROW,
     HANDS_KIND,
@@ -177,11 +177,11 @@ from .view import (
     ResizeState,
     SegmentState,
     effect_owner,  # noqa: F401 — re-exported (graphview, patches)
+    handmask_camera,
     key_state_id,
     node_name,
     node_owner,  # noqa: F401 — re-exported (patches, graphview)
     pattern_of,
-    scene_camera,
 )
 
 # port types: a colour picture at the frame's size, a one-channel mask at
@@ -3020,7 +3020,7 @@ class Frame:
     `Renderer._draw_frame` settled before evaluation (the frame's size
     under the cap, the first output's target to bind again after a
     failure, the chain's state), and what the nodes fill in as they run
-    (the cover, the hands' layer, the readout, each end's frame texture
+    (the hands' layer, the readout, each end's frame texture
     — `frames`, by the `Shown` end's name —, the failures, `stats`, each
     node's per-frame `data`).
 
@@ -3048,7 +3048,6 @@ class Frame:
     fx_on: bool = False
     stats: dict = field(default_factory=dict)
     # filled by the nodes
-    cover: moderngl.Texture | None = None
     hands: bool = False                      # the hands' layer drew (a hand shows)
     readout: moderngl.Texture | None = None
     # the `Ghost` whose `readout` is: the hands node that split it out
@@ -3386,13 +3385,17 @@ class Shape(Node):
         r._pic = r._face_picture(frame.s, frame.t, paint)
 
     def posed(self, frame: Frame):
-        """This frame's pose of the shape (`Renderer.pose_shape`): its 4D turn, projection and sort, made on the first ask of
-        a frame at this size and kept for every scene that sees it."""
-        key = (self.name + "#posed", frame.w, frame.h)
+        """This frame's pose of the shape (`Renderer.pose_shape`) for the
+        camera it is drawn through (`seen_by`): its 4D turn and projection,
+        and its painter sort, depth cue and a fractal's cull, which are that
+        camera's. Made on the first ask of a frame at this size through
+        that camera and kept for every scene that sees it through it."""
+        cam = seen_by(frame, self)
+        key = (self.name + "#posed", frame.w, frame.h, id(cam))
         got = frame.root.data.get(key)
         if got is None:
             got = frame.root.data[key] = frame.r.pose_shape(frame.s, frame.w, frame.h,
-                                                            frame.dpr, frame.t)
+                                                            frame.dpr, frame.t, cam)
             frame.stats["posed"] = frame.stats.get("posed", 0) + 1
         return got
 
@@ -3404,8 +3407,9 @@ class Shape(Node):
         more = {} if copies is None else {"copies": copies}
         try:
             if hasattr(r, "pose_shape"):
-                # one pose a frame, drawn through this scene's eye
-                r.draw_posed(self.posed(frame), frame.s, clear=clear, **more)
+                # one pose a frame a camera, drawn through this scene's
+                r.draw_posed(self.posed(frame), frame.s, seen_by(frame, self), clear=clear,
+                             **more)
             else:                        # (a stand-in renderer: the one pass)
                 r.draw_scene(frame.s, frame.w, frame.h, frame.dpr, frame.t, clear=clear,
                              **more)
@@ -3451,13 +3455,21 @@ class Hands(Node):
 
     def run(self, frame: Frame) -> None:
         w, h = frame.size
-        s, r = frame.s, frame.r
+        r = frame.r
         frame.data[self.name] = None
         try:
             frame.data[self.name] = self.ghost(frame).settle(
-                frame.t, max(w, 1) / max(h, 1), scene_camera(s))
+                frame.t, max(w, 1) / max(h, 1), self.camera(frame))
         except Exception as e:  # noqa: BLE001 — a malformed skeleton costs the hands only
             r._hands_failed(e, frame.target, frame.vp, ghost=self.ghost(frame))
+
+    def camera(self, frame: Frame) -> CameraState:
+        """The camera the hands are settled through (`run`): the camera of
+        the scene that draws them (`seen_through`, the build's), else the
+        camera of the scene whose depth their layer is laid against, else
+        the default camera. A scene through another camera sees the same
+        poses through its own (`draw`)."""
+        return frame.camera_of(getattr(self, "seen_through", None))
 
     def now(self, frame: Frame):
         """This frame's settled (poses, view_proj, eye), or None."""
@@ -3471,7 +3483,7 @@ class Hands(Node):
         try:
             now = self.now(frame)
             cam = _pass_camera(r)
-            if (cam is not None and cam is not scene_camera(frame.s) and now is not None
+            if (cam is not None and cam is not self.camera(frame) and now is not None
                     and hasattr(now, "through")):
                 # settled once, seen through this scene's camera
                 now = now.through(cam)
@@ -3681,7 +3693,8 @@ class PointCloud(Node):
 
     def placement(self, frame: Frame, box: np.ndarray, copies: InstancesState | None = None
                   ) -> tuple[np.ndarray, np.ndarray, Any]:
-        """Where this frame draws the cloud: the eye's view-projection, the
+        """Where this frame draws the cloud: the view-projection of the camera
+        it is drawn through (`seen_by`), the
         cloud's turn (3×3) and its copies' rows `(cx, cy, scale, alpha)` in
         the world — `copies` (an instancing node's state; None one copy)
         about the cloud's pose (`Renderer._copies_of`, culled by `box`, the
@@ -3689,7 +3702,8 @@ class PointCloud(Node):
         st = self.state(frame)
         copies = ONE_COPY if copies is None else copies
         w, h = frame.size
-        vp = eye_of_frame(frame)
+        cam = seen_by(frame, self)
+        vp = eye_matrix(frame.w, frame.h, cam.pose, cam.fov)
         turn = turn_matrix(float(st.yaw), float(st.pitch))
         corners = np.array([[x, y, z] for x in box[:, 0] for y in box[:, 1]
                             for z in box[:, 2]], dtype=np.float64) @ turn.T
@@ -3700,7 +3714,7 @@ class PointCloud(Node):
         zoom = max(float(st.zoom), 1e-3)
         inst = frame.r._copies_of(copies, w, h, corners, vp, frame.dpr,
                                   model_matrix(zoom, st.pan), place=st,
-                                  extent=SHAPE_EXTENT * max(reach, 1e-3))
+                                  extent=SHAPE_EXTENT * max(reach, 1e-3), camera=cam)
         if len(inst):
             # the rows are about the cloud's pose: placed by it, into the world
             inst = np.array(inst, dtype=np.float64)
@@ -3837,12 +3851,21 @@ def _pass_camera(r) -> CameraState | None:
     return now().camera if now is not None else None
 
 
-def eye_of_frame(frame: Frame) -> np.ndarray:
-    """The view-projection the scene being drawn sees through: its pass's
-    camera, else the first scene's (`view.scene_camera`), at the frame's
-    size."""
+def seen_by(frame: Frame, node: Node) -> CameraState:
+    """The camera geometry `node` is drawn through now: the current scene
+    pass's (`ScenePass.camera`), else, outside any scene's pass, the camera
+    of the scene that draws it (`seen_through`, the build's), else the
+    default camera."""
     cam = _pass_camera(frame.r)
-    cam = scene_camera(frame.s) if cam is None else cam
+    return frame.camera_of(getattr(node, "seen_through", None)) if cam is None else cam
+
+
+def eye_of_frame(frame: Frame, node: Node | None = None) -> np.ndarray:
+    """The view-projection geometry `node` is drawn through now (`seen_by`;
+    None: the current scene pass's camera, else the default camera), at the
+    frame's size."""
+    cam = seen_by(frame, node) if node is not None else _pass_camera(frame.r)
+    cam = DEFAULT_CAMERA if cam is None else cam
     return eye_matrix(frame.w, frame.h, cam.pose, cam.fov)
 
 
@@ -3974,6 +3997,37 @@ class Scene(Node):
         if key not in frame.data:
             frame.data[key] = _target_of(frame.r, self.name).depth_texture()
         return frame.data[key]
+
+
+def shown_scene(graph: Any, n: int = 1) -> Scene | None:
+    """The scene output `n`'s picture shows: the first scene its `image` is
+    made from, breadth first through each node's inputs in port order (a
+    switch's every input, whichever it picks); None when it shows none, or
+    the graph has no such output."""
+    out = getattr(graph, "nodes", {}).get(f"output.{n}")
+    if out is None:
+        return None
+    todo, seen = [out.inputs.get("image")], set()
+    while todo:
+        node, todo = todo[0], todo[1:]
+        if node is None or id(node) in seen:
+            continue
+        seen.add(id(node))
+        if isinstance(node, Scene):
+            return node
+        todo += list(node.inputs.values())
+    return None
+
+
+def shown_camera(graph: Any, s: Any, n: int = 1) -> CameraState:
+    """The camera of the scene output `n`'s picture shows in `graph`
+    (`shown_scene`), its state in view state `s`'s store; the default camera
+    when it shows none, its scene has no camera wired, or the store holds
+    none yet. What a consumer outside any scene's pass sees through on that
+    output."""
+    name = getattr(shown_scene(graph, n), "camera", None)
+    got = getattr(s, "nodes", {}).get(name) if name is not None else None
+    return got if isinstance(got, CameraState) else DEFAULT_CAMERA
 
 
 # ---------------------------------------------------------------- media
@@ -4847,9 +4901,10 @@ def mask_port(node: Node, frame: Frame) -> moderngl.Texture | None:
 #
 # The polygon a hands node's fingertips make on screen, as a mask: each hand's
 # thumb tip and index tip (`ghost.HandPose.joints`, digit then joint, base to
-# tip) through the camera the hands are drawn with — the hands layer's (the
-# reference eye, `ghost.Settled.layer`) or the scene's (the loadable patch's
-# eye) — to the frame's pixels, the four filled as one closed polygon
+# tip) through the camera its `camera` choice names — the hands layer's (the
+# reference eye, `ghost.Settled.layer`) or a camera node's (`camera.<n>`,
+# `ghost.Settled.through`) — to the frame's pixels, the four filled as one
+# closed polygon
 # (`masks.MaskPasses.polygon`). Both hands are needed: one alone makes no
 # polygon, and the mask passes nothing.
 
@@ -4863,7 +4918,7 @@ HANDMASK_UNWIRED = "no hands wired into its hands — no mask passes"
 HANDMASK_BEHIND = "a fingertip behind the eye — no mask passes"
 
 
-def hand_polygon(now: Any, eye: int, size: tuple[int, int]
+def hand_polygon(now: Any, camera: CameraState | None, size: tuple[int, int]
                  ) -> tuple[np.ndarray | None, float, str]:
     """The hand mask's polygon from a frame's settled hands `now` (a
     `ghost.Settled`, or None): ``(points, strength, why)`` — `points` the
@@ -4871,17 +4926,20 @@ def hand_polygon(now: Any, eye: int, size: tuple[int, int]
     (k, 2) pixels of a frame `size`, first row at the bottom (GL's), in order
     round their centre so the polygon never crosses itself; `strength` the
     fainter hand's fade (the mask fades as the hands do); `why` empty, or
-    why there is no polygon (`points` None). `eye` indexes `HANDMASK_EYES`:
-    0 the hands layer's camera (`now.layer`, the scene's when it has none),
-    1 the scene's. A hand with no fingers (a palm-only skeleton) counts as
+    why there is no polygon (`points` None). `camera` is the camera the
+    tips are seen through: None the hands layer's (`now.layer`, the settled
+    camera's when it has none), else a `view.CameraState`
+    (`now.through`). A hand with no fingers (a palm-only skeleton) counts as
     none."""
     if now is None:
         return None, 0.0, HANDMASK_NO_HANDS
     poses, vp = now[0], now[1]
-    if _pick(range(len(HANDMASK_EYES)), eye) == 0:
+    if camera is None:
         layer = getattr(now, "layer", None)
         if layer is not None:
             vp = layer[0]
+    elif hasattr(now, "through"):
+        vp = now.through(camera)[1]
     seen = {p.side: p for p in poses
             if len(getattr(p, "joints", ())) and float(getattr(p, "fade", 1.0)) > 0.0}
     hands = [seen[k] for k in HANDMASK_SIDES if k in seen]
@@ -5008,7 +5066,7 @@ class BodyMaskNode(Node):
         try:   # DEBT: bodymask-first-eye-first-copy
             vp, turn, inst = cloud.placement(frame, np.asarray(pts.bounds, np.float64))
         except Exception:  # noqa: BLE001 — a renderer without a field: the cloud as it is
-            vp, turn = eye_of_frame(frame), turn_matrix(0.0, 0.0)
+            vp, turn = eye_of_frame(frame, cloud), turn_matrix(0.0, 0.0)
             inst = [(0.0, 0.0, 1.0, 1.0)]
         if not len(inst):
             return None, 0.0, BODYMASK_OFF_SCREEN.format(cloud=cloud.name)
@@ -5104,7 +5162,9 @@ class HandMaskNode(Node):
         if hands is None:
             return None, 0.0, HANDMASK_UNWIRED
         now = hands.now(root) if hasattr(hands, "now") else None
-        return hand_polygon(now, self.state(frame).eye, root.size)
+        named = handmask_camera(_pick(range(len(HANDMASK_CHOICES)), self.state(frame).camera))
+        cam = frame.camera_of(named) if named is not None else None
+        return hand_polygon(now, cam, root.size)
 
     def made(self, frame: Frame) -> moderngl.Texture | None:
         """The mask, made once a frame (the root's data) at the frame's size."""
@@ -5139,7 +5199,7 @@ class HandMaskNode(Node):
         if pts is None:
             self.said = why
             return
-        said = f"{len(pts)}-sided polygon · {_pick(HANDMASK_EYES, st.eye)}'s eye"
+        said = f"{len(pts)}-sided polygon · {_pick(HANDMASK_CHOICES, st.camera)}'s eye"
         if float(st.grow):
             said += f" · grow {float(st.grow):+g} px"
         if float(st.feather) > 0.0:
@@ -5714,15 +5774,11 @@ class Cover(Node):
         # (built only where something reads it — a cut's mask)
         with frame.timed(self.name), _in_pass(frame.r, self.of()):
             got = frame.r._draw_cover(frame.w, frame.h)
-        if self.of() == "scene":
-            frame.cover = got
         frame.root.data[self.name + "#mask"] = got
 
     def image(self, frame: Frame) -> moderngl.Texture | None:
         # (the root frame's: a frame at another size, made before the cover
         # was drawn — a resize's, the faces' — reads the one mask too)
-        if self.of() == "scene":
-            return frame.root.cover
         return frame.root.data.get(self.name + "#mask")
 
 
@@ -7292,6 +7348,43 @@ def _effects_of(node: Node | None) -> list[Effect]:
     return out
 
 
+def _scene_order(node: Node) -> int:
+    """A scene's number (`scene` 1, `scene.2` 2 …), for the order the
+    cameras of the geometries are chosen in (`set_seen_through`)."""
+    return node_number(node.name) or 1
+
+
+def set_seen_through(built: list[Node], outputs: list[Node],
+                     writes: dict[str, Node] | None = None) -> None:
+    """Each geometry's `seen_through`: the camera node it is drawn through
+    outside a scene's pass (`seen_by`) — its hands' settle, a body mask's
+    polygon. The camera wired into the first scene, by number, that draws it
+    (straight or through an instancing node); for a hands node no scene
+    draws, the camera of the first scene whose depth its layer is laid
+    against (at an output or by a depth composite); else None, the default
+    camera."""
+    scenes = sorted((n for n in built if isinstance(n, Scene)), key=_scene_order)
+    for scene in scenes:
+        for g in scene.geometries():
+            base = g.inputs.get("geometry") if isinstance(g, Instances) else g
+            for node in (g, base):
+                if node is not None and not hasattr(node, "seen_through"):
+                    vars(node)["seen_through"] = scene.camera
+    laid: list[tuple[Node | None, Node | None]] = []
+    for node in [*built, *outputs]:
+        if isinstance(node, Composite) and node.blend == "depth":
+            laid.append((node.inputs.get("over"), node.inputs.get(DEPTH_PORT)))
+        elif isinstance(node, Output) and node.inputs.get(DEPTH_PORT) is not None:
+            laid.append((node.inputs.get("hands"), node.inputs.get(DEPTH_PORT)))
+    for over, depth in laid:
+        if not isinstance(depth, Scene):
+            continue
+        for layer in layers_behind(over, writes):
+            hands = layer.inputs.get("geometry")
+            if hands is not None and not hasattr(hands, "seen_through"):
+                vars(hands)["seen_through"] = depth.camera
+
+
 def layers_behind(node: Node | None, writes: dict[str, Node] | None = None) -> list[HandsLayer]:
     """The hands layers picture `node` shows, through every pass that hands
     one picture on unchanged in kind — an effect or its slot (`image`), a
@@ -7367,8 +7460,7 @@ class _Build:
         # layer is laid on wherever an output lays it — not one global over
         # every output)
         self.laid = {getattr(wiring, "laid_on", 1): wiring.blend}
-        self.cover: Cover | None = None
-        # each scene's cover, by its scene (the first's is `cover`)
+        # each scene's cover, by its scene
         self.covers: dict[str, Cover] = {}
         self.ends: list[Shown] = []
         self._ends: dict[int, Shown] = {}
@@ -7544,8 +7636,6 @@ class _Build:
                 scene = self.node(of)
                 if scene is not None:
                     self.covers[of] = self._keep(Cover(cover_name(of), of=of, scene=scene))
-                    if of == "scene":
-                        self.cover = self.covers[of]
             return self.covers.get(of)
         if pin is not None:
             return self.node(pin[0])              # (a depth is its scene's: `Node.depth`)
@@ -7813,6 +7903,7 @@ class _Build:
             if isinstance(node, Composite) and node.blend == "depth":
                 for layer in layers_behind(node.inputs["over"], writes_of):
                     layer.depth_laid = True
+        set_seen_through(self.built, outputs, writes_of)
         self._mute_hands(ports, [*self.built, *self.ends, *writes])
         # into the graph in the frame's order: the frame's own nodes, the
         # run, each through's composite and slots, the capture's picture,
@@ -7821,9 +7912,9 @@ class _Build:
         roots: list[Node | None] = [*(n for n in self.built if isinstance(n, PointCloud)),
                                     made.get(PATTERN), made.get(SHAPE)]
         roots += [n for n in self.built if isinstance(n, Hands)]
-        roots += [made.get("scene"), self.cover]
-        # (the scenes past the first, and their covers)
-        roots += [n for n in self.built if isinstance(n, (Scene, Cover))]
+        # (each scene, by number, then its cover)
+        for scene in sorted((n for n in self.built if isinstance(n, Scene)), key=_scene_order):
+            roots += [scene, self.covers.get(scene.name)]
         roots += [n for n in self.built if isinstance(n, MediaNode) and n.alpha_of]
         roots += [*layers, *(n for n in self.built if isinstance(n, Readout))]
         # (each end right after its chain: an effect placed into an output

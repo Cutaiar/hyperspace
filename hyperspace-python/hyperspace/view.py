@@ -235,6 +235,8 @@ RETIRED_HEAD = "view"
 # the scenes' eyes before the camera node (`before_id_rule`): the first
 # scene's `eye.fov`, `eye.distance`, a later one's `eye.<n>.<key>`
 _OLD_EYE_ID = re.compile(r"eye\.(?:fov|distance|[1-9][0-9]*\.(?:fov|distance|yaw|pitch))")
+# a hand mask's camera choice by its old name (`tools/migration/handmaskids.py`)
+_OLD_HANDMASK_EYE = re.compile(r"handmask\.[1-9][0-9]*\.eye")
 # effect files met beyond the shipped folder (`note_effect_files`: a test
 # rig's own folder, a file added while the app runs)
 _NOTED: set[str] = set()
@@ -291,13 +293,17 @@ def before_id_rule(pid: object) -> bool:
     `pattern.mod.0`: `tools/migration/patternids.py`), a scene's eye's
     (`eye.fov`, `eye.2.yaw`: `tools/migration/cameraids.py`) and the
     copies' under `view` and on a point cloud (`view.instances`,
-    `view.inst_amp`, `cloud.2.inst_rate`: `tools/migration/instanceids.py`).
-    The head `view.` is retired: any id under it is an old one."""
+    `view.inst_amp`, `cloud.2.inst_rate`: `tools/migration/instanceids.py`)
+    and a hand mask's camera choice as its `eye` (`handmask.1.eye`:
+    `tools/migration/handmaskids.py`). The head `view.` is retired: any id
+    under it is an old one."""
     if not isinstance(pid, str):
         return False
     if pid in _OLD_SHAPE_IDS or pid in _OLD_PATTERN_IDS or _OLD_EYE_ID.fullmatch(pid):
         return True
     if pid.startswith(f"{RETIRED_HEAD}.") or _OLD_CLOUD_COPIES.fullmatch(pid):
+        return True
+    if _OLD_HANDMASK_EYE.fullmatch(pid):
         return True
     head, dot, rest = pid.partition(".")
     if head == "ghost" and dot and rest:
@@ -421,18 +427,10 @@ class CameraState:
         self.pose = self.orbit.pose()
 
 
-# the default camera: what a scene with no camera wired into it sees through
+# the default camera: what a scene with no camera wired into it sees through,
+# and what a consumer outside any scene sees through when the main output
+# shows no scene (`render.Renderer.shown_camera`)
 DEFAULT_CAMERA = CameraState()
-
-
-def scene_camera(view) -> CameraState:
-    """The first scene's camera, by the store: `camera.1`'s state, or the
-    default camera while the store holds none. Read by the consumers that
-    take one camera whatever scene they serve (the hands' settle, the
-    fractal's cull, the poi box, the mouse's px per unit)."""
-    # DEBT: world-scene-camera-is-an-orbit
-    got = getattr(view, "nodes", {}).get(f"{CAMERA_KIND}.1")
-    return got if isinstance(got, CameraState) else DEFAULT_CAMERA
 
 
 @dataclass
@@ -541,11 +539,22 @@ class CutState:
     amount: float = 1.0
 
 
-# the hand mask (`handmask.<n>`): the camera its hands are seen through — the
-# hands layer's (the meta controller's reference eye, where a hands layer laid
-# over a picture draws them) or the scene's (the loadable patch's eye, where
-# hands wired into the scene draw)
-HANDMASK_EYES = ("layer", "scene")
+# the hand mask (`handmask.<n>`): the camera its hands are seen through, by its
+# `camera` choice — 0 the hands layer's (the meta controller's reference eye,
+# where a hands layer laid over a picture draws them), k from 1 camera node
+# `camera.<k>` (what a scene that camera is wired into draws them through).
+# The choice names a camera up to `HANDMASK_CAMERAS`
+HANDMASK_CAMERAS = 16
+HANDMASK_CHOICES = ("layer", *(f"{CAMERA_KIND}.{k}" for k in range(1, HANDMASK_CAMERAS + 1)))
+
+
+def handmask_camera(choice: int) -> str | None:
+    """The camera node a hand mask's `camera` choice names (`HANDMASK_CHOICES`):
+    `camera.<k>` for k from 1, None for 0 (the hands layer's) or a choice out
+    of range."""
+    k = int(choice)
+    return f"{CAMERA_KIND}.{k}" if 1 <= k <= HANDMASK_CAMERAS else None
+
 HANDMASK_GROW = 64.0      # the most px a hand mask grows (or shrinks) its polygon by
 HANDMASK_FEATHER = 32.0   # the most px a hand mask's soft edge spans
 
@@ -554,14 +563,15 @@ HANDMASK_FEATHER = 32.0   # the most px a hand mask's soft edge spans
 class HandMaskState:
     """One hand mask's values (`handmask.<n>.*`: `params.declare_nodes`),
     read once a frame by the renderer (`ViewState.nodes`,
-    `graph.Frame.state`): `eye` an index into `HANDMASK_EYES` (whose
-    camera the fingertips are projected through), `grow` px the polygon is
+    `graph.Frame.state`): `camera` an index into `HANDMASK_CHOICES` (the
+    camera the fingertips are projected through: the hands layer's, or a
+    camera node's, `handmask_camera`), `grow` px the polygon is
     pushed out (negative: pulled in), `feather` the soft edge's width in px
     (0: a one-pixel anti-aliased edge), `invert`. The defaults pass the
     quadrilateral the thumbs and index fingers make, as the hands layer
     shows them. A value, never a rebuild."""
 
-    eye: int = 0
+    camera: int = 0
     grow: float = 0.0
     feather: float = 0.0
     invert: bool = False
@@ -828,7 +838,8 @@ class ShapeState(writes.Observed):
         onto the placement params' bases; `off`, the offset drawn after the
         shape (`shapeframe.drawn_offset`), read for the cell under the eye;
         `dt`, the frame's seconds, for the dive rate (`frac_dive`); `eye`,
-        the `CameraState` it is seen through (`scene_camera`). Nothing for
+        the `CameraState` it is seen through (the camera of the scene the
+        main output shows, `render.Renderer.shown_camera`). Nothing for
         any other shape."""
         fractal.step(self, reg, off, dt, eye)
 

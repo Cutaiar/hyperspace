@@ -494,7 +494,7 @@ def test_one_copy_is_the_frame_it_was(ctx):
     assert not np.array_equal(frames(0), want)
     r = Renderer(ctx)
     H._inst_frames(ctx, r, [1])
-    assert r._copies == 1
+    assert r.scene_pass_of("scene").copies == 1
 
 
 @pytest.mark.parametrize("t", (0.0, 2.0, 37.5))
@@ -684,9 +684,10 @@ def test_zero_and_one_copies_draw_the_same_and_zero_only_the_ground(ctx):
 
     r = Renderer(ctx)
     one = H._inst_frames(ctx, r, [1])
-    assert one[..., :3].max() > 100 and r._face_verts > 0        # the scene is there at 1
+    # the scene is there at 1
+    assert one[..., :3].max() > 100 and r.scene_pass_of("scene").face_verts > 0
     zero = H._inst_frames(ctx, r, [0])
-    assert r._face_verts == 0
+    assert r.scene_pass_of("scene").face_verts == 0
     assert not zero[..., :3].any() and (zero[..., 3] == 255).all()   # opaque black: the ground
     # a see-through ground stays the ground too (overlay)
     r.bg_alpha = 0.0
@@ -715,7 +716,7 @@ def test_zero_instances_still_runs_the_history_and_the_effects(ctx):
     r = Renderer(ctx, fx=fx)
     r.wiring = wired_wiring(wiring_of(fx))  # its run, as a load lands it
     plasma = H._inst_frames(ctx, r, [0, 0])
-    assert r.stats["fx_on"] and r._face_verts == 0
+    assert r.stats["fx_on"] and r.scene_pass_of("scene").face_verts == 0
     assert plasma[..., :3].mean() > 5 and (plasma[..., :3].max(axis=2) > 20).mean() > 0.5
 
     # the echoes (a tracer)
@@ -724,7 +725,7 @@ def test_zero_instances_still_runs_the_history_and_the_effects(ctx):
     r.fx.state.values["trail.1"]["level"] = 0.8
     H._inst_frames(ctx, r, [1, 1, 1], spin=0.2)                    # fill the history
     trail = [H._inst_frames(ctx, r, [0], t0=2.1 + k / 30)[..., :3] for k in range(3)]
-    assert r._face_verts == 0
+    assert r.scene_pass_of("scene").face_verts == 0
     assert trail[0].max() > 20, "the echoes of the drawn frames show over the empty scene"
     assert trail[0].sum() > trail[2].sum()                       # and fade
     gone = H._inst_frames(ctx, r, [0] * 12, t0=3.0)

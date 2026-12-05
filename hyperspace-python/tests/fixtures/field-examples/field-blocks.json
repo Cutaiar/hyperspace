@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/21",
+ "schema": "hyperspace.loadable/22",
  "name": "field-blocks",
  "note": "Blocks taken apart: a grid of cells numbered on the diagonal (Cells), a square wave over each cell's number (Waveform), each pixel's place in its cell (a second Cells, Out place), and Cell action turning every cell a quarter turn each way as its number snaps (Displace): the picture of distort-blocks-turn. The sub band pushes Amount; the right hand's height brings in the split; the left hand's height, the size of the cells (both Cells together).",
  "graph": {"frame": "wired",

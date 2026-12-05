@@ -108,8 +108,8 @@ def test_a_depth_aware_layer_goes_behind_a_nearer_shape(ctx):
     r = _rig(ctx, Wiring(blend="depth"), BEHIND)
     v = O.View(S(), (W, H), target=fbo(ctx, samples=4))
     _draw(ctx, r, [v], frames=2)
-    d = np.frombuffer(r.scene.depth_texture().read(), dtype="f4")
-    assert r.scene._msaa is not None and d.max() == 1.0 and d.min() < 0.999
+    d = np.frombuffer(r.scene_pass_of("scene").target.depth_texture().read(), dtype="f4")
+    assert r.scene_pass_of("scene").target._msaa is not None and d.max() == 1.0 and d.min() < 0.999
 
 
 @pytest.mark.slow
@@ -198,7 +198,7 @@ def test_the_guide_never_rides_the_scene(ctx):
     for guide in (0, 1):
         r = _rig(ctx, Wiring(hands=(HandsAt(1, "scene"),)), guide=guide)
         pics.append(_draw(ctx, r, views(ctx, S()))[0])
-        scenes.append(np.frombuffer(r.scene.tex.read(), dtype=np.uint8).copy())
+        scenes.append(np.frombuffer(r.scene_pass_of("scene").target.tex.read(), dtype=np.uint8).copy())
         assert r.stats["readout"] is bool(guide)
         assert "hands.1.guide" in r._graph.nodes
     assert np.array_equal(scenes[0], scenes[1])

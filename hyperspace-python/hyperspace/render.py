@@ -124,11 +124,14 @@ from .field import (  # noqa: F401 — re-exported: the layouts were render.py's
 from .framewords import factory_wiring
 from .fx import SCREEN, FxChain, FxState
 from .geometry import (
+    EYE_DISTANCE,
     EYE_FAR,
+    EYE_FOV,
     EYE_NEAR,
     SCALE,
     eye_matrix,
     model_matrix,
+    origin_depth,
 )
 from .ghost import Ghost, GhostState
 from .glsl import QUAD_VS, common, common_mtime, gl_error
@@ -160,6 +163,7 @@ from .graph import (
     mask_flip,
     mask_made,
     picture,
+    shown_camera,
     wire_depths,
 )
 from .masks import MaskPasses
@@ -204,7 +208,6 @@ from .view import (  # re-exported for callers that had them from here
     ViewState,
     node_name,
     pattern_of,
-    scene_camera,
     shape_of,
 )
 
@@ -920,9 +923,12 @@ class ScenePass:
     hands the pass (`pic`, `face_layer`, `face_plain`); its `ground` (the
     `scene_ground`, 0 laid over another picture) and its `camera` (the
     `view.CameraState` its scene is seen through, `graph.Frame.camera_of`;
-    None before its scene first ran: the first scene's, `view.scene_camera`).
-    `Renderer.scene_pass` makes one current; the renderer's `scene`, `cover`,
-    `_face_verts` … are the current one's fields."""
+    None before its scene first ran, and on the renderer's own pass:
+    `Renderer.camera_now`). `Renderer.scene_pass` makes one current; the
+    renderer's `scene`, `cover`, `_face_verts` … are the current one's
+    fields. Every scene's pass is its own, by its name; the renderer's own
+    pass, current outside any scene's run, is none of them (a standalone
+    draw's, a thumbnail's)."""
 
     def __init__(self, ctx: moderngl.Context, target: SceneTarget | None = None,
                  cover: CoverTarget | None = None):
@@ -962,11 +968,6 @@ def _on_pass(name: str, doc: str) -> property:
 _PASS_FRESH = {"face_verts": 0, "copies": 0, "inst": None, "mats": (b"", b""),
                "cover_cells": None, "pic": None, "face_layer": False,
                "face_plain": False, "ground": None, "camera": None}
-
-
-# the first scene's name: its pass is the renderer's own, current outside any
-# scene's run (`Renderer.scene_pass`)
-FIRST_SCENE = "scene"
 
 
 class DelayPair:
@@ -1497,7 +1498,7 @@ class Renderer:
     tempo: Any = None
 
     # the current scene pass's (`ScenePass`, `scene_pass`) —
-    # the first scene's outside any scene's run
+    # the renderer's own outside any scene's run
     scene = _on_pass("target", "The current scene's target (`SceneTarget`).")
     cover = _on_pass("cover", "The current scene's faces' coverage mask (`CoverTarget`).")
     _face_verts = _on_pass("face_verts", "Face vertices the current scene's pass drew.")
@@ -1511,9 +1512,10 @@ class Renderer:
 
     def __init__(self, ctx: moderngl.Context, fx: FxState | None = None):
         self.ctx = ctx
-        # one pass a scene, by its name; the first's current
-        self._pass = ScenePass(ctx)
-        self._passes: dict[str, ScenePass] = {FIRST_SCENE: self._pass}
+        # the renderer's own pass, current outside any scene's run, and one
+        # pass a scene, by its name
+        self._own = self._pass = ScenePass(ctx)
+        self._passes: dict[str, ScenePass] = {}
         # clear alpha: 1 is the opaque black ground; overlay mode lowers it
         # so whatever is behind the window shows through (overlay.py)
         self.bg_alpha = 1.0
@@ -1539,7 +1541,7 @@ class Renderer:
         # the scene texture and the look-back post pass over it; the blank
         # texture takes the sampler units before the scene pass, so the
         # scene texture is never bound while it is the render target
-        # (the first scene's: `self._pass.target`)
+        # (each scene's its pass's: `scene_pass_of(name).target`)
         # The look-back's rings are retired (a delay keeps the
         # pictures, `delay_stack`), and the dream is an effect file (its
         # worker hangs on `fx.dream_source`, app.py)
@@ -1712,7 +1714,7 @@ class Renderer:
         draw; a deck off air's after a fade. Its delays (and their stacks)
         stay: they are the look's memory. This context must be current."""
         self._thumb_frame = None
-        for sp in self._scene_passes().values():
+        for sp in self._all_passes():
             sp.release()
         self._release_frames()
         self._release_pools()
@@ -1721,17 +1723,28 @@ class Renderer:
 
     def scene_pass_now(self) -> ScenePass:
         """The current scene pass (`ScenePass`): the one `scene_pass` made
-        current, else the first scene's. A renderer without one (made before
-        scene passes existed, then hot-reloaded) gets one made on the call."""
-        got = self.__dict__.get("_pass")
-        if got is None:
-            got = self._pass = ScenePass(self.ctx)
-            self._passes = {FIRST_SCENE: got}
+        current, else the renderer's own. A renderer without its own pass
+        (one hot-reloaded from a build whose first scene's pass stood in for
+        it) gets one made on the call, current unless a scene's is."""
+        d = self.__dict__
+        got = d.get("_pass")
+        if got is None or "_own" not in d:
+            passes = d.setdefault("_passes", {})
+            own = self._own = ScenePass(self.ctx)
+            if got is None or any(got is p for p in passes.values()):
+                got = self._pass = own
         return got
 
     def _scene_passes(self) -> dict[str, ScenePass]:
+        """Every scene's pass, by its scene's name (the renderer's own is none
+        of them)."""
         self.scene_pass_now()
         return self._passes
+
+    def _all_passes(self) -> list[ScenePass]:
+        """The renderer's own pass and every scene's."""
+        passes = self._scene_passes()
+        return [self._own, *passes.values()]
 
     def scene_pass_of(self, name: str) -> ScenePass:
         """Scene `name`'s pass, made on first ask (its targets allocated at
@@ -1756,17 +1769,26 @@ class Renderer:
             self._pass = was
 
     def drop_scene_passes(self, keep) -> None:
-        """Every scene pass but the first's and those `keep` names let go (a
-        scene deleted, a load: `_graph_for`). This context must be current."""
+        """Every scene pass but those `keep` names let go (a scene deleted, a
+        load: `_graph_for`). This context must be current."""
         passes = self._scene_passes()
-        for name in [n for n in passes if n != FIRST_SCENE and n not in keep]:
+        for name in [n for n in passes if n not in keep]:
             passes.pop(name).release()
 
     def camera_now(self, s) -> CameraState:
-        """The camera the current scene sees through: its pass's, else the
-        first scene's of view state `s` (`view.scene_camera`)."""
+        """The camera the current scene sees through: its pass's, else —
+        outside any scene's pass — the camera of the scene the main output
+        shows (`shown_camera`)."""
         cam = getattr(self.scene_pass_now(), "camera", None)
-        return cam if cam is not None else scene_camera(s)
+        return cam if cam is not None else self.shown_camera(s)
+
+    def shown_camera(self, s, n: int = 1) -> CameraState:
+        """The camera of the scene output `n`'s picture shows
+        (`graph.shown_camera`, in the graph last built) in view state `s`'s
+        store, else the default camera: what a consumer outside any scene's
+        pass sees through on that output (the mouse's px per unit, the poi's
+        box and guide, the hand rig's box, the fractal's re-root)."""
+        return shown_camera(self.__dict__.get("_graph"), s, n)
 
     def _build_wire_programs(self) -> None:
         """Compile the line, point and coverage programs and their VAOs; the
@@ -2219,8 +2241,13 @@ class Renderer:
         # while something still asks for them
         self._frame_size = size
         self._prune_sized()
-        self._poi_layer(s, size, target, vp)
         graph = self._graph_for(views)
+        world = getattr(self, "world", None)
+        if world is not None and hasattr(world, "box"):
+            # the box the hand rig holds the shape to: what the camera of the
+            # scene output 1 shows sees at the origin's depth, as the poi's
+            world.box = tuple(poi.box_for(*size, self.shown_camera(s)))
+        self._poi_layer(s, size, target, vp)
         # Each delay's pair turns — last frame's write is now
         # what its delay reads
         self._turn_delays(graph, t)
@@ -2282,13 +2309,13 @@ class Renderer:
                 guide.shown = False
             return
         try:
+            cam = self.shown_camera(s)
             if hasattr(state, "box"):    # the limit the poi holds the hand and the shape to
-                cam = scene_camera(s)
-                state.box = poi.box_for(*size, cam.fov, cam.orbit.distance)
+                state.box = poi.box_for(*size, cam)
             if guide is None:
                 from .poi_guide import PoiGuide
                 guide = self.poi_guide = PoiGuide(self.ctx)
-            if guide.layer(size, s, state):
+            if guide.layer(size, s, state, cam):
                 target.use()
                 self.ctx.viewport = vp
         except Exception as e:  # noqa: BLE001 — the guide must not take the frame down
@@ -3996,9 +4023,10 @@ class Renderer:
         (`shapeframe.frame`), its painter sort and its depth cue, and the
         faces', edges' and points' vertices — none of it the eye's — made once
         a frame however many scenes see it (`graph.Shape.posed`), each drawing
-        it through its own camera (`draw_posed`). A fractal's cells are culled
-        through `camera` (None: the first scene's, `view.scene_camera`; a
-        standalone draw passes the camera it draws through)."""
+        it through that camera (`draw_posed`). The painter sort, the depth
+        cue and a fractal's cull are `camera`'s (None: the current scene's,
+        `camera_now`; a standalone draw passes the camera it draws through),
+        so a scene through another camera poses the shape again."""
         # the shape's pose as the world transform, as the vertex shaders take
         # it (column-major): its scale and position, and the world's offset
         # on the shape object (home ∘ offset, the home being zoom and pan),
@@ -4019,7 +4047,7 @@ class Renderer:
         # with the 3D switch holding it (ShapeState.held) by its 3D angles alone
         # —, a scene each layer at its own (the catalog), a fractal made
         # for the frame (fractal.py). The offset turns a 3D shape's cue; a fractal culls by it
-        sf = shapeframe.frame(sh, w, h, off, scene_camera(s) if camera is None else camera)
+        sf = shapeframe.frame(sh, w, h, off, self.camera_now(s) if camera is None else camera)
         g, P, w4, pd = sf.g, sf.P, sf.w4, sf.pd
         # a scene's per-layer weights (geometry._scene_style), else None
         st = sf.style
@@ -4216,12 +4244,6 @@ class Renderer:
         sh = shape_of(s)
         w, h, dpr, sf = ps.w, ps.h, ps.dpr, ps.sf
         g, P = sf.g, sf.P
-        world = getattr(self, "world", None)
-        if cam is scene_camera(s) and world is not None and hasattr(world, "box"):
-            # the box the hand rig holds the shape to, what the camera sees
-            # at depth 0 — set from the scene drawn, as the poi's
-            # (`poi.box_for`): the first scene's camera (the hand rig's)
-            world.box = tuple(poi.box_for(w, h, cam.fov, cam.orbit.distance))
         vp = eye_matrix(w, h, cam.pose, cam.fov)
         mats = (np.asarray(vp, dtype="f4").T.tobytes(),
                 np.asarray(ps.model, dtype="f4").T.tobytes())
@@ -4267,7 +4289,7 @@ class Renderer:
             return
         # the copies: where each goes, how big, how bright — far to near,
         # those wholly off screen through this eye dropped (`_copies_of`)
-        inst = self._copies_of(copies, w, h, P, vp, dpr, ps.model, place=sh)
+        inst = self._copies_of(copies, w, h, P, vp, dpr, ps.model, place=sh, camera=cam)
         self.scene_pass_now().inst = inst
         if not len(inst):
             return                     # every copy is off screen: the ground alone
@@ -4550,17 +4572,20 @@ class Renderer:
         prog["u_model"].write(mats[1])
         prog["u_depth_alpha"].value = depth_alpha
 
-    def _field(self, copies, w: int, h: int, place, extent: float = SHAPE_EXTENT
-               ) -> np.ndarray:
+    def _field(self, copies, w: int, h: int, place, extent: float = SHAPE_EXTENT,
+               ppu: float | None = None) -> np.ndarray:
         """The copies this scene pass lays out: `field.field`'s rows
         (centre px, scale, alpha), far to near, none culled — `copies` about
         `place` (the geometry they are copies of: its scale, position and
-        turn), its position handed over in px through the default eye
-        (`CELL`). Its own method so a test can see what the pass was handed."""
-        return field(copies, w, h, _PanPx(place, SCALE * min(w, h)), extent=extent)
+        turn), its position handed over in px, `ppu` px a world unit (None
+        the default camera's, `SCALE`·min(w, h)). Its own method so a test
+        can see what the pass was handed."""
+        ppu = SCALE * min(w, h) if ppu is None else ppu
+        return field(copies, w, h, _PanPx(place, ppu), extent=extent)
 
     def _copies_of(self, copies, w: int, h: int, P: np.ndarray, vp: np.ndarray, dpr: float,
-                   model: np.ndarray, place, extent: float = SHAPE_EXTENT) -> np.ndarray:
+                   model: np.ndarray, place, extent: float = SHAPE_EXTENT,
+                   camera: CameraState | None = None) -> np.ndarray:
         """The instance rows for the scene pass, (m, 4) float32: each copy's
         centre in the geometry's own frame (x, y on its plane through its
         origin, y up), its scale and its alpha — what the geometry's pose,
@@ -4574,7 +4599,9 @@ class Renderer:
         unit), so the field has one spacing in the world whatever the eye:
         about the geometry at its home (scale 1, at the origin, turned as
         it is), which is its own frame; a fitted field about the geometry
-        as it stands — Fit chooses its rows and cells for the screen — then
+        as it stands — Fit chooses its rows and cells for the screen, so it
+        is laid out through `camera`, the camera the copies are drawn
+        through (`field_px_per_unit`; None the default camera) — then
         taken back into the geometry's frame through its scale and position.
         `place` is the geometry (`zoom`, `pan`, `yaw`, `pitch`, and whether
         its strokes are in screen space: the shape's `ShapeState`, a point
@@ -4583,10 +4610,10 @@ class Renderer:
         zoom = max(float(place.zoom), 1e-3)
         pan = (float(place.pan[0]), float(place.pan[1]))
         fit = bool(copies.fit)
-        rows = self._field(copies, w, h, place if fit else _Home(place), extent)
+        ppu0 = field_px_per_unit(w, h, camera if fit else None)
+        rows = self._field(copies, w, h, place if fit else _Home(place), extent, ppu0)
         if not len(rows):
             return np.zeros((0, 4), dtype=np.float32)
-        ppu0 = SCALE * min(w, h)
         inst = np.empty((len(rows), 4), dtype=np.float64)
         inst[:, 0] = (rows[:, 0] - w / 2) / ppu0
         inst[:, 1] = -(rows[:, 1] - h / 2) / ppu0
@@ -4652,10 +4679,24 @@ class _Home:
         self.pitch = float(getattr(place, "pitch", 0.0))
 
 
+def field_px_per_unit(w: int, h: int, camera: CameraState | None = None) -> float:
+    """Px a world unit spans at the world origin for laying copies out
+    (`field.field`'s unit): the default camera's `SCALE`·min(w, h), scaled
+    by how much larger `camera` (its field of view and the origin's depth
+    before it, `geometry.origin_depth`) shows the origin than the default
+    camera does. The default camera's is `SCALE`·min(w, h) exactly."""
+    base = SCALE * min(w, h)
+    if camera is None:
+        return base
+    k = ((math.tan(math.radians(EYE_FOV) / 2.0) * EYE_DISTANCE)
+         / (math.tan(math.radians(float(camera.fov)) / 2.0) * origin_depth(camera.pose)))
+    return base if k == 1.0 else base * k
+
+
 class _PanPx:
     """A placement (`zoom`, `pan`, `yaw`, `pitch`) whose position is in px
-    (field.py's unit) — the world pan × `ppu` — and is otherwise the
-    placement itself."""
+    (field.py's unit) — the world pan × `ppu`, the camera's
+    (`field_px_per_unit`) — and is otherwise the placement itself."""
 
     def __init__(self, s, ppu: float):
         self._s = s
