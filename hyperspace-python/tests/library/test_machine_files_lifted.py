@@ -136,8 +136,8 @@ def test_the_lifted_config_reads_as_the_old_one_did(tmp_path):
     ('[midi]\nenabled = false\n[[devices]]\nrole = "a"\nkind = "midi"\n',
      '[[devices]]\nrole = "a"\nkind = "midi"\n',
      ["[midi] dropped: [[devices]] says, as it did",
-      "[midi] enabled = false dropped: this Mac looks for MIDI ports unless every MIDI entry "
-      "it lists is off"]),
+      ("[midi] enabled = false dropped: this Mac looks for MIDI ports unless every MIDI entry "
+       "it lists is off")]),
     ('[gamepad]\nusb = false\n', None, None),
 ])
 def test_each_old_section_is_lifted_where_it_stands(text, want, said):
