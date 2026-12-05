@@ -1,16 +1,16 @@
 {
- "schema": "hyperspace.loadable/17",
+ "schema": "hyperspace.loadable/18",
  "name": "hue-cycle",
  "note": "Hue cycle, taken apart: Hue turn turns the hues by its clock, and its bands are field nodes — a diagonal Line and Rings, mixed by two Scales, added, × Spread (a third Scale) — wired into its Turn. The sub band pumps the bands' ×; the right hand's height turns the hues.",
  "values": {
   "hands.1.on": true,
   "hands.1.alpha": 0.35,
-  "view.shape": 55,
-  "view.faces": true,
+  "shape.1.form": 55,
+  "shape.1.faces": true,
   "view.pattern": 2,
-  "view.speed": 0.3,
-  "view.bright": 1.35,
-  "camera.zoom": 1.5,
+  "shape.1.speed": 0.3,
+  "shape.1.bright": 1.35,
+  "shape.1.scale": 1.5,
   "hueturn.1.on": true,
   "hueturn.1.speed": 0.25,
   "hueturn.1.paint": 0.7,
@@ -37,16 +37,15 @@
  "routes": [
   {"source": "lane:0", "target": "scale.3.mul", "op": "push", "value": 0.2},
   {"source": "hand:right.y", "target": "hueturn.1.turn", "op": "push", "value": 0.5},
-  {"source": "lane:0", "target": "rot.rate.ZW", "op": "push", "value": 0.0625, "scale": "master.gain"},
-  {"source": "lane:1", "target": "rot.rate.XW", "op": "push", "value": 0.0625, "scale": "master.gain"},
-  {"source": "lane:2", "target": "rot.rate.YW", "op": "push", "value": -0.0625, "scale": "master.gain"},
-  {"source": "lane:3", "target": "rot.rate.XY", "op": "push", "value": -0.0625, "scale": "master.gain"},
-  {"source": "lane:4", "target": "rot.rate.XZ", "op": "push", "value": 0.0625, "scale": "master.gain"},
-  {"source": "lane:5", "target": "rot.rate.YZ", "op": "push", "value": -0.0625, "scale": "master.gain"}
+  {"source": "lane:0", "target": "shape.1.rate.ZW", "op": "push", "value": 0.0625, "scale": "master.gain"},
+  {"source": "lane:1", "target": "shape.1.rate.XW", "op": "push", "value": 0.0625, "scale": "master.gain"},
+  {"source": "lane:2", "target": "shape.1.rate.YW", "op": "push", "value": -0.0625, "scale": "master.gain"},
+  {"source": "lane:3", "target": "shape.1.rate.XY", "op": "push", "value": -0.0625, "scale": "master.gain"},
+  {"source": "lane:4", "target": "shape.1.rate.XZ", "op": "push", "value": 0.0625, "scale": "master.gain"},
+  {"source": "lane:5", "target": "shape.1.rate.YZ", "op": "push", "value": -0.0625, "scale": "master.gain"}
  ],
  "macros": {},
  "units": {
-  "camera.pan": "world",
   "fx.depth": "taper"
  },
  "media": {
@@ -70,8 +69,8 @@
   {"from": "scale.2", "to": "combine.1.field"},
   {"from": "combine.1", "to": "scale.3.image"},
   {"from": "scale.3", "to": "hueturn.1.turn", "depth": 360.0},
-  {"from": "shape", "to": "scene.geometry"},
-  {"from": "pattern", "to": "shape.faces"},
+  {"from": "shape.1", "to": "scene.geometry"},
+  {"from": "pattern", "to": "shape.1.faces"},
   {"from": "hands.1", "to": "hands.1.layer.hands"},
   {"from": "hands.1.layer", "to": "output.all.hands"},
   {"from": "hands.1.layer", "to": "output.all.guide"},

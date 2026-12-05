@@ -188,7 +188,7 @@ LANE_SCHEME = "lane"        # the analyzer's bands (routing.BUILTIN_LANES[0])
 
 def centred_target(p: Param) -> bool:
     """A continuous range centred on zero, by declaration: no taper, not
-    log, lo == -hi (rot.rate.*, rot.phase.*, camera.yaw / pitch / pan.*,
+    log, lo == -hi (shape.1.rate.*, shape.1.phase.*, shape.1.yaw / pitch / pan.*,
     dream.hue, any effect uniform declared that way). Nothing here reads
     the param's id or group."""
     return (p.kind is Kind.CONTINUOUS and p.taper is None and not p.log
@@ -232,24 +232,24 @@ def blocked(table: Bindings, source: str) -> str | None:
 # value nobody sees. `cannot_show` is the one rule, by group, read off the
 # loadable patch's own bases (the values a load lands, not this frame's modulation):
 #
-#   pattern.*, view.pattern, view.pattern_mix,  the faces are off (view.faces)
-#   view.faces_opacity
+#   pattern.*, view.pattern, view.pattern_mix,  the faces are off (shape.1.faces)
+#   shape.1.faces_opacity
 #   view.media_*                                 the faces are off, or nothing wired into
 #                                                their layer (`pattern.media`)
-#   view.points_alpha / view.lines_alpha         points / lines off
-#   view.screen_strokes                          points and lines both off
+#   shape.1.points_alpha / shape.1.lines_alpha         points / lines off
+#   shape.1.screen_strokes                          points and lines both off
 #   fx.<effect>.<key> (not .on)                  that effect off
 #   dream.<look-back knob>                       no look-back drawn (the graph's)
 #   dream.<dream knob> (not dream.on)            no dream drawn, or the dream off (dream.on)
-#   rot.rate.*, view.plane.*                     rotation is off (view.rotate)
+#   shape.1.rate.*, shape.1.plane.*                     rotation is off (shape.1.rotate)
 #
 # Anything else can always show. tools/desk_coverage.py counts with it, and
 # click-to-map (`ranked`) never offers a dead param among a loadable patch's own.
 
-_PATTERN = ("view.pattern", "view.pattern_mix", "view.faces_opacity")
+_PATTERN = ("view.pattern", "view.pattern_mix", "shape.1.faces_opacity")
 _MEDIA = ("view.media_alpha", "view.media_scale", "view.media_mode", "view.media_amp",
           "view.media_rate")      # the faces' media channel
-_ROTATE = ("rot.rate.", "view.plane.")
+_ROTATE = ("shape.1.rate.", "shape.1.plane.")
 # `dream.*` is the dream node's, shown while a dream is drawn
 # and `dream.on` (the look-back's knobs are its parts')
 
@@ -288,20 +288,20 @@ def cannot_show(pid: str, values, media: bool | None = None,
         v = values.get(sw)
         return v is not None and not bool(v)
     if pid.startswith("pattern.") or pid in _PATTERN:
-        return "faces off" if off("view.faces") else None
+        return "faces off" if off("shape.1.faces") else None
     if pid in _MEDIA:
-        if off("view.faces"):
+        if off("shape.1.faces"):
             return "faces off"
         return "no media channel" if media is False else None
-    if pid == "view.points_alpha":
-        return "points off" if off("view.points") else None
-    if pid == "view.lines_alpha":
-        return "lines off" if off("view.lines") else None
-    if pid == "view.screen_strokes":
+    if pid == "shape.1.points_alpha":
+        return "points off" if off("shape.1.points") else None
+    if pid == "shape.1.lines_alpha":
+        return "lines off" if off("shape.1.lines") else None
+    if pid == "shape.1.screen_strokes":
         # the stroke space moves the edges and the dots only.
-        # At camera.zoom 1 it shows nothing either, but that is no rule: a
+        # At shape.1.scale 1 it shows nothing either, but that is no rule: a
         # routed zoom makes it live
-        both = off("view.points") and off("view.lines")
+        both = off("shape.1.points") and off("shape.1.lines")
         return "points and lines off" if both else None
     effect = effect_owner(pid)
     if effect is not None:
@@ -311,7 +311,7 @@ def cannot_show(pid: str, values, media: bool | None = None,
             return "no dream"
         return "dream off" if off("dream.on") else None
     if pid.startswith(_ROTATE):
-        return "rotation off" if off("view.rotate") else None
+        return "rotation off" if off("shape.1.rotate") else None
     return None
 
 
@@ -380,13 +380,13 @@ def _switched_on(pid: str, values, drawn: frozenset[str] | None = None) -> bool:
     A look-back's knob while its look-back is drawn (`drawn`),
     the dream's while the dream is drawn and on."""
     if pid.startswith("pattern.") or pid in _PATTERN or pid in _MEDIA:
-        return bool(values.get("view.faces"))
-    if pid == "view.points_alpha":
-        return bool(values.get("view.points"))
-    if pid == "view.lines_alpha":
-        return bool(values.get("view.lines"))
-    if pid == "view.screen_strokes":
-        return bool(values.get("view.points")) or bool(values.get("view.lines"))
+        return bool(values.get("shape.1.faces"))
+    if pid == "shape.1.points_alpha":
+        return bool(values.get("shape.1.points"))
+    if pid == "shape.1.lines_alpha":
+        return bool(values.get("shape.1.lines"))
+    if pid == "shape.1.screen_strokes":
+        return bool(values.get("shape.1.points")) or bool(values.get("shape.1.lines"))
     effect = effect_owner(pid)
     if effect is not None and pid != f"{effect}.on":
         return bool(values.get(f"{effect}.on"))

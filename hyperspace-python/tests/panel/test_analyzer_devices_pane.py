@@ -97,7 +97,7 @@ def test_two_analyzers_of_one_name_are_told_apart_and_an_unlisted_one_keeps_its_
     rig.eng.step(1 / 60)
     rig.eng.publish(router.sources)
     router.schemes = lambda: ["lane", "lane@scar-1", "lane@scar-2", "lane@gone", "lfo"]
-    router.table.add(Binding("lane@gone:2", "view.bright", "push", 0.2))
+    router.table.add(Binding("lane@gone:2", "shape.1.bright", "push", 0.2))
     got = dict(ui_routing._sources(rig.panel, router))
     assert got["lane@scar-1:0"] == "kick (scar-1) sub" and got["lane@scar-2:0"] == "kick (scar-2) sub"
     labels = [w for a, w in ui_routing._sources(rig.panel, router) if a.startswith("lane@")]

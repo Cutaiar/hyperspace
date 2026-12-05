@@ -19,10 +19,10 @@ from ._1 import DT, GRAB, YAW, players_rig, turning  # noqa: F401
 
 def test_a_push_adds_depth_times_deflection_from_the_rest_the_source_publishes(pad_rig):
     r = rig()
-    p = r.reg["view.bright"]
+    p = r.reg["shape.1.bright"]
     p.set_value(1.0)
     base = p.norm
-    t = Bindings([Binding("hand:0", "view.bright", "push", 0.4, rest=0.5)])
+    t = Bindings([Binding("hand:0", "shape.1.bright", "push", 0.4, rest=0.5)])
     router = Router(r.reg, t)
     router.feed("hand", [0.5])                                       # idle: a no-op
     router.modulate()
@@ -36,7 +36,7 @@ def test_a_push_adds_depth_times_deflection_from_the_rest_the_source_publishes(p
     router.modulate()
     r.reg.apply()
     assert p.eff_norm == pytest.approx(base - 0.2, abs=1e-9)
-    t.mods()[0].scale = "view.speed"                                 # scale on the depth
+    t.mods()[0].scale = "shape.1.speed"                                 # scale on the depth
     r.view.speed = 0.5
     router.modulate()
     r.reg.apply()
@@ -46,7 +46,7 @@ def test_a_push_adds_depth_times_deflection_from_the_rest_the_source_publishes(p
     r.reg.apply()
     assert not p.modulated and r.view.bright == 1.0
     # no rest of its own: the source's, as its adapter publishes it this frame
-    auto = Binding("hand:0", "view.bright", "push", 0.4)
+    auto = Binding("hand:0", "shape.1.bright", "push", 0.4)
     assert auto.rest is None and "rest" not in auto.to_json()
     router = Router(r.reg, Bindings([auto]))
     router.rests["hand"] = [0.5]
@@ -62,7 +62,7 @@ def test_a_push_adds_depth_times_deflection_from_the_rest_the_source_publishes(p
     router.modulate()
     r.reg.apply()
     assert p.eff_norm == pytest.approx(base)
-    lane = Binding("lane:1", "view.bright", "push", 0.2)              # nothing published: 0
+    lane = Binding("lane:1", "shape.1.bright", "push", 0.2)              # nothing published: 0
     assert router.rest_of(lane.source) == 0.0
     # rests are read through rest_of
     router = Router(r.reg, Bindings())
@@ -92,10 +92,10 @@ def test_a_push_adds_depth_times_deflection_from_the_rest_the_source_publishes(p
 
 def test_an_analyzer_lane_is_read_as_lane_over_ceil():
     r = rig()
-    b = r.reg["view.bright"]
+    b = r.reg["shape.1.bright"]
     b.set_value(1.0)
     base = b.norm
-    router = Router(r.reg, Bindings([Binding("lane:1", "view.bright", "push", 0.2)]))
+    router = Router(r.reg, Bindings([Binding("lane:1", "shape.1.bright", "push", 0.2)]))
     r.chain.out[:] = 0
     r.chain.out[1] = 1.3
     r.chain.gain = 2.0                 # the analyzer's gain is not in the lane
@@ -120,7 +120,7 @@ def test_an_analyzer_lane_is_read_as_lane_over_ceil():
     assert not b.modulated and r.view.bright == 1.0
 
 
-@pytest.mark.parametrize("pid", ["view.bright", "view.speed", "view.depth4", "camera.zoom"])
+@pytest.mark.parametrize("pid", ["shape.1.bright", "shape.1.speed", "shape.1.depth4", "shape.1.scale"])
 def test_a_position_row_spans_the_whole_throw_and_clamps_at_the_ends(pid):
     r = rig()
     p = r.reg[pid]
@@ -155,8 +155,8 @@ def test_a_position_row_spans_the_whole_throw_and_clamps_at_the_ends(pid):
 
 
 @pytest.mark.parametrize(("pid", "start", "seam_end"), [
-    ("camera.yaw", 0.95, 0.05),          # wraps past the seam
-    ("view.bright", 0.95, 1.0),          # clamps at the end stop
+    ("shape.1.yaw", 0.95, 0.05),          # wraps past the seam
+    ("shape.1.bright", 0.95, 1.0),          # clamps at the end stop
 ])
 def test_a_turn_adds_the_shortest_change_wrapped_on_a_wrapping_param_and_clamped_elsewhere(
         pid, start, seam_end):
@@ -192,19 +192,19 @@ def test_a_turn_acts_on_its_players_deck_and_its_first_frame_there_only_reads(pl
     meta, one, two = turning(rig)
     rig.hands.yaw = 0.25
     rig.frame()                                 # its first frame only reads
-    y1, y2 = one.reg["camera.yaw"].base, two.reg["camera.yaw"].base
+    y1, y2 = one.reg["shape.1.yaw"].base, two.reg["shape.1.yaw"].base
     rig.hands.yaw = 0.30
     rig.frame()
-    y1b = one.reg["camera.yaw"].base
-    assert y1b != y1 and two.reg["camera.yaw"].base == y2      # on air: deck 1 only
+    y1b = one.reg["shape.1.yaw"].base
+    assert y1b != y1 and two.reg["shape.1.yaw"].base == y2      # on air: deck 1 only
     meta.move_player(2, Duty.OFF_AIR)
     rig.hands.yaw = 0.60                        # a long way, between frames
     rig.frame()
-    assert one.reg["camera.yaw"].base == y1b    # dormant at once
-    assert two.reg["camera.yaw"].base == y2     # its first frame there only reads
+    assert one.reg["shape.1.yaw"].base == y1b    # dormant at once
+    assert two.reg["shape.1.yaw"].base == y2     # its first frame there only reads
     rig.hands.yaw = 0.62
     rig.frame()
-    assert one.reg["camera.yaw"].base == y1b and two.reg["camera.yaw"].base != y2
+    assert one.reg["shape.1.yaw"].base == y1b and two.reg["shape.1.yaw"].base != y2
 
 
 def test_a_turn_left_behind_closes_its_undo_step_on_its_own_deck(players_rig):

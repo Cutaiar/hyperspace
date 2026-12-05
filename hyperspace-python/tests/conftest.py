@@ -394,7 +394,7 @@ def old_shape_pads() -> list[dict]:
     from hyperspace.routing import Binding
 
     return loadable.desk_json(
-        Binding(f"note:{k}:{apc40.N_CLIP[3 + row]}", "view.shape", "set", float(8 * row + k),
+        Binding(f"note:{k}:{apc40.N_CLIP[3 + row]}", "shape.1.form", "set", float(8 * row + k),
                 feedback="led", on=apc40.GREEN, layer="preset")
         for row in range(2) for k in range(8))
 

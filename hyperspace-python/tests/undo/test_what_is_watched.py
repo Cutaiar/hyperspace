@@ -23,13 +23,13 @@ def rig(tmp_path):
 
 @pytest.mark.slow
 def test_a_performer_moving_makes_no_step(rig):
-    """A hand on `view.speed` — a param whose base moves in its last bits
+    """A hand on `shape.1.speed` — a param whose base moves in its last bits
     when a performer takes it — entering, moving for
     120 frames and leaving: the stack stays empty. So does an LFO."""
-    rig.table.set_routes([Binding("hand:0", "view.speed", "position", 1.0),
-                          Binding("lfo:0", "view.bright", "push", 0.4)])
+    rig.table.set_routes([Binding("hand:0", "shape.1.speed", "position", 1.0),
+                          Binding("lfo:0", "shape.1.bright", "push", 0.4)])
     rig.undo.clear()
-    speed = rig.reg["view.speed"]
+    speed = rig.reg["shape.1.speed"]
     speed.set(0.3)
     rig.undo.clear()
     base = speed.base
@@ -69,18 +69,18 @@ def test_a_change_within_the_tolerance_makes_no_step_and_opens_nothing(stacks):
 def test_alike_is_exact_but_for_float_round_off():
     """`undo.alike`: nested dicts, tuples and lists, floats within
     REL_TOL / ABS_TOL, everything else exactly."""
-    a = ({"view.speed": 0.3, "x": [1, "a", (2.0, True)]}, '[{"t": 0.3}]')
-    b = ({"view.speed": 0.29999999999859905, "x": [1, "a", (2.0, True)]}, '[{"t": 0.3}]')
+    a = ({"shape.1.speed": 0.3, "x": [1, "a", (2.0, True)]}, '[{"t": 0.3}]')
+    b = ({"shape.1.speed": 0.29999999999859905, "x": [1, "a", (2.0, True)]}, '[{"t": 0.3}]')
     assert undo.alike(a, b) and a != b
-    assert not undo.alike(a, ({**b[0], "view.speed": 0.3001}, b[1]))
+    assert not undo.alike(a, ({**b[0], "shape.1.speed": 0.3001}, b[1]))
     assert not undo.alike(a, (b[0], '[{"t": 0.29999999999859905}]'))   # text is exact
     assert not undo.alike(a, ({**b[0], "y": 0}, b[1]))                  # a key more
     assert not undo.alike({"x": [1, 2]}, {"x": [1, 2, 3]})
     assert not undo.alike({"x": [1, 2]}, {"x": (1, 2)}) and not undo.alike(0.0, 1e-9)
     assert undo.alike(float("nan"), float("nan")) and undo.alike(None, None)
     # a whole number written in a file is a number like any other
-    assert undo.alike({"camera.zoom": 1}, {"camera.zoom": 0.9999999999999998})
-    assert not undo.alike({"camera.zoom": 1}, {"camera.zoom": 0.999999})
+    assert undo.alike({"shape.1.scale": 1}, {"shape.1.scale": 0.9999999999999998})
+    assert not undo.alike({"shape.1.scale": 1}, {"shape.1.scale": 0.999999})
     assert not undo.alike(True, 0.9999999999999998) and not undo.alike(10**400, 1e308)
 
 
@@ -90,16 +90,16 @@ def test_the_clock_and_integrated_state_are_not_watched(rig):
     output's fullscreen switch: none is a step."""
     reg = rig.reg
     rig.deck.lfos.set([1])
-    for pid in ("rot.phase.XY", "tempo.bpm", "tempo.nudge", "ui.page", "ui.panel",
+    for pid in ("shape.1.phase.XY", "tempo.bpm", "tempo.nudge", "ui.page", "ui.panel",
                 "output.fullscreen", "output.monitor", "band.select", "band.sel.thr",
                 "preset.select", "band.preset", "desk.shift", "audio.mic", "edit.undo"):
         assert pid in reg and not undo.watched(reg[pid]), pid
     params.declare_nodes(reg, "hands", ["hands.1"])     # a hands node the graph holds
-    for pid in ("view.bright", "master.gain", "hands.smooth", "hands.1.on", "hands.mirror",
-                "output.bg", "camera.yaw", "band.0.thr", "macro.1", "lfo.1.rate"):
+    for pid in ("shape.1.bright", "master.gain", "hands.smooth", "hands.1.on", "hands.mirror",
+                "output.bg", "shape.1.yaw", "band.0.thr", "macro.1", "lfo.1.rate"):
         assert undo.watched(reg[pid]), pid
-    reg["rot.rate.XY"].set(0.5)
-    reg["view.rotate"].set(True)
+    reg["shape.1.rate.XY"].set(0.5)
+    reg["shape.1.rotate"].set(True)
     settle(rig)
     rig.undo.clear()
     ang, bpm = list(rig.view.ang), reg["tempo.bpm"].base
@@ -114,7 +114,7 @@ def test_the_clock_and_integrated_state_are_not_watched(rig):
     assert rig.undo.stack == []
 
 
-def routed(r, pid="view.bright"):
+def routed(r, pid="shape.1.bright"):
     """A hand axis pushing `pid` as the real router drives it. `out` is its
     reading (rests at 0.5); the frame loop feeds it."""
     for row in r.table.routes_to(pid):
@@ -141,7 +141,7 @@ def settle_with(r):
 def test_a_turn_row_commits_with_no_step(rig):
     """`rot.phase.*` is no base to undo (the pose): a route on it commits and
     stays, and costs the stack nothing."""
-    p = routed(rig, "rot.phase.XY")
+    p = routed(rig, "shape.1.phase.XY")
     rig.out_value[0] = 0.6
     go(rig, 2)
     rig.reg[CHASE_PARAM].set(True)
@@ -182,7 +182,7 @@ def test_a_change_with_no_write_mark_is_still_seen(rig, undo_oracle):
         return reg.continuous("test.level", "Level", get, put, group="view")
 
     declare(_box(level=0.2))
-    table.set_macros({"macro.1": {"subs": [{"base": "view.bright", "from": 0.0, "to": 1.0}]}},
+    table.set_macros({"macro.1": {"subs": [{"base": "shape.1.bright", "from": 0.0, "to": 1.0}]}},
                       reg)
     settle(rig)
     rig.undo.clear()
@@ -218,5 +218,5 @@ def test_a_change_with_no_write_mark_is_still_seen(rig, undo_oracle):
     # an unmarked change of a base the stack does not read every frame is the oracle's
     vars(rig.view)["bright"] = rig.view.bright * 0.5
     frames(rig)
-    assert undo_oracle and undo_oracle[0].startswith("view.bright: ")
+    assert undo_oracle and undo_oracle[0].startswith("shape.1.bright: ")
     undo_oracle.clear()

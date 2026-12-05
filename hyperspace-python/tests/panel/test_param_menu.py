@@ -47,7 +47,7 @@ def _popups(monkeypatch) -> tuple[list[str], list[str]]:
 
 # the VIEW page's field row
 FIELD_ROW = ("view.inst_layout", "view.inst_motion", "view.inst_amp", "view.inst_rate")
-ROT_RATES = tuple(f"rot.rate.{name}" for name in PLANES)
+ROT_RATES = tuple(f"shape.1.rate.{name}" for name in PLANES)
 
 
 def _kit_slider_and_label(rig_, monkeypatch):
@@ -56,13 +56,13 @@ def _kit_slider_and_label(rig_, monkeypatch):
     shown: list[str] = []
     real = r.panel._ctx_learn_block
     r.panel._ctx_learn_block = lambda a, p, m: (shown.append(a.id), real(a, p, m))[1]
-    d.run(d.click("view.points_alpha", button=1), d.wait(2))
-    assert "view.points_alpha" in shown
+    d.run(d.click("shape.1.points_alpha", button=1), d.wait(2))
+    assert "shape.1.points_alpha" in shown
     d.run(d.key(imgui.Key.escape), d.park(), d.wait(2))
     shown.clear()
-    x0, y0, _x1, _ = d.rect("view.lines_alpha")
+    x0, y0, _x1, _ = d.rect("shape.1.lines_alpha")
     d.run(d.click((x0 + 8, y0 - 10), button=1), d.wait(2))   # its header, above the slider
-    assert "view.lines_alpha" in shown
+    assert "shape.1.lines_alpha" in shown
 
 
 def _a_rows_label(rig, monkeypatch):
@@ -83,9 +83,9 @@ def _a_rows_label(rig, monkeypatch):
         return real(self, a)
     monkeypatch.setattr(Panel, "_ctx_label", ctx_label)
     opened, items = _popups(monkeypatch)
-    for page, pid in (("view", "view.bright"),        # a `_fader`
+    for page, pid in (("view", "shape.1.bright"),        # a `_fader`
                       ("audio", "master.gain"),       # a fader with no desk row, the panel's
-                      ("view", "rot.rate.XY")):       # a `half`, in a table cell
+                      ("view", "shape.1.rate.XY")):       # a `half`, in a table cell
         labels.clear()
         page_frame(panel, page)
         page_frame(panel)
@@ -259,42 +259,42 @@ def _learn_desk_and_hand(rig, monkeypatch):
     panel = rig.panel
     lrn = _learn_over(rig)
     assert panel.hands is not None and panel.midi is None
-    _, items = menu(panel, monkeypatch, "view.speed", "view")
+    _, items = menu(panel, monkeypatch, "shape.1.speed", "view")
     assert _learn_items(items) == ["Learn desk", "Learn hand ▸", "Learn hand/left",
                                    "Learn hand/right"]
     assert "Learn" not in items
     # unmapped, an environment with hands: Learn desk, Learn hand, Route a lane here
     # (and Route from ▸ after the Learn items)
-    rig.router.table.unbind("view.speed")
-    _, items = menu(panel, monkeypatch, "view.speed", "view")
+    rig.router.table.unbind("shape.1.speed")
+    _, items = menu(panel, monkeypatch, "shape.1.speed", "view")
     assert [i for i in items if "/" not in i] == ["Learn desk", "Learn hand ▸",
                                                   "Route from ▸", "Route a lane here…"]
     # each arms with its want
-    menu(panel, monkeypatch, "view.speed", "view", click="Learn desk")
-    assert (lrn.learning, lrn.want) == ("view.speed", "desk")
-    lines, items = menu(panel, monkeypatch, "view.speed", "view")
+    menu(panel, monkeypatch, "shape.1.speed", "view", click="Learn desk")
+    assert (lrn.learning, lrn.want) == ("shape.1.speed", "desk")
+    lines, items = menu(panel, monkeypatch, "shape.1.speed", "view")
     assert _learn_items(items) == ["Cancel learn"]
     assert "click a control on the desk diagram…" in lines   # no adapter: the on-screen desk
     panel.midi = SimpleNamespace(table=rig.router.table)
-    lines, _ = menu(panel, monkeypatch, "view.speed", "view")
+    lines, _ = menu(panel, monkeypatch, "shape.1.speed", "view")
     assert "turn a knob or press a button on the desk, or click one on the diagram…" in lines
     panel.midi = None
-    menu(panel, monkeypatch, "view.speed", "view", click="Cancel learn")
+    menu(panel, monkeypatch, "shape.1.speed", "view", click="Cancel learn")
     assert lrn.learning is None and lrn.want is None
     for side in ("left", "right"):
-        menu(panel, monkeypatch, "view.speed", "view", click=f"Learn hand/{side}")
-        assert (lrn.learning, lrn.want) == ("view.speed", f"hand:{side}")
-        lines, _ = menu(panel, monkeypatch, "view.speed", "view")
+        menu(panel, monkeypatch, "shape.1.speed", "view", click=f"Learn hand/{side}")
+        assert (lrn.learning, lrn.want) == ("shape.1.speed", f"hand:{side}")
+        lines, _ = menu(panel, monkeypatch, "shape.1.speed", "view")
         assert f"move the {side} hand…" in lines
         lrn.arm(None)
     # a bare learn (no want) keeps the old words
-    lrn.arm("view.speed")
+    lrn.arm("shape.1.speed")
     assert panel._learn_hint() == "move a hand…"
     lrn.arm(None)
     # not modulatable: a knob may still set it, a hand may not
     # (no page draws such a knob, so a drawn knob stands in, made one)
-    monkeypatch.setattr(rig.reg["view.bright"], "modulatable", False)
-    _, items = menu(panel, monkeypatch, "view.bright", "view")
+    monkeypatch.setattr(rig.reg["shape.1.bright"], "modulatable", False)
+    _, items = menu(panel, monkeypatch, "shape.1.bright", "view")
     assert _learn_items(items) == ["Learn desk"]
     # a file path: nothing to learn (a knob cannot set a path)
     path = _a_file_path(rig, monkeypatch)
@@ -303,7 +303,7 @@ def _learn_desk_and_hand(rig, monkeypatch):
     assert items == [] and "not modulatable" in lines
     # no tracker: Learn desk only, and Route a lane here
     panel.hands = None
-    _, items = menu(panel, monkeypatch, "view.speed", "view")
+    _, items = menu(panel, monkeypatch, "shape.1.speed", "view")
     assert [i for i in items if "/" not in i] == ["Learn desk", "Route from ▸",
                                                   "Route a lane here…"]
     # an environment whose axes are one hand's: that side only
@@ -390,49 +390,49 @@ def _lists_and_unbinds_with_no_midi_adapter(rig, monkeypatch):
         return [b for b in table.desk() if b.target == pid]
 
     # Brightness: a knob and two step buttons, no route -> a plain Unbind
-    assert len(desk("view.bright")) == 3 and not table.routes_to("view.bright")
-    lines, items = menu(panel, monkeypatch, "view.bright", "view")
-    assert lines[0] == "view.bright"
+    assert len(desk("shape.1.bright")) == 3 and not table.routes_to("shape.1.bright")
+    lines, items = menu(panel, monkeypatch, "shape.1.bright", "view")
+    assert lines[0] == "shape.1.bright"
     assert len(lines[1:]) == 3 and all(lines[1:])                # one line per desk row
     assert "Unbind" in items and not any("▸" in i and "Unbind" in i for i in items)
     assert not any(i.startswith("Unbind hand") for i in items)
     # Speed: its knob, a hand route and (disabled) an LFO route -> a submenu
-    table.add(Binding("hand:8", "view.speed", "position"))
-    table.add(Binding("lfo:0", "view.speed", "push", 0.5, enabled=False))
+    table.add(Binding("hand:8", "shape.1.speed", "position"))
+    table.add(Binding("lfo:0", "shape.1.speed", "push", 0.5, enabled=False))
     rig.router.labels["hand"] = ["L x", "L depth", "L height", "L pitch", "L roll", "L yaw",
                                  "R x", "R depth", "R height"]
-    assert len(desk("view.speed")) == 1 and len(table.routes_to("view.speed")) == 2
-    lines, items = menu(panel, monkeypatch, "view.speed", "view")
-    assert lines[0] == "view.speed" and len(lines[1:]) == 3      # the desk row, two routes
+    assert len(desk("shape.1.speed")) == 1 and len(table.routes_to("shape.1.speed")) == 2
+    lines, items = menu(panel, monkeypatch, "shape.1.speed", "view")
+    assert lines[0] == "shape.1.speed" and len(lines[1:]) == 3      # the desk row, two routes
     assert "R height" in lines[2] and lines[3].endswith("(off)")
     assert not any(s.startswith("performed by") for s in lines)
     unbind = [i for i in items if i.startswith("Unbind")]
     assert len(unbind) == 4 and unbind[0] == "Unbind ▸" and unbind[3] == "Unbind/both"
     assert unbind[1].startswith("Unbind/desk") and unbind[2].startswith("Unbind/route")
     # by kind, from the submenu
-    menu(panel, monkeypatch, "view.speed", "view", click=unbind[1])
-    assert not desk("view.speed")
-    assert len(table.routes_to("view.speed")) == 2 and "view.speed" in lrn.last
-    lines, items = menu(panel, monkeypatch, "view.speed", "view")
+    menu(panel, monkeypatch, "shape.1.speed", "view", click=unbind[1])
+    assert not desk("shape.1.speed")
+    assert len(table.routes_to("shape.1.speed")) == 2 and "shape.1.speed" in lrn.last
+    lines, items = menu(panel, monkeypatch, "shape.1.speed", "view")
     assert len(lines[1:]) == 2                                   # the two routes
     assert "Unbind" in items and "Unbind ▸" not in items       # routes only now: plain
-    menu(panel, monkeypatch, "view.speed", "view", click="Unbind")
-    assert not table.routes_to("view.speed")
-    lines, items = menu(panel, monkeypatch, "view.speed", "view")
-    assert lines == ["view.speed"] and not any(i.startswith("Unbind") for i in items)
+    menu(panel, monkeypatch, "shape.1.speed", "view", click="Unbind")
+    assert not table.routes_to("shape.1.speed")
+    lines, items = menu(panel, monkeypatch, "shape.1.speed", "view")
+    assert lines == ["shape.1.speed"] and not any(i.startswith("Unbind") for i in items)
     # both at once
-    table.add(Binding("lfo:1", "view.bright", "push", 0.2))
+    table.add(Binding("lfo:1", "shape.1.bright", "push", 0.2))
     others = [b.to_json() for b in table.bindings
-              if b.target == "view.bright" and not (b.is_midi or b.op == "push")]
-    menu(panel, monkeypatch, "view.bright", "view", click="Unbind/both")
-    assert not [b for b in table.bindings if b.target == "view.bright" and (b.is_midi or b.op == "push")]
-    assert [b.to_json() for b in table.bindings if b.target == "view.bright"] == others
-    assert "view.bright" in lrn.last
+              if b.target == "shape.1.bright" and not (b.is_midi or b.op == "push")]
+    menu(panel, monkeypatch, "shape.1.bright", "view", click="Unbind/both")
+    assert not [b for b in table.bindings if b.target == "shape.1.bright" and (b.is_midi or b.op == "push")]
+    assert [b.to_json() for b in table.bindings if b.target == "shape.1.bright"] == others
+    assert "shape.1.bright" in lrn.last
     # a panel with no learn object: the lines, and no Unbind
-    table.bindings.append(Binding("cc:0:48", "view.bright", "abs", layer="preset"))
+    table.bindings.append(Binding("cc:0:48", "shape.1.bright", "abs", layer="preset"))
     panel.learn = None
-    lines, items = menu(panel, monkeypatch, "view.bright", "view")
-    assert lines[0] == "view.bright" and len(lines[1:]) >= len(desk("view.bright"))
+    lines, items = menu(panel, monkeypatch, "shape.1.bright", "view")
+    assert lines[0] == "shape.1.bright" and len(lines[1:]) >= len(desk("shape.1.bright"))
     assert not any(i.startswith("Unbind") for i in items)
 
 
@@ -481,10 +481,10 @@ def _lands_at_lane_depth(rig, monkeypatch, tmp_path):
     router = _with_router(rig, tmp_path)
     frame(panel, "routing")
     reg["band.select"].set(2)
-    b = ui_routing.add_route(panel, "view.bright")
+    b = ui_routing.add_route(panel, "shape.1.bright")
     assert (b.source, b.op, b.value, b.rest) == ("lane:2", "push", LANE_DEPTH, None)
-    assert router.table.owner("view.bright") is b
-    cable = learn.row_for("lane:2", reg["view.bright"])
+    assert router.table.owner("shape.1.bright") is b
+    cable = learn.row_for("lane:2", reg["shape.1.bright"])
     assert (cable.op, cable.value) == (b.op, b.value)
 
 
@@ -497,7 +497,7 @@ def _says_why_on_a_meta_param(rig, monkeypatch, tmp_path):
     ui_routing.ctx_item(panel, reg["master.gain"])
     assert seen == [ui_routing.META_LINE] and items == []
     seen.clear()
-    ui_routing.ctx_item(panel, reg["view.bright"])
+    ui_routing.ctx_item(panel, reg["shape.1.bright"])
     assert seen == [] and items == ["Route a lane here…"]
 
 

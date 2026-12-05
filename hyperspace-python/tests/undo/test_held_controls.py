@@ -12,7 +12,7 @@ from hyperspace.routing import Binding
 from hyperspace.undo import SETTLE_S
 from undo._2 import beside, go, go_both, rig, routed, settle_with, stacks  # noqa: F401
 
-BRIGHT = "view.bright"
+BRIGHT = "shape.1.bright"
 
 
 def test_one_hold_is_one_step_however_still_it_goes(rig):
@@ -120,7 +120,7 @@ def _hold_by_chase_with_a_hand_on_it(rig):
     assert u.latched
     assert u.status == "nothing to undo here yet: make a change on deck 1 first"
     assert reg.chasing and u._kept is not None, "still held"
-    reg["view.speed"].step(1)
+    reg["shape.1.speed"].step(1)
     go_stacks(rig)
     assert len(u.stack) == n + 1, "one hold, one step"
     rig.one.chase(False)
@@ -143,7 +143,7 @@ def _hold_kept_open_through_a_refused_press(rig):
     assert u.latched
     assert u.status == "nothing to undo here yet: make a change on deck 1 first"
     assert u._kept is not None and not ended, "still held"
-    reg["view.speed"].step(1)
+    reg["shape.1.speed"].step(1)
     go_stacks(rig)
     assert len(u.stack) == 1, "one hold, one step"
     u.let_close()

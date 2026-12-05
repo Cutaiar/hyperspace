@@ -67,7 +67,7 @@ def _passes(out) -> tuple[bool, bool]:
 
 
 @pytest.mark.parametrize("dst", ["output.2.image", "output.3.hands", "acid.2.image",
-                                 "acid.2.aux", "composite.1.over", "switch.1.in1", "shape.faces",
+                                 "acid.2.aux", "composite.1.over", "switch.1.in1", "shape.1.faces",
                                  "delay.1.image", "resize.1.image", "cut.1.image"])
 def test_a_mask_goes_wherever_a_picture_is_taken_through_one_promoted_picture(dst):
     nodes = [MATTE, ACID2, COMPOSITE, {"kind": "switch"}, {"kind": "delay"}, RESIZE, CUT]
@@ -78,7 +78,7 @@ def test_a_mask_goes_wherever_a_picture_is_taken_through_one_promoted_picture(ds
     # a cut is a picture wherever one is taken, and never a mask
     cut_nodes = [CUT, MATTE, MATTE2, COMPOSITE, ACID2]
     cut_dst = {"output.2.image": "output.2.image", "output.3.hands": "composite.1.under",
-               "acid.2.image": "acid.2.image", "acid.2.aux": "shape.faces",
+               "acid.2.image": "acid.2.image", "acid.2.aux": "shape.1.faces",
                "composite.1.over": "composite.1.over", "switch.1.in1": "matte.2.image"}.get(dst)
     if cut_dst:
         spec = G.read_graph(wired(("channel.a", "cut.1.image"), ("cut.1", cut_dst),
@@ -130,7 +130,7 @@ def _delay_stack(*pairs):
 
 def _knob(*wires):
     return {"frame": "wired", "nodes": [{"kind": "effect", "file": n} for n in ("line", "wave")],
-            "wires": [{"from": "shape", "to": "scene.geometry"},
+            "wires": [{"from": "shape.1", "to": "scene.geometry"},
                       *({"from": w[0], "to": w[1]} for w in wires)]}
 
 
@@ -176,7 +176,7 @@ def test_a_picture_into_a_mask_field_stack_depth_or_geometry_port_is_refused_nam
     for src, dst in (("segment.1.fg", "composite.1.over"), ("segment.1.bg", "composite.1.under"),
                      ("segment.1.fg", "acid.2.image"), ("segment.1.mask", "cut.1.mask"),
                      ("segment.1.fg", "cut.1.image"), ("segment.1.mask", "output.2.image"),
-                     ("segment.1.mask", "shape.faces")):
+                     ("segment.1.mask", "shape.1.faces")):
         spec = G.read_graph(wired(("channel.a", "segment.1.image"), (src, dst),
                                   ("cut.1", "output.3.image"), ("composite.1", "output.4.image"),
                                   ("acid.2", "output.5.image"), *FACTORY_FRAME,

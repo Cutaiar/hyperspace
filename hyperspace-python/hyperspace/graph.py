@@ -62,7 +62,7 @@ And the kinds that wrap what exists:
   `under_alpha`.
 - **Pattern** (`PatternNode`, `pattern`): the face pattern as a picture
   with its media layer's input (`pattern.media`). With the shape's `faces`
-  port (`shape.faces`) these are the two ends a channel's own shaders reach
+  port (`shape.1.faces`) these are the two ends a channel's own shaders reach
   the faces by. A branch is made at the size its
   consumer asks (`Node.size_for`, `Frame.at`): the faces' `FACE_PIC`², the
   pattern's layer at its channel's own, the frame's for everything else.
@@ -155,6 +155,8 @@ from .view import (
     SEGMENT_LEARN,
     SEGMENT_MODES,
     SEGMENT_QUALITY,
+    SHAPE,
+    SHAPE_KIND,
     BodyMaskState,
     CloudState,
     CutState,
@@ -1292,6 +1294,7 @@ DEPTH_TAKES = ("{dst} takes the scene's depth (scene.depth), for the hands laid 
 LAYER_TAKES_HANDS = "{dst} takes a hands node (hands.1, hands.2 …): the hands it draws"
 BODYMASK_TAKES_CLOUD = ("{dst} takes a point cloud (cloud.1, cloud.2 …): the body fitted "
                         "to its points")
+ONE_SHAPE = "{name}: a frame holds one shape, shape.1"
 HANDMASK_TAKES_HANDS = ("{dst} takes a hands node (hands.1, hands.2 …): the fingertips its "
                         "polygon is made of")
 
@@ -1556,8 +1559,7 @@ def _wired_kind(name: str) -> str | None:
     and `fx` are named so `wire_error` can say they are gone; the cover
     and a name `RESERVED` for no node (`lookback`, `echo.<k>`, `copy`) are
     no node."""
-    if name in ("scene", "shape", "pattern", "frame", "fx", GROUND,
-                CANVAS):
+    if name in ("scene", "pattern", "frame", "fx", GROUND, CANVAS):
         return name
     if name in PINS or _SEGMENT_PIN.fullmatch(name) or _SCENE_PIN.fullmatch(name):
         # each scene's mask and depth pins; a segment's fg, bg and mask
@@ -1623,9 +1625,14 @@ class SceneAt(_FrameAt):
 
 @dataclass(frozen=True)
 class ShapeAt(_FrameAt):
-    """The polytope, its faces the pattern or what is wired into `faces`."""
+    """The polytope, `shape.1` by the id rule (a frame holds one), its faces
+    the pattern or what is wired into `faces`."""
 
-    KIND: ClassVar[str] = "shape"
+    KIND: ClassVar[str] = SHAPE_KIND
+
+    @property
+    def name(self) -> str:
+        return SHAPE
 
 
 @dataclass(frozen=True)
@@ -1824,13 +1831,13 @@ WIRED_TAKES: dict[str, dict[str, str]] = {
 }
 WIRED_TO_WORDS = ("output.1 …, output.all (image, hands, guide, depth), canvas.image, "
                   "scene.geometry, "
-                  "shape.faces, hands.1.layer.hands …, "
+                  "shape.1.faces, hands.1.layer.hands …, "
                   "hands.1.guide.hands …, "
                   "pattern.media, an effect's or its slot's image or aux, a composite's under "
                   "/ over / depth, a switch's in1 … in8, a delay's, a resize's, a "
                   "matte's or a segment's image, a cut's image / mask, a hand mask's hands or a body mask's "
                   "cloud")
-WIRED_FROM_WORDS = ("scene, scene.cover, scene.depth, shape, hands.1 …, hands.1.layer …, "
+WIRED_FROM_WORDS = ("scene, scene.cover, scene.depth, shape.1, hands.1 …, hands.1.layer …, "
                     "hands.1.guide …, pattern, "
                     "an effect, an effect's slot (acid.1.slot.2 …), a composite, a switch, "
                     "a delay, a resize, a matte, a cut, segment.1.fg / .bg / .mask, a hand mask, "
@@ -1921,6 +1928,8 @@ def wire_error(w: Wire, ctx: _WireCtx | None = None) -> str | None:
     if makes != want and not (makes in (MASK, FIELD) and want == IMAGE) and want != STACK:
         return f"{w.src} makes {TYPE_WORDS[makes]}, {w.dst} takes {TYPE_WORDS[want]}"
     for name, k in ((w.src, src_kind), (node, kind)):
+        if k == SHAPE_KIND and name != SHAPE:
+            return ONE_SHAPE.format(name=name)
         if k == "slot":
             # a slot is its effect's, declared by the effect's entry
             effect, n = split_slot(name)
@@ -1997,8 +2006,8 @@ def _depend(deps: dict[str, set[str]], w: Wire) -> None:
 
 def _loop_path(deps: dict[str, set[str]], w: Wire) -> list[str] | None:
     """The loop wire `w` closes over `deps` (node → what it reads), as the
-    names from `w.node` back to it, each read by the next (`[shape, scene,
-    shape]`), or None when `w.node` is not reached from `w.src`."""
+    names from `w.node` back to it, each read by the next (`[shape.1, scene,
+    shape.1]`), or None when `w.node` is not reached from `w.src`."""
     parent: dict[str, str | None] = {w.src: None}
     todo = [w.src]
     while todo and w.node not in parent:
@@ -2095,7 +2104,7 @@ class GraphSpec:
                   "nodes": [{"kind": "hands", "laid": "over"},
                             {"kind": "hands", "instance": 2, "draw": "lines"},
                             {"kind": "effect", "file": "acid", "instance": 2}],
-                  "wires": [{"from": "shape", "to": "scene.geometry"},
+                  "wires": [{"from": "shape.1", "to": "scene.geometry"},
                             {"from": "scene", "to": "acid.2.image"},
                             {"from": "acid.2", "to": "output.all.image"}]}
 
@@ -2429,7 +2438,7 @@ def _through_missing(raw: Any, ctx: _WireCtx, wires: tuple[Wire, ...],
     every, _ = _read_wires(raw, replace(ctx, effects=None))
     probe = replace(spec, wires=every)
     found = [*run_back(probe, f"{ALL_OUTPUTS}.image"),
-             *run_of(probe, "pattern", "shape.faces")]
+             *run_of(probe, "pattern", f"{SHAPE}.faces")]
     missing = {e for e in found if split_instance(e)[0] not in files}
     if not missing:
         return wires, notes
@@ -2515,7 +2524,7 @@ def reaches(spec: GraphSpec) -> frozenset[str]:
     The walk is seeded by every wire into a sink port, and a node is
     reached when its picture or its geometry goes into a port of a reached
     node. By drawn wires only — the faces read the pattern when `pattern →
-    shape.faces` says so — and a pin reached (`scene.cover`) reaches its
+    shape.1.faces` says so — and a pin reached (`scene.cover`) reaches its
     node. A delay's `image` is no sink port of its own: what feeds it is
     reached once the delay is, so a delay that feeds nothing is unreached
     and holds no buffer, and a loop through one is followed round once.
@@ -2585,7 +2594,7 @@ def run_of(spec: GraphSpec, head: str = "frame", end: str = "fx.image") -> tuple
     in order: `("acid", "wobble")` for `frame → acid → wobble →
     fx.image`. `()` with no such path — a run is effects only, so a switch
     or a composite on the way ends it. The faces' run is
-    `run_of(spec, "pattern", "shape.faces")`. Read off the wire list alone:
+    `run_of(spec, "pattern", "shape.1.faces")`. Read off the wire list alone:
     a run is never a placed effect's (`frame` is no place), and a
     placement's `into` an effect of the run is a second wire into its
     `image` that is not the run's."""
@@ -3152,13 +3161,13 @@ class Shape(Node):
     surface written after. `draw` draws into whatever is bound — clearing
     it first when it is the scene's only geometry (`clear`).
 
-    `faces`, the faces' one input (`shape.faces`). Unwired, or
+    `faces`, the faces' one input (`shape.1.faces`). Unwired, or
     wired straight from the `pattern` (or through effects of it all off
     this frame), the faces draw the pattern per face —
     no `FACE_PIC` pass. Wired from anything else, `prepare` paints that
     picture at `FACE_PIC`² (`size_for`, `Frame.at`) into the faces'
     picture (`Renderer._face_picture`, before the scene's target is
-    bound), shown per face or in screen space by `fx.face_map`: from the
+    bound), shown per face or in screen space by `shape.1.face_map`: from the
     pattern through effects that is the faces' chain (the
     pattern seeded into the first texture, the effects one after another).
     A picture that reads nothing this frame (a channel empty or lost:
@@ -3166,7 +3175,7 @@ class Shape(Node):
     black. `prepare` also hands the scene pass what the pattern's layer
     reads (`PatternNode.layer`, `Renderer._face_layer`).
 
-    The pattern is a wire, `pattern → shape.faces` (or
+    The pattern is a wire, `pattern → shape.1.faces` (or
     through effects, a switch …), never read by name. Unwired, the faces
     are plain (`Renderer._face_plain`: no pattern, no media layer — a flat
     face); the media layer handed over is the pattern node's the faces'
@@ -7313,8 +7322,8 @@ class _Build:
 
     def _make(self, name: str) -> Node | None:
         kind = _kind(name)
-        if kind == "shape":
-            return self._keep(Shape("shape", faces=self._from("shape.faces")))
+        if kind == SHAPE_KIND:
+            return self._keep(Shape(name, faces=self._from(f"{name}.faces")))
         if kind == "hands":
             n = split_instance(name)[1]
             return self._keep(Hands(wired_hands_name(n), draw=self.draws.get(n, "solid")))
@@ -7614,7 +7623,7 @@ class _Build:
         # the ends, the writes, the capture, the outputs
         made = self.made
         roots: list[Node | None] = [*(n for n in self.built if isinstance(n, PointCloud)),
-                                    made.get("pattern"), made.get("shape")]
+                                    made.get("pattern"), made.get(SHAPE)]
         roots += [n for n in self.built if isinstance(n, Hands)]
         roots += [made.get("scene"), self.cover]
         # (the scenes past the first, and their covers)

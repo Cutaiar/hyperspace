@@ -24,6 +24,7 @@ from hyperspace.outputs import Switches, View
 from hyperspace.schema import wired_kind
 from tools.migration import graphmigrate as M
 from tools.migration import oldsection as O
+from tools.migration import shapeids
 
 Shows = M.Shows
 
@@ -62,8 +63,8 @@ def section(src: Any = None, **kw) -> dict:
         # writes each wire that was written short as the entry it stood for
         values = {"backdrop.history": True} if kw.get("backdrop_history") else {}
         doc, _ = M.migrate({"values": values, "graph": src}, {})
-        return doc["graph"]
-    return M.wired_section(M.renamed(src), O.read(src), **kw)
+        return shapeids.section(doc["graph"])
+    return shapeids.section(M.wired_section(M.renamed(src), O.read(src), **kw))
 
 
 def old_style(sec: Any) -> bool:
@@ -250,7 +251,7 @@ def _unsplit(section: dict) -> dict:
         out.append(w)
         if w["to"] == f"{G.ALL_OUTPUTS}.guide":
             out.append({"from": "scene", "to": "lookback.capture"})
-        if (w["from"], w["to"]) == ("pattern", "shape.faces"):
+        if (w["from"], w["to"]) == ("pattern", "shape.1.faces"):
             out.append({"from": "scene.cover", "to": "lookback.cover"})
     return {**section, "nodes": nodes, "wires": out}
 
@@ -311,7 +312,7 @@ def unwired(section: Any, specs: M.Specs | None = None) -> tuple[dict, bool] | N
         if (a, b) in run_pairs or node == G.ALL_OUTPUTS or a == G.GROUND:
             continue
         # the hidden edges' wires, which `drawn_edges` writes
-        if (a, b) == ("pattern", "shape.faces") or a in G.PINS or (
+        if (a, b) == ("pattern", "shape.1.faces") or a in G.PINS or (
                 isinstance(b, str) and b.endswith(".hands") and wired_kind(node) in ("layer",
                                                                                "guide")):
             continue

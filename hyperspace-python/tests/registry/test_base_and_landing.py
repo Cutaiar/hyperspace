@@ -30,13 +30,13 @@ def test_a_non_finite_offset_is_dropped_and_named_and_the_base_stands(rig):
     assert clamp(math.nan, 0.0, 1.0) == 0.0
     assert clamp(math.inf, 0.0, 1.0) == 1.0 and clamp(-math.inf, 0.0, 1.0) == 0.0
     reg, *_ = rig
-    speed, shape, inst = reg["view.speed"], reg["view.shape"], reg["view.instances"]
+    speed, shape, inst = reg["shape.1.speed"], reg["shape.1.form"], reg["view.instances"]
     base_speed, base_shape, base_inst = speed.base, shape.base, inst.base
     for p in (speed, shape, inst):
         p.modulate(math.nan)
     inst.modulate(math.inf)
     reg.apply()                                   # no ValueError: NaN to integer
-    assert sorted(reg.nonfinite) == ["view.instances", "view.shape", "view.speed"]
+    assert sorted(reg.nonfinite) == ["shape.1.form", "shape.1.speed", "view.instances"]
     assert speed.value == pytest.approx(base_speed)
     assert shape.value == base_shape and inst.value == base_inst
     for p in (speed, shape, inst):
@@ -50,13 +50,13 @@ def test_a_non_finite_offset_is_dropped_and_named_and_the_base_stands(rig):
 
 def test_offsets_sum_on_the_base_and_letting_go_writes_the_base_back(rig):
     reg, view, *_ = rig
-    b = reg["view.bright"]
+    b = reg["shape.1.bright"]
     b.set_value(1.0)
     base_norm = b.norm
     _frame(reg, (b, 0.25))
     assert b.modulated
     assert view.bright != 1.0
-    assert reg.snapshot(ids={"view.bright"}) == {"view.bright": 1.0}   # the base, not the lane
+    assert reg.snapshot(ids={"shape.1.bright"}) == {"shape.1.bright": 1.0}   # the base, not the lane
     assert b.base == 1.0 and b.norm == base_norm          # the setting is untouched
     assert view.bright == pytest.approx(b.taper.map((base_norm + 0.25) * b.taper.steps))
     assert b.value > 1.0 and b.eff_norm > b.norm
@@ -70,7 +70,7 @@ def test_offsets_sum_on_the_base_and_letting_go_writes_the_base_back(rig):
 
 def test_every_setter_writes_the_base_and_every_reader_shows_it_under_a_source(rig):
     reg, view, *_ = rig
-    b = reg["view.bright"]
+    b = reg["shape.1.bright"]
     b.set_value(1.0)
     _frame(reg, (b, 0.1))
     b.set_norm(0.2)                            # a fader / MIDI knob while modulated
@@ -89,7 +89,7 @@ def test_every_setter_writes_the_base_and_every_reader_shows_it_under_a_source(r
 def test_a_write_to_the_object_behind_a_modulated_param_folds_into_the_base(rig):
     """The rotation integrator adds to ang every frame; a lane adds a phase offset."""
     reg, view, *_ = rig
-    ph = reg["rot.phase.XY"]
+    ph = reg["shape.1.phase.XY"]
     view.ang[0] = 0.0
     _frame(reg, (ph, 0.25))                    # a quarter turn of offset
     assert view.ang[0] == pytest.approx(math.pi / 2)
@@ -101,7 +101,7 @@ def test_a_write_to_the_object_behind_a_modulated_param_folds_into_the_base(rig)
     # any other raw write to a modulated object is taken as a delta too —
     # in the param's normalized (here: log) space, so the base moves by the
     # same ratio the object did. Absolute writes belong to set()/restore().
-    b = reg["view.bright"]
+    b = reg["shape.1.bright"]
     b.set_value(1.0)
     _frame(reg, (b, 0.1))
     before = b.eff_norm
@@ -113,7 +113,7 @@ def test_a_write_to_the_object_behind_a_modulated_param_folds_into_the_base(rig)
 def test_follow_moves_object_and_base_once_and_makes_no_undo_step(tmp_path):
     rig = boot(tmp_path / "home")
     reg, view = rig.reg, rig.view
-    p = reg["camera.pan.x"]
+    p = reg["shape.1.position.x"]
     p.set_value(1.0)
     frames(rig, SETTLE)
     rig.undo.clear()
@@ -149,7 +149,7 @@ def test_follow_moves_object_and_base_once_and_makes_no_undo_step(tmp_path):
 
 def test_user_setters_snap_to_detents_and_modulation_does_not(rig):
     reg, view, *_ = rig
-    b = reg["view.bright"]
+    b = reg["shape.1.bright"]
     b.set_norm(0.5)
     assert b.position() == 50 and view.bright == b.taper.map(50)
     b.set_value(1.0)  # unity sits on the detent exactly
@@ -167,10 +167,10 @@ def test_user_setters_snap_to_detents_and_modulation_does_not(rig):
 
 def test_restore_lands_a_saved_continuous_value_raw(rig):
     reg, view, *_ = rig
-    b = reg["view.bright"]
+    b = reg["shape.1.bright"]
     saved = b.taper.map(50.4)                   # between two detents
     assert b.taper.map(50) < saved < b.taper.map(51)
-    assert reg.restore({"view.bright": saved}) == []
+    assert reg.restore({"shape.1.bright": saved}) == []
     assert view.bright == saved and b.base == saved   # exactly, not the nearest detent
     _frame(reg, (b, 0.0))
     assert b.base == pytest.approx(saved, rel=1e-9)
@@ -180,7 +180,7 @@ def test_restore_lands_a_saved_continuous_value_raw(rig):
 
 def test_discrete_targets_follow_a_lane_with_hysteresis(rig):
     reg, view, *_ = rig
-    f = reg["view.faces"]
+    f = reg["shape.1.faces"]
     f.set(False)
     _frame(reg, (f, 0.5))
     assert view.faces is False                 # below ON
@@ -190,7 +190,7 @@ def test_discrete_targets_follow_a_lane_with_hysteresis(rig):
     assert view.faces is True                  # holds until below OFF
     _frame(reg, (f, 0.35))
     assert view.faces is False
-    s = reg["view.shape"]
+    s = reg["shape.1.form"]
     s.set(0)
     n = s.steps
     _frame(reg, (s, 0.5 / n))                  # exactly half a choice: deadband holds
@@ -205,7 +205,7 @@ def test_discrete_targets_follow_a_lane_with_hysteresis(rig):
     assert view.instances == 3 and isinstance(view.instances, int)
     _frame(reg)
     assert view.shape == 0 and view.instances == 1 and view.faces is False
-    t = reg["camera.reset"]
+    t = reg["shape.1.reset"]
     view.yaw = 1.0
     _frame(reg, (t, 0.3))
     assert view.yaw == 1.0

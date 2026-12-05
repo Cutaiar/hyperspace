@@ -129,7 +129,7 @@ def test_abs14_joins_the_msb_and_its_lsb(rig):
     assert seen == [pytest.approx((7 << 7) / 16383, abs=1e-6)]
     del p.set
     # the LSB of a 14-bit row reaches no other row
-    other = rig.reg["view.depth4"]
+    other = rig.reg["shape.1.depth4"]
     rig.midi.table.add(Binding("cc:0:51", other.id, "abs", pickup=False))
     before = other.norm
     push(rig, cc(19, 64), cc(51, 127))
@@ -145,7 +145,7 @@ def test_abs14_joins_the_msb_and_its_lsb(rig):
     rig.midi.poll()
     assert p.norm == pytest.approx(v / 16383, abs=1e-6)
     assert round(p.norm * 100) / 100 != pytest.approx(p.norm, abs=1e-6)   # not on a detent
-    q = rig.reg["view.depth4"]
+    q = rig.reg["shape.1.depth4"]
     rig.midi.table.add(Binding("cc:0:2", q.id, "abs", pickup=False))
     push(rig, cc(2, 77))
     now[0] = 2.0
@@ -159,7 +159,7 @@ def test_relative_step_and_pitch_bend_ops(rig):
     assert rig.view.shape == 6
     push(rig, cc(apc40.CC_CUE, 126))  # −2 in two's complement
     assert rig.view.shape == 4
-    b = rig.reg["view.bright"]
+    b = rig.reg["shape.1.bright"]
     p0 = b.position()
     push(rig, note(apc40.N_UP))
     assert b.position() == p0 + 3
@@ -167,10 +167,10 @@ def test_relative_step_and_pitch_bend_ops(rig):
     assert rig.control.selb == 0  # clamps at the first band
     push(rig, note(apc40.N_RIGHT))
     assert rig.control.selb == 1
-    rig.midi.table.bind(Binding("pitch:0", "camera.pitch", "abs", pickup=False))
+    rig.midi.table.bind(Binding("pitch:0", "shape.1.pitch", "abs", pickup=False))
     rig.inp.queue.append(mido.Message("pitchwheel", channel=0, pitch=8191))
     rig.midi.poll()
-    assert rig.reg["camera.pitch"].norm == pytest.approx(1.0, abs=1e-3)
+    assert rig.reg["shape.1.pitch"].norm == pytest.approx(1.0, abs=1e-3)
 
 
 def test_note_toggles_and_triggers_act_on_the_press(rig):
@@ -208,7 +208,7 @@ def test_a_momentary_desk_row_holds_the_chase_while_down(chase_rig, change):
     if change == "removed":
         rig.table.remove(row)
     elif change == "retargeted":
-        row.target = "view.lines"               # as the desk rows' combo does
+        row.target = "shape.1.lines"               # as the desk rows' combo does
     elif change == "switched off":
         row.enabled = False
     elif change == "its rows forgotten":

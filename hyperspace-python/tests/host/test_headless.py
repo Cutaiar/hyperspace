@@ -33,7 +33,7 @@ def test_resave_returns_the_apps_own_save_bytes_and_writes_nothing_outside_the_s
 
     # a user's patch file, carrying a pose
     saved = app.loaded_patch.save_as("MINE")
-    assert loadable.POSE_KEY in json.loads(saved.read_text())
+    assert loadable.POSE_KEY in loadable.shape_state(json.loads(saved.read_text()))
     src = tmp_path / "outside" / "mine.json"
     src.parent.mkdir()
     src.write_bytes(saved.read_bytes())
@@ -50,7 +50,7 @@ def test_resave_returns_the_apps_own_save_bytes_and_writes_nothing_outside_the_s
     # (nothing is wired in it: the empty frame, said)
     assert data == expected and notes == [loadable.NO_GRAPH_SAID] and unknown == []
     assert name == ref.lib.current(loadable.GROUP)
-    assert loadable.POSE_KEY in json.loads(data)
+    assert loadable.POSE_KEY in loadable.shape_state(json.loads(data))
     assert os.environ["HYPERSPACE_HOME"] == str(tmp_path / "kept")
     added = _tree(tmp_path) - before
     assert added and all(a == "scratch" or a.startswith("scratch/") for a in added)
@@ -58,11 +58,11 @@ def test_resave_returns_the_apps_own_save_bytes_and_writes_nothing_outside_the_s
 
     # the pose only where the file had one
     doc = json.loads(src.read_text())
-    doc.pop(loadable.POSE_KEY)
+    loadable.shape_state(doc).pop(loadable.POSE_KEY)
     bare = tmp_path / "outside" / "bare.json"
     bare.write_text(json.dumps(doc))
     data, *_ = headless.resave(bare, tmp_path / "scratch2")
-    assert loadable.POSE_KEY not in json.loads(data)
+    assert loadable.POSE_KEY not in loadable.shape_state(json.loads(data))
     monkeypatch.delenv("HYPERSPACE_HOME")
     headless.resave(bare, tmp_path / "scratch3")
     assert "HYPERSPACE_HOME" not in os.environ

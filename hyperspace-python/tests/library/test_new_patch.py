@@ -67,7 +67,7 @@ def test_the_default_patch_is_a_new_patch_named_hypercube_with_no_undo_step(rig)
     assert lp.layout and dict(laid, **{loadable.LAYOUT_KEY: {}}) == dict(fresh, **{
         loadable.LAYOUT_KEY: {}})
     lp.default()
-    rig.reg["view.bright"].set_value(0.4)
+    rig.reg["shape.1.bright"].set_value(0.4)
     assert lib.is_dirty(loadable.GROUP)                      # …and the dot lights then
 
 
@@ -140,10 +140,10 @@ def test_an_old_file_without_lfos_keeps_its_four_lfos(deck):
     deck.loaded_patch.new()
     assert deck.lfos.ids() == []
     put(deck.home, "OLD", values={"lfo.2.depth": 0.25, "lfo.2.sync": 3},
-        routes=[{"source": "lfo:1", "target": "view.bright", "op": "push", "value": 0.3}])
+        routes=[{"source": "lfo:1", "target": "shape.1.bright", "op": "push", "value": 0.3}])
     deck.lib.poll()
     deck.loaded_patch.load("OLD")
     assert deck.lfos.ids() == [1, 2, 3, 4]
     assert deck.reg["lfo.2.depth"].value == pytest.approx(0.25) and deck.reg["lfo.2.sync"].value == 3
-    assert [b.source for b in deck.router.table.routes_to("view.bright")] == ["lfo:1"]
+    assert [b.source for b in deck.router.table.routes_to("shape.1.bright")] == ["lfo:1"]
     assert "lfos" not in deck.loaded_patch.document("OLD")     # and saved again, still none

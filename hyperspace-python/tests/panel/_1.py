@@ -89,7 +89,7 @@ class FacesRig(PageRig):
 def faces_page(tmp_path, monkeypatch):
     rig = FacesRig(tmp_path, monkeypatch)
     rig.panel.router = Router(rig.reg, Bindings([]))
-    rig.reg["view.faces"].set(True)
+    rig.reg["shape.1.faces"].set(True)
     try:
         yield rig
     finally:
@@ -100,7 +100,7 @@ def faces_page(tmp_path, monkeypatch):
 
 WIDE = (1600, 900)      # the pane beside the canvas
 # kit slider fields the VIEW section draws (`ui_fields.slider`), linear ranges
-SLIDERS = ("view.points_alpha", "view.lines_alpha")
+SLIDERS = ("shape.1.points_alpha", "shape.1.lines_alpha")
 
 
 @contextmanager
@@ -186,10 +186,10 @@ def rows_frame(r, rows):
 
 @contextmanager
 def route_page(tmp_path, monkeypatch):
-    """A rig with one lane push on view.bright (rest 0.4) and its rows drawn."""
+    """A rig with one lane push on shape.1.bright (rest 0.4) and its rows drawn."""
     with build_rig(tmp_path) as r:
         imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
-        b = r.router.table.add(Binding("lane:1", "view.bright", "push", 0.2, rest=0.4))
+        b = r.router.table.add(Binding("lane:1", "shape.1.bright", "push", 0.2, rest=0.4))
         d = Driver(step=lambda: rows_frame(r, [b]))
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))

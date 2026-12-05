@@ -17,8 +17,9 @@ LOADABLE_KIND = "hyperspace.loadable"
 # its own, the eye and the hands' and clouds' looks in `values`, no backdrop
 # node (a composite lays a picture under the scene), every node by the id
 # rule (a hands node `hands.<n>`, its params `hands.<n>.*`; a channel's
-# `channel.<c>.*`)
-SAVE_VERSION = 17
+# `channel.<c>.*`; the shape `shape.1`, its params `shape.1.*` and its pose,
+# fractal settings and dive in its state, `state`)
+SAVE_VERSION = 18
 SAVE_SCHEMA = f"{LOADABLE_KIND}/{SAVE_VERSION}"
 # the loadable patch's bus cuts, `graph.BusCuts`'s JSON
 BUS_KEY = "bus"
@@ -53,7 +54,7 @@ def group_number(gid: Any) -> int:
 
 def effect_of(pid: str) -> str | None:
     """The effect node an effect's own param `<node id>.<key>` belongs to
-    (`acid.1.mix` → `acid.1`); None for anything else, `fx.face_map`
+    (`acid.1.mix` → `acid.1`); None for anything else, `shape.1.face_map`
     included."""
     return G.effect_owner(pid)
 

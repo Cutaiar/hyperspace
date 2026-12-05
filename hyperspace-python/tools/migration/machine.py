@@ -41,7 +41,7 @@ from typing import Any
 from hyperspace import config, surfaces
 from hyperspace.hands import core as hands_core
 
-from . import idrule
+from . import idrule, shapeids
 
 # the old device tables, in their poll order: (section, kind, role; None: the
 # MIDI profile's name), and whether the kind was off with nothing said
@@ -187,6 +187,12 @@ _SCAN = re.compile(r'#[^\n]*|^[ \t]*\[\[?[^\]\n]*\]\]?|^[ \t]*(?:send|"send"|\'s
 _SEND_TABLES = ("[[devices]]", "[bridge]")
 
 
+def _source(x: Any) -> Any:
+    """A device's send in today's ids: every node by the id rule
+    (`idrule.source`), the shape's params `shape.1.<key>` (`shapeids.rename`)."""
+    return shapeids.rename(idrule.source(x))
+
+
 def _table(header: str) -> str:
     """A table header without its spaces and the quotes of its name:
     ``[[ "devices" ]]`` is ``[[devices]]``."""
@@ -209,8 +215,8 @@ def _sends_lifted(data: dict) -> dict:
     for t in _device_tables(out):
         if isinstance(t, dict) and "send" in t:
             send = t["send"]
-            t["send"] = ([idrule.source(x) for x in send] if isinstance(send, list)
-                         else idrule.source(send))
+            t["send"] = ([_source(x) for x in send] if isinstance(send, list)
+                         else _source(send))
     return out
 
 
@@ -236,8 +242,9 @@ def _same(a: Any, b: Any) -> bool:
 
 def sends_text(text: str) -> tuple[str, list[str]]:
     """config.toml `text` with each device's `send` — a `[[devices]]` entry's,
-    or with no list the old `[bridge]` table's — naming a node's param by the id rule
-    (`idrule.source`: ``"param:delay.hz"`` → ``"param:delay.1.hz"``), whichever
+    or with no list the old `[bridge]` table's — naming a node's param by
+    today's ids (`_source`: ``"param:delay.hz"`` → ``"param:delay.1.hz"``,
+    ``"param:camera.zoom"`` → ``"param:shape.1.scale"``), whichever
     way its strings are quoted; every other byte, comments and other values
     included, as it is; and a note per id that moved. Table headers may be
     spaced and their names and the `send` key quoted. A ValueError, in words,
@@ -271,9 +278,9 @@ def sends_text(text: str) -> tuple[str, list[str]]:
             continue
         if token[0] in "\"'" and (depth or armed):
             value = tomllib.loads(f"v = {token}")["v"]
-            new = idrule.source(value)
+            new = _source(value)
             if new != value:
-                notes.append(f"send {value} is {new} (each node numbered from 1)")
+                notes.append(f"send {value} is {new} (today's ids)")
                 out.append(text[pos:m.start()] + json.dumps(new))
                 pos = m.end()
             if not depth:
@@ -282,7 +289,7 @@ def sends_text(text: str) -> tuple[str, list[str]]:
     new_text = "".join(out)
     got = tomllib.loads(new_text)
     if not _same(got, _sends_lifted(old)):
-        stale = [f"{x} as {idrule.source(x)}" for x in _sends(got) if idrule.source(x) != x]
+        stale = [f"{x} as {_source(x)}" for x in _sends(got) if _source(x) != x]
         raise ValueError("a device's send is written in a form this tool does not rewrite "
                          "(an inline table, a dotted key): edit it by hand, "
                          + (", ".join(stale) or "each param by the id rule"))
@@ -427,7 +434,7 @@ def surfaces_doc(doc: dict) -> dict | None:
 
 def devices_doc(doc: dict) -> dict | None:
     """A shared device list's document (or this Mac's copy of it) with each
-    entry's `send` naming its params by the id rule (`idrule.source`); None
+    entry's `send` naming its params by the id rule (`_source`); None
     when none moves."""
     out = copy.deepcopy(doc)
     entries = [e for e in out.get("devices") or () if isinstance(e, dict)]
@@ -436,9 +443,9 @@ def devices_doc(doc: dict) -> dict | None:
     for e in entries:
         send = e.get("send")
         if isinstance(send, list):
-            e["send"] = [idrule.source(x) for x in send]
+            e["send"] = [_source(x) for x in send]
         elif isinstance(send, str):
-            e["send"] = idrule.source(send)
+            e["send"] = _source(send)
     return None if out == doc else out
 
 

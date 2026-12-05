@@ -43,8 +43,8 @@ from hyperspace.ui import PAGE_KEYS
 
 LAYOUTS = ["band", "min", "default"]
 FRACTALS = ("Menger sponge", "Sierpinski 5-cell")
-FRACTAL_CONTROLS = ("view.frac_detail", "view.frac_far", "view.frac_near", "view.frac_additive",
-                    "view.frac_top")
+FRACTAL_CONTROLS = ("shape.1.frac_detail", "shape.1.frac_far", "shape.1.frac_near", "shape.1.frac_additive",
+                    "shape.1.frac_top")
 SECTION_CASES = [pytest.param(k, None, id=k) for k in ui_pane.KEYS if k != "selection"] + [
     pytest.param("hands", "grip open", id="hands with the grip open whole"),
     *(pytest.param("fractal", name, id=f"fractal on {name}") for name in FRACTALS),
@@ -87,7 +87,7 @@ def test_every_section_stays_inside_the_pane_at_every_layout(tmp_path, monkeypat
             r.reg["grip.inertia"].set(True)
         d = _focus_rig(r, monkeypatch, layout)
         if variant in FRACTALS:
-            r.reg["view.shape"].set(shape_index(variant))
+            r.reg["shape.1.form"].set(shape_index(variant))
         r.reg["ui.page"].set(PAGE_KEYS.index(key))
         d.run(d.wait(4))
         st = _st(r)
@@ -100,9 +100,9 @@ def test_every_section_stays_inside_the_pane_at_every_layout(tmp_path, monkeypat
         spills = _spills(d, st)
         assert not spills, sorted(spills)
         if variant in FRACTALS:
-            r.reg["view.shape"].set(3)
+            r.reg["shape.1.form"].set(3)
             d.run(d.wait(3))
-            assert "view.frac_detail" not in d.rects
+            assert "shape.1.frac_detail" not in d.rects
 
 
 def test_the_page_never_scrolls_and_the_canvas_keeps_its_width(tmp_path, monkeypatch):

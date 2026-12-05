@@ -135,13 +135,13 @@ def layout_rig(model=JOYCON, table_rows=()):
     `model` that holds what `press` says."""
     reg, state, _ = totem_rig()
     table = routing.Bindings([
-        routing.Binding("pad:S", "view.faces", "toggle"),
-        routing.Binding("pad:LB", "view.shape", "step", -1.0),
-        routing.Binding("pad:RB", "view.shape", "step", 1.0),
+        routing.Binding("pad:S", "shape.1.faces", "toggle"),
+        routing.Binding("pad:LB", "shape.1.form", "step", -1.0),
+        routing.Binding("pad:RB", "shape.1.form", "step", 1.0),
         routing.Binding("pad:VIEW", "tempo.tap", "fire"),
-        routing.Binding("pad:LSTICK", "view.points", "toggle"),     # an old row: not heard
-        routing.Binding("pad:LP", "view.lines", "toggle"),
-        routing.Binding("pad:MENU", "view.lines", "toggle"),
+        routing.Binding("pad:LSTICK", "shape.1.points", "toggle"),     # an old row: not heard
+        routing.Binding("pad:LP", "shape.1.lines", "toggle"),
+        routing.Binding("pad:MENU", "shape.1.lines", "toggle"),
         *table_rows,
     ])
     router = routing.Router(reg, table)
@@ -178,7 +178,7 @@ def hold_menu(router, pad, seconds):
     router.pad(pad, now=100.0 + seconds + 0.01, buttons=True)
 
 
-def momentary_layout(button="LB", target="view.points", table_rows=()):
+def momentary_layout(button="LB", target="shape.1.points", table_rows=()):
     """A Joy-Con whose layout holds one momentary row."""
     model = dataclasses.replace(JOYCON, id="test-momentary",
                                 layout=((button, target, "momentary", 1.0),))
@@ -269,7 +269,7 @@ class HeldPad:
         return 0.0
 
 
-PX, PY = "camera.pan.x", "camera.pan.y"
+PX, PY = "shape.1.position.x", "shape.1.position.y"
 ONE_STICK, TWO_STICK = "axis:LX", "axis@p2:LX"
 YAW, GRAB = "hand:right.room.yaw", "hand:right.grab"
 

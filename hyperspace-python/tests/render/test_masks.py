@@ -112,8 +112,8 @@ def _cut_frame(ctx, wires, nodes, delay=False):
     r = Renderer(ctx)
     r.ghost_of("hands.1").state.on = False
     spec = G.read_graph({"frame": "wired", "nodes": nodes,
-                         "wires": [{"from": "shape", "to": "scene.geometry"},
-                                   {"from": "pattern", "to": "shape.faces"}, *wires]},
+                         "wires": [{"from": "shape.1", "to": "scene.geometry"},
+                                   {"from": "pattern", "to": "shape.1.faces"}, *wires]},
                         effects=set(r.fx.state.specs))
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
@@ -207,7 +207,7 @@ def test_a_keyed_effect_lets_the_scene_through_its_black(ctx):
     st.values["testcard.1"].update(on=True, mix=1.0)
     assert not r.fx.compile_all()
     nodes = [{"kind": "composite"}, {"kind": "effect", "file": "testcard"}]
-    wires = (("shape", "scene.geometry"), ("scene", "composite.1.under"),
+    wires = (("shape.1", "scene.geometry"), ("scene", "composite.1.under"),
              ("scene", "testcard.1.image"), ("testcard.1", "composite.1.over"),
              ("composite.1", "output.all.image"))
 

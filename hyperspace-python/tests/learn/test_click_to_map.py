@@ -7,18 +7,18 @@ from support.undo import boot, labels, settle
 from hyperspace import apc40, learn, ui_desk
 from hyperspace.learn import DESKED, MOVED, ON, ROUTED, Learn, cannot_show, ranked
 
-PARAMS = [("view.bright", "view"), ("view.speed", "view"), ("view.pattern", "view"),
-          ("view.pattern_mix", "view"), ("camera.zoom", "camera"), ("kaleido.1.mix", "fx"),
+PARAMS = [("shape.1.bright", "view"), ("shape.1.speed", "view"), ("view.pattern", "view"),
+          ("view.pattern_mix", "view"), ("shape.1.scale", "camera"), ("kaleido.1.mix", "fx"),
           ("kaleido.1.segments", "fx"), ("plasma.1.level", "fx"), ("dream.1.mix", "fx"),
           ("band.0.post", "band"), ("lfo.1.depth", "lfo"), ("tempo.bpm", "tempo")]
-VALUES = {"view.bright": 2.0, "view.speed": 0.5, "view.pattern": 0, "view.pattern_mix": 1.0,
-          "camera.zoom": 1.0, "view.faces": True, "kaleido.1.on": True,
+VALUES = {"shape.1.bright": 2.0, "shape.1.speed": 0.5, "view.pattern": 0, "view.pattern_mix": 1.0,
+          "shape.1.scale": 1.0, "shape.1.faces": True, "kaleido.1.on": True,
           "kaleido.1.mix": 1.0, "kaleido.1.segments": 6, "plasma.1.on": False,
           "plasma.1.level": 0.2, "dream.1.on": False, "dream.1.mix": 0.5,
           "band.0.post": 3.0,
           "lfo.1.depth": 0.0, "tempo.bpm": 120.0}
-DEFAULTS = {"view.bright": 1.0, "view.speed": 0.5, "view.pattern": 0, "view.pattern_mix": 1.0,
-            "camera.zoom": 1.0, "kaleido.1.mix": 1.0, "kaleido.1.segments": 6,
+DEFAULTS = {"shape.1.bright": 1.0, "shape.1.speed": 0.5, "view.pattern": 0, "view.pattern_mix": 1.0,
+            "shape.1.scale": 1.0, "kaleido.1.mix": 1.0, "kaleido.1.segments": 6,
             "plasma.1.level": 0.2, "dream.1.mix": 0.3, "lfo.1.depth": 0.0}
 
 
@@ -44,7 +44,7 @@ def test_a_picked_blocked_control_is_refused_in_the_learns_words_and_stays_picke
     assert learn.blocked(table, "cc:0:48") is None
     assert ui_desk.mappable(table, s3) == "SM (MASTER fader) is invariant (the meta controller's)"
     lrn.pick(s3.source)
-    assert not lrn.map_picked("view.speed", apc40)
+    assert not lrn.map_picked("shape.1.speed", apc40)
     assert lrn.refused and lrn.last == "SM (MASTER fader) is invariant (the meta controller's) — not learned"
     assert lrn.control == s3.source and lrn.learning is None and rows() == before
     # every invariant control: MASTER (S1–S8 are layered), the bank row, SHIFT, TAP,
@@ -56,7 +56,7 @@ def test_a_picked_blocked_control_is_refused_in_the_learns_words_and_stays_picke
         c = control(glyph)
         assert "is invariant (the meta controller's)" in (ui_desk.mappable(table, c) or ""), glyph
         lrn.pick(c.source)
-        assert not lrn.map_picked("view.speed", apc40) and lrn.refused, glyph
+        assert not lrn.map_picked("shape.1.speed", apc40) and lrn.refused, glyph
     assert rows() == before
     # the global layer: nothing is mapped while it is up, a free knob included
     k1, k6 = control("K1"), control("K6")
@@ -69,7 +69,7 @@ def test_a_picked_blocked_control_is_refused_in_the_learns_words_and_stays_picke
         "into the patch")
     assert ui_desk.mappable(table, k6) is not None
     lrn.pick(k1.source)
-    assert not lrn.map_picked("view.depth4", apc40)
+    assert not lrn.map_picked("shape.1.depth4", apc40)
     assert lrn.refused and lrn.last == (
         "K1 (track knob 1) is on the global layer (the meta controller's) — latch SHIFT off to learn "
         "into the patch")
@@ -78,8 +78,8 @@ def test_a_picked_blocked_control_is_refused_in_the_learns_words_and_stays_picke
     assert labels(r) == []
     # SHIFT off: the same pick lands
     table.set_layer("preset")
-    assert lrn.map_picked("view.depth4", apc40) and lrn.control is None
-    assert [b.source for b in table.desk() if b.target == "view.depth4" and b.kind == "cc"] \
+    assert lrn.map_picked("shape.1.depth4", apc40) and lrn.control is None
+    assert [b.source for b in table.desk() if b.target == "shape.1.depth4" and b.kind == "cc"] \
         == [k1.source]
 
 
@@ -93,27 +93,27 @@ def test_a_picked_control_is_refused_on_a_meta_param_and_nothing_is_left_armed(t
 
 
 def test_cannot_show_names_why_a_patch_cannot_show_a_param():
-    v = {"view.faces": False, "view.points": True, "view.lines": False,
+    v = {"shape.1.faces": False, "shape.1.points": True, "shape.1.lines": False,
          "kaleido.1.on": False, "plasma.1.on": True, "dream.on": False,
-         "view.rotate": False, "view.media": 0}
+         "shape.1.rotate": False, "view.media": 0}
     assert cannot_show("view.pattern", v) == "faces off"
     assert cannot_show("view.pattern_mix", v) == "faces off"
     assert cannot_show("pattern.mod.3", v) == "faces off"
     assert cannot_show("view.media_alpha", v) == "faces off"
     # (the graph says whether a channel feeds the faces, `media`;
     # the retired `view.media` in the values says nothing)
-    faces = {**v, "view.faces": True}
+    faces = {**v, "shape.1.faces": True}
     assert cannot_show("view.media_alpha", faces, media=False) == "no media channel"
     assert cannot_show("view.media_scale", faces, media=True) is None
     assert cannot_show("view.media_alpha", faces) is None        # no graph to ask: shown
-    assert cannot_show("view.points_alpha", v) is None
-    assert cannot_show("view.lines_alpha", v) == "lines off"
+    assert cannot_show("shape.1.points_alpha", v) is None
+    assert cannot_show("shape.1.lines_alpha", v) == "lines off"
     # the stroke space: dead only with the points and the lines off
-    assert cannot_show("view.screen_strokes", v) is None
-    assert cannot_show("view.screen_strokes", {**v, "view.points": False}) == \
+    assert cannot_show("shape.1.screen_strokes", v) is None
+    assert cannot_show("shape.1.screen_strokes", {**v, "shape.1.points": False}) == \
         "points and lines off"
-    assert cannot_show("view.screen_strokes", {**v, "view.lines": True,
-                                               "view.points": False}) is None
+    assert cannot_show("shape.1.screen_strokes", {**v, "shape.1.lines": True,
+                                               "shape.1.points": False}) is None
     assert cannot_show("kaleido.1.segments", v) == "kaleido.1 off"
     assert cannot_show("kaleido.1.mix", v) == "kaleido.1 off"
     assert cannot_show("kaleido.1.on", v) is None          # the switch itself shows
@@ -124,20 +124,20 @@ def test_cannot_show_names_why_a_patch_cannot_show_a_param():
     assert cannot_show("dream.k", v) == "dream off"
     assert cannot_show("dream.mix", v, drawn=frozenset({"scene"})) == "no dream"
     assert cannot_show("dream.on", v) is None
-    assert cannot_show("rot.rate.XW", v) == "rotation off"
-    assert cannot_show("view.plane.XY", v) == "rotation off"
-    for pid in ("view.bright", "camera.zoom", "view.depth4", "lfo.1.depth", "macro.1"):
+    assert cannot_show("shape.1.rate.XW", v) == "rotation off"
+    assert cannot_show("shape.1.plane.XY", v) == "rotation off"
+    for pid in ("shape.1.bright", "shape.1.scale", "shape.1.depth4", "lfo.1.depth", "macro.1"):
         assert cannot_show(pid, v) is None, pid
     assert cannot_show("view.pattern", {}) is None          # a switch not named counts as on
 
 
 def test_the_offer_ranks_a_patches_params_in_tiers_then_the_rest_by_group():
-    used, rest = ranked(PARAMS, VALUES, DEFAULTS, routed={"camera.zoom"},
-                        on_desk={"view.speed"})
-    assert used == [("camera.zoom", ROUTED), ("view.bright", MOVED),
+    used, rest = ranked(PARAMS, VALUES, DEFAULTS, routed={"shape.1.scale"},
+                        on_desk={"shape.1.speed"})
+    assert used == [("shape.1.scale", ROUTED), ("shape.1.bright", MOVED),
                     ("view.pattern", ON), ("view.pattern_mix", ON),
                     ("kaleido.1.mix", ON), ("kaleido.1.segments", ON),
-                    ("view.speed", DESKED)]
+                    ("shape.1.speed", DESKED)]
     # the rest by group, the patch groups first, each in registry order:
     # the plasma is off and the dream is off (dead), so not this loadable patch's;
     # a shared meta param off its value is not "moved" (the loadable patch never sets it)

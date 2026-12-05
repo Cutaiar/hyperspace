@@ -464,7 +464,8 @@ def register_switches(reg: Registry, slots) -> list[str]:
     ``output.N.scene`` (labelled "picture") and ``output.N.hands`` — the
     window's two mutes (off, it ignores what is wired
     into that port; never the loadable patch's structure, never a rebuild) —,
-    ``output.N.flip_x`` / ``.flip_y`` (the output's mirror) and
+    ``output.N.flip_x`` / ``.flip_y`` (the output's mirror), ``output.N.cut_through``
+    (overlay mode's faces cutting the window's alpha: output 1's window) and
     — only when the config lists two or more outputs — ``output.N.dim``.
     No ``.through``: "hands through the effects" is the loadable patch's wiring. They
     write the slot's `outputs.Switches`, which `app._draw_render` hands the
@@ -518,7 +519,15 @@ def register_switches(reg: Registry, slots) -> list[str]:
         reg.toggle(f"{pre}.flip_y", label("flip Y"), *flag("flip_y"), group="output",
                    tip=f"Mirror the whole picture top-bottom{whose} — for a screen lying "
                        f"flat under a 45° glass. {mirror}", **settings)
-        ids += [f"{pre}.scene", f"{pre}.hands", f"{pre}.flip_x", f"{pre}.flip_y"]
+        reg.toggle(f"{pre}.cut_through", label("cut-through"), *flag("cut_through"),
+                   group="output",
+                   tip="Overlay mode only: on, the translucent faces (and faint lines) cut "
+                       "the window's alpha, so the screen behind the render window shows "
+                       "through them; off, they draw over the ground and whatever layer is "
+                       "under them. In window and fullscreen the picture is always opaque, "
+                       "on or off.", **settings)
+        ids += [f"{pre}.scene", f"{pre}.hands", f"{pre}.flip_x", f"{pre}.flip_y",
+                f"{pre}.cut_through"]
         # one output: the master dim is its dim — unless the config gave it a
         # launch dim of its own, which must then have a fader
         if several or float(sw.dim) < 1.0:

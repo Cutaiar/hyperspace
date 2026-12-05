@@ -473,7 +473,7 @@ def test_end_to_end_offscreen(dream_mod, tmp_path):
 
     alone = G.read_graph({"frame": "wired",
                           "nodes": [{"kind": "resize"}, {"kind": "effect", "file": "dream"}],
-                          "wires": [{"from": "shape", "to": "scene.geometry"},
+                          "wires": [{"from": "shape.1", "to": "scene.geometry"},
                                     {"from": "scene", "to": "resize.1.image"},
                                     {"from": "resize.1", "to": "dream.1.image"},
                                     {"from": "dream.1", "to": "output.all.image"}]},

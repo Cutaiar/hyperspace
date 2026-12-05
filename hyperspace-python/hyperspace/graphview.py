@@ -40,8 +40,8 @@ this one read the same rows, so an edit on either is on both next frame.
   that owns them (read off the param's id for an id-rule node, an effect
   and any keyed node's black is clear, `view.node_owner`; `OWNERS` for the
   other kinds); ``render:output.all`` and each
-  window ``render:output.<n>`` always (the look's orbit camera has no
-  node: `camera.*` is the shape's, `eye.*` a scene's); a node the section
+  window ``render:output.<n>`` always (the eye has no node of its own:
+  `eye.*` is a scene's); a node the section
   declares or wires that reaches nothing (`unreached`) ``faint``
   ("reaches nothing");
 - ``channel`` — the eight media channels (``render:channel.<c>``), always, each with its picture out and its `channel.<c>.*` params;
@@ -161,7 +161,7 @@ from .routing import (
     row_words,
 )
 from .schema import group_number
-from .view import node_owner
+from .view import SHAPE, node_owner
 
 # signal kinds a port and a cable carry: values and triggers, then image,
 # geometry and mask
@@ -422,27 +422,23 @@ def _output_owner(pid: str, ctx: _Ctx) -> str | None:
 def _view_owner(pid: str, ctx: _Ctx) -> str | None:
     # the face pattern and its media layer (`view.pattern*`,
     # `view.media_*`) are the pattern node's; the rest of `view.*` the shape's
-    return "pattern" if patches.is_pattern_view_key(pid.partition(".")[2]) else "shape"
+    return "pattern" if patches.is_pattern_view_key(pid.partition(".")[2]) else SHAPE
 
 
 # a param's group → the canvas node that owns it, for the kinds whose
 # params are not `<node id>.<key>` (a node of an id-rule kind, an effect, and
 # a keyed node's black is clear, is read off its id: `view.node_owner`): a
 # node id, or a rule over the param id (an instance's number).
-# The shape and the pattern own the view state's `view.*`, `rot.*` and
-# `camera.*`, the shape `fx.face_map` too (the one param of the `fx` group
-# that is no effect node's); a scene its eye. A
-# group not listed has no render node: a node per group (`group:<group>`)
+# The pattern owns the view state's `view.pattern*` and `view.media_*`, the
+# shape its copies' `view.instances` and `view.inst_*` (its own `shape.1.*`
+# is read off the id); a scene its eye. A group not listed has no render
+# node: a node per group (`group:<group>`)
 # DEBT: world-ownership-tables-disagree
 OWNERS: dict[str, str | Callable[[str, _Ctx], str | None]] = {
     "view": _view_owner,
-    "rot": "shape",
     # the faces pattern's eight inputs (`pattern.mod.k`) on the pattern node,
     # with its selector, its mix and its media
     "pattern": "pattern",
-
-    "fx": "shape",
-    "camera": "shape",          # its world pose and scale — not a camera
     "eye": _eye_owner,          # …the eye is the scene's: what its geometries are seen through
     "output": _output_owner,
 }
@@ -935,8 +931,8 @@ FEEDBACK_NO_FEED = "{src} feeds no picture port: wire its picture somewhere firs
 FEEDBACK_FEEDS_NOTHING = "feeds nothing: wire its picture somewhere first"
 # the scene chain: a new loadable patch's whole section and the first starter —
 # shape → scene → All outputs, plain faces (no pattern wire)
-SCENE_CHAIN = (("shape", "scene.geometry"), ("scene", f"{rgraph.ALL_OUTPUTS}.image"))
-NEW_CHAIN = ("shape", "scene", rgraph.ALL_OUTPUTS)   # its nodes, left to right
+SCENE_CHAIN = ((SHAPE, "scene.geometry"), ("scene", f"{rgraph.ALL_OUTPUTS}.image"))
+NEW_CHAIN = (SHAPE, "scene", rgraph.ALL_OUTPUTS)   # its nodes, left to right
 STARTER_SAID = "scene chain: shape → scene → All outputs"
 # a starter that takes All outputs'
 # picture says what fed it before — its words' tail
@@ -5864,7 +5860,7 @@ def _drawn_edge(x: dict) -> bool:
     pattern, the look-back's cover, a layer's or a guide's hands, a depth."""
     src, dst = x["from"], x["to"]
     node, _, port = dst.rpartition(".")
-    return ((src, dst) == ("pattern", "shape.faces")
+    return ((src, dst) == ("pattern", f"{SHAPE}.faces")
             or (src, dst) == (COVER_PIN, "lookback.cover")
             or (src == DEPTH_PIN and port == rgraph.DEPTH_PORT)
             or (port == "hands" and kind_of(node) in ("layer", "guide")
@@ -6041,7 +6037,7 @@ def render_wire(edit: Edit, src: str, dst: str, dry: bool = False,
         # several wires go in, drawn in section order — a hands node's
         # before the shape's, the order the frame is written in
         keep = [x for x in wires if (x["from"], x["to"]) != (s, d)]
-        at = next((i for i, x in enumerate(keep) if x["to"] == d and x["from"] == "shape"),
+        at = next((i for i, x in enumerate(keep) if x["to"] == d and x["from"] == SHAPE),
                   len(keep)) if kind_of(s) == "hands" else len(keep)
         doc["wires"] = [*keep[:at], w.to_json(), *keep[at:]]
     else:
@@ -6161,7 +6157,7 @@ def _effect_entry(file: str, n: int) -> dict:
 ADDED = {
     "scene": "wire geometry into scene.geometry, and the scene into a picture port",
     "shape": "wire it into scene.geometry",
-    "pattern": ("wire it into shape.faces (unwired, the faces are plain) and a channel "
+    "pattern": ("wire it into shape.1.faces (unwired, the faces are plain) and a channel "
                 "into pattern.media"),
     "layer": "wire it into an output's hands or a composite's over",
     "guide": "wire it into an output's guide",
@@ -6363,7 +6359,7 @@ def render_starter(edit: Edit, which: str = "scene", cable=None) -> str | None:
             if {"from": a, "to": b} not in wires:
                 wires.append({"from": a, "to": b})
         doc["wires"] = wires
-        return _started(edit, doc, before, "shape", "scene", label=label,
+        return _started(edit, doc, before, SHAPE, "scene", label=label,
                         said=STARTER_SAID + was)
     if which == "cut-out":
         # `channel.<c> → segment.<n>.image`, `segment.fg →

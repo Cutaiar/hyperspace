@@ -73,7 +73,7 @@ def test_a_glide_arrives_desk_slew_after_the_last_message_where_set_norm_would(r
     # real knob messages land alike with smoothing on and off, on a tapered,
     # a logarithmic and a wrapped param
     table, drawn = rig.midi.table, 0
-    for k, pid in enumerate(("view.bright", "view.frac_detail", "camera.yaw")):
+    for k, pid in enumerate(("shape.1.bright", "shape.1.frac_detail", "shape.1.yaw")):
         p = rig.reg[pid]
         assert p.kind is Kind.CONTINUOUS and not p.integer
         number = 70 + k
@@ -114,11 +114,11 @@ def test_only_abs_rows_on_continuous_params_glide(rig):
     are the integers) writes the value in the poll that reads it."""
     reg, t = rig.reg, rig.midi.table
     for src, target, op in (("cc:0:60", "view.pattern_mix", "rel64"),
-                            ("cc:0:61", "view.shape", "abs"),
-                            ("cc:0:62", "view.faces", "abs"),
+                            ("cc:0:61", "shape.1.form", "abs"),
+                            ("cc:0:62", "shape.1.faces", "abs"),
                             ("note:0:120", "view.pattern_mix", "set")):
         t.add(Binding(src, target, op, value=0.25, layer="preset", pickup=False))
-    assert reg["view.shape"].kind is Kind.ENUM and reg["view.faces"].kind is Kind.TOGGLE
+    assert reg["shape.1.form"].kind is Kind.ENUM and reg["shape.1.faces"].kind is Kind.TOGGLE
     assert reg["view.instances"].integer
     at = slew_rig(rig)
     mix = reg["view.pattern_mix"]
@@ -132,10 +132,10 @@ def test_only_abs_rows_on_continuous_params_glide(rig):
     at(4 * TICK, note(120))                         # a note `set`
     assert mix.value == pytest.approx(0.25)
     at(5 * TICK, cc(61, 127))                       # abs on an enum
-    assert reg["view.shape"].norm == 1.0
-    faces = reg["view.faces"].value
+    assert reg["shape.1.form"].norm == 1.0
+    faces = reg["shape.1.faces"].value
     at(6 * TICK, cc(62, 0 if faces else 127))       # abs on a toggle
-    assert reg["view.faces"].value is (not faces)
+    assert reg["shape.1.faces"].value is (not faces)
     inst = reg["view.instances"]
     at(7 * TICK, cc(0x32, 127))                     # abs on an integer param
     assert inst.norm == 1.0 and inst.value == inst.hi
@@ -179,8 +179,8 @@ def test_anyone_elses_write_ends_the_glide_and_a_moving_param_is_written_at_once
     # partial step); from then on the knob writes the phase at once, as with
     # smoothing off. A param that holds still is unaffected.
     view = rig.view
-    phase = rig.reg["rot.phase.XY"]
-    rig.midi.table.add(Binding("cc:0:60", "rot.phase.XY", "abs", layer="preset", pickup=False))
+    phase = rig.reg["shape.1.phase.XY"]
+    rig.midi.table.add(Binding("cc:0:60", "shape.1.phase.XY", "abs", layer="preset", pickup=False))
     at = slew_rig(rig)
 
     def turning(t, *msgs):                         # the plane turns between polls
@@ -188,9 +188,9 @@ def test_anyone_elses_write_ends_the_glide_and_a_moving_param_is_written_at_once
         at(t, *msgs)
 
     turning(TICK, cc(60, 127))
-    assert "rot.phase.XY" in rig.midi._slews
+    assert "shape.1.phase.XY" in rig.midi._slews
     turning(2 * TICK)
-    assert rig.midi._slews == {} and rig.midi._restless == {"rot.phase.XY"}
+    assert rig.midi._slews == {} and rig.midi._restless == {"shape.1.phase.XY"}
     turning(3 * TICK, cc(60, 32))                  # now: where set_norm puts it, this poll
     landed = phase.value
     phase.set_norm(32 / 127)

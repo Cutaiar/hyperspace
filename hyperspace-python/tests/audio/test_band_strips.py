@@ -59,7 +59,7 @@ def test_a_strip_lands_complete_on_every_loaded_band_and_a_missing_key_takes_its
 
 
 def test_strip_rows_are_strip_keys_and_applying_one_resets_the_shaper():
-    values = {"band.2.atk": 0.5, "band.2.f": 440.0, "band.x.atk": 1, "view.bright": 2,
+    values = {"band.2.atk": 0.5, "band.2.f": 440.0, "band.x.atk": 1, "shape.1.bright": 2,
               "band.0.fn": 7}
     assert A.strip_rows(values) == {2: {"atk": 0.5}, 0: {"fn": 7}}
     a = Analyzer(Analyser())

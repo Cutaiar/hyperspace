@@ -18,7 +18,7 @@ from hyperspace.routing import Binding
 from ._5 import run_of, wires_of
 
 ALL = "output.all.image"
-CHAIN = {("shape", "scene.geometry"), ("scene", ALL)}
+CHAIN = {("shape.1", "scene.geometry"), ("scene", ALL)}
 LOOP = {("composite.1", "delay.1.image"), ("delay.1", "fade.1.image"), ("fade.1", "composite.1.under")}
 FED_BACK = CHAIN - {("scene", ALL)} | {("scene", "composite.1.over"), ("composite.1", ALL)} | LOOP
 
@@ -175,7 +175,7 @@ def test_a_starter_lands_left_to_right_as_one_undo_step(page):
     _click(panel, ui_loadable._state(panel)["rects"]["strip.loadable.new"])
     assert page.lib.current("loadable") == loadable.UNTITLED_PATCH
     assert page.lib.loaded_patch.layout["render:channel.a"] == list(at)
-    assert page.lib.loaded_patch.layout["render:shape"] == [round(at[0] + graphview.COL_W),
+    assert page.lib.loaded_patch.layout["render:shape.1"] == [round(at[0] + graphview.COL_W),
                                                             round(at[1])]
     assert wired_wires(page.lib) == CHAIN
 
@@ -273,7 +273,7 @@ def test_add_feedback_after_lays_the_loop_under_the_node_and_the_menus_offer_it(
     assert (ui_graph.FEEDBACK_AFTER, True) in items and menus == []
     drawn(lambda m: ui_graph.render_node_menu(panel, view.node("render:composite.1"), m))
     assert (f"{ui_graph.FEEDBACK_AFTER}: {graphview.FEEDBACK_FEEDS_NOTHING}", False) in items
-    drawn(lambda m: ui_graph.render_node_menu(panel, view.node("render:shape"), m))
+    drawn(lambda m: ui_graph.render_node_menu(panel, view.node("render:shape.1"), m))
     assert not [label for label, _ in items if label.startswith(ui_graph.FEEDBACK_AFTER)]
     cable = next(c for c in view.cables if c.dst_port == "rin:output.all/image")
     drawn(lambda m: ui_graph._cable_menu(panel, view, cable, (0.0, 0.0), m))

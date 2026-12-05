@@ -14,7 +14,7 @@ def bound_rig(home):
     meta controller's."""
     r = boot(home)
     table = r.table
-    pid = r.pid = "view.bright"
+    pid = r.pid = "shape.1.bright"
     assert {b.kind for b in table.desk() if b.target == pid} == {"cc", "note"}
     assert len([b for b in table.desk() if b.target == pid]) == 3 and not table.routes_to(pid)
     table.add(Binding("hand:right.y", pid, "position"))

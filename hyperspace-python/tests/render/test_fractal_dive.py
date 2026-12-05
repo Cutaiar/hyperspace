@@ -210,7 +210,7 @@ def test_a_crossing_out_goes_by_the_centred_pose(monkeypatch):
     reg = _reg(s)
     h = SimpleNamespace(view=s, world=None)
     while not s.dive.inside:
-        reg["camera.zoom"].set(reg["camera.zoom"].base * 1.03)
+        reg["shape.1.scale"].set(reg["shape.1.scale"].base * 1.03)
         _frame_reg(s, reg, 1 / 60)
     assert not s.dive.path and fractal.about_middle(s)
     s.yaw += 0.2                                     # an orbit frame: the pivot is pending
@@ -244,12 +244,12 @@ def test_a_dive_reroots_without_moving_a_point_and_the_zoom_stays_under_z_in(nam
     s = _zoomed_view(name=name)
     reg = _reg(s)
     for _ in range(600):
-        reg["camera.zoom"].scale(1.05)
+        reg["shape.1.scale"].scale(1.05)
         reg.apply()
         s.integrate(1 / 60)
         s.reroot(reg)
         assert s.zoom < fractal.Z_IN
-        assert reg["camera.zoom"].base == s.zoom
+        assert reg["shape.1.scale"].base == s.zoom
         assert max(abs(s.pan[0]), abs(s.pan[1])) < 11.0
     assert len(s.dive.path) > 20
     g, _, _, _ = fractal.frame(fractal.spec_of(s.shape), s, WD, HT)
@@ -338,7 +338,7 @@ def test_a_negative_rate_climbs_back_out_to_the_whole_shape(name):
     assert s.zoom == zoom
 
 
-@pytest.mark.parametrize("pid", ["camera.zoom", "camera.pan.x"])
+@pytest.mark.parametrize("pid", ["shape.1.scale", "shape.1.position.x"])
 def test_a_reroot_then_a_source_letting_go_keeps_the_picture(pid):
     """The source holding a camera param lets go the frame after a re-root:
     the base it restores has the re-root's move in it (`Param.follow`), so
@@ -357,7 +357,7 @@ def test_a_reroot_then_a_source_letting_go_keeps_the_picture(pid):
     assert s.zoom == pytest.approx(zoom) and s.pan == pytest.approx(pan)
 
 
-@pytest.mark.parametrize("pid", ["camera.zoom", "camera.pan.x"])
+@pytest.mark.parametrize("pid", ["shape.1.scale", "shape.1.position.x"])
 def test_a_reroot_under_modulation_lands_once(pid):
     """A modulated camera param adopts the re-root's move into its base once,
     at its next apply: the move is written to the view alone, not applied
@@ -376,7 +376,7 @@ def test_a_reroot_under_modulation_lands_once(pid):
         p.modulate(0.0)
         p.apply()
     assert s.zoom == pytest.approx(zoom) and s.pan == pytest.approx(pan)
-    assert p.base == pytest.approx(s.zoom if pid == "camera.zoom" else s.pan[0])
+    assert p.base == pytest.approx(s.zoom if pid == "shape.1.scale" else s.pan[0])
 
 
 def test_a_shape_that_is_no_fractal_is_left_alone():
@@ -420,13 +420,13 @@ def test_a_wheel_notch_that_takes_the_view_back_outside_holds_the_middle():
     reg = _reg(s)
     h = SimpleNamespace(view=s, world=None)
     while not s.dive.inside:                         # in: too big for the box
-        reg["camera.zoom"].set(reg["camera.zoom"].base * 1.03)
+        reg["shape.1.scale"].set(reg["shape.1.scale"].base * 1.03)
         _frame_reg(s, reg, 1 / 60)
     assert not s.dive.path
     out = 0
     while s.dive.inside and out < 200:               # notches out until it fits again
         z0, x0, last = s.zoom, s.pan[0], s.dive.last
-        app._zoom_about(reg["camera.zoom"], reg["camera.pan.x"], reg["camera.pan.y"], s,
+        app._zoom_about(reg["shape.1.scale"], reg["shape.1.position.x"], reg["shape.1.position.y"], s,
                         -0.2, WD / 2, HT / 2, WD, HT)
         reg.apply()
         s.integrate(1 / 60)
@@ -448,15 +448,15 @@ def test_a_wheel_zoom_at_the_middle_inside_a_dive_is_about_the_middle():
     reg = _reg(s)
     for _ in range(70):
         _frame_reg(s, reg, 0.1)
-    reg["view.frac_dive"].set(0.0)
+    reg["shape.1.frac_dive"].set(0.0)
     _frame_reg(s, reg, 0.1)
-    reg["camera.pan.x"].set(reg["camera.pan.x"].base + 0.05)    # the cell off the middle
+    reg["shape.1.position.x"].set(reg["shape.1.position.x"].base + 0.05)    # the cell off the middle
     _frame_reg(s, reg, 0.1)
     fr = s.dive.frame.copy()
     spec = fractal.spec_of(s.shape)
     x, path = _under_middle(s), list(s.dive.path)
     assert fractal.about_middle(s)
-    app._zoom_about(reg["camera.zoom"], reg["camera.pan.x"], reg["camera.pan.y"], s,
+    app._zoom_about(reg["shape.1.scale"], reg["shape.1.position.x"], reg["shape.1.position.y"], s,
                     -1.0, WD / 2, HT / 2, WD, HT)               # a notch out, at the middle
     _frame_reg(s, reg, 1 / 60)
     assert s.dive.path == path
@@ -468,7 +468,7 @@ def test_a_wheel_zoom_outside_a_fractal_is_about_the_cursor_as_before():
     s = ViewState(shape=geometry.shape_index("Tesseract"), zoom=1.3, pan=[0.2, 0.1])
     reg = _reg(s)
     assert not fractal.about_middle(s)
-    app._zoom_about(reg["camera.zoom"], reg["camera.pan.x"], reg["camera.pan.y"], s,
+    app._zoom_about(reg["shape.1.scale"], reg["shape.1.position.x"], reg["shape.1.position.y"], s,
                     -1.0, WD / 2, HT / 2, WD, HT)
     reg.apply()
     f = s.zoom / 1.3
@@ -483,19 +483,19 @@ def test_a_zoom_in_that_only_slows_a_climb_is_about_the_middle():
     reg = _reg(s)
     for _ in range(70):
         _frame_reg(s, reg, 0.1)
-    reg["view.frac_dive"].set(0.0)
+    reg["shape.1.frac_dive"].set(0.0)
     _frame_reg(s, reg, 0.1)
-    reg["camera.pan.x"].set(reg["camera.pan.x"].base + 0.05)    # the cell off the middle
+    reg["shape.1.position.x"].set(reg["shape.1.position.x"].base + 0.05)    # the cell off the middle
     _frame_reg(s, reg, 0.1)
     while s.zoom < 0.9 * fractal.Z_IN:               # room to climb within the cell
-        reg["camera.zoom"].set(reg["camera.zoom"].base * 1.05)
+        reg["shape.1.scale"].set(reg["shape.1.scale"].base * 1.05)
         _frame_reg(s, reg, 1 / 60)
     spec = fractal.spec_of(s.shape)
     x, path = _under_middle(s), list(s.dive.path)
-    reg["view.frac_dive"].set(-1.0)
+    reg["shape.1.frac_dive"].set(-1.0)
     for _ in range(30):
         z0 = s.zoom
-        reg["camera.zoom"].set(reg["camera.zoom"].base * 1.015)  # slows the climb
+        reg["shape.1.scale"].set(reg["shape.1.scale"].base * 1.015)  # slows the climb
         _frame_reg(s, reg, 1 / 60)
         assert s.zoom < z0                           # outward all told
     assert s.dive.path == path
@@ -570,7 +570,7 @@ def test_reset_and_to_the_top_leave_the_dive():
     reg = _reg(s)
     s.reroot(reg)
     assert s.dive.path
-    reg["camera.reset"].fire()
+    reg["shape.1.reset"].fire()
     assert not s.dive.path and s.zoom == 1.0
 
     s = ViewState(shape=geometry.shape_index("Sierpinski tetrahedron"), yaw=0.4, pitch=0.25)
@@ -580,16 +580,16 @@ def test_reset_and_to_the_top_leave_the_dive():
         fractal.step(s, reg)
     assert s.dive.path
     yaw = s.yaw
-    reg["view.frac_top"].fire()
+    reg["shape.1.frac_top"].fire()
     assert not s.dive.path and s.zoom == 1.0 and list(s.pan) == [0.0, 0.0] and s.yaw == yaw
 
 
 def test_the_dive_rate_is_a_param_a_route_drives():
-    """`view.frac_dive` is the look's own, routable: a source on it dives, and
-    camera.zoom's base follows each re-root."""
+    """`shape.1.frac_dive` is the look's own, routable: a source on it dives, and
+    shape.1.scale's base follows each re-root."""
     s = _view("Menger sponge")
     reg = _reg(s)
-    p = reg["view.frac_dive"]
+    p = reg["shape.1.frac_dive"]
     assert p.persist and p.modulatable and (p.lo, p.hi) == (-2.0, 2.0)
     for _ in range(60):
         p.modulate(0.25)                              # a quarter up the range: +1 level/s
@@ -597,7 +597,7 @@ def test_the_dive_rate_is_a_param_a_route_drives():
         s.integrate(0.1)
         app._space(SimpleNamespace(view=s, world=None), None)
         s.reroot(reg, None, 0.1)
-        assert reg["camera.zoom"].base == pytest.approx(s.zoom)
+        assert reg["shape.1.scale"].base == pytest.approx(s.zoom)
     assert s.frac_dive == pytest.approx(1.0) and abs(len(s.dive.path) - 6) <= 1
 
 

@@ -115,7 +115,7 @@ def test_wherever_a_decks_rows_show_the_deck_is_said_and_red_off_air(rig, monkey
     for node_away in (False, True):
         shown = rig.panel
         table = ui_routing.router_of(shown).table
-        row = Binding(f"cc:0:{K1}", "view.bright", "abs", layer="preset")
+        row = Binding(f"cc:0:{K1}", "shape.1.bright", "abs", layer="preset")
         with monkeypatch.context() as m:
             m.setattr(table, "node_rows", lambda role=None, row=row: [row])
             m.setattr(table, "node_row_away", lambda b, _role=None, away=node_away: away)

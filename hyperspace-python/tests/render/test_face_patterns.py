@@ -117,7 +117,7 @@ def faces_run(*names):
     from hyperspace import graph as G
     chain = ["pattern", *names]
     wires = [G.Wire(a, f"{b}.image") for a, b in zip(chain, names)]
-    return G.Wiring(wires=(*wires, G.Wire(chain[-1], "shape.faces")) if names else ())
+    return G.Wiring(wires=(*wires, G.Wire(chain[-1], "shape.1.faces")) if names else ())
 
 
 def face_frame(ctx, fx: FxState, frames: int = 3, pattern: int = 2, faces: tuple = ()):
@@ -154,7 +154,7 @@ PICTURE_EFFECTS = sorted(n for n in FxState().specs
 @pytest.mark.slow
 def test_the_face_target_keeps_an_opaque_grounds_alpha(ctx):
     """A generator and a multiply aimed at the faces: on an opaque ground
-    the window is alpha 1 everywhere, `view.cut_through` on or off — the
+    the window is alpha 1 everywhere, the renderer's cut-through on or off — the
     picture's alpha reaches the frame only as a face's intensity. On a
     see-through ground (overlay) cut-through still does what it did: on, a
     fill lowers the ground's alpha; off, never below it."""
@@ -171,23 +171,27 @@ def test_the_face_target_keeps_an_opaque_grounds_alpha(ctx):
     for face_map in (0, 1):
         for cut in (True, False):
             r = renderer(1.0, face_map)
-            got = _fdraw(ctx, r, _face_view(pattern=2, cut_through=cut, lines=True))
+            r.cut_through = cut
+            got = _fdraw(ctx, r, _face_view(pattern=2, lines=True))
             assert r.face_pic.tex is not None and r.face_error == ""
             assert got[..., :3].max() > 40
             assert (got[..., 3] == 255).all(), (face_map, cut)
         ground = round(0.6 * 255)
         r = renderer(0.6, face_map)
-        on = _fdraw(ctx, r, _face_view(pattern=2, cut_through=True))
+        r.cut_through = True
+        on = _fdraw(ctx, r, _face_view(pattern=2))
         inside = _cover(ctx, r)
         r = renderer(0.6, face_map)
-        off = _fdraw(ctx, r, _face_view(pattern=2, cut_through=False))
+        r.cut_through = False
+        off = _fdraw(ctx, r, _face_view(pattern=2))
         assert (on[~inside][:, 3] == ground).all() and (off[~inside][:, 3] == ground).all()
         assert on[inside][:, 3].min() < ground - 4            # the desktop shows through a fill
         assert off[..., 3].min() >= ground                    # never below the ground
     # and with no face effect cut-through gives the same kind of frame
     plain = Renderer(ctx)
     plain.bg_alpha = 0.6
-    assert _fdraw(ctx, plain, _face_view(pattern=2, cut_through=True))[..., 3].min() < ground - 4
+    assert plain.cut_through
+    assert _fdraw(ctx, plain, _face_view(pattern=2))[..., 3].min() < ground - 4
 
 
 @pytest.mark.slow
@@ -455,6 +459,8 @@ def test_with_nothing_on_the_faces_no_face_pass_runs_and_the_frame_is_the_old_on
         old, new = _freeze_faces(ctx, _carded(Renderer(ctx), card)), _carded(Renderer(ctx), card)
         old.bg_alpha = new.bg_alpha = bg_alpha
         for kw in views:
+            kw = dict(kw)
+            old.cut_through = new.cut_through = kw.pop("cut_through", True)
             want = _fdraw(ctx, old, _face_view(**kw), samples=samples, t=1.7)
             got = _fdraw(ctx, new, _face_view(**kw), samples=samples, t=1.7)
             assert want[..., :3].max() > 20, kw
@@ -762,9 +768,8 @@ def test_half_opaque_faces_under_opaque_media_never_cover_fully(ctx):
 
     def alpha(k):
         r = _carded(Renderer(ctx), card)
-        r.bg_alpha = 0.0
-        a = _fdraw(ctx, r, _face_view(card, shape=26, cut_through=False,
-                                      faces_opacity=k))[..., 3]
+        r.bg_alpha, r.cut_through = 0.0, False
+        a = _fdraw(ctx, r, _face_view(card, shape=26, faces_opacity=k))[..., 3]
         return int(a.max())
 
     assert alpha(0.0) < alpha(0.5) < 240

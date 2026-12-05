@@ -109,7 +109,7 @@ def _prepare_the_last_layout(path):
 
 def _check_owners_file(move, t, path, before):
     doc = json.loads(path.read_text())
-    assert doc["schema"] == SCHEMA == "hyperspace.bindings/7"
+    assert doc["schema"] == SCHEMA == "hyperspace.bindings/8"
     assert "pad_layout" not in doc
     text = path.read_text()
     assert not re.search(r'"(pad|hat)(@\w+)?:(A|B|X|Y|UP|DOWN|LEFT|RIGHT)"', text)
@@ -122,7 +122,7 @@ def _check_the_last_layout(move, t, path, before):
     rows = {b.source: (b.target, b.op) for b in t.of("pad", "hat")}
     assert rows["pad:VIEW"] == (CHASE_PARAM, "momentary")
     assert "hat:W" not in rows and "hat:E" not in rows and "pad:MENU" not in rows
-    assert rows["hat:N"] == ("view.bright", "step")
+    assert rows["hat:N"] == ("shape.1.bright", "step")
     assert (f"removed pad:MENU → preset.save_new (the pad layout of {NEWEST}: "
             "the button is free)") in move.notes
     assert f"remapped pad:VIEW: tempo.tap → deck.chase (the pad layout of {NEWEST})" in move.notes
@@ -158,12 +158,12 @@ def test_a_bindings_3_file_is_refused_then_lifted_to_todays_words_once(tmp_path,
          Binding("pad:LSTICK", "camera.reset", "fire"),
          Binding("pad:RSTICK", "camera.reset", "fire"),
          Binding("hat:N", "wobble.1.freq", "step")],          # the owner's own
-        {"pad:S": ("view.faces", "toggle"),
-         "pad:W": ("view.screen_strokes", "toggle"),           # straight to the newest
-         "pad:N": ("view.lines", "toggle"),
+        {"pad:S": ("shape.1.faces", "toggle"),
+         "pad:W": ("shape.1.screen_strokes", "toggle"),           # straight to the newest
+         "pad:N": ("shape.1.lines", "toggle"),
          "pad:VIEW": ("deck.chase", "momentary"),              # the panel's row moved
-         "pad:LSTICK": ("camera.reset", "fire"),
-         "pad:RSTICK": ("rot.reset_w", "fire"),
+         "pad:LSTICK": ("shape.1.reset", "fire"),
+         "pad:RSTICK": ("shape.1.reset_w", "fire"),
          "hat:N": ("wobble.1.freq", "step")},
         ("pad:MENU",),                                         # the sheet's row gone
         {FIRST: 4, SECOND: 1, NEWEST: 1},
@@ -174,9 +174,9 @@ def test_a_bindings_3_file_is_refused_then_lifted_to_todays_words_once(tmp_path,
          Binding("hat:W", "view.speed", "step", -4),
          Binding("hat:E", "view.speed", "step", 2),            # the owner's
          Binding("pad:MENU", "preset.save_new", "hold")],
-        {"pad:E": ("view.points", "toggle", 1.0),
-         "pad:W": ("view.screen_strokes", "toggle", 1.0),
-         "hat:E": ("view.speed", "step", 2.0)},
+        {"pad:E": ("shape.1.points", "toggle", 1.0),
+         "pad:W": ("shape.1.screen_strokes", "toggle", 1.0),
+         "hat:E": ("shape.1.speed", "step", 2.0)},
         ("hat:W", "pad:MENU"),
         {SECOND: 2, NEWEST: 2},
         id="the-first-layout"),
@@ -215,7 +215,7 @@ def test_the_owners_changed_rows_stay_and_a_deleted_one_stays_deleted(tmp_path):
     _lift(tmp_path)
     rows = {b.source: (b.target, b.op) for b in _app(path).of("pad", "hat")}
     assert rows["hat:W"] == ("preset.list.prev", "fire")
-    assert rows["hat:E"] == ("camera.reset", "hold")
+    assert rows["hat:E"] == ("shape.1.reset", "hold")
     assert rows["pad:MENU"] == ("preset.save_new", "hold")
     assert rows["pad:LP"] == ("preset.list.next", "hold")
     assert rows["hat:S"] == ("preset.list.next", "hold")
@@ -268,12 +268,12 @@ def test_an_old_crossfader_row_moves_to_the_decks(tmp_path, old):
     assert json.loads(bak.read_text()) == doc                 # the file as it was
     # the owner's own rows on the crossfader: another target, or the ground
     # with a different op — neither is the factory row, neither is touched
-    for k, change in enumerate(({"target": "view.bright"}, {"op": "toggle"})):
+    for k, (change, want) in enumerate((({"target": "view.bright"}, "shape.1.bright"),
+                                         ({"op": "toggle"}, old.replace("overlay.", "output.")))):
         path, doc = write(tmp_path / f"mine{k}", **change)
         _lift(path.parent)
         row, = [b for b in _app(path).bindings if b.source == xf]
-        assert (row.target, row.op) == (change.get("target", old.replace("overlay.", "output.")),
-                                        change.get("op", "abs"))
+        assert (row.target, row.op) == (want, change.get("op", "abs"))
 
 
 # ---------------------------------------------------------------- older forms of the rows
@@ -288,10 +288,10 @@ def test_a_schema_1_file_has_its_ops_renamed_and_its_patch_part_dropped():
     out, notes = M.migrate(doc)
     assert out["schema"] == SCHEMA and set(out) <= {"schema", "profile", "bindings",
                                                     "sinks_seeded", "units"}
-    assert {"source": "key:RIGHT", "target": "view.shape", "op": "step"} in out["bindings"]
+    assert {"source": "key:RIGHT", "target": "shape.1.form", "op": "step"} in out["bindings"]
     assert not any(d["source"].startswith("lane:") for d in out["bindings"])
     assert any("lane:1 → view.speed (replace): no such op" in n for n in notes)
-    assert any("lane:0 → view.bright (push): a loadable patch's row" in n for n in notes)
+    assert any("lane:0 → shape.1.bright (push): a loadable patch's row" in n for n in notes)
     assert "dropped the file's macros: a loadable patch's" in notes
     assert routing.refusal(out) is None
 
@@ -337,7 +337,7 @@ def test_a_row_on_a_band_scene_param_names_the_analyzer_preset(tmp_path):
     assert ("note:0:81", "band.reload", "toggle", None) in rows
     assert ("param:band.preset", "bridge:3", "send", None) in rows
     assert ("param@two:band.reload", "bridge:4", "send", None) in rows
-    assert ("key:F9", "view.lines", "toggle", None) in rows
+    assert ("key:F9", "shape.1.lines", "toggle", None) in rows
     assert not any("scene." in s or "scene." in t for s, t, _, _ in rows)
     assert sum("the band scenes are the analyzer's presets" in n for n in notes) == 4
     # with no library, no place can be found: the row goes, said

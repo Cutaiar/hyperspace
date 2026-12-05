@@ -15,7 +15,7 @@ what it is.
 
 A fractal's differences from a fixed shape are fields here: the depth
 cue's fixed ends (`cue`), the count the stroke density reads (`dens_m`),
-whether a legacy stroke scales with camera.zoom (`zoom_strokes`), and the
+whether a legacy stroke scales with shape.1.scale (`zoom_strokes`), and the
 frame's own triangles and their uvs and weights. For a fixed shape or a
 scene every field is what `geometry` gives for it.
 """
@@ -36,11 +36,11 @@ class ShapeFrame:
     """One frame of a shape, as the scene pass draws it.
 
     `g`: the geometry dict (`V`, `E`, `n`, `m`, and a scene's `style`, a
-    curve's `curve`, a star's `corners`); `P`, `w4`, `pd`: each point in 3D before camera.zoom and
+    curve's `curve`, a star's `corners`); `P`, `w4`, `pd`: each point in 3D before shape.1.scale and
     pan, its 4D divisor and its depth cue (nearer is larger). `cue`: the
     cue's fixed ends, None for `pd`'s own extent. `dens_m`: the edge count
     the stroke density reads. `zoom_strokes`: on the legacy path a stroke
-    scales with camera.zoom. `walk`: a fractal drawn on the GPU (its cells;
+    scales with shape.1.scale. `walk`: a fractal drawn on the GPU (its cells;
     `P` is then only their bounding box's corners, for the copies' cull)."""
 
     g: dict
@@ -94,7 +94,7 @@ class Scene(Fixed):
 
 class Fractal:
     """A self-similar shape (fractal.py), made for the frame. `additive`:
-    the cells go to the GPU unsorted (`view.frac_additive`); else the CPU
+    the cells go to the GPU unsorted (`shape.1.frac_additive`); else the CPU
     makes the frame's geometry and the pass sorts it."""
 
     def __init__(self, spec: fractal.Fractal):
@@ -128,7 +128,7 @@ def drawn_offset(s, world_off=None, bounded: bool = True):
     4×4 in the home's frame, as `world.World.offset_matrix`; None the
     identity). A fractal the view is inside draws the room
     placement it had as an object (`Dive.shift`, fixed in world units: in the
-    home's frame ÷ camera.zoom); its flight is folded into the view itself.
+    home's frame ÷ shape.1.scale); its flight is folded into the view itself.
     Otherwise the world's offset on the shape — while the world's shape is
     an object (`bounded`); while it is the space, no shape draws it."""
     d = getattr(s, "dive", None)

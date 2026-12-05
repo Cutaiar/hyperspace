@@ -46,13 +46,13 @@ def test_every_deck_holds_the_same_shared_param_objects():
         assert [p.id for p in deck if p.id in meta_reg] == shared      # the same order
         assert all(deck[pid] is meta_reg[pid] for pid in shared)
     assert a["master.gain"] is b["master.gain"] is meta_reg["master.gain"]
-    assert a["view.bright"] is not b["view.bright"]
-    assert "view.bright" not in meta_reg
+    assert a["shape.1.bright"] is not b["shape.1.bright"]
+    assert "shape.1.bright" not in meta_reg
     assert a[CHASE_PARAM] is not b[CHASE_PARAM] and CHASE_PARAM not in meta_reg
     a["master.gain"].set(1.7)
     assert b["master.gain"].base == pytest.approx(1.7)
-    a["view.bright"].set(0.3)
-    assert b["view.bright"].base != pytest.approx(0.3)
+    a["shape.1.bright"].set(0.3)
+    assert b["shape.1.bright"].base != pytest.approx(0.3)
     # a shared meta param declared on one deck is the meta controller's, and the other's
     clock = tempo.Clock()
     tempo.register(a, clock)
@@ -90,7 +90,7 @@ def test_the_meta_registry_refuses_a_patch_or_per_deck_param_and_a_duplicate():
     with pytest.raises(ValueError, match="performance param"):
         meta_reg.add(Param("view.x", "x", Kind.TOGGLE, group="view"))
     assert part_of(a["hands.mirror"]) == "shared_meta" == part_of(meta_reg["master.gain"])
-    assert part_of(a["view.bright"]) == "patch"
+    assert part_of(a["shape.1.bright"]) == "patch"
     assert part_of(a[CHASE_PARAM]) != "patch" and part_of(a[CHASE_PARAM]) != "shared_meta"
     for deck in (a, b):
         with pytest.raises(ValueError, match="duplicate param id master.gain"):
@@ -196,7 +196,7 @@ def test_a_param_landed_by_the_modulation_pass_is_not_landed_again():
     # no route moves a shared param; only the lead lands them, and every deck lands its own
     assert not gain.modulatable
     assert a.lands(gain) and not b.lands(gain)
-    assert a.lands(knob) and b.lands(b["view.bright"])
+    assert a.lands(knob) and b.lands(b["shape.1.bright"])
     meta_reg.on_air_reg = b
     assert b.lands(gain) and not a.lands(gain) and a.lands(knob)
     # a frame with no pass before it lands everything: the order is the registry's

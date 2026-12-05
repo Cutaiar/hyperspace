@@ -59,7 +59,7 @@ def legacy6_routes() -> list:
     from hyperspace.bands import BANDS
     from hyperspace.routing import PATTERN_DEPTH, ROT_DEPTH, Binding
 
-    rows = [Binding(f"lane:{i}", f"rot.rate.{b.pl}", "push", b.dir * ROT_DEPTH,
+    rows = [Binding(f"lane:{i}", f"shape.1.rate.{b.pl}", "push", b.dir * ROT_DEPTH,
                     scale="master.gain") for i, b in enumerate(BANDS)]
     rows += [Binding(f"lane:{i}", f"pattern.mod.{i}", "push", PATTERN_DEPTH)
              for i in range(len(BANDS))]

@@ -14,9 +14,9 @@ from hyperspace.outputs import Switches
 
 S = Switches
 
-SCENE = (("shape", "scene.geometry"), ("scene", "output.1.image"))
+SCENE = (("shape.1", "scene.geometry"), ("scene", "output.1.image"))
 OTHER = (("channel.a", "output.2.image"),)
-FACES = (*SCENE, *OTHER, ("pattern", "kaleido.1.image"), ("kaleido.1", "shape.faces"))
+FACES = (*SCENE, *OTHER, ("pattern", "kaleido.1.image"), ("kaleido.1", "shape.1.faces"))
 HANDS = (*SCENE, *OTHER, ("hands.1", "scene.geometry"))
 LAYER = (*SCENE, *OTHER, ("hands.1", "hands.1.layer.hands"), ("hands.1.layer", "output.1.hands"))
 DELAY = (*SCENE, ("scene", "delay.1.image"), ("delay.1", "output.2.image"),

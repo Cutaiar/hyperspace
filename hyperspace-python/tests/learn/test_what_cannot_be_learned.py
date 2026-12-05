@@ -191,7 +191,7 @@ def test_stick_drift_never_ends_a_pad_learn_a_button_can_land(
     reg, table, lrn = road(request, tmp_path)
     declare_nodes(reg, "hands", ["hands.1"])                 # a hands node the graph holds
     pid = which or _setting(reg)
-    assert lrn.routable(reg["view.bright"])
+    assert lrn.routable(reg["shape.1.bright"])
     assert not lrn.routable(reg[pid]) and not lrn.routable(None)
     assert not lrn.routable(reg["hands.1.guide"])                     # not modulatable
     pad = ScriptedPad()

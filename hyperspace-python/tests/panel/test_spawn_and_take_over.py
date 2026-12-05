@@ -147,30 +147,30 @@ def test_scene_geometry_takes_several_wires_and_offers_no_take_over():
     doc = {"nodes": [*EFFECTS, {"kind": "shape"}, {"kind": "hands", "instance": 2}],
            "wires": [{"from": "hands.2", "to": "scene.geometry"},
                      {"from": "scene", "to": "output.all.image"}]}
-    inlet = {"id": "in", "type": "geometry", "to": "scene.geometry", "was": "shape",
+    inlet = {"id": "in", "type": "geometry", "to": "scene.geometry", "was": "shape.1",
              "before": "hands.2"}
     e, gs, _ = on_section(doc, inlet, OUT)
     plan = e.take_over_of(GID)
     assert plan.cuts == (("scene", "output.all.image"),)      # never the geometry's
     assert e.wire_taking_over(plan) is None
-    assert into(gs, "scene.geometry") == ["shape", "hands.2"]
+    assert into(gs, "scene.geometry") == ["shape.1", "hands.2"]
     assert into(gs, "output.all.image") == ["warp.1"]
 
     # an outlet into scene.geometry is the plain chip's
     port = {"id": "out", "type": "geometry", "from": "hands.2", "was": "scene.geometry"}
     doc = {"nodes": [*EFFECTS, {"kind": "hands", "instance": 2}],
-           "wires": [{"from": "shape", "to": "scene.geometry"},
+           "wires": [{"from": "shape.1", "to": "scene.geometry"},
                      {"from": "scene", "to": "output.all.image"}]}
     e, gs, _ = on_section(doc, port, nodes=("render:hands.2",))
     assert e.take_over_of(GID) is None
     assert e.wire_as_saved(GID) is None
-    assert sorted(into(gs, "scene.geometry")) == ["hands.2", "shape"]
+    assert sorted(into(gs, "scene.geometry")) == ["hands.2", "shape.1"]
 
 
 def test_a_cut_the_read_would_refuse_or_a_stale_plan_lands_nothing():
     # taking `acid.image` for warp closes a loop with the hand's warp's feed: no chip,
     # the plain chip's "taken" stands
-    doc = {"nodes": EFFECTS, "wires": [{"from": "shape", "to": "scene.geometry"},
+    doc = {"nodes": EFFECTS, "wires": [{"from": "shape.1", "to": "scene.geometry"},
                                        {"from": "scene", "to": "acid.1.image"},
                                        {"from": "acid.1", "to": "warp.1.image"}]}
     port = {"id": "out", "type": "image", "from": "warp.1", "was": "acid.1.image"}

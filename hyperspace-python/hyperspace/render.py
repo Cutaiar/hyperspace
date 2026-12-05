@@ -39,7 +39,7 @@ trick, so far edges render correctly without MSAA. The quads —
 and the points', once point sprites — are expanded in the vertex shader
 from the edge's two 3D ends, so they carry a real depth; their widths
 are pixels × the zoom in world space (the default) or
-pixels whatever the zoom in screen space (`view.screen_strokes`). The scene's depth buffer
+pixels whatever the zoom in screen space (`shape.1.screen_strokes`). The scene's depth buffer
 holds the shape's nearest visible surface (`DEPTH_ALPHA`), written after
 its colour; the see-through shape itself is still painter-sorted.
 
@@ -522,7 +522,7 @@ uniform int u_pic_on;        // 0 none: pattern and bitmap; 1 the picture per fa
 uniform vec2 u_pic_fb;       // the scene pass's framebuffer size, px
 uniform float u_depth_alpha; // < 0 the colour pass; else the depth pass's threshold
 uniform int u_fading;        // 1: only the fragments that cover less than SOLID_ALPHA
-uniform vec2 u_solid;        // the faces' opacity (view.faces_opacity), the brightness
+uniform vec2 u_solid;        // the faces' opacity (shape.1.faces_opacity), the brightness
 uniform vec3 u_eye;          // the eye's point in the world (_eye_point)
 """
 
@@ -625,7 +625,7 @@ def _eye_point(vp: np.ndarray) -> tuple[float, float, float]:
 
 
 def _faces_opacity(s: ViewState) -> float:
-    """`view.faces_opacity`, held to [0, 1]: what the face fill's alpha is
+    """`shape.1.faces_opacity`, held to [0, 1]: what the face fill's alpha is
     mixed toward 1 by (`FACE_FS_TAIL`)."""
     return clamp(float(s.faces_opacity), 0.0, 1.0)
 
@@ -1501,6 +1501,10 @@ class Renderer:
         # clear alpha: 1 is the opaque black ground; overlay mode lowers it
         # so whatever is behind the window shows through (overlay.py)
         self.bg_alpha = 1.0
+        # overlay mode's cut-through (output 1's `output.1.cut_through`,
+        # handed over each frame by app._draw_render): the faces lower the
+        # see-through ground's alpha
+        self.cut_through = True
         # the master dim (overlay.Output.dim, handed over each frame by
         # app.frame): 1 is the frame as drawn, 0 is black. Its program is
         # built on first use (dim_pass); dim_error says why it could not be
@@ -4029,14 +4033,14 @@ class Renderer:
         alpha = np.clip((0.10 + 0.90 * t * t) * B, 0.015, 1)
 
         # the reference's depth- and brightness-scaled line width (CSS px)
-        # at scale 1. With `view.screen_strokes` off, in world space (the
+        # at scale 1. With `shape.1.screen_strokes` off, in world space (the
         # default) LINE_VS scales it by the copy's scale — the camera's zoom
         # with it — so a stroke grows and shrinks with the shape as it did
         # before the camera and a zoomed-out field thins out naturally; in screen
         # space it keeps its weight whatever the shape's size in the world.
         # The shape's strokes only: the hands are not drawn here —
         # their tubes are world-sized geometry (ghost.py WIRE_R / BONE_R) that
-        # never follows camera.zoom, and the hand lines are 1 px edges drawn
+        # never follows shape.1.scale, and the hand lines are 1 px edges drawn
         # by ghost.Geometry, not by this width, in both modes
         screen_strokes = getattr(s, "screen_strokes", False)
         # the shaders scale a stroke by its copy (field path, world space);
@@ -4235,7 +4239,7 @@ class Renderer:
         # (`bg_alpha`), never a laid-over scene's zero one (`scene_ground`):
         # a scene in a composite's `over`. There the plain blend squared the alpha
         # against a colour of c·a, so what lay under showed too much
-        if s.cut_through and float(getattr(self, "bg_alpha", 1.0)) < 1.0:
+        if getattr(self, "cut_through", True) and float(getattr(self, "bg_alpha", 1.0)) < 1.0:
             blend = (moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA)
         else:
             blend = (moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA,
@@ -4459,7 +4463,7 @@ class Renderer:
     def _solid_faces(self, fbo: moderngl.Framebuffer, on: bool, prog: moderngl.Program,
                      blend: tuple, draw: Callable[[], None],
                      fade_blend: tuple | None = None) -> bool:
-        """The faces' draw, `draw()`; when `on` (`view.faces_opacity` at 1,
+        """The faces' draw, `draw()`; when `on` (`shape.1.faces_opacity` at 1,
         a depth buffer bound), opaque, in three passes: their depth alone,
         written only where a fragment covers fully (over `SOLID_ALPHA`);
         those fragments' colour over the pass's `blend`, depth-tested (≤)
@@ -4674,7 +4678,7 @@ def _pub_failed(p, why: str, errors: dict) -> None:
 
 
 class _PanPx:
-    """A view whose camera.pan is in px (field.py's unit) — the world pan ×
+    """A view whose shape.1.position is in px (field.py's unit) — the world pan ×
     `ppu` — and is otherwise the view itself."""
 
     def __init__(self, s, ppu: float):

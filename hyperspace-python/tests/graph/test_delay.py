@@ -72,7 +72,7 @@ def _stack_rig(ctx, sec, depth=4, frames=1, values=None):
 
 
 STACKED = {"frame": "wired", "nodes": [{"kind": "delay"}, {"kind": "effect", "file": "trail"}],
-           "wires": [{"from": "shape", "to": "scene.geometry"},
+           "wires": [{"from": "shape.1", "to": "scene.geometry"},
                      {"from": "scene", "to": "output.all.image"},
                      {"from": "scene", "to": "delay.1.image"},
                      {"from": "delay.1", "to": "trail.1.stack"},
@@ -114,7 +114,7 @@ def test_the_first_frame_and_a_frame_after_nothing_read_nothing(ctx):
     # frame, pixel for pixel); frame 2 shows last frame's scene
     s = _faces()
     plain = _draw(ctx, _renderer(ctx), s)[0]
-    r = _renderer(ctx, None, [("scene", "delay.1.image"), ("delay.1", "shape.faces")], DELAY)
+    r = _renderer(ctx, None, [("scene", "delay.1.image"), ("delay.1", "shape.1.faces")], DELAY)
     vs = [View(Switches(), (160, 120), target=_fbo(ctx, 160, 120))]
     (first,) = _frame(ctx, r, s, vs, (160, 120), 0)
     assert np.array_equal(first, plain)
@@ -126,7 +126,7 @@ def test_the_first_frame_and_a_frame_after_nothing_read_nothing(ctx):
     plain_r = _renderer(ctx, _media())
     plain_vs = [View(Switches(), size, target=_fbo(ctx, *size))]
     plain = [_frame(ctx, plain_r, s, plain_vs, size, k)[0] for k in range(4)]
-    pairs = [("media.a", "delay.1.image"), ("delay.1", "shape.faces")]
+    pairs = [("media.a", "delay.1.image"), ("delay.1", "shape.1.faces")]
     still = Still(_rgba(16, 9))
     r = _renderer(ctx, _media(a=still), pairs, DELAY)
     vs = [View(Switches(), size, target=_fbo(ctx, *size))]
@@ -158,13 +158,13 @@ def test_the_delay_write_runs_once_after_its_readers_and_every_end():
     assert isinstance(write, G.DelayWrite) and write.delay == "delay.1"
     assert write.inputs["image"] is g.nodes["scene"]
     assert isinstance(g.nodes["delay.1"], G.Delay)
-    assert g.nodes["shape"].inputs["faces"] is g.nodes["delay.1"]
-    assert order.index("delay.1(write)") > max(order.index("delay.1"), order.index("shape"),
+    assert g.nodes["shape.1"].inputs["faces"] is g.nodes["delay.1"]
+    assert order.index("delay.1(write)") > max(order.index("delay.1"), order.index("shape.1"),
                                              order.index("scene"))
     assert "delay.1(write)" in g.timed and not g.dormant
 
     # once a frame, after every end
-    sec = wired_frame(("shape", "scene.geometry"), ("scene", "output.all.image"),
+    sec = wired_frame(("shape.1", "scene.geometry"), ("scene", "output.all.image"),
                       ("channel.a", "output.2.image"), ("scene", "delay.1.image"),
                       ("delay.1", "output.3.image"), nodes=[{"kind": "delay"}])
     g = G.build_graph(views(3), G.read_graph(sec).wiring())
@@ -403,7 +403,7 @@ def test_a_delay_is_read_fitted_by_cover_into_another_size(ctx):
 
 def test_a_delay_behind_a_resize_holds_a_small_buffer(ctx):
     r = wired_renderer(ctx, None, [("scene", "resize.1.image"), ("resize.1", "delay.1.image"),
-                                   ("delay.1", "shape.faces")], [RESIZE, {"kind": "delay"}])
+                                   ("delay.1", "shape.1.faces")], [RESIZE, {"kind": "delay"}])
     s, vs = resize_state(size=2, aspect=1), resize_views(ctx, WIDE, 1)
     for k in range(2):
         draw_frame(ctx, r, s, vs, WIDE, k)

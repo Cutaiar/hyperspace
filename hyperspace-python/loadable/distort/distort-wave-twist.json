@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/17",
+ "schema": "hyperspace.loadable/18",
  "name": "distort-wave-twist",
  "note": "Each ring from the centre turns against the next. The sub band pushes Amount. The right hand's height brings in the colour split; the left hand's height moves how many rings.",
  "graph": {
@@ -12,12 +12,12 @@
   ],
   "wires": [
    {
-    "from": "shape",
+    "from": "shape.1",
     "to": "scene.geometry"
    },
    {
     "from": "pattern",
-    "to": "shape.faces"
+    "to": "shape.1.faces"
    },
    {
     "from": "scene",
@@ -44,12 +44,12 @@
  "values": {
   "hands.1.on": true,
   "hands.1.alpha": 0.35,
-  "view.shape": 55,
-  "view.faces": true,
+  "shape.1.form": 55,
+  "shape.1.faces": true,
   "view.pattern": 2,
-  "view.speed": 0.3,
-  "view.bright": 1.35,
-  "camera.zoom": 1.5,
+  "shape.1.speed": 0.3,
+  "shape.1.bright": 1.35,
+  "shape.1.scale": 1.5,
   "wave.1.on": true,
   "wave.1.amount": 0.06,
   "wave.1.waves": 3.0,
@@ -77,42 +77,42 @@
   },
   {
    "source": "lane:0",
-   "target": "rot.rate.ZW",
+   "target": "shape.1.rate.ZW",
    "op": "push",
    "value": 0.0625,
    "scale": "master.gain"
   },
   {
    "source": "lane:1",
-   "target": "rot.rate.XW",
+   "target": "shape.1.rate.XW",
    "op": "push",
    "value": 0.0625,
    "scale": "master.gain"
   },
   {
    "source": "lane:2",
-   "target": "rot.rate.YW",
+   "target": "shape.1.rate.YW",
    "op": "push",
    "value": -0.0625,
    "scale": "master.gain"
   },
   {
    "source": "lane:3",
-   "target": "rot.rate.XY",
+   "target": "shape.1.rate.XY",
    "op": "push",
    "value": -0.0625,
    "scale": "master.gain"
   },
   {
    "source": "lane:4",
-   "target": "rot.rate.XZ",
+   "target": "shape.1.rate.XZ",
    "op": "push",
    "value": 0.0625,
    "scale": "master.gain"
   },
   {
    "source": "lane:5",
-   "target": "rot.rate.YZ",
+   "target": "shape.1.rate.YZ",
    "op": "push",
    "value": -0.0625,
    "scale": "master.gain"
@@ -120,7 +120,6 @@
  ],
  "macros": {},
  "units": {
-  "camera.pan": "world",
   "fx.depth": "taper"
  },
  "media": {

@@ -32,17 +32,17 @@ def test_a_sink_row_is_a_meta_row_that_round_trips(tmp_path):
     "lane:*", "target": "<role>:<channel>", "op": "send"}``. bindings.json
     keeps it; it is no route, owns nothing, and a loadable patch never sees it."""
     r = _rig(tmp_path)
-    rows = [Binding("param:view.bright", "bridge:3", SINK_OP),
+    rows = [Binding("param:shape.1.bright", "bridge:3", SINK_OP),
             Binding("lane:*", "bridge:0", SINK_OP),
             Binding("lane:2", "hands-daw:1", SINK_OP, enabled=False)]
     for b in rows:
         r.table.add(b)
     assert all(b.is_sink and not b.is_performer and routing.is_meta_row(b) for b in rows)
-    assert r.table.routes() == [] and r.table.owner("view.bright") is None
+    assert r.table.routes() == [] and r.table.owner("shape.1.bright") is None
     assert [b.sink for b in rows] == [("bridge", 3), ("bridge", 0), ("hands-daw", 1)]
     r.table.write()
     doc = json.loads((tmp_path / "bindings.json").read_text())
-    assert {"source": "param:view.bright", "target": "bridge:3", "op": "send"} in doc["bindings"]
+    assert {"source": "param:shape.1.bright", "target": "bridge:3", "op": "send"} in doc["bindings"]
     assert {"source": "lane:2", "target": "hands-daw:1", "op": "send",
             "enabled": False} in doc["bindings"]
     again = Bindings.load(tmp_path / "bindings.json")
@@ -52,30 +52,30 @@ def test_a_sink_row_is_a_meta_row_that_round_trips(tmp_path):
     assert [b.target for b in again.sinks("bridge")] == ["bridge:3", "bridge:0"]
     # what a sink row cannot be: the referee's door says why
     for bad in (Binding("hand:right.roll", "bridge:0", SINK_OP),
-                Binding("param:view.bright", "view.bright", SINK_OP),
+                Binding("param:shape.1.bright", "shape.1.bright", SINK_OP),
                 Binding("lane:x", "bridge:0", SINK_OP)):
         with pytest.raises(ValueError):
             r.table.add(bad)
 
 
 def test_a_sink_row_on_an_owned_param_asks_nothing(tmp_path):
-    """The referee rules unchanged: a hand performs view.bright, and the
+    """The referee rules unchanged: a hand performs shape.1.bright, and the
     param still goes out on a sink: no `Owned`, the owner untouched."""
     r = _rig(tmp_path)
-    hand = r.table.add(Binding("hand:right.y", "view.bright", "position"))
-    r.table.add(Binding("param:view.bright", "bridge:0", SINK_OP))
-    assert r.table.owner("view.bright") is hand
+    hand = r.table.add(Binding("hand:right.y", "shape.1.bright", "position"))
+    r.table.add(Binding("param:shape.1.bright", "bridge:0", SINK_OP))
+    assert r.table.owner("shape.1.bright") is hand
     with pytest.raises(routing.Owned):
-        r.table.add(Binding("lfo:0", "view.bright", "push"))      # a second performer still asks
+        r.table.add(Binding("lfo:0", "shape.1.bright", "push"))      # a second performer still asks
 
 
 def test_a_sink_reads_the_effective_norm_or_the_lane_after_apply(tmp_path):
     r = _rig(tmp_path)
     r.chain.out[:] = 0.0
     r.chain.out[1] = CEIL / 2
-    p = r.reg["view.bright"]
+    p = r.reg["shape.1.bright"]
     p.set_norm(0.25)
-    rows = [Binding("lane:*", "s:0", SINK_OP), Binding("param:view.bright", "s:2", SINK_OP),
+    rows = [Binding("lane:*", "s:0", SINK_OP), Binding("param:shape.1.bright", "s:2", SINK_OP),
             Binding("lane:1", "s:9", SINK_OP), Binding("param:nope", "s:10", SINK_OP),
             Binding("lane:3", "s:11", SINK_OP, enabled=False)]
     got = routing.sink_values(rows, r.reg, r.chain)
@@ -91,14 +91,14 @@ def test_a_sink_reads_the_effective_norm_or_the_lane_after_apply(tmp_path):
     # lands (the brightness LFO 1 pushes) both reach a sink row at this frame's value
     f = full_rig(tmp_path=tmp_path / "full", full=True)
     table = Bindings([Binding("hand:0", "lfo.1.depth", "position"),
-                      Binding("lfo:0", "view.bright", "push", 0.5),
+                      Binding("lfo:0", "shape.1.bright", "push", 0.5),
                       Binding("param:lfo.1.depth", routing.sink_target("daw", 0), "send"),
-                      Binding("param:view.bright", routing.sink_target("daw", 1), "send")])
+                      Binding("param:shape.1.bright", routing.sink_target("daw", 1), "send")])
     router = Router(f.reg, table)
     router.use_lfos(f.lfos, f.clock)
     one = f.lfos[0]
     one.shape, one.sync, one.phase = lfo.SHAPES.index("square"), 0, 0.0
-    depth, bright = f.reg["lfo.1.depth"], f.reg["view.bright"]
+    depth, bright = f.reg["lfo.1.depth"], f.reg["shape.1.bright"]
     bright.set_value(0.5)
     router.feed("hand", [0.6])
     f.clock.tick(1.0)

@@ -20,11 +20,11 @@ from hyperspace.routing import Binding, is_meta_row
 from hyperspace.undo import SETTLE_S
 from library._1 import ONE_HAND, TWO_HANDS, Two
 
-DESK = [{"source": "cc:*:16", "target": "view.speed", "op": "abs", "feedback": "ring"},
-        {"source": "note:0:86", "target": "view.points", "op": "toggle", "feedback": "led"}]
+DESK = [{"source": "cc:*:16", "target": "shape.1.speed", "op": "abs", "feedback": "ring"},
+        {"source": "note:0:86", "target": "shape.1.points", "op": "toggle", "feedback": "led"}]
 MACROS = {"macro.1": {"label": "Heat", "subs": [
-    {"base": "view.depth4", "from": 0.2, "to": 0.8},
-    {"depth": {"source": "hand:7", "target": "view.bright"}, "from": 0.0, "to": 1.0}]}}
+    {"base": "shape.1.depth4", "from": 0.2, "to": 0.8},
+    {"depth": {"source": "hand:7", "target": "shape.1.bright"}, "from": 0.0, "to": 1.0}]}}
 
 BOTH_WAYS = [("a", "b"), ("b", "a")]
 
@@ -47,22 +47,22 @@ def expected(lib, values):
 
 def test_a_load_sets_every_patch_param_to_the_file_or_its_build_value(rig):
     lib, reg, table = rig.lib, rig.reg, rig.router.table
-    reg["view.bright"].set(3.3)                         # a view base off default
-    reg["view.lines"].set(not reg["view.lines"].value)  # a toggle
-    reg["camera.zoom"].set(0.2)                         # a camera value
-    table.add(Binding("hand:7", "view.speed", "push", 0.3))    # a hand route
+    reg["shape.1.bright"].set(3.3)                         # a view base off default
+    reg["shape.1.lines"].set(not reg["shape.1.lines"].value)  # a toggle
+    reg["shape.1.scale"].set(0.2)                         # a camera value
+    table.add(Binding("hand:7", "shape.1.speed", "push", 0.3))    # a hand route
     keys = [b.to_json() for b in table.bindings
             if b.op not in routing.MOD_OPS and b.layer != "preset"]
-    values = {"view.shape": 4, "fx.on": True, "lfo.1.depth": 0.25}
-    routes = [{"source": "lfo:0", "target": "camera.zoom", "op": "push", "value": 0.1},
-              {"source": "lane:2", "target": "view.bright", "op": "push", "value": 0.2,
+    values = {"shape.1.form": 4, "fx.on": True, "lfo.1.depth": 0.25}
+    routes = [{"source": "lfo:0", "target": "shape.1.scale", "op": "push", "value": 0.1},
+              {"source": "lane:2", "target": "shape.1.bright", "op": "push", "value": 0.2,
                "enabled": False}]
     put(rig.home, "PARTIAL", values=values, routes=routes)
     assert rig.loaded_patch.load("PARTIAL") == []
     assert reg.snapshot(part="patch") == expected(lib, values)
     assert rig.view.shape == 4 and reg["lfo.1.depth"].value == 0.25
-    assert reg["view.bright"].value == lib.defaults("view")["view.bright"]
-    assert reg["camera.zoom"].value == lib.defaults("camera")["camera.zoom"]
+    assert reg["shape.1.bright"].value == lib.defaults("view")["shape.1.bright"]
+    assert reg["shape.1.scale"].value == lib.defaults("camera")["shape.1.scale"]
     assert [b.to_json() for b in table.routes()] == routes   # exactly the file's, disabled too
     assert [b.to_json() for b in table.bindings
             if b.op not in routing.MOD_OPS and b.layer != "preset"] == keys
@@ -79,19 +79,19 @@ def test_a_load_sets_every_patch_param_to_the_file_or_its_build_value(rig):
     lib._sync()
     assert lib.default_name("camera") == "default"
     lib.label("camera", "stale")                          # a label from before
-    put(rig.home, "LABELS", schema="hyperspace.preset/9", values={"camera.zoom": 1.25},
+    put(rig.home, "LABELS", schema="hyperspace.preset/9", values={"shape.1.scale": 1.25},
         modules={"camera": "default", "fx": "trip"})
     rig.loaded_patch.load("LABELS")
     assert lib.current("camera") is None
     assert lib.current("fx") is None and not lib.is_dirty("camera")
-    assert reg["camera.zoom"].base == pytest.approx(1.25)
-    left = next(pid for pid, v in fresh.items() if pid != "camera.zoom"
+    assert reg["shape.1.scale"].base == pytest.approx(1.25)
+    left = next(pid for pid, v in fresh.items() if pid != "shape.1.scale"
                 and isinstance(v, float) and pid in reg)
     assert reg[left].base == fresh[left]
     assert reg[left].base != other[left]                  # no default.json
     doc = rig.loaded_patch.document("LABELS")
-    assert "modules" not in doc and doc["schema"] == "hyperspace.loadable/17"
-    reg["camera.zoom"].set(1.5)
+    assert "modules" not in doc and doc["schema"] == "hyperspace.loadable/18"
+    reg["shape.1.scale"].set(1.5)
     assert lib.is_dirty("camera")                           # the dot is live against the load
 
 
@@ -124,23 +124,23 @@ def test_a_file_naming_the_retired_effects_bypass_and_mix_loads_without_a_word(r
     lib, reg, table = rig.lib, rig.reg, rig.router.table
     assert "fx.on" not in reg and "fx.mix" not in reg
     put(rig.home, "OLD FX",
-        values={"fx.on": False, "fx.mix": 0.25, "view.bright": 1.5},
+        values={"fx.on": False, "fx.mix": 0.25, "shape.1.bright": 1.5},
         routes=[{"source": "lfo:0", "target": "fx.mix", "op": "push", "value": 0.3},
-                {"source": "lane:2", "target": "view.speed", "op": "push", "value": 0.2}],
+                {"source": "lane:2", "target": "shape.1.speed", "op": "push", "value": 0.2}],
         desk=[{"source": "note:0:86", "target": "fx.on", "op": "toggle"},
-              {"source": "cc:*:16", "target": "view.speed", "op": "abs"}],
+              {"source": "cc:*:16", "target": "shape.1.speed", "op": "abs"}],
         macros={"macro.1": {"label": "INT", "subs": [
             {"base": "fx.mix", "from": 0.0, "to": 0.8},
             {"depth": {"source": "lfo:0", "target": "fx.mix"}, "from": 0.0, "to": 1.0},
-            {"base": "view.speed", "from": 0.5, "to": 1.5}]}})
+            {"base": "shape.1.speed", "from": 0.5, "to": 1.5}]}})
     lib.warning = ""
     assert rig.loaded_patch.load("OLD FX") == []
     assert rig.loaded_patch.notes == [] and lib.warning == ""
-    assert reg["view.bright"].base == pytest.approx(1.5)
-    assert [b.target for b in table.routes()] == ["view.speed"]
-    assert [b.target for b in table.desk()] == ["view.speed"]
+    assert reg["shape.1.bright"].base == pytest.approx(1.5)
+    assert [b.target for b in table.routes()] == ["shape.1.speed"]
+    assert [b.target for b in table.desk()] == ["shape.1.speed"]
     assert table.macros_doc()["macro.1"] == {
-        "label": "INT", "subs": [{"base": "view.speed", "from": 0.5, "to": 1.5}]}
+        "label": "INT", "subs": [{"base": "shape.1.speed", "from": 0.5, "to": 1.5}]}
     saved = json.loads(rig.loaded_patch.save_as("OLD FX AGAIN").read_text())
     assert not {"fx.on", "fx.mix"} & set(saved["values"])
     assert all(r["target"] not in ("fx.on", "fx.mix")
@@ -149,9 +149,9 @@ def test_a_file_naming_the_retired_effects_bypass_and_mix_loads_without_a_word(r
 
 
 @pytest.mark.parametrize("pid, saved_after_commit, undoes", [
-    ("view.bright", False, "base and shown"),
-    ("view.bright", True, "base"),
-    ("rot.phase.XY", False, None),
+    ("shape.1.bright", False, "base and shown"),
+    ("shape.1.bright", True, "base"),
+    ("shape.1.phase.XY", False, None),
 ])
 def test_a_load_under_a_live_route_lands_the_saved_base_plus_the_route(
         tmp_path, pid, saved_after_commit, undoes):
@@ -191,18 +191,18 @@ def test_a_load_replaces_the_desk_layer_and_the_macros(rig):
     lib, reg, table = rig.lib, rig.reg, rig.router.table
     meta_rows = [b.to_json() for b in table.midi() if b.layer != "preset"]
     table.set_layer("global")
-    put(rig.home, "DESKED", values={"macro.1": 0.5, "view.depth4": 1.0},
-        routes=[{"source": "hand:7", "target": "view.bright", "op": "position"}],
+    put(rig.home, "DESKED", values={"macro.1": 0.5, "shape.1.depth4": 1.0},
+        routes=[{"source": "hand:7", "target": "shape.1.bright", "op": "position"}],
         # MASTER: invariant (the track faders are layered)
-        desk=[*DESK, {"source": "cc:0:14", "target": "view.bright", "op": "abs"}],
+        desk=[*DESK, {"source": "cc:0:14", "target": "shape.1.bright", "op": "abs"}],
         macros=MACROS)
     rig.loaded_patch.load("DESKED")
     assert loadable.desk_json(table.desk()) == DESK and table.layer == "preset"
-    assert any("cc:0:14 → view.bright" in n and "invariant" in n for n in rig.loaded_patch.notes)
+    assert any("cc:0:14 → shape.1.bright" in n and "invariant" in n for n in rig.loaded_patch.notes)
     assert rig.loaded_patch.desk_notes and "cc:0:14" in rig.loaded_patch.desk_notes[0]
     assert [b.to_json() for b in table.midi() if b.layer != "preset"] == meta_rows
     assert table.macros_doc() == MACROS
-    depth4 = reg["view.depth4"]
+    depth4 = reg["shape.1.depth4"]
     assert depth4.norm == pytest.approx(0.5, abs=1e-6)        # 0.2 + 0.5 * (0.8 - 0.2)
     assert not lib.is_dirty("loadable")                        # landed before the clean reference
     assert rig.router.follow_macros() == []                   # nothing left to land next frame
@@ -221,13 +221,13 @@ def test_a_load_never_touches_a_shared_meta_param(rig, tmp_path):
     m = reg["hands.mirror"]
     assert in_group(m, "hands") and "hands.mirror" not in reg.snapshot(part="patch")
     m.set(True)
-    put(rig.home, "MIRRORED", values={"hands.mirror": False, "view.shape": 2})
+    put(rig.home, "MIRRORED", values={"hands.mirror": False, "shape.1.form": 2})
     rig.loaded_patch.load("MIRRORED")
     assert m.value is True
 
     # tempo and the desk's slew keep their values through patch and install loads
     shared = {pid: reg[pid].value for pid in ("tempo.bpm", "desk.slew")}
-    put(rig.home, "SHARED", values={"view.shape": 2})
+    put(rig.home, "SHARED", values={"shape.1.form": 2})
     rig.loaded_patch.load("SHARED")
     lib.install.load_slot(0)
     assert {pid: reg[pid].value for pid in shared} == shared
@@ -258,7 +258,7 @@ def test_tempo_is_one_clock_no_patch_load_or_deck_switch_moves(tmp_path):
     one.reg["lfo.trigger"].fire()
     held = (clock.bpm, clock.t0, clock.nudge, clock.epoch)
     assert held[0] == pytest.approx(128.0)
-    put(m.r.home, "SLOW", values={"tempo.bpm": 90.0, "view.shape": 2}, lfos=[1, 2])
+    put(m.r.home, "SLOW", values={"tempo.bpm": 90.0, "shape.1.form": 2}, lfos=[1, 2])
     m.r.lib.poll()
     for deck in (one, two):
         deck.loaded_patch.load("SLOW")

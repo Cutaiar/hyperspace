@@ -1110,6 +1110,8 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
     of the display it is on (`Handoff.surface`, step 6), after the publishers took the
     picture, so what is published is never one projector's calibration."""
     first = slots[0]
+    # overlay mode's cut-through is the floating window's, output 1's
+    renderer.cut_through = bool(getattr(first.switches, "cut_through", True))
     glfw.make_context_current(root.win)
     # the panel's NDI on/off asks (MEDIA ▸ Live), made so with the render context current
     for sl in slots:
@@ -1498,8 +1500,8 @@ class Mouse:
     def use(self, reg: Registry, view: ViewState) -> None:
         """The camera params it writes and the view it reads: `reg`'s."""
         self.reg, self.view = reg, view
-        self.yaw, self.pitch, self.zoom = reg["camera.yaw"], reg["camera.pitch"], reg["camera.zoom"]
-        self.pan_x, self.pan_y = reg["camera.pan.x"], reg["camera.pan.y"]
+        self.yaw, self.pitch, self.zoom = reg["shape.1.yaw"], reg["shape.1.pitch"], reg["shape.1.scale"]
+        self.pan_x, self.pan_y = reg["shape.1.position.x"], reg["shape.1.position.y"]
 
     def _on_scroll(self, _win, _dx: float, dy: float) -> None:
         self._wheel += dy
@@ -1906,7 +1908,7 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
     # window manager's, and does not come through here.
     shift = keys.shift()
     # Cmd+R restarts; it claims R's edge first, so the table's `key:R`
-    # (camera.reset) never hears it — a press with ⌘ held is the loop's
+    # (shape.1.reset) never hears it — a press with ⌘ held is the loop's
     if keys.super() and keys.pressed(glfw.KEY_R):
         h.restart()
     # ⌘[ / ⌘] go back / forward through the side pane's views, as a browser
@@ -1932,7 +1934,7 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
         if hold > 0.0:
             ramp = min(hold / D4_RAMP, 1.0)
             rate = D4_RATE0 + (D4_RATE1 - D4_RATE0) * ramp * ramp
-            _ride_depth(on_keys.reg["view.depth4"], sgn * rate * dt)
+            _ride_depth(on_keys.reg["shape.1.depth4"], sgn * rate * dt)
 
     # ---- the devices, polled (devices.py): the pad (a second
     # hand on the same controls — imgui never claims it, so it works even
@@ -2132,7 +2134,7 @@ def palms_in_world(src, mirror: bool = False) -> dict:
 
 def _step_world(h: Host, dt: float) -> None:
     """The world's frame (ARCHITECTURE §2 step 13a): the shape
-    object's home is `camera.zoom` / `camera.pan` as they landed this frame
+    object's home is `shape.1.scale` / `shape.1.position` as they landed this frame
     (the on-air deck's view), the hands' puppets read the palms through the
     ghost hands' calibration (`palms_in_world`), then the physics steps."""
     world = h.world

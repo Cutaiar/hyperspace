@@ -1,60 +1,60 @@
 {
- "schema": "hyperspace.loadable/17",
+ "schema": "hyperspace.loadable/18",
  "name": "kinetic-clutch",
  "note": "A DualSense Edge with its back buttons as clutches. Hold the right back button and turn the pad: the shape turns with it, one to one, and stays where you leave it when you let go. Hold the left back button and tilt the pad: the tilt is how fast the shape turns through 4D, and it stops when you let go. With neither held the pad moves freely and the shape is still.",
  "values": {
   "hands.1.on": true,
   "hands.1.alpha": 0.35,
-  "view.shape": 10,
-  "view.faces": true,
+  "shape.1.form": 10,
+  "shape.1.faces": true,
   "view.pattern": 5,
-  "view.speed": 1.0,
-  "camera.zoom": 0.75,
-  "view.plane.XY": true,
-  "view.plane.XZ": true,
-  "view.plane.YZ": true,
-  "view.plane.XW": true,
-  "view.plane.YW": true,
-  "view.plane.ZW": true,
-  "rot.rate.XY": 0.0,
-  "rot.rate.XZ": 0.0,
-  "rot.rate.YZ": 0.0,
-  "rot.rate.XW": 0.0,
-  "rot.rate.YW": 0.0,
-  "rot.rate.ZW": 0.0
+  "shape.1.speed": 1.0,
+  "shape.1.scale": 0.75,
+  "shape.1.plane.XY": true,
+  "shape.1.plane.XZ": true,
+  "shape.1.plane.YZ": true,
+  "shape.1.plane.XW": true,
+  "shape.1.plane.YW": true,
+  "shape.1.plane.ZW": true,
+  "shape.1.rate.XY": 0.0,
+  "shape.1.rate.XZ": 0.0,
+  "shape.1.rate.YZ": 0.0,
+  "shape.1.rate.XW": 0.0,
+  "shape.1.rate.YW": 0.0,
+  "shape.1.rate.ZW": 0.0
  },
  "routes": [
   {
    "source": "motion:spin.roll",
-   "target": "rot.rate.XY",
+   "target": "shape.1.rate.XY",
    "op": "push",
    "value": -0.1523,
    "when": "pad:RP"
   },
   {
    "source": "motion:spin.yaw",
-   "target": "rot.rate.XZ",
+   "target": "shape.1.rate.XZ",
    "op": "push",
    "value": 0.2008,
    "when": "pad:RP"
   },
   {
    "source": "motion:spin.pitch",
-   "target": "rot.rate.YZ",
+   "target": "shape.1.rate.YZ",
    "op": "push",
    "value": 0.3045,
    "when": "pad:RP"
   },
   {
    "source": "motion:roll",
-   "target": "rot.rate.XW",
+   "target": "shape.1.rate.XW",
    "op": "push",
    "value": 0.015,
    "when": "pad:LP"
   },
   {
    "source": "motion:pitch",
-   "target": "rot.rate.YW",
+   "target": "shape.1.rate.YW",
    "op": "push",
    "value": 0.019,
    "when": "pad:LP"
@@ -62,7 +62,6 @@
  ],
  "macros": {},
  "units": {
-  "camera.pan": "world",
   "fx.depth": "taper"
  },
  "media": {
@@ -78,12 +77,12 @@
   ],
   "wires": [
    {
-    "from": "shape",
+    "from": "shape.1",
     "to": "scene.geometry"
    },
    {
     "from": "pattern",
-    "to": "shape.faces"
+    "to": "shape.1.faces"
    },
    {
     "from": "scene",

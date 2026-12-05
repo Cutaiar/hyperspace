@@ -35,7 +35,7 @@ def test_deleting_a_node_closes_the_chain_over_it_and_keeps_what_others_name(tmp
     assert not [w for w in wires if w.dst in ("wave.waves", "displace.1.field")]
 
     put(rig.home, "Only", graph={"frame": "wired", "nodes": [], "wires": [
-        {"from": "shape", "to": "scene.geometry"}, {"from": "scene", "to": "tofield.1.image"},
+        {"from": "shape.1", "to": "scene.geometry"}, {"from": "scene", "to": "tofield.1.image"},
         {"from": "tofield.1", "to": "wave.1.waves"}]})
     rig.lib.load(LOADABLE, "Only")
     assert "wave.1" in graphview._named(rig.loaded_patch.graph.doc)

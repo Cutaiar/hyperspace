@@ -57,8 +57,12 @@ import re
 from typing import Any
 
 from hyperspace.graph import RESERVED
-from hyperspace.view import ID_RULE_KINDS, KEY_KNOBS
+from hyperspace.view import KEY_KNOBS
 
+# the kinds this step numbers (the shape's own step is `shapeids`, after
+# every older one, which reads a bare `shape`)
+ID_RULE_KINDS = ("composite", "switch", "delay", "resize", "matte", "cut", "segment",
+                 "handmask", "bodymask", "cloud")
 _KINDS = frozenset(ID_RULE_KINDS)
 _NUMBERED = re.compile(rf"(?:{'|'.join(ID_RULE_KINDS)})\.[1-9][0-9]*")
 _OLD_PIN = re.compile(r"segment\.(fg|bg|mask)")

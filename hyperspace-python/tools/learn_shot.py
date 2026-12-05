@@ -41,11 +41,11 @@ OUT = Path(__file__).resolve().parents[1] / "docs" / "plans" / "assets" / "17-le
 
 # which shot: (the param whose menu opens, its page, the submenu to open, the file)
 SHOTS = {
-    "unbind": ("view.speed", "view", "Unbind", "menu-unbind.png"),
+    "unbind": ("shape.1.speed", "view", "Unbind", "menu-unbind.png"),
     # Learn desk and Learn hand ▸ left / right…
-    "learn": ("view.speed", "view", "Learn hand", "menu-learn.png"),
+    "learn": ("shape.1.speed", "view", "Learn hand", "menu-learn.png"),
     # …and a learn armed for the left hand: the red frame and the footer's line (no menu)
-    "armed": ("view.speed", "view", None, "learn-armed.png"),
+    "armed": ("shape.1.speed", "view", None, "learn-armed.png"),
 }
 
 

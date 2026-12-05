@@ -24,7 +24,7 @@ def test_a_live_frame_refuses_a_wire_on_a_look_back_as_no_node():
     """A wire naming the look-back, its capture or an echo names no node
     of a wired frame: each is dropped with a note, the rest standing."""
     spec = G.read_graph({"frame": "wired",
-                         "wires": [{"from": "shape", "to": "scene.geometry"},
+                         "wires": [{"from": "shape.1", "to": "scene.geometry"},
                                    {"from": "scene", "to": "lookback.capture"},
                                    {"from": "lookback", "to": "output.all.image"},
                                    {"from": "echo.2", "to": "output.2.image"},
@@ -32,7 +32,7 @@ def test_a_live_frame_refuses_a_wire_on_a_look_back_as_no_node():
     assert [n.partition(" — ")[2].partition(":")[0] for n in spec.notes] == [
         "no input 'lookback.capture'", "no node 'lookback'", "no node 'echo.2'",
         "no node 'lookback.echo.1'"]
-    assert spec.wires == (G.Wire("shape", "scene.geometry"),)
+    assert spec.wires == (G.Wire("shape.1", "scene.geometry"),)
 
 
 def _pairs(section):
@@ -148,17 +148,17 @@ def test_the_old_echo_and_dream_readers_fold_into_the_two_nodes():
     out, _ = M.seven({"schema": "hyperspace.preset/5", "values": {"dream.on": False},
                       "graph": {"nodes": [{"kind": "echo", "index": 3}, {"kind": "dream"}],
                                 "wires": [{"from": "frame", "to": "fx.image"},
-                                          {"from": "echo.3", "to": "shape.faces"},
+                                          {"from": "echo.3", "to": "shape.1.faces"},
                                           {"from": "dream", "to": "output.2.image"}]}}, {})
     got = _pairs(out["graph"])
-    assert ("lookback.echo.3", "shape.faces") in got and ("scene", "lookback.image") in got
+    assert ("lookback.echo.3", "shape.1.faces") in got and ("scene", "lookback.image") in got
     assert ("lookback", "dream.image") in got and ("dream", "output.2.image") in got
     assert ("scene", "output.all.image") in got                     # the look-back was off
     assert not any(n.get("kind") == "echo" for n in out["graph"]["nodes"])
     assert out["values"]["dream.on"] is True
     done, _ = M.lookbacks(out)
     parts = _pairs(done["graph"])
-    assert ("delay.1", "read.1.stack") in parts and ("read.1", "shape.faces") in parts
+    assert ("delay.1", "read.1.stack") in parts and ("read.1", "shape.1.faces") in parts
     assert ("trail.1", "dream.image") in parts and ("dream", "output.2.image") in parts
     assert ("scene", "output.all.image") in parts
     assert (done["values"]["read.1.at"], done["values"]["read.1.between"]) == (2.0, 1)

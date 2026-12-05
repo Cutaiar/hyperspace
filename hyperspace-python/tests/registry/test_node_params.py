@@ -47,18 +47,20 @@ def test_every_effect_node_is_numbered_from_one_and_its_params_read_off_its_id()
     assert all(view.node_owner(name) is None for name in fx.names())
     seen = set()
     for p in reg:
-        if p.group != "fx" or p.id == "fx.face_map":
+        if p.group != "fx":
             continue
         node = view.node_owner(p.id)
         assert node in fx.specs and is_node_param(p.id), p.id
         assert p.id.startswith(f"{node}.") and not p.id.startswith("fx."), p.id
         seen.add(node)
     assert seen == set(fx.names())
-    assert view.node_owner("fx.face_map") is None and not is_node_param("fx.face_map")
+    # the faces' picture map is the shape's, read off its id; no store holds it
+    assert view.node_owner("shape.1.face_map") == view.SHAPE
+    assert not is_node_param("shape.1.face_map") and view.before_id_rule("fx.face_map")
     # the old names are no node's, and say so
     for old in ("fx.acid.mix", "fx.acid.2.mix", "acid.key.level"):
         assert view.node_owner(old) in (None, "acid") and view.before_id_rule(old)
-    assert not view.before_id_rule("acid.1.mix") and not view.before_id_rule("fx.face_map")
+    assert not view.before_id_rule("acid.1.mix") and not view.before_id_rule("shape.1.face_map")
 
 
 def test_node_mode_rows_take_only_their_own_instances_params():
@@ -152,8 +154,8 @@ def _clouds():
         "inst_amp", "inst_rate", "inst_fit", "inst_spacing", "inst_persp")]
     assert ids[16:] == [f"cloud.2.{k}" for k in (x.split(".", 2)[2] for x in ids[:16])]
     for k in ("yaw", "pitch", "pan.x", "instances", "inst_layout", "inst_spacing"):
-        mine, shapes = reg[f"cloud.2.{k}"], reg[f"camera.{k}" if k in ("yaw", "pitch", "pan.x")
-                                                 else f"view.{k}"]
+        mine, shapes = reg[f"cloud.2.{k}"], reg[{"yaw": "shape.1.yaw", "pitch": "shape.1.pitch",
+                                                 "pan.x": "shape.1.position.x"}.get(k, f"view.{k}")]
         assert (mine.lo, mine.hi, mine.kind, mine.choices) == \
             (shapes.lo, shapes.hi, shapes.kind, shapes.choices), k
     assert reg["cloud.1.size"].value == 2.0 and reg["cloud.1.scale"].value == 0.3

@@ -29,9 +29,9 @@ def test_ids_are_unique_and_stable_and_every_layout_row_names_one(rig):
     reg = rig[0]
     ids = reg.ids()
     assert len(ids) == len(set(ids))
-    for must in ("view.bright", "view.shape", "master.gain", "band.preset", "band.reload",
+    for must in ("shape.1.bright", "shape.1.form", "master.gain", "band.preset", "band.reload",
                  "band.0.atk", "band.5.thr", "band.sel.pre", "band.select",
-                 "preset.load.0", "preset.save.7", "camera.zoom", "view.plane.ZW"):
+                 "preset.load.0", "preset.save.7", "shape.1.scale", "shape.1.plane.ZW"):
         assert must in reg, must
     r = Registry()
     r.toggle("x", "x", lambda: True, lambda v: None)
@@ -51,15 +51,15 @@ def test_declared_params_start_at_the_undriven_look_and_write_their_objects(rig)
     reg.text("view.test_file", "Test file", lambda: view.test_file,
              lambda v: setattr(view, "test_file", v), group="view")
     for name in ("XY", "XZ", "YZ", "XW", "YW", "ZW"):
-        assert reg[f"rot.rate.{name}"].value == 1.0
-        assert reg[f"rot.phase.{name}"].value == 0.0
+        assert reg[f"shape.1.rate.{name}"].value == 1.0
+        assert reg[f"shape.1.phase.{name}"].value == 0.0
     for k in range(8):
         assert reg[f"pattern.mod.{k}"].value == 1.0
-    assert reg["camera.pan.x"].value == 0.0 and reg["camera.pan.y"].value == 0.0
+    assert reg["shape.1.position.x"].value == 0.0 and reg["shape.1.position.y"].value == 0.0
     assert reg["view.test_file"].kind is Kind.TEXT
-    reg["camera.pan.x"].set_value(2.5)     # world units, ±12
+    reg["shape.1.position.x"].set_value(2.5)     # world units, ±12
     assert view.pan[0] == 2.5
-    reg["rot.rate.XY"].set_value(-2.0)   # signed: a plane can run backwards
+    reg["shape.1.rate.XY"].set_value(-2.0)   # signed: a plane can run backwards
     assert view.rate[0] == -2.0
 
     # the band params write the live chain
@@ -157,10 +157,10 @@ def test_removing_a_param_drops_it_and_hands_its_object_the_base(rig):
     assert reg.group("view") and all(p.group == "view" for p in reg.group("view"))
 
     # removing a modulated param hands its object the base back
-    b = reg["view.bright"]
+    b = reg["shape.1.bright"]
     b.set_value(1.0)
     _frame(reg, (b, 0.3))
     assert view.bright != 1.0
-    reg.remove("view.bright")
+    reg.remove("shape.1.bright")
     assert view.bright == 1.0
-    assert "view.bright" not in [p.id for p in reg.group("view")]
+    assert "shape.1.bright" not in [p.id for p in reg.group("view")]
