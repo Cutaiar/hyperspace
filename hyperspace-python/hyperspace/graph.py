@@ -138,6 +138,7 @@ from .view import (
     BODYMASK_QUADS,
     DELAY_BEATS,
     DELAY_EVERY,
+    GRAPH_WORDS,
     HANDMASK_EYES,
     HANDMASK_FEATHER,
     HANDMASK_GROW,
@@ -434,23 +435,8 @@ class GraphError(ValueError):
 
 _INSTANCE = r"(?:[2-9]|[1-9][0-9]+)"
 MAX_SLOTS = 8         # the most pictures one effect node draws on (as a switch's eight)
-# the wire ends that are no effect — `frame`, the pipeline end `fx`, the
-# faces' `shape`, `pattern`, `switch` — so no effect file may
-# take them. Also feedback's `delay`, `resize`, `echo` and `lookback` (an
-# old frame's, which only the migration reads; `dream` is an effect file,
-# its own name), `copy` (an old frame's, now an effect's slot), the source
-# word `ground`, the composite, the mask nodes `matte` (`matte.<n>`), `cut` (`cut.<n>`)
-# and `segment` (`segment.<n>`), the hand mask (`handmask.<n>`) and the
-# body mask (`bodymask.<n>`); and the kinds whose numbered names are their
-# own (`hands.2`, `scene.2`, `output.1`, `channel.a`, the canvas, the old
-# table's `ghost`, `history` and `media`), so `hands.1` is no effect node;
-# and the canvas's other numbered nodes, no render node's (`lfo.1`, `env.2`,
-# `mod.3`, `macro.1`, `group.1`)
-RESERVED = ("frame", "fx", "pattern", "shape", "switch", "delay", "resize", "echo",
-            "lookback", "copy", "ground", "matte", "cut", "segment", "cloud", "handmask",
-            "bodymask", "composite", "hands", "scene", "output", "channel", "camera",
-            "canvas", "ghost", "history", "media", "lfo", "env", "mod", "macro", "group",
-            "seq", "band", "key", "slot")
+# the graph's words, no effect file's (`view.GRAPH_WORDS`)
+RESERVED = GRAPH_WORDS
 # an effect node: `<file>.<n>`, numbered from 1 (the id rule)
 _PLACE_EFFECT = re.compile(rf"(?!(?:{'|'.join(RESERVED)})(?![a-z0-9_]))"
                            r"[a-z][a-z0-9_]*\.[1-9][0-9]*")

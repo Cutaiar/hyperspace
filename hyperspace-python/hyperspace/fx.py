@@ -114,7 +114,7 @@ import numpy as np
 
 from . import dreamhook, mandel, tapers, writes
 from .glsl import QUAD_VS, common, common_mtime, gl_error
-from .view import EffectState, node_name, note_effect_files
+from .view import GRAPH_WORDS, EffectState, node_name, note_effect_files
 
 FX_DIR = Path(__file__).parent / "shaders" / "fx"
 LIB_FILE = "_lib.glsl"          # helpers prepended to every effect; not an effect
@@ -827,6 +827,11 @@ class FxState(writes.Observed):
                 self.errors[name] = (f"{fname}: file names are lower_snake_case, no dot and "
                                      "not digits alone (acid.2 would read as the second "
                                      "acid node)")
+                continue
+            if name in GRAPH_WORDS:
+                # a word the graph keeps (`lfo`, `scene`) names no effect node
+                self.errors[name] = (f"{fname}: {name} is a word the graph keeps for its own "
+                                     "nodes; rename the file")
                 continue
             try:
                 found[name] = parse(name, (self.dir / fname).read_text())

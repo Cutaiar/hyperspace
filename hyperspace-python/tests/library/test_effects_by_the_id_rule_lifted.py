@@ -196,3 +196,29 @@ def test_an_effect_nodes_values_live_in_the_view_store():
     # a node the graph lets go leaves the store with its params
     declare(reg, fx, fx.hold({"acid.1"}))
     assert "acid.2" not in v.nodes and "acid.2.mix" not in reg and "acid.1.mix" in reg
+
+
+def test_a_patch_inlet_fed_by_a_numbered_effect_wires_as_saved_after_the_lift(tmp_path):
+    """An inlet's `was` names the node that fed it, an outlet's the port it
+    fed: both keep a numbered effect's id through the lift, and wire as saved
+    reconnects the inlet to the host's `acid.2`."""
+    from types import SimpleNamespace as NS
+
+    from support.graph_edit import free_rig
+
+    six = {"schema": "hyperspace.patch/6", "name": "p",
+           "nodes": [{"kind": "effect", "file": "wobble"}], "wires": [],
+           "ports": [{"id": "in", "type": "image", "to": "wobble.image", "was": "acid.2"},
+                     {"id": "out", "type": "image", "from": "wobble", "was": "acid.2.image"},
+                     {"id": "in2", "type": "image", "to": "wobble.aux", "was": "acid"}]}
+    ports = fragments.forward(six)["ports"]
+    assert [(p.get("to") or p.get("from"), p["was"]) for p in ports] == [
+        ("wobble.1.image", "acid.2"), ("wobble.1", "acid.2.image"), ("wobble.1.aux", "acid.1")]
+    rig, e, _ = free_rig(tmp_path, ("scene", "acid.2.image"), ("acid.2", "output.all.image"),
+                         nodes=[{"kind": "effect", "file": "acid", "instance": 2},
+                                {"kind": "effect", "file": "wobble"}])
+    e.loaded_patch = NS(groups=[{"id": "group.1", "name": "p", "nodes": ["render:wobble.1"],
+                                 "ports": ports[:1]}], layout={})
+    assert e.wire_as_saved("group.1") is None
+    assert ("acid.2", "wobble.1.image") in {(w.src, w.dst)
+                                            for w in rig.loaded_patch.graph.spec.wires}

@@ -925,7 +925,7 @@ a per-node param is the patch's part whatever its node
 (`graph.Frame.nodes`, `Frame.state`, `ViewState.selects`). **An effect
 node** is under the same rule, its kind its effect file
 (`view.is_effect_kind`: the effects folder's files and any an `FxState`
-met): `<file>.<n>` from 1 (`acid.1`), its params `<node id>.<key>`
+met, never a graph word, `view.GRAPH_WORDS`, which `FxState.load` refuses in words): `<file>.<n>` from 1 (`acid.1`), its params `<node id>.<key>`
 (`acid.1.mix`, group `fx`, `fx.declare`), its values a `view.EffectState`
 in `ViewState.nodes` under its id — `FxState.values` is that store's
 effect states (`FxState.bind`, which `params.build_patch` calls with the

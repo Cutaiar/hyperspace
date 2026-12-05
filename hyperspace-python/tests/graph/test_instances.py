@@ -116,6 +116,18 @@ def test_a_name_that_would_read_as_an_instance_is_refused(tmp_path):
     fx.load()                                  # a re-scan: the node stays the node
     assert set(fx.specs) == {"acid.1", "acid.2"} and "node" in fx.errors["acid.2"]
 
+    # a file named by a word the graph keeps (`lfo`, `scene`) is refused in
+    # words, as the graph refuses its node: never listed, never declared
+    for word in ("lfo", "scene"):
+        (tmp_path / f"{word}.glsl").write_text((FX_DIR / "acid.glsl").read_text())
+    fx = FxState(tmp_path)
+    for word in ("lfo", "scene"):
+        assert word in G.RESERVED and "graph keeps" in fx.errors[word], fx.errors
+        assert word not in fx.files and f"{word}.1" not in fx.specs
+        with pytest.raises(ValueError, match="graph's wires keep"):
+            G.EffectAt(word, 1)
+    assert set(fx.files) == {"acid"}
+
     # `u_2` would make `<file>.<n>.2`, a key that reads as a node's number:
     # the file does not load
     src = "uniform float u_2; // @param 0 1 0.5 \"Two\"\nvec4 effect(vec2 uv) { return vec4(0); }"

@@ -151,6 +151,23 @@ ID_RULE_KINDS = ("composite", "switch", "delay", "resize", "matte", "cut", "segm
 # a keyed node's black is clear knobs, in the panel's order
 KEY_KNOBS = ("level", "soft", "measure", "feather", "keep", "invert", "ramp")
 _ID_RULE_PARAM = re.compile(rf"(?:{'|'.join(ID_RULE_KINDS)})\.[1-9][0-9]*(?=\.)")
+# the wire ends that are no effect — `frame`, the pipeline end `fx`, the
+# faces' `shape`, `pattern`, `switch` — so no effect file may
+# take them. Also feedback's `delay`, `resize`, `echo` and `lookback` (an
+# old frame's, which only the migration reads; `dream` is an effect file,
+# its own name), `copy` (an old frame's, now an effect's slot), the source
+# word `ground`, the composite, the mask nodes `matte` (`matte.<n>`), `cut` (`cut.<n>`)
+# and `segment` (`segment.<n>`), the hand mask (`handmask.<n>`) and the
+# body mask (`bodymask.<n>`); and the kinds whose numbered names are their
+# own (`hands.2`, `scene.2`, `output.1`, `channel.a`, the canvas, the old
+# table's `ghost`, `history` and `media`), so `hands.1` is no effect node;
+# and the canvas's other numbered nodes, no render node's (`lfo.1`, `env.2`,
+# `mod.3`, `macro.1`, `group.1`)
+GRAPH_WORDS = ("frame", "fx", "pattern", "shape", "switch", "delay", "resize", "echo",
+               "lookback", "copy", "ground", "matte", "cut", "segment", "cloud", "handmask",
+               "bodymask", "composite", "hands", "scene", "output", "channel", "camera",
+               "canvas", "ghost", "history", "media", "lfo", "env", "mod", "macro", "group",
+               "seq", "band", "key", "slot")
 # An effect node is `<file>.<n>` by the same rule, its kind its effect
 # file's name (`acid.1`, `acid.2`), its params `<node id>.<key>` over its
 # `EffectState` in the same store; an effect's slot past the first is
@@ -182,7 +199,8 @@ def note_effect_files(names) -> None:
 def is_effect_kind(head: object) -> bool:
     """Whether `head` names an effect file: one shipped in the effects
     folder or met by an `FxState` (`note_effect_files`)."""
-    return isinstance(head, str) and (head in _shipped_effects() or head in _NOTED)
+    return isinstance(head, str) and head not in GRAPH_WORDS \
+        and (head in _shipped_effects() or head in _NOTED)
 
 
 def node_name(kind: str, n: int) -> str:

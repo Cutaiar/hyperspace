@@ -95,14 +95,6 @@ def end(dst: Any, others: frozenset[str] = frozenset()) -> Any:
     return dst if got == head else f"{got}.{port}"
 
 
-def ref(x: Any, others: frozenset[str] = frozenset()) -> Any:
-    """A name that is a node or a port (a patch port's `was`) in today's form."""
-    if not isinstance(x, str) or _NUMBERED.fullmatch(x):
-        return x
-    got = node(x, others)
-    return got if got != x else end(x, others)
-
-
 def _fx(x: str) -> str:
     """An effect's param under `fx.` in today's form: `fx.acid.mix` →
     `acid.1.mix`, `fx.acid.2.mix` → `acid.2.mix`; `fx.face_map` (no
@@ -207,7 +199,8 @@ def _port(p: Any, others: frozenset[str]) -> Any:
     if "to" in out:
         out["to"] = end(out["to"], others)
     if "was" in out:
-        out["was"] = ref(out["was"], others)
+        # an inlet's `was` is the node that fed it; an outlet's, the port it fed
+        out["was"] = (end if "from" in out else node)(out["was"], others)
     return out
 
 
