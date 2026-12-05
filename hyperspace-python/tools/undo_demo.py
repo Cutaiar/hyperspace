@@ -53,7 +53,6 @@ from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.fx import FxState
-from hyperspace.ghost import GhostState
 from hyperspace.hands.core import features
 from hyperspace.learn import Learn
 from hyperspace.library import LOADABLE, TRASH, Library, Marks
@@ -136,8 +135,7 @@ def boot() -> SimpleNamespace:
     audio = SimpleNamespace(chain=chain, on=False, mode="", error="", label="", sr=48000.0)
     view = ViewState()
     lib = Library(HOME, period=0.0)
-    reg = build_registry(view, control, audio, lib.install, fx=FxState(),
-                         ghost=GhostState())
+    reg = build_registry(view, control, audio, lib.install, fx=FxState())
     lib.on_layout("band", control.apply_layout)
     lib.extra("band", lambda: {"layout": chain.layout()})
     control.library = lib

@@ -47,7 +47,7 @@ def _view(**kw) -> ViewState:
 
 def test_the_shapes_home_is_read_from_zoom_and_pan_with_y_up():
     w = W.World.default()
-    h = NS(world=w, view=NS(zoom=1.5, pan=[0.25, -0.5]), renderer=NS(ghost=None))
+    h = NS(world=w, view=NS(zoom=1.5, pan=[0.25, -0.5]), renderer=NS(hands_source=None))
     app._step_world(h, 1 / 60)
     home = w["shape"].home
     assert home.scale == 1.5 and np.allclose(home.position, (0.25, 0.5, 0.0, 0.0))

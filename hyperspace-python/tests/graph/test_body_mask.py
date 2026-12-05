@@ -184,8 +184,8 @@ def test_a_body_mask_round_trips_and_takes_only_a_cloud():
     assert {"kind": "bodymask"} in spec.to_json()["nodes"]
     assert G.BodyMaskAt(2).to_json() == {"kind": "bodymask", "instance": 2}
     assert G.read_graph(spec.to_json()).bodymasks == spec.bodymasks
-    bad = G.read_graph(wired(("hands", "bodymask.1.cloud"), ("bodymask.1", "output.2.image"),
+    bad = G.read_graph(wired(("hands.1", "bodymask.1.cloud"), ("bodymask.1", "output.2.image"),
                              *FACTORY_FRAME, nodes=[BODYMASK]))
     took = G.BODYMASK_TAKES_CLOUD.format(dst="bodymask.1.cloud")
-    assert bad.notes == (f"wire hands → bodymask.1.cloud — {took}",)
+    assert bad.notes == (f"wire hands.1 → bodymask.1.cloud — {took}",)
     assert not G._PLACE_EFFECT.fullmatch("bodymask")

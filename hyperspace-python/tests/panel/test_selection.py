@@ -135,7 +135,7 @@ def test_page_nodes_are_the_meta_controllers_nodes_with_a_section():
         assert ui_graph.page_node(n) == key, n.id
         assert ui_graph.home_page(n) is None, n.id
         assert key in ui_pane.KEYS
-    for n in (V("render:hands", "render", "hands"), V("render:hands.2", "render", "hands.2"),
+    for n in (V("render:hands.1", "render", "hands"), V("render:hands.2", "render", "hands.2"),
               V("device:pad", "device", "pad"), V("device:apc40", "device", "apc40"),
               V("group:fx", "group", "fx"), V("group:tempo", "group", "tempo"),
               V("lfo.1", "lfo", "lfo 1"), V("render:channel.a", "channel", "a"),

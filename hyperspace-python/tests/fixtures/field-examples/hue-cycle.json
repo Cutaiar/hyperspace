@@ -1,10 +1,10 @@
 {
- "schema": "hyperspace.loadable/16",
+ "schema": "hyperspace.loadable/17",
  "name": "hue-cycle",
- "note": "Hue cycle, taken apart: Hue turn turns the hues by its clock, and its bands are field nodes \u2014 a diagonal Line and Rings, mixed by two Scales, added, \u00d7 Spread (a third Scale) \u2014 wired into its Turn. The sub band pumps the bands' \u00d7; the right hand's height turns the hues.",
+ "note": "Hue cycle, taken apart: Hue turn turns the hues by its clock, and its bands are field nodes — a diagonal Line and Rings, mixed by two Scales, added, × Spread (a third Scale) — wired into its Turn. The sub band pumps the bands' ×; the right hand's height turns the hues.",
  "values": {
-  "ghost.on": true,
-  "ghost.alpha": 0.35,
+  "hands.1.on": true,
+  "hands.1.alpha": 0.35,
   "view.shape": 55,
   "view.faces": true,
   "view.pattern": 2,
@@ -72,9 +72,9 @@
   {"from": "scale.3", "to": "hueturn.1.turn", "depth": 360.0},
   {"from": "shape", "to": "scene.geometry"},
   {"from": "pattern", "to": "shape.faces"},
-  {"from": "hands", "to": "hands.layer.hands"},
-  {"from": "hands.layer", "to": "output.all.hands"},
-  {"from": "hands.layer", "to": "output.all.guide"},
+  {"from": "hands.1", "to": "hands.1.layer.hands"},
+  {"from": "hands.1.layer", "to": "output.all.hands"},
+  {"from": "hands.1.layer", "to": "output.all.guide"},
   {"from": "scene", "to": "hueturn.1.image"},
   {"from": "hueturn.1", "to": "output.all.image"}
  ]}

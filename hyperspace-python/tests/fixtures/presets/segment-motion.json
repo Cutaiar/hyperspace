@@ -1,7 +1,7 @@
 {
- "schema": "hyperspace.loadable/16",
+ "schema": "hyperspace.loadable/17",
  "name": "segment-motion",
- "note": "plan 39 T4's proof preset (a test fixture, never a factory preset): a motion segment \u2014 the scene laid over the still on channel a (scene \u2192 composite.over, channel.a \u2192 composite.under), that picture into a segment in motion mode (composite \u2192 segment.image), its foreground into All outputs (segment.fg \u2192 output.all.image). The background model learns the first frame whole; the rig's later frames on its pinned clock are the second picture: the polytope has turned, the still has not \u2014 so the turning polytope is the foreground and the still, background, is cut away (hand check AJ.4)",
+ "note": "plan 39 T4's proof preset (a test fixture, never a factory preset): a motion segment — the scene laid over the still on channel a (scene → composite.over, channel.a → composite.under), that picture into a segment in motion mode (composite → segment.image), its foreground into All outputs (segment.fg → output.all.image). The background model learns the first frame whole; the rig's later frames on its pinned clock are the second picture: the polytope has turned, the still has not — so the turning polytope is the foreground and the still, background, is cut away (hand check AJ.4)",
  "values": {
   "view.shape": 3,
   "view.speed": 0.2,
@@ -111,6 +111,7 @@
  },
  "graph": {"frame": "wired",
  "nodes": [
+  {"kind": "hands"},
   {"kind": "segment"},
   {"kind": "composite"}
  ],

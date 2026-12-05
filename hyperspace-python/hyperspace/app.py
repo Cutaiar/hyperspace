@@ -2114,18 +2114,19 @@ def palm_in_world(skel: dict, cal: np.ndarray):
     return p[:3].copy(), np.array(axes, dtype=np.float64).T
 
 
-def palms_in_world(gh) -> dict:
-    """side → `palm_in_world` for the hands `gh` (a `ghost.Ghost`) has this
-    frame, through the calibration it draws with (`Ghost.calibrated`: the
-    tracking mode, `ghost.mirror`, the box and hands.json's units) — whether or
-    not the ghost hands are shown. A side not seen is missing; no tracker, {}."""
-    src = getattr(gh, "source", None)
+def palms_in_world(src, mirror: bool = False) -> dict:
+    """side → `palm_in_world` for the hands tracker `src` (anything with
+    ``.skeleton``, `Renderer.hands_source`) has this frame, through the
+    calibration every hands node draws with (`ghost.calibration`: the
+    tracking mode, the room's `mirror` — `hands.mirror` —, the box and
+    hands.json's units) — whether or not any hands node is shown. A side
+    not seen is missing; no tracker, {}."""
     skel = (getattr(src, "skeleton", None) or {}) if src is not None else {}
     if not skel:
         return {}
     cfg = getattr(src, "cfg", None) or {}
-    m = ghosts.basis(cfg.get("mode", "desktop"), bool(getattr(gh.state, "mirror", False)))
-    cal = gh.calibrated(ghosts.box_of(src), m, getattr(src, "units", None))
+    m = ghosts.basis(cfg.get("mode", "desktop"), bool(mirror))
+    cal = ghosts.calibration(ghosts.box_of(src), m, getattr(src, "units", None))
     return {side: palm_in_world(sk, cal) for side, sk in skel.items()}
 
 
@@ -2151,7 +2152,10 @@ def _step_world(h: Host, dt: float) -> None:
     if state is not None:
         router = h.router
         grip.apply(world, state, lambda address: grip.lane_closed(router, address))
-    world.frame(dt, palms_in_world(getattr(h.renderer, "ghost", None)))
+    get = getattr(getattr(h, "reg", None), "get", None)
+    mirror = get(ghosts.MIRROR) if callable(get) else None
+    world.frame(dt, palms_in_world(getattr(h.renderer, "hands_source", None),
+                                   bool(getattr(mirror, "value", False))))
     if state is not None:
         grip.publish(getattr(h, "router", None), world, state)   # `grip:*`, the next frame's
 
@@ -2230,7 +2234,6 @@ def main(argv: list[str] | None = None) -> None:
     glfw.swap_interval(0)
     ctx = moderngl.create_context()
     renderer = Renderer(ctx)
-    ghosts.show_look(renderer.ghost.state)   # the show's ghost hands, before a registry reads them
     # the world objects: one world, the renderers' (deck 2's is a sibling)
     world = worlds.World.default()
     renderer.world = world
@@ -2406,7 +2409,7 @@ def main(argv: list[str] | None = None) -> None:
             panel.pad = device_reg.live_adapter("gamepad")
             panel.hands = device_reg.adapter("hands")
             for r in rendering:                      # either deck can be on air
-                r.ghost.source = panel.hands         # no tracker, nothing draws
+                r.hands_source = panel.hands         # no tracker, nothing draws
             router.follow_devices()                  # the MIDI roles and row schemes, again
         # schemes from the registry: the router asks it which
         # sources are lanes and in what order the pages offer them, the learn
@@ -2420,7 +2423,7 @@ def main(argv: list[str] | None = None) -> None:
         point_at_devices()
         panel.devices = device_reg                        # the SYSTEM page's device lines
         panel.media = media                        # the MEDIA page: the folder and the channels
-        renderer.ghost.router = router           # the guide lights what the table routes
+        renderer.hands_router = router           # the guide lights what the table routes
         renderer.cloud_source = device_reg              # cloud:<role> → the scene's point clouds
         # (the bus cuts: the renderer reads the loadable patches, `Deck.build`)
         media.state.resolver.devices = device_reg       # ndi: / syphon: / camera: ids → live feeds
@@ -2458,19 +2461,19 @@ def main(argv: list[str] | None = None) -> None:
     # controller, no page, no undo, no file. Built now, not on a fade's first
     # frame: compiling its shaders then would stall the room
     glfw.make_context_current(root_win)
-    renderer2 = renderer.sibling(ghost=ghosts.show_look())
+    renderer2 = renderer.sibling()
     # a delay on the tempo takes its picture on the one clock's beat
     renderer.tempo = renderer2.tempo = clock
     glfw.make_context_current(ctrl_win)
     renderer2.segment_cfg = renderer.segment_cfg
     # the meta controller's wires, on both: either deck can be on air
     renderer2.cloud_source, renderer2.poi_source = renderer.cloud_source, renderer.poi_source
-    renderer2.ghost.source = renderer.ghost.source
+    renderer2.hands_source = renderer.hands_source
     channels2 = Channels(sources=media.state.sources)
     renderer2.media = channels2
     rendering.append(renderer2)
     deck2 = Deck.beside(deck, renderer=renderer2, media=channels2)
-    renderer2.ghost.router = deck2.router       # the guide lights what its table routes
+    renderer2.hands_router = deck2.router       # the guide lights what its table routes
     deck2.learn.devices = device_reg                   # what can be armed, on either deck's Learn
     _share_experiments(deck.reg, deck2.reg, poi_cfg=poi.configured(cfg))
     # the owner of the two decks: every holder's pointer, each on

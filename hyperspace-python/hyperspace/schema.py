@@ -15,8 +15,10 @@ LOADABLE_KIND = "hyperspace.loadable"
 # the version every save writes and the one shape a current file has: the
 # point clouds the patch's own nodes, an effect's second picture a slot of
 # its own, the eye and the hands' and clouds' looks in `values`, no backdrop
-# node (a composite lays a picture under the scene)
-SAVE_VERSION = 16
+# node (a composite lays a picture under the scene), every node by the id
+# rule (a hands node `hands.<n>`, its params `hands.<n>.*`; a channel's
+# `channel.<c>.*`)
+SAVE_VERSION = 17
 SAVE_SCHEMA = f"{LOADABLE_KIND}/{SAVE_VERSION}"
 # the loadable patch's bus cuts, `graph.BusCuts`'s JSON
 BUS_KEY = "bus"

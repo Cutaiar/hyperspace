@@ -24,12 +24,11 @@ from hyperspace.control import Control
 from hyperspace.deck import KEYS, MIDDLE, MOUSE, Deck, MetaController
 from hyperspace.fx import FxState
 from hyperspace.geometry import SHAPES
-from hyperspace.ghost import GhostState
 from hyperspace.graph import EMPTY
 from hyperspace.library import LOADABLE, Library
 from hyperspace.media.channels import Channels, MediaSources
 from hyperspace.media.frame import MediaFrame
-from hyperspace.params import is_media_id, part_of
+from hyperspace.params import is_channel_id, part_of
 from hyperspace.pointer import Pointer
 from hyperspace.routing import Binding, Bindings, Sources
 from hyperspace.routing_sources import DECK_SCHEMES
@@ -84,7 +83,7 @@ def test_deck_build_wires_the_routers_envelopes_and_sequencer(tmp_path):
     assert r.router.banks["lfo"] is deck.lfos
 
 
-@pytest.mark.parametrize("case", ["clock", "fx", "ghost", "both"])
+@pytest.mark.parametrize("case", ["clock", "fx"])
 def test_deck_build_refuses_a_foreign_clock_or_stand_in_states_with_a_renderer(tmp_path, case):
     if case == "clock":
         called = []
@@ -95,13 +94,11 @@ def test_deck_build_refuses_a_foreign_clock_or_stand_in_states_with_a_renderer(t
                        sources=Sources(clock=tempo.Clock()), clock=tempo.Clock())
         assert called == []
         return
-    kw = {"fx": {"fx": FxState()}, "ghost": {"ghost": GhostState()},
-          "both": {"fx": FxState(), "ghost": GhostState()}}[case]
+    kw = {"fx": FxState()}
     lib = Library(tmp_path / "home", period=0.0)
     chain = Analyzer(Analyser())
-    renderer = SimpleNamespace(fx=SimpleNamespace(state=FxState()),
-                               ghost=SimpleNamespace(state=GhostState()))
-    with pytest.raises(ValueError, match=", ".join(kw)):
+    renderer = SimpleNamespace(fx=SimpleNamespace(state=FxState()))
+    with pytest.raises(ValueError, match="fx given with a renderer"):
         Deck.build(library=lib, control=Control(chain), audio=SimpleNamespace(chain=chain),
                    table=lambda reg: Bindings(), renderer=renderer, **kw)
 
@@ -251,7 +248,7 @@ def test_the_experiments_are_on_both_decks_over_one_state(pointed):
     app._share_experiments(one.reg, two.reg, poi_cfg={})
     assert totem.state_of(two.reg) is state and poi.state_of(two.reg) is swing
     # (a media channel's params are its deck's patch's, as an effect's)
-    assert {p.id for p in one.reg if not is_media_id(p.id)} - {p.id for p in two.reg} == set()
+    assert {p.id for p in one.reg if not is_channel_id(p.id)} - {p.id for p in two.reg} == set()
     two.reg["totem.on"].set(True)
     assert state.on is True
 
@@ -340,12 +337,12 @@ def test_a_copy_after_a_chase_keeps_the_ledger_and_does_not_jump(rig, other_row)
 
 def test_a_copy_leaves_the_shared_mirror(rig):
     meta, one, two = rig.meta, rig.one, rig.two
-    mirror = one.reg["ghost.mirror"]
-    assert two.reg["ghost.mirror"] is mirror and part_of(mirror) == "shared_meta"
+    mirror = one.reg["hands.mirror"]
+    assert two.reg["hands.mirror"] is mirror and part_of(mirror) == "shared_meta"
     mirror.set(1)
     was = mirror.base
     doc = one.loaded_patch.document("x")
-    assert "ghost.mirror" not in doc["values"]
+    assert "hands.mirror" not in doc["values"]
     meta.copy_on_air()
     assert mirror.base == was
 

@@ -1,7 +1,7 @@
 {
- "schema": "hyperspace.patch/7",
+ "schema": "hyperspace.patch/8",
  "name": "acid wash",
- "note": "acid \u2192 wobble through a delay; K1 the speed, the right hand the amount",
+ "note": "acid → wobble through a delay; K1 the speed, the right hand the amount",
  "nodes": [
   {
    "kind": "effect",

@@ -67,7 +67,7 @@ class _R:
 
     def __init__(self, log, name, boom=False):
         self.log, self.name, self.boom = log, name, boom
-        self.ghost = SimpleNamespace(source=None)
+        self.hands_source = None
         self.fx = SimpleNamespace(dream_source=None,
                                   state=SimpleNamespace(values={"dream.1": {"on": True}}))
         self.calls = []

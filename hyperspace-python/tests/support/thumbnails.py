@@ -19,7 +19,7 @@ def _wire(*pairs, nodes=()):
 
 def _renderer(ctx):
     r = render.Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     r.fx.state.values["kaleido.1"].update(on=True, mix=1.0)
     r.fx.state.values["trail.1"].update(on=True, mix=1.0)
     assert not r.fx.compile_all()

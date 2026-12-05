@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/16",
+ "schema": "hyperspace.loadable/17",
  "name": "MACRO STREAMS",
  "note": "One knob per stream, a mixer for what drives the picture (D1-D8 = macro 1-8). 1-6 SUB BASS MIDB MID UPR AIR: that band's push on its plane and its pattern input, off at zero, as designed at noon, double at full. 7 HUE LFO how far LFO 1 swings the palette (still, to 0.4 of a turn each way). 8 SPREAD LFO how far LFO 2 breathes SPREAD, and the faces from unison to scattered. All rest at noon.",
  "values": {
@@ -293,6 +293,7 @@
  },
  "graph": {"frame": "wired",
  "nodes": [
+  {"kind": "hands"},
   {"kind": "effect", "file": "line"},
   {"kind": "effect", "file": "rings"},
   {"kind": "effect", "file": "scale"},
@@ -313,9 +314,9 @@
   {"from": "warp.1", "to": "deconverge.1.image"},
   {"from": "deconverge.1", "to": "hueturn.1.image"},
   {"from": "hueturn.1", "to": "output.all.image"},
-  {"from": "hands.layer", "to": "output.all.hands"},
-  {"from": "hands.layer", "to": "output.all.guide"},
+  {"from": "hands.1.layer", "to": "output.all.hands"},
+  {"from": "hands.1.layer", "to": "output.all.guide"},
   {"from": "pattern", "to": "shape.faces"},
-  {"from": "hands", "to": "hands.layer.hands"}
+  {"from": "hands.1", "to": "hands.1.layer.hands"}
  ]}
 }

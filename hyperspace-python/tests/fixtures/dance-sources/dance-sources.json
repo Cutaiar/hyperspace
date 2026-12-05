@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/16",
+ "schema": "hyperspace.loadable/17",
  "name": "DANCE SOURCES",
  "note": "Test fixture (plan 24 C4), not a show: each dance source positions one param over its whole throw, so the param reads the source.",
  "values": {},
@@ -27,13 +27,13 @@
   "fx.depth": "taper"
  },
  "graph": {"frame": "wired",
- "nodes": [],
+ "nodes": [{"kind": "hands"}],
  "wires": [
   {"from": "shape", "to": "scene.geometry"},
   {"from": "scene", "to": "output.all.image"},
-  {"from": "hands.layer", "to": "output.all.hands"},
-  {"from": "hands.layer", "to": "output.all.guide"},
+  {"from": "hands.1.layer", "to": "output.all.hands"},
+  {"from": "hands.1.layer", "to": "output.all.guide"},
   {"from": "pattern", "to": "shape.faces"},
-  {"from": "hands", "to": "hands.layer.hands"}
+  {"from": "hands.1", "to": "hands.1.layer.hands"}
  ]}
 }

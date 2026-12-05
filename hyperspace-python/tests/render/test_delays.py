@@ -55,7 +55,7 @@ def _rig(ctx, section, depth=4, frames=1, values=None):
     from hyperspace.view import DelayState
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     spec = _spec(section)
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
@@ -99,7 +99,7 @@ def test_read_shows_the_frame_at_frames_back_and_nothing_with_no_delay(ctx):
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     r.wiring = _spec(section).wiring()
     r.fx.state.values["read.1"]["on"] = True
     v = View(Switches(), (32, 24), target=_fbo(ctx, 32, 24))
@@ -236,8 +236,8 @@ def _dim_renderer(ctx, *, hands=True):
     r = Renderer(ctx, fx=fx)
     r.wiring = wired_wiring(wiring_of(fx))
     r.bg_alpha = 1.0
-    r.ghost.state.on, r.ghost.state.alpha = hands, 1.0
-    r.ghost.source = _hands() if hands else None
+    r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = hands, 1.0
+    r.hands_source = _hands() if hands else None
     return r, wiring_for(state_values(fx), specs_of(fx), wired=False)
 
 

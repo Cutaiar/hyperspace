@@ -25,13 +25,13 @@ FULL_NODES = [
     {"kind": "layer", "instance": 2}, {"kind": "guide"},
     {"kind": "effect", "file": "acid", "slots": 2}, {"kind": "cut"}]
 FULL_WIRES = [
-    ("shape", "scene.geometry"), ("hands", "scene.geometry"), ("scene", "composite.1.over"),
+    ("shape", "scene.geometry"), ("hands.1", "scene.geometry"), ("scene", "composite.1.over"),
     ("channel.a", "composite.1.under"), ("composite.1", "cut.1.image"),
     ("cut.1", "acid.1.image"), ("acid.1", "output.all.image"),
     ("scene", "acid.1.slot.2.image"), ("acid.1.slot.2", "output.2.image"),
-    ("hands.layer", "output.all.hands"), ("hands.layer", "output.all.guide"),
+    ("hands.1.layer", "output.all.hands"), ("hands.1.layer", "output.all.guide"),
     ("pattern", "shape.faces"), ("scene.cover", "cut.1.mask"),
-    ("hands", "hands.layer.hands"), ("hands", "hands.guide.hands")]
+    ("hands.1", "hands.1.layer.hands"), ("hands.1", "hands.1.guide.hands")]
 
 RUN = ("frame", "fx.image")
 
@@ -54,9 +54,9 @@ def test_every_frame_kind_and_its_wires_write_back_as_they_were_read():
     for at, name, js in ((G.SceneAt(), "scene", {"kind": "scene"}),
                          (G.ShapeAt(), "shape", {"kind": "shape"}),
                          (G.PatternAt(), "pattern", {"kind": "pattern"}),
-                         (G.LayerAt(), "hands.layer", {"kind": "layer"}),
+                         (G.LayerAt(), "hands.1.layer", {"kind": "layer"}),
                          (G.LayerAt(3), "hands.3.layer", {"kind": "layer", "instance": 3}),
-                         (G.GuideAt(), "hands.guide", {"kind": "guide"}),
+                         (G.GuideAt(), "hands.1.guide", {"kind": "guide"}),
                          (G.GuideAt(2), "hands.2.guide", {"kind": "guide", "instance": 2})):
         assert at.name == name and at.to_json() == js
     # an effect's slot is named off its effect, declared by its entry
@@ -126,7 +126,10 @@ def test_the_hands_entries_and_laid_are_always_written():
     spec = G.read_graph({"frame": "wired"})
     assert spec.notes == ()
     assert spec.wired
-    assert spec.to_json() == {"frame": "wired", "nodes": [{"kind": "hands", "laid": "over"}]}
+    assert spec.to_json() == {"frame": "wired", "nodes": []}        # no hands node: none
+    spec = G.read_graph({"frame": "wired", "nodes": [{"kind": "hands", "instance": 2}]})
+    assert spec.to_json() == {"frame": "wired",
+                              "nodes": [{"kind": "hands", "instance": 2, "laid": "over"}]}
     with pytest.raises(G.GraphError, match="wired frame"):
         G.read_graph({})
     with pytest.raises(G.GraphError) as err:
@@ -138,8 +141,7 @@ def test_standalone_switches_round_trip_and_a_second_of_one_instance_is_refused(
     spec = G.read_graph(wired(nodes=[{"kind": "switch"}, {"kind": "switch", "instance": 2}]))
     assert [s.name for s in spec.switches] == ["switch.1", "switch.2"]
     assert spec.to_json() == {"frame": "wired",
-                              "nodes": [{"kind": "hands", "laid": "over"}, {"kind": "switch"},
-                                        {"kind": "switch", "instance": 2}]}
+                              "nodes": [{"kind": "switch"}, {"kind": "switch", "instance": 2}]}
     assert G.read_graph(spec.to_json()) == spec
     assert G.reaches(spec) == frozenset()
     with pytest.raises(G.GraphError):

@@ -62,7 +62,7 @@ def test_an_empty_cell_opens_the_picker_and_a_pick_lands_there_cued(side):
     assert st["target"] == ("b", 5)
     d.run(d.click(f"item.{CLIP}"), d.wait(2))
     assert media.channels["b"].bin[5] == CLIP
-    assert r.reg["media.b.slot"].value == 5
+    assert r.reg["channel.b.slot"].value == 5
     assert st["target"] is None and st["pick"] is None
     assert media.channels["a"].bin == [None] * 16
 
@@ -72,7 +72,7 @@ def test_a_full_cell_cues_and_its_menu_empties_it(side):
     media = r.reg.media
     media.assign("b", 2, CLIP)
     d.run(d.click("cell.b.2"), d.wait(2))
-    assert r.reg["media.b.slot"].value == 2
+    assert r.reg["channel.b.slot"].value == 2
     d.run(d.click("cell.b.2", button=1), d.wait(2))
     d.run(d.click("media.cell.b.empty"), d.wait(2))
     assert media.channels["b"].bin[2] is None

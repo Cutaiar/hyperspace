@@ -59,7 +59,7 @@ def test_the_host_sets_the_grip_onto_the_world_before_its_frame():
     w = W.World.default()
     st = R.GripState(on=True)
     h = NS(world=w, reg=NS(grip=st), view=NS(zoom=1.0, pan=[0.0, 0.0]),
-           router=Router(np.array([1.0, 0.0])), renderer=NS(ghost=None))
+           router=Router(np.array([1.0, 0.0])), renderer=NS(hands_source=None))
     app._step_world(h, 1 / 60)
     assert w.joints["shape"].closed and not w.joints["shape"].shaping
     assert w.bodies["shape"].boxed

@@ -79,7 +79,7 @@ def test_the_output_and_graph_words_say_what_the_wires_draw():
     """`ui.output_shows` over wired sections: an output whose scene holds the
     hands says so (no layer over it); a layer names its node, lines and blend;
     the black outputs say why."""
-    in_scene = [("shape", "scene.geometry"), ("hands", "scene.geometry"),
+    in_scene = [("shape", "scene.geometry"), ("hands.1", "scene.geometry"),
                 ("scene", "output.all.image")]
     lines = [{"kind": "hands", "draw": "lines"}]
     today = _wiring(*FACTORY_FRAME)
@@ -90,12 +90,12 @@ def test_the_output_and_graph_words_say_what_the_wires_draw():
     assert output_shows(S(), True, True, 1.0, inside) == (
         "scene + hands: in the scene as lines", "")
     # a layer alone, as lines, with no scene wired into the output
-    glass = _wiring(("hands.layer", "output.all.hands"), nodes=lines)
+    glass = _wiring(("hands.1.layer", "output.all.hands"), nodes=lines)
     assert output_shows(S(), True, True, 1.0, glass) == ("hands as lines", "")
     assert output_shows(S(scene=False), True, True, 1.0, inside)[1] == "no hand"
     # a hands layer through the effects: a composite whose over is the layer
     thru = _wiring(("shape", "scene.geometry"), ("scene", "composite.1.under"),
-                   ("hands.layer", "composite.1.over"), ("composite.1", "output.all.image"),
+                   ("hands.1.layer", "composite.1.over"), ("composite.1", "output.all.image"),
                    nodes=[{"kind": "composite"}])
     assert output_shows(S(), True, False, 1.0, thru) == ("scene", "")
     assert output_shows(S(), True, True, 1.0, thru) == (
@@ -104,7 +104,7 @@ def test_the_output_and_graph_words_say_what_the_wires_draw():
         laid = _wiring(*FACTORY_FRAME, nodes=[{"kind": "hands", "laid": blend}])
         assert output_shows(S(), True, True, 1.0, laid) == (
             f"scene + hands over the effects · {words}", "")
-    two = _wiring(("shape", "scene.geometry"), ("hands", "scene.geometry"),
+    two = _wiring(("shape", "scene.geometry"), ("hands.1", "scene.geometry"),
                   ("hands.2.layer", "composite.1.over"), ("composite.1", "output.all.image"),
                   nodes=[{"kind": "composite"}, {"kind": "hands", "instance": 2}])
     assert output_shows(S(), True, True, 0.5, two) == (

@@ -563,6 +563,54 @@ def test_a_save_of_view_py_keeps_the_node_states_a_switch_picks_and_a_cloud_move
     assert type(deck.view.nodes["acid.1"]) is viewmod.EffectState
 
 
+def test_a_save_of_ghost_py_keeps_each_hands_nodes_state_in_the_store(tmp_path, monkeypatch):
+    """A hands node's `GhostState` is in the view's store (`Deck.targets`,
+    by its class's module): a reload of ghost.py re-classes it, its param
+    still writing it and the room's mirror still reaching it. The reload is
+    a copy of ghost.py executed into a fresh module; the classes are put
+    back afterwards."""
+    from hyperspace import ghost as ghostmod
+    from hyperspace import params as paramsmod
+
+    r = boot(tmp_path / "home")
+    deck = r.deck
+    paramsmod.declare_nodes(deck.reg, "hands", ["hands.1", "hands.2"])
+    deck.reg["hands.2.alpha"].set(0.25)
+    assert ("ghost", "GhostState") in {(m, c) for o, m, c in deck.targets()
+                                       if o is deck.view.nodes["hands.2"]}
+    mod = sys.modules["hyperspace.ghost"]
+    copy = tmp_path / "ghost.py"
+    src = (PKG / "ghost.py").read_text()
+    copy.write_text(src)
+    monkeypatch.setattr(mod, "__file__", str(copy))
+
+    def reload(m):
+        spec = importlib.util.spec_from_file_location("hyperspace.ghost", copy)
+        fresh = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fresh)
+        monkeypatch.setitem(sys.modules, "hyperspace.ghost", fresh)
+        return fresh
+
+    monkeypatch.setattr(hotreload, "importlib", SimpleNamespace(reload=reload))
+    kept = [(o, type(o)) for o, m, _ in deck.targets() if m == "ghost"]
+    try:
+        hot = HotReloader(deck.targets, modules=("ghost",), period=0.0)
+        copy.write_text(src + "\n")
+        st = copy.stat()
+        os.utime(copy, (st.st_atime, st.st_mtime + 5))
+        assert hot.poll(now=1.0) and hot.error == "", hot.error
+        fresh = sys.modules["hyperspace.ghost"]
+        two = deck.view.nodes["hands.2"]
+        assert fresh is not mod and type(two) is fresh.GhostState and two.alpha == 0.25
+        deck.reg["hands.2.alpha"].set(0.5)
+        deck.reg["hands.mirror"].set(True)
+        assert two.alpha == 0.5 and two.mirror and deck.view.nodes["hands.1"].mirror
+    finally:
+        for o, cls in kept:
+            o.__class__ = cls
+    assert type(deck.view.nodes["hands.2"]) is ghostmod.GhostState
+
+
 def test_every_swap_target_lives_in_a_watched_module(tmp_path):
     """Over `Deck.targets()` and the app's own list: each (object, module,
     class) names a watched module that defines the class, and the object is

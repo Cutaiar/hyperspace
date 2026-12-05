@@ -65,8 +65,8 @@ def frame(ctx, *, src=None, on=True, alpha=1.0, fx: FxState | None = None, frame
     if renderer is None and fx is not None:      # its run, as a load lands it
         from tools.migration.graphmigrate import wiring_of
         r.wiring = wiring_of(fx)
-    r.ghost.state.on, r.ghost.state.alpha = on, alpha
-    r.ghost.source = src
+    r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = on, alpha
+    r.hands_source = src
     s = ViewState(ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"])
     for k in range(frames):
         f.use()
@@ -104,10 +104,10 @@ def _tethered(ctx, tmp_path):
              gates=io.gates, layout=io.layout, frame=io.frame)
     r = Renderer(ctx)
     reg = Registry()
-    G.register(reg, r.ghost.state)
-    r.ghost.router = router
-    reg["ghost.guide"].set(1)
-    reg["ghost.tethers"].set(True)
+    G.register(reg, "hands.1", r.ghost_of("hands.1").state)
+    r.hands_router = router
+    reg["hands.1.guide"].set(1)
+    reg["hands.1.tethers"].set(True)
     return r, reg, src
 
 
@@ -149,11 +149,11 @@ def test_a_shader_the_driver_refuses_leaves_the_frame_and_says_why(ctx, monkeypa
     monkeypatch.setattr(G, "COMPOSITE_FS", "#version 330\nvoid main() { nope; }")
     out, r = frame(ctx, src=tracker())
     assert np.array_equal(out, base)                   # no hands, no half-built pass
-    assert r.ghost.error.startswith("ghost:") and r.ghost.geometry is None
+    assert r.ghost_of("hands.1").error.startswith("ghost:") and r.ghost_of("hands.1").geometry is None
     monkeypatch.undo()
-    r.ghost.on_reload()                                # a fixed edit builds again
+    r.ghost_of("hands.1").on_reload()                                # a fixed edit builds again
     out, _ = frame(ctx, src=tracker(), renderer=r, t0=5.0)
-    assert not np.array_equal(out, base) and r.ghost.error == ""
+    assert not np.array_equal(out, base) and r.ghost_of("hands.1").error == ""
 
 
 # ---- the faces ----
@@ -250,7 +250,7 @@ def test_a_failed_hands_build_leaves_the_no_hands_frame_and_retries(ctx, tmp_pat
             m.setattr(moderngl.Context, "texture", tex)
             m.setattr(moderngl.Context, "depth_renderbuffer", no_depth)
             out, _ = frame(ctx, src=tracker(), renderer=r)     # four frames, none raises
-        gh = r.ghost
+        gh = r.ghost_of("hands.1")
         assert np.array_equal(out, base)
         assert len(refused) == 4                               # each frame tried from nothing
         assert gh._tex is None and gh._fbo is None and gh._msaa is None and gh._res == []
@@ -264,7 +264,7 @@ def test_a_failed_hands_build_leaves_the_no_hands_frame_and_retries(ctx, tmp_pat
         return
 
     gimbals_r, _, src = _tethered(ctx, tmp_path)
-    gimbals_r.ghost.state.tethers = False
+    gimbals_r.ghost_of("hands.1").state.tethers = False
     gimbals, _ = frame(ctx, src=src, renderer=gimbals_r)
     r, reg, src = _tethered(ctx, tmp_path)
     tries = []
@@ -280,18 +280,18 @@ def test_a_failed_hands_build_leaves_the_no_hands_frame_and_retries(ctx, tmp_pat
                 raise OSError("no font")
             m.setattr(G.TetherLabels, "_label", no_font)
         out, _ = frame(ctx, src=src, renderer=r)          # four frames, none raises
-    assert reg["ghost.tethers"].value is True and r.ghost.state.tethers is True
+    assert reg["hands.1.tethers"].value is True and r.ghost_of("hands.1").state.tethers is True
     assert len(tries) == 1                                # once, not every frame
-    assert r.ghost.error.startswith("ghost tethers: ")
+    assert r.ghost_of("hands.1").error.startswith("ghost tethers: ")
     assert np.array_equal(out, gimbals)                   # the hands and the guide, no tethers
     assert out[..., 3].min() == 255
     # switched off and on: tried again, and now the labels draw
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     frame(ctx, src=src, renderer=r, on=False, frames=1)
-    assert r.ghost.error == ""
+    assert r.ghost_of("hands.1").error == ""
     again, _ = frame(ctx, src=src, renderer=r, t0=4.0)
     gimbals_later, _ = frame(ctx, src=src, renderer=gimbals_r, t0=4.0)
-    assert r.ghost.error == ""
+    assert r.ghost_of("hands.1").error == ""
     assert (np.abs(again[..., :3].astype(int) - gimbals_later[..., :3]).sum(axis=2) > 30).sum() > 50
 
 
@@ -320,7 +320,7 @@ def test_a_raising_hands_pass_costs_no_output_its_frame_or_its_dim(ctx, where, m
         calls = []
         with monkeypatch.context() as m:
             if where == "skeleton":
-                r.ghost.source = ragged()
+                r.hands_source = ragged()
             else:
                 def boom(self, *a, **k):
                     calls.append(1)
@@ -330,12 +330,12 @@ def test_a_raising_hands_pass_costs_no_output_its_frame_or_its_dim(ctx, where, m
         assert np.array_equal(got, want)                  # no hands, dimmed: not full
         assert not np.array_equal(got, full)
         if where == "skeleton":
-            assert r.ghost.error.startswith("ghost hands: ValueError")
+            assert r.ghost_of("hands.1").error.startswith("ghost hands: ValueError")
         else:
-            assert len(calls) == 4 and r.ghost.error == "ghost hands: RuntimeError: geometry 1"
+            assert len(calls) == 4 and r.ghost_of("hands.1").error == "ghost hands: RuntimeError: geometry 1"
         assert ctx.error == "GL_NO_ERROR"
         # the data mended (or the geometry back): the next frames draw the hands
-        r.ghost.source = hands()
+        r.hands_source = hands()
         drawn = dim_frames(ctx, r, 0.5, t0=3.0)
         assert np.abs(drawn - dim_frames(ctx, dim_renderer(ctx, with_hands=False), 0.5,
                                          t0=3.0)).sum() > 1000
@@ -348,7 +348,7 @@ def test_a_raising_hands_pass_costs_no_output_its_frame_or_its_dim(ctx, where, m
             else:
                 m.setattr(G.Ghost, "composite", lambda *a, **k: 1 / 0)
             got = run(ctx, r, views(ctx, S_(), S_(dim=0.5)))
-        assert r.ghost.error == "ghost hands: ZeroDivisionError: division by zero", where
+        assert r.ghost_of("hands.1").error == "ghost hands: ZeroDivisionError: division by zero", where
         for g, w_ in zip(got, want):
             assert np.array_equal(g, w_), where
     else:
@@ -362,7 +362,7 @@ def test_a_raising_hands_pass_costs_no_output_its_frame_or_its_dim(ctx, where, m
                 return real(self, tex, target, vp, opaque, flip)
             m.setattr(G.Ghost, "_lay", boom)
             through, over = run(ctx, r, wviews(ctx, r, Thru(), S_()))
-        assert r.ghost.error == "ghost hands: RuntimeError: into the chain"
+        assert r.ghost_of("hands.1").error == "ghost hands: RuntimeError: into the chain"
         assert np.array_equal(through, want)
         assert not np.array_equal(over, want)                          # the hands, over
         assert through[..., 3].min() == 255
@@ -500,7 +500,7 @@ def _gpu_renderer(ctx):
     """The scene through kaleido to output 1, acid wired in after it but
     switched off, wave fed by the scene and reaching nothing."""
     r = render.Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     for n in ("kaleido.1", "wave.1", "acid.1"):
         r.fx.state.values[n if "." in n else f"{n}.1"].update(on=True, mix=1.0)
     r.fx.state.values["acid.1"]["on"] = False

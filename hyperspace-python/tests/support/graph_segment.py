@@ -75,7 +75,7 @@ def _renderer(ctx, media, pairs, nodes=(SEGMENT,), worker=None, cfg=None):
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     r.media = media
     made: list[str] = []
     if worker is not None:

@@ -12,7 +12,7 @@ def _renderer(ctx, extra=()):
     # `THUMB_DROP_S` — a loaded CI runner compiling six effects — drops the
     # names it just made at the frame's end, and the counts here go wrong)
     r.thumbs.clock = lambda: 0.0
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     for n in ("kaleido", "wave", "acid", *extra):
         r.fx.state.values[n if "." in n else f"{n}.1"].update(on=True, mix=1.0)
     assert not r.fx.compile_all()

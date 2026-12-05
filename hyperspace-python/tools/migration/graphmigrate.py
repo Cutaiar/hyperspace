@@ -139,10 +139,17 @@ FIFTEEN_SCHEMA = f"{LOADABLE_KIND}/15"
 FIFTEEN = 15
 # `/16` is `/15` with every effect node `<file>.<n>` from 1, its params
 # `<node id>.<key>` (no `fx.`), its slots `<node id>.slot.<k>`
-# (`idrule.loadable`). What every save writes
+# (`idrule.loadable`)
 SIXTEEN_SCHEMA = f"{LOADABLE_KIND}/16"
 SIXTEEN = 16
-SAVE_SCHEMA = SIXTEEN_SCHEMA
+# `/17` is `/16` with every hands node `hands.<n>` from 1 and declared by
+# its entry (hands 1 too), its params `hands.<n>.<key>` (no `ghost`), the
+# room's mirror the tracker's `hands.mirror`, and a channel's params
+# `channel.<c>.<key>` (no `media`) (`idrule.loadable`, `idrule.hands_entry`).
+# What every save writes
+SEVENTEEN_SCHEMA = f"{LOADABLE_KIND}/17"
+SEVENTEEN = 17
+SAVE_SCHEMA = SEVENTEEN_SCHEMA
 # an old section's first backdrop, which an effect placed after the scene sat after
 OLD_BACKDROP = "backdrop"
 # the keys `/10` retired: the module labels and the desk templates
@@ -150,7 +157,7 @@ TEN_RETIRED = ("modules", "desk_template")
 # the look a /2 show held that /10 makes the loadable patch's (one id set,
 # one place — `library.show_look` reads it out of an old show, `ten` hands
 # it to an old loadable patch): the hands' and the clouds' groups, less the
-# room's mirror (`params.SHARED_META_KEYS`)
+# room's mirror (then `ghost.mirror`, now the tracker's `hands.mirror`)
 LOOK_GROUPS = ("ghost", "cloud")
 
 
@@ -672,12 +679,12 @@ class Shows:
 
 
 def _layer_of(n: int) -> str:
-    """The n-th hands node's layer in the new ids: `hands.layer`, `hands.2.layer`."""
+    """The n-th hands node's layer in the new ids: `hands.1.layer`, `hands.2.layer`."""
     return f"{G.wired_hands_name(n)}.layer"
 
 
 def _guide_of(n: int) -> str:
-    """The n-th hands node's guide in the new ids: `hands.guide`, `hands.2.guide`."""
+    """The n-th hands node's guide in the new ids: `hands.1.guide`, `hands.2.guide`."""
     return f"{G.wired_hands_name(n)}.guide"
 
 
@@ -762,7 +769,7 @@ _OLD_CANVAS = re.compile(r"render:(?:ghost(?:\.\d+)?|readout(?:\.\d+)?|history|e
 
 def renamed_canvas_id(nid: str) -> str:
     """An old canvas node id → the wired frame's (`render:ghost.2` →
-    `render:hands.2`, `render:hands` → `render:hands.layer`, `render:media.a`
+    `render:hands.2`, `render:hands` → `render:hands.1.layer`, `render:media.a`
     → `render:channel.a`, `render:eye` → `render:camera`); any other id
     (a dissolved node's, a modifier's, a device's) as it is."""
     if nid in CANVAS_IDS:
@@ -1000,6 +1007,8 @@ def wired_section(section: dict, spec: O.OldSpec, *, backdrop_history: bool = Fa
         elif isinstance(e, dict) and e.get("kind") in ("lookback", "history"):
             continue
         nodes.append(e)
+    # (hands 1 was every old frame's, with no entry: its entry declares it)
+    nodes = idrule.hands_entry({G.FRAME_KEY: G.WIRED_FRAME, "nodes": nodes})["nodes"]
     gone: set[tuple[Any, Any]] = set()      # the section's own wires left out (as written)
     now = spec
     rounds = len(section.get("wires") or []) + 1
@@ -1354,7 +1363,11 @@ def ten(doc: dict, look: dict | None = None, cuts: Any = None) -> dict:
         # here": with no template they say nothing (the overrides are the desk)
         out["desk"] = [r for r in out["desk"]
                        if not (isinstance(r, dict) and r.get("dark") is True)]
-    look = {pid: v for pid, v in dict(look or {}).items()
+    # the show's ids named as the file's already are (`forward` names the
+    # file's first), so a value the file holds keeps it; a bare cloud id
+    # stays for `thirteen`
+    look = {idrule.pid(pid, clouds=False, wired=idrule.is_wired(out)): v
+            for pid, v in dict(look or {}).items()
             if is_look_id(pid) and isinstance(v, (int, float, bool))}
     raw = out.get("values")
     # (a `values` that is no map is the load's to judge, as in `nine`)
@@ -3460,10 +3473,11 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
     the meta controller drew made nodes of the patch's own (`thirteen`;
     `clouds` this Mac's cloud devices' roles; said when it made any), before
     `/14` each backdrop the composite it was (`backdrops.loadable`; said), and —
-    first, before any step reads the section — before `/16` every node of an
-    id-rule kind and every effect node and their params named by today's
-    rule (`idrule.loadable`,
-    again after the steps that may write the old names), before `/12` its copies made
+    first, before any step reads the section — before `/17` every node of an
+    id-rule kind, every effect node, a wired frame's hands nodes and their
+    params, and a channel's params named by today's rule (`idrule.loadable`,
+    again after the steps that may write the old names; a wired frame's
+    hands 1 given its entry, `idrule.hands_entry`), before `/12` its copies made
     slots of their effects (`twelve`; said when there were any), and before
     `/14` a wired section's backdrops made composites, so no step after reads
     one (a `/6` or older one's, which `seven` writes, are made so after the
@@ -3480,7 +3494,7 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
     specs = {**RETIRED_SPECS, **specs}      # (Hue cycle, retired below)
     backdropped, first = False, str(doc.get("schema"))
     early: dict[str, str] = {}
-    if version is None or version < SIXTEEN:
+    if version is None or version < SEVENTEEN:
         # today's node names first, so every step below reads and writes
         # them (before `/13` a bare `cloud.<key>` was no node's: `thirteen`)
         doc = idrule.loadable(doc, clouds=version is not None and version >= THIRTEEN)
@@ -3541,8 +3555,12 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
     migrate_notes += dream_notes
     # whatever a step above wrote in the old names, in today's
     doc = idrule.loadable(doc)
-    if version is None or version < SIXTEEN:
-        doc = {**doc, "schema": SIXTEEN_SCHEMA}
+    from_show = {idrule.pid(k) for k in from_show}
+    if version is None or version < SEVENTEEN:
+        # (hands 1 was there with no entry: its entry declares it now)
+        if isinstance(doc.get("graph"), dict):
+            doc = {**doc, "graph": idrule.hands_entry(doc["graph"])}
+        doc = {**doc, "schema": SEVENTEEN_SCHEMA}
     # and the words a wired frame's reader passed over, left out
     doc, stale_notes = stale_entries(doc)
     migrate_notes += stale_notes

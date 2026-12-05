@@ -33,8 +33,8 @@ SAVED = M.SAVE_SCHEMA           # what a save writes
 # today's frame: what a section-less old loadable patch migrates to (`wired_of(Wiring())`;
 # its look-back off in the old values — none drawn)
 TODAY = [("shape", "scene.geometry"), ("scene", "output.all.image"),
-         ("hands.layer", "output.all.hands"), ("hands.layer", "output.all.guide"),
-         ("pattern", "shape.faces"), ("hands", "hands.layer.hands")]
+         ("hands.1.layer", "output.all.hands"), ("hands.1.layer", "output.all.guide"),
+         ("pattern", "shape.faces"), ("hands.1", "hands.1.layer.hands")]
 
 
 def _views(n: int = 2) -> list[View]:
@@ -79,7 +79,7 @@ def test_a_section_less_seven_loads_black_and_says_so(tmp_path, graph):
     assert not [p.id for p in app.reg if p.id.startswith("acid.1.")]
     saved = app.loaded_patch.document("bare")
     assert saved["schema"] == SAVED
-    assert saved["graph"] == {"frame": "wired", "nodes": [{"kind": "hands", "laid": "over"}]}
+    assert saved["graph"] == {"frame": "wired", "nodes": []}
 
 
 def test_the_renderer_and_the_canvas_draw_nothing_unasked():
@@ -212,11 +212,10 @@ def test_a_seven_frame_reads_no_placement():
 
 
 def test_the_hands_entries_and_laid_are_always_written():
-    """A wired frame writes hands 1 and every declared hands node, and
-    `laid` on the layer's — `over` too."""
+    """A wired frame writes every declared hands node — none is there
+    undeclared, the first neither — and `laid` on the layer's, `over` too."""
     got = G.read_graph({"frame": "wired"}).to_json()
-    assert got["nodes"] == [{"kind": "hands", "laid": "over"}]
+    assert got["nodes"] == []
     got = G.read_graph({"frame": "wired", "nodes": [
         {"kind": "hands", "instance": 2, "draw": "lines", "laid": "depth"}]}).to_json()
-    assert got["nodes"] == [{"kind": "hands"},
-                            {"kind": "hands", "instance": 2, "draw": "lines", "laid": "depth"}]
+    assert got["nodes"] == [{"kind": "hands", "instance": 2, "draw": "lines", "laid": "depth"}]

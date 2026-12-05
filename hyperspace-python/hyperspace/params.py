@@ -75,14 +75,13 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
+from . import ghost as ghosts
 from . import groupwords, patterns, tapers, undo, writes
 from .analyzer import CURVES, F_HI, F_LO, Q_HI, Q_LO
 from .bands import CEIL, NORMS, SHAPERS
 from .fx import FxState
 from .fx import declare as declare_fx
 from .geometry import EYE_DISTANCE, EYE_FOV, PLANE_NAMES, SHAPES
-from .ghost import GhostState
-from .ghost import register as declare_ghost
 from .media import channels as media_channels
 from .media.transport import LOOPS as MEDIA_LOOPS
 from .tapers import Taper
@@ -98,6 +97,7 @@ from .view import (
     HANDMASK_EYES,
     HANDMASK_FEATHER,
     HANDMASK_GROW,
+    HANDS_KIND,
     KEY_KNOBS,
     KEY_MEASURES,
     KEY_RAMPS,
@@ -160,35 +160,33 @@ F_KEYS = 8
 # (`<node id>.<key>`; a keyed node's black is clear `<node id>.key.<knob>`),
 # the loadable patch's, declared while its graph holds the node
 # (`declare_nodes`, `NODE_PARAMS`); `fx`: each effect node's, `<node id>.<key>`
-# (`acid.1.mix`), likewise (`fx.declare`), and `fx.face_map`, the shape's
+# (`acid.1.mix`), likewise (`fx.declare`), and `fx.face_map`, the shape's;
+# `ghost`: each hands node's look, `<node id>.<key>` (`hands.1.alpha`),
+# likewise (`declare_nodes`); `channel`: each media channel's,
+# `channel.<c>.<key>` (`channel.a.rate`), while the patch has the channel
+# (`declare_channels`)
 # `eye`: the one orbit camera is
 # the look's — `camera.*` (the shape's pose and scale in the world) and
 # `eye.*` (the fixed eye the world is seen through) are one camera in the
 # loadable patch. The ids keep their group (`eye.fov`, a saved id, is a format):
 # the merge is the group's move from the meta controller, not a rename
-# `ghost` and `cloud`: the
-# hands' look and the point clouds' look are the look's — a loadable patch carries
-# them, a load lands them — but for the one setting each hands node keeps
-# for the room (`SHARED_META_KEYS`: `ghost.mirror`, a real mirror in front of
-# the performer's hands)
+# the hands nodes' look and the point clouds' are the look's — a loadable
+# patch carries them, a load lands them; the mirror the hands follow is
+# the tracker's room setting (`hands.mirror`, group `hands`: a real mirror
+# in front of the performer's hands)
 # `pad`: how each stick reads as a dial, petal or blend
 # (`pad.dial.left` / `.right`, `declare_dial`): the loadable patch's, since a reading
 # changes what its own `axis:L.*` / `axis:R.*` routes do. The pad's feel (`desk.pad.*`)
 # is about the hardware, and stays the meta controller's
-PATCH_GROUPS = ("view", "rot", "camera", "eye", "pattern", "fx", "media",
-                      "composite", "switch", "resize", "matte", "cut", "segment", "key", "delay", "ghost",
+PATCH_GROUPS = ("view", "rot", "camera", "eye", "pattern", "fx", "channel",
+                      "composite", "switch", "resize", "matte", "cut", "segment", "key", "delay",
+                      "ghost",
                       "cloud", "lfo", "env", "seq", "macro", "pad", "grip", "handmask", "bodymask", "mod")
 # `grip` (the hand rig): a patch's own, each deck's. The on-air deck's acts on the one world
 # `world`: `world.reset`, over the one `world.World` both decks draw from
 SHARED_META_GROUPS = ("tempo", "hands", "band", "master", "audio", "output",
                   "overlay", "ui", "desk", "playlist", "world", "analyzer")
-# the shared meta params inside a patch group, by
-# exact id — `ghost.mirror`. They keep their group (the HANDS page lists the
-# group; an id is a saved format) and are the meta controller's single copy:
-# `part_of` asks here first, so a loadable patch never names one and the
-# install keeps it. A hands node's state follows `ghost.mirror`: there is no
-# `ghost.<n>.mirror`
-SHARED_META_KEYS: tuple[str, ...] = ("ghost.mirror",)
+
 # the shared meta params whose group is not their id's first segment
 # (`edit.undo`, `app.restart`: group `ui`; `seq.page`: group `desk`). The app's
 # verbs and the desk's page latch: no part of a look. Asked first by `part_of_id`,
@@ -835,8 +833,7 @@ def is_main_band_id(pid: str) -> bool:
 
 def part_of(p: Param) -> str | None:
     """"patch", "shared_meta" or `PER_DECK_META`, by the param's group; None for a
-    group in none of them, which the one-layer test fails. A shared meta key of a
-    patch group (`SHARED_META_KEYS`: `ghost.mirror`) is the meta controller's. The one
+    group in none of them, which the one-layer test fails. The one
     rule: a deck's registry hands the meta controller every param this calls
     "shared_meta". Cached on the param at its declaration (`Param._part`); one from
     before a hot reload is asked."""
@@ -879,9 +876,7 @@ def in_group(p: Param, group: str) -> bool:
     """Whether `p` is one of `group`'s params on every per-group road — a
     module preset's values, its reset, its dirty dot, `snapshot(group)`,
     the library's fresh values: its group, and
-    its group's part — so a shared meta key (`ghost.mirror`) is never moved,
-    saved or counted by the `ghost` group's roads, though the HANDS page
-    (`Registry.group`) still lists it."""
+    its group's part."""
     return p.group == group and part_of(p) == group_part(group)
 
 
@@ -892,8 +887,6 @@ def part_of_id(pid: str, group: str | None = None) -> str | None:
     is clear) is the patch's whatever its node."""
     if pid in SHARED_META_IDS:
         return "shared_meta"
-    if pid in SHARED_META_KEYS:
-        return "shared_meta"
     if group is None and is_node_param(pid):
         return "patch"
     group = pid.partition(".")[0] if group is None else group
@@ -902,18 +895,6 @@ def part_of_id(pid: str, group: str | None = None) -> str | None:
             return name
     return None
 
-
-# DEBT: world-first-instance-is-special
-def is_instance_id(pid: str) -> bool:
-    """Is `pid` a param of a hands node past the first — `ghost.<n>.<key>`,
-    n ≥ 2 — one that exists only while a loadable patch's graph holds that
-    node? A loadable patch load sorts such ids against the graph it lands
-    (an effect node's, `is_node_param`, likewise)."""
-    parts = pid.split(".")
-    if parts[0] != "ghost" or len(parts) < 3:
-        return False
-    mark = parts[1]
-    return mark.isdecimal() and str(int(mark)) == mark and int(mark) >= 2
 
 
 class Registry:
@@ -1181,7 +1162,7 @@ class Registry:
         """{id: base value} for every persistent param, the macros
         included, or only one group, one id set, or one part of the split
         (``part="patch"`` / ``"shared_meta"``, PARTS). The filters
-        combine: each one given must hold. A part is `part_of`'s (`ghost.mirror` is the meta controller's though its group is not)."""
+        combine: each one given must hold. A part is `part_of`'s."""
         out: dict[str, Any] = {}
         if part is not None and part not in PARTS:
             raise KeyError(part)
@@ -1357,7 +1338,7 @@ def declare_dial(r: Registry) -> None:
 
 class MetaRegistry(Registry):
     """The meta controller's params, one set for every deck: the meta controller
-    groups (`SHARED_META_GROUPS`, `SHARED_META_KEYS`) and the params of no part
+    groups (`SHARED_META_GROUPS`) and the params of no part
     that only the meta controller declares (`app.restart`, the undo keys). Built by
     `build_meta`; each deck's `Registry` follows it (`Registry.follow`)
     and holds these `Param` objects by reference — a param added or removed
@@ -1527,7 +1508,7 @@ def is_node_param(pid: str) -> bool:
 def declare_nodes(r: Registry, kind: str, names: Iterable[str]) -> list[str]:
     """The params of every node of `kind` `names` holds, by the id rule:
     `<node id>.<key>` for each of the kind's keys (`NODE_PARAMS`), group
-    `kind` (a patch group: the loadable patch's), over the node's state in
+    `kind` or the spec's (a patch group: the loadable patch's), over the node's state in
     the store (`node_store`) — made when first declared, kept while the name
     stays (never replaced by class: after a hot reload of `view` a live state
     is the old class's, its params bound to it) — and those of every node of
@@ -1535,12 +1516,13 @@ def declare_nodes(r: Registry, kind: str, names: Iterable[str]) -> list[str]:
     are only partly there is declared again, whole. Returns the ids that
     appeared or went."""
     spec = NODE_PARAMS[kind]
+    group = spec.group or kind
     store = node_store(r)
     want = {spec.sid(n): n for n in dict.fromkeys(names)}
     ids = {sid: node_ids(kind, sid) for sid in want}
     keep = {pid for got in ids.values() for pid in got}
     changed: list[str] = []
-    for p in [p for p in r if p.group == kind and p.id not in keep]:
+    for p in [p for p in r if p.group == group and p.id not in keep]:
         r.remove(p.id)
         changed.append(p.id)
     for sid in [s for s in store if store_kind(s) == kind and s not in want]:
@@ -1776,50 +1758,52 @@ COMPOSITE_GROUP = "composite"
 
 
 # ---- the media channels ----
-# `media.<c>.*`, one set a channel the patch has: the bin entry on it, how it
-# fits a frame, its transport and its sound — all performance, all
-# routable; the bins themselves are the loadable patch's `media` section
-_MEDIA_ID = re.compile(rf"media\.[{media_channels.CHANNELS}]\.[a-z]+")
+# `channel.<c>.*`, one set a channel the patch has (`view.node_owner` reads
+# `channel.a` off `channel.a.rate`): the bin entry on it, how it fits a frame,
+# its transport and its sound — all performance, all routable; the bins
+# themselves are the loadable patch's `media` section
+CHANNEL_GROUP = "channel"
+_CHANNEL_ID = re.compile(rf"channel\.[{media_channels.CHANNELS}]\.[a-z]+")
 
 
-def is_media_id(pid: str) -> bool:
-    """Is `pid` a media channel's param (`media.b.rate`) — one that exists
+def is_channel_id(pid: str) -> bool:
+    """Is `pid` a media channel's param (`channel.b.rate`) — one that exists
     only while the loadable patch has that channel?"""
-    return bool(_MEDIA_ID.fullmatch(pid))
+    return bool(_CHANNEL_ID.fullmatch(pid))
 
 
 def _declare_channel(r: Registry, c: str, ch) -> None:
-    g = "media"
+    g, pre = CHANNEL_GROUP, f"{CHANNEL_GROUP}.{c}"
     fmt_rate = lambda v: "hold" if v == 0 else f"×{v:.2f}"
-    r.continuous(f"media.{c}.slot", f"{c.upper()} slot", *_attr(ch, "slot"),
+    r.continuous(f"{pre}.slot", f"{c.upper()} slot", *_attr(ch, "slot"),
                  lo=0, hi=media_channels.BIN - 1, integer=True,
                  fmt=lambda v: f"slot {int(v) + 1}", group=g,
                  tip="Which of the channel's sixteen bin entries is on it; an empty "
                      "entry, or a source not on this Mac, is black.")
-    r.enum(f"media.{c}.fit", f"{c.upper()} fit", *_attr(ch, "fit"),
+    r.enum(f"{pre}.fit", f"{c.upper()} fit", *_attr(ch, "fit"),
            list(media_channels.FITS), group=g,
            tip="How the picture fills a frame of another shape: cover crops, "
                "contain letterboxes, stretch distorts.")
-    r.continuous(f"media.{c}.rate", f"{c.upper()} rate", *_attr(ch, "rate"),
+    r.continuous(f"{pre}.rate", f"{c.upper()} rate", *_attr(ch, "rate"),
                  lo=-4.0, hi=4.0, fmt=fmt_rate, group=g,
                  tip="× the clip's own speed; negative plays backwards, 0 holds. "
                      "On a live feed, 0 freezes the frame.")
-    r.continuous(f"media.{c}.pos", f"{c.upper()} position", *_attr(ch, "pos"),
+    r.continuous(f"{pre}.pos", f"{c.upper()} position", *_attr(ch, "pos"),
                  lo=0.0, hi=1.0, fmt=lambda v: f"pos {v:.3f}", group=g,
                  tip="The scrub: while it moves the playhead is put there; when it "
                      "rests the clip plays on at the rate from where it was left.")
-    r.continuous(f"media.{c}.jog", f"{c.upper()} jog", *_attr(ch, "jog"),
+    r.continuous(f"{pre}.jog", f"{c.upper()} jog", *_attr(ch, "jog"),
                  lo=-1.0, hi=1.0, fmt=lambda v: f"jog {v:+.2f}", group=g,
                  tip="A push of playhead speed that coasts back to the rate, like a "
                      "platter spun and let go — learn a relative encoder (the cue "
                      "knob) to it.")
-    r.enum(f"media.{c}.loop", f"{c.upper()} loop", *_attr(ch, "loop"), list(MEDIA_LOOPS),
+    r.enum(f"{pre}.loop", f"{c.upper()} loop", *_attr(ch, "loop"), list(MEDIA_LOOPS),
            group=g, tip="At the clip's end: loop, play back (pingpong), or hold the "
                         "last frame (once).")
-    r.toggle(f"media.{c}.audio", f"{c.upper()} audio", *_attr(ch, "play_audio"), group=g,
+    r.toggle(f"{pre}.audio", f"{c.upper()} audio", *_attr(ch, "play_audio"), group=g,
              tip="Play the video's own sound, read at the playhead. Forward "
                  "play only, with an occasional click; other rates stutter.")
-    r.continuous(f"media.{c}.gain", f"{c.upper()} gain", *_attr(ch, "gain"),
+    r.continuous(f"{pre}.gain", f"{c.upper()} gain", *_attr(ch, "gain"),
                  taper=tapers.T_MEDIA_GAIN, fmt=tapers.fmt_level, group=g,
                  tip="The channel's sound level, off to +6 dB; unity at the notch.")
 
@@ -1827,19 +1811,19 @@ def _declare_channel(r: Registry, c: str, ch) -> None:
 def declare_channels(r: Registry, letters: Iterable[str]) -> list[str]:
     """The media channels the patch has, by letter: the deck's `Channels`
     made to hold exactly those (`Channels.hold`: a dropped one's source to
-    the closer), each new one's `media.<c>.*` declared, each dropped one's
+    the closer), each new one's `channel.<c>.*` declared, each dropped one's
     removed. Returns the ids that appeared or went."""
     media = getattr(r, "media", None)
     if media is None:
         return []
     media.hold(letters)
     changed: list[str] = []
-    for p in [p for p in r if is_media_id(p.id)
+    for p in [p for p in r if is_channel_id(p.id)
               and p.id.split(".")[1] not in media.channels]:
         r.remove(p.id)
         changed.append(p.id)
     for c, ch in media.channels.items():
-        if f"media.{c}.slot" in r:
+        if f"{CHANNEL_GROUP}.{c}.slot" in r:
             continue
         before = {p.id for p in r}
         _declare_channel(r, c, ch)
@@ -2207,18 +2191,23 @@ class NodeParams:
     (`declare_nodes`): a fresh state, the params' keys in order (each id
     `<store id>.<key>`), and either a declaration per key (`param`) or one
     of the whole node (`params`); `sid` the store id of a node's name (the
-    name itself; a keyed node's `<name>.key`)."""
+    name itself; a keyed node's `<name>.key`); `group` the params' group
+    where it is not the kind (a hands node's `ghost`: the tracker's
+    settings are `hands`, the meta controller's)."""
 
     state: Callable[[], Any]
     keys: tuple[str, ...]
     param: Callable[[Registry, str, Any, str, str], None] | None = None
     params: Callable[[Registry, str, Any], None] | None = None
     sid: Callable[[str], str] = lambda name: name
+    group: str = ""
 
 
-# every kind whose nodes keep their state in the store, by its group, in the
+# every kind whose nodes keep their state in the store, by its kind, in the
 # order a load declares them (`loadable.GraphSection`)
 NODE_PARAMS: dict[str, NodeParams] = {
+    HANDS_KIND: NodeParams(ghosts.show_look, ghosts.KEYS, params=ghosts.register,
+                           group=ghosts.GROUP),
     SWITCH_GROUP: NodeParams(SwitchState, ("select",), _switch_param),
     RESIZE_GROUP: NodeParams(ResizeState, _RESIZE_KEYS, _resize_param),
     DELAY_GROUP: NodeParams(DelayState, _DELAY_KEYS, _delay_param),
@@ -2234,7 +2223,7 @@ NODE_PARAMS: dict[str, NodeParams] = {
 
 
 def build_registry(view, control, audio, bank=None, fx=None,
-                   restart=None, ghost=None, media=None, *,
+                   restart=None, media=None, *,
                    meta_reg: MetaRegistry | None = None) -> Registry:
     """Declare every parameter the surface owns.
 
@@ -2245,9 +2234,8 @@ def build_registry(view, control, audio, bank=None, fx=None,
     something; without them they are declared anyway, so a key row (`M`)
     resolves with or without a panel. `fx` (fx.FxState, the renderer's
     effects' values, the dream's among them, `dream.<n>.*`) — a
-    fresh one stands in when there is no renderer — and `ghost` (ghost.GhostState, the
-    renderer's ghost hands), and `media` (media.channels.MediaState, the
-    channels the ``media.*`` params write; kept as ``r.media``, the
+    fresh one stands in when there is no renderer — and `media` (media.channels.MediaState, the
+    channels the ``channel.<c>.*`` params write; kept as ``r.media``, the
     one the loadable patch's bins and the renderer read). `bank` is the open project
     (library.Install), whose loadable patch slots the ``preset.*`` params
     load, save and cycle. `restart` is the host's request to
@@ -2257,8 +2245,7 @@ def build_registry(view, control, audio, bank=None, fx=None,
     """
     if meta_reg is None:
         meta_reg = build_meta(control, audio, restart, media=media)
-    return build_patch(view, bank, fx=fx, ghost=ghost, media=media,
-                             meta_reg=meta_reg)
+    return build_patch(view, bank, fx=fx, media=media, meta_reg=meta_reg)
 
 
 def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
@@ -2531,7 +2518,7 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
     return r
 
 
-def build_patch(view, bank=None, fx=None, ghost=None, media=None, *,
+def build_patch(view, bank=None, fx=None, media=None, *,
                       meta_reg: MetaRegistry | None = None) -> Registry:
     """Declare a deck's own params: the look's — the view, the
     media channels' (`media`, the deck's `Channels`), the
@@ -2795,8 +2782,10 @@ def build_patch(view, bank=None, fx=None, ghost=None, media=None, *,
     # the effects' state their params write, for whoever declares more: a
     # loadable patch's graph landing its effect nodes (loadable.GraphSection)
     r.fx_state = fx
-    # the ghost hands' display (ghost.py; the renderer's Ghost.state)
-    declare_ghost(r, ghost if ghost is not None else GhostState())
+    # the room's mirror every hands node's state follows, the tracker's
+    # (`hands.mirror`: the meta controller's); the nodes' own params come
+    # with the loadable patch's graph (`declare_nodes`)
+    ghosts.declare_mirror(r)
     declare_dial(r)                     # the sticks' dial readings, this deck's
 
     # ---- macros: the chaining knobs ----

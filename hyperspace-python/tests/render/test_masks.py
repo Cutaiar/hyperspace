@@ -110,7 +110,7 @@ def _cut_frame(ctx, wires, nodes, delay=False):
     from hyperspace.view import CutState, DelayState
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     spec = G.read_graph({"frame": "wired", "nodes": nodes,
                          "wires": [{"from": "shape", "to": "scene.geometry"},
                                    {"from": "pattern", "to": "shape.faces"}, *wires]},

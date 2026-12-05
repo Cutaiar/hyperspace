@@ -6,7 +6,7 @@ modifiers, voices and macro subscribers among them — and every cable that
 crosses the region's edge. Its file is ``<library>/patches/<slug>.json``,
 ``hyperspace.patch/6``, in the loadable patch's own keys plus one, ``ports``::
 
-    {"schema": "hyperspace.patch/7", "name": "acid wash", "note": "…",
+    {"schema": "hyperspace.patch/8", "name": "acid wash", "note": "…",
      "nodes":  [{"kind": "effect", "file": "acid"}, {"kind": "delay"}, …],
      "wires":  [{"from": "acid.1", "to": "wobble.1.image"}, …],
      "values": {"acid.1.speed": 0.4, …},
@@ -65,7 +65,7 @@ ladder (`tools/migration/fragments.py`) lifts it.
 
 **Frame kinds**: a patch holds any render node a loadable patch file
 holds but the meta controller's own and the look's one camera — the scene, the shape,
-the pattern, hands 1, its layer and
+the pattern, a hands node, its layer and
 its guide as well as what `MAY_HOLD` always named — so a "dream + fx +
 composite" patch exists (the dream is an effect, renamed as
 any is; a second is said by its hook as it runs). The file's keys are the
@@ -73,8 +73,8 @@ same as ever; an older build's `check` refuses such a file in words. A patch own
 frame kind only that kind's params (`_param_rows`: `rot.*` and most of
 `view.*` the shape's); an id-rule node's params, and any keyed node's black
 is clear, are read off their ids (`graph.node_owner`). What can be made
-twice is renamed as ever (hands 1 lands as `hands.2`, `switch.1` as
-`switch.2`); what a frame holds one of (`ONE_PER_FRAME`) keeps its name,
+twice is renamed as ever (`hands.1` lands as `hands.2` where the host has
+`hands.1`, `switch.1` as `switch.2`); what a frame holds one of (`ONE_PER_FRAME`) keeps its name,
 and a host that already has it refuses the spawn in words, nothing landed
 (`Landing.taken`, `Landing.refusal`). Nothing is replaced: the kinds a
 host could hold a second of are numbered instead.
@@ -100,12 +100,14 @@ from .routing import Binding, Macro, base_scheme, is_continuous, is_macro, meta_
 from .routing_sources import nsew
 
 KIND = "hyperspace.patch"
-# `/6` is what every save writes and the one version a load reads: a
-# `/5` still names a first node of an id-rule kind bare (`switch`), a `/4`
-# could hold a backdrop, and a `/3` the retired Hue cycle, look-back or
-# dream, so each is lifted by tools/migrate_library.py
-# (`tools/migration/fragments.py`), as is every older patch and module preset
-VERSION = 7
+# `/8` is what every save writes and the one version a load reads: a `/7`
+# still names a first hands node bare (`hands`) and its params and a
+# channel's under `ghost` and `media`, a `/6` a first effect node bare, a
+# `/5` a first node of an id-rule kind (`switch`), a `/4` could hold a
+# backdrop, and a `/3` the retired Hue cycle, look-back or dream, so each
+# is lifted by tools/migrate_library.py (`tools/migration/fragments.py`),
+# as is every older patch and module preset
+VERSION = 8
 SCHEMA = f"{KIND}/{VERSION}"
 READS = (VERSION,)
 # a module preset — `hyperspace.preset/1` with a `group`: refused, in
@@ -171,7 +173,7 @@ MAY_HOLD = ("effect", "composite", "switch", "delay", "resize", "matte", "cut",
             "cloud", "handmask", "bodymask", "channel")
 # what a frame holds one of: never renamed by a spawn (`shape.2` is no node),
 # so a host that already has one refuses the spawn in words (`Landing.taken`).
-# Hands 1 is no such thing — every other hands is a new number — nor is the
+# A hands node is no such thing — another is a new number — nor is the
 # dream (an effect) or the scene (`scene.2`)
 ONE_PER_FRAME = ("shape", "pattern")
 # a scene's eye's keys (`params.EYE_KEYS`, restated: patches never imports the
@@ -373,7 +375,7 @@ def _family(name: str) -> tuple[str, int, str]:
 def _join(base: str, n: int, suffix: str = "") -> str:
     if base == CHANNEL:
         return G.channel_name(G.MEDIA_CHANNELS[n - 1]) + suffix
-    if base in G.ID_RULE_KINDS or _kind(G.node_name(base, 1)) == "effect":
+    if base in (*G.ID_RULE_KINDS, G.HANDS_KIND) or _kind(G.node_name(base, 1)) == "effect":
         return G.node_name(base, n) + suffix
     return (base if n == 1 else f"{base}.{n}") + suffix
 
@@ -440,7 +442,7 @@ def _entry_for(name: str) -> dict:
 
 def spec_names(spec: G.GraphSpec | None) -> frozenset[str]:
     """Every render node a loaded section has: its entries' and its wires'
-    ends (a pin as its node), hands 1 in a wired frame."""
+    ends (a pin as its node)."""
     if spec is None:
         return frozenset()
     out = {name for e in spec.to_json().get("nodes", []) if (name := entry_name(e))}
@@ -503,8 +505,8 @@ class _Members:
     @cached_property
     def param_rows(self) -> tuple[_ParamRow, ...]:
         """Which params the members own beside those read off the id
-        (`_owner`): each ``(prefix, member, keys)`` (`ghost.2` is
-        `hands.2`'s, `lfo.3` `lfo.3`'s, `rot` the shape's)."""
+        (`_owner`): each ``(prefix, member, keys)`` (`eye.2` is
+        `scene.2`'s, `lfo.3` `lfo.3`'s, `rot` the shape's)."""
         out: list[_ParamRow] = []
         for name in self.render:
             # (an id-rule node's and an effect's are read off the id)
@@ -579,7 +581,7 @@ def _param_rows(name: str) -> list[tuple[str, Callable[[str], bool]]]:
 def _owning_row(pid: str, rows: Iterable[_ParamRow]) -> _ParamRow | None:
     """The row `pid` falls under, the longest prefix. A prefix owns
     ``<prefix>.<key>`` unless the key's first part is a number —
-    ``ghost.2.alpha`` is hands.2's, never hands's."""
+    ``eye.2.fov`` is scene.2's, never the first scene's."""
     best = None
     for row in rows:
         pre, _who, keys = row
@@ -1257,7 +1259,7 @@ def groupable(spec: G.GraphSpec | None, table, node_ids: Iterable[str]
     """The members a **group** may hold, and the words for the rest.
     A group is a patch not yet saved, so it holds any
     node the loadable patch file saves: every render node of its section — the
-    frame's singletons, hands 1, the camera —
+    frame's singletons, a hands node, the camera —
     its modifiers, its LFOs and envelopes (the lane envelopes too) and the
     macros. Refused here only what no loadable patch holds and what a group cannot:
     the meta controller's render kinds (`FIXTURE_KINDS`: a window, All outputs, a media
@@ -1453,7 +1455,7 @@ def lift(spec: G.GraphSpec | None, table, values: Mapping[str, Any],
             continue
         # (a numbered scene never becomes the first — its eye, `eye.<n>.*`, is
         # its own and the first's is the look's)
-        first = 2 if base == "hands" or (_kind(base) == "scene" and 1 not in ns) else 1
+        first = 2 if _kind(base) == "scene" and 1 not in ns else 1
         for k, n in enumerate(sorted(ns)):
             rn.render[(base, n)] = first + k
     rn.voices = {MOD: {n: k + 1 for k, n in enumerate(members.mods)},
@@ -1724,7 +1726,6 @@ def _taken(names: Iterable[str]) -> dict[str, set[int]]:
     for name in names:
         base, n, _ = _family(name)
         out.setdefault(base, set()).add(n)
-    out.setdefault("hands", set()).add(1)        # hands 1: always the frame's
     return out
 
 
@@ -1753,8 +1754,8 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
 
     Renames, in the patch's order: a render node takes the lowest instance
     of its base the host does not hold (`graphview._new_instance`'s rule:
-    `acid` → `acid.2` where the host has `acid`; a hands node and its layer
-    and guide move together, hands 1 being always the frame's; a node a
+    `acid.1` → `acid.2` where the host has `acid.1`; a hands node and its
+    layer and guide move together; a node a
     frame holds one of, `ONE_PER_FRAME`, keeps its name, and one the host
     already has is said in `Landing.taken`, which refuses the landing); a
     modifier one past the highest the host

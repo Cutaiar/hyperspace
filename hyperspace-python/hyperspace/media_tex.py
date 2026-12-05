@@ -63,7 +63,7 @@ PREVIEW_W = 320                        # the widest a MEDIA page preview is uplo
 WRAPPERS = 32                          # GPU frames' wrappers kept, every channel's together
 
 # how a channel's picture fills a frame of another shape: `channels.FITS`,
-# by index (`media.<c>.fit`); a test holds the two equal
+# by index (`channel.<c>.fit`); a test holds the two equal
 FITS = ("cover", "contain", "stretch")
 COVER, CONTAIN, STRETCH = range(len(FITS))
 

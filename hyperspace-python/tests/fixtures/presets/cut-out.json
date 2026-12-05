@@ -1,7 +1,7 @@
 {
- "schema": "hyperspace.loadable/16",
+ "schema": "hyperspace.loadable/17",
  "name": "cut-out",
- "note": "plan 39 T3's proof preset (a test fixture, never a factory preset): the owner's \"image as a mask\" \u2014 the still on channel a made a mask by its brightness (matte.key 0.95, feathered 4 px: the white disc passes), the scene through a kaleidoscope cut by it (channel.a \u2192 matte.image, matte \u2192 cut.mask, scene \u2192 kaleido.image, kaleido \u2192 cut.image), laid over the scene (cut \u2192 composite.over, scene \u2192 composite.under, composite \u2192 output.all.image): the kaleidoscope in the disc, the scene everywhere else (hand check AJ.5)",
+ "note": "plan 39 T3's proof preset (a test fixture, never a factory preset): the owner's \"image as a mask\" — the still on channel a made a mask by its brightness (matte.key 0.95, feathered 4 px: the white disc passes), the scene through a kaleidoscope cut by it (channel.a → matte.image, matte → cut.mask, scene → kaleido.image, kaleido → cut.image), laid over the scene (cut → composite.over, scene → composite.under, composite → output.all.image): the kaleidoscope in the disc, the scene everywhere else (hand check AJ.5)",
  "values": {
   "view.shape": 3,
   "view.speed": 0.2,
@@ -118,6 +118,7 @@
  },
  "graph": {"frame": "wired",
  "nodes": [
+  {"kind": "hands"},
   {"kind": "matte"},
   {"kind": "cut"},
   {"kind": "composite"}

@@ -303,6 +303,67 @@ def test_a_presenter_output_flips_like_a_target_view(ctx, effects):
 
 
 @pytest.mark.slow
+@pytest.mark.parametrize("alpha", [0.25, 1.0])
+def test_a_presented_guide_goes_on_at_its_hands_nodes_opacity(ctx, alpha):
+    """The scene on an output's hands port and hands 1's layer on its
+    guide port: a presenter lays the guide at hands 1's opacity, as a
+    target view does, not at the laid picture's."""
+    from hyperspace import graph as G
+
+    r = rig(ctx, effects=(), guide=1, alpha=alpha)
+    section = {"frame": "wired", "nodes": [{"kind": "hands"}],
+               "wires": [{"from": "shape", "to": "scene.geometry"},
+                         {"from": "scene", "to": "output.all.image"},
+                         {"from": "scene", "to": "output.all.hands"},
+                         {"from": "hands.1.layer", "to": "output.all.guide"},
+                         {"from": "pattern", "to": "shape.faces"},
+                         {"from": "hands.1", "to": "scene.geometry"},
+                         {"from": "hands.1", "to": "hands.1.layer.hands"}]}
+    spec = G.read_graph(section)
+    assert not spec.notes, spec.notes
+    r.wiring = spec.wiring()
+    pres = O.Presenter(ctx)
+    vs = [O.View(Switches(), (W, H), target=fbo(ctx)),
+          O.View(Switches(), (W, H), presenter=pres)]
+    target, _ = run(ctx, r, vs)
+    assert vs[1].handoff.readout is not None
+    assert vs[1].handoff.readout_alpha == pytest.approx(alpha)
+    dst = fbo(ctx)
+    pres.present(vs[1].handoff, (W, H), target=dst)
+    presented = px(ctx, dst)
+    vs[0].target.use()
+    pres.release()
+    assert np.array_equal(target, presented)
+
+@pytest.mark.slow
+def test_a_presenter_shows_a_handoff_made_before_a_reload_of_outputs(ctx):
+    """A Handoff of the shape before `readout_alpha` (the app's, built by a
+    module the reload left alone) with no readout presents as today's."""
+    from dataclasses import fields
+
+    frame = ctx.texture((W, H), 4)
+    pic = np.zeros((H, W, 4), dtype=np.uint8)
+    pic[..., 3] = 255
+    pic[40:80, 60:120, 0] = 255
+    frame.write(pic.tobytes())
+    hands = ctx.texture((W, H), 4)
+    lay = np.zeros((H, W, 4), dtype=np.uint8)
+    lay[100:160, 200:260] = (0, 255, 0, 255)
+    hands.write(lay.tobytes())
+    new = O.Handoff(frame, (W, H), (0, 0, W, H), hands=hands, alpha=0.5)
+    old = SimpleNamespace(**{f.name: getattr(new, f.name) for f in fields(new)
+                             if f.name != "readout_alpha"})
+    pres = O.Presenter(ctx)
+    got = []
+    for ho in (new, old):
+        dst = fbo(ctx)
+        pres.present(ho, (W, H), target=dst)
+        got.append(px(ctx, dst))
+    pres.release()
+    assert got[0][..., 1].max() > 100
+    assert np.array_equal(got[0], got[1])
+
+@pytest.mark.slow
 def test_an_output_of_another_aspect_is_letterboxed_and_the_hands_stay_registered(ctx):
     """A square output half the frame's width shows the whole frame
     centred, scaled, with black bars; the hands are laid in the same rect,
@@ -359,7 +420,7 @@ def test_the_frame_through_a_texture_is_the_same_bytes(ctx):
 def test_the_presenter_shows_what_a_target_view_shows(ctx, effects):
     """The presenter follows the `Handoff`'s five steps with its own
     programs: for every switch state, at the frame's size and letterboxed
-    into another shape, with ghost.alpha, the guide's readout layer and
+    into another shape, with hands.1.alpha, the guide's readout layer and
     master × own dim, its picture is the target view's, byte for byte."""
     S = O.Switches
     r = rig(ctx, effects=effects, alpha=0.7, dim=0.8, guide=1)
@@ -386,7 +447,7 @@ def test_a_flipped_output_is_its_picture_mirrored_once(ctx, fx, fy):
     plain, other = run(ctx, r0, wviews(ctx, r0, S(), Thru()))
     r = rig(ctx, guide=1)
     flipped, still = run(ctx, r, wviews(ctx, r, S(flip_x=fx, flip_y=fy), Thru()))
-    assert r.ghost.readout is not None and r.stats["layer"] and r.stats["readout"]
+    assert r.ghost_of("hands.1").readout is not None and r.stats["layer"] and r.stats["readout"]
     assert np.array_equal(flipped, mirror(plain, fx, fy))
     assert np.array_equal(still, other)                       # output 2 untouched
     assert not np.array_equal(flipped, plain)

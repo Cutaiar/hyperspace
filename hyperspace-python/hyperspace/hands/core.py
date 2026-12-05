@@ -1035,7 +1035,7 @@ class Units:
 
         world = R_x(tilt) · stage(p − origin) / mm
 
-    where stage is the tracking mode's basis (`ghost.basis`, `ghost.mirror`
+    where stage is the tracking mode's basis (`ghost.basis`, `hands.mirror`
     included) and R_x turns the stage's up `tilt` degrees toward the eye.
     `mm` is how many millimetres make one shape unit (the shape's unit
     circumradius) and `origin` the Leap point at the world's centre — each

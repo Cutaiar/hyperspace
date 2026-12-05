@@ -19,7 +19,7 @@ from ._3 import band, make
 
 SHOW = {"schema": "hyperspace.project/3", "name": "party", "note": "n", "startup": "TRIP",
         "bank": ["TRIP", "gone", None],
-        "session": {"tempo.bpm": 128.0, "tempo.nudge": 0.2, "ghost.mirror": True,
+        "session": {"tempo.bpm": 128.0, "tempo.nudge": 0.2, "hands.mirror": True,
                     "ghost.2.mirror": True, "output.bg": 0.5, "output.alpha": 0.9,
                     "master.gain": 1.0},
         "modules": {"band": "Balanced"}, "layout": {"group:output": [1, 2]}}

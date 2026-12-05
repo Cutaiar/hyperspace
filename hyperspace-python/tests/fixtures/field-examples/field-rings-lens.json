@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/16",
+ "schema": "hyperspace.loadable/17",
  "name": "field-rings-lens",
  "note": "Rings, as a direction, push every pixel out from a Point: a lens. The sub band pumps Displace's Amount; the right hand's height moves the Point across.",
  "graph": {"frame": "wired",
@@ -16,13 +16,13 @@
   {"from": "point.1", "to": "rings.1.field"},
   {"from": "rings.1", "to": "displace.1.field"},
   {"from": "displace.1", "to": "output.all.image"},
-  {"from": "hands", "to": "hands.layer.hands"},
-  {"from": "hands.layer", "to": "output.all.hands"},
-  {"from": "hands.layer", "to": "output.all.guide"}
+  {"from": "hands.1", "to": "hands.1.layer.hands"},
+  {"from": "hands.1.layer", "to": "output.all.hands"},
+  {"from": "hands.1.layer", "to": "output.all.guide"}
  ]},
  "values": {
-  "ghost.on": true,
-  "ghost.alpha": 0.35,
+  "hands.1.on": true,
+  "hands.1.alpha": 0.35,
   "view.shape": 55,
   "view.faces": true,
   "view.pattern": 2,

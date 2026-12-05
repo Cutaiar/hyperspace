@@ -25,7 +25,7 @@ def _renderer(ctx, media=None, pairs=OUT, nodes=(MATTE,)):
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     r.media = media
     spec = G.read_graph(wired(*pairs, *FACTORY_FRAME, nodes=list(nodes)),
                         effects=set(r.fx.state.specs))

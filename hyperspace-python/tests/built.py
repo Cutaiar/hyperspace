@@ -42,8 +42,8 @@ def plain(name: str = "PLAIN") -> dict:
     return patch(name, graph={"frame": "wired", "nodes": [{"kind": "hands", "laid": "over"}],
                               "wires": [{"from": "shape", "to": "scene.geometry"},
                                         {"from": "scene", "to": "output.all.image"},
-                                        {"from": "hands", "to": "hands.layer.hands"},
-                                        {"from": "hands.layer", "to": "output.all.hands"}]})
+                                        {"from": "hands.1", "to": "hands.1.layer.hands"},
+                                        {"from": "hands.1.layer", "to": "output.all.hands"}]})
 
 
 def modulated(name: str = "MODULATED") -> dict:
@@ -64,8 +64,8 @@ def modulated(name: str = "MODULATED") -> dict:
              {"from": "acid.1", "to": "palette.1.image"},
              {"from": "palette.1", "to": "output.all.image"},
              {"from": "pattern", "to": "shape.faces"},
-             {"from": "hands", "to": "hands.layer.hands"},
-             {"from": "hands.layer", "to": "output.all.hands"}]
+             {"from": "hands.1", "to": "hands.1.layer.hands"},
+             {"from": "hands.1.layer", "to": "output.all.hands"}]
     routes = [{"source": f"lane:{k}", "target": f"rot.rate.{p}", "op": "push",
                "value": 0.0625 if k % 2 == 0 else -0.0625, "scale": "master.gain"}
               for k, p in enumerate(BAND_PLANES)]

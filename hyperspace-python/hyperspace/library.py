@@ -2397,8 +2397,6 @@ class Library:
         has — the one fill-in for a partial file, whichever road applies it."""
         out = self.defaults(group)
         out.update(values)
-        # (a group's shared meta key — `ghost.mirror` — is no
-        # module preset's to set, whatever a file says: `params.in_group`)
         return {k: v for k, v in out.items() if k in self.reg and in_group(self.reg[k], group)}
 
     def _landed(self, group: str, name: str | None, loaded: dict[str, Any] | None,

@@ -20,7 +20,6 @@ from hyperspace.params import (
     PER_DECK_META,
     SHARED_META_GROUPS,
     SHARED_META_IDS,
-    SHARED_META_KEYS,
     Kind,
     Param,
     Registry,
@@ -77,7 +76,7 @@ def layer_faults(reg) -> list[str]:
     out = []
     for p in reg:
         claims = [name for name, groups in PARTS.items() if p.group in groups]
-        if p.id in SHARED_META_IDS or p.id in SHARED_META_KEYS:
+        if p.id in SHARED_META_IDS:
             claims = ["shared_meta"]        # (asked first: `part_of_id`)
         if len(claims) != 1:
             out.append(f"{p.id}: group {p.group!r} is in {claims or 'neither layer'}")
@@ -120,7 +119,7 @@ def test_no_meta_param_is_modulatable_whatever_its_declaration_says(panel):
     assert not Param("master.new", "New", group="master", **say).modulatable
     assert Param("view.new", "New", group="view", **say).modulatable
     # a group of the patch's with one key of the meta controller's goes by its part
-    assert not Param("ghost.mirror", "Mirror", group="ghost", **say).modulatable
+    assert not Param("hands.mirror", "Mirror", group="ghost", **say).modulatable
     # the id alone says so, as it does at the doors: no group, or another's
     assert not Param("master.x", "X", group="view", **say).modulatable
     assert not Param("tempo.foo", "Foo", group="", **say).modulatable
@@ -164,9 +163,11 @@ def test_every_param_of_the_app_is_in_exactly_one_layer(which, tmp_path):
     for p in persisted:
         assert (p.group in PATCH_GROUPS) + (p.group in SHARED_META_GROUPS) == 1, p.id
         assert part_of(p) in ("patch", "shared_meta"), p.id
-        # (an effect node's params are `<node id>.<key>`, in the effects' group)
+        # (an effect node's params are `<node id>.<key>`, in the effects'
+        # group; a hands node's in its look's, `ghost`)
         assert p.id.partition(".")[0] == p.group or (
-            p.group == "fx" and view.effect_owner(p.id) is not None), p.id
+            p.group == "fx" and view.effect_owner(p.id) is not None) or (
+            p.group == "ghost" and view.node_owner(p.id) is not None), p.id
 
 
 def test_part_of_id_agrees_with_part_of_and_classes_unknown_ids(tmp_path):

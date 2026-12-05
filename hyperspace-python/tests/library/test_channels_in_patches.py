@@ -20,7 +20,7 @@ def _doc():
                       "wires": [{"from": "channel.c", "to": "composite.1.under"},
                                 {"from": "scene", "to": "composite.1.over"},
                                 {"from": "composite.1", "to": "output.all.image"}]},
-            "values": {"media.c.rate": -2.0, "media.a.rate": 1.0, "composite.1.under_alpha": 0.5},
+            "values": {"channel.c.rate": -2.0, "channel.a.rate": 1.0, "composite.1.under_alpha": 0.5},
             "layout": {"render:channel.c": [300, 100], "render:composite.1": [560, 100]}}
 
 
@@ -38,7 +38,7 @@ def test_lift_carries_a_member_channels_bin_under_its_own_letter():
     assert refused == []
     assert {"kind": "channel", "channel": "c"} in doc["nodes"]
     assert {"from": "channel.c", "to": "composite.1.under"} in doc["wires"]
-    assert doc["values"]["media.c.rate"] == -2.0 and "media.a.rate" not in doc["values"]
+    assert doc["values"]["channel.c.rate"] == -2.0 and "channel.a.rate" not in doc["values"]
     assert doc[patches.MEDIA] == {"channels": {"c": [None, CLIP]}}
     assert "render:channel.c" in doc["layout"]
     assert patches.check({**doc, "name": "x"}) == []
@@ -52,7 +52,7 @@ def test_a_spawn_lands_a_channel_at_the_hosts_next_letter_with_its_bin():
     assert landing.renames == {"channel.c": "channel.b", "composite.1": "composite.2"}
     assert {"kind": "channel", "channel": "b"} in landing.nodes
     assert {"from": "channel.b", "to": "composite.2.under"} in landing.wires
-    assert landing.values["media.b.rate"] == -2.0
+    assert landing.values["channel.b.rate"] == -2.0
     assert landing.bins == {"b": [CLIP]}
     alone = spawn(doc, Host(names=frozenset()))
     assert alone.renames == {"channel.c": "channel.a"} and alone.bins == {"a": [CLIP]}
@@ -87,17 +87,17 @@ def test_a_spawned_channel_lands_its_bin_in_the_host(rig):  # noqa: F811
     assert list(media.channels) == ["a"]          # the shell's startup patch's one
     spawned(rig, "clip-under")
     assert list(media.channels) == ["a", "b"]
-    assert media.channels["b"].bin[0] == CLIP and rig.reg["media.b.rate"].value == -2.0
+    assert media.channels["b"].bin[0] == CLIP and rig.reg["channel.b.rate"].value == -2.0
     assert ("channel.b", "composite.1.under") in wires(rig)
 
 
 def test_a_route_onto_a_channel_outside_the_patch_stays_on_it():
     doc = _doc()
-    doc["routes"] = [{"source": "lfo:0", "target": "media.a.rate", "op": "push"}]
+    doc["routes"] = [{"source": "lfo:0", "target": "channel.a.rate", "op": "push"}]
     lifted, _ = patches.lift(*parts(doc), ["render:channel.c", "lfo.1"], {"c": [CLIP]})
     landing = spawn(lifted, Host(names=frozenset({"channel.a", "channel.c"})))
     assert landing.renames.get("channel.c") == "channel.b"
-    assert [r["target"] for r in landing.routes] == ["media.a.rate"]
+    assert [r["target"] for r in landing.routes] == ["channel.a.rate"]
 
 
 def test_a_spawn_takes_no_letter_a_landed_key_alone_declared(rig):  # noqa: F811

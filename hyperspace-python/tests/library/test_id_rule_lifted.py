@@ -49,9 +49,10 @@ def _fourteen():
 def test_a_fourteen_names_every_id_rule_node_and_its_params_by_the_rule():
     fwd = M.forward(_fourteen(), {})
     out = fwd.doc
-    assert out["schema"] == M.SIXTEEN_SCHEMA == schema.SAVE_SCHEMA == "hyperspace.loadable/16"
+    assert out["schema"] == M.SAVE_SCHEMA == schema.SAVE_SCHEMA == "hyperspace.loadable/17"
     sec = out["graph"]
-    assert sec["nodes"] == _fourteen()["graph"]["nodes"]           # an entry names no node
+    # an entry names no node; hands 1, every old frame's, is given its own
+    assert sec["nodes"] == [{"kind": "hands"}, *_fourteen()["graph"]["nodes"]]
     assert {(w["from"], w["to"]) for w in sec["wires"]} == {
         ("shape", "scene.geometry"), ("cloud.1", "scene.geometry"),
         ("scene", "switch.1.in1"), ("switch.1", "delay.1.image"),
@@ -112,7 +113,7 @@ def test_a_patch_five_lifts_its_nodes_ports_and_rows_and_spawns_by_the_rule():
                       "was": "composite.under"}],
            "layout": {"render:delay": [0, 0]}}
     out = fragments.forward(doc)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/7"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/8"
     assert out["wires"] == [{"from": "delay.1", "to": "acid.1.image"}]
     assert out["keys"] == ["delay.1"]
     assert out["values"] == {"delay.1.depth": 4, "delay.1.key.level": 0.2, "acid.1.mix": 0.5}
@@ -153,7 +154,7 @@ def test_a_learned_device_send_follows_the_id_rule_and_sends_the_param():
                          {"source": "param:key.acid.level", "target": "bridge:4", "op": "send"}]}
     assert "tools/migrate_library.py" in routing.refusal(four)
     out, notes = B.migrate(four)
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/6"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/7"
     assert [r["source"] for r in out["bindings"]] == ["param:delay.1.hz", "param:acid.1.key.level"]
     assert any("delay.1.hz" in n for n in notes)
     assert routing.refusal(out) is None

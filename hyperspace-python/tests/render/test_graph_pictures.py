@@ -171,7 +171,7 @@ FIELD_ON = {"rings": {"on": True}, "displace": {"on": True, "mix": 1.0, "amount"
 
 def _field_rig(ctx, section, values):
     r = render.Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     spec = G.read_graph(section, effects=set(FxState().specs))
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
@@ -464,7 +464,7 @@ def test_a_node_behind_an_unpicked_switch_input_is_not_made(ctx):
     later; picked again, it is copied again."""
     m = _media(a=Still(_rgba(16, 9, (255, 0, 0))), b=Still(_rgba(16, 9, (0, 0, 255))))
     r = render.Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     r.media = m
     spec = O.read(section(("frame", "fx.image"), ("media.a", "composite.1.under"),
                           ("scene", "composite.1.over"), ("composite.1", "switch.1.in2"),

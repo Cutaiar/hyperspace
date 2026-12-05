@@ -59,7 +59,7 @@ def _stack_rig(ctx, sec, depth=4, frames=1, values=None):
     from hyperspace.view import DelayState
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     spec = G.read_graph(sec, effects=set(FxState().specs))
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()

@@ -22,7 +22,7 @@ def test_each_deck_has_its_own_budget_so_one_never_starves_the_other(ctx, monkey
 
     a, sa = _rig(ctx, READ, depth=8, values={"read": {"at": 0.0}})
     b = a.sibling()
-    b.ghost.state.on = False
+    b.ghost_of("hands.1").state.on = False
     b.wiring = a.wiring
     b.fx.state.values["colour.1"].update({"on": True, "saturation": 1.0, "value": 1.0})
     b.fx.state.values["read.1"]["on"] = True

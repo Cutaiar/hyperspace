@@ -10,7 +10,7 @@ def _wired(ctx, pairs, values, flip=False):
     from tools.migration.graphmigrate import wired_wiring
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     for name, v in values.items():
         r.fx.state.values[name if "." in name else f"{name}.1"].update(v)
     # a wired frame, as every saved patch is now: no migration adds a wire

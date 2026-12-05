@@ -195,10 +195,10 @@ def _small(*nodes: dict, **more) -> dict:
       "wires": ({"from": "acid.2", "to": "acid.2.slot.2.image"},)},
      {"renames": {}, "keys": ("acid.1.slot.2",), "values": {"acid.1.slot.2.key.level": 0.7},
       "wires": ({"from": "acid.1", "to": "acid.1.slot.2.image"},)}, _slots_round_trip),
-    # the first hands is the look's: a patch's lands as the second wherever it goes
-    (lambda: _small({"kind": "hands"}, values={"ghost.alpha": 0.5}),
-     {"hands"}, {"renames": {"hands": "hands.2"}, "values": {"ghost.2.alpha": 0.5}},
-     {"renames": {"hands": "hands.2"}, "values": {"ghost.2.alpha": 0.5}}, None),
+    # a hands node is numbered as any node: the host's next where it has one
+    (lambda: _small({"kind": "hands"}, values={"hands.1.alpha": 0.5}),
+     {"hands.1"}, {"renames": {"hands.1": "hands.2"}, "values": {"hands.2.alpha": 0.5}},
+     {"renames": {}, "values": {"hands.1.alpha": 0.5}}, None),
     (lambda: _small({"kind": "effect", "file": "dream", "instance": 2}),
      {"dream", "dream.2"}, {"renames": {"dream.2": "dream.3"}},
      {"renames": {"dream.2": "dream.1"}}, _second_dream_selects),
@@ -380,7 +380,7 @@ def test_a_wire_keeps_its_depth_through_lift_spawn_and_wire_as_saved(tmp_path):
 SCENE_THREE = {"frame": "wired", "nodes": [{"kind": "hands", "instance": 2}],
                "wires": [{"from": "hands.2", "to": "scene.geometry"},
                          {"from": "shape", "to": "scene.geometry"},
-                         {"from": "hands", "to": "scene.geometry"}]}
+                         {"from": "hands.1", "to": "scene.geometry"}]}
 
 
 def test_scene_inlets_keep_their_draw_order():
@@ -397,12 +397,12 @@ def test_scene_inlets_keep_their_draw_order():
     # which of the patch's own wires it drew before
     spec = G.read_graph(SCENE_THREE)
     doc, refused = patches.lift(spec, Bindings([]), {}, {},
-                                ["render:scene", "render:hands", "render:hands.2"])
+                                ["render:scene", "render:hands.1", "render:hands.2"])
     assert refused == []
     port = next(p for p in doc["ports"] if p["was"] == "shape")
-    assert port["before"] == "hands.2"                # (hands 1 lifts as hands.2)
-    landed = spawn({**doc, "name": "s"}, Host(names=frozenset({"hands.2"})))
-    assert next(p for p in landed.ports if p["was"] == "shape")["before"] == "hands.3"
+    assert port["before"] == "hands.1"                # (numbered from 1, as any node)
+    landed = spawn({**doc, "name": "s"}, Host(names=frozenset({"hands.1"})))
+    assert next(p for p in landed.ports if p["was"] == "shape")["before"] == "hands.2"
 
 
 @pytest.fixture(scope="module")

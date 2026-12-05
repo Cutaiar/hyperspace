@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/16",
+ "schema": "hyperspace.loadable/17",
  "name": "distort-wave-ripple",
  "note": "Rings from the centre squeeze the picture in and out like ripples in a pond, the colours parting along the push. The sub band pushes Amount. The right hand's height brings in the colour split; the left hand's height moves how many rings.",
  "graph": {
@@ -28,22 +28,22 @@
     "to": "output.all.image"
    },
    {
-    "from": "hands",
-    "to": "hands.layer.hands"
+    "from": "hands.1",
+    "to": "hands.1.layer.hands"
    },
    {
-    "from": "hands.layer",
+    "from": "hands.1.layer",
     "to": "output.all.hands"
    },
    {
-    "from": "hands.layer",
+    "from": "hands.1.layer",
     "to": "output.all.guide"
    }
   ]
  },
  "values": {
-  "ghost.on": true,
-  "ghost.alpha": 0.35,
+  "hands.1.on": true,
+  "hands.1.alpha": 0.35,
   "view.shape": 55,
   "view.faces": true,
   "view.pattern": 2,

@@ -166,7 +166,7 @@ def test_hands_through_writes_only_its_wires_and_refuses_in_words(tmp_path):
     assert all(x in got["wires"] for x in want if "kind" not in x)
     guide = [x for x in before["wires"] if x["to"] == "output.2.guide"]
     assert [x for x in got["wires"] if x["to"] == "output.2.guide"] == guide
-    assert G.through_layer(gs.spec.wiring(), 2) == "hands.layer"
+    assert G.through_layer(gs.spec.wiring(), 2) == "hands.1.layer"
     assert graphview.is_through(gs.spec, 2) and not graphview.is_through(gs.spec, 1)
     assert shows_line(gs.spec, 2)
     assert graphview.set_through(e, 2, True) is None and e.said == "already so"
@@ -196,7 +196,7 @@ def test_hands_through_writes_only_its_wires_and_refuses_in_words(tmp_path):
     # refused: a window whose picture cable from All outputs is cut, and one
     # whose hands port is wired; each changes nothing
     for name, setup in (("no_picture", lambda e: e.unwire("output.2.image")),
-                        ("own_hands", lambda e: e.wire("hands.layer", "output.2.hands"))):
+                        ("own_hands", lambda e: e.wire("hands.1.layer", "output.2.hands"))):
         rig, e, pushed = free_rig(tmp_path / name, *pairs_of(ACID), nodes=ACID["nodes"])
         e.loaded_patch = rig.loaded_patch
         assert setup(e) is None
@@ -220,7 +220,7 @@ def test_picking_an_outputs_picture_wires_it_and_already_so_pushes_nothing(tmp_p
     spec = G.read_graph(DEFAULT)
     got = graphview.picture_choices(spec, "output.2.image", reg)
     # the faces' pattern is a picture of the graph's: a wire's
-    assert got == ["as All outputs", "nothing", "delay.1", "pattern", "scene", "hands.layer",
+    assert got == ["as All outputs", "nothing", "delay.1", "pattern", "scene", "hands.1.layer",
                    "fade.1", "trail.1", "composite.1", "resize.1", "channel.b", "channel.c"]
     assert graphview.picture_choices(spec, "output.all.image", reg)[-2:] == [
         "channel.b", "channel.c"]
@@ -228,7 +228,7 @@ def test_picking_an_outputs_picture_wires_it_and_already_so_pushes_nothing(tmp_p
     # a channel the graph wires already is listed once, where the graph has it
     both = G.read_graph(section_with(DEFAULT, ("channel.c", "shape.faces")))
     assert graphview.picture_choices(both, "output.2.image", reg) == [
-        "as All outputs", "nothing", "delay.1", "channel.c", "scene", "hands.layer", "fade.1",
+        "as All outputs", "nothing", "delay.1", "channel.c", "scene", "hands.1.layer", "fade.1",
         "trail.1", "composite.1", "resize.1", "channel.b"]
     rig, e, pushed = free_rig(tmp_path / "pick", *pairs_of(DEFAULT), nodes=DEFAULT["nodes"])
     assert graphview.set_picture(e, "output.2.image", "channel.b") is None
@@ -283,7 +283,7 @@ def test_an_edit_that_would_loop_or_mismatch_a_port_is_refused_and_changes_nothi
     section = rig.loaded_patch.graph.spec.to_json()
     steps, dirty = list(rig.undo.stack), rig.lib.is_dirty(LOADABLE)
     for src, dst in (("rout:wobble.1", "rin:acid.1/aux"),            # a loop
-                     ("rout:hands", "rin:output.all/image")):    # geometry into a picture port
+                     ("rout:hands.1", "rin:output.all/image")):    # geometry into a picture port
         drag = e.wire_refusal(src, dst)
         head = e.wire(src, dst)
         assert isinstance(head, str) and head and head == drag, (src, dst)

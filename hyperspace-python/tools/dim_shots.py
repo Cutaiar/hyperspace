@@ -67,7 +67,7 @@ def shot(ctx, dim: float, effect: str, frames: int) -> np.ndarray:
         fx.values[f"{effect}.1"]["on"] = True
     r = Renderer(ctx, fx=fx)
     r.wiring = wiring_of(fx)  # its run, as a load lands it
-    r.ghost.state.on, r.ghost.state.alpha, r.ghost.source = True, 1.0, hands()
+    r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha, r.hands_source = True, 1.0, hands()
     r.dim = dim
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H), 4)])
     s = view()
@@ -75,8 +75,8 @@ def shot(ctx, dim: float, effect: str, frames: int) -> np.ndarray:
         fbo.use()
         ctx.viewport = (0, 0, W, H)
         r.draw(s, W, H, t_now=4.0 + k / 60)
-    if r.dim_error or r.ghost.error:
-        print("  errors:", r.dim_error, r.ghost.error)
+    if r.dim_error or r.ghost_of("hands.1").error:
+        print("  errors:", r.dim_error, r.ghost_of("hands.1").error)
     img = np.frombuffer(fbo.read(components=4), dtype=np.uint8).reshape(H, W, 4)[::-1].copy()
     fbo.release()
     return img

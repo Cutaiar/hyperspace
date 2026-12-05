@@ -46,7 +46,7 @@ def test_a_pick_lands_in_the_cell_the_picker_is_for_and_each_edit_is_one_undo_st
     st = open_picker(rig, "b", 5)
     _click(panel, st["rects"][("item", sid)])
     assert state.channels["b"].bin[5] == sid and st["pick"] is None
-    assert rig.reg["media.b.slot"].base == 5
+    assert rig.reg["channel.b.slot"].base == 5
     assert all(c == "b" or ch.bin == [None] * BIN for c, ch in state.channels.items())
 
     # dropped files fill the selected channel's next empty cells and cue the last
@@ -60,7 +60,7 @@ def test_a_pick_lands_in_the_cell_the_picker_is_for_and_each_edit_is_one_undo_st
     assert [s for s in state.channels["b"].bin[:3]] == [
         "file:/old.png", folder.added[0], folder.added[1]]
     assert len(folder.added) == 2                    # the text file was left out
-    assert rig.reg["media.b.slot"].base == 2.0 or state.channels["b"].slot == 2.0
+    assert rig.reg["channel.b.slot"].base == 2.0 or state.channels["b"].slot == 2.0
     assert ui_media.DROPPED == []
 
     # a full channel overflows into the next

@@ -30,8 +30,9 @@ whole**, in words that name the tool (`schema.old_words`): nothing lands and
 the file is untouched. tools/migrate_library.py lifts an old library's files
 to this schema, once (`tools/migration/`).
 
-**The look made whole**: the hands' look (``ghost.*`` but ``ghost.mirror``,
-the room's) and the clouds' (``cloud.*``) are patch params, saved and landed
+**The look made whole**: each hands node's look (``hands.<n>.*``; the
+mirror, ``hands.mirror``, is the tracker's room setting) and the clouds'
+(``cloud.<n>.*``) are patch params, saved and landed
 like any value; and the **bus cuts** (which of the meta controller's cables
 from All outputs into a window this loadable patch cuts: `graph.BusCuts`) are
 `LoadedPatch.bus`: read from ``bus`` by a load (none: every cable stands),
@@ -129,9 +130,6 @@ from . import (
 )
 from .fx import declare as declare_fx
 from .geometry import SHAPES
-from .ghost import GhostState, show_look
-from .ghost import prefix as ghost_prefix
-from .ghost import register as declare_ghost
 from .graph import (
     EMPTY,
     FRAME_KEY,
@@ -142,6 +140,7 @@ from .graph import (
     Wiring,
     channel_name,
     read_graph,
+    wired_hands_name,
     with_channels,
 )
 from .library import (
@@ -159,6 +158,7 @@ from .params import (  # noqa: F401 — UNITS, POSE_IDS…: re-exported, loadabl
     DEPTH_TAPER,
     DEPTH_UNIT,
     HANDMASK_GROUP,
+    HANDS_KIND,
     MATTE_GROUP,
     NODE_PARAMS,
     PAN_IDS,
@@ -174,13 +174,14 @@ from .params import (  # noqa: F401 — UNITS, POSE_IDS…: re-exported, loadabl
     declare_channels,
     declare_nodes,
     declare_scenes,
+    is_channel_id,
     is_eye_id,
-    is_instance_id,
-    is_media_id,
     is_meta_id,
     is_node_param,
+    node_store,
     part_of,
     part_of_id,
+    store_kind,
 )
 from .routing import MOD_OPS, Binding, is_continuous, meta_row_refusal
 
@@ -329,19 +330,17 @@ class GraphSection:
     - **the registry**: each effect node's params, `acid.1.*`, `acid.2.*`
       (`FxState.hold` + `fx.declare`: its own on, mix, speed, blend and
       knobs — patch params, so the loadable patch's `values` carry them),
-      and an extra hands node's, `ghost.2.*` (`ghost.register`: the
-      loadable patch's, like `ghost.*`, its values in the loadable patch's `values`, on a
-      `GhostState` of its own that is kept while the app runs and follows the
-      room's one mirror, `ghost.mirror`); and
-      each node of an id-rule kind's `<node id>.<key>` (a switch's
+      and each node of an id-rule kind's `<node id>.<key>` (a switch's
       `switch.1.select`, a resize's `resize.1.*` …: `params.declare_nodes`,
       by its entry, reached or not; patch params, their values in the
-      loadable patch's `values`) and each keyed node's black is clear,
+      loadable patch's `values`), a hands node's `hands.<n>.*` among them
+      (its `GhostState` in the node store, following the room's mirror,
+      `hands.mirror`), and each keyed node's black is clear,
       `<node id>.key.*`;
     - **the renderer** (when attached, `attach`): `Renderer.wiring` (what
       the frame is built from: `graph.EMPTY` with nothing landed) and
-      `Renderer.ghost_states` (the extra hands nodes' states, each drawn
-      by its own `Ghost`);
+      `Renderer.ghost_states` (every hands node's state, from the node
+      store, each drawn by its own `Ghost`);
     - **the effects**: exactly the nodes the section names exist
       (`FxState.hold`).
 
@@ -359,8 +358,7 @@ class GraphSection:
         # this the wired frame the load made of it, which a save writes.
         # None: `doc` is the section (a GRAPH edit's)
         self.free: dict | None = None
-        self.states: dict[str, GhostState] = {}  # extra hands nodes' states, by node name
-        self.declared: set[str] = set()         # the extra hands nodes whose params exist
+
         # told after every landing — `LoadedPatch`
         # points it at `settle_groups`, so a group's member list loses a
         # deleted node in the same operation, never on the next draw or save
@@ -423,9 +421,9 @@ class GraphSection:
         is both. Every load's and every GRAPH edit's graph is a
         wired frame, and that is what a save writes.
 
-        An extra hands node's look is the loadable patch's values;
-        its mirror is the room's one, `ghost.mirror`. Dropping a node
-        takes only this deck's params.
+        A hands node's look is the loadable patch's values; its mirror
+        is the room's one, `hands.mirror`. Dropping a node takes only this
+        deck's params.
 
         Every media channel the graph has gets an entry of its own
         (`graph.with_channels`): one a wire or a key alone declared stays
@@ -435,14 +433,6 @@ class GraphSection:
             entered = with_channels(spec, spec.channel_letters())
             if entered is not spec:
                 spec, doc, free = entered, entered.to_json(), None
-        wiring = spec.wiring() if spec is not None else EMPTY
-        reg = self.reg
-        want = {ghost_prefix(h.n): h.n for h in wiring.extra}
-        for name in sorted(self.declared - set(want)):
-            reg.remove_prefix(name + ".")
-        for name, n in want.items():
-            declare_ghost(reg, self.states.setdefault(name, show_look()), n)
-        self.declared = set(want)
         self._settle(spec)
         self.spec, self.doc = spec, copy.deepcopy(doc)
         self.free = copy.deepcopy(free)
@@ -453,16 +443,18 @@ class GraphSection:
     def names(self, spec: GraphSpec | None) -> dict[str, Any]:
         """The node instances `spec` declares (None: none), by kind — what a landing
         settles: ``fx`` (the effect instances that exist, `FxState.held`'s word),
-        ``switch``, ``resize``, ``delay``, ``matte``, ``cut``,
+        ``hands``, ``switch``, ``resize``, ``delay``, ``matte``, ``cut``,
         ``segment``, ``key`` (the nodes keyed), ``handmask``, ``bodymask``,
         ``cloud``, ``composite``, ``scene`` and ``channel`` (the media
         channels' letters)."""
         if spec is None:
-            return {"fx": frozenset(), "switch": [], "resize": [], "delay": [],
+            return {"fx": frozenset(), "hands": [], "switch": [], "resize": [], "delay": [],
                     "matte": [], "cut": [], "segment": [], "key": [], "cloud": [],
                     "handmask": [], "bodymask": [], "composite": [], "scene": [],
                     "channel": []}
         return {"fx": frozenset(spec.effect_names()),
+                # the hands nodes, by their entries
+                "hands": [wired_hands_name(h.n) for h in spec.hands],
                 "switch": [sw.name for sw in spec.switches],
                 "resize": [z.name for z in spec.resizes],
                 "delay": [d.name for d in spec.delays],
@@ -536,7 +528,9 @@ class GraphSection:
         if r is None:
             return
         r.wiring = self.wiring
-        r.ghost_states = {name: self.states[name] for name in sorted(self.declared)}
+        store = node_store(self.reg)
+        r.ghost_states = {sid: st for sid, st in store.items()
+                          if store_kind(sid) == HANDS_KIND}
 
 
 # the loadable patch's modifier nodes (`modifiers.Modifier`), a list of
@@ -929,7 +923,7 @@ class LoadedPatch:
         values = {k: v for k, v in lib._fresh_all().items()
                   if k in reg and reg[k].group in PATCH_GROUPS
                   and reg[k].group != modifiers.GROUP and reg[k].persist
-                  and not is_instance_id(k) and not is_node_param(k)
+                  and not is_node_param(k)
                   and not is_eye_id(k)}
         doc = {"schema": SAVE_SCHEMA, "name": name, "values": values,
                "routes": [], "macros": {},
@@ -977,7 +971,7 @@ class LoadedPatch:
         notes += graph_notes
         # 1. what the file names that a loadable patch may not carry — all parsed
         #    before anything lands, so a bad row leaves the state alone. An
-        #    id of a node instance (`acid.2.mix`, `ghost.2.on`) is looked
+        #    id of a node instance (`acid.2.mix`, `hands.2.on`) is looked
         #    at once this file's graph has landed — against the params that
         #    graph holds, never the ones the last loadable patch's graph left
         values: dict[str, Any] = {}
@@ -1000,8 +994,7 @@ class LoadedPatch:
             elif pid.startswith(modifiers.PREFIX):
                 # a modifier's param is set by its entry (`modifiers`), never here
                 notes.append(f"{pid} is a modifier's: set in its entry, ignored")
-            elif (is_instance_id(pid) or is_node_param(pid)
-                  or is_eye_id(pid) or is_media_id(pid)
+            elif (is_node_param(pid) or is_eye_id(pid) or is_channel_id(pid)
                   or schema.effect_of(pid) is not None):
                 # (a switch's `select` too — its graph declares it;
                 # and a resize's, matte's and cut's values; and every
@@ -1043,8 +1036,8 @@ class LoadedPatch:
                 notes.append(f"dropped {b.source} → {b.target} ({b.op}): not a performer row")
                 continue
             # a route on a param no performer may drive — one saved before
-            # it stopped being modulatable (ghost.mirror / .guide /
-            # .tethers) — is dropped with a note; the file is
+            # it stopped being modulatable (a hands node's guide /
+            # tethers) — is dropped with a note; the file is
             # not rewritten. An id this build lacks is kept (dormant). A row
             # on a meta param goes on to the referee, which drops it in its
             # own words, so a later save writes the file without it
@@ -1139,12 +1132,11 @@ class LoadedPatch:
             late: list[str] = []
             for pid, v in later.items():
                 p = reg.get(pid)
-                if p is None and is_media_id(pid):
+                if p is None and is_channel_id(pid):
                     # a channel the patch does not have: its values are
                     # nothing anyone could see
                     continue
                 if p is None and part_of_id(pid) == "shared_meta":
-                    # (`ghost.<n>.mirror`, no param now, in an old file)
                     notes.append(f"{pid} is the meta controller's, ignored")
                 elif p is None:
                     late.append(pid)
@@ -1160,8 +1152,7 @@ class LoadedPatch:
                              + ("…" if len(late) > 4 else ""))
             # 2. every patch param: the file's value, else the value its
             #    object was built with (`_fresh_of`, never a
-            #    group's `default.json`; a shared meta key of a performance
-            #    group, `ghost.mirror`, is never touched)
+            #    group's `default.json`)
             by_group: dict[str, dict[str, Any]] = {g: {} for g in PATCH_GROUPS}
             for pid, v in values.items():
                 by_group[reg[pid].group][pid] = v
@@ -1215,7 +1206,18 @@ class LoadedPatch:
         media = self.media
         if media is not None:
             media.set_bins(bins)
-        # 3. every performer row replaced; the referee keeps the first
+        # 3. every performer row replaced; the referee keeps the first. A
+        #    row on a node's setting no performer may drive (a hands node's
+        #    guide), whose param the graph declared only now, is dropped as
+        #    one on any other setting is
+        kept = []
+        for b in routes:
+            tp = reg.get(b.target)
+            if tp is not None and not tp.modulatable and is_node_param(b.target):
+                notes.append(f"dropped {b.source} → {b.target}: not modulatable")
+                continue
+            kept.append(b)
+        routes = kept
         table.set_routes(routes)
         notes += [f"dropped {b.source} → {b.target}: {why}" for b, why in table.dropped]
         # 4. the desk's patch layer replaced; the layer drops to it

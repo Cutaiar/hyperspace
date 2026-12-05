@@ -83,7 +83,7 @@ def test_a_wire_from_frame_or_to_fx_or_by_an_old_id_is_dropped_with_a_note():
         assert spec.notes == (note(pair, G.GONE_IN_A_WIRED_FRAME.format(name=name)),)
         assert spec.wires == ()
     # an old id names no node of a wired frame (`ghost` is no effect file)
-    for pair in (("media.a", "output.all.image"), ("hands.layer", "output.2.readout"),
+    for pair in (("media.a", "output.all.image"), ("hands.1.layer", "output.2.readout"),
                  ("ghost", "scene.geometry")):
         spec = G.read_graph(wired(pair), effects=FILES)
         assert len(spec.notes) == 1 and spec.notes[0].startswith(f"wire {G.Wire(*pair)} — ")
@@ -106,17 +106,17 @@ def test_geometry_and_ground_go_only_where_they_belong():
     spec = G.read_graph(wired(("shape", "output.all.image")))
     assert spec.notes == (note(("shape", "output.all.image"),
                                "shape makes geometry, output.all.image takes a picture"),)
-    spec = G.read_graph(wired(("hands", "acid.1.image")))
-    assert spec.notes == (note(("hands", "acid.1.image"),
-                               G.GEOMETRY_INTO_SCENE.format(src="hands")),)
+    spec = G.read_graph(wired(("hands.1", "acid.1.image")))
+    assert spec.notes == (note(("hands.1", "acid.1.image"),
+                               G.GEOMETRY_INTO_SCENE.format(src="hands.1")),)
     spec = G.read_graph(wired(("shape", "scene.geometry")))
     assert spec.notes == () and spec.wires == (G.Wire("shape", "scene.geometry"),)
     # the scene takes geometry only; a guide takes a layer or a guide
     spec = G.read_graph(wired(("channel.a", "scene.geometry")))
     assert spec.notes == (note(("channel.a", "scene.geometry"),
                                "channel.a makes a picture, scene.geometry takes geometry"),)
-    assert G.read_graph(wired(("hands.guide", "output.1.guide"))).notes == ()
-    assert G.read_graph(wired(("hands.layer", "output.all.guide"))).notes == ()
+    assert G.read_graph(wired(("hands.1.guide", "output.1.guide"))).notes == ()
+    assert G.read_graph(wired(("hands.1.layer", "output.all.guide"))).notes == ()
     assert G.read_graph(wired(("scene", "output.all.guide"))).notes != ()
     # ground reads clean into an output and is dropped into an effect
     spec = G.read_graph(wired(("ground", "output.2.image"), ("ground", "output.all.hands"),
@@ -174,7 +174,7 @@ def test_a_refused_wire_takes_nothing_and_the_save_writes_what_runs(tmp_path):
         assert len(spec.notes) == 1, (a, b, spec.notes)
         assert spec.notes[0].startswith(f"wire {a} → {b} — {why}"), spec.notes
         assert spec.wires == () and spec.wiring().wires == () and spec.wiring().placed == ()
-        assert spec.wiring().hands == "scene"                # the rest stands
+        assert spec.wiring().nodes()[0].into == "scene"      # the rest stands
     # two wires into one port: each refused, the port keeps its default
     spec = O.read({"wires": _wires(("scene", "output.1.image"),
                                    ("history", "output.1.image"),
@@ -206,10 +206,10 @@ def test_a_refused_wire_takes_nothing_and_the_save_writes_what_runs(tmp_path):
                 "wires": _wires(("ghost", "output.1.image"), ("hands", "output.2.hands"))}
     put(rig.home, "Odd", values={"view.bright": 3.0}, graph=section_)
     rig.lib.load(LOADABLE, "Odd")
-    assert rig.loaded_patch.notes == [       # (in the new ids — `ghost` is `hands`)
-        ("graph: wire hands → output.1.image — hands makes geometry, output.1.image takes a "
+    assert rig.loaded_patch.notes == [       # (in the new ids — `ghost` is `hands.1`)
+        ("graph: wire hands.1 → output.1.image — hands.1 makes geometry, output.1.image takes a "
          "picture; dropped")]                   # (no default stands in)
-    assert _bare(_old(stub.wiring)) == G.Wiring(hands="scene",
+    assert _bare(_old(stub.wiring)) == G.Wiring(hands=(G.HandsAt(1, "scene"),),
                                                 wires=(G.Wire("hands", "output.2.hands"),))
     # (the save is the frame the load landed)
     assert rig.loaded_patch.document("Odd")[loadable.GRAPH_KEY] == rig.loaded_patch.graph.free_doc()
@@ -217,11 +217,11 @@ def test_a_refused_wire_takes_nothing_and_the_save_writes_what_runs(tmp_path):
 
 
 def test_the_scene_takes_several_geometry_wires_in_order_and_other_ports_refuse_two():
-    spec = G.read_graph(wired(("hands", "scene.geometry"), ("hands.2", "scene.geometry"),
+    spec = G.read_graph(wired(("hands.1", "scene.geometry"), ("hands.2", "scene.geometry"),
                               ("shape", "scene.geometry"),
                               nodes=[{"kind": "hands", "instance": 2}]))
     assert spec.notes == ()
-    assert [w.src for w in spec.wires if w.dst == "scene.geometry"] == ["hands", "hands.2",
+    assert [w.src for w in spec.wires if w.dst == "scene.geometry"] == ["hands.1", "hands.2",
                                                                          "shape"]
     assert "scene.geometry" in G.MANY_PORTS
     # any other port still takes one wire

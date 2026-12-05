@@ -56,7 +56,7 @@ def test_a_tape_puts_each_hand_object_where_the_ghost_puts_its_palm(mirror):
     for k in range(9):
         clock.t = k / 90 + 1e-4
         io.poll(1 / 90)
-        w.frame(1 / 90, app.palms_in_world(gh))
+        w.frame(1 / 90, app.palms_in_world(io, mirror))
         m = GH.basis("desktop", mirror)
         cal = gh.calibrated(GH.box_of(io), m, io.units)
         undo = np.eye(4)

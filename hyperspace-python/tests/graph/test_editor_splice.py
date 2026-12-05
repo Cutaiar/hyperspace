@@ -391,8 +391,8 @@ def test_a_drop_that_cannot_splice_is_refused_in_words_and_dims_nothing(rig, mon
     for kind in G.WIRED_MAKES:
         if kind in graphview.INSERT_PORTS or kind in pins:
             continue
-        name = {"output": "output.1", "layer": "hands.layer", "guide": "hands.guide"}.get(
-            kind, f"{kind}.1" if kind in G.ID_RULE_KINDS else kind)
+        name = {"output": "output.1", "layer": "hands.1.layer", "guide": "hands.1.guide"}.get(
+            kind, f"{kind}.1" if kind in (*G.ID_RULE_KINDS, "hands") else kind)
         assert graphview.kind_of(name) == kind and graphview.drop_refusal(name), kind
 
 

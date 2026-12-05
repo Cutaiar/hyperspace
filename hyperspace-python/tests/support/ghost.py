@@ -27,7 +27,7 @@ def hand_mask(ctx, src, solid: bool = False) -> np.ndarray:
     """Where the hands cover the frame: the ghost alone over black.
     `solid`: only where they cover it fully (the hands' own alpha 1)."""
     r = Renderer(ctx)
-    gh = r.ghost
+    gh = r.ghost_of("hands.1")
     gh.state.on, gh.state.alpha, gh.source = True, 1.0, src
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H), 4)])
     fbo.use()

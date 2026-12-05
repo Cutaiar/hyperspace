@@ -160,7 +160,6 @@ from .graph import (
     graph_key,
     mask_flip,
     mask_made,
-    param_prefix,
     picture,
     wire_depths,
 )
@@ -1494,8 +1493,7 @@ class Renderer:
     _face_plain = _on_pass("face_plain", "The faces plain in the current scene's pass.")
     scene_ground = _on_pass("ground", "The current scene's ground alpha (None: bg_alpha).")
 
-    def __init__(self, ctx: moderngl.Context, fx: FxState | None = None,
-                 ghost: GhostState | None = None):
+    def __init__(self, ctx: moderngl.Context, fx: FxState | None = None):
         self.ctx = ctx
         # one pass a scene, by its name; the first's current
         self._pass = ScenePass(ctx)
@@ -1542,7 +1540,11 @@ class Renderer:
         # The faces plain this scene pass — `shape.faces` unwired,
         # no pattern drawn (`graph.Shape.prepare`; False outside a frame)
         self._face_plain = False
-        self.ghost = Ghost(ctx, ghost)  # the hands, last, over everything (ghost.py)
+        # What every hands node draws: the tracker (anything with
+        # ``.skeleton``, `ghost.Ghost.source`; app hands it over, None: no
+        # hands draw) and the routing table the guide lights rows from
+        self.hands_source = None
+        self.hands_router = None
         # The outputs. A picture with more than one consumer (or
         # one not drawn here) ends in a frame texture, one per end (keyed by the end's
         # name), made on first use; the program that
@@ -1570,10 +1572,10 @@ class Renderer:
         # Whoever holds the meta controller's own wires (the loaded patch,
         # `loadable.LoadedPatch`, by `Deck`); None: every bus cable standing
         self.bus_source = None
-        # The extra hands nodes' states, by node name (`ghost.2`
-        # …), handed over by whoever declared their params (the loadable patch's
-        # graph section, `loadable.GraphSection`); their Ghosts, made on
-        # first use (`ghost_of`)
+        # Every hands node's state, by its id (`hands.1`, `hands.2`
+        # …): the node store's, handed over by whoever declared their params
+        # (the loadable patch's graph section, `loadable.GraphSection`); their
+        # Ghosts, made on first use (`ghost_of`)
         self.ghost_states: dict[str, GhostState] = {}
         self._ghosts: dict[str, Ghost] = {}
         # The cloud nodes' GL (`graph._CloudGL`), made on first
@@ -1665,11 +1667,11 @@ class Renderer:
         ctx.enable(moderngl.BLEND | moderngl.PROGRAM_POINT_SIZE)
         ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
 
-    def sibling(self, fx: FxState | None = None, ghost: GhostState | None = None) -> Renderer:
+    def sibling(self, fx: FxState | None = None) -> Renderer:
         """A second renderer on this one's context and its one wall clock, on
-        the states given (each a fresh one of its own when None): a
+        the effects' state given (a fresh one of its own when None): a
         preview, deck 2's. This context must be current."""
-        r = Renderer(self.ctx, fx=fx, ghost=ghost)
+        r = Renderer(self.ctx, fx=fx)
         r._t0 = self._t0
         r.world = getattr(self, "world", None)     # one world: its shape is either deck's
         return r
@@ -1859,8 +1861,7 @@ class Renderer:
         if getattr(self, "_cloud_gl", None) is not None:
             self._cloud_gl.release()
         self._cloud_gl = None
-        # An extra hands node's Ghost is not a reload target
-        # (the reloader re-classes the renderer's own): released, and made
+        # A hands node's Ghost is not a reload target: released, and made
         # again from ghost.py as it is now on next use, over the same state
         self.drop_ghosts()
         # The thumbnails' textures and pass, made again from
@@ -2323,10 +2324,9 @@ class Renderer:
             graph.depths = depths
             if fx is not None and hasattr(fx, "fit_pool"):
                 fx.fit_pool(graph.pool)
-            # A second hands node's Ghost the new graph does
-            # not hold goes with the old graph
-            self.drop_ghosts({param_prefix(n.name) for n in graph.nodes.values()
-                              if isinstance(n, Hands)})
+            # A hands node's Ghost the new graph does not hold goes
+            # with the old graph
+            self.drop_ghosts({n.name for n in graph.nodes.values() if isinstance(n, Hands)})
             # a scene the new graph does not hold lets its
             # targets go with the old graph
             self.drop_scene_passes({n.name for n in graph.nodes.values()
@@ -2672,7 +2672,7 @@ class Renderer:
 
     def media_now(self, c: str) -> tuple[object | None, int]:
         """Channel `c`'s newest frame this frame — the `MediaFrame` its
-        texture was uploaded from (None: black) — and its fit (`media.<c>.
+        texture was uploaded from (None: black) — and its fit (`channel.<c>.
         fit`: 0 cover): the segment's shortcut to a camera's or a feed's CPU
         pixels, read once a frame with the texture."""
         self.media_texture(c)
@@ -2707,7 +2707,7 @@ class Renderer:
 
     def _media_fit(self, c: str, size: tuple[int, int], alpha: float = 1.0,
                    key: Key | None = None, scope: str = "") -> moderngl.Texture | None:
-        """Channel `c` fitted to a frame of `size` (`media.<c>.fit`: cover,
+        """Channel `c` fitted to a frame of `size` (`channel.<c>.fit`: cover,
         contain, stretch), premultiplied by `alpha`: one pass into a
         texture of the renderer's (`_frame_target`, one per channel and
         alpha 1 or not), once a frame per (channel, size, alpha, fit, key).
@@ -2884,7 +2884,8 @@ class Renderer:
                  size: tuple[int, int], readout: moderngl.Texture | None = None,
                  lay=None, blend: str = "over", ghost: Ghost | None = None,
                  readout_ghost: Ghost | None = None,
-                 hands_tex: moderngl.Texture | None = None) -> None:
+                 hands_tex: moderngl.Texture | None = None,
+                 hands_alpha: float | None = None) -> None:
         """One view's picture: its end's frame (`key`, the end's name,
         `Shown`: `shown(lookback)` …; already there when it was drawn
         direct; None, its ground), the hands over it in the same rect, the readout layer over
@@ -2893,11 +2894,15 @@ class Renderer:
         (add, depth-aware); a presenter's hand-off carries `blend` and
         honours add, and lays a depth-aware layer plain over (the depths
         stay in this context). `ghost` is the Ghost whose layer is laid
-        over and `readout_ghost` the one whose readout goes on (each hands node's own; the renderer's when None). `hands_tex`: the picture of the hands laid over when it is not the
+        over and `readout_ghost` the one whose readout goes on (each hands
+        node's own; None: no hands node's, nothing of it laid). `hands_tex`:
+        the picture of the hands laid over when it is not the
         Ghost's own layer — an effect placed after the hands folds it — for
-        a presenter's hand-off (a target view lays it through `lay`)."""
+        a presenter's hand-off (a target view lays it through `lay`), at
+        `hands_alpha` (the laid node's opacity; `ghost`'s when None); the
+        readout goes on at `readout_ghost`'s."""
         ctx = self.ctx
-        gh = ghost if ghost is not None else self.ghost
+        gh = ghost
         rg = readout_ghost if readout_ghost is not None else gh
         factor = clamp(getattr(self, "dim", 1.0) * float(v.switches.dim), 0.0, 1.0)
         # This output's mirror, its last step — the frame, the
@@ -2914,10 +2919,14 @@ class Renderer:
             # capped size (the window itself is drawn below as ever)
             rx, ry, rw, rh = v.rect
             ix, iy, iw, ih = fit(size, (rw, rh))
+            laid = hands_tex if hands_tex is not None else gh.tex if gh is not None else None
             v.handoff = Handoff(frame, size, (rx + ix, ry + iy, iw, ih),
-                                hands=((hands_tex if hands_tex is not None else gh.tex)
-                                       if after else None), readout=readout,
-                                alpha=float(gh.state.alpha), factor=factor,
+                                hands=laid if after else None, readout=readout,
+                                alpha=(float(hands_alpha) if hands_alpha is not None
+                                       else float(gh.state.alpha) if gh is not None else 1.0),
+                                readout_alpha=(float(rg.state.alpha) if rg is not None
+                                               else 1.0),
+                                factor=factor,
                                 bg_alpha=float(v.bg_alpha), flip=flip,
                                 blend=blend if blend in ("add", "screen") else "over",
                                 mix=getattr(v, "mix", None),
@@ -2940,12 +2949,12 @@ class Renderer:
             try:
                 if after and lay is not None:
                     lay(tgt, inner, opaque, flip)
-                elif after:
+                elif after and gh is not None:
                     gh.composite(tgt, inner, opaque=opaque, flip=flip)
-                if readout is not None:      # the guide and its labels, never bent
+                if readout is not None and rg is not None:   # the guide and its labels
                     rg.composite_readout(tgt, inner, opaque=opaque, flip=flip)
             except Exception as e:  # noqa: BLE001 — the hands must not take the frame down
-                self._hands_failed(e, tgt, rect)
+                self._hands_failed(e, tgt, rect, ghost=gh if gh is not None else rg)
         # The poi's guide over the hands, on an output that shows
         # them (its hands switch mutes it too), never through the effects
         guide = getattr(self, "poi_guide", None)
@@ -3431,35 +3440,40 @@ class Renderer:
     def _hands_failed(self, e: Exception, target: moderngl.Framebuffer, vp: tuple,
                       ghost: Ghost | None = None) -> None:
         """The hands raised: say why (the first reason, kept, on the hands
-        node's own `ghost`, the renderer's when None) and put back the
-        state the frame's other passes expect."""
-        gh = ghost if ghost is not None else self.ghost
-        if not gh.error:
-            gh.error = f"ghost hands: {type(e).__name__}: {e}"[:160]
+        node's own `ghost`; none given, only the state is put back) and put
+        back the state the frame's other passes expect."""
+        if ghost is not None and not ghost.error:
+            ghost.error = f"ghost hands: {type(e).__name__}: {e}"[:160]
         self._rebind(target, vp)
 
     def ghost_of(self, name: str) -> Ghost:
-        """The `Ghost` that draws hands node `name`: `ghost` is
-        the renderer's own (`self.ghost`, `ghost.*`); another (`ghost.2` …)
-        is made on first ask over its state in `ghost_states` — the one the
-        registry's `ghost.2.*` params write (`loadable.GraphSection`), a
-        fresh one when none was handed over — and follows the first's
-        tracker and routing table. A state handed over again later
-        replaces the Ghost. getattr: a renderer from before the extra hands nodes."""
-        if name == "ghost":
-            return self.ghost
+        """The `Ghost` that draws hands node `name` (`hands.1`, `hands.2`
+        …), made on first ask over its state in `ghost_states` — the one
+        the registry's `hands.<n>.*` params write (`loadable.GraphSection`);
+        a fresh one, kept there, when none was handed over — reading the
+        renderer's tracker and routing table. A state handed over again
+        later replaces the Ghost."""
         ghosts = self.__dict__.setdefault("_ghosts", {})
-        state = (getattr(self, "ghost_states", None) or {}).get(name)
+        states = self.__dict__.setdefault("ghost_states", {})
+        state = states.get(name)
+        if state is None:
+            state = states[name] = GhostState()
         gh = ghosts.get(name)
-        if gh is None or (state is not None and gh.state is not state):
+        if gh is None or gh.state is not state:
             if gh is not None:
                 gh.release()
-            gh = ghosts[name] = Ghost(self.ctx, state if state is not None else GhostState())
-        gh.source, gh.router = self.ghost.source, self.ghost.router
+            gh = ghosts[name] = Ghost(self.ctx, state)
+        gh.source = getattr(self, "hands_source", None)
+        gh.router = getattr(self, "hands_router", None)
         return gh
 
+    def made_ghosts(self) -> dict[str, Ghost]:
+        """The hands nodes' `Ghost`s made so far, by node id (what a page
+        reads an error off without making one)."""
+        return dict(getattr(self, "_ghosts", None) or {})
+
     def drop_ghosts(self, keep: set[str] = frozenset()) -> None:
-        """Release every extra hands node's `Ghost` not named in `keep`
+        """Release every hands node's `Ghost` not named in `keep`
         (a graph that no longer holds it, a hot reload)."""
         ghosts = getattr(self, "_ghosts", None) or {}
         for name in [n for n in ghosts if n not in keep]:

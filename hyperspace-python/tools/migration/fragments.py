@@ -173,7 +173,7 @@ def _retire_hue_cycle(doc: dict) -> dict:
 
 
 def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = None) -> dict:
-    """Fragment `doc` as a ``patch/7``, a copy; one already current as it
+    """Fragment `doc` as a ``patch/8``, a copy; one already current as it
     is, less the bitmap's ids (`loadables.bitmap_ids`). `files`: the effect specs its depths are measured against
     (`retaper.fx_files`; the shader folder's when None); `notes`, given,
     takes what the lift says (`backdrops.fragment`'s rows kept onto a host's

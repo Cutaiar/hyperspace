@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/16",
+ "schema": "hyperspace.loadable/17",
  "name": "media-free",
  "note": "one big slow torus rolling under water caustics",
  "values": {
@@ -131,13 +131,13 @@
   "fx.depth": "taper"
  },
  "graph": {"frame": "wired",
- "nodes": [],
+ "nodes": [{"kind": "hands"}],
  "wires": [
   {"from": "shape", "to": "scene.geometry"},
   {"from": "scene", "to": "output.all.image"},
-  {"from": "hands.layer", "to": "output.all.hands"},
-  {"from": "hands.layer", "to": "output.all.guide"},
+  {"from": "hands.1.layer", "to": "output.all.hands"},
+  {"from": "hands.1.layer", "to": "output.all.guide"},
   {"from": "pattern", "to": "shape.faces"},
-  {"from": "hands", "to": "hands.layer.hands"}
+  {"from": "hands.1", "to": "hands.1.layer.hands"}
  ]}
 }

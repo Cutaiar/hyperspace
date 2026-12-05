@@ -51,24 +51,25 @@ def test_ids_a_patch_may_not_carry_are_dropped_with_a_note_and_the_rest_lands(tm
 
 def test_routes_onto_settings_or_meta_params_drop_with_a_note_and_the_file_is_untouched(tmp_path):
     rig = boot(tmp_path)
-    path = put(rig.home, "MIRRORED", routes=[
-        {"source": "hand:right.x", "target": "ghost.mirror", "op": "position"},
-        {"source": "hand:left.roll", "target": "ghost.guide", "op": "position"},
-        {"source": "lfo:0", "target": "ghost.tethers", "op": "push", "value": 0.5},
+    path = put(rig.home, "MIRRORED", graph={"frame": "wired", "nodes": [{"kind": "hands"}]},
+               routes=[
+        {"source": "hand:right.x", "target": "hands.mirror", "op": "position"},
+        {"source": "hand:left.roll", "target": "hands.1.guide", "op": "position"},
+        {"source": "lfo:0", "target": "hands.1.tethers", "op": "push", "value": 0.5},
         {"source": "hand:right.y", "target": "view.inst_amp", "op": "position"}])
     before = (path.read_bytes(), path.stat().st_mtime_ns)
     rig.loaded_patch.load("MIRRORED")
     table = rig.router.table
-    for pid in ("ghost.mirror", "ghost.guide", "ghost.tethers"):
+    for pid in ("hands.mirror", "hands.1.guide", "hands.1.tethers"):
         assert not table.routes_to(pid), pid
     assert table.owner("view.inst_amp").source == "hand:right.y"
     notes = rig.loaded_patch.notes
-    assert ("dropped hand:right.x → ghost.mirror: ghost.mirror is the meta controller's, "
+    assert ("dropped hand:right.x → hands.mirror: hands.mirror is the meta controller's, "
             "tuned before the show; no patch row may drive it") in notes
-    assert "dropped hand:left.roll → ghost.guide: not modulatable" in notes
-    assert "dropped lfo:0 → ghost.tethers: not modulatable" in notes
+    assert "dropped hand:left.roll → hands.1.guide: not modulatable" in notes
+    assert "dropped lfo:0 → hands.1.tethers: not modulatable" in notes
     assert (path.read_bytes(), path.stat().st_mtime_ns) == before
-    assert rig.reg["ghost.mirror"].value is False
+    assert rig.reg["hands.mirror"].value is False
 
     # a saved row on a meta param drops with a note, and a later save removes it
     r, home = rig, rig.home

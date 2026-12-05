@@ -62,10 +62,10 @@ def main(name: str = "ghost-row") -> None:
     panel.clock, panel.lfos, panel.router, panel.learn = r.clock, r.lfos, r.router, r.learn
     panel.hands, panel.hand_settings, panel.output = r.hands_io, r.settings, r.output
     panel.midi, panel.undo = r.midi, r.undo
-    panel.renderer = SimpleNamespace(ghost=SimpleNamespace(error=ERROR))
+    panel.renderer = SimpleNamespace(made_ghosts=lambda: {"hands.1": SimpleNamespace(error=ERROR)})
     r.hands_io.cfg["mode"] = "screentop"
-    for pid, v in (("ghost.on", True), ("ghost.guide", 1), ("ghost.tethers", True),
-                   ("ghost.style", 1)):
+    for pid, v in (("hands.1.on", True), ("hands.1.guide", 1), ("hands.1.tethers", True),
+                   ("hands.1.style", 1)):
         r.reg[pid].set(v)
     panel.reg["ui.page"].set(PAGE_KEYS.index("hands"))
     rects: dict[str, tuple[float, float, float, float]] = {}
@@ -111,8 +111,8 @@ def main(name: str = "ghost-row") -> None:
     try:
         draw(8)
         shoot(name)
-        if "ghost.more" in rects:               # the "more ▸" popup, opened by a click
-            x0, y0, x1, y1 = rects["ghost.more"]
+        if "hands.1.more" in rects:             # the "more ▸" popup, opened by a click
+            x0, y0, x1, y1 = rects["hands.1.more"]
             x, y = (x0 + x1) / 2, (y0 + y1) / 2
             draw(2, lambda io: io.add_mouse_pos_event(x, y))
             draw(1, lambda io: io.add_mouse_button_event(0, True))

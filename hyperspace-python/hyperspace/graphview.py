@@ -31,7 +31,7 @@ this one read the same rows, so an edit on either is on both next frame.
   bus: its knob in, one output, its subscribers as cables;
 - ``render`` / ``output`` — the wired frame's nodes: one per
   name the loadable patch's section says, by an entry or a wire's end, in the
-  owner's ids (``render:<id>``: ``render:scene``, ``render:hands.layer``,
+  owner's ids (``render:<id>``: ``render:scene``, ``render:hands.1.layer``,
   ``render:lookback``, ``render:acid.2`` …; an effect's slots
   are its own node's ports), titled in the
   owner's words (`label_of`, `LABELS`) and hovered by what each is
@@ -44,7 +44,7 @@ this one read the same rows, so an edit on either is on both next frame.
   node: `camera.*` is the shape's, `eye.*` a scene's); a node the section
   declares or wires that reaches nothing (`unreached`) ``faint``
   ("reaches nothing");
-- ``channel`` — the eight media channels (``render:channel.<c>``), always, each with its picture out and its `media.<c>.*` params;
+- ``channel`` — the eight media channels (``render:channel.<c>``), always, each with its picture out and its `channel.<c>.*` params;
   one with no cable is idle (not drawn until picked);
 - ``group`` — a node per group of params no render node owns
   (``group:tempo``, ``group:master`` …).
@@ -400,19 +400,6 @@ class View:
 
 # ---------------------------------------------------------------- params → render nodes
 
-def _first_segment_number(pid: str, head: str) -> int:
-    """The instance number in `head.<n>.key` (ENGINEERING §2's naming
-    rule), 1 for `head.key`."""
-    rest = pid[len(head) + 1:]
-    seg = rest.partition(".")[0]
-    return int(seg) if seg.isdigit() and "." in rest else 1
-
-
-def _hands_owner(pid: str, ctx: _Ctx) -> str | None:
-    # `ghost[.n].*` is hands node `hands[.n]`'s (params keep their ids)
-    n = _first_segment_number(pid, "ghost")
-    return rgraph.wired_hands_name(n)
-
 
 def _eye_owner(pid: str, ctx: _Ctx) -> str | None:
     """Each scene is a camera: `eye.*` (its fov, distance,
@@ -432,13 +419,6 @@ def _output_owner(pid: str, ctx: _Ctx) -> str | None:
     return None
 
 
-def _media_owner(pid: str, ctx: _Ctx) -> str | None:
-    # `media.<c>.<key>` on channel c's node, there whatever the
-    # render graph holds (`build` adds the eight): `channel.<c>`
-    seg = pid.split(".")
-    return rgraph.channel_name(seg[1]) if len(seg) >= 3 else None
-
-
 def _view_owner(pid: str, ctx: _Ctx) -> str | None:
     # the face pattern and its media layer (`view.pattern*`,
     # `view.media_*`) are the pattern node's; the rest of `view.*` the shape's
@@ -451,7 +431,7 @@ def _view_owner(pid: str, ctx: _Ctx) -> str | None:
 # node id, or a rule over the param id (an instance's number).
 # The shape and the pattern own the view state's `view.*`, `rot.*` and
 # `camera.*`, the shape `fx.face_map` too (the one param of the `fx` group
-# that is no effect node's); a scene its eye; the hands `ghost[.n].*`. A
+# that is no effect node's); a scene its eye. A
 # group not listed has no render node: a node per group (`group:<group>`)
 # DEBT: world-ownership-tables-disagree
 OWNERS: dict[str, str | Callable[[str, _Ctx], str | None]] = {
@@ -460,12 +440,11 @@ OWNERS: dict[str, str | Callable[[str, _Ctx], str | None]] = {
     # the faces pattern's eight inputs (`pattern.mod.k`) on the pattern node,
     # with its selector, its mix and its media
     "pattern": "pattern",
-    "ghost": _hands_owner,
+
     "fx": "shape",
     "camera": "shape",          # its world pose and scale — not a camera
     "eye": _eye_owner,          # …the eye is the scene's: what its geometries are seen through
     "output": _output_owner,
-    "media": _media_owner,
 }
 
 
@@ -1105,7 +1084,7 @@ def label_of(name: str, slots=()) -> str:
         return f"{LABELS['channel']} {name.partition('.')[2].upper()}"
     if kind in ("layer", "guide"):
         n = rgraph.split_instance(rgraph.hands_of(name))[1]
-        return LABELS[kind] if n == 1 else f"{LABELS[kind]} {n}"
+        return f"{LABELS[kind]} {n}"
     if kind in LABELS:
         rest = name.partition(".")[2]
         return f"{LABELS[kind]} {rest}" if rest else LABELS[kind]
@@ -1114,7 +1093,7 @@ def label_of(name: str, slots=()) -> str:
 
 def params_of(name: str) -> str:
     """The prefix the params of node `name` of a kind not under the id rule
-    are found by (`graph.param_prefix`: `hands.2` → `ghost.2`); an effect's
+    are found by (`graph.param_prefix`: `camera` → `eye`); an effect's
     slot's knobs are its effect's. An id-rule node's and an effect's params
     are read off their ids (`param_ids`), and its prefix is its id."""
     kind = kind_of(name)
@@ -1127,7 +1106,7 @@ def params_of(name: str) -> str:
 
 def _under(pid: str, pre: str) -> bool:
     """Is `pid` a param `<pre>.<key>` of the node whose prefix is `pre` — not of a
-    later instance's (`ghost.2.alpha` is hands.2's, never hands's): `patches._owning_row`'s
+    later instance's (`eye.2.fov` is scene.2's, never the first scene's): `patches._owning_row`'s
     rule, a number right after the prefix being the instance's."""
     if not pid.startswith(pre + "."):
         return False
@@ -1142,9 +1121,12 @@ def param_ids(reg, nid: str) -> list[str]:
     mode's rows both read this, so a node has one list of params."""
     name = nid.partition(":")[2] if nid.startswith("render:") else nid
     # a node's own params, read off their ids (`view.node_owner`: an
-    # id-rule node's or an effect's `<id>.<key>`, a keyed node's
-    # `<id>.key.<knob>`; an effect's slot shows its effect's knobs)
-    mine = rgraph.effect_of(name) if kind_of(name) == "slot" else name
+    # id-rule node's, an effect's, a hands node's or a channel's
+    # `<id>.<key>`, a keyed node's `<id>.key.<knob>`; an effect's slot shows
+    # its effect's knobs, a hands layer and guide their hands node's)
+    kind = kind_of(name)
+    mine = (rgraph.effect_of(name) if kind == "slot"
+            else rgraph.hands_of(name) if kind in ("layer", "guide") else name)
     own = [p.id for p in reg if not p.alias and node_owner(p.id) in (name, mine)]
     ids = []
     if rgraph.node_number(name) is None and kind_of(name) not in ("effect", "slot"):
@@ -1168,8 +1150,8 @@ def _params_said(name: str) -> str:
 def hover_of(name: str, slots=(), *, tip: str = "") -> str:
     """Node `name`'s hover (`HOVERS`): what it is in one line (an
     effect's own `@tip`, when its file has one), then its id and its params'
-    prefix (`_params_said`) — "… · id hands.2 · params ghost.2.*", so
-    `ghost.2.alpha` under a node called Hands 2 reads why."""
+    prefix (`_params_said`) — "… · id camera · params eye.*", so
+    `eye.fov` under a node called Camera reads why."""
     kind = kind_of(name)
     text = tip if kind == "effect" and tip else HOVERS.get(kind or "", "")
     out = f"{text} · id {name}" if text else f"id {name}"
@@ -1179,7 +1161,7 @@ def hover_of(name: str, slots=(), *, tip: str = "") -> str:
 def side_head(n: VNode) -> str:
     """A frame node's side-panel header: its title, its id where that says
     more than the title does, and, where it differs, its params' prefix —
-    "Hands 2 · hands.2 · params ghost.2.*", and plain "Shape" for `shape`."""
+    "Canvas · params output.canvas.*", and plain "Shape" for `shape`."""
     name = n.id.partition(":")[2]
     said = "" if name.lower() == n.label.lower() else f" · {name}"
     return n.label + said + _params_said(name)
@@ -2082,14 +2064,17 @@ def _macro_n(mid: str) -> int:
 
 def _sub_group(pid: str, p: Param | None) -> str:
     """A param port's group on its node — what folds: its param group's
-    next segment (`ghost.2.*` all one; `view.*` by its group), an effect's
-    its node's, so a big node lists its params in runs."""
+    next segment (`output.2.*` all one; `view.*` by its group), a node's
+    by the id rule its node's (`acid.1`, `hands.2`), so a big node lists
+    its params in runs."""
     if p is None:
         return ""
     node = rgraph.effect_owner(pid)
     if node is not None:
         return node
-    if p.group in ("fx", "ghost", "output"):
+    if p.group == "ghost":
+        return node_owner(pid) or p.group
+    if p.group in ("fx", "output"):
         seg = pid.split(".")
         return ".".join(seg[:2]) if len(seg) > 2 else p.group
     if p.group == "view":           # the pattern node's (`_view_owner`)
@@ -3746,7 +3731,7 @@ def group_of(view: View, nid: str) -> VGroup | None:
 
 def group_params(g: VGroup) -> list[str]:
     """The ids group `g`'s members' params live under — a render node's
-    param prefix (``acid.2``, ``ghost.2``), a modifier's, a voice's, a
+    param prefix (``acid.2``, ``hands.2``), a modifier's, a voice's, a
     macro's id — what `devices.wants_for` keeps a group's rows by (the group
     node's status line)."""
     out = []
@@ -6262,30 +6247,34 @@ def render_add(edit: Edit, kind: str, file: str | None = None, **settings) -> st
         edit.added = kind
         return _land(edit, doc, f"add {kind}", got[1])
     if kind in ("layer", "guide"):
-        held = sorted({1} | {h.n for h in (spec.hands if spec is not None else ())})
+        held = sorted(h.n for h in (spec.hands if spec is not None else ()))
         n = settings.get("instance") or next(
-            (k for k in held if f"{rgraph.wired_hands_name(k)}.{kind}" not in named), None)
+            (k for k in held if f"{rgraph.wired_hands_name(k)}.{kind}" not in named),
+            None if held else 1)
         if n is None or f"{rgraph.wired_hands_name(n)}.{kind}" in named:
             return IN_ALREADY.format(label=label_of(f"{rgraph.wired_hands_name(n or 1)}.{kind}"))
+        if _hands_entry(doc, n) is None:
+            # (a layer or a guide draws a hands node: the first is added with it)
+            doc["nodes"].append({"kind": "hands", **({"instance": n} if n != 1 else {})})
         name = edit.added = f"{rgraph.wired_hands_name(n)}.{kind}"
         doc["nodes"].append({"kind": kind, **({"instance": n} if n != 1 else {})})
         return _land(edit, doc, f"add {name}", f"{label_of(name)} added: {ADDED[kind]}")
     if kind == "hands":
         draw = ({"draw": settings["draw"]} if settings.get("draw", "solid") != "solid" else {})
-        if not {"hands", "hands.layer", "hands.guide"} & named:
-            # hands 1, every frame's: drawn in the scene where there is one,
+        held = {h.n for h in (spec.hands if spec is not None else ())}
+        held |= {e.get("instance", 1) for e in doc.get("nodes", []) if e.get("kind") == "hands"}
+        if not held:
+            # the first hands node: drawn in the scene where there is one,
             # else as its layer — a hands node with neither is drawn nowhere
-            edit.added = "hands"
+            first = edit.added = rgraph.wired_hands_name(1)
+            doc["nodes"].insert(0, {"kind": "hands", **draw})
             if "scene" in named:
-                doc["wires"] = [*doc.get("wires", []), {"from": "hands", "to": "scene.geometry"}]
+                doc["wires"] = [*doc.get("wires", []), {"from": first, "to": "scene.geometry"}]
                 said = "Hands added, drawn in the scene"
             else:
                 doc["nodes"].append({"kind": "layer"})
                 said = "Hands added, drawn alone as its layer: wire Hands layer into a picture port"
-            if draw:
-                doc["nodes"].insert(0, {"kind": "hands", **draw})
-            return _land(edit, doc, "add hands", said)
-        held = {h.n for h in (spec.hands if spec is not None else ())} | {1}
+            return _land(edit, doc, f"add {first}", said)
         n = max(held) + 1
         doc["nodes"].append({"kind": "hands", "instance": n, **draw})
         name = edit.added = rgraph.wired_hands_name(n)
@@ -7391,17 +7380,12 @@ def render_set(edit: Edit, node: str, **settings) -> str | None:
             return HANDS_INTO_IS_A_WIRE.format(hands=hands)
         e = _hands_entry(doc, n)
         if e is None:
-            if n > 1:
-                return f"no {hands} hands node in this graph"
-            e = {"kind": "hands"}
-            doc["nodes"].insert(0, e)
+            return f"no {hands} hands node in this graph"
         how = settings.get("draw", "solid")
         if how == "solid":
             e.pop("draw", None)
         else:
             e["draw"] = how
-        if len(e) == 1:
-            doc["nodes"].remove(e)
         return _land(edit, doc, f"{hands} {how}", f"{label_of(hands)} drawn {how}")
     if kind == "composite":
         _, n = rgraph.split_instance(name)

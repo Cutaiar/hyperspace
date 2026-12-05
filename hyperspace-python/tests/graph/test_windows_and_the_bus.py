@@ -34,7 +34,7 @@ def test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing(monkeypat
     cable is then not read); with none, All outputs' wire into the same port
     while the bus cable stands; cut, nothing. A cloud's wire is no bus cable,
     and a wire to a window this frame lacks is dormant, in words."""
-    wires = [G.Wire("lookback", "output.all.image"), G.Wire("hands.layer", "output.all.hands"),
+    wires = [G.Wire("lookback", "output.all.image"), G.Wire("hands.1.layer", "output.all.hands"),
              G.Wire("scene", "output.1.image")]
     assert G.window_ports(wires, 1) == {"image": wires[2], "hands": wires[1], "guide": None,
                                         "depth": None}
@@ -63,10 +63,10 @@ def test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing(monkeypat
     assert g.nodes["acid.2"].placed == "wire" and "acid.2" in g.placed_names
     assert o2.inputs["hands"] is None and o2.inputs["readout"] is None
     assert "lookback(capture)" not in g.nodes                 # (none drawn)
-    assert (o4.inputs["hands"] is g.nodes["hands.layer"]
-            and o4.inputs["readout"] is g.nodes["hands.layer"])
+    assert (o4.inputs["hands"] is g.nodes["hands.1.layer"]
+            and o4.inputs["readout"] is g.nodes["hands.1.layer"])
     # output 4 had scene + hands over already: its hands are the layer either way
-    assert plain.nodes["output.4"].inputs["hands"] is plain.nodes["hands.layer"]
+    assert plain.nodes["output.4"].inputs["hands"] is plain.nodes["hands.1.layer"]
     for name in ("output.1", "output.3"):                    # no wire names them
         assert repr(g.nodes[name]) == repr(plain.nodes[name])
     # acid.2 runs nowhere else: not in the run
@@ -81,8 +81,8 @@ def test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing(monkeypat
     # this Mac has not open, in the wired frame's names)
     g = G.build_graph(_views(S()), wired_wiring(O.read(
         {"wires": _wires(("hands", "output.3.hands"))}).wiring()))
-    assert g.dormant == {"hands.layer → output.3.hands":
-                         "wire hands.layer → output.3.hands — no output 3 this frame"}
+    assert g.dormant == {"hands.1.layer → output.3.hands":
+                         "wire hands.1.layer → output.3.hands — no output 3 this frame"}
     # a loadable patch load never writes a mute: the windows' switches are as they were
     vs = _views(S(), S(scene=False))
     G.build_graph(vs, wired_wiring(O.read(section, effects=FILES).wiring()), effects=RUN)
@@ -125,10 +125,10 @@ def test_a_wired_window_shows_its_picture_and_no_other_window_moves(ctx):
     # output 2's hands only — output 2 is output 1 plus hands 2 laid over
     # where its layer covers; output 1 shows no layer.
     r = gl_rig(ctx, effects=())
-    r.ghost_states = {"ghost.2": GhostState(on=True)}
+    r.ghost_states["hands.2"] = GhostState(on=True)
     r.wiring = wired_wiring(G.read_graph(_fixture("hands-glass-only")["graph"]).wiring())
     a, b = run(ctx, r, views(ctx, S(), S()), frames=2)
-    g2 = r.ghost_of("ghost.2")
+    g2 = r.ghost_of("hands.2")
     assert r._graph.nodes["output.2"].inputs["hands"] is r._graph.nodes["hands.2.layer"]
     differ = (a != b).any(axis=2)
     assert differ.any()
