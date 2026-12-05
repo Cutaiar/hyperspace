@@ -1721,13 +1721,18 @@ MIGRATE_TOOL = "tools/migrate_library.py"
 MIDI_MAP = "midi_map.json"
 MIDI_MAP_WORDS = ("bindings: no bindings.json, but {file} — run " + MIGRATE_TOOL
                   + " to read it into one. Nothing is written until then")
+MIDI_MAP_UNSEEN_WORDS = ("bindings: no bindings.json, and the MIDI map config.toml names can't "
+                         "be looked at ({why}) — fix [midi] map, or run " + MIGRATE_TOOL
+                         + ". Nothing is written until then")
 
 
 def old_midi_map(home: Path) -> Path | None:
     """The old MIDI map waiting in `home` for the tool, or None: the file
     `config.toml`'s ``[midi] map`` names (relative to `home`) when the key is
     there, else ``midi_map.json``; only if it exists. None of its rows are
-    read, and nothing else of the config."""
+    read, and nothing else of the config. OSError, naming the map, when
+    whether it exists can't be told (a ``~user`` no one is, a folder that
+    can't be looked into)."""
     name = MIDI_MAP
     try:
         midi = tomllib.loads((home / "config.toml").read_text()).get("midi")
@@ -1735,9 +1740,14 @@ def old_midi_map(home: Path) -> Path | None:
         midi = None
     if isinstance(midi, dict) and isinstance(midi.get("map"), str) and midi["map"]:
         name = midi["map"]
-    old = Path(name).expanduser()
-    old = old if old.is_absolute() else home / old
-    return old if old.is_file() else None
+    try:
+        old = Path(name).expanduser()
+        old = old if old.is_absolute() else home / old
+        return old if old.is_file() else None
+    except (OSError, RuntimeError) as e:
+        raise OSError(f"{name}: {e}") from e
+
+
 OLD_WORDS = ("{file} is a {schema} file: this build reads " + SCHEMA + " only — run "
              + MIGRATE_TOOL + ". The file is untouched")
 BAD_WORDS = ("{file}: {why} — this build reads the meta controller's rows of a " + SCHEMA
@@ -2117,10 +2127,15 @@ class Bindings:
         which lifts an older one. With no file but an old MIDI map waiting
         (`old_midi_map`), the table is refused the same way, so no write
         makes a ``bindings.json`` before the tool has read the old map."""
-        old = old_midi_map(path.parent) if path is not None and not path.exists() else None
-        if old is not None:
+        try:
+            old = (old_midi_map(path.parent) if path is not None and not path.exists()
+                   else None)
+            waits = None if old is None else MIDI_MAP_WORDS.format(file=old)
+        except OSError as e:
+            waits = MIDI_MAP_UNSEEN_WORDS.format(why=e)
+        if waits is not None:
             t = cls.factory(profile, path)
-            t.error = t.said = MIDI_MAP_WORDS.format(file=old)
+            t.error = t.said = waits
             t.refused = True
             print(t.error, file=sys.stderr)
             return t

@@ -904,10 +904,6 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
     trash = trash_plan(library, home) if a.to is None else []
     tidy = tidy_plan(library) if a.to is None else []
     empties = empty_folders(library) if a.to is None else []
-    # this Mac's bindings.json, or its old midi_map.json
-    from tools.migration import bindings as table_tool
-    table, table_said, table_problems = (table_tool.survey(home, library) if a.to is None
-                                         else (None, [], []))
     if retapers:
         print(f"retaper first: {len(retapers)} document(s) without the taper marker — "
               + ", ".join(f"{c.kind} {p.name}" for p, c in retapers))
@@ -917,10 +913,15 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
             print(f"  {words}")
     for words in stayed:
         print(f"  {words}")
-    for words in (*table_said, *table_problems):
-        print(words)
     # the module presets and the /1 patches into the one shape
     moves, left = group_plan(library) if a.to is None else ([], [])
+    # this Mac's bindings.json, or its old MIDI map: a band preset's place is
+    # read from the band presets as the moves above leave them
+    from tools.migration import bindings as table_tool
+    table, table_said, table_problems = (table_tool.survey(home, library, moves)
+                                         if a.to is None else (None, [], []))
+    for words in (*table_said, *table_problems):
+        print(words)
     if moves:
         print(f"patches to write as {_patch_schema()}: {len(moves)} — "
               + ", ".join(f"{s.parent.name}/{s.name}" + (
@@ -953,15 +954,15 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
             print(problem)
         if retapers:
             print(f"retapered {len(retapers)} document(s) along the effect tapers")
-        table, _, _ = table_tool.survey(home, library)     # (over what the retaper wrote)
-        if table is not None:
-            table_problems += table_tool.write(table)
-            print(f"wrote {table.path}")
         moves, _ = group_plan(library)          # (over what the retaper wrote)
         for problem in group_write(moves):
             print(problem)
         if moves:
             print(f"wrote {len(moves)} patch(es) as {_patch_schema()}")
+        table, _, _ = table_tool.survey(home, library)     # (over what both wrote)
+        if table is not None:
+            table_problems += table_tool.write(table)
+            print(f"wrote {table.path}")
     # the clouds an old file's scene drew were this Mac's cloud devices
     clouds = cloud_roles_of(library, home)
     if clouds:

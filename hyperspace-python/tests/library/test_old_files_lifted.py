@@ -272,3 +272,36 @@ def test_an_old_show_hands_its_eye_to_the_old_loadables_it_lifts():
     in its meta controller and the camera node's GRAPH position."""
     got = shows_tool.show_of(_old_show())
     assert got.eye == _EYE and got.camera_at == _CAMERA_AT
+
+
+def test_an_old_band_scene_row_finds_its_preset_moved_in_the_same_run(tmp_path, monkeypatch,
+                                                                      capsys):
+    """One run lifts an old module preset into ``patches/band/`` and an old
+    bindings table whose button picked that scene: the dry run reads the
+    preset's place from the planned move and writes nothing, and `--apply`
+    lands the row on it."""
+    from hyperspace.routing import FILE, refusal
+
+    tool = _tool()
+    lib, machine = tmp_path / "lib", tmp_path / "machine"
+    (lib / "installs").mkdir(parents=True)
+    (lib / "band").mkdir()
+    for name in ("Kick & Sizzle", "Air & Lace"):
+        stem = name.lower().replace(" & ", "-")
+        (lib / "band" / f"{stem}.json").write_text(json.dumps(
+            {"schema": "hyperspace.preset/1", "group": "band", "name": name, "values": {}}))
+    machine.mkdir()
+    monkeypatch.setenv("HYPERSPACE_HOME", str(machine))
+    (machine / FILE).write_text(json.dumps({"schema": "hyperspace.bindings/3", "bindings": [
+        {"source": "note:2:53", "target": "scene.select", "op": "set", "value": 1}]}))
+    before, home_before = _tree(lib), _tree(machine)
+    tool.main(["--library", str(lib)], picture=same_picture, running=_closed)
+    assert _tree(lib) == before and _tree(machine) == home_before      # a preview writes nothing
+    out = capsys.readouterr().out
+    assert "note:2:53 → scene.select to note:2:53 → band.preset" in out and "dropped" not in out
+    tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
+              running=_closed)
+    doc = json.loads((machine / FILE).read_text())
+    assert refusal(doc) is None
+    # Air & Lace, Kick & Sizzle: its place is 1 (a row's default value)
+    assert {"source": "note:2:53", "target": "band.preset", "op": "set"} in doc["bindings"]

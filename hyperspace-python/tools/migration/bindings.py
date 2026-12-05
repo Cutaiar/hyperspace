@@ -32,6 +32,7 @@ from __future__ import annotations
 import json
 import sys
 import time
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -175,6 +176,8 @@ PAD_LAYOUT_KEY = "pad_layout"
 PAD_LAYOUT_NEWEST = max(PAD_LAYOUTS)
 # row → (the layout that moved it, what it became)
 PAD_REMAP = {key: (when, hit) for when, rows in PAD_LAYOUTS.items() for key, hit in rows.items()}
+# the band presets' library group (`Library.list`'s, ``patches/band/``)
+BAND_GROUP = "band"
 # what an older file held that a loadable patch holds now
 PATCH_KEYS = ("macros", "values")
 
@@ -537,33 +540,62 @@ def _text(doc: dict) -> str:
     return text
 
 
-def plan(home: Path, library: Path | None = None) -> Move | None:
+def plan(home: Path, library: Path | None = None,
+         moves: Iterable[tuple[Path, Path, bytes]] = ()) -> Move | None:
     """What this machine's ``bindings.json`` needs: None when it is current
     or there is none (and no old MIDI map). `library`: where the band presets
-    are listed (`band_presets`). Raises ValueError for a file this tool can't
-    read."""
+    are listed (`band_presets`), with the tool's planned `moves` over them.
+    Raises ValueError for a file this tool can't read."""
     path = home / routing.FILE
     if path.is_file():
         data = json.loads(path.read_text())
         if not owed(data):
             return None
-        doc, notes = migrate(data, band_presets(library, home))
+        doc, notes = migrate(data, band_presets(library, moves))
         return Move(path, path, _version(data.get("schema")), _text(doc), notes)
     old, profile = midi_map_of(home)
     if old.is_file():
         doc, notes = from_midi_map(json.loads(old.read_text()), profile,
-                                   band_presets(library, home))
+                                   band_presets(library, moves))
         return Move(path, old, "midi", _text(doc), notes)
     return None
 
 
-def band_presets(library: Path | None, home: Path) -> list[str] | None:
-    """The library's band presets in its list order (`Library.list`), what
-    ``band.preset`` picks by place; None with no library there."""
+def band_presets(library: Path | None, moves: Iterable[tuple[Path, Path, bytes]] = ()
+                 ) -> list[str] | None:
+    """The library's band presets in its list order, what ``band.preset``
+    picks by place; None with no library there. Read only, nothing of the
+    library made: the files in ``patches/band/``, with `moves` (the tool's
+    planned (from, to, bytes) writes) laid over them, each listed by its own
+    ``name`` (else its stem) and sorted with case folded, as `Library.list`
+    lists a group. Two files of one name: the one whose stem is the name's
+    slug keeps it, the other is listed by its stem."""
     if library is None or not library.is_dir():
         return None
-    from hyperspace.library import Library
-    return Library(library, machine=home, period=0.0).list("band")
+    folder = library / "patches" / BAND_GROUP
+    docs: dict[str, Any] = {}
+    for p in sorted(folder.glob("*.json")) if folder.is_dir() else ():
+        try:
+            docs[p.name] = json.loads(p.read_text())
+        except (OSError, ValueError):
+            docs[p.name] = None
+    for _src, dest, data in moves:
+        if dest.parent == folder:
+            docs[dest.name] = json.loads(data)
+    names: dict[str, str] = {}               # listed name → the file it is
+    for file, doc in sorted(docs.items()):
+        stem = file[:-5]
+        name = str((doc.get("name") if isinstance(doc, dict) else None) or stem)
+        prev = names.get(name)
+        if prev is None:
+            names[name] = file
+            continue
+        keep, other = ((prev, file) if prev[:-5] == slug(name)
+                       else (file, prev) if stem == slug(name)
+                       else tuple(sorted((prev, file))))
+        names[name] = keep
+        names.setdefault(other[:-5], other)
+    return sorted(names, key=str.lower)
 
 
 def midi_map_of(home: Path) -> tuple[Path, str]:
@@ -587,13 +619,14 @@ def midi_map_of(home: Path) -> tuple[Path, str]:
     return (old if old.is_absolute() else home / old), profile or "apc40"
 
 
-def survey(home: Path, library: Path | None = None
+def survey(home: Path, library: Path | None = None,
+           moves: Iterable[tuple[Path, Path, bytes]] = ()
            ) -> tuple[Move | None, list[str], list[str]]:
     """`plan` for a run of the tool: the move, the lines that say what it
     does, and the problems (a file this tool can't read is one, and no
     move)."""
     try:
-        move = plan(home, library)
+        move = plan(home, library, list(moves))
     except (OSError, ValueError, TypeError, KeyError) as e:
         return None, [], [f"{home / routing.FILE}: not migrated — {e}"]
     if move is None:

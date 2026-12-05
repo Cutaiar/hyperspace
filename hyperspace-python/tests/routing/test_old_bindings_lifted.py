@@ -319,7 +319,7 @@ def test_a_row_on_a_band_scene_param_names_the_analyzer_preset(tmp_path):
     (library / "patches" / "band").mkdir(parents=True)
     for name in ("Glacial Drift", "Balanced", "Kick & Sizzle", "Air & Lace"):
         (library / "patches" / "band" / f"{slug(name)}.json").write_text(json.dumps({"name": name}))
-    bands = M.band_presets(library, tmp_path)
+    bands = M.band_presets(library)
     assert bands == ["Air & Lace", "Balanced", "Glacial Drift", "Kick & Sizzle"]   # alphabetical
     doc = {"schema": M.SCHEMA_V3, "profile": "apc40", "bindings": [
         {"source": "note:2:53", "target": "scene.select", "op": "set", "value": 1},  # Kick & Sizzle
@@ -376,3 +376,18 @@ def test_a_blank_route_scale_is_settled_by_the_tool():
                        "scale": ""}], "macros": {}}
     out, notes = route_scales(doc)
     assert "scale" not in out["routes"][0] and len(notes) == 1
+
+
+def test_the_band_list_is_read_as_the_library_lists_it_and_nothing_is_made(tmp_path):
+    from hyperspace.library import Library
+    library = tmp_path / "library"
+    band = library / "patches" / "band"
+    band.mkdir(parents=True)
+    for stem, name in (("zed", "zed"), ("Alpha", "alpha"), ("beta", "Beta"),
+                       ("beta-copy", "Beta"), ("no-name", None)):
+        (band / f"{stem}.json").write_text(json.dumps({"name": name} if name else {}))
+    tree = sorted(str(p) for p in tmp_path.rglob("*"))
+    listed = M.band_presets(library)
+    assert sorted(str(p) for p in tmp_path.rglob("*")) == tree        # nothing made
+    assert listed == Library(library, period=0.0).list("band")
+    assert M.band_presets(tmp_path / "away") is None

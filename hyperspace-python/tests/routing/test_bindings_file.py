@@ -294,3 +294,22 @@ def test_no_file_but_a_map_the_config_still_names_is_refused_and_nothing_written
     assert t.refused and "stage-map.json" in t.said and "run tools/migrate_library.py" in t.said
     t.bind(Binding("cc:0:99", "view.zoom", "abs"))
     assert not path.exists()
+
+
+def test_a_map_the_config_names_that_cannot_be_looked_at_refuses_the_launch(tmp_path,
+                                                                          monkeypatch):
+    path = bindings_path(tmp_path)
+    (tmp_path / "config.toml").write_text('[midi]\nmap = "~no-such-user-here/map.json"\n')
+    t = Bindings.load(path)
+    assert t.refused and "~no-such-user-here/map.json" in t.said and "can't be looked at" in t.said
+    (tmp_path / "config.toml").write_text('[midi]\nmap = "stage-map.json"\n')
+
+    def denied(self):
+        raise PermissionError(13, "Permission denied", str(self))
+
+    monkeypatch.setattr(Path, "is_file", denied)
+    t = Bindings.load(path)
+    assert t.refused and "stage-map.json" in t.said and "Permission denied" in t.said
+    monkeypatch.undo()
+    t.bind(Binding("cc:0:99", "view.zoom", "abs"))
+    assert not path.exists()
