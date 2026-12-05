@@ -48,7 +48,7 @@ LOG="$HOME/Hyperspace/launch.log"
 PID=$(pgrep -f "[b]in/hyperspace" | head -1)
 if [ -n "$PID" ]; then
   osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $PID) to true" >/dev/null 2>&1
-  echo "Already running (pid $PID)"
+  echo "Hyperspace brought to front"
   exit 0
 fi
 
