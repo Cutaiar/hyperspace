@@ -7087,8 +7087,11 @@ setup`; the ghost hands gone.
 **Right if:** (1) the leap line says `error: …No such file…`, with one
 "hands: …" note and no more. (2) within about ten seconds it says
 `connected` and the HANDS page plays the tape, with no restart. (3)
-unplugged, the line says `error: no camera` (the tracker's own words)
-and no new note appears; plugged back, `connected` on its own.
+unplugged, the line says `lost` with `no camera` after it, the footer
+says "leap lost" and no new note appears; plugged back, `connected` on
+its own. With the camera unplugged from launch and the Ultraleap service
+running, the line says `lost` with `service up, no camera` and the footer
+never says "leap connected".
 
 **Wrong if:** it stays `error` after the file appears; a new note every
 two seconds; the hands never come back after the replug.

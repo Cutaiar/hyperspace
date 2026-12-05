@@ -25,6 +25,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..devices import Base, Context, Port
+from .core import WAITING
 
 
 class HandsDevice(Base):
@@ -32,9 +33,11 @@ class HandsDevice(Base):
     armed "hand:left" completes from the left hand's axes only); its
     `schemes` and `feeds` are ``hand`` (each hand: axes, presence, switches,
     the dance sources, the grab, the room lanes) and ``hands`` (the two together: gap,
-    twist). Status: `connected` while the tracker (or a tape) gives
-    frames, `lost` while it looks for one, ``error: …`` when the tracker
-    says why it cannot."""
+    twist). Status: `connected` while a camera (or a tape) gives frames;
+    `lost` while there is none — still connecting, the tracking service up
+    with no camera, a camera unplugged, the service gone — with the
+    source's word for which as `last`; ``error: …`` when the tracker says
+    why it cannot."""
 
     kind = "hands"
     schemes = ("hand", "hands")
@@ -61,16 +64,22 @@ class HandsDevice(Base):
         if self.error or io is None:
             return super().status
         s = io.status or ""
-        if getattr(io.source, "on", True) or s in ("tracking", "connected"):
+        if getattr(io.source, "on", True) or s == "tracking":
             return "connected"
-        if s in ("", "connecting") or s.startswith("tape"):
+        if s in WAITING or s.startswith("tape"):
             return "lost"
-        return f"error: {s}"
+        return s if s.startswith("error: ") else f"error: {s}"
 
     @property
     def last(self) -> str:
+        """The last MIDI sent while connected; while not, the source's
+        status, which is why (`core.WAITING`)."""
         io = self.io
-        return (io.last or io.status or "") if io is not None else ""
+        if io is None:
+            return ""
+        if self.status != "connected" and io.status:
+            return io.status
+        return io.last or io.status or ""
 
     @property
     def sources(self) -> tuple[Port, ...]:
