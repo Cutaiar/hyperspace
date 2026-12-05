@@ -66,7 +66,7 @@ And the kinds that wrap what exists:
   the faces by. A branch is made at the size its
   consumer asks (`Node.size_for`, `Frame.at`): the faces' `FACE_PIC`², the
   pattern's layer at its channel's own, the frame's for everything else.
-- **Switch** (`SwitchNode`, `switch`, `switch.2` …): eight pictures in, the
+- **Switch** (`SwitchNode`, `switch.1`, `switch.2` …): eight pictures in, the
   one its `select` picks out (`Frame.selects`) — a cut; only the picked
   input's branch is made (`Graph.pulled`).
 
@@ -141,6 +141,7 @@ from .view import (
     HANDMASK_EYES,
     HANDMASK_FEATHER,
     HANDMASK_GROW,
+    ID_RULE_KINDS,
     KEY_RAMPS,
     MATTE_FEATHER,
     MATTE_FROM,
@@ -162,6 +163,9 @@ from .view import (
     ResizeState,
     SegmentState,
     eye_prefix,  # noqa: F401 — re-exported (patches)
+    key_state_id,
+    node_name,
+    node_owner,  # noqa: F401 — re-exported (patches, graphview)
 )
 
 # port types: a colour picture at the frame's size, a one-channel mask at
@@ -434,12 +438,12 @@ MAX_SLOTS = 8         # the most pictures one effect node draws on (as a switch'
 # take them. Also feedback's `delay`, `resize`, `echo` and `lookback` (an
 # old frame's, which only the migration reads; `dream` is an effect file,
 # its own name), `copy` (an old frame's, now an effect's slot), the source
-# word `ground`, the mask nodes `matte` (`matte.<n>`), `cut` (`cut.<n>`)
+# word `ground`, the composite, the mask nodes `matte` (`matte.<n>`), `cut` (`cut.<n>`)
 # and `segment` (`segment.<n>`), and the hand mask (`handmask.<n>`) and the
 # body mask (`bodymask.<n>`)
 RESERVED = ("frame", "fx", "pattern", "shape", "switch", "delay", "resize", "echo",
             "lookback", "copy", "ground", "matte", "cut", "segment", "cloud", "handmask",
-            "bodymask")
+            "bodymask", "composite")
 _PLACE_EFFECT = re.compile(rf"(?!(?:{'|'.join(RESERVED)})(?![a-z0-9_]))"
                            rf"[a-z][a-z0-9_]*(?:\.{_INSTANCE})?")
 
@@ -593,19 +597,28 @@ _GHOST = re.compile(rf"ghost(?:\.{_INSTANCE})?")
 # and All outputs, `output.all` (a wired frame's: outside one
 # `wire_node_kind` keeps the old table, which has no such output)
 _OUTPUT = re.compile(r"output\.(?:[1-9][0-9]*|all)")
-_COMPOSITE = re.compile(rf"composite(?:\.{_INSTANCE})?")
 _MEDIA = re.compile(rf"media\.[{OLD_CHANNELS}]")     # a channel, a wire's end
-_SWITCH = re.compile(rf"switch(?:\.{_INSTANCE})?")       # `switch`, `switch.2` …
-# `delay`, `delay.2` …; `resize`, `resize.2` …; `echo.1` … (the
-# index's range is the entry's to say: `echo.40` is an echo none declares)
-_DELAY = re.compile(rf"delay(?:\.{_INSTANCE})?")
-_RESIZE = re.compile(rf"resize(?:\.{_INSTANCE})?")
-_MATTE = re.compile(rf"matte(?:\.{_INSTANCE})?")         # `matte`, `matte.2` …
-_CUT = re.compile(rf"cut(?:\.{_INSTANCE})?")             # `cut`, `cut.2` …
-_SEGMENT = re.compile(rf"segment(?:\.{_INSTANCE})?")     # `segment`, `segment.2` …
-_HANDMASK = re.compile(rf"handmask(?:\.{_INSTANCE})?")   # the hand mask: `handmask`, `handmask.2` …
-_BODYMASK = re.compile(rf"bodymask(?:\.{_INSTANCE})?")   # the body mask: `bodymask`, `bodymask.2` …
-_CLOUD = re.compile(rf"cloud(?:\.{_INSTANCE})?")         # `cloud`, `cloud.2` …
+_NUMBER = r"[1-9][0-9]*"
+_COMPOSITE = re.compile(rf"composite\.{_NUMBER}")
+_SWITCH = re.compile(rf"switch\.{_NUMBER}")
+_DELAY = re.compile(rf"delay\.{_NUMBER}")
+_RESIZE = re.compile(rf"resize\.{_NUMBER}")
+_MATTE = re.compile(rf"matte\.{_NUMBER}")
+_CUT = re.compile(rf"cut\.{_NUMBER}")
+_SEGMENT = re.compile(rf"segment\.{_NUMBER}")
+_HANDMASK = re.compile(rf"handmask\.{_NUMBER}")
+_BODYMASK = re.compile(rf"bodymask\.{_NUMBER}")
+_CLOUD = re.compile(rf"cloud\.{_NUMBER}")
+_ID_RULE = re.compile(rf"({'|'.join(ID_RULE_KINDS)})\.({_NUMBER})")
+
+
+def node_number(name: Any) -> tuple[str, int] | None:
+    """`node_name` backwards: `switch.2` → ("switch", 2); None for a name
+    that is no id-rule node's."""
+    m = _ID_RULE.fullmatch(name) if isinstance(name, str) else None
+    return (m.group(1), int(m.group(2))) if m else None
+
+
 _SCENE = re.compile(rf"scene\.{_INSTANCE}")             # `scene.2` …
 # a scene's pins — its faces' cover and its depth
 # (`scene.cover`, `scene.2.depth` …)
@@ -613,8 +626,8 @@ _SCENE_PIN = re.compile(rf"(scene(?:\.{_INSTANCE})?)\.(cover|depth)")
 # a scene's geometry port, the one port several wires go into (`MANY_PORTS`)
 _SCENE_GEOMETRY = re.compile(rf"scene(?:\.{_INSTANCE})?\.geometry")
 # a segment's pins — its foreground, its background, its matte
-# (`segment.fg`, `segment.2.mask` …)
-_SEGMENT_PIN = re.compile(rf"(segment(?:\.{_INSTANCE})?)\.(fg|bg|mask)")
+# (`segment.<n>.fg`, `segment.2.mask` …)
+_SEGMENT_PIN = re.compile(rf"(segment\.{_NUMBER})\.(fg|bg|mask)")
 _ECHO = re.compile(r"echo\.[1-9][0-9]*")       # the old table's ring frames (`echo.3`)
 SWITCH_PORTS = tuple(f"in{i}" for i in range(1, 9))
 # what each kind of wireable node makes, and the ports a wire may go into
@@ -815,7 +828,7 @@ class Wire:
 class CompositeAt:
     """A composite node the loadable patch's graph adds: `under` with
     `over` laid on it at `blend`, its ports and its picture wired by the
-    wire list — `composite`, `composite.2` … One no wire feeds is built
+    wire list — `composite.1`, `composite.2` … One no wire feeds is built
     nowhere."""
 
     n: int = 1
@@ -829,7 +842,7 @@ class CompositeAt:
 
     @property
     def name(self) -> str:
-        return "composite" if self.n == 1 else f"composite.{self.n}"
+        return node_name("composite", self.n)
 
     def to_json(self) -> dict:
         d: dict[str, Any] = {"kind": "composite"}
@@ -852,8 +865,8 @@ NODE_KINDS["composite"] = _composite_entry
 class SwitchAt:
     """A switch node the loadable patch's graph adds: eight picture
     inputs `in1` … `in8` and one picture out — the selected input's, by
-    the param `switch[.n].select` (off, 1–8; a value, not the graph) —
-    `switch`, `switch.2` … One no wire feeds or reads is kept, unreached."""
+    the param `switch.<n>.select` (off, 1–8; a value, not the graph) —
+    `switch.1`, `switch.2` … One no wire feeds or reads is kept, unreached."""
 
     n: int = 1
 
@@ -863,7 +876,7 @@ class SwitchAt:
 
     @property
     def name(self) -> str:
-        return "switch" if self.n == 1 else f"switch.{self.n}"
+        return node_name("switch", self.n)
 
     def to_json(self) -> dict:
         d: dict[str, Any] = {"kind": "switch"}
@@ -885,7 +898,7 @@ class DelayAt:
     """A delay node the loadable patch's graph adds: one picture input
     `image`, and out the picture that came into it last frame (z⁻¹) — so a
     loop drawn through one is legal (`wire_loops`) —
-    `delay`, `delay.2` … One whose picture reaches nothing is unreached
+    `delay.1`, `delay.2` … One whose picture reaches nothing is unreached
     and holds no buffer (`reaches`)."""
 
     n: int = 1
@@ -896,7 +909,7 @@ class DelayAt:
 
     @property
     def name(self) -> str:
-        return "delay" if self.n == 1 else f"delay.{self.n}"
+        return node_name("delay", self.n)
 
     def to_json(self) -> dict:
         d: dict[str, Any] = {"kind": "delay"}
@@ -916,8 +929,8 @@ NODE_KINDS["delay"] = _delay_entry
 @dataclass(frozen=True)
 class ResizeAt:
     """A resize node the loadable patch's graph adds: its input
-    `image` cropped and made at a size of its own (`resize[.n].*`, values,
-    not the graph) — `resize`, `resize.2` …"""
+    `image` cropped and made at a size of its own (`resize.<n>.*`, values,
+    not the graph) — `resize.1`, `resize.2` …"""
 
     n: int = 1
 
@@ -927,7 +940,7 @@ class ResizeAt:
 
     @property
     def name(self) -> str:
-        return "resize" if self.n == 1 else f"resize.{self.n}"
+        return node_name("resize", self.n)
 
     def to_json(self) -> dict:
         d: dict[str, Any] = {"kind": "resize"}
@@ -948,7 +961,7 @@ NODE_KINDS["resize"] = _resize_entry
 class MatteAt:
     """A matte node the loadable patch's graph adds: its input
     `image` made a mask — by brightness, coverage or a keyed hue
-    (`matte[.n].*`, values, not the graph) — `matte`, `matte.2` …"""
+    (`matte.<n>.*`, values, not the graph) — `matte.1`, `matte.2` …"""
 
     n: int = 1
 
@@ -958,7 +971,7 @@ class MatteAt:
 
     @property
     def name(self) -> str:
-        return "matte" if self.n == 1 else f"matte.{self.n}"
+        return node_name("matte", self.n)
 
     def to_json(self) -> dict:
         d: dict[str, Any] = {"kind": "matte"}
@@ -979,7 +992,7 @@ NODE_KINDS["matte"] = _matte_entry
 class CutAt:
     """A cut node the loadable patch's graph adds: its `image`
     cut by the mask on its `mask` port — where the mask passes the picture,
-    elsewhere cut away (`cut[.n].*`, values, not the graph) — `cut`,
+    elsewhere cut away (`cut.<n>.*`, values, not the graph) — `cut.1`,
     `cut.2` …"""
 
     n: int = 1
@@ -990,7 +1003,7 @@ class CutAt:
 
     @property
     def name(self) -> str:
-        return "cut" if self.n == 1 else f"cut.{self.n}"
+        return node_name("cut", self.n)
 
     def to_json(self) -> dict:
         d: dict[str, Any] = {"kind": "cut"}
@@ -1019,7 +1032,7 @@ class CloudAt:
     vertices — the latest points of the cloud
     device it names (`device`, a role, picked by hand on its node: "" none),
     drawn where it is wired (`cloud → scene.geometry`), posed and copied as
-    the shape is (`cloud[.n].*`, values, not the graph) — `cloud`,
+    the shape is (`cloud.<n>.*`, values, not the graph) — `cloud.1`,
     `cloud.2` …. `crop`: the patch's crop quads for that device
     (`crops.py`, `"crop": [...]`, written only when there are any), which
     the device applies to its depth while this patch is on air
@@ -1037,7 +1050,7 @@ class CloudAt:
 
     @property
     def name(self) -> str:
-        return cloud_name(self.n)
+        return node_name("cloud", self.n)
 
     def to_json(self) -> dict:
         d: dict[str, Any] = {"kind": "cloud"}
@@ -1072,12 +1085,6 @@ def cloud_crops(spec) -> dict[str, tuple[_crops.CropQuad, ...]]:
         if c.device and c.crop:
             out[c.device] = (*out.get(c.device, ()), *c.crop)
     return out
-
-
-def cloud_name(n: int) -> str:
-    """Point-cloud node `n`'s name (from 1): `cloud`, `cloud.2` … (the
-    naming rule's marker form)."""
-    return "cloud" if n == 1 else f"cloud.{n}"
 
 
 NODE_KINDS["cloud"] = _cloud_entry
@@ -1143,9 +1150,9 @@ NODE_KINDS["channel"] = _channel_entry
 class SegmentAt:
     """A segment node the loadable patch's graph adds: its `image`
     cut into a foreground and a background by a matte — three pins,
-    `segment.fg`, `segment.bg`, `segment.mask` — the mode, the model's
-    level and the rest values (`segment[.n].*`), never the entry —
-    `segment`, `segment.2` …"""
+    `segment.<n>.fg`, `segment.<n>.bg`, `segment.<n>.mask` — the mode, the model's
+    level and the rest values (`segment.<n>.*`), never the entry —
+    `segment.1`, `segment.2` …"""
 
     n: int = 1
 
@@ -1155,7 +1162,7 @@ class SegmentAt:
 
     @property
     def name(self) -> str:
-        return "segment" if self.n == 1 else f"segment.{self.n}"
+        return node_name("segment", self.n)
 
     def to_json(self) -> dict:
         d: dict[str, Any] = {"kind": "segment"}
@@ -1176,8 +1183,8 @@ NODE_KINDS["segment"] = _segment_entry
 class HandMaskAt:
     """A hand mask the loadable patch's graph adds: the polygon a hands
     node's thumbs and index fingers make on screen, as a mask — its camera,
-    grow, feather and invert values (`handmask[.n].*`), never the entry —
-    `handmask`, `handmask.2` …"""
+    grow, feather and invert values (`handmask.<n>.*`), never the entry —
+    `handmask.1`, `handmask.2` …"""
 
     n: int = 1
 
@@ -1187,7 +1194,7 @@ class HandMaskAt:
 
     @property
     def name(self) -> str:
-        return "handmask" if self.n == 1 else f"handmask.{self.n}"
+        return node_name("handmask", self.n)
 
     def to_json(self) -> dict:
         d: dict[str, Any] = {"kind": "handmask"}
@@ -1208,8 +1215,8 @@ NODE_KINDS["handmask"] = _handmask_entry
 class BodyMaskAt:
     """A body mask the loadable patch's graph adds: the polygon a cloud
     node's fitted body makes on screen, as a mask — its joints, grow,
-    feather and invert values (`bodymask[.n].*`), never the entry —
-    `bodymask`, `bodymask.2` …"""
+    feather and invert values (`bodymask.<n>.*`), never the entry —
+    `bodymask.1`, `bodymask.2` …"""
 
     n: int = 1
 
@@ -1219,7 +1226,7 @@ class BodyMaskAt:
 
     @property
     def name(self) -> str:
-        return "bodymask" if self.n == 1 else f"bodymask.{self.n}"
+        return node_name("bodymask", self.n)
 
     def to_json(self) -> dict:
         d: dict[str, Any] = {"kind": "bodymask"}
@@ -1275,10 +1282,9 @@ SINK_PORTS = ("output", CANVAS)
 # output's `depth` takes (the hands laid depth-aware). A pin is its node:
 # reaching it reaches the node, a loop through it runs through the node.
 # A segment has three — its foreground and background pictures and its
-# matte (`segment.2.fg` … too: `_SEGMENT_PIN`); unlike the scene's, each
+# matte (`segment.1.fg`, `segment.2.fg` …: `_SEGMENT_PIN`); unlike the scene's, each
 # goes wherever its type is taken
-PINS = {"scene.cover": "scene", "scene.depth": "scene",
-        "segment.fg": "segment", "segment.bg": "segment", "segment.mask": "segment"}
+PINS = {"scene.cover": "scene", "scene.depth": "scene"}
 DEPTH_PORT = "depth"
 # the pin kinds a segment's pins are (`_wired_kind`): what each makes
 SEGMENT_PINS = {"fg": IMAGE, "bg": IMAGE, "mask": MASK}
@@ -1291,7 +1297,7 @@ SEGMENT_IS_ITS_PINS = ("{name} makes its pictures on its pins: {name}.fg (the fo
 DEPTH_TAKES = ("{dst} takes the scene's depth (scene.depth), for the hands laid "
                "depth-aware")
 LAYER_TAKES_HANDS = "{dst} takes a hands node (hands, hands.2 …): the hands it draws"
-BODYMASK_TAKES_CLOUD = ("{dst} takes a point cloud (cloud, cloud.2 …): the body fitted "
+BODYMASK_TAKES_CLOUD = ("{dst} takes a point cloud (cloud.1, cloud.2 …): the body fitted "
                         "to its points")
 HANDMASK_TAKES_HANDS = ("{dst} takes a hands node (hands, hands.2 …): the fingertips its "
                         "polygon is made of")
@@ -1463,9 +1469,11 @@ def window_ports(wires, n: int, bus_cuts: BusCuts | None = None) -> dict[str, Wi
             for p in BUS_PORTS}
 
 
-# params keep their ids: a node's params' prefix by its kind — the
-# rest of the node's id after the kind's head (`hands.2` → `ghost.2`); an
-# effect's is `fx.<id>`, any other node's its own id (`param_prefix`)
+# the params' prefix of a node of a kind not under the id rule, by its kind —
+# the rest of the node's id after the kind's head (`hands.2` → `ghost.2`); an
+# effect's is `fx.<id>`, any other node's its own id (`param_prefix`). An
+# id-rule node's params are `<node id>.<key>` (`node_owner`)
+# DEBT: world-first-instance-is-special
 PARAM_PREFIX = {"hands": "ghost", "channel": "media", "camera": "eye",
                 CANVAS: "output.canvas"}
 
@@ -1497,10 +1505,10 @@ def hands_of(name: str) -> str:
 
 
 def param_prefix(name: str) -> str:
-    """A wired frame's node id → its params' prefix (params keep their
-    ids): `hands.2` → `ghost.2` (its layer and guide too),
-    `channel.a` → `media.a`, `camera` → `eye`, an effect `acid.2`
-    → `fx.acid.2`; any other node's prefix is its own id."""
+    """A wired frame's node id → its params' prefix: `hands.2` → `ghost.2`
+    (its layer and guide too), `channel.a` → `media.a`, `camera` → `eye`,
+    an effect `acid.2` → `fx.acid.2`; any other node's prefix is its own id
+    (an id-rule node's `switch.1` → `switch.1`)."""
     kind = "camera" if name == "camera" else wire_node_kind(name, wired=True)
     if kind in ("layer", "guide"):
         name, kind = hands_of(name), "hands"
@@ -1564,14 +1572,11 @@ def _wired_kind(name: str) -> str | None:
         return name.rpartition(".")[2]
     if _SLOT.fullmatch(name):
         return "slot"                        # an effect's slot past the first
+    got = _ID_RULE.fullmatch(name)
+    if got:
+        return got.group(1)
     for kind, pat in (("hands", _HANDS_W), ("layer", _LAYER_W), ("guide", _GUIDE_W),
-                      ("output", _OUTPUT), ("composite", _COMPOSITE), ("channel", _CHANNEL),
-                      ("switch", _SWITCH), ("delay", _DELAY), ("resize", _RESIZE),
-                      ("matte", _MATTE),
-                      ("cut", _CUT), ("segment", _SEGMENT), ("cloud", _CLOUD),
-                      ("handmask", _HANDMASK),
-                      ("bodymask", _BODYMASK),
-                      ("scene", _SCENE)):
+                      ("output", _OUTPUT), ("channel", _CHANNEL), ("scene", _SCENE)):
         if pat.fullmatch(name):
             return kind
     if name != "cover" and _PLACE_EFFECT.fullmatch(name):
@@ -1834,7 +1839,7 @@ WIRED_TO_WORDS = ("output.1 …, output.all (image, hands, guide, depth), canvas
 WIRED_FROM_WORDS = ("scene, scene.cover, scene.depth, shape, hands …, hands.layer …, "
                     "hands.guide …, pattern, "
                     "an effect, an effect's slot (acid.slot.2 …), a composite, a switch, "
-                    "a delay, a resize, a matte, a cut, segment.fg / .bg / .mask, a hand mask, "
+                    "a delay, a resize, a matte, a cut, segment.1.fg / .bg / .mask, a hand mask, "
                     "a body mask, "
                     "a channel (channel.a …) or ground")
 # a picture into a mask port is refused with the converter's name; a mask
@@ -2932,17 +2937,10 @@ class Frame:
     opaque: int | None = None
     parent: Frame | None = None
     _at: dict[tuple[int, int], Frame] = field(default_factory=dict)
-    # each switch's `select` this frame (switch name → 0 off,
-    # 1–8 the input), read once by the renderer (`ViewState.switch`): what
+    # each switch's `select` this frame (switch id → 0 off, 1–8 the
+    # input), read once by the renderer (`ViewState.selects`): what
     # `SwitchNode.selected` and `Graph.pulled` read — never a rebuild
     selects: dict[str, int] = field(default_factory=dict)
-    # each resize's values this frame (resize name → its
-    # `view.ResizeState`), read once by the renderer (`ViewState.resize`):
-    # what `ResizeNode` crops and sizes by — a value, never a rebuild
-    resizes: dict[str, Any] = field(default_factory=dict)
-    # each delay's rate this frame (delay name → its
-    # `view.DelayState`), read once by the renderer (`ViewState.delay`)
-    delays: dict[str, Any] = field(default_factory=dict)
 
     @property
     def root(self) -> Frame:
@@ -2950,28 +2948,17 @@ class Frame:
         return self.parent if self.parent is not None else self
 
     @property
-    def mattes(self) -> dict[str, Any]:
-        """Each matte's values this frame (matte name → its
-        `view.MatteState`): the view state's (`ViewState.mattes`, the
-        `matte[.n].*` params') — what `MatteNode` makes its mask by, a value,
-        never a rebuild (getattr: a view state without mattes has none)."""
-        return getattr(self.root.s, "mattes", None) or {}
+    def nodes(self) -> dict[str, Any]:
+        """Each node's state this frame, by the id its params hang under
+        (`ViewState.nodes`: a delay's `view.DelayState` under `delay.1`, a
+        keyed node's `view.KeyState` under `<node>.key`) — values, never a
+        rebuild (getattr: a view state without the store has none)."""
+        return getattr(self.root.s, "nodes", None) or {}
 
-    @property
-    def clouds(self) -> dict[str, Any]:
-        """Each point cloud's look, pose and copies this frame (cloud
-        name → its `view.CloudState`): the view state's (`ViewState.clouds`,
-        the `cloud[.n].*` params') — a value, never a rebuild (getattr: a view
-        state without clouds has none)."""
-        return getattr(self.root.s, "clouds", None) or {}
-
-    @property
-    def composites(self) -> dict[str, Any]:
-        """Each composite's values this frame (composite name → its
-        `view.CompositeState`): the view state's (`ViewState.composites`,
-        the `composite[.n].under_alpha` params'; getattr: a view state
-        without composites has none)."""
-        return getattr(self.root.s, "composites", None) or {}
+    def state(self, sid: str, default: Any) -> Any:
+        """The state stored under `sid` this frame (`nodes`), `default`
+        while its params are not declared yet."""
+        return self.nodes.get(sid) or default
 
     @property
     def eyes(self) -> dict[str, Any]:
@@ -2980,49 +2967,10 @@ class Frame:
         state's own `eye_*` (getattr: a view state without eyes has none)."""
         return getattr(self.root.s, "eyes", None) or {}
 
-    @property
-    def keys(self) -> dict[str, Any]:
-        """Each keyed node's black is clear this frame (node name →
-        its `view.KeyState`): the view state's (`ViewState.keys`, the
-        `key.<node>.*` params') — a value, never a rebuild (getattr: a view
-        state without keys has none)."""
-        return getattr(self.root.s, "keys", None) or {}
-
     def clear(self, name: str) -> KeyState:
-        """Node `name`'s black is clear this frame (`keys`), its defaults
-        while its knobs are not declared yet."""
-        return self.keys.get(name) or _KEY_DEFAULT
-
-    @property
-    def cuts(self) -> dict[str, Any]:
-        """Each cut's values this frame (cut name → its
-        `view.CutState`): the view state's (`ViewState.cuts`, the
-        `cut[.n].*` params') — a value, never a rebuild (getattr: a view
-        state without cuts has none)."""
-        return getattr(self.root.s, "cuts", None) or {}
-
-    @property
-    def handmasks(self) -> dict[str, Any]:
-        """Each hand mask's values this frame (hand mask name → its
-        `view.HandMaskState`): the view state's (`ViewState.handmasks`, the
-        `handmask[.n].*` params') — a value, never a rebuild (getattr: a view
-        state without hand masks has none)."""
-        return getattr(self.root.s, "handmasks", None) or {}
-
-    @property
-    def bodymasks(self) -> dict[str, Any]:
-        """Each body mask's values this frame (body mask name → its
-        `view.BodyMaskState`): the view state's (`ViewState.bodymasks`) — a
-        value, never a rebuild."""
-        return getattr(self.root.s, "bodymasks", None) or {}
-
-    @property
-    def segments(self) -> dict[str, Any]:
-        """Each segment's values this frame (segment name → its
-        `view.SegmentState`): the view state's (`ViewState.segments`, the
-        `segment[.n].*` params') — a value, never a rebuild (getattr: a view
-        state without segments has none)."""
-        return getattr(self.root.s, "segments", None) or {}
+        """Node `name`'s black is clear this frame (its state under
+        `<name>.key`), its defaults while its knobs are not declared yet."""
+        return self.state(key_state_id(name), _KEY_DEFAULT)
 
     def at(self, size: tuple[int, int]) -> Frame:
         """This frame at `size` (see the class): made once a frame per
@@ -3418,8 +3366,8 @@ class Hands(Node):
 # a `clouds` mapping ``cloud:<role>`` → the latest cloud with `points`,
 # `colors`, `frame`, `t`, `n`. The node is the loadable patch's own
 # (`CloudAt`, `{"kind": "cloud", "device": <role>}`), seen where it is wired
-# into a scene; its look, pose and copies are its `cloud[.n].*` params
-# (`ViewState.clouds`). No device named, a role with no device, a device not
+# into a scene; its look, pose and copies are its `cloud.<n>.*` params
+# (`ViewState.nodes`). No device named, a role with no device, a device not
 # open, or a frame not yet published draws nothing and raises nothing.
 
 # the node kind (a declared kind, `CloudAt`)
@@ -3563,8 +3511,8 @@ class PointCloud(Node):
     and copied as the shape is, by the shape's own code (`view.CloudState`
     has the shape's names): each copy of `Renderer._copies_of` (the field's
     rows, culled by the cloud's turned box) draws the cloud once at its
-    centre and scale (the scale `cloud.scale`, the pan `cloud.pan.*`),
-    turned by `geometry.turn_matrix` (`cloud.yaw` / `.pitch`, the shape's
+    centre and scale (the scale `cloud.<n>.scale`, the pan `cloud.<n>.pan.*`),
+    turned by `geometry.turn_matrix` (`cloud.<n>.yaw` / `.pitch`, the shape's
     turntable). Solid, like the hands: drawn into the scene before the
     see-through shape, depth tested and depth written. `size` is each
     point's radius in logical px (a whole number of framebuffer pixels
@@ -3600,8 +3548,8 @@ class PointCloud(Node):
             return None
 
     def state(self, frame: Frame) -> CloudState:
-        """This frame's look, pose and copies (`Frame.clouds`), else the defaults."""
-        return frame.clouds.get(self.name) or _CLOUD_DEFAULT
+        """This frame's look, pose and copies (`Frame.state`), else the defaults."""
+        return frame.state(self.name, _CLOUD_DEFAULT)
 
     def prepare(self, frame: Frame) -> None:
         """Nothing before the scene's target is bound."""
@@ -3847,9 +3795,9 @@ class Scene(Node):
 # ---------------------------------------------------------------- media
 
 def alpha_of(frame: Frame, of: str) -> float:
-    """The under alpha of composite `of` this frame (`Frame.composites`),
+    """The under alpha of composite `of` this frame (`Frame.nodes`),
     held to 0…1; 1 for a composite with no state."""
-    st = frame.composites.get(of)
+    st = frame.nodes.get(of)
     got = getattr(st, "under_alpha", 1.0) if st is not None else 1.0
     return min(max(float(got), 0.0), 1.0)
 
@@ -4057,9 +4005,9 @@ class PatternNode(Node):
 
 
 class SwitchNode(Node):
-    """A switch: `switch`, `switch.2` …, eight
+    """A switch: `switch.1`, `switch.2` …, eight
     picture inputs `in1` … `in8` and one picture out — the input its
-    `switch[.n].select` picks this frame (`Frame.selects`: 0 off, k the
+    `switch.<n>.select` picks this frame (`Frame.selects`: 0 off, k the
     input `in<k>`), passed through at the size its consumer asks. A
     cut: no pass, no texture of its own — `image`, `paint`, `alpha`,
     `depth` and `reads` are the picked input's.
@@ -4128,7 +4076,7 @@ class SwitchNode(Node):
 # ---------------------------------------------------------------- delay
 
 class Delay(Node):
-    """A delay's picture: `delay`, `delay.2` …,
+    """A delay's picture: `delay.1`, `delay.2` …,
     what came into its `image` last frame — z⁻¹. No inputs: its picture is
     the read side of a half-float pair the renderer holds under its name
     (`Renderer.delay_pair`, `render.DelayPair`), written last frame by its
@@ -4168,9 +4116,9 @@ class Delay(Node):
         return self._read(frame) is not None
 
     def values(self, frame: Frame):
-        """Its rate and its depth this frame (`Frame.delays`),
+        """Its rate and its depth this frame (`Frame.state`),
         else the defaults (every frame, depth 1)."""
-        return (getattr(frame.root, "delays", None) or {}).get(self.name) or _DELAY_DEFAULT
+        return frame.state(self.name, _DELAY_DEFAULT)
 
     def stack(self, frame: Frame) -> dict[str, Any] | None:
         """What a reader of its stack binds this frame — its kept
@@ -4309,7 +4257,7 @@ class DelayWrite(Node):
         try:
             held = self.held(frame)
             pair = get(self.delay)
-            st = (getattr(frame.root, "delays", None) or {}).get(self.delay) or _DELAY_DEFAULT
+            st = frame.state(self.delay, _DELAY_DEFAULT)
             clock = getattr(r, "tempo", None)
             beat = clock.beat() if clock is not None else frame.t * 2.0
             epoch = getattr(clock, "epoch", 0)
@@ -4368,11 +4316,11 @@ _RESIZE_DEFAULT = ResizeState()
 
 
 class ResizeNode(Node):
-    """A resize: `resize`, `resize.2` …, its `image`
+    """A resize: `resize.1`, `resize.2` …, its `image`
     input's crop (`crop_*`, a normalised rect from the top left) made at a
     size of its own (`size` the long side, `aspect` the input's or square:
-    `resize_size`) by `fit` and `filter` (`ViewState.resize`, read as
-    `Frame.resizes`: values, never a rebuild). So what comes after it — a
+    `resize_size`) by `fit` and `filter` (`ViewState.nodes`, read as
+    `Frame.state`: values, never a rebuild). So what comes after it — a
     delay's pair (`DelayWrite.held`), an effect's pool (`Effect.own_size`)
     — runs at that size, so no 1080p buffer goes into the faces for no
     reason. It breaks "the consumer decides the size" on purpose.
@@ -4395,8 +4343,8 @@ class ResizeNode(Node):
         super().__init__(name, after, image=image)
 
     def state(self, frame: Frame) -> ResizeState:
-        """This frame's values (`Frame.resizes`), else the defaults."""
-        return (getattr(frame.root, "resizes", None) or {}).get(self.name) or _RESIZE_DEFAULT
+        """This frame's values (`Frame.state`), else the defaults."""
+        return frame.state(self.name, _RESIZE_DEFAULT)
 
     def size_for(self, port: str, frame: Frame) -> tuple[int, int]:
         """What `image` is made at: its input's own size, else the frame's."""
@@ -4506,13 +4454,13 @@ _MATTE_DEFAULT = MatteState()
 
 
 class MatteNode(Node):
-    """A matte: `matte`, `matte.2` …, its `image` input
+    """A matte: `matte.1`, `matte.2` …, its `image` input
     made a mask — a one-channel 8-bit texture at the input's own size (its
     own size, else the frame's): from the picture's brightness, its own
     coverage (how a cut picture becomes a mask again) or its closeness to a
-    keyed hue (`matte.from`), passing at `key`, a `soft` edge about it,
+    keyed hue (`matte.<n>.from`), passing at `key`, a `soft` edge about it,
     `invert`, and a `feather` blur (two separable passes inside the node,
-    only when > 0) — `ViewState.mattes`, read as `Frame.mattes`: values,
+    only when > 0) — `ViewState.nodes`, read as `Frame.state`: values,
     never a rebuild. The passes are the renderer's (`masks.MaskPasses`,
     `Renderer.mask_passes`).
 
@@ -4533,8 +4481,8 @@ class MatteNode(Node):
         super().__init__(name, after, image=image)
 
     def state(self, frame: Frame) -> MatteState:
-        """This frame's values (`Frame.mattes`), else the defaults."""
-        return frame.mattes.get(self.name) or _MATTE_DEFAULT
+        """This frame's values (`Frame.state`), else the defaults."""
+        return frame.state(self.name, _MATTE_DEFAULT)
 
     def size_for(self, port: str, frame: Frame) -> tuple[int, int]:
         """What `image` is made at: its input's own size, else the frame's."""
@@ -4816,12 +4764,12 @@ _BODYMASK_DEFAULT = BodyMaskState()
 
 
 class BodyMaskNode(Node):
-    """A body mask: `bodymask`, `bodymask.2` …, the closed polygon four (or
+    """A body mask: `bodymask.1`, `bodymask.2` …, the closed polygon four (or
     five) joints of the body fitted to its cloud make on screen
     (`body_polygon`), as a one-channel mask at the frame's size — passing
     inside, `grow` px pushed out (negative: in), its edge `feather` px wide,
-    `invert`; which joints, `quad`: `ViewState.bodymasks`, read as
-    `Frame.bodymasks`, values, never a rebuild. The mask fades with the fit's
+    `invert`; which joints, `quad`: `ViewState.nodes`, read as
+    `Frame.state`, values, never a rebuild. The mask fades with the fit's
     confidence. The body is the one fitted to the point cloud wired into
     its `cloud` port, carried as that cloud is drawn — its pose, scale and
     first copy — so the cloud's pose and the mask agree. Asking for it is
@@ -4842,8 +4790,8 @@ class BodyMaskNode(Node):
         super().__init__(name, after, cloud=cloud)
 
     def state(self, frame: Frame) -> BodyMaskState:
-        """This frame's values (`Frame.bodymasks`), else the defaults."""
-        return frame.bodymasks.get(self.name) or _BODYMASK_DEFAULT
+        """This frame's values (`Frame.state`), else the defaults."""
+        return frame.state(self.name, _BODYMASK_DEFAULT)
 
     def reads(self, frame: Frame) -> bool:
         return True               # (a mask is made every frame: nothing, with no body)
@@ -4933,12 +4881,12 @@ _HANDMASK_DEFAULT = HandMaskState()
 
 
 class HandMaskNode(Node):
-    """A hand mask: `handmask`, `handmask.2` …, the closed polygon its hands
+    """A hand mask: `handmask.1`, `handmask.2` …, the closed polygon its hands
     node's thumbs and index fingers make on screen (`hand_polygon`), as a
     one-channel mask at the frame's size — passing inside, `grow` px pushed
     out (negative: in), its edge `feather` px wide, `invert`, through the
-    hands layer's camera or the scene's (`eye`): `ViewState.handmasks`, read
-    as `Frame.handmasks`, values, never a rebuild. The mask fades with the
+    hands layer's camera or the scene's (`eye`): `ViewState.nodes`, read
+    as `Frame.state`, values, never a rebuild. The mask fades with the
     fainter hand. The hands are the wire into its `hands` port, a hands
     node: they need not be drawn anywhere else for the mask to follow them.
 
@@ -4960,8 +4908,8 @@ class HandMaskNode(Node):
         super().__init__(name, after, hands=hands)
 
     def state(self, frame: Frame) -> HandMaskState:
-        """This frame's values (`Frame.handmasks`), else the defaults."""
-        return frame.handmasks.get(self.name) or _HANDMASK_DEFAULT
+        """This frame's values (`Frame.state`), else the defaults."""
+        return frame.state(self.name, _HANDMASK_DEFAULT)
 
     def reads(self, frame: Frame) -> bool:
         return True               # (a mask is made every frame: nothing, with no hands)
@@ -5025,13 +4973,13 @@ _CUT_DEFAULT = CutState()
 
 
 class CutNode(Node):
-    """A cut: `cut`, `cut.2` …, its
+    """A cut: `cut.1`, `cut.2` …, its
     `image` cut by the mask on its `mask` port — where the mask passes the
     picture, elsewhere cut away to transparent black (premultiplied, so
-    colour and alpha go together): on a `composite.over` what is under
-    shows through, on an output the ground. `cut.amount` how far (1 to
-    nothing, 0.5 the cut part dimmed by half), `cut.invert` keeps the hole
-    and cuts the rest (`ViewState.cuts`, read as `Frame.cuts`: values,
+    colour and alpha go together): on a `composite.<n>.over` what is under
+    shows through, on an output the ground. `cut.<n>.amount` how far (1 to
+    nothing, 0.5 the cut part dimmed by half), `cut.<n>.invert` keeps the hole
+    and cuts the rest (`ViewState.nodes`, read as `Frame.state`: values,
     never a rebuild). The one pass is the renderer's (`masks.MaskPasses.cut`,
     `CUT_FS`); the mask is sampled bilinearly at the picture's size, fitted
     by cover as its promoted picture is (`mask_of`: the maker's own-size
@@ -5056,8 +5004,8 @@ class CutNode(Node):
         super().__init__(name, after, image=image, mask=mask)
 
     def state(self, frame: Frame) -> CutState:
-        """This frame's values (`Frame.cuts`), else the defaults."""
-        return frame.cuts.get(self.name) or _CUT_DEFAULT
+        """This frame's values (`Frame.state`), else the defaults."""
+        return frame.state(self.name, _CUT_DEFAULT)
 
     def own_size(self, frame: Frame) -> tuple[int, int] | None:
         """Its picture's: passed through as
@@ -5193,20 +5141,20 @@ _SEGMENT_DEFAULT = SegmentState()
 
 
 class SegmentNode(Node):
-    """A segment: `segment`,
+    """A segment: `segment.1`,
     `segment.2` …, its `image` cut into a foreground and a background by a
-    matte. The node itself is the matte (`OUTPUT` a mask: the `segment.mask`
+    matte. The node itself is the matte (`OUTPUT` a mask: the `segment.<n>.mask`
     pin); its pictures are two pin nodes over it (`SegmentPin`:
-    `segment.fg`, the input where the matte passes, cut away elsewhere;
-    `segment.bg`, the reverse). `ViewState.segments`, read as
-    `Frame.segments`, holds its values (never a rebuild).
+    `segment.<n>.fg`, the input where the matte passes, cut away elsewhere;
+    `segment.<n>.bg`, the reverse). `ViewState.nodes`, read as
+    `Frame.state`, holds its values (never a rebuild).
 
-    `segment.mode`:
+    `segment.<n>.mode`:
     - **person** — a model's matte, made off the frame thread by the
       renderer's worker for this node (`Renderer.segmenter(name)`, a
       `segment.SegmentWorker`, reached duck-typed: graph.py never imports
       segment.py). Once a frame the newest result is pulled into the node's
-      mask texture (uploaded only when its index moved; `segment.smooth`
+      mask texture (uploaded only when its index moved; `segment.<n>.smooth`
       keeps that much of the last one), then the input is submitted — the
       channel's own CPU frame when the wire comes straight from a channel
       whose newest frame has pixels and is fitted by cover (the shortcut: no
@@ -5221,13 +5169,13 @@ class SegmentNode(Node):
       thread (`masks.MaskPasses.motion` / `learn` over the renderer's
       half-float pair for this node, `Renderer.motion_pair`): the matte
       passes where the picture differs from the background past
-      `segment.sense`, and the background learns the picture at a rate
-      that fades a still thing in over `segment.learn` seconds.
+      `segment.<n>.sense`, and the background learns the picture at a rate
+      that fades a still thing in over `segment.<n>.learn` seconds.
     - **subject** — declared in the choice, refused in words.
       # DEBT: segment-subject-mode
 
-    `segment.feather` blurs the matte (`MaskPasses.feather`). Before the
-    first matte, with `segment.on` off, with no worker (a renderer given no
+    `segment.<n>.feather` blurs the matte (`MaskPasses.feather`). Before the
+    first matte, with `segment.<n>.on` off, with no worker (a renderer given no
     `segment_cfg`), on a worker's error, or with an
     input reading nothing, it makes no matte: `fg` is the input whole,
     `bg` nothing, `mask` nothing — and off, the worker is not fed (it
@@ -5253,8 +5201,8 @@ class SegmentNode(Node):
         self.taken = {"shortcut": 0, "readback": 0}   # each input path's submits
 
     def state(self, frame: Frame) -> SegmentState:
-        """This frame's values (`Frame.segments`), else the defaults."""
-        return frame.segments.get(self.name) or _SEGMENT_DEFAULT
+        """This frame's values (`Frame.state`), else the defaults."""
+        return frame.state(self.name, _SEGMENT_DEFAULT)
 
     def mode(self, frame: Frame) -> str:
         return _pick(SEGMENT_MODES, self.state(frame).mode)
@@ -5317,7 +5265,7 @@ class SegmentNode(Node):
         """The newest result in the node's mask texture (`<name>#mask`, one
         channel at the result's size, rows top first as the array's):
         written only when its index moved (or the texture is new) —
-        smoothed against the last by `segment.smooth`. None before the first."""
+        smoothed against the last by `segment.<n>.smooth`. None before the first."""
         got = worker.latest()
         if got is None:
             return None
@@ -5343,7 +5291,7 @@ class SegmentNode(Node):
 
     def _feather(self, frame: Frame, raw: moderngl.Texture, index: int,
                  st: SegmentState) -> moderngl.Texture:
-        """`raw` blurred by `segment.feather` (`<name>#feather`), blurred
+        """`raw` blurred by `segment.<n>.feather` (`<name>#feather`), blurred
         again only when the matte or the radius moved."""
         radius = min(max(float(st.feather), 0.0), SEGMENT_FEATHER)
         if radius <= 0.0:
@@ -5453,9 +5401,9 @@ class SegmentNode(Node):
 
 
 class SegmentPin(Node):
-    """A segment's picture: `segment.fg` — its input
+    """A segment's picture: `segment.<n>.fg` — its input
     where the matte passes, cut away elsewhere (premultiplied: on a
-    `composite.over` what is under shows through) — or `segment.bg`, the
+    `composite.<n>.over` what is under shows through) — or `segment.<n>.bg`, the
     input where the matte does not pass. One `masks.MaskPasses.cut` pass
     once a frame into `<name>#cut` at the frame's size, the matte fitted by
     cover (and turned when its rows are top first: `mask_of`), feathered as

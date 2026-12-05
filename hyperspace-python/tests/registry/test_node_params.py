@@ -22,12 +22,12 @@ from hyperspace.params import (
     Kind,
     Registry,
     build_registry,
-    declare_clouds,
     declare_keys,
+    declare_nodes,
     instance_id,
     instance_of,
-    is_key_id,
     is_media_id,
+    is_node_param,
     key_ids,
 )
 from hyperspace.view import MatteState, ViewState
@@ -81,19 +81,23 @@ def test_the_first_instance_keeps_its_id_and_extras_carry_a_number():
 
 def test_node_mode_rows_take_only_their_own_instances_params():
     reg = Registry()
-    for pid in ("composite.under_alpha", "composite.2.under_alpha", "fx.acid.mix",
-                "fx.acid.2.mix", "matte.key", "matte.2.key"):
+    for pid in ("composite.1.under_alpha", "composite.2.under_alpha", "fx.acid.mix",
+                "fx.acid.2.mix", "matte.1.key", "matte.2.key"):
         reg.continuous(pid, pid, lambda: 0.0, lambda v: None, lo=0.0, hi=1.0, group="t")
-    declare_keys(reg, ["composite", "composite.2"])
-    one = graphview.param_ids(reg, "render:composite")
+    declare_keys(reg, ["composite.1", "composite.2"])
+    one = graphview.param_ids(reg, "render:composite.1")
     two = graphview.param_ids(reg, "render:composite.2")
-    assert "composite.under_alpha" in one and not [
-        p for p in one if p.startswith(("composite.2", "key.composite.2"))]
+    assert "composite.1.under_alpha" in one and not [
+        p for p in one if p.startswith("composite.2")]
     assert "composite.2.under_alpha" in two and any(
-        p.startswith("key.composite.2.") for p in two)
-    assert "composite.under_alpha" not in two
+        p.startswith("composite.2.key.") for p in two)
+    assert "composite.1.under_alpha" not in two
     assert graphview.param_ids(reg, "render:acid") == ["fx.acid.mix"]
-    assert graphview.param_ids(reg, "render:matte") == ["matte.key"]
+    # a keyed node of any kind lists its black is clear knobs, read off their ids
+    declare_keys(reg, ["composite.1", "composite.2", "acid"])
+    acid = graphview.param_ids(reg, "render:acid")
+    assert acid[0] == "fx.acid.mix" and set(acid[1:]) == {f"acid.key.{k}" for k in KNOBS}
+    assert graphview.param_ids(reg, "render:matte.1") == ["matte.1.key"]
 
 
 def _composites():
@@ -101,31 +105,31 @@ def _composites():
     state = ViewState()
     reg = params.build_registry(state, Control(chain), NS(chain=chain))
     assert not [p for p in reg if p.group == "composite"]
-    assert reg.composite_state is state.composites
-    got = params.declare_composites(reg, ["composite", "composite.2", "composite.3"])
-    assert sorted(got) == ["composite.2.under_alpha", "composite.3.under_alpha",
-                           "composite.under_alpha"]
+    assert reg.node_state is state.nodes
+    got = params.declare_nodes(reg, "composite", ["composite.1", "composite.2", "composite.3"])
+    assert sorted(got) == ["composite.1.under_alpha", "composite.2.under_alpha",
+                           "composite.3.under_alpha"]
     assert reg["composite.2.under_alpha"].group == "composite"
     assert "composite" in params.PATCH_GROUPS and "backdrop" not in params.PATCH_GROUPS
-    assert reg["composite.under_alpha"].value == 1.0
+    assert reg["composite.1.under_alpha"].value == 1.0
     reg["composite.2.under_alpha"].set(0.3)
-    assert state.composites["composite.2"].under_alpha == 0.3
-    assert params.declare_composites(reg, ["composite", "composite.2"]) == [
+    assert state.nodes["composite.2"].under_alpha == 0.3
+    assert params.declare_nodes(reg, "composite", ["composite.1", "composite.2"]) == [
         "composite.3.under_alpha"]
-    assert "composite.3" not in state.composites
-    assert params.declare_composites(reg, ["composite", "composite.2"]) == []   # (nothing moved)
-    assert state.composites["composite.2"].under_alpha == 0.3
-    assert params.is_composite_id("composite.under_alpha")
-    assert params.is_composite_id("composite.12.under_alpha")
-    assert not params.is_composite_id("composite.1.under_alpha")
-    assert not params.is_composite_id("composite.blend")
+    assert "composite.3" not in state.nodes
+    assert params.declare_nodes(reg, "composite", ["composite.1", "composite.2"]) == []   # (nothing moved)
+    assert state.nodes["composite.2"].under_alpha == 0.3
+    assert params.is_node_param("composite.1.under_alpha")
+    assert params.is_node_param("composite.12.under_alpha")
+    assert not params.is_node_param("composite.under_alpha")
+    assert not params.is_node_param("composite.1.blend")
 
 
 def _keys():
     r = Registry()
     got = declare_keys(r, ["scene", "acid.2"])
     assert set(got) == set(key_ids("scene")) | set(key_ids("acid.2"))
-    assert key_ids("scene") == [f"key.scene.{k}" for k in KNOBS]
+    assert key_ids("scene") == [f"scene.key.{k}" for k in KNOBS]
     level, soft, measure, feather, keep, invert, ramp = (r[i] for i in key_ids("scene"))
     assert ramp.choices == ["smooth", "linear"] and ramp.value == 0
     assert all(p.group == KEY_GROUP and p.persist and p.modulatable
@@ -134,23 +138,23 @@ def _keys():
     assert measure.choices == ["peak", "luma"] and measure.value == 0
     assert keep.kind is Kind.TOGGLE and keep.value is True and invert.value is False
     level.set(0.3)
-    assert r.key_state["scene"].level == 0.3
+    assert r.node_state["scene.key"].level == 0.3
     declare_keys(r, ["scene"])                            # acid.2 no longer keyed: gone
-    assert not any(i in r for i in key_ids("acid.2")) and "acid.2" not in r.key_state
-    assert r["key.scene.level"].value == 0.3             # the one kept keeps its value
-    assert is_key_id("key.channel.a.soft") and is_key_id("key.hands.2.layer.invert")
-    assert not is_key_id("media.a.key") and not is_key_id("key.scene.colour")
+    assert not any(i in r for i in key_ids("acid.2")) and "acid.2.key" not in r.node_state
+    assert r["scene.key.level"].value == 0.3             # the one kept keeps its value
+    assert is_node_param("channel.a.key.soft") and is_node_param("hands.2.layer.key.invert")
+    assert not is_node_param("media.a.key") and not is_node_param("key.scene.colour")
 
 
 def _mattes():
     assert MatteState().ramp == 0
     reg = params.Registry()
-    params.declare_mattes(reg, ["matte"])
-    assert reg["matte.from"].choices == list(view.MATTE_FROM)
-    assert reg["matte.ramp"].choices == list(view.KEY_RAMPS) == ["smooth", "linear"]
-    reg["matte.ramp"].set(1)
-    assert reg.matte_state["matte"].ramp == 1
-    assert params.is_matte_id("matte.2.ramp")
+    params.declare_nodes(reg, "matte", ["matte.1"])
+    assert reg["matte.1.from"].choices == list(view.MATTE_FROM)
+    assert reg["matte.1.ramp"].choices == list(view.KEY_RAMPS) == ["smooth", "linear"]
+    reg["matte.1.ramp"].set(1)
+    assert reg.node_state["matte.1"].ramp == 1
+    assert params.is_node_param("matte.2.ramp")
 
 
 def _clouds():
@@ -158,27 +162,27 @@ def _clouds():
     state = ViewState()
     reg = build_registry(state, Control(chain), NS(chain=chain))
     assert "cloud" in PATCH_GROUPS and not [p for p in reg if p.group == "cloud"]
-    declare_clouds(reg, ["cloud", "cloud.2"])
+    declare_nodes(reg, "cloud", ["cloud.1", "cloud.2"])
     ids = [p.id for p in reg if p.group == "cloud"]
-    assert ids[:4] == ["cloud.size", "cloud.scale", "cloud.bright", "cloud.colors"]
-    assert ids[4:16] == [f"cloud.{k}" for k in (
+    assert ids[:4] == ["cloud.1.size", "cloud.1.scale", "cloud.1.bright", "cloud.1.colors"]
+    assert ids[4:16] == [f"cloud.1.{k}" for k in (
         "yaw", "pitch", "pan.x", "pan.y", "instances", "inst_layout", "inst_motion",
         "inst_amp", "inst_rate", "inst_fit", "inst_spacing", "inst_persp")]
-    assert ids[16:] == [f"cloud.2.{k}" for k in (x.partition(".")[2] for x in ids[:16])]
+    assert ids[16:] == [f"cloud.2.{k}" for k in (x.split(".", 2)[2] for x in ids[:16])]
     for k in ("yaw", "pitch", "pan.x", "instances", "inst_layout", "inst_spacing"):
         mine, shapes = reg[f"cloud.2.{k}"], reg[f"camera.{k}" if k in ("yaw", "pitch", "pan.x")
                                                  else f"view.{k}"]
         assert (mine.lo, mine.hi, mine.kind, mine.choices) == \
             (shapes.lo, shapes.hi, shapes.kind, shapes.choices), k
-    assert reg["cloud.size"].value == 2.0 and reg["cloud.scale"].value == 0.3
-    assert reg["cloud.bright"].value == 1.0 and reg["cloud.colors"].value is True
-    assert reg["cloud.instances"].value == 1
+    assert reg["cloud.1.size"].value == 2.0 and reg["cloud.1.scale"].value == 0.3
+    assert reg["cloud.1.bright"].value == 1.0 and reg["cloud.1.colors"].value is True
+    assert reg["cloud.1.instances"].value == 1
     reg["cloud.2.scale"].set(0.5)
     reg["cloud.2.yaw"].set(0.25)
-    assert state.clouds["cloud.2"].scale == 0.5 == state.clouds["cloud.2"].zoom
-    assert state.clouds["cloud.2"].yaw == 0.25 and state.clouds["cloud"].scale == 0.3
-    declare_clouds(reg, ["cloud"])
-    assert "cloud.2.size" not in reg and list(state.clouds) == ["cloud"]
+    assert state.nodes["cloud.2"].scale == 0.5 == state.nodes["cloud.2"].zoom
+    assert state.nodes["cloud.2"].yaw == 0.25 and state.nodes["cloud.1"].scale == 0.3
+    declare_nodes(reg, "cloud", ["cloud.1"])
+    assert "cloud.2.size" not in reg and list(state.nodes) == ["cloud.1"]
     pts = devices.read_clouds(FIXTURE).points
     assert 0.8 < float(np.abs(pts).max()) * 0.3 < 1.0
 
@@ -199,13 +203,13 @@ def test_the_cloud_test_patch_opens_with_its_clouds_declared(tmp_path):
     assert app.loaded_patch.notes == []
     spec = app.loaded_patch.graph.spec
     assert [(c.name, c.device) for c in spec.clouds] == [
-        ("cloud", "scan"), ("cloud.2", "room"), ("cloud.3", "")]
+        ("cloud.1", "scan"), ("cloud.2", "room"), ("cloud.3", "")]
     geo = [w.src for w in spec.wires if w.dst == "scene.geometry"]
-    assert "cloud" in geo and "cloud.2" in geo and "cloud.3" not in geo
+    assert "cloud.1" in geo and "cloud.2" in geo and "cloud.3" not in geo
     assert list(app.reg.media.channels) == []      # it wires and fills no channel
     for pid, value in doc["values"].items():
         if is_media_id(pid):
             assert pid not in app.reg, pid
             continue
         assert app.reg[pid].base == pytest.approx(value), pid
-    assert app.reg["cloud.instances"].base == 4
+    assert app.reg["cloud.1.instances"].base == 4

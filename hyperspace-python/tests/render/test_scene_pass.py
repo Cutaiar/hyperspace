@@ -240,10 +240,10 @@ def _section(c: str) -> dict:
 def test_a_second_composite_lays_its_under_as_the_first_at_its_own_alpha(alpha):
     from hyperspace.render import render_offscreen
     one = render_offscreen(ViewState(faces=True, pattern=1,
-                                     composites={"composite": CompositeState(alpha)}),
-                           160, 100, wiring=G.read_graph(_section("composite")).wiring())
+                                     nodes={"composite.1": CompositeState(alpha)}),
+                           160, 100, wiring=G.read_graph(_section("composite.1")).wiring())
     two = render_offscreen(ViewState(faces=True, pattern=1,
-                                     composites={"composite": CompositeState(0.9),
+                                     nodes={"composite.1": CompositeState(0.9),
                                                  "composite.2": CompositeState(alpha)}),
                            160, 100, wiring=G.read_graph(_section("composite.2")).wiring())
     assert np.array_equal(one, two)

@@ -80,15 +80,15 @@ def test_the_faces_read_only_what_is_wired_into_them(ctx):
     assert not [n for n in g.nodes if n.startswith(("media", "channel"))]
     assert g.timed == flat.timed
     # a branch under the scene, at the composite's own under alpha
-    g = G.build_graph(vs, _wiring(("shape", "scene.geometry"), ("scene", "composite.over"),
+    g = G.build_graph(vs, _wiring(("shape", "scene.geometry"), ("scene", "composite.1.over"),
                                   ("channel.b", "kaleido.2.image"),
-                                  ("kaleido.2", "composite.under"),
-                                  ("composite", "output.all.image"),
+                                  ("kaleido.2", "composite.1.under"),
+                                  ("composite.1", "output.all.image"),
                                   nodes=[_instance("kaleido", 2), {"kind": "composite"}]),
                       effects=("kaleido", "kaleido.2"))
-    under = g.nodes["composite"].inputs["under"]
+    under = g.nodes["composite.1"].inputs["under"]
     assert isinstance(under, G.Effect) and under.effect == "kaleido.2"
-    assert g.nodes["composite"].under_alpha_of == "composite"
+    assert g.nodes["composite.1"].under_alpha_of == "composite.1"
     assert g.nodes["scene"].ground == 0.0
 
     # a red still on a, `channel.a -> hueturn.2 -> shape.faces` at mix 1: the
@@ -122,7 +122,7 @@ def test_a_point_in_front_of_the_shape_hides_it_and_one_behind_is_hidden(ctx, tm
     r = clouded(ctx, reg)
     both = cloud_draw(ctx, r, views(ctx, S()), s, reg)
     cloud = reg.clouds["cloud:scan"]
-    look = s.clouds["cloud"]
+    look = s.nodes["cloud.1"]
     xy, _ = project(cloud.points, look.scale)
     cols = np.rint(np.clip(cloud.colors, 0, 1) * 255).astype(int)
     front = back = 0
@@ -222,23 +222,23 @@ def test_a_composite_lays_over_under_or_adds_by_its_blend(ctx):
         return G.build_graph(frame_views(1), _wiring(*pairs, nodes=list(nodes)),
                              effects=frozenset({"kaleido"}))
 
-    g = built(("shape", "scene.geometry"), ("channel.a", "composite.under"),
-              ("scene", "composite.over"), ("composite", "output.all.image"))
+    g = built(("shape", "scene.geometry"), ("channel.a", "composite.1.under"),
+              ("scene", "composite.1.over"), ("composite.1", "output.all.image"))
     assert g.nodes["scene"].ground == 0.0
-    g = built(("shape", "scene.geometry"), ("channel.a", "composite.under"),
-              ("scene", "kaleido.image"), ("kaleido", "composite.over"),
-              ("composite", "output.all.image"), nodes=(comp, kal))
+    g = built(("shape", "scene.geometry"), ("channel.a", "composite.1.under"),
+              ("scene", "kaleido.image"), ("kaleido", "composite.1.over"),
+              ("composite.1", "output.all.image"), nodes=(comp, kal))
     assert g.nodes["scene"].ground == 0.0
     assert g.nodes["kaleido"].laid_over and g.nodes["kaleido"].see_through
-    g = built(("shape", "scene.geometry"), ("channel.a", "composite.over"),
-              ("scene", "composite.under"), ("composite", "output.all.image"))
+    g = built(("shape", "scene.geometry"), ("channel.a", "composite.1.over"),
+              ("scene", "composite.1.under"), ("composite.1", "output.all.image"))
     assert g.nodes["scene"].ground is None
     g = built(("shape", "scene.geometry"), ("scene", "kaleido.image"),
               ("kaleido", "output.all.image"), nodes=(kal,))
     assert g.nodes["scene"].ground is None
     assert not g.nodes["kaleido"].laid_over and not g.nodes["kaleido"].see_through
-    g = built(("shape", "scene.geometry"), ("channel.a", "composite.under"),
-              ("scene", "composite.over"), ("composite", "output.all.image"),
+    g = built(("shape", "scene.geometry"), ("channel.a", "composite.1.under"),
+              ("scene", "composite.1.over"), ("composite.1", "output.all.image"),
               nodes=({"kind": "composite", "blend": "add"},))
     assert g.nodes["scene"].ground is None
 
@@ -248,7 +248,7 @@ def test_a_composite_lays_over_under_or_adds_by_its_blend(ctx):
     def draw(blend, pairs, under=BLUE):
         m = faces_media(a=FacesStill(_rgba(16, 9, under)), b=FacesStill(clear))
         r = wired_renderer(ctx, m, [("shape", "scene.geometry"),
-                                    ("composite", "output.all.image"), *pairs],
+                                    ("composite.1", "output.all.image"), *pairs],
                            [{"kind": "composite", "blend": blend}])
         for ch in "ab":
             r.media.channels[ch].fit = 2
@@ -259,16 +259,16 @@ def test_a_composite_lays_over_under_or_adds_by_its_blend(ctx):
     drawn = alone[..., :3].sum(axis=2) > 0
     strong = alone[..., :3].sum(axis=2) > 200
     assert strong.sum() > 100 and (~drawn).sum() > 100
-    over = draw("over", [("channel.a", "composite.under"), ("scene", "composite.over")])
+    over = draw("over", [("channel.a", "composite.1.under"), ("scene", "composite.1.over")])
     blue = np.array(BLUE)
     shows_shape = (over[..., :3] != blue).any(axis=2)
     assert (over[~drawn][:, :3] == blue).all()             # the under, where nothing draws
     assert shows_shape[strong].all()                       # the shape, where it draws
-    under = draw("over", [("channel.b", "composite.over"), ("scene", "composite.under")])
+    under = draw("over", [("channel.b", "composite.1.over"), ("scene", "composite.1.under")])
     assert np.array_equal(under, alone) and (under[..., 3] == 255).all()   # the opaque ground
     # add and screen keep the opaque ground too: black adds nothing
     grey = (128, 128, 128)
-    pairs = [("channel.a", "composite.under"), ("scene", "composite.over")]
+    pairs = [("channel.a", "composite.1.under"), ("scene", "composite.1.over")]
     for blend in ("add", "screen"):
         got = draw(blend, pairs, BLUE)
         assert (got[..., 3] == 255).all() and (got[..., 2] == 255).all(), blend
@@ -283,13 +283,13 @@ def test_a_composite_lays_over_under_or_adds_by_its_blend(ctx):
     # size, at the composite's under alpha over the black ground
     m = faces_media(b=FacesStill(_rgba(16, 9, RED, right=BLUE)))
     m.channels["b"].fit = 2                                   # stretch: fills
-    half = {"composite": CompositeState(under_alpha=0.5)}
-    pairs = [*BASE[:1], ("scene", "composite.over"), ("channel.b", "kaleido.2.image"),
-             ("kaleido.2", "composite.under"), ("composite", "output.all.image")]
+    half = {"composite.1": CompositeState(under_alpha=0.5)}
+    pairs = [*BASE[:1], ("scene", "composite.1.over"), ("channel.b", "kaleido.2.image"),
+             ("kaleido.2", "composite.1.under"), ("composite.1", "output.all.image")]
     r = wired_renderer(ctx, m, pairs, [_instance("kaleido", 2), {"kind": "composite"}],
                        {"kaleido": 2}, {"kaleido.2": {"on": True, "mix": 1.0}})
-    (got,) = faces_draw(ctx, r, _empty(composites=half), size=size)
-    assert "kaleido.2" in r.stats["effects"] and "composite" in r._graph.nodes
+    (got,) = faces_draw(ctx, r, _empty(nodes=half), size=size)
+    assert "kaleido.2" in r.stats["effects"] and "composite.1" in r._graph.nodes
     # the reference: the same pass over the fitted still, by hand
     src = r._media_fit("b", size)
     out = ctx.texture(size, 4)
@@ -298,9 +298,9 @@ def test_a_composite_lays_over_under_or_adds_by_its_blend(ctx):
     ref = np.frombuffer(out.read(), np.uint8).reshape(size[1], size[0], 4)[::-1].astype(int)
     want = np.round(ref[..., :3] * 0.5)
     assert np.abs(got[..., :3] - want).max() <= 2
-    straight = wired_renderer(ctx, m, [*pairs[:2], ("channel.b", "composite.under"),
+    straight = wired_renderer(ctx, m, [*pairs[:2], ("channel.b", "composite.1.under"),
                                        pairs[-1]], [{"kind": "composite"}])
-    (plain,) = faces_draw(ctx, straight, _empty(composites=half), size=size)
+    (plain,) = faces_draw(ctx, straight, _empty(nodes=half), size=size)
     assert np.abs(got[..., :3] - plain[..., :3]).max() > 40     # the fold shows
 
 
@@ -347,16 +347,16 @@ def test_a_hands_composite_wired_into_an_output_is_laid_as_its_picture(ctx):
     over, so the hands are never drawn twice and the wire is never dropped."""
 
     spec = O.read({"nodes": [{"kind": "composite"}],
-                   "wires": _wires(("scene", "composite.under"),
-                                         ("hands", "composite.over"),
-                                         ("composite", "output.2.hands"))})
+                   "wires": _wires(("scene", "composite.1.under"),
+                                         ("hands", "composite.1.over"),
+                                         ("composite.1", "output.2.hands"))})
     assert spec.notes == ()
     r = rig(ctx, effects=())
     # (output 2's state, the scene and its hands off with the wire into its
     # hands kept, is its wiring; a mute would ignore the wire)
     r.wiring = wired_wiring(wiring(spec, Shows(), Shows(scene=False, hands=False)))
     a, b = run(ctx, r, views(ctx, S(), S()), frames=2)
-    comp = r._graph.nodes["composite"]
+    comp = r._graph.nodes["composite.1"]
     assert r._graph.nodes["output.2"].inputs["hands"] is comp
     assert r.stats["routes"][1] == (None, True)
     # the scene with the hands, laid opaque onto the ground: output 1's picture
@@ -365,7 +365,7 @@ def test_a_hands_composite_wired_into_an_output_is_laid_as_its_picture(ctx):
     pv = View(S(), (W, H), presenter=object())
     run(ctx, r, [views(ctx, S())[0], pv], frames=1)
     assert pv.handoff.hands is not None and pv.handoff.hands is not r.ghost.tex
-    assert pv.handoff.hands is r._frames["composite"][0]
+    assert pv.handoff.hands is r._frames["composite.1"][0]
     assert O.read({"wires": _wires(("history", "output.1.hands"))}).notes[0].endswith(
         "wire it into the output's image, or an effect after it over")
 
@@ -393,18 +393,18 @@ def test_the_layer_behind_a_picture_is_found_through_every_pass():
     from hyperspace import graph as gr
     layer = gr.HandsLayer("hands.layer")
     layer.laid = "depth"
-    resized = gr.ResizeNode("resize", image=layer)
+    resized = gr.ResizeNode("resize.1", image=layer)
     assert gr.layers_behind(resized) == [layer]
     assert gr._laid_of(resized) == "depth"
     warped = gr.Effect("warp", image=resized)
     assert gr.layers_behind(warped) == [layer]
     other = gr.HandsLayer("hands.2.layer")
-    switch = gr.SwitchNode("switch", in1=warped, in3=other)
+    switch = gr.SwitchNode("switch.1", in1=warped, in3=other)
     assert gr.layers_behind(switch) == [layer, other]
-    write = gr.DelayWrite("delay#write", "delay", image=switch)
-    read = gr.Delay("delay")
+    write = gr.DelayWrite("delay.1#write", "delay.1", image=switch)
+    read = gr.Delay("delay.1")
     assert gr.layers_behind(read) == []                        # (no write map: unknown)
-    assert gr.layers_behind(read, {"delay": write}) == [layer, other]
+    assert gr.layers_behind(read, {"delay.1": write}) == [layer, other]
     assert gr.layers_behind(gr.ResizeNode("r2", image=None)) == []
     loop = gr.ResizeNode("loop")                                 # a cycle ends
     loop.inputs["image"] = loop
@@ -429,11 +429,11 @@ def test_each_composite_lays_its_under_at_its_own_alpha(ctx):
         # output 2 fits composite.2's and repaints composite.3 over it)
         wires = (("channel.a", "composite.2.under"), (second, "composite.3.under"),
                  ("composite.3", "output.all.image"),
-                 ("composite.2", "composite.under"), ("composite.3", "composite.over"),
-                 ("composite", "output.2.image"))
+                 ("composite.2", "composite.1.under"), ("composite.3", "composite.1.over"),
+                 ("composite.1", "output.2.image"))
         r.wiring = wired_wiring(G.read_graph(_section(None, wires, nodes)).wiring())
         s = view.ViewState(lines=False, points=False, faces=False,
-                           composites={"composite.2": CompositeState(under_alpha=0.75),
+                           nodes={"composite.2": CompositeState(under_alpha=0.75),
                                        "composite.3": CompositeState(under_alpha=0.25)})
         vs = [View(Switches(), (96, 64), target=_fbo(ctx, 96, 64)) for _ in range(2)]
         pics.append(media_draw(ctx, r, s, size=(96, 64), views=vs, frames=2))

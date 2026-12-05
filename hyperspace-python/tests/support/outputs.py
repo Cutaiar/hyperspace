@@ -82,13 +82,13 @@ def with_echoes(r, words) -> None:
     nodes = list(sec.get("nodes") or [])
     taken = {n.get("instance", 1) for n in nodes if n.get("kind") == "composite"}
     k = next(k for k in range(1, 9) if k not in taken)
-    add = "composite" if k == 1 else f"composite.{k}"
+    add = f"composite.{k}"
     # the run's head: the scene's picture into the first effect, or All outputs
     head = next(w for w in wires if w["from"] == "scene"
                 and not w["to"].startswith("composite"))
-    held = "composite" if words.history == "scene+hands" else "scene"
+    held = "composite.1" if words.history == "scene+hands" else "scene"
     wires.remove(head)
-    wires += [{"from": held, "to": "delay.image"}, {"from": "delay", "to": "trail.stack"},
+    wires += [{"from": held, "to": "delay.1.image"}, {"from": "delay.1", "to": "trail.stack"},
               {"from": "scene", "to": f"{add}.under"}, {"from": "trail", "to": f"{add}.over"},
               {"from": add, "to": head["to"]}]
     nodes += [{"kind": "delay"}, {"kind": "effect", "file": "trail"},
@@ -126,7 +126,7 @@ def scene_view() -> object:
     from hyperspace.view import DelayState, ViewState
 
     return ViewState(shape=10, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"],
-                     faces=True, pattern=2, delay={"delay": DelayState(depth=ECHOES)})
+                     faces=True, pattern=2, nodes={"delay.1": DelayState(depth=ECHOES)})
 
 
 def history(r):
@@ -134,7 +134,7 @@ def history(r):
     frames it keeps, newest first, and its layers' bytes."""
     import numpy as np
 
-    stack = r._delays["delay"].stack
+    stack = r._delays["delay.1"].stack
     return list(stack.entries), np.frombuffer(stack.tex.read(), dtype=np.uint8)
 
 

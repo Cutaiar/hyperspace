@@ -50,24 +50,24 @@ def _chain(n):
 
 
 def test_a_cut_reads_its_mask_and_picture_with_the_maker_first():
-    spec = _spec(("channel.a", "cut.image"), ("channel.b", "matte.image"),
-                 ("matte", "cut.mask"), ("cut", "output.2.image"))
+    spec = _spec(("channel.a", "cut.1.image"), ("channel.b", "matte.1.image"),
+                 ("matte.1", "cut.1.mask"), ("cut.1", "output.2.image"))
     g = G.build_graph([View(Switches(), (64, 48)) for _ in range(2)], spec.wiring())
-    cut, matte = g.nodes["cut"], g.nodes["matte"]
+    cut, matte = g.nodes["cut.1"], g.nodes["matte.1"]
     assert isinstance(cut, G.CutNode) and isinstance(matte, G.MatteNode)
     assert cut.inputs["image"] is g.nodes["channel.a"]
     assert cut.inputs["mask"] is matte                   # the mask, not its picture
     assert not [n for n in g.nodes.values() if isinstance(n, G.MaskPicture)]
     assert _chain(g.outputs[1].inputs["image"]) is cut
     order = [n.name for n in g.order]
-    assert order.index("matte") < order.index("cut") and "cut" in g.timed
+    assert order.index("matte.1") < order.index("cut.1") and "cut.1" in g.timed
 
 
 @pytest.mark.parametrize(("sources", "pairs", "said"), [
-    pytest.param({}, [("channel.b", "cut.image"), ("cut", "output.2.image")],
+    pytest.param({}, [("channel.b", "cut.1.image"), ("cut.1", "output.2.image")],
                  "no mask wired: its picture through, whole", id="no_mask"),
-    pytest.param({"a": None}, [*MASKED, ("cut", "output.2.image")],
-                 "matte makes nothing: its picture through, whole", id="empty_matte"),
+    pytest.param({"a": None}, [*MASKED, ("cut.1", "output.2.image")],
+                 "matte.1 makes nothing: its picture through, whole", id="empty_matte"),
 ])
 def test_with_no_mask_or_one_making_nothing_a_cut_is_its_picture_untouched(
         ctx, sources, pairs, said):
@@ -76,17 +76,17 @@ def test_with_no_mask_or_one_making_nothing_a_cut_is_its_picture_untouched(
     r = cut_renderer(ctx, cut_sources(**sources), pairs)
     got = cut_draw(ctx, r, cut_state())
     assert (got == want).all()
-    assert "cut#cut" not in r._frames                    # no pass, no texture of its own
-    assert r._graph.nodes["cut"].said == said
+    assert "cut.1#cut" not in r._frames                    # no pass, no texture of its own
+    assert r._graph.nodes["cut.1"].said == said
 
 
 def test_the_cut_pass_keeps_the_picture_where_the_mask_passes_and_clear_elsewhere(ctx):
-    r = cut_renderer(ctx, cut_sources(), [*MASKED, ("cut", "output.2.image")])
+    r = cut_renderer(ctx, cut_sources(), [*MASKED, ("cut.1", "output.2.image")])
     cut_draw(ctx, r, cut_state())
     left, right = left_right(cut_px(r))
     assert tuple(left) == (0, 0, 0, 0)                   # the mask fails: cut away
     assert tuple(right) == (*COLOUR, 255)                # the mask passes: the picture
-    assert r._graph.nodes["cut"].said == "cut by matte"
+    assert r._graph.nodes["cut.1"].said == "cut by matte.1"
 
     # CUT_FS: where the mask passes the picture, elsewhere transparent black
     # at amount 1, half at 0.5; invert keeps the hole
@@ -136,46 +136,46 @@ def test_the_cut_pass_keeps_the_picture_where_the_mask_passes_and_clear_elsewher
 
 
 def test_amount_and_invert_scale_and_swap_the_cut(ctx):
-    r = cut_renderer(ctx, cut_sources(), [*MASKED, ("cut", "output.2.image")])
+    r = cut_renderer(ctx, cut_sources(), [*MASKED, ("cut.1", "output.2.image")])
     cut_draw(ctx, r, cut_state(cut=CutState(amount=0.5)))
     left, right = left_right(cut_px(r))
     want = [c * 0.5 for c in (*COLOUR, 255)]
     assert np.allclose(left, want, atol=1.5), left       # colour and alpha both halved
     assert tuple(right) == (*COLOUR, 255)
-    assert r._graph.nodes["cut"].said == "cut by matte · amount 0.50"
+    assert r._graph.nodes["cut.1"].said == "cut by matte.1 · amount 0.50"
     # ... and on a composite, half of each
-    pairs = [*MASKED, ("cut", "composite.over"), ("channel.c", "composite.under"),
-             ("composite", "output.2.image")]
+    pairs = [*MASKED, ("cut.1", "composite.1.over"), ("channel.c", "composite.1.under"),
+             ("composite.1", "output.2.image")]
     r = cut_renderer(ctx, cut_sources(), pairs, (CUT, MATTE, COMPOSITE))
     left, _ = left_right(cut_draw(ctx, r, cut_state(cut=CutState(amount=0.5))))
     assert np.allclose(left[:3], [100, 50, 25 + 127.5], atol=2), left
 
-    r = cut_renderer(ctx, cut_sources(), [*MASKED, ("cut", "output.2.image")])
+    r = cut_renderer(ctx, cut_sources(), [*MASKED, ("cut.1", "output.2.image")])
     cut_draw(ctx, r, cut_state(cut=CutState(amount=0.0)))
     px = cut_px(r)
     assert (px == np.array([*COLOUR, 255])).all()
 
-    r = cut_renderer(ctx, cut_sources(), [*MASKED, ("cut", "output.2.image")])
+    r = cut_renderer(ctx, cut_sources(), [*MASKED, ("cut.1", "output.2.image")])
     cut_draw(ctx, r, cut_state(cut=CutState(invert=True)))
     left, right = left_right(cut_px(r))
     assert tuple(left) == (*COLOUR, 255) and tuple(right) == (0, 0, 0, 0)
-    assert r._graph.nodes["cut"].said == "cut by matte · inverted"
+    assert r._graph.nodes["cut.1"].said == "cut by matte.1 · inverted"
 
 
 def test_a_cut_is_made_at_its_pictures_own_size(ctx):
     # a resize's 64x36 picture is cut at 64x36 (the mask fitted into it by
     # cover), then laid into the 160x90 window by cover: the right half kept,
     # the left half cut away
-    pairs = [("channel.b", "resize.image"), ("resize", "cut.image"),
-             ("channel.a", "matte.image"), ("matte", "cut.mask"),
-             ("cut", "composite.over"), ("channel.c", "composite.under"),
-             ("composite", "output.2.image")]
+    pairs = [("channel.b", "resize.1.image"), ("resize.1", "cut.1.image"),
+             ("channel.a", "matte.1.image"), ("matte.1", "cut.1.mask"),
+             ("cut.1", "composite.1.over"), ("channel.c", "composite.1.under"),
+             ("composite.1", "output.2.image")]
     size = (160, 90)
     media = cut_sources(a=Still(halves((20, 20, 20), (230, 230, 230), *size)),
                         b=Still(_rgba(*size, COLOUR)), c=Still(_rgba(*size, BLUE)))
     r = cut_renderer(ctx, media, pairs, (CUT, MATTE, COMPOSITE, RESIZE))
     out = cut_draw(ctx, r, cut_state(resize=ResizeState(size=2)), size=size)
-    keys = [k for k in r._frames if isinstance(k, tuple) and k[0] == "cut#cut"]
+    keys = [k for k in r._frames if isinstance(k, tuple) and k[0] == "cut.1#cut"]
     assert keys and r._frames[keys[0]][0].size == (64, 36), keys
     left, right = left_right(out)
     assert tuple(left[:3]) == BLUE
@@ -186,9 +186,9 @@ def test_a_cut_is_made_at_its_pictures_own_size(ctx):
     # white, and the native mask stays 64x36
     px = _rgba(160, 90, (20, 20, 20))
     px[:30, 100:, :3] = 230                  # bright in the top right only
-    pairs = [("channel.a", "resize.image"), ("resize", "matte.image"),
-             ("matte", "cut.mask"), ("channel.b", "cut.image"),
-             ("cut", "output.2.image"), ("matte", "output.1.image")]
+    pairs = [("channel.a", "resize.1.image"), ("resize.1", "matte.1.image"),
+             ("matte.1", "cut.1.mask"), ("channel.b", "cut.1.image"),
+             ("cut.1", "output.2.image"), ("matte.1", "output.1.image")]
     r = matte_renderer(ctx, cut_sources(a=Still(px), b=Still(_rgba(160, 90, (255, 255, 255)))),
                        pairs, (MATTE, RESIZE, CUT))
     vs = [View(Switches(), size, target=_fbo(ctx, *size)) for _ in range(2)]
@@ -201,8 +201,8 @@ def test_a_cut_is_made_at_its_pictures_own_size(ctx):
 
 
 def test_the_under_shows_through_a_cut_laid_over_it(ctx):
-    pairs = [*MASKED, ("cut", "composite.over"), ("channel.c", "composite.under"),
-             ("composite", "output.2.image")]
+    pairs = [*MASKED, ("cut.1", "composite.1.over"), ("channel.c", "composite.1.under"),
+             ("composite.1", "output.2.image")]
     r = cut_renderer(ctx, cut_sources(), pairs, (CUT, MATTE, COMPOSITE))
     left, right = left_right(cut_draw(ctx, r, cut_state()))
     assert tuple(left) == (*BLUE, 255)
@@ -211,9 +211,9 @@ def test_the_under_shows_through_a_cut_laid_over_it(ctx):
     # the scene (drawing nothing here: no lines, points or faces) cut and laid
     # over channel c: inside the area the mask passes the under shows, as it
     # would with no cut; outside, the hole shows it too
-    pairs = [("channel.a", "matte.image"), ("matte", "cut.mask"), ("scene", "cut.image"),
-             ("cut", "composite.over"), ("channel.c", "composite.under"),
-             ("composite", "output.2.image")]
+    pairs = [("channel.a", "matte.1.image"), ("matte.1", "cut.1.mask"), ("scene", "cut.1.image"),
+             ("cut.1", "composite.1.over"), ("channel.c", "composite.1.under"),
+             ("composite.1", "output.2.image")]
     r = cut_renderer(ctx, cut_sources(), pairs, (CUT, MATTE, COMPOSITE))
     left, right = left_right(cut_draw(ctx, r, cut_state()))
     assert tuple(right) == (*BLUE, 255)                  # passes: the scene's empty space

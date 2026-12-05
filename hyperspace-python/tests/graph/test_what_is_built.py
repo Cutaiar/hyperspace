@@ -46,11 +46,11 @@ def test_reach_runs_back_from_the_outputs_and_a_delay_only_once_read():
     # (the delay keeps the pictures; a delay nothing reads records nothing)
     d = [{"kind": "delay"}]
     assert G.reaches(G.read_graph(wired(("shape", "scene.geometry"),
-                                        ("scene", "delay.image"), nodes=d))) == frozenset()
+                                        ("scene", "delay.1.image"), nodes=d))) == frozenset()
     assert G.reaches(G.read_graph(wired(("shape", "scene.geometry"),
-                                        ("scene", "delay.image"),
-                                        ("delay", "output.all.image"), nodes=d))) == {
-        "shape", "scene", "delay"}
+                                        ("scene", "delay.1.image"),
+                                        ("delay.1", "output.all.image"), nodes=d))) == {
+        "shape", "scene", "delay.1"}
     faces = [("channel.a", "pattern.media"), ("shape", "scene.geometry"),
              ("scene", "output.1.image")]
     # (the faces read the pattern by a wire, never by name)
@@ -60,18 +60,18 @@ def test_reach_runs_back_from_the_outputs_and_a_delay_only_once_read():
     got = G.reaches(G.read_graph(wired(*faces, ("channel.b", "shape.faces"))))
     assert "pattern" not in got and "channel.a" not in got and "channel.b" in got
     # a delay's input is reached only once the delay is
-    assert "channel.a" not in G.reaches(G.read_graph(wired(("channel.a", "delay.image"),
+    assert "channel.a" not in G.reaches(G.read_graph(wired(("channel.a", "delay.1.image"),
                                                             nodes=d)))
-    assert {"delay", "channel.a"} <= G.reaches(G.read_graph(wired(
-        ("channel.a", "delay.image"), ("delay", "output.all.image"), nodes=d)))
+    assert {"delay.1", "channel.a"} <= G.reaches(G.read_graph(wired(
+        ("channel.a", "delay.1.image"), ("delay.1", "output.all.image"), nodes=d)))
     # the same through the unwired words
-    spec = O.read(section(RUN, ("scene", "delay.image"), nodes=d))
-    assert "delay" not in O.reaches(spec)
-    assert G.Wire("scene", "delay.image") not in spec.wiring().wires
-    spec = O.read(section(RUN, ("scene", "delay.image"), ("delay", "output.2.image"),
+    spec = O.read(section(RUN, ("scene", "delay.1.image"), nodes=d))
+    assert "delay.1" not in O.reaches(spec)
+    assert G.Wire("scene", "delay.1.image") not in spec.wiring().wires
+    spec = O.read(section(RUN, ("scene", "delay.1.image"), ("delay.1", "output.2.image"),
                           nodes=d))
-    assert {"delay", "scene"} <= O.reaches(spec)
-    assert {G.Wire("scene", "delay.image"), G.Wire("delay", "output.2.image")} <= set(
+    assert {"delay.1", "scene"} <= O.reaches(spec)
+    assert {G.Wire("scene", "delay.1.image"), G.Wire("delay.1", "output.2.image")} <= set(
         spec.wiring().wires)
     # a branch to the faces reaches
     spec = O.read(section(("media.a", "acid.2.image"), ("acid.2", "tripcolour.2.image"),
@@ -86,12 +86,12 @@ def _built(g, name):
 
 @pytest.mark.parametrize("node, name, port, pin, kind, dormant", [
     (ACID2, "acid.2", "acid.2.image", "acid.2", G.Effect, "wire its input"),
-    ({"kind": "switch"}, "switch", "switch.in1", "switch", G.SwitchNode, None),
-    ({"kind": "resize"}, "resize", "resize.image", "resize", G.ResizeNode, "wire its input"),
-    ({"kind": "matte"}, "matte", "matte.image", "matte", G.MatteNode, "wire its input"),
-    ({"kind": "segment"}, "segment", "segment.image", "segment.fg", G.SegmentNode,
+    ({"kind": "switch"}, "switch.1", "switch.1.in1", "switch.1", G.SwitchNode, None),
+    ({"kind": "resize"}, "resize.1", "resize.1.image", "resize.1", G.ResizeNode, "wire its input"),
+    ({"kind": "matte"}, "matte.1", "matte.1.image", "matte.1", G.MatteNode, "wire its input"),
+    ({"kind": "segment"}, "segment.1", "segment.1.image", "segment.1.fg", G.SegmentNode,
      "wire its image"),
-    ({"kind": "cut"}, "cut", "cut.image", "cut", G.CutNode, "wire its image"),
+    ({"kind": "cut"}, "cut.1", "cut.1.image", "cut.1", G.CutNode, "wire its image"),
 ])
 def test_an_unreached_node_is_never_built_or_run(node, name, port, pin, kind, dormant, request):
     vs = [View(Switches(), (64, 48)) for _ in range(2)]
@@ -117,8 +117,8 @@ def test_an_unreached_node_is_never_built_or_run(node, name, port, pin, kind, do
     assert _built(g, name)
     assert isinstance(g.nodes[name], kind)
     assert g.nodes[name].inputs[fed] is g.nodes["channel.a"]
-    if name == "cut":
-        assert g.nodes["cut"].inputs["mask"] is None        # a cut with no mask is built
+    if name == "cut.1":
+        assert g.nodes["cut.1"].inputs["mask"] is None        # a cut with no mask is built
     # reached but fed by nothing: not built, dormant in words
     spec, g = graph_of((pin, "output.2.image"))
     if dormant is not None:

@@ -23,7 +23,7 @@ def echo_view(s: ViewState) -> ViewState:
     where none is wired."""
     from hyperspace.view import DelayState
 
-    s.delay = {"delay": DelayState(depth=ECHOES)}
+    s.nodes["delay.1"] = DelayState(depth=ECHOES)
     return s
 
 

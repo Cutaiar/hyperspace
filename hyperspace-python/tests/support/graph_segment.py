@@ -98,7 +98,7 @@ def _s(**seg) -> view.ViewState:
     from hyperspace.view import ViewState
 
     return ViewState(lines=False, points=False, faces=False,
-                     segments={"segment": SegmentState(**seg)})
+                     nodes={"segment.1": SegmentState(**seg)})
 
 
 def _draw(ctx, r, s, size=SIZE, n=2, t=2.0, views=None):

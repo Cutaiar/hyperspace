@@ -16,7 +16,7 @@ composite the document already names:
   every other mention (`render:<backdrop>` on the canvas, in groups and
   node mode) → the composite's;
 - its alpha id → `<composite>.under_alpha`, and its black-is-clear knobs
-  `key.<backdrop>.*` → `key.<composite>.*`, in values, rows, macros and
+  `<backdrop>.key.*` → `<composite>.key.*`, in values, rows, macros and
   modifiers.
 
 `backdrop.alpha` was the view's and existed with no backdrop in the

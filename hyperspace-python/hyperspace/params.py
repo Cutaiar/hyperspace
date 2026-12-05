@@ -98,6 +98,7 @@ from .view import (
     HANDMASK_EYES,
     HANDMASK_FEATHER,
     HANDMASK_GROW,
+    KEY_KNOBS,
     KEY_MEASURES,
     KEY_RAMPS,
     MATTE_FEATHER,
@@ -121,7 +122,9 @@ from .view import (
     MatteState,
     ResizeState,
     SegmentState,
+    SwitchState,
     eye_prefix,
+    key_state_id,
 )
 
 PATTERNS = patterns.NAMES   # the face patterns, in patterns.glsl's mode order
@@ -151,27 +154,11 @@ F_KEYS = 8
 # `env` and `seq`: the envelopes' knobs and the sequencer's
 # pattern are the look's, like the LFOs' (the pattern is the
 # loadable patch's, `seq.run` and the playhead are not persisted at all)
-# `switch`: each switch node's `select`, the loadable patch's, declared
-# while its graph holds the switch (declare_switches)
-# `composite`: each composite node's under alpha, the loadable patch's,
-# declared while its graph holds the entry (declare_composites)
-# `delay`: each delay node's rate (every, frames, hz), the loadable
-# patch's, declared while its graph holds the entry (declare_delays)
-# `resize`: each resize node's size, aspect, fit, filter and
-# crop, the loadable patch's, declared while its graph holds the entry (declare_resizes)
-# `matte`: each matte node's source, key, edge and feather, the
-# loadable patch's, declared while its graph holds the entry (declare_mattes)
-# `cut`: each cut node's invert and amount, the loadable patch's,
-# declared while its graph holds the entry (declare_cuts)
-# `handmask`: each hand mask's camera, grow, feather and invert, the loadable
-# patch's, declared while its graph holds the entry (declare_handmasks)
-# `bodymask`: each body mask's joints, grow, feather and invert, the loadable
-# patch's, declared while its graph holds the entry (declare_bodymasks)
-# `delay`: each delay node's depth and gap, the loadable patch's,
-# declared while its graph holds the delay (declare_delays)
-# `segment`: each segment node's mode, level, feather, smooth,
-# switch and motion's sense and learn, the loadable patch's, declared while its
-# graph holds the entry (declare_segments)
+# `switch`, `composite`, `delay`, `resize`, `matte`, `cut`, `handmask`,
+# `bodymask`, `segment`, `cloud` and `key`: each node's own params
+# (`<node id>.<key>`; a keyed node's black is clear `<node id>.key.<knob>`),
+# the loadable patch's, declared while its graph holds the node
+# (`declare_nodes`, `NODE_PARAMS`)
 # `eye`: the one orbit camera is
 # the look's — `camera.*` (the shape's pose and scale in the world) and
 # `eye.*` (the fixed eye the world is seen through) are one camera in the
@@ -898,11 +885,15 @@ def in_group(p: Param, group: str) -> bool:
 
 def part_of_id(pid: str, group: str | None = None) -> str | None:
     """`part_of` by id alone: `group` is the param's, else the id's first
-    segment (every group's ids start with it but the bank's, `preset`)."""
+    segment (every group's ids start with it but the bank's, `preset`) — but
+    a per-node param (`is_node_param`: a node's own, or a keyed node's black
+    is clear) is the patch's whatever its node."""
     if pid in SHARED_META_IDS:
         return "shared_meta"
     if pid in SHARED_META_KEYS:
         return "shared_meta"
+    if group is None and is_node_param(pid):
+        return "patch"
     group = pid.partition(".")[0] if group is None else group
     for name, groups in PARTS.items():
         if group in groups:
@@ -910,16 +901,14 @@ def part_of_id(pid: str, group: str | None = None) -> str | None:
     return None
 
 
+# DEBT: world-first-instance-is-special
 def instance_id(node: str, key: str, n: int = 1) -> str:
-    """The naming rule for a render node's params (ENGINEERING
-    §2, "Node instances"). `node` is the node's id prefix — ``fx.acid``
-    for an effect, ``ghost``, ``dream`` — and `key` the param's own name.
-    The first instance keeps today's id (``fx.acid.mix``); instance n ≥ 2
-    carries its number as a segment right after the prefix
-    (``fx.acid.2.mix``, ``ghost.2.alpha``). The first segment never
-    changes: it is the group, which decides whether the param is in a
-    loadable patch (`part_of`), so a single-instance graph never migrates a loadable patch
-    or a binding."""
+    """The param ids of the kinds not under the id rule (an effect, the
+    hands): `node` is the node's param prefix — ``fx.acid``, ``ghost`` — and
+    `key` the param's own name. The first instance's ids carry no number
+    (``fx.acid.mix``); instance n ≥ 2 carries its number right after the
+    prefix (``fx.acid.2.mix``, ``ghost.2.alpha``). The id-rule kinds'
+    params are `<node id>.<key>` (`declare_nodes`)."""
     if n < 1:
         raise ValueError(f"instance numbers start at 1, not {n}")
     return f"{node}.{key}" if n == 1 else f"{node}.{n}.{key}"
@@ -964,10 +953,9 @@ class Registry:
     # this deck's dial readings, {"L": "petal", "R": "blend"} (`declare_dial`); None: a
     # registry with no dial
     dial_modes: dict[str, str] | None = None
-    # each delay's rate, `ViewState.delay`'s dict (`build_registry`)
-    delay_state: dict[str, Any]
-    # each composite's values, `ViewState.composites`'s dict
-    composite_state: dict[str, Any]
+    # each node's state by the id its params hang under, `ViewState.nodes`
+    # (`node_store`)
+    node_state: dict[str, Any]
     # each scene past the first's eye, `ViewState.eyes`'s dict
     eye_state: dict[str, Any]
 
@@ -1507,11 +1495,135 @@ def _item(get_list, i):
     return (lambda: get_list()[i]), (lambda v: get_list().__setitem__(i, v))
 
 
+# ---- the node-state store ----
+# A node of an id-rule kind (`view.ID_RULE_KINDS`) keeps its state in the
+# view state's one store, `ViewState.nodes`, under its id (`delay.1`), and
+# its params are `<node id>.<key>` over that state (`declare_nodes`); a keyed
+# node's black is clear is stored under `<node id>.key` (`view.key_state_id`),
+# its knobs `<node id>.key.<knob>` (`declare_keys`). Whose a param is, is read
+# off its id (`node_of_param`).
+_NUMBERED_SID = re.compile(r"([a-z]+)\.([1-9][0-9]*)")
+_KEY_SID = ".key"
+
+
+def node_store(r: Registry) -> dict[str, Any]:
+    """The states the per-node params write, by the id they hang under: the
+    view state's (`ViewState.nodes`, which the renderer reads once a frame),
+    kept by `build_patch` as `r.node_state`; a dict of the registry's own
+    for one built without a view."""
+    state = getattr(r, "node_state", None)
+    if not isinstance(state, dict):
+        state = r.node_state = {}
+    return state
+
+
+def store_kind(sid: str) -> str | None:
+    """The kind of the state stored under `sid`: `delay` for `delay.1`,
+    `key` for a keyed node's `<node>.key`; None for any other id."""
+    if sid.endswith(_KEY_SID):
+        return KEY_GROUP
+    m = _NUMBERED_SID.fullmatch(sid)
+    return m.group(1) if m is not None and m.group(1) in NODE_PARAMS else None
+
+
+def node_ids(kind: str, sid: str) -> list[str]:
+    """The params of the state stored under `sid`, of `kind`, in order:
+    `node_ids("delay", "delay.2")` → `delay.2.every` …"""
+    return [f"{sid}.{k}" for k in NODE_PARAMS[kind].keys]
+
+
+def node_of_param(pid: str) -> str | None:
+    """The store id a per-node param hangs under, read off the id —
+    `delay.2.every` → `delay.2`, `acid.key.level` → `acid.key` — or None for
+    an id that is no per-node param."""
+    head = pid.rpartition(".")[0]
+    for sid in (head, pid.rsplit(".", 2)[0] if pid.count(".") >= 2 else ""):
+        kind = store_kind(sid) if sid else None
+        if kind is not None and pid[len(sid) + 1:] in NODE_PARAMS[kind].keys:
+            return sid
+    return None
+
+
+def is_node_param(pid: str) -> bool:
+    """Is `pid` a per-node param — one that exists only while a loadable
+    patch's graph holds its node? A load sorts such ids against the graph
+    it lands."""
+    return node_of_param(pid) is not None
+
+
+def declare_nodes(r: Registry, kind: str, names: Iterable[str]) -> list[str]:
+    """The params of every node of `kind` `names` holds, by the id rule:
+    `<node id>.<key>` for each of the kind's keys (`NODE_PARAMS`), group
+    `kind` (a patch group: the loadable patch's), over the node's state in
+    the store (`node_store`) — made when first declared, kept while the name
+    stays (never replaced by class: after a hot reload of `view` a live state
+    is the old class's, its params bound to it) — and those of every node of
+    the kind no longer named dropped, with their states. A node whose params
+    are only partly there is declared again, whole. Returns the ids that
+    appeared or went."""
+    spec = NODE_PARAMS[kind]
+    store = node_store(r)
+    want = {spec.sid(n): n for n in dict.fromkeys(names)}
+    ids = {sid: node_ids(kind, sid) for sid in want}
+    keep = {pid for got in ids.values() for pid in got}
+    changed: list[str] = []
+    for p in [p for p in r if p.group == kind and p.id not in keep]:
+        r.remove(p.id)
+        changed.append(p.id)
+    for sid in [s for s in store if store_kind(s) == kind and s not in want]:
+        del store[sid]
+    for sid, name in want.items():
+        st = store.get(sid)
+        if st is None:
+            st = store[sid] = spec.state()
+        if all(pid in r for pid in ids[sid]):
+            continue
+        for pid in ids[sid]:
+            if pid in r:
+                r.remove(pid)
+        whole, each = spec.params, spec.param
+        if whole is not None:
+            whole(r, name, st)
+        elif each is not None:
+            for pid, key in zip(ids[sid], spec.keys, strict=True):
+                each(r, name, st, pid, key)
+        changed += ids[sid]
+    return changed
+
+
+def declare_keys(r: Registry, names: Iterable[str]) -> list[str]:
+    """Black is clear's knobs on every node `names` keys (`declare_nodes`
+    of the `key` kind): `<node>.key.level` 0–1 (0.02), `soft` 0–1 (0.1),
+    `measure` (peak, luma), `feather` 0–32 px (0), `keep` (on), `invert`
+    (off) and `ramp`, over a `KeyState` stored under `<node>.key`."""
+    return declare_nodes(r, KEY_GROUP, names)
+
+
+def key_ids(name: str) -> list[str]:
+    """Keyed node `name`'s knobs (`delay.1` → `delay.1.key.level` …), in order."""
+    return node_ids(KEY_GROUP, key_state_id(name))
+
+
+def rename_keys(r: Registry, renames: dict[str, str]) -> None:
+    """Keyed nodes renamed (an effect's later slots numbered down
+    when one comes off): each old name's `KeyState` — its values — moves to
+    its new name, and both names' knobs leave the registry, so the next
+    `declare_keys` makes the new name's over the state it carries. A name
+    with no state is left alone."""
+    store = node_store(r)
+    moved = {key_state_id(new): store.pop(key_state_id(old))
+             for old, new in renames.items() if key_state_id(old) in store}
+    store.update(moved)
+    for name in {*renames, *renames.values()}:
+        for pid in key_ids(name):
+            if pid in r:
+                r.remove(pid)
+
+
 # ---- the switches' picks ----
 SWITCH_GROUP = "switch"
 # off, then the eight inputs (choice k is the input `in<k>`)
 SWITCH_CHOICES = ["off", *(str(i) for i in range(1, 9))]
-_SWITCH_ID = re.compile(r"(switch(?:\.(?:[2-9]|[1-9][0-9]+))?)\.select")
 
 
 def switch_id(name: str) -> str:
@@ -1519,83 +1631,20 @@ def switch_id(name: str) -> str:
     return f"{name}.select"
 
 
-def is_switch_id(pid: str) -> bool:
-    """Is `pid` a switch's `select` — one that exists only while a loadable patch's
-    graph holds that switch? A loadable patch load sorts such ids
-    against the graph it lands, as it does an effect instance's."""
-    return bool(_SWITCH_ID.fullmatch(pid))
-
-
-def _switch_state(r: Registry) -> dict[str, int]:
-    """The picks the `select` params write, switch name → 0–8: the view
-    state's (`ViewState.switch`, which the renderer reads once a frame),
-    kept by `build_registry` as `r.switch_state`; a dict of the registry's
-    own for one built without a view (a test, a registry from before a hot
-    reload brought the switch)."""
-    state = getattr(r, "switch_state", None)
-    if not isinstance(state, dict):
-        state = r.switch_state = {}
-    return state
-
-
-def declare_switches(r: Registry, names: Iterable[str]) -> list[str]:
-    """The switches' params, as `FxState.set_instances` and
-    `fx.declare` do the effect instances': `switch[.<n>].select` for each
-    switch `names` holds — an enum off / 1–8 (`SWITCH_CHOICES`), off when
-    first declared, group `switch` (a patch group: the loadable patch's),
-    modulatable, so a route, a desk row, a macro, an LFO or a sequencer
-    step drives it like any param — and those of every switch no longer
-    named dropped (a route on one goes dormant, as for a deleted band). A
-    switch still named keeps its pick. Returns the ids that appeared or
-    went."""
-    state = _switch_state(r)
-    want = {switch_id(n): n for n in names}
-    changed: list[str] = []
-    for p in [p for p in r if p.group == SWITCH_GROUP and p.id not in want]:
-        r.remove(p.id)
-        state.pop(p.id[:-len(".select")], None)
-        changed.append(p.id)
-    for pid, name in want.items():
-        if pid in r:
-            continue
-        state[name] = 0
-        r.enum(pid, f"{name} select", (lambda n=name: int(state.get(n, 0))),
-               (lambda v, n=name: state.__setitem__(n, int(v))), SWITCH_CHOICES,
-               group=SWITCH_GROUP,
-               tip=f"Which of {name}'s eight inputs it passes on (in1 … in8), or off: "
-                   "the faces then show the pattern, a composite's under the ground. Only the "
-                   "picked input's picture is made.")
-        changed.append(pid)
-    return changed
+def _switch_param(r: Registry, name: str, st: SwitchState, pid: str, key: str) -> None:
+    """A switch's `select`: an enum off / 1–8 (`SWITCH_CHOICES`), off when
+    first declared, modulatable, so a route, a desk row, a macro, an LFO or a
+    sequencer step drives it like any param."""
+    r.enum(pid, f"{name} select", *_attr(st, "select"), SWITCH_CHOICES, group=SWITCH_GROUP,
+           tip=f"Which of {name}'s eight inputs it passes on (in1 … in8), or off: "
+               "the faces then show the pattern, a composite's under the ground. Only the "
+               "picked input's picture is made.")
 
 
 # ---- the delays' rate ----
 DELAY_GROUP = "delay"
 # `depth`: how many of its pictures it keeps for a stack reader
 _DELAY_KEYS = ("every", "frames", "hz", "depth")
-_DELAY_ID = re.compile(r"delay(?:\.(?:[2-9]|[1-9][0-9]+))?\.(every|frames|hz|depth)")
-
-
-def delay_ids(name: str) -> list[str]:
-    """Delay node `name`'s params (`delay.2` → `delay.2.every` …), in order."""
-    return [f"{name}.{k}" for k in _DELAY_KEYS]
-
-
-def is_delay_id(pid: str) -> bool:
-    """Is `pid` one of a delay's values — one that exists only while a
-    loadable patch's graph holds that delay? A load sorts such ids against
-    the graph it lands, as it does a resize's."""
-    return bool(_DELAY_ID.fullmatch(pid))
-
-
-def _delay_state(r: Registry) -> dict[str, DelayState]:
-    """The states the delay params write, delay name → `DelayState`: the
-    view state's (`ViewState.delay`), kept by `build_registry` as
-    `r.delay_state`; a dict of the registry's own for one built without a view."""
-    state = getattr(r, "delay_state", None)
-    if not isinstance(state, dict):
-        state = r.delay_state = {}
-    return state
 
 
 _DELAY_TIPS = {
@@ -1612,78 +1661,32 @@ _DELAY_TIPS = {
 }
 
 
-def declare_delays(r: Registry, names: Iterable[str]) -> list[str]:
-    """The delays' params, as `declare_resizes` does the resizes':
-    for each delay `names` holds, `every` (an enum over `DELAY_EVERY`),
-    `frames` (1–`DELAY_FRAMES_MAX`), `hz` and `depth` — group `delay` (a patch group:
-    the loadable patch's), over a `DelayState` made when first declared and
-    kept while the name stays; those of every delay no longer named dropped,
-    with their states. Returns the ids that appeared or went."""
-    state = _delay_state(r)
-    want = {n: delay_ids(n) for n in names}
-    keep = {pid for ids in want.values() for pid in ids}
-    changed: list[str] = []
-    for p in [p for p in r if p.group == DELAY_GROUP and p.id not in keep]:
-        r.remove(p.id)
-        changed.append(p.id)
-    for name in [n for n in state if n not in want]:
-        del state[name]
-    for name, ids in want.items():
-        st = state.get(name)
-        if st is None:
-            st = state[name] = DelayState()
-        for pid, key in zip(ids, _DELAY_KEYS, strict=True):
-            if pid in r:
-                continue
-            label = f"{name} {key}"
-            tip = _DELAY_TIPS[key].format(name=name)
-            got = _attr(st, key)
-            if key == "every":
-                r.enum(pid, label, *got, list(DELAY_EVERY), group=DELAY_GROUP, tip=tip)
-            elif key == "frames":
-                r.continuous(pid, label, *got, lo=1, hi=DELAY_FRAMES_MAX, integer=True,
-                             fmt=lambda v: f"{int(v)}", group=DELAY_GROUP, tip=tip)
-            elif key == "depth":
-                # modulatable: a stack only grows (`DelayStack.ensure`),
-                # so a depth driven down keeps what it holds
-                r.continuous(pid, label, *got, lo=DELAY_DEPTH[0], hi=DELAY_DEPTH[1],
-                             integer=True, fmt=lambda v: f"{int(v)}", group=DELAY_GROUP,
-                             tip=tip)
-            else:
-                r.continuous(pid, label, *got, lo=DELAY_HZ[0], hi=DELAY_HZ[1],
-                             fmt=lambda v: f"{v:.1f} Hz", group=DELAY_GROUP, tip=tip)
-            changed.append(pid)
-    return changed
+def _delay_param(r: Registry, name: str, st: DelayState, pid: str,
+                 key: str) -> None:
+    """A delay's param `key` (`every` (an enum over `DELAY_EVERY`), `frames`
+    (1–`DELAY_FRAMES_MAX`), `hz` and `depth`)."""
+    label = f"{name} {key}"
+    tip = _DELAY_TIPS[key].format(name=name)
+    got = _attr(st, key)
+    if key == "every":
+        r.enum(pid, label, *got, list(DELAY_EVERY), group=DELAY_GROUP, tip=tip)
+    elif key == "frames":
+        r.continuous(pid, label, *got, lo=1, hi=DELAY_FRAMES_MAX, integer=True,
+                     fmt=lambda v: f"{int(v)}", group=DELAY_GROUP, tip=tip)
+    elif key == "depth":
+        # modulatable: a stack only grows (`DelayStack.ensure`),
+        # so a depth driven down keeps what it holds
+        r.continuous(pid, label, *got, lo=DELAY_DEPTH[0], hi=DELAY_DEPTH[1],
+                     integer=True, fmt=lambda v: f"{int(v)}", group=DELAY_GROUP,
+                     tip=tip)
+    else:
+        r.continuous(pid, label, *got, lo=DELAY_HZ[0], hi=DELAY_HZ[1],
+                     fmt=lambda v: f"{v:.1f} Hz", group=DELAY_GROUP, tip=tip)
 
 
 # ---- the resizes' values ----
 RESIZE_GROUP = "resize"
 _RESIZE_KEYS = ("size", "aspect", "fit", "filter", "crop_x", "crop_y", "crop_w", "crop_h")
-_RESIZE_ID = re.compile(r"resize(?:\.(?:[2-9]|[1-9][0-9]+))?\.(size|aspect|fit|filter|crop_x"
-                        r"|crop_y|crop_w|crop_h)")
-
-
-def resize_ids(name: str) -> list[str]:
-    """Resize node `name`'s params (`resize.2` → `resize.2.size` …), in order."""
-    return [f"{name}.{k}" for k in _RESIZE_KEYS]
-
-
-def is_resize_id(pid: str) -> bool:
-    """Is `pid` one of a resize's values — one that exists only while a
-    loadable patch's graph holds that resize? A loadable patch load sorts such
-    ids against the graph it lands, as it does a switch's `select`."""
-    return bool(_RESIZE_ID.fullmatch(pid))
-
-
-def _resize_state(r: Registry) -> dict[str, ResizeState]:
-    """The states the resize params write, resize name → `ResizeState`: the
-    view state's (`ViewState.resize`, which the renderer reads once a
-    frame), kept by `build_registry` as `r.resize_state`; a dict of the
-    registry's own for one built without a view (as `_switch_state`)."""
-    state = getattr(r, "resize_state", None)
-    if not isinstance(state, dict):
-        state = r.resize_state = {}
-    return state
 
 
 _RESIZE_TIPS = {
@@ -1701,46 +1704,20 @@ _RESIZE_TIPS = {
 }
 
 
-def declare_resizes(r: Registry, names: Iterable[str]) -> list[str]:
-    """The resizes' params, as `declare_switches` does the
-    switches': for each resize `names` holds, `size` (an enum over
-    `RESIZE_SIDES`), `aspect`, `fit` and `filter` (enums), and the crop
-    (`crop_x`, `crop_y` 0–1; `crop_w`, `crop_h` 0.01–1) — group `resize`
-    (a patch group: the loadable patch's), modulatable — over a
-    `ResizeState` made when first declared and kept while the name stays;
-    those of every resize no longer named dropped, with their states.
-    Returns the ids that appeared or went."""
-    state = _resize_state(r)
-    want = {n: resize_ids(n) for n in names}
-    keep = {pid for ids in want.values() for pid in ids}
-    changed: list[str] = []
-    for p in [p for p in r if p.group == RESIZE_GROUP and p.id not in keep]:
-        r.remove(p.id)
-        changed.append(p.id)
-    for name in [n for n in state if n not in want]:
-        del state[name]
-    enums = {"size": [str(s) for s in RESIZE_SIDES], "aspect": list(RESIZE_ASPECTS),
+def _resize_param(r: Registry, name: str, st: ResizeState, pid: str,
+                  key: str) -> None:
+    """A resize's param `key` (`size` (an enum over `RESIZE_SIDES`), `aspect`, `fit` and `filter`
+    (enums), and the crop (`crop_x`, `crop_y` 0–1; `crop_w`, `crop_h` 0.01–1))."""
+    enums = {"size": [str(x) for x in RESIZE_SIDES], "aspect": list(RESIZE_ASPECTS),
              "fit": list(RESIZE_FITS), "filter": list(RESIZE_FILTERS)}
-    for name, ids in want.items():
-        st = state.get(name)
-        # (made only when missing — never by class: after a hot reload of
-        # `view` a live state is the old class's, and its params, bound to
-        # it, are kept below; replacing it would leave them writing a dead one)
-        if st is None:
-            st = state[name] = ResizeState()
-        for pid, key in zip(ids, _RESIZE_KEYS, strict=True):
-            if pid in r:
-                continue
-            label = f"{name} {key.replace('_', ' ')}"
-            tip = _RESIZE_TIPS[key].format(name=name)
-            if key in enums:
-                r.enum(pid, label, *_attr(st, key), enums[key], group=RESIZE_GROUP, tip=tip)
-            else:
-                lo = 0.0 if key in ("crop_x", "crop_y") else 0.01
-                r.continuous(pid, label, *_attr(st, key), lo=lo, hi=1.0,
-                             group=RESIZE_GROUP, tip=tip)
-            changed.append(pid)
-    return changed
+    label = f"{name} {key.replace('_', ' ')}"
+    tip = _RESIZE_TIPS[key].format(name=name)
+    if key in enums:
+        r.enum(pid, label, *_attr(st, key), enums[key], group=RESIZE_GROUP, tip=tip)
+    else:
+        lo = 0.0 if key in ("crop_x", "crop_y") else 0.01
+        r.continuous(pid, label, *_attr(st, key), lo=lo, hi=1.0,
+                     group=RESIZE_GROUP, tip=tip)
 
 
 # ---- the shape's pose and copies, as helpers a point cloud's share ----
@@ -1816,34 +1793,13 @@ _CLOUD_TURN = ("yaw", "pitch", "pan.x", "pan.y")
 _CLOUD_COPIES = ("instances", "inst_layout", "inst_motion", "inst_amp", "inst_rate",
                  "inst_fit", "inst_spacing", "inst_persp")
 _CLOUD_KEYS = (*_CLOUD_LOOK, *_CLOUD_TURN, *_CLOUD_COPIES)
-_CLOUD_ID = re.compile(r"cloud(?:\.(?:[2-9]|[1-9][0-9]+))?\.("
-                       + "|".join(re.escape(k) for k in _CLOUD_KEYS) + ")")
 CLOUD_INSTANCES_TIP = ("Copies of the cloud, laid out as Layout says, as the shape's are — "
                        "one at a time to 64, then faster to 4096; Fit frames them to the "
                        "screen. 0 draws nothing.")
 
 
-def cloud_ids(name: str) -> list[str]:
-    """Point-cloud node `name`'s params (`cloud.2` → `cloud.2.size` …), in order."""
-    return [f"{name}.{k}" for k in _CLOUD_KEYS]
-
-
-def is_cloud_id(pid: str) -> bool:
-    """Is `pid` one of a point cloud's values — one that exists only while a
-    loadable patch's graph holds that cloud? A load sorts such ids
-    against the graph it lands, as it does a matte's."""
-    return bool(_CLOUD_ID.fullmatch(pid))
-
-
-def _cloud_state(r: Registry) -> dict[str, CloudState]:
-    """The states the cloud params write, cloud name → `CloudState`: the view
-    state's (`ViewState.clouds`, read once a frame by the renderer), kept by
-    `build_registry` as `r.cloud_state`; a dict of the registry's own for one
-    built without a view (as `_matte_state`)."""
-    state = getattr(r, "cloud_state", None)
-    if not isinstance(state, dict):
-        state = r.cloud_state = {}
-    return state
+# ---- the composites' under alpha ----
+COMPOSITE_GROUP = "composite"
 
 
 # ---- the media channels ----
@@ -1918,67 +1874,6 @@ def declare_channels(r: Registry, letters: Iterable[str]) -> list[str]:
     return changed
 
 
-# ---- the composites' under alpha ----
-COMPOSITE_GROUP = "composite"
-_COMPOSITE_ID = re.compile(r"composite(?:\.(?:[2-9]|[1-9][0-9]+))?\.under_alpha")
-
-
-def composite_id(name: str) -> str:
-    """The under alpha of composite node `name` (`composite.2` →
-    `composite.2.under_alpha`)."""
-    return f"{name}.under_alpha"
-
-
-def is_composite_id(pid: str) -> bool:
-    """Is `pid` a composite's under alpha — one that exists only while a
-    loadable patch's graph holds that composite? A loadable patch load sorts
-    such ids against the graph it lands, as it does a matte's."""
-    return bool(_COMPOSITE_ID.fullmatch(pid))
-
-
-def _composite_state(r: Registry) -> dict[str, CompositeState]:
-    """The states the composite params write, name → `CompositeState`: the
-    view state's (`ViewState.composites`), kept by `build_registry` as
-    `r.composite_state`; the registry's own without a view."""
-    state = getattr(r, "composite_state", None)
-    if not isinstance(state, dict):
-        state = r.composite_state = {}
-    return state
-
-
-def declare_composites(r: Registry, names: Iterable[str]) -> list[str]:
-    """The composites' params, as `declare_mattes` does the mattes': for
-    each composite `names` holds, `<name>.under_alpha` 0–1 (how opaque its
-    `under` picture lies over the ground) — group `composite` (a patch
-    group), modulatable — over a `CompositeState` made when first declared
-    and kept while the name stays; those of every composite no longer named
-    dropped, with their states. Returns the ids that appeared or went."""
-    state = _composite_state(r)
-    want = list(dict.fromkeys(names))
-    keep = {composite_id(n) for n in want}
-    changed: list[str] = []
-    for p in [p for p in r if p.group == COMPOSITE_GROUP and p.id not in keep]:
-        r.remove(p.id)
-        changed.append(p.id)
-    for name in [n for n in state if n not in want]:
-        del state[name]
-    for name in want:
-        st = state.get(name)
-        if st is None:
-            st = state[name] = CompositeState()
-        pid = composite_id(name)
-        if pid in r:
-            continue
-        title = name.replace(".", " ").capitalize()
-        word = title.lower()
-        r.continuous(pid, f"{title} under alpha", *_attr(st, "under_alpha"), lo=0.0, hi=1.0,
-                     fmt=lambda v, t=word: f"{t} under {v:.2f}", group=COMPOSITE_GROUP,
-                     tip=f"How opaque {name}'s under picture lies over the ground: 0 none, "
-                         "1 all. Its over is laid on at its own opacity.")
-        changed.append(pid)
-    return changed
-
-
 # ---- the eyes — each scene a camera onto the one world ----
 # the first scene's is `eye.fov`, `eye.distance` (the view's, declared with the
 # view; no orbit, so no saved show moves);
@@ -2041,7 +1936,7 @@ def _eye_state(r: Registry) -> dict[str, EyeState]:
 
 def declare_scenes(r: Registry, names: Iterable[str]) -> list[str]:
     """The eyes of the scenes past the first, as
-    `declare_composites` does the composites' values: for each scene `names`
+    `declare_nodes` does a node's: for each scene `names`
     holds but the first (whose `eye.*` is the view's, always there),
     `eye.<n>.fov`, `.distance`, `.yaw`, `.pitch` over an `EyeState` made when
     first declared — the default eye, at the world origin — and kept while the
@@ -2068,92 +1963,12 @@ def declare_scenes(r: Registry, names: Iterable[str]) -> list[str]:
     return changed
 
 
-def declare_clouds(r: Registry, names: Iterable[str]) -> list[str]:
-    """The point clouds' params, as `declare_mattes` does the
-    mattes': for each cloud `names` holds, its look (`size` in px, `scale`
-    — its units in the world's, its pose's scale —, `bright`, `colors`, the
-    first cloud's four ids), its turn and place (`_turn_params`: `yaw`,
-    `pitch`, `pan.x`, `pan.y`) and its copies (`_copy_params`: `instances`,
-    `inst_*`), the shape's own two sets — group `cloud` (a patch group: the
-    loadable patch's) — over a `CloudState` made when first declared and kept
-    while the name stays; those of every cloud no longer named dropped, with
-    their states. The first cloud keeps `cloud.size` … (`instance_id`).
-    Returns the ids that appeared or went."""
-    state = _cloud_state(r)
-    want = {n: cloud_ids(n) for n in names}
-    keep = {pid for ids in want.values() for pid in ids}
-    changed: list[str] = []
-    for p in [p for p in r if p.group == CLOUD_GROUP and p.id not in keep]:
-        r.remove(p.id)
-        changed.append(p.id)
-    for name in [n for n in state if n not in want]:
-        del state[name]
-    g = CLOUD_GROUP
-    for name, ids in want.items():
-        st = state.get(name)
-        # (made only when missing — a live state is kept across a hot
-        # reload of `view`, its params bound to it: `declare_mattes`')
-        if st is None:
-            st = state[name] = CloudState()
-        if all(pid in r for pid in ids):
-            continue
-        for pid in ids:          # (a part declared before: declared again, whole)
-            if pid in r:
-                r.remove(pid)
-        title = name.replace(".", " ").capitalize()
-        r.continuous(f"{name}.size", f"{title} point size", *_attr(st, "size"),
-                     lo=0.5, hi=12.0, fmt=lambda v: f"{v:.1f} px", group=g,
-                     tip="Each point's radius on screen, in pixels, whatever its depth.")
-        r.continuous(f"{name}.scale", f"{title} scale", *_attr(st, "scale"),
-                     lo=0.01, hi=10.0, log=True, fmt=lambda v: f"{v:.2f}×", group=g,
-                     tip="The cloud's size in the world: its own units in the world's "
-                         "(the shape's radius is 1), as the shape's zoom.")
-        r.continuous(f"{name}.bright", f"{title} brightness", *_attr(st, "bright"),
-                     lo=0.0, hi=2.0, fmt=lambda v: f"{v:.2f}", group=g,
-                     tip="The points' colour × this; 0 draws them black (they still hide "
-                         "what is behind them).")
-        r.toggle(f"{name}.colors", f"{title} colours", *_attr(st, "colors"), group=g,
-                 modulatable=False,
-                 tip="The cloud's own colours, when its source has them; off, every point "
-                     "is white.")
-        _turn_params(r, st, lambda k, n=name: f"{n}.{k}", lambda w, t=title: f"{t} {w.lower()}",
-                     g, "Where the cloud sits in the world, in shape radii: x right, y down.")
-        _copy_params(r, st, lambda k, n=name: f"{n}.{k}", lambda w, t=title: f"{t} {w.lower()}",
-                     g, CLOUD_INSTANCES_TIP)
-        changed += ids
-    return changed
-
-
 # ---- the mattes' values ----
 MATTE_GROUP = "matte"
-# `matte[.n].from` is the param; its state's field is `source` (`from` is a keyword)
+# `matte.<n>.from` is the param; its state's field is `source` (`from` is a keyword)
 # `ramp` is the key's
 _MATTE_KEYS = ("from", "key", "soft", "invert", "feather", "hue", "sat", "ramp")
 _MATTE_ATTR = {"from": "source"}
-_MATTE_ID = re.compile(r"matte(?:\.(?:[2-9]|[1-9][0-9]+))?\.(" + "|".join(_MATTE_KEYS) + ")")
-
-
-def matte_ids(name: str) -> list[str]:
-    """Matte node `name`'s params (`matte.2` → `matte.2.from` …), in order."""
-    return [f"{name}.{k}" for k in _MATTE_KEYS]
-
-
-def is_matte_id(pid: str) -> bool:
-    """Is `pid` one of a matte's values — one that exists only while a
-    loadable patch's graph holds that matte? A loadable patch load sorts such
-    ids against the graph it lands, as it does a resize's."""
-    return bool(_MATTE_ID.fullmatch(pid))
-
-
-def _matte_state(r: Registry) -> dict[str, MatteState]:
-    """The states the matte params write, matte name → `MatteState`: the
-    view state's (`ViewState.mattes`, which the renderer reads once a
-    frame), kept by `build_registry` as `r.matte_state`; a dict of the
-    registry's own for one built without a view (as `_resize_state`)."""
-    state = getattr(r, "matte_state", None)
-    if not isinstance(state, dict):
-        state = r.matte_state = {}
-    return state
 
 
 _MATTE_TIPS = {
@@ -2173,75 +1988,27 @@ _MATTE_TIPS = {
 }
 
 
-def declare_mattes(r: Registry, names: Iterable[str]) -> list[str]:
-    """The mattes' params, as `declare_resizes` does the
-    resizes': for each matte `names` holds, `from` (an enum over
-    `MATTE_FROM`), `key` 0–1, `soft` 0–0.5, `invert`, `feather` 0–32 px and
-    the chroma key's `hue` and `sat` (0–1) — group `matte` (a performance
-    group: the loadable patch's), modulatable — over a `MatteState` made when first
-    declared and kept while the name stays; those of every matte no longer
-    named dropped, with their states. Returns the ids that appeared or went."""
-    state = _matte_state(r)
-    want = {n: matte_ids(n) for n in names}
-    keep = {pid for ids in want.values() for pid in ids}
-    changed: list[str] = []
-    for p in [p for p in r if p.group == MATTE_GROUP and p.id not in keep]:
-        r.remove(p.id)
-        changed.append(p.id)
-    for name in [n for n in state if n not in want]:
-        del state[name]
-    for name, ids in want.items():
-        st = state.get(name)
-        # (made only when missing — a live state is kept across a hot
-        # reload of `view`, its params bound to it: `declare_resizes`')
-        if st is None:
-            st = state[name] = MatteState()
-        for pid, key in zip(ids, _MATTE_KEYS, strict=True):
-            if pid in r:
-                continue
-            label = f"{name} {key}"
-            tip = _MATTE_TIPS[key].format(name=name)
-            got = _attr(st, _MATTE_ATTR.get(key, key))
-            if key == "from":
-                r.enum(pid, label, *got, list(MATTE_FROM), group=MATTE_GROUP, tip=tip)
-            elif key == "ramp":
-                r.enum(pid, label, *got, list(KEY_RAMPS), group=MATTE_GROUP, tip=tip)
-            elif key == "invert":
-                r.toggle(pid, label, *got, group=MATTE_GROUP, tip=tip)
-            else:
-                hi = {"soft": 0.5, "feather": MATTE_FEATHER}.get(key, 1.0)
-                r.continuous(pid, label, *got, lo=0.0, hi=hi, group=MATTE_GROUP, tip=tip)
-            changed.append(pid)
-    return changed
+def _matte_param(r: Registry, name: str, st: MatteState, pid: str,
+                 key: str) -> None:
+    """A matte's param `key` (`from` (an enum over `MATTE_FROM`), `key` 0–1, `soft` 0–0.5,
+    `invert`, `feather` 0–32 px and the chroma key's `hue` and `sat` (0–1))."""
+    label = f"{name} {key}"
+    tip = _MATTE_TIPS[key].format(name=name)
+    got = _attr(st, _MATTE_ATTR.get(key, key))
+    if key == "from":
+        r.enum(pid, label, *got, list(MATTE_FROM), group=MATTE_GROUP, tip=tip)
+    elif key == "ramp":
+        r.enum(pid, label, *got, list(KEY_RAMPS), group=MATTE_GROUP, tip=tip)
+    elif key == "invert":
+        r.toggle(pid, label, *got, group=MATTE_GROUP, tip=tip)
+    else:
+        hi = {"soft": 0.5, "feather": MATTE_FEATHER}.get(key, 1.0)
+        r.continuous(pid, label, *got, lo=0.0, hi=hi, group=MATTE_GROUP, tip=tip)
 
 
 # ---- the cuts' values ----
 CUT_GROUP = "cut"
 _CUT_KEYS = ("invert", "amount")
-_CUT_ID = re.compile(r"cut(?:\.(?:[2-9]|[1-9][0-9]+))?\.(" + "|".join(_CUT_KEYS) + ")")
-
-
-def cut_ids(name: str) -> list[str]:
-    """Cut node `name`'s params (`cut.2` → `cut.2.invert`, `cut.2.amount`)."""
-    return [f"{name}.{k}" for k in _CUT_KEYS]
-
-
-def is_cut_id(pid: str) -> bool:
-    """Is `pid` one of a cut's values — one that exists only while a
-    loadable patch's graph holds that cut? A loadable patch load sorts such ids
-    against the graph it lands, as it does a matte's."""
-    return bool(_CUT_ID.fullmatch(pid))
-
-
-def _cut_state(r: Registry) -> dict[str, CutState]:
-    """The states the cut params write, cut name → `CutState`: the view
-    state's (`ViewState.cuts`), kept by `build_registry` as `r.cut_state`; a
-    dict of the registry's own for one built without a view (as
-    `_matte_state`)."""
-    state = getattr(r, "cut_state", None)
-    if not isinstance(state, dict):
-        state = r.cut_state = {}
-    return state
 
 
 _CUT_TIPS = {
@@ -2252,71 +2019,21 @@ _CUT_TIPS = {
 }
 
 
-def declare_cuts(r: Registry, names: Iterable[str]) -> list[str]:
-    """The cuts' params, as `declare_mattes` does the mattes':
-    for each cut `names` holds, `invert` (off) and `amount` 0–1 (1) — group
-    `cut` (a patch group: the loadable patch's), both modulatable — over a
-    `CutState` made when first declared and kept while the name stays;
-    those of every cut no longer named dropped, with their states. Returns
-    the ids that appeared or went."""
-    state = _cut_state(r)
-    want = {n: cut_ids(n) for n in names}
-    keep = {pid for ids in want.values() for pid in ids}
-    changed: list[str] = []
-    for p in [p for p in r if p.group == CUT_GROUP and p.id not in keep]:
-        r.remove(p.id)
-        changed.append(p.id)
-    for name in [n for n in state if n not in want]:
-        del state[name]
-    for name, ids in want.items():
-        st = state.get(name)
-        # (made only when missing — a live state is kept across a hot
-        # reload of `view`, its params bound to it: `declare_mattes`')
-        if st is None:
-            st = state[name] = CutState()
-        for pid, key in zip(ids, _CUT_KEYS, strict=True):
-            if pid in r:
-                continue
-            label = f"{name} {key}"
-            tip = _CUT_TIPS[key].format(name=name)
-            got = _attr(st, key)
-            if key == "invert":
-                r.toggle(pid, label, *got, group=CUT_GROUP, tip=tip)
-            else:
-                r.continuous(pid, label, *got, lo=0.0, hi=1.0, group=CUT_GROUP, tip=tip)
-            changed.append(pid)
-    return changed
+def _cut_param(r: Registry, name: str, st: CutState, pid: str,
+               key: str) -> None:
+    """A cut's param `key` (`invert` (off) and `amount` 0–1 (1))."""
+    label = f"{name} {key}"
+    tip = _CUT_TIPS[key].format(name=name)
+    got = _attr(st, key)
+    if key == "invert":
+        r.toggle(pid, label, *got, group=CUT_GROUP, tip=tip)
+    else:
+        r.continuous(pid, label, *got, lo=0.0, hi=1.0, group=CUT_GROUP, tip=tip)
 
 
 # ---- the hand masks' values ----
 HANDMASK_GROUP = "handmask"
 _HANDMASK_KEYS = ("eye", "grow", "feather", "invert")
-_HANDMASK_ID = re.compile(r"handmask(?:\.(?:[2-9]|[1-9][0-9]+))?\.("
-                          + "|".join(_HANDMASK_KEYS) + ")")
-
-
-def handmask_ids(name: str) -> list[str]:
-    """Hand mask `name`'s params (`handmask.2` → `handmask.2.eye` …), in order."""
-    return [f"{name}.{k}" for k in _HANDMASK_KEYS]
-
-
-def is_handmask_id(pid: str) -> bool:
-    """Is `pid` one of a hand mask's values — one that exists only while a
-    loadable patch's graph holds that hand mask? A loadable patch load sorts
-    such ids against the graph it lands, as it does a cut's."""
-    return bool(_HANDMASK_ID.fullmatch(pid))
-
-
-def _handmask_state(r: Registry) -> dict[str, HandMaskState]:
-    """The states the hand mask params write, name → `HandMaskState`: the
-    view state's (`ViewState.handmasks`), kept by `build_registry` as
-    `r.handmask_state`; a dict of the registry's own for one built without a
-    view (as `_cut_state`)."""
-    state = getattr(r, "handmask_state", None)
-    if not isinstance(state, dict):
-        state = {}
-        vars(r)["handmask_state"] = state     # (as `_key_state`)
-    return state
 
 
 _HANDMASK_TIPS = {
@@ -2329,77 +2046,26 @@ _HANDMASK_TIPS = {
 }
 
 
-def declare_handmasks(r: Registry, names: Iterable[str]) -> list[str]:
-    """The hand masks' params, as `declare_cuts` does the cuts': for each
-    hand mask `names` holds, `eye` (an enum over `HANDMASK_EYES`), `grow`
-    ±`HANDMASK_GROW` px, `feather` 0–`HANDMASK_FEATHER` px and `invert` —
-    group `handmask` (a patch group: the loadable patch's), modulatable —
-    over a `HandMaskState` made when first declared and kept while the name
-    stays; those of every hand mask no longer named dropped, with their
-    states. Returns the ids that appeared or went."""
-    state = _handmask_state(r)
-    want = {n: handmask_ids(n) for n in names}
-    keep = {pid for ids in want.values() for pid in ids}
-    changed: list[str] = []
-    for p in [p for p in r if p.group == HANDMASK_GROUP and p.id not in keep]:
-        r.remove(p.id)
-        changed.append(p.id)
-    for name in [n for n in state if n not in want]:
-        del state[name]
-    for name, ids in want.items():
-        st = state.get(name)
-        # (made only when missing — a live state is kept across a hot
-        # reload of `view`, its params bound to it: `declare_cuts`')
-        if st is None:
-            st = state[name] = HandMaskState()
-        for pid, key in zip(ids, _HANDMASK_KEYS, strict=True):
-            if pid in r:
-                continue
-            label = f"{name} {key}"
-            tip = _HANDMASK_TIPS[key].format(name=name)
-            got = _attr(st, key)
-            if key == "eye":
-                r.enum(pid, label, *got, list(HANDMASK_EYES), group=HANDMASK_GROUP, tip=tip)
-            elif key == "invert":
-                r.toggle(pid, label, *got, group=HANDMASK_GROUP, tip=tip)
-            elif key == "grow":
-                r.continuous(pid, label, *got, lo=-HANDMASK_GROW, hi=HANDMASK_GROW,
-                             group=HANDMASK_GROUP, tip=tip)
-            else:
-                r.continuous(pid, label, *got, lo=0.0, hi=HANDMASK_FEATHER,
-                             group=HANDMASK_GROUP, tip=tip)
-            changed.append(pid)
-    return changed
+def _handmask_param(r: Registry, name: str, st: HandMaskState, pid: str,
+                    key: str) -> None:
+    label = f"{name} {key}"
+    tip = _HANDMASK_TIPS[key].format(name=name)
+    got = _attr(st, key)
+    if key == "eye":
+        r.enum(pid, label, *got, list(HANDMASK_EYES), group=HANDMASK_GROUP, tip=tip)
+    elif key == "invert":
+        r.toggle(pid, label, *got, group=HANDMASK_GROUP, tip=tip)
+    elif key == "grow":
+        r.continuous(pid, label, *got, lo=-HANDMASK_GROW, hi=HANDMASK_GROW,
+                     group=HANDMASK_GROUP, tip=tip)
+    else:
+        r.continuous(pid, label, *got, lo=0.0, hi=HANDMASK_FEATHER,
+                     group=HANDMASK_GROUP, tip=tip)
 
 
 # ---- the body masks' values ----
 BODYMASK_GROUP = "bodymask"
 _BODYMASK_KEYS = ("quad", "grow", "feather", "invert")
-_BODYMASK_ID = re.compile(r"bodymask(?:\.(?:[2-9]|[1-9][0-9]+))?\.("
-                          + "|".join(_BODYMASK_KEYS) + ")")
-
-
-def bodymask_ids(name: str) -> list[str]:
-    """Body mask `name`'s params (`bodymask.2` → `bodymask.2.quad` …), in order."""
-    return [f"{name}.{k}" for k in _BODYMASK_KEYS]
-
-
-def is_bodymask_id(pid: str) -> bool:
-    """Is `pid` one of a body mask's values — one that exists only while a
-    loadable patch's graph holds that body mask (as `is_handmask_id`)?"""
-    return bool(_BODYMASK_ID.fullmatch(pid))
-
-
-def _bodymask_state(r: Registry) -> dict[str, BodyMaskState]:
-    """The states the body mask params write, name → `BodyMaskState`: the
-    view state's (`ViewState.bodymasks`), kept by `build_registry` as
-    `r.bodymask_state`; a dict of the registry's own for one built without a
-    view (as `_handmask_state`)."""
-    state = getattr(r, "bodymask_state", None)
-    if not isinstance(state, dict):
-        state = {}
-        vars(r)["bodymask_state"] = state
-    return state
 
 
 _BODYMASK_TIPS = {
@@ -2411,56 +2077,32 @@ _BODYMASK_TIPS = {
 }
 
 
-def declare_bodymasks(r: Registry, names: Iterable[str]) -> list[str]:
-    """The body masks' params, as `declare_handmasks` does the hand masks':
-    for each body mask `names` holds, `quad` (an enum over `BODYMASK_QUADS`'
-    names), `grow` ±`BODYMASK_GROW` px, `feather` 0–`BODYMASK_FEATHER` px and
-    `invert` — group `bodymask` (a patch group), modulatable — over a
-    `BodyMaskState` made when first declared and kept while the name stays;
-    those of every body mask no longer named dropped, with their states.
-    Returns the ids that appeared or went."""
-    state = _bodymask_state(r)
-    want = {n: bodymask_ids(n) for n in names}
-    keep = {pid for ids in want.values() for pid in ids}
-    changed: list[str] = []
-    for p in [p for p in r if p.group == BODYMASK_GROUP and p.id not in keep]:
-        r.remove(p.id)
-        changed.append(p.id)
-    for name in [n for n in state if n not in want]:
-        del state[name]
-    for name, ids in want.items():
-        st = state.get(name)
-        if st is None:
-            st = state[name] = BodyMaskState()
-        for pid, key in zip(ids, _BODYMASK_KEYS, strict=True):
-            if pid in r:
-                continue
-            label = f"{name} {key}"
-            tip = _BODYMASK_TIPS[key].format(name=name)
-            got = _attr(st, key)
-            if key == "quad":
-                r.enum(pid, label, *got, [q for q, _ in BODYMASK_QUADS], group=BODYMASK_GROUP,
-                       tip=tip)
-            elif key == "invert":
-                r.toggle(pid, label, *got, group=BODYMASK_GROUP, tip=tip)
-            elif key == "grow":
-                r.continuous(pid, label, *got, lo=-BODYMASK_GROW, hi=BODYMASK_GROW,
-                             group=BODYMASK_GROUP, tip=tip)
-            else:
-                r.continuous(pid, label, *got, lo=0.0, hi=BODYMASK_FEATHER,
-                             group=BODYMASK_GROUP, tip=tip)
-            changed.append(pid)
-    return changed
+def _bodymask_param(r: Registry, name: str, st: BodyMaskState, pid: str,
+                    key: str) -> None:
+    """A body mask's param `key` (`quad` (an enum over `BODYMASK_QUADS`' names), `grow`
+    ±`BODYMASK_GROW` px, `feather` 0–`BODYMASK_FEATHER` px and `invert`)."""
+    label = f"{name} {key}"
+    tip = _BODYMASK_TIPS[key].format(name=name)
+    got = _attr(st, key)
+    if key == "quad":
+        r.enum(pid, label, *got, [q for q, _ in BODYMASK_QUADS], group=BODYMASK_GROUP,
+               tip=tip)
+    elif key == "invert":
+        r.toggle(pid, label, *got, group=BODYMASK_GROUP, tip=tip)
+    elif key == "grow":
+        r.continuous(pid, label, *got, lo=-BODYMASK_GROW, hi=BODYMASK_GROW,
+                     group=BODYMASK_GROUP, tip=tip)
+    else:
+        r.continuous(pid, label, *got, lo=0.0, hi=BODYMASK_FEATHER,
+                     group=BODYMASK_GROUP, tip=tip)
 
 
 # ---- black is clear, on any picture node ----
 KEY_GROUP = "key"
-KEY_PREFIX = "key."
 KEY_FEATHER = MATTE_FEATHER         # the most px a key's feather blurs by (masks.MAX_FEATHER)
-# `key.<node>.<k>`: the knobs of a node the loadable patch's graph keys
+# `<node>.key.<k>`: the knobs of a node the loadable patch's graph keys
 # (`"keys"`), in the panel's order
-_KEY_KEYS = ("level", "soft", "measure", "feather", "keep", "invert", "ramp")
-_KEY_ID = re.compile(r"key\.(.+)\.(" + "|".join(_KEY_KEYS) + ")")
+_KEY_KEYS = KEY_KNOBS
 _KEY_WORDS = {"level": "clear level", "soft": "clear softness", "measure": "clear measure",
               "feather": "clear feather", "keep": "keep colour", "invert": "white is clear",
               "ramp": "clear ramp"}
@@ -2483,115 +2125,30 @@ _KEY_TIPS = {
 }
 
 
-def key_ids(name: str) -> list[str]:
-    """Keyed node `name`'s knobs (`scene` → `key.scene.level` …), in order."""
-    return [f"{KEY_PREFIX}{name}.{k}" for k in _KEY_KEYS]
-
-
-def is_key_id(pid: str) -> bool:
-    """Is `pid` a keyed node's knob — one that exists only while a loadable
-    patch's graph keys that node? A load sorts such ids against the
-    graph it lands, as it does a matte's."""
-    return bool(_KEY_ID.fullmatch(pid))
-
-
-def _key_state(r: Registry) -> dict[str, KeyState]:
-    """The states the key params write, node name → `KeyState`: the view
-    state's (`ViewState.keys`), kept by `build_registry` as `r.key_state`; a
-    dict of the registry's own for one built without a view (as `_cut_state`)."""
-    state = getattr(r, "key_state", None)
-    if not isinstance(state, dict):
-        state = {}
-        vars(r)["key_state"] = state    # (a field the registry does not declare)
-    return state
-
-
-def rename_keys(r: Registry, renames: dict[str, str]) -> None:
-    """Keyed nodes renamed (an effect's later slots numbered down
-    when one comes off): each old name's `KeyState` — its values — moves to
-    its new name, and both names' knobs leave the registry, so the next
-    `declare_keys` makes the new name's over the state it carries. A name
-    with no state is left alone."""
-    state = _key_state(r)
-    moved = {new: state.pop(old) for old, new in renames.items() if old in state}
-    state.update(moved)
-    for name in {*renames, *moved}:
-        for pid in key_ids(name):
-            if pid in r:
-                r.remove(pid)
-
-
-def declare_keys(r: Registry, names: Iterable[str]) -> list[str]:
-    """Black is clear's knobs, as `declare_mattes` does the
-    mattes': for each node `names` keys, `level` 0–1 (0.02), `soft` 0–1
-    (0.1), `measure` (peak, luma), `feather` 0–32 px (0), `keep` (on) and
-    `invert` (off) — group `key` (a patch group), modulatable — over a
-    `KeyState` made when first declared and kept while the name stays;
-    those of every node no longer keyed dropped, with their states. Returns
-    the ids that appeared or went."""
-    state = _key_state(r)
-    want = {n: key_ids(n) for n in names}
-    keep = {pid for ids in want.values() for pid in ids}
-    changed: list[str] = []
-    for p in [p for p in r if p.group == KEY_GROUP and p.id not in keep]:
-        r.remove(p.id)
-        changed.append(p.id)
-    for name in [n for n in state if n not in want]:
-        del state[name]
-    for name, ids in want.items():
-        st = state.get(name)
-        if st is None:
-            st = state[name] = KeyState()
-        for pid, key in zip(ids, _KEY_KEYS, strict=True):
-            if pid in r:
-                continue
-            label = f"{name} {_KEY_WORDS[key]}"
-            tip = _KEY_TIPS[key].format(name=name)
-            got = _attr(st, key)
-            if key == "measure":
-                r.enum(pid, label, *got, list(KEY_MEASURES), group=KEY_GROUP, tip=tip)
-            elif key == "ramp":
-                r.enum(pid, label, *got, list(KEY_RAMPS), group=KEY_GROUP, tip=tip)
-            elif key in ("keep", "invert"):
-                r.toggle(pid, label, *got, group=KEY_GROUP, tip=tip)
-            elif key == "feather":
-                r.continuous(pid, label, *got, lo=0.0, hi=KEY_FEATHER, group=KEY_GROUP,
-                             fmt=lambda v: f"{v:.0f} px", tip=tip)
-            else:
-                r.continuous(pid, label, *got, lo=0.0, hi=1.0, group=KEY_GROUP,
-                             fmt=lambda v: f"{v:.3f}", tip=tip)
-            changed.append(pid)
-    return changed
+def _key_param(r: Registry, name: str, st: KeyState, pid: str,
+               key: str) -> None:
+    """A keyed node's black is clear, param `key` (`level` 0–1 (0.02), `soft` 0–1 (0.1), `measure`
+    (peak, luma), `feather` 0–32 px (0), `keep` (on) and `invert` (off))."""
+    label = f"{name} {_KEY_WORDS[key]}"
+    tip = _KEY_TIPS[key].format(name=name)
+    got = _attr(st, key)
+    if key == "measure":
+        r.enum(pid, label, *got, list(KEY_MEASURES), group=KEY_GROUP, tip=tip)
+    elif key == "ramp":
+        r.enum(pid, label, *got, list(KEY_RAMPS), group=KEY_GROUP, tip=tip)
+    elif key in ("keep", "invert"):
+        r.toggle(pid, label, *got, group=KEY_GROUP, tip=tip)
+    elif key == "feather":
+        r.continuous(pid, label, *got, lo=0.0, hi=KEY_FEATHER, group=KEY_GROUP,
+                     fmt=lambda v: f"{v:.0f} px", tip=tip)
+    else:
+        r.continuous(pid, label, *got, lo=0.0, hi=1.0, group=KEY_GROUP,
+                     fmt=lambda v: f"{v:.3f}", tip=tip)
 
 
 # ---- the segments' values ----
 SEGMENT_GROUP = "segment"
 _SEGMENT_KEYS = ("mode", "quality", "feather", "smooth", "on", "sense", "learn")
-_SEGMENT_ID = re.compile(r"segment(?:\.(?:[2-9]|[1-9][0-9]+))?\.("
-                         + "|".join(_SEGMENT_KEYS) + ")")
-
-
-def segment_ids(name: str) -> list[str]:
-    """Segment node `name`'s params (`segment.2` → `segment.2.mode` …), in order."""
-    return [f"{name}.{k}" for k in _SEGMENT_KEYS]
-
-
-def is_segment_id(pid: str) -> bool:
-    """Is `pid` one of a segment's values — one that exists only while a
-    loadable patch's graph holds that segment? A loadable patch load sorts
-    such ids against the graph it lands, as it does a cut's."""
-    return bool(_SEGMENT_ID.fullmatch(pid))
-
-
-def _segment_state(r: Registry) -> dict[str, SegmentState]:
-    """The states the segment params write, segment name → `SegmentState`:
-    the view state's (`ViewState.segments`), kept by `build_registry` as
-    `r.segment_state`; a dict of the registry's own for one built without
-    a view (as `_cut_state`)."""
-    state = getattr(r, "segment_state", None)
-    if not isinstance(state, dict):
-        state = r.segment_state = {}
-    return state
 
 
 _SEGMENT_TIPS = {
@@ -2612,49 +2169,95 @@ _SEGMENT_TIPS = {
 }
 
 
-def declare_segments(r: Registry, names: Iterable[str]) -> list[str]:
-    """The segments' params, as `declare_cuts` does the cuts':
-    for each segment `names` holds, `mode` (person / motion / subject, not
-    modulatable: a model is not started per frame), `quality` (fast /
-    balanced / accurate, not modulatable likewise), `feather` 0–32 px,
-    `smooth` 0–1, `on`, and motion's `sense` 0–1 and `learn` 0.1–30 s —
-    group `segment` (a patch group: the loadable patch's) — over a
-    `SegmentState` made when first declared and kept while the name stays;
-    those of every segment no longer named dropped, with their states.
-    Returns the ids that appeared or went."""
-    state = _segment_state(r)
-    want = {n: segment_ids(n) for n in names}
-    keep = {pid for ids in want.values() for pid in ids}
-    changed: list[str] = []
-    for p in [p for p in r if p.group == SEGMENT_GROUP and p.id not in keep]:
-        r.remove(p.id)
-        changed.append(p.id)
-    for name in [n for n in state if n not in want]:
-        del state[name]
-    for name, ids in want.items():
-        st = state.get(name)
-        # (made only when missing — a live state is kept across a hot
-        # reload of `view`, its params bound to it: `declare_cuts`')
-        if st is None:
-            st = state[name] = SegmentState()
-        for pid, key in zip(ids, _SEGMENT_KEYS, strict=True):
-            if pid in r:
-                continue
-            label = f"{name} {key}"
-            tip = _SEGMENT_TIPS[key].format(name=name)
-            got = _attr(st, key)
-            if key in ("mode", "quality"):
-                choices = SEGMENT_MODES if key == "mode" else SEGMENT_QUALITY
-                r.enum(pid, label, *got, list(choices), group=SEGMENT_GROUP, tip=tip,
-                       modulatable=False)
-            elif key == "on":
-                r.toggle(pid, label, *got, group=SEGMENT_GROUP, tip=tip)
-            else:
-                lo, hi = {"feather": (0.0, SEGMENT_FEATHER),
-                          "learn": SEGMENT_LEARN}.get(key, (0.0, 1.0))
-                r.continuous(pid, label, *got, lo=lo, hi=hi, group=SEGMENT_GROUP, tip=tip)
-            changed.append(pid)
-    return changed
+def _segment_param(r: Registry, name: str, st: SegmentState, pid: str,
+                   key: str) -> None:
+    """A segment's param `key` (`mode` (person / motion / subject, not modulatable: a model is not
+    started per frame), `quality` (fast / balanced / accurate, not modulatable likewise),
+    `feather` 0–32 px, `smooth` 0–1, `on`, and motion's `sense` 0–1 and `learn` 0.1–30 s)."""
+    label = f"{name} {key}"
+    tip = _SEGMENT_TIPS[key].format(name=name)
+    got = _attr(st, key)
+    if key in ("mode", "quality"):
+        choices = SEGMENT_MODES if key == "mode" else SEGMENT_QUALITY
+        r.enum(pid, label, *got, list(choices), group=SEGMENT_GROUP, tip=tip,
+               modulatable=False)
+    elif key == "on":
+        r.toggle(pid, label, *got, group=SEGMENT_GROUP, tip=tip)
+    else:
+        lo, hi = {"feather": (0.0, SEGMENT_FEATHER),
+                  "learn": SEGMENT_LEARN}.get(key, (0.0, 1.0))
+        r.continuous(pid, label, *got, lo=lo, hi=hi, group=SEGMENT_GROUP, tip=tip)
+
+
+def _cloud_params(r: Registry, name: str, st: CloudState) -> None:
+    """A point cloud's params: its look (`size` in px, `scale` — its units in
+    the world's, its pose's scale —, `bright`, `colors`), its turn and place
+    (`_turn_params`: `yaw`, `pitch`, `pan.x`, `pan.y`) and its copies
+    (`_copy_params`: `instances`, `inst_*`), the shape's own two sets."""
+    g = CLOUD_GROUP
+    title = name.replace(".", " ").capitalize()
+    r.continuous(f"{name}.size", f"{title} point size", *_attr(st, "size"),
+                 lo=0.5, hi=12.0, fmt=lambda v: f"{v:.1f} px", group=g,
+                 tip="Each point's radius on screen, in pixels, whatever its depth.")
+    r.continuous(f"{name}.scale", f"{title} scale", *_attr(st, "scale"),
+                 lo=0.01, hi=10.0, log=True, fmt=lambda v: f"{v:.2f}×", group=g,
+                 tip="The cloud's size in the world: its own units in the world's "
+                     "(the shape's radius is 1), as the shape's zoom.")
+    r.continuous(f"{name}.bright", f"{title} brightness", *_attr(st, "bright"),
+                 lo=0.0, hi=2.0, fmt=lambda v: f"{v:.2f}", group=g,
+                 tip="The points' colour × this; 0 draws them black (they still hide "
+                     "what is behind them).")
+    r.toggle(f"{name}.colors", f"{title} colours", *_attr(st, "colors"), group=g,
+             modulatable=False,
+             tip="The cloud's own colours, when its source has them; off, every point "
+                 "is white.")
+    _turn_params(r, st, lambda k, n=name: f"{n}.{k}", lambda w, t=title: f"{t} {w.lower()}",
+                 g, "Where the cloud sits in the world, in shape radii: x right, y down.")
+    _copy_params(r, st, lambda k, n=name: f"{n}.{k}", lambda w, t=title: f"{t} {w.lower()}",
+                 g, CLOUD_INSTANCES_TIP)
+
+
+def _composite_param(r: Registry, name: str, st: CompositeState, pid: str, key: str) -> None:
+    """A composite's `under_alpha` 0–1: how opaque its `under` picture lies
+    over the ground."""
+    title = name.replace(".", " ").capitalize()
+    word = title.lower()
+    r.continuous(pid, f"{title} under alpha", *_attr(st, "under_alpha"), lo=0.0, hi=1.0,
+                 fmt=lambda v, t=word: f"{t} under {v:.2f}", group=COMPOSITE_GROUP,
+                 tip=f"How opaque {name}'s under picture lies over the ground: 0 none, "
+                     "1 all. Its over is laid on at its own opacity.")
+
+
+@dataclass(frozen=True)
+class NodeParams:
+    """How a kind's nodes keep their state and declare their params
+    (`declare_nodes`): a fresh state, the params' keys in order (each id
+    `<store id>.<key>`), and either a declaration per key (`param`) or one
+    of the whole node (`params`); `sid` the store id of a node's name (the
+    name itself; a keyed node's `<name>.key`)."""
+
+    state: Callable[[], Any]
+    keys: tuple[str, ...]
+    param: Callable[[Registry, str, Any, str, str], None] | None = None
+    params: Callable[[Registry, str, Any], None] | None = None
+    sid: Callable[[str], str] = lambda name: name
+
+
+# every kind whose nodes keep their state in the store, by its group, in the
+# order a load declares them (`loadable.GraphSection`)
+NODE_PARAMS: dict[str, NodeParams] = {
+    SWITCH_GROUP: NodeParams(SwitchState, ("select",), _switch_param),
+    RESIZE_GROUP: NodeParams(ResizeState, _RESIZE_KEYS, _resize_param),
+    DELAY_GROUP: NodeParams(DelayState, _DELAY_KEYS, _delay_param),
+    MATTE_GROUP: NodeParams(MatteState, _MATTE_KEYS, _matte_param),
+    CUT_GROUP: NodeParams(CutState, _CUT_KEYS, _cut_param),
+    HANDMASK_GROUP: NodeParams(HandMaskState, _HANDMASK_KEYS, _handmask_param),
+    BODYMASK_GROUP: NodeParams(BodyMaskState, _BODYMASK_KEYS, _bodymask_param),
+    SEGMENT_GROUP: NodeParams(SegmentState, _SEGMENT_KEYS, _segment_param),
+    KEY_GROUP: NodeParams(KeyState, _KEY_KEYS, _key_param, sid=key_state_id),
+    CLOUD_GROUP: NodeParams(CloudState, _CLOUD_KEYS, params=_cloud_params),
+    COMPOSITE_GROUP: NodeParams(CompositeState, ("under_alpha",), _composite_param),
+}
 
 
 def build_registry(view, control, audio, bank=None, fx=None,
@@ -2972,16 +2575,17 @@ def build_patch(view, bank=None, fx=None, ghost=None, media=None, *,
     # loadable patch's save reads the spin's pose from and its load sets it on
     # (`ViewState.pose` / `set_pose`; a registry without a view is posed by none)
     r.view = view
-    # The switches' picks live on the view state the renderer
-    # reads (`ViewState.switch`); their params come with the loadable patch's graph
-    picks = getattr(view, "switch", None)
-    if not isinstance(picks, dict):
-        picks = {}
+    # Each node's state lives on the view state the renderer reads
+    # (`ViewState.nodes`); the params over it come with the loadable patch's
+    # graph (`declare_nodes`)
+    store = getattr(view, "nodes", None)
+    if not isinstance(store, dict):
+        store = {}
         try:
-            view.switch = picks
+            view.nodes = store
         except AttributeError:            # (a view without the field: the registry's own)
             pass
-    r.switch_state = picks
+    r.node_state = store
     # The base chase, held. The deck's meta control, so every deck has
     # its own: a pad's BACK (the factory row) or a learned button presses it, and it is `Deck.chase`'s
     # road: `base_chase` with this deck's undo (`chase_undo`)
@@ -2990,78 +2594,6 @@ def build_patch(view, bank=None, fx=None, ghost=None, media=None, *,
              tip="While held, whatever the performers are doing to the look is written "
                  "into its values; let go and the look stays where they left it. One undo "
                  "step per hold.")
-    # The delays' rate likewise (`ViewState.delay`)
-    delays = getattr(view, "delay", None)
-    if not isinstance(delays, dict):
-        delays = {}
-        try:
-            view.delay = delays
-        except AttributeError:            # (a view without the field: the registry's own)
-            pass
-    r.delay_state = delays
-    # The resizes' values likewise (`ViewState.resize`)
-    sizes = getattr(view, "resize", None)
-    if not isinstance(sizes, dict):
-        sizes = {}
-        try:
-            view.resize = sizes
-        except AttributeError:            # (a view without the field: the registry's own)
-            pass
-    r.resize_state = sizes
-    # The mattes' values likewise (`ViewState.mattes`)
-    mattes = getattr(view, "mattes", None)
-    if not isinstance(mattes, dict):
-        mattes = {}
-        try:
-            view.mattes = mattes
-        except AttributeError:            # (a view without the field: the registry's own)
-            pass
-    r.matte_state = mattes
-    # The keyed nodes' black is clear likewise (`ViewState.keys`)
-    keys = getattr(view, "keys", None)
-    if not isinstance(keys, dict):
-        keys = {}
-        try:
-            view.keys = keys
-        except AttributeError:            # (a view without the field: the registry's own)
-            pass
-    vars(r)["key_state"] = keys       # (as `_key_state`)
-    # The cuts' values likewise (`ViewState.cuts`)
-    cuts = getattr(view, "cuts", None)
-    if not isinstance(cuts, dict):
-        cuts = {}
-        try:
-            view.cuts = cuts
-        except AttributeError:            # (a view without the field: the registry's own)
-            pass
-    r.cut_state = cuts
-    # the hand masks' values likewise (`ViewState.handmasks`)
-    handmasks = getattr(view, "handmasks", None)
-    if not isinstance(handmasks, dict):
-        handmasks = {}
-        try:
-            view.handmasks = handmasks
-        except AttributeError:            # (a view without the field: the registry's own)
-            pass
-    vars(r)["handmask_state"] = handmasks       # (as `_key_state`)
-    # the body masks' values likewise (`ViewState.bodymasks`)
-    bodymasks = getattr(view, "bodymasks", None)
-    if not isinstance(bodymasks, dict):
-        bodymasks = {}
-        try:
-            view.bodymasks = bodymasks
-        except AttributeError:            # (a view without the field: the registry's own)
-            pass
-    vars(r)["bodymask_state"] = bodymasks
-    # The segments' values likewise (`ViewState.segments`)
-    segments = getattr(view, "segments", None)
-    if not isinstance(segments, dict):
-        segments = {}
-        try:
-            view.segments = segments
-        except AttributeError:            # (a view without the field: the registry's own)
-            pass
-    r.segment_state = segments
     fmt_speed = lambda x: "stop" if x <= 0 else f"{x:.3f}" if x < 1 else f"{x:.2f}"
 
     # ---- view ----
@@ -3272,22 +2804,6 @@ def build_patch(view, bank=None, fx=None, ghost=None, media=None, *,
     # show, so the first eye stands in front of the world, unorbited)
     _eye_params(r, view, "eye", "Eye", orbit=False)
 
-    # ---- the point clouds: each cloud node's look, pose and copies
-    # are declared from the loadable patch's graph (`declare_clouds`), as a
-    # matte's — none here
-    clouds = getattr(view, "clouds", None)
-    if not isinstance(clouds, dict):
-        clouds = {}
-        if view is not None:
-            view.clouds = clouds
-    r.cloud_state = clouds
-    # each composite's values, likewise (`declare_composites`)
-    composites = getattr(view, "composites", None)
-    if not isinstance(composites, dict):
-        composites = {}
-        if view is not None:
-            view.composites = composites
-    r.composite_state = composites
     # a scene past the first's eye, likewise (`declare_scenes`)
     eyes = getattr(view, "eyes", None)
     if not isinstance(eyes, dict):

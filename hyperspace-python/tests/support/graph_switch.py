@@ -13,10 +13,10 @@ def section(*pairs, nodes=()):
 
 
 def _empty(select=None, **kw):
-    from hyperspace.view import ViewState
+    from hyperspace.view import SwitchState, ViewState
 
     s = ViewState(lines=False, points=False, faces=False, **kw)
-    s.switch = dict(select or {})
+    s.nodes.update({name: SwitchState(k) for name, k in (select or {}).items()})
     return s
 
 

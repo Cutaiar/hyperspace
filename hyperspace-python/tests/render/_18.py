@@ -78,7 +78,7 @@ def dim_frames(ctx, r, dim, frames=4, t0=2.0, spin=0.0):
         r.dim = dim
     s = ViewState(shape=10, ang=list(VIEW["ang"]), yaw=VIEW["yaw"],
                   pitch=VIEW["pitch"], faces=True, pattern=2)
-    s.delay = {"delay": DelayState(depth=ECHOES)}
+    s.nodes["delay.1"] = DelayState(depth=ECHOES)
     for k in range(frames):
         s.ang = [a + spin for a in s.ang]
         target.use()

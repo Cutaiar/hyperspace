@@ -118,9 +118,9 @@ def test_the_switch_spawn_is_over_the_patchs_channels(tmp_path):
     rig, e, _ = free_rig(tmp_path, ("channel.c", "pattern.media"), nodes=[_channel("a")])
     assert e.switch_channels("pattern.media") is None
     wires = rig.loaded_patch.document("x")["graph"]["wires"]
-    ins = sorted((x["to"], x["from"]) for x in wires if x["to"].startswith("switch.in"))
-    assert ins == [("switch.in1", "channel.a"), ("switch.in2", "channel.c")]
-    assert rig.reg["switch.select"].value == 2
+    ins = sorted((x["to"], x["from"]) for x in wires if x["to"].startswith("switch.1.in"))
+    assert ins == [("switch.1.in1", "channel.a"), ("switch.1.in2", "channel.c")]
+    assert rig.reg["switch.1.select"].value == 2
     assert list(rig.reg.media.channels) == ["a", "c"]
 
 

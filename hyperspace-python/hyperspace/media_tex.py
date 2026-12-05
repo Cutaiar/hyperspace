@@ -135,7 +135,7 @@ void main() {
 
 @dataclass(frozen=True)
 class Key:
-    """A keyed node's black is clear (`key.<node>.*`,
+    """A keyed node's black is clear (`<node>.key.*`,
     `view.KeyState`) as a key pass reads it, held to its ranges: `measure`
     an index into `view.KEY_MEASURES`, `level` and `soft` the ramp, `keep`
     keep colour, `feather` px, `invert`, `ramp` (smooth or linear). Hashable: part of a frame cache key."""

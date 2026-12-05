@@ -112,11 +112,11 @@ def test_a_brick_takes_the_screens_shape_about_the_centre():
 
 def test_a_clouds_copies_integrate_their_rate_as_the_shapes():
     s = ViewState()
-    s.clouds["cloud"] = CloudState(inst_rate=2.0)
+    s.nodes["cloud.1"] = CloudState(inst_rate=2.0)
     s.integrate(0.5)
-    assert s.clouds["cloud"].inst_phase == pytest.approx(1.0)
+    assert s.nodes["cloud.1"].inst_phase == pytest.approx(1.0)
     s.seed_phases(3.0)
-    assert s.clouds["cloud"].inst_phase == pytest.approx(6.0)
+    assert s.nodes["cloud.1"].inst_phase == pytest.approx(6.0)
 
 
 @pytest.mark.parametrize("layout", LATTICES, ids=[F.NAMES[k] for k in LATTICES])

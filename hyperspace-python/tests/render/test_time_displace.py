@@ -55,10 +55,10 @@ def _section(depth: float):
     return {"frame": "wired",
             "nodes": [{"kind": "effect", "file": f} for f in ("colour", TD, "read", "line")]
             + [{"kind": "delay"}],
-            "wires": [{"from": "colour", "to": "delay.image"},
+            "wires": [{"from": "colour", "to": "delay.1.image"},
                       {"from": "colour", "to": f"{TD}.image"},
-                      {"from": "delay", "to": f"{TD}.stack"},
-                      {"from": "delay", "to": "read.stack"},
+                      {"from": "delay.1", "to": f"{TD}.stack"},
+                      {"from": "delay.1", "to": "read.stack"},
                       {"from": "line", "to": "read.at", "depth": depth},
                       {"from": TD, "to": "output.1.image"},
                       {"from": "read", "to": "output.2.image"}]}
@@ -80,13 +80,13 @@ def _run(ctx, fx_dir: Path, at: float, depth: float):
     v["read"].update({"on": True, "mix": 1.0, "at": at, "between": 0})
     v["line"].update({"on": True, "angle": 0.0, "scale": 1.0, "out": 0})
     s = _faces()
-    s.delay["delay"] = DelayState(depth=32, frames=1)
+    s.nodes["delay.1"] = DelayState(depth=32, frames=1)
     for i in range(FRAMES):
         v["colour"]["hue"] = (i * 0.013) % 1.0          # a slow sweep: no hue wraps between frames
         views = [View(Switches(), SIZE, target=_fbo(ctx, *SIZE)) for _ in range(2)]
         r.draw_outputs(s, *SIZE, 1.0, views, t_now=1.0 + i / HZ)
         assert ctx.error == "GL_NO_ERROR"
-    got = r.delay_pair("delay").stack.read()
+    got = r.delay_pair("delay.1").stack.read()
     return [_px(x.target)[SIZE[1] // 2, :, :3] for x in views], got["ages"]
 
 

@@ -23,10 +23,10 @@ def _wiring(*pairs, nodes=()):
 
 def test_the_signature_follows_what_the_outputs_and_sinks_read():
     """Two frames alike but for what a delay writes (`scene` or
-    `composite -> delay.image`) differ in `signature`: the sinks are read by
+    `composite -> delay.1.image`) differ in `signature`: the sinks are read by
     their chains."""
-    head = (("shape", "scene.geometry"), ("channel.a", "composite.under"),
-            ("scene", "composite.over"), ("composite", "output.all.image"))
+    head = (("shape", "scene.geometry"), ("channel.a", "composite.1.under"),
+            ("scene", "composite.1.over"), ("composite.1", "output.all.image"))
 
     def sig(*pairs, nodes=()):
         spec = G.read_graph(wired(*head, *pairs, nodes=[{"kind": "composite"}, *nodes]))
@@ -35,12 +35,12 @@ def test_the_signature_follows_what_the_outputs_and_sinks_read():
         return G.signature(G.build_graph(views(2), spec.wiring()))
 
     d = [{"kind": "delay"}]
-    assert (sig(("scene", "delay.image"), ("delay", "output.2.image"), nodes=d)
-            != sig(("composite", "delay.image"), ("delay", "output.2.image"), nodes=d))
+    assert (sig(("scene", "delay.1.image"), ("delay.1", "output.2.image"), nodes=d)
+            != sig(("composite.1", "delay.1.image"), ("delay.1", "output.2.image"), nodes=d))
 
 
 def _renamed(n, channel="a"):
-    comp = "composite" if n == 1 else f"composite.{n}"
+    comp = "composite.1" if n == 1 else f"composite.{n}"
     spec = G.read_graph(wired(("shape", "scene.geometry"), ("scene", f"{comp}.under"),
                               (f"channel.{channel}", f"{comp}.over"), (comp, "output.all.image"),
                               nodes=[{"kind": "composite", "instance": n}]))
@@ -94,8 +94,8 @@ def test_the_output_and_graph_words_say_what_the_wires_draw():
     assert output_shows(S(), True, True, 1.0, glass) == ("hands as lines", "")
     assert output_shows(S(scene=False), True, True, 1.0, inside)[1] == "no hand"
     # a hands layer through the effects: a composite whose over is the layer
-    thru = _wiring(("shape", "scene.geometry"), ("scene", "composite.under"),
-                   ("hands.layer", "composite.over"), ("composite", "output.all.image"),
+    thru = _wiring(("shape", "scene.geometry"), ("scene", "composite.1.under"),
+                   ("hands.layer", "composite.1.over"), ("composite.1", "output.all.image"),
                    nodes=[{"kind": "composite"}])
     assert output_shows(S(), True, False, 1.0, thru) == ("scene", "")
     assert output_shows(S(), True, True, 1.0, thru) == (
@@ -105,7 +105,7 @@ def test_the_output_and_graph_words_say_what_the_wires_draw():
         assert output_shows(S(), True, True, 1.0, laid) == (
             f"scene + hands over the effects · {words}", "")
     two = _wiring(("shape", "scene.geometry"), ("hands", "scene.geometry"),
-                  ("hands.2.layer", "composite.over"), ("composite", "output.all.image"),
+                  ("hands.2.layer", "composite.1.over"), ("composite.1", "output.all.image"),
                   nodes=[{"kind": "composite"}, {"kind": "hands", "instance": 2}])
     assert output_shows(S(), True, True, 0.5, two) == (
         "hands through the effects (2) · 50%", "")

@@ -58,7 +58,7 @@ from dataclasses import dataclass
 from imgui_bundle import imgui
 
 from . import ui, undo
-from .graph import channel_name
+from .graph import channel_name, key_state_id
 from .media import pool, publish
 from .media.adapters import VIDEO_EXT
 from .media.channels import BIN, EMPTY
@@ -999,7 +999,7 @@ def _key(panel, c: str) -> None:
                    "so what is under it shows through (GRAPH: the node's menu, the same).")
     if changed and want != on:
         set_keyed(panel, c, want)
-    pre = f"key.{channel_name(c)}."
+    pre = f"{key_state_id(channel_name(c))}."
     if not on or f"{pre}level" not in panel.reg:
         return
     if imgui.begin_table(f"##media.{c}.key", 2, imgui.TableFlags_.sizing_stretch_same):

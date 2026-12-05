@@ -438,7 +438,7 @@ def test_a_deck_dreams_when_its_graph_holds_a_dream_on():
 
 @pytest.mark.slow
 def test_after_a_resize_it_dreams_at_the_resized_size(ctx):
-    section = wired(("colour", "resize.image"), ("resize", "dream.image"),
+    section = wired(("colour", "resize.1.image"), ("resize.1", "dream.image"),
                     ("dream", "output.1.image"), others=[{"kind": "resize"}])
     fake = Fake()
     r = _rig(ctx, section, source=fake)
@@ -474,8 +474,8 @@ def test_end_to_end_offscreen(dream_mod, tmp_path):
     alone = G.read_graph({"frame": "wired",
                           "nodes": [{"kind": "resize"}, {"kind": "effect", "file": "dream"}],
                           "wires": [{"from": "shape", "to": "scene.geometry"},
-                                    {"from": "scene", "to": "resize.image"},
-                                    {"from": "resize", "to": "dream.image"},
+                                    {"from": "scene", "to": "resize.1.image"},
+                                    {"from": "resize.1", "to": "dream.image"},
                                     {"from": "dream", "to": "output.all.image"}]},
                          effects=set(FxState().specs))
     assert not alone.notes, alone.notes
@@ -488,7 +488,7 @@ def test_end_to_end_offscreen(dream_mod, tmp_path):
         s = ViewState(shape=10, faces=True, pattern=2, bright=1.3, speed=3.0)
         s.ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
         s.yaw, s.pitch = 0.4, 0.25
-        s.resize["resize"] = ResizeState(size=RESIZE_SIDES.index(512))
+        s.nodes["resize.1"] = ResizeState(size=RESIZE_SIDES.index(512))
         return fbo, r, s
 
     def run(fbo, r, s, worker, frames=90):

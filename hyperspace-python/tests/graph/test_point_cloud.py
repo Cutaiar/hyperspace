@@ -30,15 +30,15 @@ def test_the_cloud_draws_its_points_where_the_shared_camera_puts_them(ctx, tmp_p
     vs = views(ctx, S())
     s = cloud_view()
     pic = cloud_draw(ctx, r, vs, s, reg)
-    assert "cloud" in r._graph.nodes
+    assert "cloud.1" in r._graph.nodes
     cloud = reg.clouds["cloud:scan"]
-    assert r.stats["clouds"] == {"cloud": cloud.n} and cloud.n >= 96
-    xy, cw = project(cloud.points, s.clouds["cloud"].scale)
+    assert r.stats["clouds"] == {"cloud.1": cloud.n} and cloud.n >= 96
+    xy, cw = project(cloud.points, s.nodes["cloud.1"].scale)
     assert (cw > 0).all()
     inside = (xy[:, 0] > 3) & (xy[:, 0] < W - 3) & (xy[:, 1] > 3) & (xy[:, 1] < H - 3)
     assert inside.sum() > 0.9 * cloud.n
     cols = np.rint(np.clip(cloud.colors, 0, 1) * 255).astype(int)
-    rad = s.clouds["cloud"].size
+    rad = s.nodes["cloud.1"].size
     checked = 0
     for k in np.flatnonzero(inside)[::7]:
         x, y = int(xy[k, 0]), int(xy[k, 1])
@@ -91,12 +91,12 @@ def test_the_cloud_is_copied_and_fitted_as_the_shape_is(ctx, tmp_path):
     vs = views(ctx, S())
     eye = eye_matrix(W, H, EYE_FOV, EYE_DISTANCE)
     one = cloud_draw(ctx, r, vs, cloud_view({"size": 1.0}), reg)
-    assert r.stats["clouds"]["cloud"] == reg.clouds["cloud:scan"].n
+    assert r.stats["clouds"]["cloud.1"] == reg.clouds["cloud:scan"].n
     two_s = cloud_view({"size": 1.0, "instances": 2, "scale": 0.1})
     two = cloud_draw(ctx, r, vs, two_s, reg)
     n = reg.clouds["cloud:scan"].n
-    assert r.stats["clouds"]["cloud"] == 2 * n
-    rows = r._copies_of(two_s.clouds["cloud"], W, H, np.zeros((0, 3)), eye, 1.0)
+    assert r.stats["clouds"]["cloud.1"] == 2 * n
+    rows = r._copies_of(two_s.nodes["cloud.1"], W, H, np.zeros((0, 3)), eye, 1.0)
     assert len(rows) == 2 and rows[0][0] != rows[1][0]
     drawn = lit(two)
     for cx, cy, k, _ in rows:          # each copy's points about its own centre
@@ -107,11 +107,11 @@ def test_the_cloud_is_copied_and_fitted_as_the_shape_is(ctx, tmp_path):
         assert np.percentile(near, 95) < 2.5
     assert not (one == two).all()
     none = cloud_draw(ctx, r, vs, cloud_view({"instances": 0}), reg)
-    assert r.stats["clouds"]["cloud"] == 0 and not none[..., :3].any()
+    assert r.stats["clouds"]["cloud.1"] == 0 and not none[..., :3].any()
 
     s = cloud_view({"size": 1.0, "inst_fit": True})
     cloud_draw(ctx, r, vs, s, reg)
-    st = s.clouds["cloud"]
+    st = s.nodes["cloud.1"]
     rows = r._copies_of(G._Sized(st, 0.0), W, H, np.zeros((0, 3)), eye, 1.0)
     pts = reg.clouds["cloud:scan"].points.astype(np.float64)
     box = np.array([[x, y, z] for x in (pts[:, 0].min(), pts[:, 0].max())
@@ -123,7 +123,7 @@ def test_the_cloud_is_copied_and_fitted_as_the_shape_is(ctx, tmp_path):
     assert (cw > 0).all()
     assert ((xy[:, 0] >= 0) & (xy[:, 0] < W) & (xy[:, 1] >= 0) & (xy[:, 1] < H)).all()
     assert k < rows[0][2]                    # smaller than a shape-sized copy's
-    assert r.stats["clouds"]["cloud"] == reg.clouds["cloud:scan"].n
+    assert r.stats["clouds"]["cloud.1"] == reg.clouds["cloud:scan"].n
 
 
 def test_a_missing_cloud_draws_nothing_raises_nothing_and_says_why(ctx, tmp_path):
@@ -137,13 +137,13 @@ def test_a_missing_cloud_draws_nothing_raises_nothing_and_says_why(ctx, tmp_path
     missing = registry(tmp_path, copy=False)
     r = clouded(ctx, missing)
     got = cloud_draw(ctx, r, views(ctx, S()), s, missing)
-    assert "cloud" in r._graph.nodes and r.stats["clouds"] == {"cloud": 0}
+    assert "cloud.1" in r._graph.nodes and r.stats["clouds"] == {"cloud.1": 0}
     assert "cloud_error" not in r.stats
     assert (got == want).all()
 
     r2 = clouded(ctx, devices.DeviceRegistry([], devices.Context(home=tmp_path)))
     got2 = cloud_draw(ctx, r2, views(ctx, S()), s)        # (a node whose device is not listed)
-    assert r2.stats["clouds"] == {"cloud": 0} and (got2 == want).all()
+    assert r2.stats["clouds"] == {"cloud.1": 0} and (got2 == want).all()
     r4 = rig(ctx, effects=(), hands=False)              # no cloud node: the devices add none
     r4.cloud_source = registry(tmp_path)
     got4 = cloud_draw(ctx, r4, views(ctx, S()), s, r4.cloud_source)

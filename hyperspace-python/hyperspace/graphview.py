@@ -37,7 +37,9 @@ this one read the same rows, so an edit on either is on both next frame.
   owner's words (`label_of`, `LABELS`) and hovered by what each is
   (`hover_of`, `HOVERS`), their ports a wired frame's (`graph.WIRED_TAKES`,
   ``rin:lookback/capture``) and, as input ports, the params of the node
-  that owns them (`OWNERS`, the one table); ``render:output.all`` and each
+  that owns them (read off the param's id for an id-rule node and any
+  keyed node's black is clear, `view.node_owner`; `OWNERS` for the other
+  kinds); ``render:output.all`` and each
   window ``render:output.<n>`` always (the look's orbit camera has no
   node: `camera.*` is the shape's, `eye.*` a scene's); a node the section
   declares or wires that reaches nothing (`unreached`) ``faint``
@@ -159,6 +161,7 @@ from .routing import (
     row_words,
 )
 from .schema import group_number
+from .view import node_owner
 
 # signal kinds a port and a cable carry: values and triggers, then image,
 # geometry and mask
@@ -441,12 +444,6 @@ def _output_owner(pid: str, ctx: _Ctx) -> str | None:
     return None
 
 
-def _cloud_owner(pid: str, ctx: _Ctx) -> str | None:
-    # `cloud[.<n>].<key>` on its cloud's node (`cloud.pan.x` is cloud 1's)
-    seg = pid.split(".")
-    return f"cloud.{seg[1]}" if len(seg) >= 3 and seg[1].isdecimal() else "cloud"
-
-
 def _media_owner(pid: str, ctx: _Ctx) -> str | None:
     # `media.<c>.<key>` on channel c's node, there whatever the
     # render graph holds (`build` adds the eight): `channel.<c>`
@@ -460,62 +457,27 @@ def _view_owner(pid: str, ctx: _Ctx) -> str | None:
     return "pattern" if patches.is_pattern_view_key(pid.partition(".")[2]) else "shape"
 
 
-def _switch_owner(pid: str, ctx: _Ctx) -> str | None:
-    # `switch[.<n>].select` on its switch's node
-    return pid.rpartition(".")[0] or None
-
-
-def _resize_owner(pid: str, ctx: _Ctx) -> str | None:
-    # `resize[.<n>].<key>` on its resize's node
-    return pid.rpartition(".")[0] or None
-
-
-def _key_owner(pid: str, ctx: _Ctx) -> str | None:
-    # `key.<node>.<knob>`, black is clear's knobs, on the node keyed
-    name = pid.removeprefix("key.").rpartition(".")[0]
-    return name or None
-
-
-# a param's group → the canvas node that owns it: a node id, or a rule
-# over the param id (an instance's number, an effect's name). The ids are
-# the wired frame's, the params keep theirs (`graph.param_prefix`:
-# `ghost.2.*` hands 2's; the dream's are an effect's, `fx.dream.*`). A node
-# the section does not name (no look-back, no composite) leaves the param
-# to its group's node. The look's one orbit camera has no node of its own:
-# `camera.*` is the shape's world pose and `eye.*` the first scene's eye.
-# A group not listed here has no render node: a node per group
-# (`group:<group>`)
+# a param's group → the canvas node that owns it, for the kinds whose
+# params are not `<node id>.<key>` (a node of an id-rule kind, and a keyed
+# node's black is clear, is read off its id: `params.node_of_param`): a node
+# id, or a rule over the param id (an instance's number, an effect's name).
+# The shape and the pattern own the view state's `view.*`, `rot.*` and
+# `camera.*`; a scene its eye; the hands `ghost[.n].*`; the dream's are an
+# effect's, `fx.dream.*`. A group not listed has no render node: a node per
+# group (`group:<group>`)
+# DEBT: world-ownership-tables-disagree
 OWNERS: dict[str, str | Callable[[str, _Ctx], str | None]] = {
     "view": _view_owner,
     "rot": "shape",
-    # the faces pattern's eight inputs (`pattern.mod.k`: scale, glow, warp,
-    # speed, colour, sharp …) on the pattern node, with its selector, its mix
-    # and its media
+    # the faces pattern's eight inputs (`pattern.mod.k`) on the pattern node,
+    # with its selector, its mix and its media
     "pattern": "pattern",
-    # a composite's under alpha on its node, a switch's pick on its switch
-    "composite": _switch_owner,
-    "switch": _switch_owner,
-    "resize": _resize_owner,
-    # `delay[.<n>].<key>` on its delay's node (the resize's rule)
-    "delay": _resize_owner,
-    # `matte[.<n>].<key>` on its matte's node (the resize's rule)
-    "matte": _resize_owner,
-    # `cut[.<n>].<key>` on its cut's node (the resize's rule)
-    "cut": _resize_owner,
-    # `segment[.<n>].<key>` on its segment's node (the resize's rule)
-    "segment": _resize_owner,
-    # `handmask[.<n>].<key>` on its hand mask's node (the resize's rule)
-    "handmask": _resize_owner,
-    # `bodymask[.<n>].<key>` on its body mask's node, likewise
-    "bodymask": _resize_owner,
     "ghost": _hands_owner,
-    "cloud": _cloud_owner,
     "fx": _effect_owner,
     "camera": "shape",          # its world pose and scale — not a camera
     "eye": _eye_owner,          # …the eye is the scene's: what its geometries are seen through
     "output": _output_owner,
     "media": _media_owner,
-    "key": _key_owner,
 }
 
 
@@ -529,10 +491,12 @@ class _Ctx:
 def render_owner(p: Param, ctx: _Ctx) -> str | None:
     """The render node (`render:<name>`) that owns param `p`, or None: no
     render node does (or not in this graph)."""
-    rule = OWNERS.get(p.group)
-    if rule is None:
-        return None
-    name = rule(p.id, ctx) if callable(rule) else rule
+    name = node_owner(p.id)
+    if name is None:
+        rule = OWNERS.get(p.group)
+        if rule is None:
+            return None
+        name = rule(p.id, ctx) if callable(rule) else rule
     if name is None or name not in ctx.names:
         return None
     return f"render:{name}"
@@ -999,7 +963,7 @@ FEEDBACK_LOOP_SAID = ("feedback: {comp} → {delay} → {fx} → {comp} under �
 FEEDBACK_UNWIRED = (" — left unwired: {comp}.over (wire a picture into it) and the composite's "
                     "picture")
 # the picker's feedback on a scene whose picture is not one thing: refused
-# (never a dead `scene → composite.over` nothing pulls)
+# (never a dead `scene → composite.<n>.over` nothing pulls)
 FEEDBACK_MANY_FEEDS = ("{src} feeds {n} picture ports: say which — starters ▸ feedback on that "
                        "cable, or add feedback after on {src}")
 FEEDBACK_NO_FEED = "{src} feeds no picture port: wire its picture somewhere first"
@@ -1163,9 +1127,10 @@ def label_of(name: str, slots=()) -> str:
 
 
 def params_of(name: str) -> str:
-    """The prefix node `name`'s params are found by (`graph.
-    param_prefix` — params keep their ids); an effect's slot's knobs are
-    its effect's (`fx.<effect>`)."""
+    """The prefix the params of node `name` of a kind not under the id rule
+    are found by (`graph.param_prefix`: `hands.2` → `ghost.2`); an effect's
+    slot's knobs are its effect's (`fx.<effect>`). An id-rule node's params
+    are read off their ids (`param_ids`), and its prefix is its id."""
     kind = kind_of(name)
     if kind == "slot":
         return f"fx.{rgraph.effect_of(name)}"
@@ -1191,10 +1156,15 @@ def param_ids(reg, nid: str) -> list[str]:
     asked when something moves, never per frame. The panel's selection and node
     mode's rows both read this, so a node has one list of params."""
     name = nid.partition(":")[2] if nid.startswith("render:") else nid
-    pre = params_of(name)
-    ids = [p.id for p in reg if not p.alias and (p.id == pre or _under(p.id, pre))]
-    # a keyed node's black is clear knobs (`key.<name>.*`) after its own
-    ids += [p.id for p in reg if _under(p.id, f"key.{name}")]
+    # a node's own params, read off their ids (`params.node_owner`: an
+    # id-rule node's `<id>.<key>`, a keyed node's `<id>.key.<knob>`)
+    own = [p.id for p in reg if not p.alias and node_owner(p.id) == name]
+    ids = []
+    if rgraph.node_number(name) is None:
+        pre = params_of(name)
+        ids = [p.id for p in reg if not p.alias and (p.id == pre or _under(p.id, pre))
+               and node_owner(p.id) is None]
+    ids += own
     if kind_of(name) == "scene":   # each scene's eye is its own (`_eye_owner`):
         # `eye.*` the first scene's, `eye.<n>.*` scene n's
         ids += [p.id for p in reg if not p.alias and _under(p.id, eye_prefix(name))]
@@ -2878,7 +2848,7 @@ def returns(view: View, lay: Layout) -> set[str]:
     of a wrapped chain to a later one (none under the flow layout, which
     wraps nothing: every row is 0); a picture the
     scene made, taken back into a sink that sits left of where it was made
-    (`TAKEN_BACK`: `scene → acid.2 → switch.in1`; into the faces or the
+    (`TAKEN_BACK`: `scene → acid.2 → switch.<n>.in1`; into the faces or the
     pattern such a picture is a loop — the scene draws
     them — and is never built) — a picture made of the media alone sits
     with the media (`media_made`), so its wire runs right; and
@@ -3747,7 +3717,7 @@ def _boundary(view: View, g: VGroup, mem) -> None:
 def pin_picture(view: View, pin: str) -> str | None:
     """The render node that makes the picture on output pin `pin`, when it
     isn't the pin's canvas node: a segment's `fg` or `bg` (`rout:segment.fg`
-    is `segment.fg`, a node the build makes; the canvas node's own thumbnail
+    is `segment.<n>.fg`, a node the build makes; the canvas node's own thumbnail
     is its matte). None for any other pin."""
     name = pin.removeprefix("rout:")
     return name if name != pin and rgraph.segment_pin(name) is not None \
@@ -6016,8 +5986,9 @@ def _node_name(e: dict) -> str | None:
         return rgraph.channel_name(c) if isinstance(c, str) else None
     # (`lookback` may be declared again: `lookback.2` — an old frame's, which a
     # load makes public parts)
-    if kind in ("composite", "switch", "delay", "resize", "matte", "cut", "segment",
-                "lookback", "cloud", "handmask", "bodymask", "scene"):
+    if kind in rgraph.ID_RULE_KINDS:
+        return rgraph.node_name(kind, n) if n >= 1 else None
+    if kind in ("lookback", "scene"):
         return kind if n == 1 else f"{kind}.{n}"
     if kind in rgraph.FRAME_KINDS:
         return kind
@@ -6365,20 +6336,20 @@ def render_starter(edit: Edit, which: str = "scene", cable=None) -> str | None:
       the section has them) — plain faces, no pattern wire.
     - **tracers**: a new delay keeping 8 pictures at 30
       Hz read by a new Trail laid add, added on the picture by a new
-      composite (blend add): `picture → delay.image`, `delay → trail.stack`,
-      `picture → composite.under`, `trail → composite.over`, the composite
+      composite (blend add): `picture → delay.<n>.image`, `delay → trail.stack`,
+      `picture → composite.<n>.under`, `trail → composite.<n>.over`, the composite
       where the picture went. Never refused for a second: each is its own.
     - **tracers+dream**: the same with `trail → dream.image`, `dream →
       composite.over`.
-    - **dream**: `picture → dream.image`, `→ composite.under`, `dream →
+    - **dream**: `picture → dream.image`, `→ composite.<n>.under`, `dream →
       composite.over` (blend over: the dream is its picture, dreamed).
     - **cut-out**: a new segment and a new composite,
-      `channel.a → segment.image`, `segment.fg → composite.over`, `scene →
+      `channel.a → segment.<n>.image`, `segment.<n>.fg → composite.<n>.over`, `scene →
       composite.under`, `composite → output.all.image` — never refused.
     - **feedback**: a delay loop with a blend — a
       new composite spliced onto the cable by the insert table (`picture →
       composite.over`, `composite → dst`), `composite → delay.image`,
-      `delay → fade.image`, `fade → composite.under`, the fade's level
+      `delay → fade.image`, `fade → composite.<n>.under`, the fade's level
       `FEEDBACK_LEVEL` (`_feedback_starter`) — never refused for a second:
       there may be many, each its own three nodes. From the picker, a scene
       whose picture is not one thing is refused in words (no dead wire).
@@ -6423,7 +6394,7 @@ def render_starter(edit: Edit, which: str = "scene", cable=None) -> str | None:
         return _started(edit, doc, before, "shape", "scene", label=label,
                         said=STARTER_SAID + was)
     if which == "cut-out":
-        # `channel.<c> → segment.image`, `segment.fg →
+        # `channel.<c> → segment.<n>.image`, `segment.fg →
         # composite.over`, `scene → composite.under`, `composite →
         # output.all.image` — a new channel, a new segment and a new
         # composite (there may be many of each), in place of what fed All
@@ -6533,7 +6504,7 @@ def render_starter(edit: Edit, which: str = "scene", cable=None) -> str | None:
                                  aspect=0, fit=0, filter=0)
         if fade is not None:
             _set_after_landing(edit, fade, on=True, mix=1.0, level=DREAM_LEVEL)
-            _set_params_after_landing(edit, {f"key.{resize}.{k}": x
+            _set_params_after_landing(edit, {f"{resize}.key.{k}": x
                                              for k, x in DREAM_KEY.items()})
     # (one primitive, picture in and picture out, folded
     # as a migrated look-back or dream is — "trail", or "dream" with a dream)
@@ -6614,8 +6585,8 @@ def _feedback_starter(edit: Edit, doc: dict, before: set[str], label: str,
     `FEEDBACK_LEVEL`): a new composite (laid over), a new delay and a new
     fade instance, in one landing. On picture cable `src → dst` the
     composite goes onto the cable through the insert table's splice
-    (`_onto`, as insert ▸ composite would: `src → composite.over`,
-    `composite → dst`); the loop is `composite → delay.image`, `delay →
+    (`_onto`, as insert ▸ composite would: `src → composite.<n>.over`,
+    `composite → dst`); the loop is `composite → delay.<n>.image`, `delay →
     fade.image`, `fade → composite.under`, legal because it passes through
     the delay. With no cable and no scene (the picker on a blank canvas)
     the loop is made and its two open ends said. After the landing, in the

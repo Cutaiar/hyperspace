@@ -914,15 +914,15 @@ frame of `cloud:<role>` as one instanced quad per point through the eye — a
 hard round dot, alpha 1, depth tested and written, a whole number of
 pixels across — before the see-through shape, so a dot in front of an edge
 hides it and an edge in front of a dot is drawn over it. It is a shape
-with only vertices: its pose is the shape's (`cloud.yaw`, `.pitch` —
+with only vertices: its pose is the shape's (`cloud.<n>.yaw`, `.pitch` —
 `geometry.turn_matrix`, the shape's turntable — `.pan.x`, `.pan.y` in
-world units, y down, and `cloud.scale` as its zoom) and so are its copies
-(`cloud.instances` and `cloud.inst_*`, laid out by `Renderer._copies_of`,
+world units, y down, and `cloud.<n>.scale` as its zoom) and so are its copies
+(`cloud.<n>.instances` and `cloud.<n>.inst_*`, laid out by `Renderer._copies_of`,
 one draw per copy, its brightness × the copy's alpha). Its look: `.size`
 (radius, logical px, 0.5–12, 2), `.scale` (0.01–10, 0.3: the fixture knot
 at about the shape's size), `.bright` (0–2, 1), `.colors` (the source's
 colours, on; off or none, white). Each cloud's params are its own
-(`params.declare_clouds`: `cloud.size`, `cloud.2.size` …), declared as the
+(`params.declare_nodes`: `cloud.1.size`, `cloud.2.size` …), declared as the
 graph names it, the pose and copies by the shape's own helpers. The points
 are uploaded only when the cloud's (frame id, publish time) moves; a node
 naming no device, or one not listed, draws nothing and says so on GRAPH
@@ -1175,7 +1175,7 @@ modifier or step (`graphmigrate.targets`), in `(@order or saved order,
 name)` order; the effects aimed at the faces as `pattern → … →
 shape.faces`; `view.media = k` and `backdrop.channel = k` as channel
 wires; a route onto either as a switch with the old pick and the rows
-retargeted to `switch.select`. An effect left out was off, so the
+retargeted to `switch.<n>.select`. An effect left out was off, so the
 picture is the same; one something drives says so in a load note. (Until
 plan 40, loading an fx module replaced the loaded graph's run with it —
 `graphmigrate.module_runs`, `LoadedPatch._fx_module`; the fx module presets

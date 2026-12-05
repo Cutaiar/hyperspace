@@ -268,7 +268,7 @@ def drawn_of(spec) -> frozenset[str] | None:
 def faces_media(spec, selects=None) -> bool | None:
     """Whether the graph `spec` (a `graph.GraphSpec`) wires a picture into
     the faces' media layer, `pattern.media` — straight, or through a switch
-    at its pick (`selects`, `ViewState.switch`). None with no graph to ask."""
+    at its pick (`selects`, `ViewState.selects`). None with no graph to ask."""
     if spec is None:
         return None
     return source_into(spec.all_wires(), "pattern.media", selects) is not None

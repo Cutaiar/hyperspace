@@ -25,12 +25,12 @@ FULL_NODES = [
     {"kind": "layer", "instance": 2}, {"kind": "guide"},
     {"kind": "effect", "file": "acid", "slots": 2}, {"kind": "cut"}]
 FULL_WIRES = [
-    ("shape", "scene.geometry"), ("hands", "scene.geometry"), ("scene", "composite.over"),
-    ("channel.a", "composite.under"), ("composite", "cut.image"),
-    ("cut", "acid.image"), ("acid", "output.all.image"),
+    ("shape", "scene.geometry"), ("hands", "scene.geometry"), ("scene", "composite.1.over"),
+    ("channel.a", "composite.1.under"), ("composite.1", "cut.1.image"),
+    ("cut.1", "acid.image"), ("acid", "output.all.image"),
     ("scene", "acid.slot.2.image"), ("acid.slot.2", "output.2.image"),
     ("hands.layer", "output.all.hands"), ("hands.layer", "output.all.guide"),
-    ("pattern", "shape.faces"), ("scene.cover", "cut.mask"),
+    ("pattern", "shape.faces"), ("scene.cover", "cut.1.mask"),
     ("hands", "hands.layer.hands"), ("hands", "hands.guide.hands")]
 
 RUN = ("frame", "fx.image")
@@ -69,8 +69,8 @@ def test_every_frame_kind_and_its_wires_write_back_as_they_were_read():
     # delay, resize, and the old words the migration's reader reads: an
     # echo, and the dream effect's old entry
     spec = O.read(section(
-        RUN, ("scene", "delay.image"), ("delay", "shape.faces"), ("media.a", "resize.image"),
-        ("resize", "output.2.image"), ("echo.3", "output.3.image"), ("dream", "acid.2.aux"),
+        RUN, ("scene", "delay.1.image"), ("delay.1", "shape.faces"), ("media.a", "resize.1.image"),
+        ("resize.1", "output.2.image"), ("echo.3", "output.3.image"), ("dream", "acid.2.aux"),
         nodes=[{"kind": "delay"}, {"kind": "delay", "instance": 2}, {"kind": "resize"},
                {"kind": "echo", "index": 3}, {"kind": "dream"},
                {"kind": "effect", "file": "acid", "instance": 2}]))
@@ -136,7 +136,7 @@ def test_the_hands_entries_and_laid_are_always_written():
 
 def test_standalone_switches_round_trip_and_a_second_of_one_instance_is_refused():
     spec = G.read_graph(wired(nodes=[{"kind": "switch"}, {"kind": "switch", "instance": 2}]))
-    assert [s.name for s in spec.switches] == ["switch", "switch.2"]
+    assert [s.name for s in spec.switches] == ["switch.1", "switch.2"]
     assert spec.to_json() == {"frame": "wired",
                               "nodes": [{"kind": "hands", "laid": "over"}, {"kind": "switch"},
                                         {"kind": "switch", "instance": 2}]}
@@ -168,12 +168,12 @@ FULL_FRAME = lifted({"schema": M.WIRED_SCHEMA, "name": "full", "values": {},
 
 @pytest.mark.parametrize("slug, nodes, values, spec_fields", [
     ("full", [], {}, {"slots": (G.SlotAt("acid", 2),)}),
-    ("cut-out", [{"kind": "cut"}], {"cut.amount": 1.0, "cut.invert": False, "matte.key": 0.95},
+    ("cut-out", [{"kind": "cut"}], {"cut.1.amount": 1.0, "cut.1.invert": False, "matte.1.key": 0.95},
      {"cuts": (G.CutAt(1),), "mattes": (G.MatteAt(1),)}),
-    ("mask-as-picture", [{"kind": "matte"}], {"matte.key": 0.95, "matte.feather": 4.0},
+    ("mask-as-picture", [{"kind": "matte"}], {"matte.1.key": 0.95, "matte.1.feather": 4.0},
      {"mattes": (G.MatteAt(1),)}),
     ("segment-motion", [{"kind": "segment"}],
-     {"segment.mode": 1, "segment.feather": 2.0, "segment.learn": 3.0},
+     {"segment.1.mode": 1, "segment.1.feather": 2.0, "segment.1.learn": 3.0},
      {"segments": (G.SegmentAt(1),)}),
 ], ids=["every-kind", "cut-out", "mask-as-picture", "segment-motion"])
 @pytest.mark.slow

@@ -1,7 +1,8 @@
 """The view — the live object the view, rotation and camera params write.
 
-`ViewState` mirrors the reference's S object (its render-relevant fields)
-and is the thing `Renderer.draw` reads; `integrate` is the one direct
+`ViewState` mirrors the reference's S object (its render-relevant fields),
+holds every id-rule node's state in its one store (`ViewState.nodes`, the
+id rule below), and is the thing `Renderer.draw` reads; `integrate` is the one direct
 writer of `ang` (ARCHITECTURE §3.2, "object writer"). It lives here, apart
 from render.py, so that the registry, the library and every test that
 wants the plain dataclass can have it without importing moderngl.
@@ -11,7 +12,9 @@ render.py re-exports it.
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 
@@ -39,7 +42,7 @@ MEDIA_PERIOD = 2.0 * np.pi
 INST_PERIOD = 20.0 * np.pi
 
 # A resize node's choices — the long side it makes its
-# picture at (`resize[.n].size`, an index: 4 is 256), the shape (the input's
+# picture at (`resize.<n>.size`, an index: 4 is 256), the shape (the input's
 # aspect, or square), how the crop is laid into that size (`media_tex.FITS`'
 # order: a test holds them equal; written out, as this module imports no
 # media module) and the filter it samples with
@@ -51,8 +54,8 @@ RESIZE_FILTERS = ("linear", "nearest")
 
 @dataclass
 class ResizeState:
-    """One resize node's values (`resize[.n].*`: params.declare_resizes),
-    read once a frame by the renderer (`ViewState.resize`, `graph.Frame.resizes`):
+    """One resize node's values (`resize.<n>.*`: `params.declare_nodes`),
+    read once a frame by the renderer (`ViewState.nodes`, `graph.Frame.state`):
     indexes into `RESIZE_SIDES`, `RESIZE_ASPECTS`, `RESIZE_FITS` and
     `RESIZE_FILTERS`, and the crop — a normalised rect of the input, its centre
     (`crop_x`, `crop_y`, from the top left) and its size. A value, never a rebuild."""
@@ -82,8 +85,8 @@ DELAY_DEPTH = (1, 64)
 
 @dataclass
 class DelayState:
-    """One delay node's values (`delay[.n].*`: params.declare_delays), read
-    once a frame by the renderer (`ViewState.delay`, `graph.Frame.delays`):
+    """One delay node's values (`delay.<n>.*`: `params.declare_nodes`), read
+    once a frame by the renderer (`ViewState.nodes`, `graph.Frame.state`):
     `every` an index into `DELAY_EVERY`; `frames` (1…`DELAY_FRAMES_MAX`) the
     frames between two pictures taken when it is "frames" — 1 is every frame,
     the last frame's; `hz` the pictures a second when
@@ -108,9 +111,9 @@ MATTE_FEATHER = 32.0      # the most px a matte's feather blurs its mask by
 
 @dataclass
 class MatteState:
-    """One matte node's values (`matte[.n].*`: params.declare_mattes),
-    read once a frame by the renderer (`ViewState.mattes`, `graph.Frame.mattes`):
-    `source` an index into `MATTE_FROM` (`matte.from`), `key` where a pixel starts
+    """One matte node's values (`matte.<n>.*`: `params.declare_nodes`),
+    read once a frame by the renderer (`ViewState.nodes`, `graph.Frame.state`):
+    `source` an index into `MATTE_FROM` (`matte.<n>.from`), `key` where a pixel starts
     to pass, `soft` the edge's width about it (0 hard), `invert`, `feather` a
     blur of the mask in px, and the keyed colour a chroma matte measures from
     (`hue` 0–1 round the wheel, `sat`). The defaults make a wired matte on a
@@ -127,10 +130,62 @@ class MatteState:
 
 
 @dataclass
+class SwitchState:
+    """One switch node's pick (`switch.<n>.select`: `params.declare_nodes`),
+    read once a frame by the renderer (`ViewState.selects`,
+    `graph.Frame.selects`): 0 off, k its input `in<k>`. A value, never a
+    rebuild."""
+
+    select: int = 0
+
+
+# The id rule: a node of these kinds is `<kind>.<n>`, numbered from 1
+# (`node_name`), each of its params `<node id>.<key>` over its state in
+# `ViewState.nodes`, so which node a param is of is read off its id
+# (`node_owner`). A keyed node's black is clear is stored under
+# `<node id>.key` (`key_state_id`), its knobs `<node id>.key.<knob>`.
+ID_RULE_KINDS = ("composite", "switch", "delay", "resize", "matte", "cut", "segment",
+                 "handmask", "bodymask", "cloud")
+# a keyed node's black is clear knobs, in the panel's order
+KEY_KNOBS = ("level", "soft", "measure", "feather", "keep", "invert", "ramp")
+_ID_RULE_PARAM = re.compile(rf"(?:{'|'.join(ID_RULE_KINDS)})\.[1-9][0-9]*(?=\.)")
+
+
+def node_name(kind: str, n: int) -> str:
+    """Node `n` of `kind`'s id by the id rule: `switch.1`, `cloud.3`."""
+    if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+        raise ValueError(f"{kind} instance {n!r}: a whole number from 1")
+    return f"{kind}.{n}"
+
+
+def key_state_id(node: str) -> str:
+    """Where node `node`'s black is clear is stored and its knobs hang:
+    `<node>.key` (`delay.1.key`, so its knobs are `delay.1.key.level` …)."""
+    return f"{node}.key"
+
+
+def node_owner(pid: object) -> str | None:
+    """The node param `pid` is of, read off its id: an id-rule node's
+    `<kind>.<n>.<key>` → `<kind>.<n>` (`delay.2.every` → `delay.2`, its
+    black is clear `delay.2.key.level` too); any keyed node's
+    `<node>.key.<knob>` → `<node>` (`acid.key.level` → `acid`); None for
+    any other id."""
+    if not isinstance(pid, str):
+        return None
+    m = _ID_RULE_PARAM.match(pid)
+    if m is not None:
+        return m.group(0)
+    head, _, knob = pid.rpartition(".")
+    if knob in KEY_KNOBS and head.endswith(".key") and len(head) > 4:
+        return head[:-4]
+    return None
+
+
+@dataclass
 class CompositeState:
-    """A composite node's values (`composite[.n].under_alpha`:
-    params.declare_composites), read once a frame by the renderer
-    (`ViewState.composites`, `graph.Frame.composites`): how opaque its
+    """A composite node's values (`composite.<n>.under_alpha`:
+    `params.declare_nodes`), read once a frame by the renderer
+    (`ViewState.nodes`, `graph.Frame.nodes`): how opaque its
     `under` picture lies over the ground. A value, never a rebuild."""
 
     under_alpha: float = 1.0
@@ -162,11 +217,11 @@ class EyeState:
 
 @dataclass
 class CloudState:
-    """One point-cloud node's values (`cloud[.n].*`:
-    params.declare_clouds), read once a frame by the renderer
-    (`ViewState.clouds`, `graph.Frame.clouds`). A shape with only vertices,
+    """One point-cloud node's values (`cloud.<n>.*`:
+    `params.declare_nodes`), read once a frame by the renderer
+    (`ViewState.nodes`, `graph.Frame.state`). A shape with only vertices,
     so its pose and its copies carry the shape's own
-    names — `zoom` (its scale: `cloud.scale`, the cloud's units in the
+    names — `zoom` (its scale: `cloud.<n>.scale`, the cloud's units in the
     world's), `yaw`, `pitch`, `pan` (world units, y down), `instances` and
     `inst_*` — and the shape's code reads them unchanged (`field.field`,
     `Renderer._copies_of`, `geometry.turn_matrix`). Its look: `size` a point's
@@ -202,7 +257,7 @@ class CloudState:
 
 
 # Black is clear: what a keyed node measures a pixel's brightness
-# by — the largest of r, g, b, or Rec. 709 luma — by index (`key.<node>.measure`)
+# by — the largest of r, g, b, or Rec. 709 luma — by index (`<node>.key.measure`)
 KEY_MEASURES = ("peak", "luma")
 # The key's ramp from clear to solid — smooth, or
 # linear: at level 0, soft 1 on peak, a pixel's brightness *is* its coverage
@@ -212,9 +267,9 @@ KEY_RAMPS = ("smooth", "linear")
 
 @dataclass
 class KeyState:
-    """One keyed node's black is clear (`key.<node>.*`:
-    params.declare_keys), read once a frame by the renderer (`ViewState.keys`,
-    `graph.Frame.keys`): `measure` an index into `KEY_MEASURES`, `level` the
+    """One keyed node's black is clear (`<node>.key.*`:
+    `params.declare_keys`), stored under `<node>.key` (`key_state_id`) and
+    read once a frame by the renderer (`ViewState.nodes`, `graph.Frame.clear`): `measure` an index into `KEY_MEASURES`, `level` the
     brightness at or below which a pixel is clear, `soft` the ramp above it
     (to solid at level + soft; 0 a hard edge), `keep` keep colour
     (premultiplied colour untouched, alpha from the ramp), `feather` a blur
@@ -232,8 +287,8 @@ class KeyState:
 
 @dataclass
 class CutState:
-    """One cut node's values (`cut[.n].*`: params.declare_cuts),
-    read once a frame by the renderer (`ViewState.cuts`, `graph.Frame.cuts`):
+    """One cut node's values (`cut.<n>.*`: `params.declare_nodes`),
+    read once a frame by the renderer (`ViewState.nodes`, `graph.Frame.state`):
     `invert` keeps the hole and cuts the rest; `amount` how far the cut goes,
     0–1 — the cut-away part is the picture × (1 − amount): 1 cuts it to
     nothing, 0.5 dims it by half, 0 leaves the picture whole. The defaults
@@ -243,7 +298,7 @@ class CutState:
     amount: float = 1.0
 
 
-# the hand mask (`handmask[.n]`): the camera its hands are seen through — the
+# the hand mask (`handmask.<n>`): the camera its hands are seen through — the
 # hands layer's (the meta controller's reference eye, where a hands layer laid
 # over a picture draws them) or the scene's (the loadable patch's eye, where
 # hands wired into the scene draw)
@@ -254,9 +309,9 @@ HANDMASK_FEATHER = 32.0   # the most px a hand mask's soft edge spans
 
 @dataclass
 class HandMaskState:
-    """One hand mask's values (`handmask[.n].*`: params.declare_handmasks),
-    read once a frame by the renderer (`ViewState.handmasks`,
-    `graph.Frame.handmasks`): `eye` an index into `HANDMASK_EYES` (whose
+    """One hand mask's values (`handmask.<n>.*`: `params.declare_nodes`),
+    read once a frame by the renderer (`ViewState.nodes`,
+    `graph.Frame.state`): `eye` an index into `HANDMASK_EYES` (whose
     camera the fingertips are projected through), `grow` px the polygon is
     pushed out (negative: pulled in), `feather` the soft edge's width in px
     (0: a one-pixel anti-aliased edge), `invert`. The defaults pass the
@@ -269,7 +324,7 @@ class HandMaskState:
     invert: bool = False
 
 
-# the body mask (`bodymask[.n]`): the four joints of a fitted body
+# the body mask (`bodymask.<n>`): the four joints of a fitted body
 # (`skeleton.JOINTS`' names) its quadrilateral is made of, by choice
 BODYMASK_QUADS = (("hands and feet", ("l_wrist", "r_wrist", "r_ankle", "l_ankle")),
                   ("shoulders and hips", ("l_shoulder", "r_shoulder", "r_hip", "l_hip")),
@@ -281,9 +336,9 @@ BODYMASK_FEATHER = 32.0   # the most px a body mask's soft edge spans
 
 @dataclass
 class BodyMaskState:
-    """One body mask's values (`bodymask[.n].*`: params.declare_bodymasks),
-    read once a frame by the renderer (`ViewState.bodymasks`,
-    `graph.Frame.bodymasks`): `quad` an index into `BODYMASK_QUADS` (which
+    """One body mask's values (`bodymask.<n>.*`: `params.declare_nodes`),
+    read once a frame by the renderer (`ViewState.nodes`,
+    `graph.Frame.state`): `quad` an index into `BODYMASK_QUADS` (which
     joints the polygon is made of), `grow` px the polygon is pushed out
     (negative: pulled in), `feather` the soft edge's width in px (0: a
     one-pixel anti-aliased edge), `invert`. A value, never a rebuild."""
@@ -305,9 +360,9 @@ SEGMENT_LEARN = (0.1, 30.0)   # motion's learn: seconds for a still thing to fad
 
 @dataclass
 class SegmentState:
-    """One segment node's values (`segment[.n].*`:
-    params.declare_segments), read once a frame by the renderer
-    (`ViewState.segments`, `graph.Frame.segments`): `mode` an index into
+    """One segment node's values (`segment.<n>.*`:
+    `params.declare_nodes`), read once a frame by the renderer
+    (`ViewState.nodes`, `graph.Frame.state`): `mode` an index into
     `SEGMENT_MODES`, `quality` into `SEGMENT_QUALITY` (the model's level),
     `feather` a blur of the matte in px, `smooth` 0–1 how much of the last
     matte each new one keeps (against flicker; 0 the model's matte as it
@@ -417,41 +472,11 @@ class ViewState(writes.Observed):
     # the path's phase, rad — media_rate integrated by the
     # host, as inst_phase; not a param, never saved
     media_phase: float = 0.0
-    # each switch node's pick (`switch[.n].select`, declared from
-    # the loadable patch's graph: params.declare_switches) — switch name → 0 off,
-    # 1–8 its input; read once a frame by the renderer
-    switch: dict[str, int] = field(default_factory=dict)
-    # each resize node's values (`resize[.n].*`, declared from the
-    # loadable patch's graph: params.declare_resizes) — resize name → its state
-    resize: dict[str, ResizeState] = field(default_factory=dict)
-    # each delay node's rate (`delay[.n].*`, declared from the
-    # loadable patch's graph: params.declare_delays) — delay name → its state
-    delay: dict[str, DelayState] = field(default_factory=dict)
-    # each matte node's values (`matte[.n].*`, declared from the
-    # loadable patch's graph: params.declare_mattes) — matte name → its state
-    mattes: dict[str, MatteState] = field(default_factory=dict)
-    # each cut node's values (`cut[.n].*`, declared from the
-    # loadable patch's graph: params.declare_cuts) — cut name → its state
-    cuts: dict[str, CutState] = field(default_factory=dict)
-    # the hand masks' values (`handmask[.n].*`, declared from the loadable
-    # patch's graph: params.declare_handmasks) — hand mask name → its state
-    handmasks: dict[str, HandMaskState] = field(default_factory=dict)
-    # the body masks' values (`bodymask[.n].*`, declared from the loadable
-    # patch's graph: params.declare_bodymasks) — body mask name → its state
-    bodymasks: dict[str, BodyMaskState] = field(default_factory=dict)
-    # each keyed node's black is clear (`key.<node>.*`, declared from
-    # the loadable patch's graph `"keys"`: params.declare_keys) — node → its state
-    keys: dict[str, KeyState] = field(default_factory=dict)
-    # each segment node's values (`segment[.n].*`, declared from
-    # the loadable patch's graph: params.declare_segments) — segment name → its state
-    segments: dict[str, SegmentState] = field(default_factory=dict)
-    # each point-cloud node's look, pose and copies (`cloud[.n].*`,
-    # declared from the loadable patch's graph: params.declare_clouds) — cloud
-    # name → its state
-    clouds: dict[str, CloudState] = field(default_factory=dict)
-    # each composite node's values (`composite[.n].*`, declared from the
-    # loadable patch's graph: params.declare_composites) — composite name → its state
-    composites: dict[str, CompositeState] = field(default_factory=dict)
+    # each node's state by the id its params hang under (`switch.1`, a
+    # keyed node's `<node>.key`), declared from the loadable patch's graph
+    # (`params.declare_nodes`, `params.declare_keys`) and read once a frame
+    # by the renderer (`graph.Frame.nodes`)
+    nodes: dict[str, Any] = field(default_factory=dict)
     # each scene past the first's eye (`eye.<n>.*`, declared
     # from the loadable patch's graph: params.declare_scenes) — scene name → its
     # eye; the first scene's is this view's `eye_*`
@@ -472,8 +497,15 @@ class ViewState(writes.Observed):
         each frame, the phase is (t + k·dt) · rate at a constant rate."""
         self.inst_phase = (t * self.inst_rate) % INST_PERIOD
         self.media_phase = (t * self.media_rate) % MEDIA_PERIOD
-        for c in self.clouds.values():         # each cloud's copies, as the shape's
-            c.inst_phase = (t * c.inst_rate) % INST_PERIOD
+        for c in self.nodes.values():          # each cloud's copies, as the shape's
+            if isinstance(c, CloudState):
+                c.inst_phase = (t * c.inst_rate) % INST_PERIOD
+
+    def selects(self) -> dict[str, int]:
+        """Each switch's pick, switch id → 0 off, 1–8 its input: what the
+        renderer reads once a frame (`graph.Frame.selects`)."""
+        return {sid: int(st.select) for sid, st in self.nodes.items()
+                if isinstance(st, SwitchState)}
 
     def integrate(self, dt: float) -> None:
         """The frame() angle update: ang[p] += dt·speed·RATE[p]·rate[p].
@@ -494,8 +526,9 @@ class ViewState(writes.Observed):
         the wall clock they replace did."""
         self.inst_phase = (self.inst_phase + dt * self.inst_rate) % INST_PERIOD
         self.media_phase = (self.media_phase + dt * self.media_rate) % MEDIA_PERIOD
-        for c in getattr(self, "clouds", {}).values():   # as the shape's
-            c.inst_phase = (c.inst_phase + dt * c.inst_rate) % INST_PERIOD
+        for c in getattr(self, "nodes", {}).values():    # each cloud's, as the shape's
+            if isinstance(c, CloudState):
+                c.inst_phase = (c.inst_phase + dt * c.inst_rate) % INST_PERIOD
         if self.three_d != self.held:
             R = rot_matrix(self.ang)
             T = rot_matrix([*self.ang[:3], 0.0, 0.0, 0.0])

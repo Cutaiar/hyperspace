@@ -210,7 +210,7 @@ def _files(home) -> dict[str, bytes]:
 def test_spawning_a_patch_is_one_undo_step_and_writes_no_file(rig):  # noqa: F811
     pre = rig.lib.loaded_patch
     doc = example()
-    doc["ports"] = [*doc["ports"], {"id": "out.2", "type": "image", "from": "delay",
+    doc["ports"] = [*doc["ports"], {"id": "out.2", "type": "image", "from": "delay.1",
                                     "was": "output.1.image"}]
     rig.lib.save_patch(doc)
     pre.save_as("base")
@@ -224,7 +224,7 @@ def test_spawning_a_patch_is_one_undo_step_and_writes_no_file(rig):  # noqa: F81
     assert pre.is_dirty()                                     # the patch's dot lights
     assert _files(rig.lib.home) == files                      # no file written or touched
     entry = pre.groups[0]
-    assert entry["patch"] == "acid-wash" and set(entry["nodes"]) >= {"render:acid", "render:delay"}
+    assert entry["patch"] == "acid-wash" and set(entry["nodes"]) >= {"render:acid", "render:delay.1"}
     # the host ports land as open pins: nothing wired to the host by itself
     assert ("scene", "acid.image") not in wires(rig)
     assert not [w for w in wires(rig) if w[1] in ("output.1.image",)]
@@ -233,7 +233,7 @@ def test_spawning_a_patch_is_one_undo_step_and_writes_no_file(rig):  # noqa: F81
     # wire as saved lands only the free ports; the taken one stays a pin
     e = ui_graph.group_edit(rig.panel)
     assert e.wire_as_saved(entry["id"]) == "output.all.image is taken"
-    assert ("scene", "acid.image") in wires(rig) and ("delay", "output.1.image") in wires(rig)
+    assert ("scene", "acid.image") in wires(rig) and ("delay.1", "output.1.image") in wires(rig)
     assert ("scene", "output.all.image") in wires(rig)        # never cut
     assert [p["id"] for p in graphview.open_ports(pre.graph.spec, entry)] == ["out"]
     assert _files(rig.lib.home) == files

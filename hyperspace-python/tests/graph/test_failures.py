@@ -19,7 +19,7 @@ OTHER = (("channel.a", "output.2.image"),)
 FACES = (*SCENE, *OTHER, ("pattern", "kaleido.image"), ("kaleido", "shape.faces"))
 HANDS = (*SCENE, *OTHER, ("hands", "scene.geometry"))
 LAYER = (*SCENE, *OTHER, ("hands", "hands.layer.hands"), ("hands.layer", "output.1.hands"))
-DELAY = (*SCENE, ("scene", "delay.image"), ("delay", "output.2.image"),
+DELAY = (*SCENE, ("scene", "delay.1.image"), ("delay.1", "output.2.image"),
          ("channel.a", "output.3.image"))
 END = (*SCENE, *OTHER)
 KALEIDO = [{"kind": "effect", "file": "kaleido"}]
@@ -71,7 +71,7 @@ CASES = {
                     lambda r, vs: r.ghost.error),
     "delay write": (DELAY, [{"kind": "delay"}], (0, 2),
                     lambda r, mp: mp.setattr(G, "delay_due", _raising),
-                    lambda r, vs: r._graph.nodes["delay(write)"].said),
+                    lambda r, vs: r._graph.nodes["delay.1(write)"].said),
     "end": (END, [], (1,),
             lambda r, mp: mp.setattr(G.Shown, "paint", _paint_of_scene_raises(G.Shown.paint)),
             lambda r, vs: vs[0].error),

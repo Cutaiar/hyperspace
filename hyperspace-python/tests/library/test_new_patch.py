@@ -77,7 +77,7 @@ def test_a_new_patch_inherits_nothing_from_the_last_look(rig):
     rig.loaded_patch.load("CROP")
     assert "resize.2.crop_x" in rig.reg
     rig.loaded_patch.new()
-    assert not [p for p in rig.reg if loadable.is_resize_id(p.id)]
+    assert not [p for p in rig.reg if loadable.is_node_param(p.id)]
     doc = rig.loaded_patch.document(loadable.UNTITLED_PATCH)
     assert not [k for k in doc["values"] if k.startswith("resize")]
 

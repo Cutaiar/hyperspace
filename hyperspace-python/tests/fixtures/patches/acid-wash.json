@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.patch/5",
+ "schema": "hyperspace.patch/6",
  "name": "acid wash",
  "note": "acid \u2192 wobble through a delay; K1 the speed, the right hand the amount",
  "nodes": [
@@ -22,7 +22,7 @@
   },
   {
    "from": "wobble",
-   "to": "delay.image"
+   "to": "delay.1.image"
   }
  ],
  "values": {
@@ -77,7 +77,7 @@
   {
    "id": "out",
    "type": "image",
-   "from": "delay",
+   "from": "delay.1",
    "was": "output.all.image"
   }
  ],
@@ -90,7 +90,7 @@
    260,
    0
   ],
-  "render:delay": [
+  "render:delay.1": [
    520,
    0
   ],

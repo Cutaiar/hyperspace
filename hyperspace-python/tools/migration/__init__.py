@@ -4,7 +4,7 @@ The app reads only the current schema of each of its files and refuses an
 older one in words that name the tool. Every step that lifts an old file
 lives here, and nothing under `hyperspace/` imports it:
 
-- `loadables`: a whole loadable patch to ``hyperspace.loadable/14``, the
+- `loadables`: a whole loadable patch to ``hyperspace.loadable/15``, the
   content-keyed fixes first, then `graphmigrate.forward`;
 - `fragments`: a patch, a group patch or a module preset to the current
   ``hyperspace.patch``;

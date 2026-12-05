@@ -54,7 +54,7 @@ def test_a_matte_passes_by_its_mode(ctx, left, right, alpha, state, want, said):
     r = _renderer(ctx, _media(a=Still(halves(left, right, alpha=alpha))))
     assert passes(_draw(ctx, r, matte_state(**state))) == want
     if said is not None:
-        assert r._graph.nodes["matte"].said == said
+        assert r._graph.nodes["matte.1"].said == said
 
 
 def test_the_key_soft_feather_and_invert_move_the_edge_in_one_channel(ctx):
@@ -97,17 +97,17 @@ def test_the_key_soft_feather_and_invert_move_the_edge_in_one_channel(ctx):
     assert ((soft > 0) & (soft < 255)).sum() >= 8
     assert (soft > 0).sum() > (hard > 0).sum()       # the passing side reaches further
     assert soft[0] == 0 and soft[-1] == 255
-    assert r._graph.nodes["matte"].said == "64×48 mask · luma at 0.50 · feather 8 px"
+    assert r._graph.nodes["matte.1"].said == "64×48 mask · luma at 0.50 · feather 8 px"
     # the half-way texture is the matte's own too, one channel
-    blur = [k for k in r._frames if isinstance(k, tuple) and k[0] == "matte#mask/blur"]
+    blur = [k for k in r._frames if isinstance(k, tuple) and k[0] == "matte.1#mask/blur"]
     assert len(blur) == 1 and r._frames[blur[0]][0].components == 1
 
 
 def test_a_matte_reading_nothing_makes_nothing(ctx):
     r = _renderer(ctx, _media())
     out = _draw(ctx, r, matte_state())
-    assert r._graph.nodes["matte"].said == "its input reads nothing: no mask"
-    assert not [k for k in r._frames if isinstance(k, tuple) and k[0] == "matte#mask"]
+    assert r._graph.nodes["matte.1"].said == "its input reads nothing: no mask"
+    assert not [k for k in r._frames if isinstance(k, tuple) and k[0] == "matte.1#mask"]
     assert (out[..., :3] == 0).all()
 
 
@@ -124,7 +124,7 @@ def test_a_mask_lands_the_right_way_up_on_every_consumer(ctx):
     assert _mask_px(_mask(r))[10, 10] == 255 and _mask_px(_mask(r))[38, 10] == 0
 
     # the same still through a cut keeps the picture top-left only
-    r = cut_renderer(ctx, cut_sources(a=Still(px)), [*MASKED, ("cut", "output.2.image")])
+    r = cut_renderer(ctx, cut_sources(a=Still(px)), [*MASKED, ("cut.1", "output.2.image")])
     cut_draw(ctx, r, cut_state())
     out = cut_px(r)
     for (y, x), alpha in (((10, 10), 255), ((10, 50), 0), ((38, 10), 0), ((38, 50), 0)):
@@ -151,9 +151,9 @@ def test_a_mask_lands_the_right_way_up_on_every_consumer(ctx):
     # a worker's matte passing its top half keeps the top half of the picture
     # on a cut and shows white at the top on a window (the promotion)
     w = FakeWorker(_top())
-    pairs = [("channel.a", "segment.image"), ("segment.fg", "output.2.image"),
-             ("segment.mask", "output.3.image"), ("channel.a", "cut.image"),
-             ("segment.mask", "cut.mask"), ("cut", "output.4.image")]
+    pairs = [("channel.a", "segment.1.image"), ("segment.1.fg", "output.2.image"),
+             ("segment.1.mask", "output.3.image"), ("channel.a", "cut.1.image"),
+             ("segment.1.mask", "cut.1.mask"), ("cut.1", "output.4.image")]
     r = segment_renderer(ctx, segment_sources(), pairs, nodes=(SEGMENT_NODE, CUT), worker=w)
     _, fg, mask_out, cut = segment_draw(ctx, r, segment_state(), n=4)
     top, bottom = top_bottom(fg)

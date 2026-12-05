@@ -43,7 +43,7 @@ from hyperspace.outputs import (
     PreviewTextures,
     thumb_size,
 )
-from hyperspace.view import MatteState, ViewState
+from hyperspace.view import MatteState, SwitchState, ViewState
 from tools.migration import oldsection as O
 from tools.migration.graphmigrate import wired_wiring
 
@@ -126,8 +126,8 @@ def _unwired_thumb(r, name: str) -> np.ndarray:
 
 
 MATTE = {"kind": "matte"}
-SEG_WANT = {"segment": MASK_PIC}
-FG_ONLY = [("channel.a", "segment.image"), ("segment.fg", "output.2.image")]
+SEG_WANT = {"segment.1": MASK_PIC}
+FG_ONLY = [("channel.a", "segment.1.image"), ("segment.1.fg", "output.2.image")]
 
 
 def _mask_thumb(r, name) -> np.ndarray:
@@ -210,8 +210,8 @@ def _until_done(cache, names, loop=None, frames=400) -> int:
 
 
 EVERY = {"shape": "scene", "scene": "picture", "kaleido": "picture",
-         "composite": "picture", "output.2": "window", "delay": "picture",
-         "delay.2": "picture", "trail": "picture", "switch": "picture"}
+         "composite.1": "picture", "output.2": "window", "delay.1": "picture",
+         "delay.2": "picture", "trail": "picture", "switch.1": "picture"}
 
 
 def _spec(name, label, tip="", order=50, family=""):
@@ -367,12 +367,12 @@ def test_a_small_fields_thumbnail_fills_its_grey(ctx):
 def test_a_mattes_thumbnail_is_what_its_promotion_shows_the_right_way_up(ctx):
     half = _rgba(*MASK_SIZE, (0, 0, 0))
     half[: MASK_SIZE[1] // 2, :, :3] = 255                     # (a media frame's rows: top first)
-    pairs = [("channel.a", "matte.image"), ("matte", "output.2.image")]
+    pairs = [("channel.a", "matte.1.image"), ("matte.1", "output.2.image")]
     r = _mask_renderer(ctx, _media(a=Still(half)), pairs, nodes=(MATTE,))
     s = _s()
-    s.mattes = {"matte": MatteState()}
-    out = _mask_wanted(ctx, r, s, {"matte": MASK_PIC})
-    px = _mask_thumb(r, "matte")
+    s.nodes["matte.1"] = MatteState()
+    out = _mask_wanted(ctx, r, s, {"matte.1": MASK_PIC})
+    px = _mask_thumb(r, "matte.1")
     assert _is_grey(px)
     assert _halves(px) == _halves(out[1]) == (255, 0)
 
@@ -394,34 +394,34 @@ def test_a_copy_that_ends_past_a_beat_does_not_use_it_up(start):
 @pytest.mark.usefixtures("every_frame")
 def test_a_mask_nothing_pulled_is_not_made_for_its_thumbnail(ctx):
     half = _rgba(*MASK_SIZE, COLOUR)
-    pairs = [("channel.a", "matte.image"), ("matte", "switch.in2"),
-             ("channel.c", "switch.in1"), ("switch", "output.2.image")]
+    pairs = [("channel.a", "matte.1.image"), ("matte.1", "switch.1.in2"),
+             ("channel.c", "switch.1.in1"), ("switch.1", "output.2.image")]
     r = _mask_renderer(ctx, _media(a=Still(half), c=Still(half)), pairs,
                   nodes=(MATTE, {"kind": "switch"}))
     s = _s()
-    s.switch = {"switch": 1}
-    _mask_wanted(ctx, r, s, {"matte": MASK_PIC})
-    assert r.thumbs.count == 0 and r.thumbs.get("matte") is None
-    assert not any("matte#mask" in str(k) for k in r._frames)
-    s.switch = {"switch": 2}
-    _mask_wanted(ctx, r, s, {"matte": MASK_PIC})
-    assert r.thumbs.count == 1 and r.thumbs.shade("matte") == 1.0
+    s.nodes["switch.1"] = SwitchState(1)
+    _mask_wanted(ctx, r, s, {"matte.1": MASK_PIC})
+    assert r.thumbs.count == 0 and r.thumbs.get("matte.1") is None
+    assert not any("matte.1#mask" in str(k) for k in r._frames)
+    s.nodes["switch.1"] = SwitchState(2)
+    _mask_wanted(ctx, r, s, {"matte.1": MASK_PIC})
+    assert r.thumbs.count == 1 and r.thumbs.shade("matte.1") == 1.0
 
 
 @pytest.mark.parametrize("fps", [27, 33, 48, 60, 120])
-@pytest.mark.parametrize("names", [("cut", "mask"), ("mask", "cut")])
+@pytest.mark.parametrize("names", [("cut.1", "mask"), ("mask", "cut.1")])
 def test_a_mask_only_anothers_repaint_makes_is_never_dimmed(fps, names):
     """A matte the frame itself did not ask for is made when the cut's
     thumbnail paints the cut (masks are tried last): it is copied on the
     cut's beats, whatever its own."""
-    r = Run(fps, names).run(4.0, made=lambda n, copied: n == "cut" or "cut" in copied)
+    r = Run(fps, names).run(4.0, made=lambda n, copied: n == "cut.1" or "cut.1" in copied)
     assert set(r.shades) == {1.0}
     assert sum("mask" in c for c in r.copies) > 4 * THUMB_HZ / 2 - 2
 
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("order", [("matte", "cut"), ("cut", "matte")])
+@pytest.mark.parametrize("order", [("matte.1", "cut.1"), ("cut.1", "matte.1")])
 @pytest.mark.usefixtures("every_frame")
 def test_a_mask_thumbnail_shows_the_matte_whatever_the_order(ctx, monkeypatch, order):
     """A cut's thumbnail paints the cut, which asks its matte: the matte's
@@ -437,19 +437,19 @@ def test_a_mask_thumbnail_shows_the_matte_whatever_the_order(ctx, monkeypatch, o
     monkeypatch.setattr(masks.MaskPasses, "matte", counting)
     half = _rgba(*MASK_SIZE, (0, 0, 0))
     half[: MASK_SIZE[1] // 2, :, :3] = 255
-    pairs = [("scene", "cut.2.image"), ("channel.a", "matte.image"),
-             ("matte", "cut.2.mask"), ("cut.2", "output.2.image"),
-             ("channel.a", "cut.image"), ("matte", "cut.mask"), ("cut", "output.3.image"),
-             ("matte", "output.4.image")]
+    pairs = [("scene", "cut.2.image"), ("channel.a", "matte.1.image"),
+             ("matte.1", "cut.2.mask"), ("cut.2", "output.2.image"),
+             ("channel.a", "cut.1.image"), ("matte.1", "cut.1.mask"), ("cut.1", "output.3.image"),
+             ("matte.1", "output.4.image")]
     r = _mask_renderer(ctx, _media(a=Still(half)), pairs,
                        nodes=(MATTE, {"kind": "cut"}, {"kind": "cut", "instance": 2}))
     s = _s()
-    s.mattes = {"matte": MatteState()}
-    wants = {"matte": MASK_PIC, "cut": "picture"}
+    s.nodes["matte.1"] = MatteState()
+    wants = {"matte.1": MASK_PIC, "cut.1": "picture"}
     out = _mask_wanted(ctx, r, s, {name: wants[name] for name in order}, n=4, frames=1)
-    assert r.thumbs.count == 2 and r.thumbs.get("cut") is not None
+    assert r.thumbs.count == 2 and r.thumbs.get("cut.1") is not None
     assert len(made) == 1
-    px = _mask_thumb(r, "matte")
+    px = _mask_thumb(r, "matte.1")
     assert _is_grey(px)
     assert _halves(px) == _halves(out[3]) == (255, 0)
 
@@ -466,9 +466,9 @@ def test_a_node_behind_an_unpicked_switch_input_is_not_made(ctx):
     r = render.Renderer(ctx)
     r.ghost.state.on = False
     r.media = m
-    spec = O.read(section(("frame", "fx.image"), ("media.a", "composite.under"),
-                          ("scene", "composite.over"), ("composite", "switch.in2"),
-                          ("media.b", "switch.in1"), ("switch", "output.1.image"),
+    spec = O.read(section(("frame", "fx.image"), ("media.a", "composite.1.under"),
+                          ("scene", "composite.1.over"), ("composite.1", "switch.1.in2"),
+                          ("media.b", "switch.1.in1"), ("switch.1", "output.1.image"),
                           nodes=[{"kind": "composite"}, {"kind": "switch"}]))
     assert not spec.notes, spec.notes
     r.wiring = wired_wiring(spec.wiring())
@@ -476,27 +476,27 @@ def test_a_node_behind_an_unpicked_switch_input_is_not_made(ctx):
     r.thumbs.clock = clock
     views = _views(ctx)[:1]
     s = ViewState(lines=False, points=False, faces=False)
-    s.switch = {"switch": 2}                    # picked: made, copied
-    r.thumbs.want({"composite": "picture"})
+    s.nodes["switch.1"] = SwitchState(2)                    # picked: made, copied
+    r.thumbs.want({"composite.1": "picture"})
     r.draw_outputs(s, *SIZE, 1.0, views, t_now=2.0)
-    assert r.thumbs.count == 1 and r.thumbs.shade("composite") == 1.0
-    s.switch = {"switch": 1}                    # unpicked: nothing made for it
+    assert r.thumbs.count == 1 and r.thumbs.shade("composite.1") == 1.0
+    s.nodes["switch.1"] = SwitchState(1)                    # unpicked: nothing made for it
     for k in range(2):
         clock.t += THUMB_LATE_S + 0.01
-        r.thumbs.want({"composite": "picture"})
+        r.thumbs.want({"composite.1": "picture"})
         r.draw_outputs(s, *SIZE, 1.0, views, t_now=2.1 + k / 60)
         assert r.thumbs.count == 0, k
         assert {key for key in r._media_now if key[0] == "raw"} == {("raw", "b")}
-        assert "composite" not in r.stats.get("effects", [])
-    assert r.thumbs.shade("composite") == PreviewTextures.DIM
+        assert "composite.1" not in r.stats.get("effects", [])
+    assert r.thumbs.shade("composite.1") == PreviewTextures.DIM
     clock.t += THUMB_BLACK_S
-    r.thumbs.want({"composite": "picture"})
+    r.thumbs.want({"composite.1": "picture"})
     r.draw_outputs(s, *SIZE, 1.0, views, t_now=2.2)
-    assert r.thumbs.count == 0 and r.thumbs.shade("composite") == 0.0
-    s.switch = {"switch": 2}
-    r.thumbs.want({"composite": "picture"})
+    assert r.thumbs.count == 0 and r.thumbs.shade("composite.1") == 0.0
+    s.nodes["switch.1"] = SwitchState(2)
+    r.thumbs.want({"composite.1": "picture"})
     r.draw_outputs(s, *SIZE, 1.0, views, t_now=2.3)
-    assert r.thumbs.count == 1 and r.thumbs.shade("composite") == 1.0
+    assert r.thumbs.count == 1 and r.thumbs.shade("composite.1") == 1.0
 
 
 @pytest.mark.slow
@@ -517,7 +517,7 @@ def test_a_node_not_built_or_not_drawing_makes_nothing(ctx):
 @pytest.mark.usefixtures("every_frame")
 def test_a_node_that_is_no_effect_has_no_card(ctx):
     r, views = _renderer(ctx), _views(ctx)
-    r.thumbs.want({"scene": graphview.CARD_PIC, "composite": graphview.CARD_PIC})
+    r.thumbs.want({"scene": graphview.CARD_PIC, "composite.1": graphview.CARD_PIC})
     r.draw_outputs(S, *SIZE, 1.0, views, t_now=2.0)
     assert r.thumbs.count == 0 and not r.thumbs.error
 
@@ -548,7 +548,7 @@ def test_a_node_that_made_nothing_is_dimmed_then_black_after_a_second():
 def test_a_picture_after_a_mask_is_still_in_colour(ctx):
     """The pass's two switches are uniforms of one program: a mask's copy
     leaves nothing set for the next node's."""
-    pairs = [("channel.a", "segment.image"), ("segment.fg", "output.2.image")]
+    pairs = [("channel.a", "segment.1.image"), ("segment.1.fg", "output.2.image")]
     r = _mask_renderer(ctx, _sources(), pairs, worker=FakeWorker(_top()))
     _mask_wanted(ctx, r, _s(), {**SEG_WANT, "channel.a": "picture"})
     px = _mask_thumb(r, "channel.a")
@@ -568,9 +568,9 @@ def test_a_thumbnail_is_the_pictures_aspect_and_shows_it(ctx):
     r.draw_outputs(S, *SIZE, 1.0, views, t_now=2.0)
     r.thumbs.want(EVERY)
     r.draw_outputs(S, *SIZE, 1.0, views, t_now=2.1)
-    tex = r.thumbs.get("composite")
+    tex = r.thumbs.get("composite.1")
     assert tex is not None and tuple(tex.size) == thumb_size(SIZE)
-    assert r.thumbs.size_of("composite") == SIZE
+    assert r.thumbs.size_of("composite.1") == SIZE
     # output 2's thumbnail is what output 2 shows, made small
     out = np.frombuffer(views[1].target.color_attachments[0].read(), np.uint8).reshape(
         SIZE[1], SIZE[0], 4)[..., :3].astype(float)

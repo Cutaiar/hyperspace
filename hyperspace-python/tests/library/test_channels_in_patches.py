@@ -17,27 +17,27 @@ CLIP = "shared:loops/tunnel.mp4"
 def _doc():
     return {"graph": {"frame": "wired",
                       "nodes": [{"kind": "channel", "channel": "a"}, {"kind": "composite"}],
-                      "wires": [{"from": "channel.c", "to": "composite.under"},
-                                {"from": "scene", "to": "composite.over"},
-                                {"from": "composite", "to": "output.all.image"}]},
-            "values": {"media.c.rate": -2.0, "media.a.rate": 1.0, "composite.under_alpha": 0.5},
-            "layout": {"render:channel.c": [300, 100], "render:composite": [560, 100]}}
+                      "wires": [{"from": "channel.c", "to": "composite.1.under"},
+                                {"from": "scene", "to": "composite.1.over"},
+                                {"from": "composite.1", "to": "output.all.image"}]},
+            "values": {"media.c.rate": -2.0, "media.a.rate": 1.0, "composite.1.under_alpha": 0.5},
+            "layout": {"render:channel.c": [300, 100], "render:composite.1": [560, 100]}}
 
 
 def test_a_channel_is_the_patchs_own_node_no_lock_and_groupable():
     assert "channel" not in patches.FIXTURE_KINDS and "channel" in patches.MAY_HOLD
     assert patches.held_words("channel.c") is None
     spec, table, *_ = parts(_doc())
-    members, refused = patches.select(spec, table, ["render:channel.c", "render:composite"])
-    assert refused == [] and set(members.render) == {"channel.c", "composite"}
+    members, refused = patches.select(spec, table, ["render:channel.c", "render:composite.1"])
+    assert refused == [] and set(members.render) == {"channel.c", "composite.1"}
 
 
 def test_lift_carries_a_member_channels_bin_under_its_own_letter():
     bins = {"a": ["shared:a.png"], "c": [None, CLIP, None]}
-    doc, refused = patches.lift(*parts(_doc()), ["render:channel.c", "render:composite"], bins)
+    doc, refused = patches.lift(*parts(_doc()), ["render:channel.c", "render:composite.1"], bins)
     assert refused == []
     assert {"kind": "channel", "channel": "c"} in doc["nodes"]
-    assert {"from": "channel.c", "to": "composite.under"} in doc["wires"]
+    assert {"from": "channel.c", "to": "composite.1.under"} in doc["wires"]
     assert doc["values"]["media.c.rate"] == -2.0 and "media.a.rate" not in doc["values"]
     assert doc[patches.MEDIA] == {"channels": {"c": [None, CLIP]}}
     assert "render:channel.c" in doc["layout"]
@@ -45,11 +45,11 @@ def test_lift_carries_a_member_channels_bin_under_its_own_letter():
 
 
 def test_a_spawn_lands_a_channel_at_the_hosts_next_letter_with_its_bin():
-    doc, _ = patches.lift(*parts(_doc()), ["render:channel.c", "render:composite"],
+    doc, _ = patches.lift(*parts(_doc()), ["render:channel.c", "render:composite.1"],
                           {"c": [CLIP]})
-    landing = spawn(doc, Host(names=frozenset({"channel.a", "channel.c", "composite"})))
+    landing = spawn(doc, Host(names=frozenset({"channel.a", "channel.c", "composite.1"})))
     assert landing.refusal is None
-    assert landing.renames == {"channel.c": "channel.b", "composite": "composite.2"}
+    assert landing.renames == {"channel.c": "channel.b", "composite.1": "composite.2"}
     assert {"kind": "channel", "channel": "b"} in landing.nodes
     assert {"from": "channel.b", "to": "composite.2.under"} in landing.wires
     assert landing.values["media.b.rate"] == -2.0
@@ -79,7 +79,7 @@ def test_check_refuses_a_bin_of_no_member_and_a_bin_too_long():
 
 
 def test_a_spawned_channel_lands_its_bin_in_the_host(rig):  # noqa: F811
-    doc, _ = patches.lift(*parts(_doc()), ["render:channel.c", "render:composite"],
+    doc, _ = patches.lift(*parts(_doc()), ["render:channel.c", "render:composite.1"],
                           {"c": [CLIP]})
     doc["name"] = "clip under"
     rig.lib.save_patch(doc)
@@ -88,7 +88,7 @@ def test_a_spawned_channel_lands_its_bin_in_the_host(rig):  # noqa: F811
     spawned(rig, "clip-under")
     assert list(media.channels) == ["a", "b"]
     assert media.channels["b"].bin[0] == CLIP and rig.reg["media.b.rate"].value == -2.0
-    assert ("channel.b", "composite.under") in wires(rig)
+    assert ("channel.b", "composite.1.under") in wires(rig)
 
 
 def test_a_route_onto_a_channel_outside_the_patch_stays_on_it():

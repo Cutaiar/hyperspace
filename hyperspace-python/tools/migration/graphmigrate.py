@@ -81,7 +81,7 @@ from hyperspace.schema import (
     wire_end,
 )
 
-from . import backdrops
+from . import backdrops, idrule
 from . import oldsection as O
 from .oldsection import wired_kind
 
@@ -130,11 +130,15 @@ TWELVE = 12
 THIRTEEN_SCHEMA = f"{LOADABLE_KIND}/13"
 THIRTEEN = 13
 # `/14` is `/13` with no backdrop node: each is the composite it was, its
-# alpha the composite's `under_alpha` (`backdrops.loadable`). What every save
-# writes
+# alpha the composite's `under_alpha` (`backdrops.loadable`)
 FOURTEEN_SCHEMA = f"{LOADABLE_KIND}/14"
 FOURTEEN = 14
-SAVE_SCHEMA = FOURTEEN_SCHEMA
+# `/15` is `/14` with every node of an id-rule kind `<kind>.<n>` from 1 and
+# its params `<node id>.<key>`, a keyed node's knobs `<node id>.key.<knob>`
+# (`idrule.loadable`). What every save writes
+FIFTEEN_SCHEMA = f"{LOADABLE_KIND}/15"
+FIFTEEN = 15
+SAVE_SCHEMA = FIFTEEN_SCHEMA
 # an old section's first backdrop, which an effect placed after the scene sat after
 OLD_BACKDROP = "backdrop"
 # the keys `/10` retired: the module labels and the desk templates
@@ -1793,10 +1797,10 @@ def slots_of_copies(section: Any) -> tuple[Any, dict[str, str], list[str]]:
 def retarget_copies(obj: Any, renames: dict[str, str]) -> Any:
     """`obj` (a document's values, rows, node mode … — anything but its
     graph) with what named a migrated copy naming its slot: its
-    black-is-clear knobs `key.<copy>.*` → `key.<slot>.*` (keys of a map, and
+    black-is-clear knobs `<copy>.key.*` → `<slot>.key.*` (keys of a map, and
     any text, a row's target say), and a canvas node `render:<copy>` (node
     mode's target) → `render:<effect>`, the node the slot is drawn on. A
-    copy instance's ids never take another's (`key.copy.2.*` is not
+    copy instance's ids never take another's (`copy.2.key.*` is not
     `copy`'s). A copy where anything changed, else `obj` itself."""
     if not renames:
         return obj
@@ -1807,11 +1811,9 @@ def retarget_copies(obj: Any, renames: dict[str, str]) -> Any:
             new = renames[old]
             if x == f"render:{old}":
                 return f"render:{G.effect_of(new)}"
-            head = f"key.{old}"
-            if x == head:
-                return f"key.{new}"
-            if x.startswith(head + ".") and not x[len(head) + 1:][:1].isdigit():
-                return f"key.{new}" + x[len(head):]
+            head = f"{old}.key."
+            if x.startswith(head):
+                return f"{new}.key." + x[len(head):]
         return x
 
     def walk(v: Any) -> Any:
@@ -1837,7 +1839,7 @@ def twelve(doc: dict) -> tuple[dict, list[str]]:
     got, renames, notes = slots_of_copies(section)
     if got is section or not isinstance(section, dict):
         return doc, []
-    # (every other key's mentions of a copy — its `key.<copy>.*`
+    # (every other key's mentions of a copy — its `<copy>.key.*`
     # knobs in values and rows, node mode's `render:<copy>` — the slot's)
     out = {k: (v if k in ("graph", "layout", GROUPS_KEY, "schema", "name")
                else retarget_copies(v, renames)) for k, v in doc.items()}
@@ -2064,8 +2066,10 @@ def retire_hue_cycle(nodes: list, wires: list, rest: dict, ports: list | None = 
         if isinstance(v, str):
             if v.startswith("render:") and v[7:] in renames:
                 return f"render:{renames[v[7:]]}"
-            if v.startswith("key.") and _hue_old(v[4:]) in renames:     # (black is clear's knobs)
-                return "key." + rename(v[4:])
+            node = G.node_owner(v)               # (black is clear's knobs)
+            if node is not None and v[len(node):].startswith(".key.") \
+                    and _hue_old(node) in renames:
+                return rename(node) + v[len(node):]
             return param(rename(v)) if _HUE_PARAM.match(v) or _hue_old(v) else v
         if isinstance(v, dict):
             return {(walk(k) if isinstance(k, str) else k): walk(x) for k, x in v.items()}
@@ -2075,7 +2079,7 @@ def retire_hue_cycle(nodes: list, wires: list, rest: dict, ports: list | None = 
     out_rest = {}
     for k, v in rest.items():
         if k == "values":
-            out_rest[k] = {(walk(x) if x.startswith("key.") else x): y for x, y in values.items()}
+            out_rest[k] = {(walk(x) if ".key." in x else x): y for x, y in values.items()}
         elif k in _ROW_LISTS and isinstance(v, list):
             out_rest[k] = [x for x in (row(r, k) for r in v) if x is not None]
         elif k == "macros" and isinstance(v, dict):
@@ -2292,11 +2296,11 @@ def retire_lookbacks(nodes: list, wires: list, rest: dict, ports: list | None = 
                     olds.append(got[0])
     olds.sort(key=lambda n: int(n.partition(".")[2] or 1))
     values = dict(rest.get("values") or {}) if isinstance(rest.get("values"), dict) else {}
-    named = [k for k in values if lookback_retired(k)]
+    said = [k for k in values if lookback_retired(k)]
     row_named = any(lookback_retired(r.get("target"))
                     for key in _ROW_LISTS for r in (rest.get(key) or [])
                     if isinstance(r, dict))
-    if not olds and not named and not row_named:
+    if not olds and not said and not row_named:
         return nodes, wires, rest, ports, keys, []
     taken: set[str] = set()
     for e in nodes:
@@ -2307,7 +2311,7 @@ def retire_lookbacks(nodes: list, wires: list, rest: dict, ports: list | None = 
         if isinstance(e.get("file"), str):
             taken.add(G.instance_name(e["file"], n))
         elif isinstance(e.get("kind"), str):
-            taken.add(G.instance_name(e["kind"], n))
+            taken.add(named(e["kind"], n))
     for w in wires:
         if isinstance(w, dict):
             for end in (w.get("from"), w.get("to")):
@@ -2316,9 +2320,9 @@ def retire_lookbacks(nodes: list, wires: list, rest: dict, ports: list | None = 
 
     def free(kind: str) -> str:
         n = 1
-        while G.instance_name(kind, n) in taken:
+        while named(kind, n) in taken:
             n += 1
-        name = G.instance_name(kind, n)
+        name = named(kind, n)
         taken.add(name)
         return name
 
@@ -2448,7 +2452,7 @@ def retire_lookbacks(nodes: list, wires: list, rest: dict, ports: list | None = 
                 math.log(max(contrast, 1e-6)) / math.log(4.0), -1.0), 1.0)
         values[f"fx.{role['fade']}.on"] = True
         values[f"fx.{role['fade']}.level"] = min(max(1.0 - darken, 0.0), 1.0)
-        values.update({f"key.{role['fade']}.{k}": x for k, x in LB_KEY.items()})
+        values.update({f"{role['fade']}.key.{k}": x for k, x in LB_KEY.items()})
         values.update({f"{role['resize']}.size": LB_RESIZE, f"{role['resize']}.aspect": 0,
                        f"{role['resize']}.fit": 0, f"{role['resize']}.filter": 0})
         gap = _num(v["gap"], LB_DEFAULTS["gap"])
@@ -2927,7 +2931,7 @@ def retire_dreams(nodes: list, wires: list, rest: dict, ports: list | None = Non
     quietly (a row on one is left out, said)."""
     olds = [n for n in (_dream_entry_of(e) for e in nodes) if n is not None]
     values = dict(rest.get("values") or {}) if isinstance(rest.get("values"), dict) else {}
-    named = [k for k in values if _dream_key(k) is not None]
+    said = [k for k in values if _dream_key(k) is not None]
     row_named = any(_dream_key(r.get("target")) is not None
                     for key in _ROW_LISTS for r in (rest.get(key) or []) if isinstance(r, dict))
     macro_named = any(_dream_key(sub.get("base")) is not None
@@ -2935,7 +2939,7 @@ def retire_dreams(nodes: list, wires: list, rest: dict, ports: list | None = Non
                                 if isinstance(rest.get("macros"), dict) else ())
                       if isinstance(m, dict)
                       for sub in (m.get("subs") or []) if isinstance(sub, dict))
-    if not olds and not named and not row_named and not macro_named:
+    if not olds and not said and not row_named and not macro_named:
         return nodes, wires, rest, ports, keys, []
     notes: list[str] = []
     out_nodes = [e for e in nodes if _dream_entry_of(e) is None]
@@ -2985,7 +2989,7 @@ def retire_dreams(nodes: list, wires: list, rest: dict, ports: list | None = Non
             if isinstance(e.get("file"), str):
                 taken.add(G.instance_name(e["file"], n))
             elif isinstance(e.get("kind"), str):
-                taken.add(G.instance_name(e["kind"], n))
+                taken.add(named(e["kind"], n))
         for w in wires:
             for end in (w.get("from"), w.get("to")) if isinstance(w, dict) else ():
                 if isinstance(end, str) and old_end(end) is None:
@@ -2993,9 +2997,9 @@ def retire_dreams(nodes: list, wires: list, rest: dict, ports: list | None = Non
 
         def free(kind: str) -> str:
             n = 1
-            while G.instance_name(kind, n) in taken:
+            while named(kind, n) in taken:
                 n += 1
-            name = G.instance_name(kind, n)
+            name = named(kind, n)
             taken.add(name)
             return name
 
@@ -3042,7 +3046,7 @@ def retire_dreams(nodes: list, wires: list, rest: dict, ports: list | None = Non
         res = round(_num(v["res"], 2))
         values.update({f"{r}.size": DREAM_RESIZE.get(res, 5), f"{r}.aspect": 0, f"{r}.fit": 0,
                        f"{r}.filter": 0})
-        values.update({f"key.{r}.{k}": x for k, x in DREAM_KEY.items()})
+        values.update({f"{r}.key.{k}": x for k, x in DREAM_KEY.items()})
         values.update({f"fx.{d}.on": bool(v["on"]), f"fx.{d}.mix": 1.0, f"fx.{d}.blend": 0,
                        f"fx.{d}.k": min(max(_num(v["k"], 0.05), NEW_K[0]), NEW_K[1])})
         for k in DREAM_WORKER:          # (whole numbers but strength: an old file's 2.0 is 2)
@@ -3340,13 +3344,13 @@ def thirteen(doc: dict, clouds: tuple[str, ...] | list[str] = ()) -> tuple[dict,
     if isinstance(section, dict) and section.get("frame") == "wired" and _names_scene(section):
         nodes = list(section.get("nodes") or [])
         wires = list(section.get("wires") or [])
-        held = {G.split_instance(G.cloud_name(int(e.get("instance", 1))))[1]
+        held = {G.split_instance(G.node_name("cloud", int(e.get("instance", 1))))[1]
                 for e in nodes if isinstance(e, dict) and e.get("kind") == "cloud"
                 and isinstance(e.get("instance", 1), int)}
         add_nodes, add_wires = [], []
         for i, role in enumerate(clouds):
             n = i + 1
-            name = G.cloud_name(n)
+            name = G.node_name("cloud", n)
             if G.Wire(name, "scene.geometry") in old_cut or n in held:
                 continue
             add_nodes.append(G.CloudAt(n, str(role)).to_json())
@@ -3357,7 +3361,7 @@ def thirteen(doc: dict, clouds: tuple[str, ...] | list[str] = ()) -> tuple[dict,
                             "wires": [*add_wires, *wires]}
     notes: list[str] = []
     graph = out.get("graph")
-    declared = {G.cloud_name(e.get("instance", 1)) for e in
+    declared = {G.node_name("cloud", e.get("instance", 1)) for e in
                 ((graph.get("nodes") or ()) if isinstance(graph, dict) else ())
                 if isinstance(e, dict) and e.get("kind") == "cloud"
                 and isinstance(e.get("instance", 1), int)}
@@ -3366,18 +3370,18 @@ def thirteen(doc: dict, clouds: tuple[str, ...] | list[str] = ()) -> tuple[dict,
         values = dict(values)
         # the shared look onto each cloud made but the first (whose ids it is)
         for name in made:
-            if name == G.cloud_name(1):
+            if name == G.node_name("cloud", 1):
                 continue
             for k in OLD_CLOUD_LOOK:
                 if f"cloud.{k}" in values and f"{name}.{k}" not in values:
                     values[f"{name}.{k}"] = values[f"cloud.{k}"]
-        if G.cloud_name(1) not in declared:
+        if G.node_name("cloud", 1) not in declared:
             # (no first cloud draws in it, nor does one after this step: the shared
             # look it carries, saved from `/10` on, belongs to no node — dropped quietly)
             values = {k: v for k, v in values.items()
                       if k not in {f"cloud.{x}" for x in OLD_CLOUD_LOOK}}
         out["values"] = values
-    others = [m for m in made if m != G.cloud_name(1)]
+    others = [m for m in made if m != G.node_name("cloud", 1)]
     if others:
         rows = sorted({str(r.get("target")) for key in _ROW_LISTS
                        for r in (doc.get(key) or []) if isinstance(r, dict)
@@ -3436,7 +3440,9 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
     the meta controller drew made nodes of the patch's own (`thirteen`;
     `clouds` this Mac's cloud devices' roles; said when it made any), before
     `/14` each backdrop the composite it was (`backdrops.loadable`; said), and —
-    first, before any step reads the section — before `/12` its copies made
+    first, before any step reads the section — before `/15` every node of an
+    id-rule kind and its params named by today's rule (`idrule.loadable`,
+    again after the steps that may write the old names), before `/12` its copies made
     slots of their effects (`twelve`; said when there were any), and before
     `/14` a wired section's backdrops made composites, so no step after reads
     one (a `/6` or older one's, which `seven` writes, are made so after the
@@ -3453,6 +3459,10 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
     specs = {**RETIRED_SPECS, **specs}      # (Hue cycle, retired below)
     backdropped, first = False, str(doc.get("schema"))
     early: dict[str, str] = {}
+    if version is None or version < FIFTEEN:
+        # today's node names first, so every step below reads and writes
+        # them (before `/13` a bare `cloud.<key>` was no node's: `thirteen`)
+        doc = idrule.loadable(doc, clouds=version is not None and version >= THIRTEEN)
     if version is None or version < FOURTEEN:
         doc, back_notes, early = backdrops.loadable(doc)
         migrate_notes += back_notes
@@ -3508,6 +3518,10 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
     # a saved dream made public parts, last, whatever the version
     doc, dream_notes = dreams(doc, specs)
     migrate_notes += dream_notes
+    # whatever a step above wrote in the old names, in today's
+    doc = idrule.loadable(doc)
+    if version is None or version < FIFTEEN:
+        doc = {**doc, "schema": FIFTEEN_SCHEMA}
     # and the words a wired frame's reader passed over, left out
     doc, stale_notes = stale_entries(doc)
     migrate_notes += stale_notes

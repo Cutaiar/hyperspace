@@ -4186,11 +4186,11 @@ L158–L162, starting from a new preset (L158).
 **Needs:** laptop; the copy; branch `plan-34-feedback` (PR #236).
 
 **Do:** on a new preset, pick the scene starter; add a `delay` and wire
-`scene → delay.image`, `delay → shape.faces`. Watch the faces, then delete
+`scene → delay.1.image`, `delay → shape.faces`. Watch the faces, then delete
 the cable into the delay and wait a second, then wire it back. Then build
 the trails graph: `delay → zoomblur.2 → palette.2` (val slice to 0.6),
 `scene` and `palette.2` into a `composite.2` set to add, and `composite.2`
-into both `delay.image` and `output.all.image`.
+into both `delay.1.image` and `output.all.image`.
 
 **Right if:** the faces show the shape within the shape; with the cable
 deleted they show their pattern, not black, and the mirror comes back when
@@ -4232,16 +4232,16 @@ dream.
 **Needs:** laptop; a clip on channel A; the copy.
 
 **Do:** wire `scene → resize → delay → shape.faces` with the resize at
-size 64, square, nearest; route an LFO to `resize.crop_w`, `crop_h` and
+size 64, square, nearest; route an LFO to `resize.1.crop_w`, `crop_h` and
 `crop_x`. Then wire `channel.a → acid.2 → shape.faces`, read `acid.2` on
 SYSTEM, and put a resize (256) before it. Last, drag the windows' edges and
 change the render cap during the mirror, and route an LFO to
-`resize.size` for a minute.
+`resize.1.size` for a minute.
 
 **Right if:** the faces show pixelated feedback that zooms and pans
 smoothly under the LFO with no hitch; `acid.2`'s line drops with the resize
 before it; a window resize or a cap change shows no black flash and no
-error; with `resize.size` stepping, the picture changes size at each step
+error; with `resize.1.size` stepping, the picture changes size at each step
 and SYSTEM stays steady.
 
 **Wrong if:** a flash or hitch as the crop moves, soft pixels with
@@ -4642,8 +4642,8 @@ live input stutters.
 
 Plan 39 lets a picture be cut into its foreground and its background:
 a **segment** node takes any picture (a camera above all) and puts out the
-person (`segment.fg`), the room without them (`segment.bg`) and the
-person's shape as a mask (`segment.mask`). A **matte** turns any picture
+person (`segment.1.fg`), the room without them (`segment.1.bg`) and the
+person's shape as a mask (`segment.1.mask`). A **matte** turns any picture
 into a mask (its bright parts, its coverage, or a colour), a **cut** cuts a
 picture by a mask, and **edges** is a new effect that draws a picture's
 outlines. A mask is a purple cable; wired straight into a window it shows
@@ -4673,9 +4673,9 @@ menu: **media ▸** segment, **masks ▸** matte and cut, and starters ▸
 **Do:** put the camera on channel a (MEDIA). On GRAPH right-click empty
 canvas → starters ▸ cut-out. Stand in front of the camera. Then rewire the
 segment's `bg` pin into the composite's `over` instead of `fg`; then wire
-the segment's `mask` pin to output 2. Step `segment.quality` through fast,
+the segment's `mask` pin to output 2. Step `segment.1.quality` through fast,
 balanced and accurate, watching the edge, the node's rate and the SYSTEM
-page's frame time. Turn `segment.on` off and on. Use the starter a second
+page's frame time. Turn `segment.1.on` off and on. Use the starter a second
 time, then undo. If plan 38's hold is on this build: HOLD, New, turn a knob
 on the segment, DROP.
 
@@ -4699,8 +4699,8 @@ projector while held.
 
 **Needs:** L182's set-up on the projector; a dancer.
 
-**Do:** with the dancer moving, raise `segment.feather` from 0 to 8, then
-`segment.smooth` from 0 to 0.6; then smooth to 0.95, have the dancer step
+**Do:** with the dancer moving, raise `segment.1.feather` from 0 to 8, then
+`segment.1.smooth` from 0 to 0.6; then smooth to 0.95, have the dancer step
 out, and wait.
 
 **Right if:** the feather softens the edge and hides its steps; smooth
@@ -4717,8 +4717,8 @@ where the dancer stood.
 **Needs:** a camera on a tripod pointed at the room; L182's wiring; a party
 light.
 
-**Do:** set `segment.mode` to motion. Walk through the frame; stand still
-for three seconds (`segment.learn`); move again; raise `segment.sense` a
+**Do:** set `segment.1.mode` to motion. Walk through the frame; stand still
+for three seconds (`segment.1.learn`); move again; raise `segment.1.sense` a
 little. Then sweep the party light across the room.
 
 **Right if:** the walker is cut out and the still room is gone; standing
@@ -4742,8 +4742,8 @@ a, from masks ▸ a matte and a cut, and a composite; wire `channel.a →
 matte.image`, `matte → cut.mask`, `scene → kaleido.image`, `kaleido →
 cut.image`, `cut → composite.over`, `scene → composite.under`, `composite →
 All outputs`. Turn `matte.key`, `matte.soft`, `matte.feather`; set
-`matte.from` to chroma and turn `matte.hue` onto a colour in the still.
-Turn `cut.amount` to 0.5; turn on `cut.invert`; unwire the mask. Then wire
+`matte.1.from` to chroma and turn `matte.1.hue` onto a colour in the still.
+Turn `cut.1.amount` to 0.5; turn on `cut.1.invert`; unwire the mask. Then wire
 the matte straight into All outputs, look at its cable, and try to wire
 the still straight into the cut's mask.
 
@@ -4766,7 +4766,7 @@ the still, black inside the bright shape, or a knob does nothing.
 
 **Do:** wire `scene → edges → All outputs` and switch edges on. Sweep its
 threshold, raise its glow to 4, try its three colours. Then feed it the
-camera instead. Last, wire `edges → matte → cut.mask` with the pattern
+camera instead. Last, wire `edges → matte → cut.1.mask` with the pattern
 into the cut's picture.
 
 **Right if:** the shape's lines draw as thin white outlines on black; the
@@ -4806,8 +4806,8 @@ or the last cut stays frozen over a black channel.
 **Needs:** the projector (an opaque window); a bright still; the gate Mac
 for the eight re-recorded goldens.
 
-**Do:** put the still on channel a; wire `channel.a → composite.under`,
-`scene → composite.over`, `composite → All outputs`; faces on, lines and
+**Do:** put the still on channel a; wire `channel.a → composite.1.under`,
+`scene → composite.1.over`, `composite → All outputs`; faces on, lines and
 points off, a pattern with see-through fills. Flip `view.cut_through` a
 few times. Again with the still on the backdrop and `scene →
 backdrop.scene` wired. Open the eight re-recorded goldens
@@ -6274,7 +6274,7 @@ latched on the desk by itself.
 
 **Do:** on GRAPH add a switch, wire `media.a`, `media.b` and `media.c`
 into its `in1`–`in3` and the switch into `pattern.media`. Learn
-`switch.select` onto an APC40 knob and sweep it; put the param on `off`
+`switch.1.select` onto an APC40 knob and sweep it; put the param on `off`
 and on `4`.
 
 **Right if:** the faces show A, B and C as the knob passes each third, as

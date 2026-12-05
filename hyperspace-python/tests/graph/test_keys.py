@@ -15,6 +15,7 @@ from hyperspace import graph as G
 from hyperspace import view
 from hyperspace.fx import FxState
 from hyperspace.outputs import Switches, View
+from hyperspace.view import SwitchState
 from tools.migration import oldsection as O
 from tools.migration.graphmigrate import wired_wiring
 
@@ -24,8 +25,8 @@ HUES = [0.0, 1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6]
 READ = {"frame": "wired",
         "nodes": [{"kind": "effect", "file": n} for n in ("colour", "read")] + [{"kind": "delay"}],
         "wires": [{"from": a, "to": b} for a, b in (
-            ("colour", "delay.image"), ("delay", "read.stack"), ("read", "output.1.image"),
-            ("delay", "output.2.image"))]}
+            ("colour", "delay.1.image"), ("delay.1", "read.stack"), ("read", "output.1.image"),
+            ("delay.1", "output.2.image"))]}
 
 
 def _rig(ctx, section, depth=4, values=None):
@@ -41,7 +42,7 @@ def _rig(ctx, section, depth=4, values=None):
     for name, v in (values or {}).items():
         r.fx.state.values[name].update({"on": True, **v})
     s = _faces()
-    s.delay["delay"] = DelayState(depth=depth, frames=1)
+    s.nodes["delay.1"] = DelayState(depth=depth, frames=1)
     return r, s
 
 
@@ -62,15 +63,15 @@ def _hue_rgb(h):
 def test_a_keyed_node_is_read_through_one_key_by_every_consumer():
     """The scene keyed: one `KeyNode` after it, and what read the scene reads
     the key; nothing keyed builds no `KeyNode` at all (the graph as it was)."""
-    wires = (("shape", "scene.geometry"), ("scene", "composite.under"),
-             ("channel.a", "composite.over"), ("composite", "output.all.image"))
+    wires = (("shape", "scene.geometry"), ("scene", "composite.1.under"),
+             ("channel.a", "composite.1.over"), ("composite.1", "output.all.image"))
     plain = _built(None, wires, [{"kind": "composite"}])
     assert not any(isinstance(n, G.KeyNode) for n in plain.order)
     g = _built(["scene"], wires, [{"kind": "composite"}])
     keys = [n for n in g.order if isinstance(n, G.KeyNode)]
     assert [k.name for k in keys] == ["scene(key)"] and keys[0].of == "scene"
     assert isinstance(keys[0].inputs["image"], G.Scene)
-    comp = next(n for n in g.order if isinstance(n, G.Composite) and n.name == "composite")
+    comp = next(n for n in g.order if isinstance(n, G.Composite) and n.name == "composite.1")
     assert comp.inputs["under"] is keys[0]
 
     # Blend keyed still reads its aux picture
@@ -86,12 +87,12 @@ def test_a_keyed_node_is_read_through_one_key_by_every_consumer():
     # keeps its alpha (a switch paints its pick straight in); not laid over,
     # it paints as ever
     nodes = [{"kind": "switch"}, {"kind": "composite"}, {"kind": "effect", "file": "fade"}]
-    over = (("channel.a", "switch.in1"), ("switch", "fade.image"), ("fade", "composite.over"),
-            ("channel.b", "composite.under"), ("composite", "output.all.image"))
+    over = (("channel.a", "switch.1.in1"), ("switch.1", "fade.image"), ("fade", "composite.1.over"),
+            ("channel.b", "composite.1.under"), ("composite.1", "output.all.image"))
     g = _built(["channel.a"], over, nodes, effects=("fade",))
     (a,) = [n for n in g.order if isinstance(n, G.MediaNode) and n.channel == "a"]
     assert a.keyed == "channel.a" and a.keeps_alpha
-    straight = (("channel.a", "switch.in1"), ("switch", "output.all.image"))
+    straight = (("channel.a", "switch.1.in1"), ("switch.1", "output.all.image"))
     g = _built(["channel.a"], straight, [{"kind": "switch"}])
     (a,) = [n for n in g.order if isinstance(n, G.MediaNode)]
     assert a.keyed == "channel.a" and not a.keeps_alpha
@@ -126,12 +127,12 @@ def test_a_keyed_picture_draws_with_its_black_clear(ctx):
         m.channels[c].fit = 2
     r = _renderer(ctx, m)
     nodes = [{"kind": "composite"}, {"kind": "composite", "instance": 2}, {"kind": "switch"}]
-    wires = (("channel.a", "composite.under"), ("channel.a", "switch.in1"),
-             ("channel.b", "switch.in2"), ("switch", "composite.over"),
-             ("composite", "composite.2.over"), ("channel.c", "composite.2.under"),
+    wires = (("channel.a", "composite.1.under"), ("channel.a", "switch.1.in1"),
+             ("channel.b", "switch.1.in2"), ("switch.1", "composite.1.over"),
+             ("composite.1", "composite.2.over"), ("channel.c", "composite.2.under"),
              ("composite.2", "output.all.image"))
     r.wiring = wired_wiring(G.read_graph(_section(["channel.a"], wires, nodes)).wiring())
-    s = view.ViewState(lines=False, points=False, faces=False, switch={"switch": 2})
+    s = view.ViewState(lines=False, points=False, faces=False, nodes={"switch.1": SwitchState(2)})
     (pic,) = media_draw(ctx, r, s, size=(96, 64), frames=2)
     red = (pic[..., 0] > 200) & (pic[..., 1] < 60) & (pic[..., 2] < 60)
     assert red.mean() > 0.95, red.mean()
@@ -149,8 +150,8 @@ def test_a_keyed_picture_draws_with_its_black_clear(ctx):
             r = _renderer(ctx, m)
             nodes = [{"kind": "composite"},
                      {"kind": "composite", "instance": int(b.rpartition(".")[2])}]
-            wires = (("channel.a", f"{b}.under"), (b, "composite.over"),
-                     ("channel.c", "composite.under"), ("composite", "output.all.image"))
+            wires = (("channel.a", f"{b}.under"), (b, "composite.1.over"),
+                     ("channel.c", "composite.1.under"), ("composite.1", "output.all.image"))
             doc = _section(["channel.a"] if keyed else None, wires, nodes)
             r.wiring = wired_wiring(G.read_graph(doc).wiring())
             s = view.ViewState(lines=False, points=False, faces=False)
@@ -161,7 +162,7 @@ def test_a_keyed_picture_draws_with_its_black_clear(ctx):
         assert bool(blue.mean() > 0.3) is keyed, blue.mean()   # (unkeyed: the black covers)
 
     # a keyed delay still hands its stack to a reader
-    r, s = _rig(ctx, {**READ, "keys": ["delay"]}, depth=4, values={"read": {"at": 1.0}})
+    r, s = _rig(ctx, {**READ, "keys": ["delay.1"]}, depth=4, values={"read": {"at": 1.0}})
     got = [_hue_draw(ctx, r, s, h, t=1.0 + i / 60) for i, h in enumerate(HUES)]
     np.testing.assert_allclose(got[-1][0], _hue_rgb(HUES[-3]), atol=2)
 
@@ -179,12 +180,12 @@ def test_a_keyed_branch_faded_under_a_composite_keeps_its_holes_clear(ctx):
         r = _renderer(ctx, m)
         nodes = [{"kind": "composite"}, {"kind": "composite", "instance": 2},
                  {"kind": "switch"}]
-        wires = (("channel.a", "switch.in1"), ("switch", "composite.2.under"),
-                 ("composite.2", "composite.over"), ("channel.c", "composite.under"),
-                 ("composite", "output.all.image"))
-        r.wiring = wired_wiring(G.read_graph(_section(["switch"], wires, nodes)).wiring())
-        s = view.ViewState(lines=False, points=False, faces=False, switch={"switch": 1},
-                           composites={"composite.2": view.CompositeState(alpha)})
+        wires = (("channel.a", "switch.1.in1"), ("switch.1", "composite.2.under"),
+                 ("composite.2", "composite.1.over"), ("channel.c", "composite.1.under"),
+                 ("composite.1", "output.all.image"))
+        r.wiring = wired_wiring(G.read_graph(_section(["switch.1"], wires, nodes)).wiring())
+        s = view.ViewState(lines=False, points=False, faces=False, nodes={"switch.1": SwitchState(1),
+                                  "composite.2": view.CompositeState(alpha)})
         (pic,) = media_draw(ctx, r, s, size=(96, 64), frames=2)
         return pic
 

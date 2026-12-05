@@ -246,7 +246,7 @@ def test_a_refused_knob_is_left_out_of_the_pass(ctx):
 
 
 def _mask_section():
-    section = wired(("scene", "cut.image"), ("rings", "cut.mask"), ("cut", "output.1.image"),
+    section = wired(("scene", "cut.1.image"), ("rings", "cut.1.mask"), ("cut.1", "output.1.image"),
                     nodes=("rings",))
     section["nodes"].append({"kind": "cut"})
     return section
@@ -259,7 +259,7 @@ def _mask_section():
      "rings has no port 'image'"),
     (wired(("rings", "wave.field"), nodes=("rings", "displace", "wave")),
      "wave has no port 'field'"),
-    (_mask_section(), "rings makes a field, cut.mask takes a mask"),
+    (_mask_section(), "rings makes a field, cut.1.mask takes a mask"),
 ])
 def test_a_wire_a_field_cannot_take_is_refused_in_words(section, said):
     spec = spec_of(section)

@@ -1,9 +1,9 @@
 {
- "schema": "hyperspace.loadable/14",
+ "schema": "hyperspace.loadable/15",
  "name": "kinect-mirror",
  "note": "Stand 1 to 3 m from the Kinect. Look (switch select) 1 is everything; 2 you as a cloud of points around the tesseract, the picture bent by your depth; 3 a window cut to your body; 4 neon outlines that trail; 5 the raw depth. Channel B slot 2 puts the colour camera on the faces (colors = true); Cloud colours tints the points with it. Bass fattens the points, mids bend harder, treble spins the hue.",
  "values": {
-  "switch.select": 1,
+  "switch.1.select": 1,
   "view.shape": 3,
   "view.faces": true,
   "view.points": false,
@@ -11,17 +11,17 @@
   "view.media_alpha": 0.6,
   "camera.zoom": 1.1,
   "fx.face_map": 0,
-  "cloud.size": 1.5,
-  "cloud.scale": 0.8,
-  "cloud.bright": 0.9,
-  "cloud.colors": false,
+  "cloud.1.size": 1.5,
+  "cloud.1.scale": 0.8,
+  "cloud.1.bright": 0.9,
+  "cloud.1.colors": false,
   "media.a.fit": 0,
   "media.b.fit": 0,
   "media.b.slot": 0,
-  "matte.from": 0,
-  "matte.key": 0.1,
-  "matte.soft": 0.04,
-  "matte.feather": 3.0,
+  "matte.1.from": 0,
+  "matte.1.key": 0.1,
+  "matte.1.soft": 0.04,
+  "matte.1.feather": 3.0,
   "fx.edges.on": true,
   "fx.edges.threshold": 0.04,
   "fx.edges.glow": 2.0,
@@ -61,7 +61,7 @@
  "routes": [
   {
    "source": "lane:0",
-   "target": "cloud.size",
+   "target": "cloud.1.size",
    "op": "push",
    "value": 0.3
   },
@@ -167,7 +167,7 @@
   ],
   "wires": [
    {
-    "from": "cloud",
+    "from": "cloud.1",
     "to": "scene.geometry"
    },
    {
@@ -213,14 +213,14 @@
    },
    {
     "from": "hueturn",
-    "to": "composite.over"
+    "to": "composite.1.over"
    },
    {
-    "from": "composite",
-    "to": "delay.image"
+    "from": "composite.1",
+    "to": "delay.1.image"
    },
    {
-    "from": "delay",
+    "from": "delay.1",
     "to": "zoomblur.image"
    },
    {
@@ -229,7 +229,7 @@
    },
    {
     "from": "fade",
-    "to": "composite.under"
+    "to": "composite.1.under"
    },
    {
     "from": "channel.a",
@@ -237,22 +237,22 @@
    },
    {
     "from": "plasma",
-    "to": "cut.image"
+    "to": "cut.1.image"
    },
    {
     "from": "channel.a",
-    "to": "matte.image"
+    "to": "matte.1.image"
    },
    {
-    "from": "matte",
-    "to": "cut.mask"
+    "from": "matte.1",
+    "to": "cut.1.mask"
    },
    {
-    "from": "cut",
+    "from": "cut.1",
     "to": "composite.2.over"
    },
    {
-    "from": "composite",
+    "from": "composite.1",
     "to": "composite.2.under"
    },
    {
@@ -277,26 +277,26 @@
    },
    {
     "from": "composite.3",
-    "to": "switch.in1"
+    "to": "switch.1.in1"
    },
    {
     "from": "displace",
-    "to": "switch.in2"
+    "to": "switch.1.in2"
    },
    {
-    "from": "cut",
-    "to": "switch.in3"
+    "from": "cut.1",
+    "to": "switch.1.in3"
    },
    {
-    "from": "composite",
-    "to": "switch.in4"
+    "from": "composite.1",
+    "to": "switch.1.in4"
    },
    {
     "from": "channel.a",
-    "to": "switch.in5"
+    "to": "switch.1.in5"
    },
    {
-    "from": "switch",
+    "from": "switch.1",
     "to": "output.all.image"
    }
   ]

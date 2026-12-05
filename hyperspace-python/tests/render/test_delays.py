@@ -42,8 +42,8 @@ def wired(*pairs, nodes=("colour", "read")):
             "wires": [{"from": a, "to": b} for a, b in pairs]}
 
 
-READ = wired(("colour", "delay.image"), ("delay", "read.stack"), ("read", "output.1.image"),
-             ("delay", "output.2.image"))
+READ = wired(("colour", "delay.1.image"), ("delay.1", "read.stack"), ("read", "output.1.image"),
+             ("delay.1", "output.2.image"))
 
 
 def _spec(section):
@@ -63,7 +63,7 @@ def _rig(ctx, section, depth=4, frames=1, values=None):
     for name, v in (values or {}).items():
         r.fx.state.values[name].update({"on": True, **v})
     s = _faces()
-    s.delay["delay"] = DelayState(depth=depth, frames=frames)
+    s.nodes["delay.1"] = DelayState(depth=depth, frames=frames)
     return r, s
 
 
@@ -156,10 +156,10 @@ def test_a_load_gives_back_a_stacks_room(ctx):
     r, s = _rig(ctx, READ, depth=16, values={"read": {"at": 0.0}})
     for i, h in enumerate(HUES):
         _draw(ctx, r, s, h, t=1.0 + i / 60)
-    st = r.delay_stack("delay")
+    st = r.delay_stack("delay.1")
     assert st.depth == 16
     r.reset_delays()
-    s.delay["delay"].depth = 2
+    s.nodes["delay.1"].depth = 2
     for i, h in enumerate(HUES):
         _draw(ctx, r, s, h, t=2.0 + i / 60)
     assert st.depth == 2
@@ -179,13 +179,13 @@ def test_a_depth_driven_down_keeps_what_the_stack_holds(ctx):
     r, s = _rig(ctx, READ, depth=4, values={"read": {"at": 3.0}})
     for i, h in enumerate(HUES[:5]):
         _draw(ctx, r, s, h, t=1.0 + i / 60)
-    st = r.delay_stack("delay")
+    st = r.delay_stack("delay.1")
     tex = st.tex
-    s.delay["delay"].depth = 2
+    s.nodes["delay.1"].depth = 2
     got = _draw(ctx, r, s, HUES[5], t=1.0 + 5 / 60)
     assert st.tex is tex and len(st.entries) == 4
     np.testing.assert_allclose(got[0], _hue_rgb(HUES[3]), atol=2)     # at 3 → its 2nd newest
-    s.delay["delay"].depth = 8
+    s.nodes["delay.1"].depth = 8
     _draw(ctx, r, s, HUES[0], t=1.0 + 6 / 60)
     assert st.tex is not tex and len(st.entries) == 1
 
@@ -199,7 +199,7 @@ def test_a_depth_past_the_budget_keeps_what_fits_and_never_blanks(ctx, monkeypat
     monkeypatch.setattr(stack, "BUDGET", stack.frame_bytes((32, 24)) * 3)   # room for 3
     r, s = _rig(ctx, READ, depth=8, values={"read": {"at": 0.0}})
     got = [_draw(ctx, r, s, h, t=1.0 + i / 60) for i, h in enumerate(HUES)]
-    st = r.delay_stack("delay")
+    st = r.delay_stack("delay.1")
     assert st.tex is not None and st.depth == 3
     np.testing.assert_allclose(got[-1][0], _hue_rgb(HUES[-2]), atol=2)   # still showing
     assert "keeps 3 of 8" in st.error
@@ -249,7 +249,7 @@ def _dim_frames(ctx, r, dim, frames=8, t0=2.0, spin=0.05):
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h), 4)])
     r.dim = dim
     s = ViewState(shape=10, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"],
-                  faces=True, pattern=2, delay={"delay": DelayState(depth=ECHOES)})
+                  faces=True, pattern=2, nodes={"delay.1": DelayState(depth=ECHOES)})
     for k in range(frames):
         s.ang = [a + spin for a in s.ang]
         fbo.use()
@@ -299,7 +299,7 @@ def test_the_history_never_holds_the_dim(ctx):
 def test_the_slit_scan_example_shows_two_moments_across_the_frame(ctx):
     """A Line field on Read's At (a time displace, no node of its own):
     the left and the right of the frame show different frames."""
-    section = wired(("colour", "delay.image"), ("delay", "read.stack"),
+    section = wired(("colour", "delay.1.image"), ("delay.1", "read.stack"),
                     ("read", "output.1.image"), nodes=("colour", "read", "line"))
     section["wires"].append({"from": "line", "to": "read.at", "depth": 3.0})
     r, s = _rig(ctx, section, depth=8, values={"read": {"at": 2.0}, "line": {}})
@@ -324,7 +324,7 @@ def test_the_stack_keeps_the_pictures_the_delay_takes_at_its_rate(ctx):
 
 @pytest.mark.slow
 def test_trail_lays_the_kept_frames_by_age_and_over_shows_the_newest(ctx):
-    section = wired(("colour", "delay.image"), ("delay", "trail.stack"),
+    section = wired(("colour", "delay.1.image"), ("delay.1", "trail.stack"),
                     ("trail", "output.1.image"), nodes=("colour", "trail"))
     # added: one colour throughout, three frames of it, summed
     r, s = _rig(ctx, section, depth=3, values={"trail": {"level": 1.0, "fade": 10.0, "lay": 1}})
@@ -342,13 +342,13 @@ def test_trail_lays_the_kept_frames_by_age_and_over_shows_the_newest(ctx):
 def test_trail_over_takes_a_keyed_scenes_clear_black_as_clear(ctx):
     """Keyed black recorded into a stack stays see-through even in an opaque
     window, so Trail's over does not cover older copies with it."""
-    section = wired(("colour", "delay.image"), ("delay", "trail.stack"),
+    section = wired(("colour", "delay.1.image"), ("delay.1", "trail.stack"),
                     ("trail", "output.1.image"), nodes=("colour", "trail"))
     section["keys"] = ["colour"]
     r, s = _rig(ctx, section, depth=3, values={"trail": {"level": 1.0, "fade": 10.0, "lay": 0}})
     from hyperspace.view import KeyState
 
-    s.keys["colour"] = KeyState(level=0.5, soft=0.0)
+    s.nodes["colour.key"] = KeyState(level=0.5, soft=0.0)
     r.bg_alpha = 1.0
     seq = [0.0, 0.0, 0.0]                         # red, then black (value 0) on top
     for i, hue in enumerate(seq):
