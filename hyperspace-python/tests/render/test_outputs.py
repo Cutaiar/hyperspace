@@ -336,6 +336,34 @@ def test_a_presented_guide_goes_on_at_its_hands_nodes_opacity(ctx, alpha):
     assert np.array_equal(target, presented)
 
 @pytest.mark.slow
+def test_a_presenter_shows_a_handoff_made_before_a_reload_of_outputs(ctx):
+    """A Handoff of the shape before `readout_alpha` (the app's, built by a
+    module the reload left alone) with no readout presents as today's."""
+    from dataclasses import fields
+
+    frame = ctx.texture((W, H), 4)
+    pic = np.zeros((H, W, 4), dtype=np.uint8)
+    pic[..., 3] = 255
+    pic[40:80, 60:120, 0] = 255
+    frame.write(pic.tobytes())
+    hands = ctx.texture((W, H), 4)
+    lay = np.zeros((H, W, 4), dtype=np.uint8)
+    lay[100:160, 200:260] = (0, 255, 0, 255)
+    hands.write(lay.tobytes())
+    new = O.Handoff(frame, (W, H), (0, 0, W, H), hands=hands, alpha=0.5)
+    old = SimpleNamespace(**{f.name: getattr(new, f.name) for f in fields(new)
+                             if f.name != "readout_alpha"})
+    pres = O.Presenter(ctx)
+    got = []
+    for ho in (new, old):
+        dst = fbo(ctx)
+        pres.present(ho, (W, H), target=dst)
+        got.append(px(ctx, dst))
+    pres.release()
+    assert got[0][..., 1].max() > 100
+    assert np.array_equal(got[0], got[1])
+
+@pytest.mark.slow
 def test_an_output_of_another_aspect_is_letterboxed_and_the_hands_stay_registered(ctx):
     """A square output half the frame's width shows the whole frame
     centred, scaled, with black bars; the hands are laid in the same rect,

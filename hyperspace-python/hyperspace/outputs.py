@@ -1581,7 +1581,7 @@ class Presenter:
             # the hands' blend (screen too); the readout is over
             how = getattr(ho, "blend", "over")
             for layer, laid, k in ((ho.hands, how, ho.alpha),                   # 3, 4
-                                   (ho.readout, "over", ho.readout_alpha)):
+                                   (ho.readout, "over", getattr(ho, "readout_alpha", ho.alpha))):
                 if layer is None or rect[2] <= 0 or rect[3] <= 0:
                     continue
                 ctx.viewport = rect
