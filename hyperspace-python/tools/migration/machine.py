@@ -221,10 +221,21 @@ def _line_of(text: str, at: int) -> tuple[int, int]:
 
 def _alone(text: str, s: int, e: int) -> bool:
     """Whether `text[s:e]` stands alone on its line: only whitespace before
-    it, and after it only whitespace, a comma, or a comment."""
+    it, and after it only whitespace, a comma, or a comment (a CRLF line
+    too)."""
     lo, hi = _line_of(text, s)
     before, after = text[lo:s], text[e:hi]
-    return not before.strip() and re.fullmatch(r"[ \t]*,?[ \t]*(#[^\n]*)?\n?", after) is not None
+    return not before.strip() and re.fullmatch(
+        r"[ \t]*,?[ \t]*(#[^\r\n]*)?\r?\n?", after) is not None
+
+
+def _line_cut(text: str, s: int, e: int) -> tuple[int, int]:
+    """The span that takes `text[s:e]`, alone on its line (`_alone`), out:
+    the whole line, or with a comment after it, everything from `s` up to
+    the comment, which stays on its own line at the same indent."""
+    lo, hi = _line_of(text, s)
+    at = text.find("#", e, hi)
+    return (lo, hi) if at < 0 else (s, at)
 
 
 def _gone_spans(text: str, item: tuple[int, int], prev_end: int, next_start: int,
@@ -240,8 +251,8 @@ def _gone_spans(text: str, item: tuple[int, int], prev_end: int, next_start: int
         _comma_in(text, prev_end, s, last=True))
     spans = []
     if _alone(text, s, e):
-        lo, hi = _line_of(text, s)
-        spans.append((lo, hi))
+        hi = _line_of(text, s)[1]
+        spans.append(_line_cut(text, s, e))
         if after is not None and after >= hi:
             spans.append((after, after + 1))
     else:
@@ -358,7 +369,7 @@ def sends_text(text: str) -> tuple[str, list[str]]:
             continue
         if head.lstrip("\"'").startswith("send") and head.endswith("=") and depth == 0:
             armed = table in send_tables
-            key_at = m.start()
+            key_at = m.start() + len(token) - len(token.lstrip())   # (the key, past its indent)
             continue
         if token == "[":
             if armed or depth:
@@ -383,8 +394,8 @@ def sends_text(text: str) -> tuple[str, list[str]]:
                 else:
                     # a send that is the old choice alone: its whole line
                     gone_at.append(m.start())
-                    lo, hi = _line_of(text, key_at)
-                    if _alone(text, key_at, m.end()) or not text[m.end():hi].strip(" \t\n"):
+                    if _alone(text, key_at, m.end()):
+                        lo, hi = _line_cut(text, key_at, m.end())
                         edits.append((lo, hi, ""))
             else:
                 if depth == 1:

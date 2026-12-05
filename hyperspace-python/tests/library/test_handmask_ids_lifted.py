@@ -160,12 +160,27 @@ HEAD = '# my rig\n[[devices]]\nkind = "bridge"\nrole = "b"\n'
      'send = ["param:delay.1.hz"]\n'),
     ("send = ['param:delay.1.hz', 'param:handmask.3.eye']  # two\n",
      "send = ['param:delay.1.hz']  # two\n"),
+    # a comment on the cut item's line, or the cut send's, stays at its indent
+    (('send = [\n    "param:delay.1.hz",\n    "param:handmask.3.eye",  # the mask\n'
+      '    "param:shape.1.bright",\n]\n'),
+     'send = [\n    "param:delay.1.hz",\n    # the mask\n    "param:shape.1.bright",\n]\n'),
+    ('  send = "param:handmask.3.eye"  # the mask\nchannel = 2\n',
+     '  # the mask\nchannel = 2\n'),
 ])
 def test_a_send_on_the_choice_is_dropped_from_config_and_said(send, want):
     new, notes = machine.config_text(HEAD + send)
     assert new == HEAD + want
     assert len(notes) == 1 and "dropped send param:handmask.3.eye" in notes[0]
     assert machine.config_text(new) == (new, [])
+
+
+def test_a_send_on_the_choice_is_cut_from_a_crlf_file_and_its_other_lines_keep_theirs():
+    head = HEAD.replace("\n", "\r\n")
+    new, notes = machine.config_text(head + 'send = "param:handmask.3.eye"\r\nchannel = 2\r\n')
+    assert new == head + "channel = 2\r\n" and len(notes) == 1
+    new, _ = machine.config_text(head + 'send = [\r\n  "param:handmask.3.eye",\r\n'
+                                        '  "param:delay.1.hz",\r\n]\r\n')
+    assert new == head + 'send = [\r\n  "param:delay.1.hz",\r\n]\r\n'
 
 
 def test_only_a_devices_send_is_cut_and_a_send_it_cannot_cut_is_refused_whole():
