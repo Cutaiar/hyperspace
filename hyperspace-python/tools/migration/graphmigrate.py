@@ -1036,9 +1036,12 @@ def wired_section(section: dict, spec: O.OldSpec, *, backdrop_history: bool = Fa
                 said.append(None)
             own.append(w)
         # (the frame's hidden edges count too, as they did: `drawn_edges` of
-        # the frame with the section's own wires, unguarded)
+        # the frame with the section's own wires, unguarded; the shape under
+        # one name, `shape.1`, as the frame names it — `own` keeps the
+        # section's own words, `said` its wires as written, index for index)
         probe, _ = backdrops.section({G.FRAME_KEY: G.WIRED_FRAME, "nodes": [*nodes, *entries],
-                                      "wires": [*own, *frame]})
+                                      "wires": [*shapeids.section({"wires": own})["wires"],
+                                                *frame]})
         own_c, frame_c = probe["wires"][:len(own)], probe["wires"][len(own):]
         edges = drawn_edges(probe, guard=False)["wires"][len(own) + len(frame):]
         loops = _frame_loops(own_c, [*frame_c, *edges])

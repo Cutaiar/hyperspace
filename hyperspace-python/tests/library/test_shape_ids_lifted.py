@@ -140,3 +140,46 @@ def test_the_app_reads_no_seventeen_and_no_old_shape_id():
 def test_the_shapes_params_are_the_patchs_read_off_their_id():
     assert view.node_owner("shape.1.scale") == view.SHAPE == "shape.1"
     assert part_of_id("shape.1.scale") == part_of_id("shape.1.form") == "patch"
+
+
+def test_an_inlets_before_names_the_shape_by_today_id():
+    doc = {"schema": "hyperspace.patch/8", "name": "p",
+           "nodes": [{"kind": "hands", "instance": 2}],
+           "wires": [{"from": "hands.2", "to": "scene.geometry"}],
+           "ports": [{"id": "in", "type": "geometry", "to": "scene.geometry",
+                      "was": "hands.1", "before": "shape"}]}
+    out = fragments.forward(doc)
+    assert out["ports"] == [{"id": "in", "type": "geometry", "to": "scene.geometry",
+                             "was": "hands.1", "before": "shape.1"}]
+    assert fragments.forward(out) == out
+
+
+def test_a_loop_through_the_shapes_faces_drops_the_old_wire_and_keeps_the_geometry():
+    doc = {"schema": "hyperspace.preset/5", "name": "t", "values": {},
+           "graph": {"nodes": [{"kind": "resize"}],
+                     "wires": [{"from": "frame", "to": "fx.image"},
+                               {"from": "scene", "to": "resize.1.image"},
+                               {"from": "resize.1", "to": "shape.faces"}]}}
+    got = loadables.migrate(doc)
+    pairs = [(w["from"], w["to"]) for w in got.doc["graph"]["wires"]]
+    assert ("shape.1", "scene.geometry") in pairs
+    assert ("resize.1", "shape.1.faces") not in pairs
+    assert any(n.startswith("wire resize.1 → shape.1.faces — ") and "loop" in n
+               for n in got.notes), got.notes
+    spec = G.read_graph(got.doc["graph"])
+    assert spec.notes == ()
+    assert G.Wire("shape.1", "scene.geometry") in spec.wiring().wires
+
+
+def test_an_old_wired_frame_draws_the_pattern_on_the_shapes_faces():
+    doc = {"schema": "hyperspace.preset/6", "name": "t",
+           "values": {"view.pattern": 3, "view.faces": True},
+           "graph": {"frame": "wired", "nodes": [],
+                     "wires": [{"from": "shape", "to": "scene.geometry"},
+                               {"from": "scene", "to": "output.all.image"}]}}
+    got = loadables.migrate(doc).doc
+    pairs = [(w["from"], w["to"]) for w in got["graph"]["wires"]]
+    assert ("pattern", "shape.1.faces") in pairs
+    spec = G.read_graph(got["graph"])
+    assert spec.notes == ()
+    assert G.Wire("pattern", "shape.1.faces") in spec.wiring().wires

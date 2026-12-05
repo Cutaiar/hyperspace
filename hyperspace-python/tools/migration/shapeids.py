@@ -21,7 +21,7 @@ pose, the fractal's settings and the dive are the shape's state, under
 `state` → `shape.1` (`pose` by plane name); the pan marker is gone (every
 current file is in world units). This step rewrites a document's every
 mention — a wire's ends, a section's `keys`, a patch's `ports` (and their
-`was`), a param id wherever the document holds one (values, rows and a
+`was` and `before`), a param id wherever the document holds one (values, rows and a
 `param:<id>` source, macros, modifiers, node mode, the layout, groups) and a
 canvas id (`render:shape` → `render:shape.1`). The step is idempotent: a
 name or id already in today's form is left alone. It runs last, after every
@@ -130,6 +130,9 @@ def _port(p: Any) -> Any:
     if "was" in out:
         # an inlet's `was` is the node that fed it; an outlet's, the port it fed
         out["was"] = (end if "from" in out else node)(out["was"])
+    if "before" in out:
+        # an inlet's `before`: the source whose wire came next into the port
+        out["before"] = node(out["before"])
     return out
 
 
