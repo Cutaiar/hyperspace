@@ -109,7 +109,7 @@ def test_delete_removes_a_channel_with_its_bin_and_says_what_lost_its_picture(tm
 
 def test_an_unwired_channel_stays_when_its_last_wire_is_cut(tmp_path):
     rig, e, _ = free_rig(tmp_path, ("channel.b", "pattern.1.media"))
-    assert e.drop_node("pattern") is None
+    assert e.drop_node("pattern.1") is None
     assert "b" in rig.reg.media.channels
     assert {"kind": "channel", "channel": "b"} in rig.loaded_patch.document("x")["graph"]["nodes"]
 

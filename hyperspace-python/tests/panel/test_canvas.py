@@ -232,7 +232,7 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     # the face shader's inputs belong on the pattern node: every `pattern.1.mod.k`
     # is a param port on it, named `patterns.label(k)`, and none on the shape; a
     # route onto `pattern.1.mod.3` is a cable into the pattern node
-    assert graphview.OWNERS["pattern"] == "pattern"
+    assert "pattern" not in graphview.OWNERS        # read off its ids, `pattern.1.*`
     spec = G.read_graph({"frame": "wired", "nodes": [],
                          "wires": [{"from": "shape.1", "to": "scene.geometry"},
                                    {"from": "pattern.1", "to": "shape.1.faces"},
@@ -242,7 +242,7 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
         rig.router.table.add(Binding("lane:3", "pattern.1.mod.3", "push", 0.5))
     g = G.build_graph(views(Switches()), wired_wiring(spec.wiring()))
     view = graphview.build(rig.router.table, rig.reg, rig.router, None, g, spec)
-    mods = [p.id for p in rig.reg if p.group == "pattern"]
+    mods = [p.id for p in rig.reg if p.group == "pattern" and ".mod." in p.id]
     assert mods == [f"pattern.1.mod.{k}" for k in range(8)]
     for k, pid in enumerate(mods):
         assert owner_of(view, pid) == "render:pattern.1", pid
@@ -291,7 +291,7 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     renders = {(c.src_port, c.dst_port) for c in view.cables if c.kind == "render"}
     assert ("rout:scene", "rin:acid.1/image") in renders
     assert ("rout:acid.1", "rin:output.all/image") in renders
-    assert ("rout:switch.1", "rin:pattern/media") in renders
+    assert ("rout:switch.1", "rin:pattern.1/media") in renders
     assert all(c.kind != "feeds" for c in view.cables)
     # with no render graph and no section: no pattern
     bare = build(rig)

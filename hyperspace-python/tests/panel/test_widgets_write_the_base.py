@@ -12,7 +12,7 @@ from support.pad_learn import ScriptedPad
 from support.ui_shell import SHAPE_BODY, build_rig, frame
 from ui_driver import Driver
 
-from hyperspace import tapers, ui, ui_kit, ui_patterns, ui_routing
+from hyperspace import tapers, ui, ui_kit, ui_pattern, ui_routing
 from hyperspace.bands import CEIL
 from hyperspace.field import NAMES
 from hyperspace.params import Kind
@@ -423,23 +423,6 @@ def _fake_pick(monkeypatch, pick: dict[str, int]) -> None:
         monkeypatch.setattr(interact, "select", select)
 
 
-def _click_in_the_faces_section(tmp_path, monkeypatch):
-    from support.ui_pane import WIDE as PANE_WIDE
-    from support.ui_pane import _click_view
-
-    with build_rig(tmp_path) as r:
-        r.panel.desk = False                     # the panel the whole window
-        imgui.get_io().display_size = imgui.ImVec2(*PANE_WIDE)
-        frame(r.panel, "graph")                  # nothing focused; a test may focus
-        d = Driver(step=lambda: frame(r.panel))
-        d.record(monkeypatch.setattr)
-        d.run(d.wait(2))
-        d.run(_click_view(d, "faces"), d.wait(1))
-        was = bool(r.reg["shape.1.faces"].base)
-        d.run(d.click("shape.1.faces"), d.park())
-        assert bool(r.reg["shape.1.faces"].base) is (not was)
-
-
 def _pick_the_stick_feel_on_system(tmp_path, monkeypatch):
     """The stick feel stays the meta controller's, on SYSTEM: an enum, so a combo."""
     _fake_pick(monkeypatch, {"desk.pad.feel": 2})
@@ -449,7 +432,7 @@ def _pick_the_stick_feel_on_system(tmp_path, monkeypatch):
         assert r.reg["desk.pad.feel"].text() == "spring"
 
 
-PANE = {"faces_click": _click_in_the_faces_section, "stick_feel_pick": _pick_the_stick_feel_on_system}
+PANE = {"stick_feel_pick": _pick_the_stick_feel_on_system}
 
 
 @pytest.mark.parametrize("case", PANE)
@@ -491,7 +474,7 @@ def test_the_shape_panels_copies_controls_answer_mouse_and_keys_by_param_id(
         assert reg["view.instances"].value == 12             # nothing else moved
 
 
-# ---- the FACES page's chips ----
+# ---- the faces pattern panel's chips ----
 
 
 def _a_mode_chip(faces, monkeypatch):
@@ -500,45 +483,45 @@ def _a_mode_chip(faces, monkeypatch):
         faces.click(f"mode.{k}")
         assert p.base == k
         faces.frame()
-        line = ui_patterns.FLAT_NOTE if k == 0 else ui_patterns.MODES[k].about
-        assert line in faces.texts, ui_patterns.MODES[k].name
+        line = ui_pattern.FLAT_NOTE if k == 0 else ui_pattern.MODES[k].about
+        assert line in faces.texts, ui_pattern.MODES[k].name
 
 
 def _prev_and_next(faces, monkeypatch):
     p = faces.reg["pattern.1.mode"]
-    p.set(len(ui_patterns.MODES) - 1)
+    p.set(len(ui_pattern.MODES) - 1)
     faces.click("next.pattern.1.mode")
     assert p.base == 0
     faces.click("prev.pattern.1.mode")
-    assert p.base == len(ui_patterns.MODES) - 1
+    assert p.base == len(ui_pattern.MODES) - 1
 
 
 def _faces_off_mend(faces, monkeypatch):
     f = faces.reg["shape.1.faces"]
     f.set(False)
     faces.frame()
-    assert ui_patterns.FACES_OFF in faces.texts
+    assert ui_pattern.FACES_OFF in faces.texts
     faces.click("idle.shape.1.faces")
     assert f.base is True
     faces.frame()
-    assert ui_patterns.FACES_OFF not in faces.texts
+    assert ui_pattern.FACES_OFF not in faces.texts
 
 
 def _neutral_and_all_neutral(faces, monkeypatch):
     from hyperspace import undo
 
-    ps = [faces.reg[f"pattern.1.mod.{k}"] for k in range(ui_patterns.N_INPUTS)]
+    ps = [faces.reg[f"pattern.1.mod.{k}"] for k in range(ui_pattern.N_INPUTS)]
     for k, p in enumerate(ps):
         p.set_value(0.2 + 0.3 * k)
-    faces.click("neutral.pattern.mod.2")
+    faces.click("neutral.pattern.1.mod.2")
     assert ps[2].base == 1.0 and ps[0].base == pytest.approx(0.2)
     pushes = []
     monkeypatch.setattr(undo, "push", lambda label, **k: pushes.append(label))
     faces.click("neutral.all")
-    assert [p.base for p in ps] == [1.0] * ui_patterns.N_INPUTS
-    assert pushes == [ui_patterns.NEUTRAL_STEP]
+    assert [p.base for p in ps] == [1.0] * ui_pattern.N_INPUTS
+    assert pushes == [ui_pattern.NEUTRAL_STEP]
     faces.click("neutral.all")                       # nothing to move: no step
-    assert pushes == [ui_patterns.NEUTRAL_STEP]
+    assert pushes == [ui_pattern.NEUTRAL_STEP]
 
 
 CHIPS = {

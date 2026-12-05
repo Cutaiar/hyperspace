@@ -283,10 +283,10 @@ def test_a_device_gets_its_pointer_whenever_it_opens_and_its_own_io_takes_one_wi
 
 def _desk_on_deck_2(rig):
     meta, one, two, midi = rig.meta, rig.one, rig.two, rig.r.midi
-    mine, other = one.reg["pattern.1.mix"], two.reg["pattern.1.mix"]
+    mine, other = one.reg["shape.1.speed"], two.reg["shape.1.speed"]
     assert mine is not other
-    one.table.add(Binding("cc:0:60", "pattern.1.mix", "abs", layer="preset", pickup=False))
-    two.table.add(Binding("cc:0:61", "pattern.1.mix", "abs", layer="preset", pickup=False))
+    one.table.add(Binding("cc:0:60", "shape.1.speed", "abs", layer="preset", pickup=False))
+    two.table.add(Binding("cc:0:61", "shape.1.speed", "abs", layer="preset", pickup=False))
     mine.set_norm(0.0)
     other.set_norm(0.0)
     _send(rig, cc(60, 127))
@@ -344,16 +344,16 @@ def _gesture_in_flight(rig):
     """A glide in flight and a note down: gone at the first look after the move, so the
     glide does not step and the release does not fire on the new deck."""
     meta, one, two, midi = rig.meta, rig.one, rig.two, rig.r.midi
-    one.table.add(Binding("cc:0:60", "pattern.1.mix", "abs", layer="preset", pickup=False))
+    one.table.add(Binding("cc:0:60", "shape.1.speed", "abs", layer="preset", pickup=False))
     one.table.add(Binding("note:0:70", "shape.1.lines", "toggle", layer="preset"))
     one.table.slew = 1.0
     _send(rig, cc(60, 127), note(70))
     assert midi._held and midi._slews
-    other_was = two.reg["pattern.1.mix"].base, two.reg["shape.1.lines"].base
+    other_was = two.reg["shape.1.speed"].base, two.reg["shape.1.lines"].base
     meta.point(DESK, two)
     _send(rig, note(70, 0))
-    assert midi._held == {} and "pattern.1.mix" not in midi._slews
-    assert (two.reg["pattern.1.mix"].base, two.reg["shape.1.lines"].base) == other_was
+    assert midi._held == {} and "shape.1.speed" not in midi._slews
+    assert (two.reg["shape.1.speed"].base, two.reg["shape.1.lines"].base) == other_was
 
 
 def _release_after_the_move(rig):

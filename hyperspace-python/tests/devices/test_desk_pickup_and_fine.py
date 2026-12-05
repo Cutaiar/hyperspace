@@ -313,16 +313,16 @@ def test_a_meta_fader_keeps_its_catch_across_a_deck_move(pointed):
     assert two.reg["output.dim"] is gain
     gain.set_norm(0.5)
     midi.poll()
-    one.table.add(Binding("cc:0:60", "pattern.1.mix", "abs", layer="preset", pickup=False))
+    one.table.add(Binding("cc:0:60", "shape.1.speed", "abs", layer="preset", pickup=False))
     r = next(b for b in midi.table.bindings if b.source == "cc:0:14")      # MASTER's
     pos = round(gain.norm * 127)
     send(pointed, cc(14, pos), cc(14, pos + 1), cc(60, 90))
     midi._land_all()
     assert r.caught is True
-    assert "output.dim" in midi._writes and "pattern.1.mix" in midi._writes
+    assert "output.dim" in midi._writes and "shape.1.speed" in midi._writes
     meta.point(DESK, two)
     midi.poll()
-    assert "output.dim" in midi._writes and "pattern.1.mix" not in midi._writes
+    assert "output.dim" in midi._writes and "shape.1.speed" not in midi._writes
     assert r.caught is True                                # the same row on both tables
     was = gain.norm
     send(pointed, cc(14, pos + 3))

@@ -19,7 +19,6 @@ from hyperspace import ui_graph
 # a control each section draws, by the id its page draws it under
 SECTION_IDS = {
     "loadable": "new##new",           # the preset strip's new chip (ui_loadable.strip)
-    "faces": "shape.1.faces",
     "analyzer": "band.sel.f",
 }
 
