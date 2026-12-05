@@ -15,6 +15,7 @@ from support.outputs import wired
 
 from hyperspace import graph as G
 from hyperspace.outputs import Switches, View
+from tools.migration import oldsection as O
 from tools.migration.graphmigrate import wired_wiring
 
 moderngl = pytest.importorskip("moderngl")
@@ -87,11 +88,11 @@ def test_the_channels_are_wire_sources_and_nothing_wires_into_one():
     ok = [G.Wire("media.c", "output.1.image"), G.Wire("media.a", "acid.image"),
           G.Wire("media.h", "history.image"), G.Wire("media.b", "output.2.hands")]
     for w in ok:
-        assert G.wire_error(w) is None, w
-    assert "no node" in G.wire_error(G.Wire("media.i", "output.1.image"))
-    assert "nothing is wired into it" in G.wire_error(G.Wire("scene", "media.a.image"))
+        assert O.wire_error(w) is None, w
+    assert "no node" in O.wire_error(G.Wire("media.i", "output.1.image"))
+    assert "nothing is wired into it" in O.wire_error(G.Wire("scene", "media.a.image"))
     assert G.wire_node_kind("media.d") == "media"
-    spec = G.read_graph({"wires": [{"from": "media.c", "to": "output.2.image"}]})
+    spec = O.read({"wires": [{"from": "media.c", "to": "output.2.image"}]})
     assert spec.notes == () and spec.wiring().wires == (G.Wire("media.c", "output.2.image"),)
     g = G.build_graph([_view(), _view()], wired_wiring(spec.wiring()))
     end = g.nodes["output.2"].inputs["image"]
@@ -238,7 +239,7 @@ def test_an_aux_wire_leaves_the_effect_in_its_run():
     effects = ("acid", "blend", "palette")
     shows = [Shows(), Shows(through=True)]        # (a copy of blend through)
     base = graph(shows, stacked(effects), effects=effects, size=(96, 64))
-    spec = G.read_graph({"wires": [{"from": "media.a", "to": "blend.aux"}]})
+    spec = O.read({"wires": [{"from": "media.a", "to": "blend.aux"}]})
     assert spec.notes == ()
     g = graph(shows, stacked(effects, spec.wiring()), effects=effects, size=(96, 64))
     blends = [n for n in g.order if isinstance(n, G.Effect) and n.effect == "blend"]
@@ -257,9 +258,9 @@ def test_a_mask_or_geometry_on_an_aux_is_refused_as_a_note():
     is a note, and the graph is the default one; a picture from a channel,
     the scene or the history is a wire."""
     for src, words in (("cover", "a mask"), ("ghost", "geometry")):
-        spec = G.read_graph({"wires": [{"from": src, "to": "blend.aux"}]})
+        spec = O.read({"wires": [{"from": src, "to": "blend.aux"}]})
         assert len(spec.notes) == 1 and words in spec.notes[0], spec.notes
         assert spec.wiring() == G.Wiring()
     for src in ("media.a", "scene", "history"):
-        assert G.wire_error(G.Wire(src, "blend.aux")) is None, src
-    assert "no port" in G.wire_error(G.Wire("scene", "blend.extra"))
+        assert O.wire_error(G.Wire(src, "blend.aux")) is None, src
+    assert "no port" in O.wire_error(G.Wire("scene", "blend.extra"))
