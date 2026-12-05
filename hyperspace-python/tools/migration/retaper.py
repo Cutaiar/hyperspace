@@ -37,11 +37,9 @@ def fx_files(source=None) -> dict:
     if files is None:
         files = getattr(getattr(source, "fx_state", None), "files", None)
     if files is not None:
-        # and the retired files', which an old file still names
-        # until the ladder's last step rewrites it
-        return {**fx.retired_specs(), **files}
+        return files
     if _FALLBACK_FILES is None:
-        _FALLBACK_FILES = {**fx.retired_specs(), **FxState().files}
+        _FALLBACK_FILES = FxState().files
     return _FALLBACK_FILES
 
 

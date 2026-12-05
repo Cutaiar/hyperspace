@@ -46,6 +46,12 @@ never see the other Mac: quit there first), then, in this order, because of what
 7. **The folder move, last of all:** ``presets/`` to ``loadable/``, a rename, so a failure
    before it leaves today's paths.
 
+**This Mac's machine files** come first, each lifted on its own (`migration.machine`):
+``config.toml`` (as text, its comments kept), ``hands.json``, and ``surfaces.json`` with
+this Mac's copy of it. ``--apply`` copies each into ``<home>/machine-backup-<stamp>/``
+before writing it; ``--to`` leaves them alone. With no library there (the Drive
+unmounted), this Mac's own files are still lifted, and the run then stops.
+
 A second run does nothing, and makes no backup. A run after an old build saved into the old
 folders takes those files as well; the app reads only ``loadable/`` and ``installs/``.
 
@@ -125,12 +131,14 @@ def machine_home() -> Path:
 
 
 def configured_library(home: Path) -> Path:
-    """The config's ``[library] path`` (home/config.toml), else `home`. A config.toml that
-    won't parse raises LookupError: the run never falls back to the home then."""
+    """The config's ``[library] path`` (home/config.toml, an older form read as it is
+    lifted), else `home`. A config.toml that won't parse raises LookupError: the run
+    never falls back to the home then."""
     from hyperspace import config
+    from tools.migration import machine
     cfg_path = home / config.FILE
     if cfg_path.is_file():
-        cfg = config.load(cfg_path)
+        cfg = machine.read_config(cfg_path)
         if cfg.get("error"):
             raise LookupError(f"{cfg_path} does not read ({cfg['error']}): fix it, or give "
                               "--library FOLDER")
@@ -140,7 +148,8 @@ def configured_library(home: Path) -> Path:
     return home
 
 
-def cloud_roles_of(library: Path, home: Path) -> tuple[str, ...]:
+def cloud_roles_of(library: Path, home: Path, planned: bytes | None = None
+                   ) -> tuple[str, ...]:
     """The cloud devices' roles this Mac draws, in list order — the
     shared device list's (``<library>/devices.json``, `devicelist`), checked as
     the app checks it (`config.listed_devices`: roles trimmed, a duplicate or a
@@ -148,19 +157,21 @@ def cloud_roles_of(library: Path, home: Path) -> tuple[str, ...]:
     no list that reads, the config's ``[[devices]]`` seed (checked by
     `config.load`) — the kinds `graph.CLOUD_DEVICES` (a cloud, a Kinect): what a
     loadable patch from before ``/13`` drew a point cloud for in its scene
-    (`graphmigrate.thirteen`). None found is none."""
+    (`graphmigrate.thirteen`). None found is none. `planned`: the device list
+    this run would write there and hasn't (a dry run's seed), read in its place."""
     from hyperspace import config, devicelist
     from hyperspace.graph import CLOUD_DEVICES
+    from tools.migration import machine
     entries: list[dict] | None = None
     listed = library / "devices.json"
-    if listed.is_file():
+    if planned is not None or listed.is_file():
         try:
-            raw, _ = devicelist._parse(listed.read_bytes())
+            raw, _ = devicelist._parse(planned if planned is not None else listed.read_bytes())
             entries = config.listed_devices(raw, home)[0]
         except (OSError, ValueError):
             entries = None
     if entries is None:
-        entries = (config.devices(config.load(home / config.FILE))
+        entries = (config.devices(machine.read_config(home / config.FILE))
                    if (home / config.FILE).is_file() else [])
     return tuple(str(e["role"]) for e in entries
                  if e.get("kind") in CLOUD_DEVICES and e.get("role"))
@@ -918,10 +929,8 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
         print(str(e), file=sys.stderr)
         return 2
     library = library.resolve()
-    if not any((library / d).is_dir() for d in (LOADABLE, OLD_LOADABLE, PROJECTS, INSTALLS)):
-        print(f"no library at {library}: no {LOADABLE}/, {OLD_LOADABLE}/, {PROJECTS}/ or "
-              f"{INSTALLS}/", file=sys.stderr)
-        return 2
+    has_library = any((library / d).is_dir()
+                      for d in (LOADABLE, OLD_LOADABLE, PROJECTS, INSTALLS))
     is_open, words = running()
     print(words)
     if a.apply and is_open:
@@ -934,6 +943,23 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
     if a.apply:
         print("the other Mac can't be seen from here: it must be closed too, and stay closed "
               "until this finishes")
+    # this Mac's config.toml and hands.json, and the surfaces, each lifted on its own
+    from tools.migration import machine
+    lifts, machine_troubles = (machine.plan(home, library if has_library else None)
+                               if a.to is None else ([], []))
+    for words in machine.said(lifts):
+        print(("migrate: " if a.apply else "would migrate: ") + words)
+    if a.apply and lifts:
+        kept, problems = machine.write(lifts, home)
+        print(f"machine files backed up in {kept}")
+        machine_troubles += problems
+    for words in machine_troubles:
+        print(words)
+    if not has_library:
+        print(f"no library at {library}: no {LOADABLE}/, {OLD_LOADABLE}/, {PROJECTS}/ or "
+              f"{INSTALLS}/" + (" (this Mac's own files done)" if a.apply and lifts else ""),
+              file=sys.stderr)
+        return 2
     try:
         _show, show, said = environment_show(library, home, a.show)
     except LookupError as e:
@@ -986,7 +1012,7 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
         if not (stale or retapers or installs or moves or trash or tidy or empties or old_folder
                 or stayed or left_over):
             print("nothing to do: this library is already moved")
-            return 0
+            return 1 if machine_troubles else 0
         try:
             where = backup(library, home)
         except OSError as e:
@@ -1005,7 +1031,10 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
         if moves:
             print(f"wrote {len(moves)} patch(es) as {_patch_schema()}")
     # the clouds an old file's scene drew were this Mac's cloud devices
-    clouds = cloud_roles_of(library, home)
+    # (a dry run reads the device list its seed would write, as --apply reads it written)
+    planned = next((lf.new for lf in lifts if not a.apply
+                    and lf.path == library / "devices.json"), None)
+    clouds = cloud_roles_of(library, home, planned)
     if clouds:
         print(f"point clouds: {', '.join(clouds)} — an old file's scene gets a cloud node each")
     forced = set(a.force)
@@ -1085,7 +1114,7 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
                 "" if r.fixed else f"its {NEW} is not a fixed point",
                 "" if r.picture == "same" else f"round-trip picture {r.picture}") if w)
             print(f"  {r.file.removesuffix('.json')}: {why}")
-    return 1 if skipped or troubles else 0
+    return 1 if skipped or troubles or machine_troubles else 0
 
 
 if __name__ == "__main__":

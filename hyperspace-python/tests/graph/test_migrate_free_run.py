@@ -6,12 +6,12 @@ from pathlib import Path
 
 from hyperspace import fx
 from tools.migration import graphmigrate as M
+from tools.migration import retired
 
 ROOT = Path(__file__).resolve().parents[2] / "hyperspace"
-EFFECTS = {p.stem: fx.parse(p.stem, p.read_text())
-           for p in [*(ROOT / "shaders" / "fx").glob("*.glsl"),
-                     *(ROOT / "shaders" / "fx" / "retired").glob("*.glsl")]
-           if not p.stem.startswith("_")}
+EFFECTS = {**retired.specs(),
+           **{p.stem: fx.parse(p.stem, p.read_text())
+              for p in (ROOT / "shaders" / "fx").glob("*.glsl") if not p.stem.startswith("_")}}
 SPECS = {n: (s.order, s.mix) for n, s in EFFECTS.items()}
 
 

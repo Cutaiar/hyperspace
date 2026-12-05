@@ -45,14 +45,10 @@ back.
 
 Environment settings (monitor, fullscreen, overlay, passthrough, dim,
 and every output.N.*) never persist in a loadable patch. No ``output.*`` param can be
-modulated; ground and opacity are still saved until the migration moves them. The dim is the operator's: it
+modulated; the ground and the opacity are saved with a loadable patch. The dim is the operator's: it
 is not a window-system setting — the renderer multiplies the finished
 frame by it (render.Renderer.dim_pass; app.frame hands it over beside
-the ground) — it has no config key, so a launch always starts at full,
-and no ``overlay.*`` alias. The ``overlay.*`` ids from before the split stay registered as
-aliases of the ``output.*`` params; the factory table (routing.py) and
-the APC40 profile bind the alias ids, so they are the live names for
-those rows, not a shim.
+the ground) — it has no config key, so a launch always starts at full.
 
 Overlay is there only when the config asks: ``[output] overlay = true``. Otherwise the render window is created
 without a transparent framebuffer (app._windows) and ``output.overlay``
@@ -73,7 +69,7 @@ from __future__ import annotations
 
 import sys
 
-from .params import Param, Registry
+from .params import Registry
 
 # macOS: NSWindow collection behaviour bits and the level that beats a
 # fullscreen Space. GLFW's FLOATING is NSFloatingWindowLevel (3), which
@@ -279,15 +275,6 @@ class Output:
                            "and the ghost hands alike: 0 black, 1 full. The APC40's "
                            "MASTER fader. Never saved; a launch starts "
                            "at full and a patch load never moves it.", **settings)
-        # the pre-split ids: views onto the params above, never saved or
-        # driven. The factory table and apc40.py bind these (overlay.on /
-        # .passthrough), so they are what the rows name
-        for old, new in (("on", "overlay"), ("passthrough", "passthrough"),
-                         ("bg", "bg"), ("alpha", "alpha"), ("monitor", "monitor")):
-            p = reg[f"output.{new}"]
-            reg.add(Param(f"overlay.{old}", p.label, p.kind, p.get, p.put, group=g,
-                          tip=p.tip, lo=p.lo, hi=p.hi, fmt=p.fmt, choices=p.choices,
-                          alias=True))
 
     @staticmethod
     def _dim_text(v: float) -> str:
