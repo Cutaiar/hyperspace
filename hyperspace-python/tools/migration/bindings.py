@@ -8,7 +8,8 @@ file as it is (`routing.refusal`). What lifts an older table lives here:
   the app refuses (an earlier build's holds ``pad_layout``), to the ``/4``
   document the app reads. In order: a ``midi_map.json`` row read as a row
   (`from_midi_v1`); schema 1's performer ops renamed (`migrate_v1`); the
-  MIDI rows of a file before schema 3 sorted into the desk's layers
+  file's own depths onto retapered effect params measured along their
+  tapers, unless it is marked (`retaper_rows`); the MIDI rows of a file before schema 3 sorted into the desk's layers
   (`sort_layers`); the sources and the ``overlay.*`` targets of a file before
   ``/4`` in today's words (`old_words`); the band scenes' params by the
   analyzer presets' ids (`renamed_params`); a route's ``scale`` settled
@@ -39,7 +40,14 @@ from typing import Any
 
 from hyperspace import apc40, routing
 from hyperspace.library import listed, slug
-from hyperspace.params import CHASE_PARAM, F_KEYS, is_shared_meta_id
+from hyperspace.params import (
+    CHASE_PARAM,
+    DEPTH_TAPER,
+    DEPTH_UNIT,
+    F_KEYS,
+    UNITS_KEY,
+    is_shared_meta_id,
+)
 from hyperspace.routing import (
     SCHEMA,
     SHIFT_PARAM,
@@ -460,14 +468,14 @@ def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
     schema = data.get("schema")
     if schema not in (*OLD_SCHEMAS, SCHEMA):
         raise ValueError(f"unknown schema {schema!r}")
-    # depths along the effect tapers first, as every other document's
-    data, retapered = retaper_depths(data, fx_files())
     profile = str(data.get("profile") or "apc40")
     rows = [read_row(d) for d in data.get("bindings") or []]
-    notes: list[str] = list(retapered)
+    notes: list[str] = []
     if schema in (SCHEMA_V1, None):
         rows, more = migrate_v1(rows)
         notes += more
+    rows, more = retaper_rows(data, rows)
+    notes += more
     if schema in (SCHEMA_V1, SCHEMA_V2, None) and any(b.is_midi for b in rows):
         rows, more = sort_layers(rows, profile)
         notes += more
@@ -495,10 +503,28 @@ def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
     notes += [f"dropped {b.source} → {b.target}: {why}" for b, why in dropped]
     out: dict[str, Any] = {"schema": SCHEMA, "profile": profile,
                            "bindings": [b.to_json() for b in kept]}
-    for k in ("sinks_seeded", routing.UNITS_KEY):
-        if k in data:
-            out[k] = data[k]
+    if "sinks_seeded" in data:
+        out["sinks_seeded"] = data["sinks_seeded"]
+    units = data.get(UNITS_KEY)
+    out[UNITS_KEY] = {**(units if isinstance(units, dict) else {}), DEPTH_UNIT: DEPTH_TAPER}
     return out, notes
+
+
+def retaper_rows(data: dict, rows: list[Binding]) -> tuple[list[Binding], list[str]]:
+    """The file's own `rows`, read into today's ops (`read_row`, `migrate_v1`),
+    with each depth onto a retapered effect param measured along its taper
+    (`retaper_depths`, against the file's ``values`` and ``units``): the rows
+    as they are when the file is marked. Called before any factory row is
+    seeded, since those are in today's units. Returns (rows, a note per row
+    that moved)."""
+    doc: dict[str, Any] = {"bindings": [b.to_json() for b in rows]}
+    for k in ("values", UNITS_KEY):
+        if k in data:
+            doc[k] = data[k]
+    out, moved = retaper_depths(doc, fx_files())
+    if not moved:
+        return rows, []
+    return [read_row(d) for d in out["bindings"]], moved
 
 
 def from_midi_map(data: dict, profile: str = "apc40", bands: list[str] | None = None
@@ -511,12 +537,14 @@ def from_midi_map(data: dict, profile: str = "apc40", bands: list[str] | None = 
     rows = [read_row(d) for d in data.get("bindings") or []]
     for b in rows:
         b.layer = None
+    rows, retapered = retaper_rows(data, rows)
     factory = routing.Bindings.factory(profile)
     doc = {"schema": SCHEMA_V2, "profile": profile, PAD_LAYOUT_KEY: PAD_LAYOUT_NEWEST,
+           UNITS_KEY: {DEPTH_UNIT: DEPTH_TAPER},
            "bindings": [*(b.to_json() for b in factory.bindings if not b.is_midi),
                         *(b.to_json() for b in rows)]}
     out, notes = migrate(doc, bands)
-    return out, [f"read {len(rows)} rows from {MIDI_MAP}", *notes]
+    return out, [f"read {len(rows)} rows from {MIDI_MAP}", *retapered, *notes]
 
 
 @dataclass

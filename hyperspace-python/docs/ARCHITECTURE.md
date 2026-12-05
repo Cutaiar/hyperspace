@@ -1392,7 +1392,8 @@ on it uses (`routing.seed_factory`, `Binding.overlaps`: the APC40's
 `APC_NEW_ROWS`, a reserved control's row, the factory keys); the load
 never writes the file, the next edit does. `tools/migrate_library.py`
 lifts an older file (`tools/migration/bindings.py`: the op renames, the
-desk's layers, today's words, the route scales, the factory rows that
+file's own depths along the effect tapers once its rows are read into
+today's ops and before any factory row is seeded, the desk's layers, today's words, the route scales, the factory rows that
 moved and the pad layouts, a loadable patch's part dropped), after a copy
 of it beside itself (`bindings.json.bak-v<schema>`, never over an
 existing copy), and checks what it writes is a fixed point of the app's
