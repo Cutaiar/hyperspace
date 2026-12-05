@@ -185,6 +185,12 @@ def test_a_saved_table_carries_the_units_marker_and_the_tool_converts_an_unmarke
     assert out[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER} and len(moved) == 1
     assert out["bindings"][0]["value"] != 0.5
     assert retaper_depths(out, fx_files()) == (out, [])
+    # an older table lifted by the tool has its depths measured along the tapers too
+    from tools.migration import bindings as table_tool
+    lifted, notes = table_tool.migrate({**data, "schema": "hyperspace.bindings/3"})
+    assert lifted[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER}
+    assert lifted["bindings"][0]["value"] == out["bindings"][0]["value"]
+    assert any("fx.warp.amount" in n for n in notes)
 
 
 # ---------------------------------------------------------------- factory rows and the owner's
