@@ -144,6 +144,41 @@ def test_swing_leaves_every_downbeat_of_an_odd_bar_on_time():
     assert fired == [0.0, 3.5, 7.0, 10.5]
 
 
+def _meter_switch(first: str, then: str, at: float, until: float, length: int, on: int,
+                  times=None) -> list[float]:
+    """Fires of step `on` (from 0) of a `length`-step pattern at swing 0.5 and
+    120 bpm, `first` switched to `then` after the call at `at`; the fires
+    from the switch on."""
+    clock = Clock(bpm=120.0, now=lambda: 0.0)
+    clock.set_meter(METERS.index(first))
+    clock.trigger(0.0)
+    seq = Sequencer()
+    seq.run, seq.swing, seq.length = True, 0.5, length
+    seq.lanes[0].steps[on] = 1.0
+    fired: list[float] = []
+    for t in times or [k / 60 for k in range(int(until * 60) + 1)]:
+        seq.step(t, clock, lambda li, env, a, v: fired.append(round(a, 6)))
+        if t == at or (times is None and clock.meter_words == first and t >= at):
+            clock.set_meter(METERS.index(then))
+            fired.clear()
+    return fired
+
+
+def test_a_meter_change_fires_no_boundary_that_has_already_passed():
+    # 6/8 → 7/8 after 3.5 s: 7/8 puts step 7, a downbeat, at 3.5 s, already past
+    assert _meter_switch("6/8", "7/8", 3.6, 7.2, STEPS, 0) == [7.0]
+
+
+def test_a_meter_change_keeps_a_boundary_it_leaves_where_it_was():
+    # 3/4 → 5/4: both cycles even, so step 1 stays at 0.375 s, between two calls
+    assert _meter_switch("3/4", "5/4", 0.366, 0.4, 4, 1, times=[0.35, 0.366, 0.383]) == [0.375]
+
+
+def test_a_meter_change_never_fires_a_step_twice():
+    # 7/8 → 6/8: step 7 (cell 4) fired at 3.5 s; 6/8 swings it to 3.75 s
+    assert _meter_switch("7/8", "6/8", 3.6, 6.0, 4, 3) == [5.75]
+
+
 def test_a_length_under_eight_wraps():
     clock, seq, log = rig()
     seq.length = 3

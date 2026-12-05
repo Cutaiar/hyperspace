@@ -151,6 +151,8 @@ class Sequencer(writes.Observed):
     shift: float = 0.0              # beats: seq.trigger's offset from the clock
     pending: bool = False           # a seq.trigger held for the next step
     last_spb: float | None = None   # the span last stepped in
+    last_cycle: int | None = None   # its steps, which place the swing
+    t_last: float | None = None     # the time of the last call
     was_running: bool = False
     stopped: bool = False           # this call saw `run` go off
 
@@ -254,7 +256,12 @@ class Sequencer(writes.Observed):
             # first call, or a new span: start at the next boundary — one
             # exactly now counts, so a fresh clock at beat 0 fires step 0
             self.k_last = k - 1 if s == self.boundary(k, cycle) else k
-        self.last_spb = spb
+        # a new meter at the same rate moves only the swung boundaries: the
+        # steps keep their numbers, and one it moves before the last call
+        # has passed unheard
+        regrid = not restart and self.last_cycle is not None and cycle != self.last_cycle
+        t_prev = self.t_last if regrid else None
+        self.last_spb, self.last_cycle = spb, cycle
 
         self.stopped = self.was_running and not running
         self.was_running = running
@@ -273,6 +280,8 @@ class Sequencer(writes.Observed):
             if running:
                 for j in crossed:
                     at = self.time_of(j, clock)
+                    if t_prev is not None and at < t_prev:
+                        continue
                     i_step = j % length
                     for i, lane in enumerate(self.lanes):
                         v = lane.steps[i_step]
@@ -280,6 +289,7 @@ class Sequencer(writes.Observed):
                             fire(i, lane.env, at, v)
                             pulses[i] = max(pulses[i], v)
             self.k_last = k
+        self.t_last = t
         self.pulses = pulses
         self.playhead = (max(k, 0) % length) if running else None
         if self.stopped and release is not None:
