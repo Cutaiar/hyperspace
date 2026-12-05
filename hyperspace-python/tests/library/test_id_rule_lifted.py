@@ -275,6 +275,51 @@ def test_a_relearned_four_keeps_every_row_and_opens(tmp_path):
     assert any(b.source == "pad:VIEW" and b.target == "tempo.tap" for b in got.bindings)
 
 
+def test_an_unmarked_four_has_its_depths_retapered_its_relearned_rows_kept():
+    from hyperspace.params import DEPTH_TAPER, DEPTH_UNIT, UNITS_KEY
+    from hyperspace.routing import Binding, Bindings
+    from tools.migration import bindings as B
+    from tools.migration.retaper import fx_files, retaper_depths
+
+    row = {"source": "note:0:53", "target": "fx.warp.amount", "op": "set", "value": 0.5}
+    table = Bindings.factory()
+    table.bindings = [b for b in table.bindings if b.source != "pad:VIEW"] + [
+        Binding("pad:VIEW", "tempo.tap", "fire")]
+    four = {**table.to_json(), "schema": "hyperspace.bindings/4"}
+    four.pop(UNITS_KEY, None)
+    four["bindings"].append(dict(row))
+    want, _ = retaper_depths({"bindings": [dict(row)]}, fx_files())
+    out, notes = B.migrate(four)
+    assert out[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER}
+    got = next(r for r in out["bindings"] if r["target"] == "fx.warp.amount")
+    assert got["value"] == want["bindings"][0]["value"] != 0.5
+    assert any("fx.warp.amount" in n for n in notes)
+    assert {"source": "pad:VIEW", "target": "tempo.tap", "op": "fire"} in out["bindings"]
+    # a marked one keeps its depths as they are
+    marked, _ = B.migrate({**four, UNITS_KEY: {DEPTH_UNIT: DEPTH_TAPER}})
+    assert next(r for r in marked["bindings"] if r["target"] == "fx.warp.amount")["value"] == 0.5
+
+
+def test_only_a_devices_send_moves_and_a_nan_elsewhere_stands():
+    from tools.migration import machine
+
+    text = ('[library]\npath = "param:delay.hz"  # a folder\nalpha = nan\n'
+            "[[devices]] # the bridge\nkind = 'bridge'\nrole = 'b'\n"
+            "send = [\n  'param:delay.hz', # one\n  \"param:view.bright\",\n]\n")
+    new, notes = machine.config_text(text)
+    data = tomllib.loads(new)
+    assert data["library"]["path"] == "param:delay.hz"
+    assert data["devices"][0]["send"] == ["param:delay.1.hz", "param:view.bright"]
+    assert "# a folder" in new and "# one" in new and "alpha = nan" in new
+    assert len(notes) == 1
+    # the old bridge table's send, which becomes a listed entry
+    old = '[library]\npath = "param:delay.hz"\n[bridge]\nsend = [\'param:cut.amount\']\n'
+    new, _ = machine.config_text(old)
+    data = tomllib.loads(new)
+    assert data["library"]["path"] == "param:delay.hz"
+    assert [e["send"] for e in data["devices"] if "send" in e] == [["param:cut.1.amount"]]
+
+
 def test_a_twelve_that_cut_its_first_cloud_keeps_it_out_of_the_scene():
     doc = {"schema": M.TWELVE_SCHEMA,
            "graph": {"frame": "wired", "nodes": [],

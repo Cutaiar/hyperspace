@@ -41,7 +41,14 @@ from typing import Any
 
 from hyperspace import apc40, routing
 from hyperspace.library import listed, slug
-from hyperspace.params import CHASE_PARAM, F_KEYS, is_shared_meta_id
+from hyperspace.params import (
+    CHASE_PARAM,
+    DEPTH_TAPER,
+    DEPTH_UNIT,
+    F_KEYS,
+    UNITS_KEY,
+    is_shared_meta_id,
+)
 from hyperspace.routing import (
     SCHEMA,
     SHIFT_PARAM,
@@ -484,9 +491,13 @@ def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
         # a /4 the app read as it was: only its ids move, every row as the
         # user left it (a relearned factory control is no old factory row)
         rows, notes = id_rule([read_row(d) for d in data.get("bindings") or []])
-        out = {**data, "schema": SCHEMA, "bindings": [b.to_json() for b in rows]}
+        rows, retapered = retaper_rows(data, rows)
+        units = data.get(UNITS_KEY)
+        out = {**data, "schema": SCHEMA, "bindings": [b.to_json() for b in rows],
+               UNITS_KEY: {**(units if isinstance(units, dict) else {}),
+                           DEPTH_UNIT: DEPTH_TAPER}}
         if routing.refusal(out) is None:
-            return out, notes
+            return out, [*retapered, *notes]
     # depths along the effect tapers first, as every other document's
     data, retapered = retaper_depths(data, fx_files())
     profile = str(data.get("profile") or "apc40")
@@ -528,6 +539,23 @@ def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
         if k in data:
             out[k] = data[k]
     return out, notes
+
+
+def retaper_rows(data: dict, rows: list[Binding]) -> tuple[list[Binding], list[str]]:
+    """The file's own `rows`, read into today's ops (`read_row`, `migrate_v1`),
+    with each depth onto a retapered effect param measured along its taper
+    (`retaper_depths`, against the file's ``values`` and ``units``): the rows
+    as they are when the file is marked. Called before any factory row is
+    seeded, since those are in today's units. Returns (rows, a note per row
+    that moved)."""
+    doc: dict[str, Any] = {"bindings": [b.to_json() for b in rows]}
+    for k in ("values", UNITS_KEY):
+        if k in data:
+            doc[k] = data[k]
+    out, moved = retaper_depths(doc, fx_files())
+    if not moved:
+        return rows, []
+    return [read_row(d) for d in out["bindings"]], moved
 
 
 def from_midi_map(data: dict, profile: str = "apc40", bands: list[str] | None = None

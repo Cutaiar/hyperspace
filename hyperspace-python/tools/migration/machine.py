@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import copy
 import json
+import math
 import re
 import shutil
 import time
@@ -175,44 +176,86 @@ def _entry_lines(section: str, kind: str, role: str, off: bool,
     return [*lines, *body]
 
 
-# a TOML string as written (a basic string with its escapes, a literal one),
-# or a comment, which holds none
-_TOKEN = re.compile(r'#[^\n]*|"(?:[^"\\\n]|\\.)*"|\'[^\'\n]*\'')
+# what config.toml's text is read by to find a device's send: a comment, a
+# string as written (a basic one with its escapes, a literal one), a table's
+# header, a `send =` key, an array's brackets
+_SCAN = re.compile(r'#[^\n]*|"(?:[^"\\\n]|\\.)*"|\'[^\'\n]*\'|^[ \t]*\[\[?[^\]\n]*\]\]?'
+                   r'|^[ \t]*send[ \t]*=|\[|\]', re.MULTILINE)
+# the tables whose `send` is a device's: a listed entry, the old bridge table
+_SEND_TABLES = ("[[devices]]", "[bridge]")
 
 
-def _sent(v: Any) -> Any:
-    """`v` (a parsed config) with each ``param:<id>`` string by the id rule."""
-    if isinstance(v, str):
-        return idrule.source(v)
-    if isinstance(v, dict):
-        return {k: _sent(x) for k, x in v.items()}
-    if isinstance(v, list):
-        return [_sent(x) for x in v]
-    return v
+def _sends_lifted(data: dict) -> dict:
+    """Parsed config `data` with each device's `send` by the id rule."""
+    out = copy.deepcopy(data)
+
+    def lift(t: Any) -> None:
+        if isinstance(t, dict) and "send" in t:
+            send = t["send"]
+            t["send"] = ([idrule.source(x) for x in send] if isinstance(send, list)
+                         else idrule.source(send))
+    for e in out.get("devices") or ():
+        lift(e)
+    lift(out.get("bridge"))
+    return out
+
+
+def _same(a: Any, b: Any) -> bool:
+    """Parsed TOML equal, a NaN equal to a NaN."""
+    if isinstance(a, float) and isinstance(b, float) and math.isnan(a) and math.isnan(b):
+        return True
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b, strict=True))
+    return a == b
 
 
 def sends_text(text: str) -> tuple[str, list[str]]:
-    """config.toml `text` with each device's `send` naming a node's param by
-    the id rule (`idrule.source`: ``"param:delay.hz"`` → ``"param:delay.1.hz"``),
-    whichever way the string is quoted; its other text, comments included, as
-    it is; and a note per id that moved. A ValueError, in words, when the
-    rewrite would not mean what it should."""
+    """config.toml `text` with each device's `send` — a `[[devices]]` entry's
+    or the old `[bridge]` table's — naming a node's param by the id rule
+    (`idrule.source`: ``"param:delay.hz"`` → ``"param:delay.1.hz"``), whichever
+    way its strings are quoted; every other byte, comments and other values
+    included, as it is; and a note per id that moved. A ValueError, in words,
+    when the rewrite would not mean what it should."""
     notes: list[str] = []
-
-    def one(m: re.Match) -> str:
+    out: list[str] = []
+    pos = 0
+    table, armed, depth = "", False, 0
+    for m in _SCAN.finditer(text):
         token = m.group(0)
+        head = token.strip()
         if token.startswith("#"):
-            return token
-        value = tomllib.loads(f"v = {token}")["v"]
-        new = idrule.source(value)
-        if new == value:
-            return token
-        notes.append(f"send {value} is {new} (each node numbered from 1)")
-        return json.dumps(new)
-    out = _TOKEN.sub(one, text)
-    if out != text and tomllib.loads(out) != _sent(tomllib.loads(text)):
+            continue
+        if depth == 0 and len(head) > 1 and head.startswith("[") and head.endswith("]"):
+            table, armed = head, False
+            continue
+        if head.startswith("send") and head.endswith("=") and depth == 0:
+            armed = table in _SEND_TABLES
+            continue
+        if token == "[":
+            if armed or depth:
+                depth += 1
+            continue
+        if token == "]":
+            if depth:
+                depth -= 1
+                armed = armed and depth > 0
+            continue
+        if token[0] in "\"'" and (depth or armed):
+            value = tomllib.loads(f"v = {token}")["v"]
+            new = idrule.source(value)
+            if new != value:
+                notes.append(f"send {value} is {new} (each node numbered from 1)")
+                out.append(text[pos:m.start()] + json.dumps(new))
+                pos = m.end()
+            if not depth:
+                armed = False
+    out.append(text[pos:])
+    new_text = "".join(out)
+    if new_text != text and not _same(tomllib.loads(new_text), _sends_lifted(tomllib.loads(text))):
         raise ValueError("a device's send could not be rewritten: edit it by hand")
-    return out, notes
+    return new_text, notes
 
 
 def config_text(text: str) -> tuple[str, list[str]]:
@@ -279,7 +322,7 @@ def config_text(text: str) -> tuple[str, list[str]]:
         got = tomllib.loads(new)
     except ValueError as e:
         raise ValueError(f"the rewrite would not parse ({e}): edit it by hand") from e
-    if got != want:
+    if not _same(got, want):
         raise ValueError("the rewrite would not mean what the file meant: edit it by hand")
     return new, notes
 
