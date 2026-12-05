@@ -849,7 +849,7 @@ def test_the_guide_is_drawn_plain_and_unbent_under_every_material_and_effect(
     assert np.array_equal(over[solid], single[solid])
     # not needed: no through pipeline — today's frame, no readout drawn
     r2 = make_rig(effects=fx, guide=guide)
-    a, b = run(ctx, r2, views(ctx, O.Switches(), O.Switches(scene=False)))
+    a, b = run(ctx, r2, views(ctx, O.Switches(), O.Switches(picture=False)))
     assert r2.ghost_of("hands.1").readout is None and r2.stats["readout"] is False
     assert np.array_equal(a, single)
     # …or no guide

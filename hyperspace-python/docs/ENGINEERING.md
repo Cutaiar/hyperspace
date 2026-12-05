@@ -476,7 +476,7 @@ edges' width and the dots' radius are × `shape.1.scale`, the pre-plan-26
 feel: strokes grow and shrink with the shape, a sub-pixel width folding
 into alpha. On — screen space — they keep their pixel weight whatever
 the zoom. At zoom 1 both draw the same frame byte for byte. One line in
-`draw_scene` (`sz`); the hands' strokes never change with it.
+`draw_shape` (`sz`); the hands' strokes never change with it.
 
 **Depth.** The scene's target (`render.SceneTarget`) has a depth
 attachment. The see-through shape is painter-sorted as always and never
@@ -1619,7 +1619,7 @@ unplug_hold_s = 3.0     # how long a window waits for its display to come back (
 name = "glass"
 monitor = 1
 fullscreen = true
-scene = true            # launch values of this output's switches
+picture = true          # launch values of this output's switches
 hands = true
 through = false
 dim = 1.0               # under 0.1 is 0.1, with a note
@@ -3197,7 +3197,7 @@ its presenter released, destroyed, then `Pacer.choose` between frames (SC3b, whi
 the closing at run time; `tests/render/test_outputs.py`'s `close_output`). Creating one
 costs 35–50 ms, once.
 
-**Per-output switches** (`overlay.register_switches`): `output.N.scene`,
+**Per-output switches** (`overlay.register_switches`): `output.N.picture`,
 `output.N.hands`, `output.N.through` ("Hands through effects") and, with
 two or more outputs or a lone entry whose `dim` is under 1,
 `output.N.dim` (multiplied by the master dim). They are **meta settings**:

@@ -43,7 +43,7 @@ def _view(**kw) -> ViewState:
 
 
 def _draw(ctx, s, w=600, h=400, depth=False, t=0.0):
-    """One `draw_scene` of `s`'s copies (its instancing node's, `COPIES`;
+    """One `draw_shape` of `s`'s copies (its instancing node's, `COPIES`;
     one copy with none) into a plain framebuffer, with or without a depth
     texture: (RGBA as ints, top row first; the depth, top row first, or None)."""
     from hyperspace.render import Renderer
@@ -55,7 +55,7 @@ def _draw(ctx, s, w=600, h=400, depth=False, t=0.0):
     fbo.use()
     ctx.viewport = (0, 0, w, h)
     try:
-        r.draw_scene(s, w, h, t_now=t, copies=s.nodes.get(COPIES))
+        r.draw_shape(s, w, h, t_now=t, copies=s.nodes.get(COPIES))
         img = np.frombuffer(fbo.read(components=4), dtype=np.uint8).reshape(h, w, 4)[::-1]
         z = None
         if dep is not None:
@@ -77,7 +77,7 @@ def _rows(ctx, monkeypatch, s, **draw_kw):
     from hyperspace.render import Renderer
 
     seen = {}
-    real = Renderer.draw_scene
+    real = Renderer.draw_shape
 
     def spy(self, *a, **k):
         real(self, *a, **k)
@@ -87,9 +87,9 @@ def _rows(ctx, monkeypatch, s, **draw_kw):
         seen["wscale"] = (self._lines["u_wscale"].value, self._points["u_wscale"].value)
         seen["model"] = np.frombuffer(self._scene_mats[1], dtype="f4").reshape(4, 4).T.copy()
 
-    monkeypatch.setattr(Renderer, "draw_scene", spy)
+    monkeypatch.setattr(Renderer, "draw_shape", spy)
     try:
         _draw(ctx, s, **draw_kw)
     finally:
-        monkeypatch.setattr(Renderer, "draw_scene", real)
+        monkeypatch.setattr(Renderer, "draw_shape", real)
     return seen

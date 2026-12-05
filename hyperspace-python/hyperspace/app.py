@@ -534,7 +534,7 @@ def _slots(cfg: dict | None, scr: list | None = None, notes: list | None = None)
 
     out = []
     for k, e in enumerate(config.screens(cfg or {})):
-        sw = Switches(scene=bool(e["scene"]), hands=bool(e["hands"]), dim=float(e["dim"]),
+        sw = Switches(picture=bool(e["picture"]), hands=bool(e["hands"]), dim=float(e["dim"]),
                       flip_x=bool(e.get("flip_x", False)), flip_y=bool(e.get("flip_y", False)))
         window = bool(e.get("window", True)) or k == 0
         name, monitor, said = placement.named(e["monitor"]), e["monitor"], ""

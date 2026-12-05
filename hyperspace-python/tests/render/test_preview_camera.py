@@ -45,5 +45,5 @@ def test_a_standalone_draw_culls_the_fractal_through_its_own_camera(ctx, monkeyp
     assert seen[-1] is DEFAULT_CAMERA
     # and the panel's draw hands its camera to the pose as to the draw
     seen.clear()
-    r.draw_scene(live, 64, 64, camera=DEFAULT_CAMERA)
+    r.draw_shape(live, 64, 64, camera=DEFAULT_CAMERA)
     assert seen == [DEFAULT_CAMERA]

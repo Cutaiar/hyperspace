@@ -1,12 +1,12 @@
 """What the scene pass draws of a shape this frame: one interface,
 `provider(i).frame(shape, w, h, offset, eye)` → `ShapeFrame`, for every kind of
-shape, so `render.draw_scene` draws them all by one rule and asks no shape
+shape, so `render.draw_shape` draws them all by one rule and asks no shape
 what it is.
 
 - **A fixed shape** (a polytope, a solid, a surface, a curve) is its cached
   `geometry.geom`, turned by `geometry.shape_world`.
-- **A scene** is its layers, each at its own spin (the same call; the
-  scene's per-layer weights are its `style`).
+- **A compound shape** is its layers, each at its own spin (the same call;
+  its per-layer weights are its `style`).
 - **A fractal** (fractal.py) is made for the frame: `fractal.walk` picks the
   cells the eye can see. Sorted, the CPU makes their geometry
   (`fractal.geometry_of`) and the pass painter-sorts it as any shape's;
@@ -17,7 +17,7 @@ A fractal's differences from a fixed shape are fields here: the depth
 cue's fixed ends (`cue`), the count the stroke density reads (`dens_m`),
 whether a stroke scales with shape.1.scale (`zoom_strokes`), and the
 frame's own triangles and their uvs and weights. For a fixed shape or a
-scene every field is what `geometry` gives for it.
+compound shape every field is what `geometry` gives for it.
 """
 
 from __future__ import annotations
@@ -93,8 +93,8 @@ class Fixed:
                                           face_uvs(i).reshape(-1, 3, 2), None))
 
 
-class Scene(Fixed):
-    """A scene: its layers, each turned at its own spin
+class Compound(Fixed):
+    """A compound shape: its layers, each turned at its own spin
     by `shape_world`, each edge's and point's weight its layer's (`style`)."""
 
 
@@ -164,14 +164,14 @@ def drawn_offset(s, world=None, oid: str = ""):
 
 
 def provider(i: int, by_geom: bool = False) -> Fixed | Fractal:
-    """Shape i's provider: a fractal's, a scene's or a fixed shape's.
+    """Shape i's provider: a fractal's, a compound shape's or a fixed shape's.
     `by_geom`: a fractal as its built levels (a view with no `dive`, which
     cannot be zoomed into)."""
     spec = fractal.spec_of(i)
     if spec is not None and not by_geom:
         return Fractal(spec)
     if geom(i).get("layers"):
-        return Scene(i)
+        return Compound(i)
     return Fixed(i)
 
 

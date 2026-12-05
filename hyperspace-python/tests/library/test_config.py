@@ -126,7 +126,7 @@ def test_the_screens_list_is_checked_entry_by_entry(tmp_path, capsys):
     # a screens list wins over the scalar keys with a note
     p.write_text('[output]\nmonitor = 0\nfullscreen = false\nbg = 0.4\n'
                  '[[output.screens]]\nname = "glass"\nmonitor = 1\nfullscreen = true\n'
-                 '[[output.screens]]\nname = "projector"\nmonitor = 2\nscene = true\n'
+                 '[[output.screens]]\nname = "projector"\nmonitor = 2\npicture = true\n'
                  'hands = false\nthrough = true\ndim = 0.6\n')
     cfg = config.load(p)
     oc = cfg["output"]

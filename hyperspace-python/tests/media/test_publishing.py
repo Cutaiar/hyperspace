@@ -182,7 +182,7 @@ def test_a_publish_only_output_has_no_window_and_one_with_nothing_to_publish_is_
     assert sum("nothing to publish" in n for n in cfg["notes"]) == 1
     reg = Registry()
     register_switches(reg, slots)
-    assert "output.2.scene" in reg and "output.3.scene" in reg       # every slot's (SC2)
+    assert "output.2.picture" in reg and "output.3.picture" in reg       # every slot's (SC2)
 
 
 def test_a_publish_only_output_draws_offscreen_at_the_render_cap():

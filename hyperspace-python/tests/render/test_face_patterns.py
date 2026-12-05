@@ -505,7 +505,7 @@ def test_with_nothing_on_the_faces_no_face_pass_runs_and_the_frame_is_the_old_on
     _fdraw(ctx, r, _face_view(mode=2), w=200, h=120)      # never resized with the window
     assert r.face_pic.tex is pic and pic.size == (FACE_PIC, FACE_PIC)
 
-    # draw_scene is the scene pass alone: no face picture, also right after a
+    # draw_shape is the scene pass alone: no face picture, also right after a
     # frame that showed one
     card = _card()
     s = _face_view(card, mode=2)

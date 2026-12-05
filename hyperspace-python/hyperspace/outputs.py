@@ -48,13 +48,13 @@ FRAME_SAMPLES = 4
 @dataclass
 class Switches:
     """One window's mutes and its own look — what the output.N.* params
-    write. `scene` is the picture mute (off: the
+    write. `picture` is the picture mute (off: the
     window ignores the picture wired into it), `hands` the hands mute (off:
     it ignores the hands and the guide); read by its `Output` each frame,
     never a rebuild. "Hands through the
     effects" is the loadable patch's wiring, not a switch."""
 
-    scene: bool = True         # the picture (its label "picture"; the id is kept)
+    picture: bool = True
     hands: bool = True
     dim: float = 1.0           # this output's own dim, times the master's
     # this output's picture mirrored as its last step, inside

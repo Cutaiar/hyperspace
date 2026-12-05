@@ -306,7 +306,7 @@ def _direct(ctx, r, s, fbo, w, h, t):
     """The scene pass alone into `fbo`."""
     fbo.use()
     ctx.viewport = (0, 0, w, h)
-    r.draw_scene(s, w, h, t_now=t)
+    r.draw_shape(s, w, h, t_now=t)
 
 
 def _on_faces(c: str):

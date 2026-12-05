@@ -109,7 +109,7 @@ def _prepare_the_last_layout(path):
 
 def _check_owners_file(move, t, path, before):
     doc = json.loads(path.read_text())
-    assert doc["schema"] == SCHEMA == "hyperspace.bindings/12"
+    assert doc["schema"] == SCHEMA == "hyperspace.bindings/13"
     assert "pad_layout" not in doc
     text = path.read_text()
     assert not re.search(r'"(pad|hat)(@\w+)?:(A|B|X|Y|UP|DOWN|LEFT|RIGHT)"', text)

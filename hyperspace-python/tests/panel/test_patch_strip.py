@@ -153,11 +153,11 @@ def test_edits_change_the_live_table_and_write_no_patch_file(tmp_path, monkeypat
         gs = lib.loaded_patch.graph
         graph_before = gs.spec.to_json()
         assert not lib.is_dirty(LOADABLE)
-        reg["output.2.scene"].set(False)
+        reg["output.2.picture"].set(False)
         assert not lib.is_dirty(LOADABLE) and gs.spec.to_json() == graph_before
         drawn, _ = _output_page(rig, monkeypatch)
         assert drawn.count("picture") == 4 and drawn.count("hands through the effects") == 4
-        assert reg["output.2.scene"].value is False
+        assert reg["output.2.picture"].value is False
         assert not lib.is_dirty(LOADABLE) and gs.spec.to_json() == graph_before
 
 

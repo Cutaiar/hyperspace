@@ -82,7 +82,7 @@ def test_a_mute_toggle_or_value_reuses_the_graph_and_a_new_wiring_rebuilds_it(ct
     assert g1 is not None and g1.key == (2,)
     run(ctx, r, vs, frames=2)
     assert r._graph is g1                                   # reused
-    vs[1].switches.scene = False
+    vs[1].switches.picture = False
     run(ctx, r, vs, frames=1)
     assert r._graph is g1                                   # a mute: no rebuild
     wire_switches(r, S(), Thru())

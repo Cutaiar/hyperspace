@@ -64,10 +64,10 @@ in vec4 in_cell;         // the cell: its centre in the view (4D, before the div
 in vec2 in_cr;           // …its radius in the view, its alpha
 uniform mat4 u_vp;
 uniform mat4 u_model;
-uniform vec2 u_tspan;    // the cue's near end and its span (draw_scene's near, span)
+uniform vec2 u_tspan;    // the cue's near end and its span (draw_shape's near, span)
 """ + FRAC_PLACE
 
-# render.LINE_VS, its width and alpha made here from the cue (draw_scene's
+# render.LINE_VS, its width and alpha made here from the cue (draw_shape's
 # rules for a styled shape: e_width 1, e_rgb white)
 LINE_VS = _HEAD + """
 in vec4 in_a;
@@ -111,7 +111,7 @@ void main() {
 }
 """
 
-# render.POINT_VS, its radius and alpha made here (draw_scene's point rules)
+# render.POINT_VS, its radius and alpha made here (draw_shape's point rules)
 POINT_VS = _HEAD + """
 in vec4 in_pos;
 in vec2 in_corner;

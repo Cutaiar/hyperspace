@@ -209,7 +209,7 @@ def test_one_output_has_no_dim_of_its_own():
 
     reg = _registry()
     assert register_switches(reg, _slots("")) == [
-        "output.1.scene", "output.1.hands", "output.1.flip_x", "output.1.flip_y",
+        "output.1.picture", "output.1.hands", "output.1.flip_x", "output.1.flip_y",
         "output.1.cut_through"]
     assert "output.1.dim" not in reg
     assert [reg[f"output.1.{k}"].label for k in ("scene", "hands")] == ["Picture", "Hands"]
@@ -383,11 +383,11 @@ def test_the_output_switches_are_environment_settings(rig):
     reg = _registry()
     slots = _slots("glass", "projector", "wall", missing=(2,))
     ids = register_switches(reg, slots)
-    assert ids == ["output.1.scene", "output.1.hands", "output.1.flip_x",
+    assert ids == ["output.1.picture", "output.1.hands", "output.1.flip_x",
                    "output.1.flip_y", "output.1.cut_through", "output.1.dim",
-                   "output.2.scene", "output.2.hands", "output.2.flip_x",
+                   "output.2.picture", "output.2.hands", "output.2.flip_x",
                    "output.2.flip_y", "output.2.cut_through", "output.2.dim",
-                   "output.3.scene", "output.3.hands", "output.3.flip_x",
+                   "output.3.picture", "output.3.hands", "output.3.flip_x",
                    "output.3.flip_y", "output.3.cut_through", "output.3.dim"]
     for pid in ids:
         p = reg[pid]
@@ -395,14 +395,14 @@ def test_the_output_switches_are_environment_settings(rig):
         assert not p.persist and not p.modulatable and not p.alias and not undo.watched(p)
     assert not any(pid in reg.snapshot() for pid in ids)
     assert not any(pid in reg.snapshot(part="shared_meta") for pid in ids)
-    assert reg["output.1.scene"].kind is Kind.TOGGLE and reg["output.1.dim"].kind is Kind.CONTINUOUS
-    assert reg["output.1.scene"].label == "Glass picture"
+    assert reg["output.1.picture"].kind is Kind.TOGGLE and reg["output.1.dim"].kind is Kind.CONTINUOUS
+    assert reg["output.1.picture"].label == "Glass picture"
     assert reg["output.3.hands"].label == "Wall hands"
     # they write the Switches the app hands the renderer
     sw = slots[2].switches
-    reg["output.3.scene"].set(False)
+    reg["output.3.picture"].set(False)
     reg["output.3.dim"].set(0.25)
-    assert (sw.scene, sw.hands, sw.dim) == (False, True, 0.25)
+    assert (sw.picture, sw.hands, sw.dim) == (False, True, 0.25)
     reg["output.3.dim"].set(4.0)
     assert sw.dim == 1.0 and reg["output.3.dim"].text() == "100%"
     reg["output.3.dim"].set(0.0)
@@ -410,7 +410,7 @@ def test_the_output_switches_are_environment_settings(rig):
     # the launch values are the slot's (the config's) as the params find them
     from hyperspace.outputs import Slot, Switches
 
-    seeded = Slot(1, win="w", switches=Switches(scene=False, dim=0.4))
+    seeded = Slot(1, win="w", switches=Switches(picture=False, dim=0.4))
     reg2 = _registry()
     register_switches(reg2, [seeded, *_slots("x", "y")[1:]])
-    assert reg2["output.1.scene"].value is False and reg2["output.1.dim"].value == 0.4
+    assert reg2["output.1.picture"].value is False and reg2["output.1.dim"].value == 0.4

@@ -714,7 +714,7 @@ def output_shows(sw, fx_on: bool, visible: bool, master: float,
     through = thru is not None
     bent = through and shown and fx_on
     # (a through over nothing is the hands alone: no scene in its picture)
-    picture = (bool(sw.scene) and got["image"] is not None
+    picture = (bool(sw.picture) and got["image"] is not None
                and not (through and thru[1] is None))
     inside = bool(in_scene_hands(w)) and picture
     after = shown and not bent and not inside and got["hands"] is not None
@@ -730,7 +730,7 @@ def output_shows(sw, fx_on: bool, visible: bool, master: float,
             return "black — dim 0", "dim"
         if master <= 0.0:
             return "black — master dim", "master"
-        if "image" in ports and sw.scene:
+        if "image" in ports and sw.picture:
             words = wire_words(ports["image"]).partition(" shows ")[2] + " by a wire"
         elif not picture and not after:
             words = "ground"
@@ -745,7 +745,7 @@ def output_shows(sw, fx_on: bool, visible: bool, master: float,
             words += f" · {min(99, max(1, round(factor * 100)))}%"
         return words, ""
     if not picture and not after and not bent:
-        if not sw.scene and not sw.hands:
+        if not sw.picture and not sw.hands:
             return "black — nothing switched on", "nothing"
         return "black — the scene is off and no hand shows", "no hand"
     if own <= 0.0:
@@ -2221,7 +2221,7 @@ class Panel:
 
     def _shape_combo(self) -> bool:
         """shape.1.form as a menu grouped by kind (geometry.menu): 4D, 3D and
-        Scenes, each in families — regular polytopes, Platonic solids … —
+        Compound shapes, each in families — regular polytopes, Platonic solids … —
         in index order. The index stays the shape's identity — a loadable patch
         holds it — so only the menu groups them."""
         a = self.reg["shape.1.form"]
@@ -2793,7 +2793,7 @@ class Panel:
         of is the same: the wires (immutable, so by the object), the bus cuts (by
         value), the window's mutes and dim, and the function (a hot reload's is new)."""
         sw = sl.switches
-        of = (output_shows, sw.scene, sw.hands, sw.dim, fx_on, visible, master, bus_cuts)
+        of = (output_shows, sw.picture, sw.hands, sw.dim, fx_on, visible, master, bus_cuts)
         kept = self.__dict__.setdefault("_black_kept", {})
         got = kept.get(sl.n)
         if got is None or got[0] is not wiring or got[1] != of:
@@ -2865,7 +2865,7 @@ class Panel:
         for sl in slots:
             pre = f"output.{sl.n}"
             name = sl.name or ("output" if several else "")
-            if not getattr(sl, "drawn", sl.opened) or f"{pre}.scene" not in self.reg:
+            if not getattr(sl, "drawn", sl.opened) or f"{pre}.picture" not in self.reg:
                 imgui.text_disabled(fit_text(f"{sl.n}  {name} — {sl.missing or 'not opened'}",
                                              imgui.get_content_region_avail().x))
                 continue
@@ -2876,7 +2876,7 @@ class Panel:
             # the window's two mutes (the meta controller's, never
             # the loadable patch); "hands through the effects" is the loadable patch's
             # wiring, written from here (T6, `graphview.set_through`)
-            self._check(f"{pre}.scene", "picture")
+            self._check(f"{pre}.picture", "picture")
             beside(check_w("hands"))
             self._check(f"{pre}.hands", "hands")
             beside(check_w(THROUGH_WORDS))

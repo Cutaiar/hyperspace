@@ -55,7 +55,7 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
     reg, slots = rig.reg, rig.slots
     reg["output.2.hands"].set(False)
     reg["output.2.dim"].set(0.6)
-    reg["output.3.scene"].set(False)
+    reg["output.3.picture"].set(False)
     reg["output.3.hands"].set(False)
     slots[1].error = "present: RuntimeError: lost the context"
     drawn, _ = _output_page(rig, monkeypatch, body=True)
@@ -93,9 +93,9 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
     assert black() == []
     sw.dim = 0.0
     assert black() == [1]
-    sw.dim, other.scene = 1.0, False
+    sw.dim, other.picture = 1.0, False
     assert black() == [2]
-    other.scene = True
+    other.picture = True
     st.master = 0.0
     assert black() == []                              # the footer's own "dim black"
     st.master, st.cuts = 1.0, BusCuts(frozenset({bus_wire(2, BUS_PORTS[0])}))
@@ -118,7 +118,7 @@ def test_the_footer_names_a_black_output_and_a_dim(rig, monkeypatch):  # noqa: F
     reg = rig.reg
     drawn, _ = _output_page(rig, monkeypatch, "faces")
     assert not any("black" in s for s in drawn)
-    reg["output.2.scene"].set(False)
+    reg["output.2.picture"].set(False)
     reg["output.2.hands"].set(False)
     for page in ("faces", "loadable", "output"):
         drawn, _ = _output_page(rig, monkeypatch, page)
@@ -127,7 +127,7 @@ def test_the_footer_names_a_black_output_and_a_dim(rig, monkeypatch):  # noqa: F
     drawn, _ = _output_page(rig, monkeypatch, "faces")
     assert "·  outputs 2, 4 black" in drawn
     # the master at black: the footer's "dim black" says it; no output is named for it
-    reg["output.2.scene"].set(True)
+    reg["output.2.picture"].set(True)
     reg["output.4.dim"].set(1.0)
     reg["output.dim"].set(0.0)
     drawn, _ = _output_page(rig, monkeypatch, "faces")

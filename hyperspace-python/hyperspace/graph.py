@@ -2828,7 +2828,7 @@ def hands_words(wiring: Wiring, sw, n: int = 1, bus_cuts: BusCuts | None = None)
     inside = in_scene_hands(w)
     thru = through_of(w, n, bus_cuts)
     ports = output_ports(w, n, bus_cuts)
-    if (inside and sw.scene and ports["image"] is not None
+    if (inside and sw.picture and ports["image"] is not None
             and not (thru is not None and thru[1] is None)):
         # the scene holds the hands whatever this window's hands mute says
         # (that mute then mutes only the guide)
@@ -3278,7 +3278,7 @@ class Node:
 # ---------------------------------------------------------------- geometry
 
 class Shape(Node):
-    """The 4D shape (`Renderer.draw_scene`): the faces, the edges, the
+    """The 4D shape (`Renderer.draw_shape`): the faces, the edges, the
     points, instanced, painter-sorted, in the shared camera — see-through:
     depth-tested against the solid geometry already drawn, its visible
     surface written after. `draw` draws into whatever is bound — clearing
@@ -3418,7 +3418,7 @@ class Shape(Node):
                 r.draw_posed(self.posed(frame), frame.s, seen_by(frame, self), clear=clear,
                              **more)
             else:                        # (a stand-in renderer: the one pass)
-                r.draw_scene(frame.s, frame.w, frame.h, frame.dpr, frame.t, clear=clear,
+                r.draw_shape(frame.s, frame.w, frame.h, frame.dpr, frame.t, clear=clear,
                              **more)
         finally:
             frame.r._pic = None          # handed to that one scene pass only
@@ -3512,7 +3512,7 @@ class Hands(Node):
 # float32 points, read-only and C-contiguous, a frame id, a timestamp,
 # optional N×3 colours) drawn as points in the shared camera, each a
 # screen-space quad with a real depth (the point-quad expansion of
-# `draw_scene`'s points, one
+# `draw_shape`'s points, one
 # instance per point). The renderer is handed the device registry
 # (`Renderer.cloud_source`, by `app`, as the hands' tracker is handed to
 # `renderer.hands_source`); this module never imports `devices`: the
@@ -3663,7 +3663,7 @@ class PointCloud(Node):
     turntable). Solid, like the hands: drawn into the scene before the
     see-through shape, depth tested and depth written. `size` is each
     point's radius in logical px (a whole number of framebuffer pixels
-    across, as `draw_scene`'s points), `bright` × the copy's alpha and
+    across, as `draw_shape`'s points), `bright` × the copy's alpha and
     `colors` its colour. The buffer is uploaded only when the cloud's frame
     id (or its publish time, for a device re-opened) moves. Its draw is its
     own SYSTEM line (the node's name); a cloud that is missing draws nothing
@@ -3768,7 +3768,7 @@ class PointCloud(Node):
             p["u_vp"].write(np.asarray(vp, dtype="f4").T.tobytes())
             p["u_px"].value = (float(max(w, 1)), float(max(h, 1)))
             # radius in framebuffer px (× dpr), the diameter a whole number
-            # of pixels — draw_scene's points' rounding
+            # of pixels — draw_shape's points' rounding
             rad = max(float(st.size), 0.0) * frame.dpr
             p["u_size"].value = math.floor(2.0 * rad + 0.5) / 2.0
             p["u_colors"].value = 1.0 if st.colors else 0.0
@@ -6885,11 +6885,11 @@ class Output(Node):
 
     def _muted(self, frame: Frame) -> tuple[bool, bool]:
         """(the picture muted, the hands and guide muted) this frame: an
-        output reads its window's mutes each frame, `scene` ("picture") off
+        output reads its window's mutes each frame, `picture` off
         ignores `image`, `hands` off ignores `hands` and the guide; never a
         rebuild."""
         sw = frame.views[self.index].switches
-        return not getattr(sw, "scene", True), not getattr(sw, "hands", True)
+        return not getattr(sw, "picture", True), not getattr(sw, "hands", True)
 
     @property
     def folds(self) -> list[Effect]:

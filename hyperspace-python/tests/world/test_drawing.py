@@ -30,7 +30,7 @@ def _draw(ctx, s, world=None, w=600, h=400):
     fbo.use()
     ctx.viewport = (0, 0, w, h)
     try:
-        r.draw_scene(s, w, h, t_now=0.0)
+        r.draw_shape(s, w, h, t_now=0.0)
         assert ctx.error == "GL_NO_ERROR"
         return fbo.read(components=4), r._scene_mats
     finally:

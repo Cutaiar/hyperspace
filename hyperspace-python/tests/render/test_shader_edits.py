@@ -180,7 +180,7 @@ def test_a_reload_rebuilds_the_face_seed_and_wire_programs_and_draws(ctx, monkey
     s = faces_view(mode=2, nodes={SHAPE: ShapeState(form=10, ang=list(VIEW["ang"]), faces=True)})
     fbo.use()
     ctx.viewport = (0, 0, w, h)
-    r.draw_scene(s, w, h, t_now=0.3)
+    r.draw_shape(s, w, h, t_now=0.3)
     assert ctx.error == "GL_NO_ERROR"
     assert rgba(ctx, fbo, w, h, 0).max() > 0
     fbo.release()

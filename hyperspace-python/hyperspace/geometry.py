@@ -1184,14 +1184,14 @@ def _build_loxodrome() -> dict:
     return {"V": _w0(pts), "E": [[i, (i + 1) % m] for i in range(m)], "F": [], "curve": True}
 
 
-# ----------------------------------------------------------- scenes
+# ----------------------------------------------------------- compound shapes
 #
-# A scene is several shapes in one frame, sharing its centre: a sphere
+# A compound shape is several shapes in one frame, sharing its centre: a sphere
 # round a hypercube round a star. Each layer is a shape of SHAPES (by
 # name) at its own scale, drawn with its own weights and colour, turning
 # at its own multiple of the view's angles (spin −1 counter-turns, 0 holds
 # still); a layer keeps its shape's dimensions, so a 3D star turns in 3D
-# inside a tesseract turning in 4D. The scene's geometry is
+# inside a tesseract turning in 4D. The compound shape's geometry is
 # its layers' in order (geom's "layers" says which rows are whose), and
 # its faces are the layers' own faces — a support test over the whole
 # compound would reject them.
@@ -1212,7 +1212,7 @@ GOLD = (1.0, 0.80, 0.38)
 ICE = (0.55, 0.78, 1.0)
 
 
-def _build_scene(layers) -> dict:
+def _build_compound(layers) -> dict:
     V: list = []
     E: list = []
     F: list = []
@@ -1244,7 +1244,7 @@ class Shape:
     build: object = field(repr=False)
     dims: int = 4                 # 4: has a w; 3: w = 0, the W planes leave it alone
     family: str = ""              # the catalog's group: "", or e.g. "Platonic"
-    layers: tuple = ()            # a scene's layers (Layer), empty for one shape
+    layers: tuple = ()            # a compound shape's layers (Layer), empty for one shape
 
     def __post_init__(self) -> None:
         if self.dims not in DIMS:
@@ -1337,11 +1337,11 @@ def _kepler_layers() -> tuple:
     return tuple(out)
 
 
-def scene(name: str, alias: str, sym: str, layers: tuple, dims: int = 3) -> Shape:
-    """A Shape that is several shapes in one frame (Layer, _build_scene):
+def compound(name: str, alias: str, sym: str, layers: tuple, dims: int = 3) -> Shape:
+    """A Shape that is several shapes in one frame (Layer, _build_compound):
     4D when any layer is."""
-    return Shape(name, alias, 0, sym, lambda: _build_scene(layers), dims=dims,
-                 family="Scenes", layers=layers)
+    return Shape(name, alias, 0, sym, lambda: _build_compound(layers), dims=dims,
+                 family="Compound shapes", layers=layers)
 
 SHAPES = [
     Shape("5-cell", "hypertetrahedron", 5, "{3,3,3}", _build_5cell, family="Regular polytopes"),
@@ -1391,7 +1391,7 @@ SHAPES = [
           _build_mobius, dims=3, family="Surfaces"),
     Shape("Klein bottle", "one-sided bottle, crossing itself", 0, "χ=0 · one side",
           _build_klein, dims=3, family="Surfaces"),
-    # -------- the catalog — closed 3D solids, toys, scenes
+    # -------- the catalog — closed 3D solids, toys, compound shapes
     Shape("Tetrahedron", "Platonic · 4 triangles", 0, "{3,3}", _build_tetra,
           dims=3, family="Platonic solids"),
     Shape("Cube", "Platonic · 6 squares", 0, "{4,3}", _build_cube, dims=3, family="Platonic solids"),
@@ -1448,23 +1448,23 @@ SHAPES = [
     Shape("Loxodrome", "curve · two rhumb lines, pole to pole", 0, "λ = ln tan(π/4+φ/2)/k",
           _build_loxodrome, dims=3, family="Mathematical toys"),
     Shape("Orbit", "curve · one great circle", 0, "S¹", _build_orbit, dims=3, family="Mathematical toys"),
-    # -------- scenes: several shapes in one frame (Layer), after the shapes
+    # -------- compound shapes: several shapes in one frame (Layer), after the shapes
     # they name
-    scene("Celestial tesseract", "scene · glome ⊃ tesseract ⊃ star", "S³ ⊃ {4,3,3} ⊃ {5/2,5}", (
+    compound("Celestial tesseract", "compound · glome ⊃ tesseract ⊃ star", "S³ ⊃ {4,3,3} ⊃ {5/2,5}", (
         Layer("Hopf fibration", 1.0, spin=0.4, lines=1.0, width=1.0, faces=0, points=0,
               tint=ICE),
         Layer("Tesseract", 1.0, faces=1.4, points=0.6),
         Layer("Small stellated dodecahedron", 0.62, spin=-0.7, width=1.3, faces=2.2,
               points=1.4, tint=GOLD),
     ), dims=4),
-    scene("Celestial cube", "scene · armillary ⊃ cube ⊃ star", "23.44° ⊃ {4,3} ⊃ {5/2,3}", (
+    compound("Celestial cube", "compound · armillary ⊃ cube ⊃ star", "23.44° ⊃ {4,3} ⊃ {5/2,3}", (
         Layer("Armillary sphere", 1.0, spin=0.25, lines=0.6, width=0.9, faces=0, points=0,
               tint=ICE),
         Layer("Cube", 1.0, faces=1.5, points=0.5),
         Layer("Great stellated dodecahedron", 0.82, spin=-0.6, width=1.2, faces=2.0,
               points=1.3, tint=GOLD),
     )),
-    scene("Mysterium Cosmographicum", "scene · Kepler's nested solids, 1596",
+    compound("Mysterium Cosmographicum", "compound · Kepler's nested solids, 1596",
           "♄ {4,3} ♃ {3,3} ♂ {5,3} ♁ {3,5} ♀ {3,4} ☿", _kepler_layers()),
     # -------- the polytope shortlist
     Shape("Snub 24-cell", "the 600-cell less its 24-cell", 144, "s{3,4,3}", _build_snub_24cell,
@@ -1598,7 +1598,7 @@ MENU = (
             "Surfaces and fibrations", "4D fractals")),
     ("3D", ("Surfaces", "Platonic solids", "Archimedean solids", "Catalan solids",
             "Star polyhedra", "Compounds", "Mathematical toys", "Fractals", "Vector marks")),
-    ("Scenes", ("Scenes",)),
+    ("Compound shapes", ("Compound shapes",)),
 )
 
 
@@ -1619,7 +1619,7 @@ _cache: dict[int, dict] = {}
 # its result rather than building it a second time, and a frame that
 # wants a shape the warmer has not reached is not held up by the one it
 # is on. An entry is stored only once whole, so the lock-free read in
-# front of each sees a finished entry or none. A scene's lock is taken
+# front of each sees a finished entry or none. A compound shape's lock is taken
 # before its layers' (it builds them); no build takes them the other way.
 _locks: dict[int, threading.RLock] = {}
 _locks_guard = threading.Lock()
@@ -1661,8 +1661,8 @@ def _geom_build(i: int) -> dict:
         out["curve"] = True
     if "corners" in g:  # V's first rows are its corners; the rest are face points
         out["corners"] = g["corners"]
-    if "layers" in g:  # a scene: whose rows are whose, and how each draws
-        out.update(_scene_style(g["layers"], len(g["V"]), len(g["E"]), len(g["F"])))
+    if "layers" in g:  # a compound shape: whose rows are whose, and how each draws
+        out.update(_compound_style(g["layers"], len(g["V"]), len(g["E"]), len(g["F"])))
     return out
 
 
@@ -1674,8 +1674,8 @@ def shape_index(name: str) -> int:
     raise KeyError(name)
 
 
-def _scene_style(parts, n: int, m: int, nf: int) -> dict:
-    """A scene's per-row weights: "layers" — (first vertex, end, the
+def _compound_style(parts, n: int, m: int, nf: int) -> dict:
+    """A compound shape's per-row weights: "layers" — (first vertex, end, the
     layer's shape, its spin) per layer — and "style": per edge its alpha,
     width, colour and its own shape's edge count (what the line density
     reads), per vertex its alpha, colour and whether it is tinted, per
@@ -2079,7 +2079,7 @@ def warm_all(first: int | None = None) -> threading.Thread:
     the rectified 600-cell, the 600-cell, the 120-cell, the Clifford torus
     each cost a visible stutter on the switch to them. It walks all of
     SHAPES: the 4-polytopes, the solids, the surfaces and curves, the
-    scenes. A frame that reaches a shape first builds it itself, under the
+    compound shapes. A frame that reaches a shape first builds it itself, under the
     same per-shape lock (see _locks), so nothing is built twice. A daemon,
     so it never holds up quit."""
     order = warm_order(first)
@@ -2341,7 +2341,7 @@ def shape_view(
     4D shape, the depth toward the viewer for a 3D one (view_depth). A
     4D shape is turned to `body` first (ViewState.body: a 4×4 turn, None
     for none), then by its angles; `flat` is the 3D switch holding it. A
-    scene (Shape.layers) projects each layer at its own angles: its
+    compound shape (Shape.layers) projects each layer at its own angles: its
     shape's, times its spin."""
     g = geom(i)
     out = [np.empty(g["n"]) for _ in range(4)]
@@ -2374,7 +2374,7 @@ def shape_world(
     pd) for shape i — what the renderer draws — at the shape's own angles,
     the same rules as shape_view: a 4D shape turned to `body` first, `flat`
     the 3D switch holding it, a 3D shape cueing on its depth toward the 3D
-    camera, a scene's layers each at its own angles × its spin."""
+    camera, a compound shape's layers each at its own angles × its spin."""
     g = geom(i)
     n = g["n"]
     P, div4, pd = np.empty((n, 3)), np.empty(n), np.empty(n)

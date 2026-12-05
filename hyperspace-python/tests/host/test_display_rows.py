@@ -261,13 +261,13 @@ def test_the_switches_are_registered_from_the_configs_launch_values(monkeypatch,
     g = _Fake()
     monkeypatch.setattr(app, "glfw", g)
     cfg = {"output": {"screens": [dict(e) for e in ({"name": "glass"}, {
-        "name": "projector", "monitor": 1, "scene": False, "flip_x": True, "dim": 0.5})]}}
+        "name": "projector", "monitor": 1, "picture": False, "flip_x": True, "dim": 0.5})]}}
     slots, _ = app._windows(False, cfg, tmp_path)
     reg = Registry()
     register_switches(reg, slots)
-    assert reg["output.2.scene"].value is False and reg["output.2.flip_x"].value is True
+    assert reg["output.2.picture"].value is False and reg["output.2.flip_x"].value is True
     assert reg["output.2.dim"].value == 0.5 and reg["output.1.dim"].value == 1.0
-    reg["output.2.scene"].set(True)
+    reg["output.2.picture"].set(True)
     log: list[str] = []
     sizes = {"win1": (640, 400), "win3": (640, 400)}
     monkeypatch.setattr(app, "glfw", _SwapGlfw(log, sizes))
@@ -275,7 +275,7 @@ def test_the_switches_are_registered_from_the_configs_launch_values(monkeypatch,
         sl.presenter = _Pres(log, sl.name)
     r = _Renderer(log)
     app._draw_render(r, _Ctx(log), object(), slots, _rig_root(log, slots), flush=lambda: None)
-    assert r.calls[0][1].switches is slots[1].switches and r.calls[0][1].switches.scene
+    assert r.calls[0][1].switches is slots[1].switches and r.calls[0][1].switches.picture
 
 
 def test_names_survive_plug_order_and_twins_come_and_go_as_one_memory(macs, tmp_path, monkeypatch):

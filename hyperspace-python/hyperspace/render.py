@@ -49,7 +49,7 @@ window over the look-back history (lookback.py): with the pipeline off
 that pass is a copy and the output is bit-identical to drawing straight
 to the window. With an effect on (fx.py) the post pass lands in the
 effect chain's texture instead and the last effect writes the window.
-`draw_scene` is the scene pass alone, for anything that wants the raw
+`draw_shape` is the scene pass alone, for anything that wants the raw
 frame.
 
 A picture wired into the faces (`shape.faces`: the faces'
@@ -84,7 +84,7 @@ once each, in an order settled when the graph was built, and each node
 is timed on the GPU (`PassTimer`, one line per node on the SYSTEM page).
 Every graph is a wired frame's (`graph.build_graph`;
 nothing else — `graph.EMPTY` until a loadable patch lands); the pipelines are gone, and
-every golden frame is drawn byte for byte. The passes themselves (`draw_scene`,
+every golden frame is drawn byte for byte. The passes themselves (`draw_shape`,
 `_face_picture`, `_draw_cover`, `_compose`, `_show`, `dim_pass`) stay
 here; the nodes call them.
 
@@ -233,7 +233,7 @@ PATTERNS_GLSL = Path(__file__).parent / "shaders" / "patterns.glsl"
 
 BG = (0.0, 0.0, 0.0)
 
-# the least depth the cue spreads over (draw_scene), in the shapes' unit
+# the least depth the cue spreads over (draw_shape), in the shapes' unit
 # (circumradius 1): a shape flat toward the eye is cued over this much
 # from its nearest point instead of over its own nothing. Set under every
 # real solid's thinnest (the Rose at rest, 0.16), so only a plane figure
@@ -2634,7 +2634,7 @@ class Renderer:
     def _wire(self) -> None:
         """The end of a frame (`_for_the_panel`), when the page asked: the
         shape as this frame drew it (`_thumb_frame`'s view state: its shape,
-        angles, 3D hold, yaw and pitch) through `draw_scene` with the edges
+        angles, 3D hold, yaw and pitch) through `draw_shape` with the edges
         alone — no faces, no points, one copy, the shape's scale and position
         and the eye left at rest, brightness 1 — over black, into the wire's
         own square. The scene pass's buffers it writes are rewritten by the
@@ -2669,7 +2669,7 @@ class Renderer:
             got[1].use()
             ctx.viewport = (0, 0, px, px)
             ctx.clear(0.0, 0.0, 0.0, 1.0)
-            self.draw_scene(ws, px, px, clear=False, camera=DEFAULT_CAMERA)
+            self.draw_shape(ws, px, px, clear=False, camera=DEFAULT_CAMERA)
             _flush()                    # (the control window samples it: as `_thumbnails`)
             self.wire_error = ""
         except Exception as e:  # noqa: BLE001 — a wireframe not drawn stays black
@@ -3968,7 +3968,7 @@ class Renderer:
     def clear_scene(self) -> None:
         """The scene's clear, into whatever is bound: the premultiplied
         ground (black at `bg_alpha`) and the depth to the far plane. The
-        scene node clears once, before any of its geometry; `draw_scene`
+        scene node clears once, before any of its geometry; `draw_shape`
         called on its own clears inside (`clear`).
         At `scene_ground` instead while a scene node sets it
         (0 laid over a picture)."""
@@ -3980,7 +3980,7 @@ class Renderer:
         g = getattr(self, "scene_ground", None)
         return float(g) if g is not None else float(getattr(self, "bg_alpha", 1.0))
 
-    def draw_scene(
+    def draw_shape(
         self, s: ViewState, w: int, h: int, dpr: float = 1.0,
         t_now: float | None = None, clear: bool = True, camera: CameraState | None = None,
         copies: InstancesState | None = None,
@@ -4046,7 +4046,7 @@ class Renderer:
         # for the frame (fractal.py). The offset turns a 3D shape's cue; a fractal culls by it
         sf = shapeframe.frame(sh, w, h, off, self.camera_now(s) if camera is None else camera)
         g, P, w4, pd = sf.g, sf.P, sf.w4, sf.pd
-        # a scene's per-layer weights (geometry._scene_style), else None
+        # a compound shape's per-layer weights (geometry._compound_style), else None
         st = sf.style
         ps = PosedShape(s=s, w=w, h=h, dpr=dpr, sf=sf, model=model, off=off,
                         t_m=self.now(t_now))
@@ -4445,7 +4445,7 @@ class Renderer:
                     fractal_gl.blend(self.ctx, add)
                     if go is not None:
                         if not solid:
-                            # the most a fill's alpha can be (draw_scene's
+                            # the most a fill's alpha can be (draw_shape's
                             # bound: 2.8 × its alpha, mixed toward its weight)
                             wmax = float(wk.face_a.max())
                             top = wmax * 0.065 * sh.bright * 2.8 * (1.0 - k) + wmax * k
