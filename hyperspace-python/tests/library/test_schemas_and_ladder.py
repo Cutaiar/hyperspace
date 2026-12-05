@@ -15,7 +15,7 @@ from support.graph_frame import views
 
 from hyperspace import framewords as W
 from hyperspace import graph as G
-from hyperspace import headless, library, patches, sharedfile
+from hyperspace import headless, library, patches
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
@@ -536,7 +536,7 @@ def test_an_old_stick_spring_opens_as_it_was_and_is_kept_before_a_save_drops_it(
     assert not pr.is_dirty() and show.read_bytes() == old    # opening rewrites nothing
     # no backup, no write
     with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(sharedfile, "backup", lambda path, version: None)
+        mp.setattr(library, "_backup", lambda path, version: None)
         with pytest.raises(LibraryError, match="no backup of the show"):
             pr.save()
     assert show.read_bytes() == old and spring_baks(show) == []

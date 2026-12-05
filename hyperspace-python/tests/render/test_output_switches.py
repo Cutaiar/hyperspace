@@ -86,7 +86,7 @@ def test_dim_is_a_meta_setting_that_starts_bright(rig):
     assert p.kind is Kind.CONTINUOUS and (p.lo, p.hi) == (0.0, 1.0) and p.value == 1.0
     assert not p.persist and not p.modulatable and not p.alias
     assert p.group == "output" and part_of(p) == "shared_meta"
-    assert "overlay.dim" not in r
+    assert not [q for q in r if q.id.startswith("overlay.")]
     assert "output.dim" not in r.snapshot("output") and "output.dim" not in r.snapshot()
     p.set_norm(0.4)
     assert out.dim == pytest.approx(0.4)
@@ -242,8 +242,7 @@ def test_overlay_is_shut_by_default_and_every_road_respects_it():
     assert master["target"] == "output.overlay"
     routing.act(r, routing.Binding.from_json(master))         # MASTER select
     r["output.overlay"].set(True)                             # the panel's toggle
-    r["overlay.on"].toggle()
-    r.restore({"output.overlay": True, "overlay.on": True})   # a loadable patch naming it
+    r.restore({"output.overlay": True})                       # a loadable patch naming it
     out.apply()
     assert out.overlay is False and out.mode == "window"
     assert r["output.overlay"].get() is False
@@ -252,7 +251,7 @@ def test_overlay_is_shut_by_default_and_every_road_respects_it():
 
     # the ground and opacity do nothing while shut
     gated = _make(False)
-    gated.reg["overlay.bg"].set_norm(0.0)
+    gated.reg["output.bg"].set_norm(0.0)
     gated.reg["output.alpha"].set_norm(0.2)
     gated.out.overlay = True        # even a forced flag: mode reads the gate
     gated.out.apply()

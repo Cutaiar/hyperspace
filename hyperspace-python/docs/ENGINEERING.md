@@ -1475,7 +1475,7 @@ root and `Library.machine` the home.
 |---|---|---|
 | `config.toml` | The meta controller's settings (§5). Optional. | TOML |
 | `bindings.json` | The meta controller's controls only: keys, gamepad, and the APC40's invariant and global-layer rows. Delete it to get `hyperspace/bindings.default.json` back. | `hyperspace.bindings/3` |
-| `hands.json` | The hands' calibrated ranges and the interaction box (§12). | `hyperspace.hands/2` |
+| `hands.json` | The hands' calibrated ranges and the interaction box (§12). | `hyperspace.hands/3` |
 | `windows.json` | Where the control window and each render output were at the last quit (§14). Machine-specific; safe to delete. | `hyperspace.windows/1` |
 | `ui.json` | This Mac's panel settings: the GRAPH page's side-pane width (`graph.side_w`, PR #266), written when its grip is let go. Safe to delete. | plain JSON |
 | `last_show` | One line: the file name of the show opened last on this machine. | text |
@@ -1498,7 +1498,7 @@ folder of old routing loadable patches is no longer read.
 | `presets/<name>.json`, `patches/<name>.json`, `<group>/<name>.json` | A save over it, ⇧F1–F8, × on the PRESETS page (its list or its patches fold), a rename, **update patch**. Never a load or a spawn. | A copy in this Mac's `trash/<group>/[<folder>/]`. A save goes on if the copy fails (and says so); a × or a rename is refused. A save that writes the same text adds nothing. |
 | `projects/<show>.hyp.json` | A pad change, save; a rename of a loadable patch it names. Never a load. | The first write that puts a loadable patch past slot 8: `<show>.hyp.json.bak-v2-bank8`; the first write over a show holding the stick spring's old ids: `.bak-v2-spring`; the first write over a show holding the eye (plan 43 C2: the loadable patches' now): `.bak-v2-eye` — no copy, no write. A rename: a copy in `trash/projects/`. |
 | `bindings.json` | At launch, when a newer build adds factory rows (the bank pads, OVERDUB, the clip-stop row, Home, the undo keys) where the control or key is free. A row you changed is left as you had it. | `bindings.json.bak-v<schema>` (`.bak-v3` for today's files; a dated name if that exists, never over any `.bak-*`). No copy, no rewrite: the table runs from memory for the meta controller and the next launch tries again. |
-| `hands.json` | A calibration sweep or "reset ranges". A schema-1 file is read as it is and never rewritten at launch. | The first rewrite of a schema-1 file: `hands.json.bak-v1`. |
+| `hands.json` | A calibration sweep or "reset ranges". A file of another schema is not read and never written over (`tools/migrate_library.py` lifts an older one). | Nothing to keep: only a `hyperspace.hands/3` file is rewritten. |
 | `<group>/…` | Restore from the trash. | Nothing to keep: a restore never writes over a file — a taken name restores as the next free name. |
 | this Mac's `trash/**` | **Empty trash.** | **Nothing. Emptying the trash is the one action in the app that keeps no copy.** It deletes exactly the files its popup lists as this Mac's, after a second click; the library's old trash is left. |
 | `windows.json`, `last_show` | Every quit and Cmd+R / every show load and save as. | Nothing (machine state). |
@@ -1587,19 +1587,20 @@ Optional, in the home. Every key has a default; `hyperspace/config.py`
 (`DEFAULTS`, `SCREEN`) and `hyperspace/hands/core.py` (`DEFAULTS`) are the
 source. A file that does not parse keeps the defaults and shows its error
 on the SYSTEM page; a value of the wrong kind is its default with a note
-on stderr and the SYSTEM page — never a dead launch.
+on stderr and the SYSTEM page — never a dead launch. A file of an older
+form (an `[overlay]` section, a `[midi]`, `[gamepad]`, `[hands]` or
+`[bridge]` table, a `git` key in `[library]`) is refused whole the same
+way, the file left as it is: `tools/migrate_library.py --apply` rewrites
+it, its comments kept and a copy in `<home>/machine-backup-<stamp>/`.
 
 ```toml
 [[devices]]             # the meta controller's devices (plan 27, devices.py), one table each, in poll order
 role = "apc40"          # the name rows and the SYSTEM page use; unique; no ":"
 kind = "midi"           # midi · gamepad · hands · bridge · midi-out · osc · cloud
 enabled = true          # false: listed as `off`, nothing opened, its adapter never imported
-port = "APC40"          # …then the kind's own keys (below)
-
-[midi]                  # the MIDI table: still read when there is no [[devices]] list
-enabled = true          # false: no MIDI at all (Learn's menus still work)
-# port = "APC40"        # substring of the port name; unset = the profile's ("APC40")
-profile = "apc40"       # device profile: hyperspace/apc40.py, or "generic" (generic.py)
+# port = "APC40"        # …then the kind's own keys: a midi entry's port (a substring;
+                        # unset = the profile's, "APC40"),
+profile = "apc40"       # its device profile: hyperspace/apc40.py, or "generic" (generic.py)
 map = "midi_map.json"   # an old map, read once when bindings.json does not exist
 
 [output]                # output 1 and the control window
@@ -1622,11 +1623,14 @@ hands = true
 through = false
 dim = 1.0               # under 0.1 is 0.1, with a note
 
-[gamepad]
-enabled = true          # an Xbox-layout pad over GLFW; inert when absent
+[[devices]]             # an Xbox-layout pad over GLFW; inert when absent
+role = "pad"
+kind = "gamepad"
 usb = true              # no pad in GLFW: look for a wired Xbox 360 pad over libusb
 
-[bridge]                # the analyzer's lanes out / external lanes in (bridge.py)
+[[devices]]             # the analyzer's lanes out / external lanes in (bridge.py)
+role = "bridge"
+kind = "bridge"
 enabled = false
 out = "IAC"             # port substring for the lanes out ("" = none)
 in = ""                 # port substring for lanes in ("" = none); never the bus `out` uses
@@ -1644,7 +1648,9 @@ device = "auto"         # "auto" (MPS when there, else CPU), "mps", "cpu"
 precision = "fp32"      # or "fp16"
 weights_dir = ""        # "" = <home>/weights
 
-[hands]                 # Ultraleap hands (hands/)
+[[devices]]             # Ultraleap hands (hands/)
+role = "leap"
+kind = "hands"
 enabled = false         # true opens the tracker; off, `leap` is never imported
 mode = "desktop"        # camera looks up; "screentop" looks down; "hmd"
 dofs = ["x", "y", "z", "roll", "pitch", "yaw"]   # per hand; also grab, pinch,
@@ -1668,8 +1674,9 @@ path = ""               # "" = the home; else the shared library folder (§4)
 
 Rules worth knowing:
 
-- An `[overlay]` section is the old name of `[output]`: still read,
-  merged under `[output]` (which wins), with a note asking for the rename.
+- With no `[[devices]]` list the devices are the default list: `pad`,
+  `apc40`, `leap` (off) and `bridge` (off). When every MIDI entry the
+  file lists is off, this Mac never looks for MIDI ports.
 - A `monitor` that is not a number, or an index no connected screen has,
   is −1 with a note (but see §14 for later outputs).
 - With an `[[output.screens]]` list, output 1's entry supplies `monitor`
@@ -1678,9 +1685,8 @@ Rules worth knowing:
   output 1 alone. An unknown key in an entry is a note; entries past the
   fourth are dropped.
 - `[library] path` is expanded (`~`) and a relative path is relative to
-  the config's folder; anything but text is `""` with a note. A leftover
-  `git` key in `[library]` is ignored with a note asking you to remove it.
-- `[hands] calibration` and `tape` are relative to the config's folder.
+  the config's folder; anything but text is `""` with a note.
+- A hands entry's `calibration` and `tape` are relative to the config's folder.
 
 ### Media
 
@@ -1795,23 +1801,15 @@ as built.
 **Since wave 5 CT1 the list lives in `<library>/devices.json`, shared by both Macs,
 and is set from the player board: a new controller waits in the tray until it's
 dragged to a player. On or off is each Mac's, in `<home>/devices.here.json`, by a chip on
-the same board. What follows is the seed, read once per Mac and then not at all; RT1
-retires it. `devicelist.py` has the rules.**
+the same board. What follows is the seed, read once per Mac and then not at all.
+`devicelist.py` has the rules.**
 
 Every input and output is a `[[devices]]` entry (plan 27). Without a
-list, nothing changes: the four device tables above — `[gamepad]`,
-`[midi]`, `[hands]`, `[bridge]`, with their defaults — become the
-equivalent entries at load, in that order, as roles `pad`, `apc40` (the
-MIDI profile's name), `leap` and `bridge` (`config._translate`), with
-**one note per table the file holds** ("config: [midi] is now a
-[[devices]] entry (role = 'apc40', kind = 'midi') — see config.py"),
-on stderr and the SYSTEM page, until the file is renamed. With a list,
-the list says, and each of those tables left in the file is ignored
-with a note ("config: [[devices]] is listed, so [midi] is ignored — its
-midi entry says"). The first entry of each of those kinds is folded back
-into its table (`cfg["midi"]`, `cfg["hands"]`, …), so code that still
-reads them reads the entry. `[dream]` stays a table: it is a worker, not
-a device. Today's meta controller as a list (this exact block equals the old tables):
+list, the default list (`config.DEFAULT_DEVICES`): roles `pad`, `apc40`,
+`leap` (off) and `bridge` (off). The first entry of each of those kinds
+is folded into a section of the config (`cfg["midi"]`, `cfg["hands"]`,
+…), so code that reads them reads the entry. `[dream]` is a table: it is
+a worker, not a device. The default list written out:
 
 ```toml
 [[devices]]
@@ -1856,9 +1854,9 @@ A missing or bad `role`, a role listed twice, or no `kind` drops the
 entry with a note; an unknown kind is kept as an `error: unknown kind
 'x'` line. A kind's keys are checked when the device opens: a bad value
 is an `error: …` line on SYSTEM and one note, never a dead launch.
-**`[hands] out`** — on the old table or on a hands entry — becomes a
+**A hands entry's `out`** becomes a
 `midi-out` entry right after the first enabled hands entry (`role =
-"hands-daw"`, `port` = the old `out`, `carries` = the hands' role),
+"hands-daw"`, `port` = that `out`, `carries` = the hands' role),
 unless the list already has a `midi-out` carrying that role; one note
 only when the file wrote `out` itself (`config._daw`).
 
@@ -2312,7 +2310,7 @@ its source, and Learn pad (right-click a param) is still the way onto a
 control.
 
 **The pad is a device** (plan 27): a `[[devices]] kind = "gamepad"`
-entry (`role = "pad"` from the old `[gamepad]` table). It finds a pad
+entry (`role = "pad"` in the default list). It finds a pad
 itself every poll — GLFW first, then a wired 360 pad over libusb with
 `usb = true` — so absent it is `lost`, never an error; ⌘R and quit
 close it, stopping the USB reader (`Pad.close`). In the scene-setter
@@ -2374,8 +2372,8 @@ own (`params.declare_dial`, in `build_registry`, so with a pad or without), and 
 reads the `Deck` it drives**: `PadDevice.poll` hands it that deck's `Registry.dial_modes`
 through its pointer each frame. So a load on the deck off air changes nothing a pad on
 air reads, and a pad moved across reads the other deck's from the next frame.
-The first enabled gamepad entry's `dial_left` / `dial_right` (`[[devices]]`, or the old
-`[gamepad]` table) are the launch readings (`app._dial_launch`,
+The first enabled gamepad entry's `dial_left` / `dial_right` (`[[devices]]`) are the
+launch readings (`app._dial_launch`,
 `MetaRegistry.dial_launch`): where each deck starts, so the fresh values, so what a
 loadable patch that names none gets. Read at launch: an edit waits for the next one, and
 another pad's are said and not read.
@@ -2552,7 +2550,7 @@ setting is saved with the show, never with a loadable patch, and is on no knob.
 all night (`midi.RECONNECT_S`, row 791), so a desk back from any absence
 is found as fast. Meanwhile its SYSTEM line reads `lost` and its rows wait; when it
 comes, it gets its power-up and every light. `enabled = false` on its
-entry (or `[midi] enabled = false` in the old form) stops all of it.
+entry stops all of it.
 
 **Several desks** (plan 27). Each `[[devices]] kind = "midi"` entry is a
 desk of its own — its `role`, its `port` and its `profile`: `apc40`, or
@@ -2897,8 +2895,7 @@ no file. The band strips' 8-second "Reset all → Undo" is separate.
 ## 12. Hands
 
 Ultraleap hands (`hyperspace/hands/`), off until the hands entry says
-`enabled = true` (`[[devices]] kind = "hands"`, or the old `[hands]`
-table). Each hand gives its palm's pose — six axes by default, from the
+`enabled = true` (`[[devices]] kind = "hands"`). Each hand gives its palm's pose — six axes by default, from the
 features in `hands/core.py` (`FEATURES`: x y z in mm, roll pitch yaw in
 degrees, grab, pinch, grab angle, pinch distance, four thumb-to-finger
 ratios) — plus eight pinch switches. Each axis is calibrated, smoothed,
@@ -3013,8 +3010,8 @@ shape's camera (plan 26, §2): the eye, and the calibration in
 "from the box" by default, which fits the padded box (or, with no box,
 the calibrated ranges) into a 16:9 picture of the meta controller's reference eye (the default eye, whatever the loadable patch's: plan 43 C2), seen from 32°
 above; an `mm` or `origin` written there wins. `hands.json` is
-`hyperspace.hands/3`; an older file is kept as `hands.json.bak-v2` before
-the first rewrite. A hand leaving fades out over 0.3 s and one coming
+`hyperspace.hands/3`; any other file is not read and never written over,
+and `tools/migrate_library.py` lifts an older one. A hand leaving fades out over 0.3 s and one coming
 back fades in over 0.1 s. Desktop is
 the only tracking mode whose axes have been measured; with `screentop`
 or `hmd` and the ghost on, the HANDS page says so (in **! more ▸**). Where the hands show
@@ -3095,8 +3092,7 @@ the quantity is already even; the tag is in each knob's tooltip.
 **The tempo clock** (LFO page; B or TAP TEMPO taps, NUDGE shifts the
 downbeat) drives the four LFOs. It syncs to nothing outside the app.
 
-**The bridge** (`[[devices]] kind = "bridge"`, or the old `[bridge]`
-table; `bridge.py`) sends the lanes (or any param) out as 14-bit MIDI —
+**The bridge** (`[[devices]] kind = "bridge"`; `bridge.py`) sends the lanes (or any param) out as 14-bit MIDI —
 pitch bend per channel, or CC pairs — rate-limited and only on change,
 and turns the same messages coming in on `in` into `ext:<i>` sources for
 routes, published with labels ("ext 0" …) and rests (0). Use two buses:

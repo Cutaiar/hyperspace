@@ -20,7 +20,7 @@ when it returns. The output y ∈ [0, 1] goes two ways:
     presence note per hand, and a note per pinch switch. This module
     makes the messages and opens no port: each frame's go
     to `outbox`, and whoever carries them out drains it (`carry`) — the
-    host's `hands-daw` sink, a `midi-out` port the `[hands] out` setting
+    host's `hands-daw` sink, a `midi-out` port the hands entry's `out`
     becomes (a virtual "Hyperspace Hands" port unless it names another),
     which also brings the DAW up to date when its port comes back
     (`resync`). A caller with a port of its own hands it in as `out`.
@@ -49,7 +49,7 @@ more signals, on top of the analog axes: a Schmitt trigger so they don't
 chatter where the fingers hover, then a debounce so one noisy frame
 can't flip them. The switches work whether or not the ratios were chosen
 as dofs, and go out as the last eight hand lanes and as note on/off
-(`[hands] pinch_note`). Thumb-index is by far the most reliable; ring
+(the hands entry's `pinch_note`). Thumb-index is by far the most reliable; ring
 and pinky are weaker — occlusion when the palm turns away, and the two
 fingers don't move independently, so a thumb-ring pinch tends to bring
 the pinky with it.
@@ -65,7 +65,7 @@ APC40 knob can be learned onto, say, the smoothing. The calibrated
 ranges belong to the box, not to a setup: they live in
 ``<home>/hands.json`` (the HANDS page's calibrate button, or
 tools/hands_probe.py --calibrate). Meta controller choices — tracking mode, which
-features, the MIDI port — are the ``[hands]`` section of config.toml.
+features, the MIDI port — are a hands entry in config.toml's ``[[devices]]``.
 
 The same file holds the interaction box: bounds on the palm's
 x, y and z in the Leap's millimetres, one box for both hands, any
@@ -85,10 +85,9 @@ ranges" opens it; no box, the default, bounds nothing.
 or null (open). ``units`` (`Units`) is the calibration from
 the Leap's mm into the shape's units — millimetres per shape unit, the
 Leap point at the world's centre, the tilt toward the eye; null for
-"from the box". A ``/1`` file has no box, a ``/2`` file no units; each
-is read as it is and never rewritten at load; the first save over a file
-that is not ``/3`` first keeps it beside itself as ``hands.json.bak-v1``
-or ``.bak-v2`` (`_keep`).
+"from the box". A file of any other schema is refused (`refusal`): none of
+it is read, a save never writes over it, and the words name
+``tools/migrate_library.py``, which lifts an older one.
 
 The tracking service calls back on its own thread; `LeapSource` keeps
 the newest frame under a lock and the render loop reads it once per
@@ -206,10 +205,9 @@ from .tape import STALE_S, TapeSource  # STALE_S: no frame for this long, no han
 SIDES = ("left", "right")
 LEARN_MOVE = 0.25        # y an axis must travel to win a learn
 CAL_FILE = "hands.json"
-# /3: the file gains "units", the calibration from the Leap's
-# mm into the shape's units; a /2 file reads as it is (units: from the box)
-# and is kept beside itself as hands.json.bak-v2 before the first save
 CAL_SCHEMA = "hyperspace.hands/3"
+# the schemas before it (a file with none is the first), which the tool lifts
+CAL_OLDER = ("hyperspace.hands/1", "hyperspace.hands/2", None)
 # the calibration's tilt when the file names none: the Leap's up turned
 # this far toward the eye, so the eye on the shape's axis sees the hands
 # from above as the ghost hands' own camera does (ghost.ELEVATION)
@@ -262,7 +260,7 @@ BIPOLAR = {"x", "z", "roll", "pitch", "yaw"}
 DEFAULT_DOFS = ["x", "y", "z", "roll", "pitch", "yaw"]
 DEADZONE_CENTRED = 0.04  # a level hand reads exactly neutral; a height axis starts at 0
 
-# [hands] in config.toml — the meta controller, not the performance. The one table:
+# a hands entry's keys in config.toml — the meta controller, not the performance. The one table:
 # config.DEFAULTS["hands"] is this dict, HandSettings.from_config and
 # HandsIO fill from it, so a key exists exactly here.
 DEFAULTS: dict = {
@@ -766,7 +764,7 @@ class HandSettings(Observed):
 
 
 def filled_config(cfg: dict | None) -> dict:
-    """A ``[hands]`` section with every default filled in, as a copy that
+    """A hands entry's keys with every default filled in, as a copy that
     shares nothing with the table. Idempotent: config.load fills the
     section from the same DEFAULTS, and `from_config` and `HandsIO` each
     accept a partial one (tests, the probe's overrides), so the fill runs
@@ -933,14 +931,49 @@ def default_range(side: str, feature: str) -> tuple[float, float]:
     return X_RANGE[side] if feature == "x" else FEATURES[feature][1:]
 
 
+def _doc(path: Path | None) -> dict | None:
+    """The calibration file's document when it is a `CAL_SCHEMA` one; None for no
+    file, one that does not read, or any other schema (`refusal` says which)."""
+    if path is None or not path.exists():
+        return None
+    try:
+        doc = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    return doc if isinstance(doc, dict) and doc.get("schema") == CAL_SCHEMA else None
+
+
+def refusal(path: Path | None) -> str:
+    """Why the calibration file at `path` is not read, in words; "" when it is,
+    or when there is none."""
+    if path is None or not path.exists():
+        return ""
+    try:
+        doc = json.loads(path.read_text())
+    except (OSError, ValueError) as e:
+        return f"{path.name} does not read ({str(e)[:60]}): not written over"
+    if not isinstance(doc, dict):
+        return f"{path.name} is not a calibration object: not read and not written over"
+    schema = doc.get("schema")
+    if schema == CAL_SCHEMA:
+        return ""
+    if schema in CAL_OLDER:
+        return (f"{path.name} is {schema or 'a file with no schema'}, an older form: not read "
+                "and not written over — run tools/migrate_library.py --apply to lift it")
+    return f"{path.name} is {schema!r}, not {CAL_SCHEMA}: not read and not written over"
+
+
 def load_calibration(path: Path | None) -> dict[str, dict]:
     if path is None or not path.exists():
         return {}
     try:
-        return dict(json.loads(path.read_text()).get("axes", {}))
-    except (OSError, ValueError, AttributeError) as e:
+        json.loads(path.read_text())
+    except (OSError, ValueError) as e:
         print(f"hands: {path}: {e}", file=sys.stderr)
         return {}
+    doc = _doc(path)
+    axes = doc.get("axes") if doc is not None else None
+    return dict(axes) if isinstance(axes, dict) else {}
 
 
 def _pair(v) -> tuple[float, float] | None:
@@ -956,19 +989,15 @@ def _pair(v) -> tuple[float, float] | None:
 
 def load_box(path: Path | None) -> Box | None:
     """The interaction box in the calibration file, or None when it has
-    none (no file, a ``/1`` file, ``"box": null``, every coordinate open).
+    none (no file, a refused one, ``"box": null``, every coordinate open).
 
     A bad box opens, it never hides the hands: a coordinate that is not
     ``[lo, hi]`` with two finite numbers, lo < hi, is open, and a `box`
     that is no object is no box — each said once on stderr. A file that
     does not read is `load_calibration`'s to report."""
-    if path is None or not path.exists():
-        return None
-    try:
-        raw = json.loads(path.read_text()).get("box")
-    except (OSError, ValueError, AttributeError):
-        return None
-    if raw is None:
+    doc = _doc(path)
+    raw = doc.get("box") if doc is not None else None
+    if raw is None or path is None:
         return None
     if not isinstance(raw, dict):
         print(f"hands: {path.name}: box: not an object ({str(raw)[:40]!r}); no box",
@@ -1027,16 +1056,12 @@ class Units:
 
 def load_units(path: Path | None) -> Units:
     """The calibration in the file, or the defaults (all from the box) when
-    it has none: no file, a /1 or /2 file, ``"units": null``. A bad entry
+    it has none: no file, a refused one, ``"units": null``. A bad entry
     is left at its default and said once on stderr — a typo never moves
     the hands out of the frame."""
-    if path is None or not path.exists():
-        return Units()
-    try:
-        raw = json.loads(path.read_text()).get("units")
-    except (OSError, ValueError, AttributeError):
-        return Units()
-    if raw is None:
+    doc = _doc(path)
+    raw = doc.get("units") if doc is not None else None
+    if raw is None or path is None:
         return Units()
     if not isinstance(raw, dict):
         print(f"hands: {path.name}: units: not an object ({str(raw)[:40]!r}); from the box",
@@ -1077,15 +1102,11 @@ def load_units(path: Path | None) -> Units:
 def load_room(path: Path | None) -> dict | None:
     """The room's levelling in the file as ``{"mode", "level"}``,
     the tracking mode it was made in and its stage → room rotation; None when
-    it has none: no file, no key, ``"room": null``. A bad entry is ignored and
-    said once on stderr."""
-    if path is None or not path.exists():
-        return None
-    try:
-        raw = json.loads(path.read_text()).get("room")
-    except (OSError, ValueError, AttributeError):
-        return None
-    if raw is None:
+    it has none: no file, a refused one, no key, ``"room": null``. A bad entry is
+    ignored and said once on stderr."""
+    doc = _doc(path)
+    raw = doc.get("room") if doc is not None else None
+    if raw is None or path is None:
         return None
     ok = (isinstance(raw, dict) and isinstance(raw.get("mode"), str)
           and raw["mode"] in MODES and is_rotation(raw.get("level")))
@@ -1113,58 +1134,6 @@ def save_calibration(path: Path, ranges: dict[str, tuple[float, float]],
     path.write_text(json.dumps(data, indent=1) + "\n")
 
 
-def _old_schema(path: Path) -> str | None:
-    """What a file about to be overwritten is, when it is not this
-    build's: its schema's number ("1"), "1" for a file with no schema or
-    one that does not parse — None when there is no file or it is
-    already `CAL_SCHEMA` (nothing to keep)."""
-    try:
-        raw = path.read_bytes()
-    except FileNotFoundError:
-        return None
-    except OSError:
-        return "1"              # there, unreadable: let `_keep` say why
-    try:
-        schema = json.loads(raw).get("schema")
-    except (ValueError, AttributeError):
-        return "1"
-    if schema == CAL_SCHEMA:
-        return None
-    n = schema.rsplit("/", 1)[-1] if isinstance(schema, str) else ""
-    return n if n.isdigit() else "1"
-
-
-def _keep(path: Path, schema: str = "1") -> Path:
-    """The file as it is, copied beside itself before the first save of
-    this build rewrites it: ``hands.json.bak-v1``, or
-    ``hands.json.bak-v1-<YYYYmmdd-HHMMSS>`` (then ``-2``, ``-3`` …) when
-    that name is taken. An exclusive create, so nothing already there —
-    an earlier backup, a copy the owner made — is ever overwritten.
-    The migration tool's naming and rule (tools/migration/bindings.backup),
-    spelled here because this module imports nothing from the host (only its own package's signal and
-    tape). Raises OSError when no copy could be made; the caller saves
-    all the same."""
-    data = path.read_bytes()
-    base = f"{path.name}.bak-v{schema}"
-    stamp = time.strftime("%Y%m%d-%H%M%S")
-    names = itertools.chain([base, f"{base}-{stamp}"],
-                            (f"{base}-{stamp}-{n}" for n in range(2, 100)))
-    for name in names:
-        bak = path.with_name(name)
-        try:
-            f = bak.open("xb")
-        except FileExistsError:
-            continue
-        try:
-            with f:
-                f.write(data)
-        except OSError:
-            bak.unlink(missing_ok=True)     # ours, and incomplete
-            raise
-        return bak
-    raise FileExistsError(f"every name from {base} on is taken")
-
-
 # --------------------------------------------------------------- source
 
 class LeapSource:
@@ -1176,7 +1145,7 @@ class LeapSource:
     """
 
     def __init__(self, mode: str = "desktop", clock=time.monotonic):
-        import leap  # optional: only here, only when [hands] is enabled
+        import leap  # optional: only here, only when a hands entry is on
 
         self.clock = clock
         self.status = "connecting"
@@ -1320,7 +1289,7 @@ def grab_name(side: str) -> str:
 
 def addresses(axes: list[AxisSettings]) -> list[str]:
     """Every hand lane's address name, in lane order: the axes as
-    `[hands] dofs` spells them (`AxisSettings.name`, "left.roll"), then
+    the hands entry's `dofs` spells them (`AxisSettings.name`, "left.roll"), then
     "left.present" / "right.present", then the pinch switches
     ("left.pinch.index" … "right.pinch.pinky"), then each hand's dance
     sources ("left.curl.thumb" … "left.flick", then the right's: `DANCE`),
@@ -1425,8 +1394,13 @@ class HandsIO:
         self.cfg = filled_config(cfg)
         self.cal_path = cal_path
         self.clock = clock
+        # a calibration file this build does not read: none of it applies, and
+        # no save writes over it
+        self.cal_refused = refusal(cal_path)
+        if self.cal_refused:
+            print(f"hands: {self.cal_refused}", file=sys.stderr)
         cal = load_calibration(cal_path)
-        # the interaction box, None for no bounds (the default, an old file)
+        # the interaction box, None for no bounds (the default)
         self.box: Box | None = load_box(cal_path)
         # the calibration into the shape's units, from the box
         # unless the file says otherwise
@@ -1489,9 +1463,8 @@ class HandsIO:
         self._palm: list[tuple] | None = None       # (x, y, z, side)
         # the box's Schmitt state per hand: was the palm in, last frame it was seen
         self._in_box = {s: False for s in SIDES}
-        self._kept = False      # this build's one backup of an old file was made
         self._cal_until = 0.0
-        self.cal_note = ""
+        self.cal_note = self.cal_refused
 
     @property
     def axes(self) -> list[AxisSettings]:
@@ -2116,20 +2089,13 @@ class HandsIO:
         self.save_ranges()
 
     def save_ranges(self) -> None:
-        """The ranges and the box to hands.json. The first time the file
-        there is not this build's (`_old_schema`), it is first kept beside
-        itself (`_keep`); a copy that cannot be made is said in `cal_note`
-        and never stops the save."""
+        """The ranges and the box to hands.json — never over a file this build
+        refused (`refusal`): then `cal_note` says why, and the file stays."""
         if self.cal_path is None:
             return
-        try:
-            old = None if getattr(self, "_kept", False) else _old_schema(self.cal_path)
-            if old is not None:
-                bak = _keep(self.cal_path, old)
-                self._kept = True       # once: a save that fails must not copy again
-                self.cal_note += f" · the old file kept as {bak.name}"
-        except OSError as e:
-            self.cal_note += f" · no backup of the old file: {e}"[:120]
+        if getattr(self, "cal_refused", ""):
+            self.cal_note = f"not saved: {self.cal_refused}"
+            return
         try:
             save_calibration(self.cal_path,
                              {a.name: (st.lo, st.hi) for a, st in zip(self.axes, self.state)},

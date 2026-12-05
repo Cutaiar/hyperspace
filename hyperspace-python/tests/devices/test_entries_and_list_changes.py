@@ -339,11 +339,15 @@ def test_the_list_is_watched_and_a_moved_list_closes_opens_and_reopens_only_what
     _write(p, "[[devices\n", 1004.0)
     assert reg.watch() is False and list(reg) == kept
     assert notes[-1].startswith("config: [[devices]] not applied — config: ")
-    # no `[[devices]]` at all: the old tables, translated, as at launch
-    _write(p, "[midi]\nenabled = false\n[gamepad]\nenabled = false\n", 1005.0)
+    # an older form: refused as one that will not parse, the file left as it is
+    _write(p, "[midi]\nenabled = false\n", 1005.0)
+    assert reg.watch() is False and list(reg) == kept
+    assert "is an older form ([midi])" in notes[-1]
+    assert p.read_text() == "[midi]\nenabled = false\n"
+    # no `[[devices]]` at all: the default list, as at launch
+    _write(p, "", 1006.0)
     assert reg.watch() is True
-    assert [(d.role, d.status) for d in reg] == [("pad", "off"), ("apc40", "off"),
-                                                 ("leap", "off"), ("bridge", "off")]
+    assert [d.role for d in reg] == ["pad", "apc40", "leap", "bridge"]
     # no path: nothing is watched
     assert devices.DeviceRegistry([]).watch() is False
 

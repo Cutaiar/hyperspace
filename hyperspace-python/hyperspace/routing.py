@@ -1728,16 +1728,20 @@ MIDI_MAP_UNSEEN_WORDS = ("bindings: no bindings.json, and the MIDI map config.to
 
 def old_midi_map(home: Path) -> Path | None:
     """The old MIDI map waiting in `home` for the tool, or None: the file
-    `config.toml`'s ``[midi] map`` names (relative to `home`) when the key is
-    there, else ``midi_map.json``; only if it exists. None of its rows are
+    `config.toml`'s ``[midi] map`` (or its first MIDI ``[[devices]]`` entry's
+    `map`) names, relative to `home`, when the key is there, else
+    ``midi_map.json``; only if it exists. None of its rows are
     read, and nothing else of the config. OSError, naming the map, when
     whether it exists can't be told (a ``~user`` no one is, a folder that
     can't be looked into)."""
     name = MIDI_MAP
     try:
-        midi = tomllib.loads((home / "config.toml").read_text()).get("midi")
+        data = tomllib.loads((home / "config.toml").read_text())
     except (OSError, ValueError):
-        midi = None
+        data = {}
+    tables = [data.get("midi"), *(e for e in data.get("devices") or ()
+                                  if isinstance(e, dict) and e.get("kind") == "midi")]
+    midi = next((t for t in tables if isinstance(t, dict)), None)
     if isinstance(midi, dict) and isinstance(midi.get("map"), str) and midi["map"]:
         name = midi["map"]
     try:

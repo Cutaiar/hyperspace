@@ -429,6 +429,13 @@ def body(run, tag: str, k: int) -> None:
     e.drawn = True
     s = e.draft if e.draft is not None else store.get(tag)
     size = window_size(run, tag)
+    why = store.refusal()
+    if why:
+        # nothing could keep an edit: the words, and no control that looks as if it took
+        e.draft, e.picked, e.points, e.adding, e.gesture = None, (), (), None, ()
+        e.marks, e.card = (), ()
+        imgui.text_wrapped(why)
+        return
     hit, on = ui.checkbox(f"on##surface.{k}.on", s.on)
     if imgui.is_item_hovered():
         ui.tooltip(TIP_ON)

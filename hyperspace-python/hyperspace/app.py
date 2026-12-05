@@ -830,8 +830,7 @@ def _overlay_allowed(cfg: dict) -> bool:
 
 def _make_output(win, reg: Registry, cfg: dict) -> Output:
     """The render window's output settings, seeded from config."""
-    # [output] in config.toml — config.load has already folded a pre-split
-    # [overlay] section under it, so this is the one place that reads it
+    # [output] in config.toml
     oc = cfg.get("output", {})
     out = Output(win, GlfwBackend(glfw), allowed=_overlay_allowed(cfg))
     out.register(reg)
@@ -1280,8 +1279,7 @@ def _hand_settings(reg: Registry, cfg: dict):
 def _open_devices(cfg: dict, ctx: devices.Context, home: Path | None,
                   clock=time.monotonic, store: DeviceList | None = None) -> devices.DeviceRegistry:
     """The device registry (devices.py) over the config's
-    `[[devices]]` list — the old `[midi]` / `[gamepad]` / `[hands]` /
-    `[bridge]` tables translated when there is none — every device opened
+    `[[devices]]` list — the default list when there is none — every device opened
     behind its own entry. One that would not open (no `leap` package, a
     `[hands] tape` that is missing) is said on stderr and in
     `cfg["notes"]`, which the SYSTEM page lists and the HANDS page shows
@@ -1330,8 +1328,7 @@ def _open_dream(cfg: dict) -> tuple[object | None, str]:
 
 def _dial_launch(cfg: dict) -> dict[str, str]:
     """Each stick's dial reading at launch, {"L": …, "R": …}: the first enabled gamepad
-    entry's `dial_left` / `dial_right` (`[[devices]]`, or the old `[gamepad]` table
-    translated), else `gamepad.DIAL_DEFAULT`. What a loadable patch naming none gets. A
+    entry's `dial_left` / `dial_right` (`[[devices]]`), else `gamepad.DIAL_DEFAULT`. What a loadable patch naming none gets. A
     reading is a deck's, not a pad's, so there is one pair: a later entry's that differs
     is said (`cfg["notes"]`, the SYSTEM page) and not read."""
     out = dict(gamepad.DIAL_DEFAULT)
@@ -2396,8 +2393,8 @@ def main(argv: list[str] | None = None) -> None:
         panel.learn = learn
         panel.router = router                  # the ROUTING page edits the live table
         # the devices (devices.py): the pad, MIDI, the hands and
-        # the bridge, each opened behind its `[[devices]]` entry (the old
-        # tables translated), polled by `frame` through the registry. What
+        # the bridge, each opened behind its `[[devices]]` entry (the default
+        # list when there is none), polled by `frame` through the registry. What
         # holds an adapter — the panel (Learn's hints, the desk page, the HANDS
         # page, the Learn pad menu) and the ghost renderer (the tracker's
         # skeletons) — is pointed at it now and again whenever the list changes

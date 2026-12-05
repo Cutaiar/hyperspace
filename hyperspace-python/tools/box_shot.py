@@ -57,7 +57,7 @@ def main() -> None:
     impl = GlfwRenderer(win)
 
     r = demo.boot()
-    box = box_demo.box_set(r)                         # an old file, then a synthetic sweep
+    box = box_demo.box_set(r)                         # a file with no box, then a synthetic sweep
     io = r.hands_io
     panel = Panel(r.control, r.audio, r.view, bank=r.lib.install, registry=r.reg,
                   library=r.lib)
