@@ -209,6 +209,40 @@ def test_a_send_is_lifted_whichever_way_its_strings_are_quoted_and_keeps_its_cha
         ("param:delay.1.hz", "b:0"), ("param:matte.1.key", "b:1"), ("param:view.bright", "b:2")]
 
 
+@pytest.mark.parametrize("text", [
+    '[[ devices ]]\nkind = "bridge"\nrole = "b"\nsend = ["param:delay.hz"]\n',
+    '[[ "devices" ]]\nkind = "bridge"\nrole = "b"\nsend = ["param:delay.hz"]\n',
+    '[[devices]]\nkind = "bridge"\nrole = "b"\n"send" = ["param:delay.hz"]\n',
+    "[[devices]]\nkind = 'bridge'\nrole = 'b'\n'send' = 'param:delay.hz'\n",
+    '[ bridge ]\nenabled = true\n"send" = ["param:delay.hz"]\n',
+], ids=["spaced header", "quoted table name", "quoted key", "literal key and one send",
+        "spaced old bridge table"])
+def test_a_send_is_lifted_however_its_table_header_and_key_are_spelled(text):
+    from tools.migration import machine
+
+    new, notes = machine.config_text(text)
+    sends = [e["send"] for e in tomllib.loads(new)["devices"] if "send" in e]
+    assert sends in ([["param:delay.1.hz"]], ["param:delay.1.hz"])
+    assert notes[0] == "send param:delay.hz is param:delay.1.hz (each node numbered from 1)"
+
+
+@pytest.mark.parametrize("text", [
+    'devices = [{kind = "bridge", role = "b", send = ["param:delay.hz"]}]\n',
+    'bridge.enabled = true\nbridge.send = ["param:delay.hz"]\n',
+], ids=["inline entry", "dotted key"])
+def test_a_send_spelled_any_other_way_is_reported_and_its_file_left(tmp_path, text):
+    from tools.migration import machine
+
+    path = tmp_path / "config.toml"
+    path.write_text(text)
+    lifts, problems = machine.plan(tmp_path, None)
+    assert path not in [x.path for x in lifts]
+    assert len(problems) == 1 and str(path) in problems[0]
+    assert "edit it by hand" in problems[0] and "param:delay.1.hz" in problems[0]
+    machine.write(lifts, tmp_path)
+    assert path.read_text() == text
+
+
 def _seeding(tmp_path, monkeypatch, listed):
     from hyperspace import devicelist
 
