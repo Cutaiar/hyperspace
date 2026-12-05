@@ -6,25 +6,33 @@ import pytest
 
 from hyperspace import graph as G
 from tools.migration import graphmigrate as M
+from tools.migration import oldsection as O
 
 
-def test_a_live_frame_refuses_a_look_back_in_words():
-    """A look-back (`lookback`, `lookback.<n>`) and its echo pins
-    are no live nodes — a saved one is public parts by the ladder's last
-    step — so a live frame refuses each wire on one in words, the rest
-    standing."""
-    words = G.LOOKBACK_RETIRED
-    spec = G.read_graph({"frame": "wired", "nodes": [{"kind": "lookback", "instance": 2}],
+@pytest.mark.parametrize("entry", [
+    {"kind": "lookback", "instance": 2}, {"kind": "echo", "index": 2}, {"kind": "dream"},
+    {"kind": "history", "holds": "scene"}])
+def test_a_live_frame_refuses_an_old_entry_kind_in_words(entry):
+    """A look-back, a ring's echo, the dream node and the history are no
+    entry kinds of a wired frame: the section is refused, the kind named,
+    nothing converted."""
+    with pytest.raises(G.GraphError, match=f"unknown node kind '{entry['kind']}'"):
+        G.read_graph({"frame": "wired", "nodes": [entry]})
+
+
+def test_a_live_frame_refuses_a_wire_on_a_look_back_as_no_node():
+    """A wire naming the look-back, its capture or an echo names no node
+    of a wired frame: each is dropped with a note, the rest standing."""
+    spec = G.read_graph({"frame": "wired",
                          "wires": [{"from": "shape", "to": "scene.geometry"},
-                                   {"from": "scene", "to": "lookback.2.image"},
-                                   {"from": "lookback.2", "to": "output.2.image"},
+                                   {"from": "scene", "to": "lookback.capture"},
+                                   {"from": "lookback", "to": "output.all.image"},
+                                   {"from": "echo.2", "to": "output.2.image"},
                                    {"from": "lookback.echo.1", "to": "output.3.image"}]})
-    assert f"lookback.2: {words}" in spec.notes
-    assert f"wire scene → lookback.2.image — lookback.2: {words}" in spec.notes
-    assert f"wire lookback.2 → output.2.image — lookback.2: {words}" in spec.notes
-    assert f"wire lookback.echo.1 → output.3.image — lookback.echo.1: {words}" in spec.notes
+    assert [n.partition(" — ")[2].partition(":")[0] for n in spec.notes] == [
+        "no input 'lookback.capture'", "no node 'lookback'", "no node 'echo.2'",
+        "no node 'lookback.echo.1'"]
     assert spec.wires == (G.Wire("shape", "scene.geometry"),)
-
 
 
 def _pairs(section):
@@ -48,7 +56,7 @@ def test_an_old_dream_loadable_migrates_to_the_drawn_chain(values, dream):
     assert notes == [] and out["schema"] == M.WIRED_SCHEMA
     got = _pairs(out["graph"])
     done, lb_notes = M.lookbacks(out)
-    spec = G.read_graph(done["graph"])
+    spec = O.read(done["graph"])
     assert spec.notes == () and G.read_graph(spec.to_json()).to_json() == spec.to_json()
     if dream is None:
         assert done is out and lb_notes == []
@@ -106,7 +114,7 @@ def test_a_driven_dream_on_at_rest_off_draws_the_chain_and_says_so():
     done, _ = M.lookbacks(out)
     assert ("cut.2", "dream.image") in _pairs(done["graph"])
     assert [r["target"] for r in done["routes"]] == ["dream.on", "dream.mix"]
-    assert G.read_graph(done["graph"]).notes == ()
+    assert O.read(done["graph"]).notes == ()
 
 
 def test_a_driven_dream_on_with_no_mix_draws_the_trail_alone():
@@ -154,20 +162,4 @@ def test_the_old_echo_and_dream_readers_fold_into_the_two_nodes():
     assert ("trail", "dream.image") in parts and ("dream", "output.2.image") in parts
     assert ("scene", "output.all.image") in parts
     assert (done["values"]["fx.read.at"], done["values"]["fx.read.between"]) == (2.0, 1)
-    assert G.read_graph(done["graph"]).notes == ()
-
-
-def test_the_seven_words_refuse_the_old_ports():
-    """A `/7` frame is read as it is: `lookback.capture` and the
-    `echo.<k>` pins are refused in words (the migration alone reads them) —
-    as is every look-back wire, the look-back retired."""
-    spec = G.read_graph({"frame": "wired", "nodes": [{"kind": "echo", "index": 2}],
-                         "wires": [{"from": "scene", "to": "lookback.capture"},
-                                   {"from": "lookback", "to": "output.all.image"},
-                                   {"from": "echo.2", "to": "output.2.image"}]})
-    words = G.LOOKBACK_RETIRED
-    assert spec.notes == (
-        f"wire scene → lookback.capture — lookback: {words}",
-        f"wire lookback → output.all.image — lookback: {words}",
-        f"wire echo.2 → output.2.image — echo.2: {words}")
-    assert spec.wires == ()
+    assert O.read(done["graph"]).notes == ()

@@ -96,12 +96,22 @@ lives in `tools/migration/` — `loadables` (the content-keyed fixes, then
 not seeded the shared device list, the tool seeds it with what the old
 device tables changed and writes `devices.here.json` — and `hands.json`
 (only a file that is an old calibration, in this Mac's home or the library),
-and the surfaces), with `graphmigrate`, `lookback`, `palettecompat` and
-`retired` (the retired effect files, Hue cycle, whose specs an old file's
-depths are measured against) — which only the tool, other tools and the
-tests import; nothing under `hyperspace/` does
+and the surfaces), with `graphmigrate`, `oldsection`, `lookback`,
+`palettecompat` and `retired` (the retired effect files, Hue cycle, whose
+specs an old file's depths are measured against) — which only the tool,
+other tools and the tests import; nothing under `hyperspace/` does
 (`tests/library/test_old_files_refused.py`, `tests/library/test_machine_files_lifted.py`).
-`devices.json` and `displays.json` have had one schema each.
+`devices.json` and `displays.json` have had one schema each. **The graph
+section is read in two places.** `graph.read_graph` reads only a wired
+frame in today's words and refuses anything else in words: a section with
+no `"frame": "wired"` (`UNWIRED_SECTION`), an entry kind it does not know
+(an old `history`, `lookback`, `echo`, `dream` or `copy` entry), a key a
+node does not take (an effect's `after` / `into`, the hands' `into`); a wire
+naming `lookback`, an echo or an old id is refused as no node.
+`tools/migration/oldsection.py` is the migration's own reader of an older
+section — unwired, in the old ids, with placements, the history and the
+look-back (`oldsection.read`, `OldSpec`) — which `graphmigrate` reads
+every old section through.
 `bindings.json` keeps its own load-time migrations. What the app shares with the migration lives in two near-leaves
 that import only `graph` and each other: `schema` (the loadable patch's kind, `SAVE_SCHEMA`, `BUS_KEY`,
 `GROUPS_KEY`, `schema_version`, `group_number`, `effect_of`,
@@ -410,8 +420,9 @@ frames laid oldest first, weighted `level · ½^(age / fade)`, over by alpha or 
 Curve → Fade (keyed, peak/linear) → Resize (512) → Delay ═► Trail → Cut (a Matte of
 its occluder) → Cut (its cover), its echo pins as Reads (`graphmigrate.lookbacks`,
 the migration's last step), folded in one group `look-back` (row 1180; the tracers
-starter lands its parts so too; named **trail** since H3). A live graph refuses a
-look-back in words (`graph.LOOKBACK_RETIRED`); only the migration reads an old one.
+starter lands its parts so too; named **trail** since H3). `read_graph` refuses a
+`lookback` entry as a kind it does not know, and a wire naming one as no node; only the
+migration reads an old one (`tools/migration/oldsection.py`).
 
 **The dream is an effect file** (plan 90 H3, rows 1181–1185): `shaders/fx/dream.glsl`
 with a Python half, `dreamhook.py` (`// @hook dream`, as the Mandelbrot's). Its pass
@@ -505,12 +516,12 @@ unmoved: the 661 goldens before it.
 wires, the free graph) describe the vocabulary as plan 33 left it; where
 they say `frame`, `fx.image`, `history`, `ghost`, `readout`, `media.a` or a
 pipeline, read the wired frame's names and wires below (`hands`,
-`hands.guide`, `lookback`, `channel.a`; the run is wires into
+`hands.guide`, `channel.a`; the run is wires into
 `output.all.image`). Since plan 35 there is no default graph:
 every section the app reads is a **wired frame** (`"frame": "wired"`), and
 `graph.build_graph(views, wiring, effects)` builds only what its
-wires reach (`graph.reaches`: a path to an output's port, to `output.all`'s
-or to `lookback.capture`). The frame's own nodes are ordinary: `shape`,
+wires reach (`graph.reaches`: a path to an output's port or to
+`output.all`'s). The frame's own nodes are ordinary: `shape`,
 `scene[.n]` (its `geometry` port takes the shape, the hands and the point
 clouds, in wire order — plan 92 phase 2: a scene is a camera onto the one
 world, `scene.<n>` declared by `{"kind": "scene", "instance": n}`, its eye
@@ -519,7 +530,7 @@ target its own (`render.ScenePass`); a shape seen by two scenes is posed once
 a frame, `Renderer.pose_shape`, and drawn through each eye, `draw_posed`; plan 93: `cloud[.n]`, declared by `{"kind": "cloud",
 "device": <role>}`, posed and copied as the shape by its `cloud[.n].*` params,
 `view.CloudState`), `backdrop[.n]` (`scene` over `image`; plan 92: `backdrop.<n>` declared by `{"kind": "backdrop", "instance": n}`, its alpha `backdrop.<n>.alpha`, `view.BackdropState`), `pattern`,
-`lookback` (`image`, `capture`, `occluder`), `hands[.n]` with its
+`hands[.n]` with its
 `.layer` and `.guide`, `channel.<c>`, effects and their slots (plan 89:
 `acid.slot.2`, declared by the effect's `"slots"`, drawn as ports of its one
 node — the copy node is gone), and the
@@ -558,9 +569,7 @@ modulatable. **The mutes** are the window's own
 (`Frame.users` counts through them), never in a loadable patch, never a rebuild;
 a hands mute wins over a stand-down. **The capture is a sink**: the
 internal `Capture` runs once, after every `Shown`, every `DelayWrite` and
-every output's hands and guide source, so what is wired into
-`lookback.capture` runs although nothing shows the look-back, and it closes
-no loop. A node no path reaches is unreached (kept, drawn faint, never
+every output's hands and guide source, and it closes no loop. A node no path reaches is unreached (kept, drawn faint, never
 built); a wire into `output.N` past the window count builds nothing and is
 reported dormant. **Old loadable patches** are migrated by the tool to the wiring today's frame
 drew (`graphmigrate.migrate`: plan 33's run, then `renamed`, then
@@ -571,8 +580,8 @@ output's `image`, `hands`, `guide`, `depth` and stand-down plus the order
 of the nodes a frame can show, and `tests/fixtures/frame-signatures.json`
 records 125 cases first made by the deleted `default_graph`.
 The 717 goldens before the plan did not move; 24 are new, for three `/6`
-fixtures (741; 757 with plan 34 T4's resize fixtures). The ids are renamed in one table (`graph.new_id`,
-`old_id`, `param_prefix`; `graphmigrate.renamed`), and a save writes the
+fixtures (741; 757 with plan 34 T4's resize fixtures). The ids are renamed in one table (`oldsection.new_id`,
+`old_id`; `graphmigrate.renamed`; a node's params keep their ids, `graph.param_prefix`), and a save writes the
 lowest schema that loses nothing (`graphmigrate.unwired`).
 
 **Feedback, look-back sources and the resize** (plan 34, rows 353–371).

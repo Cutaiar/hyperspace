@@ -14,6 +14,7 @@ from support.graph_wired import wired
 from hyperspace import graph as G
 from hyperspace.fx import FxState
 from hyperspace.outputs import Switches, View
+from tools.migration import oldsection as O
 from tools.migration.graphmigrate import wired_wiring
 
 RUN = ("frame", "fx.image")
@@ -64,19 +65,19 @@ def test_reach_runs_back_from_the_outputs_and_a_delay_only_once_read():
     assert {"delay", "channel.a"} <= G.reaches(G.read_graph(wired(
         ("channel.a", "delay.image"), ("delay", "output.all.image"), nodes=d)))
     # the same through the unwired words
-    spec = G.read_graph(section(RUN, ("scene", "delay.image"), nodes=d))
-    assert "delay" not in G.reaches(spec)
+    spec = O.read(section(RUN, ("scene", "delay.image"), nodes=d))
+    assert "delay" not in O.reaches(spec)
     assert G.Wire("scene", "delay.image") not in spec.wiring().wires
-    spec = G.read_graph(section(RUN, ("scene", "delay.image"), ("delay", "output.2.image"),
-                                nodes=d))
-    assert {"delay", "scene"} <= G.reaches(spec)
+    spec = O.read(section(RUN, ("scene", "delay.image"), ("delay", "output.2.image"),
+                          nodes=d))
+    assert {"delay", "scene"} <= O.reaches(spec)
     assert {G.Wire("scene", "delay.image"), G.Wire("delay", "output.2.image")} <= set(
         spec.wiring().wires)
     # a branch to the faces reaches
-    spec = G.read_graph(section(("media.a", "acid.2.image"), ("acid.2", "tripcolour.2.image"),
-                                ("tripcolour.2", "shape.faces")))
+    spec = O.read(section(("media.a", "acid.2.image"), ("acid.2", "tripcolour.2.image"),
+                          ("tripcolour.2", "shape.faces")))
     assert not spec.notes
-    assert G.reaches(spec) >= {"media.a", "acid.2", "tripcolour.2"}
+    assert O.reaches(spec) >= {"media.a", "acid.2", "tripcolour.2"}
 
 
 def _built(g, name):
