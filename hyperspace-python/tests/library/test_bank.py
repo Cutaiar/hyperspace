@@ -110,3 +110,37 @@ def test_an_install_that_cannot_be_written_leaves_the_patch_saved_and_the_bank_a
     assert "no room for the install" in bank.bank_error + rig.lib.warning
     assert bank.save_new() is True
     assert bank.bank == was and "no room for the install" in bank.bank_error
+
+
+def test_a_bank_save_on_an_unsaved_show_never_takes_an_existing_installs_file(rig):
+    """An unsaved show's bank save writes under the next free name, never over
+    the file its name already has."""
+    pr = rig.lib.install
+    pr.new()
+    assert pr.name == library.UNTITLED and pr.path is None
+    taken = pr.path_for(library.UNTITLED)
+    taken.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps({"schema": library.INSTALL_SCHEMA, "name": library.UNTITLED,
+                       "bank": ["KEEP"]})
+    taken.write_text(text)
+
+    pr.save_slot(0)
+    assert taken.read_text() == text
+    assert pr.name == f"{library.UNTITLED} 2" and pr.path == pr.path_for(pr.name)
+    assert json.loads(pr.path.read_text())["name"] == pr.name and pr.bank[0] == "PATCH 1"
+
+
+def test_an_unsaved_shows_free_name_skips_a_file_the_listing_misses(rig, monkeypatch):
+    """On a case-insensitive volume ``untitled-2.JSON`` is not in the
+    ``.json`` listing but is the file ``untitled-2.json`` opens: the free
+    name is checked by the volume's own lookup too."""
+    pr = rig.lib.install
+    pr.new()
+    first, second = pr.path_for(library.UNTITLED), pr.path_for(f"{library.UNTITLED} 2")
+    first.parent.mkdir(parents=True, exist_ok=True)
+    first.write_text("{}")
+    second.write_text("{}")
+    monkeypatch.setattr(type(pr), "list", lambda self: [library.UNTITLED])
+    pr.write()
+    assert first.read_text() == second.read_text() == "{}"
+    assert pr.name == f"{library.UNTITLED} 3" and pr.path == pr.path_for(pr.name)

@@ -39,7 +39,7 @@ def boot(home, show: str | None = None, *, fx=None, ghost=None, sources=None, lf
     audio = SimpleNamespace(chain=chain, on=True)
     lib = Library(home, period=0.0)
     # the meta controller's own wiring, before the deck (as app.main): the band hooks
-    lib.on_layout("band", control.apply_layout)
+    lib.on_layout("band", control.apply_layout, control.layout_values)
     lib.extra("band", lambda: {"layout": chain.layout()})
     control.library = lib
     r = SimpleNamespace(t=100.0)

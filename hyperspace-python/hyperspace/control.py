@@ -20,7 +20,7 @@ Kept free of imgui so tests can drive it directly; ui.py only draws it.
 
 from __future__ import annotations
 
-from .analyzer import Analyzer, band_strip, stock_values, strip_rows
+from .analyzer import Analyzer, band_strip, layout_values, stock_values, strip_rows
 from .library import LibraryError
 
 BAND_GROUP = "band"
@@ -44,6 +44,12 @@ class Control:
         """A loadable patch's layout: applied before its values."""
         self.chain.apply_layout(layout)
         self._layout_changed()
+
+    @staticmethod
+    def layout_values(layout: dict) -> dict:
+        """The ``band.{i}.f``/``q``/``curve`` values `layout` sets, read
+        without applying it (`Library.on_layout`)."""
+        return layout_values(layout)
 
     def add_band(self) -> int:
         """A new band in the widest gap; it becomes the open strip."""

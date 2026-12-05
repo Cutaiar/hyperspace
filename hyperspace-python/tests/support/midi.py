@@ -55,7 +55,7 @@ def rig(tmp_path):
     lib = Library(tmp_path)
     project = lib.install
     reg = build_registry(view, control, audio, project)
-    lib.on_layout("band", control.apply_layout)
+    lib.on_layout("band", control.apply_layout, control.layout_values)
     lib.extra("band", lambda: {"layout": chain.layout()})
     control.library = lib
     lib.attach(reg)

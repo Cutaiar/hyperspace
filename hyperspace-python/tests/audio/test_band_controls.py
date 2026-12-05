@@ -45,7 +45,7 @@ def wired(tmp_path):
     """A rig with a library on tmp_path, wired the way app.py wires it."""
     reg, control, audio = rig()
     lib = Library(tmp_path)
-    lib.on_layout("band", control.apply_layout)
+    lib.on_layout("band", control.apply_layout, control.layout_values)
     lib.extra("band", lambda: {"layout": audio.chain.layout()})
     control.library = lib
     lib.attach(reg)

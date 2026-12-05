@@ -152,8 +152,8 @@ def test_a_deck_beside_installs_and_writes_nothing(tmp_path, monkeypatch):
 
     for name in ("on_layout", "extra", "on_load"):
         real = getattr(Lib, name)
-        monkeypatch.setattr(Lib, name, lambda self, group, hook, _n=name, _r=real: (
-            calls.append(f"{_n}:{group}"), _r(self, group, hook))[1])
+        monkeypatch.setattr(Lib, name, lambda self, group, *hooks, _n=name, _r=real: (
+            calls.append(f"{_n}:{group}"), _r(self, group, *hooks))[1])
     r = boot(tmp_path / "home")
     assert band() == ONCE
     assert r.control.library is r.lib

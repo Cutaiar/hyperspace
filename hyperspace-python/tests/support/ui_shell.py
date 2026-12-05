@@ -66,7 +66,7 @@ def build_rig(tmp_path, renderer=None, audio=None):
     lib = Library(tmp_path, period=0.0)
     live = {} if renderer is None else {"fx": renderer.fx.state}
     reg = build_registry(view, control, audio, lib.install, **live)
-    lib.on_layout("band", control.apply_layout)
+    lib.on_layout("band", control.apply_layout, control.layout_values)
     # the rig has everything app.py gives the panel, so every page is
     # measured full: a hands setup over a tracker that sees no hands, an
     # Output, the factory table in a Router, the clock and the LFOs
