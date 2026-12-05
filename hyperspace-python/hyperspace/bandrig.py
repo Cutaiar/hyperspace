@@ -27,6 +27,9 @@ LOOK = "full-band"
 FOLDER = "live-band"
 NOTE = ("A band on a Scarlett 18i20 and a backing track on BlackHole 16: an analyzer per "
         "microphone. Spawn this group once; the look reads the analyzers by id. Input 8 is free.")
+REHEARSE_NOTE = ("The band as FL Studio plays it, one BlackHole 16ch: stereo inserts on channel pairs, "
+                 "bass mono, an analyzer per insert. Same ids as the Scarlett group, so the look "
+                 "reads them unchanged. Run tools/band_rig.py --sheet for FL's routing.")
 LOOK_NOTE = ("Each player drives a part of the shape of their own. Drums: kick is size, snare "
              "spins it and flashes the faces, the room tilts it. Bass: the three W turns. "
              "Guitar: the 3D tumble and its sway. Vocals: the 4D phases. FL Studio: the copies. "
@@ -45,6 +48,17 @@ class Mic:
 
 
 FACES = {"scarlett": "Scarlett 18i20", "fl": "BlackHole 16ch"}
+
+# the software rehearsal: FL Studio's mixer inserts on one BlackHole 16ch, a
+# stereo insert tapped on both sides (each at half gain, summed to mono) and a
+# mono one on its channel. The room's stereo insert is the two room mics
+REHEARSE_ROLE = "bh"
+REHEARSE_TAIL = " (BlackHole)"
+REHEARSAL: dict[str, tuple[int, ...]] = {
+    "kick": (1, 2), "snare": (3, 4), "room-l": (5,), "room-r": (6,), "bass": (7,),
+    "gtr": (8, 9), "vox": (10, 11),
+    "fl-mix": (12,), "fl-drums": (13,), "fl-bass": (14,), "fl-lead": (15,),
+}
 
 # a section of the band: its name and its analyzers
 SECTIONS: dict[str, tuple[Mic, ...]] = {
@@ -101,14 +115,26 @@ VALUES: dict[str, float | bool] = {
 }
 
 
-def devices_of(mics: tuple[Mic, ...], device: str = FACES["scarlett"],
-               moved: dict[str, int] | None = None) -> list[dict]:
+def taps_of(channels: tuple[int, ...]) -> list[list[float]]:
+    """Taps on `channels`, each at an even share so a stereo pair sums to unity."""
+    return [[c, 1.0 / len(channels)] for c in channels]
+
+
+def devices_of(mics: tuple[Mic, ...], device: str | None = None,
+               moved: dict[str, int] | None = None, rehearse: bool = False) -> list[dict]:
     """The device members for `mics`: each interface they listen to once, then
-    the analyzers in order. `device` is the Scarlett's name as the system
-    lists it (a substring of it will do), `moved` an analyzer id to the input
-    it listens to instead."""
+    the analyzers in order. `device` is the interface's name as the system
+    lists it (a substring of it will do; the Scarlett's, or BlackHole's when
+    `rehearse`), `moved` an analyzer id to the input it listens to instead
+    (the Scarlett only). `rehearse` puts every analyzer on one BlackHole by
+    `REHEARSAL`."""
+    if rehearse:
+        out = [{"role": REHEARSE_ROLE, "kind": "audio-in", "device": device or FACES["fl"],
+                "channels": 0, "rate": 0}]
+        return out + [{"role": m.ident, "kind": "analyzer", "source": REHEARSE_ROLE,
+                       "taps": taps_of(REHEARSAL[m.ident]), "name": m.name} for m in mics]
     moved = moved or {}
-    names = {**FACES, "scarlett": device}
+    names = {**FACES, "scarlett": device or FACES["scarlett"]}
     out = [{"role": role, "kind": "audio-in", "device": names[role], "channels": 0, "rate": 0}
            for role in dict.fromkeys(m.source for m in mics)]
     out += [{"role": m.ident, "kind": "analyzer", "source": m.source,
@@ -116,16 +142,16 @@ def devices_of(mics: tuple[Mic, ...], device: str = FACES["scarlett"],
     return out
 
 
-def group_doc(section: str | None = None, device: str = FACES["scarlett"],
-              moved: dict[str, int] | None = None) -> dict:
+def group_doc(section: str | None = None, device: str | None = None,
+              moved: dict[str, int] | None = None, rehearse: bool = False) -> dict:
     """A group's patch document: the whole band's, or one `section`'s (a key of
-    `SECTIONS`)."""
+    `SECTIONS`); with `rehearse`, named apart and listening to one BlackHole."""
     mics = MICS if section is None else SECTIONS[section]
-    name = NAME if section is None else f"Band: {section}"
-    note = NOTE if section is None else f"{section}: " + ", ".join(m.name for m in mics) + "."
+    name = (NAME if section is None else f"Band: {section}") + (REHEARSE_TAIL if rehearse else "")
+    note = (REHEARSE_NOTE if rehearse else NOTE) if section is None else f"{section}: " + ", ".join(m.name for m in mics) + "."
     return {"schema": patches.SCHEMA, "name": name, "note": note, "nodes": [], "wires": [],
             "values": {}, "modifiers": [], "routes": [], "desk": [], "macros": {}, "lfos": [],
-            "envs": [], "ports": [], "layout": {}, patches.DEVICES: devices_of(mics, device, moved)}
+            "envs": [], "ports": [], "layout": {}, patches.DEVICES: devices_of(mics, device, moved, rehearse)}
 
 
 def routes_of(mics: tuple[Mic, ...] = MICS) -> list[dict]:

@@ -7,8 +7,12 @@ that drives the shape from them.
   uv run python tools/band_rig.py                                # into [library] path
   uv run python tools/band_rig.py --library ~/Drive/Hyperspace
   uv run python tools/band_rig.py --device AudioBox --move vox=1,gtr=2
+  uv run python tools/band_rig.py --rehearse                     # FL Studio via BlackHole
+  uv run python tools/band_rig.py --sheet                        # FL insert → channel table
 
-`--device` is a part of the interface's name as `--list-devices` shows it, for
+`--rehearse` writes the groups again as "(BlackHole)" ones whose analyzers listen to one
+BlackHole 16ch, stereo inserts tapped on both sides: the same ids and look, so the
+rows read them unchanged. `--device` is a part of the interface's name as `--list-devices` shows it, for
 rehearsing on another interface; `--move` re-taps analyzers onto the inputs
 that exist (id=input, 1-based), so two mics on a two-input interface can stand
 in for the band. A group already in the library with the same text is left as
@@ -76,6 +80,17 @@ def write_look(root: Path, doc: dict, force: bool) -> str:
     return "written"
 
 
+def sheet() -> None:
+    """FL Studio's side of the rehearsal: each mixer insert's BlackHole output, from `REHEARSAL`."""
+    print(f"{'analyzer':10} {'FL mixer insert sends':36} BlackHole 16ch")
+    sends = {"kick": "kick (stereo)", "snare": "snare (stereo)", "room-l": "room (stereo), left",
+             "room-r": "room (stereo), right", "bass": "bass (mono)", "gtr": "guitar (stereo)",
+             "vox": "vocals (stereo)", "fl-mix": "master / backing sum", "fl-drums": "backing drums",
+             "fl-bass": "backing bass", "fl-lead": "backing lead"}
+    for m in bandrig.MICS:
+        print(f"{m.ident:10} {sends[m.ident]:36} {', '.join(map(str, bandrig.REHEARSAL[m.ident]))}")
+
+
 def list_devices() -> None:
     import sounddevice as sd
     for d in sd.query_devices():
@@ -86,8 +101,12 @@ def list_devices() -> None:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--library", type=Path, help="the library folder (default: [library] path)")
-    ap.add_argument("--device", default=bandrig.FACES["scarlett"],
-                    help="the band's interface, a part of its name")
+    ap.add_argument("--device", default=None,
+                    help="the band's interface, a part of its name (default: the Scarlett, "
+                         "or BlackHole 16ch with --rehearse)")
+    ap.add_argument("--rehearse", action="store_true",
+                    help="every analyzer on one BlackHole 16ch, FL Studio's inserts")
+    ap.add_argument("--sheet", action="store_true", help="print FL's routing table and stop")
     ap.add_argument("--move", default="", help="analyzers onto other inputs: id=input,…")
     ap.add_argument("--force", action="store_true", help="write the look over a different one")
     ap.add_argument("--list-devices", action="store_true", help="list the inputs and stop")
@@ -95,10 +114,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.list_devices:
         list_devices()
         return 0
+    if args.sheet:
+        sheet()
+        return 0
     moved = moves(args.move)
+    if args.rehearse and moved:
+        raise SystemExit("--move is for the Scarlett: the rehearsal's inputs are REHEARSAL's")
     lib = library.Library(library_root(args.library), period=0.0)
     for section in (None, *bandrig.SECTIONS):
-        print(f"wrote {lib.save_patch(bandrig.group_doc(section, args.device, moved))}")
+        print(f"wrote {lib.save_patch(bandrig.group_doc(section, args.device, moved, args.rehearse))}")
     print(f"{bandrig.LOOK}: {write_look(lib.home, bandrig.look_doc(), args.force)}")
     return 0
 

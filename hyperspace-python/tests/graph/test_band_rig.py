@@ -49,9 +49,10 @@ def _sections():
     return [None, *bandrig.SECTIONS]
 
 
+@pytest.mark.parametrize("rehearse", [False, True])
 @pytest.mark.parametrize("section", _sections())
-def test_every_group_is_a_patch_the_library_will_save(section):
-    doc = bandrig.group_doc(section)
+def test_every_group_is_a_patch_the_library_will_save(section, rehearse):
+    doc = bandrig.group_doc(section, rehearse=rehearse)
     assert patches.check(doc) == []
     roles = [e["role"] for e in doc[patches.DEVICES]]
     assert len(roles) == len(set(roles))
@@ -72,6 +73,31 @@ def test_a_mic_moves_to_another_input_and_the_interface_to_another_name():
                        "channels": 0, "rate": 0}
     assert devs[1]["taps"] == [[1, 1.0]] and devs[1]["source"] == "scarlett"
     assert bandrig.group_doc("Vocals")[patches.DEVICES][1]["taps"] == [[7, 1.0]]
+
+
+def test_the_rehearsal_listens_to_one_blackhole_and_stereo_inserts_sum_to_unity():
+    devs = bandrig.group_doc(rehearse=True)[patches.DEVICES]
+    assert devs[0] == {"role": "bh", "kind": "audio-in", "device": "BlackHole 16ch",
+                       "channels": 0, "rate": 0}
+    by = {d["role"]: d for d in devs[1:]}
+    assert {d["source"] for d in by.values()} == {"bh"} and set(by) == {m.ident for m in bandrig.MICS}
+    assert by["bass"]["taps"] == [[7, 1.0]], "bass is mono"
+    for who in ("kick", "snare", "gtr", "vox"):
+        assert [c for c, _ in by[who]["taps"]] == list(bandrig.REHEARSAL[who]) and len(by[who]["taps"]) == 2
+        assert sum(g for _, g in by[who]["taps"]) == pytest.approx(1.0)
+    taken = [c for chans in bandrig.REHEARSAL.values() for c in chans]
+    assert len(taken) == len(set(taken)) and max(taken) <= 16, "no insert shares a channel"
+    assert bandrig.group_doc(rehearse=True)["name"] != bandrig.group_doc()["name"]
+
+
+def test_the_soundchecks_level_sums_taps_and_says_when_a_channel_is_missing():
+    from tools.band_soundcheck import level
+    block = np.zeros((480, 4))
+    block[:, 0] = block[:, 1] = 0.5
+    rms, peak = level(block, [[1, 0.5], [2, 0.5]])
+    assert rms == pytest.approx(20 * np.log10(0.5)) and peak == pytest.approx(rms)
+    assert level(block, [[3, 1.0]])[0] == float("-inf")
+    assert level(block, [[5, 1.0]]) is None
 
 
 def test_each_target_has_one_player_and_each_player_their_own_params():
@@ -137,13 +163,13 @@ def _players(rng) -> dict:
     }
 
 
-def _live_rig():
-    """The engine with both interfaces' buses and every analyzer, the registry
+def _live_rig(rehearse: bool = False):
+    """The engine with the interfaces' buses and every analyzer, the registry
     with the look's bases, and a router holding the look's rows."""
     look, eng, buses = bandrig.look_doc(), AudioEngine(), {}
-    for e in bandrig.group_doc()[patches.DEVICES]:
+    for e in bandrig.group_doc(rehearse=rehearse)[patches.DEVICES]:
         if e["kind"] == "audio-in":
-            buses[e["role"]] = Bus(8 if e["role"] == "scarlett" else 4, RATE)
+            buses[e["role"]] = Bus({"scarlett": 8, "fl": 4}.get(e["role"], 16), RATE)
             eng.attach_bus(e["role"], buses[e["role"]])
         else:
             eng.add_analyzer(e["role"], e["source"], e["taps"], e["name"])
@@ -157,18 +183,21 @@ def _live_rig():
     return eng, buses, reg, src, router
 
 
+@pytest.mark.parametrize("rehearse", [False, True])
 @pytest.mark.parametrize("who", [m.ident for m in bandrig.MICS])
-def test_a_player_moves_their_own_params_and_nobody_elses(who):
-    eng, buses, reg, src, router = _live_rig()
-    mic = next(m for m in bandrig.MICS if m.ident == who)
+def test_a_player_moves_their_own_params_and_nobody_elses(who, rehearse):
+    eng, buses, reg, src, router = _live_rig(rehearse)
+    entry = next(e for e in bandrig.group_doc(rehearse=rehearse)[patches.DEVICES] if e["role"] == who)
+    channels = [int(c) for c, _ in entry["taps"]]
     play = _players(np.random.default_rng(1))[who]
     base = {p.id: p.value for p in reg if isinstance(p.value, int | float)}
     moved: dict[str, float] = {}
     for k in range(240):
         for role, bus in buses.items():
             block = np.zeros((BLOCK, bus.channels))
-            if role == mic.source:
-                block[:, mic.channel - 1] = play(k)
+            if role == entry["source"]:
+                for c in channels:
+                    block[:, c - 1] = play(k)
             bus.push(block)
         eng.step(DT)
         eng.publish(src)
