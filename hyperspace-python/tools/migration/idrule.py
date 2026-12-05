@@ -28,7 +28,8 @@ This step rewrites a document's every mention:
   `hands.1.layer.hands`);
 - a param id (`switch.select` → `switch.1.select`, `key.switch.level` →
   `switch.1.key.level`, `fx.acid.mix` → `acid.1.mix`, `fx.acid.2.mix` →
-  `acid.2.mix`, `acid.key.level` → `acid.1.key.level`, `ghost.alpha` →
+  `acid.2.mix`, `acid.key.level` → `acid.1.key.level`, a wired frame's
+  `hands.layer.key.level` → `hands.1.layer.key.level`, `ghost.alpha` →
   `hands.1.alpha`, `ghost.2.alpha` → `hands.2.alpha`, `ghost.mirror` →
   `hands.mirror`, `media.a.rate` → `channel.a.rate`; a sink's source
   `param:<id>` too) and a canvas id (`render:switch` → `render:switch.1`,
@@ -143,7 +144,7 @@ def pid(x: Any, *, clouds: bool = True, others: frozenset[str] = frozenset(),
     if not isinstance(x, str):
         return x
     if x.startswith("param:"):                   # (a sink row's source, a device's send)
-        return "param:" + pid(x[len("param:"):], clouds=clouds, others=others)
+        return "param:" + pid(x[len("param:"):], clouds=clouds, others=others, wired=wired)
     for pre in _CANVAS:
         if x.startswith(pre):
             rest = x[len(pre):]
@@ -161,10 +162,12 @@ def pid(x: Any, *, clouds: bool = True, others: frozenset[str] = frozenset(),
         return f"channel.{m.group(1)}.{m.group(2)}"
     m = _OLD_KEY.fullmatch(x)
     if m is not None:
-        return f"{node(m.group(1), others)}.key.{m.group(2)}"
+        return f"{node(m.group(1), others, wired)}.key.{m.group(2)}"
     if x.startswith("fx."):
         return _fx(x)
     m = _EFFECT_KEY.fullmatch(x)
+    if m is not None and m.group(1) in _HANDS:
+        return f"{node(m.group(1), others, wired)}.key.{m.group(2)}"
     if m is not None and "." not in m.group(1).replace(".slot.", "", 1) \
             and m.group(1).split(".", 1)[0] not in _KINDS:
         got = node(m.group(1), others)

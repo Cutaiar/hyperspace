@@ -303,6 +303,39 @@ def test_a_presenter_output_flips_like_a_target_view(ctx, effects):
 
 
 @pytest.mark.slow
+@pytest.mark.parametrize("alpha", [0.25, 1.0])
+def test_a_presented_guide_goes_on_at_its_hands_nodes_opacity(ctx, alpha):
+    """The scene on an output's hands port and hands 1's layer on its
+    guide port: a presenter lays the guide at hands 1's opacity, as a
+    target view does, not at the laid picture's."""
+    from hyperspace import graph as G
+
+    r = rig(ctx, effects=(), guide=1, alpha=alpha)
+    section = {"frame": "wired", "nodes": [{"kind": "hands"}],
+               "wires": [{"from": "shape", "to": "scene.geometry"},
+                         {"from": "scene", "to": "output.all.image"},
+                         {"from": "scene", "to": "output.all.hands"},
+                         {"from": "hands.1.layer", "to": "output.all.guide"},
+                         {"from": "pattern", "to": "shape.faces"},
+                         {"from": "hands.1", "to": "scene.geometry"},
+                         {"from": "hands.1", "to": "hands.1.layer.hands"}]}
+    spec = G.read_graph(section)
+    assert not spec.notes, spec.notes
+    r.wiring = spec.wiring()
+    pres = O.Presenter(ctx)
+    vs = [O.View(Switches(), (W, H), target=fbo(ctx)),
+          O.View(Switches(), (W, H), presenter=pres)]
+    target, _ = run(ctx, r, vs)
+    assert vs[1].handoff.readout is not None
+    assert vs[1].handoff.readout_alpha == pytest.approx(alpha)
+    dst = fbo(ctx)
+    pres.present(vs[1].handoff, (W, H), target=dst)
+    presented = px(ctx, dst)
+    vs[0].target.use()
+    pres.release()
+    assert np.array_equal(target, presented)
+
+@pytest.mark.slow
 def test_an_output_of_another_aspect_is_letterboxed_and_the_hands_stay_registered(ctx):
     """A square output half the frame's width shows the whole frame
     centred, scaled, with black bars; the hands are laid in the same rect,

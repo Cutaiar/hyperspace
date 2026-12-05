@@ -232,3 +232,48 @@ def test_the_renderer_draws_each_hands_node_from_its_own_state():
     a, b = got("hands.1"), got("hands.2")
     assert a is not b and a.state is r.ghost_states["hands.1"]
     assert a.source == b.source == "tracker"
+
+
+def _keyed_sixteen():
+    return {"schema": "hyperspace.loadable/16", "name": "keyed",
+            "graph": {"frame": "wired",
+                      "wires": [{"from": "shape", "to": "scene.geometry"},
+                                {"from": "scene", "to": "output.all.image"},
+                                {"from": "hands", "to": "hands.layer.hands"},
+                                {"from": "hands", "to": "hands.guide.hands"},
+                                {"from": "hands.layer", "to": "output.all.hands"},
+                                {"from": "hands.guide", "to": "output.all.guide"}],
+                      "keys": ["hands.layer", "hands.guide"]},
+            "values": {"hands.layer.key.level": 0.9, "key.hands.guide.soft": 0.4},
+            "routes": [{"source": "lfo:1", "target": "hands.layer.key.soft", "op": "push",
+                        "value": 0.25}]}
+
+
+def test_a_keyed_first_hands_layers_and_guides_knobs_and_rows_follow_it(tmp_path):
+    from hyperspace import headless, library
+
+    out = M.forward(_keyed_sixteen(), {}).doc
+    assert out["graph"]["keys"] == ["hands.1.layer", "hands.1.guide"]
+    assert out["values"] == {"hands.1.layer.key.level": 0.9, "hands.1.guide.key.soft": 0.4}
+    assert out["routes"][0]["target"] == "hands.1.layer.key.soft"
+    assert M.forward(out, {}).doc == out
+    # and the app lands them on the keyed layer's knobs
+    folder = tmp_path / library.LOADABLE
+    folder.mkdir(parents=True)
+    (folder / "keyed.json").write_text(json.dumps(out))
+    app = headless.make_app(tmp_path)
+    assert app.loaded_patch.load("keyed") == []
+    assert app.reg["hands.1.layer.key.level"].base == pytest.approx(0.9)
+    assert app.reg["hands.1.guide.key.soft"].base == pytest.approx(0.4)
+    assert [(b.source, b.target) for b in app.router.table.routes()
+            if ".key." in b.target] == [("lfo:1", "hands.1.layer.key.soft")]
+
+
+def test_a_value_an_older_file_holds_wins_over_its_shows_look():
+    nine = {"schema": "hyperspace.loadable/9", "name": "t",
+            "values": {"ghost.alpha": 0.2}, "graph": {"frame": "wired"}}
+    got = M.forward(nine, {}, look={"ghost.alpha": 0.8, "ghost.style": 2})
+    assert got.doc["values"]["hands.1.alpha"] == 0.2
+    assert got.doc["values"]["hands.1.style"] == 2
+    assert "ghost.alpha" not in got.doc["values"]
+    assert got.from_show == frozenset({"hands.1.style"})

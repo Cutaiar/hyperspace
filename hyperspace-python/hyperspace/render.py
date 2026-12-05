@@ -2899,7 +2899,8 @@ class Renderer:
         the picture of the hands laid over when it is not the
         Ghost's own layer — an effect placed after the hands folds it — for
         a presenter's hand-off (a target view lays it through `lay`), at
-        `hands_alpha` (the laid node's opacity; `ghost`'s when None)."""
+        `hands_alpha` (the laid node's opacity; `ghost`'s when None); the
+        readout goes on at `readout_ghost`'s."""
         ctx = self.ctx
         gh = ghost
         rg = readout_ghost if readout_ghost is not None else gh
@@ -2922,7 +2923,9 @@ class Renderer:
             v.handoff = Handoff(frame, size, (rx + ix, ry + iy, iw, ih),
                                 hands=laid if after else None, readout=readout,
                                 alpha=(float(hands_alpha) if hands_alpha is not None
-                                       else float(rg.state.alpha) if rg is not None else 1.0),
+                                       else float(gh.state.alpha) if gh is not None else 1.0),
+                                readout_alpha=(float(rg.state.alpha) if rg is not None
+                                               else 1.0),
                                 factor=factor,
                                 bg_alpha=float(v.bg_alpha), flip=flip,
                                 blend=blend if blend in ("add", "screen") else "over",

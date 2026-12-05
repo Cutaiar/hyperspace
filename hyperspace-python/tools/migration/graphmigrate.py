@@ -1363,7 +1363,11 @@ def ten(doc: dict, look: dict | None = None, cuts: Any = None) -> dict:
         # here": with no template they say nothing (the overrides are the desk)
         out["desk"] = [r for r in out["desk"]
                        if not (isinstance(r, dict) and r.get("dark") is True)]
-    look = {pid: v for pid, v in dict(look or {}).items()
+    # the show's ids named as the file's already are (`forward` names the
+    # file's first), so a value the file holds keeps it; a bare cloud id
+    # stays for `thirteen`
+    look = {idrule.pid(pid, clouds=False, wired=idrule.is_wired(out)): v
+            for pid, v in dict(look or {}).items()
             if is_look_id(pid) and isinstance(v, (int, float, bool))}
     raw = out.get("values")
     # (a `values` that is no map is the load's to judge, as in `nine`)
