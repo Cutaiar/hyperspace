@@ -16,7 +16,7 @@ from support.undo import boot
 from hyperspace import analyzer as A
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import CURVES, Analyzer
-from hyperspace.bands import BANDS, default_band_params
+from hyperspace.bands import BANDS, default_band_params, default_params
 from hyperspace.control import Control
 from hyperspace.deck import Deck
 from hyperspace.library import Library, slug
@@ -95,6 +95,9 @@ def test_the_desk_opens_a_band_preset_by_its_place_in_the_list(tmp_path):
     assert audio.chain.band_names == [b.id for b in BANDS], "the layout carries the names"
     reg["band.preset"].set(len(names))                # past the list's end: nothing
     assert lib.current("band") == "Kick & Sizzle"
+    control.add_band()                                # a band added: the same pad reloads
+    reg["band.preset"].set(k)
+    assert audio.chain.n == 6 and lib.current("band") == "Kick & Sizzle"
     # a band's reset puts back the current preset's strip
     p.set_value(0.4)
     control.reset_band(1)
@@ -105,11 +108,14 @@ def test_the_desk_opens_a_band_preset_by_its_place_in_the_list(tmp_path):
 
 def test_reload_loads_the_current_band_preset_again_whole(tmp_path):
     reg, control, audio, lib = wired(tmp_path)
-    control.add_band()
+    added = control.add_band()
     reg["band.reload"].fire()                         # none current: nothing
     assert audio.chain.n == 7 and lib.current("band") is None
-    control.reset_band(6)                             # none current: the default strip
-    assert audio.chain.params[6] == default_band_params()
+    control.reset_band(added)                         # none current: the default strip
+    assert audio.chain.params[added] == default_band_params()
+    audio.chain.params[1].atk = 0.4
+    control.reset_band(1)                             # …and a stock band its own
+    assert audio.chain.params[1] == default_params()[1]
     band_presets.seed(tmp_path, "Glacial Drift")
     lib.load("band", "Glacial Drift")
     post = audio.chain.params[2].post
@@ -123,6 +129,9 @@ def test_reload_loads_the_current_band_preset_again_whole(tmp_path):
     assert reg["band.preset"].names == []
     reg["band.reload"].fire()
     assert audio.chain.n == 6
+    audio.chain.params[1].atk = 0.4
+    control.reset_band(1)
+    assert audio.chain.params[1] == default_params()[1]
 
 
 @pytest.mark.parametrize("deck", ["a", "b"])
