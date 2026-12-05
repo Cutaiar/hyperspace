@@ -498,3 +498,52 @@ def test_a_show_whose_patch_cannot_move_waits_for_the_next_run(tmp_path, monkeyp
     app = headless.make_app(lib, machine=tmp_path / "other")
     got = app.lib.path_of("loadable", "party/Intro")
     assert got is not None and json.loads(got.read_text())["name"] == "Intro"
+
+
+def _patch(path: Path, name: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"schema": "hyperspace.preset/2", "name": name, "values": {},
+                                "routes": [], "desk": [], "macros": {}}))
+
+
+def _room(lib: Path, startup: str) -> Path:
+    (lib / "projects").mkdir(parents=True, exist_ok=True)
+    show = lib / "projects" / "room.hyp.json"
+    show.write_text(json.dumps({"schema": "hyperspace.project/3", "name": "room",
+                                "startup": startup, "bank": [startup], "session": {}}))
+    return show
+
+
+def test_a_folder_where_an_old_patch_would_land_is_a_clash_said_not_a_crash(tmp_path,
+                                                                            monkeypatch):
+    """A folder at `loadable/party/intro.json`: the plan says the old patch cannot
+    move there and leaves the show, rather than failing to read it."""
+    tool = _tool()
+    lib = tmp_path / "lib"
+    _patch(lib / "presets" / "party" / "intro.json", "Intro")
+    (lib / "loadable" / "party" / "intro.json").mkdir(parents=True)
+    _room(lib, "Intro")
+    monkeypatch.setenv("HYPERSPACE_HOME", str(tmp_path / "machine"))
+    moves, left = tool.install_plan(lib)
+    assert moves == []
+    assert any("presets/party/intro.json cannot move: loadable/party/intro.json is a folder"
+               in w for w in left)
+
+
+def test_a_name_that_is_a_current_patch_is_not_held_back_by_another_folders_clash(
+        tmp_path, monkeypatch):
+    """`club/Intro` is `loadable/club/intro.json` exactly: an old `party/Intro` that
+    cannot move (another patch in its place) is not what the show names, so the show
+    is converted on its own patch."""
+    tool = _tool()
+    lib = tmp_path / "lib"
+    _patch(lib / "loadable" / "club" / "intro.json", "Intro")
+    _patch(lib / "presets" / "party" / "intro.json", "Intro")
+    _patch(lib / "loadable" / "party" / "intro.json", "Other Look")
+    _room(lib, "club/Intro")
+    monkeypatch.setenv("HYPERSPACE_HOME", str(tmp_path / "machine"))
+    moves, left = tool.install_plan(lib)
+    (move,) = moves
+    doc = json.loads(move.data)
+    assert doc["startup"] == "club/Intro" and doc["bank"][0] == "club/Intro"
+    assert not any("cannot move" in w for w in left)

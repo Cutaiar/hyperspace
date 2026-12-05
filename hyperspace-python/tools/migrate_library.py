@@ -550,21 +550,31 @@ def install_plan(library: Path) -> tuple[list[InstallMove], list[str]]:
             if folder:
                 by_leaf.setdefault(fold(leaf), []).append(listed)
 
+        # the names `loadable/` lists, folded: a name that is one of them is that
+        # patch, whatever a file key of `presets/` would also match
+        current = {fold(x) for x in names.list(GROUP)}
+
         def blocked(n: str) -> str | None:
-            """Why `n` would name another patch after the run: it is a patch of
-            `presets/` whose place in `loadable/` holds a different file, which
-            `folder_move` leaves where it is (so `n` would open that one). None when it
-            lands, or names no patch of `presets/`."""
-            if moved is None:
+            """Why `n` would name another patch after the run: it is no name
+            `loadable/` lists (`current`), and the patch of `presets/` it names has a place in
+            `loadable/` that `folder_move` cannot move it to — another file there, or
+            a folder, or one that cannot be read to compare (so `n` would open
+            something else). None when it lands, or names no patch of `presets/`."""
+            if moved is None or fold(n) in current:
                 return None
-            got = moved.path_of(GROUP, n, loose=True)
+            got = moved.path_of(GROUP, n) or moved.path_of(GROUP, n, loose=True)
             if got is None:
                 return None
-            rel = got.relative_to(Path(machine) / "moved" / LOADABLE)
+            rel = got.relative_to(Path(machine) / "moved" / LOADABLE).as_posix()
             src, dest = library / OLD_LOADABLE / rel, library / LOADABLE / rel
-            if dest.exists() and dest.read_bytes() != src.read_bytes():
-                return (f"{OLD_LOADABLE}/{rel.as_posix()} cannot move: {LOADABLE}/"
-                        f"{rel.as_posix()} is another patch")
+            head = f"{OLD_LOADABLE}/{rel} cannot move: {LOADABLE}/{rel}"
+            if dest.is_dir():
+                return f"{head} is a folder"
+            try:
+                if dest.exists() and dest.read_bytes() != src.read_bytes():
+                    return f"{head} is another patch"
+            except OSError as e:
+                return f"{head} could not be compared ({e})"
             return None
 
         def lift(n: str, where: str, said: list[str]) -> str:
