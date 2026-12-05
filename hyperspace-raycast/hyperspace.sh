@@ -61,6 +61,18 @@ ARGS=()
 mkdir -p "$(dirname "$LOG")"
 echo "--- $(date '+%Y-%m-%d %H:%M:%S') start ${ARGS[*]:-(rig)} ---" >> "$LOG"
 
+# Pull main first, so the launch runs the latest code. Only when the checkout
+# is on main, so a pull never merges main into some other branch. A pull that
+# fails (offline, diverged) is logged and the launch goes ahead on what is
+# there. GIT_TERMINAL_PROMPT=0 stops git from waiting on a prompt with no tty.
+if [ "$(git -C "$REPO" branch --show-current 2>/dev/null)" = "main" ]; then
+  echo "Pulling main..." >> "$LOG"
+  GIT_TERMINAL_PROMPT=0 git -C "$REPO" pull --ff-only origin main >> "$LOG" 2>&1 \
+    || echo "git pull of main failed; launching the current checkout" >> "$LOG"
+else
+  echo "Checkout is not on main; not pulling" >> "$LOG"
+fi
+
 # Detached: Raycast would otherwise sit waiting on the app's whole run.
 cd "$REPO" || exit 1
 nohup "$UV" run hyperspace "${ARGS[@]}" >> "$LOG" 2>&1 &
