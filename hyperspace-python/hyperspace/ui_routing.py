@@ -142,7 +142,7 @@ from .learn import (
 from .library import LOADABLE
 from .modifiers import KINDS as MOD_KINDS
 from .modifiers import PARAMS as MOD_PARAMS
-from .modifiers import Modifier, smooth_motion
+from .modifiers import SWITCHES, Modifier, input_name, smooth_motion
 from .motion import Motion
 from .params import Kind, Param, is_shared_meta_id, part_of
 from .routing import (
@@ -1857,6 +1857,16 @@ def modifier_sources(panel, router: Router, mid: str | None = None) -> list[tupl
     return out
 
 
+def input_sources(router: Router, m: Modifier, k: int,
+                  srcs: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """What input `k` of `m` may read: `srcs` (`modifier_sources`), and for an input that reads a
+    switch (`modifiers.SWITCHES`) every switch a route's `when` may wait on too (`_gates`)."""
+    if k not in SWITCHES.get(m.kind, ()):
+        return srcs
+    have = {a for a, _ in srcs}
+    return srcs + [(a, lb) for a, lb in _gates(router) if a not in have]
+
+
 def add_modifier(panel, kind: str, inputs=(), **params: float) -> Modifier:
     """"+ modifier": a new `kind` node into the loaded patch, its params
     declared (`Bindings.add_modifier`); one undo step."""
@@ -1946,7 +1956,7 @@ def modifiers(panel, router: Router) -> None:
     ui._micro("modifiers")
     if imgui.is_item_hovered():
         ui.tooltip("Nodes between a source and a route: curve, scale, smooth, "
-                          "combine two, a threshold that fires, a one-frame delay")
+                          "combine two, a threshold that fires, a one-frame delay, a gate a switch opens")
     sp = imgui.get_style().item_spacing.x
     ui.flush_right(MOD_KIND_W + ui.chip_w("+ modifier") + sp)
     imgui.set_next_item_width(MOD_KIND_W)
@@ -1999,13 +2009,14 @@ def modifier_block(panel, router: Router, m: Modifier, stacked: bool = False) ->
         imgui.same_line()
         _mod_bar(router, m)
     for k in range(len(m.inputs)):
+        offered = input_sources(router, m, k, srcs)
         if stacked:
-            imgui.text_disabled(f"in {k + 1}" if len(m.inputs) > 1 else "in")
+            imgui.text_disabled(input_name(m.kind, k))
             imgui.same_line(MOD_STACK_W)
-            _input_combo(panel, router, m, k, srcs, -1.0)
+            _input_combo(panel, router, m, k, offered, -1.0)
             continue
         imgui.same_line()
-        _input_combo(panel, router, m, k, srcs, MOD_IN_W)
+        _input_combo(panel, router, m, k, offered, MOD_IN_W)
     if stacked:
         specs = MOD_PARAMS[m.kind]
         for s in specs:

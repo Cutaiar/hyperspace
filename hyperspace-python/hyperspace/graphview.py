@@ -77,7 +77,8 @@ sequencer lane's envelope binding, `ref` (lane, envelope id) — no row:
 dragging a lane's pin onto an envelope's ``base:env.<n>.fire`` rebinds it,
 and it cannot be deleted). A route's `scale`
 and its `when` gate are said on the cable (`label`), not drawn: a param
-has no output pin. Sink rows are not drawn.
+has no output pin. A gate drawn is a `gate` modifier, its inputs named
+``signal`` and ``switch`` (`modifiers.input_name`). Sink rows are not drawn.
 
 **Layout** (`auto_layout`, `home`): positions live in two maps — the
 loadable patch's (`loadable.LAYOUT_KEY`) for the nodes a loadable patch holds (modifiers,
@@ -1544,8 +1545,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     for m in _modifiers(table):
         n = add_node(VNode(m.id, "modifier", f"{m.id} {m.kind}", ref=m))
         for k in range(modmod.INPUTS.get(m.kind, len(m.inputs))):
-            add_port(n, VPort(f"in:{m.id}.{k}", f"in {k + 1}" if modmod.INPUTS.get(
-                m.kind, 1) > 1 else "in", IN))
+            add_port(n, VPort(f"in:{m.id}.{k}", modmod.input_name(m.kind, k), IN))
         add_source(n, m.address, "out", m.out)
 
     def source_pin(addr: str) -> str:
@@ -4389,13 +4389,20 @@ class Edit:
             return MACRO_NO_LANE
         if addr is None:
             return NOT_A_PORT
-        if not is_continuous(addr.partition(":")[0]):
+        if not is_continuous(addr.partition(":")[0]) and not (
+                int(k) in modmod.SWITCHES.get(m.kind, ()) and self._is_switch(addr)):
             return NO_LANE.format(what=_desk_noun(addr))
         if modmod.id_of(addr) == mid:
             return SELF_LOOP
         if m.inputs[int(k)] and self._same_lane(m.inputs[int(k)], addr):
             return ALREADY
         return None
+
+    def _is_switch(self, addr: str) -> bool:
+        """Is `addr` a switch an adapter offers as a gate (`Router.gates`): a pad's button, a pinch?"""
+        r = self.router
+        return r is not None and any(self._same_lane(r.address(scheme, i), addr)
+                                     for scheme, lanes in r.gates.items() for i, _ in lanes)
 
     def _macro_refusal(self, mid: str, kind: str, p: Param) -> str | None:
         if kind == MOD:
