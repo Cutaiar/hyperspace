@@ -4,7 +4,10 @@ node and rows following; the app refuses the files that still hold one."""
 
 from __future__ import annotations
 
+import importlib.util
 import json
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -174,6 +177,54 @@ def test_an_old_effect_after_the_scene_sits_after_the_backdrop_only():
     assert {("channel.a", "composite.2.under"), ("scene", "composite.2.over"),
             ("composite.2", "acid.image"), ("scene", "composite.over")} <= pairs
     assert out["values"]["composite.2.under_alpha"] == 0.5
+
+
+def test_a_library_lift_passes_an_old_patchs_odd_row_and_lifts_the_rest(tmp_path):
+    """A `patch/4` whose row has a target that is no text (a list) is lifted
+    past the backdrop step, never aborting the run; the good patch beside it
+    lifts too."""
+    folder = tmp_path / "patches"
+    folder.mkdir()
+    odd = {"schema": "hyperspace.patch/4", "name": "odd", "nodes": [], "wires": [],
+           "routes": [{"source": "lfo:1", "target": ["backdrop.alpha"], "op": "push"}]}
+    good = {"schema": "hyperspace.patch/4", "name": "good", "nodes": [], "wires": []}
+    (folder / "odd.json").write_text(json.dumps(odd))
+    (folder / "good.json").write_text(json.dumps(good))
+    assert backdrops.fragment(dict(odd), []) == odd
+    tools = Path(__file__).resolve().parents[2] / "tools"
+    spec = importlib.util.spec_from_file_location("migrate_library_backdrops",
+                                                  tools / "migrate_library.py")
+    tool = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = tool
+    try:
+        spec.loader.exec_module(tool)
+        todo, _said = tool.group_plan(tmp_path)
+    finally:
+        del sys.modules[spec.name]
+    lifted = {Path(dst).name: json.loads(data) for _, dst, data in todo}
+    assert set(lifted) == {"odd.json", "good.json"}
+    assert lifted["good.json"]["schema"] == patches.SCHEMA
+    assert lifted["odd.json"]["routes"] == odd["routes"]
+
+
+def test_a_wired_six_with_a_backdrop_puts_an_effect_after_the_scene_after_it():
+    """An already-wired `/6` whose backdrop lays the scene over a channel,
+    with an effect placed after the scene: the backdrop is a composite
+    before the placement is written, and the effect reads that composite and
+    feeds what the backdrop fed."""
+    doc = {"schema": "hyperspace.preset/6", "name": "t",
+           "values": {"fx.acid.on": True, "fx.acid.mix": 1.0},
+           "graph": {"frame": "wired",
+                     "nodes": [{"kind": "effect", "file": "acid", "after": "scene"}],
+                     "wires": [{"from": "shape", "to": "scene.geometry"},
+                               {"from": "channel.a", "to": "backdrop.image"},
+                               {"from": "scene", "to": "backdrop.scene"},
+                               {"from": "backdrop", "to": "output.all.image"}]}}
+    out = M.forward(doc, {}).doc
+    pairs = {(w["from"], w["to"]) for w in out["graph"]["wires"]}
+    assert {("channel.a", "composite.under"), ("scene", "composite.over"),
+            ("composite", "acid.image"), ("acid", "output.all.image")} <= pairs
+    assert ("composite", "output.all.image") not in pairs
 
 
 def test_the_app_reads_no_backdrop():

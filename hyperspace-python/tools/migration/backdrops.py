@@ -235,7 +235,8 @@ def _drop_gone(doc: dict, gone: set[str]) -> tuple[dict, list[str]]:
         if isinstance(rows, list):
             keep = []
             for r in rows:
-                if isinstance(r, dict) and r.get("target") in gone:
+                if isinstance(r, dict) and isinstance(r.get("target"), str) \
+                        and r["target"] in gone:
                     dropped[r["target"]] = dropped.get(r["target"], 0) + 1
                     continue
                 keep.append(r)
@@ -245,26 +246,26 @@ def _drop_gone(doc: dict, gone: set[str]) -> tuple[dict, list[str]]:
     return out, notes
 
 
-def loadable(doc: dict) -> tuple[dict, list[str], int]:
+def loadable(doc: dict) -> tuple[dict, list[str], dict[str, str]]:
     """A loadable patch with every backdrop of its wired section a composite
-    (the module's rules). Returns (the document, the notes, how many
-    composites it made); the document itself when it names no backdrop, or
-    holds no wired section."""
+    (the module's rules). Returns (the document, the notes, the renames:
+    backdrop → the composite it became); the document itself when it names
+    no backdrop, or holds no wired section."""
     if not isinstance(doc, dict):
-        return doc, [], 0
+        return doc, [], {}
     sec = doc.get("graph")
     if not isinstance(sec, dict) or sec.get(G.FRAME_KEY) != G.WIRED_FRAME:
         # (an old section is wired first: `graphmigrate.migrate` makes its
         # backdrop a composite as it does)
-        return doc, [], 0
+        return doc, [], {}
     names = renames(list(sec.get("nodes") or []), list(sec.get("wires") or []))
     out, notes = _drop_gone(doc, _gone_alphas(doc, names))
     if not names:
-        return out, notes, 0
+        return out, notes, {}
     graph, _ = section(sec)
     out = {**rest(out, names), "graph": graph}
     notes += [BACKDROP_NOTE.format(old=old, new=new) for old, new in names.items()]
-    return out, notes, len(names)
+    return out, notes, names
 
 
 def _host_rows(doc: dict, gone: set[str]) -> list[str]:
@@ -273,7 +274,8 @@ def _host_rows(doc: dict, gone: set[str]) -> list[str]:
     cannot know. Each row is kept as it is."""
     return [HOST_ROW_NOTE.format(key=key, source=r.get("source"), pid=r["target"])
             for key in _ROW_KEYS for r in doc.get(key) or ()
-            if isinstance(r, dict) and r.get("target") in gone]
+            if isinstance(r, dict) and isinstance(r.get("target"), str)
+            and r["target"] in gone]
 
 
 def fragment(doc: dict, notes: list[str] | None = None) -> dict:

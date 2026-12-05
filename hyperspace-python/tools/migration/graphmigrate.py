@@ -1523,7 +1523,8 @@ def split_lookback(section: Any, look: str) -> Any:
     return {**section, "nodes": nodes, "wires": out}
 
 
-def seven(doc: dict, specs: Specs, *, desk: list | None = None) -> tuple[dict, list[str]]:
+def seven(doc: dict, specs: Specs, *, desk: list | None = None,
+          backdrop: str | None = None) -> tuple[dict, list[str]]:
     """The one-way migration of a `/4`–`/6` document
     (or older: what the loader takes) to `/7` — (the document, the notes).
     `migrate` (the free graph, the wired frame, every hidden edge as its
@@ -1544,7 +1545,11 @@ def seven(doc: dict, specs: Specs, *, desk: list | None = None) -> tuple[dict, l
     what it drives, `live_look_of`: a driven `dream.on`, or a driven
     `dream.mix` at 0, draws the chain, said), and `dream.on` — which gated
     the whole look-back — is the dream's own switch: on exactly when the
-    split drew a dream, but for a driven one, whose rest value stands."""
+    split drew a dream, but for a driven one, whose rest value stands.
+
+    `backdrop`: the composite an already-wired section's first backdrop
+    became before this step (`forward`), what an effect placed after the
+    scene sits after, as `migrate` hands on an unwired section's."""
     made: dict[str, str] = {}
     out, notes = migrate(doc, specs, desk=desk, backdrops_as=made)
     section = out.get("graph")
@@ -1555,7 +1560,7 @@ def seven(doc: dict, specs: Specs, *, desk: list | None = None) -> tuple[dict, l
             pass                            # (unreadable: the loader says so)
         else:
             section = placed_wires(section, _files(specs), notes,
-                                   backdrop=made.get(OLD_BACKDROP))
+                                   backdrop=made.get(OLD_BACKDROP) or backdrop)
             values = _values(out)
             look, live = live_look_of(values, targets(out, desk))
             notes += [LIVE_LOOK_NOTES[pid] for pid in live]
@@ -3447,10 +3452,11 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
     version = schema_version(doc)
     specs = {**RETIRED_SPECS, **specs}      # (Hue cycle, retired below)
     backdropped, first = False, str(doc.get("schema"))
+    early: dict[str, str] = {}
     if version is None or version < FOURTEEN:
-        doc, back_notes, made = backdrops.loadable(doc)
+        doc, back_notes, early = backdrops.loadable(doc)
         migrate_notes += back_notes
-        backdropped = made > 0
+        backdropped = bool(early)
     if version is None or version < TWELVE:
         # copies are slots before anything reads the section (a
         # `/6` wired frame may hold one; the steps below read slots alone)
@@ -3462,7 +3468,7 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
                                                   new=SAVE_SCHEMA)
     if version is None or version < SEVEN:
         old = str(doc.get("schema"))
-        doc, seven_notes = seven(doc, specs)
+        doc, seven_notes = seven(doc, specs, backdrop=early.get(OLD_BACKDROP))
         migrate_notes += seven_notes
         migrated = MIGRATED_NOTE.format(old=old, new=SAVE_SCHEMA)
     if version is None or version < NINE:
@@ -3489,7 +3495,7 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
     if version is None or version < FOURTEEN:
         doc, back_notes, made = backdrops.loadable(doc)
         migrate_notes += back_notes
-        backdropped = backdropped or made > 0
+        backdropped = backdropped or bool(made)
         if backdropped and not migrated:
             migrated = BACKDROPS_MIGRATED_NOTE.format(old=first, new=SAVE_SCHEMA)
         doc = {**doc, "schema": FOURTEEN_SCHEMA}
