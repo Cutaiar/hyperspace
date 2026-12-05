@@ -906,7 +906,7 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
     empties = empty_folders(library) if a.to is None else []
     # this Mac's bindings.json, or its old midi_map.json
     from tools.migration import bindings as table_tool
-    table, table_said, table_problems = (table_tool.survey(home) if a.to is None
+    table, table_said, table_problems = (table_tool.survey(home, library) if a.to is None
                                          else (None, [], []))
     if retapers:
         print(f"retaper first: {len(retapers)} document(s) without the taper marker — "
@@ -953,7 +953,7 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
             print(problem)
         if retapers:
             print(f"retapered {len(retapers)} document(s) along the effect tapers")
-        table, _, _ = table_tool.survey(home)     # (over what the retaper wrote)
+        table, _, _ = table_tool.survey(home, library)     # (over what the retaper wrote)
         if table is not None:
             table_problems += table_tool.write(table)
             print(f"wrote {table.path}")

@@ -638,7 +638,8 @@ def settle_pair(ask: PairAsk, choice: str, reg: Registry | None = None) -> str:
     if ask.stale:
         return withdrawn_words(ask)
     why = table.refusal(new)             # before any push: a push moves the focus
-    if why is None and (is_meta_row(new) or any(is_meta_row(x) for x in ask.rows)):
+    if why is None and (is_meta_row(new) or (choice == TAKE_OVER
+                                              and any(is_meta_row(x) for x in ask.rows))):
         why = file_refusal(table)
     if why is not None:
         return f"nothing landed: {why}"

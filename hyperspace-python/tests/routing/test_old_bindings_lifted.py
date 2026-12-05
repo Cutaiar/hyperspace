@@ -313,22 +313,37 @@ def test_a_midi_map_is_read_into_a_bindings_json_and_left_as_it_is(tmp_path):
     assert any("cc:0:99 → view.zoom (abs): a loadable patch's row" in n for n in move.notes)
 
 
-def test_a_row_on_a_band_scene_param_names_the_analyzer_preset():
+def test_a_row_on_a_band_scene_param_names_the_analyzer_preset(tmp_path):
+    from hyperspace.library import slug
+    library = tmp_path / "library"
+    (library / "patches" / "band").mkdir(parents=True)
+    for name in ("Glacial Drift", "Balanced", "Kick & Sizzle", "Air & Lace"):
+        (library / "patches" / "band" / f"{slug(name)}.json").write_text(json.dumps({"name": name}))
+    bands = M.band_presets(library, tmp_path)
+    assert bands == ["Air & Lace", "Balanced", "Glacial Drift", "Kick & Sizzle"]   # alphabetical
     doc = {"schema": M.SCHEMA_V3, "profile": "apc40", "bindings": [
-        {"source": "note:2:53", "target": "scene.select", "op": "set", "value": 2},
+        {"source": "note:2:53", "target": "scene.select", "op": "set", "value": 1},  # Kick & Sizzle
+        {"source": "note:3:53", "target": "scene.select", "op": "set", "value": 3},  # Strobe Cage
         {"source": "note:0:81", "target": "scene.reset_all", "op": "toggle"},
         {"source": "param:scene.select", "target": "bridge:3", "op": "send"},
         {"source": "param@two:scene.reset_all", "target": "bridge:4", "op": "send"},
         {"source": "key:F9", "target": "view.lines", "op": "toggle"}]}
-    out, notes = M.migrate(doc)
+    out, notes = M.migrate(doc, bands)
     rows = [(d["source"], d["target"], d["op"], d.get("value")) for d in out["bindings"]]
-    assert ("note:2:53", "band.preset", "set", 2) in rows
+    assert ("note:2:53", "band.preset", "set", 3.0) in rows      # its place in the list
+    assert not any(s == "note:3:53" for s, *_ in rows)
+    assert "dropped note:3:53 → scene.select (3): the library has no band preset " \
+           "'Strobe Cage'" in notes
     assert ("note:0:81", "band.reload", "toggle", None) in rows
     assert ("param:band.preset", "bridge:3", "send", None) in rows
     assert ("param@two:band.reload", "bridge:4", "send", None) in rows
     assert ("key:F9", "view.lines", "toggle", None) in rows
     assert not any("scene." in s or "scene." in t for s, t, _, _ in rows)
     assert sum("the band scenes are the analyzer's presets" in n for n in notes) == 4
+    # with no library, no place can be found: the row goes, said
+    out, notes = M.migrate(doc)
+    assert not any(d["target"] == "band.preset" and d["op"] == "set" for d in out["bindings"])
+    assert "dropped note:2:53 → scene.select (1): no library to find it in" in notes
 
 
 def test_a_route_scale_is_settled_and_a_latching_row_dropped():

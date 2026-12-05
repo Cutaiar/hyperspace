@@ -253,6 +253,7 @@ import math
 import os
 import sys
 import time
+import tomllib
 import weakref
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field, replace
@@ -1720,6 +1721,23 @@ MIGRATE_TOOL = "tools/migrate_library.py"
 MIDI_MAP = "midi_map.json"
 MIDI_MAP_WORDS = ("bindings: no bindings.json, but {file} — run " + MIGRATE_TOOL
                   + " to read it into one. Nothing is written until then")
+
+
+def old_midi_map(home: Path) -> Path | None:
+    """The old MIDI map waiting in `home` for the tool, or None: the file
+    `config.toml`'s ``[midi] map`` names (relative to `home`) when the key is
+    there, else ``midi_map.json``; only if it exists. None of its rows are
+    read, and nothing else of the config."""
+    name = MIDI_MAP
+    try:
+        midi = tomllib.loads((home / "config.toml").read_text()).get("midi")
+    except (OSError, ValueError):
+        midi = None
+    if isinstance(midi, dict) and isinstance(midi.get("map"), str) and midi["map"]:
+        name = midi["map"]
+    old = Path(name).expanduser()
+    old = old if old.is_absolute() else home / old
+    return old if old.is_file() else None
 OLD_WORDS = ("{file} is a {schema} file: this build reads " + SCHEMA + " only — run "
              + MIGRATE_TOOL + ". The file is untouched")
 BAD_WORDS = ("{file}: {why} — this build reads the meta controller's rows of a " + SCHEMA
@@ -2096,12 +2114,13 @@ class Bindings:
         loadable patch's part, a file that won't parse) is refused in words:
         the table is the factory's, `error` and `said` say why, and the file
         stays as it is (`MetaTable.refused`) for `tools/migrate_library.py`,
-        which lifts an older one. With no file but midi.py's ``midi_map.json``
-        beside it (`MIDI_MAP`), the table is refused the same way, so no write
+        which lifts an older one. With no file but an old MIDI map waiting
+        (`old_midi_map`), the table is refused the same way, so no write
         makes a ``bindings.json`` before the tool has read the old map."""
-        if path is not None and not path.exists() and path.with_name(MIDI_MAP).exists():
+        old = old_midi_map(path.parent) if path is not None and not path.exists() else None
+        if old is not None:
             t = cls.factory(profile, path)
-            t.error = t.said = MIDI_MAP_WORDS.format(file=path.with_name(MIDI_MAP))
+            t.error = t.said = MIDI_MAP_WORDS.format(file=old)
             t.refused = True
             print(t.error, file=sys.stderr)
             return t

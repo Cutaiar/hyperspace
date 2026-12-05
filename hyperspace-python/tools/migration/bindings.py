@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import Any
 
 from hyperspace import apc40, routing
+from hyperspace.library import slug
 from hyperspace.params import CHASE_PARAM, F_KEYS, is_shared_meta_id
 from hyperspace.routing import (
     SCHEMA,
@@ -79,6 +80,11 @@ OVERLAY_ALIASES = {"overlay.on": "output.overlay", "overlay.passthrough": "outpu
 # the analyzer's band scenes are its presets: a row on the old params, or a
 # sink row sending one (``param:<id>``), names the new
 RENAMED_PARAMS = {"scene.select": "band.preset", "scene.reset_all": "band.reload"}
+# the old scenes' fixed order, which a `scene.select` value indexed; `band.preset`
+# picks by place in the library's band presets
+SCENES = ("Balanced", "Kick & Sizzle", "Glacial Drift", "Strobe Cage", "Bass Engine",
+          "Air & Lace", "Inverse World", "Percussive", "Tremolo Web", "Harmonic Bloom",
+          "Slow Bass / Fast Air")
 
 # the dial's readings were `desk.pad.dial.*`; a row learned onto one is the
 # loadable patch's `pad.dial.*` now
@@ -276,21 +282,40 @@ def old_words(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
     return out, notes
 
 
-def renamed_params(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
+def renamed_params(rows: list[Binding], bands: list[str] | None = None
+                   ) -> tuple[list[Binding], list[str]]:
     """Each row's target, and a sink row's ``param:<id>`` source, by its
-    current id (RENAMED_PARAMS), on any schema. Returns (rows, a note per row
-    that moved)."""
+    current id (RENAMED_PARAMS), on any schema. A ``set`` row on
+    ``scene.select`` picks by meaning: its value names a scene of the old
+    fixed order (SCENES), and lands on that preset's place in `bands`, the
+    library's band presets in list order; one whose preset the library
+    lacks, or with no library (`bands` None), is dropped. Returns (rows, a
+    note per row that moved or went)."""
     out, notes = [], []
+    places = {slug(n): k for k, n in enumerate(bands or ())}
     for b in rows:
         target = RENAMED_PARAMS.get(b.target, b.target)
         source = b.source
         head, sep, pid = b.source.partition(":")
         if sep and head.partition(routing.QUALIFIER)[0] == "param" and pid in RENAMED_PARAMS:
             source = f"{head}:{RENAMED_PARAMS[pid]}"
-        if (source, target) != (b.source, b.target):
-            notes.append(f"renamed {b.source} → {b.target} to {source} → {target} "
-                         "(the band scenes are the analyzer's presets)")
-            b = replace(b, source=source, target=target)
+        value = b.value
+        if b.target == "scene.select" and b.op == "set":
+            k = int(b.value)
+            name = SCENES[k] if 0 <= k < len(SCENES) else None
+            place = places.get(slug(name)) if name is not None else None
+            if place is None:
+                why = ("no library to find it in" if bands is None
+                       else f"the library has no band preset {name!r}" if name
+                       else f"no scene {k}")
+                notes.append(f"dropped {b.source} → scene.select ({b.value:g}): {why}")
+                continue
+            value = float(place)
+        if (source, target, value) != (b.source, b.target, b.value):
+            notes.append(f"renamed {b.source} → {b.target} to {source} → {target}"
+                         + (f" {value:g}" if value != b.value else "")
+                         + " (the band scenes are the analyzer's presets)")
+            b = replace(b, source=source, target=target, value=value)
         out.append(b)
     return out, notes
 
@@ -420,10 +445,11 @@ def owed(data: Any) -> bool:
     return routing.refusal(data) is not None
 
 
-def migrate(data: dict) -> tuple[dict, list[str]]:
+def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]]:
     """An older ``bindings.json`` document as a ``/4`` one, and a note per
-    change. Raises ValueError or TypeError for a document that is no
-    binding table this tool knows (a newer schema, another kind)."""
+    change; `bands`, the library's band presets in list order
+    (`renamed_params`). Raises ValueError or TypeError for a document that is
+    no binding table this tool knows (a newer schema, another kind)."""
     if not isinstance(data, dict):
         raise TypeError("not a bindings table")
     schema = data.get("schema")
@@ -441,7 +467,7 @@ def migrate(data: dict) -> tuple[dict, list[str]]:
     if schema != SCHEMA:
         rows, more = old_words(rows)
         notes += more
-    rows, more = renamed_params(rows)
+    rows, more = renamed_params(rows, bands)
     notes += more
     notes += migrate_scales(rows, macros_of(data.get("macros")))
     rows, more = drop_latches(rows)
@@ -468,7 +494,8 @@ def migrate(data: dict) -> tuple[dict, list[str]]:
     return out, notes
 
 
-def from_midi_map(data: dict, profile: str = "apc40") -> tuple[dict, list[str]]:
+def from_midi_map(data: dict, profile: str = "apc40", bands: list[str] | None = None
+                  ) -> tuple[dict, list[str]]:
     """midi.py's version-1 ``midi_map.json`` as a ``/4`` document: the
     factory table's keys and pad with the old map's rows in place of its MIDI
     part, sorted into the desk's layers, then `migrate`d. A knob the old map
@@ -481,7 +508,7 @@ def from_midi_map(data: dict, profile: str = "apc40") -> tuple[dict, list[str]]:
     doc = {"schema": SCHEMA_V2, "profile": profile, PAD_LAYOUT_KEY: PAD_LAYOUT_NEWEST,
            "bindings": [*(b.to_json() for b in factory.bindings if not b.is_midi),
                         *(b.to_json() for b in rows)]}
-    out, notes = migrate(doc)
+    out, notes = migrate(doc, bands)
     return out, [f"read {len(rows)} rows from {MIDI_MAP}", *notes]
 
 
@@ -510,22 +537,33 @@ def _text(doc: dict) -> str:
     return text
 
 
-def plan(home: Path) -> Move | None:
+def plan(home: Path, library: Path | None = None) -> Move | None:
     """What this machine's ``bindings.json`` needs: None when it is current
-    or there is none (and no ``midi_map.json``). Raises ValueError for a file
-    this tool can't read."""
+    or there is none (and no old MIDI map). `library`: where the band presets
+    are listed (`band_presets`). Raises ValueError for a file this tool can't
+    read."""
     path = home / routing.FILE
     if path.is_file():
         data = json.loads(path.read_text())
         if not owed(data):
             return None
-        doc, notes = migrate(data)
+        doc, notes = migrate(data, band_presets(library, home))
         return Move(path, path, _version(data.get("schema")), _text(doc), notes)
     old, profile = midi_map_of(home)
     if old.is_file():
-        doc, notes = from_midi_map(json.loads(old.read_text()), profile)
+        doc, notes = from_midi_map(json.loads(old.read_text()), profile,
+                                   band_presets(library, home))
         return Move(path, old, "midi", _text(doc), notes)
     return None
+
+
+def band_presets(library: Path | None, home: Path) -> list[str] | None:
+    """The library's band presets in its list order (`Library.list`), what
+    ``band.preset`` picks by place; None with no library there."""
+    if library is None or not library.is_dir():
+        return None
+    from hyperspace.library import Library
+    return Library(library, machine=home, period=0.0).list("band")
 
 
 def midi_map_of(home: Path) -> tuple[Path, str]:
@@ -549,12 +587,13 @@ def midi_map_of(home: Path) -> tuple[Path, str]:
     return (old if old.is_absolute() else home / old), profile or "apc40"
 
 
-def survey(home: Path) -> tuple[Move | None, list[str], list[str]]:
+def survey(home: Path, library: Path | None = None
+           ) -> tuple[Move | None, list[str], list[str]]:
     """`plan` for a run of the tool: the move, the lines that say what it
     does, and the problems (a file this tool can't read is one, and no
     move)."""
     try:
-        move = plan(home)
+        move = plan(home, library)
     except (OSError, ValueError, TypeError, KeyError) as e:
         return None, [], [f"{home / routing.FILE}: not migrated — {e}"]
     if move is None:

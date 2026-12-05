@@ -282,3 +282,15 @@ def test_no_file_but_an_old_midi_map_is_refused_and_nothing_written(tmp_path):
     assert t.refused and "run tools/migrate_library.py to read it" in t.said
     t.bind(Binding("cc:0:99", "view.zoom", "abs"))
     assert not path.exists()
+
+
+def test_no_file_but_a_map_the_config_still_names_is_refused_and_nothing_written(tmp_path):
+    path = bindings_path(tmp_path)
+    (tmp_path / "config.toml").write_text('[midi]\nmap = "stage-map.json"\n')
+    t = Bindings.load(path)
+    assert not t.refused                                  # the file it names isn't there
+    (tmp_path / "stage-map.json").write_text("not even json")
+    t = Bindings.load(path)
+    assert t.refused and "stage-map.json" in t.said and "run tools/migrate_library.py" in t.said
+    t.bind(Binding("cc:0:99", "view.zoom", "abs"))
+    assert not path.exists()
