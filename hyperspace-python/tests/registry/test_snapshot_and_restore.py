@@ -12,9 +12,9 @@ from hyperspace.params import (
     UNITS,
     part_of,
     part_of_id,
-    retaper_depths,
 )
 from tools.migration import loadables
+from tools.migration.retaper import retaper_depths
 
 
 @pytest.fixture()
@@ -85,12 +85,12 @@ def test_snapshot_by_part_partitions_the_whole_and_the_meta_flag_keeps_files_who
     assert macros <= set(whole) and macros <= set(perf)
     assert "tempo.bpm" in sess and "master.dyn" in sess and "lfo.1.depth" in perf
     # the hands' look and the clouds' are the
-    # loadable patch's, but for the mirror — the room's (`SHARED_META_KEYS`)
+    # loadable patch's, but for the mirror — the room's (`SHARED_META_KEYS`, by exact id)
     assert "ghost.alpha" in perf and "ghost.style" in perf
     # (a cloud's params are declared as the graph names it, a patch group's)
     assert "cloud.size" not in whole and part_of_id("cloud.size") == "patch"
     assert "ghost.mirror" in sess and "ghost.mirror" not in perf
-    assert part_of_id("ghost.2.mirror") == "shared_meta" and part_of_id("ghost.2.on") == "patch"
+    assert part_of_id("ghost.2.mirror") == "patch" and part_of_id("ghost.2.on") == "patch"
     # the filters combine
     assert reg.snapshot("macro", part="shared_meta") == {}
     assert reg.snapshot("view", part="patch") == reg.snapshot("view")

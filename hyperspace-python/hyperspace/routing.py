@@ -283,13 +283,11 @@ from .params import (
     Kind,
     Param,
     Registry,
-    fx_files,
     is_meta_id,
     is_per_deck_meta_id,
     is_shared_meta_id,
     part_of,
     part_of_id,
-    retaper_depths,
 )
 from .routing_sources import (  # noqa: F401
     _NO_LANES,
@@ -1654,33 +1652,6 @@ def _register_pad_feel(reg: Registry, table: Bindings) -> None:
 
 
 
-# the stick spring's shared meta params in an older build — a natural frequency
-# and a damping ratio: an old show's values read as the perceptual knobs
-# (`renamed_session`), and its file is kept before a save drops them
-# (library.SPRING_BACKUP)
-PAD_FEEL_OLD = (f"{PAD_FEEL}.hz", f"{PAD_FEEL}.damp")
-
-
-def renamed_session(session: dict) -> dict:
-    """A show's session with the stick spring's old values (`desk.pad.hz`,
-    `desk.pad.damp`) as today's `desk.pad.duration` and `desk.pad.bounce`,
-    each on its own and exactly (`motion.spring_feel`); a value the
-    session already holds under today's id wins, one that is no number is
-    dropped. The session given is left as it is."""
-    hz_id, damp_id = PAD_FEEL_OLD
-    if hz_id not in session and damp_id not in session:
-        return session
-    out = {k: v for k, v in session.items() if k not in PAD_FEEL_OLD}
-    for old, new, part in ((hz_id, f"{PAD_FEEL}.duration", 0), (damp_id, f"{PAD_FEEL}.bounce", 1)):
-        if old not in session or new in out:
-            continue
-        try:
-            v = float(session[old])
-        except (TypeError, ValueError):
-            continue
-        out[new] = motion.spring_feel(v, 1.0)[0] if part == 0 else motion.spring_feel(1.0, v)[1]
-    return out
-
 def legacy_planedrive(lanes, gain: float = 1.0) -> np.ndarray:
     """The reference's PLANEDRIVE from six lanes — what the legacy6 routes
     must land on rot.rate.* (tests/audio/test_lanes_in_range.py computes it from the
@@ -2172,20 +2143,14 @@ class Bindings:
         why = refusal(data, where=path.name if path is not None else FILE)
         if why is not None:
             raise ValueError(why)
-        # a file without the `units` marker has its rows' depths
-        # onto the effects' retapered params — a button's `set` norm, a
-        # hand-edited push — measured along the linear ranges: read as they
-        # were (`params.retaper_depths`, against the shader folder's effect
-        # files: a meta row has no base of its own, so a push is measured
-        # about the effect's default), noted; the next write saves the marker
-        data, retapered = retaper_depths(data, fx_files())
         rows = [Binding.from_json(b) for b in data.get("bindings", [])]
         t = cls(rows, path=path, profile=data.get("profile", "apc40"))
         seeded = data.get("sinks_seeded")
         t.sinks_seeded = [str(r) for r in seeded] if isinstance(seeded, list) else []
         t.bindings, t.dropped = referee(t.bindings)
-        t.notes = list(retapered)
+        t.notes = []
         return t
+
     def to_json(self) -> dict:
         """The file's dict: the meta controller's rows of this table only
         (`MetaTable.to_json`) — never a performer row, a patch-layer

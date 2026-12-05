@@ -429,7 +429,7 @@
   },
   {
    "source": "cc:0:54",
-   "target": "view.bmp_alpha",
+   "target": "view.media_alpha",
    "op": "abs",
    "feedback": "ring"
   },

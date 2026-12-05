@@ -10,7 +10,7 @@ import pytest
 import readme_copy
 
 from hyperspace import config, displays, headless, library, sharedfile
-from hyperspace.library import LAST_INSTALL, LOADABLE, Library, LibraryError
+from hyperspace.library import LAST_INSTALL, LOADABLE, LibraryError
 
 from ._2 import files, make_shared
 
@@ -153,25 +153,8 @@ def test_no_library_path_is_no_library_and_every_save_says_how_to_set_it(tmp_pat
 
     # the home is made with no library folder in it
     fresh = tmp_path / "fresh"
-    assert library.ensure_home(fresh, cwd=tmp_path) == fresh
+    assert library.ensure_home(fresh) == fresh
     assert fresh.is_dir() and list(fresh.iterdir()) == []
-
-
-def test_a_home_still_holding_library_folders_is_said_and_never_read(tmp_path):
-    home, lib_root = tmp_path / "home", tmp_path / "Drive"
-    for d in ("loadable/party", "installs", "trash/loadable", "weights", "media", "patches"):
-        (home / d).mkdir(parents=True)
-    (home / "loadable" / "party" / "trip.json").write_text("{}")
-    (home / "installs" / "mine.json").write_text("{}")
-    (home / "trash" / "loadable" / "x.20261101-010101.json").write_text("{}")
-    (home / "weights" / "w.json").write_text("{}")
-    (home / "patches" / ".hidden.json").write_text("{}")
-    lib_root.mkdir()
-    assert library.strays(home) == ["loadable/", "installs/"]
-    lib = Library(lib_root, machine=home, period=0.0)
-    assert "loadable/, installs/" in lib.strays and str(lib_root) in lib.strays
-    assert "move_library.py" in lib.strays
-    assert Library(lib_root, machine=lib_root, period=0.0).strays == ""
 
 
 def test_the_readme_copy_lands_in_the_library_config_names(tmp_path):

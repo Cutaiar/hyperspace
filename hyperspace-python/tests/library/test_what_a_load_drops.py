@@ -16,7 +16,6 @@ from hyperspace import apc40
 from hyperspace.bands import CEIL
 from hyperspace.learn import Learn
 from hyperspace.routing import Binding
-from library._1 import ONE_HAND, TWO_HANDS, Two
 
 from ._carry1 import FADER, load_fixture
 
@@ -48,17 +47,6 @@ def test_ids_a_patch_may_not_carry_are_dropped_with_a_note_and_the_rest_lands(tm
     assert rig.lib.warning.startswith("patch NOISY: ")
     assert rig.view.shape == 6 and [b.source for b in rig.router.table.routes()] == ["hand:7"]
 
-    # the old per-deck mirror id is ignored with a note, not unknown, with or without the node
-    two = Two(tmp_path / "b")
-    for graph in (TWO_HANDS, ONE_HAND):
-        doc = json.loads(put(two.home, "Old", graph=graph,
-                             values={"ghost.2.mirror": True}).read_text())
-        two.rig.lib.warning = ""
-        two.a.loaded_patch.load_doc(doc, None)
-        notes = two.a.loaded_patch.notes
-        assert "ghost.2.mirror is the meta controller's, ignored" in notes
-        assert not [n for n in notes if "unknown" in n] and "unknown" not in two.rig.lib.warning
-        assert "ghost.2.mirror" not in two.a.reg
 
 
 def test_routes_onto_settings_or_meta_params_drop_with_a_note_and_the_file_is_untouched(tmp_path):

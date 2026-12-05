@@ -34,7 +34,7 @@ from hyperspace import (
 )
 from hyperspace.analyzer import N_MAX
 from hyperspace.app import CONTROL_SIZE
-from hyperspace.library import LOADABLE, RETIRED_MODULES
+from hyperspace.library import LOADABLE, NO_PRESETS
 from hyperspace.players import Duty
 from hyperspace.playlist import Entry, Playing, Playlist
 from hyperspace.ui import PAGE_KEYS
@@ -428,7 +428,7 @@ def _module_strips(tmp_path, monkeypatch, width):
     with build_rig(tmp_path) as rig:
         panel, lib = rig.panel, rig.lib
         monkeypatch.setattr(ui_loadable, "dirty", lambda *a, **k: True)
-        modules = [g for g in lib.groups() if g not in lib.kinds and g not in RETIRED_MODULES]
+        modules = [g for g in lib.groups() if g not in lib.kinds and g not in NO_PRESETS]
         assert "view" in modules and "pattern" in modules
         groups = [*modules, LOADABLE]
         imgui.new_frame()

@@ -1116,8 +1116,7 @@ def retaper_of(pid: str, files: dict[str, EffectSpec]
     the param had before (and still declares as `lo` / `hi`), its default
     (the base a loadable patch that does not name it takes), and the taper it is
     on now — for an effect's `speed` and for each `amount` param. What
-    `params.retaper_depths` and tools/retaper_routes.py measure a saved
-    depth against."""
+    tools/migration/retaper.py measures a saved depth against."""
     got = param_of(pid, files)
     if got is None:
         return None

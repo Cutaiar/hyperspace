@@ -39,7 +39,7 @@ from .view import ViewState
 def make_app(home: Path, env_seq: bool = True, *, machine: Path | None = None):
     """The app's registry, library, router and loadable patches over the library at
     `home` (`machine`: the home for this machine's files — bindings.json,
-    last_show — default `home`); `env_seq` False builds
+    last_install — default `home`); `env_seq` False builds
     without envelopes and sequencer."""
     home = Path(home)
     machine = home if machine is None else Path(machine)

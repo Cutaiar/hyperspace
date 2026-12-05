@@ -58,8 +58,8 @@ def _desk(shell_rig, monkeypatch):
 
 def _trash_row(shell_rig, monkeypatch):
     class Item:
-        group, old = "band", True
-    assert ui_loadable.trash_tag(Item) == "analyzer · library"
+        group = "band"
+    assert ui_loadable.trash_tag(Item) == "analyzer"
 
 
 @pytest.mark.parametrize("surface", [_word_record, _refusal, _section_head, _graph_node,

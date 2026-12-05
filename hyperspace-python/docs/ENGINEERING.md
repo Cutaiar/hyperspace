@@ -995,8 +995,8 @@ zero-safe log taper (`fx.amount_taper`: 0 off, then ten doublings up to
 shape params (`reach`, `scale`, `cells`, …) stay `log`, and `mix` linear.
 A route's depth onto one of these is measured along the taper, so an
 older file's depths are converted by the migration tool
-(`params.retaper_depths`, the marker `units["fx.depth"]`; `bindings.json` at its
-own load) and **the owner runs `tools/migrate_library.py` on the library
+(`tools/migration/retaper.py`, the marker `units["fx.depth"]`; this Mac's
+`bindings.json` too) and **the owner runs `tools/migrate_library.py` on the library
 before the next show** (below). `// @order <n>`
 is still parsed (`EffectSpec.order`) and read only by `graphmigrate`, to
 give an old loadable patch's effect without a saved order its place in that
@@ -1073,8 +1073,8 @@ On a see-through ground the result is scaled by the pixel's alpha. A
 palette is kept in a loadable patch's values, or in a patch with its node (plan
 40); until plan 40 a saved palette was an `fx` module preset, and the fx
 module presets (`library/fx/*.json`) are retired (D6: no factory folder,
-no strip, `library.RETIRED_MODULES`; an old
-`<library>/fx/` folder is ignored, its files untouched). The effects folder
+no strip, `library.NO_PRESETS`; tools/migrate_library.py
+deletes an old `<library>/fx/` folder). The effects folder
 is polled every 30 frames; a parse error keeps the last version, a compile
 error skips the pass.
 
@@ -1463,11 +1463,10 @@ root and `Library.machine` the home.
 
 | Path | What it is | Format |
 |---|---|---|
-| `presets/<slug>.json`, `presets/<folder>/…/<slug>.json` | Your loadable patches (§10), in folders you make in Finder if you like (plan 48): one in `presets/party/` is named `party/<its name>`. A hidden folder (`.cache`) is not read. | `hyperspace.loadable/13` (every save, the one the app reads; older ones are lifted by `tools/migrate_library.py`) |
-| `projects/<slug>.hyp.json` | Your shows (the code calls them projects): the meta controller, the pads, `startup`. | `hyperspace.project/2` or `/3`: not read by the app; `tools/migrate_library.py` writes each as `installs/<stem>.json` (`hyperspace.install/1`) |
+| `loadable/<slug>.json`, `loadable/<folder>/…/<slug>.json` | Your loadable patches (§10), in folders you make in Finder if you like (plan 48): one in `loadable/party/` is named `party/<its name>`. A hidden folder (`.cache`) is not read. | `hyperspace.loadable/13` (every save, the one the app reads; older ones are lifted by `tools/migrate_library.py`) |
+| `installs/<slug>.json` | Your installs: the meta controller's values (`tuning`), the pads, `startup`. An older build's `presets/` and `projects/` (its shows, `*.hyp.json`) are not read: `tools/migrate_library.py` moves `presets/` here as `loadable/` and writes each show as its install file. | `hyperspace.install/1` |
 | `patches/<slug>.json` | Your patches (plan 40): a group of GRAPH nodes and its boundary, spawned into a loadable patch, never loaded. Written only by **save as patch…** / **update patch**. | `hyperspace.patch/4` |
-| `<group>/<slug>.json` | Module presets, one registry group each (`band/`, `dream/`, `hands/`, `view/` …). An `fx/` folder from before plan 40 is ignored: the fx module presets are retired (`library.RETIRED_MODULES`). | `hyperspace.preset/1`, lifted by the tool to a patch of its group (`patches/<group>/`) |
-| `trash/…` | Only in a library from before plan 48: the trash every Mac shared. Listed at the foot of the trash popup (marked old); a restore copies a file back and leaves it there; never written, never emptied by the app — clear it in Finder. | as the original |
+| `<group>/<slug>.json` | Module presets, one registry group each (`band/`, `dream/`, `hands/`, `view/` …). The tool deletes the retired groups' folders (`fx/`, `hands/`, `dream/`): `fx` and `hands` have no module presets (`library.NO_PRESETS`). | `hyperspace.preset/1`, lifted by the tool to a patch of its group (`patches/<group>/`) |
 
 **The home** (`Library.machine`; never in a shared folder):
 
@@ -1478,16 +1477,16 @@ root and `Library.machine` the home.
 | `hands.json` | The hands' calibrated ranges and the interaction box (§12). | `hyperspace.hands/3` |
 | `windows.json` | Where the control window and each render output were at the last quit (§14). Machine-specific; safe to delete. | `hyperspace.windows/1` |
 | `ui.json` | This Mac's panel settings: the GRAPH page's side-pane width (`graph.side_w`, PR #266), written when its grip is let go. Safe to delete. | plain JSON |
-| `last_show` | One line: the file name of the show opened last on this machine. | text |
-| `trash/<group>/[<folder>/]<slug>.<YYYYMMDD-HHMMSS>.json` | This Mac's trash (plan 48): copies of library files taken before an overwrite, delete or rename, under the folder each came from (`trash/presets/party/…`). Never in the shared folder, never watched. | as the original |
+| `last_install` | One line: the file name of the install opened last on this machine (an older build's `last_show` is the tool's to move). | text |
+| `trash/<group>/[<folder>/]<slug>.<YYYYMMDD-HHMMSS>.json` | This Mac's trash (plan 48): copies of library files taken before an overwrite, delete or rename, under the folder each came from (`trash/loadable/party/…`; the tool moves an older build's `trash/presets/` there). Never in the shared folder, never watched. | as the original |
 | `stall.log` | The watchdog's log (§15). | text |
 | `weights/` | The dream's pretrained network weights, downloaded on first use. | binary |
 | `media/` | This Mac's media files, ids `local:<relative path>` (plan 32; the shared ones are `<library>/media/`). Subfolders are groups. | any picture or video |
 | `media-cache/thumbs/`, `media-cache/proxies/` | 160 px thumbnails and the MJPEG scrub proxies of clips ≤ 600 s, keyed by id + size + mtime. Never in the shared folder; safe to delete (made again). | PNG, MJPEG |
 | `ndi/ndi-config.v1.json` | Written only when an `ndi` device lists `extra_ips`; NDI reads it through `NDI_CONFIG_DIR`. | NDI's JSON |
 
-A `midi_map.json` or `config.toml` left in the working directory from an
-old build is copied in on the first run; a `midi_map.json` in the home is
+Nothing is copied in from the working directory: `config.toml` lives in
+the home. A `midi_map.json` in the home is
 read once, only when `bindings.json` does not exist yet. A `bindings/`
 folder of old routing loadable patches is no longer read.
 
@@ -1495,13 +1494,13 @@ folder of old routing loadable patches is no longer read.
 
 | File | When | Kept first |
 |---|---|---|
-| `presets/<name>.json`, `patches/<name>.json`, `<group>/<name>.json` | A save over it, ⇧F1–F8, × on the PRESETS page (its list or its patches fold), a rename, **update patch**. Never a load or a spawn. | A copy in this Mac's `trash/<group>/[<folder>/]`. A save goes on if the copy fails (and says so); a × or a rename is refused. A save that writes the same text adds nothing. |
-| `projects/<show>.hyp.json` | A pad change, save; a rename of a loadable patch it names. Never a load. | The first write that puts a loadable patch past slot 8: `<show>.hyp.json.bak-v2-bank8`; the first write over a show holding the stick spring's old ids: `.bak-v2-spring`; the first write over a show holding the eye (plan 43 C2: the loadable patches' now): `.bak-v2-eye` — no copy, no write. A rename: a copy in `trash/projects/`. |
+| `loadable/<name>.json`, `patches/<name>.json`, `patches/<group>/<name>.json` | A save over it, ⇧F1–F8, × on the PRESETS page (its list or its patches fold), a rename, **update patch**. Never a load or a spawn. | A copy in this Mac's `trash/<group>/[<folder>/]`. A save goes on if the copy fails (and says so); a × or a rename is refused. A save that writes the same text adds nothing. |
+| `installs/<install>.json` | A pad change, save; a rename of a loadable patch it names. Never a load. | A rename: a copy in `trash/installs/`. Nothing else: a file holding an old show is never written over (refused, naming the tool). |
 | `bindings.json` | At launch, when a newer build adds factory rows (the bank pads, OVERDUB, the clip-stop row, Home, the undo keys) where the control or key is free. A row you changed is left as you had it. | `bindings.json.bak-v<schema>` (`.bak-v3` for today's files; a dated name if that exists, never over any `.bak-*`). No copy, no rewrite: the table runs from memory for the meta controller and the next launch tries again. |
 | `hands.json` | A calibration sweep or "reset ranges". A file of another schema is not read and never written over (`tools/migrate_library.py` lifts an older one). | Nothing to keep: only a `hyperspace.hands/3` file is rewritten. |
 | `<group>/…` | Restore from the trash. | Nothing to keep: a restore never writes over a file — a taken name restores as the next free name. |
-| this Mac's `trash/**` | **Empty trash.** | **Nothing. Emptying the trash is the one action in the app that keeps no copy.** It deletes exactly the files its popup lists as this Mac's, after a second click; the library's old trash is left. |
-| `windows.json`, `last_show` | Every quit and Cmd+R / every show load and save as. | Nothing (machine state). |
+| this Mac's `trash/**` | **Empty trash.** | **Nothing. Emptying the trash is the one action in the app that keeps no copy.** It deletes exactly the files its popup lists as this Mac's, after a second click. |
+| `windows.json`, `last_install` | Every quit and Cmd+R / every install load and save as. | Nothing (machine state). |
 
 Every library write is atomic: the text goes to a dot-named temp file
 beside the target (never `*.json`) and replaces it in one step, so a cloud
@@ -1514,7 +1513,7 @@ second gets `-2`, `-3`), so nothing in the trash is ever overwritten.
 The trash is **this Mac's** (plan 48): `<home>/trash/`, the machine
 home, even when `[library] path` puts the library in a shared folder, so
 a × on one Mac never syncs a copy to the other. A copy sits under the
-folder it came from (`trash/presets/party/trip.20261102-221500.json`).
+folder it came from (`trash/loadable/party/trip.20261102-221500.json`).
 Restore from the PRESETS page's **trash (n) ▸** popup — back into that
 folder, the next free name if the name is taken there — or copy a file
 back into `<library>/<group>/[<folder>/]` under its plain name. A
@@ -2823,9 +2822,7 @@ it has), the loaded one selected, a folder's loadable patch drawn `party / TRIP`
 with the folder dim: a click loads, **rename** turns the
 row into a name field, **×** sends the file to this Mac's trash; **trash (n) ▸**
 at the list's foot, only while the trash holds something — every file in
-it, newest first, each with **restore**, then (when the shared library
-still has an old trash) one dim line saying how many of the rows are
-from it, then **empty trash…**, which
+it, newest first, each with **restore**, then **empty trash…**, which
 asks "delete N files for good? — click again" for 4 s and empties this
 Mac's only; **patches ▸**,
 folded — every patch, rename and × (a patch is spawned on GRAPH, never

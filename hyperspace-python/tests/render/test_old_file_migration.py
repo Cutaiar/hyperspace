@@ -537,33 +537,6 @@ def test_new_parts_take_the_next_free_instances():
     assert into(g, "fade.2.image") == ["dream"]
 
 
-def test_old_dream_presets_are_retired_left_on_disk_and_said_once(tmp_path):
-    from types import SimpleNamespace as NS
-
-    from hyperspace.analysis import Analyser
-    from hyperspace.analyzer import Analyzer
-    from hyperspace.control import Control
-    from hyperspace.library import RETIRED_MODULES, Library
-    from hyperspace.params import build_registry
-    from hyperspace.view import ViewState
-
-    folder = tmp_path / "patches" / "dream"
-    folder.mkdir(parents=True)
-    old = folder / "wake.json"
-    old.write_text(json.dumps({"schema": "hyperspace.patch/2", "name": "wake",
-                               "group": "dream", "values": {"dream.k": 0.08}}))
-    chain = Analyzer(Analyser())
-    reg = build_registry(ViewState(), Control(chain), NS(chain=chain))
-    lib = Library(tmp_path)
-    lib.attach(reg)
-    assert "dream" in RETIRED_MODULES and "dream" not in lib.groups()
-    assert "dream" in lib.warning and "1 file of the retired dream group" in lib.warning
-    lib.warning = ""
-    lib.groups()
-    assert lib.warning == ""                       # once
-    assert old.exists()                            # left on disk
-
-
 def test_only_what_is_wired_is_cut():
     wires = [x for x in TRAIL if x["to"] not in ("lookback.occluder", "lookback.cover")]
     got, _ = GM.lookbacks(_doc(wires, {}, COMP))

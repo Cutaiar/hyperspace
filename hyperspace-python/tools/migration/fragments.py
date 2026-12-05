@@ -8,8 +8,9 @@ effect (`graphmigrate.slots_of_copies`); then the retired Hue cycle,
 look-back and dream are made their parts, which ``/4`` is the first
 version to promise. Last, the content-keyed fixes the app's doors ran: the
 depths onto the retapered effect params measured along their tapers (a
-patch with no depth marker, `params.retaper_depths`), and a group patch's
-camera pan in world units and its palette as the slice.
+patch with no depth marker, `retaper.retaper_depths`), a group patch's
+camera pan in world units and its palette as the slice, and the bitmap's
+ids (`loadables.bitmap_ids`, on a current patch too).
 """
 
 from __future__ import annotations
@@ -18,12 +19,12 @@ from collections.abc import Mapping
 from typing import Any
 
 from hyperspace import patches as P
-from hyperspace.params import fx_files, retaper_depths
 from hyperspace.patches import GROUP_KEY, KEYED, KIND, MODULE_KIND, MODULE_VERSION, SCHEMA
 
 from . import graphmigrate
-from .loadables import pan_world
+from .loadables import bitmap_ids, pan_world
 from .palettecompat import palette_slice
+from .retaper import fx_files, retaper_depths
 
 _schema = P._schema
 
@@ -172,13 +173,13 @@ def _retire_hue_cycle(doc: dict) -> dict:
 
 def forward(doc: Mapping, files: dict | None = None) -> dict:
     """Fragment `doc` as a ``patch/4``, a copy; one already current as it
-    is. `files`: the effect specs its depths are measured against
-    (`params.fx_files`; the shader folder's when None). Anything else (a
+    is, less the bitmap's ids (`loadables.bitmap_ids`). `files`: the effect specs its depths are measured against
+    (`retaper.fx_files`; the shader folder's when None). Anything else (a
     whole loadable patch, another kind, a newer patch) is a ValueError, in
     words."""
     kind, version = _schema(doc)
     if kind == KIND and version == P.VERSION:
-        return dict(doc)
+        return bitmap_ids(dict(doc))[0]
     if kind == MODULE_KIND and version == MODULE_VERSION and isinstance(
             doc.get(GROUP_KEY), str):
         out: dict[str, Any] = STEPS[(kind, version)](doc)
@@ -200,4 +201,5 @@ def forward(doc: Mapping, files: dict | None = None) -> dict:
         out, _ = pan_world(out)
     elif out.get(GROUP_KEY) == "fx":
         out, _ = palette_slice(out)
+    out, _ = bitmap_ids(out)
     return {**out, "schema": SCHEMA}

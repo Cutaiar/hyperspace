@@ -131,8 +131,8 @@ GROUP_ONLY_WORDS = ("{key}: a patch of one group ({group}) holds values only —
 # as a loadable patch's `units` is — `params.UNITS_KEY`, `DEPTH_UNIT`
 # and `DEPTH_TAPER`, spelled here a second time because this module is a
 # leaf (tests/library/test_lift_and_spawn.py holds the two spellings equal). A file
-# without it is read as it was by the library's door (`Library.read_patch`,
-# `params.retaper_depths`), never here: `read` and `spawn` are pure
+# without it is the migration tool's to convert (tools/migration/retaper.py):
+# `read` and `spawn` are pure
 UNITS_KEY = "units"
 UNITS = {"fx.depth": "taper"}
 # the file's keys, in the order a lift writes them
@@ -257,8 +257,7 @@ def forward(doc: Mapping) -> dict:
     if kind == KIND and version is not None and version > VERSION:
         raise ValueError(NEWER_WORDS.format(schema=got, newest=SCHEMA))
     if (kind == KIND and version is not None) or (
-            kind == MODULE_KIND and version == MODULE_VERSION
-            and isinstance(doc.get(GROUP_KEY), str)):
+            kind == MODULE_KIND and version == MODULE_VERSION):
         raise ValueError(OLDER_WORDS.format(schema=got, newest=SCHEMA))
     if kind == MODULE_KIND and version is not None and version > MODULE_VERSION and isinstance(
             doc.get(GROUP_KEY), str):
@@ -832,10 +831,9 @@ def read(doc: Mapping) -> Patch:
     """A patch document → its `Patch`: the fragment as the file says it
     (nodes by name, wires and ports in a fixed order, so two equal patches
     read equal), and its boundary classified. Tolerant: a shape `check`
-    would refuse reads as what it can; the library refuses before this —
-    and reads a file with no `units` marker as it was
-    (`Library.read_patch`, `params.retaper_depths`), so what arrives here
-    has its depths along the effect tapers."""
+    would refuse reads as what it can; the library refuses before this.
+    Its depths are along the effect tapers (a file from before is the
+    migration tool's, tools/migration/retaper.py)."""
     nodes = tuple(sorted((dict(e) for e in doc.get("nodes") or () if isinstance(e, Mapping)),
                          key=lambda e: (entry_name(e) or "", str(e))))
     m = _members_of({**doc, "nodes": nodes})
