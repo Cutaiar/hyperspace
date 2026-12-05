@@ -47,8 +47,21 @@ LOG="$HOME/Hyperspace/launch.log"
 # the pgrep of a second press racing this one.
 PID=$(pgrep -f "[b]in/hyperspace" | head -1)
 if [ -n "$PID" ]; then
-  osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $PID) to true" >/dev/null 2>&1
-  echo "Hyperspace brought to front"
+  # AppKit first: it needs no Automation permission for System Events. Its
+  # result and any error go to the log, since a silent failure here once
+  # looked like success. System Events is the fallback.
+  mkdir -p "$(dirname "$LOG")"
+  RESULT=$(osascript -l JavaScript -e "ObjC.import('AppKit'); const app = \$.NSRunningApplication.runningApplicationWithProcessIdentifier($PID); app.isNil() ? 'missing' : (app.activateWithOptions(\$.NSApplicationActivateIgnoringOtherApps) ? 'ok' : 'refused')" 2>>"$LOG")
+  echo "focus pid $PID: appkit ${RESULT:-error}" >> "$LOG"
+  if [ "$RESULT" = "ok" ]; then
+    echo "Hyperspace brought to front"
+    exit 0
+  fi
+  if osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $PID) to true" 2>>"$LOG"; then
+    echo "Hyperspace brought to front"
+  else
+    echo "Hyperspace is running; could not bring it forward (see $LOG)"
+  fi
   exit 0
 fi
 
