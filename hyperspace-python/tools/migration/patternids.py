@@ -13,10 +13,14 @@ Today the node is `pattern.1` and every param of it `pattern.1.<key>`
 (`RENAMES`, `rename`): `view.pattern` is `pattern.1.mode`,
 `view.pattern_mix` `pattern.1.mix`, `view.media_mode` `pattern.1.media_path`,
 the other `view.media_<key>` `pattern.1.media_<key>` and `pattern.mod.<k>`
-`pattern.1.mod.<k>`. Its params exist only while the graph holds the node,
-so a loadable patch's values for them with no pattern node in its graph are
-dropped and said; so are a view group patch's (the pattern's params are the
-pattern group's). This step rewrites a document's every mention — a wire's
+`pattern.1.mod.<k>`; a keyed pattern's black is clear, `pattern.key.<knob>`,
+is `pattern.1.key.<knob>`. Its params exist only while the graph holds the
+node, so a loadable patch's values for them with no pattern node in its graph
+are dropped and said. A group patch's values that another group holds today
+move out of it into a patch of that group, of the same name (`GROUP_MOVES`,
+`fragment`'s `moved`, `fragments.split`): a view group patch's pattern
+values (the pattern group's), and an fx group patch's `shape.1.face_map`
+(`fx.face_map` before the shape's ids: the view group's). This step rewrites a document's every mention — a wire's
 ends, a section's `keys`, a patch's `ports` (and their `was` and `before`), a
 param id wherever the document holds one (values, rows and a `param:<id>`
 source, macros, modifiers, node mode, the layout, groups) and a canvas id
@@ -40,10 +44,17 @@ RENAMES: dict[str, str] = {
     **{f"view.media_{k}": f"{PATTERN}.media_{k}" for k in ("alpha", "scale", "amp", "rate")},
     **{f"pattern.mod.{k}": f"{PATTERN}.mod.{k}" for k in range(N_INPUTS)},
 }
+# a keyed pattern's black is clear: its store id and its knobs' head
+OLD_KEY = f"{OLD_PATTERN}.key"
 NO_PATTERN_DROPPED = ("{ids} dropped: the graph has no faces pattern ({node}), and its "
                       "params are the pattern node's")
-VIEW_GROUP_DROPPED = ("{ids} dropped from a view group patch: the faces pattern's params "
-                      "are the pattern group's")
+GROUP_MOVED = ("{ids} moved out of a {src} group patch into the {dst} group's patch "
+               "{name!r}: they are the {dst} group's")
+FACE_MAP = "shape.1.face_map"
+# a group patch's values another group holds today: (the patch's group,
+# whether an id is one of them, the group they move to)
+GROUP_MOVES = (("view", lambda pid: _mine(pid), "pattern"),
+               ("fx", lambda pid: pid == FACE_MAP, "view"))
 GROUP_KEY = "group"
 _CANVAS = ("render:", "rin:", "rout:", "nin:", "nout:")
 # a document's keys that hold words, never an id
@@ -51,13 +62,15 @@ _WORDS = ("schema", "name", "note")
 
 
 def rename(x: Any) -> Any:
-    """A param or canvas id in today's form (`RENAMES`; a `param:<id>`
-    source; a canvas id naming `pattern` names `pattern.1`); anything else
-    as it is."""
+    """A param or canvas id in today's form (`RENAMES`; a keyed pattern's
+    `pattern.key.<knob>`; a `param:<id>` source; a canvas id naming
+    `pattern` names `pattern.1`); anything else as it is."""
     if not isinstance(x, str):
         return x
     if x in RENAMES:
         return RENAMES[x]
+    if x == OLD_KEY or x.startswith(f"{OLD_KEY}."):
+        return PATTERN + x[len(OLD_PATTERN):]
     if x.startswith("param:"):
         return "param:" + rename(x[len("param:"):])
     for pre in _CANVAS:
@@ -150,15 +163,18 @@ def _mine(pid: Any) -> bool:
     return isinstance(pid, str) and pid.startswith(f"{PATTERN}.")
 
 
-def _drop_values(out: dict, words: str, notes: list[str]) -> None:
-    """The pattern's values out of `out`'s `values`, said in `words`."""
+def _drop_values(out: dict, words: str, notes: list[str], which=None, **say) -> dict:
+    """The values `which` picks (the pattern's) out of `out`'s `values`,
+    said in `words`; returns them."""
+    which = _mine if which is None else which
     values = out.get("values")
     if not isinstance(values, dict):
-        return
-    gone = [k for k in values if _mine(k)]
+        return {}
+    gone = {k: v for k, v in values.items() if which(k)}
     if gone:
-        out["values"] = {k: v for k, v in values.items() if not _mine(k)}
-        notes.append(words.format(ids=", ".join(gone), node=PATTERN))
+        out["values"] = {k: v for k, v in values.items() if not which(k)}
+        notes.append(words.format(ids=", ".join(gone), node=PATTERN, **say))
+    return gone
 
 
 def loadable(doc: Any, notes: list[str] | None = None) -> Any:
@@ -188,10 +204,13 @@ def loadable(doc: Any, notes: list[str] | None = None) -> Any:
     return out
 
 
-def fragment(doc: Any, notes: list[str] | None = None) -> Any:
+def fragment(doc: Any, notes: list[str] | None = None,
+             moved: dict | None = None) -> Any:
     """A patch (its `wires`, `keys` and `ports`, and every id beside them)
-    or a patch of one group in today's form, a view group patch less the
-    pattern's values (said); the patch itself when nothing changed."""
+    or a patch of one group in today's form, less the values another group
+    holds today (`GROUP_MOVES`) — said, and put in `moved` by the group they
+    move to (its patch of the same name holds them: `fragments.split`); the
+    patch itself when nothing changed."""
     if not isinstance(doc, dict):
         return doc
     said: list[str] = []
@@ -207,8 +226,12 @@ def fragment(doc: Any, notes: list[str] | None = None) -> Any:
             out[k] = [_port(p) for p in v]
         else:
             out[k] = _walk(v)
-    if out.get(GROUP_KEY) == "view":
-        _drop_values(out, VIEW_GROUP_DROPPED, said)
+    for src, which, dst in GROUP_MOVES:
+        if out.get(GROUP_KEY) == src:
+            gone = _drop_values(out, GROUP_MOVED, said, which, src=src, dst=dst,
+                                name=str(out.get("name") or ""))
+            if gone and moved is not None:
+                moved.setdefault(dst, {}).update(gone)
     if out == doc:
         return doc
     if notes is not None:

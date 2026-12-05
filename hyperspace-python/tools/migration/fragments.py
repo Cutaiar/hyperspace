@@ -176,12 +176,26 @@ def _retire_hue_cycle(doc: dict) -> dict:
     return out
 
 
-def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = None) -> dict:
+def split(doc: Mapping, files: dict | None = None, notes: list[str] | None = None
+          ) -> tuple[dict, list[dict]]:
+    """`forward`, and the group patches the values another group holds
+    today move into (`patternids.GROUP_MOVES`: a view group patch's faces
+    pattern values, an fx group patch's `shape.1.face_map`): each of that
+    group, of the same name and note, holding them; none when nothing moved."""
+    moved: dict[str, dict] = {}
+    out = forward(doc, files, notes, moved)
+    return out, [{"schema": SCHEMA, "name": out.get("name", ""), "note": out.get("note", ""),
+                  GROUP_KEY: group, "values": values} for group, values in moved.items()]
+
+
+def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = None,
+            moved: dict | None = None) -> dict:
     """Fragment `doc` as a ``patch/10``, a copy; one already current as it
     is, less the bitmap's ids (`loadables.bitmap_ids`). `files`: the effect specs its depths are measured against
     (`retaper.fx_files`; the shader folder's when None); `notes`, given,
     takes what the lift says (`backdrops.fragment`'s rows kept onto a host's
-    backdrop). Anything else (a
+    backdrop); `moved`, given, takes the values a group patch holds that
+    another group holds today, by that group (`split`). Anything else (a
     whole loadable patch, another kind, a newer patch) is a ValueError, in
     words."""
     kind, version = _schema(doc)
@@ -215,5 +229,5 @@ def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = N
     out, _ = bitmap_ids(out)
     # the shape's names, last: every step above reads and writes the old
     out = shapeids.fragment(out, notes)
-    out = patternids.fragment(out, notes)
+    out = patternids.fragment(out, notes, moved)
     return {**out, "schema": SCHEMA}

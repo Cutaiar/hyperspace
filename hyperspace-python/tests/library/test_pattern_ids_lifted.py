@@ -5,10 +5,16 @@ form and refuses the older one in words."""
 
 from __future__ import annotations
 
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
 import pytest
 
 from hyperspace import graph as G
 from hyperspace import patches, routing, schema, view
+from hyperspace.library import Library
 from hyperspace.params import NODE_PARAMS, part_of_id
 from tools.migration import bindings, fragments, loadables, machine, patternids, shows
 
@@ -96,16 +102,106 @@ def test_a_patch_nine_names_the_pattern_in_its_wires_ports_and_rows():
     assert fragments.forward(out) == out
 
 
-def test_a_group_patch_keeps_the_patterns_values_only_in_the_pattern_group():
-    view_doc = {"schema": "hyperspace.patch/9", "name": "v", "group": "view",
+def test_a_group_patch_moves_the_values_another_group_holds_into_that_groups_patch():
+    view_doc = {"schema": "hyperspace.patch/9", "name": "v", "note": "n", "group": "view",
                 "values": {"view.pattern": 4, "view.instances": 3}}
     notes: list[str] = []
-    out = fragments.forward(view_doc, None, notes)
+    out, moved = fragments.split(view_doc, None, notes)
     assert out["values"] == {"view.instances": 3}
-    assert notes == [patternids.VIEW_GROUP_DROPPED.format(ids="pattern.1.mode")]
+    assert moved == [{"schema": patches.SCHEMA, "name": "v", "note": "n", "group": "pattern",
+                      "values": {"pattern.1.mode": 4}}]
+    assert notes == [patternids.GROUP_MOVED.format(ids="pattern.1.mode", src="view",
+                                                   dst="pattern", name="v")]
+    assert fragments.split(out) == (out, [])
+    # the faces map was the fx group's before the shape's ids, the view group's now
+    fx_doc = {"schema": "hyperspace.patch/9", "name": "m", "group": "fx",
+              "values": {"shape.1.face_map": 1}}
+    out, moved = fragments.split(fx_doc)
+    assert out["values"] == {} and moved[0]["group"] == "view"
+    assert moved[0]["values"] == {"shape.1.face_map": 1}
     pattern_doc = {"schema": "hyperspace.patch/9", "name": "q", "group": "pattern",
                    "values": {"pattern.mod.2": 1.2}}
-    assert fragments.forward(pattern_doc)["values"] == {"pattern.1.mod.2": 1.2}
+    assert fragments.split(pattern_doc) == (
+        {**pattern_doc, "schema": patches.SCHEMA, "values": {"pattern.1.mod.2": 1.2}}, [])
+
+
+def _tool():
+    tools = Path(__file__).resolve().parents[2] / "tools"
+    spec = importlib.util.spec_from_file_location("migrate_library_patterns",
+                                                  tools / "migrate_library.py")
+    tool = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = tool
+    spec.loader.exec_module(tool)
+    return tool
+
+
+def test_a_librarys_view_and_fx_presets_recall_their_moved_values_from_their_new_groups(
+        tmp_path):
+    """The tool over a library: a view module preset and a view patch lose
+    the faces pattern's values to pattern group patches of their names (the
+    pattern group's own patch of that name kept, the moved one beside it
+    under a free name, said), an fx patch loses its faces map to a view
+    patch; each of them recalls what the old file stored."""
+    from support.params import make
+
+    (tmp_path / "view").mkdir()
+    (tmp_path / "view" / "look.json").write_text(json.dumps({
+        "schema": "hyperspace.preset/1", "name": "look", "group": "view",
+        "values": {"view.pattern": 4, "view.pattern_mix": 0.3, "view.media_mode": 2,
+                   "view.instances": 3}}))
+    for group, name, values in (("view", "glow", {"view.pattern": 6, "view.instances": 2}),
+                                ("fx", "map", {"shape.1.face_map": 1})):
+        (tmp_path / "patches" / group).mkdir(parents=True, exist_ok=True)
+        (tmp_path / "patches" / group / f"{name}.json").write_text(json.dumps({
+            "schema": "hyperspace.patch/9", "name": name, "group": group, "values": values}))
+    (tmp_path / "patches" / "pattern").mkdir()
+    (tmp_path / "patches" / "pattern" / "glow.json").write_text(json.dumps({
+        "schema": patches.SCHEMA, "name": "glow", "group": "pattern",
+        "values": {"pattern.1.mode": 9}}))
+    tool = _tool()
+    try:
+        todo, said = tool.group_plan(tmp_path)
+        assert tool.group_write(todo) == []
+    finally:
+        del sys.modules["migrate_library_patterns"]
+    assert any("'glow (from view)'" in w for w in said), said
+    reg = make(tmp_path)[0]              # (the faces pattern node declared, as a graph holding it)
+    lib = Library(tmp_path, period=0.0)
+    lib.attach(reg)
+    lib.load("view", "look")
+    lib.load("pattern", "look")
+    assert reg["view.instances"].value == 3
+    assert (reg["pattern.1.mode"].value, reg["pattern.1.mix"].value,
+            reg["pattern.1.media_path"].value) == (4, pytest.approx(0.3), 2)
+    lib.load("pattern", "glow")                        # the pattern group's own, kept
+    assert reg["pattern.1.mode"].value == 9
+    lib.load("pattern", "glow (from view)")
+    assert reg["pattern.1.mode"].value == 6
+    lib.load("view", "map")
+    assert reg["shape.1.face_map"].value == 1
+
+
+def test_a_keyed_patterns_black_is_clear_keeps_its_values_rows_and_sources(tmp_path):
+    from hyperspace import headless
+
+    doc = _eighteen(values={"pattern.key.level": 0.8, "pattern.key.invert": True},
+                    routes=[], macros={},
+                    desk=[{"source": "cc:0:52", "target": "pattern.key.level", "op": "abs"}])
+    got = loadables.migrate(doc)
+    assert got.doc["graph"]["keys"] == ["pattern.1"]
+    assert got.doc["values"] == {"pattern.1.key.level": 0.8, "pattern.1.key.invert": True}
+    assert got.doc["desk"][0]["target"] == "pattern.1.key.level"
+    app = headless.make_app(tmp_path)
+    assert app.loaded_patch.load_doc(got.doc) == []
+    assert app.reg["pattern.1.key.level"].value == pytest.approx(0.8)
+    assert app.reg["pattern.1.key.invert"].value is True
+    assert any(b.target == "pattern.1.key.level" for b in app.router.table.desk())
+    rows, _ = bindings.migrate({"schema": "hyperspace.bindings/8", "profile": "apc40",
+                                "bindings": [{"source": "param:pattern.key.soft",
+                                              "target": "b:0", "op": "abs"}]})
+    assert rows["bindings"][0]["source"] == "param:pattern.1.key.soft"
+    assert view.before_id_rule("pattern.key.level")
+    assert patternids.rename("pattern.key") == "pattern.1.key"
 
 
 def test_a_bindings_eight_names_the_patterns_params_and_nothing_else():

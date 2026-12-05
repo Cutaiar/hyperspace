@@ -760,8 +760,13 @@ def group_plan(library: Path) -> tuple[list[tuple[Path, Path, bytes]], list[str]
     ``<library>/patches/<group>/<file>`` (the current ``hyperspace.patch``,
     a ``group`` key: `migration.fragments.forward`), and every older patch
     under ``<library>/patches/`` and its group folders as the current one,
-    in place. Returns ((from, to, the
-    bytes), the words for what is left: a file that will not read, a
+    in place. A group patch's values that another group holds today move
+    into a patch of that group of the same name (`migration.fragments.split`,
+    ``<library>/patches/<that group>/<file>``: a view patch's faces pattern
+    values, an fx patch's faces map; a name that group already holds is not
+    written over: the patch takes the next free name, said).
+    Returns ((from, to, the
+    bytes) — a new file's from is None —, the words for what is left: a file that will not read, a
     retired group's (`migration.shows.RETIRED_GROUPS`: deleted, `migration.leftovers`),
     a destination already holding other bytes). A dot-file and a backup are
     left out, as everywhere."""
@@ -789,11 +794,13 @@ def group_plan(library: Path) -> tuple[list[tuple[Path, Path, bytes]], list[str]
             doc.setdefault(patches.GROUP_KEY, folder.name)
             lifted: list[str] = []
             try:
-                new = fragments.forward(doc, notes=lifted)
+                new, moved = fragments.split(doc, notes=lifted)
             except ValueError as e:
                 said.append(f"{folder.name}/{path.name}: {e} — left as it is")
                 continue
             said += [f"{folder.name}/{path.name}: {n}" for n in lifted]
+            for other in moved:
+                _companion(library, path, folder.name, other, todo, said)
             dest = library / "patches" / folder.name / path.name
             data = _json_text(new).encode()
             if dest.exists() and dest.read_bytes() != data:
@@ -817,15 +824,44 @@ def group_plan(library: Path) -> tuple[list[tuple[Path, Path, bytes]], list[str]
                 continue                         # (the next build's)
             lifted: list[str] = []
             try:
-                new = fragments.forward(doc, notes=lifted)
+                new, moved = fragments.split(doc, notes=lifted)
             except ValueError as e:
                 said.append(f"{where}: {e} — left as it is")
                 continue
             said += [f"{where}: {n}" for n in lifted]
+            for other in moved:
+                _companion(library, path, str(doc.get(patches.GROUP_KEY) or ""), other,
+                           todo, said)
             if new == doc:
                 continue                         # (already current, in today's ids)
             todo.append((path, path, _json_text(new).encode()))
     return todo, said
+
+
+def _companion(library: Path, path: Path, src: str, doc: dict,
+               todo: list[tuple[Path | None, Path, bytes]], said: list[str]) -> None:
+    """Group patch `doc` (`fragments.split`: values group patch `path`, of
+    group `src`, held that `doc`'s group holds today) onto `group_plan`'s
+    list as ``<library>/patches/<its group>/<path's name>``; where that name is taken
+    (a file there with other bytes, or one this run writes), the first free
+    ``<name> (from <src>)``, ``<name> (from <src> 2)`` … instead, said."""
+    from hyperspace import patches
+    from hyperspace.library import _json_text, slug
+    group = str(doc.get(patches.GROUP_KEY))
+    folder = library / "patches" / group
+    taken = {d for _, d, _ in todo}
+    base = str(doc.get("name") or path.stem)
+    name, dest, k = base, folder / path.name, 1
+    data = _json_text(doc).encode()
+    while dest in taken or (dest.exists() and dest.read_bytes() != data):
+        k += 1
+        name = f"{base} (from {src}{'' if k == 2 else f' {k - 1}'})"
+        doc = {**doc, "name": name}
+        dest, data = folder / f"{slug(name)}.json", _json_text(doc).encode()
+    if k > 1:
+        said.append(f"{path.name}: the {group} group holds {base!r} already — the values that "
+                    f"moved there from {src} are its patch {name!r}")
+    todo.append((None, dest, data))
 
 
 def _patch_schema() -> str:
@@ -842,7 +878,7 @@ def group_write(todo) -> list[str]:
         try:
             dest.parent.mkdir(parents=True, exist_ok=True)
             write(dest, data)
-            if src != dest:
+            if src is not None and src != dest:
                 src.unlink()
                 try:
                     src.parent.rmdir()                  # an emptied group folder goes
@@ -1045,8 +1081,9 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
         print(words)
     if moves:
         print(f"patches to write as {_patch_schema()}: {len(moves)} — "
-              + ", ".join(f"{s.parent.name}/{s.name}" + (
-                  f" → patches/{d.parent.name}/{d.name}" if s != d else "")
+              + ", ".join((f"{s.parent.name}/{s.name}" + (
+                  f" → patches/{d.parent.name}/{d.name}" if s != d else "")) if s is not None
+                  else f"new patches/{d.parent.name}/{d.name}"
                   for s, d, _ in moves))
     for words in left:
         print(f"  {words}")
