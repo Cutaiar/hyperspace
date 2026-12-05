@@ -2515,11 +2515,11 @@ class Panel:
         self.page = max(0, min(self.page, len(PAGE_KEYS) - 1))
         if self.page != getattr(self, "_focus_seen", None):   # set straight, not through ui.page
             self.go_page(self.page)
-        # the footer's line: any shorter and CONTROLS overflows.
+        # the footer's line, which is text alone: any shorter and CONTROLS overflows.
         # The page fills itself and never scrolls (the pane does): its first
         # frame's content would give it a scrollbar, and the canvas a narrower
         # second frame, which the editor answers by moving the view.
-        foot = imgui.get_frame_height_with_spacing()
+        foot = imgui.get_text_line_height_with_spacing()
         if imgui.begin_child("##page", imgui.ImVec2(0, -foot), 0, imgui.WindowFlags_.no_scrollbar):
             # a desk control is picked and can be mapped: the
             # canvas and the sections are drawn disabled — dimmed, no widget
