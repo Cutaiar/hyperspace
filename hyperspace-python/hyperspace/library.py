@@ -824,7 +824,7 @@ class Install:
         for group, mark in kept.items():
             if mark[0] is not None or mark[1] is not None:
                 lib.reland(group, mark)
-        docs: list[tuple[str, str, dict | None]] = []
+        docs: list[tuple[str, str, dict | None, dict[str, Any]]] = []
         for group, ref in self.modules.items():
             if (group in lib._kinds or group not in SHARED_META_GROUPS
                     or group in NO_PRESETS):
@@ -837,20 +837,26 @@ class Install:
                     doc = lib.read(group, name)
                 except LibraryError:                  # gone from the library: not dirty
                     doc = None
+            laid: dict[str, Any] = {}
+            if doc is not None:
+                try:
+                    laid = lib._laid(group, name, doc)
+                except LibraryError as e:             # a layout that won't read: as gone
+                    lib.error = f"library: {e}"
+                    doc = None
             hook = lib._layout_hooks.get(group)
             if doc is not None and hook is not None and doc.get("layout") is not None:
                 hook(doc["layout"])                   # its params exist before the values land
                 lib._fresh_of(group)                  # …and their build values are "fresh"
-            docs.append((group, name, doc))
+            docs.append((group, name, doc, laid))
         missing = lib.restore(self.session) if self.session else []
         # ids the file lacks (a param added since) take the state this load
         # left, so an untouched project is not dirty the moment it opens
         for pid, v in (lib.reg.snapshot(part="shared_meta") if lib.reg is not None else {}).items():
             self.session.setdefault(pid, v)
-        for group, name, doc in docs:
+        for group, name, doc, laid in docs:
             vals = (lib.reg.snapshot(group) if doc is None
-                    else lib.resolved(group, {**lib._laid(group, doc),
-                                              **_module_values(group, doc)}))
+                    else lib.resolved(group, {**laid, **_module_values(group, doc)}))
             lib._landed(group, name, vals)
             hook = lib._load_hooks.get(group)
             if hook is not None:
@@ -859,7 +865,7 @@ class Install:
         # show left it — the section's dot compares against the show, not fresh
         # defaults
         if lib.reg is not None:
-            named = {g for g, _n, _d in docs}
+            named = {g for g, _n, _d, _l in docs}
             for group in SHARED_META_GROUPS:
                 if group not in named and group not in lib._kinds:
                     lib._landed(group, None, lib.reg.snapshot(group))
@@ -1760,12 +1766,18 @@ class Library:
         else:
             self._layout_values[group] = values
 
-    def _laid(self, group: str, doc: dict) -> dict[str, Any]:
+    def _laid(self, group: str, name: str, doc: dict) -> dict[str, Any]:
         """The values `doc`'s layout sets, read without applying it: a patch's
-        own, under any its ``values`` name and over the group's defaults."""
+        own, under any its ``values`` name and over the group's defaults.
+        A layout the reader can't read is a LibraryError, the file named."""
         read = self._layout_values.get(group)
         layout = doc.get("layout")
-        return dict(read(layout)) if read is not None and layout is not None else {}
+        if read is None or layout is None:
+            return {}
+        try:
+            return dict(read(layout))
+        except (ValueError, KeyError, TypeError, AttributeError, IndexError) as e:
+            raise LibraryError(f"{group_word(group)}/{name}: layout: {e!r}") from e
 
     def fresh_from(self, group: str, hook) -> None:
         """Register where a param of `group` registered after `attach` gets
@@ -2331,12 +2343,19 @@ class Library:
         if name is not None:
             try:
                 doc = self.read(group, name)
-                # its layout's values for the ids the group has now: a
-                # default of another band count reshapes nothing
-                out.update((k, v) for k, v in self._laid(group, doc).items() if k in out)
-                out.update(_module_values(group, doc))
             except LibraryError as e:
                 self.error = f"library: {e}"
+                return out                             # not cached: the file may be fixed
+            try:
+                # its layout's values for the ids the group has now: a
+                # default of another band count reshapes nothing
+                laid = self._laid(group, name, doc)
+            except LibraryError as e:
+                self.error = f"library: {e}"
+                laid = None                            # its own values still count
+            out.update((k, v) for k, v in (laid or {}).items() if k in out)
+            out.update(_module_values(group, doc))
+            if laid is None:
                 return out                             # not cached: the file may be fixed
         self._defaults[group] = dict(out)
         return out
@@ -2492,6 +2511,7 @@ class Library:
         else:
             # a module preset load, step or file-watch re-apply: one undo
             # step, the layout it may rebuild included (undo.py)
+            laid = self._laid(group, name, doc)        # refused before anything lands
             self._push(group, f"{group_word(group)}: {doc.get('name') or name}")
             hook = self._layout_hooks.get(group)
             if hook is not None and doc.get("layout") is not None:
@@ -2502,7 +2522,7 @@ class Library:
             # collide, so no sheet). Landed here directly: the
             # spawn would only hand its values back, at a full read's cost.
             # The values its layout set are its own, never the group default's
-            values = {**self._laid(group, doc), **_module_values(group, doc)}
+            values = {**laid, **_module_values(group, doc)}
             missing = [k for k in values if k not in self.reg]
             resolved = self.resolved(group, values)
             self.restore(resolved)

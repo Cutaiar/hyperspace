@@ -111,6 +111,42 @@ def test_a_band_preset_without_a_layout_takes_the_default_presets_layout_tuning(
     assert rig.chain.params[0].atk == 0.9 and not rig.lib.is_dirty("band")
 
 
+def test_a_malformed_default_layout_never_stops_a_valid_band_preset_loading(tmp_path):
+    """A Balanced whose layout won't read is refused in words; its own values
+    still fill in, and another band preset loads whole."""
+    rig = make(tmp_path)
+    rig.lib.on_layout("band", rig.control.apply_layout, rig.control.layout_values)
+    folder = band_presets.seed(tmp_path, "Balanced", "Kick & Sizzle")
+    custom = band_presets.doc("Balanced")
+    del custom["layout"]["bands"][2]["q"]
+    custom["values"]["band.0.atk"] = 0.321
+    (folder / "balanced.json").write_text(json.dumps(custom))
+
+    rig.lib.load("band", "Kick & Sizzle")
+    own = band_presets.doc("Kick & Sizzle")
+    assert [(s.f, s.q) for s in rig.chain.spec] == [
+        (pytest.approx(b["f"]), pytest.approx(b["q"])) for b in own["layout"]["bands"]]
+    assert rig.chain.params[1].atk == pytest.approx(own["values"]["band.1.atk"])
+    assert rig.lib.current("band") == "Kick & Sizzle"
+    assert "Balanced" in rig.lib.error and "layout" in rig.lib.error
+    assert rig.lib.defaults("band")["band.0.atk"] == 0.321
+
+
+def test_a_band_preset_whose_layout_wont_read_is_refused_before_anything_lands(tmp_path):
+    rig = make(tmp_path)
+    rig.lib.on_layout("band", rig.control.apply_layout, rig.control.layout_values)
+    folder = band_presets.seed(tmp_path, "Balanced")
+    rig.lib.load("band", "Balanced")
+    before = rig.chain.layout()
+    bad = band_presets.doc("Balanced")
+    bad["name"] = "Bad"
+    del bad["layout"]["bands"][0]["f"]
+    (folder / "bad.json").write_text(json.dumps(bad))
+    with pytest.raises(LibraryError, match="layout"):
+        rig.lib.load("band", "Bad")
+    assert rig.chain.layout() == before and rig.lib.current("band") == "Balanced"
+
+
 def test_a_module_patch_saves_as_patch_3_with_its_group(tmp_path):
     rig = make(tmp_path)
     lib, reg = rig.lib, rig.reg
