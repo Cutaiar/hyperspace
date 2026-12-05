@@ -202,7 +202,7 @@ def test_system_lists_one_line_per_device_and_every_alert(rig, monkeypatch, tmp_
     # the config error and notes show while they are true
     said = _drawn(monkeypatch)
     rig.panel.config_error = "config: Expected ']' at line 1"
-    rig.panel.config_notes = ["config: [overlay] is now [output] — rename the section"]
+    rig.panel.config_notes = ["config: [output] bg = 'x' is not a number — 0.0"]
     frame(rig.panel, "system")
     assert rig.panel.config_error in said and rig.panel.config_notes[0] in said
     said.clear()

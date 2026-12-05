@@ -33,7 +33,7 @@ from hyperspace.geometry import pan_px_to_world
 from hyperspace.graph import BusCuts
 from hyperspace.params import DEPTH_TAPER, DEPTH_UNIT, PAN_IDS, UNITS_KEY, fx_files, retaper_depths
 
-from . import graphmigrate
+from . import graphmigrate, retired
 from .lookback import LEGACY, fade_depth, migrate_row, migrate_values
 from .palettecompat import palette_slice
 
@@ -190,7 +190,8 @@ def migrate(doc: dict, *, specs: graphmigrate.Specs | None = None, files: dict |
     """`doc` (a loadable patch of any schema the ladder knows) as its
     ``/13``, a copy. `specs`: each effect file's `(@order, @mix)`
     (`graphmigrate.specs_of`; the shader folder's when None); `files`: the
-    effect specs the depths are measured against (`params.fx_files`); `show`:
+    effect specs the depths are measured against (`params.fx_files`; the retired
+    files' are added, `retired.with_retired`); `show`:
     what the old show held (`Show`); `clouds`: the environment's cloud devices'
     roles, what a file from before `/13` draws a point cloud for. A file
     already current is returned untouched, with no note — unless it still
@@ -215,7 +216,8 @@ def migrate(doc: dict, *, specs: graphmigrate.Specs | None = None, files: dict |
     out, _ = pan_world(out)
     out, palette_notes = palette_slice(out)
     notes += palette_notes
-    out, retapered = retaper_depths(out, files if files is not None else fx_files())
+    out, retapered = retaper_depths(
+        out, retired.with_retired(files if files is not None else fx_files()))
     if retapered:
         notes.append(retaper_note(retapered))
     show = show or Show()

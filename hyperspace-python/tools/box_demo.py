@@ -6,13 +6,12 @@ a `HandsIO` built the way `app.main` builds it, on the objects
 `tools/undo_demo.py` boots (library, registry, router, Learn) — with no
 window. It prints a transcript:
 
-  1. a `hyperspace.hands/1` file from before the box loads with no
-     bounds and is left byte for byte;
-  2. a sweep sets the box and says so; the old file is kept beside the
-     new one, once;
+  1. a hands.json with ranges and no box loads with no bounds and is
+     left byte for byte;
+  2. a sweep sets the box and says so;
   3. a hand walks out through a face and back: presence, the lane, and a
      routed param letting go and being caught, frame by frame at the edge;
-  4. a second sweep makes no second copy; "reset ranges" opens the box.
+  4. a second sweep, then "reset ranges" opens the box.
 
 It always runs on a fresh temp home of its own (`undo_demo` sets
 `HYPERSPACE_HOME` before anything reads it, and the calibration file's
@@ -40,9 +39,9 @@ from hyperspace.hands.core import BOX_EDGE, BOX_MARGIN
 from hyperspace.routing import Binding
 
 say = demo.say
-# a calibration from a build that saved no box (schema 1)
+# a calibration with ranges and no box
 OLD_FILE = (
-    '{\n "schema": "hyperspace.hands/1",\n "axes": {\n'
+    '{\n "schema": "hyperspace.hands/3",\n "box": null,\n "axes": {\n'
     '  "left.x": {"lo": -214.2, "hi": 18.5},\n  "left.y": {"lo": 112.0, "hi": 341.5},\n'
     '  "right.x": {"lo": -16.0, "hi": 209.75},\n  "right.y": {"lo": 108.25, "hi": 352.0}\n'
     ' }\n}\n')
@@ -86,7 +85,7 @@ def sha(data: bytes) -> str:
 
 
 def box_set(r) -> dict:
-    """Boot, load the old file, sweep: the state the screenshot starts from."""
+    """Boot, load the file with no box, sweep: the state the screenshot starts from."""
     path = cal_path()
     path.write_text(OLD_FILE)
     open_hands(r)
@@ -104,7 +103,7 @@ def main() -> None:
     say(f"calibration file: {path}  ([hands] calibration, as the app resolves it)")
 
     say()
-    say("1. An old hands.json (schema 1, no box) is loaded and left alone")
+    say("1. A hands.json with no box is loaded and left alone")
     path.write_text(OLD_FILE)
     before = path.read_bytes()
     stamp = path.stat().st_mtime_ns
@@ -114,10 +113,10 @@ def main() -> None:
                      hand("right", "open", (600.0, 900.0, 500.0)))
     demo.frames(r, 120, hands_at=far)
     st = io.state[io.axis("right.y")]
-    say(f"    schema in the file: {OLD_FILE.split(chr(34))[3]}   box loaded: {io.box}")
+    say(f"    box loaded: {io.box}")
     say(f"    right.y range from the file: {st.lo} … {st.hi} mm")
     say(f"    a right palm at (600, 900, 500) mm, far past every range: status {hands_panel._ins(io)}"
-        f"   (in, as before this plan)")
+        f"   (in: no box bounds it)")
     after = path.read_bytes()
     say(f"    after construction and 120 frames: sha256 {sha(before)} -> {sha(after)}, "
         f"{len(before)} -> {len(after)} bytes, bytes equal: {before == after}, "
@@ -133,9 +132,6 @@ def main() -> None:
                                 else f"{io.box[c][0]:8.1f} … {io.box[c][1]:7.1f} mm"))
     say(f"    (the palms' 2nd–98th percentile plus {BOX_MARGIN:.0f} mm; x symmetric about the camera)")
     say(f"    files: {listing(path)}")
-    bak = path.with_name(path.name + ".bak-v1")
-    say(f"    {bak.name} equals the old file: {bak.read_bytes() == before}   "
-        f"hands.json now starts: {path.read_text().splitlines()[1].strip()}")
     say("    the box as saved: " + " ".join(path.read_text().split('"box":')[1].split())[:-2])
 
     say()
@@ -176,8 +172,6 @@ def main() -> None:
     say("4. Another sweep, then reset ranges")
     sweep(r)
     say(f"    note: {io.cal_note}")
-    say(f"    files: {listing(path)}   (no second copy: the file was already schema 2)")
-    say(f"    {bak.name} still equals the old file: {bak.read_bytes() == before}")
     io.reset_ranges()
     say(f"    reset ranges -> note: {io.cal_note}")
     say(f"    box in memory: {io.box}   in the file: "
