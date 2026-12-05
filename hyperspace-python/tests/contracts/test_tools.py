@@ -121,6 +121,11 @@ def test_migrate_library_knows_when_the_app_is_open_and_says_when_it_cant_tell(t
     monkeypatch.setattr(subprocess, "run", lambda *_a, **_k: Out)
     assert tool.app_running()[0] is True
 
+    class Named:
+        stdout = "  1 /usr/bin/uv run pytest\n  2 Hyperspace\n"
+    monkeypatch.setattr(subprocess, "run", lambda *_a, **_k: Named)
+    assert tool.app_running()[0] is True
+
     class Quiet:
         stdout = "  1 /usr/bin/uv run pytest\n"
     monkeypatch.setattr(subprocess, "run", lambda *_a, **_k: Quiet)
