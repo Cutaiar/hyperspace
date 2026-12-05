@@ -178,6 +178,21 @@ def test_a_copy_never_overwrites_a_patch_the_library_has(tmp_path):
         assert (landed / f.name).read_bytes() == f.read_bytes()
 
 
+def test_the_band_presets_are_copied_where_the_library_lists_band_module_presets(tmp_path):
+    """``copy_patches.py band``: the analyzer's presets into ``patches/band/``,
+    listed and loaded by the library as the band group's."""
+    drive, machine = _library(tmp_path)
+    band = readme_copy.ROOT / "patches" / "band"
+    done = readme_copy.run(band / "README.md", machine, drive)
+    assert done.returncode == 0, done.stderr
+    landed = drive / library.group_folder("band")
+    files = sorted(band.glob("*.json"))
+    assert len(files) == 11
+    assert [f.read_bytes() for f in files] == [(landed / f.name).read_bytes() for f in files]
+    assert len(library.Library(drive, machine=machine, period=0.0).list("band")) == 11
+    assert not (drive / library.LOADABLE / "band").exists()
+
+
 # ---------------------------------------------------------------- the leapc build
 
 

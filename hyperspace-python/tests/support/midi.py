@@ -55,6 +55,9 @@ def rig(tmp_path):
     lib = Library(tmp_path)
     project = lib.install
     reg = build_registry(view, control, audio, project)
+    lib.on_layout("band", control.apply_layout)
+    lib.extra("band", lambda: {"layout": chain.layout()})
+    control.library = lib
     lib.attach(reg)
     reg.toggle("ui.panel", "Panel", lambda: True, lambda v: None)
     reg.toggle("ui.cheatsheet", "Sheet", lambda: True, lambda v: None)
@@ -70,8 +73,9 @@ def rig(tmp_path):
     inp, out = FakeIn(), FakeOut()
     m = MidiIO(reg, path=tmp_path / "midi_map.json", inp=inp, out=out)
     LoadedPatch(lib, reg, Router(reg, m.table))     # the bank the clip row and QUANT load
-    return SimpleNamespace(reg=reg, view=view, control=control, audio=audio,
-                           loaded_patch=project, midi=m, inp=inp, out=out, clock=clock)
+    return SimpleNamespace(reg=reg, view=view, control=control, audio=audio, lib=lib,
+                           home=tmp_path, loaded_patch=project, midi=m, inp=inp, out=out,
+                           clock=clock)
 
 
 def push(r, *msgs):

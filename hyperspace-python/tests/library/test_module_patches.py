@@ -1,15 +1,15 @@
-"""Module patches of one param group, and the shipped band scenes."""
+"""Module patches of one param group, and the repository's band presets."""
 
 import json
 import shutil
 from pathlib import Path
 
 import pytest
+from support import band_presets
 
 from hyperspace import headless, loadable, patches
 from hyperspace.bands import BANDS
-from hyperspace.control import SCENES, SCENES_DIR
-from hyperspace.library import PATCHES, LibraryError, scene_doc
+from hyperspace.library import PATCHES, LibraryError
 
 from ._3 import band, make
 
@@ -179,17 +179,22 @@ def test_a_group_patch_spawns_as_its_values():
     assert patches.read(doc).group == "camera" and patches.read(doc).layout == {}
 
 
-def test_the_band_scenes_read_through_the_ladder():
-    """The analyzer's eleven scenes ship as code data under hyperspace/scenes/band/, read
-    by control.py without a library."""
-    names = {json.loads(p.read_text())["name"] for p in SCENES_DIR.glob("*.json")}
-    assert names == set(SCENES)
-    doc = json.loads((SCENES_DIR / "balanced.json").read_text())
-    assert doc["schema"] == patches.SCHEMA and doc["group"] == "band"
-    # read as a patch of the band group, in the one patch schema
-    assert scene_doc(SCENES_DIR / "balanced.json") == patches.forward(doc) == doc
-    with pytest.raises(LibraryError, match="no scene file"):
-        scene_doc(SCENES_DIR / "no-such.json")
+def test_the_repository_band_presets_are_band_patches_the_library_lists_and_loads(tmp_path):
+    """The analyzer's eleven presets are the repository's ``patches/band/``, each a
+    patch of the band group in the one patch schema, listed and loaded by the
+    library as any band module preset once copied in."""
+    names = [json.loads(p.read_text())["name"] for p in band_presets.DIR.glob("*.json")]
+    assert len(names) == len(set(names)) == 11
+    for p in band_presets.DIR.glob("*.json"):
+        doc = json.loads(p.read_text())
+        assert doc["schema"] == patches.SCHEMA and doc["group"] == "band", p.name
+        assert patches.forward(doc) == doc, p.name
+    rig = make(tmp_path)
+    band(tmp_path)
+    assert rig.lib.list("band") == list(band_presets.NAMES)
+    rig.lib.load("band", "Balanced")
+    assert rig.lib.current("band") == "Balanced" and not rig.lib.is_dirty("band")
+    doc = band_presets.doc("Balanced")
     # the analyzer contract: a layout next to the flat band.{i}.* values
     assert [b["curve"] for b in doc["layout"]["bands"]] == ["rect"] * 6
     assert doc["layout"]["bands"][0]["f"] == pytest.approx((20 * 60) ** 0.5)

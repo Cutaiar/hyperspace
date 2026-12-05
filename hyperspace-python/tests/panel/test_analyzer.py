@@ -1,4 +1,4 @@
-"""The analyzer's scenes and resets, its band editor, and what the panel calls it."""
+"""The analyzer's band editor, and what the panel calls it."""
 
 import ast
 import math
@@ -9,72 +9,12 @@ from support.ui_shell import frame
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
 from hyperspace import groupwords, ui_bands
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import F_HI, F_LO, N_MAX, Q_HI, Q_LO, Analyzer, centre_q, edges
-from hyperspace.control import UNDO_S, Control
-
-
-class FakeClock:
-    def __init__(self):
-        self.t = 0.0
-
-    def __call__(self):
-        return self.t
-
-
-@pytest.fixture()
-def ctl():
-    clock = FakeClock()
-    c = Control(Analyzer(Analyser()), clock=clock)
-    return c, clock
+from hyperspace.analyzer import F_HI, F_LO, N_MAX, Q_HI, Q_LO, centre_q, edges
 
 
 @pytest.fixture()
 def rig(shell_rig):  # noqa: F811 — pytest hands the shell's rig through under its name
     return shell_rig
-
-
-# ---------------------------------------------------------------- scenes and resets
-
-def test_reset_goes_to_the_selected_scene(ctl):
-    c, _ = ctl
-    c.select_scene(4)  # Bass Engine — MID band trim −10 dB
-    c.chain.params[3].trim = 5.0  # fiddle
-    c.reset_band(3)
-    assert c.chain.params[3].trim == -10, "reset must go to the scene, not defaults"
-
-
-def _second_press_undoes(c, clock):
-    c.chain.params[1].pre = 3.3
-    c.reset_all_clicked()  # resets to Balanced
-    assert c.chain.params[1].pre == 1
-    assert c.undo_armed
-    c.reset_all_clicked()  # second click inside the window = undo
-    assert c.chain.params[1].pre == 3.3
-    assert not c.undo_armed
-
-
-def _the_window_lapses(c, clock):
-    c.chain.params[1].pre = 3.3
-    c.reset_all_clicked()
-    clock.t += UNDO_S + 0.1
-    assert not c.undo_armed  # lapsed
-    c.reset_all_clicked()  # this is a fresh reset, not an undo
-    assert c.chain.params[1].pre == 1
-
-
-def _a_scene_change_drops_the_undo(c, clock):
-    c.chain.params[0].post = 2.0
-    c.reset_all_clicked()
-    assert c.undo_armed
-    c.select_scene(2)
-    assert not c.undo_armed, "the snapshot belongs to the old scene"
-
-
-@pytest.mark.parametrize("case", [_second_press_undoes, _the_window_lapses,
-                                  _a_scene_change_drops_the_undo], ids=lambda f: f.__name__.strip("_"))
-def test_reset_all_is_undone_by_a_second_press_within_the_window(ctl, case):
-    case(*ctl)
 
 
 # ---------------------------------------------------------------- the band editor

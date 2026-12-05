@@ -159,7 +159,7 @@ class BandSpec:
     def label(self) -> str:
         """The band's name on screen, as stored.
 
-        The names in `bands.BANDS` and the shipped scenes are lower case,
+        The names in `bands.BANDS` and the repository's band presets are lower case,
         and nothing here rewrites a stored one: a layout keeps the
         capitals it holds, and a band somebody named keeps the name they
         gave it. A name is a label and never a key.
@@ -181,33 +181,44 @@ def legacy_layout() -> dict:
     return {"bands": rows}
 
 
-_SCENE_KEYS = ("fn", "trim", "pre", "post", "atk", "dec", "thr", "exp", "trn", "norm")
+_STRIP_KEYS = ("fn", "trim", "pre", "post", "atk", "dec", "thr", "exp", "trn", "norm")
 _INT_KEYS = ("fn", "norm")
 
 
-def scene_strip(values: dict, n: int, bands=None) -> dict:
-    """The complete ``band.{i}.*`` strip a scene lands on `n` bands (or on
-    the bands in `bands`): the scene's row where it has one, the default
-    strip (default_band_params) for a key or a band it lacks. What the
-    scene combo hands the registry, and what apply_scene writes."""
-    rows, d = scene_rows(values), default_band_params()
+def band_strip(values: dict, n: int, bands=None) -> dict:
+    """The complete ``band.{i}.*`` strip `values` lands on `n` bands (or on
+    the bands in `bands`): its row where it has one, the default strip
+    (default_band_params) for a key or a band it lacks. What a band reset
+    hands the registry, and what apply_strip writes."""
+    rows, d = strip_rows(values), default_band_params()
     out: dict = {}
     for i in (range(n) if bands is None else bands):
         row = rows.get(i) or {}
-        for k in _SCENE_KEYS:
+        for k in _STRIP_KEYS:
             v = row.get(k, getattr(d, k))
             out[f"band.{i}.{k}"] = int(v) if k in _INT_KEYS else v
     return out
 
 
-def scene_rows(values: dict) -> dict[int, dict]:
+def stock_values(names: list[str]) -> dict:
+    """Each band of `names` that is one of the six reference bands (by its
+    name, `bands.BANDS`, case folded: a stored label keeps its capitals) with
+    that band's own strip (`bands.default_params`), as ``band.{i}.*`` values:
+    what a band reset goes back to when no preset has landed. A band of any
+    other name has no row, so takes the default strip (`band_strip`)."""
+    stock = {b.id.lower(): p for b, p in zip(BANDS, default_params(), strict=True)}
+    return {f"band.{i}.{k}": getattr(stock[n.lower()], k) for i, n in enumerate(names)
+            if n.lower() in stock for k in _STRIP_KEYS}
+
+
+def strip_rows(values: dict) -> dict[int, dict]:
     """``{"band.3.atk": 0.05, …}`` → ``{3: {"atk": 0.05, …}}``, the strip
-    keys only (a layout knob such as ``band.3.f`` is not a scene row)."""
+    keys only (a layout knob such as ``band.3.f`` is not a strip row)."""
     out: dict[int, dict] = {}
     for pid, v in values.items():
         parts = pid.split(".")
         if (len(parts) == 3 and parts[0] == "band" and parts[1].isdigit()
-                and parts[2] in _SCENE_KEYS):
+                and parts[2] in _STRIP_KEYS):
             out.setdefault(int(parts[1]), {})[parts[2]] = v
     return out
 
@@ -559,28 +570,27 @@ class Analyzer:
         """(spec[T, F] in dB, oldest column first; freqs[F] Hz log-spaced)."""
         return np.roll(self._hist, -self._hw, axis=0), self._hfreq
 
-    # ---- scenes ----
+    # ---- strips ----
 
-    def apply_scene_band(self, i: int, row: dict | None) -> None:
-        """One band's strip from a scene: `row` is that band's values with
-        the ``band.{i}.`` prefix off ({"fn", "pre", …}); None, or a key the
-        scene lacks, takes the default strip (default_band_params)."""
+    def apply_band_strip(self, i: int, row: dict | None) -> None:
+        """One band's strip: `row` is that band's values with the
+        ``band.{i}.`` prefix off ({"fn", "pre", …}); None, or a key it
+        lacks, takes the default strip (default_band_params)."""
         P, d = self.params[i], default_band_params()
         row = row or {}
-        for k in _SCENE_KEYS:
+        for k in _STRIP_KEYS:
             v = row.get(k, getattr(d, k))
             setattr(P, k, int(v) if k in _INT_KEYS else v)
         self.st[i] = {}
 
-    def apply_scene(self, values: dict) -> None:
-        """A scene's values onto every band loaded — the ``band.{i}.*``
-        entries of a band preset (library/band/*.json). Bands past the
-        scene's rows take the default strip. The layout is not this
-        method's: a strip load applies it first (Library.load); the scene
-        combo re-tunes whatever bands are loaded."""
-        rows = scene_rows(values)
+    def apply_strip(self, values: dict) -> None:
+        """Band preset values onto every band loaded — their ``band.{i}.*``
+        strip entries. Bands past the values' rows take the default strip.
+        The layout is not this method's: a preset load applies it first
+        (Library.load)."""
+        rows = strip_rows(values)
         for i in range(self.n):
-            self.apply_scene_band(i, rows.get(i))
+            self.apply_band_strip(i, rows.get(i))
 
     # ---- the frame ----
 

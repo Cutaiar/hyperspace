@@ -83,7 +83,7 @@ def test_snapshot_by_part_partitions_the_whole_and_the_meta_flag_keeps_files_who
     assert all(part_of(reg[k]) == "shared_meta" for k in sess)
     macros = {f"macro.{k}" for k in range(1, 9)}
     assert macros <= set(whole) and macros <= set(perf)
-    assert "tempo.bpm" in sess and "scene.select" in sess and "lfo.1.depth" in perf
+    assert "tempo.bpm" in sess and "master.dyn" in sess and "lfo.1.depth" in perf
     # the hands' look and the clouds' are the
     # loadable patch's, but for the mirror — the room's (`SHARED_META_KEYS`, by exact id)
     assert "ghost.alpha" in perf and "ghost.style" in perf
@@ -96,7 +96,7 @@ def test_snapshot_by_part_partitions_the_whole_and_the_meta_flag_keeps_files_who
     assert reg.snapshot("view", part="patch") == reg.snapshot("view")
     # the meta flag moves nothing a file holds: the same ids stay saved
     for pid in ("master.gain", "band.0.post", "tempo.bpm", "output.bg",
-                "output.alpha", "scene.select"):
+                "output.alpha", "master.dyn"):
         assert reg[pid].persist and pid in sess, pid
     assert not reg["tempo.nudge"].persist and "tempo.nudge" not in sess
 

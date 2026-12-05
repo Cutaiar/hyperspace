@@ -113,7 +113,7 @@ def test_no_meta_param_is_modulatable_whatever_its_declaration_says(panel):
     assert len(meta) > 102 and not [p.id for p in meta if p.modulatable]
     for pid in ("master.gain", "master.dyn", "master.trim", "band.0.f", "band.0.curve",
                 "band.reset", "tempo.bpm", "tempo.nudge", "output.bg", "output.alpha",
-                "scene.select", "scene.reset_all", "audio.mic", "preset.load.0", "preset.next"):
+                "band.preset", "band.reload", "audio.mic", "preset.load.0", "preset.next"):
         assert is_meta_id(pid) and not reg[pid].modulatable, pid
     assert reg["view.bright"].modulatable and reg["view.speed"].modulatable
     say = {"kind": Kind.CONTINUOUS, "modulatable": True}

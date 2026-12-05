@@ -53,7 +53,7 @@ toggles on scene launch 1–4 and SAVE on track 8's clip stop, which held
 turns a pad's tap into a save into its slot), ``"global"`` is the
 SHIFT layer
 (the band strip on the device knobs, the hand feel and BPM on track knobs
-1–5, the band scenes on clip rows 2–3, and the bands' post-drive, the
+1–5, the analyzer presets on clip rows 2–3, and the bands' post-drive, the
 master dynamics and trim on the track faders), ``"preset"`` is the loaded
 patch's own (the factory default below is what a fresh loadable patch
 starts with; the track faders are a loadable patch's too, and the default
@@ -571,7 +571,8 @@ DEFAULT_MAP: list[dict] = [
     *[_note(f"band.{i}.reset", N_ARM, i) for i in range(6)],
     # clip grid: the loadable patch bank on rows 1, 4 and 5 (invariant: no layer,
     # so one meaning on both layers, no Learn takes a pad, no loadable patch maps
-    # one) · scenes (global) · grid motion
+    # one) · the analyzer presets, the first eleven of the band presets' list
+    # (global) · grid motion
     # (loadable patch). Shape selection left rows 4–5 for the cue knob above,
     # which reaches every shape
     *[_note("preset.select", n, ch, op="set", value=k, on=GREEN)
@@ -586,9 +587,9 @@ DEFAULT_MAP: list[dict] = [
     # points at (`Param.save_into`, midi.py `_save_tap`). Invariant: the
     # same on both layers, as the pads are. Clip stops 1–7 stay free
     _note("desk.save", *SAVE, op="momentary"),
-    *[_note("scene.select", N_CLIP[1], k, op="set", value=k, on=YELLOW, layer=G)
+    *[_note("band.preset", N_CLIP[1], k, op="set", value=k, on=YELLOW, layer=G)
       for k in range(8)],
-    *[_note("scene.select", N_CLIP[2], k, op="set", value=8 + k, on=YELLOW, layer=G)
+    *[_note("band.preset", N_CLIP[2], k, op="set", value=8 + k, on=YELLOW, layer=G)
       for k in range(3)],
     *[_note("view.inst_motion", N_CLIP[2], 4 + k, op="set", value=k, on=RED, layer=P)
       for k in range(4)],
@@ -596,7 +597,7 @@ DEFAULT_MAP: list[dict] = [
     # layers, their LEDs the live state), and the view reset on the patch layer
     *[_note(pid, n) for pid, n in zip(TOGGLES, N_SCENE)],
     _note("camera.reset", N_SCENE[4], layer=P),
-    _note("scene.reset_all", N_STOP_ALL),
+    _note("band.reload", N_STOP_ALL),
     # transport and the rest
     _note("audio.play", N_PLAY), _note("audio.stop", N_STOP), _note("audio.mic", N_REC),
     # the clock (tempo.py, lfo.py): TAP TEMPO taps, NUDGE ± shifts the downbeat

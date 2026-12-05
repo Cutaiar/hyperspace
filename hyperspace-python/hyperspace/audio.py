@@ -143,7 +143,7 @@ class Bus:
 
 
 # what an analyzer id may not be: the primary's own segments under `band.`
-RESERVED_IDS = frozenset(("sel", "select", "add", "remove", "reset"))
+RESERVED_IDS = frozenset(("sel", "select", "add", "remove", "reset", "preset", "reload"))
 ID_FORBIDDEN = ".@: "
 
 

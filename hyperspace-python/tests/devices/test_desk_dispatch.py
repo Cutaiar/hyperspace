@@ -5,6 +5,7 @@ desk's own layer, and a note-off that follows its note-on."""
 from __future__ import annotations
 
 import pytest
+from support import band_presets
 from support.device_inputs import APC, LAUNCH, build, entries, frame  # noqa: F401
 from support.midi import cc, note, push, rig, shift  # noqa: F401
 
@@ -76,16 +77,16 @@ def test_an_unmapped_control_is_dark_and_does_nothing_on_either_layer(rig):
     reg = rig.reg
     # patch layer: device knobs 5–8 are free in the factory desk (1–4 are
     # apc40.SCENE) — their rings off, their turns dead;
-    # the band scenes' clip row is dark
+    # the analyzer presets' clip row is dark
     styles = sent_cc(rig, 0x14 + 8)
     assert styles and styles[-1] == apc40.RING_OFF
     post = reg["band.sel.post"].norm                # a param on the global layer
     push(rig, cc(0x14, 5), cc(0x14, 120))
     assert reg["band.sel.post"].norm == pytest.approx(post)
     assert sent_notes(rig, apc40.N_CLIP[1], channel=0)[-1] == 0
-    scene = rig.control.scene
+    band_presets.seed(rig.home)
     push(rig, note(apc40.N_CLIP[1], channel=4))
-    assert rig.control.scene == scene
+    assert rig.lib.current("band") is None
     # global layer: track knobs 6–8 are free — dark and dead, no fall-through
     # to the loadable patch's view faders
     rig.out.sent.clear()

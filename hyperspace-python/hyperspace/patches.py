@@ -71,8 +71,7 @@ composite" patch exists (the dream is an effect, renamed as
 any is; a second is said by its hook as it runs). The file's keys are the
 same as ever; an older build's `check` refuses such a file in words. A patch owns of a
 frame kind only that kind's params (`_param_rows`: `rot.*` and most of
-`view.*` the shape's; `scene.*` is the band scene's and
-no node's). What can be made twice is renamed as ever (hands 1 lands as
+`view.*` the shape's). What can be made twice is renamed as ever (hands 1 lands as
 `hands.2`); what a frame holds one of (`ONE_PER_FRAME`) keeps its name,
 and a host that already has it refuses the spawn in words, nothing landed
 (`Landing.taken`, `Landing.refusal`). Nothing is replaced: the kinds a
@@ -163,15 +162,14 @@ DEVICE_KINDS = ("audio-in", "analyzer")
 # what a patch may hold of the render graph: the kinds a loadable patch's section
 # declares (`graph.wire_node_kind(…, wired=True)`), and the
 # frame's too. Not here: the meta controller's (`FIXTURE_KINDS`), the look's one camera, and
-# what is a name but no node of a wired frame (an echo pin, `fx`, `frame`)
+# what is a name but no node of a wired frame (`fx`, `frame`)
 MAY_HOLD = ("effect", "composite", "switch", "delay", "resize", "matte", "cut",
             "segment", "hands", "layer", "guide", "scene", "shape", "backdrop", "pattern",
-            "lookback", "cloud", "handmask", "bodymask", "channel")
+            "cloud", "handmask", "bodymask", "channel")
 # what a frame holds one of: never renamed by a spawn (`shape.2` is no node),
 # so a host that already has one refuses the spawn in words (`Landing.taken`).
-# Hands 1 is no such thing — every other hands is a new number — nor is a
-# look-back (`lookback.2`), the dream (an effect), the backdrop
-# (`backdrop.2`) or the scene (`scene.2`)
+# Hands 1 is no such thing — every other hands is a new number — nor is the
+# dream (an effect), the backdrop (`backdrop.2`) or the scene (`scene.2`)
 ONE_PER_FRAME = ("shape", "pattern")
 # a scene's eye's keys (`params.EYE_KEYS`, restated: patches never imports the
 # registry)
@@ -553,9 +551,8 @@ def _param_rows(name: str) -> list[tuple[str, Callable[[str], bool]]]:
     `rot.*`, `view.*` and `fx.face_map` the shape's, `pattern.*`,
     `view.pattern*` and `view.media_*` the pattern's
     (the look-back's are its parts'). The first scene has none:
-    `eye.*` is the look's, and `scene.*` the band scene's (a shared meta
-    group); a scene past it (each scene a camera) carries its own eye,
-    `eye.<n>.*`."""
+    `eye.*` is the look's; a scene past it (each scene a camera) carries
+    its own eye, `eye.<n>.*`."""
     kind = _kind(name)
     if kind == "scene":
         pre = G.eye_prefix(name)

@@ -5,6 +5,7 @@ beat, every light is change-gated, and a redraw darkens what no row draws."""
 from __future__ import annotations
 
 import pytest
+from support import band_presets
 from support.midi import K_MIX, TICK, cc, note, push, rig, shift, slew_rig  # noqa: F401
 
 from devices._4 import rings, sent_cc, sent_notes
@@ -104,19 +105,21 @@ def test_feedback_is_change_gated(rig):
     assert sent[-1].value == round(0.25 * 127)
 
 
-def test_select_and_scene_leds_and_the_band_rings_show_the_selection(rig):
+def test_select_and_analyzer_preset_leds_and_the_band_rings_show_the_selection(rig):
     push(rig, note(apc40.N_SELECT, channel=4))
     assert rig.control.selb == 4
     lit = {(m.channel, m.note): m.velocity for m in rig.out.sent if m.type == "note_on"}
     assert lit[(4, apc40.N_SELECT)] == 1
     assert lit[(0, apc40.N_SELECT)] == 0
-    shift(rig)                                    # the band scenes are the global layer's
-    push(rig, note(apc40.N_CLIP[1], channel=3))   # scene 3
-    assert rig.control.scene == 3
+    band_presets.seed(rig.home)
+    shift(rig)                                    # the analyzer presets are the global layer's
+    push(rig, note(apc40.N_CLIP[1], channel=3))   # the list's fourth
+    assert rig.lib.current("band") == band_presets.NAMES[3]
+    rig.midi.poll()
     lit = {(m.channel, m.note): m.velocity for m in rig.out.sent if m.type == "note_on"}
     assert lit[(3, apc40.N_CLIP[1])] == apc40.YELLOW
-    push(rig, note(apc40.N_CLIP[2], channel=1))   # scene 9
-    assert rig.control.scene == 9
+    push(rig, note(apc40.N_CLIP[2], channel=1))   # the list's tenth
+    assert rig.lib.current("band") == band_presets.NAMES[9]
 
     # the strip's rings are the global layer's, which is still up
     def ring(ccn):
