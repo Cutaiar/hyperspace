@@ -635,7 +635,7 @@ def test_every_exit_of_draw_outputs_leaves_the_window_bound(ctx, case):
             f.use()
             ctx.viewport = (0, 0, w, h)
             r.draw(s, w, h)
-            assert r.scene.size == (w, h) and r.scene.tex.size == (w, h)
+            assert r.scene_pass_of("scene").target.size == (w, h) and r.scene_pass_of("scene").target.tex.size == (w, h)
             assert ctx.fbo is f, "draw must leave the target bound"
             f.release()
         assert ctx.error == "GL_NO_ERROR"

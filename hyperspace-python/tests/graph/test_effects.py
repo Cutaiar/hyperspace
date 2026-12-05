@@ -44,7 +44,7 @@ def _picture(r):
         OUTPUT = G.IMAGE
 
         def image(self, frame):
-            return r.scene.tex
+            return r.scene_pass_of("scene").target.tex
 
     return Picture
 
@@ -105,7 +105,7 @@ def test_an_effect_read_twice_runs_once_into_a_held_texture_never_its_consumers_
     g.add(G.Shown("fx", image=warp))
     g.add(G.Shown("fx(hands)", image=warp))
     assert g.readers(warp) == 2 and g.pool == 3
-    frame = G.Frame(r, ctx, None, W, H, 1.0, 2.0, [], (W, H), 0, r.scene.fbo, (0, 0, W, H),
+    frame = G.Frame(r, ctx, None, W, H, 1.0, 2.0, [], (W, H), 0, r.scene_pass_of("scene").target.fbo, (0, 0, W, H),
                     fx_on=True, stats={"chain_runs": 0})
     frame.graph = g
     calls = _count(r)
@@ -119,7 +119,7 @@ def test_an_effect_read_twice_runs_once_into_a_held_texture_never_its_consumers_
     pa = np.frombuffer(a.read(components=4), dtype=np.uint8)
     assert np.array_equal(pa, np.frombuffer(b.read(components=4), dtype=np.uint8))
     assert pa.any()
-    r.scene.fbo.use()
+    r.scene_pass_of("scene").target.fbo.use()
 
     r = rig(ctx, effects=("warp.1", "kaleido.1"))
     run(ctx, r, views(ctx, S()), frames=1)                 # the scene's texture exists
@@ -134,7 +134,7 @@ def test_an_effect_read_twice_runs_once_into_a_held_texture_never_its_consumers_
         if held:                                           # a second reader of warp
             g.add(G.Shown("fx(hands)", image=warp))
         assert g.readers(warp) == (2 if held else 1) and g.pool == (3 if held else 2)
-        frame = G.Frame(r, ctx, None, W, H, 1.0, 2.0, [], (W, H), 0, r.scene.fbo,
+        frame = G.Frame(r, ctx, None, W, H, 1.0, 2.0, [], (W, H), 0, r.scene_pass_of("scene").target.fbo,
                         (0, 0, W, H), fx_on=True, stats={"chain_runs": 0})
         frame.graph = g
         calls = []
@@ -151,7 +151,7 @@ def test_an_effect_read_twice_runs_once_into_a_held_texture_never_its_consumers_
         g.nodes["fx"].paint(frame, out)
         r.fx.run_one = real
         got = np.frombuffer(out.read(components=4), dtype=np.uint8).copy()
-        r.scene.fbo.use()
+        r.scene_pass_of("scene").target.fbo.use()
         return got, calls, frame
 
     want, _, _ = draw(False)
@@ -184,7 +184,7 @@ def test_a_faded_composite_makes_its_under_in_a_texture_of_its_own(ctx):
     kal = g.add(G.Effect("kaleido.1", image=comp))
     g.add(G.Shown("fx", image=kal))
     s = ViewState(nodes={SHAPE: ShapeState(), "composite.1": CompositeState(0.5)})
-    frame = G.Frame(r, ctx, s, W, H, 1.0, 2.0, [], (W, H), 0, r.scene.fbo,
+    frame = G.Frame(r, ctx, s, W, H, 1.0, 2.0, [], (W, H), 0, r.scene_pass_of("scene").target.fbo,
                     (0, 0, W, H), fx_on=True, stats={"chain_runs": 0})
     frame.graph = g
     painted, written = [], []
@@ -208,7 +208,7 @@ def test_a_faded_composite_makes_its_under_in_a_texture_of_its_own(ctx):
     finally:
         r.fx.run_one = real_run
     got = np.frombuffer(out.read(components=4), dtype=np.uint8)
-    r.scene.fbo.use()
+    r.scene_pass_of("scene").target.fbo.use()
     assert [n for n, _ in written] == ["warp.1", "kaleido.1"]
     warp_dst = written[0][1]
     assert painted and all(warp_dst is not d for d in painted)

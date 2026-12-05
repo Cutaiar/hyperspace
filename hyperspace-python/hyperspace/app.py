@@ -112,7 +112,7 @@ from .devicelist import DeviceList
 from .displays import COPY as DISPLAYS_COPY
 from .displays import FILE as DISPLAYS_FILE
 from .displays import DisplayList, Running, Wanted, opened_of, wanted
-from .geometry import px_per_unit
+from .geometry import camera_px_per_unit
 from .hotplug import Hotplug
 from .hotreload import HotReloader
 from .imgui_gl import ControlRenderer
@@ -156,7 +156,7 @@ from .routing import SLEW_DEFAULT_S, Bindings, Router, bindings_path, register_d
 from .surfacelist import SurfaceList
 from .surfaces import Surface
 from .ui import Panel, apply_style, go_view, load_fonts, view_of
-from .view import ViewState, scene_camera, shape_of
+from .view import DEFAULT_CAMERA, CameraState, ViewState, shape_of
 from .watchdog import LOG_NAME, RenderWatch, Watchdog
 
 TITLE = "Hyperspace"
@@ -1506,6 +1506,13 @@ class Mouse:
     def _on_scroll(self, _win, _dx: float, dy: float) -> None:
         self._wheel += dy
 
+    def camera(self) -> CameraState:
+        """The camera its moves are measured through: that of the scene
+        output 1 shows on the deck it is on (`Renderer.shown_camera`), the
+        default camera with no deck or renderer."""
+        deck = getattr(self.pointer, "deck", None)
+        return shown_camera(getattr(deck, "renderer", None), self.view)
+
     def poll(self, shift: bool) -> None:
         if self.pointer is not None and self.pointer.deck.reg is not self.reg:
             self.use(self.pointer.deck.reg, self.pointer.deck.view)
@@ -1532,13 +1539,14 @@ class Mouse:
         elif btn == "pan":
             # the pan is in world units: the shape's centre
             # follows the cursor
-            unit = _px_per_unit(s, w, h)
+            unit = _px_per_unit(self.camera(), w, h)
             self.pan_x.nudge((x - drag["x"]) / unit)
             self.pan_y.nudge((y - drag["y"]) / unit)
             drag.update(x=x, y=y)
         wheel, self._wheel = self._wheel, 0.0
         if wheel:
-            _zoom_about(self.zoom, self.pan_x, self.pan_y, s, wheel, x, y, w, h)
+            _zoom_about(self.zoom, self.pan_x, self.pan_y, s, wheel, x, y, w, h,
+                        self.camera())
 
 
 def surfaced(surface: Surface | None, x: float, y: float, w: float,
@@ -1568,7 +1576,7 @@ def flipped(switches, x: float, y: float, w: float, h: float) -> tuple[float, fl
 # their own; they take Params and a view, so they run without a window.
 
 def _zoom_about(zoom, pan_x, pan_y, view, wheel: float, x: float, y: float,
-                w: float, h: float) -> None:
+                w: float, h: float, camera: CameraState | None = None) -> None:
     """Wheel zoom about the cursor: keep the point under it fixed.
 
     The picture moves by the *effective* ratio, not the base's — a
@@ -1577,7 +1585,8 @@ def _zoom_about(zoom, pan_x, pan_y, view, wheel: float, x: float, y: float,
     runs later in the frame, so that ratio is predicted: the performer's
     share is a ratio on a log range, and the effective lands clamped.
     The centre is where the picture is (the effective pan); the
-    correction lands on the pan's base like any other nudge.
+    correction lands on the pan's base like any other nudge. `camera`: the
+    camera the picture is seen through (`Mouse.camera`; None the default).
     """
     shape = shape_of(view)
     eff = min(max(shape.zoom, zoom.lo), zoom.hi)     # apply()'s clamp, to the last bit
@@ -1586,7 +1595,7 @@ def _zoom_about(zoom, pan_x, pan_y, view, wheel: float, x: float, y: float,
     # the zoom scales the shape about the world origin and the
     # pan is in world units, so the point under the cursor is held in the
     # world (on the plane through the origin, where a unit is `unit` px)
-    unit = _px_per_unit(view, w, h)
+    unit = _px_per_unit(camera, w, h)
     cx, cy = shape.pan
     if fractal.about_middle(shape):
         # inside a fractal the step takes the zoom about the middle of the
@@ -1597,12 +1606,19 @@ def _zoom_about(zoom, pan_x, pan_y, view, wheel: float, x: float, y: float,
     pan_y.nudge((cy - (y - h / 2) / unit) * (factor - 1))
 
 
-def _px_per_unit(view, w: float, h: float) -> float:
-    """Logical px a world unit spans at the origin through the first
-    scene's camera (`view.scene_camera`, geometry.px_per_unit): how far a
-    pan moves the shape on screen."""
-    cam = scene_camera(view)
-    return px_per_unit(w, h, cam.fov, cam.orbit.distance)
+def _px_per_unit(camera: CameraState | None, w: float, h: float) -> float:
+    """Logical px a world unit spans at the origin through `camera` (None
+    the default camera; `geometry.camera_px_per_unit`): how far a pan moves
+    the shape on screen."""
+    cam = DEFAULT_CAMERA if camera is None else camera
+    return camera_px_per_unit(w, h, cam.pose, cam.fov)
+
+
+def shown_camera(renderer, view) -> CameraState:
+    """The camera of the scene output 1 shows on `renderer`
+    (`graph.shown_camera`, in the graph it last built), in `view`'s store;
+    the default camera with no renderer or none built yet."""
+    return rgraph.shown_camera(getattr(renderer, "_graph", None), view)
 
 
 def _ride_depth(p, octaves: float) -> None:
@@ -1755,7 +1771,8 @@ def _space(h: Host, reg) -> None:
         off_d = _drawn_off(h, view)
         out = _crosses_out(view, box, off_d)
         if out:
-            fractal.centre(sh, reg, off_d, eye=view)
+            fractal.centre(sh, reg, off_d,
+                           eye=shown_camera(getattr(h, "renderer", None), view))
         if shape is not None and shape[1].bounded:        # a load handed a dive in:
             shape[0].to_space(worlds.SHAPE, sh.zoom, sh.pan)   # a new look, still
             b = shape[0].bodies.get(worlds.SHAPE)
@@ -1811,9 +1828,11 @@ def _shape_of(world) -> tuple[worlds.World, worlds.WorldObject] | None:
 def _reroot(h: Host, reg, dt: float = 0.0) -> None:
     """The on-air view's shape re-rooted (`ShapeState.reroot`, `fractal.step`), told
     the offset drawn after the shape (`shapeframe.drawn_offset`) so the cell
-    it takes is the one under the eye. Decks off air re-root with none."""
+    it takes is the one under the eye, seen through the camera of the scene
+    output 1 shows (`shown_camera`). Decks off air re-root with none."""
     view = h.view
-    shape_of(view).reroot(reg, _drawn_off(h, view), dt, scene_camera(view))
+    shape_of(view).reroot(reg, _drawn_off(h, view), dt,
+                          shown_camera(getattr(h, "renderer", None), view))
 
 
 def _drawn_off(h: Host, view):

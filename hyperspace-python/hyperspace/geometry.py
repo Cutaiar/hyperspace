@@ -2201,15 +2201,24 @@ def world_points(V: np.ndarray, ang, yaw: float, pitch: float, d4: float = 2.6):
     return np.stack([x1, y1, z1], axis=1), div4, v[:, 3].copy()
 
 
-def turned_depth(i: int, P: np.ndarray, pd: np.ndarray, offset) -> np.ndarray:
+def turned_depth(i: int, P: np.ndarray, pd: np.ndarray, offset=None,
+                 back=None) -> np.ndarray:
     """`shape_world`'s depth cue `pd` for shape i with the world's offset (a 4×4,
-    `world.World.offset_matrix`) turning it: a 3D
-    shape's vertices (each 3D layer's, in a scene) cue and sort on their z
-    toward the eye after the offset's turn — what `view_depth` reads, turned; a
-    4D shape's stays its w. The offset's move shifts every depth alike and is
-    left out."""
+    `world.World.offset_matrix`; None the identity) turning it, seen by a
+    camera whose back axis is `back` (a world direction, `camera_axes`; None
+    the default camera's +z): a 3D shape's vertices (each 3D layer's, in a
+    scene) cue and sort on their depth toward that camera after the
+    offset's turn — what `view_depth` reads, turned; a 4D shape's stays its
+    w. The offset's move, and the shape's scale and position, shift or
+    scale every depth alike and are left out."""
     g = geom(i)
-    z = np.asarray(P, dtype=np.float64) @ np.asarray(offset, dtype=np.float64)[2, :3]
+    if back is None:
+        axis = np.asarray(offset, dtype=np.float64)[2, :3]
+    else:
+        axis = np.asarray(back, dtype=np.float64)
+        if offset is not None:
+            axis = np.asarray(offset, dtype=np.float64)[:3, :3].T @ axis
+    z = np.asarray(P, dtype=np.float64) @ axis
     out = np.array(pd, dtype=np.float64, copy=True)
     for a, b, j, _ in g.get("layers") or [(0, g["n"], i, 1.0)]:
         if is_3d(j):
@@ -2288,6 +2297,34 @@ def px_per_unit(w: float, h: float, fov: float = EYE_FOV,
     the eye: what a pan moves the shape's centre by on screen. The default
     eye's is project_h's min(w, h)·SCALE."""
     return min(float(w), float(h)) / 2.0 / math.tan(math.radians(fov) / 2.0) / float(distance)
+
+
+def camera_axes(pose=None) -> tuple[np.ndarray, np.ndarray]:
+    """Where a camera stands and how it is turned: (its position (3,), the
+    3×3 whose columns are its right, up and back axes in the world). It
+    looks down its own −z, so the back axis points from what it sees toward
+    it. `pose` a 3D `world.Pose`; None the default camera (`EYE_DISTANCE` on
+    +z, unturned: the identity's axes)."""
+    if pose is None:
+        return np.array([0.0, 0.0, EYE_DISTANCE]), np.eye(3)
+    return (np.asarray(pose.position, dtype=np.float64)[:3].copy(),
+            np.asarray(pose.rotation4(), dtype=np.float64)[:3, :3].copy())
+
+
+def origin_depth(pose=None) -> float:
+    """How far in front of a camera at `pose` (`camera_axes`) the world
+    origin is, along its view axis: an orbit's distance for a camera that
+    orbits the origin, `EYE_DISTANCE` for the default one. Never below
+    `EYE_NEAR` (a camera level with the origin, or past it)."""
+    at, axes = camera_axes(pose)
+    return max(float(at @ axes[:, 2]), EYE_NEAR)
+
+
+def camera_px_per_unit(w: float, h: float, pose=None, fov: float = EYE_FOV) -> float:
+    """`px_per_unit` through a camera at `pose` and `fov` (`camera_axes`):
+    logical px a world unit spans at the world origin's depth before it
+    (`origin_depth`). The default camera's is `px_per_unit`'s, bit for bit."""
+    return px_per_unit(w, h, fov, origin_depth(pose))
 
 
 def pan_px_to_world(px: float) -> float:

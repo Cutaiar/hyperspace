@@ -52,7 +52,7 @@ def _wires(sec: dict) -> list[tuple[str, str]]:
 
 def test_a_twenty_whose_copies_were_not_one_gets_an_instancing_node_before_every_scene():
     out = loadables.migrate(_twenty(COPIES)).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/21"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/22"
     sec = out["graph"]
     assert sec["nodes"][-1] == {"kind": "instances"}
     assert _wires(sec) == [
@@ -157,7 +157,7 @@ def _patch(values: dict, **over) -> dict:
 
 def test_a_patch_eleven_puts_the_node_on_its_wires_and_its_outlet_and_keeps_was():
     out = fragments.forward(_patch({"view.instances": 3, "view.inst_amp": 0.25}))
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/12"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/13"
     assert out["nodes"] == [{"kind": "shape"}, {"kind": "scene", "instance": 2},
                             {"kind": "instances"}]
     assert out["wires"] == [{"from": "shape.1", "to": "instances.1.geometry"},
@@ -305,7 +305,7 @@ def test_a_bindings_ten_gets_only_the_rename():
                         {"source": "param:cloud.3.instances", "target": "b:1", "op": "abs"},
                         {"source": "key:Z", "target": "shape.1.reset", "op": "fire"}]}
     out, notes = bindings.migrate(doc)
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/11"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/12"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [
         ("param:instances.1.rate", "b:0"), ("param:instances.4.count", "b:1"),
         ("key:Z", "shape.1.reset")]
@@ -333,7 +333,7 @@ def test_the_app_reads_no_twenty_and_no_old_copies_id():
                                                         where="t")
     with pytest.raises(ValueError, match="run tools/migrate_library.py"):
         patches.forward({"schema": "hyperspace.patch/11", "name": "p"})
-    assert "hyperspace.bindings/11" in routing.refusal({"schema": "hyperspace.bindings/10",
+    assert "hyperspace.bindings/12" in routing.refusal({"schema": "hyperspace.bindings/10",
                                                        "bindings": []})
     for old in ("view.instances", "view.inst_amp", "view.anything", "cloud.1.instances",
                 "cloud.12.inst_persp"):

@@ -500,8 +500,8 @@ def test_a_half_transparent_scene_over_white_is_premultiplied_over(ctx):
         r.cut_through = cut
         (pic,) = _draw(ctx, r, _shape(lines=False, points=False))
         pics[cut] = pic
-        w, h = r.scene.tex.size
-        faces[cut] = np.frombuffer(r.scene.tex.read(), np.uint8).reshape(h, w, 4)[::-1] \
+        w, h = r.scene_pass_of("scene").target.tex.size
+        faces[cut] = np.frombuffer(r.scene_pass_of("scene").target.tex.read(), np.uint8).reshape(h, w, 4)[::-1] \
             .astype(int)
     face = faces[False]                                       # the honest blend's scene
     a = face[..., 3]

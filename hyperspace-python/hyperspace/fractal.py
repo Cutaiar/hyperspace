@@ -58,7 +58,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from . import geometry
-from .geometry import EYE_DISTANCE, EYE_FAR, EYE_FOV, EYE_NEAR
+from .geometry import EYE_FAR, EYE_FOV, EYE_NEAR, camera_axes, origin_depth
 
 # the zoom a view inside the fractal is kept in: [Z_OUT, Z_IN), with slack
 # below Z_IN · ratio so a zoom riding the boundary does not re-root each frame
@@ -455,8 +455,9 @@ def step(s, reg=None, off=None, dt: float = 0.0, eye=None) -> None:
     placement the shape had (`Dive.shift`), fixed in world units, so it moves
     nothing and nothing here makes up for it. `dt`: the frame's seconds, for
     the dive rate (`shape.1.frac_dive`). `eye`: the camera it is seen
-    through, its orbit's distance (a `view.CameraState`, the first scene's,
-    `view.scene_camera`; None the default camera's)."""
+    through, by its pose (a `view.CameraState`: the camera of the scene the
+    main output shows, `render.Renderer.shown_camera`; None the default
+    camera)."""
     d = s.dive
     spec = spec_of(s.form)
     if spec is None or (d.shape is not None and d.shape != int(s.form)):
@@ -594,8 +595,7 @@ def centre(s, reg=None, off=None, dt: float = 0.0, eye=None) -> None:
         if not np.array_equal(p0, seen[1]):
             d.settled = False        # a pan since: another point is under the middle
             d.frame = _frame_of(d) + (p0 - seen[1])     # and the framing moves with it
-        orbit = getattr(eye, "orbit", None)
-        at = (float(s.depth4), float(getattr(orbit, "distance", EYE_DISTANCE)))
+        at = (float(s.depth4), getattr(eye, "pose", None))
         p = centred(spec, d, seen, _middle(s, off, zoom0, p0), zoom, p, M, at)
     if zoom == zoom0 and np.array_equal(p, p0):
         d.seen = (zoom, p.copy(), M)
@@ -637,13 +637,14 @@ def dive_zoom(spec: Fractal, d: Dive, zoom: float, rate: float, dt: float) -> fl
 
 
 def centred(spec: Fractal, d: Dive, seen: tuple, mid: np.ndarray, zoom: float,
-            p: np.ndarray, M: np.ndarray, eye: tuple[float, float] | None = None) -> np.ndarray:
+            p: np.ndarray, M: np.ndarray, eye: tuple | None = None) -> np.ndarray:
     """The view's p with the zoom and turn changed since `seen` (the view the
     last step or move left: zoom, p, M) taken about the middle of the screen
     `mid`: the shape's point that was under it is under it still. A pan made
     since (p moved from seen's) is kept as a move on top. Going in, the view
     also settles onto the fractal (`settle`); `eye` = (the 4D eye's distance
-    along w, the eye's distance), for what the eye sees."""
+    along w, the camera's pose: a `world.Pose`, None the default camera's),
+    for what the eye sees."""
     z_was, p_was, M_was = seen
     x = ((mid - p_was) / z_was) @ np.asarray(M_was).T      # the shape's point under the middle
     q = mid - zoom * (x @ M) + (p - p_was)
@@ -720,7 +721,7 @@ def _reach(spec: Fractal) -> float:
 
 
 def settle(spec: Fractal, d: Dive, zoom: float, p: np.ndarray, M: np.ndarray,
-           mid: np.ndarray, eye: tuple[float, float] | None = None) -> np.ndarray:
+           mid: np.ndarray, eye: tuple | None = None) -> np.ndarray:
     """The point a dive settles onto (the rooted cell's frame, 4D), by
     `SETTLE_ON`: "cell", the rooted cell's own middle; "point", the fractal's
     point the eye sees at the middle of the screen (`seen_at_middle`), the
@@ -750,18 +751,24 @@ def settle(spec: Fractal, d: Dive, zoom: float, p: np.ndarray, M: np.ndarray,
 
 
 def seen_at_middle(spec: Fractal, path: list[int], zoom: float, p: np.ndarray, M: np.ndarray,
-                   mid: np.ndarray, d4: float, dist: float) -> np.ndarray | None:
+                   mid: np.ndarray, d4: float, pose=None) -> np.ndarray | None:
     """The fractal's point the eye sees first along the middle of the screen,
     nearest first among the cells it passes through (each bounded by its ball,
     through the 4D divide), down to a cell well under a pixel, between where a
     cell dissolves near the eye and the far end of the cue — the view's
-    `zoom`, `p` and turn `M`, the eye `dist` away, the 4D eye `d4` along w.
-    None when the line meets nothing there (or the search runs long: dust)."""
+    `zoom`, `p` and turn `M`, the camera at `pose` (a `world.Pose`; None the
+    default camera: `geometry.camera_axes`), the line through the middle of
+    the screen its view axis moved by `mid`, the 4D eye `d4` along w. None
+    when the line meets nothing there (or the search runs long: dust)."""
     r = spec.ratio
     C = (1.0 - r) * spec.centres
     four = bool(np.any(spec.V[:, 3]))
     w_gone = d4 * 2.0 ** -W_GONE
     w_lost = d4 * 2.0 ** W_LOST
+    at, axes = camera_axes(pose)
+    turned = not np.array_equal(axes, np.eye(3))
+    dist = origin_depth(pose)
+    line = at + mid[:3]
     near = dist * 2.0 ** -min(spec.near, CUE_NEAR)
     far = min(dist * 2.0 ** spec.far, EYE_FAR)
     o, sc, levels = _settle_start(spec, path)
@@ -782,8 +789,9 @@ def seen_at_middle(spec: Fractal, path: list[int], zoom: float, p: np.ndarray, M
             ok = (rho + R4 > w_gone) & (rho - R4 < w_lost)
         else:
             c, R, ok = q[:, :3], np.full(len(q), R4), np.ones(len(q), bool)
-        depth = dist - c[:, 2]
-        ok &= ((np.hypot(c[:, 0] - mid[0], c[:, 1] - mid[1]) < R)
+        side = (c - line) @ axes if turned else c - line
+        depth = -((c - at) @ axes if turned else c - at)[:, 2]
+        ok &= ((np.hypot(side[:, 0], side[:, 1]) < R)
                & (depth + R > near) & (depth - R < far))
         for i in np.flatnonzero(ok):
             heapq.heappush(heap, (max(float(depth[i] - R[i]), near), n * 64 + int(i),
@@ -991,6 +999,16 @@ class Walk:
     # `near` with the view's reach (`shape.1.frac_far`, `shape.1.frac_near`) on them
     far: float = CUE_FAR
     near: float = CUE_GONE
+    # where the camera it was walked for stands (world units): the cue is
+    # each point's range from it, in octaves about `dist`, the world origin's
+    # depth before that camera (`geometry.origin_depth`). None: the default
+    # camera's place, `dist` on +z
+    at: np.ndarray | None = None
+
+    @property
+    def eye_at(self) -> np.ndarray:
+        """Where the camera it was walked for stands (`at`)."""
+        return np.array([0.0, 0.0, self.dist]) if self.at is None else self.at
 
     @property
     def cue(self) -> tuple[float, float]:
@@ -1018,7 +1036,8 @@ class Walk:
                  * _smooth((self.w_lost - rho) / (self.w_lost - self.w_far)))
         if self.off is not None:
             world = _offset_world(world, self.off, p, zoom)
-        range_ = np.sqrt(world[:, 0] ** 2 + world[:, 1] ** 2 + (self.dist - world[:, 2]) ** 2)
+        d = world - self.eye_at
+        range_ = np.sqrt(d[:, 0] ** 2 + d[:, 1] ** 2 + d[:, 2] ** 2)
         pd = np.clip(-np.log2(np.maximum(range_, 1e-9) / self.dist), -self.far, self.top)
         return P, np.maximum(rho, self.w_gone), pd, along
 
@@ -1042,9 +1061,11 @@ def walk(spec: Fractal, s, w: int, h: int, off=None, eye=None) -> Walk:
     world's offset on the shape (`world.World.offset_matrix`): the
     cull and the cue read where a cell is with it, so a grabbed or moved
     fractal is culled where it is drawn. `eye`: the camera it is seen
-    through, its field of view and its orbit's distance (a
-    `view.CameraState`, the first scene's, `view.scene_camera`; None the
-    default camera's)."""
+    through, its field of view and its pose (a `view.CameraState`, the
+    camera of the scene it is drawn for; None the default camera): the cull
+    is that camera's frustum, the cue its range from that camera, in
+    octaves about the world origin's depth before it
+    (`geometry.origin_depth`)."""
     d = s.dive
     M = turn(s)
     zoom = max(float(s.zoom), 1e-3)
@@ -1053,7 +1074,10 @@ def walk(spec: Fractal, s, w: int, h: int, off=None, eye=None) -> Walk:
     w_gone, w_near = d4 * 2.0 ** -W_GONE, d4 * 2.0 ** -W_NEAR
     w_far, w_lost = d4 * 2.0 ** W_FAR, d4 * 2.0 ** W_LOST
     fov = getattr(eye, "fov", EYE_FOV)
-    dist = getattr(getattr(eye, "orbit", None), "distance", EYE_DISTANCE)
+    pose = getattr(eye, "pose", None)
+    at, axes = camera_axes(pose)
+    turned = not np.array_equal(axes, np.eye(3))
+    dist = origin_depth(pose)
     tan = math.tan(math.radians(fov) / 2.0)
     aspect = max(float(w), 1.0) / max(float(h), 1.0)
     tx, ty = (tan * aspect, tan) if aspect >= 1.0 else (tan, tan / aspect)
@@ -1103,12 +1127,14 @@ def walk(spec: Fractal, s, w: int, h: int, off=None, eye=None) -> Walk:
             R = R4 * d4 / np.maximum(rho - R4, w_gone) * k_off
             if off is not None:
                 c = _offset_world(c, off, p, zoom)
-            depth = dist - c[:, 2]
-            range_ = np.sqrt(c[:, 0] ** 2 + c[:, 1] ** 2 + depth ** 2)
+            # (in the camera's frame: x right, y up, looking down −z)
+            cc = (c - at) @ axes if turned else c - at
+            depth = -cc[:, 2]
+            range_ = np.sqrt(cc[:, 0] ** 2 + cc[:, 1] ** 2 + depth ** 2)
             seen = ((rho + R4 > w_gone) & (rho - R4 < w_lost)
                     & (depth + R > EYE_NEAR) & (range_ - R < far) & (range_ + R > gone)
-                    & ((np.abs(c[:, 0]) - tx * depth) / nx < R)
-                    & ((np.abs(c[:, 1]) - ty * depth) / ny < R))
+                    & ((np.abs(cc[:, 0]) - tx * depth) / nx < R)
+                    & ((np.abs(cc[:, 1]) - ty * depth) / ny < R))
             size = R4 * k_off * d4 / np.maximum(rho, w_gone) / np.maximum(range_, 1e-9) * px
             go = seen & (size > split)
             first = bare and level == 0
@@ -1154,7 +1180,8 @@ def walk(spec: Fractal, s, w: int, h: int, off=None, eye=None) -> Walk:
     return Walk(spec, M, p, zoom, d4, dist, w_gone, w_near, w_far, w_lost, top, faces,
                 whole, scale, origin, cat(got_s, (0,)), cat(got_o, (0, 4)), cat(got_a, (0,)),
                 cat(f_s, (0,)), cat(f_o, (0, 4)), cat(f_a, (0,)),
-                None if off is None else np.asarray(off, dtype=np.float64), oct_far, oct_near)
+                None if off is None else np.asarray(off, dtype=np.float64), oct_far, oct_near,
+                at)
 
 
 def frame(spec: Fractal, s, w: int, h: int, off=None, eye=None

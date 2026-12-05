@@ -227,12 +227,13 @@ def _fdraw(ctx, r, s, w=FW, h=FH, t=2.0, frames=1, spin=0.0, samples=0):
 
 
 def _cover(ctx, r, w=FW, h=FH):
-    """Where the last scene pass drew a face: (h, w) bools, top row first.
+    """Where the scene's last pass drew a face: (h, w) bools, top row first.
     (`_draw_cover` binds again what was bound before — a live
     framebuffer here, `_fdraw`'s window being released.)"""
     bound = ctx.framebuffer(color_attachments=[ctx.renderbuffer((1, 1), 4)])
     bound.use()
-    tex = r._draw_cover(w, h)
+    with r.scene_pass("scene"):
+        tex = r._draw_cover(w, h)
     got = np.frombuffer(tex.read(), dtype=np.uint8).reshape(h, w)[::-1] > 0
     return got
 
@@ -303,9 +304,8 @@ def _scene(ctx, r, s, t=2.0):
     copies.phase = t * copies.rate
     seen = []
     real = r._field
-    r._field = lambda c, w, h, place, extent=None: (
-        seen.append(_offsets(c, w, h, place)),
-        real(c, w, h, place) if extent is None else real(c, w, h, place, extent))[1]
+    r._field = lambda c, w, h, place, *rest: (
+        seen.append(_offsets(c, w, h, place)), real(c, w, h, place, *rest))[1]
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((LW, LH), 4)])
     fbo.use()
     ctx.viewport = (0, 0, LW, LH)

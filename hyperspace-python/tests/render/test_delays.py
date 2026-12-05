@@ -282,7 +282,7 @@ def test_the_history_never_holds_the_dim(ctx):
         out = _dim_frames(ctx, r, dim)
         kept, atlas = history(r)
         assert kept
-        scene = np.frombuffer(r.scene.tex.read(), dtype=np.uint8).copy()
+        scene = np.frombuffer(r.scene_pass_of("scene").target.tex.read(), dtype=np.uint8).copy()
         return out, atlas.copy(), scene
 
     _, held, _ = go(1.0, True)

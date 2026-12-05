@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/21",
+ "schema": "hyperspace.loadable/22",
  "name": "field-octaves",
  "note": "Perlin noise in octaves: Octaves' flow wired into Displace, so the shape swims in rounded lumps with finer ripples riding on them. The sub band pushes Roughness; the right hand's height pushes the Displace amount.",
  "graph": {"frame": "wired",

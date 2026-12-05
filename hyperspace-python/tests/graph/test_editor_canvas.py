@@ -177,9 +177,8 @@ def test_the_head_and_its_notes_stay_inside_the_page_and_move_no_node(
             rects.clear()
             frame(r.panel, "graph")
         head = {k: v for k, v in rects.items()
-                if k.endswith(("##graph", "##graph.areas", "##graph.canvas", "##wants"))}
-        assert {"2 devices missing##wants", ui_graph.AREAS_LABEL, ui_graph.TIDY_CHIP,
-                } <= set(head)
+                if k.endswith(("##graph", "##graph.canvas", "##wants"))}
+        assert {"2 devices missing##wants", ui_graph.TIDY_CHIP} <= set(head)
         said = [k.split("##")[0] for k in head if k.endswith("##graph.canvas")]
         full = ui_graph.canvas_words(st)
         assert said in ([full], [f"canvas: {len(ui_graph.CANVAS_TOGGLES)} on"])

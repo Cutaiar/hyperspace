@@ -18,8 +18,9 @@ it feels. So the handle is modelled as
   Each time the pad is held still its velocity is zeroed, so a double
   integral's drift cannot run on between moves; what drift a move gathers
   stays, and A puts the hand home. The wrist is **held on the screen**
-  (`box`: what the eye sees at depth 0, `box_for`, set from the frame by
-  `Renderer._poi_layer`; a default 16:9 before it), so what drift gathers
+  (`box`: what the camera of the scene the main output shows sees at
+  depth 0, `box_for`, set from the frame by `Renderer._poi_layer`; a
+  default 16:9 before it), so what drift gathers
   cannot take it out of the picture. `poi.hand` scales the push
   (2.5 world units a metre at 1); 0 is the wrist alone.
 - the *tip*, `HANDLE` world units out of the wrist along the pad's +z
@@ -64,8 +65,8 @@ the totem's turn still turns the shape as it flies.
 from gravity now (its heading straight ahead), the wrist home, the weight
 hanging still under the tip.
 
-A leaf but for `geometry.px_per_unit`: the registry and the pad are
-duck-typed.
+A leaf but for `geometry.camera_px_per_unit`: the registry, the pad and the
+camera are duck-typed.
 """
 
 from __future__ import annotations
@@ -74,7 +75,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Any
 
-from .geometry import EYE_DISTANCE, EYE_FOV, px_per_unit
+from .geometry import EYE_FOV, camera_px_per_unit
 
 GROUP = "poi"
 RESET_BUTTON = "S"
@@ -207,17 +208,19 @@ def from_gravity(up_body) -> list[list[float]]:
     return _rodrigues(_mul(axis, 1.0 / s), math.atan2(s, c))
 
 
-def box_for(w: float, h: float, fov: float = EYE_FOV,
-            distance: float = EYE_DISTANCE) -> list[float]:
-    """Half the width, half the height the eye sees at depth 0 through a
-    frame `w` × `h` px (`geometry.px_per_unit`), and `DEPTH_HALF`: the box
-    the hand and the shape are held in, world units from the screen's centre."""
+def box_for(w: float, h: float, camera=None) -> list[float]:
+    """Half the width, half the height `camera` (a `view.CameraState`, by
+    its pose and field of view; None the default camera) sees at the world
+    origin's depth through a frame `w` × `h` px
+    (`geometry.camera_px_per_unit`), and `DEPTH_HALF`: the box the hand and
+    the shape are held in, world units from the screen's centre."""
     w, h = max(float(w), 1.0), max(float(h), 1.0)
-    ppu = px_per_unit(w, h, fov, max(float(distance), 1e-6))
+    ppu = camera_px_per_unit(w, h, getattr(camera, "pose", None),
+                             float(getattr(camera, "fov", EYE_FOV)))
     return [max(BOX_MIN, w / 2.0 / ppu), max(BOX_MIN, h / 2.0 / ppu), DEPTH_HALF]
 
 
-DEFAULT_BOX = box_for(1920, 1080)      # a 16:9 output through the default eye
+DEFAULT_BOX = box_for(1920, 1080)      # a 16:9 output through the default camera
 
 
 # ---------------------------------------------------------------- the state

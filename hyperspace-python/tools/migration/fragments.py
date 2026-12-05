@@ -16,9 +16,10 @@ ids (`loadables.bitmap_ids`, on a current patch too); last, the shape node
 is the first to promise, then the faces pattern node `pattern.1` and its
 params `pattern.1.<key>` (`patternids.fragment`), which ``/10`` is the first
 to promise, then each scene's camera node (`cameraids.fragment`), which
-``/11`` is the first to promise, and last each geometry's copies as an
+``/11`` is the first to promise, then each geometry's copies as an
 instancing node (`instanceids.fragment`), which ``/12`` is the first to
-promise. A step that renames a group patch's group (`cameraids.GROUPS`: the
+promise, and last a hand mask's chosen camera as a wire into its `camera`
+(`handmaskids.fragment`), which ``/13`` is the first to promise. A step that renames a group patch's group (`cameraids.GROUPS`: the
 `camera` group of before ``/11`` is today's `transform`) runs only on a
 patch older than the version that renamed it, so a group named today is
 never renamed again.
@@ -32,7 +33,16 @@ from typing import Any
 from hyperspace import patches as P
 from hyperspace.patches import GROUP_KEY, KEYED, KIND, MODULE_KIND, MODULE_VERSION, SCHEMA
 
-from . import backdrops, cameraids, graphmigrate, idrule, instanceids, patternids, shapeids
+from . import (
+    backdrops,
+    cameraids,
+    graphmigrate,
+    handmaskids,
+    idrule,
+    instanceids,
+    patternids,
+    shapeids,
+)
 from .loadables import bitmap_ids, pan_world
 from .palettecompat import palette_slice
 from .retaper import fx_files, retaper_depths
@@ -214,7 +224,7 @@ def moved_note(src: str, dst: str, name: str, values: dict) -> str:
 
 def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = None,
             moved: dict | None = None) -> dict:
-    """Fragment `doc` as a ``patch/12``, a copy; one already current as it
+    """Fragment `doc` as a ``patch/13``, a copy; one already current as it
     is, less the bitmap's ids (`loadables.bitmap_ids`). `files`: the effect specs its depths are measured against
     (`retaper.fx_files`; the shader folder's when None); `notes`, given,
     takes what the lift says (`backdrops.fragment`'s rows kept onto a host's
@@ -260,6 +270,8 @@ def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = N
     # the cameras: a scene's eye its camera's, the groups renamed
     if start < CAMERA_NODE_VERSION:
         out = cameraids.fragment(out, notes)
-    # the copies, last of all: each geometry's an instancing node's
+    # the copies: each geometry's an instancing node's
     out = instanceids.fragment(out, notes, moved)
+    # a hand mask's camera choice, last of all
+    out = handmaskids.fragment(out, notes)
     return {**out, "schema": SCHEMA}

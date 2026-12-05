@@ -430,8 +430,10 @@ class Deck:
         return [
             (self, "deck", "Deck"),
             *([(r, "render", "Renderer"),
-               (r.scene, "render", "SceneTarget"),
-               (r.cover, "render", "CoverTarget"),
+               # the renderer's own pass and every scene's, each its targets
+               *(x for sp in r._all_passes()
+                 for x in ((sp, "render", "ScenePass"), (sp.target, "render", "SceneTarget"),
+                           (sp.cover, "render", "CoverTarget"))),
                (r.fx, "fx", "FxChain"),
                (r.fx.state, "fx", "FxState")] if r is not None else []),
             (self.view, "view", "ViewState"),

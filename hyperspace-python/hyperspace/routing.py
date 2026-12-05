@@ -209,14 +209,14 @@ is the driven value, not the idle one.
 The house presets carry the same routes on bases of 1, so a plane
 keeps its un-driven spin and a lane rides on top.
 
-The file (``bindings.json``, schema ``hyperspace.bindings/11``) holds the
+The file (``bindings.json``, schema ``hyperspace.bindings/12``) holds the
 **meta controller's controls**: the keys, the pad, and the
 invariant and global-layer MIDI rows — never a performer row, a
 patch-layer row, the macros or any values; those are the loaded
 loadable patch's (loadable.py), and the table holds them in memory only
 (`is_meta_row`, `to_json`):
 
-  {"schema": "hyperspace.bindings/11", "profile": "apc40",
+  {"schema": "hyperspace.bindings/12", "profile": "apc40",
    "bindings": [{"source": "key:RIGHT", "target": "shape.1.form",
                  "op": "step", "value": 1},
                 {"source": "cc:*:16", "target": "band.sel.trim", "op": "abs",
@@ -313,8 +313,8 @@ from .routing_sources import (  # noqa: F401
 )
 from .view import before_id_rule
 
-SCHEMA = "hyperspace.bindings/11"
-SCHEMA_VERSION = 11
+SCHEMA = "hyperspace.bindings/12"
+SCHEMA_VERSION = 12
 FILE = "bindings.json"
 # the factory meta table as a file (`write_factory`): what a fresh
 # bindings.json holds — outside library/, since it is no group's loadable patch
@@ -1736,7 +1736,7 @@ BAD_WORDS = ("{file}: {why} — this build reads the meta controller's rows of a
 
 def refusal(data: object, *, where: str = FILE) -> str | None:
     """Why `data`, the document of the file `where`, is not a binding table
-    this build reads, in words — None when it is: a ``hyperspace.bindings/11``
+    this build reads, in words — None when it is: a ``hyperspace.bindings/12``
     table whose rows are all the meta controller's (`is_meta_row`), none
     latching a held-only param (`latch_refusal`) and none scaled by anything
     but a shared meta param (`scale_refusal`), with no ``pad_layout`` (the
@@ -2099,7 +2099,7 @@ class Bindings:
         a table is given where their controls are free (`seed_factory`), in
         memory only: the load never writes the file, the next edit does.
 
-        The file must be one `refusal` passes: a ``hyperspace.bindings/11``
+        The file must be one `refusal` passes: a ``hyperspace.bindings/12``
         table of the meta controller's rows. Any other (an older schema, a
         loadable patch's part, a file that won't parse) is refused in words:
         the table is the factory's, `error` and `said` say why, and the file
@@ -2140,7 +2140,7 @@ class Bindings:
 
     @classmethod
     def from_json(cls, data: dict, path: Path | None = None) -> Bindings:
-        """A ``hyperspace.bindings/11`` document. One `refusal` refuses raises
+        """A ``hyperspace.bindings/12`` document. One `refusal` refuses raises
         ValueError in its words, like a file that won't parse. Two owners on
         a target keep the first, the rest in `dropped` — the referee, not a
         prompt, since nobody is asking."""

@@ -41,7 +41,7 @@ from typing import Any
 from hyperspace import config, surfaces
 from hyperspace.hands import core as hands_core
 
-from . import cameraids, idrule, instanceids, patternids, shapeids
+from . import cameraids, handmaskids, idrule, instanceids, patternids, shapeids
 
 # the old device tables, in their poll order: (section, kind, role; None: the
 # MIDI profile's name), and whether the kind was off with nothing said
@@ -187,12 +187,102 @@ _SCAN = re.compile(r'#[^\n]*|^[ \t]*\[\[?[^\]\n]*\]\]?|^[ \t]*(?:send|"send"|\'s
 _SEND_TABLES = ("[[devices]]", "[bridge]")
 
 
+# a send naming a hand mask's old camera choice: no param today, so dropped
+SEND_GONE = ("dropped send {send}: a hand mask's old camera choice, a wire into its "
+             "camera today, is no param to send")
+
+
+def _comma_in(text: str, lo: int, hi: int, last: bool = False) -> int | None:
+    """Where the comma between two items of a TOML array is in `text[lo:hi]`
+    (the gap between them: whitespace, newlines and comments), skipping
+    comments; the last one when `last`. None when the gap holds none."""
+    found = None
+    i = lo
+    while i < hi:
+        c = text[i]
+        if c == "#":
+            nl = text.find("\n", i, hi)
+            i = hi if nl < 0 else nl
+            continue
+        if c == ",":
+            if not last:
+                return i
+            found = i
+        i += 1
+    return found
+
+
+def _line_of(text: str, at: int) -> tuple[int, int]:
+    """The span of the line holding `at`, its newline included."""
+    lo = text.rfind("\n", 0, at) + 1
+    hi = text.find("\n", at)
+    return lo, len(text) if hi < 0 else hi + 1
+
+
+def _alone(text: str, s: int, e: int) -> bool:
+    """Whether `text[s:e]` stands alone on its line: only whitespace before
+    it, and after it only whitespace, a comma, or a comment (a CRLF line
+    too)."""
+    lo, hi = _line_of(text, s)
+    before, after = text[lo:s], text[e:hi]
+    return not before.strip() and re.fullmatch(
+        r"[ \t]*,?[ \t]*(#[^\r\n]*)?\r?\n?", after) is not None
+
+
+def _line_cut(text: str, s: int, e: int) -> tuple[int, int]:
+    """The span that takes `text[s:e]`, alone on its line (`_alone`), out:
+    the whole line, or with a comment after it, everything from `s` up to
+    the comment, which stays on its own line at the same indent."""
+    lo, hi = _line_of(text, s)
+    at = text.find("#", e, hi)
+    return (lo, hi) if at < 0 else (s, at)
+
+
+def _gone_spans(text: str, item: tuple[int, int], prev_end: int, next_start: int,
+                last_item: bool) -> list[tuple[int, int]]:
+    """The spans to cut to take array item `item` (start, end) out of
+    `text`: the item and the comma that follows it across whitespace and
+    comments (`next_start` the next item's or the closing bracket's start),
+    else the comma before it (`prev_end` the previous item's or the opening
+    bracket's end); its whole line when it stands alone on one."""
+    s, e = item
+    after = _comma_in(text, e, next_start)
+    before = None if after is not None or last_item and prev_end < 0 else (
+        _comma_in(text, prev_end, s, last=True))
+    spans = []
+    if _alone(text, s, e):
+        hi = _line_of(text, s)[1]
+        spans.append(_line_cut(text, s, e))
+        if after is not None and after >= hi:
+            spans.append((after, after + 1))
+    else:
+        if after is not None:
+            end = after + 1
+            gap = re.match(r"[ \t]*", text[end:])
+            tail = end + (gap.end() if gap and not text[e:after].strip() else 0)
+            if not text[e:after].strip():
+                spans.append((s, tail))
+            else:
+                spans += [(s, e), (after, after + 1)]
+        else:
+            if before is not None:
+                gap = text[before + 1:s]
+                spans.append((before, s if not gap.strip() else before + 1))
+            spans.append((s, e))
+    if before is not None and _alone(text, s, e):
+        spans.append((before, before + 1))
+    return spans
+
+
 def _source(x: Any) -> Any:
     """A device's send in today's ids: every node by the id rule
     (`idrule.source`), the shape's params `shape.1.<key>` (`shapeids.rename`),
     the faces pattern's `pattern.1.<key>` (`patternids.rename`), a scene's
     eye's its camera's `camera.<n>.<key>` (`cameraids.rename`), the copies'
-    their instancing node's `instances.<n>.<key>` (`instanceids.rename`)."""
+    their instancing node's `instances.<n>.<key>` (`instanceids.rename`). A
+    hand mask's old camera choice is no param today: it is left as it is
+    here, and dropped, said, from config.toml's text (`sends_text`) and from
+    a shared list (`devices_doc`)."""
     return instanceids.rename(
         cameraids.rename(patternids.rename(shapeids.rename(idrule.source(x)))))
 
@@ -219,8 +309,11 @@ def _sends_lifted(data: dict) -> dict:
     for t in _device_tables(out):
         if isinstance(t, dict) and "send" in t:
             send = t["send"]
-            t["send"] = ([_source(x) for x in send] if isinstance(send, list)
-                         else _source(send))
+            if isinstance(send, str) and handmaskids.old(send):
+                del t["send"]
+                continue
+            t["send"] = ([_source(x) for x in send if not handmaskids.old(x)]
+                         if isinstance(send, list) else _source(send))
     return out
 
 
@@ -257,9 +350,15 @@ def sends_text(text: str) -> tuple[str, list[str]]:
     old = tomllib.loads(text)
     send_tables = _SEND_TABLES[:1] if "devices" in old else _SEND_TABLES
     notes: list[str] = []
-    out: list[str] = []
-    pos = 0
+    # the edits, as (start, end, what goes there): a renamed send, and the
+    # spans that take a send on a hand mask's old camera choice out
+    edits: list[tuple[int, int, str]] = []
+    gone_at: list[int] = []
     table, armed, depth = "", False, 0
+    # (each send array's items, its brackets' ends, and the `send =` key of a
+    # send that is a string)
+    items: list[tuple[int, int, Any]] = []
+    opened, key_at = -1, -1
     for m in _SCAN.finditer(text):
         token = m.group(0)
         head = token.strip()
@@ -270,34 +369,83 @@ def sends_text(text: str) -> tuple[str, list[str]]:
             continue
         if head.lstrip("\"'").startswith("send") and head.endswith("=") and depth == 0:
             armed = table in send_tables
+            key_at = m.start() + len(token) - len(token.lstrip())   # (the key, past its indent)
             continue
         if token == "[":
             if armed or depth:
                 depth += 1
+                if depth == 1:
+                    opened, items = m.end(), []
             continue
         if token == "]":
             if depth:
                 depth -= 1
                 armed = armed and depth > 0
+                if depth == 0:
+                    edits += _gone_in(text, items, opened, m.start(), gone_at)
             continue
         if token[0] in "\"'" and (depth or armed):
             value = tomllib.loads(f"v = {token}")["v"]
             new = _source(value)
-            if new != value:
-                notes.append(f"send {value} is {new} (today's ids)")
-                out.append(text[pos:m.start()] + json.dumps(new))
-                pos = m.end()
+            if handmaskids.old(value):
+                notes.append(SEND_GONE.format(send=value))
+                if depth:
+                    items.append((m.start(), m.end(), value))
+                else:
+                    # a send that is the old choice alone: its whole line
+                    gone_at.append(m.start())
+                    if _alone(text, key_at, m.end()):
+                        lo, hi = _line_cut(text, key_at, m.end())
+                        edits.append((lo, hi, ""))
+            else:
+                if depth == 1:
+                    items.append((m.start(), m.end(), value))
+                if new != value:
+                    notes.append(f"send {value} is {new} (today's ids)")
+                    edits.append((m.start(), m.end(), json.dumps(new)))
             if not depth:
                 armed = False
-    out.append(text[pos:])
-    new_text = "".join(out)
-    got = tomllib.loads(new_text)
-    if not _same(got, _sends_lifted(old)):
-        stale = [f"{x} as {_source(x)}" for x in _sends(got) if _source(x) != x]
+    new_text = text
+    for lo, hi, put in sorted(set(edits), reverse=True):
+        new_text = new_text[:lo] + put + new_text[hi:]
+    want = _sends_lifted(old)
+    try:
+        got = tomllib.loads(new_text)
+    except tomllib.TOMLDecodeError:
+        got = None
+    if got is None or not _same(got, want):
+        lines = [text.count("\n", 0, at) + 1 for at in gone_at]
+        if lines:
+            raise ValueError("a device's send names a hand mask's old camera choice where this "
+                             "tool cannot cut it: delete it by hand, "
+                             + ", ".join(f"line {n}" for n in lines) + " of config.toml")
+        stale = [f"{x} as {_source(x)}" for x in _sends(got or {}) if _source(x) != x]
         raise ValueError("a device's send is written in a form this tool does not rewrite "
                          "(an inline table, a dotted key): edit it by hand, "
                          + (", ".join(stale) or "each param by the id rule"))
     return new_text, notes
+
+
+def _gone_in(text: str, items: list[tuple[int, int, Any]], opened: int, closed: int,
+             gone_at: list[int]) -> list[tuple[int, int, str]]:
+    """The cuts that take each item naming a hand mask's old camera choice
+    out of one send array (`items`: each item's span and value; `opened`
+    the end of its `[`, `closed` the start of its `]`), the items' starts
+    put in `gone_at`."""
+    out = []
+    for k, (s, e, value) in enumerate(items):
+        if not handmaskids.old(value):
+            continue
+        gone_at.append(s)
+        prev_end = items[k - 1][1] if k else opened
+        next_start = items[k + 1][0] if k + 1 < len(items) else closed
+        # (the comma before it is taken only when no comma follows it, and
+        # never when the item before is itself cut: that one takes its own)
+        prev_gone = k > 0 and handmaskids.old(items[k - 1][2])
+        out += [(lo, hi, "") for lo, hi in _gone_spans(
+            text, (s, e), prev_end if not prev_gone else -1, next_start,
+            last_item=prev_gone)]
+    return out
 
 
 def config_text(text: str) -> tuple[str, list[str]]:
@@ -447,7 +595,9 @@ def devices_doc(doc: dict) -> dict | None:
     for e in entries:
         send = e.get("send")
         if isinstance(send, list):
-            e["send"] = [_source(x) for x in send]
+            e["send"] = [_source(x) for x in send if not handmaskids.old(x)]
+        elif isinstance(send, str) and handmaskids.old(send):
+            del e["send"]
         elif isinstance(send, str):
             e["send"] = _source(send)
     return None if out == doc else out

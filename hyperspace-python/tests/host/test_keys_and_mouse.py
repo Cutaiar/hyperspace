@@ -238,8 +238,8 @@ def test_the_mouse_orbits_pans_and_zooms_on_the_base(fake):
     fake.cursor = (150.0, 110.0)
     mouse.poll(shift=True)
     # the pan is in world units — the cursor's px over the px a
-    # unit spans at the origin through the eye
-    unit = app._px_per_unit(view, *g.get_window_size("render"))
+    # unit spans at the origin through the default camera (no deck: no scene shown)
+    unit = app._px_per_unit(None, *g.get_window_size("render"))
     assert (pan_x.base, pan_y.base) == pytest.approx((10.0 / unit, -10.0 / unit))
     # letting go ends it; the wheel zooms
     fake.buttons.clear()

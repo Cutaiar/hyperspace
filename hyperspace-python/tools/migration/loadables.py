@@ -1,5 +1,5 @@
 """A whole loadable patch, of any schema the ladder knows, as its
-``hyperspace.loadable/21``.
+``hyperspace.loadable/22``.
 
 `migrate` runs, in order, what the app's load ran on an old file before it
 read only the current schema:
@@ -19,13 +19,14 @@ read only the current schema:
    composites, then the retired Hue cycle, look-back and dream as their parts,
    the shape's names and state (`shapeids.loadable`), the faces pattern's
    names (`patternids.loadable`), each scene's camera node
-   (`cameraids.loadable`) and last each geometry's copies as an instancing
-   node (`instanceids.loadable`);
+   (`cameraids.loadable`), each geometry's copies as an instancing node
+   (`instanceids.loadable`) and last a hand mask's chosen camera as a wire
+   into its `camera` (`handmaskids.loadable`);
 7. a route's `scale` settled (`route_scales`, said);
 8. the one bitmap file's ids (`bitmap_ids`, said), its alpha then named as
    the faces pattern's (`patternids.loadable`).
 
-A file already at ``/21`` comes back as it is, but for the steps keyed on
+A file already at ``/22`` comes back as it is, but for the steps keyed on
 its content: the retired Hue cycle, look-back and dream (`retired_words`),
 the route scales and the bitmap ids. The result is the document
 the app then loads (`hyperspace.headless.resave`); the app's own save of it
@@ -92,7 +93,7 @@ class Show:
 
 @dataclass
 class Migrated:
-    """A migrated loadable patch: the document at ``/21``, the notes the
+    """A migrated loadable patch: the document at ``/22``, the notes the
     migration said, the line saying it was migrated ("" for a file already
     current), and the look ids the show handed on (a leftover the graph does
     not declare is the show's, not the patch's)."""
@@ -270,14 +271,14 @@ def route_scales(doc: dict) -> tuple[dict, list[str]]:
 
 
 def is_current(doc: Any) -> bool:
-    """Whether `doc` is already a ``hyperspace.loadable/21``."""
+    """Whether `doc` is already a ``hyperspace.loadable/22``."""
     return isinstance(doc, dict) and doc.get("schema") == schema.SAVE_SCHEMA
 
 
 def migrate(doc: dict, *, specs: graphmigrate.Specs | None = None, files: dict | None = None,
             show: Show | None = None, clouds: tuple[str, ...] = ()) -> Migrated:
     """`doc` (a loadable patch of any schema the ladder knows) as its
-    ``/21``, a copy. `specs`: each effect file's `(@order, @mix)`
+    ``/22``, a copy. `specs`: each effect file's `(@order, @mix)`
     (`graphmigrate.specs_of`; the shader folder's when None); `files`: the
     effect specs the depths are measured against (`retaper.fx_files`; the retired
     files' are added, `retired.with_retired`); `show`:

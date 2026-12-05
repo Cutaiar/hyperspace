@@ -416,7 +416,7 @@ def test_the_echoes_carry_the_faces_effects(ctx):
         kept, atlas = history(r)
         assert kept
         return (atlas.astype(int),
-                np.frombuffer(r.scene.tex.read(), dtype=np.uint8).astype(int))
+                np.frombuffer(r.scene_pass_of("scene").target.tex.read(), dtype=np.uint8).astype(int))
 
     atlas, scene = run(FxState())
     on_frame = FxState()

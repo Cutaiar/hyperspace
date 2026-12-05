@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from . import fractal
-from .geometry import face_triangles, face_uvs, geom, shape_world, turned_depth
+from .geometry import camera_axes, face_triangles, face_uvs, geom, shape_world, turned_depth
 
 
 @dataclass(eq=False)
@@ -77,7 +77,12 @@ class Fixed:
         g = geom(i)
         P, w4, pd = shape_world(i, s.ang, s.yaw, s.pitch, d4=s.depth4,
                                 flat=getattr(s, "held", False), body=getattr(s, "body", None))
-        if offset is not None:
+        back = seen_from(eye)
+        if back is not None:
+            # a turned camera: a 3D shape sorts and cues on its depth toward
+            # that camera (after the offset's turn); a 4D shape's cue stays its w
+            pd = turned_depth(i, P, pd, offset, back)
+        elif offset is not None:
             # a turned offset turns a 3D shape before
             # the painter sort and the depth cue read its depth, so it sorts and
             # shades by where it is now; a 4D shape's cue stays its w
@@ -123,6 +128,18 @@ class Fractal:
                           _faces=lambda: (np.zeros((0, 4), np.int32), np.zeros((0, 3, 2)), None))
 
 
+def seen_from(eye) -> np.ndarray | None:
+    """The back axis of camera `eye` (a `view.CameraState`; None the
+    default camera) in the world, or None while it is the default camera's
+    +z: the direction a shape's painter sort and depth cue read its depth
+    along (`geometry.turned_depth`)."""
+    pose = getattr(eye, "pose", None)
+    if pose is None:
+        return None
+    back = camera_axes(pose)[1][:, 2]
+    return None if back[0] == 0.0 and back[1] == 0.0 and back[2] == 1.0 else back
+
+
 def drawn_offset(s, world_off=None, bounded: bool = True):
     """The offset the scene pass composes after the shape's own geometry (a
     4×4 in the home's frame, as `world.World.offset_matrix`; None the
@@ -156,6 +173,7 @@ def provider(i: int, by_geom: bool = False) -> Fixed | Fractal:
 
 def frame(s, w: int, h: int, offset=None, eye=None) -> ShapeFrame:
     """The shape `s` (a `view.ShapeState`) shows this frame, seen through
-    `eye` (a `view.CameraState`: the first scene's, `view.scene_camera`;
-    None the default camera) — `provider(s.form).frame`."""
+    `eye` (a `view.CameraState`: the camera of the scene it is drawn for;
+    None the default camera), which its painter sort, its depth cue and a
+    fractal's cull read — `provider(s.form).frame`."""
     return provider(s.form, by_geom=not hasattr(s, "dive")).frame(s, w, h, offset, eye)

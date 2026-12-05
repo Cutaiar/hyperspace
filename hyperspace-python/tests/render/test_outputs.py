@@ -221,7 +221,7 @@ def test_a_capped_frame_is_drawn_smaller_and_shown_whole_on_output_one(ctx):
         shape_of(s).ang = [a + 0.05 for a in shape_of(s).ang]
         r.draw_outputs(s, W, H, 2.0, vs, t_now=2.0 + k / 30)
     assert ctx.error == "GL_NO_ERROR"
-    assert r.scene.size == (W, H) and r.stats["direct"] is False
+    assert r.scene_pass_of("scene").target.size == (W, H) and r.stats["direct"] is False
     big = px(ctx, vs[0].target)
     assert big.shape == (2 * H, 2 * W, 4)
     down = big.reshape(H, 2, W, 2, 4).mean(axis=(1, 3))
@@ -230,7 +230,7 @@ def test_a_capped_frame_is_drawn_smaller_and_shown_whole_on_output_one(ctx):
     # uncapped, the same framebuffer draws at its own size, direct
     r.max_frame = None
     r.draw_outputs(s, W, H, 2.0, vs, t_now=3.0)
-    assert r.scene.size == (2 * W, 2 * H) and r.stats["direct"] is True
+    assert r.scene_pass_of("scene").target.size == (2 * W, 2 * H) and r.stats["direct"] is True
 
 
 @pytest.mark.slow
