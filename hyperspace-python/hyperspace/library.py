@@ -1352,7 +1352,7 @@ class Install:
                 self.modules[group] = {k: v for k, v in doc.items()
                                        if k not in ("schema", "group")}
         try:
-            self.write()
+            path = self.write()
         except (LibraryError, OSError):
             # nothing was written (a backup that could not be made, a full
             # disk): the show is still the one it was, under its own name
@@ -1360,7 +1360,7 @@ class Install:
             raise
         lib.say(f"install: saved {self.name}")
         lib.remember(self.stem)
-        return self.path
+        return path
 
     def write(self) -> Path:
         """Write the document as held — the bank's autosave. A show never
@@ -1374,8 +1374,10 @@ class Install:
         path, name = self.path, self.name
         if path is None:
             path = self.path_for(name)
-            if path.exists():
-                name = next_name(name, {slug(n) for n in self.list()})
+            taken = {slug(n) for n in self.list()}
+            while path.exists():   # the listing, and the volume's own lookup (its case rules)
+                taken.add(slug(name))
+                name = next_name(name, taken)
                 path = self.path_for(name)
         try:
             old = json.loads(path.read_text()) if path.is_file() else None

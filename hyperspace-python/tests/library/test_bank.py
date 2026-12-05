@@ -128,3 +128,19 @@ def test_a_bank_save_on_an_unsaved_show_never_takes_an_existing_installs_file(ri
     assert taken.read_text() == text
     assert pr.name == f"{library.UNTITLED} 2" and pr.path == pr.path_for(pr.name)
     assert json.loads(pr.path.read_text())["name"] == pr.name and pr.bank[0] == "PATCH 1"
+
+
+def test_an_unsaved_shows_free_name_skips_a_file_the_listing_misses(rig, monkeypatch):
+    """On a case-insensitive volume ``untitled-2.JSON`` is not in the
+    ``.json`` listing but is the file ``untitled-2.json`` opens: the free
+    name is checked by the volume's own lookup too."""
+    pr = rig.lib.install
+    pr.new()
+    first, second = pr.path_for(library.UNTITLED), pr.path_for(f"{library.UNTITLED} 2")
+    first.parent.mkdir(parents=True, exist_ok=True)
+    first.write_text("{}")
+    second.write_text("{}")
+    monkeypatch.setattr(type(pr), "list", lambda self: [library.UNTITLED])
+    pr.write()
+    assert first.read_text() == second.read_text() == "{}"
+    assert pr.name == f"{library.UNTITLED} 3" and pr.path == pr.path_for(pr.name)
