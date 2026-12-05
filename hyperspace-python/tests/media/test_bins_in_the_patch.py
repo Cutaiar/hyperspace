@@ -105,6 +105,7 @@ def test_editing_a_bin_marks_the_patch_unsaved(rig):
 
 def test_undoing_a_load_puts_the_bins_back(tmp_path):
     r = undo_boot(tmp_path / "home")
+    have_channels(r, "a")
     m = r.reg.media
     m.assign("a", 0, "shared:before.png")
     settle(r)
