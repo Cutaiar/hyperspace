@@ -69,6 +69,22 @@ def test_a_twenty_one_wires_the_chosen_camera_and_drops_what_drove_the_choice():
     assert handmaskids.loadable(out) is out
 
 
+def test_only_what_refers_to_the_choice_goes_a_name_like_it_stays():
+    doc = _twenty_one(
+        groups=[{"id": "group.1", "name": "handmask.1.eye", "open": False,
+                 "nodes": ["render:handmask.1", "render:cut.1"]}],
+        macros={"macro.1": {"label": "handmask.1.eye", "subs": [
+            {"depth": {"source": "lane:0", "target": "handmask.1.eye"}, "from": 0, "to": 1},
+            {"depth": {"source": "lane:1", "target": "handmask.1.grow"}, "from": 0, "to": 1}]}})
+    got = loadables.migrate(copy.deepcopy(doc))
+    # a group (and a macro) named like the retired id keeps its name and members
+    assert got.doc["groups"] == doc["groups"]
+    assert got.doc["macros"]["macro.1"]["label"] == "handmask.1.eye"
+    # the depth subscriber on the retired route goes with the route, said; the other stays
+    assert got.doc["macros"]["macro.1"]["subs"] == [doc["macros"]["macro.1"]["subs"][1]]
+    assert any("depth subscriber on the row lane:0 → handmask.1.eye" in n for n in got.notes)
+
+
 def test_a_choice_of_a_camera_the_look_does_not_hold_is_no_wire_and_said():
     doc = _twenty_one()
     doc["values"]["handmask.1.eye"] = 3
@@ -136,12 +152,30 @@ HEAD = '# my rig\n[[devices]]\nkind = "bridge"\nrole = "b"\n'
     # the list's only element, and a send that is the choice alone
     ('send = ["param:handmask.3.eye"]\n', 'send = []\n'),
     ('send = "param:handmask.3.eye"\nchannel = 2\n', 'channel = 2\n'),
+    # a comment between the item and its comma, the comma on the next line
+    ('send = ["param:handmask.3.eye"  # gone\n  , "param:delay.1.hz"]\n',
+     'send = [  # gone\n   "param:delay.1.hz"]\n'),
+    # the id spelled with an escape, and in a literal string
+    ('send = ["param:handmask.3.\\u0065ye", "param:delay.1.hz"]\n',
+     'send = ["param:delay.1.hz"]\n'),
+    ("send = ['param:delay.1.hz', 'param:handmask.3.eye']  # two\n",
+     "send = ['param:delay.1.hz']  # two\n"),
 ])
 def test_a_send_on_the_choice_is_dropped_from_config_and_said(send, want):
     new, notes = machine.config_text(HEAD + send)
     assert new == HEAD + want
     assert len(notes) == 1 and "dropped send param:handmask.3.eye" in notes[0]
     assert machine.config_text(new) == (new, [])
+
+
+def test_only_a_devices_send_is_cut_and_a_send_it_cannot_cut_is_refused_whole():
+    # the id anywhere but a device's send is left as it is
+    text = HEAD + 'send = ["param:delay.1.hz"]\nnote = "param:handmask.3.eye"\n'
+    assert machine.config_text(text) == (text, [])
+    # a send in an inline table is not one this tool cuts: refused, never written broken
+    with pytest.raises(ValueError, match="by hand"):
+        machine.config_text('devices = [{kind = "bridge", role = "b", '
+                            'send = "param:handmask.3.eye"}]\n')
 
 
 def test_a_devices_send_on_the_choice_is_dropped_from_the_shared_list():

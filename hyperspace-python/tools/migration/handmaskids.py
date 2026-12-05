@@ -44,10 +44,23 @@ def old(x: Any) -> bool:
     return bool(_OLD.fullmatch(x.removeprefix("param:")))
 
 
+# the fields of an entry that hold a param's id or a port: a row's and a
+# route's ends, a macro or modifier subscriber's param, a wire's ends, a
+# patch port's end and what it was — never a name, a label or a note
+REFS = ("source", "target", "base", "param", "from", "to", "was")
+# an entry's field holding a route by its ends: a macro subscriber's depth
+NESTED = ("depth",)
+
+
 def _named(e: Any) -> str | None:
-    """The old id a row, wire, port or sub names among its own strings, or None."""
+    """The old id a row, wire, port or subscriber names in its reference
+    fields (`REFS`, and those of a route it holds, `NESTED`), or None; a
+    bare string, itself."""
     if isinstance(e, dict):
-        return next((v for v in e.values() if old(v)), None)
+        got = next((e[k] for k in REFS if old(e.get(k))), None)
+        if got is not None:
+            return got
+        return next((x for k in NESTED if (x := _named(e.get(k))) is not None), None)
     return e if old(e) else None
 
 
@@ -74,6 +87,8 @@ def _strip(v: Any, notes: list[str], what: str = "an entry") -> Any:
 
 
 def _what(e: Any, where: str) -> str:
+    if isinstance(e, dict) and isinstance(e.get("depth"), dict):
+        return f"the depth subscriber on {_what(e['depth'], where)}"
     if isinstance(e, dict) and "from" in e and "to" in e:
         return f"the wire {e['from']} → {e['to']}"
     if isinstance(e, dict) and "source" in e and "target" in e:
