@@ -60,6 +60,19 @@ def test_the_block_is_beside_the_heads_rows_and_under_them_when_narrow(pane):  #
     assert ui_graph.tempo_beside(3 * (ui_tempo.BLOCK_W + ui_graph.TEMPO_GAP))
 
 
+def test_the_details_chip_measures_the_page_not_the_rows_beside_the_block(pane,  # noqa: F811
+                                                                         monkeypatch):
+    _r, d = pane
+    page: list[float] = []
+    chip: list[float] = []
+    beside, real = ui_graph.tempo_beside, ui_graph.beside_chip
+    monkeypatch.setattr(ui_graph, "tempo_beside", lambda w: page.append(w) or beside(w))
+    monkeypatch.setattr(ui_graph, "beside_chip",
+                        lambda selected, width, on: chip.append(width) or real(selected, width, on))
+    d.run(d.wait(1))
+    assert beside(page[-1]) and chip[-1] == page[-1]
+
+
 @pytest.mark.parametrize("n, accents, width", [(4, (0,), 156.0), (7, (0, 2, 4), 156.0),
                                                 (12, (0, 3, 6, 9), 156.0)])
 def test_the_bars_segments_fill_the_foot_with_a_wider_gap_where_a_group_starts(n, accents,

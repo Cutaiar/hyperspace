@@ -27,6 +27,7 @@ from hyperspace import (
     tempo,
     ui,
     ui_desk,
+    ui_graph,
     ui_seq,
     undo,
 )
@@ -505,3 +506,14 @@ def test_the_on_screen_desk_shows_the_page(rig, seq):
     assert ui_desk.lit(table)["G1·3"].target == "preset.select"
     assert ui_desk.mappable(table, c) is not None and ui_desk.PAGE_OWNS not in \
         ui_desk.mappable(table, c)
+
+
+@pytest.mark.parametrize("avail, lane_w, floor", [
+    (ui_graph.SIDE_MIN - ui_graph.GRIP_W - 16.0, ui_seq.LANE_W_NARROW, ui_seq.CELL_MIN),
+    (ui_seq.ROOMY, ui_seq.LANE_W, 16.0)])
+def test_every_step_of_the_span_fits_the_width_the_grid_is_given(avail, lane_w, floor):
+    for steps in range(1, sequencer.STEPS + 1):
+        cw, cg = ui_seq.cell_w(avail, lane_w, floor, steps)
+        assert lane_w + ui_seq.GAP + steps * cw + (steps - 1) * cg <= avail + 1e-6, steps
+        assert cw > 0 and (cw >= floor or cg == ui_seq.GAP_TIGHT)
+    assert ui_seq.cell_w(1000.0, lane_w, floor, 8) == (ui_seq.CELL, ui_seq.GAP)

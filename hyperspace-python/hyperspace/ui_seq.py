@@ -70,6 +70,7 @@ from .view import RED as RED_RGB
 
 CELL = 48.0           # a step cell's height, and its width where the page has room
 GAP = 4.0             # between cells
+GAP_TIGHT = 1.0       # between columns, where the span's steps fit no other way
 HEAD_H = 18.0         # the step-number row over the grid
 LANE_W = 72.0         # the row-label column: lane · mute over the env picker
 SPAN_W = 96.0         # the span picker
@@ -261,7 +262,8 @@ def _grid(panel, seq, envs) -> None:
     # the page's layout, or the side pane's: a narrower lane column and
     # thinner cells, the span's steps always across
     lane_w, floor = (LANE_W, 16.0) if avail >= ROOMY else (LANE_W_NARROW, CELL_MIN)
-    cw = max(floor, min(CELL, (avail - lane_w - GAP * steps) / steps))
+    cw, cg = cell_w(avail, lane_w, floor, steps)
+    pitch = cw + cg
     ch = CELL
     o = imgui.get_cursor_screen_pos()
     x0 = o.x + lane_w + GAP
@@ -270,31 +272,45 @@ def _grid(panel, seq, envs) -> None:
     head = seq.playhead if seq.playhead is not None and seq.playhead < length else None
     # the playhead's column, under the cells: a red tint and a red frame
     if head is not None:
-        cx = x0 + head * (cw + GAP)
+        cx = x0 + head * pitch
         a = imgui.ImVec2(cx - 2, o.y)
         b = imgui.ImVec2(cx + cw + 2, gy + lanes * (ch + GAP) - GAP + 2)
         dl.add_rect_filled(a, b, ui.u32(TINT), 6.0)
         dl.add_rect(a, b, ui.u32(ui.RED), 6.0, 2.0)
-    _heads(panel, seq, x0, o.y, cw, steps, length)
+    _heads(panel, seq, x0, o.y, cw, pitch, steps, length)
     sel = selected_lane(panel, seq)
     for li in range(lanes):
         y = gy + li * (ch + GAP)
         _lane_label(panel, seq, envs, li, o.x, y, ch, li == sel, lane_w)
         for si in range(steps):
-            _cell(panel, seq, li, si, x0 + si * (cw + GAP), y, cw, ch, si >= length)
+            _cell(panel, seq, li, si, x0 + si * pitch, y, cw, ch, si >= length)
     # the grid's extent as one item, so the page lays out below it
     imgui.set_cursor_screen_pos(o)
-    imgui.dummy(imgui.ImVec2(lane_w + GAP + steps * (cw + GAP) - GAP,
+    imgui.dummy(imgui.ImVec2(lane_w + GAP + steps * pitch - cg,
                              HEAD_H + GAP + lanes * (ch + GAP) - GAP))
 
 
-def _heads(panel, seq, x0: float, y: float, cw: float, steps: int, length: int) -> None:
+def cell_w(avail: float, lane_w: float, floor: float, steps: int) -> tuple[float, float]:
+    """A step cell's width and the gap between columns, for `steps` columns
+    beside a `lane_w` lane column in `avail` px: at most `CELL` wide, `GAP`
+    apart while a cell keeps `floor`; past that the columns close to
+    `GAP_TIGHT` and the cells thin, so every step stays inside `avail`."""
+    cw = 0.0
+    for cg in (GAP, GAP_TIGHT):
+        cw = min(CELL, (avail - lane_w - GAP - cg * (steps - 1)) / steps)
+        if cw >= floor:
+            return cw, cg
+    return max(1.0, cw), GAP_TIGHT
+
+
+def _heads(panel, seq, x0: float, y: float, cw: float, pitch: float, steps: int,
+           length: int) -> None:
     """The step numbers: a click on k sets the length to k (clip stop k)."""
     a = panel.reg[f"{SEQ_GROUP}.length"]
     dl = imgui.get_window_draw_list()
     imgui.push_font(ui._FONTS["micro"], ui.FONT_MICRO)
     for si in range(steps):
-        x = x0 + si * (cw + GAP)
+        x = x0 + si * pitch
         imgui.set_cursor_screen_pos(imgui.ImVec2(x, y))
         imgui.pop_font()
         hit = imgui.invisible_button(f"##seq.head.{si + 1}", imgui.ImVec2(cw, HEAD_H))

@@ -1632,7 +1632,7 @@ def _head(panel, st: dict, view: graphview.View, selected: bool = False) -> None
     is on a line of its own under them, at the right."""
     width = imgui.get_content_region_avail().x
     if not ui_tempo.shown(panel):
-        _head_rows(panel, st, view, selected)
+        _head_rows(panel, st, view, selected, width)
         return
     if tempo_beside(width):
         flags = (imgui.WindowFlags_.no_scrollbar | imgui.WindowFlags_.no_scroll_with_mouse
@@ -1640,20 +1640,23 @@ def _head(panel, st: dict, view: graphview.View, selected: bool = False) -> None
         # a child, so the rows wrap at their own width: every chip asks the room left
         if imgui.begin_child("##graph.head", imgui.ImVec2(width - ui_tempo.BLOCK_W - TEMPO_GAP, 0),
                              imgui.ChildFlags_.auto_resize_y, flags):
-            _head_rows(panel, st, view, selected)
+            _head_rows(panel, st, view, selected, width)
         imgui.end_child()
         imgui.same_line(0.0, TEMPO_GAP)
     else:
-        _head_rows(panel, st, view, selected)
+        _head_rows(panel, st, view, selected, width)
         imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + imgui.get_content_region_avail().x
                                - ui_tempo.BLOCK_W)
     ui_tempo.block(panel)
 
 
-def _head_rows(panel, st: dict, view: graphview.View, selected: bool = False) -> None:
+def _head_rows(panel, st: dict, view: graphview.View, selected: bool = False,
+               page: float | None = None) -> None:
     """Two rows: the deck row, then the canvas's own
     — patches, Turbo Tidy, the **areas** and **canvas** menus, the warnings, and
-    what the page says in what is left. A page too narrow for a chip wraps it."""
+    what the page says in what is left. A page too narrow for a chip wraps it.
+    `page` is the whole page's width, which places the details (`beside_chip`);
+    the rows wrap at their own."""
     width = imgui.get_content_region_avail().x
     _deck_row(panel, st, width)
     if _patches_chip(panel):                # the browser
@@ -1661,7 +1664,7 @@ def _head_rows(panel, st: dict, view: graphview.View, selected: bool = False) ->
     _tidy_chip(st)
     ui.beside(ui.chip_w(AREAS_LABEL))
     _areas_menu(st)
-    label = beside_chip(selected, width, st["beside"])
+    label = beside_chip(selected, width if page is None else page, st["beside"])
     if label is not None:
         ui.beside(ui.chip_w(label))
         if ui.chip(f"{label}##graph"):

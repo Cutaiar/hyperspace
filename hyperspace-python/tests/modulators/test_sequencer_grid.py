@@ -129,6 +129,21 @@ def test_swing_fires_odd_steps_late():
         [k * STEP_S + (late if k % 2 else 0.0) for k in range(9)])
 
 
+def test_swing_leaves_every_downbeat_of_an_odd_bar_on_time():
+    clock = Clock(bpm=120.0, now=lambda: 0.0)
+    clock.set_meter(METERS.index("7/8"))
+    clock.trigger(0.0)
+    seq = Sequencer()
+    seq.run, seq.swing = True, 0.5
+    seq.lanes[0].steps[0] = 1.0
+    fired: list[float] = []
+    t = 0.0
+    while t < 10.6:                               # three downbeats of 7/8 at 120
+        seq.step(t, clock, lambda li, env, at, v: fired.append(round(at, 6)))
+        t += 1 / 60
+    assert fired == [0.0, 3.5, 7.0, 10.5]
+
+
 def test_a_length_under_eight_wraps():
     clock, seq, log = rig()
     seq.length = 3

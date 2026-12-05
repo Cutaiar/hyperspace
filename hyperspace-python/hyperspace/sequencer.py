@@ -23,12 +23,12 @@ Per sequencer (all global):
   length  1–16: the pattern wraps after this many steps, and never later
           than the span's last (`pattern`): a length past the span plays
           the whole span, and comes back when a meter or a span has room
-  swing   0–0.5 of a step: how late every odd step lands
+  swing   0–0.5 of a step: how late every odd step of the span lands
   gate    0.05–1 of a step: how long a fired gate-mode envelope holds
           before it releases (`gate_seconds`; a one-shot ignores it)
   run     the transport; meta controller state, never in a loadable patch
 
-Per lane: the eight steps, `mute`, and `env`, the envelope it fires —
+Per lane: the sixteen steps, `mute`, and `env`, the envelope it fires —
 lane l fires envelope l by default.
 
 **The position is the clock's, never integrated.** ``s(t) = (clock.beat(t)
@@ -192,21 +192,28 @@ class Sequencer(writes.Observed):
 
     # ---- the grid in step units ----
 
-    def boundary(self, k: int) -> float:
-        """Where step k starts, in steps: odd steps sit `swing` late."""
-        return k + (self.swing if k % 2 else 0.0)
+    @staticmethod
+    def offbeat(k: int, cycle: int = STEPS) -> bool:
+        """Whether step k swings: an odd step of its span's cycle of
+        `cycle` steps, so the cycle's first step is on time even when the
+        cycle is odd (seven steps of 7/8)."""
+        return (k % cycle) % 2 == 1
 
-    def reached(self, s: float) -> int:
+    def boundary(self, k: int, cycle: int = STEPS) -> float:
+        """Where step k starts, in steps: an offbeat sits `swing` late."""
+        return k + (self.swing if self.offbeat(k, cycle) else 0.0)
+
+    def reached(self, s: float, cycle: int = STEPS) -> int:
         """The last step whose boundary s has reached."""
         f = math.floor(s)
-        if f % 2 and s < f + self.swing:
+        if self.offbeat(f, cycle) and s < f + self.swing:
             return f - 1
         return f
 
     def time_of(self, k: int, clock) -> float:
         """t_k: the clock time step k's boundary falls on — tempo.py's
         ``beat(t) = (t − t0) · bpm / 60 + nudge`` inverted."""
-        beat = self.boundary(k) / self.steps_per_beat(clock) - self.shift
+        beat = self.boundary(k, self.columns(clock)) / self.steps_per_beat(clock) - self.shift
         return clock.t0 + (beat - clock.nudge) * 60.0 / clock.bpm
 
     # ---- the frame ----
@@ -237,7 +244,8 @@ class Sequencer(writes.Observed):
             self.shift = -clock.beat(t)
             restart = True
         s = (clock.beat(t) + self.shift) * spb
-        k = self.reached(s)
+        cycle = self.columns(clock)
+        k = self.reached(s, cycle)
         if restart:
             # step 0's boundary is the trigger's time, and it fires this call
             # even when the float puts s a hair under 0 (the nudge folded in)
@@ -245,7 +253,7 @@ class Sequencer(writes.Observed):
         elif self.k_last is None or spb != self.last_spb:
             # first call, or a new span: start at the next boundary — one
             # exactly now counts, so a fresh clock at beat 0 fires step 0
-            self.k_last = k - 1 if s == self.boundary(k) else k
+            self.k_last = k - 1 if s == self.boundary(k, cycle) else k
         self.last_spb = spb
 
         self.stopped = self.was_running and not running
