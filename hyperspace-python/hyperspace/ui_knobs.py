@@ -18,8 +18,9 @@ direction (`_DIR`): a caller hands each its value and gets back
 ``(changed, value)``, or hands a small state object it updates in place.
 
 The pure rules each knob turns by (`angle`, `log_t`, `ticks`, `detent`,
-`snap`, `wrap`, `ring_index`, `catch`, `window`, `zone`) import nothing of
-imgui's state, so they are tested without a frame.
+`snap`, `wrap`, `ring_index`, `catch`, `window`, `zone`) are `ui_dial`'s,
+which the panel's param knob (`ui_fields.dial`) turns by too; the strokes
+along a throw are `ui_fields.arc`.
 
 Colours: `AMBER` a value the hand set, `CYAN` the modulation on it and
 the effective value, `BLUE` a second param sharing a knob.
@@ -33,6 +34,22 @@ from dataclasses import dataclass
 from imgui_bundle import imgui
 
 from . import ui, ui_fields
+from .ui_dial import (
+    SWEEP,
+    angle,
+    catch,
+    clamp,
+    detent,
+    log_t,
+    log_v,
+    ring_index,
+    snap,
+    step_t,
+    ticks,
+    window,
+    wrap,
+    zone,
+)
 
 AMBER = ui.CAUTION
 CYAN = imgui.ImVec4(0.36, 0.84, 0.95, 1.0)
@@ -40,61 +57,13 @@ BLUE = imgui.ImVec4(0.52, 0.66, 1.0, 1.0)
 CAP = imgui.ImVec4(0.15, 0.15, 0.17, 1.0)      # a knob's cap, a shade over the window
 CAP_HOT = imgui.ImVec4(0.22, 0.22, 0.25, 1.0)
 
-SWEEP = ui_fields.KNOB_SWEEP     # the throw's turn, the gap at the bottom, as the panel's own knob
 START = math.pi / 2 + (2 * math.pi - SWEEP) / 2     # t = 0: bottom-left; clockwise from there
 NOTCH = 0.02                     # a wheel notch or an arrow key, in throw fractions
 TRACK_W = 0.14                   # a ring's stroke, in radii
 TIP = "drag ↕ to turn  ·  ⇧ fine  ·  wheel or ↑↓ nudges  ·  double-click resets"
 
 
-# ---------------------------------------------------------------- the rules
-
-def clamp(t: float, lo: float = 0.0, hi: float = 1.0) -> float:
-    return min(max(t, lo), hi)
-
-
-def angle(t: float, sweep: float = SWEEP) -> float:
-    """The screen angle (radians, clockwise from +x, y down) of throw
-    fraction `t`: 0 at the sweep's start bottom-left, 1 at its end
-    bottom-right, ½ straight up. `t` outside 0–1 is clamped."""
-    start = math.pi / 2 + (2 * math.pi - sweep) / 2
-    return start + sweep * clamp(t)
-
-
-def log_t(v: float, lo: float, hi: float) -> float:
-    """`v` on a log taper from `lo` to `hi` as a throw fraction."""
-    return clamp(math.log(max(v, lo) / lo) / math.log(hi / lo))
-
-
-def log_v(t: float, lo: float, hi: float) -> float:
-    """The value at throw fraction `t` of a log taper from `lo` to `hi`."""
-    return lo * (hi / lo) ** clamp(t)
-
-
-def ticks(lo: float, hi: float, least_gap: float = 0.15) -> list[tuple[float, bool]]:
-    """The 1-2-5 values from `lo` to `hi` (and both ends), each with
-    whether it carries a label: the ends first, then each decade that is
-    at least `least_gap` of the throw from every label kept so far."""
-    vals = {lo, hi}
-    k = math.floor(math.log10(lo))
-    while 10 ** k <= hi:
-        for m in (1, 2, 5):
-            v = m * 10 ** k
-            if lo <= v <= hi:
-                vals.add(float(v))
-        k += 1
-    out = sorted(vals)
-    kept = [log_t(lo, lo, hi), log_t(hi, lo, hi)]
-    labels = {lo, hi}
-    for v in out:
-        if v in labels or not math.isclose(math.log10(v) % 1, 0.0, abs_tol=1e-9):
-            continue
-        t = log_t(v, lo, hi)
-        if all(abs(t - u) >= least_gap for u in kept):
-            kept.append(t)
-            labels.add(v)
-    return [(v, v in labels) for v in out]
-
+# ---------------------------------------------------------------- the readouts
 
 def hz_label(v: float) -> str:
     """A frequency as a tick says it: ``20``, ``500``, ``2k``, ``20k``."""
@@ -104,59 +73,6 @@ def hz_label(v: float) -> str:
 def hz_text(v: float) -> str:
     """A frequency as a readout says it: ``440 Hz``, ``1.25 kHz``."""
     return f"{v / 1000:.3g} kHz" if v >= 1000 else f"{v:.0f} Hz"
-
-
-def detent(raw: float, dz: float) -> float:
-    """A bipolar value from its raw throw −1…1 with a dead zone `dz`
-    about zero: 0 anywhere inside it, and the rest of the throw stretched
-    to reach ±1 at the ends."""
-    raw = clamp(raw, -1.0, 1.0)
-    mag = max(0.0, abs(raw) - dz) / (1.0 - dz)
-    return math.copysign(mag, raw) if mag else 0.0
-
-
-def snap(t: float, n: int) -> int:
-    """The nearest of `n` evenly spaced detents to throw fraction `t`."""
-    return round(clamp(t) * (n - 1))
-
-
-def step_t(i: int, n: int) -> float:
-    """Detent `i` of `n` as a throw fraction."""
-    return i / (n - 1) if n > 1 else 0.0
-
-
-def wrap(v: float) -> float:
-    """Where an endless value is within its turn, 0 ≤ … < 1."""
-    return v - math.floor(v)
-
-
-def ring_index(v: float, segments: int) -> int:
-    """The segment of an endless ring of `segments` that value `v` (in
-    turns) lights."""
-    return math.floor(wrap(v) * segments) % segments
-
-
-def catch(value: float, was: float, now: float, caught: bool, eps: float = 1e-3) -> bool:
-    """Soft pickup: whether a hardware knob that moved from `was` to `now`
-    holds `value`. Once caught it stays caught; it catches when it reaches
-    the value or crosses it on the way."""
-    return caught or abs(now - value) <= eps or (was - value) * (now - value) <= 0.0
-
-
-def window(lo: float, hi: float, move: float, grow: float,
-           least: float = 0.02) -> tuple[float, float]:
-    """A range window `lo`–`hi` in 0–1 moved by `move` and widened by
-    `grow`: its width kept between `least` and 1, then the whole window
-    slid back inside 0–1, never squeezed."""
-    w = clamp(hi - lo + grow, least, 1.0)
-    c = clamp((lo + hi) / 2 + move, w / 2, 1.0 - w / 2)
-    return c - w / 2, c + w / 2
-
-
-def zone(dx: float, dy: float, inner_r: float) -> str:
-    """Which ring of a concentric pair a point (`dx`, `dy`) from the centre
-    is on: ``"inner"`` within `inner_r`, else ``"outer"``."""
-    return "inner" if math.hypot(dx, dy) < inner_r else "outer"
 
 
 # ---------------------------------------------------------------- the frame
@@ -232,17 +148,12 @@ def _v(x: float, y: float) -> imgui.ImVec2:
     return imgui.ImVec2(x, y)
 
 
-def _at(cx: float, cy: float, r: float, a: float) -> imgui.ImVec2:
-    return imgui.ImVec2(cx + math.cos(a) * r, cy + math.sin(a) * r)
+_at = ui_fields.at
 
 
 def _arc(dl, cx: float, cy: float, r: float, t0: float, t1: float, col, w: float) -> None:
     """A stroke along the throw from `t0` to `t1` (either order)."""
-    a0, a1 = sorted((angle(t0), angle(t1)))
-    if a1 - a0 < 1e-3:
-        return
-    dl.path_arc_to(_v(cx, cy), r, a0, a1, max(6, int((a1 - a0) * r / 3)))
-    dl.path_stroke(ui.u32(col), thickness=w)
+    ui_fields.arc(dl, cx, cy, r, t0, t1, ui.u32(col), w)
 
 
 def _dashed(dl, cx: float, cy: float, r: float, t0: float, t1: float, col, w: float) -> None:

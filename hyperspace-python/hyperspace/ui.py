@@ -146,6 +146,11 @@ PAD_DOT_R = 10.0
 KNOB_R = 18.0
 KNOB_COL = 84.0     # the column a knob and its words under it stand in ("z 0.100" fits)
 KNOB_THROW = 200.0
+# a knob's ring stroke; the room round it its marks take (scale ticks, step
+# dots, the detent's notch); the least width of Ctrl+click's text field over it
+KNOB_TRACK = 4.0
+KNOB_MARGIN = 7.0
+KNOB_ENTRY_W = 72.0
 PAD_BG = imgui.ImVec4(1, 1, 1, 0.045)           # the pad's ground, a shade over the panel's
 PALETTE_VEIL = imgui.ImVec4(0, 0, 0, 0.62)      # over the part of a Palette bar the slice leaves out
 PALETTE_INK = imgui.ImVec4(0.05, 0.05, 0.06, 1.0)  # a number on a light Palette dot
