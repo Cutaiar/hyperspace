@@ -89,11 +89,22 @@ refuses an older one whole, in words naming `tools/migrate_library.py`,
 nothing landed and the file untouched. Every step that lifts an old file
 lives in `tools/migration/` — `loadables` (the content-keyed fixes, then
 `graphmigrate.forward`), `fragments`, `shows`, with `graphmigrate`,
-`lookback` and `palettecompat`, and `bindings` (a machine's `bindings.json`,
-or its old `midi_map.json`, to `hyperspace.bindings/4`) — which only the
-tool, other tools and the tests import; nothing under `hyperspace/` does
-(`tests/library/test_old_files_refused.py`).
-`devices.json` and `config.toml` keep their own load-time migrations. What the app shares with the migration lives in two near-leaves
+`oldsection`, `lookback` and `palettecompat`, and `bindings` (a machine's
+`bindings.json`, or its old MIDI map, to `hyperspace.bindings/4`) — which
+only the tool, other tools and the tests import; nothing under
+`hyperspace/` does (`tests/library/test_old_files_refused.py`). **The graph
+section is read in two places.** `graph.read_graph` reads only a wired frame
+in today's words and refuses anything else in words: a section with no
+`"frame": "wired"` (`UNWIRED_SECTION`), an entry kind it does not know (an
+old `history`, `lookback`, `echo`, `dream` or `copy` entry), a key a node
+does not take (an effect's `after` / `into`, the hands' `into`); a wire
+naming `lookback`, an echo or an old id is refused as no node.
+`tools/migration/oldsection.py` is the migration's own reader of an older
+section — unwired, in the old ids, with placements, the history and the
+look-back (`oldsection.read`, `OldSpec`) — which `graphmigrate` reads
+every old section through.
+`devices.json` and `config.toml` keep their own load-time
+migrations. What the app shares with the migration lives in two near-leaves
 that import only `graph` and each other: `schema` (the loadable patch's kind, `SAVE_SCHEMA`, `BUS_KEY`,
 `GROUPS_KEY`, `schema_version`, `group_number`, `effect_of`,
 `section_effects`) and `framewords` (the factory frame `factory_wiring`,
@@ -401,8 +412,9 @@ frames laid oldest first, weighted `level · ½^(age / fade)`, over by alpha or 
 Curve → Fade (keyed, peak/linear) → Resize (512) → Delay ═► Trail → Cut (a Matte of
 its occluder) → Cut (its cover), its echo pins as Reads (`graphmigrate.lookbacks`,
 the migration's last step), folded in one group `look-back` (row 1180; the tracers
-starter lands its parts so too; named **trail** since H3). A live graph refuses a
-look-back in words (`graph.LOOKBACK_RETIRED`); only the migration reads an old one.
+starter lands its parts so too; named **trail** since H3). `read_graph` refuses a
+`lookback` entry as a kind it does not know, and a wire naming one as no node; only the
+migration reads an old one (`tools/migration/oldsection.py`).
 
 **The dream is an effect file** (plan 90 H3, rows 1181–1185): `shaders/fx/dream.glsl`
 with a Python half, `dreamhook.py` (`// @hook dream`, as the Mandelbrot's). Its pass
@@ -496,12 +508,12 @@ unmoved: the 661 goldens before it.
 wires, the free graph) describe the vocabulary as plan 33 left it; where
 they say `frame`, `fx.image`, `history`, `ghost`, `readout`, `media.a` or a
 pipeline, read the wired frame's names and wires below (`hands`,
-`hands.guide`, `lookback`, `channel.a`; the run is wires into
+`hands.guide`, `channel.a`; the run is wires into
 `output.all.image`). Since plan 35 there is no default graph:
 every section the app reads is a **wired frame** (`"frame": "wired"`), and
 `graph.build_graph(views, wiring, effects)` builds only what its
-wires reach (`graph.reaches`: a path to an output's port, to `output.all`'s
-or to `lookback.capture`). The frame's own nodes are ordinary: `shape`,
+wires reach (`graph.reaches`: a path to an output's port or to
+`output.all`'s). The frame's own nodes are ordinary: `shape`,
 `scene[.n]` (its `geometry` port takes the shape, the hands and the point
 clouds, in wire order — plan 92 phase 2: a scene is a camera onto the one
 world, `scene.<n>` declared by `{"kind": "scene", "instance": n}`, its eye
@@ -510,7 +522,7 @@ target its own (`render.ScenePass`); a shape seen by two scenes is posed once
 a frame, `Renderer.pose_shape`, and drawn through each eye, `draw_posed`; plan 93: `cloud[.n]`, declared by `{"kind": "cloud",
 "device": <role>}`, posed and copied as the shape by its `cloud[.n].*` params,
 `view.CloudState`), `backdrop[.n]` (`scene` over `image`; plan 92: `backdrop.<n>` declared by `{"kind": "backdrop", "instance": n}`, its alpha `backdrop.<n>.alpha`, `view.BackdropState`), `pattern`,
-`lookback` (`image`, `capture`, `occluder`), `hands[.n]` with its
+`hands[.n]` with its
 `.layer` and `.guide`, `channel.<c>`, effects and their slots (plan 89:
 `acid.slot.2`, declared by the effect's `"slots"`, drawn as ports of its one
 node — the copy node is gone), and the
@@ -549,9 +561,7 @@ modulatable. **The mutes** are the window's own
 (`Frame.users` counts through them), never in a loadable patch, never a rebuild;
 a hands mute wins over a stand-down. **The capture is a sink**: the
 internal `Capture` runs once, after every `Shown`, every `DelayWrite` and
-every output's hands and guide source, so what is wired into
-`lookback.capture` runs although nothing shows the look-back, and it closes
-no loop. A node no path reaches is unreached (kept, drawn faint, never
+every output's hands and guide source, and it closes no loop. A node no path reaches is unreached (kept, drawn faint, never
 built); a wire into `output.N` past the window count builds nothing and is
 reported dormant. **Old loadable patches** are migrated by the tool to the wiring today's frame
 drew (`graphmigrate.migrate`: plan 33's run, then `renamed`, then
@@ -562,8 +572,8 @@ output's `image`, `hands`, `guide`, `depth` and stand-down plus the order
 of the nodes a frame can show, and `tests/fixtures/frame-signatures.json`
 records 125 cases first made by the deleted `default_graph`.
 The 717 goldens before the plan did not move; 24 are new, for three `/6`
-fixtures (741; 757 with plan 34 T4's resize fixtures). The ids are renamed in one table (`graph.new_id`,
-`old_id`, `param_prefix`; `graphmigrate.renamed`), and a save writes the
+fixtures (741; 757 with plan 34 T4's resize fixtures). The ids are renamed in one table (`oldsection.new_id`,
+`old_id`; `graphmigrate.renamed`; a node's params keep their ids, `graph.param_prefix`), and a save writes the
 lowest schema that loses nothing (`graphmigrate.unwired`).
 
 **Feedback, look-back sources and the resize** (plan 34, rows 353–371).
@@ -1662,8 +1672,8 @@ docstring has the rest.
 | `ui_pane.py` | GRAPH's side pane as one viewer (plan 49, then 2026-11-07): one view at a time at the pane's full height — the selection's details or one section, each body drawn by its own function under `push_id("pane.<key>")`, scrolling by itself; the view owned by `Panel.page` (`ui.page`: GRAPH's slot the selection, `showing`, `section_of`, `slot_of`, `show`), so ⌘[ / ⌘] reach every view; a row of chips over the body (`TABS`: the selection and the six sections no node leads to) and a **sections** menu of the rest (`MENU`), so the mouse reaches every view; a ← chip back from the selected node's section; a page node (`ui_graph.page_node`: the Leap, the analyzer, an output, the meta sections' param groups) shown as its section in place of the selection (`show`); in the narrow band a section grows the band (`ui_graph.band_height`); `<machine>/ui.json`'s reader and writer (`graph.side_w`, the loadable patches' folds under `loadable`), the view itself not kept | `SECTIONS` (each row its body and its groups: the one table of what each section's params are), `TABS`, `MENU`, `draw`, `showing`, `section_of`, `slot_of`, `show`, `where`, `shown`, `timing_line`, `read_doc`, `write_doc`, `write_key`; `ui_graph.band_height`, `ui_graph.open_on`, `ui_graph.page_node` | a function over the Panel and GRAPH's page state; a widget keeps its page's label, so the driver and Learn find it by the same id; every view reachable by the mouse and no conflicting imgui ids, view by view (`tests/panel/test_selection.py`) |
 | `ui_effect_picker.py` | GRAPH's effect picker (plan 65): the **effects…** row's dialog — tiles of `previews` by family, a search, the hovered tile's loop and tip at the foot — a popup, so `ui_graph._menu_up` swallows the canvas under it | `open_picker`, `draw`, `state`, `specs_of`, `first_match`, `columns`, `KEY`, `TILE`, `SEARCH` | view state only (`st[KEY]`): a pick is the menu row's own action, handed in by `ui_graph.pick_effect` (`tests/panel/test_add_and_drop_nodes.py`) |
 | `graphview.py` + `ui_graph.py` | the GRAPH page (plan 28): the model of both graphs as nodes, ports and cables (since plan 31 a node per LFO and envelope by id, the sequencer's node with five trigger outs, and its `lane` cables — a lane's envelope binding, rebound by a drag, never deleted), its layout and its edits (`graphview`, no imgui); the canvas on `imgui_node_editor`, its menus and the drag / delete dispatch (`ui_graph`); since plan 37 every picture node drawn as its picture, its hover and the tint switch; the shape node's details open on its wireframe, drawn by the renderer (`Renderer.want_wire`) | `View`, `VNode`, `VPort`, `VCable`, `build`, `refresh`, `key`, `OWNERS`, `auto_layout`, `home`, `device_nodes`, `Edit` (`connect`, `move`, `disconnect`, `insert_modifier`, `wire`, `unwire`, `add_node`, `insert_node`, `place_node`, `drop_node`, `set_node`, `set_cloud_device`; `insert_effect` / `place_effect` the effect wrappers), `cloud_devices`, `set_cloud_device` (plan 93: a cloud's device ▸), `INSERT_PORTS`, `INSERT_MENU`, `insert_ports`, `inlet_choices`, `is_source`, `drop_refusal`, `insert_items`, `onto_refusal`, `onto_sides`, `onto_words`, `Refusal`, `Ask`, `cable_near`, `cables_near`, `drop_reach`, `THUMBS`, `thumb_of`, `THUMB_H`, `picture_hover`, `laid_areas`, `flow`, `BANDS`, `band_of`, `sling`, `runs_back`, `back_pin`; `ui_graph.page`, `Flames`, `editor`, `start_view`, `keep_corner`, `ask_fit`, `fit_box`, `close`, `CREATE`, `DELETE`, `DELETE_NODE`, `picker`, `next_scene` (plan 92 phase 2: the next scene, seeing what the first sees), `next_backdrop`, `render_edit`, `onto_plan`, `drag_words`, `dropped`, `drop_plan`, `put_onto`, `insert_node`, `insert_effect`, `thumb_wants`, `tint`, `cable_tints`, `wire_px`, `is_pad_node`, `sprout_pin` (a cable let go in EMPTY canvas: the add menu opens there, searched, and what it adds is wired back to the pin the cable came from — the one port that fits taken outright, several asked through the stub's own port picker, and a node that can take nothing from that pin left where it was asked for with the refusal on the head; `_sprout_drag` / `_sprout_menu` / `_sprout_settle`), `add_pressed` / `over_canvas` (**A** over the canvas opens that same add menu at the pointer, no click — `ADD_KEY`, no row in `routing.keymap`, and a row the owner learns onto A takes it back); `Renderer.want_wire`, `wire_texture`; `pad_pan`, `_zoom_now` (the trackpad: two fingers pan the canvas and a pinch zooms it through `pinch.py`, one at a time, because macOS makes a touch a scroll or a magnify and never both; with `[trackpad] multitouch` on, `multitouch.py` reads every contact under that arbitration and one gesture does both — `docs/DEBT.md: private-multitouch`) | `graphview` imports no imgui (`tests/panel/test_import_walls.py::test_graphview_imports_no_imgui`); one table for ROUTING and GRAPH (`tests/panel/test_routing_and_graph.py::test_a_route_added_on_routing_is_a_cable_on_graph_next_frame`); every edit through the table's own calls or a `graph` section read back (`tests/graph/test_editor_routes.py`, `tests/graph/test_windows_and_the_bus.py`); the APC40 drawn, never changed; a thumbnail is made only for a wanted node and moves no output pixel (`tests/render/test_graph_pictures.py`); the shape's wireframe is drawn only while asked for, freed a second after, and moves no output pixel (`tests/render/test_graph_pictures.py`); no cable runs backwards across areas; a node the sprout menu adds is wired back to the pin the drag came from, or its ports are asked (`tests/graph/test_editor_sprout.py`); the canvas's keys fire bare only, A only with the pointer on the canvas (`tests/panel/test_layout_and_keys.py`) |
-| `control.py` | the headless half of the analyzer page: band selection, scenes, reset | `Control`, `SCENES` | reset goes to the selected scene and never changes the layout (`tests/panel/test_analyzer.py::test_reset_goes_to_the_selected_scene`) |
-| `library.py` | the library root (`Library.home`) and the machine home (`Library.machine`), document kinds (loadable patches; patches, spawned never loaded, plan 40), module presets (fx's retired), shows, the bank, the trash — one tier since 2026-10-28: nothing ships, every loadable patch deletable and renameable | `Library`, `Project`, `Marks`, `SLOTS`, `RENAMABLE`, `scene_doc`, `to_trash`, `next_name`, `path_slug`, `bank_doc`, `PATCHES`, `read_patch`, `save_patch`, `RETIRED_MODULES`, `CLOUDS_BACKUP` (plan 93: a pre-`/13` loadable patch kept beside itself before its first rewrite) | a file is copied to the trash before it is overwritten or deleted; a load never rewrites a show; every write is atomic; a shared library missing at launch is never created and refuses every write; never imports `config` (`tests/library/test_trash.py`, `tests/library/test_what_a_load_replaces.py`, `tests/library/test_shared_folder.py`) |
+| `control.py` | the headless half of the analyzer page: band selection and layout, the band presets a desk opens and reloads, a band's reset | `Control` | a desk's preset open and reload are the library's own module-preset load; a band's reset goes to the current preset's strip and never changes the layout (`tests/audio/test_band_controls.py`) |
+| `library.py` | the library root (`Library.home`) and the machine home (`Library.machine`), document kinds (loadable patches; patches, spawned never loaded, plan 40), module presets (fx's retired), shows, the bank, the trash — one tier since 2026-10-28: nothing ships, every loadable patch deletable and renameable | `Library`, `Project`, `Marks`, `SLOTS`, `RENAMABLE`, `to_trash`, `next_name`, `path_slug`, `bank_doc`, `PATCHES`, `read_patch`, `save_patch`, `RETIRED_MODULES`, `CLOUDS_BACKUP` (plan 93: a pre-`/13` loadable patch kept beside itself before its first rewrite) | a file is copied to the trash before it is overwritten or deleted; a load never rewrites a show; every write is atomic; a shared library missing at launch is never created and refuses every write; never imports `config` (`tests/library/test_trash.py`, `tests/library/test_what_a_load_replaces.py`, `tests/library/test_shared_folder.py`) |
 | `interfaces.py` | the audio interfaces the build knows as node groups: the interface (`audio-in`) and one analyzer per input; `tools/interface_groups.py` writes them into a library | `Interface`, `INTERFACES`, `by_slug`, `devices_of`, `group_doc` | the meta controller's side of the patch wall (`tests/contracts/test_walls.py`); every group passes `patches.check` (`tests/graph/test_device_groups.py`) |
 | `loadable.py` | the loadable patch document kind: values, routes, desk, macros, module labels, the `graph` section (nodes and wires), the modifiers, the banks' membership (`lfos`, `envs`), the GRAPH page's layout, and since plan 40 its `groups` (written only when one exists); since plan 64 its `dive` (written only while the view is inside a fractal, no schema of its own: row 889) and its `fractal` settings (only for a fractal look: row 902); every save `hyperspace.loadable/13`, the one schema a load reads (`schema.refusal`: any other refused whole, in words) | `LoadedPatch` (`load`, `load_doc`, `document`, `signature`, `layout`, `template_at_load`, `live_groups`, `settle_groups`, `group_high`, `parts`, `banks`), `SAVE_SCHEMA`, `VERSIONS`, `GraphSection`, `GRAPH_KEY`, `MODIFIERS_KEY`, `LAYOUT_KEY`, `GROUPS_KEY`, `DIVE_KEY`, `FRACTAL_KEY`, `read_groups`, `group_entry`, `merge_modifiers` | a load lands every performance base and replaces every performer row, never a shared meta param; a route onto a non-modulatable param is dropped with a note; an older file is refused, nothing landed and the file untouched (`tests/library/test_what_a_load_replaces.py`, `tests/library/test_old_files_refused.py`) |
 | `config.py` | `config.toml`: defaults, reading, `[[output.screens]]`, `[[devices]]` (checked per entry; the old device tables translated; `[hands] out` → `hands-daw`) | `DEFAULTS`, `load`, `screens`, `number`, `devices`, `read_devices`, `DEVICE_TABLES`, `MIDI_OUT`, `DAW_ROLE` | a bad value is its default with a note, never a raise (`tests/library/test_config.py`) |

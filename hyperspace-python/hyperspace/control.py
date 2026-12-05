@@ -1,64 +1,37 @@
 """Headless panel state — the non-visual logic behind the control surface.
 
-Scenes are the unit of intent, so Reset
-resolves to the currently selected scene, never to hard-coded defaults;
-Reset-all is guarded by an 8 s undo (the button relabels itself) whose
-snapshot is discarded on a scene change because it belongs to the old
-scene. Knob edits and transfer changes never move the scene selection.
-
-A scene is a band preset's document: the eleven files
-in hyperspace/scenes/band/*.json — code data, shipped with the build and
-never a library loadable patch (the library has one tier, the
-user's) — named here in combo order (SCENES) because the APC40's clip
-grid and every saved project address them by index. The combo, the grid
-and Reset re-tune whatever bands are loaded from the scene's values —
-through the registry when one is attached (a base write, as a strip load
-is, so a knob a performer holds keeps its offset and the strip reads
-clean at once), else straight onto the analyzer's Params — and tell the
-library which scene is current; a load from the band strip (Library.load,
-the user's own band presets) goes the other way, layout included, and
-tells the combo when its name is a scene's. The scene files are read
-without a library (library.scene_doc), so the headless tests need none.
+The analyzer's presets are band module presets: the library's
+``patches/band/`` files, listed, loaded, saved and stepped through the band
+strip like any group's. A desk opens one by its place in that list
+(`open_preset`, the APC40's clip grid on ``band.preset``) and reloads the
+current one (`reload_preset`, ``band.reload``): both are the library's own
+module-preset load, one undo step, layout included. A band's reset puts its
+strip back to what the current preset landed, or, when none has, a
+reference band to its own strip and any other band to the default strip.
 
 The analyzer has N bands, so the panel also adds, removes and
 moves them and applies a loadable patch's layout. Every one of those changes the
 set of `band.*` ids the registry declares; `on_layout` is the hook
 build_registry installs to rebuild them, and every path that can change
-the layout — including a scene or an undo that carries one — calls it.
+the layout — including a preset or an undo that carries one — calls it.
 
 Kept free of imgui so tests can drive it directly; ui.py only draws it.
 """
 
 from __future__ import annotations
 
-import time
-from dataclasses import replace
-from pathlib import Path
+from .analyzer import Analyzer, band_strip, stock_values, strip_rows
+from .library import LibraryError
 
-from .analyzer import Analyzer, scene_strip
-from .library import scene_doc, slug
-
-UNDO_S = 8.0
 BAND_GROUP = "band"
-# the scene files: code data beside this module, never a library loadable patch
-SCENES_DIR = Path(__file__).with_name("scenes") / BAND_GROUP
-# the scenes, in combo order — the index is what scene.select, the APC40's
-# clip grid and a project's values hold, so this list is append-only
-SCENES = ("Balanced", "Kick & Sizzle", "Glacial Drift", "Strobe Cage", "Bass Engine",
-          "Air & Lace", "Inverse World", "Percussive", "Tremolo Web", "Harmonic Bloom",
-          "Slow Bass / Fast Air")
 
 
 class Control:
-    def __init__(self, chain: Analyzer, clock=time.monotonic, library=None):
+    def __init__(self, chain: Analyzer, library=None):
         self.chain = chain
-        self.clock = clock
-        self.library = library   # told which scene is current; None in the headless tests
+        self.library = library   # the band presets' library; None in the headless tests
         self.selb = 0            # band whose strip is open
-        self.scene = 0           # the live scene — source of truth for resets
         self.on_layout = None    # rebuilds the band.* params; set by build_registry
-        self._undo_snap = None
-        self._undo_at = 0.0
 
     # ---- layout ----
 
@@ -67,22 +40,13 @@ class Control:
         if self.on_layout is not None:
             self.on_layout()
 
-    def _keeping_layout(self, fn) -> None:
-        """Run fn; if it reshaped the band set, rebuild what depends on it."""
-        before = self.chain.layout_version
-        fn()
-        if self.chain.layout_version != before:
-            self._layout_changed()
-
     def apply_layout(self, layout: dict) -> None:
         """A loadable patch's layout: applied before its values."""
-        self.clear_undo()        # the snapshot's bands may no longer exist
         self.chain.apply_layout(layout)
         self._layout_changed()
 
     def add_band(self) -> int:
         """A new band in the widest gap; it becomes the open strip."""
-        self.clear_undo()
         self.selb = self.chain.add_band()
         self._layout_changed()
         return self.selb
@@ -90,7 +54,6 @@ class Control:
     def remove_band(self, i: int | None = None) -> None:
         if self.chain.n <= 1:
             return               # the last band stays
-        self.clear_undo()
         self.chain.remove_band(self.selb if i is None else i)
         self._layout_changed()
 
@@ -98,7 +61,6 @@ class Control:
         """Strip order; the open strip follows the band it was on."""
         if i == j:
             return
-        self.clear_undo()
         sel = self.selb
         self.chain.move_band(i, j)
         order = list(range(self.chain.n))
@@ -106,100 +68,77 @@ class Control:
         self.selb = order.index(sel)
         self._layout_changed()
 
-    # ---- scenes ----
+    # ---- presets ----
+
+    def preset_names(self) -> list[str]:
+        """The band presets in the library's list order; none without a library."""
+        lib = self.library
+        return [] if lib is None else lib.list(BAND_GROUP)
 
     @property
-    def scene_names(self) -> list[str]:
-        return list(SCENES)
-
-    def scene_doc(self) -> dict:
-        """The selected scene's document: its file under `SCENES_DIR`, by the
-        scene's slug (library.scene_doc; a LibraryError for a file that is
-        missing or broken — the build's own data, so never in practice)."""
-        return scene_doc(SCENES_DIR / f"{slug(SCENES[self.scene])}.json")
-
-    def scene_values(self) -> dict:
-        """The scene's values, filled in the way a strip load fills a
-        partial file (Library.resolved) when a library is attached, so the
-        two roads never land different strips."""
-        doc = self.scene_doc()
-        values = doc.get("values") or {}
+    def preset(self) -> int:
+        """The current band preset's place in `preset_names`; -1 for none."""
         lib = self.library
-        if lib is not None and lib.reg is not None:
-            values = lib.resolved(BAND_GROUP, values)
-        return values
+        cur = None if lib is None else lib.current(BAND_GROUP)
+        names = self.preset_names()
+        return names.index(cur) if cur in names else -1
 
-    def select_scene(self, k: int) -> None:
-        self.clear_undo()        # that snapshot belongs to the old scene
-        self.scene = k if 0 <= k < len(SCENES) else 0
-        self._apply_scene()
+    def open_preset(self, k: int) -> None:
+        """Load the band preset at place `k` of the list; past its end, nothing.
+        The current one, clean, is not loaded again: a knob on ``band.preset``
+        sends one choice many times in a turn."""
+        names, lib = self.preset_names(), self.library
+        if lib is None or not 0 <= int(k) < len(names):
+            return
+        name = names[int(k)]
+        if lib.current(BAND_GROUP) == name and not self._moved_from(name):
+            return
+        lib.load(BAND_GROUP, name)
 
-    def scene_loaded(self, name: str) -> None:
-        """The strip loaded a band preset: if it is a scene, the combo follows
-        (Library.on_load); a user loadable patch that is not one leaves it."""
-        if name in SCENES:
-            self.clear_undo()
-            self.scene = SCENES.index(name)
+    def _moved_from(self, name: str) -> bool:
+        """Have the bands moved off band preset `name` as it landed: a value
+        changed (`is_dirty`), or a band added or removed, which no value of
+        the preset's own says."""
+        lib = self.library
+        if lib is None or lib.is_dirty(BAND_GROUP):
+            return True
+        try:
+            bands = (lib.read(BAND_GROUP, name).get("layout") or {}).get("bands")
+        except LibraryError:
+            return True
+        return bands is not None and len(bands) != self.chain.n
+
+    def reload_preset(self) -> None:
+        """Load the current band preset again, whole; nothing when none is current."""
+        lib = self.library
+        cur = None if lib is None else lib.current(BAND_GROUP)
+        if lib is not None and cur is not None and lib.path_of(BAND_GROUP, cur) is not None:
+            lib.load(BAND_GROUP, cur)
+
+    def _landed_values(self) -> dict:
+        """The band values a reset goes back to: what the current preset
+        landed; with none, each reference band its own strip, by its name
+        (`stock_values`), so a band added or moved never takes another's."""
+        lib = self.library
+        if lib is None or lib.current(BAND_GROUP) is None:
+            return stock_values(self.chain.band_names)
+        return dict(lib.landed(BAND_GROUP)[1] or {})
 
     def _land(self, strip: dict) -> None:
-        """A scene's strip values onto the bands: through the registry when
-        the library has one (is_dirty reads clean straight away), else onto the
-        analyzer's Params (the headless tests, no library)."""
+        """Strip values onto the bands: through the registry when the
+        library has one (is_dirty reads clean straight away), else onto the
+        analyzer's Params (the headless tests, no library), the bands it
+        names only."""
         lib = self.library
         if lib is not None and lib.reg is not None:
             lib.restore(strip)
         else:
-            self.chain.apply_scene(strip)
-
-    def _apply_scene(self) -> None:
-        """The scene's values onto the bands loaded; the library is told,
-        and re-applies it this way if the scene's file changes on disk."""
-        self._land(scene_strip(self.scene_values(), self.chain.n))
-        if self.library is not None:
-            self.library.adopt(BAND_GROUP, SCENES[self.scene], self._apply_scene)
-
-    # ---- reset / undo ----
-
-    @property
-    def undo_armed(self) -> bool:
-        if self._undo_snap is not None and self.clock() - self._undo_at >= UNDO_S:
-            self.clear_undo()    # window lapsed
-        return self._undo_snap is not None
-
-    def clear_undo(self) -> None:
-        self._undo_snap = None
+            for i, row in strip_rows(strip).items():
+                self.chain.apply_band_strip(i, row)
 
     def reset_band(self, i: int | None = None) -> None:
         i = self.selb if i is None else i
-        self._land(scene_strip(self.scene_values(), self.chain.n, bands=(i,)))
-
-    def reset_all_clicked(self) -> None:
-        """The one button: resets, or undoes if the window is still open."""
-        if self.undo_armed:
-            self._undo_reset_all()
-        else:
-            self._reset_all()
-
-    def _reset_all(self) -> None:
-        # the snapshot carries the layout and the strip's current loadable patch
-        # too, so an undo is whole
-        lib = self.library
-        snap = (self.chain.layout(), [replace(p) for p in self.chain.params],
-                None if lib is None else lib.landed(BAND_GROUP))
-        self._apply_scene()
-        self._undo_snap, self._undo_at = snap, self.clock()
-
-    def _undo_reset_all(self) -> None:
-        snap = self._undo_snap
-        self.clear_undo()
-        if snap is None:
-            return
-        layout, params, landed = snap
-        self._keeping_layout(
-            lambda: self.chain.apply_layout(layout, params=[replace(p) for p in params])
-        )
-        if landed is not None and self.library is not None:
-            self.library.reland(BAND_GROUP, landed)
+        self._land(band_strip(self._landed_values(), self.chain.n, bands=(i,)))
 
     # ---- band strip ----
 

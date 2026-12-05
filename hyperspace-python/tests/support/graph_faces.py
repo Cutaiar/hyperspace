@@ -9,10 +9,10 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from hyperspace import graph as G
 from hyperspace.media.channels import MediaState
 from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
+from tools.migration import oldsection as O
 from tools.migration.graphmigrate import wired_wiring
 
 from .media_channels import EIGHT
@@ -105,8 +105,8 @@ def _renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values=None,
         st.set_instances(instances)
     for name, v in (values or {}).items():
         st.values[name].update(v)
-    spec = G.read_graph(section(("frame", "fx.image"), *pairs, nodes=nodes),
-                        effects=set(st.specs))
+    spec = O.read(section(("frame", "fx.image"), *pairs, nodes=nodes),
+                  effects=set(st.specs))
     assert not spec.notes, spec.notes
 
     r.wiring = wired_wiring(replace(spec.wiring(), backdrop_history=history))

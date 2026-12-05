@@ -5405,10 +5405,10 @@ press a filled pad in rows 4–5; turn the cue knob; press STOP ALL.
 **Right if:** as L20 (BPM right, a tap never jumps the swell); the
 METRONOME light blinks on the beat; NUDGE moves the tempo nudge by 0.01
 and the swell with it; QUANT steps to the next filled slot (empty ones are skipped); row 1 picks
-presets 1–8; rows 2–3 with SHIFT pick a sound-band scene; rows 4–5 load
-presets 9–24 (on both layers); the cue knob changes the shape; STOP ALL
-resets every band to the selected scene, and a second press within 8 s
-undoes that reset (the ANALYZER page's button says so meanwhile).
+presets 1–8; rows 2–3 with SHIFT open the first eleven analyzer presets
+of the band strip's list; rows 4–5 load presets 9–24 (on both layers); the
+cue knob changes the shape; STOP ALL reloads the current analyzer preset,
+and undo puts back what it replaced.
 
 **Wrong if:** METRONOME's light steady; a button doing an older job (your
 `bindings.json` kept an old line: it shows on the ROUTING page's session
@@ -8699,7 +8699,7 @@ each output's switches.
 desktop; only possible when the config has `[output] overlay = true`.
 
 **Pad** — one of the 40 square buttons in the APC40's grid. Pad row 1
-loads presets 1–8; rows 2–3 with SHIFT pick band scenes; rows 4–5 load
+loads presets 1–8; rows 2–3 with SHIFT open analyzer presets; rows 4–5 load
 presets 9–24.
 
 **Party show** — the show the app used to open with (F1 TUMBLE, F2

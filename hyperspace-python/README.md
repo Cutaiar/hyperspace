@@ -56,8 +56,8 @@ live render error is a red banner at the bottom of the control window.
   the render stack (`geometry`, `view`, `render`, `glsl`, `fx`, `lookback`,
   `dream`, `overlay`, `shaders/`), the panel (`ui`, `ui_bands`,
   `ui_routing`, `ui_feel`, `ui_graph`, `ui_lfo`, `ui_seq`, `ui_fx`, `ui_lookback`, `ui_loadable`,
-  `hands/panel`, `control`), the library (`library`, `preset`, `config`;
-  `scenes/band/` holds the band scenes) and the host (`app`, `hotreload`). Who owns
+  `hands/panel`, `control`), the library (`library`, `preset`, `config`)
+  and the host (`app`, `hotreload`). Who owns
   what and who may write a parameter: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 - `tests/` — pytest suite plus committed `golden/` traces recorded from
   `hyperspace-web/hyperspace.html` (the oracle for geometry and audio
@@ -112,8 +112,9 @@ set on the desk only) and the meta controller. Nothing ships with
 the app: the library is the owner's, in the one folder `[library] path`
 names (the shared Google Drive folder; unset, nothing is saved — never
 into `~/Hyperspace`), as plain JSON the running app follows when you edit
-it; a fresh one opens an unsaved show called `untitled`. The band scenes
-are code data in `hyperspace/scenes/band/`.
+it; a fresh one opens an unsaved show called `untitled`. The analyzer's
+eleven presets are band module presets in `patches/band/`; copy them into
+the library with `uv run python tools/copy_patches.py band`.
 
 The control window has sixteen pages — Output · View · Faces · Bitmap ·
 Camera · Lookback · FX · Audio · Analyzer · Routing · Graph · LFO · Seq ·

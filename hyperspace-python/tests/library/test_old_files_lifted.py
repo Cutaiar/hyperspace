@@ -305,3 +305,27 @@ def test_an_old_band_scene_row_finds_its_preset_moved_in_the_same_run(tmp_path, 
     assert refusal(doc) is None
     # Air & Lace, Kick & Sizzle: its place is 1 (a row's default value)
     assert {"source": "note:2:53", "target": "band.preset", "op": "set"} in doc["bindings"]
+
+
+def test_a_current_files_placements_and_echo_entries_are_left_out_wires_as_they_were():
+    """A wired frame's effect entry that still says `after` / `into`, and an
+    `echo` entry, were passed over by the reader that wrote the file: the
+    tool leaves them out, said, and the frame reads with its wires as they
+    stood."""
+    wires = [{"from": "shape", "to": "scene.geometry"},
+             {"from": "scene", "to": "output.all.image"}]
+    doc = {"schema": loadable.SAVE_SCHEMA, "name": "stale",
+           "graph": {"frame": "wired",
+                     "nodes": [{"kind": "hands", "laid": "over"},
+                               {"kind": "effect", "file": "palette", "after": "scene"},
+                               {"kind": "echo", "index": 2}],
+                     "wires": wires}}
+    with pytest.raises(G.GraphError):
+        G.read_graph(doc["graph"])
+    got = loadables.migrate(copy.deepcopy(doc), specs={"palette": (1, 1.0)})
+    assert got.doc["graph"]["nodes"] == [{"kind": "hands", "laid": "over"},
+                                         {"kind": "effect", "file": "palette"}]
+    assert got.doc["graph"]["wires"] == wires
+    assert len(got.notes) == 2
+    spec = G.read_graph(got.doc["graph"])
+    assert spec.notes == () and [w.to_json() for w in spec.wires] == wires
