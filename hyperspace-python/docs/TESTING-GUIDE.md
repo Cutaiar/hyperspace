@@ -811,7 +811,7 @@ running is checked in B3.
 **Needs:** laptop; a second terminal.
 
 **Do:** launch. In the second terminal:
-`kill -USR1 $(pgrep -f "bin/hyperspace")`.
+`kill -USR1 $(pgrep -x Hyperspace)`.
 
 **Right if:** `<home>/stall.log` gains a block of text (the program's
 current state, ending in `app.py` `main` for the main thread); the app

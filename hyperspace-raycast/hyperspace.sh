@@ -42,10 +42,13 @@ if [ -z "$UV" ]; then
 fi
 LOG="$HOME/Hyperspace/launch.log"
 
-# Already up? Bring it forward rather than starting a second process. The
-# pattern is bracketed so that it matches the app's own command line and not
-# the pgrep of a second press racing this one.
-PID=$(pgrep -f "[b]in/hyperspace" | head -1)
+# Already up? Bring it forward rather than starting a second process. The app
+# names its own process Hyperspace; until it has, a few seconds into a launch,
+# it is still python running bin/hyperspace. That pattern is bracketed so that
+# it matches the app's command line and not the pgrep of a second press racing
+# this one.
+PID=$(pgrep -x Hyperspace | head -1)
+[ -n "$PID" ] || PID=$(pgrep -f "[b]in/hyperspace" | head -1)
 if [ -n "$PID" ]; then
   # Ask AppKit and System Events to front the app, then read back which
   # process is frontmost. Success is that read-back, not either call's return:

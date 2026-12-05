@@ -214,7 +214,10 @@ def app_running() -> tuple[bool | None, str]:
     except (OSError, subprocess.SubprocessError) as e:
         return None, f"can't tell whether Hyperspace is open on this Mac ({e}): make sure it isn't"
     for row in out.splitlines():
-        if "bin/hyperspace" in row or "-m hyperspace" in row or "hyperspace.app" in row:
+        # the app names its own process (`app.run`); the other forms are its
+        # command line in the moment before it has
+        named = row.split(None, 1)[1:] == ["Hyperspace"]
+        if named or "bin/hyperspace" in row or "-m hyperspace" in row or "hyperspace.app" in row:
             return True, f"Hyperspace is open on this Mac: {row.strip()[:100]}"
     return False, "Hyperspace is not open on this Mac (the other Mac can't be seen from here)"
 
