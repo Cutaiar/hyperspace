@@ -9,7 +9,7 @@ import pytest
 from support.undo import SETTLE, boot, frames, labels, settle
 from support.undo_stacks import go as go_stacks
 
-from hyperspace import undo, writes
+from hyperspace import params, undo, writes
 from hyperspace.params import CHASE_PARAM
 from hyperspace.routing import Binding
 from hyperspace.undo import SETTLE_S
@@ -94,7 +94,8 @@ def test_the_clock_and_integrated_state_are_not_watched(rig):
                 "output.fullscreen", "output.monitor", "band.select", "band.sel.thr",
                 "preset.select", "band.preset", "desk.shift", "audio.mic", "edit.undo"):
         assert pid in reg and not undo.watched(reg[pid]), pid
-    for pid in ("view.bright", "master.gain", "hands.smooth", "hands.1.on",
+    params.declare_nodes(reg, "hands", ["hands.1"])     # a hands node the graph holds
+    for pid in ("view.bright", "master.gain", "hands.smooth", "hands.1.on", "hands.mirror",
                 "output.bg", "camera.yaw", "band.0.thr", "macro.1", "lfo.1.rate"):
         assert undo.watched(reg[pid]), pid
     reg["rot.rate.XY"].set(0.5)
