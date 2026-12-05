@@ -23,22 +23,24 @@ from imgui_bundle import imgui
 
 from . import fractal, ui, ui_fields, ui_kit
 from .geometry import SHAPES
+from .view import shape_of
 
 SLIDERS = ("shape.1.frac_dive", "shape.1.frac_detail", "shape.1.frac_far", "shape.1.frac_near")
 
 
 def lines(view) -> list[str]:
-    """What the section says of the view: the shape, the depth, inside or out."""
-    if fractal.spec_of(view.shape) is None:
-        return [f"{SHAPES[int(view.shape)].name} is not a fractal.",
+    """What the section says of the view's shape: which, the depth, inside or out."""
+    shape = shape_of(view)
+    if fractal.spec_of(shape.form) is None:
+        return [f"{SHAPES[int(shape.form)].name} is not a fractal.",
                 "Pick one in VIEW's shape menu: 3D → Fractals, or 4D → 4D fractals."]
-    d = getattr(view, "dive", None)
+    d = shape.dive
     depth = len(d.path) if d is not None else 0
     inside = bool(getattr(d, "inside", False))
     where = ("inside: a grab holds the space" if inside
              else "outside: a grab holds the shape")
-    return [SHAPES[int(view.shape)].name,
-            f"{depth} level{'s' if depth != 1 else ''} in · zoom {float(view.zoom):.2f}",
+    return [SHAPES[int(shape.form)].name,
+            f"{depth} level{'s' if depth != 1 else ''} in · zoom {float(shape.zoom):.2f}",
             where]
 
 
@@ -58,7 +60,7 @@ def page(panel, dt: float) -> None:
             imgui.text(s)
         else:
             imgui.text_disabled(s)
-    if fractal.spec_of(view.shape) is None:
+    if fractal.spec_of(shape_of(view).form) is None:
         return
     if not ui_kit.ready():
         for pid in SLIDERS:

@@ -13,6 +13,7 @@ from hyperspace import apc40, midi, routing
 from hyperspace.learn import blocked
 from hyperspace.midi import PICKUP_TOL
 from hyperspace.routing import SHIFT_PARAM, Binding
+from hyperspace.view import shape_of
 
 SHIFT = apc40.N_SHIFT
 
@@ -164,17 +165,17 @@ def test_a_note_off_goes_to_the_rows_its_note_on_went_to(rig):
     t.bindings.append(Binding(f"note:0:{n}", "shape.1.lines", "momentary", feedback="led",
                               layer="global"))
     rig.midi.poll()
-    view.points, view.lines = False, True
+    shape_of(view).points, shape_of(view).lines = False, True
     push(rig, note(n))                            # pressed on the patch layer
-    assert view.points is True
+    assert shape_of(view).points is True
     push(rig, note(SHIFT))                        # SHIFT while the button is down
     assert t.layer == "global"
     push(rig, note(n, 0))                         # released on the global layer
-    assert view.points is False and view.lines is True
+    assert shape_of(view).points is False and shape_of(view).lines is True
     push(rig, note(SHIFT, 0))                     # SHIFT's own release does nothing
-    assert t.layer == "global" and view.points is False and view.lines is True
+    assert t.layer == "global" and shape_of(view).points is False and shape_of(view).lines is True
     push(rig, note(n), note(n, 0))                # a press now is the global row's
-    assert view.lines is False and view.points is False
+    assert shape_of(view).lines is False and shape_of(view).points is False
 
 
 def test_a_patch_load_drops_to_the_patch_layer(rig):

@@ -29,6 +29,7 @@ from hyperspace import graph as G
 from hyperspace import outputs as O
 from hyperspace.fx import FxState
 from hyperspace.outputs import Switches, View
+from hyperspace.view import SHAPE, ShapeState
 
 moderngl = pytest.importorskip("moderngl")
 
@@ -248,8 +249,7 @@ def _dim_frames(ctx, r, dim, frames=8, t0=2.0, spin=0.05):
     w, h = 480, 320
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h), 4)])
     r.dim = dim
-    s = ViewState(shape=10, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"],
-                  faces=True, pattern=2, nodes={"delay.1": DelayState(depth=ECHOES)})
+    s = ViewState(pattern=2, nodes={SHAPE: ShapeState.at(form=10, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"], faces=True), "delay.1": DelayState(depth=ECHOES)})
     for k in range(frames):
         s.ang = [a + spin for a in s.ang]
         fbo.use()

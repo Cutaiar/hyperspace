@@ -15,7 +15,7 @@ from hyperspace import outputs as O
 from hyperspace.fx import FxState
 from hyperspace.hands import HandSettings, HandsIO, features, skeleton
 from hyperspace.render import Renderer
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState
 
 VIEW = {"ang": [0.3, 0.7, 1.1, 0.5, 0.9, 1.3], "yaw": 0.4, "pitch": 0.25}
 
@@ -98,7 +98,7 @@ def frame(ctx, *, src=None, on=True, alpha=1.0, fx: FxState | None = None, frame
         r.wiring = wiring_of(fx)
     r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = on, alpha
     r.hands_source = src
-    s = ViewState(ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"])
+    s = ViewState(nodes={SHAPE: ShapeState.at(ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"])})
     for k in range(frames):
         fbo.use()
         ctx.viewport = (0, 0, W, H)

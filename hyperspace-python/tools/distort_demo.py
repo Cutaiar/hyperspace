@@ -33,7 +33,7 @@ from hyperspace.fx import FxChain, FxState
 from hyperspace.graph import Wiring
 from hyperspace.patterns import NAMES as PATTERN_NAMES
 from hyperspace.render import Renderer
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState
 from tools.migration.graphmigrate import wired_wiring
 
 CW, CH = 320, 180           # the test card's corner
@@ -213,8 +213,7 @@ def caption(im: Image.Image, seg: Segment, k: int, n: int, level: float) -> Imag
 
 
 def view() -> ViewState:
-    v = ViewState(shape=G.shape_index("Celestial tesseract"), faces=True, bright=1.35,
-                  speed=0.3, pattern=PATTERN_NAMES.index("plaid"))
+    v = ViewState(pattern=PATTERN_NAMES.index("plaid"), nodes={SHAPE: ShapeState(form=G.shape_index("Celestial tesseract"), faces=True, bright=1.35, speed=0.3)})
     v.ang = [0.3, 0.2, 0.1, 0.0, 0.0, 0.0]
     v.pitch = 0.18
     v.zoom = 1.5                    # fill the frame: a field shows where there is picture

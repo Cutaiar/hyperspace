@@ -9,6 +9,7 @@ from hyperspace import graph as G
 from hyperspace.media.channels import MediaState
 from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
+from hyperspace.view import SHAPE, ShapeState
 from tools.migration.graphmigrate import wired_wiring
 
 from .media_channels import EIGHT
@@ -83,8 +84,7 @@ def _renderer(ctx, media=None, wires=()):
 def _shape(**kw):
     from hyperspace.view import ViewState
 
-    return ViewState(shape=10, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
-                     faces=True, pattern=2, **kw)
+    return ViewState(pattern=2, **kw, nodes={SHAPE: ShapeState.at(form=10, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25, faces=True)})
 
 
 def _draw(ctx, r, s, size=(96, 64), views=None, frames=1):

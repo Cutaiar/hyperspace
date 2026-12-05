@@ -21,7 +21,7 @@ from hyperspace.control import Control
 from hyperspace.deck import Deck, MetaController
 from hyperspace.params import build_registry
 from hyperspace.routing import Binding
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
 
 
 @pytest.fixture()
@@ -149,10 +149,10 @@ def test_a_hot_reload_runs_with_the_render_context_current():
 
 @pytest.mark.parametrize(("attr", "prefix", "tail", "absent"), [
     ("router.modulate", "step: RuntimeError: boom",
-     ["view.integrate", "view.reroot", "world.home", "world.frame", "render.draw", "panel.draw"],
+     ["view.integrate", "shape.reroot", "world.home", "world.frame", "render.draw", "panel.draw"],
      "reg.apply"),
     ("world.frame", "world: RuntimeError: boom",
-     ["view.integrate", "view.reroot", "world.home", "render.draw", "panel.draw"], None),
+     ["view.integrate", "shape.reroot", "world.home", "render.draw", "panel.draw"], None),
 ], ids=["modulate", "world"])
 def test_a_raising_step_is_recorded_and_the_rest_of_the_frame_and_both_windows_still_run(
         attr, prefix, tail, absent):
@@ -222,8 +222,9 @@ def test_the_off_air_deck_runs_after_the_on_air_deck_and_its_raise_costs_nothing
     h.off_air = [SimpleNamespace(
         router=SimpleNamespace(modulate=boom, follow_macros=lambda: calls.append("off.macros")),
         reg=SimpleNamespace(apply=lambda: calls.append("off.apply")),
-        view=SimpleNamespace(integrate=lambda dt: calls.append("off.integrate"),
-                             reroot=lambda reg, off=None, dt=0.0: calls.append("off.reroot")))]
+        view=SimpleNamespace(integrate=lambda dt: calls.append("off.integrate"), nodes={
+            SHAPE: SimpleNamespace(reroot=lambda reg, off=None, dt=0.0, eye=None:
+                                   calls.append("off.reroot"))}))]
     assert app.frame(h, now=1.0, dt=DT, fps=60.0) is False      # said, the frame goes on
     assert calls == ["off.macros", "on.modulate", "on.apply", "off.modulate", "off.integrate",
                      "off.reroot"]
@@ -362,7 +363,7 @@ def _fractal_host(log, shape_name, zoom):
     frame makes on them are logged, and `world.frame` notes what the shape
     was when it was handed the step."""
     h = _host(log)
-    view = ViewState(shape=geometry.shape_index(shape_name), zoom=zoom)
+    view = ViewState(nodes={SHAPE: ShapeState.at(form=geometry.shape_index(shape_name), zoom=zoom)})
     world = W.World.default()
     world.box = (2.9, 1.65, 1.0)
     chain = Analyzer(Analyser())
@@ -374,9 +375,10 @@ def _fractal_host(log, shape_name, zoom):
     h.router.lane = lambda address: ("hand", 0)      # no lane is live: every clutch open
     h.router.feeds, h.router.names = {}, None
     h.seen = []
-    for obj, name in ((view, "integrate"), (view, "reroot"), (world, "home")):
+    shape = shape_of(view)
+    for obj, name in ((view, "integrate"), (shape, "reroot"), (world, "home")):
         real = getattr(obj, name)
-        prefix = "view" if obj is view else "world"
+        prefix = "view" if obj is view else "shape" if obj is shape else "world"
 
         def logged(*a, _real=real, _name=f"{prefix}.{name}", **k):
             log.append(_name)
@@ -401,8 +403,8 @@ def test_the_crossing_and_re_root_happen_only_inside_a_self_similar_shape_then_t
     assert ok, h.reloader.runtime_error
     # inside: the frame crossed, the view re-rooted after the integrator, the
     # world stepped last with the space's identity home and the on-air grip
-    assert h.view.dive.inside and not h.world.objects[W.SHAPE].bounded
-    assert log.index("view.integrate") < log.index("view.reroot") < log.index("world.frame")
+    assert shape_of(h.view).dive.inside and not h.world.objects[W.SHAPE].bounded
+    assert log.index("view.integrate") < log.index("shape.reroot") < log.index("world.frame")
     assert "world.home" not in log
     assert h.seen == [{"home_identity": True, "bounded": False, "joint": True, "boxed": False}]
 
@@ -410,9 +412,9 @@ def test_the_crossing_and_re_root_happen_only_inside_a_self_similar_shape_then_t
     # object whose home reads this frame's camera.zoom and camera.pan
     log.clear()
     h = _fractal_host(log, "Sierpinski tetrahedron", 1.0)
-    h.view.pan[:] = [0.25, -0.5]
+    shape_of(h.view).pan = [0.25, -0.5]
     assert app.frame(h, now=1.0, dt=1 / 60, fps=60.0) is True
-    assert not h.view.dive.inside and h.view.dive.path == []
+    assert not shape_of(h.view).dive.inside and shape_of(h.view).dive.path == []
     shape = h.world.objects[W.SHAPE]
     assert shape.bounded and shape.offset.is_identity()
     assert log.index("view.integrate") < log.index("world.home") < log.index("world.frame")
@@ -424,11 +426,11 @@ def test_the_crossing_and_re_root_happen_only_inside_a_self_similar_shape_then_t
     log.clear()
     h = _fractal_host(log, "Sierpinski tetrahedron", 3.0)
     app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
-    assert h.view.dive.inside
-    h.view.shape = 3
+    assert shape_of(h.view).dive.inside
+    shape_of(h.view).form = 3
     assert fractal.spec_of(3) is None
     log.clear()
     h.seen.clear()
     assert app.frame(h, now=2.0, dt=1 / 60, fps=60.0) is True
-    assert not h.view.dive.inside and h.world.objects[W.SHAPE].bounded
+    assert not shape_of(h.view).dive.inside and h.world.objects[W.SHAPE].bounded
     assert "world.home" in log and h.seen[0]["bounded"]

@@ -203,7 +203,7 @@ def test_a_nodes_params_write_the_view_state_the_renderer_reads(kind, pid, value
     from hyperspace.control import Control
 
     v = view.ViewState()
-    assert v.nodes == {}
+    assert list(v.nodes) == [view.SHAPE]                 # the shape alone
     chain = Analyzer(Analyser())
     reg = params.build_registry(v, Control(chain), SimpleNamespace(chain=chain))
     node = pid.rpartition(".")[0]

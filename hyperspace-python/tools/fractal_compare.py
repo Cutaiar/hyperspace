@@ -38,7 +38,7 @@ if str(ROOT) not in sys.path:
 from hyperspace import fractal
 from hyperspace.geometry import shape_index
 from hyperspace.render import Renderer
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState
 
 DIVES = ("Sierpinski tetrahedron", "Menger sponge", "Sierpinski 5-cell")
 FPS = 30
@@ -52,7 +52,7 @@ def views(name: str) -> list[ViewState]:
     out = []
     for faces in (False, True):
         for additive in (False, True):
-            s = ViewState(shape=shape_index(name), faces=faces, lines=True, points=True)
+            s = ViewState(nodes={SHAPE: ShapeState(form=shape_index(name), faces=faces, lines=True, points=True)})
             s.ang = [0.3, 0.7, 1.1, 0.2, 0.0, 0.1]
             s.yaw, s.pitch = 0.45, 0.3
             s.zoom = 1.3

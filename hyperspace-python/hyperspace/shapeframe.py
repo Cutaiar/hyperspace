@@ -1,5 +1,5 @@
 """What the scene pass draws of a shape this frame: one interface,
-`provider(i).frame(view, w, h, offset)` → `ShapeFrame`, for every kind of
+`provider(i).frame(shape, w, h, offset, eye)` → `ShapeFrame`, for every kind of
 shape, so `render.draw_scene` draws them all by one rule and asks no shape
 what it is.
 
@@ -72,7 +72,7 @@ class Fixed:
     def __init__(self, i: int):
         self.i = i
 
-    def frame(self, s, w: int, h: int, offset=None) -> ShapeFrame:
+    def frame(self, s, w: int, h: int, offset=None, eye=None) -> ShapeFrame:
         i = self.i
         g = geom(i)
         P, w4, pd = shape_world(i, s.ang, s.yaw, s.pitch, d4=s.depth4,
@@ -100,8 +100,8 @@ class Fractal:
     def __init__(self, spec: fractal.Fractal):
         self.spec = spec
 
-    def frame(self, s, w: int, h: int, offset=None) -> ShapeFrame:
-        wk = fractal.walk(self.spec, s, w, h, offset)
+    def frame(self, s, w: int, h: int, offset=None, eye=None) -> ShapeFrame:
+        wk = fractal.walk(self.spec, s, w, h, offset, eye)
         if getattr(s, "frac_additive", False):
             return self._gpu(wk)
         g, P, w4, pd = fractal.geometry_of(wk)
@@ -132,7 +132,7 @@ def drawn_offset(s, world_off=None, bounded: bool = True):
     Otherwise the world's offset on the shape — while the world's shape is
     an object (`bounded`); while it is the space, no shape draws it."""
     d = getattr(s, "dive", None)
-    if d is not None and d.inside and fractal.spec_of(s.shape) is not None:
+    if d is not None and d.inside and fractal.spec_of(s.form) is not None:
         sh = np.asarray(d.shift, dtype=np.float64)
         if not sh.any():
             return None
@@ -154,6 +154,8 @@ def provider(i: int, by_geom: bool = False) -> Fixed | Fractal:
     return Fixed(i)
 
 
-def frame(s, w: int, h: int, offset=None) -> ShapeFrame:
-    """The shape `s` shows, this frame (`provider(s.shape).frame`)."""
-    return provider(s.shape, by_geom=not hasattr(s, "dive")).frame(s, w, h, offset)
+def frame(s, w: int, h: int, offset=None, eye=None) -> ShapeFrame:
+    """The shape `s` (a `view.ShapeState`) shows this frame, seen through
+    `eye` (its `eye_fov`, `eye_distance`: the first scene's, `ViewState`;
+    None the default eye's) — `provider(s.form).frame`."""
+    return provider(s.form, by_geom=not hasattr(s, "dive")).frame(s, w, h, offset, eye)

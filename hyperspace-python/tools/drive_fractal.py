@@ -13,6 +13,7 @@ import json
 import os
 
 from hyperspace.geometry import shape_index
+from hyperspace.view import shape_of
 
 IN = 2.0 ** (1 / 22)        # a level every 22 frames
 
@@ -29,7 +30,7 @@ def script(d, panel):
                 reg["shape.1.position.x"].nudge(pan[0])
             if pan[1]:
                 reg["shape.1.position.y"].nudge(pan[1])
-            log.append({"zoom": float(view.zoom), "depth": len(view.dive.path), "say": say})
+            log.append({"zoom": float(shape_of(view).zoom), "depth": len(shape_of(view).dive.path), "say": say})
             yield
 
     tour = os.environ.get("FRACTAL_TOUR")

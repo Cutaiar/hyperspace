@@ -132,7 +132,7 @@ def test_a_missing_cloud_draws_nothing_raises_nothing_and_says_why(ctx, tmp_path
     byte for byte; a registry with no cloud device adds no node; a source
     whose `clouds` raises draws nothing either. A cloud naming no device or
     one not listed says so."""
-    s = cloud_view(instances=1, shape=10)
+    s = cloud_view(shape={"form": 10}, instances=1)
     want = cloud_draw(ctx, rig(ctx, effects=(), hands=False), views(ctx, S()), s)
     missing = registry(tmp_path, copy=False)
     r = clouded(ctx, missing)

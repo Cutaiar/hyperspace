@@ -35,6 +35,7 @@ import numpy as np
 from .geometry import EYE_DISTANCE, EYE_FOV, eye_matrix
 from .ghost import COMPOSITE_FS, SAMPLES, Geometry
 from .glsl import QUAD_VS
+from .view import SHAPE
 
 HANDLE_COL = (0.82, 0.84, 0.88)          # the handle: the Joy-Con's grey
 TIP_COL = (0.42, 0.70, 1.0)              # the tip the string hangs from
@@ -55,7 +56,7 @@ def rows(state, pan, zoom: float) -> tuple[list, list] | None:
     G, B, A)``, as `Geometry.draw` takes them — or None when nothing
     shows: the poi off, the guide off, or no home yet (the poi has not
     written the pan). `pan` and `zoom` are the shape's as drawn
-    (`ViewState.pan`, `.zoom`)."""
+    (`ShapeState.pan`, `.zoom`)."""
     if (state is None or not getattr(state, "on", False)
             or not getattr(state, "guide", True) or state.pan_home is None):
         return None
@@ -168,11 +169,13 @@ class PoiGuide:
 
     def layer(self, size: tuple[int, int], view, state) -> bool:
         """Draw the guide at `size` (the frame's) through the shape's eye
-        (`view.eye_fov`, `.eye_distance`); False — no GL touched — when
+        (`view.eye_fov`, `.eye_distance`), about the shape as `view` places
+        it (its shape node's `pan`, `zoom`); False — no GL touched — when
         nothing shows. Leaves blending on and the depth test off, and its
         own framebuffer bound: the caller binds its target next."""
         self.shown = False
-        got = rows(state, getattr(view, "pan", (0.0, 0.0)), getattr(view, "zoom", 1.0))
+        shape = getattr(view, "nodes", {}).get(SHAPE)
+        got = rows(state, getattr(shape, "pan", (0.0, 0.0)), getattr(shape, "zoom", 1.0))
         if got is None:
             return False
         w, h = max(int(size[0]), 1), max(int(size[1]), 1)

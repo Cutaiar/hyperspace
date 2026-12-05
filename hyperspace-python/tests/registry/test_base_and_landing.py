@@ -8,6 +8,7 @@ from support.params import make
 from support.undo import SETTLE, boot, frames
 
 from hyperspace import writes
+from hyperspace.view import shape_of
 
 
 @pytest.fixture()
@@ -55,17 +56,17 @@ def test_offsets_sum_on_the_base_and_letting_go_writes_the_base_back(rig):
     base_norm = b.norm
     _frame(reg, (b, 0.25))
     assert b.modulated
-    assert view.bright != 1.0
+    assert shape_of(view).bright != 1.0
     assert reg.snapshot(ids={"shape.1.bright"}) == {"shape.1.bright": 1.0}   # the base, not the lane
     assert b.base == 1.0 and b.norm == base_norm          # the setting is untouched
-    assert view.bright == pytest.approx(b.taper.map((base_norm + 0.25) * b.taper.steps))
+    assert shape_of(view).bright == pytest.approx(b.taper.map((base_norm + 0.25) * b.taper.steps))
     assert b.value > 1.0 and b.eff_norm > b.norm
     # two sources sum; the result clamps at the top of the throw
     _frame(reg, (b, 0.5), (b, 0.5))
-    assert view.bright == b.taper.map(b.taper.steps)
+    assert shape_of(view).bright == b.taper.map(b.taper.steps)
     # nothing calls this frame: the object gets the base back
     _frame(reg)
-    assert not b.modulated and view.bright == 1.0
+    assert not b.modulated and shape_of(view).bright == 1.0
 
 
 def test_every_setter_writes_the_base_and_every_reader_shows_it_under_a_source(rig):
@@ -83,21 +84,21 @@ def test_every_setter_writes_the_base_and_every_reader_shows_it_under_a_source(r
     assert b.position() == 50
     assert b.text() == b.fmt(b.taper.map(50))  # the readout shows the setting
     _frame(reg)
-    assert view.bright == b.taper.map(50)
+    assert shape_of(view).bright == b.taper.map(50)
 
 
 def test_a_write_to_the_object_behind_a_modulated_param_folds_into_the_base(rig):
     """The rotation integrator adds to ang every frame; a lane adds a phase offset."""
     reg, view, *_ = rig
     ph = reg["shape.1.phase.XY"]
-    view.ang[0] = 0.0
+    shape_of(view).ang[0] = 0.0
     _frame(reg, (ph, 0.25))                    # a quarter turn of offset
-    assert view.ang[0] == pytest.approx(math.pi / 2)
-    view.ang[0] += 0.1                         # the integrator's step, written raw
+    assert shape_of(view).ang[0] == pytest.approx(math.pi / 2)
+    shape_of(view).ang[0] += 0.1                         # the integrator's step, written raw
     _frame(reg, (ph, 0.25))
-    assert view.ang[0] == pytest.approx(math.pi / 2 + 0.1)
+    assert shape_of(view).ang[0] == pytest.approx(math.pi / 2 + 0.1)
     _frame(reg)                                # offset removed: only the spin remains
-    assert view.ang[0] == pytest.approx(0.1)
+    assert shape_of(view).ang[0] == pytest.approx(0.1)
     # any other raw write to a modulated object is taken as a delta too —
     # in the param's normalized (here: log) space, so the base moves by the
     # same ratio the object did. Absolute writes belong to set()/restore().
@@ -105,7 +106,7 @@ def test_a_write_to_the_object_behind_a_modulated_param_folds_into_the_base(rig)
     b.set_value(1.0)
     _frame(reg, (b, 0.1))
     before = b.eff_norm
-    view.bright = 2.0
+    shape_of(view).bright = 2.0
     _frame(reg, (b, 0.1))
     assert b.norm == pytest.approx(b._norm_of(1.0) + b._norm_of(2.0) - before, abs=1e-9)
 
@@ -121,28 +122,28 @@ def test_follow_moves_object_and_base_once_and_makes_no_undo_step(tmp_path):
     mark = writes.serial()
     p.follow(1.5)
     assert writes.serial() > mark
-    assert view.pan[0] == pytest.approx(1.5) and p.base == pytest.approx(1.5)
+    assert shape_of(view).pan[0] == pytest.approx(1.5) and p.base == pytest.approx(1.5)
     assert not p.modulated
     # a run of follows (a dive) opens no undo step
     for _ in range(5):
         p.follow(p.value + 0.1)
     frames(rig, SETTLE)
     assert rig.undo.stack == [] and rig.undo.redos == []
-    assert view.pan[0] == pytest.approx(2.0) and p.base == pytest.approx(2.0)
+    assert shape_of(view).pan[0] == pytest.approx(2.0) and p.base == pytest.approx(2.0)
     # modulated: the base takes the delta once; the next apply adopts nothing twice
     p.modulate(0.1)
     reg.apply()
-    offset = view.pan[0] - p.base
+    offset = shape_of(view).pan[0] - p.base
     assert p.modulated and offset == pytest.approx(2.4)
     mark = writes.serial()
-    p.follow(view.pan[0] + 0.5)
+    p.follow(shape_of(view).pan[0] + 0.5)
     assert writes.serial() > mark
-    assert p.base == pytest.approx(2.5) and view.pan[0] == pytest.approx(2.5 + offset)
+    assert p.base == pytest.approx(2.5) and shape_of(view).pan[0] == pytest.approx(2.5 + offset)
     p.modulate(0.1)
     reg.apply()
-    assert p.base == pytest.approx(2.5) and view.pan[0] == pytest.approx(2.5 + offset)
+    assert p.base == pytest.approx(2.5) and shape_of(view).pan[0] == pytest.approx(2.5 + offset)
     reg.apply()                                # the source lets go: the base has the move
-    assert not p.modulated and view.pan[0] == pytest.approx(2.5)
+    assert not p.modulated and shape_of(view).pan[0] == pytest.approx(2.5)
     frames(rig, SETTLE)
     assert rig.undo.stack == []
 
@@ -151,9 +152,9 @@ def test_user_setters_snap_to_detents_and_modulation_does_not(rig):
     reg, view, *_ = rig
     b = reg["shape.1.bright"]
     b.set_norm(0.5)
-    assert b.position() == 50 and view.bright == b.taper.map(50)
+    assert b.position() == 50 and shape_of(view).bright == b.taper.map(50)
     b.set_value(1.0)  # unity sits on the detent exactly
-    assert b.position() == b.taper.unity and view.bright == 1.0
+    assert b.position() == b.taper.unity and shape_of(view).bright == 1.0
     b.set_value(999.0)  # clamped to the top of the throw
     assert b.position() == b.steps
     assert b.text() == "4.00×"
@@ -161,7 +162,7 @@ def test_user_setters_snap_to_detents_and_modulation_does_not(rig):
     seen = set()
     for i in range(20):
         _frame(reg, (b, 0.001 * i))
-        seen.add(view.bright)
+        seen.add(shape_of(view).bright)
     assert len(seen) == 20                      # every tiny offset is a distinct value
 
 
@@ -171,11 +172,11 @@ def test_restore_lands_a_saved_continuous_value_raw(rig):
     saved = b.taper.map(50.4)                   # between two detents
     assert b.taper.map(50) < saved < b.taper.map(51)
     assert reg.restore({"shape.1.bright": saved}) == []
-    assert view.bright == saved and b.base == saved   # exactly, not the nearest detent
+    assert shape_of(view).bright == saved and b.base == saved   # exactly, not the nearest detent
     _frame(reg, (b, 0.0))
     assert b.base == pytest.approx(saved, rel=1e-9)
     _frame(reg)
-    assert view.bright == pytest.approx(saved, rel=1e-9)
+    assert shape_of(view).bright == pytest.approx(saved, rel=1e-9)
 
 
 def test_discrete_targets_follow_a_lane_with_hysteresis(rig):
@@ -183,37 +184,37 @@ def test_discrete_targets_follow_a_lane_with_hysteresis(rig):
     f = reg["shape.1.faces"]
     f.set(False)
     _frame(reg, (f, 0.5))
-    assert view.faces is False                 # below ON
+    assert shape_of(view).faces is False                 # below ON
     _frame(reg, (f, 0.65))
-    assert view.faces is True
+    assert shape_of(view).faces is True
     _frame(reg, (f, 0.5))
-    assert view.faces is True                  # holds until below OFF
+    assert shape_of(view).faces is True                  # holds until below OFF
     _frame(reg, (f, 0.35))
-    assert view.faces is False
+    assert shape_of(view).faces is False
     s = reg["shape.1.form"]
     s.set(0)
     n = s.steps
     _frame(reg, (s, 0.5 / n))                  # exactly half a choice: deadband holds
-    assert view.shape == 0
+    assert shape_of(view).form == 0
     _frame(reg, (s, 0.7 / n))
-    assert view.shape == 1
+    assert shape_of(view).form == 1
     _frame(reg, (s, 0.4 / n))                  # back inside the deadband: still 1
-    assert view.shape == 1
+    assert shape_of(view).form == 1
     inst = reg["view.instances"]
     inst.set_value(1)
     _frame(reg, (inst, 2.0 / inst.steps))
     assert view.instances == 3 and isinstance(view.instances, int)
     _frame(reg)
-    assert view.shape == 0 and view.instances == 1 and view.faces is False
+    assert shape_of(view).form == 0 and view.instances == 1 and shape_of(view).faces is False
     t = reg["shape.1.reset"]
-    view.yaw = 1.0
+    shape_of(view).yaw = 1.0
     _frame(reg, (t, 0.3))
-    assert view.yaw == 1.0
+    assert shape_of(view).yaw == 1.0
     _frame(reg, (t, 0.8))
-    assert view.yaw == 0.0                     # fired
-    view.yaw = 1.0
+    assert shape_of(view).yaw == 0.0                     # fired
+    shape_of(view).yaw = 1.0
     _frame(reg, (t, 0.9))
-    assert view.yaw == 1.0                     # still high: no second fire
+    assert shape_of(view).yaw == 1.0                     # still high: no second fire
     _frame(reg, (t, 0.3))
     _frame(reg, (t, 0.9))
-    assert view.yaw == 0.0                     # re-armed below OFF, fired again
+    assert shape_of(view).yaw == 0.0                     # re-armed below OFF, fired again

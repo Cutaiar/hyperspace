@@ -95,6 +95,8 @@ SURFACE = {
     ("dream", "config"): ({"DEFAULTS"}, "the dream's model paths; lazily, on its worker"),
     ("media.live", "devices"): ({"*"}, "a live source is a device kind (`Port`)"),
     ("loadable", "graphview"): ({"*"}, "LISTED, should not cross: a new look's chain, the panel's model"),
+    ("view", "world"): ({"Pose", "qmul", "rot3"},
+                        "a shape's placement is a world pose: the value and its quaternions"),
     ("render", "poi"): ({"*"}, "LISTED, should not cross: the guide's state, an experiment's"),
     ("render", "poi_guide"): ({"PoiGuide"}, "LISTED, should not cross: drawn over the outputs"),
 }

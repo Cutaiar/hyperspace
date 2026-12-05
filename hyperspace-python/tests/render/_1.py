@@ -8,7 +8,7 @@ import pytest
 from support.ghost import tracker
 from support.outputs import ECHOES, with_echoes
 
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState
 from tools.migration.graphmigrate import wired_wiring
 
 moderngl = pytest.importorskip("moderngl")
@@ -108,8 +108,7 @@ def dim_frames(ctx, r, dim, frames=4, t0=2.0, spin=0.0):
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((DW, DH), 4)])
     if dim is not None:
         r.dim = dim
-    s = echo_view(ViewState(shape=10, ang=list(VIEW["ang"]), yaw=VIEW["yaw"],
-                            pitch=VIEW["pitch"], faces=True, pattern=2))
+    s = echo_view(ViewState(pattern=2, nodes={SHAPE: ShapeState.at(form=10, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"], faces=True)}))
     for k in range(frames):
         s.ang = [a + spin for a in s.ang]
         fbo.use()
@@ -143,21 +142,18 @@ def face_view(bitmap="", **kw) -> ViewState:
     """A tesseract's faces alone, big in the window: no lines, no points.
     `bitmap` (a card) puts channel a on the faces: the renderer drawing it
     holds the card as its channels (`carded`)."""
-    s = ViewState(shape=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"],
-                  faces=True, lines=False, points=False, bright=2.0, zoom=1.6,
-                  media_scale=1.0)
+    s = ViewState(media_scale=1.0, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"], faces=True, lines=False, points=False, bright=2.0, zoom=1.6)})
     s.media = 1 if bitmap else 0
     for k, v in kw.items():
         setattr(s, k, v)
     return s
 
 
-def aimed(*names, face_map=0, **values):
+def aimed(*names, **values):
     """An FxState with `names` on, for the faces: `wire` wires them there."""
     from hyperspace.fx import FxState
 
     fx = FxState()
-    fx.face_map = face_map
     for n in names:
         fx.values[n if "." in n else f"{n}.1"].update(on=True, **values)
     fx.aimed = tuple(n if "." in n else f"{n}.1" for n in names)

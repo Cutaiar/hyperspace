@@ -13,6 +13,7 @@ from hyperspace.params import (
     part_of,
     part_of_id,
 )
+from hyperspace.view import shape_of
 from tools.migration import loadables
 from tools.migration.retaper import retaper_depths
 
@@ -49,7 +50,7 @@ def _full_registry(tmp_path):
 
 def test_snapshot_and_restore_round_trip_and_name_the_unknown_ids(rig):
     reg, view, _control, _audio, _ = rig
-    view.bright, view.shape, view.faces = 1.5, 7, True
+    shape_of(view).bright, shape_of(view).form, shape_of(view).faces = 1.5, 7, True
     reg["shape.1.position.y"].set_value(-4.0)    # world units, ±12
     reg["band.2.atk"].set_norm(0.3)
     reg["view.test_file"].set("a.png")
@@ -60,12 +61,12 @@ def test_snapshot_and_restore_round_trip_and_name_the_unknown_ids(rig):
     assert snap["shape.1.faces"] is True and snap["view.test_file"] == "a.png"
     assert set(reg.snapshot("camera")) == {p.id for p in reg.group("camera") if p.persist}
     # scramble, restore, compare
-    view.bright, view.shape, view.faces, view.test_file = 0.4, 1, False, ""
-    view.pan[1] = 0.0
+    shape_of(view).bright, shape_of(view).form, shape_of(view).faces, view.test_file = 0.4, 1, False, ""
+    shape_of(view).pan[1] = 0.0
     reg["band.2.atk"].set_norm(0.9)
     missing = reg.restore({**snap, "gone.param": 1})
     assert missing == ["gone.param"]
-    assert (view.bright, view.shape, view.faces, view.pan[1]) == (1.5, 7, True, -4.0)
+    assert (shape_of(view).bright, shape_of(view).form, shape_of(view).faces, shape_of(view).pan[1]) == (1.5, 7, True, -4.0)
     assert view.test_file == "a.png"
     assert reg["band.2.atk"].norm == pytest.approx(0.3, abs=1.0 / reg["band.2.atk"].steps)
     assert reg.snapshot() == snap

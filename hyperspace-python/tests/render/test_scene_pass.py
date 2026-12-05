@@ -9,7 +9,7 @@ from support.camera import _draw, _view
 
 from hyperspace import graph as G
 from hyperspace.overlay import Output
-from hyperspace.view import CompositeState, EyeState, ViewState
+from hyperspace.view import SHAPE, CompositeState, EyeState, ShapeState, ViewState
 
 moderngl = pytest.importorskip("moderngl")
 
@@ -27,7 +27,7 @@ class Rig:
         self.fbo = ctx.framebuffer(color_attachments=[self.tex])
         self.r = Renderer(ctx)
         self.r.bg_alpha = bg_alpha
-        self.s = ViewState(shape=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"])
+        self.s = ViewState(nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"])})
 
     def frame(self, t=0.0):
         self.fbo.use()
@@ -53,7 +53,7 @@ def test_an_opacity_at_zero_takes_its_layer_away_and_one_changes_nothing(ctx):
     from hyperspace.render import render_offscreen
 
     def frame(**kw):
-        s = ViewState(shape=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25, **kw)
+        s = ViewState(**kw, nodes={SHAPE: ShapeState.at(form=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25)})
         return render_offscreen(s, 320, 240, ctx=ctx, t_now=0.0)
 
     both = frame()
@@ -71,8 +71,7 @@ def test_opaque_faces_hide_the_edges_behind_them_and_translucent_ones_hide_none(
     from hyperspace.render import render_offscreen
 
     def frame(**kw):
-        s = ViewState(shape=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
-                      points=False, **kw)
+        s = ViewState(**kw, nodes={SHAPE: ShapeState.at(form=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25, points=False)})
         return render_offscreen(s, 320, 240, ctx=ctx, t_now=0.0).astype(int)
 
     ink = int((frame(faces=False).max(axis=2) > 8).sum())
@@ -97,8 +96,7 @@ def test_opaque_faces_of_a_partial_weight_hide_no_edges(ctx):
                  if s.name.startswith("Mysterium"))
 
     def frame(**kw):
-        s = ViewState(shape=shape, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4,
-                      pitch=0.25, points=False, faces=True, **kw)
+        s = ViewState(**kw, nodes={SHAPE: ShapeState.at(form=shape, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25, points=False, faces=True)})
         return render_offscreen(s, 320, 240, ctx=ctx, t_now=0.0).astype(int)
 
     def edges_seen(k):
@@ -113,8 +111,7 @@ def test_faces_grow_brighter_as_their_opacity_rises(ctx):
     from hyperspace.render import render_offscreen
 
     def fill(k):
-        s = ViewState(shape=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
-                      points=False, lines=False, faces=True, faces_opacity=k)
+        s = ViewState(nodes={SHAPE: ShapeState.at(form=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25, points=False, lines=False, faces=True, faces_opacity=k)})
         return render_offscreen(s, 320, 240, ctx=ctx, t_now=0.0).astype(int)
 
     faint, solid = fill(0.0), fill(1.0)
@@ -126,8 +123,7 @@ def test_faces_grow_brighter_as_their_opacity_rises(ctx):
 def test_opaque_faces_are_lit_by_how_squarely_they_face_the_eye(ctx):
     from hyperspace.render import FACING_FLOOR, render_offscreen
 
-    s = ViewState(shape=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
-                  points=False, lines=False, faces=True, faces_opacity=1.0)
+    s = ViewState(nodes={SHAPE: ShapeState.at(form=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25, points=False, lines=False, faces=True, faces_opacity=1.0)})
     grey = render_offscreen(s, 320, 240, ctx=ctx, t_now=0.0).astype(int)[..., 0]
     tones = grey[grey > 8]
     flat = 255 / 2.8                     # a plain face's shade, unlit
@@ -173,9 +169,9 @@ def test_only_a_shapes_corners_are_dotted(ctx):
     ctx.viewport = (0, 0, 300, 200)
     r = Renderer(ctx)
     snub, cube = shape_index("Snub icosidodecadodecahedron"), shape_index("Cube")
-    r.draw(ViewState(shape=snub, **VIEW), 300, 200)
+    r.draw(ViewState(**VIEW, nodes={SHAPE: ShapeState(form=snub)}), 300, 200)
     assert geom(snub)["n"] == 120 and r._point_verts == 60 * 6
-    r.draw(ViewState(shape=cube, **VIEW), 300, 200)
+    r.draw(ViewState(**VIEW, nodes={SHAPE: ShapeState(form=cube)}), 300, 200)
     assert r._point_verts == geom(cube)["n"] * 6
     fbo.release()
 
@@ -239,11 +235,9 @@ def _section(c: str) -> dict:
 @pytest.mark.parametrize("alpha", [1.0, 0.4, 0.0])
 def test_a_second_composite_lays_its_under_as_the_first_at_its_own_alpha(alpha):
     from hyperspace.render import render_offscreen
-    one = render_offscreen(ViewState(faces=True, pattern=1,
-                                     nodes={"composite.1": CompositeState(alpha)}),
+    one = render_offscreen(ViewState(pattern=1, nodes={SHAPE: ShapeState(faces=True), "composite.1": CompositeState(alpha)}),
                            160, 100, wiring=G.read_graph(_section("composite.1")).wiring())
-    two = render_offscreen(ViewState(faces=True, pattern=1,
-                                     nodes={"composite.1": CompositeState(0.9),
+    two = render_offscreen(ViewState(pattern=1, nodes={SHAPE: ShapeState(faces=True), "composite.1": CompositeState(0.9),
                                                  "composite.2": CompositeState(alpha)}),
                            160, 100, wiring=G.read_graph(_section("composite.2")).wiring())
     assert np.array_equal(one, two)
@@ -310,8 +304,7 @@ def test_two_scenes_pose_a_shared_shape_once_and_draw_it_through_each_eye(ctx):
     views = [View(Switches(), (w, h), target=f) for f in fbos]
 
     def frame(eye2, k=0):
-        s = ViewState(shape=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"],
-                      lines=True, points=True, eyes={"scene.2": eye2})
+        s = ViewState(eyes={"scene.2": eye2}, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"], lines=True, points=True)})
         before = len(poses)
         r.draw_outputs(s, w, h, 1.0, views, t_now=2.0 + k / 60)
         assert len(poses) == before + 1 and r.stats["posed"] == 1   # once a frame, not a scene
@@ -349,7 +342,7 @@ def _two_faces(ctx, near_first: bool):
     r = Renderer(ctx)
     p = r._face_prog
     vp = eye_matrix(W, W)
-    s = ViewState(faces=True, faces_opacity=1.0)
+    s = ViewState(nodes={SHAPE: ShapeState(faces=True, faces_opacity=1.0)})
     r._camera_uniforms(p, (np.asarray(vp, "f4").T.tobytes(), np.eye(4, dtype="f4").tobytes()),
                        -1.0)
     r._face_uniforms(p, s, 0.0)

@@ -30,6 +30,7 @@ from __future__ import annotations
 from . import field, ui, ui_fields, ui_kit
 from .geometry import SHAPES
 from .params import PLANES
+from .view import shape_of
 
 SWITCHES = ("shape.1.points", "shape.1.lines", "shape.1.rotate", "shape.1.faces", "shape.1.three_d")
 
@@ -64,8 +65,8 @@ def spec(panel) -> list:
         sw = sw[2:]
     out += [[None], [("shape.1.points_alpha", fh), ("shape.1.lines_alpha", fh)]]
     # the faces' opacity only while there are faces to show it
-    out.append([("shape.1.faces_opacity", fh), ("shape.1.screen_strokes", rh)] if v.faces
-               else [("shape.1.screen_strokes", rh)])
+    out.append([("shape.1.faces_opacity", fh), ("shape.1.screen_strokes", rh)]
+               if shape_of(v).faces else [("shape.1.screen_strokes", rh)])
     out += [[None], [("view.instances", fh, 2.0), ("view.inst_fit", fh, 1.0)]]
     if v.instances > 1:
         out.append([("view.inst_layout", rh), ("view.inst_motion", rh)])
@@ -98,8 +99,8 @@ def _cell(panel, k, key: str, rect) -> None:
 
 
 def _planes(panel, k, rect) -> None:
-    v = panel.view
-    sh = SHAPES[v.shape]
+    v = shape_of(panel.view)
+    sh = SHAPES[v.form]
     held = ("a 3D shape has no w" if sh.dims == 3
             else "the 3D switch holds w" if v.three_d else "")
     pids = [f"shape.1.plane.{name}" for name in PLANES]

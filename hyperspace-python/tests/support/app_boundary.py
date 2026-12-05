@@ -10,6 +10,7 @@ import pytest
 
 from hyperspace import app, devices
 from hyperspace.ui import PageHistory
+from hyperspace.view import SHAPE
 
 
 class FakeGlfw:
@@ -108,7 +109,8 @@ def _host(log: list[str], *, pad_on=True, pressed=(), held=(), super_=False, sti
                 sinks=lambda role: log.append("table.sinks") or [])),
             io=Stub("bridge", log, on=True, error=""), audio=audio)])
     h = app.Host(
-        reg=reg, view=Stub("view", log, zoom=1.0, pan=[0.0, 0.0]), control=Stub("control", log),
+        reg=reg, view=Stub("view", log, nodes={SHAPE: Stub("shape", log, zoom=1.0, pan=[0.0, 0.0])}),
+        control=Stub("control", log),
         audio=audio,
         # the router's sources are what the feeds go to
         router=Stub("router", log, sources=Stub("sources", log)),
@@ -152,7 +154,7 @@ ORDER = [
     "router.modulate", "reg.apply",                  # the pass (the LFOs step inside it,
                                                      # then one commit
     "table.sinks", "bridge.send_values",             # devices.send: the sinks' rows
-    "view.integrate", "view.reroot",                 # the turn; a fractal's view re-rooted
+    "view.integrate", "shape.reroot",                # the turn; a fractal's view re-rooted
     "world.home", "world.frame",                     # the shape's home, puppets, physics
     "render.draw", "panel.draw",                     # the two windows
 ]

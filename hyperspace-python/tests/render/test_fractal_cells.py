@@ -8,16 +8,15 @@ import pytest
 from hyperspace import fractal, fractal_gl, geometry, shapeframe
 from hyperspace import world as W
 from hyperspace.render import Renderer
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
 
 EVERY = pytest.mark.parametrize("name", list(fractal.FRACTALS))
 WD, HT = 480, 320
 
 
-def _dived(name: str, steps: int = 40, **kw) -> ViewState:
+def _dived(name: str, steps: int = 40, **kw) -> ShapeState:
     """A view some levels into fractal `name`, re-rooted on the way."""
-    s = ViewState(shape=geometry.shape_index(name), yaw=0.45, pitch=0.3, faces=True,
-                  lines=True, points=True)
+    s = ShapeState.at(form=geometry.shape_index(name), yaw=0.45, pitch=0.3, faces=True, lines=True, points=True)
     s.ang = [0.3, 0.7, 1.1, 0.2, 0.0, 0.1]
     for k, v in kw.items():
         setattr(s, k, v)
@@ -33,6 +32,8 @@ def _offset():
 
 
 def _draw(ctx, s, world=None) -> bytes:
+    """Draw shape `s` (a `ShapeState`, or a deck holding one) alone."""
+    s = s if isinstance(s, ViewState) else ViewState(nodes={SHAPE: s})
     r = Renderer(ctx)
     r.world = world
     tex = ctx.texture((WD, HT), 4)
@@ -44,7 +45,7 @@ def _draw(ctx, s, world=None) -> bytes:
         r.draw_scene(s, WD, HT, t_now=0.0)
         assert ctx.error == "GL_NO_ERROR"
         out = fbo.read(components=4) + dep.read()
-        if s.faces:
+        if shape_of(s).faces:
             r.scene.ensure((WD, HT), 0)
             r._draw_cover(WD, HT)               # the look-back's cover, too
             assert ctx.error == "GL_NO_ERROR"
@@ -86,7 +87,8 @@ def test_an_additive_frame_draws_every_cell_and_copy(ctx, name, faces):
     assert 4.5 * one < five < 5.5 * one, (one, five)
 
     # five copies fitted to the screen, deep in a dive: still drawn
-    s = _dived("Sierpinski tetrahedron", 20, frac_additive=True, instances=5, inst_fit=True)
+    s = ViewState(instances=5, inst_fit=True, nodes={
+        SHAPE: _dived("Sierpinski tetrahedron", 20, frac_additive=True)})
     assert np.frombuffer(_draw(ctx, s)[: WD * HT * 4], np.uint8).any()
 
 
@@ -105,9 +107,9 @@ def test_opaque_faces_on_the_gpu_hide_the_lines_behind_them(ctx):
 
 
 def _spread(name: str, faces: bool, copies: int) -> ViewState:
-    s = _dived(name, 0, faces=faces, frac_additive=True, instances=copies, inst_fit=False)
+    s = _dived(name, 0, faces=faces, frac_additive=True)
     s.zoom = 0.3
-    return s
+    return ViewState(instances=copies, inst_fit=False, nodes={SHAPE: s})
 
 
 @pytest.mark.slow
@@ -141,7 +143,7 @@ def test_the_cull_reads_where_the_fractal_is_drawn(name):
     # an offset that carries the shape well off to the side: nothing of it
     # is split, where without the offset the frame is full
     s = _dived(name, 30, faces=True)
-    spec = fractal.spec_of(s.shape)
+    spec = fractal.spec_of(s.form)
     assert _seen(fractal.walk(spec, s, WD, HT)) > 1
     away = W.Pose.turn3(W.qexp([0.0, 0.0, 0.0]), (40.0, 0.0, 0.0)).model3()
     wk = fractal.walk(spec, s, WD, HT, away)
@@ -151,7 +153,7 @@ def test_the_cull_reads_where_the_fractal_is_drawn(name):
     # renderer's own model matrix (home ∘ offset), within reach of the
     # screen; and the cells it keeps differ from the unturned frame's
     s = _dived("Menger sponge", 35)
-    spec = fractal.spec_of(s.shape)
+    spec = fractal.spec_of(s.form)
     off = W.Pose.turn3(W.qexp([0.0, 1.2, 0.0]), (0.4, 0.0, 0.0)).model3()
     plain = fractal.walk(spec, s, WD, HT)
     wk = fractal.walk(spec, s, WD, HT, off)
@@ -159,7 +161,7 @@ def test_the_cull_reads_where_the_fractal_is_drawn(name):
     P, _, _, _ = wk.place(wk.line_o)
     model = geometry.model_matrix(s.zoom, s.pan, off)
     world = P @ model[:3, :3].T + model[:3, 3]
-    vp = geometry.eye_matrix(WD, HT, s.eye_fov, s.eye_distance)
+    vp = geometry.eye_matrix(WD, HT, geometry.EYE_FOV, geometry.EYE_DISTANCE)
     c = np.c_[world, np.ones(len(world))] @ vp.T
     front = c[:, 3] > geometry.EYE_NEAR
     r = s.zoom * wk.line_s * 2.0                   # a generous reach: the cell's own radius
@@ -173,20 +175,20 @@ def test_the_gpu_places_a_cell_and_its_cue_with_the_worlds_offset(ctx):
     # with an offset the depth cue is each point's distance from the eye
     # where the model matrix puts it, not where it would be unmoved
     s = _dived("Sierpinski tetrahedron", 25)
-    spec = fractal.spec_of(s.shape)
+    spec = fractal.spec_of(s.form)
     off = _offset()
     wk = fractal.walk(spec, s, WD, HT, off)
     X = (wk.line_s[:, None, None] * spec.new_V[None] + wk.line_o[:, None, :]).reshape(-1, 4)
     P, _, pd, _ = wk.place(X)
     m = geometry.model_matrix(s.zoom, s.pan, off)
     world = P @ m[:3, :3].T + m[:3, 3]
-    rng = np.sqrt(world[:, 0] ** 2 + world[:, 1] ** 2 + (s.eye_distance - world[:, 2]) ** 2)
-    want = np.clip(-np.log2(rng / s.eye_distance), -spec.far, wk.top)
+    rng = np.sqrt(world[:, 0] ** 2 + world[:, 1] ** 2 + (geometry.EYE_DISTANCE - world[:, 2]) ** 2)
+    want = np.clip(-np.log2(rng / geometry.EYE_DISTANCE), -spec.far, wk.top)
     assert np.allclose(pd, want)
 
     # the GPU reads the world's offset for the cue as the CPU does
     s = _dived("Menger sponge", 30)
-    spec = fractal.spec_of(s.shape)
+    spec = fractal.spec_of(s.form)
     wk = fractal.walk(spec, s, WD, HT, _offset())
     rows = fractal.instances(wk)["lines"]
     got = fractal_gl.probe(ctx, wk, spec.new_V, rows)
@@ -203,7 +205,7 @@ def test_the_gpu_places_every_corner_where_the_cpu_does(ctx, name):
     the depth cue and the fade along w, for every new corner of every cell
     the frame draws, deep in a dive."""
     s = _dived(name, 160)                        # 1.1¹⁶⁰: about 22 halvings in
-    spec = fractal.spec_of(s.shape)
+    spec = fractal.spec_of(s.form)
     assert len(s.dive.path) >= 6
     wk = fractal.walk(spec, s, WD, HT)
     assert len(wk.line_s), "the dive draws something"

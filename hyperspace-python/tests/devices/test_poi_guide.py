@@ -11,6 +11,7 @@ from support.totem import FakePad
 
 from hyperspace import geometry, poi, poi_guide
 from hyperspace.render import Renderer
+from hyperspace.view import shape_of
 
 W, H = 320, 240
 
@@ -31,23 +32,23 @@ def project(p, fov=geometry.EYE_FOV, distance=geometry.EYE_DISTANCE):
 
 def test_the_guide_shows_only_while_the_poi_hangs():
     reg, state, view = rig()
-    assert poi_guide.rows(state, view.pan, view.zoom) is None          # off
-    assert poi_guide.rows(None, view.pan, view.zoom) is None
+    assert poi_guide.rows(state, shape_of(view).pan, shape_of(view).zoom) is None          # off
+    assert poi_guide.rows(None, shape_of(view).pan, shape_of(view).zoom) is None
     state.on = True
-    assert poi_guide.rows(state, view.pan, view.zoom) is None          # no home yet
+    assert poi_guide.rows(state, shape_of(view).pan, shape_of(view).zoom) is None          # no home yet
     reg, state, view, _ = hanging()
-    assert poi_guide.rows(state, view.pan, view.zoom) is not None
+    assert poi_guide.rows(state, shape_of(view).pan, shape_of(view).zoom) is not None
     reg["poi.guide"].set(False)
-    assert poi_guide.rows(state, view.pan, view.zoom) is None
+    assert poi_guide.rows(state, shape_of(view).pan, shape_of(view).zoom) is None
     assert not reg["poi.guide"].persist and not reg["poi.guide"].modulatable
 
 
 def test_the_guide_draws_handle_string_and_weight_where_they_are():
     reg, state, view, pad = hanging()
     circle(reg, state, pad, 1.3)                      # somewhere mid-swing
-    spheres, tubes = poi_guide.rows(state, view.pan, view.zoom)
+    spheres, tubes = poi_guide.rows(state, shape_of(view).pan, shape_of(view).zoom)
     wrist, tip, weight = (s[:3] for s in spheres)
-    assert weight == pytest.approx((view.pan[0], -view.pan[1], 0.0))  # the shape's centre
+    assert weight == pytest.approx((shape_of(view).pan[0], -shape_of(view).pan[1], 0.0))  # the shape's centre
     handle, string = tubes
     assert handle[:3] == pytest.approx(wrist) and handle[3:6] == pytest.approx(tip)
     assert string[:3] == pytest.approx(tip) and string[3:6] == pytest.approx(weight)
@@ -63,17 +64,17 @@ def test_the_guide_draws_handle_string_and_weight_where_they_are():
     for _ in range(2):
         pad.frame()
         poi.step(state, pad, reg, 1 / 60)
-    spheres, _ = poi_guide.rows(state, view.pan, view.zoom)
+    spheres, _ = poi_guide.rows(state, shape_of(view).pan, shape_of(view).zoom)
     assert spheres[0][0] == pytest.approx(1.0 + state.wrist[0])       # the wrist at home
     assert spheres[2][3] == pytest.approx(poi_guide.WEIGHT_R * 2 ** poi.DEPTH_OCTAVES,
                                           rel=0.02)
 
     # the string is bright taut and dim slack
     _, state, view, _ = hanging()
-    _, tubes = poi_guide.rows(state, view.pan, view.zoom)
+    _, tubes = poi_guide.rows(state, shape_of(view).pan, shape_of(view).zoom)
     assert tubes[1][7:10] == poi_guide.TAUT_COL       # hanging: the weight on it
     state.ball = list(np.add(state.tip(), [0.1, -0.1, 0.0]))
-    _, tubes = poi_guide.rows(state, view.pan, view.zoom)
+    _, tubes = poi_guide.rows(state, shape_of(view).pan, shape_of(view).zoom)
     assert tubes[1][7:10] == poi_guide.SLACK_COL
 
 
@@ -95,7 +96,7 @@ def test_the_renderer_lays_the_guide_over_the_output_and_mutes_it_with_the_hands
     r.poi_source = state
     out = _frame(ctx, r, view)
     assert r.poi_guide is not None and r.poi_guide.error == ""
-    spheres, _ = poi_guide.rows(state, view.pan, view.zoom)
+    spheres, _ = poi_guide.rows(state, shape_of(view).pan, shape_of(view).zoom)
     cx, cy = project(spheres[2][:3])
     red = out[int(cy), int(cx)]
     assert red[0] > 150 and red[1] < 90                # the weight's marker, the accent

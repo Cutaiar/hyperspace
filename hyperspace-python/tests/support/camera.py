@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
 
 GOLDEN = Path(__file__).resolve().parent.parent / "golden" / "geometry"
 
@@ -25,11 +25,15 @@ def golden_views() -> list[dict]:
 
 
 def _view(**kw) -> ViewState:
+    """The 5-cell's points at the first golden view; `kw` the deck's fields
+    or its shape's (`ShapeState`'s, its placement among them)."""
     v = golden_views()[0]
-    s = ViewState(shape=0, ang=list(v["ang"]), yaw=v["yaw"], pitch=v["pitch"],
-                  faces=False, lines=False, points=True)
+    s = ViewState(nodes={SHAPE: ShapeState.at(form=0, ang=list(v["ang"]), yaw=v["yaw"],
+                                              pitch=v["pitch"], faces=False, lines=False,
+                                              points=True)})
+    shape = shape_of(s)
     for k, val in kw.items():
-        setattr(s, k, val)
+        setattr(shape if hasattr(shape, k) else s, k, val)
     return s
 
 

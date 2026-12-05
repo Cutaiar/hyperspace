@@ -20,7 +20,7 @@ from hyperspace import devices
 from hyperspace import graph as G
 from hyperspace.geometry import EYE_DISTANCE, EYE_FOV, eye_matrix, turn_matrix
 from hyperspace.outputs import Switches, View
-from hyperspace.view import BODYMASK_QUADS, BodyMaskState, CloudState, ViewState
+from hyperspace.view import BODYMASK_QUADS, SHAPE, BodyMaskState, CloudState, ShapeState, ViewState
 
 CLOUD = {"kind": "cloud", "device": "rec"}
 BODYMASK = {"kind": "bodymask"}
@@ -101,8 +101,7 @@ def _renderer(ctx, source, pairs=OUT, nodes=(CLOUD, BODYMASK)):
 
 
 def _s(**kw):
-    return ViewState(lines=False, points=False, faces=False, instances=0,
-                     nodes={"cloud.1": CloudState(), "bodymask.1": BodyMaskState(**kw)})
+    return ViewState(instances=0, nodes={SHAPE: ShapeState(lines=False, points=False, faces=False), "cloud.1": CloudState(), "bodymask.1": BodyMaskState(**kw)})
 
 
 def _draw(ctx, r, s, frames=2):

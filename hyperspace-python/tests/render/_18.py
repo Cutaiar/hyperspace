@@ -17,7 +17,7 @@ from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.params import build_registry
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState
 from tools.migration.graphmigrate import wired_wiring
 
 ECHOES = 8
@@ -76,8 +76,7 @@ def dim_frames(ctx, r, dim, frames=4, t0=2.0, spin=0.0):
     target = ctx.framebuffer(color_attachments=[ctx.renderbuffer((DW, DH), 4)])
     if dim is not None:
         r.dim = dim
-    s = ViewState(shape=10, ang=list(VIEW["ang"]), yaw=VIEW["yaw"],
-                  pitch=VIEW["pitch"], faces=True, pattern=2)
+    s = ViewState(pattern=2, nodes={SHAPE: ShapeState.at(form=10, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"], faces=True)})
     s.nodes["delay.1"] = DelayState(depth=ECHOES)
     for k in range(frames):
         s.ang = [a + spin for a in s.ang]

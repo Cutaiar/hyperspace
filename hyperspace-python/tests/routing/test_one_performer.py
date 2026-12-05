@@ -12,6 +12,7 @@ import hyperspace.gamepad as gp
 from hyperspace import loadable, routing
 from hyperspace.loadable import LoadedPatch
 from hyperspace.routing import Binding, Bindings, Owned, Router
+from hyperspace.view import shape_of
 
 UP_DOWN = "pair:hat.N/hat.S"
 TARGET = "shape.1.speed"
@@ -169,7 +170,7 @@ def test_a_relative_writer_on_the_base_holds_under_modulation():
     router.feed("hand", None)
     router.modulate()
     r.reg.apply()
-    assert r.view.zoom == pytest.approx(1.01 ** 20, rel=1e-9)   # lands where the scroll put it
+    assert shape_of(r.view).zoom == pytest.approx(1.01 ** 20, rel=1e-9)   # lands where the scroll put it
 
 
 def test_two_position_rows_on_one_target_is_impossible():

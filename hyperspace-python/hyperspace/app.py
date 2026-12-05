@@ -156,7 +156,7 @@ from .routing import SLEW_DEFAULT_S, Bindings, Router, bindings_path, register_d
 from .surfacelist import SurfaceList
 from .surfaces import Surface
 from .ui import Panel, apply_style, go_view, load_fonts, view_of
-from .view import ViewState
+from .view import ViewState, shape_of
 from .watchdog import LOG_NAME, RenderWatch, Watchdog
 
 TITLE = "Hyperspace"
@@ -1579,15 +1579,16 @@ def _zoom_about(zoom, pan_x, pan_y, view, wheel: float, x: float, y: float,
     The centre is where the picture is (the effective pan); the
     correction lands on the pan's base like any other nudge.
     """
-    eff = min(max(view.zoom, zoom.lo), zoom.hi)     # apply()'s clamp, to the last bit
+    shape = shape_of(view)
+    eff = min(max(shape.zoom, zoom.lo), zoom.hi)     # apply()'s clamp, to the last bit
     ratio = zoom.scale(2.0 ** (wheel * 0.15))
     factor = min(max(eff * ratio, zoom.lo), zoom.hi) / eff
     # the zoom scales the shape about the world origin and the
     # pan is in world units, so the point under the cursor is held in the
     # world (on the plane through the origin, where a unit is `unit` px)
     unit = _px_per_unit(view, w, h)
-    cx, cy = view.pan[0], view.pan[1]
-    if fractal.about_middle(view):
+    cx, cy = shape.pan
+    if fractal.about_middle(shape):
         # inside a fractal the step takes the zoom about the middle of the
         # screen itself (`fractal.centre`): the wheel adds only the
         # move from the middle to the cursor, or the two pivots stack
@@ -1730,15 +1731,16 @@ def _space(h: Host, reg) -> None:
     dive a load or Reset view set brings the world along with it. Before the
     re-root, so an object is never re-rooted."""
     view = h.view
+    sh = shape_of(view)
     shape = _shape_of(h.world)
-    dive = _dive_of(view)
-    if dive is not None and dive.shape is not None and dive.shape != int(view.shape):
+    dive = _dive_of(sh)
+    if dive is not None and dive.shape is not None and dive.shape != int(sh.form):
         dive.reset()                     # another shape: the dive starts over
-    if dive is None or fractal.spec_of(view.shape) is None:
+    if dive is None or fractal.spec_of(sh.form) is None:
         if dive is not None and dive.inside:
             dive.reset()
         if shape is not None and not shape[1].bounded:
-            shape[0].to_object(worlds.SHAPE, np.eye(4), view.zoom, view.pan)
+            shape[0].to_object(worlds.SHAPE, np.eye(4), sh.zoom, sh.pan)
         return
     box = poi.DEFAULT_BOX
     if shape is not None and shape[0].box is not None:
@@ -1752,24 +1754,24 @@ def _space(h: Host, reg) -> None:
         off_d = _drawn_off(h, view)
         out = _crosses_out(view, box, off_d)
         if out:
-            fractal.centre(view, reg, off_d)
+            fractal.centre(sh, reg, off_d, eye=view)
         if shape is not None and shape[1].bounded:        # a load handed a dive in:
-            shape[0].to_space(worlds.SHAPE, view.zoom, view.pan)   # a new look, still
+            shape[0].to_space(worlds.SHAPE, sh.zoom, sh.pan)   # a new look, still
             b = shape[0].bodies.get(worlds.SHAPE)
             if b is not None:
                 b.still()
         if out:
-            off = fractal.go_outside(view, reg)
+            off = fractal.go_outside(sh, reg)
             if shape is not None:
-                shape[0].to_object(worlds.SHAPE, off, view.zoom, view.pan)
+                shape[0].to_object(worlds.SHAPE, off, sh.zoom, sh.pan)
         return
     if shape is not None and not shape[1].bounded:        # Reset view: the space comes home
-        shape[0].to_object(worlds.SHAPE, np.eye(4), view.zoom, view.pan)
+        shape[0].to_object(worlds.SHAPE, np.eye(4), sh.zoom, sh.pan)
     off = (shape[0].offset_matrix(worlds.SHAPE)
            if shape is not None and field_mod.takes_offset(view) else None)
-    if fractal.wants_inside(view, box, off):
-        zoom, pan = float(view.zoom), (float(view.pan[0]), float(view.pan[1]))
-        fractal.go_inside(view, reg, off)
+    if fractal.wants_inside(sh, box, off):
+        zoom, pan = float(sh.zoom), tuple(sh.pan)
+        fractal.go_inside(sh, reg, off)
         if shape is not None:
             shape[0].to_space(worlds.SHAPE, zoom, pan)
 
@@ -1777,23 +1779,24 @@ def _space(h: Host, reg) -> None:
 def _crosses_out(view, box, off) -> bool:
     """Would this frame's view, its zoom and turn taken about the middle
     (`fractal.centre`), leave the inside of its fractal (`wants_inside`)?
-    Previewed on the view and put back as it was, moving nothing."""
-    d = view.dive
-    held = (view.zoom, list(view.pan), d.z, d.w, d.seen, d.settled,
+    Previewed on the view's shape and put back as it was, moving nothing."""
+    sh = shape_of(view)
+    d = sh.dive
+    held = (sh.pose, sh.turned, d.z, d.w, d.seen, d.settled,
             np.array(getattr(d, "frame", np.zeros(4)), dtype=np.float64))
     try:
-        fractal.centre(view, None, off)
-        return not fractal.wants_inside(view, box, shapeframe.drawn_offset(view))
+        fractal.centre(sh, None, off, eye=view)
+        return not fractal.wants_inside(sh, box, shapeframe.drawn_offset(sh))
     finally:
-        view.zoom, view.pan[:] = held[0], held[1]
+        sh.pose, sh.turned = held[0], held[1]
         d.z, d.w, d.seen, d.settled, d.frame = held[2:]
 
 
-def _dive_of(view):
-    """The view's dive (`fractal.Dive`), by its fields, not its class: a hot
-    reload of fractal.py leaves the live one an older class. None for a view
+def _dive_of(shape):
+    """The shape's dive (`fractal.Dive`), by its fields, not its class: a hot
+    reload of fractal.py leaves the live one an older class. None for a shape
     with none (or a stand-in)."""
-    d = getattr(view, "dive", None)
+    d = getattr(shape, "dive", None)
     return d if isinstance(getattr(d, "path", None), list) and hasattr(d, "inside") else None
 
 
@@ -1806,23 +1809,24 @@ def _shape_of(world) -> tuple[worlds.World, worlds.WorldObject] | None:
 
 
 def _reroot(h: Host, reg, dt: float = 0.0) -> None:
-    """The on-air view re-rooted (`ViewState.reroot`, `fractal.step`), told
+    """The on-air view's shape re-rooted (`ShapeState.reroot`, `fractal.step`), told
     the offset drawn after the shape (`shapeframe.drawn_offset`) so the cell
     it takes is the one under the eye. Decks off air re-root with none."""
     view = h.view
-    view.reroot(reg, _drawn_off(h, view), dt)
+    shape_of(view).reroot(reg, _drawn_off(h, view), dt, view)
 
 
 def _drawn_off(h: Host, view):
     """The offset drawn after the shape (`shapeframe.drawn_offset`), for the
     dive's middle of the screen; None for a view with no dive or no offset."""
-    if _dive_of(view) is None or not field_mod.takes_offset(view):
+    sh = shape_of(view)
+    if _dive_of(sh) is None or not field_mod.takes_offset(view):
         return None
     shape = _shape_of(h.world)
     if shape is not None:
-        return shapeframe.drawn_offset(view, shape[0].offset_matrix(worlds.SHAPE),
+        return shapeframe.drawn_offset(sh, shape[0].offset_matrix(worlds.SHAPE),
                                        shape[1].bounded)
-    return shapeframe.drawn_offset(view)
+    return shapeframe.drawn_offset(sh)
 
 
 def _reroot_off_air(d, dt: float = 0.0) -> None:
@@ -1830,9 +1834,10 @@ def _reroot_off_air(d, dt: float = 0.0) -> None:
     its dive carries (`Dive.shift`, a loaded dive's) is drawn all the same
     (`shapeframe.drawn_offset`), so the dive centres where it is drawn."""
     view = d.view
-    off = (shapeframe.drawn_offset(view)
-           if _dive_of(view) is not None and field_mod.takes_offset(view) else None)
-    view.reroot(d.reg, off, dt)
+    sh = shape_of(view)
+    off = (shapeframe.drawn_offset(sh)
+           if _dive_of(sh) is not None and field_mod.takes_offset(view) else None)
+    sh.reroot(d.reg, off, dt, view)
 
 
 def _fly(h: Host, reg) -> None:
@@ -1840,10 +1845,11 @@ def _fly(h: Host, reg) -> None:
     the space this frame (the shape object's offset, world units) folded into
     the view (`fractal.fold_flight`): it turns about the middle of the screen
     and moves through the fractal's own space. After the world's step."""
-    shape, dive = _shape_of(h.world), _dive_of(h.view)
+    sh = shape_of(h.view)
+    shape, dive = _shape_of(h.world), _dive_of(sh)
     if shape is None or shape[1].bounded or dive is None or not dive.inside:
         return
-    fractal.fold_flight(h.view, reg, shape[1].offset.model3(), shape[1].epoch)
+    fractal.fold_flight(sh, reg, shape[1].offset.model3(), shape[1].epoch)
 
 
 def on_air_crops(h) -> dict:
@@ -2049,7 +2055,7 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
         _space(h, reg)
         _reroot(h, reg, dt)
     except Exception as e:  # noqa: BLE001
-        ok, reloader.runtime_error = False, _err("view.reroot", e)
+        ok, reloader.runtime_error = False, _err("shape.reroot", e)
     if said := _off_air(h, "reroot", lambda d: _reroot_off_air(d, dt)):
         ok, reloader.runtime_error = False, said
     # the world: the shape's home from this frame's params, the
@@ -2140,12 +2146,12 @@ def _step_world(h: Host, dt: float) -> None:
     world = h.world
     if world is None:
         return
-    view = h.view
+    sh = shape_of(h.view)
     # (inside a fractal the shape is the space, its home the
     # identity — the camera is the dive's view, not the shape's placement)
     shape = _shape_of(world)
     if shape is None or shape[1].bounded:
-        world.home(worlds.SHAPE, worlds.shape_home(view.zoom, view.pan))
+        world.home(worlds.SHAPE, worlds.shape_home(sh.zoom, sh.pan))
     # the on-air deck's grip (a patch's own, `reg.grip`) sets the shape's
     # body, joint and clutches; a deck switch hands the one world to the other's
     state = getattr(getattr(h, "reg", None), "grip", None)

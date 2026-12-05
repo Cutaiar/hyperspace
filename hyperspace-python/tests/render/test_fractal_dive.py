@@ -13,7 +13,7 @@ from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.params import build_registry
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
 
 EVERY = pytest.mark.parametrize("name", list(fractal.FRACTALS))
 BOTH = pytest.mark.parametrize("name", ["Menger sponge", "Sierpinski 5-cell"])
@@ -27,8 +27,14 @@ OFFSETS = {
 }
 
 
-def _view(name: str, spin: bool = False, **kw) -> ViewState:
-    s = ViewState(shape=geometry.shape_index(name), yaw=0.45, pitch=0.3, zoom=1.3)
+def _deck(shape: ShapeState) -> ViewState:
+    """A deck whose shape is `shape`."""
+    return ViewState(nodes={SHAPE: shape})
+
+
+
+def _view(name: str, spin: bool = False, **kw) -> ShapeState:
+    s = ShapeState.at(form=geometry.shape_index(name), yaw=0.45, pitch=0.3, zoom=1.3)
     s.ang = [0.3, 0.7, 1.1, 0.2, 0.0, 0.1]
     s.playing = spin
     for k, v in kw.items():
@@ -36,8 +42,8 @@ def _view(name: str, spin: bool = False, **kw) -> ViewState:
     return s
 
 
-def _zoomed_view(zoom: float = 1.0, name: str = "Sierpinski tetrahedron") -> ViewState:
-    s = ViewState(shape=geometry.shape_index(name), zoom=zoom)
+def _zoomed_view(zoom: float = 1.0, name: str = "Sierpinski tetrahedron") -> ShapeState:
+    s = ShapeState.at(form=geometry.shape_index(name), zoom=zoom)
     s.ang = [0.3, 0.7, 1.1, 0.0, 0.0, 0.0]
     s.yaw, s.pitch = 0.4, 0.25
     return s
@@ -45,12 +51,12 @@ def _zoomed_view(zoom: float = 1.0, name: str = "Sierpinski tetrahedron") -> Vie
 
 def _reg(s: ViewState):
     chain = Analyzer(Analyser())
-    return build_registry(s, Control(chain), SimpleNamespace(chain=chain))
+    return build_registry(_deck(s), Control(chain), SimpleNamespace(chain=chain))
 
 
 def _world(s: ViewState) -> np.ndarray:
     """Where the frame's points are in the world, each rounded to a key."""
-    _, P, _, _ = fractal.frame(fractal.spec_of(s.shape), s, WD, HT)
+    _, P, _, _ = fractal.frame(fractal.spec_of(s.form), s, WD, HT)
     q = max(s.zoom, 1e-3) * P + np.array([s.pan[0], -s.pan[1], 0.0])
     return np.unique(np.round(q, 6), axis=0)
 
@@ -86,30 +92,30 @@ def _frame(s, dt: float) -> None:
     """A frame as the app runs it, with no world: the turn, the crossing, the
     dive and the re-root."""
     s.integrate(dt)
-    app._space(SimpleNamespace(view=s, world=None), None)
+    app._space(SimpleNamespace(view=_deck(s), world=None), None)
     s.reroot(None, None, dt)
 
 
 def _frame_reg(s, reg, dt: float) -> None:
     reg.apply()
     s.integrate(dt)
-    app._space(SimpleNamespace(view=s, world=None), reg)
+    app._space(SimpleNamespace(view=_deck(s), world=None), reg)
     s.reroot(reg, None, dt)
 
 
 def _long_dive(name: str, levels: int, rate: float = 2.0, dt: float = 0.1,
-               spin: bool = False, settle_after: int = 10) -> ViewState:
+               spin: bool = False, settle_after: int = 10) -> ShapeState:
     """A dive at `rate`: no re-root moves a point, the zoom stays in its band;
     holding a point ("point"), once settled it never leaves the middle; on
     the cell's middle ("cell"), that middle stays near the screen's."""
     held_point = fractal.SETTLE_ON == "point"
     s = _view(name, spin=spin, frac_dive=rate)
-    spec = fractal.spec_of(s.shape)
+    spec = fractal.spec_of(s.form)
     held = None                                      # the point under the middle, once settled
     worst_jump = worst_drift = 0.0
     for _ in range(int(levels / (rate * dt)) + 1):
         s.integrate(dt)
-        app._space(SimpleNamespace(view=s, world=None), None)
+        app._space(SimpleNamespace(view=_deck(s), world=None), None)
         # the dive and the zoom about the middle
         fractal.centre(s, None, None, dt)
         # the re-root on its own: every point where it was
@@ -152,11 +158,11 @@ def _host(name: str, pose) -> SimpleNamespace:
     wd.objects["shape"].offset = pose
     wd.box = (2.9, 1.65, 1.0)
     wd.home("shape", W.shape_home(s.zoom, s.pan))
-    return SimpleNamespace(view=s, world=wd)
+    return SimpleNamespace(view=_deck(s), world=wd)
 
 
 def _grab_host(name: str, pose=None, **kw) -> SimpleNamespace:
-    s = ViewState(shape=geometry.shape_index(name), yaw=0.4, pitch=0.25, pan=[0.04, -0.03])
+    s = ShapeState.at(form=geometry.shape_index(name), yaw=0.4, pitch=0.25, pan=[0.04, -0.03])
     s.ang = [0.3, 0.7, 1.1, 0.2, 0.0, 0.1]
     for k, v in kw.items():
         setattr(s, k, v)
@@ -165,18 +171,18 @@ def _grab_host(name: str, pose=None, **kw) -> SimpleNamespace:
         wd.objects["shape"].offset = pose
     wd.box = (2.9, 1.65, 1.0)                     # a 16:9 output through the default eye
     wd.home("shape", W.shape_home(s.zoom, s.pan))
-    return SimpleNamespace(view=s, world=wd)
+    return SimpleNamespace(view=_deck(s), world=wd)
 
 
 def _drawn_off(h):
     obj = h.world.objects["shape"]
-    return shapeframe.drawn_offset(h.view, h.world.offset_matrix("shape"), obj.bounded)
+    return shapeframe.drawn_offset(shape_of(h.view), h.world.offset_matrix("shape"), obj.bounded)
 
 
 def _drawn(h, x_top) -> np.ndarray:
     """Where points of the shape (its top frame) are drawn now."""
-    s = h.view
-    spec = fractal.spec_of(s.shape)
+    s = shape_of(h.view)
+    spec = fractal.spec_of(s.form)
     r = spec.ratio
     x = np.array(x_top, dtype=np.float64)
     for k in s.dive.path:
@@ -193,7 +199,7 @@ def _app_frame(h) -> None:
     app._space(h, None)
     app._reroot(h, None)
     if h.world.objects["shape"].bounded:
-        h.world.home("shape", W.shape_home(h.view.zoom, h.view.pan))
+        h.world.home("shape", W.shape_home(shape_of(h.view).zoom, shape_of(h.view).pan))
     app._fly(h, None)
 
 
@@ -208,7 +214,7 @@ def test_a_crossing_out_goes_by_the_centred_pose(monkeypatch):
     where only the uncentred one would fit, the view stays inside."""
     s = _view("Menger sponge", zoom=1.0, pan=[0.2, 0.0])
     reg = _reg(s)
-    h = SimpleNamespace(view=s, world=None)
+    h = SimpleNamespace(view=_deck(s), world=None)
     while not s.dive.inside:
         reg["shape.1.scale"].set(reg["shape.1.scale"].base * 1.03)
         _frame_reg(s, reg, 1 / 60)
@@ -226,7 +232,7 @@ def test_a_crossing_out_goes_by_the_centred_pose(monkeypatch):
 def test_a_dive_reroots_without_moving_a_point_and_the_zoom_stays_under_z_in(name):
     # a re-root moves nothing in the world
     s = _zoomed_view(fractal.Z_IN * 1.01, name)
-    f = fractal.spec_of(s.shape)
+    f = fractal.spec_of(s.form)
     s.pan = [0.3, -0.2]
     before = _world(s)
     for depth in range(1, 6):
@@ -252,8 +258,8 @@ def test_a_dive_reroots_without_moving_a_point_and_the_zoom_stays_under_z_in(nam
         assert reg["shape.1.scale"].base == s.zoom
         assert max(abs(s.pan[0]), abs(s.pan[1])) < 11.0
     assert len(s.dive.path) > 20
-    g, _, _, _ = fractal.frame(fractal.spec_of(s.shape), s, WD, HT)
-    assert 100 < g["m"] <= fractal.BUDGET + len(fractal.spec_of(s.shape).E)
+    g, _, _, _ = fractal.frame(fractal.spec_of(s.form), s, WD, HT)
+    assert 100 < g["m"] <= fractal.BUDGET + len(fractal.spec_of(s.form).E)
 
     # sixty levels in at a fixed rate: no jump, the zoom in its band, the cell centred
     s = _long_dive(name, 60)
@@ -267,14 +273,14 @@ def test_a_fractal_switched_for_another_mid_dive_starts_at_its_top(a, b):
     instead of raising every frame."""
     h = _grab_host(a)
     for _ in range(40):
-        h.view.zoom *= 1.12
+        shape_of(h.view).zoom *= 1.12
         _app_frame(h)
-    assert len(h.view.dive.path) >= 2
-    h.view.shape = geometry.shape_index(b)
-    h.view.zoom = 1.0
+    assert len(shape_of(h.view).dive.path) >= 2
+    shape_of(h.view).form = geometry.shape_index(b)
+    shape_of(h.view).zoom = 1.0
     _app_frame(h)
     _app_frame(h)
-    assert h.view.dive.shape == h.view.shape and not h.view.dive.path
+    assert shape_of(h.view).dive.shape == shape_of(h.view).form and not shape_of(h.view).dive.path
 
 
 @pytest.mark.parametrize("name", ["Menger sponge", "Sierpinski 5-cell", "Octahedron flake"])
@@ -283,22 +289,22 @@ def test_a_grabbed_view_dives_and_reroots_without_a_jump(name):
     rate: across its crossing into the space and every re-root after, every
     point is drawn where it was."""
     h = _host(name, W.Pose.turn3(W.qexp([0.2, 0.5, -0.3]), (0.2, -0.1, 0.3)))
-    h.view.frac_dive = 1.5
+    shape_of(h.view).frac_dive = 1.5
     X = _points()
     reroots = 0
     for _ in range(120):
         app._space(h, None)
-        fractal.centre(h.view, None, _drawn_off(h), 0.1)
+        fractal.centre(shape_of(h.view), None, _drawn_off(h), 0.1)
         if h.world.objects["shape"].bounded:
-            h.world.home("shape", W.shape_home(h.view.zoom, h.view.pan))
-        before, path = _drawn(h, X), list(h.view.dive.path)
+            h.world.home("shape", W.shape_home(shape_of(h.view).zoom, shape_of(h.view).pan))
+        before, path = _drawn(h, X), list(shape_of(h.view).dive.path)
         app._reroot(h, None)
         app._fly(h, None)
-        reroots += h.view.dive.path != path
+        reroots += shape_of(h.view).dive.path != path
         after = _drawn(h, X)
         scale = max(1.0, float(np.abs(before).max()))
         assert np.allclose(after, before, atol=1e-9 * scale), np.abs(after - before).max()
-    assert h.view.dive.inside and reroots >= 10
+    assert shape_of(h.view).dive.inside and reroots >= 10
 
 
 @pytest.mark.slow
@@ -311,7 +317,7 @@ def test_a_long_dive_of_hundreds_of_levels_stays_finite_and_never_jumps(name):
     s = _long_dive(name, 300)
     assert len(s.dive.path) >= 298
     assert max(abs(s.pan[0]), abs(s.pan[1]), abs(s.dive.z), abs(s.dive.w)) < 11.0
-    spec = fractal.spec_of(s.shape)
+    spec = fractal.spec_of(s.form)
     g, P, _, pd = fractal.frame(spec, s, WD, HT)
     assert g["m"] > 100 and np.isfinite(P).all() and np.isfinite(pd).all()
     rows = fractal.instances(fractal.walk(spec, s, WD, HT))
@@ -343,7 +349,7 @@ def test_a_reroot_then_a_source_letting_go_keeps_the_picture(pid):
     """The source holding a camera param lets go the frame after a re-root:
     the base it restores has the re-root's move in it (`Param.follow`), so
     the camera and the dive's path still agree."""
-    s = ViewState(shape=geometry.shape_index("Sierpinski tetrahedron"), yaw=0.4, pitch=0.25)
+    s = ShapeState.at(form=geometry.shape_index("Sierpinski tetrahedron"), yaw=0.4, pitch=0.25)
     reg = _reg(s)
     p = reg[pid]
     s.zoom, s.pan = 4.1, [0.05, -0.02]
@@ -362,7 +368,7 @@ def test_a_reroot_under_modulation_lands_once(pid):
     """A modulated camera param adopts the re-root's move into its base once,
     at its next apply: the move is written to the view alone, not applied
     twice."""
-    s = ViewState(shape=geometry.shape_index("Sierpinski tetrahedron"), yaw=0.4, pitch=0.25)
+    s = ShapeState.at(form=geometry.shape_index("Sierpinski tetrahedron"), yaw=0.4, pitch=0.25)
     reg = _reg(s)
     p = reg[pid]
     s.zoom, s.pan = 4.1, [0.05, -0.02]
@@ -381,13 +387,13 @@ def test_a_reroot_under_modulation_lands_once(pid):
 
 def test_a_shape_that_is_no_fractal_is_left_alone():
     # the dive rate means nothing to another shape
-    s = ViewState(shape=geometry.shape_index("Tesseract"), zoom=1.3, frac_dive=2.0)
+    s = ShapeState.at(form=geometry.shape_index("Tesseract"), zoom=1.3, frac_dive=2.0)
     for _ in range(20):
         _frame(s, 0.1)
     assert s.zoom == 1.3
 
     # no re-root touches its view
-    s = ViewState(shape=3, zoom=37.0)
+    s = ShapeState.at(form=3, zoom=37.0)
     s.pan = [1.5, -2.0]
     s.reroot()
     assert (s.zoom, s.pan, s.dive.path, s.dive.z) == (37.0, [1.5, -2.0], [], 0.0)
@@ -396,10 +402,10 @@ def test_a_shape_that_is_no_fractal_is_left_alone():
     # switching to it leaves the space
     h = _grab_host("Sierpinski tetrahedron", zoom=3.0)
     _app_frame(h)
-    assert h.view.dive.inside
-    h.view.shape = 3
+    assert shape_of(h.view).dive.inside
+    shape_of(h.view).form = 3
     _app_frame(h)
-    assert h.world.objects["shape"].bounded and not h.view.dive.inside
+    assert h.world.objects["shape"].bounded and not shape_of(h.view).dive.inside
 
 
 @BOTH
@@ -418,7 +424,7 @@ def test_a_wheel_notch_that_takes_the_view_back_outside_holds_the_middle():
     from hyperspace import poi
     s = _view("Menger sponge", zoom=1.0, pan=[0.2, 0.0])
     reg = _reg(s)
-    h = SimpleNamespace(view=s, world=None)
+    h = SimpleNamespace(view=_deck(s), world=None)
     while not s.dive.inside:                         # in: too big for the box
         reg["shape.1.scale"].set(reg["shape.1.scale"].base * 1.03)
         _frame_reg(s, reg, 1 / 60)
@@ -426,7 +432,7 @@ def test_a_wheel_notch_that_takes_the_view_back_outside_holds_the_middle():
     out = 0
     while s.dive.inside and out < 200:               # notches out until it fits again
         z0, x0, last = s.zoom, s.pan[0], s.dive.last
-        app._zoom_about(reg["shape.1.scale"], reg["shape.1.position.x"], reg["shape.1.position.y"], s,
+        app._zoom_about(reg["shape.1.scale"], reg["shape.1.position.x"], reg["shape.1.position.y"], _deck(s),
                         -0.2, WD / 2, HT / 2, WD, HT)
         reg.apply()
         s.integrate(1 / 60)
@@ -453,10 +459,10 @@ def test_a_wheel_zoom_at_the_middle_inside_a_dive_is_about_the_middle():
     reg["shape.1.position.x"].set(reg["shape.1.position.x"].base + 0.05)    # the cell off the middle
     _frame_reg(s, reg, 0.1)
     fr = s.dive.frame.copy()
-    spec = fractal.spec_of(s.shape)
+    spec = fractal.spec_of(s.form)
     x, path = _under_middle(s), list(s.dive.path)
     assert fractal.about_middle(s)
-    app._zoom_about(reg["shape.1.scale"], reg["shape.1.position.x"], reg["shape.1.position.y"], s,
+    app._zoom_about(reg["shape.1.scale"], reg["shape.1.position.x"], reg["shape.1.position.y"], _deck(s),
                     -1.0, WD / 2, HT / 2, WD, HT)               # a notch out, at the middle
     _frame_reg(s, reg, 1 / 60)
     assert s.dive.path == path
@@ -465,10 +471,10 @@ def test_a_wheel_zoom_at_the_middle_inside_a_dive_is_about_the_middle():
 
 
 def test_a_wheel_zoom_outside_a_fractal_is_about_the_cursor_as_before():
-    s = ViewState(shape=geometry.shape_index("Tesseract"), zoom=1.3, pan=[0.2, 0.1])
+    s = ShapeState.at(form=geometry.shape_index("Tesseract"), zoom=1.3, pan=[0.2, 0.1])
     reg = _reg(s)
     assert not fractal.about_middle(s)
-    app._zoom_about(reg["shape.1.scale"], reg["shape.1.position.x"], reg["shape.1.position.y"], s,
+    app._zoom_about(reg["shape.1.scale"], reg["shape.1.position.x"], reg["shape.1.position.y"], _deck(s),
                     -1.0, WD / 2, HT / 2, WD, HT)
     reg.apply()
     f = s.zoom / 1.3
@@ -490,7 +496,7 @@ def test_a_zoom_in_that_only_slows_a_climb_is_about_the_middle():
     while s.zoom < 0.9 * fractal.Z_IN:               # room to climb within the cell
         reg["shape.1.scale"].set(reg["shape.1.scale"].base * 1.05)
         _frame_reg(s, reg, 1 / 60)
-    spec = fractal.spec_of(s.shape)
+    spec = fractal.spec_of(s.form)
     x, path = _under_middle(s), list(s.dive.path)
     reg["shape.1.frac_dive"].set(-1.0)
     for _ in range(30):
@@ -524,13 +530,13 @@ def test_an_object_is_never_rerooted(name):
     h = _grab_host(name, OFFSETS["turned and moved in depth"])
     seen = False
     for f in [1.15] * 40 + [1 / 1.15] * 40:
-        h.view.zoom *= f
+        shape_of(h.view).zoom *= f
         _app_frame(h)
-        if h.view.dive.path:
+        if shape_of(h.view).dive.path:
             seen = True
-            assert h.view.dive.inside and not h.world.objects["shape"].bounded
+            assert shape_of(h.view).dive.inside and not h.world.objects["shape"].bounded
     assert seen
-    assert not h.view.dive.inside and h.world.objects["shape"].bounded
+    assert not shape_of(h.view).dive.inside and h.world.objects["shape"].bounded
 
 
 @pytest.mark.slow
@@ -547,17 +553,17 @@ def test_nothing_jumps_going_in_down_and_out(name, pose):
     X = _points()
     crossings = reroots = 0
     for f in [1.12] * 45 + [1 / 1.12] * 45:
-        h.view.zoom *= f
+        shape_of(h.view).zoom *= f
         if h.world.objects["shape"].bounded:
-            h.world.home("shape", W.shape_home(h.view.zoom, h.view.pan))
-        fractal.centre(h.view, None, _drawn_off(h))     # (the zoom about the middle)
+            h.world.home("shape", W.shape_home(shape_of(h.view).zoom, shape_of(h.view).pan))
+        fractal.centre(shape_of(h.view), None, _drawn_off(h))     # (the zoom about the middle)
         before = _drawn(h, X)
-        inside, path = h.view.dive.inside, list(h.view.dive.path)
-        last = h.view.dive.last
+        inside, path = shape_of(h.view).dive.inside, list(shape_of(h.view).dive.path)
+        last = shape_of(h.view).dive.last
         _app_frame(h)
-        crossings += h.view.dive.inside != inside
-        reroots += h.view.dive.path != path
-        if not h.view.dive.path and h.view.zoom < last and last > fractal.Z_HOME:
+        crossings += shape_of(h.view).dive.inside != inside
+        reroots += shape_of(h.view).dive.path != path
+        if not shape_of(h.view).dive.path and shape_of(h.view).zoom < last and last > fractal.Z_HOME:
             continue                                    # the ease home
         after = _drawn(h, X)
         scale = max(1.0, float(np.abs(before).max()))
@@ -573,7 +579,7 @@ def test_reset_and_to_the_top_leave_the_dive():
     reg["shape.1.reset"].fire()
     assert not s.dive.path and s.zoom == 1.0
 
-    s = ViewState(shape=geometry.shape_index("Sierpinski tetrahedron"), yaw=0.4, pitch=0.25)
+    s = ShapeState.at(form=geometry.shape_index("Sierpinski tetrahedron"), yaw=0.4, pitch=0.25)
     reg = _reg(s)
     for _ in range(40):
         s.zoom *= 1.15
@@ -595,7 +601,7 @@ def test_the_dive_rate_is_a_param_a_route_drives():
         p.modulate(0.25)                              # a quarter up the range: +1 level/s
         reg.apply()
         s.integrate(0.1)
-        app._space(SimpleNamespace(view=s, world=None), None)
+        app._space(SimpleNamespace(view=_deck(s), world=None), None)
         s.reroot(reg, None, 0.1)
         assert reg["shape.1.scale"].base == pytest.approx(s.zoom)
     assert s.frac_dive == pytest.approx(1.0) and abs(len(s.dive.path) - 6) <= 1

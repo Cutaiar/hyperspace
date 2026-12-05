@@ -11,6 +11,7 @@ from hyperspace import headless, loadable, patches
 from hyperspace.analyzer import CURVES
 from hyperspace.bands import BANDS
 from hyperspace.library import PATCHES, LibraryError
+from hyperspace.view import shape_of
 
 from ._3 import band, make
 
@@ -169,7 +170,7 @@ def test_a_module_patch_saves_as_patch_3_with_its_group(tmp_path):
     assert json.loads(path.read_text())["values"]["shape.1.form"] == 9
 
     assert lib.reset("view") is None                 # view has no default preset: fresh
-    assert rig.view.bright == 1.0 and rig.view.shape == 3
+    assert shape_of(rig.view).bright == 1.0 and shape_of(rig.view).form == 3
     assert lib.current("view") is None
     # band resets to Balanced by name (DEFAULT_NAMES) when the library holds one
     reg["band.0.atk"].set(0.7)

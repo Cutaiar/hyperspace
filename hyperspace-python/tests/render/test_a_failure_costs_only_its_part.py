@@ -34,7 +34,7 @@ from hyperspace.hands import HandSettings, HandsIO
 from hyperspace.overlay import Output
 from hyperspace.params import build_registry
 from hyperspace.render import Renderer
-from hyperspace.view import DelayState, ViewState
+from hyperspace.view import SHAPE, DelayState, ShapeState, ViewState
 
 from ._1 import (
     VIEW,
@@ -67,7 +67,7 @@ def frame(ctx, *, src=None, on=True, alpha=1.0, fx: FxState | None = None, frame
         r.wiring = wiring_of(fx)
     r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = on, alpha
     r.hands_source = src
-    s = ViewState(ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"])
+    s = ViewState(nodes={SHAPE: ShapeState.at(ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"])})
     for k in range(frames):
         f.use()
         ctx.viewport = (0, 0, W, H)
@@ -572,7 +572,7 @@ def test_the_gpu_timer_failing_or_asked_never_changes_the_frame(ctx, how):
 # ---- the window is bound again on every exit ----
 
 def _history_view():
-    s = ViewState(shape=3, planes=[True] * 6)
+    s = ViewState(nodes={SHAPE: ShapeState(form=3, planes=[True] * 6)})
     s.nodes["delay.1"] = DelayState(every=0, frames=2, depth=16)
     return s
 
@@ -590,7 +590,7 @@ def test_every_exit_of_draw_outputs_leaves_the_window_bound(ctx, case):
     if case == "raise":
         win = window(ctx)
         r = Renderer(ctx)
-        s = ViewState(shape=3, planes=[True] * 6)
+        s = ViewState(nodes={SHAPE: ShapeState(form=3, planes=[True] * 6)})
         r.draw(s, 160, 100, t_now=0.0)
         before = pixels(win)
         real = r.draw_posed              # (the graph's shape draws a pose)
@@ -627,7 +627,7 @@ def test_every_exit_of_draw_outputs_leaves_the_window_bound(ctx, case):
         win.release()
     else:
         r = Renderer(ctx)
-        s = ViewState(shape=3, ang=list(VIEW["ang"]))
+        s = ViewState(nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]))})
         for w, h in ((320, 200), (640, 400), (320, 200)):
             f = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h))])
             f.use()

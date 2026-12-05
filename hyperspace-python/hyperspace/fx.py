@@ -49,10 +49,8 @@ uniform gets the index. Every effect also gets four params
 of its own: ``on``, ``mix`` (wet/dry against its input), ``speed`` (the
 rate its clock ``u_phase`` runs at — integrated here, so a lane riding
 the speed never jumps the phase; on the signed exponential taper
-`T_SPEED`, stop in the middle, ±8× at the ends) and ``blend``. The state also holds
-the shape's ``shape.1.face_map`` (how the faces show a picture wired into
-them), declared with the shape's params. There is no bypass or mix over
-every effect: each runs at its own settings.
+`T_SPEED`, stop in the middle, ±8× at the ends) and ``blend``. There is
+no bypass or mix over every effect: each runs at its own settings.
 
 **No shader multiplies time by a param**: ``u_phase * u_drift`` shifts the
 field by ``phase × Δdrift`` — whole screens, hours into a set — on one
@@ -742,7 +740,6 @@ class FxState(writes.Observed):
 
     def __init__(self, directory: Path | str = FX_DIR):
         self.dir = Path(directory)
-        self.face_map = PER_FACE # shape.1.face_map — how the faces show a picture wired into them
         self._t_last: float | None = None      # the frame time of the last advance_to
         self.specs: dict[str, EffectSpec] = {}
         self.files: dict[str, EffectSpec] = {}  # every file on disk, held or not

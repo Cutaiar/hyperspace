@@ -13,6 +13,7 @@ from support.dream_effect import Fake
 
 from hyperspace import graph as G
 from hyperspace.fx import BLENDS, FX_DIR, FxChain, FxState
+from hyperspace.view import SHAPE, ShapeState
 
 from ._10 import (
     AUX_ONLY,
@@ -95,7 +96,7 @@ def test_a_raised_floor_does_not_light_a_see_through_ground(ctx, tmp_path):
         r.bg_alpha = 1.0 if opaque else 0.0
         fbo.use()
         ctx.viewport = (0, 0, FW, FH)
-        r.draw(ViewState(shape=10, faces=False, points=False, lines=False), FW, FH, t_now=4.0)
+        r.draw(ViewState(nodes={SHAPE: ShapeState(form=10, faces=False, points=False, lines=False)}), FW, FH, t_now=4.0)
         px = np.frombuffer(fbo.read(components=4), dtype=np.uint8).reshape(FH, FW, 4)
         fbo.release()
         return int(px[..., 3].max())

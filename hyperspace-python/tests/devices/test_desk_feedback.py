@@ -12,6 +12,7 @@ from devices._4 import rings, sent_cc, sent_notes
 from hyperspace import apc40, ui_routing
 from hyperspace.midi import PICKUP_TOL
 from hyperspace.routing import Binding
+from hyperspace.view import shape_of
 
 
 def test_a_ring_shows_the_base_and_never_chases_a_performer(rig):
@@ -199,7 +200,7 @@ def test_a_load_relights_the_whole_desk_and_a_control_with_no_row_goes_dark(rig)
     rig.midi.poll()
     assert sent_notes(rig, points) == [0]
     assert sent_cc(rig, knob6 + 8) == [apc40.RING_OFF]
-    view.faces = True
+    shape_of(view).faces = True
     rig.midi.poll()
     faces = apc40.N_SCENE[4]
     assert sent_notes(rig, faces)[-1] == 1

@@ -13,7 +13,7 @@ from hyperspace import graph as G
 from hyperspace import view
 from hyperspace.fx import FxState
 from hyperspace.outputs import Switches, View
-from hyperspace.view import MatteState, ResizeState
+from hyperspace.view import SHAPE, MatteState, ResizeState, ShapeState
 
 MATTE2 = {"kind": "matte", "instance": 2}
 RESIZE = {"kind": "resize"}
@@ -44,7 +44,7 @@ def _chain(n):
 
 def _s(**kw) -> view.ViewState:
     resize = kw.pop("resize", None)
-    s = view.ViewState(lines=False, points=False, faces=False, nodes={"matte.1": MatteState(**kw)})
+    s = view.ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False), "matte.1": MatteState(**kw)})
     if resize is not None:
         s.nodes["resize.1"] = resize
     return s

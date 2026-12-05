@@ -55,7 +55,7 @@ from pathlib import Path
 from hyperspace import gamepad, poi
 from hyperspace.pads import gesture, hid, models, nintendo
 from hyperspace.params import build_patch
-from hyperspace.view import ViewState
+from hyperspace.view import ViewState, shape_of
 
 FRAME_S = 1 / 60          # the longest a replay goes between frames
 
@@ -115,13 +115,13 @@ class Rig:
         lin = poi._norm(poi._sub(up, [0.0, st.g_mag, 0.0]))
         lo, hi = poi.box_limits(st)
         off = st.offset()
-        shape = (abs(self.view.pan[0]) >= st.box[0] - 1e-9, abs(self.view.pan[1]) >= st.box[1] - 1e-9,
+        shape = (abs(shape_of(self.view).pan[0]) >= st.box[0] - 1e-9, abs(shape_of(self.view).pan[1]) >= st.box[1] - 1e-9,
                  st.depth and abs(off[2]) >= st.box[2] - 1e-9)
         walls = "".join(ax for i, ax in enumerate("xyz") if shape[i]
                         or st.wrist[i] <= lo[i] + 1e-9 or st.wrist[i] >= hi[i] - 1e-9)
         return {"a": a, "rate": poi._norm(list(m.gyro)), "err": err, "lin": lin,
                 "still": st.still, "speed": poi._norm(st.wrist_v), "wrist": list(st.wrist),
-                "ball": list(st.ball), "pan": list(self.view.pan), "zoom": self.view.zoom,
+                "ball": list(st.ball), "pan": list(shape_of(self.view).pan), "zoom": shape_of(self.view).zoom,
                 "walls": walls, "settled": st.settled}
 
 

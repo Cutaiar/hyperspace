@@ -1,3 +1,5 @@
+from hyperspace.view import SHAPE, ShapeState
+
 """Helpers the Mandelbrot tests share with other test files."""
 
 
@@ -22,7 +24,7 @@ def _wired(ctx, pairs, values, flip=False):
     assert not spec.notes, spec.notes
     r.wiring = wired_wiring(spec.wiring())
     views = [View(Switches(flip_x=flip), (96, 64), target=_fbo(ctx, 96, 64))]
-    return r, ViewState(lines=False, points=False, faces=False), views
+    return r, ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)}), views
 
 
 def _drawn(ctx, r, s, views):

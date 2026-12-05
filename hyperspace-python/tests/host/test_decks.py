@@ -32,6 +32,7 @@ from hyperspace.params import is_channel_id, part_of
 from hyperspace.pointer import Pointer
 from hyperspace.routing import Binding, Bindings, Sources
 from hyperspace.routing_sources import DECK_SCHEMES
+from hyperspace.view import shape_of
 
 from ._8 import chased, fade_of, fading, frame, one_pass, pair
 
@@ -111,8 +112,8 @@ def test_a_launch_with_no_startup_patch_comes_up_on_the_default_patch(tmp_path):
     assert lp.current == loadable.DEFAULT_PATCH and lp.unsaved
     assert lp.graph.wiring != EMPTY
     assert [(w.src, w.dst) for w in lp.graph.wiring.wires] == list(graphview.SCENE_CHAIN)
-    assert r.view.shape == TESSERACT and r.view.playing and r.view.speed > 0.0
-    assert any(r.view.planes)                      # it turns on its own, with nothing routed
+    assert shape_of(r.view).form == TESSERACT and shape_of(r.view).playing and shape_of(r.view).speed > 0.0
+    assert any(shape_of(r.view).planes)                      # it turns on its own, with nothing routed
     assert r.deck.undo.stack == []                 # the launch starts on an empty stack
     assert "unknown id" not in r.lib.warning       # the effects it holds none of are no news
     assert lp.layout == {}                         # no stored positions: GRAPH opens tidy
@@ -300,12 +301,12 @@ def test_the_keys_run_on_their_own_deck():
 
 def test_a_copy_carries_the_running_state_as_separate_objects(rig):
     meta, one, two = rig.meta, rig.one, rig.two
-    one.view.ang = [100.5, -7.25, 3.0, 0.25, 9.0, 0.5]
+    shape_of(one.view).ang = [100.5, -7.25, 3.0, 0.25, 9.0, 0.5]
     one.view.inst_phase, one.view.media_phase = 1.25, 2.5
     one.reg["pad.dial.left"].set(1)
     one.table.add(Binding("axis:LX", "shape.1.bright", "push", 0.5))
     assert meta.copy_on_air() == []
-    assert two.view.ang == one.view.ang and two.view.ang is not one.view.ang
+    assert shape_of(two.view).ang == shape_of(one.view).ang and shape_of(two.view).ang is not shape_of(one.view).ang
     assert two.view.inst_phase == 1.25 and two.view.media_phase == 2.5
     assert two.reg["pad.dial.left"].text() == "blend"
     assert two.reg["pad.dial.left"] is not one.reg["pad.dial.left"]
@@ -562,7 +563,7 @@ def test_a_deck_off_air_feeds_the_mixer_nothing_and_lets_its_soundtrack_go():
 def test_undoing_a_camera_step_inside_a_fractal_takes_its_framing_back(tmp_path):
     r = boot(tmp_path / "home")
     settle = math.ceil(undo.SETTLE_S / DT) + 3
-    dive = r.view.dive
+    dive = shape_of(r.view).dive
 
     def frames(n=settle):
         for _ in range(n):

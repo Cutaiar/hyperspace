@@ -29,6 +29,8 @@ from pathlib import Path
 
 import numpy as np
 
+from hyperspace.view import SHAPE, ShapeState
+
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -61,7 +63,7 @@ def rendered(res: int):
     # a bare renderer draws the app's empty frame; the tool's own wiring
     # is the live frame (render.render_offscreen's)
     r.wiring = wired_wiring(Wiring())
-    s = ViewState(shape=10, faces=True, pattern=2, bright=1.3, speed=3.0)
+    s = ViewState(pattern=2, nodes={SHAPE: ShapeState(form=10, faces=True, bright=1.3, speed=3.0)})
     s.ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
     s.yaw, s.pitch = 0.4, 0.25
     for k in range(30):

@@ -41,7 +41,7 @@ from hyperspace.ghost import _font
 from hyperspace.graph import read_graph
 from hyperspace.hands import skeleton
 from hyperspace.render import Renderer
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState
 from tools.migration import graphmigrate as M
 from tools.migration.graphmigrate import wiring_of
 
@@ -94,8 +94,7 @@ def wire(r, *shows: M.Shows) -> None:
 
 
 def view_state() -> ViewState:
-    return ViewState(shape=10, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
-                     faces=True, pattern=2)
+    return ViewState(pattern=2, nodes={SHAPE: ShapeState.at(form=10, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25, faces=True)})
 
 
 def target(ctx, size):

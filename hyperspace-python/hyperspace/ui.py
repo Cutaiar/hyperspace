@@ -99,7 +99,7 @@ from .media import publish
 from .params import PLANES, Kind, Param, Registry, build_registry, dial_id, part_of
 from .pointer import Through, deck_number
 from .view import RED as RED_RGB
-from .view import ViewState
+from .view import ViewState, shape_of
 
 # ---- palette: black ground, three greys of text, one red, an amber for cautions ----
 RED = imgui.ImVec4(*RED_RGB, 1.0)     # the points' colour (view.RED): one red everywhere
@@ -3052,9 +3052,9 @@ class Panel:
 
     def _view_hero(self) -> None:
         """VIEW's head: the big cell count, the shape's names beside it."""
-        v = self.view
-        sh = SHAPES[v.shape]
-        g = geom(v.shape)
+        v = shape_of(self.view)
+        sh = SHAPES[v.form]
+        g = geom(v.form)
         # signature readout — the big cell count is the panel's identity
         # (reference #cells: large white numeral), the shape's names in a
         # block beside it so the header costs the page one numeral's height
@@ -3075,7 +3075,8 @@ class Panel:
     def _view_stock(self, dt: float) -> None:
         """VIEW as the stock widgets draw it: the section without the kit."""
         v = self.view
-        sh = SHAPES[v.shape]
+        shape = shape_of(v)
+        sh = SHAPES[shape.form]
         self._view_hero()
         self._section("view", "view")
         self._shape_combo()
@@ -3090,14 +3091,14 @@ class Panel:
         # 3D switch holds its w: their keys dim (still switchable — the
         # next 4D shape, or the switch going off, picks them up)
         held = ("a 3D shape has no w" if sh.dims == 3
-                else "the 3D switch holds w" if v.three_d else "")
+                else "the 3D switch holds w" if shape.three_d else "")
         for p, name in enumerate(PLANES):
             if p:
                 imgui.same_line()
             inert = held and name.endswith("W")
             if inert:
                 imgui.push_style_var(imgui.StyleVar_.alpha, 0.35)
-            self._lit_button(f"shape.1.plane.{name}", name, v.planes[p], width=kw)
+            self._lit_button(f"shape.1.plane.{name}", name, shape.planes[p], width=kw)
             if inert:
                 imgui.pop_style_var()
                 if imgui.is_item_hovered():
@@ -3119,7 +3120,7 @@ class Panel:
         self._slider("shape.1.lines_alpha", half)
         beside(strokes_w)
         self._check("shape.1.screen_strokes")
-        if v.faces:                 # the faces' opacity only while there are faces
+        if shape.faces:                 # the faces' opacity only while there are faces
             self._slider("shape.1.faces_opacity", imgui.get_content_region_avail().x)
         # the count, and Fit beside it: whole copies only, framed to the screen
         fit_w = imgui.calc_text_size("Fit").x + imgui.get_frame_height() + 2 * imgui.get_style(

@@ -18,6 +18,7 @@ from hyperspace.params import (
 )
 from hyperspace.routing import Binding, is_meta_row
 from hyperspace.undo import SETTLE_S
+from hyperspace.view import shape_of
 from library._1 import ONE_HAND, TWO_HANDS, Two
 
 DESK = [{"source": "cc:*:16", "target": "shape.1.speed", "op": "abs", "feedback": "ring"},
@@ -60,7 +61,7 @@ def test_a_load_sets_every_patch_param_to_the_file_or_its_build_value(rig):
     put(rig.home, "PARTIAL", values=values, routes=routes)
     assert rig.loaded_patch.load("PARTIAL") == []
     assert reg.snapshot(part="patch") == expected(lib, values)
-    assert rig.view.shape == 4 and reg["lfo.1.depth"].value == 0.25
+    assert shape_of(rig.view).form == 4 and reg["lfo.1.depth"].value == 0.25
     assert reg["shape.1.bright"].value == lib.defaults("view")["shape.1.bright"]
     assert reg["shape.1.scale"].value == lib.defaults("camera")["shape.1.scale"]
     assert [b.to_json() for b in table.routes()] == routes   # exactly the file's, disabled too

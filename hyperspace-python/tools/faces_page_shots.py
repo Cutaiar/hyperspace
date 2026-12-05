@@ -43,7 +43,7 @@ from hyperspace.library import Library
 from hyperspace.params import build_registry
 from hyperspace.patterns import MODES
 from hyperspace.routing import PATTERN_DEPTH, Binding, Bindings, Macro, Router, Sub
-from hyperspace.view import ViewState
+from hyperspace.view import ViewState, shape_of
 
 OUT = Path(__file__).resolve().parents[1] / "docs" / "plans" / "assets" / "22-face-patterns"
 RENDER_SIZE = (960, 640)
@@ -107,9 +107,9 @@ def main() -> int:
     renderer.wiring = wired_wiring(Wiring())
     r = boot(renderer)
     reg, view = r.reg, r.view
-    view.shape = 3
-    view.faces = True
-    view.ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
+    shape_of(view).form = 3
+    shape_of(view).faces = True
+    shape_of(view).ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
     scene_fbo = ctx.framebuffer(color_attachments=[ctx.texture(RENDER_SIZE, 4)])
     panel = Panel(r.control, r.audio, view, renderer=renderer, bank=r.lib.install,
                   registry=reg, library=r.lib)
@@ -136,7 +136,7 @@ def main() -> int:
             r.lfos.publish(router)
             router.modulate()
             reg.apply()
-            view.ang[3] += 0.01
+            shape_of(view).ang[3] += 0.01
             scene_fbo.use()
             ctx.viewport = (0, 0, *RENDER_SIZE)
             renderer.draw(view, *RENDER_SIZE, t_now=clock[0])

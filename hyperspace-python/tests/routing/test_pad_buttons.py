@@ -18,6 +18,7 @@ from hyperspace.pads.models import MODELS
 from hyperspace.params import CHASE_LABEL, CHASE_PARAM
 from hyperspace.players import Duty
 from hyperspace.routing import Binding, Bindings, Router
+from hyperspace.view import shape_of
 
 from ._3 import (
     EDGE,
@@ -54,19 +55,19 @@ def test_pad_buttons_and_hat_fire_their_factory_targets(tmp_path):
     r = registry_rig(tmp_path=tmp_path, full=True)
     router = Router(r.reg, house())
     pad = FakePad()
-    r.view.shape = 5
+    shape_of(r.view).form = 5
     pad.hits = {gp.RB, gp.Y}
     pad.hat = gp.HAT_UP | gp.HAT_LEFT
     p0, s0 = r.reg["shape.1.bright"].position(), r.reg["shape.1.speed"].position()
-    lines = r.view.lines
+    lines = shape_of(r.view).lines
     router.pad(pad)
-    assert r.view.shape == 6 and r.view.lines is not lines
+    assert shape_of(r.view).form == 6 and shape_of(r.view).lines is not lines
     assert r.reg["shape.1.bright"].position() == p0 + 3
     assert r.reg["shape.1.speed"].position() == s0      # ← walks the list, held only
-    r.view.yaw = 1.0
+    shape_of(r.view).yaw = 1.0
     pad.hits, pad.hat = {gp.LSTICK}, 0
     router.pad(pad)
-    assert r.view.yaw == 0.0
+    assert shape_of(r.view).yaw == 0.0
 
 
 # ---------------------------------------------------------------- momentary rows

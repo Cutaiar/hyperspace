@@ -11,7 +11,7 @@ import pytest
 from hyperspace import app
 from hyperspace import geometry as G
 from hyperspace import world as W
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
 
 from ._1 import _rot3
 
@@ -38,16 +38,16 @@ def _draw(ctx, s, world=None, w=600, h=400):
 
 
 def _view(**kw) -> ViewState:
-    s = ViewState(shape=3, ang=[0.3, 0.1, 0.2, 0.4, 0.5, 0.6], yaw=0.4, pitch=0.2,
-                  faces=True, lines=True, points=True)
+    s = ViewState(nodes={SHAPE: ShapeState.at(form=3, ang=[0.3, 0.1, 0.2, 0.4, 0.5, 0.6], yaw=0.4, pitch=0.2, faces=True, lines=True, points=True)})
+    shape = shape_of(s)
     for k, v in kw.items():
-        setattr(s, k, v)
+        setattr(shape if hasattr(shape, k) else s, k, v)
     return s
 
 
 def test_the_shapes_home_is_read_from_zoom_and_pan_with_y_up():
     w = W.World.default()
-    h = NS(world=w, view=NS(zoom=1.5, pan=[0.25, -0.5]), renderer=NS(hands_source=None))
+    h = NS(world=w, view=NS(nodes={SHAPE: NS(zoom=1.5, pan=[0.25, -0.5])}), renderer=NS(hands_source=None))
     app._step_world(h, 1 / 60)
     home = w["shape"].home
     assert home.scale == 1.5 and np.allclose(home.position, (0.25, 0.5, 0.0, 0.0))

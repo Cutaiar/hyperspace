@@ -36,7 +36,7 @@ from PIL import Image, ImageDraw
 
 from hyperspace.params import INST_LAYOUT, INST_MOTION
 from hyperspace.render import inst_positions
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "plans" / "assets" / "20-fx-dream-looks"
@@ -46,9 +46,7 @@ T = 3.1                       # the pinned clock: mid-motion on the last row
 
 
 def view(n: int, layout: int, motion: int = 0) -> ViewState:
-    s = ViewState(shape=3, faces=True, pattern=2, bright=1.4, points=True, lines=True,
-                  instances=n, inst_layout=layout, inst_motion=motion, inst_amp=0.35,
-                  inst_rate=1.0)
+    s = ViewState(pattern=2, instances=n, inst_layout=layout, inst_motion=motion, inst_amp=0.35, inst_rate=1.0, nodes={SHAPE: ShapeState(form=3, faces=True, bright=1.4, points=True, lines=True)})
     s.ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
     s.yaw, s.pitch = 0.4, 0.25
     gx, gy = inst_positions(n, layout)

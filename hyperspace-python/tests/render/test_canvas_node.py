@@ -12,10 +12,10 @@ from support.thumbnails import SIZE, _views, _wire
 
 from hyperspace import graph as G
 from hyperspace import render
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState
 
 RED, BLUE = (255, 0, 0), (0, 0, 255)
-S = ViewState(lines=False, points=False, faces=False)
+S = ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)})
 
 
 def _renderer(ctx, *pairs):

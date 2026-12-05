@@ -6,6 +6,7 @@ import pytest
 from wiredframe import wire_switches
 
 from hyperspace import outputs as O
+from hyperspace.view import SHAPE, ShapeState, shape_of
 from tools.migration.graphmigrate import wired_wiring
 
 moderngl = pytest.importorskip("moderngl")
@@ -125,8 +126,7 @@ def scene_view() -> object:
     keeps `ECHOES` frames, taking one every frame."""
     from hyperspace.view import DelayState, ViewState
 
-    return ViewState(shape=10, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"],
-                     faces=True, pattern=2, nodes={"delay.1": DelayState(depth=ECHOES)})
+    return ViewState(pattern=2, nodes={SHAPE: ShapeState.at(form=10, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"], faces=True), "delay.1": DelayState(depth=ECHOES)})
 
 
 def history(r):
@@ -197,8 +197,9 @@ def run(ctx, r, vs, frames=4, t0=2.0, spin=0.05):
     """`frames` frames of draw_outputs; each view's last picture. Every
     frame ends on the first view's target with its rect."""
     s = scene_view()
+    shape = shape_of(s)
     for k in range(frames):
-        s.ang = [a + spin for a in s.ang]
+        shape.ang = [a + spin for a in shape.ang]
         r.draw_outputs(s, W, H, 1.0, vs, t_now=t0 + k / 30)
         assert ctx.fbo is vs[0].target and ctx.viewport == vs[0].rect
     assert ctx.error == "GL_NO_ERROR"
