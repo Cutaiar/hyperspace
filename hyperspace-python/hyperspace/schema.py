@@ -21,7 +21,7 @@ LOADABLE_KIND = "hyperspace.loadable"
 # fractal settings and dive in its state, `state`; each scene's camera a
 # camera node, `camera.<n>`, wired into its `camera`; the copies of a
 # geometry an instancing node's, `instances.<n>`, between it and its scene;
-# a hand mask's camera choice `handmask.<n>.camera`, naming a camera)
+# a hand mask's camera a wire into its `camera`, no `handmask.<n>.eye`)
 SAVE_VERSION = 22
 SAVE_SCHEMA = f"{LOADABLE_KIND}/{SAVE_VERSION}"
 # the loadable patch's bus cuts, `graph.BusCuts`'s JSON

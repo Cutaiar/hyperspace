@@ -20,8 +20,8 @@ read only the current schema:
    the shape's names and state (`shapeids.loadable`), the faces pattern's
    names (`patternids.loadable`), each scene's camera node
    (`cameraids.loadable`), each geometry's copies as an instancing node
-   (`instanceids.loadable`) and last a hand mask's camera choice by its
-   name today (`handmaskids.loadable`);
+   (`instanceids.loadable`) and last a hand mask's chosen camera as a wire
+   into its `camera` (`handmaskids.loadable`);
 7. a route's `scale` settled (`route_scales`, said);
 8. the one bitmap file's ids (`bitmap_ids`, said), its alpha then named as
    the faces pattern's (`patternids.loadable`).

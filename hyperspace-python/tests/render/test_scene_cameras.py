@@ -18,13 +18,11 @@ from hyperspace.outputs import Switches, View
 from hyperspace.render import Renderer, field_px_per_unit
 from hyperspace.view import (
     DEFAULT_CAMERA,
-    HANDMASK_CHOICES,
     SHAPE,
     CameraState,
     Orbit,
     ShapeState,
     ViewState,
-    handmask_camera,
 )
 
 SIZE = (160, 100)
@@ -96,6 +94,47 @@ def test_the_main_output_shows_a_scene_and_its_camera_serves_what_runs_outside_a
     assert app._px_per_unit(cam, *SIZE) == pytest.approx(
         geometry.px_per_unit(*SIZE, cam.fov, cam.orbit.distance))
     assert app._px_per_unit(None, *SIZE) == geometry.px_per_unit(*SIZE)
+
+
+def test_a_fitted_field_fills_the_same_cells_on_screen_through_a_nearer_camera(ctx):
+    from hyperspace.view import InstancesState
+    r = Renderer(ctx)
+    copies = InstancesState(count=9, fit=True)
+    place = ShapeState()
+    model = geometry.model_matrix(place.zoom, place.pan)
+    none = np.zeros((0, 3))
+    px = {}
+    for d in (geometry.EYE_DISTANCE, geometry.EYE_DISTANCE / 2):
+        cam = _camera(distance=d, yaw=0.0, pitch=0.0, fov=geometry.EYE_FOV)
+        vp = geometry.eye_matrix(*SIZE, cam.pose, cam.fov)
+        inst = r._copies_of(copies, *SIZE, none, vp, 1.0, model, place, camera=cam)
+        ppu = geometry.camera_px_per_unit(*SIZE, cam.pose, cam.fov)
+        # each copy's centre and its size on screen, in px
+        px[d] = np.c_[inst[:, :2] * ppu, inst[:, 2] * ppu]
+    near, far = px[geometry.EYE_DISTANCE / 2], px[geometry.EYE_DISTANCE]
+    assert len(far) == 9 and near == pytest.approx(far, rel=1e-5)
+    # the default camera lays it out as with none given, bit for bit
+    vp = geometry.eye_matrix(*SIZE)
+    assert np.array_equal(r._copies_of(copies, *SIZE, none, vp, 1.0, model, place,
+                                       camera=DEFAULT_CAMERA),
+                          r._copies_of(copies, *SIZE, none, vp, 1.0, model, place))
+
+
+def test_the_main_output_shows_a_delayed_scene_and_its_camera():
+    cam = _camera()
+    s = ViewState(nodes={"camera.2": cam})
+    g = _graph(_section({"from": "shape.1", "to": "scene.2.geometry"},
+                        {"from": "camera.2", "to": "scene.2.camera"},
+                        {"from": "scene.2", "to": "delay.1.image"},
+                        {"from": "delay.1", "to": "output.1.image"},
+                        nodes=(*SECOND, {"kind": "delay"})), n=1)
+    assert G.shown_scene(g, 1).name == "scene.2"
+    assert G.shown_camera(g, s) is cam
+    # a delay fed back into itself ends the walk
+    g = _graph(_section({"from": "delay.1", "to": "delay.1.image"},
+                        {"from": "delay.1", "to": "output.1.image"},
+                        nodes=({"kind": "delay"},)), n=1)
+    assert G.shown_scene(g, 1) is None
 
 
 def test_a_camera_is_read_by_its_pose_not_its_orbit():
@@ -185,9 +224,22 @@ def _tips(thumb, index):
     return j
 
 
-def test_a_hand_masks_choice_names_a_camera_and_sees_the_tips_through_it():
-    assert HANDMASK_CHOICES[0] == "layer" and handmask_camera(0) is None
-    assert handmask_camera(2) == "camera.2" and handmask_camera(len(HANDMASK_CHOICES)) is None
+def test_a_hand_mask_sees_the_tips_through_the_camera_wired_into_it():
+    mask = {"kind": "handmask"}
+    g = _graph(_section({"from": "hands.1", "to": "handmask.1.hands"},
+                        {"from": "camera.2", "to": "handmask.1.camera"},
+                        {"from": "scene", "to": "cut.1.image"},
+                        {"from": "handmask.1", "to": "cut.1.mask"},
+                        {"from": "cut.1", "to": "output.1.image"},
+                        nodes=({"kind": "hands"}, mask, {"kind": "camera", "instance": 2},
+                               {"kind": "cut"})), n=1)
+    assert g.nodes["handmask.1"].camera == "camera.2"
+    g = _graph(_section({"from": "hands.1", "to": "handmask.1.hands"},
+                        {"from": "handmask.1", "to": "cut.1.mask"},
+                        {"from": "scene", "to": "cut.1.image"},
+                        {"from": "cut.1", "to": "output.1.image"},
+                        nodes=({"kind": "hands"}, mask, {"kind": "cut"})), n=1)
+    assert g.nodes["handmask.1"].camera is None       # (none: the hands layer's)
     now = _fit()
     near = G.hand_polygon(now, DEFAULT_CAMERA, (100, 100))[0]
     far = G.hand_polygon(now, _camera(yaw=0.0, pitch=0.0, fov=geometry.EYE_FOV),

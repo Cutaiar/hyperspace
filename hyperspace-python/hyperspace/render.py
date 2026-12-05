@@ -4620,6 +4620,12 @@ class Renderer:
             inst[:, 0] = (inst[:, 0] - pan[0]) / zoom
             inst[:, 1] = (inst[:, 1] + pan[1]) / zoom
             inst[:, 2] = inst[:, 2] / zoom
+            # its sizes too were made for the default camera's px a unit: a
+            # camera that shows the origin larger draws each copy smaller in
+            # the world, so it fills the same cell on screen
+            k = ppu0 / (SCALE * min(w, h))
+            if k != 1.0:
+                inst[:, 2] = inst[:, 2] / k
         if len(P):
             # each copy's box (the geometry's bounding box × its scale + its
             # centre) through the pose and the eye: a box in front of the eye

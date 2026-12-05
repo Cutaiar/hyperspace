@@ -58,9 +58,17 @@ def node_point(monkeypatch, st) -> dict:
     return seen
 
 
+def in_view(r, nid: str = "source:key", at=(650, 80)) -> None:
+    """Node `nid` at a saved position the open canvas shows, clear of the laid-out nodes:
+    a node with no page of its own for `node_point` to find."""
+    pre, show = ui_graph._layouts(r.panel)
+    (show if show is not None else pre)[nid] = list(at)
+
+
 def test_select_graph_node_publishes_the_selection_and_the_pane_shows_it(pane, monkeypatch):  # noqa: F811
     r, d = pane
     st = _st(r)
+    in_view(r)
     seen = node_point(monkeypatch, st)
     # nothing selected: the pane is on, with the selection view, and it is empty
     assert r.panel.graph_selected is None
@@ -154,6 +162,7 @@ def test_a_page_node_shows_its_section_in_place_of_the_selection(pane, monkeypat
     shows the selection."""
     r, d = pane
     p, st = r.panel, _st(r)
+    in_view(r)
     seen = node_point(monkeypatch, st)
     hist = p.history = ui.PageHistory(ui.view_of(p))
 

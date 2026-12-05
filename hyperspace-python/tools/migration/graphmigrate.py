@@ -166,7 +166,7 @@ TWENTY = 20
 # (`instanceids`)
 TWENTY_ONE_SCHEMA = f"{LOADABLE_KIND}/21"
 TWENTY_ONE = 21
-# `/22`: a hand mask's camera choice `handmask.<n>.camera`, naming a camera
+# `/22`: a hand mask's camera a wire into its `camera`, no `handmask.<n>.eye`
 # (`handmaskids`)
 TWENTY_TWO_SCHEMA = f"{LOADABLE_KIND}/22"
 TWENTY_TWO = 22
@@ -3622,8 +3622,8 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
         from_show = {instanceids.rename(k) for k in from_show}
         doc = {**doc, "schema": TWENTY_ONE_SCHEMA}
     if version is None or version < TWENTY_TWO:
-        # a hand mask's camera choice, last: every step above reads and writes `eye`
+        # a hand mask's camera a wire, last: every step above reads and writes `eye`
         doc = handmaskids.loadable(doc, migrate_notes)
-        from_show = {handmaskids.rename(k) for k in from_show}
+        from_show = {k for k in from_show if not handmaskids.old(k)}
         doc = {**doc, "schema": TWENTY_TWO_SCHEMA}
     return Forward(doc, tuple(notes), tuple(migrate_notes), migrated, frozenset(from_show))
