@@ -40,10 +40,12 @@ class Control:
         if self.on_layout is not None:
             self.on_layout()
 
-    def apply_layout(self, layout: dict) -> None:
-        """A loadable patch's layout: applied before its values."""
+    def apply_layout(self, layout: dict) -> dict:
+        """A loadable patch's layout: applied before its values. Returns the
+        ``band.{i}.f``/``q``/``curve`` values it set (`Library.on_layout`)."""
         self.chain.apply_layout(layout)
         self._layout_changed()
+        return self.chain.layout_values()
 
     def add_band(self) -> int:
         """A new band in the widest gap; it becomes the open strip."""

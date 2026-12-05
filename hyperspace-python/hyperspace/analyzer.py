@@ -354,6 +354,14 @@ class Analyzer:
         """The N band outputs in [0, CEIL) — valid after step()."""
         return self.out
 
+    def layout_values(self) -> dict:
+        """The layout knobs as ``band.{i}.*`` values — each band's centre, Q
+        and curve (its index in CURVES), what the band's params read."""
+        out: dict = {}
+        for i, s in enumerate(self.spec):
+            out.update({f"band.{i}.f": s.f, f"band.{i}.q": s.q, f"band.{i}.curve": s.curve})
+        return out
+
     def edges(self, i: int) -> tuple[float, float]:
         """The derived readout: (lo, hi) Hz of band i."""
         return self.spec[i].edges()

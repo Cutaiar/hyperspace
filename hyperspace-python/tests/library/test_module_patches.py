@@ -8,6 +8,7 @@ import pytest
 from support import band_presets
 
 from hyperspace import headless, loadable, patches
+from hyperspace.analyzer import CURVES
 from hyperspace.bands import BANDS
 from hyperspace.library import PATCHES, LibraryError
 
@@ -67,6 +68,26 @@ def test_a_module_patch_loads_by_replacing_its_groups_values_layout_first(tmp_pa
     assert fresh.chain.n == 8 and fresh.chain.band_names[6] == "HIGH"
     assert fresh.chain.params[7].atk == chain.params[7].atk
     assert fresh.lib.current("band") == "Eight" and not fresh.lib.is_dirty("band")
+
+
+def test_a_band_presets_own_layout_wins_over_the_default_presets_values(tmp_path):
+    """Balanced is the band group's default; a Balanced saved from the strip
+    names each band's centre, Q and curve in its values. Loading another band
+    preset lands that preset's layout, not Balanced's centre, Q and curve."""
+    rig = make(tmp_path)
+    rig.lib.on_layout("band", rig.control.apply_layout)
+    folder = band_presets.seed(tmp_path, "Balanced", "Kick & Sizzle")
+    custom = band_presets.doc("Balanced")
+    custom["values"].update({"band.1.f": 440.0, "band.1.q": 5.0, "band.1.curve": 1})
+    (folder / "balanced.json").write_text(json.dumps(custom))
+    rig.lib.load("band", "Balanced")
+    assert (rig.chain.spec[1].f, rig.chain.spec[1].curve) == (440.0, 1)
+
+    rig.lib.load("band", "Kick & Sizzle")
+    own = band_presets.doc("Kick & Sizzle")["layout"]["bands"]
+    assert [(s.f, s.q, CURVES[s.curve].tag) for s in rig.chain.spec] == [
+        (pytest.approx(b["f"]), pytest.approx(b["q"]), b["curve"]) for b in own]
+    assert not rig.lib.is_dirty("band")
 
 
 def test_a_module_patch_saves_as_patch_3_with_its_group(tmp_path):
