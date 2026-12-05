@@ -17,11 +17,15 @@ from hyperspace.outputs import Switches
 FRAME0 = (("shape.1", "scene.geometry"),)
 RUN = (*FRAME0, ("scene", "output.all.image"))
 # every node at hand on one screen: the run along y = 0, the free node below
-PLACES = {"render:scene": [0, 0], "render:output.all": [700, 0], "render:shape.1": [-800, 0]}
+PLACES = {"render:scene": [0, 0], "render:output.all": [700, 0], "render:shape.1": [-800, 0],
+          "render:camera.1": [-800, -400]}
+# the camera the lift gives a file's scene (`tools/migration/cameraids.py`)
+CAMERA = ("camera.1", "scene.camera")
 
 
 def wires_of(rig) -> set[tuple[str, str]]:
-    return {(w.src, w.dst) for w in rig.loaded_patch.graph.spec.wires}
+    """The section's wires, less the scene's camera."""
+    return {(w.src, w.dst) for w in rig.loaded_patch.graph.spec.wires} - {CAMERA}
 
 
 def run_of(rig) -> tuple[str, ...]:

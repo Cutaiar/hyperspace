@@ -3,7 +3,7 @@
 `ViewState` holds every node's state in its one store (`ViewState.nodes`,
 the id rule below) — the shape node's a `ShapeState` (`shape_of`), an
 id-rule node's, the faces pattern node's a `PatternState` (`pattern_of`),
-an effect node's — and beside it the copies' and the first scene's eye; it is the thing `Renderer.draw`
+an effect node's, each camera's a `CameraState` — and beside it the copies; it is the thing `Renderer.draw`
 reads. `integrate` is the one direct writer of the shape's `ang`
 (ARCHITECTURE §3.2, "object writer"). It lives here, apart
 from render.py, so that the registry, the library and every test that
@@ -150,7 +150,7 @@ class SwitchState:
 # (`node_owner`). A keyed node's black is clear is stored under
 # `<node id>.key` (`key_state_id`), its knobs `<node id>.key.<knob>`.
 ID_RULE_KINDS = ("composite", "switch", "delay", "resize", "matte", "cut", "segment",
-                 "handmask", "bodymask", "cloud", "shape", "pattern")
+                 "handmask", "bodymask", "cloud", "shape", "pattern", "camera")
 # the shape node, `shape.1`: a frame holds one (`patches.ONE_PER_FRAME`), and its
 # params are `shape.1.<key>` (its form, look, spin, pose, fractal controls)
 SHAPE_KIND = "shape"
@@ -159,6 +159,9 @@ SHAPE = "shape.1"
 # its params `pattern.1.<key>` over its `PatternState` in `ViewState.nodes`
 PATTERN_KIND = "pattern"
 PATTERN = "pattern.1"
+# a camera node, `camera.<n>`: a world object (its `CameraState`), seen
+# through by the scene it is wired into (`camera.<n>` → `<scene>.camera`)
+CAMERA_KIND = "camera"
 # a keyed node's black is clear knobs, in the panel's order
 KEY_KNOBS = ("level", "soft", "measure", "feather", "keep", "invert", "ramp")
 _ID_RULE_PARAM = re.compile(rf"(?:{'|'.join(ID_RULE_KINDS)})\.[1-9][0-9]*(?=\.)")
@@ -218,6 +221,9 @@ _OLD_SHAPE_IDS = frozenset({
 _OLD_PATTERN_IDS = frozenset({"view.pattern", "view.pattern_mix",
                               *(f"view.media_{k}" for k in ("alpha", "scale", "mode", "amp",
                                                             "rate"))})
+# the scenes' eyes before the camera node (`before_id_rule`): the first
+# scene's `eye.fov`, `eye.distance`, a later one's `eye.<n>.<key>`
+_OLD_EYE_ID = re.compile(r"eye\.(?:fov|distance|[1-9][0-9]*\.(?:fov|distance|yaw|pitch))")
 # effect files met beyond the shipped folder (`note_effect_files`: a test
 # rig's own folder, a file added while the app runs)
 _NOTED: set[str] = set()
@@ -271,10 +277,11 @@ def before_id_rule(pid: object) -> bool:
     `rot` and `camera` (`view.bright`, `rot.rate.XY`, `camera.zoom`,
     `fx.face_map`: `tools/migration/shapeids.py`) and the faces pattern's
     under `view` and a bare `pattern` (`view.pattern`, `view.media_alpha`,
-    `pattern.mod.0`: `tools/migration/patternids.py`)."""
+    `pattern.mod.0`: `tools/migration/patternids.py`) and a scene's eye's
+    (`eye.fov`, `eye.2.yaw`: `tools/migration/cameraids.py`)."""
     if not isinstance(pid, str):
         return False
-    if pid in _OLD_SHAPE_IDS or pid in _OLD_PATTERN_IDS:
+    if pid in _OLD_SHAPE_IDS or pid in _OLD_PATTERN_IDS or _OLD_EYE_ID.fullmatch(pid):
         return True
     head, dot, rest = pid.partition(".")
     if head == "ghost" and dot and rest:
@@ -344,27 +351,72 @@ class EffectState(writes.ObservedDict):
     rebuild."""
 
 
-def eye_prefix(scene: str) -> str:
-    """Scene `scene`'s eye's params' prefix: `eye` for the first, `eye.<n>`
-    for `scene.<n>` (the first keeps the unnumbered ids)."""
-    head, _, n = scene.rpartition(".")
-    return f"eye.{n}" if head == "scene" and n.isdecimal() else "eye"
+def orbit_pose(distance: float = EYE_DISTANCE, yaw: float = 0.0, pitch: float = 0.0,
+               target=(0.0, 0.0, 0.0)) -> Pose:
+    """The pose an orbit gives a camera: `distance` from `target` (world
+    units), `yaw` radians round the world's y (the camera to the right as it
+    grows), then `pitch` radians up, looking at `target`, y up. Its
+    orientation turns the camera's own frame (looking down its −z) into the
+    world's; at 0, 0 it is the identity and the camera stands on +z of the
+    target."""
+    a, b = float(yaw), float(pitch)
+    qy = np.array([0.0, math.sin(a / 2.0), 0.0, math.cos(a / 2.0)])
+    qx = np.array([-math.sin(b / 2.0), 0.0, 0.0, math.cos(b / 2.0)])
+    q = qmul(qy, qx)
+    at = np.asarray(target, dtype=np.float64)[:3] + rot3(q) @ np.array([0.0, 0.0, float(distance)])
+    return Pose(at, q, q)
 
 
 @dataclass
-class EyeState:
-    """A scene past the first's eye (`eye.<n>.*`:
-    params.declare_scenes), read once a frame by the renderer
-    (`ViewState.eyes`, `graph.Frame.eyes`): a camera onto the one world —
-    how wide it sees, how far from the world origin it stands and its orbit
-    about it (radians, `geometry.eye_turn`), always looking at the origin. A
-    new one is the default eye, pointing at the world origin. The first scene's is the view's `eye_fov`, `eye_distance`
-    (`eye.fov`, `eye.distance`), with no orbit. A value, never a rebuild."""
+class Orbit:
+    """A camera's orbit: the strategy that places it `distance` world units
+    from `target` (x, y, z, y up), `yaw` radians round the world's y and
+    `pitch` radians up, looking at the target (`geometry.orbit_pose`). It
+    holds no pose of its own: it writes its camera's (`CameraState.aim`)."""
 
-    eye_fov: float = EYE_FOV
-    eye_distance: float = EYE_DISTANCE
-    eye_yaw: float = 0.0
-    eye_pitch: float = 0.0
+    target: list[float] = field(default_factory=lambda: [0.0, 0.0, 0.0])
+    distance: float = EYE_DISTANCE
+    yaw: float = 0.0
+    pitch: float = 0.0
+
+    def pose(self) -> Pose:
+        """The camera pose this orbit gives."""
+        return orbit_pose(self.distance, self.yaw, self.pitch, self.target)
+
+
+@dataclass
+class CameraState:
+    """A camera node's state (`camera.<n>.*`: `params.NODE_PARAMS["camera"]`),
+    stored in `ViewState.nodes` under its id and read once a frame by the
+    scene it is wired into (`graph.Frame.camera_of`): a world object whose
+    `pose` (a 3D `world.Pose`: where it stands and its orientation, looking
+    down its own −z) is stored like any other's, and its projection, `fov`
+    degrees across the shorter side of the picture. Its `orbit` writes the
+    pose (`aim`), on every write of an orbit param. A fresh one is the
+    default camera, on +z looking at the world origin (`orbit_pose`'s default).
+    A value, never a rebuild."""
+
+    fov: float = EYE_FOV
+    orbit: Orbit = field(default_factory=Orbit)
+    pose: Pose = field(default_factory=orbit_pose)
+
+    def aim(self) -> None:
+        """Write the pose the orbit gives."""
+        self.pose = self.orbit.pose()
+
+
+# the default camera: what a scene with no camera wired into it sees through
+DEFAULT_CAMERA = CameraState()
+
+
+def scene_camera(view) -> CameraState:
+    """The first scene's camera, by the store: `camera.1`'s state, or the
+    default camera while the store holds none. Read by the consumers that
+    take one camera whatever scene they serve (the hands' settle, the
+    fractal's cull, the poi box, the mouse's px per unit)."""
+    # DEBT: world-scene-camera-is-an-orbit
+    got = getattr(view, "nodes", {}).get(f"{CAMERA_KIND}.1")
+    return got if isinstance(got, CameraState) else DEFAULT_CAMERA
 
 
 @dataclass
@@ -534,7 +586,7 @@ class SegmentState:
 
 
 def _turn_quat(yaw: float, pitch: float) -> np.ndarray:
-    """The unit quaternion (x, y, z, w) of `geometry._camera`'s turn: `yaw`
+    """The unit quaternion (x, y, z, w) of `geometry._turn3`'s turn: `yaw`
     about y, then `pitch` about x."""
     qy = np.array([0.0, math.sin(yaw / 2.0), 0.0, math.cos(yaw / 2.0)])
     qx = np.array([math.sin(pitch / 2.0), 0.0, 0.0, math.cos(pitch / 2.0)])
@@ -561,7 +613,7 @@ class ShapeState(writes.Observed):
     turn). The params read it by their names — `zoom` (`shape.1.scale`),
     `pan` (`shape.1.position.x/.y`, y positive down, the pose's y negated)
     and `yaw`, `pitch` (`shape.1.yaw`, `.pitch`: the turn yaw about y, then
-    pitch, `geometry._camera`'s). The angles last written are kept beside
+    pitch, `geometry._turn3`'s). The angles last written are kept beside
     the quaternion they made (`turned`), so a value set reads back the
     same bits while the orientation is the one it wrote.
 
@@ -737,8 +789,8 @@ class ShapeState(writes.Observed):
         onto the placement params' bases; `off`, the offset drawn after the
         shape (`shapeframe.drawn_offset`), read for the cell under the eye;
         `dt`, the frame's seconds, for the dive rate (`frac_dive`); `eye`,
-        the eye it is seen through (its `eye_fov`, `eye_distance`: the
-        first scene's, `ViewState`). Nothing for any other shape."""
+        the `CameraState` it is seen through (`scene_camera`). Nothing for
+        any other shape."""
         fractal.step(self, reg, off, dt, eye)
 
     def angles(self) -> list[float]:
@@ -829,15 +881,9 @@ def pattern_of(view) -> PatternState:
 class ViewState(writes.Observed):
     """The deck's live look: the node store (`nodes`: the shape node's
     `ShapeState` under `shape.1`, the faces pattern's `PatternState` under
-    `pattern.1`, and every other node's) and, beside it, the copies and the
-    first scene's eye — the fields the renderer reads."""
+    `pattern.1`, each camera's `CameraState`, and every other node's) and,
+    beside it, the copies — the fields the renderer reads."""
 
-    # the eye (eye.* — the loadable patch's): the one fixed camera
-    # the scene is seen through; the defaults are project_h's divide
-    # (geometry.EYE_FOV / EYE_DISTANCE), the meta controller's reference eye the hands'
-    # calibration is fitted to (ghost.calibration)
-    eye_fov: float = EYE_FOV           # degrees across the shorter side
-    eye_distance: float = EYE_DISTANCE  # world units from the origin
     instances: int = 1           # synchronized copies, laid out by inst_layout; 0 draws nothing
     # 0 grid, 1 hex (a honeycomb spiral), 2 ring; 3–8 the 3D lattices: cubic,
     # bcc, fcc, hcp, hex prism, diamond (field.py)
@@ -861,10 +907,6 @@ class ViewState(writes.Observed):
     # `fx.FxState.hold`) and read once a frame by the renderer
     # (`graph.Frame.nodes`, an effect's through `fx.FxState.values`)
     nodes: dict[str, Any] = field(default_factory=lambda: {SHAPE: ShapeState()})
-    # each scene past the first's eye (`eye.<n>.*`, declared
-    # from the loadable patch's graph: params.declare_scenes) — scene name → its
-    # eye; the first scene's is this view's `eye_*`
-    eyes: dict[str, EyeState] = field(default_factory=dict)
 
     def seed_phases(self, t: float) -> None:
         """Set the field's and the media path's phases as if their rates had

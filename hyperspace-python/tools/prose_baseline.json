@@ -3,9 +3,6 @@
   "hyperspace-contact/index.html": {
    "provenance": 1
   },
-  "hyperspace-python/hyperspace/graph.py": {
-   "provenance": 3
-  },
   "hyperspace-python/hyperspace/ui_pad_lab.py": {
    "provenance": 21
   },

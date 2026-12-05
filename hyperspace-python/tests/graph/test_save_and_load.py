@@ -15,6 +15,7 @@ from support.modulator_wiring import make_app
 
 from hyperspace import graph as G
 from hyperspace import loadable
+from tools.migration import cameraids
 from tools.migration import graphmigrate as M
 from tools.migration import oldsection as O
 
@@ -185,7 +186,7 @@ def test_a_full_wired_frame_loads_saves_and_reloads_equal(
         first = json.dumps(FULL_FRAME)
         read = G.read_graph(wired(*FULL_WIRES, nodes=FULL_NODES))
         # (a save enters every channel the patch has, wired or not)
-        want_graph = G.with_channels(read, read.channel_letters()).to_json()
+        want_graph = cameraids.section(G.with_channels(read, read.channel_letters()).to_json())
     else:
         first = (FIXTURES / f"{slug}.json").read_text()
         want_graph = None
@@ -212,7 +213,8 @@ def test_a_full_wired_frame_loads_saves_and_reloads_equal(
         for pid, want in values.items():
             assert _same(doc["values"][pid], want), (pid, doc["values"][pid])
         if want_graph is not None:
-            assert doc["graph"] == want_graph
+            # (the camera the lift gives the scene stands among the entries as saved)
+            assert _entries_sorted(doc["graph"]) == _entries_sorted(want_graph)
         assert G.read_graph(doc["graph"]) == got
         # a reload saves the same document: the save is a fixed point
         if first_save is not None:
@@ -227,3 +229,8 @@ def _same(got, want) -> bool:
     if isinstance(want, int):
         return got == want
     return got == pytest.approx(want)
+
+
+def _entries_sorted(section: dict) -> dict:
+    """A section with its entries in one order, whatever order they were written in."""
+    return {**section, "nodes": sorted(json.dumps(e, sort_keys=True) for e in section["nodes"])}

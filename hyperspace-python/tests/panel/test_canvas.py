@@ -184,7 +184,7 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     # on the effect's own node; no end nor `fx` is drawn — none is a node)
     assert {"render:shape.1", "render:acid.1", "render:trail.1", "render:delay.1",
             "render:output.1", "render:output.2", "render:output.all"} <= names
-    assert "render:camera" not in names      # (no node of its own)
+    assert "render:camera" not in names      # (a camera is a node only as `camera.<n>`)
     assert not {n for n in names if n.startswith(("render:shown", "render:history"))}
     assert owner_of(view, "shape.1.bright") == "render:shape.1"
     rot = next(p.id for p in rig.reg if p.group == "rot" and p.modulatable)
@@ -195,8 +195,6 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     assert owner_of(view, "trail.1.fade") == "render:trail.1"
     assert owner_of(view, "dream.mix") is None             # (no dream.* param)
     assert owner_of(view, "shape.1.scale") == "render:shape.1"   # (its world pose: not a camera)
-    assert owner_of(view, "eye.fov") == "render:scene"       # (the eye its geometries are seen through)
-    assert owner_of(view, "eye.distance") == "render:scene"
     assert owner_of(view, "hands.1.alpha") == "render:hands.1"
     assert owner_of(view, out1) == "render:output.1"
     assert owner_of(view, "lfo.1.depth") == "lfo.1"
@@ -205,8 +203,7 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     # no render graph: the same params fall to their groups' nodes
     bare = build(rig)
     assert owner_of(bare, "shape.1.bright") == "group:view"
-    assert owner_of(bare, "shape.1.scale") == "group:camera"
-    assert owner_of(bare, "eye.fov") == "group:eye"
+    assert owner_of(bare, "shape.1.scale") == "group:transform"
     # every param port has a base and a mod stub, on one node only
     port = view.owner("mod:shape.1.bright")[1]
     assert port.pins[:2] == ("base:shape.1.bright", "mod:shape.1.bright")

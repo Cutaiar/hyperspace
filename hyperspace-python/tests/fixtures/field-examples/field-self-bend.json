@@ -1,14 +1,16 @@
 {
- "schema": "hyperspace.loadable/19",
+ "schema": "hyperspace.loadable/20",
  "name": "field-self-bend",
  "note": "The scene's own brightness, read by To field as a field (mid-grey 0), bends the scene: bright parts push along Displace's angle, dark parts pull back. The sub band pushes Amount; the right hand's height turns the angle.",
  "graph": {"frame": "wired",
  "nodes": [
   {"kind": "hands", "laid": "over"},
   {"kind": "effect", "file": "tofield"},
-  {"kind": "effect", "file": "displace"}
+  {"kind": "effect", "file": "displace"},
+  {"kind": "camera"}
  ],
  "wires": [
+  {"from": "camera.1", "to": "scene.camera"},
   {"from": "shape.1", "to": "scene.geometry"},
   {"from": "pattern.1", "to": "shape.1.faces"},
   {"from": "scene", "to": "tofield.1.image"},

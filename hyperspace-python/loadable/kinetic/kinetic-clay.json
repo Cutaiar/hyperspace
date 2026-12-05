@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/19",
+ "schema": "hyperspace.loadable/20",
  "name": "kinetic-clay",
  "note": "Grab it. Close the right fist and turn: the shape turns with your hand and stays where you leave it. Pull two hands apart to stretch it bigger. Left hand height pushes it through 4D; a left fist twisted like a throttle sets the spin. Move fast and it leaves a wake.",
  "values": {
@@ -80,7 +80,8 @@
   {"kind": "effect", "file": "trail"},
   {"kind": "matte"},
   {"kind": "cut"},
-  {"kind": "cut", "instance": 2}
+  {"kind": "cut", "instance": 2},
+  {"kind": "camera"}
  ],
  "wires": [
   {"from": "scene", "to": "fade.1.image"},
@@ -92,6 +93,7 @@
   {"from": "matte.1", "to": "cut.1.mask"},
   {"from": "cut.1", "to": "cut.2.image"},
   {"from": "scene.cover", "to": "cut.2.mask"},
+  {"from": "camera.1", "to": "scene.camera"},
   {"from": "shape.1", "to": "scene.geometry"},
   {"from": "pattern.1", "to": "shape.1.faces"},
   {"from": "scene", "to": "composite.1.under"},

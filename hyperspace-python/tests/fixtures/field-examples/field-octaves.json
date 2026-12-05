@@ -1,14 +1,16 @@
 {
- "schema": "hyperspace.loadable/19",
+ "schema": "hyperspace.loadable/20",
  "name": "field-octaves",
  "note": "Perlin noise in octaves: Octaves' flow wired into Displace, so the shape swims in rounded lumps with finer ripples riding on them. The sub band pushes Roughness; the right hand's height pushes the Displace amount.",
  "graph": {"frame": "wired",
  "nodes": [
   {"kind": "hands", "laid": "over"},
   {"kind": "effect", "file": "octaves"},
-  {"kind": "effect", "file": "displace"}
+  {"kind": "effect", "file": "displace"},
+  {"kind": "camera"}
  ],
  "wires": [
+  {"from": "camera.1", "to": "scene.camera"},
   {"from": "shape.1", "to": "scene.geometry"},
   {"from": "pattern.1", "to": "shape.1.faces"},
   {"from": "scene", "to": "displace.1.image"},

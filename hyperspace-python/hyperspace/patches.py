@@ -6,7 +6,7 @@ modifiers, voices and macro subscribers among them — and every cable that
 crosses the region's edge. Its file is ``<library>/patches/<slug>.json``,
 ``hyperspace.patch/6``, in the loadable patch's own keys plus one, ``ports``::
 
-    {"schema": "hyperspace.patch/10", "name": "acid wash", "note": "…",
+    {"schema": "hyperspace.patch/11", "name": "acid wash", "note": "…",
      "nodes":  [{"kind": "effect", "file": "acid"}, {"kind": "delay"}, …],
      "wires":  [{"from": "acid.1", "to": "wobble.1.image"}, …],
      "values": {"acid.1.speed": 0.4, …},
@@ -55,7 +55,7 @@ a *group* is a patch not yet saved (its members and its boundary pins:
 `groupable` is the canvas's rule, `select` the save's); a *patch* is
 ``hyperspace.patch/6``, with the optional ``group`` key: a **patch of one
 param group**
-(``{"group": "camera", "values": {…}}``, no canvas part) is what a module
+(``{"group": "transform", "values": {…}}``, no canvas part) is what a module
 loadable patch was, kept under ``<library>/patches/<group>/`` and opened from that
 group's strip as a spawn that replaces the group's values (`spawn`'s
 `Landing.replaces`). Every fragment comes in through `forward`, which
@@ -64,7 +64,7 @@ module preset is refused in words naming tools/migrate_library.py, whose
 ladder (`tools/migration/fragments.py`) lifts it.
 
 **Frame kinds**: a patch holds any render node a loadable patch file
-holds but the meta controller's own and the look's one camera — the scene, the shape,
+holds but the meta controller's own — the scene, a camera, the shape,
 the pattern, a hands node, its layer and
 its guide as well as what `MAY_HOLD` always named — so a "dream + fx +
 composite" patch exists (the dream is an effect, renamed as
@@ -100,7 +100,9 @@ from .routing import Binding, Macro, base_scheme, is_continuous, is_macro, meta_
 from .routing_sources import nsew
 
 KIND = "hyperspace.patch"
-# `/9` is what every save writes and the one version a load reads: an `/8`
+# `/11` is what every save writes and the one version a load reads: a `/10`
+# still holds a scene's eye (`eye.2.fov`) and no camera node, a `/9` names
+# the faces pattern `pattern`, an `/8`
 # still names the shape `shape` and its params under `view`, `rot`,
 # `camera` and `fx` (`view.bright`, `camera.zoom`), a `/7`
 # names a first hands node bare (`hands`) and its params and a
@@ -109,7 +111,7 @@ KIND = "hyperspace.patch"
 # backdrop, and a `/3` the retired Hue cycle, look-back or dream, so each
 # is lifted by tools/migrate_library.py (`tools/migration/fragments.py`),
 # as is every older patch and module preset
-VERSION = 10
+VERSION = 11
 SCHEMA = f"{KIND}/{VERSION}"
 READS = (VERSION,)
 # a module preset — `hyperspace.preset/1` with a `group`: refused, in
@@ -118,7 +120,7 @@ MODULE_KIND, MODULE_VERSION = "hyperspace.preset", 1
 # a whole loadable patch's kind since `/11` (`schema.LOADABLE_KIND`, restated)
 LOADABLE_KIND = "hyperspace.loadable"
 # the key that makes a patch one param group's, its value the
-# registry group (``"camera"``; a `dream` one is retired, left on
+# registry group (``"transform"``; a `dream` one is retired, left on
 # disk and never opened — `RETIRED_GROUPS`). Such a patch holds `values` — and, for a
 # group that lays out its own params (the analyzer's bands, `Library.extra`),
 # that group's `layout`: a group patch has no canvas, so the key is the
@@ -168,24 +170,16 @@ DEVICE_KINDS = ("audio-in", "analyzer")
 
 # what a patch may hold of the render graph: the kinds a loadable patch's section
 # declares (`graph.wire_node_kind(…, wired=True)`), and the
-# frame's too. Not here: the meta controller's (`FIXTURE_KINDS`), the look's one camera, and
+# frame's too. Not here: the meta controller's (`FIXTURE_KINDS`), and
 # what is a name but no node of a wired frame (`fx`, `frame`)
 MAY_HOLD = ("effect", "composite", "switch", "delay", "resize", "matte", "cut",
             "segment", "hands", "layer", "guide", "scene", "shape", "pattern",
-            "cloud", "handmask", "bodymask", "channel")
+            "cloud", "handmask", "bodymask", "channel", "camera")
 # what a frame holds one of: never renamed by a spawn (`shape.2` is no node),
 # so a host that already has one refuses the spawn in words (`Landing.taken`).
 # A hands node is no such thing — another is a new number — nor is the
 # dream (an effect) or the scene (`scene.2`)
 ONE_PER_FRAME = ("shape", "pattern")
-# a scene's eye's keys (`params.EYE_KEYS`, restated: patches never imports the
-# registry)
-EYE_KEYS = ("fov", "distance", "yaw", "pitch")
-# the render nodes a patch never holds: the camera, a name a file may still
-# give though no canvas draws it (`eye.*` is a scene's); the windows are
-# refused by kind, `output`. (A point cloud is the patch's own node, held
-# like a matte.) Copied, not imported (graphview is the app's);
-FIXTURE_NODES = ("camera",)
 # the modulation banks a patch carries voices of, and the canvas ids
 LFO, ENV, MOD, MACRO = "lfo", "env", modmod.SCHEME, "macro"
 VOICES = (LFO, ENV)
@@ -204,7 +198,6 @@ ONE_OWNER = ("hand", "axis")
 # the refusals' words: name the thing and why
 WINDOW_WORDS = "{name} is the meta controller's window; left out — a patch's picture leaves by a port"
 FIXTURE_WORDS = "{name} is the meta controller's; left out"
-CAMERA_WORDS = "{name} is the look's one camera, never a patch's; left out"
 NO_LETTER_WORDS = ("{name} not spawned: this loadable patch has a channel at every letter — "
                    "delete one first; nothing landed")
 NOT_HELD_WORDS = "{name} is no node a patch holds; left out"
@@ -228,7 +221,7 @@ COPY_GONE_WORDS = ("{name} is gone: an effect draws on another picture by a slot
                    "of its own; left out")
 # a node entry of a kind that is no node a section declares but names a
 # thing a patch may not hold (`check`): said as that thing
-_KIND_WORDS = {"output": WINDOW_WORDS, "camera": CAMERA_WORDS, "copy": COPY_GONE_WORDS}
+_KIND_WORDS = {"output": WINDOW_WORDS, "copy": COPY_GONE_WORDS}
 
 
 def slug(name: str) -> str:
@@ -335,13 +328,11 @@ def _check_group(doc: Mapping) -> list[str]:
 def _kind(name: str) -> str | None:
     """A render node name's kind as the GRAPH page reads it
     (`graphview.kind_of`, restated): a wired frame's kinds, All outputs as
-    an output and the look's camera (a cloud is a wired kind)."""
+    an output (a cloud and a camera are wired kinds)."""
     if not isinstance(name, str):
         return None
     if name == G.ALL_OUTPUTS:
         return "output"
-    if name == "camera":
-        return "camera"
     return G.wire_node_kind(name, wired=True)
 
 
@@ -395,10 +386,6 @@ def held_words(name: str) -> str | None:
     """Why render node `name` may not be in a patch, in words — None when
     it may (`MAY_HOLD`, the frame's kinds too)."""
     kind = _kind(name)
-    if kind == "camera":
-        return CAMERA_WORDS.format(name=name)
-    if kind in FIXTURE_NODES:
-        return FIXTURE_WORDS.format(name=name)
     if kind == "output":
         return WINDOW_WORDS.format(name=name)
     if kind not in MAY_HOLD:
@@ -507,8 +494,8 @@ class _Members:
     @cached_property
     def param_rows(self) -> tuple[_ParamRow, ...]:
         """Which params the members own beside those read off the id
-        (`_owner`): each ``(prefix, member, keys)`` (`eye.2` is
-        `scene.2`'s, `lfo.3` `lfo.3`'s, the copies' `view.inst_*` the shape's)."""
+        (`_owner`): each ``(prefix, member, keys)`` (`lfo.3` `lfo.3`'s, the
+        copies' `view.inst_*` the shape's)."""
         out: list[_ParamRow] = []
         for name in self.render:
             # (an id-rule node's and an effect's are read off the id; the
@@ -557,13 +544,11 @@ def _param_rows(name: str) -> list[tuple[str, Callable[[str], bool]]]:
     name (`graphview.OWNERS`, the app's, so restated here;
     tests/library/test_lift_and_spawn.py holds the two equal): the copies'
     `view.instances` and `view.inst_*` the shape's (the faces pattern's
-    `pattern.1.*` is read off its ids). The first scene has none:
-    `eye.*` is the look's; a scene past it (each scene a camera) carries
-    its own eye, `eye.<n>.*`."""
+    `pattern.1.*` and a camera's `camera.<n>.*` are read off their ids). A
+    scene has none: what it is seen through is the camera wired into it."""
     kind = _kind(name)
     if kind == "scene":
-        pre = G.eye_prefix(name)
-        return [] if pre == "eye" else [(pre, lambda key: key in EYE_KEYS)]
+        return []
     if kind == "shape":
         return [("view", _any_key)]
     return [(G.param_prefix(name), _any_key)]
@@ -572,7 +557,7 @@ def _param_rows(name: str) -> list[tuple[str, Callable[[str], bool]]]:
 def _owning_row(pid: str, rows: Iterable[_ParamRow]) -> _ParamRow | None:
     """The row `pid` falls under, the longest prefix. A prefix owns
     ``<prefix>.<key>`` unless the key's first part is a number —
-    ``eye.2.fov`` is scene.2's, never the first scene's."""
+    ``lfo.2.rate`` is lfo.2's, never a first's."""
     best = None
     for row in rows:
         pre, _who, keys = row
@@ -682,8 +667,6 @@ class _Renamer:
         # (a member that keeps its name keeps its ids: `view.*` is no `shape.1.*`)
         if moved == who:
             return pid
-        if _kind(who) == "scene":                # its eye, `eye.<n>.*`
-            return G.eye_prefix(moved) + pid[len(pre):]
         return G.param_prefix(moved) + pid[len(pre):]
 
     def canvas(self, cid: str) -> str:
@@ -1064,7 +1047,7 @@ def _macro_n(mid: Any) -> int:
 def check(doc: Any) -> list[str]:
     """The reasons `doc` is no patch this build can spawn, in words — []
     when it is one. The schema and the shape of every key; a node a patch
-    may not hold (an output, the camera, a media channel); a port of an unknown type or onto no
+    may not hold (an output, All outputs); a port of an unknown type or onto no
     member; a wire to a node the patch lacks that no port covers; a value
     of a param no member has; a lane envelope 1–5."""
     if not isinstance(doc, Mapping):
@@ -1147,7 +1130,7 @@ def check(doc: Any) -> list[str]:
                 continue
             # (the meta controller's own ends said as such; any other end — the scene, a
             # host effect — is simply across the edge)
-            why = held_words(end) if _kind(end) in ("output", *FIXTURE_NODES) else None
+            why = held_words(end) if _kind(end) == "output" else None
             out.append(f"wire {src} → {dst}: {why}" if why is not None
                        else CROSSES_WORDS.format(wire=f"{src} → {dst}"))
             break
@@ -1234,7 +1217,7 @@ def select(spec: G.GraphSpec | None, table, node_ids: Iterable[str]
            ) -> tuple[_Members, list[str]]:
     """The members a region of GRAPH canvas ids may hold, and, in words,
     every id it may not (`lift`'s rule, and the GRAPH page's Group):
-    an output, the camera, a media channel, a hands' layer or
+    an output, a media channel, a hands' layer or
     guide without its hands, the sequencer, a lane envelope, a node the section lacks, a modifier
     the table lacks, a group (no nesting),
     any other canvas id (a device, the analyzer: the meta controller's). Pure.
@@ -1250,7 +1233,7 @@ def groupable(spec: G.GraphSpec | None, table, node_ids: Iterable[str]
     """The members a **group** may hold, and the words for the rest.
     A group is a patch not yet saved, so it holds any
     node the loadable patch file saves: every render node of its section — the
-    frame's singletons, a hands node, the camera —
+    frame's singletons, a hands node, a camera —
     its modifiers, its LFOs and envelopes (the lane envelopes too) and the
     macros. Refused here only what no loadable patch holds and what a group cannot:
     the meta controller's render kinds (`FIXTURE_KINDS`: a window, All outputs, a media
@@ -1408,7 +1391,7 @@ def lift(spec: G.GraphSpec | None, table, values: Mapping[str, Any],
 
     Returns ``(doc, refused)``: the file's dict (``schema``, ``name`` and
     ``note`` empty, for the caller to fill) and, in words, every id it left
-    out — an output, the camera,
+    out — an output,
     the sequencer, a lane envelope, a copy without its original, a hands'
     layer or guide without its hands,
     a host macro's subscriber on a member. The caller says them and saves
@@ -1444,8 +1427,8 @@ def lift(spec: G.GraphSpec | None, table, values: Mapping[str, Any],
             for n in ns:
                 rn.render[(base, n)] = n
             continue
-        # (a numbered scene never becomes the first — its eye, `eye.<n>.*`, is
-        # its own and the first's is the look's)
+        # (a numbered scene never becomes the first, the scene the renderer's
+        # own pass and the first scene's camera's readers serve: `render.FIRST_SCENE`)
         first = 2 if _kind(base) == "scene" and 1 not in ns else 1
         for k, n in enumerate(sorted(ns)):
             rn.render[(base, n)] = first + k
@@ -1797,8 +1780,8 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
             rn.render[(base, n)] = n
             continue
         if _kind(name) == "scene" and n != 1:
-            # (a numbered scene lands numbered, never as the first, whose eye
-            # is the look's)
+            # (a numbered scene lands numbered, never as the first:
+            # `render.FIRST_SCENE`)
             hold.add(1)
         new = next(k for k in range(1, len(hold) + 2) if k not in hold)
         if base == CHANNEL and new > len(G.MEDIA_CHANNELS):

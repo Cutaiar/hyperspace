@@ -57,7 +57,7 @@ COPIES = ("view.instances", "view.inst_fit", "view.inst_layout", "view.inst_moti
 # (title, the registry group whose preset strip heads it, its params)
 SECTIONS: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (
     ("shape", "view", (FORM,)),
-    ("transform", None, TRANSFORM),
+    ("transform", "transform", TRANSFORM),
     ("spin", "rot", SPIN),
     ("look", None, LOOK),
     ("fractal", None, FRACTAL),

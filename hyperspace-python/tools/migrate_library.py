@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The one migration: a library to the schemas this build reads — every
-loadable patch to ``hyperspace.loadable/19``, every patch to the current
+loadable patch to ``hyperspace.loadable/20``, every patch to the current
 ``hyperspace.patch``, its shows to install files, and this Mac's ``bindings.json``
-to ``hyperspace.bindings/9``.
+to ``hyperspace.bindings/10``.
 
 The app opens only those schemas and refuses an older file in words naming
 this tool; every step that lifts an old file lives in `tools/migration/`,
@@ -20,11 +20,11 @@ never see the other Mac: quit there first), then, in this order, because of what
 2. **The trash is deleted, not converted**: ``<library>/trash`` and
    ``presets-backup-*``.
 3. **The retaper,** a no-op after the first (`retaper_plan`); then this Mac's
-   ``<home>/bindings.json`` to ``hyperspace.bindings/9`` (`migration.bindings`: kept beside
+   ``<home>/bindings.json`` to ``hyperspace.bindings/10`` (`migration.bindings`: kept beside
    itself as ``bindings.json.bak-v<schema>`` first; with no ``bindings.json``, an old
    ``<home>/midi_map.json`` is read into one, and left as it is); then module presets and
    older patches into the current one (`group_plan`, `migration.fragments`).
-4. **Every loadable patch to** ``hyperspace.loadable/19``, in place: lifted by
+4. **Every loadable patch to** ``hyperspace.loadable/20``, in place: lifted by
    `migration.loadables.migrate` (the point clouds the patch's own nodes, one per cloud
    device this Mac lists that its scene drew; an old file takes the eye, looks and cuts of
    **the environment's show**: ``--show NAME``, else this Mac's last show, else the library's one
@@ -95,7 +95,7 @@ PROJECTS = "projects"
 INSTALLS = "installs"
 SHOW_SUFFIX = ".hyp.json"
 BACKUP_PREFIX = "library-backup-"
-NEWEST = "hyperspace.loadable/19"
+NEWEST = "hyperspace.loadable/20"
 NEW = "/" + NEWEST.rpartition("/")[2]     # how the words say it ("/17")
 OLD_BACKUPS = "presets-backup-"           # a hand-made copy, deleted with the trash
 TRASH = "trash"
@@ -801,10 +801,16 @@ def group_plan(library: Path) -> tuple[list[tuple[Path, Path, bytes]], list[str]
             said += [f"{folder.name}/{path.name}: {n}" for n in lifted]
             for other in moved:
                 _companion(library, path, folder.name, other, todo, said)
-            dest = library / "patches" / folder.name / path.name
+            # (under its group as named today: `cameraids.GROUPS`)
+            group = _renamed_group(folder.name, new.get(patches.GROUP_KEY))
+            try:
+                dest = _group_folder(library, group) / path.name
+            except ValueError as e:
+                said.append(f"{folder.name}/{path.name}: {e} — left as it is")
+                continue
             data = _json_text(new).encode()
-            if dest.exists() and dest.read_bytes() != data:
-                said.append(f"{folder.name}/{path.name}: patches/{folder.name}/{path.name} "
+            if not _takes(dest, data, todo):
+                said.append(f"{folder.name}/{path.name}: patches/{group}/{path.name} "
                             "holds another file — left as it is")
                 continue
             todo.append((path, dest, data))
@@ -834,8 +840,59 @@ def group_plan(library: Path) -> tuple[list[tuple[Path, Path, bytes]], list[str]
                            todo, said)
             if new == doc:
                 continue                         # (already current, in today's ids)
-            todo.append((path, path, _json_text(new).encode()))
+            dest = path
+            data = _json_text(new).encode()
+            group = _renamed_group(folder.name, new.get(patches.GROUP_KEY))
+            if folder != folders[0] and group != folder.name:
+                # a group renamed (`cameraids.GROUPS`): into today's group's folder
+                try:
+                    dest = _group_folder(library, group) / path.name
+                except ValueError as e:
+                    said.append(f"{where}: {e} — left as it is")
+                    continue
+                if not _takes(dest, data, todo):
+                    said.append(f"{where}: patches/{group}/{path.name} holds another file — "
+                                "left as it is")
+                    continue
+            todo.append((path, dest, data))
     return todo, said
+
+
+def _renamed_group(folder: str, group) -> str:
+    """The folder a group patch found in `folder` lands in: today's name of
+    that folder's group when the patch's own group is it (`cameraids.GROUPS`),
+    else the folder it is in. Only a rename the tool knows moves a file; a
+    group a document names is never a path."""
+    from tools.migration.cameraids import GROUPS
+    renamed = GROUPS.get(folder)
+    return renamed if renamed is not None and renamed == group else folder
+
+
+def _group_folder(library: Path, group: str) -> Path:
+    """``<library>/patches/<group>``, refused (ValueError) unless `group` is
+    one plain path component and the folder stays under the library."""
+    if (not group or group in (".", "..") or "/" in group or "\\" in group
+            or Path(group).is_absolute()):
+        raise ValueError(f"group {group!r} is no folder name")
+    out = library / "patches" / group
+    if not out.resolve().is_relative_to(library.resolve()):
+        raise ValueError(f"group {group!r} leaves the library")
+    return out
+
+
+def _takes(dest: Path, data: bytes, todo) -> bool:
+    """Whether `dest` may take `data` in `group_plan`'s list: no file there
+    (or one the list moves away), or the same bytes; and no write the list
+    already plans there of other bytes."""
+    planned = [d for _src, to, d in todo if to == dest]
+    if any(d != data for d in planned):
+        return False
+    return not dest.exists() or dest in _moved_away(todo) or dest.read_bytes() == data
+
+
+def _moved_away(todo) -> set[Path]:
+    """The files `group_plan`'s list moves elsewhere: a destination may be one."""
+    return {src for src, dest, _ in todo if not isinstance(src, Made) and src != dest}
 
 
 @dataclass(frozen=True)

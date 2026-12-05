@@ -22,8 +22,8 @@ def _swap(doc):
 
 
 @pytest.mark.parametrize("edit, said, exact", [
-    (lambda d: d["nodes"].append({"kind": "camera"}),
-     "camera is the look's one camera, never a patch's; left out", True),
+    (lambda d: d["nodes"].append({"kind": "output"}),
+     "is the meta controller's window; left out", False),
     (lambda d: d["nodes"].append({"kind": "output"}),
      "output is the meta controller's window; left out — a patch's picture leaves by a port",
      True),
@@ -37,7 +37,8 @@ def _swap(doc):
     (lambda d: d["wires"].append({"from": "cloud.2", "to": "acid.1.aux"}),
      "wire cloud.2 → acid.1.aux crosses the edge: a port says it", True),
     (lambda d: d["ports"][0].update(type="colour"),
-     "port in: type 'colour' is not one of image, mask, geometry, value, field, stack", True),
+     ("port in: type 'colour' is not one of image, mask, geometry, value, field, stack, "
+      "camera"), True),
     (lambda d: d["wires"].append({"from": "acid.1", "to": "zoomblur.1.image"}),
      "wire acid.1 → zoomblur.1.image crosses the edge: a port says it", True),
     (lambda d: d["values"].update({"shape.1.bright": 0.8}),
@@ -85,9 +86,9 @@ def test_check_refuses_what_a_patch_may_not_hold_in_words(edit, said, exact):
     *[(n, None) for n in ("scene", "shape.1", "pattern.1",
                           "dream.1", "hands.1", "hands.1.layer", "hands.1.guide", "hands.2", "acid.1",
                           "composite.2", "segment.1", "cloud.1", "cloud.2",
-                          "channel.a", "channel.z")],
+                          "channel.a", "channel.z", "camera.1", "camera.2")],
     ("output.all", patches.WINDOW_WORDS), ("output.2", patches.WINDOW_WORDS),
-    ("camera", patches.CAMERA_WORDS),
+    ("camera", patches.NO_NODE_WORDS),
     ("fx", patches.NOT_HELD_WORDS),
 ])
 def test_every_frame_kind_may_be_held_and_every_meta_kind_is_refused(name, words):
@@ -131,8 +132,8 @@ def test_save_and_read_refuse_a_bad_patch_as_a_library_error(lib):
     with pytest.raises(LibraryError, match="git pull and uv sync"):
         lib.read_patch("old")
     (lib.home / PATCHES / "bad.json").write_text(json.dumps(
-        {**doc, "name": "bad", "nodes": [*doc["nodes"], {"kind": "camera"}]}))
-    with pytest.raises(LibraryError, match="camera is the look's one camera"):
+        {**doc, "name": "bad", "nodes": [*doc["nodes"], {"kind": "output"}]}))
+    with pytest.raises(LibraryError, match="is the meta controller's window"):
         lib.read_patch("bad")
     with pytest.raises(LibraryError, match="a patch is spawned, not loaded"):
         lib.load(PATCHES, "acid wash")

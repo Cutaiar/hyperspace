@@ -53,12 +53,13 @@ def _sixteen():
 
 def test_a_sixteen_names_every_hands_node_and_its_params_and_a_channels_by_the_rule():
     out = M.forward(_sixteen(), {}).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/19"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/20"
     sec = out["graph"]
     # hands 1 was there with no entry: its entry declares it now, first of the hands
-    assert sec["nodes"] == [{"kind": "hands"}, *_sixteen()["graph"]["nodes"]]
+    # and the scene its camera (`cameraids`)
+    assert sec["nodes"] == [{"kind": "hands"}, *_sixteen()["graph"]["nodes"], {"kind": "camera"}]
     assert [(w["from"], w["to"]) for w in sec["wires"]] == [
-        ("shape.1", "scene.geometry"), ("hands.1", "scene.geometry"),
+        ("camera.1", "scene.camera"), ("shape.1", "scene.geometry"), ("hands.1", "scene.geometry"),
         ("hands.2", "hands.2.layer.hands"), ("hands.1", "hands.1.guide.hands"),
         ("hands.1.layer", "output.all.hands"), ("channel.a", "output.all.image")]
     assert sec["keys"] == ["channel.a"]
@@ -131,7 +132,7 @@ def test_a_patch_seven_lifts_its_hands_and_spawns_beside_a_hosts_hands_1():
                       "was": "output.all.hands"}],
            "layout": {"render:hands.2": [0, 0]}}
     out = fragments.forward(doc)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/10"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/11"
     assert out["values"] == {"hands.2.alpha": 0.5, "channel.a.rate": 2.0}
     assert out["routes"][0]["target"] == "hands.2.alpha"
     assert patches.check(out) == []
@@ -152,7 +153,7 @@ def test_a_bindings_six_moves_its_hands_and_channel_ids_and_nothing_else():
                         {"source": "key:F10", "target": "ghost.mirror", "op": "toggle"}]}
     assert "tools/migrate_library.py" in routing.refusal(six)
     out, notes = B.migrate(six)
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/9"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/10"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [
         ("key:F9", "hands.1.on"), ("param:hands.2.alpha", "bridge:4"),
         ("cc:0:51", "hands.sel.return"), ("cc:0:52", "channel.c.jog"),

@@ -36,6 +36,7 @@ from hyperspace.hands import HandSettings, HandsIO, skeleton
 from hyperspace.hands import core as hc
 from hyperspace.params import SHARED_META_GROUPS, Registry, declare_nodes, part_of
 from hyperspace.render import Renderer
+from hyperspace.view import CameraState
 from render._17 import (
     BOX,
     EIGHT,
@@ -190,8 +191,9 @@ def test_the_hands_calibration_is_the_meta_reference_eye():
     # no argument takes an eye: nobody can pass the loadable patch's back in
     assert list(inspect.signature(ghost.calibration).parameters) == ["box", "m", "units"]
     ref = ghost.calibration(box, m)
-    cal_zoomed = ghost.through_eye(ref, m, 1.6, 30.0)
-    assert np.allclose(cal_zoomed[0], ghost.shared_camera(box, m, 1.6, fov=30.0)[0])
+    zoom = CameraState(fov=30.0)
+    cal_zoomed = ghost.through_eye(ref, m, 1.6, zoom)
+    assert np.allclose(cal_zoomed[0], ghost.shared_camera(box, m, 1.6, camera=zoom)[0])
     lo, hi = ghost.stage_box(box, m)
     pts = np.array([lo, hi, (lo + hi) / 2 + [30.0, 20.0, 0.0]])
 
@@ -200,13 +202,13 @@ def test_the_hands_calibration_is_the_meta_reference_eye():
         return c[:, :2] / c[:, 3:4]
 
     base, _ = ghost.shared_camera(box, m, 1.6)
-    zoomed, _ = ghost.shared_camera(box, m, 1.6, fov=30.0)
+    zoomed, _ = ghost.shared_camera(box, m, 1.6, camera=zoom)
     ratio = math.tan(math.radians(geo.EYE_FOV) / 2) / math.tan(math.radians(30.0) / 2)
     assert ndc2(zoomed, pts) == pytest.approx(ndc2(base, pts) * ratio)
     # the shape's points through the same two eyes scale by the same ratio
     world = np.array([[1.0, 0.0, 0.0, 1.0], [0.0, -0.7, 0.0, 1.0]])
     a = world @ geo.eye_matrix(1.6, 1.0).T
-    b = world @ geo.eye_matrix(1.6, 1.0, 30.0).T
+    b = world @ geo.eye_matrix(1.6, 1.0, None, 30.0).T
     assert b[:, :2] / b[:, 3:] == pytest.approx(a[:, :2] / a[:, 3:] * ratio)
 
 

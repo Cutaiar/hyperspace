@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/19",
+ "schema": "hyperspace.loadable/20",
  "name": "distort-hand-wave",
  "note": "Ripples from the centre you raise with a hand. No sound needed: the right hand's height is Amount, from nothing at the bottom; the left hand's height brings in the colour split.",
  "graph": {
@@ -8,9 +8,16 @@
    {
     "kind": "hands",
     "laid": "over"
+   },
+   {
+    "kind": "camera"
    }
   ],
   "wires": [
+   {
+    "from": "camera.1",
+    "to": "scene.camera"
+   },
    {
     "from": "shape.1",
     "to": "scene.geometry"

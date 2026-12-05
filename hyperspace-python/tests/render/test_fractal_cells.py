@@ -162,7 +162,7 @@ def test_the_cull_reads_where_the_fractal_is_drawn(name):
     P, _, _, _ = wk.place(wk.line_o)
     model = geometry.model_matrix(s.zoom, s.pan, off)
     world = P @ model[:3, :3].T + model[:3, 3]
-    vp = geometry.eye_matrix(WD, HT, geometry.EYE_FOV, geometry.EYE_DISTANCE)
+    vp = geometry.eye_matrix(WD, HT)
     c = np.c_[world, np.ones(len(world))] @ vp.T
     front = c[:, 3] > geometry.EYE_NEAR
     r = s.zoom * wk.line_s * 2.0                   # a generous reach: the cell's own radius

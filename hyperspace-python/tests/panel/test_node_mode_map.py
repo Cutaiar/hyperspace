@@ -903,12 +903,14 @@ def m_tip(panel, nd) -> str:
     return m.row("apc40").tip
 
 
-def the_eye_is_pointable_on_the_scene_as_it_was_on_the_camera_node(panel_rig):
-    """Node mode asks `param_ids`: the camera node's `eye.*` moved to the scene with
-    the node's removal, so a controller can still be pointed at the fov and the distance."""
-    ids = graphview.param_ids(panel_rig.reg, "render:scene")
-    assert {"eye.fov", "eye.distance"} <= set(ids)
-    assert not any(i.startswith("eye.") for i in graphview.param_ids(panel_rig.reg, "render:shape.1"))
+def the_cameras_knobs_are_pointable_on_its_node(panel_rig):
+    """Node mode asks `param_ids`: a camera's `camera.<n>.*` are its node's, read
+    off their ids, so a controller can be pointed at its fov and its orbit."""
+    from hyperspace import params
+    params.declare_nodes(panel_rig.reg, "camera", ["camera.1"])
+    ids = graphview.param_ids(panel_rig.reg, "render:camera.1")
+    assert {"camera.1.fov", "camera.1.distance", "camera.1.yaw"} <= set(ids)
+    assert not any(i.startswith("camera.") for i in graphview.param_ids(panel_rig.reg, "render:scene"))
     from hyperspace import nodemode
     assert nodemode.fillable(panel_rig.reg, ids)
 
@@ -928,8 +930,8 @@ def node_mode_on_an_effect_with_a_slot_lands_on_its_one_set_of_knobs(rig):
 
 
 @pytest.mark.parametrize("case", [
-    pytest.param(the_eye_is_pointable_on_the_scene_as_it_was_on_the_camera_node, id="the_eye_is_pointable_on_the_scene_as_it_was_on_the_camera_node"),
+    pytest.param(the_cameras_knobs_are_pointable_on_its_node, id="the_cameras_knobs_are_pointable_on_its_node"),
     pytest.param(node_mode_on_an_effect_with_a_slot_lands_on_its_one_set_of_knobs, id="node_mode_on_an_effect_with_a_slot_lands_on_its_one_set_of_knobs"),
 ])
-def test_the_eye_and_a_slot_effects_knobs_are_pointable_on_their_node(request, case):
+def test_a_camera_and_a_slot_effects_knobs_are_pointable_on_their_node(request, case):
     run_case(request, case)

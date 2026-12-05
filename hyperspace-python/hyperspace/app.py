@@ -112,7 +112,7 @@ from .devicelist import DeviceList
 from .displays import COPY as DISPLAYS_COPY
 from .displays import FILE as DISPLAYS_FILE
 from .displays import DisplayList, Running, Wanted, opened_of, wanted
-from .geometry import EYE_DISTANCE, EYE_FOV, px_per_unit
+from .geometry import px_per_unit
 from .hotplug import Hotplug
 from .hotreload import HotReloader
 from .imgui_gl import ControlRenderer
@@ -156,7 +156,7 @@ from .routing import SLEW_DEFAULT_S, Bindings, Router, bindings_path, register_d
 from .surfacelist import SurfaceList
 from .surfaces import Surface
 from .ui import Panel, apply_style, go_view, load_fonts, view_of
-from .view import ViewState, shape_of
+from .view import ViewState, scene_camera, shape_of
 from .watchdog import LOG_NAME, RenderWatch, Watchdog
 
 TITLE = "Hyperspace"
@@ -1598,10 +1598,11 @@ def _zoom_about(zoom, pan_x, pan_y, view, wheel: float, x: float, y: float,
 
 
 def _px_per_unit(view, w: float, h: float) -> float:
-    """Logical px a world unit spans at the origin through the view's eye
-    (geometry.px_per_unit): how far a pan moves the shape on screen."""
-    return px_per_unit(w, h, getattr(view, "eye_fov", EYE_FOV),
-                       getattr(view, "eye_distance", EYE_DISTANCE))
+    """Logical px a world unit spans at the origin through the first
+    scene's camera (`view.scene_camera`, geometry.px_per_unit): how far a
+    pan moves the shape on screen."""
+    cam = scene_camera(view)
+    return px_per_unit(w, h, cam.fov, cam.orbit.distance)
 
 
 def _ride_depth(p, octaves: float) -> None:
@@ -1813,7 +1814,7 @@ def _reroot(h: Host, reg, dt: float = 0.0) -> None:
     the offset drawn after the shape (`shapeframe.drawn_offset`) so the cell
     it takes is the one under the eye. Decks off air re-root with none."""
     view = h.view
-    shape_of(view).reroot(reg, _drawn_off(h, view), dt, view)
+    shape_of(view).reroot(reg, _drawn_off(h, view), dt, scene_camera(view))
 
 
 def _drawn_off(h: Host, view):

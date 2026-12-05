@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/19",
+ "schema": "hyperspace.loadable/20",
  "name": "v3-only",
  "values": {
   "shape.1.form": 3,
@@ -224,8 +224,9 @@
   "fx.depth": "taper"
  },
  "graph": {"frame": "wired",
- "nodes": [{"kind": "hands"}],
+ "nodes": [{"kind": "hands"}, {"kind": "camera"}],
  "wires": [
+  {"from": "camera.1", "to": "scene.camera"},
   {"from": "shape.1", "to": "scene.geometry"},
   {"from": "scene", "to": "output.all.image"},
   {"from": "hands.1.layer", "to": "output.all.hands"},

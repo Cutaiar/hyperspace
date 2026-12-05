@@ -18,7 +18,7 @@ from support.graph_wired import wired
 
 from hyperspace import devices
 from hyperspace import graph as G
-from hyperspace.geometry import EYE_DISTANCE, EYE_FOV, eye_matrix, turn_matrix
+from hyperspace.geometry import eye_matrix, turn_matrix
 from hyperspace.outputs import Switches, View
 from hyperspace.view import BODYMASK_QUADS, SHAPE, BodyMaskState, CloudState, ShapeState, ViewState
 
@@ -137,7 +137,7 @@ def test_the_mask_passes_inside_the_bodys_polygon_where_the_cloud_is_drawn(ctx):
     assert "rec" in src.asked
     m = _mask(r)
     scale = CloudState().scale
-    vp = eye_matrix(*SIZE, EYE_FOV, EYE_DISTANCE)
+    vp = eye_matrix(*SIZE)
     q = np.array([JOINTS[n] for n in BODYMASK_QUADS[0][1]]) * scale
     c = np.c_[q, np.ones(4)] @ vp.T
     px = (c[:, :2] / c[:, 3:4] + 1) * 0.5 * np.array(SIZE)

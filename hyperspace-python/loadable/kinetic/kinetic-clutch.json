@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/19",
+ "schema": "hyperspace.loadable/20",
  "name": "kinetic-clutch",
  "note": "A DualSense Edge with its back buttons as clutches. Hold the right back button and turn the pad: the shape turns with it, one to one, and stays where you leave it when you let go. Hold the left back button and tilt the pad: the tilt is how fast the shape turns through 4D, and it stops when you let go. With neither held the pad moves freely and the shape is still.",
  "values": {
@@ -73,9 +73,16 @@
    {
     "kind": "hands",
     "laid": "over"
+   },
+   {
+    "kind": "camera"
    }
   ],
   "wires": [
+   {
+    "from": "camera.1",
+    "to": "scene.camera"
+   },
    {
     "from": "shape.1",
     "to": "scene.geometry"

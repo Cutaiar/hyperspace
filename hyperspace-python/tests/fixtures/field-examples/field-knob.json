@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/19",
+ "schema": "hyperspace.loadable/20",
  "name": "field-knob",
  "note": "Any knob takes a field: Rings' distance from a Point, wired into Wave's Amount at a depth, so the wave is still at the Point and grows toward the edges. The sub band pumps the depth's base, the Amount; the right hand's height moves the Point across.",
  "graph": {"frame": "wired",
@@ -7,9 +7,11 @@
   {"kind": "hands", "laid": "over"},
   {"kind": "effect", "file": "point"},
   {"kind": "effect", "file": "rings"},
-  {"kind": "effect", "file": "wave"}
+  {"kind": "effect", "file": "wave"},
+  {"kind": "camera"}
  ],
  "wires": [
+  {"from": "camera.1", "to": "scene.camera"},
   {"from": "shape.1", "to": "scene.geometry"},
   {"from": "pattern.1", "to": "shape.1.faces"},
   {"from": "scene", "to": "wave.1.image"},

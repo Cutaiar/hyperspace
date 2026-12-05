@@ -3,6 +3,7 @@ frame rigs, the guide's routed rig and the camera measures."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from types import SimpleNamespace as NS
 
 import numpy as np
@@ -11,11 +12,12 @@ from support.outputs import fbo, px, scene_view, views
 from wiredframe import Thru
 
 from hyperspace import ghost as G
+from hyperspace import graph as rgraph
 from hyperspace import outputs as O
 from hyperspace.fx import FxState
 from hyperspace.hands import HandSettings, HandsIO, features, skeleton
 from hyperspace.render import Renderer
-from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
+from hyperspace.view import SHAPE, CameraState, ShapeState, ViewState, shape_of
 
 VIEW = {"ang": [0.3, 0.7, 1.1, 0.5, 0.9, 1.3], "yaw": 0.4, "pitch": 0.25}
 
@@ -140,12 +142,15 @@ def readout_alpha(r):
 
 
 def shot(ctx, r, eye_fov):
-    """Four frames of `draw_outputs` with the eye at `eye_fov`: output 1."""
+    """Four frames of `draw_outputs` with the first camera at `eye_fov`: output 1."""
     s = scene_view()
     shape_of(s).lines, shape_of(s).bright = True, 1.6
     if getattr(r, "_no_shape", False):
         s.instances = 0
-    s.eye_fov = eye_fov
+    s.nodes["camera.1"] = CameraState(fov=eye_fov)
+    cam = rgraph.Wire("camera.1", "scene.camera")
+    if r.wiring.wired and cam not in r.wiring.wires:     # the scene seen through it
+        r.wiring = replace(r.wiring, wires=(cam, *r.wiring.wires))
     vs = views(ctx, O.Switches())
     for k in range(4):
         shape_of(s).ang = [a + 0.05 for a in shape_of(s).ang]
