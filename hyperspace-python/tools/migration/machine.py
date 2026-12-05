@@ -253,12 +253,16 @@ def read_config(path: Path) -> dict:
 
 def hands_doc(doc: dict) -> dict | None:
     """A calibration file's document as ``hyperspace.hands/3``; None when it is
-    current. A ValueError for a schema that is not an older one."""
+    current. Only a document that is an old calibration is lifted: one marked
+    ``hyperspace.hands/1`` or ``/2``, or an unmarked one holding ``axes`` and
+    nothing else. Anything else is a ValueError, and its file is left as it is."""
     schema = doc.get("schema")
     if schema == hands_core.CAL_SCHEMA:
         return None
-    if schema not in hands_core.CAL_OLDER:
-        raise ValueError(f"schema {schema!r} is no hands.json this tool knows")
+    old = (schema in hands_core.CAL_OLDER and schema is not None) or (
+        "schema" not in doc and set(doc) == {"axes"})
+    if not old or not isinstance(doc.get("axes", {}), dict):
+        raise ValueError("not an old hands calibration: left as it is")
     axes = doc.get("axes")
     out: dict[str, Any] = {"schema": hands_core.CAL_SCHEMA,
                            "axes": axes if isinstance(axes, dict) else {},
@@ -312,6 +316,79 @@ def _json_lift(path: Path, where: str, lift, indent, sort_keys: bool = False,
     return Lift(path, old, new, where, [f"{doc.get('schema')} → {got['schema']}"])
 
 
+def old_seed(data: dict) -> tuple[list[dict], dict[str, bool]]:
+    """What the old device tables in parsed config `data` seeded the shared device list
+    with: each table's entry as the list holds it (what differs from its kind's defaults;
+    the hands' and the bridge's on or off always), in poll order; and what this Mac said
+    of on and off (each table's own `enabled`)."""
+    seed: list[dict] = []
+    here: dict[str, bool] = {}
+    for section, kind, role, off in OLD_TABLES:
+        t = data.get(section) if isinstance(data.get(section), dict) else {}
+        base = hands_core.DEFAULTS if section == "hands" else config.DEFAULTS[section]
+        full = {**base, **t}
+        r = role or _midi_role(t)
+        defaults = config._kind_defaults(kind)
+        entry: dict[str, Any] = {"role": r, "kind": kind}
+        if off:
+            entry["enabled"] = bool(full.get("enabled", True))
+        entry.update({k: copy.deepcopy(v) for k, v in full.items()
+                      if k != "enabled" and (k not in defaults or defaults[k] != v)})
+        seed.append(entry)
+        if isinstance(t.get("enabled"), bool):
+            here[r] = t["enabled"]
+    return seed, here
+
+
+def seed_lifts(data: dict, home: Path, library: Path | None) -> tuple[list[Lift], str]:
+    """This Mac's one seed of the shared device list, done here for a config whose old
+    device tables become `[[devices]]` entries: the app seeds a listed config with every
+    entry, where the old tables added only what they changed from the defaults. So the
+    tool adds that to ``<library>/devices.json`` (the whole old seed where there is no
+    list yet; on a role in both, the file's stands) and writes ``<home>/devices.here.json``,
+    the mark that this Mac has seeded, with what its tables said of on and off. Nothing
+    when there are no old tables, a list beside them, or this Mac has seeded already.
+    ([], why) when the seed has to wait: the library away or its list unreadable, and
+    then the config is not lifted either, and its old tables stay where the tool finds them again."""
+    from hyperspace import devicelist
+    tables = [s for s, *_ in OLD_TABLES if s in data]
+    here_path = home / devicelist.HERE
+    if not tables or "devices" in data or here_path.exists():
+        return [], ""
+    if library is None or not library.is_dir():
+        return [], ("this Mac's device seed needs the library: run the tool again with the "
+                    "library there")
+    seed, said = old_seed(data)
+    path = library / devicelist.FILE
+    lifts: list[Lift] = []
+    try:
+        old = path.read_bytes()
+    except FileNotFoundError:
+        old = b""
+    except OSError as e:
+        return [], f"{path} does not read ({e}): this Mac's device seed waits for it"
+    if old:
+        try:
+            raw, doc = devicelist._parse(old)
+        except ValueError as e:
+            return [], f"{path} does not read ({e}): this Mac's device seed waits for it"
+        roles = {str(e.get("role", "")) for e in raw}
+        add = [e for e in seed if e not in devicelist.DEFAULTS and e["role"] not in roles]
+        if add:
+            more = {k: v for k, v in doc.items() if k not in ("schema", "devices")}
+            lifts.append(Lift(path, old, devicelist._text([*raw, *add], **more).encode(),
+                              "library", [f"this Mac's seed adds {', '.join(e['role'] for e in add)}"]))
+    else:
+        lifts.append(Lift(path, old, devicelist._text(seed).encode(), "library",
+                          [f"made from this Mac's old tables ({', '.join(e['role'] for e in seed)})"]))
+    here = json.dumps({"schema": devicelist.HERE_SCHEMA, "on": said}, indent=2) + "\n"
+    lifts.append(Lift(here_path, b"", here.encode(), "home",
+                      ["this Mac's device seed done" + (
+                          f" (on or off: {', '.join(f'{r} {v}' for r, v in said.items())})"
+                          if said else "")]))
+    return lifts, ""
+
+
 def plan(home: Path, library: Path | None) -> tuple[list[Lift], list[str]]:
     """Every machine file this Mac and its library hold in an older form, with
     what each becomes; and the files that could not be lifted, in words."""
@@ -321,13 +398,20 @@ def plan(home: Path, library: Path | None) -> tuple[list[Lift], list[str]]:
     if cfg_path.is_file():
         old = cfg_path.read_bytes()
         try:
-            new, notes = config_text(old.decode("utf-8"))
+            text = old.decode("utf-8")
+            new, notes = config_text(text)
             if new.encode() != old:
-                lifts.append(Lift(cfg_path, old, new.encode(), "home", notes))
+                seed, why = seed_lifts(tomllib.loads(text), home, library)
+                if why:
+                    problems.append(f"{cfg_path}: not migrated ({why})")
+                else:
+                    lifts += seed
+                    lifts.append(Lift(cfg_path, old, new.encode(), "home", notes))
         except (UnicodeDecodeError, ValueError) as e:
             problems.append(f"{cfg_path}: not migrated ({e})")
-    # every hands entry's calibration: the config's seed, and the shared device list the
-    # app opens from (its relative paths are this Mac's home's, as `DeviceList` reads them)
+    # every hands entry's calibration: the config's seed, the shared device list the app
+    # opens from and this Mac's copy of it (relative paths are this Mac's home's, as
+    # `DeviceList` reads them)
     cals = {home / hands_core.CAL_FILE}
     entries = config.devices(read_config(cfg_path)) if cfg_path.is_file() else []
     listed = library / "devices.json" if library is not None else None
@@ -338,10 +422,34 @@ def plan(home: Path, library: Path | None) -> tuple[list[Lift], list[str]]:
             entries += config.listed_devices(raw, home)[0]
         except (OSError, ValueError) as e:
             problems.append(f"{listed}: its calibration paths not read ({e})")
+    # …and this Mac's copy of that list, which a launch with the library away opens from
+    from hyperspace import devicelist
+    copy_path = home / devicelist.COPY
+    try:
+        doc = json.loads(copy_path.read_bytes())
+    except FileNotFoundError:
+        doc = None
+    except (OSError, ValueError) as e:
+        doc = None
+        problems.append(f"{copy_path}: its calibration paths not read ({e})")
+    if (isinstance(doc, dict) and doc.get("schema") == devicelist.SCHEMA
+            and isinstance(doc.get("devices"), list)):
+        raw = [e for e in doc["devices"] if isinstance(e, dict)]
+        raw += [w["entry"] for w in doc.get("unwritten", ())
+                if isinstance(w, dict) and isinstance(w.get("entry"), dict)]
+        entries += config.listed_devices(raw, home)[0]
     cals |= {Path(e["calibration"]) for e in entries
              if e.get("kind") == "hands" and isinstance(e.get("calibration"), str)
              and e["calibration"]}
+    # (a shared list can name any path: only a file in this Mac's home or the library)
+    inside = [p.resolve() for p in (home, library) if p is not None]
     for cal in sorted(cals):
+        real = cal.resolve()
+        if not any(real == p or p in real.parents for p in inside):
+            if cal.exists():
+                problems.append(f"{cal}: not migrated (outside this Mac's home and the "
+                                "library: left as it is)")
+            continue
         got = _json_lift(cal, "home", hands_doc, 1, problems=problems)
         if got is not None:
             lifts.append(got)
@@ -391,10 +499,11 @@ def write(lifts: list[Lift], home: Path) -> tuple[Path | None, list[str]]:
     problems: list[str] = []
     for lift in lifts:
         try:
-            kept = _backup_path(dest / lift.where, lift.path,
-                                home if lift.where == "home" else None)
-            kept.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(lift.path, kept)
+            if lift.old:                # (a file made new has nothing to keep)
+                kept = _backup_path(dest / lift.where, lift.path,
+                                    home if lift.where == "home" else None)
+                kept.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(lift.path, kept)
         except OSError as e:
             problems.append(f"{lift.path}: not written, no backup ({e})")
             continue

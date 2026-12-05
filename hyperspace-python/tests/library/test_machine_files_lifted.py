@@ -174,8 +174,10 @@ def test_an_old_hands_json_reads_as_it_did(tmp_path):
         assert (st.lo, st.hi) == (150.0, 250.0)
         assert io.box == ({"x": (-100.0, 100.0), "y": None, "z": None} if old.get("box") else None)
         assert io.units == hc.Units()
-    with pytest.raises(ValueError, match="hands/9"):
-        machine.hands_doc({"schema": "hyperspace.hands/9"})
+    for other in ({"schema": "hyperspace.hands/9"}, {"axes": {}, "name": "x"}, {"a": 1},
+                  {"schema": "hyperspace.hands/2", "axes": [1]}):
+        with pytest.raises(ValueError, match="not an old hands calibration"):
+            machine.hands_doc(other)
 
 
 def test_an_old_surfaces_file_reads_as_it_did(tmp_path):
@@ -269,3 +271,115 @@ def test_a_config_in_another_encoding_is_the_defaults_with_the_error_said(tmp_pa
     cfg = config.load(p)
     assert cfg["error"].startswith("config:") and cfg["output"] == config.DEFAULTS["output"]
     assert machine.read_config(p)["error"].startswith("config:")
+
+
+def test_the_tool_seeds_the_shared_list_with_only_what_the_old_tables_changed(
+        tmp_path, monkeypatch, capsys):
+    """A Mac that has not seeded, on old tables: the tool adds to the shared list only what
+    the tables changed (as the old seed did), marks this Mac seeded, and the app's launch on
+    the lifted config adds nothing more."""
+    from hyperspace import devicelist
+    from hyperspace.devicelist import DeviceList
+
+    tool = _tool()
+    home, lib = tmp_path / "machine", tmp_path / "Drive"
+    (lib / "loadable").mkdir(parents=True)
+    home.mkdir()
+    monkeypatch.setenv("HYPERSPACE_HOME", str(home))
+    edge = {"role": "edge", "kind": "gamepad", "controller": "edge"}
+    (lib / devicelist.FILE).write_text(devicelist._text([edge]))
+    (home / "config.toml").write_text(f'[library]\npath = "{lib}"\n[gamepad]\nusb = false\n'
+                                      '[midi]\nenabled = false\n')
+    assert tool.main([], picture=same_picture, running=_closed) == 0
+    assert "this Mac's seed adds pad" in capsys.readouterr().out
+    assert not (home / devicelist.HERE).exists()
+    assert tool.main(["--apply", "--closed"], picture=same_picture, running=_closed) == 0
+    listed = json.loads((lib / devicelist.FILE).read_text())["devices"]
+    assert listed == [edge, {"role": "pad", "kind": "gamepad", "usb": False}]
+    here = json.loads((home / devicelist.HERE).read_text())
+    assert here == {"schema": devicelist.HERE_SCHEMA, "on": {"apc40": False}}
+    cfg = config.load(home / "config.toml")
+    assert "error" not in cfg
+    store = DeviceList.open(cfg, home)
+    store.sync()
+    assert [e["role"] for e in json.loads((lib / devicelist.FILE).read_text())["devices"]] == [
+        "edge", "pad"]
+    store.close()
+
+    # a Mac with no shared list yet makes it from its old tables, whole
+    home2, lib2 = tmp_path / "machine2", tmp_path / "Drive2"
+    (lib2 / "loadable").mkdir(parents=True)
+    home2.mkdir()
+    monkeypatch.setenv("HYPERSPACE_HOME", str(home2))
+    (home2 / "config.toml").write_text(f'[library]\npath = "{lib2}"\n[hands]\nenabled = true\n')
+    assert tool.main(["--apply", "--closed"], picture=same_picture, running=_closed) == 0
+    made = json.loads((lib2 / devicelist.FILE).read_text())["devices"]
+    assert [(e["role"], e.get("enabled")) for e in made] == [
+        ("pad", None), ("apc40", None), ("leap", True), ("bridge", False)]
+    assert json.loads((home2 / devicelist.HERE).read_text())["on"] == {"leap": True}
+
+
+def test_the_seed_waits_for_the_library_and_the_config_with_it(tmp_path, monkeypatch, capsys):
+    from hyperspace import devicelist
+
+    tool = _tool()
+    home = tmp_path / "machine"
+    home.mkdir()
+    monkeypatch.setenv("HYPERSPACE_HOME", str(home))
+    text = f'[library]\npath = "{tmp_path / "gone"}"\n[gamepad]\nusb = false\n'
+    (home / "config.toml").write_text(text)
+    assert tool.main(["--apply", "--closed"], picture=same_picture, running=_closed) == 2
+    out = capsys.readouterr().out
+    assert "this Mac's device seed needs the library: run the tool again" in out
+    assert (home / "config.toml").read_text() == text
+    assert not (home / devicelist.HERE).exists()
+
+
+def test_a_calibration_only_this_macs_copy_of_the_list_names_is_lifted_offline(
+        tmp_path, monkeypatch):
+    from hyperspace import devicelist
+
+    tool = _tool()
+    home = tmp_path / "machine"
+    (home / "rig").mkdir(parents=True)
+    monkeypatch.setenv("HYPERSPACE_HOME", str(home))
+    (home / "config.toml").write_text(f'[library]\npath = "{tmp_path / "gone"}"\n')
+    (home / devicelist.COPY).write_text(devicelist._text(
+        [{"role": "leap", "kind": "hands", "calibration": "rig/hands.json"}]))
+    old = json.dumps({"schema": "hyperspace.hands/1", "axes": {}})
+    (home / "rig" / "hands.json").write_text(old)
+    assert tool.main(["--apply", "--closed"], picture=same_picture, running=_closed) == 2
+    assert json.loads((home / "rig" / "hands.json").read_text())["schema"] == hc.CAL_SCHEMA
+    (backup,) = [p for p in home.iterdir() if p.name.startswith(machine.BACKUP_PREFIX)]
+    assert (backup / "home" / "rig" / "hands.json").read_text() == old
+
+
+def test_a_path_the_shared_list_names_is_lifted_only_if_it_is_an_old_calibration_here(
+        tmp_path, monkeypatch, capsys):
+    """The shared list can name any path: a JSON object that is no old calibration, or a
+    file outside this Mac's home and the library (a symlink's target counts), is said and
+    left as it is."""
+    from hyperspace import devicelist
+
+    tool = _tool()
+    home, lib, elsewhere = tmp_path / "machine", tmp_path / "Drive", tmp_path / "elsewhere"
+    (lib / "loadable").mkdir(parents=True)
+    home.mkdir()
+    elsewhere.mkdir()
+    monkeypatch.setenv("HYPERSPACE_HOME", str(home))
+    (home / "config.toml").write_text(f'[library]\npath = "{lib}"\n')
+    other = json.dumps({"name": "not a calibration", "axes": {}})
+    (home / "notes.json").write_text(other)
+    away = json.dumps({"schema": "hyperspace.hands/1", "axes": {}})
+    (elsewhere / "hands.json").write_text(away)
+    (home / "link.json").symlink_to(elsewhere / "hands.json")
+    (lib / devicelist.FILE).write_text(devicelist._text([
+        {"role": "a", "kind": "hands", "calibration": "notes.json"},
+        {"role": "b", "kind": "hands", "calibration": str(elsewhere / "hands.json")},
+        {"role": "c", "kind": "hands", "calibration": "link.json"}]))
+    assert tool.main(["--apply", "--closed"], picture=same_picture, running=_closed) == 1
+    out = capsys.readouterr().out
+    assert "notes.json: not migrated (not an old hands calibration" in out
+    assert out.count("outside this Mac's home and the library") == 2
+    assert (home / "notes.json").read_text() == other
+    assert (elsewhere / "hands.json").read_text() == away

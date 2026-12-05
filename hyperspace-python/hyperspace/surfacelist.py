@@ -22,6 +22,10 @@ is one it can't read (below), in words naming `tools/migrate_library.py`, which 
 this Mac's copy in an older schema is neither used nor written. An older build reads a
 newer file as one it can't read, and so never writes over it.
 
+**No edit that nothing keeps.** While this Mac's copy is refused (an older schema) and the
+shared file is too, or the library is away, nothing could keep an edit: `refusal` says so,
+`set` changes nothing, and the editor shows the words in place of its controls.
+
 **The library away.** `<home>/surfaces.last.json` is this Mac's copy: the rows as it last
 saw them, read at launch, and what a change waits in until the library is back. A file that
 can't be read (half synced, another schema) is never written over: the rows in memory stand,
@@ -195,6 +199,8 @@ class SurfaceList:
         self._force = False
         self._seen: tuple = ()
         self._copy_text: str | None = None
+        self._copy_refused = ""         # why this Mac's copy is neither used nor written
+        self._shared_ok = False         # the shared file read and kept up at the last look
         self._tmp = f"{FILE}.{os.getpid()}.{id(self):x}.tmp"
         self._shared = Worker("surfaces: library")
         self._local = Worker("surfaces: this Mac")
@@ -263,9 +269,21 @@ class SurfaceList:
 
     # ---- choosing ----
 
-    def set(self, tag: str, s: Surface) -> None:
-        """`s` on the display `tag`, chosen now. Memory only: the worker writes it. Always later
-        than the row it replaces, whatever this Mac's clock says."""
+    def refusal(self) -> str:
+        """Why an edit can't be kept, in words; "" while this Mac's copy or the shared file
+        takes one. Only this Mac's copy refused and the shared file refused or away."""
+        if not self._copy_refused or self._shared_ok:
+            return ""
+        return (f"Surfaces can't be edited: {self._copy_refused}, and {self.said or FILE + ' is away'}"
+                )[:300]
+
+    def set(self, tag: str, s: Surface) -> bool:
+        """`s` on the display `tag`, chosen now, and True; False, nothing changed, while
+        `refusal` says why. Memory only: the worker writes it. Always later than the row it
+        replaces, whatever this Mac's clock says."""
+        if self.refusal():
+            self._note(f"surfaces: {self.refusal()}")
+            return False
         key = placement.memory(tag)
         old = _at(self.rows.get(key, {}))
         at = round(max(self.wall(), old + 0.001), 3)
@@ -274,6 +292,7 @@ class SurfaceList:
         self._force = True
         self._next = float("-inf")
         self._keep_copy()
+        return True
 
     # ---- keeping up ----
 
@@ -285,7 +304,8 @@ class SurfaceList:
         except FileNotFoundError:
             return
         except OlderSchema as e:
-            self._note(f"surfaces: {COPY}: {e}; not used, and not written over")
+            self._copy_refused = f"{COPY}: {e}"
+            self._note(f"surfaces: {self._copy_refused}; not used, and not written over")
             self.copy = None
         except (OSError, ValueError, TypeError) as e:
             self._note(f"surfaces: {COPY} could not be read ({e}): not used")
@@ -310,6 +330,7 @@ class SurfaceList:
         if r.state == sharedfile.SAME:
             self._next, self._delay = now + LOOK_S, RETRY_S
             return
+        self._shared_ok = r.rows is not None and r.wrote
         if r.rows is None:
             self._force = True
             self._say("The shared library isn't there: surfaces from this Mac's last rows, and a "

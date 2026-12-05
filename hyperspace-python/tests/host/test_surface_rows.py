@@ -219,3 +219,24 @@ def test_a_newer_file_cant_be_read_and_is_never_written_over(macs):
     s.sync()
     assert "could not be read" in s.said and "surfaces/4" in s.said
     assert json.loads((root / FILE).read_text())["schema"] == "surfaces/4"
+
+
+def test_an_edit_is_refused_while_neither_file_could_keep_it(macs):
+    root, one, _ = macs
+    old = json.dumps({"schema": "surfaces/2", "displays": {"EPSON": _one_row()}})
+    (root / FILE).write_text(old)
+    (one / COPY).write_text(old)
+    s = SurfaceList(root, one)
+    why = s.refusal()
+    assert why.startswith("Surfaces can't be edited: surfaces.last.json: surfaces/2 is an older")
+    assert "tools/migrate_library.py" in why
+    assert s.set("TV", PINNED) is False and s.get("TV") is NONE
+    s.sync()
+    s.close()
+    assert (root / FILE).read_text() == old == (one / COPY).read_text()
+    # the shared file current: it keeps the edit, so the edit stands
+    (root / FILE).write_text(json.dumps({"schema": SCHEMA, "displays": {}}))
+    s = SurfaceList(root, one)
+    assert s.refusal() == "" and s.set("TV", PINNED) is True
+    s.sync()
+    assert "TV" in _file(root)["displays"] and (one / COPY).read_text() == old
