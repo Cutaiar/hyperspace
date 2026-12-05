@@ -255,6 +255,32 @@ def test_a_companion_is_never_named_by_a_name_its_group_lists_already(tmp_path):
     assert reg["view.instances"].value == 3
 
 
+def test_a_companion_never_writes_over_anything_at_its_path_or_a_patch_of_any_case(tmp_path):
+    """Whatever stands at a candidate path is kept, though no scan lists it
+    (a dangling link here; a case alias on a case-blind volume), and a
+    patch whose extension is `.JSON` reserves its name."""
+    _view_preset(tmp_path, "look", "look", {"view.pattern": 4})
+    _view_preset(tmp_path, "glow", "glow", {"view.pattern": 5})
+    folder = tmp_path / "patches" / "pattern"
+    folder.mkdir(parents=True)
+    (folder / "look.json").symlink_to(tmp_path / "nowhere.json")
+    (folder / "Glow.JSON").write_text(json.dumps({
+        "schema": patches.SCHEMA, "name": "glow", "group": "pattern",
+        "values": {"pattern.1.mode": 9}}))
+    tool = _tool()
+    try:
+        todo, said = tool.group_plan(tmp_path)
+        assert tool.group_write(todo) == []
+    finally:
+        del sys.modules["migrate_library_patterns"]
+    made = sorted(d.name for s, d, _ in todo if isinstance(s, tool.Made))
+    assert made == ["glow-from-view.json", "look-from-view.json"]
+    assert (folder / "look.json").is_symlink() and not (folder / "look.json").exists()
+    assert json.loads((folder / "Glow.JSON").read_text())["values"] == {"pattern.1.mode": 9}
+    assert any("'look (from view)'" in w for w in said) and any(
+        "'glow (from view)'" in w for w in said), said
+
+
 def test_a_keyed_patterns_black_is_clear_keeps_its_values_rows_and_sources(tmp_path):
     from hyperspace import headless
 

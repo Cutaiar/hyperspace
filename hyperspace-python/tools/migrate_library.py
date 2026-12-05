@@ -864,7 +864,9 @@ def _names_in(folder: Path, todo: list) -> tuple[set[str], set[Path]]:
     from hyperspace.library import slug
     names: set[str] = set()
     paths: set[Path] = set()
-    found = [(p, p.read_bytes()) for p in folder.glob("*.json")] if folder.is_dir() else []
+    # (any case of the extension: a Mac's volume lists `look.JSON` as a patch)
+    found = ([(p, p.read_bytes()) for p in folder.iterdir()
+              if p.suffix.lower() == ".json" and p.is_file()] if folder.is_dir() else [])
     found += [(d, data) for _, d, data in todo if d.parent == folder]
     for p, data in found:
         paths.add(p)
@@ -895,7 +897,10 @@ def _companion(library: Path, path: Path, src: str, doc: dict,
     names, paths = _names_in(folder, todo)
     base = str(doc.get("name") or path.stem)
     name, k = base, 1
-    while name in names or slug(name) in names or folder / f"{slug(name)}.json" in paths:
+    # (and no path anything stands at: a case alias on a case-blind volume, a
+    # dangling link)
+    while (name in names or slug(name) in names or folder / f"{slug(name)}.json" in paths
+           or os.path.lexists(folder / f"{slug(name)}.json")):
         k += 1
         name = f"{base} (from {src}{'' if k == 2 else f' {k - 1}'})"
     if k > 1:
