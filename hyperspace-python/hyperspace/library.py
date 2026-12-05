@@ -1594,6 +1594,13 @@ def mirrors_apart(session: dict) -> list[str]:
             and is_instance_id(pid) and bool(v) != room]
 
 
+def listed(index: dict[str, Path]) -> list[str]:
+    """A group's names in list order: case folded, and two names that differ
+    only in case by their files' paths, so the order never rests on the
+    folder's. `index`: listed name → its file."""
+    return sorted(index, key=lambda name: (name.lower(), str(index[name])))
+
+
 def _backup(path: Path, version: str) -> Path | None:
     """The show as it is, kept beside itself before a write changes how it
     is stored: ``<file>.bak-v<version>``, else ``<file>.bak-v<version>-<n>``
@@ -2428,7 +2435,7 @@ class Library:
     def list(self, group: str) -> list[str]:
         """Every loadable patch of the group by name, case folded — the PRESETS
         page's list, the strip's arrows, the pad's walk."""
-        return sorted(self._index(group), key=str.lower)
+        return listed(self._index(group))
 
     def _taken(self, group: str) -> set[str]:
         """The slugs a new file of the group may not take: every file stem

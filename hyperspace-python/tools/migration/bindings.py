@@ -38,7 +38,7 @@ from pathlib import Path
 from typing import Any
 
 from hyperspace import apc40, routing
-from hyperspace.library import slug
+from hyperspace.library import listed, slug
 from hyperspace.params import CHASE_PARAM, F_KEYS, is_shared_meta_id
 from hyperspace.routing import (
     SCHEMA,
@@ -568,8 +568,8 @@ def band_presets(library: Path | None, moves: Iterable[tuple[Path, Path, bytes]]
     library made: the files in ``patches/band/``, with `moves` (the tool's
     planned (from, to, bytes) writes) laid over them, each listed by its own
     ``name`` (else its stem) and sorted with case folded, as `Library.list`
-    lists a group. Two files of one name: the one whose stem is the name's
-    slug keeps it, the other is listed by its stem."""
+    lists a group (`library.listed`). Two files of one name: the one whose
+    stem is the name's slug keeps it, the other is listed by its stem."""
     if library is None or not library.is_dir():
         return None
     folder = library / "patches" / BAND_GROUP
@@ -595,7 +595,7 @@ def band_presets(library: Path | None, moves: Iterable[tuple[Path, Path, bytes]]
                        else tuple(sorted((prev, file))))
         names[name] = keep
         names.setdefault(other[:-5], other)
-    return sorted(names, key=str.lower)
+    return listed({name: folder / file for name, file in names.items()})
 
 
 def midi_map_of(home: Path) -> tuple[Path, str]:
@@ -610,7 +610,8 @@ def midi_map_of(home: Path) -> tuple[Path, str]:
         data = tomllib.loads(cfg.read_text()) if cfg.is_file() else {}
     except (OSError, tomllib.TOMLDecodeError):
         data = {}
-    tables = [data.get("midi")] + [e for e in data.get("devices") or []
+    devices = data.get("devices")
+    tables = [data.get("midi")] + [e for e in (devices if isinstance(devices, list) else ())
                                    if isinstance(e, dict) and e.get("kind") == "midi"]
     midi = next((t for t in tables if isinstance(t, dict)), {})
     name = midi.get("map") if isinstance(midi.get("map"), str) and midi.get("map") else MIDI_MAP

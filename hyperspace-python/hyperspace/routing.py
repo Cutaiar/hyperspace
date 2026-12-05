@@ -1739,7 +1739,8 @@ def old_midi_map(home: Path) -> Path | None:
         data = tomllib.loads((home / "config.toml").read_text())
     except (OSError, ValueError):
         data = {}
-    tables = [data.get("midi"), *(e for e in data.get("devices") or ()
+    devices = data.get("devices")
+    tables = [data.get("midi"), *(e for e in (devices if isinstance(devices, list) else ())
                                   if isinstance(e, dict) and e.get("kind") == "midi")]
     midi = next((t for t in tables if isinstance(t, dict)), None)
     if isinstance(midi, dict) and isinstance(midi.get("map"), str) and midi["map"]:

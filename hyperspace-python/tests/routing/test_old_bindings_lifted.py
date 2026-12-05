@@ -391,3 +391,24 @@ def test_the_band_list_is_read_as_the_library_lists_it_and_nothing_is_made(tmp_p
     assert sorted(str(p) for p in tmp_path.rglob("*")) == tree        # nothing made
     assert listed == Library(library, period=0.0).list("band")
     assert M.band_presets(tmp_path / "away") is None
+
+
+def test_names_differing_only_in_case_list_by_their_files_whatever_the_folder_order(
+        tmp_path, monkeypatch):
+    from hyperspace.library import Library
+    library = tmp_path / "library"
+    band = library / "patches" / "band"
+    band.mkdir(parents=True)
+    (band / "b-file.json").write_text(json.dumps({"name": "kick"}))
+    (band / "a-file.json").write_text(json.dumps({"name": "Kick"}))
+    real = Path.glob
+
+    def backwards(self, pattern):                       # a folder listing b before a
+        return sorted(real(self, pattern), reverse=True)
+
+    monkeypatch.setattr(Path, "glob", backwards)
+    lib = Library(library, period=0.0).list("band")
+    assert lib == ["Kick", "kick"]                      # a-file.json before b-file.json
+    assert M.band_presets(library) == lib
+    (tmp_path / "config.toml").write_text("devices = 3\n")
+    assert M.midi_map_of(tmp_path) == (tmp_path / M.MIDI_MAP, "apc40")

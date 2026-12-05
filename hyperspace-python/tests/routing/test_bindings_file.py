@@ -313,3 +313,12 @@ def test_a_map_the_config_names_that_cannot_be_looked_at_refuses_the_launch(tmp_
     monkeypatch.undo()
     t.bind(Binding("cc:0:99", "view.zoom", "abs"))
     assert not path.exists()
+
+
+def test_a_devices_key_that_is_no_list_is_no_map(tmp_path):
+    path = bindings_path(tmp_path)
+    (tmp_path / "config.toml").write_text("devices = true\n")
+    t = Bindings.load(path)
+    assert not t.refused and t.error == ""
+    (tmp_path / routing.MIDI_MAP).write_text("{}")
+    assert Bindings.load(path).refused                     # the default name still counts
