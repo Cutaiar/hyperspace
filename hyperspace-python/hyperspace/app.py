@@ -155,7 +155,7 @@ from .routing import SLEW_DEFAULT_S, Bindings, Router, bindings_path, register_d
 from .surfacelist import SurfaceList
 from .surfaces import Surface
 from .ui import Panel, apply_style, go_view, load_fonts, view_of
-from .view import DEFAULT_CAMERA, CameraState, ViewState, shape_of
+from .view import DEFAULT_CAMERA, SHAPE, CameraState, Placed, ViewState, shape_of
 from .watchdog import LOG_NAME, RenderWatch, Watchdog
 
 TITLE = "Hyperspace"
@@ -1460,15 +1460,20 @@ class Keys:
 
 
 class Mouse:
-    """Orbit, pan and zoom from the render window's mouse — no imgui to defer to.
+    """Turn, move and scale a world object from the render window's mouse —
+    no imgui to defer to. `target` is the object's node id (`shape.1`, a
+    point cloud's `cloud.<n>`): the drags and the wheel write its pose's
+    params (`world.pose_ids`).
 
     Buttons and cursor are polled; the wheel arrives by callback and is
     drained once per frame.
     """
 
     def __init__(self, win, reg: Registry, view: ViewState, switches=None,
-                 pointer: Pointer | None = None, surface: Callable[[], Surface] | None = None):
+                 pointer: Pointer | None = None, surface: Callable[[], Surface] | None = None,
+                 target: str = SHAPE):
         self.win = win
+        self.target = target
         # output 1's switches: on a flipped output the cursor
         # is mirrored before use, so a drag and the wheel follow the picture
         self.switches = switches
@@ -1497,10 +1502,13 @@ class Mouse:
         glfw.set_scroll_callback(win, lambda w, dx, dy: self._on_scroll(w, dx, dy) if self.win is win else None)
 
     def use(self, reg: Registry, view: ViewState) -> None:
-        """The camera params it writes and the view it reads: `reg`'s."""
+        """The pose params it writes (its target's, `world.pose_ids`) and the
+        view it reads: `reg`'s. A target with none, or not in `reg`: nothing."""
         self.reg, self.view = reg, view
-        self.yaw, self.pitch, self.zoom = reg["shape.1.yaw"], reg["shape.1.pitch"], reg["shape.1.scale"]
-        self.pan_x, self.pan_y = reg["shape.1.position.x"], reg["shape.1.position.y"]
+        ids = worlds.pose_ids(self.target) or {}
+        got = {k: reg.get(pid) for k, pid in ids.items()}
+        self.yaw, self.pitch, self.zoom = got.get("yaw"), got.get("pitch"), got.get("scale")
+        self.pan_x, self.pan_y = got.get("x"), got.get("y")
 
     def _on_scroll(self, _win, _dx: float, dy: float) -> None:
         self._wheel += dy
@@ -1516,7 +1524,7 @@ class Mouse:
         if self.pointer is not None and self.pointer.deck.reg is not self.reg:
             self.use(self.pointer.deck.reg, self.pointer.deck.view)
         win, s, drag = self.win, self.view, self.drag
-        if win is None:
+        if win is None or None in (self.yaw, self.pitch, self.zoom, self.pan_x, self.pan_y):
             return
         x, y = glfw.get_cursor_pos(win)
         w, h = glfw.get_window_size(win)
@@ -1544,8 +1552,8 @@ class Mouse:
             drag.update(x=x, y=y)
         wheel, self._wheel = self._wheel, 0.0
         if wheel:
-            _zoom_about(self.zoom, self.pan_x, self.pan_y, s, wheel, x, y, w, h,
-                        self.camera())
+            _zoom_about(self.zoom, self.pan_x, self.pan_y, s.nodes.get(self.target),
+                        wheel, x, y, w, h, self.camera())
 
 
 def surfaced(surface: Surface | None, x: float, y: float, w: float,
@@ -1574,7 +1582,7 @@ def flipped(switches, x: float, y: float, w: float, h: float) -> tuple[float, fl
 # performer's offset rides on the move. The two helpers below are the moves with geometry of
 # their own; they take Params and a view, so they run without a window.
 
-def _zoom_about(zoom, pan_x, pan_y, view, wheel: float, x: float, y: float,
+def _zoom_about(zoom, pan_x, pan_y, placed, wheel: float, x: float, y: float,
                 w: float, h: float, camera: CameraState | None = None) -> None:
     """Wheel zoom about the cursor: keep the point under it fixed.
 
@@ -1584,10 +1592,14 @@ def _zoom_about(zoom, pan_x, pan_y, view, wheel: float, x: float, y: float,
     runs later in the frame, so that ratio is predicted: the performer's
     share is a ratio on a log range, and the effective lands clamped.
     The centre is where the picture is (the effective pan); the
-    correction lands on the pan's base like any other nudge. `camera`: the
-    camera the picture is seen through (`Mouse.camera`; None the default).
+    correction lands on the pan's base like any other nudge. `placed`: the
+    target's state (a `view.Placed`: its scale and position as drawn).
+    `camera`: the camera the picture is seen through (`Mouse.camera`; None
+    the default).
     """
-    shape = shape_of(view)
+    if placed is None:
+        return
+    shape = placed
     eff = min(max(shape.zoom, zoom.lo), zoom.hi)     # apply()'s clamp, to the last bit
     ratio = zoom.scale(2.0 ** (wheel * 0.15))
     factor = min(max(eff * ratio, zoom.lo), zoom.hi) / eff
@@ -1756,7 +1768,7 @@ def _space(h: Host, reg) -> None:
         if dive is not None and dive.inside:
             dive.reset()
         if shape is not None and not shape[1].bounded:
-            shape[0].to_object(worlds.SHAPE, np.eye(4), sh.zoom, sh.pan)
+            shape[0].to_object(SHAPE, np.eye(4), sh.pose)
         return
     box = poi.DEFAULT_BOX
     if shape is not None and shape[0].box is not None:
@@ -1773,23 +1785,23 @@ def _space(h: Host, reg) -> None:
             fractal.centre(sh, reg, off_d,
                            eye=shown_camera(getattr(h, "renderer", None), view))
         if shape is not None and shape[1].bounded:        # a load handed a dive in:
-            shape[0].to_space(worlds.SHAPE, sh.zoom, sh.pan)   # a new look, still
-            b = shape[0].bodies.get(worlds.SHAPE)
+            shape[0].to_space(SHAPE, sh.pose)                  # a new look, still
+            b = shape[0].bodies.get(SHAPE)
             if b is not None:
                 b.still()
         if out:
             off = fractal.go_outside(sh, reg)
             if shape is not None:
-                shape[0].to_object(worlds.SHAPE, off, sh.zoom, sh.pan)
+                shape[0].to_object(SHAPE, off, sh.pose)
         return
     if shape is not None and not shape[1].bounded:        # Reset view: the space comes home
-        shape[0].to_object(worlds.SHAPE, np.eye(4), sh.zoom, sh.pan)
-    off = shape[0].offset_matrix(worlds.SHAPE) if shape is not None else None
+        shape[0].to_object(SHAPE, np.eye(4), sh.pose)
+    off = shapeframe.drawn_offset(sh, h.world, SHAPE)
     if fractal.wants_inside(sh, box, off):
-        zoom, pan = float(sh.zoom), tuple(sh.pan)
+        home = sh.pose                    # as drawn, before the view takes it in
         fractal.go_inside(sh, reg, off)
         if shape is not None:
-            shape[0].to_space(worlds.SHAPE, zoom, pan)
+            shape[0].to_space(SHAPE, home)
 
 
 def _crosses_out(view, box, off) -> bool:
@@ -1820,7 +1832,7 @@ def _shape_of(world) -> tuple[worlds.World, worlds.WorldObject] | None:
     """The world and its shape object; None with no world (or a stand-in)."""
     if not isinstance(world, worlds.World):
         return None
-    obj = world.objects.get(worlds.SHAPE)
+    obj = world.objects.get(SHAPE)
     return (world, obj) if obj is not None else None
 
 
@@ -1840,11 +1852,7 @@ def _drawn_off(h: Host, view):
     sh = shape_of(view)
     if _dive_of(sh) is None:
         return None
-    shape = _shape_of(h.world)
-    if shape is not None:
-        return shapeframe.drawn_offset(sh, shape[0].offset_matrix(worlds.SHAPE),
-                                       shape[1].bounded)
-    return shapeframe.drawn_offset(sh)
+    return shapeframe.drawn_offset(sh, h.world, SHAPE)
 
 
 def _reroot_off_air(d, dt: float = 0.0) -> None:
@@ -2121,8 +2129,8 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
 
 def palm_in_world(skel: dict, cal: np.ndarray):
     """A `hands.core.skeleton`'s palm in the world (the hand objects'
-    puppets): (position (3), rotation 3×3), through calibration `cal` (Leap mm
-    → world, `ghost.calibration`) — the transform the ghost hand is drawn
+    puppets): (position (3), rotation 3×3), through `cal` (Leap mm → world,
+    `ghost.leap_to_world` of the calibration) — the transform the ghost hand is drawn
     through, so the position is where its palm is drawn. The rotation's columns
     are `hands.room.palm_axes` (right, up, back) of the palm through the
     calibration's turn: a proper rotation, mirror or not. None for a palm that
@@ -2142,7 +2150,7 @@ def palm_in_world(skel: dict, cal: np.ndarray):
 def palms_in_world(src, mirror: bool = False) -> dict:
     """side → `palm_in_world` for the hands tracker `src` (anything with
     ``.skeleton``, `Renderer.hands_source`) has this frame, through the
-    calibration every hands node draws with (`ghost.calibration`: the
+    calibration every hands node is placed by (`ghost.calibration`: the
     tracking mode, the room's `mirror` — `hands.mirror` —, the box and
     hands.json's units) — whether or not any hands node is shown. A side
     not seen is missing; no tracker, {}."""
@@ -2151,24 +2159,49 @@ def palms_in_world(src, mirror: bool = False) -> dict:
         return {}
     cfg = getattr(src, "cfg", None) or {}
     m = ghosts.basis(cfg.get("mode", "desktop"), bool(mirror))
-    cal = ghosts.calibration(ghosts.box_of(src), m, getattr(src, "units", None))
+    cal = ghosts.leap_to_world(ghosts.calibration(ghosts.box_of(src), m,
+                                                  getattr(src, "units", None)), m)
     return {side: palm_in_world(sk, cal) for side, sk in skel.items()}
 
 
+def placements(view, src=None, mirror: bool = False) -> dict:
+    """Node id → its pose, for every node of `view`'s store placed in the
+    world (`world.World.sync`): each geometry node and camera. A shape's and
+    a point cloud's pose is its state's (`view.Placed`), a camera's its
+    `CameraState.pose`, a hands node's the calibration of the hands tracker
+    `src` (`ghost.calibration`, through the tracking mode and the room's
+    `mirror`; the identity with no tracker)."""
+    hands = None
+    out: dict = {}
+    for nid, st in getattr(view, "nodes", {}).items():
+        if isinstance(st, (Placed, CameraState)):
+            out[nid] = st.pose
+        elif isinstance(st, ghosts.GhostState):
+            if hands is None:
+                hands = worlds.Pose()
+                if src is not None:
+                    cfg = getattr(src, "cfg", None) or {}
+                    m = ghosts.basis(cfg.get("mode", "desktop"), bool(mirror))
+                    hands = ghosts.calibration(ghosts.box_of(src), m,
+                                               getattr(src, "units", None))
+            out[nid] = hands
+    return out
+
+
 def _step_world(h: Host, dt: float) -> None:
-    """The world's frame (ARCHITECTURE §2 step 13a): the shape
-    object's home is `shape.1.scale` / `shape.1.position` as they landed this frame
-    (the on-air deck's view), the hands' puppets read the palms through the
+    """The world's frame (ARCHITECTURE §2 step 13a): every geometry node and
+    camera of the on-air deck placed at its node's pose as it landed this
+    frame (`placements`, `World.sync`; inside a fractal the shape is the
+    space, its home the identity), the palms' puppets read through the
     ghost hands' calibration (`palms_in_world`), then the physics steps."""
     world = h.world
     if world is None:
         return
-    sh = shape_of(h.view)
-    # (inside a fractal the shape is the space, its home the
-    # identity — the camera is the dive's view, not the shape's placement)
-    shape = _shape_of(world)
-    if shape is None or shape[1].bounded:
-        world.home(worlds.SHAPE, worlds.shape_home(sh.zoom, sh.pan))
+    get = getattr(getattr(h, "reg", None), "get", None)
+    mirror = get(ghosts.MIRROR) if callable(get) else None
+    mirrored = bool(getattr(mirror, "value", False))
+    src = getattr(h.renderer, "hands_source", None)
+    world.sync(placements(h.view, src, mirrored))
     # the on-air deck's grip (a patch's own, `reg.grip`) sets the shape's
     # body, joint and clutches; a deck switch hands the one world to the other's
     state = getattr(getattr(h, "reg", None), "grip", None)
@@ -2177,10 +2210,7 @@ def _step_world(h: Host, dt: float) -> None:
     if state is not None:
         router = h.router
         grip.apply(world, state, lambda address: grip.lane_closed(router, address))
-    get = getattr(getattr(h, "reg", None), "get", None)
-    mirror = get(ghosts.MIRROR) if callable(get) else None
-    world.frame(dt, palms_in_world(getattr(h.renderer, "hands_source", None),
-                                   bool(getattr(mirror, "value", False))))
+    world.frame(dt, palms_in_world(src, mirrored))
     if state is not None:
         grip.publish(getattr(h, "router", None), world, state)   # `grip:*`, the next frame's
 

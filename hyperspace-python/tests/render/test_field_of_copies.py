@@ -512,11 +512,11 @@ def test_seeding_then_integrating_is_rate_times_t(t):
 
 def test_the_pose_places_every_layout_one_way():
     """Every layout, fitted or not, is handed to the pass in the shape's own
-    frame: its pose's scale and position (`geometry.model_matrix`) take
+    frame: its pose's scale and position (`geometry.posed_model`) take
     those rows to where the field lays the copies about the shape — one way
     for every layout, so whatever the pose carries (the grip's offset with
     it) moves the whole field."""
-    from hyperspace.geometry import model_matrix
+    from hyperspace.geometry import posed_model
     from hyperspace.render import SCALE, Renderer, _PanPx
 
     r = SimpleNamespace()
@@ -528,7 +528,7 @@ def test_the_pose_places_every_layout_one_way():
         for fit in (False, True):
             s = _view(12, layout, fit=fit, zoom=0.7, pan=[0.3, -0.2], yaw=0.4, pitch=0.2)
             sh, c = shape_of(s), copies_of(s)
-            m = model_matrix(sh.zoom, sh.pan)
+            m = posed_model(sh.pose)
             rows = Renderer._copies_of(r, c, w, h, np.zeros((0, 3)), vp, 1.0, m, sh)
             world = np.c_[rows[:, :2], np.zeros(len(rows)), np.ones(len(rows))] @ m.T
             want = F.field(c, w, h, _PanPx(sh, ppu))     # (its position in px)
@@ -539,7 +539,7 @@ def test_the_pose_places_every_layout_one_way():
     # one copy, fit off, is the shape itself: at its own origin, scale 1
     one = _view(1)
     rows = Renderer._copies_of(r, copies_of(one), w, h, np.zeros((0, 3)), vp, 1.0,
-                               model_matrix(), shape_of(one))
+                               posed_model(), shape_of(one))
     assert np.array_equal(rows, [[0.0, 0.0, 1.0, 1.0]])
 
 

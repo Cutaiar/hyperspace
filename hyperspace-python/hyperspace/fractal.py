@@ -449,7 +449,8 @@ def step(s, reg=None, off=None, dt: float = 0.0, eye=None) -> None:
     so a route or a performer's offset rides on it as on any other move.
 
     `off`: the offset the scene pass composes after the walk (`shapeframe.
-    drawn_offset`, a 4×4 in the home's frame; None the identity), read only
+    drawn_offset`, a 4×4 in the world's axes about the shape's position,
+    `world.aligned`; None the identity), read only
     for which point is under the middle of the screen as drawn. A re-root
     happens only inside, where that offset is the room
     placement the shape had (`Dive.shift`), fixed in world units, so it moves
@@ -874,8 +875,8 @@ def wants_inside(s, box, off=None) -> bool:
 
 
 def go_inside(s, reg, off) -> None:
-    """Into the space: the object's offset `off` (home frame; None the
-    identity) becomes the view's own — its turn `Dive.turn`, about the middle
+    """Into the space: the object's offset `off` (`world.aligned`'s form;
+    None the identity) becomes the view's own — its turn `Dive.turn`, about the middle
     of the screen before the 4D divide (where a turn commutes with it), the
     view's camera turned with it, and the rest `Dive.shift`, a move in world
     units after the divide. What is drawn is what was: camera ∘ offset is
@@ -902,7 +903,8 @@ def go_inside(s, reg, off) -> None:
 def go_outside(s, reg) -> np.ndarray:
     """Out of the space, at the top: the view's own turn and room placement
     (`Dive.turn`, `Dive.shift`) handed back as the object's offset, returned
-    (a 4×4 in the home's frame, for `world`); the view unturned. What is drawn
+    (a 4×4 in `world.aligned`'s form, for `World.to_object`); the view
+    unturned. What is drawn
     is what was."""
     d = s.dive
     zoom = max(float(s.zoom), 1e-3)
@@ -1045,9 +1047,9 @@ class Walk:
 def _offset_world(c: np.ndarray, off, p: np.ndarray, zoom: float) -> np.ndarray:
     """Points `c` where the walk would put them in the world (3D, after the 4D
     divide), moved by the world's offset on the shape: the renderer's model
-    matrix is home ∘ offset (geometry.model_matrix), home being shape.1.scale
-    and pan, so a point P (the scene pass's, before them) lands at
-    zoom · off(P) + pan."""
+    matrix is its scale and position, then the offset in the world's axes
+    (`geometry.posed_model`, `world.aligned`), so a point P (the scene
+    pass's, before them) lands at zoom · off(P) + pan."""
     m = np.asarray(off, dtype=np.float64)
     pxy = np.array([p[0], p[1], 0.0])
     P = (c - pxy) / zoom
@@ -1058,7 +1060,7 @@ def walk(spec: Fractal, s, w: int, h: int, off=None, eye=None) -> Walk:
     """The cells of this frame (module docstring, `Walk`): from the top cell
     down, those the eye can see, split while large on screen, faded in as
     they split and out at the cue's ends, at most `BUDGET` edges. `off`, the
-    world's offset on the shape (`world.World.offset_matrix`): the
+    world's offset on the shape (`shapeframe.drawn_offset`): the
     cull and the cue read where a cell is with it, so a grabbed or moved
     fractal is culled where it is drawn. `eye`: the camera it is seen
     through, its field of view and its pose (a `view.CameraState`, the

@@ -20,7 +20,6 @@ from hyperspace.control import Control
 from hyperspace.deck import MOUSE
 from hyperspace.params import Registry, build_registry
 from hyperspace.render import ViewState
-from hyperspace.view import SHAPE
 
 OCT = tapers.OCT                                   # T_DEPTH: detents per octave of (depth − 1)
 
@@ -259,7 +258,7 @@ def test_a_wheel_zoom_keeps_the_point_under_the_cursor_even_with_the_zoom_pinned
     if not pinned:
         # no performer: the picture zooms by the wheel's factor about the
         # projection centre, and the pan moves so the cursor's point stays put
-        _zoom_about(zoom, px, py, SimpleNamespace(nodes={SHAPE: obj}), 1.0, 100.0, 500.0, 800.0,
+        _zoom_about(zoom, px, py, obj, 1.0, 100.0, 500.0, 800.0,
                     600.0)
         assert obj.zoom == pytest.approx(f)
         # the pan in world units, 0.3 × 600 = 180 px a unit here
@@ -273,7 +272,7 @@ def test_a_wheel_zoom_keeps_the_point_under_the_cursor_even_with_the_zoom_pinned
     zoom.modulate(0.5)
     reg.apply()
     assert obj.zoom == pytest.approx(40.0) and zoom.base == pytest.approx(30.0)
-    _zoom_about(zoom, px, py, SimpleNamespace(nodes={SHAPE: obj}), 1.0, 100.0, 500.0, 800.0, 600.0)
+    _zoom_about(zoom, px, py, obj, 1.0, 100.0, 500.0, 800.0, 600.0)
     assert zoom.base == pytest.approx(30.0 * f)
     assert obj.pan == pytest.approx([0.0, 0.0], abs=1e-9)
     assert (px.base, py.base) == pytest.approx((0.0, 0.0), abs=1e-9)
@@ -285,7 +284,7 @@ def test_a_wheel_zoom_keeps_the_point_under_the_cursor_even_with_the_zoom_pinned
     reg.apply()
     eff = obj.zoom
     assert 36.0 < eff < 40.0 and eff * 2.0 ** 0.15 > 40.0
-    _zoom_about(zoom, px, py, SimpleNamespace(nodes={SHAPE: obj}), 1.0, 100.0, 500.0, 800.0, 600.0)
+    _zoom_about(zoom, px, py, obj, 1.0, 100.0, 500.0, 800.0, 600.0)
     factor = min(eff * 2.0 ** 0.15, 40.0) / eff
     assert 1.0 < factor < 2.0 ** 0.15
     assert obj.pan[0] == pytest.approx((400 - 100) / 180 * (factor - 1))

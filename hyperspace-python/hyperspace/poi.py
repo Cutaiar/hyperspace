@@ -44,9 +44,11 @@ string swings at about a real poi's period); 0 is a poi in orbit.
 The physics runs at a fixed `STEP_S` (semi-implicit Euler) whatever the
 frame rate, at most `MAX_STEPS` a frame, so a stiff string stays stable.
 
-**What it moves.** The weight's position, x and y, is where the shape
-sits (`shape.1.position`, y down); its depth (toward the eye) scales it
-(`shape.1.scale`, `DEPTH_OCTAVES` an octave a unit, `poi.depth`). Written as
+**What it moves.** The world object `poi.target` names by its node id
+(`shape.1`, a point cloud's `cloud.<n>`): the weight's position, x and y,
+is where it sits (its pose's x and y, y down: `world.pose_ids`); its depth
+(toward the eye) scales it (its scale, `DEPTH_OCTAVES` an octave a unit,
+`poi.depth`). Written as
 a scene-setter (`Param.set`, as the totem's pan and the sticks' orbit), and
 held to the box, its depth within `DEPTH_HALF`: the string's physics runs on
 past the edge, the shape does not (`_write`):
@@ -76,8 +78,10 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .geometry import EYE_FOV, camera_px_per_unit
+from .world import pose_ids
 
 GROUP = "poi"
+TARGET = "shape.1"                # poi.target's default: the node id of a patch's first shape
 RESET_BUTTON = "S"
 HAT_DOWN = 4                      # GLFW's hat bit (gamepad.HAT_DOWN; a test holds them equal)
 SKIP = frozenset({f"pad:{RESET_BUTTON}", "hat:S"})
@@ -233,6 +237,7 @@ class PoiState:
     on: bool = False
     depth: bool = True
     guide: bool = True            # the handle, the string and the weight drawn (poi_guide.py)
+    target: str = TARGET          # the node id of the world object the weight is
     weight: float = DEFAULTS["weight"]
     length: float = DEFAULTS["length"]
     spring: float = DEFAULTS["spring"]
@@ -366,6 +371,15 @@ def register(reg, state: PoiState, cfg: dict | None = None) -> None:
                persist=False, modulatable=False,
                tip="The weight swinging toward the eye grows the shape, away shrinks it.")
 
+    def set_target(v) -> None:
+        v = str(v).strip()
+        if v != state.target:
+            _release(state, reg)          # the old target back where the poi found it
+            state.target = v
+    reg.text(f"{GROUP}.target", "Poi target", lambda: state.target, set_target, group=GROUP,
+             persist=False,
+             tip="The node the weight is, by its id: shape.1, a point cloud's cloud.1.")
+
     reg.toggle(f"{GROUP}.guide", "Poi guide", lambda: state.guide,
                lambda v: setattr(state, "guide", bool(v)), group=GROUP,
                persist=False, modulatable=False,
@@ -424,7 +438,7 @@ def is_state(obj) -> bool:
 
 
 def owns_pan(reg) -> bool:
-    """Is a poi swinging this deck's shape (the totem's tilt-pan steps aside)?"""
+    """Is a poi swinging this deck's target (the totem's tilt-pan steps aside)?"""
     state = state_of(reg)
     return state is not None and state.on and (state.on_reg is None or state.on_reg is reg)
 
@@ -707,8 +721,13 @@ def _write(state: PoiState, reg) -> None:
     """Home + the weight's offset onto the pan (x right, y down) and, with
     `poi.depth`, home × 2^(depth · DEPTH_OCTAVES) onto the zoom, the shape held
     to the box (the weight itself swings on past it). A base that is not what
-    the poi last wrote was written by someone else: it is that axis's new home."""
-    px, py = _param(reg, "shape.1.position.x"), _param(reg, "shape.1.position.y")
+    the poi last wrote was written by someone else: it is that axis's new home.
+    The target's pose, by its params (`world.pose_ids`); a target with none
+    moves nothing."""
+    ids = pose_ids(state.target)
+    if ids is None:
+        return
+    px, py = _param(reg, ids["x"]), _param(reg, ids["y"])
     off = state.offset()
     hx, hy, hz = state.box
     if px is not None and py is not None:
@@ -721,7 +740,7 @@ def _write(state: PoiState, reg) -> None:
         px.set(_clamp_to(px, min(hx, max(-hx, state.pan_home[0] + off[0]))))
         py.set(_clamp_to(py, min(hy, max(-hy, state.pan_home[1] - off[1]))))
         state.pan_last = [float(px.base), float(py.base)]
-    zoom = _param(reg, "shape.1.scale")
+    zoom = _param(reg, ids["scale"])
     if zoom is not None:
         now = float(zoom.base)
         if state.zoom_home is None or state.zoom_last is None or (
@@ -742,13 +761,18 @@ def _release(state: PoiState, reg) -> None:
     (each axis unless someone else has written it since), and forgotten. On the
     deck it wrote them on, whichever deck asks."""
     reg = state.on_reg if state.on_reg is not None else reg
-    px, py = _param(reg, "shape.1.position.x"), _param(reg, "shape.1.position.y")
+    ids = pose_ids(state.target)
+    if ids is None:
+        state.pan_home = state.pan_last = None
+        state.zoom_home = state.zoom_last = None
+        return
+    px, py = _param(reg, ids["x"]), _param(reg, ids["y"])
     if state.pan_home is not None and state.pan_last is not None and px is not None \
             and py is not None:
         for p, home, last in zip((px, py), state.pan_home, state.pan_last, strict=True):
             if abs(float(p.base) - last) <= 1e-6:
                 p.set(home)
-    zoom = _param(reg, "shape.1.scale")
+    zoom = _param(reg, ids["scale"])
     if (state.zoom_home is not None and state.zoom_last is not None and zoom is not None
             and abs(float(zoom.base) - state.zoom_last) <= 1e-9 * max(1.0, abs(state.zoom_last))):
         zoom.set(state.zoom_home)

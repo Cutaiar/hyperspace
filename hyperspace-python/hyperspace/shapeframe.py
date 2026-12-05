@@ -29,6 +29,7 @@ import numpy as np
 
 from . import fractal
 from .geometry import camera_axes, face_triangles, face_uvs, geom, shape_world, turned_depth
+from .world import aligned
 
 
 @dataclass(eq=False)
@@ -140,14 +141,16 @@ def seen_from(eye) -> np.ndarray | None:
     return None if back[0] == 0.0 and back[1] == 0.0 and back[2] == 1.0 else back
 
 
-def drawn_offset(s, world_off=None, bounded: bool = True):
-    """The offset the scene pass composes after the shape's own geometry (a
-    4×4 in the home's frame, as `world.World.offset_matrix`; None the
-    identity). A fractal the view is inside draws the room
-    placement it had as an object (`Dive.shift`, fixed in world units: in the
-    home's frame ÷ shape.1.scale); its flight is folded into the view itself.
-    Otherwise the world's offset on the shape — while the world's shape is
-    an object (`bounded`); while it is the space, no shape draws it."""
+def drawn_offset(s, world=None, oid: str = ""):
+    """The offset the scene pass composes after the shape `s`'s own geometry
+    and its pose's scale and position (a 4×4 in the world's axes about its
+    position, `world.aligned`; None the identity). A fractal the view is
+    inside draws the room placement it had as an object (`Dive.shift`,
+    fixed in world units: in the home's frame ÷ shape.1.scale); its flight
+    is folded into the view itself. Otherwise the offset of `world` (a
+    `world.World`; None, none) on the object `oid`, the shape's node id,
+    while it is an object (`World.offset`); while it is the space, no shape
+    draws it."""
     d = getattr(s, "dive", None)
     if d is not None and d.inside and fractal.spec_of(s.form) is not None:
         sh = np.asarray(d.shift, dtype=np.float64)
@@ -156,7 +159,8 @@ def drawn_offset(s, world_off=None, bounded: bool = True):
         m = np.eye(4)
         m[:3, 3] = sh / max(float(s.zoom), 1e-3)
         return m
-    return world_off if bounded else None
+    offset = world.offset(oid) if world is not None and hasattr(world, "offset") else None
+    return None if offset is None else aligned(offset, s.pose.ql)
 
 
 def provider(i: int, by_geom: bool = False) -> Fixed | Fractal:

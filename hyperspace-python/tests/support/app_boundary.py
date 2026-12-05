@@ -155,7 +155,7 @@ ORDER = [
                                                      # then one commit
     "table.sinks", "bridge.send_values",             # devices.send: the sinks' rows
     "view.integrate", "shape.reroot",                # the turn; a fractal's view re-rooted
-    "world.home", "world.frame",                     # the shape's home, puppets, physics
+    "world.sync", "world.frame",                     # every node placed, puppets, physics
     "render.draw", "panel.draw",                     # the two windows
 ]
 

@@ -2164,15 +2164,15 @@ def project_h(
 # ------------------------------------------------------------ the one camera
 #
 # The renderer's path is not project_h: the CPU takes a
-# vertex to 3D (`world_points`: rotate4, the 4D divide, the yaw/pitch
-# turntable) and the GPU takes it on to the clip through two 4×4s — the
-# shape's world transform (`model_matrix`: shape.1.scale scales it about the
-# world origin, shape.1.position moves it) and the scene's camera (`eye_matrix`:
+# vertex to 3D (`world_points`: rotate4, the 4D divide, the turn of the
+# shape's pose) and the GPU takes it on to the clip through two 4×4s — the
+# rest of the shape's world pose (`posed_model`: its scale about the world
+# origin, its position and the world's offset on it) and the scene's camera (`eye_matrix`:
 # a perspective camera at its pose, `camera.<n>`). The default camera IS project_h's
 # 3D divide: CAM3 − 0.9·z1 is an eye at CAM3 / 0.9 on +z looking at the
 # origin, and min(w, h)·SCALE px per unit at the origin is a field of view
 # across the shorter side with tan(fov / 2) = 1 / (2·SCALE·distance). With
-# the default eye, zoom 1 and pan 0, `eye_project` lands every vertex
+# the default eye and the identity pose, `eye_project` lands every vertex
 # where project_h puts it (tests/render/test_camera_and_pose.py: within a millionth of a
 # pixel in float64, and the float32 the GPU sees well inside half a pixel);
 # project / project_h stay the parity oracle.
@@ -2204,7 +2204,7 @@ def world_points(V: np.ndarray, ang, yaw: float, pitch: float, d4: float = 2.6):
 def turned_depth(i: int, P: np.ndarray, pd: np.ndarray, offset=None,
                  back=None) -> np.ndarray:
     """`shape_world`'s depth cue `pd` for shape i with the world's offset (a 4×4,
-    `world.World.offset_matrix`; None the identity) turning it, seen by a
+    `world.aligned`; None the identity) turning it, seen by a
     camera whose back axis is `back` (a world direction, `camera_axes`; None
     the default camera's +z): a 3D shape's vertices (each 3D layer's, in a
     scene) cue and sort on their depth toward that camera after the
@@ -2226,21 +2226,19 @@ def turned_depth(i: int, P: np.ndarray, pd: np.ndarray, offset=None,
     return out
 
 
-def model_matrix(zoom: float = 1.0, pan=(0.0, 0.0), offset=None) -> np.ndarray:
-    """shape.1.scale / shape.1.position as the shape's world transform, 4×4
-    (column vectors): scale about the world origin, then move. pan is in
-    world units — the shape's unit circumradius — with pan.y positive
-    *down* the screen (so a stored or routed pan keeps
-    its direction): world y is up, so it moves by −pan.y.
-
-    Zoom and pan are the shape object's home pose; `offset` (a
-    4×4, `world.World.offset_matrix`) is the world's offset on it, composed
-    as home ∘ offset — in the home's frame, so it turns the shape about its
-    own centre. None (an identity offset) multiplies by nothing, so the matrix is
-    exactly zoom and pan alone."""
+def posed_model(pose=None, offset=None) -> np.ndarray:
+    """A geometry's world transform as the scene pass takes it, 4×4 (column
+    vectors), from its pose (a `world.Pose`; None the identity): scale
+    about the world origin, then move to its position — not its turn, which
+    the CPU has already given the points (`world_points`, the pose's
+    orientation read as `yaw` and `pitch`) — then `offset`, the world's
+    offset on it in the world's axes about its position (a 4×4,
+    `world.aligned`; None nothing). With no offset the matrix is the
+    pose's scale and position alone, exactly."""
     m = np.eye(4)
-    m[0, 0] = m[1, 1] = m[2, 2] = float(zoom)
-    m[0, 3], m[1, 3] = float(pan[0]), -float(pan[1])
+    if pose is not None:
+        m[0, 0] = m[1, 1] = m[2, 2] = float(pose.scale)
+        m[:3, 3] = np.asarray(pose.position, dtype=np.float64)[:3]
     return m if offset is None else m @ np.asarray(offset, dtype=np.float64)
 
 
@@ -2274,17 +2272,19 @@ def eye_matrix(w: float, h: float, pose=None, fov: float = EYE_FOV,
 
 
 def eye_project(V: np.ndarray, ang, yaw: float, pitch: float, d4: float = 2.6,
-                w: int = 1200, h: int = 800, *, zoom: float = 1.0, pan=(0.0, 0.0),
+                w: int = 1200, h: int = 800, *, place=None,
                 fov: float = EYE_FOV, pose=None,
                 dtype=np.float64, offset=None) -> tuple[np.ndarray, np.ndarray]:
     """(px, py) in logical pixels, y down, through the one camera: what
     the scene's vertex shader computes (`render.FACE_VS`, `LINE_VS`), on
-    the CPU. `dtype=np.float32` does the GPU's arithmetic (positions and
-    the matrix in float32). With the default eye, zoom 1 and pan 0 it is
-    project_h's (px, py). `offset`: the world's offset on the shape
-    (`model_matrix`)."""
+    the CPU, the points turned by `yaw` and `pitch` and placed by `place`
+    (the shape's `world.Pose`: its scale and position, `posed_model`; None
+    the identity) and `offset` (the world's offset on it, `world.aligned`).
+    `pose` and `fov` are the camera's. `dtype=np.float32` does the GPU's
+    arithmetic (positions and the matrix in float32). With the default eye
+    and no place it is project_h's (px, py)."""
     P, _, _ = world_points(V, ang, yaw, pitch, d4)
-    mvp = (eye_matrix(w, h, pose, fov) @ model_matrix(zoom, pan, offset)).astype(dtype)
+    mvp = (eye_matrix(w, h, pose, fov) @ posed_model(place, offset)).astype(dtype)
     q = np.concatenate([P, np.ones((len(P), 1))], axis=1).astype(dtype)
     c = q @ mvp.T
     nx, ny = c[:, 0] / c[:, 3], c[:, 1] / c[:, 3]

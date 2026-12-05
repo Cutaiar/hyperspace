@@ -176,8 +176,7 @@ def test_a_fractal_is_culled_and_cued_through_the_cameras_pose():
 def _fit():
     poses = [NS(side="left", joints=_tips((-0.5, -0.5, 0), (-0.5, 0.5, 0)), fade=1.0),
              NS(side="right", joints=_tips((0.5, -0.5, 0), (0.5, 0.5, 0)), fade=1.0)]
-    cal = np.eye(4)
-    return ghost.Settled(poses, np.eye(4), None, fit=(cal, np.eye(3), 1.0))
+    return ghost.Settled(poses, np.eye(4), None, fit=(worlds.Pose(), 1.0))
 
 
 def _tips(thumb, index):

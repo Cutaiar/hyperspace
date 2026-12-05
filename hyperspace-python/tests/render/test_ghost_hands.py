@@ -192,7 +192,7 @@ def test_the_hands_calibration_is_the_meta_reference_eye():
     assert list(inspect.signature(ghost.calibration).parameters) == ["box", "m", "units"]
     ref = ghost.calibration(box, m)
     zoom = CameraState(fov=30.0)
-    cal_zoomed = ghost.through_eye(ref, m, 1.6, zoom)
+    cal_zoomed = ghost.through_eye(ref, 1.6, zoom)
     assert np.allclose(cal_zoomed[0], ghost.shared_camera(box, m, 1.6, camera=zoom)[0])
     lo, hi = ghost.stage_box(box, m)
     pts = np.array([lo, hi, (lo + hi) / 2 + [30.0, 20.0, 0.0]])
@@ -218,7 +218,7 @@ def test_a_calibration_in_mm_puts_the_hands_at_that_scale():
     m = ghost.basis("desktop")
     u = hc.Units(mm=100.0, origin=(0.0, 200.0, 0.0), tilt=0.0)
     cal = ghost.calibration(BOX, m, u)
-    p = cal @ np.array([100.0, 200.0, 0.0, 1.0])
+    p = ghost.leap_to_world(cal, m) @ np.array([100.0, 200.0, 0.0, 1.0])
     assert p[:3] == pytest.approx([1.0, 0.0, 0.0])
     vp, _ = ghost.shared_camera(BOX, m, 1.5, u)
     a = ndc(vp, np.array([[100.0, 200.0, 0.0]]))[0]
@@ -268,7 +268,7 @@ def test_the_shared_camera_frames_the_padded_box_like_the_ghost_camera():
     cal = ghost.calibration(BOX, m)
     for aspect in (16 / 9, 1.0, 9 / 16):
         vp, eye = ghost.shared_camera(BOX, m, aspect)
-        assert np.allclose(ghost.calibration(BOX, m), cal)
+        assert np.allclose(ghost.calibration(BOX, m).model3(), cal.model3())
         # the same world: on any landscape picture the box's height is the same
         if aspect >= 1.0:
             assert ndc(vp, corners)[:, 1] == pytest.approx(c[:, 1], abs=1e-9)

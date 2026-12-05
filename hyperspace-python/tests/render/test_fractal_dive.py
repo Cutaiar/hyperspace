@@ -155,9 +155,10 @@ def _long_dive(name: str, levels: int, rate: float = 2.0, dt: float = 0.1,
 def _host(name: str, pose) -> SimpleNamespace:
     s = _view(name, pan=[0.04, -0.03])
     wd = W.World.default()
-    wd.objects["shape"].offset = pose
+    wd.sync({"shape.1": W.Pose()})
+    wd.objects["shape.1"].offset = pose
     wd.box = (2.9, 1.65, 1.0)
-    wd.home("shape", W.shape_home(s.zoom, s.pan))
+    wd.sync({"shape.1": s.pose})
     return SimpleNamespace(view=_deck(s), world=wd)
 
 
@@ -167,16 +168,16 @@ def _grab_host(name: str, pose=None, **kw) -> SimpleNamespace:
     for k, v in kw.items():
         setattr(s, k, v)
     wd = W.World.default()
+    wd.sync({"shape.1": W.Pose()})
     if pose is not None:
-        wd.objects["shape"].offset = pose
+        wd.objects["shape.1"].offset = pose
     wd.box = (2.9, 1.65, 1.0)                     # a 16:9 output through the default eye
-    wd.home("shape", W.shape_home(s.zoom, s.pan))
+    wd.sync({"shape.1": s.pose})
     return SimpleNamespace(view=_deck(s), world=wd)
 
 
 def _drawn_off(h):
-    obj = h.world.objects["shape"]
-    return shapeframe.drawn_offset(shape_of(h.view), h.world.offset_matrix("shape"), obj.bounded)
+    return shapeframe.drawn_offset(shape_of(h.view), h.world, "shape.1")
 
 
 def _drawn(h, x_top) -> np.ndarray:
@@ -189,7 +190,7 @@ def _drawn(h, x_top) -> np.ndarray:
         x = (x - (1.0 - r) * spec.centres[k]) / r
     off = _drawn_off(h)
     P, _, _, _ = fractal.walk(spec, s, WD, HT, off).place(x)
-    m = geometry.model_matrix(s.zoom, s.pan, off)
+    m = geometry.posed_model(s.pose, off)
     return P @ m[:3, :3].T + m[:3, 3]
 
 
@@ -198,8 +199,8 @@ def _app_frame(h) -> None:
     physics: nothing moves the offset but a crossing)."""
     app._space(h, None)
     app._reroot(h, None)
-    if h.world.objects["shape"].bounded:
-        h.world.home("shape", W.shape_home(shape_of(h.view).zoom, shape_of(h.view).pan))
+    if h.world.objects["shape.1"].bounded:
+        h.world.sync({"shape.1": shape_of(h.view).pose})
     app._fly(h, None)
 
 
@@ -295,8 +296,8 @@ def test_a_grabbed_view_dives_and_reroots_without_a_jump(name):
     for _ in range(120):
         app._space(h, None)
         fractal.centre(shape_of(h.view), None, _drawn_off(h), 0.1)
-        if h.world.objects["shape"].bounded:
-            h.world.home("shape", W.shape_home(shape_of(h.view).zoom, shape_of(h.view).pan))
+        if h.world.objects["shape.1"].bounded:
+            h.world.sync({"shape.1": shape_of(h.view).pose})
         before, path = _drawn(h, X), list(shape_of(h.view).dive.path)
         app._reroot(h, None)
         app._fly(h, None)
@@ -405,7 +406,7 @@ def test_a_shape_that_is_no_fractal_is_left_alone():
     assert shape_of(h.view).dive.inside
     shape_of(h.view).form = 3
     _app_frame(h)
-    assert h.world.objects["shape"].bounded and not shape_of(h.view).dive.inside
+    assert h.world.objects["shape.1"].bounded and not shape_of(h.view).dive.inside
 
 
 @BOTH
@@ -433,7 +434,7 @@ def test_a_wheel_notch_that_takes_the_view_back_outside_holds_the_middle():
     while s.dive.inside and out < 200:               # notches out until it fits again
         z0, x0, last = s.zoom, s.pan[0], s.dive.last
         app._zoom_about(reg["shape.1.scale"], reg["shape.1.position.x"], reg["shape.1.position.y"],
-                        _deck(s),
+                        s,
                         -0.2, WD / 2, HT / 2, WD, HT)
         reg.apply()
         s.integrate(1 / 60)
@@ -464,7 +465,7 @@ def test_a_wheel_zoom_at_the_middle_inside_a_dive_is_about_the_middle():
     x, path = _under_middle(s), list(s.dive.path)
     assert fractal.about_middle(s)
     app._zoom_about(reg["shape.1.scale"], reg["shape.1.position.x"], reg["shape.1.position.y"],
-                    _deck(s),
+                    s,
                     -1.0, WD / 2, HT / 2, WD, HT)               # a notch out, at the middle
     _frame_reg(s, reg, 1 / 60)
     assert s.dive.path == path
@@ -477,7 +478,7 @@ def test_a_wheel_zoom_outside_a_fractal_is_about_the_cursor_as_before():
     reg = _reg(s)
     assert not fractal.about_middle(s)
     app._zoom_about(reg["shape.1.scale"], reg["shape.1.position.x"], reg["shape.1.position.y"],
-                    _deck(s),
+                    s,
                     -1.0, WD / 2, HT / 2, WD, HT)
     reg.apply()
     f = s.zoom / 1.3
@@ -537,9 +538,9 @@ def test_an_object_is_never_rerooted(name):
         _app_frame(h)
         if shape_of(h.view).dive.path:
             seen = True
-            assert shape_of(h.view).dive.inside and not h.world.objects["shape"].bounded
+            assert shape_of(h.view).dive.inside and not h.world.objects["shape.1"].bounded
     assert seen
-    assert not shape_of(h.view).dive.inside and h.world.objects["shape"].bounded
+    assert not shape_of(h.view).dive.inside and h.world.objects["shape.1"].bounded
 
 
 @pytest.mark.slow
@@ -557,8 +558,8 @@ def test_nothing_jumps_going_in_down_and_out(name, pose):
     crossings = reroots = 0
     for f in [1.12] * 45 + [1 / 1.12] * 45:
         shape_of(h.view).zoom *= f
-        if h.world.objects["shape"].bounded:
-            h.world.home("shape", W.shape_home(shape_of(h.view).zoom, shape_of(h.view).pan))
+        if h.world.objects["shape.1"].bounded:
+            h.world.sync({"shape.1": shape_of(h.view).pose})
         fractal.centre(shape_of(h.view), None, _drawn_off(h))     # (the zoom about the middle)
         before = _drawn(h, X)
         inside, path = shape_of(h.view).dive.inside, list(shape_of(h.view).dive.path)

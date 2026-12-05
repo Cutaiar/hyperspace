@@ -1955,8 +1955,8 @@ def _shape_place(r: Registry, st: ShapeState) -> None:
     # in
     r.continuous(f"{SHAPE}.scale", "Scale", *_attr(st, "zoom"), lo=0.005, hi=200.0, log=True,
                  fmt=lambda v: f"{v:.2f}×" if v >= 0.1 else f"{v:.3f}×", group=g)
-    # the scale and the position are the shape's world scale and place
-    # (geometry.model_matrix) — the hands stay where the performer is and
+    # the scale and the position are the shape's pose (`view.Placed`, what the
+    # world places it by) — the hands stay where the performer is and
     # only the shape grows or moves. The position is in world units, the
     # shape's unit circumradius (y positive down). The turn and the
     # position are declared by the one helper a point cloud's pose is

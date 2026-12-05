@@ -33,6 +33,7 @@ from .geometry import (
     is_3d,
     pose_angles,
     rot_matrix,
+    turn_matrix,
     view_angles,
 )
 from .world import Pose, qmul, rot3
@@ -433,31 +434,125 @@ class CameraState:
 DEFAULT_CAMERA = CameraState()
 
 
-@dataclass
-class CloudState:
-    """One point-cloud node's values (`cloud.<n>.*`:
-    `params.declare_nodes`), read once a frame by the renderer
-    (`ViewState.nodes`, `graph.Frame.state`). A shape with only vertices,
-    so its pose carries the shape's own names — `zoom` (its scale:
-    `cloud.<n>.scale`, the cloud's units in the world's), `yaw`, `pitch`,
-    `pan` (world units, y down) — and the shape's code reads them unchanged
-    (`field.field`, `Renderer._copies_of`, `geometry.turn_matrix`). Its
-    look: `size` a point's radius in logical px, `bright`, `colors`. Its
-    copies are an instancing node's (`InstancesState`). The defaults draw a
-    cloud at the origin, 0.3 of its units a world unit, unturned."""
+def _turn_quat(yaw: float, pitch: float) -> np.ndarray:
+    """The unit quaternion (x, y, z, w) of `geometry._turn3`'s turn: `yaw`
+    about y, then `pitch` about x."""
+    qy = np.array([0.0, math.sin(yaw / 2.0), 0.0, math.cos(yaw / 2.0)])
+    qx = np.array([math.sin(pitch / 2.0), 0.0, 0.0, math.cos(pitch / 2.0)])
+    return qmul(qx, qy)
 
-    size: float = 2.0            # a point's radius, logical px
-    scale: float = 0.3           # the cloud's units → world units (shape radii)
-    bright: float = 1.0          # × the point's colour
-    colors: bool = True          # the cloud's own colours; off (or none): white
-    yaw: float = 0.0             # its turn, as shape.1.yaw / pitch turn the shape
-    pitch: float = 0.0
-    pan: list[float] = field(default_factory=lambda: [0.0, 0.0])
+
+def _turn_angles(q) -> tuple[float, float]:
+    """(yaw, pitch) of a turn `_turn_quat` makes, each in [−π, π]: its 3×3
+    is Rx(pitch)·Ry(yaw), whose first row is (cos yaw, 0, sin yaw) and
+    whose middle column is (0, cos pitch, sin pitch)."""
+    m = rot3(q)
+    return math.atan2(m[0, 2], m[0, 0]), math.atan2(m[2, 1], m[1, 1])
+
+
+class Placed:
+    """A geometry node's placement in the world, by its params' names, over
+    its `pose` (a `world.Pose`: what the world places it by, `World.sync`)
+    and `turned` (the angles last written, below). The params read it as
+    `zoom` (its scale), `pan` (its position's x and y, world units, y
+    positive down: the pose's y negated, so a stored or routed pan keeps
+    its direction) and `yaw`, `pitch` (its orientation: the turn yaw about
+    y, then pitch, `geometry._turn3`'s). The angles last written are kept
+    beside the quaternion they made (`turned`), so a value set reads back
+    the same bits while the orientation is the one it wrote."""
+
+    pose: Pose
+    turned: tuple | None
 
     @property
     def zoom(self) -> float:
-        """Its scale, by the shape's name for it (`field.field` reads `zoom`)."""
-        return self.scale
+        """Its scale: the pose's."""
+        return self.pose.scale
+
+    @zoom.setter
+    def zoom(self, v: float) -> None:
+        pose = self.pose
+        self.pose = Pose(pose.position, pose.ql, pose.qr, float(v))
+
+    @property
+    def pan(self) -> list[float]:
+        """Its position on the plane through the origin, world units, y
+        positive down: the pose's x and its y negated. A new list: write it
+        whole (`pan = …`), never an item of it."""
+        x, y = self.pose.position[:2]
+        return [float(x), 0.0 - float(y)]
+
+    @pan.setter
+    def pan(self, v) -> None:
+        pose = self.pose
+        at = pose.position.copy()
+        at[0], at[1] = float(v[0]), 0.0 - float(v[1])
+        self.pose = Pose(at, pose.ql, pose.qr, pose.scale)
+
+    def _angles(self) -> tuple[float, float]:
+        t = self.turned
+        if t is not None and np.array_equal(t[2], self.pose.ql):
+            return t[0], t[1]
+        return _turn_angles(self.pose.ql)
+
+    def _turn(self, yaw: float, pitch: float) -> None:
+        q = _turn_quat(yaw, pitch)
+        pose = self.pose
+        self.pose = Pose(pose.position, q, q, pose.scale)
+        self.turned = (yaw, pitch, self.pose.ql.copy())
+
+    @property
+    def yaw(self) -> float:
+        """Its turn about y, radians: of the pose's orientation."""
+        return self._angles()[0]
+
+    @yaw.setter
+    def yaw(self, v: float) -> None:
+        self._turn(v, self._angles()[1])
+
+    @property
+    def pitch(self) -> float:
+        """Its turn about x after the yaw, radians: of the pose's orientation."""
+        return self._angles()[1]
+
+    @pitch.setter
+    def pitch(self, v: float) -> None:
+        self._turn(self._angles()[0], v)
+
+    def turn(self) -> np.ndarray:
+        """Its orientation as a 3×3 (column vectors), as the CPU turns its
+        points (`geometry.turn_matrix` of `yaw` and `pitch`)."""
+        return turn_matrix(*self._angles())
+
+
+@dataclass
+class CloudState(Placed):
+    """One point-cloud node's values (`cloud.<n>.*`:
+    `params.declare_nodes`), read once a frame by the renderer
+    (`ViewState.nodes`, `graph.Frame.state`). A shape with only vertices,
+    placed as the shape is (`Placed`): its `pose`, read by the shape's
+    names, `zoom` (its scale, `scale` too: `cloud.<n>.scale`, the cloud's
+    units in the world's), `yaw`, `pitch`, `pan` (`cloud.<n>.pan.*`, world
+    units, y down). Its look: `size` a point's radius in logical px,
+    `bright`, `colors`. Its copies are an instancing node's
+    (`InstancesState`). The defaults draw a cloud at the origin, 0.3 of
+    its units a world unit, unturned."""
+
+    size: float = 2.0            # a point's radius, logical px
+    bright: float = 1.0          # × the point's colour
+    colors: bool = True          # the cloud's own colours; off (or none): white
+    # its placement: 0.3 of the cloud's units a world unit (a shape radius)
+    pose: Pose = field(default_factory=lambda: Pose(scale=0.3))
+    turned: tuple | None = field(default=None, repr=False)
+
+    @property
+    def scale(self) -> float:
+        """The cloud's units → world units: its pose's scale (`zoom`)."""
+        return self.zoom
+
+    @scale.setter
+    def scale(self, v: float) -> None:
+        self.zoom = v
 
     @property
     def screen_strokes(self) -> bool:
@@ -634,24 +729,8 @@ class SegmentState:
     learn: float = 3.0
 
 
-def _turn_quat(yaw: float, pitch: float) -> np.ndarray:
-    """The unit quaternion (x, y, z, w) of `geometry._turn3`'s turn: `yaw`
-    about y, then `pitch` about x."""
-    qy = np.array([0.0, math.sin(yaw / 2.0), 0.0, math.cos(yaw / 2.0)])
-    qx = np.array([math.sin(pitch / 2.0), 0.0, 0.0, math.cos(pitch / 2.0)])
-    return qmul(qx, qy)
-
-
-def _turn_angles(q) -> tuple[float, float]:
-    """(yaw, pitch) of a turn `_turn_quat` makes, each in [−π, π]: its 3×3
-    is Rx(pitch)·Ry(yaw), whose first row is (cos yaw, 0, sin yaw) and
-    whose middle column is (0, cos pitch, sin pitch)."""
-    m = rot3(q)
-    return math.atan2(m[0, 2], m[0, 0]), math.atan2(m[2, 1], m[1, 1])
-
-
 @dataclass(eq=False)
-class ShapeState(writes.Observed):
+class ShapeState(Placed, writes.Observed):
     """The shape node's state (`shape.1.*`: `params.NODE_PARAMS["shape"]`),
     stored in `ViewState.nodes` under its id and read once a frame by the
     renderer: which shape (`form`), its look, its spin, its placement (a
@@ -659,12 +738,10 @@ class ShapeState(writes.Observed):
 
     The placement is `pose`: its scale, its position (world units, y up)
     and its orientation (the pose's pair of quaternions, qL = qR: a 3D
-    turn). The params read it by their names — `zoom` (`shape.1.scale`),
-    `pan` (`shape.1.position.x/.y`, y positive down, the pose's y negated)
-    and `yaw`, `pitch` (`shape.1.yaw`, `.pitch`: the turn yaw about y, then
-    pitch, `geometry._turn3`'s). The angles last written are kept beside
-    the quaternion they made (`turned`), so a value set reads back the
-    same bits while the orientation is the one it wrote.
+    turn), what the world places its object by (`world.World.sync`). The
+    params read it by their names (`Placed`): `zoom` (`shape.1.scale`),
+    `pan` (`shape.1.position.x/.y`, y positive down) and `yaw`, `pitch`
+    (`shape.1.yaw`, `.pitch`).
 
     The spin is a 4D turn of its own, apart from the pose: the six plane
     angles `ang`, which `integrate` moves at `speed` × `RATE` × `rate`
@@ -721,8 +798,8 @@ class ShapeState(writes.Observed):
     # called PLANEDRIVE
     rate: list[float] = field(default_factory=lambda: [1.0] * 6)
     ang: list[float] = field(default_factory=lambda: [0.0] * 6)
-    # its placement in the world: scale about the world origin, position in
-    # world units (the unit circumradius), orientation (geometry.model_matrix)
+    # its placement in the world (`Placed`): scale about the world origin,
+    # position in world units (the unit circumradius), orientation
     pose: Pose = field(default_factory=Pose)
     # (yaw, pitch, the qL they made): the angles last written
     turned: tuple | None = field(default=None, repr=False)
@@ -730,63 +807,6 @@ class ShapeState(writes.Observed):
     # `fractal.step` re-roots zoom and pan through it each frame, so the zoom
     # never runs out. Empty for every other shape; not saved
     dive: Dive = field(default_factory=Dive)
-
-    # ---- the placement, by the params' names
-    @property
-    def zoom(self) -> float:
-        """Its scale (`shape.1.scale`): the pose's."""
-        return self.pose.scale
-
-    @zoom.setter
-    def zoom(self, v: float) -> None:
-        pose = self.pose
-        self.pose = Pose(pose.position, pose.ql, pose.qr, float(v))
-
-    @property
-    def pan(self) -> list[float]:
-        """Its position on the plane through the origin (`shape.1.position.x`,
-        `.y`), world units, y positive down: the pose's x and its y negated.
-        A new list: write it whole (`pan = …`), never an item of it."""
-        x, y = self.pose.position[:2]
-        return [float(x), 0.0 - float(y)]
-
-    @pan.setter
-    def pan(self, v) -> None:
-        pose = self.pose
-        at = pose.position.copy()
-        at[0], at[1] = float(v[0]), 0.0 - float(v[1])
-        self.pose = Pose(at, pose.ql, pose.qr, pose.scale)
-
-    def _angles(self) -> tuple[float, float]:
-        t = self.turned
-        if t is not None and np.array_equal(t[2], self.pose.ql):
-            return t[0], t[1]
-        return _turn_angles(self.pose.ql)
-
-    def _turn(self, yaw: float, pitch: float) -> None:
-        q = _turn_quat(yaw, pitch)
-        pose = self.pose
-        self.pose = Pose(pose.position, q, q, pose.scale)
-        self.turned = (yaw, pitch, self.pose.ql.copy())
-
-    @property
-    def yaw(self) -> float:
-        """Its turn about y (`shape.1.yaw`), radians: of the pose's orientation."""
-        return self._angles()[0]
-
-    @yaw.setter
-    def yaw(self, v: float) -> None:
-        self._turn(v, self._angles()[1])
-
-    @property
-    def pitch(self) -> float:
-        """Its turn about x after the yaw (`shape.1.pitch`), radians: of the
-        pose's orientation."""
-        return self._angles()[1]
-
-    @pitch.setter
-    def pitch(self, v: float) -> None:
-        self._turn(self._angles()[0], v)
 
     @classmethod
     def at(cls, zoom: float = 1.0, pan=(0.0, 0.0), yaw: float = 0.0, pitch: float = 0.0,

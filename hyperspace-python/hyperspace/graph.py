@@ -132,7 +132,7 @@ import numpy as np
 from . import crops as _crops
 from . import fx as _fx
 from .field import SHAPE_EXTENT
-from .geometry import EYE_NEAR, eye_matrix, model_matrix, turn_matrix
+from .geometry import EYE_NEAR, eye_matrix, posed_model, turn_matrix
 from .outputs import View
 from .view import (
     BODYMASK_FEATHER,
@@ -183,6 +183,7 @@ from .view import (
     node_owner,  # noqa: F401 — re-exported (patches, graphview)
     pattern_of,
 )
+from .world import aligned
 
 # port types: a colour picture at the frame's size, a one-channel mask at
 # its maker's size, or draw calls (a geometry, drawn by its scene or layer).
@@ -3426,8 +3427,9 @@ class Shape(Node):
 
 class Hands(Node):
     """The hands as geometry: `Ghost`'s styles (`hands.<n>.style`:
-    `hands_parts` … `marionette_parts`) in the shared camera
-    (`ghost.shared_camera`: the eye and the Leap calibration). `run`
+    `hands_parts` … `marionette_parts`) placed by their world pose (the
+    Leap calibration, `ghost.calibration`, ∘ the world's offset on the
+    node's object) in the scene's camera. `run`
     settles the frame's poses once (`Ghost.settle`: the fades stepped, the
     camera fitted) for every draw of them; `draw` puts them into the bound
     framebuffer as solid geometry — the scene's, before the see-through
@@ -3462,9 +3464,11 @@ class Hands(Node):
         w, h = frame.size
         r = frame.r
         frame.data[self.name] = None
+        world = getattr(r, "world", None)
+        offset = world.offset(self.name) if world is not None and hasattr(world, "offset") else None
         try:
             frame.data[self.name] = self.ghost(frame).settle(
-                frame.t, max(w, 1) / max(h, 1), self.camera(frame))
+                frame.t, max(w, 1) / max(h, 1), self.camera(frame), offset)
         except Exception as e:  # noqa: BLE001 — a malformed skeleton costs the hands only
             r._hands_failed(e, frame.target, frame.vp, ghost=self.ghost(frame))
 
@@ -3647,14 +3651,14 @@ CLOUD_WAITING = "{role}: waiting for points"
 class PointCloud(Node):
     """A point-cloud geometry, a shape with only vertices: the latest frame
     of ``cloud:<role>`` (`Renderer.cloud_source.clouds`) — `role` the device
-    its entry names, "" none — as round points in the shared camera. Posed
-    as the shape is, by the shape's own code (`view.CloudState` has the
+    its entry names, "" none — as round points in the shared camera. A world
+    object placed as the shape is (`view.CloudState` is `view.Placed`, the
     shape's names), and copied by an instancing node wired after it
     (`Instances`): each copy of `Renderer._copies_of` (the field's rows,
     about the cloud's pose, culled by its turned box) draws the cloud once
-    at its centre and scale, the cloud's pose (the scale `cloud.<n>.scale`,
-    the pan `cloud.<n>.pan.*`) placing the field, each copy turned by
-    `geometry.turn_matrix` (`cloud.<n>.yaw` / `.pitch`, the shape's
+    at its centre and scale, the cloud's world pose (`placement`: the scale
+    `cloud.<n>.scale`, the pan `cloud.<n>.pan.*`) placing the field, each copy
+    turned by its pose's orientation (`cloud.<n>.yaw` / `.pitch`, the shape's
     turntable). Solid, like the hands: drawn into the scene before the
     see-through shape, depth tested and depth written. `size` is each
     point's radius in logical px (a whole number of framebuffer pixels
@@ -3698,34 +3702,45 @@ class PointCloud(Node):
 
     def placement(self, frame: Frame, box: np.ndarray, copies: InstancesState | None = None
                   ) -> tuple[np.ndarray, np.ndarray, Any]:
-        """Where this frame draws the cloud: the view-projection of the camera
-        it is drawn through (`seen_by`), the
-        cloud's turn (3×3) and its copies' rows `(cx, cy, scale, alpha)` in
+        """Where this frame draws the cloud, by its world pose (its node's
+        pose ∘ the world's offset on its object, `world.World.placed`): the
+        view-projection of the camera it is drawn through (`seen_by`) with the
+        world's offset about the cloud's position in it, the cloud's turn
+        (3×3, its pose's) and its copies' rows `(cx, cy, scale, alpha)` in
         the world — `copies` (an instancing node's state; None one copy)
         about the cloud's pose (`Renderer._copies_of`, culled by `box`, the
-        cloud's lo and hi in its own units, turned), the pose then applied."""
+        cloud's lo and hi in its own units, turned), the pose's scale and
+        position then applied."""
         st = self.state(frame)
         copies = ONE_COPY if copies is None else copies
         w, h = frame.size
         cam = seen_by(frame, self)
         vp = eye_matrix(frame.w, frame.h, cam.pose, cam.fov)
-        turn = turn_matrix(float(st.yaw), float(st.pitch))
+        turn = st.turn()
         corners = np.array([[x, y, z] for x in box[:, 0] for y in box[:, 1]
                             for z in box[:, 2]], dtype=np.float64) @ turn.T
         # (Fit gives each copy room for the cloud's own widest reach, as
         # it gives a shape room for any shape's: `field.SHAPE_EXTENT` per
         # unit of radius, the radius the turned box's farthest corner)
         reach = float(np.linalg.norm(corners, axis=1).max()) if len(corners) else 1.0
-        zoom = max(float(st.zoom), 1e-3)
-        inst = frame.r._copies_of(copies, w, h, corners, vp, frame.dpr,
-                                  model_matrix(zoom, st.pan), place=st,
+        pose = st.pose
+        zoom = max(float(pose.scale), 1e-3)
+        world = getattr(frame.r, "world", None)
+        offset = world.offset(self.name) if world is not None and hasattr(world, "offset") else None
+        off = aligned(offset, pose.ql)
+        model = posed_model(pose, off)
+        inst = frame.r._copies_of(copies, w, h, corners, vp, frame.dpr, model, place=st,
                                   extent=SHAPE_EXTENT * max(reach, 1e-3), camera=cam)
         if len(inst):
-            # the rows are about the cloud's pose: placed by it, into the world
+            # the rows are about the cloud's pose: placed by its scale and
+            # position, into the world
             inst = np.array(inst, dtype=np.float64)
-            inst[:, 0] = inst[:, 0] * zoom + float(st.pan[0])
-            inst[:, 1] = inst[:, 1] * zoom - float(st.pan[1])
+            inst[:, 0] = inst[:, 0] * zoom + float(pose.position[0])
+            inst[:, 1] = inst[:, 1] * zoom + float(pose.position[1])
             inst[:, 2] = inst[:, 2] * zoom
+        if off is not None:
+            # the world's offset, about the cloud's position: model · plain⁻¹
+            vp = vp @ model @ np.linalg.inv(posed_model(pose))
         return vp, turn, inst
 
     def draw(self, frame: Frame, copies: InstancesState | None = None) -> None:

@@ -65,7 +65,7 @@ def middle(h, w, hh):
     its pixel there."""
     s, spec = h.view, fractal.spec_of(shape_of(h.view).form)
     off = drawn_off(h)
-    m = geometry.model_matrix(s.zoom, s.pan, off)
+    m = geometry.posed_model(s.pose, off)
     P = np.linalg.solve(m[:3, :3], -m[:3, 3])
     wf = s.zoom * P + np.array([s.pan[0], -s.pan[1], 0.0])
     q = np.r_[wf, 0.0] - np.array([s.pan[0], -s.pan[1], s.dive.z, s.dive.w])
@@ -76,8 +76,7 @@ def middle(h, w, hh):
 
 
 def drawn_off(h):
-    obj = h.world.objects["shape"]
-    return shapeframe.drawn_offset(h.view, h.world.offset_matrix("shape"), obj.bounded)
+    return shapeframe.drawn_offset(shape_of(h.view), h.world, "shape.1")
 
 
 def px(h, x_top, w, hh):
@@ -87,7 +86,7 @@ def px(h, x_top, w, hh):
         x = (x - (1.0 - spec.ratio) * spec.centres[k]) / spec.ratio
     off = drawn_off(h)
     P, _, _, _ = fractal.walk(spec, s, w, hh, off).place(x)
-    m = geometry.model_matrix(s.zoom, s.pan, off)
+    m = geometry.posed_model(s.pose, off)
     c = geometry.eye_matrix(w, hh) @ np.r_[P[0] @ m[:3, :3].T + m[:3, 3], 1.0]
     return None if c[3] <= geometry.EYE_NEAR else np.array([c[0] / c[3], c[1] / c[3]]) * (w / 2, hh / 2)
 
@@ -111,7 +110,8 @@ def run(out: Path, w: int, hh: int, seconds: float) -> None:
             s.ang = [0.3, 0.7, 1.1, 0.2, 0.0, 0.1]
             s.yaw, s.pitch, s.zoom, s.pan = 0.45, 0.3, 1.0, [0.03, -0.02]
             world = W.World.default()
-            world.objects["shape"].offset = pose
+            world.sync({"shape.1": W.Pose()})
+            world.objects["shape.1"].offset = pose
             world.box = tuple(box)
             h = SimpleNamespace(view=s, world=world)
             spec = fractal.FRACTALS[name]
@@ -122,9 +122,9 @@ def run(out: Path, w: int, hh: int, seconds: float) -> None:
                 diving = hold <= f < dive_end
                 if diving:
                     s.zoom *= rate
-                obj = world.objects["shape"]
+                obj = world.objects["shape.1"]
                 if obj.bounded:
-                    world.home("shape", W.shape_home(s.zoom, s.pan))
+                    world.sync({"shape.1": s.pose})
                 x, before = middle(h, w, hh)
                 path, inside, last = list(s.dive.path), s.dive.inside, s.dive.last
                 app._space(h, None)
@@ -135,7 +135,7 @@ def run(out: Path, w: int, hh: int, seconds: float) -> None:
                     if before is not None and after is not None:
                         jumps.append(float(np.linalg.norm(after - before)))
                 if obj.bounded:
-                    world.home("shape", W.shape_home(s.zoom, s.pan))
+                    world.sync({"shape.1": s.pose})
                 if f >= dive_end and not obj.bounded:
                     # the flight: what the grip's physics would do to the space
                     t = (f - dive_end) / FPS
