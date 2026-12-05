@@ -25,6 +25,7 @@ from hyperspace.library import (
     read_layout,
 )
 
+from . import shapeids
 from .graphmigrate import CAMERA_NODES, EYE_IDS, is_look_id
 from .loadables import Show
 
@@ -99,8 +100,9 @@ def install_tidy(doc: dict) -> dict | None:
     """An install file (``hyperspace.install/1``) in today's ids: its tuning
     renamed (`renamed_tuning`) and less what no save writes (`saved_tuning`),
     the retired module groups and the old scene out of `modules` (`NO_INSTALL_MODULES`),
-    and the camera node out of
-    its `layout` (either id, `CAMERA_NODES`: the camera is the look's). None
+    the camera node out of
+    its `layout` (either id, `CAMERA_NODES`: the camera is the look's) and
+    the shape's canvas id `shape.1` there (`shapeids.rename`). None
     when there is nothing to change (or `doc` is no install file)."""
     if not isinstance(doc, dict) or doc.get("schema") != INSTALL_SCHEMA:
         return None
@@ -118,6 +120,8 @@ def install_tidy(doc: dict) -> dict | None:
             out[LAYOUT] = rest
         else:
             out.pop(LAYOUT)
+    if isinstance(out.get(LAYOUT), dict):
+        out[LAYOUT] = {shapeids.rename(k): v for k, v in out[LAYOUT].items()}
     return None if out == doc else out
 
 

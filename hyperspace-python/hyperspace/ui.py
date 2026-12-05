@@ -2187,7 +2187,7 @@ class Panel:
 
     def _lane_plane(self, i: int) -> str:
         """The meter tooltip's suffix: which rotation planes lane `i` drives,
-        read from the live table's ``rot.rate.*`` rows — none, no suffix. A
+        read from the live table's ``shape.1.rate.*`` rows — none, no suffix. A
         push row has a direction (the sign of its depth); a position row
         only names the plane."""
         router = self.router
@@ -2195,7 +2195,7 @@ class Panel:
             return ""
         planes = []
         for b in router.table.of("lane"):
-            if b.index == i and b.enabled and b.target.startswith("rot.rate."):
+            if b.index == i and b.enabled and b.target.startswith("shape.1.rate."):
                 plane = b.target.rsplit(".", 1)[-1]
                 if b.op == "push":
                     plane += " forward" if b.value >= 0 else " reverse"
@@ -2223,17 +2223,17 @@ class Panel:
         return changed
 
     def _shape_combo(self) -> bool:
-        """view.shape as a menu grouped by kind (geometry.menu): 4D, 3D and
+        """shape.1.form as a menu grouped by kind (geometry.menu): 4D, 3D and
         Scenes, each in families — regular polytopes, Platonic solids … —
         in index order. The index stays the shape's identity — a loadable patch
         holds it — so only the menu groups them."""
-        a = self.reg["view.shape"]
+        a = self.reg["shape.1.form"]
         p = self._real(a)
         cur = int(p.base)
         changed = False
         imgui.set_next_item_width(-1)
         # as tall as the window allows: the groups are the point of it
-        if imgui.begin_combo("##view.shape", p.names[cur], imgui.ComboFlags_.height_largest):
+        if imgui.begin_combo("##shape.1.form", p.names[cur], imgui.ComboFlags_.height_largest):
             section = None
             for sec, fam, ids in menu():
                 if sec != section:
@@ -2884,6 +2884,10 @@ class Panel:
             self._check(f"{pre}.hands", "hands")
             beside(check_w(THROUGH_WORDS))
             self._through_check(frame, sl.n, slots, bus_cuts)
+            if sl.n == 1 and f"{pre}.cut_through" in self.reg:
+                # overlay mode's: the window it floats is output 1's
+                beside(check_w("cut-through"))
+                self._check(f"{pre}.cut_through", "cut-through")
             # the mirror: two ticks at the right of the dim row,
             # or of the "shows:" line when the output has no dim of its own
             # (with rows, a window's flips are on its display's row)
@@ -3075,9 +3079,9 @@ class Panel:
         self._view_hero()
         self._section("view", "view")
         self._shape_combo()
-        self._fader("view.bright")
-        self._fader("view.speed")
-        self._fader("view.depth4")
+        self._fader("shape.1.bright")
+        self._fader("shape.1.speed")
+        self._fader("shape.1.depth4")
         imgui.spacing()
         # the plane keys tile the row, solid red while a plane spins
         kw = (imgui.get_content_region_avail().x
@@ -3093,30 +3097,30 @@ class Panel:
             inert = held and name.endswith("W")
             if inert:
                 imgui.push_style_var(imgui.StyleVar_.alpha, 0.35)
-            self._lit_button(f"view.plane.{name}", name, v.planes[p], width=kw)
+            self._lit_button(f"shape.1.plane.{name}", name, v.planes[p], width=kw)
             if inert:
                 imgui.pop_style_var()
                 if imgui.is_item_hovered():
                     tooltip(f"{name} does nothing now: {held}")
-        self._check("view.points")
-        for pid in ("view.lines", "view.rotate", "view.faces", "view.three_d"):
+        self._check("shape.1.points")
+        for pid in ("shape.1.lines", "shape.1.rotate", "shape.1.faces", "shape.1.three_d"):
             beside(check_w(self.reg[pid].label))
             self._check(pid)
         # the two layers' opacities, side by side, and at the
         # row's end the strokes in world space (grow with the zoom) or screen
         # space — one row, so a field's rows fit beneath
         sp = imgui.get_style().item_spacing.x
-        strokes_w = check_w(self.reg["view.screen_strokes"].label)
+        strokes_w = check_w(self.reg["shape.1.screen_strokes"].label)
         half = (imgui.get_content_region_avail().x - strokes_w - 2 * sp) / 2
         if half < SLIDER_MIN:       # a narrow pane: the two share the row, the check under
             half = (imgui.get_content_region_avail().x - sp) / 2
-        self._slider("view.points_alpha", half)
+        self._slider("shape.1.points_alpha", half)
         imgui.same_line()
-        self._slider("view.lines_alpha", half)
+        self._slider("shape.1.lines_alpha", half)
         beside(strokes_w)
-        self._check("view.screen_strokes")
+        self._check("shape.1.screen_strokes")
         if v.faces:                 # the faces' opacity only while there are faces
-            self._slider("view.faces_opacity", imgui.get_content_region_avail().x)
+            self._slider("shape.1.faces_opacity", imgui.get_content_region_avail().x)
         # the count, and Fit beside it: whole copies only, framed to the screen
         fit_w = imgui.calc_text_size("Fit").x + imgui.get_frame_height() + 2 * imgui.get_style(
             ).item_inner_spacing.x
@@ -3154,7 +3158,7 @@ class Panel:
         if imgui.begin_table("##rot.rate", 2, imgui.TableFlags_.sizing_stretch_same):
             for name in PLANES:
                 imgui.table_next_column()
-                self.half(f"rot.rate.{name}", name, label_w=32)
+                self.half(f"shape.1.rate.{name}", name, label_w=32)
             imgui.end_table()
 
     def _page_faces(self, dt: float) -> None:

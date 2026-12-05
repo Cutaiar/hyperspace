@@ -171,7 +171,7 @@ and the file is left as it is (`older_form`).
                             #   at load (one note when the file wrote it), unless the list has a
                             #   midi-out carrying that role already. What a sink
                             #   sends is the meta controller's sink rows in bindings.json
-                            #   ("param:view.bright" or "lane:3" → "bridge:3"):
+                            #   ("param:shape.1.bright" or "lane:3" → "bridge:3"):
                             #   ROUTING's sinks, or right-click → Learn sink ▸.
                             #   A bridge's send becomes those rows the first launch
                             #   the bridge is on with none (one note); then the

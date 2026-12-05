@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.bindings/7",
+ "schema": "hyperspace.bindings/8",
  "profile": "apc40",
  "bindings": [
   {"source": "key:RIGHT", "target": "view.shape", "op": "step"},

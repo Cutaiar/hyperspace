@@ -38,7 +38,7 @@ differs: undoing one slider sets one param. It never calls
 What is watched (`watched`): a param that is persisted, not an alias, not
 a trigger, and not in `EXCLUDED_GROUPS` (the clock: a tap burst rewrites
 `tempo.bpm` on every tap, slower than the settle time). The integrated
-angles (`rot.phase.*`), selections, the panel's own state, transport and
+angles (`shape.1.phase.*`), selections, the panel's own state, transport and
 the meta controller's output settings are all `persist=False`.
 
 **Three stacks**: one `Undo` per
@@ -89,7 +89,7 @@ state was taken — a strip's values never land on another band. A load
 step carries the layout in its marks and puts it back first.
 
 **A move written another way**: a fractal's dive
-writes camera.zoom's and camera.pan's bases every frame it runs
+writes shape.1.scale's and shape.1.position's bases every frame it runs
 (`Param.follow`: a re-root, the dive rate, the settle) — the same picture, not
 an edit. The watcher reads a base less what `follow` moved it (`_drift`), so
 a running dive makes no step and keeps none open: two edits a second apart
@@ -165,7 +165,7 @@ def alike(a, b) -> bool:
     dirty dot compares with (library.py): a base a performer
     took and gave back differs from the file's in its last bits only, and
     that is not an edit — one detent of any param is far outside it. A
-    whole number in a file (`"camera.zoom": 1`) is a number like any
+    whole number in a file (`"shape.1.scale": 1`) is a number like any
     other here: it compares with the float base the same way."""
     if a == b:                            # the usual case, at dict-compare cost
         return True

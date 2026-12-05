@@ -80,7 +80,7 @@ from hyperspace.schema import (
     wire_end,
 )
 
-from . import backdrops, idrule
+from . import backdrops, idrule, shapeids
 from . import oldsection as O
 from .oldsection import wired_kind
 
@@ -145,10 +145,15 @@ SIXTEEN = 16
 # `/17` is `/16` with every hands node `hands.<n>` from 1 and declared by
 # its entry (hands 1 too), its params `hands.<n>.<key>` (no `ghost`), the
 # room's mirror the tracker's `hands.mirror`, and a channel's params
-# `channel.<c>.<key>` (no `media`) (`idrule.loadable`, `idrule.hands_entry`).
-# What every save writes
+# `channel.<c>.<key>` (no `media`) (`idrule.loadable`, `idrule.hands_entry`)
 SEVENTEEN_SCHEMA = f"{LOADABLE_KIND}/17"
 SEVENTEEN = 17
+# `/18` is `/17` with the shape node `shape.1`, its params `shape.1.<key>`
+# (no `view`, `rot`, `camera` or `fx` head), its pose, fractal settings and
+# dive in its state (`state` → `shape.1`), no `view.cut_through` (each
+# output's) and no pan marker (`shapeids.loadable`). What every save writes
+EIGHTEEN_SCHEMA = f"{LOADABLE_KIND}/18"
+EIGHTEEN = 18
 SAVE_SCHEMA = SEVENTEEN_SCHEMA
 # an old section's first backdrop, which an effect placed after the scene sat after
 OLD_BACKDROP = "backdrop"
@@ -3564,4 +3569,9 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
     # and the words a wired frame's reader passed over, left out
     doc, stale_notes = stale_entries(doc)
     migrate_notes += stale_notes
+    if version is None or version < EIGHTEEN:
+        # the shape's names, last: every step above reads and writes the old
+        doc = shapeids.loadable(doc, migrate_notes)
+        from_show = {shapeids.rename(k) for k in from_show}
+        doc = {**doc, "schema": EIGHTEEN_SCHEMA}
     return Forward(doc, tuple(notes), tuple(migrate_notes), migrated, frozenset(from_show))

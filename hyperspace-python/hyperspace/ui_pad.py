@@ -391,7 +391,7 @@ def says(panel, c: gamepad.Control, b: Binding | None) -> str:
 
 
 def label(panel, c: gamepad.Control, b: Binding | None) -> str:
-    """The hover: "LB · view.shape · Shape · pad LB", then how to change
+    """The hover: "LB · shape.1.form · Shape · pad LB", then how to change
     it; a free axis names the app's own hand on it, a dark control says
     it is free."""
     said = says(panel, c, b)

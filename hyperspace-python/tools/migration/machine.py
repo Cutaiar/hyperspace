@@ -41,7 +41,7 @@ from typing import Any
 from hyperspace import config, surfaces
 from hyperspace.hands import core as hands_core
 
-from . import idrule
+from . import idrule, shapeids
 
 # the old device tables, in their poll order: (section, kind, role; None: the
 # MIDI profile's name), and whether the kind was off with nothing said
@@ -185,6 +185,12 @@ _SCAN = re.compile(r'#[^\n]*|"(?:[^"\\\n]|\\.)*"|\'[^\'\n]*\'|^[ \t]*\[\[?[^\]\n
 _SEND_TABLES = ("[[devices]]", "[bridge]")
 
 
+def _source(x: Any) -> Any:
+    """A device's send in today's ids: every node by the id rule
+    (`idrule.source`), the shape's params `shape.1.<key>` (`shapeids.rename`)."""
+    return shapeids.rename(idrule.source(x))
+
+
 def _sends_lifted(data: dict) -> dict:
     """Parsed config `data` with each device's `send` by the id rule."""
     out = copy.deepcopy(data)
@@ -192,8 +198,8 @@ def _sends_lifted(data: dict) -> dict:
     def lift(t: Any) -> None:
         if isinstance(t, dict) and "send" in t:
             send = t["send"]
-            t["send"] = ([idrule.source(x) for x in send] if isinstance(send, list)
-                         else idrule.source(send))
+            t["send"] = ([_source(x) for x in send] if isinstance(send, list)
+                         else _source(send))
     for e in out.get("devices") or ():
         lift(e)
     lift(out.get("bridge"))
@@ -214,7 +220,8 @@ def _same(a: Any, b: Any) -> bool:
 def sends_text(text: str) -> tuple[str, list[str]]:
     """config.toml `text` with each device's `send` — a `[[devices]]` entry's
     or the old `[bridge]` table's — naming a node's param by the id rule
-    (`idrule.source`: ``"param:delay.hz"`` → ``"param:delay.1.hz"``), whichever
+    (`_source`: ``"param:delay.hz"`` → ``"param:delay.1.hz"``,
+    ``"param:camera.zoom"`` → ``"param:shape.1.scale"``), whichever
     way its strings are quoted; every other byte, comments and other values
     included, as it is; and a note per id that moved. A ValueError, in words,
     when the rewrite would not mean what it should."""
@@ -244,9 +251,9 @@ def sends_text(text: str) -> tuple[str, list[str]]:
             continue
         if token[0] in "\"'" and (depth or armed):
             value = tomllib.loads(f"v = {token}")["v"]
-            new = idrule.source(value)
+            new = _source(value)
             if new != value:
-                notes.append(f"send {value} is {new} (each node numbered from 1)")
+                notes.append(f"send {value} is {new} (today's ids)")
                 out.append(text[pos:m.start()] + json.dumps(new))
                 pos = m.end()
             if not depth:
@@ -391,7 +398,7 @@ def surfaces_doc(doc: dict) -> dict | None:
 
 def devices_doc(doc: dict) -> dict | None:
     """A shared device list's document (or this Mac's copy of it) with each
-    entry's `send` naming its params by the id rule (`idrule.source`); None
+    entry's `send` naming its params by the id rule (`_source`); None
     when none moves."""
     out = copy.deepcopy(doc)
     entries = [e for e in out.get("devices") or () if isinstance(e, dict)]
@@ -400,9 +407,9 @@ def devices_doc(doc: dict) -> dict | None:
     for e in entries:
         send = e.get("send")
         if isinstance(send, list):
-            e["send"] = [idrule.source(x) for x in send]
+            e["send"] = [_source(x) for x in send]
         elif isinstance(send, str):
-            e["send"] = idrule.source(send)
+            e["send"] = _source(send)
     return None if out == doc else out
 
 

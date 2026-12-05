@@ -49,10 +49,10 @@ uniform gets the index. Every effect also gets four params
 of its own: ``on``, ``mix`` (wet/dry against its input), ``speed`` (the
 rate its clock ``u_phase`` runs at — integrated here, so a lane riding
 the speed never jumps the phase; on the signed exponential taper
-`T_SPEED`, stop in the middle, ±8× at the ends) and ``blend``. One more
-param is declared here and is no effect's: ``fx.face_map`` (how the faces
-show a picture wired into them, the shape's). There is no bypass or mix
-over every effect: each runs at its own settings.
+`T_SPEED`, stop in the middle, ±8× at the ends) and ``blend``. The state also holds
+the shape's ``shape.1.face_map`` (how the faces show a picture wired into
+them), declared with the shape's params. There is no bypass or mix over
+every effect: each runs at its own settings.
 
 **No shader multiplies time by a param**: ``u_phase * u_drift`` shifts the
 field by ``phase × Δdrift`` — whole screens, hours into a set — on one
@@ -119,7 +119,7 @@ from .view import GRAPH_WORDS, EffectState, node_name, note_effect_files
 FX_DIR = Path(__file__).parent / "shaders" / "fx"
 LIB_FILE = "_lib.glsl"          # helpers prepended to every effect; not an effect
 BLENDS = ["mix", "add", "screen", "multiply"]
-FACE_MAPS = ["per face", "screen"]   # fx.face_map's choices: how the faces show their picture
+FACE_MAPS = ["per face", "screen"]   # shape.1.face_map's choices: how the faces show their picture
 PER_FACE, SCREEN = 0, 1
 # the per-effect params' names — and `order` / `target`, retired
 # but still in old loadable patches as `fx.<file>.order`: a uniform of either
@@ -742,7 +742,7 @@ class FxState(writes.Observed):
 
     def __init__(self, directory: Path | str = FX_DIR):
         self.dir = Path(directory)
-        self.face_map = PER_FACE # fx.face_map — how the faces show a picture wired into them
+        self.face_map = PER_FACE # shape.1.face_map — how the faces show a picture wired into them
         self._t_last: float | None = None      # the frame time of the last advance_to
         self.specs: dict[str, EffectSpec] = {}
         self.files: dict[str, EffectSpec] = {}  # every file on disk, held or not
@@ -1028,20 +1028,13 @@ class FxState(writes.Observed):
 
 def declare(r, fx: FxState, names: set[str] | None = None) -> None:
     """Each effect node's params on registry `r`, `<node id>.<key>` (group
-    `fx`), and `fx.face_map`: everything, or with `names` just those nodes'
+    `fx`): everything, or with `names` just those nodes'
     (a file changed shape on reload, a graph landed). Bindings to an id that
     goes away go dormant, as for a deleted band."""
     g = "fx"
     if names is None:
         for pid in [p.id for p in r if p.group == g]:
             r.remove(pid)
-        # DEBT: world-viewstate-is-not-a-view
-        r.enum("fx.face_map", "Faces show", lambda: getattr(fx, "face_map", PER_FACE),
-               lambda x: setattr(fx, "face_map", x), FACE_MAPS, group=g,
-               tip="How a picture wired into the faces sits on the shape: per face, every "
-                   "face carries the whole picture and it turns with the shape; screen, "
-                   "the faces are windows onto one picture that stays still while the "
-                   "shape moves across it.")
         names = set(fx.specs)
     for name in sorted(names):
         # this node's own ids, `<name>.<key>` (a key has no dot: its black

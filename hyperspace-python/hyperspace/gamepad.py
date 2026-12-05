@@ -124,8 +124,8 @@ LEARN_TRAVEL = 0.4
 # the sticks' default camera job (`steer`), each axis while no route
 # names it: the left stick orbits,
 # the right stick's Y zooms, its X rides the W planes' rate multipliers
-# (rot.rate.*W, the 4D spin) and the triggers ride depth4
-ORBIT_PER_S = 2.2     # camera.yaw / pitch, radians a second at full throw
+# (shape.1.rate.*W, the 4D spin) and the triggers ride depth4
+ORBIT_PER_S = 2.2     # shape.1.yaw / pitch, radians a second at full throw
 ZOOM_OCTAVES_PER_S = 1.2
 W_PLANES = ("XW", "YW", "ZW")
 W_RATE_PER_S = 2.0    # rate units a second at full throw (a plane's default is 1×)
@@ -1341,12 +1341,12 @@ def steer(pad, router, reg, dt: float, routed=None, scheme: str = "axis") -> Non
     """The sticks' default camera job:
     each axis **while no route names it** (`router.claimed("axis")`, an
     `axis:LX` row takes its stick off the job) writes a relative move on
-    the base — the left stick orbits (`camera.yaw` / `pitch`), the right
-    stick's Y zooms about centre (`camera.zoom`), its X rides the three W
+    the base — the left stick orbits (`shape.1.yaw` / `pitch`), the right
+    stick's Y zooms about centre (`shape.1.scale`), its X rides the three W
     planes' rates together (the 4D spin), the triggers ride depth4 in its
     own log space (LT out, RT in). The pad's feel (`desk.pad.feel`,
     motion.py, `router.felt`) runs on the axis lanes first; off, they are
-    read as they are. `reg` is the parameter registry (`reg["camera.yaw"]`,
+    read as they are. `reg` is the parameter registry (`reg["shape.1.yaw"]`,
     duck-typed); nothing here imports the package. Nothing while no pad
     is on."""
     if pad is None or not pad.on:
@@ -1370,18 +1370,18 @@ def steer(pad, router, reg, dt: float, routed=None, scheme: str = "axis") -> Non
     lx = free(AX_LX, axis(AX_LX))
     ly = free(AX_LY, axis(AX_LY))
     if lx:
-        reg["camera.yaw"].nudge(lx * ORBIT_PER_S * dt)
+        reg["shape.1.yaw"].nudge(lx * ORBIT_PER_S * dt)
     if ly:
-        reg["camera.pitch"].nudge(ly * ORBIT_PER_S * dt)
+        reg["shape.1.pitch"].nudge(ly * ORBIT_PER_S * dt)
     zoom_v = free(AX_RY, axis(AX_RY))
     if zoom_v:
-        reg["camera.zoom"].scale(2.0 ** (-zoom_v * ZOOM_OCTAVES_PER_S * dt))
+        reg["shape.1.scale"].scale(2.0 ** (-zoom_v * ZOOM_OCTAVES_PER_S * dt))
     # right-stick X rides the three W planes' rates together (the 4D
     # spin): right speeds them up, left slows them through 0 into reverse
     w_v = free(AX_RX, axis(AX_RX))
     if w_v:
         for plane in W_PLANES:
-            reg[f"rot.rate.{plane}"].nudge(w_v * W_RATE_PER_S * dt)
+            reg[f"shape.1.rate.{plane}"].nudge(w_v * W_RATE_PER_S * dt)
     d4 = free(AX_RT, trigger(AX_RT)) - free(AX_LT, trigger(AX_LT))
     if d4:
-        ride_depth(reg["view.depth4"], d4 * DEPTH_OCTAVES_PER_S * dt)
+        ride_depth(reg["shape.1.depth4"], d4 * DEPTH_OCTAVES_PER_S * dt)

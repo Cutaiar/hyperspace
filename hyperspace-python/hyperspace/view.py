@@ -1,4 +1,4 @@
-"""The view — the live object the view, rotation and camera params write.
+"""The view — the live object the shape's params (`shape.1.*`) and the faces' write.
 
 `ViewState` mirrors the reference's S object (its render-relevant fields),
 holds every id-rule node's and effect node's state in its one store (`ViewState.nodes`, the
@@ -147,7 +147,11 @@ class SwitchState:
 # (`node_owner`). A keyed node's black is clear is stored under
 # `<node id>.key` (`key_state_id`), its knobs `<node id>.key.<knob>`.
 ID_RULE_KINDS = ("composite", "switch", "delay", "resize", "matte", "cut", "segment",
-                 "handmask", "bodymask", "cloud")
+                 "handmask", "bodymask", "cloud", "shape")
+# the shape node, `shape.1`: a frame holds one (`patches.ONE_PER_FRAME`), and its
+# params are `shape.1.<key>` (its form, look, spin, pose, fractal controls)
+SHAPE_KIND = "shape"
+SHAPE = "shape.1"
 # a keyed node's black is clear knobs, in the panel's order
 KEY_KNOBS = ("level", "soft", "measure", "feather", "keep", "invert", "ramp")
 _ID_RULE_PARAM = re.compile(rf"(?:{'|'.join(ID_RULE_KINDS)})\.[1-9][0-9]*(?=\.)")
@@ -192,6 +196,16 @@ EFFECT_DIR = Path(__file__).parent / "shaders" / "fx"
 _EFFECT_PARAM = re.compile(r"([a-z][a-z0-9_]*)\.([1-9][0-9]*)\.([a-z0-9_]*[a-z_][a-z0-9_]*)")
 _OLD_EFFECT_KEY = re.compile(rf"[a-z][a-z0-9_]*(?:\.slot\.[1-9][0-9]*)?\.key\."
                              rf"(?:{'|'.join(KEY_KNOBS)})")
+# the shape's params before the rule (`before_id_rule`)
+_OLD_SHAPE_IDS = frozenset({
+    "shape.1.form", "shape.1.face_map", "shape.1.reset_w", "shape.1.scale", "shape.1.position.x", "shape.1.position.y",
+    "shape.1.yaw", "shape.1.pitch", "shape.1.reset",
+    *(f"view.{k}" for k in ("bright", "speed", "depth4", "points", "lines", "points_alpha",
+                            "lines_alpha", "screen_strokes", "frac_detail", "frac_far",
+                            "frac_near", "frac_dive", "frac_top", "frac_additive", "faces",
+                            "faces_opacity", "three_d", "rotate")),
+    *(f"{head}.{p}" for head in ("view.plane", "rot.rate", "rot.phase")
+      for p in ("XY", "XZ", "YZ", "XW", "YW", "ZW"))})
 # effect files met beyond the shipped folder (`note_effect_files`: a test
 # rig's own folder, a file added while the app runs)
 _NOTED: set[str] = set()
@@ -240,10 +254,14 @@ def before_id_rule(pid: object) -> bool:
     as `key.<node>.<knob>` or under a bare effect (`acid.key.level`). No
     param of this build has such an id; a stored one is the migration's to
     lift (`tools/migration/idrule.py`). So is a hands node's under `ghost`
-    (`ghost.alpha`, `ghost.2.alpha`, the room's `ghost.mirror`) and a
-    channel's under `media` (`media.a.rate`)."""
+    (`ghost.alpha`, `ghost.2.alpha`, the room's `ghost.mirror`), a
+    channel's under `media` (`media.a.rate`) and the shape's under `view`,
+    `rot` and `camera` (`shape.1.bright`, `shape.1.rate.XY`, `shape.1.scale`,
+    `shape.1.face_map`: `tools/migration/shapeids.py`)."""
     if not isinstance(pid, str):
         return False
+    if pid in _OLD_SHAPE_IDS:
+        return True
     head, dot, rest = pid.partition(".")
     if head == "ghost" and dot and rest:
         return True
@@ -352,7 +370,7 @@ class CloudState:
     scale: float = 0.3           # the cloud's units → world units (shape radii)
     bright: float = 1.0          # × the point's colour
     colors: bool = True          # the cloud's own colours; off (or none): white
-    yaw: float = 0.0             # its turn, as camera.yaw / pitch turn the shape
+    yaw: float = 0.0             # its turn, as shape.1.yaw / pitch turn the shape
     pitch: float = 0.0
     pan: list[float] = field(default_factory=lambda: [0.0, 0.0])
     instances: int = 1           # its copies, as the shape's (view.instances …)
@@ -503,7 +521,9 @@ class SegmentState:
 
 @dataclass
 class ViewState(writes.Observed):
-    """Mirror of the reference's S object (render-relevant fields)."""
+    """The deck's live look: the node store (`nodes`) and, beside it, the
+    shape node's values (`shape.1.*`: its form, look, spin and pose), the
+    faces' and the copies' — the fields the renderer reads."""
 
     shape: int = 3
     speed: float = 0.30
@@ -517,7 +537,7 @@ class ViewState(writes.Observed):
     points_alpha: float = 1.0
     # where the strokes' weight lives.
     # False (the default) — world space: the line width and the point
-    # radius are × camera.zoom, so a stroke grows and shrinks with the shape
+    # radius are × the shape's scale (`shape.1.scale`), so a stroke grows and shrinks with the shape
     # True — screen space: they keep their pixel weight
     # whatever the zoom
     screen_strokes: bool = False
@@ -536,7 +556,7 @@ class ViewState(writes.Observed):
     # a fractal's dive, in levels a second (× 1 / ratio each), signed:
     # a velocity on the zoom, integrated by `fractal.step`, so a route on it
     # dives without end and a negative one climbs back out to the whole shape.
-    # The look's own: saved and routable (`view.frac_dive`)
+    # The look's own: saved and routable (`shape.1.frac_dive`)
     frac_dive: float = 0.0
     playing: bool = True
     planes: list[bool] = field(default_factory=lambda: [False, False, True, True, False, False])
@@ -550,10 +570,9 @@ class ViewState(writes.Observed):
     three_d: bool = False        # hold a 4D shape's pose, turn it on in 3D (integrate)
     held: bool = False           # whether body is the held pose (three_d, as integrate last saw it)
     body: object = None          # a 4D shape's turn before its angles (4×4), None for none
-    cut_through: bool = True     # overlay only: fills lower the window's alpha (render.py)
-    # camera.zoom / camera.pan are the shape's world transform
-    # (geometry.model_matrix): its scale about the world origin and its
-    # position in world units (the unit circumradius; pan.y positive down)
+    # the shape's scale and position (`shape.1.scale`, `shape.1.position.*`):
+    # its world transform (geometry.model_matrix), its scale about the world
+    # origin and its position in world units (the unit circumradius; y positive down)
     zoom: float = 1.0
     pan: list[float] = field(default_factory=lambda: [0.0, 0.0])
     # where the view is inside a self-similar shape (fractal.py): the host's
@@ -603,7 +622,7 @@ class ViewState(writes.Observed):
     # from the loadable patch's graph: params.declare_scenes) — scene name → its
     # eye; the first scene's is this view's `eye_*`
     eyes: dict[str, EyeState] = field(default_factory=dict)
-    # modulation targets (params.py rot.rate.* / pattern.mod.*): per-plane
+    # modulation targets (params.py shape.1.rate.* / pattern.mod.*): per-plane
     # rate multipliers and the face patterns' inputs — 1.0 is the undriven
     # look; an audio lane routed to them (routing.py) is what the reference
     # called PLANEDRIVE and u_bands (here the u_mod[8] uniform)

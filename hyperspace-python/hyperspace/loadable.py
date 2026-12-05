@@ -1,8 +1,8 @@
 """The loadable patch: one file that holds everything a performance moment is.
-A save writes ``hyperspace.loadable/15`` (`SAVE_SCHEMA`), and a load reads
+A save writes ``hyperspace.loadable/18`` (`SAVE_SCHEMA`), and a load reads
 that schema only.
 
-  {"schema": "hyperspace.loadable/15", "name": "TRIP", "note": "…",
+  {"schema": "hyperspace.loadable/18", "name": "TRIP", "note": "…",
    "values": {id: base, …},            the patch part (params.PARTS)
    "routes": [row, …],                 the performer rows (routing.Binding)
    "desk":   [row, …],                 the APC40's patch layer (routing.Binding)
@@ -40,15 +40,16 @@ written by a save when any is cut, in the dirty dot and in a load's undo step,
 and what the renderer reads (`bus_source` is the loadable patches,
 `graph.bus_cuts_of` reads `bus_cuts`).
 
-**The one orbit camera**: a loadable patch is a complete look, so the camera
-is all of it: `camera.*` (the shape's pose and scale in the world) and
-`eye.*` (the eye it is seen through), landed like any value, and the **spin's
-pose**: every save writes the six `rot.phase.*` (`params.POSE_IDS`) under
-``"pose"`` (`POSE_KEY`, beside ``values``, which stays the bases: a phase is
-no base), `view.body` folded in (`ViewState.pose`), and a load **sets** the
-turn there (`set_pose`), so the same loadable patch opens on the same turn. A
-file with no pose (one the migration rewrote: `headless.resave`) leaves the
-turn spinning.
+**The shape's state**: a loadable patch is a complete look, so the shape's
+scale, turn and place (`shape.1.scale`, `shape.1.yaw` …, `shape.1.position.*`)
+and the eye it is seen through (`eye.*`) land like any value; what of the
+shape is no base is under ``"state"`` → ``"shape.1"`` (`STATE_KEY`): the
+**spin's pose**, every save's six plane angles by plane name (`POSE_KEY`: a
+phase is no base, so ``values`` stays the bases), `view.body` folded in
+(`ViewState.pose`), which a load **sets** (`set_pose`), so the same loadable
+patch opens on the same turn; the fractal's settings (`FRACTAL_KEY`) and
+where the view is inside it (`DIVE_KEY`). A file with no pose (one the
+migration rewrote: `headless.resave`) leaves the turn spinning.
 
 One file per loadable patch, ``<library>/loadable/<slug>.json``: one tier,
 every loadable patch the user's (nothing ships, nothing is "factory", nothing
@@ -167,6 +168,7 @@ from .params import (  # noqa: F401 — UNITS, POSE_IDS…: re-exported, loadabl
     POSE_IDS,
     RESIZE_GROUP,
     SEGMENT_GROUP,
+    SHAPE,
     SHARED_META_GROUPS,
     SWITCH_GROUP,
     UNITS,
@@ -196,25 +198,25 @@ BUS_KEY = schema.BUS_KEY
 # what the controllers point at, `nodemode.NodeMode`'s JSON; no
 # key: nothing does
 NODE_MODE_KEY = nodemode.KEY
-# the spin's pose, `{"rot.phase.XY": angle, …}` — the
-# six `POSE_IDS` in radians — beside `values` (a phase moves every frame: it
-# is no base, so `values` stays the bases' snapshot)
+# the shape's state beyond its bases, `{"shape.1": {"pose": …, "fractal": …,
+# "dive": …}}`, each key optional
+STATE_KEY = "state"
+# the spin's pose, `{"XY": angle, …}` — the six planes' angles in radians, by
+# plane name (`POSE_IDS` in order) — in the shape's state (a phase moves
+# every frame: it is no base, so `values` stays the bases' snapshot)
 POSE_KEY = "pose"
 # where a view is inside its fractal — the cells it has gone
 # into, its depth, and inside its own turn and room placement
-# (`fractal.Dive.to_json`). Optional: written only while the view is inside a
-# fractal, so every other loadable patch saves byte for byte as it did; no
-# schema of its own, as node mode's
+# (`fractal.Dive.to_json`), in the shape's state. Optional: written only
+# while the view is inside a fractal
 DIVE_KEY = "dive"
 # a fractal's own settings — the FRACTAL section's Detail,
-# Reach and Near (`view.frac_detail`, `view.frac_far`, `view.frac_near`), and
-# Dive (`view.frac_dive`), `{"detail", "far", "near",
-# "dive"}`. Optional: written only while the look's shape is a fractal, so
-# every other look saves byte for byte as before; a load with none — or a key
-# with no "dive" — sets the fractal's own (1, 0, 0, 0)
+# Reach and Near (`shape.1.frac_detail`, `.frac_far`, `.frac_near`), and
+# Dive (`shape.1.frac_dive`), `{"detail", "far", "near", "dive"}`, in the
+# shape's state. Optional: written only while the look's shape is a fractal;
+# a load with none — or a key with no "dive" — sets the fractal's own (1, 0, 0, 0)
 FRACTAL_KEY = "fractal"
-FRACTAL_IDS = {"detail": "view.frac_detail", "far": "view.frac_far", "near": "view.frac_near",
-               "dive": "view.frac_dive"}
+FRACTAL_IDS = {k: f"{SHAPE}.frac_{k}" for k in ("detail", "far", "near", "dive")}
 FRACTAL_OWN = {"detail": 1.0, "far": 0.0, "near": 0.0, "dive": 0.0}
 FRACTAL_PIDS = frozenset(FRACTAL_IDS.values())
 # what a load says of a pose it could not read (six numbers, by `POSE_IDS`)
@@ -269,15 +271,22 @@ def pose_angle(a: float) -> float:
     return r + 0.0
 
 
+def shape_state(doc: Any) -> dict:
+    """A file's shape state (`STATE_KEY` → `shape.1`): {} for none."""
+    state = doc.get(STATE_KEY) if isinstance(doc, dict) else None
+    got = state.get(SHAPE) if isinstance(state, dict) else None
+    return got if isinstance(got, dict) else {}
+
+
 def read_pose(pose: Any) -> list[float] | None:
-    """A file's pose section: its six `rot.phase.*`
-    angles in `POSE_IDS` order, each a finite number — else None (no pose,
-    or not all of one: the load says so and leaves the turn spinning)."""
+    """A file's pose: its six planes' angles by plane name, in `PLANES`
+    order, each a finite number — else None (no pose, or not all of one:
+    the load says so and leaves the turn spinning)."""
     if not isinstance(pose, dict):
         return None
     out: list[float] = []
-    for pid in POSE_IDS:
-        v = pose.get(pid)
+    for plane in PLANES:
+        v = pose.get(plane)
         if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
             return None
         out.append(float(v))
@@ -1014,8 +1023,9 @@ class LoadedPatch:
         # the pose is all six angles or none — a part
         # of one, or a value that is no finite number, is said and the turn
         # left spinning, as a file with no pose leaves it
-        turn = read_pose(doc.get(POSE_KEY))
-        if doc.get(POSE_KEY) is not None and turn is None:
+        own = shape_state(doc)
+        turn = read_pose(own.get(POSE_KEY))
+        if own.get(POSE_KEY) is not None and turn is None:
             notes.append(POSE_UNREAD)
         # the media section's bins, read now, landed with the
         # values; no section is every bin empty
@@ -1197,10 +1207,10 @@ class LoadedPatch:
         # 2¼. where the view is inside its fractal: the
         #     file's, for the shape it landed on; none, the top — a dive means
         #     something only under the camera it was made with
-        dive_note = self._land_dive(doc.get(DIVE_KEY))
+        dive_note = self._land_dive(shape_state(doc).get(DIVE_KEY))
         if dive_note:
             notes.append(dive_note)
-        notes += self._land_fractal(doc.get(FRACTAL_KEY))
+        notes += self._land_fractal(shape_state(doc).get(FRACTAL_KEY))
         # 2½. the bins: each channel opens what its slot names at
         #     the next frame's poll
         media = self.media
@@ -1326,11 +1336,7 @@ class LoadedPatch:
         held = schema.section_effects(doc[GRAPH_KEY])
         values = {k: v for k, v in values.items()
                   if schema.effect_of(k) in (None, *held)}
-        # the spin's pose, after the bases — every save
-        # (the migration's resave takes it back out of a file that had none:
-        # `headless.resave`)
-        pose = self._pose()
-        doc.update(values=values, **({POSE_KEY: pose} if pose else {}),
+        doc.update(values=values,
                    # (not a row a hot reload left standing on a meta param)
                    routes=[b.to_json() for b in table.routes()
                            if meta_row_refusal(b) is None],
@@ -1350,13 +1356,7 @@ class LoadedPatch:
         groups = self.live_groups()
         if groups:
             doc[GROUPS_KEY] = groups
-        # a view inside its fractal writes where it is
-        dive = self._dive_part()
-        if dive is not None:
-            doc[DIVE_KEY] = dive
-        frac = self._fractal_part()
-        if frac is not None:
-            doc[FRACTAL_KEY] = frac
+
         # a loadable patch that points at nothing writes nothing
         if self.node_mode:
             doc[NODE_MODE_KEY] = self.node_mode.to_json()
@@ -1364,13 +1364,29 @@ class LoadedPatch:
         media = self.media
         if media is not None:
             doc[MEDIA_KEY] = media.to_json()
+        # the shape's state, last: the spin's pose — every save (the
+        # migration's resave takes it back out of a file that had none:
+        # `headless.resave`) — a fractal's settings, and where a view inside
+        # it is
+        own: dict[str, Any] = {}
+        pose = self._pose()
+        if pose:
+            own[POSE_KEY] = pose
+        frac = self._fractal_part()
+        if frac is not None:
+            own[FRACTAL_KEY] = frac
+        dive = self._dive_part()
+        if dive is not None:
+            own[DIVE_KEY] = dive
+        if own:
+            doc[STATE_KEY] = {SHAPE: own}
         return doc
 
     def _fractal_part(self) -> dict | None:
         """The FRACTAL section's settings as a loadable patch keeps them, None
         while the look's shape (the param's base) is not a fractal."""
         reg = self.reg
-        p = reg.get("view.shape")
+        p = reg.get(f"{SHAPE}.form")
         if p is None or fractal.spec_of(int(p.base)) is None:
             return None
         if not all(pid in reg for pid in FRACTAL_IDS.values()):
@@ -1431,7 +1447,7 @@ class LoadedPatch:
         # a route may hold the live shape elsewhere) — a dive is saved for the
         # shape drawn, and lands on whichever of the two it names
         live = int(view.shape)
-        p = self.reg.get("view.shape")
+        p = self.reg.get(f"{SHAPE}.form")
         landed = int(p.base) if p is not None else live
         named = doc.get("shape") if isinstance(doc, dict) else None
         if named is not None and fractal.spec_of(live) is not None and SHAPES[live].name == named:
@@ -1459,13 +1475,13 @@ class LoadedPatch:
         return banks() if callable(banks) else {}
 
     def _pose(self) -> dict[str, float]:
-        """The spin's pose, the `pose` section: the view's six
-        angles, its body folded in (`ViewState.pose`), by `POSE_IDS` — none
+        """The spin's pose, the shape state's `pose`: the view's six
+        angles, its body folded in (`ViewState.pose`), by plane name — none
         on a registry with no view (a test's)."""
         view = getattr(self.reg, "view", None)
         if not callable(getattr(view, "pose", None)):
             return {}
-        return {pid: pose_angle(a) for pid, a in zip(POSE_IDS, view.pose(), strict=True)}
+        return {plane: pose_angle(a) for plane, a in zip(PLANES, view.pose(), strict=True)}
 
     def _values(self) -> dict[str, Any]:
         """The loadable patch's `values`: every performance base but the modifiers'

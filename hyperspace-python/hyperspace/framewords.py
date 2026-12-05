@@ -34,11 +34,11 @@ DREAM_LEVEL = 0.7  # the level of the dream's Fade: how much of it is laid over 
 # hands' layer over it and its guide, every output reading All outputs
 FACTORY_SECTION: dict[str, Any] = {
     "frame": "wired", "nodes": [{"kind": "hands"}],
-    "wires": [{"from": "shape", "to": "scene.geometry"},
+    "wires": [{"from": "shape.1", "to": "scene.geometry"},
               {"from": "scene", "to": "output.all.image"},
               {"from": "hands.1.layer", "to": "output.all.hands"},
               {"from": "hands.1.layer", "to": "output.all.guide"},
-              {"from": "pattern", "to": "shape.faces"},
+              {"from": "pattern", "to": "shape.1.faces"},
               {"from": "hands.1", "to": "hands.1.layer.hands"}]}
 
 

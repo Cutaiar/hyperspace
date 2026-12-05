@@ -127,12 +127,19 @@ def resave(path: Path, scratch: Path, *, library: Path | None = None,
         out = app.loaded_patch.save_as(name)
         if pose is None:
             try:
-                pose = loadable.POSE_KEY in json.loads(Path(path).read_text())
+                pose = loadable.POSE_KEY in loadable.shape_state(
+                    json.loads(Path(path).read_text()))
             except (OSError, ValueError, TypeError):
                 pose = True
         if not pose:
             doc = json.loads(out.read_text())
-            if doc.pop(loadable.POSE_KEY, None) is not None:
+            own = loadable.shape_state(doc)
+            if own.pop(loadable.POSE_KEY, None) is not None:
+                if not own:
+                    state = doc[loadable.STATE_KEY]
+                    state.pop(loadable.SHAPE, None)
+                    if not state:
+                        doc.pop(loadable.STATE_KEY)
                 out.write_text(loadable.dumps(doc))
         return out.read_bytes(), notes, name, unknown
     finally:

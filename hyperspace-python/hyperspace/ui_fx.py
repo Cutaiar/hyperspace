@@ -54,7 +54,7 @@ PATTERN = "→ pattern media"
 UNREACHED = "reaches nothing"
 UNFED = FED_BY_NOTHING      # nothing wired into its input, so never built (`graph.hungry`)
 # a picture port's sink → the group it ends in (an output, an aux: by name)
-_ENDS = {"shape.faces": FACES, "pattern.media": PATTERN,
+_ENDS = {"shape.1.faces": FACES, "pattern.media": PATTERN,
          "fx.image": RUN, "output.all.image": RUN}     # (a wired frame's run's end)
 IDLE_ALPHA = 0.45   # how much of an idle strip's rows shows through the veil
 # the idle notice's plate: its padding, and how much of the amber its ground and edge take
@@ -68,7 +68,7 @@ UNVEILED = frozenset({UNREACHED, UNFED, "mix 0"})
 # then the chip beside it, the param the chip sets and the chip's hover
 # (None: a fader mends it, not a click)
 IDLE = {
-    "faces off": ("it ends on the faces, and Faces is off", "faces on", "view.faces",
+    "faces off": ("it ends on the faces, and Faces is off", "faces on", "shape.1.faces",
                   "Switch the faces on (the Faces check in the view and faces sections)."),
 }
 
@@ -431,7 +431,7 @@ def why_idle(fx, name: str, faces_on: bool = True, reached: bool = True,
     says the effect draws. Where it is wired is the caller's to
     say — `reached` False for an effect whose paths reach nothing (it never
     runs), `faces_on` False for one that ends only on the faces while
-    `view.faces` is off (the faces draw nothing)."""
+    `shape.1.faces` is off (the faces draw nothing)."""
     v = fx.values[name]
     if not v["on"]:
         return "off"
