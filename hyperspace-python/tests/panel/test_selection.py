@@ -246,15 +246,16 @@ def test_an_lfo_nodes_view_is_its_whole_editor_its_scope_above_its_knobs(pane, m
 
 
 def test_the_clock_is_on_the_head_whatever_the_pane_shows(pane):  # noqa: F811
-    """Tempo is the meta controller's: tap, nudge, the bpm and the trigger sit on
-    GRAPH's head beside the decks, drawn on every view the pane shows, and a tap
-    there reaches the one clock."""
+    """Tempo is the meta controller's: the tap pad, the bpm steps, the meter and the
+    trigger sit at GRAPH's head's right, drawn on every view the pane shows, and a
+    press on the pad reaches the one clock."""
     r, d = pane
     for key in ("selection", "seq", "routing"):
         r.reg["ui.page"].set(PAGE_KEYS.index("graph" if key == "selection" else key))
         d.run(d.wait(2))
         assert ui_pane.showing(r.panel) == key
-        for pid in (ui_tempo.TAP, ui_tempo.TRIGGER, ui_tempo.BPM, f"{ui_tempo.NUDGE}.+"):
+        for pid in (ui_tempo.TAP, ui_tempo.TRIGGER, ui_tempo.METER, f"{ui_tempo.BPM}.+",
+                    f"{ui_tempo.BPM}.−"):
             assert pid in d.rects, (key, pid)
     assert "lfo" not in ui_pane.KEYS
     d.run(d.click(ui_tempo.TAP), d.park(), d.wait(1))
