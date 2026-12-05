@@ -539,22 +539,6 @@ class CutState:
     amount: float = 1.0
 
 
-# the hand mask (`handmask.<n>`): the camera its hands are seen through, by its
-# `camera` choice — 0 the hands layer's (the meta controller's reference eye,
-# where a hands layer laid over a picture draws them), k from 1 camera node
-# `camera.<k>` (what a scene that camera is wired into draws them through).
-# The choice names a camera up to `HANDMASK_CAMERAS`
-HANDMASK_CAMERAS = 16
-HANDMASK_CHOICES = ("layer", *(f"{CAMERA_KIND}.{k}" for k in range(1, HANDMASK_CAMERAS + 1)))
-
-
-def handmask_camera(choice: int) -> str | None:
-    """The camera node a hand mask's `camera` choice names (`HANDMASK_CHOICES`):
-    `camera.<k>` for k from 1, None for 0 (the hands layer's) or a choice out
-    of range."""
-    k = int(choice)
-    return f"{CAMERA_KIND}.{k}" if 1 <= k <= HANDMASK_CAMERAS else None
-
 HANDMASK_GROW = 64.0      # the most px a hand mask grows (or shrinks) its polygon by
 HANDMASK_FEATHER = 32.0   # the most px a hand mask's soft edge spans
 
@@ -563,15 +547,13 @@ HANDMASK_FEATHER = 32.0   # the most px a hand mask's soft edge spans
 class HandMaskState:
     """One hand mask's values (`handmask.<n>.*`: `params.declare_nodes`),
     read once a frame by the renderer (`ViewState.nodes`,
-    `graph.Frame.state`): `camera` an index into `HANDMASK_CHOICES` (the
-    camera the fingertips are projected through: the hands layer's, or a
-    camera node's, `handmask_camera`), `grow` px the polygon is
+    `graph.Frame.state`): `grow` px the polygon is
     pushed out (negative: pulled in), `feather` the soft edge's width in px
     (0: a one-pixel anti-aliased edge), `invert`. The defaults pass the
     quadrilateral the thumbs and index fingers make, as the hands layer
-    shows them. A value, never a rebuild."""
+    shows them. The camera it sees them through is a wire into its `camera`
+    (`graph.HandMaskNode`), no value. A value, never a rebuild."""
 
-    camera: int = 0
     grow: float = 0.0
     feather: float = 0.0
     invert: bool = False

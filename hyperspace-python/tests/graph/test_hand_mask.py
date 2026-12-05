@@ -20,7 +20,7 @@ from support.graph_wired import wired
 from hyperspace import ghost, masks
 from hyperspace import graph as G
 from hyperspace.outputs import Switches, View
-from hyperspace.view import DEFAULT_CAMERA, HANDMASK_CHOICES, SHAPE, HandMaskState, ShapeState
+from hyperspace.view import DEFAULT_CAMERA, SHAPE, HandMaskState, ShapeState
 
 HANDMASK = {"kind": "handmask"}
 CUT = {"kind": "cut"}
@@ -59,8 +59,6 @@ def test_the_polygon_is_the_four_fingertips_round_their_centre_through_the_chose
     for a, b in zip(pts, np.roll(pts, -1, axis=0), strict=True):
         assert a[0] == b[0] or a[1] == b[1]
 
-    assert HANDMASK_CHOICES[:3] == ("layer", "camera.1", "camera.2")
-    assert HandMaskState().camera == 0
     half = np.diag([0.5, 0.5, 1.0, 1.0])
     poses = [_pose("left", (-1, -1, 0), (-1, 1, 0)), _pose("right", (1, -1, 0), (1, 1, 0))]
     now = ghost.Settled(poses, FLAT, None, layer=(half, None))

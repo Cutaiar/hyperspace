@@ -18,7 +18,7 @@ params `pattern.1.<key>` (`patternids.fragment`), which ``/10`` is the first
 to promise, then each scene's camera node (`cameraids.fragment`), which
 ``/11`` is the first to promise, then each geometry's copies as an
 instancing node (`instanceids.fragment`), which ``/12`` is the first to
-promise, and last a hand mask's camera choice as `handmask.<n>.camera`
+promise, and last a hand mask's chosen camera as a wire into its `camera`
 (`handmaskids.fragment`), which ``/13`` is the first to promise. A step that renames a group patch's group (`cameraids.GROUPS`: the
 `camera` group of before ``/11`` is today's `transform`) runs only on a
 patch older than the version that renamed it, so a group named today is

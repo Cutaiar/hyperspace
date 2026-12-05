@@ -95,7 +95,6 @@ from .view import (
     DELAY_EVERY,
     DELAY_FRAMES_MAX,
     DELAY_HZ,
-    HANDMASK_CHOICES,
     HANDMASK_FEATHER,
     HANDMASK_GROW,
     HANDS_KIND,
@@ -2215,13 +2214,10 @@ def _cut_param(r: Registry, name: str, st: CutState, pid: str,
 
 # ---- the hand masks' values ----
 HANDMASK_GROUP = "handmask"
-_HANDMASK_KEYS = ("camera", "grow", "feather", "invert")
+_HANDMASK_KEYS = ("grow", "feather", "invert")
 
 
 _HANDMASK_TIPS = {
-    "camera": "The camera {name} sees the fingertips through: the hands layer's (where "
-              "hands laid over a picture are drawn), or a camera node's (where a scene "
-              "that camera is wired into draws the hands).",
     "grow": "Pushes {name}'s polygon out by this many pixels, or pulls it in (negative).",
     "feather": "The width of {name}'s soft edge, in pixels: 0 keeps a crisp edge.",
     "invert": "{name} passes outside the hands' polygon instead of inside it.",
@@ -2233,9 +2229,7 @@ def _handmask_param(r: Registry, name: str, st: HandMaskState, pid: str,
     label = f"{name} {key}"
     tip = _HANDMASK_TIPS[key].format(name=name)
     got = _attr(st, key)
-    if key == "camera":
-        r.enum(pid, label, *got, list(HANDMASK_CHOICES), group=HANDMASK_GROUP, tip=tip)
-    elif key == "invert":
+    if key == "invert":
         r.toggle(pid, label, *got, group=HANDMASK_GROUP, tip=tip)
     elif key == "grow":
         r.continuous(pid, label, *got, lo=-HANDMASK_GROW, hi=HANDMASK_GROW,

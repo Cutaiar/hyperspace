@@ -6,7 +6,8 @@ file as it is (`routing.refusal`). What lifts an older table lives here:
 
 - `migrate`: a ``/4`` … ``/11`` table the app read as it was with
   only its ids moved (`id_rule`, `shape_ids`, `pattern_ids`, `camera_ids`,
-  `instance_ids`, `handmask_ids`) and, unmarked, its depths retapered
+  `instance_ids`), a row on a hand mask's old camera choice dropped
+  (`handmask_ids`) and, unmarked, its depths retapered
   (`retaper_rows`); any other table of schema ``/1`` … ``/3`` or none, or a
   ``/7`` one the app refuses (an earlier build's holds ``pad_layout``), to the ``/12`` document
   the app reads. In order: a ``midi_map.json`` row read as a row
@@ -23,8 +24,8 @@ file as it is (`routing.refusal`). What lifts an older table lives here:
   after the remaps, which match the old ids) and the faces pattern's as
   `pattern.1.<key>` (`pattern_ids`), a scene's eye's as its camera's,
   `camera.<n>.<key>` (`camera_ids`), the copies' as their instancing
-  node's, `instances.<n>.<key>` (`instance_ids`), a hand mask's camera
-  choice as `handmask.<n>.camera` (`handmask_ids`); and a loadable patch's part (performer rows,
+  node's, `instances.<n>.<key>` (`instance_ids`), a row on a hand mask's
+  old camera choice dropped (`handmask_ids`); and a loadable patch's part (performer rows,
   patch-layer rows, ``macros``, ``values``) dropped: the file keeps the meta
   controller's rows only.
 - `from_midi_map`: a machine with no ``bindings.json`` but midi.py's
@@ -425,17 +426,17 @@ def instance_ids(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
 
 
 def handmask_ids(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
-    """Each row's target, and a sink row's ``param:<id>`` source, on a hand
-    mask's camera choice by its name today (`handmaskids.rename`:
-    ``handmask.1.eye`` → ``handmask.1.camera``). Returns (rows, a note per
-    row that moved)."""
+    """The rows less each one whose target, or sink `param:<id>` source, is
+    a hand mask's old camera choice (`handmaskids.old`: ``handmask.1.eye``),
+    which is a wire today and no param a row can drive or read. Returns
+    (rows, a note per row dropped)."""
     out, notes = [], []
     for b in rows:
-        target, source = handmaskids.rename(b.target), handmaskids.rename(b.source)
-        if (source, target) != (b.source, b.target):
-            notes.append(f"renamed {b.source} → {b.target} to {source} → {target} "
-                         "(a hand mask's camera choice)")
-            b = replace(b, source=source, target=target)
+        pid = next((x for x in (b.target, b.source) if handmaskids.old(x)), None)
+        if pid is not None:
+            notes.append(handmaskids.GONE.format(
+                what=f"the row {b.source} → {b.target}", pid=pid.removeprefix("param:")))
+            continue
         out.append(b)
     return out, notes
 

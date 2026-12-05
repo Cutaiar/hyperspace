@@ -187,15 +187,22 @@ _SCAN = re.compile(r'#[^\n]*|^[ \t]*\[\[?[^\]\n]*\]\]?|^[ \t]*(?:send|"send"|\'s
 _SEND_TABLES = ("[[devices]]", "[bridge]")
 
 
+# a send naming a hand mask's old camera choice: no param today, edited by hand
+SEND_GONE = ("send {send} names a hand mask's old camera choice, a wire into its camera "
+             "today: no param to send; the app refuses it until it is taken out of "
+             "config.toml")
+
+
 def _source(x: Any) -> Any:
     """A device's send in today's ids: every node by the id rule
     (`idrule.source`), the shape's params `shape.1.<key>` (`shapeids.rename`),
     the faces pattern's `pattern.1.<key>` (`patternids.rename`), a scene's
     eye's its camera's `camera.<n>.<key>` (`cameraids.rename`), the copies'
-    their instancing node's `instances.<n>.<key>` (`instanceids.rename`), a
-    hand mask's camera choice `handmask.<n>.camera` (`handmaskids.rename`)."""
-    return handmaskids.rename(instanceids.rename(
-        cameraids.rename(patternids.rename(shapeids.rename(idrule.source(x))))))
+    their instancing node's `instances.<n>.<key>` (`instanceids.rename`). A
+    hand mask's old camera choice is no param today: it is left as it is,
+    said (`sends_text`) and dropped from a shared list (`devices_doc`)."""
+    return instanceids.rename(
+        cameraids.rename(patternids.rename(shapeids.rename(idrule.source(x)))))
 
 
 def _table(header: str) -> str:
@@ -284,6 +291,8 @@ def sends_text(text: str) -> tuple[str, list[str]]:
         if token[0] in "\"'" and (depth or armed):
             value = tomllib.loads(f"v = {token}")["v"]
             new = _source(value)
+            if handmaskids.old(value):
+                notes.append(SEND_GONE.format(send=value))
             if new != value:
                 notes.append(f"send {value} is {new} (today's ids)")
                 out.append(text[pos:m.start()] + json.dumps(new))
@@ -448,7 +457,9 @@ def devices_doc(doc: dict) -> dict | None:
     for e in entries:
         send = e.get("send")
         if isinstance(send, list):
-            e["send"] = [_source(x) for x in send]
+            e["send"] = [_source(x) for x in send if not handmaskids.old(x)]
+        elif isinstance(send, str) and handmaskids.old(send):
+            del e["send"]
         elif isinstance(send, str):
             e["send"] = _source(send)
     return None if out == doc else out

@@ -143,7 +143,6 @@ from .view import (
     DELAY_BEATS,
     DELAY_EVERY,
     GRAPH_WORDS,
-    HANDMASK_CHOICES,
     HANDMASK_FEATHER,
     HANDMASK_GROW,
     HANDS_KIND,
@@ -177,7 +176,6 @@ from .view import (
     ResizeState,
     SegmentState,
     effect_owner,  # noqa: F401 — re-exported (graphview, patches)
-    handmask_camera,
     key_state_id,
     node_name,
     node_owner,  # noqa: F401 — re-exported (patches, graphview)
@@ -1381,6 +1379,8 @@ SCENE_TAKES_CAMERA = ("{dst} takes a camera (camera.1, camera.2 …): what the s
                       "seen through")
 HANDMASK_TAKES_HANDS = ("{dst} takes a hands node (hands.1, hands.2 …): the fingertips its "
                         "polygon is made of")
+HANDMASK_TAKES_CAMERA = ("{dst} takes a camera (camera.1, camera.2 …): what the fingertips are "
+                         "seen through")
 
 
 # the frame kinds whose instance past the first is declared by its entry: the
@@ -1926,7 +1926,7 @@ WIRED_TAKES: dict[str, dict[str, str]] = {
     "segment": {"image": IMAGE}, **{k: {} for k in SEGMENT_PINS},
     "cloud": {},
     # the hand mask takes a hands node (its fingertips), as a hands layer does
-    "handmask": {"hands": GEOMETRY},
+    "handmask": {"hands": GEOMETRY, "camera": CAMERA},
     # the body mask takes a point cloud (the body fitted to it)
     "bodymask": {"cloud": GEOMETRY},
     CAMERA_KIND: {},
@@ -2021,7 +2021,8 @@ def wire_error(w: Wire, ctx: _WireCtx | None = None) -> str | None:
     if kind == INSTANCES_KIND and port == "geometry" and src_kind not in (SHAPE_KIND, "cloud"):
         return INSTANCES_TAKES.format(dst=w.dst)
     if want == CAMERA and makes != CAMERA:
-        return SCENE_TAKES_CAMERA.format(dst=w.dst)
+        return (HANDMASK_TAKES_CAMERA if kind == "handmask" else SCENE_TAKES_CAMERA).format(
+            dst=w.dst)
     if makes == GEOMETRY and want != GEOMETRY and kind != "output":
         return GEOMETRY_INTO_SCENE.format(src=w.src)
     if makes == IMAGE and want == MASK:
@@ -4006,11 +4007,14 @@ class Scene(Node):
 def shown_scene(graph: Any, n: int = 1) -> Scene | None:
     """The scene output `n`'s picture shows: the first scene its `image` is
     made from, breadth first through each node's inputs in port order (a
-    switch's every input, whichever it picks); None when it shows none, or
-    the graph has no such output."""
-    out = getattr(graph, "nodes", {}).get(f"output.{n}")
+    switch's every input, whichever it picks; a delay's, the picture its
+    write takes, `DelayWrite`); None when it shows none, or the graph has
+    no such output."""
+    nodes = getattr(graph, "nodes", {})
+    out = nodes.get(f"output.{n}")
     if out is None:
         return None
+    writes = {w.delay: w for w in nodes.values() if isinstance(w, DelayWrite)}
     todo, seen = [out.inputs.get("image")], set()
     while todo:
         node, todo = todo[0], todo[1:]
@@ -4020,6 +4024,8 @@ def shown_scene(graph: Any, n: int = 1) -> Scene | None:
         if isinstance(node, Scene):
             return node
         todo += list(node.inputs.values())
+        if isinstance(node, Delay) and node.name in writes:
+            todo.append(writes[node.name].inputs.get("image"))
     return None
 
 
@@ -4905,9 +4911,9 @@ def mask_port(node: Node, frame: Frame) -> moderngl.Texture | None:
 #
 # The polygon a hands node's fingertips make on screen, as a mask: each hand's
 # thumb tip and index tip (`ghost.HandPose.joints`, digit then joint, base to
-# tip) through the camera its `camera` choice names — the hands layer's (the
-# reference eye, `ghost.Settled.layer`) or a camera node's (`camera.<n>`,
-# `ghost.Settled.through`) — to the frame's pixels, the four filled as one
+# tip) through the camera wired into its `camera` — none, the hands layer's
+# (the reference eye, `ghost.Settled.layer`), else that camera node's
+# (`ghost.Settled.through`) — to the frame's pixels, the four filled as one
 # closed polygon
 # (`masks.MaskPasses.polygon`). Both hands are needed: one alone makes no
 # polygon, and the mask passes nothing.
@@ -5129,9 +5135,10 @@ class HandMaskNode(Node):
     """A hand mask: `handmask.1`, `handmask.2` …, the closed polygon its hands
     node's thumbs and index fingers make on screen (`hand_polygon`), as a
     one-channel mask at the frame's size — passing inside, `grow` px pushed
-    out (negative: in), its edge `feather` px wide, `invert`, through the
-    hands layer's camera or the scene's (`eye`): `ViewState.nodes`, read
-    as `Frame.state`, values, never a rebuild. The mask fades with the
+    out (negative: in), its edge `feather` px wide, `invert`
+    (`ViewState.nodes`, read as `Frame.state`, values, never a rebuild),
+    seen through the camera node wired into its `camera` (`camera`; none
+    wired: the hands layer's camera). The mask fades with the
     fainter hand. The hands are the wire into its `hands` port, a hands
     node: they need not be drawn anywhere else for the mask to follow them.
 
@@ -5149,8 +5156,11 @@ class HandMaskNode(Node):
     MADE = "#mask"            # where this frame's mask is kept (`mask_made`)
     refused = ""              # why it passes nothing, in words (`graphview.mask_words`)
 
-    def __init__(self, name: str, hands: Node | None = None, after: tuple[Node, ...] = ()):
+    def __init__(self, name: str, hands: Node | None = None, after: tuple[Node, ...] = (),
+                 camera: str | None = None):
         super().__init__(name, after, hands=hands)
+        # the camera node wired into its `camera` (None: the hands layer's)
+        self.camera = camera
 
     def state(self, frame: Frame) -> HandMaskState:
         """This frame's values (`Frame.state`), else the defaults."""
@@ -5166,8 +5176,7 @@ class HandMaskNode(Node):
         if hands is None:
             return None, 0.0, HANDMASK_UNWIRED
         now = hands.now(root) if hasattr(hands, "now") else None
-        named = handmask_camera(_pick(range(len(HANDMASK_CHOICES)), self.state(frame).camera))
-        cam = frame.camera_of(named) if named is not None else None
+        cam = frame.camera_of(self.camera) if self.camera is not None else None
         return hand_polygon(now, cam, root.size)
 
     def made(self, frame: Frame) -> moderngl.Texture | None:
@@ -5203,7 +5212,7 @@ class HandMaskNode(Node):
         if pts is None:
             self.said = why
             return
-        said = f"{len(pts)}-sided polygon · {_pick(HANDMASK_CHOICES, st.camera)}'s eye"
+        said = f"{len(pts)}-sided polygon · {self.camera or 'layer'}'s eye"
         if float(st.grow):
             said += f" · grow {float(st.grow):+g} px"
         if float(st.feather) > 0.0:
@@ -7736,7 +7745,11 @@ class _Build:
         if kind == "handmask":
             # its hands are the wire into its `hands` (none: a mask that
             # passes nothing, as a layer with none draws nothing)
-            return self._keep(HandMaskNode(name, hands=self._from(f"{name}.hands")))
+            # and the camera it sees them through the wire into its `camera`
+            # (none: the hands layer's; a camera is state, no node of the graph)
+            cam = self._one(f"{name}.camera")
+            return self._keep(HandMaskNode(name, hands=self._from(f"{name}.hands"),
+                                           camera=cam.src if cam is not None else None))
         if kind in SEGMENT_PINS and segment_pin(name) is not None:
             # a segment's pin — the matte is the segment itself
             # (as `scene.depth` is the scene), each picture a node over it
