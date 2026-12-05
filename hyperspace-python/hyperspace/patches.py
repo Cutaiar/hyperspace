@@ -162,14 +162,14 @@ DEVICE_KINDS = ("audio-in", "analyzer")
 # what a patch may hold of the render graph: the kinds a loadable patch's section
 # declares (`graph.wire_node_kind(…, wired=True)`), and the
 # frame's too. Not here: the meta controller's (`FIXTURE_KINDS`), the look's one camera, and
-# what is a name but no node of a wired frame (an echo pin, `fx`, `frame`)
+# what is a name but no node of a wired frame (`fx`, `frame`)
 MAY_HOLD = ("effect", "composite", "switch", "delay", "resize", "matte", "cut",
             "segment", "hands", "layer", "guide", "scene", "shape", "pattern",
-            "lookback", "cloud", "handmask", "bodymask", "channel")
+            "cloud", "handmask", "bodymask", "channel")
 # what a frame holds one of: never renamed by a spawn (`shape.2` is no node),
 # so a host that already has one refuses the spawn in words (`Landing.taken`).
-# Hands 1 is no such thing — every other hands is a new number — nor is a
-# look-back (`lookback.2`), the dream (an effect) or the scene (`scene.2`)
+# Hands 1 is no such thing — every other hands is a new number — nor is the
+# dream (an effect) or the scene (`scene.2`)
 ONE_PER_FRAME = ("shape", "pattern")
 # a scene's eye's keys (`params.EYE_KEYS`, restated: patches never imports the
 # registry)

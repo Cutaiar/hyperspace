@@ -22,6 +22,7 @@ from wiredframe import Shows, Thru, wire_switches, wiring
 from hyperspace import graph as G
 from hyperspace import view
 from hyperspace.view import CompositeState
+from tools.migration import oldsection as O
 from tools.migration.graphmigrate import wired_wiring
 
 from ._4 import NEAR_Z, cloud_draw, cloud_view, clouded, project, registry, wired_renderer
@@ -345,8 +346,8 @@ def test_a_hands_composite_wired_into_an_output_is_laid_as_its_picture(ctx):
     becomes the end the hands were laid onto and the wired layer alone is laid
     over, so the hands are never drawn twice and the wire is never dropped."""
 
-    spec = G.read_graph({"nodes": [{"kind": "composite"}],
-                         "wires": _wires(("scene", "composite.under"),
+    spec = O.read({"nodes": [{"kind": "composite"}],
+                   "wires": _wires(("scene", "composite.under"),
                                          ("hands", "composite.over"),
                                          ("composite", "output.2.hands"))})
     assert spec.notes == ()
@@ -365,7 +366,7 @@ def test_a_hands_composite_wired_into_an_output_is_laid_as_its_picture(ctx):
     run(ctx, r, [views(ctx, S())[0], pv], frames=1)
     assert pv.handoff.hands is not None and pv.handoff.hands is not r.ghost.tex
     assert pv.handoff.hands is r._frames["composite"][0]
-    assert G.read_graph({"wires": _wires(("history", "output.1.hands"))}).notes[0].endswith(
+    assert O.read({"wires": _wires(("history", "output.1.hands"))}).notes[0].endswith(
         "wire it into the output's image, or an effect after it over")
 
     section = {"wires": _wires(("hands", "output.2.hands"), ("hands", "output.3.hands"))}

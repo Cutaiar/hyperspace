@@ -13,6 +13,7 @@ from hyperspace import graph as G
 from hyperspace import loadable
 from hyperspace.fx import FxState
 from hyperspace.library import LOADABLE
+from tools.migration import oldsection as O
 
 FILES = {"warp", "acid", "palette", "kaleido"}
 RUN = ("frame", "fx.image")
@@ -64,7 +65,8 @@ def test_a_wire_to_an_undeclared_node_is_dropped_with_a_note_naming_it(section_o
     sec = section_of()
     refused = [G.Wire(w["from"], w["to"]) for w in sec["wires"]
                if _touches(G.Wire(w["from"], w["to"]), name)]
-    spec = G.read_graph(sec)
+    # (an unwired section is an old file's: the migration's reader)
+    spec = (G.read_graph if sec.get(G.FRAME_KEY) else O.read)(sec)
     # one note for each wire to or from the missing node, naming it and the wire
     assert len(spec.notes) == len(refused), spec.notes
     for w, n in zip(refused, spec.notes, strict=True):
@@ -80,25 +82,22 @@ def test_a_wire_from_frame_or_to_fx_or_by_an_old_id_is_dropped_with_a_note():
         spec = G.read_graph(wired(pair))
         assert spec.notes == (note(pair, G.GONE_IN_A_WIRED_FRAME.format(name=name)),)
         assert spec.wires == ()
-    for pair, old, new in ((("history", "output.all.image"), "history", "lookback"),
-                           (("ghost", "scene.geometry"), "ghost", "hands"),
-                           (("media.a", "output.all.image"), "media.a", "channel.a"),
-                           (("hands.layer", "output.2.readout"), "output.2.readout",
-                            "output.2.guide")):
-        spec = G.read_graph(wired(pair))
-        assert spec.notes == (note(pair, G.OLD_ID_IN_A_WIRED_FRAME.format(old=old, new=new)),)
+    # an old id names no node of a wired frame (`ghost` is no effect file)
+    for pair in (("media.a", "output.all.image"), ("hands.layer", "output.2.readout"),
+                 ("ghost", "scene.geometry")):
+        spec = G.read_graph(wired(pair), effects=FILES)
+        assert len(spec.notes) == 1 and spec.notes[0].startswith(f"wire {G.Wire(*pair)} — ")
         assert spec.wires == ()
-    with pytest.raises(G.GraphError) as err:
+    with pytest.raises(G.GraphError, match="unknown node kind 'history'"):
         G.read_graph(wired(nodes=[{"kind": "history"}]))
-    assert str(err.value) == G.OLD_ID_IN_A_WIRED_FRAME.format(old="history", new="lookback")
-    # `frame` feeds the run only
+    # in an old section, the migration's reader: `frame` feeds the run only
     for dst in ("delay.image", "acid.aux", "output.2.image"):
-        spec = G.read_graph(section(RUN, ("frame", dst), nodes=[{"kind": "delay"}]))
-        assert spec.notes == (f"wire frame → {dst} — {G.FRAME_SOURCE_REFUSAL}",)
+        spec = O.read(section(RUN, ("frame", dst), nodes=[{"kind": "delay"}]))
+        assert spec.notes == (f"wire frame → {dst} — {O.FRAME_SOURCE_REFUSAL}",)
         assert G.Wire("frame", dst) not in spec.wires
-    assert G.read_graph(section(("frame", "acid.image"), ("acid", "fx.image"))).notes == ()
+    assert O.read(section(("frame", "acid.image"), ("acid", "fx.image"))).notes == ()
     # fx.image takes a branch from frame only
-    spec = G.read_graph(section(("media.a", "acid.2.image"), ("acid.2", "fx.image")))
+    spec = O.read(section(("media.a", "acid.2.image"), ("acid.2", "fx.image")))
     assert spec.notes and G.Wire("acid.2", "fx.image") not in spec.wires
     assert "fx.image" in spec.notes[-1]
 
@@ -131,11 +130,12 @@ def test_geometry_and_ground_go_only_where_they_belong():
 
 def test_a_switch_takes_eight_pictures_and_a_ninth_is_dropped():
     nodes = [{"kind": "switch"}]
-    spec = G.read_graph(section(("media.a", "switch.in1"), ("media.h", "switch.in8"),
-                                ("switch", "pattern.media"), nodes=nodes))
+    spec = G.read_graph(wired(("channel.a", "switch.in1"), ("channel.h", "switch.in8"),
+                              ("switch", "pattern.media"), ("pattern", "output.all.image"),
+                              nodes=nodes))
     assert not spec.notes
-    assert G.reaches(spec) >= {"media.a", "media.h", "switch"}
-    spec = G.read_graph(section(("media.a", "switch.in9"), nodes=nodes))
+    assert G.reaches(spec) >= {"channel.a", "channel.h", "switch"}
+    spec = G.read_graph(wired(("channel.a", "switch.in9"), nodes=nodes))
     assert len(spec.notes) == 1 and "in9" in spec.notes[0]
     assert spec.wires == ()
 
@@ -169,35 +169,35 @@ def test_a_refused_wire_takes_nothing_and_the_save_writes_what_runs(tmp_path):
         (("scene", "acid.3.image"), "no acid.3 effect in this build"),
     ]
     for (a, b), why in cases:
-        spec = G.read_graph({"nodes": [{"kind": "hands", "into": "scene"}],
-                             "wires": _wires((a, b))}, effects=FILES)
+        spec = O.read({"nodes": [{"kind": "hands", "into": "scene"}],
+                       "wires": _wires((a, b))}, effects=FILES)
         assert len(spec.notes) == 1, (a, b, spec.notes)
         assert spec.notes[0].startswith(f"wire {a} → {b} — {why}"), spec.notes
         assert spec.wires == () and spec.wiring().wires == () and spec.wiring().placed == ()
         assert spec.wiring().hands == "scene"                # the rest stands
     # two wires into one port: each refused, the port keeps its default
-    spec = G.read_graph({"wires": _wires(("scene", "output.1.image"),
-                                         ("history", "output.1.image"),
-                                         ("hands", "output.2.hands"))})
+    spec = O.read({"wires": _wires(("scene", "output.1.image"),
+                                   ("history", "output.1.image"),
+                                   ("hands", "output.2.hands"))})
     assert spec.notes == tuple(
         f"wire {s} → output.1.image — output.1.image takes one wire, and 2 go into it "
         "(scene and history): it keeps its default" for s in ("scene", "history"))
     assert spec.wires == (G.Wire("hands", "output.2.hands"),)
     # … a short-key placement counts as one: the wire is refused, the placement stands
-    spec = G.read_graph({"nodes": [{"kind": "effect", "file": "palette", "into": "output.1"}],
-                         "wires": _wires(("history", "output.1.image"))})
+    spec = O.read({"nodes": [{"kind": "effect", "file": "palette", "into": "output.1"}],
+                   "wires": _wires(("history", "output.1.image"))})
     assert spec.notes[0].startswith("wire history → output.1.image — output.1.image takes one")
     assert spec.wiring().placed == (G.EffectAt("palette", 1, into="output.1"),)
     # an effect a short key places is not wired elsewhere
-    spec = G.read_graph({"nodes": [{"kind": "effect", "file": "palette", "after": "hands"}],
-                         "wires": _wires(("palette", "output.2.hands"))})
+    spec = O.read({"nodes": [{"kind": "effect", "file": "palette", "after": "hands"}],
+                   "wires": _wires(("palette", "output.2.hands"))})
     assert spec.notes == (("wire palette → output.2.hands — palette sits after 'hands' already "
                            "(its node says so): one place"),)
     # unreadable wires are a GraphError
     for bad in ("x", [1], [{"from": "a"}], [{"from": "scene", "to": "history"}],
                 [{"from": "scene", "to": "history.image", "how": 1}]):
         with pytest.raises(G.GraphError):
-            G.read_graph({"wires": bad})
+            G.read_graph({G.FRAME_KEY: G.WIRED_FRAME, "wires": bad})
     # through a loadable patch load
     rig = boot(tmp_path)
     stub = Stub()
@@ -232,39 +232,30 @@ def test_the_scene_takes_several_geometry_wires_in_order_and_other_ports_refuse_
 
 def test_a_live_frame_refuses_look_backs_and_placements_and_the_migration_still_reads_them():
     base = (("shape", "scene.geometry"), ("scene", "output.all.image"))
-    # a look-back node
-    spec = G.read_graph(wired(*base, nodes=[{"kind": "lookback"}]))
-    assert len(spec.notes) == 1 and "lookback" in spec.notes[0]
-    assert spec.wires == tuple(G.Wire(*p) for p in base)
-    # wires to and from a look-back
+    # a look-back entry, its `holds`, the hands' `into`, a placement: refused in words
+    for entry, words in (({"kind": "lookback"}, "unknown node kind 'lookback'"),
+                         ({"kind": "lookback", "holds": "scene+hands"},
+                          "unknown node kind 'lookback'"),
+                         ({"kind": "hands", "instance": 2, "into": "scene"},
+                          "hands node: no key 'into'"),
+                         ({"kind": "effect", "file": "palette", "after": "hands"},
+                          "effect node: no key 'after'"),
+                         ({"kind": "effect", "file": "palette", "into": "output.1"},
+                          "effect node: no key 'into'")):
+        with pytest.raises(G.GraphError, match=words):
+            G.read_graph(wired(*base, nodes=[entry]), effects={"palette"})
+    # wires to and from a look-back name no node
     spec = G.read_graph(wired(*base, ("lookback", "output.2.image"),
                               ("scene", "lookback.scene")))
     assert len(spec.notes) == 2 and all("lookback" in n for n in spec.notes)
     assert spec.wires == tuple(G.Wire(*p) for p in base)
-    # holds and into are wires in a live frame
-    with pytest.raises(G.GraphError) as err:
-        G.read_graph(wired(nodes=[{"kind": "lookback", "holds": "scene+hands"}]))
-    assert str(err.value) == G.HOLDS_IS_A_WIRE
-    with pytest.raises(G.GraphError) as err:
-        G.read_graph(wired(nodes=[{"kind": "hands", "instance": 2, "into": "scene"}]))
-    assert str(err.value) == G.INTO_IS_A_WIRE.format(hands="hands.2")
-    with pytest.raises(G.GraphError) as err:
-        G.read_graph(wired(nodes=[{"kind": "hands", "into": "layer"}]))
-    assert str(err.value) == G.INTO_IS_A_WIRE.format(hands="hands")
-    # outside a wired frame both are read as they stand
-    spec = G.read_graph({"nodes": [{"kind": "hands", "into": "scene"},
-                                   {"kind": "history", "holds": "scene+hands"}]})
+    # the migration's reader reads an old section's into and holds as they stand
+    spec = O.read({"nodes": [{"kind": "hands", "into": "scene"},
+                             {"kind": "history", "holds": "scene+hands"}]})
     assert spec.hands[0].into == "scene" and spec.history.holds == "scene+hands"
-    # an after / into placement is dropped with a note, the effect kept, the other wires stand
+    # and, with `placements`, a wired frame's placement
     for key, where in (("after", "hands"), ("into", "output.1")):
         entry = {"kind": "effect", "file": "palette", key: where}
-        section_ = wired(*base, nodes=[entry])
-        spec = G.read_graph(section_, effects={"palette"})
-        assert len(spec.notes) == 1 and "palette" in spec.notes[0]
-        assert spec.wires == tuple(G.Wire(*p) for p in base)
-        assert G.EffectAt("palette", 1) in spec.effects
-        assert entry not in spec.to_json()["nodes"]
-        # the migration reads the placement
-        legacy = G.read_graph(section_, effects={"palette"}, placements=True)
+        legacy = O.read(wired(*base, nodes=[entry]), effects={"palette"}, placements=True)
         assert legacy.notes == ()
         assert entry in legacy.to_json()["nodes"]

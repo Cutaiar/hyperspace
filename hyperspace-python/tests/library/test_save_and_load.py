@@ -18,6 +18,7 @@ from hyperspace import apc40, devices, gamepad, loadable, nodemode, ui_desk, und
 from hyperspace import graph as G
 from hyperspace.routing import Binding
 from tools.migration import graphmigrate
+from tools.migration import oldsection as O
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "desk-faders"
 FADER = apc40.CC_FADER
@@ -37,7 +38,7 @@ def loaded(tmp_path):
     return boot_loadable(tmp_path)
 
 def _resize_section(section=RESIZE_OLD):
-    return graphmigrate.wired_section(graphmigrate.renamed(section), G.read_graph(section))
+    return graphmigrate.wired_section(graphmigrate.renamed(section), O.read(section))
 
 def test_a_saved_patch_loads_back_as_the_same_look_and_clean(loaded):
     rig = loaded

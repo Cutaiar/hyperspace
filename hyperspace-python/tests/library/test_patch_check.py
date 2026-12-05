@@ -82,13 +82,13 @@ def test_check_refuses_what_a_patch_may_not_hold_in_words(edit, said, exact):
 
 
 @pytest.mark.parametrize("name, words", [
-    *[(n, None) for n in ("scene", "shape", "pattern", "lookback", "lookback.2",
+    *[(n, None) for n in ("scene", "shape", "pattern",
                           "dream", "hands", "hands.layer", "hands.guide", "hands.2", "acid",
                           "composite.2", "segment", "cloud", "cloud.2",
                           "channel.a", "channel.z")],
     ("output.all", patches.WINDOW_WORDS), ("output.2", patches.WINDOW_WORDS),
     ("camera", patches.CAMERA_WORDS),
-    ("fx", patches.NOT_HELD_WORDS), ("lookback.echo.1", patches.NOT_HELD_WORDS),
+    ("fx", patches.NOT_HELD_WORDS),
 ])
 def test_every_frame_kind_may_be_held_and_every_meta_kind_is_refused(name, words):
     if words is None:

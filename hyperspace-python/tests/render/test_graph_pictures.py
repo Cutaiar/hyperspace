@@ -44,6 +44,7 @@ from hyperspace.outputs import (
     thumb_size,
 )
 from hyperspace.view import MatteState, ViewState
+from tools.migration import oldsection as O
 from tools.migration.graphmigrate import wired_wiring
 
 
@@ -465,10 +466,10 @@ def test_a_node_behind_an_unpicked_switch_input_is_not_made(ctx):
     r = render.Renderer(ctx)
     r.ghost.state.on = False
     r.media = m
-    spec = G.read_graph(section(("frame", "fx.image"), ("media.a", "composite.under"),
-                                ("scene", "composite.over"), ("composite", "switch.in2"),
-                                ("media.b", "switch.in1"), ("switch", "output.1.image"),
-                                nodes=[{"kind": "composite"}, {"kind": "switch"}]))
+    spec = O.read(section(("frame", "fx.image"), ("media.a", "composite.under"),
+                          ("scene", "composite.over"), ("composite", "switch.in2"),
+                          ("media.b", "switch.in1"), ("switch", "output.1.image"),
+                          nodes=[{"kind": "composite"}, {"kind": "switch"}]))
     assert not spec.notes, spec.notes
     r.wiring = wired_wiring(spec.wiring())
     clock = Clock()

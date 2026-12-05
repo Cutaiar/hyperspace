@@ -16,6 +16,7 @@ from hyperspace import graph as G
 from hyperspace import graphview
 from hyperspace.outputs import Switches, View
 from hyperspace.view import ResizeState
+from tools.migration import oldsection as O
 from tools.migration.graphmigrate import wired_wiring
 
 from ._2 import _end, _names, _run_of, _view
@@ -165,7 +166,7 @@ def test_a_mute_toggle_or_value_reuses_the_graph_and_a_new_wiring_rebuilds_it(ct
     # graph object, and a rewire builds another. A wiring that says no run
     # has the empty one, whatever is switched on
     r = rig(ctx)
-    r.wiring = wired_wiring(G.read_graph({"wires": [{"from": "frame", "to": "acid.image"},
+    r.wiring = wired_wiring(O.read({"wires": [{"from": "frame", "to": "acid.image"},
                                        {"from": "acid", "to": "warp.image"},
                                        {"from": "warp", "to": "fx.image"}]}).wiring())
     vs = views(ctx, S())
@@ -176,7 +177,7 @@ def test_a_mute_toggle_or_value_reuses_the_graph_and_a_new_wiring_rebuilds_it(ct
     r.fx.state.values["acid"]["on"] = True
     run(ctx, r, vs, frames=1)
     assert r._graph is g
-    r.wiring = wired_wiring(G.read_graph({"wires": [{"from": "frame", "to": "warp.image"},
+    r.wiring = wired_wiring(O.read({"wires": [{"from": "frame", "to": "warp.image"},
                                        {"from": "warp", "to": "fx.image"}]}).wiring())
     run(ctx, r, vs, frames=1)
     assert r._graph is not g and _run_of(r._graph, _end(r._graph)) == ["warp"]

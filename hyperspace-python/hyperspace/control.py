@@ -6,8 +6,8 @@ strip like any group's. A desk opens one by its place in that list
 (`open_preset`, the APC40's clip grid on ``band.preset``) and reloads the
 current one (`reload_preset`, ``band.reload``): both are the library's own
 module-preset load, one undo step, layout included. A band's reset puts its
-strip back to what the current preset landed, or to the default strip when
-none has.
+strip back to what the current preset landed, or, when none has, a
+reference band to its own strip and any other band to the default strip.
 
 The analyzer has N bands, so the panel also adds, removes and
 moves them and applies a loadable patch's layout. Every one of those changes the
@@ -20,7 +20,8 @@ Kept free of imgui so tests can drive it directly; ui.py only draws it.
 
 from __future__ import annotations
 
-from .analyzer import Analyzer, band_strip, strip_rows
+from .analyzer import Analyzer, band_strip, stock_values, strip_rows
+from .library import LibraryError
 
 BAND_GROUP = "band"
 
@@ -87,25 +88,40 @@ class Control:
         The current one, clean, is not loaded again: a knob on ``band.preset``
         sends one choice many times in a turn."""
         names, lib = self.preset_names(), self.library
-        if not 0 <= int(k) < len(names):
+        if lib is None or not 0 <= int(k) < len(names):
             return
         name = names[int(k)]
-        if lib.current(BAND_GROUP) == name and not lib.is_dirty(BAND_GROUP):
+        if lib.current(BAND_GROUP) == name and not self._moved_from(name):
             return
         lib.load(BAND_GROUP, name)
+
+    def _moved_from(self, name: str) -> bool:
+        """Have the bands moved off band preset `name` as it landed: a value
+        changed (`is_dirty`), or a band added or removed, which no value of
+        the preset's own says."""
+        lib = self.library
+        if lib is None or lib.is_dirty(BAND_GROUP):
+            return True
+        try:
+            bands = (lib.read(BAND_GROUP, name).get("layout") or {}).get("bands")
+        except LibraryError:
+            return True
+        return bands is not None and len(bands) != self.chain.n
 
     def reload_preset(self) -> None:
         """Load the current band preset again, whole; nothing when none is current."""
         lib = self.library
         cur = None if lib is None else lib.current(BAND_GROUP)
-        if cur is not None and lib.path_of(BAND_GROUP, cur) is not None:
+        if lib is not None and cur is not None and lib.path_of(BAND_GROUP, cur) is not None:
             lib.load(BAND_GROUP, cur)
 
     def _landed_values(self) -> dict:
-        """The band values the current preset landed; empty when none has."""
+        """The band values a reset goes back to: what the current preset
+        landed; with none, each reference band its own strip, by its name
+        (`stock_values`), so a band added or moved never takes another's."""
         lib = self.library
         if lib is None or lib.current(BAND_GROUP) is None:
-            return {}
+            return stock_values(self.chain.band_names)
         return dict(lib.landed(BAND_GROUP)[1] or {})
 
     def _land(self, strip: dict) -> None:

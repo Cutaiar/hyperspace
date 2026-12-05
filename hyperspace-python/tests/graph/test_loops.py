@@ -17,6 +17,7 @@ from hyperspace import graphview
 from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
 from hyperspace.view import ResizeState
+from tools.migration import oldsection as O
 
 
 def note(pair, words):
@@ -64,7 +65,7 @@ def _wires(*pairs):
         "delay-into-itself"])
 def test_a_wire_closing_a_loop_is_refused_and_the_rest_stand(
         sec, effects, loop, found, stands, notes, placed):
-    spec = G.read_graph(sec, effects=effects)
+    spec = O.read(sec, effects=effects)
     assert len(spec.notes) == len(loop), spec.notes
     assert all("makes a loop" in n for n in spec.notes), spec.notes
     for src, dst in loop:
@@ -73,8 +74,8 @@ def test_a_wire_closing_a_loop_is_refused_and_the_rest_stand(
         assert spec.notes == notes
     assert spec.wires == tuple(G.Wire(*p) for p in stands)
     assert spec.wiring().placed == placed
-    assert len(G.wire_loops([G.Wire(*p) for p in loop])) == found
-    assert G.wire_loops([G.Wire("scene", "acid.image")]) == {}
+    assert len(O.wire_loops([G.Wire(*p) for p in loop])) == found
+    assert O.wire_loops([G.Wire("scene", "acid.image")]) == {}
 
 
 def test_loop_words_name_the_faces_or_a_plain_loop():
@@ -92,16 +93,16 @@ def test_loop_words_name_the_faces_or_a_plain_loop():
 
 
 def test_a_loop_through_a_delay_is_legal():
-    spec = G.read_graph(section(RUN, ("scene", "delay.image"), ("delay", "shape.faces"),
-                                nodes=[DELAY]))
+    spec = O.read(section(RUN, ("scene", "delay.image"), ("delay", "shape.faces"),
+                          nodes=[DELAY]))
     assert spec.notes == ()
     pairs = [("delay", "zoomblur.2.image"), ("zoomblur.2", "composite.under"),
              ("scene", "composite.over"), ("composite", "delay.image"),
              ("composite", "output.1.image")]
-    spec = G.read_graph(section(*pairs, nodes=[
+    spec = O.read(section(*pairs, nodes=[
         {"kind": "composite"}, {"kind": "effect", "file": "zoomblur", "instance": 2}, DELAY]))
     assert spec.notes == ()
-    assert G.wire_loops(list(spec.wires)) == {}
+    assert O.wire_loops(list(spec.wires)) == {}
 
 
 def _wired_renderer(ctx, media, pairs, nodes, instances=None, values=None):
@@ -277,17 +278,6 @@ def test_loops_in_a_wired_frame_keep_the_loop_words():
     spec = G.read_graph(wired(("delay", "acid.image"), ("acid", "delay.image"),
                               ("acid", "output.all.image"), nodes=[{"kind": "delay"}]))
     assert spec.notes == ()
-    # (the look-back is retired — a live read refuses any wire
-    # to or from it, its old capture port too, and an entry of it, in words)
-    retired = f"lookback: {G.LOOKBACK_RETIRED}"
-    for pair, name in ((("scene", "lookback.capture"), "lookback"),
-                       (("scene", "lookback.image"), "lookback"),
-                       (("lookback", "output.all.image"), "lookback"),
-                       (("lookback.echo.3", "output.all.image"), "lookback.echo.3")):
-        spec = G.read_graph(wired(pair))
-        assert spec.notes == (note(pair, f"{name}: {G.LOOKBACK_RETIRED}"),), pair
-        assert spec.wires == (), pair
-    assert G.read_graph(wired(nodes=[{"kind": "lookback"}])).notes == (retired,)
     # through a delay a loop is legal
     spec = G.read_graph(wired(("shape", "scene.geometry"), ("scene", "delay.image"),
                               ("delay", "shape.faces"), nodes=[{"kind": "delay"}]))

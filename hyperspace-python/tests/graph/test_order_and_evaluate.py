@@ -8,6 +8,7 @@ from wiredframe import Shows, graph
 
 from hyperspace import graph as G
 from hyperspace.outputs import Switches, View
+from tools.migration import oldsection as O
 from tools.migration.graphmigrate import wired_wiring
 
 from ._2 import _effects, _loaded, _names, _run_of, section
@@ -81,7 +82,7 @@ def test_the_built_run_is_in_wire_order(ctx, tmp_path):
     wires = [{"from": a, "to": f"{b}.image"} for a, b in zip(("frame", *RUN), RUN)]
     spec_doc = {"nodes": [{"kind": "effect", "file": "acid", "instance": 2}],
                "wires": [*wires, {"from": RUN[-1], "to": "fx.image"}]}
-    assert G.read_graph(spec_doc).wiring().run == RUN
+    assert O.read(spec_doc).wiring().run == RUN
     shows = [Shows(through=True), Shows(scene=False, through=True)]
     g = graph(shows, spec_doc, effects=tuple(sorted(RUN)))
     assert g.run == RUN

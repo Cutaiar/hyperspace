@@ -6056,22 +6056,6 @@ def _keep_declared(doc: dict, names: Iterable[str]) -> None:
         named.add(name)
 
 
-def _unplace(doc: dict, which: Callable[[str, str, str], bool]) -> None:
-    """The placement off each effect entry `which(name, key, where)`
-    picks: an extra instance's entry kept with no place (on no wire: it
-    reaches nothing), instance 1's entry gone."""
-    keep = []
-    for e in doc.get("nodes", []):
-        name = _entry_name(e)
-        key = next((k for k in rgraph.PLACE_KEYS if k in e), None)
-        if name is not None and key is not None and which(name, key, e[key]):
-            if e.get("instance", 1) < 2:
-                continue
-            e = {k: v for k, v in e.items() if k not in rgraph.PLACE_KEYS}
-        keep.append(e)
-    doc["nodes"] = keep
-
-
 def _hands_entry(doc: dict, n: int) -> dict | None:
     return next((e for e in doc.get("nodes", []) if e.get("kind") == "hands"
                  and e.get("instance", 1) == n), None)
@@ -6081,9 +6065,7 @@ def render_wire(edit: Edit, src: str, dst: str, dry: bool = False,
                 doc: dict | None = None) -> str | None:
     """A wire `src → dst` into the section (the one into `dst` replaced,
     but a `scene.geometry`'s, which takes several) — that one wire and
-    nothing else (no placement, switch or other wire moves
-    with it; a placement it would contradict is refused in words by the
-    read). From one of All outputs' bus pins it is the meta controller's cable into
+    nothing else (no switch or other wire moves with it). From one of All outputs' bus pins it is the meta controller's cable into
     the window's same port (`bus_wire`): the loadable patch's cut, joined, and the
     loadable patch's own wire into that port, if any, gives the port up to it.
     `doc`: the section to wire on, else the landed one."""
@@ -6125,7 +6107,7 @@ def render_wire(edit: Edit, src: str, dst: str, dry: bool = False,
         doc["wires"] = [*keep[:at], w.to_json(), *keep[at:]]
     else:
         doc["wires"] = [x for x in wires if x["to"] != d] + [w.to_json()]
-    # (placements stay where they are — the drag lands one wire)
+    # (the drag lands one wire)
     gone = {x["from"] for x in wires if x["to"] == d and x not in doc["wires"]}
     _keep_declared(doc, gone)
     return _land(edit, doc, f"wire {w}", f"wired {w}", dry)
@@ -6167,16 +6149,8 @@ def render_unwire(edit: Edit, cable, dst: str | None = None) -> str | None:
     gone = [x for x in wires if x not in left]
     doc["wires"] = left
     if not gone and s is not None:
-        before = copy.deepcopy(doc["nodes"])
-
-        def placed_here(name: str, key: str, where: str) -> bool:
-            if key == "after" and not where.startswith("output."):
-                return where == s and d == f"{name}.image"
-            return name == s and d == f"{where}.image"
-        _unplace(doc, placed_here)
-        if doc["nodes"] == before:
-            return NO_SUCH_WIRE.format(wire=f"{s} → {d}")
-    elif not gone:
+        return NO_SUCH_WIRE.format(wire=f"{s} → {d}")
+    if not gone:
         # (a window's port with no wire of the loadable patch's: its
         # one cable is the meta controller's bus cable, if it stands)
         port = rgraph.Wire(f"{rgraph.ALL_OUTPUTS}.{d.rpartition('.')[2]}", d)
@@ -6201,7 +6175,7 @@ def _cut_bus(edit: Edit, w: rgraph.Wire) -> str | None:
 
 def _new_instance(spec, file: str) -> int:
     """The instance of effect `file` an add or an insert makes: 1,
-    the file itself, when no wire, node entry or placement in section
+    the file itself, when no wire or node entry in section
     `spec` holds it, else the lowest instance none holds."""
     held: set[int] = set()
     for e in (spec.effects if spec is not None else ()):
@@ -6896,8 +6870,7 @@ def _lift(doc: dict, name: str) -> list[str]:
     `under`, a switch's `in1`: `INSERT_PORTS`' first) and every wire out
     of its outlet gone, and what fed it wired on into each port it fed —
     the chain closed over it. A wire into any other inlet (an effect's
-    `aux`, a composite's `over`) stays; a placement of it goes; an
-    instance-1 effect left on no wire stays named, unreached. With
+    `aux`, a composite's `over`) stays; an instance-1 effect left on no wire stays named, unreached. With
     nothing wired in (a source, or a node fed by nothing), its wires out
     simply go: the ports they fed are returned, fed by nothing now."""
     ports = insert_ports(name)
@@ -6923,7 +6896,6 @@ def _lift(doc: dict, name: str) -> list[str]:
     # entry, its knobs kept, as an unwire leaves it)
     _keep_declared(doc, [t.rpartition(".")[0] for t in lost
                          if canvas_node(t.rpartition(".")[0]) != canvas_node(name)])
-    _unplace(doc, lambda n, key, where: n == name)
     # an instance 1 left on no wire is kept, named (unreached, faint)
     if kind_of(name) == "effect":
         file, n = rgraph.split_instance(name)
@@ -6937,22 +6909,16 @@ def _onto(doc: dict, s: str, d: str, name: str, inlet: str | None = None) -> Non
     """Node `name` onto the cable `s → d` in section `doc`: `s → name.<inlet>`
     (its one inlet, or the one chosen of several; none for a source, which
     only feeds), `name → d` (its outlet pin) — whatever went into `d`
-    before (the wire, or a placement into its port) replaced, and
+    before (the wire into its port) replaced, and
     whatever went into the chosen inlet."""
     ports = insert_ports(name)
     ins, out = ports if ports is not None else ((f"{name}.image",), name)
     into = f"{name}.{inlet}" if inlet else (ins[0] if ins else None)
 
-    def into_d(n: str, key: str, where: str) -> bool:
-        if key == "after" and not where.startswith("output."):
-            return f"{n}.image" == d
-        return f"{where}.image" == d
-    _unplace(doc, into_d)
     # (an instance 1 kept unwired is named by its wires again — but
     # one that declares slots keeps its entry)
     doc["nodes"] = [e for e in doc.get("nodes", []) if not (
-        _entry_name(e) == name and e.get("instance", 1) == 1
-        and not any(k in e for k in (*rgraph.PLACE_KEYS, "slots")))]
+        _entry_name(e) == name and e.get("instance", 1) == 1 and "slots" not in e)]
     wires = doc.get("wires", [])
     if rgraph.is_many_port(d):
         kept = [x for x in wires if (x["from"], x["to"]) != (s, d)]
@@ -7028,12 +6994,7 @@ def _splice(doc: dict, s: str, d: str, into: str, out: str) -> None:
     """A patch onto the cable `s → d` in section `doc`, as
     `_onto` puts one node there — `s → into` (the patch's inlet, a member
     port), `out → d` (its outlet, a member) — whatever went into `d` before
-    (the wire, or a placement into its port) replaced."""
-    def into_d(n: str, key: str, where: str) -> bool:
-        if key == "after" and not where.startswith("output."):
-            return f"{n}.image" == d
-        return f"{where}.image" == d
-    _unplace(doc, into_d)
+    (the wire into its port) replaced."""
     wires = doc.get("wires", [])
     if rgraph.is_many_port(d):
         kept = [x for x in wires if (x["from"], x["to"]) != (s, d)]
@@ -7248,11 +7209,10 @@ def _drop_members(groups: list[dict], g: dict, cids: set[str]) -> bool:
 
 def _take_out(doc: dict, names: set[str]) -> list[dict]:
     """Nodes `names` out of section `doc`: their entries, every wire touching
-    them and any placement after them. Returns the wires that went."""
+    them. Returns the wires that went."""
     doc["nodes"] = [e for e in doc.get("nodes", []) if _node_name(e) not in names]
     gone = [x for x in doc.get("wires", []) if _touches(x, names)]
     doc["wires"] = [x for x in doc.get("wires", []) if not _touches(x, names)]
-    _unplace(doc, lambda e, key, where: where in names)
     return gone
 
 
@@ -7461,6 +7421,11 @@ def render_drop(edit: Edit, node: str) -> str | None:
     return _land(edit, doc, f"delete {name}", f"{label} deleted{also}")
 
 
+# where the hands are drawn is a wire, never a setting of the hands node
+HANDS_INTO_IS_A_WIRE = ("{hands} into: the hands go into the scene by a wire — "
+                        "wire {hands} into scene.geometry")
+
+
 def render_set(edit: Edit, node: str, **settings) -> str | None:
     name, why = spec_name(node, edit.render)
     if name is None:
@@ -7471,7 +7436,7 @@ def render_set(edit: Edit, node: str, **settings) -> str | None:
         hands = name if kind == "hands" else rgraph.hands_of(name)
         _, n = rgraph.split_instance(hands)
         if "into" in settings:
-            return rgraph.INTO_IS_A_WIRE.format(hands=hands)
+            return HANDS_INTO_IS_A_WIRE.format(hands=hands)
         e = _hands_entry(doc, n)
         if e is None:
             if n > 1:
