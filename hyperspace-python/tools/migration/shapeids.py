@@ -24,7 +24,7 @@ mention — a wire's ends, a section's `keys`, a patch's `ports` (and their
 `was` and `before`), a param id wherever the document holds one (values, rows and a
 `param:<id>` source, macros, modifiers, node mode, the layout, groups) and a
 canvas id (`render:shape` → `render:shape.1`). The step is idempotent: a
-name or id already in today's form is left alone. It runs last, after every
+name or id already in today's form is left alone. It runs after every
 older step, which read and write the old names.
 """
 

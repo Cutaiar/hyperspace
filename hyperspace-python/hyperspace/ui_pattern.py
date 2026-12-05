@@ -117,6 +117,7 @@ def draw(panel, pids) -> None:
     imgui.spacing()
     panel._section("media", note=f"the picture wired into {PATTERN}.media")
     for pid in MEDIA:
+        ui._micro(panel.reg[pid].label, ui.FAINT)     # its name over it: the slider says the value
         _stock(panel, pid)
     named = {pid for _, _, ids in SECTIONS for pid in ids}
     rest = [pid for pid in pids if pid not in named and pid in r]

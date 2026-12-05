@@ -504,7 +504,8 @@ def test_a_save_of_view_py_keeps_the_node_states_a_switch_picks_and_a_cloud_move
         tmp_path, monkeypatch):
     """A reload of view.py re-classes each node state in the view's store
     (`Deck.targets`): a switch keeps its pick in the renderer's picks
-    (`ViewState.selects`), a cloud's copies keep moving (`integrate`) and an
+    (`ViewState.selects`), a cloud's copies and the faces pattern's media path
+    keep moving (`integrate`), the pattern's params still write it, and an
     effect node's values stay the ones its params write and its chain reads.
     The reload is a copy of view.py executed into a fresh module (as the
     deck's own test does); the classes are put back afterwards."""
@@ -519,8 +520,10 @@ def test_a_save_of_view_py_keeps_the_node_states_a_switch_picks_and_a_cloud_move
     deck.reg["acid.1.mix"].set(0.25)
     paramsmod.declare_nodes(deck.reg, "switch", ["switch.1"])
     paramsmod.declare_nodes(deck.reg, "cloud", ["cloud.1"])
+    paramsmod.declare_nodes(deck.reg, "pattern", ["pattern.1"])
     deck.reg["switch.1.select"].set(2)
     deck.reg["cloud.1.inst_rate"].set(1.0)
+    deck.reg["pattern.1.media_rate"].set(2.0)
     mod = sys.modules["hyperspace.view"]
     copy = tmp_path / "view.py"
     src = (PKG / "view.py").read_text()
@@ -552,6 +555,13 @@ def test_a_save_of_view_py_keeps_the_node_states_a_switch_picks_and_a_cloud_move
         assert cloud.inst_phase == pytest.approx(before + 0.5)
         deck.reg["switch.1.select"].set(3)
         assert deck.view.selects() == {"switch.1": 3}     # its param still writes it
+        pattern = deck.view.nodes["pattern.1"]
+        assert type(pattern) is fresh.PatternState and fresh.pattern_of(deck.view) is pattern
+        before = pattern.media_phase
+        deck.view.integrate(0.25)                           # its media path still moves
+        assert pattern.media_phase == pytest.approx(before + 0.5)
+        deck.reg["pattern.1.mode"].set(3)
+        assert pattern.mode == 3                            # …and its params still write it
         acid = deck.view.nodes["acid.1"]
         assert type(acid) is fresh.EffectState and acid["mix"] == 0.25
         deck.reg["acid.1.mix"].set(0.5)

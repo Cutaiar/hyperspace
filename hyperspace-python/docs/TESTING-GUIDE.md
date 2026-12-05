@@ -68,10 +68,11 @@ explained in the [glossary](#glossary) at the end.
    then launch again — except the device list (`[[devices]]`), which the
    app re-reads while it runs; the entries that say so edit it live.
 5. **The control window's pages** are the column of names down its left
-   edge — OUTPUT, FACES, BITMAP, LOOKBACK, FX, AUDIO,
+   edge — OUTPUT, BITMAP, LOOKBACK, FX, AUDIO,
    ANALYZER, ROUTING, GRAPH, LFO, SEQ, HANDS, PRESETS, SYSTEM. Click a name to open
    that page. The shape has no page: click the shape node on GRAPH and the
-   side pane shows the **shape panel** (see the glossary). Messages appear in the *footer*, the line along the bottom.
+   side pane shows the **shape panel**; click the faces pattern node and it
+   shows the **pattern panel** (see the glossary). Messages appear in the *footer*, the line along the bottom.
 
 Below, `<home>` means whichever home folder the app is using. ⌘ is the
 Command key, ⇧ is Shift; "right-click" is a two-finger click on the
@@ -282,7 +283,7 @@ libraries gets `@pytest.mark.live` as well.
 | L52 | Stepping to the Klein bottle (keys) | 1 | laptop, the copy | 117 |
 | L53 | Presets that show a changed shape | 1 | laptop, the copy, music | 118 |
 | L54 | The turntable pictures | 1 | laptop, no app | 119 |
-| L55 | The FACES page fits on the Mac | 1 | laptop, the copy | 120 |
+| L55 | The pattern panel fits on the Mac | 1 | laptop, the copy | 120 |
 | L56 | Every pattern draws on the Mac | 1 | laptop | 121 |
 | L57 | Find a look, as a first-time user | 1 | laptop, music, a newcomer | 125 |
 | L58 | The little pictures on the pattern buttons | 1 | laptop, music | 126 |
@@ -404,7 +405,7 @@ libraries gets `@pytest.mark.live` as well.
 | L174 | Every node shows its picture; the tint switch (plan 37) | 1 | laptop, the copy | 370 |
 | L175 | What the pictures cost; a hidden node stops being made (plan 37) | 1 | the show Mac, the copy | 371, 374 |
 | L176 | Expand and collapse; hover a picture (plan 37) | 1 | laptop, the copy | 372, 373 |
-| L177 | Pick the face patterns to keep; the FACES page after (plan 37) | 1 | laptop, then the show Mac, music | 375 |
+| L177 | Pick the face patterns to keep; the pattern panel after (plan 37) | 1 | laptop, then the show Mac, music | 375 |
 | L178 | `acid-scene` draws forward (plan 37) | 1 | laptop, a scratch home | 376 |
 | L179 | Hold, then build a new look behind GRAPH (plan 38) | 1 | laptop, a second screen, the copy, music | 377, 378 |
 | L180 | Take and drop (plan 38) | 1 | laptop, a second screen, the copy | 379, 380 |
@@ -984,7 +985,7 @@ back.
    on; at the right end of the strip's title line, after **ONTO**, click
    **faces** (lit: **frame**).
 3. Click **screen**, then **per face**.
-4. Unload the picture, set the FACES page's pattern to FLAT, aim Plasma
+4. Unload the picture, set the pattern panel's pattern to FLAT, aim Plasma
    at the faces too.
 5. Shape panel: switch Faces off. Then set Instances to 0.
 6. ⌘Z after the **faces** click and after a screen / per face click.
@@ -1080,7 +1081,7 @@ order slider and say so); the wrong effect moved; ⌘Z needed twice.
 window.
 
 **Do:**
-1. Press **F** (faces on). FACES page: pick a pattern. shape panel: tick
+1. Press **F** (faces on). pattern panel: pick a pattern. shape panel: tick
    and untick **Cut-through**. Do this in a window, then with the OUTPUT
    page's **Fullscreen** on.
 2. Quit, add `overlay = true` under `[output]` in the config, launch.
@@ -2255,17 +2256,17 @@ seventeen, and each reads eight *inputs* — SCALE, GLOW, WARP, SPEED,
 COLOUR, SHARP, HUE, SPREAD — that mean the same on every pattern: 1 is
 the pattern as designed, 0 and 2.6 the two extremes. The music moves
 the first six (the low bands the first ones); HUE and SPREAD are left
-for a slow oscillator (an *LFO*) or a knob. The **FACES** page shows
+for a slow oscillator (an *LFO*) or a knob. The faces pattern's panel shows
 every pattern as a small moving picture and says, for each input, what
 it does on the pattern on show and what is moving it. Run L55 and L56
 first: they are the two things the automated tests cannot check on your
 Mac.
 
-#### L55. The FACES page fits on the Mac
+#### L55. The pattern panel fits on the Mac
 
 **Needs:** laptop, the copy.
 
-**Do:** open FACES. Click KALEIDO, then FLAT, then EMBER. Then the worst
+**Do:** select the faces pattern. Click KALEIDO, then FLAT, then EMBER. Then the worst
 case: on each of the eight inputs click its **+ …** offer (+ SUB … + LFO
 2) so every input is driven; on ROUTING, give a macro a long name such
 as "a long macro name" and set it to scale one of those routes; untick
@@ -2292,11 +2293,11 @@ sticking out of its button. Say how much is missing.
 
 **Needs:** laptop.
 
-**Do:** faces on, FACES page: click each of the seventeen pattern
+**Do:** faces on, pattern panel: click each of the seventeen pattern
 buttons in turn. Then press F5 (TRIP).
 
 **Right if:** every pattern draws; no line starting "GLSL:" appears on
-FACES or on the SYSTEM page; every button's little picture shows
+the pattern panel or on the SYSTEM page; every button's little picture shows
 something.
 
 **Know:** the patterns were only ever compiled by Linux graphics
@@ -2311,7 +2312,7 @@ software, never by the Mac's own.
 
 **Needs:** laptop, music, and someone who has never seen the app.
 
-**Do:** ask them to open FACES and find a look they like, then to say
+**Do:** ask them to select the faces pattern and find a look they like, then to say
 what each of the eight inputs does on that pattern and what moves it.
 Don't help. Note where they get stuck.
 
@@ -2327,8 +2328,8 @@ explain the inputs and what drives them.
 **Needs:** laptop, music.
 
 **Do:** shape 600-cell, faces on. Note the frame rate in the footer with
-FACES open, then with the shape panel up. Back on FACES, drag SCALE and COLOUR. Then,
-with FACES still open, break `patterns.glsl` (type a made-up word into a
+the pattern panel open, then with the shape panel up. Back on the pattern panel, drag SCALE and COLOUR. Then,
+with the pattern panel still open, break `patterns.glsl` (type a made-up word into a
 line), save, wait, undo the change and save again.
 
 **Right if:** each button shows a small moving picture of its pattern,
@@ -2338,7 +2339,7 @@ the pictures keep their last good look, and the fix comes back.
 
 **Judge:** whether the pictures are big enough to tell apart.
 
-**Wrong if:** blank buttons; the frame rate drops only while FACES is
+**Wrong if:** blank buttons; the frame rate drops only while the pattern panel is
 open.
 
 *(check 126)*
@@ -2347,12 +2348,12 @@ open.
 
 **Needs:** laptop, the copy.
 
-**Do:** load a house preset (PRESETS, show `house`). On FACES, the HUE
+**Do:** load a house preset (PRESETS, show `house`). On the pattern panel, the HUE
 input says **+ LFO 1** at its right: click it. Then ⌘Z. Then click the
 words "SUB pushes +0.35" on the SCALE input.
 
 **Right if:** **+ LFO 1** turns into "LFO 1 pushes +0.35" and you stay on
-FACES; ⌘Z takes it back; clicking the SUB words opens ROUTING showing
+the pattern panel; ⌘Z takes it back; clicking the SUB words opens ROUTING showing
 just that input's routes.
 
 **Wrong if:** the page jumps to ROUTING when you click "+ LFO 1"; ⌘Z
@@ -2379,7 +2380,7 @@ brings all four back; **1** resets only its own input.
 
 **Needs:** laptop, music with a clear kick, snare and hi-hats.
 
-**Do:** load a house preset. On FACES click › to step through every
+**Do:** load a house preset. On the pattern panel click › to step through every
 pattern, a few bars on each.
 
 **Right if:** on every pattern the deep bass makes it bigger, the kick
@@ -2415,7 +2416,7 @@ twinkle and EMBER still drifts (EMBER is known to stop after about
 **Needs:** laptop.
 
 **Do:** shape 120-cell, faces on, CELLS. On the LFO page give LFO 1 a
-slow rate and some depth; on FACES click **+ LFO 1** on HUE. Drag SPREAD
+slow rate and some depth; on the pattern panel click **+ LFO 1** on HUE. Drag SPREAD
 from 0 to 2.6.
 
 **Right if:** the colours turn slowly round the colour wheel while the
@@ -4510,29 +4511,29 @@ tooltip appears on the picture.
 
 *(checks 372, 373)*
 
-#### L177. Pick the face patterns to keep; the FACES page after
+#### L177. Pick the face patterns to keep; the pattern panel after
 
 **Needs:** laptop, then the show Mac; music (for METER, PULSE and SPEED).
 
 **Do:**
 1. Open `docs/plans/assets/37-faces/sheet.png` and `heart-sheet.png`.
    Each shows all 17 patterns on a shape, as a show draws them.
-2. Play music on the FACES page to see the ones that move.
+2. Play music on the pattern panel to see the ones that move.
 3. Name the patterns to keep. Then read `migration-map.md`'s "nearest
    kept" for the ones you drop, and say whether to renumber the patterns
    or keep the retired numbers (register row 417).
-4. After the build that drops the others, open FACES, load each preset
+4. After the build that drops the others, select the faces pattern, load each preset
    the map says used a dropped pattern, and turn the desk's pattern knob
    from end to end.
 
 **Right if:**
 - Before the build: you have a list, and the map's replacements read
   right to you.
-- After it: FACES shows only the kept patterns, each preset that lost its
+- After it: the pattern panel shows only the kept patterns, each preset that lost its
   pattern shows the nearest one and says so in its card, and the knob
   walks only the kept patterns.
 
-**Wrong if:** a dropped pattern still on FACES, a preset on the wrong
+**Wrong if:** a dropped pattern still on the pattern panel, a preset on the wrong
 pattern, or white faces.
 
 *(check 375)*
@@ -6273,7 +6274,7 @@ latched on the desk by itself.
 `plan-33-free-graph`.
 
 **Do:** on GRAPH add a switch, wire `media.a`, `media.b` and `media.c`
-into its `in1`–`in3` and the switch into `pattern.media`. Learn
+into its `in1`–`in3` and the switch into `pattern.1.media`. Learn
 `switch.1.select` onto an APC40 knob and sweep it; put the param on `off`
 and on `4`.
 
@@ -8556,7 +8557,7 @@ plasma, hue cycle…) applied in order; managed on the FX page.
 through; its field of view and distance are on the scene node's panel, and no
 preset changes them.
 
-**FACES page** — the page for the faces' pattern and colours.
+**pattern panel** — the faces pattern node's side panel (select `pattern.1` on GRAPH): its pattern, inputs and media layer.
 
 **Factory** — *superseded 2026-10-28*: nothing ships with the app any
 more. Every preset in the library is yours, listed alike.
@@ -8710,7 +8711,7 @@ shows are in the Drive library.
 edge, in `patches/` in the library, to drop into any preset (plan 40).
 
 **Pattern** — the texture drawn on the faces (FLAT is plain); chosen on
-the FACES page.
+the pattern panel.
 
 **Pickup** — a fader whose value moved elsewhere does nothing until you
 move it past the current value, so the picture never jumps.
