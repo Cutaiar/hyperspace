@@ -7,23 +7,39 @@ the rest did (`switch.2`, `switch.2.select`); a keyed node's black is clear
 was `key.<node>.<knob>`. Up to `/15` and `patch/6` an effect node was its
 file's name for its first instance (`acid`, `acid.2` the second), its
 params under `fx.` (`fx.acid.mix`, `fx.acid.2.mix`), its first slot's
-second `acid.slot.2`. Today every such node is `<kind>.<n>` from 1
+second `acid.slot.2`. Up to `/16` and `patch/7` the first hands node of
+a wired frame was `hands` (its layer `hands.layer`, its guide
+`hands.guide`), always there with no entry, the rest `hands.2` …, their
+params under `ghost` (`ghost.alpha`, `ghost.2.alpha`) beside the room's
+`ghost.mirror`; a media channel's params were `media.<c>.<key>`. Today
+every such node is `<kind>.<n>` from 1
 (`view.node_name`; an effect's kind is its file) and every param of it
 `<node id>.<key>`; a keyed node's knobs are `<node id>.key.<knob>`
-(`view.key_state_id`); an effect's slot is `<node id>.slot.<k>`. This step
-rewrites a document's every mention:
+(`view.key_state_id`); an effect's slot is `<node id>.slot.<k>`; a hands
+node is `hands.<n>` (`hands.1.layer`), its params `hands.<n>.<key>`, the
+mirror the tracker's `hands.mirror`; a channel's params `channel.<c>.<key>`.
+This step rewrites a document's every mention:
 
 - a wire's ends, a section's `keys`, an old section's placements (`after`,
   `into`), an old copy's effect (`of`) and a patch's `ports` name the numbered node (`switch` →
   `switch.1`, `segment.fg` → `segment.1.fg`, `delay.image` →
   `delay.1.image`, `acid` → `acid.1`, `acid.slot.2.image` →
-  `acid.1.slot.2.image`);
+  `acid.1.slot.2.image`, a wired frame's `hands.layer.hands` →
+  `hands.1.layer.hands`);
 - a param id (`switch.select` → `switch.1.select`, `key.switch.level` →
   `switch.1.key.level`, `fx.acid.mix` → `acid.1.mix`, `fx.acid.2.mix` →
-  `acid.2.mix`, `acid.key.level` → `acid.1.key.level`; a sink's source
+  `acid.2.mix`, `acid.key.level` → `acid.1.key.level`, `ghost.alpha` →
+  `hands.1.alpha`, `ghost.2.alpha` → `hands.2.alpha`, `ghost.mirror` →
+  `hands.mirror`, `media.a.rate` → `channel.a.rate`; a sink's source
   `param:<id>` too) and a canvas id (`render:switch` → `render:switch.1`,
-  `render:acid` → `render:acid.1`) wherever the document holds one beside
-  its graph — values, rows, macros, modifiers, the layout, groups.
+  `render:acid` → `render:acid.1`, a wired frame's `render:hands` →
+  `render:hands.1`) wherever the document holds one beside its graph —
+  values, rows, macros, modifiers, the layout, groups.
+
+The bare hands names are a wired frame's alone: in an older section
+`hands` was the hands' layer, which `oldsection` reads, so a document whose
+graph is no wired frame keeps them until the steps after wire it.
+A wired frame's hands 1 had no entry; `hands_entry` gives it one.
 
 A bare word is an effect node when an effect file could be named so (any
 lower_snake word but the graph's `RESERVED` ones) and no entry of the
@@ -51,6 +67,13 @@ _OLD_SLOT = re.compile(r"([a-z][a-z0-9_]*)\.slot\.([1-9][0-9]*)")
 _EFFECT_KEY = re.compile(rf"(.+)\.key\.({'|'.join(KEY_KNOBS)})")
 _NOT_EFFECTS = frozenset(RESERVED) | {"cover", "readout", "backdrop", "layer", "guide"}
 _CANVAS = ("render:", "rin:", "rout:", "nin:", "nout:")
+# a wired frame's first hands node and its pictures, before the rule
+_HANDS = {"hands": "hands.1", "hands.layer": "hands.1.layer",
+          "hands.guide": "hands.1.guide"}
+# the hands node's own keys (`ghost.KEYS`) and a channel's (`channels.PARAM_FIELDS`)
+_GHOST_KEYS = ("on", "alpha", "guide", "tethers", "style", "material")
+_GHOST = re.compile(rf"ghost(?:\.([1-9][0-9]*))?\.({'|'.join(_GHOST_KEYS)}|mirror)")
+_CHANNEL = re.compile(r"media\.([a-z])\.(slot|fit|rate|pos|jog|loop|audio|gain)")
 # a document's keys that hold words, never an id
 _WORDS = ("schema", "name", "note")
 # an entry's keys that name a node
@@ -64,13 +87,17 @@ def _effect(word: str, others: frozenset[str]) -> bool:
         and word not in _KINDS
 
 
-def node(name: Any, others: frozenset[str] = frozenset()) -> Any:
+def node(name: Any, others: frozenset[str] = frozenset(), wired: bool = True) -> Any:
     """A node's name (a wire's `from`) in today's form: a bare id-rule kind
     numbered 1, a first segment's pin under `segment.1`, an effect's first
-    node `<file>.1` and its slots under it; anything else as it is.
-    `others`: the kinds the document's entries name that are no effect."""
+    node `<file>.1` and its slots under it, a wired frame's first hands node
+    and its pictures `hands.1` (`wired`: the names are a wired frame's);
+    anything else as it is. `others`: the kinds the document's entries name
+    that are no effect."""
     if not isinstance(name, str):
         return name
+    if name in _HANDS:
+        return _HANDS[name] if wired else name
     if name in _KINDS:
         return f"{name}.1"
     m = _OLD_PIN.fullmatch(name)
@@ -84,14 +111,14 @@ def node(name: Any, others: frozenset[str] = frozenset()) -> Any:
     return name
 
 
-def end(dst: Any, others: frozenset[str] = frozenset()) -> Any:
+def end(dst: Any, others: frozenset[str] = frozenset(), wired: bool = True) -> Any:
     """A wire's `to` (`<node>.<port>`) with its node in today's form."""
     if not isinstance(dst, str) or "." not in dst:
         return dst
     head, _, port = dst.rpartition(".")
     if _NUMBERED.fullmatch(head):
         return dst
-    got = node(head, others)
+    got = node(head, others, wired)
     return dst if got == head else f"{got}.{port}"
 
 
@@ -107,10 +134,12 @@ def _fx(x: str) -> str:
     return ".".join([parts[1], "1", *parts[2:]])
 
 
-def pid(x: Any, *, clouds: bool = True, others: frozenset[str] = frozenset()) -> Any:
+def pid(x: Any, *, clouds: bool = True, others: frozenset[str] = frozenset(),
+        wired: bool = True) -> Any:
     """A param or canvas id in today's form (the module's rules); `clouds`
     False leaves a cloud's bare param ids (`cloud.size`) as they are;
-    `others`, the document's entries' kinds that are no effect."""
+    `others`, the document's entries' kinds that are no effect; `wired`
+    False leaves a canvas id's bare hands names (an older section's)."""
     if not isinstance(x, str):
         return x
     if x.startswith("param:"):                   # (a sink row's source, a device's send)
@@ -119,7 +148,17 @@ def pid(x: Any, *, clouds: bool = True, others: frozenset[str] = frozenset()) ->
         if x.startswith(pre):
             rest = x[len(pre):]
             head, slash, port = rest.partition("/")
-            return pre + node(head, others) + slash + port
+            return pre + node(head, others, wired) + slash + port
+    m = _GHOST.fullmatch(x)
+    if m is not None:
+        if m.group(2) == "mirror":
+            # (a later hands node's own mirror, `ghost.2.mirror`, was never a
+            # param: left for the steps that drop it)
+            return "hands.mirror" if m.group(1) is None else x
+        return f"hands.{m.group(1) or 1}.{m.group(2)}"
+    m = _CHANNEL.fullmatch(x)
+    if m is not None:
+        return f"channel.{m.group(1)}.{m.group(2)}"
     m = _OLD_KEY.fullmatch(x)
     if m is not None:
         return f"{node(m.group(1), others)}.key.{m.group(2)}"
@@ -143,33 +182,33 @@ def source(x: Any) -> Any:
     return pid(x) if isinstance(x, str) and x.startswith("param:") else x
 
 
-def _walk(v: Any, clouds: bool, others: frozenset[str]) -> Any:
+def _walk(v: Any, clouds: bool, others: frozenset[str], wired: bool = True) -> Any:
     if isinstance(v, str):
-        return pid(v, clouds=clouds, others=others)
+        return pid(v, clouds=clouds, others=others, wired=wired)
     if isinstance(v, dict):
-        return {pid(k, clouds=clouds, others=others) if isinstance(k, str) else k:
-                _walk(x, clouds, others) for k, x in v.items()}
+        return {pid(k, clouds=clouds, others=others, wired=wired) if isinstance(k, str) else k:
+                _walk(x, clouds, others, wired) for k, x in v.items()}
     if isinstance(v, list):
-        return [_walk(x, clouds, others) for x in v]
+        return [_walk(x, clouds, others, wired) for x in v]
     return v
 
 
-def _wire(w: Any, others: frozenset[str]) -> Any:
+def _wire(w: Any, others: frozenset[str], wired: bool = True) -> Any:
     if not isinstance(w, dict):
         return w
     out = dict(w)
     if "from" in out:
-        out["from"] = node(out["from"], others)
+        out["from"] = node(out["from"], others, wired)
     if "to" in out:
-        out["to"] = end(out["to"], others)
+        out["to"] = end(out["to"], others, wired)
     return out
 
 
-def _entry(e: Any, others: frozenset[str]) -> Any:
+def _entry(e: Any, others: frozenset[str], wired: bool = True) -> Any:
     # (an old section's placements, and an old copy's effect, `of`)
     if not isinstance(e, dict) or not any(k in e for k in _NAMING):
         return e
-    return {k: (node(v, others) if k in _NAMING else v) for k, v in e.items()}
+    return {k: (node(v, others, wired) if k in _NAMING else v) for k, v in e.items()}
 
 
 def _others(entries: Any) -> frozenset[str]:
@@ -179,18 +218,40 @@ def _others(entries: Any) -> frozenset[str]:
                      and isinstance(e.get("kind"), str) and e["kind"] != "effect")
 
 
-def _graph(sec: dict, others: frozenset[str]) -> dict:
+def _graph(sec: dict, others: frozenset[str], wired: bool) -> dict:
     out = dict(sec)
     if isinstance(out.get("nodes"), list):
-        out["nodes"] = [_entry(e, others) for e in out["nodes"]]
+        out["nodes"] = [_entry(e, others, wired) for e in out["nodes"]]
     if isinstance(out.get("wires"), list):
-        out["wires"] = [_wire(w, others) for w in out["wires"]]
+        out["wires"] = [_wire(w, others, wired) for w in out["wires"]]
     if isinstance(out.get("keys"), list):
-        out["keys"] = [node(k, others) for k in out["keys"]]
+        out["keys"] = [node(k, others, wired) for k in out["keys"]]
     return out
 
 
-def _port(p: Any, others: frozenset[str]) -> Any:
+def is_wired(doc: Any) -> bool:
+    """Whether loadable `doc`'s graph is a wired frame — or it has none —
+    so its bare hands names are the wired frame's (`_HANDS`)."""
+    sec = doc.get("graph") if isinstance(doc, dict) else None
+    return not isinstance(sec, dict) or sec.get("frame") == "wired"
+
+
+def hands_entry(sec: Any) -> Any:
+    """A wired frame's section with an entry for hands node 1, first among
+    the hands entries, when it had none: up to `/16` hands 1
+    was always there with no entry. The section itself when it has one, or
+    is no wired frame's."""
+    if not isinstance(sec, dict) or sec.get("frame") != "wired":
+        return sec
+    nodes = sec.get("nodes") if isinstance(sec.get("nodes"), list) else []
+    hands = [i for i, e in enumerate(nodes) if isinstance(e, dict) and e.get("kind") == "hands"]
+    if any(nodes[i].get("instance", 1) == 1 for i in hands):
+        return sec
+    at = hands[0] if hands else 0
+    return {**sec, "nodes": [*nodes[:at], {"kind": "hands"}, *nodes[at:]]}
+
+
+def _port(p: Any, others: frozenset[str], wired: bool = True) -> Any:
     if not isinstance(p, dict):
         return p
     out = dict(p)
@@ -214,8 +275,10 @@ def loadable(doc: Any, *, clouds: bool = True) -> Any:
         return doc
     sec = doc.get("graph")
     others = _others(sec.get("nodes") if isinstance(sec, dict) else None)
-    out = {k: (v if k in _WORDS else _graph(v, others) if k == "graph" and isinstance(v, dict)
-               else _walk(v, clouds, others)) for k, v in doc.items()}
+    wired = is_wired(doc)
+    out = {k: (v if k in _WORDS
+               else _graph(v, others, wired) if k == "graph" and isinstance(v, dict)
+               else _walk(v, clouds, others, wired)) for k, v in doc.items()}
     return doc if out == doc else out
 
 

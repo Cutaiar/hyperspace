@@ -359,7 +359,7 @@ def test_the_frame_through_a_texture_is_the_same_bytes(ctx):
 def test_the_presenter_shows_what_a_target_view_shows(ctx, effects):
     """The presenter follows the `Handoff`'s five steps with its own
     programs: for every switch state, at the frame's size and letterboxed
-    into another shape, with ghost.alpha, the guide's readout layer and
+    into another shape, with hands.1.alpha, the guide's readout layer and
     master × own dim, its picture is the target view's, byte for byte."""
     S = O.Switches
     r = rig(ctx, effects=effects, alpha=0.7, dim=0.8, guide=1)
@@ -386,7 +386,7 @@ def test_a_flipped_output_is_its_picture_mirrored_once(ctx, fx, fy):
     plain, other = run(ctx, r0, wviews(ctx, r0, S(), Thru()))
     r = rig(ctx, guide=1)
     flipped, still = run(ctx, r, wviews(ctx, r, S(flip_x=fx, flip_y=fy), Thru()))
-    assert r.ghost.readout is not None and r.stats["layer"] and r.stats["readout"]
+    assert r.ghost_of("hands.1").readout is not None and r.stats["layer"] and r.stats["readout"]
     assert np.array_equal(flipped, mirror(plain, fx, fy))
     assert np.array_equal(still, other)                       # output 2 untouched
     assert not np.array_equal(flipped, plain)

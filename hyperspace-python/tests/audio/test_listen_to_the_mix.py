@@ -198,7 +198,7 @@ def test_on_air_video_sound_moves_only_the_routes_target(road):  # noqa: F811
     moved_off = {k: v for k, v in others(road.two.reg).items() if before[0].get(k) != v}
     moved_on = {k: v for k, v in others(road.one.reg).items() if before[1].get(k) != v}
     assert moved_off == {}
-    assert moved_on == {"media.a.audio": "True"}, "the toggle the test pressed, and no more"
+    assert moved_on == {"channel.a.audio": "True"}, "the toggle the test pressed, and no more"
     assert (off.play_audio, off.gain, off.bin[off.index()], off.index()) == channel_before
     assert off.heard is None, "the on-air sound asks nothing of a soundtrack off air"
     assert off.source.audio.reads == [], "and reads nothing of one"

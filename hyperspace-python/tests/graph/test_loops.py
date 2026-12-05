@@ -109,7 +109,7 @@ def _wired_renderer(ctx, media, pairs, nodes, instances=None, values=None):
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     r.media = media
     st = r.fx.state
     if instances:

@@ -94,7 +94,7 @@ def test_the_clock_and_integrated_state_are_not_watched(rig):
                 "output.fullscreen", "output.monitor", "band.select", "band.sel.thr",
                 "preset.select", "band.preset", "desk.shift", "audio.mic", "edit.undo"):
         assert pid in reg and not undo.watched(reg[pid]), pid
-    for pid in ("view.bright", "master.gain", "hands.smooth", "ghost.on",
+    for pid in ("view.bright", "master.gain", "hands.smooth", "hands.1.on",
                 "output.bg", "camera.yaw", "band.0.thr", "macro.1", "lfo.1.rate"):
         assert undo.watched(reg[pid]), pid
     reg["rot.rate.XY"].set(0.5)

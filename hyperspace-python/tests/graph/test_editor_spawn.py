@@ -154,7 +154,7 @@ def test_save_as_patch_writes_its_own_file_only(rig):
         name="other")
     assert files(home) == held
     # a group the canvas may hold but a patch cannot (a hands layer) is refused, no file written
-    assert ui_graph.group_nodes(panel, ["render:hands.layer"]) is not None
+    assert ui_graph.group_nodes(panel, ["render:hands.1.layer"]) is not None
     hands = pre.groups[-1]["id"]
     why = ui_graph.save_patch(panel, hands, "hands thing")
     assert why is not None and why.startswith(f"{pre.groups[-1]['name']} not saved as a patch")

@@ -120,17 +120,17 @@ def test_an_old_loadable_with_per_frame_echo_ids_is_lifted_in_seconds(rig):
 def test_a_wired_loadable_saves_as_the_one_schema_it_reads(rig):
     """Every save is the one schema a load reads — the frame edited or not —
     and a schema no build wrote is refused in its words."""
-    assert loadable.VERSIONS == (16,) and loadable.SAVE_SCHEMA == "hyperspace.loadable/16"
+    assert loadable.VERSIONS == (17,) and loadable.SAVE_SCHEMA == "hyperspace.loadable/17"
     rig.loaded_patch.load_doc({"schema": loadable.SAVE_SCHEMA, "name": "edited", "values": {},
                                "graph": copy.deepcopy(framewords.FACTORY_SECTION)})
     section = rig.loaded_patch.graph.free_doc()
     assert section["frame"] == "wired"
     edited = {**section, "wires": [w for w in section["wires"]
                                    if w["to"] != "lookback.capture"]}
-    assert rig.loaded_patch.document("edited")["schema"] == "hyperspace.loadable/16"
+    assert rig.loaded_patch.document("edited")["schema"] == "hyperspace.loadable/17"
     rig.loaded_patch.graph.land(G.read_graph(edited), edited)
     doc = rig.loaded_patch.document("edited")
-    assert doc["schema"] == "hyperspace.loadable/16" and doc["graph"] == edited
+    assert doc["schema"] == "hyperspace.loadable/17" and doc["graph"] == edited
     (rig.home / "loadable").mkdir(parents=True, exist_ok=True)
     (rig.home / "loadable" / "eleven.json").write_text(json.dumps(
         {"schema": "hyperspace.preset/11", "name": "ELEVEN"}))
@@ -189,7 +189,7 @@ def test_a_current_file_is_left_byte_for_byte(tmp_path, monkeypatch):
     path.write_bytes(headless.resave(path, tmp_path / "once")[0])   # (its ints read as floats)
     text = path.read_bytes()
     r = tool.check(path, home, tmp_path / "scratch", picture=same_picture)
-    assert r.ok and r.unchanged and r.notes == [] and r.old == r.new
+    assert r.ok and r.unchanged and r.notes == [loadable.NO_GRAPH_SAID] and r.old == r.new
     assert path.read_bytes() == text
 
 
@@ -287,7 +287,7 @@ def test_an_install_in_old_ids_is_tidied_and_a_current_one_is_left():
            "modules": {"band": "Balanced", "hands": "soft", "dream": "x", "scene": "club"},
            "layout": {"render:camera": [1, 2], "device:apc40": [3, 4]}}
     new = shows_tool.install_tidy(old)
-    assert new["tuning"] == {"tempo.bpm": 120.0, "ghost.mirror": True,
+    assert new["tuning"] == {"tempo.bpm": 120.0, "hands.mirror": True,
                              "desk.pad.duration": pytest.approx(0.25)}
     assert new["modules"] == {"band": "Balanced"}
     assert new["layout"] == {"device:apc40": [3, 4]}

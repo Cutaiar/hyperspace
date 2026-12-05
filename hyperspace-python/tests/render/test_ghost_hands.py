@@ -31,10 +31,10 @@ from hyperspace import outputs as O
 from hyperspace.fx import FxState
 from hyperspace.ghost import GhostState
 from hyperspace.ghost import register as declare_ghost
-from hyperspace.graph import Wiring
+from hyperspace.graph import HandsAt, Wiring
 from hyperspace.hands import HandSettings, HandsIO, skeleton
 from hyperspace.hands import core as hc
-from hyperspace.params import SHARED_META_GROUPS, Registry, part_of
+from hyperspace.params import SHARED_META_GROUPS, Registry, declare_nodes, part_of
 from hyperspace.render import Renderer
 from render._17 import (
     BOX,
@@ -59,28 +59,31 @@ from render._17 import (
 
 def test_the_params_are_the_looks_but_the_mirror_off_by_default_and_learnable(tmp_path):
     reg = make(tmp_path)[0]
-    # the hands' look is the loadable patch's; the mirror the room's
+    # a hands node's look is the loadable patch's; the mirror the tracker's, the room's
     assert "ghost" not in SHARED_META_GROUPS
-    for pid in ("ghost.on", "ghost.alpha", "ghost.mirror", "ghost.guide", "ghost.tethers",
-                "ghost.style"):
+    declare_nodes(reg, "hands", ["hands.1"])
+    reg.node_state["hands.1"].__dict__.update(vars(GhostState()))   # (the neutral draw)
+    for pid in ("hands.1.on", "hands.1.alpha", "hands.mirror", "hands.1.guide", "hands.1.tethers",
+                "hands.1.style"):
         p = reg[pid]
-        want = "shared_meta" if pid == "ghost.mirror" else "patch"
+        want = "shared_meta" if pid == "hands.mirror" else "patch"
         assert p.persist and part_of(p) == want, pid
         # only the switch and the opacity may follow a
         # hand or an LFO; the rest are settings (still learnable on the desk)
-        assert p.modulatable is (pid in ("ghost.on", "ghost.alpha")), pid
-    assert reg["ghost.on"].value is False and 0.0 < reg["ghost.alpha"].value <= 1.0
-    assert G.GUIDES[reg["ghost.guide"].value] == "OFF" and reg["ghost.tethers"].value is False
-    assert reg["ghost.style"].names == G.STYLES and G.STYLES[reg["ghost.style"].value] == "HANDS"
+        assert p.modulatable is (pid in ("hands.1.on", "hands.1.alpha")), pid
+    assert reg["hands.1.on"].value is False and 0.0 < reg["hands.1.alpha"].value <= 1.0
+    assert G.GUIDES[reg["hands.1.guide"].value] == "OFF" and reg["hands.1.tethers"].value is False
+    assert reg["hands.1.style"].names == G.STYLES and G.STYLES[reg["hands.1.style"].value] == "HANDS"
 
 
-def test_an_extra_node_on_a_bare_registry_declares_the_one_mirror_and_follows_it():
+def test_a_node_on_a_bare_registry_declares_the_one_mirror_and_follows_it():
     reg = Registry()
     extra, main = GhostState(), GhostState()
-    declare_ghost(reg, extra, 2)
-    assert "ghost.mirror" in reg and "ghost.2.mirror" not in reg
-    declare_ghost(reg, main)
-    reg["ghost.mirror"].set(True)
+    declare_ghost(reg, "hands.2", extra)
+    assert "hands.mirror" in reg and "hands.2.mirror" not in reg
+    assert reg["hands.mirror"].group == "hands"          # the tracker's
+    declare_ghost(reg, "hands.1", main)
+    reg["hands.mirror"].set(True)
     assert extra.mirror is True and main.mirror is True
 
 
@@ -462,7 +465,7 @@ def test_a_depth_laid_hands_layer_is_in_the_world_through_the_eye(ctx):
     (w0, h0), (w1, h1) = alone
     assert w1 / w0 == pytest.approx(ratio, rel=0.06) and h1 / h0 == pytest.approx(ratio, rel=0.06)
     depth = shot(ctx, _rig(ctx, Wiring(blend="depth"), BEHIND), wide)
-    over = shot(ctx, _rig(ctx, Wiring(hands="scene"), BEHIND), wide)   # (in the scene)
+    over = shot(ctx, _rig(ctx, Wiring(hands=(HandsAt(1, "scene"),)), BEHIND), wide)   # (in the scene)
     bare = shot(ctx, _rig(ctx, None, BEHIND, hands=False), wide)
     hidden = np.abs(depth - bare).sum(axis=2) == 0
     drawn = np.abs(over - bare).sum(axis=2) > 0                          # where hands fall
@@ -478,7 +481,7 @@ def test_hands_in_the_scene_scale_with_the_shape_and_a_layer_keeps_its_size(ctx)
     wide = 60.0
     ratio = math.tan(math.radians(geo.EYE_FOV) / 2) / math.tan(math.radians(wide) / 2)
     shape = [span(shot(ctx, _rig(ctx, None, hands=False), f)) for f in (geo.EYE_FOV, wide)]
-    scene = [span(shot(ctx, _rig(ctx, Wiring(hands="scene"), shape=False), f))
+    scene = [span(shot(ctx, _rig(ctx, Wiring(hands=(HandsAt(1, "scene"),)), shape=False), f))
              for f in (geo.EYE_FOV, wide)]
     for (w0, h0), (w1, h1) in (shape, scene):
         assert w1 / w0 == pytest.approx(ratio, rel=0.06)
@@ -504,11 +507,11 @@ def test_a_palm_only_hand_draws_in_every_style(ctx):
     base, _ = frame(ctx)
     for style in range(len(G.STYLES)):
         r = Renderer(ctx)
-        r.ghost.state.style = style
+        r.ghost_of("hands.1").state.style = style
         out, _ = frame(ctx, src=tracker(palm_only()), renderer=r)
         changed = np.abs(out[..., :3].astype(int) - base[..., :3]).sum(axis=2) > 30
         assert changed[:, : W // 2].sum() > 100 and changed[:, W // 2:].sum() > 100, style
-        assert r.ghost.error == ""
+        assert r.ghost_of("hands.1").error == ""
 
 
 @pytest.mark.slow
@@ -522,14 +525,14 @@ def test_an_open_hand_and_a_fist_differ(ctx):
 
 @pytest.mark.slow
 def test_every_material_draws_the_same_bones_differently(ctx):
-    """`ghost.material` changes what the hands are made of, not what is
+    """`hands.1.material` changes what the hands are made of, not what is
     drawn: the same style and the same poses, a different picture each
     time, and every one of them still a hand's worth of pixels."""
     skel = {"left": skeleton(hand("left", "open", (-90.0, 210.0, 0.0))),
             "right": skeleton(hand("right", "fist", (90.0, 200.0, 10.0)))}
     seen = []
     for mat in range(len(G.MATERIALS)):
-        gh = Renderer(ctx).ghost
+        gh = Renderer(ctx).ghost_of("hands.1")
         gh.state.on, gh.state.alpha = True, 1.0
         gh.state.style, gh.state.material = G.STYLES.index("BONES"), mat
         gh.source = NS(skeleton=skel, cfg={"mode": "desktop"})
@@ -551,7 +554,7 @@ def test_every_style_behaves_as_the_hands_in_every_state(ctx, style):
     layer, unbent: the same pixels over and through."""
     fx = ("warp.1", "kaleido.1")
     r = rig(ctx, effects=fx, guide=1)
-    r.ghost.state.style = style
+    r.ghost_of("hands.1").state.style = style
     p = run(ctx, r, wviews(ctx, r, *EIGHT))
     s1, s2, s3, s4, s5, s6, s7, s8 = p
     assert np.array_equal(s3, s4) and np.array_equal(s7, s8), G.STYLES[style]
@@ -579,7 +582,7 @@ def test_glass_leaves_the_scene_visible_through_the_hand(ctx):
              cfg={"mode": "desktop"}, axes=io.axes, state=io.state, gates=io.gates)
     written = {}
     for name in ("PLAIN", "GLASS"):
-        gh = Renderer(ctx).ghost
+        gh = Renderer(ctx).ghost_of("hands.1")
         gh.state.on, gh.state.alpha = True, 1.0
         gh.state.style = G.STYLES.index("MESH")
         gh.state.material = G.MATERIALS.index(name)
@@ -630,11 +633,11 @@ def test_one_layer_composites_onto_many_targets_as_draw_does(ctx):
     def px(fbo):
         return np.frombuffer(fbo.read(components=4), dtype=np.uint8).copy()
 
-    a = Renderer(ctx).ghost
+    a = Renderer(ctx).ghost_of("hands.1")
     a.state.on, a.state.alpha, a.source = True, 0.7, tracker()
     want = ground()
     assert a.draw(want, (0, 0, W, H), 1.0)
-    b = Renderer(ctx).ghost
+    b = Renderer(ctx).ghost_of("hands.1")
     b.state.on, b.state.alpha, b.source = True, 0.7, tracker()
     assert b.tex is None
     assert b.layer((W, H), 1.0) and b.tex is not None and b.tex.size == (W, H)
@@ -663,18 +666,18 @@ def test_tethers_draw_only_when_toggled_and_keep_the_alpha(ctx, tmp_path):
 
     def shot_(tethers):
         r = Renderer(ctx)
-        r.ghost.router = router
-        r.ghost.state.guide, r.ghost.state.tethers = 1, tethers
+        r.hands_router = router
+        r.ghost_of("hands.1").state.guide, r.ghost_of("hands.1").state.tethers = 1, tethers
         return frame(ctx, src=src, renderer=r)
 
     gimbals, _ = shot_(False)
     tethered, r = shot_(True)
     diff = np.abs(tethered[..., :3].astype(int) - gimbals[..., :3]).sum(axis=2) > 30
     assert diff[:, : W // 4].sum() > 50 and diff[:, 3 * W // 4:].sum() > 20   # both edges
-    assert tethered[..., 3].min() == 255 and r.ghost.error == ""
+    assert tethered[..., 3].min() == 255 and r.ghost_of("hands.1").error == ""
     r2 = Renderer(ctx)
-    r2.ghost.router = router
-    r2.ghost.state.guide, r2.ghost.state.tethers = 0, True     # no guide: no tethers
+    r2.hands_router = router
+    r2.ghost_of("hands.1").state.guide, r2.ghost_of("hands.1").state.tethers = 0, True     # no guide: no tethers
     plain, _ = frame(ctx, src=src)
     no_guide, _ = frame(ctx, src=src, renderer=r2)
     assert np.array_equal(no_guide, plain)
@@ -729,7 +732,7 @@ def test_the_guide_draws_beside_and_on_the_hand_and_keeps_the_alpha(ctx):
     plain, _ = frame(ctx, src=src)
     for g in (1, 2):
         r = Renderer(ctx)
-        r.ghost.state.guide = g
+        r.ghost_of("hands.1").state.guide = g
         out, _ = frame(ctx, src=src, renderer=r)
         diff = np.abs(out[..., :3].astype(int) - plain[..., :3]).sum(axis=2) > 30
         assert diff.sum() > 300, G.GUIDES[g]
@@ -755,7 +758,7 @@ def test_the_guide_is_its_own_layer_apart_from_the_hands(ctx):
     src = guided_src()
 
     def layers(guide, readout, style=0):
-        gh = Renderer(ctx).ghost
+        gh = Renderer(ctx).ghost_of("hands.1")
         gh.state.on, gh.state.alpha, gh.state.guide, gh.state.style = True, 1.0, guide, style
         gh.source = src
         for k in range(4):                                # faded fully in
@@ -805,7 +808,7 @@ def test_the_guide_is_drawn_plain_and_unbent_under_every_material_and_effect(
     src = guided_src({"right": both(right="open")["right"]})
     seen = {}
     for mat in range(len(G.MATERIALS)):
-        gh = Renderer(ctx).ghost
+        gh = Renderer(ctx).ghost_of("hands.1")
         gh.state.on, gh.state.alpha, gh.state.guide = True, 1.0, guide
         gh.state.style, gh.state.material = G.STYLES.index(style), mat
         gh.source = src
@@ -829,13 +832,13 @@ def test_the_guide_is_drawn_plain_and_unbent_under_every_material_and_effect(
 
     def make_rig(**kw):
         r = rig(ctx, **kw)
-        r.ghost.state.style = G.STYLES.index(style)
+        r.ghost_of("hands.1").state.style = G.STYLES.index(style)
         return r
 
     fx = ("warp.1", "kaleido.1")
     r = make_rig(effects=fx, guide=guide)
     over, through, alone = run(ctx, r, wviews(ctx, r, O.Switches(), Thru(), Thru(scene=False)))
-    assert r.stats["readout"] is True and r.ghost.readout is not None
+    assert r.stats["readout"] is True and r.ghost_of("hands.1").readout is not None
     solid = readout_alpha(r) == 255
     assert solid.sum() > 150
     for img in (through, alone):
@@ -845,16 +848,16 @@ def test_the_guide_is_drawn_plain_and_unbent_under_every_material_and_effect(
     # not needed: no through pipeline — today's frame, no readout drawn
     r2 = make_rig(effects=fx, guide=guide)
     a, b = run(ctx, r2, views(ctx, O.Switches(), O.Switches(scene=False)))
-    assert r2.ghost.readout is None and r2.stats["readout"] is False
+    assert r2.ghost_of("hands.1").readout is None and r2.stats["readout"] is False
     assert np.array_equal(a, single)
     # …or no guide
     r3 = make_rig(effects=fx)
     run(ctx, r3, wviews(ctx, r3, O.Switches(), Thru()))
-    assert r3.ghost.readout is None and r3.stats["readout"] is False
+    assert r3.ghost_of("hands.1").readout is None and r3.stats["readout"] is False
     # …or no effect on: through is over, and the readout is not split
     r4 = make_rig(effects=(), guide=guide)
     a, b = run(ctx, r4, wviews(ctx, r4, O.Switches(), Thru()))
-    assert r4.ghost.readout is None and np.array_equal(a, b)
+    assert r4.ghost_of("hands.1").readout is None and np.array_equal(a, b)
 
 
 @pytest.mark.slow
@@ -864,11 +867,11 @@ def test_through_with_no_hand_showing_draws_the_same(ctx, src):
     r = rig(ctx)
     sw = [S(), Thru()]
     if src == "off":
-        r.ghost.state.on = False
+        r.ghost_of("hands.1").state.on = False
     elif src == "no hand":
-        r.ghost.source.skeleton = {}
+        r.hands_source.skeleton = {}
     else:
         sw = [S(hands=False), Thru(hands=False)]
     a, b = run(ctx, r, wviews(ctx, r, *sw))
     assert np.array_equal(a, b), src
-    assert r.ghost.readout is None, src
+    assert r.ghost_of("hands.1").readout is None, src

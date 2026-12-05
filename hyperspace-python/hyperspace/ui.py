@@ -1321,7 +1321,7 @@ class Panel:
         """What ⌘Z goes by, through `undo.where`: its meta stack here, else the
         panel's deck's. **What is under the mouse decides:** a param undo watches
         says by its own layer, wherever it is drawn (a mixed section: hands with
-        `ghost.*`, SYSTEM with `desk.slew`, a fixture node in the selection), an analyzer
+        `hands.<n>.*`, SYSTEM with `desk.slew`, a fixture node in the selection), an analyzer
         device's param or its pane its own stack (`undo.DEVICE` + its id); else the
         section under it (`ui_pane.where`); else the deck. Over the player screen, its
         own window too, `undo.BOARD`: the meta stack, for a player's moves alone.
@@ -2832,7 +2832,8 @@ class Panel:
         slots_all, slots = slots, [sl for sl in slots if getattr(sl, "drawn", sl.opened) or sl.missing]
         several = len(slots) > 1
         fx_on, visible, master = self._outputs_now()
-        ghost = self.reg.get("ghost.on")
+        hands_on = [p for n in ui_hands.hands_nodes(self.reg)
+                    if (p := self.reg.get(f"{n}.on")) is not None]
         # the render graph the outputs are wired by — the
         # loaded patch's `graph` section, or the default; the
         # wired frame the pages read and edit (`graphview.page_spec`)
@@ -2904,7 +2905,7 @@ class Panel:
                 flips = []
             sw = sl.switches
             why = []
-            if sw.hands and ghost is not None and not ghost.value:
+            if sw.hands and hands_on and not any(p.value for p in hands_on):
                 why.append("hands: ghost hands are off (hands section)")
             elif sw.hands and getattr(self, "hands", None) is None:
                 why.append("hands: no tracker")

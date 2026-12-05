@@ -47,7 +47,9 @@ def test_resave_returns_the_apps_own_save_bytes_and_writes_nothing_outside_the_s
 
     before = _tree(tmp_path)
     data, notes, name, unknown = headless.resave(src, tmp_path / "scratch")
-    assert data == expected and notes == [] and unknown == [] and name == ref.lib.current(loadable.GROUP)
+    # (nothing is wired in it: the empty frame, said)
+    assert data == expected and notes == [loadable.NO_GRAPH_SAID] and unknown == []
+    assert name == ref.lib.current(loadable.GROUP)
     assert loadable.POSE_KEY in json.loads(data)
     assert os.environ["HYPERSPACE_HOME"] == str(tmp_path / "kept")
     added = _tree(tmp_path) - before

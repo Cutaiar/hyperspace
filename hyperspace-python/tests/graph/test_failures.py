@@ -17,8 +17,8 @@ S = Switches
 SCENE = (("shape", "scene.geometry"), ("scene", "output.1.image"))
 OTHER = (("channel.a", "output.2.image"),)
 FACES = (*SCENE, *OTHER, ("pattern", "kaleido.1.image"), ("kaleido.1", "shape.faces"))
-HANDS = (*SCENE, *OTHER, ("hands", "scene.geometry"))
-LAYER = (*SCENE, *OTHER, ("hands", "hands.layer.hands"), ("hands.layer", "output.1.hands"))
+HANDS = (*SCENE, *OTHER, ("hands.1", "scene.geometry"))
+LAYER = (*SCENE, *OTHER, ("hands.1", "hands.1.layer.hands"), ("hands.1.layer", "output.1.hands"))
 DELAY = (*SCENE, ("scene", "delay.1.image"), ("delay.1", "output.2.image"),
          ("channel.a", "output.3.image"))
 END = (*SCENE, *OTHER)
@@ -65,10 +65,10 @@ def _build(ctx, pairs, nodes):
 CASES = {
     "face pass": (FACES, KALEIDO, (1,), lambda r, mp: mp.setattr(r.fx, "run_one", _raising),
                   lambda r, vs: r.face_error),
-    "hands": (HANDS, [], (1,), lambda r, mp: mp.setattr(r.ghost, "settle", _raising),
-              lambda r, vs: r.ghost.error),
-    "hands layer": (LAYER, [], (1,), lambda r, mp: mp.setattr(r.ghost, "layer", _raising),
-                    lambda r, vs: r.ghost.error),
+    "hands": (HANDS, [], (1,), lambda r, mp: mp.setattr(r.ghost_of("hands.1"), "settle", _raising),
+              lambda r, vs: r.ghost_of("hands.1").error),
+    "hands layer": (LAYER, [], (1,), lambda r, mp: mp.setattr(r.ghost_of("hands.1"), "layer", _raising),
+                    lambda r, vs: r.ghost_of("hands.1").error),
     "delay write": (DELAY, [{"kind": "delay"}], (0, 2),
                     lambda r, mp: mp.setattr(G, "delay_due", _raising),
                     lambda r, vs: r._graph.nodes["delay.1(write)"].said),

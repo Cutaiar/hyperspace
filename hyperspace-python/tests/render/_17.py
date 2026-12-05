@@ -96,8 +96,8 @@ def frame(ctx, *, src=None, on=True, alpha=1.0, fx: FxState | None = None, frame
     if renderer is None and fx is not None:      # its run, as a load lands it
         from tools.migration.graphmigrate import wiring_of
         r.wiring = wiring_of(fx)
-    r.ghost.state.on, r.ghost.state.alpha = on, alpha
-    r.ghost.source = src
+    r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = on, alpha
+    r.hands_source = src
     s = ViewState(ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"])
     for k in range(frames):
         fbo.use()
@@ -133,7 +133,7 @@ def ndc(vp, pts):
 
 
 def readout_alpha(r):
-    tex = r.ghost.readout
+    tex = r.ghost_of("hands.1").readout
     w, h = tex.size
     return np.frombuffer(tex.read(), dtype=np.uint8).reshape(h, w, 4)[::-1, :, 3]
 

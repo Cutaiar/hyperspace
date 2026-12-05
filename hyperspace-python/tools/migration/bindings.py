@@ -1,13 +1,13 @@
-"""A machine's older ``bindings.json`` to ``hyperspace.bindings/6``.
+"""A machine's older ``bindings.json`` to ``hyperspace.bindings/7``.
 
-The app reads ``hyperspace.bindings/6`` only (`routing.Bindings.load`) and
+The app reads ``hyperspace.bindings/7`` only (`routing.Bindings.load`) and
 refuses anything else in words naming `tools/migrate_library.py`, leaving the
 file as it is (`routing.refusal`). What lifts an older table lives here:
 
-- `migrate`: a ``/4`` or ``/5`` table the app read as it was with only its
-  ids moved (`id_rule`) and, unmarked, its depths retapered (`retaper_rows`);
-  any other table of schema ``/1`` … ``/3`` or none, or a ``/6`` one the app
-  refuses (an earlier build's holds ``pad_layout``), to the ``/6`` document
+- `migrate`: a ``/4``, ``/5`` or ``/6`` table the app read as it was with
+  only its ids moved (`id_rule`) and, unmarked, its depths retapered
+  (`retaper_rows`); any other table of schema ``/1`` … ``/3`` or none, or a
+  ``/7`` one the app refuses (an earlier build's holds ``pad_layout``), to the ``/7`` document
   the app reads. In order: a ``midi_map.json`` row read as a row
   (`from_midi_v1`); schema 1's performer ops renamed (`migrate_v1`); the
   file's own depths onto retapered effect params measured along their
@@ -76,7 +76,10 @@ SCHEMA_V2 = f"{KIND}/2"
 SCHEMA_V3 = f"{KIND}/3"
 SCHEMA_V4 = f"{KIND}/4"
 SCHEMA_V5 = f"{KIND}/5"
-OLD_SCHEMAS = (None, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5)
+SCHEMA_V6 = f"{KIND}/6"
+OLD_SCHEMAS = (None, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6)
+# the tables the app read as they were: only their ids move
+READ_AS_THEY_WERE = (SCHEMA_V4, SCHEMA_V5, SCHEMA_V6)
 # midi.py's version-1 file: the config's `[midi] map` (or its first MIDI
 # `[[devices]]` entry's), relative to the config's folder, else this name there
 MIDI_MAP = routing.MIDI_MAP
@@ -342,7 +345,8 @@ def renamed_params(rows: list[Binding], bands: list[str] | None = None
 def id_rule(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
     """Each row's target, and a sink row's ``param:<id>`` source, by the id
     rule (`idrule.pid`: ``delay.hz`` → ``delay.1.hz``, ``fx.acid.mix`` →
-    ``acid.1.mix``, ``key.acid.level`` → ``acid.1.key.level``), on any schema. Returns (rows, a note per row that
+    ``acid.1.mix``, ``key.acid.level`` → ``acid.1.key.level``, ``ghost.alpha`` →
+    ``hands.1.alpha``, ``media.a.rate`` → ``channel.a.rate``), on any schema. Returns (rows, a note per row that
     moved)."""
     out, notes = [], []
     for b in rows:
@@ -481,7 +485,7 @@ def owed(data: Any) -> bool:
 
 
 def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]]:
-    """An older ``bindings.json`` document as a ``/6`` one, and a note per
+    """An older ``bindings.json`` document as a ``/7`` one, and a note per
     change; `bands`, the library's band presets in list order
     (`renamed_params`). Raises ValueError or TypeError for a document that is
     no binding table this tool knows (a newer schema, another kind)."""
@@ -490,8 +494,8 @@ def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
     schema = data.get("schema")
     if schema not in (*OLD_SCHEMAS, SCHEMA):
         raise ValueError(f"unknown schema {schema!r}")
-    if schema in (SCHEMA_V4, SCHEMA_V5):
-        # a /4 or /5 the app read as it was: only its ids move, every row as
+    if schema in READ_AS_THEY_WERE:
+        # a /4, /5 or /6 the app read as it was: only its ids move, every row as
         # the user left it (a relearned factory control is no old factory row)
         rows, notes = id_rule([read_row(d) for d in data.get("bindings") or []])
         rows, retapered = retaper_rows(data, rows)
@@ -512,7 +516,7 @@ def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
     if schema in (SCHEMA_V1, SCHEMA_V2, None) and any(b.is_midi for b in rows):
         rows, more = sort_layers(rows, profile)
         notes += more
-    if schema not in (SCHEMA_V4, SCHEMA_V5, SCHEMA):
+    if schema not in (*READ_AS_THEY_WERE, SCHEMA):
         rows, more = old_words(rows)
         notes += more
     rows, more = renamed_params(rows, bands)

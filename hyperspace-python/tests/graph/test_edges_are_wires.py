@@ -8,7 +8,7 @@ from hyperspace import graph as G
 from tools.migration import graphmigrate as M
 
 FRAME = [("shape", "scene.geometry"), ("scene", "output.all.image"),
-         ("hands.layer", "output.all.hands"), ("hands.layer", "output.all.guide")]
+         ("hands.1.layer", "output.all.hands"), ("hands.1.layer", "output.all.guide")]
 # a frame in the old words (a `/6` file's: the look-back laid over
 # `lookback.image`, recording `lookback.capture`) — a migration's input
 OLD_FRAME = [("shape", "scene.geometry"), ("scene", "lookback.image"),
@@ -69,11 +69,11 @@ def test_the_migration_wires_the_cover_where_both_are_reached():
 
 def test_the_migration_wires_each_layer_and_guide_its_hands():
     got = pairs_of(migrated({"nodes": [{"kind": "hands", "into": "scene"}]}))
-    assert ("hands", "hands.guide.hands") in got
-    assert ("hands", "hands.layer.hands") not in got          # (no such layer here)
+    assert ("hands.1", "hands.1.guide.hands") in got
+    assert ("hands.1", "hands.1.layer.hands") not in got          # (no such layer here)
     got = pairs_of(migrated(wired(*OLD_FRAME, ("hands.2.layer", "output.2.hands"),
                                   nodes=[{"kind": "hands", "instance": 2}])))
-    assert {("hands.2", "hands.2.layer.hands"), ("hands", "hands.layer.hands")} <= set(got)
+    assert {("hands.2", "hands.2.layer.hands"), ("hands.1", "hands.1.layer.hands")} <= set(got)
     # a layer whose hands node the section lacks is left to the read's words
     got = pairs_of(migrated(wired(*OLD_FRAME, nodes=[{"kind": "layer", "instance": 3}])))
     assert ("hands.3", "hands.3.layer.hands") not in got
@@ -96,7 +96,7 @@ def test_the_migration_wires_the_depth_for_laid_depth():
     # a window's own hands wire takes its own depth wire
     got = pairs_of(migrated({"nodes": [{"kind": "hands", "laid": "depth"}],
                              "wires": [{"from": "hands", "to": "output.2.hands"}]}))
-    assert {("hands.layer", "output.2.hands"), ("scene.depth", "output.2.depth")} <= set(got)
+    assert {("hands.1.layer", "output.2.hands"), ("scene.depth", "output.2.depth")} <= set(got)
 
 
 def test_through_on_a_depth_laid_frame_wires_its_composites_depth():

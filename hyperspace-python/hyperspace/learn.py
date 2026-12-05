@@ -1208,7 +1208,7 @@ class Learn:
         the performer can read in `last`, the table untouched, in the rule's
         words: a route is a loadable patch's, and no patch row may drive one.
         Any other target that is not modulatable (`Param.modulatable`: a patch's
-        setting such as ``ghost.guide``) is refused the same way in its own: the
+        setting such as ``hands.1.guide``) is refused the same way in its own: the
         panel never offers Learn hand there, and this is the door's own check.
         """
         if not self.accepts(source):     # nothing armed, or armed for something else
@@ -1224,7 +1224,7 @@ class Learn:
             self.refuse(f"{why} — not learned")
             return
         if not p.modulatable:
-            # a setting of the patch's no performer may drive (ghost.guide):
+            # a setting of the patch's no performer may drive (hands.1.guide):
             # a route on it would sit dormant, so none is made. The learn
             # is over — no hand can ever complete it — and nothing changed
             if Binding(source, p.id).scheme in ("axis", PAIR_SCHEME):     # any pad's

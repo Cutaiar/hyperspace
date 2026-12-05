@@ -71,7 +71,7 @@ def _renderer(ctx, media=None, wires=()):
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     r.media = media
     # (the rig's words before the wired frame, kept for `_back`;
     # the renderer takes them wired, as the migration writes them)

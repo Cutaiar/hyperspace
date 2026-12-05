@@ -59,9 +59,9 @@ def rig(ctx, *, effects=("warp.1",), hands=True, bg=1.0, echoes=False, dim=1.0, 
     r.bg_alpha, r.dim = bg, dim
     if echoes:
         with_echoes(r, r.old_wiring)
-    g = r.ghost
+    g = r.ghost_of("hands.1")
     g.state.on, g.state.alpha, g.state.guide = hands, alpha, guide
-    g.source = _src(guide=bool(guide)) if hands else None
+    r.hands_source = _src(guide=bool(guide)) if hands else None
     return r
 
 

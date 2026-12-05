@@ -477,11 +477,11 @@ LONG_GHOST_ERROR = ("ghost hands: ValueError: setting an array element with a se
 def _every_ghost_line(rig) -> None:
     """The ghost at its fullest: on, a guide, tethers, MARIONETTE (the longest style), an
     unmeasured mode and a long error."""
-    for pid, v in (("ghost.on", True), ("ghost.guide", 2), ("ghost.tethers", True),
-                   ("ghost.style", 4)):
+    for pid, v in (("hands.1.on", True), ("hands.1.guide", 2), ("hands.1.tethers", True),
+                   ("hands.1.style", 4)):
         rig.reg[pid].set(v)
     rig.panel.hands.cfg["mode"] = "screentop"
-    rig.panel.renderer = NS(ghost=NS(error=LONG_GHOST_ERROR))
+    rig.panel.renderer = NS(made_ghosts=lambda: {"hands.1": NS(error=LONG_GHOST_ERROR)})
 
 
 def _ghost_rects(rig, monkeypatch, display, panel_w):
@@ -540,8 +540,8 @@ def _ghost_controls(tmp_path, monkeypatch, display, panel_w):
         _every_ghost_line(rig)
         rects, right = _ghost_rects(rig, monkeypatch, display, panel_w)
         names = [k.split("##")[-1] for k, _ in rects]
-        for want in ("ghost.on", "ghost.alpha", "ghost.style", "ghost.material", "ghost.guide",
-                     "ghost.more"):
+        for want in ("hands.1.on", "hands.1.alpha", "hands.1.style", "hands.1.material", "hands.1.guide",
+                     "hands.1.more"):
             assert want in names, (want, names)
         for k, (a, ra) in enumerate(rects):
             assert ra[2] <= right + 0.5, f"{a!r} runs past the page ({ra[2]:.1f} > {right:.1f})"

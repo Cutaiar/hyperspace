@@ -1,7 +1,7 @@
 {
- "schema": "hyperspace.loadable/16",
+ "schema": "hyperspace.loadable/17",
  "name": "resize-faces",
- "note": "plan 34 T4's proof preset (a test fixture, never a factory preset): the owner's headline \u2014 the scene made at 64\u00d764 square, nearest (resize), into a delay onto the faces (scene \u2192 resize.image, resize \u2192 delay.image, delay \u2192 shape.faces): the infinite mirror through a small buffer, hard pixels",
+ "note": "plan 34 T4's proof preset (a test fixture, never a factory preset): the owner's headline — the scene made at 64×64 square, nearest (resize), into a delay onto the faces (scene → resize.image, resize → delay.image, delay → shape.faces): the infinite mirror through a small buffer, hard pixels",
  "values": {
   "view.shape": 3,
   "view.speed": 0.2,
@@ -103,6 +103,7 @@
  },
  "graph": {"frame": "wired",
  "nodes": [
+  {"kind": "hands"},
   {"kind": "resize"},
   {"kind": "delay"}
  ],
@@ -112,8 +113,8 @@
   {"from": "delay.1", "to": "shape.faces"},
   {"from": "shape", "to": "scene.geometry"},
   {"from": "scene", "to": "output.all.image"},
-  {"from": "hands.layer", "to": "output.all.hands"},
-  {"from": "hands.layer", "to": "output.all.guide"},
-  {"from": "hands", "to": "hands.layer.hands"}
+  {"from": "hands.1.layer", "to": "output.all.hands"},
+  {"from": "hands.1.layer", "to": "output.all.guide"},
+  {"from": "hands.1", "to": "hands.1.layer.hands"}
  ]}
 }

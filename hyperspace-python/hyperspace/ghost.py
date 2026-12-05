@@ -12,7 +12,7 @@ The hands are a geometry node of the render graph
 (graph.py `Hands`): settled once a frame (`Ghost.settle`) and drawn by
 whatever the wiring says — their own layer (`layer`: opaque, with a
 depth buffer, into their own framebuffer, laid over a picture at
-`ghost.alpha` so a translucent hand shows no overlaps of its own; the
+`hands.<n>.alpha` so a translucent hand shows no overlaps of its own; the
 default, today's frame), and/or inside the scene (`draw_solid`: solid,
 before the see-through shape, so the shape's depth puts a hand in front
 of or behind it). As a layer laid on at the output no effect, echo or
@@ -38,7 +38,7 @@ Leaving the box: a hand that is no longer reported fades out over
 FADE_OUT where it was last seen, and fades in over FADE_IN when it comes
 back — it neither freezes nor snaps.
 
-The drawn object is swappable (`ghost.style`). `HandPose` is
+The drawn object is swappable (`hands.<n>.style`). `HandPose` is
 the data path (stage-space joints and the bones' raw rotations, per hand,
 with its fade and colour); a style is a pure function from one pose to
 spheres, tubes and triangles (`PARTS`: HANDS — a sphere per joint, a
@@ -62,7 +62,14 @@ from . import handmesh, writes
 from .geometry import EYE_DISTANCE, EYE_FOV, eye_matrix, eye_position
 from .glsl import QUAD_VS
 
+# the hands nodes' params' group (`hands.<n>.*`, their drawn look: a
+# patch group), and the tracker's room setting the drawn hands follow — the
+# tracker's own group, `hands`, the meta controller's
 GROUP = "ghost"
+MIRROR = "hands.mirror"
+MIRROR_GROUP = "hands"
+# a hands node's params' keys, `<node id>.<key>`, in order
+KEYS = ("on", "alpha", "guide", "tethers", "style", "material")
 
 FADE_IN = 0.10      # s: a hand that enters comes up this fast
 FADE_OUT = 0.30     # s: one that leaves fades over this, where it was last seen
@@ -86,7 +93,7 @@ COLOURS = {"left": (0.88, 0.92, 1.00), "right": (1.00, 0.82, 0.78)}
 # table in hands/core.py. Screentop and HMD are not measured: screentop is
 # the desktop camera turned over about its z axis (it hangs above the
 # hands, looking down); HMD follows the Ultraleap Unity plugin's default
-# head mount (+y out of the face, +z down). `ghost.mirror` flips x after.
+# head mount (+y out of the face, +z down). `hands.mirror` flips x after.
 MODES: dict[str, tuple[tuple[float, float, float], ...]] = {
     "desktop": ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
     "screentop": ((-1.0, 0.0, 0.0), (0.0, -1.0, 0.0), (0.0, 0.0, 1.0)),
@@ -107,8 +114,9 @@ MATERIALS = ["PLAIN", "BONE", "GLASS", "EMBER"]
 
 @dataclass
 class GhostState(writes.Observed):
-    """What the ghost.* params write. The look's, but for `mirror`: see
-    `register`."""
+    """What a hands node's params (`hands.<n>.*`) write, kept in the node
+    store under its id. The look's, but for `mirror`: the tracker's room
+    setting (`hands.mirror`), written here by `RoomSetting`."""
 
     on: bool = False
     alpha: float = 0.6
@@ -135,17 +143,9 @@ def show_look(state: GhostState | None = None) -> GhostState:
     return st
 
 
-def prefix(n: int = 1) -> str:
-    """The n-th hands node's id prefix, by the naming rule (ENGINEERING §2):
-    `ghost`, then `ghost.2`, … — same group, so an extra hands node's params are the meta controller's like the first's."""
-    if n < 1:
-        raise ValueError(f"hands instances start at 1, not {n}")
-    return GROUP if n == 1 else f"{GROUP}.{n}"
-
-
 class RoomSetting:
     """The room's one mirror (one for every hands
-    node): the value is held here, on `ghost.mirror`, and written to every
+    node): the value is held here, on `hands.mirror`, and written to every
     `GhostState` that follows it, every deck's and every hands node's, each
     held weakly (a deck rebuilt or dropped lets its old state go, and is never
     written again)."""
@@ -173,9 +173,11 @@ class RoomSetting:
             st.mirror = self.value
 
 
-def _the_mirror(reg, state: GhostState) -> RoomSetting:
-    """`ghost.mirror`'s room setting, the param declared here if it isn't yet."""
-    mirror = reg.get(f"{GROUP}.mirror")
+def declare_mirror(reg) -> RoomSetting:
+    """`hands.mirror`'s room setting, the param declared here if it isn't
+    yet: the tracker's (group `hands`, the meta controller's — one for the
+    room, kept by the install), read by every hands node's state."""
+    mirror = reg.get(MIRROR)
     room = mirror.__dict__.get("room") if mirror is not None else None
     if isinstance(room, RoomSetting):
         return room
@@ -193,9 +195,9 @@ def _the_mirror(reg, state: GhostState) -> RoomSetting:
         # the meta controller's: one setting for the room, owned by the
         # meta controller's param and read from there — written to every live deck's
         # hands state, held weakly so a deck rebuilt lets its old state go
-        room = RoomSetting(bool(state.mirror))
+        room = RoomSetting()
         mirror = reg.toggle(
-            f"{GROUP}.mirror", "Ghost mirror", lambda: room.value, room.set, group=GROUP,
+            MIRROR, "Hands mirror", lambda: room.value, room.set, group=MIRROR_GROUP,
             modulatable=False,
             tip="Flip the ghost hands left for right, the hands only and every hands "
                 "node — for a real mirror in front of the performer's hands. For a "
@@ -206,37 +208,31 @@ def _the_mirror(reg, state: GhostState) -> RoomSetting:
     return room
 
 
-def register(reg, state: GhostState, n: int = 1) -> None:
-    """ghost.* — the hands' look, patch params (schema `/10`): a loadable patch is a complete look, so it carries how the
-    hands are drawn and a load lands it, as it lands the eye — the one
-    exception is `mirror` (`params.SHARED_META_KEYS`), a fact of the room (a
-    real mirror in front of the performer's hands): the meta controller's single
-    copy, kept by the show, declared once and written to every deck's
-    hands state. They show on the HANDS page and can be
-    learned onto a desk button or knob. Only `on` and `alpha` are
-    modulatable (a hand or an LFO may drive them); `mirror`, `guide`,
-    `tethers` and `style` are settings of the meta controller and the show — a
-    performer's row on the mirror would flip the hands with a hand's move,
-    and a style stepping under an LFO would swap the drawn object
-    mid-gesture.
-
-    `n` ≥ 2 declares a second hands node's own set
-    (`ghost.2.on` … "Ghost 2 opacity") on its own state, without a mirror: its
-    state follows `ghost.mirror`, so a hands node adds nothing to what's
-    shared and none is left behind when a deck drops it."""
-    pre, lb = prefix(n), "Ghost" if n == 1 else f"Ghost {n}"
+def register(reg, name: str, state: GhostState) -> None:
+    """Hands node `name`'s look (`hands.1`: `hands.1.on`, `hands.1.alpha`
+    … "Hands 1 opacity"), patch params over `state` (`params.declare_nodes`
+    makes it, in the node store): a loadable patch is a complete look, so it
+    carries how the hands are drawn and a load lands it, as it lands the eye.
+    The state follows the room's mirror (`hands.mirror`, the tracker's,
+    `declare_mirror`), so a hands node adds nothing to what's shared and none
+    is left behind when a deck drops it. They show on the HANDS page and the
+    node's side panel and can be learned onto a desk button or knob. Only
+    `on` and `alpha` are modulatable (a hand or an LFO may drive them);
+    `guide`, `tethers`, `style` and `material` are settings — a style stepping
+    under an LFO would swap the drawn object mid-gesture."""
+    pre, lb = name, "Hands " + name.rpartition(".")[2]
     if f"{pre}.on" in reg:
         # (declared already, each deck's landing of a held node: it follows still,
         # a node from before a hot reload included)
-        _the_mirror(reg, state).follow(state)
+        declare_mirror(reg).follow(state)
         return
-    reg.toggle(f"{pre}.on", f"{lb} hands", *writes.cell(state, "on", bool), group=GROUP,
+    reg.toggle(f"{pre}.on", f"{lb} on", *writes.cell(state, "on", bool), group=GROUP,
                tip="Draw both tracked hands over the render, after every effect — "
                    "so a newcomer sees their hands are in there. Needs the tracker on.")
     reg.continuous(f"{pre}.alpha", f"{lb} opacity", *writes.cell(state, "alpha", float), lo=0.0, hi=1.0,
                    fmt=lambda v: f"{v * 100:.0f}%", group=GROUP,
                    tip="How solid the ghost hands are over the picture.")
-    _the_mirror(reg, state).follow(state)
+    declare_mirror(reg).follow(state)
     reg.enum(f"{pre}.guide", f"{lb} guide", *writes.cell(state, "guide", int), GUIDES, group=GROUP,
              modulatable=False,
              tip="What each hand is doing: a ball per axis (x red, y green, z blue), a "
@@ -388,7 +384,7 @@ def camera(box, m: np.ndarray, aspect: float) -> tuple[np.ndarray, np.ndarray]:
 def calibration(box, m: np.ndarray, units=None) -> np.ndarray:
     """Leap mm → world, 4×4 (column vectors): world = s·R_x(tilt)·(m·p − c).
 
-    `m` is the stage basis (`basis`: the tracking mode, `ghost.mirror`
+    `m` is the stage basis (`basis`: the tracking mode, `hands.mirror`
     included). `units` is `hands.core.Units` (None: all from the box):
     its `origin` (Leap mm) is the point that lands on the world's centre,
     else the padded box's centre (`stage_box`, what `camera` looks at);
@@ -1031,7 +1027,7 @@ void main() {
         vec3 hot = mix(vec3(0.35, 0.02, 0.0), vec3(1.0, 0.75, 0.25), heat);
         rgb = hot * (0.55 + 0.75 * diff) + 0.65 * rim * rim * vec3(1.0, 0.45, 0.1);
     }
-    // premultiplied by the hand's fade: the composite lays it over at ghost.alpha
+    // premultiplied by the hand's fade: the composite lays it over at hands.<n>.alpha
     f_color = vec4(min(rgb, vec3(1.0)) * a, a);
 }
 """
@@ -1729,7 +1725,7 @@ class Ghost:
     def draw_solid(self, now, lines: bool = False) -> bool:
         """The hands into whatever is bound — the scene's framebuffer, with
         its depth — as solid geometry (hands inside the scene
-        are drawn first, opaque, `ghost.alpha` not applied; the
+        are drawn first, opaque, `hands.<n>.alpha` not applied; the
         see-through shape is depth-tested against them after). The style's
         parts only: the guide and the tethers are the readout's, never the
         scene's. Each hand is premultiplied by its fade and laid over
@@ -1950,7 +1946,7 @@ class Ghost:
     def composite(self, target: moderngl.Framebuffer, vp: tuple[int, int, int, int],
                   opaque: bool = True, flip: tuple[bool, bool] = (False, False)) -> bool:
         """Lay the layer `layer` drew over `target`'s rect `vp` at
-        `ghost.alpha`, premultiplied, scaled to the rect (1:1 when it is
+        `hands.<n>.alpha`, premultiplied, scaled to the rect (1:1 when it is
         the layer's size). On an opaque ground the target's alpha is left
         exactly as it is; on overlay's see-through ground the
         hands add their coverage to it. Leaves `target` bound with `vp`
@@ -1999,7 +1995,7 @@ class Ghost:
         not build or draw stops the tethers — the hands still composite —
         says why once on `error` (the HANDS page shows it) and is not
         tried again until the ghost is switched off or the module reloads.
-        `ghost.tethers` is left as the performer set it: the render stack
+        `hands.<n>.tethers` is left as the performer set it: the render stack
         only reads parameters (ARCHITECTURE §3)."""
         if getattr(self, "_labels_failed", False):   # getattr: a pre-reload Ghost
             return

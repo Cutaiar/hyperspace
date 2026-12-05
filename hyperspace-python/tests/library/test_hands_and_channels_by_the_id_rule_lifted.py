@@ -1,0 +1,234 @@
+"""Every hands node is `hands.<n>` from 1, declared by its entry, its params
+`hands.<n>.<key>` with no `ghost`; the room's mirror is the tracker's
+`hands.mirror`; a channel's params are `channel.<c>.<key>` with no `media`.
+The tool lifts every stored surface that names one (a loadable patch, a
+patch, a machine's `bindings.json`, a device's send in `config.toml` and the
+shared device list, an install's tuning), and the app reads only the lifted
+form, refusing the older one in words."""
+
+from __future__ import annotations
+
+import json
+import tomllib
+from pathlib import Path
+from types import SimpleNamespace as NS
+
+import pytest
+
+from hyperspace import graph as G
+from hyperspace import patches, routing, schema, view
+from hyperspace.ghost import GhostState
+from hyperspace.media import channels as media_channels
+from hyperspace.params import is_node_param
+from hyperspace.routing import Binding
+from tools.migration import bindings as B
+from tools.migration import fragments, idrule, machine, shows
+from tools.migration import graphmigrate as M
+
+
+def _sixteen():
+    return {"schema": "hyperspace.loadable/16", "name": "t",
+            "values": {"ghost.on": True, "ghost.alpha": 0.4, "ghost.2.style": 3,
+                       "media.a.rate": 0.5, "view.speed": 0.4},
+            "routes": [{"source": "lfo:1", "target": "ghost.alpha", "op": "push"}],
+            "desk": [{"source": "cc:0:48", "target": "media.a.gain", "op": "abs"},
+                     {"source": "cc:0:49", "target": "hands.smooth", "op": "abs"}],
+            "macros": {"macro.1": {"subs": [{"base": "ghost.2.alpha", "from": 0.0,
+                                             "to": 1.0}]}},
+            "layout": {"render:hands": [1, 2], "render:hands.layer": [3, 4],
+                       "rin:hands.guide/hands": [0, 0], "render:hands.2": [5, 6]},
+            "groups": [{"id": "group.1", "name": "g", "open": False,
+                        "nodes": ["render:hands", "render:hands.2.layer"]}],
+            "graph": {"frame": "wired",
+                      "nodes": [{"kind": "hands", "instance": 2, "draw": "lines"},
+                                {"kind": "channel", "channel": "a"}],
+                      "wires": [{"from": "shape", "to": "scene.geometry"},
+                                {"from": "hands", "to": "scene.geometry"},
+                                {"from": "hands.2", "to": "hands.2.layer.hands"},
+                                {"from": "hands", "to": "hands.guide.hands"},
+                                {"from": "hands.layer", "to": "output.all.hands"},
+                                {"from": "channel.a", "to": "output.all.image"}],
+                      "keys": ["channel.a"]}}
+
+
+def test_a_sixteen_names_every_hands_node_and_its_params_and_a_channels_by_the_rule():
+    out = M.forward(_sixteen(), {}).doc
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/17"
+    sec = out["graph"]
+    # hands 1 was there with no entry: its entry declares it now, first of the hands
+    assert sec["nodes"] == [{"kind": "hands"}, *_sixteen()["graph"]["nodes"]]
+    assert [(w["from"], w["to"]) for w in sec["wires"]] == [
+        ("shape", "scene.geometry"), ("hands.1", "scene.geometry"),
+        ("hands.2", "hands.2.layer.hands"), ("hands.1", "hands.1.guide.hands"),
+        ("hands.1.layer", "output.all.hands"), ("channel.a", "output.all.image")]
+    assert sec["keys"] == ["channel.a"]
+    assert out["values"] == {"hands.1.on": True, "hands.1.alpha": 0.4, "hands.2.style": 3,
+                             "channel.a.rate": 0.5, "view.speed": 0.4}
+    assert out["routes"][0]["target"] == "hands.1.alpha"
+    # the tracker's own settings keep their ids
+    assert [r["target"] for r in out["desk"]] == ["channel.a.gain", "hands.smooth"]
+    assert out["macros"]["macro.1"]["subs"][0]["base"] == "hands.2.alpha"
+    assert out["layout"] == {"render:hands.1": [1, 2], "render:hands.1.layer": [3, 4],
+                             "rin:hands.1.guide/hands": [0, 0], "render:hands.2": [5, 6]}
+    assert out["groups"][0]["nodes"] == ["render:hands.1", "render:hands.2.layer"]
+    spec = G.read_graph(sec)
+    assert spec.notes == ()
+    assert [h.n for h in spec.hands] == [1, 2]
+    # a fixed point: a current file comes back as it is, and the step is idempotent
+    assert M.forward(out, {}).doc == out
+    assert idrule.loadable(out) is out
+
+
+def test_an_older_sections_bare_hands_waits_for_its_wiring():
+    """In a section before the wired frame `hands` was the hands' layer:
+    the first pass leaves its bare names to the steps that wire it."""
+    old = {"schema": "hyperspace.loadable/12", "values": {"ghost.alpha": 0.3},
+           "graph": {"wires": [{"from": "hands", "to": "output.2.image"}]},
+           "layout": {"render:hands": [0, 0]}}
+    got = idrule.loadable(old)
+    assert got["graph"] == old["graph"] and got["layout"] == old["layout"]
+    assert got["values"] == {"hands.1.alpha": 0.3}
+
+
+def test_the_app_reads_no_sixteen_and_no_old_hands_or_channel_id():
+    assert "tools/migrate_library.py" in schema.refusal({"schema": "hyperspace.loadable/16"},
+                                                        where="t")
+    with pytest.raises(ValueError, match="run tools/migrate_library.py"):
+        patches.forward({"schema": "hyperspace.patch/7", "name": "p"})
+    spec = G.read_graph({"frame": "wired", "wires": [{"from": "hands", "to": "scene.geometry"}]})
+    assert any("no node 'hands'" in n for n in spec.notes), spec.notes
+    # no hands node is there that no entry or wire declares, the first neither
+    assert G.read_graph({"frame": "wired"}).hands == ()
+    spec = G.read_graph({"frame": "wired",
+                         "wires": [{"from": "hands.2.layer", "to": "output.all.hands"}]})
+    assert [h.n for h in spec.hands] == [2] and spec.notes == ()
+    for old in ("ghost.on", "ghost.2.alpha", "ghost.mirror", "media.a.rate", "media.b.gain"):
+        assert view.before_id_rule(old), old
+    for new in ("hands.1.on", "hands.2.alpha", "hands.mirror", "hands.smooth",
+                "hands.sel.return", "channel.a.rate", "view.media_alpha"):
+        assert not view.before_id_rule(new), new
+
+
+def test_whose_param_a_hands_nodes_or_a_channels_is_is_read_off_its_id():
+    assert view.node_owner("hands.1.alpha") == "hands.1" and is_node_param("hands.1.alpha")
+    assert view.node_owner("hands.12.style") == "hands.12"
+    assert view.node_owner("channel.b.rate") == "channel.b"
+    for other in ("hands.smooth", "hands.mirror", "hands.L.x.curve", "hands.sel.return",
+                  "channel.rate", "view.media_rate"):
+        assert view.node_owner(other) is None, other
+    assert view.CHANNEL_LETTERS == media_channels.CHANNELS
+
+
+def test_a_patch_seven_lifts_its_hands_and_spawns_beside_a_hosts_hands_1():
+    doc = {"schema": "hyperspace.patch/7", "name": "p",
+           "nodes": [{"kind": "hands", "instance": 2}, {"kind": "layer", "instance": 2},
+                     {"kind": "channel", "channel": "a"}],
+           "wires": [{"from": "hands.2", "to": "hands.2.layer.hands"}],
+           "values": {"ghost.2.alpha": 0.5, "media.a.rate": 2.0},
+           "routes": [{"source": "lfo:1", "target": "ghost.2.alpha", "op": "push"}],
+           "lfos": [1],
+           "ports": [{"id": "out", "type": "image", "from": "hands.2.layer",
+                      "was": "output.all.hands"}],
+           "layout": {"render:hands.2": [0, 0]}}
+    out = fragments.forward(doc)
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/8"
+    assert out["values"] == {"hands.2.alpha": 0.5, "channel.a.rate": 2.0}
+    assert out["routes"][0]["target"] == "hands.2.alpha"
+    assert patches.check(out) == []
+    assert fragments.forward(out) == out
+    landing = patches.spawn(out, patches.Host(names=frozenset({"hands.1"})))
+    assert landing.refusal is None
+    # the patch's hands node is numbered from 1 and lands as the host's next
+    assert landing.values["hands.2.alpha"] == 0.5
+    assert {(w["from"], w["to"]) for w in landing.wires} == {("hands.2", "hands.2.layer.hands")}
+
+
+def test_a_bindings_six_moves_its_hands_and_channel_ids_and_nothing_else():
+    six = {"schema": "hyperspace.bindings/6", "profile": "apc40",
+           "bindings": [{"source": "key:F9", "target": "ghost.on", "op": "toggle"},
+                        {"source": "param:ghost.2.alpha", "target": "bridge:4", "op": "send"},
+                        {"source": "cc:0:51", "target": "hands.sel.return", "op": "abs"},
+                        {"source": "cc:0:52", "target": "media.c.jog", "op": "rel"},
+                        {"source": "key:F10", "target": "ghost.mirror", "op": "toggle"}]}
+    assert "tools/migrate_library.py" in routing.refusal(six)
+    out, notes = B.migrate(six)
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/7"
+    assert [(r["source"], r["target"]) for r in out["bindings"]] == [
+        ("key:F9", "hands.1.on"), ("param:hands.2.alpha", "bridge:4"),
+        ("cc:0:51", "hands.sel.return"), ("cc:0:52", "channel.c.jog"),
+        ("key:F10", "hands.mirror")]
+    assert len(notes) == 4 and routing.refusal(out) is None and not B.owed(out)
+    old = Binding("param:ghost.alpha", "bridge:3", routing.SINK_OP)
+    assert "tools/migrate_library.py" in routing.sink_refusal(old)
+    assert routing.sink_refusal(Binding("param:hands.1.alpha", "bridge:3",
+                                        routing.SINK_OP)) is None
+
+
+def test_the_factory_bindings_are_current():
+    data = json.loads((Path(routing.__file__).parent / "bindings.default.json").read_text())
+    assert data["schema"] == routing.SCHEMA and routing.refusal(data) is None
+    assert not [r for r in data["bindings"] if view.before_id_rule(r["target"])
+                or view.before_id_rule(str(r["source"]).partition(":")[2])]
+
+
+def test_a_devices_send_names_a_hands_nodes_and_a_channels_param_by_the_rule():
+    text = ('[[devices]]\nkind = "bridge"\nrole = "bridge"\n'
+            'send = ["param:ghost.alpha", "param:media.b.pos", "param:view.bright"]\n')
+    new, notes = machine.config_text(text)
+    assert tomllib.loads(new)["devices"][0]["send"] == [
+        "param:hands.1.alpha", "param:channel.b.pos", "param:view.bright"]
+    assert len(notes) == 2 and machine.config_text(new) == (new, [])
+    doc = {"schema": "devices/1",
+           "devices": [{"kind": "bridge", "role": "b", "send": ["param:ghost.3.alpha"]}]}
+    got = machine.devices_doc(doc)
+    assert got is not None and got["devices"][0]["send"] == ["param:hands.3.alpha"]
+    assert machine.devices_doc(got) is None
+
+
+def test_an_installs_mirror_is_the_trackers():
+    doc = {"schema": "hyperspace.install/1", "name": "s",
+           "tuning": {"ghost.mirror": True, "ghost.on": True, "ghost.2.mirror": False,
+                      "hands.smooth": 2.0}}
+    got = shows.install_tidy(doc)
+    assert got is not None and got["tuning"] == {"hands.mirror": True, "hands.smooth": 2.0}
+    assert shows.install_tidy(got) is None
+
+
+def _registry():
+    from hyperspace.analysis import Analyser
+    from hyperspace.analyzer import Analyzer
+    from hyperspace.control import Control
+    from hyperspace.params import build_registry
+
+    v = view.ViewState()
+    chain = Analyzer(Analyser())
+    return v, build_registry(v, Control(chain), NS(chain=chain), None)
+
+
+def test_every_hands_nodes_state_lives_in_the_view_store_and_follows_the_rooms_mirror():
+    from hyperspace.params import declare_nodes
+
+    v, reg = _registry()
+    assert "hands.mirror" in reg and reg["hands.mirror"].group == "hands"
+    assert not [p.id for p in reg if p.id.startswith("ghost.")]
+    declare_nodes(reg, "hands", ["hands.1", "hands.2"])
+    one, two = v.nodes["hands.1"], v.nodes["hands.2"]
+    assert isinstance(one, GhostState) and isinstance(two, GhostState)
+    assert reg["hands.2.alpha"].label == "Hands 2 opacity"
+    reg["hands.2.alpha"].set(0.25)
+    assert two.alpha == 0.25 and one.alpha != 0.25
+    reg["hands.mirror"].set(True)
+    assert one.mirror and two.mirror
+    # a node the graph lets go leaves the store with its params; none is "the first"
+    declare_nodes(reg, "hands", ["hands.2"])
+    assert "hands.1" not in v.nodes and "hands.1.on" not in reg and "hands.2.on" in reg
+
+
+def test_the_renderer_draws_each_hands_node_from_its_own_state():
+    from hyperspace.render import Renderer
+
+    r = NS(ghost_states={}, hands_source="tracker", hands_router=None, ctx=None)
+    got = Renderer.ghost_of.__get__(r)       # (no GL: a Ghost holds its context only)
+    a, b = got("hands.1"), got("hands.2")
+    assert a is not b and a.state is r.ghost_states["hands.1"]
+    assert a.source == b.source == "tracker"

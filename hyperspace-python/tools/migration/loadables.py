@@ -1,5 +1,5 @@
 """A whole loadable patch, of any schema the ladder knows, as its
-``hyperspace.loadable/16``.
+``hyperspace.loadable/17``.
 
 `migrate` runs, in order, what the app's load ran on an old file before it
 read only the current schema:
@@ -11,14 +11,16 @@ read only the current schema:
 3. the palette's old ids as its slice (`palettecompat.palette_slice`);
 4. the depths onto the effects' retapered params measured along their
    tapers, for a file with no depth marker (`retaper.retaper_depths`, said);
-5. the one ladder, `graphmigrate.forward`: the free graph, the wired frame,
+5. an old GRAPH layout in the wired frame's canvas ids
+   (`graphmigrate.renamed_layout`), before the ladder reads a bare
+   `render:hands` as a wired frame's hands node;
+6. the one ladder, `graphmigrate.forward`: the free graph, the wired frame,
    the eye, the look, the kind, the slots, the clouds, the backdrops as
    composites, then the retired Hue cycle, look-back and dream as their parts;
-6. the GRAPH layout in today's canvas ids (`graphmigrate.renamed_layout`);
 7. a route's `scale` settled (`route_scales`, said);
 8. the one bitmap file's ids (`bitmap_ids`, said).
 
-A file already at ``/16`` comes back as it is, but for the steps keyed on
+A file already at ``/17`` comes back as it is, but for the steps keyed on
 its content: the retired Hue cycle, look-back and dream (`retired_words`),
 the route scales and the bitmap ids. The result is the document
 the app then loads (`hyperspace.headless.resave`); the app's own save of it
@@ -80,7 +82,7 @@ class Show:
 
 @dataclass
 class Migrated:
-    """A migrated loadable patch: the document at ``/16``, the notes the
+    """A migrated loadable patch: the document at ``/17``, the notes the
     migration said, the line saying it was migrated ("" for a file already
     current), and the look ids the show handed on (a leftover the graph does
     not declare is the show's, not the patch's)."""
@@ -257,14 +259,14 @@ def route_scales(doc: dict) -> tuple[dict, list[str]]:
 
 
 def is_current(doc: Any) -> bool:
-    """Whether `doc` is already a ``hyperspace.loadable/16``."""
+    """Whether `doc` is already a ``hyperspace.loadable/17``."""
     return isinstance(doc, dict) and doc.get("schema") == schema.SAVE_SCHEMA
 
 
 def migrate(doc: dict, *, specs: graphmigrate.Specs | None = None, files: dict | None = None,
             show: Show | None = None, clouds: tuple[str, ...] = ()) -> Migrated:
     """`doc` (a loadable patch of any schema the ladder knows) as its
-    ``/16``, a copy. `specs`: each effect file's `(@order, @mix)`
+    ``/17``, a copy. `specs`: each effect file's `(@order, @mix)`
     (`graphmigrate.specs_of`; the shader folder's when None); `files`: the
     effect specs the depths are measured against (`retaper.fx_files`; the retired
     files' are added, `retired.with_retired`); `show`:
@@ -301,14 +303,16 @@ def migrate(doc: dict, *, specs: graphmigrate.Specs | None = None, files: dict |
         out, retired.with_retired(files if files is not None else fx_files()))
     if retapered:
         notes.append(retaper_note(retapered))
+    # an old canvas's ids first (`render:hands` its hands layer there),
+    # before the ladder names a wired frame's bare hands by today's rule
+    layout = out.get(LAYOUT_KEY)
+    if isinstance(layout, dict):
+        out[LAYOUT_KEY] = graphmigrate.renamed_layout(layout)
     show = show or Show()
     fwd = graphmigrate.forward(out, specs, eye=show.eye or None, camera_at=show.camera_at,
                                look=show.look or None, cuts=show.cuts, clouds=tuple(clouds))
     out = dict(fwd.doc)
     notes += [*fwd.notes, *fwd.migrate_notes]
-    layout = out.get(LAYOUT_KEY)
-    if isinstance(layout, dict):
-        out[LAYOUT_KEY] = graphmigrate.renamed_layout(layout)
     out, more = route_scales(out)
     notes += more
     out, more = bitmap_ids(out)

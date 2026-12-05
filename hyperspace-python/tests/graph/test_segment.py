@@ -312,7 +312,7 @@ def test_each_segment_has_its_own_worker_closed_when_its_node_goes(ctx):
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     r.media = media
     r.segment_cfg = {}
     r.segment_factory = lambda cfg, name: made.setdefault(name, FakeWorker())

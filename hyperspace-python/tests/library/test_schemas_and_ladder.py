@@ -58,7 +58,7 @@ def test_a_file_from_a_newer_build_is_refused_with_update_words(tmp_path, kind):
         return
     rig = boot_home(tmp_path / "h")
     path = _put(tmp_path / "h/loadable/next.json",
-                {"schema": "hyperspace.loadable/17", "name": "next"})
+                {"schema": "hyperspace.loadable/18", "name": "next"})
     body = path.read_text()
     with pytest.raises(LibraryError, match="git pull and uv sync"):
         rig.lib.read(LOADABLE, "next")
@@ -98,8 +98,8 @@ OLD = {"frame": "wired",
        "wires": [_w("shape", "scene.geometry"), _w("scene", "acid.1.image"),
                  _w("acid.1", "output.all.image"),
                  _w("scene", "acid.2.image"), _w("acid.2", "output.4.image"),
-                 _w("scene", "composite.1.under"), _w("hands.layer", "composite.1.over"),
-                 _w("hands", "hands.layer.hands"),
+                 _w("scene", "composite.1.under"), _w("hands.1.layer", "composite.1.over"),
+                 _w("hands.1", "hands.1.layer.hands"),
                  _w("composite.1", "copy.image"), _w("scene", "copy.aux"),
                  _w("copy", "output.2.image"),
                  _w("composite.1", "copy.2.image"), _w("copy.2", "copy.3.image"),
@@ -156,9 +156,9 @@ def test_an_old_patch_with_copies_opens_with_them_as_effect_slots():
            "groups": [{"id": "group.1", "name": "g", "open": False,
                        "nodes": ["render:copy", "render:acid.1"]}]}
     fwd = M.forward(copy.deepcopy(doc), {})
-    assert fwd.doc["schema"] == M.SIXTEEN_SCHEMA == M.SAVE_SCHEMA
+    assert fwd.doc["schema"] == M.SEVENTEEN_SCHEMA == M.SAVE_SCHEMA
     assert fwd.migrated == M.SLOTS_MIGRATED_NOTE.format(old=M.ELEVEN_SCHEMA,
-                                                        new=M.SIXTEEN_SCHEMA)
+                                                        new=M.SEVENTEEN_SCHEMA)
     assert fwd.migrate_notes == (M.COPY_DROPPED.format(name="copy.4", of="teapot.1"),)
     assert fwd.doc["graph"] == M.slots_of_copies(OLD)[0]
     assert fwd.doc["layout"] == {"render:acid.1": [1, 2]}
@@ -238,7 +238,7 @@ def _doc(**rest):
     section = _section([{"from": "scene", "to": "huecycle.1.image"},
                         {"from": "huecycle.1", "to": "output.all.image"}],
                        [{"kind": "effect", "file": "huecycle"}])
-    return {"schema": "hyperspace.loadable/16", "name": "t", "graph": section, **rest}
+    return {"schema": "hyperspace.loadable/17", "name": "t", "graph": section, **rest}
 
 
 def _plain():
@@ -293,14 +293,14 @@ def _keyed():
 def _second_instance():
     section = _section([{"from": "scene", "to": "huecycle.2.image"},
                         {"from": "huecycle.2", "to": "output.all.image"},
-                        {"from": "hands.layer", "to": "huecycle.2.slot.2.image"},
+                        {"from": "hands.1.layer", "to": "huecycle.2.slot.2.image"},
                         {"from": "huecycle.2.slot.2", "to": "output.1.image"}],
                        [{"kind": "effect", "file": "huecycle", "instance": 2, "slots": 2},
                         {"kind": "effect", "file": "hueturn"}, {"kind": "effect", "file": "line"}])
     got, _ = M.hue_turns({"graph": section, "values": {"huecycle.2.paint": 0.1}})
     pairs = {(w["from"], w["to"]) for w in got["graph"]["wires"]}
     assert {("scene", "hueturn.2.image"), ("hueturn.2.slot.2", "output.1.image"),
-            ("hands.layer", "hueturn.2.slot.2.image"), ("line.2", "scale.1.image")} <= pairs
+            ("hands.1.layer", "hueturn.2.slot.2.image"), ("line.2", "scale.1.image")} <= pairs
     assert {"kind": "effect", "file": "hueturn", "instance": 2, "slots": 2} in got["graph"]["nodes"]
     assert got["values"]["hueturn.2.paint"] == 0.1
     spec = G.read_graph(got["graph"], effects=set(FxState().specs))
@@ -385,11 +385,11 @@ def test_a_hue_cycle_fragment_retires_through_its_ladder():
 
 def test_hands_through_the_effects_runs_through_every_pass_and_slot():
     sec = {"frame": "wired", "nodes": [{"kind": "effect", "file": "acid", "slots": 2}],
-           "wires": [_w("shape", "scene.geometry"), _w("hands", "hands.layer.hands"),
+           "wires": [_w("shape", "scene.geometry"), _w("hands.1", "hands.1.layer.hands"),
                      _w("scene", "acid.1.image"), _w("scene", "acid.1.aux"),
-                     _w("acid.1", "acid.1.slot.2.image"), _w("hands.layer", "acid.1.slot.2.aux"),
+                     _w("acid.1", "acid.1.slot.2.image"), _w("hands.1.layer", "acid.1.slot.2.aux"),
                      _w("acid.1.slot.2", "output.all.image"),
-                     _w("hands.layer", "output.all.hands")]}
+                     _w("hands.1.layer", "output.all.hands")]}
     got = W.through_wires(G.read_graph(sec), 2)
     assert [e for e in got if "kind" in e][1:] == [
         {"kind": "effect", "file": "acid", "slots": 4}]
@@ -397,7 +397,7 @@ def test_hands_through_the_effects_runs_through_every_pass_and_slot():
     assert ("composite.1", "acid.1.slot.3.image") in wires
     assert ("scene", "acid.1.slot.3.aux") in wires
     assert ("acid.1.slot.3", "acid.1.slot.4.image") in wires
-    assert ("hands.layer", "acid.1.slot.4.aux") in wires
+    assert ("hands.1.layer", "acid.1.slot.4.aux") in wires
     assert ("acid.1.slot.4", "output.2.image") in wires
 
 

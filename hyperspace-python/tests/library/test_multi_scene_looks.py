@@ -83,12 +83,12 @@ def test_a_scene_entry_brings_its_own_eye_params_and_keeps_the_firsts_ids():
     assert params.eye_prefix("scene.2") == "eye.2" and params.eye_prefix("scene") == "eye"
 
     # adding a scene makes the next one, seeing what the first sees
-    doc = _one({"from": "hands", "to": "scene.geometry"})
+    doc = _one({"from": "hands.1", "to": "scene.geometry"})
     assert graphview.next_scene(doc) == 2
     seen = graphview._seen_copied(doc, "scene.2")
-    assert seen == ["shape", "hands"]
+    assert seen == ["shape", "hands.1"]
     assert [w for w in doc["wires"] if w["to"] == "scene.2.geometry"] == [
-        {"from": "shape", "to": "scene.2.geometry"}, {"from": "hands", "to": "scene.2.geometry"}]
+        {"from": "shape", "to": "scene.2.geometry"}, {"from": "hands.1", "to": "scene.2.geometry"}]
     assert graphview.next_scene({"nodes": [{"kind": "scene", "instance": 2}]}) == 3
 
 

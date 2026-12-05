@@ -62,23 +62,23 @@ def test_a_saved_patch_loads_its_bins_back_and_one_without_them_empties_every_bi
     media.assign("a", 0, "shared:loops/tunnel.mp4")
     doc = rig.loaded_patch.document("x")
     assert doc[loadable.MEDIA_KEY] == {"channels": {"a": ["shared:loops/tunnel.mp4"]}}
-    assert doc["values"]["media.a.slot"] == 0
-    for pid, v in (("media.b.rate", 2.0), ("view.media_alpha", 0.5)):
+    assert doc["values"]["channel.a.slot"] == 0
+    for pid, v in (("channel.b.rate", 2.0), ("view.media_alpha", 0.5)):
         rig.reg[pid].set(v)
         assert rig.loaded_patch.document("x")["values"][pid] == v, pid
     media.assign("a", 2, "local:x.png")
-    rig.reg["media.a.slot"].set(2)
+    rig.reg["channel.a.slot"].set(2)
     doc = rig.loaded_patch.document("x")
     assert doc[loadable.MEDIA_KEY] == media.to_json() != {"channels": {}}
-    assert doc["values"]["media.a.slot"] == 2
+    assert doc["values"]["channel.a.slot"] == 2
     saved = media.to_json()
     rig.loaded_patch.save_as("BINS")
     media.from_json({})
-    rig.reg["media.a.slot"].set(0)
+    rig.reg["channel.a.slot"].set(0)
     assert media.to_json() == {"channels": {}}
     assert rig.loaded_patch.load("BINS") == []
     assert media.to_json() == saved
-    assert rig.reg["media.a.slot"].value == 2
+    assert rig.reg["channel.a.slot"].value == 2
     put(rig.home, "NOBINS")
     assert rig.loaded_patch.load("NOBINS") == []
     assert media.to_json() == {"channels": {}}

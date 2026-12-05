@@ -74,7 +74,7 @@ def test_a_picture_node_wired_from_a_pin_it_cannot_take_says_so(rig):
     # cable: it is added where it was asked for, and the head says why
     panel = rig.panel
     frame(panel, "graph")
-    st = _arm(panel, "rout:hands")
+    st = _arm(panel, "rout:hands.1")
     ui_graph.add_render(panel, ui_graph.render_edit(panel), "resize")
     frame(panel, "graph")
     assert st["view"].node("render:resize.1") is not None
@@ -86,12 +86,12 @@ def test_a_node_that_fits_is_wired_from_a_render_pin(rig):
     # the same drag, with a node that CAN take the geometry
     panel = rig.panel
     frame(panel, "graph")
-    st = _arm(panel, "rout:hands")
+    st = _arm(panel, "rout:hands.1")
     ui_graph.add_render(panel, ui_graph.render_edit(panel), "scene")
     frame(panel, "graph")       # the settle wires it …
     frame(panel, "graph")       # … and the next view holds the cable
     # (the rig's patch has a scene already, so the new one is scene.2)
-    assert any(c.id == "wire:hands>scene.2/geometry" for c in st["view"].cables)
+    assert any(c.id == "wire:hands.1>scene.2/geometry" for c in st["view"].cables)
 
 
 def test_a_pick_that_adds_nothing_drops_the_wait(rig):
@@ -141,7 +141,7 @@ def test_the_wait_stands_still_while_the_pick_has_a_dialog_of_its_own(rig):
     # takes. The wire waits for it rather than running out meanwhile.
     panel = rig.panel
     frame(panel, "graph")
-    st = _arm(panel, "rout:hands")
+    st = _arm(panel, "rout:hands.1")
     fxpick.open_picker(st, "add")
     for _ in range(ui_graph.SPROUT_WAIT * 3):
         frame(panel, "graph")

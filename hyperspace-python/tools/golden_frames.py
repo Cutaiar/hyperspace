@@ -246,14 +246,13 @@ class Rig:
         `library`'s desk templates and module presets beside it
         (`headless.SHARED_FOLDERS`) — for `picture`."""
         self.t = T0
-        self.view, self.fx, self.ghost = ViewState(), FxState(), GhostState()
+        self.view, self.fx = ViewState(), FxState()
         chain = Analyzer(Analyser(48_000), default_params(), layout=legacy_layout())
         # the channels the `media.*` params write and the loadable patch's
         # bins fill, as app.main makes them (here over the golden stills)
         self.media = MediaState(GoldenMedia())
         self.reg = reg = build_registry(self.view, Control(chain), SimpleNamespace(chain=chain),
-                                        None, self.fx, ghost=self.ghost,
-                                        media=self.media)
+                                        None, self.fx, media=self.media)
         self.clock = tempo.Clock(now=lambda: self.t)
         tempo.register(reg, self.clock)
         lfo.register(reg, lfo.LFOs(), self.clock)      # declared, never stepped: at rest
@@ -291,13 +290,10 @@ class Rig:
         self.missing = loaded_patch.load(slug)
         self.notes = list(loaded_patch.notes)
         self.seeded = False          # the phases, set on the first frame (`frame`)
-        reg["ghost.on"].set(True)
-        # a second hands node the graph declares shows too (its
-        # own `ghost.<n>.on`, the meta controller's like `ghost.on`); only a fixture
-        # declares one, so no other golden sees this
-        for pid in [p.id for p in reg if re.fullmatch(r"ghost\.[0-9]+\.on", p.id)]:
+        # every hands node the graph declares shows (`hands.<n>.on`)
+        for pid in [p.id for p in reg if re.fullmatch(r"hands\.[0-9]+\.on", p.id)]:
             reg[pid].set(True)
-            # an extra hands node starts at the show look (`ghost.SHOW_LOOK`)
+            # a hands node starts at the show look (`ghost.SHOW_LOOK`)
             # where the file sets none; the goldens draw the neutral `GhostState()`
             pre, bare = pid.removesuffix(".on"), GhostState()
             for k in ("alpha", "style", "material"):
@@ -309,14 +305,14 @@ class Rig:
                           out=NullOut(), clock=lambda: self.t)
         self.clock.trigger(self.t)
         self.ctx = ctx
-        r = self.renderer = Renderer(ctx, fx=self.fx, ghost=self.ghost)
+        r = self.renderer = Renderer(ctx, fx=self.fx)
         # the loadable patch's graph onto this renderer, as app.py attaches it
         loaded_patch.graph.attach(r)
         r.max_frame = RENDER_CAP
         errs = r.fx.compile_all()
         if errs:
             raise RuntimeError(f"fx shaders failed to build: {errs}")
-        r.ghost.source, r.ghost.router = self.io, self.router
+        r.hands_source, r.hands_router = self.io, self.router
         self.devices = None          # a device registry, polled each frame
         # the channels on the renderer, as app.main hands them; the
         # stills the loadable patch's slots name opened and decoded before the first
@@ -857,7 +853,7 @@ def record(shots: list[Shot], said: dict, renderer: str, only: set[str] | None,
         "size": [W, H], "dpr": DPR, "frames": FRAMES, "dt": DT, "t0": T0,
         "samples_output_1": SAMPLES, "render_cap": list(RENDER_CAP),
         "hands_present": "tests/fake_hands.py: left open at (-90, 210, 0), right fist at "
-                         "(90, 200, 10) mm; ghost.on true",
+                         "(90, 200, 10) mm; hands.1.on true",
         "states": {name: sw for name, sw in STATES},
         "fixture_states": {slug: {"file": f"tests/fixtures/presets/{slug}.json",
                                   "hands": "present", "states": [n for n, _ in STATES]}

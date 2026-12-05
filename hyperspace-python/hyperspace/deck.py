@@ -67,7 +67,6 @@ import numpy as np
 from . import envelope, geometry, grip, lfo, poi, sequencer, tempo, totem
 from . import undo as undos
 from .fx import FxState
-from .ghost import GhostState
 from .graph import wire_node_kind
 from .learn import Learn
 from .library import DeckInstall, Marks, MetaMarks
@@ -218,7 +217,7 @@ class Deck:
     @classmethod
     def build(cls, *, library, control, audio, table: Callable[[Registry], Bindings],
               renderer=None, media=None, restart: Callable[[], Any] | None = None,
-              fx=None, ghost=None,
+              fx=None,
               clock: tempo.Clock | None = None, lfos: lfo.LFOs | None = None,
               sources: Sources | None = None,
               meta_reg: MetaRegistry | None = None,
@@ -235,10 +234,11 @@ class Deck:
         wired to each other first (the band hooks, `control.library`);
         `table(reg)` loads the binding table and declares the desk's
         params on `reg`. `renderer` (the app's; None headless) supplies the
-        effects' and the hands' states;
-        headless, `fx` / `ghost` stand in for them (a fresh one
-        each when None) — given with a renderer they are a ValueError,
-        since the renderer's states are the ones it draws. `media` is the channels' `MediaState`, `restart`
+        effects' state; headless, `fx` stands in for it (a fresh one when
+        None) — given with a renderer it is a ValueError, since the
+        renderer's state is the one it draws. Every hands node's state is
+        the view's node store's, handed to the renderer by the loaded
+        patch's graph. `media` is the channels' `MediaState`, `restart`
         the `app.restart` param's callback, `clock` / `lfos` a clock and
         an LFO bank to use in place of new ones, `sources` the shared
         sources the router reads (new ones when None) — their
@@ -267,11 +267,10 @@ class Deck:
         params once a frame; a deck built beside it passes False. `warm`: build every shape's geometry
         on a background thread once the startup loadable patch has landed."""
         if renderer is not None:
-            given = [k for k, v in (("fx", fx), ("ghost", ghost)) if v is not None]
-            if given:
-                raise ValueError(f"Deck.build: {', '.join(given)} given with a renderer, "
-                                 "whose own states the deck's params must drive")
-            fx, ghost = renderer.fx.state, renderer.ghost.state
+            if fx is not None:
+                raise ValueError("Deck.build: fx given with a renderer, whose own state "
+                                 "the deck's params must drive")
+            fx = renderer.fx.state
         # one clock for every deck: a clock other than the shared
         # sources' is refused before anything registers on it
         if (sources is not None and clock is not None and sources.clock is not None
@@ -283,7 +282,6 @@ class Deck:
         s = ViewState()
         reg = build_registry(s, control, audio, on_deck.install,
                              fx=fx if fx is not None else FxState(),
-                             ghost=ghost if ghost is not None else GhostState(),
                              media=media, restart=restart, meta_reg=meta_reg)
         beside = meta_reg is not None and not on_air    # a deck beside the first (`beside`)
         if on_air and reg.meta_reg is not None:
@@ -332,7 +330,7 @@ class Deck:
             library.fresh_from("lfo", lfos.fresh_values)
             library.fresh_from("env", envs.fresh_values)
             # …and a media channel at a new channel's
-            library.fresh_from("media", media_channels.fresh_values)
+            library.fresh_from("channel", media_channels.fresh_values)
         if panel is not None:
             # the panel's own ui.* params, and its handles on what exists now
             made.panel = panel(reg, s, clock=clock, lfos=lfos, envs=envs, seq=seq,
@@ -349,7 +347,7 @@ class Deck:
         loaded_patch = LoadedPatch(on_deck, reg, router)
         if renderer is not None:
             # a loadable patch's graph section sets the renderer's wiring and
-            # hands an extra hands node its own state (`Renderer.ghost_states`)
+            # hands it every hands node's state (`Renderer.ghost_states`)
             loaded_patch.graph.attach(renderer)
             # the bus cuts are the loaded patch's — the renderer
             # reads them off the loadable patches (`graph.bus_cuts_of`: `LoadedPatch.bus_cuts`)
@@ -435,13 +433,13 @@ class Deck:
                (r.scene, "render", "SceneTarget"),
                (r.cover, "render", "CoverTarget"),
                (r.fx, "fx", "FxChain"),
-               (r.fx.state, "fx", "FxState"),
-               (r.ghost, "ghost", "Ghost"),
-               (r.ghost.state, "ghost", "GhostState")] if r is not None else []),
+               (r.fx.state, "fx", "FxState")] if r is not None else []),
             (self.view, "view", "ViewState"),
             # each node's state in the view's store, as it is at this swap
-            # (its params are bound to it, so it is re-classed, never replaced)
-            *[(st, "view", type(st).__name__) for st in self.view.nodes.values()],
+            # (its params are bound to it, so it is re-classed, never
+            # replaced), by the module its class is of (a hands node's `ghost`)
+            *[(st, type(st).__module__.rpartition(".")[2], type(st).__name__)
+              for st in self.view.nodes.values()],
             (self.reg, "params", "Registry"),
             # the meta controller's params this deck holds by reference
             *([(sr, "params", "MetaRegistry")]

@@ -81,7 +81,7 @@ def frame_hands() -> dict:
 
 
 SIZE = (96, 64)
-OUT = [("hands", "handmask.1.hands"), ("handmask.1", "output.2.image")]
+OUT = [("hands.1", "handmask.1.hands"), ("handmask.1", "output.2.image")]
 
 
 def _renderer(ctx, pairs=OUT, skel=None, nodes=(HANDMASK,)):
@@ -90,9 +90,9 @@ def _renderer(ctx, pairs=OUT, skel=None, nodes=(HANDMASK,)):
     r = Renderer(ctx)
     spec = _spec(*pairs, nodes=nodes)
     r.wiring = spec.wiring()
-    g = r.ghost
+    g = r.ghost_of("hands.1")
     g.state.on, g.state.alpha, g.state.guide = True, 1.0, 0
-    g.source = tracker(frame_hands() if skel is None else skel)
+    r.hands_source = tracker(frame_hands() if skel is None else skel)
     return r
 
 
@@ -182,7 +182,7 @@ def test_the_mask_passes_inside_the_polygon_and_grow_feather_invert_move_its_edg
     take the one-pixel anti-aliased edge."""
     r = _renderer(ctx)
     _draw(ctx, r, _s())
-    pts, strength, why = G.hand_polygon(r.ghost.now, 0, SIZE)
+    pts, strength, why = G.hand_polygon(r.ghost_of("hands.1").now, 0, SIZE)
     assert why == "" and strength == 1.0
     m = _mask(r)
     assert m.max() == 255 and m.min() == 0
@@ -240,8 +240,8 @@ def test_the_hand_mask_cuts_a_picture(ctx):
         vs = _draw(ctx, r, s)
         return r, _px(vs[1].target)
 
-    _, whole = shown([("hands", "handmask.1.hands"), ("scene", "output.2.image")], (HANDMASK,))
-    r, cut = shown([("hands", "handmask.1.hands"), ("scene", "cut.1.image"),
+    _, whole = shown([("hands.1", "handmask.1.hands"), ("scene", "output.2.image")], (HANDMASK,))
+    r, cut = shown([("hands.1", "handmask.1.hands"), ("scene", "cut.1.image"),
                     ("handmask.1", "cut.1.mask"), ("cut.1", "output.2.image")], (HANDMASK, CUT))
     m = _mask(r)
     out, inn = m == 0, m == 255
@@ -252,7 +252,7 @@ def test_the_hand_mask_cuts_a_picture(ctx):
 
 
 def test_a_hand_mask_round_trips_and_takes_only_hands():
-    spec = _spec(("hands", "handmask.1.hands"), ("channel.a", "cut.1.image"),
+    spec = _spec(("hands.1", "handmask.1.hands"), ("channel.a", "cut.1.image"),
                  ("handmask.1", "cut.1.mask"), ("cut.1", "output.2.image"), nodes=(HANDMASK, CUT))
     assert spec.handmasks == (G.HandMaskAt(1),)
     assert {"kind": "handmask"} in spec.to_json()["nodes"]

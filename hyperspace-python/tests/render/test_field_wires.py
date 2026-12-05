@@ -55,7 +55,7 @@ def test_a_depth_changed_alone_reaches_the_picture(ctx):
         return knob_wired(("scene", "wave.1.image"), ("wave.1", "output.all.image"),
                           {"from": "line.1", "to": "wave.1.amount", "depth": d})
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     r.fx.state.values["line.1"].update(on=True, angle=0.0)
     r.fx.state.values["wave.1"].update(on=True, amount=0.0, waves=2.0)
     vs = [View(Switches(), (160, 120), target=_fbo(ctx, 160, 120))]
@@ -122,7 +122,7 @@ def test_a_field_reaches_displace_in_all_outputs_run(ctx):
     out = []
     for amount in (0.0, 0.15):
         r = Renderer(ctx)
-        r.ghost.state.on = False
+        r.ghost_of("hands.1").state.on = False
         r.wiring = spec_of(section).wiring()
         r.fx.state.values["rings.1"].update(on=True, out=1)
         r.fx.state.values["displace.1"].update(on=True, amount=amount)

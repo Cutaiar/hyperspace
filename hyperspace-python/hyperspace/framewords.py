@@ -33,13 +33,13 @@ DREAM_LEVEL = 0.7  # the level of the dream's Fade: how much of it is laid over 
 # what a renderer with no loadable patch draws: the shape in the scene, the
 # hands' layer over it and its guide, every output reading All outputs
 FACTORY_SECTION: dict[str, Any] = {
-    "frame": "wired", "nodes": [],
+    "frame": "wired", "nodes": [{"kind": "hands"}],
     "wires": [{"from": "shape", "to": "scene.geometry"},
               {"from": "scene", "to": "output.all.image"},
-              {"from": "hands.layer", "to": "output.all.hands"},
-              {"from": "hands.layer", "to": "output.all.guide"},
+              {"from": "hands.1.layer", "to": "output.all.hands"},
+              {"from": "hands.1.layer", "to": "output.all.guide"},
               {"from": "pattern", "to": "shape.faces"},
-              {"from": "hands", "to": "hands.layer.hands"}]}
+              {"from": "hands.1", "to": "hands.1.layer.hands"}]}
 
 
 @functools.cache
@@ -54,9 +54,11 @@ def wire(src: str, dst: str) -> dict:
 
 
 def named(kind: str, n: int) -> str:
-    """Instance `n` of a node `kind`: `composite.1`, an effect file's
-    `fade.1` by the id rule (`graph.node_name`), else `scene`, `scene.2`."""
-    if kind in G.ID_RULE_KINDS or G.wire_node_kind(G.node_name(kind, 1), wired=True) == "effect":
+    """Instance `n` of a node `kind`: `composite.1`, `hands.1`, an effect
+    file's `fade.1` by the id rule (`graph.node_name`), else `scene`,
+    `scene.2`."""
+    if kind in (*G.ID_RULE_KINDS, G.HANDS_KIND) \
+            or G.wire_node_kind(G.node_name(kind, 1), wired=True) == "effect":
         return G.node_name(kind, n)
     return kind if n == 1 else f"{kind}.{n}"
 

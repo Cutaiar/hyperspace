@@ -336,7 +336,7 @@ def dream_rig(ctx, source=None, values=None):
     from hyperspace import graph as G
     from hyperspace.render import Renderer
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     section = {"frame": "wired",
                "nodes": [{"kind": "effect", "file": n} for n in ("colour", "dream")],
                "wires": [{"from": a, "to": b} for a, b in

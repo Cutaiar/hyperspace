@@ -15,7 +15,6 @@ from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.fx import FxState
-from hyperspace.ghost import GhostState
 from hyperspace.params import (
     KEY_GROUP,
     PATCH_GROUPS,
@@ -24,7 +23,7 @@ from hyperspace.params import (
     build_registry,
     declare_keys,
     declare_nodes,
-    is_media_id,
+    is_channel_id,
     is_node_param,
     key_ids,
 )
@@ -43,7 +42,7 @@ def test_every_effect_node_is_numbered_from_one_and_its_params_read_off_its_id()
     chain = Analyzer(Analyser())
     fx = FxState()
     reg = build_registry(ViewState(), Control(chain), NS(chain=chain), None,
-                         fx=fx, ghost=GhostState())
+                         fx=fx)
     assert "dream.1" in fx.names() and "acid.1" in fx.names()
     assert all(view.node_owner(name) is None for name in fx.names())
     seen = set()
@@ -192,7 +191,7 @@ def test_the_cloud_test_patch_opens_with_its_clouds_declared(tmp_path):
     assert "cloud.1" in geo and "cloud.2" in geo and "cloud.3" not in geo
     assert list(app.reg.media.channels) == []      # it wires and fills no channel
     for pid, value in doc["values"].items():
-        if is_media_id(pid):
+        if is_channel_id(pid):
             assert pid not in app.reg, pid
             continue
         assert app.reg[pid].base == pytest.approx(value), pid

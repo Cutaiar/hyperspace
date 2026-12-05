@@ -24,14 +24,14 @@ def test_order_puts_dependencies_first_and_ties_in_insertion_order():
     g = G.Graph()
     shape = g.add(G.Shape("shape"))
     scene = g.add(G.Scene("scene", geometry=shape))
-    hands = g.add(G.HandsLayer("hands.layer"))
+    hands = g.add(G.HandsLayer("hands.1.layer"))
     cover = g.add(G.Cover("scene(cover)", scene=scene))
     cut = g.add(G.CutNode("cut.1", image=scene, mask=cover))
     end = g.add(G.Shown("shown(cut.1)", after=(hands,), image=cut))
     g.add(G.Output("output.1", 0, after=(end,), image=end, hands=hands))
-    assert _names(g) == ["shape", "scene", "hands.layer", "scene(cover)", "cut.1",
+    assert _names(g) == ["shape", "scene", "hands.1.layer", "scene(cover)", "cut.1",
                          "shown(cut.1)", "output.1"]
-    assert g.timed == ["scene", "hands.layer", "scene(cover)", "cut.1", "shown(cut.1)",
+    assert g.timed == ["scene", "hands.1.layer", "scene(cover)", "cut.1", "shown(cut.1)",
                        "output.1"]
 
 

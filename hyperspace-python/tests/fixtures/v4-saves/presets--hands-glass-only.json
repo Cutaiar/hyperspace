@@ -1,7 +1,7 @@
 {
- "schema": "hyperspace.loadable/16",
+ "schema": "hyperspace.loadable/17",
  "name": "hands-glass-only",
- "note": "plan 28 N4's proof preset (a test fixture, never a factory preset): two hands nodes \u2014 ghost drawn in the scene as lines, ghost.2 the layer \u2014 and one wire, hands.2 into output 2's hands port, so output 2 (the glass) lays hands 2 over whatever its switches show; every other output keeps its switches",
+ "note": "plan 28 N4's proof preset (a test fixture, never a factory preset): two hands nodes — ghost drawn in the scene as lines, ghost.2 the layer — and one wire, hands.2 into output 2's hands port, so output 2 (the glass) lays hands 2 over whatever its switches show; every other output keeps its switches",
  "values": {
   "view.shape": 7,
   "view.bright": 2.0,
@@ -183,16 +183,16 @@
   {"from": "cut.1", "to": "cut.2.image"},
   {"from": "scene.cover", "to": "cut.2.mask"},
   {"from": "hands.2.layer", "to": "output.2.hands"},
-  {"from": "hands", "to": "scene.geometry"},
+  {"from": "hands.1", "to": "scene.geometry"},
   {"from": "shape", "to": "scene.geometry"},
   {"from": "scene", "to": "composite.1.under"},
   {"from": "cut.2", "to": "composite.1.over"},
   {"from": "composite.1", "to": "acid.1.image"},
   {"from": "acid.1", "to": "output.all.image"},
-  {"from": "hands.guide", "to": "output.all.guide"},
+  {"from": "hands.1.guide", "to": "output.all.guide"},
   {"from": "pattern", "to": "shape.faces"},
   {"from": "hands.2", "to": "hands.2.layer.hands"},
-  {"from": "hands", "to": "hands.guide.hands"}
+  {"from": "hands.1", "to": "hands.1.guide.hands"}
  ],
  "keys": ["fade.1"]}
 }

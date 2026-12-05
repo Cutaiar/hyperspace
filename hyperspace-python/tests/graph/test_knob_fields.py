@@ -131,7 +131,7 @@ def test_a_saved_wave_look_draws_the_same_as_its_patch_of_fields(ctx, path):
 
     def frames(nodes, wires, values, instances=None):
         r = Renderer(ctx)
-        r.ghost.state.on = False
+        r.ghost_of("hands.1").state.on = False
         section = {"frame": "wired", "nodes": nodes,
                    "wires": [{"from": "shape", "to": "scene.geometry"},
                              {"from": "pattern", "to": "shape.faces"}, *wires]}

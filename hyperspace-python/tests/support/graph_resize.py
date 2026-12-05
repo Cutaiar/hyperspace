@@ -2,4 +2,4 @@
 
 
 FACTORY_FRAME = (("shape", "scene.geometry"), ("scene", "output.all.image"),
-                 ("hands.layer", "output.all.hands"), ("hands.layer", "output.all.guide"))
+                 ("hands.1.layer", "output.all.hands"), ("hands.1.layer", "output.all.guide"))

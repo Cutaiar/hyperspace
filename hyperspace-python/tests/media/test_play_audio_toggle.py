@@ -271,27 +271,27 @@ def test_the_audio_and_gain_params_load_and_drive_each_channel(booted):
     reg = booted.reg
     m = reg.media
     for c in EIGHT:
-        a, g = reg[f"media.{c}.audio"], reg[f"media.{c}.gain"]
+        a, g = reg[f"channel.{c}.audio"], reg[f"channel.{c}.gain"]
         assert a.kind is Kind.TOGGLE and a.value is False
         assert g.kind is Kind.CONTINUOUS and g.value == 1.0
-        assert all(p.persist and p.modulatable and p.group == "media" for p in (a, g))
+        assert all(p.persist and p.modulatable and p.group == "channel" for p in (a, g))
         a.set(True)
         g.set(0.5)
         assert m.channels[c].play_audio is True and m.channels[c].gain == 0.5
     for c in EIGHT:
-        reg[f"media.{c}.audio"].set(False)
-        reg[f"media.{c}.gain"].set(1.0)
+        reg[f"channel.{c}.audio"].set(False)
+        reg[f"channel.{c}.gain"].set(1.0)
     # a save lacking the params loads with no note, each channel off at unity,
     # even after a patch that had them on; one that names them lands them
     doc = json.loads(save_text(booted, "x"))
-    assert doc["values"]["media.a.audio"] is False and doc["values"]["media.a.gain"] == 1.0
+    assert doc["values"]["channel.a.audio"] is False and doc["values"]["channel.a.gain"] == 1.0
     on = json.loads(json.dumps(doc))
-    on["values"]["media.a.audio"], on["values"]["media.a.gain"] = True, 0.5
+    on["values"]["channel.a.audio"], on["values"]["channel.a.gain"] = True, 0.5
     assert booted.loaded_patch.load_doc(lifted(on)) == [] and booted.loaded_patch.notes == []
-    assert reg["media.a.audio"].value is True and reg["media.a.gain"].value == 0.5
+    assert reg["channel.a.audio"].value is True and reg["channel.a.gain"].value == 0.5
     old = json.loads(json.dumps(doc))
     for c in EIGHT:
-        del old["values"][f"media.{c}.audio"], old["values"][f"media.{c}.gain"]
+        del old["values"][f"channel.{c}.audio"], old["values"][f"channel.{c}.gain"]
     assert booted.loaded_patch.load_doc(lifted(old)) == [] and booted.loaded_patch.notes == []
-    assert reg["media.a.audio"].value is False and reg["media.a.gain"].value == 1.0
+    assert reg["channel.a.audio"].value is False and reg["channel.a.gain"].value == 1.0
     assert json.loads(save_text(booted, "y"))["schema"] == old["schema"]

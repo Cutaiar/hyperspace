@@ -23,7 +23,7 @@ DT = 1 / 60
 SETTLE = math.ceil(undo.SETTLE_S / DT) + 3      # frames that end a step for sure
 
 
-def boot(home, show: str | None = None, *, fx=None, ghost=None, sources=None, lfos=None):
+def boot(home, show: str | None = None, *, fx=None, sources=None, lfos=None):
     """app.main's construction order, headless, over `home` (opening `show`
     last when one is named). The deck is `Deck.build`'s, the one order
     `app.main` runs too; the rig around it is stand-ins: no GL (no renderer), a namespace for the audio
@@ -75,7 +75,7 @@ def boot(home, show: str | None = None, *, fx=None, ghost=None, sources=None, lf
         return r.midi
 
     deck = Deck.build(library=lib, control=control, audio=audio, table=load_table,
-                      fx=fx, ghost=ghost,
+                      fx=fx,
                       # shared sources bring their one clock
                       clock=(sources.clock if sources is not None and sources.clock
                              is not None else tempo.Clock(now=lambda: r.t)),

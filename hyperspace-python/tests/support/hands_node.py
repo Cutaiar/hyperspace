@@ -22,8 +22,8 @@ def _rig(ctx, wiring=None, z0=None, *, effects=(), shape=True, **kw):
             with_echoes(r, keep_run(r, wiring))
         else:
             r.wiring = wired_wiring(keep_run(r, wiring))
-    if z0 is not None and r.ghost.source is not None:
-        r.ghost.source.units = hc.Units(mm=200.0, origin=(0.0, 205.0, z0), tilt=0.0)
+    if z0 is not None and r.hands_source is not None:
+        r.hands_source.units = hc.Units(mm=200.0, origin=(0.0, 205.0, z0), tilt=0.0)
     r._no_shape = not shape
     return r
 

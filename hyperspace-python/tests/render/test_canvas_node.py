@@ -20,7 +20,7 @@ S = ViewState(lines=False, points=False, faces=False)
 
 def _renderer(ctx, *pairs):
     r = render.Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     r.media = _media(a=Still(_rgba(16, 9, RED)), b=Still(_rgba(16, 9, BLUE)))
     r.wiring = _wire(*pairs)
     return r
@@ -134,7 +134,7 @@ def test_the_canvas_leaves_a_window_s_hands_mute_standing(ctx):
     as well is still that window's to mute: the canvas shows the window's end."""
     g = G.build_graph(_views(ctx)[:1], _wire(
         ("shape", "scene.geometry"), ("scene", "composite.1.under"),
-        ("hands.layer", "composite.1.over"), ("composite.1", "output.1.image"),
+        ("hands.1.layer", "composite.1.over"), ("composite.1", "output.1.image"),
         ("composite.1", "canvas.image"), nodes=({"kind": "composite"},)))
     assert g.nodes["composite.1"].mute_hands == (0,)
     assert g.canvas_end is g.nodes["output.1"].inputs["image"]

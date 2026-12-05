@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/16",
+ "schema": "hyperspace.loadable/17",
  "name": "field-blocks",
  "note": "Blocks taken apart: a grid of cells numbered on the diagonal (Cells), a square wave over each cell's number (Waveform), each pixel's place in its cell (a second Cells, Out place), and Cell action turning every cell a quarter turn each way as its number snaps (Displace): the picture of distort-blocks-turn. The sub band pushes Amount; the right hand's height brings in the split; the left hand's height, the size of the cells (both Cells together).",
  "graph": {"frame": "wired",
@@ -20,13 +20,13 @@
   {"from": "cells.2", "to": "cellaction.1.field"},
   {"from": "cellaction.1", "to": "displace.1.field"},
   {"from": "displace.1", "to": "output.all.image"},
-  {"from": "hands", "to": "hands.layer.hands"},
-  {"from": "hands.layer", "to": "output.all.hands"},
-  {"from": "hands.layer", "to": "output.all.guide"}
+  {"from": "hands.1", "to": "hands.1.layer.hands"},
+  {"from": "hands.1.layer", "to": "output.all.hands"},
+  {"from": "hands.1.layer", "to": "output.all.guide"}
  ]},
  "values": {
-  "ghost.on": true,
-  "ghost.alpha": 0.35,
+  "hands.1.on": true,
+  "hands.1.alpha": 0.35,
   "view.shape": 55,
   "view.faces": true,
   "view.pattern": 2,

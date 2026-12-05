@@ -63,7 +63,7 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
     assert len(shows) == len(slots) + 1               # one per window, All outputs' first
     assert "60%" in shows[2] and "black" in shows[3] and "black" not in shows[1]
     assert "present: RuntimeError: lost the context" in drawn
-    reg["ghost.on"].set(False)
+    reg["hands.1.on"].set(False)
     drawn, _ = _output_page(rig, monkeypatch, body=True)
     assert any(s.startswith("hands:") and "ghost" in s for s in drawn)
     slots[1].win, slots[1].missing = None, "screen 2 is not connected"
@@ -101,7 +101,7 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
     assert black() == [2]
     st.cuts, st.wiring = BusCuts(), EMPTY             # another patch
     assert black() == [1, 2]
-    st.wiring = Wiring(wires=(Wire("hands.layer", "output.all.hands"),), wired=True)
+    st.wiring = Wiring(wires=(Wire("hands.1.layer", "output.all.hands"),), wired=True)
     assert black() == [1, 2]
     st.hand = True
     assert black() == []

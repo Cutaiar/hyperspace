@@ -147,7 +147,7 @@ def test_the_mesh_styles_draw(ctx):
             "right": skeleton(hand("right", "fist", (90.0, 200.0, 10.0)))}
     seen = []
     for style in ("HANDS", "MESH", "LEAP HAND", "LOW POLY"):
-        gh = Renderer(ctx).ghost
+        gh = Renderer(ctx).ghost_of("hands.1")
         gh.state.on, gh.state.alpha, gh.state.style = True, 1.0, G.STYLES.index(style)
         gh.source = NS(skeleton=skel, cfg={"mode": "desktop"})
         for k in range(3):

@@ -168,6 +168,22 @@ GRAPH_WORDS = ("frame", "fx", "pattern", "shape", "switch", "delay", "resize", "
                "bodymask", "composite", "hands", "scene", "output", "channel", "camera",
                "canvas", "ghost", "history", "media", "lfo", "env", "mod", "macro", "group",
                "seq", "band", "key", "slot")
+# A hands node is `hands.<n>` by the same rule, its params `<node id>.<key>`
+# (`hands.1.alpha`) over its `ghost.GhostState` in the same store; its layer
+# and its guide are `<node id>.layer`, `<node id>.guide`. The tracker's own
+# settings are `hands.<setting>` (`hands.smooth`, `hands.mirror`), never a
+# number after the head, so none is read as a node's
+HANDS_KIND = "hands"
+_HANDS_PARAM = re.compile(r"hands\.[1-9][0-9]*(?=\.)")
+# A media channel is `channel.<c>`, a letter (`channel.a`), its params
+# `<node id>.<key>` (`channel.a.rate`) over its `media.channels.Channel`. The
+# letters are `media.channels.CHANNELS`, written out, as this module imports
+# no media module (a test holds the two equal)
+CHANNEL_KIND = "channel"
+CHANNEL_LETTERS = "abcdefghijklmnopqrstuvwxyz"
+_CHANNEL_PARAM = re.compile(rf"channel\.[{CHANNEL_LETTERS}](?=\.)")
+# a channel's param before the rule, `media.<c>.<key>`
+_OLD_CHANNEL_PARAM = re.compile(rf"media\.[{CHANNEL_LETTERS}]\.[a-z_]+")
 # An effect node is `<file>.<n>` by the same rule, its kind its effect
 # file's name (`acid.1`, `acid.2`), its params `<node id>.<key>` over its
 # `EffectState` in the same store; an effect's slot past the first is
@@ -223,10 +239,16 @@ def before_id_rule(pid: object) -> bool:
     `fx.` (`fx.acid.mix`, `fx.acid.2.mix`), a keyed node's black is clear
     as `key.<node>.<knob>` or under a bare effect (`acid.key.level`). No
     param of this build has such an id; a stored one is the migration's to
-    lift (`tools/migration/idrule.py`)."""
+    lift (`tools/migration/idrule.py`). So is a hands node's under `ghost`
+    (`ghost.alpha`, `ghost.2.alpha`, the room's `ghost.mirror`) and a
+    channel's under `media` (`media.a.rate`)."""
     if not isinstance(pid, str):
         return False
     head, dot, rest = pid.partition(".")
+    if head == "ghost" and dot and rest:
+        return True
+    if _OLD_CHANNEL_PARAM.fullmatch(pid):
+        return True
     if head in ID_RULE_KINDS and dot and rest and not rest.split(".", 1)[0].isdecimal():
         return True
     if head == "fx" and rest.count(".") >= 1:
@@ -255,7 +277,9 @@ def node_owner(pid: object) -> str | None:
     black is clear `delay.2.key.level` too); any keyed node's
     `<node>.key.<knob>` → `<node>` (`acid.1.key.level` → `acid.1`); an
     effect's `<file>.<n>.<key>` → `<file>.<n>` (`acid.1.mix` → `acid.1`);
-    None for any other id."""
+    a hands node's `hands.<n>.<key>` → `hands.<n>`; a channel's
+    `channel.<c>.<key>` → `channel.<c>`; None for any other id (a tracker
+    setting's `hands.smooth` among them)."""
     if not isinstance(pid, str):
         return None
     m = _ID_RULE_PARAM.match(pid)
@@ -263,7 +287,10 @@ def node_owner(pid: object) -> str | None:
         return m.group(0)
     head, _, knob = pid.rpartition(".")
     if knob in KEY_KNOBS and head.endswith(".key") and len(head) > 4:
-        return head[:-4]
+        return head[:-4]                 # (a hands layer's keyed: `hands.2.layer`)
+    m = _HANDS_PARAM.match(pid) or _CHANNEL_PARAM.match(pid)
+    if m is not None:
+        return m.group(0)
     return effect_owner(pid)
 
 
@@ -566,7 +593,8 @@ class ViewState(writes.Observed):
     # host, as inst_phase; not a param, never saved
     media_phase: float = 0.0
     # each node's state by the id its params hang under (`switch.1`, a
-    # keyed node's `<node>.key`, an effect node's `acid.1`), declared from
+    # keyed node's `<node>.key`, an effect node's `acid.1`, a hands node's
+    # `hands.1`, its `ghost.GhostState`), declared from
     # the loadable patch's graph (`params.declare_nodes`, `params.declare_keys`,
     # the effects' `fx.FxState.hold`) and read once a frame by the renderer
     # (`graph.Frame.nodes`, an effect's through `fx.FxState.values`)

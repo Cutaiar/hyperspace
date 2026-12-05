@@ -77,8 +77,8 @@ def _dim_renderer(ctx, *, effect=True, hands=True, bg_alpha=1.0, echoes=False):
     r = Renderer(ctx, fx=fx)
     r.wiring = wired_wiring(wiring_of(fx))  # its run, as a load lands it
     r.bg_alpha = bg_alpha
-    r.ghost.state.on, r.ghost.state.alpha = hands, 1.0
-    r.ghost.source = _hands() if hands else None
+    r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = hands, 1.0
+    r.hands_source = _hands() if hands else None
     if echoes:
         # a tracer from public parts
         from tools.migration.graphmigrate import specs_of, state_values, wiring_for

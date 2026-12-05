@@ -58,22 +58,22 @@ def test_a_new_patch_has_one_channel_a_and_its_params(tmp_path):
     rig = boot(tmp_path)
     rig.loaded_patch.new()
     assert list(rig.reg.media.channels) == ["a"]
-    assert "media.a.slot" in rig.reg and "media.b.slot" not in rig.reg
+    assert "channel.a.slot" in rig.reg and "channel.b.slot" not in rig.reg
     doc = rig.loaded_patch.document("x")
     assert {"kind": "channel", "channel": "a"} in doc["graph"]["nodes"]
 
 
 def test_a_file_has_its_wired_and_filled_channels_and_drops_the_rest_unsaid(tmp_path):
     rig = boot(tmp_path)
-    values = {f"media.{c}.rate": 2.0 for c in "abcdefgh"}
+    values = {f"channel.{c}.rate": 2.0 for c in "abcdefgh"}
     put(rig.home, "OLD", graph={"frame": "wired", "wires": [
         {"from": "channel.c", "to": "pattern.media"}]},
         media={"channels": {"e": ["shared:e.png"]}}, values=values)
     assert rig.loaded_patch.load("OLD") == []
     assert not [n for n in rig.loaded_patch.notes if "unknown" in n], rig.loaded_patch.notes
     assert list(rig.reg.media.channels) == ["c", "e"]
-    assert rig.reg["media.c.rate"].value == 2.0 and rig.reg["media.e.rate"].value == 2.0
-    assert "media.a.rate" not in rig.reg
+    assert rig.reg["channel.c.rate"].value == 2.0 and rig.reg["channel.e.rate"].value == 2.0
+    assert "channel.a.rate" not in rig.reg
     doc = rig.loaded_patch.document("x")
     assert {"kind": "channel", "channel": "e"} in doc["graph"]["nodes"]
     assert set(doc[loadable.MEDIA_KEY]["channels"]) == {"e"}
@@ -84,7 +84,7 @@ def test_the_picker_adds_the_next_free_letter(tmp_path):
     rig, e, pushed = free_rig(tmp_path, ("channel.a", "pattern.media"), nodes=[_channel("c")])
     assert e.add_node("channel") is None and e.added == "channel.b"
     assert list(rig.reg.media.channels) == ["a", "b", "c"]
-    assert "media.b.gain" in rig.reg and pushed == ["add channel.b"]
+    assert "channel.b.gain" in rig.reg and pushed == ["add channel.b"]
     assert e.add_node("channel") is None and e.added == "channel.d"
 
 
@@ -93,18 +93,18 @@ def test_delete_removes_a_channel_with_its_bin_and_says_what_lost_its_picture(tm
                          nodes=[_channel("a")], undo_rig=True)
     media = rig.reg.media
     media.assign("b", 0, "shared:b.png")
-    rig.reg["media.b.rate"].set(-1.0)
+    rig.reg["channel.b.rate"].set(-1.0)
     frames(rig)
     assert e.drop_node("channel.b") is None
     assert "with its bin" in e.said and "Faces pattern" in e.said, e.said
-    assert list(media.channels) == ["a"] and "media.b.rate" not in rig.reg
+    assert list(media.channels) == ["a"] and "channel.b.rate" not in rig.reg
     assert "b" not in rig.loaded_patch.document("x")[loadable.MEDIA_KEY]["channels"]
     frames(rig)
     assert rig.undo.undo()
     frames(rig)
     assert list(media.channels) == ["a", "b"]
     assert media.channels["b"].bin[0] == "shared:b.png"
-    assert rig.reg["media.b.rate"].value == -1.0
+    assert rig.reg["channel.b.rate"].value == -1.0
 
 
 def test_an_unwired_channel_stays_when_its_last_wire_is_cut(tmp_path):
@@ -150,7 +150,7 @@ def test_a_refused_load_puts_the_outgoing_patchs_bins_back(tmp_path):
     put(rig.home, "HAS", graph={"frame": "wired", "nodes": [_channel("a")]},
         media={"channels": {"a": ["shared:a.png"]}})
     assert rig.loaded_patch.load("HAS") == []
-    rig.reg["media.a.slot"].set(0)
+    rig.reg["channel.a.slot"].set(0)
     bad = {"schema": loadable.SAVE_SCHEMA, "name": "BAD", "values": {"view.bright": "bad"},
            "routes": [], "desk": [], "macros": {}, "graph": {"frame": "wired"}}
     try:
@@ -166,6 +166,6 @@ def test_a_new_patchs_channel_is_at_a_new_channels_values(tmp_path):
 
     app = headless.make_app(tmp_path)
     app.loaded_patch.new()
-    app.reg["media.a.rate"].set(-2.0)
+    app.reg["channel.a.rate"].set(-2.0)
     app.loaded_patch.new()
-    assert app.reg["media.a.rate"].value == 1.0
+    assert app.reg["channel.a.rate"].value == 1.0

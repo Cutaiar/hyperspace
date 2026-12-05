@@ -24,7 +24,6 @@ from hyperspace.library import (
     LibraryError,
     read_layout,
 )
-from hyperspace.params import is_instance_id
 
 from .graphmigrate import CAMERA_NODES, EYE_IDS, is_look_id
 from .loadables import Show
@@ -47,6 +46,11 @@ CURRENT = {PROJECT_KIND: 3}
 # and a damping ratio — and today's perceptual knobs they become (`renamed_tuning`)
 PAD_FEEL_OLD = ("desk.pad.hz", "desk.pad.damp")
 PAD_FEEL_NEW = ("desk.pad.duration", "desk.pad.bounce")
+# the room's mirror the hands follow, under its old id and today's (the tracker's)
+MIRROR_OLD, MIRROR = "ghost.mirror", "hands.mirror"
+# what an old show held of the hands' look under their old group, which a
+# loadable patch carries (and a later hands node's `ghost.<n>.mirror`, no param)
+GHOST_PREFIX = "ghost."
 # what an install's tuning never holds: the nudge (not saved: a nudge does not
 # come back at launch)
 UNSAVED = ("tempo.nudge",)
@@ -62,9 +66,13 @@ NO_INSTALL_MODULES = (*RETIRED_GROUPS, "scene")
 def renamed_tuning(session: dict) -> dict:
     """A show's session with the stick spring's old values (`PAD_FEEL_OLD`) as
     today's `desk.pad.duration` and `desk.pad.bounce`, each on its own and
-    exactly (`motion.spring_feel`); a value the session already holds under
-    today's id wins, one that is no number is dropped. The session given is
-    left as it is."""
+    exactly (`motion.spring_feel`), and the room's mirror under its old id
+    (`ghost.mirror`) as the tracker's `hands.mirror`; a value the session
+    already holds under today's id wins, one that is no number is dropped.
+    The session given is left as it is."""
+    if MIRROR_OLD in session:
+        session = {**{k: v for k, v in session.items() if k != MIRROR_OLD},
+                   MIRROR: session.get(MIRROR, session[MIRROR_OLD])}
     if not any(k in session for k in PAD_FEEL_OLD):
         return session
     out = {k: v for k, v in session.items() if k not in PAD_FEEL_OLD}
@@ -81,12 +89,10 @@ def renamed_tuning(session: dict) -> dict:
 
 def saved_tuning(session: dict) -> dict:
     """A tuning less what a save does not write: `UNSAVED`, every ``scene.*``
-    id (`SCENE_PREFIX`), and every id of an extra node instance
-    (`params.is_instance_id`: ``ghost.<n>.mirror``, no param, and the
-    ``ghost.<n>.*`` an old show held, which are a loadable patch's)."""
+    id (`SCENE_PREFIX`), and every ``ghost.*`` id an old show held (the
+    hands' look, a loadable patch's; ``ghost.<n>.mirror``, no param)."""
     return {pid: v for pid, v in session.items()
-            if pid not in UNSAVED and not pid.startswith(SCENE_PREFIX)
-            and not is_instance_id(pid)}
+            if pid not in UNSAVED and not pid.startswith((SCENE_PREFIX, GHOST_PREFIX))}
 
 
 def install_tidy(doc: dict) -> dict | None:

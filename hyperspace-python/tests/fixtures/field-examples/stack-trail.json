@@ -1,7 +1,7 @@
 {
- "schema": "hyperspace.loadable/16",
+ "schema": "hyperspace.loadable/17",
  "name": "stack-trail",
- "note": "A tracer: a delay keeps 16 frames of the shape, one every 1/30 s, and Trail lays them by age \u2014 each halving in Fade seconds \u2014 added over the shape now.",
+ "note": "A tracer: a delay keeps 16 frames of the shape, one every 1/30 s, and Trail lays them by age — each halving in Fade seconds — added over the shape now.",
  "graph": {"frame": "wired",
  "nodes": [
   {"kind": "hands", "laid": "over"},
@@ -12,9 +12,9 @@
  "wires": [
   {"from": "shape", "to": "scene.geometry"},
   {"from": "pattern", "to": "shape.faces"},
-  {"from": "hands", "to": "hands.layer.hands"},
-  {"from": "hands.layer", "to": "output.all.hands"},
-  {"from": "hands.layer", "to": "output.all.guide"},
+  {"from": "hands.1", "to": "hands.1.layer.hands"},
+  {"from": "hands.1.layer", "to": "output.all.hands"},
+  {"from": "hands.1.layer", "to": "output.all.guide"},
   {"from": "scene", "to": "delay.1.image"},
   {"from": "delay.1", "to": "trail.1.stack"},
   {"from": "trail.1", "to": "composite.1.over"},
@@ -22,8 +22,8 @@
   {"from": "composite.1", "to": "output.all.image"}
  ]},
  "values": {
-  "ghost.on": true,
-  "ghost.alpha": 0.35,
+  "hands.1.on": true,
+  "hands.1.alpha": 0.35,
   "view.shape": 55,
   "view.faces": false,
   "view.lines": true,

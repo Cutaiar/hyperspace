@@ -9,7 +9,7 @@ from support.loadable import boot as boot_loadable
 from support.loadable import put
 from support.undo import boot, frames
 
-from hyperspace import graphview, loadable, patches, routing
+from hyperspace import graphview, loadable, routing
 from hyperspace.params import (
     CHASE_PARAM,
     PATCH_GROUPS,
@@ -49,7 +49,7 @@ def test_a_load_sets_every_patch_param_to_the_file_or_its_build_value(rig):
     lib, reg, table = rig.lib, rig.reg, rig.router.table
     reg["view.bright"].set(3.3)                         # a view base off default
     reg["view.lines"].set(not reg["view.lines"].value)  # a toggle
-    reg["ghost.alpha"].set(0.2)                         # a hands value
+    reg["camera.zoom"].set(0.2)                         # a camera value
     table.add(Binding("hand:7", "view.speed", "push", 0.3))    # a hand route
     keys = [b.to_json() for b in table.bindings
             if b.op not in routing.MOD_OPS and b.layer != "preset"]
@@ -62,7 +62,7 @@ def test_a_load_sets_every_patch_param_to_the_file_or_its_build_value(rig):
     assert reg.snapshot(part="patch") == expected(lib, values)
     assert rig.view.shape == 4 and reg["lfo.1.depth"].value == 0.25
     assert reg["view.bright"].value == lib.defaults("view")["view.bright"]
-    assert reg["ghost.alpha"].value == lib.defaults("ghost")["ghost.alpha"]
+    assert reg["camera.zoom"].value == lib.defaults("camera")["camera.zoom"]
     assert [b.to_json() for b in table.routes()] == routes   # exactly the file's, disabled too
     assert [b.to_json() for b in table.bindings
             if b.op not in routing.MOD_OPS and b.layer != "preset"] == keys
@@ -90,7 +90,7 @@ def test_a_load_sets_every_patch_param_to_the_file_or_its_build_value(rig):
     assert reg[left].base == fresh[left]
     assert reg[left].base != other[left]                  # no default.json
     doc = rig.loaded_patch.document("LABELS")
-    assert "modules" not in doc and doc["schema"] == "hyperspace.loadable/16"
+    assert "modules" not in doc and doc["schema"] == "hyperspace.loadable/17"
     reg["camera.zoom"].set(1.5)
     assert lib.is_dirty("camera")                           # the dot is live against the load
 
@@ -178,7 +178,8 @@ def test_a_load_under_a_live_route_lands_the_saved_base_plus_the_route(
     p = r.reg[pid]
     assert p.norm == pytest.approx(saved)
     assert p.eff_norm == pytest.approx(saved + offset), "base plus the route, in full"
-    assert r.undo.undo()
+    # (a load that lands what was there already leaves nothing to undo)
+    assert r.undo.undo() or not undoes
     _go(r, 2)
     if undoes:
         assert p.norm == pytest.approx(committed)
@@ -216,23 +217,13 @@ def test_a_load_never_touches_a_shared_meta_param(rig, tmp_path):
 
     lib, reg = rig.lib, rig.reg
     table = rig.router.table
-    m = reg["ghost.mirror"]
-    assert m in reg.group("ghost") and not in_group(m, "ghost")
-    assert "ghost.mirror" not in reg.snapshot("ghost") and "ghost.mirror" not in lib._fresh_of("ghost")
-    lib.label("ghost", None)
+    # the room's mirror is the tracker's, a shared meta param: no patch load moves it
+    m = reg["hands.mirror"]
+    assert in_group(m, "hands") and "hands.mirror" not in reg.snapshot(part="patch")
     m.set(True)
-    assert not lib.is_dirty("ghost")             # the mirror moved: no ghost dot
-    reg["ghost.alpha"].set(0.2)
-    assert lib.is_dirty("ghost")
-    lib.reset("ghost")
-    assert m.value is True and reg["ghost.alpha"].value == pytest.approx(0.6)
-    (rig.home / "patches" / "ghost").mkdir(parents=True, exist_ok=True)
-    (rig.home / "patches" / "ghost" / "dim.json").write_text(json.dumps(
-        {"schema": patches.SCHEMA, "group": "ghost", "name": "dim",
-         "values": {"ghost.alpha": 0.3, "ghost.mirror": False}}))
-    lib._sync()
-    lib.load("ghost", "dim")
-    assert m.value is True and reg["ghost.alpha"].value == pytest.approx(0.3)
+    put(rig.home, "MIRRORED", values={"hands.mirror": False, "view.shape": 2})
+    rig.loaded_patch.load("MIRRORED")
+    assert m.value is True
 
     # tempo and the desk's slew keep their values through patch and install loads
     shared = {pid: reg[pid].value for pid in ("tempo.bpm", "desk.slew")}
@@ -289,28 +280,28 @@ def _ids(reg) -> list[str]:
 def test_a_deck_load_never_reaches_the_shared_table_or_the_other_deck(tmp_path, dropper, holder):
     two = Two(tmp_path / "home")
     # a hands node taken with the mirror on starts flipped, on either deck
-    two.a.reg["ghost.mirror"].set(True)
+    two.a.reg["hands.mirror"].set(True)
     two.land(two.a, "Glass", TWO_HANDS)
     two.land(two.b, "Glass", TWO_HANDS)
-    assert two.a.graph.states["ghost.2"].mirror and two.b.graph.states["ghost.2"].mirror
-    assert two.a.graph.states["ghost.2"] is not two.b.graph.states["ghost.2"]
-    two.a.reg["ghost.mirror"].set(False)
-    assert not two.a.graph.states["ghost.2"].mirror and not two.b.graph.states["ghost.2"].mirror
+    assert two.a.reg.node_state["hands.2"].mirror and two.b.reg.node_state["hands.2"].mirror
+    assert two.a.reg.node_state["hands.2"] is not two.b.reg.node_state["hands.2"]
+    two.a.reg["hands.mirror"].set(False)
+    assert not two.a.reg.node_state["hands.2"].mirror and not two.b.reg.node_state["hands.2"].mirror
 
     drops, holds = two.decks[dropper], two.decks[holder]
     held, shared, serial = _ids(holds.reg), _ids(two.meta), holds.reg.serial
-    state = holds.graph.states["ghost.2"]
-    assert "ghost.2.alpha" in holds.reg
+    state = holds.reg.node_state["hands.2"]
+    assert "hands.2.alpha" in holds.reg
 
     two.land(drops, "Plain", ONE_HAND)
 
-    assert "ghost.2.alpha" not in drops.reg           # (it did drop it)
+    assert "hands.2.alpha" not in drops.reg           # (it did drop it)
     assert _ids(holds.reg) == held and holds.reg.serial == serial
     assert _ids(two.meta) == shared
     # the one mirror still reaches the node the other deck holds
-    two.a.reg["ghost.mirror"].set(True)
-    assert state.mirror is True and holds.graph.states["ghost.2"] is state
-    two.b.reg["ghost.mirror"].set(False)
+    two.a.reg["hands.mirror"].set(True)
+    assert state.mirror is True and holds.reg.node_state["hands.2"] is state
+    two.b.reg["hands.mirror"].set(False)
     assert state.mirror is False
 
     # sections filled, emptied and swept on one deck leave the other as it was
@@ -336,7 +327,7 @@ def test_a_deck_load_never_reaches_the_shared_table_or_the_other_deck(tmp_path, 
     assert {p.id: p for p in holds.reg} == other
     assert all(x is y for x, y in zip(rows, [b for b in holds.table.bindings if is_meta_row(b)],
                                       strict=True))
-    assert is_shared_meta_id("ghost.mirror")
+    assert is_shared_meta_id("hands.mirror")
 
 
 def test_a_load_undo_restores_the_previous_groups_and_group_floor(tmp_path):

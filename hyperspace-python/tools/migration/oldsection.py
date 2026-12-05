@@ -221,9 +221,9 @@ def layer_name(n: int) -> str:
 # `scene`, `pattern`, `backdrop`, `output.<n>`, effects, `composite`,
 # `switch`, `delay`, `resize`, `echo.<k>`, `dream`
 NEW_IDS = {
-    "ghost": "hands", "ghost.<n>": "hands.<n>",
-    "hands": "hands.layer", "hands.<n>": "hands.<n>.layer",
-    "readout": "hands.guide", "readout.<n>": "hands.<n>.guide",
+    "ghost": "hands.1", "ghost.<n>": "hands.<n>",
+    "hands": "hands.1.layer", "hands.<n>": "hands.<n>.layer",
+    "readout": "hands.1.guide", "readout.<n>": "hands.<n>.guide",
     "history": "lookback",
     "media.<c>": "channel.<c>",
     "output.<n>.readout": "output.<n>.guide",
@@ -256,7 +256,7 @@ def _mapped(name: Any, table: list[tuple[re.Pattern, str]]) -> Any:
 
 def new_id(name: Any) -> Any:
     """Old wire name → its new id (`ghost.2` → `hands.2`, `hands` →
-    `hands.layer`, `media.c` → `channel.c`, `output.2.readout` →
+    `hands.1.layer`, `media.c` → `channel.c`, `output.2.readout` →
     `output.2.guide`); a name not in `NEW_IDS` is itself."""
     return _mapped(name, _NEW_MAP)
 
@@ -810,7 +810,7 @@ def _wired_error(w: Wire, ctx: _WireCtx) -> str | None:
             return f"no {name} effect in this build"
         if k in ("hands", "layer", "guide"):
             hands = name if k == "hands" else hands_of(name)
-            if hands != "hands" and hands not in ctx.ghosts:   # (hands 1 is always there)
+            if hands not in ctx.ghosts:
                 n = split_instance(hands)[1]
                 return (f"no {hands} node in this graph (add one: "
                         f'{{"kind": "hands", "instance": {n}}})')
@@ -1068,13 +1068,16 @@ class OldSpec(GraphSpec):
         section with no run — one with a run (a wire from `frame` or into
         `fx.image`) shortens nothing, so its placements are its own entries
         and every other wire is an edge."""
-        first = next((h for h in self.hands if h.n == 1), HandsAt())
+        # (hands 1 was every old frame's, with no entry; none given in the
+        # old words is hands 1 too, `Wiring.nodes`)
+        hands = tuple(sorted(self.hands if any(h.n == 1 for h in self.hands)
+                             or not (self.hands or self.wired)
+                             else (HandsAt(), *self.hands), key=lambda h: h.n))
         placed = tuple(e for e in self.effects if e.placed)
         if self.wired:
             # a wired frame's wires are every wire, as they stand (no run, no
             # shortening, no backdrop channel)
-            return Wiring(draw=first.draw, extra=tuple(h for h in self.hands if h.n != 1),
-                          blend=self.laid, placed=placed, wires=self.wires,
+            return Wiring(hands=hands, blend=self.laid, placed=placed, wires=self.wires,
                           composites=self.composites(), wired=True, slots=self.slots,
                           laid_on=self.laid_on, keys=self.keys, clouds=self.clouds)
         run, wires = None, self.wires
@@ -1103,8 +1106,7 @@ class OldSpec(GraphSpec):
             # (`graphmigrate.migrate`), so an old loadable patch draws as it did
             synth, edges = (), wires
             edges = _reached_edges(edges, run, placed)
-        return Wiring(hands=first.into, blend=self.laid, history=self.history.holds,
-                      draw=first.draw, extra=tuple(h for h in self.hands if h.n != 1),
+        return Wiring(hands=hands, blend=self.laid, history=self.history.holds,
                       placed=placed + synth, wires=edges, composites=self.composites(),
                       backdrop=back.src.partition(".")[2] if back is not None else "",
                       run=run)

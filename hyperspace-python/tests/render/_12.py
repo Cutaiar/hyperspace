@@ -35,7 +35,7 @@ def rig(ctx, section, values):
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     spec = spec_of(section)
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
@@ -58,7 +58,7 @@ def shots(ctx, section, values):
     out = []
     for amount in (0.0, 0.15):
         r = Renderer(ctx)
-        r.ghost.state.on = False
+        r.ghost_of("hands.1").state.on = False
         spec = spec_of(section)
         assert not spec.notes, spec.notes
         r.wiring = spec.wiring()
@@ -103,7 +103,7 @@ def render_knob(ctx, section, values):
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     r.wiring = spec_of(section).wiring()
     for name, v in values.items():
         r.fx.state.values[name if "." in name else f"{name}.1"].update(on=True, **v)

@@ -555,7 +555,7 @@ class CanvasTap:
     pool of RGBA8 textures on the control window's context, written by
     `replay.grab` at the end of a frame the canvas was wanted on. Each
     grab goes into a texture no frame holds (`Lease`): a frame a channel
-    keeps (`media.<c>.rate` 0) names a texture no later grab writes and no
+    keeps (`channel.<c>.rate` 0) names a texture no later grab writes and no
     resize frees, however many readers go on grabbing beside it — the
     pool is two textures with every reader live (written in turn) and
     grows by one per frame held. Wanted only while a channel polls the
@@ -1121,7 +1121,7 @@ class PreviewTextures:
 
 # a frame texture or a layer into a rect of a presenter's framebuffer:
 # 1:1 by texelFetch (the renderer's SHOW_FS) or scaled by the sampler,
-# times `u_k` (1 for the frame, ghost.alpha for a layer); on an opaque
+# times `u_k` (1 for the frame, hands.<n>.alpha for a layer); on an opaque
 # ground the frame writes alpha 1
 PRESENT_FS = """
 #version 330

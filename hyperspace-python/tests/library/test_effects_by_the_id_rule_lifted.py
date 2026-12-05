@@ -50,9 +50,10 @@ def _fifteen():
 
 def test_a_fifteen_names_every_effect_node_its_params_and_its_slots_by_the_rule():
     out = M.forward(_fifteen(), {}).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/16"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/17"
     sec = out["graph"]
-    assert sec["nodes"] == _fifteen()["graph"]["nodes"]           # an entry names no node
+    # an entry names no node; hands 1, every old frame's, is given its own
+    assert sec["nodes"] == [{"kind": "hands"}, *_fifteen()["graph"]["nodes"]]
     assert [(w["from"], w["to"]) for w in sec["wires"]] == [
         ("shape", "scene.geometry"), ("scene", "acid.1.image"), ("acid.1", "wobble.1.image"),
         ("line.1", "wobble.1.amount"), ("wobble.1", "acid.2.image"),
@@ -91,7 +92,7 @@ def test_the_app_reads_no_fifteen_and_no_bare_effect_or_fx_id():
         assert view.before_id_rule(old), old
         assert view.node_owner(old) in (None, "acid", "acid.slot.2")
     for new in ("acid.1.mix", "acid.2.mix", "acid.1.key.level", "fx.face_map", "band.1.f",
-                "ghost.2.alpha", "lfo.1.rate", "output.1.fit"):
+                "hands.2.alpha", "lfo.1.rate", "output.1.fit"):
         assert not view.before_id_rule(new), new
 
 
@@ -100,7 +101,7 @@ def test_whose_param_an_effects_is_is_read_off_its_id():
     assert view.node_owner("acid.12.twist") == "acid.12"
     assert view.node_owner("acid.1.key.level") == "acid.1"
     assert view.node_owner("acid.1.slot.2.key.level") == "acid.1.slot.2"
-    for other in ("band.1.f", "lfo.1.rate", "ghost.2.alpha", "seq.1.1", "fx.face_map",
+    for other in ("band.1.f", "lfo.1.rate", "hands.smooth", "seq.1.1", "fx.face_map",
                   "teapot.1.mix"):
         assert view.node_owner(other) is None, other
 
@@ -118,7 +119,7 @@ def test_a_patch_six_lifts_its_effects_and_spawns_beside_a_hosts_acid():
                       "was": "output.all.image"}],
            "layout": {"render:acid": [0, 0]}}
     out = fragments.forward(doc)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/7"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/8"
     assert out["wires"] == [{"from": "acid.1", "to": "wobble.1.image"}]
     assert out["keys"] == ["acid.1"]
     assert out["values"] == {"acid.1.mix": 0.5, "acid.1.key.level": 0.2,
@@ -143,7 +144,7 @@ def test_a_bindings_five_moves_its_effect_ids_and_nothing_else():
                          {"source": "key:F10", "target": "tempo.tap", "op": "fire"}]}
     assert "tools/migrate_library.py" in routing.refusal(five)
     out, notes = B.migrate(five)
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/6"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/7"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [
         ("key:F9", "acid.1.on"), ("param:acid.2.mix", "bridge:4"), ("key:F10", "tempo.tap")]
     assert out["units"] == {"fx.depth": "taper"}

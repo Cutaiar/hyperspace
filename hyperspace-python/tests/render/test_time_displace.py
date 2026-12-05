@@ -69,7 +69,7 @@ def _run(ctx, fx_dir: Path, at: float, depth: float):
 
 
     r = Renderer(ctx, fx=FxState(fx_dir))
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     spec = G.read_graph(_section(depth), effects=set(r.fx.state.specs))
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()

@@ -17,7 +17,7 @@ tests replay every tape under tests/fixtures/hands/.
 `info` prints what a tape holds; `shots` renders it offscreen through
 the ghost hands over a running scene, a PNG every --every frames;
 `synth` writes a tape of the synthetic hands the tests use (no camera);
-`styles` renders the five `ghost.style`s side by side from a tape, the
+`styles` renders the five `hands.1.style`s side by side from a tape, the
 ghost alone on black, at two moments (--at, seconds into the tape).
 """
 
@@ -207,7 +207,7 @@ def _shots(args) -> None:
         fx.values[f"{name}.1"]["on"] = True
     r = Renderer(ctx, fx=fx)
     r.wiring = wiring_of(fx)  # its run as a load lands it
-    r.ghost.state.on, r.ghost.source = True, io
+    r.ghost_of("hands.1").state.on, r.hands_source = True, io
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h))])
     s = ViewState(ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25, faces=True)
     args.out.mkdir(parents=True, exist_ok=True)
@@ -245,7 +245,7 @@ def _styles(args) -> None:
                       (18, 18, 22))
     d = ImageDraw.Draw(sheet)
     title, small = G._font(17), G._font(14)
-    d.text((pad, 8), f"ghost.style — the five styles from the same poses ({args.path.name}, "
+    d.text((pad, 8), f"hands.1.style — the five styles from the same poses ({args.path.name}, "
            "offscreen, the ghost alone on black)", fill=(225, 225, 230), font=title)
     for row, at in enumerate(moments):
         clock = _Clock()
