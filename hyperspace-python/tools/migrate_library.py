@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The one migration: a library to the schemas this build reads — every
 loadable patch to ``hyperspace.loadable/13``, every patch to the current
-``hyperspace.patch``, its shows to install files.
+``hyperspace.patch``, its shows to install files, and this Mac's ``bindings.json``
+to ``hyperspace.bindings/4``.
 
 The app opens only those schemas and refuses an older file in words naming
 this tool; every step that lifts an old file lives in `tools/migration/`,
@@ -18,7 +19,10 @@ never see the other Mac: quit there first), then, in this order, because of what
 1. **One backup** of the whole library, ``<home>/library-backup-<stamp>/``, never inside it.
 2. **The trash is deleted, not converted**: ``<library>/trash`` and
    ``presets-backup-*``.
-3. **The retaper,** a no-op after the first (`retaper_plan`), and module presets and
+3. **The retaper,** a no-op after the first (`retaper_plan`); then this Mac's
+   ``<home>/bindings.json`` to ``hyperspace.bindings/4`` (`migration.bindings`: kept beside
+   itself as ``bindings.json.bak-v<schema>`` first; with no ``bindings.json``, an old
+   ``<home>/midi_map.json`` is read into one, and left as it is); then module presets and
    older patches into the current one (`group_plan`, `migration.fragments`).
 4. **Every loadable patch to** ``hyperspace.loadable/13``, in place: lifted by
    `migration.loadables.migrate` (the point clouds the patch's own nodes, one per cloud
@@ -50,8 +54,8 @@ before writing it; ``--to`` leaves them alone. With no library there (the Drive
 unmounted), this Mac's own files are still lifted, and the run then stops.
 
 A second run does nothing, and makes no backup. A run after an old build saved into the old
-folders takes those files as well. Each Mac's ``bindings.json`` moves at its own next launch,
-by the road it already has; ``last_show`` is read into ``last_install`` the same way.
+folders takes those files as well. ``last_show`` is read into ``last_install`` at the next
+launch.
 
 ``--to FOLDER`` writes each loadable patch that passed into FOLDER under its own file name:
 the library is read, never written, and no backup is made.
@@ -422,8 +426,11 @@ def retaper_plan(library: Path, home: Path) -> list[tuple[Path, object]]:
     out = [(p, rt.plan(p, files, kind="patch")) for p in rt.json_files(library / rt.PATCHES)]
     # (no desk templates — a `desk/` folder left over is never read,
     # never rewritten)
+    # (a bindings.json the bindings step lifts is left to it: that step reads it
+    # through the app's reader, which measures its depths along the tapers)
+    from tools.migration import bindings as table_tool
     table = home / routing.FILE
-    if table.is_file():
+    if table.is_file() and not table_tool.owed(_read(table)):
         out.append((table, rt.plan(table, files, kind="bindings")))
     return [(p, c) for p, c in out if c.changed]
 
@@ -431,12 +438,12 @@ def retaper_plan(library: Path, home: Path) -> list[tuple[Path, object]]:
 def retaper_write(todo) -> list[str]:
     """Write `retaper_plan`'s documents (after the library's backup): the
     bindings table kept beside itself first, as the retaper keeps it."""
-    from hyperspace import routing
+    from tools.migration.bindings import backup as bindings_backup
     said = []
     for path, c in todo:
         if c.kind == "bindings":
             schema = str(json.loads(path.read_text()).get("schema", "")).rpartition("/")[2] or "0"
-            if routing.backup(path, schema) is None:
+            if bindings_backup(path, schema) is None:
                 said.append(f"{path.name}: not retapered — no backup could be made")
                 continue
         write(path, c.text.encode())
@@ -934,6 +941,13 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
         print(f"  {words}")
     # the module presets and the /1 patches into the one shape
     moves, left = group_plan(library) if a.to is None else ([], [])
+    # this Mac's bindings.json, or its old MIDI map: a band preset's place is
+    # read from the band presets as the moves above leave them
+    from tools.migration import bindings as table_tool
+    table, table_said, table_problems = (table_tool.survey(home, library, moves)
+                                         if a.to is None else (None, [], []))
+    for words in (*table_said, *table_problems):
+        print(words)
     if moves:
         print(f"patches to write as {_patch_schema()}: {len(moves)} — "
               + ", ".join(f"{s.parent.name}/{s.name}" + (
@@ -951,9 +965,9 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
     if a.apply:
         stale = any(_owed(p) for p in files)
         if not (stale or retapers or installs or moves or trash or tidy or empties or old_folder
-                or stayed):
+                or stayed or table):
             print("nothing to do: this library is already moved")
-            return 1 if machine_troubles else 0
+            return 1 if table_problems or machine_troubles else 0
         try:
             where = backup(library, home)
         except OSError as e:
@@ -971,6 +985,10 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
             print(problem)
         if moves:
             print(f"wrote {len(moves)} patch(es) as {_patch_schema()}")
+        table, _, _ = table_tool.survey(home, library)     # (over what both wrote)
+        if table is not None:
+            table_problems += table_tool.write(table)
+            print(f"wrote {table.path}")
     # the clouds an old file's scene drew were this Mac's cloud devices
     # (a dry run reads the device list its seed would write, as --apply reads it written)
     planned = next((lf.new for lf in lifts if not a.apply
@@ -1054,7 +1072,7 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
                 "" if r.fixed else f"its {NEW} is not a fixed point",
                 "" if r.picture == "same" else f"round-trip picture {r.picture}") if w)
             print(f"  {r.file.removesuffix('.json')}: {why}")
-    return 1 if skipped or troubles or machine_troubles else 0
+    return 1 if skipped or troubles or table_problems or machine_troubles else 0
 
 
 if __name__ == "__main__":

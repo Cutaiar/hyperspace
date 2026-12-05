@@ -110,7 +110,7 @@ def make_app(tmp_path):
     view = ViewState()
     lib = Library(tmp_path)
     reg = build_registry(view, control, NS(chain=chain), lib.install)
-    table = Bindings.load(tmp_path / "bindings.json", legacy_midi=None)
+    table = Bindings.load(tmp_path / "bindings.json")
 
     class Quiet:
         def iter_pending(self):

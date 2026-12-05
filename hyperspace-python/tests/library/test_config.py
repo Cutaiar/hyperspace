@@ -317,7 +317,7 @@ def test_no_list_is_the_default_list_and_an_entry_says_its_kind(tmp_path, capsys
                    "hid": True, "controller": "any",
                    "dial_left": "petal", "dial_right": "blend"}
     assert midi == {"role": "apc40", "kind": "midi", "enabled": True, "port": None,
-                    "profile": "apc40", "map": str(tmp_path / "midi_map.json")}
+                    "profile": "apc40"}
     assert {k for k in leap if k not in ("role", "kind", "enabled")} == set(cfg["hands"]) - {"enabled"}
     assert bridge["send"] == ["lane:*"] and bridge["in_lanes"] == 16
     p.write_text('[[devices]]\nrole = "apc40"\nkind = "midi"\nport = "Launchpad"\n'

@@ -76,8 +76,8 @@ out and printed before anything is written, one line per file. ``--write``
 then copies the whole library folder to ``~/Hyperspace/library-backup-
 <stamp>/`` (the machine's home, never inside the library;
 `migrate_library.backup`), keeps ``bindings.json`` beside itself as the
-app does before it rewrites it (`routing.backup`, ``bindings.json.bak-v3``),
-says where, and writes.
+migration tool does before it rewrites it (`tools.migration.bindings.backup`,
+``bindings.json.bak-v3``), says where, and writes.
 """
 
 from __future__ import annotations
@@ -97,6 +97,7 @@ from hyperspace import routing
 from hyperspace.fx import FxState, retaper_of
 from hyperspace.loadable import dumps as loadable_text
 from hyperspace.params import DEPTH_TAPER, DEPTH_UNIT, UNITS_KEY, retaper_depths
+from tools.migration.bindings import backup as bindings_backup
 
 PATCHES = "patches"
 DESK = "desk"
@@ -278,7 +279,7 @@ def main(argv: list[str] | None = None) -> int:
             continue
         if c.kind == "bindings":
             schema = str(json.loads(path.read_text()).get("schema", "")).rpartition("/")[2] or "0"
-            if routing.backup(path, schema) is None:
+            if bindings_backup(path, schema) is None:
                 print(f"{path.name}: not rewritten — no backup could be made")
                 continue
         ml.write(path, c.text.encode())

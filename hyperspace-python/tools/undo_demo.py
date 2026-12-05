@@ -149,7 +149,7 @@ def boot() -> SimpleNamespace:
     output = Output(None, None)                       # no window: its params only
     output.register(reg)
     lib.attach(reg)
-    router = Router(reg, Bindings.load(bindings_path(HOME), legacy_midi=None))
+    router = Router(reg, Bindings.load(bindings_path(HOME)))
     loaded_patch = LoadedPatch(lib, reg, router)
     learn = Learn(reg, router.table, lane=router.lane)
     ports = Ports()

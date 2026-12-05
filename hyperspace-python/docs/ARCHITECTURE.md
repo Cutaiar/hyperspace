@@ -97,9 +97,10 @@ not seeded the shared device list, the tool seeds it with what the old
 device tables changed and writes `devices.here.json` — and `hands.json`
 (only a file that is an old calibration, in this Mac's home or the library),
 and the surfaces), with `graphmigrate`, `oldsection`, `lookback`,
-`palettecompat` and `retired` (the retired effect files, Hue cycle, whose
-specs an old file's depths are measured against) — which only the tool,
-other tools and the tests import; nothing under `hyperspace/` does
+`palettecompat`, `retired` (the retired effect files, Hue cycle, whose
+specs an old file's depths are measured against), and `bindings` (a
+machine's `bindings.json`, or its old MIDI map, to `hyperspace.bindings/4`)
+— which only the tool, other tools and the tests import; nothing under `hyperspace/` does
 (`tests/library/test_old_files_refused.py`, `tests/library/test_machine_files_lifted.py`).
 `devices.json` and `displays.json` have had one schema each. **The graph
 section is read in two places.** `graph.read_graph` reads only a wired
@@ -112,7 +113,7 @@ naming `lookback`, an echo or an old id is refused as no node.
 section — unwired, in the old ids, with placements, the history and the
 look-back (`oldsection.read`, `OldSpec`) — which `graphmigrate` reads
 every old section through.
-`bindings.json` keeps its own load-time migrations. What the app shares with the migration lives in two near-leaves
+migrations. What the app shares with the migration lives in two near-leaves
 that import only `graph` and each other: `schema` (the loadable patch's kind, `SAVE_SCHEMA`, `BUS_KEY`,
 `GROUPS_KEY`, `schema_version`, `group_number`, `effect_of`,
 `section_effects`) and `framewords` (the factory frame `factory_wiring`,
@@ -1350,7 +1351,7 @@ referee and `dispatch`; a meta row learned on one deck is every
 deck's. One deck today.
 
 `<home>/bindings.json`, schema `routing.SCHEMA`
-(`hyperspace.bindings/3`), holds the **meta controller's controls** only: the
+(`hyperspace.bindings/4`), holds the **meta controller's controls** only: the
 keys, the pad, OSC hit rows, the invariant and global-layer MIDI rows,
 and the sink rows (plan 27; with `"sinks_seeded"`, the roles whose old
 `send` list has been translated). Its top-level `"profile"` says which
@@ -1366,16 +1367,25 @@ factory meta table is exported to `hyperspace/bindings.default.json`
 (`python -m hyperspace.routing`;
 `tests/routing/test_factory_table.py::test_bindings_default_json_is_the_factory_table`).
 
-On load (`Bindings.load`) an older file is migrated and new factory rows
-are added only where nothing on the table overlaps their control
-(`routing.remap_factory`, `Binding.overlaps`); anything changed is
-written back once, after a copy of the old file (`routing.backup`, never
-over an existing backup). **No backup, no rewrite**: if the copy fails,
-the file is left as it was and `Bindings.unbacked` stops every later
-write that meta controller. An unknown schema is never rewritten. A file that
-still holds a loadable patch's part is left for the first-launch migration
-(`preset.migrate_home`), which moves it into loadable patches. The details are
-ENGINEERING's.
+On load (`Bindings.load`) the app reads a `hyperspace.bindings/4` file of
+the meta controller's rows and nothing else (`routing.refusal`): an older
+schema, a file an earlier build wrote (it holds `pad_layout`), a loadable
+patch's part (a performer or patch-layer row, `macros`, `values`), a row
+latching a held-only param or scaled by anything but a shared meta param,
+or a file that won't parse is refused in words on the SYSTEM page
+(`Bindings.said`), the table is the factory's, and `MetaTable.refused`
+keeps every write of that session off the file
+(`tests/routing/test_bindings_file.py::test_anything_but_a_current_table_is_refused_in_words_and_left_untouched`).
+A table read is given, in memory, the factory rows whose control nothing
+on it uses (`routing.seed_factory`, `Binding.overlaps`: the APC40's
+`APC_NEW_ROWS`, a reserved control's row, the factory keys); the load
+never writes the file, the next edit does. `tools/migrate_library.py`
+lifts an older file (`tools/migration/bindings.py`: the op renames, the
+desk's layers, today's words, the route scales, the factory rows that
+moved and the pad layouts, a loadable patch's part dropped), after a copy
+of it beside itself (`bindings.json.bak-v<schema>`, never over an
+existing copy), and checks what it writes is a fixed point of the app's
+reader (`tests/routing/test_old_bindings_lifted.py`).
 
 ### 3.9 Tempo, the LFOs, the envelopes and the sequencer
 
@@ -1615,7 +1625,7 @@ docstring has the rest.
 | `params.py` | the registry: ids, base vs effective, the once-a-frame `apply()` | `Param` (`follow`, plan 64: the object moved by its owner — a fractal's re-root — the base moving with it once, held or not), `Registry` (`missing`: the ids of a list no param has), `Kind`, `build_registry`, `PATCH_GROUPS` / `SHARED_META_GROUPS`, `F_KEYS`, `pan_world`, `declare_clouds`, `cloud_ids`, `is_cloud_id` (plan 93: each cloud's look, pose and copies, by the shape's own two helpers `_turn_params` and `_copy_params`), `declare_backdrops`, `declare_channels`, `is_media_id`, `is_backdrop_id` (plan 92: a backdrop past the first's alpha; the first's `backdrop.alpha` is the view's), `declare_scenes`, `is_eye_id`, `EYE_KEYS` (plan 92 phase 2: a scene past the first's eye, `eye.<n>.fov` / `.distance` / `.yaw` / `.pitch`; the first's `eye.fov`, `eye.distance` the view's, no orbit), `retaper_depths` (a document's depths onto the effects' retapered params read as they were; `UNITS` marks a saved one) | never imports an adapter; every persisted group is performance or meta controller (`tests/registry/test_flags_and_layers.py::test_every_param_of_the_app_is_in_exactly_one_layer`); `Kind` keeps its identity across a reload (`tests/host/test_hot_reload.py::test_an_enum_keeps_its_identity_across_a_reload`) |
 | `motion.py` | the envelope followers the analyzer is made of, and a damped spring, for any signal; a spring set by perceptual duration and bounce (Apple's model), exactly a frequency and a damping ratio (`spring_hz`, `spring_feel`, the named `SPRINGS`); what a feel does to a jump (`response`, `settle`) | `pole`, `follow`, `spring`, `Motion`, `Follower`, `response`, `settle`, `spring_hz`, `SPRINGS`, `DEFAULT_ROUTE_FEEL` (the feel a new route is made with) | the chain still matches the frozen oracle (`tests/render/test_shapes.py`); the spring is exact at any dt; a response is what a Follower stepping frame by frame lands on; a spring file written as hz / damp reads as the same spring (`tests/routing/test_motion.py`) |
 | `tapers.py` | position ↔ value for every fader | `Taper`, `exp_zero`, `exp_pure`, `exp_time`, `lin_t`, `lin_db`, `count`, `exp_signed` (the effects' speed: a hard zero in the middle, exponential either side), `exp_amount` (an amount's zero-safe log: off at 0, then its octaves) | exact round trip on every detent (`tests/panel/test_widgets_write_the_base.py::test_every_taper_round_trips_a_fader_position`, `tests/registry/test_tapers.py`) |
-| `routing.py` | the table, the file, the referee, the desk's layers, the macros, the modifiers, the modulation pass in dependency order, the banks and the sequencer stepped in it | `Binding`, `Bindings` (`modifiers`, `set_modifiers`, `set_modifier_input`), `Router` (`modgraph`, `build_modgraph`, `modgraph_notes`, `use_lfos`, `use_bank`, `bank`, `use_sequencer`, `modulate`, `felt_now`, `felt_lanes`), `BANKS`, `BUILTIN_LANES`, `declare_modifiers`, `Macro` / `Sub`, `Owned`, `act`, `referee`, `register_desk`, `led_level`, `LOOP_KEY_ROWS`, `backup`, `remap_factory`, `renamed_session` | §3.3–§3.8; imports nothing above it (`tests/routing/test_import_walls.py`); `tests/routing/test_factory_table.py`, `tests/devices/test_desk_dispatch.py`, `tests/routing/test_macros.py`, `tests/devices/test_hands_rows.py` |
+| `routing.py` | the table, the file, the referee, the desk's layers, the macros, the modifiers, the modulation pass in dependency order, the banks and the sequencer stepped in it | `Binding`, `Bindings` (`modifiers`, `set_modifiers`, `set_modifier_input`), `Router` (`modgraph`, `build_modgraph`, `modgraph_notes`, `use_lfos`, `use_bank`, `bank`, `use_sequencer`, `modulate`, `felt_now`, `felt_lanes`), `BANKS`, `BUILTIN_LANES`, `declare_modifiers`, `Macro` / `Sub`, `Owned`, `act`, `referee`, `register_desk`, `led_level`, `LOOP_KEY_ROWS`, `refusal`, `seed_factory`, `renamed_session` | §3.3–§3.8; imports nothing above it (`tests/routing/test_import_walls.py`); `tests/routing/test_factory_table.py`, `tests/devices/test_desk_dispatch.py`, `tests/routing/test_macros.py`, `tests/devices/test_hands_rows.py` |
 | `patches.py` | a patch as data (plan 40, §3.11): the file's refusals, its fragment and boundary, the lift out of a loaded patch, the spawn's landing into another, the one boundary classifier GRAPH's groups share; its device members (`DEVICES`), which a spawn hands to the environment, each landed once by role (`device_plan`) | `DEVICES`, `device_plan` → `DevicePlan`, `device_role`, `check`, `read` → `Patch`, `lift`, `Host` (`of`), `spawn` → `Landing` (`bins`, `full`), `Conflict`, `select`, `crossing`, `side`, `ONE_OWNER`, `SCHEMA`, `MEDIA` | pure: `lift` and `spawn` write nothing; a leaf over the pure pieces (`graph`'s names, `routing`'s `Binding` and scheme split, `modifiers`, `modbank`, `lfo`, `envelope`; no app module imported directly: `tests/library/test_layering.py::test_patches_is_a_leaf`); `spawn` lands only the patch's own wires and only its members' values (`tests/library/test_layering.py`) |
 | `modgraph.py` | the modulation graph as data and the order it runs in (plan 28 N0; named `patch.py` until plan 40, D1) | `ModNode`, `ModEdge`, `ModGraph`, `KINDS`, `PORTS`, `LFO_KNOBS`, `ENV_KNOBS`, `ordering`, `order`, `cycles`, `RENDER_VALUE` | a leaf (`tests/routing/test_import_walls.py::test_modgraph_motion_players_and_pointer_are_leaves`); dependencies first, ties in insertion order, no loop but through a delay (`tests/routing/test_modulation_graph.py`) |
 | `modifiers.py` | the six modifier kinds as pure steps (plan 28 N1) | `Modifier`, `KINDS`, `PARAMS`, `INPUTS`, `OUT`, `ModState`, `step`, `smooth_motion`, `next_id`, `param_id` | imports only `motion` and `tapers`; the Router declares their params (`routing.declare_modifiers`) and steps them; never in `bindings.json` (`tests/routing/test_modifiers.py`) |
@@ -1722,7 +1732,7 @@ puts the bands' names and rests on the router. `band.*` params are views
 onto the analyzer's objects; `control.Control` holds the selection and the
 scenes. `Router.modulate` reads `lanes / CEIL` for each `lane:` row.
 The band → plane map is routes, not code in the renderer:
-`routing.legacy6_routes` makes one push row per band of `bands.BANDS`
+the legacy6 loadable patch carries one push row per band of `bands.BANDS`
 onto `rot.rate.<plane>` — SUB → ZW, BASS → XW, MIDB → YW (the three W
 planes), MID → XY, UPR → XZ, AIR → YZ — with each band's `dir` as the
 sign. A loadable patch may carry those six rows, and may re-aim them.

@@ -4,9 +4,8 @@ from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
-from support.routing import rig
+from support.routing import legacy6_routes, rig
 
-from hyperspace import routing
 from hyperspace.bands import BANDS
 from hyperspace.routing import PATTERN_DEPTH, ROT_DEPTH, Bindings, Router, legacy_planedrive
 
@@ -22,7 +21,7 @@ TRACE = [
 def test_legacy6_routes_drive_the_reference_rate_and_a_gated_band_stops_its_plane():
     r = rig()
     table = Bindings.factory()
-    table.set_routes(routing.legacy6_routes())
+    table.set_routes(legacy6_routes())
     router = Router(r.reg, table)
     rows = {b.target: b for b in table.routes()}
     for i, band in enumerate(BANDS):

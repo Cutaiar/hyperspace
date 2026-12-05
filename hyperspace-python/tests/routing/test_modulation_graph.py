@@ -10,9 +10,9 @@ import numpy as np
 import pytest
 from support.loadable import boot
 from support.node_desk import rig as desk_rig  # noqa: F401
-from support.routing import rig
+from support.routing import legacy6_routes, rig
 
-from hyperspace import lfo, routing
+from hyperspace import lfo
 from hyperspace import modgraph as P
 from hyperspace.bands import BANDS, CEIL
 from hyperspace.params import DRIVE, ROT_RATE_MAX, Registry
@@ -35,7 +35,7 @@ def analyzer(band0: float) -> NS:
 def house(**kw) -> Bindings:
     """The factory table with the house presets' performer rows."""
     t = Bindings.factory(**kw)
-    t.set_routes(routing.legacy6_routes())
+    t.set_routes(legacy6_routes())
     return t
 
 

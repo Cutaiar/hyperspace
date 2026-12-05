@@ -22,7 +22,7 @@ def _rig(tmp_path):
     chain = Analyzer(Analyser(48_000.0), default_params(), layout=legacy_layout())
     control = Control(chain)
     reg = build_registry(ViewState(), control, NS(chain=chain, on=True), None)
-    table = Bindings.load(tmp_path / "bindings.json", legacy_midi=None)
+    table = Bindings.load(tmp_path / "bindings.json")
     router = Router(reg, table)
     return NS(reg=reg, chain=chain, table=table, router=router)
 
@@ -45,10 +45,10 @@ def test_a_sink_row_is_a_meta_row_that_round_trips(tmp_path):
     assert {"source": "param:view.bright", "target": "bridge:3", "op": "send"} in doc["bindings"]
     assert {"source": "lane:2", "target": "hands-daw:1", "op": "send",
             "enabled": False} in doc["bindings"]
-    again = Bindings.load(tmp_path / "bindings.json", legacy_midi=None)
+    again = Bindings.load(tmp_path / "bindings.json")
     assert [(b.source, b.target, b.op, b.enabled) for b in again.sinks(enabled=False)] == [
         (b.source, b.target, b.op, b.enabled) for b in rows]
-    assert again.carried is None and not again.notes          # no note, no migration
+    assert not again.notes
     assert [b.target for b in again.sinks("bridge")] == ["bridge:3", "bridge:0"]
     # what a sink row cannot be: the referee's door says why
     for bad in (Binding("hand:right.roll", "bridge:0", SINK_OP),

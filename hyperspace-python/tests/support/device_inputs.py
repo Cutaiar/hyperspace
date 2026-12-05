@@ -142,7 +142,7 @@ def build(tmp_path, monkeypatch):
         path = bindings_path(tmp_path)
         if bindings is not None:
             path.write_text(bindings)
-        table = Bindings.load(path, legacy_midi=None)
+        table = Bindings.load(path)
         router = Router(reg, table)
         learn = Learn(reg, table, lane=router.lane)
         notes: list[str] = []

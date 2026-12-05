@@ -2338,15 +2338,12 @@ def main(argv: list[str] | None = None) -> None:
         return output
 
     def load_table(reg: Registry) -> Bindings:
-        # one binding table for keys, pad, MIDI and lanes (an old midi_map.json
-        # migrates) — read before attach for the same reason: the desk's
-        # shared meta param, `desk.slew`, is the table's, at the app's default
-        # until the show says otherwise
+        # one binding table for keys, pad, MIDI and lanes — read before
+        # attach for the same reason: the desk's shared meta param,
+        # `desk.slew`, is the table's, at the app's default until the show
+        # says otherwise
         mc = cfg.get("midi", {})
-        return _desk_table(reg, Bindings.load(
-            bindings_path(home), mc.get("profile", "apc40"),
-            Path(mc.get("map", "midi_map.json")),
-        ))
+        return _desk_table(reg, Bindings.load(bindings_path(home), mc.get("profile", "apc40")))
 
     def panel_setup(reg: Registry, s: ViewState, *, clock, lfos, envs, seq,
                     output) -> Panel:
@@ -2575,7 +2572,7 @@ def main(argv: list[str] | None = None) -> None:
         panel.displays.screens = lambda: plug.screens
     panel.reloader = reloader
     panel.config_error = cfg.get("error", "")   # a config.toml that would not parse
-    if router.table.said:                       # what the launch did to bindings.json
+    if router.table.said:                       # what the launch found in bindings.json
         cfg["notes"].append(router.table.said)
     # …or that wants a section renamed, and what the device list did since
     # (the registry appends to this very list, so the page follows)
