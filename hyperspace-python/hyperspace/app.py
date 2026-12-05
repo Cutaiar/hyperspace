@@ -2273,9 +2273,9 @@ def main(argv: list[str] | None = None) -> None:
     audio = AudioEngine()
     audio.rescan()                         # the one PortAudio scan, here at startup — never mid-set on a first read
     control = Control(audio.chain)
-    # loadable patches, projects, the loadable patch bank (its project's): in the home, or in
+    # loadable patches, installs, the loadable patch bank (its install's): in the home, or in
     # the folder [library] path names — the machine files
-    # (config, bindings, windows, logs, last_show) stay in the home either way
+    # (config, bindings, windows, logs, last_install) stay in the home either way
     # A config.toml that doesn't read says nothing of [library]: the library is where this
     # Mac's copy says it last was, not the home, whose saves the next good launch would lose
     lp = cfg.get("library", {}).get("path", "")
@@ -2286,11 +2286,6 @@ def main(argv: list[str] | None = None) -> None:
     library = (Library(home / CONFIG_UNREAD, machine=home) if unknown
                else Library(home / NO_LIBRARY, machine=home) if lib_root == home
                else Library(lib_root, machine=home))
-    # (with no library its own refusal, said by `Library`, stays the footer's line)
-    for said in (library.strays if library.missing is None else "", library.not_moved):
-        if said:
-            print(f"library: {said}", file=sys.stderr)
-            library.say(warning=said)
     # the media folder and the channels: the channels'
     # params are declared over this one `MediaState`, the loadable patch's bins are
     # its, and the renderer reads its frames

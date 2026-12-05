@@ -1,10 +1,12 @@
 """Old shows: a ``hyperspace.project/2`` or ``/3`` as its install file,
-and what an old show held that a loadable patch from before it moved into
-the patch takes (`loadables.Show`).
+what an old show held that a loadable patch from before it moved into
+the patch takes (`loadables.Show`), and an install file's tuning in
+today's ids (`install_tidy`).
 
-The app reads ``hyperspace.install/1`` only. A show's first write by an
-older build kept what it dropped beside it (``<file>.bak-v2-eye``,
-``<file>.bak-v2-look``); `kept_eye` and `kept_look` read those copies.
+The app reads ``hyperspace.install/1`` only, and only today's ids in it. A
+show's first write by an older build kept what it dropped beside it
+(``<file>.bak-v2-eye``, ``<file>.bak-v2-look``); `kept_eye` and `kept_look`
+read those copies.
 """
 
 from __future__ import annotations
@@ -13,6 +15,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from hyperspace import motion
 from hyperspace.graph import BusCuts
 from hyperspace.library import (
     INSTALL_SCHEMA,
@@ -20,8 +23,8 @@ from hyperspace.library import (
     TUNING,
     LibraryError,
     read_layout,
-    without_unsaved,
 )
+from hyperspace.params import is_instance_id
 
 from .graphmigrate import CAMERA_NODES, EYE_IDS, is_look_id
 from .loadables import Show
@@ -40,14 +43,83 @@ MIGRATIONS: dict[tuple[str, int], Any] = {
     (PROJECT_KIND, 2): lambda doc: show_without_look(doc) or dict(doc),
 }
 CURRENT = {PROJECT_KIND: 3}
+# the stick spring's shared meta params in an older build — a natural frequency
+# and a damping ratio — and today's perceptual knobs they become (`renamed_tuning`)
+PAD_FEEL_OLD = ("desk.pad.hz", "desk.pad.damp")
+PAD_FEEL_NEW = ("desk.pad.duration", "desk.pad.bounce")
+# what an install's tuning never holds: the nudge (not saved: a nudge does not
+# come back at launch)
+UNSAVED = ("tempo.nudge",)
+# the analyzer's old scene group (`scene.select`, `scene.reset_all`): gone, its
+# preset opened by `band.preset`, which no install stores
+SCENE_PREFIX = "scene."
+# the module groups whose presets are gone: never in an install's `modules`
+RETIRED_GROUPS = ("fx", "hands", "dream")
+# …and the groups an install's `modules` never names: those, and the old scene's
+NO_INSTALL_MODULES = (*RETIRED_GROUPS, "scene")
+
+
+def renamed_tuning(session: dict) -> dict:
+    """A show's session with the stick spring's old values (`PAD_FEEL_OLD`) as
+    today's `desk.pad.duration` and `desk.pad.bounce`, each on its own and
+    exactly (`motion.spring_feel`); a value the session already holds under
+    today's id wins, one that is no number is dropped. The session given is
+    left as it is."""
+    if not any(k in session for k in PAD_FEEL_OLD):
+        return session
+    out = {k: v for k, v in session.items() if k not in PAD_FEEL_OLD}
+    for part, (old, new) in enumerate(zip(PAD_FEEL_OLD, PAD_FEEL_NEW)):
+        if old not in session or new in out:
+            continue
+        try:
+            v = float(session[old])
+        except (TypeError, ValueError):
+            continue
+        out[new] = motion.spring_feel(v, 1.0)[0] if part == 0 else motion.spring_feel(1.0, v)[1]
+    return out
+
+
+def saved_tuning(session: dict) -> dict:
+    """A tuning less what a save does not write: `UNSAVED`, every ``scene.*``
+    id (`SCENE_PREFIX`), and every id of an extra node instance
+    (`params.is_instance_id`: ``ghost.<n>.mirror``, no param, and the
+    ``ghost.<n>.*`` an old show held, which are a loadable patch's)."""
+    return {pid: v for pid, v in session.items()
+            if pid not in UNSAVED and not pid.startswith(SCENE_PREFIX)
+            and not is_instance_id(pid)}
+
+
+def install_tidy(doc: dict) -> dict | None:
+    """An install file (``hyperspace.install/1``) in today's ids: its tuning
+    renamed (`renamed_tuning`) and less what no save writes (`saved_tuning`),
+    the retired module groups and the old scene out of `modules` (`NO_INSTALL_MODULES`),
+    and the camera node out of
+    its `layout` (either id, `CAMERA_NODES`: the camera is the look's). None
+    when there is nothing to change (or `doc` is no install file)."""
+    if not isinstance(doc, dict) or doc.get("schema") != INSTALL_SCHEMA:
+        return None
+    out = dict(doc)
+    tuning = doc.get(TUNING)
+    if isinstance(tuning, dict):
+        out[TUNING] = saved_tuning(renamed_tuning(dict(tuning)))
+    modules = doc.get("modules")
+    if isinstance(modules, dict):
+        out["modules"] = {g: m for g, m in modules.items() if g not in NO_INSTALL_MODULES}
+    layout = doc.get(LAYOUT)
+    if isinstance(layout, dict) and any(k in layout for k in CAMERA_NODES):
+        rest = {k: v for k, v in layout.items() if k not in CAMERA_NODES}
+        if rest:
+            out[LAYOUT] = rest
+        else:
+            out.pop(LAYOUT)
+    return None if out == doc else out
 
 
 def show_without_eye(doc: dict) -> dict | None:
     """A show file's document without what the loadable patches hold —
     the eye in its `session` (`EYE_IDS`) and the camera node's position in
-    its `layout` (``render:camera``, or the old canvas id ``render:eye``) —
-    as `Install.write` would write it; None when it holds neither (nothing
-    to rewrite). Pure: tools/migrate_library.py's step over the shows."""
+    its `layout` (``render:camera``, or the old canvas id ``render:eye``); None
+    when it holds neither (nothing to rewrite). Pure: tools/migrate_library.py's step over the shows."""
     session = doc.get("session")
     layout = doc.get(LAYOUT)
     eye = isinstance(session, dict) and any(k in session for k in EYE_IDS)
@@ -78,8 +150,7 @@ def show_look(doc: Any) -> tuple[dict[str, Any], BusCuts]:
     """What a `/2` show held of the look: the hands' and the
     clouds' values in its `session` (`_look_ids`) and its bus cuts (`rig`,
     `graph.BusCuts`) — ({}, no cut) for neither, and for any `/3`. The one
-    reader: `Install._take`, `kept_look`, `headless.show_seed` and the
-    migration tool all ask it."""
+    reader: `kept_look`, `show_of` and the migration tool ask it."""
     if not isinstance(doc, dict) or doc.get("schema") not in (PROJECT_V2, None):
         return {}, BusCuts()
     session = doc.get("session")
@@ -131,12 +202,12 @@ def migrate_doc(doc: dict, kind: str = PROJECT_KIND) -> dict:
 
 def install_doc(show: dict) -> dict:
     """A show's document (any rung this build reads) as its install file: the
-    tuning (`without_unsaved`), `modules`, the bank, `startup` and `layout`. What a `/2` held
-    of the look and the eye are the loadable patches' by now, so they stay behind. An install
-    file is itself. Pure: tools/migrate_library.py's step."""
+    tuning, `modules`, the bank, `startup` and `layout`, in today's ids
+    (`install_tidy`). What a `/2` held of the look and the eye are the loadable
+    patches' by now, so they stay behind. An install file is itself, tidied.
+    Pure: tools/migrate_library.py's step."""
     if show.get("schema") == INSTALL_SCHEMA:
-        return dict(show)
-    from hyperspace.routing import renamed_session
+        return install_tidy(show) or dict(show)
     doc = show_without_look(show) or show
     doc = show_without_eye(doc) or doc
     out: dict[str, Any] = {"schema": INSTALL_SCHEMA, "name": doc.get("name") or ""}
@@ -144,19 +215,19 @@ def install_doc(show: dict) -> dict:
         out["note"] = doc["note"]
     session: Any = doc.get("session")
     out.update({"startup": doc.get("startup"), "bank": list(doc.get("bank") or []),
-                TUNING: without_unsaved(renamed_session(dict(session or {}))),
+                TUNING: dict(session or {}),
                 "modules": dict(doc.get("modules") or {})})
     if doc.get(LAYOUT):
         out[LAYOUT] = doc[LAYOUT]
-    return out
+    return install_tidy(out) or out
 
 
 def show_eye(doc: Any) -> tuple[dict[str, Any], list[float] | None]:
     """What a show document kept of the camera: the eye in its
     `session` (`EYE_IDS`) and the camera node's GRAPH position in its
     `layout` (either id, `CAMERA_NODES`) — ({}, None) for neither. The one
-    reader of a show's camera: `Install._take`, `kept_eye`,
-    `headless.show_seed` and the migration tool all ask it."""
+    reader of a show's camera: `kept_eye`, `show_of` and the migration tool
+    ask it."""
     if not isinstance(doc, dict):
         return {}, None
     session = doc.get("session")

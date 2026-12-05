@@ -182,10 +182,10 @@ def test_route_from_lists_what_may_drive_the_param(banks, rig, monkeypatch):  # 
     gs.land(spec, spec.to_json())
     g = rig.reg["fx.glimmer.mix"]
     p._ctx_learn(g, g, ui_menu.Menu("t.1"))
-    p._ctx_learn(rig.reg["view.bmp_alpha"], rig.reg["view.bmp_alpha"], ui_menu.Menu("t.2"))
+    p._ctx_learn(rig.reg["band.sel.thr"], rig.reg["band.sel.thr"], ui_menu.Menu("t.2"))
     monkeypatch.undo()
-    assert seen == ["fx.glimmer.mix", "view.bmp_alpha"]
-    assert ui_graph.route_from_items(p, rig.reg["view.bmp_alpha"]) is None   # an alias
+    assert seen == ["fx.glimmer.mix", "band.sel.thr"]
+    assert ui_graph.route_from_items(p, rig.reg["band.sel.thr"]) is None   # an alias
     sections = ui_graph.route_from_items(p, g)
     assert list(sections) == ["lfo", "env", "macro"]
     assert [i[0] for i in sections["lfo"]][:4] == VOICES[:4]

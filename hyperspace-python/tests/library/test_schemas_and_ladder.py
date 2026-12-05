@@ -25,7 +25,7 @@ from hyperspace.params import Kind, build_registry
 from hyperspace.routing import Bindings as _Bindings
 from hyperspace.routing import Router as _Router
 from hyperspace.view import ViewState
-from tools.migration import fragments
+from tools.migration import fragments, shows
 from tools.migration import graphmigrate as M
 
 from ._2 import make
@@ -509,16 +509,11 @@ def _bare(home):
     return lib, table
 
 
-def spring_baks(show):
-    return sorted(show.parent.glob(f"{show.name}.bak-v{library.SPRING_BACKUP}*"))
-
-
-def test_an_old_stick_spring_opens_as_it_was_and_is_kept_before_a_save_drops_it(tmp_path):
+def test_the_tool_renames_an_old_stick_spring_and_the_install_opens_as_it_was(tmp_path):
     """An install saved before the stick spring's knobs became duration and
-    bounce holds `desk.pad.hz` / `.damp`: it opens with no unknown ids and
-    the same spring, and the first save keeps the old file beside it,
-    `<file>.bak-v2-spring`, before writing today's ids — once. No backup,
-    no write."""
+    bounce holds `desk.pad.hz` / `.damp`: the tool writes them as today's ids
+    (`shows.install_tidy`, a fixed point after), and the install then opens
+    with no unknown ids and the same spring, clean."""
     lib, table = _bare(tmp_path)
     pr = lib.install
     pr.save("old")
@@ -527,23 +522,14 @@ def test_an_old_stick_spring_opens_as_it_was_and_is_kept_before_a_save_drops_it(
     for k in ("desk.pad.duration", "desk.pad.bounce"):
         doc["tuning"].pop(k)
     doc["tuning"].update({"desk.pad.hz": 4.0, "desk.pad.damp": 0.3, "desk.pad.feel": 2})
-    show.write_text(json.dumps(doc))
-    old = show.read_bytes()
+    new = shows.install_tidy(doc)
+    assert "desk.pad.hz" not in new["tuning"] and "desk.pad.damp" not in new["tuning"]
+    assert (new["tuning"]["desk.pad.duration"], new["tuning"]["desk.pad.bounce"]) == \
+        pytest.approx((0.25, 0.7))
+    assert shows.install_tidy(new) is None
+    show.write_text(json.dumps(new))
     lib.warning = ""
     assert pr.load(show) == [] and lib.warning == ""
     m = table.pad_feel
     assert m.mode == "spring" and (m.hz, m.damp) == pytest.approx((4.0, 0.3))
-    assert not pr.is_dirty() and show.read_bytes() == old    # opening rewrites nothing
-    # no backup, no write
-    with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(library, "_backup", lambda path, version: None)
-        with pytest.raises(LibraryError, match="no backup of the show"):
-            pr.save()
-    assert show.read_bytes() == old and spring_baks(show) == []
-    pr.save()
-    assert [p.read_bytes() for p in spring_baks(show)] == [old]
-    session = json.loads(show.read_text())["tuning"]
-    assert "desk.pad.hz" not in session and "desk.pad.damp" not in session
-    assert (session["desk.pad.duration"], session["desk.pad.bounce"]) == pytest.approx((0.25, 0.7))
-    pr.save()                                                 # today's file on disk: no second copy
-    assert len(spring_baks(show)) == 1
+    assert not pr.is_dirty()

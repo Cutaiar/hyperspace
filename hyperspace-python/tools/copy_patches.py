@@ -6,7 +6,7 @@
 The library is the folder ``[library] path`` names in ``~/Hyperspace/config.toml``,
 read as desktop startup reads it (``config.load()``, `app.main`). A set of loadable
 patches (``loadable/<SET>/``) goes into its own folder there,
-``<library>/loadable/<SET>/`` (`library.loadable_dir`), never loose into ``loadable/``,
+``<library>/loadable/<SET>/``, never loose into ``loadable/``,
 and lists as ``<SET>/<name>``. A set of module presets (``patches/<GROUP>/``: ``band``,
 the analyzer's presets) goes where the library keeps that group's,
 ``<library>/patches/<GROUP>/`` (`library.group_folder`).
@@ -71,7 +71,7 @@ def library_root() -> Path:
 def destination() -> Path:
     """``<library>/loadable/``, or SystemExit saying why there is none."""
     _config, library = _app()
-    return library.loadable_dir(library_root())
+    return library_root() / library.LOADABLE
 
 
 def source_and_target(name: str) -> tuple[Path, Path]:

@@ -56,6 +56,8 @@ from hyperspace.routing import (
 )
 from hyperspace.routing_sources import nsew
 
+from .retaper import fx_files, retaper_depths
+
 KIND = "hyperspace.bindings"
 SCHEMA_V1 = f"{KIND}/1"
 SCHEMA_V2 = f"{KIND}/2"
@@ -458,9 +460,11 @@ def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
     schema = data.get("schema")
     if schema not in (*OLD_SCHEMAS, SCHEMA):
         raise ValueError(f"unknown schema {schema!r}")
+    # depths along the effect tapers first, as every other document's
+    data, retapered = retaper_depths(data, fx_files())
     profile = str(data.get("profile") or "apc40")
     rows = [read_row(d) for d in data.get("bindings") or []]
-    notes: list[str] = []
+    notes: list[str] = list(retapered)
     if schema in (SCHEMA_V1, None):
         rows, more = migrate_v1(rows)
         notes += more

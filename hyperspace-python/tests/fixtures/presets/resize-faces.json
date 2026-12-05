@@ -76,7 +76,7 @@
   {"source": "cc:0:51", "target": "view.pattern_mix", "op": "abs", "feedback": "ring"},
   {"source": "cc:0:52", "target": "view.inst_amp", "op": "abs", "feedback": "ring"},
   {"source": "cc:0:53", "target": "view.inst_rate", "op": "abs", "feedback": "ring"},
-  {"source": "cc:0:54", "target": "view.bmp_alpha", "op": "abs", "feedback": "ring"},
+  {"source": "cc:0:54", "target": "view.media_alpha", "op": "abs", "feedback": "ring"},
   {"source": "cc:0:55", "target": "camera.zoom", "op": "abs", "feedback": "ring"},
   {"source": "cc:0:47", "target": "view.shape", "op": "rel", "ring": 0},
   {"source": "note:0:50", "target": "view.plane.ZW", "op": "toggle", "feedback": "led"},

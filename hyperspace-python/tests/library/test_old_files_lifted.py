@@ -274,6 +274,173 @@ def test_an_old_show_hands_its_eye_to_the_old_loadables_it_lifts():
     assert got.eye == _EYE and got.camera_at == _CAMERA_AT
 
 
+def test_an_install_in_old_ids_is_tidied_and_a_current_one_is_left():
+    """An install file still holding an old show's leftovers is written in
+    today's ids: the per-hands mirror and the hands' instance ids and the
+    nudge and the analyzer's old scene ids dropped, the stick spring renamed,
+    the camera out of its layout, the retired module groups (the scene's
+    among them) out of `modules`. Then a fixed point."""
+    old = {"schema": "hyperspace.install/1", "name": "rig", "bank": [], "startup": None,
+           "tuning": {"tempo.bpm": 120.0, "tempo.nudge": 0.1, "ghost.mirror": True,
+                      "ghost.2.mirror": False, "ghost.2.alpha": 0.5, "desk.pad.hz": 4.0,
+                      "scene.select": 2, "scene.reset_all": False},
+           "modules": {"band": "Balanced", "hands": "soft", "dream": "x", "scene": "club"},
+           "layout": {"render:camera": [1, 2], "device:apc40": [3, 4]}}
+    new = shows_tool.install_tidy(old)
+    assert new["tuning"] == {"tempo.bpm": 120.0, "ghost.mirror": True,
+                             "desk.pad.duration": pytest.approx(0.25)}
+    assert new["modules"] == {"band": "Balanced"}
+    assert new["layout"] == {"device:apc40": [3, 4]}
+    assert shows_tool.install_tidy(new) is None
+    assert old["tuning"]["ghost.2.mirror"] is False                # the input is untouched
+
+
+def test_the_bitmap_ids_become_the_medias_on_any_schema():
+    """The one bitmap file's ids: its alpha is the media's (the file's own
+    media alpha wins), every row and macro onto it moves, the file it named
+    is said, the rest of its values dropped; a current file too."""
+    doc = {"schema": loadable.SAVE_SCHEMA, "name": "B",
+           "values": {"view.bmp_alpha": 0.4, "view.bmp_file": "a.png", "view.bmp_amp": 0.2},
+           "routes": [{"source": "lfo:0", "target": "view.bmp_alpha", "op": "push"}],
+           "desk": [{"source": "cc:0:54", "target": "view.bmp_alpha", "op": "abs"}],
+           "macros": {"macro.1": {"subs": [{"base": "view.bmp_alpha", "from": 0, "to": 1}]}}}
+    out, notes = loadables.bitmap_ids(doc)
+    assert out["values"] == {"view.media_alpha": 0.4}
+    assert notes == ["bitmap file a.png is no longer read: put it on a media channel"]
+    assert {r["target"] for r in out["routes"] + out["desk"]} == {"view.media_alpha"}
+    assert out["macros"]["macro.1"]["subs"][0]["base"] == "view.media_alpha"
+    assert loadables.bitmap_ids(out) == (out, [])
+    both = {**doc, "values": {"view.bmp_alpha": 0.4, "view.media_alpha": 0.9}}
+    assert loadables.bitmap_ids(both)[0]["values"] == {"view.media_alpha": 0.9}
+    got = loadables.migrate(doc)
+    assert got.doc["desk"][0]["target"] == "view.media_alpha" and got.notes == notes
+
+
+def test_apply_moves_what_an_older_build_left_in_the_library_and_the_home(tmp_path,
+                                                                           monkeypatch):
+    """`--apply` writes an install in today's ids, deletes the retired module
+    groups' folders, moves this Mac's trash out of its old folder names (Finder's
+    metadata there failing nothing) and its `last_show` into `last_install`; the run
+    after finds nothing to do and makes no second backup."""
+    tool = _tool()
+    lib, machine = tmp_path / "lib", tmp_path / "machine"
+    (lib / "installs").mkdir(parents=True)
+    (lib / "installs" / "rig.json").write_text(json.dumps({
+        "schema": "hyperspace.install/1", "name": "rig", "bank": [], "startup": None,
+        "tuning": {"tempo.bpm": 120.0, "ghost.2.mirror": True}, "modules": {}}))
+    (lib / "patches" / "dream").mkdir(parents=True)
+    (lib / "patches" / "dream" / "wake.json").write_text("{}")
+    (machine / "trash" / "presets" / "party").mkdir(parents=True)
+    (machine / "trash" / "presets" / "party" / "trip.20261101-010101.json").write_text(
+        loadable.dumps({"schema": loadable.SAVE_SCHEMA, "name": "TRIP", "values": {},
+                        "desk": [{"source": "cc:0:54", "target": "view.bmp_alpha",
+                                  "op": "abs"}]}))
+    (machine / "trash" / "projects").mkdir(parents=True)
+    (machine / "trash" / "projects" / "rig.hyp.20261101-010101.json").write_text(json.dumps({
+        "schema": "hyperspace.project/3", "name": "rig", "bank": ["TRIP"],
+        "session": {"tempo.bpm": 99.0}}))
+    (machine / "last_show").write_text("rig\n")
+    # Finder's metadata holds no one's data: no file to lift, no folder to keep
+    for d in ("presets", "projects"):
+        (machine / "trash" / d / ".DS_Store").write_bytes(b"\0")
+    monkeypatch.setenv("HYPERSPACE_HOME", str(machine))
+    assert tool.main(["--library", str(lib)], picture=same_picture, running=_closed) == 0
+    assert (machine / "last_show").exists() and (lib / "patches" / "dream").exists()
+    assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
+                     running=_closed) == 0
+    assert json.loads((lib / "installs" / "rig.json").read_text())["tuning"] == {
+        "tempo.bpm": 120.0}
+    assert not (lib / "patches" / "dream").exists()
+    trip = machine / "trash" / "loadable" / "party" / "trip.20261101-010101.json"
+    assert json.loads(trip.read_text())["desk"][0]["target"] == "view.media_alpha"
+    assert not (machine / "trash" / "presets").exists()
+    assert not (machine / "trash" / "projects").exists()
+    # the trashed show is a restorable install now
+    rig = json.loads((machine / "trash" / "installs" / "rig.20261101-010101.json").read_text())
+    assert rig["schema"] == "hyperspace.install/1" and rig["tuning"] == {"tempo.bpm": 99.0}
+    assert not (machine / "last_show").exists()
+    assert (machine / "last_install").read_text() == "rig\n"
+    backups = sorted(p for p in machine.iterdir() if p.name.startswith(tool.BACKUP_PREFIX))
+    assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
+                     running=_closed) == 0
+    assert sorted(p for p in machine.iterdir() if p.name.startswith(tool.BACKUP_PREFIX)) == backups
+
+
+def test_a_startup_patch_still_in_the_old_folder_is_kept(tmp_path, monkeypatch):
+    """A library on the old layout alone (`presets/`, `projects/`): the show's startup
+    and bank name a patch that is `loadable/`'s by the end of the run, so `--apply`
+    keeps them, and the install opens on it."""
+    from hyperspace import headless
+
+    tool = _tool()
+    lib = tmp_path / "lib"
+    (lib / "presets").mkdir(parents=True)
+    (lib / "presets" / "intro.json").write_text(json.dumps({
+        "schema": "hyperspace.preset/2", "name": "Intro", "values": {}, "routes": [],
+        "desk": [], "macros": {}}))
+    (lib / "projects").mkdir()
+    (lib / "projects" / "room.hyp.json").write_text(json.dumps({
+        "schema": "hyperspace.project/3", "name": "room", "startup": "Intro",
+        "bank": ["Intro"], "session": {}}))
+    monkeypatch.setenv("HYPERSPACE_HOME", str(tmp_path / "machine"))
+    assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
+                     running=_closed) == 0
+    doc = json.loads((lib / "installs" / "room.json").read_text())
+    assert doc["startup"] == "Intro" and doc["bank"][0] == "Intro"
+    assert (lib / "loadable" / "intro.json").is_file() and not (lib / "presets").exists()
+    app = headless.make_app(lib, machine=tmp_path / "other")
+    assert app.lib.install.load("room", startup=False) == []
+    assert app.lib.path_of("loadable", "Intro", loose=True) is not None
+
+
+def test_move_library_refuses_a_home_with_patches_deep_in_the_old_folder(tmp_path):
+    """A home whose old `presets/` holds patches only in a subfolder is still an
+    older build's layout: refused before anything is copied."""
+    spec = importlib.util.spec_from_file_location("move_library",
+                                                  ROOT / "tools" / "move_library.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    home, dest = tmp_path / "home", tmp_path / "drive"
+    (home / "presets" / "party").mkdir(parents=True)
+    (home / "presets" / "party" / "intro.json").write_text("{}")
+    (home / "installs").mkdir()
+    (home / "installs" / "room.json").write_text("{}")
+    with pytest.raises(SystemExit, match="presets"):
+        mod.move(dest, home, out=lambda *_: None)
+    assert not dest.exists()
+
+
+def test_a_bare_name_of_a_patch_in_an_old_folder_takes_its_folder_or_is_left(tmp_path,
+                                                                             monkeypatch):
+    """The old layout named a patch in a folder of `presets/` by its leaf alone. A
+    bare name that is one such patch becomes its `folder/NAME`; one that is two is
+    reported and left as it is, never guessed."""
+    tool = _tool()
+    lib = tmp_path / "lib"
+    for folder, name in (("party", "Intro"), ("a", "Twin"), ("b", "Twin")):
+        (lib / "presets" / folder).mkdir(parents=True, exist_ok=True)
+        (lib / "presets" / folder / f"{name.lower()}.json").write_text(json.dumps({
+            "schema": "hyperspace.preset/2", "name": name, "values": {}, "routes": [],
+            "desk": [], "macros": {}}))
+    (lib / "projects").mkdir()
+    (lib / "projects" / "room.hyp.json").write_text(json.dumps({
+        "schema": "hyperspace.project/3", "name": "room", "startup": "Intro",
+        "bank": ["Intro", "Twin"], "session": {}}))
+    monkeypatch.setenv("HYPERSPACE_HOME", str(tmp_path / "machine"))
+    moves, _ = tool.install_plan(lib)
+    (move,) = moves
+    doc = json.loads(move.data)
+    assert doc["startup"] == "party/Intro" and doc["bank"][:2] == ["party/Intro", "Twin"]
+    assert any("'Twin' could be any of a/Twin, b/Twin" in w for w in move.said)
+    assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
+                     running=_closed) == 0
+    doc = json.loads((lib / "installs" / "room.json").read_text())
+    assert doc["startup"] == "party/Intro" and doc["bank"][:2] == ["party/Intro", "Twin"]
+    from hyperspace import headless
+    app = headless.make_app(lib, machine=tmp_path / "other")
+    assert app.lib.path_of("loadable", "party/Intro") is not None
+
+
 def test_an_old_band_scene_row_finds_its_preset_moved_in_the_same_run(tmp_path, monkeypatch,
                                                                       capsys):
     """One run lifts an old module preset into ``patches/band/`` and an old
@@ -329,3 +496,87 @@ def test_a_current_files_placements_and_echo_entries_are_left_out_wires_as_they_
     assert len(got.notes) == 2
     spec = G.read_graph(got.doc["graph"])
     assert spec.notes == () and [w.to_json() for w in spec.wires] == wires
+
+
+def test_a_show_whose_patch_cannot_move_waits_for_the_next_run(tmp_path, monkeypatch):
+    """Two different patches at one relative file name, `presets/party/intro.json`
+    and `loadable/party/intro.json`: the old one cannot move, so the show naming it
+    is not converted (its name would open the other patch) and the run says so. Once
+    the other is moved aside, running again converts the show onto the right patch."""
+    tool = _tool()
+    lib = tmp_path / "lib"
+    for folder, name in (("presets", "Intro"), ("loadable", "Other Look")):
+        (lib / folder / "party").mkdir(parents=True)
+        (lib / folder / "party" / "intro.json").write_text(json.dumps({
+            "schema": "hyperspace.preset/2", "name": name, "values": {}, "routes": [],
+            "desk": [], "macros": {}}))
+    (lib / "projects").mkdir()
+    show = lib / "projects" / "room.hyp.json"
+    show.write_text(json.dumps({"schema": "hyperspace.project/3", "name": "room",
+                                "startup": "Intro", "bank": ["Intro"], "session": {}}))
+    monkeypatch.setenv("HYPERSPACE_HOME", str(tmp_path / "machine"))
+    moves, left = tool.install_plan(lib)
+    assert moves == [] and any("presets/party/intro.json cannot move" in w for w in left)
+    assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
+                     running=_closed) == 1
+    assert show.is_file() and not (lib / "installs" / "room.json").exists()
+    assert (lib / "presets" / "party" / "intro.json").is_file()
+    # the other patch moved aside: running again converts the show
+    (lib / "loadable" / "party" / "intro.json").rename(lib / "loadable" / "party" / "other.json")
+    assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
+                     running=_closed) == 0
+    doc = json.loads((lib / "installs" / "room.json").read_text())
+    assert doc["startup"] == "party/Intro" and doc["bank"][0] == "party/Intro"
+    from hyperspace import headless
+    app = headless.make_app(lib, machine=tmp_path / "other")
+    got = app.lib.path_of("loadable", "party/Intro")
+    assert got is not None and json.loads(got.read_text())["name"] == "Intro"
+
+
+def _patch(path: Path, name: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"schema": "hyperspace.preset/2", "name": name, "values": {},
+                                "routes": [], "desk": [], "macros": {}}))
+
+
+def _room(lib: Path, startup: str) -> Path:
+    (lib / "projects").mkdir(parents=True, exist_ok=True)
+    show = lib / "projects" / "room.hyp.json"
+    show.write_text(json.dumps({"schema": "hyperspace.project/3", "name": "room",
+                                "startup": startup, "bank": [startup], "session": {}}))
+    return show
+
+
+def test_a_folder_where_an_old_patch_would_land_is_a_clash_said_not_a_crash(tmp_path,
+                                                                            monkeypatch):
+    """A folder at `loadable/party/intro.json`: the plan says the old patch cannot
+    move there and leaves the show, rather than failing to read it."""
+    tool = _tool()
+    lib = tmp_path / "lib"
+    _patch(lib / "presets" / "party" / "intro.json", "Intro")
+    (lib / "loadable" / "party" / "intro.json").mkdir(parents=True)
+    _room(lib, "Intro")
+    monkeypatch.setenv("HYPERSPACE_HOME", str(tmp_path / "machine"))
+    moves, left = tool.install_plan(lib)
+    assert moves == []
+    assert any("presets/party/intro.json cannot move: loadable/party/intro.json is a folder"
+               in w for w in left)
+
+
+def test_a_name_that_is_a_current_patch_is_not_held_back_by_another_folders_clash(
+        tmp_path, monkeypatch):
+    """`club/Intro` is `loadable/club/intro.json` exactly: an old `party/Intro` that
+    cannot move (another patch in its place) is not what the show names, so the show
+    is converted on its own patch."""
+    tool = _tool()
+    lib = tmp_path / "lib"
+    _patch(lib / "loadable" / "club" / "intro.json", "Intro")
+    _patch(lib / "presets" / "party" / "intro.json", "Intro")
+    _patch(lib / "loadable" / "party" / "intro.json", "Other Look")
+    _room(lib, "club/Intro")
+    monkeypatch.setenv("HYPERSPACE_HOME", str(tmp_path / "machine"))
+    moves, left = tool.install_plan(lib)
+    (move,) = moves
+    doc = json.loads(move.data)
+    assert doc["startup"] == "club/Intro" and doc["bank"][0] == "club/Intro"
+    assert not any("cannot move" in w for w in left)

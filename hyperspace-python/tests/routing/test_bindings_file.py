@@ -22,6 +22,7 @@ from hyperspace.routing import (
     bindings_path,
 )
 from hyperspace.routing_sources import Sources
+from tools.migration.retaper import fx_files, retaper_depths
 
 from ._3 import meta_rows
 
@@ -170,27 +171,28 @@ def test_anything_but_a_current_table_is_refused_in_words_and_left_untouched(tmp
     assert path.read_text() == text
 
 
-def test_a_saved_table_carries_the_units_marker_and_an_old_one_is_read_along_the_tapers(
-        tmp_path):
+def test_a_saved_table_carries_the_units_marker_and_the_tool_converts_an_unmarked_one():
     row = {"source": "note:0:53", "target": "fx.warp.amount", "op": "set", "value": 0.5}
     data = {"schema": SCHEMA, "profile": "apc40", "bindings": [dict(row)]}
     t = Bindings.from_json(data)
     got = next(b for b in t.bindings if b.target == "fx.warp.amount")
-    assert any("fx.warp.amount" in n for n in t.notes)
+    assert not t.notes and got.value == 0.5                 # read as it is
     assert t.to_json()[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER}
     assert '"units": {"fx.depth": "taper"}' in t.dumps()
-    again = Bindings.from_json(t.to_json())
-    assert not again.notes
-    assert next(b for b in again.bindings if b.target == "fx.warp.amount").value == got.value
     assert json.loads(routing.FACTORY_FILE.read_text())[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER}
-    # through `load`: read along the tapers, the file left as it is until a write
-    path = tmp_path / "bindings.json"
-    text = routing.dumps_doc(data)
-    path.write_text(text)
-    loaded = Bindings.load(path)
-    assert loaded.error == "" and path.read_text() == text
-    assert next(b for b in loaded.bindings if b.target == "fx.warp.amount").value == got.value
-    assert not list(tmp_path.glob("bindings.json.bak-*"))
+    # an unmarked table is the migration tool's: its depth measured along the taper
+    out, moved = retaper_depths(data, fx_files())
+    assert out[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER} and len(moved) == 1
+    assert out["bindings"][0]["value"] != 0.5
+    assert retaper_depths(out, fx_files()) == (out, [])
+    # an older table lifted by the tool has its depths measured along the tapers too
+    from tools.migration import bindings as table_tool
+    lifted, notes = table_tool.migrate({**data, "schema": "hyperspace.bindings/3"})
+    assert lifted[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER}
+    assert lifted["bindings"][0]["value"] == out["bindings"][0]["value"]
+    assert any("fx.warp.amount" in n for n in notes)
+
+
 # ---------------------------------------------------------------- factory rows and the owner's
 
 

@@ -1,7 +1,7 @@
 """The retired effect files (Hue cycle): their specs, by name.
 
 No build draws them. An old loadable patch's depths onto one are measured
-against its spec (`params.retaper_depths`) before the ladder retires it
+against its spec (`retaper.retaper_depths`) before the ladder retires it
 (`graphmigrate.retire_hue_cycle`), so the files live here, beside the
 steps that read them, and not in the app's shader folder.
 """

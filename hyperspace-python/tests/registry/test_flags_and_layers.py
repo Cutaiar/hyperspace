@@ -77,7 +77,7 @@ def layer_faults(reg) -> list[str]:
     out = []
     for p in reg:
         claims = [name for name, groups in PARTS.items() if p.group in groups]
-        if p.id in SHARED_META_IDS or p.id.rpartition(".")[2] in SHARED_META_KEYS.get(p.group, ()):
+        if p.id in SHARED_META_IDS or p.id in SHARED_META_KEYS:
             claims = ["shared_meta"]        # (asked first: `part_of_id`)
         if len(claims) != 1:
             out.append(f"{p.id}: group {p.group!r} is in {claims or 'neither layer'}")

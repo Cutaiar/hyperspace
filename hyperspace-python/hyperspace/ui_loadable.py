@@ -52,8 +52,8 @@ from . import loadable, ui, ui_kit, undo
 from .groupwords import group_word
 from .library import (
     LOADABLE,
+    NO_PRESETS,
     PATCHES,
-    RETIRED_MODULES,
     LibraryError,
     harmless,
 )
@@ -76,11 +76,8 @@ SHOW_TIP = ("An install is the room the patches play in: which patch each of the
 
 
 def trash_tag(item) -> str:
-    """A trash row's dim first column: its group, and for a file in the
-    library's old trash ``· library`` — so a row says in
-    itself that "empty" leaves it and a restore is a copy."""
-    word = group_word(item.group)
-    return f"{word} · library" if item.old else word
+    """A trash row's dim first column: its group's word."""
+    return group_word(item.group)
 
 
 # ---- state on the panel, created on first use ----
@@ -543,8 +540,8 @@ def strip(panel, group: str) -> None:
     PRESETS page's list is under it. A module strip's name opens the
     group's list."""
     lib = panel.library
-    if lib is None or lib.reg is None or group in RETIRED_MODULES:
-        return                  # (a retired module group has no strip)
+    if lib is None or lib.reg is None or group in NO_PRESETS:
+        return                  # (a group with no module presets has no strip)
     if ui_kit.ready():
         from . import ui_strip  # (late: it imports this module) — on the kit (hyperspace/dkit)
         ui_strip.strip(panel, group)
@@ -926,10 +923,7 @@ def _trash_popup(panel, bin_: list) -> None:
             drawn.setdefault("tags", []).append(trash_tag(item))
             if imgui.is_item_hovered():
                 ui.tooltip(f"{item.path.name} — back into {item.group}/, never over a "
-                           "file: a name that is taken gets the next free one"
-                           + ("\nFrom the library's old trash: a copy comes back and the "
-                              "file stays there (empty trash leaves it)"
-                              if item.old else ""))
+                           "file: a name that is taken gets the next free one")
             if hit:
                 _said(panel, lib.restore_trash, item)
                 invalidate(panel, item.group)
@@ -937,24 +931,9 @@ def _trash_popup(panel, bin_: list) -> None:
                 invalidate(panel, LOADABLE)
         imgui.end_child()
         rect("rows")
-    # the trash is this Mac's; what the library's own
-    # trash kept from before is listed and restorable, never emptied here
-    old = sum(1 for t in bin_ if t.old)
-    drawn["old"] = old
-    if old:
-        ui._micro(f"{old} from the library's old trash — restore copies, empty leaves them")
-        if imgui.is_item_hovered():
-            ui.tooltip("Deletes and overwritten files now go to this Mac's trash "
-                       f"({lib._trash_dir()}), never the shared library. The "
-                       f"library's old trash ({lib.home / 'trash'}) is shown so its files "
-                       "can be restored: a restore copies the file back and leaves it "
-                       "there (the app never writes to the shared folder's trash); "
-                       "clear it in Finder.")
-    n -= old
     imgui.separator()
     if n == 0:
-        # only the library's old trash is listed: nothing here to empty, so
-        # no chip to arm ("delete 0 files for good?")
+        # nothing to empty, so no chip to arm ("delete 0 files for good?")
         st["empty_armed"] = None
         drawn["empty"] = None
         imgui.end_popup()

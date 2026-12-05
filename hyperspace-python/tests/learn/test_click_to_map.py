@@ -104,7 +104,6 @@ def test_cannot_show_names_why_a_patch_cannot_show_a_param():
     # the retired `view.media` in the values says nothing)
     faces = {**v, "view.faces": True}
     assert cannot_show("view.media_alpha", faces, media=False) == "no media channel"
-    assert cannot_show("view.bmp_alpha", faces, media=False) == "no media channel"
     assert cannot_show("view.media_scale", faces, media=True) is None
     assert cannot_show("view.media_alpha", faces) is None        # no graph to ask: shown
     assert cannot_show("view.points_alpha", v) is None
