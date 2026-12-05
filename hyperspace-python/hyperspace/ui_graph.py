@@ -401,6 +401,11 @@ DECK_TIP = ("Which deck this panel shows and edits: the lit one. Click the other
             "on it. Controllers go where their players' duties say, whichever you look at, "
             "and a pad or an F-key loads the deck off air. A load from this panel lands on "
             "the deck it shows.")
+QUIET_LABEL = "quiet off air"
+QUIET_TIP = ("Off air, the canvas takes a red frame and the inset of what is on air. Quiet: "
+             "the deck chips alone say it, so a fade across — a hand's, the playlist's or the "
+             "Edge's D-pad — does not land over the nodes you are editing. Lit means a sign is "
+             "hushed. Kept until the app quits, and no patch carries it.")
 COPY_LABEL = "copy on air to off air"
 COPY_TIP = ("Replace the deck off air with the look on air, running from where it is now, so "
             "the two are one until someone touches either. The deck on air does not move. "
@@ -485,7 +490,7 @@ def _state(panel) -> dict:
     for k, v in (("editor", None), ("ids", {}), ("names", {}), ("applied", {}),
                  ("unfolded", set()), ("view", None),
                  ("key", None), ("tidy", False), ("times", []), ("created", 0),
-                 ("beside", False)):
+                 ("beside", False), ("quiet_off_air", False)):
         if k not in st:
             st[k] = v
     for k, make in EDIT_STATE:                     # the edit keys
@@ -1813,6 +1818,13 @@ def panel_off_air(panel) -> bool:
     return meta is not None and meta.panel is not meta.on_air
 
 
+def quiet_off_air(panel) -> bool:
+    """Has the canvas's off-air pair — the red frame and the on-air inset — been
+    hushed (`QUIET_LABEL`)? Read off the page's state without making it, so a
+    stand-in with no page drawn yet answers False rather than growing one."""
+    return bool(panel.__dict__.get(STATE, {}).get("quiet_off_air", False))
+
+
 def _wrap_for(width: float) -> None:
     """Beside the last item when `width` fits on the line, else on the next."""
     imgui.same_line()
@@ -1901,6 +1913,14 @@ def _decks(panel, st: dict, width: float) -> None:
     if getattr(panel, "playing", None) is not None:
         _wrap_for(ui.chip_w(ui_playlist.label(panel.playing)))
         ui_playlist.chip(panel, st)
+    # the one that hushes the canvas's off-air pair: always here, never only while
+    # off air — a chip that comes and goes would move this row's others under the
+    # hand mid-edit, which is the disruption it is here to end
+    _wrap_for(ui.chip_w(QUIET_LABEL))
+    if ui.lit_chip(f"{QUIET_LABEL}##graph.quiet", quiet_off_air(panel)):
+        st["quiet_off_air"] = not quiet_off_air(panel)
+    if imgui.is_item_hovered():
+        ui.tooltip(QUIET_TIP)
     chip_w = _deck_chip_w(meta)
     if "output.xfade" not in panel.reg:  # (a test rig with no outputs hook: no fader)
         _wrap_for(2 * chip_w + imgui.get_style().item_spacing.x)
@@ -2332,7 +2352,7 @@ def _monitor(panel, origin, avail) -> None:
     or a tooltip lies over them; `replay` cuts them out (`panel:graph` is no place
     for either)."""
     mon = getattr(panel, "monitor", None)
-    if not panel_off_air(panel):
+    if not panel_off_air(panel) or quiet_off_air(panel):
         return
     dl = imgui.get_window_draw_list()
     edge = OFF_AIR_FRAME / 2
