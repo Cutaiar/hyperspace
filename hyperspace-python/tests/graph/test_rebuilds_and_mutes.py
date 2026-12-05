@@ -207,7 +207,7 @@ def test_a_hands_mute_strips_only_the_chain_that_window_alone_reads():
     one window's mute never reaches another's picture."""
     g = graph([Shows(through=True), Shows(scene=False, through=True)], look="trail",
               effects=("fade.1", "trail.1"))
-    assert _names(g) == ["pattern", "shape.1", "hands.1", "scene", "scene(cover)", "hands.1.layer",
+    assert _names(g) == ["pattern.1", "shape.1", "hands.1", "scene", "scene(cover)", "hands.1.layer",
                          "delay.1", "trail.1", "matte.1", "cut.1", "cut.2", "composite.3", "composite.1",
                          "shown(composite.1)", "composite.2", "shown(composite.2)", "fade.1",
                          "fade.1(key)", "resize.1", "delay.1(write)", "output.1", "output.2"]

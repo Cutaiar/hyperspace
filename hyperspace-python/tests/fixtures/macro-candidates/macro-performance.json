@@ -1,11 +1,11 @@
 {
- "schema": "hyperspace.loadable/18",
+ "schema": "hyperspace.loadable/19",
  "name": "MACRO PERFORMANCE",
  "note": "Eight knobs for a whole set on one scene (D1-D8 = macro 1-8). 1 INTENSITY calm to wild: the music's grip on every plane and input, glow and FX mix. 2 SCALE small and many to big and few, camera in and out with it. 3 TEMPO half-time to double-time motion everywhere. 4 HUE WALK one turn of the palette, colour and the hue cycle richer as it goes. 5 TIGHT soft and smeared to crisp and punchy. 6 SPACE a 3D tumble to a deep turn through W. 7 BREAKDOWN pulls everything back (up) and releases it (down). 8 DROP slams every route and scatters the faces. 1-6 rest at noon, 7-8 at zero.",
  "values": {
   "shape.1.form": 10,
-  "view.pattern": 8,
-  "view.pattern_mix": 0.85,
+  "pattern.1.mode": 8,
+  "pattern.1.mix": 0.85,
   "shape.1.faces": true,
   "shape.1.lines": true,
   "shape.1.points": false,
@@ -24,14 +24,14 @@
   "shape.1.rate.XW": 1.0,
   "shape.1.rate.YW": 1.0,
   "shape.1.rate.ZW": 1.0,
-  "pattern.mod.0": 1.0,
-  "pattern.mod.1": 1.0,
-  "pattern.mod.2": 1.0,
-  "pattern.mod.3": 1.0,
-  "pattern.mod.4": 1.0,
-  "pattern.mod.5": 1.0,
-  "pattern.mod.6": 1.0,
-  "pattern.mod.7": 1.0,
+  "pattern.1.mod.0": 1.0,
+  "pattern.1.mod.1": 1.0,
+  "pattern.1.mod.2": 1.0,
+  "pattern.1.mod.3": 1.0,
+  "pattern.1.mod.4": 1.0,
+  "pattern.1.mod.5": 1.0,
+  "pattern.1.mod.6": 1.0,
+  "pattern.1.mod.7": 1.0,
   "shape.1.scale": 1.3,
   "lfo.1.shape": 0,
   "lfo.1.sync": 1,
@@ -84,23 +84,23 @@
   {"source": "lane:3", "target": "shape.1.rate.XY", "op": "push", "value": -0.0625, "scale": "master.gain"},
   {"source": "lane:4", "target": "shape.1.rate.XZ", "op": "push", "value": 0.0625, "scale": "master.gain"},
   {"source": "lane:5", "target": "shape.1.rate.YZ", "op": "push", "value": -0.0625, "scale": "master.gain"},
-  {"source": "lane:0", "target": "pattern.mod.0", "op": "push", "value": 0.35},
-  {"source": "lane:1", "target": "pattern.mod.1", "op": "push", "value": 0.35},
-  {"source": "lane:2", "target": "pattern.mod.2", "op": "push", "value": 0.35},
-  {"source": "lane:3", "target": "pattern.mod.3", "op": "push", "value": 0.35},
-  {"source": "lane:4", "target": "pattern.mod.4", "op": "push", "value": 0.35},
-  {"source": "lane:5", "target": "pattern.mod.5", "op": "push", "value": 0.35},
-  {"source": "lfo:0", "target": "pattern.mod.6", "op": "push", "value": 0.3},
-  {"source": "lfo:1", "target": "pattern.mod.7", "op": "push", "value": 0.3}
+  {"source": "lane:0", "target": "pattern.1.mod.0", "op": "push", "value": 0.35},
+  {"source": "lane:1", "target": "pattern.1.mod.1", "op": "push", "value": 0.35},
+  {"source": "lane:2", "target": "pattern.1.mod.2", "op": "push", "value": 0.35},
+  {"source": "lane:3", "target": "pattern.1.mod.3", "op": "push", "value": 0.35},
+  {"source": "lane:4", "target": "pattern.1.mod.4", "op": "push", "value": 0.35},
+  {"source": "lane:5", "target": "pattern.1.mod.5", "op": "push", "value": 0.35},
+  {"source": "lfo:0", "target": "pattern.1.mod.6", "op": "push", "value": 0.3},
+  {"source": "lfo:1", "target": "pattern.1.mod.7", "op": "push", "value": 0.3}
  ],
  "desk": [
   {"source": "cc:0:48", "target": "shape.1.bright", "op": "abs", "feedback": "ring"},
   {"source": "cc:0:49", "target": "shape.1.speed", "op": "abs", "feedback": "ring"},
   {"source": "cc:0:50", "target": "view.instances", "op": "abs", "feedback": "ring"},
-  {"source": "cc:0:51", "target": "view.pattern_mix", "op": "abs", "feedback": "ring"},
+  {"source": "cc:0:51", "target": "pattern.1.mix", "op": "abs", "feedback": "ring"},
   {"source": "cc:0:52", "target": "view.inst_amp", "op": "abs", "feedback": "ring"},
   {"source": "cc:0:53", "target": "view.inst_rate", "op": "abs", "feedback": "ring"},
-  {"source": "cc:0:54", "target": "view.media_alpha", "op": "abs", "feedback": "ring"},
+  {"source": "cc:0:54", "target": "pattern.1.media_alpha", "op": "abs", "feedback": "ring"},
   {"source": "cc:0:55", "target": "shape.1.scale", "op": "abs", "feedback": "ring"},
   {"source": "cc:0:47", "target": "shape.1.form", "op": "rel", "ring": 0},
   {"source": "note:0:50", "target": "shape.1.plane.ZW", "op": "toggle", "feedback": "led"},
@@ -184,7 +184,7 @@
     {
      "depth": {
       "source": "lane:0",
-      "target": "pattern.mod.0"
+      "target": "pattern.1.mod.0"
      },
      "from": 0.2,
      "to": 1.8
@@ -192,7 +192,7 @@
     {
      "depth": {
       "source": "lane:1",
-      "target": "pattern.mod.1"
+      "target": "pattern.1.mod.1"
      },
      "from": 0.2,
      "to": 1.8
@@ -200,7 +200,7 @@
     {
      "depth": {
       "source": "lane:2",
-      "target": "pattern.mod.2"
+      "target": "pattern.1.mod.2"
      },
      "from": 0.2,
      "to": 1.8
@@ -208,7 +208,7 @@
     {
      "depth": {
       "source": "lane:3",
-      "target": "pattern.mod.3"
+      "target": "pattern.1.mod.3"
      },
      "from": 0.2,
      "to": 1.8
@@ -216,7 +216,7 @@
     {
      "depth": {
       "source": "lane:4",
-      "target": "pattern.mod.4"
+      "target": "pattern.1.mod.4"
      },
      "from": 0.2,
      "to": 1.8
@@ -224,13 +224,13 @@
     {
      "depth": {
       "source": "lane:5",
-      "target": "pattern.mod.5"
+      "target": "pattern.1.mod.5"
      },
      "from": 0.2,
      "to": 1.8
     },
     {
-     "base": "pattern.mod.1",
+     "base": "pattern.1.mod.1",
      "from": 0.23077,
      "to": 0.53846
     }
@@ -240,7 +240,7 @@
    "label": "SCALE",
    "subs": [
     {
-     "base": "pattern.mod.0",
+     "base": "pattern.1.mod.0",
      "from": 0.11538,
      "to": 0.65385
     },
@@ -252,7 +252,7 @@
     {
      "depth": {
       "source": "lane:0",
-      "target": "pattern.mod.0"
+      "target": "pattern.1.mod.0"
      },
      "from": 0.5,
      "to": 1.5
@@ -268,7 +268,7 @@
      "to": 0.69812
     },
     {
-     "base": "pattern.mod.3",
+     "base": "pattern.1.mod.3",
      "from": 0.15385,
      "to": 0.61538
     },
@@ -285,7 +285,7 @@
     {
      "depth": {
       "source": "lane:3",
-      "target": "pattern.mod.3"
+      "target": "pattern.1.mod.3"
      },
      "from": 0.5,
      "to": 1.5
@@ -296,12 +296,12 @@
    "label": "HUE WALK",
    "subs": [
     {
-     "base": "pattern.mod.6",
+     "base": "pattern.1.mod.6",
      "from": 0.0,
      "to": 0.76923
     },
     {
-     "base": "pattern.mod.4",
+     "base": "pattern.1.mod.4",
      "from": 0.23077,
      "to": 0.53846
     },
@@ -316,7 +316,7 @@
    "label": "TIGHT",
    "subs": [
     {
-     "base": "pattern.mod.5",
+     "base": "pattern.1.mod.5",
      "from": 0.15385,
      "to": 0.61538
     },
@@ -333,7 +333,7 @@
     {
      "depth": {
       "source": "lane:1",
-      "target": "pattern.mod.1"
+      "target": "pattern.1.mod.1"
      },
      "from": 0.6,
      "to": 1.4
@@ -341,7 +341,7 @@
     {
      "depth": {
       "source": "lane:5",
-      "target": "pattern.mod.5"
+      "target": "pattern.1.mod.5"
      },
      "from": 0.6,
      "to": 1.4
@@ -349,7 +349,7 @@
     {
      "depth": {
       "source": "lane:0",
-      "target": "pattern.mod.0"
+      "target": "pattern.1.mod.0"
      },
      "from": 1.4,
      "to": 0.6
@@ -498,7 +498,7 @@
     {
      "depth": {
       "source": "lane:0",
-      "target": "pattern.mod.0"
+      "target": "pattern.1.mod.0"
      },
      "from": 1.0,
      "to": 0.1
@@ -506,7 +506,7 @@
     {
      "depth": {
       "source": "lane:1",
-      "target": "pattern.mod.1"
+      "target": "pattern.1.mod.1"
      },
      "from": 1.0,
      "to": 0.1
@@ -514,7 +514,7 @@
     {
      "depth": {
       "source": "lane:2",
-      "target": "pattern.mod.2"
+      "target": "pattern.1.mod.2"
      },
      "from": 1.0,
      "to": 0.1
@@ -522,7 +522,7 @@
     {
      "depth": {
       "source": "lane:3",
-      "target": "pattern.mod.3"
+      "target": "pattern.1.mod.3"
      },
      "from": 1.0,
      "to": 0.1
@@ -530,7 +530,7 @@
     {
      "depth": {
       "source": "lane:4",
-      "target": "pattern.mod.4"
+      "target": "pattern.1.mod.4"
      },
      "from": 1.0,
      "to": 0.1
@@ -538,7 +538,7 @@
     {
      "depth": {
       "source": "lane:5",
-      "target": "pattern.mod.5"
+      "target": "pattern.1.mod.5"
      },
      "from": 1.0,
      "to": 0.1
@@ -549,7 +549,7 @@
      "to": 0.49709
     },
     {
-     "base": "view.pattern_mix",
+     "base": "pattern.1.mix",
      "from": 0.85,
      "to": 0.35
     }
@@ -609,7 +609,7 @@
     {
      "depth": {
       "source": "lane:0",
-      "target": "pattern.mod.0"
+      "target": "pattern.1.mod.0"
      },
      "from": 1.0,
      "to": 2.2
@@ -617,7 +617,7 @@
     {
      "depth": {
       "source": "lane:1",
-      "target": "pattern.mod.1"
+      "target": "pattern.1.mod.1"
      },
      "from": 1.0,
      "to": 2.2
@@ -625,7 +625,7 @@
     {
      "depth": {
       "source": "lane:2",
-      "target": "pattern.mod.2"
+      "target": "pattern.1.mod.2"
      },
      "from": 1.0,
      "to": 2.2
@@ -633,7 +633,7 @@
     {
      "depth": {
       "source": "lane:3",
-      "target": "pattern.mod.3"
+      "target": "pattern.1.mod.3"
      },
      "from": 1.0,
      "to": 2.2
@@ -641,7 +641,7 @@
     {
      "depth": {
       "source": "lane:4",
-      "target": "pattern.mod.4"
+      "target": "pattern.1.mod.4"
      },
      "from": 1.0,
      "to": 2.2
@@ -649,13 +649,13 @@
     {
      "depth": {
       "source": "lane:5",
-      "target": "pattern.mod.5"
+      "target": "pattern.1.mod.5"
      },
      "from": 1.0,
      "to": 2.2
     },
     {
-     "base": "pattern.mod.7",
+     "base": "pattern.1.mod.7",
      "from": 0.38462,
      "to": 0.92308
     },
@@ -695,7 +695,7 @@
   {"from": "hueturn.1", "to": "output.all.image"},
   {"from": "hands.1.layer", "to": "output.all.hands"},
   {"from": "hands.1.layer", "to": "output.all.guide"},
-  {"from": "pattern", "to": "shape.1.faces"},
+  {"from": "pattern.1", "to": "shape.1.faces"},
   {"from": "hands.1", "to": "hands.1.layer.hands"}
  ]}
 }

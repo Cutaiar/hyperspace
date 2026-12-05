@@ -38,7 +38,7 @@ FACTORY_SECTION: dict[str, Any] = {
               {"from": "scene", "to": "output.all.image"},
               {"from": "hands.1.layer", "to": "output.all.hands"},
               {"from": "hands.1.layer", "to": "output.all.guide"},
-              {"from": "pattern", "to": "shape.1.faces"},
+              {"from": "pattern.1", "to": "shape.1.faces"},
               {"from": "hands.1", "to": "hands.1.layer.hands"}]}
 
 

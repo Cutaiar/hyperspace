@@ -25,7 +25,7 @@ from hyperspace.library import (
     read_layout,
 )
 
-from . import shapeids
+from . import patternids, shapeids
 from .graphmigrate import CAMERA_NODES, EYE_IDS, is_look_id
 from .loadables import Show
 
@@ -102,7 +102,8 @@ def install_tidy(doc: dict) -> dict | None:
     the retired module groups and the old scene out of `modules` (`NO_INSTALL_MODULES`),
     the camera node out of
     its `layout` (either id, `CAMERA_NODES`: the camera is the look's) and
-    the shape's canvas id `shape.1` there (`shapeids.rename`). None
+    the shape's and the faces pattern's canvas ids `shape.1` and `pattern.1`
+    there (`shapeids.rename`, `patternids.rename`). None
     when there is nothing to change (or `doc` is no install file)."""
     if not isinstance(doc, dict) or doc.get("schema") != INSTALL_SCHEMA:
         return None
@@ -121,7 +122,8 @@ def install_tidy(doc: dict) -> dict | None:
         else:
             out.pop(LAYOUT)
     if isinstance(out.get(LAYOUT), dict):
-        out[LAYOUT] = {shapeids.rename(k): v for k, v in out[LAYOUT].items()}
+        out[LAYOUT] = {patternids.rename(shapeids.rename(k)): v
+                       for k, v in out[LAYOUT].items()}
     return None if out == doc else out
 
 

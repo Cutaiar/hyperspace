@@ -43,7 +43,7 @@ MOD = "--mod" in sys.argv
 BANDS = "--bands" in sys.argv
 HANDS = "--hands" in sys.argv
 MODULATED = {"shape.1.bright": 0.18, "shape.1.faces": 1.0, "shape.1.scale": 0.12,
-             "pattern.mod.0": 0.3}
+             "pattern.1.mod.0": 0.3}
 
 state = {"frame": 0, "panel": None, "shot": None, "router": None, "t": 0.0}
 if HANDS:

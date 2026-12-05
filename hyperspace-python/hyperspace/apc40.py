@@ -502,7 +502,7 @@ BANK_PADS: list[tuple[int, int]] = [
 # A fresh loadable patch, a file with no `desk` key and every scene-only factory
 # loadable patch get these; a loadable patch with knobs of its own replaces all eight
 # (loadable.knob_desk)
-SCENE = ("shape.1.depth4", "shape.1.yaw", "shape.1.pitch", "view.pattern")
+SCENE = ("shape.1.depth4", "shape.1.yaw", "shape.1.pitch", "pattern.1.mode")
 
 # The render toggles on scene launch 1–4: invariant rows, so
 # points, lines, faces and rotate do the same on both layers and their
@@ -539,9 +539,9 @@ DEFAULT_MAP: list[dict] = [
     *[_cc(t, cc, layer=P) for t, cc in zip(SCENE, DEVICE_KNOBS)],
     # track knobs, patch layer: the view faders (a fresh loadable patch's own eight)
     _cc("shape.1.bright", 0x30, 0, layer=P), _cc("shape.1.speed", 0x31, 0, layer=P),
-    _cc("view.instances", 0x32, 0, layer=P), _cc("view.pattern_mix", 0x33, 0, layer=P),
+    _cc("view.instances", 0x32, 0, layer=P), _cc("pattern.1.mix", 0x33, 0, layer=P),
     _cc("view.inst_amp", 0x34, 0, layer=P), _cc("view.inst_rate", 0x35, 0, layer=P),
-    _cc("view.media_alpha", 0x36, 0, layer=P), _cc("shape.1.scale", 0x37, 0, layer=P),
+    _cc("pattern.1.media_alpha", 0x36, 0, layer=P), _cc("shape.1.scale", 0x37, 0, layer=P),
     # track knobs 1–5, global layer: the hand feel and the clock
     # (the list is these rows, nothing else decides it); 6–8 are free, so dark and dead under SHIFT
     _cc("hands.smooth", 0x30, 0, layer=G), _cc("hands.response", 0x31, 0, layer=G),

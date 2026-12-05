@@ -7,6 +7,7 @@ from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
+from support.faces_view import faces_view
 from support.ghost import tracker
 from support.outputs import (
     H,
@@ -34,7 +35,7 @@ from hyperspace.hands import HandSettings, HandsIO
 from hyperspace.overlay import Output
 from hyperspace.params import build_registry
 from hyperspace.render import Renderer
-from hyperspace.view import DelayState, ViewState
+from hyperspace.view import DelayState
 
 from ._1 import (
     VIEW,
@@ -67,7 +68,7 @@ def frame(ctx, *, src=None, on=True, alpha=1.0, fx: FxState | None = None, frame
         r.wiring = wiring_of(fx)
     r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = on, alpha
     r.hands_source = src
-    s = ViewState(ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"])
+    s = faces_view(ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"])
     for k in range(frames):
         f.use()
         ctx.viewport = (0, 0, W, H)
@@ -165,22 +166,22 @@ def test_a_face_pass_that_raises_leaves_the_frame_and_the_window_bound(ctx):
     bound. A raise from the scene pass itself still ends on the window (the
     draw's own finally) and the picture is not left handed over."""
     c = card()
-    want = fdraw(ctx, carded(Renderer(ctx), c), face_view(c, pattern=2), frames=2)
+    want = fdraw(ctx, carded(Renderer(ctx), c), face_view(c, mode=2), frames=2)
 
     r = carded(Renderer(ctx, fx=aimed("plasma")), c)
     vao = r._seed_vao
     r._seed_vao = Raises("the seed broke")
-    got = fdraw(ctx, r, face_view(c, pattern=2), frames=2)   # never raises; ends on the window
+    got = fdraw(ctx, r, face_view(c, mode=2), frames=2)   # never raises; ends on the window
     assert np.array_equal(got, want)
     assert r.face_error.startswith("faces: RuntimeError: the seed broke") and r._pic is None
     r._seed_vao = vao                                # mended: the picture is back, the error gone
-    assert not np.array_equal(fdraw(ctx, r, face_view(c, pattern=2), frames=2), want)
+    assert not np.array_equal(fdraw(ctx, r, face_view(c, mode=2), frames=2), want)
     assert r.face_error == ""
     r._seed_vao = Raises("again")                    # and an error does not outlive its pass:
-    fdraw(ctx, r, face_view(c, pattern=2))
+    fdraw(ctx, r, face_view(c, mode=2))
     assert r.face_error
     r.fx.state.values["plasma.1"]["on"] = False        # nothing aimed at the faces any more
-    fdraw(ctx, r, face_view(c, pattern=2))
+    fdraw(ctx, r, face_view(c, mode=2))
     assert r.face_error == ""
     r.fx.state.values["plasma.1"]["on"] = True
     r._seed_vao = vao
@@ -193,13 +194,13 @@ def test_a_face_pass_that_raises_leaves_the_frame_and_the_window_bound(ctx):
         raise RuntimeError("the chain broke")
 
     r.fx.run_one = broken                            # (the faces' run's pass)
-    got = fdraw(ctx, r, face_view(c, pattern=2), frames=2)
+    got = fdraw(ctx, r, face_view(c, mode=2), frames=2)
     assert np.array_equal(got, want) and r.face_error.startswith("faces: RuntimeError: the chain")
     del r.fx.run_one
 
     # a raise let through the frame (the scene pass, a face effect running)
     win = window(ctx)
-    s = face_view(c, pattern=2)
+    s = face_view(c, mode=2)
     r.draw(s, 160, 100, t_now=0.0)
     before = pixels(win)
     real = r.draw_posed              # (the graph's shape draws a pose)
@@ -455,7 +456,7 @@ class FakeBackend:
 
 def _registry():
     chain = Analyzer(Analyser())
-    return build_registry(ViewState(), Control(chain), SimpleNamespace(chain=chain))
+    return build_registry(faces_view(), Control(chain), SimpleNamespace(chain=chain))
 
 
 def test_backend_error_is_reported_not_raised():
@@ -572,7 +573,7 @@ def test_the_gpu_timer_failing_or_asked_never_changes_the_frame(ctx, how):
 # ---- the window is bound again on every exit ----
 
 def _history_view():
-    s = ViewState(shape=3, planes=[True] * 6)
+    s = faces_view(shape=3, planes=[True] * 6)
     s.nodes["delay.1"] = DelayState(every=0, frames=2, depth=16)
     return s
 
@@ -590,7 +591,7 @@ def test_every_exit_of_draw_outputs_leaves_the_window_bound(ctx, case):
     if case == "raise":
         win = window(ctx)
         r = Renderer(ctx)
-        s = ViewState(shape=3, planes=[True] * 6)
+        s = faces_view(shape=3, planes=[True] * 6)
         r.draw(s, 160, 100, t_now=0.0)
         before = pixels(win)
         real = r.draw_posed              # (the graph's shape draws a pose)
@@ -627,7 +628,7 @@ def test_every_exit_of_draw_outputs_leaves_the_window_bound(ctx, case):
         win.release()
     else:
         r = Renderer(ctx)
-        s = ViewState(shape=3, ang=list(VIEW["ang"]))
+        s = faces_view(shape=3, ang=list(VIEW["ang"]))
         for w, h in ((320, 200), (640, 400), (320, 200)):
             f = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h))])
             f.use()

@@ -173,29 +173,29 @@ def test_a_free_effect_let_go_on_a_cable_is_inserted_and_a_wired_one_moves_with_
         assert G.run_back(gs.spec, "output.all.image") == ("wobble.1", "acid.1")
         assert pushed == ["move acid.1 onto wobble.1 → output.all.image"]
 
-    # the lift key on a wired pattern (wired `channel.b -> pattern.media`,
-    # `pattern -> shape.faces`) dragged onto `scene -> output.all.image`: out
+    # the lift key on a wired pattern (wired `channel.b -> pattern.1.media`,
+    # `pattern.1 -> shape.1.faces`) dragged onto `scene -> output.all.image`: out
     # of its place - its source bridged to its consumer - and spliced; without
     # the key the drag only moves it and says to hold it
-    more = (("channel.b", "pattern.media"), ("pattern", "shape.1.faces"))
+    more = (("channel.b", "pattern.1.media"), ("pattern.1", "shape.1.faces"))
     _, probe = drag_rig(rig, monkeypatch, *RUN, *more,
-                        layout={**PLACES, "render:pattern": [250, 400],
+                        layout={**PLACES, "render:pattern.1": [250, 400],
                                 "render:channel.b": [-200, 400]})
     c, mid = cable_mid(rig, "rin:output.all/image")
     centre_on(rig, probe, (mid[0], mid[1] + 150))
     c, mid = cable_mid(rig, "rin:output.all/image")
     st = ui_graph._state(rig.panel)
-    pressed, lit = drag_to(rig, probe, "render:pattern", mid)
-    assert pressed[0] == "render:pattern" and lit["hint"] == "over" and not lit["hot"]
+    pressed, lit = drag_to(rig, probe, "render:pattern.1", mid)
+    assert pressed[0] == "render:pattern.1" and lit["hint"] == "over" and not lit["hot"]
     assert probe["words"].startswith("hold ⌘")
     assert wires_of(rig.lib) == {*RUN, *more}
     centre_on(rig, probe, (mid[0], mid[1] + 150))
     c, mid = cable_mid(rig, "rin:output.all/image")
-    pressed, lit = drag_to(rig, probe, "render:pattern", mid, cmd=True)
+    pressed, lit = drag_to(rig, probe, "render:pattern.1", mid, cmd=True)
     assert lit["lift"] and lit["hot"] and lit["best"] == c.id
     assert wires_of(rig.lib) == {*FRAME0, ("channel.b", "shape.1.faces"),
-                                 ("scene", "pattern.media"), ("pattern", "output.all.image")}
-    assert st["said"] == "pattern moved: scene → pattern → output.all.image"
+                                 ("scene", "pattern.1.media"), ("pattern.1", "output.all.image")}
+    assert st["said"] == "pattern.1 moved: scene → pattern.1 → output.all.image"
 
 
 def test_a_source_dropped_on_a_cable_takes_it_over(rig, monkeypatch, tmp_path):
@@ -511,7 +511,7 @@ def test_the_cable_menu_and_place_node_insert_any_kind_by_its_table(rig, tmp_pat
     assert {k: why for k, _, why in graphview.insert_items(e)}["pattern"] is None
     assert e.add_node("pattern") is None
     items = {k: why for k, _, why in graphview.insert_items(e)}
-    assert items["pattern"] == "Faces pattern is in the graph already: drag it onto the cable"
+    assert items["pattern"] == "Faces pattern 1 is in the graph already: drag it onto the cable"
     assert items["composite"] is None and "backdrop" not in items   # (any number)
     assert e.insert_node(c, "channel") == graphview.CHANNEL_INSERT
     assert e.insert_node(c, "composite") == graphview.PICK_INLET.format(
@@ -530,7 +530,7 @@ def test_the_cable_menu_and_place_node_insert_any_kind_by_its_table(rig, tmp_pat
     # are refused in words; the effect wrappers stand
     rig2, e, pushed = free_rig(
         tmp_path, ("scene", "composite.1.under"), ("channel.c", "composite.1.over"),
-        ("composite.1", "acid.1.image"), ("acid.1", "output.all.image"), ("channel.a", "pattern.media"),
+        ("composite.1", "acid.1.image"), ("acid.1", "output.all.image"), ("channel.a", "pattern.1.media"),
         nodes=[{"kind": "composite"}])
     assert e.place_node(("acid.1", "output.all.image"), "composite.1") == graphview.PICK_INLET.format(
         name="composite.1", ports="under or over", src="acid.1")
@@ -541,14 +541,14 @@ def test_the_cable_menu_and_place_node_insert_any_kind_by_its_table(rig, tmp_pat
     assert e.place_node(("acid.1", "output.all.image"), "composite.1", "under") is None
     assert wires_of(rig2) == {("scene", "acid.1.image"), ("channel.c", "composite.1.over"),
                               ("acid.1", "composite.1.under"), ("composite.1", "output.all.image"),
-                              ("channel.a", "pattern.media")}
+                              ("channel.a", "pattern.1.media")}
     assert e.said == "composite.1 moved: acid.1 → composite.1 under → output.all.image"
     assert pushed[-1] == "move composite.1 onto acid.1 → output.all.image"
     # a source lifted: its old consumer loses its feed, said
     assert e.place_node(("composite.1", "output.all.image"), "channel.a") is None
     assert e.said == ("channel.a feeds output.all.image instead of composite.1; "
-                      "composite.1 feeds nothing now; pattern.media fed by nothing now")
-    assert ("channel.a", "pattern.media") not in wires_of(rig2)
+                      "composite.1 feeds nothing now; pattern.1.media fed by nothing now")
+    assert ("channel.a", "pattern.1.media") not in wires_of(rig2)
     # a kind that never splices
     assert e.place_node(("scene", "acid.1.image"), "shape.1") == graphview.GEOMETRY_NODE.format(
         label="Shape 1")

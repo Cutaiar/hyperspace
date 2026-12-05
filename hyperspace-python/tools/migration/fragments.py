@@ -13,7 +13,9 @@ patch with no depth marker, `retaper.retaper_depths`), a group patch's
 camera pan in world units and its palette as the slice, and the bitmap's
 ids (`loadables.bitmap_ids`, on a current patch too); last, the shape node
 `shape.1` and its params `shape.1.<key>` (`shapeids.fragment`), which ``/9``
-is the first to promise.
+is the first to promise, then the faces pattern node `pattern.1` and its
+params `pattern.1.<key>` (`patternids.fragment`), which ``/10`` is the first
+to promise.
 """
 
 from __future__ import annotations
@@ -24,7 +26,7 @@ from typing import Any
 from hyperspace import patches as P
 from hyperspace.patches import GROUP_KEY, KEYED, KIND, MODULE_KIND, MODULE_VERSION, SCHEMA
 
-from . import backdrops, graphmigrate, idrule, shapeids
+from . import backdrops, graphmigrate, idrule, patternids, shapeids
 from .loadables import bitmap_ids, pan_world
 from .palettecompat import palette_slice
 from .retaper import fx_files, retaper_depths
@@ -175,7 +177,7 @@ def _retire_hue_cycle(doc: dict) -> dict:
 
 
 def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = None) -> dict:
-    """Fragment `doc` as a ``patch/9``, a copy; one already current as it
+    """Fragment `doc` as a ``patch/10``, a copy; one already current as it
     is, less the bitmap's ids (`loadables.bitmap_ids`). `files`: the effect specs its depths are measured against
     (`retaper.fx_files`; the shader folder's when None); `notes`, given,
     takes what the lift says (`backdrops.fragment`'s rows kept onto a host's
@@ -213,4 +215,5 @@ def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = N
     out, _ = bitmap_ids(out)
     # the shape's names, last: every step above reads and writes the old
     out = shapeids.fragment(out, notes)
+    out = patternids.fragment(out, notes)
     return {**out, "schema": SCHEMA}

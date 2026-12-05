@@ -4,6 +4,7 @@ a flick or a load allocates nothing per frame."""
 from __future__ import annotations
 
 import pytest
+from support.faces_view import faces_view
 from support.graph_faces import Still, _faces, _fbo, _media, _px, _rgba
 from support.graph_resize import FACTORY_FRAME
 from support.graph_switch import BLUE, section
@@ -54,9 +55,8 @@ def _switch_frame(ctx, r, s, vs, k=0):
 
 
 def _faces_view():
-    from hyperspace.view import ViewState
 
-    return ViewState(shape=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
+    return faces_view(shape=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
                      faces=True, lines=False, points=False, bright=2.0, zoom=1.6,
                      media_scale=1.0)
 

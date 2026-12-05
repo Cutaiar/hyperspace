@@ -103,6 +103,8 @@ from .view import (
     KEY_RAMPS,
     MATTE_FEATHER,
     MATTE_FROM,
+    N_MOD,
+    PATTERN_KIND,
     RESIZE_ASPECTS,
     RESIZE_FILTERS,
     RESIZE_FITS,
@@ -121,6 +123,7 @@ from .view import (
     HandMaskState,
     KeyState,
     MatteState,
+    PatternState,
     ResizeState,
     SegmentState,
     SwitchState,
@@ -134,7 +137,7 @@ PATTERNS = patterns.NAMES   # the face patterns, in patterns.glsl's mode order
 # field.py's layouts, in its order: three flat, then the six 3D lattices
 INST_LAYOUT = ["grid", "hex", "ring", "cubic", "bcc", "fcc", "hcp", "hex prism", "diamond"]
 INST_MOTION = ["still", "orbit", "wave", "ripple"]
-MEDIA_PATHS = ["STILL", "ORBIT", "FIG-8", "SWAY"]   # the faces' media path (view.media_mode)
+MEDIA_PATHS = ["STILL", "ORBIT", "FIG-8", "SWAY"]   # the faces' media path (pattern.1.media_path)
 PLANES = PLANE_NAMES   # the rotation planes' names, in geometry.PLANES's order
 
 RAW_STEPS = 100  # detents across an untapered continuous range
@@ -1755,6 +1758,10 @@ CLOUD_INSTANCES_TIP = ("Copies of the cloud, laid out as Layout says, as the sha
 
 # ---- the composites' under alpha ----
 COMPOSITE_GROUP = "composite"
+# the faces pattern node's params, `pattern.1.<key>` (`_pattern_params`), in order
+PATTERN_GROUP = PATTERN_KIND
+PATTERN_KEYS = ("mode", "mix", "media_alpha", "media_scale", "media_path", "media_amp",
+                "media_rate", *(f"mod.{k}" for k in range(N_MOD)))
 
 
 # ---- the media channels ----
@@ -2174,6 +2181,36 @@ def _cloud_params(r: Registry, name: str, st: CloudState) -> None:
                  g, CLOUD_INSTANCES_TIP)
 
 
+def _pattern_params(r: Registry, name: str, st: PatternState) -> None:
+    """The faces pattern node `name`'s params over its state `st`
+    (`<name>.<key>`): the pattern and its mix, the media layer's alpha,
+    size and path (the picture is the graph's wire into `<name>.media`), and
+    the eight pattern inputs — what the shaders read as u_mod[8], named by
+    the convention in patterns.py (SCALE GLOW WARP SPEED COLOUR SHARP HUE
+    SPREAD), base 1.0 the un-driven look a routed lane rides on."""
+    g = PATTERN_GROUP
+    r.enum(f"{name}.mode", "Pattern", *_attr(st, "mode"), PATTERNS, group=g,
+           tip="Face pattern — edit hyperspace/shaders/patterns.glsl while the app runs; "
+               "it hot-reloads on save. Every pattern reads the same eight inputs: "
+               + ", ".join(i.name for i in patterns.INPUTS) + ".")
+    r.continuous(f"{name}.mix", "Pattern mix", *_attr(st, "mix"),
+                 lo=0.0, hi=1.0, fmt=lambda v: f"mix {v:.2f}", group=g)
+    r.continuous(f"{name}.media_alpha", "Media alpha", *_attr(st, "media_alpha"),
+                 lo=0.0, hi=1.0, fmt=lambda v: f"media alpha {v:.2f}", group=g)
+    r.continuous(f"{name}.media_scale", "Media size", *_attr(st, "media_scale"),
+                 lo=0.05, hi=2.0, fmt=lambda v: f"media size {v:.2f}", group=g)
+    r.enum(f"{name}.media_path", "Media path", *_attr(st, "media_path"), MEDIA_PATHS,
+           group=g, tip="The media's own path about the face centre — independent of the "
+                        "instance-grid motion.")
+    r.continuous(f"{name}.media_amp", "Media amp", *_attr(st, "media_amp"), lo=0.0, hi=0.5,
+                 fmt=lambda v: f"amp {v:.2f}", group=g)
+    r.continuous(f"{name}.media_rate", "Media rate", *_attr(st, "media_rate"),
+                 lo=0.0, hi=6.0, fmt=lambda v: f"rate {v:.1f}", group=g)
+    for k in range(len(st.mod)):
+        r.continuous(f"{name}.mod.{k}", patterns.label(k), *_item(lambda: st.mod, k),
+                     lo=0.0, hi=2.6, fmt=lambda v: f"{v:.2f}", group=g, tip=patterns.tip(k))
+
+
 def _composite_param(r: Registry, name: str, st: CompositeState, pid: str, key: str) -> None:
     """A composite's `under_alpha` 0–1: how opaque its `under` picture lies
     over the ground."""
@@ -2219,6 +2256,7 @@ NODE_PARAMS: dict[str, NodeParams] = {
     KEY_GROUP: NodeParams(KeyState, _KEY_KEYS, _key_param, sid=key_state_id),
     CLOUD_GROUP: NodeParams(CloudState, _CLOUD_KEYS, params=_cloud_params),
     COMPOSITE_GROUP: NodeParams(CompositeState, ("under_alpha",), _composite_param),
+    PATTERN_GROUP: NodeParams(PatternState, PATTERN_KEYS, params=_pattern_params),
 }
 
 
@@ -2646,33 +2684,6 @@ def build_patch(view, bank=None, fx=None, media=None, *,
                  "planes either way.")
     r.toggle(f"{SHAPE}.rotate", "Rotate", *_attr(view, "playing"), group=g)
     _copy_params(r, view, lambda k: f"view.{k}", lambda w: w, g, INSTANCES_TIP)
-    r.enum("view.pattern", "Pattern", *_attr(view, "pattern"), PATTERNS, group=g,
-           tip="Face pattern — edit hyperspace/shaders/patterns.glsl while the app runs; "
-               "it hot-reloads on save. Every pattern reads the same eight inputs: "
-               + ", ".join(i.name for i in patterns.INPUTS) + ".")
-    r.continuous("view.pattern_mix", "Pattern mix", *_attr(view, "pattern_mix"),
-                 lo=0.0, hi=1.0, fmt=lambda v: f"mix {v:.2f}", group=g)
-    # The faces draw a media channel; alpha, size and path. Which
-    # channel is the graph's wire into `pattern.media` (there is no
-    # `view.media`; an old loadable patch's is read as that wire, `graphmigrate`)
-    r.continuous("view.media_alpha", "Media alpha", *_attr(view, "media_alpha"),
-                 lo=0.0, hi=1.0, fmt=lambda v: f"media alpha {v:.2f}", group=g)
-    r.continuous("view.media_scale", "Media size", *_attr(view, "media_scale"),
-                 lo=0.05, hi=2.0, fmt=lambda v: f"media size {v:.2f}", group=g)
-    r.enum("view.media_mode", "Media path", *_attr(view, "media_mode"), MEDIA_PATHS, group=g,
-           tip="The media's own path about the face centre — independent of the "
-               "instance-grid motion.")
-    r.continuous("view.media_amp", "Media amp", *_attr(view, "media_amp"), lo=0.0, hi=0.5,
-                 fmt=lambda v: f"amp {v:.2f}", group=g)
-    r.continuous("view.media_rate", "Media rate", *_attr(view, "media_rate"), lo=0.0, hi=6.0,
-                 fmt=lambda v: f"rate {v:.1f}", group=g)
-    # the face pattern's eight inputs — what the shaders read as u_mod[8],
-    # named by the convention in patterns.py (SCALE GLOW WARP SPEED COLOUR
-    # SHARP HUE SPREAD). Base 1.0 is the un-driven look; a routed lane rides on it.
-    for k in range(len(view.pattern_mod)):
-        r.continuous(f"pattern.mod.{k}", patterns.label(k),
-                     *_item(lambda: view.pattern_mod, k), lo=0.0, hi=2.6,
-                     fmt=lambda v: f"{v:.2f}", group="pattern", tip=patterns.tip(k))
 
     # ---- the media channels (media/channels.py): one set of params a
     # channel the patch has (`declare_channels`) ----

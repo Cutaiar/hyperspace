@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from support.faces_view import faces_view, put
 from support.ghost import tracker
 from support.outputs import ECHOES, with_echoes
 
@@ -108,8 +109,8 @@ def dim_frames(ctx, r, dim, frames=4, t0=2.0, spin=0.0):
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((DW, DH), 4)])
     if dim is not None:
         r.dim = dim
-    s = echo_view(ViewState(shape=10, ang=list(VIEW["ang"]), yaw=VIEW["yaw"],
-                            pitch=VIEW["pitch"], faces=True, pattern=2))
+    s = echo_view(faces_view(shape=10, ang=list(VIEW["ang"]), yaw=VIEW["yaw"],
+                            pitch=VIEW["pitch"], faces=True, mode=2))
     for k in range(frames):
         s.ang = [a + spin for a in s.ang]
         fbo.use()
@@ -143,12 +144,11 @@ def face_view(bitmap="", **kw) -> ViewState:
     """A tesseract's faces alone, big in the window: no lines, no points.
     `bitmap` (a card) puts channel a on the faces: the renderer drawing it
     holds the card as its channels (`carded`)."""
-    s = ViewState(shape=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"],
+    s = faces_view(shape=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"],
                   faces=True, lines=False, points=False, bright=2.0, zoom=1.6,
                   media_scale=1.0)
     s.media = 1 if bitmap else 0
-    for k, v in kw.items():
-        setattr(s, k, v)
+    put(s, **kw)
     return s
 
 
@@ -167,7 +167,7 @@ def aimed(*names, face_map=0, **values):
 def wire(r, s):
     """`r`'s wiring as a load lands it for these values: the effects `aimed`
     for the faces that are on, by order, wired `pattern → … → shape.faces`;
-    the view's channel wired into `pattern.media`; the others on in the run."""
+    the view's channel wired into `pattern.1.media`; the others on in the run."""
     from tools.migration.graphmigrate import specs_of, state_values, wiring_for
 
     st = r.fx.state

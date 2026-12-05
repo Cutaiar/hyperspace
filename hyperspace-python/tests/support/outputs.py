@@ -6,6 +6,7 @@ import pytest
 from wiredframe import wire_switches
 
 from hyperspace import outputs as O
+from support.faces_view import faces_view
 from tools.migration.graphmigrate import wired_wiring
 
 moderngl = pytest.importorskip("moderngl")
@@ -123,10 +124,10 @@ def keep_run(r, wiring):
 def scene_view() -> object:
     """The frame's view state; a delay named `delay` (the echoes', `rig`)
     keeps `ECHOES` frames, taking one every frame."""
-    from hyperspace.view import DelayState, ViewState
+    from hyperspace.view import DelayState
 
-    return ViewState(shape=10, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"],
-                     faces=True, pattern=2, nodes={"delay.1": DelayState(depth=ECHOES)})
+    return faces_view(shape=10, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"],
+                     faces=True, mode=2, nodes={"delay.1": DelayState(depth=ECHOES)})
 
 
 def history(r):

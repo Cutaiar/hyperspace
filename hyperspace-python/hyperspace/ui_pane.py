@@ -107,13 +107,12 @@ def _wrapped(key: str) -> Callable:
 
 # (key, title, the groups for its dirty dot, the body — the page's own
 # draw; None for selection, whose body `draw` is handed), in the sections
-# menu's order: the graph's own things first (what is selected, the loadable patch, the
-# faces), then the voices that move them and the desk's
+# menu's order: the graph's own things first (what is selected, the loadable patch),
+# then the voices that move them and the desk's
 # rows, then the room and the meta controller
 SECTIONS: tuple[tuple[str, str, tuple[str, ...], Callable | None], ...] = (
     ("selection", "selection", (), None),
     ("loadable", "patches", ("loadable",), _paged("loadable")),
-    ("faces", "faces", ("pattern",), _paged("faces")),
     ("seq", "seq", ("seq", "env"), _paged("seq")),
     ("hands", "hands", ("hands",), _wrapped("hands")),
     ("routing", "routing", (), _paged("routing")),
@@ -179,7 +178,7 @@ def write_key(machine, key: str, value, who: str = "panel") -> None:
 def section_of(page: str | None) -> str:
     """The view `ui.PAGE_KEYS`' name `page` shows: the section of its name,
     else the selection — for GRAPH's (the canvas is always there) and for a
-    retired slot (`view`, `lookback`, `fx`, `camera`, `playlist`, `media`,
+    retired slot (`view`, `faces`, `lookback`, `fx`, `camera`, `playlist`, `media`,
     `fractal`), whose index stays so a binding's `set` still names a slot."""
     return page if page in KEYS else SELECTION
 

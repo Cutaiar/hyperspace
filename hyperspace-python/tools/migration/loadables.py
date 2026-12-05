@@ -1,5 +1,5 @@
 """A whole loadable patch, of any schema the ladder knows, as its
-``hyperspace.loadable/18``.
+``hyperspace.loadable/19``.
 
 `migrate` runs, in order, what the app's load ran on an old file before it
 read only the current schema:
@@ -17,11 +17,13 @@ read only the current schema:
 6. the one ladder, `graphmigrate.forward`: the free graph, the wired frame,
    the eye, the look, the kind, the slots, the clouds, the backdrops as
    composites, then the retired Hue cycle, look-back and dream as their parts,
-   and last the shape's names and state (`shapeids.loadable`);
+   the shape's names and state (`shapeids.loadable`), and last the faces
+   pattern's names (`patternids.loadable`);
 7. a route's `scale` settled (`route_scales`, said);
-8. the one bitmap file's ids (`bitmap_ids`, said).
+8. the one bitmap file's ids (`bitmap_ids`, said), its alpha then named as
+   the faces pattern's (`patternids.loadable`).
 
-A file already at ``/18`` comes back as it is, but for the steps keyed on
+A file already at ``/19`` comes back as it is, but for the steps keyed on
 its content: the retired Hue cycle, look-back and dream (`retired_words`),
 the route scales and the bitmap ids. The result is the document
 the app then loads (`hyperspace.headless.resave`); the app's own save of it
@@ -46,7 +48,7 @@ from hyperspace.params import (
 )
 from hyperspace.routing import Binding, macros_of
 
-from . import graphmigrate, retired
+from . import graphmigrate, patternids, retired
 from .bindings import migrate_scales
 from .lookback import LEGACY, fade_depth, migrate_row, migrate_values
 from .palettecompat import palette_slice
@@ -62,9 +64,11 @@ LAYOUT_KEY = "layout"
 # what the migration says when a file has no depth-units marker and its
 # depths onto the effects' speed and amount params are rescaled as an old file's
 # the one bitmap file's ids (`view.bmp_*`): gone, the faces read a media
-# channel. Its alpha (the factory desk's knob 7) is the media's alpha
+# channel. Its alpha (the factory desk's knob 7) is the faces pattern's media
+# alpha, by its id today (the file's own media alpha, by either id, wins)
 BMP_PREFIX = "view.bmp_"
-BMP_RENAMES = {"view.bmp_alpha": "view.media_alpha"}
+BMP_RENAMES = {"view.bmp_alpha": patternids.RENAMES["view.media_alpha"]}
+_MEDIA_ALPHA = ("view.media_alpha", patternids.RENAMES["view.media_alpha"])
 BMP_FILE = "view.bmp_file"
 BMP_FILE_NOTE = "bitmap file {file} is no longer read: put it on a media channel"
 RETAPER_NOTE = (f'no "{UNITS_KEY}" marker, so read as a file from before the effect '
@@ -86,7 +90,7 @@ class Show:
 
 @dataclass
 class Migrated:
-    """A migrated loadable patch: the document at ``/18``, the notes the
+    """A migrated loadable patch: the document at ``/19``, the notes the
     migration said, the line saying it was migrated ("" for a file already
     current), and the look ids the show handed on (a leftover the graph does
     not declare is the show's, not the patch's)."""
@@ -210,7 +214,8 @@ def bitmap_ids(doc: dict) -> tuple[dict, list[str]]:
             elif pid == BMP_FILE and v:
                 notes.append(BMP_FILE_NOTE.format(file=v))
         for pid, v in kept.items():
-            values.setdefault(pid, v)
+            if not any(k in values for k in _MEDIA_ALPHA):
+                values[pid] = v
     for key in ("routes", "desk", "bindings"):
         for row in out.get(key) or []:
             if isinstance(row, dict) and row.get("target") in BMP_RENAMES:
@@ -263,14 +268,14 @@ def route_scales(doc: dict) -> tuple[dict, list[str]]:
 
 
 def is_current(doc: Any) -> bool:
-    """Whether `doc` is already a ``hyperspace.loadable/18``."""
+    """Whether `doc` is already a ``hyperspace.loadable/19``."""
     return isinstance(doc, dict) and doc.get("schema") == schema.SAVE_SCHEMA
 
 
 def migrate(doc: dict, *, specs: graphmigrate.Specs | None = None, files: dict | None = None,
             show: Show | None = None, clouds: tuple[str, ...] = ()) -> Migrated:
     """`doc` (a loadable patch of any schema the ladder knows) as its
-    ``/18``, a copy. `specs`: each effect file's `(@order, @mix)`
+    ``/19``, a copy. `specs`: each effect file's `(@order, @mix)`
     (`graphmigrate.specs_of`; the shader folder's when None); `files`: the
     effect specs the depths are measured against (`retaper.fx_files`; the retired
     files' are added, `retired.with_retired`); `show`:
@@ -290,6 +295,9 @@ def migrate(doc: dict, *, specs: graphmigrate.Specs | None = None, files: dict |
         notes += more
         out, more = bitmap_ids(out)
         notes += more
+        if out is not doc:
+            # (the bitmap's alpha is the faces pattern's media alpha: named as today)
+            out = patternids.loadable(out, notes)
         if out == doc:
             return Migrated(doc)
         return Migrated(out, notes, f"{doc.get('schema')}: rewritten in today's words")
@@ -321,6 +329,8 @@ def migrate(doc: dict, *, specs: graphmigrate.Specs | None = None, files: dict |
     notes += more
     out, more = bitmap_ids(out)
     notes += more
+    # (the bitmap's alpha is the faces pattern's media alpha: named as today)
+    out = patternids.loadable(out, notes)
     out["schema"] = schema.SAVE_SCHEMA
     return Migrated(out, notes, fwd.migrated or f"{doc.get('schema')} migrated to "
                     f"{schema.SAVE_SCHEMA}", fwd.from_show)

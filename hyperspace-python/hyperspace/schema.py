@@ -19,7 +19,7 @@ LOADABLE_KIND = "hyperspace.loadable"
 # rule (a hands node `hands.<n>`, its params `hands.<n>.*`; a channel's
 # `channel.<c>.*`; the shape `shape.1`, its params `shape.1.*` and its pose,
 # fractal settings and dive in its state, `state`)
-SAVE_VERSION = 18
+SAVE_VERSION = 19
 SAVE_SCHEMA = f"{LOADABLE_KIND}/{SAVE_VERSION}"
 # the loadable patch's bus cuts, `graph.BusCuts`'s JSON
 BUS_KEY = "bus"

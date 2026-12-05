@@ -53,7 +53,8 @@ nor has an LFO: its view is its whole editor, the where line and the
 scope (`ui_lfo.view`) above its knobs. Nor has the shape: its side panel
 is its whole state, the wireframe preview (`_wireframe`) over its sections
 (`ui_shape.draw`: shape, transform, spin, look, the fractal's while it is
-one, copies).
+one, copies). Nor has the faces pattern: its side panel is its whole state
+(`ui_pattern.draw`: the pattern and its swatches, the eight inputs, the media).
 A **page node** has no side panel: the meta controller's things whose
 controls are all on a section (`page_node`: the Leap, the analyzer, an
 output window and All outputs, the master, band, output and hands
@@ -276,6 +277,7 @@ from . import (
     ui_menu,
     ui_pad,
     ui_pane,
+    ui_pattern,
     ui_players,
     ui_playlist,
     ui_routing,
@@ -5757,6 +5759,9 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
         ui_shape.draw(panel, [pid for _, pids in side_groups(panel, n) for pid in pids],
                       getattr(panel.view, "dive", None))
         return
+    if isinstance(n.ref, rgraph.PatternNode):   # the pattern's panel: its state in sections
+        ui_pattern.draw(panel, [pid for _, pids in side_groups(panel, n) for pid in pids])
+        return
     if isinstance(n.ref, rgraph.SwitchNode):
         _switch_block(panel, view, n)
     if is_pad_node(panel, n):                   # the pad, drawn: what each control does
@@ -6161,8 +6166,8 @@ def home_page(n: graphview.VNode):
     nothing to select) — the side panel's "open on <PAGE>" chip. None for a
     page node (`page_node`: its selection is its page) and for a node with
     no page: a switch (the side panel is its control), a modifier (GRAPH is
-    its editor), an LFO, a media channel and the shape (each one's
-    selection view is its whole editor), a macro, a controller. Pure: no imgui."""
+    its editor), an LFO, a media channel, the shape and the faces pattern
+    (each one's selection view is its whole editor), a macro, a controller. Pure: no imgui."""
     if page_node(n) is not None:
         return None
     r = n.ref
@@ -6175,8 +6180,6 @@ def home_page(n: graphview.VNode):
     if n.kind == "group":
         key = _page_of_group(n.id.partition(":")[2])    # the group's key; the label is words
         return (key, None) if key is not None else None
-    if isinstance(r, rgraph.PatternNode):
-        return ("faces", None)
     if isinstance(r, (rgraph.Hands, rgraph.HandsLayer, rgraph.Readout)):
         return ("hands", None)
     return None

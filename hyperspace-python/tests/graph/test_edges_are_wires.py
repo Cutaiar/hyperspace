@@ -43,9 +43,9 @@ def test_the_edge_tables_are_gone():
 
 
 def test_the_migration_wires_the_faces_pattern():
-    assert ("pattern", "shape.1.faces") in pairs_of(migrated())
+    assert ("pattern.1", "shape.1.faces") in pairs_of(migrated())
     # a /6 wired frame gains it on load …
-    assert ("pattern", "shape.1.faces") in pairs_of(migrated(wired(*FRAME)))
+    assert ("pattern.1", "shape.1.faces") in pairs_of(migrated(wired(*FRAME)))
     # … but never over a wire of its own into the faces
     got = pairs_of(migrated(wired(*FRAME, ("channel.b", "shape.1.faces"))))
     assert [p for p in got if p[1] == "shape.1.faces"] == [("channel.b", "shape.1.faces")]
@@ -115,6 +115,6 @@ def test_through_on_a_depth_laid_frame_wires_its_composites_depth():
 def test_an_old_sections_loop_through_its_frame_is_left_out_by_the_migration():
     doc, notes = M.migrate({"values": {}, "graph": {"wires": [
         {"from": "scene", "to": "pattern.media"}]}}, {})
-    assert notes == ["wire scene → pattern.media — " + G.LOOP_FACES.format(
-        path="pattern → shape.1 → scene → pattern")]
-    assert ("pattern", "shape.1.faces") in pairs_of(doc["graph"])
+    assert notes == ["wire scene → pattern.1.media — " + G.LOOP_FACES.format(
+        path="pattern.1 → shape.1 → scene → pattern.1")]
+    assert ("pattern.1", "shape.1.faces") in pairs_of(doc["graph"])

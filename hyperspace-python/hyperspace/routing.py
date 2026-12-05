@@ -192,7 +192,7 @@ i → ``shape.1.rate.<plane>`` *push* with depth ``dir · ROT_DEPTH`` scaled by
 ``master.gain`` on a base of 0 (u = out / CEIL and ROT_DEPTH is the depth
 that puts CEIL · DRIVE · 8 on the plane at the drive fader's 8×, so the
 offset is ``dir · out · DRIVE · gain`` in rate units: a gated band stops
-its plane at exactly 0.0); and lane i → ``pattern.mod.i`` *push* at
+its plane at exactly 0.0); and lane i → ``pattern.1.mod.i`` *push* at
 PATTERN_DEPTH on a base of 1 — no longer the reference's ``out`` raw on
 0 (the inputs mean one thing each, and at depth 1 a loud
 band would pin them all). ``shape.1.rate`` spans ±ROT_RATE_MAX = ±(CEIL ·
@@ -209,14 +209,14 @@ is the driven value, not the idle one.
 The house presets carry the same routes on bases of 1, so a plane
 keeps its un-driven spin and a lane rides on top.
 
-The file (``bindings.json``, schema ``hyperspace.bindings/8``) holds the
+The file (``bindings.json``, schema ``hyperspace.bindings/9``) holds the
 **meta controller's controls**: the keys, the pad, and the
 invariant and global-layer MIDI rows — never a performer row, a
 patch-layer row, the macros or any values; those are the loaded
 loadable patch's (loadable.py), and the table holds them in memory only
 (`is_meta_row`, `to_json`):
 
-  {"schema": "hyperspace.bindings/8", "profile": "apc40",
+  {"schema": "hyperspace.bindings/9", "profile": "apc40",
    "bindings": [{"source": "key:RIGHT", "target": "shape.1.form",
                  "op": "step", "value": 1},
                 {"source": "cc:*:16", "target": "band.sel.trim", "op": "abs",
@@ -313,8 +313,8 @@ from .routing_sources import (  # noqa: F401
 )
 from .view import before_id_rule
 
-SCHEMA = "hyperspace.bindings/8"
-SCHEMA_VERSION = 8
+SCHEMA = "hyperspace.bindings/9"
+SCHEMA_VERSION = 9
 FILE = "bindings.json"
 # the factory meta table as a file (`write_factory`): what a fresh
 # bindings.json holds — outside library/, since it is no group's loadable patch
@@ -473,15 +473,15 @@ KEY_NEW_ROWS = (
 # stop when depth · (CEIL · 8 / CEIL) · 2 · ROT_RATE_MAX = CEIL · DRIVE · 8
 # →  depth = DRIVE · CEIL / (2 · ROT_RATE_MAX) = 1/16
 ROT_DEPTH = DRIVE * CEIL / (2 * ROT_RATE_MAX)
-# the factory's depth on lane i → pattern.mod.i. A push moves
+# the factory's depth on lane i → pattern.1.mod.i. A push moves
 # the input by depth · u of its 0–2.6 range, and u = out / CEIL with CEIL
 # also 2.6, so on the input's own scale the offset is depth · out: a band at
 # nominal (out 1) lifts its input by 0.35, a hard transient near the
 # asymptote (out ≈ 2.5) by ≈ 0.87 — to ≈ 1.9 on the base of 1, short of the
 # 2.6 end with room for a macro to double it. At depth 1 (the reference's
 # u_bands = out) a nominal band already put an input at 2.0 and anything
-# loud pinned every input at 2.6 on every pattern. The FACES page's
-# "+ SUB" offer routes at this depth too (ui_patterns)
+# loud pinned every input at 2.6 on every pattern. The pattern panel's
+# "+ SUB" offer routes at this depth too (ui_pattern)
 PATTERN_DEPTH = 0.35
 
 
@@ -1736,7 +1736,7 @@ BAD_WORDS = ("{file}: {why} — this build reads the meta controller's rows of a
 
 def refusal(data: object, *, where: str = FILE) -> str | None:
     """Why `data`, the document of the file `where`, is not a binding table
-    this build reads, in words — None when it is: a ``hyperspace.bindings/8``
+    this build reads, in words — None when it is: a ``hyperspace.bindings/9``
     table whose rows are all the meta controller's (`is_meta_row`), none
     latching a held-only param (`latch_refusal`) and none scaled by anything
     but a shared meta param (`scale_refusal`), with no ``pad_layout`` (the
@@ -2099,7 +2099,7 @@ class Bindings:
         a table is given where their controls are free (`seed_factory`), in
         memory only: the load never writes the file, the next edit does.
 
-        The file must be one `refusal` passes: a ``hyperspace.bindings/8``
+        The file must be one `refusal` passes: a ``hyperspace.bindings/9``
         table of the meta controller's rows. Any other (an older schema, a
         loadable patch's part, a file that won't parse) is refused in words:
         the table is the factory's, `error` and `said` say why, and the file
@@ -2140,7 +2140,7 @@ class Bindings:
 
     @classmethod
     def from_json(cls, data: dict, path: Path | None = None) -> Bindings:
-        """A ``hyperspace.bindings/8`` document. One `refusal` refuses raises
+        """A ``hyperspace.bindings/9`` document. One `refusal` refuses raises
         ValueError in its words, like a file that won't parse. Two owners on
         a target keep the first, the rest in `dropped` — the referee, not a
         prompt, since nobody is asking."""

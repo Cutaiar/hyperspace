@@ -87,7 +87,7 @@ def _pad_axis(tmp_path, monkeypatch):
 
 def _faces_input(tmp_path, monkeypatch):
     with faces_page(tmp_path, monkeypatch) as faces:
-        p = faces.reg["pattern.mod.0"]
+        p = faces.reg["pattern.1.mod.0"]
         p.modulate(0.2)
         faces.reg.apply()
         faces.frame()
@@ -495,7 +495,7 @@ def test_the_shape_panels_copies_controls_answer_mouse_and_keys_by_param_id(
 
 
 def _a_mode_chip(faces, monkeypatch):
-    p = faces.reg["view.pattern"]
+    p = faces.reg["pattern.1.mode"]
     for k in (7, 3, 0, 11):
         faces.click(f"mode.{k}")
         assert p.base == k
@@ -505,11 +505,11 @@ def _a_mode_chip(faces, monkeypatch):
 
 
 def _prev_and_next(faces, monkeypatch):
-    p = faces.reg["view.pattern"]
+    p = faces.reg["pattern.1.mode"]
     p.set(len(ui_patterns.MODES) - 1)
-    faces.click("next.view.pattern")
+    faces.click("next.pattern.1.mode")
     assert p.base == 0
-    faces.click("prev.view.pattern")
+    faces.click("prev.pattern.1.mode")
     assert p.base == len(ui_patterns.MODES) - 1
 
 
@@ -527,7 +527,7 @@ def _faces_off_mend(faces, monkeypatch):
 def _neutral_and_all_neutral(faces, monkeypatch):
     from hyperspace import undo
 
-    ps = [faces.reg[f"pattern.mod.{k}"] for k in range(ui_patterns.N_INPUTS)]
+    ps = [faces.reg[f"pattern.1.mod.{k}"] for k in range(ui_patterns.N_INPUTS)]
     for k, p in enumerate(ps):
         p.set_value(0.2 + 0.3 * k)
     faces.click("neutral.pattern.mod.2")

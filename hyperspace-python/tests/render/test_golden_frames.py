@@ -16,9 +16,9 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from support.faces_view import faces_view
 
 from hyperspace.render import Renderer, render_offscreen
-from hyperspace.view import ViewState
 
 from ._1 import VIEW, rgba
 
@@ -97,7 +97,7 @@ def test_every_fixture_patch_draws_its_golden_frame_byte_for_byte(tool_ctx, job_
     golden's, and the job drew exactly its golden entries."""
     exact = tool_ctx
     exact.__enter__()
-    s = ViewState(shape=3, ang=list(VIEW["ang"]), faces=True, pattern=1)
+    s = faces_view(shape=3, ang=list(VIEW["ang"]), faces=True, mode=1)
     once = render_offscreen(s, 320, 200, ctx=exact)
     assert once.max() > 0
     assert np.array_equal(once, render_offscreen(s, 320, 200, ctx=exact))
@@ -144,8 +144,8 @@ def test_the_post_pass_off_draws_the_plain_scene_byte_for_byte(ctx, samples, bg_
     r = Renderer(ctx)
     r.bg_alpha = bg_alpha
     for shape, faces, pattern, t in ((3, False, 0, 0.0), (10, True, 2, 1.7), (14, True, 5, 0.4)):
-        s = ViewState(shape=shape, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"],
-                      faces=faces, pattern=pattern)
+        s = faces_view(shape=shape, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"],
+                      faces=faces, mode=pattern)
         _direct(ctx, r, s, fbo, w, h, t)
         want = rgba(ctx, fbo, w, h, samples)
         _via_post(ctx, r, s, fbo, w, h, t)
@@ -160,7 +160,7 @@ def test_the_post_pass_off_draws_the_plain_scene_byte_for_byte(ctx, samples, bg_
     fbo.release()
 
     # render_offscreen is the parity harness: its output is the scene pass
-    s = ViewState(shape=3, ang=list(VIEW["ang"]), faces=True, pattern=1)
+    s = faces_view(shape=3, ang=list(VIEW["ang"]), faces=True, mode=1)
     w, h = 600, 400
     plain = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h))])
     plain.use()

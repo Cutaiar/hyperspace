@@ -36,7 +36,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from hyperspace.render import Renderer
-from hyperspace.view import ViewState
+from hyperspace.view import PATTERN, PatternState, ViewState
 
 ASSETS = ROOT / "docs" / "plans" / "assets" / "06-lookback"
 
@@ -142,8 +142,8 @@ class Scene:
                  shape: int = 10, faces: bool = True, pattern: int = 2, bright: float = 1.0,
                  speed: float = 0.30, alpha: bool = False, **view):
         self.ctx, self.w, self.h, self.dt = ctx, w, h, dt
-        self.state = ViewState(shape=shape, faces=faces, pattern=pattern, bright=bright,
-                               speed=speed, **view)
+        self.state = ViewState(shape=shape, faces=faces, bright=bright, speed=speed,
+                               nodes={PATTERN: PatternState(mode=pattern)}, **view)
         self.state.ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
         self.state.yaw, self.state.pitch = 0.4, 0.25
         self.tex = ctx.texture((w, h), 4)

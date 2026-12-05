@@ -56,7 +56,6 @@ from . import (
     ui_menu,
     ui_pad,
     ui_pane,
-    ui_patterns,
     ui_players,
     ui_playlist,
     ui_routing,
@@ -1052,7 +1051,7 @@ META_SECTIONS = ("output", "audio", "analyzer", "hands")
 # look off air's routes; the panel says so.
 VIDEO_SOUND_REACHES = "Off air reacts to on air's video sound."
 
-# (the slots of retired sections — `view`, `media`, `camera`, `lookback`, `fx`,
+# (the slots of retired sections — `view`, `faces`, `media`, `camera`, `lookback`, `fx`,
 # `playlist`, `fractal` — are kept: a binding's `set` on `ui.page` stores an
 # index, and a retired slot shows the selection, `ui_pane.section_of`)
 PAGE_KEYS = ["output", "view", "faces", "media", "camera", "lookback", "fx", "audio", "analyzer",
@@ -3038,9 +3037,6 @@ class Panel:
                               "into the patch's graph: a composite before the effects)")
         if changed:
             self._graph_edit(lambda e: graphview.set_through(e, n, v), "output_said")
-
-    def _page_faces(self, dt: float) -> None:
-        ui_patterns.page(self, dt)     # the faces, the pattern browser, the eight inputs
 
     def open_file_dialog(self, title: str, filters: list[str]):
         """The native file dialog (portable_file_dialogs), or None with the

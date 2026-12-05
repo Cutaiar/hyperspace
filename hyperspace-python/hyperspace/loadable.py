@@ -1,8 +1,8 @@
 """The loadable patch: one file that holds everything a performance moment is.
-A save writes ``hyperspace.loadable/18`` (`SAVE_SCHEMA`), and a load reads
+A save writes ``hyperspace.loadable/19`` (`SAVE_SCHEMA`), and a load reads
 that schema only.
 
-  {"schema": "hyperspace.loadable/18", "name": "TRIP", "note": "…",
+  {"schema": "hyperspace.loadable/19", "name": "TRIP", "note": "…",
    "values": {id: base, …},            the patch part (params.PARTS)
    "routes": [row, …],                 the performer rows (routing.Binding)
    "desk":   [row, …],                 the APC40's patch layer (routing.Binding)
@@ -134,10 +134,12 @@ from .geometry import SHAPES
 from .graph import (
     EMPTY,
     FRAME_KEY,
+    PATTERN,
     WIRED_FRAME,
     BusCuts,
     GraphError,
     GraphSpec,
+    PatternAt,
     Wiring,
     channel_name,
     read_graph,
@@ -454,13 +456,13 @@ class GraphSection:
         settles: ``fx`` (the effect instances that exist, `FxState.held`'s word),
         ``hands``, ``switch``, ``resize``, ``delay``, ``matte``, ``cut``,
         ``segment``, ``key`` (the nodes keyed), ``handmask``, ``bodymask``,
-        ``cloud``, ``composite``, ``scene`` and ``channel`` (the media
-        channels' letters)."""
+        ``cloud``, ``composite``, ``pattern`` (the faces pattern, entered or
+        wired), ``scene`` and ``channel`` (the media channels' letters)."""
         if spec is None:
             return {"fx": frozenset(), "hands": [], "switch": [], "resize": [], "delay": [],
                     "matte": [], "cut": [], "segment": [], "key": [], "cloud": [],
-                    "handmask": [], "bodymask": [], "composite": [], "scene": [],
-                    "channel": []}
+                    "handmask": [], "bodymask": [], "composite": [], "pattern": [],
+                    "scene": [], "channel": []}
         return {"fx": frozenset(spec.effect_names()),
                 # the hands nodes, by their entries
                 "hands": [wired_hands_name(h.n) for h in spec.hands],
@@ -477,6 +479,9 @@ class GraphSection:
                 "cloud": [c.name for c in spec.clouds],
                 # the composites, by their entries
                 "composite": [c.name for c in spec.composites()],
+                # the faces pattern, by its entry or a wire naming it
+                "pattern": [PATTERN] if any(isinstance(x, PatternAt) for x in spec.frame_nodes)
+                or any(PATTERN in (w.src, w.node) for w in spec.all_wires()) else [],
                 # the scenes past the first, by their entries
                 "scene": [x.name for x in spec.scenes],
                 # the nodes the graph keys (black is clear)

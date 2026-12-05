@@ -313,16 +313,16 @@ def test_a_meta_fader_keeps_its_catch_across_a_deck_move(pointed):
     assert two.reg["output.dim"] is gain
     gain.set_norm(0.5)
     midi.poll()
-    one.table.add(Binding("cc:0:60", "view.pattern_mix", "abs", layer="preset", pickup=False))
+    one.table.add(Binding("cc:0:60", "pattern.1.mix", "abs", layer="preset", pickup=False))
     r = next(b for b in midi.table.bindings if b.source == "cc:0:14")      # MASTER's
     pos = round(gain.norm * 127)
     send(pointed, cc(14, pos), cc(14, pos + 1), cc(60, 90))
     midi._land_all()
     assert r.caught is True
-    assert "output.dim" in midi._writes and "view.pattern_mix" in midi._writes
+    assert "output.dim" in midi._writes and "pattern.1.mix" in midi._writes
     meta.point(DESK, two)
     midi.poll()
-    assert "output.dim" in midi._writes and "view.pattern_mix" not in midi._writes
+    assert "output.dim" in midi._writes and "pattern.1.mix" not in midi._writes
     assert r.caught is True                                # the same row on both tables
     was = gain.norm
     send(pointed, cc(14, pos + 3))
@@ -364,7 +364,7 @@ def test_a_coarse_message_in_the_releases_batch_is_read_as_pickup(rig):
     """The encoder has wandered a few steps past the
     param's ring during fine; a coarse message that arrives in the same
     batch as the release is read as pickup, and the ring re-bases after."""
-    mix = rig.reg["view.pattern_mix"]
+    mix = rig.reg["pattern.1.mix"]
     mix.set_norm(0.4)
     rig.midi.poll()
     knob = Encoder(rig)
@@ -414,10 +414,10 @@ def test_a_fader_keeps_its_catch_through_a_glide(rig):
 # ---------------------------------------------------------------- FINE
 
 def test_fine_moves_a_knob_a_tenth_as_far(rig):
-    """Ten detents coarse move view.pattern_mix ten MIDI steps; the same
+    """Ten detents coarse move pattern.1.mix ten MIDI steps; the same
     ten with FINE held move it one, between detents, the ring re-basing the
     encoder on the way."""
-    mix = rig.reg["view.pattern_mix"]
+    mix = rig.reg["pattern.1.mix"]
     mix.set_norm(0.4)
     rig.midi.poll()
     knob = Encoder(rig)
@@ -462,7 +462,7 @@ def test_fine_moves_a_knob_a_tenth_as_far(rig):
     slew_rig(rig)                                   # the clock stays at 0: the glide waits
     knob = Encoder(rig)
     knob.turn(1)                                    # ring 51 -> 52: aimed at 0.41
-    assert "view.pattern_mix" in rig.midi._slews and mix.norm == pytest.approx(0.4)
+    assert "pattern.1.mix" in rig.midi._slews and mix.norm == pytest.approx(0.4)
     push(rig, note(FINE))
     knob.turn(1)
     assert mix.norm == pytest.approx(0.41 + 1 / 127 / midi.FINE_DIV, abs=1e-9)
@@ -470,7 +470,7 @@ def test_fine_moves_a_knob_a_tenth_as_far(rig):
 
 
 def test_fine_leaves_discrete_targets_and_faders_coarse(rig):
-    pattern = rig.reg["view.pattern"]               # D4, an enum on the patch layer
+    pattern = rig.reg["pattern.1.mode"]               # D4, an enum on the patch layer
     push(rig, cc(0x13, 0))
     push(rig, note(FINE))
     push(rig, cc(0x13, 127))
@@ -500,7 +500,7 @@ def test_fines_led_is_lit_while_held(rig):
 def test_letting_go_of_fine_continues_the_next_coarse_turn_with_no_jump(rig, monkeypatch):
     # on release the knob's ring is re-sent, so the encoder sits on the
     # param again and the next coarse detent is one step from there
-    mix = rig.reg["view.pattern_mix"]
+    mix = rig.reg["pattern.1.mix"]
     mix.set_norm(0.4)
     rig.midi.poll()
     knob = Encoder(rig)
@@ -519,7 +519,7 @@ def test_letting_go_of_fine_continues_the_next_coarse_turn_with_no_jump(rig, mon
     # a desk that does not re-base lets go of the catch on release, so the
     # next turn picks up instead of jumping
     monkeypatch.setattr(apc40, "RING_REBASES_KNOB", False)
-    b = next(x for x in rig.midi.bindings if x.target == "view.pattern_mix")
+    b = next(x for x in rig.midi.bindings if x.target == "pattern.1.mix")
     mix.set_norm(50 / 127)
     rig.midi.poll()
     push(rig, cc(K_MIX, 50))

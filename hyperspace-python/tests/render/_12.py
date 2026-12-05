@@ -4,6 +4,7 @@ for them, one-pass draws, field textures, the faces' frame."""
 from __future__ import annotations
 
 import numpy as np
+from support.faces_view import faces_view
 from support.field_wire import _views
 from support.graph_faces import _faces, _fbo, _px
 
@@ -153,12 +154,11 @@ def faces_run(*names):
 def face_frame(ctx, fx: FxState, frames: int = 3, pattern: int = 2, faces: tuple = ()):
     """The frame drawn on the faces, then the renderer."""
     from hyperspace.render import Renderer
-    from hyperspace.view import ViewState
 
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((FW, FH))])
     r = Renderer(ctx, fx=fx)
     r.wiring = wired_wiring(faces_run(*faces))
-    s = ViewState(shape=10, faces=True, pattern=pattern, bright=1.3)
+    s = faces_view(shape=10, faces=True, mode=pattern, bright=1.3)
     s.ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
     for k in range(frames):
         fbo.use()

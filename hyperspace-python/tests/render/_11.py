@@ -4,6 +4,7 @@ the faces, a renderer wired for its values, frames on a stand-in window."""
 from __future__ import annotations
 
 import numpy as np
+from support.faces_view import faces_view, put
 from support.outputs import with_echoes
 
 from hyperspace.view import ViewState
@@ -28,12 +29,11 @@ def rgba(ctx, fbo, w, h, samples=0):
 
 def face_view(bitmap="", **kw) -> ViewState:
     """A tesseract's faces alone, big in the window: no lines, no points."""
-    s = ViewState(shape=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"],
+    s = faces_view(shape=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"],
                   faces=True, lines=False, points=False, bright=2.0, zoom=1.6,
                   media_scale=1.0)
     s.media = 1 if bitmap else 0
-    for k, v in kw.items():
-        setattr(s, k, v)
+    put(s, **kw)
     return s
 
 
@@ -53,7 +53,7 @@ def aimed(*names, face_map=0, **values):
 def wire(r, s):
     """`r`'s wiring as a load lands it for these values: the effects `aimed`
     for the faces that are on, by order, wired `pattern -> ... -> shape.faces`;
-    the view's channel wired into `pattern.media`; the others on in the run."""
+    the view's channel wired into `pattern.1.media`; the others on in the run."""
     from tools.migration.graphmigrate import specs_of, state_values, wiring_for
 
     st = r.fx.state

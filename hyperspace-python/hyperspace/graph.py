@@ -60,8 +60,8 @@ And the kinds that wrap what exists:
   fitted to the frame, into any picture port a wire names; straight into
   a composite's `under`, the composite's own fit of it, at its
   `under_alpha`.
-- **Pattern** (`PatternNode`, `pattern`): the face pattern as a picture
-  with its media layer's input (`pattern.media`). With the shape's `faces`
+- **Pattern** (`PatternNode`, `pattern.1`): the face pattern as a picture
+  with its media layer's input (`pattern.1.media`). With the shape's `faces`
   port (`shape.1.faces`) these are the two ends a channel's own shaders reach
   the faces by. A branch is made at the size its
   consumer asks (`Node.size_for`, `Frame.at`): the faces' `FACE_PIC`², the
@@ -147,6 +147,8 @@ from .view import (
     KEY_RAMPS,
     MATTE_FEATHER,
     MATTE_FROM,
+    PATTERN,
+    PATTERN_KIND,
     RESIZE_ASPECTS,
     RESIZE_FILTERS,
     RESIZE_FITS,
@@ -171,6 +173,7 @@ from .view import (
     key_state_id,
     node_name,
     node_owner,  # noqa: F401 — re-exported (patches, graphview)
+    pattern_of,
 )
 
 # port types: a colour picture at the frame's size, a one-channel mask at
@@ -1295,6 +1298,9 @@ LAYER_TAKES_HANDS = "{dst} takes a hands node (hands.1, hands.2 …): the hands 
 BODYMASK_TAKES_CLOUD = ("{dst} takes a point cloud (cloud.1, cloud.2 …): the body fitted "
                         "to its points")
 ONE_SHAPE = "{name}: a frame holds one shape, shape.1"
+ONE_PATTERN = "{name}: a frame holds one faces pattern, pattern.1"
+# the pattern's media layer's input
+PATTERN_MEDIA = f"{PATTERN}.media"
 HANDMASK_TAKES_HANDS = ("{dst} takes a hands node (hands.1, hands.2 …): the fingertips its "
                         "polygon is made of")
 
@@ -1559,7 +1565,7 @@ def _wired_kind(name: str) -> str | None:
     and `fx` are named so `wire_error` can say they are gone; the cover
     and a name `RESERVED` for no node (`lookback`, `echo.<k>`, `copy`) are
     no node."""
-    if name in ("scene", "pattern", "frame", "fx", GROUND, CANVAS):
+    if name in ("scene", "frame", "fx", GROUND, CANVAS):
         return name
     if name in PINS or _SEGMENT_PIN.fullmatch(name) or _SCENE_PIN.fullmatch(name):
         # each scene's mask and depth pins; a segment's fg, bg and mask
@@ -1637,9 +1643,14 @@ class ShapeAt(_FrameAt):
 
 @dataclass(frozen=True)
 class PatternAt(_FrameAt):
-    """The faces pattern (and its media layer, `pattern.media`)."""
+    """The faces pattern, `pattern.1` by the id rule (a frame holds one), and
+    its media layer's input, `pattern.1.media`."""
 
-    KIND: ClassVar[str] = "pattern"
+    KIND: ClassVar[str] = PATTERN_KIND
+
+    @property
+    def name(self) -> str:
+        return PATTERN
 
 
 @dataclass(frozen=True)
@@ -1833,12 +1844,12 @@ WIRED_TO_WORDS = ("output.1 …, output.all (image, hands, guide, depth), canvas
                   "scene.geometry, "
                   "shape.1.faces, hands.1.layer.hands …, "
                   "hands.1.guide.hands …, "
-                  "pattern.media, an effect's or its slot's image or aux, a composite's under "
+                  "pattern.1.media, an effect's or its slot's image or aux, a composite's under "
                   "/ over / depth, a switch's in1 … in8, a delay's, a resize's, a "
                   "matte's or a segment's image, a cut's image / mask, a hand mask's hands or a body mask's "
                   "cloud")
 WIRED_FROM_WORDS = ("scene, scene.cover, scene.depth, shape.1, hands.1 …, hands.1.layer …, "
-                    "hands.1.guide …, pattern, "
+                    "hands.1.guide …, pattern.1, "
                     "an effect, an effect's slot (acid.1.slot.2 …), a composite, a switch, "
                     "a delay, a resize, a matte, a cut, segment.1.fg / .bg / .mask, a hand mask, "
                     "a body mask, "
@@ -1930,6 +1941,8 @@ def wire_error(w: Wire, ctx: _WireCtx | None = None) -> str | None:
     for name, k in ((w.src, src_kind), (node, kind)):
         if k == SHAPE_KIND and name != SHAPE:
             return ONE_SHAPE.format(name=name)
+        if k == PATTERN_KIND and name != PATTERN:
+            return ONE_PATTERN.format(name=name)
         if k == "slot":
             # a slot is its effect's, declared by the effect's entry
             effect, n = split_slot(name)
@@ -2438,7 +2451,7 @@ def _through_missing(raw: Any, ctx: _WireCtx, wires: tuple[Wire, ...],
     every, _ = _read_wires(raw, replace(ctx, effects=None))
     probe = replace(spec, wires=every)
     found = [*run_back(probe, f"{ALL_OUTPUTS}.image"),
-             *run_of(probe, "pattern", f"{SHAPE}.faces")]
+             *run_of(probe, PATTERN, f"{SHAPE}.faces")]
     missing = {e for e in found if split_instance(e)[0] not in files}
     if not missing:
         return wires, notes
@@ -2523,7 +2536,7 @@ def reaches(spec: GraphSpec) -> frozenset[str]:
 
     The walk is seeded by every wire into a sink port, and a node is
     reached when its picture or its geometry goes into a port of a reached
-    node. By drawn wires only — the faces read the pattern when `pattern →
+    node. By drawn wires only — the faces read the pattern when `pattern.1 →
     shape.1.faces` says so — and a pin reached (`scene.cover`) reaches its
     node. A delay's `image` is no sink port of its own: what feeds it is
     reached once the delay is, so a delay that feeds nothing is unreached
@@ -2594,7 +2607,7 @@ def run_of(spec: GraphSpec, head: str = "frame", end: str = "fx.image") -> tuple
     in order: `("acid", "wobble")` for `frame → acid → wobble →
     fx.image`. `()` with no such path — a run is effects only, so a switch
     or a composite on the way ends it. The faces' run is
-    `run_of(spec, "pattern", "shape.1.faces")`. Read off the wire list alone:
+    `run_of(spec, "pattern.1", "shape.1.faces")`. Read off the wire list alone:
     a run is never a placed effect's (`frame` is no place), and a
     placement's `into` an effect of the run is a second wire into its
     `image` that is not the run's."""
@@ -2610,7 +2623,7 @@ def run_of(spec: GraphSpec, head: str = "frame", end: str = "fx.image") -> tuple
 
 
 def source_into(wires, port: str, selects: dict[str, int] | None = None) -> str | None:
-    """The node whose picture `wires` put into `port` (`pattern.media`,
+    """The node whose picture `wires` put into `port` (`pattern.1.media`,
     a composite's `under`) — straight, or through a switch, followed to the
     input its pick selects (`selects`: switch name → 0 off, k `in<k>`) —
     or None: nothing wired, or a switch off or on an unwired input."""
@@ -2630,7 +2643,7 @@ def channel_into(wires, port: str, selects: dict[str, int] | None = None) -> str
     """The media channel (`"a"` … `"h"`) `source_into` finds feeding
     `port`, or None (nothing, or a picture that is not a channel's own: a
     branch through an effect). Read off the section (the MEDIA page's tags,
-    the FACES page's tiles): `channel.<c>` in a wired frame, `media.<c>`
+    the pattern panel's swatches): `channel.<c>` in a wired frame, `media.<c>`
     before it."""
     src = source_into(wires, port, selects)
     if wire_node_kind(src) == "media" or wire_node_kind(src, wired=True) == "channel":
@@ -3175,7 +3188,7 @@ class Shape(Node):
     black. `prepare` also hands the scene pass what the pattern's layer
     reads (`PatternNode.layer`, `Renderer._face_layer`).
 
-    The pattern is a wire, `pattern → shape.1.faces` (or
+    The pattern is a wire, `pattern.1 → shape.1.faces` (or
     through effects, a switch …), never read by name. Unwired, the faces
     are plain (`Renderer._face_plain`: no pattern, no media layer — a flat
     face); the media layer handed over is the pattern node's the faces'
@@ -3918,12 +3931,11 @@ def _head(node: Node | None, frame: Frame | None = None) -> Node | None:
 
 
 class PatternNode(Node):
-    """The face pattern as a picture: `pattern`, a wire's
+    """The face pattern as a picture: `pattern.1`, a wire's
     source — what face 0 shows, the pattern and its media layer over it,
     premultiplied by its intensity (the faces' chain's seed) — and the
-    layer's one input, `media` (`pattern.media`).
-    `view.media_alpha / scale / mode / amp / rate` stay the
-    layer's params.
+    layer's one input, `media` (`pattern.1.media`). Its values are its
+    state's (`view.PatternState`, `pattern.1.*`).
 
     `channel`: the channel wired straight into `media` — read raw, as the
     faces read it (`Renderer._channel_layer`: the texture at its
@@ -3945,7 +3957,7 @@ class PatternNode(Node):
     TIMED = False                 # its time is the scene's, or its consumer's
     SIZED: ClassVar[frozenset[str]] = frozenset({"media"})
 
-    def __init__(self, name: str = "pattern", after: tuple[Node, ...] = (),
+    def __init__(self, name: str = PATTERN, after: tuple[Node, ...] = (),
                  channel: str = "", **inputs: Node | None):
         if channel and (channel not in MEDIA_CHANNELS or len(channel) != 1):
             raise ValueError(f"pattern node {name!r}: channel {channel!r}, one letter "
@@ -3977,7 +3989,7 @@ class PatternNode(Node):
         if key not in root.data:
             got = None
             src = self.inputs["media"]
-            if float(getattr(root.s, "media_alpha", 1.0)) <= 0.0:
+            if float(pattern_of(root.s).media_alpha) <= 0.0:
                 pass                       # the layer off: nothing read for it
             elif self.channel:
                 get = getattr(root.r, "_channel_layer", None)
@@ -7373,11 +7385,11 @@ class _Build:
         if kind == "channel":
             c = name.partition(".")[2]
             return self._keep(MediaNode(channel_name(c), c))
-        if kind == "pattern":
-            w = self._one("pattern.media")
+        if kind == PATTERN_KIND:
+            w = self._one(f"{name}.media")
             if w is not None and _kind(w.src) == "channel":
-                return self._keep(PatternNode("pattern", channel=w.src.partition(".")[2]))
-            return self._keep(PatternNode("pattern", media=self._from("pattern.media")))
+                return self._keep(PatternNode(name, channel=w.src.partition(".")[2]))
+            return self._keep(PatternNode(name, media=self._from(f"{name}.media")))
         if kind in ("effect", "slot"):
             return self._effect(name, kind)
         if kind == "composite":
@@ -7540,11 +7552,11 @@ class _Build:
 
     def _by_name(self, name: str) -> bool:
         """Whether every reached wire out of channel `name` goes where the
-        channel is read by its letter, never by a node: `pattern.media` (`PatternNode.channel`) and, straight,
+        channel is read by its letter, never by a node: `pattern.1.media` (`PatternNode.channel`) and, straight,
         a composite's `under` (the composite's own `MediaNode`) — so the reach
         makes no second, unread node of it."""
         outs = [w for w in self.wires if w.src == name]
-        return bool(outs) and all(w.dst == "pattern.media"
+        return bool(outs) and all(w.dst == PATTERN_MEDIA
                                   or (_kind(w.node) == "composite" and w.port == "under")
                                   for w in outs)
 
@@ -7623,7 +7635,7 @@ class _Build:
         # the ends, the writes, the capture, the outputs
         made = self.made
         roots: list[Node | None] = [*(n for n in self.built if isinstance(n, PointCloud)),
-                                    made.get("pattern"), made.get(SHAPE)]
+                                    made.get(PATTERN), made.get(SHAPE)]
         roots += [n for n in self.built if isinstance(n, Hands)]
         roots += [made.get("scene"), self.cover]
         # (the scenes past the first, and their covers)

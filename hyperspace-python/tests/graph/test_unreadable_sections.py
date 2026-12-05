@@ -11,7 +11,7 @@ from hyperspace import graph as G
 from hyperspace import loadable
 from hyperspace.library import LOADABLE
 
-RUN = {"from": "pattern", "to": "output.all.image"}
+RUN = {"from": "pattern.1", "to": "output.all.image"}
 
 
 def _wired(*nodes, wires=()):

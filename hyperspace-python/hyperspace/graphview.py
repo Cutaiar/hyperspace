@@ -161,7 +161,7 @@ from .routing import (
     row_words,
 )
 from .schema import group_number
-from .view import SHAPE, node_owner
+from .view import PATTERN, PATTERN_KIND, SHAPE, SHAPE_KIND, node_owner
 
 # signal kinds a port and a cable carry: values and triggers, then image,
 # geometry and mask
@@ -419,26 +419,17 @@ def _output_owner(pid: str, ctx: _Ctx) -> str | None:
     return None
 
 
-def _view_owner(pid: str, ctx: _Ctx) -> str | None:
-    # the face pattern and its media layer (`view.pattern*`,
-    # `view.media_*`) are the pattern node's; the rest of `view.*` the shape's
-    return "pattern" if patches.is_pattern_view_key(pid.partition(".")[2]) else SHAPE
-
-
 # a param's group → the canvas node that owns it, for the kinds whose
 # params are not `<node id>.<key>` (a node of an id-rule kind, an effect, and
 # a keyed node's black is clear, is read off its id: `view.node_owner`): a
 # node id, or a rule over the param id (an instance's number).
-# The pattern owns the view state's `view.pattern*` and `view.media_*`, the
-# shape its copies' `view.instances` and `view.inst_*` (its own `shape.1.*`
-# is read off the id); a scene its eye. A group not listed has no render
-# node: a node per group (`group:<group>`)
+# The shape owns its copies' `view.instances` and `view.inst_*` (its own
+# `shape.1.*` is read off the id, as the pattern's `pattern.1.*`); a scene
+# its eye. A group not listed has no render node: a node per group
+# (`group:<group>`)
 # DEBT: world-ownership-tables-disagree
 OWNERS: dict[str, str | Callable[[str, _Ctx], str | None]] = {
-    "view": _view_owner,
-    # the faces pattern's eight inputs (`pattern.mod.k`) on the pattern node,
-    # with its selector, its mix and its media
-    "pattern": "pattern",
+    "view": SHAPE,
     "eye": _eye_owner,          # …the eye is the scene's: what its geometries are seen through
     "output": _output_owner,
 }
@@ -1796,10 +1787,10 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             n.ports.sort(key=lambda q: q.direction == OUT)
     # the faces pattern's params in one run: the selector, the mix and the
     # eight inputs (`_sub_group`'s "pattern"), then its media
-    pat = nodes.get("render:pattern")
+    pat = nodes.get(f"render:{PATTERN}")
     if pat is not None:
         pat.ports.sort(key=lambda q: (q.param is not None,
-                                      q.param is not None and q.group != "pattern"))
+                                      q.param is not None and q.group == "media"))
 
     # ---- the cables ----
     cut = set(getattr(router, "modgraph_cut", ()) or ()) if router is not None else set()
@@ -2073,12 +2064,9 @@ def _sub_group(pid: str, p: Param | None) -> str:
     if p.group in ("fx", "output"):
         seg = pid.split(".")
         return ".".join(seg[:2]) if len(seg) > 2 else p.group
-    if p.group == "view":           # the pattern node's (`_view_owner`)
-        key = pid.partition(".")[2]
-        if key.startswith("pattern"):
-            return "pattern"        # the selector and the mix, with the eight inputs
-        if key.startswith("media_"):
-            return "media"
+    if p.group == PATTERN_KIND:     # the pattern node's: the selector, the mix and
+        # the eight inputs in one run, then its media layer's
+        return "media" if pid.rpartition(".")[2].startswith("media_") else PATTERN_KIND
     return p.group
 
 
@@ -4157,7 +4145,7 @@ class Edit:
 
     def switch_channels(self, port: str) -> str | None:
         """The picker's "switch over the channels ▸ faces media" — a new
-        switch over `channel.a … h` into `port` (`pattern.media`) at the channel that fed it, one
+        switch over `channel.a … h` into `port` (`pattern.1.media`) at the channel that fed it, one
         undo step (`render_channel_switch`). The switch's name is `added`."""
         return render_channel_switch(self, port)
 
@@ -5698,9 +5686,10 @@ PICKER_GROUP: dict[str, str] = {
     "slot": "slot on",
 }
 PICKER_GROUPS = tuple(dict.fromkeys(PICKER_GROUP.values()))
-# the frame kinds the picker adds once each (a second add says so): drawn
-# disabled while the section has one (the scene is any number)
-ONCE = ("shape", "pattern")
+# the frame kinds the picker adds once each (a second add says so), and the
+# one node's name: drawn disabled while the section has it (the scene is any
+# number)
+ONCE = {SHAPE_KIND: SHAPE, PATTERN_KIND: PATTERN}
 
 
 def picker(edit: Edit) -> list[tuple[str, str | None, str]]:
@@ -5747,9 +5736,7 @@ def picked(edit: Edit) -> set[str]:
 def picked_name(kind: str, file: str | None) -> str:
     """The node a picker item adds once (`picked`'s names): a frame kind
     itself; "" for an item there may be many of."""
-    if kind in ONCE:
-        return kind
-    return ""
+    return ONCE.get(kind, "")
 
 
 def _instances(spec) -> list[str]:
@@ -5759,8 +5746,8 @@ def _instances(spec) -> list[str]:
 
 
 # the ports "switch over the channels" feeds, and their picker words
-CHANNEL_SWITCH_PORTS = (("pattern.media", "faces media"),)
-CHANNEL_SWITCH_REFUSAL = "a switch over the channels goes into pattern.media"
+CHANNEL_SWITCH_PORTS = ((f"{PATTERN}.media", "faces media"),)
+CHANNEL_SWITCH_REFUSAL = "a switch over the channels goes into pattern.1.media"
 
 
 def _frame_doc(spec) -> dict:
@@ -5860,7 +5847,7 @@ def _drawn_edge(x: dict) -> bool:
     pattern, the look-back's cover, a layer's or a guide's hands, a depth."""
     src, dst = x["from"], x["to"]
     node, _, port = dst.rpartition(".")
-    return ((src, dst) == ("pattern", f"{SHAPE}.faces")
+    return ((src, dst) == (PATTERN, f"{SHAPE}.faces")
             or (src, dst) == (COVER_PIN, "lookback.cover")
             or (src == DEPTH_PIN and port == rgraph.DEPTH_PORT)
             or (port == "hands" and kind_of(node) in ("layer", "guide")
@@ -6158,7 +6145,7 @@ ADDED = {
     "scene": "wire geometry into scene.geometry, and the scene into a picture port",
     "shape": "wire it into scene.geometry",
     "pattern": ("wire it into shape.1.faces (unwired, the faces are plain) and a channel "
-                "into pattern.media"),
+                "into pattern.1.media"),
     "layer": "wire it into an output's hands or a composite's over",
     "guide": "wire it into an output's guide",
 }
@@ -6240,7 +6227,7 @@ def render_add(edit: Edit, kind: str, file: str | None = None, **settings) -> st
         got = _new_node(edit, spec, doc, kind)
         if isinstance(got, str):
             return got
-        edit.added = kind
+        edit.added = got[0]
         return _land(edit, doc, f"add {kind}", got[1])
     if kind in ("layer", "guide"):
         held = sorted(h.n for h in (spec.hands if spec is not None else ()))
@@ -6607,12 +6594,12 @@ def picture_feeds(edit: Edit, name: str) -> list[tuple[str, str]] | None:
 
 def render_channel_switch(edit: Edit, port: str) -> str | None:
     """A new switch over the patch's channels (the first eight, by letter)
-    into `port` (`pattern.media`) in one landing —
+    into `port` (`pattern.1.media`) in one landing —
     `channel.a … → in1 …`, the switch into the port in place of whatever fed
     it — and its `select` the channel that fed the port (through a switch
     already there, at that switch's pick), else 1, in the same undo step —
-    a knob picks the faces' channel in one gesture, the same wires a driven
-    `view.media` migrates to. A patch with no channel is refused."""
+    a knob picks the faces' channel in one gesture. A patch with no channel
+    is refused."""
     if port not in dict(CHANNEL_SWITCH_PORTS):
         return CHANNEL_SWITCH_REFUSAL
     spec = _spec(edit)
@@ -6786,8 +6773,8 @@ def insert_items(edit: Edit) -> list[tuple[str, str, str | None]]:
     out = []
     for kind, label in INSERT_MENU:
         why = None
-        if kind in ONCE and kind in named:
-            why = f"{IN_ALREADY.format(label=label_of(kind))}: drag it onto the cable"
+        if kind in ONCE and ONCE[kind] in named:
+            why = f"{IN_ALREADY.format(label=label_of(ONCE[kind]))}: drag it onto the cable"
         out.append((kind, label, why))
     return out
 
@@ -6972,10 +6959,11 @@ def _new_node(edit: Edit, spec, doc: dict, kind: str, file: str | None = None,
     what adding it says) — or why not, in words (a single-instance kind
     the section has, no such effect file)."""
     if kind in ONCE:
-        if kind in _named(doc):
-            return IN_ALREADY.format(label=label_of(kind))
+        name = ONCE[kind]
+        if name in _named(doc):
+            return IN_ALREADY.format(label=label_of(name))
         doc["nodes"].append({"kind": kind})
-        return kind, f"{label_of(kind)} added: {ADDED[kind]}"
+        return name, f"{label_of(name)} added: {ADDED[kind]}"
     if kind == "channel":
         c = next_channel(doc)
         if c is None:

@@ -12,9 +12,9 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from support.faces_view import faces_view
 
 from hyperspace.fx import FX_DIR, FxChain, FxState
-from hyperspace.view import ViewState
 
 from ._1 import (
     VIEW,
@@ -126,7 +126,7 @@ def test_a_face_program_that_did_not_build_runs_no_face_pass(ctx, monkeypatch):
         m.setattr(R, "FACE_FS_TAIL", R.FACE_PX + "void main() { nope; }")
         r = R.Renderer(ctx, fx=aimed("plasma"))
     assert r.pattern_error and r._face_prog is None and r._seed_prog is None
-    got = fdraw(ctx, r, face_view(pattern=2, lines=True), frames=2)
+    got = fdraw(ctx, r, face_view(mode=2, lines=True), frames=2)
     assert unused(r) and r.face_error == ""
     assert np.array_equal(got, fdraw(ctx, R.Renderer(ctx), face_view(faces=False, lines=True),
                                      frames=2))
@@ -146,7 +146,7 @@ def test_a_pattern_file_that_reads_the_faces_inputs_builds_the_seed_too(ctx, tmp
     monkeypatch.setattr(R, "PATTERNS_GLSL", f)
     r = R.Renderer(ctx, fx=aimed("plasma"))
     assert r.pattern_error == "" and r._face_prog is not None and r._seed_prog is not None
-    got = fdraw(ctx, r, face_view(pattern=1))
+    got = fdraw(ctx, r, face_view(mode=1))
     assert r.face_error == "" and r.face_pic.tex is not None and got[..., :3].max() > 20
 
 
@@ -160,7 +160,7 @@ def test_a_reload_rebuilds_the_face_seed_and_wire_programs_and_draws(ctx, monkey
     import hyperspace.render as R
 
     r = R.Renderer(ctx, fx=aimed("plasma"))
-    want = fdraw(ctx, r, face_view(pattern=2))
+    want = fdraw(ctx, r, face_view(mode=2))
     face, seed, pic = r._face_prog, r._seed_prog, r.face_pic
     assert seed is not None and pic.tex is not None
     r.face_fx = R.FxChain(ctx, r.fx.state)          # a renderer with the older faces chain
@@ -171,12 +171,12 @@ def test_a_reload_rebuilds_the_face_seed_and_wire_programs_and_draws(ctx, monkey
     assert r.face_pic is not pic and pic.tex is None and not hasattr(r, "face_fx")
     assert (r.fx, r.cover, r._lbuf, r._pbuf, r._fbuf) == keep
     assert all(a is not b for a, b in zip(old, (r._lines, r._points, r._cover_prog)))
-    assert np.array_equal(fdraw(ctx, r, face_view(pattern=2)), want)
+    assert np.array_equal(fdraw(ctx, r, face_view(mode=2)), want)
 
     # the next frame draws, lit
     w, h = 320, 200
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h))])
-    s = ViewState(shape=10, ang=list(VIEW["ang"]), faces=True, pattern=2)
+    s = faces_view(shape=10, ang=list(VIEW["ang"]), faces=True, mode=2)
     fbo.use()
     ctx.viewport = (0, 0, w, h)
     r.draw_scene(s, w, h, t_now=0.3)
@@ -190,7 +190,7 @@ def test_a_reload_rebuilds_the_face_seed_and_wire_programs_and_draws(ctx, monkey
         m.setattr(R, "SEED_FS_TAIL", R.FACE_PX + "void main() { nope; }")
         r._build_face_program()
     assert r.pattern_error and r._face_prog is face and r._seed_prog is seed
-    assert np.array_equal(fdraw(ctx, r, face_view(pattern=2)), want)
+    assert np.array_equal(fdraw(ctx, r, face_view(mode=2)), want)
     r._build_face_program()
     assert r.pattern_error == "" and r._seed_prog is not seed
 

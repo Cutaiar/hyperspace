@@ -121,27 +121,27 @@ CHANNELS_BUT_C = [{"kind": "channel", "channel": c} for c in "abdefghi"]
 
 def test_switch_over_the_channels_wires_the_patchs_first_eight_in_one_undo_step(tmp_path):
     rig, e, pushed = free_rig(tmp_path / "wire", ("scene", "output.all.image"),
-                              ("channel.c", "pattern.media"), nodes=CHANNELS_BUT_C)
+                              ("channel.c", "pattern.1.media"), nodes=CHANNELS_BUT_C)
     items = graphview.picker(e)
-    assert ("channels", "pattern.media", "faces media") in items
-    assert e.switch_channels("pattern.media") is None and e.added == "switch.1"
+    assert ("channels", "pattern.1.media", "faces media") in items
+    assert e.switch_channels("pattern.1.media") is None and e.added == "switch.1"
     got = wires_of(rig)
     for i, c in enumerate("abcdefgh", 1):
         assert (f"channel.{c}", f"switch.1.in{i}") in got
     assert not any(src == "channel.i" for src, _ in got)
-    assert ("switch.1", "pattern.media") in got and ("channel.c", "pattern.media") not in got
+    assert ("switch.1", "pattern.1.media") in got and ("channel.c", "pattern.1.media") not in got
     assert rig.reg["switch.1.select"].value == 3 and len(pushed) == 1
     assert e.switch_channels("output.1.image") == (
-        "a switch over the channels goes into pattern.media")
+        "a switch over the channels goes into pattern.1.media")
 
     # the switch, its nine wires and its `select` are one undo step
     rig, e, _ = free_rig(tmp_path / "undo", ("scene", "output.all.image"),
-                         ("channel.c", "pattern.media"), nodes=CHANNELS_BUT_C, undo_rig=True)
-    assert e.switch_channels("pattern.media") is None
+                         ("channel.c", "pattern.1.media"), nodes=CHANNELS_BUT_C, undo_rig=True)
+    assert e.switch_channels("pattern.1.media") is None
     assert rig.reg["switch.1.select"].value == 3
     settle(rig)
     assert len(rig.undo.stack) == 1 and rig.undo.undo()
-    assert wires_of(rig) == {("scene", "output.all.image"), ("channel.c", "pattern.media")}
+    assert wires_of(rig) == {("scene", "output.all.image"), ("channel.c", "pattern.1.media")}
     assert rig.loaded_patch.graph.spec.switches == () and "switch.1.select" not in rig.reg
 
 

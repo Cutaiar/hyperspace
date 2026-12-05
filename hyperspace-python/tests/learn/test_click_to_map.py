@@ -7,17 +7,17 @@ from support.undo import boot, labels, settle
 from hyperspace import apc40, learn, ui_desk
 from hyperspace.learn import DESKED, MOVED, ON, ROUTED, Learn, cannot_show, ranked
 
-PARAMS = [("shape.1.bright", "view"), ("shape.1.speed", "view"), ("view.pattern", "view"),
-          ("view.pattern_mix", "view"), ("shape.1.scale", "camera"), ("kaleido.1.mix", "fx"),
+PARAMS = [("shape.1.bright", "view"), ("shape.1.speed", "view"), ("pattern.1.mode", "view"),
+          ("pattern.1.mix", "view"), ("shape.1.scale", "camera"), ("kaleido.1.mix", "fx"),
           ("kaleido.1.segments", "fx"), ("plasma.1.level", "fx"), ("dream.1.mix", "fx"),
           ("band.0.post", "band"), ("lfo.1.depth", "lfo"), ("tempo.bpm", "tempo")]
-VALUES = {"shape.1.bright": 2.0, "shape.1.speed": 0.5, "view.pattern": 0, "view.pattern_mix": 1.0,
+VALUES = {"shape.1.bright": 2.0, "shape.1.speed": 0.5, "pattern.1.mode": 0, "pattern.1.mix": 1.0,
           "shape.1.scale": 1.0, "shape.1.faces": True, "kaleido.1.on": True,
           "kaleido.1.mix": 1.0, "kaleido.1.segments": 6, "plasma.1.on": False,
           "plasma.1.level": 0.2, "dream.1.on": False, "dream.1.mix": 0.5,
           "band.0.post": 3.0,
           "lfo.1.depth": 0.0, "tempo.bpm": 120.0}
-DEFAULTS = {"shape.1.bright": 1.0, "shape.1.speed": 0.5, "view.pattern": 0, "view.pattern_mix": 1.0,
+DEFAULTS = {"shape.1.bright": 1.0, "shape.1.speed": 0.5, "pattern.1.mode": 0, "pattern.1.mix": 1.0,
             "shape.1.scale": 1.0, "kaleido.1.mix": 1.0, "kaleido.1.segments": 6,
             "plasma.1.level": 0.2, "dream.1.mix": 0.3, "lfo.1.depth": 0.0}
 
@@ -96,16 +96,16 @@ def test_cannot_show_names_why_a_patch_cannot_show_a_param():
     v = {"shape.1.faces": False, "shape.1.points": True, "shape.1.lines": False,
          "kaleido.1.on": False, "plasma.1.on": True, "dream.on": False,
          "shape.1.rotate": False, "view.media": 0}
-    assert cannot_show("view.pattern", v) == "faces off"
-    assert cannot_show("view.pattern_mix", v) == "faces off"
-    assert cannot_show("pattern.mod.3", v) == "faces off"
-    assert cannot_show("view.media_alpha", v) == "faces off"
+    assert cannot_show("pattern.1.mode", v) == "faces off"
+    assert cannot_show("pattern.1.mix", v) == "faces off"
+    assert cannot_show("pattern.1.mod.3", v) == "faces off"
+    assert cannot_show("pattern.1.media_alpha", v) == "faces off"
     # (the graph says whether a channel feeds the faces, `media`;
     # the retired `view.media` in the values says nothing)
     faces = {**v, "shape.1.faces": True}
-    assert cannot_show("view.media_alpha", faces, media=False) == "no media channel"
-    assert cannot_show("view.media_scale", faces, media=True) is None
-    assert cannot_show("view.media_alpha", faces) is None        # no graph to ask: shown
+    assert cannot_show("pattern.1.media_alpha", faces, media=False) == "no media channel"
+    assert cannot_show("pattern.1.media_scale", faces, media=True) is None
+    assert cannot_show("pattern.1.media_alpha", faces) is None        # no graph to ask: shown
     assert cannot_show("shape.1.points_alpha", v) is None
     assert cannot_show("shape.1.lines_alpha", v) == "lines off"
     # the stroke space: dead only with the points and the lines off
@@ -128,14 +128,14 @@ def test_cannot_show_names_why_a_patch_cannot_show_a_param():
     assert cannot_show("shape.1.plane.XY", v) == "rotation off"
     for pid in ("shape.1.bright", "shape.1.scale", "shape.1.depth4", "lfo.1.depth", "macro.1"):
         assert cannot_show(pid, v) is None, pid
-    assert cannot_show("view.pattern", {}) is None          # a switch not named counts as on
+    assert cannot_show("pattern.1.mode", {}) is None          # a switch not named counts as on
 
 
 def test_the_offer_ranks_a_patches_params_in_tiers_then_the_rest_by_group():
     used, rest = ranked(PARAMS, VALUES, DEFAULTS, routed={"shape.1.scale"},
                         on_desk={"shape.1.speed"})
     assert used == [("shape.1.scale", ROUTED), ("shape.1.bright", MOVED),
-                    ("view.pattern", ON), ("view.pattern_mix", ON),
+                    ("pattern.1.mode", ON), ("pattern.1.mix", ON),
                     ("kaleido.1.mix", ON), ("kaleido.1.segments", ON),
                     ("shape.1.speed", DESKED)]
     # the rest by group, the patch groups first, each in registry order:

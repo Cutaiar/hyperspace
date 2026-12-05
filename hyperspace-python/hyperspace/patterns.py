@@ -2,7 +2,7 @@
 place their names and meanings live.
 
 `shaders/patterns.glsl` paints the faces, reading eight inputs, `u_mod[8]`
-— the registry's `pattern.mod.0`–`.7` (0–2.6, 1.0 the un-driven look).
+— the registry's `pattern.1.mod.0`–`.7` (0–2.6, 1.0 the un-driven look).
 Each input means the same kind of change in every mode, so a
 route that feels right on one pattern means the same thing on the next:
 
@@ -17,7 +17,7 @@ and 7, are left for an LFO, a macro or a knob: a hue that follows a band
 flickers, and how far the faces drift apart is a scene's choice. Each
 meaning stands on its own whatever drives it.
 
-A mode is its index (loadable patches store `view.pattern` as one): new modes are
+A mode is its index (loadable patches store `pattern.1.mode` as one): new modes are
 appended after the last, never inserted. Two modes draw the music itself
 — METER and PULSE read the analyzer's bands (`u_levels`), whatever the
 routes — and the inputs style them as they do every other mode.

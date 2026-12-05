@@ -9,8 +9,8 @@ def _old_map() -> list[tuple[str, str]]:
     a = apc40
     knobs = ("trim", "exp", "trn", "pre", "post", "atk", "dec", "thr")
     planes = ("ZW", "XW", "YW", "XY", "XZ", "YZ")
-    view = ("shape.1.bright", "shape.1.speed", "view.instances", "view.pattern_mix",
-            "view.inst_amp", "view.inst_rate", "view.media_alpha", "shape.1.scale")
+    view = ("shape.1.bright", "shape.1.speed", "view.instances", "pattern.1.mix",
+            "view.inst_amp", "view.inst_rate", "pattern.1.media_alpha", "shape.1.scale")
     n = lambda num, ch=0: f"note:{ch}:{num}"
     return [
         *[(f"cc:*:{cc}", f"band.sel.{k}") for k, cc in zip(knobs, a.DEVICE_KNOBS)],

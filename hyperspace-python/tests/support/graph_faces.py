@@ -12,6 +12,7 @@ import pytest
 from hyperspace.media.channels import MediaState
 from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
+from support.faces_view import faces_view
 from tools.migration import oldsection as O
 from tools.migration.graphmigrate import wired_wiring
 
@@ -76,17 +77,15 @@ def _px(f) -> np.ndarray:
 
 
 def _faces(**kw):
-    from hyperspace.view import ViewState
 
-    return ViewState(shape=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
+    return faces_view(shape=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
                      faces=True, lines=False, points=False, bright=2.0, zoom=1.6,
                      media_scale=1.0, **kw)
 
 
 def _empty(**kw):
-    from hyperspace.view import ViewState
 
-    return ViewState(lines=False, points=False, faces=False, **kw)
+    return faces_view(lines=False, points=False, faces=False, **kw)
 
 
 def _renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values=None,

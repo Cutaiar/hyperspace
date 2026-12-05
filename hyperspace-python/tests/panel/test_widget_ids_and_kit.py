@@ -330,10 +330,10 @@ def faces(tmp_path, monkeypatch):
 def test_a_param_widget_keeps_its_label_and_param_id(faces, mode):
     from hyperspace import patterns
 
-    faces.reg["view.pattern"].set(mode)
+    faces.reg["pattern.1.mode"].set(mode)
     faces.frame()
     for k, i in enumerate(INPUTS):
-        assert f"pattern.mod.{k}" in faces.rects, i.name    # the slider
+        assert f"pattern.1.mod.{k}" in faces.rects, i.name    # the slider
         assert f"neutral.pattern.mod.{k}" in faces.rects
         assert patterns.effect(mode, k) in faces.texts, (i.name, patterns.effect(mode, k))
     assert f"inputs · {MODES[mode].name}" in faces.texts

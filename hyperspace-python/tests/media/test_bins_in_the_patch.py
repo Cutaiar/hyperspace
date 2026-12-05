@@ -63,7 +63,7 @@ def test_a_saved_patch_loads_its_bins_back_and_one_without_them_empties_every_bi
     doc = rig.loaded_patch.document("x")
     assert doc[loadable.MEDIA_KEY] == {"channels": {"a": ["shared:loops/tunnel.mp4"]}}
     assert doc["values"]["channel.a.slot"] == 0
-    for pid, v in (("channel.b.rate", 2.0), ("view.media_alpha", 0.5)):
+    for pid, v in (("channel.b.rate", 2.0), ("pattern.1.media_alpha", 0.5)):
         rig.reg[pid].set(v)
         assert rig.loaded_patch.document("x")["values"][pid] == v, pid
     media.assign("a", 2, "local:x.png")

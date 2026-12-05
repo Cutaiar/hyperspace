@@ -316,7 +316,7 @@ def test_a_presented_guide_goes_on_at_its_hands_nodes_opacity(ctx, alpha):
                          {"from": "scene", "to": "output.all.image"},
                          {"from": "scene", "to": "output.all.hands"},
                          {"from": "hands.1.layer", "to": "output.all.guide"},
-                         {"from": "pattern", "to": "shape.1.faces"},
+                         {"from": "pattern.1", "to": "shape.1.faces"},
                          {"from": "hands.1", "to": "scene.geometry"},
                          {"from": "hands.1", "to": "hands.1.layer.hands"}]}
     spec = G.read_graph(section)

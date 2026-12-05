@@ -113,7 +113,7 @@ def _cut_frame(ctx, wires, nodes, delay=False):
     r.ghost_of("hands.1").state.on = False
     spec = G.read_graph({"frame": "wired", "nodes": nodes,
                          "wires": [{"from": "shape.1", "to": "scene.geometry"},
-                                   {"from": "pattern", "to": "shape.1.faces"}, *wires]},
+                                   {"from": "pattern.1", "to": "shape.1.faces"}, *wires]},
                         effects=set(r.fx.state.specs))
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()

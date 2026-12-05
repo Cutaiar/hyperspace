@@ -265,7 +265,7 @@ def test_the_default_map_is_sorted_by_the_layer_tables():
     # the patch layer's device knobs: SCENE on 1–4, 5–8 dark
     assert [(b.number, b.target) for b in rows if b.layer == "preset" and b.kind == "cc"
             and b.number in apc40.DEVICE_KNOBS] == list(zip(apc40.DEVICE_KNOBS, apc40.SCENE))
-    assert apc40.SCENE == ("shape.1.depth4", "shape.1.yaw", "shape.1.pitch", "view.pattern")
+    assert apc40.SCENE == ("shape.1.depth4", "shape.1.yaw", "shape.1.pitch", "pattern.1.mode")
     # QUANT is invariant, and so is the patch row
     assert have[(f"note:0:{apc40.N_QUANT}", "preset.next")] is None
     assert {have[(f"note:{k}:{apc40.N_CLIP[0]}", "preset.select")] for k in range(8)} == {None}

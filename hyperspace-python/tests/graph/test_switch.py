@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from lifted import lifted
+from support.faces_view import faces_view
 from support.graph_faces import _draw, _faces, _fbo, _px
 from support.graph_faces import _renderer as faces_renderer
 from support.graph_switch import BLUE, Still, _centre, _empty, _media, _rgba
@@ -123,19 +124,19 @@ def test_the_switch_shows_its_selected_input_and_its_ground_when_off(ctx):
     switch into output 1's picture: the centre is red at `select` 1, blue at
     2, the black ground at off."""
     spec = G.read_graph(section(("channel.a", "switch.1.in1"), ("channel.c", "switch.1.in3"),
-                                ("switch.1", "pattern.media"), ("pattern", "shape.1.faces"),
+                                ("switch.1", "pattern.1.media"), ("pattern.1", "shape.1.faces"),
                                 ("shape.1", "scene.geometry"), ("scene", "output.all.image"),
                                 nodes=[SWITCH]))
     assert not spec.notes
     w = spec.wiring()
-    assert G.Wire("channel.a", "switch.1.in1") in w.wires and G.Wire("switch.1", "pattern.media") \
+    assert G.Wire("channel.a", "switch.1.in1") in w.wires and G.Wire("switch.1", "pattern.1.media") \
         in w.wires
     g = G.build_graph([View(Switches(), (64, 48))], wired_wiring(w))
     sw = g.nodes["switch.1"]
     assert isinstance(sw, G.SwitchNode)
     assert sw.inputs["in1"] is g.nodes["channel.a"] and sw.inputs["in3"] is g.nodes["channel.c"]
     assert sw.inputs["in2"] is None
-    assert g.nodes["pattern"].inputs["media"] is sw
+    assert g.nodes["pattern.1"].inputs["media"] is sw
 
     m = _media(a=Still(_rgba(16, 9, RED)), b=Still(_rgba(16, 9, BLUE)))
     r = _renderer(ctx, m, [("channel.a", "switch.1.in1"), ("channel.b", "switch.1.in2"),
@@ -183,7 +184,7 @@ def test_only_the_picked_branch_is_made_and_a_move_is_no_rebuild(ctx):
     # fresh renderer: the scene behind input 1 is not run, so the cover is not
     # drawn (at the scene's 0 × 0) — input 2 shows
     r = _renderer(ctx, _media(b=Still(_rgba(16, 9, BLUE))),
-                  [("shape.1", "scene.geometry"), ("pattern", "shape.1.faces"),
+                  [("shape.1", "scene.geometry"), ("pattern.1", "shape.1.faces"),
                    ("scene", "cut.1.image"), ("scene.cover", "cut.1.mask"),
                    ("cut.1", "switch.1.in1"), ("channel.b", "switch.1.in2"),
                    ("switch.1", "output.1.image")],
@@ -203,11 +204,10 @@ def test_a_route_drives_select_and_goes_dormant_when_the_switch_goes(ctx):
     from hyperspace import graphview
     from hyperspace.lfo import SHAPES
     from hyperspace.routing import Binding
-    from hyperspace.view import ViewState
 
     m = _media(a=Still(_rgba(16, 9, RED)), b=Still(_rgba(16, 9, GREEN)),
                c=Still(_rgba(16, 9, BLUE)))
-    view = ViewState(lines=False, points=False, faces=False)
+    view = faces_view(lines=False, points=False, faces=False)
     app = _app(m, view)
     doc = {"schema": "hyperspace.preset/5", "name": "lfo-switch",
            "values": {"switch.1.select": 2},
@@ -238,7 +238,7 @@ def test_a_route_drives_select_and_goes_dormant_when_the_switch_goes(ctx):
     assert colours == ["red" if v == 1 else "blue" for v in seen], (seen, colours)
 
     m = _media(a=Still(_rgba(16, 9, RED)))
-    view = ViewState(lines=False, points=False, faces=False)
+    view = faces_view(lines=False, points=False, faces=False)
     app = _app(m, view)
     doc = {"schema": "hyperspace.preset/5", "name": "two", "values": {"switch.2.select": 1},
            "graph": section(("channel.a", "switch.2.in1"),
@@ -272,7 +272,7 @@ def test_a_branch_reading_nothing_leaves_the_faces_the_pattern(ctx):
     """The channel feeding the faces has nothing (an empty
     slot), or loses its feed mid-show: the faces show the pattern that
     frame — the faces-unwired frame — never black."""
-    s = _faces(pattern=2)
+    s = _faces(mode=2)
     unwired = _draw(ctx, faces_renderer(ctx, _media()), s)[0]
     assert unwired[..., :3].max() > 40
     pairs = [("media.a", "hueturn.2.image"), ("hueturn.2", "shape.1.faces")]

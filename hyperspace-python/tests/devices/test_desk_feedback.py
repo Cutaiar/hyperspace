@@ -58,8 +58,8 @@ def test_a_ring_shows_the_base_and_never_chases_a_performer(rig):
     # without smoothing sends, on the same poll, never the base in flight, so
     # the encoder is left where the hand has it. The whole turn's ring
     # messages are the ones smoothing-off sends.
-    mix = reg["view.pattern_mix"]
-    row = next(x for x in rig.midi.bindings if x.target == "view.pattern_mix")
+    mix = reg["pattern.1.mix"]
+    row = next(x for x in rig.midi.bindings if x.target == "pattern.1.mix")
     turn = [70, 71, 73, 76, 80, 90, 127, 126, 64, 63, 0]
 
     def play(seconds):

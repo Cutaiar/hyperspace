@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from support.faces_view import faces_view
 from support.field_wire import _views
 from support.graph_faces import _faces, _fbo, _px
 
@@ -37,7 +38,7 @@ from ._12 import (
 
 moderngl = pytest.importorskip("moderngl")
 
-FIELD_INTO = {"tofield": [("pattern", "tofield.1.image")],
+FIELD_INTO = {"tofield": [("pattern.1", "tofield.1.image")],
               "waveform": [("rings.1", "waveform.1.image")],
               "combine": [("rings.1", "combine.1.image"), ("line.1", "combine.1.field")],
               "cellaction": [("cells.1", "waveform.1.image"), ("waveform.1", "cellaction.1.image"),
@@ -295,7 +296,6 @@ def test_every_field_maker_shows_on_the_faces(ctx, name):
     compiles there, the frame draws with no GL error, and the faces are not
     the faces without it."""
     from hyperspace.render import Renderer
-    from hyperspace.view import ViewState
 
     base, _ = face_frame(ctx, FxState())
     st = FxState()
@@ -309,7 +309,7 @@ def test_every_field_maker_shows_on_the_faces(ctx, name):
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((FW, FH))])
     r = Renderer(ctx, fx=st)
     r.wiring = wired_wiring(G.Wiring(wires=tuple(wires)))
-    s = ViewState(shape=10, faces=True, pattern=2, bright=1.3)
+    s = faces_view(shape=10, faces=True, mode=2, bright=1.3)
     s.ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
     for k in range(3):
         fbo.use()

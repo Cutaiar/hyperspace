@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from support.faces_view import faces_view, pattern_state
 from support.outputs import history
 from support.params import make
 
@@ -16,7 +17,7 @@ from hyperspace import patterns
 from hyperspace.fx import FxState
 from hyperspace.patterns import INPUTS, MODES, N_INPUTS
 from hyperspace.render import render_offscreen
-from hyperspace.view import ViewState
+from hyperspace.view import pattern_of
 from render._8 import (
     FH,
     FW,
@@ -70,7 +71,7 @@ def tiles():
     def tile(mode, k=0, v=1.0, fid=FID, t=T):
         mods = [1.0] * N_INPUTS
         mods[k] = v
-        s = ViewState(pattern=mode, pattern_mod=mods)
+        s = faces_view(mode=mode, mod=mods)
         return r.pattern_tile(s, 64, t, fid).astype(float)
 
     yield tile
@@ -83,15 +84,15 @@ def grows(early: float, late: float, floor: float) -> bool:
 
 def pattern_ups(tmp_path) -> list[float]:
     """Each pattern input's value a `PATTERN_FRACTION` of one detent up from
-    the design (1.0): the detent the registry's own `pattern.mod.<k>`
+    the design (1.0): the detent the registry's own `pattern.1.mod.<k>`
     steps (`Param.step`), on a registry built as the app builds it."""
     reg, view = make(tmp_path)[:2]
     ups = []
     for k in range(patterns.N_INPUTS):
-        view.pattern_mod[k] = 1.0
-        reg[f"pattern.mod.{k}"].step(1)
-        ups.append(1.0 + (view.pattern_mod[k] - 1.0) * PATTERN_FRACTION)
-        view.pattern_mod[k] = 1.0
+        pattern_of(view).mod[k] = 1.0
+        reg[f"pattern.1.mod.{k}"].step(1)
+        ups.append(1.0 + (pattern_of(view).mod[k] - 1.0) * PATTERN_FRACTION)
+        pattern_of(view).mod[k] = 1.0
     return ups
 
 
@@ -126,7 +127,7 @@ def face_frame(ctx, fx: FxState, frames: int = 3, pattern: int = 2, faces: tuple
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H))])
     r = Renderer(ctx, fx=fx)
     r.wiring = wired_wiring(faces_run(*faces))
-    s = ViewState(shape=10, faces=True, pattern=pattern, bright=1.3)
+    s = faces_view(shape=10, faces=True, mode=pattern, bright=1.3)
     s.ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
     for k in range(frames):
         fbo.use()
@@ -172,18 +173,18 @@ def test_the_face_target_keeps_an_opaque_grounds_alpha(ctx):
         for cut in (True, False):
             r = renderer(1.0, face_map)
             r.cut_through = cut
-            got = _fdraw(ctx, r, _face_view(pattern=2, lines=True))
+            got = _fdraw(ctx, r, _face_view(mode=2, lines=True))
             assert r.face_pic.tex is not None and r.face_error == ""
             assert got[..., :3].max() > 40
             assert (got[..., 3] == 255).all(), (face_map, cut)
         ground = round(0.6 * 255)
         r = renderer(0.6, face_map)
         r.cut_through = True
-        on = _fdraw(ctx, r, _face_view(pattern=2))
+        on = _fdraw(ctx, r, _face_view(mode=2))
         inside = _cover(ctx, r)
         r = renderer(0.6, face_map)
         r.cut_through = False
-        off = _fdraw(ctx, r, _face_view(pattern=2))
+        off = _fdraw(ctx, r, _face_view(mode=2))
         assert (on[~inside][:, 3] == ground).all() and (off[~inside][:, 3] == ground).all()
         assert on[inside][:, 3].min() < ground - 4            # the desktop shows through a fill
         assert off[..., 3].min() >= ground                    # never below the ground
@@ -191,7 +192,7 @@ def test_the_face_target_keeps_an_opaque_grounds_alpha(ctx):
     plain = Renderer(ctx)
     plain.bg_alpha = 0.6
     assert plain.cut_through
-    assert _fdraw(ctx, plain, _face_view(pattern=2))[..., 3].min() < ground - 4
+    assert _fdraw(ctx, plain, _face_view(mode=2))[..., 3].min() < ground - 4
 
 
 @pytest.mark.slow
@@ -252,10 +253,10 @@ def test_bitmap_layer(ctx):
 
     card = CardMedia(np.full((8, 8, 4), (40, 220, 60, 255), dtype=np.uint8))
     base = render_offscreen(
-        ViewState(shape=3, ang=list(VIEW["ang"]), faces=True), 600, 400, ctx=ctx
+        faces_view(shape=3, ang=list(VIEW["ang"]), faces=True), 600, 400, ctx=ctx
     )
     lit = render_offscreen(
-        ViewState(shape=3, ang=list(VIEW["ang"]), faces=True),
+        faces_view(shape=3, ang=list(VIEW["ang"]), faces=True),
         600, 400, ctx=ctx, media=card, wiring=_on_faces("a"),
     )
     assert np.abs(lit.astype(int) - base.astype(int)).mean() > 0.005, (
@@ -263,14 +264,14 @@ def test_bitmap_layer(ctx):
     )
     # the alpha fader at 0 removes the layer entirely
     faded = render_offscreen(
-        ViewState(shape=3, ang=list(VIEW["ang"]), faces=True, media_alpha=0.0),
+        faces_view(shape=3, ang=list(VIEW["ang"]), faces=True, media_alpha=0.0),
         600, 400, ctx=ctx, media=card, wiring=_on_faces("a"),
     )
     assert np.array_equal(faded, base)
     # a channel with nothing on it (b), and no channels at all: the plain faces
     for media in (card, None):
         empty = render_offscreen(
-            ViewState(shape=3, ang=list(VIEW["ang"]), faces=True),
+            faces_view(shape=3, ang=list(VIEW["ang"]), faces=True),
             600, 400, ctx=ctx, media=media, wiring=_on_faces("b"),
         )
         assert np.array_equal(empty, base)
@@ -449,10 +450,10 @@ def test_with_nothing_on_the_faces_no_face_pass_runs_and_the_frame_is_the_old_on
     from hyperspace.render import FACE_PIC, Renderer
 
     card = _card()
-    views = ({"pattern": 2}, {"pattern": 5, "shape": 10},
-             {"bitmap": card, "media_scale": 0.9}, {"bitmap": card, "pattern": 2, "media_mode": 1},
-             {"pattern": 2, "instances": 4, "zoom": 0.6, "inst_motion": 1},
-             {"pattern": 3, "lines": True, "points": True, "cut_through": False})
+    views = ({"mode": 2}, {"mode": 5, "shape": 10},
+             {"bitmap": card, "media_scale": 0.9}, {"bitmap": card, "mode": 2, "media_path": 1},
+             {"mode": 2, "instances": 4, "zoom": 0.6, "inst_motion": 1},
+             {"mode": 3, "lines": True, "points": True, "cut_through": False})
     for bg_alpha, samples in ((1.0, 0), (0.0, 0), (1.0, 4)):
         if samples and ctx.info["GL_MAX_SAMPLES"] < samples:
             continue
@@ -468,13 +469,13 @@ def test_with_nothing_on_the_faces_no_face_pass_runs_and_the_frame_is_the_old_on
         assert _unused(new)
 
     old = _freeze_faces(ctx, _carded(Renderer(ctx), card))
-    want = _fdraw(ctx, old, _face_view(card, pattern=2))
+    want = _fdraw(ctx, old, _face_view(card, mode=2))
     off = _aimed("plasma", "kaleido")
     off.values["plasma.1"]["on"] = off.values["kaleido.1"]["on"] = False
     dry_one = _aimed("plasma", mix=0.0)
     for what, fx in (("off", off), ("its mix 0", dry_one), ("none", FxState())):
         r = _carded(Renderer(ctx, fx=fx), card)
-        assert np.array_equal(_fdraw(ctx, r, _face_view(card, pattern=2)), want), what
+        assert np.array_equal(_fdraw(ctx, r, _face_view(card, mode=2)), want), what
         assert _unused(r) and r.face_error == "", what
     # faces off, and no copies: an effect aimed at the faces and on runs nothing
     for kw in ({"faces": False, "lines": True}, {"instances": 0, "lines": True}):
@@ -490,28 +491,28 @@ def test_with_nothing_on_the_faces_no_face_pass_runs_and_the_frame_is_the_old_on
     r = Renderer(ctx, fx=fx)
     calls = []
     _count_pictures(r, calls)
-    _fdraw(ctx, r, _face_view(pattern=2), frames=3)
+    _fdraw(ctx, r, _face_view(mode=2), frames=3)
     assert _unused(r) and calls == [] and r.fx.size == (FW, FH)
     fx.values["plasma.1"]["on"] = True
-    _fdraw(ctx, r, _face_view(pattern=2), frames=2)
+    _fdraw(ctx, r, _face_view(mode=2), frames=2)
     assert len(calls) == 2
     assert r.face_pic.tex.size == (FACE_PIC, FACE_PIC) and r.face_pic.tex.components == 4
     assert list(r._pools) == [(FACE_PIC, FACE_PIC)] and len(r._pools[(FACE_PIC, FACE_PIC)]) == 2
     assert FACE_PIC == 1024
     pic = r.face_pic.tex
-    _fdraw(ctx, r, _face_view(pattern=2), w=200, h=120)      # never resized with the window
+    _fdraw(ctx, r, _face_view(mode=2), w=200, h=120)      # never resized with the window
     assert r.face_pic.tex is pic and pic.size == (FACE_PIC, FACE_PIC)
 
     # draw_scene is the scene pass alone: no face picture, also right after a
     # frame that showed one
     card = _card()
-    s = _face_view(card, pattern=2)
+    s = _face_view(card, mode=2)
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((FW, FH))])
     plain = _wire(_carded(Renderer(ctx), card), s)
     _direct(ctx, plain, s, fbo, FW, FH, 2.0)
     want = _rgba(ctx, fbo, FW, FH)
     r = _carded(Renderer(ctx, fx=_aimed("plasma", "kaleido")), card)
-    shown = _fdraw(ctx, r, _face_view(card, pattern=2))
+    shown = _fdraw(ctx, r, _face_view(card, mode=2))
     assert r.face_pic.tex is not None and r._pic is None
     _direct(ctx, r, s, fbo, FW, FH, 2.0)
     got = _rgba(ctx, fbo, FW, FH)
@@ -559,16 +560,16 @@ def test_hue_turns_the_palette_and_keeps_the_shape(tiles, mode):
 
 @pytest.mark.slow
 def test_pattern_mod_uniform_react(ctx):
-    """The patterns read u_mod[] — ViewState.pattern_mod, the pattern.mod.*
+    """The patterns read u_mod[] — the pattern node's `mod`, the pattern.1.mod.*
     params a lane is routed to (routing.py); the draw takes nothing else."""
     quiet = render_offscreen(
-        ViewState(shape=3, ang=list(VIEW["ang"]), faces=True, pattern=1,
-                  pattern_mod=[0.1] * 8),
+        faces_view(shape=3, ang=list(VIEW["ang"]), faces=True, mode=1,
+                  mod=[0.1] * 8),
         600, 400, ctx=ctx,
     )
     loud = render_offscreen(
-        ViewState(shape=3, ang=list(VIEW["ang"]), faces=True, pattern=1,
-                  pattern_mod=[2.0] * 8),
+        faces_view(shape=3, ang=list(VIEW["ang"]), faces=True, mode=1,
+                  mod=[2.0] * 8),
         600, 400, ctx=ctx,
     )
     assert np.abs(loud.astype(int) - quiet.astype(int)).mean() > 0.001, (
@@ -581,11 +582,11 @@ def test_pattern_modes_render(ctx):
     from hyperspace.params import PATTERNS
 
     flat = render_offscreen(
-        ViewState(shape=3, ang=list(VIEW["ang"]), faces=True, pattern=0), 600, 400, ctx=ctx
+        faces_view(shape=3, ang=list(VIEW["ang"]), faces=True, mode=0), 600, 400, ctx=ctx
     )
     for mode in range(1, len(PATTERNS)):
         img = render_offscreen(
-            ViewState(shape=3, ang=list(VIEW["ang"]), faces=True, pattern=mode),
+            faces_view(shape=3, ang=list(VIEW["ang"]), faces=True, mode=mode),
             600, 400, ctx=ctx,
         )
         assert ctx.error == "GL_NO_ERROR"
@@ -615,7 +616,7 @@ def test_the_factory_routes_put_lane_i_on_input_i():
     from hyperspace.bands import BANDS
 
     rows = {b.source: b.target for b in legacy6_routes() if b.target.startswith("pattern.")}
-    assert rows == {f"lane:{i}": f"pattern.mod.{i}" for i in range(len(BANDS))}
+    assert rows == {f"lane:{i}": f"pattern.1.mod.{i}" for i in range(len(BANDS))}
     assert len(BANDS) == 6 and patterns.HUE == 6 and patterns.SPREAD == 7
 
 
@@ -662,7 +663,7 @@ def test_every_input_of_every_pattern_steps_the_same_an_hour_in(ctx, tmp_path):
     def tile(mode: int, k: int, v: float, t: float) -> np.ndarray:
         mods = [1.0] * patterns.N_INPUTS
         mods[k] = v
-        return r.pattern_tile(ViewState(pattern=mode, pattern_mod=mods), PATTERN_SIZE, t,
+        return r.pattern_tile(faces_view(mode=mode, mod=mods), PATTERN_SIZE, t,
                               5.0).astype(float)
     bad = {f"{patterns.MODES[mode].name} {k}": (round(e, 2), round(l, 2))
            for mode in range(1, len(patterns.MODES))
@@ -679,13 +680,13 @@ def test_moving_speed_changes_the_rate_and_never_jumps_the_clock():
 
     r = Renderer.__new__(Renderer)          # the clock needs no GL
     r._ptime, r._ptime_at = 0.0, None
-    s = ViewState()
+    s = faces_view()
     assert r._pattern_clock(s, 600.0) == 600.0            # the first frame anchors
     assert r._pattern_clock(s, 600.0) == 600.0            # a second pass, same frame
-    s.pattern_mod[patterns.SPEED] = 2.0
+    pattern_state(s).mod[patterns.SPEED] = 2.0
     assert r._pattern_clock(s, 600.0) == 600.0            # no jump where it changed
     assert r._pattern_clock(s, 601.0) == pytest.approx(602.0)
-    s.pattern_mod[patterns.SPEED] = 0.0
+    pattern_state(s).mod[patterns.SPEED] = 0.0
     assert r._pattern_clock(s, 640.0) == pytest.approx(602.0)   # frozen where it was
     assert r._pattern_clock(s, 3.0) == 0.0                # a clock run back re-anchors
 
@@ -705,7 +706,7 @@ def test_only_meter_and_pulse_read_the_bands_and_they_show_them():
         loud = (0.85, 0.9, 0.3, 0.35, 0.45, 0.8)
         reads = {patterns.NAMES.index("meter"), patterns.NAMES.index("pulse")}
         for mode in range(1, len(MODES)):
-            s = ViewState(pattern=mode)
+            s = faces_view(mode=mode)
             r.bands = ()
             quiet = r.pattern_tile(s, 64, T, FID).astype(float)
             r.bands = loud
@@ -717,7 +718,7 @@ def test_only_meter_and_pulse_read_the_bands_and_they_show_them():
             else:
                 assert d == 0.0, MODES[mode].name
         # METER: a band's wedge lights out from the hub as far as it reads
-        meter = ViewState(pattern=patterns.NAMES.index("meter"))
+        meter = faces_view(mode=patterns.NAMES.index("meter"))
         r.bands = (1.0, 0, 0, 0, 0, 0)
         one = r.pattern_tile(meter, 96, 0.0, 0.0).astype(float)
         r.bands = (0.0,) * 6
@@ -744,7 +745,7 @@ def test_pulses_hats_still_sparkle_hours_into_a_set():
     try:
         r = Renderer(ctx)
         r.bands = (0.0, 0.0, 0.0, 0.0, 0.0, 0.5)          # the hats alone
-        s = ViewState(pattern=patterns.NAMES.index("pulse"))
+        s = faces_view(mode=patterns.NAMES.index("pulse"))
 
         def lit(t):                                       # the ice-cyan points' share
             img = r.pattern_tile(s, 128, t, 0.0).astype(float)

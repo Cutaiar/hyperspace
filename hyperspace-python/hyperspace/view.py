@@ -1,4 +1,4 @@
-"""The view — the live object the shape's params (`shape.1.*`) and the faces' write.
+"""The view — the live object the shape's params (`shape.1.*`) write, and the node store.
 
 `ViewState` mirrors the reference's S object (its render-relevant fields),
 holds every id-rule node's and effect node's state in its one store (`ViewState.nodes`, the
@@ -33,7 +33,7 @@ from .geometry import (
     view_angles,
 )
 
-N_MOD = 8   # pattern.mod.* inputs the face shader reads as u_mod[N_MOD]
+N_MOD = 8   # pattern.1.mod.* inputs the face shader reads as u_mod[N_MOD]
 RED = (1.0, 43 / 255, 43 / 255)   # the points' colour, and the panel's one accent (ui.RED)
 
 # The periods the integrated phases wrap at — a whole period
@@ -147,11 +147,15 @@ class SwitchState:
 # (`node_owner`). A keyed node's black is clear is stored under
 # `<node id>.key` (`key_state_id`), its knobs `<node id>.key.<knob>`.
 ID_RULE_KINDS = ("composite", "switch", "delay", "resize", "matte", "cut", "segment",
-                 "handmask", "bodymask", "cloud", "shape")
+                 "handmask", "bodymask", "cloud", "shape", "pattern")
 # the shape node, `shape.1`: a frame holds one (`patches.ONE_PER_FRAME`), and its
 # params are `shape.1.<key>` (its form, look, spin, pose, fractal controls)
 SHAPE_KIND = "shape"
 SHAPE = "shape.1"
+# the faces pattern node, `pattern.1`: a frame holds one (`patches.ONE_PER_FRAME`),
+# its params `pattern.1.<key>` over its `PatternState` in `ViewState.nodes`
+PATTERN_KIND = "pattern"
+PATTERN = "pattern.1"
 # a keyed node's black is clear knobs, in the panel's order
 KEY_KNOBS = ("level", "soft", "measure", "feather", "keep", "invert", "ramp")
 _ID_RULE_PARAM = re.compile(rf"(?:{'|'.join(ID_RULE_KINDS)})\.[1-9][0-9]*(?=\.)")
@@ -206,6 +210,11 @@ _OLD_SHAPE_IDS = frozenset({
                             "faces_opacity", "three_d", "rotate")),
     *(f"{head}.{p}" for head in ("view.plane", "rot.rate", "rot.phase")
       for p in ("XY", "XZ", "YZ", "XW", "YW", "ZW"))})
+# the faces pattern's params before the rule (`before_id_rule`; its inputs'
+# `pattern.mod.<k>` is a bare id-rule kind's, as `delay.hz` is)
+_OLD_PATTERN_IDS = frozenset({"view.pattern", "view.pattern_mix",
+                              *(f"view.media_{k}" for k in ("alpha", "scale", "mode", "amp",
+                                                            "rate"))})
 # effect files met beyond the shipped folder (`note_effect_files`: a test
 # rig's own folder, a file added while the app runs)
 _NOTED: set[str] = set()
@@ -255,12 +264,14 @@ def before_id_rule(pid: object) -> bool:
     param of this build has such an id; a stored one is the migration's to
     lift (`tools/migration/idrule.py`). So is a hands node's under `ghost`
     (`ghost.alpha`, `ghost.2.alpha`, the room's `ghost.mirror`), a
-    channel's under `media` (`media.a.rate`) and the shape's under `view`,
+    channel's under `media` (`media.a.rate`), the shape's under `view`,
     `rot` and `camera` (`view.bright`, `rot.rate.XY`, `camera.zoom`,
-    `fx.face_map`: `tools/migration/shapeids.py`)."""
+    `fx.face_map`: `tools/migration/shapeids.py`) and the faces pattern's
+    under `view` and a bare `pattern` (`view.pattern`, `view.media_alpha`,
+    `pattern.mod.0`: `tools/migration/patternids.py`)."""
     if not isinstance(pid, str):
         return False
-    if pid in _OLD_SHAPE_IDS:
+    if pid in _OLD_SHAPE_IDS or pid in _OLD_PATTERN_IDS:
         return True
     head, dot, rest = pid.partition(".")
     if head == "ghost" and dot and rest:
@@ -520,10 +531,44 @@ class SegmentState:
 
 
 @dataclass
+class PatternState:
+    """The faces pattern node's values (`pattern.1.*`: `params.declare_nodes`),
+    read once a frame by the renderer (`ViewState.nodes`, `pattern_of`):
+    `mode` the pattern (an index into `patterns.MODES`, 0 the flat fill), `mix`
+    the flat ↔ pattern blend, `mod` the eight pattern inputs
+    (`pattern.1.mod.<k>`, 1.0 the un-driven look), and the media layer over
+    the pattern — the picture wired into `pattern.1.media` — at `media_alpha`,
+    `media_scale` wide (face-UV units: the face spans 1.0), moving on the
+    path `media_path` (0 still, 1 orbit, 2 figure-8, 3 sway:
+    `params.MEDIA_PATHS`) `media_amp` from the
+    face centre at `media_rate` rad/s. `media_phase` is the path's phase,
+    `media_rate` integrated by the host (`ViewState.integrate`): no param,
+    never saved. A value, never a rebuild."""
+
+    mode: int = 0
+    mix: float = 1.0
+    media_alpha: float = 1.0
+    media_scale: float = 0.9
+    media_path: int = 0
+    media_amp: float = 0.15
+    media_rate: float = 1.0
+    media_phase: float = 0.0
+    mod: list[float] = field(default_factory=lambda: [1.0] * N_MOD)
+
+
+def pattern_of(s: Any) -> PatternState:
+    """The faces pattern's state in view `s`'s store (`PATTERN`); a fresh
+    one — the un-driven pattern, its layer at its defaults — while the
+    graph holds no pattern node."""
+    got = getattr(s, "nodes", {}).get(PATTERN)
+    return got if got is not None else PatternState()
+
+
+@dataclass
 class ViewState(writes.Observed):
     """The deck's live look: the node store (`nodes`) and, beside it, the
-    shape node's values (`shape.1.*`: its form, look, spin and pose), the
-    faces' and the copies' — the fields the renderer reads."""
+    shape node's values (`shape.1.*`: its form, look, spin and pose) and
+    the copies' — the fields the renderer reads."""
 
     shape: int = 3
     speed: float = 0.30
@@ -599,18 +644,6 @@ class ViewState(writes.Observed):
     # host (integrate), so a step on the rate changes how fast the field
     # moves and never where it is; not a param, never saved
     inst_phase: float = 0.0
-    pattern: int = 0             # face pattern mode (0 = flat fill)
-    pattern_mix: float = 1.0     # flat ↔ pattern blend
-    # a media channel over the face pattern, with its alpha, size and path.
-    # Which channel is the loadable patch graph's wire into `pattern.media`
-    media_alpha: float = 1.0     # its opacity fader
-    media_scale: float = 0.9     # its width, face-UV units (face spans 1.0)
-    media_mode: int = 0          # its path: 0 still, 1 orbit, 2 fig-8, 3 sway
-    media_amp: float = 0.15      # path amplitude about the face centre, UV units
-    media_rate: float = 1.0      # path angular rate, rad/s
-    # the path's phase, rad — media_rate integrated by the
-    # host, as inst_phase; not a param, never saved
-    media_phase: float = 0.0
     # each node's state by the id its params hang under (`switch.1`, a
     # keyed node's `<node>.key`, an effect node's `acid.1`, a hands node's
     # `hands.1`, its `ghost.GhostState`), declared from
@@ -622,12 +655,10 @@ class ViewState(writes.Observed):
     # from the loadable patch's graph: params.declare_scenes) — scene name → its
     # eye; the first scene's is this view's `eye_*`
     eyes: dict[str, EyeState] = field(default_factory=dict)
-    # modulation targets (params.py shape.1.rate.* / pattern.mod.*): per-plane
-    # rate multipliers and the face patterns' inputs — 1.0 is the undriven
-    # look; an audio lane routed to them (routing.py) is what the reference
-    # called PLANEDRIVE and u_bands (here the u_mod[8] uniform)
+    # modulation targets (params.py shape.1.rate.*): per-plane rate
+    # multipliers — 1.0 is the undriven look; an audio lane routed to them
+    # (routing.py) is what the reference called PLANEDRIVE
     rate: list[float] = field(default_factory=lambda: [1.0] * 6)
-    pattern_mod: list[float] = field(default_factory=lambda: [1.0] * N_MOD)
 
     def seed_phases(self, t: float) -> None:
         """Set the field's and the media path's phases as if their rates had
@@ -637,10 +668,11 @@ class ViewState(writes.Observed):
         golden harness, the shot tools): seeded at t, then `integrate(dt)`
         each frame, the phase is (t + k·dt) · rate at a constant rate."""
         self.inst_phase = (t * self.inst_rate) % INST_PERIOD
-        self.media_phase = (t * self.media_rate) % MEDIA_PERIOD
         for c in self.nodes.values():          # each cloud's copies, as the shape's
             if isinstance(c, CloudState):
                 c.inst_phase = (t * c.inst_rate) % INST_PERIOD
+            elif isinstance(c, PatternState):  # the pattern's media path
+                c.media_phase = (t * c.media_rate) % MEDIA_PERIOD
 
     def selects(self) -> dict[str, int]:
         """Each switch's pick, switch id → 0 off, 1–8 its input: what the
@@ -666,10 +698,11 @@ class ViewState(writes.Observed):
         so it never grows. They run whether or not the turn is playing, as
         the wall clock they replace did."""
         self.inst_phase = (self.inst_phase + dt * self.inst_rate) % INST_PERIOD
-        self.media_phase = (self.media_phase + dt * self.media_rate) % MEDIA_PERIOD
         for c in getattr(self, "nodes", {}).values():    # each cloud's, as the shape's
             if isinstance(c, CloudState):
                 c.inst_phase = (c.inst_phase + dt * c.inst_rate) % INST_PERIOD
+            elif isinstance(c, PatternState):            # the pattern's media path
+                c.media_phase = (c.media_phase + dt * c.media_rate) % MEDIA_PERIOD
         if self.three_d != self.held:
             R = rot_matrix(self.ang)
             T = rot_matrix([*self.ang[:3], 0.0, 0.0, 0.0])
