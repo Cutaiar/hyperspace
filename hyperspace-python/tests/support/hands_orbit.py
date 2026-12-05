@@ -46,9 +46,9 @@ def write(path, script, at=(40.0, 200.0, 0.0)):
 
 def orbit_rows(table, *rows):
     for b in list(table.bindings):
-        if b.target in ("camera.yaw", "camera.pitch"):
+        if b.target in ("shape.1.yaw", "shape.1.pitch"):
             table.remove(b)
-    for b in rows or (Binding(YAW, "camera.yaw", TURN_OP, when=GRAB),):
+    for b in rows or (Binding(YAW, "shape.1.yaw", TURN_OP, when=GRAB),):
         table.add(b)
 
 
@@ -56,7 +56,7 @@ class Run:
     """A script through the real path; `yaw[k]` the camera's base after frame
     k, in degrees, and `value[k]` what it shows."""
 
-    def __init__(self, app, tmp_path, script, *, target="camera.yaw", steps=None, each=None,
+    def __init__(self, app, tmp_path, script, *, target="shape.1.yaw", steps=None, each=None,
                  **kw):
         p = app.reg[target]
         self.yaw, self.value = [], []
@@ -78,6 +78,6 @@ class Run:
 def app(tmp_path):
     a = make_app(tmp_path)
     orbit_rows(a.table)
-    a.reg["camera.yaw"].set(0.0)
-    a.reg["camera.pitch"].set(0.0)
+    a.reg["shape.1.yaw"].set(0.0)
+    a.reg["shape.1.pitch"].set(0.0)
     return a

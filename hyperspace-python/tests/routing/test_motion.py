@@ -261,9 +261,9 @@ def test_copy_on_air_to_off_air_carries_what_the_rows_remember(copy_rig):
     meta, one, two, r = rig.meta, rig.one, rig.two, rig.r
     one.router.names["hand"] = {YAW.partition(":")[2]: 0, "right.grab": 1}
     smooth = one.table.add_modifier("smooth", [YAW], one.reg, release=0.6)
-    one.table.add(Binding(YAW, "view.bright", "push", 1.0, motion=Motion("follow", atk=0.3, rel=0.3)))
-    one.table.add(Binding(smooth.address, "camera.pan.x", "push", 1.0))
-    one.table.add(Binding(YAW, "camera.yaw", "turn", 1.0, when="hand:right.grab"))
+    one.table.add(Binding(YAW, "shape.1.bright", "push", 1.0, motion=Motion("follow", atk=0.3, rel=0.3)))
+    one.table.add(Binding(smooth.address, "shape.1.position.x", "push", 1.0))
+    one.table.add(Binding(YAW, "shape.1.yaw", "turn", 1.0, when="hand:right.grab"))
     yaw = [0.0]
 
     def frame():
@@ -278,10 +278,10 @@ def test_copy_on_air_to_off_air_carries_what_the_rows_remember(copy_rig):
         yaw[0] = 0.2 + 0.01 * k
         frame()
     meta.copy_on_air()
-    ids = ("view.bright", "camera.pan.x", "camera.yaw")
+    ids = ("shape.1.bright", "shape.1.position.x", "shape.1.yaw")
     for k in range(10):                  # no restart: each deck carries on as the other does
         yaw[0] = 0.45 + 0.02 * k
         frame()
         for pid in ids:
             assert two.reg[pid].value == one.reg[pid].value, (pid, k)
-    assert one.reg["camera.yaw"].base != 0.0
+    assert one.reg["shape.1.yaw"].base != 0.0

@@ -89,35 +89,35 @@ def _a_click_on_a_param(rig, monkeypatch):
     d3 = _control("D3")
     for _ in range(3):
         frame(panel, "view")
-    assert [b.source for b in table.desk() if b.target == "view.speed" and b.kind == "cc"] \
+    assert [b.source for b in table.desk() if b.target == "shape.1.speed" and b.kind == "cc"] \
         == ["cc:0:49"]
     _click(panel, ui_desk.rect(panel, d3))
     assert lrn.control == d3.source and ui_desk.picking(panel) is d3
-    speed, bright = reg["view.speed"].base, reg["view.bright"].base
+    speed, bright = reg["shape.1.speed"].base, reg["shape.1.bright"].base
     # a click on the dimmed page that is on no param's widget or label
     # (Speed's readout, right of its label): nothing
-    _click(panel, (rects["view.speed"][2] - 12, labels["view.speed"][1],
-                   rects["view.speed"][2] - 4, labels["view.speed"][3]))
+    _click(panel, (rects["shape.1.speed"][2] - 12, labels["shape.1.speed"][1],
+                   rects["shape.1.speed"][2] - 4, labels["shape.1.speed"][3]))
     assert lrn.control == d3.source and pushes == []
-    _click(panel, rects["view.speed"])
+    _click(panel, rects["shape.1.speed"])
     assert lrn.control is None and ui_desk.picking(panel) is None
-    assert [b.source for b in table.desk() if b.target == "view.speed" and b.kind == "cc"] \
+    assert [b.source for b in table.desk() if b.target == "shape.1.speed" and b.kind == "cc"] \
         == [d3.source]
-    assert lrn.last == "learned view.speed ← D3 (device knob 3) (into the patch); K2 let go"
-    assert pushes == ["learn view.speed"]
-    assert (reg["view.speed"].base, reg["view.bright"].base) == (speed, bright)   # nothing moved
+    assert lrn.last == "learned shape.1.speed ← D3 (device knob 3) (into the patch); K2 let go"
+    assert pushes == ["learn shape.1.speed"]
+    assert (reg["shape.1.speed"].base, reg["shape.1.bright"].base) == (speed, bright)   # nothing moved
     # bright again: the same click now moves the fader
-    _click(panel, rects["view.speed"])
-    assert reg["view.speed"].base != speed and pushes == ["learn view.speed"]
+    _click(panel, rects["shape.1.speed"])
+    assert reg["shape.1.speed"].base != speed and pushes == ["learn shape.1.speed"]
     # a row's label is the param's too: a click on the word maps
     lrn.pick(_control("D8").source)
     frame(panel)
-    depth = reg["view.depth4"].base
-    _click(panel, labels["view.depth4"])
-    assert lrn.control is None and reg["view.depth4"].base == depth
-    assert any(b.source == "cc:*:23" and b.target == "view.depth4" for b in table.desk())
+    depth = reg["shape.1.depth4"].base
+    _click(panel, labels["shape.1.depth4"])
+    assert lrn.control is None and reg["shape.1.depth4"].base == depth
+    assert any(b.source == "cc:*:23" and b.target == "shape.1.depth4" for b in table.desk())
     # a combo and a check are targets too; a file path is not
-    for page, pid in (("view", "view.shape"), ("view", "view.rotate")):
+    for page, pid in (("view", "shape.1.form"), ("view", "shape.1.rotate")):
         frame(panel, page)
         frame(panel)
         assert pid in rects, pid
@@ -143,7 +143,7 @@ def _a_click_on_a_param(rig, monkeypatch):
         frame(panel, "view")
     assert ui_desk._state(panel)["unit"][0] >= ui_desk.LABEL_UNIT
     target = next(c for c in ui_desk.apc40.LAYOUT if c.kind == "knob" and c.glyph.startswith("K")
-                  and ui_desk.rect(panel, c)[0] > rects["view.speed"][0])
+                  and ui_desk.rect(panel, c)[0] > rects["shape.1.speed"][0])
     desk = [b.to_json() for b in table.desk()]
     values = reg.snapshot()
     spot = ui_desk.rect(panel, target)
@@ -163,9 +163,9 @@ def _a_click_on_a_param(rig, monkeypatch):
     frame(panel, "view")
     frame(panel)
     # once the mouse has left that spot a click on a param maps as ever
-    _click(panel, rects["view.bright"])
+    _click(panel, rects["shape.1.bright"])
     assert lrn.control is None and len(pushes) == n + 1
-    assert any(b.source == target.source and b.target == "view.bright" for b in table.desk())
+    assert any(b.source == target.source and b.target == "shape.1.bright" for b in table.desk())
 
 
 def _a_click_completes_an_armed_desk_learn(rig, monkeypatch):
@@ -181,36 +181,36 @@ def _a_click_completes_an_armed_desk_learn(rig, monkeypatch):
     d5, s3 = _control("D5"), _control("SM")       # MASTER: S1-S8 are layered
     for _ in range(3):
         frame(panel, "view")
-    lrn.arm("view.depth4", "desk")
+    lrn.arm("shape.1.depth4", "desk")
     _click(panel, ui_desk.rect(panel, d5))
-    (row,) = [b for b in table.desk() if b.target == "view.depth4" and b.kind == "cc"]
+    (row,) = [b for b in table.desk() if b.target == "shape.1.depth4" and b.kind == "cc"]
     assert (row.source, row.op, row.layer, row.feedback) == (d5.source, "abs", "preset", "ring")
     assert lrn.learning is None and lrn.control is None
-    assert lrn.last.startswith("learned view.depth4 ← D5 (device knob 5) (into the patch)")
-    assert pushes == ["learn view.depth4"]
+    assert lrn.last.startswith("learned shape.1.depth4 ← D5 (device knob 5) (into the patch)")
+    assert pushes == ["learn shape.1.depth4"]
     assert ui_desk.lit_cached(panel, table)["D5"] is row      # the desk shows it at once
     # a hand learn: the desk's click is not what it waits for
     rows = [b.to_json() for b in table.bindings]
-    lrn.arm("view.speed", "hand:left")
+    lrn.arm("shape.1.speed", "hand:left")
     _click(panel, ui_desk.rect(panel, d5))
-    assert (lrn.learning, lrn.want, lrn.control) == ("view.speed", "hand:left", None)
+    assert (lrn.learning, lrn.want, lrn.control) == ("shape.1.speed", "hand:left", None)
     assert [b.to_json() for b in table.bindings] == rows and len(pushes) == 1
     # the refusals are the knob learn's, and leave it armed
-    lrn.arm("view.speed", "desk")
+    lrn.arm("shape.1.speed", "desk")
     _click(panel, ui_desk.rect(panel, s3))
     assert lrn.refused and lrn.last == "SM (MASTER fader) is invariant (the meta controller's) — not learned"
-    assert lrn.learning == "view.speed" and lrn.control is None
+    assert lrn.learning == "shape.1.speed" and lrn.control is None
     table.set_layer("global")
     frame(panel)
     _click(panel, ui_desk.rect(panel, d5))
     assert lrn.refused and "is on the global layer (the meta controller's)" in lrn.last
-    assert lrn.learning == "view.speed"
+    assert lrn.learning == "shape.1.speed"
     assert [b.to_json() for b in table.bindings] == rows and len(pushes) == 1
     table.set_layer("preset")
     frame(panel)
     _click(panel, ui_desk.rect(panel, _control("D6")))
     assert lrn.learning is None and len(pushes) == 2
-    assert any(b.source == "cc:*:21" and b.target == "view.speed" for b in table.desk())
+    assert any(b.source == "cc:*:21" and b.target == "shape.1.speed" for b in table.desk())
 
 
 MAPS = {"click_on_a_param": _a_click_on_a_param, "armed_desk_learn": _a_click_completes_an_armed_desk_learn}
@@ -442,7 +442,7 @@ def test_while_picked_every_page_but_routing_is_dimmed(rig, monkeypatch):
     assert pages() == idle
     table.set_layer("preset")
     assert pages()["view"] == (1, True)
-    lrn.arm("view.speed", "desk")                            # arming lets the pick go
+    lrn.arm("shape.1.speed", "desk")                            # arming lets the pick go
     assert lrn.control is None and pages() == idle
     lrn.arm(None)
     lrn.pick(_control("D3").source)
@@ -490,9 +490,9 @@ def _fine_is_no_target(rig, monkeypatch, tmp_path):
     assert "tenth" in ui_desk.mappable(table, c)
     ui_desk.click(panel, table, c, ui_desk.lit(table)[c.glyph])
     assert panel.learn.control is None
-    panel.learn.arm("view.speed", "desk")
+    panel.learn.arm("shape.1.speed", "desk")
     ui_desk.click(panel, table, c, ui_desk.lit(table)[c.glyph])
-    assert len(table.bindings) == before and panel.learn.learning == "view.speed"
+    assert len(table.bindings) == before and panel.learn.learning == "shape.1.speed"
     panel.learn.arm(None)
 
 
@@ -507,7 +507,7 @@ def _shift_and_save_are_no_desk_target(rig, monkeypatch, tmp_path):
     reg = rig.reg
     assert not ui_routing.desk_target(reg[routing.SHIFT_PARAM])
     assert not ui_routing.desk_target(reg[routing.SAVE_PARAM])
-    assert ui_routing.desk_target(reg["view.points"])
+    assert ui_routing.desk_target(reg["shape.1.points"])
     targets = {p.id for p in ui_routing._desk_targets(rig.panel)}
     assert routing.SAVE_PARAM not in targets and routing.SHIFT_PARAM not in targets
     assert not rig.panel._desk_target(reg[routing.SAVE_PARAM])

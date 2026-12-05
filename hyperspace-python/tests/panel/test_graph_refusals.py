@@ -31,12 +31,12 @@ def _cable_door(src, meta, patch):
 def _route_end_moved(rig):  # noqa: F811
     table = rig.router.table
     table.set_routes([])
-    b = table.add(Binding("hand:left.y", "view.bright", "push", 0.3))
+    b = table.add(Binding("hand:left.y", "shape.1.bright", "push", 0.3))
     view = graphview.build(table, rig.reg, rig.router, None, None, None)
     e = graphview.Edit(table, rig.reg, rig.router, view)
-    res = e.move("mod:view.bright", "mod:master.gain")
+    res = e.move("mod:shape.1.bright", "mod:master.gain")
     assert isinstance(res, graphview.Refusal) and res
-    assert b.target == "view.bright"
+    assert b.target == "shape.1.bright"
 
 
 def _add_route(rig):  # noqa: F811
@@ -50,7 +50,7 @@ def _add_route(rig):  # noqa: F811
 def _route_from_items(rig):  # noqa: F811
     panel, reg = rig.panel, rig.reg
     assert ui_graph.route_from_items(panel, reg["master.gain"]) is None
-    assert ui_graph.route_from_items(panel, reg["view.bright"])
+    assert ui_graph.route_from_items(panel, reg["shape.1.bright"])
 
 
 def _pickers(rig):  # noqa: F811
@@ -60,7 +60,7 @@ def _pickers(rig):  # noqa: F811
     gain = reg["master.gain"]
     assert not ui_routing.route_target(gain) and not ui_routing.desk_target(gain)
     assert ui_routing.pad_target(gain)
-    assert ui_routing.route_target(reg["view.bright"]) and ui_routing.desk_target(reg["view.bright"])
+    assert ui_routing.route_target(reg["shape.1.bright"]) and ui_routing.desk_target(reg["shape.1.bright"])
     assert not hasattr(ui_routing, "SESSION_MARK") and not hasattr(ui_routing, "SESSION_TIP")
 
 
@@ -72,13 +72,13 @@ def _view_has_no_mod_stub_but_the_meta_row_stands(rig):  # noqa: F811
     table.bindings = [b for b in table.bindings if b.target != "tempo.bpm"]
     view = graphview.build(table, rig.reg, rig.router, None, None, None)
     ports = {p.id for n in view.nodes for p in n.ports}
-    assert "param:view.bright" in ports and "param:tempo.bpm" not in ports
+    assert "param:shape.1.bright" in ports and "param:tempo.bpm" not in ports
     assert any(b.target == "output.dim" for b in table.bindings)
     assert "param:output.dim" in ports
 
 
 DOORS = {
-    "a_mod_cable": _cable_door("out:hand:left.y", "mod:master.gain", "mod:view.bright"),
+    "a_mod_cable": _cable_door("out:hand:left.y", "mod:master.gain", "mod:shape.1.bright"),
     "a_base_cable": _cable_door("out:cc:3:16", "base:master.gain", None),
     "a_route_end_moved": _route_end_moved,
     "add_route": _add_route,

@@ -9,11 +9,11 @@ place the corner in its cell, turn it with the view, the 4D divide, the
 depth cue and the fade along w (`FRAC_PLACE`, which is `fractal.Walk.place`
 in float32), then the scene pass's own stroke, dot and face rules and the
 eye. Nothing is sorted: the lines, dots and faces blend additively
-(`view.frac_additive`). The CPU path (`fractal.frame`, painter
+(`shape.1.frac_additive`). The CPU path (`fractal.frame`, painter
 sorted) stays the default and the oracle.
 
 World space throughout: a cell is the shape's own geometry, placed in the
-world like every other shape (through `u_model`, camera.zoom and pan and the
+world like every other shape (through `u_model`, shape.1.scale and pan and the
 world's offset) and seen through the one eye (`u_vp`). The field's copies
 (field.py) are drawn one draw each, the copy a uniform.
 """
@@ -36,7 +36,7 @@ FRAC_PLACE = """
 uniform mat4 u_turn;     // the view's turn of the shape: x (a row) lands at x · u_turn
 uniform vec4 u_view;     // zoom, d4 (the 4D eye), the eye's distance, w_gone
 uniform vec3 u_wfade;    // w_near, w_far, w_lost (fractal.W_*)
-uniform vec2 u_pan;      // the walk's p.xy: camera.pan, y up
+uniform vec2 u_pan;      // the walk's p.xy: shape.1.position, y up
 uniform vec2 u_clamp;    // the cue's ends, (−far, top)
 uniform mat4 u_off;      // the world's offset on the shape (identity: none)
 uniform vec4 u_inst;     // this copy: centre (xy, world), scale (z), alpha (w)

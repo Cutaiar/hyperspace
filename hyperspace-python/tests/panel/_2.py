@@ -40,7 +40,7 @@ from tools.migration import graphmigrate as M
 from tools.migration.graphmigrate import wired_wiring
 
 UP_DOWN = "pair:hat.N/hat.S"
-TARGET = "view.speed"
+TARGET = "shape.1.speed"
 
 
 def rows(panel) -> None:

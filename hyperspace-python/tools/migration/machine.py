@@ -41,7 +41,7 @@ from typing import Any
 from hyperspace import config, surfaces
 from hyperspace.hands import core as hands_core
 
-from . import idrule
+from . import idrule, shapeids
 
 # the old device tables, in their poll order: (section, kind, role; None: the
 # MIDI profile's name), and whether the kind was off with nothing said
@@ -177,26 +177,55 @@ def _entry_lines(section: str, kind: str, role: str, off: bool,
 
 
 # what config.toml's text is read by to find a device's send: a comment, a
-# string as written (a basic one with its escapes, a literal one), a table's
-# header, a `send =` key, an array's brackets
-_SCAN = re.compile(r'#[^\n]*|"(?:[^"\\\n]|\\.)*"|\'[^\'\n]*\'|^[ \t]*\[\[?[^\]\n]*\]\]?'
-                   r'|^[ \t]*send[ \t]*=|\[|\]', re.MULTILINE)
+# table's header, a `send =` key (bare or quoted, ahead of the strings so a
+# quoted key is not read as a value), a string as written (a basic one with its
+# escapes, a literal one), an array's brackets
+_SCAN = re.compile(r'#[^\n]*|^[ \t]*\[\[?[^\]\n]*\]\]?|^[ \t]*(?:send|"send"|\'send\')[ \t]*='
+                   r'|"(?:[^"\\\n]|\\.)*"|\'[^\'\n]*\'|\[|\]', re.MULTILINE)
 # the tables whose `send` is a device's: a listed entry, the old bridge table
+# (a header as `_table` spells it); a list makes the old table one that is dropped
 _SEND_TABLES = ("[[devices]]", "[bridge]")
+
+
+def _source(x: Any) -> Any:
+    """A device's send in today's ids: every node by the id rule
+    (`idrule.source`), the shape's params `shape.1.<key>` (`shapeids.rename`)."""
+    return shapeids.rename(idrule.source(x))
+
+
+def _table(header: str) -> str:
+    """A table header without its spaces and the quotes of its name:
+    ``[[ "devices" ]]`` is ``[[devices]]``."""
+    return re.sub(r'[ \t"\']', "", header)
+
+
+def _device_tables(data: dict) -> list[Any]:
+    """The tables of parsed config `data` whose `send` is a device's: each
+    listed entry, or with no list the old ``[bridge]`` table (beside a list it
+    is dropped, `lifted_config`)."""
+    if "devices" in data:
+        listed = data["devices"]
+        return list(listed) if isinstance(listed, list) else []
+    return [data.get("bridge")]
 
 
 def _sends_lifted(data: dict) -> dict:
     """Parsed config `data` with each device's `send` by the id rule."""
     out = copy.deepcopy(data)
-
-    def lift(t: Any) -> None:
+    for t in _device_tables(out):
         if isinstance(t, dict) and "send" in t:
             send = t["send"]
-            t["send"] = ([idrule.source(x) for x in send] if isinstance(send, list)
-                         else idrule.source(send))
-    for e in out.get("devices") or ():
-        lift(e)
-    lift(out.get("bridge"))
+            t["send"] = ([_source(x) for x in send] if isinstance(send, list)
+                         else _source(send))
+    return out
+
+
+def _sends(data: dict) -> list[str]:
+    """Every string a device's `send` in parsed config `data` names."""
+    out: list[str] = []
+    for t in _device_tables(data):
+        send = t.get("send") if isinstance(t, dict) else None
+        out += [x for x in (send if isinstance(send, list) else [send]) if isinstance(x, str)]
     return out
 
 
@@ -212,12 +241,17 @@ def _same(a: Any, b: Any) -> bool:
 
 
 def sends_text(text: str) -> tuple[str, list[str]]:
-    """config.toml `text` with each device's `send` — a `[[devices]]` entry's
-    or the old `[bridge]` table's — naming a node's param by the id rule
-    (`idrule.source`: ``"param:delay.hz"`` → ``"param:delay.1.hz"``), whichever
+    """config.toml `text` with each device's `send` — a `[[devices]]` entry's,
+    or with no list the old `[bridge]` table's — naming a node's param by
+    today's ids (`_source`: ``"param:delay.hz"`` → ``"param:delay.1.hz"``,
+    ``"param:camera.zoom"`` → ``"param:shape.1.scale"``), whichever
     way its strings are quoted; every other byte, comments and other values
-    included, as it is; and a note per id that moved. A ValueError, in words,
-    when the rewrite would not mean what it should."""
+    included, as it is; and a note per id that moved. Table headers may be
+    spaced and their names and the `send` key quoted. A ValueError, in words,
+    when the result does not parse to every device's send lifted — a send
+    spelled another way, left as it was, included."""
+    old = tomllib.loads(text)
+    send_tables = _SEND_TABLES[:1] if "devices" in old else _SEND_TABLES
     notes: list[str] = []
     out: list[str] = []
     pos = 0
@@ -228,10 +262,10 @@ def sends_text(text: str) -> tuple[str, list[str]]:
         if token.startswith("#"):
             continue
         if depth == 0 and len(head) > 1 and head.startswith("[") and head.endswith("]"):
-            table, armed = head, False
+            table, armed = _table(head), False
             continue
-        if head.startswith("send") and head.endswith("=") and depth == 0:
-            armed = table in _SEND_TABLES
+        if head.lstrip("\"'").startswith("send") and head.endswith("=") and depth == 0:
+            armed = table in send_tables
             continue
         if token == "[":
             if armed or depth:
@@ -244,17 +278,21 @@ def sends_text(text: str) -> tuple[str, list[str]]:
             continue
         if token[0] in "\"'" and (depth or armed):
             value = tomllib.loads(f"v = {token}")["v"]
-            new = idrule.source(value)
+            new = _source(value)
             if new != value:
-                notes.append(f"send {value} is {new} (each node numbered from 1)")
+                notes.append(f"send {value} is {new} (today's ids)")
                 out.append(text[pos:m.start()] + json.dumps(new))
                 pos = m.end()
             if not depth:
                 armed = False
     out.append(text[pos:])
     new_text = "".join(out)
-    if new_text != text and not _same(tomllib.loads(new_text), _sends_lifted(tomllib.loads(text))):
-        raise ValueError("a device's send could not be rewritten: edit it by hand")
+    got = tomllib.loads(new_text)
+    if not _same(got, _sends_lifted(old)):
+        stale = [f"{x} as {_source(x)}" for x in _sends(got) if _source(x) != x]
+        raise ValueError("a device's send is written in a form this tool does not rewrite "
+                         "(an inline table, a dotted key): edit it by hand, "
+                         + (", ".join(stale) or "each param by the id rule"))
     return new_text, notes
 
 
@@ -336,8 +374,13 @@ def read_config(path: Path) -> dict:
         return config.loads("", path, error=f"config: {e}")
     try:
         text, _ = config_text(text)
-    except ValueError:
-        pass                    # (it doesn't parse, or the rewrite failed: the app's words)
+    except tomllib.TOMLDecodeError:
+        pass                    # (the app's words)
+    except ValueError as e:
+        cfg = config.loads(text, path)
+        if cfg.get("error"):
+            cfg["error"] = f"{path}: not migrated ({e})"
+        return cfg
     return config.loads(text, path)
 
 
@@ -391,7 +434,7 @@ def surfaces_doc(doc: dict) -> dict | None:
 
 def devices_doc(doc: dict) -> dict | None:
     """A shared device list's document (or this Mac's copy of it) with each
-    entry's `send` naming its params by the id rule (`idrule.source`); None
+    entry's `send` naming its params by the id rule (`_source`); None
     when none moves."""
     out = copy.deepcopy(doc)
     entries = [e for e in out.get("devices") or () if isinstance(e, dict)]
@@ -400,9 +443,9 @@ def devices_doc(doc: dict) -> dict | None:
     for e in entries:
         send = e.get("send")
         if isinstance(send, list):
-            e["send"] = [idrule.source(x) for x in send]
+            e["send"] = [_source(x) for x in send]
         elif isinstance(send, str):
-            e["send"] = idrule.source(send)
+            e["send"] = _source(send)
     return None if out == doc else out
 
 

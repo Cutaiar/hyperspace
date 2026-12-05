@@ -80,7 +80,7 @@ def test_a_resize_makes_its_own_size_once_a_frame_and_effects_after_run_at_it(ct
     # frame target is made
     r = wired_renderer(ctx, _media(a=Still(_rgba(16, 9))),
                        [("channel.a", "resize.1.image"), ("resize.1", "output.2.image"),
-                        ("resize.1", "shape.faces")], [RESIZE])
+                        ("resize.1", "shape.1.faces")], [RESIZE])
     calls: list[tuple[int, tuple[int, int]]] = []
     real = r._refit
 

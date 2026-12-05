@@ -179,7 +179,7 @@ def test_the_landed_row_carries_the_axiss_centredness_and_the_learn_depth(tmp_pa
     hands.register(app.reg, r.s)
     app.reg["hands.learn_depth"].set_value(0.5)
     b = hand_learn(r, app, "view.inst_amp", rolling)
-    up = hand_learn(r, app, "rot.rate.XW", rising)
+    up = hand_learn(r, app, "shape.1.rate.XW", rising)
     assert (b.op, b.value) == ("push", 0.5)
     assert (up.source, up.op, up.value, up.rest) == ("hand:right.y", "push", 0.5, None)
 
@@ -192,7 +192,7 @@ def test_the_landed_row_carries_the_axiss_centredness_and_the_learn_depth(tmp_pa
     run(r, 5, hand(), learn=app.learn, router=app.router)
     _frame(app)
     assert first.value == 0.25 and app.table.owner("view.inst_amp") is first
-    second = hand_learn(r, app, "view.speed", lambda k: hand(direction=tilt(0.12 * k)))
+    second = hand_learn(r, app, "shape.1.speed", lambda k: hand(direction=tilt(0.12 * k)))
     assert (second.source, second.op, second.value) == ("hand:right.pitch", "push", 0.6)
     assert first.value == 0.25 and (first.op, first.source) == ("push", "hand:right.roll")
 
@@ -214,8 +214,8 @@ def test_nothing_but_the_armed_hand_learn_completes(app, tmp_path):
             learn=m, router=app.router)
     assert m.pending is held and t.owner("view.inst_amp") is old
     assert [b.target for b in t.of("hand")] == ["view.inst_amp"]
-    m.arm("view.speed")                                            # a new learn: forgotten
-    assert m.pending is None and m.learning == "view.speed"
+    m.arm("shape.1.speed")                                            # a new learn: forgotten
+    assert m.pending is None and m.learning == "shape.1.speed"
 
     # the return spring never completes a learn: pulling the hand out moves
     # the DAW output a long way, but a learn measures the hand
@@ -242,21 +242,21 @@ def test_nothing_but_the_armed_hand_learn_completes(app, tmp_path):
     run(r, 2, hand(pos=y(0.3)), learn=app.learn, router=app.router)
     run(r, 1, hand(pos=y(0.5)), learn=app.learn, router=app.router)   # 0.2: not enough
     assert app.learn.learning == "view.inst_amp"
-    app.learn.arm("view.speed", "hand:right")
+    app.learn.arm("shape.1.speed", "hand:right")
     run(r, 1, hand(pos=y(0.6)), learn=app.learn, router=app.router)   # the new baseline
     run(r, 1, hand(pos=y(0.6)), learn=app.learn, router=app.router)   # 0.1 since B: no
-    assert app.learn.learning == "view.speed" and not app.table.of("hand")
+    assert app.learn.learning == "shape.1.speed" and not app.table.of("hand")
     app.learn.arm(None)                                      # cancelled and armed again, the
-    app.learn.arm("view.speed", "hand:right")                # same, between two polls: fresh
+    app.learn.arm("shape.1.speed", "hand:right")                # same, between two polls: fresh
     run(r, 1, hand(pos=y(0.7)), learn=app.learn, router=app.router)   # its baseline
-    assert app.learn.learning == "view.speed" and not app.table.of("hand")
+    assert app.learn.learning == "shape.1.speed" and not app.table.of("hand")
     run(r, 1, hand(pos=y(0.6)), learn=app.learn, router=app.router)
-    app.learn.arm("view.speed")                              # the same param, another want
+    app.learn.arm("shape.1.speed")                              # the same param, another want
     run(r, 1, hand(pos=y(0.8)), learn=app.learn, router=app.router)   # its baseline
-    assert app.learn.learning == "view.speed" and not app.table.of("hand")
+    assert app.learn.learning == "shape.1.speed" and not app.table.of("hand")
     run(r, 1, hand(pos=y(0.5)), learn=app.learn, router=app.router)   # 0.3 from it: learned
     assert app.learn.learning is None
-    assert [b.source for b in app.table.routes_to("view.speed")] == ["hand:right.y"]
+    assert [b.source for b in app.table.routes_to("shape.1.speed")] == ["hand:right.y"]
 
     # hands sweeping every axis never complete a desk learn
     app = fresh_app(tmp_path, "desk")

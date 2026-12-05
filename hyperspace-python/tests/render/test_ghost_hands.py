@@ -339,7 +339,7 @@ def test_the_guide_lights_what_the_table_routes(tmp_path):
 def test_a_tether_names_what_its_mark_drives_from_a_fixed_anchor(tmp_path):
     router, io = routed_rig(tmp_path, ["hand:left.x", "hand:left.y", "hand:left.pinch.index"])
     router.table.bindings.append(type(router.table.bindings[0])(
-        "hand:left.y", "view.speed", "push"))
+        "hand:left.y", "shape.1.speed", "push"))
     rows = G.routed_rows(router, io)
     assert rows == {"left.x": ["Brightness"], "left.y": ["Brightness", "Speed"],
                     "left.pinch.index": ["Brightness"]}

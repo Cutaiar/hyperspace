@@ -82,9 +82,7 @@ def page(panel, dt: float) -> None:
     mode = mode if 0 <= mode < len(MODES) else 0
 
     panel._section("faces", note="saved with view")
-    panel._check("view.faces")
-    imgui.same_line()
-    panel._check("view.cut_through")
+    panel._check("shape.1.faces")
     imgui.same_line()
     panel._slider("view.pattern_mix")
 
@@ -199,7 +197,7 @@ def _about(panel, p, mode: int) -> None:
     elif off:
         imgui.text_colored(ui.WARN, FACES_OFF)
         imgui.same_line()
-        f = panel.reg["view.faces"]
+        f = panel.reg["shape.1.faces"]
         if ui.chip(f"faces on##idle.{f.id}"):
             f.set(True)
         panel._tip(f, "Switch the faces on.")

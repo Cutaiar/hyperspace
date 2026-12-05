@@ -55,7 +55,7 @@ def rig(tmp_path):
     return boot(tmp_path / "home")
 
 
-def routed(r, pid="view.bright"):
+def routed(r, pid="shape.1.bright"):
     """A hand axis pushing `pid` as the real router drives it. `out` is its
     reading (rests at 0.5); the frame loop feeds it."""
     for row in r.table.routes_to(pid):
@@ -283,7 +283,7 @@ def test_the_hold_reaches_continuous_modulatable_patch_params_and_new_ones(reg):
     meta_reg = build_meta(Control(chain), SimpleNamespace(chain=chain))
     deck = build_patch(ViewState(), meta_reg=meta_reg)
     reached = {p.id for p in deck if chase_reaches(p)}
-    assert "view.bright" in reached and "rot.rate.XY" in reached and "camera.yaw" in reached
+    assert "shape.1.bright" in reached and "shape.1.rate.XY" in reached and "shape.1.yaw" in reached
     for p in deck:
         if p.id in reached:
             assert p.modulatable and p.kind.value == "continuous"
@@ -313,7 +313,7 @@ def test_one_deck_chasing_leaves_the_other_deck_and_the_shared_params_alone():
     b = build_patch(ViewState(), meta_reg=meta_reg)
     a[CHASE_PARAM].set(True)
     assert a.chasing and not b.chasing and not b[CHASE_PARAM].value
-    pa, pb = a["view.bright"], b["view.bright"]
+    pa, pb = a["shape.1.bright"], b["shape.1.bright"]
     was_a, was_b = pa.base, pb.base
     m = meta_reg["master.gain"]
     gain = m.base
@@ -360,7 +360,7 @@ def test_one_hold_is_one_undo_step_and_a_restore_brings_its_ledger(rig):
     # an action open at the press is not pinned
     routed(rig)
     rig.undo.push("an action")
-    rig.reg["view.bright"].set(0.123)
+    rig.reg["shape.1.bright"].set(0.123)
     rig.reg[CHASE_PARAM].set(True)
     settle_with(rig)
     rig.reg[CHASE_PARAM].set(False)

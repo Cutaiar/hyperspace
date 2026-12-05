@@ -27,7 +27,7 @@ def _doc(devices, routes=()):
 
 KIT = [{"role": "scarlett", "kind": "audio-in", "device": "Scarlett 18i20"},
        {"role": "scar-1", "kind": "analyzer", "source": "scarlett", "taps": [[1, 1.0]]}]
-ROUTE = {"source": "lane@scar-1:0", "target": "view.bright", "op": "push", "value": 0.2}
+ROUTE = {"source": "lane@scar-1:0", "target": "shape.1.bright", "op": "push", "value": 0.2}
 
 
 def test_a_patch_may_carry_devices_and_says_what_is_wrong_with_one():

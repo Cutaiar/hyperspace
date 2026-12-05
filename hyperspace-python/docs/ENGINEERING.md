@@ -274,7 +274,7 @@ icosahedron flakes (a copy at each corner), and three cuts of a cube into
 8 corners) and the Vicsek cross (the middle and the 6 face centres). The
 row above is each one's first levels, what a thumbnail and `geom` hold;
 on screen it is drawn for the frame, to the detail the zoom shows, and
-`camera.zoom` never runs out on it (`fractal.step`). Its faces are every cell's, the
+`shape.1.scale` never runs out on it (`fractal.step`). Its faces are every cell's, the
 split ones too, so a face pattern or a picture wired into `shape.faces`
 is drawn at every size, one inside another.
 
@@ -292,7 +292,7 @@ edges, so they are drawn coarser than the rest (`Fractal.split`).
 **Drawing a fractal** (plan 64). The renderer draws every shape through one
 interface (`shapeframe.frame`); a fractal's provider walks the cells the eye
 can see (`fractal.walk`: the cull, with the world's offset, and the split, on
-the CPU), then draws them one of two ways, `view.frac_additive`:
+the CPU), then draws them one of two ways, `shape.1.frac_additive`:
 
 - **sorted** (the default) makes the frame's geometry on the CPU
   (`fractal.geometry_of`) and the scene pass painter-sorts it as any
@@ -360,7 +360,7 @@ order (`geom()["layers"]`, `["style"]`); its faces are the layers' own.
 Each edge's line density is its own layer's, so a 864-edge glome thins
 out without thinning the star inside it.
 
-**The 3D switch** (`view.three_d`, VIEW page "3D"). Holds a 4D shape's
+**The 3D switch** (`shape.1.three_d`, VIEW page "3D"). Holds a 4D shape's
 4D pose and turns it as a rigid 3D body. The renderer draws a 4D shape
 as R(ang)·body — `ViewState.body` a 4×4 turn applied first, None for
 none — and, while the switch holds it (`ViewState.held`), as T(ang)·body,
@@ -373,8 +373,8 @@ rigid; the W planes stop, and a route on a W angle moves nothing. Off,
 the shape goes on in 4D from where it is. Nothing jumps either way
 (`tests/render/test_camera_and_pose.py::test_the_3d_switch_holds_the_pose_and_turns_it_rigidly`). Holding the W
 angles alone would not do: the engine turns the 3D planes before the W
-planes, so a 3D turn under held W angles still moves w. `camera.reset`
-and `rot.reset_w` take the body back out. A 3D shape is the same with
+planes, so a 3D turn under held W angles still moves w. `shape.1.reset`
+and `shape.1.reset_w` take the body back out. A 3D shape is the same with
 the switch on or off.
 
 **A new shape** goes at the end of `SHAPES` (the index is its identity),
@@ -388,11 +388,11 @@ digest must never move.
 
 **The transform** (plan 26, one camera): the CPU rotates the shape in
 4D across six planes (`rot.*`), projects 4D→3D and applies the
-`camera.yaw` / `camera.pitch` turntable — the shape's world pose
+`shape.1.yaw` / `shape.1.pitch` turntable — the shape's world pose
 (`geometry.world_points`); the vertex shaders take it to the screen
 through one shared 4×4: the shape's world transform `u_model`
-(`geometry.model_matrix`: `camera.zoom` a scale about the world origin,
-then `camera.pan`) and the eye `u_vp` (`geometry.eye_matrix`). Edges are
+(`geometry.model_matrix`: `shape.1.scale` a scale about the world origin,
+then `shape.1.position`) and the eye `u_vp` (`geometry.eye_matrix`). Edges are
 quads expanded in the vertex shader from their two 3D ends, whose width
 and alpha follow w-depth (the near half glows), with brightness
 compensated for edge count so the 120-cell does not clip to a blob;
@@ -401,8 +401,8 @@ real depth. `geometry.project` / `project_h`, the old CPU path to 2D,
 stay the parity oracle.
 
 **World objects** (plan 59, `world.py`): the shape and the two hands are
-world objects, each with a **home** pose — the shape's is `camera.zoom` and
-`camera.pan`, a hand's its tracked palm, through the ghost hands'
+world objects, each with a **home** pose — the shape's is `shape.1.scale` and
+`shape.1.position`, a hand's its tracked palm, through the ghost hands'
 calibration — and an **offset** the world adds, drawn as home ∘ offset. The
 shape's offset composes into `u_model` (`model_matrix(zoom, pan, offset)`)
 on the one-copy path and a flat field with Fit off; while it is the identity
@@ -448,27 +448,26 @@ behind the eye is slid along the edge to just in front of it (`EYE_W`);
 a point behind it is dropped — reachable only past zoom ≈ 3.8, where the
 eye is inside the shape.
 
-**Zoom and pan are the shape's, in the world.** `camera.zoom` scales the
+**Zoom and pan are the shape's, in the world.** `shape.1.scale` scales the
 shape about the world origin (the whole-frame 2D zoom is gone): a scaled
 shape has its own perspective, and copies (`view.instances`) are copies
 in the world, a cell `render.CELL` = 2.4 radii apart before the zoom.
-`camera.pan.x/y` are in world units — shape radii, ±12
-(`params.PAN_RANGE`), y positive down the screen as it always was. A
-loadable patch, camera module or `camera/default.json` without `"units":
-{"camera.pan": "world"}` stored logical px: `params.pan_world` divides
-them by `geometry.PAN_REF_PX` = 324 (the default eye's px per unit at
-1080p, the render cap and the party projector) at load, so an old
-loadable patch sits where it did on the 1080p projector (nearer the centre on a
-smaller window); every save writes the marker, and the schema stays
-`hyperspace.preset/2`. The mouse pans by cursor px / px-per-unit and the
-wheel zooms about the point under the cursor (`app._px_per_unit`). The
-ghost hands and a point cloud never follow `camera.*`: only the shape
-moves.
+`shape.1.position.x/y` are in world units — shape radii, ±12
+(`params.PAN_RANGE`), y positive down the screen. An old loadable patch
+or camera module without `"units": {"camera.pan": "world"}` stored logical
+px: the tool (`tools/migration/loadables.py:pan_world`) divides them by
+`geometry.PAN_REF_PX` = 324 (the default eye's px per unit at 1080p, the
+render cap and the party projector), so it sits where it did on the 1080p
+projector (nearer the centre on a smaller window); a current file is in
+world units and carries no marker. The mouse pans by cursor px /
+px-per-unit and the wheel zooms about the point under the cursor
+(`app._px_per_unit`). The ghost hands and a point cloud never follow the
+shape's placement: only the shape moves.
 
-**Strokes in world space or screen space** (`view.screen_strokes`,
+**Strokes in world space or screen space** (`shape.1.screen_strokes`,
 "Screen strokes" on the VIEW page, a performance switch, off by
 default; the owner's toggle of 2026-10-14). Off — world space — the
-edges' width and the dots' radius are × `camera.zoom`, the pre-plan-26
+edges' width and the dots' radius are × `shape.1.scale`, the pre-plan-26
 feel: strokes grow and shrink with the shape, a sub-pixel width folding
 into alpha. On — screen space — they keep their pixel weight whatever
 the zoom. At zoom 1 both draw the same frame byte for byte. One line in
@@ -1115,7 +1114,7 @@ error skips the pass.
   from `pattern` through effects, the pattern is painted into the first
   half-float texture, the effects run in turn and the last writes the
   1024² `face_pic` (`graph.FACE_PIC`); wired from anything else that
-  picture is `u_pic`. `fx.face_map` (per face, or screen) says how the
+  picture is `u_pic`. `shape.1.face_map` (per face, or screen) says how the
   faces show it. The faces are translucent, so an effect reads faint
   there; Brightness lifts them. With a picture wired in, every face
   shows face 0's pattern phase; the echoes and the dream carry the
@@ -2619,7 +2618,7 @@ meta controller's rows dim — then:
 
 **A learn writes into the loaded patch** — never `bindings.json` — and
 lights its dirty dot until a save. A desk learn makes a patch-layer row;
-the line says what let go ("learned view.bright ← D3 (device knob 3)
+the line says what let go ("learned shape.1.bright ← D3 (device knob 3)
 (into the preset); K1 let go"). A hand learn makes a route naming the
 axis by name (`hand:right.pitch`), so a meta controller that reorders `[hands] dofs`
 keeps its loadable patches; a name the meta controller lacks is dormant. What it lands as:
@@ -2711,9 +2710,10 @@ how in its side pane, a cable from it onto acid's `acid.1.mix` mod.
 A **loadable patch** (`presets/<slug>.json`) is one whole performance moment —
 a complete look (plan 43): the patch groups' values (`view rot
 camera eye pattern dream fx media composite … lfo env seq macro pad mod`,
-`params.PATCH_GROUPS`; the eye since C2), the spin's pose (`pose`,
-right after `values`: the six `rot.phase.*`, `view.body` folded in — a
-load sets the turn there; a file without one leaves it spinning), the
+`params.PATCH_GROUPS`), the shape's state (`state` → `shape.1`: its
+spin's pose, `pose`, the six planes' angles by plane name, `view.body`
+folded in — a load sets the turn there; a file without one leaves it
+spinning — its fractal settings and its dive), the
 performer routes, the
 desk's patch layer, the macros and the module labels — and, when it has
 them, a `graph` section (§2: its nodes and, since plan 28, its `wires`),
@@ -3095,7 +3095,7 @@ bridge · connected · 16 sources · 2 sinks · IAC Driver Bus 1 · pitch, 16
 lanes · 41 sent`.
 
 **Sink rows** (plan 27). What a sink sends is rows in `bindings.json`
-(the meta controller's: sinks are meta controller), `{"source": "param:view.bright",
+(the meta controller's: sinks are meta controller), `{"source": "param:shape.1.bright",
 "target": "bridge:6", "op": "send"}` — a source `param:<id>` (the
 param's effective norm), `lane:<i>` (the lane as a route reads it) or
 `lane:*` (every lane from the row's channel on), a target `<role>:<k>`
@@ -3110,7 +3110,7 @@ bridge's default `["lane:*"]` included) is on and its role has no sink
 row, the list is written into `bindings.json` (slot k → `<role>:k`;
 `lane:*` takes the default layout's six channels before the next entry)
 with one note — "bindings: [bridge] send is now sink rows in
-bindings.json (lane:* → bridge:0, param:view.bright → bridge:6) — the
+bindings.json (lane:* → bridge:0, param:shape.1.bright → bridge:6) — the
 rows say from here on; edit them on ROUTING (sinks)" — and the file's
 top-level `"sinks_seeded": ["bridge"]` marks it done, so rows you delete
 never come back and `send` is not read again. To translate an edited
@@ -3769,7 +3769,7 @@ What only a person at the machine can check is
   the plan's "Known rough edges").
 - **The golden frames prove pixels only on "Apple M3 Max"**; on any
   other Mac the test skips.
-- **On a 3D shape, the W planes' readouts keep counting**: `rot.phase.*`
+- **On a 3D shape, the W planes' readouts keep counting**: `shape.1.phase.*`
   and ROUTING show the W planes turning though the shape does not; only
   the VIEW page's dimmed W keys say they do nothing.
 - **`patterns.glsl` on Apple's GL is unverified**: it was checked only

@@ -133,7 +133,7 @@ def test_the_canvas_leaves_a_window_s_hands_mute_standing(ctx):
     """A hands composite heading output 1's picture and wired into the canvas
     as well is still that window's to mute: the canvas shows the window's end."""
     g = G.build_graph(_views(ctx)[:1], _wire(
-        ("shape", "scene.geometry"), ("scene", "composite.1.under"),
+        ("shape.1", "scene.geometry"), ("scene", "composite.1.under"),
         ("hands.1.layer", "composite.1.over"), ("composite.1", "output.1.image"),
         ("composite.1", "canvas.image"), nodes=({"kind": "composite"},)))
     assert g.nodes["composite.1"].mute_hands == (0,)

@@ -1762,7 +1762,7 @@ def view_angles(i: int, ang, flat: bool = False):
     shape takes `ang` itself — or, with the 3D switch holding its 4D pose
     (`flat`, ViewState.held), the 3D angles alone: the pose it held is its
     body (shape_view), which the 3D planes turn rigidly. A pure function of
-    what it is given: the integrator and the rot.* params are untouched."""
+    what it is given: the integrator and the shape.1.phase.* params are untouched."""
     if not (flat or is_3d(i)):
         return ang
     return [float(a) for a in ang[:3]] + [0.0, 0.0, 0.0]
@@ -2166,8 +2166,8 @@ def project_h(
 # The renderer's path is not project_h: the CPU takes a
 # vertex to 3D (`world_points`: rotate4, the 4D divide, the yaw/pitch
 # turntable) and the GPU takes it on to the clip through two 4×4s — the
-# shape's world transform (`model_matrix`: camera.zoom scales it about the
-# world origin, camera.pan moves it) and the eye (`eye_matrix`: a fixed
+# shape's world transform (`model_matrix`: shape.1.scale scales it about the
+# world origin, shape.1.position moves it) and the eye (`eye_matrix`: a fixed
 # perspective camera, the `eye.*` params). The default eye IS project_h's
 # 3D divide: CAM3 − 0.9·z1 is an eye at CAM3 / 0.9 on +z looking at the
 # origin, and min(w, h)·SCALE px per unit at the origin is a field of view
@@ -2182,7 +2182,7 @@ EYE_DISTANCE = CAM3 / 0.9            # world units from the eye to the origin
 EYE_FOV = math.degrees(2.0 * math.atan(1.0 / (2.0 * SCALE * EYE_DISTANCE)))   # ≈ 47.6°
 EYE_NEAR = 0.05                      # the eye's clip planes, world units: depth for
 EYE_FAR = 1000.0                     # the scene's depth test, nothing the picture shows
-# a preset/2 file's camera.pan is in logical px; through the default eye a
+# a preset/2 file's shape.1.position is in logical px; through the default eye a
 # px at the origin is min(w, h)·SCALE of a unit, and the reference screen
 # is the 1080p render cap (the projector the party runs on): 324 px a unit
 PAN_REF_PX = SCALE * 1080.0
@@ -2192,7 +2192,7 @@ def world_points(V: np.ndarray, ang, yaw: float, pitch: float, d4: float = 2.6):
     """The CPU's half of the one camera: (P, div4, w) — P (n, 3) the
     vertices after the 4D tumble, the 4D divide and the yaw/pitch
     turntable (x right, y up, z toward the eye), in the shape's own units
-    (the unit circumradius), before camera.zoom/pan; div4 the 4D divisor,
+    (the unit circumradius), before shape.1.scale/pan; div4 the 4D divisor,
     which the face shader multiplies into its clip w so the faces' uv
     stays perspective-correct across the 4D divide as well; w the rotated
     4D w, project_h's pd (the depth cue)."""
@@ -2218,7 +2218,7 @@ def turned_depth(i: int, P: np.ndarray, pd: np.ndarray, offset) -> np.ndarray:
 
 
 def model_matrix(zoom: float = 1.0, pan=(0.0, 0.0), offset=None) -> np.ndarray:
-    """camera.zoom / camera.pan as the shape's world transform, 4×4
+    """shape.1.scale / shape.1.position as the shape's world transform, 4×4
     (column vectors): scale about the world origin, then move. pan is in
     world units — the shape's unit circumradius — with pan.y positive
     *down* the screen (so a stored or routed pan keeps
@@ -2309,7 +2309,7 @@ def px_per_unit(w: float, h: float, fov: float = EYE_FOV,
 
 
 def pan_px_to_world(px: float) -> float:
-    """A preset/2 file's camera.pan (logical px) in world units, through
+    """A preset/2 file's shape.1.position (logical px) in world units, through
     the default eye at the reference screen (`PAN_REF_PX`): the shape's
     centre lands where it did on that screen."""
     return float(px) / PAN_REF_PX

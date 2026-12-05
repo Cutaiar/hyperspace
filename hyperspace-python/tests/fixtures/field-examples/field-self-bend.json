@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/17",
+ "schema": "hyperspace.loadable/18",
  "name": "field-self-bend",
  "note": "The scene's own brightness, read by To field as a field (mid-grey 0), bends the scene: bright parts push along Displace's angle, dark parts pull back. The sub band pushes Amount; the right hand's height turns the angle.",
  "graph": {"frame": "wired",
@@ -9,8 +9,8 @@
   {"kind": "effect", "file": "displace"}
  ],
  "wires": [
-  {"from": "shape", "to": "scene.geometry"},
-  {"from": "pattern", "to": "shape.faces"},
+  {"from": "shape.1", "to": "scene.geometry"},
+  {"from": "pattern", "to": "shape.1.faces"},
   {"from": "scene", "to": "tofield.1.image"},
   {"from": "scene", "to": "displace.1.image"},
   {"from": "tofield.1", "to": "displace.1.field"},
@@ -22,12 +22,12 @@
  "values": {
   "hands.1.on": true,
   "hands.1.alpha": 0.35,
-  "view.shape": 55,
-  "view.faces": true,
+  "shape.1.form": 55,
+  "shape.1.faces": true,
   "view.pattern": 2,
-  "view.speed": 0.3,
-  "view.bright": 1.35,
-  "camera.zoom": 1.5,
+  "shape.1.speed": 0.3,
+  "shape.1.bright": 1.35,
+  "shape.1.scale": 1.5,
   "tofield.1.on": true,
   "tofield.1.read": 0,
   "tofield.1.about": 0,
@@ -38,16 +38,15 @@
  "routes": [
   {"source": "lane:0", "target": "displace.1.amount", "op": "push", "value": 0.3},
   {"source": "hand:right.y", "target": "displace.1.angle", "op": "push", "value": 0.5},
-  {"source": "lane:0", "target": "rot.rate.ZW", "op": "push", "value": 0.0625, "scale": "master.gain"},
-  {"source": "lane:1", "target": "rot.rate.XW", "op": "push", "value": 0.0625, "scale": "master.gain"},
-  {"source": "lane:2", "target": "rot.rate.YW", "op": "push", "value": -0.0625, "scale": "master.gain"},
-  {"source": "lane:3", "target": "rot.rate.XY", "op": "push", "value": -0.0625, "scale": "master.gain"},
-  {"source": "lane:4", "target": "rot.rate.XZ", "op": "push", "value": 0.0625, "scale": "master.gain"},
-  {"source": "lane:5", "target": "rot.rate.YZ", "op": "push", "value": -0.0625, "scale": "master.gain"}
+  {"source": "lane:0", "target": "shape.1.rate.ZW", "op": "push", "value": 0.0625, "scale": "master.gain"},
+  {"source": "lane:1", "target": "shape.1.rate.XW", "op": "push", "value": 0.0625, "scale": "master.gain"},
+  {"source": "lane:2", "target": "shape.1.rate.YW", "op": "push", "value": -0.0625, "scale": "master.gain"},
+  {"source": "lane:3", "target": "shape.1.rate.XY", "op": "push", "value": -0.0625, "scale": "master.gain"},
+  {"source": "lane:4", "target": "shape.1.rate.XZ", "op": "push", "value": 0.0625, "scale": "master.gain"},
+  {"source": "lane:5", "target": "shape.1.rate.YZ", "op": "push", "value": -0.0625, "scale": "master.gain"}
  ],
  "macros": {},
  "units": {
-  "camera.pan": "world",
   "fx.depth": "taper"
  },
  "media": {

@@ -15,7 +15,7 @@ from hyperspace.library import LibraryError
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "merge-31-32"
 V2, V3, V4 = "hyperspace.preset/2", "hyperspace.preset/3", "hyperspace.preset/4"
-V6 = "hyperspace.loadable/17"
+V6 = "hyperspace.loadable/18"
 CLIP = "shared:loops/tunnel.mp4"
 
 
@@ -60,7 +60,7 @@ def _pattern_and_bin(app) -> None:
 
 
 def test_the_app_reads_one_schema_and_the_tool_every_older_one():
-    assert loadable.VERSIONS == (17,) and loadable.SAVE_SCHEMA == V6
+    assert loadable.VERSIONS == (18,) and loadable.SAVE_SCHEMA == V6
     assert all(schema.is_old(v) for v in (V2, V3, V4, "hyperspace.loadable/12", "hyperspace.loadable/13"))
     assert not schema.is_old(V6) and not schema.is_old("hyperspace.preset/1")
 
@@ -129,9 +129,9 @@ def test_what_each_branch_wrote_loads_and_saves_as_6(app, tmp_path):
     doc = json.loads((FIXTURES / "media-free.json").read_text())
     assert doc["schema"] == V2
     assert r.loaded_patch.load_doc(lifted(doc)) == []
-    assert r.reg["view.bright"].value == pytest.approx(1.5)
+    assert r.reg["shape.1.bright"].value == pytest.approx(1.5)
     out = r.loaded_patch.document("plain")
-    assert out["schema"] == V6 and out["values"]["view.bright"] == pytest.approx(1.5)
+    assert out["schema"] == V6 and out["values"]["shape.1.bright"] == pytest.approx(1.5)
 
 
 def test_a_media_value_is_saved_wherever_it_stands(app):

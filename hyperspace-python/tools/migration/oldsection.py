@@ -117,6 +117,8 @@ LOOKBACK_RETIRED = ("the look-back is retired: a saved one opens as a delay, a t
 # instances (`lookback`, `lookback.2` …), its echo pins (`lookback.echo.3`,
 # `lookback.2.echo.1`), and the ring's frames as nodes of their own (`echo.3`)
 LOOKBACK = "lookback"
+# the shape node's name in a wired frame before it was `shape.1`
+OLD_SHAPE = "shape"
 _LOOKBACK = re.compile(rf"lookback(?:\.{_INSTANCE})?")
 _ECHO_PIN = re.compile(rf"(lookback(?:\.{_INSTANCE})?)\.echo\.([1-9][0-9]*)")
 _ECHO = re.compile(r"echo\.[1-9][0-9]*")
@@ -150,7 +152,8 @@ WIRED_TAKES = {**G.WIRED_TAKES, LOOKBACK: {"image": IMAGE, "occluder": IMAGE, "c
 def wire_node_kind(name: Any, wired: bool = False) -> str | None:
     """What kind of node a wire's name is in an old section, or None.
     Unwired: the old table (`graph.wire_node_kind`). `wired`: today's
-    kinds, and the look-back's (`lookback`, its echo pins, the ring's
+    kinds, the shape under its old name (`shape`, as an old wired frame
+    names it), and the look-back's (`lookback`, its echo pins, the ring's
     `echo.<k>`), with an old id (`new_id(name) != name`: `ghost`,
     `history`, `readout` …) no node."""
     if not isinstance(name, str):
@@ -159,6 +162,8 @@ def wire_node_kind(name: Any, wired: bool = False) -> str | None:
         return BACKDROP if name == BACKDROP else G.wire_node_kind(name)
     if name == LOOKBACK:
         return LOOKBACK
+    if name == OLD_SHAPE:
+        return "shape"
     for kind, pat in (("echo", _ECHO_PIN), ("echo", _ECHO), (LOOKBACK, _LOOKBACK)):
         if pat.fullmatch(name):
             return kind

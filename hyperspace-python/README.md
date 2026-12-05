@@ -96,7 +96,7 @@ Chromium.
 ## Operating it
 
 Everything the panel can set is a named parameter in `hyperspace/params.py`
-(`view.bright`, `band.2.atk`, …). Keys, the gamepad, MIDI, the hands and
+(`shape.1.bright`, `band.2.atk`, …). Keys, the gamepad, MIDI, the hands and
 the analyzer's lanes all drive those parameters through one binding table
 (`hyperspace/routing.py`), so any audio band, hand axis, LFO, envelope
 or step-sequencer lane can modulate any parameter. Press `/` in the app for the cheat sheet;

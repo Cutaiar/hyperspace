@@ -105,7 +105,10 @@ def _renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values=None,
         st.set_instances(instances)
     for name, v in (values or {}).items():
         st.values[name if "." in name else f"{name}.1"].update(v)
-    spec = O.read(section(("frame", "fx.image"), *pairs, nodes=nodes),
+    # `pairs` in today's names; the section they are laid into is in the
+    # words before the wired frame, where the shape's faces were `shape.faces`
+    old = [(a, "shape.faces" if b == "shape.1.faces" else b) for a, b in pairs]
+    spec = O.read(section(("frame", "fx.image"), *old, nodes=nodes),
                   effects=set(st.specs))
     assert not spec.notes, spec.notes
 

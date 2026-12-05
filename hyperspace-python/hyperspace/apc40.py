@@ -502,14 +502,14 @@ BANK_PADS: list[tuple[int, int]] = [
 # A fresh loadable patch, a file with no `desk` key and every scene-only factory
 # loadable patch get these; a loadable patch with knobs of its own replaces all eight
 # (loadable.knob_desk)
-SCENE = ("view.depth4", "camera.yaw", "camera.pitch", "view.pattern")
+SCENE = ("shape.1.depth4", "shape.1.yaw", "shape.1.pitch", "view.pattern")
 
 # The render toggles on scene launch 1–4: invariant rows, so
 # points, lines, faces and rotate do the same on both layers and their
 # LEDs always show the live state. A saved loadable patch whose desk
 # carries those four rows has them dropped quietly at load
 # (routing.RETIRED_DESK_ROWS)
-TOGGLES = ("view.points", "view.lines", "view.faces", "view.rotate")
+TOGGLES = ("shape.1.points", "shape.1.lines", "shape.1.faces", "shape.1.rotate")
 
 # The desk's SAVE button:
 # (note, channel) of track 8's clip stop
@@ -538,10 +538,10 @@ DEFAULT_MAP: list[dict] = [
     # device knobs 1–4, patch layer: SCENE; 5–8 dark
     *[_cc(t, cc, layer=P) for t, cc in zip(SCENE, DEVICE_KNOBS)],
     # track knobs, patch layer: the view faders (a fresh loadable patch's own eight)
-    _cc("view.bright", 0x30, 0, layer=P), _cc("view.speed", 0x31, 0, layer=P),
+    _cc("shape.1.bright", 0x30, 0, layer=P), _cc("shape.1.speed", 0x31, 0, layer=P),
     _cc("view.instances", 0x32, 0, layer=P), _cc("view.pattern_mix", 0x33, 0, layer=P),
     _cc("view.inst_amp", 0x34, 0, layer=P), _cc("view.inst_rate", 0x35, 0, layer=P),
-    _cc("view.media_alpha", 0x36, 0, layer=P), _cc("camera.zoom", 0x37, 0, layer=P),
+    _cc("view.media_alpha", 0x36, 0, layer=P), _cc("shape.1.scale", 0x37, 0, layer=P),
     # track knobs 1–5, global layer: the hand feel and the clock
     # (the list is these rows, nothing else decides it); 6–8 are free, so dark and dead under SHIFT
     _cc("hands.smooth", 0x30, 0, layer=G), _cc("hands.response", 0x31, 0, layer=G),
@@ -560,13 +560,13 @@ DEFAULT_MAP: list[dict] = [
     # CC 0 is the left end is not hand-checked
     _cc("output.dim", CC_MASTER, 0, ring=0),
     _cc("output.xfade", CC_XFADE, 0, ring=0),
-    _cc("view.shape", CC_CUE, 0, op="rel", ring=0, layer=P),
+    _cc("shape.1.form", CC_CUE, 0, op="rel", ring=0, layer=P),
     # SHIFT latches the layer (routing's `desk.shift`); its LED is lit while
     # the global layer is up
     _note("desk.shift", N_SHIFT),
     # track buttons, one strip per band
     *[_note("band.select", N_SELECT, i, op="set", value=i) for i in range(6)],
-    *[_note(f"view.plane.{pl}", N_ACTIVATOR, i, layer=P) for i, pl in enumerate(_BAND_PLANES)],
+    *[_note(f"shape.1.plane.{pl}", N_ACTIVATOR, i, layer=P) for i, pl in enumerate(_BAND_PLANES)],
     *[_note(f"band.{i}.fn", N_SOLO, i) for i in range(6)],
     *[_note(f"band.{i}.reset", N_ARM, i) for i in range(6)],
     # clip grid: the loadable patch bank on rows 1, 4 and 5 (invariant: no layer,
@@ -596,7 +596,7 @@ DEFAULT_MAP: list[dict] = [
     # scene launch column: the render toggles, invariant (the same on both
     # layers, their LEDs the live state), and the view reset on the patch layer
     *[_note(pid, n) for pid, n in zip(TOGGLES, N_SCENE)],
-    _note("camera.reset", N_SCENE[4], layer=P),
+    _note("shape.1.reset", N_SCENE[4], layer=P),
     _note("band.reload", N_STOP_ALL),
     # transport and the rest
     _note("audio.play", N_PLAY), _note("audio.stop", N_STOP), _note("audio.mic", N_REC),
@@ -611,8 +611,8 @@ DEFAULT_MAP: list[dict] = [
     # Learn takes it, no loadable patch maps it. Lit while the show names a
     # startup loadable patch (the trigger param carries the light, as METRONOME's does)
     _note("preset.home", N_OVERDUB),
-    _note("view.bright", N_UP, op="step", value=3, layer=P),
-    _note("view.bright", N_DOWN, op="step", value=-3, layer=P),
+    _note("shape.1.bright", N_UP, op="step", value=3, layer=P),
+    _note("shape.1.bright", N_DOWN, op="step", value=-3, layer=P),
     _note("band.select", N_RIGHT, op="step", value=1),
     _note("band.select", N_LEFT, op="step", value=-1),
     _note("ui.panel", N_DEVICE_ON), _note("ui.cheatsheet", N_DETAIL),

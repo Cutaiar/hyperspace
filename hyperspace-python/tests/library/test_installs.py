@@ -54,7 +54,7 @@ def test_an_install_saved_and_opened_again_restores_its_meta_tuning_modules_and_
     assert not patch_ids & set(doc["tuning"])
     pr.save()
     assert not pr.is_dirty()
-    rig.reg["view.bright"].set_value(2.0)
+    rig.reg["shape.1.bright"].set_value(2.0)
     assert not pr.is_dirty()
     assert not patch_ids & set(json.loads(pr.path.read_text())["tuning"])
     rig.reg["master.gain"].set_value(rig.reg["master.gain"].value * 0.5)

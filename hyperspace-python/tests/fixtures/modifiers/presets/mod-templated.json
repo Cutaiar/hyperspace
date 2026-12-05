@@ -1,10 +1,10 @@
 {
- "schema": "hyperspace.loadable/17",
+ "schema": "hyperspace.loadable/18",
  "name": "MOD TEMPLATED",
  "note": "plan 28 N1's fixture preset: the mod rig template, its smooth overridden (a longer release), a scale of its own",
  "values": {},
  "routes": [
-  {"source": "mod:2", "target": "view.bright", "op": "push", "value": 0.4}
+  {"source": "mod:2", "target": "shape.1.bright", "op": "push", "value": 0.4}
  ],
  "modifiers": [
   {"id": "mod.1", "kind": "smooth", "in": ["hand:right.energy"], "attack": 0.05, "release": 1.5},
@@ -18,11 +18,11 @@
  "graph": {"frame": "wired",
  "nodes": [{"kind": "hands"}],
  "wires": [
-  {"from": "shape", "to": "scene.geometry"},
+  {"from": "shape.1", "to": "scene.geometry"},
   {"from": "scene", "to": "output.all.image"},
   {"from": "hands.1.layer", "to": "output.all.hands"},
   {"from": "hands.1.layer", "to": "output.all.guide"},
-  {"from": "pattern", "to": "shape.faces"},
+  {"from": "pattern", "to": "shape.1.faces"},
   {"from": "hands.1", "to": "hands.1.layer.hands"}
  ]}
 }

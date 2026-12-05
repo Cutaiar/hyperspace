@@ -57,7 +57,7 @@ def test_the_guide_draws_handle_string_and_weight_where_they_are():
 
     # the handle follows the pan home and the marker grows with the depth zoom
     reg, state, view, pad = hanging(gravity=0.0, drag=0.0)
-    reg["camera.pan.x"].set(1.0)                      # a knob moves home
+    reg["shape.1.position.x"].set(1.0)                      # a knob moves home
     state.ball = [0.0, 0.0, 1.0 + poi.HANDLE]         # toward the eye
     state.ball_v = [0.0, 0.0, 0.0]
     for _ in range(2):

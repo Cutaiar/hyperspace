@@ -119,8 +119,8 @@ _JOYCON_COMMON = frozenset({"LX", "LY", "LSTICK", "S", "E", "W", "N", "LP", "RP"
 # mode, the stick's click the view's reset; − (+ on the R) the totem's reset,
 # capture (HOME on the R) the totem on and off; L (R) holds the base chase.
 # ZL (ZR) is free
-_JOYCON_ROWS = (("LP", "view.shape", "step", -1.0), ("RP", "view.shape", "step", 1.0),
-                ("LSTICK", "camera.reset", "fire", 1.0))
+_JOYCON_ROWS = (("LP", "shape.1.form", "step", -1.0), ("RP", "shape.1.form", "step", 1.0),
+                ("LSTICK", "shape.1.reset", "fire", 1.0))
 _JOYCON_L_LAYOUT = (*_JOYCON_ROWS, ("VIEW", "totem.reset", "fire", 1.0),
                     ("SHARE", "totem.on", "toggle", 1.0),
                     ("LB", "deck.chase", "momentary", 1.0))

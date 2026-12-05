@@ -151,7 +151,7 @@ def test_a_refused_load_puts_the_outgoing_patchs_bins_back(tmp_path):
         media={"channels": {"a": ["shared:a.png"]}})
     assert rig.loaded_patch.load("HAS") == []
     rig.reg["channel.a.slot"].set(0)
-    bad = {"schema": loadable.SAVE_SCHEMA, "name": "BAD", "values": {"view.bright": "bad"},
+    bad = {"schema": loadable.SAVE_SCHEMA, "name": "BAD", "values": {"shape.1.bright": "bad"},
            "routes": [], "desk": [], "macros": {}, "graph": {"frame": "wired"}}
     try:
         rig.loaded_patch.load_doc(bad)

@@ -23,7 +23,7 @@ from hyperspace.render import ViewState
 from hyperspace.routing import Binding, Bindings, Router
 
 DT = 1 / 60
-PX, PY = "camera.pan.x", "camera.pan.y"
+PX, PY = "shape.1.position.x", "shape.1.position.y"
 ONE_STICK, TWO_STICK = "axis:LX", "axis@p2:LX"
 YAW, GRAB = "hand:right.room.yaw", "hand:right.grab"
 

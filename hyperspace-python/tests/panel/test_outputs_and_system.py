@@ -276,7 +276,7 @@ def test_system_lists_one_line_per_device_and_every_alert(rig, monkeypatch, tmp_
     assert rig.panel.alerts() == []
 
 
-HAND_ROW = Binding("hand:right.y", "view.bright", "position")
+HAND_ROW = Binding("hand:right.y", "shape.1.bright", "position")
 DESK = {"role": "apc40", "kind": "midi", "enabled": True, "port": "APC40", "profile": "apc40"}
 
 

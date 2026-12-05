@@ -63,7 +63,7 @@ def test_an_edit_lands_through_the_section_as_one_undo_step_and_a_refusal_change
     # a geometry cable: the hands into the scene is a wire before the shape
     assert edit.wire("hands.1", "scene.geometry") is None
     into = [w.src for w in rig.loaded_patch.graph.spec.wires if w.dst == "scene.geometry"]
-    assert into == ["hands.1", "shape"]
+    assert into == ["hands.1", "shape.1"]
     assert edit.unwire("hands.1", "scene.geometry") is None
     assert G.Wire("hands.1", "scene.geometry") not in rig.loaded_patch.graph.spec.wires
 
@@ -90,11 +90,11 @@ def test_a_drag_that_closes_a_loop_is_refused_pointing_at_a_delay(tmp_path):
     # `delay -> shape.faces` lands
     rig, e, pushed = free_rig(tmp_path / "sink", *FRAME0, ("scene", "output.all.image"))
     before = rig.loaded_patch.graph.spec.to_json()
-    why = e.refusal("rout:scene", "rin:shape/faces")
+    why = e.refusal("rout:scene", "rin:shape.1/faces")
     assert isinstance(why, str) and "a loop through the faces" in why and "delay" in why
     assert rig.loaded_patch.graph.spec.to_json() == before and pushed == []
     assert e.add_node("delay") is None and e.added == "delay.1"
-    assert graphview.render_wire(e, "rout:delay.1", "rin:shape/faces", dry=True) is None
+    assert graphview.render_wire(e, "rout:delay.1", "rin:shape.1/faces", dry=True) is None
 
     # a plain loop (`wobble -> acid.aux` with `acid -> wobble` wired) is refused
     # in `LOOP_PLAIN`'s words, which point at a delay; wired through one it
@@ -148,17 +148,17 @@ def test_switch_over_the_channels_wires_the_patchs_first_eight_in_one_undo_step(
 @pytest.mark.slow
 def test_inserting_an_effect_on_a_cable_is_one_undo_step_with_its_on_value(tmp_path):
     rig, e, pushed = free_rig(tmp_path / "cable", ("scene", "output.all.image"),
-                              ("channel.a", "shape.faces"), undo_rig=True)
-    cable = graphview.VCable("c", "rout:channel.a", "rin:shape/faces", graphview.IMAGE,
+                              ("channel.a", "shape.1.faces"), undo_rig=True)
+    cable = graphview.VCable("c", "rout:channel.a", "rin:shape.1/faces", graphview.IMAGE,
                              kind="render")
     # no wire, node or placement holds kaleido, so it is instance 1
     assert e.insert_effect(cable, "kaleido") is None and e.added == "kaleido.1"
     got = wires_of(rig)
-    assert ("channel.a", "kaleido.1.image") in got and ("kaleido.1", "shape.faces") in got
-    assert ("channel.a", "shape.faces") not in got and len(pushed) == 1
+    assert ("channel.a", "kaleido.1.image") in got and ("kaleido.1", "shape.1.faces") in got
+    assert ("channel.a", "shape.1.faces") not in got and len(pushed) == 1
     settle(rig)
     assert rig.undo.undo()
-    assert ("channel.a", "shape.faces") in wires_of(rig)
+    assert ("channel.a", "shape.1.faces") in wires_of(rig)
     assert "kaleido.1" not in {x.name for x in rig.loaded_patch.graph.spec.effects}
     assert e.insert_effect(("scene", "output.all.image"), "acid") is None
     assert run_of(rig) == ("acid.1",)

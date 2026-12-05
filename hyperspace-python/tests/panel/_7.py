@@ -109,14 +109,14 @@ def _fader_row(params, invariant=False):
 
 
 AWKWARD = {
-    "disabled invariant": lambda ps: [Binding(f"cc:0:{K1}", "view.speed", "abs", enabled=False)],
-    "invariant": lambda ps: [Binding(f"cc:0:{K2}", "view.speed", "abs")],
-    "any-channel invariant": lambda ps: [Binding(f"cc:*:{FADER}", "view.speed", "abs", ring=0)],
+    "disabled invariant": lambda ps: [Binding(f"cc:0:{K1}", "shape.1.speed", "abs", enabled=False)],
+    "invariant": lambda ps: [Binding(f"cc:0:{K2}", "shape.1.speed", "abs")],
+    "any-channel invariant": lambda ps: [Binding(f"cc:*:{FADER}", "shape.1.speed", "abs", ring=0)],
     "any-channel mapping": lambda ps: [_fader_row(ps)],
     "qualified mapping": lambda ps: [Binding(f"cc@{DESK}:0:{K1}", ps[0], "abs", layer="preset")],
-    "qualified invariant": lambda ps: [Binding(f"cc@{DESK}:0:{K3}", "view.speed", "abs")],
-    "qualified any-channel": lambda ps: [Binding(f"cc@{DESK}:*:{FADER}", "view.speed", "abs")],
-    "one channel of a device knob": lambda ps: [Binding(f"cc:3:{D1}", "view.speed", "abs")],
+    "qualified invariant": lambda ps: [Binding(f"cc@{DESK}:0:{K3}", "shape.1.speed", "abs")],
+    "qualified any-channel": lambda ps: [Binding(f"cc@{DESK}:*:{FADER}", "shape.1.speed", "abs")],
+    "one channel of a device knob": lambda ps: [Binding(f"cc:3:{D1}", "shape.1.speed", "abs")],
     "disabled mapping": lambda ps: [Binding(f"cc:0:{K1}", ps[0], "abs", layer="preset",
                                             enabled=False)],
     "global row on the node": lambda ps: [Binding(f"cc:0:{K1}", ps[0], "abs", layer="global")],

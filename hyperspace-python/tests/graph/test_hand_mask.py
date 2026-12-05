@@ -258,10 +258,10 @@ def test_a_hand_mask_round_trips_and_takes_only_hands():
     assert {"kind": "handmask"} in spec.to_json()["nodes"]
     assert G.HandMaskAt(2).to_json() == {"kind": "handmask", "instance": 2}
     assert G.read_graph(spec.to_json()).handmasks == spec.handmasks
-    bad = G.read_graph(wired(("shape", "handmask.1.hands"), ("handmask.1", "output.2.image"),
+    bad = G.read_graph(wired(("shape.1", "handmask.1.hands"), ("handmask.1", "output.2.image"),
                              *FACTORY_FRAME, nodes=[HANDMASK]))
     took = G.HANDMASK_TAKES_HANDS.format(dst="handmask.1.hands")
-    assert bad.notes == (f"wire shape → handmask.1.hands — {took}",)
+    assert bad.notes == (f"wire shape.1 → handmask.1.hands — {took}",)
     pic = G.read_graph(wired(("channel.a", "cut.1.mask"), ("cut.1", "output.2.image"),
                              ("channel.a", "cut.1.image"), *FACTORY_FRAME, nodes=[CUT]))
     assert pic.notes            # (a picture is never a mask: the rule stands)

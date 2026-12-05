@@ -263,7 +263,7 @@ def test_a_pad_toggles_its_step_and_clip_stop_sets_the_length(request, scenario)
 
 
 def _scene_1_selects_then_mutes_and_leaves_the_render_toggles(rig, seq):
-    points = rig.reg["view.points"].value
+    points = rig.reg["shape.1.points"].value
     seq.lanes[0].steps[0] = 1.0
     enter(rig)
     tap(rig, SCENE[1])
@@ -275,14 +275,14 @@ def _scene_1_selects_then_mutes_and_leaves_the_render_toggles(rig, seq):
     assert seq.lanes[0].mute and rig.reg[seq_page.SELECT_PARAM].value == 0
     got = state(rig)
     assert got[(0, SCENE[0])] == 2 and got[(0, CLIP[0])] == apc40.RED     # blink · red
-    assert rig.reg["view.points"].value == points
+    assert rig.reg["shape.1.points"].value == points
     assert rig.midi.table.page.header() == "SEQ · lane 1 · L=8"
     tap(rig, SCENE[0])
     assert not seq.lanes[0].mute and state(rig)[(0, CLIP[0])] == apc40.GREEN
 
 
 def _the_render_toggle_comes_back_on_leaving(rig, seq):
-    p = rig.reg["view.points"]
+    p = rig.reg["shape.1.points"]
     enter(rig)
     v = p.value
     tap(rig, SCENE[0])
@@ -393,11 +393,11 @@ def _learn_never_takes_a_page_control(rig, seq):
     enter(rig)
     m, table = rig.midi, rig.midi.table
     assert learn.blocked(table, f"note:3:{CLIP[2]}") == "invariant"
-    m.learner.arm("view.lines")
+    m.learner.arm("shape.1.lines")
     tap(rig, CLIP[2], channel=3)
     assert seq.lanes[2].steps[3] == 1.0                        # dispatched, not a candidate
-    assert m.learner.learning == "view.lines"
-    assert not [b for b in table.bindings if b.target == "view.lines" and b.kind == "note"
+    assert m.learner.learning == "shape.1.lines"
+    assert not [b for b in table.bindings if b.target == "shape.1.lines" and b.kind == "note"
                 and b.number == CLIP[2]]
     assert not [b for b in table.bindings if getattr(b, "shade", None)]   # never in the table
     assert "seq." not in table.dumps().replace("seq.page", "")                 # nor in the file

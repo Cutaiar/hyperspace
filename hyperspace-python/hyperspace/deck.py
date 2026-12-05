@@ -97,7 +97,7 @@ class DiveFrame:
     so an undone pan takes its framing with it and an unrelated edit leaves the
     framing alone."""
 
-    ids = ("camera.zoom", "camera.pan.x", "camera.pan.y")
+    ids = ("shape.1.scale", "shape.1.position.x", "shape.1.position.y")
 
     def __init__(self, view):
         self.view = view
@@ -1183,13 +1183,14 @@ def draw_size(full: tuple[int, int], cap: tuple[int, int] | None, fading: bool) 
 
 def hand_over(main, off_air) -> None:
     """What the off-air deck's renderer reads this frame that the frame gave the
-    on-air one: the bands, the window's ground and the render cap (on both
+    on-air one: the bands, the window's ground, its cut-through and the render cap (on both
     renderers). Its dim stays 1: the mix is laid before the on-air deck's dim. Its
     look — wiring, media, bus cuts, extra hands — is its own, and the meta controller's wires
     (the clouds, the hands' source, the poi) stand on both from `app.main`, so
     either deck can be on air."""
     off_air.bands = getattr(main, "bands", ())
     off_air.bg_alpha = getattr(main, "bg_alpha", 1.0)
+    off_air.cut_through = getattr(main, "cut_through", True)
     off_air.max_frame = getattr(main, "max_frame", None)
     off_air.dim = 1.0
 

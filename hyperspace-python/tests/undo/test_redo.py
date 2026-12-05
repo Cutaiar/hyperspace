@@ -15,7 +15,7 @@ def rig(tmp_path):
 
 def test_redo_puts_back_what_undo_took_and_a_new_edit_clears_it(rig):
     reg = rig.reg
-    p = reg["view.bright"]
+    p = reg["shape.1.bright"]
     a = p.base
     p.step(4)
     settle(rig)
@@ -26,7 +26,7 @@ def test_redo_puts_back_what_undo_took_and_a_new_edit_clears_it(rig):
     assert rig.undo.undo() is False                    # nothing left
     frames(rig, 5)                                     # the restore's frames are no gesture
     assert len(rig.undo.redos) == 1 and rig.undo.stack == []
-    reg["view.speed"].step(2)                          # a new edit: the redo is gone
+    reg["shape.1.speed"].step(2)                          # a new edit: the redo is gone
     settle(rig)
     assert rig.undo.redos == [] and rig.undo.redo() is False
     assert p.base == a

@@ -127,8 +127,6 @@ from .params import (
     F_KEYS,
     PATCH_GROUPS,
     SHARED_META_GROUPS,
-    UNITS,
-    UNITS_KEY,
     Registry,
     in_group,
 )
@@ -2678,8 +2676,6 @@ class Library:
         if extra is None and group in self._extra_hooks:
             extra = self._extra_hooks[group]()
         beside = dict(extra or {})
-        if group == "camera":
-            beside[UNITS_KEY] = dict(UNITS)  # its pan is in world units
         return patchdoc.group_doc(group, name, reg.snapshot(group), extra=beside)
 
     def overwrite(self, group: str, *, extra: dict | None = None) -> Path | None:

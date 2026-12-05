@@ -50,7 +50,7 @@ Sources are one string, ``scheme:address``:
                    then presence, then switches) — still read, so an
                    older saved loadable patch plays; nothing writes it any more
   param:<id>       a param's effective value, as a *sink row*'s source:
-                   ``{"source": "param:view.bright",
+                   ``{"source": "param:shape.1.bright",
                    "target": "bridge:3", "op": "send"}`` sends it out on a
                    sink port (``<role>:<channel>``); ``lane:<i>`` and
                    ``lane:*`` are a sink row's other sources. The
@@ -135,7 +135,7 @@ One performer per parameter — the model::
                                                   depth · scale (a shared meta param: master.gain)
                                                   rest (push; the source's, or a number) · when (a gate)
 
-   chaining:  hand:right.y ──position──▶ lfo.1.depth   lfo:0 ──push──▶ view.bright
+   chaining:  hand:right.y ──position──▶ lfo.1.depth   lfo:0 ──push──▶ shape.1.bright
               lane:0 ──push──▶ macro.2   hand:left.y ──position──▶ acid.1.mix   × macro.2 (depth sub)
 
 A *performer* is an enabled row whose source is a continuous scheme
@@ -188,14 +188,14 @@ Legacy 6 — the parity anchor. The reference drove the planes with
 ``PLANEDRIVE[plane] = dir · out[i] · DRIVE · gain`` in place of the
 constant 1, and its shaders read ``u_bands[i] = out[i]`` (``u_mod[i]``
 here). As routes: lane
-i → ``rot.rate.<plane>`` *push* with depth ``dir · ROT_DEPTH`` scaled by
+i → ``shape.1.rate.<plane>`` *push* with depth ``dir · ROT_DEPTH`` scaled by
 ``master.gain`` on a base of 0 (u = out / CEIL and ROT_DEPTH is the depth
 that puts CEIL · DRIVE · 8 on the plane at the drive fader's 8×, so the
 offset is ``dir · out · DRIVE · gain`` in rate units: a gated band stops
 its plane at exactly 0.0); and lane i → ``pattern.mod.i`` *push* at
 PATTERN_DEPTH on a base of 1 — no longer the reference's ``out`` raw on
 0 (the inputs mean one thing each, and at depth 1 a loud
-band would pin them all). ``rot.rate`` spans ±ROT_RATE_MAX = ±(CEIL ·
+band would pin them all). ``shape.1.rate`` spans ±ROT_RATE_MAX = ±(CEIL ·
 DRIVE · 8) — the largest drive the reference could produce — so nothing
 clamps at any gain, and the effective rate is the reference's number to
 round-off *while the source is live* (a value passes through the
@@ -209,15 +209,15 @@ is the driven value, not the idle one.
 The house presets carry the same routes on bases of 1, so a plane
 keeps its un-driven spin and a lane rides on top.
 
-The file (``bindings.json``, schema ``hyperspace.bindings/7``) holds the
+The file (``bindings.json``, schema ``hyperspace.bindings/8``) holds the
 **meta controller's controls**: the keys, the pad, and the
 invariant and global-layer MIDI rows — never a performer row, a
 patch-layer row, the macros or any values; those are the loaded
 loadable patch's (loadable.py), and the table holds them in memory only
 (`is_meta_row`, `to_json`):
 
-  {"schema": "hyperspace.bindings/7", "profile": "apc40",
-   "bindings": [{"source": "key:RIGHT", "target": "view.shape",
+  {"schema": "hyperspace.bindings/8", "profile": "apc40",
+   "bindings": [{"source": "key:RIGHT", "target": "shape.1.form",
                  "op": "step", "value": 1},
                 {"source": "cc:*:16", "target": "band.sel.trim", "op": "abs",
                  "feedback": "ring", "layer": "global"},
@@ -313,8 +313,8 @@ from .routing_sources import (  # noqa: F401
 )
 from .view import before_id_rule
 
-SCHEMA = "hyperspace.bindings/7"
-SCHEMA_VERSION = 7
+SCHEMA = "hyperspace.bindings/8"
+SCHEMA_VERSION = 8
 FILE = "bindings.json"
 # the factory meta table as a file (`write_factory`): what a fresh
 # bindings.json holds — outside library/, since it is no group's loadable patch
@@ -429,7 +429,7 @@ META_CONTROLS: dict[str, tuple[str, ...]] = {"apc40": apc40.META_CONTROLS}
 # the owner mapped was dropped), while any other row on those controls keeps
 # the note.
 RETIRED_DESK_ROWS: frozenset[tuple[str, str, str, float]] = frozenset(
-    (source, "view.shape", "set", float(k - F_KEYS)) for k, source in FAR_PADS
+    (source, "shape.1.form", "set", float(k - F_KEYS)) for k, source in FAR_PADS
 ) | TOGGLE_DESK_ROWS
 # The APC40 factory rows a table is given where nothing uses the control
 # (`seed_factory`), with the words its note says: METRONOME fires the global
@@ -452,7 +452,7 @@ APC_NEW_ROWS = (
 # (`Router.keys`). Home (fn ← on a laptop) fires `preset.home`, which loads
 # the show's startup loadable patch.
 LOOP_KEY_ROWS = (
-    ("R", "camera.reset", "fire"),
+    ("R", "shape.1.reset", "fire"),
     *[(f"F{k + 1}", f"preset.load.{k}", "fire") for k in range(F_KEYS)],
     *[(f"SHIFT+F{k + 1}", f"preset.save.{k}", "fire") for k in range(F_KEYS)],
     ("SUPER+Z", "edit.undo", "fire"), ("SHIFT+SUPER+Z", "edit.redo", "fire"),
@@ -469,7 +469,7 @@ KEY_NEW_ROWS = (
 )
 
 # the legacy rate route: a push on a base of 0 lands the reference's
-# drive — a lane at full drive (out = CEIL, gain 8) reaches rot.rate's end
+# drive — a lane at full drive (out = CEIL, gain 8) reaches shape.1.rate's end
 # stop when depth · (CEIL · 8 / CEIL) · 2 · ROT_RATE_MAX = CEIL · DRIVE · 8
 # →  depth = DRIVE · CEIL / (2 · ROT_RATE_MAX) = 1/16
 ROT_DEPTH = DRIVE * CEIL / (2 * ROT_RATE_MAX)
@@ -983,7 +983,7 @@ def sink_rows_from_send(role: str, send: Iterable, lanes: int | None = None
                         ) -> tuple[list[Binding], list[str]]:
     """The bridge's old ``[bridge] send`` list as sink rows on `role`
     translated once: (rows, what could not be). Slot k of the
-    list — "lane:*", "lane:3", "param:view.bright" in lane order, the stars
+    list — "lane:*", "lane:3", "param:shape.1.bright" in lane order, the stars
     expanded — becomes the row on ``<role>:<k>``. A star is one row,
     ``lane:*`` on its first channel, and takes `lanes` channels (the
     default band layout's count when None) before the next entry, as the
@@ -1081,16 +1081,16 @@ def bindings_path(home: Path | str | None = None) -> Path:
 def keymap() -> list[Binding]:
     """The keyboard table app.py used to hold (ui.CHEATSHEET is the human list)."""
     rows = [
-        ("RIGHT", "view.shape", "step", 1), ("LEFT", "view.shape", "step", -1),
-        ("SPACE", "view.rotate", "toggle"), ("P", "view.points", "toggle"),
-        ("L", "view.lines", "toggle"), ("F", "view.faces", "toggle"),
+        ("RIGHT", "shape.1.form", "step", 1), ("LEFT", "shape.1.form", "step", -1),
+        ("SPACE", "shape.1.rotate", "toggle"), ("P", "shape.1.points", "toggle"),
+        ("L", "shape.1.lines", "toggle"), ("F", "shape.1.faces", "toggle"),
         ("H", "ui.panel", "toggle"), ("SLASH", "ui.cheatsheet", "toggle"),
-        ("LEFT_BRACKET", "view.bright", "step", -3), ("RIGHT_BRACKET", "view.bright", "step", 3),
-        ("COMMA", "view.speed", "step", -4), ("PERIOD", "view.speed", "step", 4),
+        ("LEFT_BRACKET", "shape.1.bright", "step", -3), ("RIGHT_BRACKET", "shape.1.bright", "step", 3),
+        ("COMMA", "shape.1.speed", "step", -4), ("PERIOD", "shape.1.speed", "step", 4),
         ("M", "audio.mic", "toggle"), ("K", "audio.play", "toggle"),
         ("G", "output.passthrough", "toggle"),
         ("B", "tempo.tap", "fire"), ("SHIFT+B", "lfo.trigger", "fire"),
-        *[(str(p + 1), f"view.plane.{n}", "toggle") for p, n in enumerate(PLANES)],
+        *[(str(p + 1), f"shape.1.plane.{n}", "toggle") for p, n in enumerate(PLANES)],
         *LOOP_KEY_ROWS,
     ]
     return [Binding(f"key:{k}", pid, op, *arg) for k, pid, op, *arg in rows]
@@ -1104,12 +1104,12 @@ def padmap() -> list[Binding]:
     The rows every controller shares: no row swaps a loadable patch, taps the tempo
     or saves, and ← / → and START are free."""
     rows = [
-        ("pad:S", "view.faces", "toggle"), ("pad:E", "view.points", "toggle"),
-        ("pad:W", "view.screen_strokes", "toggle"), ("pad:N", "view.lines", "toggle"),
+        ("pad:S", "shape.1.faces", "toggle"), ("pad:E", "shape.1.points", "toggle"),
+        ("pad:W", "shape.1.screen_strokes", "toggle"), ("pad:N", "shape.1.lines", "toggle"),
         ("pad:VIEW", CHASE_PARAM, "momentary"),
-        ("pad:LB", "view.shape", "step", -1), ("pad:RB", "view.shape", "step", 1),
-        ("pad:LSTICK", "camera.reset", "fire"), ("pad:RSTICK", "rot.reset_w", "fire"),
-        ("hat:N", "view.bright", "step", 3), ("hat:S", "view.bright", "step", -3),
+        ("pad:LB", "shape.1.form", "step", -1), ("pad:RB", "shape.1.form", "step", 1),
+        ("pad:LSTICK", "shape.1.reset", "fire"), ("pad:RSTICK", "shape.1.reset_w", "fire"),
+        ("hat:N", "shape.1.bright", "step", 3), ("hat:S", "shape.1.bright", "step", -3),
     ]
     return [Binding(src, pid, op, *arg) for src, pid, op, *arg in rows]
 
@@ -1658,7 +1658,7 @@ def _register_pad_feel(reg: Registry, table: Bindings) -> None:
 
 def legacy_planedrive(lanes, gain: float = 1.0) -> np.ndarray:
     """The reference's PLANEDRIVE from six lanes — what the legacy6 routes
-    must land on rot.rate.* (tests/audio/test_lanes_in_range.py computes it from the
+    must land on shape.1.rate.* (tests/audio/test_lanes_in_range.py computes it from the
     offline driver's `out`; offline.py itself ends at the lanes)."""
     drive = np.ones(6)
     for i, b in enumerate(BANDS[: len(lanes)]):
@@ -1736,7 +1736,7 @@ BAD_WORDS = ("{file}: {why} — this build reads the meta controller's rows of a
 
 def refusal(data: object, *, where: str = FILE) -> str | None:
     """Why `data`, the document of the file `where`, is not a binding table
-    this build reads, in words — None when it is: a ``hyperspace.bindings/7``
+    this build reads, in words — None when it is: a ``hyperspace.bindings/8``
     table whose rows are all the meta controller's (`is_meta_row`), none
     latching a held-only param (`latch_refusal`) and none scaled by anything
     but a shared meta param (`scale_refusal`), with no ``pad_layout`` (the
@@ -2099,7 +2099,7 @@ class Bindings:
         a table is given where their controls are free (`seed_factory`), in
         memory only: the load never writes the file, the next edit does.
 
-        The file must be one `refusal` passes: a ``hyperspace.bindings/7``
+        The file must be one `refusal` passes: a ``hyperspace.bindings/8``
         table of the meta controller's rows. Any other (an older schema, a
         loadable patch's part, a file that won't parse) is refused in words:
         the table is the factory's, `error` and `said` say why, and the file
@@ -2140,7 +2140,7 @@ class Bindings:
 
     @classmethod
     def from_json(cls, data: dict, path: Path | None = None) -> Bindings:
-        """A ``hyperspace.bindings/7`` document. One `refusal` refuses raises
+        """A ``hyperspace.bindings/8`` document. One `refusal` refuses raises
         ValueError in its words, like a file that won't parse. Two owners on
         a target keep the first, the rest in `dropped` — the referee, not a
         prompt, since nobody is asking."""

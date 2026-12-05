@@ -27,7 +27,7 @@ def _renderer(ctx):
     # that effect a frame late (a delay) under a trail of the scene (a second
     # delay's stack) picked by a
     # switch: painted and made nodes, and the stateful kinds
-    r.wiring = _wire(("shape", "scene.geometry"), ("scene", "kaleido.1.image"),
+    r.wiring = _wire(("shape.1", "scene.geometry"), ("scene", "kaleido.1.image"),
                      ("kaleido.1", "output.1.image"), ("kaleido.1", "delay.1.image"),
                      ("delay.1", "composite.1.under"), ("scene", "delay.2.image"),
                      ("delay.2", "trail.1.stack"),

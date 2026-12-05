@@ -2,7 +2,7 @@
 
 A **world object** is a thing that is drawn: the shape (`shape`) and the two
 hands (`hand.left`, `hand.right`). Each has a **home** pose — what its source
-says: the `camera.*` params for the shape, the tracked palm for a hand — and
+says: the `shape.1.*` pose params for the shape, the tracked palm for a hand — and
 an **offset** pose, what the world's own systems add on top. The pose drawn is
 ``home ∘ offset``: the offset acts in the home's frame, so a turn of the offset
 turns the object about its own centre.
@@ -320,8 +320,8 @@ class Pose:
 
 
 def shape_home(zoom: float, pan) -> Pose:
-    """The shape's home from `camera.zoom` / `camera.pan` (`geometry.model_matrix`'s
-    reading: pan.y positive down the screen, world y up). No turn: `camera.yaw` /
+    """The shape's home from `shape.1.scale` / `shape.1.position` (`geometry.model_matrix`'s
+    reading: pan.y positive down the screen, world y up). No turn: `shape.1.yaw` /
     `.pitch` turn the points on the CPU before the world (`geometry.world_points`)."""
     return Pose(np.array([float(pan[0]), -float(pan[1]), 0.0, 0.0]), scale=float(zoom))
 

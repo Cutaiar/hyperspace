@@ -53,17 +53,17 @@ def _sixteen():
 
 def test_a_sixteen_names_every_hands_node_and_its_params_and_a_channels_by_the_rule():
     out = M.forward(_sixteen(), {}).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/17"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/18"
     sec = out["graph"]
     # hands 1 was there with no entry: its entry declares it now, first of the hands
     assert sec["nodes"] == [{"kind": "hands"}, *_sixteen()["graph"]["nodes"]]
     assert [(w["from"], w["to"]) for w in sec["wires"]] == [
-        ("shape", "scene.geometry"), ("hands.1", "scene.geometry"),
+        ("shape.1", "scene.geometry"), ("hands.1", "scene.geometry"),
         ("hands.2", "hands.2.layer.hands"), ("hands.1", "hands.1.guide.hands"),
         ("hands.1.layer", "output.all.hands"), ("channel.a", "output.all.image")]
     assert sec["keys"] == ["channel.a"]
     assert out["values"] == {"hands.1.on": True, "hands.1.alpha": 0.4, "hands.2.style": 3,
-                             "channel.a.rate": 0.5, "view.speed": 0.4}
+                             "channel.a.rate": 0.5, "shape.1.speed": 0.4}
     assert out["routes"][0]["target"] == "hands.1.alpha"
     # the tracker's own settings keep their ids
     assert [r["target"] for r in out["desk"]] == ["channel.a.gain", "hands.smooth"]
@@ -131,7 +131,7 @@ def test_a_patch_seven_lifts_its_hands_and_spawns_beside_a_hosts_hands_1():
                       "was": "output.all.hands"}],
            "layout": {"render:hands.2": [0, 0]}}
     out = fragments.forward(doc)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/8"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/9"
     assert out["values"] == {"hands.2.alpha": 0.5, "channel.a.rate": 2.0}
     assert out["routes"][0]["target"] == "hands.2.alpha"
     assert patches.check(out) == []
@@ -152,7 +152,7 @@ def test_a_bindings_six_moves_its_hands_and_channel_ids_and_nothing_else():
                         {"source": "key:F10", "target": "ghost.mirror", "op": "toggle"}]}
     assert "tools/migrate_library.py" in routing.refusal(six)
     out, notes = B.migrate(six)
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/7"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/8"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [
         ("key:F9", "hands.1.on"), ("param:hands.2.alpha", "bridge:4"),
         ("cc:0:51", "hands.sel.return"), ("cc:0:52", "channel.c.jog"),
@@ -176,8 +176,8 @@ def test_a_devices_send_names_a_hands_nodes_and_a_channels_param_by_the_rule():
             'send = ["param:ghost.alpha", "param:media.b.pos", "param:view.bright"]\n')
     new, notes = machine.config_text(text)
     assert tomllib.loads(new)["devices"][0]["send"] == [
-        "param:hands.1.alpha", "param:channel.b.pos", "param:view.bright"]
-    assert len(notes) == 2 and machine.config_text(new) == (new, [])
+        "param:hands.1.alpha", "param:channel.b.pos", "param:shape.1.bright"]
+    assert len(notes) == 3 and machine.config_text(new) == (new, [])
     doc = {"schema": "devices/1",
            "devices": [{"kind": "bridge", "role": "b", "send": ["param:ghost.3.alpha"]}]}
     got = machine.devices_doc(doc)

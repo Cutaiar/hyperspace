@@ -1394,7 +1394,7 @@ class MidiIO:
         (`Param.set`, `Param.set_norm`); never an offset.
 
         A param that has moved on the very poll after a glide's first step
-        is taken to move on its own (`rot.phase.*` while its plane turns:
+        is taken to move on its own (`shape.1.phase.*` while its plane turns:
         the integrator's, not a setting): a glide on it would be dropped
         every frame and never arrive, so from then on its knob writes at
         once, as with smoothing off (`_restless`)."""

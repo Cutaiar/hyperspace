@@ -1,5 +1,5 @@
 """A whole loadable patch, of any schema the ladder knows, as its
-``hyperspace.loadable/17``.
+``hyperspace.loadable/18``.
 
 `migrate` runs, in order, what the app's load ran on an old file before it
 read only the current schema:
@@ -16,11 +16,12 @@ read only the current schema:
    `render:hands` as a wired frame's hands node;
 6. the one ladder, `graphmigrate.forward`: the free graph, the wired frame,
    the eye, the look, the kind, the slots, the clouds, the backdrops as
-   composites, then the retired Hue cycle, look-back and dream as their parts;
+   composites, then the retired Hue cycle, look-back and dream as their parts,
+   and last the shape's names and state (`shapeids.loadable`);
 7. a route's `scale` settled (`route_scales`, said);
 8. the one bitmap file's ids (`bitmap_ids`, said).
 
-A file already at ``/17`` comes back as it is, but for the steps keyed on
+A file already at ``/18`` comes back as it is, but for the steps keyed on
 its content: the retired Hue cycle, look-back and dream (`retired_words`),
 the route scales and the bitmap ids. The result is the document
 the app then loads (`hyperspace.headless.resave`); the app's own save of it
@@ -40,7 +41,6 @@ from hyperspace.graph import BusCuts
 from hyperspace.params import (
     DEPTH_TAPER,
     DEPTH_UNIT,
-    PAN_IDS,
     UNITS_KEY,
     is_shared_meta_id,
 )
@@ -53,6 +53,10 @@ from .palettecompat import palette_slice
 from .retaper import fx_files, retaper_depths
 
 GRAPH_KEY = "graph"
+# a file's pan before the shape's ids (`pan_world` reads it before `shapeids`
+# renames it), and the marker that it is in world units
+PAN_IDS = ("camera.pan.x", "camera.pan.y")
+PAN_UNIT = "camera.pan"
 LAYOUT_KEY = "layout"
 
 # what the migration says when a file has no depth-units marker and its
@@ -82,7 +86,7 @@ class Show:
 
 @dataclass
 class Migrated:
-    """A migrated loadable patch: the document at ``/17``, the notes the
+    """A migrated loadable patch: the document at ``/18``, the notes the
     migration said, the line saying it was migrated ("" for a file already
     current), and the look ids the show handed on (a leftover the graph does
     not declare is the show's, not the patch's)."""
@@ -111,7 +115,7 @@ def pan_world(doc: dict) -> tuple[dict, bool]:
     itself when it is already in world units or names no pan value."""
     units = doc.get(UNITS_KEY)
     # a hand-edited non-object `units` is no marker: the pan is read in px
-    if isinstance(units, dict) and units.get("camera.pan") == "world":
+    if isinstance(units, dict) and units.get(PAN_UNIT) == "world":
         return doc, False
     values = doc.get("values")
     if not isinstance(values, dict) or not any(k in values for k in PAN_IDS):
@@ -259,14 +263,14 @@ def route_scales(doc: dict) -> tuple[dict, list[str]]:
 
 
 def is_current(doc: Any) -> bool:
-    """Whether `doc` is already a ``hyperspace.loadable/17``."""
+    """Whether `doc` is already a ``hyperspace.loadable/18``."""
     return isinstance(doc, dict) and doc.get("schema") == schema.SAVE_SCHEMA
 
 
 def migrate(doc: dict, *, specs: graphmigrate.Specs | None = None, files: dict | None = None,
             show: Show | None = None, clouds: tuple[str, ...] = ()) -> Migrated:
     """`doc` (a loadable patch of any schema the ladder knows) as its
-    ``/17``, a copy. `specs`: each effect file's `(@order, @mix)`
+    ``/18``, a copy. `specs`: each effect file's `(@order, @mix)`
     (`graphmigrate.specs_of`; the shader folder's when None); `files`: the
     effect specs the depths are measured against (`retaper.fx_files`; the retired
     files' are added, `retired.with_retired`); `show`:

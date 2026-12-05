@@ -25,9 +25,9 @@ def test_schemes_wants_and_row_schemes_follow_the_listed_devices_in_order(build)
     assert ui_routing.source_schemes(r.router) == ["lfo", "env", "seq", "axis", "pair", "touch",
                                                    "motion", "hand", "hands"]
     assert r.learn.wants() == ("desk", "pad", "pair", "pair (spring)", "hand:left", "hand:right")
-    r.learn.arm("view.bright", "hand:left")             # off, but listed: armable
+    r.learn.arm("shape.1.bright", "hand:left")             # off, but listed: armable
     with pytest.raises(ValueError, match="no such want"):
-        r.learn.arm("view.bright", "wand1")
+        r.learn.arm("shape.1.bright", "wand1")
     assert r.devices.row_schemes() == ("cc", "note", "pitch", "pad", "hat")
     assert set(r.table.row_schemes) >= {"key", "pad", "hat", "cc", "note", "pitch"}
     assert ui.learn_wants(r.learn) == []
@@ -38,7 +38,7 @@ def test_schemes_wants_and_row_schemes_follow_the_listed_devices_in_order(build)
     r.devices.devices.append(Wand("wand1"))
     assert r.learn.wants()[-1] == "wand1" and ui.learn_wants(r.learn) == ["wand1"]
     assert r.router.schemes()[-1] == "wand1"
-    r.learn.arm("view.bright", "wand1")
+    r.learn.arm("shape.1.bright", "wand1")
     assert r.learn.accepts("wand1:tilt") and not r.learn.accepts("hand:left.x")
     # a patch row on a scheme no device of this environment publishes is a dormant
     # performer, not dropped, and the page still offers it

@@ -160,7 +160,7 @@ def _is_grey(px) -> bool:
 
 def _field_wired(*pairs, nodes=("rings", "displace")):
     return {"frame": "wired", "nodes": [{"kind": "effect", "file": n} for n in nodes],
-            "wires": [{"from": "shape", "to": "scene.geometry"},
+            "wires": [{"from": "shape.1", "to": "scene.geometry"},
                       *({"from": a, "to": b} for a, b in pairs)]}
 
 
@@ -209,7 +209,7 @@ def _until_done(cache, names, loop=None, frames=400) -> int:
     raise AssertionError("never settled")
 
 
-EVERY = {"shape": "scene", "scene": "picture", "kaleido.1": "picture",
+EVERY = {"shape.1": "scene", "scene": "picture", "kaleido.1": "picture",
          "composite.1": "picture", "output.2": "window", "delay.1": "picture",
          "delay.2": "picture", "trail.1": "picture", "switch.1": "picture"}
 
@@ -603,7 +603,7 @@ def test_an_input_the_frame_did_not_make_gives_the_card(ctx):
     """`acid → wave` with acid itself unreached: acid made nothing, so wave
     shows the card through it, not black."""
     r = _unwired_renderer(ctx)
-    r.wiring = _wire(("shape", "scene.geometry"), ("scene", "kaleido.1.image"),
+    r.wiring = _wire(("shape.1", "scene.geometry"), ("scene", "kaleido.1.image"),
                      ("kaleido.1", "output.1.image"), ("acid.1", "wave.1.image"),
                      nodes=({"kind": "effect", "file": "kaleido"},
                             {"kind": "effect", "file": "wave"},
@@ -682,7 +682,7 @@ def test_graph_picture_is_asked_only_for_the_wanted_nodes(ctx, monkeypatch):
     r.draw_outputs(S, *SIZE, 1.0, views, t_now=2.1)
     assert asked == ["kaleido.1"]
     asked.clear()
-    r.thumbs.want({"shape": "scene"})           # a geometry: its scene's picture
+    r.thumbs.want({"shape.1": "scene"})         # a geometry: its scene's picture
     r.draw_outputs(S, *SIZE, 1.0, views, t_now=2.2)
     assert asked == ["scene"]
     asked.clear()

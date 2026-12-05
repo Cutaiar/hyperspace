@@ -32,7 +32,7 @@ def test_the_empty_frame_builds_only_the_outputs_and_an_unwired_wiring_is_refuse
     assert g.order and all(isinstance(n, G.Output) for n in g.order)
     g = G.build_graph(views(), G.read_graph(G.read_graph({"frame": "wired"}).to_json()).wiring())
     assert g.order and all(isinstance(n, G.Output) for n in g.order)
-    g = G.build_graph(views(), G.read_graph(wired(("shape", "scene.geometry"))).wiring())
+    g = G.build_graph(views(), G.read_graph(wired(("shape.1", "scene.geometry"))).wiring())
     assert all(isinstance(n, G.Output) for n in g.order)
     assert g.run == ()
     with pytest.raises(ValueError):
@@ -40,24 +40,24 @@ def test_the_empty_frame_builds_only_the_outputs_and_an_unwired_wiring_is_refuse
 
 
 def test_reach_runs_back_from_the_outputs_and_a_delay_only_once_read():
-    assert G.reaches(G.read_graph(wired(("shape", "scene.geometry")))) == frozenset()
-    assert G.reaches(G.read_graph(wired(("shape", "scene.geometry"),
-                                        ("scene", "output.all.image")))) == {"shape", "scene"}
+    assert G.reaches(G.read_graph(wired(("shape.1", "scene.geometry")))) == frozenset()
+    assert G.reaches(G.read_graph(wired(("shape.1", "scene.geometry"),
+                                        ("scene", "output.all.image")))) == {"shape.1", "scene"}
     # (the delay keeps the pictures; a delay nothing reads records nothing)
     d = [{"kind": "delay"}]
-    assert G.reaches(G.read_graph(wired(("shape", "scene.geometry"),
+    assert G.reaches(G.read_graph(wired(("shape.1", "scene.geometry"),
                                         ("scene", "delay.1.image"), nodes=d))) == frozenset()
-    assert G.reaches(G.read_graph(wired(("shape", "scene.geometry"),
+    assert G.reaches(G.read_graph(wired(("shape.1", "scene.geometry"),
                                         ("scene", "delay.1.image"),
                                         ("delay.1", "output.all.image"), nodes=d))) == {
-        "shape", "scene", "delay.1"}
-    faces = [("channel.a", "pattern.media"), ("shape", "scene.geometry"),
+        "shape.1", "scene", "delay.1"}
+    faces = [("channel.a", "pattern.media"), ("shape.1", "scene.geometry"),
              ("scene", "output.1.image")]
     # (the faces read the pattern by a wire, never by name)
     assert {"pattern", "channel.a"}.isdisjoint(G.reaches(G.read_graph(wired(*faces))))
-    got = G.reaches(G.read_graph(wired(*faces, ("pattern", "shape.faces"))))
-    assert {"pattern", "channel.a", "shape", "scene"} <= got
-    got = G.reaches(G.read_graph(wired(*faces, ("channel.b", "shape.faces"))))
+    got = G.reaches(G.read_graph(wired(*faces, ("pattern", "shape.1.faces"))))
+    assert {"pattern", "channel.a", "shape.1", "scene"} <= got
+    got = G.reaches(G.read_graph(wired(*faces, ("channel.b", "shape.1.faces"))))
     assert "pattern" not in got and "channel.a" not in got and "channel.b" in got
     # a delay's input is reached only once the delay is
     assert "channel.a" not in G.reaches(G.read_graph(wired(("channel.a", "delay.1.image"),

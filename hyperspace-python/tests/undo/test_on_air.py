@@ -51,7 +51,7 @@ def test_a_fade_on_or_off_air_latches_the_panels_deck(rig, on_air):
         press(rig)
         refused_on(rig.two.undo, "undo", "on deck 2")
         assert p.base == moved
-        change(rig.two.reg, "view.speed", 1)  # no focus moved: a knob opens it
+        change(rig.two.reg, "shape.1.speed", 1)  # no focus moved: a knob opens it
         go(rig)
         assert not rig.two.undo.latched
         return

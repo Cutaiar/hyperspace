@@ -25,13 +25,13 @@ def test_legacy6_routes_drive_the_reference_rate_and_a_gated_band_stops_its_plan
     router = Router(r.reg, table)
     rows = {b.target: b for b in table.routes()}
     for i, band in enumerate(BANDS):
-        row = rows[f"rot.rate.{band.pl}"]
+        row = rows[f"shape.1.rate.{band.pl}"]
         assert row.source == f"lane:{i}" and row.op == "push"
         assert row.value == band.dir * ROT_DEPTH and row.scale == "master.gain"
         assert rows[f"pattern.mod.{i}"].source == f"lane:{i}"
         assert rows[f"pattern.mod.{i}"].value == PATTERN_DEPTH
     for band in BANDS:
-        r.reg[f"rot.rate.{band.pl}"].set(0.0)       # the reference's base: nothing under the push
+        r.reg[f"shape.1.rate.{band.pl}"].set(0.0)       # the reference's base: nothing under the push
     now = 0.0
     for gain in (1.0, 2.0):
         r.reg["master.gain"].set(gain)
@@ -41,7 +41,7 @@ def test_legacy6_routes_drive_the_reference_rate_and_a_gated_band_stops_its_plan
             r.reg.apply()
             want = legacy_planedrive(lanes, gain)
             for i, band in enumerate(BANDS):
-                got = r.reg[f"rot.rate.{band.pl}"].value
+                got = r.reg[f"shape.1.rate.{band.pl}"].value
                 if lanes[i] == 0.0:
                     assert got == 0.0, (band.pl, lanes, gain)    # a gated band stops its plane
                 else:

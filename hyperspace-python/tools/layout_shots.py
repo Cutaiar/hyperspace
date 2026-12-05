@@ -163,7 +163,7 @@ def page(layout: str = "hex", motion: str = "orbit", name: str = "view-page-layo
             # a lane on every plane rate, as the party loadable patches route them:
             # the cells read `base → effective`
             for k, plane in enumerate(("XY", "XZ", "YZ", "XW", "YW", "ZW")):
-                reg[f"rot.rate.{plane}"].modulate(0.05 * (k + 1) * (-1) ** k)
+                reg[f"shape.1.rate.{plane}"].modulate(0.05 * (k + 1) * (-1) ** k)
             reg.apply()
         glfw.poll_events()
         impl.process_inputs()

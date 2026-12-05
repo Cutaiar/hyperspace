@@ -73,13 +73,15 @@ class SeqPage:
     or the columns shown."""
 
     name = NAME
+    # which eight steps the columns are: 0 steps 1–8, 1 steps 9–16. Class-level,
+    # so a page from before a hot reload has it
+    half: int = 0
     # the registry of the deck the first desk is on (`MidiIO.point`)
     reg = Through("reg")
 
     def __init__(self, reg):
         self.reg = reg
         self.lane = 0                   # 0-based, like the router's addresses
-        self.half = 0                   # 0: the columns are steps 1–8, 1: steps 9–16
         self._key: tuple | None = None
         self._rows: list = []
 

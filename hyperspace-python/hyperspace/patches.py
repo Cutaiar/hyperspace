@@ -6,7 +6,7 @@ modifiers, voices and macro subscribers among them — and every cable that
 crosses the region's edge. Its file is ``<library>/patches/<slug>.json``,
 ``hyperspace.patch/6``, in the loadable patch's own keys plus one, ``ports``::
 
-    {"schema": "hyperspace.patch/8", "name": "acid wash", "note": "…",
+    {"schema": "hyperspace.patch/9", "name": "acid wash", "note": "…",
      "nodes":  [{"kind": "effect", "file": "acid"}, {"kind": "delay"}, …],
      "wires":  [{"from": "acid.1", "to": "wobble.1.image"}, …],
      "values": {"acid.1.speed": 0.4, …},
@@ -70,8 +70,8 @@ its guide as well as what `MAY_HOLD` always named — so a "dream + fx +
 composite" patch exists (the dream is an effect, renamed as
 any is; a second is said by its hook as it runs). The file's keys are the
 same as ever; an older build's `check` refuses such a file in words. A patch owns of a
-frame kind only that kind's params (`_param_rows`: `rot.*` and most of
-`view.*` the shape's); an id-rule node's params, and any keyed node's black
+frame kind only that kind's params (`_param_rows`: the copies' `view.*`
+the shape's); an id-rule node's params, and any keyed node's black
 is clear, are read off their ids (`graph.node_owner`). What can be made
 twice is renamed as ever (`hands.1` lands as `hands.2` where the host has
 `hands.1`, `switch.1` as `switch.2`); what a frame holds one of (`ONE_PER_FRAME`) keeps its name,
@@ -100,14 +100,16 @@ from .routing import Binding, Macro, base_scheme, is_continuous, is_macro, meta_
 from .routing_sources import nsew
 
 KIND = "hyperspace.patch"
-# `/8` is what every save writes and the one version a load reads: a `/7`
-# still names a first hands node bare (`hands`) and its params and a
+# `/9` is what every save writes and the one version a load reads: an `/8`
+# still names the shape `shape` and its params under `view`, `rot`,
+# `camera` and `fx` (`view.bright`, `camera.zoom`), a `/7`
+# names a first hands node bare (`hands`) and its params and a
 # channel's under `ghost` and `media`, a `/6` a first effect node bare, a
 # `/5` a first node of an id-rule kind (`switch`), a `/4` could hold a
 # backdrop, and a `/3` the retired Hue cycle, look-back or dream, so each
 # is lifted by tools/migrate_library.py (`tools/migration/fragments.py`),
 # as is every older patch and module preset
-VERSION = 8
+VERSION = 9
 SCHEMA = f"{KIND}/{VERSION}"
 READS = (VERSION,)
 # a module preset — `hyperspace.preset/1` with a `group`: refused, in
@@ -180,9 +182,9 @@ ONE_PER_FRAME = ("shape", "pattern")
 # registry)
 EYE_KEYS = ("fov", "distance", "yaw", "pitch")
 # the render nodes a patch never holds: the camera, a name a file may still
-# give though no canvas draws it (`camera.*` is the shape's, `eye.*` a
-# scene's); the windows are refused by kind, `output`. (A point cloud is the patch's own
-# node, held like a matte.) Copied, not imported (graphview is the app's);
+# give though no canvas draws it (`eye.*` is a scene's); the windows are
+# refused by kind, `output`. (A point cloud is the patch's own node, held
+# like a matte.) Copied, not imported (graphview is the app's);
 FIXTURE_NODES = ("camera",)
 # the modulation banks a patch carries voices of, and the canvas ids
 LFO, ENV, MOD, MACRO = "lfo", "env", modmod.SCHEME, "macro"
@@ -506,11 +508,13 @@ class _Members:
     def param_rows(self) -> tuple[_ParamRow, ...]:
         """Which params the members own beside those read off the id
         (`_owner`): each ``(prefix, member, keys)`` (`eye.2` is
-        `scene.2`'s, `lfo.3` `lfo.3`'s, `rot` the shape's)."""
+        `scene.2`'s, `lfo.3` `lfo.3`'s, the copies' `view.inst_*` the shape's)."""
         out: list[_ParamRow] = []
         for name in self.render:
-            # (an id-rule node's and an effect's are read off the id)
-            if G.node_number(name) is None and _kind(name) not in ("effect", "slot"):
+            # (an id-rule node's and an effect's are read off the id; the
+            # shape's copies are not yet its own ids)
+            if (G.node_number(name) is None or _kind(name) == "shape") \
+                    and _kind(name) not in ("effect", "slot"):
                 out += [(pre, name, keys) for pre, keys in _param_rows(name)]
         for scheme in (MOD, LFO, ENV):
             for n in self.ids(scheme):
@@ -558,10 +562,11 @@ def _param_rows(name: str) -> list[tuple[str, Callable[[str], bool]]]:
     """Render node `name`'s params as ``(prefix, keys)`` — what is its to
     carry and to rename — for a kind not under the id rule (an id-rule
     node's and an effect's params, and any keyed node's black is clear, are
-    read off their ids: `graph.node_owner`). The canvas's owners where a frame kind's
-    params are not under its own name (`graphview.OWNERS`, the app's, so
-    restated here; tests/library/test_lift_and_spawn.py holds the two equal):
-    `rot.*`, `view.*` and `fx.face_map` the shape's, `pattern.*`,
+    read off their ids: `graph.node_owner`; the shape's own `shape.1.*` too).
+    The canvas's owners where a frame kind's params are not under its own
+    name (`graphview.OWNERS`, the app's, so restated here;
+    tests/library/test_lift_and_spawn.py holds the two equal): the copies'
+    `view.instances` and `view.inst_*` the shape's, `pattern.*`,
     `view.pattern*` and `view.media_*` the pattern's
     (the look-back's are its parts'). The first scene has none:
     `eye.*` is the look's; a scene past it (each scene a camera) carries
@@ -571,8 +576,7 @@ def _param_rows(name: str) -> list[tuple[str, Callable[[str], bool]]]:
         pre = G.eye_prefix(name)
         return [] if pre == "eye" else [(pre, lambda key: key in EYE_KEYS)]
     if kind == "shape":
-        return [("rot", _any_key), ("view", _is_shape_view_key),
-                ("fx", lambda key: key == "face_map")]
+        return [("view", _is_shape_view_key)]
     if kind == "pattern":
         return [("pattern", _any_key), ("view", is_pattern_view_key)]
     return [(G.param_prefix(name), _any_key)]
@@ -688,7 +692,7 @@ class _Renamer:
         if vo is not None:
             return f"{vo[0]}.{self.voice(*vo)}" + pid[len(pre):]
         moved = self.name(who)
-        # (a member that keeps its name keeps its ids: `rot.*` is no `shape.*`)
+        # (a member that keeps its name keeps its ids: `view.*` is no `shape.1.*`)
         if moved == who:
             return pid
         if _kind(who) == "scene":                # its eye, `eye.<n>.*`

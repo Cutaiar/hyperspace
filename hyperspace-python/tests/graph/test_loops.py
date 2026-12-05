@@ -247,10 +247,10 @@ def test_the_feedback_starter_draws_and_its_trail_fades_to_clear(ctx):
 
 
 def test_loops_in_a_wired_frame_keep_the_loop_words():
-    spec = G.read_graph(wired(("shape", "scene.geometry"), ("scene", "shape.faces")))
-    assert note(("scene", "shape.faces"),
-                G.LOOP_FACES.format(path="shape → scene → shape")) in spec.notes
-    assert G.Wire("scene", "shape.faces") not in spec.wires
+    spec = G.read_graph(wired(("shape.1", "scene.geometry"), ("scene", "shape.1.faces")))
+    assert note(("scene", "shape.1.faces"),
+                G.LOOP_FACES.format(path="shape.1 → scene → shape.1")) in spec.notes
+    assert G.Wire("scene", "shape.1.faces") not in spec.wires
     comp = {"kind": "composite"}
     spec = G.read_graph(wired(("scene", "composite.1.over"), ("composite.1", "acid.1.image"),
                               ("acid.1", "composite.1.under"), nodes=[comp]))
@@ -267,18 +267,18 @@ def test_loops_in_a_wired_frame_keep_the_loop_words():
     # scene, so a loop through it runs through the scene; unwired, no edge
     # is read (the cover into a cut's mask)
     cut = [{"kind": "cut"}]
-    loop = (("channel.a", "cut.1.image"), ("shape", "scene.geometry"), ("cut.1", "shape.faces"))
+    loop = (("channel.a", "cut.1.image"), ("shape.1", "scene.geometry"), ("cut.1", "shape.1.faces"))
     assert G.read_graph(wired(*loop, nodes=cut)).notes == ()
     spec = G.read_graph(wired(*loop, ("scene.cover", "cut.1.mask"), nodes=cut))
-    assert note(("cut.1", "shape.faces"), G.LOOP_FACES.format(
-        path="shape → scene → scene.cover → cut.1 → shape")) in spec.notes
-    assert G.Wire("cut.1", "shape.faces") not in spec.wires
+    assert note(("cut.1", "shape.1.faces"), G.LOOP_FACES.format(
+        path="shape.1 → scene → scene.cover → cut.1 → shape.1")) in spec.notes
+    assert G.Wire("cut.1", "shape.1.faces") not in spec.wires
     assert not hasattr(G, "HIDDEN_EDGES") and not hasattr(G, "IMPLICIT_EDGES")
     # a wire into what a delay keeps is for the frames after: no loop
     spec = G.read_graph(wired(("delay.1", "acid.1.image"), ("acid.1", "delay.1.image"),
                               ("acid.1", "output.all.image"), nodes=[{"kind": "delay"}]))
     assert spec.notes == ()
     # through a delay a loop is legal
-    spec = G.read_graph(wired(("shape", "scene.geometry"), ("scene", "delay.1.image"),
-                              ("delay.1", "shape.faces"), nodes=[{"kind": "delay"}]))
+    spec = G.read_graph(wired(("shape.1", "scene.geometry"), ("scene", "delay.1.image"),
+                              ("delay.1", "shape.1.faces"), nodes=[{"kind": "delay"}]))
     assert spec.notes == ()

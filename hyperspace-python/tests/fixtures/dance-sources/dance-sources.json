@@ -1,15 +1,15 @@
 {
- "schema": "hyperspace.loadable/17",
+ "schema": "hyperspace.loadable/18",
  "name": "DANCE SOURCES",
  "note": "Test fixture (plan 24 C4), not a show: each dance source positions one param over its whole throw, so the param reads the source.",
  "values": {},
  "routes": [
-  {"source": "hand:left.curl.thumb", "target": "rot.rate.XY", "op": "position"},
-  {"source": "hand:left.curl.index", "target": "rot.rate.XZ", "op": "position"},
-  {"source": "hand:left.curl.middle", "target": "rot.rate.YZ", "op": "position"},
-  {"source": "hand:left.curl.ring", "target": "rot.rate.XW", "op": "position"},
-  {"source": "hand:left.curl.pinky", "target": "rot.rate.YW", "op": "position"},
-  {"source": "hand:right.curl.thumb", "target": "rot.rate.ZW", "op": "position"},
+  {"source": "hand:left.curl.thumb", "target": "shape.1.rate.XY", "op": "position"},
+  {"source": "hand:left.curl.index", "target": "shape.1.rate.XZ", "op": "position"},
+  {"source": "hand:left.curl.middle", "target": "shape.1.rate.YZ", "op": "position"},
+  {"source": "hand:left.curl.ring", "target": "shape.1.rate.XW", "op": "position"},
+  {"source": "hand:left.curl.pinky", "target": "shape.1.rate.YW", "op": "position"},
+  {"source": "hand:right.curl.thumb", "target": "shape.1.rate.ZW", "op": "position"},
   {"source": "hand:right.curl.index", "target": "pattern.mod.0", "op": "position"},
   {"source": "hand:right.curl.middle", "target": "pattern.mod.1", "op": "position"},
   {"source": "hand:right.curl.ring", "target": "pattern.mod.2", "op": "position"},
@@ -17,11 +17,11 @@
   {"source": "hand:left.spread", "target": "pattern.mod.4", "op": "position"},
   {"source": "hand:right.spread", "target": "pattern.mod.5", "op": "position"},
   {"source": "hand:left.energy", "target": "view.inst_amp", "op": "position"},
-  {"source": "hand:right.energy", "target": "view.speed", "op": "position"},
-  {"source": "hand:left.flick", "target": "view.bright", "op": "position"},
-  {"source": "hand:right.flick", "target": "view.lines_alpha", "op": "position"},
-  {"source": "hands:gap", "target": "camera.zoom", "op": "position"},
-  {"source": "hands:twist", "target": "camera.yaw", "op": "position"}
+  {"source": "hand:right.energy", "target": "shape.1.speed", "op": "position"},
+  {"source": "hand:left.flick", "target": "shape.1.bright", "op": "position"},
+  {"source": "hand:right.flick", "target": "shape.1.lines_alpha", "op": "position"},
+  {"source": "hands:gap", "target": "shape.1.scale", "op": "position"},
+  {"source": "hands:twist", "target": "shape.1.yaw", "op": "position"}
  ],
  "units": {
   "fx.depth": "taper"
@@ -29,11 +29,11 @@
  "graph": {"frame": "wired",
  "nodes": [{"kind": "hands"}],
  "wires": [
-  {"from": "shape", "to": "scene.geometry"},
+  {"from": "shape.1", "to": "scene.geometry"},
   {"from": "scene", "to": "output.all.image"},
   {"from": "hands.1.layer", "to": "output.all.hands"},
   {"from": "hands.1.layer", "to": "output.all.guide"},
-  {"from": "pattern", "to": "shape.faces"},
+  {"from": "pattern", "to": "shape.1.faces"},
   {"from": "hands.1", "to": "hands.1.layer.hands"}
  ]}
 }

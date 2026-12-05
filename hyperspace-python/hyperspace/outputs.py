@@ -63,6 +63,10 @@ class Switches:
     # whole rect and needs none). Off, the output is bit-identical
     flip_x: bool = False       # left-right
     flip_y: bool = False       # top-bottom
+    # overlay only: the translucent faces (and faint lines) lower the
+    # window's alpha, so the screen behind it shows through them
+    # (`Renderer.cut_through`, output 1's: the window overlay mode floats)
+    cut_through: bool = True
 
 
 def capped(size: tuple[int, int], cap: tuple[int, int] | None) -> tuple[int, int]:

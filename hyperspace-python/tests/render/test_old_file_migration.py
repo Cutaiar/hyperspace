@@ -26,7 +26,7 @@ from hyperspace.fx import FxState
 from hyperspace.media.channels import MediaState
 from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
-from tools.migration import fragments
+from tools.migration import fragments, shapeids
 from tools.migration import graphmigrate as GM
 
 # a fragment from before `/4`: the one the tool lifts, its retired words with it
@@ -80,7 +80,7 @@ def _wires(doc):
 
 
 def _reads(doc):
-    spec = G.read_graph(doc["graph"], effects=set(FxState().specs))
+    spec = G.read_graph(shapeids.section(doc["graph"]), effects=set(FxState().specs))
     assert not spec.notes, spec.notes
     return spec
 
@@ -283,7 +283,7 @@ def test_a_look_back_into_a_look_back_takes_the_first_ones_parts():
     wires = got["graph"]["wires"]
     assert not [w for w in wires if "lookback" in w["from"] or "lookback" in w["to"]], wires
     assert {"from": "trail.1", "to": "fade.2.image"} in wires
-    spec = G.read_graph(got["graph"], effects={"fade", "trail"})
+    spec = G.read_graph(shapeids.section(got["graph"]), effects={"fade", "trail"})
     assert not spec.notes, spec.notes
 
 
@@ -729,7 +729,7 @@ def test_the_migrated_trail_is_the_old_pass(ctx, values):
     r = Renderer(ctx)
     r.ghost_of("hands.1").state.on = False
     r.media = media
-    spec = G.read_graph(doc["graph"], effects=set(r.fx.state.specs))
+    spec = G.read_graph(shapeids.section(doc["graph"]), effects=set(r.fx.state.specs))
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
     s = ViewState(lines=False, points=False, faces=False)

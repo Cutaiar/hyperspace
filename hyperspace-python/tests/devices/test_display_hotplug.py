@@ -578,7 +578,7 @@ def _the_wheel_over_a_window_thats_no_longer_output_1s_moves_nothing(rig, monkey
     """A return demotes the promoted window: alive, a further display, its callback still set."""
     calls: dict = {}
     monkeypatch.setattr(app, "glfw", SimpleNamespace(set_scroll_callback=lambda w, fn: calls.__setitem__(w, fn)))
-    reg = dict.fromkeys(("camera.yaw", "camera.pitch", "camera.zoom", "camera.pan.x", "camera.pan.y"))
+    reg = dict.fromkeys(("shape.1.yaw", "shape.1.pitch", "shape.1.scale", "shape.1.position.x", "shape.1.position.y"))
     m = app.Mouse("first", reg, SimpleNamespace())
     calls["first"]("first", 0.0, 1.0)
     assert m._wheel == 1.0

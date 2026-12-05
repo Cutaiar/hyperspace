@@ -21,7 +21,7 @@ from hyperspace.media.channels import Channels, MediaSources
 from hyperspace.media.video import AUDIO_RATE
 from hyperspace.routing import Binding
 
-TARGET = "view.bright"   # what the route off air moves
+TARGET = "shape.1.bright"   # what the route off air moves
 ON_AIR_VIDEO, OFF_AIR_VIDEO = "shared:on.mp4", "shared:off.mp4"
 BLOCKS_A_FRAME = max(1, round(AUDIO_RATE * DT / M.BLOCK))  # the sound card keeps the transport's pace
 

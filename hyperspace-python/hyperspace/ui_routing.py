@@ -602,7 +602,7 @@ def settle_sheet(panel, go: bool):
 def conflict_words(c) -> tuple[str, str, str]:
     """A conflict as the sheet says it (`patches.Conflict`): (what is
     contested, the patch's side, the loadable patch's side) — "K1", then
-    ``acid.2.speed`` and ``view.bright``; a param a performer owns, then
+    ``acid.2.speed`` and ``shape.1.bright``; a param a performer owns, then
     each side's source in words."""
     from .routing import row_words
 
@@ -1789,7 +1789,7 @@ def macros(panel, router: Router) -> None:
         if roomy:
             imgui.same_line()
         if ui.chip("+ base"):
-            q = panel.reg.get("view.bright") or base_targets(panel)[0]
+            q = panel.reg.get("shape.1.bright") or base_targets(panel)[0]
             # from where the param sits to its fader's end
             _macro(table, p.id).subs.append(base_sub(q))
             _macros_edited(table)
@@ -2100,7 +2100,7 @@ def sink_hay(panel, router: Router, b: Binding) -> tuple[str, ...]:
 
 def sinks(panel, router: Router) -> None:
     """The sink rows: what goes *out* — a param's effective value or a
-    lane to a sink port (``param:view.bright → bridge:3``), the meta controller's
+    lane to a sink port (``param:shape.1.bright → bridge:3``), the meta controller's
     (bindings.json; sinks are meta controller). A row's checkbox and its × write the
     file now; a new one comes from a param's right-click → Learn sink ▸."""
     table = router.table

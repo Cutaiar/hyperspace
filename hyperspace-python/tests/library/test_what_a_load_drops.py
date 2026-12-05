@@ -20,8 +20,8 @@ from hyperspace.routing import Binding
 from ._carry1 import FADER, load_fixture
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "desk-trust"
-TOGGLES = (("view.points", apc40.N_SCENE[0]), ("view.lines", apc40.N_SCENE[1]),
-           ("view.faces", apc40.N_SCENE[2]), ("view.rotate", apc40.N_SCENE[3]))
+TOGGLES = (("shape.1.points", apc40.N_SCENE[0]), ("shape.1.lines", apc40.N_SCENE[1]),
+           ("shape.1.faces", apc40.N_SCENE[2]), ("shape.1.rotate", apc40.N_SCENE[3]))
 WORDS = "master.gain is the meta controller's"
 
 
@@ -33,17 +33,17 @@ def _lanes(n=64):
 def test_ids_a_patch_may_not_carry_are_dropped_with_a_note_and_the_rest_lands(tmp_path):
     rig = boot(tmp_path / "a")
     put(rig.home, "NOISY",
-        values={"view.shape": 6, "tempo.bpm": 150.0, "master.gain": 2.0, "nebula.glow": 0.3},
-        routes=[{"source": "key:X", "target": "view.faces", "op": "toggle"},
-                {"source": "hand:7", "target": "view.bright", "op": "push", "value": 0.2},
-                {"source": "hand:8", "target": "view.bright", "op": "push", "value": 0.4}])
+        values={"shape.1.form": 6, "tempo.bpm": 150.0, "master.gain": 2.0, "nebula.glow": 0.3},
+        routes=[{"source": "key:X", "target": "shape.1.faces", "op": "toggle"},
+                {"source": "hand:7", "target": "shape.1.bright", "op": "push", "value": 0.2},
+                {"source": "hand:8", "target": "shape.1.bright", "op": "push", "value": 0.4}])
     assert rig.loaded_patch.load("NOISY") == ["nebula.glow"]
     notes = rig.loaded_patch.notes
     assert "tempo.bpm is the meta controller's, ignored" in notes
     assert "master.gain is the meta controller's, ignored" in notes
     assert "1 unknown id(s): nebula.glow" in notes
-    assert "dropped key:X → view.faces (toggle): not a performer row" in notes
-    assert any(n.startswith("dropped hand:8 → view.bright") for n in notes)
+    assert "dropped key:X → shape.1.faces (toggle): not a performer row" in notes
+    assert any(n.startswith("dropped hand:8 → shape.1.bright") for n in notes)
     assert rig.lib.warning.startswith("patch NOISY: ")
     assert rig.view.shape == 6 and [b.source for b in rig.router.table.routes()] == ["hand:7"]
 
@@ -76,12 +76,12 @@ def test_routes_onto_settings_or_meta_params_drop_with_a_note_and_the_file_is_un
     path = put(home, "LEANS", routes=[
         {"source": "hand:left.y", "target": "master.gain", "op": "push", "value": 0.375},
         {"source": "axis:RX", "target": "master.dyn", "op": "push", "value": 0.2},
-        {"source": "hand:right.y", "target": "view.speed", "op": "push", "value": 0.45}],
+        {"source": "hand:right.y", "target": "shape.1.speed", "op": "push", "value": 0.45}],
         desk=[{"source": "cc:0:48", "target": "tempo.bpm", "op": "abs"},
-              {"source": "cc:0:49", "target": "view.bright", "op": "abs"}],
+              {"source": "cc:0:49", "target": "shape.1.bright", "op": "abs"}],
         macros={"macro.1": {"subs": [
             {"depth": {"source": "hand:left.y", "target": "master.gain"}, "from": 0.0, "to": 1.0},
-            {"base": "view.bright", "from": 0.0, "to": 0.5}]}})
+            {"base": "shape.1.bright", "from": 0.0, "to": 0.5}]}})
     before = path.read_bytes()
     r.loaded_patch.load("LEANS")
     table, notes = r.router.table, r.loaded_patch.notes
@@ -89,14 +89,14 @@ def test_routes_onto_settings_or_meta_params_drop_with_a_note_and_the_file_is_un
     assert any(n.startswith("dropped axis:RX → master.dyn: master.dyn is") for n in notes)
     assert any(n.startswith("dropped cc:0:48 → tempo.bpm: tempo.bpm is") for n in notes)
     assert any("depth subscriber on hand:left.y → master.gain" in n for n in notes)
-    assert [b.target for b in table.routes()] == ["view.speed"]
-    assert [b.target for b in table.desk()] == ["view.bright"]
+    assert [b.target for b in table.routes()] == ["shape.1.speed"]
+    assert [b.target for b in table.desk()] == ["shape.1.bright"]
     assert path.read_bytes() == before and not r.lib.is_dirty("loadable")
     r.lib.save_as("loadable", "LEANS")
     doc = json.loads(path.read_text())
-    assert [x["target"] for x in doc["routes"]] == ["view.speed"]
-    assert [x["target"] for x in doc["desk"]] == ["view.bright"]
-    assert doc["macros"]["macro.1"]["subs"] == [{"base": "view.bright", "from": 0.0, "to": 0.5}]
+    assert [x["target"] for x in doc["routes"]] == ["shape.1.speed"]
+    assert [x["target"] for x in doc["desk"]] == ["shape.1.bright"]
+    assert doc["macros"]["macro.1"]["subs"] == [{"base": "shape.1.bright", "from": 0.0, "to": 0.5}]
     r.loaded_patch.load("LEANS")
     assert not [n for n in r.loaded_patch.notes if "meta controller" in n]
 
@@ -104,16 +104,16 @@ def test_routes_onto_settings_or_meta_params_drop_with_a_note_and_the_file_is_un
 def test_a_row_scaled_by_a_meta_param_loads_and_moves_only_its_target(tmp_path):
     r = boot(tmp_path)
     put(r.home, "SCALED", routes=[
-        {"source": "lane:0", "target": "view.bright", "op": "push", "value": 0.5,
+        {"source": "lane:0", "target": "shape.1.bright", "op": "push", "value": 0.5,
          "rest": 0.0, "scale": "master.gain"}])
     assert r.loaded_patch.load("SCALED") == []
     assert not [n for n in r.loaded_patch.notes if "master.gain" in n]
     assert [b.scale for b in r.router.table.routes()] == ["master.gain"]
-    gain, bright = r.reg["master.gain"], r.reg["view.bright"]
+    gain, bright = r.reg["master.gain"], r.reg["shape.1.bright"]
     bright.set_norm(0.25)
     table = r.router.table
     table.set_routes([])
-    table.add(Binding("lane:0", "view.bright", "push", 0.5, rest=0.0, scale="master.gain"))
+    table.add(Binding("lane:0", "shape.1.bright", "push", 0.5, rest=0.0, scale="master.gain"))
     moved = {}
     for at in (0.0, 1.0):
         gain.set(at)
@@ -162,7 +162,7 @@ def test_retired_and_invariant_desk_rows_drop_and_the_rest_loads(rig):
     lib.loaded_patch.load("OLD DESK")
     assert lib.current("loadable") == "OLD DESK"
     assert lib.loaded_patch.desk_notes == [
-        ("dropped note:7:52 → camera.reset: that control is invariant, the meta controller's")]
+        ("dropped note:7:52 → shape.1.reset: that control is invariant, the meta controller's")]
     assert [b.source for b in t.desk()] == ["cc:0:48", "cc:0:55", "note:0:86"]
     for (pid, n), want in zip(TOGGLES, (True, False, True, False), strict=True):
         assert bool(rig.reg[pid].value) is want
@@ -179,8 +179,8 @@ def test_a_loadable_row_on_an_owners_invariant_fader_drops_with_the_invariant_no
     t = rig.midi.table
     for b in [x for x in t.bindings if x.source == f"cc:0:{FADER}"]:
         t.bindings.remove(b)
-    t.bindings.append(Binding(f"cc:0:{FADER}", "view.speed", "abs", ring=0))
+    t.bindings.append(Binding(f"cc:0:{FADER}", "shape.1.speed", "abs", ring=0))
     lib = load_fixture(rig)
     assert lib.loaded_patch.desk_notes == [
-        (f"dropped cc:0:{FADER} → view.points_alpha: that control is invariant, the "
+        (f"dropped cc:0:{FADER} → shape.1.points_alpha: that control is invariant, the "
          "meta controller's")]

@@ -44,8 +44,8 @@ The physics runs at a fixed `STEP_S` (semi-implicit Euler) whatever the
 frame rate, at most `MAX_STEPS` a frame, so a stiff string stays stable.
 
 **What it moves.** The weight's position, x and y, is where the shape
-sits (`camera.pan`, y down); its depth (toward the eye) scales it
-(`camera.zoom`, `DEPTH_OCTAVES` an octave a unit, `poi.depth`). Written as
+sits (`shape.1.position`, y down); its depth (toward the eye) scales it
+(`shape.1.scale`, `DEPTH_OCTAVES` an octave a unit, `poi.depth`). Written as
 a scene-setter (`Param.set`, as the totem's pan and the sticks' orbit), and
 held to the box, its depth within `DEPTH_HALF`: the string's physics runs on
 past the edge, the shape does not (`_write`):
@@ -705,7 +705,7 @@ def _write(state: PoiState, reg) -> None:
     `poi.depth`, home × 2^(depth · DEPTH_OCTAVES) onto the zoom, the shape held
     to the box (the weight itself swings on past it). A base that is not what
     the poi last wrote was written by someone else: it is that axis's new home."""
-    px, py = _param(reg, "camera.pan.x"), _param(reg, "camera.pan.y")
+    px, py = _param(reg, "shape.1.position.x"), _param(reg, "shape.1.position.y")
     off = state.offset()
     hx, hy, hz = state.box
     if px is not None and py is not None:
@@ -718,7 +718,7 @@ def _write(state: PoiState, reg) -> None:
         px.set(_clamp_to(px, min(hx, max(-hx, state.pan_home[0] + off[0]))))
         py.set(_clamp_to(py, min(hy, max(-hy, state.pan_home[1] - off[1]))))
         state.pan_last = [float(px.base), float(py.base)]
-    zoom = _param(reg, "camera.zoom")
+    zoom = _param(reg, "shape.1.scale")
     if zoom is not None:
         now = float(zoom.base)
         if state.zoom_home is None or state.zoom_last is None or (
@@ -739,13 +739,13 @@ def _release(state: PoiState, reg) -> None:
     (each axis unless someone else has written it since), and forgotten. On the
     deck it wrote them on, whichever deck asks."""
     reg = state.on_reg if state.on_reg is not None else reg
-    px, py = _param(reg, "camera.pan.x"), _param(reg, "camera.pan.y")
+    px, py = _param(reg, "shape.1.position.x"), _param(reg, "shape.1.position.y")
     if state.pan_home is not None and state.pan_last is not None and px is not None \
             and py is not None:
         for p, home, last in zip((px, py), state.pan_home, state.pan_last, strict=True):
             if abs(float(p.base) - last) <= 1e-6:
                 p.set(home)
-    zoom = _param(reg, "camera.zoom")
+    zoom = _param(reg, "shape.1.scale")
     if (state.zoom_home is not None and state.zoom_last is not None and zoom is not None
             and abs(float(zoom.base) - state.zoom_last) <= 1e-9 * max(1.0, abs(state.zoom_last))):
         zoom.set(state.zoom_home)

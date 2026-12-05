@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/17",
+ "schema": "hyperspace.loadable/18",
  "name": "cloud-test",
  "graph": {
   "frame": "wired",
@@ -24,7 +24,7 @@
   ],
   "wires": [
    {
-    "from": "shape",
+    "from": "shape.1",
     "to": "scene.geometry"
    },
    {
@@ -42,25 +42,24 @@
   ]
  },
  "values": {
-  "view.shape": 3,
-  "view.bright": 1.0,
-  "view.speed": 0.3,
-  "view.depth4": 2.6,
-  "view.plane.XY": false,
-  "view.plane.XZ": false,
-  "view.plane.YZ": true,
-  "view.plane.XW": true,
-  "view.plane.YW": false,
-  "view.plane.ZW": false,
-  "view.points": true,
-  "view.lines": true,
-  "view.points_alpha": 1.0,
-  "view.lines_alpha": 1.0,
-  "view.screen_strokes": false,
-  "view.faces": false,
-  "view.three_d": false,
-  "view.cut_through": true,
-  "view.rotate": true,
+  "shape.1.form": 3,
+  "shape.1.bright": 1.0,
+  "shape.1.speed": 0.3,
+  "shape.1.depth4": 2.6,
+  "shape.1.plane.XY": false,
+  "shape.1.plane.XZ": false,
+  "shape.1.plane.YZ": true,
+  "shape.1.plane.XW": true,
+  "shape.1.plane.YW": false,
+  "shape.1.plane.ZW": false,
+  "shape.1.points": true,
+  "shape.1.lines": true,
+  "shape.1.points_alpha": 1.0,
+  "shape.1.lines_alpha": 1.0,
+  "shape.1.screen_strokes": false,
+  "shape.1.faces": false,
+  "shape.1.three_d": false,
+  "shape.1.rotate": true,
   "view.instances": 1.0,
   "view.inst_layout": 0,
   "view.inst_motion": 0,
@@ -148,20 +147,20 @@
   "channel.h.loop": 0,
   "channel.h.audio": false,
   "channel.h.gain": 1.0,
-  "rot.rate.XY": 1.0,
-  "rot.rate.XZ": 1.0,
-  "rot.rate.YZ": 1.0,
-  "rot.rate.XW": 1.0,
-  "rot.rate.YW": 1.0,
-  "rot.rate.ZW": 1.0,
-  "camera.zoom": 0.7,
-  "camera.yaw": 0.0,
-  "camera.pitch": 0.0,
-  "camera.pan.x": 0.0,
-  "camera.pan.y": 0.0,
+  "shape.1.rate.XY": 1.0,
+  "shape.1.rate.XZ": 1.0,
+  "shape.1.rate.YZ": 1.0,
+  "shape.1.rate.XW": 1.0,
+  "shape.1.rate.YW": 1.0,
+  "shape.1.rate.ZW": 1.0,
+  "shape.1.scale": 0.7,
+  "shape.1.yaw": 0.0,
+  "shape.1.pitch": 0.0,
+  "shape.1.position.x": 0.0,
+  "shape.1.position.y": 0.0,
   "eye.fov": 47.611887036915434,
   "eye.distance": 3.7777777777777777,
-  "fx.face_map": 0,
+  "shape.1.face_map": 0,
   "hands.1.on": false,
   "hands.1.alpha": 0.6,
   "hands.1.guide": 0,
@@ -356,31 +355,23 @@
   "cloud.3.inst_spacing": 1.0,
   "cloud.3.inst_persp": 0.5
  },
- "pose": {
-  "rot.phase.XY": 0.0,
-  "rot.phase.XZ": 0.0,
-  "rot.phase.YZ": 0.0,
-  "rot.phase.XW": 0.0,
-  "rot.phase.YW": 0.0,
-  "rot.phase.ZW": 0.0
- },
  "routes": [],
  "desk": [
   {
    "source": "cc:*:16",
-   "target": "view.depth4",
+   "target": "shape.1.depth4",
    "op": "abs",
    "feedback": "ring"
   },
   {
    "source": "cc:*:17",
-   "target": "camera.yaw",
+   "target": "shape.1.yaw",
    "op": "abs",
    "feedback": "ring"
   },
   {
    "source": "cc:*:18",
-   "target": "camera.pitch",
+   "target": "shape.1.pitch",
    "op": "abs",
    "feedback": "ring"
   },
@@ -392,13 +383,13 @@
   },
   {
    "source": "cc:0:48",
-   "target": "view.bright",
+   "target": "shape.1.bright",
    "op": "abs",
    "feedback": "ring"
   },
   {
    "source": "cc:0:49",
-   "target": "view.speed",
+   "target": "shape.1.speed",
    "op": "abs",
    "feedback": "ring"
   },
@@ -434,49 +425,49 @@
   },
   {
    "source": "cc:0:55",
-   "target": "camera.zoom",
+   "target": "shape.1.scale",
    "op": "abs",
    "feedback": "ring"
   },
   {
    "source": "cc:0:47",
-   "target": "view.shape",
+   "target": "shape.1.form",
    "op": "rel",
    "ring": 0
   },
   {
    "source": "note:0:50",
-   "target": "view.plane.ZW",
+   "target": "shape.1.plane.ZW",
    "op": "toggle",
    "feedback": "led"
   },
   {
    "source": "note:1:50",
-   "target": "view.plane.XW",
+   "target": "shape.1.plane.XW",
    "op": "toggle",
    "feedback": "led"
   },
   {
    "source": "note:2:50",
-   "target": "view.plane.YW",
+   "target": "shape.1.plane.YW",
    "op": "toggle",
    "feedback": "led"
   },
   {
    "source": "note:3:50",
-   "target": "view.plane.XY",
+   "target": "shape.1.plane.XY",
    "op": "toggle",
    "feedback": "led"
   },
   {
    "source": "note:4:50",
-   "target": "view.plane.XZ",
+   "target": "shape.1.plane.XZ",
    "op": "toggle",
    "feedback": "led"
   },
   {
    "source": "note:5:50",
-   "target": "view.plane.YZ",
+   "target": "shape.1.plane.YZ",
    "op": "toggle",
    "feedback": "led"
   },
@@ -513,20 +504,20 @@
   },
   {
    "source": "note:0:86",
-   "target": "camera.reset",
+   "target": "shape.1.reset",
    "op": "toggle",
    "feedback": "led"
   },
   {
    "source": "note:0:94",
-   "target": "view.bright",
+   "target": "shape.1.bright",
    "op": "step",
    "value": 3,
    "feedback": "led"
   },
   {
    "source": "note:0:95",
-   "target": "view.bright",
+   "target": "shape.1.bright",
    "op": "step",
    "value": -3,
    "feedback": "led"
@@ -534,7 +525,6 @@
  ],
  "macros": {},
  "units": {
-  "camera.pan": "world",
   "fx.depth": "taper"
  },
  "layout": {
@@ -546,7 +536,7 @@
    325,
    0
   ],
-  "render:shape": [
+  "render:shape.1": [
    0,
    0
   ]
@@ -554,5 +544,17 @@
  "media": {
   "channels": {}
  },
- "note": "Plan 93's test patch: three point-cloud nodes. cloud names the recorded device scan, wired into the scene, four copies orbiting on a grid, turned; cloud.2 names the Kinect role room, wired, moved right, white points; cloud.3 names no device and is unwired — pick it a device and wire it on GRAPH."
+ "note": "Plan 93's test patch: three point-cloud nodes. cloud names the recorded device scan, wired into the scene, four copies orbiting on a grid, turned; cloud.2 names the Kinect role room, wired, moved right, white points; cloud.3 names no device and is unwired — pick it a device and wire it on GRAPH.",
+ "state": {
+  "shape.1": {
+   "pose": {
+    "XY": 0.0,
+    "XZ": 0.0,
+    "YZ": 0.0,
+    "XW": 0.0,
+    "YW": 0.0,
+    "ZW": 0.0
+   }
+  }
+ }
 }

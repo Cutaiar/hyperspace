@@ -49,7 +49,7 @@ def _pair():
 
 def _mod_rig():
     """A bare registry with the params the routes land on, a table, a router."""
-    state = {"view.bright": 0.5, "lfo.1.depth": 0.5, "view.gain": 0.5}
+    state = {"shape.1.bright": 0.5, "lfo.1.depth": 0.5, "view.gain": 0.5}
     reg = Registry()
     for pid in state:
         reg.continuous(pid, pid, lambda k=pid: state[k],
@@ -62,19 +62,19 @@ def _mod_rig():
 
 def test_the_pass_runs_every_dependency_before_what_reads_it():
     g = P.ModGraph()
-    for nid, kind in [("view.bright", "param"), ("lane:0", "source"), ("lfo:0", "lfo"),
+    for nid, kind in [("shape.1.bright", "param"), ("lane:0", "source"), ("lfo:0", "lfo"),
                       ("lfo.1.depth", "param"), ("hand:right.y", "source"),
-                      ("view.lines_alpha", "param"), ("macro.1", "macro")]:
+                      ("shape.1.lines_alpha", "param"), ("macro.1", "macro")]:
         g.add(nid, kind)
-    g.link("lfo:0", "view.bright", "mod", ("lfo:0", "view.bright"))
+    g.link("lfo:0", "shape.1.bright", "mod", ("lfo:0", "shape.1.bright"))
     g.link("lfo.1.depth", "lfo:0", "depth")
     g.link("hand:right.y", "lfo.1.depth", "mod", ("hand:right.y", "lfo.1.depth"))
-    g.link("lane:0", "view.lines_alpha", "mod", ("lane:0", "view.lines_alpha"))
-    g.link("macro.1", "view.lines_alpha", "depth", ("lane:0", "view.lines_alpha"))
-    g.link("macro.1", "view.bright", "base")       # a scene-setter: never orders
+    g.link("lane:0", "shape.1.lines_alpha", "mod", ("lane:0", "shape.1.lines_alpha"))
+    g.link("macro.1", "shape.1.lines_alpha", "depth", ("lane:0", "shape.1.lines_alpha"))
+    g.link("macro.1", "shape.1.bright", "base")       # a scene-setter: never orders
     got = _ids(P.order(g))
-    assert got == ["hand:right.y", "lfo.1.depth", "lfo:0", "view.bright", "lane:0",
-                   "macro.1", "view.lines_alpha"]
+    assert got == ["hand:right.y", "lfo.1.depth", "lfo:0", "shape.1.bright", "lane:0",
+                   "macro.1", "shape.1.lines_alpha"]
     for e in g.edges:                                # every ordering edge points forward
         if P.orders(g, e):
             assert got.index(e.src) < got.index(e.dst), e
@@ -90,22 +90,22 @@ def test_the_pass_runs_every_dependency_before_what_reads_it():
     assert _ids(P.order(h)) == ["b", "c", "a"]
     # a table's routes: an LFO owning another's depth runs before it, a scale before its push
     reg = Registry()
-    for pid in ("view.bright", "view.lines_alpha", "master.gain", "lfo.1.depth", "macro.1", "view.speed"):
+    for pid in ("shape.1.bright", "shape.1.lines_alpha", "master.gain", "lfo.1.depth", "macro.1", "shape.1.speed"):
         reg.continuous(pid, pid, lambda: 0.5, lambda v: None)
     table = Bindings([
-        Binding("lane:0", "view.bright", "push", 0.5, scale="master.gain"),
+        Binding("lane:0", "shape.1.bright", "push", 0.5, scale="master.gain"),
         Binding("hand:right.y", "lfo.1.depth", "position"),
-        Binding("lfo:0", "view.lines_alpha", "push", 0.3, when="hand:right.pinch.index"),
-        Binding("lane:1", "view.speed", "push", 0.2, enabled=False),
+        Binding("lfo:0", "shape.1.lines_alpha", "push", 0.3, when="hand:right.pinch.index"),
+        Binding("lane:1", "shape.1.speed", "push", 0.2, enabled=False),
     ])
-    table.macros = {"macro.1": Macro("m", [Sub(depth=("lfo:0", "view.lines_alpha")),
-                                           Sub(base="view.speed", lo=0.5, hi=0.25)])}
+    table.macros = {"macro.1": Macro("m", [Sub(depth=("lfo:0", "shape.1.lines_alpha")),
+                                           Sub(base="shape.1.speed", lo=0.5, hi=0.25)])}
     router = Router(reg, table)
     order = _ids(P.order(router.build_modgraph()))
-    assert order.index("lfo.1.depth") < order.index("lfo:0") < order.index("view.lines_alpha")
-    assert order.index("master.gain") < order.index("view.bright")
-    assert order.index("hand:right.pinch.index") < order.index("view.lines_alpha")
-    assert order.index("macro.1") < order.index("view.lines_alpha")
+    assert order.index("lfo.1.depth") < order.index("lfo:0") < order.index("shape.1.lines_alpha")
+    assert order.index("master.gain") < order.index("shape.1.bright")
+    assert order.index("hand:right.pinch.index") < order.index("shape.1.lines_alpha")
+    assert order.index("macro.1") < order.index("shape.1.lines_alpha")
     assert router.modgraph is router.modgraph                 # cached, not rebuilt per read
 
 
@@ -117,11 +117,11 @@ def test_a_param_the_pass_lands_is_applied_once_a_frame():
 
     reg = Registry()
     gain = reg.continuous("view.gain", "gain", lambda: state["gain"], put("gain"))
-    on = reg.toggle("view.faces", "faces", lambda: state["on"], put("on"))
-    bright = reg.continuous("view.bright", "bright", lambda: state["bright"], put("bright"))
+    on = reg.toggle("shape.1.faces", "faces", lambda: state["on"], put("on"))
+    bright = reg.continuous("shape.1.bright", "bright", lambda: state["bright"], put("bright"))
     table = Bindings([Binding("hand:0", "view.gain", "position"),
-                      Binding("hand:1", "view.faces", "position"),
-                      Binding("lfo:0", "view.bright", "push", 1.0, scale="view.gain")])
+                      Binding("hand:1", "shape.1.faces", "position"),
+                      Binding("lfo:0", "shape.1.bright", "push", 1.0, scale="view.gain")])
     router = Router(reg, table)
     router.modgraph                                       # noqa: B018 — builds the plan
     landed = [s[1] for s in router.__dict__["_plan"] if s[0] == "param" and s[3]]
@@ -142,7 +142,7 @@ def test_a_param_the_pass_lands_is_applied_once_a_frame():
     assert gain.modulated and state["gain"] == pytest.approx(0.8)   # not let go a second time
     assert state["on"] is True and on.modulated
     assert state["bright"] == pytest.approx(0.5 + 0.8 * 0.25)       # x this frame's gain, once
-    assert calls.count("view.gain") == 2 and calls.count("view.faces") == 1
+    assert calls.count("view.gain") == 2 and calls.count("shape.1.faces") == 1
     reg.apply()                                        # no pass before it: lands everything
     assert not gain.modulated and state["gain"] == pytest.approx(0.5)
 
@@ -152,16 +152,16 @@ def test_a_modifier_reads_its_inputs_the_same_frame_whatever_its_id(tmp_path):
     reg, table, router, lane = _mod_rig()
     table.add_modifier("scale", ["lane:0"], reg)
     table.add(Binding("hand:right.y", "mod.1.mul", "position"))
-    table.add(Binding("mod:1", "view.bright", "push", 0.5))
+    table.add(Binding("mod:1", "shape.1.bright", "push", 0.5))
     router.names["hand"] = {"right.y": 0}
     router.feed("hand", [0.75])                         # mul = -4 + 8 * 0.75 = 2
     g = router.modgraph
     assert g.nodes["mod:1"].kind == "modifier"
     edges = {(e.src, e.dst, e.port) for e in g.edges}
     assert {("lane:0", "mod:1", "in"), ("mod.1.mul", "mod:1", "mul"),
-            ("mod:1", "view.bright", "mod")} <= edges
+            ("mod:1", "shape.1.bright", "mod")} <= edges
     order = _ids(P.order(g))
-    assert order.index("mod.1.mul") < order.index("mod:1") < order.index("view.bright")
+    assert order.index("mod.1.mul") < order.index("mod:1") < order.index("shape.1.bright")
     router.modulate(lane(0.4))
     reg.apply()
     assert router.feeds["mod"][1] == pytest.approx(0.8)  # x the hand's 2, this frame
@@ -191,7 +191,7 @@ def test_a_modifier_reads_its_inputs_the_same_frame_whatever_its_id(tmp_path):
 def test_loops_are_found_as_node_sets_and_none_runs_through_a_delay():
     g = P.ModGraph()
     for nid, kind in [("lfo:0", "lfo"), ("lfo.1.depth", "param"), ("lfo:1", "lfo"),
-                      ("lfo.2.rate", "param"), ("view.bright", "param")]:
+                      ("lfo.2.rate", "param"), ("shape.1.bright", "param")]:
         g.add(nid, kind)
     # LFO 1 drives its own depth: a loop of two
     g.link("lfo:0", "lfo.1.depth", "mod", ("lfo:0", "lfo.1.depth"))
@@ -200,7 +200,7 @@ def test_loops_are_found_as_node_sets_and_none_runs_through_a_delay():
     g.link("lfo.2.rate", "lfo:1", "rate")
     g.link("lfo:0", "lfo.2.rate", "mod", ("lfo:0", "lfo.2.rate"))
     g.link("lfo:1", "lfo.1.depth", "when", ("lfo:0", "lfo.1.depth"))
-    g.link("lfo:1", "view.bright", "mod", ("lfo:1", "view.bright"))   # a leaf: no loop
+    g.link("lfo:1", "shape.1.bright", "mod", ("lfo:1", "shape.1.bright"))   # a leaf: no loop
     assert len(P.cycles(g)) == 2
     assert _loops(g) == {frozenset({"lfo:0", "lfo.1.depth"}),
                          frozenset({"lfo:0", "lfo.2.rate", "lfo:1", "lfo.1.depth"})}
@@ -237,11 +237,11 @@ def test_loops_are_found_as_node_sets_and_none_runs_through_a_delay():
     # a delay closing no loop runs after its input, like any node
     d3 = P.ModGraph()
     d3.add("mod:2", "modifier", delay=True)
-    d3.add("view.bright", "param")
+    d3.add("shape.1.bright", "param")
     d3.add("hand:right.x", "source")
     d3.link("hand:right.x", "mod:2", "in")
-    d3.link("mod:2", "view.bright", "mod", ("mod:2", "view.bright"))
-    assert _ids(P.order(d3)) == ["hand:right.x", "mod:2", "view.bright"]
+    d3.link("mod:2", "shape.1.bright", "mod", ("mod:2", "shape.1.bright"))
+    assert _ids(P.order(d3)) == ["hand:right.x", "mod:2", "shape.1.bright"]
     assert P.cycles(d3) == []
     # a cut cable (disabled) breaks its loop
     e = P.ModGraph()
@@ -258,7 +258,7 @@ def _route_loop(tmp_path):
     r = rig(tmp_path=tmp_path, full=True)
     first = Binding("lfo:0", "lfo.2.rate", "push", 0.5)
     second = Binding("lfo:1", "lfo.1.depth", "push", 0.5)
-    other = Binding("lane:0", "view.bright", "push", 0.5)
+    other = Binding("lane:0", "shape.1.bright", "push", 0.5)
     table = Bindings([first, other, second])
     router = Router(r.reg, table)
     router.use_lfos(r.lfos, r.clock)
@@ -268,8 +268,8 @@ def _route_loop(tmp_path):
                     " — lfo:1 → lfo.1.depth is off until it has one")
     assert second in table.routes() and second.enabled          # nothing removed
     assert [d["target"] for d in (b.to_json() for b in table.routes())] == [
-        "lfo.2.rate", "view.bright", "lfo.1.depth"]
-    depth, rate, bright = r.reg["lfo.1.depth"], r.reg["lfo.2.rate"], r.reg["view.bright"]
+        "lfo.2.rate", "shape.1.bright", "lfo.1.depth"]
+    depth, rate, bright = r.reg["lfo.1.depth"], r.reg["lfo.2.rate"], r.reg["shape.1.bright"]
     r.lfos[0].shape = r.lfos[1].shape = lfo.SHAPES.index("square")
     r.chain.out[:] = 0
     r.chain.out[0] = CEIL * 0.5
@@ -388,7 +388,7 @@ def test_editing_a_row_changes_the_next_pass():
     r.chain.out[:] = 1.0
     router.modulate(r.chain)
     r.reg.apply()
-    plane, pid = BANDS[0].plane, f"rot.rate.{BANDS[0].pl}"
+    plane, pid = BANDS[0].plane, f"shape.1.rate.{BANDS[0].pl}"
     assert r.view.rate[plane] == pytest.approx(1.0 + BANDS[0].dir * DRIVE, rel=1e-12)  # on 1
     row = router.table.routes_to(pid)[0]
     row.value = 0.0                                    # push nothing: held at the base
@@ -403,10 +403,10 @@ def test_editing_a_row_changes_the_next_pass():
     router.modulate(r.chain)
     r.reg.apply()
     assert not r.reg[pid].modulated and r.view.rate[plane] == 1.0
-    added = router.table.add(Binding("lane:0", "view.bright", "push", 0.5))
+    added = router.table.add(Binding("lane:0", "shape.1.bright", "push", 0.5))
     router.modulate(r.chain)
     r.reg.apply()
-    assert r.reg["view.bright"].modulated
+    assert r.reg["shape.1.bright"].modulated
     assert added in router.table.mods()
 
 
@@ -428,11 +428,11 @@ def test_the_mod_vector_is_rebuilt_when_modifiers_change_and_never_per_frame():
 
 
 def _change_a_row(r, router, held):
-    router.table.add(Binding("lane:0", "view.speed", "push", 0.5))
+    router.table.add(Binding("lane:0", "shape.1.speed", "push", 0.5))
 
 
 def _change_a_macro(r, router, held):
-    router.table.set_macros({"macro.1": {"subs": [{"base": "view.speed", "from": 0.0, "to": 1.0}]}})
+    router.table.set_macros({"macro.1": {"subs": [{"base": "shape.1.speed", "from": 0.0, "to": 1.0}]}})
 
 
 def _change_a_modifier(r, router, held):
@@ -444,7 +444,7 @@ def _change_a_banks_voices(r, router, held):
 
 
 def _change_node_mode_holds(r, router, held):
-    held.add("view.bright")
+    held.add("shape.1.bright")
 
 
 def _change_the_registrys_params(r, router, held):
@@ -457,7 +457,7 @@ def _change_the_registrys_params(r, router, held):
 ], ids=["rows", "macros", "modifiers", "voice_ids", "node_mode_holds", "registry_params"])
 def test_the_plan_is_rebuilt_on_each_change_it_depends_on_and_only_then(change, tmp_path):
     r = rig(tmp_path=tmp_path, full=True)
-    router = Router(r.reg, Bindings([Binding("lfo:0", "view.bright", "push", 0.5)]))
+    router = Router(r.reg, Bindings([Binding("lfo:0", "shape.1.bright", "push", 0.5)]))
     router.use_lfos(r.lfos, r.clock)
     held: set[str] = set()
     router.table.node_desk = NS(holding=lambda: frozenset(held), routed=list, pressed=list)

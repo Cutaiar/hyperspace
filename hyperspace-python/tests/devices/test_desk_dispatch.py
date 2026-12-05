@@ -49,8 +49,8 @@ def listened(r, role: str = "launch") -> None:
 def test_invariant_controls_mean_one_thing_on_both_layers(rig):
     t, reg, clock = rig.midi.table, rig.reg, rig.clock
     # MASTER (track faders S1–S8 are layered)
-    t.bindings.append(Binding("cc:0:14", "view.speed", "abs", layer="global"))  # can't act
-    speed = reg["view.speed"].norm
+    t.bindings.append(Binding("cc:0:14", "shape.1.speed", "abs", layer="global"))  # can't act
+    speed = reg["shape.1.speed"].norm
     for layer in ("preset", "global"):
         assert t.layer == layer
         for x in rig.midi.bindings:
@@ -58,7 +58,7 @@ def test_invariant_controls_mean_one_thing_on_both_layers(rig):
         v = 20 if layer == "preset" else 100
         push(rig, cc(apc40.CC_MASTER, v))
         assert reg["output.dim"].norm == pytest.approx(v / 127, abs=PICKUP_TOL), layer
-        assert reg["view.speed"].norm == pytest.approx(speed), layer
+        assert reg["shape.1.speed"].norm == pytest.approx(speed), layer
         clock.tick(10.0 * (layer == "global") + 1.0)
         push(rig, note(apc40.N_METRO), note(apc40.N_METRO, 0))            # the LFO trigger
         assert clock.t0 == pytest.approx(10.0 * (layer == "global") + 1.0), layer
@@ -100,9 +100,9 @@ def test_an_unmapped_control_is_dark_and_does_nothing_on_either_layer(rig):
     # (activator 1, view.plane.ZW: the render toggles on scene launch 1–4
     # are invariant)
     assert sent_notes(rig, apc40.N_ACTIVATOR)[-1] == 0
-    plane = rig.reg["view.plane.ZW"].value
+    plane = rig.reg["shape.1.plane.ZW"].value
     push(rig, note(apc40.N_ACTIVATOR), note(apc40.N_ACTIVATOR, 0))
-    assert rig.reg["view.plane.ZW"].value == plane
+    assert rig.reg["shape.1.plane.ZW"].value == plane
 
 
 def test_shift_latches_the_layer_per_desk(rig, build):
@@ -135,9 +135,9 @@ def test_shift_latches_the_layer_per_desk(rig, build):
     listened(r)
     assert any(x.source == "cc@launch:0:22" for x in t.desk())
     # the second desk's own layer, and D12 across a flip of it
-    t.add(Binding("note@launch:0:50", "view.faces", "momentary", layer="preset"))
-    t.add(Binding("note@launch:0:50", "view.lines", "momentary", layer="global"))
-    faces, lines = r.reg["view.faces"], r.reg["view.lines"]
+    t.add(Binding("note@launch:0:50", "shape.1.faces", "momentary", layer="preset"))
+    t.add(Binding("note@launch:0:50", "shape.1.lines", "momentary", layer="global"))
+    faces, lines = r.reg["shape.1.faces"], r.reg["shape.1.lines"]
     l0 = lines.value
     push_to(r, LAUNCH, note(50))
     assert faces.value is True
@@ -160,8 +160,8 @@ def test_a_note_off_goes_to_the_rows_its_note_on_went_to(rig):
     row on the same button never hears the release."""
     t, view = rig.midi.table, rig.view
     n = apc40.N_SCENE[4]            # scene launch 1–4 are invariant
-    t.set_desk([Binding(f"note:0:{n}", "view.points", "momentary", feedback="led")])
-    t.bindings.append(Binding(f"note:0:{n}", "view.lines", "momentary", feedback="led",
+    t.set_desk([Binding(f"note:0:{n}", "shape.1.points", "momentary", feedback="led")])
+    t.bindings.append(Binding(f"note:0:{n}", "shape.1.lines", "momentary", feedback="led",
                               layer="global"))
     rig.midi.poll()
     view.points, view.lines = False, True
@@ -181,19 +181,19 @@ def test_a_patch_load_drops_to_the_patch_layer(rig):
     t, reg = rig.midi.table, rig.reg
     shift(rig)
     assert t.layer == "global"
-    notes = t.set_desk([{"source": "cc:*:16", "target": "view.speed", "op": "abs",
+    notes = t.set_desk([{"source": "cc:*:16", "target": "shape.1.speed", "op": "abs",
                          "feedback": "ring"}])
     assert notes == [] and t.layer == "preset"
     rig.midi.poll()
     assert sent_notes(rig, SHIFT)[-1] == 0
     # the desk is the new one: device knob 1 is the loadable patch's, the old
     # patch-layer rows are gone, the global layer untouched
-    assert [(b.source, b.target) for b in t.desk()] == [("cc:*:16", "view.speed")]
+    assert [(b.source, b.target) for b in t.desk()] == [("cc:*:16", "shape.1.speed")]
     push(rig, cc(0x10, 100))
-    assert reg["view.speed"].norm == pytest.approx(100 / 127, abs=PICKUP_TOL)
-    bright = reg["view.bright"].norm
+    assert reg["shape.1.speed"].norm == pytest.approx(100 / 127, abs=PICKUP_TOL)
+    bright = reg["shape.1.bright"].norm
     push(rig, cc(0x30, 3))                         # was view.bright's; this desk leaves it dark
-    assert reg["view.bright"].norm == pytest.approx(bright)
+    assert reg["shape.1.bright"].norm == pytest.approx(bright)
     assert row(rig, "band.sel.trim", "global").source == "cc:*:16"
 
 

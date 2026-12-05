@@ -50,14 +50,14 @@ def _full_registry(tmp_path):
 def test_snapshot_and_restore_round_trip_and_name_the_unknown_ids(rig):
     reg, view, _control, _audio, _ = rig
     view.bright, view.shape, view.faces = 1.5, 7, True
-    reg["camera.pan.y"].set_value(-4.0)    # world units, ±12
+    reg["shape.1.position.y"].set_value(-4.0)    # world units, ±12
     reg["band.2.atk"].set_norm(0.3)
     reg["view.test_file"].set("a.png")
     snap = reg.snapshot()
-    for absent in ("band.sel.atk", "preset.select", "camera.reset", "rot.phase.XY"):
+    for absent in ("band.sel.atk", "preset.select", "shape.1.reset", "shape.1.phase.XY"):
         assert absent not in snap, absent
-    assert snap["view.bright"] == 1.5 and snap["view.shape"] == 7
-    assert snap["view.faces"] is True and snap["view.test_file"] == "a.png"
+    assert snap["shape.1.bright"] == 1.5 and snap["shape.1.form"] == 7
+    assert snap["shape.1.faces"] is True and snap["view.test_file"] == "a.png"
     assert set(reg.snapshot("camera")) == {p.id for p in reg.group("camera") if p.persist}
     # scramble, restore, compare
     view.bright, view.shape, view.faces, view.test_file = 0.4, 1, False, ""

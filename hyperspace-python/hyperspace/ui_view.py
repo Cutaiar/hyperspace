@@ -31,7 +31,7 @@ from . import field, ui, ui_fields, ui_kit
 from .geometry import SHAPES
 from .params import PLANES
 
-SWITCHES = ("view.points", "view.lines", "view.rotate", "view.faces", "view.three_d")
+SWITCHES = ("shape.1.points", "shape.1.lines", "shape.1.rotate", "shape.1.faces", "shape.1.three_d")
 
 
 def page(panel, dt: float) -> None:
@@ -56,16 +56,16 @@ def spec(panel) -> list:
     on the layout (a lattice: its perspective)."""
     v = panel.view
     fh, rh = ui_fields.slider_h(), ui.FIELD_ROW_H
-    out = [[("view.bright", fh)], [("view.speed", fh)], [("view.depth4", fh)],
+    out = [[("shape.1.bright", fh)], [("shape.1.speed", fh)], [("shape.1.depth4", fh)],
            [None], [("planes", rh)]]
     sw = list(SWITCHES)
     while sw:
         out.append([(pid, rh) for pid in sw[:2]] + ([("blank", rh)] if len(sw) == 1 else []))
         sw = sw[2:]
-    out += [[None], [("view.points_alpha", fh), ("view.lines_alpha", fh)]]
+    out += [[None], [("shape.1.points_alpha", fh), ("shape.1.lines_alpha", fh)]]
     # the faces' opacity only while there are faces to show it
-    out.append([("view.faces_opacity", fh), ("view.screen_strokes", rh)] if v.faces
-               else [("view.screen_strokes", rh)])
+    out.append([("shape.1.faces_opacity", fh), ("shape.1.screen_strokes", rh)] if v.faces
+               else [("shape.1.screen_strokes", rh)])
     out += [[None], [("view.instances", fh, 2.0), ("view.inst_fit", fh, 1.0)]]
     if v.instances > 1:
         out.append([("view.inst_layout", rh), ("view.inst_motion", rh)])
@@ -80,7 +80,7 @@ def spec(panel) -> list:
 
 def rates_spec() -> list:
     fh = ui_fields.slider_h()
-    ids = [f"rot.rate.{name}" for name in PLANES]
+    ids = [f"shape.1.rate.{name}" for name in PLANES]
     return [[(ids[i], fh), (ids[i + 1], fh)] for i in range(0, len(ids), 2)]
 
 
@@ -102,6 +102,6 @@ def _planes(panel, k, rect) -> None:
     sh = SHAPES[v.shape]
     held = ("a 3D shape has no w" if sh.dims == 3
             else "the 3D switch holds w" if v.three_d else "")
-    pids = [f"view.plane.{name}" for name in PLANES]
-    inert = {f"view.plane.{n}" for n in PLANES if held and n.endswith("W")}
+    pids = [f"shape.1.plane.{name}" for name in PLANES]
+    inert = {f"shape.1.plane.{n}" for n in PLANES if held and n.endswith("W")}
     ui_fields.toggles(panel, k, pids, list(PLANES), rect, inert=inert)

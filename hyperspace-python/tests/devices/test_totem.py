@@ -53,7 +53,7 @@ def test_the_totem_is_off_by_default_and_never_saved():
         if p.group == "totem":
             assert not p.persist and not p.modulatable, p.id
     pad = FakePad()
-    reg["rot.phase.XY"].set(0.7)
+    reg["shape.1.phase.XY"].set(0.7)
     run(reg, state, pad, 30, gyro=(0.0, 0.0, 200.0), hold=("S",))
     assert phase(reg, "XY") == pytest.approx(0.7)
     assert state.driving is None
@@ -61,8 +61,8 @@ def test_the_totem_is_off_by_default_and_never_saved():
 
 def test_taking_over_adopts_the_phases_so_nothing_jumps():
     reg, state, _ = rig()
-    reg["rot.phase.YZ"].set(1.0)
-    reg["rot.phase.XW"].set(-0.5)
+    reg["shape.1.phase.YZ"].set(1.0)
+    reg["shape.1.phase.XW"].set(-0.5)
     reg["totem.on"].set(True)
     pad = FakePad()
     run(reg, state, pad, 5)
@@ -77,7 +77,7 @@ def test_taking_over_adopts_the_phases_so_nothing_jumps():
         pad.frame(gyro=(0.0, 0.0, 90.0))
         totem.step(state, pad, reg, DT, "joy", now=k * DT)
     gone = 60 * DT
-    reg["rot.phase.XY"].set(-1.0)                           # the integrator moved on meanwhile
+    reg["shape.1.phase.XY"].set(-1.0)                           # the integrator moved on meanwhile
     for _ in range(120):
         pad.frame(accel=(-s, c, 0.0))                        # ...and the pad came back tilted
     back = gone + totem.LOST_S + 0.1
@@ -88,7 +88,7 @@ def test_taking_over_adopts_the_phases_so_nothing_jumps():
     for k in range(1, 60):
         pad.frame(accel=(-s, c, 0.0))
         totem.step(state, pad, reg, DT, "joy", now=back + k * DT)
-    assert reg["camera.pan.x"].value == pytest.approx(0.0, abs=1e-3)   # re-referenced
+    assert reg["shape.1.position.x"].value == pytest.approx(0.0, abs=1e-3)   # re-referenced
 
 
 def test_the_pads_turn_turns_one_plane_per_axis_the_right_way():
@@ -235,9 +235,9 @@ def test_real_joycon_bytes_hold_still_and_turn_right():
     # turning right about the up axis: x toward the player, the XZ plane +
     assert phase(reg, "XZ") > 0.005    # the window is the tail of the turn: weak, but its sign
     reg, _ = drive(["flat", "right down"])
-    assert reg["camera.pan.x"].value > 0.3                 # right side down: the shape right
+    assert reg["shape.1.position.x"].value > 0.3                 # right side down: the shape right
     reg, _ = drive(["flat", "far up"])
-    assert reg["camera.pan.y"].value < -0.3                # the far end up: the shape up
+    assert reg["shape.1.position.y"].value < -0.3                # the far end up: the shape up
 
 
 def test_a_joycons_sensors_turn_the_shape_and_move_no_position_and_an_edges_tilt_pans():
@@ -253,10 +253,10 @@ def test_a_joycons_sensors_turn_the_shape_and_move_no_position_and_an_edges_tilt
         return reg
 
     reg = flung(JOYCON)
-    assert reg["camera.pan.x"].value == 0.0 and reg["camera.pan.y"].value == 0.0
+    assert reg["shape.1.position.x"].value == 0.0 and reg["shape.1.position.y"].value == 0.0
     assert abs(phase(reg, "XY")) > 1.0
     reg = flung(EDGE)
-    assert reg["camera.pan.x"].value != 0.0 or reg["camera.pan.y"].value != 0.0
+    assert reg["shape.1.position.x"].value != 0.0 or reg["shape.1.position.y"].value != 0.0
 
 
 def test_the_tilt_nudges_the_pan_and_off_gives_back_what_it_added():
@@ -264,52 +264,52 @@ def test_the_tilt_nudges_the_pan_and_off_gives_back_what_it_added():
     reg["totem.on"].set(True)
     pad = FakePad()
     run(reg, state, pad, 30)                           # level: the reference
-    assert reg["camera.pan.x"].value == pytest.approx(0.0, abs=1e-6)
+    assert reg["shape.1.position.x"].value == pytest.approx(0.0, abs=1e-6)
     s = math.sin(math.radians(30))
     c = math.cos(math.radians(30))
     run(reg, state, pad, 120, accel=(-s, c, 0.0))      # right side down 30 deg
-    assert reg["camera.pan.x"].value == pytest.approx(totem.PAN_PER_RAD * math.radians(30), abs=0.02)
+    assert reg["shape.1.position.x"].value == pytest.approx(totem.PAN_PER_RAD * math.radians(30), abs=0.02)
     run(reg, state, pad, 120, accel=(0.0, c, -s))      # the far end up 30 deg
-    assert reg["camera.pan.y"].value == pytest.approx(-totem.PAN_PER_RAD * math.radians(30), abs=0.02)
-    assert reg["camera.pan.x"].value == pytest.approx(0.0, abs=0.02)
+    assert reg["shape.1.position.y"].value == pytest.approx(-totem.PAN_PER_RAD * math.radians(30), abs=0.02)
+    assert reg["shape.1.position.x"].value == pytest.approx(0.0, abs=0.02)
     run(reg, state, pad, 120)
-    assert reg["camera.pan.y"].value == pytest.approx(0.0, abs=0.02)
+    assert reg["shape.1.position.y"].value == pytest.approx(0.0, abs=0.02)
     # the pan is a relative move: someone else's pan stays under it
-    reg["camera.pan.x"].set(2.0)
+    reg["shape.1.position.x"].set(2.0)
     run(reg, state, pad, 120, accel=(-s, c, 0.0))
-    assert reg["camera.pan.x"].value == pytest.approx(2.0 + totem.PAN_PER_RAD * math.radians(30),
+    assert reg["shape.1.position.x"].value == pytest.approx(2.0 + totem.PAN_PER_RAD * math.radians(30),
                                                       abs=0.02)
 
     from hyperspace.params import PAN_RANGE
     reg, state, _ = rig()
-    reg["camera.pan.x"].set(PAN_RANGE - 0.1)
+    reg["shape.1.position.x"].set(PAN_RANGE - 0.1)
     reg["totem.on"].set(True)
     pad = FakePad()
     run(reg, state, pad, 30)
     run(reg, state, pad, 120, accel=(-s, c, 0.0))           # wants +0.78: stops at the edge
-    assert reg["camera.pan.x"].value == pytest.approx(PAN_RANGE)
+    assert reg["shape.1.position.x"].value == pytest.approx(PAN_RANGE)
     assert state.pan_out[0] == pytest.approx(0.1)
     reg["totem.on"].set(False)
-    assert reg["camera.pan.x"].value == pytest.approx(PAN_RANGE - 0.1)
+    assert reg["shape.1.position.x"].value == pytest.approx(PAN_RANGE - 0.1)
 
     reg, state, _ = rig()
     pad = FakePad()
     reg["totem.on"].set(True)
     run(reg, state, pad, 30)                                # level: the reference
     run(reg, state, pad, 120, accel=(-s, c, 0.0))           # tilted: the pan moves
-    assert reg["camera.pan.x"].value > 0.5
+    assert reg["shape.1.position.x"].value > 0.5
     for _ in range(2):
         reg["totem.on"].set(False)                          # off: the pan it added goes
-        assert reg["camera.pan.x"].value == pytest.approx(0.0, abs=1e-9)
+        assert reg["shape.1.position.x"].value == pytest.approx(0.0, abs=1e-9)
         run(reg, state, pad, 1, accel=(-s, c, 0.0))
         reg["totem.on"].set(True)                           # on again, still tilted
         run(reg, state, pad, 120, accel=(-s, c, 0.0))
-        assert reg["camera.pan.x"].value == pytest.approx(0.0, abs=2e-3)   # gravity still settling
+        assert reg["shape.1.position.x"].value == pytest.approx(0.0, abs=2e-3)   # gravity still settling
     run(reg, state, pad, 120)                               # levelled from the tilted reference
-    assert reg["camera.pan.x"].value < -0.5
+    assert reg["shape.1.position.x"].value < -0.5
     reg["totem.on"].set(False)
-    assert reg["camera.pan.x"].value == pytest.approx(0.0, abs=1e-9)
-    assert reg["camera.pan.y"].value == pytest.approx(0.0, abs=1e-9)
+    assert reg["shape.1.position.x"].value == pytest.approx(0.0, abs=1e-9)
+    assert reg["shape.1.position.y"].value == pytest.approx(0.0, abs=1e-9)
 
 
 def test_a_reset_zeroes_the_pose_and_re_references():
@@ -320,18 +320,18 @@ def test_a_reset_zeroes_the_pose_and_re_references():
     s, c = math.sin(math.radians(40)), math.cos(math.radians(40))
     run(reg, state, pad, 60, gyro=(50.0, -40.0, 30.0), accel=(-s, c, 0.0))
     run(reg, state, pad, 120, accel=(-s, c, 0.0))      # gravity's low-pass settles
-    reg["camera.yaw"].set(0.4)
+    reg["shape.1.yaw"].set(0.4)
     view.body = np.eye(4)
-    assert reg["camera.pan.x"].value > 0.5 and abs(phase(reg, "YZ")) > 0.3
+    assert reg["shape.1.position.x"].value > 0.5 and abs(phase(reg, "YZ")) > 0.3
     run(reg, state, pad, 1, accel=(-s, c, 0.0), hold=("S",))
     for n in totem.PLANES:
         assert phase(reg, n) == pytest.approx(0.0, abs=1e-9), n
-    for pid in ("camera.pan.x", "camera.pan.y", "camera.yaw", "camera.pitch"):
+    for pid in ("shape.1.position.x", "shape.1.position.y", "shape.1.yaw", "shape.1.pitch"):
         assert reg[pid].value == pytest.approx(0.0, abs=1e-9), pid
     assert view.body is None
     # held where it was reset, the pad is the new level: the pan stays at 0
     run(reg, state, pad, 60, accel=(-s, c, 0.0))
-    assert reg["camera.pan.x"].value == pytest.approx(0.0, abs=1e-3)
+    assert reg["shape.1.position.x"].value == pytest.approx(0.0, abs=1e-3)
     # D-pad down is the same reset
     run(reg, state, pad, 30, gyro=(0.0, 0.0, 60.0), accel=(-s, c, 0.0))
     assert abs(phase(reg, "XY")) > 0.3
@@ -343,7 +343,7 @@ def test_a_reset_zeroes_the_pose_and_re_references():
     reg["totem.on"].set(True)
     pad = FakePad()
     run(reg, state, pad, 30, gyro=(0.0, 0.0, 90.0))
-    xy = reg["rot.phase.XY"]
+    xy = reg["shape.1.phase.XY"]
     for _ in range(3):                                      # a route holds XY
         xy.modulate(0.05)
         run(reg, state, pad, 1, gyro=(0.0, 0.0, 90.0))
@@ -362,16 +362,16 @@ def test_a_reset_zeroes_the_pose_and_re_references():
     # totem.reset is camera.reset and a re-reference
     def posed():
         reg, state, view = rig()
-        reg["camera.yaw"].set(0.4)
-        reg["camera.pitch"].set(-0.3)
-        reg["camera.zoom"].set(2.5)
-        reg["camera.pan.x"].set(1.2)
-        reg["rot.phase.XW"].set(0.9)
+        reg["shape.1.yaw"].set(0.4)
+        reg["shape.1.pitch"].set(-0.3)
+        reg["shape.1.scale"].set(2.5)
+        reg["shape.1.position.x"].set(1.2)
+        reg["shape.1.phase.XW"].set(0.9)
         view.body = np.eye(4)
         return reg, state, view
 
     def snap(reg, view):
-        ids = [p.id for p in reg if p.group == "camera" or p.id.startswith("rot.phase.")]
+        ids = [p.id for p in reg if p.group == "camera" or p.id.startswith("shape.1.phase.")]
         return {i: reg[i].value for i in ids}, view.body
 
     a_reg, a_state, a_view = posed()
@@ -381,7 +381,7 @@ def test_a_reset_zeroes_the_pose_and_re_references():
     a_state.ref = (0.1, 0.2)
     a_reg["totem.reset"].fire()
     b_reg, _, b_view = posed()
-    b_reg["camera.reset"].fire()
+    b_reg["shape.1.reset"].fire()
     assert snap(a_reg, a_view) == snap(b_reg, b_view)
     assert a_state.ref is None and a_state.ang == [0.0] * 6 and a_state.pan_out == [0.0, 0.0]
 
@@ -394,12 +394,12 @@ def test_a_reset_zeroes_the_pose_and_re_references():
     reg.totem.ang[0] = 1.0
     pad.frame()
     dev.act(router)
-    phase_id = f"rot.phase.{totem.PLANES[0]}"
+    phase_id = f"shape.1.phase.{totem.PLANES[0]}"
     assert reg[phase_id].value == pytest.approx(1.0)
-    reg["camera.zoom"].set(2.0)
+    reg["shape.1.scale"].set(2.0)
     pad.frame(hold=("LSTICK",))
     dev.act(router)
-    assert reg["camera.zoom"].value == 1.0, "the reset ran"
+    assert reg["shape.1.scale"].value == 1.0, "the reset ran"
     assert reg[phase_id].value == pytest.approx(1.0), "this frame's picture keeps the rotation"
     assert reg.totem.ang[0] == pytest.approx(1.0)
 
@@ -437,12 +437,12 @@ def test_a_pad_gone_quiet_lets_the_totem_go():
     for k in range(30, 150):
         a.frame(accel=(-s, c, 0.0))
         totem.step(state, a, reg, DT, "pad", now=k * DT)
-    assert reg["camera.pan.x"].value > 0.5
+    assert reg["shape.1.position.x"].value > 0.5
     b = FakePad()
     b.on = False                                            # another device, no live pad
     totem.step(state, b, reg, DT, "p2", now=150 * DT + totem.LOST_S + 0.1)
     assert state.driving is None
-    assert reg["camera.pan.x"].value == pytest.approx(0.0, abs=1e-9)
+    assert reg["shape.1.position.x"].value == pytest.approx(0.0, abs=1e-9)
 
 
 def test_the_buttons_the_totem_uses_are_held_off_that_pads_rows(node_pad):  # noqa: F811
@@ -451,7 +451,7 @@ def test_the_buttons_the_totem_uses_are_held_off_that_pads_rows(node_pad):  # no
     dev.io.frame(gyro=(0.0, 0.0, 120.0))
     dev._dt = DT
     router = ShimRouter(reg)
-    reg["rot.phase.XY"].set(0.25)
+    reg["shape.1.phase.XY"].set(0.25)
     dev.act(router)
     assert "skip" not in router.calls[-1]                # off: the rows as ever
     assert phase(reg, "XY") == pytest.approx(0.25)
@@ -469,16 +469,16 @@ def test_the_buttons_the_totem_uses_are_held_off_that_pads_rows(node_pad):  # no
     view = ViewState()
     chain = Analyzer(Analyser())
     reg = build_registry(view, Control(chain), SimpleNamespace(chain=chain), None)
-    table = Bindings([Binding("pad:S", "view.faces", "toggle"),
-                      Binding("pad:LB", "view.lines", "toggle")])
+    table = Bindings([Binding("pad:S", "shape.1.faces", "toggle"),
+                      Binding("pad:LB", "shape.1.lines", "toggle")])
     router = Router(reg, table)
     pad = FakePad()
     pad.buttons_named["LB"] = gamepad.LB
-    faces, lines = reg["view.faces"].value, reg["view.lines"].value
+    faces, lines = reg["shape.1.faces"].value, reg["shape.1.lines"].value
     pad.frame(hold=("S", "LB"))
     router.pad(pad, skip=totem.SKIP)
-    assert reg["view.faces"].value == faces            # A: the totem's
-    assert reg["view.lines"].value != lines            # LB: its row as ever
+    assert reg["shape.1.faces"].value == faces            # A: the totem's
+    assert reg["shape.1.lines"].value != lines            # LB: its row as ever
 
     _, _, call = driven("rest", totem_on=True)
     skip = call["skip"]
@@ -486,8 +486,8 @@ def test_the_buttons_the_totem_uses_are_held_off_that_pads_rows(node_pad):  # no
 
     from hyperspace.routing import HOLD_S
     reg, _, _ = rig()
-    router = Router(reg, Bindings([Binding("pad:S", "camera.reset", "hold")]))
-    reg["camera.yaw"].set(0.4)
+    router = Router(reg, Bindings([Binding("pad:S", "shape.1.reset", "hold")]))
+    reg["shape.1.yaw"].set(0.4)
     pad = FakePad()
     pad.frame(hold=("S",))
     router.pad(pad, now=0.0)                            # the press: timing starts
@@ -495,14 +495,14 @@ def test_the_buttons_the_totem_uses_are_held_off_that_pads_rows(node_pad):  # no
     router.pad(pad, now=0.1, skip=totem.SKIP)           # the totem takes the pad mid-press
     pad.frame(hold=("S",))
     router.pad(pad, now=HOLD_S + 1.0)                   # ...and lets go, A still down
-    assert reg["camera.yaw"].value == pytest.approx(0.4)
+    assert reg["shape.1.yaw"].value == pytest.approx(0.4)
     pad.frame()
     router.pad(pad, now=HOLD_S + 1.1)                   # a fresh press holds as ever
     pad.frame(hold=("S",))
     router.pad(pad, now=HOLD_S + 1.2)
     pad.frame(hold=("S",))
     router.pad(pad, now=2 * HOLD_S + 1.3)
-    assert reg["camera.yaw"].value == pytest.approx(0.0)
+    assert reg["shape.1.yaw"].value == pytest.approx(0.0)
 
     # with the totem on, a Joy-Con's stick row is free for a route
     p = node_pad(MODELS["joycon-l"])
@@ -523,9 +523,9 @@ def test_the_buttons_the_totem_uses_are_held_off_that_pads_rows(node_pad):  # no
 
 def test_with_the_totem_on_the_stick_leaves_the_camera_and_a_pad_not_holding_it_is_heard():
     reg, _, _ = driven("stick right", totem_on=True)
-    assert reg["camera.yaw"].base == pytest.approx(0.0, abs=1e-9)
+    assert reg["shape.1.yaw"].base == pytest.approx(0.0, abs=1e-9)
     reg, _, _ = driven("stick up", totem_on=True)
-    assert reg["camera.pitch"].base == pytest.approx(0.0, abs=1e-9)
+    assert reg["shape.1.pitch"].base == pytest.approx(0.0, abs=1e-9)
 
     reg, router, pad, dev = stick_rig()
     reg["totem.on"].set(True)
@@ -559,16 +559,16 @@ def test_the_totem_and_the_poi_share_the_pad():
         poi.step(state, pad, reg, DT)
         totem.step(tstate, pad, reg, DT)
     assert tstate.pan_out == [0.0, 0.0]
-    assert abs(reg["rot.phase.XY"].value) > 0.3
+    assert abs(reg["shape.1.phase.XY"].value) > 0.3
     want = state.pan_home[0] + state.offset()[0]        # the poi's, held to the screen
-    got = reg["camera.pan.x"].value
+    got = reg["shape.1.position.x"].value
     assert got == pytest.approx(min(state.box[0], max(-state.box[0], want)), abs=1e-6)
 
     reg, state, _ = poi_rig()
     dev = PadDevice("pad", {}, Context(reg=reg), io=FakePad())
     dev._dt = DT
     router = ShimRouter(reg)
-    reg["camera.pan.x"].set(0.7)
+    reg["shape.1.position.x"].set(0.7)
     reg["poi.on"].set(True)
     reg["totem.on"].set(True)
     for _ in range(30):
@@ -579,6 +579,6 @@ def test_the_totem_and_the_poi_share_the_pad():
     for _ in range(30):
         dev.io.frame()
         dev.act(router)
-    x, y = reg["camera.pan.x"].value, reg["camera.pan.y"].value
+    x, y = reg["shape.1.position.x"].value, reg["shape.1.position.y"].value
     assert x == pytest.approx(0.0, abs=1e-6)          # home is now 0, the weight under it
     assert y == pytest.approx(state.length, rel=0.05)

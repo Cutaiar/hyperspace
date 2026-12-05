@@ -28,7 +28,7 @@ def _wired(*wires, nodes=("line", "wave")):
     """A wired frame: shape into the scene, `nodes` declared, `wires` (pairs,
     or dicts with a depth)."""
     return {"frame": "wired", "nodes": [{"kind": "effect", "file": n} for n in nodes],
-            "wires": [{"from": "shape", "to": "scene.geometry"},
+            "wires": [{"from": "shape.1", "to": "scene.geometry"},
                       *(w if isinstance(w, dict) else {"from": w[0], "to": w[1]} for w in wires)]}
 
 
@@ -38,8 +38,8 @@ def _spec(section):
 
 def _section(wires, nodes=()):
     return {"frame": "wired", "nodes": list(nodes),
-            "wires": [{"from": "shape", "to": "scene.geometry"},
-                      {"from": "pattern", "to": "shape.faces"}, *wires]}
+            "wires": [{"from": "shape.1", "to": "scene.geometry"},
+                      {"from": "pattern", "to": "shape.1.faces"}, *wires]}
 
 
 def test_a_field_into_a_knob_stands_and_keeps_its_depth():
@@ -133,8 +133,8 @@ def test_a_saved_wave_look_draws_the_same_as_its_patch_of_fields(ctx, path):
         r = Renderer(ctx)
         r.ghost_of("hands.1").state.on = False
         section = {"frame": "wired", "nodes": nodes,
-                   "wires": [{"from": "shape", "to": "scene.geometry"},
-                             {"from": "pattern", "to": "shape.faces"}, *wires]}
+                   "wires": [{"from": "shape.1", "to": "scene.geometry"},
+                             {"from": "pattern", "to": "shape.1.faces"}, *wires]}
         spec = G.read_graph(section, effects=set(r.fx.state.specs))
         assert not spec.notes, spec.notes
         if instances:

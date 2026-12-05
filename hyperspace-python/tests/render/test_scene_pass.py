@@ -230,7 +230,7 @@ def test_world_strokes_scale_with_the_zoom_and_screen_strokes_do_not(ctx, lines,
 def _section(c: str) -> dict:
     n = int(c.split(".")[1]) if "." in c else 1
     return {"frame": "wired", "nodes": [{"kind": "composite", "instance": n}], "wires": [
-        {"from": "pattern", "to": "shape.faces"}, {"from": "shape", "to": "scene.geometry"},
+        {"from": "pattern", "to": "shape.1.faces"}, {"from": "shape.1", "to": "scene.geometry"},
         {"from": "scene", "to": f"{c}.over"}, {"from": "pattern", "to": f"{c}.under"},
         {"from": c, "to": "output.all.image"}]}
 
@@ -258,9 +258,9 @@ def test_cut_through_is_taken_only_on_a_see_through_window(ctx):
     over the ground and never drops below it."""
     rig = Rig(ctx, 256, 256, bg_alpha=Output(None, None).bg_alpha)   # window mode: 1
     rig.s.faces, rig.s.lines, rig.s.points = True, True, False
-    assert rig.s.cut_through
+    assert rig.r.cut_through
     for cut in (True, False):
-        rig.s.cut_through = cut
+        rig.r.cut_through = cut
         rig.frame()
         out = rig.read()
         assert (out[..., 3] == 255).all(), f"cut_through={cut} let the desktop through"
@@ -272,10 +272,10 @@ def test_cut_through_is_taken_only_on_a_see_through_window(ctx):
     rig = Rig(ctx, 256, 256, bg_alpha=out_.bg_alpha)
     ground = round(0.6 * 255)
     rig.s.faces, rig.s.lines, rig.s.points = True, False, False
-    rig.s.cut_through = True
+    rig.r.cut_through = True
     rig.frame()
     assert rig.read()[..., 3].min() < ground - 2, "in overlay the fills must cut the alpha"
-    rig.s.cut_through = False
+    rig.r.cut_through = False
     rig.frame()
     out = rig.read()
     assert out[..., 3].min() >= ground - 1
@@ -286,7 +286,7 @@ def test_cut_through_is_taken_only_on_a_see_through_window(ctx):
 def _two_scenes() -> dict:
     """One shape seen by two scenes, each into its own output."""
     return {"frame": "wired", "nodes": [{"kind": "scene", "instance": 2}], "wires": [
-        {"from": "shape", "to": "scene.geometry"}, {"from": "shape", "to": "scene.2.geometry"},
+        {"from": "shape.1", "to": "scene.geometry"}, {"from": "shape.1", "to": "scene.2.geometry"},
         {"from": "scene", "to": "output.1.image"}, {"from": "scene.2", "to": "output.2.image"}]}
 
 

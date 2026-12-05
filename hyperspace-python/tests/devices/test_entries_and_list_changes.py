@@ -257,16 +257,16 @@ def test_a_second_pad_publishes_under_its_qualifier_instead_of_colliding(monkeyp
         frame(r)
         assert not lib.is_dirty("loadable"), name
     one, two = r.devices.get("pad").io, r.devices.get("p2").io
-    faces = r.reg["view.faces"].value                    # pad:S's
+    faces = r.reg["shape.1.faces"].value                    # pad:S's
     one.frame()
     two.frame()
     frame(r)
     two.frame(held={gp.A})
     frame(r)
-    assert r.reg["view.faces"].value == faces            # the second pad's A: none of the file's
+    assert r.reg["shape.1.faces"].value == faces            # the second pad's A: none of the file's
     one.frame(held={gp.A})
     frame(r)
-    assert r.reg["view.faces"].value != faces            # the primary's A: the file's row
+    assert r.reg["shape.1.faces"].value != faces            # the primary's A: the file's row
     # ROUTING's combo offers the second pad's axes under its role, after
     # the primary's (no page change: the registry's feeds, the pad's labels)
     assert ui_routing.source_schemes(r.router) == ["lfo", "env", "seq", "axis", "pair", "touch",
@@ -286,15 +286,15 @@ def test_a_second_pad_publishes_under_its_qualifier_instead_of_colliding(monkeyp
 def test_a_meta_hit_row_waits_dormant_while_its_device_is_not_listed(tmp_path):
     path = tmp_path / "bindings.json"
     table = routing.Bindings.load(path)
-    on = Binding("phone:hit", "view.points", "toggle")
-    off = Binding("phone:pad", "view.lines", "fire", enabled=False)
+    on = Binding("phone:hit", "shape.1.points", "toggle")
+    off = Binding("phone:pad", "shape.1.lines", "fire", enabled=False)
     table.bindings += [on, off]
     table.write()
     again = routing.Bindings.load(path)
     rows = {(b.source, b.target, b.op, b.enabled) for b in again.bindings
             if b.source.startswith("phone:")}
-    assert rows == {("phone:hit", "view.points", "toggle", True),
-                    ("phone:pad", "view.lines", "fire", False)}
+    assert rows == {("phone:hit", "shape.1.points", "toggle", True),
+                    ("phone:pad", "shape.1.lines", "fire", False)}
     again.write()
     assert "phone:hit" in path.read_text() and "phone:pad" in path.read_text()
     (row,) = [b for b in again.bindings if b.source == "phone:pad"]

@@ -29,7 +29,7 @@ from ._2 import ACID, DEFAULT, pairs_of, section_with
 def edit_rig(tmp_path):
     rig, stub, edit, pushed = _edit_rig(tmp_path / "edit")
     put(rig.home, "Plain", graph={"frame": "wired", "nodes": [], "wires": [
-        {"from": "shape", "to": "scene.geometry"}, {"from": "scene", "to": "output.all.image"}]})
+        {"from": "shape.1", "to": "scene.geometry"}, {"from": "scene", "to": "output.all.image"}]})
     rig.lib.load(LOADABLE, "Plain")
     return rig, stub, edit, pushed
 
@@ -54,7 +54,7 @@ def test_keying_a_node_is_one_undo_step_that_saves_and_reloads(edit_rig, shell_r
     assert not any(i in keyed.reg for i in key_ids("scene"))
     assert keyed.loaded_patch.load_doc(doc) == [] and keyed.loaded_patch.notes == []
     assert keyed.reg["scene.key.level"].value == 0.25
-    assert edit.set_key("shape", True) == graphview.KEY_NO_PICTURE.format(name="shape")
+    assert edit.set_key("shape.1", True) == graphview.KEY_NO_PICTURE.format(name="shape.1")
 
     # the node menu: unchecked on a picture node, picked it keys the node and
     # the row is checked; absent on a geometry
@@ -78,7 +78,7 @@ def test_keying_a_node_is_one_undo_step_that_saves_and_reloads(edit_rig, shell_r
     view = ui_graph._state(panel)["view"]
     _, items = items_of("render:scene")
     assert items[ui_graph.KEY_ITEM].checked is True
-    _, items = items_of("render:shape")
+    _, items = items_of("render:shape.1")
     assert ui_graph.KEY_ITEM not in items
 
     # the selection: a keyed scene's and a keyed effect's knobs are on their
@@ -226,7 +226,7 @@ def test_picking_an_outputs_picture_wires_it_and_already_so_pushes_nothing(tmp_p
         "channel.b", "channel.c"]
     assert "channel.b" not in graphview.picture_choices(spec, "delay.1.image", reg)
     # a channel the graph wires already is listed once, where the graph has it
-    both = G.read_graph(section_with(DEFAULT, ("channel.c", "shape.faces")))
+    both = G.read_graph(section_with(DEFAULT, ("channel.c", "shape.1.faces")))
     assert graphview.picture_choices(both, "output.2.image", reg) == [
         "as All outputs", "nothing", "delay.1", "channel.c", "scene", "hands.1.layer", "fade.1",
         "trail.1", "composite.1", "resize.1", "channel.b"]
@@ -239,8 +239,8 @@ def test_picking_an_outputs_picture_wires_it_and_already_so_pushes_nothing(tmp_p
     assert len(pushed) == 2
 
     # (the section's own wire first: the order a landing writes, `_frame_order`)
-    section = {**DEFAULT, "wires": [{"from": "channel.a", "to": "shape.faces"},
-                                    *(w for w in DEFAULT["wires"] if w["to"] != "shape.faces")]}
+    section = {**DEFAULT, "wires": [{"from": "channel.a", "to": "shape.1.faces"},
+                                    *(w for w in DEFAULT["wires"] if w["to"] != "shape.1.faces")]}
     rig, e, pushed = free_rig(tmp_path / "undo", *pairs_of(section), nodes=section["nodes"],
                               undo_rig=True)
     before = rig.loaded_patch.graph.spec.to_json()
@@ -276,7 +276,7 @@ def test_an_edit_that_would_loop_or_mismatch_a_port_is_refused_and_changes_nothi
     each refused on the head (`wire`) and on the drag (`wire_refusal`), the
     section, the undo stack and the dirty dot unchanged."""
     rig, e, pushed = free_rig(
-        tmp_path, ("shape", "scene.geometry"), ("scene", "acid.1.image"), ("acid.1", "wobble.1.image"),
+        tmp_path, ("shape.1", "scene.geometry"), ("scene", "acid.1.image"), ("acid.1", "wobble.1.image"),
         ("wobble.1", "output.all.image"),
         nodes=[{"kind": "effect", "file": "acid"}, {"kind": "effect", "file": "wobble"}],
         undo_rig=True)

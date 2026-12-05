@@ -67,8 +67,8 @@ def _float_slider(rig, monkeypatch):
 
 def _tapered_fader(rig, monkeypatch):
     r, d = rig
-    p = r.reg["view.bright"]
-    plain, fine = plain_and_fine(d, "view.bright", lambda: p.position(),
+    p = r.reg["shape.1.bright"]
+    plain, fine = plain_and_fine(d, "shape.1.bright", lambda: p.position(),
                                  lambda: p.set_position(p.steps // 4))
     assert plain >= 10                                   # detents (100 across the throw)
     assert fine == pytest.approx(plain * ui.FINE, abs=1)  # whole detents
@@ -79,12 +79,12 @@ def _kit_slider(rig, monkeypatch):
     """The panel's own fine mode, measured over the kit thumb's throw: the same 60 px moves the
     value a tenth as far."""
     r, d = rig
-    p = r.reg["view.points_alpha"]
+    p = r.reg["shape.1.points_alpha"]
 
     def drag_by(held: bool) -> float:
         p.set_value(0.5)                # the thumb at the middle, where the press lands
         d.run(d.wait(2))
-        x, y = d.centre("view.points_alpha")
+        x, y = d.centre("shape.1.points_alpha")
         io = imgui.get_io()
         d.run(d.move((x, y)), d.press(True))
         start = p.base
@@ -104,7 +104,7 @@ def _macro_subscriber(rig, monkeypatch):
     with build_rig(rig) as r:
         imgui.get_io().display_size = imgui.ImVec2(1600, 1200)
         table = r.router.table
-        table.set_macros({"macro.1": {"subs": [{"base": "view.depth4", "from": 0.2, "to": 0.8}]}},
+        table.set_macros({"macro.1": {"subs": [{"base": "shape.1.depth4", "from": 0.2, "to": 0.8}]}},
                          r.reg)
         d = Driver(step=lambda: page_frame(r.panel, "routing"))
         d.record(monkeypatch.setattr)
@@ -220,15 +220,15 @@ def _press_between_detents(rig, monkeypatch):
             imgui.set_next_window_pos(imgui.ImVec2(0, 0))
             imgui.set_next_window_size(imgui.ImVec2(700, 200))
             imgui.begin("fine test")
-            r.panel._slider("view.bright", 600)
+            r.panel._slider("shape.1.bright", 600)
             imgui.end()
             imgui.end_frame()
 
         d = Driver(step=step)
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))
-        p = r.reg["view.bright"]
-        x0, y0, x1, y1 = d.rect("view.bright")
+        p = r.reg["shape.1.bright"]
+        x0, y0, x1, y1 = d.rect("shape.1.bright")
         x, y = x0 + (x1 - x0) * 0.8, (y0 + y1) / 2
         d.run(d.move((x, y)), d.press(True))
         at_press = p.position()

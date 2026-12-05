@@ -23,8 +23,8 @@ from tools.migration import oldsection as O
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "desk-faders"
 FADER = apc40.CC_FADER
 GLYPHS = [f"S{k + 1}" for k in range(8)]
-TARGETS = ("view.points_alpha", "view.lines_alpha", "view.pattern_mix", "view.media_alpha",
-           "view.bright", "view.speed", "view.inst_amp", "view.media_alpha")
+TARGETS = ("shape.1.points_alpha", "shape.1.lines_alpha", "view.pattern_mix", "view.media_alpha",
+           "shape.1.bright", "shape.1.speed", "view.inst_amp", "view.media_alpha")
 # (a file with no dream drawn leaves the `dream.mix` row out, so the
 # fixture's S8 rides another plain knob)
 SHIFT_TARGETS = (*(f"band.{i}.post" for i in range(6)), "master.dyn", "master.trim")
@@ -43,19 +43,19 @@ def _resize_section(section=RESIZE_OLD):
 def test_a_saved_patch_loads_back_as_the_same_look_and_clean(loaded):
     rig = loaded
     lib, table = rig.lib, rig.router.table
-    desk = [{"source": "cc:0:48", "target": "view.bright", "op": "abs"}]
+    desk = [{"source": "cc:0:48", "target": "shape.1.bright", "op": "abs"}]
     macros = {"macro.1": {"label": "Heat", "subs": [
-        {"base": "view.depth4", "from": 0.0, "to": 0.6}]}}
-    put(rig.home, "SRC", values={"view.shape": 3}, desk=desk, macros=macros, note="a note",
-        routes=[{"source": "hand:7", "target": "view.speed", "op": "push", "value": 0.3}])
+        {"base": "shape.1.depth4", "from": 0.0, "to": 0.6}]}}
+    put(rig.home, "SRC", values={"shape.1.form": 3}, desk=desk, macros=macros, note="a note",
+        routes=[{"source": "hand:7", "target": "shape.1.speed", "op": "push", "value": 0.3}])
     rig.loaded_patch.load("SRC")
-    rig.reg["camera.zoom"].set(2.0)
+    rig.reg["shape.1.scale"].set(2.0)
     sig = rig.loaded_patch.signature()
     path = rig.loaded_patch.save_as("Round Trip")
     assert path == rig.home / "loadable" / "round-trip.json"
     doc = json.loads(path.read_text())
     # every save is the newest schema
-    assert doc["schema"] == "hyperspace.loadable/17" and doc["name"] == "Round Trip"
+    assert doc["schema"] == "hyperspace.loadable/18" and doc["name"] == "Round Trip"
     assert doc["desk"] == desk and doc["macros"] == macros and doc["note"] == "a note"
     assert "modules" not in doc                     # the labels are retired
     # every performance base, the media family's too, and no retired id
@@ -65,7 +65,7 @@ def test_a_saved_patch_loads_back_as_the_same_look_and_clean(loaded):
     assert doc["values"] == snap
     from tools.migration.graphmigrate import retired
     assert not [k for k in doc["values"] if retired(k)]
-    rig.reg["camera.zoom"].set(1.0)
+    rig.reg["shape.1.scale"].set(1.0)
     rig.lib.install.load_slot(0)                            # something else in between
     rig.loaded_patch.load("Round Trip")
     assert rig.loaded_patch.signature() == sig and not lib.is_dirty("loadable")
@@ -203,7 +203,7 @@ def test_a_patch_carries_its_dial_readings_resize_values_and_node_mode(tmp_path)
     assert r.loaded_patch.load("CROP") == []
     assert r.reg["resize.2.crop_x"].value == 0.3
     saved = r.loaded_patch.save_as("CROP").read_text()
-    assert json.loads(saved)["schema"] == "hyperspace.loadable/17"
+    assert json.loads(saved)["schema"] == "hyperspace.loadable/18"
     assert json.loads(saved)["values"]["resize.2.crop_x"] == 0.3
     (b / "loadable").mkdir(parents=True)
     (b / "loadable" / "crop.json").write_text(saved)
@@ -270,7 +270,7 @@ def test_desk_fader_rows_land_lit_and_drive_their_params_after_pickup(rig):
     # a fader already on the other layer's value catches on its first move
     reg = rig.reg
     band = _at(rig, "band.0.post")
-    push(rig, cc(FADER, _at(rig, "view.points_alpha")), cc(FADER, band))
+    push(rig, cc(FADER, _at(rig, "shape.1.points_alpha")), cc(FADER, band))
     shift(rig)
     push(rig, cc(FADER, band + 2 if band < 120 else band - 2))
     assert reg["band.0.post"].norm == pytest.approx(

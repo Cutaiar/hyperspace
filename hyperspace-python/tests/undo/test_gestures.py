@@ -20,7 +20,7 @@ def rig(tmp_path):
 def test_a_slider_drag_is_one_step_and_undo_sets_only_that_param(rig, monkeypatch):
     """Many base writes inside the settle time are one step, named from
     the difference; the restore calls `Param.set` on that one param."""
-    p = rig.reg["view.bright"]
+    p = rig.reg["shape.1.bright"]
     was = p.base
     for k in range(20):                                # a drag: a write a frame
         p.set(was + 0.02 * (k + 1))
@@ -34,16 +34,16 @@ def test_a_slider_drag_is_one_step_and_undo_sets_only_that_param(rig, monkeypatc
     with monkeypatch.context() as m:
         m.setattr(Param, "set", lambda self, v: (written.append(self.id), real(self, v))[1])
         assert rig.undo.undo() is True
-    assert written == ["view.bright"] and p.base == was
+    assert written == ["shape.1.bright"] and p.base == was
     assert rig.undo.status == f"undid {p.label} {p.fmt(was)} → {p.fmt(now)}"
     assert rig.undo.stack == [] and len(rig.undo.redos) == 1
     # a toggle and a typed value are one step each, too
     frames(rig, undo.ABSORB_FRAMES + 1)                # the restore's own frames
-    rig.reg["view.points"].toggle()
+    rig.reg["shape.1.points"].toggle()
     settle(rig)
-    rig.reg["view.speed"].set(0.77)
+    rig.reg["shape.1.speed"].set(0.77)
     settle(rig)
-    assert len(rig.undo.stack) == 2 and labels(rig)[0].startswith(rig.reg["view.points"].label)
+    assert len(rig.undo.stack) == 2 and labels(rig)[0].startswith(rig.reg["shape.1.points"].label)
 
 
 def test_a_knob_turn_on_the_desk_is_one_step(rig):
@@ -69,7 +69,7 @@ def test_a_knob_turn_on_the_desk_is_one_step(rig):
 def test_a_pause_longer_than_the_settle_time_makes_a_second_step(rig):
     """`SETTLE_S` is the boundary: a pause under it is the same gesture,
     one over it ends the step."""
-    p = rig.reg["view.bright"]
+    p = rig.reg["shape.1.bright"]
     was = p.base
     short = math.floor(undo.SETTLE_S / DT) - 3
     p.set(was + 0.1)
@@ -189,7 +189,7 @@ def test_a_count_taken_to_zero_is_one_step_and_comes_back(rig):
 
 
 
-@pytest.mark.parametrize("pid", [BRIGHT, "view.speed"])
+@pytest.mark.parametrize("pid", [BRIGHT, "shape.1.speed"])
 def test_an_edit_the_tick_has_not_seen_is_taken_back_by_the_press(stacks, pid):
     """The press brings the watcher up to date first: an edit in the frame of the press
     opens the latch and goes back, as it always has."""

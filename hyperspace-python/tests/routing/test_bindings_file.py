@@ -33,13 +33,13 @@ def test_two_decks_share_the_meta_rows_by_reference():
     a = Bindings.factory()
     s = a.meta_table
     assert isinstance(s, MetaTable) and s.tables == [a]
-    b = Bindings([Binding("hand:7", "view.speed", "push", 0.3)], meta_table=s)
+    b = Bindings([Binding("hand:7", "shape.1.speed", "push", 0.3)], meta_table=s)
     assert b.meta_table is s and s.tables == [a, b]
     shared = [x for x in a.bindings if x.op not in ("push", "position") and x.layer != "preset"]
     assert all(any(y is x for y in b.bindings) for x in shared)
     assert b.routes() and not a.routes()
     assert not [x for x in b.bindings if x.is_midi and x.layer == "preset"]
-    key = Binding("key:F9", "view.lines", "toggle")
+    key = Binding("key:F9", "shape.1.lines", "toggle")
     a.bind(key, write=False)
     assert any(x is key for x in b.bindings)
     a.set_layer("global")
@@ -68,10 +68,10 @@ def test_bindings_json_holds_only_the_meta_controllers_rows_one_per_line(tmp_pat
     n = len(t.bindings)
     meta = [b for b in t.bindings if routing.is_meta_row(b)]
     Router(r.reg, t)
-    t.set_routes([Binding("hand:7", "view.bright", "position"),
-                  Binding("lane:2", "view.bright", "push", 0.4)])
+    t.set_routes([Binding("hand:7", "shape.1.bright", "position"),
+                  Binding("lane:2", "shape.1.bright", "push", 0.4)])
     t.set_macros({"macro.3": {"label": "Heat",
-                              "subs": [{"base": "view.speed", "from": 0.2, "to": 0.8}]}})
+                              "subs": [{"base": "shape.1.speed", "from": 0.2, "to": 0.8}]}})
     r.reg["macro.3"].set_value(0.25)
     t.bind(Binding("cc:0:99", "view.zoom", "abs"))               # a meta row: the file
     bound = json.loads(path.read_text())                          # the bind wrote it
@@ -130,21 +130,21 @@ def test_a_learn_on_one_view_lands_in_bindings_json(tmp_path):
 # ---------------------------------------------------------------- anything else is refused
 
 
-ROW = {"source": "key:F9", "target": "view.lines", "op": "toggle"}
+ROW = {"source": "key:F9", "target": "shape.1.lines", "op": "toggle"}
 
 
 @pytest.mark.parametrize(("doc", "words"), [
     ({"schema": "hyperspace.bindings/9", "bindings": []}, "unknown schema"),
     ({"schema": "hyperspace.bindings/3", "bindings": [ROW]},
-     ("is a hyperspace.bindings/3 file: this build reads hyperspace.bindings/7 only — run "
+     ("is a hyperspace.bindings/3 file: this build reads hyperspace.bindings/8 only — run "
       "tools/migrate_library.py")),
     ({"bindings": [ROW]}, "is a schema-less file"),
     ({"schema": SCHEMA, "pad_layout": "newest", "bindings": [ROW]},
      "an earlier build wrote it"),
     ({"schema": SCHEMA, "macros": {}, "bindings": [ROW]}, "a loadable patch's macros"),
-    ({"schema": SCHEMA, "bindings": [{"source": "lane:0", "target": "view.bright",
+    ({"schema": SCHEMA, "bindings": [{"source": "lane:0", "target": "shape.1.bright",
                                       "op": "push", "value": 0.3}]},
-     "lane:0 → view.bright (push) is a loadable patch's row"),
+     "lane:0 → shape.1.bright (push) is a loadable patch's row"),
     ({"schema": SCHEMA, "bindings": [{"source": "cc:0:7", "target": "view.zoom", "op": "abs",
                                       "layer": "preset"}]}, "a loadable patch's row"),
     ({"schema": SCHEMA, "bindings": [{"source": "key:S", "target": routing.SAVE_PARAM,
@@ -259,7 +259,7 @@ def test_missing_factory_rows_are_added_only_where_free_and_never_written(tmp_pa
     (row,) = [b for b in t.midi() if b.source == over]
     assert (row.target, row.op, row.layer, row.feedback, row.on) \
         == ("preset.home", "toggle", None, "led", 1)
-    assert t.is_invariant(Binding(over, "view.points", "toggle", layer="preset"))
+    assert t.is_invariant(Binding(over, "shape.1.points", "toggle", layer="preset"))
     (krow,) = [b for b in t.of("key") if b.source == key]
     assert (krow.target, krow.op) == ("preset.home", "fire")
     assert not list((tmp_path / "a").glob("bindings.json.bak-*"))
@@ -272,12 +272,12 @@ def test_missing_factory_rows_are_added_only_where_free_and_never_written(tmp_pa
     assert Bindings.load(path).notes == []
     # the owner's own rows on OVERDUB and on Home stay, and nothing is added
     path = write(tmp_path / "b",
-                 Binding(over, "view.plane.ZW", "toggle", feedback="led"),
-                 Binding(key, "camera.reset", "fire"))
+                 Binding(over, "shape.1.plane.ZW", "toggle", feedback="led"),
+                 Binding(key, "shape.1.reset", "fire"))
     t = Bindings.load(path)
     assert t.notes == []
     assert not [b for b in t.bindings if b.target == "preset.home"]
-    assert t.for_param("view.plane.ZW").source == over
+    assert t.for_param("shape.1.plane.ZW").source == over
 
 
 def test_a_refused_file_takes_no_learned_row_and_says_so(tmp_path):
@@ -291,10 +291,10 @@ def test_a_refused_file_takes_no_learned_row_and_says_so(tmp_path):
     reg = registry_rig(tmp_path=tmp_path, full=True).reg
     learn = Learn(reg, t)
     before = [b.to_json() for b in t.bindings]
-    learn.arm("view.lines", "pad")
+    learn.arm("shape.1.lines", "pad")
     assert not learn.learn_pad_button("pad:S")
     assert learn.refused and "bindings.json was refused at launch" in learn.last
-    assert learn.learn_sink("view.bright", "bridge:3") is None and learn.refused
+    assert learn.learn_sink("shape.1.bright", "bridge:3") is None and learn.refused
     assert [b.to_json() for b in t.bindings] == before and path.read_text() == text
 
 

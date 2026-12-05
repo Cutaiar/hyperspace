@@ -55,7 +55,7 @@ def push_port(r, port: str, *msgs) -> None:
 
 def test_an_abs_fader_does_nothing_until_it_reaches_its_params_value(rig):
     # a knob exactly on its value is caught and follows
-    b = rig.reg["view.bright"]
+    b = rig.reg["shape.1.bright"]
     b.set_norm(0.5)
     target = round(0.5 * 127)
     push(rig, cc(0x30, target))       # exactly on it
@@ -71,7 +71,7 @@ def test_an_abs_fader_does_nothing_until_it_reaches_its_params_value(rig):
     assert (m.target, m.op, m.layer, m.pickup, m.feedback) == ("output.dim", "abs", None,
                                                                True, None)
     # invariant: a loadable patch's row on the control would never act
-    assert rig.midi.table.is_invariant(Binding(m.source, "view.bright", "abs", layer="preset"))
+    assert rig.midi.table.is_invariant(Binding(m.source, "shape.1.bright", "abs", layer="preset"))
     assert dim.value == 1.0 and not m.caught
     for v in (0, 0, 3, 40, 90, 120):               # parked at black, then on the way up
         push(rig, cc(apc40.CC_MASTER, v))
@@ -103,8 +103,8 @@ def test_an_abs_fader_does_nothing_until_it_reaches_its_params_value(rig):
     # patch layer, the opacity waits likewise.
     load_fixture(rig)
     reg = rig.reg
-    push(rig, cc(FADER, at(rig, "view.points_alpha")), cc(FADER, 120))
-    assert reg["view.points_alpha"].norm == pytest.approx(120 / 127, abs=0.01)
+    push(rig, cc(FADER, at(rig, "shape.1.points_alpha")), cc(FADER, 120))
+    assert reg["shape.1.points_alpha"].norm == pytest.approx(120 / 127, abs=0.01)
     shift(rig)
     band = reg["band.0.post"].norm
     assert abs(band - 120 / 127) > 0.05                    # the band is somewhere else
@@ -114,19 +114,19 @@ def test_an_abs_fader_does_nothing_until_it_reaches_its_params_value(rig):
     push(rig, cc(FADER, here))                             # reaches it: caught
     push(rig, cc(FADER, here + 3))
     assert reg["band.0.post"].norm == pytest.approx((here + 3) / 127, abs=0.02)
-    assert reg["view.points_alpha"].norm == pytest.approx(120 / 127, abs=0.01)
+    assert reg["shape.1.points_alpha"].norm == pytest.approx(120 / 127, abs=0.01)
     here += 3
     shift(rig)                                             # back: the opacity waits
     push(rig, cc(FADER, here + 1 if here < 100 else here - 1))
-    assert reg["view.points_alpha"].norm == pytest.approx(120 / 127, abs=0.01)
+    assert reg["shape.1.points_alpha"].norm == pytest.approx(120 / 127, abs=0.01)
 
 
 def test_a_fader_moved_while_its_row_is_off_picks_up_again(rig):
     """A disabled row's messages are passed over, and the fader
     travels without its param. Re-enabled, its next message must not write
     the whole distance: the row picks up again from where the fader is."""
-    b = rig.reg["view.bright"]
-    r = next(x for x in rig.midi.bindings if x.target == "view.bright" and x.kind == "cc")
+    b = rig.reg["shape.1.bright"]
+    r = next(x for x in rig.midi.bindings if x.target == "shape.1.bright" and x.kind == "cc")
     b.set_norm(0.5)
     mid = round(0.5 * 127)
     push(rig, cc(0x30, mid))
@@ -146,7 +146,7 @@ def test_a_fader_moved_while_its_row_is_off_picks_up_again(rig):
 
 def test_a_layer_switch_jumps_knobs_to_the_layer_and_leaves_faders_to_pick_up(rig, build):
     reg = rig.reg
-    smooth, bright, gain = reg["hands.smooth"], reg["view.bright"], reg["output.dim"]
+    smooth, bright, gain = reg["hands.smooth"], reg["shape.1.bright"], reg["output.dim"]
     smooth.set_norm(0.2)
     bright.set_norm(0.7)
     gain.set_norm(0.5)
@@ -229,12 +229,12 @@ def test_a_load_clears_a_faders_catch_only_when_its_param_moved(rig, tmp_path):
     # a load re-arms every fader the new desk binds, whether or not it moved
     # their param; the crossfader's dim and MASTER (invariant, never moved by
     # a loadable patch) keep their hold
-    speed = Binding(f"cc:0:{apc40.CC_FADER}", "view.speed", "abs", layer="preset")
+    speed = Binding(f"cc:0:{apc40.CC_FADER}", "shape.1.speed", "abs", layer="preset")
     for b in [x for x in t.bindings if x.source == speed.source]:
         t.bindings.remove(b)                                          # free S1 for the test
     t.set_desk([*t.desk(), speed])
     rig.midi.poll()
-    reg["view.speed"].set_norm(0.5)
+    reg["shape.1.speed"].set_norm(0.5)
     reg["output.xfade"].set_norm(0.5)
     post.set_norm(0.5)
     rig.midi.poll()
@@ -301,7 +301,7 @@ def test_a_load_clears_a_faders_catch_only_when_its_param_moved(rig, tmp_path):
     frames(r)
     assert t.layer == "preset" and t.desk_serial == serials[0] + 1 and not fader.caught
     # the dropping rules are the same under both: a row on an invariant control goes
-    notes = t.set_desk([*t.desk(), Binding(fader.source, "view.bright", "abs")], load=False)
+    notes = t.set_desk([*t.desk(), Binding(fader.source, "shape.1.bright", "abs")], load=False)
     assert len(notes) == 1 and "invariant" in notes[0]
     assert [b.to_json() for b in t.desk()] == was
 
@@ -447,7 +447,7 @@ def test_fine_moves_a_knob_a_tenth_as_far(rig):
     rig.midi.poll()
     knob.turn(-30)
     assert mix.norm == pytest.approx(0.0)
-    yaw = rig.reg["camera.yaw"]                     # D2 on the patch layer
+    yaw = rig.reg["shape.1.yaw"]                     # D2 on the patch layer
     assert yaw.wrap
     yaw.set_norm(0.99)
     rig.midi.poll()
@@ -548,12 +548,12 @@ def test_letting_go_of_fine_continues_the_next_coarse_turn_with_no_jump(rig, mon
 
 
 def test_fine_gives_way_to_an_enabled_row_on_send_b(rig):
-    lines = rig.reg["view.lines"]
+    lines = rig.reg["shape.1.lines"]
     fine = rig.reg[midi.FINE_PARAM]
     table = rig.midi.table
     # a row landing on SEND B while FINE is held still lets go of it on the release
     push(rig, note(FINE))
-    landing = Binding(f"note:0:{FINE}", "view.lines", "toggle", feedback="led")
+    landing = Binding(f"note:0:{FINE}", "shape.1.lines", "toggle", feedback="led")
     table.bindings.append(landing)
     push(rig, note(FINE, 0))
     assert not fine.value
@@ -570,7 +570,7 @@ def test_fine_gives_way_to_an_enabled_row_on_send_b(rig):
     table.remove(landing)
 
     # a row switched off on the ROUTING page does not take it; switched on, it does
-    off = Binding(f"note:0:{FINE}", "view.lines", "toggle", feedback="led", enabled=False)
+    off = Binding(f"note:0:{FINE}", "shape.1.lines", "toggle", feedback="led", enabled=False)
     table.bindings.append(off)
     was = lines.value
     push(rig, note(FINE))

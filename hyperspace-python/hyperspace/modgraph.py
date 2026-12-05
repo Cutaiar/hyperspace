@@ -83,7 +83,7 @@ MAX_CYCLES = 256
 class ModNode:
     """One node. `id` is the address a row names for a source, an LFO or a
     modifier (``lane:0``, ``lfo:1``, ``mod:3``) and the param id for a
-    param or a macro (``view.bright``, ``macro.2``) — the two never meet:
+    param or a macro (``shape.1.bright``, ``macro.2``) — the two never meet:
     an address has a ``:``, an id never does."""
     id: str
     kind: str

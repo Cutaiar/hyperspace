@@ -1162,7 +1162,7 @@ class BridgeDevice(Base):
     ports looked for again in `poll`; the inbound lanes fed as ``ext``,
     with their labels and rests, in the feed slot (`receive`, `publish`);
     and the out half a **sink** — in the slot after `reg.apply`, the
-    meta controller's sink rows on this role (``param:view.bright → bridge:3``,
+    meta controller's sink rows on this role (``param:shape.1.bright → bridge:3``,
     routing.sink_values) read as effective values and sent through the
     bridge's gate (`send_values`). With no binding table in the context (a
     bare shim) the out half sends the entry's old `send` list, as a

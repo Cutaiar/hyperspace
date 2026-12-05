@@ -471,3 +471,38 @@ def test_a_dry_run_draws_the_clouds_of_the_list_its_seed_would_write(tmp_path, m
     assert tool.main([], picture=same_picture, running=_closed) == 0
     assert "point clouds: room" in capsys.readouterr().out
     assert not (lib / devicelist.FILE).exists()
+
+
+def test_an_old_bridge_beside_a_device_list_is_dropped_whatever_its_send(tmp_path):
+    """A list supersedes the old ``[bridge]`` table: its send, in a spelling the scan
+    does not rewrite, does not stop the lift, and the list's cloud is still read."""
+    tool = _tool()
+    home, lib = tmp_path / "machine", tmp_path / "Drive"
+    (lib / "loadable").mkdir(parents=True)
+    home.mkdir()
+    text = (f'[library]\npath = "{lib}"\n'
+            '[[devices]]\nkind = "cloud"\nrole = "depth"\n'
+            '[bridge]\nenabled = true\nsend = """param:delay.hz"""\n')
+    (home / "config.toml").write_text(text)
+    new, _ = machine.config_text(text)
+    assert "bridge" not in tomllib.loads(new)
+    assert "error" not in machine.read_config(home / "config.toml")
+    assert tool.cloud_roles_of(lib, home) == ("depth",)
+    lifts, problems = machine.plan(home, lib)
+    assert problems == [] and home / "config.toml" in [x.path for x in lifts]
+
+
+def test_the_tool_without_library_says_which_send_to_edit_by_hand(tmp_path, monkeypatch,
+                                                                    capsys):
+    tool = _tool()
+    home, lib = tmp_path / "machine", tmp_path / "Drive"
+    (lib / "loadable").mkdir(parents=True)
+    home.mkdir()
+    monkeypatch.setenv("HYPERSPACE_HOME", str(home))
+    text = (f'bridge.enabled = true\nbridge.send = ["param:delay.hz"]\n'
+            f'[library]\npath = "{lib}"\n')
+    (home / "config.toml").write_text(text)
+    assert tool.main([], picture=same_picture, running=_closed) == 2
+    err = capsys.readouterr().err
+    assert "edit it by hand" in err and "param:delay.hz as param:delay.1.hz" in err
+    assert (home / "config.toml").read_text() == text
