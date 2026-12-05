@@ -90,7 +90,7 @@ def test_a_load_sets_every_patch_param_to_the_file_or_its_build_value(rig):
     assert reg[left].base == fresh[left]
     assert reg[left].base != other[left]                  # no default.json
     doc = rig.loaded_patch.document("LABELS")
-    assert "modules" not in doc and doc["schema"] == "hyperspace.loadable/13"
+    assert "modules" not in doc and doc["schema"] == "hyperspace.loadable/14"
     reg["camera.zoom"].set(1.5)
     assert lib.is_dirty("camera")                           # the dot is live against the load
 

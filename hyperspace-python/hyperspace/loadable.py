@@ -1,8 +1,8 @@
 """The loadable patch: one file that holds everything a performance moment is.
-A save writes ``hyperspace.loadable/13`` (`SAVE_SCHEMA`), and a load reads
+A save writes ``hyperspace.loadable/14`` (`SAVE_SCHEMA`), and a load reads
 that schema only.
 
-  {"schema": "hyperspace.loadable/13", "name": "TRIP", "note": "…",
+  {"schema": "hyperspace.loadable/14", "name": "TRIP", "note": "…",
    "values": {id: base, …},            the patch part (params.PARTS)
    "routes": [row, …],                 the performer rows (routing.Binding)
    "desk":   [row, …],                 the APC40's patch layer (routing.Binding)
@@ -171,10 +171,10 @@ from .params import (  # noqa: F401 — UNITS, POSE_IDS…: re-exported, loadabl
     SWITCH_GROUP,
     UNITS,
     UNITS_KEY,
-    declare_backdrops,
     declare_bodymasks,
     declare_channels,
     declare_clouds,
+    declare_composites,
     declare_cuts,
     declare_delays,
     declare_handmasks,
@@ -184,9 +184,9 @@ from .params import (  # noqa: F401 — UNITS, POSE_IDS…: re-exported, loadabl
     declare_scenes,
     declare_segments,
     declare_switches,
-    is_backdrop_id,
     is_bodymask_id,
     is_cloud_id,
+    is_composite_id,
     is_cut_id,
     is_delay_id,
     is_eye_id,
@@ -476,12 +476,13 @@ class GraphSection:
         """The node instances `spec` declares (None: none), by kind — what a landing
         settles: ``fx`` (the effect instances that exist, `FxState.held`'s word),
         ``switch``, ``resize``, ``delay``, ``matte``, ``cut``,
-        ``segment``, ``key`` (the nodes keyed), ``handmask``, ``bodymask`` and
-        ``channel`` (the media channels' letters)."""
+        ``segment``, ``key`` (the nodes keyed), ``handmask``, ``bodymask``,
+        ``cloud``, ``composite``, ``scene`` and ``channel`` (the media
+        channels' letters)."""
         if spec is None:
             return {"fx": frozenset(), "switch": [], "resize": [], "delay": [],
                     "matte": [], "cut": [], "segment": [], "key": [], "cloud": [],
-                    "handmask": [], "bodymask": [], "backdrop": [], "scene": [],
+                    "handmask": [], "bodymask": [], "composite": [], "scene": [],
                     "channel": []}
         return {"fx": frozenset(spec.effect_names()),
                 "switch": [sw.name for sw in spec.switches],
@@ -495,8 +496,8 @@ class GraphSection:
                 "segment": [x.name for x in spec.segments],
                 # the point clouds, by their entries
                 "cloud": [c.name for c in spec.clouds],
-                # the backdrops past the first, by their entries
-                "backdrop": [b.name for b in spec.backdrops],
+                # the composites, by their entries
+                "composite": [c.name for c in spec.composites()],
                 # the scenes past the first, by their entries
                 "scene": [x.name for x in spec.scenes],
                 # the nodes the graph keys (black is clear)
@@ -533,8 +534,8 @@ class GraphSection:
         declare_keys(reg, names["key"])
         # each point cloud's look, pose and copies, by its entry, as a matte's
         declare_clouds(reg, names.get("cloud", []))
-        # each backdrop past the first's alpha, by its entry, as a matte's
-        declare_backdrops(reg, names.get("backdrop", []))
+        # each composite's under alpha, by its entry, as a matte's
+        declare_composites(reg, names.get("composite", []))
         # each scene past the first's eye, by its entry, as a matte's
         declare_scenes(reg, names.get("scene", []))
         # each media channel's params, and the deck's channels held
@@ -976,7 +977,7 @@ class LoadedPatch:
                   and not is_matte_id(k) and not is_cut_id(k) and not is_handmask_id(k)
                   and not is_bodymask_id(k)
                   and not is_segment_id(k) and not is_key_id(k) and not is_cloud_id(k)
-                  and not is_backdrop_id(k) and not is_eye_id(k)}
+                  and not is_composite_id(k) and not is_eye_id(k)}
         doc = {"schema": SAVE_SCHEMA, "name": name, "values": values,
                "routes": [], "macros": {},
                "desk": desk_json(fresh_desk(self.router.table.profile)),
@@ -1059,7 +1060,7 @@ class LoadedPatch:
             elif (is_instance_id(pid) or is_switch_id(pid) or is_resize_id(pid) or is_delay_id(pid)
                   or is_matte_id(pid) or is_cut_id(pid) or is_handmask_id(pid)
                   or is_bodymask_id(pid)
-                  or is_segment_id(pid) or is_key_id(pid) or is_cloud_id(pid) or is_backdrop_id(pid)
+                  or is_segment_id(pid) or is_key_id(pid) or is_cloud_id(pid) or is_composite_id(pid)
                   or is_eye_id(pid) or is_media_id(pid)
                   or schema.effect_of(pid) is not None):
                 # (a switch's `select` too — its graph declares it;

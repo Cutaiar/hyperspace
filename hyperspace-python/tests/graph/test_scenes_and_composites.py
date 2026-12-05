@@ -21,7 +21,7 @@ from wiredframe import Shows, Thru, wire_switches, wiring
 
 from hyperspace import graph as G
 from hyperspace import view
-from hyperspace.view import BackdropState
+from hyperspace.view import CompositeState
 from tools.migration.graphmigrate import wired_wiring
 
 from ._4 import NEAR_Z, cloud_draw, cloud_view, clouded, project, registry, wired_renderer
@@ -63,8 +63,6 @@ def test_the_faces_read_only_what_is_wired_into_them(ctx):
     assert G.Shape.INPUTS == {"faces": G.IMAGE}
     assert G.PatternNode.KIND == "pattern" and G.PatternNode.INPUTS == {"media": G.IMAGE}
     assert G.PatternNode.OUTPUT == G.IMAGE and G.PatternNode.MAKES
-    assert G.BackdropNode.KIND == "backdrop" and G.BackdropNode.INPUTS == {"image": G.IMAGE}
-    assert G.BackdropNode.OUTPUT is None
     acid = [{"kind": "effect", "file": "acid"}]
     g = G.build_graph(vs, _wiring(("shape", "scene.geometry"), ("pattern", "acid.image"),
                                   ("acid", "shape.faces"), ("scene", "output.all.image"),
@@ -80,18 +78,17 @@ def test_the_faces_read_only_what_is_wired_into_them(ctx):
     assert g.nodes["pattern"].channel == "a"
     assert not [n for n in g.nodes if n.startswith(("media", "channel"))]
     assert g.timed == flat.timed
-    # a branch under the scene
-    g = G.build_graph(vs, _wiring(("shape", "scene.geometry"), ("scene", "backdrop.scene"),
+    # a branch under the scene, at the composite's own under alpha
+    g = G.build_graph(vs, _wiring(("shape", "scene.geometry"), ("scene", "composite.over"),
                                   ("channel.b", "kaleido.2.image"),
-                                  ("kaleido.2", "backdrop.image"),
-                                  ("backdrop", "output.all.image"),
-                                  nodes=[_instance("kaleido", 2), {"kind": "backdrop"}]),
+                                  ("kaleido.2", "composite.under"),
+                                  ("composite", "output.all.image"),
+                                  nodes=[_instance("kaleido", 2), {"kind": "composite"}]),
                       effects=("kaleido", "kaleido.2"))
-    under = g.nodes["backdrop"].inputs["under"]
+    under = g.nodes["composite"].inputs["under"]
     assert isinstance(under, G.Effect) and under.effect == "kaleido.2"
-    assert g.nodes["backdrop"].under_alpha_of == "backdrop_alpha"
+    assert g.nodes["composite"].under_alpha_of == "composite"
     assert g.nodes["scene"].ground == 0.0
-    assert isinstance(g.nodes["backdrop"], G.Composite)
 
     # a red still on a, `channel.a -> hueturn.2 -> shape.faces` at mix 1: the
     # faces show the still through the effect (its clock a third of a turn on:
@@ -204,8 +201,8 @@ def test_a_composite_lays_over_under_or_adds_by_its_blend(ctx):
     """By pixels, over a blue still with the shape drawn: `over` covers the
     under only where the shape draws; a scene that is the `under` (or `add`,
     `screen`) keeps the window's opaque ground; `screen` is a blend a
-    composite saves and reads back. A kaleido branch into `backdrop.image` at
-    alpha 0.5 is the pass run by hand."""
+    composite saves and reads back. A kaleido branch into a composite's
+    `under` at under alpha 0.5 is the pass run by hand, at half."""
     assert G.BLENDS == ("over", "add", "depth", "screen")
     c = G.CompositeAt(2, "screen")
     assert c.to_json() == {"kind": "composite", "instance": 2, "blend": "screen"}
@@ -280,17 +277,18 @@ def test_a_composite_lays_over_under_or_adds_by_its_blend(ctx):
     assert (screened[..., :3] < added[..., :3])[strong].any()
     assert (screened[..., :3] >= 127).all()
 
-    # `media.b -> kaleido.2.image`, `kaleido.2 -> backdrop.image`: an empty
+    # `media.b -> kaleido.2.image`, `kaleido.2 -> composite.under`: an empty
     # shape's frame is the still, folded by the kaleidoscope at the frame's
-    # size, at `backdrop.alpha` over the black ground
+    # size, at the composite's under alpha over the black ground
     m = faces_media(b=FacesStill(_rgba(16, 9, RED, right=BLUE)))
     m.channels["b"].fit = 2                                   # stretch: fills
-    pairs = [*BASE[:1], ("scene", "backdrop.scene"), ("channel.b", "kaleido.2.image"),
-             ("kaleido.2", "backdrop.image"), ("backdrop", "output.all.image")]
-    r = wired_renderer(ctx, m, pairs, [_instance("kaleido", 2), {"kind": "backdrop"}],
+    half = {"composite": CompositeState(under_alpha=0.5)}
+    pairs = [*BASE[:1], ("scene", "composite.over"), ("channel.b", "kaleido.2.image"),
+             ("kaleido.2", "composite.under"), ("composite", "output.all.image")]
+    r = wired_renderer(ctx, m, pairs, [_instance("kaleido", 2), {"kind": "composite"}],
                        {"kaleido": 2}, {"kaleido.2": {"on": True, "mix": 1.0}})
-    (got,) = faces_draw(ctx, r, _empty(backdrop_alpha=0.5), size=size)
-    assert "kaleido.2" in r.stats["effects"] and "backdrop" in r._graph.nodes
+    (got,) = faces_draw(ctx, r, _empty(composites=half), size=size)
+    assert "kaleido.2" in r.stats["effects"] and "composite" in r._graph.nodes
     # the reference: the same pass over the fitted still, by hand
     src = r._media_fit("b", size)
     out = ctx.texture(size, 4)
@@ -299,9 +297,9 @@ def test_a_composite_lays_over_under_or_adds_by_its_blend(ctx):
     ref = np.frombuffer(out.read(), np.uint8).reshape(size[1], size[0], 4)[::-1].astype(int)
     want = np.round(ref[..., :3] * 0.5)
     assert np.abs(got[..., :3] - want).max() <= 2
-    straight = wired_renderer(ctx, m, [*pairs[:2], ("channel.b", "backdrop.image"),
-                                       pairs[-1]], [{"kind": "backdrop"}])
-    (plain,) = faces_draw(ctx, straight, _empty(backdrop_alpha=0.5), size=size)
+    straight = wired_renderer(ctx, m, [*pairs[:2], ("channel.b", "composite.under"),
+                                       pairs[-1]], [{"kind": "composite"}])
+    (plain,) = faces_draw(ctx, straight, _empty(composites=half), size=size)
     assert np.abs(got[..., :3] - plain[..., :3]).max() > 40     # the fold shows
 
 
@@ -412,11 +410,11 @@ def test_the_layer_behind_a_picture_is_found_through_every_pass():
     assert gr.layers_behind(loop) == []
 
 
-def test_each_numbered_backdrop_draws_at_its_own_alpha(ctx):
-    """One channel under two backdrops at different partial alphas, laid one
-    over the other: each keeps its own fit (a target per backdrop), so the
-    frame is the one with the second backdrop reading an identical copy of the
-    channel instead."""
+def test_each_composite_lays_its_under_at_its_own_alpha(ctx):
+    """One channel under two composites at different partial under alphas,
+    laid one over the other: each keeps its own fit (a target per
+    composite), so the frame is the one with the second composite reading an
+    identical copy of the channel instead."""
     pics = []
     for second in ("channel.a", "channel.b"):
         m = _media(a=Still(media_rgba(16, 9, (255, 255, 255))),
@@ -424,22 +422,24 @@ def test_each_numbered_backdrop_draws_at_its_own_alpha(ctx):
         for c in "ab":
             m.channels[c].fit = 2
         r = _renderer(ctx, m)
-        nodes = [{"kind": "composite"}, {"kind": "backdrop"}, {"kind": "backdrop", "instance": 2}]
-        # (the order: backdrop.2 alone on All outputs, fitted first; then
-        # output 2 fits the first backdrop and repaints backdrop.2 over it)
-        wires = (("channel.a", "backdrop.image"), (second, "backdrop.2.image"),
-                 ("backdrop.2", "output.all.image"),
-                 ("backdrop", "composite.under"), ("backdrop.2", "composite.over"),
+        nodes = [{"kind": "composite"}, {"kind": "composite", "instance": 2},
+                 {"kind": "composite", "instance": 3}]
+        # (the order: composite.3 alone on All outputs, fitted first; then
+        # output 2 fits composite.2's and repaints composite.3 over it)
+        wires = (("channel.a", "composite.2.under"), (second, "composite.3.under"),
+                 ("composite.3", "output.all.image"),
+                 ("composite.2", "composite.under"), ("composite.3", "composite.over"),
                  ("composite", "output.2.image"))
         r.wiring = wired_wiring(G.read_graph(_section(None, wires, nodes)).wiring())
-        s = view.ViewState(lines=False, points=False, faces=False, backdrop_alpha=0.75,
-                           backdrops={"backdrop.2": BackdropState(alpha=0.25)})
+        s = view.ViewState(lines=False, points=False, faces=False,
+                           composites={"composite.2": CompositeState(under_alpha=0.75),
+                                       "composite.3": CompositeState(under_alpha=0.25)})
         vs = [View(Switches(), (96, 64), target=_fbo(ctx, 96, 64)) for _ in range(2)]
         pics.append(media_draw(ctx, r, s, size=(96, 64), views=vs, frames=2))
     for one, two in zip(*pics, strict=True):
         assert np.array_equal(one, two)
-    # backdrop.2 at its own 0.25 on output 2 (it lies opaque over its ground):
-    # white x 0.25, never the first's 0.75 (191, the shared fit)
+    # composite.3 at its own 0.25 on output 2 (it lies opaque over its ground):
+    # white x 0.25, never composite.2's 0.75 (191, the shared fit)
     assert abs(int(pics[0][1][..., 0].mean()) - 64) <= 1
 
 

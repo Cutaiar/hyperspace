@@ -9,7 +9,7 @@ from support.camera import _draw, _view
 
 from hyperspace import graph as G
 from hyperspace.overlay import Output
-from hyperspace.view import BackdropState, EyeState, ViewState
+from hyperspace.view import CompositeState, EyeState, ViewState
 
 moderngl = pytest.importorskip("moderngl")
 
@@ -227,23 +227,25 @@ def test_world_strokes_scale_with_the_zoom_and_screen_strokes_do_not(ctx, lines,
         assert np.array_equal(fit1, fitz)
 
 
-def _section(b: str) -> dict:
-    nodes = [] if b == "backdrop" else [{"kind": "backdrop", "instance": int(b.split(".")[1])}]
-    return {"frame": "wired", "nodes": nodes, "wires": [
+def _section(c: str) -> dict:
+    n = int(c.split(".")[1]) if "." in c else 1
+    return {"frame": "wired", "nodes": [{"kind": "composite", "instance": n}], "wires": [
         {"from": "pattern", "to": "shape.faces"}, {"from": "shape", "to": "scene.geometry"},
-        {"from": "scene", "to": f"{b}.scene"}, {"from": "pattern", "to": f"{b}.image"},
-        {"from": b, "to": "output.all.image"}]}
+        {"from": "scene", "to": f"{c}.over"}, {"from": "pattern", "to": f"{c}.under"},
+        {"from": c, "to": "output.all.image"}]}
 
 
 @pytest.mark.slow
 @pytest.mark.parametrize("alpha", [1.0, 0.4, 0.0])
-def test_a_second_backdrop_draws_as_the_first_at_its_own_alpha(alpha):
+def test_a_second_composite_lays_its_under_as_the_first_at_its_own_alpha(alpha):
     from hyperspace.render import render_offscreen
-    one = render_offscreen(ViewState(faces=True, pattern=1, backdrop_alpha=alpha), 160, 100,
-                           wiring=G.read_graph(_section("backdrop")).wiring())
-    two = render_offscreen(ViewState(faces=True, pattern=1, backdrop_alpha=0.9,
-                                     backdrops={"backdrop.2": BackdropState(alpha=alpha)}),
-                           160, 100, wiring=G.read_graph(_section("backdrop.2")).wiring())
+    one = render_offscreen(ViewState(faces=True, pattern=1,
+                                     composites={"composite": CompositeState(alpha)}),
+                           160, 100, wiring=G.read_graph(_section("composite")).wiring())
+    two = render_offscreen(ViewState(faces=True, pattern=1,
+                                     composites={"composite": CompositeState(0.9),
+                                                 "composite.2": CompositeState(alpha)}),
+                           160, 100, wiring=G.read_graph(_section("composite.2")).wiring())
     assert np.array_equal(one, two)
 
 

@@ -81,7 +81,7 @@ to the rule.
 
 An effect exists where the loadable patch's graph wires
 it — the run ``frame → … → fx.image`` each pipeline draws, a branch onto
-the faces (``shape.faces``), the pattern's layer, the backdrop, an output
+the faces (``shape.faces``), the pattern's layer, a composite, an output
 or another effect's ``aux`` — and nowhere else. There is no stack: no
 ``order`` and no ``target`` param (an old loadable patch's are read as wires by
 ``graphmigrate``, which is all a file's ``@order`` is still for), and the

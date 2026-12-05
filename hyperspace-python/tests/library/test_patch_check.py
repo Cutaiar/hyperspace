@@ -82,9 +82,9 @@ def test_check_refuses_what_a_patch_may_not_hold_in_words(edit, said, exact):
 
 
 @pytest.mark.parametrize("name, words", [
-    *[(n, None) for n in ("scene", "shape", "backdrop", "pattern", "lookback", "lookback.2",
+    *[(n, None) for n in ("scene", "shape", "pattern", "lookback", "lookback.2",
                           "dream", "hands", "hands.layer", "hands.guide", "hands.2", "acid",
-                          "composite.2", "segment", "cloud", "cloud.2", "backdrop.2",
+                          "composite.2", "segment", "cloud", "cloud.2",
                           "channel.a", "channel.z")],
     ("output.all", patches.WINDOW_WORDS), ("output.2", patches.WINDOW_WORDS),
     ("camera", patches.CAMERA_WORDS),

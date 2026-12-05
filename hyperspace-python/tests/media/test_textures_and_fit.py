@@ -1,5 +1,5 @@
 """Channel frames turned into textures only when read, and fitted into the
-frame: the upload, the wrapped GPU frames, the fit modes, the backdrop under
+frame: the upload, the wrapped GPU frames, the fit modes, a still under
 the scene, the channel on an output and the MEDIA page's previews.
 
 The channels are the real `MediaState` over fake sources, opened by a fake
@@ -29,6 +29,7 @@ from hyperspace import graph as G
 from hyperspace.media import channels
 from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
+from hyperspace.view import CompositeState
 from tools.migration.graphmigrate import wired_wiring
 
 BLUE = (0, 0, 255)
@@ -37,9 +38,9 @@ moderngl = pytest.importorskip("moderngl")
 
 
 def _back(r, c: str = "a", history: bool = False, look: str = "off"):
-    """`r` with channel `c` wired under the scene (`media.<c> -> backdrop.image`,
-    as `GraphSpec.wiring` lands it); "" unwires it. `history`: the look-back
-    records the backdrop too. `look`: "off" draws no look-back, "trail" draws
+    """`r` with channel `c` wired under the scene (an old section's backdrop
+    channel, which the migration makes a composite's under); "" unwires it.
+    `history`: the look-back records the composite too. `look`: "off" draws no look-back, "trail" draws
     it as its public parts."""
     from dataclasses import replace
 
@@ -70,7 +71,7 @@ class Playing(Still):
 @pytest.mark.slow
 def test_a_channel_nothing_reads_is_never_uploaded(ctx):
     """Channel b is playing but nothing reads it: never read, never
-    uploaded — while the backdrop's channel a is, once a frame."""
+    uploaded — while channel a under the scene is, once a frame."""
     a, b = Still(_rgba(16, 9)), Still(_rgba(16, 9, BLUE))
     r = _renderer(ctx, _media(a=a, b=b))
     _draw(ctx, r, _empty(), frames=3)
@@ -403,23 +404,23 @@ def test_each_fit_draws_right_way_up(ctx):
 def test_a_still_under_the_scene_shows_through_at_its_alpha(ctx):
     """A red still on channel a under the scene: with nothing of the shape
     drawn the frame is the still; with the shape, its faces are laid over
-    it; at backdrop alpha 0.5, half red over the black ground."""
+    it; at its composite's under alpha 0.5, half red over the black ground."""
     r = _back(_renderer(ctx, _media(a=Still(_rgba(16, 9)))))
     (pic,) = _draw(ctx, r, _empty())
     h, w = pic.shape[:2]
     assert tuple(pic[h // 2, w // 2, :3]) == RED and (pic[..., :3] == RED).all()
-    assert r._graph.nodes["backdrop"] and "channel.a" in r._graph.timed
+    assert r._graph.nodes["composite"] and "channel.a(composite)" in r._graph.timed
     (shaped,) = _draw(ctx, r, _shape())
     assert (shaped[..., :3] != RED).any(axis=-1).any()      # the faces over the red
     assert (shaped[..., :3] == RED).all(axis=-1).any()      # and the still between them
-    (half,) = _draw(ctx, r, _empty(backdrop_alpha=0.5))
+    (half,) = _draw(ctx, r, _empty(composites={"composite": CompositeState(0.5)}))
     assert abs(half[h // 2, w // 2, 0] - 128) <= 1 and half[h // 2, w // 2, 1] == 0
     # off again (unwired): the graph without it, the frame black
     (none,) = _draw(ctx, _back(r, ""), _empty())
-    assert "backdrop" not in r._graph.nodes and (none[..., :3] == 0).all()
+    assert "composite" not in r._graph.nodes and (none[..., :3] == 0).all()
 
 @pytest.mark.slow
-def test_the_backdrop_shows_through_an_effect_after_the_scene(ctx):
+def test_a_still_under_the_scene_shows_through_an_effect_after_the_scene(ctx):
     """A red still under the scene with a second acid after the scene: the
     effect runs, and its picture still carries the red — bent, not
     covered by an opaque fold of the scene."""
@@ -435,7 +436,7 @@ def test_the_backdrop_shows_through_an_effect_after_the_scene(ctx):
 
     (pic,) = _draw(ctx, r, _empty(), frames=2)
     assert "acid.2" in r.stats["effects"]
-    assert r._graph.nodes["acid.2"].inputs["image"] is r._graph.nodes["backdrop"]
+    assert r._graph.nodes["acid.2"].inputs["image"] is r._graph.nodes["composite"]
     assert red(pic) > 0.5, red(pic)
     (shaped,) = _draw(ctx, r, _shape(), frames=2)
     assert "acid.2" in r.stats["effects"] and red(shaped) > 0.2, red(shaped)
@@ -537,7 +538,7 @@ def test_the_media_page_previews_cost_two_small_uploads_a_frame(ctx):
     that nothing on the outputs reads, at most `PREVIEWS_PER_FRAME` (2)
     previews are uploaded a frame, each at most `PREVIEW_W` wide — never
     the full frame — each channel at most `PREVIEW_HZ` a second, round
-    robin so every one shows. A channel the frame reads (the backdrop's)
+    robin so every one shows. A channel the frame reads (the one under the scene)
     keeps its own upload, and the page shows that texture."""
     from hyperspace.media_tex import PREVIEW_W
     from hyperspace.render import PREVIEW_HZ, PREVIEWS_PER_FRAME

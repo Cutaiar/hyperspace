@@ -6,7 +6,8 @@ The steps, in order: a module preset (``hyperspace.preset/1`` with a
 plus the optional `group`); ``/2`` → ``/3`` makes each copy a slot of its
 effect (`graphmigrate.slots_of_copies`); then the retired Hue cycle,
 look-back and dream are made their parts, which ``/4`` is the first
-version to promise. Last, the content-keyed fixes the app's doors ran: the
+version to promise, each backdrop first made the composite it was
+(`backdrops.fragment`), which ``/5`` is the first to promise. Last, the content-keyed fixes the app's doors ran: the
 depths onto the retapered effect params measured along their tapers (a
 patch with no depth marker, `params.retaper_depths`), and a group patch's
 camera pan in world units and its palette as the slice.
@@ -21,7 +22,7 @@ from hyperspace import patches as P
 from hyperspace.params import fx_files, retaper_depths
 from hyperspace.patches import GROUP_KEY, KEYED, KIND, MODULE_KIND, MODULE_VERSION, SCHEMA
 
-from . import graphmigrate
+from . import backdrops, graphmigrate
 from .loadables import pan_world
 from .palettecompat import palette_slice
 
@@ -171,7 +172,7 @@ def _retire_hue_cycle(doc: dict) -> dict:
 
 
 def forward(doc: Mapping, files: dict | None = None) -> dict:
-    """Fragment `doc` as a ``patch/4``, a copy; one already current as it
+    """Fragment `doc` as a ``patch/5``, a copy; one already current as it
     is. `files`: the effect specs its depths are measured against
     (`params.fx_files`; the shader folder's when None). Anything else (a
     whole loadable patch, another kind, a newer patch) is a ValueError, in
@@ -193,7 +194,7 @@ def forward(doc: Mapping, files: dict | None = None) -> dict:
     while version < 3:
         out = STEPS[(KIND, version)](out)
         version += 1
-    out = _retire_dreams(_retire_lookbacks(_retire_hue_cycle(out)))
+    out = _retire_dreams(_retire_lookbacks(_retire_hue_cycle(backdrops.fragment(out))))
     if GROUP_KEY not in out:
         out, _ = retaper_depths(out, files if files is not None else fx_files())
     elif out.get(GROUP_KEY) == "camera":

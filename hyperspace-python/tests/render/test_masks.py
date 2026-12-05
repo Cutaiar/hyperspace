@@ -240,7 +240,7 @@ def test_a_keyed_picture_or_channel_matches_its_oracle(ctx, kw):
     assert np.abs(got - _oracle(_still(), **kw)).max() <= 1.5
     if not kw.get("invert"):
         assert (got[: H // 2, 0] == 0).all()
-    half = _fit(r, alpha=0.5, key=media_tex.Key(**kw))      # the backdrop's fader on top
+    half = _fit(r, alpha=0.5, key=media_tex.Key(**kw))      # a composite's under alpha on top
     assert np.abs(half - _oracle(_still(), alpha=0.5, **kw)).max() <= 1.5
 
     _, mp = _passes(ctx)

@@ -15,7 +15,6 @@ from hyperspace import graph as G
 from hyperspace import view
 from hyperspace.fx import FxState
 from hyperspace.outputs import Switches, View
-from hyperspace.view import BackdropState
 from tools.migration.graphmigrate import wired_wiring
 
 # a hue a frame, at full saturation and value
@@ -136,26 +135,24 @@ def test_a_keyed_picture_draws_with_its_black_clear(ctx):
     red = (pic[..., 0] > 200) & (pic[..., 1] < 60) & (pic[..., 2] < 60)
     assert red.mean() > 0.95, red.mean()
 
-    # a keyed black-and-white channel under each backdrop, the backdrop laid
-    # over solid blue: the black holes show the blue under a later backdrop as
-    # under the first
+    # a keyed black-and-white channel straight into a composite's under, that
+    # composite laid over solid blue: the black holes show the blue, whichever
+    # composite it is
     for keyed in (True, False):
         pics = []
-        for b in ("backdrop", "backdrop.2"):
+        for b in ("composite.2", "composite.3"):
             m = _media(a=Still(_rgba(16, 9, (0, 0, 0), (255, 255, 255))),
                        c=Still(_rgba(16, 9, (0, 0, 255))))
             for c in "ac":
                 m.channels[c].fit = 2
             r = _renderer(ctx, m)
             nodes = [{"kind": "composite"},
-                     {"kind": "backdrop"} if b == "backdrop"
-                     else {"kind": "backdrop", "instance": 2}]
-            wires = (("channel.a", f"{b}.image"), (b, "composite.over"),
+                     {"kind": "composite", "instance": int(b.rpartition(".")[2])}]
+            wires = (("channel.a", f"{b}.under"), (b, "composite.over"),
                      ("channel.c", "composite.under"), ("composite", "output.all.image"))
             doc = _section(["channel.a"] if keyed else None, wires, nodes)
             r.wiring = wired_wiring(G.read_graph(doc).wiring())
-            s = view.ViewState(lines=False, points=False, faces=False,
-                               backdrops={"backdrop.2": BackdropState()})
+            s = view.ViewState(lines=False, points=False, faces=False)
             (pic,) = media_draw(ctx, r, s, size=(96, 64), frames=2)
             pics.append(pic)
         assert np.array_equal(pics[0], pics[1])

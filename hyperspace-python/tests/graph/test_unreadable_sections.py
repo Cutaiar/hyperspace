@@ -49,8 +49,7 @@ UNREADABLE = [
                  id="effect-file-not-snake-case"),
     pytest.param(_wired({"kind": "effect", "instance": 2}), id="effect-names-no-file"),
     pytest.param({"frame": "wired", "nodes": [], "values": {}}, id="section-unknown-key"),
-    *[pytest.param(_wired({"kind": "backdrop", "instance": n}), id=f"backdrop-instance-{n!r}")
-      for n in (0, -1, True, "2")],
+    pytest.param(_wired({"kind": "backdrop"}), id="backdrop-is-no-kind"),
     *[pytest.param(_echo(n), id=f"echo-index-{n!r}") for n in (0, 33, "3")],
     pytest.param(_wired({"kind": "echo"}), id="echo-index-missing"),
     pytest.param({"nodes": [{"kind": "scene"}]}, id="scene-outside-a-wired-frame"),

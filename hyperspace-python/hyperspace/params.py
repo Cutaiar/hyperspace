@@ -111,9 +111,9 @@ from .view import (
     SEGMENT_LEARN,
     SEGMENT_MODES,
     SEGMENT_QUALITY,
-    BackdropState,
     BodyMaskState,
     CloudState,
+    CompositeState,
     CutState,
     DelayState,
     EyeState,
@@ -155,6 +155,8 @@ F_KEYS = 8
 # loadable patch's, `seq.run` and the playhead are not persisted at all)
 # `switch`: each switch node's `select`, the loadable patch's, declared
 # while its graph holds the switch (declare_switches)
+# `composite`: each composite node's under alpha, the loadable patch's,
+# declared while its graph holds the entry (declare_composites)
 # `delay`: each delay node's rate (every, frames, hz), the loadable
 # patch's, declared while its graph holds the entry (declare_delays)
 # `resize`: each resize node's size, aspect, fit, filter and
@@ -187,7 +189,7 @@ F_KEYS = 8
 # changes what its own `axis:L.*` / `axis:R.*` routes do. The pad's feel (`desk.pad.*`)
 # is about the hardware, and stays the meta controller's
 PATCH_GROUPS = ("view", "rot", "camera", "eye", "pattern", "fx", "media",
-                      "backdrop", "switch", "resize", "matte", "cut", "segment", "key", "delay", "ghost",
+                      "composite", "switch", "resize", "matte", "cut", "segment", "key", "delay", "ghost",
                       "cloud", "lfo", "env", "seq", "macro", "pad", "grip", "handmask", "bodymask", "mod")
 # `grip` (the hand rig): a patch's own, each deck's. The on-air deck's acts on the one world
 # `world`: `world.reset`, over the one `world.World` both decks draw from
@@ -970,8 +972,8 @@ class Registry:
     dial_modes: dict[str, str] | None = None
     # each delay's rate, `ViewState.delay`'s dict (`build_registry`)
     delay_state: dict[str, Any]
-    # each backdrop past the first's alpha, `ViewState.backdrops`'s dict
-    backdrop_state: dict[str, Any]
+    # each composite's values, `ViewState.composites`'s dict
+    composite_state: dict[str, Any]
     # each scene past the first's eye, `ViewState.eyes`'s dict
     eye_state: dict[str, Any]
 
@@ -1718,7 +1720,7 @@ def declare_switches(r: Registry, names: Iterable[str]) -> list[str]:
                (lambda v, n=name: state.__setitem__(n, int(v))), SWITCH_CHOICES,
                group=SWITCH_GROUP,
                tip=f"Which of {name}'s eight inputs it passes on (in1 … in8), or off: "
-                   "the faces then show the pattern, the backdrop nothing. Only the "
+                   "the faces then show the pattern, a composite's under the ground. Only the "
                    "picked input's picture is made.")
         changed.append(pid)
     return changed
@@ -2073,42 +2075,46 @@ def declare_channels(r: Registry, letters: Iterable[str]) -> list[str]:
     return changed
 
 
-# ---- a backdrop past the first's alpha ----
-# the first's is `backdrop.alpha` (`ViewState.backdrop_alpha`, declared with the
-# view); `backdrop.<n>.alpha` (n ≥ 2) is declared from the loadable patch's graph
-_BACKDROP_ID = re.compile(r"backdrop\.(?:[2-9]|[1-9][0-9]+)\.alpha")
+# ---- the composites' under alpha ----
+COMPOSITE_GROUP = "composite"
+_COMPOSITE_ID = re.compile(r"composite(?:\.(?:[2-9]|[1-9][0-9]+))?\.under_alpha")
 
 
-def is_backdrop_id(pid: str) -> bool:
-    """Is `pid` a backdrop past the first's alpha — one that exists only while a
-    loadable patch's graph holds that backdrop? A loadable patch load
-    sorts such ids against the graph it lands, as it does a matte's."""
-    return bool(_BACKDROP_ID.fullmatch(pid))
+def composite_id(name: str) -> str:
+    """The under alpha of composite node `name` (`composite.2` →
+    `composite.2.under_alpha`)."""
+    return f"{name}.under_alpha"
 
 
-def _backdrop_state(r: Registry) -> dict[str, BackdropState]:
-    """The states the backdrop params past the first write, name →
-    `BackdropState`: the view state's (`ViewState.backdrops`), kept by
-    `build_registry` as `r.backdrop_state`; the registry's own without a view."""
-    state = getattr(r, "backdrop_state", None)
+def is_composite_id(pid: str) -> bool:
+    """Is `pid` a composite's under alpha — one that exists only while a
+    loadable patch's graph holds that composite? A loadable patch load sorts
+    such ids against the graph it lands, as it does a matte's."""
+    return bool(_COMPOSITE_ID.fullmatch(pid))
+
+
+def _composite_state(r: Registry) -> dict[str, CompositeState]:
+    """The states the composite params write, name → `CompositeState`: the
+    view state's (`ViewState.composites`), kept by `build_registry` as
+    `r.composite_state`; the registry's own without a view."""
+    state = getattr(r, "composite_state", None)
     if not isinstance(state, dict):
-        state = r.backdrop_state = {}
+        state = r.composite_state = {}
     return state
 
 
-def declare_backdrops(r: Registry, names: Iterable[str]) -> list[str]:
-    """The backdrops' alphas past the first, as `declare_mattes`
-    does the mattes': for each backdrop `names` holds but the first (whose
-    `backdrop.alpha` is the view's, always there), `<name>.alpha` 0–1 — group
-    `backdrop` (a patch group), modulatable — over a `BackdropState` made when
-    first declared and kept while the name stays; those of every backdrop no
-    longer named dropped, with their states. Returns the ids that appeared or
-    went."""
-    state = _backdrop_state(r)
-    want = [n for n in dict.fromkeys(names) if n != "backdrop"]
-    keep = {f"{n}.alpha" for n in want}
+def declare_composites(r: Registry, names: Iterable[str]) -> list[str]:
+    """The composites' params, as `declare_mattes` does the mattes': for
+    each composite `names` holds, `<name>.under_alpha` 0–1 (how opaque its
+    `under` picture lies over the ground) — group `composite` (a patch
+    group), modulatable — over a `CompositeState` made when first declared
+    and kept while the name stays; those of every composite no longer named
+    dropped, with their states. Returns the ids that appeared or went."""
+    state = _composite_state(r)
+    want = list(dict.fromkeys(names))
+    keep = {composite_id(n) for n in want}
     changed: list[str] = []
-    for p in [p for p in r if is_backdrop_id(p.id) and p.id not in keep]:
+    for p in [p for p in r if p.group == COMPOSITE_GROUP and p.id not in keep]:
         r.remove(p.id)
         changed.append(p.id)
     for name in [n for n in state if n not in want]:
@@ -2116,15 +2122,16 @@ def declare_backdrops(r: Registry, names: Iterable[str]) -> list[str]:
     for name in want:
         st = state.get(name)
         if st is None:
-            st = state[name] = BackdropState()
-        pid = f"{name}.alpha"
+            st = state[name] = CompositeState()
+        pid = composite_id(name)
         if pid in r:
             continue
         title = name.replace(".", " ").capitalize()
         word = title.lower()
-        r.continuous(pid, f"{title} alpha", *_attr(st, "alpha"), lo=0.0, hi=1.0,
-                     fmt=lambda v, t=word: f"{t} {v:.2f}", group="backdrop",
-                     tip=f"How opaque the picture under {name}'s scene lies: 0 none, 1 all.")
+        r.continuous(pid, f"{title} under alpha", *_attr(st, "under_alpha"), lo=0.0, hi=1.0,
+                     fmt=lambda v, t=word: f"{t} under {v:.2f}", group=COMPOSITE_GROUP,
+                     tip=f"How opaque {name}'s under picture lies over the ground: 0 none, "
+                         "1 all. Its over is laid on at its own opacity.")
         changed.append(pid)
     return changed
 
@@ -2191,7 +2198,7 @@ def _eye_state(r: Registry) -> dict[str, EyeState]:
 
 def declare_scenes(r: Registry, names: Iterable[str]) -> list[str]:
     """The eyes of the scenes past the first, as
-    `declare_backdrops` does the backdrops' alphas: for each scene `names`
+    `declare_composites` does the composites' values: for each scene `names`
     holds but the first (whose `eye.*` is the view's, always there),
     `eye.<n>.fov`, `.distance`, `.yaw`, `.pitch` over an `EyeState` made when
     first declared — the default eye, at the world origin — and kept while the
@@ -3108,7 +3115,7 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
 def build_patch(view, bank=None, fx=None, ghost=None, media=None, *,
                       meta_reg: MetaRegistry | None = None) -> Registry:
     """Declare a deck's own params: the look's — the view, the
-    media channels' (`media`, the deck's `Channels`), the backdrop, the
+    media channels' (`media`, the deck's `Channels`), the
     turn, the camera and the eye, the clouds' and the hands' looks, the
     effects (the dream among them), the macros — and the bank's
     (`bank`, the show's loadable patch slots, which load into this deck), on a
@@ -3351,15 +3358,6 @@ def build_patch(view, bank=None, fx=None, ghost=None, media=None, *,
     for c, ch in media.channels.items():
         _declare_channel(r, c, ch)
 
-    # ---- the backdrop: a picture under the scene ----
-    # (which is the graph's wire into `backdrop.image`: `backdrop.channel` and
-    # `backdrop.history` are retired, an old loadable patch's read as that wire —
-    # what the look-back records is the wire into `lookback.capture`,
-    # `graphmigrate.RETIRED`)
-    g = "backdrop"
-    r.continuous("backdrop.alpha", "Backdrop alpha", *_attr(view, "backdrop_alpha"),
-                 lo=0.0, hi=1.0, fmt=lambda v: f"backdrop {v:.2f}", group=g)
-
     # ---- rotation: per-plane rate and phase ----
     # rate multiplies dt·speed·RATE[p]; signed so a lane can spin a plane
     # backwards, and as wide as the reference's plane drive (ROT_RATE_MAX).
@@ -3449,13 +3447,13 @@ def build_patch(view, bank=None, fx=None, ghost=None, media=None, *,
         if view is not None:
             view.clouds = clouds
     r.cloud_state = clouds
-    # a backdrop past the first's alpha, likewise (`declare_backdrops`)
-    backdrops = getattr(view, "backdrops", None)
-    if not isinstance(backdrops, dict):
-        backdrops = {}
+    # each composite's values, likewise (`declare_composites`)
+    composites = getattr(view, "composites", None)
+    if not isinstance(composites, dict):
+        composites = {}
         if view is not None:
-            view.backdrops = backdrops
-    r.backdrop_state = backdrops
+            view.composites = composites
+    r.composite_state = composites
     # a scene past the first's eye, likewise (`declare_scenes`)
     eyes = getattr(view, "eyes", None)
     if not isinstance(eyes, dict):

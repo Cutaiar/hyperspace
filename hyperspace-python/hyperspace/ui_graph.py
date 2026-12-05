@@ -105,7 +105,7 @@ their handlers (`_create_render`, `_delete_render_cable`,
 `_delete_render_node`) land through `render_edit`, whose undo step is
 pushed only once the edit is read back and accepted.
 
-**The free graph**: the pattern, the backdrop, the switches
+**The free graph**: the pattern, the switches
 and the shape's `faces` port are drawn like the other render nodes
 (`graphview.build`). The picker adds a node on no wire, where the menu
 opened (`add_render`): faint, "reaches nothing", until it is wired in. A
@@ -162,7 +162,7 @@ error and a loop refuse, and a window keeps itself (its wires go). The
 picker is grouped by primitive — starters ▸ (the scene chain
 `shape → scene → All outputs`, tracers, tracers + dream, dream on a
 picture, feedback (a delay loop with a blend, the
-trails mechanism from here — many allowed), channel to backdrop, each a
+trails mechanism from here — many allowed), cut-out, each a
 pre-wired group in one gesture, laid left to right where the menu opened;
 a picture cable's menu has the tracers, dream and feedback ones, on its
 picture, and a picture node's menu has **add feedback after**, the loop on
@@ -363,7 +363,7 @@ DOT_MAX = 24000          # dots in one frame, at most
 BESIDE_TIP = ("Where the selection's details go: beside the canvas or under it — widen "
               "the window to give both room (in a window this wide they sit beside by themselves)")
 FAINT_TIP = (f"{graphview.REACHES_NOTHING}: no path from it ends at an output, the faces, "
-             "the pattern, the backdrop or the run — it never runs. Wire it in, or drop "
+             "the pattern or the run — it never runs. Wire it in, or drop "
              "it on a picture cable")
 UNFED_TIP = (f"{graphview.FED_BY_NOTHING}: nothing is wired into its input, so it is "
              "never built and draws nothing — wire {need} into it on the canvas")
@@ -5377,7 +5377,7 @@ def render_picker(panel, at, m: ui_menu.Menu) -> None:
     switch over the channels under the switch), media ▸
     (channel, a new one at the next free letter; the segment), masks ▸, effects ▸ and slot on ▸. A
     frame node the section has already — the scene, the
-    shape, the backdrop, the pattern, the dream —
+    shape, the pattern, the dream —
     is drawn disabled (`graphview.picked`): there is one of each. A node
     lands unwired (faint, "reaches nothing") where the menu opened (`at`,
     canvas units); the starter and the channels' switch land wired."""
@@ -5415,7 +5415,7 @@ def render_picker(panel, at, m: ui_menu.Menu) -> None:
 
 
 def _channels_menu(panel, e: graphview.Edit, items, at, m: ui_menu.Menu) -> None:
-    """R28: "switch over the channels ▸ faces media / backdrop", under the
+    """"switch over the channels ▸ faces media", under the
     picker's switch: one undo step (`Edit.switch_channels`), the new switch
     put where the menu opened."""
     ports = [(port, label) for kind, port, label in items if kind == "channels"]
@@ -6241,11 +6241,11 @@ def switch_feeds(view: graphview.View, n: graphview.VNode) -> list[str | None]:
 def switch_chips(feeds: list[str | None]) -> list[tuple[int, str, str]]:
     """The switch block's chips as (pick, label, hover): off, then
     ``k · <what feeds in<k>>`` (``—`` for nothing)."""
-    chips = [(0, "off", "off: the faces show the pattern, the backdrop nothing")]
+    chips = [(0, "off", "off: the faces show the pattern, a composite's under the ground")]
     for k, feed in enumerate(feeds, 1):
         tip = (f"in{k}: {feed}" if feed else
                f"in{k}: nothing wired — picked, the faces show the pattern, "
-               "the backdrop nothing")
+               "a composite's under the ground")
         chips.append((k, f"{k} · {feed or '—'}", tip))
     return chips
 

@@ -23,20 +23,20 @@ def _wiring(*pairs, nodes=()):
 
 def test_the_signature_follows_what_the_outputs_and_sinks_read():
     """Two frames alike but for what a delay writes (`scene` or
-    `backdrop -> delay.image`) differ in `signature`: the sinks are read by
+    `composite -> delay.image`) differ in `signature`: the sinks are read by
     their chains."""
-    head = (("shape", "scene.geometry"), ("channel.a", "backdrop.image"),
-            ("scene", "backdrop.scene"), ("backdrop", "output.all.image"))
+    head = (("shape", "scene.geometry"), ("channel.a", "composite.under"),
+            ("scene", "composite.over"), ("composite", "output.all.image"))
 
     def sig(*pairs, nodes=()):
-        spec = G.read_graph(wired(*head, *pairs, nodes=nodes))
+        spec = G.read_graph(wired(*head, *pairs, nodes=[{"kind": "composite"}, *nodes]))
         assert not spec.notes, spec.notes
         # (two windows: a wire into an output not open builds nothing)
         return G.signature(G.build_graph(views(2), spec.wiring()))
 
     d = [{"kind": "delay"}]
     assert (sig(("scene", "delay.image"), ("delay", "output.2.image"), nodes=d)
-            != sig(("backdrop", "delay.image"), ("delay", "output.2.image"), nodes=d))
+            != sig(("composite", "delay.image"), ("delay", "output.2.image"), nodes=d))
 
 
 def _renamed(n, channel="a"):

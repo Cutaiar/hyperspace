@@ -14,8 +14,9 @@ from . import graph as G
 LOADABLE_KIND = "hyperspace.loadable"
 # the version every save writes and the one shape a current file has: the
 # point clouds the patch's own nodes, an effect's second picture a slot of
-# its own, the eye and the hands' and clouds' looks in `values`
-SAVE_VERSION = 13
+# its own, the eye and the hands' and clouds' looks in `values`, no backdrop
+# node (a composite lays a picture under the scene)
+SAVE_VERSION = 14
 SAVE_SCHEMA = f"{LOADABLE_KIND}/{SAVE_VERSION}"
 # the loadable patch's bus cuts, `graph.BusCuts`'s JSON
 BUS_KEY = "bus"

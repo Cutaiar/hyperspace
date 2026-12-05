@@ -91,7 +91,7 @@ the modifiers, the macros) → *media* (by primitive: the
 channels, the pattern, the switches, and any
 effect or composite made of the media alone, `media_made`; the
 delays) → *scene* (the shape, the hands, their layers and guides, a
-cloud, the camera, the scene that draws them, the backdrop) →
+cloud, the camera, the scene that draws them) →
 *effects* (the effects — the dream, the Trail and Read among them — an
 effect's slots on its node, the composites, a resize) → *outputs* (All outputs,
 then each window). Every wire runs right but the effects' wrapped rows,
@@ -441,12 +441,6 @@ def _output_owner(pid: str, ctx: _Ctx) -> str | None:
     return None
 
 
-def _backdrop_owner(pid: str, ctx: _Ctx) -> str | None:
-    # `backdrop[.<n>].alpha` on its backdrop's node (`backdrop.alpha` the first's)
-    seg = pid.split(".")
-    return f"backdrop.{seg[1]}" if len(seg) >= 3 and seg[1].isdecimal() else "backdrop"
-
-
 def _cloud_owner(pid: str, ctx: _Ctx) -> str | None:
     # `cloud[.<n>].<key>` on its cloud's node (`cloud.pan.x` is cloud 1's)
     seg = pid.split(".")
@@ -486,7 +480,7 @@ def _key_owner(pid: str, ctx: _Ctx) -> str | None:
 # over the param id (an instance's number, an effect's name). The ids are
 # the wired frame's, the params keep theirs (`graph.param_prefix`:
 # `ghost.2.*` hands 2's; the dream's are an effect's, `fx.dream.*`). A node
-# the section does not name (no look-back, no backdrop) leaves the param
+# the section does not name (no look-back, no composite) leaves the param
 # to its group's node. The look's one orbit camera has no node of its own:
 # `camera.*` is the shape's world pose and `eye.*` the first scene's eye.
 # A group not listed here has no render node: a node per group
@@ -498,8 +492,8 @@ OWNERS: dict[str, str | Callable[[str, _Ctx], str | None]] = {
     # speed, colour, sharp …) on the pattern node, with its selector, its mix
     # and its media
     "pattern": "pattern",
-    # the backdrop's params on its node, a switch's pick on its switch
-    "backdrop": _backdrop_owner,
+    # a composite's under alpha on its node, a switch's pick on its switch
+    "composite": _switch_owner,
     "switch": _switch_owner,
     "resize": _resize_owner,
     # `delay[.<n>].<key>` on its delay's node (the resize's rule)
@@ -865,7 +859,7 @@ D1_AFTER = "sits after"     # a cable drawn from an `after` effect (`build`, `re
 LABELS: dict[str, str] = {
     "scene": "Scene", "shape": "Shape", "hands": "Hands", "layer": "Hands layer",
     "guide": "Hands guide", "cloud": "Point cloud",
-    "backdrop": "Backdrop", "pattern": "Faces pattern",
+    "pattern": "Faces pattern",
     "channel": "Channel", "composite": "Composite", "switch": "Switch", "delay": "Delay",
     "resize": "Resize", "slot": "slot",
     "matte": "Matte", "cut": "Cut", "segment": "Segment", "handmask": "Hand mask",
@@ -885,7 +879,6 @@ HOVERS: dict[str, str] = {
     "guide": "The hands' labels and tethers, laid over last and never bent.",
     "cloud": ("Points from a cloud device you pick on its menu — a shape with only "
               "vertices: wire it into a scene to see it."),
-    "backdrop": "Lays the scene over a picture, at backdrop alpha.",
     "pattern": ("What the faces show unless a picture is wired into them, and its media "
                 "layer."),
     "channel": "A clip, still or live feed.",
@@ -972,7 +965,6 @@ STARTERS = (("scene", "scene chain"), ("tracers", "tracers"),
             # a delay loop with a blend on a picture
             # ("feedback", not "echo": `echo.k` is the look-back's frame)
             ("feedback", "feedback"),
-            ("backdrop", "channel to backdrop"),
             # channel a segmented, its foreground over the scene
             ("cut-out", "cut-out"))
 # the starters a picture cable's menu offers, that cable their picture
@@ -985,7 +977,7 @@ CABLE_STARTERS = ("tracers", "tracers+dream", "dream", "feedback")
 # after it"), and `fade.glsl` multiplies the whole premultiplied picture,
 # colour and alpha alike, by `FEEDBACK_LEVEL` a frame — so the trail fades
 # towards clear (not to an opaque black ghost, as a palette's val slice,
-# which keeps alpha, would leave over a backdrop or the desktop), a
+# which keeps alpha, would leave over a picture under it or the desktop), a
 # half-covered fringe at the same rate as the face it edges, gone in about
 # ten frames, never piling up. Laid *over*, not add: the picture is never
 # brighter than it was, and the trail shows where the picture is
@@ -1064,7 +1056,7 @@ UNWIRED_WORDS = "reaches nothing: its input, or the test card, through it here"
 # one fed by nothing (`VNode.unfed`) has no input — the card it is
 UNFED_WORDS = f"{rgraph.FED_BY_NOTHING}: the test card through it here"
 THUMBS: dict[str, str] = {
-    "channel": PICTURE, "pattern": PICTURE, "scene": PICTURE, "backdrop": PICTURE,
+    "channel": PICTURE, "pattern": PICTURE, "scene": PICTURE,
     "composite": PICTURE, "switch": PICTURE, "delay": PICTURE, "resize": PICTURE,
     "effect": PICTURE,
     "layer": PICTURE, "guide": PICTURE,
@@ -1184,8 +1176,8 @@ def params_of(name: str) -> str:
 
 def _under(pid: str, pre: str) -> bool:
     """Is `pid` a param `<pre>.<key>` of the node whose prefix is `pre` — not of a
-    later instance's (`fx.acid.2.mix` is acid.2's, never acid's; `backdrop.2.alpha`
-    backdrop.2's): `patches._owning_row`'s rule, a number right after the
+    later instance's (`fx.acid.2.mix` is acid.2's, never acid's; `composite.2.under_alpha`
+    composite.2's): `patches._owning_row`'s rule, a number right after the
     prefix being the instance's."""
     if not pid.startswith(pre + "."):
         return False
@@ -1346,11 +1338,10 @@ class GroundNode(rgraph.Node):
 
 # a frame kind → the render class its node is (a built one is taken only
 # when it is of this class: a guide split out of its layer is the layer's
-# node, the backdrop the composite that lays the scene on; each such stands in)
+# node; each such stands in)
 FRAME_CLASS: dict[str, type] = {
     "scene": rgraph.Scene, "shape": rgraph.Shape, "hands": rgraph.Hands,
     "layer": rgraph.HandsLayer, "guide": rgraph.Readout, "cloud": rgraph.PointCloud,
-    "backdrop": rgraph.BackdropNode,
     "pattern": rgraph.PatternNode, "channel": rgraph.MediaNode, "effect": rgraph.Effect,
     "composite": rgraph.Composite, "switch": rgraph.SwitchNode,
     "delay": rgraph.Delay, "resize": rgraph.ResizeNode,
@@ -1437,7 +1428,7 @@ STAND_IN_SAID: dict[str, Callable[[str, dict[str, str]], str]] = {
 def _built(rnodes: Iterable[rgraph.Node]) -> dict[str, rgraph.Node]:
     """The render nodes the renderer built, by the canvas name each stands
     for: an effect by its instance, a channel by `channel.<c>` (its first
-    node: the backdrop's own and a wire's are one channel), the rest by
+    node: a composite's own fit and a wire's are one channel), the rest by
     name — each only when it is of its kind's class (`FRAME_CLASS`)."""
     out: dict[str, rgraph.Node] = {}
     for r in rnodes:
@@ -2305,15 +2296,14 @@ AREA: dict[str, str] = {
     "group:pad": CONTROLLERS,
     "group:view": SCENE_AREA, "group:rot": SCENE_AREA, "group:pattern": SCENE_AREA,
     "group:camera": SCENE_AREA, "group:eye": SCENE_AREA, "group:ghost": SCENE_AREA,
-    "group:hands": SCENE_AREA, "group:cloud": SCENE_AREA, "group:backdrop": SCENE_AREA,
+    "group:hands": SCENE_AREA, "group:cloud": SCENE_AREA,
     "group:fx": EFFECTS_AREA,
     "group:output": OUTPUTS_AREA, "group:overlay": OUTPUTS_AREA,
     "group:media": MEDIA, "group:switch": MEDIA,
     # a render node, by its class. The scene: what it draws and what it is
-    # laid on — the shape, the hands, their layers and guides, a cloud, the
-    # backdrop
+    # laid on — the shape, the hands, their layers and guides, a cloud
     "Shape": SCENE_AREA, "Hands": SCENE_AREA, "HandsLayer": SCENE_AREA, "Readout": SCENE_AREA,
-    "PointCloud": SCENE_AREA, "Scene": SCENE_AREA, "BackdropNode": SCENE_AREA,
+    "PointCloud": SCENE_AREA, "Scene": SCENE_AREA,
     # the effects (the dream among them) and what lays or crops a picture
     # between them
     "Effect": EFFECTS_AREA, "Composite": EFFECTS_AREA, "ResizeNode": EFFECTS_AREA,
@@ -2472,8 +2462,7 @@ def laid_areas(view: View) -> dict[str, str]:
 # drawn — the analyzer, a modifier just picked (it is dropped onto a cable
 # next), a render node, a connected device, a placeholder (it has rows)
 IDLE_KINDS = ("macro", "lfo", "env", SEQ, "group", "device")
-# The backdrop is a node of the section, drawn when wired or declared, and
-# its group node idles like any group (none is always drawn).
+# No group node is always drawn: each idles like any group.
 ALWAYS_DRAWN: tuple[str, ...] = ()
 
 
@@ -2880,8 +2869,8 @@ class Layout:
 
 
 # the sinks of the media and the geometry a picture is taken
-# back into — the faces, the pattern's layer, the backdrop, a switch
-TAKEN_BACK = (rgraph.Shape, rgraph.PatternNode, rgraph.BackdropNode, rgraph.SwitchNode)
+# back into — the faces, the pattern's layer, a switch
+TAKEN_BACK = (rgraph.Shape, rgraph.PatternNode, rgraph.SwitchNode)
 
 
 def returns(view: View, lay: Layout) -> set[str]:
@@ -2889,8 +2878,8 @@ def returns(view: View, lay: Layout) -> set[str]:
     of a wrapped chain to a later one (none under the flow layout, which
     wraps nothing: every row is 0); a picture the
     scene made, taken back into a sink that sits left of where it was made
-    (`TAKEN_BACK`: `scene → acid.2 → switch.in1`; into the faces, the
-    pattern or the backdrop such a picture is a loop — the scene draws
+    (`TAKEN_BACK`: `scene → acid.2 → switch.in1`; into the faces or the
+    pattern such a picture is a loop — the scene draws
     them — and is never built) — a picture made of the media alone sits
     with the media (`media_made`), so its wire runs right; and
     every wire into a delay's `image`: what is kept for the frames after,
@@ -4211,7 +4200,7 @@ class Edit:
                     inlet: str | None = None) -> str | None:
         """A cable's insert ▸: a new node of `kind` (an effect
         `file`; a composite, a switch, a delay, a resize, the dream, the
-        look-back, a cut, a segment, the backdrop, the pattern:
+        look-back, a cut, a segment, the pattern:
         `INSERT_PORTS`) made and spliced into picture cable `cable` (a
         `VCable`, or its two ends: pins or the section's names) in one
         landing (one undo step): `src → new.<inlet>`, `new → dst`. A kind
@@ -4228,9 +4217,8 @@ class Edit:
         return Refusal(why) if why is not None else None
 
     def switch_channels(self, port: str) -> str | None:
-        """R28: the picker's "switch over the channels ▸ faces media /
-        backdrop" — a new switch over `channel.a … h` into `port`
-        (`pattern.media`, `backdrop.image`) at the channel that fed it, one
+        """The picker's "switch over the channels ▸ faces media" — a new
+        switch over `channel.a … h` into `port` (`pattern.media`) at the channel that fed it, one
         undo step (`render_channel_switch`). The switch's name is `added`."""
         return render_channel_switch(self, port)
 
@@ -5764,7 +5752,7 @@ def spec_name(pin: str, render_graph=None) -> tuple[str | None, str | None]:
 PICKER_GROUP: dict[str, str] = {
     "starter": "starters",
     "scene": "scene", "shape": "scene", "hands": "scene", "layer": "scene", "guide": "scene",
-    "backdrop": "scene", "cloud": "scene",
+    "cloud": "scene",
     "pattern": "pictures", "composite": "pictures", "switch": "pictures",
     "channels": "pictures", "resize": "pictures", "delay": "pictures",
     # a new channel under media ▸ (the next free letter); the
@@ -5777,8 +5765,7 @@ PICKER_GROUP: dict[str, str] = {
 }
 PICKER_GROUPS = tuple(dict.fromkeys(PICKER_GROUP.values()))
 # the frame kinds the picker adds once each (a second add says so): drawn
-# disabled while the section has one (the backdrop and the scene are any
-# number)
+# disabled while the section has one (the scene is any number)
 ONCE = ("shape", "pattern")
 
 
@@ -5786,7 +5773,7 @@ def picker(edit: Edit) -> list[tuple[str, str | None, str]]:
     """The right-click picker's list: (kind, file, label), in
     the owner's groups (`PICKER_GROUP`) — starters ▸ (`STARTERS`: each
     item's file its key); scene ▸ (the
-    scene, the shape, hands, a hands layer, a hands guide, the backdrop);
+    scene, the shape, hands, a hands layer, a hands guide, a point cloud);
     pictures ▸ (the faces pattern, a composite, a switch,
     a switch over the channels, resize and delay); media ▸
     (channel a … channel h, each the channel's letter as its
@@ -5800,7 +5787,7 @@ def picker(edit: Edit) -> list[tuple[str, str | None, str]]:
     out: list[tuple[str, str | None, str]] = [("starter", k, w) for k, w in STARTERS]
     out += [("scene", None, "scene"), ("shape", None, "shape"), ("hands", None, "hands"),
             ("layer", None, "hands layer"), ("guide", None, "hands guide"),
-            ("backdrop", None, "backdrop"), ("cloud", None, "point cloud")]
+            ("cloud", None, "point cloud")]
     out += [("pattern", None, "faces pattern"), ("composite", None, "composite"),
             ("switch", None, "switch"),
             *(("channels", port, label) for port, label in CHANNEL_SWITCH_PORTS),
@@ -5838,8 +5825,8 @@ def _instances(spec) -> list[str]:
 
 
 # the ports "switch over the channels" feeds, and their picker words
-CHANNEL_SWITCH_PORTS = (("pattern.media", "faces media"), ("backdrop.image", "backdrop"))
-CHANNEL_SWITCH_REFUSAL = "a switch over the channels goes into pattern.media or backdrop.image"
+CHANNEL_SWITCH_PORTS = (("pattern.media", "faces media"),)
+CHANNEL_SWITCH_REFUSAL = "a switch over the channels goes into pattern.media"
 
 
 def _frame_doc(spec) -> dict:
@@ -5885,7 +5872,7 @@ def _frame_order(wires: list[dict]) -> list[dict]:
     """`wires` in the order a load writes a wired frame (the global
     constraints' canonical frame order, `graphmigrate.frame_wires`): the
     section's own wires first, as they stand, then the frame's — the
-    scene's geometry, `backdrop.scene`, the look-back laid on (its
+    scene's geometry, the look-back laid on (its
     occluder, the "add" composite and the dream feeding it), the run,
     All outputs' picture, hands and guide, the recorded picture's composite
     and the look-back's record (`lookback.image`, where the capture was). A
@@ -5914,7 +5901,7 @@ def _frame_order(wires: list[dict]) -> list[dict]:
             if (x["from"] in ("lookback", "dream") or trail_end(x["from"]))
             and x["to"].endswith(".over")
             and kind_of(x["to"].rpartition(".")[0]) == "composite"}
-    groups = {"scene.geometry": 1, "backdrop.scene": 2, "lookback.occluder": 3,
+    groups = {"scene.geometry": 1, "lookback.occluder": 3,
               "dream.image": 3, f"{rgraph.ALL_OUTPUTS}.image": 6,
               f"{rgraph.ALL_OUTPUTS}.hands": 7, f"{rgraph.ALL_OUTPUTS}.guide": 8,
               "lookback.image": 10}
@@ -6030,7 +6017,7 @@ def _node_name(e: dict) -> str | None:
     # (`lookback` may be declared again: `lookback.2` — an old frame's, which a
     # load makes public parts)
     if kind in ("composite", "switch", "delay", "resize", "matte", "cut", "segment",
-                "lookback", "cloud", "handmask", "bodymask", "backdrop", "scene"):
+                "lookback", "cloud", "handmask", "bodymask", "scene"):
         return kind if n == 1 else f"{kind}.{n}"
     if kind in rgraph.FRAME_KINDS:
         return kind
@@ -6261,7 +6248,6 @@ def _effect_entry(file: str, n: int) -> dict:
 ADDED = {
     "scene": "wire geometry into scene.geometry, and the scene into a picture port",
     "shape": "wire it into scene.geometry",
-    "backdrop": "wire a picture into backdrop.image and the scene into backdrop.scene",
     "pattern": ("wire it into shape.faces (unwired, the faces are plain) and a channel "
                 "into pattern.media"),
     "layer": "wire it into an output's hands or a composite's over",
@@ -6269,7 +6255,6 @@ ADDED = {
 }
 
 
-BACKDROP_ADDED = "{name} added: wire a picture into {name}.image and the scene into {name}.scene"
 # a scene past the first — a second camera onto the one world
 SCENE_ADDED = ("{name} added: a camera onto the world, its eye ({eye}.*) on the world's "
                "centre; it sees what scene sees ({seen}) — wire it into a picture port")
@@ -6308,13 +6293,6 @@ def next_channel(doc: Mapping) -> str | None:
     channel by (an entry or a wire); None when every letter is taken."""
     held = {rgraph.channel_letter(n) for n in _named(doc)}
     return next((c for c in rgraph.MEDIA_CHANNELS if c not in held), None)
-
-
-def next_backdrop(doc: Mapping) -> int:
-    """The backdrop an add makes: 1 while section `doc` names none
-    (by an entry or a wire), else one past the highest it names."""
-    held = [rgraph.split_instance(n)[1] for n in _named(doc) if kind_of(n) == "backdrop"]
-    return max(held, default=0) + 1
 
 
 def _next(spec, kind: str) -> int:
@@ -6387,7 +6365,7 @@ def render_add(edit: Edit, kind: str, file: str | None = None, **settings) -> st
                                                "scene.geometry, or add its layer")
     if kind == "slot":
         return add_slot(edit, file or "")
-    if kind in ("effect", "switch", "composite", "delay", "resize", "backdrop", "scene",
+    if kind in ("effect", "switch", "composite", "delay", "resize", "scene",
                 "channel", *ADD_SAID):
         got = _new_node(edit, spec, doc, kind, file, **settings)
         if isinstance(got, str):
@@ -6420,7 +6398,6 @@ def render_starter(edit: Edit, which: str = "scene", cable=None) -> str | None:
       composite.over`.
     - **dream**: `picture → dream.image`, `→ composite.under`, `dream →
       composite.over` (blend over: the dream is its picture, dreamed).
-    - **backdrop**: a backdrop, `channel.a → backdrop.image`.
     - **cut-out**: a new segment and a new composite,
       `channel.a → segment.image`, `segment.fg → composite.over`, `scene →
       composite.under`, `composite → output.all.image` — never refused.
@@ -6439,9 +6416,8 @@ def render_starter(edit: Edit, which: str = "scene", cable=None) -> str | None:
     went; with no cable, the scene, the composite into the one picture
     port the scene feeds. Where that is not one thing (no scene; the scene
     feeding no picture port, or several) the starter wires what it can and
-    the words name what is left unwired — it never guesses. A dream or a
-    backdrop already in the section is refused in words (one of each: one
-    live dream)."""
+    the words name what is left unwired — it never guesses. A dream
+    already in the section is refused in words (one live dream)."""
     edit.placed = ()
     label = dict(STARTERS).get(which)
     if label is None:
@@ -6497,18 +6473,6 @@ def render_starter(edit: Edit, which: str = "scene", cable=None) -> str | None:
                 + ("" if shaped else CUT_OUT_NO_SHAPE))
         return _started(edit, doc, before, feed, "scene", seg.name, comp.name, label=label,
                         said=said)
-    if which == "backdrop":
-        # (a second is `backdrop.2`, as any numbered node)
-        at = rgraph.BackdropAt(next_backdrop(doc))
-        c = next_channel(doc)
-        if c is None:
-            return CHANNELS_FULL
-        feed = rgraph.channel_name(c)
-        doc["nodes"].append(at.to_json())
-        doc["wires"] = [*doc.get("wires", []), {"from": feed, "to": f"{at.name}.image"}]
-        return _started(edit, doc, before, feed, at.name, label=label,
-                        said=f"{label}: {feed} → {at.name}.image — left unwired: {at.name}.scene "
-                             f"and {at.name}'s picture (wire it into a picture port)")
     looks = which in ("tracers", "tracers+dream")
     dreams = which in ("tracers+dream", "dream")
     unwired: list[str] = []
@@ -6730,7 +6694,7 @@ def picture_feeds(edit: Edit, name: str) -> list[tuple[str, str]] | None:
 
 def render_channel_switch(edit: Edit, port: str) -> str | None:
     """A new switch over the patch's channels (the first eight, by letter)
-    into `port` (`pattern.media` or `backdrop.image`) in one landing —
+    into `port` (`pattern.media`) in one landing —
     `channel.a … → in1 …`, the switch into the port in place of whatever fed
     it — and its `select` the channel that fed the port (through a switch
     already there, at that switch's pick), else 1, in the same undo step —
@@ -6791,13 +6755,13 @@ INSERT_PORTS: dict[str, tuple[tuple[str, ...], str]] = {
     "resize": (("image",), ""),
     "cut": (("image",), ""), "segment": (("image",), "fg"),
     "composite": (("under", "over"), ""), "switch": (rgraph.SWITCH_PORTS, ""),
-    "backdrop": (("scene",), ""), "pattern": (("media",), ""),
+    "pattern": (("media",), ""),
     "channel": ((), ""),
 }
 # the cable menu's insert ▸ after effects ▸, in this order: (kind, its item)
 INSERT_MENU = (("composite", "composite"), ("switch", "switch"), ("delay", "delay"),
                ("resize", "resize"),
-               ("cut", "cut"), ("segment", "segment"), ("backdrop", "backdrop"),
+               ("cut", "cut"), ("segment", "segment"),
                ("pattern", "faces pattern"))
 GEOMETRY_NODE = ("{label} makes geometry, not a picture: it goes into scene.geometry, not "
                  "onto a cable")
@@ -7121,10 +7085,6 @@ def _new_node(edit: Edit, spec, doc: dict, kind: str, file: str | None = None,
         ch = rgraph.ChannelAt(c)
         doc["nodes"].append(ch.to_json())
         return ch.name, CHANNEL_ADDED.format(name=ch.name)
-    if kind == "backdrop":
-        at = rgraph.BackdropAt(next_backdrop(doc))
-        doc["nodes"].append(at.to_json())
-        return at.name, BACKDROP_ADDED.format(name=at.name)
     if kind == "scene":
         sc = rgraph.SceneAt(next_scene(doc))
         doc["nodes"].append(sc.to_json())
@@ -7423,9 +7383,7 @@ def render_drop(edit: Edit, node: str) -> str | None:
     """Any node of the section goes — its entry and every wire
     touching it, one undo step (an effect and its slots lifted first, so the
     chain closes over it; a hands node with its layer and its guide, its
-    params kept in the registry; an effect with its slots; the
-    backdrop like an effect — what its `scene` port took goes on to what it
-    fed, and the note says so). A window
+    params kept in the registry; an effect with its slots). A window
     is the meta controller's: its wires go, and it shows its ground (`OUTPUT_UNWIRED`,
     said, no refusal; with none, `NOTHING_TO_DELETE`); All outputs the
     same. The camera is the look's one (`spec_name`)."""
@@ -7482,19 +7440,7 @@ def render_drop(edit: Edit, node: str) -> str | None:
     for x in ([name, *mine] if kind == "effect" else ()):
         _lift(doc, x)
     names |= set(mine)
-    # the backdrop is lifted as an effect is — the picture
-    # into its `scene` port wired on into every port it fed, so deleting
-    # it shows the scene, not black
-    joined: list[dict] = []
-    if kind == "backdrop":
-        wires = doc.get("wires", [])
-        under = next((x["from"] for x in wires if x["to"] == f"{name}.scene"), None)
-        if under is not None:
-            joined = [{"from": under, "to": x["to"]} for x in wires
-                      if x["from"] == name and not _touches({"from": under, "to": x["to"]},
-                                                            names)]
     gone = _take_out(doc, names)
-    doc["wires"] += [x for x in joined if x not in doc["wires"]]
     # (a node keyed black is clear is dropped from the keys with the node)
     keys = [k for k in doc.get(rgraph.KEYS_KEY, []) if k not in names]
     if keys:
@@ -7507,11 +7453,6 @@ def render_drop(edit: Edit, node: str) -> str | None:
                          if n not in names])
     also = ("" if not mine else ", and its slot 2" if len(mine) == 1
             else f", and its slots 2 … {len(mine) + 1}")
-    if joined:
-        what = "the scene" if joined[0]["from"] == "scene" else label_of(joined[0]["from"], slots)
-        to = ", ".join(dict.fromkeys(label_of(x["to"].rpartition(".")[0], slots)
-                                     for x in joined))
-        also += f"; {what} goes on to {to}"
     if kind == "channel":
         # its bin and values go with it (`Channels.hold`); undo brings both
         fed = dict.fromkeys(label_of(x["to"].rpartition(".")[0], slots)
@@ -7615,7 +7556,7 @@ NOTHING = "nothing"            # a window's: `ground` wired; All outputs', the c
 # the areas a page lists the graph's pictures in (the canvas's, left to right)
 PICTURE_AREA: dict[str, str] = {
     "channel": MEDIA, "pattern": MEDIA, "switch": MEDIA, "delay": MEDIA,
-    "scene": SCENE_AREA, "layer": SCENE_AREA, "guide": SCENE_AREA, "backdrop": SCENE_AREA,
+    "scene": SCENE_AREA, "layer": SCENE_AREA, "guide": SCENE_AREA,
     "effect": EFFECTS_AREA, "slot": EFFECTS_AREA, "composite": EFFECTS_AREA,
     "resize": EFFECTS_AREA,
 }
