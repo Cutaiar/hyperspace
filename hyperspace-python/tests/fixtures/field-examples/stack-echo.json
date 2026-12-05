@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/13",
+ "schema": "hyperspace.loadable/14",
  "name": "stack-echo",
  "note": "An echo: a delay keeps the last second of the shape (32 frames, one every 1/30 s) and Read shows the one 20 frames back, added over the shape now. The sub band pushes how far back.",
  "graph": {"frame": "wired",

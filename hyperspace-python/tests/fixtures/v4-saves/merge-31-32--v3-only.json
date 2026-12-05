@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/13",
+ "schema": "hyperspace.loadable/14",
  "name": "v3-only",
  "values": {
   "view.shape": 3,
