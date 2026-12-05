@@ -99,6 +99,8 @@ from .view import (
     HANDMASK_FEATHER,
     HANDMASK_GROW,
     HANDS_KIND,
+    INST_PERIOD,
+    INSTANCES_KIND,
     KEY_KNOBS,
     KEY_MEASURES,
     KEY_RAMPS,
@@ -123,6 +125,7 @@ from .view import (
     CutState,
     DelayState,
     HandMaskState,
+    InstancesState,
     KeyState,
     MatteState,
     PatternState,
@@ -174,7 +177,8 @@ F_KEYS = 8
 # (`declare_channels`)
 # `camera`: each camera node's (`camera.<n>.*`: its field of view and the
 # orbit that places it), the loadable patch's, declared while its graph
-# holds the node (`declare_nodes`).
+# holds the node (`declare_nodes`); `instances` likewise, each instancing
+# node's (`instances.<n>.*`: the copies of the geometry wired into it).
 # `view`, `rot` and `transform`: the shape node's (`shape.1.*`: its look, its
 # spin, its pose and scale in the world), the sections that show them
 # the hands nodes' look and the point clouds' are the look's — a loadable
@@ -185,7 +189,7 @@ F_KEYS = 8
 # (`pad.dial.left` / `.right`, `declare_dial`): the loadable patch's, since a reading
 # changes what its own `axis:L.*` / `axis:R.*` routes do. The pad's feel (`desk.pad.*`)
 # is about the hardware, and stays the meta controller's
-PATCH_GROUPS = ("view", "rot", "transform", "camera", "pattern", "fx", "channel",
+PATCH_GROUPS = ("view", "rot", "transform", "camera", "instances", "pattern", "fx", "channel",
                       "composite", "switch", "resize", "matte", "cut", "segment", "key", "delay",
                       "ghost",
                       "cloud", "lfo", "env", "seq", "macro", "pad", "grip", "handmask", "bodymask", "mod")
@@ -1684,11 +1688,11 @@ def _resize_param(r: Registry, name: str, st: ResizeState, pid: str,
                      group=RESIZE_GROUP, tip=tip)
 
 
-# ---- the shape's pose and copies, as helpers a point cloud's share ----
-INSTANCES_TIP = ("Synchronized copies, laid out as Layout says — one at a time to 64, "
-                 "then faster to 4096. Scroll to zoom out over the field, right-drag "
-                 "to pan; Fit frames it to the screen instead. 0 draws nothing: the "
-                 "ground, the echoes and the effects carry on.")
+# ---- the shape's pose, as a helper a point cloud's shares ----
+INSTANCES_TIP = ("Synchronized copies of the geometry wired in, laid out as Layout says — "
+                 "one at a time to 64, then faster to 4096. Fit frames them to the "
+                 "screen. 0 draws nothing: the ground, the echoes and the effects carry "
+                 "on.")
 
 
 def _turn_params(r: Registry, obj, pid: Callable[[str], str], label: Callable[[str], str],
@@ -1719,57 +1723,69 @@ def _pan_put(obj, i: int, v) -> None:
     obj.pan = pan
 
 
-def _copy_params(r: Registry, obj, pid: Callable[[str], str], label: Callable[[str], str],
-                 g: str, instances_tip: str) -> None:
-    """An object's copies — `instances` and the lattice's `inst_*` — over
-    `obj`'s fields of those names (what `field.field` reads): the shape's
-    `view.*` and a point cloud's, one set of ranges and words."""
-    r.continuous(pid("instances"), label("Instances"), *_attr(obj, "instances"),
+INSTANCES_GROUP = INSTANCES_KIND
+INSTANCES_KEYS = ("count", "layout", "fit", "spacing", "perspective", "motion", "amplitude",
+                  "rate", "phase")
+
+
+def _instances_params(r: Registry, name: str, st: InstancesState) -> None:
+    """An instancing node `name`'s params over its state `st`
+    (`<name>.<key>`, what `field.field` reads): how many copies, their
+    layout, Fit, the spacing, a lattice's perspective, the motion, its
+    amplitude and rate, and where the motion is in its turn (`phase`, the
+    rate integrated by the host: no base, never saved)."""
+    g = INSTANCES_GROUP
+    title = name.replace(".", " ").capitalize()
+    label = lambda w: f"{title} {w.lower()}"
+    r.continuous(f"{name}.count", label("Count"), *_attr(st, "count"),
                  taper=tapers.T_INSTANCES, lo=0, hi=tapers.T_INSTANCES.map(
                      tapers.T_INSTANCES.steps), integer=True,
-                 fmt=lambda v: f"{int(v)} instance(s)" if int(v) > 0 else "0 · nothing drawn",
-                 group=g, tip=instances_tip)
-    r.enum(pid("inst_layout"), label("Layout"), *_attr(obj, "inst_layout"), INST_LAYOUT,
+                 fmt=lambda v: f"{int(v)} cop{'y' if int(v) == 1 else 'ies'}" if int(v) > 0
+                 else "0 · nothing drawn", group=g, tip=INSTANCES_TIP)
+    r.enum(f"{name}.layout", label("Layout"), *_attr(st, "layout"), INST_LAYOUT,
            group=g, tip="How the copies are laid out. Flat: a square grid, a honeycomb "
                         "growing from the centre, or one ring. 3D lattices, turned by the "
-                        "camera's yaw and pitch: cubic, body-centred cubic, face-centred "
+                        "geometry's yaw and pitch: cubic, body-centred cubic, face-centred "
                         "cubic, hexagonal close-packed, stacked honeycombs (hex prism) "
                         "and diamond — neighbours one cell apart in each.")
-    r.enum(pid("inst_motion"), label("Field motion"), *_attr(obj, "inst_motion"), INST_MOTION,
-           group=g, tip="Trigonometric motion over the field of copies — each copy's phase "
-                        "comes from its place in the layout, so the field moves as one "
-                        "figure.")
-    r.continuous(pid("inst_amp"), label("Field amp"), *_attr(obj, "inst_amp"), lo=0.0, hi=1.0,
-                 fmt=lambda v: f"amp {v:.2f}", group=g)
-    r.continuous(pid("inst_rate"), label("Field rate"), *_attr(obj, "inst_rate"), lo=0.0,
-                 hi=6.0, fmt=lambda v: f"rate {v:.1f}", group=g)
-    r.toggle(pid("inst_fit"), label("Fit"), *_attr(obj, "inst_fit"), group=g,
+    r.toggle(f"{name}.fit", label("Fit"), *_attr(st, "fit"), group=g,
              tip="Fit the field to the screen: every copy whole, none cut by the edge. A "
                  "grid or honeycomb takes the rows and columns that suit the screen and "
                  "fills it in even cells; zooming in snaps to whole cells and panning "
                  "moves a cell at a time. A ring or a lattice is framed whole and centred.")
-    r.continuous(pid("inst_spacing"), label("Spacing"), *_attr(obj, "inst_spacing"),
+    r.continuous(f"{name}.spacing", label("Spacing"), *_attr(st, "spacing"),
                  lo=0.5, hi=4.0, log=True, fmt=lambda v: f"spacing {v:.2f}", group=g,
                  tip="The room between neighbours, in cells: 1 is shoulder to shoulder; "
                      "below 1 the copies overlap. With Fit on, more room makes each copy "
                      "smaller in its cell.")
-    r.continuous(pid("inst_persp"), label("Field depth"), *_attr(obj, "inst_persp"),
+    r.continuous(f"{name}.perspective", label("Perspective"), *_attr(st, "perspective"),
                  lo=0.0, hi=1.0, fmt=lambda v: f"depth {v:.2f}", group=g,
                  tip="A 3D lattice's own perspective: 0 every copy one size, 1 the "
                      "nearest copies drawn 2.5× the middle's. Nearer copies draw over "
                      "farther ones, which fade.")
+    r.enum(f"{name}.motion", label("Motion"), *_attr(st, "motion"), INST_MOTION,
+           group=g, tip="Trigonometric motion over the field of copies — each copy's phase "
+                        "comes from its place in the layout, so the field moves as one "
+                        "figure.")
+    r.continuous(f"{name}.amplitude", label("Amplitude"), *_attr(st, "amplitude"),
+                 lo=0.0, hi=1.0, fmt=lambda v: f"amp {v:.2f}", group=g,
+                 tip="How far the motion moves each copy, in cells.")
+    r.continuous(f"{name}.rate", label("Rate"), *_attr(st, "rate"), lo=0.0, hi=6.0,
+                 fmt=lambda v: f"rate {v:.1f}", group=g,
+                 tip="How fast the motion turns, in radians a second.")
+    # where the motion is in its turn: moved by the host every frame, so no
+    # base (no undo step, no dirty dot) and never saved, but a modulation
+    # target — a lane adds a phase offset on top of the integrator
+    r.continuous(f"{name}.phase", label("Phase"), *_attr(st, "phase"), lo=0.0,
+                 hi=float(INST_PERIOD), wrap=True, fmt=lambda v: f"phase {v:.2f}", group=g,
+                 persist=False, tip="Where the motion is in its turn right now.")
 
 
 # ---- the point clouds' values ----
 CLOUD_GROUP = "cloud"
 _CLOUD_LOOK = ("size", "scale", "bright", "colors")
 _CLOUD_TURN = ("yaw", "pitch", "pan.x", "pan.y")
-_CLOUD_COPIES = ("instances", "inst_layout", "inst_motion", "inst_amp", "inst_rate",
-                 "inst_fit", "inst_spacing", "inst_persp")
-_CLOUD_KEYS = (*_CLOUD_LOOK, *_CLOUD_TURN, *_CLOUD_COPIES)
-CLOUD_INSTANCES_TIP = ("Copies of the cloud, laid out as Layout says, as the shape's are — "
-                       "one at a time to 64, then faster to 4096; Fit frames them to the "
-                       "screen. 0 draws nothing.")
+_CLOUD_KEYS = (*_CLOUD_LOOK, *_CLOUD_TURN)
 
 
 # ---- the shape node's params ----
@@ -2358,8 +2374,8 @@ def _segment_param(r: Registry, name: str, st: SegmentState, pid: str,
 def _cloud_params(r: Registry, name: str, st: CloudState) -> None:
     """A point cloud's params: its look (`size` in px, `scale` — its units in
     the world's, its pose's scale —, `bright`, `colors`), its turn and place
-    (`_turn_params`: `yaw`, `pitch`, `pan.x`, `pan.y`) and its copies
-    (`_copy_params`: `instances`, `inst_*`), the shape's own two sets."""
+    (`_turn_params`: `yaw`, `pitch`, `pan.x`, `pan.y`), the shape's own set.
+    Its copies are an instancing node's (`_instances_params`)."""
     g = CLOUD_GROUP
     title = name.replace(".", " ").capitalize()
     r.continuous(f"{name}.size", f"{title} point size", *_attr(st, "size"),
@@ -2379,8 +2395,6 @@ def _cloud_params(r: Registry, name: str, st: CloudState) -> None:
                  "is white.")
     _turn_params(r, st, lambda k, n=name: f"{n}.{k}", lambda w, t=title: f"{t} {w.lower()}",
                  g, "Where the cloud sits in the world, in shape radii: x right, y down.")
-    _copy_params(r, st, lambda k, n=name: f"{n}.{k}", lambda w, t=title: f"{t} {w.lower()}",
-                 g, CLOUD_INSTANCES_TIP)
 
 
 def _pattern_params(r: Registry, name: str, st: PatternState) -> None:
@@ -2465,6 +2479,7 @@ NODE_PARAMS: dict[str, NodeParams] = {
     SHAPE_KIND: NodeParams(ShapeState, _SHAPE_KEYS, params=_shape_params, always=(SHAPE,)),
     PATTERN_GROUP: NodeParams(PatternState, PATTERN_KEYS, params=_pattern_params),
     CAMERA_GROUP: NodeParams(CameraState, CAMERA_KEYS, params=_camera_params),
+    INSTANCES_GROUP: NodeParams(InstancesState, INSTANCES_KEYS, params=_instances_params),
 }
 
 
@@ -2807,8 +2822,6 @@ def build_patch(view, bank=None, fx=None, media=None, *,
     if not isinstance(shape, ShapeState):
         shape = store[SHAPE] = ShapeState()
     _shape_look(r, shape)
-    g = "view"
-    _copy_params(r, view, lambda k: f"view.{k}", lambda w: w, g, INSTANCES_TIP)
 
     # ---- the media channels (media/channels.py): one set of params a
     # channel the patch has (`declare_channels`) ----

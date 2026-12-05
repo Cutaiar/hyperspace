@@ -107,7 +107,7 @@ def test_a_rows_motion_files_only_its_modes_knobs_and_reads_back_the_same_spring
     assert Motion.from_json({"mode": "wobble", "zzz": 1}) == OFF
     assert Motion.from_json(None) is None
     # a row with no motion has no key; a spring on it round-trips equal
-    b = Binding("axis:LX", "view.inst_amp", "push", 0.5)
+    b = Binding("axis:LX", "instances.1.amplitude", "push", 0.5)
     assert "motion" not in b.to_json()
     b.motion = Motion("spring", dur=0.5, bounce=0.5)
     d = b.to_json()

@@ -1,4 +1,5 @@
-"""Helper for building a full parameter registry, with the faces pattern node."""
+"""Helper for building a full parameter registry, with the faces pattern node
+and an instancing node."""
 
 from types import SimpleNamespace
 
@@ -19,5 +20,6 @@ def make(tmp_path):
     project = lib.install
     reg = build_registry(view, control, audio, project)
     declare_nodes(reg, "pattern", [PATTERN])
+    declare_nodes(reg, "instances", ["instances.1"])
     lib.attach(reg)
     return reg, view, control, audio, project

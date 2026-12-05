@@ -165,7 +165,7 @@ def test_a_load_relights_the_whole_desk_and_a_control_with_no_row_goes_dark(rig)
     the up layer goes is sent dark, by a load with a smaller desk and by the
     ROUTING page's x, not left showing the old state while it does nothing."""
     t, view = rig.midi.table, rig.view
-    # view.plane.ZW (activator 1) and view.inst_rate: preset-only (the
+    # view.plane.ZW (activator 1) and instances.1.rate: preset-only (the
     # render toggles on scene launch 1-4 are invariant)
     points, knob6 = apc40.N_ACTIVATOR, 0x35
     rig.reg["shape.1.plane.ZW"].set(True)

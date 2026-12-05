@@ -811,7 +811,7 @@ running is checked in B3.
 **Needs:** laptop; a second terminal.
 
 **Do:** launch. In the second terminal:
-`kill -USR1 $(pgrep -f "bin/hyperspace")`.
+`kill -USR1 $(pgrep -x Hyperspace)`.
 
 **Right if:** `<home>/stall.log` gains a block of text (the program's
 current state, ending in `app.py` `main` for the main thread); the app
@@ -3576,19 +3576,19 @@ eight.
 
 *(check 273)*
 
-#### L133. Tidy puts everything back in its area
+#### L133. Tidy lays everything out again by its cables
 
 **Needs:** laptop.
 
 **Do:** drag *shape* far away, open the idle box, open *apc40*; click
 **tidy**; press ⌘Z.
 
-**Right if:** everything closed and back under its title, the idle box
-shut, the view framed; the line under the buttons says "laid out 31
-nodes in 6 areas, every one collapsed · 22 idle off the canvas"; ⌘Z puts
+**Right if:** everything closed and laid out left to right, each box past
+what feeds it; the line under the buttons says "laid out 31
+nodes, every one collapsed · 22 idle off the canvas"; ⌘Z puts
 *shape* back where you dropped it.
 
-**Wrong if:** idle macros left on the canvas; a box outside its area.
+**Wrong if:** idle macros left on the canvas; a cable running right to left.
 
 *(check 274)*
 
@@ -3611,20 +3611,16 @@ come back when switched on.
 
 *(check 275)*
 
-#### L135. Five buttons frame the areas
+#### L135. The canvas has no areas
 
 **Needs:** laptop.
 
-**Do:** on party-trip, GRAPH: click **tidy**; then the buttons
-**CONTROLLERS**, **AUDIO**, **MODULATION**, **GEOMETRY**, **SHADERS** one
-after another; then click the faint GEOMETRY title on the canvas.
+**Do:** on party-trip, GRAPH: click **Turbo Tidy**.
 
-**Right if:** after tidy everything fits with the titles readable; each
-button fills the canvas with that area's boxes, close enough to read
-them; the title click does the same; the shaders sit four across, row
-under row.
+**Right if:** no faint title is drawn on the canvas and the head has no
+areas menu; the boxes sit left to right by their cables.
 
-**Wrong if:** a button frames nothing; the shaders in one long row.
+**Wrong if:** a title on the canvas; an areas button in the head.
 
 *(check 276)*
 
@@ -8117,7 +8113,7 @@ turned during the learn completes it.
 
 **Do:** Shape panel: right-click Position X (or any centred setting) →
 **Learn pad**, push the right stick left. Then right-click
-Field amp (shape panel) → **Learn pad**, squeeze RT.
+Amplitude (an instancing node's panel) → **Learn pad**, squeeze RT.
 
 **Right if:** the ROUTING page shows `right stick X pushes` on the first
 and `right trigger positions` on the second; the first swings about its
@@ -8227,17 +8223,17 @@ copy.
 1. Plug in the second controller. Add an entry: `role = "launch"`,
    `kind = "midi"`, `profile = "generic"`, `port = "<part of its
    name>"`; save.
-2. Right-click Field amp (shape panel) → **Learn desk**, turn a knob on the
+2. Right-click Amplitude (an instancing node's panel) → **Learn desk**, turn a knob on the
    second controller, and sweep it through the slider's value.
 3. Turn the APC40 knob with the same number. Save the preset as a copy,
    load another, load it back.
 
 **Right if:** (1) `launch · midi · connected · 0 sources · <its port> ·
 0 bindings`; its lights do nothing new (the app sends it nothing). (2)
-the footer says "learned view.inst_amp ← MIDI CC n ch1 on launch (into
+the footer says "learned instances.1.amplitude ← MIDI CC n ch1 on launch (into
 the preset)"; the knob takes hold once it passes the value, then drives
 it. (3) the APC40's knob does not move it; any APC40 knob already on
-Field amp still works; after the reload the second knob still works.
+Amplitude still works; after the reload the second knob still works.
 
 **Wrong if:** "error: … matches no port" (give the entry a `port`); the
 APC40's same knob moves it; the controller's lights flicker.

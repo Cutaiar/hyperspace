@@ -20,22 +20,20 @@ Its sections, top to bottom (`SECTIONS`):
 - **fractal**, only while the shape is a fractal: how deep the view is and
   whether a grab holds the shape or the space, then the dive, the detail,
   the reach and the near, Additive and To the top;
-- **copies**: the instance count and Fit, and with more than one the
-  layout, the motion and its depth and rate, the spacing and a lattice's
-  perspective;
 - any other param the shape node has (a keyed node's black is clear) under
   a header of its own, so the panel shows every one of the node's params.
 
 Every value is read through the registry by its id, never off the deck's
 render state. On the kit (`ui_fields`) where it is there; else the stock
-widgets, one row per param.
+widgets, one row per param. Its copies are an instancing node's
+(`ui_instances`).
 """
 
 from __future__ import annotations
 
 from imgui_bundle import imgui
 
-from . import field, fractal, ui, ui_fields, ui_kit
+from . import fractal, ui, ui_fields, ui_kit
 from .geometry import SHAPES, geom
 from .params import PLANES, Kind
 
@@ -52,8 +50,6 @@ LOOK = tuple(f"{SHAPE}.{k}" for k in (
     "bright", "depth4", "points", "lines", "faces", "three_d", "points_alpha",
     "lines_alpha", "faces_opacity", "screen_strokes", "face_map"))
 FRACTAL = tuple(f"{SHAPE}.frac_{k}" for k in ("dive", "detail", "far", "near", "additive", "top"))
-COPIES = ("view.instances", "view.inst_fit", "view.inst_layout", "view.inst_motion",
-          "view.inst_amp", "view.inst_rate", "view.inst_spacing", "view.inst_persp")
 # (title, the registry group whose preset strip heads it, its params)
 SECTIONS: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (
     ("shape", "view", (FORM,)),
@@ -61,7 +57,6 @@ SECTIONS: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (
     ("spin", "rot", SPIN),
     ("look", None, LOOK),
     ("fractal", None, FRACTAL),
-    ("copies", None, COPIES),
 )
 OTHER = "other"          # the header over a param of the node no section names
 PLANES_CELL = "planes"   # the spin's joined plane toggles, one cell
@@ -149,25 +144,6 @@ def fractal_spec() -> list:
             [(f"{s}.frac_additive", rh), (f"{s}.frac_top", rh)]]
 
 
-def copies_spec(panel) -> list:
-    """The copies' form: their rows past the count only with more than one,
-    the motion's depth and rate only while they move, a lattice's
-    perspective only for a lattice."""
-    fh = ui_fields.slider_h()
-    out: list[list] = [[("view.instances", fh, 2.0), ("view.inst_fit", fh, 1.0)]]
-    if value(panel, "view.instances") > 1:
-        # a select under its label: as tall as `ui_fields.labelled` draws it
-        out.append([(pid, ui_fields.labelled_h(panel, pid))
-                    for pid in ("view.inst_layout", "view.inst_motion")])
-        if int(value(panel, "view.inst_motion")):
-            out.append([("view.inst_amp", fh), ("view.inst_rate", fh)])
-        if field.is_3d(int(value(panel, "view.inst_layout"))):
-            out.append([("view.inst_spacing", fh), ("view.inst_persp", fh)])
-        else:
-            out.append([("view.inst_spacing", fh)])
-    return out
-
-
 # ---------------------------------------------------------------- drawing
 
 def hero(panel) -> None:
@@ -228,7 +204,7 @@ def draw(panel, pids, dive=None) -> None:
 def spec(panel, title: str) -> list:
     """Section `title`'s form, as `ui_fields.rows` takes it."""
     return {"transform": transform_spec, "spin": spin_spec, "fractal": fractal_spec,
-            "look": lambda: look_spec(panel), "copies": lambda: copies_spec(panel)}[title]()
+            "look": lambda: look_spec(panel)}[title]()
 
 
 def cells(form_spec) -> list[str]:
@@ -250,10 +226,6 @@ def _cell(panel, k, key: str, rect) -> None:
         ui_fields.slider(panel, k, key, rect, label=f"{key[-2:]} rate")
     elif key in PHASE_IDS:
         ui_fields.slider(panel, k, key, rect, label=f"{key[-2:]} phase")
-    elif key == "view.inst_fit":            # beside the count: on the count's slider row
-        x, y, w, h = rect
-        sh = ui.FIELD_ROW_H
-        ui_fields.switch(panel, k, key, (x, y + h - sh - (ui.FIELD_SLIDER_H - sh) / 2, w, sh))
     else:
         ui_fields.labelled(panel, k, key, rect)
 

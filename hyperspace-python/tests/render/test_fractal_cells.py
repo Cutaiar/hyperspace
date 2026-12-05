@@ -8,7 +8,9 @@ import pytest
 from hyperspace import fractal, fractal_gl, geometry, shapeframe
 from hyperspace import world as W
 from hyperspace.render import Renderer
-from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
+from hyperspace.view import SHAPE, InstancesState, ShapeState, ViewState, shape_of
+
+COPIES = "instances.1"     # the instancing node a test's copies are
 
 EVERY = pytest.mark.parametrize("name", list(fractal.FRACTALS))
 WD, HT = 480, 320
@@ -33,7 +35,8 @@ def _offset():
 
 
 def _draw(ctx, s, world=None) -> bytes:
-    """Draw shape `s` (a `ShapeState`, or a deck holding one) alone."""
+    """Draw shape `s` (a `ShapeState`, or a deck holding one) alone, the
+    deck's copies its instancing node's (`COPIES`; one copy with none)."""
     s = s if isinstance(s, ViewState) else ViewState(nodes={SHAPE: s})
     r = Renderer(ctx)
     r.world = world
@@ -43,7 +46,7 @@ def _draw(ctx, s, world=None) -> bytes:
     fbo.use()
     ctx.viewport = (0, 0, WD, HT)
     try:
-        r.draw_scene(s, WD, HT, t_now=0.0)
+        r.draw_scene(s, WD, HT, t_now=0.0, copies=s.nodes.get(COPIES))
         assert ctx.error == "GL_NO_ERROR"
         out = fbo.read(components=4) + dep.read()
         if shape_of(s).faces:
@@ -88,8 +91,8 @@ def test_an_additive_frame_draws_every_cell_and_copy(ctx, name, faces):
     assert 4.5 * one < five < 5.5 * one, (one, five)
 
     # five copies fitted to the screen, deep in a dive: still drawn
-    s = ViewState(instances=5, inst_fit=True, nodes={
-        SHAPE: _dived("Sierpinski tetrahedron", 20, frac_additive=True)})
+    s = ViewState(nodes={SHAPE: _dived("Sierpinski tetrahedron", 20, frac_additive=True),
+                         COPIES: InstancesState(count=5, fit=True)})
     assert np.frombuffer(_draw(ctx, s)[: WD * HT * 4], np.uint8).any()
 
 
@@ -110,7 +113,7 @@ def test_opaque_faces_on_the_gpu_hide_the_lines_behind_them(ctx):
 def _spread(name: str, faces: bool, copies: int) -> ViewState:
     s = _dived(name, 0, faces=faces, frac_additive=True)
     s.zoom = 0.3
-    return ViewState(instances=copies, inst_fit=False, nodes={SHAPE: s})
+    return ViewState(nodes={SHAPE: s, COPIES: InstancesState(count=copies)})
 
 
 @pytest.mark.slow

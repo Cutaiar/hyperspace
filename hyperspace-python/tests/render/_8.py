@@ -5,7 +5,7 @@ on a stand-in window."""
 from __future__ import annotations
 
 import numpy as np
-from support.faces_view import faces_view
+from support.faces_view import COPIES, COPIES_FIELDS, copied, copies_of, faces_view
 from support.ghost import tracker
 from support.outputs import ECHOES, with_echoes
 
@@ -127,7 +127,10 @@ def _face_view(bitmap="", **kw) -> ViewState:
     s.media = 1 if bitmap else 0
     shape = shape_of(s)
     for k, v in kw.items():
-        setattr(shape if hasattr(shape, k) else s, k, v)
+        if k in COPIES_FIELDS:
+            setattr(copies_of(s), k, v)
+        else:
+            setattr(shape if hasattr(shape, k) else s, k, v)
     return s
 
 def _aimed(*names, **values):
@@ -152,7 +155,9 @@ def _shown():
 def _wire(r, s):
     """`r`'s wiring as a load lands it for these values (`graphmigrate.wiring_for`): the effects `_aimed` for the faces that are
     on, by order, wired `pattern → … → shape.faces`; the view's channel
-    (`_face_view`) wired into `pattern.1.media`; the others on in the run."""
+    (`_face_view`) wired into `pattern.1.media`; the others on in the run;
+    an instancing node between the shape and the scene while the view has
+    copies (`copied`)."""
     from tools.migration.graphmigrate import specs_of, state_values, wiring_for
 
     st = r.fx.state
@@ -165,6 +170,8 @@ def _wire(r, s):
         with_echoes(r, words)
     else:
         r.wiring = wired_wiring(words)
+    if COPIES in s.nodes:
+        r.wiring = copied(r.wiring)
     return r
 
 

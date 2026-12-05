@@ -2545,6 +2545,9 @@ class DeviceRegistry:
         close list for a quit and a restart (the pad included)."""
         for d in reversed(self.devices):
             self._close(d)
+        pads = getattr(self.ctx, "pads", None)
+        if pads is not None:
+            pads.close()                    # the hid hub's scan thread, joined
         store = self.__dict__.get("store")
         if store is not None:
             store.close()

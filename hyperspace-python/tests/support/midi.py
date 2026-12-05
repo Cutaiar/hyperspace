@@ -56,6 +56,7 @@ def rig(tmp_path):
     project = lib.install
     reg = build_registry(view, control, audio, project)
     declare_nodes(reg, "pattern", [PATTERN])      # the faces pattern node: the map's rows reach it
+    declare_nodes(reg, "instances", ["instances.1"])   # and the shape's copies'
     lib.on_layout("band", control.apply_layout, control.layout_values)
     lib.extra("band", lambda: {"layout": chain.layout()})
     control.library = lib

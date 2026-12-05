@@ -30,9 +30,9 @@ def test_a_hand_that_leaves_releases_its_rows_and_the_base_returns(app, tmp_path
     # nothing and apply() writes the bases back
     r = boxed()
     ky, kx = ax(r, "right.y"), ax(r, "right.x")
-    app.table.add(Binding(f"hand:{ky}", "view.inst_amp", "position"))
+    app.table.add(Binding(f"hand:{ky}", "instances.1.amplitude", "position"))
     app.table.add(Binding(f"hand:{kx}", "shape.1.speed", "push", 0.5))
-    p, q = app.reg["view.inst_amp"], app.reg["shape.1.speed"]
+    p, q = app.reg["instances.1.amplitude"], app.reg["shape.1.speed"]
     bases = p.norm, q.norm
     run(r, 1, hand(pos=(180.0, 300.0, 0.0)), router=app.router)
     _frame(app)
@@ -56,8 +56,8 @@ def test_a_hand_that_leaves_releases_its_rows_and_the_base_returns(app, tmp_path
     k = ax(r, "right.y")
     a = r.s.axes[k]
     a.rest, a.rest_value, a.return_s, a.bounce = "return", 0.0, 0.3, 0.0
-    app.table.add(Binding(f"hand:{k}", "view.inst_amp", "position"))
-    p = app.reg["view.inst_amp"]
+    app.table.add(Binding(f"hand:{k}", "instances.1.amplitude", "position"))
+    p = app.reg["instances.1.amplitude"]
     base = p.norm
     run(r, 1, hand(pos=(0.0, 300.0, 0.0)), router=app.router)
     _frame(app)
@@ -82,8 +82,8 @@ def test_a_hand_that_leaves_releases_its_rows_and_the_base_returns(app, tmp_path
     app = fresh_app(tmp_path, "dark")
     r = rig()
     k = ax(r, "right.y")
-    app.table.add(Binding(f"hand:{k}", "view.inst_amp", "position"))
-    p = app.reg["view.inst_amp"]
+    app.table.add(Binding(f"hand:{k}", "instances.1.amplitude", "position"))
+    p = app.reg["instances.1.amplitude"]
     base = p.norm
     run(r, 1, hand(pos=(0.0, 300.0, 0.0)), router=app.router)
     _frame(app)
@@ -112,8 +112,8 @@ def test_a_returning_hand_is_caught_and_glided_not_jumped(app, tmp_path):
     k = ax(r, "right.y")
     a = r.s.axes[k]
     a.rest, a.rest_value, a.return_s = "return", 0.0, 0.1
-    app.table.add(Binding(f"hand:{k}", "view.inst_amp", "position"))
-    p = app.reg["view.inst_amp"]
+    app.table.add(Binding(f"hand:{k}", "instances.1.amplitude", "position"))
+    p = app.reg["instances.1.amplitude"]
     base = p.norm
     run(r, 1, hand(pos=(0.0, 300.0, 0.0)), router=app.router)
     run(r, 20, hand(pos=(300.0, 300.0, 0.0)), router=app.router)   # tracked, outside: home at 0
@@ -142,8 +142,8 @@ def test_a_returning_hand_is_caught_and_glided_not_jumped(app, tmp_path):
     k = ax(r, "right.y")
     a = r.s.axes[k]
     a.rest, a.rest_value, a.return_s = "return", 0.0, 0.1
-    app.table.add(Binding(f"hand:{k}", "view.inst_amp", "position"))
-    p = app.reg["view.inst_amp"]
+    app.table.add(Binding(f"hand:{k}", "instances.1.amplitude", "position"))
+    p = app.reg["instances.1.amplitude"]
     base = p.norm
     run(r, 1, hand(pos=(0.0, 300.0, 0.0)), router=app.router)
     run(r, 20, router=app.router)                   # away: home at 0
@@ -197,8 +197,8 @@ def test_hold_keeps_the_daw_value_but_a_row_still_returns_to_its_base(app):
     # still lets go, so the param returns to its base
     r = rig()                                        # every axis rests on hold
     k = ax(r, "right.y")
-    app.table.add(Binding(f"hand:{k}", "view.inst_amp", "position"))
-    p = app.reg["view.inst_amp"]
+    app.table.add(Binding(f"hand:{k}", "instances.1.amplitude", "position"))
+    p = app.reg["instances.1.amplitude"]
     base = p.norm
     run(r, 1, hand(pos=(0.0, 300.0, 0.0)), router=app.router)
     _frame(app)
@@ -216,10 +216,10 @@ def test_a_panel_edit_moves_the_return_value_under_a_hand(app):
     """The panel (or a knob) sets the base; the hand positions on top of
     it; the base is what shows when the hand leaves."""
     r = rig()
-    app.table.add(Binding("hand:7", "view.inst_amp", "position"))   # right.y
+    app.table.add(Binding("hand:7", "instances.1.amplitude", "position"))   # right.y
     run(r, 1, hand(), router=app.router)
     _frame(app)
-    p = app.reg["view.inst_amp"]
+    p = app.reg["instances.1.amplitude"]
     assert p.eff_norm == pytest.approx(0.4, abs=1e-4)                # y 200 of 100–350
     p.set_norm(0.9)
     run(r, 3, hand(), router=app.router)
@@ -236,9 +236,9 @@ def test_a_panel_edit_moves_the_return_value_under_a_hand(app):
 
 def test_hand_lanes_push_from_their_rest(app):
     r = rig()
-    p = app.reg["view.inst_amp"]
+    p = app.reg["instances.1.amplitude"]
     base = p.norm
-    row = app.table.add(Binding("hand:6", "view.inst_amp", "push", 0.5))   # right.x
+    row = app.table.add(Binding("hand:6", "instances.1.amplitude", "push", 0.5))   # right.x
     run(r, 1, hand(pos=(220.0, 200.0, 0.0)), router=app.router)
     assert app.router.labels["hand"][6] == "R x"
     app.router.modulate()
@@ -257,9 +257,9 @@ def test_a_pinch_gate_opens_only_on_its_own_pinch(app, tmp_path):
     # and letting go returns it to the base
     r = rig()
     gate = 14 + 4                                   # R index, after 12 axes + 2 presence
-    app.table.add(Binding("hand:7", "view.inst_amp", "position",     # right.y
+    app.table.add(Binding("hand:7", "instances.1.amplitude", "position",     # right.y
                           when=f"hand:{gate}"))
-    p = app.reg["view.inst_amp"]
+    p = app.reg["instances.1.amplitude"]
     p.set_norm(0.5)
     wide = {"tips": (60.0, 60.0, 60.0, 60.0), "palm_w": 100.0}
     shut = {"tips": (10.0, 60.0, 60.0, 60.0), "palm_w": 100.0}
@@ -283,17 +283,17 @@ def test_a_pinch_gate_opens_only_on_its_own_pinch(app, tmp_path):
     # an ungated row is untouched by the switches
     app = fresh_app(tmp_path, "ungated")
     r = rig()
-    app.table.add(Binding("hand:7", "view.inst_amp", "position"))
+    app.table.add(Binding("hand:7", "instances.1.amplitude", "position"))
     run(r, 2, hand(pos=(0.0, 300.0, 0.0), tips=(60.0,) * 4, palm_w=100.0),
         router=app.router)
     _frame(app)
-    assert app.reg["view.inst_amp"].eff_norm == pytest.approx(0.8, abs=1e-4)
+    assert app.reg["instances.1.amplitude"].eff_norm == pytest.approx(0.8, abs=1e-4)
 
     # a gate whose source is dark (no hands at all) holds the row shut
     app = fresh_app(tmp_path, "dark")
     r = rig()
-    app.table.add(Binding("hand:7", "view.inst_amp", "position", when="hand:18"))
-    p = app.reg["view.inst_amp"]
+    app.table.add(Binding("hand:7", "instances.1.amplitude", "position", when="hand:18"))
+    p = app.reg["instances.1.amplitude"]
     p.set_norm(0.5)
     run(r, 2, router=app.router)                 # nothing in view
     _frame(app)
@@ -303,13 +303,13 @@ def test_a_pinch_gate_opens_only_on_its_own_pinch(app, tmp_path):
     # lacks holds the row shut
     app = fresh_app(tmp_path, "named")
     r = rig()
-    app.table.add(Binding("hand:right.y", "view.inst_amp", "position",
+    app.table.add(Binding("hand:right.y", "instances.1.amplitude", "position",
                           when="hand:right.pinch.index"))
     app.table.add(Binding("hand:right.roll", "shape.1.bright", "position",
                           when="hand:left.pinch.index"))                   # the other hand's
     app.table.add(Binding("hand:right.pitch", "shape.1.speed", "position",
                           when="hand:right.pinch.thumb"))                  # no such switch
-    inst, bright, speed = (app.reg[k] for k in ("view.inst_amp", "shape.1.bright", "shape.1.speed"))
+    inst, bright, speed = (app.reg[k] for k in ("instances.1.amplitude", "shape.1.bright", "shape.1.speed"))
     inst.set_norm(0.5)
     run(r, 2, hand(pos=(0.0, 300.0, 0.0), **wide), router=app.router)
     _frame(app)
@@ -318,7 +318,7 @@ def test_a_pinch_gate_opens_only_on_its_own_pinch(app, tmp_path):
     _frame(app)
     assert inst.eff_norm == pytest.approx(0.8, abs=1e-4) and inst.norm == pytest.approx(0.5)
     assert not bright.modulated and not speed.modulated
-    row = app.table.owner("view.inst_amp")
+    row = app.table.owner("instances.1.amplitude")
     assert app.router.describe(row) == "R y positions while R ind"
     assert app.router.describe(app.table.owner("shape.1.speed")) == (
         "R pitch positions while hand:right.pinch.thumb")
@@ -330,8 +330,8 @@ def test_a_named_hand_address_resolves_only_through_the_published_map(app, tmp_p
     # one patch row, two environments: the default six dofs (right roll is lane 9) and
     # a trimmed, reordered list (right roll is lane 5); through the same
     # router, so a republished layout re-resolves the cached address
-    app.table.add(Binding("hand:right.roll", "view.inst_amp", "position"))
-    p = app.reg["view.inst_amp"]
+    app.table.add(Binding("hand:right.roll", "instances.1.amplitude", "position"))
+    p = app.reg["instances.1.amplitude"]
     p.set_norm(0.2)
     seen = []
     for dofs in (["x", "y", "z", "roll", "pitch", "yaw"], ["yaw", "y", "roll"]):
@@ -354,16 +354,16 @@ def test_a_named_hand_address_resolves_only_through_the_published_map(app, tmp_p
     # layout's roll would sit
     app = fresh_app(tmp_path, "dormant")
     r = rig(dofs=["x", "y", "z"])
-    app.table.add(Binding("hand:right.roll", "view.inst_amp", "position"))
+    app.table.add(Binding("hand:right.roll", "instances.1.amplitude", "position"))
     app.table.add(Binding("hand:right.nosuch", "shape.1.bright", "push", 0.5))
-    inst, bright = app.reg["view.inst_amp"], app.reg["shape.1.bright"]
+    inst, bright = app.reg["instances.1.amplitude"], app.reg["shape.1.bright"]
     _roll(r, app, tips=(10.0, 60.0, 60.0, 60.0), palm_w=100.0)
     assert "right.roll" not in app.router.names["hand"]
     assert app.router.lane("hand:right.roll") == ("hand", -1)
     assert len(r.io.lanes()) > 9                           # lane 9 exists: a switch here
     assert not inst.modulated and not bright.modulated
     # no hands adapter: a fed vector but no names, so named rows stay dormant
-    router = Router(app.reg, Bindings([Binding("hand:left.y", "view.inst_amp", "position")]))
+    router = Router(app.reg, Bindings([Binding("hand:left.y", "instances.1.amplitude", "position")]))
     router.feed("hand", np.full(22, 0.9))
     router.modulate()
     app.reg.apply()
@@ -373,11 +373,11 @@ def test_a_named_hand_address_resolves_only_through_the_published_map(app, tmp_p
     # `hand:<i>` is the lane at index i, with or without the adapter's map
     app = fresh_app(tmp_path, "numeric")
     r = rig()
-    app.table.add(Binding("hand:9", "view.inst_amp", "position"))          # right.roll
-    p = app.reg["view.inst_amp"]
+    app.table.add(Binding("hand:9", "instances.1.amplitude", "position"))          # right.roll
+    p = app.reg["instances.1.amplitude"]
     _roll(r, app)
     assert p.eff_norm == pytest.approx(0.75, abs=1e-3)
-    assert app.router.describe(app.table.owner("view.inst_amp")) == "R roll positions"
+    assert app.router.describe(app.table.owner("instances.1.amplitude")) == "R roll positions"
     assert app.router.rest_of("hand:9") == app.router.rest_of("hand:right.roll") == 0.5
     router = Router(app.reg, Bindings([Binding("hand:1", "shape.1.bright", "position")]))
     router.feed("hand", np.full(22, 0.25))                                 # no names published

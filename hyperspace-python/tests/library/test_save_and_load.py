@@ -24,7 +24,7 @@ FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "desk-faders"
 FADER = apc40.CC_FADER
 GLYPHS = [f"S{k + 1}" for k in range(8)]
 TARGETS = ("shape.1.points_alpha", "shape.1.lines_alpha", "pattern.1.mix", "pattern.1.media_alpha",
-           "shape.1.bright", "shape.1.speed", "view.inst_amp", "pattern.1.media_alpha")
+           "shape.1.bright", "shape.1.speed", "shape.1.faces_opacity", "pattern.1.media_alpha")
 # (a file with no dream drawn leaves the `dream.mix` row out, so the
 # fixture's S8 rides another plain knob)
 SHIFT_TARGETS = (*(f"band.{i}.post" for i in range(6)), "master.dyn", "master.trim")
@@ -55,7 +55,7 @@ def test_a_saved_patch_loads_back_as_the_same_look_and_clean(loaded):
     assert path == rig.home / "loadable" / "round-trip.json"
     doc = json.loads(path.read_text())
     # every save is the newest schema
-    assert doc["schema"] == "hyperspace.loadable/20" and doc["name"] == "Round Trip"
+    assert doc["schema"] == "hyperspace.loadable/21" and doc["name"] == "Round Trip"
     assert doc["desk"] == desk and doc["macros"] == macros and doc["note"] == "a note"
     assert "modules" not in doc                     # the labels are retired
     # every performance base, the media family's too, and no retired id
@@ -203,7 +203,7 @@ def test_a_patch_carries_its_dial_readings_resize_values_and_node_mode(tmp_path)
     assert r.loaded_patch.load("CROP") == []
     assert r.reg["resize.2.crop_x"].value == 0.3
     saved = r.loaded_patch.save_as("CROP").read_text()
-    assert json.loads(saved)["schema"] == "hyperspace.loadable/20"
+    assert json.loads(saved)["schema"] == "hyperspace.loadable/21"
     assert json.loads(saved)["values"]["resize.2.crop_x"] == 0.3
     (b / "loadable").mkdir(parents=True)
     (b / "loadable" / "crop.json").write_text(saved)

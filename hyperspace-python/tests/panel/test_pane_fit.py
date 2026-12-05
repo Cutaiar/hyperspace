@@ -16,6 +16,7 @@ from support.ui_shell import (
     build_rig,
     frame,
     page_frame,
+    with_instances,
 )
 from ui_driver import Driver
 
@@ -105,21 +106,17 @@ def test_the_shapes_panel_stays_inside_the_pane_at_every_layout(tmp_path, monkey
                                                                  layout):
     """The shape node selected: its panel in the pane, every control inside its right edge; a
     fractal's section drawn while the shape is one and gone once it is not."""
-    from hyperspace.field import NAMES
     from hyperspace.geometry import shape_index
 
     with build_rig(tmp_path) as r:
         d = _focus_rig(r, monkeypatch, layout)
         r.reg["shape.1.form"].set(shape_index(name))
-        r.reg["view.instances"].set(12)
-        r.reg["view.inst_layout"].set(NAMES.index("fcc"))
-        r.reg["view.inst_motion"].set(1)
         r.reg["shape.1.faces"].set(True)
         r.panel.select_graph_node("render:shape.1")
         d.run(d.wait(4))
         st = _st(r)
         assert ui_pane.showing(r.panel) == "selection" and r.panel.graph_selected == "render:shape.1"
-        for pid in ("shape.1.bright", "shape.1.position.x", "shape.1.rate.ZW", "view.inst_persp"):
+        for pid in ("shape.1.bright", "shape.1.position.x", "shape.1.rate.ZW", "shape.1.face_map"):
             d.rect(pid)                                  # drawn (raises if not)
         for pid in FRACTAL_CONTROLS if name in FRACTALS else ():
             d.rect(pid)
@@ -129,6 +126,32 @@ def test_the_shapes_panel_stays_inside_the_pane_at_every_layout(tmp_path, monkey
             r.reg["shape.1.form"].set(shape_index("24-cell"))
             d.run(d.wait(3))
             assert "shape.1.frac_detail" not in d.rects
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("layout", LAYOUTS)
+def test_the_instancing_nodes_panel_stays_inside_the_pane_at_every_layout(tmp_path, monkeypatch,
+                                                                         layout):
+    """An instancing node selected, every row up: its panel in the pane, every control inside
+    its right edge."""
+    from hyperspace.field import NAMES
+
+    with build_rig(tmp_path) as r:
+        with_instances(r.loaded_patch)
+        d = _focus_rig(r, monkeypatch, layout)
+        r.reg["instances.1.count"].set(12)
+        r.reg["instances.1.layout"].set(NAMES.index("fcc"))
+        r.reg["instances.1.motion"].set(1)
+        r.panel.select_graph_node("render:instances.1")
+        d.run(d.wait(4))
+        st = _st(r)
+        assert ui_pane.showing(r.panel) == "selection"
+        assert r.panel.graph_selected == "render:instances.1"
+        for pid in ("instances.1.count", "instances.1.layout", "instances.1.amplitude",
+                    "instances.1.phase", "instances.1.perspective"):
+            d.rect(pid)                                  # drawn (raises if not)
+        spills = _spills(d, st)
+        assert not spills, sorted(spills)
 
 
 def test_the_page_never_scrolls_and_the_canvas_keeps_its_width(tmp_path, monkeypatch):

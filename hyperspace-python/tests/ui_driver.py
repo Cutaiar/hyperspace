@@ -5,14 +5,14 @@ test guessed it was drawn.
 One driver for both places the panel draws:
 
 - the headless rig (`tests/test_ui_*.py`): ``Driver(step=lambda:
-  frame(panel))``, then ``d.run(d.click("view.inst_fit"))`` — `run` draws a
+  frame(panel))``, then ``d.run(d.click("instances.1.fit"))`` — `run` draws a
   frame for every step of the action;
 - the real app under Xvfb (a `tools/` demo): the actions are generators,
   one ``yield`` a frame, so the app's own loop steps them — call
   ``next(action)`` once a frame from a patched `Panel.draw`, after the draw.
 
 A control is found by what follows ``##`` in its imgui label (the param id,
-for every widget `ui.py` draws for a param: ``view.inst_fit``) or by its
+for every widget `ui.py` draws for a param: ``instances.1.fit``) or by its
 whole label, from the rectangles the last frame drew: `record` wraps
 imgui's widget functions to note each one's rect as it is drawn.
 

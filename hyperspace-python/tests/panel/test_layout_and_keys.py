@@ -331,3 +331,38 @@ def test_a_opens_the_add_menu_where_the_pointer_is(canvas, monkeypatch):
                                op="toggle"))
     d.run(d.move(on, 3), _tap_a(d), d.wait(2))
     assert st["menu"] is None
+
+
+def test_a_nodes_column_comes_from_its_cables_alone():
+    """Whatever its kind, a node sits one column past the deepest node feeding it; one fed
+    by nothing sits just left of what it feeds, and one with no cable in the first column."""
+    kinds = {"chan": "channel", "fx": "render", "out": "output", "lfo": "lfo", "dev": "device",
+             "idle": "macro"}
+    nodes = [graphview.VNode(nid, kind, nid) for nid, kind in kinds.items()]
+    links = {("chan", "fx"): 1.0, ("fx", "out"): 1.0, ("lfo", "out"): 1.0, ("dev", "lfo"): 1.0}
+    cols, _tops = graphview.flow(nodes, links, lambda n: graphview.HEAD_H)
+    assert cols == {"chan": 0, "fx": 1, "out": 2, "lfo": 1, "dev": 0, "idle": 0}
+
+
+def test_a_folded_group_is_laid_out_as_one_node():
+    """A folded group takes one place in the layout, past what feeds it; its members sit
+    from that corner, so its node (drawn at their top-left) lies over no other node."""
+    nodes = [graphview.VNode(nid, "render", nid) for nid in ("src", "low", "m1", "m2", "out")]
+    cables = [graphview.VCable(f"c{i}", f"rout:{a}", f"rin:{b}/image", kind="render")
+              for i, (a, b) in enumerate((("src", "m1"), ("m1", "m2"), ("m2", "out"),
+                                          ("low", "out")))]
+    for n in nodes:
+        n.ports = [graphview.VPort(f"rin:{n.id}/image", "image", "in"),
+                   graphview.VPort(f"rout:{n.id}", "out", "out")]
+    view = graphview.View(nodes=nodes, cables=cables)
+    view.pins = {p.id: (n.id, p.id) for n in nodes for p in n.ports}
+    by = {n.id: n for n in nodes}
+    view.groups = [graphview.VGroup("group.1", "g", members=[by["m1"], by["m2"]])]
+    lay = graphview.layout(view, collapsed=lambda nid: True)
+    corner = (min(lay.nodes[m][0] for m in ("m1", "m2")), min(lay.nodes[m][1] for m in ("m1", "m2")))
+    assert corner == lay.nodes["m1"] and corner[0] == graphview.COL_W     # one past `src`
+    assert lay.cols["out"] == 2                                           # the group is one column
+    box = (*corner, graphview.folded_height(view.groups[0]))
+    others = [(nid, *lay.nodes[nid], graphview.height(by[nid], collapsed=True))
+              for nid in ("src", "low", "out")]
+    assert apart([("group.1", *box), *others])

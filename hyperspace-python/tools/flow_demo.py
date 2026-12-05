@@ -66,8 +66,8 @@ def segments() -> list[Segment]:
                 planes=[False, True, True, False, False, False]),   # a 3D shape: 3D planes
         Segment("A field of marks", "nine instances on a grid, RIPPLE: the app's "
                 "instancing, on the new subject", 7.0,
-                {"shape": MARK, "bright": 1.2, "speed": 0.0, "instances": 9,
-                 "inst_motion": 3, "inst_amp": 0.3, "zoom": 0.45},
+                {"shape": MARK, "bright": 1.2, "speed": 0.0, "count": 9,
+                 "motion": 3, "amplitude": 0.3, "zoom": 0.45},
                 each=sway(0.7, 1.0), planes=STILL),
     ]
 

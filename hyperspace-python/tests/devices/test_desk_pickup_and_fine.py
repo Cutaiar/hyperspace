@@ -187,9 +187,9 @@ def test_a_layer_switch_jumps_knobs_to_the_layer_and_leaves_faders_to_pick_up(ri
     # flipped, never another's: the layer serial is per role
     r = build(entries())
     t = r.table
-    second = Binding("cc@launch:0:30", "view.inst_amp", "abs", layer="preset")
+    second = Binding("cc@launch:0:30", "instances.1.amplitude", "abs", layer="preset")
     t.add(second)
-    amp = r.reg["view.inst_amp"]
+    amp = r.reg["instances.1.amplitude"]
     push_port(r, LAUNCH, cc(30, round(amp.norm * 127)))    # on the value: caught
     assert second.caught
     io = r.devices.get("launch").io

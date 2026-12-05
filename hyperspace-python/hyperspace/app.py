@@ -76,6 +76,7 @@ if "PYGLFW_LIBRARY" not in os.environ:
 import glfw
 import moderngl
 import numpy as np
+import setproctitle
 from imgui_bundle import imgui
 
 from . import (
@@ -98,7 +99,6 @@ from . import (
     ui_kit,
     ui_media,
 )
-from . import field as field_mod
 from . import ghost as ghosts
 from . import graph as rgraph
 from . import undo as undos
@@ -1768,8 +1768,7 @@ def _space(h: Host, reg) -> None:
         return
     if shape is not None and not shape[1].bounded:        # Reset view: the space comes home
         shape[0].to_object(worlds.SHAPE, np.eye(4), sh.zoom, sh.pan)
-    off = (shape[0].offset_matrix(worlds.SHAPE)
-           if shape is not None and field_mod.takes_offset(view) else None)
+    off = shape[0].offset_matrix(worlds.SHAPE) if shape is not None else None
     if fractal.wants_inside(sh, box, off):
         zoom, pan = float(sh.zoom), tuple(sh.pan)
         fractal.go_inside(sh, reg, off)
@@ -1821,7 +1820,7 @@ def _drawn_off(h: Host, view):
     """The offset drawn after the shape (`shapeframe.drawn_offset`), for the
     dive's middle of the screen; None for a view with no dive or no offset."""
     sh = shape_of(view)
-    if _dive_of(sh) is None or not field_mod.takes_offset(view):
+    if _dive_of(sh) is None:
         return None
     shape = _shape_of(h.world)
     if shape is not None:
@@ -1836,8 +1835,7 @@ def _reroot_off_air(d, dt: float = 0.0) -> None:
     (`shapeframe.drawn_offset`), so the dive centres where it is drawn."""
     view = d.view
     sh = shape_of(view)
-    off = (shapeframe.drawn_offset(sh)
-           if _dive_of(sh) is not None and field_mod.takes_offset(view) else None)
+    off = shapeframe.drawn_offset(sh) if _dive_of(sh) is not None else None
     sh.reroot(d.reg, off, dt, view)
 
 
@@ -2794,5 +2792,21 @@ def main(argv: list[str] | None = None) -> None:
     _restore_quit_signals(quitting)
 
 
-if __name__ == "__main__":
+PROCESS_NAME = "Hyperspace"
+
+
+def run() -> None:
+    """The console entry point: the process named, then `main`.
+
+    Named so that `ps`, `pgrep -x`, `pkill -x` and `killall` find Hyperspace
+    where they would find python. The name macOS gives the app itself (the Dock,
+    ⌘-Tab) is the interpreter's and stays python. Set here and not in `main`, so a
+    tool that calls `main` inside its own process keeps its own name. A restart
+    execs this entry point again, and the new image names itself the same way.
+    The title replaces the whole command line `ps` prints, flags included."""
+    setproctitle.setproctitle(PROCESS_NAME)
     main()
+
+
+if __name__ == "__main__":
+    run()

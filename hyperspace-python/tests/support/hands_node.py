@@ -33,8 +33,9 @@ def _draw(ctx, r, vs, frames=4, t0=2.0):
     """`frames` frames of `draw_outputs`; each target view's picture."""
     s = scene_view()
     shape_of(s).lines, shape_of(s).bright = True, 1.6
-    if getattr(r, "_no_shape", False):
-        s.instances = 0
+    if getattr(r, "_no_shape", False):              # (no stroke and no face: nothing drawn)
+        sh = shape_of(s)
+        sh.lines = sh.points = sh.faces = False
     for k in range(frames):
         shape_of(s).ang = [a + 0.05 for a in shape_of(s).ang]
         r.draw_outputs(s, W, H, 1.0, vs, t_now=t0 + k / 30)
