@@ -9,7 +9,7 @@ from support.graph_faces import _faces, _fbo, _px
 
 from hyperspace import graph as G
 from hyperspace.fx import FxChain, FxState
-from hyperspace.view import SHAPE, ShapeState
+from hyperspace.view import SHAPE, ShapeState, shape_of
 from tools.migration.graphmigrate import wired_wiring
 
 W, H = 64, 48
@@ -160,7 +160,7 @@ def face_frame(ctx, fx: FxState, frames: int = 3, pattern: int = 2, faces: tuple
     r = Renderer(ctx, fx=fx)
     r.wiring = wired_wiring(faces_run(*faces))
     s = ViewState(pattern=pattern, nodes={SHAPE: ShapeState(form=10, faces=True, bright=1.3)})
-    s.ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
+    shape_of(s).ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
     for k in range(frames):
         fbo.use()
         ctx.viewport = (0, 0, FW, FH)

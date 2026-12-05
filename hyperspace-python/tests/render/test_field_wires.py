@@ -11,7 +11,7 @@ from support.graph_faces import _faces, _fbo, _px
 from hyperspace import fx
 from hyperspace import graph as G
 from hyperspace.fx import FxChain, FxState
-from hyperspace.view import SHAPE, ShapeState
+from hyperspace.view import SHAPE, ShapeState, shape_of
 from tools.migration.graphmigrate import wired_wiring
 
 from ._12 import (
@@ -311,7 +311,7 @@ def test_every_field_maker_shows_on_the_faces(ctx, name):
     r = Renderer(ctx, fx=st)
     r.wiring = wired_wiring(G.Wiring(wires=tuple(wires)))
     s = ViewState(pattern=2, nodes={SHAPE: ShapeState(form=10, faces=True, bright=1.3)})
-    s.ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
+    shape_of(s).ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
     for k in range(3):
         fbo.use()
         ctx.viewport = (0, 0, FW, FH)

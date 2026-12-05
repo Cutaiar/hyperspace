@@ -493,8 +493,9 @@ class GraphSection:
             if changed:
                 declare_fx(reg, self.fx, changed)
         # each node of an id-rule kind its params, by its entry — reached
-        # or not, so an unwired node keeps its knobs — and each keyed node
-        # its black is clear, by the section's `keys`
+        # or not, so an unwired node keeps its knobs —, each keyed node
+        # its black is clear, by the section's `keys`, and the nodes every
+        # deck has whatever the section names (`NodeParams.always`: the shape)
         for kind, kept in NODE_PARAMS.items():
             declare_nodes(reg, kind, [*kept.always, *names.get(kind, [])])
         # each scene past the first's eye, by its entry, as a matte's

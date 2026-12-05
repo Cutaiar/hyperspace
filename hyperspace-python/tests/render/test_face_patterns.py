@@ -127,7 +127,7 @@ def face_frame(ctx, fx: FxState, frames: int = 3, pattern: int = 2, faces: tuple
     r = Renderer(ctx, fx=fx)
     r.wiring = wired_wiring(faces_run(*faces))
     s = ViewState(pattern=pattern, nodes={SHAPE: ShapeState(form=10, faces=True, bright=1.3)})
-    s.ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
+    shape_of(s).ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
     for k in range(frames):
         fbo.use()
         ctx.viewport = (0, 0, W, H)
@@ -451,7 +451,7 @@ def test_with_nothing_on_the_faces_no_face_pass_runs_and_the_frame_is_the_old_on
     from hyperspace.render import FACE_PIC, Renderer
 
     card = _card()
-    views = ({"pattern": 2}, {"pattern": 5, "shape": 10},
+    views = ({"pattern": 2}, {"pattern": 5, "form": 10},
              {"bitmap": card, "media_scale": 0.9}, {"bitmap": card, "pattern": 2, "media_mode": 1},
              {"pattern": 2, "instances": 4, "zoom": 0.6, "inst_motion": 1},
              {"pattern": 3, "lines": True, "points": True, "cut_through": False})
@@ -771,7 +771,7 @@ def test_half_opaque_faces_under_opaque_media_never_cover_fully(ctx):
     def alpha(k):
         r = _carded(Renderer(ctx), card)
         r.bg_alpha, r.cut_through = 0.0, False
-        a = _fdraw(ctx, r, _face_view(card, shape=26, faces_opacity=k))[..., 3]
+        a = _fdraw(ctx, r, _face_view(card, form=26, faces_opacity=k))[..., 3]
         return int(a.max())
 
     assert alpha(0.0) < alpha(0.5) < 240

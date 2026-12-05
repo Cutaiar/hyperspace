@@ -11,7 +11,7 @@ import time
 import numpy as np
 
 from hyperspace.fx import FX_DIR, FxChain, FxState
-from hyperspace.view import SHAPE, ShapeState
+from hyperspace.view import SHAPE, ShapeState, shape_of
 from tools.migration.graphmigrate import wired_wiring, wiring_of
 
 # ---------------------------------------------------------------- the frame
@@ -40,7 +40,7 @@ def render(ctx, fx: FxState, frames: int = 3, dream=None) -> np.ndarray:
     r.fx.dream_source = dream               # the dream's worker, a fake
     r.wiring = wired_wiring(wiring_of(fx))  # the run the effects on make, as a load
     s = ViewState(pattern=2, nodes={SHAPE: ShapeState(form=10, faces=True, bright=1.3)})
-    s.ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
+    shape_of(s).ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
     for k in range(frames):
         fbo.use()
         ctx.viewport = (0, 0, FW, FH)
@@ -64,7 +64,7 @@ def frame(ctx, fx: FxState, frames: int = 3) -> np.ndarray:
     r = Renderer(ctx, fx=fx)
     r.wiring = wiring_of(fx)        # its run, as a load lands it
     s = ViewState(pattern=2, nodes={SHAPE: ShapeState(form=10, faces=True, bright=1.3)})
-    s.ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
+    shape_of(s).ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
     for k in range(frames):
         fbo.use()
         ctx.viewport = (0, 0, FW, FH)

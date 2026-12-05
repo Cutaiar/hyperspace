@@ -1,9 +1,11 @@
-"""The view — the live object the shape's params (`shape.1.*`) and the faces' write.
+"""The view — the deck's live look, which its params write and the renderer reads.
 
-`ViewState` mirrors the reference's S object (its render-relevant fields),
-holds every id-rule node's and effect node's state in its one store (`ViewState.nodes`, the
-id rule below), and is the thing `Renderer.draw` reads; `integrate` is the one direct
-writer of `ang` (ARCHITECTURE §3.2, "object writer"). It lives here, apart
+`ViewState` holds every node's state in its one store (`ViewState.nodes`,
+the id rule below) — the shape node's a `ShapeState` (`shape_of`), an
+id-rule node's, an effect node's — and beside it the copies', the faces
+pattern's and the first scene's eye; it is the thing `Renderer.draw`
+reads. `integrate` is the one direct writer of the shape's `ang`
+(ARCHITECTURE §3.2, "object writer"). It lives here, apart
 from render.py, so that the registry, the library and every test that
 wants the plain dataclass can have it without importing moderngl.
 render.py re-exports it.

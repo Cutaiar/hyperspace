@@ -53,7 +53,9 @@ def _empty(**kw):
     """A view with nothing of the shape drawn."""
     from hyperspace.view import ViewState
 
-    return ViewState(**kw, nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)})
+    nodes = kw.pop("nodes", {})
+    return ViewState(**kw, nodes={SHAPE: ShapeState(lines=False, points=False, faces=False),
+                                  **nodes})
 
 
 class Playing(Still):

@@ -34,7 +34,7 @@ from hyperspace.hands import HandSettings, HandsIO
 from hyperspace.overlay import Output
 from hyperspace.params import build_registry
 from hyperspace.render import Renderer
-from hyperspace.view import SHAPE, DelayState, ShapeState, ViewState
+from hyperspace.view import SHAPE, DelayState, ShapeState, ViewState, shape_of
 
 from ._1 import (
     VIEW,
@@ -214,7 +214,7 @@ def test_a_face_pass_that_raises_leaves_the_frame_and_the_window_bound(ctx):
     with pytest.raises(RuntimeError, match="one bad frame"):
         r.draw(s, 160, 100, t_now=1.0)
     assert ctx.fbo is win and ctx.viewport == (0, 0, 160, 100) and r._pic is None   # …and taken back
-    s.ang = [a + 0.4 for a in s.ang]
+    shape_of(s).ang = [a + 0.4 for a in shape_of(s).ang]
     r.draw(s, 160, 100, t_now=2.0)
     assert ctx.fbo is win and np.abs(pixels(win) - before).mean() > 0.2
     win.release()
@@ -479,7 +479,7 @@ def test_backend_error_is_reported_not_raised():
 def _frames(ctx, r, f, n):
     s = scene_view()
     for k in range(n):
-        s.ang = [a + 0.05 for a in s.ang]
+        shape_of(s).ang = [a + 0.05 for a in shape_of(s).ang]
         f.use()
         ctx.viewport = (0, 0, W, H)
         r.draw(s, W, H, t_now=2.0 + k / 60)
@@ -601,11 +601,11 @@ def test_every_exit_of_draw_outputs_leaves_the_window_bound(ctx, case):
             raise RuntimeError("one bad frame")
 
         r.draw_posed = once
-        s.ang = [a + 0.3 for a in s.ang]
+        shape_of(s).ang = [a + 0.3 for a in shape_of(s).ang]
         with pytest.raises(RuntimeError):
             r.draw(s, 160, 100, t_now=1.0)
         assert ctx.fbo is win
-        s.ang = [a + 0.3 for a in s.ang]
+        shape_of(s).ang = [a + 0.3 for a in shape_of(s).ang]
         r.draw(s, 160, 100, t_now=2.0)
         assert ctx.fbo is win
         assert np.abs(pixels(win) - before).mean() > 0.5, "the next frame must reach the window"
@@ -617,7 +617,7 @@ def test_every_exit_of_draw_outputs_leaves_the_window_bound(ctx, case):
         s = _history_view()
         prev = None
         for k in range(3):
-            s.ang = [a + 0.3 for a in s.ang]
+            shape_of(s).ang = [a + 0.3 for a in shape_of(s).ang]
             r.draw(s, 160, 100, t_now=float(k))
             assert ctx.fbo is win, f"frame {k} left framebuffer {ctx.fbo.glo} bound"
             assert ctx.viewport == (0, 0, 160, 100)

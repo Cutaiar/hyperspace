@@ -6,7 +6,7 @@ from __future__ import annotations
 import numpy as np
 from support.outputs import with_echoes
 
-from hyperspace.view import SHAPE, ShapeState, ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
 from tools.migration.graphmigrate import wired_wiring
 
 VIEW = {"ang": [0.3, 0.7, 1.1, 0.5, 0.9, 1.3], "yaw": 0.4, "pitch": 0.25}
@@ -33,8 +33,9 @@ def face_view(bitmap="", **kw) -> ViewState:
                                                                faces=True, lines=False,
                                                                points=False, bright=2.0, zoom=1.6)})
     s.media = 1 if bitmap else 0
+    shape = shape_of(s)
     for k, v in kw.items():
-        setattr(s, k, v)
+        setattr(shape if hasattr(shape, k) else s, k, v)
     return s
 
 
@@ -74,7 +75,7 @@ def fdraw(ctx, r, s, w=FW, h=FH, t=2.0, frames=1, spin=0.0, samples=0):
     wire(r, s)
     win = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h), 4, samples=samples)])
     for k in range(frames):
-        s.ang = [a + spin for a in s.ang]
+        shape_of(s).ang = [a + spin for a in shape_of(s).ang]
         win.use()
         ctx.viewport = (0, 0, w, h)
         r.draw(s, w, h, t_now=t + k / 30)
