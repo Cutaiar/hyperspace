@@ -827,6 +827,16 @@ class Install:
             docs.append((group, name, doc, laid))
         return docs
 
+    def check(self, doc: dict, where: str) -> None:
+        """Refuse a show whose modules won't land — a layout that won't read —
+        in words naming `where` and the module: the one check every road
+        that applies a show takes (`load`, `Library.attach`) before anything
+        lands."""
+        try:
+            self._module_docs(dict(doc.get("modules") or {}))
+        except LibraryError as e:
+            raise LibraryError(f"{where}: {e}") from e
+
     def _apply(self) -> list[str]:
         """Push the document's meta controller into the registry; returns unknown
         ids. A module's `layout` lands first (a project saved on eight
@@ -1291,10 +1301,7 @@ class Install:
         else:
             path = self.path_for(name)
         doc = _read_json(path)
-        try:                                          # a module that won't land: refused whole
-            self._module_docs(dict(doc.get("modules") or {}))
-        except LibraryError as e:
-            raise LibraryError(f"{path.name}: {e}") from e
+        self.check(doc, path.name)
         # the file is read, nothing replaced yet: one step on the meta controller's
         # stack for the show; the startup loadable patch it brings up is a load, a step
         # on its deck's (undo.py)
@@ -1720,8 +1727,14 @@ class Library:
         # app started — is the fresh layout `Install.new` goes back to
         self._fresh_extra = {g: hook() for g, hook in self._extra_hooks.items()}
         self._defaults.clear()
-        missing = self.install._apply()
-        self.report(missing, self.install.name)
+        pr = self.install
+        try:                       # the remembered show, read before its hooks were here
+            pr.check({"modules": pr.modules}, pr.path.name if pr.path else pr.name)
+        except LibraryError as e:  # launch on an untitled show; the file stays as it is
+            self.error = f"library: {e}"
+            pr._take({"schema": INSTALL_SCHEMA, "name": UNTITLED}, None)
+        missing = pr._apply()
+        self.report(missing, pr.name)
         return missing
 
     def _fresh_layouts(self) -> None:

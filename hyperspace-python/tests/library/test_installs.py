@@ -1,11 +1,18 @@
 """Installs: save and open, launch, home, the bank's length, the launch playlist."""
 
 import json
+from types import SimpleNamespace
 
 import pytest
+from conftest import opened_last
 
 from hyperspace import library, playlist
+from hyperspace.analysis import Analyser
+from hyperspace.analyzer import Analyzer
+from hyperspace.control import Control
 from hyperspace.library import INSTALL_SCHEMA, Library, LibraryError
+from hyperspace.params import build_registry
+from hyperspace.view import ViewState
 from tools.migration.shows import install_doc
 
 from ._3 import band, make
@@ -140,6 +147,35 @@ def test_an_install_whose_module_layout_wont_read_is_refused_whole(tmp_path):
     assert (chain.layout(), rig.reg.snapshot(), lib.install.name,
             lib.current("band")) == before
     assert path.read_text() == text
+
+
+def test_a_launch_on_a_remembered_install_whose_module_layout_wont_read_opens_untitled(tmp_path):
+    """The show a launch reopens takes the same check as a load: refused in
+    words, the launch carries on untitled on six bands, the file untouched."""
+    rig = make(tmp_path)
+    lib, control, _chain = _eight_bands(rig)
+    band(tmp_path, "Balanced")
+    control.add_band()
+    control.add_band()
+    lib.save_as("band", "Eight")
+    path = lib.install.save("Wide")
+    doc = json.loads(path.read_text())
+    inline = lib.read("band", "Eight")
+    del inline["layout"]["bands"][7]["q"]
+    doc["modules"]["band"] = inline
+    path.write_text(json.dumps(doc))
+    text = path.read_text()
+
+    chain = Analyzer(Analyser())
+    control = Control(chain)
+    launch = Library(opened_last(tmp_path, "wide"), period=0.0)
+    reg = build_registry(ViewState(), control, SimpleNamespace(chain=chain), launch.install)
+    launch.on_layout("band", control.apply_layout, control.layout_values)
+    launch.extra("band", lambda: {"layout": chain.layout()})
+    launch.attach(reg)
+    assert launch.install.name == library.UNTITLED and launch.install.path is None
+    assert "wide.json: analyzer/Eight: layout" in launch.error
+    assert chain.n == 6 and path.read_text() == text
 
 
 def test_the_bank_is_written_to_its_last_filled_slot_and_never_fewer_than_eight():
