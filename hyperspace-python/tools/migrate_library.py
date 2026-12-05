@@ -550,6 +550,23 @@ def install_plan(library: Path) -> tuple[list[InstallMove], list[str]]:
             if folder:
                 by_leaf.setdefault(fold(leaf), []).append(listed)
 
+        def blocked(n: str) -> str | None:
+            """Why `n` would name another patch after the run: it is a patch of
+            `presets/` whose place in `loadable/` holds a different file, which
+            `folder_move` leaves where it is (so `n` would open that one). None when it
+            lands, or names no patch of `presets/`."""
+            if moved is None:
+                return None
+            got = moved.path_of(GROUP, n, loose=True)
+            if got is None:
+                return None
+            rel = got.relative_to(Path(machine) / "moved" / LOADABLE)
+            src, dest = library / OLD_LOADABLE / rel, library / LOADABLE / rel
+            if dest.exists() and dest.read_bytes() != src.read_bytes():
+                return (f"{OLD_LOADABLE}/{rel.as_posix()} cannot move: {LOADABLE}/"
+                        f"{rel.as_posix()} is another patch")
+            return None
+
         def lift(n: str, where: str, said: list[str]) -> str:
             """`n` as the run leaves it: itself when it names a file (or has a
             folder of its own), else its one folder-qualified name, said."""
@@ -577,6 +594,13 @@ def install_plan(library: Path) -> tuple[list[InstallMove], list[str]]:
                 new["startup"] = lift(new["startup"], "startup", said)
             new["bank"] = [lift(n, f"slot {k + 1}", said) if n else n
                            for k, n in enumerate(new.get("bank") or [])]
+            # a name that would land on another patch: the show waits for the next run
+            clash = sorted({why for n in [new.get("startup"), *new["bank"]] if n
+                            for why in [blocked(n)] if why})
+            if clash:
+                left.append(f"{path.name}: {'; '.join(clash)} — the show is left as it is; "
+                            "move or rename one of them, then run again")
+                continue
             start = new.get("startup")
             if start and not found(start) and not by_leaf.get(fold(start)):
                 said.append(f"its startup {start!r} names no file: cleared")

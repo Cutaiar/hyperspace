@@ -463,3 +463,38 @@ def test_a_current_files_placements_and_echo_entries_are_left_out_wires_as_they_
     assert len(got.notes) == 2
     spec = G.read_graph(got.doc["graph"])
     assert spec.notes == () and [w.to_json() for w in spec.wires] == wires
+
+
+def test_a_show_whose_patch_cannot_move_waits_for_the_next_run(tmp_path, monkeypatch):
+    """Two different patches at one relative file name, `presets/party/intro.json`
+    and `loadable/party/intro.json`: the old one cannot move, so the show naming it
+    is not converted (its name would open the other patch) and the run says so. Once
+    the other is moved aside, the next run converts the show onto the right patch."""
+    tool = _tool()
+    lib = tmp_path / "lib"
+    for folder, name in (("presets", "Intro"), ("loadable", "Other Look")):
+        (lib / folder / "party").mkdir(parents=True)
+        (lib / folder / "party" / "intro.json").write_text(json.dumps({
+            "schema": "hyperspace.preset/2", "name": name, "values": {}, "routes": [],
+            "desk": [], "macros": {}}))
+    (lib / "projects").mkdir()
+    show = lib / "projects" / "room.hyp.json"
+    show.write_text(json.dumps({"schema": "hyperspace.project/3", "name": "room",
+                                "startup": "Intro", "bank": ["Intro"], "session": {}}))
+    monkeypatch.setenv("HYPERSPACE_HOME", str(tmp_path / "machine"))
+    moves, left = tool.install_plan(lib)
+    assert moves == [] and any("presets/party/intro.json cannot move" in w for w in left)
+    assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
+                     running=_closed) == 1
+    assert show.is_file() and not (lib / "installs" / "room.json").exists()
+    assert (lib / "presets" / "party" / "intro.json").is_file()
+    # the other patch moved aside: the next run converts the show
+    (lib / "loadable" / "party" / "intro.json").rename(lib / "loadable" / "party" / "other.json")
+    assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
+                     running=_closed) == 0
+    doc = json.loads((lib / "installs" / "room.json").read_text())
+    assert doc["startup"] == "party/Intro" and doc["bank"][0] == "party/Intro"
+    from hyperspace import headless
+    app = headless.make_app(lib, machine=tmp_path / "other")
+    got = app.lib.path_of("loadable", "party/Intro")
+    assert got is not None and json.loads(got.read_text())["name"] == "Intro"
