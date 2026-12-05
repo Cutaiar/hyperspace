@@ -383,3 +383,73 @@ def test_a_path_the_shared_list_names_is_lifted_only_if_it_is_an_old_calibration
     assert out.count("outside this Mac's home and the library") == 2
     assert (home / "notes.json").read_text() == other
     assert (elsewhere / "hands.json").read_text() == away
+
+
+def _unseeded(tmp_path, monkeypatch, name="machine", lib_name="Drive"):
+    """A Mac that has not seeded, on old tables naming a custom MIDI port, its config
+    pointing at a library with a loadable folder."""
+    home, lib = tmp_path / name, tmp_path / lib_name
+    (lib / "loadable").mkdir(parents=True)
+    home.mkdir()
+    monkeypatch.setenv("HYPERSPACE_HOME", str(home))
+    text = f'[library]\npath = "{lib}"\n[midi]\nport = "Box"\n'
+    (home / "config.toml").write_text(text)
+    return home, lib, text
+
+
+def test_a_seed_whose_shared_write_fails_is_done_whole_by_the_next_run(tmp_path, monkeypatch):
+    from hyperspace import devicelist
+
+    tool = _tool()
+    home, lib, text = _unseeded(tmp_path, monkeypatch)
+    (lib / devicelist.FILE).write_text(devicelist._text([{"role": "pad", "kind": "gamepad"}]))
+    put = machine._put
+
+    def denied(path, data):
+        if path.name == devicelist.FILE:
+            raise PermissionError("read-only")
+        put(path, data)
+
+    monkeypatch.setattr(machine, "_put", denied)
+    assert tool.main(["--apply", "--closed"], picture=same_picture, running=_closed) == 1
+    assert (home / "config.toml").read_text() == text            # nothing of the chain landed
+    assert not (home / devicelist.HERE).exists()
+    monkeypatch.setattr(machine, "_put", put)
+    assert tool.main(["--apply", "--closed"], picture=same_picture, running=_closed) == 0
+    roles = {e["role"]: e for e in json.loads((lib / devicelist.FILE).read_text())["devices"]}
+    assert roles["apc40"]["port"] == "Box" and (home / devicelist.HERE).exists()
+    assert "error" not in config.load(home / "config.toml")
+
+
+def test_the_seed_goes_only_to_the_library_the_config_names(tmp_path, monkeypatch, capsys):
+    from hyperspace import devicelist
+
+    tool = _tool()
+    home, live, text = _unseeded(tmp_path, monkeypatch, lib_name="Live")
+    archive = tmp_path / "Archive"
+    (archive / "loadable").mkdir(parents=True)
+    assert tool.main(["--library", str(archive), "--apply", "--closed"], picture=same_picture,
+                     running=_closed) == 1
+    assert f"this Mac's device seed goes to {live}" in capsys.readouterr().out
+    assert (home / "config.toml").read_text() == text and not (home / devicelist.HERE).exists()
+    assert not (archive / devicelist.FILE).exists() and not (live / devicelist.FILE).exists()
+    assert tool.main(["--apply", "--closed"], picture=same_picture, running=_closed) == 0
+    assert "Box" in (live / devicelist.FILE).read_text()
+
+
+def test_a_missing_shared_list_is_made_from_this_macs_copy_and_the_seed(tmp_path, monkeypatch):
+    from hyperspace import devicelist
+
+    tool = _tool()
+    home, lib, _ = _unseeded(tmp_path, monkeypatch)
+    edge = {"role": "edge", "kind": "gamepad", "controller": "edge"}
+    (home / devicelist.COPY).write_text(devicelist._text([edge], library=str(lib)))
+    assert tool.main(["--apply", "--closed"], picture=same_picture, running=_closed) == 0
+    made = json.loads((lib / devicelist.FILE).read_text())["devices"]
+    assert made[0] == edge and [e["role"] for e in made] == ["edge", "apc40"]
+    # a copy marked held is a launch's defaults, not a list: the whole old seed instead
+    home2, lib2, _ = _unseeded(tmp_path, monkeypatch, name="machine2", lib_name="Drive2")
+    (home2 / devicelist.COPY).write_text(devicelist._text([edge], held=True))
+    assert tool.main(["--apply", "--closed"], picture=same_picture, running=_closed) == 0
+    assert [e["role"] for e in json.loads((lib2 / devicelist.FILE).read_text())["devices"]] == [
+        "pad", "apc40", "leap", "bridge"]

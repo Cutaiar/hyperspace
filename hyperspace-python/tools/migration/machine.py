@@ -60,6 +60,9 @@ class Lift:
     new: bytes
     where: str                   # "home" or "library": the backup's folder
     notes: list[str] = field(default_factory=list)
+    # a step of an ordered whole ("seed": the shared list, this Mac's mark, the config):
+    # once one of a chain fails, the rest of it is not written
+    chain: str = ""
 
 
 # ---------------------------------------------------------------- config.toml
@@ -340,26 +343,67 @@ def old_seed(data: dict) -> tuple[list[dict], dict[str, bool]]:
     return seed, here
 
 
-def seed_lifts(data: dict, home: Path, library: Path | None) -> tuple[list[Lift], str]:
+def _usable_copy(home: Path) -> list[dict] | None:
+    """This Mac's copy of the shared list (``devices.last.json``) as a launch with no
+    shared file starts from: its entries and the adopts not yet written, unless the copy
+    is marked ``held`` (a launch that read only defaults) or doesn't read."""
+    from hyperspace import devicelist
+    try:
+        doc = json.loads((home / devicelist.COPY).read_bytes())
+    except (OSError, ValueError):
+        return None
+    if (not isinstance(doc, dict) or doc.get("schema") != devicelist.SCHEMA
+            or not isinstance(doc.get("devices"), list) or doc.get("held") is True):
+        return None
+    raw = [dict(e) for e in doc["devices"] if isinstance(e, dict)]
+    for w in doc.get("unwritten", ()):
+        e = w.get("entry") if isinstance(w, dict) else None
+        if isinstance(e, dict) and "role" in e and not any(
+                str(r.get("role", "")) == str(e["role"]) for r in raw):
+            raw.append(dict(e))
+    return raw
+
+
+def seed_root(cfg: dict, home: Path) -> Path:
+    """The library a launch on `cfg` (a config that reads) opens its device list in, by
+    `DeviceList.open`'s rule."""
+    from hyperspace import devicelist, sharedfile
+    lp = cfg.get("library", {}).get("path", "")
+    root, _ = sharedfile.library_root(lp, False, home / devicelist.COPY, home, devicelist.FILE)
+    return root
+
+
+def seed_lifts(data: dict, home: Path, library: Path | None, cfg: dict
+               ) -> tuple[list[Lift], str]:
     """This Mac's one seed of the shared device list, done here for a config whose old
     device tables become `[[devices]]` entries: the app seeds a listed config with every
     entry, where the old tables added only what they changed from the defaults. So the
-    tool adds that to ``<library>/devices.json`` (the whole old seed where there is no
-    list yet; on a role in both, the file's stands) and writes ``<home>/devices.here.json``,
-    the mark that this Mac has seeded, with what its tables said of on and off. Nothing
-    when there are no old tables, a list beside them, or this Mac has seeded already.
-    ([], why) when the seed has to wait: the library away or its list unreadable, and
-    then the config is not lifted either, and its old tables stay where the tool finds them again."""
+    tool adds that to the device list of the library a launch on the lifted config `cfg`
+    opens (`seed_root`), and writes ``<home>/devices.here.json``, the mark that this Mac
+    has seeded, with what its tables said of on and off. The list it adds to is the shared
+    file, else this Mac's usable copy (`_usable_copy`), else none (the whole old seed); on
+    a role in both, the list's stands. Nothing when there are no old tables, a list
+    beside them, or this Mac has seeded already.
+
+    The steps are one chain, written in order (`Lift.chain`): the list, then the mark,
+    then the config (`plan` adds it); a step that fails stops the rest, so a run after it
+    finds the old tables and does the seed again. ([], why) when the seed has to wait:
+    the library away, its list unreadable, or this run's library not the one the config
+    names; then the config is not lifted either."""
     from hyperspace import devicelist
     tables = [s for s, *_ in OLD_TABLES if s in data]
     here_path = home / devicelist.HERE
     if not tables or "devices" in data or here_path.exists():
         return [], ""
-    if library is None or not library.is_dir():
+    root = seed_root(cfg, home)
+    if library is not None and root.resolve() != library.resolve():
+        return [], (f"this Mac's device seed goes to {root}, the library its config names, "
+                    f"and this run's is {library}: run the tool against {root}")
+    if library is None or not root.is_dir():
         return [], ("this Mac's device seed needs the library: run the tool again with the "
                     "library there")
     seed, said = old_seed(data)
-    path = library / devicelist.FILE
+    path = root / devicelist.FILE
     lifts: list[Lift] = []
     try:
         old = path.read_bytes()
@@ -372,20 +416,26 @@ def seed_lifts(data: dict, home: Path, library: Path | None) -> tuple[list[Lift]
             raw, doc = devicelist._parse(old)
         except ValueError as e:
             return [], f"{path} does not read ({e}): this Mac's device seed waits for it"
+        more = {k: v for k, v in doc.items() if k not in ("schema", "devices")}
+        whence = "this Mac's seed adds"
+    else:
+        raw, more = _usable_copy(home), {}
+        whence = "made from this Mac's copy of the list, and its seed adds"
+    if raw is None:
+        new, said_new = seed, [e["role"] for e in seed]
+        whence = "made from this Mac's old tables:"
+    else:
         roles = {str(e.get("role", "")) for e in raw}
         add = [e for e in seed if e not in devicelist.DEFAULTS and e["role"] not in roles]
-        if add:
-            more = {k: v for k, v in doc.items() if k not in ("schema", "devices")}
-            lifts.append(Lift(path, old, devicelist._text([*raw, *add], **more).encode(),
-                              "library", [f"this Mac's seed adds {', '.join(e['role'] for e in add)}"]))
-    else:
-        lifts.append(Lift(path, old, devicelist._text(seed).encode(), "library",
-                          [f"made from this Mac's old tables ({', '.join(e['role'] for e in seed)})"]))
+        new, said_new = [*raw, *add], [e["role"] for e in add]
+    if new != (raw if old else None):
+        lifts.append(Lift(path, old, devicelist._text(new, **more).encode(), "library",
+                          [f"{whence} {', '.join(said_new) or 'nothing'}"], chain="seed"))
     here = json.dumps({"schema": devicelist.HERE_SCHEMA, "on": said}, indent=2) + "\n"
     lifts.append(Lift(here_path, b"", here.encode(), "home",
                       ["this Mac's device seed done" + (
                           f" (on or off: {', '.join(f'{r} {v}' for r, v in said.items())})"
-                          if said else "")]))
+                          if said else "")], chain="seed"))
     return lifts, ""
 
 
@@ -401,12 +451,14 @@ def plan(home: Path, library: Path | None) -> tuple[list[Lift], list[str]]:
             text = old.decode("utf-8")
             new, notes = config_text(text)
             if new.encode() != old:
-                seed, why = seed_lifts(tomllib.loads(text), home, library)
+                seed, why = seed_lifts(tomllib.loads(text), home, library,
+                                       config.loads(new, cfg_path))
                 if why:
                     problems.append(f"{cfg_path}: not migrated ({why})")
                 else:
                     lifts += seed
-                    lifts.append(Lift(cfg_path, old, new.encode(), "home", notes))
+                    lifts.append(Lift(cfg_path, old, new.encode(), "home", notes,
+                                      chain="seed" if seed else ""))
         except (UnicodeDecodeError, ValueError) as e:
             problems.append(f"{cfg_path}: not migrated ({e})")
     # every hands entry's calibration: the config's seed, the shared device list the app
@@ -486,8 +538,9 @@ def _backup_path(folder: Path, path: Path, home: Path | None) -> Path:
 def write(lifts: list[Lift], home: Path) -> tuple[Path | None, list[str]]:
     """Each file first copied into ``<home>/machine-backup-<stamp>/<where>/`` (a
     home file under its path there, `_backup_path`),
-    then written whole; (the backup folder, a line per file that failed). A file
-    whose copy fails is not written."""
+    then written whole (`_put`), in order; (the backup folder, a line per file that
+    failed). A file whose copy fails is not written, and once a step of a chain
+    (`Lift.chain`) fails, the rest of that chain is not written either."""
     if not lifts:
         return None, []
     stamp = time.strftime("%Y%m%d-%H%M%S")
@@ -497,7 +550,12 @@ def write(lifts: list[Lift], home: Path) -> tuple[Path | None, list[str]]:
         dest = home / f"{BACKUP_PREFIX}{stamp}-{k}"
         k += 1
     problems: list[str] = []
+    failed: set[str] = set()
     for lift in lifts:
+        if lift.chain and lift.chain in failed:
+            problems.append(f"{lift.path}: not written (an earlier step of the {lift.chain} "
+                            "failed: run the tool again)")
+            continue
         try:
             if lift.old:                # (a file made new has nothing to keep)
                 kept = _backup_path(dest / lift.where, lift.path,
@@ -506,12 +564,22 @@ def write(lifts: list[Lift], home: Path) -> tuple[Path | None, list[str]]:
                 shutil.copy2(lift.path, kept)
         except OSError as e:
             problems.append(f"{lift.path}: not written, no backup ({e})")
+            failed.add(lift.chain)
             continue
-        tmp = lift.path.with_name(lift.path.name + ".migrate.tmp")
         try:
-            tmp.write_bytes(lift.new)
-            tmp.replace(lift.path)
+            _put(lift.path, lift.new)
         except OSError as e:
-            tmp.unlink(missing_ok=True)
             problems.append(f"{lift.path}: not written ({e})")
+            failed.add(lift.chain)
     return dest, problems
+
+
+def _put(path: Path, data: bytes) -> None:
+    """`data` as the whole of `path`, through a file beside it; an OSError if not."""
+    tmp = path.with_name(path.name + ".migrate.tmp")
+    try:
+        tmp.write_bytes(data)
+        tmp.replace(path)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+        raise
