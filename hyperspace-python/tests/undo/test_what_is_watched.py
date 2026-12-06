@@ -93,11 +93,13 @@ def test_the_clock_and_integrated_state_are_not_watched(rig):
     rig.deck.lfos.set([1])
     for pid in ("shape.1.phase.XY", "tempo.bpm", "tempo.nudge", "ui.page", "ui.panel",
                 "output.fullscreen", "output.monitor", "band.select", "band.sel.thr",
-                "preset.select", "band.preset", "desk.shift", "audio.mic", "edit.undo"):
+                "preset.select", "band.preset", "band.ctl.0.thr", "desk.shift", "audio.mic",
+                "edit.undo"):
         assert pid in reg and not undo.watched(reg[pid]), pid
     params.declare_nodes(reg, "hands", ["hands.1"])     # a hands node the graph holds
-    for pid in ("shape.1.bright", "master.gain", "hands.smooth", "hands.1.on", "hands.mirror",
-                "output.bg", "shape.1.orientation.y", "band.0.thr", "macro.1", "lfo.1.rate"):
+    for pid in ("shape.1.bright", "band.analyzer.gain", "hands.smooth", "hands.1.on",
+                "hands.mirror", "output.bg", "shape.1.orientation.y", "band.analyzer.0.thr",
+                "macro.1", "lfo.1.rate"):
         assert undo.watched(reg[pid]), pid
     reg["shape.1.rate.XY"].set(0.5)
     reg["shape.1.rotate"].set(True)

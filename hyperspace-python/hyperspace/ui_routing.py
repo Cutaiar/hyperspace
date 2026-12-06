@@ -23,7 +23,8 @@ strip, ⇧F) writes the loadable patch. New desk rows come from Learn (right-cli
 a control, then move a knob or button — midi.py's `_learned`).
 
 The routes. Rows are the router's `push` / `position` routes from
-`lane:i` (and `ext:i` / `hand:<name>` when the bridge / hands feed them), two lines each:
+an analyzer's `lane@<id>:i` (and `ext:i` / `hand:<name>` when the bridge / hands feed
+them), two lines each:
 
   [on] source        target ▾        feel   op ▾        ×
        depth ──────── rest  × scale ▾   ▮▮▮▯▯│ live
@@ -44,7 +45,7 @@ throw for `position`; `rest` (push rows only) is the source reading that
 pushes nothing — normally the source's own, what its adapter publishes
 in `Router.rests`, shown dimmed; dragging it makes the row's own number,
 "auto" gives it back; scale names the meta controller's attenuator — a **shared meta**
-param (the drive fader, `master.gain`) — or none, never a performance
+param (an analyzer's drive, `band.<id>.gain`) — or none, never a performance
 param: a macro scales a route as its depth
 subscriber, shown read-only as a "× macro.N" chip. No
 route lands on a meta param (`route_target`: tuning
@@ -108,7 +109,8 @@ meant to set; until it does, the table is found through the MIDI
 adapter (it shares it) and a Router is made over it — everything works
 but the bridge's `ext` feeds, which that router never sees. Right-click
 on any widget elsewhere offers "Route a lane here…" (`ctx_item`): a
-`lane:<selected band>` → that param `push` route at `learn.LANE_DEPTH`
+`lane@<id>:<selected band>` of the analyzer the desk controls → that param `push`
+route at `learn.LANE_DEPTH`
 (the calm depth a band lane lands at everywhere), and the page opens on it.
 """
 
@@ -121,7 +123,6 @@ from dataclasses import replace
 from imgui_bundle import imgui
 
 from . import apc40, motion, ui, ui_feel, ui_loadable, undo
-from .bands import CEIL
 from .groupwords import group_word
 from .learn import (
     CANCEL,
@@ -407,14 +408,18 @@ def router_of(panel) -> Router | None:
 
 def add_route(panel, target: str, source: str | None = None, depth: float = LANE_DEPTH,
               op: str = "push") -> Binding | None:
-    """A new `push` row from the selected band's lane (or `source`) to
-    target, into the loaded patch (no file written); it rests where its
-    source does and travels on the default feel (`motion.DEFAULT_ROUTE_FEEL`,
-    the `smooth` spring). None when the target
+    """A new `push` row from the selected band's lane of the analyzer the desk
+    controls (or `source`) to target, into the loaded patch (no file written);
+    it rests where its source does and travels on the default feel
+    (`motion.DEFAULT_ROUTE_FEEL`, the `smooth` spring). None when the target
     already has a performer — the prompt is up, and *Replace* puts the
-    row in."""
+    row in — or when there is no source: no `source` and no analyzer."""
     router = router_of(panel)
-    src = source or f"lane:{panel.control.selb}"
+    lst = panel.control.lst
+    src = source or (f"lane@{lst.id}:{panel.control.selb}" if lst is not None else None)
+    if src is None:
+        _state(panel)["error"] = "routing: no analyzer to route from"
+        return None
     b = Binding(src, target, op, depth, motion=motion.DEFAULT_ROUTE_FEEL)
     why = router.table.refusal(b)
     if why is not None:                  # the referee's words, where the page shows them
@@ -832,23 +837,24 @@ def ctx_item(panel, p: Param) -> None:
 # ---- the rows ----
 
 def source_schemes(router: Router) -> list[str]:
-    """The continuous schemes the combo offers after the analyzer's lanes,
-    in order (no fixed list here): the router's — the device
-    registry's `continuous_schemes`, `lfo` then each listed device's feeds
-    — then any other scheme a performer row names, so a loadable patch's row on a
-    device this environment lacks still shows its source."""
-    out = [sc for sc in router.schemes() if sc != "lane"]
+    """The continuous schemes the combo offers, in order (no fixed list
+    here): the router's — the device registry's `continuous_schemes`, `lfo`
+    then each listed device's feeds — then any other scheme a performer row
+    names, so a loadable patch's row on a device this environment lacks
+    still shows its source."""
+    out = list(router.schemes())
     for b in router.table.routes():
         # its Router key, qualifier and all (``axis@p2``)
-        if b.head != "lane" and b.head not in out:
+        if b.head not in out:
             out.append(b.head)
     return out
 
 
 def _sources(panel, router: Router) -> list[tuple[str, str]]:
-    """(source, label) the combo offers: every analyzer lane as "i NAME"
-    (the names the audio engine publishes each frame, `AudioEngine.publish`),
-    then each continuous scheme the registry lists (`source_schemes`) that
+    """(source, label) the combo offers: each analyzer's lanes first, by its
+    name and the band's (the names the audio engine publishes each frame,
+    `AudioEngine.publish`), then each continuous scheme the registry lists
+    (`source_schemes`) that
     is around — its device has published labels, it is being fed this
     frame, or a row names it — one
     entry per lane, labelled as the adapter says ("lfo LFO 1") or by
@@ -858,15 +864,13 @@ def _sources(panel, router: Router) -> list[tuple[str, str]]:
     lanes' labels like any device, and a scheme no device
     publishes offers the lanes its rows name."""
     labels = getattr(router, "labels", {})
-    # the lanes as the engine published them (AudioEngine.publish, each
-    # frame); until it has — a panel with no frame loop behind it — the
-    # chain's own names, so the combo always offers the lanes
-    lanes = labels.get("lane") or panel.audio.chain.band_names
-    out = [(f"lane:{i}", f"{i} {name}") for i, name in enumerate(lanes)]
+    out: list[tuple[str, str]] = []
     schemes = source_schemes(router)
-    # each analyzer device's lanes next, by the analyzer's name (`analyzer_words`);
+    # each analyzer device's lanes, by the analyzer's name (`analyzer_words`);
     # one whose name another shares is told apart by its id, and one this
-    # environment does not list offers the lanes its rows name, by number
+    # environment does not list offers the lanes its rows name, by number.
+    # Until the engine has published (a panel with no frame loop behind it)
+    # a listed analyzer's names are its own, so the combo always offers them
     analyzers = [sc for sc in schemes if base_scheme(sc) == "lane"]
     words = {sc: analyzer_words(panel, sc) for sc in analyzers}
     for scheme in analyzers:
@@ -874,7 +878,7 @@ def _sources(panel, router: Router) -> list[tuple[str, str]]:
         who = words[scheme]
         if who != ident and list(words.values()).count(who) > 1:
             who = f"{who} ({ident})"
-        names = list(labels.get(scheme) or ())
+        names = list(labels.get(scheme) or _band_names(panel, ident))
         named = [b.index + 1 for b in router.table.bindings if b.head == scheme]
         n = len(names) or max(named, default=0)
         out += [(f"{scheme}:{i}", f"{who} {names[i] if i < len(names) else i}")
@@ -894,6 +898,13 @@ def _sources(panel, router: Router) -> list[tuple[str, str]]:
         out += [(router.address(scheme, i), f"{scheme} {names[i] if i < len(names) else i}")
                 for i in range(n) if not (i < len(names) and names[i] == "")]
     return out
+
+
+def _band_names(panel, ident: str) -> list[str]:
+    """Listed analyzer `ident`'s band names, none for one not listed."""
+    find = getattr(getattr(panel, "audio", None), "analyzer", None)
+    lst = find(ident) if find is not None else None
+    return list(lst.chain.band_names) if lst is not None else []
 
 
 def analyzer_words(panel, scheme: str) -> str:
@@ -959,11 +970,6 @@ def reading(panel, router: Router, source: str) -> float | None:
     if not source:
         return None
     scheme, i = router.lane(source)        # a number, or a name (`Router.names`)
-    if scheme == "lane":
-        a = panel.audio
-        if not getattr(a, "on", False) or not 0 <= i < a.chain.n:
-            return None
-        return float(a.chain.lanes[i]) / CEIL
     vec = router.feeds.get(scheme)
     if vec is None or not 0 <= i < len(vec):
         return None
@@ -990,7 +996,7 @@ def _targets(panel) -> list[Param]:
 
 def _scales(panel, target: str | None = None) -> list[Param]:
     """What a row's scale may be: a continuous **meta controller** param
-    (master.gain on the rate routes) — a
+    (an analyzer's drive, `band.<id>.gain`, on the rate routes) — a
     macro scales a route as a depth subscriber, shown on the
     row as a chip, and a patch param is no attenuator a loadable patch could
     carry — less the row's own target: a row scaled by what it pushes
@@ -1197,7 +1203,7 @@ def _row(panel, router: Router, b: Binding, k: int) -> bool:
         b.scale = scale
     if imgui.is_item_hovered():
         ui.tooltip("A meta controller param whose live value multiplies the depth — "
-                          "master.gain, the drive fader, on the rate routes. Never the "
+                          "an analyzer's drive on the rate routes. Never the "
                           "row's own target, never a performance param: a macro scales "
                           "a route through its depth subscriber.")
     if gates:

@@ -182,8 +182,9 @@ def test_a_devices_send_in_config_and_the_shared_list_follows_the_id_rule():
             'send = ["lane:*", "param:delay.hz", "param:view.bright"]  # out\n')
     new, notes = machine.config_text(text)
     assert new == text.replace('"param:delay.hz"', '"param:delay.1.hz"').replace(
-        '"param:view.bright"', '"param:shape.1.bright"')
-    assert notes == ["send param:delay.hz is param:delay.1.hz (today's ids)",
+        '"param:view.bright"', '"param:shape.1.bright"').replace('"lane:*"', '"lane@analyzer:*"')
+    assert notes == ["send lane:* is lane@analyzer:* (today's ids)",
+                     "send param:delay.hz is param:delay.1.hz (today's ids)",
                      "send param:view.bright is param:shape.1.bright (today's ids)"]
     assert machine.config_text(new) == (new, [])
     doc = {"schema": "devices/1",
@@ -301,7 +302,7 @@ def test_the_device_seed_and_its_sends_are_one_write_of_the_shared_list(
         home / devicelist.HERE) < [x.path for x in lifts].index(home / "config.toml")
     assert machine.write(lifts, home)[1] == []
     sends = {e["role"]: e.get("send") for e in json.loads(path.read_text())["devices"]}
-    assert sends["bridge"] == ["param:delay.1.hz", "lane:3"]
+    assert sends["bridge"] == ["param:delay.1.hz", "lane@analyzer:3"]
     if listed:
         assert sends["other"] == ["param:cloud.1.size"]
     assert "param:delay.1.hz" in (home / "config.toml").read_text()

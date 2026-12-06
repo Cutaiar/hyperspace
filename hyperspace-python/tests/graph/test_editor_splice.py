@@ -583,18 +583,18 @@ def test_a_modifier_dropped_on_a_route_cable_goes_in_as_one_undo_step(rig, tmp_p
     # kept, a push keeps its old source's rest)
     table, panel = rig.router.table, rig.panel
     p = _free_param(rig, centred=False)
-    route = table.add(Binding("lane:0", p.id, "position", 0.8))
+    route = table.add(Binding("lane@analyzer:0", p.id, "position", 0.8))
     e, view = _edit(rig)
     c = next(c for c in _cables(view) if c.ref is route)
     m = e.insert_modifier(c, "smooth")
-    assert m.inputs == ("lane:0",) and route.source == m.address
+    assert m.inputs == ("lane@analyzer:0",) and route.source == m.address
     assert (route.op, route.value, route.target) == ("position", 0.8, p.id)
     _, view = _edit(rig)
-    assert any(x.kind == "input" and x.ref[0].id == m.id and x.addr == "lane:0"
+    assert any(x.kind == "input" and x.ref[0].id == m.id and x.addr == "lane@analyzer:0"
                for x in view.cables)
     # on the page: a free modifier let go on the cable's curve goes in
     q = _free_param(rig, centred=False)
-    push = table.add(Binding("lane:4", q.id, "push", 0.3))
+    push = table.add(Binding("lane@analyzer:4", q.id, "push", 0.3))
     frame(panel, "graph")
     free = ui_graph.add_modifier(panel, "curve", at=(10, 10))
     assert panel.library.loaded_patch.layout[free.id] == [10, 10]
@@ -604,10 +604,10 @@ def test_a_modifier_dropped_on_a_route_cable_goes_in_as_one_undo_step(rig, tmp_p
     cab = next(x for x in _cables(view) if x.ref is push)
     st["pin_xy"] = {cab.src_port: (0.0, 0.0), cab.dst_port: (400.0, 0.0)}
     assert ui_graph.dropped(panel, view, free.id, (500.0, 300.0)) is None    # off the curve
-    assert push.source == "lane:4"
+    assert push.source == "lane@analyzer:4"
     assert ui_graph.dropped(panel, view, free.id, (200.0, 4.0)) is cab
-    assert push.source == free.address and table.modifier(free.id).inputs == ("lane:4",)
-    assert push.rest == rig.router.rest_of("lane:4")
+    assert push.source == free.address and table.modifier(free.id).inputs == ("lane@analyzer:4",)
+    assert push.rest == rig.router.rest_of("lane@analyzer:4")
     # a modifier with cables is not inserted by a drop
     frame(panel, "graph")
     view = st["view"]
@@ -624,7 +624,7 @@ def test_a_modifier_dropped_on_a_route_cable_goes_in_as_one_undo_step(rig, tmp_p
     pid = next(p.id for p in r.reg if p.modulatable and not p.alias
                and table.owner(p.id) is None and not table.routes_to(p.id)
                and learn.centred_target(p))
-    table.add(Binding("lane:4", pid, "push", 0.3))
+    table.add(Binding("lane@analyzer:4", pid, "push", 0.3))
     settle(r)
     r.undo.clear()
     panel = NS(router=r.router, reg=r.reg, library=r.lib, midi=None)
@@ -632,9 +632,9 @@ def test_a_modifier_dropped_on_a_route_cable_goes_in_as_one_undo_step(rig, tmp_p
     c = next(c for c in _cables(view) if c.ref.target == pid)
     m = ui_graph.insert_modifier(panel, c, "smooth")
     row = table.owner(pid)
-    assert row.source == m.address and row.rest == r.router.rest_of("lane:4")
+    assert row.source == m.address and row.rest == r.router.rest_of("lane@analyzer:4")
     settle(r)
     assert len(r.undo.stack) == 1 and r.undo.undo()
     assert table.modifier(m.id) is None and not table.modifiers
     row = table.owner(pid)
-    assert (row.source, row.op, row.value, row.rest) == ("lane:4", "push", 0.3, None)
+    assert (row.source, row.op, row.value, row.rest) == ("lane@analyzer:4", "push", 0.3, None)

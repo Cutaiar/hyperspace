@@ -9,13 +9,12 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from support.analyzer import engine, feed
 from support.app_boundary import ORDER, Stub, _boom, _host, fake  # noqa: F401
 from support.undo import DT, boot
 
 from hyperspace import app, devices, fractal, geometry, grip, lfo, routing, undo
 from hyperspace import world as W
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.bands import CEIL
 from hyperspace.control import Control
 from hyperspace.deck import Deck, MetaController
@@ -41,10 +40,15 @@ def _pair(tmp_path):
 
 def _pass(*pairs, chain=None, t=100.0):
     """One frame's pass in `app.frame`'s order: the lead's, then each deck
-    off air's, each with its apply."""
+    off air's, each with its apply; `chain`'s lanes fed as the analyzer's."""
     for router, reg in pairs:
-        router.modulate(chain, DT, t)
+        if chain is not None:
+            feed(router, chain)
+        router.modulate(DT, t)
         reg.apply()
+
+
+
 
 
 class _Raising:
@@ -63,7 +67,6 @@ def test_the_frame_runs_in_the_documented_order_and_a_clean_frame_clears_the_toa
     assert not any(s.startswith("sources.") for s in log)   # fed, never asked
     assert h.renderer.bg_alpha == 0.5                # the output's ground, this frame
     assert h.renderer.dim == 0.4                     # and its master dim
-    assert h.control.chain is h.audio.chain          # the chain stays one object
     assert h.reloader.runtime_error == ""            # a clean frame clears the toast
 
 
@@ -150,10 +153,12 @@ def test_a_hot_reload_runs_with_the_render_context_current():
 
 @pytest.mark.parametrize(("attr", "prefix", "tail", "absent"), [
     ("router.modulate", "step: RuntimeError: boom",
-     ["view.integrate", "shape.reroot", "world.sync", "world.frame", "render.draw", "panel.draw"],
+     ["view.integrate", "shape.reroot", "world.sync", "world.frame", "audio.controls",
+      "render.draw", "panel.draw"],
      "reg.apply"),
     ("world.frame", "world: RuntimeError: boom",
-     ["view.integrate", "shape.reroot", "world.sync", "render.draw", "panel.draw"], None),
+     ["view.integrate", "shape.reroot", "world.sync", "audio.controls", "render.draw",
+      "panel.draw"], None),
 ], ids=["modulate", "world"])
 def test_a_raising_step_is_recorded_and_the_rest_of_the_frame_and_both_windows_still_run(
         attr, prefix, tail, absent):
@@ -248,10 +253,10 @@ def test_an_off_air_deck_reads_this_frames_meta_values_and_its_own_lfos(tmp_path
     row reads are its own deck's: two decks with their LFOs apart each land
     what they would alone."""
     a, b = _pair(tmp_path / "meta")
-    p = a.reg["master.gain"]
+    p = a.reg["output.alpha"]
     p.set(p._value_of_norm(0.5))
     a.chain.out = CEIL * np.ones_like(a.chain.out)
-    b.table.add(Binding("lane:0", "shape.1.bright", "push", 0.0625, scale="master.gain"))
+    b.table.add(Binding("lane@analyzer:0", "shape.1.bright", "push", 0.0625, scale="output.alpha"))
     q = b.reg["shape.1.bright"]
     q.set(q._value_of_norm(0.25))
     base = q.norm
@@ -271,7 +276,7 @@ def test_an_off_air_deck_reads_this_frames_meta_values_and_its_own_lfos(tmp_path
     moved = set()
     for k in range(40):
         t = 100.0 + k * DT
-        solo.router.modulate(solo.chain, DT, t)
+        solo.router.modulate(DT, t)
         solo.reg.apply()
         _pass((a.router, a.reg), (b.router, b.reg), chain=a.chain, t=t)
         assert a.reg["shape.1.bright"].value == pytest.approx(solo.reg["shape.1.bright"].value)
@@ -284,9 +289,9 @@ def test_an_off_air_macro_never_writes_a_meta_base(tmp_path):
     """`follow_macros` runs off air, and a meta controller base is the
     lead's. Its own params still follow."""
     a, b = _pair(tmp_path)
-    p, own = a.reg["master.gain"], b.reg["shape.1.bright"]
+    p, own = a.reg["output.alpha"], b.reg["shape.1.bright"]
     was, own_was = p.base, own.base
-    b.table.macros = {"macro.1": routing.Macro("m", [routing.Sub(base="master.gain"),
+    b.table.macros = {"macro.1": routing.Macro("m", [routing.Sub(base="output.alpha"),
                                                      routing.Sub(base="shape.1.bright")])}
     b.reg["macro.1"].set(0.5)
     assert b.router.follow_macros(force=True) == ["shape.1.bright"]
@@ -300,16 +305,16 @@ def test_no_deck_takes_a_row_on_a_meta_param(tmp_path):
     and on the lead too since the param's flag says so."""
     a, b = _pair(tmp_path)
     for t in (a.table, b.table):
-        with pytest.raises(ValueError, match="master.gain is the meta controller's"):
-            t.add(Binding("hand:0", "master.gain", "push", 0.25))
-        assert not t.routes_to("master.gain")
+        with pytest.raises(ValueError, match="output.alpha is the meta controller's"):
+            t.add(Binding("hand:0", "output.alpha", "push", 0.25))
+        assert not t.routes_to("output.alpha")
     a.table.set_routes([])               # (the startup loadable patch's own hand rows)
-    p = a.reg["master.gain"]
+    p = a.reg["output.alpha"]
     p.set(p._value_of_norm(0.25))
     was = p.norm
     a.deck.sources.feed("hand", [1.0])
     for t in (a.table, b.table):
-        t.bindings.append(Binding("hand:0", "master.gain", "push", 0.25))
+        t.bindings.append(Binding("hand:0", "output.alpha", "push", 0.25))
     _pass((a.router, a.reg), (b.router, b.reg), chain=a.chain)
     assert p.eff_norm == pytest.approx(was) and not p.modulated
 
@@ -325,34 +330,42 @@ def test_the_renderer_gets_this_frames_lanes_after_the_step_and_before_the_draw(
         def lanes(self):
             log.append("lanes")
             return np.array([CEIL, 0.0])
-    h.audio.chain = Chain()
+    h.audio.controls__returns = SimpleNamespace(live=True, chain=Chain())
     assert app.frame(h, now=1.0, dt=1 / 60, fps=60.0) is True
     i = log.index
-    assert i("audio.step") < i("view.integrate") < i("lanes") < i("render.draw")
+    assert i("audio.step") < i("view.integrate") < i("audio.controls") < i("lanes") < i("render.draw")
     assert log.count("lanes") == 1 and h.renderer.bands == (1.0, 0.0)
+
+
+def _controlling(lst):
+    """An engine whose desk controls `lst`."""
+    return SimpleNamespace(controls=lambda: lst)
 
 
 def test_the_bands_never_raise_whatever_the_audio_is():
     lanes = np.array([0.0, CEIL / 2, CEIL])
-    assert app._bands(SimpleNamespace(on=True, chain=SimpleNamespace(lanes=lanes))) == (
-        0.0, 0.5, 1.0)
-    for audio in (None, object(), SimpleNamespace(on=False, chain=SimpleNamespace(lanes=lanes)),
-                  SimpleNamespace(on=True), SimpleNamespace(on=True, chain=None),
-                  SimpleNamespace(on=True, chain=SimpleNamespace(lanes=None)),
-                  SimpleNamespace(on=True, chain=_Raising()),
-                  SimpleNamespace(on=True, chain=SimpleNamespace(lanes=3)),
-                  SimpleNamespace(on=True, chain=SimpleNamespace(lanes=["loud"]))):
+    live = lambda chain: _controlling(SimpleNamespace(live=True, chain=chain))
+    assert app._bands(live(SimpleNamespace(lanes=lanes))) == (0.0, 0.5, 1.0)
+    eng, lst = engine(live=True)
+    assert app._bands(eng) == tuple(float(v) / CEIL for v in lst.chain.lanes)
+    eng, _ = engine()
+    for audio in (None, object(), eng, _controlling(None), SimpleNamespace(controls=_boom),
+                  _controlling(SimpleNamespace(live=False, chain=SimpleNamespace(lanes=lanes))),
+                  _controlling(SimpleNamespace(live=True)), live(None),
+                  live(SimpleNamespace(lanes=None)), live(_Raising()),
+                  live(SimpleNamespace(lanes=3)), live(SimpleNamespace(lanes=["loud"]))):
         assert app._bands(audio) == (), audio
 
 
 def test_a_raising_step_still_hands_over_the_bands_and_draws():
     log: list[str] = []
     h = _host(log)
-    h.audio.chain = SimpleNamespace(lanes=np.array([CEIL]))
-    h.router.modulate = _boom                 # where the LFOs step now
+    h.audio.controls__returns = SimpleNamespace(live=True,
+                                                chain=SimpleNamespace(lanes=np.array([CEIL])))
+    h.router.modulate = _boom                 # where the LFOs step
     assert app.frame(h, now=1.0, dt=1 / 60, fps=60.0) is False
     assert h.renderer.bands == (1.0,) and log[-2:] == ["render.draw", "panel.draw"]
-    h.audio.chain = _Raising()                # a missing or swapped analyzer: no bands
+    h.audio.controls__returns = SimpleNamespace(live=True, chain=_Raising())   # mid-swap: no bands
     app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
     assert h.renderer.bands == () and "render.draw" in log
 
@@ -368,8 +381,8 @@ def _fractal_host(log, shape_name, zoom):
     world = W.World.default()
     world.sync({"shape.1": W.Pose()})
     world.box = (2.9, 1.65, 1.0)
-    chain = Analyzer(Analyser())
-    reg = build_registry(view, Control(chain), SimpleNamespace(chain=chain))
+    audio, _ = engine()
+    reg = build_registry(view, Control(audio), audio)
     reg.grip = grip.GripState(on=True)
     real_apply = reg.apply
     reg.apply = lambda: (log.append("reg.apply"), real_apply())

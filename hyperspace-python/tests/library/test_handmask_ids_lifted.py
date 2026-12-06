@@ -80,8 +80,11 @@ def test_only_what_refers_to_the_choice_goes_a_name_like_it_stays():
     # a group (and a macro) named like the retired id keeps its name and members
     assert got.doc["groups"] == doc["groups"]
     assert got.doc["macros"]["macro.1"]["label"] == "handmask.1.eye"
-    # the depth subscriber on the retired route goes with the route, said; the other stays
-    assert got.doc["macros"]["macro.1"]["subs"] == [doc["macros"]["macro.1"]["subs"][1]]
+    # the depth subscriber on the retired route goes with the route, said; the other
+    # stays, on the analyzer device's lane
+    assert got.doc["macros"]["macro.1"]["subs"] == [
+        {"depth": {"source": "lane@analyzer:1", "target": "handmask.1.grow"},
+         "from": 0, "to": 1}]
     assert any("depth subscriber on the row lane:0 → handmask.1.eye" in n for n in got.notes)
 
 

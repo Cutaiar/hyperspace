@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from support.analyzer import feed
 from support.meta_controller import DESK
 from support.node_desk import K1, K2, K3, pick_node, rig  # noqa: F401
 from support.pad_learn import ScriptedPad
@@ -316,7 +317,7 @@ def a_qualified_modulator_route_rests_as_a_plain_one_does(rig):
 def a_param_past_the_desk_keeps_its_modulators(rig, monkeypatch):
     node, params = pick_node(rig.one, 3)
     monkeypatch.setattr(apc40, "degrees_of_freedom", lambda: [(f"cc:0:{K1}",)])
-    route = Binding("lane:0", params[1], "push", 0.5)
+    route = Binding("lane@analyzer:0", params[1], "push", 0.5)
     rig.one.table.set_routes([*rig.one.table.routes(), route])
     rig.one.loaded_patch.point_node_mode(1, "midi", node)
     assert params[1] in rig.nd1._follow(DESK).fit.over
@@ -378,7 +379,7 @@ def test_what_fills_and_what_is_held_off_are_one_rule(rig):
     pid = params[0]
     make = rig.one.table.bindings
     rig.one.loaded_patch.point_node_mode(1, "midi", node)
-    for source in ("lfo:0", "lfo@launch:0", "lane:0", "env:0", "seq:0", "mod:0", "axis:LX",
+    for source in ("lfo:0", "lfo@launch:0", "lane@analyzer:0", "env:0", "seq:0", "mod:0", "axis:LX",
                    "axis@p2:LX", f"cc:0:{K2}"):
         for op in ("push", "position", "turn", "abs", "toggle"):
             b = Binding(source, pid, op, 0.5)
@@ -534,7 +535,8 @@ def a_pad_on_the_other_deck_runs_nothing_here_and_moves_nothing(pad_rig):
     assert rows(pad_rig)                                 # what it would have waits
     assert gamepad.AX_LX not in pad_rig.one.router.claimed("axis")
     step(pad_rig, push(lx=1.0), pad_rig.two)
-    pad_rig.one.router.modulate(SimpleNamespace(lanes=np.zeros(32)), DT, 100.0)
+    feed(pad_rig.one.router, np.zeros(32))
+    pad_rig.one.router.modulate(DT, 100.0)
     pad_rig.one.reg.apply()
     assert q.eff_norm == pytest.approx(0.5, abs=1e-6)
     h = next(h for h in pad_rig.nd1.held() if h.role == ROLE)
@@ -551,7 +553,8 @@ def a_patch_on_the_other_deck_reaches_no_pad_here(pad_rig):
     for _ in range(3):
         step(pad_rig, push(lx=1.0))                      # the pad's on deck 1: its view orbits
     assert pad_rig.one.reg["shape.1.orientation.y"].base != pytest.approx(yaw, abs=1e-6)
-    pad_rig.two.router.modulate(SimpleNamespace(lanes=np.zeros(32)), DT, 100.0)
+    feed(pad_rig.two.router, np.zeros(32))
+    pad_rig.two.router.modulate(DT, 100.0)
     pad_rig.two.reg.apply()
     assert q.eff_norm == pytest.approx(0.5, abs=1e-6)
 

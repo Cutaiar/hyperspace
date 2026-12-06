@@ -98,14 +98,14 @@ def test_a_patch_fourteen_names_its_wires_ports_keys_and_layout_by_the_slot():
 def test_a_bindings_thirteen_gets_only_the_rename():
     doc = {"schema": "hyperspace.bindings/13", "profile": "apc40",
            "bindings": [{"source": "param:fade.1.key.level", "target": "b:0", "op": "abs"},
-                        {"source": "cc:0:48", "target": "master.gain", "op": "abs"},
+                        {"source": "cc:0:48", "target": "band.ctl.gain", "op": "abs"},
                         {"source": "key:Z", "target": "shape.1.reset", "op": "fire"}],
            "units": {"depth": "taper"}}
     out, notes = bindings.migrate(copy.deepcopy(doc))
     assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/15"
     assert [(r["source"], r["target"], r.get("scale")) for r in out["bindings"]] == [
         ("param:fade.1.slot.1.key.level", "b:0", None),
-        ("cc:0:48", "master.gain", None), ("key:Z", "shape.1.reset", None)]
+        ("cc:0:48", "band.ctl.gain", None), ("key:Z", "shape.1.reset", None)]
     assert {k: v for k, v in out.items() if k != "bindings"} == {
         **{k: v for k, v in doc.items() if k != "bindings"}, "schema": routing.SCHEMA,
         "units": out["units"]}

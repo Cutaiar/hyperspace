@@ -4,6 +4,7 @@ not end a learn."""
 from types import SimpleNamespace as NS
 
 import pytest
+from support.analyzer import engine
 from support.loadable import boot as loadable_boot
 from support.midi import FakeIn, FakeOut
 from support.pad_learn import ScriptedPad
@@ -11,8 +12,6 @@ from support.pad_learn import rig as pad_rig  # noqa: F401 — the fixture
 from support.undo import boot
 
 from hyperspace import apc40, gamepad, ui_routing
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.learn import PAIR_SPRING_WANT, Learn
 from hyperspace.library import Library
@@ -21,15 +20,15 @@ from hyperspace.params import CHASE_PARAM, build_registry, declare_nodes
 from hyperspace.render import ViewState
 from hyperspace.routing import Bindings
 
-WORDS = "master.gain is the meta controller's"
+WORDS = "band.analyzer.gain is the meta controller's"
 
 
 @pytest.fixture()
 def rig(tmp_path):
-    chain = Analyzer(Analyser())
-    control = Control(chain)
+    audio, _ = engine()
+    control = Control(audio)
     lib = Library(tmp_path)
-    reg = build_registry(ViewState(), control, NS(chain=chain), lib.install)
+    reg = build_registry(ViewState(), control, audio, lib.install)
     table = Bindings.load(tmp_path / "bindings.json")
     return NS(reg=reg, control=control, table=table, learn=Learn(reg, table))
 
@@ -70,14 +69,14 @@ def test_a_desk_learn_on_a_meta_param_ends_while_a_bare_arm_waits_for_a_pad_butt
     table = r.router.table
     lrn = Learn(r.reg, table)
     rows = list(table.bindings)
-    lrn.arm("master.trim", "desk")
+    lrn.arm("band.analyzer.trim", "desk")
     assert lrn.learn_control("cc:3:16") is False
-    assert lrn.refused and "master.trim is the meta controller's" in lrn.last
+    assert lrn.refused and "band.analyzer.trim is the meta controller's" in lrn.last
     assert lrn.learning is None and table.bindings == rows
-    lrn.arm("master.trim")
-    assert lrn.learn_control("cc:3:16") is False and lrn.learning == "master.trim"
+    lrn.arm("band.analyzer.trim")
+    assert lrn.learn_control("cc:3:16") is False and lrn.learning == "band.analyzer.trim"
     assert lrn.learn_pad_button("pad:S") is True
-    assert any(b.source == "pad:S" and b.target == "master.trim" for b in table.bindings)
+    assert any(b.source == "pad:S" and b.target == "band.analyzer.trim" for b in table.bindings)
 
 
 def test_a_hand_learn_on_a_band_alias_is_refused_as_the_band_is(rig):
@@ -89,12 +88,12 @@ def test_a_hand_learn_on_a_band_alias_is_refused_as_the_band_is(rig):
     rig.control.selb = 2
     lrn.arm("band.sel.thr")
     lrn.learn_source("hand:7")
-    assert t.owner("band.sel.thr") is None and t.owner("band.2.thr") is None
-    assert lrn.refused and "band.2.thr is the meta controller's" in lrn.last
+    assert t.owner("band.sel.thr") is None and t.owner("band.analyzer.2.thr") is None
+    assert lrn.refused and "band.analyzer.2.thr is the meta controller's" in lrn.last
     # the rule is the registry's (Registry.real), the one the panel's
     # widgets read through; a registry without one learns the alias as armed
-    assert reg.real(reg["band.sel.thr"]) is reg["band.2.thr"]
-    assert Learn(reg, t).target_for("band.sel.thr").id == "band.2.thr"
+    assert reg.real(reg["band.sel.thr"]) is reg["band.analyzer.2.thr"]
+    assert Learn(reg, t).target_for("band.sel.thr").id == "band.analyzer.2.thr"
     reg.real_of = None
     reg.meta_reg.real_of = None           # the meta controller declares the rule
     assert Learn(reg, t).target_for("band.sel.thr").id == "band.sel.thr"
@@ -126,13 +125,13 @@ def test_a_pair_learn_on_a_meta_param_lands_nothing_and_says_the_rule(tmp_path):
     param, so the flag is never read there and the menu is as it was. A learn armed for
     it anyway ends at the rule, not the flag."""
     r = loadable_boot(tmp_path)
-    for pid in ("master.gain", "band.0.post", "tempo.bpm"):
+    for pid in ("band.analyzer.gain", "band.analyzer.0.post", "tempo.bpm"):
         assert not ui_routing.desk_target(r.reg[pid]) and ui_routing.pad_target(r.reg[pid])
     lrn = Learn(r.reg, r.router.table)
-    lrn.arm("master.gain", PAIR_SPRING_WANT)
+    lrn.arm("band.analyzer.gain", PAIR_SPRING_WANT)
     assert lrn.learn_pair("pair:hat.N/hat.S")
     assert lrn.refused and WORDS in lrn.last
-    assert not r.router.table.routes_to("master.gain")
+    assert not r.router.table.routes_to("band.analyzer.gain")
 
 
 def test_a_hand_learn_on_a_setting_is_refused_naming_the_road_that_can(rig):
@@ -181,7 +180,7 @@ STICK = [1.0, 0.0, 0.0, 0.0, -1.0, -1.0]                  # a stick, well past d
 
 
 @pytest.mark.parametrize("road, which, button, axes, source", [
-    (_meta_road, "master.gain", gamepad.A, STICK, "pad:S"),        # a meta param
+    (_meta_road, "band.analyzer.gain", gamepad.A, STICK, "pad:S"),        # a meta param
     (_setting_road, None, gamepad.GUIDE, None, "pad:GUIDE"),       # a setting no hand can drive
 ])
 def test_stick_drift_never_ends_a_pad_learn_a_button_can_land(

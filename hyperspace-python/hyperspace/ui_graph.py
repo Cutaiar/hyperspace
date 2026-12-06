@@ -289,7 +289,6 @@ from . import (
     undo,
 )
 from . import ui_effect_picker as fxpick
-from .bands import CEIL
 from .graph import Effect
 from .groupwords import group_title
 from .hands import panel as ui_hands
@@ -689,14 +688,6 @@ def _layouts(panel) -> tuple[dict | None, dict | None]:
     return pre, show
 
 
-def _lanes(panel):
-    a = getattr(panel, "audio", None)
-    chain = getattr(a, "chain", None)
-    if chain is None or not getattr(a, "on", False):
-        return None
-    return [float(v) / CEIL for v in chain.lanes[: chain.n]]
-
-
 def view_of(panel) -> graphview.View | None:
     """The page's view: rebuilt when what it is made of moves
     (`graphview.key`), its readings refreshed every frame."""
@@ -710,21 +701,16 @@ def view_of(panel) -> graphview.View | None:
     gs = getattr(getattr(getattr(panel, "library", None), "loaded_patch", None), "graph", None)
     # (the wired frame itself, in the new ids)
     spec = getattr(gs, "spec", None)
-    lanes = _lanes(panel)
     # the loadable patch's groups (made, opened, renamed: a new view)
     groups = getattr(getattr(getattr(panel, "library", None), "loaded_patch", None), "groups", None)
     k = (graphview.key(table, reg, router, devices, rgraph, spec), groups_key(groups))
     if st["view"] is None or st["key"] != k:
-        chain = getattr(getattr(panel, "audio", None), "chain", None)
-        bands = (getattr(router, "labels", {}).get("lane")
-                 or (getattr(chain, "band_names", None) if chain is not None else None))
         st["view"] = graphview.build(table, reg, router, devices, rgraph, spec,
-                                     lanes=lanes, bands=bands,
                                      slots=getattr(panel, "outputs", None) or (),
                                      groups=groups)
         st["key"] = k
     else:
-        graphview.refresh(st["view"], reg, router, lanes, lambda nid: collapsed(st, nid))
+        graphview.refresh(st["view"], reg, router, lambda nid: collapsed(st, nid))
     return st["view"]
 
 
@@ -3263,7 +3249,7 @@ SHUT_GLYPH, OPEN_GLYPH = "\u25b8", "\u25be"      # …off the kit
 # a band's colour by what its node is. Red and orange are the error's and
 # the brand's, so no kind takes one
 CONTROL_HUE = (0.90, 0.72, 0.30)     # what a hand moves: a device, a source
-AUDIO_HUE = (0.36, 0.78, 0.46)       # the analyzer
+AUDIO_HUE = (0.36, 0.78, 0.46)       # an analyzer's device node
 MOD_HUE = (0.62, 0.50, 0.92)         # what moves a param by itself
 MEDIA_HUE = (0.34, 0.62, 0.96)       # what brings a picture in
 WORLD_HUE = (0.28, 0.76, 0.80)       # what is drawn in the world, and what draws it
@@ -3272,7 +3258,6 @@ OUTPUT_HUE = (0.56, 0.62, 0.74)
 PARAMS_HUE = (0.50, 0.50, 0.54)      # a node of loose params
 KIND_HUE: dict[str, tuple[float, float, float]] = {
     "device": CONTROL_HUE, "source": CONTROL_HUE,
-    "analyzer": AUDIO_HUE,
     "lfo": MOD_HUE, "env": MOD_HUE, "seq": MOD_HUE, "modifier": MOD_HUE, "macro": MOD_HUE,
     "channel": MEDIA_HUE, "output": OUTPUT_HUE, "group": PARAMS_HUE,
 }
@@ -3432,7 +3417,9 @@ def _section_bands(st: dict, nid: str, bands: list[tuple[float, bool | None]]) -
 
 def node_hue(n: graphview.VNode) -> tuple[float, float, float]:
     """The hue that says what node `n` is (`KIND_HUE`; a render node's by
-    its class, `RENDER_HUE`). Pure: no imgui."""
+    its class, `RENDER_HUE`; an analyzer's device node `AUDIO_HUE`). Pure: no imgui."""
+    if n.kind == "device" and getattr(n.ref, "kind", "") == "analyzer":
+        return AUDIO_HUE
     if n.kind in graphview.FRAME_VKINDS and n.ref is not None:
         for cls in type(n.ref).__mro__:
             if cls.__name__ in RENDER_HUE:
@@ -6270,14 +6257,11 @@ def page_node(n: graphview.VNode) -> str | None:
     the selection would only point at it: a click on it shows that section
     in place of the selection, and the selection's view, asked for while it
     is selected, shows it too. The meta controller's things, whose sections
-    are `ui.META_SECTIONS`: the Leap's device node (hands), the analyzer
-    (analyzer), an output window and All outputs (output), and the group
-    node of those sections' params — master (audio), band (analyzer),
-    output and hands. None for every other node, which keeps its selection
-    view — the Canvas among them, whose controls are its own rows. Pure: no
-    imgui."""
-    if n.kind == "analyzer":
-        return "analyzer"
+    are `ui.META_SECTIONS`: the Leap's device node (hands), an output
+    window and All outputs (output), and the group node of those sections'
+    params — output and hands. None for every other node, which keeps its
+    selection view — an analyzer's device node and the Canvas among them,
+    whose controls are their own rows. Pure: no imgui."""
     if n.kind == "device" and _stands_for_hands(n):
         return "hands"
     if n.id == f"render:{rgraph.CANVAS}":       # its controls are its own rows
@@ -6331,7 +6315,7 @@ def open_on(panel, home) -> None:
 
 
 KIND_ICONS = {           # a node's kind as an icon, in the tag after its name (Lucide's names)
-    "source": "keyboard", "analyzer": "activity", "lfo": "waves", "env": "chart_spline",
+    "source": "keyboard", "lfo": "waves", "env": "chart_spline",
     "seq": "list_music", "modifier": "square_function", "macro": "sliders_horizontal",
     "group": "boxes", "output": "monitor", "channel": "film",
 }

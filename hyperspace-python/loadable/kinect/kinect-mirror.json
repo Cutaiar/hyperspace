@@ -59,36 +59,36 @@
  },
  "routes": [
   {
-   "source": "lane:0",
+   "source": "lane@analyzer:0",
    "target": "cloud.1.size",
    "op": "push",
    "value": 0.3
   },
   {
-   "source": "lane:2",
+   "source": "lane@analyzer:2",
    "target": "displace.1.amount",
    "op": "push",
    "value": 0.2
   },
   {
-   "source": "lane:4",
+   "source": "lane@analyzer:4",
    "target": "hueturn.1.speed",
    "op": "push",
    "value": 0.2
   },
   {
-   "source": "lane:1",
+   "source": "lane@analyzer:1",
    "target": "shape.1.rate.XW",
    "op": "push",
    "value": 0.0625,
-   "scale": "master.gain"
+   "scale": "band.analyzer.gain"
   },
   {
-   "source": "lane:3",
+   "source": "lane@analyzer:3",
    "target": "shape.1.rate.YW",
    "op": "push",
    "value": -0.0625,
-   "scale": "master.gain"
+   "scale": "band.analyzer.gain"
   }
  ],
  "macros": {},

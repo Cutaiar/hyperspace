@@ -46,7 +46,7 @@ def test_an_armed_learn_is_completed_only_by_the_source_kind_it_waits_for():
     lrn = Learn(NS(get=lambda pid: None), Bindings())
     desk = ("cc:0:48", "cc:*:16", "note:3:53", "pitch:0:0", "cc@ddj-flx4:0:19")
     left = ("hand:left.roll", "hand:left.pinch.index", "hand:left.present")
-    other = ("hand:right.y", "hand:7", "lane:0", "lfo:1", "ext:2", "key:B")
+    other = ("hand:right.y", "hand:7", "lane@analyzer:0", "lfo:1", "ext:2", "key:B")
     # a Learn handed no device registry offers the bare wants
     assert lrn.wants() == learn.BARE_WANTS \
         == ("desk", "hand:left", "hand:right", "pad", "pair", "pair (spring)")

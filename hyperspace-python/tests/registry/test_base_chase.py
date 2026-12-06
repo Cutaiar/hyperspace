@@ -6,14 +6,12 @@ from __future__ import annotations
 
 import math
 import random
-from types import SimpleNamespace
 
 import pytest
+from support.analyzer import engine
 from support.undo import boot, frames, labels
 
 from hyperspace import writes
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.params import (
     CHASE_LABEL,
@@ -279,15 +277,15 @@ def test_a_knob_turned_under_the_hold_moves_the_base_and_the_look(reg):
 
 
 def test_the_hold_reaches_continuous_modulatable_patch_params_and_new_ones(reg):
-    chain = Analyzer(Analyser())
-    meta_reg = build_meta(Control(chain), SimpleNamespace(chain=chain))
+    audio, _ = engine()
+    meta_reg = build_meta(Control(audio), audio)
     deck = build_patch(ViewState(), meta_reg=meta_reg)
     reached = {p.id for p in deck if chase_reaches(p)}
     assert "shape.1.bright" in reached and "shape.1.rate.XY" in reached and "shape.1.orientation.y" in reached
     for p in deck:
         if p.id in reached:
             assert p.modulatable and p.kind.value == "continuous"
-    assert "master.gain" not in reached, "a meta controller param is the room's"
+    assert "band.analyzer.gain" not in reached, "a meta controller param is the room's"
     assert not any(p.id in reached for p in meta_reg)
     deck["macro.1"]                            # declared
     assert not any(i.startswith("macro.") for i in reached), "a macro's base moves its subscribers"
@@ -299,7 +297,7 @@ def test_the_hold_reaches_continuous_modulatable_patch_params_and_new_ones(reg):
     p = declare(reg, "view.late", 0.5)
     land(p, 0.1)
     assert p.base == pytest.approx(0.6)
-    q = declare(reg, "master.late", 0.5, group="master")
+    q = declare(reg, "tempo.late", 0.5, group="tempo")
     land(q, 0.1)
     assert q.base == pytest.approx(0.5)
     reg.base_chase(False)
@@ -307,15 +305,15 @@ def test_the_hold_reaches_continuous_modulatable_patch_params_and_new_ones(reg):
 
 
 def test_one_deck_chasing_leaves_the_other_deck_and_the_shared_params_alone():
-    chain = Analyzer(Analyser())
-    meta_reg = build_meta(Control(chain), SimpleNamespace(chain=chain))
+    audio, _ = engine()
+    meta_reg = build_meta(Control(audio), audio)
     a = build_patch(ViewState(), meta_reg=meta_reg)
     b = build_patch(ViewState(), meta_reg=meta_reg)
     a[CHASE_PARAM].set(True)
     assert a.chasing and not b.chasing and not b[CHASE_PARAM].value
     pa, pb = a["shape.1.bright"], b["shape.1.bright"]
     was_a, was_b = pa.base, pb.base
-    m = meta_reg["master.gain"]
+    m = meta_reg["band.analyzer.gain"]
     gain = m.base
     for q in (pa, pb, m):
         q.modulate(0.05)
@@ -391,8 +389,8 @@ def test_one_hold_is_one_undo_step_and_a_restore_brings_its_ledger(rig):
 
 
 def test_take_running_makes_the_next_landing_here_equal_the_next_landing_there():
-    chain = Analyzer(Analyser())
-    meta_reg = build_meta(Control(chain), SimpleNamespace(chain=chain))
+    audio, _ = engine()
+    meta_reg = build_meta(Control(audio), audio)
     a = build_patch(ViewState(), meta_reg=meta_reg)
     b = build_patch(ViewState(), meta_reg=meta_reg)
     only_a = declare(a, "view.only_a", 0.3)

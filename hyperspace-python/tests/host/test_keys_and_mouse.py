@@ -8,13 +8,12 @@ import math
 from types import SimpleNamespace
 
 import pytest
+from support.analyzer import engine
 from support.app_boundary import _host, fake  # noqa: F401
 from support.meta_controller import _pointed
 from support.undo import boot
 
 from hyperspace import app, tapers, undo
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.app import D4_RATE0, _ride_depth, _zoom_about
 from hyperspace.control import Control
 from hyperspace.deck import MOUSE
@@ -44,8 +43,8 @@ def _look(deck) -> dict:
 
 
 def _registry():
-    chain = Analyzer(Analyser())
-    return build_registry(ViewState(), Control(chain), SimpleNamespace(chain=chain))
+    audio, _ = engine()
+    return build_registry(ViewState(), Control(audio), audio)
 
 
 def _view():

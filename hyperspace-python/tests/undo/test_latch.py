@@ -160,7 +160,7 @@ def test_the_meta_stack_latches_by_the_same_rule(rig):
     refused_on(m, "undo", "on the meta controller")
     assert q.base == moved and len(m.stack) == steps
 
-    rig.reg["master.gain"].step(1)
+    rig.reg["desk.slew"].step(1)
     go(rig)
     press(rig)
     press(rig)
@@ -246,7 +246,7 @@ def test_a_controllers_change_opens_only_the_stack_in_focus_and_moves_no_focus(r
     change(rig.one.reg)  # a knob, no hand on the panel
     go(rig)
     assert not rig.one.undo.latched
-    rig.reg["master.gain"].step(1)  # another layer's fader, the mouse in its section
+    rig.reg["desk.slew"].step(1)  # another layer's fader, the mouse in its section
     here_is_meta(rig)
     go(rig)
     assert undo._focused is rig.one.undo and rig.meta.undo.stack
@@ -256,7 +256,7 @@ def test_a_controllers_change_opens_only_the_stack_in_focus_and_moves_no_focus(r
 
 
 def test_riding_a_meta_fader_while_crossing_a_section_opens_nothing(rig):
-    """`master.gain` ridden by a controller, with the mouse crossing the analyzer inside the
+    """`desk.slew` ridden by a controller, with the mouse crossing a meta section inside the
     settle time. Focus stays on the deck, whose own step is still open to ⌘Z, and the meta
     stack's old step is out of reach."""
     q = rig.reg[META]
@@ -267,7 +267,7 @@ def test_riding_a_meta_fader_while_crossing_a_section_opens_nothing(rig):
     change(rig.one.reg)  # the deck has the focus, and a step
     go(rig)
     undo.by_hand(False)
-    rig.reg["master.gain"].step(2)
+    rig.reg["desk.slew"].step(2)
     go(rig, 2)
     here_is_meta(rig)  # crossing
     go(rig)

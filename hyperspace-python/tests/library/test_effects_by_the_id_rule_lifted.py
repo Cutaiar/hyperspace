@@ -12,6 +12,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from support.analyzer import engine
 
 from hyperspace import graph as G
 from hyperspace import patches, routing, schema, view
@@ -178,18 +179,14 @@ def test_a_devices_send_names_an_effects_param_by_the_rule():
 
 
 def test_an_effect_nodes_values_live_in_the_view_store():
-    from types import SimpleNamespace as NS
-
-    from hyperspace.analysis import Analyser
-    from hyperspace.analyzer import Analyzer
     from hyperspace.control import Control
     from hyperspace.fx import declare
     from hyperspace.params import build_registry
     from hyperspace.view import EffectState, ViewState
 
     v, fx = ViewState(), FxState()
-    chain = Analyzer(Analyser())
-    reg = build_registry(v, Control(chain), NS(chain=chain), None, fx=fx)
+    audio, _ = engine()
+    reg = build_registry(v, Control(audio), audio, None, fx=fx)
     declare(reg, fx, fx.hold({"acid.1", "acid.2"}))
     assert isinstance(v.nodes["acid.1"], EffectState) and fx.values["acid.1"] is v.nodes["acid.1"]
     reg["acid.2.twist"].set(1.25)

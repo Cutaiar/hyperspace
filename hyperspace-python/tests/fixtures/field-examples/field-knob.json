@@ -40,14 +40,14 @@
   "point.1.on": true
  },
  "routes": [
-  {"source": "lane:0", "target": "wave.1.amount", "op": "push", "value": 0.2},
+  {"source": "lane@analyzer:0", "target": "wave.1.amount", "op": "push", "value": 0.2},
   {"source": "hand:right.y", "target": "point.1.x", "op": "push", "value": 0.8},
-  {"source": "lane:0", "target": "shape.1.rate.ZW", "op": "push", "value": 0.0625, "scale": "master.gain"},
-  {"source": "lane:1", "target": "shape.1.rate.XW", "op": "push", "value": 0.0625, "scale": "master.gain"},
-  {"source": "lane:2", "target": "shape.1.rate.YW", "op": "push", "value": -0.0625, "scale": "master.gain"},
-  {"source": "lane:3", "target": "shape.1.rate.XY", "op": "push", "value": -0.0625, "scale": "master.gain"},
-  {"source": "lane:4", "target": "shape.1.rate.XZ", "op": "push", "value": 0.0625, "scale": "master.gain"},
-  {"source": "lane:5", "target": "shape.1.rate.YZ", "op": "push", "value": -0.0625, "scale": "master.gain"}
+  {"source": "lane@analyzer:0", "target": "shape.1.rate.ZW", "op": "push", "value": 0.0625, "scale": "band.analyzer.gain"},
+  {"source": "lane@analyzer:1", "target": "shape.1.rate.XW", "op": "push", "value": 0.0625, "scale": "band.analyzer.gain"},
+  {"source": "lane@analyzer:2", "target": "shape.1.rate.YW", "op": "push", "value": -0.0625, "scale": "band.analyzer.gain"},
+  {"source": "lane@analyzer:3", "target": "shape.1.rate.XY", "op": "push", "value": -0.0625, "scale": "band.analyzer.gain"},
+  {"source": "lane@analyzer:4", "target": "shape.1.rate.XZ", "op": "push", "value": 0.0625, "scale": "band.analyzer.gain"},
+  {"source": "lane@analyzer:5", "target": "shape.1.rate.YZ", "op": "push", "value": -0.0625, "scale": "band.analyzer.gain"}
  ],
  "macros": {},
  "units": {

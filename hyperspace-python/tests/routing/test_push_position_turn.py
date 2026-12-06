@@ -5,6 +5,7 @@
 import math
 
 import pytest
+from support.analyzer import feed
 from support.pad_learn import ScriptedPad
 from support.pad_learn import rig as pad_rig  # noqa: F401
 from support.routing import rig
@@ -63,11 +64,11 @@ def test_a_push_adds_depth_times_deflection_from_the_rest_the_source_publishes(p
     router.modulate()
     r.reg.apply()
     assert p.eff_norm == pytest.approx(base)
-    lane = Binding("lane:1", "shape.1.bright", "push", 0.2)              # nothing published: 0
+    lane = Binding("lane@analyzer:1", "shape.1.bright", "push", 0.2)              # nothing published: 0
     assert router.rest_of(lane.source) == 0.0
     # rests are read through rest_of
     router = Router(r.reg, Bindings())
-    assert router.rest_of("lane:0") == 0.0 and router.rest_of("hand:3") == 0.0
+    assert router.rest_of("lane@analyzer:0") == 0.0 and router.rest_of("hand:3") == 0.0
     router.rests["hand"] = [0.5, 0.0, 0.5]
     assert router.rest_of("hand:0") == 0.5 and router.rest_of("hand:1") == 0.0
     assert router.rest_of("hand:9") == 0.0 and router.rest_of("hand:x") == 0.0
@@ -96,27 +97,32 @@ def test_an_analyzer_lane_is_read_as_lane_over_ceil():
     b = r.reg["shape.1.bright"]
     b.set_value(1.0)
     base = b.norm
-    router = Router(r.reg, Bindings([Binding("lane:1", "shape.1.bright", "push", 0.2)]))
+    router = Router(r.reg, Bindings([Binding("lane@analyzer:1", "shape.1.bright", "push", 0.2)]))
     r.chain.out[:] = 0
     r.chain.out[1] = 1.3
     r.chain.gain = 2.0                 # the analyzer's gain is not in the lane
-    router.modulate(r.chain)
+    feed(router, r.chain)
+    router.modulate()
     r.reg.apply()
     assert b.modulated and b.norm == base
     assert b.eff_norm == pytest.approx(base + 0.2 * 1.3 / CEIL, abs=1e-9)
-    router.table.mods()[0].scale = "master.gain"                     # …unless a row asks
-    router.modulate(r.chain)
+    router.table.mods()[0].scale = "band.analyzer.gain"                     # …unless a row asks
+    feed(router, r.chain)
+    router.modulate()
     r.reg.apply()
     assert b.eff_norm == pytest.approx(base + 0.2 * 1.3 * 2.0 / CEIL, abs=1e-9)
     router.table.mods()[0].scale = "no.such.param"                   # dormant
-    router.modulate(r.chain)
+    feed(router, r.chain)
+    router.modulate()
     r.reg.apply()
     assert not b.modulated and shape_of(r.view).bright == 1.0
     router.table.mods()[0].scale = None
-    router.modulate(r.chain)
+    feed(router, r.chain)
+    router.modulate()
     r.reg.apply()
     assert b.modulated
-    router.modulate(None)              # no audio: the lane is not a source
+    feed(router, None)             # no audio: the lane is not a source
+    router.modulate()
     r.reg.apply()
     assert not b.modulated and shape_of(r.view).bright == 1.0
 
@@ -170,7 +176,7 @@ def test_a_turn_adds_the_shortest_change_wrapped_on_a_wrapping_param_and_clamped
 
     def frame(yaw, grab=1.0):
         router.feed("hand", [yaw, grab])
-        router.modulate(None, 1 / 60)
+        router.modulate(1 / 60)
         r.reg.apply()
 
     frame(0.95)

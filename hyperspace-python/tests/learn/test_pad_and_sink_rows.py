@@ -5,6 +5,7 @@ import json
 from types import SimpleNamespace as NS
 
 import pytest
+from support.analyzer import engine
 from support.pad_learn import ScriptedPad, rig  # noqa: F401
 from support.paired_axes import clear_pad_rows
 
@@ -54,8 +55,9 @@ class Clock:
 
 def _rig(tmp_path):
     chain = Analyzer(Analyser(48_000.0), default_params(), layout=legacy_layout())
-    control = Control(chain)
-    reg = build_registry(ViewState(), control, NS(chain=chain, on=True), None)
+    audio, _ = engine(chain=chain)
+    control = Control(audio)
+    reg = build_registry(ViewState(), control, audio, None)
     table = Bindings.load(tmp_path / "bindings.json")
     router = Router(reg, table)
     return NS(reg=reg, chain=chain, table=table, router=router)

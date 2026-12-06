@@ -43,6 +43,7 @@ from hyperspace import config, surfaces
 from hyperspace.hands import core as hands_core
 
 from . import (
+    analyzerids,
     cameraids,
     handmaskids,
     idrule,
@@ -291,14 +292,16 @@ def _source(x: Any) -> Any:
     the faces pattern's `pattern.1.<key>` (`patternids.rename`), a scene's
     eye's its camera's `camera.<n>.<key>` (`cameraids.rename`), the copies'
     their instancing node's `instances.<n>.<key>` (`instanceids.rename`), an
-    output's picture mute `output.<n>.picture` (`pictureids.rename`), a
+    output's picture mute `output.<n>.picture` (`pictureids.rename`), the
+    old analyzer's lanes the `analyzer` device's (`analyzerids.rename`), a
     keyed effect's black is clear its slot 1's (`slotids.rename`), a placed
     node's turn and a cloud's place by its pose params (`poseids.rename`). A
     hand mask's old camera choice is no param today: it is left as it is
     here, and dropped, said, from config.toml's text (`sends_text`) and from
     a shared list (`devices_doc`)."""
-    return poseids.rename(slotids.rename(pictureids.rename(instanceids.rename(
-        cameraids.rename(patternids.rename(shapeids.rename(idrule.source(x))))))))
+    return poseids.rename(slotids.rename(analyzerids.rename(pictureids.rename(
+        instanceids.rename(cameraids.rename(patternids.rename(shapeids.rename(
+            idrule.source(x)))))))))
 
 
 def _table(header: str) -> str:
@@ -662,8 +665,9 @@ def surfaces_doc(doc: dict) -> dict | None:
 
 def devices_doc(doc: dict) -> dict | None:
     """A shared device list's document (or this Mac's copy of it) with each
-    entry's `send` naming its params by the id rule (`_source`); None
-    when none moves."""
+    entry's `send` naming its params by the id rule (`_source`), and the
+    default analyzer when no entry is `analyzer` (`analyzerids.device_list`);
+    None when nothing moves."""
     out = copy.deepcopy(doc)
     entries = [e for e in out.get("devices") or () if isinstance(e, dict)]
     entries += [w["entry"] for w in out.get("unwritten") or ()
@@ -676,6 +680,8 @@ def devices_doc(doc: dict) -> dict | None:
             del e["send"]
         elif isinstance(send, str):
             e["send"] = _source(send)
+    if isinstance(out.get("devices"), list):
+        out["devices"] = analyzerids.device_list(out["devices"])
     return None if out == doc else out
 
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The one migration: a library to the schemas this build reads — every
 loadable patch to ``hyperspace.loadable/25``, every patch to the current
-``hyperspace.patch``, its shows to install files, and this Mac's ``bindings.json``
-to ``hyperspace.bindings/15``.
+``hyperspace.patch``, its shows and older install files to ``hyperspace.install/2``,
+and this Mac's ``bindings.json`` to ``hyperspace.bindings/15``.
 
 The app opens only those schemas and refuses an older file in words naming
 this tool; every step that lifts an old file lives in `tools/migration/`,
@@ -44,11 +44,15 @@ never see the other Mac: quit there first), then, in this order, because of what
    left.
 6. **Tidy:** ``.bak-v2-*`` and folders with nothing in them (a Drive ``Icon`` and
    ``.DS_Store`` count as nothing) are deleted, and what an older build left that no build
-   reads (`migration.leftovers`): every install file in today's ids, the retired module
+   reads (`migration.leftovers`): every install file as ``/2`` in today's ids, the retired module
    groups' folders deleted, this Mac's trash under its old folder names, its ``last_show``
    as its ``last_install``.
 7. **The folder move, last of all:** ``presets/`` to ``loadable/``, a rename, so a failure
    before it leaves today's paths.
+
+**A rig that would merge two analyzers is not run at all**: a device list that already
+holds a device of its own as ``analyzer`` while a file still names the old analyzer
+(`migration.analyzerids.collision`) is said, and nothing is written.
 
 **This Mac's machine files** come first, each lifted on its own (`migration.machine`):
 ``config.toml`` (as text, its comments kept), ``hands.json``, and ``surfaces.json`` with
@@ -64,8 +68,8 @@ the library is read, never written, and no backup is made.
 
 The library is ``--library``, else the config's ``[library] path``, else the machine home.
 Exit status: 0 when every file is (or would be) migrated or already was, 1 when any was (or
-would be) skipped or left, 2 when there is no library, ``--show`` names no show, or the app is
-open on this Mac.
+would be) skipped or left, 2 when there is no library, ``--show`` names no show, the app is
+open on this Mac, or two analyzers would merge.
 """
 
 from __future__ import annotations
@@ -525,6 +529,7 @@ def install_plan(library: Path) -> tuple[list[InstallMove], list[str]]:
         fold,
         split_name,
     )
+    from tools.migration.analyzerids import band_layouts
     from tools.migration.shows import install_doc
 
     todo: list[InstallMove] = []
@@ -533,6 +538,7 @@ def install_plan(library: Path) -> tuple[list[InstallMove], list[str]]:
     if not shows:
         return todo, left
     # (a `Library` makes its `installs/`: a plan leaves none it made behind)
+    layouts = band_layouts(library)
     made = not (library / INSTALLS).exists()
     with tempfile.TemporaryDirectory(prefix="hyperspace-names-") as machine:
         names = Library(library, machine=Path(machine), period=0.0)
@@ -605,7 +611,7 @@ def install_plan(library: Path) -> tuple[list[InstallMove], list[str]]:
                 left.append(f"{path.name}: does not read — left as it is")
                 continue
             try:
-                new = install_doc(doc)
+                new = install_doc(doc, layouts)
             except (LibraryError, ValueError, TypeError) as e:
                 left.append(f"{path.name}: {e} — left as it is")
                 continue
@@ -1146,6 +1152,14 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
     if a.apply:
         print("the other Mac can't be seen from here: it must be closed too, and stay closed "
               "until this finishes")
+    # a device of the person's own already named `analyzer`: refused before any file is written
+    from hyperspace import config, devicelist
+    from tools.migration import analyzerids
+    merged = analyzerids.collision(home, library if has_library else None, devicelist.FILE,
+                                   devicelist.COPY, config.FILE)
+    if merged is not None:
+        print(f"not run: {merged}", file=sys.stderr)
+        return 2
     # this Mac's config.toml and hands.json, and the surfaces, each lifted on its own
     from tools.migration import machine
     lifts, machine_troubles = (machine.plan(home, library if has_library else None)

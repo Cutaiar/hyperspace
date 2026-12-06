@@ -80,7 +80,7 @@ whose `name` is the channel, so its `address` is ``<role>:<channel>`` —
 ``bridge:3``), and its `send(reg, audio)` runs in the slot after
 `reg.apply`, reading **effective** values. What a sink sends is the
 meta controller's *sink rows* (routing.py, `SINK_OP`): a `Binding` from a param
-(``param:<id>``) or a lane (``lane:<i>``, ``lane:*``) to a sink port, in
+(``param:<id>``) or an analyzer's lane (``lane@<id>:<i>``, ``lane@<id>:*``) to a sink port, in
 `bindings.json` (sinks are meta controller), made on the ROUTING page or by the param
 menu's "Learn sink ▸ <role>:<channel>" (learn.Learn.learn_sink) — the same
 table and Learn as a hand routed to a param, with no referee (a sink row is
@@ -114,9 +114,9 @@ RETRY_SLOW_S = 10.0
 WATCH_FRAMES = 30        # the device list's mtime is looked at this often (as the shaders are)
 REOPEN_S = 3.0           # a device reopened while connected: longer than one `RETRY_S` to find it
 STATUSES = ("connected", "lost", "off")     # …and "error: <why>"
-# fed by the analyzer, the LFOs, the envelopes and the sequencer,
-# not a device
-BUILTIN_SCHEMES = ("lane", "lfo", "env", "seq")
+# fed by the LFOs, the envelopes and the sequencer, not a device (an
+# analyzer is a device: its lanes are ``lane@<id>``)
+BUILTIN_SCHEMES = ("lfo", "env", "seq")
 # the schemes no device feeds, which `wants` never names — the
 # built-in lanes, the modifiers' outputs (modifiers.SCHEME, restated: this
 # module imports nothing of the app at its top) and the keyboard
@@ -129,14 +129,6 @@ SCHEME_ROLE = {"hand": "leap", "hands": "leap", "axis": "pad", "pair": "pad", "p
                "hat": "pad",
                "touch": "pad", "motion": "pad",
                "cc": "apc40", "note": "apc40", "pitch": "apc40"}
-
-
-def main_analyzer(audio):
-    """The main analyzer while it runs, from what a sink is handed: the
-    audio engine (its `chain` while `on`, else None) or the analyzer itself."""
-    if audio is not None and hasattr(audio, "lanes_of"):
-        return audio.chain if audio.on else None
-    return audio
 
 
 def retry_after(misses: int) -> float:
@@ -1184,7 +1176,6 @@ class BridgeDevice(Base):
                  io=None, audio=None):
         super().__init__(role, entry, ctx, io=io)
         self.audio = audio if audio is not None else self.ctx.audio
-        self._n = 0          # the analyzer's lane count, last seen: `lane:*` falls to 0 once
 
     def open(self) -> None:
         from . import bridge
@@ -1235,13 +1226,10 @@ class BridgeDevice(Base):
             return
         table = self.table
         if table is None or not hasattr(table, "sinks"):
-            io.transmit(main_analyzer(analyzer))     # a bare shim: the old `send` list
+            io.transmit(analyzer)     # a bare shim: the old `send` list
             return
         from .routing import sink_values
-        io.send_values(sink_values(table.sinks(self.role), reg, analyzer, self._n))
-        main = main_analyzer(analyzer)
-        if main is not None:
-            self._n = int(getattr(main, "n", self._n))
+        io.send_values(sink_values(table.sinks(self.role), reg, analyzer))
 
     def targets(self) -> list[tuple]:
         return [(self.io, "bridge", "Bridge")] if self.io is not None else []
@@ -1291,7 +1279,6 @@ class MidiOutDevice(Base):
         super().__init__(role, entry, ctx, io=io)
         self.sender = sender
         self._resync: list = []      # the carried DAW's notes, to go first after a reconnect
-        self._n = 0
         self._last = ""
 
     @property
@@ -1376,12 +1363,9 @@ class MidiOutDevice(Base):
             rows = table.sinks(self.role)
             if rows and io.on:
                 from .routing import sink_values
-                for m in self.sender.messages(sink_values(rows, reg, analyzer, self._n)):
+                for m in self.sender.messages(sink_values(rows, reg, analyzer)):
                     if not self._send(m):
                         break
-        main = main_analyzer(analyzer)
-        if main is not None:
-            self._n = int(getattr(main, "n", self._n))
 
     def targets(self) -> list[tuple]:
         return [(self.io, "bridge", "OutPort")] if self.io is not None else []
@@ -2346,7 +2330,7 @@ class DeviceRegistry:
 
     def _seed_sinks(self, entries: list[dict]) -> None:
         """An enabled entry's old `send` list (`[bridge] send`, the bridge's
-        default ``["lane:*"]`` included) becomes the meta controller's sink rows on
+        default ``["lane@analyzer:*"]`` included) becomes the meta controller's sink rows on
         its role — **once per role**, marked done in `bindings.json` itself
         (`Bindings.sinks_seeded`, never by consuming the owner's config
         key): a role in that list is never seeded again, so deleting every

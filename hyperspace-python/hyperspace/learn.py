@@ -185,7 +185,7 @@ PUSH_DEPTH = 0.25
 # nominal band: a shimmer the base shows through, and the depth knob
 # takes it up from there
 LANE_DEPTH = 0.12
-LANE_SCHEME = "lane"        # the analyzer's bands (routing.BUILTIN_LANES[0])
+LANE_SCHEME = "lane"        # an analyzer's bands, ``lane@<id>`` (routing_sources.LANE_SCHEME)
 
 
 def centred_target(p: Param) -> bool:

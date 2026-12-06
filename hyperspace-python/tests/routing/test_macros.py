@@ -3,6 +3,7 @@
 import json
 
 import pytest
+from support.analyzer import feed
 from support.loadable import boot, put
 from support.routing import rig
 
@@ -62,33 +63,39 @@ def test_a_performer_on_a_macro_moves_only_its_depth_subscribers_the_same_frame(
     base = bright.norm
     at = lambda off: pytest.approx(bright._value_of_norm(base + off))
     router = Router(r.reg, Bindings([
-        Binding("lane:0", "shape.1.bright", "push", 0.5, scale="macro.2"),
+        Binding("lane@analyzer:0", "shape.1.bright", "push", 0.5, scale="macro.2"),
         Binding("hand:0", "macro.2", "position"),
     ]))
     r.chain.out[:] = 0
     r.chain.out[0] = CEIL * 0.5                     # u = 0.5; a lane rests at 0
     router.feed("hand", [0.6])
-    router.modulate(r.chain)
+    feed(router, r.chain)
+    router.modulate()
     r.reg.apply()
     # frame 1: the macro reads the hand, and brightness is pushed x 0.6 already
     assert macro.modulated and macro.value == pytest.approx(0.6) and macro.base == 1.0
     assert bright.modulated and shape_of(r.view).bright == at(0.5 * 0.6 * 0.5)
-    router.modulate(r.chain)
+    feed(router, r.chain)
+    router.modulate()
     r.reg.apply()
     assert shape_of(r.view).bright == at(0.5 * 0.6 * 0.5)      # frame 2: still x 0.6
     router.feed("hand", [0.2])
-    router.modulate(r.chain)
+    feed(router, r.chain)
+    router.modulate()
     r.reg.apply()
     assert macro.value == pytest.approx(0.2) and shape_of(r.view).bright == at(0.5 * 0.2 * 0.5)
-    router.modulate(r.chain)
+    feed(router, r.chain)
+    router.modulate()
     r.reg.apply()
     assert shape_of(r.view).bright == at(0.5 * 0.2 * 0.5)
     router.feed("hand", None)                       # the hand leaves: the macro lets go
-    router.modulate(r.chain)
+    feed(router, r.chain)
+    router.modulate()
     r.reg.apply()
     assert not macro.modulated and macro.value == 1.0
     assert shape_of(r.view).bright == at(0.5 * 1.0 * 0.5)      # and the push is x 1 this frame
-    router.modulate(r.chain)
+    feed(router, r.chain)
+    router.modulate()
     r.reg.apply()
     assert shape_of(r.view).bright == at(0.5 * 1.0 * 0.5)
     assert bright.modulated and bright.norm == base  # the lane never touched the base
@@ -96,8 +103,8 @@ def test_a_performer_on_a_macro_moves_only_its_depth_subscribers_the_same_frame(
 
 @pytest.mark.parametrize("scale", ["shape.1.speed", "macro.4"])
 def test_a_route_scaled_by_anything_but_a_shared_meta_param_is_refused(tmp_path, scale):
-    shared = {"source": "lane:0", "target": "shape.1.rate.ZW", "op": "push", "value": 0.0625,
-              "scale": "master.gain"}
+    shared = {"source": "lane@analyzer:0", "target": "shape.1.rate.ZW", "op": "push", "value": 0.0625,
+              "scale": "band.analyzer.gain"}
     rows = [{"source": "hand:1", "target": "shape.1.bright", "op": "push", "value": 0.3,
              "scale": scale}, shared]
     r = boot(tmp_path)
@@ -110,13 +117,13 @@ def test_a_route_scaled_by_anything_but_a_shared_meta_param_is_refused(tmp_path,
     assert r.router.table.routes() == before                  # nothing landed
     put(tmp_path, "SHARED", routes=[shared], macros={})
     r.loaded_patch.load("SHARED")
-    assert [b.scale for b in r.router.table.routes()] == ["master.gain"]
+    assert [b.scale for b in r.router.table.routes()] == ["band.analyzer.gain"]
     # the ROUTING page's combo offers shared meta params only
     from types import SimpleNamespace
 
     from hyperspace import ui_routing
     offered = {q.id for q in ui_routing._scales(SimpleNamespace(reg=r.reg), "shape.1.rate.ZW")}
-    assert "master.gain" in offered and "shape.1.speed" not in offered
+    assert "band.analyzer.gain" in offered and "shape.1.speed" not in offered
     assert not any(pid.startswith("macro.") for pid in offered)
     assert all(routing.is_shared_meta_id(pid) for pid in offered)
 

@@ -6,11 +6,10 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from support.analyzer import engine
 
 from hyperspace import app, fractal, geometry, shapeframe
 from hyperspace import world as W
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.params import build_registry
 from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
@@ -50,8 +49,8 @@ def _zoomed_view(zoom: float = 1.0, name: str = "Sierpinski tetrahedron") -> Sha
 
 
 def _reg(s: ViewState):
-    chain = Analyzer(Analyser())
-    return build_registry(_deck(s), Control(chain), SimpleNamespace(chain=chain))
+    audio, _ = engine()
+    return build_registry(_deck(s), Control(audio), audio)
 
 
 def _world(s: ViewState) -> np.ndarray:

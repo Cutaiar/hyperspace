@@ -14,6 +14,7 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 
 import pytest
+from support.analyzer import engine
 
 from hyperspace import graph as G
 from hyperspace import patches, routing, schema, view
@@ -196,14 +197,12 @@ def test_an_installs_mirror_is_the_trackers():
 
 
 def _registry():
-    from hyperspace.analysis import Analyser
-    from hyperspace.analyzer import Analyzer
     from hyperspace.control import Control
     from hyperspace.params import build_registry
 
     v = view.ViewState()
-    chain = Analyzer(Analyser())
-    return v, build_registry(v, Control(chain), NS(chain=chain), None)
+    audio, _ = engine()
+    return v, build_registry(v, Control(audio), audio, None)
 
 
 def test_every_hands_nodes_state_lives_in_the_view_store_and_follows_the_rooms_mirror():

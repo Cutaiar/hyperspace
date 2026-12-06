@@ -7,17 +7,15 @@ import json
 import math
 import shutil
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 from conftest import boot_home
+from support.analyzer import engine
 from support.graph_frame import views
 
 from hyperspace import framewords as W
 from hyperspace import graph as G
 from hyperspace import headless, library, patches
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.fx import FxState, retaper_of
 from hyperspace.library import LOADABLE, NEWER_WORDS, Library, LibraryError
@@ -54,7 +52,7 @@ def test_a_file_from_a_newer_build_is_refused_with_update_words(tmp_path, kind):
     if kind == "install":
         lib = Library(tmp_path, period=0.0)
         with pytest.raises(LibraryError, match="git pull and uv sync"):
-            lib.install._take({"schema": "hyperspace.install/2"}, None, "room.json")
+            lib.install._take({"schema": "hyperspace.install/3"}, None, "room.json")
         return
     rig = boot_home(tmp_path / "h")
     path = _put(tmp_path / "h/loadable/next.json",
@@ -506,9 +504,9 @@ def test_the_shipped_patches_open_through_the_ladder_with_no_note(opens, path, t
 def _bare(home):
     """A library over an empty home with the desk's shared meta params — the
     pad's feel among them (routing._register_pad_feel, through the Router)."""
-    chain = Analyzer(Analyser())
+    audio, _ = engine()
     lib = Library(home, period=0.0)
-    reg = build_registry(ViewState(), Control(chain), SimpleNamespace(chain=chain), lib.install)
+    reg = build_registry(ViewState(), Control(audio), audio, lib.install)
     table = _Bindings()
     _Router(reg, table)
     lib.attach(reg)

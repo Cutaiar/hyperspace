@@ -28,7 +28,7 @@ from hyperspace import (
 )
 from hyperspace.ui import PAGE_KEYS
 
-from ._3 import pane  # noqa: F401
+from ._3 import ANALYZER_NODE, list_analyzer, pane  # noqa: F401
 
 
 def node_point(monkeypatch, st) -> dict:
@@ -122,8 +122,9 @@ def test_select_graph_node_publishes_the_selection_and_the_pane_shows_it(pane, m
 
 
 def test_page_nodes_are_the_meta_controllers_nodes_with_a_section():
-    """The Leap, the analyzer, a window, All outputs and the meta sections' param groups
-    each name their section and have no open-on chip; every other node has no section."""
+    """The Leap, a window, All outputs and the meta sections' param groups each name their
+    section and have no open-on chip; every other node has no section, an analyzer's device
+    node among them (its side pane is its own)."""
     V = graphview.VNode
     pages = [
         (V("device:leap", "device", "leap", ref=NS(kind="hands")), "hands"),
@@ -131,11 +132,8 @@ def test_page_nodes_are_the_meta_controllers_nodes_with_a_section():
         (V("device:leap", "device", "leap", placeholder=True,
            ports=[graphview.VPort("hand:left.y", "left.y", "out", addr="hand:left.y")]),
          "hands"),
-        (V("analyzer", "analyzer", "analyzer"), "analyzer"),
         (V("render:output.2", "output", "output.2"), "output"),
         (V("render:output.all", "output", "All outputs"), "output"),
-        (V("group:master", "group", "master"), "audio"),
-        (V("group:band", "group", "band"), "analyzer"),
         (V("group:output", "group", "output"), "output"),
         (V("group:hands", "group", "hands"), "hands"),
     ]
@@ -148,6 +146,8 @@ def test_page_nodes_are_the_meta_controllers_nodes_with_a_section():
               V("group:fx", "group", "fx"), V("group:tempo", "group", "tempo"),
               V("lfo.1", "lfo", "lfo 1"), V("render:channel.a", "channel", "a"),
               V("device:leap", "device", "leap", ref=NS(kind="kinect")),
+              V("device:analyzer", "device", "analyzer", ref=NS(kind="analyzer")),
+              V("group:band", "group", "band"), V("group:analyzer", "group", "analyzer"),
               V("device:apc40", "device", "apc40", placeholder=True,
                 ports=[graphview.VPort("cc:0:16", "16", "out", addr="cc:0:16")])):
         assert ui_graph.page_node(n) is None, n.id
@@ -163,6 +163,7 @@ def test_a_page_node_shows_its_section_in_place_of_the_selection(pane, monkeypat
     r, d = pane
     p, st = r.panel, _st(r)
     in_view(r)
+    in_view(r, "render:output.all", at=(1000, 300))       # a page node the canvas shows
     seen = node_point(monkeypatch, st)
     hist = p.history = ui.PageHistory(ui.view_of(p))
 
@@ -174,10 +175,9 @@ def test_a_page_node_shows_its_section_in_place_of_the_selection(pane, monkeypat
     d.run(note(2))
     view = ui_graph.view_of(p)
     pages = {n.id: ui_graph.page_node(n) for n in view.nodes if ui_graph.page_node(n) is not None}
-    assert {"analyzer", "render:output.all", "group:master", "group:band", "group:output",
-            "group:hands"} <= set(pages)
+    assert {"render:output.all", "group:output", "group:hands"} <= set(pages)
     clicked = [pid for pid in pages if pid in seen["points"]]
-    assert "analyzer" in clicked
+    assert "render:output.all" in clicked
     nid, at = seen["node"]
 
     def shows(pid):
@@ -191,7 +191,8 @@ def test_a_page_node_shows_its_section_in_place_of_the_selection(pane, monkeypat
     for pid in clicked:
         d.run(d.click(at), note(3))                     # an ordinary node: its selection view
         assert p.graph_selected == nid and ui_pane.showing(p) == "selection"
-        d.run(d.click(seen["points"][pid]), d.park(), note(3))
+        x, y = seen["points"][pid]
+        d.run(d.click((x + 18, y)), d.park(), note(3))  # well inside its title
         shows(pid)
     for pid in (pid for pid in pages if pid not in clicked):    # off screen: by code
         p.select_graph_node(nid)
@@ -206,6 +207,12 @@ def test_a_page_node_shows_its_section_in_place_of_the_selection(pane, monkeypat
     ui.go_view(p, hist.step(-1))                        # back from the last section: the node before
     d.run(note(4))
     assert ui_pane.showing(p) == "selection" and p.graph_selected == nid
+    # an analyzer's device node is no page node: it shows the selection, its own pane
+    list_analyzer(p)
+    d.run(note(2))
+    p.select_graph_node(ANALYZER_NODE)
+    d.run(note(4))
+    assert p.graph_selected == ANALYZER_NODE and ui_pane.showing(p) == "selection"
 
 
 def test_open_on_shows_the_nodes_section_and_back_returns(pane):  # noqa: F811

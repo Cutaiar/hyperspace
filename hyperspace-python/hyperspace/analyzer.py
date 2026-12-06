@@ -228,6 +228,18 @@ def _spec_of(row: dict) -> BandSpec:
                     curve_index(row.get("curve", RECT)), row.get("name") or None)
 
 
+def layout_refusal(layout) -> str | None:
+    """Why `layout` is no band layout `Analyzer.apply_layout` takes, in words;
+    None when it is one."""
+    try:
+        specs = [_spec_of(r) for r in layout["bands"]]
+    except (TypeError, KeyError, ValueError, IndexError) as e:
+        return f"a band layout that won't read ({type(e).__name__}: {e})"
+    if not 1 <= len(specs) <= N_MAX:
+        return f"a layout has 1..{N_MAX} bands, not {len(specs)}"
+    return None
+
+
 def layout_values(layout: dict) -> dict:
     """A layout's knobs as ``band.{i}.*`` values — each band's centre, Q and
     curve (its index in CURVES), what the band's params read — without

@@ -5,18 +5,16 @@ overlay's window backend and the root's hidden windows."""
 from __future__ import annotations
 
 import gc
-from types import SimpleNamespace
 
 import frame_runs
 import numpy as np
 import pytest
+from support.analyzer import engine
 from support.faces_view import faces_view
 from support.ghost import tracker
 from support.outputs import VIEW, H, W, fbo, px, scene_view
 from wiredframe import Thru
 
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.params import build_registry
 from hyperspace.view import SHAPE, ShapeState, shape_of
@@ -139,8 +137,8 @@ class FakeBackend:
 
 
 def registry():
-    chain = Analyzer(Analyser())
-    return build_registry(faces_view(), Control(chain), SimpleNamespace(chain=chain))
+    audio, _ = engine()
+    return build_registry(faces_view(), Control(audio), audio)
 
 
 class Stage:

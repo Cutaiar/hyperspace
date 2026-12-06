@@ -20,7 +20,7 @@ def test_schemes_wants_and_row_schemes_follow_the_listed_devices_in_order(build)
     ents = entries() + [{"role": "pad", "kind": "gamepad", "enabled": True, "usb": False},
                         {"role": "leap", "kind": "hands", "enabled": False}]
     r = build(ents, plug=())
-    assert r.router.schemes() == ("lane", "lfo", "env", "seq", "axis", "pair", "touch", "motion",
+    assert r.router.schemes() == ("lfo", "env", "seq", "axis", "pair", "touch", "motion",
                                   "hand", "hands")
     assert ui_routing.source_schemes(r.router) == ["lfo", "env", "seq", "axis", "pair", "touch",
                                                    "motion", "hand", "hands"]
@@ -51,12 +51,12 @@ def test_schemes_wants_and_row_schemes_follow_the_listed_devices_in_order(build)
     reg = devices.DeviceRegistry(devices=[
         devices.MidiDevice("apc40", io=io), devices.PadDevice("pad", io=io),
         devices.OffDevice("leap", "hands"), devices.BridgeDevice("bridge", io=io)])
-    assert devices.BUILTIN_SCHEMES == ("lane", "lfo", "env", "seq")
-    assert reg.continuous_schemes() == ("lane", "lfo", "env", "seq", "axis", "pair", "touch",
-                                        "motion", "hand", "hands", "ext")
+    assert devices.BUILTIN_SCHEMES == ("lfo", "env", "seq")
+    assert reg.continuous_schemes() == ("lfo", "env", "seq", "axis", "pair", "touch", "motion",
+                                        "hand", "hands", "ext")
     assert reg.schemes() == ("cc", "note", "pitch", "axis", "pair", "pad", "hat", "touch", "motion",
                              "hand", "hands", "ext")
-    assert devices.DeviceRegistry([]).continuous_schemes() == ("lane", "lfo", "env", "seq")
+    assert devices.DeviceRegistry([]).continuous_schemes() == ("lfo", "env", "seq")
 
     # a bridge, on or off, arms no learn
     io = SimpleNamespace(on=False, error="", last="", name="", profile=None, bindings=[])

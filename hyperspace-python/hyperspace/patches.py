@@ -99,9 +99,11 @@ from .routing_sources import nsew
 
 KIND = "hyperspace.patch"
 # `/16` is what every save writes and the one version a load reads: a `/15`
-# still names a placed node's turn `yaw` and `pitch` and a cloud's place
-# `pan.*` (a route's ends, a value), a `/14` still names an effect's first picture by its node (`acid.1`, `acid.1.image`)
-# and not its slot 1 (`acid.1.slot.1`), a `/13` still names an output's picture mute `output.<n>.scene` (a route's `scale`), a `/12`
+# still names an effect's first picture by its node (`acid.1`, `acid.1.image`)
+# and not its slot 1 (`acid.1.slot.1`), a placed node's turn `yaw` and `pitch`
+# and a cloud's place `pan.*` (a route's ends, a value), a `/14`
+# still names the analyzer the engine ran itself by bare ids (`lane:3`,
+# `band.2.atk`, `master.gain`), a `/13` still names an output's picture mute `output.<n>.scene` (a route's `scale`), a `/12`
 # still names a hand mask's camera choice `handmask.<n>.eye`, an `/11`
 # still holds the copies on the shape and the clouds (`view.instances`,
 # `cloud.<n>.inst_*`) and no instancing node, a `/10` still holds a scene's

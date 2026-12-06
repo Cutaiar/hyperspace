@@ -9,6 +9,7 @@ from support.loadable import put
 from support.undo import DT, boot, cc, frames, labels, settle
 
 from hyperspace import app, geometry, undo
+from hyperspace.deck import DeviceStacks
 from hyperspace.library import LOADABLE
 from hyperspace.routing import Binding
 from hyperspace.view import shape_of
@@ -99,25 +100,41 @@ def test_the_macros_do_not_re_land_after_an_undo(rig):
 
 
 def test_a_band_preset_opened_from_the_desk_undoes_as_one_step_with_its_strips_and_name(rig):
-    """`band.preset` loads a band preset whole; undo puts back the strips, edited
-    ones included, and the name of the band preset they were on."""
-    reg, lib, meta = rig.reg, rig.lib, rig.meta_undo
-    band_presets.seed(rig.home, "Balanced", "Bass Engine")
-    lib.load("band", "Balanced")
-    reg["band.1.thr"].step(4)                          # a strip off its preset
-    lib.save_as("band", "Mine")
-    settle(rig)
-    meta.clear()
-    band = reg.snapshot("band")
-    reg["band.preset"].set(lib.list("band").index("Bass Engine"))
-    settle(rig)
-    assert len(meta.stack) == 1 and lib.current("band") == "Bass Engine"
-    assert reg.snapshot("band") != band
-    assert meta.undo()
-    assert reg.snapshot("band") == band
-    assert lib.current("band") == "Mine" and not lib.is_dirty("band")
-    assert meta.redo() and lib.current("band") == "Bass Engine"
-    assert reg.snapshot("band") != band and not lib.is_dirty("band")
+    """`band.preset` loads a band preset whole onto the analyzer the desk controls,
+    one step on that analyzer's own stack; undo puts back the strips, edited ones
+    included, and the name of the band preset they were on."""
+    reg, control = rig.reg, rig.control
+    devices = DeviceStacks(rig.deck.meta_reg, rig.audio, rig.control)
+
+    def go():
+        for _ in range(3):
+            frames(rig)
+            rig.t += undo.SETTLE_S
+            devices.tick(rig.t)
+
+    try:
+        go()
+        band_presets.seed(rig.home, "Balanced", "Bass Engine")
+        assert control.load_preset("Balanced")
+        reg["band.analyzer.1.thr"].step(4)             # a strip off its preset
+        control.save_preset("Mine")
+        go()
+        mine = devices.stacks["analyzer"]
+        mine.clear()
+        band = reg.snapshot("analyzer")
+        reg["band.preset"].set(control.preset_names().index("Bass Engine"))
+        go()
+        assert len(mine.stack) == 1 and control.current["analyzer"] == "Bass Engine"
+        assert reg.snapshot("analyzer") != band
+        assert rig.meta_undo.stack == [] and rig.undo.stack == []
+        assert mine.undo()
+        assert reg.snapshot("analyzer") == band
+        assert control.current["analyzer"] == "Mine" and not control.moved("analyzer")
+        assert mine.redo() and control.current["analyzer"] == "Bass Engine"
+        assert reg.snapshot("analyzer") != band and not control.moved("analyzer")
+    finally:
+        for role in list(devices.stacks):
+            undo.install_device(role, None)
 
 
 def test_a_slider_undone_after_a_save_as_keeps_the_new_name(rig):

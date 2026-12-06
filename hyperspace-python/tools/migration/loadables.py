@@ -23,6 +23,7 @@ read only the current schema:
    (`instanceids.loadable`), a hand mask's chosen camera as a wire
    into its `camera` (`handmaskids.loadable`), then an output's picture mute
    as `output.<n>.picture` wherever a reference names it (`pictureids.document`),
+   then the old analyzer's bare ids as the `analyzer` device's (`analyzerids.document`),
    each effect's first picture as its slot 1 (`slotids.document`), and
    each placed node's pose by its pose params and each spin by its
    quaternions (`poseids.document`);

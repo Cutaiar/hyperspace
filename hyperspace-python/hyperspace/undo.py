@@ -81,12 +81,11 @@ stack ⌘Z reaches without moving focus, since what it would take back has chang
 you: the panel's deck going on or off air (`on_air`), and, with the panel on air, a load
 landing on the other deck (`push_on`).
 
-The band layout: a band added, removed or moved re-declares every
-`band.*` param and is **not** a step. Each state is tagged with the shape
-its `tagged` ids live on (`tag()`: the bands' names in strip order), and
-a `band.*` value is put back only when the tag is the same as when the
-state was taken — a strip's values never land on another band. A load
-step carries the layout in its marks and puts it back first.
+A shape: ids that are re-declared when a shape changes under them (`tagged`
+prefixes) — a change of the watched ids is **not** a step. Each state is
+tagged with the shape they live on (`tag()`), and a tagged value is put back
+only when the tag is the same as when the state was taken. A load step carries what is loaded in its
+marks (an analyzer's band layout, `deck.LayoutMarks`) and puts it back first.
 
 **A move written another way**: a fractal's dive
 writes shape.1.scale's and shape.1.position's bases every frame it runs
@@ -344,7 +343,8 @@ class Undo:
     _polled: Any = ()     # (index in `_watched`, param): the bases no write marks
     _quiet: Any = None    # `beside.take()` as of the last quiet frame
 
-    def __init__(self, reg, table, *, marks=None, tag=None, tagged=("band.",),
+    # DEBT: undo-tag-unused
+    def __init__(self, reg, table, *, marks=None, tag=None, tagged=(),
                  on_restore=None, banks=None, only=None, called=None, moves=None,
                  beside=None, watches_reg=True):
         self.reg, self.table = reg, table

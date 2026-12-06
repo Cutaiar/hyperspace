@@ -6,8 +6,8 @@ file as it is (`routing.refusal`). What lifts an older table lives here:
 
 - `migrate`: a ``/4`` … ``/14`` table the app read as it was with
   only its ids moved (`id_rule`, `shape_ids`, `pattern_ids`, `camera_ids`,
-  `instance_ids`, `picture_ids`, `slot_ids`, `pose_ids`), a row on a hand mask's old camera choice
-  dropped (`handmask_ids`) and, unmarked, its depths retapered
+  `instance_ids`, `picture_ids`, `analyzer_ids`, `slot_ids`, `pose_ids`), a row on a hand
+  mask's old camera choice dropped (`handmask_ids`) and, unmarked, its depths retapered
   (`retaper_rows`); any other table of schema ``/1`` … ``/3`` or none, or a
   ``/7`` one the app refuses (an earlier build's holds ``pad_layout``), to the ``/15`` document
   the app reads. In order: a ``midi_map.json`` row read as a row
@@ -26,7 +26,8 @@ file as it is (`routing.refusal`). What lifts an older table lives here:
   `camera.<n>.<key>` (`camera_ids`), the copies' as their instancing
   node's, `instances.<n>.<key>` (`instance_ids`), a row on a hand mask's
   old camera choice dropped (`handmask_ids`), an output's picture mute as
-  ``output.<n>.picture`` (`picture_ids`), a keyed effect's black is clear by
+  ``output.<n>.picture`` (`picture_ids`), the old analyzer's bare ids as the
+  analyzer a desk controls (`analyzer_ids`), a keyed effect's black is clear by
   its slot 1's id (`slot_ids`); and a loadable patch's part (performer rows,
   patch-layer rows, ``macros``, ``values``) dropped: the file keeps the meta
   controller's rows only.
@@ -57,6 +58,7 @@ from hyperspace.params import (
     DEPTH_TAPER,
     DEPTH_UNIT,
     F_KEYS,
+    PLANES,
     UNITS_KEY,
     is_shared_meta_id,
 )
@@ -77,6 +79,7 @@ from hyperspace.routing import (
 from hyperspace.routing_sources import nsew
 
 from . import (
+    analyzerids,
     cameraids,
     handmaskids,
     idrule,
@@ -159,10 +162,12 @@ APC_REMAP: dict[tuple[str, str, str, float], tuple[str, str, float]] = {
     **BANK_REMAP,
 }
 # the track faders' audio strip, once invariant, is the SHIFT layer's: an
-# exact row with no layer is given the global one
+# exact row with no layer is given the global one. By the ids the strip had
+# then (`analyzer_ids` renames them after)
+OLD_SHIFT_FADERS = (*(f"band.{i}.post" for i in range(6)), "master.dyn", "master.trim")
 FADER_SHIFT_ROWS: frozenset[tuple[str, str, str, float]] = frozenset(
     (f"cc:{ch}:{apc40.CC_FADER}", pid, "abs", 1.0)
-    for ch, pid in zip(apc40.TRACK_FADERS, apc40.SHIFT_FADERS))
+    for ch, pid in zip(apc40.TRACK_FADERS, OLD_SHIFT_FADERS))
 # the label a remap's note gives each source; any other source is "base"
 APC_REMAP_PLAN = {f"cc:0:{apc40.CC_XFADE}": "crossfade",
                   f"cc:0:{apc40.CC_MASTER}": "crossfade",
@@ -184,6 +189,14 @@ RETIRED_KEY_ROWS: dict[tuple[str, str, str, float], str] = {
     ("key:0", "audio.restart", "fire", 1.0):
         "0 shows a section of the side pane now: the track restarts from the panel's AUDIO section",
 }
+# the number row's factory rows before the sections took it: 1–6 toggled the six
+# rotation planes. Dropped from a table of any schema, which frees each key for its
+# section row (the app's `seed_factory` gives it); a plane row the owner put on
+# any other control stays
+PLANE_KEY_ROWS: dict[tuple[str, str, str, float], str] = {
+    (f"key:{p + 1}", f"shape.1.plane.{n}", "toggle", 1.0): "the number row shows the side "
+    "pane's sections" for p, n in enumerate(PLANES)}
+RETIRED_KEY_ROWS.update(PLANE_KEY_ROWS)
 # the theme bank is the loadable patch bank: any row on a theme param moves
 # to the patch param of the same slot
 THEME_TO_BANK = {
@@ -509,6 +522,35 @@ def pose_ids(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
     return out, notes
 
 
+def plane_keys(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
+    """The rows less the number row's old plane rows (`PLANE_KEY_ROWS`), each
+    with a note. Returns (rows, the notes)."""
+    out, notes = [], []
+    for b in rows:
+        if _key(b) in PLANE_KEY_ROWS:
+            notes.append(f"removed {b.source} → {b.target} ({PLANE_KEY_ROWS[_key(b)]})")
+        else:
+            out.append(b)
+    return out, notes
+
+
+def analyzer_ids(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
+    """Each row's ends and its `scale` on the old analyzer's bare ids as a desk
+    names them today (`analyzerids.desk`: ``band.2.post`` → ``band.ctl.2.post``,
+    ``master.dyn`` → ``band.ctl.dyn``, the analyzer the desk controls; a sink's
+    ``lane:*`` → ``lane@analyzer:*``). Returns (rows, a note per row that moved)."""
+    out, notes = [], []
+    for b in rows:
+        target, source, scale = (analyzerids.desk(b.target), analyzerids.desk(b.source),
+                                 analyzerids.desk(b.scale))
+        if (source, target, scale) != (b.source, b.target, b.scale):
+            notes.append(f"renamed {b.source} → {b.target} to {source} → {target} "
+                         "(the analyzer a device of its own)")
+            b = replace(b, source=source, target=target, scale=scale)
+        out.append(b)
+    return out, notes
+
+
 def pattern_ids(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
     """Each row's target, and a sink row's ``param:<id>`` source, on the
     faces pattern's params by their ids today (`patternids.rename`:
@@ -527,7 +569,7 @@ def pattern_ids(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
 
 def migrate_scales(rows: list[Binding], macros: dict[str, Macro]) -> list[str]:
     """A route's `scale` settled: it is the meta controller's attenuator, so it
-    names a shared meta param (`master.gain`, the drive fader) and is kept
+    names a shared meta param (an analyzer's drive, `band.<id>.gain`, the drive fader) and is kept
     only then. `scale: "macro.N"` becomes a depth subscriber of macro.N
     `from 0, to 1` (unless an identical one is there) and the row loses the
     field; a `scale` naming any other param is dropped, the depth left as it
@@ -676,6 +718,10 @@ def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
         notes += more
         rows, more = picture_ids(rows)
         notes += more
+        rows, more = analyzer_ids(rows)
+        notes += more
+        rows, more = plane_keys(rows)
+        notes += more
         rows, more = slot_ids(rows)
         notes += more
         rows, more = pose_ids(rows)
@@ -705,6 +751,9 @@ def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
     notes += more
     rows, more = id_rule(rows)
     notes += more
+    # a scale on the old analyzer's drive is the desk's analyzer's before
+    # scales are settled, which keeps only a shared meta one
+    rows = [replace(b, scale=analyzerids.desk(b.scale)) for b in rows]
     notes += migrate_scales(rows, macros_of(data.get("macros")))
     rows, more = drop_latches(rows)
     notes += more
@@ -721,6 +770,8 @@ def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
     rows, more = handmask_ids(rows)
     notes += more
     rows, more = picture_ids(rows)
+    notes += more
+    rows, more = analyzer_ids(rows)
     notes += more
     rows, more = slot_ids(rows)
     notes += more

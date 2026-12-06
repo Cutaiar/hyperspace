@@ -1,7 +1,7 @@
 """Every effect's pictures as its slots by the id rule, from 1.
 
-Up to `hyperspace.loadable/23`, `hyperspace.patch/14` and
-`hyperspace.bindings/13` an effect node's first picture was the node
+Up to `hyperspace.loadable/24`, `hyperspace.patch/15` and
+`hyperspace.bindings/14` an effect node's first picture was the node
 itself: a wire went into `acid.1.image` (its `aux`, `field`, `stack`) and
 out of `acid.1`, its black is clear was `acid.1.key.<knob>`, and only a
 slot past the first had a name of its own (`acid.1.slot.2`). Today every

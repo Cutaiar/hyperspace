@@ -115,12 +115,12 @@ def test_select_and_analyzer_preset_leds_and_the_band_rings_show_the_selection(r
     band_presets.seed(rig.home)
     shift(rig)                                    # the analyzer presets are the global layer's
     push(rig, note(apc40.N_CLIP[1], channel=3))   # the list's fourth
-    assert rig.lib.current("band") == band_presets.NAMES[3]
+    assert rig.control.current.get("analyzer") == band_presets.NAMES[3]
     rig.midi.poll()
     lit = {(m.channel, m.note): m.velocity for m in rig.out.sent if m.type == "note_on"}
     assert lit[(3, apc40.N_CLIP[1])] == apc40.YELLOW
     push(rig, note(apc40.N_CLIP[2], channel=1))   # the list's tenth
-    assert rig.lib.current("band") == band_presets.NAMES[9]
+    assert rig.control.current.get("analyzer") == band_presets.NAMES[9]
 
     # the strip's rings are the global layer's, which is still up
     def ring(ccn):
@@ -128,8 +128,8 @@ def test_select_and_analyzer_preset_leds_and_the_band_rings_show_the_selection(r
                 if m.type == "control_change" and m.control == ccn][-1]
 
     assert rig.midi.table.layer == "global"
-    rig.reg["band.0.thr"].set_norm(0.1)
-    rig.reg["band.2.thr"].set_norm(0.9)
+    rig.reg["band.analyzer.0.thr"].set_norm(0.1)
+    rig.reg["band.analyzer.2.thr"].set_norm(0.9)
     rig.control.selb = 0
     rig.midi.poll()
     assert ring(0x17) == round(0.1 * 127)

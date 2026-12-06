@@ -5,14 +5,12 @@ from __future__ import annotations
 import json
 import shutil
 from pathlib import Path
-from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
+from support.analyzer import engine
 
 from hyperspace import devices, graphview, headless, library, params, view
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.fx import FxState
 from hyperspace.params import (
@@ -39,9 +37,9 @@ KNOBS = ("level", "soft", "measure", "feather", "keep", "invert", "ramp")
 def test_every_effect_node_is_numbered_from_one_and_its_params_read_off_its_id():
     # every effect's (the dream's among them) params as registered are its
     # node's, `<file>.<n>.<key>`, read back to that node by their id alone
-    chain = Analyzer(Analyser())
+    audio, _ = engine()
     fx = FxState()
-    reg = build_registry(ViewState(), Control(chain), NS(chain=chain), None,
+    reg = build_registry(ViewState(), Control(audio), audio, None,
                          fx=fx)
     assert "dream.1" in fx.names() and "acid.1" in fx.names()
     assert all(view.node_owner(name) is None for name in fx.names())
@@ -85,9 +83,9 @@ def test_node_mode_rows_take_only_their_own_instances_params():
 
 
 def _composites():
-    chain = Analyzer(Analyser())
+    audio, _ = engine()
     state = ViewState()
-    reg = params.build_registry(state, Control(chain), NS(chain=chain))
+    reg = params.build_registry(state, Control(audio), audio)
     assert not [p for p in reg if p.group == "composite"]
     assert reg.node_state is state.nodes
     got = params.declare_nodes(reg, "composite", ["composite.1", "composite.2", "composite.3"])
@@ -142,9 +140,9 @@ def _mattes():
 
 
 def _clouds():
-    chain = Analyzer(Analyser())
+    audio, _ = engine()
     state = ViewState()
-    reg = build_registry(state, Control(chain), NS(chain=chain))
+    reg = build_registry(state, Control(audio), audio)
     assert "cloud" in PATCH_GROUPS and not [p for p in reg if p.group == "cloud"]
     declare_nodes(reg, "cloud", ["cloud.1", "cloud.2"])
     ids = [p.id for p in reg if p.group == "cloud"]

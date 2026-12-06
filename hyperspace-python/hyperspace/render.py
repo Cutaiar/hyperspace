@@ -497,8 +497,8 @@ void main() {
 }
 """
 
-# the bands a pattern may read as u_levels: the analyzer's first N_BANDS
-# lanes (a layout has six; the band editor can make more or fewer)
+# the bands a pattern may read as u_levels: the first N_BANDS lanes of the
+# analyzer the desk controls (a layout has six; its pane can make more or fewer)
 N_BANDS = 8
 
 # what the face program and the seed program both declare: everything the
@@ -1700,7 +1700,8 @@ class Renderer:
         self._patterns_mtime = (0.0, 0.0)   # (patterns.glsl, _common.glsl)
         self._reload_check = 0
         self._t0 = time.perf_counter()   # the one wall clock: patterns, copies, effects
-        # the analyzer's lanes, normalized, set by the app each frame (app._bands):
+        # the lanes of the analyzer the desk controls, normalized, set by the app
+        # each frame (app._bands):
         # render input for the patterns that draw the bands (u_levels)
         self.bands: tuple[float, ...] = ()
         # the world objects (world.World), set by the app: each geometry is

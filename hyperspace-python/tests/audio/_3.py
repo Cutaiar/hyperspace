@@ -7,14 +7,15 @@ from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
+from support.analyzer import engine as analyzer_engine
 from support.audio_mix import HZ, Sine
 from support.media_channels import EIGHT, Here
 from support.media_mixer import DT, Factory, VideoOpener
 from support.undo import boot
 
 from hyperspace import app, lfo, undo
-from hyperspace.analysis import FFT_SIZE
-from hyperspace.audio import AudioEngine
+from hyperspace.analysis import FFT_SIZE, Analyser
+from hyperspace.analyzer import Analyzer
 from hyperspace.deck import Deck, MetaController
 from hyperspace.media import mixer as M
 from hyperspace.media.channels import Channels, MediaSources
@@ -30,12 +31,13 @@ BLOCKS_A_FRAME = max(1, round(AUDIO_RATE * DT / M.BLOCK))  # the sound card keep
 def _lane_of_the_tone() -> int:
     """The band `Sine`'s tone lands in, asked of an analyzer of its own: a table takes one
     route to a param, so the test's one route has to be on the lane that will move."""
-    probe = AudioEngine()
+    an = Analyser(AUDIO_RATE)
+    probe = Analyzer(an)
     tone = 0.5 * np.sin(2 * np.pi * HZ * np.arange(FFT_SIZE) / AUDIO_RATE)
     for _ in range(30):
-        probe.analyser.feed(tone.astype(np.float32))
-        probe.chain.step(DT)
-    return int(np.argmax(probe.chain.lanes[: probe.chain.n]))
+        an.feed(tone.astype(np.float32))
+        probe.step(DT)
+    return int(np.argmax(probe.lanes[: probe.n]))
 
 
 @pytest.fixture()
@@ -58,13 +60,13 @@ def road(tmp_path, fake_sd):
     io.poll(DT, 0.0)                                         # the sources open
     first.channels["a"].source.audio = Sine(0.5)
     second.channels["a"].source.audio = Sine(0.5)
-    engine = AudioEngine()
+    engine, _ = analyzer_engine(sr=AUDIO_RATE)
     assert engine.start_mix(first.live_mixer())
     t = NS(now=1.0)
 
     def step(n: int = 30) -> None:
         """`n` frames in the app's order: the channels, the blocks the sound card pulls,
-        the analyzer, each `Deck`'s routes over the one analyzer."""
+        the analyzer, its lanes published to each `Deck`'s routes."""
         for _ in range(n):
             t.now += DT
             io.poll(DT, t.now)
@@ -73,10 +75,11 @@ def road(tmp_path, fake_sd):
                     s.pull()
             engine.step(DT)
             for deck in (one, two):
-                deck.router.modulate(engine.chain, DT, t.now)
+                engine.publish(deck.router.sources)
+                deck.router.modulate(DT, t.now)
                 deck.reg.apply()
 
-    two.table.add(Binding(f"lane:{_lane_of_the_tone()}", TARGET, "push", 0.5))
+    two.table.add(Binding(f"lane@analyzer:{_lane_of_the_tone()}", TARGET, "push", 0.5))
     yield NS(one=one, two=two, meta=meta, first=first, second=second, engine=engine,
              step=step, streams=streams, r=r)
     sources.mixer.close()
@@ -89,4 +92,12 @@ def others(reg) -> dict:
 
 
 def lanes(engine) -> float:
-    return float(np.max(engine.chain.lanes[: engine.chain.n]))
+    chain = engine.analyzer("analyzer").chain
+    return float(np.max(chain.lanes[: chain.n]))
+
+
+def window(engine) -> np.ndarray:
+    """The samples the analyzer's channel of the ``audio`` source holds; zeros
+    before it has one."""
+    c = engine.channels.get(("audio", 1))
+    return np.zeros(FFT_SIZE) if c is None else c.an._buf

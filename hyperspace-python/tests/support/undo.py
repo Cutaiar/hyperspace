@@ -8,14 +8,13 @@ import mido
 from conftest import opened_last
 
 from hyperspace import hands, lfo, routing, tempo, undo
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.deck import Deck, Mix, meta_stack, register_xfade
 from hyperspace.library import Library
 from hyperspace.midi import MidiIO
 from hyperspace.overlay import Output
 from hyperspace.routing import Bindings, bindings_path
+from support.analyzer import engine, feed
 
 DT = 1 / 60
 
@@ -34,13 +33,11 @@ def boot(home, show: str | None = None, *, fx=None, sources=None, lfos=None):
     with; None, four seeded LFOs."""
     if show:
         opened_last(home, show)
-    chain = Analyzer(Analyser())
-    control = Control(chain)
-    audio = SimpleNamespace(chain=chain, on=True)
+    audio, lst = engine()
+    chain = lst.chain
+    control = Control(audio)
     lib = Library(home, period=0.0)
     # the meta controller's own wiring, before the deck (as app.main): the band hooks
-    lib.on_layout("band", control.apply_layout, control.layout_values)
-    lib.extra("band", lambda: {"layout": chain.layout()})
     control.library = lib
     r = SimpleNamespace(t=100.0)
     inp, out = FakeIn(), FakeOut()
@@ -105,7 +102,8 @@ def frames(r, n: int = 1, *, hand=None, lanes: bool = False) -> None:
         r.meta_undo.tick(r.t)
         if hand is not None:
             r.router.feed("hand", hand(r.t))
-        r.router.modulate(r.chain if lanes else None)
+        feed(r.router, r.chain if lanes else None)
+        r.router.modulate()
         r.reg.apply()
         r.view.integrate(DT)
 

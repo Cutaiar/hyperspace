@@ -8,6 +8,7 @@ from types import SimpleNamespace as NS
 import frame_runs
 import numpy as np
 import pytest
+from support.analyzer import engine
 from support.faces_view import faces_view
 from support.ghost import tracker
 from support.outputs import (
@@ -28,8 +29,6 @@ from wiredframe import Thru
 from hyperspace import ghost as G
 from hyperspace import outputs as O
 from hyperspace import render
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.fx import FxState
 from hyperspace.hands import HandSettings, HandsIO
@@ -456,8 +455,8 @@ class FakeBackend:
 
 
 def _registry():
-    chain = Analyzer(Analyser())
-    return build_registry(faces_view(), Control(chain), SimpleNamespace(chain=chain))
+    audio, _ = engine()
+    return build_registry(faces_view(), Control(audio), audio)
 
 
 def test_backend_error_is_reported_not_raised():

@@ -8,9 +8,17 @@ import math
 
 import pytest
 from imgui_bundle import imgui
+from support.analyzer import feed
 from support.faces_view import copies_of
 from support.pad_learn import ScriptedPad
-from support.ui_shell import INSTANCES_BODY, SHAPE_BODY, build_rig, frame, with_instances
+from support.ui_shell import (
+    INSTANCES_BODY,
+    SHAPE_BODY,
+    _selected_frame,
+    build_rig,
+    frame,
+    with_instances,
+)
 from ui_driver import Driver
 
 from hyperspace import tapers, ui, ui_kit, ui_pattern, ui_routing
@@ -27,6 +35,7 @@ from panel._1 import (
     shape_pane,
     strip,
 )
+from panel._3 import ANALYZER_NODE, list_analyzer
 
 # ---- a modulated widget draws its base and a ghost ----
 
@@ -69,9 +78,10 @@ def _fader_in_a_table(tmp_path, monkeypatch):
 
 def _meta_param_draws_none(tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
-        # a meta param's own page draws no ghost, since no lane may drive one
-        hold(r.reg, {"master.gain": -0.1})
-        frame(r.panel, "audio")
+        # a meta param's own pane draws no ghost, since no lane may drive one
+        list_analyzer(r.panel)
+        hold(r.reg, {"band.analyzer.gain": -0.1})
+        _selected_frame(r.panel, ANALYZER_NODE)
         assert r.panel.ghosts == 0
 
 
@@ -97,24 +107,24 @@ def _faces_input(tmp_path, monkeypatch):
 
 def _macro(tmp_path, monkeypatch):
     """A macro scales a route as its depth subscriber, so the row's scale combo offers every
-    other continuous param (master.gain among them) and no macro, and the row shows the macro as a
+    other continuous param (an analyzer's gain among them) and no macro, and the row shows the macro as a
     read-only chip. The macros are still targets like any other, and draw in a strip over the
     rows as the panel's own sliders: a hand that positions one shows as the usual
     `base -> effective` readout and a ghost."""
     with build_rig(tmp_path) as r:
         panel, reg = r.panel, r.reg
         ids = [p.id for p in ui_routing._scales(panel)]
-        assert "master.gain" in ids and not any(i.startswith("macro.") for i in ids)
+        assert "band.analyzer.gain" in ids and not any(i.startswith("macro.") for i in ids)
         assert all(p.kind is Kind.CONTINUOUS and not p.alias for p in ui_routing._scales(panel))
         assert {p.id for p in ui_routing._targets(panel)} >= {f"macro.{k}" for k in range(1, 9)}
         # never the row's own target (a self-scaled push strobes)
         assert "shape.1.bright" not in {p.id for p in ui_routing._scales(panel, "shape.1.bright")}
         table = Bindings([
-            Binding("lane:0", "shape.1.bright", "push", 0.5),
+            Binding("lane@analyzer:0", "shape.1.bright", "push", 0.5),
             Binding("hand:0", "macro.2", "position"),
         ])
         table.set_macros({"macro.2": {"subs": [
-            {"depth": {"source": "lane:0", "target": "shape.1.bright"}, "from": 0.0, "to": 1.0}]}})
+            {"depth": {"source": "lane@analyzer:0", "target": "shape.1.bright"}, "from": 0.0, "to": 1.0}]}})
         router = panel.router = Router(reg, table)
         assert ui_routing._depth_chips(router, table.bindings[0]) == ["× macro.2"]
         router.feed("hand", [0.6])
@@ -151,12 +161,12 @@ def _live_route_row(tmp_path, monkeypatch):
         panel, reg, chain = r.panel, r.reg, r.chain
         # one route only: the factory table's push rows on the rotation rates would each draw
         # a ghost bar under a live lane; one row keeps the count about this row
-        router = panel.router = Router(reg, Bindings([Binding("lane:1", "shape.1.bright", "push",
-                                                              0.5)]))
-        panel.audio.on = True
+        router = panel.router = Router(reg, Bindings([Binding("lane@analyzer:1", "shape.1.bright",
+                                                              "push", 0.5)]))
         chain.out[:] = 0.0
         chain.out[1] = CEIL * 0.5
-        router.modulate(chain)
+        feed(router, chain)
+        router.modulate()
         reg.apply()
         bright = reg["shape.1.bright"]
         assert bright.modulated
@@ -165,7 +175,7 @@ def _live_route_row(tmp_path, monkeypatch):
         assert panel.ghosts == 0                    # ROUTING draws no route row
         rows(panel)                                 # the row, as GRAPH's side pane draws it
         assert panel.ghosts == 1                    # the live bar's red hairline
-        panel.audio.on = False
+        feed(router, None)                          # the analyzer's lanes let go
         assert ui_routing._live(panel, router, router.table.routes()[-1]) is None
         reg.apply()
         rows(panel)

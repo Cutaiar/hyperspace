@@ -6,8 +6,10 @@ from lifted import lifted
 from support.loadable import boot
 from support.modulator_wiring import make_app
 
+from hyperspace.schema import SAVE_SCHEMA
+
 V2, V3 = "hyperspace.preset/2", "hyperspace.preset/3"
-V6 = "hyperspace.loadable/25"
+V6 = SAVE_SCHEMA
 # what the pattern family's code (a pattern, `/3`) and the media family's (one
 # view value, `/2`) wrote for the same state
 V3_ONLY = {"schema": V3, "name": "pattern", "units": {"camera.pan": "world"},

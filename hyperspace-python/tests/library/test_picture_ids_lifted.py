@@ -7,10 +7,10 @@ from __future__ import annotations
 import copy
 import json
 import tomllib
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from support.analyzer import feed
 from support.loadable import boot
 
 from hyperspace import config, patches, routing, schema, view
@@ -159,9 +159,9 @@ def test_a_bindings_row_scaled_by_the_old_mute_is_scaled_by_the_picture():
     assert [r.get("scale") for r in out["bindings"]] == ["output.1.picture"]
 
 
-def _lanes(n=64):
-    """What `Router.modulate` reads of an analyzer: every lane at its ceiling."""
-    return SimpleNamespace(lanes=np.full(n, CEIL))
+def _lanes(router, n=64):
+    """The `analyzer` device's lanes fed to `router`, every lane at its ceiling."""
+    feed(router, np.full(n, CEIL))
 
 
 def test_a_migrated_route_is_still_gated_by_the_picture_mute(tmp_path):
@@ -178,7 +178,8 @@ def test_a_migrated_route_is_still_gated_by_the_picture_mute(tmp_path):
     for on in (False, True):
         picture.set(on)
         bright.set_norm(0.25)
-        r.router.modulate(_lanes())
+        _lanes(r.router)
+        r.router.modulate()
         r.reg.apply()
         moved[on] = bright._norm_of(bright.value)
     assert moved[False] == pytest.approx(0.25) and moved[True] == pytest.approx(0.75)

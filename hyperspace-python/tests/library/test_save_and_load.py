@@ -26,7 +26,7 @@ TARGETS = ("shape.1.points_alpha", "shape.1.lines_alpha", "pattern.1.mix", "patt
            "shape.1.bright", "shape.1.speed", "shape.1.faces_opacity", "pattern.1.media_alpha")
 # (a file with no dream drawn leaves the `dream.mix` row out, so the
 # fixture's S8 rides another plain knob)
-SHIFT_TARGETS = (*(f"band.{i}.post" for i in range(6)), "master.dyn", "master.trim")
+SHIFT_TARGETS = (*(f"band.ctl.{i}.post" for i in range(6)), "band.ctl.dyn", "band.ctl.trim")
 
 RESIZE_2 = {"kind": "resize", "instance": 2}
 
@@ -161,9 +161,9 @@ def _two_decks(home, launch=None):
     from hyperspace.routing import Bindings
 
     r = boot(home)
-    meta_reg = build_meta(r.control, NS(chain=r.chain))
+    meta_reg = build_meta(r.control, r.audio)
     meta_reg.dial_launch = launch
-    first = Deck.build(library=r.lib, control=r.control, audio=NS(chain=r.chain),
+    first = Deck.build(library=r.lib, control=r.control, audio=r.audio,
                        table=lambda reg: Bindings([]), meta_reg=meta_reg,
                        startup=False, install=False)
     second = Deck.beside(first, lfos=lfo.LFOs(seed=1))
@@ -271,18 +271,18 @@ def test_desk_fader_rows_land_lit_and_drive_their_params_after_pickup(rig):
 
     # a fader already on the other layer's value catches on its first move
     reg = rig.reg
-    band = _at(rig, "band.0.post")
+    band = _at(rig, "band.ctl.0.post")
     push(rig, cc(FADER, _at(rig, "shape.1.points_alpha")), cc(FADER, band))
     shift(rig)
     push(rig, cc(FADER, band + 2 if band < 120 else band - 2))
-    assert reg["band.0.post"].norm == pytest.approx(
+    assert reg["band.analyzer.0.post"].norm == pytest.approx(
         (band + 2 if band < 120 else band - 2) / 127, abs=0.02)
 
 def test_a_save_writes_no_row_on_a_meta_param(tmp_path):
     r = boot_loadable(tmp_path)
     table = r.router.table
-    table.bindings.append(Binding("hand:left.y", "master.gain", "push", 0.375))
+    table.bindings.append(Binding("hand:left.y", "band.analyzer.gain", "push", 0.375))
     table.bindings.append(Binding("cc:3:16", "tempo.bpm", "abs", layer="preset"))
     doc = r.loaded_patch.document("LEFT")
-    assert not [x for x in doc["routes"] if x["target"] == "master.gain"]
+    assert not [x for x in doc["routes"] if x["target"] == "band.analyzer.gain"]
     assert not [x for x in doc["desk"] if x["target"] == "tempo.bpm"]

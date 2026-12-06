@@ -59,11 +59,11 @@ def test_learning_the_same_axis_again_only_refreshes_the_gate_under_either_name(
     named by its axis (`hand:right.y`) or its number (`hand:7`); the axis
     moves when learned elsewhere. No prompt either way."""
     lrn, t = rig.learn, rig.table
-    tuned = t.add(Binding("hand:3", "shape.1.speed", "push", 0.6, rest=0.4, scale="master.gain"))
+    tuned = t.add(Binding("hand:3", "shape.1.speed", "push", 0.6, rest=0.4, scale="band.analyzer.gain"))
     lrn.arm("shape.1.speed")
     lrn.learn_source("hand:3", when="hand:14", centred=True, depth=0.25)
     assert lrn.pending is None and t.routes_to("shape.1.speed") == [tuned]
-    assert tuned == Binding("hand:3", "shape.1.speed", "push", 0.6, rest=0.4, scale="master.gain",
+    assert tuned == Binding("hand:3", "shape.1.speed", "push", 0.6, rest=0.4, scale="band.analyzer.gain",
                             when="hand:14")
     assert "learned shape.1.speed ← hand 3 pushes +0.6" in lrn.last
     fader = t.add(Binding("hand:7", "shape.1.rate.XY", "position", 0.8))

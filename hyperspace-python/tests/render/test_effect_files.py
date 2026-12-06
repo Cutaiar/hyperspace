@@ -9,7 +9,6 @@ import math
 import os
 import shutil
 import time
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -297,8 +296,8 @@ def test_a_generators_every_slot_runs_fed_by_nothing():
 # ---------------------------------------------------------------- the registry
 
 def test_the_effect_params_are_declared_as_ordinary_params():
-    from hyperspace.analysis import Analyser
-    from hyperspace.analyzer import Analyzer
+    from support.analyzer import engine
+
     from hyperspace.control import Control
     from hyperspace.params import build_registry
     from hyperspace.view import ViewState
@@ -323,11 +322,9 @@ def test_the_effect_params_are_declared_as_ordinary_params():
     st.values["warp.1"]["on"] = True
     assert r["warp.1.on"].value is True
     # the whole registry build declares the group too
-    audio = SimpleNamespace(chain=SimpleNamespace())
-    chain = Analyzer(Analyser())
-    audio.chain = chain
+    audio, _ = engine()
     st = FxState()
-    r = build_registry(ViewState(), Control(chain), audio, fx=st)
+    r = build_registry(ViewState(), Control(audio), audio, fx=st)
     assert "acid.1.bend" in r and st.on_specs is not None
 
 
@@ -350,18 +347,18 @@ def test_face_map_is_one_switch_for_every_effect():
     one enum for all of them (the mapping is a move, modulatable),
     persisted and watched by undo. No per-effect target goes with
     it: an effect is on the faces where a wire puts it."""
+    from support.analyzer import engine
+
     from hyperspace import undo
-    from hyperspace.analysis import Analyser
-    from hyperspace.analyzer import Analyzer
     from hyperspace.control import Control
     from hyperspace.fx import FACE_MAPS, PER_FACE, SCREEN
     from hyperspace.params import Kind, build_registry
     from hyperspace.view import ViewState, shape_of
     assert FACE_MAPS == ["per face", "screen"] and (PER_FACE, SCREEN) == (0, 1)
     st = FxState()
-    chain = Analyzer(Analyser())
+    audio, _ = engine()
     v = ViewState()
-    r = build_registry(v, Control(chain), SimpleNamespace(chain=chain), fx=st)
+    r = build_registry(v, Control(audio), audio, fx=st)
     m = r["shape.1.face_map"]
     assert m.kind is Kind.ENUM and m.names == FACE_MAPS and m.value == PER_FACE
     assert m.persist and m.modulatable and m.group == "view" and undo.watched(m)
@@ -565,3 +562,23 @@ def _check_remap_and_combine(ctx):
 ], ids=lambda f: f.__name__.removeprefix("_check_"))
 def test_each_field_library_function_matches_its_numpy_oracle(ctx, check):
     check(ctx)
+
+
+def test_a_spec_parsed_before_the_knob_flag_existed_still_declares_as_sliders(fxdir):
+    """A spec held across a reload of the module keeps its old `ParamSpec`s, which have no
+    `knob`: its signature and its declaration read the flag as off."""
+    import dataclasses
+    from types import SimpleNamespace
+    st = FxState(fxdir)
+    r = Registry()
+    declare(r, st)
+    st.on_specs = lambda names: declare(r, st, names)
+    write(fxdir, "test", EFFECT)
+    st.poll()
+    spec = st.specs["test.1"]
+    sig = spec.signature()
+    spec.params = [SimpleNamespace(**{f.name: getattr(p, f.name) for f in dataclasses.fields(p)
+                                      if f.name != "knob"}) for p in spec.params]
+    assert spec.signature() == sig
+    declare(r, st, {"test.1"})
+    assert r["test.1.amount"].widget.value == "slider"

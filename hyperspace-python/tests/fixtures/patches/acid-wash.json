@@ -49,11 +49,11 @@
    "value": 0.30000000000000004
   },
   {
-   "source": "lane:0",
+   "source": "lane@analyzer:0",
    "target": "acid.1.speed",
    "op": "push",
    "value": 0.11609640474489424,
-   "scale": "master.gain"
+   "scale": "band.analyzer.gain"
   }
  ],
  "desk": [

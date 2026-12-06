@@ -139,7 +139,7 @@ def test_the_app_loads_a_lifted_patch_with_its_copies_declared(tmp_path):
     assert app.reg["instances.1.fit"].base is True
     assert [f"instances.1.{k}" for k in INSTANCES_KEYS] == [
         p.id for p in app.reg if p.id.startswith("instances.1.")]
-    assert app.router.table.owner("instances.1.amplitude").source == "lane:0"
+    assert app.router.table.owner("instances.1.amplitude").source == "lane@analyzer:0"
 
 
 def _patch(values: dict, **over) -> dict:

@@ -29,7 +29,6 @@ from __future__ import annotations
 import sys
 from dataclasses import replace
 from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 import undo_demo as demo
@@ -121,9 +120,9 @@ def page(layout: str = "hex", motion: str = "orbit", name: str = "view-page-layo
     from OpenGL import GL
 
     from hyperspace import ui_graph, ui_instances
-    from hyperspace.analysis import Analyser
-    from hyperspace.analyzer import Analyzer
     from hyperspace.app import CONTROL_SIZE
+    from hyperspace.audio import AudioEngine
+    from hyperspace.config import DEFAULT_ANALYZER
     from hyperspace.control import Control
     from hyperspace.library import Library
     from hyperspace.params import build_registry, declare_nodes
@@ -147,9 +146,9 @@ def page(layout: str = "hex", motion: str = "orbit", name: str = "view-page-layo
     load_fonts()
     impl = GlfwRenderer(win)
 
-    chain = Analyzer(Analyser())
-    control = Control(chain)
-    audio = SimpleNamespace(chain=chain, on=False, mode="", error="", label="", sr=48000.0)
+    audio = AudioEngine()
+    audio.add_analyzer(DEFAULT_ANALYZER, "audio")
+    control = Control(audio)
     v = ViewState()
     lib = Library(demo.HOME, period=0.0)
     reg = build_registry(v, control, audio, lib.install)

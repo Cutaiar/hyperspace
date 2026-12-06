@@ -56,7 +56,6 @@ from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 for _p in (ROOT, ROOT / "tests"):
@@ -122,9 +121,10 @@ import numpy as np
 
 from hyperspace import envelope, lfo, sequencer, tempo
 from hyperspace import graph as G
-from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer, legacy_layout
+from hyperspace.audio import AudioEngine
 from hyperspace.bands import default_params
+from hyperspace.config import DEFAULT_ANALYZER
 from hyperspace.control import Control
 from hyperspace.fx import FxState
 from hyperspace.ghost import GhostState
@@ -247,11 +247,15 @@ class Rig:
         (`headless.SHARED_FOLDERS`) — for `picture`."""
         self.t = T0
         self.view, self.fx = ViewState(), FxState()
-        chain = Analyzer(Analyser(48_000), default_params(), layout=legacy_layout())
+        # a fresh home's one analyzer, on the legacy layout
+        audio = AudioEngine(48_000)
+        lst = audio.add_analyzer(DEFAULT_ANALYZER, "audio")
+        lst.chain = Analyzer(lst.an, default_params(), layout=legacy_layout())
+        audio.analyzers_changed()
         # the channels the `media.*` params write and the loadable patch's
         # bins fill, as app.main makes them (here over the golden stills)
         self.media = MediaState(GoldenMedia())
-        self.reg = reg = build_registry(self.view, Control(chain), SimpleNamespace(chain=chain),
+        self.reg = reg = build_registry(self.view, Control(audio), audio,
                                         None, self.fx, media=self.media)
         self.clock = tempo.Clock(now=lambda: self.t)
         tempo.register(reg, self.clock)

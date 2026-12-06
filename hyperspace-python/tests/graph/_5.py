@@ -51,7 +51,7 @@ def two_cable_rig(rig):
     frame(rig.panel, "graph")
     st = ui_graph._state(rig.panel)
     st["pin_xy"] = {}                       # only these three nodes' stubs are drawn
-    st["curves"] = {}                       # (and the page's own strokes with them)
+    st["curves"] = {}                       # each wire runs pin to pin, as placed
     for nid, x in {"render:scene": 0.0, "render:acid.1": 300.0,
                    "render:output.all": 600.0}.items():
         st["pin_xy"][graphview.stub_out(nid)] = (x + 100.0, 0.0)

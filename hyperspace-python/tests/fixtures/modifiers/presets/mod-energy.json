@@ -11,7 +11,7 @@
  ],
  "modifiers": [
   {"id": "mod.1", "kind": "smooth", "in": ["hand:right.energy"], "attack": 0.05, "release": 0.6},
-  {"id": "mod.2", "kind": "combine", "in": ["mod:1", "lane:0"], "how": "mul"}
+  {"id": "mod.2", "kind": "combine", "in": ["mod:1", "lane@analyzer:0"], "how": "mul"}
  ],
  "desk": [],
  "macros": {},

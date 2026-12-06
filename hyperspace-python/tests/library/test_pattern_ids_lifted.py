@@ -16,7 +16,15 @@ from hyperspace import graph as G
 from hyperspace import patches, routing, schema, view
 from hyperspace.library import Library
 from hyperspace.params import NODE_PARAMS, part_of_id
-from tools.migration import bindings, fragments, loadables, machine, patternids, shows
+from tools.migration import (
+    analyzerids,
+    bindings,
+    fragments,
+    loadables,
+    machine,
+    patternids,
+    shows,
+)
 
 
 def _eighteen(**over):
@@ -41,6 +49,11 @@ def _eighteen(**over):
     return {**doc, **over}
 
 
+# the later step's notes: the two rows' bare lanes as the `analyzer` device's
+LANES_MOVED = [analyzerids.MOVED.format(old=f"lane:{i}", new=f"lane@analyzer:{i}",
+                                        who=analyzerids.DEFAULT) for i in (0, 1)]
+
+
 def test_an_eighteen_names_the_pattern_and_its_params():
     got = loadables.migrate(_eighteen())
     out = got.doc
@@ -58,7 +71,7 @@ def test_an_eighteen_names_the_pattern_and_its_params():
     assert ("pattern.1", "shape.1.faces") in pairs and ("channel.a", "pattern.1.media") in pairs
     assert out["graph"]["keys"] == ["pattern.1"]
     assert G.read_graph(out["graph"]).notes == ()
-    assert got.notes == []
+    assert got.notes == LANES_MOVED
     # once lifted, the step changes nothing
     assert patternids.loadable(out) is out
     assert loadables.migrate(out).doc == out
@@ -72,7 +85,7 @@ def test_an_eighteen_with_no_pattern_node_drops_its_values_and_says_so():
     assert got.doc["values"] == {"shape.1.faces": True}
     assert got.notes == [patternids.NO_PATTERN_DROPPED.format(
         ids="pattern.1.mode, pattern.1.mix, pattern.1.media_path, pattern.1.media_alpha, "
-            "pattern.1.mod.3", node="pattern.1")]
+            "pattern.1.mod.3", node="pattern.1"), *LANES_MOVED]
     # (its rows stay, named as today: dormant while there is no pattern node)
     assert got.doc["desk"][0]["target"] == "pattern.1.mix"
 

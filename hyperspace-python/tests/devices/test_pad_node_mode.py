@@ -5,10 +5,9 @@ axes the mode holds. Over two `Deck`s and a stand-in pad on the real router."""
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-
 import numpy as np
 import pytest
+from support.analyzer import feed
 from support.meta_controller import DESK, _pointed
 from support.undo import boot
 
@@ -127,7 +126,8 @@ def step(p, axes=AT_REST, deck=None, *, held=(), hat=0, pad=None):
     pad = pad or p.pad
     pad.io.frame(axes, held, hat)
     pad.act(deck.router)
-    deck.router.modulate(SimpleNamespace(lanes=np.zeros(32)), DT, 100.0)
+    feed(deck.router, np.zeros(32))
+    deck.router.modulate(DT, 100.0)
     deck.reg.apply()
 
 

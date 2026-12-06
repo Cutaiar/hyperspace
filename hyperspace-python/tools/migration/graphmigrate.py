@@ -80,6 +80,7 @@ from hyperspace.schema import (
 )
 
 from . import (
+    analyzerids,
     backdrops,
     cameraids,
     handmaskids,
@@ -185,13 +186,13 @@ TWENTY_TWO = 22
 # it (`pictureids`)
 TWENTY_THREE_SCHEMA = f"{LOADABLE_KIND}/23"
 TWENTY_THREE = 23
-# `/24`: every picture of an effect its slot by the id rule, `acid.1.slot.1`
-# the first (`slotids`)
+# `/24`: every analyzer a device, the old one's bare ids `analyzer`'s (`analyzerids`)
 TWENTY_FOUR_SCHEMA = f"{LOADABLE_KIND}/24"
 TWENTY_FOUR = 24
-# `/25`: a placed node's pose by its pose params, `orientation.*` for `yaw`
-# and `pitch`, a cloud's `position.*` for its `pan.*`, a shape's spin saved as
-# its quaternion pair (`poseids`)
+# `/25`: every picture of an effect its slot by the id rule, `acid.1.slot.1`
+# the first (`slotids`); a placed node's pose by its pose params,
+# `orientation.*` for `yaw` and `pitch`, a cloud's `position.*` for its
+# `pan.*`, a shape's spin saved as its quaternion pair (`poseids`)
 TWENTY_FIVE_SCHEMA = f"{LOADABLE_KIND}/25"
 TWENTY_FIVE = 25
 SAVE_SCHEMA = TWENTY_FIVE_SCHEMA
@@ -3661,13 +3662,14 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
         doc = pictureids.document(doc, migrate_notes)
         doc = {**doc, "schema": TWENTY_THREE_SCHEMA}
     if version is None or version < TWENTY_FOUR:
-        # an effect's first picture its slot 1, last
-        doc = slotids.document(doc)
-        from_show = {slotids.rename(k) for k in from_show}
+        # the old analyzer's bare ids the `analyzer` device's
+        doc = analyzerids.document(doc, migrate_notes)
+        from_show = {analyzerids.rename(k) for k in from_show}
         doc = {**doc, "schema": TWENTY_FOUR_SCHEMA}
     if version is None or version < TWENTY_FIVE:
-        # a placed node's pose by its pose params, a spin by its quaternions, last
-        doc = poseids.document(doc)
-        from_show = {poseids.rename(k) for k in from_show}
+        # an effect's first picture its slot 1, then a placed node's pose by
+        # its pose params and a spin by its quaternions, last
+        doc = poseids.document(slotids.document(doc))
+        from_show = {poseids.rename(slotids.rename(k)) for k in from_show}
         doc = {**doc, "schema": TWENTY_FIVE_SCHEMA}
     return Forward(doc, tuple(notes), tuple(migrate_notes), migrated, frozenset(from_show))

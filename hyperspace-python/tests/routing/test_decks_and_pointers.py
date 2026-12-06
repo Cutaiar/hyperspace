@@ -401,7 +401,7 @@ def _run_sticks(r, *, players):
         pad.x = 0.5 + 0.5 * ((k % 10) / 10)
         devs.poll(DT, k * DT, router=router)
         devs.feed(r.deck.sources)
-        router.modulate(None, DT, k * DT)
+        router.modulate(DT, k * DT)
         r.deck.reg.apply()
         # `preset.select` reads the deck off air's slot once there are two decks: a pad's
         # light, nothing of this deck's
