@@ -124,6 +124,7 @@ def test_a_free_effect_let_go_on_a_cable_is_inserted_and_a_wired_one_moves_with_
     assert view.node("render:wobble.2").faint and view.node("render:frame") is None
     cable = next(c for c in view.cables
                  if (c.src_port, c.dst_port) == ("rout:scene", "rin:output.all/image"))
+    st["curves"].clear()        # the pins are placed by hand: no stroke of the last frame's
     st["pin_xy"].update({graphview.stub_out("render:scene"): (0.0, 0.0),
                          graphview.stub_in("render:output.all"): (400.0, 0.0)})
     assert ui_graph.dropped(rig.panel, view, "render:wobble.2", (900.0, 900.0)) is None
@@ -159,6 +160,7 @@ def test_a_free_effect_let_go_on_a_cable_is_inserted_and_a_wired_one_moves_with_
         m.setattr(undo_mod, "push", lambda label, load=False: pushed.append(label))
         xy = {"render:scene": 0.0, "render:acid.1": 300.0, "render:wobble.1": 600.0,
               "render:output.all": 900.0}
+        st["curves"].clear()        # the pins are placed by hand: no stroke of the last frame's
         for nid, x in xy.items():
             st["pin_xy"][graphview.stub_out(nid)] = (x + 100.0, 0.0)
             st["pin_xy"][graphview.stub_in(nid)] = (x, 0.0)
@@ -250,6 +252,7 @@ def test_a_drop_with_several_choices_asks_and_wires_only_the_pick(rig, monkeypat
     # neither: a chooser opens naming both, and the one picked takes it
     st, view, gs = two_cable_rig(rig)
     # the two cables drawn over each other: a tie under the centre
+    st["curves"].clear()        # the pins are placed by hand: no stroke of the last frame's
     st["pin_xy"][graphview.stub_out("render:acid.1")] = (0.0, 0.0)
     st["pin_xy"][graphview.stub_in("render:output.all")] = (300.0, 0.0)
     assert ui_graph.dropped(rig.panel, view, "render:wobble.2", (150.0, 0.0)) is None
@@ -320,6 +323,7 @@ def test_a_drop_that_cannot_splice_is_refused_in_words_and_dims_nothing(rig, mon
     out = next(c for c in view.cables if c.dst_port == "rin:output.all/image")
     # a value cable under wobble.2
     val = next(c for c in view.cables if c.type == graphview.VALUE)
+    st["curves"].clear()        # the pins are placed by hand: no stroke of the last frame's
     st["pin_xy"][val.src_port] = (0.0, 500.0)
     st["pin_xy"][val.dst_port] = (400.0, 500.0)
     plan = ui_graph.onto_plan(rig.panel, view, "render:wobble.2", (200.0, 500.0))
@@ -338,6 +342,7 @@ def test_a_drop_that_cannot_splice_is_refused_in_words_and_dims_nothing(rig, mon
     frame(rig.panel, "graph")
     st = ui_graph._state(rig.panel)
     view = st["view"]
+    st["curves"].clear()        # the pins are placed by hand: no stroke of the last frame's
     st["pin_xy"] = {graphview.stub_out("render:acid.1"): (0.0, 0.0),
                     graphview.stub_in("render:output.all"): (300.0, 0.0)}
     mod = next(n for n in view.nodes if n.kind == "modifier")
@@ -424,6 +429,7 @@ def test_the_drag_lights_the_cable_the_drop_will_land_on_at_any_zoom(rig, monkey
     assert ui_graph.put_onto(rig.panel, view, "render:wobble.2", out) is out
     frame(rig.panel, "graph")
     view = st["view"]
+    st["curves"].clear()        # the pins are placed by hand: no stroke of the last frame's
     st["pin_xy"][graphview.stub_out("render:wobble.2")] = (800.0, 0.0)
     st["pin_xy"][graphview.stub_in("render:wobble.2")] = (700.0, 0.0)
     st["pin_xy"][graphview.stub_in("render:output.all")] = (1000.0, 0.0)
@@ -442,6 +448,7 @@ def test_the_drag_lights_the_cable_the_drop_will_land_on_at_any_zoom(rig, monkey
     frame(rig.panel, "graph")
     view = st["view"]
     geo = next(c for c in view.cables if c.type == graphview.GEOMETRY)
+    st["curves"].clear()        # the pins are placed by hand: no stroke of the last frame's
     st["pin_xy"][geo.src_port] = (0.0, 500.0)
     st["pin_xy"][geo.dst_port] = (400.0, 500.0)
     no = ui_graph.onto_plan(rig.panel, view, "render:wobble.2", (200.0, 500.0))
