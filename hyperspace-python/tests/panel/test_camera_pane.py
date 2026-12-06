@@ -75,3 +75,12 @@ def test_turning_yaw_wraps_and_turning_pitch_stops_at_its_limits(tmp_path, monke
         for _ in range(16):
             d.run(d.turn("camera.1.pitch", -120), d.park(), d.wait(2))
         assert math.isclose(pitch.base, pitch.lo, abs_tol=1e-6)
+
+
+def test_the_camera_cells_carry_short_labels_and_the_params_keep_theirs(tmp_path, monkeypatch):
+    from hyperspace import ui_camera
+    with camera_pane(tmp_path, monkeypatch) as (r, _d):
+        assert [ui_camera.short_label(r.panel, f"camera.1.{k}")
+                for k in ("yaw", "pitch", "distance", "target.x", "fov")] == [
+            "Yaw", "Pitch", "Distance", "Target x", "Field of view"]
+        assert r.reg["camera.1.yaw"].label == "Camera 1 yaw"

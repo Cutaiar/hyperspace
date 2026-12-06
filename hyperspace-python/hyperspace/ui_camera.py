@@ -65,6 +65,22 @@ def spec(node: str, title: str) -> list:
             [(f"{node}.target.x", fh), (f"{node}.target.y", fh)], [(f"{node}.target.z", fh)]]
 
 
+def short_label(panel, pid: str) -> str:
+    """`pid`'s label without the camera's name ("Camera 1 yaw" → "Yaw"): the
+    pane's header already says which camera, and a cell is too narrow for it."""
+    words = panel.reg[pid].label.split(" ", 2)
+    return words[2].capitalize() if len(words) == 3 else panel.reg[pid].label
+
+
+def _cell(panel, k, pid: str, rect) -> None:
+    """One param's field under its short label; a knob where the param asks."""
+    label = short_label(panel, pid)
+    if ui_fields.is_knob(panel, pid):
+        ui_fields.knob_field(panel, k, pid, rect, label)
+    else:
+        ui_fields.slider(panel, k, pid, rect, label)
+
+
 def draw(panel, node: str, pids, into: tuple[str, ...] = ()) -> None:
     """Camera `node`'s sections (`SECTIONS`), then any of `pids` — the
     node's param ids — that no section names, under `OTHER`. `into`: the
@@ -87,7 +103,7 @@ def draw(panel, node: str, pids, into: tuple[str, ...] = ()) -> None:
             k = ui_kit.begin(panel)
             with ui_kit.mod("uictx").chrome(k):
                 ui_fields.form(panel, k, spec(node, title),
-                               lambda key, r, k=k: ui_fields.labelled(panel, k, key, r))
+                               lambda key, r, k=k: _cell(panel, k, key, r))
         else:
             for pid in want:
                 _stock(panel, pid)
