@@ -133,10 +133,17 @@ names, notes and labels left as they are), and `bindings` (a
 machine's `bindings.json`, or its old MIDI map, to `hyperspace.bindings/13`)
 — which only the tool, other tools and the tests import; nothing under `hyperspace/` does
 (`tests/library/test_old_files_refused.py`, `tests/library/test_machine_files_lifted.py`).
-A render or graph test builds its frame in today's words (`tests/frame_runs.py`:
-a run of effects between the scene and All outputs, or between the faces
-pattern and the shape's faces); the tests still built from the old words are
-DEBT `tests-build-wirings-from-old-words`.
+Every test outside the migration's own (each `*_lifted.py`, the ladder's, the
+refusals of an old file, the migration boundary, and `tests/lifted.py`, which
+lifts an old document for them) builds its frames and documents in today's
+words: `tests/frame_runs.py` (the factory look with a run of effects, the
+hands in the scene or laid another way, the scene's trail, a backdrop
+channel; `over` for a test's own wires, `as_saved` for a section as a save
+writes it), `tests/wiredframe.py` (what each window shows, as its output's
+wires; the hands through by `framewords.through_wires`), `tests/built.py`
+and `support/loadable.put` (a current-schema document only).
+`tests/contracts/test_tests_speak_current_words.py` keeps `tools.migration`
+to those tests by scanning every test module's imports, a helper's included.
 `devices.json` and `displays.json` have had one schema each. **The graph
 section is read in two places.** `graph.read_graph` reads only a wired
 frame in today's words and refuses anything else in words: a section with
