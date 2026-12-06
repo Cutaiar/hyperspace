@@ -560,11 +560,7 @@ picks, so an unselected branch is not made and an unread channel is not
 uploaded. **Old loadable patches** are lifted to this graph by the tool
 (`graphmigrate.migrate`: the effects that are on, or driven, in
 `(order, name)` order become the run; `view.media`, `backdrop.channel` and
-a route onto either become channel wires or a switch) and written back
-as they were when nothing needs more: `preset.schema_of` picks `/5`
-(`graphmigrate.needs_free`) only for a graph `/4` cannot say, and a save
-below that lays `legacy_values` over the values and strips the plan-33
-words from the section (`legacy_section`). The render side imports none
+a route onto either become channel wires or a switch). The render side imports none
 of this; `graph.py` still imports the render stack only
 (`tests/graph/test_save_and_load.py`, `tests/graph/test_scenes_and_composites.py`,
 `tests/graph/test_switch.py`). Pictures

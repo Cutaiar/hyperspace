@@ -51,7 +51,7 @@ def gap_of_every(every: float, hz: float = REF_HZ) -> float:
 
 
 # old id → (new id, the value's conversion)
-LEGACY = {"dream.decay": ("dream.fade", fade_of_decay),
+FRAME_IDS = {"dream.decay": ("dream.fade", fade_of_decay),
           "dream.every": ("dream.gap", gap_of_every)}
 
 
@@ -63,16 +63,16 @@ def fade_norm(fade: float) -> float:
 
 def migrate_values(values: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
     """`values` with the per-frame look-back ids read as 60 Hz frames and
-    written in seconds (LEGACY), in place in the order; a new id the dict
+    written in seconds (FRAME_IDS), in place in the order; a new id the dict
     already names wins over the old one. Returns (the values, a note per
     id converted); the dict itself when there was nothing to convert."""
-    if not any(k in LEGACY for k in values):
+    if not any(k in FRAME_IDS for k in values):
         return values, []
     out: dict[str, Any] = {}
     notes = []
     for k, v in values.items():
-        if k in LEGACY:
-            new, conv = LEGACY[k]
+        if k in FRAME_IDS:
+            new, conv = FRAME_IDS[k]
             if new in values:
                 notes.append(f"{k} dropped: {new} is named")
                 continue
@@ -94,9 +94,9 @@ def migrate_row(row: dict, values: dict[str, Any] | None = None) -> tuple[dict, 
     file gives (`values`, the old or new id) or the default. Returns (the
     row, a note or None); the row itself when it was not on an old id."""
     target = row.get("target")
-    if target not in LEGACY:
+    if target not in FRAME_IDS:
         return row, None
-    new = LEGACY[target][0]
+    new = FRAME_IDS[target][0]
     out = dict(row, target=new)
     note = f"{target} → {new}"
     if target == "dream.decay" and out.get("op") == "push":

@@ -114,10 +114,10 @@ def test_the_reader_reads_into_holds_and_a_placement_as_they_stand():
     base = (("shape.1", "scene.geometry"), ("scene", "output.all.image"))
     for key, where in (("after", "hands"), ("into", "output.1")):
         entry = {"kind": "effect", "file": "palette", key: where}
-        legacy = O.read({"frame": "wired", "nodes": [entry], "wires": _wires(*base)},
+        old_frame = O.read({"frame": "wired", "nodes": [entry], "wires": _wires(*base)},
                         effects={"palette"}, placements=True)
-        assert legacy.notes == ()
-        assert entry in legacy.to_json()["nodes"]
+        assert old_frame.notes == ()
+        assert entry in old_frame.to_json()["nodes"]
 
 
 def test_an_old_files_value_of_an_effect_instance_no_section_holds_is_dropped():
@@ -249,8 +249,8 @@ def test_the_reader_reads_a_delay_a_resize_an_echo_and_the_old_dream_entry():
     assert {"kind": "effect", "file": "dream"} in spec.to_json()["nodes"]
     assert G.DelayAt(2).to_json() == {"kind": "delay", "instance": 2}
     assert O.EchoAt(3).to_json() == {"kind": "echo", "index": 3}
-    assert O.legacy_dream({"kind": "dream"}) == {"kind": "effect", "file": "dream"}
-    assert O.legacy_dream({"kind": "dream", "instance": 2}) == {
+    assert O.old_dream({"kind": "dream"}) == {"kind": "effect", "file": "dream"}
+    assert O.old_dream({"kind": "dream", "instance": 2}) == {
         "kind": "effect", "file": "dream", "instance": 2}
 
     # an unplaced effect is written as {kind, file}, instance 1 or not

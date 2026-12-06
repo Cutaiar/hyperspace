@@ -16,7 +16,7 @@ an older file holds are read here, by the one-way migration
   `lookback.echo.<k>`: `LookbackAt`, `EchoAt`), its placements (`read`
   with `placements`), and an old id said in it;
 - in either, an old `{"kind": "dream"}` entry (the dream effect's,
-  `legacy_dream`) and a `copy` entry (refused: `slots_of_copies` makes it a
+  `old_dream`) and a `copy` entry (refused: `slots_of_copies` makes it a
   slot before the section is read).
 
 `read` takes a section of either frame and returns an `OldSpec`, a
@@ -702,7 +702,7 @@ def _echo_entry(e: dict) -> EchoAt:
 # that effect, the same name and port (`dream.image`), so a migration's read of
 # an old section still reads it; the ladder's last step (`graphmigrate.dreams`)
 # makes a saved dream its folded chain on load
-def legacy_dream(e: dict) -> dict:
+def old_dream(e: dict) -> dict:
     """A `{"kind": "dream", "instance"?: n}` entry as the dream effect's."""
     _entry_keys(e, "dream", ("instance",))
     out: dict[str, Any] = {"kind": "effect", "file": "dream"}
@@ -858,10 +858,10 @@ class _WireCtx:
     slots: frozenset[str] | None = None
     # the look-backs declared (their names: `lookback` by a wire,
     # `lookback.<n>` by an entry), and whether the read is a migration's of
-    # an old frame (`legacy`: `lookback.capture` and `echo.<k>` are read, to
+    # an old frame (`old_frame`: `lookback.capture` and `echo.<k>` are read, to
     # be rewritten — `graphmigrate.split_lookback`)
     lookbacks: frozenset[str] = frozenset({"lookback"})
-    legacy: bool = False
+    old_frame: bool = False
     # the mattes declared (their names)
     mattes: frozenset[str] = frozenset()
     # the cuts declared (their names)
@@ -1022,16 +1022,16 @@ def _wired_error(w: Wire, ctx: _WireCtx) -> str | None:
         return OLD_ID_IN_A_WIRED_FRAME.format(old=w.dst, new=new_id(w.dst))
     takes = takes_of(node, kind)                # an effect's (and a slot's) its file's
     for name, k in ((w.src, src_kind), (node, kind)):
-        if k in ("lookback", "echo") and not ctx.legacy:
+        if k in ("lookback", "echo") and not ctx.old_frame:
             return f"{name}: {LOOKBACK_RETIRED}"     # (a migration reads it)
     if kind == "lookback" and port == "capture":
         # the look-back records its `image` — an old frame's
         # capture wire is read only by the migration that rewrites it
-        if not ctx.legacy:
+        if not ctx.old_frame:
             return CAPTURE_IS_IMAGE.format(node=node)
         takes = {**takes, "capture": IMAGE}
     for name, k in ((w.src, src_kind), (node, kind)):
-        if k == "echo" and echo_of(name) is None and not ctx.legacy:
+        if k == "echo" and echo_of(name) is None and not ctx.old_frame:
             return ECHO_IS_A_PIN.format(name=name, k=split_instance(name)[1])
         if k == "echo" and echo_of(name) is not None and echo_of(name)[1] > OLD_ECHOES:
             return ECHO_RANGE.format(name=name, most=OLD_ECHOES)
@@ -1134,21 +1134,21 @@ def _wired_error(w: Wire, ctx: _WireCtx) -> str | None:
     return None
 
 
-def _later(w: Wire, wired: bool, legacy: bool = False) -> bool:
+def _later(w: Wire, wired: bool, old_frame: bool = False) -> bool:
     """Whether wire `w` is read only after this frame (no dependency, never
     on a loop): one into a delay (its picture is last frame's), or into
     `lookback.capture`, which the ring records for the frames after, once
     every end has run, or into a look-back's `image`, what it records so
     (its trail is the frames before this one);
-    but in an old frame (`legacy`, the migration's) `lookback.image` was
+    but in an old frame (`old_frame`, the migration's) `lookback.image` was
     the picture the trail was laid on, read this frame."""
     kind = wire_node_kind(w.node, wired=wired)
     return (kind == "delay"
             or (wired and (w.dst == "lookback.capture"
-                           or (not legacy and kind == "lookback" and w.port == "image"))))
+                           or (not old_frame and kind == "lookback" and w.port == "image"))))
 
 
-def _legacy(wires) -> bool:
+def _old_frame(wires) -> bool:
     """Whether wired `wires` are an old frame's: its look-back
     records `lookback.capture`."""
     return any(w is not None and w.dst == "lookback.capture" for w in wires)
@@ -1163,12 +1163,12 @@ def wire_loops(wires: list[Wire], wired: bool = False) -> dict[Wire, str]:
     wires (`_later`: the capture's too). Over drawn wires only — a pin (`scene.cover`) is its node, so a
     loop through it runs through the scene."""
     deps: dict[str, set[str]] = {}
-    legacy = wired and _legacy(wires)
+    old_frame = wired and _old_frame(wires)
     for w in wires:
-        _depend(deps, w, wired, legacy)
+        _depend(deps, w, wired, old_frame)
     out: dict[Wire, str] = {}
     for w in wires:
-        if _later(w, wired, legacy):
+        if _later(w, wired, old_frame):
             continue
         path = _loop_path(deps, w)
         if path is not None:
@@ -1176,10 +1176,10 @@ def wire_loops(wires: list[Wire], wired: bool = False) -> dict[Wire, str]:
     return out
 
 
-def _depend(deps: dict[str, set[str]], w: Wire, wired: bool, legacy: bool = False) -> None:
+def _depend(deps: dict[str, set[str]], w: Wire, wired: bool, old_frame: bool = False) -> None:
     """Wire `w`'s dependency (`wire_loops`) into `deps`: its node reads its
     source, a pin its node — none for a wire read after the frame."""
-    if not _later(w, wired, legacy):
+    if not _later(w, wired, old_frame):
         deps.setdefault(w.node, set()).add(w.src)
         if wired and pin_node(w.src) is not None:
             deps.setdefault(w.src, set()).add(pin_node(w.src))
@@ -1194,18 +1194,18 @@ def loop_closers(stand: list[Wire], wires: list[Wire | None]) -> dict[int, str]:
     of an old section's own wires against the frame written for it
     (`graphmigrate.wired_section`)."""
     deps: dict[str, set[str]] = {}
-    legacy = _legacy([*stand, *wires])        # (an old frame's, before the split)
+    old_frame = _old_frame([*stand, *wires])        # (an old frame's, before the split)
     for w in stand:
-        _depend(deps, w, True, legacy)
+        _depend(deps, w, True, old_frame)
     out: dict[int, str] = {}
     for k, w in enumerate(wires):
-        if w is None or _later(w, True, legacy):
+        if w is None or _later(w, True, old_frame):
             continue
         path = _loop_path(deps, w)
         if path is not None:
             out[k] = loop_words(" → ".join(path), _hops(path))
             continue
-        _depend(deps, w, True, legacy)
+        _depend(deps, w, True, old_frame)
     return out
 
 
@@ -1532,7 +1532,7 @@ def read(section: Any, effects: set[str] | frozenset[str] | None = None, *,
         if not isinstance(e, dict) or not isinstance(e.get("kind"), str):
             raise GraphError(f"a node that names no kind: {e!r}"[:120])
         if e["kind"] == "dream":
-            e = legacy_dream(e)               # the dream effect's entry
+            e = old_dream(e)               # the dream effect's entry
         kind = e["kind"]
         reader = NODE_KINDS.get(kind)
         if reader is None:
@@ -1654,7 +1654,7 @@ def read(section: Any, effects: set[str] | frozenset[str] | None = None, *,
                    wired=wired, slots=frozenset(x.name for x in spec.slots),
                    lookbacks=frozenset({"lookback", *(lb.name for lb in spec.lookbacks)}),
                    scenes=frozenset({"scene", *(x.name for x in spec.scenes)}),
-                   legacy=placements)
+                   old_frame=placements)
     wires, wire_notes = _read_wires(raw_wires, ctx, d1_wires(effects_at))
     if ctx.effects is not None and wire_notes:
         wires, wire_notes = _through_missing(raw_wires, ctx, d1_wires(effects_at),
