@@ -611,7 +611,7 @@ class PadDevice(Base):
     never an error), offered to an armed Learn pad (`gamepad.learn_from`),
     then in `act` its rows delivered (`Router.pad`: the axis lanes fed —
     their names, labels and rests published by the pad, `gamepad.publish`
-    — and the button and D-pad rows) and **the sticks' default camera
+    — and the button and D-pad rows) and **the sticks' default steering
     job** run (`gamepad.steer`: each axis no
     route names, a relative move on the base, through the pad's feel).
     All in the scene-setter slot.
@@ -897,7 +897,7 @@ class PadDevice(Base):
 
     def act(self, router) -> None:
         """The pad's rows, then the sticks' steering job — on the registry
-        of the deck it is on (`Base.reg`), else the router's. The camera
+        of the deck it is on (`Base.reg`), else the router's. The steering
         job is one pad's on each deck (decision 24: defaults
         author no look; `steers`): another's unrouted axes do nothing."""
         self._router = router       # `close` lets go through it: no later frame will
