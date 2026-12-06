@@ -238,7 +238,7 @@ def test_a_groups_folder_refuses_another_groups_patch_or_a_whole_patch(tmp_path)
     canvas = patches.forward(json.loads(ACID_WASH.read_text()))
     for bad in ("", None, 3):
         doc = {**canvas, "group": bad}
-        assert patches.shape_of(doc) == patches.GROUP_SHAPE
+        assert patches.reading_of(doc) == patches.GROUP_READING
         assert patches.check(doc) == [patches.GROUP_EMPTY_WORDS.format(value=bad)]
         assert not patches.names_group(doc)
 

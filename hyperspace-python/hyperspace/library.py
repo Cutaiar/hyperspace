@@ -2315,7 +2315,7 @@ class Library:
         if doc.get("schema") == f"{patchdoc.MODULE_KIND}/{patchdoc.MODULE_VERSION}":
             forward_group(doc, path.name)
         if patchdoc.GROUP_KEY not in doc:
-            what = ("a whole loadable patch" if patchdoc.shape_of(doc) == patchdoc.LOADABLE_SHAPE
+            what = ("a whole loadable patch" if patchdoc.reading_of(doc) == patchdoc.LOADABLE_READING
                     else "a canvas patch" if str(doc.get("schema", "")).startswith(
                         f"{patchdoc.KIND}/") else f"schema {doc.get('schema')!r}")
             raise LibraryError(NOT_GROUP_WORDS.format(file=path.name, what=what,
