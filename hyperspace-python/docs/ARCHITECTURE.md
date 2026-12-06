@@ -82,9 +82,11 @@ and `masks` (plan 39) import only `glsl`, and `outputs` only `glsl` and `surface
 and the hot reloader's order test).
 
 **Old files are the tool's, never the app's.** The app reads the current
-schema of each of its files only — a loadable patch `hyperspace.loadable/18`
-(`schema.refusal`), a patch `hyperspace.patch/9` (`patches.forward`), an
-install file `hyperspace.install/1` (`library.install_refusal`),
+schema of each of its files only — a loadable patch `hyperspace.loadable/24`
+(`schema.refusal`), a patch `hyperspace.patch/15` (`patches.forward`), an
+install file `hyperspace.install/2` (`library.install_refusal`: a `/1`, its
+tuning naming the old analyzer by bare ids, refused on a load and on the
+install a launch reopens, and never written over by a save),
 `config.toml` without `[overlay]`, the device tables or `[library] git`
 (`config.older_form`), `hands.json` `hyperspace.hands/3` (`hands.core.refusal`),
 `surfaces.json` `surfaces/3` (`surfacelist._parse`) — and

@@ -5,7 +5,10 @@
 from __future__ import annotations
 
 import copy
+import importlib.util
 import json
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -131,9 +134,70 @@ def test_an_install_holds_the_analyzers_settings_its_layout_and_its_node(tmp_pat
            "modules": {"band": "Two", "master": "Hot", "tempo": "Fast"},
            "layout": {"analyzer": [10, 20], "lfo.1": [0, 0]}}
     out = shows.install_tidy(doc, analyzerids.band_layouts(tmp_path))
+    assert out["schema"] == "hyperspace.install/2"
     assert out["tuning"] == {"band.analyzer.1.atk": 0.3, "band.analyzer.gain": 2.0,
                              "tempo.bpm": 120,
                              "band.analyzer.layout": json.dumps(layout, sort_keys=True)}
     assert out["modules"] == {"tempo": "Fast"}
     assert out["layout"] == {"device:analyzer": [10, 20], "lfo.1": [0, 0]}
     assert shows.install_tidy(out, analyzerids.band_layouts(tmp_path)) is None
+
+
+def _tool():
+    name = "migrate_library_analyzers"
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(
+            name, Path(__file__).resolve().parents[2] / "tools" / "migrate_library.py")
+        sys.modules[name] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sys.modules[name])
+    return sys.modules[name]
+
+
+def _rig(tmp_path, devices, tuning):
+    home, lib = tmp_path / "machine", tmp_path / "Drive"
+    (lib / "installs").mkdir(parents=True)
+    home.mkdir()
+    (home / "config.toml").write_text(f'[library]\npath = "{lib}"\n')
+    (lib / "devices.json").write_text(json.dumps({"schema": "devices/1", "devices": devices}))
+    (lib / "installs" / "rig.json").write_text(json.dumps(
+        {"schema": "hyperspace.install/1", "name": "rig", "startup": None, "bank": [],
+         "tuning": tuning, "modules": {}}))
+    return home, lib
+
+
+def _files(root):
+    return {str(p.relative_to(root)): p.read_bytes() for p in sorted(root.rglob("*"))
+            if p.is_file()}
+
+
+MINE = {"role": "analyzer", "kind": "analyzer", "source": "scarlett"}
+
+
+def test_a_device_already_named_analyzer_beside_the_old_analyzer_is_refused_whole(
+        tmp_path, monkeypatch, capsys):
+    home, _lib = _rig(tmp_path, [MINE], {"master.gain": 2.0, "band.analyzer.gain": 0.5})
+    monkeypatch.setenv("HYPERSPACE_HOME", str(home))
+    before = _files(tmp_path)
+    assert _tool().main(["--apply", "--closed"], picture=lambda *a, **k: (["x"], []),
+                        running=lambda: (False, "closed")) == 2
+    assert _files(tmp_path) == before
+    err = capsys.readouterr().err
+    assert "not run:" in err and "scarlett" in err and "rig.json" in err
+    assert "Nothing was written" in err
+
+
+def test_a_device_named_analyzer_with_nothing_old_left_is_no_collision(tmp_path):
+    home, lib = _rig(tmp_path, [MINE], {"band.analyzer.gain": 0.5})
+    assert analyzerids.collision(home, lib, "devices.json", "devices.last.json",
+                                 "config.toml") is None
+    home, lib = _rig(tmp_path / "b", [analyzerids.ENTRY], {"master.gain": 2.0})
+    assert analyzerids.collision(home, lib, "devices.json", "devices.last.json",
+                                 "config.toml") is None, "the analyzer this tool adds"
+
+
+def test_a_device_named_analyzer_in_this_macs_config_is_found_too(tmp_path):
+    home, lib = _rig(tmp_path, [], {"band.2.atk": 0.3})
+    (home / "config.toml").write_text(
+        f'[library]\npath = "{lib}"\n[[devices]]\nrole = "analyzer"\nkind = "midi"\n')
+    said = analyzerids.collision(home, lib, "devices.json", "devices.last.json", "config.toml")
+    assert said is not None and "config.toml" in said and "midi" in said

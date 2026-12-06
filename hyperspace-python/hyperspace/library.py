@@ -179,7 +179,9 @@ DEFAULT_HOME = Path("~/Hyperspace")
 
 # one install file per install, the tuning with the bank beside it.
 # `<library>/installs/<name>.json`; shows (below) are read and never written
-INSTALL_SCHEMA = "hyperspace.install/1"
+INSTALL_KIND = "hyperspace.install"
+INSTALL_VERSION = 2
+INSTALL_SCHEMA = f"{INSTALL_KIND}/{INSTALL_VERSION}"
 INSTALLS = "installs"
 INSTALL_SUFFIX = ".json"
 TUNING = "tuning"                   # an install file's key for the meta controller's values
@@ -460,16 +462,16 @@ def show_text(doc: dict) -> str:
 
 def install_refusal(doc: Any, where: str) -> str | None:
     """Why `doc` (the file `where`) is no install file this build reads, in
-    words — None for a ``hyperspace.install/1``. A show (any
-    ``hyperspace.project``) names the tool that lifts it to its install
-    file; a newer install says to update this build."""
+    words — None for an `INSTALL_SCHEMA` file. A show (any
+    ``hyperspace.project``) or an older install names the tool that lifts
+    it; a newer install says to update this build."""
     got = doc.get("schema") if isinstance(doc, dict) else None
     if got == INSTALL_SCHEMA:
         return None
     kind, _, v = got.rpartition("/") if isinstance(got, str) else ("", "", "")
-    if kind == INSTALL_SCHEMA.rpartition("/")[0] and v.isdigit() and int(v) > 1:
+    if kind == INSTALL_KIND and v.isdigit() and int(v) > INSTALL_VERSION:
         return NEWER_WORDS.format(file=where, schema=got)
-    if kind == PROJECT_KIND and v.isdigit():
+    if kind in (PROJECT_KIND, INSTALL_KIND) and v.isdigit():
         return schemawords.old_words(where, got, INSTALL_SCHEMA)
     return schemawords.NOT_KIND_WORDS.format(file=where, schema=got, kind=INSTALL_SCHEMA)
 
@@ -761,13 +763,25 @@ class Install:
             doc[LAYOUT] = {k: list(layout[k]) for k in sorted(layout)}
         return doc
 
+    def waiting(self) -> dict[str, Any]:
+        """The open install's values of analyzers not listed yet, kept on the
+        meta registry (`MetaRegistry.hold`) until each is: the open install's
+        alone, since an install load or New replaces them (`_apply`) and a
+        save writes them back. A registry with no such store: an empty map."""
+        reg = self.lib.reg
+        meta = _meta_of(reg) if reg is not None else None
+        if meta is None or not hasattr(meta, "hold"):
+            return {}
+        return meta.__dict__.setdefault("held", {})
+
     def mark(self) -> tuple:
         """The show as held, opaque, for an undo to hand back (`remark`):
         name, note, path, stem, meta controller, modules, bank, startup and the
         bank and startup as on disk — copies, so a later edit of the live
         show never reaches a mark; then the GRAPH page's positions of the
         meta controller's nodes, live and as on disk; then the playlist a
-        launch starts (the bus cuts are the loadable patch's: `Marks`)."""
+        launch starts (the bus cuts are the loadable patch's: `Marks`); then
+        the values waiting for an analyzer not listed yet (`waiting`)."""
         return (self.name, self.note, self.path, getattr(self, "_stem", None),
                 copy.deepcopy(self.session), copy.deepcopy(self.modules), list(self.bank),
                 self.startup, (list(self._saved[0]), self._saved[1]),
@@ -775,11 +789,13 @@ class Install:
                 copy.deepcopy(getattr(self, "layout", {})),
                 copy.deepcopy(getattr(self, "_saved_layout", {})),
                 # the playlist a launch starts
-                getattr(self, "plays", None))
+                getattr(self, "plays", None),
+                copy.deepcopy(self.waiting()))
 
     # the mark's fixed head, and where its later parts start
     MARK_LAYOUT = 9          # the GRAPH page's layout, and as on disk
     MARK_PLAYS = 11          # the playlist a launch starts
+    MARK_WAITING = 12        # the values waiting for an analyzer not listed yet
 
     def remark(self, mark: tuple) -> None:
         """Put back what `mark()` returned: the show's own fields, nothing
@@ -792,6 +808,10 @@ class Install:
             self._saved_layout = copy.deepcopy(mark[self.MARK_LAYOUT + 1])
         if len(mark) > self.MARK_PLAYS:    # the playlist a launch starts
             self.plays = mark[self.MARK_PLAYS]
+        if len(mark) > self.MARK_WAITING:  # the values waiting for an analyzer
+            waiting = self.waiting()
+            waiting.clear()
+            waiting.update(copy.deepcopy(mark[self.MARK_WAITING]))
         self.session, self.modules = copy.deepcopy(session), copy.deepcopy(modules)
         self.bank = list(bank)
         self._saved = (list(saved[0]), saved[1])
@@ -872,6 +892,7 @@ class Install:
             if mark[0] is not None or mark[1] is not None:
                 lib.reland(group, mark)
         docs = self._module_docs(self.modules)
+        self.waiting().clear()                        # the install before's are not this one's
         for group, _name, doc, _laid in docs:
             hook = lib._layout_hooks.get(group)
             if doc is not None and hook is not None and doc.get("layout") is not None:
@@ -1353,8 +1374,7 @@ class Install:
             self.name = name
             self.path = self.path_for(name)
         # an analyzer this environment does not list keeps its values
-        waiting = dict(getattr(_meta_of(lib.reg), "held", None) or {})
-        self.session = {**waiting, **lib.reg.snapshot(part="shared_meta")}
+        self.session = {**self.waiting(), **lib.reg.snapshot(part="shared_meta")}
         self.modules = {}
         for group, cur in lib._current.items():
             if (cur is None or group in lib._kinds or group not in SHARED_META_GROUPS
@@ -1382,9 +1402,9 @@ class Install:
         written has no file yet, so it never takes another's: when its name's
         file is there it is written under the next free name (`next_name`:
         ``untitled`` → ``untitled 2``) and renamed to it. A show from
-        before install files in the file's place (a ``hyperspace.project``) is
-        never written over: LibraryError, in words naming the tool that lifts
-        it."""
+        before install files (a ``hyperspace.project``) or an older install
+        in the file's place is never written over: LibraryError, in words
+        naming the tool that lifts it; nor is a newer install."""
         self.lib.writable()
         path, name = self.path, self.name
         if path is None:
@@ -1399,9 +1419,11 @@ class Install:
         except (OSError, ValueError):
             old = None
         doc = self.to_doc()
-        # an old show in the file's place is the tool's to lift, never written over
+        # an old show or install in the file's place is the tool's to lift, and a
+        # newer install a newer build's: never written over
         refused = (install_refusal(old, path.name) if isinstance(old, dict)
-                   and str(old.get("schema") or "").startswith(f"{PROJECT_KIND}/") else None)
+                   and str(old.get("schema") or "").startswith(
+                       (f"{PROJECT_KIND}/", f"{INSTALL_KIND}/")) else None)
         if refused:
             raise LibraryError(f"not written: {refused}")
         if name != self.name:

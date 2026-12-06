@@ -23,6 +23,11 @@ A band preset (a patch of the group `band`) names no analyzer: its
 so it is left as it is. A shared device list with no `analyzer` gets one,
 and an install's band preset (`modules`) becomes that analyzer's layout in
 its tuning. On a document already in today's form this step changes nothing.
+
+A rig whose device list already holds a device of its own as `analyzer`
+while a file still names the old analyzer is refused whole, before any file
+is written (`collision`): both would be `analyzer`, and their settings and
+lanes would merge.
 """
 
 from __future__ import annotations
@@ -49,6 +54,12 @@ _WORDS = ("schema", "name", "note")
 MOVED = "renamed {old} to {new} (the analyzer is the device {who})"
 LAYOUT_LANDED = "the band preset {name} is analyzer {who}'s layout"
 ADDED = "added the analyzer {who} on the audio source"
+TAKEN = ("{where} lists a device of its own as {who} ({kind} on {source}), the id the old "
+         "analyzer becomes, and {named} still names the old analyzer: lifting would merge the "
+         "two. Nothing was written. Give that device another role by hand, and its ids with "
+         "it (lane@{who}:<i>, band.{who}.*) in every file that names them, then run this again")
+# folders whose files no lift reads: the trash and the backups
+_UNREAD = ("trash", "library-backup-", "presets-backup-", "machine-backup-")
 
 
 def rename(x: Any, who: str = DEFAULT) -> Any:
@@ -214,3 +225,85 @@ def band_layouts(library: Path):
             if isinstance(doc.get("name"), str):
                 found.setdefault(doc["name"].casefold(), layout)
     return lambda name: found.get(str(name).casefold())
+
+
+def taken(entries: Any) -> dict | None:
+    """The entry of a device list that holds `analyzer` as a device of its own —
+    any entry of that role but the one this tool adds (`ENTRY`'s kind and
+    source) — or None."""
+    for e in entries if isinstance(entries, list) else ():
+        if isinstance(e, dict) and e.get("role") == DEFAULT and (
+                e.get("kind"), e.get("source")) != (ENTRY["kind"], ENTRY["source"]):
+            return e
+    return None
+
+
+def names_old(doc: Any) -> bool:
+    """Does `doc` name the old analyzer by a bare id anywhere, a value or a key
+    (`old`)? A band preset's values are a band's, never the old analyzer's."""
+    if isinstance(doc, dict) and doc.get("group") == BAND_GROUP:
+        return False
+    if isinstance(doc, list):
+        return any(names_old(x) for x in doc)
+    if isinstance(doc, dict):
+        return any((k not in _WORDS and (old(k) or names_old(v))) for k, v in doc.items())
+    return old(doc)
+
+
+def _json_files(root: Path):
+    for path in sorted(root.rglob("*.json")) if root.is_dir() else ():
+        rel = path.relative_to(root).parts[:-1]
+        if any(p.startswith(".") or p.startswith(_UNREAD) for p in rel):
+            continue
+        yield path
+
+
+def _read(path: Path) -> Any:
+    try:
+        return json.loads(path.read_bytes())
+    except (OSError, ValueError):
+        return None
+
+
+# DEBT: migration-analyzer-id-taken
+def collision(home: Path, library: Path | None, devices_file: str, copy_file: str,
+              config_file: str) -> str | None:
+    """Why this rig cannot be lifted without merging two analyzers, in words
+    (`TAKEN`), or None: a device list — this Mac's config's ``[[devices]]``,
+    the library's `devices_file`, this Mac's `copy_file` — holds `analyzer`
+    as a device of its own (`taken`) while a file of the library or this
+    Mac's home still names the old analyzer (`names_old`). Read before
+    any file is written, so a refusal leaves every file as it is."""
+    import tomllib
+    lists: list[tuple[Path, Any]] = []
+    cfg = Path(home) / config_file
+    try:
+        data = tomllib.loads(cfg.read_text("utf-8")) if cfg.is_file() else {}
+    except (OSError, UnicodeDecodeError, ValueError):
+        data = {}
+    lists.append((cfg, data.get("devices")))
+    for path in (*([Path(library) / devices_file] if library is not None else []),
+                 Path(home) / copy_file):
+        doc = _read(path) if path.is_file() else None
+        if isinstance(doc, dict):
+            lists.append((path, [*(doc.get("devices") or []),
+                                 *(w.get("entry") for w in doc.get("unwritten") or ()
+                                   if isinstance(w, dict))]))
+    hit = next(((where, e) for where, entries in lists if (e := taken(entries)) is not None),
+               None)
+    if hit is None:
+        return None
+    named = cfg if names_old(data.get("devices")) else None
+    seen: set[Path] = set()
+    for root in (*([Path(library)] if library is not None else []), Path(home)):
+        for path in _json_files(root):
+            if named is not None:
+                break
+            if path.resolve() not in seen:
+                seen.add(path.resolve())
+                named = path if names_old(_read(path)) else None
+    if named is None:
+        return None
+    where, e = hit
+    return TAKEN.format(where=where, who=DEFAULT, kind=e.get("kind"), source=e.get("source"),
+                        named=named)

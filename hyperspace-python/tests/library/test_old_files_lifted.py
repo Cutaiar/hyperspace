@@ -166,7 +166,7 @@ def test_the_tool_lifts_an_old_library_that_the_app_then_opens(tmp_path, monkeyp
     assert doc["routes"] == [{"source": "lfo:0", "target": "shape.1.speed", "op": "push",
                               "value": 0.25}]
     install = json.loads((lib / "installs" / "rig.json").read_text())
-    assert install["schema"] == "hyperspace.install/1" and "eye.fov" not in install["tuning"]
+    assert install["schema"] == "hyperspace.install/2" and "eye.fov" not in install["tuning"]
     app = headless.make_app(lib, machine=tmp_path / "other")
     assert app.lib.load(LOADABLE, "OLD") == [] and app.loaded_patch.notes == []
     assert app.lib.install.load("rig", startup=False) == []
@@ -216,7 +216,7 @@ def test_a_library_of_shows_alone_is_lifted(tmp_path, monkeypatch):
     assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
                      running=_closed) == 0
     doc = json.loads((lib / "installs" / "room.json").read_text())
-    assert doc["schema"] == "hyperspace.install/1" and doc["tuning"]["tempo.bpm"] == 128.0
+    assert doc["schema"] == "hyperspace.install/2" and doc["tuning"]["tempo.bpm"] == 128.0
     # and the run after (its emptied `projects/` gone) has nothing to do
     backups = sorted((tmp_path / "machine").iterdir())
     assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
@@ -288,12 +288,28 @@ def test_an_install_in_old_ids_is_tidied_and_a_current_one_is_left():
            "modules": {"band": "Balanced", "hands": "soft", "dream": "x", "scene": "club"},
            "layout": {"render:camera": [1, 2], "device:apc40": [3, 4]}}
     new = shows_tool.install_tidy(old)
+    assert new["schema"] == "hyperspace.install/2"
     assert new["tuning"] == {"tempo.bpm": 120.0, "hands.mirror": True,
                              "desk.pad.duration": pytest.approx(0.25)}
     assert new["modules"] == {}
     assert new["layout"] == {"device:apc40": [3, 4]}
     assert shows_tool.install_tidy(new) is None
     assert old["tuning"]["ghost.2.mirror"] is False                # the input is untouched
+
+
+def test_an_older_install_lifts_to_today_even_with_nothing_else_to_change(tmp_path):
+    from tools.migration import leftovers
+    doc = {"schema": "hyperspace.install/1", "name": "rig", "bank": [], "startup": None,
+           "tuning": {"tempo.bpm": 120.0}, "modules": {}}
+    assert shows_tool.install_tidy(doc) == {**doc, "schema": "hyperspace.install/2"}
+    assert shows_tool.install_tidy({**doc, "schema": "hyperspace.install/3"}) is None
+    trashed = tmp_path / "machine" / "trash" / "installs" / "rig.20261101-010101.json"
+    trashed.parent.mkdir(parents=True)
+    trashed.write_text(json.dumps(doc))
+    steps = leftovers.install_steps(tmp_path / "lib", tmp_path / "machine")
+    assert leftovers.apply(steps) == []
+    assert json.loads(trashed.read_text())["schema"] == "hyperspace.install/2"
+    assert leftovers.install_steps(tmp_path / "lib", tmp_path / "machine") == []
 
 
 def test_the_bitmap_ids_become_the_medias_on_any_schema():
@@ -353,8 +369,8 @@ def test_apply_moves_what_an_older_build_left_in_the_library_and_the_home(tmp_pa
     assert (machine / "last_show").exists() and (lib / "patches" / "dream").exists()
     assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
                      running=_closed) == 0
-    assert json.loads((lib / "installs" / "rig.json").read_text())["tuning"] == {
-        "tempo.bpm": 120.0}
+    rig = json.loads((lib / "installs" / "rig.json").read_text())
+    assert rig["schema"] == "hyperspace.install/2" and rig["tuning"] == {"tempo.bpm": 120.0}
     assert not (lib / "patches" / "dream").exists()
     trip = machine / "trash" / "loadable" / "party" / "trip.20261101-010101.json"
     assert json.loads(trip.read_text())["desk"][0]["target"] == "pattern.1.media_alpha"
@@ -362,7 +378,7 @@ def test_apply_moves_what_an_older_build_left_in_the_library_and_the_home(tmp_pa
     assert not (machine / "trash" / "projects").exists()
     # the trashed show is a restorable install now
     rig = json.loads((machine / "trash" / "installs" / "rig.20261101-010101.json").read_text())
-    assert rig["schema"] == "hyperspace.install/1" and rig["tuning"] == {"tempo.bpm": 99.0}
+    assert rig["schema"] == "hyperspace.install/2" and rig["tuning"] == {"tempo.bpm": 99.0}
     assert not (machine / "last_show").exists()
     assert (machine / "last_install").read_text() == "rig\n"
     backups = sorted(p for p in machine.iterdir() if p.name.startswith(tool.BACKUP_PREFIX))

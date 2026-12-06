@@ -3,7 +3,8 @@ what an old show held that a loadable patch from before it moved into
 the patch takes (`loadables.Show`), and an install file's tuning in
 today's ids (`install_tidy`).
 
-The app reads ``hyperspace.install/1`` only, and only today's ids in it. A
+The app reads ``hyperspace.install/2`` only, and only today's ids in it; a
+``hyperspace.install/1`` is the same file in older ids (`install_tidy`). A
 show's first write by an older build kept what it dropped beside it
 (``<file>.bak-v2-eye``, ``<file>.bak-v2-look``); `kept_eye` and `kept_look`
 read those copies.
@@ -18,6 +19,7 @@ from typing import Any
 from hyperspace import motion
 from hyperspace.graph import BusCuts
 from hyperspace.library import (
+    INSTALL_KIND,
     INSTALL_SCHEMA,
     LAYOUT,
     TUNING,
@@ -43,6 +45,9 @@ MIGRATIONS: dict[tuple[str, int], Any] = {
     (PROJECT_KIND, 2): lambda doc: show_without_look(doc) or dict(doc),
 }
 CURRENT = {PROJECT_KIND: 3}
+# an install file before the old analyzer was a device: its tuning, modules and
+# layout may name it by bare ids, and `install_tidy` lifts it to `INSTALL_SCHEMA`
+INSTALL_V1 = f"{INSTALL_KIND}/1"
 # the stick spring's shared meta params in an older build — a natural frequency
 # and a damping ratio — and today's perceptual knobs they become (`renamed_tuning`)
 PAD_FEEL_OLD = ("desk.pad.hz", "desk.pad.damp")
@@ -98,7 +103,8 @@ def saved_tuning(session: dict) -> dict:
 
 
 def install_tidy(doc: dict, band_layout=None) -> dict | None:
-    """An install file (``hyperspace.install/1``) in today's ids: its tuning
+    """An install file (`INSTALL_V1` or `INSTALL_SCHEMA`) as an
+    `INSTALL_SCHEMA` file in today's ids: its tuning
     renamed (`renamed_tuning`) and less what no save writes (`saved_tuning`),
     the old analyzer's settings, band module and node the `analyzer`
     device's (`analyzerids.install`; `band_layout(name)` a band preset's
@@ -109,9 +115,9 @@ def install_tidy(doc: dict, band_layout=None) -> dict | None:
     the shape's and the faces pattern's canvas ids `shape.1` and `pattern.1`
     there (`shapeids.rename`, `patternids.rename`, `cameraids.rename`). None
     when there is nothing to change (or `doc` is no install file)."""
-    if not isinstance(doc, dict) or doc.get("schema") != INSTALL_SCHEMA:
+    if not isinstance(doc, dict) or doc.get("schema") not in (INSTALL_V1, INSTALL_SCHEMA):
         return None
-    out = dict(doc)
+    out = {**doc, "schema": INSTALL_SCHEMA}
     tuning = doc.get(TUNING)
     if isinstance(tuning, dict):
         out[TUNING] = saved_tuning(renamed_tuning(dict(tuning)))
@@ -223,7 +229,7 @@ def install_doc(show: dict, band_layout=None) -> dict:
     (`install_tidy`). What a `/2` held of the look and the eye are the loadable
     patches' by now, so they stay behind. An install file is itself, tidied.
     Pure: tools/migrate_library.py's step."""
-    if show.get("schema") == INSTALL_SCHEMA:
+    if show.get("schema") in (INSTALL_V1, INSTALL_SCHEMA):
         return install_tidy(show, band_layout) or dict(show)
     doc = show_without_look(show) or show
     doc = show_without_eye(doc) or doc

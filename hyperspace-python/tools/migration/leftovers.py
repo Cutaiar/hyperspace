@@ -1,7 +1,8 @@
 """What an older build left in a library and in a Mac's home that no build
 reads now, for `tools/migrate_library.py`.
 
-- every install file (``installs/*.json``) in today's ids
+- every install file (``installs/*.json``, and this Mac's trashed ones) as
+  ``hyperspace.install/2`` in today's ids
   (`shows.install_tidy`): the stick spring's old ids renamed, the ids no
   save writes dropped (``ghost.<n>.mirror`` among them), the retired module
   groups and the camera node left out;
@@ -75,12 +76,13 @@ def _delete(path: Path) -> None:
         path.unlink()
 
 
-def install_steps(library: Path) -> list[Step]:
-    """Each install file whose content `shows.install_tidy` changes."""
+def install_steps(library: Path, home: Path | None = None) -> list[Step]:
+    """Each install file whose content `shows.install_tidy` changes: the
+    library's, then those in this Mac's trash under `home`."""
     out = []
     layouts = analyzerids.band_layouts(library)
-    folder = library / INSTALLS
-    for path in sorted(folder.glob("*.json")) if folder.is_dir() else []:
+    folders = [library / INSTALLS, *([home / TRASH / INSTALLS] if home is not None else [])]
+    for path in [p for f in folders if f.is_dir() for p in sorted(f.glob("*.json"))]:
         if path.name.startswith("."):
             continue
         new = install_tidy(_read(path), layouts)
@@ -203,7 +205,7 @@ def retired_steps(library: Path) -> list[Step]:
 
 def plan(library: Path, home: Path) -> list[Step]:
     """Every step, in the order `apply` runs them."""
-    return [*retired_steps(library), *install_steps(library), *trash_steps(home),
+    return [*retired_steps(library), *install_steps(library, home), *trash_steps(home),
             *last_install_steps(home)]
 
 

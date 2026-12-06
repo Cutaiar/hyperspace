@@ -41,6 +41,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** an update of an entry's own fields (`name`, `taps`, `source`) on `DeviceList`, merged with the other Mac's copy as an adopt is, and a rename field in the analyzer's pane.
 - **Cost while it stays:** naming `scar-1` "kick" means editing `devices.json` (or the group that brings it) by hand.
 
+### migration-analyzer-id-taken
+
+- **Where:** `tools/migration/analyzerids.py:collision`, `tools/migrate_library.py:main`
+- **What it does now:** a rig whose device list already holds a device of its own as `analyzer` while a file still names the old analyzer by bare ids is refused whole, in words, before any file is written: the old analyzer would become `analyzer` too, and the two analyzers' settings and lanes would merge.
+- **The proper fix:** a free id for the old analyzer (`analyzer-2`), chosen once per run and threaded through every surface the tool rewrites — device lists, tunings, loadable patches, patches, bindings rows and sinks, sends and GRAPH positions — kept the same across a run that stops partway and a second run.
+- **Cost while it stays:** such a rig is lifted only after the person renames that device and its ids by hand.
+
 ### analyzer-bands-by-position
 
 - **Where:** `hyperspace/analyzer.py:Analyzer.add_band`, `remove_band`, `move_band`; every `lane@<id>:<i>` and `band.<id>.<i>.*`

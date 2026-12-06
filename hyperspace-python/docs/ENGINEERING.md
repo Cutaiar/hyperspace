@@ -1465,7 +1465,7 @@ root and `Library.machine` the home.
 | Path | What it is | Format |
 |---|---|---|
 | `loadable/<slug>.json`, `loadable/<folder>/…/<slug>.json` | Your loadable patches (§10), in folders you make in Finder if you like (plan 48): one in `loadable/party/` is named `party/<its name>`. A hidden folder (`.cache`) is not read. | `hyperspace.loadable/14` (every save, the one the app reads; older ones are lifted by `tools/migrate_library.py`) |
-| `installs/<slug>.json` | Your installs: the meta controller's values (`tuning`), the pads, `startup`. An older build's `presets/` and `projects/` (its shows, `*.hyp.json`) are not read: `tools/migrate_library.py` moves `presets/` here as `loadable/` and writes each show as its install file. | `hyperspace.install/1` |
+| `installs/<slug>.json` | Your installs: the meta controller's values (`tuning`), the pads, `startup`. An older build's `presets/` and `projects/` (its shows, `*.hyp.json`) are not read: `tools/migrate_library.py` moves `presets/` here as `loadable/` and writes each show as its install file. | `hyperspace.install/2` |
 | `patches/<slug>.json` | Your patches (plan 40): a group of GRAPH nodes and its boundary, spawned into a loadable patch, never loaded. Written only by **save as patch…** / **update patch**. | `hyperspace.patch/5` |
 | `<group>/<slug>.json` | Module presets, one registry group each (`band/`, `dream/`, `hands/`, `view/` …). The tool deletes the retired groups' folders (`fx/`, `hands/`, `dream/`): `fx` and `hands` have no module presets (`library.NO_PRESETS`). | `hyperspace.preset/1`, lifted by the tool to a patch of its group (`patches/<group>/`) |
 
@@ -1552,8 +1552,8 @@ once (never over a file) and prints the two lines to add;
   offline": an evicted file is invisible to the app.
 - **Both Macs on one library run the newest build** (row 394, the
   owner's 2026-10-25 decision). Every save is the newest schema — a
-  loadable patch **`hyperspace.loadable/14`**, a patch
-  **`hyperspace.patch/5`**, an install **`hyperspace.install/1`** — and
+  loadable patch **`hyperspace.loadable/24`**, a patch
+  **`hyperspace.patch/15`**, an install **`hyperspace.install/2`** — and
   the app reads those only: an older file is refused whole, in words naming
   `tools/migrate_library.py`, and left as it is; a newer one says to update
   this build. To move a whole library — **between shows, both Macs updated

@@ -52,7 +52,7 @@ def test_a_file_from_a_newer_build_is_refused_with_update_words(tmp_path, kind):
     if kind == "install":
         lib = Library(tmp_path, period=0.0)
         with pytest.raises(LibraryError, match="git pull and uv sync"):
-            lib.install._take({"schema": "hyperspace.install/2"}, None, "room.json")
+            lib.install._take({"schema": "hyperspace.install/3"}, None, "room.json")
         return
     rig = boot_home(tmp_path / "h")
     path = _put(tmp_path / "h/loadable/next.json",
