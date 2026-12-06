@@ -772,7 +772,8 @@ def _selected(panel, st: dict, state) -> None:
         panel._check(f"channel.{c}.audio", "audio")
         imgui.same_line()
         panel._slider(f"channel.{c}.gain", GAIN_W)
-        imgui.same_line()
+        # the name beside them where it has room to read, else under them
+        ui.beside(ui.NAME_ROOM + (ui._readout_width(clock) + 8 if clock else 0))
     w = imgui.get_content_region_avail().x - (ui._readout_width(clock) + 8 if clock else 0)
     imgui.align_text_to_frame_padding()
     imgui.text_colored(ui.TEXT if sid else ui.FAINT,

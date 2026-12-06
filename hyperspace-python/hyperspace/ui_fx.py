@@ -48,7 +48,7 @@ from .graph import (
     run_of,
     wire_node_kind,
 )
-from .view import SHAPE
+from .view import PATTERN_KIND, SHAPE_KIND, ShapeState
 
 # the groups `groups` makes, as their headers say them
 RUN = "Run"
@@ -56,9 +56,10 @@ FACES = "→ faces"
 PATTERN = "→ pattern media"
 UNREACHED = "reaches nothing"
 UNFED = FED_BY_NOTHING      # nothing wired into its input, so never built (`graph.hungry`)
-# a picture port's sink → the group it ends in (an output, an aux: by name)
-_ENDS = {"shape.1.faces": FACES, "pattern.1.media": PATTERN,
-         "fx.image": RUN, "output.all.image": RUN}     # (a wired frame's run's end)
+# a picture port's sink → the group it ends in (an output, an aux: by name;
+# any shape's faces and any pattern's media by their port, `_end_of`)
+_ENDS = {"fx.image": RUN, "output.all.image": RUN}     # (a wired frame's run's end)
+_PORT_ENDS = {(SHAPE_KIND, "faces"): FACES, (PATTERN_KIND, "media"): PATTERN}
 IDLE_ALPHA = 0.45   # how much of an idle strip's rows shows through the veil
 # the idle notice's plate: its padding, and how much of the amber its ground and edge take
 NOTICE_PAD = imgui.ImVec2(10.0, 7.0)
@@ -153,6 +154,9 @@ def _end_of(dst: str, kind: str | None, node: str, port: str) -> str:
     """The group a wire into `dst` ends a path in."""
     if dst in _ENDS:
         return _ENDS[dst]
+    got = _PORT_ENDS.get((kind, port)) if kind is not None else None
+    if got is not None:
+        return got
     if kind == "output":
         return f"→ output {node.partition('.')[2]}"
     if port == "aux":
@@ -217,8 +221,10 @@ def strip(panel, sel: str) -> None:
     # dark, then switch it on — and not while it is only unwired or mixed
     # to 0 (`UNVEILED`).
     # "faces off" and "reaches nothing" read its paths
-    faces_on = bool(getattr(getattr(panel.view, "nodes", {}).get(SHAPE), "faces",
-                            True)) or not where or where != [FACES]
+    shapes = [st for st in getattr(panel.view, "nodes", {}).values()
+              if isinstance(st, ShapeState)]
+    faces_on = (not shapes or any(st.faces for st in shapes) or not where
+                or where != [FACES])
     idle = why_idle(fx, sel, faces_on, reached=where != [UNREACHED] if where else True,
                     fed=where != [UNFED] if where else True)
     if idle in IDLE:

@@ -78,11 +78,11 @@ def test_the_key_adapter_fires_step_and_toggle_rows_and_skips_dormant_ones(tmp_p
     keys.hits = {glfw.KEY_RIGHT}
     router.keys(keys)
     assert shape_of(r.view).form == 4
-    keys.hits = {glfw.KEY_LEFT, glfw.KEY_LEFT_BRACKET, glfw.KEY_F, glfw.KEY_2}
+    keys.hits = {glfw.KEY_LEFT, glfw.KEY_LEFT_BRACKET, glfw.KEY_F}
     p0 = r.reg["shape.1.bright"].position()
     router.keys(keys)
     assert shape_of(r.view).form == 3 and r.reg["shape.1.bright"].position() == p0 - 3
-    assert shape_of(r.view).faces and shape_of(r.view).planes[1]
+    assert shape_of(r.view).faces
     keys.hits = set()
     router.keys(keys)
     assert shape_of(r.view).form == 3

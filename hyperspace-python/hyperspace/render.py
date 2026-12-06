@@ -102,7 +102,7 @@ from __future__ import annotations
 import contextlib
 import math
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, Self, cast
@@ -151,8 +151,10 @@ from .graph import (
     HandsLayer,
     Instances,
     Output,
+    PatternNode,
     Scene,
     SegmentNode,
+    Shape,
     Wiring,
     build_graph,
     bus_cuts_of,
@@ -892,7 +894,8 @@ class CoverTarget:
 
 class PosedShape:
     """The shape posed for a frame (`Renderer.pose_shape`):
-    what the CPU makes of it once — the view state and size it was made at,
+    what the CPU makes of it once — the shape node (`name`), the view state
+    and size it was made at,
     its `shapeframe` frame (the 4D turn and the projection to 3D), its pose
     as the world transform (`model`, the world's offset `off` on it), its
     depth cue's ends and its stroke weights, and the faces', edges' and
@@ -902,8 +905,9 @@ class PosedShape:
     is handed (`Renderer.draw_posed`)."""
 
     def __init__(self, *, s, w: int, h: int, dpr: float, sf, model: np.ndarray,
-                 off, t_m: float):
+                 off, t_m: float, name: str = SHAPE):
         self.s, self.w, self.h, self.dpr, self.sf = s, w, h, dpr, sf
+        self.name = name                 # the shape node it is (its state's id)
         self.model, self.off, self.t_m = model, off, t_m
         self.near = self.span = self.dens = self.wscale = 0.0
         self.wsc = 0.0
@@ -917,10 +921,12 @@ class PosedShape:
 class ScenePass:
     """One scene's renderer state (each scene is a camera onto the one
     world, so each has its own): its `SceneTarget` and its
-    faces' `CoverTarget`; the per-pass face state the shape's draw leaves
-    for its cover (`face_verts`, `copies`, `inst` — the copies' rows it drew
-    through this eye —, `mats`, `cover_cells`); what the shape's `prepare`
-    hands the pass (`pic`, `face_layer`, `face_plain`); its `ground` (the
+    faces' `CoverTarget`; what each shape's draw leaves for the cover
+    (`covers`: one draw of its faces each, its own vertices, copies and
+    camera; `face_verts` and `copies`, their totals; `mats`, the camera the
+    last drew in); what the shape being drawn hands the pass (`pic`,
+    `face_layer`, `face_plain`, `face_pattern`: `graph.Shape.prepare`, each
+    shape its own); its `ground` (the
     `scene_ground`, 0 laid over another picture) and its `camera` (the
     `view.CameraState` its scene is seen through, `graph.Frame.camera_of`;
     None before its scene first ran, and on the renderer's own pass:
@@ -934,14 +940,17 @@ class ScenePass:
                  cover: CoverTarget | None = None):
         self.target = target if target is not None else SceneTarget(ctx)
         self.cover = cover if cover is not None else CoverTarget(ctx)
-        self.face_verts = 0            # face vertices in _fbuf from its last pass (one copy)
-        self.copies = 0                # copies its last pass drew (rows in `inst`)
-        self.inst: np.ndarray | None = None
-        self.mats = (b"", b"")         # …and the camera they were drawn in (u_vp, u_model)
-        self.cover_cells = None
+        self.face_verts = 0            # face vertices its shapes' faces drew (one copy each)
+        self.copies = 0                # copies its shapes drew
+        self.mats = (b"", b"")         # the camera the last shape was drawn in (u_vp, u_model)
+        # each shape's faces drawn again into the cover, in draw order: each
+        # is handed the renderer (none holds it, so a pass and its renderer
+        # make no cycle and go when the last reference does)
+        self.covers: tuple[Callable[[Any], None], ...] = ()
         self.pic: moderngl.Texture | None = None
         self.face_layer: Any = False
         self.face_plain = False
+        self.face_pattern: Any = False
         self.ground: float | None = None
         self.camera: Any = None
 
@@ -965,9 +974,9 @@ def _on_pass(name: str, doc: str) -> property:
 
 
 # a fresh pass's face state, what a field deleted reads as (`_on_pass`)
-_PASS_FRESH = {"face_verts": 0, "copies": 0, "inst": None, "mats": (b"", b""),
-               "cover_cells": None, "pic": None, "face_layer": False,
-               "face_plain": False, "ground": None, "camera": None}
+_PASS_FRESH = {"face_verts": 0, "copies": 0, "mats": (b"", b""), "covers": (),
+               "pic": None, "face_layer": False, "face_plain": False,
+               "face_pattern": False, "ground": None, "camera": None}
 
 
 class DelayPair:
@@ -1088,6 +1097,31 @@ class FaceTarget:
             if res is not None:
                 res.release()
         self.fbo = self.tex = None
+
+
+class FaceTargets:
+    """A `FaceTarget` per node, by its id (`shape.2`'s faces' picture,
+    `pattern.1`'s picture): made on a node's first ask, let go with its node
+    (`keep`)."""
+
+    def __init__(self, ctx: moderngl.Context):
+        self.ctx = ctx
+        self.of: dict[str, FaceTarget] = {}
+
+    def __getitem__(self, name: str) -> FaceTarget:
+        got = self.of.get(name)
+        if got is None:
+            got = self.of[name] = FaceTarget(self.ctx)
+        return got
+
+    def keep(self, names: Iterable[str]) -> None:
+        """Every target but `names`' let go."""
+        names = set(names)
+        for name in [n for n in self.of if n not in names]:
+            self.of.pop(name).release()
+
+    def release(self) -> None:
+        self.keep(())
 
 
 class PassTimer:
@@ -1504,10 +1538,11 @@ class Renderer:
     _face_verts = _on_pass("face_verts", "Face vertices the current scene's pass drew.")
     _copies = _on_pass("copies", "Copies the current scene's pass drew.")
     _scene_mats = _on_pass("mats", "The camera the current scene's faces were drawn in.")
-    _cover_cells = _on_pass("cover_cells", "A fractal's cover draw, the current scene's.")
+    _covers = _on_pass("covers", "Each shape's faces' cover draw, the current scene's.")
     _pic = _on_pass("pic", "The faces' picture handed to the current scene's pass.")
     _face_layer = _on_pass("face_layer", "The pattern's layer the current scene's pass reads.")
     _face_plain = _on_pass("face_plain", "The faces plain in the current scene's pass.")
+    _face_pattern = _on_pass("face_pattern", "The pattern node the faces drawn now read.")
     scene_ground = _on_pass("ground", "The current scene's ground alpha (None: bg_alpha).")
 
     def __init__(self, ctx: moderngl.Context, fx: FxState | None = None):
@@ -1546,21 +1581,24 @@ class Renderer:
         # pictures, `delay_stack`), and the dream is an effect file (its
         # worker hangs on `fx.dream_source`, app.py)
         self.fx = FxChain(ctx, fx)      # every effect node's programs and textures
-        # the picture the faces show while something other than the
-        # pattern is wired into them (`shape.faces`, painted by
-        # the graph at FACE_PIC², `graph.Shape.prepare`). Nothing is
-        # allocated until then. face_error says why it could not be made
-        # (the frame is then drawn as with the faces unwired); _pic is the
-        # picture the graph hands the one scene pass it wraps, _face_layer
-        # what the pattern's media layer reads that pass (False: no frame
-        # running — the wiring's channel, `_face_media`)
-        self.face_pic = FaceTarget(ctx)
-        self.pattern_pic = FaceTarget(ctx)
+        # each shape's faces' picture while something other than the
+        # pattern is wired into them (`shape.<n>.faces`, painted by the
+        # graph at FACE_PIC², `graph.Shape.prepare`), and each pattern
+        # node's picture, by node id. Nothing is allocated until then.
+        # face_error says why one could not be made (those faces are then
+        # drawn as unwired); _pic is the picture the shape being drawn
+        # hands its scene's pass, _face_layer what its pattern's media layer
+        # reads (False: no frame running — the wiring's channel,
+        # `_face_media`), _face_pattern the pattern node its faces read
+        # (None none; False outside a frame: `PATTERN`)
+        self.face_pics = FaceTargets(ctx)
+        self.pattern_pics = FaceTargets(ctx)
         self.face_error = ""
         self._pic = None
         self._face_layer = False
-        # The faces plain this scene pass — `shape.faces` unwired,
-        # no pattern drawn (`graph.Shape.prepare`; False outside a frame)
+        self._face_pattern = False
+        # The faces plain — `shape.<n>.faces` unwired, no pattern drawn
+        # (`graph.Shape.prepare`; False outside a frame)
         self._face_plain = False
         # What every hands node draws: the tracker (anything with
         # ``.skeleton``, `ghost.Ghost.source`; app hands it over, None: no
@@ -1669,8 +1707,9 @@ class Renderer:
         # drawn where it places it (`World.placed`). Read only; None (a
         # renderer of a test, a host with no world): no offset
         self.world: Any = None
-        self._ptime = 0.0                  # the patterns' clock (_pattern_clock) …
-        self._ptime_at: float | None = None   # … and the wall time it was last moved to
+        # each pattern node's clock (_pattern_clock): its value and the wall
+        # time it was last moved to
+        self._ptime: dict[str | None, tuple[float, float]] = {}
         self._ptile: tuple | None = None   # the tiles' program, vao, and the mtimes it read
         self._tile_fbos: dict[int, moderngl.Framebuffer] = {}   # pattern_tile's, by size
         # the pattern panel's swatches (want_swatches): mode → (texture, framebuffer)
@@ -1703,7 +1742,7 @@ class Renderer:
         off air": the patterns' and every effect's. A clock of a node this look
         does not hold stays out. Trails are not copied: a load's delays start
         empty, as any load's do."""
-        self._ptime, self._ptime_at = src._ptime, src._ptime_at
+        self._ptime = dict(src._ptime)
         mine, theirs = self.fx.state, src.fx.state
         mine.phase = {n: v for n, v in theirs.phase.items() if n in mine.values}
         mine.clocks = {n: dict(v) for n, v in theirs._clocks().items() if n in mine.values}
@@ -1850,17 +1889,20 @@ class Renderer:
         pv = self.__dict__.pop("previews", None)
         if pv is not None:
             pv.release()
-        old_fx, old_pic = getattr(self, "face_fx", None), getattr(self, "face_pic", None)
-        old_pat = getattr(self, "pattern_pic", None)
+        old_fx, old_pic = getattr(self, "face_fx", None), getattr(self, "face_pics", None)
+        old_pat = getattr(self, "pattern_pics", None)
         self.__dict__.pop("face_fx", None)
-        self.face_pic = FaceTarget(self.ctx)
-        self.pattern_pic = FaceTarget(self.ctx)
+        self.face_pics = FaceTargets(self.ctx)
+        self.pattern_pics = FaceTargets(self.ctx)
         self.face_error = ""
         self._pic = None
         self._face_layer = False
         self._face_plain = False
+        self._face_pattern = False
+        if not isinstance(self.__dict__.get("_ptime"), dict):   # (one clock before)
+            self._ptime = {}
         for res in (old_fx, old_pic, old_pat):
-            if res is not None:
+            if res is not None and hasattr(res, "release"):
                 res.release()
         # The effects' textures at other sizes (`pool_at`)
         self._release_pools()
@@ -1936,9 +1978,11 @@ class Renderer:
                 res.release()
         self._fit_prog = self._fit_vao = None
 
-    def _face_media(self, s: ViewState) -> tuple[moderngl.Texture, bool] | None:
+    def _face_media(self, s: ViewState, name: str | None = PATTERN
+                    ) -> tuple[moderngl.Texture, bool] | None:
         """The texture the faces draw over their pattern (where the one bitmap file was) and whether it is in GL's row
-        order. What the loadable patch's graph wires into `pattern.1.media`.
+        order. What the loadable patch's graph wires into pattern `name`'s
+        `media` (None: no pattern, no layer).
         In a frame, what the graph's pattern node read
         for this scene pass (`graph.PatternNode.layer`, handed over as
         `_face_layer`: a channel's raw texture, or a branch's picture at its
@@ -1950,8 +1994,10 @@ class Renderer:
         got = getattr(self, "_face_layer", False)
         if got is not False:
             return got
+        if name is None:
+            return None
         wiring = getattr(self, "wiring", None)
-        c = channel_into(getattr(wiring, "wires", ()), f"{PATTERN}.media",
+        c = channel_into(getattr(wiring, "wires", ()), f"{name}.media",
                          s.selects() if hasattr(s, "selects") else None)
         return self._channel_layer(c) if c else None
 
@@ -2242,6 +2288,12 @@ class Renderer:
         self._frame_size = size
         self._prune_sized()
         graph = self._graph_for(views)
+        # every pattern node's clock moves this frame at its speed now,
+        # whether or not anything draws it (a switch's input not picked), so
+        # one picked again goes on from where its speeds took it
+        for node in graph.nodes.values():
+            if isinstance(node, PatternNode):
+                self._pattern_clock(s, t, node.name)
         world = getattr(self, "world", None)
         if world is not None and hasattr(world, "box"):
             # the box the hand rig holds the shape to: what the camera of the
@@ -2379,6 +2431,12 @@ class Renderer:
             # targets go with the old graph
             self.drop_scene_passes({n.name for n in graph.nodes.values()
                                     if isinstance(n, Scene)})
+            # a shape or a pattern node the new graph does not hold lets its
+            # picture (and the pattern its clock) go
+            self.face_pics.keep(n.name for n in graph.nodes.values() if isinstance(n, Shape))
+            pats = {n.name for n in graph.nodes.values() if isinstance(n, PatternNode)}
+            self.pattern_pics.keep(pats)
+            self._ptime = {k: v for k, v in self._ptime.items() if k in pats or k is None}
             # a channel the patch no longer has lets its textures go
             held = getattr(getattr(self, "media", None), "channels", None)
             mt = getattr(self, "media_tex", None)
@@ -2610,13 +2668,13 @@ class Renderer:
 
     # ---- the shape node's wireframe (GRAPH's side panel) ----
 
-    def want_wire(self, px: int) -> None:
-        """The GRAPH page shows the shape node's details: draw the shape's
+    def want_wire(self, px: int, name: str = SHAPE) -> None:
+        """The GRAPH page shows shape node `name`'s details: draw its
         wireframe into a `px` square at the end of the next frame (`_wire`),
         and every frame after until the page has not asked for
         `WIRE_DROP_S` — then its texture is freed, so a page not showing it
         costs nothing."""
-        self.wire_asked = (max(16, min(int(px), WIRE_PX_MAX)), time.monotonic())
+        self.wire_asked = (max(16, min(int(px), WIRE_PX_MAX)), time.monotonic(), name)
 
     def wire_texture(self) -> moderngl.Texture | None:
         """The wireframe as last drawn (GL's rows), or None: never asked, or dropped."""
@@ -2639,12 +2697,12 @@ class Renderer:
         and the eye left at rest, brightness 1 — over black, into the wire's
         own square. The scene pass's buffers it writes are rewritten by the
         next frame's before anything reads them; what the cover pass reads
-        of the last pass (`_face_verts`, `_copies`, `_scene_mats`) is put
+        of the last pass (`_face_verts`, `_copies`, `_scene_mats`, `_covers`) is put
         back; flushed, as the thumbnails are. Never raises: the panel's pictures must not take the frame down."""
         asked = getattr(self, "wire_asked", None)
         if asked is None:
             return
-        px, at = asked
+        px, at, name = asked
         if time.monotonic() - at >= WIRE_DROP_S:
             self.wire_asked = None
             self._drop_wire()
@@ -2653,8 +2711,7 @@ class Renderer:
         if frame is None:
             return
         ctx = self.ctx
-        sp = self.scene_pass_now()
-        saved = (self._face_verts, self._copies, self._scene_mats, sp.inst)
+        saved = (self._face_verts, self._copies, self._scene_mats, self._covers)
         try:
             got = self.__dict__.get("_wire_gl")
             if got is None or tuple(got[0].size) != (px, px):
@@ -2662,20 +2719,20 @@ class Renderer:
                 tex = ctx.texture((px, px), 4)
                 tex.filter = (moderngl.LINEAR, moderngl.LINEAR)
                 got = self._wire_gl = (tex, ctx.framebuffer(color_attachments=[tex]))
-            wire = replace(shape_of(frame.s).placed(1.0, [0.0, 0.0]), faces=False,
+            wire = replace(shape_of(frame.s, name).placed(1.0, [0.0, 0.0]), faces=False,
                            points=False, lines=True, lines_alpha=1.0, bright=1.0,
                            screen_strokes=False)
-            ws = replace(frame.s, nodes={**frame.s.nodes, SHAPE: wire})
+            ws = replace(frame.s, nodes={**frame.s.nodes, name: wire})
             got[1].use()
             ctx.viewport = (0, 0, px, px)
             ctx.clear(0.0, 0.0, 0.0, 1.0)
-            self.draw_shape(ws, px, px, clear=False, camera=DEFAULT_CAMERA)
+            self.draw_shape(ws, px, px, clear=False, camera=DEFAULT_CAMERA, name=name)
             _flush()                    # (the control window samples it: as `_thumbnails`)
             self.wire_error = ""
         except Exception as e:  # noqa: BLE001 — a wireframe not drawn stays black
             self.wire_error = f"{type(e).__name__}: {e}"[:120]
         finally:
-            self._face_verts, self._copies, self._scene_mats, sp.inst = saved
+            self._face_verts, self._copies, self._scene_mats, self._covers = saved
             ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
 
     def media_shown(self, c: str) -> tuple[moderngl.Texture, bool] | None:
@@ -3541,10 +3598,12 @@ class Renderer:
         ctx.enable(moderngl.BLEND)
         ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
 
-    def _face_picture(self, s: ViewState, t: float, paint=None) -> moderngl.Texture | None:
-        """The picture the faces show this frame, or None for "as ever"
-        (the pattern per face). `paint` paints what the graph
-        wires into `shape.faces` at FACE_PIC² into a framebuffer
+    def _face_picture(self, s: ViewState, t: float, paint=None,
+                      name: str = SHAPE) -> moderngl.Texture | None:
+        """The picture shape `name`'s faces show this frame, in a target of
+        its own (`face_pics`), or None for "as ever" (the pattern per
+        face). `paint` paints what the graph
+        wires into `<name>.faces` at FACE_PIC² into a framebuffer
         (`graph.Shape.prepare`) — from the pattern through effects, the
         faces' chain as it always ran: the seed (what face 0 shows: pattern
         and bitmap, premultiplied by its intensity) into the first texture,
@@ -3556,13 +3615,14 @@ class Renderer:
         face program built. A pass that raises is caught here: `face_error`
         says why, the frame is drawn as with the faces unwired, and the
         caller binds the scene's framebuffer next whatever this left bound."""
-        # getattr: a renderer from before a hot reload has no face picture
-        pic = getattr(self, "face_pic", None)
+        # getattr: a renderer from before a hot reload has no face pictures
+        pics = getattr(self, "face_pics", None)
         seed, vao = getattr(self, "_seed_prog", None), getattr(self, "_seed_vao", None)
-        if (paint is None or pic is None or seed is None or vao is None
-                or self._face_prog is None or not shape_of(s).faces):
+        if (paint is None or pics is None or seed is None or vao is None
+                or self._face_prog is None or not shape_of(s, name).faces):
             self.face_error = ""     # no pass asked for: nothing is wrong with it
             return None
+        pic = pics[name]
         ctx = self.ctx
         try:
             pic.ensure()
@@ -3577,8 +3637,8 @@ class Renderer:
         return pic.tex
 
     def _pattern_into(self, dst: moderngl.Framebuffer, s: ViewState, t: float,
-                      media) -> None:
-        """The pattern as a picture (`graph.PatternNode`): the
+                      media, name: str = PATTERN) -> None:
+        """Pattern node `name` as a picture (`graph.PatternNode`): the
         seed — what face 0 shows, the pattern and `media` (the layer's
         (texture, GL row order) or None) over it, premultiplied by its
         intensity — into `dst` at its own viewport, blending off, as the
@@ -3592,57 +3652,55 @@ class Renderer:
             return
         ctx.disable(moderngl.BLEND)
         try:
-            self._face_uniforms(seed, s, t, media=media)
+            self._face_uniforms(seed, s, t, media=media, name=name)
             vao.render(moderngl.TRIANGLES, vertices=3)
         finally:
             ctx.enable(moderngl.BLEND)
 
-    def _pattern_picture(self, s: ViewState, t: float, media) -> moderngl.Texture:
-        """The pattern's picture as a texture: `_pattern_into` a
-        FACE_PIC² `FaceTarget` of its own (`pattern_pic`), mipmapped — what
+    def _pattern_picture(self, s: ViewState, t: float, media,
+                         name: str = PATTERN) -> moderngl.Texture:
+        """Pattern node `name`'s picture as a texture: `_pattern_into` a
+        FACE_PIC² `FaceTarget` of its own (`pattern_pics`), mipmapped — what
         a consumer that binds the pattern's picture reads (a composite, an
-        output's hands port). getattr: a renderer from before the pattern picture."""
-        pic = getattr(self, "pattern_pic", None)
-        if pic is None:
-            pic = self.pattern_pic = FaceTarget(self.ctx)
+        output's hands port)."""
+        pic = self.pattern_pics[name]
         pic.ensure()
-        self._pattern_into(pic.fbo, s, t, media)
+        self._pattern_into(pic.fbo, s, t, media, name)
         pic.tex.build_mipmaps()
         return pic.tex
 
-    def _pattern_clock(self, s: ViewState, t: float) -> float:
-        """The patterns' clock, u_ptime: wall seconds times the SPEED input,
+    def _pattern_clock(self, s: ViewState, t: float, name: str | None = PATTERN) -> float:
+        """Pattern node `name`'s clock, u_ptime (each pattern its own; None,
+        faces that read no pattern): wall seconds times its SPEED input,
         integrated — so a SPEED that a lane moves changes how fast the
         pattern goes and never where it is (t · SPEED would jump the phase
         by t · ΔSPEED, minutes into a set). Moved once per new `t`: the
         seed and the face pass of one frame read the same value. The first
         call and a clock run backwards set it to t · SPEED, as if SPEED had
         always been what it is now."""
-        speed = _speed(s)
-        if self._ptime_at is None or t < self._ptime_at:
-            self._ptime = t * speed
-        else:
-            self._ptime += (t - self._ptime_at) * speed
-        self._ptime_at = t
-        return self._ptime
+        speed = _speed(s, name)
+        got = self._ptime.get(name)
+        now = t * speed if got is None or t < got[1] else got[0] + (t - got[1]) * speed
+        self._ptime[name] = (now, t)
+        return now
 
     def _face_uniforms(self, p: moderngl.Program, s: ViewState, t: float,
                        ptime: float | None = None, media=_UNSET,
-                       pat: PatternState | None = None) -> None:
+                       pat: PatternState | None = None, name: str | None = PATTERN) -> None:
         """What the pattern and the bitmap read, on `p` — the face program
-        or the seed — with the bitmap's texture on unit 0: the pattern
-        node's state (`view.pattern_of`), or `pat`. The patterns'
-        clock is the live one unless a still pins it (`ptime`); the clocks
+        or the seed — with the bitmap's texture on unit 0: pattern node
+        `name`'s state (`view.pattern_of`; None, the un-driven pattern), or
+        `pat`. Its clock is the live one unless a still pins it (`ptime`); the clocks
         are set only if the patterns read them (an edit may not). `media`:
         the media layer's (texture, GL row order) or None, as the pattern
         node read it; left out, `_face_media`'s."""
-        ps = pattern_of(s) if pat is None else pat
+        ps = pattern_of(s, name) if pat is None else pat
         if ptime is None:
-            ptime = self._pattern_clock(s, t)
+            ptime = self._pattern_clock(s, t, name)
         bands = tuple(float(v) for v in (getattr(self, "bands", ()) or ())[:N_BANDS])
-        for name, v in (("u_time", t), ("u_ptime", ptime), ("u_nlevels", len(bands))):
+        for uni, v in (("u_time", t), ("u_ptime", ptime), ("u_nlevels", len(bands))):
             try:
-                p[name].value = v
+                p[uni].value = v
             except KeyError:
                 pass
         try:                        # trimmed by the driver, like u_mod below
@@ -3667,10 +3725,10 @@ class Renderer:
             except KeyError:
                 pass
 
-        # (the layer is what `pattern.1.media` reads — `media`,
+        # (the layer is what the pattern's `media` reads — `media`,
         # handed in by the pattern node, else `_face_media`)
         if media is _UNSET:
-            media = self._face_media(s) if ps.media_alpha > 0.0 else None
+            media = self._face_media(s, name) if ps.media_alpha > 0.0 else None
         got = media if ps.media_alpha > 0.0 else None
         put("u_bmp_on", int(got is not None))
         if got is not None:
@@ -3719,15 +3777,15 @@ class Renderer:
 
     def _tile_draw(self, fbo: moderngl.Framebuffer, size: int, s: ViewState, t: float,
                    ptime: float, fid: float, opaque: bool = False,
-                   pat: PatternState | None = None) -> None:
-        """Face `fid`'s pattern for `s` (`pat` in place of its pattern's
-        state), alone, into `fbo` (`size`²): the
+                   pat: PatternState | None = None, name: str = PATTERN) -> None:
+        """Face `fid`'s pattern for `s` (pattern node `name`'s; `pat` in
+        place of its state), alone, into `fbo` (`size`²): the
         viewport and blending are put back, `fbo` is left bound. `opaque`
         keeps the alpha at 1 (a swatch the panel draws as it is: the
         premultiplied colour over black)."""
         ctx = self.ctx
         prog, vao = self._tile_program()
-        self._face_uniforms(prog, s, t, ptime=ptime, pat=pat)
+        self._face_uniforms(prog, s, t, ptime=ptime, pat=pat, name=name)
         try:
             prog["v_fid"].value = float(fid)
         except KeyError:                       # a pattern that ignores the face index
@@ -3752,8 +3810,8 @@ class Renderer:
             ctx.viewport = vp
 
     def pattern_tile(self, s: ViewState, size: int = 128, t_now: float = 0.0,
-                     fid: float = 0.0) -> np.ndarray:
-        """What face `fid` shows of `s`'s pattern, alone: `size`² RGB, the
+                     fid: float = 0.0, name: str = PATTERN) -> np.ndarray:
+        """What face `fid` shows of pattern node `name` in `s`, alone: `size`² RGB, the
         pattern premultiplied by its intensity over black — the seed pass's
         picture (FLAT is mid-grey) at a pinned time, its clock at
         `t_now` · SPEED (how far the pattern has gone by then; the live
@@ -3764,16 +3822,17 @@ class Renderer:
         if fbo is None:
             fbo = self._tile_fbos[size] = self.ctx.framebuffer(
                 color_attachments=[self.ctx.texture((size, size), 4)])
-        self._tile_draw(fbo, size, s, t_now, t_now * _speed(s), fid)
+        self._tile_draw(fbo, size, s, t_now, t_now * _speed(s, name), fid, name=name)
         img = np.frombuffer(fbo.read(components=3), dtype=np.uint8).reshape(size, size, 3)
         return img[::-1].copy()
 
     # ---- the pattern panel's swatches: every mode, small, on the live inputs ----
 
-    def want_swatches(self) -> None:
-        """The pattern's panel is on show: keep the swatches drawing for the next
-        SWATCH_HOLD frames. Nothing is drawn while no page asks."""
+    def want_swatches(self, name: str = PATTERN) -> None:
+        """Pattern node `name`'s panel is on show: keep its swatches drawing
+        for the next SWATCH_HOLD frames. Nothing is drawn while no page asks."""
         self._swatch_until = self._swatch_frame + SWATCH_HOLD
+        self._swatch_of = name
 
     def swatch(self, mode: int) -> moderngl.Texture | None:
         """Mode `mode`'s swatch — SWATCH² RGBA, premultiplied, GL's way up —
@@ -3799,8 +3858,10 @@ class Renderer:
                 tex = self.ctx.texture((SWATCH, SWATCH), 4)
                 tex.filter = (moderngl.LINEAR, moderngl.LINEAR)
                 got = self._swatches[mode] = (tex, self.ctx.framebuffer(color_attachments=[tex]))
-            one = replace(pattern_of(s), mode=mode, mix=1.0, media_alpha=0.0)
-            self._tile_draw(got[1], SWATCH, s, t, self._ptime, 0.0, opaque=True, pat=one)
+            name = getattr(self, "_swatch_of", PATTERN)
+            one = replace(pattern_of(s, name), mode=mode, mix=1.0, media_alpha=0.0)
+            ptime = self._ptime.get(name, (0.0, 0.0))[0]
+            self._tile_draw(got[1], SWATCH, s, t, ptime, 0.0, opaque=True, pat=one, name=name)
             self.swatch_error = ""
         except Exception as e:  # noqa: BLE001 — a swatch must not take the frame down
             self.swatch_error = f"swatch: {type(e).__name__}: {e}"[:160]
@@ -3943,27 +4004,41 @@ class Renderer:
         self.cover.fbo.use()
         ctx.viewport = (0, 0, *self.scene.size)
         ctx.clear(0.0, 0.0, 0.0, 0.0)
-        cells = getattr(self, "_cover_cells", None)
-        if cells is not None and self._copies:
-            # a fractal's solids on the GPU: its own cover program
+        covers = getattr(self, "_covers", ())
+        if covers:
+            # each shape's faces as it drew them, in its scene's order
             ctx.disable(moderngl.BLEND)
-            cells()
-            ctx.enable(moderngl.BLEND)
-        elif self._face_verts and self._copies:
-            ctx.disable(moderngl.BLEND)
-            # this scene's copies (another scene's pass may have written its
-            # own after it) and the vertices of the pose it drew
-            sp = self.scene_pass_now()
-            if sp.inst is not None:
-                self._rows_into_ibuf(sp.inst)
-            # the scene pass's camera, as it drew those vertices
-            vp, model = self._scene_mats
-            self._cover_prog["u_vp"].write(vp)
-            self._cover_prog["u_model"].write(model)
-            self._cvao.render(moderngl.TRIANGLES, vertices=self._face_verts,
-                              instances=self._copies)
-            ctx.enable(moderngl.BLEND)
+            try:
+                for draw in covers:
+                    draw(self)
+            finally:
+                ctx.enable(moderngl.BLEND)
         return self.cover.tex
+
+    def _faces_pattern(self) -> str | None:
+        """The pattern node the faces drawn now read: the one the shape's
+        `prepare` handed over (`_face_pattern`: a node id, or None for faces
+        that read none), else, outside a frame, `PATTERN`."""
+        got = getattr(self, "_face_pattern", False)
+        if got is None or isinstance(got, str):
+            return got
+        return PATTERN
+
+    @staticmethod
+    def _mesh_cover(ps: PosedShape, inst: np.ndarray, mats: tuple,
+                    verts: int) -> Callable[[Any], None]:
+        """One shape's faces into the bound cover: the vertices of the pose
+        it drew (`ps`), its copies' rows (`inst`) and the camera it drew
+        them through (`mats`) — each its own, whatever was drawn after."""
+        copies = len(inst)
+
+        def draw(r: Renderer) -> None:
+            r._upload_posed(ps)
+            r._rows_into_ibuf(inst)
+            r._cover_prog["u_vp"].write(mats[0])
+            r._cover_prog["u_model"].write(mats[1])
+            r._cvao.render(moderngl.TRIANGLES, vertices=verts, instances=copies)
+        return draw
 
     def clear_scene(self) -> None:
         """The scene's clear, into whatever is bound: the premultiplied
@@ -3983,9 +4058,9 @@ class Renderer:
     def draw_shape(
         self, s: ViewState, w: int, h: int, dpr: float = 1.0,
         t_now: float | None = None, clear: bool = True, camera: CameraState | None = None,
-        copies: InstancesState | None = None,
+        copies: InstancesState | None = None, name: str = SHAPE,
     ) -> None:
-        """The scene pass alone, into whatever is bound: clear, faces, edges,
+        """Shape node `name`'s scene pass alone, into whatever is bound: clear, faces, edges,
         points. The pattern uniforms come from the pattern's state (`view.pattern_of`); `t_now` pins
         pattern time for deterministic renders. `copies` the shape's copies
         (an instancing node's state; None one copy). With their count at 0 it
@@ -4012,13 +4087,13 @@ class Renderer:
 
         `pose_shape` (the CPU half, once a frame) then
         `draw_posed` (through the scene's camera, once a scene)."""
-        self.draw_posed(self.pose_shape(s, w, h, dpr, t_now, camera), s, camera, clear=clear,
-                        copies=copies)
+        self.draw_posed(self.pose_shape(s, w, h, dpr, t_now, camera, name), s, camera,
+                        clear=clear, copies=copies)
 
     def pose_shape(self, s: ViewState, w: int, h: int, dpr: float = 1.0,
-                   t_now: float | None = None, camera: CameraState | None = None
-                   ) -> PosedShape:
-        """The shape's CPU half of the scene pass (one world, any number of
+                   t_now: float | None = None, camera: CameraState | None = None,
+                   name: str = SHAPE) -> PosedShape:
+        """Shape node `name`'s CPU half of the scene pass (one world, any number of
         cameras): its 4D turn and projection to 3D
         (`shapeframe.frame`), its painter sort and its depth cue, and the
         faces', edges' and points' vertices — none of it the eye's — made once
@@ -4034,9 +4109,9 @@ class Renderer:
         # `world.aligned`, None while it is the identity — the pose's scale
         # and position alone). The copies are placed in the shape's frame,
         # before it (`_copies_of`), so the offset moves the whole field
-        sh = shape_of(s)
+        sh = shape_of(s, name)
         zoom = max(sh.zoom, 1e-3)
-        off = shapeframe.drawn_offset(sh, getattr(self, "world", None), SHAPE)
+        off = shapeframe.drawn_offset(sh, getattr(self, "world", None), name)
         model = posed_model(sh.pose, off)
         # what the shape is this frame (shapeframe.py): a fixed shape
         # its cached geometry, turned — a 3D shape with no W turn, cueing on its
@@ -4049,7 +4124,7 @@ class Renderer:
         # a compound shape's per-layer weights (geometry._compound_style), else None
         st = sf.style
         ps = PosedShape(s=s, w=w, h=h, dpr=dpr, sf=sf, model=model, off=off,
-                        t_m=self.now(t_now))
+                        t_m=self.now(t_now), name=name)
 
         if sf.cue is not None:
             # fixed ends (a fractal's: the octaves about the eye's distance),
@@ -4236,9 +4311,11 @@ class Renderer:
         `camera_now`): the scene pass's GPU half — the camera's matrix, the
         copies it sees (`copies`, an instancing node's state, None one copy:
         `_copies_of`), the clear, the faces, the edges, the points and the
-        depth pass. `s` is the view state the pose was made from."""
+        depth pass. `s` is the view state the pose was made from. `clear`
+        starts the pass's cover afresh; drawn over (False), the shape adds
+        its faces to what the scene's other shapes left (`_covers`)."""
         cam = self.camera_now(s) if camera is None else camera
-        sh = shape_of(s)
+        sh = shape_of(s, ps.name)
         w, h, dpr, sf = ps.w, ps.h, ps.dpr, ps.sf
         g, P = sf.g, sf.P
         vp = eye_matrix(w, h, cam.pose, cam.fov)
@@ -4275,10 +4352,9 @@ class Renderer:
                      moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA)
         self.ctx.blend_func = blend
 
-        self._face_verts = 0
         self._point_verts = 0
-        self._copies = 0
-        self._cover_cells = None
+        if clear:
+            self._face_verts, self._copies, self._covers = 0, 0, ()
         if n_inst == 0:
             # no copies: the cleared ground is the scene. No vertex buffer is
             # written and nothing is bound here, so the caller's target and
@@ -4287,12 +4363,13 @@ class Renderer:
         # the copies: where each goes, how big, how bright — far to near,
         # those wholly off screen through this eye dropped (`_copies_of`)
         inst = self._copies_of(copies, w, h, P, vp, dpr, ps.model, place=sh, camera=cam)
-        self.scene_pass_now().inst = inst
         if not len(inst):
             return                     # every copy is off screen: the ground alone
         self._rows_into_ibuf(inst)
-        drawn = self._copies = len(inst)
+        drawn = len(inst)
+        self._copies += drawn
         self._upload_posed(ps)
+        pat = self._faces_pattern()
         # the see-through shape: tested against what depth is there, never
         # writing any (the painter order is its own order); `_depth_pass`
         # writes its visible surface afterwards
@@ -4307,13 +4384,13 @@ class Renderer:
             if sf.walk is not None:
                 # a fractal on the GPU (fractal_gl.py): its cells, one
                 # instance each, unsorted and additive
-                self._draw_cells(sf, s, w, h, dpr, inst, mats, blend, near, span, ps.dens,
-                                 ps.heavy, ps.wscale, wsc, t_m, draws)
+                self._draw_cells(sf, s, sh, pat, w, h, dpr, inst, mats, blend, near, span,
+                                 ps.dens, ps.heavy, ps.wscale, wsc, t_m, draws)
             elif ps.fverts is not None and sh.faces and self._face_prog is not None:
                 fverts = ps.fverts
                 p = self._face_prog
                 self._camera_uniforms(p, mats, -1.0)
-                self._face_uniforms(p, s, t_m)
+                self._face_uniforms(p, s, t_m, name=pat)
                 cast(moderngl.Uniform, p["u_solid"]).value = (_faces_opacity(sh), float(sh.bright))
                 try:                    # a face program built without the facing has none
                     cast(moderngl.Uniform, p["u_eye"]).value = eye_at
@@ -4344,7 +4421,8 @@ class Renderer:
                     vao.render(moderngl.TRIANGLES, vertices=n, instances=drawn)
                 solid = self._solid_faces(fbo, has_depth and _faces_opacity(sh) >= 1.0, p,
                                           blend, faces)
-                self._face_verts = len(fverts)
+                self._face_verts += len(fverts)
+                self._covers = (*self._covers, self._mesh_cover(ps, inst, mats, len(fverts)))
                 if not solid:          # opaque: their depth is written already
                     draws.append((self._fvao, len(fverts), p, ps.f_top))
 
@@ -4374,18 +4452,18 @@ class Renderer:
                 fbo.depth_mask = True
                 fbo.use()
 
-    def _draw_cells(self, sf, s: ViewState, w: int, h: int, dpr: float, inst: np.ndarray,
-                    mats: tuple, blend: tuple, near: float, span: float, dens: float,
-                    heavy: bool, wscale: float, wsc: float, t_m: float,
-                    draws: list) -> None:
+    def _draw_cells(self, sf, s: ViewState, sh: ShapeState, pat: str | None, w: int, h: int,
+                    dpr: float, inst: np.ndarray, mats: tuple, blend: tuple, near: float,
+                    span: float, dens: float, heavy: bool, wscale: float, wsc: float,
+                    t_m: float, draws: list) -> None:
         """A fractal's cells on the GPU (fractal_gl.py): the walk's
         rows uploaded, each mesh drawn once per cell and per copy — the
         faces, the lines, the dots, by the scene pass's own rules, which the
         vertex shaders apply — blended additively and not sorted. Adds the
-        draws to `draws`, for the depth pass; the faces' cover is
-        `_cover_cells`. The CPU path (`fractal.geometry_of`, sorted) is the
+        draws to `draws`, for the depth pass, and its faces' cover to
+        `_covers`. `sh` is its shape's state, `pat` the pattern node its
+        faces read. The CPU path (`fractal.geometry_of`, sorted) is the
         oracle the shaders are tested against."""
-        sh = shape_of(s)
         cd = getattr(self, "_cells", None)
         if cd is None:
             cd = self._cells = fractal_gl.CellDraw(self.ctx, LINE_FS, POINT_FS, COVER_FS)
@@ -4393,7 +4471,8 @@ class Renderer:
         spec = wk.spec
         name = _fractal.name_of(spec)
         cd.meshes(spec, name)
-        cd.upload(_fractal.instances(wk))
+        cells = _fractal.instances(wk)
+        cd.upload(cells)
         # colour adds up, unsorted; alpha composites as the pass's own blend
         add = ((moderngl.SRC_ALPHA, moderngl.ONE) + tuple(blend[2:]) if len(blend) == 4
                else (moderngl.SRC_ALPHA, moderngl.ONE, moderngl.SRC_ALPHA,
@@ -4411,7 +4490,7 @@ class Renderer:
                 fp = cd.face_program(getattr(self, "_face_fs", ""))
                 if fp is not None:
                     setup(fp)
-                    self._face_uniforms(fp, s, t_m)
+                    self._face_uniforms(fp, s, t_m, name=pat)
                     if getattr(self, "_face_plain", False):
                         put(fp, "u_mode", 0)
                         put(fp, "u_bmp_on", 0)
@@ -4451,13 +4530,15 @@ class Renderer:
                             top = wmax * 0.065 * sh.bright * 2.8 * (1.0 - k) + wmax * k
                             draws.append((None, 0, fp, top, go))
 
-                        def cover(cp=cd.cover, rows=inst):
-                            vp, model = self._scene_mats
-                            put(cp, "u_vp", vp)
-                            put(cp, "u_model", model)
+                        def cover(_r, cp=cd.cover, rows=inst, mats=mats, cells=cells):
+                            # (its own cells: another fractal drawn after it
+                            # left the instance buffers its own)
+                            cd.upload(cells)
+                            put(cp, "u_vp", mats[0])
+                            put(cp, "u_model", mats[1])
                             fractal_gl.view_uniforms(cp, wk, near, span)
                             cd.draw(name, "faces", "faces", cp, rows)
-                        self._cover_cells = cover
+                        self._covers = (*self._covers, cover)
             if sh.lines:
                 lp = cd.lines
                 setup(lp)
@@ -4715,9 +4796,9 @@ SWATCH = 64         # px: a mode's swatch (want_swatches), drawn smaller on the 
 SWATCH_HOLD = 30    # frames the swatches keep drawing after the page last asked
 
 
-def _speed(s: ViewState) -> float:
-    """The SPEED pattern input (patterns.SPEED), never below a standstill."""
-    mod = pattern_of(s).mod
+def _speed(s: ViewState, name: str | None = PATTERN) -> float:
+    """Pattern node `name`'s SPEED input (patterns.SPEED), never below a standstill."""
+    mod = pattern_of(s, name).mod
     return max(float(mod[SPEED]), 0.0) if len(mod) > SPEED else 1.0
 
 

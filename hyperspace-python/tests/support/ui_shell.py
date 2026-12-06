@@ -110,9 +110,11 @@ def build_rig(tmp_path, renderer=None, audio=None):
     # nothing landed is the empty frame (every output black); the
     # app always lands its startup loadable patch — here today's frame and
     # the one channel a startup patch has, as one would
+    import frame_runs
+
     from hyperspace import graph as G
-    from tools.migration import graphmigrate as M
-    today = G.with_channels(G.read_graph(M.wired_of(G.Wiring())), "a")
+
+    today = G.with_channels(G.read_graph(frame_runs.section()), "a")
     loaded_patch.graph.land(today, today.to_json())
     panel.router = router
     r = SimpleNamespace(panel=panel, lib=lib, reg=reg, view=view, chain=chain, router=router,
@@ -191,14 +193,13 @@ def with_instances(loaded_patch) -> None:
     """The loaded patch's frame with an instancing node, `INSTANCES`, between
     the shape and the scene (as the tool puts one), landed (no undo step):
     the deck then holds its `instances.1.*` params and the canvas its node."""
+    import frame_runs
+
     from hyperspace import graph as G
-    from tools.migration import instanceids
 
     gs = loaded_patch.graph
     doc = gs.spec.to_json()
-    nodes, wires, _ = instanceids.insert(doc.get("nodes") or [], doc.get("wires") or [],
-                                         "shape.1")
-    spec = G.read_graph({**doc, "nodes": nodes, "wires": wires})
+    spec = G.read_graph(frame_runs.instanced(doc))
     gs.land(spec, spec.to_json())
 
 
@@ -286,10 +287,10 @@ def page_frame(panel, page=None):
     panel._node_body = page if page in (SHAPE_BODY, PATTERN_BODY, INSTANCES_BODY) else None
     if page == SHAPE_BODY:
         from hyperspace import ui_shape
-        body = lambda dt: ui_shape.draw(panel, (), getattr(panel.view, "dive", None))
+        body = lambda dt: ui_shape.draw(panel, "shape.1", (), getattr(panel.view, "dive", None))
     elif page == PATTERN_BODY:
         from hyperspace import ui_pattern
-        body = lambda dt: ui_pattern.draw(panel, ())
+        body = lambda dt: ui_pattern.draw(panel, "pattern.1", ())
     elif page == INSTANCES_BODY:
         from hyperspace import ui_instances
         body = lambda dt: ui_instances.draw(panel, INSTANCES, (), "shape.1")

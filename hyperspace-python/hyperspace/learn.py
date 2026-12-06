@@ -87,12 +87,13 @@ table are all it needs.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 
 from . import lfo, modifiers, undo
 from .envelope import GROUP as ENV_SCHEME
-from .graph import PATTERN, effect_owner, pin_node, source_into
+from .graph import effect_owner, pin_node, source_into
 from .motion import DEFAULT_ROUTE_FEEL
 from .params import (
     PATCH_GROUPS,
@@ -122,6 +123,7 @@ from .routing import (
     row_words,
     whole_circle,
 )
+from .view import PATTERN_KIND, SHAPE_KIND
 
 # the desk's SAVE is held, never latched — a learned toggle or
 # button row would leave it on, and every bank pad's tap would then save
@@ -188,7 +190,7 @@ LANE_SCHEME = "lane"        # the analyzer's bands (routing.BUILTIN_LANES[0])
 
 def centred_target(p: Param) -> bool:
     """A continuous range centred on zero, by declaration: no taper, not
-    log, lo == -hi (shape.1.rate.*, shape.1.phase.*, shape.1.yaw / pitch / pan.*,
+    log, lo == -hi (a shape's rate.*, phase.*, yaw / pitch / position.*,
     dream.hue, any effect uniform declared that way). Nothing here reads
     the param's id or group."""
     return (p.kind is Kind.CONTINUOUS and p.taper is None and not p.log
@@ -232,24 +234,26 @@ def blocked(table: Bindings, source: str) -> str | None:
 # value nobody sees. `cannot_show` is the one rule, by group, read off the
 # loadable patch's own bases (the values a load lands, not this frame's modulation):
 #
-#   pattern.1.* (not its media_*),              the faces are off (shape.1.faces)
-#   shape.1.faces_opacity
-#   pattern.1.media_*                            the faces are off, or nothing wired into
-#                                                their layer (`pattern.1.media`)
-#   shape.1.points_alpha / shape.1.lines_alpha         points / lines off
-#   shape.1.screen_strokes                          points and lines both off
+#   pattern.<n>.* (not its media_*)             every shape's faces are off (shape.<k>.faces)
+#   pattern.<n>.media_*                          as above, or nothing wired into its
+#                                                layer (`pattern.<n>.media`)
+#   shape.<n>.faces_opacity                      its faces are off (shape.<n>.faces)
+#   shape.<n>.points_alpha / .lines_alpha        its points / lines off
+#   shape.<n>.screen_strokes                     its points and lines both off
 #   fx.<effect>.<key> (not .on)                  that effect off
 #   dream.<look-back knob>                       no look-back drawn (the graph's)
 #   dream.<dream knob> (not dream.on)            no dream drawn, or the dream off (dream.on)
-#   shape.1.rate.*, shape.1.plane.*                     rotation is off (shape.1.rotate)
+#   shape.<n>.rate.*, shape.<n>.plane.*          its rotation is off (shape.<n>.rotate)
 #
 # Anything else can always show. tools/desk_coverage.py counts with it, and
 # click-to-map (`ranked`) never offers a dead param among a loadable patch's own.
 
-_PATTERN = ("shape.1.faces_opacity",)
-_MEDIA = ("pattern.1.media_alpha", "pattern.1.media_scale", "pattern.1.media_path", "pattern.1.media_amp",
-          "pattern.1.media_rate")      # the faces' media channel
-_ROTATE = ("shape.1.rate.", "shape.1.plane.")
+# a shape's param and a pattern's, by its node and its key
+_SHAPE_PARAM = re.compile(rf"({SHAPE_KIND}\.[1-9][0-9]*)\.(.+)")
+_PATTERN_PARAM = re.compile(rf"({PATTERN_KIND}\.[1-9][0-9]*)\.(.+)")
+_SHAPE_FACES = re.compile(rf"{SHAPE_KIND}\.[1-9][0-9]*\.faces")
+_PATTERN_NODE = re.compile(rf"{PATTERN_KIND}\.[1-9][0-9]*")
+_ROTATE = ("rate.", "plane.")
 # `dream.*` is the dream node's, shown while a dream is drawn
 # and `dream.on` (the look-back's knobs are its parts')
 
@@ -265,44 +269,57 @@ def drawn_of(spec) -> frozenset[str] | None:
     return frozenset({*names, *(pin_node(n) for n in names if pin_node(n) is not None)})
 
 
-def faces_media(spec, selects=None) -> bool | None:
-    """Whether the graph `spec` (a `graph.GraphSpec`) wires a picture into
-    the faces' media layer, `pattern.1.media` — straight, or through a switch
-    at its pick (`selects`, `ViewState.selects`). None with no graph to ask."""
+def faces_media(spec, selects=None) -> frozenset[str] | None:
+    """The pattern nodes graph `spec` (a `graph.GraphSpec`) wires a picture
+    into the media layer of (`pattern.<n>.media`) — straight, or through a
+    switch at its pick (`selects`, `ViewState.selects`). None with no graph
+    to ask."""
     if spec is None:
         return None
-    return source_into(spec.all_wires(), f"{PATTERN}.media", selects) is not None
+    wires = spec.all_wires()
+    pats = {n for w in wires for n in (w.src, w.node) if _PATTERN_NODE.fullmatch(n)}
+    return frozenset(p for p in pats if source_into(wires, f"{p}.media", selects) is not None)
 
 
-def cannot_show(pid: str, values, media: bool | None = None,
+def cannot_show(pid: str, values, media: frozenset[str] | None = None,
                 drawn: frozenset[str] | None = None) -> str | None:
     """Why the loadable patch whose bases are `values` ({id: base}; `.get` is all
     that is asked) cannot show `pid`, in a few words ("faces off",
     "kaleido off"), or None when it can — the rule above. A switch the
-    values do not name counts as on. `media`: whether its graph wires a
-    picture into the faces' layer (`faces_media`); None (no graph to ask)
-    counts as wired. `drawn`: the nodes the graph names (`drawn_of`) — a
+    values do not name counts as on. `media`: the pattern nodes its graph
+    wires a picture into the layer of (`faces_media`); None (no graph to
+    ask) counts as wired. `drawn`: the nodes the graph names (`drawn_of`) — a
     look-back's knob shows while its look-back is drawn, the dream's while
     the dream is; None (no graph to ask) counts as drawn."""
     def off(sw: str) -> bool:
         v = values.get(sw)
         return v is not None and not bool(v)
-    if pid in _MEDIA:
-        if off("shape.1.faces"):
+    pat = _PATTERN_PARAM.fullmatch(pid)
+    if pat is not None:
+        faces = [k for k in values if isinstance(k, str) and _SHAPE_FACES.fullmatch(k)]
+        if faces and all(off(k) for k in faces):
             return "faces off"
-        return "no media channel" if media is False else None
-    if pid.startswith(f"{PATTERN}.") or pid in _PATTERN:
-        return "faces off" if off("shape.1.faces") else None
-    if pid == "shape.1.points_alpha":
-        return "points off" if off("shape.1.points") else None
-    if pid == "shape.1.lines_alpha":
-        return "lines off" if off("shape.1.lines") else None
-    if pid == "shape.1.screen_strokes":
-        # the stroke space moves the edges and the dots only.
-        # At shape.1.scale 1 it shows nothing either, but that is no rule: a
-        # routed zoom makes it live
-        both = off("shape.1.points") and off("shape.1.lines")
-        return "points and lines off" if both else None
+        if pat.group(2).startswith("media_") and media is not None \
+                and pat.group(1) not in media:
+            return "no media channel"
+        return None
+    got = _SHAPE_PARAM.fullmatch(pid)
+    if got is not None:
+        sid, key = got.groups()
+        if key == "faces_opacity":
+            return "faces off" if off(f"{sid}.faces") else None
+        if key == "points_alpha":
+            return "points off" if off(f"{sid}.points") else None
+        if key == "lines_alpha":
+            return "lines off" if off(f"{sid}.lines") else None
+        if key == "screen_strokes":
+            # the stroke space moves the edges and the dots only. At its
+            # scale 1 it shows nothing either, but that is no rule: a routed
+            # zoom makes it live
+            both = off(f"{sid}.points") and off(f"{sid}.lines")
+            return "points and lines off" if both else None
+        if key.startswith(_ROTATE):
+            return "rotation off" if off(f"{sid}.rotate") else None
     effect = effect_owner(pid)
     if effect is not None:
         return f"{effect} off" if pid != f"{effect}.on" and off(f"{effect}.on") else None
@@ -310,8 +327,6 @@ def cannot_show(pid: str, values, media: bool | None = None,
         if drawn is not None and "dream" not in drawn:
             return "no dream"
         return "dream off" if off("dream.on") else None
-    if pid.startswith(_ROTATE):
-        return "rotation off" if off("shape.1.rotate") else None
     return None
 
 
@@ -328,7 +343,7 @@ ROUTED, MOVED, ON, DESKED = "routed", "moved", "on", "on the desk"
 
 
 def ranked(params: list[tuple[str, str]], values, defaults, routed, on_desk,
-           shows=None, media: bool | None = None, drawn: frozenset[str] | None = None
+           shows=None, media: frozenset[str] | None = None, drawn: frozenset[str] | None = None
            ) -> tuple[list[tuple[str, str]], list[tuple[str, list[str]]]]:
     """Click-to-map's offer: the params this loadable patch uses,
     ranked, then the rest by group. A pure function.
@@ -379,14 +394,16 @@ def _switched_on(pid: str, values, drawn: frozenset[str] | None = None) -> bool:
     switch named in `values` and set? (A param of no such module: False.)
     A look-back's knob while its look-back is drawn (`drawn`),
     the dream's while the dream is drawn and on."""
-    if pid.startswith(f"{PATTERN}.") or pid in _PATTERN:
-        return bool(values.get("shape.1.faces"))
-    if pid == "shape.1.points_alpha":
-        return bool(values.get("shape.1.points"))
-    if pid == "shape.1.lines_alpha":
-        return bool(values.get("shape.1.lines"))
-    if pid == "shape.1.screen_strokes":
-        return bool(values.get("shape.1.points")) or bool(values.get("shape.1.lines"))
+    if _PATTERN_PARAM.fullmatch(pid):
+        return any(bool(v) for k, v in values.items()
+                   if isinstance(k, str) and _SHAPE_FACES.fullmatch(k))
+    got = _SHAPE_PARAM.fullmatch(pid)
+    if got is not None:
+        sid, key = got.groups()
+        on = {"faces_opacity": ("faces",), "points_alpha": ("points",),
+              "lines_alpha": ("lines",), "screen_strokes": ("points", "lines")}.get(key)
+        if on is not None:
+            return any(bool(values.get(f"{sid}.{k}")) for k in on)
     effect = effect_owner(pid)
     if effect is not None and pid != f"{effect}.on":
         return bool(values.get(f"{effect}.on"))

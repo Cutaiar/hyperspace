@@ -999,12 +999,13 @@ CHEATSHEET = [
     ("← →", "previous / next shape"),
     ("space", "pause rotation"),
     ("P / L / F", "points / lines / faces"),
-    ("1–6", "planes XY XZ YZ XW YW ZW"),
+    ("1–9  0", "panel sections 1–10, in the tab row's order"),
+    ("-  =", "previous / next panel section"),
     ("↑ ↓", "4D depth · hold accelerates"),
     ("[ ]  , .", "brightness · speed"),
     ("M", "mic on/off"),
     ("K", "play-pause track"),
-    ("0", "fit the graph: every node in view"),
+    ("`", "fit the graph: every node in view"),
     ("R", "reset view + camera"),
     ("F1–F8", "load off air · ⇧ saves"),
     ("B", "tap tempo · ⇧B LFO trigger"),
@@ -1320,6 +1321,18 @@ class Panel:
                list(PAGE_KEYS), group="ui", persist=False, modulatable=False,
                tip="What the graph's side pane shows, at its full height: a section, or graph "
                    "for what is selected on the canvas. ⌘[ / ⌘] step back and forward.")
+        from . import ui_switcher
+        from .routing import TAB_KEYS
+        for n in range(TAB_KEYS):
+            r.trigger(f"ui.tab.{n}", f"Side pane section {n + 1}",
+                      lambda n=n: ui_switcher.pick(self, n), group="ui", modulatable=False,
+                      tip=f"Show section {n + 1} of the side pane's tab row "
+                          f"(the {(n + 1) % 10} key).")
+        for word, by, key in (("prev", -1, "-"), ("next", 1, "=")):
+            r.trigger(f"ui.tab.{word}", f"Side pane {word} section",
+                      lambda by=by: ui_switcher.step(self, by), group="ui", modulatable=False,
+                      tip=f"Show the section {'before' if by < 0 else 'after'} this one in "
+                          f"the side pane's tab row, round the end (the {key} key).")
 
     def in_meta_section(self) -> bool | str | None:
         """What ⌘Z goes by, through `undo.where`: its meta stack here, else the
@@ -2226,18 +2239,19 @@ class Panel:
             p.set(i)
         return changed
 
-    def _shape_combo(self) -> bool:
-        """shape.1.form as a menu grouped by kind (geometry.menu): 4D, 3D and
+    def _shape_combo(self, pid: str) -> bool:
+        """A shape node's form (`pid`, `shape.2.form`) as a menu grouped by
+        kind (geometry.menu): 4D, 3D and
         Compound shapes, each in families — regular polytopes, Platonic solids … —
         in index order. The index stays the shape's identity — a loadable patch
         holds it — so only the menu groups them."""
-        a = self.reg["shape.1.form"]
+        a = self.reg[pid]
         p = self._real(a)
         cur = int(p.base)
         changed = False
         imgui.set_next_item_width(-1)
         # as tall as the window allows: the groups are the point of it
-        if imgui.begin_combo("##shape.1.form", p.names[cur], imgui.ComboFlags_.height_largest):
+        if imgui.begin_combo(f"##{pid}", p.names[cur], imgui.ComboFlags_.height_largest):
             section = None
             for sec, fam, ids in menu():
                 if sec != section:

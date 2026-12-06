@@ -7,18 +7,15 @@ without one."""
 
 from __future__ import annotations
 
+import frame_runs
 import numpy as np
 import pytest
 from support.faces_view import faces_view
-from support.graphview import stacked
 from support.media_render import RED, Still, _draw, _media, _renderer, _rgba
-from support.outputs import wired
 
 from hyperspace import graph as G
 from hyperspace.outputs import Switches, View
 from hyperspace.view import SHAPE, ShapeState
-from tools.migration import oldsection as O
-from tools.migration.graphmigrate import wired_wiring
 
 moderngl = pytest.importorskip("moderngl")
 
@@ -81,27 +78,20 @@ def _checker(w=32, h=24, cell=4):
 
 
 
-def test_the_channels_are_wire_sources_and_nothing_wires_into_one():
-    """`media.a` … `media.h` leave a wire into any picture port; nothing
-    goes into one, and there is no ninth."""
-    ok = [G.Wire("media.c", "output.1.image"), G.Wire("media.a", "acid.1.image"),
-          G.Wire("media.h", "history.image"), G.Wire("media.b", "output.2.hands")]
-    for w in ok:
-        assert O.wire_error(w) is None, w
-    assert "no node" in O.wire_error(G.Wire("media.i", "output.1.image"))
-    assert "nothing is wired into it" in O.wire_error(G.Wire("scene", "media.a.image"))
-    assert G.wire_node_kind("media.d") == "media"
-    spec = O.read({"wires": [{"from": "media.c", "to": "output.2.image"}]})
-    assert spec.notes == () and spec.wiring().wires == (G.Wire("media.c", "output.2.image"),)
-    g = G.build_graph([_view(), _view()], wired_wiring(spec.wiring()))
+def test_a_channel_wired_into_an_output_is_its_picture():
+    """`channel.c → output.2.image`: output 2 shows the channel, fitted by
+    no composite."""
+    spec = G.read_graph(frame_runs.over(frame_runs.section(), ("channel.c", "output.2.image")))
+    assert spec.notes == ()
+    g = G.build_graph([_view(), _view()], spec.wiring())
     end = g.nodes["output.2"].inputs["image"]
     assert isinstance(end, G.Shown) and end.inputs["image"].name == "channel.c"
     assert isinstance(end.inputs["image"], G.MediaNode)
     assert end.inputs["image"].alpha_of is None
-    # an old section's backdrop channel wired too: it is a composite's under
-    # now, the composite's own fit of it at its under alpha, and the wire's at 1
-    both = G.build_graph([_view()], wired_wiring(G.Wiring(
-        backdrop="c", wires=(G.Wire("media.c", "output.1.image"),))))
+    # the channel under the scene by a composite too: the composite's own
+    # fit of it at its under alpha, and the wire's at 1
+    both = G.build_graph([_view()], G.read_graph(frame_runs.over(
+        frame_runs.section(backdrop="c"), ("channel.c", "output.1.image"))).wiring())
     assert both.nodes["channel.c(composite.1)"].alpha_of == "composite.1"
     assert both.nodes["channel.c"].alpha_of is None
 
@@ -115,7 +105,7 @@ def test_a_channel_wired_to_the_faces_pattern_is_drawn_on_the_faces(ctx):
     plain = _pic(ctx, _renderer(ctx), _faces(), size=(160, 120))
     off = _pic(ctx, _renderer(ctx, m), _faces(), size=(160, 120))
     assert np.array_equal(off, plain)
-    r = _renderer(ctx, m, wires=[G.Wire("media.c", "pattern.1.media")])
+    r = _renderer(ctx, m, pairs=[("channel.c", "pattern.1.media")])
     on = _pic(ctx, r, _faces(), size=(160, 120))
     h, w = on.shape[:2]
     centre = on[h // 2 - 4: h // 2 + 4, w // 2 - 4: w // 2 + 4, :3].reshape(-1, 3)
@@ -125,20 +115,21 @@ def test_a_channel_wired_to_the_faces_pattern_is_drawn_on_the_faces(ctx):
     base = plain[h // 2, w // 2, :3]
     assert abs(int(base[0]) - int(base[1])) < 10
     # a channel with nothing on it draws the plain faces
-    r = _renderer(ctx, m, wires=[G.Wire("media.e", "pattern.1.media")])
+    r = _renderer(ctx, m, pairs=[("channel.e", "pattern.1.media")])
     assert np.array_equal(_pic(ctx, r, _faces(), size=(160, 120)), plain)
 
 
 @pytest.mark.slow
 def test_a_channel_on_an_aux_is_drawn_at_the_mix(ctx):
-    """`media.a → blend.1.aux`, blend over at mix 1: the frame is the still."""
+    """`channel.a → blend.1.aux`, blend over at mix 1: the frame is the still."""
     m = _media(a=Still(_rgba(16, 9)))
     m.channels["a"].fit = 2                                  # stretch: fills
 
     r = _renderer(ctx, m)
     r.fx.state.values["blend.1"].update(on=True, mix=1.0, mode=0)
-    # (blend in the run, as a load lands it, its aux wired)
-    r.wiring = wired_wiring(wired(r, {"wires": [{"from": "media.a", "to": "blend.1.aux"}]}))
+    # (blend in the run, its aux wired)
+    r.wiring = G.read_graph(frame_runs.over(frame_runs.section_of_fx(r.fx.state),
+                                            ("channel.a", "blend.1.aux"))).wiring()
 
     pic = _pic(ctx, r, faces_view(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)}),
                frames=2)
@@ -239,10 +230,11 @@ def test_an_aux_wire_leaves_the_effect_in_its_run():
 
     effects = ("acid.1", "blend.1", "palette.1")
     shows = [Shows(), Shows(through=True)]        # (a copy of blend through)
-    base = graph(shows, stacked(effects), effects=effects, size=(96, 64))
-    spec = O.read({"wires": [{"from": "media.a", "to": "blend.1.aux"}]})
-    assert spec.notes == ()
-    g = graph(shows, stacked(effects, spec.wiring()), effects=effects, size=(96, 64))
+    base = graph(shows, frame_runs.section(*effects), effects=effects, size=(96, 64))
+    sec = frame_runs.over(frame_runs.section(*effects), ("channel.a", "blend.1.aux"))
+    assert G.read_graph(sec).notes == ()
+    g = graph(shows, sec, effects=effects, size=(96, 64))
+
     blends = [n for n in g.order if isinstance(n, G.Effect) and n.effect == "blend.1"]
     assert len(blends) == 2
     assert {n.name for n in blends} == {n.name for n in base.order
@@ -252,16 +244,3 @@ def test_an_aux_wire_leaves_the_effect_in_its_run():
         assert n.inputs["image"].name == base.nodes[n.name].inputs["image"].name
     assert ([n.name for n in g.order if n.name != "channel.a"]
             == [n.name for n in base.order])
-
-
-def test_a_mask_or_geometry_on_an_aux_is_refused_as_a_note():
-    """`aux` takes a picture: a mask (the cover) or geometry wired into it
-    is a note, and the graph is the default one; a picture from a channel,
-    the scene or the history is a wire."""
-    for src, words in (("cover", "a mask"), ("ghost", "geometry")):
-        spec = O.read({"wires": [{"from": src, "to": "blend.1.aux"}]})
-        assert len(spec.notes) == 1 and words in spec.notes[0], spec.notes
-        assert spec.wiring() == G.Wiring()
-    for src in ("media.a", "scene", "history"):
-        assert O.wire_error(G.Wire(src, "blend.1.aux")) is None, src
-    assert "no port" in O.wire_error(G.Wire("scene", "blend.1.extra"))

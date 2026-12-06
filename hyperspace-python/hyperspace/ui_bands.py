@@ -178,6 +178,8 @@ def editor(panel) -> None:
     implot.push_style_color(implot.Col_.axis_tick, ui.u32(grey))
     implot.push_style_var(implot.StyleVar_.plot_padding, imgui.ImVec2(0, 0))
     implot.push_style_var(implot.StyleVar_.plot_border_size, 1)
+    # implot's own least plot (200 px wide) is wider than the side pane's body can be
+    implot.push_style_var(implot.StyleVar_.plot_min_size, imgui.ImVec2(1, 1))
     flags = (implot.Flags_.no_title | implot.Flags_.no_legend | implot.Flags_.no_menus
              | implot.Flags_.no_box_select | implot.Flags_.no_mouse_text)
     axis = (implot.AxisFlags_.lock | implot.AxisFlags_.no_grid_lines
@@ -201,7 +203,7 @@ def editor(panel) -> None:
         _box(panel, handle_busy, n, sel)
         implot.end_plot()
     imgui.pop_font()
-    implot.pop_style_var(2)
+    implot.pop_style_var(3)
     implot.pop_style_color(5)
 
 

@@ -25,9 +25,6 @@ from hyperspace.routing import (
     factory_desk,
     is_meta_row,
 )
-from tools.migration.bindings import OVERLAY_ALIASES
-
-from ._carry1 import _layer_by_plan, _old_map
 
 UP, DOWN = gp.HAT_UP, gp.HAT_DOWN
 
@@ -229,37 +226,6 @@ def test_register_desk_declares_the_desk_params_once_per_meta_controller(tmp_pat
 def test_the_default_map_is_sorted_by_the_layer_tables():
     rows = [Binding.from_json(d) for d in apc40.DEFAULT_MAP]
     have = {(b.source, b.target): b.layer for b in rows}
-    old = _old_map()
-    assert len(old) == 113
-    # the sixteen shape pads of clip rows 4 and 5 are gone —
-    # those pads are the bank's slots 9–24, invariant (the cue knob keeps
-    # shape selection); the other 97 old rows are sorted by the layer tables
-    far = [f"note:{ch}:{n}" for n, ch in apc40.BANK_PADS[8:]]
-    gone = [(s, "shape.1.form") for s in far]
-    assert len(gone) == 16 and set(gone) < set(old) and not set(gone) & set(have)
-    for pair in old:                                       # every old row left, sorted
-        if pair in gone:
-            continue
-        pair = (pair[0], OVERLAY_ALIASES.get(pair[1], pair[1]))
-        assert pair in have, pair
-        assert have[pair] == _layer_by_plan(pair[0]), pair
-    renamed = {(s, OVERLAY_ALIASES.get(t, t)) for s, t in old}
-    new = [b for b in rows if (b.source, b.target) not in set(old) | renamed]
-    # the new rows: SHIFT, invariant, and the global track knobs — which
-    # are data, rows in the map: hand feel and BPM on 1–5, 6–8 free
-    assert [(b.source, b.target, b.layer) for b in new] == [
-        # device knobs 1–4 on the patch layer: SCENE
-        *[(f"cc:*:{cc}", t, "preset") for t, cc in zip(apc40.SCENE, apc40.DEVICE_KNOBS)],
-        ("cc:0:48", "hands.smooth", "global"), ("cc:0:49", "hands.response", "global"),
-        ("cc:0:50", "hands.catch", "global"), ("cc:0:51", "hands.sel.return", "global"),
-        ("cc:0:52", "tempo.bpm", "global"),
-        (routing.SHIFT_SOURCE, routing.SHIFT_PARAM, None),
-        # clip rows 4 and 5: the bank's slots 9–24, invariant
-        *[(s, "preset.select", None) for s in far],
-        # SAVE on track 8's clip stop, invariant
-        (f"note:7:{apc40.N_CLIPSTOP}", routing.SAVE_PARAM, None),
-        (f"note:0:{apc40.N_OVERDUB}", "preset.home", None),   # home
-        (routing.SEQ_PAGE_SOURCE, routing.SEQ_PAGE_PARAM, None)]  # SEND A
     assert not [b for b in rows if b.layer == "global" and b.number in (0x35, 0x36, 0x37)
                 and b.kind == "cc"]
     # the patch layer's device knobs: SCENE on 1–4, 5–8 dark

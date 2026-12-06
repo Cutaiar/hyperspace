@@ -202,7 +202,7 @@ and says so on the head ("laid out 36 nodes, every one collapsed ·
 tidy"). **T** does it too (`KEY`, `tidy_pressed`: no row in
 `routing.keymap`, the key left the overlay for it, and a
 row the owner learns onto T takes it back). The tidy does not move the
-canvas: the zoom and the place you are looking at stay as they are. **0**
+canvas: the zoom and the place you are looking at stay as they are. **`**
 is what frames every node in what the pane leaves of the canvas (`FIT_KEY`,
 `ask_fit`, as the canvas's open and every load do). **A** opens the add
 menu where the pointer is (`ADD_KEY`, `add_pressed`), the same picker the
@@ -296,7 +296,7 @@ from .library import LibraryError
 from .outputs import CANVAS_FITS, CanvasState
 from .params import KEY_GROUP, NODE_PADS, Kind
 from .routing import PAIR_SCHEME, Binding, base_refusal, is_macro, row_words
-from .view import CAMERA_KIND, INSTANCES_KIND, SHAPE
+from .view import CAMERA_KIND, INSTANCES_KIND
 from .view import RED as RED_RGB
 
 STATE = "_graph"         # the panel's attribute: survives a reload of this module
@@ -343,7 +343,7 @@ TEMPO_GAP = 12.0         # px between the head's rows and the clock's block (`_h
 BELOW_H = 240.0          # the selection's height below the canvas
 TIMES = 120              # draws the SYSTEM line's median is over
 KEY = "T"                # tidies: no row in `routing.keymap` (a test holds it so)
-FIT_KEY = "0"            # …and fits: every node in view, as a load does. No row either
+FIT_KEY = "GRAVE_ACCENT"  # ` …and fits: every node in view, as a load does. No row either
 ADD_KEY = "A"            # …and opens the add menu where the pointer is. No row either
 TIDY_CHIP = "Turbo Tidy##graph"     # the flow layout's tidy chip
 TIDY_TIP = ("Collapse every node, forget every position on the canvas and lay them all "
@@ -1569,11 +1569,11 @@ def _copy_paste(panel, st: dict, view: graphview.View) -> None:
 
 def _tidy_key(panel, st: dict) -> None:
     """T asks for the tidy the head's chip asks for (`_place` does it next
-    frame); 0 asks for the fit a load asks for (`ask_fit`: every node in
+    frame); ` asks for the fit a load asks for (`ask_fit`: every node in
     view, in what the pane leaves of the canvas)."""
     if tidy_pressed(panel):
         st["tidy"] = True
-    if _bare(imgui.Key._0, panel, FIT_KEY):
+    if _bare(imgui.Key.grave_accent, panel, FIT_KEY):
         ask_fit(st)
 
 
@@ -5314,15 +5314,12 @@ def render_picker(panel, at, m: ui_menu.Menu) -> None:
     (`graphview.PICKER_GROUP`): starters ▸ at the top
     (`graphview.STARTERS`), then scene ▸, pictures ▸ (the dream; R28's
     switch over the channels under the switch), media ▸
-    (channel, a new one at the next free letter; the segment), masks ▸, effects ▸ and slot on ▸. A
-    frame node the section has already — the scene, the
-    shape, the pattern, the dream —
-    is drawn disabled (`graphview.picked`): there is one of each. A node
-    lands unwired (faint, "reaches nothing") where the menu opened (`at`,
+    (channel, a new one at the next free letter; the segment), masks ▸, effects ▸ and slot on ▸.
+    Each item adds a new node, numbered by the id rule (a second shape is
+    `shape.2`). A node lands unwired (faint, "reaches nothing") where the menu opened (`at`,
     canvas units); the starter and the channels' switch land wired."""
     e = render_edit(panel)
     items = graphview.picker(e)
-    have = graphview.picked(e)
     for group in graphview.PICKER_GROUPS:
         mine = [it for it in items if graphview.PICKER_GROUP.get(it[0]) == group]
         if not mine:
@@ -5345,10 +5342,7 @@ def render_picker(panel, at, m: ui_menu.Menu) -> None:
             for kind, f, label in mine:
                 if kind == "channels":               # (their own submenu)
                     continue
-                free = graphview.picked_name(kind, f) not in have
-                m.item(label,
-                       (lambda kind=kind, f=f: add_render(panel, e, kind, f, at))
-                       if free else None, enabled=free)
+                m.item(label, lambda kind=kind, f=f: add_render(panel, e, kind, f, at))
                 if kind == "switch":
                     _channels_menu(panel, e, items, at, m)
 
@@ -5650,7 +5644,7 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
             ui_routing.remove_modifier(panel, m.id)
         return
     if isinstance(n.ref, rgraph.Shape):
-        _wireframe(panel)
+        _wireframe(panel, n.ref.name)
     # a frame node's header says its id and its params' prefix
     _name_line(panel, n, graphview.side_head(n) if n.kind in graphview.FRAME_VKINDS else n.label)
     if n.status:
@@ -5659,11 +5653,12 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
                             if n.kind in graphview.FRAME_VKINDS else n.status)
         imgui.pop_text_wrap_pos()
     if isinstance(n.ref, rgraph.Shape):         # the shape's panel: its state in sections
-        ui_shape.draw(panel, [pid for _, pids in side_groups(panel, n) for pid in pids],
-                      getattr(getattr(panel.view, "nodes", {}).get(SHAPE), "dive", None))
+        ui_shape.draw(panel, n.ref.name, [pid for _, pids in side_groups(panel, n) for pid in pids],
+                      getattr(getattr(panel.view, "nodes", {}).get(n.ref.name), "dive", None))
         return
     if isinstance(n.ref, rgraph.PatternNode):   # the pattern's panel: its state in sections
-        ui_pattern.draw(panel, [pid for _, pids in side_groups(panel, n) for pid in pids])
+        ui_pattern.draw(panel, n.ref.name,
+                        [pid for _, pids in side_groups(panel, n) for pid in pids])
         return
     name = n.id.partition(":")[2] if n.id.startswith("render:") else ""
     if graphview.kind_of(name) == CAMERA_KIND:  # a camera's panel: its state in sections
@@ -5904,9 +5899,9 @@ def wire_px(side: float, fb_scale: float) -> int:
     return max(16, round(side * max(fb_scale, 1.0)))
 
 
-def _wireframe(panel) -> None:
-    """The shape node's side panel: a black square as wide as the column
-    (at most `WIRE_MAX`) holding the renderer's wireframe of the shape
+def _wireframe(panel, name: str) -> None:
+    """Shape node `name`'s side panel: a black square as wide as the column
+    (at most `WIRE_MAX`) holding the renderer's wireframe of that shape
     (`Renderer.want_wire`: the edges alone, drawn on the GPU at the end of
     each frame while this asks) — the renderer of the deck the panel is on.
     Black until its first picture, or with no renderer."""
@@ -5923,7 +5918,7 @@ def _wireframe(panel) -> None:
     r = getattr(panel, "renderer", None)
     if r is None or not hasattr(r, "want_wire"):
         return
-    r.want_wire(wire_px(side, imgui.get_io().display_framebuffer_scale.x))
+    r.want_wire(wire_px(side, imgui.get_io().display_framebuffer_scale.x), name)
     tex = r.wire_texture()
     if tex is None or getattr(tex, "glo", 0) == 0:
         return

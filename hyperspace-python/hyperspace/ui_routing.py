@@ -2205,6 +2205,8 @@ def page(panel, dt: float) -> None:
     # the desk, the macros, the meta controller and the sinks scroll together if
     # they must; the head and the pointer stay put
     if imgui.begin_child("##routes", imgui.ImVec2(0, 0)):
+        # a child does not inherit its parent's wrap: a long target wraps at this one's edge
+        imgui.push_text_wrap_pos(0.0)
         desk(panel, router)
         imgui.separator()
         macros(panel, router)
@@ -2212,6 +2214,7 @@ def page(panel, dt: float) -> None:
         meta_rows(panel, router)
         imgui.separator()
         sinks(panel, router)
+        imgui.pop_text_wrap_pos()
         # every line is drawn: a control with no line (dark on the global
         # layer) has nothing to scroll to
         st["goto"] = None
