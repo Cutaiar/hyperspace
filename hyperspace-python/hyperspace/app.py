@@ -54,6 +54,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -301,6 +302,45 @@ def _install_quit_signals(quitting: Quit | None = None, *, clock=time.perf_count
     if before is not handler:          # the second install: keep the first call's answer
         quitting.before.setdefault(signal.SIGINT, before)
     return quitting
+
+
+FRONT_SIGNAL = getattr(signal, "SIGURG", None)   # ignored by default: harmless to a build without the handler
+
+
+class Front:
+    """A request, from outside, that the app come to the front: `FRONT_SIGNAL`
+    sent to the process (the Raycast command, on a press while the app is up).
+
+    The app fronts itself because nothing else reliably can: macOS refuses an
+    activation asked for by a background process, and scripting System Events
+    needs an Automation permission per sender. `take` is read once a frame."""
+
+    def __init__(self) -> None:
+        self.asked = False
+        self.before: Any = None
+        self.installed = False
+
+    def install(self) -> Front:
+        if FRONT_SIGNAL is not None:
+            try:
+                self.before = signal.signal(FRONT_SIGNAL, self._heard)
+                self.installed = True
+            except (OSError, ValueError):   # not the main thread: no handler, no fronting
+                pass
+        return self
+
+    def _heard(self, *_a) -> None:
+        self.asked = True
+
+    def take(self) -> bool:
+        asked, self.asked = self.asked, False
+        return asked
+
+    def restore(self) -> None:
+        sig = FRONT_SIGNAL
+        if self.installed and sig is not None:
+            self.installed = False
+            _quiet(lambda: signal.signal(sig, self.before))
 
 
 def _restore_quit_signals(quitting: Quit) -> None:
@@ -2167,31 +2207,40 @@ def palms_in_world(src, mirror: bool = False) -> dict:
     return {side: palm_in_world(sk, cal) for side, sk in skel.items()}
 
 
+PLACED_KINDS = ("shape", "cloud", "camera")   # placed at their state's own `pose`
+HANDS_KIND = "hands"                         # placed at the tracker's calibration
+# a node id itself, `<kind>.<n>`: never a setting stored beneath one (`hands.1.layer.key`)
+PLACED_ID = re.compile(rf"(?:{'|'.join((*PLACED_KINDS, HANDS_KIND))})\.[1-9][0-9]*")
+
+
 def placements(view, src=None, mirror: bool = False) -> dict:
     """Node id → its pose, for every node of `view`'s store placed in the
-    world (`world.World.sync`): each geometry node and camera. A shape's and
-    a point cloud's pose is its state's (`view.Placed`), a camera's its
-    `CameraState.pose`, a hands node's the calibration of the hands tracker
-    `src` (`ghost.calibration`, through the tracking mode and the room's
-    `mirror`; the identity with no tracker). The state classes are looked up
-    in their modules as they are now, so a hot reload's re-classed states
-    are still placed."""
-    views = sys.modules[f"{__package__}.view"]
-    ghost_mod = sys.modules[f"{__package__}.ghost"]
-    placed = (views.Placed, views.CameraState)
+    world (`world.World.sync`): each geometry node and camera, its id a node id
+    (`PLACED_ID`: never a setting stored beneath one), chosen by the
+    kind its id names (`world.kind_of`), never by its state's class, so a
+    state a hot reload has or has not re-classed is placed alike. A shape's,
+    a point cloud's and a camera's pose is its state's `pose`, a hands
+    node's the calibration of the hands tracker `src` (`ghost.calibration`,
+    through the tracking mode and the room's `mirror`; the identity with no
+    tracker)."""
     hands = None
     out: dict = {}
     for nid, st in getattr(view, "nodes", {}).items():
-        if isinstance(st, placed):
-            out[nid] = st.pose
-        elif isinstance(st, ghost_mod.GhostState):
+        if not PLACED_ID.fullmatch(nid):
+            continue
+        kind = worlds.kind_of(nid)
+        if kind in PLACED_KINDS:
+            pose = getattr(st, "pose", None)
+            if pose is not None:
+                out[nid] = pose
+        elif kind == HANDS_KIND:
             if hands is None:
                 hands = worlds.Pose()
                 if src is not None:
                     cfg = getattr(src, "cfg", None) or {}
-                    m = ghost_mod.basis(cfg.get("mode", "desktop"), bool(mirror))
-                    hands = ghost_mod.calibration(ghost_mod.box_of(src), m,
-                                                  getattr(src, "units", None))
+                    m = ghosts.basis(cfg.get("mode", "desktop"), bool(mirror))
+                    hands = ghosts.calibration(ghosts.box_of(src), m,
+                                               getattr(src, "units", None))
             out[nid] = hands
     return out
 
@@ -2258,6 +2307,7 @@ def main(argv: list[str] | None = None) -> None:
     # not a traceback out of half-built windows. SIGTERM is the kernel's, and
     # stays the kernel's: see `_install_quit_signals`
     quitting = _install_quit_signals()
+    fronting = Front().install()
     if not glfw.init():
         raise SystemExit("GLFW failed to initialise")
     cfg = config.load()                   # before the windows: [output] overlay is a creation hint
@@ -2769,7 +2819,7 @@ def main(argv: list[str] | None = None) -> None:
     _install_quit_signals(quitting)
 
     last = time.perf_counter()
-    fps = 0.0
+    fps, frame_s = 0.0, 0.0     # the panel's rate: frames a second over the mean frame, unclamped
     # the loop ends when a person closes a window (the smoke run closes output 1), or when
     # a Ctrl-C asked (`_install_quit_signals`). A window whose display went is
     # `hotplug.py`'s to close, and is in no slot by then
@@ -2786,6 +2836,8 @@ def main(argv: list[str] | None = None) -> None:
             if surface_list is not None:
                 surface_list.look()
             glfw.poll_events()
+            if fronting.take():
+                _quiet(lambda: glfw.focus_window(ctrl_win))   # activates the app too
             if plug is not None:
                 plug.between_frames()      # a display came or went: never inside the poll, or a frame
             # the control window's imgui frame starts BEFORE input handling:
@@ -2803,9 +2855,13 @@ def main(argv: list[str] | None = None) -> None:
             # the one frame clock: keys' hold timing, the tempo clock and the
             # LFOs all read this `now` (the file watchers keep their own)
             now = time.perf_counter()
-            dt = min(now - last, 0.05)
+            took = now - last
+            dt = min(took, 0.05)
             last = now
-            fps = fps * 0.95 + (1.0 / max(dt, 1e-6)) * 0.05
+            # a mean of frame times, not of rates: a 1 ms frame beside a 16 ms
+            # one is two frames in 17 ms, and a frame over `dt`'s clamp counts whole
+            frame_s = took if frame_s <= 0.0 else frame_s * 0.95 + took * 0.05
+            fps = 1.0 / max(frame_s, 1e-6)
 
             frame(host, now, dt, fps)
 
@@ -2842,6 +2898,7 @@ def main(argv: list[str] | None = None) -> None:
     glfw.terminate()
     # the quit is done: the hard exit is disarmed and SIGINT is whoever's it was
     _restore_quit_signals(quitting)
+    fronting.restore()
 
 
 PROCESS_NAME = "Hyperspace"

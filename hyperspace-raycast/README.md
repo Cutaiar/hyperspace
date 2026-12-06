@@ -30,9 +30,8 @@ A **Mode** dropdown, optional:
 
 If the app is already running the command focuses that window instead of
 starting a second process, so an accidental second invocation costs nothing.
-macOS asks Raycast for Accessibility permission the first time that happens;
-denied, the command still refuses to launch a duplicate, it just cannot raise
-the window.
+The command sends the app `SIGURG` and the app brings itself forward, so
+Raycast needs no Accessibility or Automation permission for it.
 
 ## Notes
 

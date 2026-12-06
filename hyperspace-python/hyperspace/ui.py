@@ -94,6 +94,7 @@ from .library import NO_LIBRARY
 from .media import publish
 from .params import Kind, Param, Registry, build_registry, dial_id, part_of
 from .pointer import Through, deck_number
+from .ui_diagram import EDGE  # the desk and pad column's gutter (panel_w)
 from .view import RED as RED_RGB
 from .view import ViewState
 
@@ -114,10 +115,10 @@ PIN_AT = CEIL * 0.92
 PIN_HOLD = 0.5
 
 # the panel: GRAPH and its side pane of sections (ui_pane.py), a footer
+FPS_HOLD_S = 0.5  # the footer's frame rate is read this often: slow enough to be a number
 MESSAGE_S = 4.0  # how long the footer's message slot shows a line after it changes
 CANCEL_TIP = "click to cancel"  # the footer's armed-learn line: on it where it fits, and on hover
 PANEL_W = 540   # beside the left column the panel is never narrower (panel_w)
-PANEL_EDGE = 12.0   # the panel's margin from the control window's edges (panel_rect)
 COLUMN_MAX = 0.5    # the desk and pad column never takes more of the window than this (panel_w)
 DESK_ASPECT = 4 / 3   # at launch the desk diagram left of the panel is this wide per unit of height
 LABEL_W = 104    # the label column in a _row
@@ -219,16 +220,16 @@ def panel_w(display: tuple[float, float], desk: bool = True, pad: bool = False) 
     two when both are up. Never more than `COLUMN_MAX` of the window, so
     the graph keeps room; the panel never under `PANEL_W` either, and a
     narrow window keeps the panel whole and the column takes what is left
-    (ui_desk.room). On the default window (app.CONTROL_SIZE) the desk and
-    the panel come out the same size."""
+    (ui_desk.room). The column keeps a gutter of `EDGE` at each side; the
+    panel has none."""
     from . import ui_pad  # (late: ui_pad imports this module)
     dw, dh = display
     want = 0.0
     if desk:
-        want = DESK_ASPECT * (dh - 2 * PANEL_EDGE)
+        want = DESK_ASPECT * (dh - 2 * EDGE)
     if pad:
         want = max(want, ui_pad.room(display, None)[2])
-    room = dw - 3 * PANEL_EDGE
+    room = dw - 2 * EDGE
     return float(int(max(PANEL_W, room - min(want, COLUMN_MAX * room))))
 
 
@@ -237,14 +238,13 @@ def panel_rect(display: tuple[float, float], desk: bool = False,
     """(x, y, w, h) of CONTROLS in a control window of `display`: pinned,
     never dragged. With the left column up (the `desk` or the `pad`
     diagram) it is `panel_w` wide at the right; without, it fills the
-    window. Both `PANEL_EDGE` from the window's edges, and never wider
-    than the window allows: in a window too narrow for `PANEL_W` beside
-    the column, the panel keeps the window and the column is under it
-    (the graph is primary; nothing can drag it back into view)."""
+    window. Flush with the window's edges both ways, and never wider than
+    the window: in a window too narrow for `PANEL_W` beside the column,
+    the panel keeps the window and the column is under it (the graph is
+    primary; nothing can drag it back into view)."""
     dw, dh = display
-    full = dw - 2 * PANEL_EDGE
-    w = min(panel_w(display, desk, pad), full) if desk or pad else full
-    return float(int(dw - w - PANEL_EDGE)), PANEL_EDGE, float(int(w)), dh - 2 * PANEL_EDGE
+    w = min(panel_w(display, desk, pad), dw) if desk or pad else dw
+    return float(int(dw - w)), 0.0, float(int(w)), dh
 
 
 def load_fonts() -> None:
@@ -2497,27 +2497,30 @@ class Panel:
             return
         # pinned, never dragged: the whole window, or right of the left column
         # while the desk or the pad diagram is up (`panel_left`). H, the
-        # desk's chip and `ui.panel` show and hide it; there is no title bar.
+        # desk's chip and `ui.panel` show and hide it; there is no title bar,
+        # and flush with the OS window it has no corners or border of its own.
         # It stays behind the windows over it (cheat sheet, poi, players)
         # when clicked. The name stays: `replay` and the tests find the page by it.
         x, y, w, h = self.panel_rect()
         imgui.set_next_window_pos(imgui.ImVec2(x, y), imgui.Cond_.always)
         imgui.set_next_window_size(imgui.ImVec2(w, h), imgui.Cond_.always)
+        imgui.push_style_var(imgui.StyleVar_.window_rounding, 0.0)
+        imgui.push_style_var(imgui.StyleVar_.window_border_size, 0.0)
         imgui.begin("CONTROLS", None,
                     imgui.WindowFlags_.no_decoration | imgui.WindowFlags_.no_move
                     | imgui.WindowFlags_.no_saved_settings
                     | imgui.WindowFlags_.no_bring_to_front_on_focus)
+        imgui.pop_style_var(2)
         self._panel_x = x
         self.ghosts = 0
         self.page = max(0, min(self.page, len(PAGE_KEYS) - 1))
         if self.page != getattr(self, "_focus_seen", None):   # set straight, not through ui.page
             self.go_page(self.page)
-        # the footer's line and its separator: short by the separator, CONTROLS
-        # overflowed by a few points and wore a scrollbar from its second frame.
+        # the footer's line, which is text alone: any shorter and CONTROLS overflows.
         # The page fills itself and never scrolls (the pane does): its first
         # frame's content would give it a scrollbar, and the canvas a narrower
         # second frame, which the editor answers by moving the view.
-        foot = imgui.get_frame_height_with_spacing() + imgui.get_style().item_spacing.y + 1.0
+        foot = imgui.get_text_line_height_with_spacing()
         if imgui.begin_child("##page", imgui.ImVec2(0, -foot), 0, imgui.WindowFlags_.no_scrollbar):
             # a desk control is picked and can be mapped: the
             # canvas and the sections are drawn disabled — dimmed, no widget
@@ -2605,10 +2608,38 @@ class Panel:
             room -= imgui.calc_text_size(black).x + gap
         return room
 
+    def _rates(self, fps: float, now: float | None = None) -> tuple[str, str]:
+        """The footer's rates: the loop's, in whole frames, and the dream
+        worker's — the steps it finished in the last second, "" while it
+        finished none (no worker, or nothing dreaming). The worker runs
+        beside the loop, so a slow dream never shows in the first. Both read
+        every `FPS_HOLD_S` — the same words between two readings, so the
+        line holds still."""
+        now = time.monotonic() if now is None else now
+        held = self.__dict__.get("_fps_held")       # (a Panel from before a hot reload has none)
+        if held is None or not 0.0 <= now - held[0] < FPS_HOLD_S:
+            worker = getattr(getattr(self.renderer, "fx", None), "dream_source", None)
+            stats = getattr(worker, "stats", None)
+            hz = stats().get("hz", 0.0) if callable(stats) else 0.0
+            held = self._fps_held = (now, f"{round(fps)} FPS",
+                                     f"dream {round(hz)} FPS" if hz > 0.0 else "")
+        return held[1], held[2]
+
     def _footer(self, fps: float) -> None:
-        imgui.separator()
+        # flush left, in a slot as wide as three digits: what follows on
+        # the line starts at the same place whatever the rate
         imgui.push_font(_FONTS["num"], FONT_MICRO + 1)
-        imgui.text_colored(FAINT, f"{fps:5.1f} FPS")
+        for text, widest in zip(self._rates(fps), ("000 FPS", "·  dream 00 FPS"), strict=True):
+            if not text:
+                continue
+            if widest.startswith("·"):
+                imgui.same_line()
+                text = f"·  {text}"
+            slot, w = imgui.calc_text_size(widest).x, imgui.calc_text_size(text).x
+            imgui.text_colored(FAINT, text)
+            if slot > w:
+                imgui.same_line(0.0, 0.0)
+                imgui.dummy(imgui.ImVec2(slot - w, 0.0))
         imgui.pop_font()
         note, warn = self._message()
         color = WARN if warn else FAINT

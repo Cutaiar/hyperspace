@@ -1044,11 +1044,9 @@ def band_height(avail_h: float, section: bool) -> float:
 
 def page(panel, dt: float) -> None:
     t0 = time.perf_counter()
-    ui._micro("graph")
     view = view_of(panel)
     st = _state(panel)
     if view is None:            # no canvas without a router; the sections all the same
-        imgui.separator()
         imgui.text_disabled("no router attached")
         st["sel_page"] = None
         if st["machine"] is None:
@@ -1075,7 +1073,6 @@ def page(panel, dt: float) -> None:
     # the pane is always on, so its chip is too (on a narrow page)
     with _dimmed(panel):
         _head(panel, st, view, True)
-    imgui.separator()
     avail = imgui.get_content_region_avail()
     wide = st["beside"] or avail.x >= WIDE
     # the canvas is always the page's whole size: the node editor re-centres
@@ -1126,12 +1123,24 @@ def page(panel, dt: float) -> None:
              else (canvas.x, canvas.y - size[1]))
     # the pane, always on: its bottom is the canvas's, so the page ends where it did
     imgui.set_cursor_screen_pos(imgui.ImVec2(*pos))
-    imgui.push_style_color(imgui.Col_.child_bg, imgui.get_style_color_vec4(imgui.Col_.window_bg))
-    # imgui draws a child's decorations — its ground, border and
-    # scrollbar — on the parent's list inside `begin_child` (one draw
-    # call fewer); on the page's list they would be in the canvas's
-    # picture, so the indices they take are noted for `replay` to cut out
+    # the pane's ground and border, drawn here rather than by the child:
+    # imgui rounds a child's four corners or none, and only the corners
+    # inside the canvas are round (beside it, the left two; under it, none —
+    # the rest lie on the canvas's own square frame). On the page's list
+    # they would be in the canvas's picture, as the child's scrollbar would
+    # (imgui draws that on the parent's list inside `begin_child`), so the
+    # indices they take are noted for `replay` to cut out
+    style = imgui.get_style()
+    a, b = imgui.ImVec2(*pos), imgui.ImVec2(pos[0] + size[0], pos[1] + size[1])
+    r, corners = ((style.child_rounding, imgui.ImDrawFlags_.round_corners_left) if wide
+                  else (0.0, imgui.ImDrawFlags_.round_corners_none))
+    page_list.add_rect_filled(a, b, imgui.get_color_u32(imgui.Col_.window_bg), r, corners)
+    page_list.add_rect(a, b, imgui.get_color_u32(imgui.Col_.border), r,
+                       style.child_border_size, corners)
+    imgui.push_style_color(imgui.Col_.child_bg, imgui.ImVec4(0, 0, 0, 0))
+    imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(0, 0, 0, 0))
     opened = imgui.begin_child("##graph.side", imgui.ImVec2(*size), imgui.ChildFlags_.borders)
+    imgui.pop_style_color()
     omit = (i0, page_list.idx_buffer.size())
     st["pane_window"] = imgui.internal.get_current_window().name   # (the tests find it by it)
     if opened:
