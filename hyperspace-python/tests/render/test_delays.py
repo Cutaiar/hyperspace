@@ -339,11 +339,11 @@ def test_trail_over_takes_a_keyed_scenes_clear_black_as_clear(ctx):
     window, so Trail's over does not cover older copies with it."""
     section = wired(("colour.1.slot.1", "delay.1.image"), ("delay.1", "trail.1.slot.1.stack"),
                     ("trail.1.slot.1", "output.1.image"), nodes=("colour", "trail"))
-    section["keys"] = ["colour.1"]
+    section["keys"] = ["colour.1.slot.1"]
     r, s = _rig(ctx, section, depth=3, values={"trail": {"level": 1.0, "fade": 10.0, "lay": 0}})
     from hyperspace.view import KeyState
 
-    s.nodes["colour.key"] = KeyState(level=0.5, soft=0.0)
+    s.nodes["colour.1.slot.1.key"] = KeyState(level=0.5, soft=0.0)
     r.bg_alpha = 1.0
     seq = [0.0, 0.0, 0.0]                         # red, then black (value 0) on top
     for i, hue in enumerate(seq):

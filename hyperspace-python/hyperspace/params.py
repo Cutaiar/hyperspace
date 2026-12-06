@@ -1981,7 +1981,7 @@ def _shape_spin(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
                          "Route an audio lane here (routing.py) to drive the plane.")
     for p, name in enumerate(PLANES):
         r.continuous(f"{sid}.phase.{name}", f"{name} phase",
-                     (lambda p=p: fold(st.phases[p])),
+                     (lambda p=p: fold(st.phase(p))),
                      (lambda v, p=p: st.set_phase(p, v)),
                      lo=-math.pi, hi=math.pi, wrap=True,
                      fmt=lambda v: f"{math.degrees(v):.0f}°", group=g, persist=False,

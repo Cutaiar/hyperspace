@@ -515,7 +515,7 @@ def test_wired_straight_into_an_output_it_draws(ctx):
                       {"colour": {"on": True, "hue": 2 / 3, "saturation": 1.0, "value": 1.0}})
     px = _drawn(ctx, r, s, vs)
     g = r._graph
-    assert "colour.1" in g.nodes and "colour.1" not in g.dormant
+    assert "colour.1.slot.1" in g.nodes and "colour.1.slot.1" not in g.dormant
     assert np.abs(px.reshape(-1, 3) - colour_want(2 / 3, 1.0, 1.0)).max() <= 2
     spec_ = G.read_graph({"frame": "wired", "nodes": [{"kind": "effect", "file": "colour"}],
                           "wires": [{"from": "colour.1.slot.1", "to": "output.1.image"}]},

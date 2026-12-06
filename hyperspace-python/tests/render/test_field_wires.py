@@ -371,9 +371,9 @@ def test_the_field_is_made_once_for_every_reader(ctx):
     g = r._graph
     m, d = g.nodes["rings.1.slot.1"], g.nodes["displace.1.slot.1"]
     assert d.inputs["field"] is m and d.INPUTS["field"] == G.FIELD
-    pic = g.nodes["rings.1(picture)"]
+    pic = g.nodes["rings.1.slot.1(picture)"]
     assert pic.inputs["field"] is m
-    assert r.stats["effects"].count("rings.1") == 1          # once, for both readers
+    assert r.stats["effects"].count("rings.1.slot.1") == 1          # once, for both readers
     assert not g.dormant
 
 

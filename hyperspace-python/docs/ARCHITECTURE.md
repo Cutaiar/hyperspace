@@ -913,9 +913,14 @@ What the order guarantees, each held by tests in `tests/render/test_field_of_cop
   left-multiplies each by the exponential of the plane rates' bivector
   (`world.plane_turn`: so(4) splits into the left and right so(3)s, so the
   two halves exponentiate apart); a phase written (`shape.<n>.phase.*`,
-  `ShapeState.set_phase`) turns each by the difference on its plane; the 3D
-  switch (`three_d`) zeroes the W planes in both, so w is held and the shape
-  turns rigidly in 3D with no fold and no jump either way. The renderer
+  `ShapeState.set_phase`) moves that plane's offset (`offsets`), and the
+  drawn turn is the integrated pair after the offsets' turn, the planes in
+  a fixed order (`ShapeState.spin_of`), so offsets that go back (two routes
+  let go in one frame) leave the spin exactly where it was; the 3D switch
+  (`three_d`) leaves the W planes out of the integration and of a phase's
+  turn, so w is held and the shape turns rigidly in 3D with no fold and no
+  jump either way. A save writes the drawn pair and each compound layer's
+  own (`saved_spin`, `saved_layers`); a load sets them (`set_spin`). The renderer
   reads the pairs as matrices (`ShapeState.spin_matrix`, through
   `geometry.shape_world`) and writes nothing
   (`tests/render/test_camera_and_pose.py::test_the_3d_switch_holds_w_and_turns_the_shape_rigidly`,
@@ -1700,11 +1705,9 @@ Behaviour the code has today that the model does not guard:
   (the trash is their net); an edit in
   the `undo.ABSORB_FRAMES` frames after a restore; the turn a loadable patch load
   set from its `spin` (the phases are no base).
-- A loadable patch's spin is the pair the shape is drawn at, exact for a
-  shape, a 4D shape under the 3D switch and a 3D shape; a compound shape's
-  layers are set from it at their fractions the short way round
-  (`ShapeState.set_spin`), so a layer turned past half a turn of its own
-  comes back turned the other way round.
+- A loadable patch's spin is the pair the shape is drawn at and each
+  compound layer's own: a load draws what was saved, but the phases read
+  back off the whole turn (`geometry.pose_angles`), not as they were.
 - An old loadable patch (before `/9`) takes the eye the environment's old show held
   (`migration.shows.show_of`) when the tool lifts it.
 - Knob smoothing infers a glide's ownership by reading the norm back, not

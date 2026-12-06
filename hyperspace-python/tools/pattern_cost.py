@@ -56,7 +56,7 @@ def main() -> int:
         ms = []
         for shape in shapes:
             s = ViewState(nodes={
-                SHAPE: ShapeState(form=shape, faces=True, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3]),
+                SHAPE: ShapeState.at(form=shape, faces=True, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3]),
                 PATTERN: PatternState(mode=mode, mix=1.0)})
             times = []
             for k in range(args.frames + 3):

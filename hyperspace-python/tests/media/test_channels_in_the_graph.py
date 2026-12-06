@@ -133,7 +133,7 @@ def test_a_channel_on_an_aux_is_drawn_at_the_mix(ctx):
 
     pic = _pic(ctx, r, faces_view(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)}),
                frames=2)
-    assert "blend.1" in r.stats["effects"]
+    assert "blend.1.slot.1" in r.stats["effects"]
     assert (pic[..., :3] == RED).all()
     # the blend's mix is the amount: half the still over the black ground
     r.fx.state.values["blend.1"]["mix"] = 0.5

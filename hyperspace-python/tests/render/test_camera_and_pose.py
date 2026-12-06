@@ -114,7 +114,7 @@ def test_zoom_scales_about_the_world_origin_and_pan_moves_in_world_units(ctx):
     new_x, _ = G.eye_project(D, [0.0] * 6, 0.0, 0.0, w=w, h=h, place=WPose(scale=2.0))
     assert abs((new_x[0] - w / 2) - 2.0 * (old_x[0] - w / 2)) > 10.0
 
-    base = render_offscreen(_deck(ShapeState(form=3, ang=list(VIEW["ang"]))), 600, 400, ctx=ctx)
+    base = render_offscreen(_deck(ShapeState.at(form=3, ang=list(VIEW["ang"]))), 600, 400, ctx=ctx)
     # pan is in world units: 150 px at 600x400 through the default eye
     # (min(w, h)*SCALE = 120 px a unit at the origin)
     panned = render_offscreen(
@@ -151,7 +151,7 @@ def test_a_shape_flat_toward_the_eye_draws_at_full_weight(ctx, name, ang):
     # the eye; the depth cue's floor (render.DEPTH_FLOOR) draws them as
     # bright as a shape's nearest edge, not at the cue's dimmest
     i = next(k for k, s in enumerate(SHAPES) if s.name == name)
-    img = render_offscreen(_deck(ShapeState(form=i, ang=list(ang))), w=600, h=400, ctx=ctx)
+    img = render_offscreen(_deck(ShapeState.at(form=i, ang=list(ang))), w=600, h=400, ctx=ctx)
     assert img.max() >= 200
 
 

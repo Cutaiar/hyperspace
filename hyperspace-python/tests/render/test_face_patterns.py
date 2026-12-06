@@ -244,11 +244,11 @@ def test_bitmap_layer(ctx):
 
     card = CardMedia(np.full((8, 8, 4), (40, 220, 60, 255), dtype=np.uint8))
     base = render_offscreen(
-        faces_view(nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]),
+        faces_view(nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]),
                                            faces=True)}), 600, 400, ctx=ctx
     )
     lit = render_offscreen(
-        faces_view(nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]), faces=True)}),
+        faces_view(nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), faces=True)}),
         600, 400, ctx=ctx, media=card, wiring=_on_faces("a"),
     )
     assert np.abs(lit.astype(int) - base.astype(int)).mean() > 0.005, (
@@ -256,7 +256,7 @@ def test_bitmap_layer(ctx):
     )
     # the alpha fader at 0 removes the layer entirely
     faded = render_offscreen(
-        faces_view(media_alpha=0.0, nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]),
+        faces_view(media_alpha=0.0, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]),
                                                             faces=True)}),
         600, 400, ctx=ctx, media=card, wiring=_on_faces("a"),
     )
@@ -264,7 +264,7 @@ def test_bitmap_layer(ctx):
     # a channel with nothing on it (b), and no channels at all: the plain faces
     for media in (card, None):
         empty = render_offscreen(
-            faces_view(nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]), faces=True)}),
+            faces_view(nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), faces=True)}),
             600, 400, ctx=ctx, media=media, wiring=_on_faces("b"),
         )
         assert np.array_equal(empty, base)
@@ -556,11 +556,11 @@ def test_pattern_mod_uniform_react(ctx):
     """The patterns read u_mod[] — the pattern node's `mod`, the pattern.1.mod.*
     params a lane is routed to (routing.py); the draw takes nothing else."""
     quiet = render_offscreen(
-        faces_view(mode=1, mod=[0.1] * 8, nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]), faces=True)}),
+        faces_view(mode=1, mod=[0.1] * 8, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), faces=True)}),
         600, 400, ctx=ctx,
     )
     loud = render_offscreen(
-        faces_view(mode=1, mod=[2.0] * 8, nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]), faces=True)}),
+        faces_view(mode=1, mod=[2.0] * 8, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), faces=True)}),
         600, 400, ctx=ctx,
     )
     assert np.abs(loud.astype(int) - quiet.astype(int)).mean() > 0.001, (
@@ -573,12 +573,12 @@ def test_pattern_modes_render(ctx):
     from hyperspace.params import PATTERNS
 
     flat = render_offscreen(
-        faces_view(mode=0, nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]),
+        faces_view(mode=0, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]),
                                                       faces=True)}), 600, 400, ctx=ctx
     )
     for mode in range(1, len(PATTERNS)):
         img = render_offscreen(
-            faces_view(mode=mode, nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]),
+            faces_view(mode=mode, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]),
                                                              faces=True)}),
             600, 400, ctx=ctx,
         )

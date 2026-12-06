@@ -206,10 +206,13 @@ NODE_MODE_KEY = nodemode.KEY
 # "fractal": …, "dive": …}, "shape.2": {"spin": …}}`, each key optional
 STATE_KEY = "state"
 # the spin's orientation, `{"ql": [x, y, z, w], "qr": [x, y, z, w]}` — its
-# pair of unit quaternions (`ShapeState.saved_spin`) — in the shape's state
-# (it moves every frame: it is no base, so `values` stays the bases' snapshot)
+# pair of unit quaternions (`ShapeState.saved_spin`) — and, a compound
+# shape's, each layer's own pair, `"layers": [{"spin": f, "flat": bool, "ql":
+# …, "qr": …}, …]` (`ShapeState.saved_layers`), in the shape's state (it moves
+# every frame: it is no base, so `values` stays the bases' snapshot)
 SPIN_KEY = "spin"
 SPIN_HALVES = ("ql", "qr")
+SPIN_LAYERS = "layers"
 # where a view is inside its fractal — the cells it has gone
 # into, its depth, and inside its own turn and room placement
 # (`fractal.Dive.to_json`), in the shape's state. Optional: written only
@@ -294,21 +297,37 @@ def shape_states(doc: Any) -> dict[str, dict]:
             if store_kind(sid) == SHAPE_KIND and isinstance(got, dict)}
 
 
-def read_spin(spin: Any) -> tuple[list[float], list[float]] | None:
-    """A file's spin: its two quaternions (`SPIN_HALVES`), each four finite
-    numbers not all 0 — else None (no spin, or not all of one: the load says
-    so and leaves the turn spinning)."""
-    if not isinstance(spin, dict):
+def _pair(doc: Any) -> tuple[list[float], list[float]] | None:
+    if not isinstance(doc, dict):
         return None
     out = []
     for half in SPIN_HALVES:
-        q = spin.get(half)
+        q = doc.get(half)
         if not isinstance(q, list) or len(q) != 4 or not all(
                 isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
                 for v in q) or not any(q):
             return None
         out.append([float(v) for v in q])
     return out[0], out[1]
+
+
+def read_spin(spin: Any) -> tuple[list[float], list[float], list] | None:
+    """A file's spin: its two quaternions (`SPIN_HALVES`), each four finite
+    numbers not all 0, and its layers' (`SPIN_LAYERS`: (fraction, 3D, qL,
+    qR) each) — else None (no spin, or not all of one: the load says so and
+    leaves the turn spinning)."""
+    pair = _pair(spin)
+    if pair is None:
+        return None
+    layers = []
+    for one in spin.get(SPIN_LAYERS) or []:
+        got = _pair(one)
+        f = one.get("spin") if isinstance(one, dict) else None
+        if (got is None or isinstance(f, bool) or not isinstance(f, (int, float))
+                or not isinstance(one.get("flat"), bool)):
+            return None
+        layers.append((float(f), one["flat"], *got))
+    return pair[0], pair[1], layers
 
 
 def desk_json(rows) -> list[dict]:
@@ -341,7 +360,7 @@ FX_GROUP = "fx"          # the effects' param group (no module presets)
 
 class _Held:
     """The state of a graph's shape and pattern nodes that no param holds —
-    a shape's spin (`phases`, `spins`), a pattern's media path's phase —
+    a shape's spin (`phases`, `offsets`, `spins`), a pattern's media path's phase —
     by node id, as a mark took it (`GraphSection.mark`). It moves every
     frame, so it is no part of what a mark is: any two are equal, and a mark
     with nothing else changed is no undo step. A restore gives it back only
@@ -363,7 +382,8 @@ class _Held:
         for sid, st in store.items():
             kind = store_kind(sid)
             if kind == SHAPE_KIND and hasattr(st, "spins"):
-                out[sid] = {"phases": list(st.phases), "spins": copy.deepcopy(st.spins)}
+                out[sid] = {"phases": list(st.phases), "offsets": list(st.offsets),
+                            "spins": copy.deepcopy(st.spins)}
             elif kind == PATTERN_KIND and hasattr(st, "media_phase"):
                 out[sid] = {"media_phase": st.media_phase}
         return _Held(out)
@@ -1095,7 +1115,7 @@ class LoadedPatch:
         # each shape's spin is both quaternions or none — a part of one, or
         # a value that is no finite number, is said and the turn left
         # spinning, as a file with no spin leaves it
-        turns: dict[str, tuple[list[float], list[float]]] = {}
+        turns: dict[str, tuple[list[float], list[float], list]] = {}
         for sid, own in shape_states(doc).items():
             turn = read_spin(own.get(SPIN_KEY))
             if own.get(SPIN_KEY) is not None and turn is None:
@@ -1570,11 +1590,18 @@ class LoadedPatch:
         return banks() if callable(banks) else {}
 
     @staticmethod
-    def _spin(shape) -> dict[str, list[float]]:
+    def _spin(shape) -> dict[str, Any]:
         """A shape's spin, its state's `spin`: the pair of quaternions it is
-        drawn at (`ShapeState.saved_spin`)."""
-        return {half: [spin_number(x) for x in q]
-                for half, q in zip(SPIN_HALVES, shape.saved_spin(), strict=True)}
+        drawn at (`ShapeState.saved_spin`) and a compound shape's layers'
+        (`saved_layers`)."""
+        out: dict[str, Any] = {half: [spin_number(x) for x in q]
+                               for half, q in zip(SPIN_HALVES, shape.saved_spin(), strict=True)}
+        layers = [{"spin": float(f), "flat": bool(flat), "ql": [spin_number(x) for x in ql],
+                   "qr": [spin_number(x) for x in qr]}
+                  for f, flat, ql, qr in shape.saved_layers()]
+        if layers:
+            out[SPIN_LAYERS] = layers
+        return out
 
     def _values(self) -> dict[str, Any]:
         """The loadable patch's `values`: every performance base but the modifiers'

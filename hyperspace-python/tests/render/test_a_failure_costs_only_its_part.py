@@ -628,7 +628,7 @@ def test_every_exit_of_draw_outputs_leaves_the_window_bound(ctx, case):
         win.release()
     else:
         r = Renderer(ctx)
-        s = faces_view(nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]))})
+        s = faces_view(nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]))})
         for w, h in ((320, 200), (640, 400), (320, 200)):
             f = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h))])
             f.use()

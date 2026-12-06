@@ -357,6 +357,7 @@ def _migrated_dream(ctx, *, on=True, routes=(), source=None, value=0.125, frames
                                {"from": "colour.1", "to": "output.2.image"}]},
            "values": {"dream.on": on}, "routes": list(routes)}
     migrated_doc, _ = GM.dreams(old)
+    migrated_doc = slotids.document(migrated_doc)
     r = Renderer(ctx)
     r.ghost_of("hands.1").state.on = False
     spec = G.read_graph(migrated_doc["graph"], effects=set(FxState().specs))
@@ -683,7 +684,7 @@ def _land(r, s, doc):
     m["source"] = m.pop("from")
     s.nodes["matte.1"] = MatteState(**m)
     s.nodes["cut.1"] = CutState(**of("cut.1."))
-    s.nodes["fade.1.key"] = KeyState(**of("fade.1.key."))
+    s.nodes["fade.1.slot.1.key"] = KeyState(**of("fade.1.slot.1.key."))
     r.fx.state.on = True
     for eff in ("curve.1", "fade.1", "trail.1"):
         got = of(f"{eff}.")
@@ -724,7 +725,7 @@ def test_the_migrated_trail_is_the_old_pass(ctx, values):
     from hyperspace.view import ViewState
 
     values = {**values, "dream.gap": 0.0, "dream.echoes": 8}
-    doc = _migrated_trail(values)
+    doc = slotids.document(_migrated_trail(values))
     a, b = Frames(_pics(1, N)), Frames(_pics(2, N))
     by_id = {"file:/fake/a.png": a, "file:/fake/b.png": b}
     media = MediaState(opener=lambda sid, resolver: by_id[sid], letters=EIGHT)

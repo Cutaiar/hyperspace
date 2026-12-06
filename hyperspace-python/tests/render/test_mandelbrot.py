@@ -482,8 +482,8 @@ def test_with_nothing_wired_in_it_draws_the_whole_frame(ctx):
     alone = _drawn(ctx, r, s, vs)
     assert alone.max() > 100, "the frame is black with nothing wired in"
     g = r._graph
-    assert "mandel.1" in g.nodes and g.nodes["mandel.1.slot.1"].inputs["image"] is None
-    assert "mandel.1" not in g.dormant
+    assert "mandel.1.slot.1" in g.nodes and g.nodes["mandel.1.slot.1"].inputs["image"] is None
+    assert "mandel.1.slot.1" not in g.dormant
     r2, s2, vs2 = _wired(ctx, [("scene", "mandel.1.slot.1.image"), ("mandel.1.slot.1", "output.1.image")], on)
     fed = _drawn(ctx, r2, s2, vs2)
     assert np.abs(alone - fed).max() <= 2.0

@@ -132,7 +132,7 @@ FULL_FRAME = patch("full", graph=frame_runs.as_saved(wired(*FULL_WIRES, nodes=FU
 
 
 @pytest.mark.parametrize("slug, nodes, values, spec_fields", [
-    ("full", [], {}, {"slots": (G.SlotAt("acid.1", 2),)}),
+    ("full", [], {}, {"slots": (G.SlotAt("acid.1", 1), G.SlotAt("acid.1", 2))}),
     ("cut-out", [{"kind": "cut"}], {"cut.1.amount": 1.0, "cut.1.invert": False, "matte.1.key": 0.95},
      {"cuts": (G.CutAt(1),), "mattes": (G.MatteAt(1),)}),
     ("mask-as-picture", [{"kind": "matte"}], {"matte.1.key": 0.95, "matte.1.feather": 4.0},

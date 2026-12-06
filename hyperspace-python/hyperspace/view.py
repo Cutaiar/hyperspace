@@ -29,6 +29,7 @@ from .geometry import (
     EYE_DISTANCE,
     EYE_FOV,
     RATE,
+    SHAPES,
     is_3d,
     pose_angles,
     spin_keys,
@@ -759,13 +760,16 @@ class ShapeState(Placed, writes.Observed):
     `planes`): one steady 4D rotation, in the shape's fixed axes. The 3D
     switch (`three_d`) leaves only XY, XZ and YZ to count, qL and qR then
     advancing alike, so w is held and the shape turns as a rigid 3D body.
-    `spins` holds one pair for each way the shape is drawn (`SPIN_KEYS`: a
-    fraction of the turn and whether the part drawn is 3D): the whole turn
-    `(1.0, False)`; a 3D shape's, which the W planes never turn; each layer
-    of a compound shape's, turned at its fraction of the rates. `phases`
-    are each plane's angle as the integrator and the phase params have
-    moved it (unwrapped), what `shape.<n>.phase.*` read; a phase written
-    turns the orientation by the difference on that plane (`set_phase`)."""
+    `spins` holds the integrated pair for each way the shape is drawn
+    (`geometry.spin_keys`: a fraction of the turn and whether the part drawn
+    is 3D): the whole turn `(1.0, False)`; a 3D shape's, which the W planes
+    never turn; each layer of a compound shape's, turned at its fraction of
+    the rates. `phases` are each plane's angle as the integrator moved it
+    (unwrapped) and `offsets` what its phase param has written on top
+    (`set_phase`): a phase reads their sum (`shape.<n>.phase.*`), and the
+    drawn turn is the integrated pair after the offsets' turn, the planes
+    turned one by one in a fixed order (`spin_of`), so offsets that go back
+    leave the spin where it was."""
 
     form: int = 3
     speed: float = 0.30
@@ -814,9 +818,12 @@ class ShapeState(Placed, writes.Observed):
     # spin; an audio lane routed to them (routing.py) is what the reference
     # called PLANEDRIVE
     rate: list[float] = field(default_factory=lambda: [1.0] * 6)
-    # each plane's angle as integrated and written, unwrapped (`ang`)
+    # each plane's angle as integrated, unwrapped, and as its phase param
+    # has offset it (`phase`, `ang`)
     phases: list[float] = field(default_factory=lambda: [0.0] * 6)
-    # the spin's orientation by the way it is drawn, (fraction, 3D) → (qL, qR)
+    offsets: list[float] = field(default_factory=lambda: [0.0] * 6)
+    # the spin's integrated orientation by the way it is drawn,
+    # (fraction, 3D) → (qL, qR)
     spins: dict = field(default_factory=lambda: {WHOLE: _identity_pair()}, repr=False)
     # its placement in the world (`Placed`): scale about the world origin,
     # position in world units (the unit circumradius), orientation
@@ -847,7 +854,8 @@ class ShapeState(Placed, writes.Observed):
         params' units), its turn, spin and look the same."""
         out = replace(self, pose=Pose(self.pose.position, self.pose.ql, self.pose.qr,
                                       self.pose.scale),
-                      phases=list(self.phases), spins=dict(self.spins))
+                      phases=list(self.phases), offsets=list(self.offsets),
+                      spins=dict(self.spins))
         out.zoom, out.pan = zoom, pan
         return out
 
@@ -857,21 +865,25 @@ class ShapeState(Placed, writes.Observed):
         """Each plane's phase (`phases`), as a list whose item written is a
         phase written (`set_phase`). Set whole: the spin set to those plane
         angles (`set_angles`)."""
-        return _Phases(self, self.phases)
+        return _Phases(self, [self.phase(p) for p in range(6)])
 
     @ang.setter
     def ang(self, angles) -> None:
         self.set_angles(angles)
 
-    def keys(self) -> tuple[tuple[float, bool], ...]:
+    def drawn_keys(self) -> tuple[tuple[float, bool], ...]:
         """The ways the shape's form is drawn (`geometry.spin_keys`), the whole
         turn first."""
         return (WHOLE, *(k for k in spin_keys(self.form) if k != WHOLE))
 
-    def spin_of(self, f: float = 1.0, flat: bool = False) -> tuple[np.ndarray, np.ndarray]:
-        """The pair the part drawn at fraction `f` of the turn (3D: `flat`)
-        is turned by; one not kept yet is that fraction of the whole turn
-        (its 3D part, for a 3D part), kept from now on."""
+    def phase(self, p: int) -> float:
+        """Plane `p`'s phase: its integrated angle and its written offset."""
+        return self.phases[p] + self.offsets[p]
+
+    def _turned(self, f: float, flat: bool) -> tuple[np.ndarray, np.ndarray]:
+        """The integrated pair for (`f`, `flat`); one not kept yet is that
+        fraction of the whole integrated turn (its 3D part, for a 3D part),
+        kept from now on."""
         key = (float(f), bool(flat))
         spins = self.spins
         got = spins.get(key)
@@ -881,77 +893,83 @@ class ShapeState(Placed, writes.Observed):
             spins[key] = got
         return got
 
+    def spin_of(self, f: float = 1.0, flat: bool = False) -> tuple[np.ndarray, np.ndarray]:
+        """The pair the part drawn at fraction `f` of the turn (3D: `flat`) is
+        turned by: the integrated turn after the phase offsets' turn, the
+        offsets turned plane by plane in `PLANES`' order at fraction `f` (a 3D
+        part's W planes left out), so offsets set back read back the start
+        whatever planes they were on."""
+        off = _plane_pair([f * a for a in self.offsets], flat)
+        return pair_turn(off, self._turned(f, flat))
+
     def spin_matrix(self, f: float = 1.0, flat: bool = False) -> np.ndarray:
         """`spin_of`'s pair as a 4×4 (column vectors)."""
         return pair_matrix(self.spin_of(f, flat))
 
-    def _turn_all(self, angles) -> None:
-        """Turn every kept pair by the plane angles `angles` (each at its
-        fraction; a 3D part's, and every part's under the 3D switch, by the
-        3D planes alone)."""
-        a = np.asarray(angles, dtype=np.float64)
-        for k in self.keys():
-            self.spin_of(*k)
-        for (f, flat), pair in list(self.spins.items()):
-            b = a.copy()
-            if flat or self.three_d:
-                b[list(W_PLANES)] = 0.0
-            if b.any():
-                self.spins[(f, flat)] = pair_turn(pair, plane_turn(f * b))
-
     def integrate(self, dt: float) -> None:
-        """The frame's spin, while `playing`: every pair turned by the
-        exponential of dt × the plane rates (`_turn_all`), each plane's phase
-        moved by its own (the W planes' not while the 3D switch is on)."""
+        """The frame's spin, while `playing`: every integrated pair turned by
+        the exponential of dt × the plane rates at its fraction (a 3D part's,
+        and every part's under the 3D switch, by the 3D planes alone), each
+        plane's phase moved by its own."""
         if not self.playing:
             return
         rates = [dt * self.speed * RATE[p] * self.rate[p] if self.planes[p] else 0.0
                  for p in range(6)]
         if self.three_d:
             rates[3:] = [0.0, 0.0, 0.0]
+        if not any(rates):
+            return
         for p in range(6):
-            if rates[p]:
-                self.phases[p] += rates[p]
-        self._turn_all(rates)
+            self.phases[p] += rates[p]
+        for k in self.drawn_keys():
+            self._turned(*k)
+        a = np.asarray(rates, dtype=np.float64)
+        for (f, flat), pair in list(self.spins.items()):
+            b = a.copy()
+            if flat:
+                b[list(W_PLANES)] = 0.0
+            if b.any():
+                self.spins[(f, flat)] = pair_turn(pair, plane_turn(f * b))
 
     def set_phase(self, p: int, v: float) -> None:
-        """Plane `p`'s phase to `v`: the spin turned on that plane by the
-        difference (the short way: a phase reads folded to one turn), and
-        `v` kept. A W plane under the 3D switch keeps the phase and turns
-        nothing: the switch holds w."""
-        d = math.remainder(float(v) - self.phases[p], 2.0 * math.pi)
-        self.phases[p] = float(v)
-        if d:
-            angles = [0.0] * 6
-            angles[p] = d
-            self._turn_all(angles)
+        """Plane `p`'s phase to `v`: its offset moved by the difference (the
+        short way: a phase reads folded to one turn), which turns the spin
+        on that plane (`spin_of`). A W plane under the 3D switch turns
+        nothing: the switch holds w, so the difference goes to the plane's
+        integrated angle alone."""
+        d = math.remainder(float(v) - self.phase(p), 2.0 * math.pi)
+        # (and a whole turn more where the fold would read the other end of
+        # the circle: −π written reads −π, not π)
+        seen = math.remainder(self.phase(p) + d, 2.0 * math.pi)
+        if abs(seen - float(v)) > math.pi:
+            d += float(v) - seen
+        if self.three_d and p in W_PLANES:
+            self.phases[p] += d
+        else:
+            self.offsets[p] += d
 
     def set_angles(self, angles) -> None:
-        """The spin set to six plane angles: each pair turned from the
-        identity plane by plane in `PLANES`' order (each at its fraction; a
-        3D part's by the 3D planes alone), `geometry.rot_matrix` of them for
-        the whole turn; the phases the angles."""
-        a = [float(x) for x in angles]
-        keys = set(self.keys()) | set(self.spins)
-        self.phases = list(a)
-        self.spins = {}
-        for f, flat in keys:
-            pair = _identity_pair()
-            for p in range(6):
-                if a[p] and not (flat and p in W_PLANES):
-                    one = [0.0] * 6
-                    one[p] = f * a[p]
-                    pair = pair_turn(pair, plane_turn(one))
-            self.spins[(f, flat)] = pair
+        """The spin set to six plane angles: the integrated turn the identity
+        and the offsets the angles, so the whole turn is `geometry.rot_matrix`
+        of them and each part its fraction of them."""
+        self.phases = [0.0] * 6
+        self.offsets = [float(x) for x in angles]
+        self.spins = {WHOLE: _identity_pair()}
 
-    def set_spin(self, ql, qr) -> None:
-        """The spin set to the pair (qL, qR) as a loadable patch saved it
-        (`saved_spin`): the whole turn and, a 3D pair, every 3D part; each
-        other part its fraction of it, the phases read off it."""
+    def set_spin(self, ql, qr, layers=()) -> None:
+        """The spin set as a loadable patch saved it (`saved_spin`): the pair
+        (qL, qR) the shape is drawn at and, a compound shape, each layer's
+        own (`layers`: (fraction, 3D, qL, qR)); a 3D pair every 3D part's
+        too, any other part its fraction of the whole; no offsets, the
+        phases read off the whole turn."""
         pair = (np.asarray(ql, dtype=np.float64).copy(), np.asarray(qr, dtype=np.float64).copy())
-        self.spins = {WHOLE: pair}
+        self.spins = {(1.0, bool(is_3d(self.form))): pair}
         if is_3d(self.form):
-            self.spins[(1.0, True)] = pair
+            self.spins[WHOLE] = pair
+        for f, flat, lq, rq in layers:
+            self.spins[(float(f), bool(flat))] = (np.asarray(lq, dtype=np.float64).copy(),
+                                                   np.asarray(rq, dtype=np.float64).copy())
+        self.offsets = [0.0] * 6
         self.phases = pose_angles(pair_matrix(pair))
 
     def saved_spin(self) -> tuple[np.ndarray, np.ndarray]:
@@ -959,17 +977,27 @@ class ShapeState(Placed, writes.Observed):
         (a 3D shape's, its W planes left out), which `set_spin` takes back."""
         return self.spin_of(1.0, is_3d(self.form))
 
+    def saved_layers(self) -> list[tuple[float, bool, np.ndarray, np.ndarray]]:
+        """A compound shape's layers' pairs as a loadable patch saves them
+        beside `saved_spin`, (fraction, 3D, qL, qR) each: every way it is
+        drawn but the whole turn's. Empty for any other shape."""
+        main = (1.0, bool(is_3d(self.form)))
+        return [(f, flat, *self.spin_of(f, flat)) for f, flat in spin_keys(self.form)
+                if (f, flat) != main] if SHAPES[self.form].layers else []
+
     def reset_w(self) -> None:
-        """The 4D spin back to its origin: every pair its 3D part
-        (`world.three_part`), the W planes' phases 0."""
+        """The 4D spin back to its origin: every integrated pair its 3D part
+        (`world.three_part`), the W planes' phases and offsets 0."""
         for k, pair in list(self.spins.items()):
             self.spins[k] = three_part(pair)
         for p in W_PLANES:
             self.phases[p] = 0.0
+            self.offsets[p] = 0.0
 
     def take_spin(self, other: ShapeState) -> None:
         """This spin made `other`'s, a copy."""
         self.phases = list(other.phases)
+        self.offsets = list(other.offsets)
         self.spins = {k: (v[0].copy(), v[1].copy()) for k, v in other.spins.items()}
 
     def reroot(self, reg=None, off=None, dt: float = 0.0, eye=None,
@@ -992,6 +1020,19 @@ WHOLE = (1.0, False)          # the whole turn's key in `ShapeState.spins`
 
 def _identity_pair() -> tuple[np.ndarray, np.ndarray]:
     return np.array([0.0, 0.0, 0.0, 1.0]), np.array([0.0, 0.0, 0.0, 1.0])
+
+
+def _plane_pair(angles, flat: bool = False) -> tuple[np.ndarray, np.ndarray]:
+    """The turn of plane angles `angles`, the planes one by one in
+    `PLANES`' order (`geometry.rot_matrix` of them); `flat`, the W planes
+    left out."""
+    pair = _identity_pair()
+    for p, a in enumerate(angles):
+        if a and not (flat and p in W_PLANES):
+            one = [0.0] * 6
+            one[p] = a
+            pair = pair_turn(pair, plane_turn(one))
+    return pair
 
 
 class _Phases(list):

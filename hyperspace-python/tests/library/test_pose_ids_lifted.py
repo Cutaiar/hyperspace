@@ -9,12 +9,16 @@ import math
 
 import numpy as np
 import pytest
+from support.loadable import put
+from support.undo import boot
 
 from hyperspace import geometry as G
-from hyperspace import patches, routing, schema
+from hyperspace import loadable, patches, routing, schema
 from hyperspace import world as W
 from hyperspace.view import ShapeState, orientation_of
 from tools.migration import bindings, fragments, loadables, machine, poseids
+
+SPONGE = G.shape_index("Menger sponge")
 
 
 def test_the_rename_and_the_angles_into_a_rotation_vector():
@@ -147,3 +151,22 @@ def test_the_app_refuses_the_old_ids_in_words():
     for today in ("shape.1.orientation.y", "cloud.1.position.x", "camera.1.yaw"):
         assert not before_id_rule(today), today
     assert math.isclose(orientation_of(0.4, 0.0)[1], 0.4)
+
+
+def test_a_second_shapes_fractal_settings_come_through_the_migration_and_the_load(tmp_path):
+    graph = {"frame": "wired", "nodes": [],
+             "wires": [{"from": "shape.1", "to": "scene.geometry"},
+                       {"from": "shape.2", "to": "scene.geometry"},
+                       {"from": "scene", "to": "output.all.image"}], "keys": []}
+    old = {"schema": "hyperspace.loadable/24", "name": "Two", "graph": graph,
+           "values": {"shape.2.form": SPONGE, "shape.2.frac_detail": 1.5,
+                      "shape.2.frac_dive": 0.25},
+           "routes": [], "desk": [], "macros": {}}
+    out = loadables.migrate(copy.deepcopy(old)).doc
+    assert not any(k.startswith("shape.2.frac_") for k in out["values"])
+    assert loadable.shape_state(out, "shape.2")["fractal"] == {"detail": 1.5, "dive": 0.25}
+    r = boot(tmp_path / "home")
+    put(tmp_path / "home", "Two", **{k: v for k, v in out.items() if k != "name"})
+    r.lib.load("loadable", "two")
+    assert r.reg["shape.2.frac_detail"].base == 1.5
+    assert r.reg["shape.2.frac_dive"].base == 0.25
