@@ -453,7 +453,8 @@ def _gone_in(text: str, items: list[tuple[int, int, Any]], opened: int, closed: 
 # the screens tables whose entries' launch key moved (`pictureids.OLD_KEY`):
 # today's, and the older section's, which `lifted_config` then renames
 _SCREEN_TABLES = ("[[output.screens]]", f"[[{OLD_OUTPUT}.screens]]")
-_SCREEN_KEY = re.compile(r"^([ \t]*)(?:{0}|\"{0}\"|'{0}')([ \t]*=)".format(pictureids.OLD_KEY))
+_OLD_SCREEN_KEY = re.escape(pictureids.OLD_KEY)
+_SCREEN_KEY = re.compile(rf"^([ \t]*)(?:{_OLD_SCREEN_KEY}|\"{_OLD_SCREEN_KEY}\"|'{_OLD_SCREEN_KEY}')([ \t]*=)")
 
 
 def _screens_lifted(data: dict) -> dict:
