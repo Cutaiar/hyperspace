@@ -16,8 +16,9 @@ fullscreen, overlay) through the output.* params. ``hyperspace --laptop``
 (or ``--single``) launches for one screen with no projector (config.laptop).
 
   ← / →  shape      space  pause      P  points     R  reset view
-  [ / ]  brightness , / .  speed      1–6  planes   H  panel
-  M  mic on/off     K  play/pause     0  restart
+  [ / ]  brightness , / .  speed      H  panel
+  M  mic on/off     K  play/pause
+  1–9, 0  panel sections              - / =  previous / next section
   Cmd+R  restart the whole process (same terminal, cold reload)
   ↑ / ↓  4D perspective — holding accelerates toward the range limit
   drag  orbit       ⇧drag / right-drag  pan   scroll  zoom about cursor

@@ -12,6 +12,7 @@ from hyperspace.deck import Mix, register_xfade
 from hyperspace.library import Library
 from hyperspace.overlay import Output
 from hyperspace.params import build_registry, declare_nodes
+from hyperspace.routing import TAB_KEYS
 from hyperspace.view import PATTERN, ViewState
 
 
@@ -35,6 +36,8 @@ def rig(sr: float = 48_000.0, tmp_path: Path | None = None, full: bool = False):
     if full:
         reg.toggle("ui.panel", "Panel", lambda: True, lambda v: None)
         reg.toggle("ui.cheatsheet", "Sheet", lambda: True, lambda v: None)
+        for word in (*range(TAB_KEYS), "prev", "next"):
+            reg.trigger(f"ui.tab.{word}", f"Tab {word}", lambda: None)
         reg.trigger("audio.restart", "Restart", lambda: None)
         reg.trigger("audio.stop", "Stop", lambda: None)
         reg.toggle("audio.play", "Play", lambda: False, lambda v: None)

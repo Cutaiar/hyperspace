@@ -129,7 +129,7 @@ CHIP_MAX = 220.0         # px: the most a chip's words take
 SECTIONS_WORD = "sections"
 WRITE_AFTER_S = 0.5      # a setting in ui.json is written this long after the last change
 COST_KEEP = 0.9          # a body's running mean: this much the last mean, the rest the newest
-VIEW_TIP = "Show this in the pane (⌘[ / ⌘] step back and forward)"
+VIEW_TIP = "Show this in the pane (1–9 and 0 pick a section, - / = the one before and after)"
 MENU_TIP = "The sections that do not fit the row: show one in the pane"
 BACK_TIP = "Back to what is selected on the canvas"
 

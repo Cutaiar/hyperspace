@@ -459,13 +459,28 @@ LOOP_KEY_ROWS = (
     ("CONTROL+Z", "edit.undo", "fire"), ("CONTROL+SHIFT+Z", "edit.redo", "fire"),
     ("HOME", "preset.home", "fire"),
 )
+# The number row shows the side pane's sections, in the tab row's order
+# (`ui_switcher.order`): 1–9 the first nine, 0 the tenth. - and =, the two
+# keys after 0, step to the section before and the one after, round the end:
+# they are what reaches a section past the tenth.
+TAB_KEYS = 10
+TAB_KEY_ROWS = (
+    *[(str((k + 1) % 10), f"ui.tab.{k}", "fire") for k in range(TAB_KEYS)],
+    ("MINUS", "ui.tab.prev", "fire"), ("EQUAL", "ui.tab.next", "fire"),
+)
+# The number row's factory rows before the sections took it, as (source,
+# target, op): 1–6 toggled the six rotation planes. A table that still holds
+# one has it dropped at load (`seed_factory`), which frees the key for its
+# section row; a plane row the owner put on any other control stays.
+RETIRED_KEY_ROWS: frozenset[tuple[str, str, str]] = frozenset(
+    (f"key:{p + 1}", f"shape.1.plane.{n}", "toggle") for p, n in enumerate(PLANES))
 # The factory key rows a table is given where the key is free (`seed_factory`).
 # No pad row is: a row that was never there may be one the owner deleted, and
 # an added row would come back every load.
 KEY_NEW_ROWS = (
     ("key:B", "tempo.tap", "fire", 1.0),
     ("key:SHIFT+B", "lfo.trigger", "fire", 1.0),
-    *[(f"key:{k}", pid, op, 1.0) for k, pid, op in LOOP_KEY_ROWS],
+    *[(f"key:{k}", pid, op, 1.0) for k, pid, op in (*LOOP_KEY_ROWS, *TAB_KEY_ROWS)],
 )
 
 # the legacy rate route: a push on a base of 0 lands the reference's
@@ -1090,7 +1105,7 @@ def keymap() -> list[Binding]:
         ("M", "audio.mic", "toggle"), ("K", "audio.play", "toggle"),
         ("G", "output.passthrough", "toggle"),
         ("B", "tempo.tap", "fire"), ("SHIFT+B", "lfo.trigger", "fire"),
-        *[(str(p + 1), f"shape.1.plane.{n}", "toggle") for p, n in enumerate(PLANES)],
+        *TAB_KEY_ROWS,
         *LOOP_KEY_ROWS,
     ]
     return [Binding(f"key:{k}", pid, op, *arg) for k, pid, op, *arg in rows]
@@ -1231,13 +1246,20 @@ def seed_factory(rows: Iterable[Binding], profile: str = "apc40"
     the APC40's (APC_NEW_ROWS), a reserved control's meta controller row
     when the table has none there (META_CONTROLS: Learn may not put one
     back), and the factory keys (KEY_NEW_ROWS). A row the owner put on one
-    of those controls is never touched. An APC40 row is added only where no
+    of those controls is never touched, but for the number row's old plane
+    rows (RETIRED_KEY_ROWS), which go first, each with a note, so the
+    sections' rows land on their keys. An APC40 row is added only where no
     MIDI row of the table is on its control (`Binding.overlaps`: an
     any-channel row the owner wrote by hand holds every track's pad); a key
     row only where no row holds its chord, however its modifiers are ordered.
     Idempotent. Returns (rows, a note per row added)."""
-    out = list(rows)
-    notes: list[str] = []
+    out, notes = [], []
+    for b in rows:      # DEBT: retired-key-rows-dropped-at-load
+        if (b.source, b.target, b.op) in RETIRED_KEY_ROWS:
+            notes.append(f"removed {b.source} → {b.target} (the number row shows the "
+                         "side pane's sections)")
+        else:
+            out.append(b)
     used = {b.source for b in out}
     midi = [b for b in out if b.is_midi]
     for source, target, op, value, label in APC_NEW_ROWS if profile == "apc40" else ():
