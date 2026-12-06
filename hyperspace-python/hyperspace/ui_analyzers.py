@@ -1,7 +1,8 @@
 """An analyzer device's body in GRAPH's side pane — the one place an analyzer
 is opened and edited, by clicking its node: what it listens to, whether it is
 the one a desk controls, its band preset, a meter per band, its master knobs,
-adding and removing a band, and the selected band's strip.
+the spectrogram with its bands over it, adding and removing a band, and the
+selected band's strip.
 
 The analysis is the engine's (`audio.Listener`, `AudioEngine.analyzer`); every
 control here is its shared meta param (`band.<id>.*`, `params.build_meta`), drawn
@@ -14,7 +15,8 @@ over the pane reaching it; adding or removing a band, or opening a preset, is a 
 there that holds the layout. A band preset is the library's (`patches/band/`) and
 lands on whichever analyzer opens it (`control.Control.load_preset`).
 
-Pure draw over the panel: which band's strip is open, per analyzer, is the
+The spectrogram is `ui_spectrogram`'s; its history is kept only while this pane
+draws it (`release`, from `ui_pane.left`). Pure draw over the panel: which band's strip is open, per analyzer, is the
 panel's `Control`'s (`Control.sel`), so a desk's band buttons and this pane agree.
 """
 
@@ -24,7 +26,7 @@ import json
 
 from imgui_bundle import imgui
 
-from . import tapers, ui, ui_fields, ui_fx, undo
+from . import tapers, ui, ui_fields, ui_fx, ui_spectrogram, undo
 from .analyzer import N_MAX
 from .bands import CEIL
 
@@ -110,6 +112,12 @@ def remove_band(panel, lst, i: int) -> bool:
     return True
 
 
+def release(panel) -> None:
+    """A frame's draw begins: an analyzer whose pane did not draw its spectrogram in the
+    last frame stops keeping its history (`ui_spectrogram.release`)."""
+    ui_spectrogram.release(panel, listed(panel))
+
+
 def listed(panel) -> list:
     """Every analyzer device's analysis this environment lists, in listed order."""
     find = getattr(getattr(panel, "audio", None), "listed", None)
@@ -160,6 +168,7 @@ def body(panel, device) -> None:
     imgui.separator()
     n = lst.chain.n
     k = selected(panel, lst.id, n)
+    ui_spectrogram.draw(panel, lst, k, lambda i: _sel(panel).__setitem__(lst.id, i))
     names = lst.chain.band_names
     imgui.set_next_item_width(-ui.button_w("+") - ui.button_w("−") - 16)
     changed, pick = imgui.combo("##band", k, names)

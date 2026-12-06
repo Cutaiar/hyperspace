@@ -50,7 +50,7 @@ def build_rig(tmp_path, renderer=None, audio=None):
     engine (audio.AudioEngine) the panel's audio is it, its analyzer devices'
     params declared; else a stand-in with the main analyzer alone."""
     ctx = imgui.create_context()
-    pctx = implot.create_context()      # the band editor plots (ui_bands.py)
+    pctx = implot.create_context()      # the spectrogram plots (ui_spectrogram.py)
     io = imgui.get_io()
     io.set_ini_filename("")             # no imgui.ini: a layout left in the cwd moves the panel
     io.display_size = imgui.ImVec2(820, 820)
