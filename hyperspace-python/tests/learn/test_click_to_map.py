@@ -103,8 +103,20 @@ def test_cannot_show_names_why_a_patch_cannot_show_a_param():
     # (the graph says whether a channel feeds the faces, `media`;
     # the retired `view.media` in the values says nothing)
     faces = {**v, "shape.1.faces": True}
-    assert cannot_show("pattern.1.media_alpha", faces, media=False) == "no media channel"
-    assert cannot_show("pattern.1.media_scale", faces, media=True) is None
+    assert cannot_show("pattern.1.media_alpha", faces, media=frozenset()) == "no media channel"
+    assert cannot_show("pattern.1.media_scale", faces, media=frozenset({"pattern.1"})) is None
+    assert cannot_show("pattern.2.media_scale", faces, media=frozenset({"pattern.1"})) == \
+        "no media channel"
+    # a pattern shows while any shape's faces are on; a shape's own params read its own switches
+    two = {**v, "shape.2.faces": True, "shape.2.lines": True}
+    assert cannot_show("pattern.1.mode", two) is None
+    assert cannot_show("shape.2.lines_alpha", two) is None
+    assert cannot_show("shape.1.lines_alpha", two) == "lines off"
+    # `ranked` hands the graph's media patterns to the rule as they are
+    params = [("pattern.1.media_alpha", "pattern"), ("pattern.2.media_alpha", "pattern")]
+    used, rest = ranked(params, faces, {}, set(), set(), media=frozenset({"pattern.1"}))
+    assert [pid for pid, _ in used] == ["pattern.1.media_alpha"]
+    assert rest == [("pattern", ["pattern.2.media_alpha"])]
     assert cannot_show("pattern.1.media_alpha", faces) is None        # no graph to ask: shown
     assert cannot_show("shape.1.points_alpha", v) is None
     assert cannot_show("shape.1.lines_alpha", v) == "lines off"

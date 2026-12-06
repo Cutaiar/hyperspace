@@ -11,8 +11,8 @@ from support.loadable import put
 from support.undo import boot as undo_boot
 from support.undo import settle
 
+from hyperspace import framewords, graphview, loadable, undo
 from hyperspace import graph as G
-from hyperspace import graphview, loadable, undo
 from hyperspace.library import LOADABLE
 
 from ._5 import FRAME0, run_of, wires_of
@@ -50,10 +50,11 @@ def test_an_edit_lands_through_the_section_as_one_undo_step_and_a_refusal_change
     # does not have is the one refusal)
     assert edit.unwire("scene", "output.1.image") == graphview.NO_SUCH_WIRE.format(
         wire="scene → output.1.image")
-    # a short-key placement is the wires it stood for once loaded, so
-    # a wire out of the effect is one more wire - the rest as it was
-    put(rig.home, "Placed", graph={"nodes": [{"kind": "effect", "file": "palette",
-                                              "after": "hands"}]})
+    # an effect on no wire: a wire out of it is one more wire - the rest as
+    # it was
+    put(rig.home, "Placed", graph={**framewords.FACTORY_SECTION,
+                                   "nodes": [*framewords.FACTORY_SECTION["nodes"],
+                                             {"kind": "effect", "file": "palette"}]})
     rig.lib.load(LOADABLE, "Placed")
     before = set(rig.loaded_patch.graph.spec.wires)
     assert edit.wire("palette.1", "output.1.hands") is None
@@ -131,8 +132,7 @@ def test_switch_over_the_channels_wires_the_patchs_first_eight_in_one_undo_step(
     assert not any(src == "channel.i" for src, _ in got)
     assert ("switch.1", "pattern.1.media") in got and ("channel.c", "pattern.1.media") not in got
     assert rig.reg["switch.1.select"].value == 3 and len(pushed) == 1
-    assert e.switch_channels("output.1.image") == (
-        "a switch over the channels goes into pattern.1.media")
+    assert e.switch_channels("output.1.image") == graphview.CHANNEL_SWITCH_REFUSAL
 
     # the switch, its nine wires and its `select` are one undo step
     rig, e, _ = free_rig(tmp_path / "undo", ("scene", "output.all.image"),

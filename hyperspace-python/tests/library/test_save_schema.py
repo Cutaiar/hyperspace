@@ -1,13 +1,11 @@
 """A save is always the current loadable schema, carrying both modulator
-families and the bins; files an older branch wrote load through the tool's
-lift, and a newer build's save is refused whole."""
+families and the bins, and a newer build's save is refused whole."""
 
 import json
 from pathlib import Path
 
+import frame_runs
 import pytest
-from lifted import lifted
-from support.loadable import boot
 from support.modulator_wiring import make_app
 
 from hyperspace import loadable, schema
@@ -16,12 +14,6 @@ from hyperspace.library import LibraryError
 V2, V3, V4 = "hyperspace.preset/2", "hyperspace.preset/3", "hyperspace.preset/4"
 V6 = "hyperspace.loadable/23"
 CLIP = "shared:loops/tunnel.mp4"
-# what the pattern family's code (a pattern, `/3`) and the media family's (one
-# view value, `/2`) wrote for the same state
-V3_ONLY = {"schema": V3, "name": "pattern", "units": {"camera.pan": "world"},
-           "values": {"seq.1.1": True, "seq.3.5": True, "env.1.attack": 0.4}}
-MEDIA_FREE = {"schema": V2, "name": "plain", "units": {"camera.pan": "world"},
-              "values": {"view.bright": 1.5}}
 
 
 
@@ -31,20 +23,15 @@ def app(tmp_path):
 
 
 def _under_scene(app, c: str | None) -> None:
-    """Channel `c` under the scene (None: none) as the GRAPH page lands an
-    old section's backdrop channel: a composite's `under`."""
+    """Channel `c` under the scene (None: none) by a composite at the run's
+    head, landed as the GRAPH page lands a frame."""
     from hyperspace import graph as G
 
     gs = app.loaded_patch.graph
     if c is None:
         gs.land(None)
         return
-    old = {"wires": [{"from": "frame", "to": "fx.image"},
-                     {"from": f"media.{c}", "to": "backdrop.image"}]}
-    # a GRAPH landing is a wired frame
-    from tools.migration import graphmigrate as M
-    from tools.migration import oldsection as O
-    section = M.wired_section(M.renamed(old), O.read(old))
+    section = frame_runs.section(backdrop=c)
     gs.land(G.read_graph(section), section)
 
 
@@ -75,14 +62,13 @@ def test_a_pattern_and_a_bin_save_as_6_and_round_trip(app):
     _pattern_and_bin(app)
     doc = app.loaded_patch.document("both")
     assert doc["schema"] == V6 and next(iter(doc)) == "schema"
-    # every value of both families, and the bins — and no retired id (the
-    # channel under the scene is the graph's wire)
-    from tools.migration import graphmigrate as M
+    # every value of both families, and the bins — and no id the registry
+    # does not hold (the channel under the scene is the graph's wire)
     # (the grip at its defaults, never used, is left out; a fractal's
     # settings are its `fractal` key's)
     assert doc["values"] == {k: v for k, v in reg.snapshot(part="patch").items()
                              if not k.startswith("grip.") and k not in loadable.FRACTAL_PIDS}
-    assert not [k for k in doc["values"] if M.retired(k)]
+    assert not [k for k in doc["values"] if k not in reg]
     assert doc[loadable.MEDIA_KEY] == {"channels": {"a": [CLIP]}}
     app.loaded_patch.save_as("both")
     # undo it all, then load
@@ -116,27 +102,6 @@ def test_a_newer_builds_save_is_refused_whole(app):
     lib._sync()
     with pytest.raises(LibraryError, match="git pull and uv sync"):
         lib.read("loadable", "both")
-
-
-def test_what_each_branch_wrote_loads_and_saves_as_6(app, tmp_path):
-    """The files the pattern family's code (a pattern, `/3`) and the media
-    family's (one view value, `/2`) wrote for the same state, lifted by the
-    tool, load with what they said and save the current schema with it."""
-    doc = dict(V3_ONLY)
-    assert doc["schema"] == V3
-    assert app.loaded_patch.load_doc(lifted(doc)) == []
-    reg = app.reg
-    assert reg["seq.1.1"].value is True and reg["seq.3.5"].value is True
-    assert reg["env.1.attack"].value == pytest.approx(0.4)
-    out = app.loaded_patch.document("pattern")
-    assert out["schema"] == V6 and out["values"]["seq.1.1"] is True
-    r = boot(tmp_path / "plain")
-    doc = dict(MEDIA_FREE)
-    assert doc["schema"] == V2
-    assert r.loaded_patch.load_doc(lifted(doc)) == []
-    assert r.reg["shape.1.bright"].value == pytest.approx(1.5)
-    out = r.loaded_patch.document("plain")
-    assert out["schema"] == V6 and out["values"]["shape.1.bright"] == pytest.approx(1.5)
 
 
 def test_a_media_value_is_saved_wherever_it_stands(app):

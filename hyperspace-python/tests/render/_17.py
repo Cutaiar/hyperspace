@@ -28,7 +28,7 @@ RANGES = {"x": (-20.0, 220.0), "y": (100.0, 350.0), "z": (-100.0, 100.0),
           "roll": (-90.0, 90.0), "pitch": (-60.0, 60.0), "yaw": (-45.0, 45.0)}
 
 # the eight states: each its output's wiring, `Thru`, every window's mutes on
-EIGHT = [Thru(scene=a, hands=b, through=c)
+EIGHT = [Thru(picture=a, hands=b, through=c)
          for a in (True, False) for b in (True, False) for c in (False, True)]
 
 

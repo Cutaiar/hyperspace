@@ -162,13 +162,13 @@ GONE_TARGETS = frozenset(("output.hold", "output.take", "output.drop"))
 # the clip-stop SAVE AS bar: a held empty bank pad saves into its slot
 RETIRED_ROWS: frozenset[tuple[str, str, str, float]] = frozenset(
     (f"note:{k}:{apc40.N_CLIPSTOP}", "preset.save_new", "hold", 1.0) for k in range(8))
-# T tidies GRAPH and 0 fits it: the old factory rows on them go, each with its words
+# T tidies GRAPH and 0 shows a section: the old factory rows on them go, each with its words
 RETIRED_KEY_ROWS: dict[tuple[str, str, str, float], str] = {
     ("key:T", "output.overlay", "toggle", 1.0):
         "T tidies the graph now: the overlay keeps the panel's toggle and the "
         "APC40's MASTER select",
     ("key:0", "audio.restart", "fire", 1.0):
-        "0 fits the graph now: the track restarts from the panel's AUDIO section",
+        "0 shows a section of the side pane now: the track restarts from the panel's AUDIO section",
 }
 # the theme bank is the loadable patch bank: any row on a theme param moves
 # to the patch param of the same slot

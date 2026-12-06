@@ -133,10 +133,17 @@ names, notes and labels left as they are), and `bindings` (a
 machine's `bindings.json`, or its old MIDI map, to `hyperspace.bindings/13`)
 — which only the tool, other tools and the tests import; nothing under `hyperspace/` does
 (`tests/library/test_old_files_refused.py`, `tests/library/test_machine_files_lifted.py`).
-A render or graph test builds its frame in today's words (`tests/frame_runs.py`:
-a run of effects between the scene and All outputs, or between the faces
-pattern and the shape's faces); the tests still built from the old words are
-DEBT `tests-build-wirings-from-old-words`.
+Every test outside the migration's own (each `*_lifted.py`, the ladder's, the
+refusals of an old file, the migration boundary, and `tests/lifted.py`, which
+lifts an old document for them) builds its frames and documents in today's
+words: `tests/frame_runs.py` (the factory look with a run of effects, the
+hands in the scene or laid another way, the scene's trail, a backdrop
+channel; `over` for a test's own wires, `as_saved` for a section as a save
+writes it), `tests/wiredframe.py` (what each window shows, as its output's
+wires; the hands through by `framewords.through_wires`), `tests/built.py`
+and `support/loadable.put` (a current-schema document only).
+`tests/contracts/test_tests_speak_current_words.py` keeps `tools.migration`
+to those tests by scanning every test module's imports, a helper's included.
 `devices.json` and `displays.json` have had one schema each. **The graph
 section is read in two places.** `graph.read_graph` reads only a wired
 frame in today's words and refuses anything else in words: a section with
@@ -528,14 +535,15 @@ output, the faces, the pattern's media layer, the backdrop, the history,
 the pipeline end). A node no path leads from to a sink is **unreached**
 (`graph.reaches`): kept in the loadable patch, drawn faint, never built. Branches
 are made once a frame at the size their consumer asks (`Frame.at(size)`,
-`Node.size_for(port, frame)`; the faces ask 1024², `pattern.1.media` its
-head's size, everything else the frame's) and shared. `shape.faces`
-unwired, or wired straight from `pattern`, draws per face with no extra
-pass; through effects from `pattern` it is the old ping-pong into the
-1024² `face_pic`; from anything else, that picture is `u_pic`. A source
-that reads nothing makes the faces show the pattern for that frame. A
-channel wired straight into `pattern.1.media` is plan 32
-byte for byte. A **switch** (`graph.SwitchNode`, eight `IMAGE` inputs,
+`Node.size_for(port, frame)`; the faces ask 1024², a pattern's `media` its
+head's size, everything else the frame's) and shared. A shape's `faces`
+unwired draw plain; wired straight from a pattern node they draw it per
+face with no extra pass; through effects from a pattern, or from anything
+else, the picture is painted into that shape's own 1024² target
+(`Renderer.face_pics`, by node id) and is `u_pic`. A source that reads
+nothing makes the faces show their pattern (none reached: the un-driven
+pattern) for that frame. A channel wired straight into a pattern's `media`
+is read raw. A **switch** (`graph.SwitchNode`, eight `IMAGE` inputs,
 `switch.<n>.select` declared by `params.declare_nodes`) passes its
 picked input through as a cut; `Graph.pulled(frame)` follows only the
 picks, so an unselected branch is not made and an unread channel is not
@@ -994,16 +1002,16 @@ slots past the first are `<node id>.slot.<k>` (`acid.1.slot.2`), the
 first its own ports (DEBT `effect-first-slot-is-the-effect`). Its params
 are read off their ids (`view.effect_owner`, within `node_owner`), so the
 canvas, the side panel, node mode and a patch's members need no table for
-it; a slot shows its effect's knobs. **The shape** is under the rule by
-its id: `shape.1` (a frame holds one: a second is refused in words,
-`graph.ONE_SHAPE`), its params `shape.1.<key>` — its form
+it; a slot shows its effect's knobs. **A shape** is under the rule by
+its id: `shape.<n>`, any number of them (`graph.ShapeAt`), declared by a
+wire naming one or by its entry, its params `shape.<n>.<key>` — its form
 (`shape.1.form`), look (`bright`, `depth4`, `points`, `lines`, their
 opacities, `screen_strokes`, `faces`, `faces_opacity`, `three_d`,
 `face_map`), spin (`plane.<P>`, `rate.<P>`, `phase.<P>`, `speed`,
 `rotate` its play switch, `reset_w`), placement (`scale`, `position.x`,
 `position.y`, `yaw`, `pitch`, `reset`) and fractal controls (`frac_*`) —
 read off the id (`view.node_owner`), so no table names its owner. Its
-state is a `view.ShapeState` in the store under `shape.1`
+state is a `view.ShapeState` in the store under its id
 (`view.shape_of`), `params.NODE_PARAMS["shape"]` its declaration: its
 form, look, spin (`ang`, `body`, `held`, `rate`, `planes`, `playing`;
 `ShapeState.integrate`, `angles` / `set_angles` the loadable patch's
@@ -1014,17 +1022,27 @@ the params read and write by their names — `zoom` (`scale`), `pan`
 (`position.*`, y down: the pose's y negated) and `yaw`, `pitch` (the
 quaternion of `geometry._turn3`'s turn; the angles last written kept
 beside it, `turned`, so a param reads back what it set: `view.Placed`,
-which a point cloud's `CloudState` is too). Every
-deck has it whatever its graph holds (`NodeParams.always`; DEBT
-`world-shape-is-a-singleton`): `params.build_patch` declares its params in
+which a point cloud's `CloudState` is too). Its params are declared in
 four sections (`_shape_look`, `_shape_spin`, `_shape_place`,
-`_shape_face_map`) in the registry's order, the media channels' between
-them — the order a save writes `values` in — and no load
-drops it; its params are no per-node params a load sorts against the graph
-(`params.is_node_param`). The renderer, `shapeframe`, `fractal`,
-`field.field` (its `place`), the app's mouse, dive and world step, the
-deck's undo framing (`deck.DiveFrame`) and the loadable patch's `state` →
-`shape.1` read the shape's state, never `ViewState` fields. **Its
+`_shape_face_map`, each over the node's id) while the graph holds the
+node (`loadable.GraphSection.names`), and go with it, found by their ids
+(`params.declare_nodes`, `node_of_param`: they are filed under the
+sections' groups, not `shape`). `shape.1` is every deck's whatever its
+graph holds (`NodeParams.always`, DEBT `fractal-dive-is-shape-1s`):
+`params.build_patch` declares it in the registry's order, the media
+channels' between its sections — the order a save writes `values` in —
+and its params are no per-node params. The renderer draws each shape from
+its own state (`Renderer.pose_shape` / `draw_posed` by `PosedShape.name`),
+and so do `shapeframe`, `field.field` (its `place`), the world step, the
+shape's panel (`ui_shape`, by the selected node's id) and its wireframe
+(`Renderer.want_wire`); the dive steps, the deck's undo framing
+(`deck.DiveFrame`) and the loadable patch's fractal settings and dive are
+`shape.1`'s (DEBT `fractal-dive-is-shape-1s`); a save writes every shape's
+spin pose under `state` by its id (`loadable.shape_states`). The graph's
+undo mark holds each shape's spin and each pattern's media phase beside
+the section (`loadable._Held`, equal to any other so a moving phase is no
+undo step), and an undone delete gives them back to the node it makes
+again. None reads `ViewState` fields. **Its
 copies** are an instancing node's, `instances.<n>` (any number, an id-rule
 node), whose params are `instances.<n>.<key>` (group `instances`) over its
 `view.InstancesState` in the store, declared while the graph holds the node
@@ -1053,22 +1071,24 @@ the canvas's) keep their ids, their owners in `graphview.OWNERS` and
 `patches._param_rows`, and their prefixes in `graph.PARAM_PREFIX` (DEBT `first-scene-is-named-bare`,
 `canvas-and-output-ownership-tables`).
 
-**The faces pattern** is under the rule by its id too: `pattern.1` (a
-frame holds one: a second is refused in words, `graph.ONE_PATTERN`; DEBT
-`world-pattern-is-a-singleton`), its media layer's input `pattern.1.media`,
-its params `pattern.1.<key>` — `mode` (the pattern, an index into
+**A faces pattern** is under the rule by its id too: `pattern.<n>`, any
+number of them (`graph.PatternAt`), its media layer's input
+`pattern.<n>.media`, its params `pattern.<n>.<key>` — `mode` (the pattern, an index into
 `patterns.MODES`), `mix`, `media_alpha`, `media_scale`, `media_path`,
 `media_amp`, `media_rate` and the eight inputs `mod.0` … `mod.7` (group
 `pattern`) — read off the id. Its state is a `view.PatternState` in the
-store under `pattern.1` (`view.pattern_of`, a fresh one while the graph
-holds no pattern node), `params.NODE_PARAMS["pattern"]` its declaration:
+store under its id (`view.pattern_of`, a fresh one for faces that read no
+pattern node), `params.NODE_PARAMS["pattern"]` its declaration:
 unlike the shape's, its params exist only while the graph holds the node
 (an entry `{"kind": "pattern"}` or a wire naming it,
-`loadable.GraphSection.names`), as any id-rule node's. The renderer reads it
-for the face program, the seed, the pattern clock and the swatches
-(`Renderer._face_uniforms`, `_speed`); the host integrates its media path
+`loadable.GraphSection.names`), as any id-rule node's. The renderer reads
+each pattern node's state for the faces that read it (the pattern their
+wires lead back to, `graph.Shape.pattern`, handed to the draw by
+`Shape.prepare`), its picture (`Renderer.pattern_pics`, by node id), its
+clock (`Renderer._pattern_clock`, one per node) and its panel's swatches
+(`Renderer.want_swatches`); the host integrates each media path
 (`ViewState.integrate`, `PatternState.media_phase`). Its panel is
-`ui_pattern.py`.
+`ui_pattern.py`, by the selected node's id.
 
 A continuous param has a **taper** (`tapers.py`): an integer position ↔
 value map, exact on every detent
@@ -1478,7 +1498,8 @@ is not live is dormant: its lane reads NaN and a route on it lets go
 | You move… | It becomes… | Writes |
 |---|---|---|
 | a panel widget | `Param.set_position` / `set` / `toggle` | base |
-| a key with a row (`B`, `⇧B`, `F`, `M`, `1–6`, …) | `Router.keys` → `routing.act` | base |
+| a key with a row (`B`, `⇧B`, `F`, `M`, …) | `Router.keys` → `routing.act` | base |
+| `1`–`9`, `0`, `-`, `=` | key rows (`routing.TAB_KEY_ROWS`) → `ui.tab.<n>`, `ui.tab.prev`, `ui.tab.next` → `ui_switcher.pick` / `step`: the side pane shows the n-th section of the tab row's order (`ui_switcher.order`, the ellipsis's sections after the row's), or the one before or after the one up, round the end | `ui.page` |
 | `R`, F1–F8, ⇧F1–F8 | key rows (`routing.LOOP_KEY_ROWS`): `shape.1.reset`, `preset.load.k` → `Project.load_slot`, `preset.save.k` → `Project.save_slot`. Only the first `params.F_KEYS` = 8 slots have keys | base (a trigger) |
 | ⌘Z / Ctrl+Z, with ⇧ | key rows → `edit.undo` / `edit.redo` → `undo.undo()` / `undo.redo()`, unless the stack is latched (row 753) | the bases and table parts that differ |
 | Home, or the APC40's OVERDUB | `preset.home` → `Project.home`: the show's `startup` loadable patch loads (the file's; nothing on the panel sets it since 2026-10-28) | a loadable patch load |
@@ -1905,7 +1926,7 @@ docstring has the rest.
 | `ui_shape.py` | the shape node's panel: what the side pane shows while the shape is selected on the canvas (`ui_graph._node_side` calls `draw` under the wireframe preview and the name line). Its sections, `SECTIONS`: **shape** (the cell count and names, `hero`; the shape menu, `Panel._shape_combo`; the view group's preset strip), **transform** (position, one XY pad drawn y-reversed so up on the pad is up on screen, `params.PAN_FLIP`; scale, yaw, pitch, reset), **spin** (the six planes one joined toggle group, the W planes at a third while they can do nothing, `held_w`; the play switch, the 4D reset, speed, each plane's rate and phase as knobs, two to a row; the rot group's preset strip), **look** (brightness, 4D depth, points, lines, faces, 3D, the opacities, screen strokes, what the faces show), **fractal** only while the form is a fractal (`is_fractal`: levels in, inside or out, the scale, `fractal_lines`; dive, detail, reach, near, Additive, To the top); any other param of the node under **other**. Its copies are an instancing node's panel's (`ui_instances.py`). Every value read through the registry by id; on the kit a form per section (`spec`), without it the stock widgets | `draw`, `SECTIONS`, `shown`, `spec`, `cells`, `hero`, `fractal_lines` | the same `##<param id>`s; every control inside the pane at every layout (`tests/panel/test_pane_fit.py::test_the_shapes_panel_stays_inside_the_pane_at_every_layout`); the fractal section only for a fractal (`tests/panel/test_shape_panel.py`) |
 | `ui_instances.py` | an instancing node's panel: what the side pane shows while an `instances.<n>` is selected on the canvas (`ui_graph._node_side` calls `draw` under the name line). Its section, `SECTIONS`: **copies** (the instances group's preset strip; what the copies are of, `of_line`; the count and Fit, and with more than one the layout and the motion, the amplitude, rate and phase while it moves, the spacing, a lattice's perspective); any other param of the node under **other**. Every value read through the registry by id; on the kit a form (`spec`), without it the stock widgets | `draw`, `SECTIONS`, `spec`, `cells`, `of_line` | the same `##<param id>`s; `tests/panel/test_instances_panel.py`, `tests/panel/test_fine_drag.py` |
 | `ui_pattern.py` | the faces pattern node's panel: what the side pane shows while `pattern.1` is selected on the canvas (`ui_graph._node_side` calls `draw` under the name line). Its sections, `SECTIONS`: **pattern** (the mix, the pattern group's preset strip, a chip per mode with a live swatch, the mode on show and its line, ‹ ›, the GLSL error or "Faces is off" with a **faces on** chip), **inputs** (the eight inputs, each with what it does in this mode, what drives it — `drivers` — or a "+ source" offer, `suggest`; **all neutral**), **media** (the layer's alpha, size, path, amp and rate); any other param of the node under **other**. Every value read through the registry by id | `draw`, `SECTIONS`, `drivers`, `suggest`, `neutral_all` | the same `##<param id>`s; `tests/panel/test_widgets_write_the_base.py`, `test_sinks_and_sources.py` |
-| `ui_switcher.py` | the side pane's view switcher on the kit (`ui_pane.draw` calls `bar` where the kit is there, else `_bar`): `TABS` as one TabsList of Lucide icons, the view's tab lifted with its icon in the one red, a tab's name and live words its tooltip, a dirty dot in its corner; `MENU` as one Select naming the view while it is one of them | `bar`, `height`, `ICONS` | every tab, the Select and each of its rows keep `##pane.<key>` / `##pane.sections` (`tests/panel/test_side_pane.py`) |
+| `ui_switcher.py` | the side pane's view switcher on the kit (`ui_pane.draw` calls `bar` where the kit is there, else `_bar`): `TABS` as one TabsList of Lucide icons, the view's tab lifted with its icon in the one red, a tab's name and live words its tooltip, a dirty dot in its corner; `MENU` as one Select naming the view while it is one of them; the number row's keys and `-` / `=` go through its order (`pick`, `step`) | `bar`, `height`, `ICONS`, `order`, `pick`, `step` | every tab, the Select and each of its rows keep `##pane.<key>` / `##pane.sections` (`tests/panel/test_side_pane.py`) |
 | `ui_strip.py` | a group's patch strip on the kit (`ui_loadable.strip` hands over where the kit is there): ◀ name ● ▶ one joined group, the dirty dot a segment of its own between the name and ▶ (plan 19 WP5), the actions flush right — save solid red while there is something to write — or on a row of their own where the pane is narrow; every behaviour `ui_loadable`'s (the list, the save-as field, the library calls, the devices-missing chip) | `strip` | the strip's rects recorded under the stock keys (`strip.<group>.<name|next|save|as|reset|new|dot>`); `tests/panel/test_patch_strip.py` |
 | `players.py` | the players, their duties, who holds which controller, on this Mac (plan 55) | `Players`, `Player`, `Duty`, `<home>/players.json` | a leaf; `deck.MetaController` turns a duty into a `Deck` and moves the pointers, `devices.qualifiers_of` names a pad's rows from it, and no patch or show holds any of it (`tests/routing/test_players.py`) |
 | `pointer.py` | which `Deck` a holder is on (plan 44 D5a) | `Pointer`, `Through` | a leaf, importing nothing of the package; `Through` is a plain attribute until its holder has a pointer, then reads the deck's field and refuses a write (`tests/routing/test_decks_and_pointers.py`) |

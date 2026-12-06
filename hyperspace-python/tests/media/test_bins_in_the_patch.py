@@ -87,7 +87,7 @@ def test_a_saved_patch_loads_its_bins_back_and_one_without_them_empties_every_bi
 
 
 def test_a_bad_entry_in_a_saved_bin_is_one_note_and_the_rest_loads(rig):
-    put(rig.home, "BAD", schema="hyperspace.preset/4",
+    put(rig.home, "BAD",
         media={"channels": {"a": ["shared:ok.png", "nonsense", None, "local:y.png"]}})
     assert rig.loaded_patch.load("BAD") == []
     assert rig.reg.media.channels["a"].bin[:4] == ["shared:ok.png", None, None, "local:y.png"]
@@ -109,7 +109,7 @@ def test_undoing_a_load_puts_the_bins_back(tmp_path):
     m = r.reg.media
     m.assign("a", 0, "shared:before.png")
     settle(r)
-    put(r.home, "NEW", schema="hyperspace.preset/4",
+    put(r.home, "NEW",
         media={"channels": {"a": ["shared:after.png"]}})
     r.loaded_patch.load("NEW")
     frames(r)

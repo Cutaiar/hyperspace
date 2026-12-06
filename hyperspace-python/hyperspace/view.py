@@ -717,7 +717,7 @@ class SegmentState:
 
 @dataclass(eq=False)
 class ShapeState(Placed, writes.Observed):
-    """The shape node's state (`shape.1.*`: `params.NODE_PARAMS["shape"]`),
+    """A shape node's state (`shape.<n>.*`: `params.NODE_PARAMS["shape"]`),
     stored in `ViewState.nodes` under its id and read once a frame by the
     renderer: which shape (`form`), its look, its spin, its placement (a
     `world.Pose`), its fractal controls and, inside a fractal, its dive.
@@ -725,9 +725,9 @@ class ShapeState(Placed, writes.Observed):
     The placement is `pose`: its scale, its position (world units, y up)
     and its orientation (the pose's pair of quaternions, qL = qR: a 3D
     turn), what the world places its object by (`world.World.sync`). The
-    params read it by their names (`Placed`): `zoom` (`shape.1.scale`),
-    `pan` (`shape.1.position.x/.y`, y positive down) and `yaw`, `pitch`
-    (`shape.1.yaw`, `.pitch`).
+    params read it by their names (`Placed`): `zoom` (`<id>.scale`),
+    `pan` (`<id>.position.x/.y`, y positive down) and `yaw`, `pitch`
+    (`<id>.yaw`, `.pitch`).
 
     The spin is a 4D turn of its own, apart from the pose: the six plane
     angles `ang`, which `integrate` moves at `speed` × `RATE` × `rate`
@@ -894,19 +894,19 @@ class ShapeState(Placed, writes.Observed):
         self.held = False
 
 
-def shape_of(view) -> ShapeState:
-    """The shape node's state in `view`'s store (`ViewState.nodes`, `SHAPE`)."""
-    return view.nodes[SHAPE]
+def shape_of(view, name: str = SHAPE) -> ShapeState:
+    """Shape node `name`'s state in `view`'s store (`ViewState.nodes`)."""
+    return view.nodes[name]
 
 
 @dataclass
 class PatternState:
-    """The faces pattern node's values (`pattern.1.*`: `params.declare_nodes`),
+    """A faces pattern node's values (`pattern.<n>.*`: `params.declare_nodes`),
     read once a frame by the renderer (`ViewState.nodes`, `pattern_of`):
     `mode` the pattern (an index into `patterns.MODES`, 0 the flat fill), `mix`
     the flat ↔ pattern blend, `mod` the eight pattern inputs
-    (`pattern.1.mod.<k>`, 1.0 the un-driven look), and the media layer over
-    the pattern — the picture wired into `pattern.1.media` — at `media_alpha`,
+    (`pattern.<n>.mod.<k>`, 1.0 the un-driven look), and the media layer over
+    the pattern — the picture wired into `pattern.<n>.media` — at `media_alpha`,
     `media_scale` wide (face-UV units: the face spans 1.0), moving on the
     path `media_path` (0 still, 1 orbit, 2 figure-8, 3 sway:
     `params.MEDIA_PATHS`) `media_amp` from the face centre at `media_rate`
@@ -925,19 +925,19 @@ class PatternState:
     mod: list[float] = field(default_factory=lambda: [1.0] * N_MOD)
 
 
-def pattern_of(view) -> PatternState:
-    """The faces pattern node's state in `view`'s store (`ViewState.nodes`,
-    `PATTERN`); a fresh one — the un-driven pattern, its layer at its
-    defaults — while the graph holds no pattern node."""
-    got = getattr(view, "nodes", {}).get(PATTERN)
+def pattern_of(view, name: str | None = PATTERN) -> PatternState:
+    """Pattern node `name`'s state in `view`'s store (`ViewState.nodes`); a
+    fresh one — the un-driven pattern, its layer at its defaults — while
+    the graph holds no such node (`name` None: no pattern at all)."""
+    got = getattr(view, "nodes", {}).get(name) if name is not None else None
     return got if got is not None else PatternState()
 
 
 @dataclass
 class ViewState(writes.Observed):
-    """The deck's live look: the node store (`nodes`: the shape node's
-    `ShapeState` under `shape.1`, the faces pattern's `PatternState` under
-    `pattern.1`, each camera's `CameraState`, each instancing node's
+    """The deck's live look: the node store (`nodes`: each shape node's
+    `ShapeState` under its id, `shape.1` always there, each faces pattern's
+    `PatternState`, each camera's `CameraState`, each instancing node's
     `InstancesState`, and every other node's) — what the renderer reads."""
 
     # each node's state by the id its params hang under (the shape's
@@ -971,8 +971,8 @@ class ViewState(writes.Observed):
 
     def integrate(self, dt: float) -> None:
         """Each frame's phases: every node's that moves on its own — the
-        shape's spin (`ShapeState.integrate`), each instancing node's motion,
-        the faces pattern's media path.
+        shapes' spins (`ShapeState.integrate`), each instancing node's motion,
+        each faces pattern's media path.
 
         The copies' motion and the media path are integrated
         here and not as t × rate in the draw — a step on a rate changes the

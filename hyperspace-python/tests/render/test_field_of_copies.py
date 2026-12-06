@@ -706,7 +706,6 @@ def test_zero_instances_still_runs_the_history_and_the_effects(ctx):
     frames fade over the empty scene); the ghost hands and the dim run; every frame ends on its
     target."""
     from hyperspace.fx import FxState
-    from hyperspace.graph import Wiring
     from hyperspace.render import Renderer
 
     # a generator on an empty scene: the frame is not black
@@ -720,7 +719,7 @@ def test_zero_instances_still_runs_the_history_and_the_effects(ctx):
 
     # the echoes (a tracer)
     r = Renderer(ctx)
-    with_echoes(r, Wiring())
+    with_echoes(r, frame_runs.section())
     r.fx.state.values["trail.1"]["level"] = 0.8
     H._inst_frames(ctx, r, [1, 1, 1], spin=0.2)                    # fill the history
     trail = [H._inst_frames(ctx, r, [0], t0=2.1 + k / 30)[..., :3] for k in range(3)]

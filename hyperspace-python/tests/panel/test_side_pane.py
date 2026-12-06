@@ -8,7 +8,7 @@ from imgui_bundle import imgui
 from support.ui_pane import _click_view, _only, _spills, _st, _tall_driver
 from support.ui_shell import build_rig, frame
 
-from hyperspace import ui, ui_graph, ui_pane
+from hyperspace import routing, ui, ui_graph, ui_pane, ui_switcher
 from hyperspace.ui import PAGE_KEYS
 
 from ._3 import SECTION_IDS, inside, pane, pane_rig  # noqa: F401
@@ -158,6 +158,30 @@ def test_the_row_holds_what_its_width_allows_and_the_ellipsis_the_rest(w, kept):
     assert shown + rest == list(ui_switcher.order())
     assert len(shown) == kept
     assert (rest == []) == (len(shown) == len(ui_pane.KEYS))
+
+
+def test_the_number_row_picks_a_section_and_minus_and_equal_step_round_them(pane):  # noqa: F811
+    r, d = pane
+    whole = ui_switcher.order()
+    rows = {b.source: b.target for b in routing.keymap() if b.target.startswith("ui.tab.")}
+    assert rows == {**{f"key:{(n + 1) % 10}": f"ui.tab.{n}" for n in range(routing.TAB_KEYS)},
+                    "key:MINUS": "ui.tab.prev", "key:EQUAL": "ui.tab.next"}
+    # 1 is the first tab, 0 the tenth: the row's own order, the menu's sections after
+    for n in (3, 0, min(routing.TAB_KEYS, len(whole)) - 1):
+        r.reg[f"ui.tab.{n}"].fire()
+        d.run(d.wait(2))
+        assert ui_pane.showing(r.panel) == whole[n], n
+    # = and - walk every section, round the end, back to where they began
+    r.reg["ui.tab.0"].fire()
+    seen = []
+    for _ in whole:
+        r.reg["ui.tab.next"].fire()
+        d.run(d.wait(2))
+        seen.append(ui_pane.showing(r.panel))
+    assert seen == [*whole[1:], whole[0]]
+    r.reg["ui.tab.prev"].fire()
+    d.run(d.wait(2))
+    assert ui_pane.showing(r.panel) == whole[-1]
 
 
 @pytest.mark.slow

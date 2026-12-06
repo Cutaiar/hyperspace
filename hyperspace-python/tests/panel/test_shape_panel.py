@@ -11,6 +11,8 @@ from hyperspace import ui, ui_fields, ui_graph, ui_pane, ui_shape
 from hyperspace.geometry import shape_index
 from panel._1 import shape_page, shape_pane
 
+S = "shape.1"
+
 
 def test_the_faces_opacity_shows_only_while_the_faces_are_on(tmp_path, monkeypatch):
     with shape_page(tmp_path, monkeypatch) as (r, d):
@@ -28,9 +30,9 @@ def test_selecting_the_shape_shows_its_state_in_sections_under_the_wireframe(tmp
     with shape_pane(tmp_path, monkeypatch) as (r, d):
         assert ui_pane.showing(r.panel) == "selection"
         assert r.panel.graph_selected == "render:shape.1"
-        assert ui_shape.shown(r.panel) == ("shape", "transform", "spin", "look")
+        assert ui_shape.shown(r.panel, S) == ("shape", "transform", "spin", "look")
         # every section's params, by id, in the pane
-        for pid in ("shape.1.form", *ui_shape.TRANSFORM, *ui_shape.SPIN, "shape.1.bright",
+        for pid in ("shape.1.form", *ui_shape.ids(S, ui_shape.TRANSFORM), *ui_shape.ids(S, ui_shape.SPIN), "shape.1.bright",
                     "shape.1.depth4", "shape.1.points", "shape.1.lines", "shape.1.three_d",
                     "shape.1.screen_strokes", "shape.1.face_map"):
             d.rect(pid)                                     # drawn (raises if not)
@@ -50,17 +52,17 @@ def test_selecting_the_shape_shows_its_state_in_sections_under_the_wireframe(tmp
 
 def test_the_fractal_section_shows_only_while_the_shape_is_a_fractal(tmp_path, monkeypatch):
     with shape_pane(tmp_path, monkeypatch) as (r, d):
-        assert not ui_shape.is_fractal(r.panel)
-        assert not any(pid in d.rects for pid in ui_shape.FRACTAL)
+        assert not ui_shape.is_fractal(r.panel, S)
+        assert not any(pid in d.rects for pid in ui_shape.ids(S, ui_shape.FRACTAL))
         r.reg["shape.1.form"].set(shape_index("Menger sponge"))
         d.run(d.wait(3))
-        assert ui_shape.shown(r.panel) == ("shape", "transform", "spin", "look", "fractal")
-        for pid in ui_shape.FRACTAL:
+        assert ui_shape.shown(r.panel, S) == ("shape", "transform", "spin", "look", "fractal")
+        for pid in ui_shape.ids(S, ui_shape.FRACTAL):
             d.rect(pid)
         assert d.rect("shape.1.face_map")[1] < d.rect("shape.1.frac_dive")[1]
         r.reg["shape.1.form"].set(shape_index("24-cell"))
         d.run(d.wait(3))
-        assert not any(pid in d.rects for pid in ui_shape.FRACTAL)
+        assert not any(pid in d.rects for pid in ui_shape.ids(S, ui_shape.FRACTAL))
 
 
 def test_a_click_on_a_shape_panel_control_writes_its_param(tmp_path, monkeypatch):
@@ -78,13 +80,13 @@ def test_the_fractal_words_say_how_deep_the_view_is_and_what_a_grab_holds(tmp_pa
     from types import SimpleNamespace
     with shape_page(tmp_path, monkeypatch) as (r, _d):
         r.reg["shape.1.form"].set(shape_index("Menger sponge"))
-        assert ui_shape.fractal_lines(r.panel, None)[1:] == [
+        assert ui_shape.fractal_lines(r.panel, S, None)[1:] == [
             "0 levels in · scale " + f"{r.reg['shape.1.scale'].value:.2f}",
             "outside: a grab holds the shape"]
         deep = SimpleNamespace(path=[0, 1], inside=True)
-        assert ui_shape.fractal_lines(r.panel, deep)[0] == "Menger sponge"
-        assert ui_shape.fractal_lines(r.panel, deep)[1].startswith("2 levels in")
-        assert ui_shape.fractal_lines(r.panel, deep)[2] == "inside: a grab holds the space"
+        assert ui_shape.fractal_lines(r.panel, S, deep)[0] == "Menger sponge"
+        assert ui_shape.fractal_lines(r.panel, S, deep)[1].startswith("2 levels in")
+        assert ui_shape.fractal_lines(r.panel, S, deep)[2] == "inside: a grab holds the space"
 
 
 def test_a_select_on_the_shapes_panel_keeps_clear_of_every_label(tmp_path, monkeypatch):
@@ -119,7 +121,7 @@ def test_a_select_on_the_shapes_panel_keeps_clear_of_every_label(tmp_path, monke
 
 def test_the_spin_section_draws_its_rates_and_phases_as_knobs_two_to_a_row(tmp_path, monkeypatch):
     with shape_pane(tmp_path, monkeypatch) as (r, d):
-        ids = (*ui_shape.RATE_IDS, *ui_shape.PHASE_IDS)
+        ids = (*ui_shape.ids(S, ui_shape.RATE_KEYS), *ui_shape.ids(S, ui_shape.PHASE_KEYS))
         assert all(ui_fields.is_knob(r.panel, pid) for pid in ids)
         rects = [d.rect(pid) for pid in ids]
         # the knob is the control's rect: round, not a slider's full-width track

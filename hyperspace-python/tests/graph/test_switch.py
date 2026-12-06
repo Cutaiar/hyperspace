@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from lifted import lifted
+from built import patch
 from support.faces_view import faces_view
 from support.graph_faces import _draw, _faces, _fbo, _px
 from support.graph_faces import _renderer as faces_renderer
@@ -15,10 +15,10 @@ from support.graph_switch import BLUE, Still, _centre, _empty, _media, _rgba
 from hyperspace import graph as G
 from hyperspace.outputs import Switches, View
 from hyperspace.view import SHAPE, ShapeState, SwitchState
-from tools.migration.graphmigrate import wired_wiring
 
 RED, GREEN = (255, 0, 0), (0, 255, 0)
 SWITCH = {"kind": "switch"}
+HANDS = {"kind": "hands", "laid": "over"}
 HUE = {"hueturn": 2}
 HUE_ON = {"hueturn.2": {"on": True, "mix": 1.0}}
 
@@ -44,7 +44,7 @@ def _renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values=None):
         st.values[name if "." in name else f"{name}.1"].update(v)
     spec = G.read_graph(section(*pairs, nodes=nodes), effects=set(st.specs))
     assert not spec.notes, spec.notes
-    r.wiring = wired_wiring(spec.wiring())
+    r.wiring = spec.wiring()
     return r
 
 
@@ -131,7 +131,7 @@ def test_the_switch_shows_its_selected_input_and_its_ground_when_off(ctx):
     w = spec.wiring()
     assert G.Wire("channel.a", "switch.1.in1") in w.wires and G.Wire("switch.1", "pattern.1.media") \
         in w.wires
-    g = G.build_graph([View(Switches(), (64, 48))], wired_wiring(w))
+    g = G.build_graph([View(Switches(), (64, 48))], w)
     sw = g.nodes["switch.1"]
     assert isinstance(sw, G.SwitchNode)
     assert sw.inputs["in1"] is g.nodes["channel.a"] and sw.inputs["in3"] is g.nodes["channel.c"]
@@ -209,12 +209,11 @@ def test_a_route_drives_select_and_goes_dormant_when_the_switch_goes(ctx):
                c=Still(_rgba(16, 9, BLUE)))
     view = faces_view(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)})
     app = _app(m, view)
-    doc = {"schema": "hyperspace.preset/5", "name": "lfo-switch",
-           "values": {"switch.1.select": 2},
-           "graph": section(("channel.a", "switch.1.in1"),
-                            ("channel.b", "switch.1.in2"), ("channel.c", "switch.1.in3"),
-                            ("switch.1", "output.1.image"), nodes=[SWITCH])}
-    app.loaded_patch.load_doc(lifted(doc))
+    doc = patch("lfo-switch", values={"switch.1.select": 2},
+                graph=section(("channel.a", "switch.1.in1"),
+                              ("channel.b", "switch.1.in2"), ("channel.c", "switch.1.in3"),
+                              ("switch.1", "output.1.image"), nodes=[HANDS, SWITCH]))
+    app.loaded_patch.load_doc(doc)
     assert app.reg["switch.1.select"].value == 2
     one = app.lfos[0]
     one.shape, one.rate, one.depth = SHAPES.index("square"), 1.0, 1.0
@@ -240,11 +239,10 @@ def test_a_route_drives_select_and_goes_dormant_when_the_switch_goes(ctx):
     m = _media(a=Still(_rgba(16, 9, RED)))
     view = faces_view(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)})
     app = _app(m, view)
-    doc = {"schema": "hyperspace.preset/5", "name": "two", "values": {"switch.2.select": 1},
-           "graph": section(("channel.a", "switch.2.in1"),
-                            ("switch.2", "output.1.image"),
-                            nodes=[{"kind": "switch", "instance": 2}])}
-    assert app.loaded_patch.load_doc(lifted(doc)) == []
+    doc = patch("two", values={"switch.2.select": 1},
+                graph=section(("channel.a", "switch.2.in1"), ("switch.2", "output.1.image"),
+                              nodes=[HANDS, {"kind": "switch", "instance": 2}]))
+    assert app.loaded_patch.load_doc(doc) == []
     route = Binding("lfo:0", "switch.2.select", "push", 0.25)
     app.router.table.bindings.append(route)
     m.assign("a", 0, "file:/fake/a.png")
@@ -270,12 +268,13 @@ def _instance(file: str, n: int) -> dict:
 
 def test_a_branch_reading_nothing_leaves_the_faces_the_pattern(ctx):
     """The channel feeding the faces has nothing (an empty
-    slot), or loses its feed mid-show: the faces show the pattern that
-    frame — the faces-unwired frame — never black."""
-    s = _faces(mode=2)
+    slot), or loses its feed mid-show: the faces show the un-driven pattern
+    that frame (they read no pattern node) — the faces-unwired frame of a
+    pattern at its defaults — never black."""
+    s = _faces()
     unwired = _draw(ctx, faces_renderer(ctx, _media()), s)[0]
     assert unwired[..., :3].max() > 40
-    pairs = [("media.a", "hueturn.2.image"), ("hueturn.2", "shape.1.faces")]
+    pairs = [("channel.a", "hueturn.2.image"), ("hueturn.2", "shape.1.faces")]
     r = faces_renderer(ctx, _media(), pairs, [_instance("hueturn", 2)], HUE, HUE_ON)
     (got,) = _draw(ctx, r, s)
     assert np.array_equal(got, unwired) and r.face_error == "" and r._pic is None

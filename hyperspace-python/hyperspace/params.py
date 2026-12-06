@@ -904,11 +904,12 @@ def part_of_id(pid: str, group: str | None = None) -> str | None:
     """`part_of` by id alone: `group` is the param's, else the id's first
     segment (every group's ids start with it but the bank's, `preset`) — but
     a per-node param (`is_node_param`: a node's own, or a keyed node's black
-    is clear) and the shape's (`shape.1.<key>`, filed under the sections that
+    is clear) and a shape's (`shape.<n>.<key>`, filed under the sections that
     show it) are the patch's whatever their node."""
     if pid in SHARED_META_IDS:
         return "shared_meta"
-    if group is None and (is_node_param(pid) or node_owner(pid) == SHAPE):
+    if group is None and (is_node_param(pid)
+                          or (node_owner(pid) or "").partition(".")[0] == SHAPE_KIND):
         return "patch"
     group = pid.partition(".")[0] if group is None else group
     for name, groups in PARTS.items():
@@ -1550,7 +1551,17 @@ def declare_nodes(r: Registry, kind: str, names: Iterable[str]) -> list[str]:
     ids = {sid: node_ids(kind, sid) for sid in want}
     keep = {pid for got in ids.values() for pid in got}
     changed: list[str] = []
-    for p in [p for p in r if p.group == group and p.id not in keep]:
+
+    def gone(p) -> bool:
+        # (a kind whose params are filed under other groups — the shape's
+        # sections — is found by its node: `node_of_param`)
+        if p.id in keep:
+            return False
+        if p.group == group:
+            return True
+        sid = node_of_param(p.id)
+        return sid is not None and store_kind(sid) == kind and sid not in want
+    for p in [p for p in r if gone(p)]:
         r.remove(p.id)
         changed.append(p.id)
     for sid in [s for s in store if store_kind(s) == kind and s not in want]:
@@ -1836,38 +1847,38 @@ _SHAPE_KEYS = ("form", "bright", "speed", "depth4", *(f"plane.{n}" for n in PLAN
                "face_map")
 
 
-def _shape_look(r: Registry, st: ShapeState) -> None:
+def _shape_look(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
     """The shape's look: which shape (`form`), its brightness, speed and 4D
     depth, the planes that spin, its points, lines and their opacities,
     the strokes' space, the fractal section, its faces, the 3D switch and
     the spin's play switch (`rotate`)."""
     g = "view"
     fmt_speed = lambda x: "stop" if x <= 0 else f"{x:.3f}" if x < 1 else f"{x:.2f}"
-    r.enum(f"{SHAPE}.form", "Shape", *_attr(st, "form"), [s.name for s in SHAPES],
+    r.enum(f"{sid}.form", "Shape", *_attr(st, "form"), [s.name for s in SHAPES],
            group=g)
-    r.continuous(f"{SHAPE}.bright", "Brightness", *_attr(st, "bright"),
+    r.continuous(f"{sid}.bright", "Brightness", *_attr(st, "bright"),
                  taper=tapers.T_BRIGHT, fmt=tapers.fmt_gain, group=g)
-    r.continuous(f"{SHAPE}.speed", "Speed", *_attr(st, "speed"),
+    r.continuous(f"{sid}.speed", "Speed", *_attr(st, "speed"),
                  taper=tapers.T_SPEED, fmt=fmt_speed, group=g)
-    r.continuous(f"{SHAPE}.depth4", "4D depth", *_attr(st, "depth4"),
+    r.continuous(f"{sid}.depth4", "4D depth", *_attr(st, "depth4"),
                  taper=tapers.T_DEPTH, fmt=lambda x: f"{x:.2f}", group=g)
     for p, name in enumerate(PLANES):
-        r.toggle(f"{SHAPE}.plane.{name}", name, *_item(lambda: st.planes, p), group=g,
+        r.toggle(f"{sid}.plane.{name}", name, *_item(lambda: st.planes, p), group=g,
                  tip=f"Rotate in the {name} plane")
-    r.toggle(f"{SHAPE}.points", "Points", *_attr(st, "points"), group=g)
-    r.toggle(f"{SHAPE}.lines", "Lines", *_attr(st, "lines"), group=g)
+    r.toggle(f"{sid}.points", "Points", *_attr(st, "points"), group=g)
+    r.toggle(f"{sid}.lines", "Lines", *_attr(st, "lines"), group=g)
     # A mix on each of the two layers, at 1 (the picture unmixed);
     # patch params, modulatable
-    r.continuous(f"{SHAPE}.points_alpha", "Points opacity", *_attr(st, "points_alpha"),
+    r.continuous(f"{sid}.points_alpha", "Points opacity", *_attr(st, "points_alpha"),
                  lo=0.0, hi=1.0, fmt=lambda v: f"points {v:.2f}", group=g,
                  tip="The points' opacity: 1 draws them as they always were, 0 not at all.")
-    r.continuous(f"{SHAPE}.lines_alpha", "Lines opacity", *_attr(st, "lines_alpha"),
+    r.continuous(f"{sid}.lines_alpha", "Lines opacity", *_attr(st, "lines_alpha"),
                  lo=0.0, hi=1.0, fmt=lambda v: f"lines {v:.2f}", group=g,
                  tip="The lines' opacity: 1 draws them as they always were, 0 not at all.")
     # Off: strokes in world space, × the zoom; on: screen space, a fixed
     # pixel weight. A performance switch like shape.1.lines: in the loadable patch,
     # routable and modulatable
-    r.toggle(f"{SHAPE}.screen_strokes", "Screen strokes", *_attr(st, "screen_strokes"),
+    r.toggle(f"{sid}.screen_strokes", "Screen strokes", *_attr(st, "screen_strokes"),
              group=g,
              tip="Off: the edges and the dots are drawn in world space — they grow and "
                  "shrink with the shape as you zoom. On: screen space — they keep the "
@@ -1876,17 +1887,17 @@ def _shape_look(r: Registry, st: ShapeState) -> None:
     # persisted params, so undo, the dirty dot and a patch export hold them, but
     # a loadable patch writes them in the shape's state, under its `fractal`
     # key, only for a fractal (`loadable.FRACTAL_KEY`), never in its values
-    r.continuous(f"{SHAPE}.frac_detail", "Detail", *_attr(st, "frac_detail"), lo=0.35, hi=3.0,
+    r.continuous(f"{sid}.frac_detail", "Detail", *_attr(st, "frac_detail"), lo=0.35, hi=3.0,
                  log=True, fmt=lambda v: f"{v:.2f}×", group=g,
                  tip="A fractal only. How much detail it shows: higher splits each cell "
                      "smaller on screen, so more cells and more edges (up to the frame's "
                      "budget, then coarser); lower, fewer. 1 is the fractal's own.")
-    r.continuous(f"{SHAPE}.frac_far", "Reach", *_attr(st, "frac_far"), lo=-1.5, hi=2.0,
+    r.continuous(f"{sid}.frac_far", "Reach", *_attr(st, "frac_far"), lo=-1.5, hi=2.0,
                  fmt=lambda v: f"{v:+.2f} oct", group=g,
                  tip="A fractal only. How far into it cells are drawn, in octaves of "
                      "distance past its own reach: up, deeper and denser; down, only "
                      "what is near. 0 is the fractal's own.")
-    r.continuous(f"{SHAPE}.frac_near", "Near", *_attr(st, "frac_near"), lo=-1.0, hi=1.0,
+    r.continuous(f"{sid}.frac_near", "Near", *_attr(st, "frac_near"), lo=-1.0, hi=1.0,
                  fmt=lambda v: f"{v:+.2f} oct", group=g,
                  tip="A fractal only. How near the eye a cell comes before it dissolves, in "
                      "octaves: up, cells pass closer; down, they fade sooner. 0 is the "
@@ -1896,7 +1907,7 @@ def _shape_look(r: Registry, st: ShapeState) -> None:
     # each), signed — a velocity on the shape's scale that `fractal.step` integrates
     # and re-roots, so an LFO, a hand or a knob on it dives without end. Saved
     # and routable as the section's others are (`loadable.FRACTAL_KEY`)
-    r.continuous(f"{SHAPE}.frac_dive", "Dive", *_attr(st, "frac_dive"), lo=-2.0, hi=2.0,
+    r.continuous(f"{sid}.frac_dive", "Dive", *_attr(st, "frac_dive"), lo=-2.0, hi=2.0,
                  fmt=lambda v: f"{v:+.2f} levels/s", group=g,
                  tip="A fractal only. Dives in (up) or climbs out (down), in levels a "
                      "second, about the middle of the screen, for as long as it is "
@@ -1908,31 +1919,31 @@ def _shape_look(r: Registry, st: ShapeState) -> None:
         st.zoom, st.pan = 1.0, [0.0, 0.0]
         st.dive.reset()
 
-    r.trigger(f"{SHAPE}.frac_top", "To the top", to_the_top, group=g,
+    r.trigger(f"{sid}.frac_top", "To the top", to_the_top, group=g,
               tip="A fractal only. Out of every cell at once: the whole shape, centred, "
                   "at zoom 1 — its turn kept.")
-    r.toggle(f"{SHAPE}.frac_additive", "Additive", *_attr(st, "frac_additive"), group=g,
+    r.toggle(f"{sid}.frac_additive", "Additive", *_attr(st, "frac_additive"), group=g,
              persist=False, modulatable=False,
              tip="A fractal only. Off: its lines and faces are sorted far to near on "
                  "the CPU, as every shape's are. On: its cells are drawn on the GPU, "
                  "unsorted, and add up where they overlap.")
-    r.toggle(f"{SHAPE}.faces", "Faces", *_attr(st, "faces"), group=g,
+    r.toggle(f"{sid}.faces", "Faces", *_attr(st, "faces"), group=g,
              tip="Translucent fills on the true 2-faces, under the wireframe. "
                  "First build per shape takes a moment (extraction is cached).")
-    r.continuous(f"{SHAPE}.faces_opacity", "Faces opacity", *_attr(st, "faces_opacity"),
+    r.continuous(f"{sid}.faces_opacity", "Faces opacity", *_attr(st, "faces_opacity"),
                  lo=0.0, hi=1.0, fmt=lambda v: f"faces {v:.2f}", group=g,
                  tip="The faces' opacity: 0 the faint see-through fill, up to 1 opaque. "
                      "Opaque faces hide what is behind them — the far faces, lines and "
                      "points — and show their pattern as colour.")
-    r.toggle(f"{SHAPE}.three_d", "3D", *_attr(st, "three_d"), group=g,
+    r.toggle(f"{sid}.three_d", "3D", *_attr(st, "three_d"), group=g,
              tip="Hold the fourth dimension: a 4D shape keeps the 4D pose it has and "
                  "turns on as a rigid 3D body (XY, XZ, YZ); the W planes stop until it goes "
                  "off, and the shape goes on in 4D from where it is. A 3D shape has no W "
                  "planes either way.")
-    r.toggle(f"{SHAPE}.rotate", "Rotate", *_attr(st, "playing"), group=g)
+    r.toggle(f"{sid}.rotate", "Rotate", *_attr(st, "playing"), group=g)
 
 
-def _shape_spin(r: Registry, st: ShapeState) -> None:
+def _shape_spin(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
     """The shape's spin: each plane's rate and phase, and the 4D spin's reset."""
     # rate multiplies dt·speed·RATE[p]; signed so a lane can spin a plane
     # backwards, and as wide as the reference's plane drive (ROT_RATE_MAX).
@@ -1944,12 +1955,12 @@ def _shape_spin(r: Registry, st: ShapeState) -> None:
     g = "rot"
     fold = lambda a: math.remainder(a, 2 * math.pi)   # ±π stay put, the rest folds
     for p, name in enumerate(PLANES):
-        r.continuous(f"{SHAPE}.rate.{name}", f"{name} rate", *_item(lambda: st.rate, p),
+        r.continuous(f"{sid}.rate.{name}", f"{name} rate", *_item(lambda: st.rate, p),
                      lo=-ROT_RATE_MAX, hi=ROT_RATE_MAX, fmt=lambda v: f"{v:+.2f}×", group=g, widget="knob",
                      tip=f"Rotation rate multiplier for the {name} plane; negative reverses. "
                          "Route an audio lane here (routing.py) to drive the plane.")
     for p, name in enumerate(PLANES):
-        r.continuous(f"{SHAPE}.phase.{name}", f"{name} phase",
+        r.continuous(f"{sid}.phase.{name}", f"{name} phase",
                      (lambda p=p: fold(st.ang[p])),
                      (lambda v, p=p: st.ang.__setitem__(p, v)),
                      lo=-math.pi, hi=math.pi, wrap=True,
@@ -1964,11 +1975,11 @@ def _shape_spin(r: Registry, st: ShapeState) -> None:
 
     def reset_w():
         for p, name in w_planes:
-            r[f"{SHAPE}.rate.{name}"].set(0.0)
+            r[f"{sid}.rate.{name}"].set(0.0)
             st.ang[p] = 0.0
         st.body = None            # the pose the 3D switch folded in
 
-    r.trigger(f"{SHAPE}.reset_w", "Reset 4D spin", reset_w, group=g,
+    r.trigger(f"{sid}.reset_w", "Reset 4D spin", reset_w, group=g,
               tip="Stop the XW, YW and ZW planes (rate 0) and turn them back to 0°: "
                   "the shape's 4D pose at its origin. The other planes keep turning.")
 
@@ -1977,7 +1988,7 @@ def _shape_spin(r: Registry, st: ShapeState) -> None:
 SHAPE_PLACE_GROUP = "transform"
 
 
-def _shape_place(r: Registry, st: ShapeState) -> None:
+def _shape_place(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
     """The shape's placement: its scale, turn and position (its pose), and
     the reset of its spin and placement."""
     g = SHAPE_PLACE_GROUP
@@ -1987,14 +1998,14 @@ def _shape_place(r: Registry, st: ShapeState) -> None:
     # a fader at noon and a level hand all sit at 1× — and the range's span
     # (log: 0.005 … 200, 15.3 octaves) is the unit a push's depth is measured
     # in
-    r.continuous(f"{SHAPE}.scale", "Scale", *_attr(st, "zoom"), lo=0.005, hi=200.0, log=True,
+    r.continuous(f"{sid}.scale", "Scale", *_attr(st, "zoom"), lo=0.005, hi=200.0, log=True,
                  fmt=lambda v: f"{v:.2f}×" if v >= 0.1 else f"{v:.3f}×", group=g)
     # the scale and the position are the shape's pose (`view.Placed`, what the
     # world places it by) — the hands stay where the performer is and
     # only the shape grows or moves. The position is in world units, the
     # shape's unit circumradius (y positive down). The turn and the
     # position are declared by the one helper a point cloud's pose is
-    _turn_params(r, st, lambda k: f"{SHAPE}.{k}", lambda w: w, g,
+    _turn_params(r, st, lambda k: f"{sid}.{k}", lambda w: w, g,
                  "Where the shape sits in the world, in shape radii (the shape's own "
                  "size): x right, y down. The hands do not move.", place="position",
                  turn_widget="knob")
@@ -2006,13 +2017,13 @@ def _shape_place(r: Registry, st: ShapeState) -> None:
         st.zoom, st.pan = 1.0, [0.0, 0.0]
         st.dive.reset()           # back out of a self-similar shape (fractal.py)
 
-    r.trigger(f"{SHAPE}.reset", "Reset view", reset_view, group=g,
+    r.trigger(f"{sid}.reset", "Reset view", reset_view, group=g,
               tip="Reset rotation phases, orbit, zoom and pan.")
 
 
-def _shape_face_map(r: Registry, st: ShapeState) -> None:
+def _shape_face_map(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
     """How the shape's faces show a picture wired into them (`face_map`)."""
-    r.enum(f"{SHAPE}.face_map", "Faces show", *_attr(st, "face_map"), FACE_MAPS, group="view",
+    r.enum(f"{sid}.face_map", "Faces show", *_attr(st, "face_map"), FACE_MAPS, group="view",
            tip="How a picture wired into the faces sits on the shape: per face, every "
                "face carries the whole picture and it turns with the shape; screen, "
                "the faces are windows onto one picture that stays still while the "
@@ -2021,10 +2032,10 @@ def _shape_face_map(r: Registry, st: ShapeState) -> None:
 
 def _shape_params(r: Registry, name: str, st: ShapeState) -> None:
     """The shape node's params, every section in order (`_SHAPE_KEYS`)."""
-    _shape_look(r, st)
-    _shape_spin(r, st)
-    _shape_place(r, st)
-    _shape_face_map(r, st)
+    _shape_look(r, st, name)
+    _shape_spin(r, st, name)
+    _shape_place(r, st, name)
+    _shape_face_map(r, st, name)
 
 
 # ---- the composites' under alpha ----
@@ -2484,9 +2495,10 @@ class NodeParams:
     params: Callable[[Registry, str, Any], None] | None = None
     sid: Callable[[str], str] = lambda name: name
     group: str = ""
-    # the nodes of the kind every deck has, whatever its graph holds (the
-    # shape's one: DEBT world-shape-is-a-singleton): declared with the
-    # registry, kept by every load, their params no per-node params
+    # the nodes of the kind every deck has, whatever its graph holds
+    # (`shape.1`, the one the deck's own controls and the dive are on):
+    # declared with the registry, kept by every load, their params no
+    # per-node params
     always: tuple[str, ...] = ()
 
 
@@ -2506,6 +2518,7 @@ NODE_PARAMS: dict[str, NodeParams] = {
     KEY_GROUP: NodeParams(KeyState, _KEY_KEYS, _key_param, sid=key_state_id),
     CLOUD_GROUP: NodeParams(CloudState, _CLOUD_KEYS, params=_cloud_params),
     COMPOSITE_GROUP: NodeParams(CompositeState, ("under_alpha",), _composite_param),
+    # DEBT: fractal-dive-is-shape-1s
     SHAPE_KIND: NodeParams(ShapeState, _SHAPE_KEYS, params=_shape_params, always=(SHAPE,)),
     PATTERN_GROUP: NodeParams(PatternState, PATTERN_KEYS, params=_pattern_params),
     CAMERA_GROUP: NodeParams(CameraState, CAMERA_KEYS, params=_camera_params),
