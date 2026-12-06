@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.3 — 2026-12-03
+## v1.3 — 2026-12-05
 
 ### Panel
 
@@ -27,6 +27,12 @@
 - The control window costs about a third less CPU a frame (median 5.8 → 3.9 ms on a busy patch): the panel keeps what hasn't changed and draws in C++, ⌘Z's bookkeeping only looks for changes on a frame where something was written, and the pane's switcher and footer are cheaper; nothing on screen moves; restart after pulling (#502, #506, #510, #512)
 - A launch with no startup patch opens on a turning hypercube instead of black, laid out tidy and clean; nothing is written to the library until you save (#560)
 - The side pane says which section it's showing as its title, over one row of icon tabs that holds as many sections as the pane is wide, the rest under a … tab; the sections ▾ dropdown is gone (#562)
+- Start the app from Raycast with one command, in rig or laptop mode; a second press brings the running app forward instead of starting another, even when pressed twice at once (#516, #568)
+- Select the shape on GRAPH for its own panel — shape, transform, spin, look, fractal and copies — and the VIEW, rotation, camera and fractal pages are gone; Reset world moves to HANDS (#577, #611)
+- A selected node opens with one name line: a breadcrumb link to its section, one controllers menu ("point here") and a kind tag, in place of the stack of chips (#582)
+- Clicking the Leap, the analyzer, an output or the master / band / output / hands group goes straight to its section, and with nothing selected the side pane is empty (#576, #581)
+- Every node's params in the side pane, and the Kinect pane, draw as full slider fields, selects and switches with whole labels instead of clipped inline rows (#571)
+- The floating Players window and the O key are gone; the board lives in the PLAYERS section (#588)
 
 ### Displays
 
@@ -78,12 +84,30 @@
 - No `[library] path` means no library: nothing is ever saved into `~/Hyperspace`, saves are refused in words and SYSTEM shows "library: none set — saves are off"; old library folders left in `~/Hyperspace` are flagged in red, and `tools/move_library.py` now moves them aside into `old-local-library-<date>-<time>/` (#480)
 - Loading a patch with no units marker now says which route depths it rescaled (old → new), instead of changing them silently; a save writes the marker (#468)
 - The app reads only the current file schemas (`hyperspace.loadable/13`, `hyperspace.patch/4`, `hyperspace.install/1`): older patches, fragments and installs are refused untouched and point to `tools/migrate_library.py`; run `tools/migrate_library.py --apply` and update both Macs together (#539)
+- Every node now has a numbered id (`switch.1`, `acid.1.mix`, `hands.1.alpha`, `shape.1.scale`), and the app reads only the current form of patches, installs, `bindings.json`, `config.toml`, `hands.json` and surfaces — older files are refused in words; quit both Macs and run `tools/migrate_library.py --apply` once (#597, #598, #599, #600, #601, #602, #604, #605, #606, #607, #608)
+
+### Tempo
+
+- Tempo sits on GRAPH's head as one block: a tap pad with the BPM on it that taps on the press, its border the beat light, ⌘-click to type a tempo, + / − (a tenth with ⇧), a meter picker and one (#578, #610)
+- Time signatures: pick 3/4, 5/4, 7/8, 12/8 and more; LFO bar divisions and sequencer spans follow the meter, and the sequencer grows to 16 steps with ◀ / ▶ paging on the APC; restart after pulling (#610)
+- A new patch starts with no LFOs — add them from GRAPH's picker; an LFO's editor is its node, and the LFO page is gone (#578)
+
+### Analyzers
+
+- Audio interfaces are devices: every input channel of an interface such as the Scarlett 18i20 or BlackHole 16 can be listened to (#590)
+- Any number of analyzers, each listening to chosen channels of an interface (or mic, file or mix) and named for its use (`kick`, `vox`); their lanes appear by name in the route picker, and SYSTEM lists them under their interface (#591, #593)
+- Select an analyzer to see its meters, drive, dynamics and trim and a band picker with + / −; its knobs have their own undo stack (#593, #595)
+- Spawn the Scarlett 18i20 or FL Studio via BlackHole 16 group for the interface plus one analyzer per input in one go; removing the group leaves them running (#592)
+- Many analyzers stay cheap: all of them run in one pooled step, one FFT per tapped channel (#594)
+- The analyzer's eleven band presets are ordinary band presets: "Analyzer patch" (APC40 clip rows 2–3 under SHIFT) loads one, STOP ALL CLIPS reloads it, and the scene combo is gone (#596)
+- Loading a band preset keeps its own band layout instead of the default Balanced preset's centres overwriting it (#603)
 
 ### Routes
 
 - Base chase: while `deck.chase` is held, the performer's motion goes into the base, so on release the look stays where you left it; one undo step per hold (#356)
 - A preset can no longer route onto a meta param (rig tuning such as `master.gain`): Learn, ROUTING and GRAPH don't offer one, a saved row drops at load with a note, and `tools/meta_routes.py` lists what a library would lose (#371)
 - `deck.chase`, `totem.*` and `poi.*` join the preset keys as controls no preset can route to; your own key, pad and desk rows on them still work (#388)
+- A route can be gated on a pad button so it acts only while the button is held; the new `kinetic-clutch` preset uses the DualSense Edge's back buttons as clutches for gyro turning and 4D spin (#574)
 
 ### Gamepad
 
@@ -105,6 +129,7 @@
 - A generic MIDI desk such as the DDJ-FLX4 learns at full resolution: Learn listens for a moment, then a 14-bit fader becomes an `abs14` row, a jog a `rel64` / `rel` row, anything else `abs` as before; notes and the APC40 still learn at once; not yet tried on a real FLX4 (#438)
 - Learn ▸ Learn Player 1–4 ▸ a controller learns from that one controller, named by model or port ("DDJ-FLX4"); **Any desk** is the old Learn desk, and a plugged-in controller nobody holds is listed greyed (#438)
 - Idle lights: give a MIDI desk `idle = { lights = "ddj-flx4" }` (or `idle = true` on the APC40) in `config.toml` and its LEDs play a `wave` or `breathe` animation after 30 s untouched (`after`), go dark the moment you touch it, and stay off while Rekordbox (`yield_to`) is open (#464)
+- A generic desk such as the DDJ-FLX4 learns its knobs and faders by being played, so node mode fills it, with 14-bit faders at full resolution (#570)
 
 ### Graph
 
@@ -133,6 +158,11 @@
 - The canvas ground is a dot grid that thickens and thins smoothly as you zoom, instead of ruled lines (#557)
 - The crossfade is one line on GRAPH's head: a fixed-width fader between the two decks, each saying whether it's on air — click one to look at it, and red now marks the deck you're looking at; **fade** and copy on air are icons, and Turbo Tidy is a pill like the rest (#563)
 - Experiment: with `[trackpad] multitouch = true` in `config.toml`, one trackpad gesture pans and zooms GRAPH at once; off by default, read at launch (#561)
+- A pick from the add menu comes up under the pointer and stays in hand until a click puts it down, lighting the cable it would splice into; Esc puts it down unspliced (#583)
+- Expanded nodes draw wires from their own ports, port groups fold like accordions, and a pin is lit only while a wire is drawn on it; the all ports / patched only chips are gone (#569)
+- No placeholder lines or through wires: an unwired node stays off the canvas until wired or picked, a switched-off effect stays on its own cables, and nodes outside the patch wear a lock (#572)
+- The picture behind the nodes is a Canvas node, fed by output 1 by default; wire any picture into it, and its on, alpha (now 0.75) and fit are its own rows (#579, #589)
+- Composites replace the backdrop: each composite has its own `under_alpha`, and the backdrop node is gone (#601)
 
 ### Effects
 
@@ -159,6 +189,8 @@
 - A narrow, soft matte keeps its edges on the Mac's GPU too, and an empty wired frame says "no graph: nothing is wired" again (#534, #535)
 - New **Octaves** field node: sums Perlin noise across 1–8 octaves (**Scale**, **Octaves**, **Roughness**, **Drift**, **Out** value / flow) for layered bumps and finer detail; runs with nothing wired in, shifts or warps when fed a field and takes a field on **Roughness**; example `field-octaves` (#542)
 - Palette shows its colours as pictures: a hue **wheel** for compress, and **dots**, a gradient **bar** or grading **wheels** for gradient, with a swatch book of 9 palettes; drag a handle or move it with two fingers on the trackpad, and **sliders** brings back the old rows (#550, #551)
+- The FX page and the master effects switch and mix (`fx.on`, `fx.mix`) are gone: each effect runs on its own switch and mix (#577)
+- An effect's strip is dimmed only while a switch holds it dark; a cause elsewhere in the panel gets an amber notice with a chip that fixes it (#573)
 
 ### Shapes
 
@@ -170,6 +202,7 @@
 - An endless dive: **Dive** (`view.frac_dive`, −2 … +2 levels a second), the fractal section's first slider, goes in forever or climbs back out to the whole shape; inside a fractal, zoom and turn act about the middle of the screen and the dive settles on its cell, so the screen stays full; saved with the patch, and an LFO, hand or knob can drive it (#474)
 - Inside a dive, a pan's framing is saved with the patch, and ⌘Z while a dive runs takes back one edit at a time, framing included (#474)
 - A new shape, the snub icosidodecadodecahedron (shape 109, last in Star polyhedra): a star polyhedron sized by the plastic number, its pentagram faces filled once and only its 60 corners dotted; restart after pulling, and a patch saved with it shows an error on a build from before it (#498, #499)
+- A Faces opacity slider takes the faces from the faint see-through fill to fully opaque with facet shading, hiding what is behind them; at 0 saved looks are unchanged (#580)
 
 ### Media
 
@@ -184,6 +217,8 @@
 - Select a Kinect's node on GRAPH and the side pane drives it by hand — tilt, LED, IR brightness, video off / colour / infrared, exposure, restart and reconnect, and near / far / centre / step / mirror for this run — with its telemetry and a top-down radar of what it reads; not yet tried on a real Kinect (#513)
 - The Kinect fits a live body skeleton in a worker process (tick **fit a body** in the Kinect pane to see the front-view skeleton, its state and term weights) and a new **Body mask** (`bodymask`) node wires a joint polygon (hands and feet, shoulders and hips, hands and shoulders, or head, hands and feet) into any cut's mask with `quad`, `grow`, `feather` and `invert`; demo patch `loadable/kinect/kinect-body` (#548)
 - Per-patch Kinect crop quads: add rectangles in the Kinect pane's **crop** section (saved on the patch's cloud node) to hide furniture or walls behind them in the sensor's space so the body fit keeps tracking a seated or leaning person; the on-air patch's quads take effect on the next frame, and the radar draws them as red lines with hidden dots in blue (#549)
+- Media channels are nodes the patch owns: a patch starts with one, more are spawned and deleted like any node, and a channel can be grouped and saved in a patch with its bin (#584, #585)
+- A selected channel's side pane is its whole editor — picture, a 16-cell bin, transport and sound, and the library as a picker — and the MEDIA page is gone: missing media is a chip on GRAPH's head and NDI send is on OUTPUT (#586, #587)
 
 ### Hands
 
@@ -247,6 +282,10 @@
 - Kinect body and crops: `skeleton.py` and `bodytrack.py` (`BodyTracker` worker process), `graph.BodyMaskAt`, `params.declare_bodymasks`, `tools/kinect_profile.py` / `kinect_record.py` / `body_replay.py`, and `crops.py` (`crops.limits` / `cut` / `keep`, `graph.CloudAt.crop`, `app.on_air_crops`) (#548, #549)
 - `ui_palette.py` draws Palette's views, writing bases through `ui_fields._write_norm` + `undo.by_hand`, and `pinch.natural()` reports macOS natural scrolling (#550, #551); `Menu.search` and `menu.SEARCH_ROWS` make a searchable menu, with `ui_graph.ADD_KEY` (#554); `LoadedPatch.default()` lands the `hypercube` look (#560); `ui_switcher.split` and `SHOWN` (#562)
 - The patch dialogs use `portable_file_dialogs`, and ImFileDialog with its `ctypes` loader and texture scrub is gone (#553); the deck row's ids are `graph.duplicate`, `.save_as` and `.save_to` (#564); `multitouch.py` reads the private `MultitouchSupport.framework` (`DEBT: private-multitouch`) (#561); `tests/host/test_leaving.py` holds that ⌘Q runs the loop's teardown (#555)
+- The world model's id rule and one node-state store: `view.ID_RULE_KINDS`, `view.node_name`, `ViewState.nodes`, `view.EffectState`, `ghost.GhostState` and `view.ShapeState` with its placement as a `world.Pose` (#604, #605, #606, #608, #612)
+- What is plugged in is called the environment (a DECISIONS row), and plan 99 designs analyzers as environment devices (#565, #566); `audio.Bus`, `devices.AudioInDevice` / `AnalyzerDevice`, `analyzer_pool.Pool`, `deck.DeviceStacks`, `interfaces.py` and `tools/interface_groups.py --library` (#590, #591, #592, #593, #594, #595)
+- Every old-form reader moves into `tools/migration/` (`oldsection.py`, `bindings.py`, `machine.py`, `leftovers.py`), and the app keeps only today's (#597, #598, #599, #600, #602, #607); `desk_shape.py` keeps heard desk shapes in `<home>/desk-shapes.json` (#570)
+- Mandelbrot's clock sweep gets its own 480 s timeout (#609), and `.gitignore` covers `hyperspace-python/.claude/` (#567)
 
 ## v1.2 — 2026-11-02
 
