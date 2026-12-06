@@ -2140,14 +2140,14 @@ def _camera_params(r: Registry, name: str, st: CameraState) -> None:
                      "the default camera's.")
     r.continuous(f"{name}.yaw", f"Camera {n} yaw",
                  *_orbit_cell(st, lambda o: o.yaw, lambda o, v: setattr(o, "yaw", v)),
-                 lo=-math.pi, hi=math.pi, wrap=True,
+                 lo=-math.pi, hi=math.pi, wrap=True, widget="knob",
                  fmt=lambda v: f"{math.degrees(v):.0f}°", group=g,
                  tip="Where the camera stands round its target, still looking at it: 0° in "
                      "front. Turns the camera, not the shape (the shape's own yaw is "
                      "shape.1.yaw).")
     r.continuous(f"{name}.pitch", f"Camera {n} pitch",
                  *_orbit_cell(st, lambda o: o.pitch, lambda o, v: setattr(o, "pitch", v)),
-                 lo=-CAMERA_PITCH_MOST, hi=CAMERA_PITCH_MOST,
+                 lo=-CAMERA_PITCH_MOST, hi=CAMERA_PITCH_MOST, widget="knob",
                  fmt=lambda v: f"{math.degrees(v):.0f}°", group=g,
                  tip="How high the camera stands over its target, looking at it: 0° level; "
                      "up to just short of straight down.")
