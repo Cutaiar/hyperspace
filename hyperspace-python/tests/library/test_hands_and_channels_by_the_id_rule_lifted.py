@@ -54,7 +54,7 @@ def _sixteen():
 
 def test_a_sixteen_names_every_hands_node_and_its_params_and_a_channels_by_the_rule():
     out = M.forward(_sixteen(), {}).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/25"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/26"
     sec = out["graph"]
     # hands 1 was there with no entry: its entry declares it now, first of the hands
     # and the scene its camera (`cameraids`)

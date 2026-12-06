@@ -104,6 +104,8 @@ SURFACE = {
     ("graph", "world"): ({"aligned"},
                          "a point cloud is drawn at its world pose: the world's offset on it"),
     ("ghost", "world"): ({"Pose", "quat_of"}, "the hands' calibration is their world pose"),
+    ("fractal", "world"): ({"qlog", "quat_of"},
+                           "a dive turns the shape's world pose: its orientation"),
     ("render", "poi"): ({"*"}, "LISTED, should not cross: the guide's state, an experiment's"),
     ("render", "poi_guide"): ({"PoiGuide"}, "LISTED, should not cross: drawn over the outputs"),
 }

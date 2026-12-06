@@ -1888,14 +1888,14 @@ def _crosses_out(view, box, off, sid: str) -> bool:
     nothing."""
     sh = shape_of(view, sid)
     d = sh.dive
-    held = (sh.pose, sh.turned, d.z, d.w, d.seen, d.settled,
+    held = (sh.pose, sh.turned, d.seen, d.settled,
             np.array(getattr(d, "frame", np.zeros(4)), dtype=np.float64))
     try:
         fractal.centre(sh, None, off, eye=view)
         return not fractal.wants_inside(sh, box, shapeframe.drawn_offset(sh))
     finally:
         sh.pose, sh.turned = held[0], held[1]
-        d.z, d.w, d.seen, d.settled, d.frame = held[2:]
+        d.seen, d.settled, d.frame = held[2:]
 
 
 def _dive_of(shape):

@@ -27,8 +27,10 @@ LOADABLE_KIND = "hyperspace.loadable"
 # `master.*`; every picture of an effect its slot, `acid.1.slot.1` the first,
 # the effect node `acid.1` its knobs alone; a placed node's pose by its pose
 # params, `<node>.position.*` and `<node>.orientation.*`, no yaw, pitch or
-# pan; a shape's spin saved as its quaternion pair, `state.<shape>.spin`)
-SAVE_VERSION = 25
+# pan; a shape's spin saved as its quaternion pair, `state.<shape>.spin`; a
+# saved dive's place along z and its turn in its shape's pose params, the dive
+# keeping only its path, its place along w, its room placement and framing)
+SAVE_VERSION = 26
 SAVE_SCHEMA = f"{LOADABLE_KIND}/{SAVE_VERSION}"
 # the loadable patch's bus cuts, `graph.BusCuts`'s JSON
 BUS_KEY = "bus"

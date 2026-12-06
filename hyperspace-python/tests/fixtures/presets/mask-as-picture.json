@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/25",
+ "schema": "hyperspace.loadable/26",
  "name": "mask-as-picture",
  "note": "plan 39 T2's proof preset (a test fixture, never a factory preset): the still on channel a made a mask by its brightness (matte.key 0.95, feathered 4 px: the white disc passes) and the mask wired straight into All outputs (channel.a → matte.image, matte → output.all.image) — white where it passes, black elsewhere (decision 2, hand check AJ.6)",
  "values": {

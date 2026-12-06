@@ -1,8 +1,8 @@
 """The loadable patch: one file that holds everything a performance moment is.
-A save writes ``hyperspace.loadable/25`` (`SAVE_SCHEMA`), and a load reads
+A save writes ``hyperspace.loadable/26`` (`SAVE_SCHEMA`), and a load reads
 that schema only.
 
-  {"schema": "hyperspace.loadable/25", "name": "TRIP", "note": "…",
+  {"schema": "hyperspace.loadable/26", "name": "TRIP", "note": "…",
    "values": {id: base, …},            the patch part (params.PARTS)
    "routes": [row, …],                 the performer rows (routing.Binding)
    "desk":   [row, …],                 the APC40's patch layer (routing.Binding)
@@ -1552,15 +1552,21 @@ class LoadedPatch:
             return None
         if fractal.spec_of(vd[0].form) is None:
             return None
-        return vd[1].to_json(SHAPES[int(vd[0].form)].name)
+        return vd[1].to_json(SHAPES[int(vd[0].form)].name, float(vd[0].pose.position[3]))
 
     def _land_dive(self, doc, sid: str) -> str:
         """The file's dive onto shape `sid`'s (`fractal.Dive.from_json`): the
-        top when it names none; what was refused, said."""
+        top when it names none; what was refused, said. The place along the
+        fourth axis it carries goes onto the shape's pose while it lands
+        inside, else that place is 0."""
         vd = self._view_dive(sid)
         if vd is None:
             return ""
-        shape, dive = vd
+        said = self._dive_into(doc, sid, *vd)
+        fractal.set_w(vd[0], fractal.w_of(doc) if vd[1].inside else 0.0)
+        return said
+
+    def _dive_into(self, doc, sid: str, shape, dive) -> str:
         # the shape drawn now, or the one this load landed (the param's base:
         # a route may hold the live shape elsewhere) — a dive is saved for the
         # shape drawn, and lands on whichever of the two it names
