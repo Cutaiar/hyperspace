@@ -883,7 +883,7 @@ HOVERS: dict[str, str] = {
               "a hands layer."),
     "layer": "The hands drawn alone, to lay over a picture or put through effects.",
     "guide": "The hands' labels and tethers, laid over last and never bent.",
-    "cloud": ("Points from a cloud device you pick on its menu — a shape with only "
+    "cloud": ("Points from the cloud device you pick for it — a shape with only "
               "vertices: wire it into a scene to see it."),
     "backdrop": "Lays the scene over a picture, at backdrop alpha.",
     "pattern": ("What the faces show unless a picture is wired into them, and its media "
@@ -961,7 +961,7 @@ def wanted_windows(spec, bus_cuts=None) -> list[int]:
     return sorted(want)
 
 
-# a point cloud's device pick (its node's menu, `set_cloud_device`)
+# a point cloud's device pick (its side pane and its node's menu, `set_cloud_device`)
 CLOUD_DEVICE_SAID = "{cloud}: {device}"
 CLOUD_NO_SUCH = "no {cloud} node in this patch"
 CLOUD_CROP_SAID = "{cloud}: {n} crop quads"
@@ -7138,6 +7138,26 @@ def cloud_devices(edit: Edit) -> list[str]:
     section's, `GraphSection.renderer`: `edit.render` is its last graph.)"""
     r = getattr(edit.graph, "renderer", None)
     return list(rgraph.cloud_roles(getattr(r, "cloud_source", None)))
+
+
+def cloud_device(edit: Edit, name: str) -> str:
+    """The role cloud node `name` names ("" none, or no such node)."""
+    spec = getattr(edit.graph, "spec", None)
+    return next((str(c.device or "") for c in (getattr(spec, "clouds", None) or ())
+                 if c.name == name), "")
+
+
+def cloud_device_choices(edit: Edit, name: str) -> tuple[list[str], int]:
+    """Cloud node `name`'s device as a pick: the roles to offer and the index
+    of the one it names. `cloud_devices`, then a role the node names that
+    this Mac does not list (kept, so the pick shows what the patch says),
+    then "" (none), always last."""
+    now = cloud_device(edit, name)
+    roles = cloud_devices(edit)
+    if now and now not in roles:
+        roles.append(now)
+    roles.append("")
+    return roles, roles.index(now)
 
 
 def set_cloud_device(edit: Edit, name: str, device: str) -> str | None:

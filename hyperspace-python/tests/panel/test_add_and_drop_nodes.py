@@ -75,6 +75,23 @@ def test_the_picker_offers_every_effect_file_and_each_cloud_device():
     assert graphview.cloud_devices(graphview.Edit(graph=NS(renderer=None))) == []
 
 
+def test_a_cloud_device_pick_offers_the_listed_roles_the_named_one_and_none():
+    devs = [NS(kind="cloud", role="scan"), NS(kind="kinect", role="room")]
+
+    def edit(*clouds):
+        return graphview.Edit(graph=NS(renderer=NS(cloud_source=devs), spec=NS(clouds=clouds)))
+
+    named = edit(NS(name="cloud", device="room"), NS(name="cloud.2", device=""))
+    assert graphview.cloud_device(named, "cloud") == "room"
+    assert graphview.cloud_device_choices(named, "cloud") == (["scan", "room", ""], 1)
+    assert graphview.cloud_device_choices(named, "cloud.2") == (["scan", "room", ""], 2)
+    # a role the patch names that this Mac does not list stays in the pick, and none is last
+    away = edit(NS(name="cloud", device="stage"))
+    assert graphview.cloud_device_choices(away, "cloud") == (["scan", "room", "stage", ""], 2)
+    assert ui_graph.cloud_device_names(["scan", "stage", ""], ["scan", "room"]) == [
+        "scan", ui_graph.CLOUD_DEVICE_ABSENT.format(role="stage"), "none"]
+
+
 def test_an_envelope_added_or_removed_is_one_undo_step_through_its_bank(bank_rig):  # noqa: F811
     """The SEQ page's chips (add_env, remove_env) are one undo step each, and
     × asks nothing."""

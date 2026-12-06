@@ -5505,8 +5505,7 @@ def render_node_menu(panel, n, m: ui_menu.Menu) -> None:
     if kind == "cloud":
         # the device it draws, named by hand (nothing is picked when a
         # device connects): this Mac's cloud devices, and none
-        now = next((c.device for c in (getattr(e.graph.spec, "clouds", None) or ())
-                    if c.name == name), "") if e.graph is not None else ""
+        now = graphview.cloud_device(e, name)
         with m.sub(CLOUD_DEVICE_ITEM):
             for role in [*graphview.cloud_devices(e), ""]:
                 m.item(role or "none", lambda role=role: _render_said(
@@ -5725,6 +5724,8 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
         imgui.pop_text_wrap_pos()
     if isinstance(n.ref, rgraph.SwitchNode):
         _switch_block(panel, view, n)
+    if isinstance(n.ref, rgraph.PointCloud):
+        _cloud_device_row(panel, n)
     if is_pad_node(panel, n):                   # the pad, drawn: what each control does
         if "ui.pad_view" in panel.reg:          # its readout (map, faithful, lanes, cockpit),
             panel._combo("ui.pad_view", width=-1)   # as on SYSTEM; the header steps them too
@@ -6160,6 +6161,40 @@ def _switch_block(panel, view: graphview.View, n: graphview.VNode) -> None:
             p.set(k)
         if imgui.is_item_hovered():
             ui.tooltip(tip)
+
+
+CLOUD_DEVICE_LABEL = "Cloud device"
+CLOUD_DEVICE_KEY = "graph.side.cloud.device"
+CLOUD_DEVICE_TIP = ("The device this cloud draws: one of this Mac's cloud devices, or none. "
+                    "Nothing is picked when a device connects.")
+CLOUD_DEVICE_ABSENT = "{role} (not listed on this Mac)"
+
+
+def cloud_device_names(roles: list[str], listed: list[str]) -> list[str]:
+    """`graphview.cloud_device_choices`' roles as the pick's rows: a role, one
+    this Mac does not list said so, and "none" for no device."""
+    return [(role if role in listed else CLOUD_DEVICE_ABSENT.format(role=role)) if role
+            else "none" for role in roles]
+
+
+def _cloud_device_row(panel, n: graphview.VNode) -> None:
+    """A point cloud's device in the side pane, over its params: the pick its
+    node's menu has (device), a `set_cloud_device` edit, one undo step."""
+    e = render_edit(panel)
+    name, _ = graphview.spec_name(n.id, e.render)
+    if not name:
+        return
+    roles, cur = graphview.cloud_device_choices(e, name)
+    k = ui_kit.begin(panel)
+    x, y, w, _ = ui_kit.block(0.0)
+    h = ui_fields.labelled_choice_h()
+    with ui_kit.mod("uictx").chrome(k):
+        got = ui_fields.labelled_choice(
+            panel, k, CLOUD_DEVICE_KEY, (x, y, w, h), CLOUD_DEVICE_LABEL,
+            cloud_device_names(roles, graphview.cloud_devices(e)), cur, CLOUD_DEVICE_TIP)
+    ui_kit.end_block((x, y, w, h + ui_kit.mod("tokens").SPACE[3]))
+    if got is not None:
+        _render_said(panel, e, lambda e: e.set_cloud_device(name, roles[got]))
 
 
 def _route_row(panel, router, view: graphview.View, c: graphview.VCable) -> None:
