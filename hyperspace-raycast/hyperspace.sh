@@ -6,7 +6,7 @@
 # @raycast.mode compact
 
 # Optional parameters:
-# @raycast.icon 🌌
+# @raycast.icon ⬛
 # @raycast.packageName Hyperspace
 # @raycast.argument1 { "type": "dropdown", "placeholder": "Mode", "optional": true, "data": [{ "title": "Rig (projector)", "value": "rig" }, { "title": "Laptop (one screen)", "value": "laptop" }] }
 
@@ -50,17 +50,15 @@ LOG="$HOME/Hyperspace/launch.log"
 PID=$(pgrep -x Hyperspace | head -1)
 [ -n "$PID" ] || PID=$(pgrep -f "[b]in/hyperspace" | head -1)
 if [ -n "$PID" ]; then
-  # Ask AppKit and System Events to front the app, then read back which
-  # process is frontmost. Success is that read-back, not either call's return:
-  # AppKit can report true without the window coming forward. Errors go to
-  # the log.
+  # The app fronts itself when it gets SIGURG: an activation asked for from
+  # here, a background process, is refused by macOS, and System Events needs an
+  # Automation permission. A build without the handler ignores the signal.
+  # lsappinfo reads the frontmost app with no permission; activation takes a
+  # moment to land, so it is polled for up to about 1.5 seconds.
   mkdir -p "$(dirname "$LOG")"
-  osascript -l JavaScript -e "ObjC.import('AppKit'); \$.NSRunningApplication.runningApplicationWithProcessIdentifier($PID).activateWithOptions(\$.NSApplicationActivateIgnoringOtherApps)" >/dev/null 2>>"$LOG"
-  osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $PID) to true" 2>>"$LOG"
-  # Activation takes a moment to land, so poll the frontmost process for up to
-  # about 1.5 seconds before deciding it did not move focus.
+  kill -URG "$PID" 2>>"$LOG"
   for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
-    FRONT=$(osascript -e 'tell application "System Events" to get unix id of first process whose frontmost is true' 2>>"$LOG")
+    FRONT=$(lsappinfo info -only pid "$(lsappinfo front)" 2>>"$LOG" | sed 's/.*=//')
     [ "$FRONT" = "$PID" ] && break
     sleep 0.1
   done

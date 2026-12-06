@@ -303,6 +303,45 @@ def _install_quit_signals(quitting: Quit | None = None, *, clock=time.perf_count
     return quitting
 
 
+FRONT_SIGNAL = getattr(signal, "SIGURG", None)   # ignored by default: harmless to a build without the handler
+
+
+class Front:
+    """A request, from outside, that the app come to the front: `FRONT_SIGNAL`
+    sent to the process (the Raycast command, on a press while the app is up).
+
+    The app fronts itself because nothing else reliably can: macOS refuses an
+    activation asked for by a background process, and scripting System Events
+    needs an Automation permission per sender. `take` is read once a frame."""
+
+    def __init__(self) -> None:
+        self.asked = False
+        self.before: Any = None
+        self.installed = False
+
+    def install(self) -> Front:
+        if FRONT_SIGNAL is not None:
+            try:
+                self.before = signal.signal(FRONT_SIGNAL, self._heard)
+                self.installed = True
+            except (OSError, ValueError):   # not the main thread: no handler, no fronting
+                pass
+        return self
+
+    def _heard(self, *_a) -> None:
+        self.asked = True
+
+    def take(self) -> bool:
+        asked, self.asked = self.asked, False
+        return asked
+
+    def restore(self) -> None:
+        sig = FRONT_SIGNAL
+        if self.installed and sig is not None:
+            self.installed = False
+            _quiet(lambda: signal.signal(sig, self.before))
+
+
 def _restore_quit_signals(quitting: Quit) -> None:
     """Disarm the hard exit and put back whatever was handling SIGINT (and
     SIGALRM) before `main` — `tools/app_driver.py` and `tools/control_shots.py`
@@ -2221,6 +2260,7 @@ def main(argv: list[str] | None = None) -> None:
     # not a traceback out of half-built windows. SIGTERM is the kernel's, and
     # stays the kernel's: see `_install_quit_signals`
     quitting = _install_quit_signals()
+    fronting = Front().install()
     if not glfw.init():
         raise SystemExit("GLFW failed to initialise")
     cfg = config.load()                   # before the windows: [output] overlay is a creation hint
@@ -2749,6 +2789,8 @@ def main(argv: list[str] | None = None) -> None:
             if surface_list is not None:
                 surface_list.look()
             glfw.poll_events()
+            if fronting.take():
+                _quiet(lambda: glfw.focus_window(ctrl_win))   # activates the app too
             if plug is not None:
                 plug.between_frames()      # a display came or went: never inside the poll, or a frame
             # the control window's imgui frame starts BEFORE input handling:
@@ -2809,6 +2851,7 @@ def main(argv: list[str] | None = None) -> None:
     glfw.terminate()
     # the quit is done: the hard exit is disarmed and SIGINT is whoever's it was
     _restore_quit_signals(quitting)
+    fronting.restore()
 
 
 PROCESS_NAME = "Hyperspace"
