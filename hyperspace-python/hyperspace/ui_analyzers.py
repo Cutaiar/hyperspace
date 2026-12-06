@@ -1,5 +1,6 @@
-"""An analyzer device's body in GRAPH's side pane — the one place an analyzer
-is opened and edited, by clicking its node: what it listens to, whether it is
+"""An analyzer device's body in GRAPH's side pane — the one place an analyzer's
+bands are opened and edited, by clicking its node (its name, the channels it taps
+and its delete are on its interface's pane, `ui_interface`): what it listens to, whether it is
 the one a desk controls, its band preset, a meter per band, its master knobs,
 the spectrogram with its bands over it, adding and removing a band, and the
 selected band's strip.
@@ -209,17 +210,13 @@ def _presets(panel, lst) -> None:
     if ui_loadable._name_field(panel, key, lambda n: _save(panel, control, lst, n),
                                hint="patch name"):
         return
-    names = control.preset_names()
     cur = control.current.get(lst.id)
     words = ["reload", "save", "as"]
-    imgui.set_next_item_width(-(sum(ui.chip_w(w) for w in words)
-                                + 3 * imgui.get_style().item_spacing.x))
     shown = (cur + (" ●" if control.moved(lst.id) else "")) if cur else NO_PRESET
-    if imgui.begin_combo(f"##preset.{lst.id}", shown):
-        for name in names:
-            if imgui.selectable(f"{name}##{lst.id}", name == cur)[0]:
-                control.load_preset(name, lst.id)
-        imgui.end_combo()
+    width = -(sum(ui.chip_w(w) for w in words) + 3 * imgui.get_style().item_spacing.x)
+    pick = preset_picker(panel, f"preset.{lst.id}", width, shown, cur)
+    if pick is not None:
+        control.load_preset(pick, lst.id)
     imgui.same_line()
     if ui.chip(f"reload##{lst.id}") and cur:
         control.reload_preset(lst.id)
@@ -232,6 +229,23 @@ def _presets(panel, lst) -> None:
     imgui.same_line()
     if ui.chip(f"as##{lst.id}"):
         ui_loadable._begin_naming(panel, key, cur or "")
+
+
+def preset_picker(panel, key: str, width: float, shown: str, chosen: str | None = None) -> str | None:
+    """A combo of the library's band presets under the control id `key`, `shown` on its face
+    and `chosen` marked in its list, `width` wide (imgui's rule: negative leaves that much
+    room on the right). The name picked this frame, or None; landing it is the caller's."""
+    control = getattr(panel, "control", None)
+    if control is None or not hasattr(control, "preset_names"):
+        return None
+    pick = None
+    imgui.set_next_item_width(width)
+    if imgui.begin_combo(f"##{key}", shown):
+        for name in control.preset_names():
+            if imgui.selectable(f"{name}##{key}", name == chosen)[0]:
+                pick = name
+        imgui.end_combo()
+    return pick
 
 
 def _save(panel, control, lst, name: str) -> bool:

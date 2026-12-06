@@ -831,3 +831,44 @@ def test_no_view_of_the_pane_scrolls_sideways(tmp_path, monkeypatch, layout):
             d.run(d.wait(4))
             wide.update({(n.id, w): px for w, px in _sideways(st).items()})
         assert not wide, wide
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("layout", LAYOUTS)
+def test_an_interfaces_pane_stays_inside_the_pane_at_every_layout(tmp_path, monkeypatch, layout):
+    """An 18-channel interface selected, with analyzers named at the limit on every channel
+    and a band patch each: every control inside the pane's right edge, no body scrolls
+    sideways, and the new-analyzer row is up."""
+    from types import SimpleNamespace
+
+    from hyperspace import devices as D
+    from hyperspace import interface_map
+    from hyperspace.audio import AudioEngine, Bus
+
+    entries = [{"role": "scarlett", "kind": "audio-in", "device": "Scarlett 18i20"}]
+    for k in (1, 2, 3):
+        entries.append(interface_map.analyzer_entry(
+            "scarlett", f"scarlett-{k}", "n" * interface_map.NAME_MAX, range(1, 19)))
+    eng = AudioEngine()
+    bus = Bus(18, 48_000.0)
+    eng.attach_bus("scarlett", bus)
+    with build_rig(tmp_path, audio=eng) as r:
+        reg = D.DeviceRegistry(entries, D.Context(audio=eng))
+        reg.open_all()
+        face = reg.devices[0]
+        face.bus, face.io = bus, SimpleNamespace(active=True)
+        r.panel.devices = reg
+        d = _focus_rig(r, monkeypatch, layout)
+        r.panel.select_graph_node("device:scarlett")
+        _only(r, ui_pane.SELECTION)
+        d.run(d.wait(4))
+        st = _st(r)
+        assert r.panel.graph_selected == "device:scarlett"
+        for pid in ("interface.scarlett-3.ch.18", "interface.scarlett-1.name",
+                    "interface.scarlett-1.remove"):
+            d.rect(pid)
+        assert not _spills(d, st), sorted(_spills(d, st))
+        assert not _sideways(st), _sideways(st)
+        lines = {round(d.rect(f"interface.scarlett-1.ch.{c}")[1]) for c in range(1, 19)}
+        if layout == "min":
+            assert len(lines) > 1, "the chips wrap at the narrowest"

@@ -736,8 +736,9 @@ class DeviceList:
     # ---- adopting, and on or off ----
 
     def adopt(self, entry: dict) -> str:
-        """The controller of `entry` (`midi_entry`, `pad_entry`) into the list, at its
-        end; its role. A MIDI port already listed, adopted a moment ago on the other Mac,
+        """`entry` into the list, at its end: a controller (`midi_entry`, `pad_entry`) or an
+        analyzer (`interface_map.analyzer_entry`); its role, the entry's own when free, else the
+        next free one (`free_role`). A MIDI port already listed, adopted a moment ago on the other Mac,
         keeps that entry. The caller applies the list. Memory only: the worker writes it,
         and if the file gave its name away meanwhile, `renames` says what it became."""
         self._take()

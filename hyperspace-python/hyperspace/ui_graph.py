@@ -272,6 +272,7 @@ from . import (
     ui_fields,
     ui_fx,
     ui_instances,
+    ui_interface,
     ui_kinect,
     ui_kit,
     ui_lfo,
@@ -5937,6 +5938,9 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
         return
     if ui_analyzers.is_analyzer_node(n):        # an analyzer device: meters, knobs, its strip
         ui_analyzers.body(panel, n.ref)
+        return
+    if ui_interface.is_interface_node(n):       # an interface: its channels, its analyzers' map
+        ui_interface.body(panel, n.ref)
         return
     if n.kind == "channel":                     # a channel: picture, bin, source, transport
         ui_media.body(panel, rgraph.channel_letter(n.id.partition(":")[2]) or "a")
