@@ -307,3 +307,17 @@ fix deletes the entry and its pointers.
 - **What it does now:** `seq.length` spans 1–16. A desk set row or a macro endpoint on it stores a fraction of that range, so one saved while the range was 1–8 now picks a different length (3/7 picked four steps, and now picks seven). A patch's own `seq.length` value is in steps and loads unchanged. No factory row or library patch targets it.
 - **The proper fix:** a bindings schema bump whose lift tool rewrites every stored normalized value on `seq.length` through the old step count into the new range, with a test that loads an old table and fires the row.
 - **Cost while it stays:** a user's own desk button or macro on the length plays a longer pattern than it did, until it is re-set.
+
+### page-rows-on-the-cursor
+
+- **Where:** every `imgui.same_line()` / `ui.beside()` row in a page body outside OUTPUT: `hyperspace/ui_surface.py` (a display's surface editor, drawn inside OUTPUT), `ui_loadable.py`, `ui_routing.py`, `hands/panel.py`, `ui_seq.py`, `ui_bands.py`, `ui_media.py`, `ui_pattern.py`, `ui_fx.py`, `ui_kinect.py`, `ui_playlist.py`, the remaining pages in `ui.py` (audio, system, the footer), the side pane's node bodies in `ui_graph.py`, and the smaller sites a search for the two calls lists
+- **What it does now:** these rows are laid out with imgui's cursor, so a row does not know its width before it is drawn. Each fits the pane because its widths were budgeted by hand (`ui.beside`, `ui.fits_beside`, `ui.flush_right`, `fit_text` against the room left), and `tests/panel/test_pane_fit.py` catches one that does not.
+- **The proper fix:** each section's rows handed to `ui_kit.row` as `Cell`s, a section a change, as OUTPUT is; then `ui.beside` and `ui.fits_beside` deleted with their last caller.
+- **Cost while it stays:** a new row or a longer label in one of these sections can pass the pane's edge and is found only by the gate; the per-row arithmetic is repeated at each site.
+
+### row-cell-drawn-wider-than-its-rect
+
+- **Where:** `hyperspace/ui_kit.py:row` (it hands out rects and does not clip), `hyperspace/ui.py:chip` and `ui_fields.chip` (drawn at their words' width whatever the room), `hyperspace/ui.py:checkbox` and `Panel._check` with `HYPERSPACE_KIT=0` (stock `imgui.checkbox` draws its words whole)
+- **What it does now:** a cell's rect never passes the content's right edge, but a widget that cannot be drawn narrower than its natural width still is when its rect is narrower: a chip in a content narrower than the chip, and with the kit off a check whose words are wider than the content. In the pane at `SIDE_MIN` no OUTPUT cell is in that case.
+- **The proper fix:** a chip that cuts its words to a given width (`fit_text`, the whole on hover), as the kit's check does, and the same cut in `ui.checkbox` and `Panel._check` without the kit.
+- **Cost while it stays:** a chip with a long label, or a long check with the kit off, in a row of a 240 px pane draws past the pane's edge and gives its body a sideways scroll, which `tests/panel/test_pane_fit.py::test_no_view_of_the_pane_scrolls_sideways` fails on.

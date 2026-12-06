@@ -381,6 +381,13 @@ sees it. The answer is not better constants; it is not writing constants.
   so the row knows its own width *before* deciding where anything goes.
   That is what lets a pill size itself to its contents, or a row centre
   itself in a box it did not choose.
+* **`flex`** and **`flex_wrap`** — CSS flexbox on one line, and a row that
+  wraps: items that do not fit beside those before them start a new line,
+  each line is laid out as one flex line (grow, shrink, `Item.least`, gap,
+  justify, align), the lines pack from the top, and `Wrapped.h` says how
+  tall they came out. `squeeze` breaks lines on the items' least widths
+  instead of their base widths. Both agree with Chromium case by case
+  (`dev/flexcases.json`, `dev/flex_oracle.js`, `dev/test_flex.py`).
 * **`place_popover`** — Radix's placement model, which shadcn uses: the
   panel sits on a `side` of the **anchor**, offset by `sideOffset`, aligned
   on the cross axis, then **flipped** if it will not fit and **shifted** to
@@ -388,7 +395,7 @@ sees it. The answer is not better constants; it is not writing constants.
   reads wrong for a row action — the menu should land in the same place
   however you arrived at the button.
 
-All three are pure geometry with no imgui in them, so they are unit-tested
+All of them are pure geometry with no imgui in them, so they are unit-tested
 the way `ui_players.lay_out` (`ui_players.py:122-176`) is — including a
 sweep that asserts a popover never leaves the viewport from any trigger
 position.

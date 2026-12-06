@@ -1,4 +1,5 @@
-"""A measured single-line row (`Flow`) and CSS flexbox on one line (`flex`).
+"""A measured single-line row (`Flow`), CSS flexbox on one line (`flex`) and
+on as many lines as a row needs (`flex_wrap`).
 
 The middle layer of the box model: built on `rect.Rect`, and built on by
 `tree.py`. Re-exported by `box.py`.
@@ -73,13 +74,16 @@ class Flow:
 @dataclass
 class Item:
     """One flex child. `w`/`h` are the content size; None means 'auto',
-    which on the cross axis stretches and on the main axis starts at 0."""
+    which on the cross axis stretches and on the main axis starts at 0.
+    `least` is the main size it is never shrunk under (CSS min-width on a
+    row, min-height on a column)."""
     w: float | None = None
     h: float | None = None
     grow: float = 0.0
     shrink: float = 1.0
     align: str | None = None        # align-self
     key: object = None
+    least: float = 0.0
 
 
 def _dist(free, items, base, grow: bool):
@@ -97,6 +101,31 @@ def _dist(free, items, base, grow: bool):
     return [free * f / total for f in fac]
 
 
+def _shrunk(room: float, items, base) -> list[float]:
+    """`base` shrunk to sum to `room`, no item under its `least`. CSS's
+    loop: an item whose share would take it under its least is frozen
+    there, and the ones still free share what is left by their scaled
+    shrink factors. Stops with the sum over `room` only when every item
+    that may shrink is at its least."""
+    size = list(base)
+    live = [i for i, it in enumerate(items) if it.shrink > 0 and base[i] > 0]
+    while live:
+        over = sum(size) - room
+        total = sum(items[i].shrink * base[i] for i in live)
+        if over <= 0 or total <= 0:
+            break
+        want = {i: size[i] - over * items[i].shrink * base[i] / total for i in live}
+        held = [i for i in live if want[i] < items[i].least]
+        if not held:
+            for i in live:
+                size[i] = want[i]
+            break
+        for i in held:
+            size[i] = items[i].least
+        live = [i for i in live if i not in held]
+    return size
+
+
 def flex(container: Rect, items, *, direction: str = "row", gap: float = 0.0,
          justify: str = "start", align: str = "stretch",
          pad=(0, 0, 0, 0)) -> list[Rect]:
@@ -112,7 +141,8 @@ def flex(container: Rect, items, *, direction: str = "row", gap: float = 0.0,
 
     Supported: direction, gap, justify (start/center/end/between/around/
     evenly), align (start/center/end/stretch) plus per-item align-self,
-    grow, shrink, padding. Not supported: wrap, order, baseline alignment.
+    grow, shrink, a least main size per item (`Item.least`), padding. Wrap
+    is `flex_wrap`'s, on a row. Not supported: order, baseline alignment.
     """
     inner = container.pad(*pad) if any(pad) else container
     row = direction == "row"
@@ -122,14 +152,12 @@ def flex(container: Rect, items, *, direction: str = "row", gap: float = 0.0,
     if n == 0:
         return []
 
-    base = [((it.w if row else it.h) or 0.0) for it in items]
-    used = sum(base) + gap * (n - 1)
-    free = main_size - used
+    base = [max((it.w if row else it.h) or 0.0, it.least) for it in items]
+    free = main_size - sum(base) - gap * (n - 1)
     if free > 0:
         base = [b + d for b, d in zip(base, _dist(free, items, base, True))]
     elif free < 0:
-        base = [max(b + d, 0.0)
-                for b, d in zip(base, _dist(free, items, base, False))]
+        base = _shrunk(main_size - gap * (n - 1), items, base)
     used = sum(base) + gap * (n - 1)
     slack = max(main_size - used, 0.0)
 
@@ -168,6 +196,62 @@ def flex(container: Rect, items, *, direction: str = "row", gap: float = 0.0,
             out.append(Rect(inner.x + c_at, inner.y + at, c_size, b))
         at += b + between
     return out
+
+
+@dataclass
+class Wrapped:
+    """What `flex_wrap` laid out: a Rect per item in order, the lines as
+    (first, past-the-last) item indices, and `h`, the height the lines
+    take with the gaps between them and the container's padding."""
+    rects: list[Rect]
+    lines: list[tuple[int, int]]
+    h: float
+
+
+def flex_wrap(container: Rect, items, *, gap: float = 0.0, line_gap: float | None = None,
+              justify: str = "start", align: str = "stretch", pad=(0, 0, 0, 0),
+              squeeze: bool = False) -> Wrapped:
+    """A CSS flex row with `flex-wrap: wrap` and `align-content: flex-start`.
+
+    Items fill a line in order; one that does not fit the container's
+    width beside those before it starts the next line. Each line is then
+    laid out as `flex` lays out one line (grow, shrink, least, `gap`,
+    `justify`, `align`), as tall as its tallest item (an item with no `h`
+    stretches to its line), and the lines go down from the container's top
+    `line_gap` apart (`gap`, when not given). The container's own height is
+    not read: `Wrapped.h` says what the lines took.
+
+    What "fits" measures is the base size (`w`, at least `least`), as CSS
+    does: then only an item alone on its line and wider than it is ever
+    shrunk. With `squeeze` it is `least`: a line takes every item that
+    still fits once the line is shrunk, so items give up width down to
+    their least before one of them moves to the next line. That has no CSS
+    spelling.
+
+    Pure, as `flex` is. Chromium agrees on the cases without `squeeze`
+    (`flex_oracle.js`, `test_flex.py`).
+    """
+    inner = container.pad(*pad) if any(pad) else container
+    line_gap = gap if line_gap is None else line_gap
+    lines, start, used = [], 0, 0.0
+    for i, it in enumerate(items):
+        fit = it.least if squeeze else max(it.w or 0.0, it.least)
+        if i > start and used + gap + fit > inner.w:
+            lines.append((start, i))
+            start, used = i, fit
+        else:
+            used += (gap if i > start else 0.0) + fit
+    if items:
+        lines.append((start, len(items)))
+    rects, y = [], inner.y
+    for k, (a, b) in enumerate(lines):
+        line = items[a:b]
+        h = max((it.h or 0.0) for it in line)
+        y += line_gap if k else 0.0
+        rects += flex(Rect(inner.x, y, inner.w, h), line, gap=gap, justify=justify, align=align)
+        y += h
+    top, bottom = pad[0], pad[0] if len(pad) < 3 else pad[2]     # CSS shorthand order
+    return Wrapped(rects, lines, top + (y - inner.y) + bottom)
 
 
 def stack(box, n, item_h, *, gap=8.0):

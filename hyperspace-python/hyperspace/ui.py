@@ -661,6 +661,9 @@ GROUND_WORDS = "nothing — its ground"
 THROUGH_WORDS = "hands through the effects"     # OUTPUT's checkbox
 OPEN_ON_GRAPH = "open on graph"                 # a window's block: its node selected there
 NAME_ROOM = 64.0     # px: an OUTPUT block name needs this beside its ticks, or they go under it
+PICTURE_ROOM = 120.0  # px: a picture combo's words need this, or what is beside it goes under it
+DIM_ROOM = 200.0      # px: an output's dim row (label, track, readout) the same
+RENDER_W = 96.0       # px: the render cap's combo
 
 
 def shows_line(spec, n: int | None, slots=(), bus_cuts=None) -> str:
@@ -800,6 +803,31 @@ def chip_w(*labels: str) -> float:
     s = imgui.get_style()
     w = sum(imgui.calc_text_size(lb.split("##")[0]).x + 2 * CHIP_PAD.x for lb in labels)
     return w + s.item_spacing.x * max(len(labels) - 1, 0)
+
+
+def text_cell(text: str, color: imgui.ImVec4 | None = None, w: float | None = None,
+              least: float | None = None, tip: str = "") -> ui_kit.Cell:
+    """`text` as a cell of a page's row (`ui_kit.row`): on the baseline of the
+    controls beside it, cut with an ellipsis to the rect it is given, the
+    whole of it (or `tip`) on hover when cut. `w` is its room when that is
+    not the text's own width (a column several rows share); `least` as
+    `ui_kit.Cell`'s."""
+    def draw(rect) -> None:
+        words = fit_text(text, rect[2])
+        imgui.align_text_to_frame_padding()
+        if color is None:
+            imgui.text(words)
+        else:
+            imgui.text_colored(color, words)
+        if (tip or words != text) and imgui.is_item_hovered():
+            tooltip(tip or text)
+
+    return ui_kit.Cell(imgui.calc_text_size(text).x if w is None else w, draw, least=least)
+
+
+def chip_h() -> float:
+    """A chip's height, and a picture combo's: a line of words in `CHIP_PAD`."""
+    return imgui.get_text_line_height() + 2 * CHIP_PAD.y
 
 
 def flush_right(w: float) -> None:
@@ -2779,26 +2807,31 @@ class Panel:
             imgui.text_colored(WARN, want)
         if rows is None and len(self.reg["output.monitor"].names) > 1:
             self._combo("output.monitor")
+        # overlay only when the config asks: shut, the toggle is drawn
+        # disabled with the reason, and its three overlay-only settings
+        # (click-through, ground, opacity) are not drawn
+        allowed = getattr(self.output, "allowed", True)
+
+        def overlay(_rect) -> None:
+            imgui.begin_disabled(not allowed)
+            self._check("output.overlay")
+            imgui.end_disabled()
+
+        cells = []
         if "output.render" in self.reg:     # the render cap, on the toggles' row
             size = getattr(getattr(self.renderer, "scene", None), "size", None)
             tip = self.reg["output.render"].tip
-            self._combo("output.render", width=96,
-                        tip=f"{tip}\nDrawing {size[0]}×{size[1]} now." if size else None)
-            beside(check_w(self.reg["output.fullscreen" if rows is None else "output.overlay"].label))
+            tip = f"{tip}\nDrawing {size[0]}×{size[1]} now." if size else None
+            cells.append(ui_kit.Cell(RENDER_W, lambda _r: self._combo("output.render", tip=tip)))
         if rows is None:                    # (with rows, fullscreen is a display's)
-            self._check("output.fullscreen")
-            beside(check_w(self.reg["output.overlay"].label))
-        # decision 21 (a): overlay only when the config asks — shut, the
-        # toggle is drawn disabled with the reason, and its three overlay-only
-        # settings (click-through, ground, opacity) would do nothing
-        allowed = getattr(self.output, "allowed", True)
-        imgui.begin_disabled(not allowed)
-        self._check("output.overlay")
+            cells.append(ui_kit.Cell(check_w(self.reg["output.fullscreen"].label),
+                                     lambda _r: self._check("output.fullscreen")))
+        cells.append(ui_kit.Cell(check_w(self.reg["output.overlay"].label), overlay))
+        ui_kit.row(cells)
         if allowed:
             self._check("output.passthrough")
             self._row("output.bg")
             self._row("output.alpha")
-        imgui.end_disabled()
         if not allowed:
             imgui.text_disabled(f"overlay {self.output.GATED}")
         if self.output.error:
@@ -2920,25 +2953,22 @@ class Panel:
         # and All outputs', fit the page unscrolled — popped after the loop)
         imgui.push_style_var(imgui.StyleVar_.item_spacing,
                              imgui.ImVec2(imgui.get_style().item_spacing.x, 4))
-        imgui.align_text_to_frame_padding()
-        imgui.text(graphview.label_of(ALL_OUTPUTS))
-        imgui.same_line()
-        self._picture_combo(frame, f"{ALL_OUTPUTS}.image", shows_line(frame, None, slots), -1,
-                            False, f"{graphview.hover_of(ALL_OUTPUTS)}\n{said}", slots)
+        Cell = ui_kit.Cell
+        ui_kit.row([
+            text_cell(graphview.label_of(ALL_OUTPUTS)),
+            Cell(PICTURE_ROOM, lambda _r: self._picture_combo(
+                frame, f"{ALL_OUTPUTS}.image", shows_line(frame, None, slots), -1, False,
+                f"{graphview.hover_of(ALL_OUTPUTS)}\n{said}", slots), grow=1.0)])
         # the switches line up after the widest "N  name", which is cut so
-        # the three ticks always fit the page's width
-        ticks = sum(imgui.calc_text_size(s).x for s in ("picture", "hands", THROUGH_WORDS))
-        ticks += 3 * (imgui.get_frame_height() + 2 * imgui.get_style().item_inner_spacing.x)
-        ticks += 3 * imgui.get_style().item_spacing.x
-        # in the side pane the ticks go under the name,
-        # wrapped where they would pass the edge (`beside`)
-        narrow = imgui.get_content_region_avail().x - ticks - 8 < NAME_ROOM
-        room = (imgui.get_content_region_avail().x if narrow
-                else max(imgui.get_content_region_avail().x - ticks - 8, 40))
-        labels = {sl.n: fit_text(f"{sl.n}  {sl.name}" if sl.name else f"{sl.n}", room)
-                  for sl in slots}
-        col = imgui.get_cursor_pos_x() + 8 + max((imgui.calc_text_size(t).x
-                                                  for t in labels.values()), default=0.0)
+        # the three ticks always fit beside it; where a name would be left
+        # under `NAME_ROOM` (the side pane), the ticks go under the name
+        st = imgui.get_style()
+        avail = imgui.get_content_region_avail().x
+        ticks = sum(check_w(s) + st.item_spacing.x for s in ("picture", "hands", THROUGH_WORDS))
+        narrow = avail - ticks < NAME_ROOM
+        labels = {sl.n: f"{sl.n}  {sl.name}" if sl.name else f"{sl.n}" for sl in slots}
+        name_w = min(avail - ticks, max((imgui.calc_text_size(t).x for t in labels.values()),
+                                        default=0.0))
         for sl in slots:
             pre = f"output.{sl.n}"
             name = sl.name or ("output" if several else "")
@@ -2946,40 +2976,39 @@ class Panel:
                 imgui.text_disabled(fit_text(f"{sl.n}  {name} — {sl.missing or 'not opened'}",
                                              imgui.get_content_region_avail().x))
                 continue
-            imgui.align_text_to_frame_padding()
-            imgui.text(labels[sl.n])
-            if not narrow:
-                imgui.same_line(col)
-            # the window's two mutes (the meta controller's, never
-            # the loadable patch); "hands through the effects" is the loadable patch's
-            # wiring, written from here (T6, `graphview.set_through`)
-            self._check(f"{pre}.picture", "picture")
-            beside(check_w("hands"))
-            self._check(f"{pre}.hands", "hands")
-            beside(check_w(THROUGH_WORDS))
-            self._through_check(frame, sl.n, slots, bus_cuts)
+            # the window's two mutes (the meta controller's, never the
+            # loadable patch); "hands through the effects" is the loadable
+            # patch's wiring, written from here (`graphview.set_through`)
+            cells = [Cell(check_w("picture"), lambda _r, pre=pre: self._check(f"{pre}.picture",
+                                                                              "picture")),
+                     Cell(check_w("hands"), lambda _r, pre=pre: self._check(f"{pre}.hands",
+                                                                            "hands")),
+                     Cell(check_w(THROUGH_WORDS), lambda _r, n=sl.n: self._through_check(
+                         frame, n, slots, bus_cuts))]
             if sl.n == 1:
                 # overlay mode's: the window it floats is output 1's
-                beside(check_w("cut-through"))
-                self._check(f"{pre}.cut_through", "cut-through")
+                cells.append(Cell(check_w("cut-through"), lambda _r, pre=pre: self._check(
+                    f"{pre}.cut_through", "cut-through")))
+            if narrow:
+                ui_kit.row([text_cell(labels[sl.n])])
+            else:
+                cells.insert(0, text_cell(labels[sl.n], w=name_w))
+            ui_kit.row(cells)
             # the mirror: two ticks at the right of the dim row,
             # or of the "shows:" line when the output has no dim of its own
             # (with rows, a window's flips are on its display's row)
             flips = [(pid, t) for pid, t in ((f"{pre}.flip_x", "flip X"),
                                              (f"{pre}.flip_y", "flip Y")) if pid in self.reg
                      and (self.displays is None or not sl.opened)]
-            st = imgui.get_style()
-            fw = sum(imgui.calc_text_size(t).x + imgui.get_frame_height()
-                     + st.item_inner_spacing.x + st.item_spacing.x for _, t in flips)
-            if narrow and flips:            # the pane: the flips on a row of their own
-                fw = 0.0
+            flips = [Cell(check_w(t), lambda _r, pid=pid, t=t: self._check(pid, t))
+                     for pid, t in flips]
             # (one shown, the master dim is its dim, unless it has a launch dim of its own)
             if f"{pre}.dim" in self.reg and (several or float(sl.switches.dim) < 1.0):
-                self._row(f"{pre}.dim", width=-(fw + 8) if fw else -1, label="dim")
-                for i, (pid, t) in enumerate(flips):
-                    if not narrow or i:
-                        beside(check_w(t))
-                    self._check(pid, t)
+                # (under the name the flips have a row of their own, as the ticks do)
+                ui_kit.row([Cell(DIM_ROOM, lambda _r, pre=pre: self._row(f"{pre}.dim", label="dim"),
+                                 grow=1.0), *([] if narrow else flips)])
+                if narrow:
+                    ui_kit.row(flips)
                 flips = []
             sw = sl.switches
             why = []
@@ -3016,18 +3045,24 @@ class Panel:
             elif 0.0 < factor < 1.0:
                 line += f" · {min(99, max(1, round(factor * 100)))}%"
             tip = f"{words}\n{hands_words(wiring, sw, sl.n, bus_cuts)}\n{said}"
-            gw = chip_w(OPEN_ON_GRAPH) + st.item_spacing.x
-            self._picture_combo(frame, f"{pre}.image", line, -(gw + (fw + 8 if flips else 0)),
-                                bool(black), tip, slots, bus_cuts=bus_cuts)
-            imgui.same_line()
-            if chip(f"{OPEN_ON_GRAPH}##graph.{pre}"):
-                ui_graph.select_node(self, pre)
-            if imgui.is_item_hovered():
-                tooltip(f"select {graphview.label_of(pre, slots)} on the canvas "
-                                  "and bring it on screen")
-            for pid, t in flips:            # no dim row: the ticks at the right of this one
-                beside(check_w(t))
-                self._check(pid, t)
+
+            def shows(_r, pre=pre, line=line, black=black, tip=tip) -> None:
+                self._picture_combo(frame, f"{pre}.image", line, -1, bool(black), tip, slots,
+                                    bus_cuts=bus_cuts)
+
+            def on_graph(_r, pre=pre) -> None:
+                if chip(f"{OPEN_ON_GRAPH}##graph.{pre}"):
+                    ui_graph.select_node(self, pre)
+                if imgui.is_item_hovered():
+                    tooltip(f"select {graphview.label_of(pre, slots)} on the canvas "
+                            "and bring it on screen")
+
+            # (no dim row: the flips at the right of this one, or under it)
+            ui_kit.row([Cell(PICTURE_ROOM, shows, grow=1.0, h=chip_h()),
+                        Cell(chip_w(OPEN_ON_GRAPH), on_graph, h=chip_h()),
+                        *([] if narrow else flips)])
+            if narrow:
+                ui_kit.row(flips)
         imgui.pop_style_var()
         # a placed effect that runs nowhere this frame, and why
         for line in dormant_lines(getattr(self.renderer, "_graph", None)):

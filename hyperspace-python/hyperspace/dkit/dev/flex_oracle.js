@@ -29,9 +29,12 @@ const SPEC = JSON.parse(
         "display:flex", `flex-direction:${c.dir}`, `gap:${c.gap}px`,
         `justify-content:${c.justify}`, `align-items:${c.align}`,
         `padding:${pt}px ${pr}px ${pb}px ${pl}px`,
-      ].join(";")
+        // a wrapping case: lines packed from the top, as flex_wrap packs them
+        c.wrap ? "flex-wrap:wrap;align-content:flex-start" : "",
+        c.line_gap === undefined ? "" : `row-gap:${c.line_gap}px`,
+      ].filter(Boolean).join(";")
       for (const it of c.items) {
-        const [w, h, grow = 0, shrink = 1] = it
+        const [w, h, grow = 0, shrink = 1, least = 0] = it
         const d = document.createElement("div")
         const main = c.dir === "row" ? w : h
         d.style.cssText = [
@@ -39,6 +42,7 @@ const SPEC = JSON.parse(
           w === null ? "" : `width:${w}px`,
           h === null ? "" : `height:${h}px`,
           `flex-grow:${grow}`, `flex-shrink:${shrink}`,
+          c.dir === "row" ? `min-width:${least}px` : `min-height:${least}px`,
           // flex-basis auto would resolve off width/height; pin it so the
           // case means exactly what it says
           main === null ? "flex-basis:auto" : `flex-basis:${main}px`,

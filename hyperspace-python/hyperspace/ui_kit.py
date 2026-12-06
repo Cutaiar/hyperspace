@@ -14,6 +14,11 @@ What a section gets from here:
 - `block(h)`: a rectangle `h` tall in the window's flow at the cursor, for
   the kit to place into (the kit draws at screen positions: imgui's flow is
   told the block's size after, `end_block`).
+- `row(cells)`: a page's row. Each `Cell` says how wide it is, how narrow
+  it may get and whether it grows, and draws itself in the rectangle it is
+  given; the row wraps to the content's width (`dkit.flex.flex_wrap`) and
+  nothing in it passes the content's right edge. It is geometry, not the
+  kit's look, so it works with ``HYPERSPACE_KIT=0`` too.
 - `theme()`: the kit's token names in Hyperspace's palette — the black
   ground, the three greys, the one red (`ui.py`'s, read from the style
   `ui.apply_style` sets), never shadcn's neutrals: the kit's measurements
@@ -24,6 +29,8 @@ from __future__ import annotations
 
 import importlib
 import os
+from collections.abc import Callable
+from dataclasses import dataclass
 
 from imgui_bundle import imgui
 
@@ -211,3 +218,88 @@ def end_block(rect: tuple[float, float, float, float]) -> None:
     x, y, w, h = rect
     imgui.set_cursor_screen_pos(imgui.ImVec2(x, y))
     imgui.internal.item_size(imgui.ImVec2(w, h))
+
+
+# ---------------------------------------------------------------- a page's row
+
+@dataclass
+class Cell:
+    """One item of a page's row (`row`).
+
+    `w` is its natural width, from the function that measures the widget it
+    draws (`ui.check_w`, `ui.chip_w`, `ui.button_w`, a text's
+    `calc_text_size`). `least` is the narrowest it accepts: None, it is
+    never drawn narrower than `w` (unless the whole content is); a width,
+    it gives up room down to that before a later cell leaves the line.
+    `grow` shares the room left on its line, as a flex item's does. `h` is
+    its height, one frame when None.
+
+    `draw(rect)` draws it, with `rect` its (x, y, w, h) on the screen. The
+    cursor is at the rect's corner and the content region ends at the
+    rect's right edge, so a stock call draws in place: a widget that takes
+    the rest of its line (a width of -1) or cuts its words to it
+    (`Panel._check`) fits the rect without being told its width.
+    """
+    w: float
+    draw: Callable[[tuple[float, float, float, float]], object]
+    least: float | None = None
+    grow: float = 0.0
+    h: float | None = None
+
+
+def _flex():
+    """dkit's flex layer alone: pure geometry, wanted with the kit off too."""
+    return importlib.import_module("hyperspace.dkit.flex")
+
+
+def row(cells, *, gap: float | None = None, line_gap: float | None = None,
+        justify: str = "start") -> tuple[float, float, float, float]:
+    """Lay `cells` out as one wrapping row at the cursor and draw them.
+
+    The row is as wide as the content left on the line
+    (`get_content_region_avail`). Cells go left to right `gap` apart (the
+    style's item spacing); one that does not fit beside those before it,
+    each at its least width, starts a new line `line_gap` under (the
+    style's, too). On each line the cells that may shrink share what is
+    missing, the ones that grow share what is left, and `justify` places
+    the line (`dkit.flex.flex`'s). No cell is given a rect wider than the
+    content, so none passes its right edge: a cell too wide for the content
+    is alone on its line at the content's width, whatever its `least`.
+
+    Each cell's `draw` runs with the cursor at its rect and the window's
+    content region ending at the rect's right edge. Then imgui's flow is
+    advanced by the whole block, as `end_block` does. Returns the block's
+    (x, y, w, h); an empty row draws nothing and takes no room.
+    """
+    cells = list(cells)
+    x, y, w, _ = block(0.0)
+    if not cells:
+        return x, y, w, 0.0
+    F = _flex()
+    st = imgui.get_style()
+    fh = imgui.get_frame_height()
+    items = [F.Item(w=min(c.w, w), h=fh if c.h is None else c.h, grow=c.grow,
+                    least=min(c.w if c.least is None else c.least, c.w, w))
+             for c in cells]
+    got = F.flex_wrap(F.Rect(x, y, w, 0.0), items,
+                      gap=st.item_spacing.x if gap is None else gap,
+                      line_gap=st.item_spacing.y if line_gap is None else line_gap,
+                      justify=justify, align="start", squeeze=True)
+    win = imgui.internal.get_current_window()
+    # where the window's content ends is what `get_content_region_avail`
+    # and a negative item width measure from, and what a selectable or a
+    # separator spans to: both are the cell's for the length of its draw
+    content, work = win.content_region_rect, win.work_rect
+    keep = content.max.x, work.max.x
+    try:
+        for c, r in zip(cells, got.rects):
+            # on whole pixels, as imgui places its own items
+            x0, x1 = float(int(r.x)), float(int(r.x + r.w))
+            content.max.x = work.max.x = x1
+            imgui.set_cursor_screen_pos(imgui.ImVec2(x0, r.y))
+            c.draw((x0, r.y, x1 - x0, r.h))
+    finally:
+        content.max.x, work.max.x = keep
+    rect = (x, y, w, got.h)
+    end_block(rect)
+    return rect

@@ -72,6 +72,13 @@ In Claude Code, `/deep-review` runs this review on the current branch
   which checks controls, so look at long text as well).
 - **Widgets fit their narrowest width.** A widget fits the narrowest place
   it is drawn, such as GRAPH's side pane.
+- **A page row is laid out with the row helper.** Two or more items on one
+  line are `ui_kit.Cell`s handed to `ui_kit.row` (ARCHITECTURE, the
+  `ui_kit.py` row): each cell's width from the function that measures its
+  widget, and the row wraps to the pane. A new `imgui.same_line()` or
+  `ui.beside()` in a page body is a finding; in a section still on the
+  cursor (DEBT `page-rows-on-the-cursor`) the finding is that the row was
+  not moved with the change that touched it.
 - **`ui.PAGE_KEYS` is append-only.** A binding's `set` on `ui.page` stores an
   index into it.
 - **Text matches the current model.** Tooltips and labels describe the
