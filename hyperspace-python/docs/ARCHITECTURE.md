@@ -1800,10 +1800,25 @@ outlet's taken port, named on the chip (wave 3 P3).
 **The conflict sheet** (D3, D9). With conflicts, `ui_routing.modal` draws
 one sheet before anything lands, ahead of a Replace / Keep question: a
 row per conflict, each on the patch to start, **keep all existing** /
-**take all**, the patch's wants, **Spawn** / **Cancel**. While it is up
+**take all** (control rows only), a device row per group device
+(below), the patch's wants, **Spawn** / **Cancel**. The sheet opens for device
+rows alone too. While it is up
 `Learn.hold` refuses every learn. A row the loadable patch keeps is not added; it
 is stored in the group's `kept_by_host` with its words and said on the node
 ("K1 kept by the preset").
+
+**The group's devices** land in the environment's device list before the
+patch's own rows (`ui_graph.land_devices`, over `patches.device_plan`): a
+role not listed is adopted and one listed and set up the same is left alone.
+One listed and set up differently in a field a spawn can set (`taps`,
+`source`, `device`, `channels`: `patches.DEVICE_FIELDS` less `name`, only
+those the group's entry holds) is a device row on the same sheet, **the
+environment's** / **the group's**, the environment's to start; **take all**
+and **keep all existing** do not touch it. Choosing the group's calls
+`DeviceList.update` with the group's values of the fields that differ, never
+the name, and the landing says "now as the group has them" only for an entry
+that changed. A difference in anything else (kind, port) keeps the
+environment's, said in words, with no row. Other entries are untouched.
 
 **The group** (D4, D7). A loadable patch's `groups` (after `layout`, `/8`):
 `{"id": "group.1", "name", "patch"?, "nodes": [canvas ids], "open"}`.

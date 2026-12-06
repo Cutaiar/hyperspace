@@ -122,7 +122,7 @@ from dataclasses import replace
 
 from imgui_bundle import imgui
 
-from . import apc40, motion, ui, ui_feel, ui_loadable, undo
+from . import apc40, motion, patches, ui, ui_feel, ui_loadable, undo
 from .groupwords import group_word
 from .learn import (
     CANCEL,
@@ -563,8 +563,20 @@ def answer(panel, replace_it: bool) -> None:
 # is up the hands learn nothing (`Learn.hold`, kept in step every frame).
 
 SHEET_W = 560.0
+DEVICE_SHEET_TIP = ("Each device: which setup it has, the environment's or the group's. The "
+                    "group's changes the entry in the device list")
 SHEET_TIP = ("Each row: which keeps this control — the patch's row, or the one the loadable "
              "patch has. A row the loadable patch keeps is not added; the group says so")
+
+
+def device_differs(panel, landing) -> dict[str, tuple[dict, dict]]:
+    """The landing's device members the environment lists set up differently
+    in a field the group's setup can be taken for (`patches.DevicePlan.offered`),
+    the sheet's device rows; {} with no device list on this Mac."""
+    store = getattr(getattr(panel, "devices", None), "store", None)
+    if store is None or not landing.devices:
+        return {}
+    return patches.device_plan(landing.devices, store.raw).offered
 
 
 def sheet(panel):
@@ -580,9 +592,20 @@ def choose(panel, k: int, which: str) -> None:
         q[1][k] = which
 
 
+def choose_device(panel, role: str, which: str) -> None:
+    """Device `role`'s row answered: ``"patch"`` (the group's setup) or
+    ``"preset"`` (the environment's). The answers are keyed by role beside
+    the conflicts' indexes."""
+    q = getattr(panel, "spawn_question", None)
+    if q is not None and role in device_differs(panel, q[0]):
+        q[1][role] = which
+
+
 def keep_all(panel, which: str = "preset") -> None:
-    """**keep all existing** (every row to the loadable patch) — or, with
-    ``"patch"``, **take all** (every row back to the patch)."""
+    """**keep all existing** (every control row to the loadable patch) — or, with
+    ``"patch"``, **take all** (every control row back to the patch). The device
+    rows are not touched: each is answered on its own, since the group's
+    setup changes the shared device list."""
     q = getattr(panel, "spawn_question", None)
     if q is not None:
         for k in range(len(q[0].conflicts)):
@@ -663,6 +686,9 @@ def _sheet(panel, landing, choices) -> None:
     imgui.text_wrapped(sheet_title(panel, landing))
     if landing.conflicts:
         _control_rows(panel, landing, choices)
+    differ = device_differs(panel, landing)
+    if differ:
+        _device_rows(differ, panel, choices)
     wants = sheet_wants(panel, landing)
     if wants:
         imgui.spacing()
@@ -711,6 +737,45 @@ def _control_rows(panel, landing, choices) -> None:
         keep_all(panel, "patch")
     if imgui.is_item_hovered():
         ui.tooltip("Every row back to the patch")
+
+
+DEVICE_WORDS_MAX = 36           # characters of a device's fields a sheet chip shows; the tooltip has all
+
+
+def device_words(setup: dict) -> str:
+    """A device's differing fields as the sheet says them: "taps [[2, 1.0]]"."""
+    return ", ".join(f"{k} {v}" for k, v in setup.items())
+
+
+def _short(words: str) -> str:
+    return words if len(words) <= DEVICE_WORDS_MAX else words[:DEVICE_WORDS_MAX - 1] + "…"
+
+
+def _device_rows(differ, panel, choices) -> None:
+    """The sheet's device rows: per role the environment lists set up
+    differently, **the environment's** / **the group's**, lit as answered
+    (the environment's at first: nothing listed is changed unasked)."""
+    plan = patches.DevicePlan((), (), differ)
+    imgui.spacing()
+    imgui.text_disabled(f"{len(differ)} device{'' if len(differ) == 1 else 's'} the "
+                        "environment lists set up differently: which keeps each?")
+    if imgui.is_item_hovered():
+        ui.tooltip(DEVICE_SHEET_TIP)
+    for role in differ:
+        have, mine = plan.differing(role)
+        imgui.text(f"{role}:")
+        imgui.indent()
+        if ui.lit_chip(f"the environment's: {_short(device_words(have))}##sheet.{role}.env",
+                       choices.get(role) != "patch"):
+            choose_device(panel, role, "preset")
+        if imgui.is_item_hovered():
+            ui.tooltip(device_words(have))
+        if ui.lit_chip(f"the group's: {_short(device_words(mine))}##sheet.{role}.group",
+                       choices.get(role) == "patch"):
+            choose_device(panel, role, "patch")
+        if imgui.is_item_hovered():
+            ui.tooltip(device_words(mine))
+        imgui.unindent()
 
 
 def modal(panel) -> None:
