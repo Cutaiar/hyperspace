@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace as NS
 
+import frame_runs
 from imgui_bundle import imgui
 from support.graph_edit import _section
 from support.graphview import views
@@ -39,9 +40,11 @@ def two_cable_rig(rig):
     300-400, output.all at 600."""
     from support.loadable import put
 
-    put(rig.lib.home, "Two", schema="hyperspace.preset/7", graph=_section(
+    put(rig.lib.home, "Two", graph=frame_runs.as_saved(_section(
         *FRAME0, ("scene", "acid.1.image"), ("acid.1", "output.all.image"),
-        nodes=[{"kind": "effect", "file": "wobble", "instance": 2}]))
+        nodes=[{"kind": "effect", "file": "wobble", "instance": 2}])))
+    import _eq  # TEMP-EQ
+    _eq.same_doc({"schema": "hyperspace.preset/7", "name": "Two", "values": {}, "graph": _section(*FRAME0, ("scene", "acid.1.image"), ("acid.1", "output.all.image"), nodes=[{"kind": "effect", "file": "wobble", "instance": 2}])}, {"schema": "x", "name": "Two", "values": {}, "graph": frame_runs.as_saved(_section(*FRAME0, ("scene", "acid.1.image"), ("acid.1", "output.all.image"), nodes=[{"kind": "effect", "file": "wobble", "instance": 2}]))})  # TEMP-EQ
     rig.lib.load("loadable", "Two")
     gs = rig.lib.loaded_patch.graph
     rig.panel.renderer = NS(_graph=G.build_graph(views(Switches()), gs.spec.wiring(),
@@ -64,8 +67,10 @@ def drag_rig(rig, monkeypatch, *pairs, nodes=(), effects=("acid", "wobble.2"), o
     place (canvas units) when given. Returns (the section, the probe)."""
     from support.loadable import put
 
-    put(rig.lib.home, "Drag", schema="hyperspace.preset/7", graph=_section(*pairs, nodes=nodes),
+    put(rig.lib.home, "Drag", graph=frame_runs.as_saved(_section(*pairs, nodes=nodes)),
         **({"layout": layout} if layout else {}))
+    import _eq  # TEMP-EQ
+    _eq.same_doc({"schema": "hyperspace.preset/7", "name": "Drag", "values": {}, "graph": _section(*pairs, nodes=nodes), **({"layout": layout} if layout else {})}, {"schema": "x", "name": "Drag", "values": {}, "graph": frame_runs.as_saved(_section(*pairs, nodes=nodes)), **({"layout": layout} if layout else {})})  # TEMP-EQ
     rig.lib.load("loadable", "Drag")
     gs = rig.lib.loaded_patch.graph
     rig.panel.renderer = NS(_graph=G.build_graph(views(Switches()), gs.spec.wiring(),

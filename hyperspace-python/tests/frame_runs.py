@@ -47,7 +47,7 @@ TRAIL_WIRES = (("scene", "fade.1.image"), ("fade.1", "resize.1.image"),
 
 def section(*names: str, faces: tuple[str, ...] = (), scene_hands: tuple[int, ...] = (),
             more_hands: tuple[int, ...] = (), laid: str = "over", trail: bool = False,
-            media: str = "") -> dict:
+            media: str = "", backdrop: str = "") -> dict:
     """The wired frame of the factory look with `names` (effect nodes,
     `acid.1`) in turn between the scene and All outputs' picture, and
     `faces` in turn between the faces pattern and the shape's faces.
@@ -59,8 +59,13 @@ def section(*names: str, faces: tuple[str, ...] = (), scene_hands: tuple[int, ..
     each and no wire. `laid`: how hands 1's layer is laid on (`depth`
     reads the scene's depth at All outputs). `trail`: the scene's trail
     added onto it at the run's head (`TRAIL_NODES`, `TRAIL_WIRES`).
-    `media`: the channel (a letter) the faces pattern shows."""
+    `media`: the channel (a letter) the faces pattern shows. `backdrop`: a
+    channel laid under the scene by a composite at the run's head (not
+    with `trail`)."""
+    assert not (trail and backdrop), "one composite at the run's head"
     pairs: list[tuple[str, str]] = list(TRAIL_WIRES) if trail else []
+    if backdrop:
+        pairs.append((f"channel.{backdrop}", "composite.1.under"))
     if faces:
         pairs += _chain("pattern.1", faces, "shape.1.faces")
     if media:
@@ -69,7 +74,9 @@ def section(*names: str, faces: tuple[str, ...] = (), scene_hands: tuple[int, ..
     pairs.append(("shape.1", "scene.geometry"))
     if trail:
         pairs += [("scene", "composite.1.under"), ("cut.2", "composite.1.over")]
-    pairs += _chain("composite.1" if trail else "scene", names, "output.all.image")
+    if backdrop:
+        pairs.append(("scene", "composite.1.over"))
+    pairs += _chain("composite.1" if trail or backdrop else "scene", names, "output.all.image")
     if scene_hands:
         pairs.append((f"hands.{scene_hands[0]}.guide", "output.all.guide"))
     else:
@@ -86,6 +93,8 @@ def section(*names: str, faces: tuple[str, ...] = (), scene_hands: tuple[int, ..
     nodes += [{"kind": "hands", "instance": n} for n in more_hands]
     if trail:
         nodes += [dict(e) for e in TRAIL_NODES]
+    if backdrop:
+        nodes.append({"kind": "composite"})
     sec = {G.FRAME_KEY: G.WIRED_FRAME, "nodes": nodes,
            "wires": [{"from": a, "to": b} for a, b in pairs]}
     if trail:

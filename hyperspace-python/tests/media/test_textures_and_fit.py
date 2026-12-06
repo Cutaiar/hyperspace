@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import time
 
+import frame_runs
 import numpy as np
 import pytest
 from support.media_channels import EIGHT
@@ -23,6 +24,7 @@ from support.media_render import (
     _renderer,
     _rgba,
     _shape,
+    frame,
 )
 
 from hyperspace import graph as G
@@ -30,23 +32,16 @@ from hyperspace.media import channels
 from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
 from hyperspace.view import SHAPE, CompositeState, ShapeState
-from tools.migration.graphmigrate import wired_wiring
 
 BLUE = (0, 0, 255)
 
 moderngl = pytest.importorskip("moderngl")
 
 
-def _back(r, c: str = "a", history: bool = False, look: str = "off"):
-    """`r` with channel `c` wired under the scene (an old section's backdrop
-    channel, which the migration makes a composite's under); "" unwires it.
-    `history`: the look-back records the composite too. `look`: "off" draws no look-back, "trail" draws
-    it as its public parts."""
-    from dataclasses import replace
-
-    r.old_wiring = replace(r.old_wiring, backdrop=c, backdrop_history=history and bool(c))
-    r.wiring = wired_wiring(r.old_wiring, look)
-    return r
+def _back(r, c: str = "a"):
+    """`r` with channel `c` laid under the scene by a composite at the run's
+    head (`frame_runs.section`'s `backdrop`); "" takes it away."""
+    return frame(r, backdrop=c)
 
 
 def _empty(**kw):
@@ -211,7 +206,7 @@ def test_a_gpu_frame_through_the_fit_pass_is_asked_once_and_right_way_up(ctx):
     src = OnGL()
     m = _media(d=src)
     m.channels["d"].fit = 2
-    r = _renderer(ctx, m, wires=[G.Wire("media.d", "output.1.image")])
+    r = _renderer(ctx, m, pairs=[("channel.d", "output.1.image")])
     (pic,) = _draw(ctx, r, _empty(), size=(32, 32), frames=3)
     assert src.polls == 3 and src.reads == 0 and r._media_textures().uploads == 0
     assert tuple(pic[0, 16, :3]) == RED and tuple(pic[31, 16, :3]) == BLUE
@@ -340,7 +335,7 @@ def test_a_real_syphon_frame_samples_through_the_fit_pass(ctx):
 
         m = _media(e=Feed())
         m.channels["e"].fit = 2
-        r = _renderer(gctx, m, wires=[G.Wire("media.e", "output.1.image")])
+        r = _renderer(gctx, m, pairs=[("channel.e", "output.1.image")])
         out = gctx.framebuffer(color_attachments=[gctx.renderbuffer((32, 32), 4)])
         vs = [View(Switches(), (32, 32), target=out)]
         errors = []
@@ -390,7 +385,7 @@ def test_each_fit_draws_right_way_up(ctx):
     rows black, cover does not (and crops the sides), stretch fills; the
     still is the right way up in each."""
     m = _media(c=Still(_rgba(64, 32, RED, BLUE)))
-    r = _renderer(ctx, m, wires=[G.Wire("media.c", "output.1.image")])
+    r = _renderer(ctx, m, pairs=[("channel.c", "output.1.image")])
     got = {}
     for k, name in enumerate(channels.FITS):
         m.channels["c"].fit = k
@@ -431,7 +426,12 @@ def test_a_still_under_the_scene_shows_through_an_effect_after_the_scene(ctx):
     st.set_instances({"acid": 2})
     st.values["acid.2"].update(on=True, mix=1.0, twist=1.5, bend=0.05)
     assert not r.fx.compile_all()
-    r.wiring = wired_wiring(G.Wiring(placed=(G.EffectAt("acid", 2, after="scene"),), backdrop="a"))
+    # channel a under the scene, the second acid on the composite's picture
+    r.wiring = G.read_graph(frame_runs.over(frame_runs.section("acid.2", backdrop="a"),
+                                            nodes=[{"kind": "effect", "file": "acid",
+                                                    "instance": 2}])).wiring()
+    import _eq  # TEMP-EQ
+    _eq.same(G.Wiring(placed=(G.EffectAt("acid", 2, after="scene"),), backdrop="a"), r.wiring)  # TEMP-EQ
 
     def red(pic):
         return ((pic[..., 0] > 200) & (pic[..., 1] < 60) & (pic[..., 2] < 60)).mean()
@@ -463,16 +463,16 @@ def test_a_composite_lays_the_scene_and_its_effect_over_the_media(ctx):
         return G.read_graph({"frame": "wired", "nodes": list(nodes),
                              "wires": [{"from": a, "to": b} for a, b in pairs]}).wiring()
 
-    r.wiring = wired_wiring(wire(("shape.1", "scene.geometry"), ("channel.a", "composite.1.under"),
-                    ("scene", "composite.1.over"), ("composite.1", "output.all.image")))
+    r.wiring = wire(("shape.1", "scene.geometry"), ("channel.a", "composite.1.under"),
+                    ("scene", "composite.1.over"), ("composite.1", "output.all.image"))
     (pic,) = _draw(ctx, r, _empty())
     assert red(pic) == 1.0, red(pic)
     (shaped,) = _draw(ctx, r, _shape())
     assert 0.2 < red(shaped) < 1.0, red(shaped)              # the faces over the still
-    r.wiring = wired_wiring(wire(("shape.1", "scene.geometry"), ("channel.a", "composite.1.under"),
+    r.wiring = wire(("shape.1", "scene.geometry"), ("channel.a", "composite.1.under"),
                     ("scene", "kaleido.1.image"), ("kaleido.1", "composite.1.over"),
                     ("composite.1", "output.all.image"),
-                    nodes=({"kind": "composite"}, {"kind": "effect", "file": "kaleido"})))
+                    nodes=({"kind": "composite"}, {"kind": "effect", "file": "kaleido"}))
     (pic,) = _draw(ctx, r, _empty(), frames=2)
     assert "kaleido.1" in r.stats["effects"] and red(pic) == 1.0, red(pic)
     (shaped,) = _draw(ctx, r, _shape(), frames=2)
@@ -527,7 +527,7 @@ def test_a_channel_wired_to_an_output_fills_it(ctx):
     scene draws; output 2 keeps its switches."""
     m = _media(c=Still(_rgba(16, 9)))
     m.channels["c"].fit = 2                                  # stretch: fills
-    r = _renderer(ctx, m, wires=[G.Wire("media.c", "output.1.image")])
+    r = _renderer(ctx, m, pairs=[("channel.c", "output.1.image")])
     size = (96, 64)
     vs = [View(Switches(), size, target=_fbo(ctx, *size)),
           View(Switches(), size, target=_fbo(ctx, *size))]

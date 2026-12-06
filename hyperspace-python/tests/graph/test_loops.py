@@ -229,7 +229,7 @@ def test_the_feedback_starter_draws_and_its_trail_fades_to_clear(ctx):
     px0 = _rgba(16, 8, (255, 255, 255))
     px0[:, 8:, 3] = 128                                      # the right half: a fringe
     still = Still(px0)
-    pairs = [("media.a", "composite.1.over"), ("composite.1", "output.1.image"), *LOOP]
+    pairs = [("channel.a", "composite.1.over"), ("composite.1", "output.1.image"), *LOOP]
     r = _renderer(ctx, _media(a=still), pairs, FB_NODES, None, FB_VALUES)
     r.bg_alpha = 0.0
     vs = [View(Switches(), size, target=_fbo(ctx, *size))]

@@ -126,3 +126,30 @@ def test_an_old_files_value_of_an_effect_instance_no_section_holds_is_dropped():
     doc = lifted({"schema": "hyperspace.preset/2", "name": "Stray", "values": {"acid.3.twist": 1.0},
                   "routes": [], "desk": [], "macros": {}})
     assert "acid.3.twist" not in doc["values"]
+
+
+def test_the_channels_are_wire_sources_and_nothing_wires_into_one():
+    """`media.a` … `media.h` leave a wire into any picture port; nothing
+    goes into one, and there is no ninth."""
+    ok = [G.Wire("media.c", "output.1.image"), G.Wire("media.a", "acid.1.image"),
+          G.Wire("media.h", "history.image"), G.Wire("media.b", "output.2.hands")]
+    for w in ok:
+        assert O.wire_error(w) is None, w
+    assert "no node" in O.wire_error(G.Wire("media.i", "output.1.image"))
+    assert "nothing is wired into it" in O.wire_error(G.Wire("scene", "media.a.image"))
+    assert G.wire_node_kind("media.d") == "media"
+    spec = O.read({"wires": [{"from": "media.c", "to": "output.2.image"}]})
+    assert spec.notes == () and spec.wiring().wires == (G.Wire("media.c", "output.2.image"),)
+
+
+def test_a_mask_or_geometry_on_an_aux_is_refused_as_a_note():
+    """`aux` takes a picture: a mask (the cover) or geometry wired into it
+    is a note, and the graph is the default one; a picture from a channel,
+    the scene or the history is a wire."""
+    for src, words in (("cover", "a mask"), ("ghost", "geometry")):
+        spec = O.read({"wires": [{"from": src, "to": "blend.1.aux"}]})
+        assert len(spec.notes) == 1 and words in spec.notes[0], spec.notes
+        assert spec.wiring() == G.Wiring()
+    for src in ("media.a", "scene", "history"):
+        assert O.wire_error(G.Wire(src, "blend.1.aux")) is None, src
+    assert "no port" in O.wire_error(G.Wire("scene", "blend.1.extra"))

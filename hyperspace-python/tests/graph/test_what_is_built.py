@@ -131,14 +131,14 @@ def test_an_unreached_node_is_never_built_or_run(node, name, port, pin, kind, do
         # nothing runs for it, and no channel is read for it, while acid beside it runs
         ctx = request.getfixturevalue("ctx")
         r = _renderer(ctx, _media(a=Still(_rgba(16, 9))),
-                      [("media.a", "acid.2.image"), ("scene", "acid.1.image"),
+                      [("channel.a", "acid.2.image"), ("scene", "acid.1.image"),
                        ("acid.1", "output.1.image")],
                       [node, {"kind": "effect", "file": "acid"}], {"acid": 2},
                       {"acid.2": {"on": True, "mix": 1.0}, "acid.1": {"on": True}})
         _draw(ctx, r, _empty(), frames=2)
         assert "acid.2" not in r.stats["effects"] and "acid.1" in r.stats["effects"]
         assert "acid.2" not in {getattr(n, "effect", None) for n in r._graph.nodes.values()}
-        assert not [n for n in r._graph.nodes if n.startswith("media.")]
+        assert not [n for n in r._graph.nodes if n.startswith("channel.")]
 
 
 def test_a_generator_placed_alone_draws_and_every_reader_agrees_it_runs_unfed(ctx):

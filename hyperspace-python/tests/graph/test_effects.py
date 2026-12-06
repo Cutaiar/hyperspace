@@ -376,7 +376,7 @@ def test_an_effect_branch_read_at_two_sizes_is_made_once_each_and_does_not_leak(
     picture (the frame's size) runs two passes a frame — one per size — and
     neither the effects' pool nor the sized pools grow over 100 frames."""
     size = (160, 120)
-    pairs = [("media.a", "acid.2.image"), ("acid.2", "shape.1.faces"),
+    pairs = [("channel.a", "acid.2.image"), ("acid.2", "shape.1.faces"),
              ("acid.2", "output.2.image")]
     r = _renderer(ctx, _media(a=Still(_rgba(16, 9, RED, right=BLUE))), pairs,
                   [_instance("acid", 2)], {"acid": 2}, {"acid.2": {"on": True, "mix": 1.0}})

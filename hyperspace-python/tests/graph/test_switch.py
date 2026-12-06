@@ -277,7 +277,7 @@ def test_a_branch_reading_nothing_leaves_the_faces_the_pattern(ctx):
     s = _faces(mode=2)
     unwired = _draw(ctx, faces_renderer(ctx, _media()), s)[0]
     assert unwired[..., :3].max() > 40
-    pairs = [("media.a", "hueturn.2.image"), ("hueturn.2", "shape.1.faces")]
+    pairs = [("channel.a", "hueturn.2.image"), ("hueturn.2", "shape.1.faces")]
     r = faces_renderer(ctx, _media(), pairs, [_instance("hueturn", 2)], HUE, HUE_ON)
     (got,) = _draw(ctx, r, s)
     assert np.array_equal(got, unwired) and r.face_error == "" and r._pic is None
