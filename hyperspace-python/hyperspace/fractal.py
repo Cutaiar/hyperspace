@@ -362,6 +362,11 @@ class Dive:
             # the performer's framing (`frame`), an optional key: written only
             # when there is one, so a file without it reads none
             doc["frame"] = [float(x) for x in fr.ravel()]
+        home_z = getattr(self, "home_z", None)
+        if home_z is not None:
+            # where the dive found the shape along z (`home_z`), an optional
+            # key: a file without it climbs out with z where it stands
+            doc["home_z"] = float(home_z)
         return doc
 
     def from_json(self, doc, name: str) -> str:
@@ -380,9 +385,10 @@ class Dive:
         w = doc.get("w", 0.0)
         shift_ = doc.get("shift", [0.0] * 3)
         frame_ = doc.get("frame", [0.0] * 4)
+        home_z = doc.get("home_z")
         # as written: whole numbers for the cells, real numbers for the rest
         if (not isinstance(path, list) or not all(_whole(k) for k in path)
-                or not _real(w)
+                or not _real(w) or not (home_z is None or _real(home_z))
                 or not isinstance(shift_, list) or len(shift_) != 3
                 or not isinstance(frame_, list) or len(frame_) != 4
                 or not all(_real(x) for x in (*shift_, *frame_))):
@@ -392,10 +398,12 @@ class Dive:
         fr = np.asarray(frame_, dtype=np.float64)
         n = len(spec.centres)
         if (len(path) > MAX_PATH or any(not 0 <= k < n for k in path)
-                or not all(math.isfinite(x) and abs(x) < 1e12 for x in (float(w), *sh, *fr))):
+                or not all(math.isfinite(x) and abs(x) < 1e12
+                           for x in (float(w), *sh, *fr, *([] if home_z is None else [home_z])))):
             return "the saved dive is not one this fractal can take; starts at the top"
         self.path[:] = path
         self.shift, self.frame = sh, fr
+        self.home_z = None if home_z is None else float(home_z)
         self.inside = True
         return ""
 
@@ -942,25 +950,20 @@ def go_inside(s, reg, off, sid: str | None = None) -> None:
 
 
 def go_outside(s, reg, sid: str | None = None) -> np.ndarray:
-    """Out of the space, at the top: the space's turn and the room
-    placement (`ShapeState.dive_turn`, `Dive.shift`) handed back as the
-    object's offset, returned (a 4×4 in `world.aligned`'s form, for
-    `World.to_object`); the view unturned. What is drawn is what was. `sid`
-    as `step`'s."""
+    """Out of the space, at the top: the room placement (`Dive.shift`)
+    handed back as the object's offset, returned (a 4×4 in
+    `world.aligned`'s form, for `World.to_object`: a move alone). The
+    space's turn stays the shape's own (`ShapeState.dive_turn`), where the
+    grip's homing of the offset never springs it back, and the place stays
+    where it is. What is drawn is what was. `sid` as `step`'s."""
     d = s.dive
     zoom = max(float(s.zoom), 1e-3)
-    p0 = place(s)
-    R = dive_turn(s)
-    p = p0.copy()
-    p[:3] = R.T @ p0[:3]
     off = np.eye(4)
-    off[:3, :3] = R
-    off[:3, 3] = (np.asarray(d.shift, dtype=np.float64) + R @ p[:3] - p[:3]) / zoom
+    off[:3, 3] = np.asarray(d.shift, dtype=np.float64) / zoom
     d.inside, d.shift, d.flown = False, np.zeros(3), None
     d.frame = np.zeros(4)
-    if hasattr(s, "dive_turn"):
-        s.dive_turn = np.eye(3)
-    _land(s, reg, sid, zoom, p0, zoom, p)
+    p0 = place(s)
+    _land(s, reg, sid, zoom, p0, zoom, p0)
     return off
 
 

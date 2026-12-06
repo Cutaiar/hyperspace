@@ -117,7 +117,11 @@ class DiveFrame:
         if fr is None:
             return None
         path = getattr(d, "path", [])
+        turn = getattr(shape, "dive_turn", None)
         return {"frame": tuple(float(x) for x in fr), "lives": getattr(d, "lives", 0),
+                # the space's own turn (`ShapeState.dive_turn`), which no param holds
+                "dive_turn": None if turn is None else tuple(float(x) for x in
+                                                             np.asarray(turn).ravel()),
                 # (the rooted cell, cheaply: how deep and its last few levels)
                 "cell": (len(path), tuple(path[-8:])),
                 "diving": bool(getattr(shape, "frac_dive", 0.0))}
@@ -148,12 +152,15 @@ class DiveFrame:
             return False
         return any(cls._continues(then[sid], now[sid]) for sid in then if sid in now)
 
-    def put(self, doc, kept: bool = False) -> None:
+    def put(self, doc, kept: bool = False, load: bool = False) -> None:
         """Each shape's framing back, and its dive told how to read the camera
         the restore wrote: `kept` (the same dive, the follows since kept), a
         restored zoom or turn is taken about the middle of the screen, as the
         edit it undoes was — so the cell lands back where it was — and a
-        restored pan as it is; otherwise the whole camera as it is (`_unseen`)."""
+        restored pan as it is; otherwise the whole camera as it is (`_unseen`).
+        `load` (the restore undoes or redoes a load): each shape's space turn
+        back too (`ShapeState.dive_turn`). Any other restore leaves it, so
+        undoing an edit mid-dive never turns the space back."""
         doc = doc if isinstance(doc, dict) else {}
         for sid, shape in self._shapes().items():
             d = shape.dive
@@ -161,6 +168,9 @@ class DiveFrame:
             fr = own.get("frame") if isinstance(own, dict) else None
             if fr is not None and len(fr) == 4:
                 d.frame = np.array(fr, dtype=np.float64)
+            turn = own.get("dive_turn") if isinstance(own, dict) else None
+            if load and turn is not None and len(turn) == 9 and hasattr(shape, "dive_turn"):
+                shape.dive_turn = np.array(turn, dtype=np.float64).reshape(3, 3)
             seen = getattr(d, "seen", None)
             if not kept or seen is None:
                 _unseen(shape)

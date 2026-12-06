@@ -967,10 +967,11 @@ class Undo:
                 wrote.update(todo)
                 reg.restore(todo, trims=state.trims)
             # 5½. what lives beside the shape's placement (the dive's framing),
-            #     with it: only when this restore wrote the placement
+            #     with it: only when this restore wrote the placement or is a
+            #     load's (which puts back the space's turn too)
             beside = getattr(self, "beside", None)
-            if beside is not None and wrote.intersection(beside.ids):
-                beside.put(getattr(state, "beside", None), kept)
+            if beside is not None and (load or wrote.intersection(beside.ids)):
+                beside.put(getattr(state, "beside", None), kept, load=load)
             # 6. the macros' bases are acted on: nothing re-lands next frame
             if self.on_restore is not None:
                 self.on_restore()

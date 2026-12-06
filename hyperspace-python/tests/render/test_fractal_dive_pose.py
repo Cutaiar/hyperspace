@@ -9,10 +9,11 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from support.undo import boot, frames
+from support.undo import boot, frames, settle
 
-from hyperspace import app, fractal, geometry
+from hyperspace import app, fractal, geometry, shapeframe
 from hyperspace import world as W
+from hyperspace.library import LOADABLE
 from hyperspace.routing import Binding
 from hyperspace.view import ShapeState, shape_of
 
@@ -124,3 +125,73 @@ def test_another_shape_on_air_clears_the_place_along_w(tmp_path):
     app._space(SimpleNamespace(view=r.view, world=None), r.reg)
     assert s.pose.position[3] == 0.0 and s.depth == pytest.approx(-1.0)
     assert not s.dive.inside and not s.dive.path
+
+
+def test_a_reloaded_dive_climbs_to_the_top_where_it_was_found(tmp_path):
+    r = boot(tmp_path / "home")
+    s = _dived_4d(r)
+    assert s.dive.to_json("Sierpinski 5-cell")["home_z"] == pytest.approx(-1.0)
+    r.loaded_patch.save_as("Deep")
+    r.reg["shape.1.reset"].fire()
+    r.lib.load(LOADABLE, "Deep")
+    s = shape_of(r.view)
+    assert s.dive.inside and s.depth != pytest.approx(-1.0)
+    r.reg["shape.1.frac_top"].fire()
+    assert s.depth == pytest.approx(-1.0)
+    # a dive saved with no home along z climbs out with z where it stands
+    d = fractal.Dive()
+    doc = {"shape": "Sierpinski 5-cell", "path": [1], "w": 0.0, "shift": [0.0] * 3}
+    assert d.from_json(doc, "Sierpinski 5-cell") == "" and d.home_z is None
+    assert d.from_json({**doc, "home_z": "deep"}, "Sierpinski 5-cell") and not d.path
+
+
+def test_climbing_out_keeps_the_spaces_turn_through_the_grips_homing():
+    s = ShapeState.at(form=geometry.shape_index("Menger sponge"), zoom=1.3)
+    s.playing = False
+    R = W.rot3(W.qexp([0.2, -0.4, 0.3]))
+    off = np.eye(4)
+    off[:3, :3] = R
+    fractal.go_inside(s, None, off)
+    before = fractal.turn(s)
+    out = fractal.go_outside(s, None)
+    assert np.allclose(out[:3, :3], np.eye(3))          # the offset handed back a move alone
+    assert np.allclose(fractal.dive_turn(s), R) and np.allclose(fractal.turn(s), before)
+    # the grip off: its homing springs the object's offset to the identity,
+    # and the space's turn is still drawn
+    wd = W.World.default()
+    wd.sync({"shape.1": s.pose})
+    wd.to_object("shape.1", out, s.pose)
+    wd.objects["shape.1"].offset = W.Pose()
+    assert shapeframe.drawn_offset(s, wd, "shape.1") is None
+    assert np.allclose(fractal.turn(s), before)
+
+
+def test_undoing_a_load_puts_back_the_spaces_turn_and_an_edit_mid_dive_does_not(tmp_path):
+    r = boot(tmp_path / "home")
+    s = _inside(r)
+    A, B = W.rot3(W.qexp([0.3, 0.0, 0.0])), W.rot3(W.qexp([0.0, 0.0, -0.5]))
+    s.dive.path[:] = [2]
+    s.dive_turn = A
+    r.loaded_patch.save_as("AAA")
+    s.dive_turn = B
+    r.loaded_patch.save_as("BBB")
+    settle(r)
+    r.undo.clear()
+    r.lib.load(LOADABLE, "AAA")
+    settle(r)
+    assert np.allclose(shape_of(r.view).dive_turn, A)
+    r.lib.load(LOADABLE, "BBB")
+    settle(r)
+    assert np.allclose(shape_of(r.view).dive_turn, B)
+    assert r.undo.undo()
+    assert np.allclose(shape_of(r.view).dive_turn, A)
+    assert r.undo.redo()
+    assert np.allclose(shape_of(r.view).dive_turn, B)
+    # mid-dive: the grip turns the space, then an unrelated edit is undone
+    settle(r)
+    r.reg["shape.1.bright"].set(0.5)
+    settle(r)
+    grip = W.rot3(W.qexp([0.0, 0.6, 0.0]))
+    shape_of(r.view).dive_turn = grip
+    assert r.undo.undo()
+    assert np.allclose(shape_of(r.view).dive_turn, grip)
