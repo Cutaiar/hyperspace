@@ -7815,6 +7815,94 @@ def _fixture_node_cut(panel, st: dict, view: graphview.View, n: graphview.VNode)
     _note(st, graphview.NOT_REMOVABLE.format(label=n.label))
 
 
+REMOVED = "removed from the device list: {roles}"
+REMOVE_CANCELLED = "nothing removed"
+NO_REMOVE = "no device list on this Mac: nothing removed"
+REMOVE_NAMES = {"audio-in": "{role} (interface)", "analyzer": "{role} (analyzer)"}
+
+
+def remove_devices(panel, *nids: str) -> str | None:
+    """Delete on device nodes of the list: an interface (and the analyzers
+    listening to it) or an analyzer (`graphview.device_removal`), asked first —
+    the removal sheet (`panel.removal_question`, drawn by `ui_routing.modal`) names
+    the devices and how many of the loaded patch's routes will rest. Remove takes them
+    out of the shared device list in one edit (`land_removal`), so out of every
+    patch, and the registry relists; Cancel changes nothing. A sheet already up
+    takes these as well: one sheet, one count. It is not an undo step: the list is
+    not the patch's. None when no node is such a device, "" once asked; with no
+    device list there is no sheet, only a note."""
+    st = _state(panel)
+    regs = getattr(panel, "devices", None)
+    store = getattr(regs, "store", None)
+    devs = list(getattr(regs, "devices", ()) or ())
+    if store is None:
+        if graphview.device_removal(devs, nids) is None:
+            return None
+        _note(st, NO_REMOVE)
+        return NO_REMOVE
+    pending = ui_routing.removal_sheet(panel)
+    ids = [*(f"device:{r}" for r in pending[0].roles), *nids] if pending else list(nids)
+    router = ui_routing.router_of(panel)
+    rows = router.table.bindings if router is not None else ()
+    resting = [str(d.role) for d in devs if not store.is_on(str(d.role))]
+    removal = graphview.device_removal(devs, ids, rows, resting)
+    if removal is None:
+        return None
+    kinds: dict[str, str] = {str(d.role): str(d.kind) for d in devs}
+    names = {r: REMOVE_NAMES[kinds[r]].format(role=r) for r in removal.roles}
+
+    def cancelled() -> None:
+        _note(st, None)
+        st["said"] = REMOVE_CANCELLED
+
+    panel.removal_question = (removal, names, lambda: land_removal(panel, removal), cancelled)
+    lrn = getattr(panel, "learn", None)
+    if lrn is not None and hasattr(lrn, "hold"):
+        lrn.hold(True)                      # the hands learn nothing while it asks
+    _note(st, None)
+    st["said"] = ""
+    return ""
+
+
+def land_removal(panel, removal: graphview.Removal) -> str:
+    """Take `removal.roles` out of the device list in one edit
+    (`DeviceList.remove_many`) and apply it once (`DeviceRegistry.relist`). The
+    roles are worked out again from the list as it is now: an analyzer of a
+    removed interface that arrived since the sheet went up goes with it, and none
+    is left listening to an interface that is gone. The routes that read their
+    lanes stay in the patch, resting. The words said."""
+    st = _state(panel)
+    regs = getattr(panel, "devices", None)
+    store = getattr(regs, "store", None)
+    if regs is None or store is None:
+        _note(st, NO_REMOVE)
+        return NO_REMOVE
+    boards = {r for r in removal.roles
+              if any(e.get("role") == r and e.get("kind") == "audio-in" for e in store.raw)}
+    roles = [*removal.roles, *(str(e["role"]) for e in store.raw
+                               if e.get("kind") == "analyzer" and e.get("source") in boards)]
+    gone = store.remove_many(roles)
+    if gone:
+        regs.relist()
+        st.setdefault("open", set()).difference_update(f"device:{r}" for r in gone)
+        st.setdefault("revealed", set()).difference_update(f"device:{r}" for r in gone)
+    _note(st, None)
+    st["said"] = REMOVED.format(roles=", ".join(gone) or "nothing")
+    return st["said"]
+
+
+def _device_node_cut(panel, st: dict, view: graphview.View, n: graphview.VNode) -> None:
+    """Delete pressed on a device node: an interface or an analyzer stays on the
+    canvas until the sheet is answered (`remove_devices`); any other device is the meta
+    controller's, as `_fixture_node_cut` says."""
+    if graphview.device_removal(
+            getattr(getattr(panel, "devices", None), "devices", ()), n.id) is None:
+        _fixture_node_cut(panel, st, view, n)
+        return
+    ed.reject_deleted_item()
+    remove_devices(panel, n.id)
+
+
 def _voice_node_cut(panel, st: dict, view: graphview.View, n: graphview.VNode) -> None:
     """Delete pressed on an LFO or an envelope node: it goes
     through its bank, without its cables (a route on its lane stays,
@@ -7842,7 +7930,7 @@ DELETE["lane"] = _lane_cut
 DELETE_NODE = {"modifier": _value_node_cut, "macro": _value_node_cut,
                "lfo": _voice_node_cut, "env": _voice_node_cut,
                "render": _delete_render_node, "output": _delete_render_node,
-               "channel": _delete_render_node}
+               "channel": _delete_render_node, "device": _device_node_cut}
 
 
 def _leave(panel, role: str) -> None:
@@ -8185,6 +8273,10 @@ def _node_menu(panel, view: graphview.View, n: graphview.VNode, m: ui_menu.Menu)
                             _pin_menu(panel, view, f"{graphview.MOD}:{pid}", m)
     if n.kind in ("modifier", "macro"):
         m.item("delete", lambda: remove_node(panel, n.id), variant="destructive")
+    if n.kind == "device" and graphview.device_removal(
+            getattr(getattr(panel, "devices", None), "devices", ()), n.id) is not None:
+        m.item("delete", lambda: remove_devices(panel, n.id), variant="destructive",
+               tip="Removes it from the device list, for every patch")
     if n.kind in graphview.BANK_SCHEMES:          # an LFO, an envelope
         why = voice_refusal(n)
         m.item("delete", (lambda: remove_node(panel, n.id)) if why is None else None,
