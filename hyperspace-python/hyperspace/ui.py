@@ -2591,15 +2591,37 @@ class Panel:
                     st.update(text=text, warn=warn, at=now, key=key)
         return (st["text"], st["warn"]) if now - st["at"] < MESSAGE_S else ("", False)
 
+    def _footer_names(self, *, widest: bool = False) -> list[tuple[str, bool, str]]:
+        """The names at the footer's right end, left to right: the loaded
+        patch, a separator, then the open install — each (text, dirty,
+        hover), a dirty name carrying its dot. No loaded patch leaves the install alone; no
+        library leaves nothing. `widest` gives every name its dot, for
+        measuring the room they can take."""
+        lib = self.library
+        if lib is None or lib.reg is None:
+            return []
+        out = []
+        patch = lib.current(ui_loadable.LOADABLE)
+        if patch:
+            dirty = ui_loadable.dirty(self, ui_loadable.LOADABLE, polled=True)
+            out.append((f"{ui_loadable.elide(patch)}{' ●' if dirty or widest else ''}",
+                        dirty, f"the loaded patch — {patch}"))
+            out.append(("·", False, ""))
+        dirty = lib.install.is_dirty()          # (it compares every meta param: once a frame)
+        out.append((f"{lib.install.name}{' ●' if dirty or widest else ''}", dirty,
+                    "the open install — the patches section"))
+        return out
+
     def _footer_room(self) -> float:
         """The width left on the footer's line for the message: from the
-        cursor to the show's name, which sits flush right, less the dim
-        readout that follows the message while the picture is dimmed."""
+        cursor to the patch's and the install's names, which sit flush right,
+        less the dim readout that follows the message while the picture is
+        dimmed."""
         room = imgui.get_content_region_avail().x
         gap = imgui.get_style().item_spacing.x
-        lib = self.library
-        if lib is not None and lib.reg is not None:
-            room -= imgui.calc_text_size(f"{lib.install.name} ●").x + 2 * gap
+        names = self._footer_names(widest=True)
+        if names:
+            room -= sum(imgui.calc_text_size(text).x + gap for text, _, _ in names) + gap
         dim = self.reg.get("output.dim")
         if dim is not None and dim.value < 1.0:
             room -= imgui.calc_text_size(f"·  dim {dim.text()}").x + gap
@@ -2694,15 +2716,17 @@ class Panel:
         if black:
             imgui.same_line()
             imgui.text_colored(WARN, black)
-        lib = self.library
-        if lib is not None and lib.reg is not None:
-            proj = lib.install
-            dirty = proj.is_dirty()             # (it compares every meta param: once a frame)
-            text = f"{proj.name}{' ●' if dirty else ''}"
-            flush_right(imgui.calc_text_size(text).x)
-            imgui.text_colored(RED if dirty else DIM, text)
-            if imgui.is_item_hovered():
-                tooltip("the open install — the patches section")
+        names = self._footer_names()
+        if names:
+            gap = imgui.get_style().item_spacing.x
+            flush_right(sum(imgui.calc_text_size(text).x for text, _, _ in names)
+                        + gap * (len(names) - 1))
+            for k, (text, dirty, tip) in enumerate(names):
+                if k:
+                    imgui.same_line()
+                imgui.text_colored(RED if dirty else DIM, text)
+                if tip and imgui.is_item_hovered():
+                    tooltip(tip)
 
     # ---- pages ----
 
