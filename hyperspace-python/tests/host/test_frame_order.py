@@ -149,10 +149,10 @@ def test_a_hot_reload_runs_with_the_render_context_current():
 
 @pytest.mark.parametrize(("attr", "prefix", "tail", "absent"), [
     ("router.modulate", "step: RuntimeError: boom",
-     ["view.integrate", "shape.reroot", "world.home", "world.frame", "render.draw", "panel.draw"],
+     ["view.integrate", "shape.reroot", "world.sync", "world.frame", "render.draw", "panel.draw"],
      "reg.apply"),
     ("world.frame", "world: RuntimeError: boom",
-     ["view.integrate", "shape.reroot", "world.home", "render.draw", "panel.draw"], None),
+     ["view.integrate", "shape.reroot", "world.sync", "render.draw", "panel.draw"], None),
 ], ids=["modulate", "world"])
 def test_a_raising_step_is_recorded_and_the_rest_of_the_frame_and_both_windows_still_run(
         attr, prefix, tail, absent):
@@ -365,6 +365,7 @@ def _fractal_host(log, shape_name, zoom):
     h = _host(log)
     view = ViewState(nodes={SHAPE: ShapeState.at(form=geometry.shape_index(shape_name), zoom=zoom)})
     world = W.World.default()
+    world.sync({"shape.1": W.Pose()})
     world.box = (2.9, 1.65, 1.0)
     chain = Analyzer(Analyser())
     reg = build_registry(view, Control(chain), SimpleNamespace(chain=chain))
@@ -376,7 +377,7 @@ def _fractal_host(log, shape_name, zoom):
     h.router.feeds, h.router.names = {}, None
     h.seen = []
     shape = shape_of(view)
-    for obj, name in ((view, "integrate"), (shape, "reroot"), (world, "home")):
+    for obj, name in ((view, "integrate"), (shape, "reroot"), (world, "sync")):
         real = getattr(obj, name)
         prefix = "view" if obj is view else "shape" if obj is shape else "world"
 
@@ -387,10 +388,10 @@ def _fractal_host(log, shape_name, zoom):
     real_frame = world.frame
 
     def frame(dt, palms=None):
-        shape = world.objects[W.SHAPE]
+        shape = world.objects["shape.1"]
         log.append("world.frame")
         h.seen.append({"home_identity": shape.home.is_identity(), "bounded": shape.bounded,
-                       "joint": W.SHAPE in world.joints, "boxed": world.bodies[W.SHAPE].boxed})
+                       "joint": "shape.1" in world.joints, "boxed": world.bodies["shape.1"].boxed})
         real_frame(dt, palms)
     world.frame = frame
     return h
@@ -403,23 +404,23 @@ def test_the_crossing_and_re_root_happen_only_inside_a_self_similar_shape_then_t
     assert ok, h.reloader.runtime_error
     # inside: the frame crossed, the view re-rooted after the integrator, the
     # world stepped last with the space's identity home and the on-air grip
-    assert shape_of(h.view).dive.inside and not h.world.objects[W.SHAPE].bounded
+    assert shape_of(h.view).dive.inside and not h.world.objects["shape.1"].bounded
     assert log.index("view.integrate") < log.index("shape.reroot") < log.index("world.frame")
-    assert "world.home" not in log
+    assert log.index("shape.reroot") < log.index("world.sync") < log.index("world.frame")
     assert h.seen == [{"home_identity": True, "bounded": False, "joint": True, "boxed": False}]
 
     # outside: nothing crossed and the dive stays put; the shape is an
-    # object whose home reads this frame's camera.zoom and camera.pan
+    # object whose home is the shape node's pose as it landed this frame
     log.clear()
     h = _fractal_host(log, "Sierpinski tetrahedron", 1.0)
     shape_of(h.view).pan = [0.25, -0.5]
     assert app.frame(h, now=1.0, dt=1 / 60, fps=60.0) is True
     assert not shape_of(h.view).dive.inside and shape_of(h.view).dive.path == []
-    shape = h.world.objects[W.SHAPE]
+    shape = h.world.objects["shape.1"]
     assert shape.bounded and shape.offset.is_identity()
-    assert log.index("view.integrate") < log.index("world.home") < log.index("world.frame")
+    assert log.index("view.integrate") < log.index("world.sync") < log.index("world.frame")
     assert h.seen[0]["bounded"] and h.seen[0]["boxed"]
-    home = W.shape_home(1.0, [0.25, -0.5])
+    home = ShapeState.at(zoom=1.0, pan=[0.25, -0.5]).pose
     assert shape.home.scale == home.scale and np.allclose(shape.home.position, home.position)
 
     # a shape that is not a self-similar one resets the dive
@@ -432,5 +433,5 @@ def test_the_crossing_and_re_root_happen_only_inside_a_self_similar_shape_then_t
     log.clear()
     h.seen.clear()
     assert app.frame(h, now=2.0, dt=1 / 60, fps=60.0) is True
-    assert not shape_of(h.view).dive.inside and h.world.objects[W.SHAPE].bounded
-    assert "world.home" in log and h.seen[0]["bounded"]
+    assert not shape_of(h.view).dive.inside and h.world.objects["shape.1"].bounded
+    assert "world.sync" in log and h.seen[0]["bounded"]

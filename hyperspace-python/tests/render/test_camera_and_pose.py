@@ -12,6 +12,7 @@ from hyperspace import loadable
 from hyperspace.geometry import SHAPES, geom, project
 from hyperspace.render import render_offscreen
 from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
+from hyperspace.world import Pose as WPose
 
 HEART = next(i for i, s in enumerate(G.SHAPES) if s.name == "Heart")
 SIZES = ((1200, 800), (960, 600), (600, 960), (1920, 1080), (1000, 1000))
@@ -65,7 +66,8 @@ def test_each_point_is_drawn_where_the_projection_puts_it(ctx):
     # panned a unit right and zoomed: where eye_project puts each one, the
     # shape moved in the world and seen in perspective
     img, _ = _draw(ctx, _view(pan=[1.0, 0.0], zoom=1.3), w, h)
-    ex, ey = G.eye_project(V, sh.ang, sh.yaw, sh.pitch, w=w, h=h, zoom=1.3, pan=(1.0, 0.0))
+    ex, ey = G.eye_project(V, sh.ang, sh.yaw, sh.pitch, w=w, h=h,
+                            place=WPose((1.0, 0.0, 0.0), scale=1.3))
     assert not np.allclose(ex - px, ex[0] - px[0])     # not a 2D shift
     for x, y in zip(ex, ey):
         assert img[int(y), int(x)][0] > 40, (x, y)
@@ -100,15 +102,15 @@ def test_zoom_scales_about_the_world_origin_and_pan_moves_in_world_units(ctx):
     V = np.array([[0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0]])
     w, h = 960, 600
     unit = G.px_per_unit(w, h)
-    px, py = G.eye_project(V, [0.0] * 6, 0.0, 0.0, w=w, h=h, zoom=1.0, pan=(1.0, 0.5))
+    px, py = G.eye_project(V, [0.0] * 6, 0.0, 0.0, w=w, h=h, place=WPose((1.0, -0.5, 0.0)))
     assert (px[0], py[0]) == pytest.approx((w / 2 + unit, h / 2 + 0.5 * unit))
-    px, py = G.eye_project(V, [0.0] * 6, 0.0, 0.0, w=w, h=h, zoom=0.5)
+    px, py = G.eye_project(V, [0.0] * 6, 0.0, 0.0, w=w, h=h, place=WPose(scale=0.5))
     assert px[1] - w / 2 == pytest.approx(0.5 * unit) and py[1] == pytest.approx(h / 2)
     # the zoom is in the world, not on the picture: a deep vertex is seen
     # in perspective at its scaled depth
     D = np.array([[1.0, 0.0, 0.5, 0.0]])          # a vertex toward the eye
     old_x, _, _, _ = G.project_h(D, [0.0] * 6, 0.0, 0.0, w=w, h=h)
-    new_x, _ = G.eye_project(D, [0.0] * 6, 0.0, 0.0, w=w, h=h, zoom=2.0)
+    new_x, _ = G.eye_project(D, [0.0] * 6, 0.0, 0.0, w=w, h=h, place=WPose(scale=2.0))
     assert abs((new_x[0] - w / 2) - 2.0 * (old_x[0] - w / 2)) > 10.0
 
     base = render_offscreen(_deck(ShapeState(form=3, ang=list(VIEW["ang"]))), 600, 400, ctx=ctx)

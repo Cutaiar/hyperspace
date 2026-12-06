@@ -17,6 +17,7 @@ from hyperspace import graphview
 from hyperspace.field import LAYOUT_CUBIC
 from hyperspace.outputs import Switches
 from hyperspace.view import SHAPE, InstancesState, ShapeState, ViewState
+from hyperspace.world import Pose
 
 ALL = "output.all.image"
 
@@ -180,16 +181,14 @@ def test_the_shape_behind_an_instancing_node_keeps_its_thumbnail(ctx, monkeypatc
 
 
 class _World:
-    """The world's offset on the shape object (`World.offset_matrix`): a move."""
+    """The world's offset on the shape object (`World.offset`): a move."""
 
     def __init__(self, dx: float):
-        self.objects = {"shape": NS(bounded=True)}
         self.box = None
-        self.m = np.eye(4)
-        self.m[0, 3] = dx
+        self.move = Pose((dx, 0.0, 0.0))
 
-    def offset_matrix(self, name):
-        return self.m
+    def offset(self, name):
+        return self.move if name == "shape.1" else None
 
 
 @pytest.mark.parametrize("copies", [{"count": 7, "layout": 0},

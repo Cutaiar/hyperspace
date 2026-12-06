@@ -2,11 +2,11 @@
 
 One camera: the CPU takes the shape to 3D
 (geometry.shape_world: per layer, world_points' rotate4, the 4D divide
-and the yaw/pitch turntable) and the vertex shaders take it to the clip
+and the turn of the shape's pose) and the vertex shaders take it to the clip
 through one shared 4×4, the eye (`u_vp`, geometry.eye_matrix, the scene's
 camera), after each copy's place in the shape's own frame (`in_inst`,
-below) and the shape's pose (`u_model`). The default eye
-is project_h's old 3D divide, so at zoom 1 and pan 0 every vertex lands
+below) and the rest of the shape's world pose (`u_model`). The default eye
+is project_h's old 3D divide, so at the identity pose every vertex lands
 within a ten-thousandth of a pixel of where project_h — the renderer's
 path before the camera, and geometry.project's, the parity oracle — puts it
 (tests/render/test_camera_and_pose.py). The dataclass it draws, ViewState, lives in
@@ -15,8 +15,8 @@ view.py so nothing has to import moderngl to hold a view.
 The shape is taken to 3D once and drawn once per copy by instanced draws:
 each copy is one vec4 (`in_inst`: its centre in the shape's own frame, its
 scale, its alpha) and the vertex shaders place it — a copy's point is the
-shape's point × its scale + its centre, then the shape's pose (`u_model`:
-its scale and position, `geometry.model_matrix`, with the world's offset
+shape's point × its scale + its centre, then the shape's world pose (`u_model`:
+its scale and position, `geometry.posed_model`, with the world's offset
 on it) and the eye. The copies are an instancing node's (`graph.Instances`,
 its `InstancesState`; one copy without one), laid out by field.py and
 handed over in the shape's frame (`Renderer._copies_of`), one way for
@@ -130,8 +130,8 @@ from .geometry import (
     EYE_NEAR,
     SCALE,
     eye_matrix,
-    model_matrix,
     origin_depth,
+    posed_model,
 )
 from .ghost import Ghost, GhostState
 from .glsl import QUAD_VS, common, common_mtime, gl_error
@@ -247,10 +247,10 @@ DEPTH_FLOOR = 0.05
 _UNSET = object()        # `_face_uniforms`: no media layer handed in
 
 # The one camera: the scene's vertices arrive in 3D — the
-# shape after the 4D tumble, the 4D divide and the yaw/pitch turntable
+# shape after the 4D tumble, the 4D divide and the turn of its pose
 # (geometry.shape_world) — and the vertex shaders place each copy (in_inst:
 # the point × the copy's scale + its centre, in the shape's own frame;
-# field.py) and take it to the clip through the shape's pose (u_model: its
+# field.py) and take it to the clip through the rest of its world pose (u_model: its
 # scale and position, the world's offset on it) and the
 # eye (u_vp: the one shared 4×4, geometry.eye_matrix; the same matrix the
 # ghost hands' Geometry takes). Edges and points are quads expanded here,
@@ -1665,8 +1665,8 @@ class Renderer:
         # the analyzer's lanes, normalized, set by the app each frame (app._bands):
         # render input for the patterns that draw the bands (u_levels)
         self.bands: tuple[float, ...] = ()
-        # the world objects (world.World), set by the app: the
-        # shape's offset composes into its model matrix. Read only; None (a
+        # the world objects (world.World), set by the app: each geometry is
+        # drawn where it places it (`World.placed`). Read only; None (a
         # renderer of a test, a host with no world): no offset
         self.world: Any = None
         self._ptime = 0.0                  # the patterns' clock (_pattern_clock) …
@@ -4027,20 +4027,17 @@ class Renderer:
         cue and a fractal's cull are `camera`'s (None: the current scene's,
         `camera_now`; a standalone draw passes the camera it draws through),
         so a scene through another camera poses the shape again."""
-        # the shape's pose as the world transform, as the vertex shaders take
-        # it (column-major): its scale and position, and the world's offset
-        # on the shape object (home ∘ offset, the home being zoom and pan),
-        # None while it is the identity — the matrix of zoom and pan alone.
-        # The copies are placed in the shape's frame, before it
-        # (`_copies_of`), so the offset moves the whole field
+        # the shape's world pose as the vertex shaders take it (column-major):
+        # its node's pose ∘ the world's offset on its object (`World.placed`),
+        # the turn the CPU gives the points taken out (`geometry.posed_model`:
+        # its scale and position, then the offset in the world's axes,
+        # `world.aligned`, None while it is the identity — the pose's scale
+        # and position alone). The copies are placed in the shape's frame,
+        # before it (`_copies_of`), so the offset moves the whole field
         sh = shape_of(s)
         zoom = max(sh.zoom, 1e-3)
-        world = getattr(self, "world", None)
-        obj = getattr(world, "objects", {}).get("shape") if world is not None else None
-        off = shapeframe.drawn_offset(
-            sh, world.offset_matrix("shape") if world is not None else None,
-            getattr(obj, "bounded", True))
-        model = model_matrix(zoom, sh.pan, off)
+        off = shapeframe.drawn_offset(sh, getattr(self, "world", None), SHAPE)
+        model = posed_model(sh.pose, off)
         # what the shape is this frame (shapeframe.py): a fixed shape
         # its cached geometry, turned — a 3D shape with no W turn, cueing on its
         # depth toward the 3D camera; a 4D shape turned to its body first, and
@@ -4589,7 +4586,7 @@ class Renderer:
         """The instance rows for the scene pass, (m, 4) float32: each copy's
         centre in the geometry's own frame (x, y on its plane through its
         origin, y up), its scale and its alpha — what the geometry's pose,
-        `model` (its world transform: `geometry.model_matrix`, the world's
+        `model` (its world transform: `geometry.posed_model`, the world's
         offset on it), then places, so every layout is placed one way, the
         whole field moving with the pose. A copy wholly off screen is dropped
         (its bounding box's corners through `model` and the eye, `vp`).

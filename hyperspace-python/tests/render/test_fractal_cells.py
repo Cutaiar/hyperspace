@@ -122,13 +122,14 @@ def test_draw_scene_hands_the_offset_to_the_fractal(ctx):
     (an offset that carries it off to the side leaves less of it lit)."""
     s = _dived("Sierpinski tetrahedron", 30, faces=False)
     wd = W.World.default()
+    wd.sync({"shape.1": W.Pose()})
 
     def lit() -> int:
         img = np.frombuffer(_draw(ctx, s, wd)[: WD * HT * 4], np.uint8).reshape(HT, WD, 4)
         return int((img[..., :3].max(axis=2) > 8).sum())
 
     plain = lit()
-    wd.objects["shape"].offset = W.Pose.turn3(W.qexp([0.0, 0.0, 0.0]), (6.0, 0.0, 0.0))
+    wd.objects["shape.1"].offset = W.Pose.turn3(W.qexp([0.0, 0.0, 0.0]), (6.0, 0.0, 0.0))
     assert lit() < 0.5 * plain
 
 
@@ -163,7 +164,7 @@ def test_the_cull_reads_where_the_fractal_is_drawn(name):
     wk = fractal.walk(spec, s, WD, HT, off)
     assert len(wk.line_s) and not np.array_equal(plain.line_o, wk.line_o)
     P, _, _, _ = wk.place(wk.line_o)
-    model = geometry.model_matrix(s.zoom, s.pan, off)
+    model = geometry.posed_model(s.pose, off)
     world = P @ model[:3, :3].T + model[:3, 3]
     vp = geometry.eye_matrix(WD, HT)
     c = np.c_[world, np.ones(len(world))] @ vp.T
@@ -184,7 +185,7 @@ def test_the_gpu_places_a_cell_and_its_cue_with_the_worlds_offset(ctx):
     wk = fractal.walk(spec, s, WD, HT, off)
     X = (wk.line_s[:, None, None] * spec.new_V[None] + wk.line_o[:, None, :]).reshape(-1, 4)
     P, _, pd, _ = wk.place(X)
-    m = geometry.model_matrix(s.zoom, s.pan, off)
+    m = geometry.posed_model(s.pose, off)
     world = P @ m[:3, :3].T + m[:3, 3]
     rng = np.sqrt(world[:, 0] ** 2 + world[:, 1] ** 2 + (geometry.EYE_DISTANCE - world[:, 2]) ** 2)
     want = np.clip(-np.log2(rng / geometry.EYE_DISTANCE), -spec.far, wk.top)

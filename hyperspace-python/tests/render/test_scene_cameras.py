@@ -101,7 +101,7 @@ def test_a_fitted_field_fills_the_same_cells_on_screen_through_a_nearer_camera(c
     r = Renderer(ctx)
     copies = InstancesState(count=9, fit=True)
     place = ShapeState()
-    model = geometry.model_matrix(place.zoom, place.pan)
+    model = geometry.posed_model(place.pose)
     none = np.zeros((0, 3))
     px = {}
     for d in (geometry.EYE_DISTANCE, geometry.EYE_DISTANCE / 2):
@@ -215,8 +215,7 @@ def test_a_fractal_is_culled_and_cued_through_the_cameras_pose():
 def _fit():
     poses = [NS(side="left", joints=_tips((-0.5, -0.5, 0), (-0.5, 0.5, 0)), fade=1.0),
              NS(side="right", joints=_tips((0.5, -0.5, 0), (0.5, 0.5, 0)), fade=1.0)]
-    cal = np.eye(4)
-    return ghost.Settled(poses, np.eye(4), None, fit=(cal, np.eye(3), 1.0))
+    return ghost.Settled(poses, np.eye(4), None, fit=(worlds.Pose(), 1.0))
 
 
 def _tips(thumb, index):

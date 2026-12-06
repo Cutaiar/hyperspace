@@ -4,7 +4,7 @@ the look's own.
 The app's own steps, once a frame, in its order: `app._space` (in or out),
 `app._reroot`, the world's step, `app._fly` (the flight folded into the view).
 What is drawn is read as the renderer composes it: the walk's points through
-`geometry.model_matrix` with `shapeframe.drawn_offset`."""
+`geometry.posed_model` with `shapeframe.drawn_offset`."""
 
 from __future__ import annotations
 
@@ -42,16 +42,16 @@ def _host(name: str, pose=None, **kw) -> SimpleNamespace:
     for k, v in kw.items():
         setattr(s, k, v)
     wd = W.World.default()
+    wd.sync({"shape.1": W.Pose()})
     if pose is not None:
-        wd.objects["shape"].offset = pose
+        wd.objects["shape.1"].offset = pose
     wd.box = (2.9, 1.65, 1.0)                     # a 16:9 output through the default eye
-    wd.home("shape", W.shape_home(s.zoom, s.pan))
+    wd.sync({"shape.1": s.pose})
     return SimpleNamespace(view=_deck(s), world=wd)
 
 
 def _drawn_off(h):
-    obj = h.world.objects["shape"]
-    return shapeframe.drawn_offset(shape_of(h.view), h.world.offset_matrix("shape"), obj.bounded)
+    return shapeframe.drawn_offset(shape_of(h.view), h.world, "shape.1")
 
 
 def _drawn(h, x_top) -> np.ndarray:
@@ -64,7 +64,7 @@ def _drawn(h, x_top) -> np.ndarray:
         x = (x - (1.0 - r) * spec.centres[k]) / r
     off = _drawn_off(h)
     P, _, _, _ = fractal.walk(spec, s, WD, HT, off).place(x)
-    m = geometry.model_matrix(s.zoom, s.pan, off)
+    m = geometry.posed_model(s.pose, off)
     return P @ m[:3, :3].T + m[:3, 3]
 
 
@@ -73,8 +73,8 @@ def _world_frame(h) -> None:
     physics: nothing moves the offset but a crossing)."""
     app._space(h, None)
     app._reroot(h, None)
-    if h.world.objects["shape"].bounded:
-        h.world.home("shape", W.shape_home(shape_of(h.view).zoom, shape_of(h.view).pan))
+    if h.world.objects["shape.1"].bounded:
+        h.world.sync({"shape.1": shape_of(h.view).pose})
     app._fly(h, None)
 
 
@@ -84,13 +84,14 @@ def _points(seed=3):
 
 
 def _field(world, oid, y):
-    """The velocity of drawn points y under the body's motion: offset in the
-    home's frame (object) or the world's (space)."""
+    """The velocity of drawn points y under the body's motion: in the home's
+    frame, turned and scaled into the world (object), or the world's (space)."""
     obj, b = world.objects[oid], world.bodies[oid]
     w = b.spin_l
     if obj.bounded:
+        r = W.rot3(obj.home.ql)
         c = obj.home.apply(obj.offset.position)[:3]
-        return np.cross(w, y - c) + obj.home.scale * b.velocity[:3]
+        return np.cross(r @ w, y - c) + obj.home.scale * (r @ b.velocity[:3])
     return np.cross(w, y - obj.offset.position[:3]) + b.velocity[:3]
 
 
@@ -100,7 +101,7 @@ def _flown(h):
     _world_frame(h)
     assert shape_of(h.view).dive.inside
     app._fly(h, None)
-    h.world.objects["shape"].offset = W.Pose.turn3(W.qexp([0.1, 0.3, 0.0]), (0.2, 0.0, 0.1))
+    h.world.objects["shape.1"].offset = W.Pose.turn3(W.qexp([0.1, 0.3, 0.0]), (0.2, 0.0, 0.1))
     app._fly(h, None)
 
 
@@ -208,22 +209,22 @@ def test_a_crossing_keeps_the_body_moving_as_it_was():
     """In and out again, a coasting body's drawn velocity field is what it
     was: the same rigid motion, taken about another point."""
     h = _host("Sierpinski tetrahedron", OFFSETS["turned and moved in depth"])
-    b = h.world.body("shape", W.Body(boxed=True))
+    b = h.world.body("shape.1", W.Body(boxed=True))
     b.velocity = np.array([0.3, -0.1, 0.05, 0.0])
     b.spin3([0.2, -0.4, 0.1])
     y = np.array([[0.4, 0.1, -0.2], [-1.0, 0.7, 0.3]])
-    want = _field(h.world, "shape", y)
+    want = _field(h.world, "shape.1", y)
     shape_of(h.view).zoom = 2.5
-    h.world.home("shape", W.shape_home(shape_of(h.view).zoom, shape_of(h.view).pan))
-    want = _field(h.world, "shape", y)
+    h.world.sync({"shape.1": shape_of(h.view).pose})
+    want = _field(h.world, "shape.1", y)
     _world_frame(h)
     assert shape_of(h.view).dive.inside and not b.boxed and np.allclose(b.inertia, np.eye(3))
-    assert np.allclose(_field(h.world, "shape", y), want)
+    assert np.allclose(_field(h.world, "shape.1", y), want)
     shape_of(h.view).zoom = 1.0
     shape_of(h.view).dive.last = 1.0              # (no ease home this frame: the crossing alone)
     _world_frame(h)
     assert not shape_of(h.view).dive.inside
-    assert np.allclose(_field(h.world, "shape", y), want)
+    assert np.allclose(_field(h.world, "shape.1", y), want)
 
 
 def test_a_deck_switch_and_back_moves_nothing():
@@ -236,9 +237,9 @@ def test_a_deck_switch_and_back_moves_nothing():
     before = _drawn(h, X)
     other = SimpleNamespace(view=_deck(ShapeState(form=3)), world=h.world)
     app._space(other, None)                          # the other deck on air
-    assert h.world.objects["shape"].bounded
+    assert h.world.objects["shape.1"].bounded
     _world_frame(h)                                         # back
-    assert not h.world.objects["shape"].bounded
+    assert not h.world.objects["shape.1"].bounded
     app._fly(h, None)
     assert np.allclose(_drawn(h, X), before, atol=1e-12)
 
@@ -379,15 +380,15 @@ def test_a_fist_closed_across_the_crossing_keeps_its_hold():
     hand = h.world.objects["hand.right"]
     hand.home = W.Pose.turn3(W.qexp([0.1, 0.2, 0.0]), (0.5, -0.2, 0.3))
     hand.present = True
-    j = h.world.joint("shape", W.Joint("hand.right", "hand.left"))
-    j.rel = hand.home.inverse().compose(h.world.objects["shape"].pose)
+    j = h.world.joint("shape.1", W.Joint("hand.right", "hand.left"))
+    j.rel = hand.home.inverse().compose(h.world.objects["shape.1"].pose)
     shape_of(h.view).zoom = 2.5
-    h.world.home("shape", W.shape_home(shape_of(h.view).zoom, shape_of(h.view).pan))
-    j.rel = hand.home.inverse().compose(h.world.objects["shape"].pose)
+    h.world.sync({"shape.1": shape_of(h.view).pose})
+    j.rel = hand.home.inverse().compose(h.world.objects["shape.1"].pose)
     _world_frame(h)
     assert shape_of(h.view).dive.inside
     target = hand.home.compose(j.rel)
-    pose = h.world.objects["shape"].pose
+    pose = h.world.objects["shape.1"].pose
     assert np.allclose(target.position, pose.position) and np.allclose(
         np.abs(target.ql @ pose.ql), 1.0)
 
@@ -401,7 +402,7 @@ def test_a_flight_inside_is_turned_about_where_the_room_put_the_shape():
     X = _points()
     before = _drawn(h, X)
     R = W.Pose.turn3(W.qexp([0.0, 0.4, 0.0]))
-    h.world.objects["shape"].offset = R
+    h.world.objects["shape.1"].offset = R
     app._fly(h, None)
     assert np.allclose(_drawn(h, X), before @ R.model3()[:3, :3].T, atol=1e-9)
 
@@ -552,7 +553,7 @@ def test_a_reset_inside_brings_the_space_home_and_moves_nothing(kind):
         shape_of(h.view).dive.reset()
         shape_of(h.view).zoom, shape_of(h.view).pan = 1.0, [0.0, 0.0]
         _world_frame(h)
-        obj = h.world.objects["shape"]
+        obj = h.world.objects["shape.1"]
         assert obj.bounded and obj.offset.is_identity() and not shape_of(h.view).dive.inside
     else:
         h = _host("Menger sponge", OFFSETS["turned"])
@@ -690,7 +691,7 @@ def test_inside_a_4d_fractal_the_flight_travels_through_its_space():
     _world_frame(h)
     assert shape_of(h.view).dive.inside
     d0 = (shape_of(h.view).dive.z, shape_of(h.view).pan[0])
-    h.world.objects["shape"].offset = W.Pose.turn3(W.qexp([0.0, 0.0, 0.0]), (0.2, 0.0, 0.1))
+    h.world.objects["shape.1"].offset = W.Pose.turn3(W.qexp([0.0, 0.0, 0.0]), (0.2, 0.0, 0.1))
     app._fly(h, None)
     assert shape_of(h.view).pan[0] == pytest.approx(d0[1] + 0.2)
     assert shape_of(h.view).dive.z == pytest.approx(d0[0] + 0.1)
@@ -702,7 +703,7 @@ def test_inside_the_grip_keeps_no_box_and_no_shaped_inertia():
     h = _host("Menger sponge")
     state = grip.GripState(on=True, inertia=True)
     grip.apply(h.world, state, lambda a: True)
-    b, j = h.world.bodies["shape"], h.world.joints["shape"]
+    b, j = h.world.bodies["shape.1"], h.world.joints["shape.1"]
     assert b.boxed and j.inertia and j.shaping
     shape_of(h.view).zoom = 2.5
     _world_frame(h)

@@ -43,7 +43,9 @@ def cloud_view(cloud: dict | None = None, shape: dict | None = None, drawn: bool
         sh.faces, sh.lines, sh.points = False, False, False
     for k, v in (shape or {}).items():
         setattr(shape_of(s), k, v)
-    s.nodes["cloud.1"] = CloudState(**(cloud or {}))
+    s.nodes["cloud.1"] = st = CloudState()
+    for k, v in (cloud or {}).items():
+        setattr(st, k, v)
     if copies is not None:
         s.nodes[CLOUD_COPIES] = InstancesState(**copies)
     return s

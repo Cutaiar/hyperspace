@@ -387,12 +387,12 @@ digest must never move.
 ## 2. Rendering
 
 **The transform** (plan 26, one camera): the CPU rotates the shape in
-4D across six planes (`rot.*`), projects 4D→3D and applies the
-`shape.1.yaw` / `shape.1.pitch` turntable — the shape's world pose
-(`geometry.world_points`); the vertex shaders take it to the screen
-through one shared 4×4: the shape's world transform `u_model`
-(`geometry.model_matrix`: `shape.1.scale` a scale about the world origin,
-then `shape.1.position`) and the eye `u_vp` (`geometry.eye_matrix`). Edges are
+4D across six planes (`shape.1.phase.*`), projects 4D→3D and turns it
+by its pose's orientation (`shape.1.yaw` / `shape.1.pitch`,
+`geometry.world_points`); the vertex shaders take it to the screen
+through the rest of its world pose `u_model` (`geometry.posed_model`:
+its scale about the world origin, then its position, then the world's
+offset on it) and the scene's camera `u_vp` (`geometry.eye_matrix`). Edges are
 quads expanded in the vertex shader from their two 3D ends, whose width
 and alpha follow w-depth (the near half glows), with brightness
 compensated for edge count so the 120-cell does not clip to a blob;
@@ -400,13 +400,14 @@ points are red quads, each a whole number of pixels across. Both carry a
 real depth. `geometry.project` / `project_h`, the old CPU path to 2D,
 stay the parity oracle.
 
-**World objects** (plan 59, `world.py`): the shape and the two hands are
-world objects, each with a **home** pose — the shape's is `shape.1.scale` and
-`shape.1.position`, a hand's its tracked palm, through the ghost hands'
-calibration — and an **offset** the world adds, drawn as home ∘ offset. The
-shape's offset composes into `u_model` (`model_matrix(zoom, pan, offset)`)
-on the one-copy path and a flat field with Fit off; while it is the identity
-the matrix is built exactly as before. Bodies (velocity, drag), joints,
+**World objects** (`world.py`): every geometry node and camera is a world
+object keyed by its node id, and the tracker's two palms are puppets; each
+has a **home** pose — its node's (`World.sync`), a palm's the tracked palm
+through the ghost hands' calibration — and an **offset** the world adds,
+drawn as home ∘ offset (`World.placed`). The offset composes into `u_model`
+in the world's axes (`world.aligned`, `geometry.posed_model`) for every
+layout of copies; while it is the identity the matrix is the pose's scale
+and position exactly. Bodies (velocity, drag), joints,
 puppets and clipping are separate registries keyed by an object's id; the
 world steps once a frame after the integrator (puppets, then fixed physics
 steps of 1/960 s). **Reset world** (`world.reset`, under the grip's switch in HANDS) puts

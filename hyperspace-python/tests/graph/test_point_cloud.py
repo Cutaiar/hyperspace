@@ -12,7 +12,7 @@ from hyperspace import devices
 from hyperspace import graph as G
 from hyperspace import outputs as O
 from hyperspace.field import SHAPE_EXTENT
-from hyperspace.geometry import eye_matrix, model_matrix, turn_matrix
+from hyperspace.geometry import eye_matrix, posed_model, turn_matrix
 
 from ._4 import CLOUD_COPIES, cloud_draw, cloud_view, clouded, copied_cloud, lit, project, registry
 
@@ -99,7 +99,7 @@ def test_the_cloud_is_copied_and_fitted_as_the_shape_is(ctx, tmp_path):
     n = reg.clouds["cloud:scan"].n
     assert r.stats["clouds"]["cloud.1"] == 2 * n
     st = two_s.nodes["cloud.1"]
-    pose = model_matrix(st.zoom, st.pan)
+    pose = posed_model(st.pose)
     rows = r._copies_of(two_s.nodes[CLOUD_COPIES], W, H, np.zeros((0, 3)), eye, 1.0, pose, st)
     assert len(rows) == 2 and rows[0][0] != rows[1][0]
     drawn = lit(two)
@@ -116,7 +116,7 @@ def test_the_cloud_is_copied_and_fitted_as_the_shape_is(ctx, tmp_path):
     s = cloud_view({"size": 1.0}, copies={"fit": True})
     cloud_draw(ctx, r, vs, s, reg)
     st, c = s.nodes["cloud.1"], s.nodes[CLOUD_COPIES]
-    pose = model_matrix(st.zoom, st.pan)
+    pose = posed_model(st.pose)
     rows = r._copies_of(c, W, H, np.zeros((0, 3)), eye, 1.0, pose, st, 0.0)
     pts = reg.clouds["cloud:scan"].points.astype(np.float64)
     box = np.array([[x, y, z] for x in (pts[:, 0].min(), pts[:, 0].max())

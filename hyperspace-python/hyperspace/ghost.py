@@ -22,17 +22,16 @@ alpha exactly as it was (the Pepper's Ghost rig); off, the
 hands do not draw at all and the frame is bit-identical to one without
 them.
 
-The one camera (A2, A3): the shape's eye (`eye.*`,
-`geometry.eye_matrix`) after a calibration from the Leap's mm into the
-shape's units (`calibration`, `hands.core.Units` in hands.json). Leap
-space (mm, origin at the camera, the table in hands/core.py) goes through
-the tracking mode's basis (`MODES`) into the *stage* — x right, y up, z
-toward the performer — and, by default, the calibration fits the
-calibrated box (the HANDS page's ranges, `<home>/hands.json`; the
-defaults without one) padded by a hand's reach into a 16:9 picture of the
-eye, tilted so the eye sees the hands from behind and above the
-performer, as the hands' own camera (`camera`, kept as the reference)
-did until A3.
+The one camera: the scene's camera (`geometry.eye_matrix`) after the
+hands' pose, a calibration from the Leap's mm into the world's units
+(`calibration`, `hands.core.Units` in hands.json). Leap space (mm, origin
+at the camera, the table in hands/core.py) goes through the tracking
+mode's basis (`MODES`) into the *stage* — x right, y up, z toward the
+performer — and, by default, the calibration fits the calibrated box (the
+HANDS page's ranges, `<home>/hands.json`; the defaults without one) padded
+by a hand's reach into a 16:9 picture of the reference eye, tilted so the
+eye sees the hands from behind and above the performer, as the hands' own
+camera (`camera`, kept as the reference) does.
 
 Leaving the box: a hand that is no longer reported fades out over
 FADE_OUT where it was last seen, and fades in over FADE_IN when it comes
@@ -61,6 +60,7 @@ import numpy as np
 from . import handmesh, writes
 from .geometry import EYE_DISTANCE, EYE_FOV, eye_matrix
 from .glsl import QUAD_VS
+from .world import Pose, quat_of
 
 # the hands nodes' params' group (`hands.<n>.*`, their drawn look: a
 # patch group), and the tracker's room setting the drawn hands follow — the
@@ -361,28 +361,32 @@ def camera(box, m: np.ndarray, aspect: float) -> tuple[np.ndarray, np.ndarray]:
     return _perspective(FOV_Y, aspect, near, far) @ _look(eye, centre), eye
 
 
-# ------------------------------------------------------- the one camera (A2)
+# ------------------------------------------------------- the one camera
 #
-# The shape sits in a world with one fixed eye (`eye.*`,
-# geometry.eye_matrix) and a calibration that maps the Leap's mm into that
-# world (hands.core.Units, in hands.json). The hands draw through
-# `shared_camera` (`Ghost.poses`); `camera` above is the hands' own camera,
-# kept as the reference the default calibration is tuned against
+# The hands are a world object like the shape: their pose is the
+# calibration (`calibration`: the stage into the world, from hands.json's
+# units, hands.core.Units, or fitted to the box), placed by the world
+# (`world.World.sync`, its offset on the hands node's object), and seen
+# through the camera of the scene that draws them (`shared_camera`,
+# `Ghost.poses`); `camera` above is the hands' own camera, kept as the
+# reference the default calibration is tuned against
 # (tests/devices/test_hands_drawn.py).
 #
-# The eye is the loadable patch's, and
-# where the hands are drawn decides what it does to them. The calibration
-# (the box into the world) is the meta controller's: fitted to the **reference eye**
-# (`EYE_FOV` / `EYE_DISTANCE`, the defaults) whatever the loadable patch's eye, so
-# the hands sit in the same world as the shape. Hands drawn **in the scene**
-# are seen through the loadable patch's eye like the shape — a zoomed eye scales
-# both alike. Hands drawn as **a layer** are a screen-space picture: drawn
-# through the reference eye too (`Settled.layer`), they keep their size and
-# place on screen whatever the loadable patch's eye. At the default eye the two are
-# the same matrix, so no picture of before moves.
+# The calibration is the meta controller's: fitted to the **reference eye**
+# (`EYE_FOV` / `EYE_DISTANCE`, the default camera's) whatever the scene's
+# camera, so the hands sit in the same world as the shape. Hands drawn **in
+# the scene** are seen through its camera like the shape — a zoomed camera
+# scales both alike. Hands drawn as **a layer** are a screen-space picture:
+# drawn through the reference eye (`Settled.layer`), they keep their size
+# and place on screen whatever the scene's camera. At the default camera the
+# two are the same matrix.
 
-def calibration(box, m: np.ndarray, units=None) -> np.ndarray:
-    """Leap mm → world, 4×4 (column vectors): world = s·R_x(tilt)·(m·p − c).
+def calibration(box, m: np.ndarray, units=None) -> Pose:
+    """The hands' pose: stage → world, world = s·R_x(tilt)·(q − c) for a
+    stage point q = m·p (p in Leap mm) — a `world.Pose` of scale s, turn
+    R_x(tilt) and position −s·R_x(tilt)·c, what the world places every
+    hands node by (`world.World.sync`). Leap mm → world is it after the
+    basis (`leap_to_world`).
 
     `m` is the stage basis (`basis`: the tracking mode, `hands.mirror`
     included). `units` is `hands.core.Units` (None: all from the box):
@@ -421,10 +425,17 @@ def calibration(box, m: np.ndarray, units=None) -> np.ndarray:
         c = corners @ rot.T
         need = np.maximum(np.abs(c[:, 0]) / tx, np.abs(c[:, 1]) / ty) + c[:, 2]
         s = float(distance) / max(float(np.max(need)), 1e-6)
-    out = np.eye(4)
-    out[:3, :3] = s * rot @ m
-    out[:3, 3] = -s * rot @ centre
-    return out
+    q = quat_of(rot)
+    return Pose(-s * rot @ centre, q, q, s)
+
+
+def leap_to_world(place: Pose, m: np.ndarray) -> np.ndarray:
+    """Leap mm → world, 4×4 (column vectors): the hands' pose `place`
+    (`calibration`, or the world's placement of it) after the stage basis
+    `m`."""
+    basis_m = np.eye(4)
+    basis_m[:3, :3] = m
+    return place.model3() @ basis_m
 
 
 def shared_camera(box, m: np.ndarray, aspect: float, units=None, *,
@@ -435,28 +446,25 @@ def shared_camera(box, m: np.ndarray, aspect: float, units=None, *,
     fitted to the meta controller's reference eye, never to `camera` (the
     hands live in the world, so a zoomed camera sees them as it sees the
     shape). `view_proj`
-    takes Leap-basis stage points, as `camera`'s does — the calibration's
-    stage basis is undone first — and `eye` is the eye's position in that
-    stage space, for the shading. What the hands node draws with; with no
-    `camera`, the reference eye's view — what a hands layer draws with
-    (`Settled.layer`)."""
-    return through_eye(calibration(box, m, units), m, aspect, camera)
+    takes Leap-basis stage points, as `camera`'s does, and `eye` is the
+    eye's position in that stage space, for the shading. What the hands
+    node draws with; with no `camera`, the reference eye's view — what a
+    hands layer draws with (`Settled.layer`)."""
+    return through_eye(calibration(box, m, units), aspect, camera)
 
 
-def through_eye(cal: np.ndarray, m: np.ndarray, aspect: float,
-                camera=None) -> tuple[np.ndarray, np.ndarray]:
-    """`shared_camera`'s second half: (view_proj, eye) of calibration `cal`
-    (stage basis `m`) seen through `camera` (its `pose` and `fov`: a
-    `view.CameraState`; the reference eye, the default camera, when None) on
-    a picture `aspect` wide. No fit: `Ghost.poses` fits the calibration once
-    (cached) and looks at it through two cameras."""
+def through_eye(place: Pose, aspect: float, camera=None) -> tuple[np.ndarray, np.ndarray]:
+    """`shared_camera`'s second half: (view_proj, eye) of the hands placed at
+    `place` (stage → world: `calibration`, or the world's placement of it)
+    seen through `camera` (its `pose` and `fov`: a `view.CameraState`; the
+    reference eye, the default camera, when None) on a picture `aspect`
+    wide. No fit: `Ghost.poses` fits the calibration once (cached) and
+    looks at it through two cameras."""
     pose = getattr(camera, "pose", None)
     fov = float(getattr(camera, "fov", EYE_FOV))
     # the ghost's poses are already in the stage (m · leap): the matrix
-    # takes stage points, so the basis inside the calibration is undone
-    undo = np.eye(4)
-    undo[:3, :3] = m.T            # m is orthonormal (a signed permutation)
-    stage_to_world = cal @ undo
+    # takes stage points
+    stage_to_world = place.model3()
     vp = eye_matrix(max(aspect, 1e-3), 1.0, pose, fov) @ stage_to_world
     at = (np.asarray(pose.position, dtype=np.float64)[:3] if pose is not None
           else np.array([0.0, 0.0, EYE_DISTANCE]))
@@ -474,7 +482,7 @@ class Settled(tuple):
     as the three."""
 
     layer: tuple | None = None
-    # the calibration, the stage basis and the aspect, so
+    # the hands' placement (stage → world) and the aspect, so
     # another scene's eye sees the same poses (`through`)
     fit: tuple | None = None
 
@@ -490,8 +498,8 @@ class Settled(tuple):
         fit."""
         if self.fit is None:
             return self
-        cal, m, aspect = self.fit
-        vp, at = through_eye(cal, m, aspect, camera)
+        place, aspect = self.fit
+        vp, at = through_eye(place, aspect, camera)
         return (self[0], vp, at)
 
 
@@ -1637,7 +1645,7 @@ class Ghost:
                 out.append((side, sd.skel, sd.fade))
         return out
 
-    def calibrated(self, box, m: np.ndarray, units=None) -> np.ndarray:
+    def calibrated(self, box, m: np.ndarray, units=None) -> Pose:
         """`calibration(box, m, units)`, fitted once and kept until one of
         the three changes (the fit is the meta controller's — the
         box, the basis with its mirror, hands.json's units — never the eye
@@ -1651,14 +1659,16 @@ class Ghost:
             hit = self._cal = (key, calibration(box, m, units))
         return hit[1]
 
-    def poses(self, t: float, aspect: float, camera=None):
+    def poses(self, t: float, aspect: float, camera=None, offset=None):
         """This frame's poses and camera, or None when nothing would show.
 
         The camera is `camera` (`shared_camera`: a `view.CameraState`, the
-        default camera when None) after
+        default camera when None) after the hands' world pose: their pose,
         the Leap calibration (`HandsIO.units`, from the box when the source
-        has none) — the one camera the scene is drawn in, so the hands can
-        be drawn inside the scene. A `Settled`, whose `layer`
+        has none), ∘ `offset` (the world's offset on this hands node's
+        object, `world.World.offset`; None none) — the one camera the scene
+        is drawn in, so the hands can be drawn inside the scene. A
+        `Settled`, whose `layer`
         is the same poses through the meta controller's reference eye, for a hands
         layer (at the default eye the two are one). Steps the fades: call
         it once a frame (`settle`)."""
@@ -1681,10 +1691,11 @@ class Ghost:
         m = basis(cfg.get("mode", "desktop"), st.mirror)
         box = box_of(self.source)
         cal = self.calibrated(box, m, getattr(self.source, "units", None))
-        vp, eye = through_eye(cal, m, aspect, camera)
+        place = cal if offset is None or offset.is_identity() else cal.compose(offset)
+        vp, eye = through_eye(place, aspect, camera)
         # (the reference eye's, for a layer laid without depth —
         # one 4×4 product off the cached fit, so no shortcut to keep exact)
-        ref = through_eye(cal, m, aspect)
+        ref = through_eye(place, aspect)
         poses = [pose(side, sk, m, fade) for side, sk, fade in seen]
         if st.guide:
             lo, hi = stage_box(box, m)
@@ -1707,15 +1718,15 @@ class Ghost:
                                 anchors)
                 if st.tethers and rows:
                     p.tethers = tethers(p.side, rows, anchors)
-        return Settled(poses, vp, eye, ref, fit=(cal, m, aspect))
+        return Settled(poses, vp, eye, ref, fit=(place, aspect))
 
-    def settle(self, t: float, aspect: float, camera=None):
+    def settle(self, t: float, aspect: float, camera=None, offset=None):
         """The frame's hands, once (the hands geometry node's
         `run`): the fades stepped and the poses and the camera kept in
         `now` — (poses, view_proj, eye), or None when nothing shows — for
         every draw of this frame: inside the scene (`draw_solid`), into
         the hands' layer and the readout (`layer(…, now=…)`)."""
-        self.now = self.poses(t, aspect, camera)
+        self.now = self.poses(t, aspect, camera, offset)
         return self.now
 
     def draw_solid(self, now, lines: bool = False) -> bool:

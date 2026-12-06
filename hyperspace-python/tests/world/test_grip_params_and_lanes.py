@@ -16,8 +16,8 @@ from hyperspace.params import Registry, part_of
 from hyperspace.routing import Bindings
 from hyperspace.routing import Router as RealRouter
 from hyperspace.routing_sources import ROW_SCHEMES
-from hyperspace.view import SHAPE
-from world._2 import Router, frame, palm, rigged
+from hyperspace.view import SHAPE, ShapeState
+from world._2 import Router, frame, palm, placed, rigged
 
 
 def test_the_grip_params_are_a_patchs_own_registered_once_and_off(tmp_path):
@@ -27,7 +27,8 @@ def test_the_grip_params_are_a_patchs_own_registered_once_and_off(tmp_path):
     R.register(reg, st)
     ids = [p.id for p in reg if p.group == R.GROUP]
     assert ids == ["grip.on", "grip.hand", "grip.coupling", "grip.drag", "grip.inertia",
-                   "grip.shape", "grip.skater", "grip.clutch", "grip.shape_clutch"]
+                   "grip.shape", "grip.skater", "grip.clutch", "grip.shape_clutch",
+                   "grip.target"]
     for pid in ids:
         p = reg[pid]
         assert part_of(p) == "patch" and p.persist
@@ -57,13 +58,13 @@ def test_the_clutches_default_to_the_grabs_and_follow_the_hand():
 
 
 def test_the_host_sets_the_grip_onto_the_world_before_its_frame():
-    w = W.World.default()
+    w = placed()
     st = R.GripState(on=True)
-    h = NS(world=w, reg=NS(grip=st), view=NS(nodes={SHAPE: NS(zoom=1.0, pan=[0.0, 0.0])}),
+    h = NS(world=w, reg=NS(grip=st), view=NS(nodes={SHAPE: ShapeState()}),
            router=Router(np.array([1.0, 0.0])), renderer=NS(hands_source=None))
     app._step_world(h, 1 / 60)
-    assert w.joints["shape"].closed and not w.joints["shape"].shaping
-    assert w.bodies["shape"].boxed
+    assert w.joints["shape.1"].closed and not w.joints["shape.1"].shaping
+    assert w.bodies["shape.1"].boxed
 
 
 @pytest.mark.parametrize(("router", "address", "closed"), [
