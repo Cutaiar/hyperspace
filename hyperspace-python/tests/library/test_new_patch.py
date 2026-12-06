@@ -77,9 +77,19 @@ def test_a_new_patch_inherits_nothing_from_the_last_look(rig):
     rig.loaded_patch.load("CROP")
     assert "resize.2.crop_x" in rig.reg
     rig.loaded_patch.new()
-    assert not [p for p in rig.reg if loadable.is_node_param(p.id)]
+    held = {p.id.partition(".")[0] for p in rig.reg if loadable.is_node_param(p.id)}
+    assert held == {"camera"}                          # the camera the new patch's scene is seen through
     doc = rig.loaded_patch.document(loadable.UNTITLED_PATCH)
     assert not [k for k in doc["values"] if k.startswith("resize")]
+
+
+def test_a_new_patch_holds_its_camera_as_a_node_wired_into_its_scene(rig):
+    lp = rig.loaded_patch
+    lp.new()
+    doc = lp.document(loadable.UNTITLED_PATCH)
+    assert {"kind": "camera"} in doc[loadable.GRAPH_KEY]["nodes"]
+    assert ("camera.1", "scene.camera") in [(w.src, w.dst) for w in lp.graph.wiring.wires]
+    assert "camera.1.fov" in rig.reg
 
 
 def test_no_desk_key_is_the_default_layer_and_an_empty_desk_is_dark(rig):
@@ -147,3 +157,11 @@ def test_an_old_file_without_lfos_keeps_its_four_lfos(deck):
     assert deck.reg["lfo.2.depth"].value == pytest.approx(0.25) and deck.reg["lfo.2.sync"].value == 3
     assert [b.source for b in deck.router.table.routes_to("shape.1.bright")] == ["lfo:1"]
     assert "lfos" not in deck.loaded_patch.document("OLD")     # and saved again, still none
+
+
+def test_a_new_patchs_scene_names_what_it_draws_its_camera_and_where_it_goes(rig):
+    lp = rig.loaded_patch
+    lp.new()
+    assert graphview.scene_links(lp.graph.spec, "scene") == (
+        ["shape.1"], ["camera.1"], ["output.all"])
+    assert graphview.scene_links(None, "scene") == ([], [], [])

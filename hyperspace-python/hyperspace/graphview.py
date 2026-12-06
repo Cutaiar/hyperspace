@@ -909,10 +909,14 @@ FEEDBACK_MANY_FEEDS = ("{src} feeds {n} picture ports: say which — starters �
 FEEDBACK_NO_FEED = "{src} feeds no picture port: wire its picture somewhere first"
 FEEDBACK_FEEDS_NOTHING = "feeds nothing: wire its picture somewhere first"
 # the scene chain: a new loadable patch's whole section and the first starter —
-# shape → scene → All outputs, plain faces (no pattern wire)
-SCENE_CHAIN = ((SHAPE, "scene.geometry"), ("scene", f"{rgraph.ALL_OUTPUTS}.image"))
-NEW_CHAIN = (SHAPE, "scene", rgraph.ALL_OUTPUTS)   # its nodes, left to right
-STARTER_SAID = "scene chain: shape → scene → All outputs"
+# shape and camera → scene → All outputs, plain faces (no pattern wire). The
+# camera is a node of the section like any other (`SCENE_NODES`), never implied
+SCENE_NODES = ({"kind": rgraph.CAMERA_KIND},)
+SCENE_CHAIN = ((SHAPE, "scene.geometry"), (f"{rgraph.CAMERA_KIND}.1", "scene.camera"),
+               ("scene", f"{rgraph.ALL_OUTPUTS}.image"))
+NEW_CHAIN = (SHAPE, "scene", rgraph.ALL_OUTPUTS)   # its row of nodes, left to right
+NEW_CAMERA = f"{rgraph.CAMERA_KIND}.1"             # laid under the shape
+STARTER_SAID = "scene chain: shape + camera → scene → All outputs"
 # a starter that takes All outputs'
 # picture says what fed it before — its words' tail
 STARTER_REPLACED = " — in place of {was} into All outputs"
@@ -1114,6 +1118,29 @@ def param_ids(reg, nid: str) -> list[str]:
                and node_owner(p.id) is None]
     ids += own
     return sorted(ids, key=lambda pid: reg[pid].kind is not Kind.CONTINUOUS)
+
+
+# a scene's side panel: what it draws, through which camera, and where its picture goes
+SCENE_DRAWS = "draws"
+SCENE_SEEN_THROUGH = "seen through"
+SCENE_GOES_TO = "picture goes to"
+SCENE_DRAWS_NOTHING = "nothing wired into geometry: the scene draws nothing"
+SCENE_NO_CAMERA = "no camera wired into camera: the default camera"
+SCENE_GOES_NOWHERE = "nowhere: its picture is not wired on"
+
+
+def scene_links(spec, name: str) -> tuple[list[str], list[str], list[str]]:
+    """Scene `name`'s neighbours in the wired frame `spec`, as node names:
+    what is wired into its geometry, the camera wired into its camera, and
+    the nodes its picture goes into (a node once, however many ports)."""
+    wires = spec.all_wires() if spec is not None else ()
+    drawn = [w.src for w in wires if w.node == name and w.port == "geometry"]
+    seen = [w.src for w in wires if w.node == name and w.port == "camera"]
+    onward: list[str] = []
+    for w in wires:
+        if w.src == name and w.node not in onward:
+            onward.append(w.node)
+    return drawn, seen, onward
 
 
 def _params_said(name: str) -> str:
@@ -2160,18 +2187,23 @@ BAND_AIR = float(round(7 * SCALE))
 GAP = float(round(28 * SCALE))     # between two nodes of a column
 
 
+CAMERA_DROP = float(round(15 * ROW_H))   # the camera's row under the chain's: past a shape's thumbnail
+
+
 def chain_layout(names: Iterable[str], at: tuple[float, float]) -> dict[str, list[int]]:
     """Render nodes `names` laid left to right from `at` (layout units),
     one column (`COL_W`) apart on one row: their layout map entries by
-    canvas id (a new loadable patch's chain, a starter's group)."""
+    canvas id (a starter's group)."""
     x, y = at
     return {f"render:{n}": [round(x + i * COL_W), round(y)] for i, n in enumerate(names)}
 
 
 def new_layout(at: tuple[float, float]) -> dict[str, list[int]]:
     """A new loadable patch's layout from `at`: the scene chain
-    (`NEW_CHAIN`), the picture flowing left to right."""
-    return chain_layout(NEW_CHAIN, at)
+    (`NEW_CHAIN`), the picture flowing left to right, its camera under the shape."""
+    laid = chain_layout(NEW_CHAIN, at)
+    laid[f"render:{NEW_CAMERA}"] = [round(at[0]), round(at[1] + CAMERA_DROP)]
+    return laid
 
 
 # which kinds may sit idle (`is_idle`): a node of any other kind is always
@@ -6205,11 +6237,15 @@ def render_starter(edit: Edit, which: str = "scene", cable=None) -> str | None:
     if which == "scene":
         was = _was_into(doc, all_in, "scene")
         wires = [x for x in doc.get("wires", []) if x["to"] != all_in]
+        nodes = doc.setdefault("nodes", [])
+        for entry in SCENE_NODES:
+            if entry not in nodes and not any(e.get("kind") == entry["kind"] for e in nodes):
+                nodes.append(dict(entry))
         for a, b in SCENE_CHAIN:
             if {"from": a, "to": b} not in wires:
                 wires.append({"from": a, "to": b})
         doc["wires"] = wires
-        return _started(edit, doc, before, SHAPE, "scene", label=label,
+        return _started(edit, doc, before, SHAPE, NEW_CAMERA, "scene", label=label,
                         said=STARTER_SAID + was)
     if which == "cut-out":
         # `channel.<c> → segment.<n>.image`, `segment.fg →
