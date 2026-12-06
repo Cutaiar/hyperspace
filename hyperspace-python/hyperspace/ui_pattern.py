@@ -271,7 +271,7 @@ def _about(panel, name: str, p, mode: int) -> None:
         imgui.text_colored(ui.WARN, FACES_OFF)
         imgui.same_line()
         f = panel.reg[faces[0]]
-        if ui.chip(f"faces on##idle.{name}"):
+        if ui.chip(f"faces on##idle.{f.id}"):
             for pid in faces:
                 panel.reg[pid].set(True)
         panel._tip(f, "Switch the faces on.")
