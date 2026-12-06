@@ -1775,7 +1775,7 @@ def _instances_params(r: Registry, name: str, st: InstancesState) -> None:
                      "below 1 the copies overlap. With Fit on, more room makes each copy "
                      "smaller in its cell.")
     r.continuous(f"{name}.perspective", label("Perspective"), *_attr(st, "perspective"),
-                 lo=0.0, hi=1.0, fmt=lambda v: f"depth {v:.2f}", group=g,
+                 lo=0.0, hi=1.0, fmt=lambda v: f"perspective {v:.2f}", group=g,
                  tip="A 3D lattice's own perspective: 0 every copy one size, 1 the "
                      "nearest copies drawn 2.5× the middle's. Nearer copies draw over "
                      "farther ones, which fade.")

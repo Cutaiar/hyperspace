@@ -140,7 +140,7 @@ def words_of(a, label: str | None = None) -> str:
 def group(title: str):
     """Everything drawn in the block frames itself: a thin rounded border
     (`ui.LINE`, `ui.ROUND`) round it, `title` in the label face set into the
-    top edge, padded by `tokens.SPACE[3]` each side. The content is as wide as
+    top edge, padded by `tokens.SPACE[2]` each side. The content is as wide as
     the window's content less that padding both sides, so a form or a line
     of wrapped text in it stays inside the border. Without the kit, the
     block alone."""
@@ -148,7 +148,7 @@ def group(title: str):
         yield
         return
     T = _m("tokens")
-    pad = T.SPACE[3]
+    pad = T.SPACE[2]
     hh = head_h()
     imgui.spacing()
     p0 = imgui.get_cursor_screen_pos()
