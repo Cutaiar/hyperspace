@@ -356,7 +356,9 @@ class _Held:
         self.states = states
 
     def __eq__(self, other: object) -> bool:
-        return isinstance(other, _Held)
+        # (by name, not class: one from before a hot reload of this module
+        # is the same kind of thing)
+        return type(other).__name__ == "_Held"
 
     __hash__ = None  # type: ignore[assignment]
 
@@ -372,11 +374,17 @@ class _Held:
                 out[sid] = {"media_phase": st.media_phase}
         return _Held(out)
 
-    def give(self, store: dict, made: Iterable[str]) -> None:
-        """Each of `made` (nodes a restore declared afresh) its state again."""
+    @staticmethod
+    def give(held: object, store: dict, made: Iterable[str]) -> None:
+        """Each of `made` (nodes a restore declared afresh) its state again
+        from `held` — read by its `states`, so one taken before a hot reload
+        of this module gives as well."""
+        states = getattr(held, "states", None)
+        if not isinstance(states, dict):
+            return
         for sid in made:
-            st, got = store.get(sid), self.states.get(sid)
-            if st is not None and got is not None:
+            st, got = store.get(sid), states.get(sid)
+            if st is not None and isinstance(got, dict):
                 for k, v in got.items():
                     setattr(st, k, copy.deepcopy(v))
 
@@ -592,8 +600,8 @@ class GraphSection:
             self.land(spec, doc, free)
             # a node this made again (an undone delete) gets back its own
             # state no param holds: a shape's spin, a pattern's media phase
-            if len(mark) > 4 and isinstance(mark[4], _Held):
-                mark[4].give(node_store(self.reg), set(node_store(self.reg)) - had)
+            if len(mark) > 4:
+                _Held.give(mark[4], node_store(self.reg), set(node_store(self.reg)) - had)
         # the instances that existed (every file, before a graph
         # had landed), as they were
         fx = self.fx

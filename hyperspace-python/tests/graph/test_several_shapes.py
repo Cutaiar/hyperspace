@@ -113,6 +113,35 @@ def test_a_switch_over_two_patterns_draws_the_faces_from_the_one_it_picks(ctx, p
     assert shape.pattern() is not None                       # (no frame: any input)
 
 
+def test_a_pattern_not_picked_keeps_its_clock_moving_at_its_own_speed(ctx):
+    """A switch away from a pattern, its speed changed while hidden, and back:
+    its clock went on at each speed in turn, never jumping by the speed now
+    over the whole hidden time."""
+    from hyperspace.patterns import SPEED
+    from hyperspace.view import SwitchState
+
+    s = _view()
+    s.nodes["switch.1"] = SwitchState(select=2)
+    r = wired_renderer(ctx, None, (("shape.1", "scene.geometry"),
+                                   ("pattern.1", "switch.1.in1"),
+                                   ("pattern.2", "switch.1.in2"),
+                                   ("switch.1", "shape.1.faces"), ("scene", ALL)),
+                       [{"kind": "switch"}])
+
+    def at(t: float) -> float:
+        v = View(Switches(), SIZE, target=_fbo(ctx, *SIZE))
+        r.draw_outputs(s, *SIZE, 1.0, [v], t_now=t)
+        return r._ptime["pattern.2"][0]
+
+    assert at(2.0) == 2.0
+    s.nodes["switch.1"].select = 1                       # away
+    assert at(3.0) == 3.0
+    s.nodes["pattern.2"].mod[SPEED] = 3.0               # faster, while hidden
+    assert at(4.0) == 6.0
+    s.nodes["switch.1"].select = 2                       # and back
+    assert at(5.0) == 9.0
+
+
 def test_two_fractals_in_one_scene_each_cover_their_own_cells(ctx):
     """Two fractal shapes drawn on the GPU in one scene: the cover is both,
     each from its own cells, as the union of each drawn alone."""
@@ -161,6 +190,30 @@ def test_an_undone_delete_gives_a_shape_back_its_spin_and_a_pattern_its_phase(tm
     assert store["shape.2"].ang == [0.3, -0.7, 1.1, 0.5, -0.9, 1.3]
     assert store["pattern.2"].media_phase == 2.5
     assert rig.reg["shape.2.rotate"].value is False
+
+
+def test_a_mark_taken_before_a_hot_reload_still_gives_a_shape_its_spin_back(tmp_path):
+    """A graph mark whose held state was taken by loadable.py as it was
+    before a reload (another `_Held` class) still gives a re-made shape its
+    spin, and is still equal to a mark taken now."""
+    import importlib.util
+
+    from support.graph_edit import free_rig
+
+    from hyperspace import loadable
+
+    rig, e, _ = free_rig(tmp_path, ("shape.1", "scene.geometry"),
+                         ("shape.2", "scene.geometry"), ("scene", ALL))
+    store, gs = rig.reg.node_state, rig.loaded_patch.graph
+    store["shape.2"].ang = [0.3, -0.7, 1.1, 0.5, -0.9, 1.3]
+    spec = importlib.util.spec_from_file_location("hyperspace.loadable_before", loadable.__file__)
+    before = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(before)
+    mark = (*gs.mark()[:4], before._Held.take(store))
+    assert type(mark[4]) is not loadable._Held and mark == gs.mark()
+    assert e.drop_node("shape.2") is None and "shape.2" not in store
+    gs.put(mark)
+    assert store["shape.2"].ang == [0.3, -0.7, 1.1, 0.5, -0.9, 1.3]
 
 
 def test_each_pattern_runs_its_own_clock():

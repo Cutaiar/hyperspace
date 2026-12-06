@@ -2286,6 +2286,12 @@ class Renderer:
         self._frame_size = size
         self._prune_sized()
         graph = self._graph_for(views)
+        # every pattern node's clock moves this frame at its speed now,
+        # whether or not anything draws it (a switch's input not picked), so
+        # one picked again goes on from where its speeds took it
+        for node in graph.nodes.values():
+            if isinstance(node, PatternNode):
+                self._pattern_clock(s, t, node.name)
         world = getattr(self, "world", None)
         if world is not None and hasattr(world, "box"):
             # the box the hand rig holds the shape to: what the camera of the
