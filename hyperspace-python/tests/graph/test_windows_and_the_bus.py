@@ -62,9 +62,9 @@ def test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing(monkeypat
     assert isinstance(end, G.Shown) and end.inputs["image"] is g.nodes["acid.2.slot.1"]
     assert g.nodes["acid.2.slot.1"].inputs["image"] is g.nodes["scene"]
     assert g.nodes["acid.2.slot.1"].placed == "wire" and "acid.2" in g.placed_names
-    assert o2.inputs["hands"] is None and o2.inputs["readout"] is None
+    assert o2.inputs["hands"] is None and o2.inputs["guide"] is None
     assert (o4.inputs["hands"] is g.nodes["hands.1.layer"]
-            and o4.inputs["readout"] is g.nodes["hands.1.layer"])
+            and o4.inputs["guide"] is g.nodes["hands.1.layer"])
     # output 4 had scene + hands over already: its hands are the layer either way
     assert plain.nodes["output.4"].inputs["hands"] is plain.nodes["hands.1.layer"]
     for name in ("output.1", "output.3"):                    # no wire names them

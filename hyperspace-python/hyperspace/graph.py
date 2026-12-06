@@ -27,9 +27,9 @@ Node kinds:
   target (`render.SceneTarget`): the solid geometry first (the hands,
   depth written), then the sorted see-through shape, depth-tested against
   them and writing its own visible surface after (`render.DEPTH_ALPHA`).
-- **Layer** (`HandsLayer`, `Readout`, `Cover`): one geometry into its own
+- **Layer** (`HandsLayer`, `HandsGuide`, `Cover`): one geometry into its own
   target. The hands' layer is the hands alone in the shared camera with
-  their own colour and depth (`Ghost.layer`); the readout is the guide and
+  their own colour and depth (`Ghost.layer`); the guide is the hands' marks and
   the tethers' labels, a texture laid on at the outputs, never through an
   effect; the cover is the faces' coverage mask.
 - **Composite** (`Composite`): `over` laid on `under` — over, add, or
@@ -56,7 +56,7 @@ And the kinds that wrap what exists:
   (`graphmigrate.dreams`), and `read_graph` refuses an old `{"kind":
   "dream"}` entry.
 - **Output** (`Output`): one render output — `fit`, flip, the hands over,
-  the readout, the dim — exactly `Renderer._compose`, so an output in
+  the guide, the dim — exactly `Renderer._compose`, so an output in
   another context gets the same five-step `outputs.Handoff`.
 - **Media** (`MediaNode`, `channel.a` … `channel.h`): a media channel
   fitted to the frame, into any picture port a wire names; straight into
@@ -2383,7 +2383,7 @@ def _through_missing(raw: Any, ctx: _WireCtx, wires: tuple[Wire, ...],
 # the ports a picture goes into (a geometry port or the history's cover is no
 # picture): what `reaches` follows
 _PICTURE_PORTS = frozenset({"image", "aux", "under", "over", "media", "faces",
-                            "hands", "readout", STACK_PORT, *SWITCH_PORTS})
+                            "hands", "guide", STACK_PORT, *SWITCH_PORTS})
 
 
 # the words for an effect fed by nothing, the one phrase every place says them in: the builder's dormant
@@ -2771,7 +2771,7 @@ class Frame:
     `Renderer._draw_frame` settled before evaluation (the frame's size
     under the cap, the first output's target to bind again after a
     failure, the chain's state), and what the nodes fill in as they run
-    (the hands' layer, the readout, each end's frame texture
+    (the hands' layer, the guide, each end's frame texture
     — `frames`, by the `Shown` end's name —, the failures, `stats`, each
     node's per-frame `data`).
 
@@ -2800,9 +2800,9 @@ class Frame:
     stats: dict = field(default_factory=dict)
     # filled by the nodes
     hands: bool = False                      # the hands' layer drew (a hand shows)
-    readout: moderngl.Texture | None = None
-    # the `Ghost` whose `readout` is: the hands node that split it out
-    readout_ghost: Any = None
+    guide: moderngl.Texture | None = None
+    # the `Ghost` whose `guide_tex` it is: the hands node that split it out
+    guide_ghost: Any = None
     frames: dict[str, moderngl.Texture | None] = field(default_factory=dict)  # end → texture; None: direct
     # the GRAPH page draws the canvas's picture this frame (`Canvas`), and the
     # texture it was given (None: none wired, not asked, or its end failed)
@@ -2923,7 +2923,7 @@ class Node:
     # effect placed after it folds that texture once, in its own `run`
     MAKES = False
     # the image ports that read something besides the picture
-    # (a depth, a readout, the face buffer): an effect placed `after` a node
+    # (a depth, a guide, the face buffer): an effect placed `after` a node
     # leaves these reading the node itself
     REFS: ClassVar[frozenset[str]] = frozenset()
     # the image ports that ask a size of their own, not the
@@ -3198,7 +3198,7 @@ class Hands(Node):
     settles the frame's poses once (`Ghost.settle`: the fades stepped, the
     camera fitted) for every draw of them; `draw` puts them into the bound
     framebuffer as solid geometry — the scene's, before the see-through
-    shape (`Ghost.draw_solid`). The hands' layer and the readout draw the
+    shape (`Ghost.draw_solid`). The hands' layer and the guide draw the
     same settled poses into their own targets.
 
     Each hands node, `hands.<n>` from 1, is its own `Ghost`
@@ -5582,9 +5582,9 @@ class HandsLayer(Node):
     once a frame by the `Hands` node — drawn alone in the shared camera,
     opaque with depth and their own MSAA, into their own colour and depth
     textures; and the guide and the tethers' labels into a second one
-    (`Ghost.readout`) that no effect bends — while the layer reaches a live
-    effect (`readout` "downstream", the effects in `downstream`: a
-    through output's slots), or always (`readout` "always": the hands
+    (`Ghost.guide_tex`) that no effect bends — while the layer reaches a live
+    effect (`split_guide` "downstream", the effects in `downstream`: a
+    through output's slots), or always (`split_guide` "always": the hands
     are also inside the scene, or an effect sits on the layer, so the
     guide may never be in a picture the effects bend). With no
     geometry wired it draws nothing (the hands are the wire
@@ -5597,16 +5597,16 @@ class HandsLayer(Node):
     it drew is kept per node (`frame.data`), never in one slot."""
 
     KIND = "layer"
-    INPUTS: ClassVar[dict[str, str]] = {"geometry": GEOMETRY}
+    INPUTS: ClassVar[dict[str, str]] = {"hands": GEOMETRY}
     OUTPUT = IMAGE
     MAKES = True
 
-    def __init__(self, name: str, after: tuple[Node, ...] = (), readout: str = "downstream",
+    def __init__(self, name: str, after: tuple[Node, ...] = (), split_guide: str = "downstream",
                  **inputs: Node | None):
         super().__init__(name, after, **inputs)
         # "always", or "downstream": split while an effect of `downstream`
         # — what reads the layer, followed on (`_Build._split`) — is live
-        self.readout = readout
+        self.split_guide = split_guide
         self.downstream: tuple[str, ...] = ()
         # laid depth-aware by a composite (`_Build.build` marks it)
         self.depth_laid = False
@@ -5629,7 +5629,7 @@ class HandsLayer(Node):
         key = self.name + "#split"
         got = frame.data.get(key)
         if got is None:
-            if getattr(self, "readout", "downstream") == "always":
+            if getattr(self, "split_guide", "downstream") == "always":
                 got = True
             else:
                 live = frame.r.fx.state.live
@@ -5640,7 +5640,7 @@ class HandsLayer(Node):
     def ghost(self, frame: Frame):
         """The `Ghost` this layer draws: its geometry's; None with nothing
         wired into it."""
-        geo = self.inputs["geometry"]
+        geo = self.inputs["hands"]
         return geo.ghost(frame) if geo is not None else None
 
     def drew(self, frame: Frame) -> bool:
@@ -5650,7 +5650,7 @@ class HandsLayer(Node):
     def run(self, frame: Frame) -> None:
         r = frame.r
         frame.data[self.name + "#drew"] = False
-        geo = self.inputs["geometry"]
+        geo = self.inputs["hands"]
         if geo is None:
             return                  # no hands wired into it — an empty layer
         split = self.split(frame)
@@ -5659,18 +5659,18 @@ class HandsLayer(Node):
         try:
             with frame.timed(self.name):
                 kw = {"lines": True} if getattr(geo, "draw_as", "solid") == "lines" else {}
-                drew = gh.layer(frame.size, frame.t, readout=split, now=geo.now(frame),
+                drew = gh.layer(frame.size, frame.t, split_guide=split, now=geo.now(frame),
                                 settled=True, world=self.in_world, **kw)
         except Exception as e:  # noqa: BLE001 — the hands must not take the frame down
             r._hands_failed(e, frame.target, frame.vp, ghost=gh)
             drew = False
         frame.data[self.name + "#drew"] = bool(drew)
         frame.hands = frame.hands or bool(drew)
-        ro = gh.readout if drew else None
+        ro = gh.guide_tex if drew else None
         if ro is not None:
-            frame.readout, frame.readout_ghost = ro, gh
+            frame.guide, frame.guide_ghost = ro, gh
         frame.stats["layer"] = bool(frame.stats.get("layer")) or bool(drew)
-        frame.stats["readout"] = bool(frame.stats.get("readout")) or ro is not None
+        frame.stats["split_guide"] = bool(frame.stats.get("split_guide")) or ro is not None
 
     def image(self, frame: Frame) -> moderngl.Texture | None:
         gh = self.ghost(frame)
@@ -5680,10 +5680,10 @@ class HandsLayer(Node):
         gh = self.ghost(frame)
         return gh.depth if gh is not None and self.drew(frame) else None
 
-    def readout_image(self, frame: Frame) -> moderngl.Texture | None:
+    def guide_image(self, frame: Frame) -> moderngl.Texture | None:
         """The guide and the tethers' labels this layer split out, or None."""
         gh = self.ghost(frame)
-        return gh.readout if gh is not None and self.drew(frame) else None
+        return gh.guide_tex if gh is not None and self.drew(frame) else None
 
     def alpha(self, frame: Frame) -> float:
         gh = self.ghost(frame)
@@ -5702,45 +5702,45 @@ class HandsLayer(Node):
         super().lay(frame, dst, rect, blend, opaque, flip, scene_depth)
 
 
-class Readout(Node):
-    """The readout alone: the guide and the tethers' labels
-    of the hands its geometry settled, into `Ghost.readout`, for the
+class HandsGuide(Node):
+    """The guide alone: the guide and the tethers' labels
+    of the hands its geometry settled, into `Ghost.guide_tex`, for the
     outputs that show the hands — when the hands are drawn inside the
     scene and no hands' layer of that geometry runs to draw it
     (`Ghost.layer(…, hands=False)`). Its own SYSTEM line. Kept per node
-    (a second hands node's readout is its own Ghost's)."""
+    (a second hands node's guide is its own Ghost's)."""
 
     KIND = "layer"
-    INPUTS: ClassVar[dict[str, str]] = {"geometry": GEOMETRY}
+    INPUTS: ClassVar[dict[str, str]] = {"hands": GEOMETRY}
     OUTPUT = IMAGE
     MAKES = True
 
     def ghost(self, frame: Frame):
-        geo = self.inputs["geometry"]
+        geo = self.inputs["hands"]
         return geo.ghost(frame) if geo is not None else None
 
     def run(self, frame: Frame) -> None:
-        r, geo = frame.r, self.inputs["geometry"]
+        r, geo = frame.r, self.inputs["hands"]
         frame.data[self.name] = None
         if geo is None:
             return
         gh = geo.ghost(frame)
         try:
             with frame.timed(self.name):
-                drew = gh.layer(frame.size, frame.t, readout=True, now=geo.now(frame),
+                drew = gh.layer(frame.size, frame.t, split_guide=True, now=geo.now(frame),
                                 settled=True, hands=False)
-            frame.data[self.name] = gh.readout if drew else None
+            frame.data[self.name] = gh.guide_tex if drew else None
         except Exception as e:  # noqa: BLE001 — the guide must not take the frame down
             r._hands_failed(e, frame.target, frame.vp, ghost=gh)
         got = frame.data[self.name]
         if got is not None:
-            frame.readout, frame.readout_ghost = got, gh
-        frame.stats["readout"] = bool(frame.stats.get("readout")) or got is not None
+            frame.guide, frame.guide_ghost = got, gh
+        frame.stats["split_guide"] = bool(frame.stats.get("split_guide")) or got is not None
 
     def image(self, frame: Frame) -> moderngl.Texture | None:
         return frame.data.get(self.name)
 
-    def readout_image(self, frame: Frame) -> moderngl.Texture | None:
+    def guide_image(self, frame: Frame) -> moderngl.Texture | None:
         return frame.data.get(self.name)
 
 
@@ -6620,17 +6620,17 @@ class Output(Node):
     port (its end, `Shown`; already there when painted direct, else shown
     1:1 or scaled into `outputs.fit`'s rect with the rest the view's
     ground), the layer on its `hands` port over it (`blend`, depth-aware
-    against the `depth` port's scene), the readout, its mirror, its dim
+    against the `depth` port's scene), the guide, its mirror, its dim
     (master × its own) — or, for a view with a presenter, the `Handoff`
     that says the same five steps (a presenter lays the hands plain over:
     the depth stays in this context). What it shows this frame is
     `settle`'s: its wired end and layer, through its window's mutes."""
 
     KIND = "output"
-    INPUTS: ClassVar[dict[str, str]] = {"image": IMAGE, "hands": IMAGE, "readout": IMAGE,
+    INPUTS: ClassVar[dict[str, str]] = {"image": IMAGE, "hands": IMAGE, "guide": IMAGE,
                                         "depth": IMAGE}
     OUTPUT = None
-    REFS: ClassVar[frozenset[str]] = frozenset({"readout", "depth"})
+    REFS: ClassVar[frozenset[str]] = frozenset({"guide", "depth"})
 
     def __init__(self, name: str, index: int, after: tuple[Node, ...] = (),
                  blend: str = "over", **inputs: Node | None):
@@ -6695,14 +6695,14 @@ class Output(Node):
 
     def run(self, frame: Frame) -> None:
         r, v = frame.r, frame.views[self.index]
-        # the readout goes on every output that shows the hands, over,
+        # the guide goes on every output that shows the hands, over,
         # through or in the scene: in its own layer the guide is in none.
-        # the readout of the node wired to this output's port, and the
+        # the guide of the node wired to this output's port, and the
         # hands laid over by their own layer's Ghost (a second hands node's
         # on the glass, the first's in the scene on the projector)
-        src = self.inputs["readout"] if not self._muted(frame)[1] else None
-        ro = None if src is None else (src.readout_image(frame)
-                                       if hasattr(src, "readout_image") else frame.readout)
+        src = self.inputs["guide"] if not self._muted(frame)[1] else None
+        ro = None if src is None else (src.guide_image(frame)
+                                       if hasattr(src, "guide_image") else frame.guide)
         try:
             end, laid = self.settle(frame)
             if "routes" in frame.stats:          # what this output shows: (end, hands over)
@@ -6732,10 +6732,10 @@ class Output(Node):
                 ghosts["hands_tex"] = laid[0].image(frame)
             get = getattr(src, "ghost", None)
             if ro is not None:
-                # (the Ghost of the hands node whose readout it is: the
+                # (the Ghost of the hands node whose guide it is: the
                 # source's, else the one that split out the frame's)
                 got = get(frame) if get is not None else None
-                ghosts["readout_ghost"] = got if got is not None else frame.readout_ghost
+                ghosts["guide_ghost"] = got if got is not None else frame.guide_ghost
             frames = frame.frames
             folds = self.folds
             if folds and end is not None and end.key not in frame.failed:
@@ -7159,7 +7159,7 @@ def set_seen_through(built: list[Node], outputs: list[Node],
         if not isinstance(depth, Scene):
             continue
         for layer in layers_behind(over, writes):
-            hands = layer.inputs.get("geometry")
+            hands = layer.inputs.get("hands")
             if hands is not None and not hasattr(hands, "seen_through"):
                 vars(hands)["seen_through"] = depth.camera
 
@@ -7393,7 +7393,7 @@ class _Build:
         if kind == "layer":
             # the hands it draws are the wire into its `hands` (none: an empty layer)
             n = split_instance(hands_of(name))[1]
-            layer = HandsLayer(wired_layer_name(n), geometry=self._from(f"{name}.hands"))
+            layer = HandsLayer(wired_layer_name(n), hands=self._from(f"{name}.hands"))
             layer.laid = self.laid.get(n, "over")
             return self._keep(layer)
         if kind == "guide":
@@ -7406,7 +7406,7 @@ class _Build:
                 # hands, so it draws their guide too (one pass, as ever)
                 return self.node(f"{hands}.layer")
             n = split_instance(hands)[1]
-            return self._keep(Readout(wired_guide_name(n), geometry=self._from(f"{name}.hands")))
+            return self._keep(HandsGuide(wired_guide_name(n), hands=self._from(f"{name}.hands")))
         pin = scene_pin(name)
         if pin is not None and pin[1] == "cover":
             # a scene's faces' coverage mask, made once (each scene its own)
@@ -7679,7 +7679,7 @@ class _Build:
             # hands entry's), depth-aware against the wire into `depth`
             outputs.append(Output(f"output.{i + 1}", i,
                                   blend=_laid_of(p["hands"], writes_of), image=end,
-                                  hands=p["hands"], readout=p["guide"],
+                                  hands=p["hands"], guide=p["guide"],
                                   depth=p[DEPTH_PORT] if p["hands"] is not None else None))
         # a hands layer laid depth-aware anywhere — at an output (its `laid`) or by a depth composite — is
         # "in the world": drawn through the scene's eye, so its depth and the
@@ -7703,7 +7703,7 @@ class _Build:
         for scene in sorted((n for n in self.built if isinstance(n, Scene)), key=_number_order):
             roots += [scene, self.covers.get(scene.name)]
         roots += [n for n in self.built if isinstance(n, MediaNode) and n.alpha_of]
-        roots += [*layers, *(n for n in self.built if isinstance(n, Readout))]
+        roots += [*layers, *(n for n in self.built if isinstance(n, HandsGuide))]
         # (each end right after its chain: an effect placed into an output
         # sits after it, `Graph.insert`)
         head = self._from(f"{ALL_OUTPUTS}.image")
@@ -7822,8 +7822,8 @@ class _Build:
         for layer in layers:
             on = any(isinstance(c, Effect)
                      and c.inputs.get("image") is layer for c in readers.get(id(layer), ()))
-            if id(layer.inputs["geometry"]) in held or on:
-                layer.readout = "always"
+            if id(layer.inputs["hands"]) in held or on:
+                layer.split_guide = "always"
                 continue
             down: list[str] = []
             todo, seen = [layer], set()
@@ -7838,7 +7838,7 @@ class _Build:
                     if isinstance(c, Effect) and c.effect not in down:
                         down.append(c.effect)
                     todo.append(c)
-            layer.readout = "downstream"
+            layer.split_guide = "downstream"
             layer.downstream = tuple(down)
 
 
@@ -7859,7 +7859,7 @@ def _sig_what(n: Node) -> Any:
         return getattr(n, "channel", None)
     if isinstance(n, Hands):
         return split_instance(n.name)[1]
-    if isinstance(n, (HandsLayer, Readout)):
+    if isinstance(n, (HandsLayer, HandsGuide)):
         # (named `hands.2.layer`: the instance of its hands)
         return split_instance(hands_of(n.name))[1]
     return None
@@ -7907,7 +7907,7 @@ def signature(g: Graph) -> tuple:
     outs = []
     for out in g.outputs:
         outs.append((out.index, _sig_chain(out.inputs["image"]),
-                     _sig_chain(out.inputs["hands"]), _sig_chain(out.inputs["readout"]),
+                     _sig_chain(out.inputs["hands"]), _sig_chain(out.inputs["guide"]),
                      out.blend, _sig_chain(out.inputs["depth"]), None))
     live = _live_nodes(g)
     order = tuple((_sig_class(n), _sig_what(n),

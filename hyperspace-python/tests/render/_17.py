@@ -135,8 +135,8 @@ def ndc(vp, pts):
     return q[:, :3] / q[:, 3:4]
 
 
-def readout_alpha(r):
-    tex = r.ghost_of("hands.1").readout
+def guide_alpha(r):
+    tex = r.ghost_of("hands.1").guide_tex
     w, h = tex.size
     return np.frombuffer(tex.read(), dtype=np.uint8).reshape(h, w, 4)[::-1, :, 3]
 

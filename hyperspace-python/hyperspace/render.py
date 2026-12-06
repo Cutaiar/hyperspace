@@ -1384,7 +1384,7 @@ def thumb_source(frame: Frame, name: str, how: str,
     if how in ("scene", "layer"):
         if how == "layer":
             layer = next((n for n in g.order if isinstance(n, HandsLayer)
-                          and n.inputs.get("geometry") is node), None)
+                          and n.inputs.get("hands") is node), None)
             if layer is not None:
                 return layer.image(frame)
         scene = next((n for n in g.order if isinstance(n, Scene)
@@ -2271,13 +2271,13 @@ class Renderer:
         dpr *= size[0] / full[0]
         target.viewport = vp
         # the chain's folder watch and ground, once a frame, before the
-        # graph: whether an effect is on steers the hands' readout and the
+        # graph: whether an effect is on steers the hands' guide and the
         # routes. An opaque ground keeps the whole chain at alpha 1
         fx = self.fx
         fx.tick()
         fx.opaque = getattr(self, "bg_alpha", 1.0) >= 1.0
         stats = {"ends": [], "chain_runs": 0, "direct": True,
-                 "effects": [], "layer": False, "readout": False,
+                 "effects": [], "layer": False, "split_guide": False,
                  "routes": [(None, False)] * len(views)}
         self.stats = stats
         # (the frame's view state, for what a node reads of it while the
@@ -2988,32 +2988,32 @@ class Renderer:
 
     def _compose(self, v: OutputDraw, key: str | None, after: bool,
                  frames: dict[str, moderngl.Texture | None], failed: set[str],
-                 size: tuple[int, int], readout: moderngl.Texture | None = None,
+                 size: tuple[int, int], guide: moderngl.Texture | None = None,
                  lay=None, blend: str = "over", ghost: Ghost | None = None,
-                 readout_ghost: Ghost | None = None,
+                 guide_ghost: Ghost | None = None,
                  hands_tex: moderngl.Texture | None = None,
                  hands_alpha: float | None = None) -> None:
         """One view's picture: its end's frame (`key`, the end's name,
         `Shown`: `shown(lookback)` …; already there when it was drawn
-        direct; None, its ground), the hands over it in the same rect, the readout layer over
+        direct; None, its ground), the hands over it in the same rect, the guide layer over
         that when there is one, its dim. `lay(target, rect, opaque, flip)`
         lays the hands when the output's wiring is not plain over
         (add, depth-aware); a presenter's hand-off carries `blend` and
         honours add, and lays a depth-aware layer plain over (the depths
         stay in this context). `ghost` is the Ghost whose layer is laid
-        over and `readout_ghost` the one whose readout goes on (each hands
+        over and `guide_ghost` the one whose guide goes on (each hands
         node's own; None: no hands node's, nothing of it laid). `hands_tex`:
         the picture of the hands laid over when it is not the
         Ghost's own layer — an effect placed after the hands folds it — for
         a presenter's hand-off (a target view lays it through `lay`), at
         `hands_alpha` (the laid node's opacity; `ghost`'s when None); the
-        readout goes on at `readout_ghost`'s."""
+        guide goes on at `guide_ghost`'s."""
         ctx = self.ctx
         gh = ghost
-        rg = readout_ghost if readout_ghost is not None else gh
+        rg = guide_ghost if guide_ghost is not None else gh
         factor = clamp(getattr(self, "dim", 1.0) * float(v.switches.dim), 0.0, 1.0)
         # This output's mirror, its last step — the frame, the
-        # hands laid after and the readout, never the hands-through pass
+        # hands laid after and the guide, never the hands-through pass
         # (the graph's Composite node, inside the frame this flips whole)
         flip = (bool(getattr(v.switches, "flip_x", False)),
                 bool(getattr(v.switches, "flip_y", False)))
@@ -3028,10 +3028,10 @@ class Renderer:
             ix, iy, iw, ih = fit(size, (rw, rh))
             laid = hands_tex if hands_tex is not None else gh.tex if gh is not None else None
             v.handoff = Handoff(frame, size, (rx + ix, ry + iy, iw, ih),
-                                hands=laid if after else None, readout=readout,
+                                hands=laid if after else None, guide=guide,
                                 alpha=(float(hands_alpha) if hands_alpha is not None
                                        else float(gh.state.alpha) if gh is not None else 1.0),
-                                readout_alpha=(float(rg.state.alpha) if rg is not None
+                                guide_alpha=(float(rg.state.alpha) if rg is not None
                                                else 1.0),
                                 factor=factor,
                                 bg_alpha=float(v.bg_alpha), flip=flip,
@@ -3052,14 +3052,14 @@ class Renderer:
             self._show(tgt, rect, inner, frame, size, opaque, float(v.bg_alpha), flip)
         # the hands last, onto the target: no effect, echo or dream touches
         # them and the history (captured from the scene) never holds them
-        if after or readout is not None:
+        if after or guide is not None:
             try:
                 if after and lay is not None:
                     lay(tgt, inner, opaque, flip)
                 elif after and gh is not None:
                     gh.composite(tgt, inner, opaque=opaque, flip=flip)
-                if readout is not None and rg is not None:   # the guide and its labels
-                    rg.composite_readout(tgt, inner, opaque=opaque, flip=flip)
+                if guide is not None and rg is not None:   # its labels
+                    rg.composite_guide(tgt, inner, opaque=opaque, flip=flip)
             except Exception as e:  # noqa: BLE001 — the hands must not take the frame down
                 self._hands_failed(e, tgt, rect, ghost=gh if gh is not None else rg)
         # The poi's guide over the hands, on an output that shows

@@ -163,12 +163,12 @@ def test_overlay_adds_the_hands_coverage_before_or_after(ctx):
 @pytest.mark.slow
 def test_through_with_no_effect_on_is_hands_over(ctx):
     """With no effect on, a through window draws what the hands over draws,
-    and with no guide there is no readout layer."""
+    and with no guide there is no guide layer layer."""
     S = O.Switches
     r = rig(ctx, effects=())
     a, b, c, d = run(ctx, r, wviews(ctx, r, S(), Thru(), S(picture=False), Thru(picture=False)))
     assert np.array_equal(a, b) and np.array_equal(c, d)
-    assert r.stats["readout"] is False
+    assert r.stats["split_guide"] is False
 
 
 @pytest.mark.slow
@@ -327,8 +327,8 @@ def test_a_presented_guide_goes_on_at_its_hands_nodes_opacity(ctx, alpha):
     vs = [O.OutputDraw(Switches(), (W, H), target=fbo(ctx)),
           O.OutputDraw(Switches(), (W, H), presenter=pres)]
     target, _ = run(ctx, r, vs)
-    assert vs[1].handoff.readout is not None
-    assert vs[1].handoff.readout_alpha == pytest.approx(alpha)
+    assert vs[1].handoff.guide is not None
+    assert vs[1].handoff.guide_alpha == pytest.approx(alpha)
     dst = fbo(ctx)
     pres.present(vs[1].handoff, (W, H), target=dst)
     presented = px(ctx, dst)
@@ -338,8 +338,8 @@ def test_a_presented_guide_goes_on_at_its_hands_nodes_opacity(ctx, alpha):
 
 @pytest.mark.slow
 def test_a_presenter_shows_a_handoff_made_before_a_reload_of_outputs(ctx):
-    """A Handoff of the shape before `readout_alpha` (the app's, built by a
-    module the reload left alone) with no readout presents as today's."""
+    """A Handoff of the shape before `guide_alpha` (the app's, built by a
+    module the reload left alone) with no guide layer presents as today's."""
     from dataclasses import fields
 
     frame = ctx.texture((W, H), 4)
@@ -353,7 +353,7 @@ def test_a_presenter_shows_a_handoff_made_before_a_reload_of_outputs(ctx):
     hands.write(lay.tobytes())
     new = O.Handoff(frame, (W, H), (0, 0, W, H), hands=hands, alpha=0.5)
     old = SimpleNamespace(**{f.name: getattr(new, f.name) for f in fields(new)
-                             if f.name != "readout_alpha"})
+                             if f.name != "guide_alpha"})
     pres = O.Presenter(ctx)
     got = []
     for ho in (new, old):
@@ -421,7 +421,7 @@ def test_the_frame_through_a_texture_is_the_same_bytes(ctx):
 def test_the_presenter_shows_what_a_target_view_shows(ctx, effects):
     """The presenter follows the `Handoff`'s five steps with its own
     programs: for every switch state, at the frame's size and letterboxed
-    into another shape, with hands.1.alpha, the guide's readout layer and
+    into another shape, with hands.1.alpha, the guide's layer and
     master × own dim, its picture is the target view's, byte for byte."""
     S = O.Switches
     r = rig(ctx, effects=effects, alpha=0.7, dim=0.8, guide=1)
@@ -439,16 +439,16 @@ def test_the_presenter_shows_what_a_target_view_shows(ctx, effects):
 @pytest.mark.parametrize("fx, fy", [(True, False), (False, True), (True, True)])
 def test_a_flipped_output_is_its_picture_mirrored_once(ctx, fx, fy):
     """Each flag mirrors that output's whole picture (the frame, the hands laid
-    after and the guide's readout) inside its fit rect, once, and nothing on
+    after and the guide's layer) inside its fit rect, once, and nothing on
     another output."""
     S = O.Switches
-    # output 2 sends the hands through the effect, so the guide's readout
-    # is a layer of its own and output 1 lays frame, hands and readout
+    # output 2 sends the hands through the effect, so the guide's layer
+    # is a layer of its own and output 1 lays frame, hands and guide
     r0 = rig(ctx, guide=1)
     plain, other = run(ctx, r0, wviews(ctx, r0, S(), Thru()))
     r = rig(ctx, guide=1)
     flipped, still = run(ctx, r, wviews(ctx, r, S(flip_x=fx, flip_y=fy), Thru()))
-    assert r.ghost_of("hands.1").readout is not None and r.stats["layer"] and r.stats["readout"]
+    assert r.ghost_of("hands.1").guide_tex is not None and r.stats["layer"] and r.stats["split_guide"]
     assert np.array_equal(flipped, mirror(plain, fx, fy))
     assert np.array_equal(still, other)                       # output 2 untouched
     assert not np.array_equal(flipped, plain)

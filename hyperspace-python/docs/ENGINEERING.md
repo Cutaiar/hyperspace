@@ -629,7 +629,7 @@ it; each render output gets its picture (§14). The node kinds:
 |---|---|---|---|
 | **Geometry** | `Shape` (`shape`), `Hands` (`ghost`, `ghost.2` …), `PointCloud` (`cloud`, `cloud.2` …) | its params | draw calls in the shared camera; no framebuffer of its own |
 | **Scene** | `Scene` (`scene`) | any number of geometries (`geometry`, `geometry.2` … ports) | one colour + depth target: the solid geometries first (the hands, a cloud: depth written), then the see-through shape, painter-sorted and depth-tested against them |
-| **Layer** | `HandsLayer` (`hands`, `hands.2`), `Readout` (`readout`), `Cover` (`cover`) | one geometry (the cover: the scene) | its own target: the hands alone with their own colour and depth; the guide and tethers' labels; the faces' coverage mask (`mask`) |
+| **Layer** | `HandsLayer` (`hands`, `hands.2`), `HandsGuide` (`readout`), `Cover` (`cover`) | one geometry (the cover: the scene) | its own target: the hands alone with their own colour and depth; the guide and tethers' labels; the faces' coverage mask (`mask`) |
 | **Composite** | `Composite` (`composite(scene+hands)`, `composite(hands)`, `composite(history)`) | `under`, `over` (and the scene's `depth`) | `over` laid on `under`: over, add or depth-aware |
 | **Effect** | `Effect` (`acid`, `acid.2`, `palette` … in the scene's pipeline; `acid(scene+hands)`, `acid(hands)` in the others) | an image | one effect instance's pass (`fx.FxChain.run_one`) over its input; off this frame, its input read through (plan 30) |
 | **Pipeline end** | `Fx` (`fx`, `fx(scene+hands)`, `fx(hands)`) | an image (the last effect of its run) | where the pipeline's picture lands: straight into its one output, or once into a frame texture; the stand-down, the error path |
@@ -678,7 +678,7 @@ effect the graph does not wire.
 switches: **scene** on, its `image` is the SCENE chain (`history → the
 effects' run → fx`);
 **hands** on, the hands' layer is laid over at the output, and its
-readout on top; **through** with scene and hands, the layer is
+guide on top; **through** with scene and hands, the layer is
 composited onto the history before the effects (`composite(scene+hands)
 → fx(scene+hands)`), or with the scene off, alone through them
 (`composite(hands) → fx(hands)`). With no effect on, or no hand drawn,
@@ -689,11 +689,11 @@ The capture takes the scene. The renderer's `Wiring` (`graph.Wiring`,
 
 - `hands`: `layer` (today) or `scene` — the hands drawn inside the scene,
   solid; an output showing the scene shows them there (its hands switch
-  then wires only the readout), and an output with the scene off still
+  then wires only the guide), and an output with the scene off still
   gets the layer. So the same hands can be in the scene on the projector
   and a clean layer on the glass. Inside the scene the hands are at full
   opacity (`ghost.alpha` sets only the layer; at 0 the hands are drawn
-  nowhere), and the guide and tethers stay the readout, laid on at the
+  nowhere), and the guide and tethers stay a layer of their own, laid on at the
   outputs.
 - `blend`: `over`, `add` or `depth` — how the layer is laid on. Depth-aware
   drops a layer texel where the scene's visible surface is nearer by more
@@ -841,7 +841,7 @@ itself, then out of the chain). The proof fixtures (test fixtures):
   pipeline paints, into a held pool texture every consumer reads; on a
   layer its pass keeps the ground see-through (`run_one(…, opaque=0)`),
   it is laid on at the layer's `ghost.alpha` with the layer's depth, and
-  the layer's readout is split always (the guide and labels are never
+  the layer's guide is split always (the guide and labels are never
   folded). Into an output, the output folds the frame texture it settled
   on (`Output.folds`) and that pipeline is never painted direct. After
   the history or an effect of the run it paints like any effect (one
@@ -942,7 +942,7 @@ In the frame's terms: the face picture (only while an effect is aimed at
 the faces, made by the shape before the scene's target is bound) → the
 scene → the coverage mask (when the look-back occludes) → the hands'
 layer → the look-back composite → the frame's effects → the capture →
-each output's picture, the hands over it, the readout and the master
+each output's picture, the hands over it, the guide and the master
 dim. With the look-back, effects and ghost off and the dim at full, the
 output is bit-identical to the scene pass alone. The renderer re-binds
 its target on every exit, a raise included, so a failing node never

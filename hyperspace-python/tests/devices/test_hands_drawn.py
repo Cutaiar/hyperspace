@@ -115,7 +115,7 @@ def test_a_depth_aware_layer_goes_behind_a_nearer_shape(ctx):
 def test_the_presenter_shows_the_same_hands_as_the_target(ctx):
     """A second output in another context (`Presenter`) under each wiring
     shows its target view's picture byte for byte: the scene with the hands
-    in it, the glass's layer, the hands added, the readout and the dim. A
+    in it, the glass's layer, the hands added, the guide layer and the dim. A
     second hands node on the glass matches too, and a glass without the
     scene still gets the hands layer."""
     for wiring in (IN_SCENE, {"hands_too": True}, {"laid": "add"}):
@@ -191,14 +191,14 @@ def test_the_mirror_and_an_output_flip_each_flip_the_hands_once(ctx):
 @pytest.mark.slow
 def test_the_guide_never_rides_the_scene(ctx):
     """With the hands in the scene and the guide on, the guide and its
-    labels are the readout, laid on at the output: the scene texture is the
-    same with the guide on or off; the output differs by the readout alone."""
+    labels are the guide layer, laid on at the output: the scene texture is the
+    same with the guide on or off; the output differs by the guide layer alone."""
     pics, scenes = [], []
     for guide in (0, 1):
         r = _rig(ctx, IN_SCENE, guide=guide)
         pics.append(_draw(ctx, r, views(ctx, S()))[0])
         scenes.append(np.frombuffer(r.scene_pass_of("scene").target.tex.read(), dtype=np.uint8).copy())
-        assert r.stats["readout"] is bool(guide)
+        assert r.stats["split_guide"] is bool(guide)
         assert "hands.1.guide" in r._graph.nodes
     assert np.array_equal(scenes[0], scenes[1])
     assert not np.array_equal(pics[0], pics[1])

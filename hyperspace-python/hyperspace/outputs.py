@@ -58,7 +58,7 @@ class Switches:
     hands: bool = True
     dim: float = 1.0           # this output's own dim, times the master's
     # this output's picture mirrored as its last step, inside
-    # the fit rect — the frame, the hands laid after and the readout alike,
+    # the fit rect — the frame, the hands laid after and the guide alike,
     # so a Pepper's Ghost glass's own mirror is undone (the dim covers the
     # whole rect and needs none). Off, the output is bit-identical
     flip_x: bool = False       # left-right
@@ -116,10 +116,10 @@ class Handoff:
        blend; with `blend` "add" colour ONE / ONE instead, and
        alpha ONE / ONE_MINUS_SRC_ALPHA on a see-through ground. None: no
        hands after the effects on this output;
-    4. lays `readout` (the guide and the tethers' labels when they are a
+    4. lays `guide` (the guide and the tethers' labels when they are a
        layer of their own — on every output that shows the hands,
-       over or through) into `rect` the same way, at `readout_alpha` (the
-       opacity of the hands node whose readout it is). None: nothing;
+       over or through) into `rect` the same way, at `guide_alpha` (the
+       opacity of the hands node whose guide it is). None: nothing;
     4½. mixes `mix`, the other deck's finished picture for this
        output (premultiplied, the whole framebuffer), in at `mix_k`
        (`Renderer.mix_pass`'s blend). None: no fade on;
@@ -149,9 +149,9 @@ class Handoff:
     frame_size: tuple[int, int]
     rect: tuple[int, int, int, int]
     hands: moderngl.Texture | None = None
-    readout: moderngl.Texture | None = None
+    guide: moderngl.Texture | None = None
     alpha: float = 1.0
-    readout_alpha: float = 1.0
+    guide_alpha: float = 1.0
     factor: float = 1.0
     bg_alpha: float = 1.0
     flip: tuple[bool, bool] = (False, False)   # steps 2–4 mirrored in `rect`
@@ -1473,7 +1473,7 @@ class Presenter:
     arrays, so the renderer's cannot draw here.
 
     `present(handoff, size)` follows `Handoff`'s five steps in this
-    context: the ground, the frame into its rect, the hands, the readout,
+    context: the ground, the frame into its rect, the hands, the guide,
     the dim. The handoff's textures belong to the renderer's context and
     are wrapped by GL name (`ctx.external_texture`); the caller has flushed
     that context first. Builds nothing until the first `present`, which
@@ -1582,10 +1582,10 @@ class Presenter:
                 prog["u_k"].value = 1.0
                 prog["u_opaque"].value = int(opaque)
                 vao.render(moderngl.TRIANGLES, vertices=3)
-            # the hands' blend (screen too); the readout is over
+            # the hands' blend (screen too); the guide is over
             how = getattr(ho, "blend", "over")
             for layer, laid, k in ((ho.hands, how, ho.alpha),                   # 3, 4
-                                   (ho.readout, "over", getattr(ho, "readout_alpha", ho.alpha))):
+                                   (ho.guide, "over", getattr(ho, "guide_alpha", ho.alpha))):
                 if layer is None or rect[2] <= 0 or rect[3] <= 0:
                     continue
                 ctx.viewport = rect

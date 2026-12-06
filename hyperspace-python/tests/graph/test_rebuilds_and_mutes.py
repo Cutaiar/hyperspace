@@ -223,13 +223,13 @@ def test_a_hands_mute_strips_only_the_chain_that_window_alone_reads():
     o1, o2 = g.nodes["output.1"], g.nodes["output.2"]
     assert o1.inputs["image"] is g.nodes["shown(composite.1)"] and o1.inputs["hands"] is None
     assert o2.inputs["image"] is g.nodes["shown(composite.2)"] and o2.inputs["hands"] is None
-    assert o1.inputs["readout"] is o2.inputs["readout"] is g.nodes["hands.1.layer"]
+    assert o1.inputs["guide"] is o2.inputs["guide"] is g.nodes["hands.1.layer"]
     # an output wired to show no hands: nothing wired to its ports (the layer
     # is All outputs' still, and a window wired to nothing shows its ground)
     g = graph([Shows(hands=False)])
-    assert g.nodes["output.1"].inputs["hands"] is g.nodes["output.1"].inputs["readout"] is None
+    assert g.nodes["output.1"].inputs["hands"] is g.nodes["output.1"].inputs["guide"] is None
     g = graph([Shows(picture=False, hands=False)])
-    assert g.nodes["output.1"].inputs == {"image": None, "hands": None, "readout": None,
+    assert g.nodes["output.1"].inputs == {"image": None, "hands": None, "guide": None,
                                           "depth": None}
     # nothing wired at all: the outputs and nothing else
     g = G.build_graph([_view()], G.read_graph({"frame": "wired"}).wiring())
