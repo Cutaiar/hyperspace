@@ -592,7 +592,7 @@ def _a_narrow_row_squeezes_the_fader(tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
         register_xfade(r.reg, Mix())
         r.panel.meta = _stand_in_meta(r)
-        wide, tight = 1200.0, ui.PANEL_W - 2 * ui.PANEL_EDGE
+        wide, tight = 1200.0, float(ui.PANEL_W)
         seen, real = {}, ui_graph._fader_w
 
         def spy(panel, meta, width):          # the widths, measured inside a frame

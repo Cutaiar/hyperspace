@@ -611,9 +611,11 @@ class DreamWorker:
     def stats(self) -> dict[str, Any]:
         now = time.perf_counter()
         recent = [ms for t, ms in list(self._times) if now - t <= HISTORY]
+        hz = len(recent) / HISTORY          # steps finished a second: 0 while nothing dreams
         if not recent:
             recent = [ms for _, ms in list(self._times)[-5:]]
         return {
+            "hz": hz,
             "device": self.device.type,
             "path": self.path,
             "precision": "fp16" if self.dtype is torch.float16 else "fp32",
