@@ -219,9 +219,15 @@ def grip(panel, *, strip: bool = True) -> None:
     if reg.get("world.reset") is not None:      # where a grip left the shape and the hands
         ui.beside(ui.button_w("Reset world"))
         panel._button("world.reset", "Reset world")
+    # what the render window's mouse and a pad's sticks move
+    for pid, label in (("world.mouse_target", "mouse moves"), ("world.sticks_target", "sticks move")):
+        if reg.get(pid) is not None:
+            panel._target_combo(pid, label)
     if not bool(reg["grip.on"].value):
         return
     panel._row("grip.hand")
+    if reg.get("grip.target") is not None:
+        panel._target_combo("grip.target", "holds")
     for pid in GRIP_ROWS:
         panel._row(pid)
     panel._check("grip.inertia")

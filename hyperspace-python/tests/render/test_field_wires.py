@@ -256,12 +256,12 @@ def _mask_section():
 
 @pytest.mark.parametrize("section, said", [
     (wired(("scene", "displace.1.slot.1.field"), nodes=("rings", "displace", "wave")),
-     "scene makes a picture, displace.1.field takes a field — put a To field (tofield) between"),
+     "scene makes a picture, displace.1.slot.1.field takes a field — put a To field (tofield) between"),
     (wired(("scene", "rings.1.slot.1.image"), nodes=("rings", "displace", "wave")),
-     "rings.1 has no port 'image'"),
+     "rings.1.slot.1 has no port 'image'"),
     (wired(("rings.1.slot.1", "wave.1.slot.1.field"), nodes=("rings", "displace", "wave")),
-     "wave.1 has no port 'field'"),
-    (_mask_section(), "rings.1 makes a field, cut.1.mask takes a mask"),
+     "wave.1.slot.1 has no port 'field'"),
+    (_mask_section(), "rings.1.slot.1 makes a field, cut.1.mask takes a mask"),
 ])
 def test_a_wire_a_field_cannot_take_is_refused_in_words(section, said):
     spec = spec_of(section)

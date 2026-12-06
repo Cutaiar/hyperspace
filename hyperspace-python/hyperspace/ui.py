@@ -2233,6 +2233,34 @@ class Panel:
             p.set(i)
         return changed
 
+    def _target_combo(self, pid: str, label: str | None = None, width: float = -1) -> bool:
+        """A mover's target (`pid`, a text param holding a node id: `grip.target`,
+        `poi.target`, `totem.target`, `world.mouse_target`,
+        `world.sticks_target`) as a drop-down of the deck's geometry nodes
+        (`graphview.mover_targets`: each shape, point cloud and hands node;
+        never a camera), the one it holds first if the graph has it not."""
+        p = self.reg.get(pid)
+        if p is None:
+            return False
+        cur = str(p.value or "")
+        names = graphview.mover_targets(self.graph_now()[1])
+        if cur and cur not in names:
+            names = [cur, *names]
+        if label is not None:
+            self._label_cell(label)
+        imgui.set_next_item_width(width)
+        changed = False
+        if imgui.begin_combo(f"##{pid}", cur or "—"):
+            for name in names:
+                hit, _ = imgui.selectable(f"{graphview.label_of(name)}  ({name})##{pid}{name}",
+                                          name == cur)
+                if hit and name != cur:
+                    p.set(name)
+                    changed = True
+            imgui.end_combo()
+        self._tip(p)
+        return changed
+
     def _shape_combo(self, pid: str) -> bool:
         """A shape node's form (`pid`, `shape.2.form`) as a menu grouped by
         kind (geometry.menu): 4D, 3D and

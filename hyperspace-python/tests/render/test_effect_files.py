@@ -231,47 +231,45 @@ def test_one_rule_for_running_with_no_input():
                        ("waveform", False), ("rings", True)):
         port = "displace.1.slot.1.field" if effect_field(name) else "output.1.image"
         file, name = name, f"{name}.1"
-        section = wired((name, port), ("scene", "displace.1.slot.1.image"),
+        pic = G.picture_of(name)
+        section = wired((pic, port), ("scene", "displace.1.slot.1.image"),
                         ("displace.1.slot.1", "output.2.image"), nodes=(file, "displace"))
         g, spec = _built(section), _spec(section)
-        assert (name in g.dormant) is not runs, (name, g.dormant)
-        assert (name in G.unfed(spec)) is not runs and (name in G.hungry(spec)) is not runs
+        assert (pic in g.dormant) is not runs, (pic, g.dormant)
+        assert (pic in G.unfed(spec)) is not runs and (pic in G.hungry(spec)) is not runs
         assert (name in graphview.unreached(spec)) is not runs
         grouped = dict(ui_fx.groups(spec))
         assert (name in grouped.get(ui_fx.UNFED, ())) is not runs, grouped
         if not runs:
-            assert g.dormant[name] == f"{name} is fed by nothing here: wire its input"
+            assert g.dormant[pic] == f"{pic} is fed by nothing here: wire its input"
             assert not [t for t, ns in grouped.items() if name in ns and t != ui_fx.UNFED]
     # wired to nothing at all, it reaches nothing, fed or not
     alone = _spec(wired(nodes=("wave",)))
-    assert "wave.1" in G.unfed(alone) and not G.hungry(alone)
+    assert "wave.1.slot.1" in G.unfed(alone) and not G.hungry(alone)
     assert dict(ui_fx.groups(alone)) == {ui_fx.UNREACHED: ["wave.1"]}
 
 
-def test_a_field_makers_slot_is_never_built():
-    """A slot is a picture effect's — a
-    field maker's slot has no field node — so with nothing in it is left
-    dormant, never built as a picture `Slot`; it
-    has no input to wire, so it is not "fed by nothing — wire its input"
-    (`hungry`). A picture generator's slot (the Mandelbrot's, Colour's) runs fed by nothing."""
+def test_a_generators_every_slot_runs_fed_by_nothing():
+    """Every slot of an effect is the same pass on its own picture: a
+    generator's slots — a field generator's (Rings, Point) and a picture
+    generator's (the Mandelbrot's, Colour's) — each run fed by nothing, never
+    "fed by nothing — wire its input" (`hungry`)."""
     from hyperspace import graphview
 
-    assert not G.runs_unfed("rings.1.slot.2") and not G.runs_unfed("point.1.slot.2")
-    assert G.runs_unfed("rings") and G.runs_unfed("mandel.1.slot.2") and G.runs_unfed("colour.1.slot.2")
+    for name in ("rings.1.slot.2", "point.1.slot.2", "mandel.1.slot.2", "colour.1.slot.2"):
+        assert G.runs_unfed(name), name
 
     def two(file):
         return {"frame": "wired", "nodes": [{"kind": "effect", "file": file, "slots": 2}],
                 "wires": [{"from": "shape.1", "to": "scene.geometry"},
-                          {"from": f"{file}.1", "to": "output.1.image"},
+                          {"from": f"{file}.1.slot.1", "to": "output.1.image"},
                           {"from": f"{file}.1.slot.2", "to": "output.2.image"}]}
-    g = _built(two("colour"))
-    assert "colour.1.slot.2" in g.nodes and "colour.1.slot.2" not in g.dormant
-    sec = two("rings")
-    g, spec = _built(sec), _spec(sec)
-    assert "rings.1.slot.2" not in g.nodes and "rings.1.slot.2" in g.dormant
-    assert "rings.1.slot.2" in G.unfed(spec) and "rings.1.slot.2" not in G.hungry(spec)
-    # (a slot is drawn on its effect's node: Rings is lit by slot 1)
-    assert "rings.1" not in graphview.unreached(spec)
+    for file in ("colour", "rings"):
+        sec = two(file)
+        g, spec = _built(sec), _spec(sec)
+        assert f"{file}.1.slot.2" in g.nodes and f"{file}.1.slot.2" not in g.dormant
+        assert f"{file}.1.slot.2" not in G.unfed(spec) | G.hungry(spec)
+        assert f"{file}.1" not in graphview.unreached(spec)
 
 
 # ---------------------------------------------------------------- the registry

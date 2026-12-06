@@ -1049,7 +1049,7 @@ def label_of(name: str, slots=()) -> str:
         return name.replace(".", " ")
     if kind == "slot":
         # (slot 1 is the effect's own picture: it says the effect)
-        effect, k = rgraph.slot_of(name)
+        effect, k = rgraph.slot_parts(name)
         words = effect.replace(".", " ")
         return words if k == 1 else f"{words} {LABELS['slot']} {k}"
     if kind == "channel":
@@ -1176,6 +1176,17 @@ def slot_names(spec, effect: str) -> list[str]:
     at = next((e for e in (getattr(spec, "effects", None) or ()) if e.name == effect), None)
     return ([x.name for x in at.slot_list()] if at is not None
             else [rgraph.slot_name(effect, 1)])
+
+
+# the kinds a mover (the grip, the poi, the totem, the mouse, the sticks) may
+# hold: the deck's geometry nodes; never a camera
+MOVER_KINDS = (SHAPE_KIND, "cloud", "hands")
+
+
+def mover_targets(spec) -> list[str]:
+    """The geometry nodes of section `spec` a mover may target (`MOVER_KINDS`:
+    each shape, point cloud and hands node), in section order."""
+    return [n for n in frame_names(spec) if kind_of(n) in MOVER_KINDS] if spec else []
 
 
 def frame_names(spec) -> list[str]:
@@ -1636,7 +1647,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                 if f"{name}.{port}" in wired_to:
                     add_port(n, VPort(f"rin:{name}/{port}", port, IN, typ))
         for slot in slot_names(frame, name) if kind == "effect" else [name]:
-            k = rgraph.slot_of(slot)[1] if kind == "effect" else 1
+            k = rgraph.slot_parts(slot)[1] if kind == "effect" else 1
             tail = f" {k}" if k > 1 else ""
             skind = "slot" if kind == "effect" else kind
             for port, typ in _takes(skind, slot).items():
@@ -6295,8 +6306,10 @@ def picture_feeds(edit: Edit, name: str) -> list[tuple[str, str]] | None:
     menu's "add feedback after"); [] for a picture node that feeds nothing,
     None for a node that makes no picture (a geometry, a window, a matte)
     or makes it on a pin (a segment's `fg`: a pin is no cable's source,
-    `_cable_ends`' rule). Read off the section's wires as they stand — no
+    `_cable_ends`' rule). An effect's node is its slot 1's picture
+    (`graph.picture_of`). Read off the section's wires as they stand — no
     copy of the section, since a menu asks every frame it is open."""
+    name = rgraph.picture_of(name)
     kind = kind_of(name)
     ports = insert_ports(name)
     if (kind is None or _makes(kind, name) != IMAGE or _bus_source(name)
@@ -7052,8 +7065,10 @@ def render_drop(edit: Edit, node: str) -> str | None:
     mine = ([rgraph.slot_name(name, k) for k in range(2, _slots_in(doc, name) + 1)]
             if kind == "effect" else [])
     for x in ([name, *mine] if kind == "effect" else ()):
-        _lift(doc, x)
+        _lift(doc, x)                     # (the node lifts its slot 1, its primary picture)
     names |= set(mine)
+    if kind == "effect":
+        names.add(rgraph.slot_name(name, 1))
     gone = _take_out(doc, names)
     # (a node keyed black is clear is dropped from the keys with the node)
     keys = [k for k in doc.get(rgraph.KEYS_KEY, []) if k not in names]

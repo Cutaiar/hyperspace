@@ -110,3 +110,20 @@ def test_a_delete_the_patch_cannot_take_is_refused_in_words(rig, monkeypatch):
     serial = table.macros_serial
     assert e.remove_node("macro.5") == []
     assert "macro.5" not in table.macros and table.macros_serial > serial
+
+
+def test_deleting_a_keyed_effect_takes_its_slot_one_its_key_and_bypasses_it(tmp_path):
+    # its picture is its slot 1: the chain closes over it, its aux cable goes,
+    # its key goes with it and nothing brings its entry back
+    rig, e, _ = free_rig(tmp_path, ("scene", "acid.1.slot.1.image"),
+                         ("channel.a", "acid.1.slot.1.aux"),
+                         ("acid.1.slot.1", "output.all.image"),
+                         nodes=[{"kind": "channel", "channel": "a"}])
+    assert e.set_key("acid.1", True) is None
+    assert rig.loaded_patch.graph.spec.keys == ("acid.1.slot.1",)
+    assert e.drop_node("render:acid.1") is None
+    spec = rig.loaded_patch.graph.spec
+    assert ("scene", "output.all.image") in wires_of(rig)
+    assert not [w for w in spec.wires if G.effect_of(w.src) == "acid.1"
+                or G.effect_of(w.node) == "acid.1"]
+    assert spec.keys == () and not [x for x in spec.effects if x.name == "acid.1"]

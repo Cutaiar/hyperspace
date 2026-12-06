@@ -62,6 +62,9 @@ from dataclasses import dataclass, field
 import numpy as np
 
 GROUP = "world"
+# what the mouse and the sticks move until a control says otherwise: the
+# node id of a patch's first shape
+MOVER_TARGET = "shape.1"
 HANDS = {"left": "hand.left", "right": "hand.right"}   # side → the palm object's id
 PALM = "hand"                                           # the palms' kind
 # the physics' fixed step and its cap a frame: poi.py's STEP_S and MAX_STEPS,
@@ -498,6 +501,10 @@ class World:
         # whose grip, and which of its looks, last set the shape's joint
         # (`grip.apply`): a new one sends the shape home before it acts
         self.grip_key: tuple | None = None
+        # the node ids the render window's mouse and a pad's sticks move
+        # (`world.mouse_target`, `world.sticks_target`)
+        self.mouse_target = MOVER_TARGET
+        self.sticks_target = MOVER_TARGET
 
     @classmethod
     def default(cls) -> World:
@@ -1015,3 +1022,12 @@ def register(reg, world: World) -> None:
                 tip="Every world object back where its source puts it: the shape where "
                     "its transform params say, the hands on the palms — wherever a grip "
                     "left it, still, its inertia even.")
+    # (read through getattr: a world from before a hot reload has neither)
+    for key, label, what in (("mouse_target", "Mouse moves", "the render window's mouse"),
+                             ("sticks_target", "Sticks move", "a pad's sticks")):
+        reg.text(f"{GROUP}.{key}", label,
+                 lambda key=key: str(getattr(world, key, MOVER_TARGET)),
+                 lambda v, key=key: setattr(world, key, str(v).strip() or MOVER_TARGET),
+                 group=GROUP, persist=False,
+                 tip=f"The node {what} turns, moves and scales, by its id: shape.1, a "
+                     "point cloud's cloud.1.")

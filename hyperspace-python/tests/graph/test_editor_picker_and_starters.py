@@ -278,3 +278,12 @@ def test_add_feedback_after_lays_the_loop_under_the_node_and_the_menus_offer_it(
     cable = next(c for c in view.cables if c.dst_port == "rin:output.all/image")
     drawn(lambda m: ui_graph._cable_menu(panel, view, cable, (0.0, 0.0), m))
     assert "starters" in menus and ("feedback", True) in items
+
+
+def test_an_effects_menu_offers_feedback_after_its_picture_and_it_lands(tmp_path):
+    rig, e, _ = free_rig(tmp_path, ("scene", "acid.1.slot.1.image"), ("acid.1.slot.1", ALL))
+    feeds = graphview.picture_feeds(e, "acid.1")
+    assert feeds == [("acid.1.slot.1", ALL)]
+    assert e.starter("feedback", feeds[0]) is None
+    got = wires_of(rig)
+    assert ("acid.1.slot.1", "composite.1.over") in got and ("composite.1", ALL) in got

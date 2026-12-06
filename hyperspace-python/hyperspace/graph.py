@@ -1425,6 +1425,15 @@ def picture_of(name: Any) -> Any:
     return slot_name(name, 1) if wire_node_kind(name) == "effect" else name
 
 
+def slot_parts(name: str) -> tuple[str, int]:
+    """Slot `name` → (its effect node, its number): `acid.1.slot.2` →
+    ("acid.1", 2). A name that is no slot is a ValueError."""
+    got = slot_of(name)
+    if got is None:
+        raise ValueError(f"{name!r} is no effect's slot")
+    return got
+
+
 def effect_of(name: Any) -> Any:
     """The effect instance a wire's name runs: a slot's effect, else the
     name itself."""
@@ -2408,7 +2417,8 @@ def unfed(spec: GraphSpec) -> frozenset[str]:
     (`runs_unfed`: Point, Rings, the Mandelbrot …) is fed by nothing by
     design and is not here."""
     fed = {w.node for w in spec.all_wires() if w.port == "image"}
-    names = {e.name for e in spec.effects} | {n for w in spec.all_wires() for n in (w.src, w.node)}
+    names = ({x.name for e in spec.effects for x in e.slot_list()}
+             | {n for w in spec.all_wires() for n in (w.src, w.node)})
     return frozenset(n for n in names
                      if wire_node_kind(n) == "slot" and n not in fed
                      and not runs_unfed(n))

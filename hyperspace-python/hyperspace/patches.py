@@ -346,7 +346,7 @@ def _family(name: str) -> tuple[str, int, str]:
     `acid.1.slot.2` → ("acid", 1, ".slot.2")."""
     kind = _kind(name)
     if kind == "slot":
-        effect, k = G.slot_of(name)
+        effect, k = G.slot_parts(name)
         base, n, _ = _family(effect)
         return base, n, f".{G.SLOT_WORD}.{k}"
     if kind in ("layer", "guide"):

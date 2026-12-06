@@ -28,10 +28,10 @@ def nodes(v: dict) -> list[dict]:
 
 def wires(v: dict) -> list[dict]:
     m = ALONG[v["along"]]
-    return [{"from": "point.1.slot.1", "to": f"{m}.1.field"},
-            {"from": "point.1.slot.1", "to": f"{m}.2.field"},
-            {"from": f"{m}.1", "to": "waveform.1.slot.1.image"},
-            {"from": f"{m}.2", "to": "combine.1.slot.1.image"},
+    return [{"from": "point.1.slot.1", "to": f"{m}.1.slot.1.field"},
+            {"from": "point.1.slot.1", "to": f"{m}.2.slot.1.field"},
+            {"from": f"{m}.1.slot.1", "to": "waveform.1.slot.1.image"},
+            {"from": f"{m}.2.slot.1", "to": "combine.1.slot.1.image"},
             {"from": "waveform.1.slot.1", "to": "combine.1.slot.1.field"},
             {"from": "combine.1.slot.1", "to": "displace.1.slot.1.field"}]
 

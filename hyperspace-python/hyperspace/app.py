@@ -1565,6 +1565,11 @@ class Mouse:
     def poll(self, shift: bool) -> None:
         if self.pointer is not None and self.pointer.deck.reg is not self.reg:
             self.use(self.pointer.deck.reg, self.pointer.deck.view)
+        chosen = getattr(self.reg.get(f"{worlds.GROUP}.mouse_target"), "value", None) \
+            if isinstance(self.reg, Registry) else None
+        if isinstance(chosen, str) and chosen and chosen != self.target:
+            self.target = chosen                     # (its control, `world.mouse_target`)
+            self.use(self.reg, self.view)
         win, s, drag = self.win, self.view, self.drag
         yaw, pitch, zoom, pan_x, pan_y = self.yaw, self.pitch, self.zoom, self.pan_x, self.pan_y
         if (win is None or yaw is None or pitch is None or zoom is None or pan_x is None
