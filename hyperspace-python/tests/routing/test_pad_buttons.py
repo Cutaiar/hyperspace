@@ -5,6 +5,7 @@ from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
+from support.analyzer import feed
 from support.pad_learn import ScriptedPad
 from support.pad_learn import rig as learn_rig  # noqa: F401
 from support.paired_axes import ScriptedPad as PairPad
@@ -226,7 +227,8 @@ def _a_pad_gone_lets_go_of_what_a_node_held(rig):
     assert rig.one.table.node_held() == {pid}
     rig.io.lose()
     rig.pad.act(rig.one.router)
-    rig.one.router.modulate(NS(lanes=np.zeros(32)), DT, 100.0)
+    feed(rig.one.router, np.zeros(32))
+    rig.one.router.modulate(DT, 100.0)
     rig.one.reg.apply()
     assert rig.one.table.node_held() == frozenset()
     assert q.eff_norm == pytest.approx(0.5, abs=1e-6)
@@ -813,7 +815,7 @@ def test_a_route_gated_on_a_pad_button_acts_only_while_it_is_held(tmp_path):
 
     def frame():
         router.pad(pad, buttons=False)
-        router.modulate(None, DT, 0.0)
+        router.modulate(DT, 0.0)
         r.reg.apply()
 
     frame()
@@ -832,6 +834,6 @@ def test_a_route_gated_on_a_pad_button_acts_only_while_it_is_held(tmp_path):
     pad.down_now = {gp.RP}
     frame()
     router.pad_lost()
-    router.modulate(None, DT, 0.0)
+    router.modulate(DT, 0.0)
     r.reg.apply()
     assert zoom.value == rest                           # the pad gone: shut, not held open

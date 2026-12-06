@@ -9,7 +9,6 @@ import math
 import os
 import shutil
 import time
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -299,8 +298,8 @@ def test_a_field_makers_slot_is_never_built():
 # ---------------------------------------------------------------- the registry
 
 def test_the_effect_params_are_declared_as_ordinary_params():
-    from hyperspace.analysis import Analyser
-    from hyperspace.analyzer import Analyzer
+    from support.analyzer import engine
+
     from hyperspace.control import Control
     from hyperspace.params import build_registry
     from hyperspace.view import ViewState
@@ -325,11 +324,9 @@ def test_the_effect_params_are_declared_as_ordinary_params():
     st.values["warp.1"]["on"] = True
     assert r["warp.1.on"].value is True
     # the whole registry build declares the group too
-    audio = SimpleNamespace(chain=SimpleNamespace())
-    chain = Analyzer(Analyser())
-    audio.chain = chain
+    audio, _ = engine()
     st = FxState()
-    r = build_registry(ViewState(), Control(chain), audio, fx=st)
+    r = build_registry(ViewState(), Control(audio), audio, fx=st)
     assert "acid.1.bend" in r and st.on_specs is not None
 
 
@@ -352,18 +349,18 @@ def test_face_map_is_one_switch_for_every_effect():
     one enum for all of them (the mapping is a move, modulatable),
     persisted and watched by undo. No per-effect target goes with
     it: an effect is on the faces where a wire puts it."""
+    from support.analyzer import engine
+
     from hyperspace import undo
-    from hyperspace.analysis import Analyser
-    from hyperspace.analyzer import Analyzer
     from hyperspace.control import Control
     from hyperspace.fx import FACE_MAPS, PER_FACE, SCREEN
     from hyperspace.params import Kind, build_registry
     from hyperspace.view import ViewState, shape_of
     assert FACE_MAPS == ["per face", "screen"] and (PER_FACE, SCREEN) == (0, 1)
     st = FxState()
-    chain = Analyzer(Analyser())
+    audio, _ = engine()
     v = ViewState()
-    r = build_registry(v, Control(chain), SimpleNamespace(chain=chain), fx=st)
+    r = build_registry(v, Control(audio), audio, fx=st)
     m = r["shape.1.face_map"]
     assert m.kind is Kind.ENUM and m.names == FACE_MAPS and m.value == PER_FACE
     assert m.persist and m.modulatable and m.group == "view" and undo.watched(m)

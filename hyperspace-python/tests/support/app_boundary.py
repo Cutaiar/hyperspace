@@ -156,6 +156,7 @@ ORDER = [
     "table.sinks", "bridge.send_values",             # devices.send: the sinks' rows
     "view.integrate", "shape.reroot",                # the turn; a fractal's view re-rooted
     "world.sync", "world.frame",                     # every node placed, puppets, physics
+    "audio.controls",                                # the renderer's bands: the desk's analyzer's
     "render.draw", "panel.draw",                     # the two windows
 ]
 

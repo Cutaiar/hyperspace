@@ -5,10 +5,12 @@ channels, and an interface as an `audio-in` device whose bus the engine lists.""
 import numpy as np
 import pytest
 import soundfile as sf
+from support.analyzer import engine
 from support.audio import FakeStream, fake_sd  # noqa: F401
 
 from hyperspace import audio as A
 from hyperspace import config
+from hyperspace.analysis import Analyser
 from hyperspace.audio import AudioEngine, Bus
 from hyperspace.control import Control
 from hyperspace.devices import AudioInDevice, Context, make
@@ -37,17 +39,16 @@ def test_a_bus_keeps_its_channels_apart_and_a_mono_push_fills_every_one():
     assert b.drain().shape == (10, 3) and b.drain().shape == (0, 3)
 
 
-def test_the_mic_opens_every_channel_and_the_analyzer_hears_the_chosen_one(fake_sd):
+def test_the_mic_opens_every_channel_and_the_analyzer_hears_the_chosen_one(fake_sd, monkeypatch):
     fake_sd.devices.append(dict(SCARLETT))
-    a = AudioEngine()
+    a, _ = engine()
     assert a.start_mic(3)
     s = FakeStream.opened[-1]
     assert s.channels == 18 and a.buses["mic"].channels == 18
     block = np.zeros((480, 18))
     block[:, 4] = np.linspace(-1, 1, 480)         # input 5 alone carries a signal
     fed = []
-    a.analyser.feed = lambda x: fed.append(np.array(x))
-    a.chain.step = lambda dt: None
+    monkeypatch.setattr(Analyser, "feed", lambda self, x: fed.append(np.array(x)))
     s.callback(block, 480, None, None)
     a.step(1 / 60)
     assert not fed[-1].any(), "input 1 is silent"
@@ -61,19 +62,19 @@ def test_the_mic_opens_every_channel_and_the_analyzer_hears_the_chosen_one(fake_
     assert np.array_equal(fed[-1], block[:, 17])
 
 
-def test_a_stereo_file_is_a_two_channel_source_and_the_analyzer_hears_what_plays(fake_sd, tmp_path):
+def test_a_stereo_file_is_a_two_channel_source_and_the_analyzer_hears_what_plays(
+        fake_sd, tmp_path, monkeypatch):
     sr = 44_100
     t = np.arange(sr) / sr
     data = np.stack([np.sin(2 * np.pi * 220 * t), 0.25 * np.sin(2 * np.pi * 880 * t)], axis=1)
     path = tmp_path / "two.wav"
     sf.write(path, data, sr, subtype="FLOAT")
-    a = AudioEngine()
+    a, _ = engine()
     assert a.start_file(path)
     assert a.buses["file"].channels == 2
     out = FakeStream.opened[-1].pull(1000)
     fed = []
-    a.analyser.feed = lambda x: fed.append(np.array(x))
-    a.chain.step = lambda dt: None
+    monkeypatch.setattr(Analyser, "feed", lambda self, x: fed.append(np.array(x)))
     a.step(1 / 60)
     assert a.blocks["file"].shape == (1000, 2)
     assert np.array_equal(fed[-1], out), "the analyzer hears the mono the speaker plays, bit for bit"
@@ -97,8 +98,8 @@ def test_every_bus_is_drained_once_a_frame_even_with_the_analyzer_off():
 
 
 def test_the_input_channel_is_a_choice_over_the_selected_devices_channels(fake_sd):
-    a = AudioEngine()
-    reg = build_registry(ViewState(), Control(a.chain), a)
+    a, _ = engine()
+    reg = build_registry(ViewState(), Control(a), a)
     a.device_sel = 1                              # BlackHole 2ch
     assert reg["audio.channel"].names == ["input 1", "input 2"]
     reg["audio.channel"].set(1)

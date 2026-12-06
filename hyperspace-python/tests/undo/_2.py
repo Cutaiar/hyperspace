@@ -74,5 +74,5 @@ def go_both(r, b, n=2):
     for _ in range(n):
         go(r)
         b.undo.tick(r.t)
-        b.router.modulate(None)
+        b.router.modulate()
         b.reg.apply()

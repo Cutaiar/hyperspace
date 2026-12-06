@@ -98,7 +98,7 @@ def test_an_abs_fader_does_nothing_until_it_reaches_its_params_value(rig):
     assert dim.value == pytest.approx(40 / 127, abs=PICKUP_TOL)
 
     # across SHIFT: S1 set on the patch layer, then SHIFT latched, the same
-    # fader, now band.0.post's, does not jump the band to where the fader
+    # fader, now band.ctl.0.post's, does not jump the band to where the fader
     # stands; it moves the band once it reaches the band's value. Back on the
     # patch layer, the opacity waits likewise.
     load_fixture(rig)
@@ -106,14 +106,14 @@ def test_an_abs_fader_does_nothing_until_it_reaches_its_params_value(rig):
     push(rig, cc(FADER, at(rig, "shape.1.points_alpha")), cc(FADER, 120))
     assert reg["shape.1.points_alpha"].norm == pytest.approx(120 / 127, abs=0.01)
     shift(rig)
-    band = reg["band.0.post"].norm
+    band = reg["band.analyzer.0.post"].norm
     assert abs(band - 120 / 127) > 0.05                    # the band is somewhere else
     push(rig, cc(FADER, 118))                              # moved, not across the band
-    assert reg["band.0.post"].norm == pytest.approx(band)
-    here = at(rig, "band.0.post")
+    assert reg["band.analyzer.0.post"].norm == pytest.approx(band)
+    here = at(rig, "band.analyzer.0.post")
     push(rig, cc(FADER, here))                             # reaches it: caught
     push(rig, cc(FADER, here + 3))
-    assert reg["band.0.post"].norm == pytest.approx((here + 3) / 127, abs=0.02)
+    assert reg["band.analyzer.0.post"].norm == pytest.approx((here + 3) / 127, abs=0.02)
     assert reg["shape.1.points_alpha"].norm == pytest.approx(120 / 127, abs=0.01)
     here += 3
     shift(rig)                                             # back: the opacity waits
@@ -338,7 +338,7 @@ def test_a_reconnect_forgets_where_every_fader_was(rig):
     is known, so only an on-value catch counts). The same for MASTER, an
     invariant fader, through the power-up alone."""
     reg = rig.reg
-    band, gain = reg["band.0.post"], reg["output.dim"]
+    band, gain = reg["band.analyzer.0.post"], reg["output.dim"]
     shift(rig)
     band.set_norm(0.5)
     gain.set_norm(0.5)
@@ -400,7 +400,7 @@ def test_a_fader_keeps_its_catch_through_a_glide(rig):
     assert dim.value == 0.0 and x.caught and rig.midi._slews == {}
     step(10 * TICK, cc(apc40.CC_MASTER, 64))          # still caught: it follows, gliding
     assert x.caught and 0.0 < dim.norm < 0.2
-    # master.gain's fader has not been brought to its value: nothing
+    # the crossfader has not been brought to its value: nothing
     was = gain.value
     assert m.pickup and not m.caught
     far = 0 if gain.norm > 0.5 else 127

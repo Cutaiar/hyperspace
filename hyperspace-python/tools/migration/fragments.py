@@ -19,9 +19,11 @@ to promise, then each scene's camera node (`cameraids.fragment`), which
 ``/11`` is the first to promise, then each geometry's copies as an
 instancing node (`instanceids.fragment`), which ``/12`` is the first to
 promise, then a hand mask's chosen camera as a wire into its `camera`
-(`handmaskids.fragment`), which ``/13`` is the first to promise, and last
+(`handmaskids.fragment`), which ``/13`` is the first to promise, then
 an output's picture mute as `output.<n>.picture` wherever a reference names
-it (`pictureids.document`), which ``/14`` is the first to promise. A step
+it (`pictureids.document`), which ``/14`` is the first to promise, and last
+the old analyzer's bare ids as the `analyzer` device's (`analyzerids.fragment`),
+which ``/15`` is the first to promise. A step
 that renames a group patch's group (`cameraids.GROUPS`: the
 `camera` group of before ``/11`` is today's `transform`) runs only on a
 patch older than the version that renamed it, so a group named today is
@@ -37,6 +39,7 @@ from hyperspace import patches as P
 from hyperspace.patches import GROUP_KEY, KEYED, KIND, MODULE_KIND, MODULE_VERSION, SCHEMA
 
 from . import (
+    analyzerids,
     backdrops,
     cameraids,
     graphmigrate,
@@ -280,4 +283,6 @@ def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = N
     out = handmaskids.fragment(out, notes)
     # an output's picture mute, last of all
     out = pictureids.document(out, notes)
+    # the old analyzer's bare ids the `analyzer` device's, last of all
+    out = analyzerids.fragment(out, notes, P.DEVICES)
     return {**out, "schema": SCHEMA}

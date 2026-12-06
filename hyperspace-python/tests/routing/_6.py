@@ -79,7 +79,7 @@ def rig(tmp_path):
             p.devs.poll(DT, p.now, router=one.router)
             p.devs.feed(one.sources)
             for d in p.meta.decks:             # both decks, each on its own rows
-                d.router.modulate(None, DT, p.now)
+                d.router.modulate(DT, p.now)
                 d.reg.apply()
     p.frame = frame
     yield p

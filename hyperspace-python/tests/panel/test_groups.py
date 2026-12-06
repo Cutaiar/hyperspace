@@ -72,7 +72,7 @@ def test_each_group_edit_is_one_undo_step_on_the_loaded_patch(rig):  # noqa: F81
 
 
 @pytest.mark.parametrize("node", [
-    "render:output.all", "render:output.1", "device:pad", graphview.ANALYZER,
+    "render:output.all", "render:output.1", "device:pad", "device:analyzer",
     "seq", "render:nowhere", "group.1"], ids=str)
 def test_a_group_refuses_render_kinds_devices_and_another_group(rig, node):  # noqa: F811
     pre = rig.lib.loaded_patch

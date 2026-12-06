@@ -19,7 +19,8 @@ meaning stands on its own whatever drives it.
 
 A mode is its index (loadable patches store `pattern.1.mode` as one): new modes are
 appended after the last, never inserted. Two modes draw the music itself
-— METER and PULSE read the analyzer's bands (`u_levels`), whatever the
+— METER and PULSE read the bands of the analyzer the desk controls, the
+lowest id's (`u_levels`), whatever the
 routes — and the inputs style them as they do every other mode.
 
 `params` takes the mode list and each input's label and tip from here, and

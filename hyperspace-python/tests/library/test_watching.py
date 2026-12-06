@@ -53,7 +53,7 @@ def test_an_edit_to_the_open_install_re_applies_it_and_keeps_the_loaded_patch(tm
     p = lib.install.save("Set")
     lib.poll(now=1.0)
     shape_of(rig.view).form = 3                                 # the performance, the loadable patch's
-    edit(p, lambda d: (d["tuning"].__setitem__("master.gain", 4.0),
+    edit(p, lambda d: (d["tuning"].__setitem__("band.analyzer.gain", 4.0),
                        d["bank"].__setitem__(0, "RENAMED")))
     assert lib.poll(now=2.0)
     assert rig.chain.gain == 4.0 and lib.install.bank[0] == "RENAMED"

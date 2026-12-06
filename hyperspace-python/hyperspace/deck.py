@@ -192,9 +192,6 @@ class Deck:
     # `build(sources=…)` hands a meta controller's one in, so two routers
     # read one feed
     sources: Sources | None = None
-    # the bands' names in strip order (`undo.Undo.tag`): the shape the meta
-    # controller's stack keeps `band.*` values for (`meta_stack`)
-    band_shape: Callable[[], Any] | None = None
 
     @property
     def graph(self):
@@ -227,11 +224,11 @@ class Deck:
               devices: Callable[..., Any] | None = None,
               made: DeckHooksMade | None = None,
               attach: bool = True, startup: bool = True, install: bool = True,
-              on_air: bool = True, tag: Callable[[], Any] | None = None,
+              on_air: bool = True,
               warm: bool = False) -> Deck:
         """`app.main`'s deck lines, in their order. `library`, `control`
-        and `audio` (anything with a `.chain`) are the meta controller's, built and
-        wired to each other first (the band hooks, `control.library`);
+        and `audio` (the audio engine) are the meta controller's, built and
+        wired to each other first (`control.library`);
         `table(reg)` loads the binding table and declares the desk's
         params on `reg`. `renderer` (the app's; None headless) supplies the
         effects' state; headless, `fx` stands in for it (a fresh one when
@@ -393,10 +390,7 @@ class Deck:
             undos.install(undo_obj)        # what undo.push and the edit.* triggers reach
         return cls(reg=reg, view=s, table=router.table, router=router, lfos=lfos, envs=envs,
                    seq=seq, clock=clock, loaded_patch=loaded_patch, learn=learn, undo=undo_obj, marks=marks,
-                   renderer=renderer, sources=sources,
-                   band_shape=tag if tag is not None else (
-                       (lambda: tuple(s.name for s in audio.chain.spec))
-                       if audio is not None else None))
+                   renderer=renderer, sources=sources)
 
     def chase(self, on: bool) -> bool:
         """Hold or let go of the base chase on this deck: the
@@ -418,8 +412,7 @@ class Deck:
             table=lambda reg: Bindings([], meta_table=first.table.meta_table),
             renderer=renderer, media=media, lfos=lfos,
             meta_reg=first.meta_reg, sources=first.sources,
-            attach=False, startup=False, install=False, on_air=False,
-            tag=first.band_shape)
+            attach=False, startup=False, install=False, on_air=False)
 
     def targets(self) -> list[tuple[Any, str, str]]:
         """The live objects a hot reload re-classes, as (object, module,
@@ -568,7 +561,7 @@ def meta_stack(first: Deck, moves: MetaPlayers | None = None) -> undos.Undo:
     environment device's own settings are its own stack's (`DeviceStacks`)."""
     return undos.Undo(first.meta_reg, MetaRows(first.meta_table), moves=moves,
                       called="on the meta controller",
-                      marks=MetaMarks(first.loaded_patch.lib.base), tag=first.band_shape,
+                      marks=MetaMarks(first.loaded_patch.lib.base),
                       only=lambda p: p.group not in DEVICE_GROUPS)
 
 
@@ -596,22 +589,35 @@ class NoRows:
 
 class LayoutMarks:
     """What is loaded, for an analyzer device's stack: its band layout
-    (`band.<id>.layout`), put back first so its bands exist before their values."""
+    (`band.<id>.layout`), put back first so its bands exist before their values,
+    and the band patch it is on (`control.Control.current`, what it landed),
+    put back last."""
 
-    def __init__(self, reg, role: str):
-        self.reg, self.pid = reg, f"band.{role}.layout"
+    def __init__(self, reg, role: str, control=None):
+        self.reg, self.role, self.pid, self.control = reg, role, f"band.{role}.layout", control
 
     def take(self):
         p = self.reg.get(self.pid)
-        return None if p is None else p.base
+        c = self.control
+        on = (None, None) if c is None else (
+            c.current.get(self.role), copy.deepcopy(c._landed.get(self.role)))
+        return (None if p is None else p.base, *on)
 
     def before(self, mark) -> None:
         p = self.reg.get(self.pid)
-        if p is not None and mark is not None and p.base != mark:
-            p.set(mark)
+        if p is not None and mark is not None and mark[0] is not None and p.base != mark[0]:
+            p.set(mark[0])
 
     def put(self, mark) -> None:
-        pass
+        c = self.control
+        if c is None or mark is None:
+            return
+        _layout, name, landed = mark
+        for table, v in ((c.current, name), (c._landed, landed)):
+            if v is None:
+                table.pop(self.role, None)
+            else:
+                table[self.role] = copy.deepcopy(v)
 
 
 class DeviceStacks:
@@ -621,8 +627,8 @@ class DeviceStacks:
     kept in step with the list and ticked with the other stacks, each installed
     for ⌘Z by its role (`undo.install_device`)."""
 
-    def __init__(self, reg, audio=None):
-        self.reg, self.audio = reg, audio
+    def __init__(self, reg, audio=None, control=None):
+        self.reg, self.audio, self.control = reg, audio, control
         self.stacks: dict[str, undos.Undo] = {}
 
     def _sync(self) -> None:
@@ -635,7 +641,8 @@ class DeviceStacks:
             if role not in self.stacks:
                 pre = f"band.{role}."
                 u = undos.Undo(self.reg, NoRows(), tagged=(), watches_reg=False,
-                               marks=LayoutMarks(self.reg, role),
+                               marks=LayoutMarks(self.reg, role,
+                                                 getattr(self, "control", None)),
                                called=f"on analyzer {lst.label}",
                                only=lambda p, pre=pre: p.id.startswith(pre))
                 self.stacks[role] = u

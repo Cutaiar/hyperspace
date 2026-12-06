@@ -1041,13 +1041,15 @@ def _say_gl_error(ctx, watch) -> None:
 
 
 def _bands(audio) -> tuple[float, ...]:
-    """The analyzer's lanes normalized, or () while the analyzer is off or
-    has none (a stub). Never raises: it feeds a picture, not a control."""
+    """The lanes of the analyzer a desk controls (`AudioEngine.controls`, the
+    lowest id's) normalized, or () while it rests or there is none. Never
+    raises: it feeds a picture, not a control."""
     try:
-        if not getattr(audio, "on", False):
+        find = getattr(audio, "controls", None)
+        lst = find() if find is not None else None
+        if lst is None or not lst.live:
             return ()
-        lanes = getattr(getattr(audio, "chain", None), "lanes", None)
-        return () if lanes is None else tuple(float(v) / CEIL for v in lanes)
+        return tuple(float(v) / CEIL for v in lst.chain.lanes)
     except Exception:  # noqa: BLE001 — a missing band is a dark bar, not a crash
         return ()
 
@@ -1968,8 +1970,6 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
     on_keys = h.keys_pointer.deck if h.keys_pointer is not None else h
     h.clock.tick(now)   # the clock's "now" for the frame: a trigger and the LFO step agree
 
-    # the chain object is recreated on source attach; keep bindings fresh
-    h.control.chain = h.audio.chain
     # the render context current for a reload's `on_reload` hooks: they build the
     # renderer's vertex arrays and framebuffers, which no other context can use
     # Every frame, as the poll cannot say beforehand whether a reload is due.
@@ -2082,8 +2082,7 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
     try:
         audio = h.audio
         audio.step(dt)
-        audio.publish(sources)      # the lanes' names, like every source
-        chain = audio.chain if audio.on else None
+        audio.publish(sources)      # every analyzer's lanes and their names, like every source
         if devs is not None:
             # the devices' feeds: the hands feed `hand` (and complete a
             # hand Learn), the bridge feeds `ext` (its out half is a sink,
@@ -2097,16 +2096,16 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
         # frame's clock, each after the knobs it reads — and
         # `reg.apply` lands base + offsets on the rest before the
         # integrator reads them
-        router.modulate(chain, dt, now)   # dt: the rows' motion; now: the LFOs'
+        router.modulate(dt, now)   # dt: the rows' motion; now: the LFOs'
         reg.apply()
 
         def off_air_pass(d: Deck) -> None:
-            d.router.modulate(chain, dt, now)
+            d.router.modulate(dt, now)
             d.reg.apply()
         if said := _off_air(h, "pass", off_air_pass):
             ok, reloader.runtime_error = False, said
         if devs is not None:        # the sinks read effective values out
-            devs.send(reg, audio)   # every analyzer's lanes, the main one's while it runs
+            devs.send(reg, audio)   # every analyzer's lanes
             if devs.error and ok:
                 ok, reloader.runtime_error = False, devs.error
     except Exception as e:  # noqa: BLE001
@@ -2136,8 +2135,8 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
         _fly(h, reg)
     except Exception as e:  # noqa: BLE001
         ok, reloader.runtime_error = False, _err("world", e)
-    # the analyzer's lanes as a route reads them (out / CEIL), for the
-    # patterns that draw the bands themselves (u_levels): render
+    # the lanes of the analyzer a desk controls as a route reads them (out /
+    # CEIL), for the patterns that draw the bands themselves (u_levels): render
     # input, read-only, like the dim — never a param
     h.renderer.bands = _bands(h.audio)
     watch = h.render_watch
@@ -2390,7 +2389,7 @@ def main(argv: list[str] | None = None) -> None:
 
     audio = AudioEngine()
     audio.rescan()                         # the one PortAudio scan, here at startup — never mid-set on a first read
-    control = Control(audio.chain)
+    control = Control(audio)
     # loadable patches, installs, the loadable patch bank (its install's): in the home, or in
     # the folder [library] path names — the machine files
     # (config, bindings, windows, logs, last_install) stay in the home either way
@@ -2410,11 +2409,6 @@ def main(argv: list[str] | None = None) -> None:
     media = _open_media(str(lib_root) if lib_root != home and not unknown else "", home)
     renderer.media = media.state
     panels: list = []                  # app.restart raises the panel's flag; frame() polls it
-    # an analyzer loadable patch carries its band layout; the library hands it to
-    # control before restoring values
-    library.on_layout("band", control.apply_layout, control.layout_values)
-    # …and a saved band preset carries the layout back out
-    library.extra("band", lambda: {"layout": audio.chain.layout()})
     control.library = library
 
     # the deck (deck.py): the registry, the view state, the
@@ -2595,6 +2589,7 @@ def main(argv: list[str] | None = None) -> None:
     # deck 1 and moved by nothing yet. Each handle reads through its own from here
     meta = MetaController(deck, deck2, players, mix=mix)
     meta.device_undo.audio = audio            # each analyzer device's own undo stack
+    meta.device_undo.control = control        # …which puts back the band patch it was on
     fade = Fade(deck, deck2, mix, ctx, dream=dream_io, pointer=meta.on_air_pointer)
     media.seat(meta)
     fade.said = lambda text: library.say(warning=text)    # a warm draw's failure, at once
@@ -2619,9 +2614,8 @@ def main(argv: list[str] | None = None) -> None:
     device_reg.listeners.append(lambda: meta.reseat())    # the list can change who holds a role
     for on in meta.decks:
         on.learn.mapped = lambda b, on=on: device_reg.mapped(on, b)
-    # panel state and chain must stay one object even after source changes
     # the live objects that get re-classed on a hot reload; re-evaluated
-    # each swap so recreated ones (the chain after a source attach) count
+    # each swap so recreated ones (an analyzer's trackers at a new rate) count
     reloader = HotReloader(targets=lambda: [
         # the deck's objects (deck.py): the renderer and its
         # parts, the view state, the registry and every param, the marks,
@@ -2643,9 +2637,6 @@ def main(argv: list[str] | None = None) -> None:
         (control, "control", "Control"),
         (audio, "audio", "AudioEngine"),
         *audio.targets(),
-        (audio.chain, "analyzer", "Analyzer"),
-        *[(p, "bands", "Params") for p in audio.chain.params],
-        *([(audio.analyser, "analysis", "Analyser")] if audio.analyser is not None else []),
         (output, "overlay", "Output"),
         (output.backend, "overlay", "GlfwBackend"),
         # the later render outputs; a presenter rebuilds its

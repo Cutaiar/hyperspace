@@ -49,8 +49,8 @@ import mido
 from fake_hands import hand
 
 from hyperspace import hands, lfo, tempo, undo
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
+from hyperspace.audio import AudioEngine
+from hyperspace.config import DEFAULT_ANALYZER
 from hyperspace.control import Control
 from hyperspace.fx import FxState
 from hyperspace.hands.core import features
@@ -129,15 +129,13 @@ def boot() -> SimpleNamespace:
     """app.main's construction order, without the windows, over the temp
     home."""
     r = SimpleNamespace(t=0.0)
-    chain = Analyzer(Analyser())
-    control = Control(chain)
-    # no audio device: what the registry and the panel read off the engine
-    audio = SimpleNamespace(chain=chain, on=False, mode="", error="", label="", sr=48000.0)
+    # no audio device: the engine with a fresh home's one analyzer
+    audio = AudioEngine()
+    audio.add_analyzer(DEFAULT_ANALYZER, "audio")
+    control = Control(audio)
     view = ViewState()
     lib = Library(HOME, period=0.0)
     reg = build_registry(view, control, audio, lib.install, fx=FxState())
-    lib.on_layout("band", control.apply_layout)
-    lib.extra("band", lambda: {"layout": chain.layout()})
     control.library = lib
     settings = hands.HandSettings.from_config({})
     hands.register(reg, settings)
@@ -155,11 +153,9 @@ def boot() -> SimpleNamespace:
     tracker = Tracker(lambda: r.t)
     hands_io = hands.HandsIO(settings, {"out": ""}, source=tracker, clock=lambda: r.t)
     lib.install.load_startup()
-    u = undo.Undo(reg, router.table, marks=Marks(lib),
-                  tag=lambda: tuple(s.name for s in chain.spec),
-                  on_restore=router.sync_macros)
+    u = undo.Undo(reg, router.table, marks=Marks(lib), on_restore=router.sync_macros)
     undo.install(u)
-    r.__dict__.update(lib=lib, reg=reg, view=view, chain=chain, router=router, loaded_patch=loaded_patch,
+    r.__dict__.update(lib=lib, reg=reg, view=view, router=router, loaded_patch=loaded_patch,
                       clock=clock, lfos=lfos, midi=midi, ports=ports, tracker=tracker,
                       hands_io=hands_io, learn=learn, undo=u, cost=[], control=control,
                       audio=audio, settings=settings, output=output)
@@ -186,7 +182,7 @@ def frames(r, n: int = 1, *, keys=None, hands_at=None) -> None:
         r.hands_io.poll(DT, r.learn, r.router)
         r.lfos.step(DT, r.t, r.clock)
         r.lfos.publish(r.router)
-        r.router.modulate(None)
+        r.router.modulate()
         r.reg.apply()
         r.view.integrate(DT)
 

@@ -69,9 +69,10 @@ explained in the [glossary](#glossary) at the end.
    app re-reads while it runs; the entries that say so edit it live.
 5. **The control window's pages** are the column of names down its left
    edge — OUTPUT, BITMAP, LOOKBACK, FX, AUDIO,
-   ANALYZER, ROUTING, GRAPH, LFO, SEQ, HANDS, PRESETS, SYSTEM. Click a name to open
+   ROUTING, GRAPH, LFO, SEQ, HANDS, PRESETS, SYSTEM. Click a name to open
    that page. The shape has no page: click the shape node on GRAPH and the
-   side pane shows the **shape panel**; click the faces pattern node and it
+   side pane shows the **shape panel**; click an analyzer's node (a fresh
+   home has one, `analyzer`) and it shows that analyzer; click the faces pattern node and it
    shows the **pattern panel** (see the glossary). Messages appear in the *footer*, the line along the bottom.
 
 Below, `<home>` means whichever home folder the app is using. ⌘ is the
@@ -780,7 +781,7 @@ intended one.
 
 **Right if:** the list shows the MacBook microphone (and BlackHole, if
 installed, already chosen, shown as "● BlackHole…"); macOS asks for
-microphone permission once; on the ANALYZER page the six bars' white
+microphone permission once; on GRAPH, the `analyzer` node's pane: the six bars' white
 input columns jump on a clap and settle, and their red output columns
 follow; on BIG BLUE WAVE the spin
 changes with the clap; after rescan the new input is listed and your
@@ -1558,7 +1559,7 @@ shape.1.speed"). (2) lines "K1 (track knob 1)", "B16 (▲) · step +3", "B17 (�
 **Needs:** laptop, with hand tracking off for one step.
 
 **Do:** Shape panel: right-click the word SCALE, then the word BRIGHTNESS
-above its slider. ANALYZER page: right-click the
+above its slider. GRAPH: click the `analyzer` node, right-click the
 fourth meter, choose **Learn desk**, cancel it by clicking the footer's
 line. BITMAP page: right-click the file name. HANDS page: right-click
 Steadiness.
@@ -2023,21 +2024,21 @@ holds still; the other preset leaves the sending in place.
 **Needs:** as L46; a copy whose bridge has never been switched on.
 
 **Do:**
-1. In the config set the bridge on with `send = ["lane:*",
+1. In the config set the bridge on with `send = ["lane@analyzer:*",
    "param:shape.1.bright"]` (on `[bridge]`, or on the bridge entry); launch.
 2. Quit and launch again.
 3. ROUTING → **sinks**: × every row. Change anything in the config file,
    save; quit and launch again.
 
 **Right if:** (1) one note "bindings: [bridge] send is now sink rows in
-bindings.json (lane:* → bridge:0, param:shape.1.bright → bridge:6) …"; the
+bindings.json (lane@analyzer:* → bridge:0, param:shape.1.bright → bridge:6) …"; the
 sinks section lists "every lane → bridge:0" and "param shape.1.bright →
 bridge:6"; SYSTEM: `bridge · bridge · connected · 16 sources · 2 sinks
 …`; FL gets the lanes as before and brightness on channel 7; the source
 list on ROUTING has `ext ext 0` … `ext ext 15`. (2) no note. (3) no row
 comes back.
 
-**Judge:** an entry after `lane:*` always lands on channel 7 (six sound
+**Judge:** an entry after `lane@analyzer:*` always lands on channel 7 (six sound
 bands), whatever your band count: if a mapping in FL used another
 channel, move it once.
 
@@ -5279,13 +5280,13 @@ second spawn; devices gone with the group.
 **Right if:** (1) the pane says "listens to scarlett:1" over six meters.
 (2) the meters follow the kick; the knobs act and ⌘Z takes them back.
 (3) a seventh band appears and goes; routes on the first six never move.
-(4) after the main analyzer's lanes come "kick sub" … "kick air", then
-"vox …". (5) `scar-1` and `scar-5` stand indented under `scarlett`.
+(4) the lanes come by analyzer name: "analyzer sub" … "analyzer air", "kick
+sub" … "kick air", then "vox …". (5) `scar-1` and `scar-5` stand indented under `scarlett`.
 
-**Wrong if:** the pane's meters move with the main analyzer; a route jumps
+**Wrong if:** the pane's meters move with another analyzer; a route jumps
 band after +; the analyzers listed by id where they have a name.
 
-**Changes:** nothing (the knobs are the show's, as the main analyzer's).
+**Changes:** nothing (the knobs are the show's).
 
 ## (a) The APC40
 
@@ -5323,7 +5324,7 @@ skip A4's knob half.
 **Do:**
 1. `uv run python tools/midi_probe.py`: move controls (it prints each
    message and lights the desk); Ctrl-C.
-2. Launch, ANALYZER page. Turn the track knobs; turn the device knobs;
+2. Launch, click the `analyzer` node on GRAPH. Turn the track knobs; turn the device knobs;
    latch SHIFT and turn them again; move a track fader; pick another band
    with the track-select buttons and turn a device knob (SHIFT latched).
 3. Move a fader while the app's value is elsewhere (drag it on screen
@@ -5354,7 +5355,7 @@ Then hold a filled pad in row 4, press and release SHIFT while holding
 it, let go of the pad.
 
 **Right if:** SHIFT's light stays lit; the device knobs move the open
-band (ANALYZER page); track knobs 1–5 move the hands' Steadiness,
+band (the `analyzer` node's pane on GRAPH); track knobs 1–5 move the hands' Steadiness,
 Response, Catch, the selected axis's Return (HANDS page) and the BPM;
 6–8 are dark and do nothing. SHIFT again: light off, the preset's
 meanings back. Holding the pad: one preset load, nothing else.
@@ -5370,7 +5371,7 @@ SHIFT; a second action on release.
 half).
 
 **Do:** turn K1 (Brightness) to a quarter; latch SHIFT (K1 is now
-Steadiness); turn it a little; SHIFT back. Then ANALYZER page: drag SUB's
+Steadiness); turn it a little; SHIFT back. Then the `analyzer` node's pane: drag SUB's
 drive to the top with the trackpad, latch SHIFT, and move track fader 1
 up from the bottom.
 
@@ -5389,7 +5390,7 @@ jumping.
 
 **Do:** house show, F1 (BIG BLUE WAVE). Watch the track-knob rings.
 Press the scene buttons for points, lines, faces and rotate. Then on the
-ROUTING page add a route from `lane:0` to Faces, **push**.
+ROUTING page add a route from `lane@analyzer:0` to Faces, **push**.
 
 **Right if:** the rings sit at the setting and do not flicker with the
 sound; the scene-button lights match the switches and flip at once when
@@ -5936,7 +5937,7 @@ them.
    bindings line (or L1's terminal output).
 2. Load FADERS. Push S1 to the top (points fully opaque).
 3. Latch SHIFT. Pull S1 down a little; then sweep it through SUB's
-   Post-drive (watch the ANALYZER page).
+   Post-drive (watch the `analyzer` node's pane on GRAPH).
 4. Unlatch SHIFT and move S1 a little.
 5. Move MASTER and the crossfader, with SHIFT up and latched.
 
@@ -8447,8 +8448,10 @@ above follow the most likely reading, flagged here.
 **4D depth** — how strongly the four-dimensional shape is projected into
 three dimensions; a shape panel setting.
 
-**ANALYZER page** — the page showing the sound split into frequency
-*bands*, with each band's settings.
+**Analyzer** — a device that splits a sound into frequency *bands*,
+each a *lane*; a fresh home has one, `analyzer`, on the sound AUDIO
+picks. Click its node on GRAPH to see and set its bands; the one with the
+lowest id is the one the desk's analyzer controls reach ("controls: this one").
 
 **APC40** — the Akai APC40 (first model), a USB MIDI control desk with
 pads, knobs and faders; the app's main hardware controller.
@@ -8651,7 +8654,7 @@ crossfader, OVERDUB, SAVE, the bank pads, the points / lines / faces /
 rotate buttons, TAP TEMPO); it cannot be learned.
 
 **Lane** — a moving value that can drive a setting: a sound band
-(written `lane:0` for the first), an LFO (`lfo:0`), a hand axis (`hand R
+(written `lane@analyzer:0` for the first band of the analyzer `analyzer`), an LFO (`lfo:0`), a hand axis (`hand R
 y`, "R height"), or an outside source such as FL Studio (`ext:0`).
 
 **Layer (preset / global)** — the desk has two layers: normally its

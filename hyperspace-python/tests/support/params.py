@@ -1,20 +1,17 @@
 """Helper for building a full parameter registry, with the faces pattern node
 and an instancing node."""
 
-from types import SimpleNamespace
 
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.library import Library
 from hyperspace.params import build_registry, declare_nodes
 from hyperspace.view import PATTERN, ViewState
+from support.analyzer import engine
 
 
 def make(tmp_path):
-    chain = Analyzer(Analyser())
-    control = Control(chain)
-    audio = SimpleNamespace(chain=chain)
+    audio, _ = engine()
+    control = Control(audio)
     view = ViewState()
     lib = Library(tmp_path)
     project = lib.install

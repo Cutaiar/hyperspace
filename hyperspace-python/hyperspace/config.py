@@ -171,7 +171,7 @@ and the file is left as it is (`older_form`).
                             #   at load (one note when the file wrote it), unless the list has a
                             #   midi-out carrying that role already. What a sink
                             #   sends is the meta controller's sink rows in bindings.json
-                            #   ("param:shape.1.bright" or "lane:3" → "bridge:3"):
+                            #   ("param:shape.1.bright" or "lane@analyzer:3" → "bridge:3"):
                             #   ROUTING's sinks, or right-click → Learn sink ▸.
                             #   A bridge's send becomes those rows the first launch
                             #   the bridge is on with none (one note); then the
@@ -259,7 +259,7 @@ and the file is left as it is (`older_form`).
     channel = 0             # 0-based: the first lane's channel (pitch) / the pair channel
     cc = 16                 # cc14: the first lane's MSB controller, 0–31 (32−cc lanes)
     rate = 100              # messages a second per lane at most (0 = every frame)
-    send = ["lane:*"]       # what goes out, in lane order: "lane:*", "lane:3", "param:<id>"
+    send = ["lane@analyzer:*"]   # what goes out, in lane order: "lane@kick:*", "lane@kick:3", "param:<id>"
                             # — read once, into bindings.json's sink rows
     in_lanes = 16           # size of the `ext` vector the inbound lanes fill
 
@@ -347,7 +347,7 @@ DEFAULTS: dict = {
                 "dial_left": "petal", "dial_right": "blend"},
     # bridge.py: the analyzer's lanes out to a DAW, external lanes in — off by default
     "bridge": {"enabled": False, "out": "IAC", "in": "", "encoding": "pitch", "channel": 0,
-               "cc": 16, "rate": 100, "send": ["lane:*"], "in_lanes": 16},
+               "cc": 16, "rate": 100, "send": ["lane@analyzer:*"], "in_lanes": 16},
     # dream.py: the temporal Deep Dream behind the look-back — on by default
     # a worker that will not start is said on the panel
     "dream": {"enabled": True, "device": "auto", "precision": "fp32", "weights_dir": ""},
@@ -388,12 +388,15 @@ THROUGH_IS_WIRING = ("config: [[output.screens]] output {n}: through is wiring n
 DEVICE_TABLES = (("gamepad", "gamepad"), ("midi", "midi"), ("hands", "hands"),
                  ("bridge", "bridge"))
 DEVICE_KEYS = ("role", "kind", "enabled")
-# the device list with no `[[devices]]`: the devices that are there with no config
+# the device list with no `[[devices]]`: the devices that are there with no config,
+# and one analyzer on the source AUDIO picks (`audio.AUDIO_SOURCE`)
+DEFAULT_ANALYZER = "analyzer"
 DEFAULT_DEVICES: tuple[dict, ...] = (
     {"role": "pad", "kind": "gamepad"},
     {"role": "apc40", "kind": "midi"},
     {"role": "leap", "kind": "hands", "enabled": False},
     {"role": "bridge", "kind": "bridge", "enabled": False},
+    {"role": DEFAULT_ANALYZER, "kind": "analyzer", "source": "audio"},
 )
 # sections an older config.toml held that the current one does not: the
 # window's section before it was [output], and the device tables before

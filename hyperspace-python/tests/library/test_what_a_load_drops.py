@@ -3,11 +3,11 @@
 # ruff: noqa: F811 — `rig` is the midi fixture, taken as an argument
 
 import json
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
 from built import patch
+from support.analyzer import feed
 from support.loadable import boot, put
 from support.midi import leds, rig  # noqa: F401 — the fixture
 
@@ -41,25 +41,25 @@ OLD_DESK = patch(
            "feedback": "led"}])
 TOGGLES = (("shape.1.points", apc40.N_SCENE[0]), ("shape.1.lines", apc40.N_SCENE[1]),
            ("shape.1.faces", apc40.N_SCENE[2]), ("shape.1.rotate", apc40.N_SCENE[3]))
-WORDS = "master.gain is the meta controller's"
+WORDS = "band.analyzer.gain is the meta controller's"
 
 
-def _lanes(n=64):
-    """What `Router.modulate` reads of an analyzer: every lane at its ceiling."""
-    return SimpleNamespace(lanes=np.full(n, CEIL))
+def _lanes(router, n=64):
+    """The `analyzer` device's lanes fed to `router`, every lane at its ceiling."""
+    feed(router, np.full(n, CEIL))
 
 
 def test_ids_a_patch_may_not_carry_are_dropped_with_a_note_and_the_rest_lands(tmp_path):
     rig = boot(tmp_path / "a")
     put(rig.home, "NOISY",
-        values={"shape.1.form": 6, "tempo.bpm": 150.0, "master.gain": 2.0, "nebula.glow": 0.3},
+        values={"shape.1.form": 6, "tempo.bpm": 150.0, "band.analyzer.gain": 2.0, "nebula.glow": 0.3},
         routes=[{"source": "key:X", "target": "shape.1.faces", "op": "toggle"},
                 {"source": "hand:7", "target": "shape.1.bright", "op": "push", "value": 0.2},
                 {"source": "hand:8", "target": "shape.1.bright", "op": "push", "value": 0.4}])
     assert rig.loaded_patch.load("NOISY") == ["nebula.glow"]
     notes = rig.loaded_patch.notes
     assert "tempo.bpm is the meta controller's, ignored" in notes
-    assert "master.gain is the meta controller's, ignored" in notes
+    assert "band.analyzer.gain is the meta controller's, ignored" in notes
     assert "1 unknown id(s): nebula.glow" in notes
     assert "dropped key:X → shape.1.faces (toggle): not a performer row" in notes
     assert any(n.startswith("dropped hand:8 → shape.1.bright") for n in notes)
@@ -93,21 +93,21 @@ def test_routes_onto_settings_or_meta_params_drop_with_a_note_and_the_file_is_un
     # a saved row on a meta param drops with a note, and a later save removes it
     r, home = rig, rig.home
     path = put(home, "LEANS", routes=[
-        {"source": "hand:left.y", "target": "master.gain", "op": "push", "value": 0.375},
-        {"source": "axis:RX", "target": "master.dyn", "op": "push", "value": 0.2},
+        {"source": "hand:left.y", "target": "band.analyzer.gain", "op": "push", "value": 0.375},
+        {"source": "axis:RX", "target": "band.analyzer.dyn", "op": "push", "value": 0.2},
         {"source": "hand:right.y", "target": "shape.1.speed", "op": "push", "value": 0.45}],
         desk=[{"source": "cc:0:48", "target": "tempo.bpm", "op": "abs"},
               {"source": "cc:0:49", "target": "shape.1.bright", "op": "abs"}],
         macros={"macro.1": {"subs": [
-            {"depth": {"source": "hand:left.y", "target": "master.gain"}, "from": 0.0, "to": 1.0},
+            {"depth": {"source": "hand:left.y", "target": "band.analyzer.gain"}, "from": 0.0, "to": 1.0},
             {"base": "shape.1.bright", "from": 0.0, "to": 0.5}]}})
     before = path.read_bytes()
     r.loaded_patch.load("LEANS")
     table, notes = r.router.table, r.loaded_patch.notes
-    assert any(n.startswith("dropped hand:left.y → master.gain: " + WORDS) for n in notes)
-    assert any(n.startswith("dropped axis:RX → master.dyn: master.dyn is") for n in notes)
+    assert any(n.startswith("dropped hand:left.y → band.analyzer.gain: " + WORDS) for n in notes)
+    assert any(n.startswith("dropped axis:RX → band.analyzer.dyn: band.analyzer.dyn is") for n in notes)
     assert any(n.startswith("dropped cc:0:48 → tempo.bpm: tempo.bpm is") for n in notes)
-    assert any("depth subscriber on hand:left.y → master.gain" in n for n in notes)
+    assert any("depth subscriber on hand:left.y → band.analyzer.gain" in n for n in notes)
     assert [b.target for b in table.routes()] == ["shape.1.speed"]
     assert [b.target for b in table.desk()] == ["shape.1.bright"]
     assert path.read_bytes() == before and not r.lib.is_dirty("loadable")
@@ -123,20 +123,21 @@ def test_routes_onto_settings_or_meta_params_drop_with_a_note_and_the_file_is_un
 def test_a_row_scaled_by_a_meta_param_loads_and_moves_only_its_target(tmp_path):
     r = boot(tmp_path)
     put(r.home, "SCALED", routes=[
-        {"source": "lane:0", "target": "shape.1.bright", "op": "push", "value": 0.5,
-         "rest": 0.0, "scale": "master.gain"}])
+        {"source": "lane@analyzer:0", "target": "shape.1.bright", "op": "push", "value": 0.5,
+         "rest": 0.0, "scale": "band.analyzer.gain"}])
     assert r.loaded_patch.load("SCALED") == []
-    assert not [n for n in r.loaded_patch.notes if "master.gain" in n]
-    assert [b.scale for b in r.router.table.routes()] == ["master.gain"]
-    gain, bright = r.reg["master.gain"], r.reg["shape.1.bright"]
+    assert not [n for n in r.loaded_patch.notes if "band.analyzer.gain" in n]
+    assert [b.scale for b in r.router.table.routes()] == ["band.analyzer.gain"]
+    gain, bright = r.reg["band.analyzer.gain"], r.reg["shape.1.bright"]
     bright.set_norm(0.25)
     table = r.router.table
     table.set_routes([])
-    table.add(Binding("lane:0", "shape.1.bright", "push", 0.5, rest=0.0, scale="master.gain"))
+    table.add(Binding("lane@analyzer:0", "shape.1.bright", "push", 0.5, rest=0.0, scale="band.analyzer.gain"))
     moved = {}
     for at in (0.0, 1.0):
         gain.set(at)
-        r.router.modulate(_lanes())
+        _lanes(r.router)
+        r.router.modulate()
         r.reg.apply()
         moved[at] = bright._norm_of(bright.value)
     assert moved[0.0] == pytest.approx(0.25) and moved[1.0] == pytest.approx(0.75)
@@ -155,20 +156,21 @@ def test_no_door_lets_a_performer_row_move_a_meta_param(tmp_path, door, arg):
     table = r.router.table
     if door == "learn":
         lrn = Learn(r.reg, table)
-        lrn.arm("master.gain")
+        lrn.arm("band.analyzer.gain")
         lrn.learn_source(arg)
         assert lrn.refused and WORDS in lrn.last and lrn.learning is None
-        assert lrn.pending is None and not table.routes_to("master.gain")
+        assert lrn.pending is None and not table.routes_to("band.analyzer.gain")
     elif door == "modifier":
         m = table.add_modifier("scale", ("hand:left.y",), r.reg)
         with pytest.raises(ValueError, match=WORDS):
-            table.add(Binding(m.address, "master.gain", "push", 0.3))
+            table.add(Binding(m.address, "band.analyzer.gain", "push", 0.3))
     else:
-        p = r.reg["master.gain"]
+        p = r.reg["band.analyzer.gain"]
         p.set_norm(0.5)
-        table.bindings.append(Binding("lane:0", "master.gain", arg, 1.0))
+        table.bindings.append(Binding("lane@analyzer:0", "band.analyzer.gain", arg, 1.0))
         for _ in range(2):
-            r.router.modulate(_lanes())
+            _lanes(r.router)
+            r.router.modulate()
             r.reg.apply()
         assert p.norm == pytest.approx(0.5) and not p.modulated
 

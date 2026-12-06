@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 
 from hyperspace.fx import FxState
+from support.analyzer import engine
 
 
 class PageRig:
@@ -14,8 +15,6 @@ class PageRig:
         from imgui_bundle import imgui, implot
 
         from hyperspace import ui_fx
-        from hyperspace.analysis import Analyser
-        from hyperspace.analyzer import Analyzer
         from hyperspace.app import CONTROL_SIZE
         from hyperspace.control import Control
         from hyperspace.library import Library
@@ -33,10 +32,8 @@ class PageRig:
         apply_style()
         load_fonts()
         if r is None:                    # a bare rig; `r` is support.undo.boot's, with an Undo
-            chain = Analyzer(Analyser())
-            control = Control(chain)
-            audio = SimpleNamespace(chain=chain, on=False, mode="", error="", label="",
-                                    sr=48000.0)
+            audio, _ = engine()
+            control = Control(audio)
             self.st = FxState()
             lib = Library(tmp_path, period=0.0)
             view = ViewState()

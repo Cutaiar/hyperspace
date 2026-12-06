@@ -8,7 +8,7 @@ import pytest
 from support import band_presets
 
 from hyperspace import headless, loadable, patches
-from hyperspace.analyzer import CURVES
+from hyperspace.analyzer import CURVES, stock_values
 from hyperspace.bands import BANDS
 from hyperspace.library import PATCHES, LibraryError
 from hyperspace.view import shape_of
@@ -21,82 +21,79 @@ WIDE = {"schema": patches.SCHEMA, "name": "wide", "group": "transform",
         "values": {"shape.1.scale": 0.7}}
 
 
-def test_a_module_patch_loads_by_replacing_its_groups_values_layout_first(tmp_path):
+def test_a_band_preset_lands_its_layout_then_its_values_on_the_analyzer(tmp_path):
     rig = make(tmp_path)
-    lib = rig.lib
+    control, chain = rig.control, rig.chain
     band(tmp_path, "Balanced", "Kick & Sizzle")
     (tmp_path / "patches" / "band" / "sparse.json").write_text(json.dumps({
         "schema": patches.SCHEMA, "group": "band", "name": "Sparse",
         "values": {"band.3.atk": 0.9, "band.9.atk": 1.0},
     }))
-    lib.load("band", "Kick & Sizzle")
-    assert rig.chain.params[0].fn == 12
-    missing = lib.load("band", "Sparse")
-    assert missing == ["band.9.atk"] and "band.9.atk" in lib.warning
-    assert rig.chain.params[3].atk == 0.9
-    assert rig.chain.params[0].fn == 1               # Balanced, not Kick & Sizzle
-    assert lib.current("band") == "Sparse" and not lib.is_dirty("band")
+    assert control.preset_names() == ["Balanced", "Kick & Sizzle", "Sparse"]
+    assert control.load_preset("Kick & Sizzle")
+    assert chain.params[0].fn == 12
+    assert rig.reg["band.analyzer.0.fn"].value == 12
+    # a preset lands whole: what it does not name takes the band's fresh value,
+    # and a band the analyzer lacks is no param
+    assert control.load_preset("Sparse")
+    assert chain.params[3].atk == 0.9
+    assert chain.params[0].fn == stock_values(chain.band_names)["band.0.fn"] != 12
+    assert "band.analyzer.9.atk" not in rig.reg
+    assert control.current == {"analyzer": "Sparse"}
+    # a value changed off the preset as it landed is a move off it
+    assert control.load_preset("Kick & Sizzle") and not control.moved("analyzer")
+    rig.reg["band.analyzer.3.atk"].set(0.5)
+    assert control.moved("analyzer")
 
-    # the layout hook runs before the values
-    seen = []
-    lib.on_layout("band", lambda layout: seen.append((len(layout["bands"]),
-                                                      rig.chain.params[0].fn)))
-    lib.load("band", "Kick & Sizzle")
-    assert seen == [(6, 1)]                           # six bands; values not yet applied
-
-    # a band preset saved from the strip carries its layout: an eight-band preset
-    # restores eight bands, names included, onto a six-band analyzer
+    # a band preset saved from an analyzer carries its layout: an eight-band preset
+    # restores eight bands, names included, onto a six-band analyzer, the layout
+    # first, so the values of the bands it adds land too
     other = make(tmp_path / "eight")
-    lib, reg, control, chain = other.lib, other.reg, other.control, other.chain
-    lib.on_layout("band", control.apply_layout, control.layout_values)
-    lib.extra("band", lambda: {"layout": chain.layout()})
+    reg, control, chain = other.reg, other.control, other.chain
     control.add_band()
     control.add_band()
     chain.set_band(6, name="HIGH")
-    reg["band.7.atk"].set_value(0.333)
+    reg["band.analyzer.7.atk"].set_value(0.333)
     assert chain.n == 8
-    path = lib.save_as("band", "Eight")
+    path = control.save_preset("Eight")
     doc = json.loads(path.read_text())
+    assert doc["group"] == "band"
     assert len(doc["layout"]["bands"]) == 8 and doc["layout"]["bands"][6]["name"] == "HIGH"
-    assert "band.7.atk" in doc["values"]
-    assert lib.overwrite("band") == path             # the save chip takes the same road
-    assert len(json.loads(path.read_text())["layout"]["bands"]) == 8
+    assert "band.7.atk" in doc["values"] and not any("analyzer" in k for k in doc["values"])
+    assert control.current == {"analyzer": "Eight"} and not control.moved("analyzer")
+    assert control.save_preset("Eight") == path      # saving again writes the same file
 
     fresh = make(tmp_path / "eight")                  # a fresh six-band rig, same home
-    fresh.lib.on_layout("band", fresh.control.apply_layout, fresh.control.layout_values)
     assert fresh.chain.n == 6
-    assert fresh.lib.load("band", "Eight") == []      # nothing missing
+    assert fresh.control.load_preset("Eight")
     assert fresh.chain.n == 8 and fresh.chain.band_names[6] == "HIGH"
     assert fresh.chain.params[7].atk == chain.params[7].atk
-    assert fresh.lib.current("band") == "Eight" and not fresh.lib.is_dirty("band")
+    assert fresh.control.current == {"analyzer": "Eight"}
+    assert not fresh.control.moved("analyzer")
 
 
-def test_a_band_presets_own_layout_wins_over_the_default_presets_values(tmp_path):
-    """Balanced is the band group's default; a Balanced saved from the strip
-    names each band's centre, Q and curve in its values. Loading another band
-    preset lands that preset's layout, not Balanced's centre, Q and curve."""
+def test_a_band_presets_own_layout_replaces_the_one_before(tmp_path):
+    """A band preset whose values name each band's centre, Q and curve lands
+    them; loading another band preset lands that preset's layout, not the
+    earlier preset's centre, Q and curve."""
     rig = make(tmp_path)
-    rig.lib.on_layout("band", rig.control.apply_layout, rig.control.layout_values)
     folder = band_presets.seed(tmp_path, "Balanced", "Kick & Sizzle")
     custom = band_presets.doc("Balanced")
     custom["values"].update({"band.1.f": 440.0, "band.1.q": 5.0, "band.1.curve": 1})
     (folder / "balanced.json").write_text(json.dumps(custom))
-    rig.lib.load("band", "Balanced")
+    assert rig.control.load_preset("Balanced")
     assert (rig.chain.spec[1].f, rig.chain.spec[1].curve) == (440.0, 1)
 
-    rig.lib.load("band", "Kick & Sizzle")
+    assert rig.control.load_preset("Kick & Sizzle")
     own = band_presets.doc("Kick & Sizzle")["layout"]["bands"]
     assert [(s.f, s.q, CURVES[s.curve].tag) for s in rig.chain.spec] == [
         (pytest.approx(b["f"]), pytest.approx(b["q"]), b["curve"]) for b in own]
-    assert not rig.lib.is_dirty("band")
 
 
-def test_a_band_preset_without_a_layout_takes_the_default_presets_layout_tuning(tmp_path):
-    """A preset naming neither a layout nor a band's tuning takes the centre, Q
-    and curve the default preset's layout gives that band — what a reset to it
-    lands — not the factory tuning."""
+def test_a_band_preset_without_a_layout_keeps_the_analyzers_layout(tmp_path):
+    """A preset naming neither a layout nor a band's tuning leaves each band's
+    centre, Q and curve as the analyzer has them and lands its values."""
     rig = make(tmp_path)
-    rig.lib.on_layout("band", rig.control.apply_layout, rig.control.layout_values)
     folder = band_presets.seed(tmp_path, "Balanced")
     custom = band_presets.doc("Balanced")
     custom["layout"]["bands"][1].update({"f": 440.0, "q": 5.0, "curve": CURVES[1].tag})
@@ -104,48 +101,45 @@ def test_a_band_preset_without_a_layout_takes_the_default_presets_layout_tuning(
     (folder / "sparse.json").write_text(json.dumps({
         "schema": patches.SCHEMA, "group": "band", "name": "Sparse",
         "values": {"band.0.atk": 0.9}}))
-    assert rig.lib.reset("band") == "Balanced"
+    assert rig.control.load_preset("Balanced")
     assert (rig.chain.spec[1].f, rig.chain.spec[1].q, rig.chain.spec[1].curve) == (440.0, 5.0, 1)
 
-    rig.lib.load("band", "Sparse")
+    assert rig.control.load_preset("Sparse")
     assert (rig.chain.spec[1].f, rig.chain.spec[1].q, rig.chain.spec[1].curve) == (440.0, 5.0, 1)
-    assert rig.chain.params[0].atk == 0.9 and not rig.lib.is_dirty("band")
+    assert rig.chain.params[0].atk == 0.9
 
 
-def test_a_malformed_default_layout_never_stops_a_valid_band_preset_loading(tmp_path):
-    """A Balanced whose layout won't read is refused in words; its own values
-    still fill in, and another band preset loads whole."""
+def test_a_malformed_band_preset_never_stops_another_loading(tmp_path):
+    """A Balanced whose layout won't read leaves the other band presets loadable whole."""
     rig = make(tmp_path)
-    rig.lib.on_layout("band", rig.control.apply_layout, rig.control.layout_values)
     folder = band_presets.seed(tmp_path, "Balanced", "Kick & Sizzle")
     custom = band_presets.doc("Balanced")
     del custom["layout"]["bands"][2]["q"]
-    custom["values"]["band.0.atk"] = 0.321
     (folder / "balanced.json").write_text(json.dumps(custom))
 
-    rig.lib.load("band", "Kick & Sizzle")
+    assert rig.control.load_preset("Kick & Sizzle")
     own = band_presets.doc("Kick & Sizzle")
     assert [(s.f, s.q) for s in rig.chain.spec] == [
         (pytest.approx(b["f"]), pytest.approx(b["q"])) for b in own["layout"]["bands"]]
     assert rig.chain.params[1].atk == pytest.approx(own["values"]["band.1.atk"])
-    assert rig.lib.current("band") == "Kick & Sizzle"
-    assert "Balanced" in rig.lib.error and "layout" in rig.lib.error
-    assert rig.lib.defaults("band")["band.0.atk"] == 0.321
+    assert rig.control.current == {"analyzer": "Kick & Sizzle"}
 
 
 def test_a_band_preset_whose_layout_wont_read_is_refused_before_anything_lands(tmp_path):
     rig = make(tmp_path)
-    rig.lib.on_layout("band", rig.control.apply_layout, rig.control.layout_values)
     folder = band_presets.seed(tmp_path, "Balanced")
-    rig.lib.load("band", "Balanced")
+    assert rig.control.load_preset("Balanced")
     before = rig.chain.layout()
+    values = rig.reg.snapshot()
     bad = band_presets.doc("Balanced")
     bad["name"] = "Bad"
     del bad["layout"]["bands"][0]["f"]
+    bad["values"]["band.0.atk"] = 0.123
     (folder / "bad.json").write_text(json.dumps(bad))
-    with pytest.raises(LibraryError, match="layout"):
-        rig.lib.load("band", "Bad")
-    assert rig.chain.layout() == before and rig.lib.current("band") == "Balanced"
+    assert not rig.control.load_preset("Bad")
+    assert "layout" in rig.lib.warning
+    assert rig.chain.layout() == before and rig.reg.snapshot() == values
+    assert rig.control.current == {"analyzer": "Balanced"}
 
 
 def test_a_module_patch_saves_as_patch_3_with_its_group(tmp_path):
@@ -172,15 +166,19 @@ def test_a_module_patch_saves_as_patch_3_with_its_group(tmp_path):
     assert lib.reset("view") is None                 # view has no default preset: fresh
     assert shape_of(rig.view).bright == 1.0 and shape_of(rig.view).form == 3
     assert lib.current("view") is None
-    # band resets to Balanced by name (DEFAULT_NAMES) when the library holds one
-    reg["band.0.atk"].set(0.7)
-    assert lib.reset("band") is None and rig.chain.params[0].atk == 0.25
+    # an analyzer's band resets to its own strip with no preset landed, to what the
+    # preset landed once one has, and a save over the preset writes its values
+    control = rig.control
+    reg["band.analyzer.0.atk"].set(0.7)
+    control.reset_band(0)
+    assert rig.chain.params[0].atk == 0.25
     band(tmp_path, "Balanced")
-    reg["band.0.atk"].set(0.7)
-    assert lib.reset("band") == "Balanced"
-    assert rig.chain.params[0].atk == 0.25 and lib.current("band") == "Balanced"
-    reg["band.0.atk"].set(0.7)
-    assert lib.overwrite("band") == tmp_path / "patches" / "band" / "balanced.json"
+    assert control.load_preset("Balanced")
+    reg["band.analyzer.0.atk"].set(0.7)
+    control.reset_band(0)
+    assert rig.chain.params[0].atk == 0.25 and control.current == {"analyzer": "Balanced"}
+    reg["band.analyzer.0.atk"].set(0.7)
+    assert control.save_preset("Balanced") == tmp_path / "patches" / "band" / "balanced.json"
     assert json.loads((tmp_path / "patches" / "band" / "balanced.json").read_text()
                       )["values"]["band.0.atk"] == 0.7
 
@@ -260,8 +258,8 @@ def test_a_group_patch_spawns_as_its_values():
 
 def test_the_repository_band_presets_are_band_patches_the_library_lists_and_loads(tmp_path):
     """The analyzer's eleven presets are the repository's ``patches/band/``, each a
-    patch of the band group in the one patch schema, listed and loaded by the
-    library as any band module preset once copied in."""
+    patch of the band group in the one patch schema, listed by the library and
+    loaded onto an analyzer once copied in."""
     names = [json.loads(p.read_text())["name"] for p in band_presets.DIR.glob("*.json")]
     assert len(names) == len(set(names)) == 11
     for p in band_presets.DIR.glob("*.json"):
@@ -271,9 +269,12 @@ def test_the_repository_band_presets_are_band_patches_the_library_lists_and_load
     rig = make(tmp_path)
     band(tmp_path)
     assert rig.lib.list("band") == list(band_presets.NAMES)
-    rig.lib.load("band", "Balanced")
-    assert rig.lib.current("band") == "Balanced" and not rig.lib.is_dirty("band")
+    assert rig.control.preset_names() == list(band_presets.NAMES)
+    assert rig.control.load_preset("Balanced")
+    assert rig.control.current == {"analyzer": "Balanced"}
+    assert not rig.control.moved("analyzer")
     doc = band_presets.doc("Balanced")
+    assert rig.chain.params[1].atk == doc["values"]["band.1.atk"]
     # the analyzer contract: a layout next to the flat band.{i}.* values
     assert [b["curve"] for b in doc["layout"]["bands"]] == ["rect"] * 6
     assert doc["layout"]["bands"][0]["f"] == pytest.approx((20 * 60) ** 0.5)

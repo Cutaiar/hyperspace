@@ -175,7 +175,7 @@ def test_a_performer_on_tap_tempo_is_dormant_but_one_on_the_trigger_fires():
     for k, u in enumerate((0.0, 1.0, 0.0, 1.0)):       # two rising edges each
         c.tick(1.0 + k * 0.5)
         router.feed("ext", [u, u])
-        router.modulate(None)
+        router.modulate()
         reg.apply()
         if u:
             assert c.t0 == pytest.approx(1.0 + k * 0.5)   # the trigger fired

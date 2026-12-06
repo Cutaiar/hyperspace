@@ -9,8 +9,6 @@ import pytest
 
 import hyperspace.gamepad as gp
 from hyperspace import devices, hands, lfo, midi, tempo
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.learn import Learn
 from hyperspace.library import Library
@@ -19,6 +17,7 @@ from hyperspace.overlay import Output
 from hyperspace.params import build_registry, declare_nodes
 from hyperspace.routing import TAB_KEYS, Bindings, Router, bindings_path
 from hyperspace.view import ViewState
+from support.analyzer import engine
 
 APC, LAUNCH = "Akai APC40", "Launch Control XL"
 
@@ -122,9 +121,8 @@ def build(tmp_path, monkeypatch):
     def make(ents, plug=(APC, LAUNCH), bindings: str | None = None):
         for name in plug:
             bus.plug(name)
-        chain = Analyzer(Analyser())
-        control = Control(chain)
-        audio = NS(chain=chain, on=False)
+        audio, _ = engine()
+        control = Control(audio)
         lib = Library(tmp_path)
         reg = build_registry(ViewState(), control, audio, lib.install)
         declare_nodes(reg, "instances", ["instances.1"])   # the shape's copies' node
@@ -133,9 +131,6 @@ def build(tmp_path, monkeypatch):
         reg.toggle("ui.cheatsheet", "Sheet", lambda: True, lambda v: None)
         for word in (*range(TAB_KEYS), "prev", "next"):
             reg.trigger(f"ui.tab.{word}", f"Tab {word}", lambda: None)
-        reg.trigger("audio.restart", "Restart", lambda: None)
-        reg.trigger("audio.stop", "Stop", lambda: None)
-        reg.toggle("audio.play", "Play", lambda: False, lambda v: None)
         Output(None, None).register(reg)
         clock = tempo.Clock(now=lambda: 0.0)
         tempo.register(reg, clock)

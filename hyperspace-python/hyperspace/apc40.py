@@ -528,9 +528,10 @@ FINE: tuple[int, int] = (N_SEND_B, 0)
 # fader k + 1 is k. On the patch layer they are each loadable patch's own targets,
 # bound by its desk like the device knobs (`loadable.track_fader`); no row in
 # this map, so no default is inherited and a loadable patch with no fader rows
-# leaves them dark. Under SHIFT they are SHIFT_FADERS, the audio strip
+# leaves them dark. Under SHIFT they are SHIFT_FADERS, the audio strip of the
+# analyzer the desk controls (the lowest id's, `params.CTL`)
 TRACK_FADERS = range(8)
-SHIFT_FADERS = (*(f"band.{i}.post" for i in range(6)), "master.dyn", "master.trim")
+SHIFT_FADERS = (*(f"band.ctl.{i}.post" for i in range(6)), "band.ctl.dyn", "band.ctl.trim")
 
 DEFAULT_MAP: list[dict] = [
     # device knobs, global layer (SHIFT up): the open band strip, in panel order
@@ -547,14 +548,14 @@ DEFAULT_MAP: list[dict] = [
     _cc("hands.smooth", 0x30, 0, layer=G), _cc("hands.response", 0x31, 0, layer=G),
     _cc("hands.catch", 0x32, 0, layer=G), _cc("hands.sel.return", 0x33, 0, layer=G),
     _cc("tempo.bpm", 0x34, 0, layer=G),
-    # track faders S1–S8, global layer (SHIFT up): per-band output drive on 1–6, master dynamics and trim
-    # on 7–8 — the audio one latch away. On the patch layer the faders are
+    # track faders S1–S8, global layer (SHIFT up): per-band output drive on 1–6, the
+    # analyzer's dynamics and trim on 7–8 — the audio one latch away. On the patch layer the faders are
     # the loaded patch's (`TRACK_FADERS`): none here, so a fresh loadable patch and
     # every factory one leaves them dark. Soft pickup across the latch
     *[_cc(t, CC_FADER, i, ring=0, layer=G) for i, t in enumerate(SHIFT_FADERS)],
     # MASTER: the master dim — black (down, CC 0) ↔ full; the crossfader: the
-    # decks', a DJ mixer's, deck 1 left ↔ deck 2 right (`master.gain` is
-    # pre-show tuning, on the panel).
+    # decks', a DJ mixer's, deck 1 left ↔ deck 2 right (an analyzer's drive is
+    # pre-show tuning, on its node's pane).
     # Invariant and reserved (`META_CONTROLS`), soft pickup like every fader, so one
     # parked away from the value does nothing until it is brought to it. That
     # CC 0 is the left end is not hand-checked
@@ -567,8 +568,8 @@ DEFAULT_MAP: list[dict] = [
     # track buttons, one strip per band
     *[_note("band.select", N_SELECT, i, op="set", value=i) for i in range(6)],
     *[_note(f"shape.1.plane.{pl}", N_ACTIVATOR, i, layer=P) for i, pl in enumerate(_BAND_PLANES)],
-    *[_note(f"band.{i}.fn", N_SOLO, i) for i in range(6)],
-    *[_note(f"band.{i}.reset", N_ARM, i) for i in range(6)],
+    *[_note(f"band.ctl.{i}.fn", N_SOLO, i) for i in range(6)],
+    *[_note(f"band.ctl.{i}.reset", N_ARM, i) for i in range(6)],
     # clip grid: the loadable patch bank on rows 1, 4 and 5 (invariant: no layer,
     # so one meaning on both layers, no Learn takes a pad, no loadable patch maps
     # one) · the analyzer presets, the first eleven of the band presets' list

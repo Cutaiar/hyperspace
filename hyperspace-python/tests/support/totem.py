@@ -1,15 +1,13 @@
 """A fake motion pad, a totem rig, and the recorded Joy-Con reports."""
 
-from types import SimpleNamespace
 
 from hyperspace import gamepad, totem
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.pads import gesture
 from hyperspace.params import build_registry
 from hyperspace.view import ViewState
 from support import pads_joycon_real as real
+from support.analyzer import engine
 
 DT = 1 / 60
 FLAT = (0.0, 1.0, 0.0)              # lying face up: +1 g out of the face
@@ -66,8 +64,8 @@ class FakePad:
 
 def rig():
     view = ViewState()
-    chain = Analyzer(Analyser())
-    reg = build_registry(view, Control(chain), SimpleNamespace(chain=chain), None)
+    audio, _ = engine()
+    reg = build_registry(view, Control(audio), audio, None)
     state = totem.TotemState()
     totem.register(reg, state)
     return reg, state, view

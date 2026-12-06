@@ -46,7 +46,7 @@ def test_a_twenty_one_wires_the_chosen_camera_and_drops_what_drove_the_choice():
     doc = _twenty_one()
     got = loadables.migrate(copy.deepcopy(doc))
     out = got.doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/23"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/24"
     # 1, "the scene", was camera.1: a wire; 0, the hands layer, is none
     wires = out["graph"]["wires"]
     assert {"from": "camera.1", "to": "handmask.1.camera"} in wires
@@ -80,8 +80,11 @@ def test_only_what_refers_to_the_choice_goes_a_name_like_it_stays():
     # a group (and a macro) named like the retired id keeps its name and members
     assert got.doc["groups"] == doc["groups"]
     assert got.doc["macros"]["macro.1"]["label"] == "handmask.1.eye"
-    # the depth subscriber on the retired route goes with the route, said; the other stays
-    assert got.doc["macros"]["macro.1"]["subs"] == [doc["macros"]["macro.1"]["subs"][1]]
+    # the depth subscriber on the retired route goes with the route, said; the other
+    # stays, on the analyzer device's lane
+    assert got.doc["macros"]["macro.1"]["subs"] == [
+        {"depth": {"source": "lane@analyzer:1", "target": "handmask.1.grow"},
+         "from": 0, "to": 1}]
     assert any("depth subscriber on the row lane:0 → handmask.1.eye" in n for n in got.notes)
 
 
@@ -103,7 +106,7 @@ def test_a_patch_twelve_wires_its_own_camera_and_drops_an_inlet_on_the_choice():
                       "was": "lfo.1"}]}
     notes: list[str] = []
     out = fragments.forward(copy.deepcopy(doc), notes=notes)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/14"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/15"
     assert out["values"] == {}
     assert {"from": "camera.2", "to": "handmask.1.camera"} in out["wires"]
     assert out["ports"] == []
@@ -124,7 +127,7 @@ def test_a_bindings_eleven_drops_a_row_on_the_choice_and_keeps_the_rest_as_it_wa
                         {"source": "key:Z", "target": "shape.1.reset", "op": "fire"}],
            "units": {"depth": "taper"}}
     out, notes = bindings.migrate(copy.deepcopy(doc))
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/13"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/14"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [("key:Z", "shape.1.reset")]
     assert {k: v for k, v in out.items() if k != "bindings"} == {
         **{k: v for k, v in doc.items() if k != "bindings"}, "schema": routing.SCHEMA,
@@ -208,7 +211,7 @@ def test_the_app_reads_no_twenty_one_and_no_eye_choice():
                                                         where="t")
     with pytest.raises(ValueError, match="run tools/migrate_library.py"):
         patches.forward({"schema": "hyperspace.patch/12", "name": "p"})
-    assert "hyperspace.bindings/13" in routing.refusal({"schema": "hyperspace.bindings/11",
+    assert "hyperspace.bindings/14" in routing.refusal({"schema": "hyperspace.bindings/11",
                                                        "bindings": []})
     for old in ("handmask.1.eye", "handmask.12.eye"):
         assert view.before_id_rule(old), old

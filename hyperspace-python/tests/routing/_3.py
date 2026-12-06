@@ -5,11 +5,11 @@ and the factory-table helpers."""
 from __future__ import annotations
 
 import dataclasses
-from types import SimpleNamespace
 
 import mido
 import numpy as np
 import pytest
+from support.analyzer import feed
 from support.meta_controller import _pointed
 from support.routing import legacy6_routes
 from support.totem import FakePad as TotemPad
@@ -335,7 +335,7 @@ def players_rig(tmp_path):
             p.devs.poll(DT, p.now, router=one.router)
             p.devs.feed(one.sources)
             for d in p.meta.decks:             # app.frame's pass: both, each on its own rows
-                d.router.modulate(None, DT, p.now)
+                d.router.modulate(DT, p.now)
                 d.reg.apply()
     p.frame = frame
     yield p
@@ -468,5 +468,6 @@ def step(p, axes=AT_REST, deck=None, *, held=(), hat=0, pad=None):
     pad = pad or p.pad
     pad.io.frame(axes, held, hat)
     pad.act(deck.router)
-    deck.router.modulate(SimpleNamespace(lanes=np.zeros(32)), DT, 100.0)
+    feed(deck.router, np.zeros(32))
+    deck.router.modulate(DT, 100.0)
     deck.reg.apply()

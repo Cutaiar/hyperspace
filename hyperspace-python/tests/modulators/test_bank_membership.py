@@ -111,7 +111,7 @@ def _lfo_case():
     return SimpleNamespace(
         reg=reg, router=router, bank=lfos, scheme="lfo", gone=2, dead="shape.1.bright",
         live="lfo.4.depth", labels=["LFO 1", "", "LFO 3", "LFO 4"], next_id=5,
-        step=lambda t: (router.modulate(None, 1 / 60, now=t), reg.apply()))
+        step=lambda t: (router.modulate(1 / 60, now=t), reg.apply()))
 
 
 def _env_case():

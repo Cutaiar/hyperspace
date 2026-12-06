@@ -43,7 +43,6 @@ from . import (
     gamepad,
     graphview,
     learn,
-    ui_bands,
     ui_browse,
     ui_desk,
     ui_displays,
@@ -88,7 +87,6 @@ from .graph import (
     through_of,
     wire_words,
 )
-from .groupwords import group_title
 from .hands import panel as ui_hands
 from .library import NO_LIBRARY
 from .media import publish
@@ -1034,7 +1032,7 @@ CHEATSHEET = [
     ("APC40 G7 G9 G10", "analyzer band (⇧ D knobs follow) · next transfer · reset"),
     ("APC40 clip pads", "load off air · hold an empty one: save"),
     ("APC40 QUANT", "next bank patch, off air"),
-    ("APC40 STOP ALL", "reset the analyzer · again within 8 s: undo"),
+    ("APC40 STOP ALL", "reload the analyzer's patch · again within 8 s: undo"),
     ("APC40 MASTER PAN", "overlay · click-through (if config allows)"),
 ]
 
@@ -1050,16 +1048,17 @@ CHEATSHEET = [
 # shows the selection (the canvas is always there), as does a retired
 # section's (`ui_pane.section_of`).
 # the sections that hold the meta controller's params: ⌘Z there takes its stack
-# (`Panel.in_meta_section`): analyzer, hands and
-# output; audio holds the master faders and nothing of a loadable patch
-META_SECTIONS = ("output", "audio", "analyzer", "hands")
+# (`Panel.in_meta_section`): hands and output; audio holds the source and
+# nothing of a loadable patch. An analyzer's settings are on its own stack,
+# from its node's pane (`ui_analyzers`)
+META_SECTIONS = ("output", "audio", "hands")
 
-# The analyzer is one for both looks, so what it hears of the video on air reaches the
+# An analyzer is one for both looks, so what it hears of the video on air reaches the
 # look off air's routes; the panel says so.
 VIDEO_SOUND_REACHES = "Off air reacts to on air's video sound."
 
 # (the slots of retired sections — `view`, `faces`, `media`, `camera`, `lookback`, `fx`,
-# `playlist`, `fractal` — are kept: a binding's `set` on `ui.page` stores an
+# `analyzer`, `playlist`, `fractal` — are kept: a binding's `set` on `ui.page` stores an
 # index, and a retired slot shows the selection, `ui_pane.section_of`)
 PAGE_KEYS = ["output", "view", "faces", "media", "camera", "lookback", "fx", "audio", "analyzer",
              "routing", "graph", "lfo", "seq", "hands", "loadable", "system", "players", "playlist",
@@ -1207,8 +1206,6 @@ class Panel:
         self.reg = registry if registry is not None else build_registry(
             view, control, audio, self.bank
         )
-        self.pin_in = [0.0] * N_MAX
-        self.pin_out = [0.0] * N_MAX
         self.open = True
         self.cheatsheet = False     # off at every launch; / brings it up
         # the APC40 left of the panel: off at launch, the panel filling the
@@ -2203,17 +2200,17 @@ class Panel:
         """`_row` for a half-width table cell: a short label in a narrow column."""
         return self._row(pid, label=label, label_w=label_w)
 
-    def _lane_plane(self, i: int) -> str:
-        """The meter tooltip's suffix: which rotation planes lane `i` drives,
-        read from the live table's ``shape.1.rate.*`` rows — none, no suffix. A
-        push row has a direction (the sign of its depth); a position row
-        only names the plane."""
+    def _lane_plane(self, i: int, scheme: str) -> str:
+        """The meter tooltip's suffix: which rotation planes lane `i` of
+        `scheme` (``lane@<id>``) drives, read from the live table's
+        ``shape.1.rate.*`` rows — none, no suffix. A push row has a direction
+        (the sign of its depth); a position row only names the plane."""
         router = self.router
         if router is None:
             return ""
         planes = []
         for b in router.table.of("lane"):
-            if b.index == i and b.enabled and b.target.startswith("shape.1.rate."):
+            if b.head == scheme and b.index == i and b.enabled and b.target.startswith("shape.1.rate."):
                 plane = b.target.rsplit(".", 1)[-1]
                 if b.op == "push":
                     plane += " forward" if b.value >= 0 else " reverse"
@@ -2393,12 +2390,20 @@ class Panel:
 
     # ---- meters ----
 
-    def _meters(self, dt: float) -> None:
+    def meters(self, dt: float, lst) -> None:
+        """Analyzer `lst`'s meters (`audio.Listener`): a bar per band, its
+        input and its output, a click opening that band's strip. On the
+        analyzer the desk controls (`Control.lst`), a meter has
+        ``band.select``'s menu, so a desk control learns from it."""
         # meter geometry per the reference (.meters / .meter .bar CSS):
         # six full-width bars, 4 px apart, 78 px tall, two columns inside
         # with a 1 px gap; red zone panes stack above the knee and nominal
         # lines so the bar reads as working range / headroom / peak zone.
-        a = self.audio.chain
+        a = lst.chain
+        ctl = self.control.lst is lst and self.reg.get("band.select") is not None
+        selb = self.control.selected(lst.id, a.n)
+        pin_in = self.__dict__.setdefault("_pins", {}).setdefault((lst.id, 0), [0.0] * N_MAX)
+        pin_out = self._pins.setdefault((lst.id, 1), [0.0] * N_MAX)
         dl = imgui.get_window_draw_list()
         origin = imgui.get_cursor_screen_pos()
         gap, mh = 4.0, 78.0
@@ -2409,7 +2414,7 @@ class Panel:
         for i, name in enumerate(a.band_names):
             x0 = origin.x + i * (bw + gap)
             y1 = origin.y + mh
-            sel = i == self.control.selb
+            sel = i == selb
             # headroom zones, stacked: one pane down to nominal, one to knee
             for lv in (NOM, KNEE):
                 dl.add_rect_filled(
@@ -2418,7 +2423,7 @@ class Panel:
                     zone,
                 )
             for col, (val, pin) in enumerate(
-                ((a.inp[i], self.pin_in), (a.out[i], self.pin_out))
+                ((a.inp[i], pin_in), (a.out[i], pin_out))
             ):
                 colw = (bw - 2 - 1) / 2  # 1 px frame each side, 1 px between
                 cx0 = x0 + 1 + col * (colw + 1)
@@ -2451,16 +2456,20 @@ class Panel:
             )
             # click to select
             imgui.set_cursor_screen_pos(imgui.ImVec2(x0, origin.y))
-            if imgui.invisible_button(f"##meter{i}", imgui.ImVec2(bw, mh)):
-                self.reg["band.select"].set(i)
+            if imgui.invisible_button(f"##meter.{lst.id}.{i}", imgui.ImVec2(bw, mh)):
+                if ctl:
+                    self.reg["band.select"].set(i)
+                else:
+                    self.control.sel[lst.id] = i
             if imgui.is_item_hovered():
                 lo, hi = a.edges(i)
-                tooltip(f"{name} {lo:.0f}–{hi:.0f} Hz{self._lane_plane(i)}")
-            # every meter has the menu, each under its own
-            # key, so no two popups share an id with each other or with the
-            # band combo's
-            self._ctx(self.reg["band.select"], f".{i}")
-            self._learn_frame(self.reg["band.select"])   # armed from a meter: framed on it
+                tooltip(f"{name} {lo:.0f}–{hi:.0f} Hz{self._lane_plane(i, f'lane@{lst.id}')}")
+            if ctl:
+                # every meter has the menu, each under its own
+                # key, so no two popups share an id with each other or with the
+                # band combo's
+                self._ctx(self.reg["band.select"], f".{i}")
+                self._learn_frame(self.reg["band.select"])   # armed from a meter: framed on it
         # band tags, centred under their bars, in the micro face — smaller
         # where the widest would touch its neighbour (a narrow pane), and
         # the ones that still would left out: a meter's hover names its band
@@ -2477,9 +2486,9 @@ class Panel:
             x = origin.x + i * (bw + gap) + (bw - tw) / 2
             x = max(min(x, right - tw), origin.x)
             spans.append((x, x + tw))
-        for i in tags_shown(spans, self.control.selb):
+        for i in tags_shown(spans, selb):
             imgui.set_cursor_screen_pos(imgui.ImVec2(spans[i][0], origin.y + mh + 4))
-            imgui.text_colored(RED if i == self.control.selb else DIM, a.band_names[i])
+            imgui.text_colored(RED if i == selb else DIM, a.band_names[i])
         imgui.pop_font()
         imgui.set_cursor_screen_pos(imgui.ImVec2(origin.x, origin.y + mh + 4 + FONT_MICRO + 4))
 
@@ -3198,21 +3207,6 @@ class Panel:
             _readout(clock, DIM)
         imgui.spacing()
 
-        # the level into the analyser: what every band sees
-        self._section("master", "master")
-        self._fader("master.gain")
-        self._fader("master.dyn")
-        self._fader("master.trim")
-
-    def _page_analyzer(self, dt: float) -> None:
-        """The ANALYZER page — the band presets' strip, meters, then the
-        band editor (ui_bands.py): the spectrogram with the bands over it
-        and the selected band's strip. GRAPH's side pane draws it as its
-        analyzer section (ui_pane.py): the page is the section at
-        full height."""
-        self._section(group_title("band"), "band")
-        self._meters(dt)
-        ui_bands.section(self, dt)
 
     def _page_graph(self, dt: float) -> None:
         """Both graphs on one canvas, edited through `graphview.Edit` (ui_graph.py)."""

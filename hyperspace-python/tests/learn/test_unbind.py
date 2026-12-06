@@ -55,12 +55,12 @@ def test_unbind_removes_desk_rows_and_routes_by_kind_and_never_a_meta_row(tmp_pa
     r.control.selb = 2
     # (rows no door lets in: one a hot reload left in the table)
     table.bindings.append(Binding("cc:0:20", "band.sel.thr", "abs", layer="preset"))
-    table.bindings.append(Binding("lane:0", "band.2.thr", "push", 0.2))
-    gone = lrn.unbind(("band.sel.thr", "band.2.thr"))
-    assert {b.target for b in gone} >= {"band.sel.thr", "band.2.thr"}
-    assert not table.routes_to("band.2.thr")
+    table.bindings.append(Binding("lane@analyzer:0", "band.analyzer.2.thr", "push", 0.2))
+    gone = lrn.unbind(("band.sel.thr", "band.analyzer.2.thr"))
+    assert {b.target for b in gone} >= {"band.sel.thr", "band.analyzer.2.thr"}
+    assert not table.routes_to("band.analyzer.2.thr")
     assert not [b for b in table.desk() if b.target == "band.sel.thr"]
-    assert lrn.last.startswith("unbound band.2.thr from ")
+    assert lrn.last.startswith("unbound band.analyzer.2.thr from ")
     # a MIDI row is never a "route", whatever its op: a
     # meta row with a performer op stays, and is a refusal, not an item
     odd = Binding("cc:0:118", "view.zoom_rate", "push")           # no layer: the meta controller's

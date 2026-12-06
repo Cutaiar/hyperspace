@@ -3,8 +3,6 @@ and place, and a name that reads as an instance is refused."""
 
 from __future__ import annotations
 
-from types import SimpleNamespace as NS
-
 import frame_runs
 import pytest
 from support.graph_json import Stub
@@ -19,14 +17,14 @@ ACID_2 = {"kind": "effect", "file": "acid", "instance": 2}
 
 
 def _registry(fx):
-    from hyperspace.analysis import Analyser
-    from hyperspace.analyzer import Analyzer
+    from support.analyzer import engine
+
     from hyperspace.control import Control
     from hyperspace.params import build_registry
     from hyperspace.view import ViewState
 
-    chain = Analyzer(Analyser())
-    return build_registry(ViewState(), Control(chain), NS(chain=chain), None, fx=fx)
+    audio, _ = engine()
+    return build_registry(ViewState(), Control(audio), audio, None, fx=fx)
 
 
 def test_a_second_instance_carries_its_own_values_through_load_and_save(tmp_path):

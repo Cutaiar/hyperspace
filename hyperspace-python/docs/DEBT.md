@@ -20,13 +20,6 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
-### retired-key-rows-dropped-at-load
-
-- **Where:** `hyperspace/routing.py:seed_factory` (`RETIRED_KEY_ROWS`)
-- **What it does now:** the app drops the number row's old factory plane rows (`key:1`–`key:6` → `shape.1.plane.*`) from a current-schema `bindings.json` as it loads it, in memory, and the next write makes it so on disk with no backup. Every other factory row that moved is lifted by `tools/migrate_library.py`, which keeps a copy of the file first.
-- **The proper fix:** the next `hyperspace.bindings` schema bump moves these rows into `tools/migration/bindings.py:RETIRED_KEY_ROWS` (`remap_old_rows`) and takes `routing.RETIRED_KEY_ROWS` and its loop out of `seed_factory`.
-- **Cost while it stays:** two places drop retired key rows, and an owner who wanted a plane back on its old number key, written exactly as the factory wrote it, loses the row at the next launch (learning it with any other op or value keeps it).
-
 ### group-device-keeps-the-environments
 
 - **Where:** `hyperspace/patches.py:device_plan`, `hyperspace/ui_graph.py:land_devices`
@@ -48,19 +41,40 @@ fix deletes the entry and its pointers.
 - **The proper fix:** an update of an entry's own fields (`name`, `taps`, `source`) on `DeviceList`, merged with the other Mac's copy as an adopt is, and a rename field in the analyzer's pane.
 - **Cost while it stays:** naming `scar-1` "kick" means editing `devices.json` (or the group that brings it) by hand.
 
+### migration-analyzer-id-taken
+
+- **Where:** `tools/migration/analyzerids.py:collision`, `tools/migrate_library.py:main`
+- **What it does now:** a rig whose device list already holds a device of its own as `analyzer` while a file still names the old analyzer by bare ids is refused whole, in words, before any file is written: the old analyzer would become `analyzer` too, and the two analyzers' settings and lanes would merge.
+- **The proper fix:** a free id for the old analyzer (`analyzer-2`), chosen once per run and threaded through every surface the tool rewrites — device lists, tunings, loadable patches, patches, bindings rows and sinks, sends and GRAPH positions — kept the same across a run that stops partway and a second run.
+- **Cost while it stays:** such a rig is lifted only after the person renames that device and its ids by hand.
+
 ### analyzer-bands-by-position
 
-- **Where:** `hyperspace/analyzer.py:Analyzer.add_band`, `remove_band`, `move_band`; every `lane:<i>`, `lane@<id>:<i>` and `band.<id>.<i>.*`
+- **Where:** `hyperspace/analyzer.py:Analyzer.add_band`, `remove_band`, `move_band`; every `lane@<id>:<i>` and `band.<id>.<i>.*`
 - **What it does now:** a band's number is its place in the analyzer's strip. Adding a band inserts it in frequency order and removing one closes the gap, so every band above it takes a new number, and every route, sink row and saved knob on those numbers now means the next band.
 - **The proper fix:** a band number that is its identity for life (the next free number for a new band, a gap where one was removed, the strip's order kept apart from the numbers; an old show's bands numbered as listed), or routes that name a band (`lane@kick:snap`). Which is the owner's open decision.
 - **Cost while it stays:** with analyzers shared by every patch, a band added in one look's analyzer silently moves the routes on it in every other look, and a removed band's routes slide onto its neighbour rather than going dormant.
 
-### analyzer-values-before-its-device
+### analyzer-current-patch-lasts-the-run
 
-- **Where:** `hyperspace/library.py:Library.restore`, `hyperspace/params.py:build_meta` (`analyzer_params`)
-- **What it does now:** an analyzer device's settings exist as params only while the environment lists it. A show opened before its analyzer is listed (the entry added later, or listed on another Mac only) reports those ids as unknown and they are lost from the running show.
-- **The proper fix:** the engine holds values for analyzer ids it does not list yet (`band.<id>.*`), and lands them when that analyzer is listed.
-- **Cost while it stays:** a show moved to an environment without the analyzer, then saved, drops that analyzer's tuning.
+- **Where:** `hyperspace/control.py:Control.current`, `Control._landed`
+- **What it does now:** which band patch each analyzer is on, and what it landed, is kept for the run only. The analyzer's values are the show's and come back, but after a relaunch its pane says "no patch", the dirty dot is gone, and a band's reset goes to the default strip rather than the patch's.
+- **The proper fix:** the show keeps each analyzer's band patch by its id (the install's `modules`, keyed `band.<id>`, read back as the landed reference, as a shared meta group's module is).
+- **Cost while it stays:** a reset after a relaunch lands the default strip on a band tuned from a patch; reload asks for the patch to be picked again.
+
+### analyzer-spectrogram
+
+- **Where:** `hyperspace/ui_analyzers.py:body`
+- **What it does now:** an analyzer's pane draws its meters, its drive, dynamics and trim and one band's strip, but not the live spectrogram with the bands over it that DECISIONS (Audio) asks for; the band editor that drew it served the analyzer the engine ran itself and went with it.
+- **The proper fix:** the spectrogram editor drawn for any analyzer: its history kept while its pane shows it (`Analyzer.show_history`), the bands' edges dragged through `band.<id>.<i>.f` / `.q`, a click selecting through `Control.sel`.
+- **Cost while it stays:** a band's centre and Q are set by their sliders only, with no picture of the spectrum to place them against.
+
+### undo-tag-unused
+
+- **Where:** `hyperspace/undo.py:Undo.__init__` (`tag`, `tagged`; `State.tag`, `_differs`, `_restore`)
+- **What it does now:** a stack can be given a shape its tagged ids live on, and leaves those ids alone when the shape has changed. No stack is given one: the analyzer the engine ran itself was its only user, and every analyzer's bands are now on its own stack, its layout a mark.
+- **The proper fix:** delete `tag`, `tagged`, `State.tag` and the `left` they return, and the words that say a value was left because the bands changed.
+- **Cost while it stays:** dead branches in the undo core that every restore walks and every reader has to understand.
 
 ### private-multitouch
 
@@ -307,6 +321,13 @@ fix deletes the entry and its pointers.
 - **What it does now:** `seq.length` spans 1–16. A desk set row or a macro endpoint on it stores a fraction of that range, so one saved while the range was 1–8 now picks a different length (3/7 picked four steps, and now picks seven). A patch's own `seq.length` value is in steps and loads unchanged. No factory row or library patch targets it.
 - **The proper fix:** a bindings schema bump whose lift tool rewrites every stored normalized value on `seq.length` through the old step count into the new range, with a test that loads an old table and fires the row.
 - **Cost while it stays:** a user's own desk button or macro on the length plays a longer pattern than it did, until it is re-set.
+
+### band-rig-one-shape
+
+- **Where:** `hyperspace/bandrig.py` (`ROUTES`, `look_doc`), `tools/band_rig.py`
+- **What it does now:** the band rig's players are voices on the one shape a frame may hold (`world-shape-is-a-singleton`): drums drive its scale, position, speed, faces and tilt, the bass the W turns, the guitar the 3D turns, the vocals the phases, the backing track the copies. Each analyzer keeps the default six bands and every route picks its lane by what that band hears; the group cannot carry an analyzer's band layout or strips (`band.<id>.*` are the show's), so a mic is not tuned to its instrument.
+- **The proper fix:** after several shapes land, one shape per player, each its own state and pose, the rows retargeted from `shape.1.*` to `shape.<n>.*`; an analyzer device's band layout and strips carried by the group that brings it, so a kick's bands sit on the kick.
+- **Cost while it stays:** the players share one body, so a hit from one reads on all of it; a kick's fast lane is the default bass band at 98 Hz, not a band tuned to the drum, and a sustained player's lanes are as slow as the default strips make them.
 
 ### palette-hue-rows-stay-sliders
 
