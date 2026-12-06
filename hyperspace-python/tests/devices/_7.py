@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace as NS
 
+from support.analyzer import engine
 from support.pads_joycon_real import calibration as joycon_calibration
 from support.pads_joycon_real import windows as joycon_windows
 from support.pads_nintendo import joycon_pad
@@ -15,8 +16,6 @@ from support.totem import rig as totem_rig
 
 import hyperspace.gamepad as gp
 from hyperspace import gamepad, routing
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.devices import Context, PadDevice
 from hyperspace.learn import Learn
@@ -32,8 +31,8 @@ def learn_rig(home):
     """A registry, the table at `home`/bindings.json, its router and a Learn, over a
     scratch library of their own at `home`: a fresh rig for a test that needs two."""
     home.mkdir()
-    chain = Analyzer(Analyser())
-    reg = build_registry(ViewState(), Control(chain), NS(chain=chain), Library(home).install)
+    audio, _ = engine()
+    reg = build_registry(ViewState(), Control(audio), audio, Library(home).install)
     path = home / "bindings.json"
     table = routing.Bindings.load(path)
     router = routing.Router(reg, table)

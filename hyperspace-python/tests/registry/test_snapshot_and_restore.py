@@ -52,10 +52,10 @@ def test_snapshot_and_restore_round_trip_and_name_the_unknown_ids(rig):
     reg, view, _control, _audio, _ = rig
     shape_of(view).bright, shape_of(view).form, shape_of(view).faces = 1.5, 7, True
     reg["shape.1.position.y"].set_value(-4.0)    # world units, ±12
-    reg["band.2.atk"].set_norm(0.3)
+    reg["band.analyzer.2.atk"].set_norm(0.3)
     reg["view.test_file"].set("a.png")
     snap = reg.snapshot()
-    for absent in ("band.sel.atk", "preset.select", "shape.1.reset", "shape.1.phase.XY"):
+    for absent in ("band.sel.atk", "band.ctl.2.atk", "preset.select", "shape.1.reset", "shape.1.phase.XY"):
         assert absent not in snap, absent
     assert snap["shape.1.bright"] == 1.5 and snap["shape.1.form"] == 7
     assert snap["shape.1.faces"] is True and snap["view.test_file"] == "a.png"
@@ -63,13 +63,13 @@ def test_snapshot_and_restore_round_trip_and_name_the_unknown_ids(rig):
     # scramble, restore, compare
     shape_of(view).bright, shape_of(view).form, shape_of(view).faces, view.test_file = 0.4, 1, False, ""
     shape_of(view).pan[1] = 0.0
-    reg["band.2.atk"].set_norm(0.9)
+    reg["band.analyzer.2.atk"].set_norm(0.9)
     missing = reg.restore({**snap, "gone.param": 1})
     assert missing == ["gone.param"]
     assert (shape_of(view).bright, shape_of(view).form, shape_of(view).faces,
             shape_of(view).pan[1]) == (1.5, 7, True, -4.0)
     assert view.test_file == "a.png"
-    assert reg["band.2.atk"].norm == pytest.approx(0.3, abs=1.0 / reg["band.2.atk"].steps)
+    assert reg["band.analyzer.2.atk"].norm == pytest.approx(0.3, abs=1.0 / reg["band.analyzer.2.atk"].steps)
     assert reg.snapshot() == snap
 
 
@@ -85,7 +85,7 @@ def test_snapshot_by_part_partitions_the_whole_and_the_meta_flag_keeps_files_who
     assert all(part_of(reg[k]) == "shared_meta" for k in sess)
     macros = {f"macro.{k}" for k in range(1, 9)}
     assert macros <= set(whole) and macros <= set(perf)
-    assert "tempo.bpm" in sess and "master.dyn" in sess and "lfo.1.depth" in perf
+    assert "tempo.bpm" in sess and "band.analyzer.dyn" in sess and "lfo.1.depth" in perf
     # a hands node's look and a cloud's are the loadable patch's, declared as
     # the graph names the node; the mirror is the tracker's, the room's
     assert "hands.1.alpha" not in whole and part_of_id("hands.1.alpha") == "patch"
@@ -96,8 +96,8 @@ def test_snapshot_by_part_partitions_the_whole_and_the_meta_flag_keeps_files_who
     assert reg.snapshot("macro", part="shared_meta") == {}
     assert reg.snapshot("view", part="patch") == reg.snapshot("view")
     # the meta flag moves nothing a file holds: the same ids stay saved
-    for pid in ("master.gain", "band.0.post", "tempo.bpm", "output.bg",
-                "output.alpha", "master.dyn"):
+    for pid in ("band.analyzer.gain", "band.analyzer.0.post", "tempo.bpm", "output.bg",
+                "output.alpha", "band.analyzer.dyn", "band.analyzer.layout"):
         assert reg[pid].persist and pid in sess, pid
     assert not reg["tempo.nudge"].persist and "tempo.nudge" not in sess
 

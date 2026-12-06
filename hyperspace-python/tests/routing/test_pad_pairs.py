@@ -61,14 +61,14 @@ def test_a_lost_or_closed_pad_unfeeds_its_pairs_and_the_route_lets_go(rig, how):
     pad, other = ScriptedPad(), ScriptedPad()
     pad.frame()
     rig.router.pad(pad, 0.0)
-    rig.router.modulate(None, dt=1 / 60)
+    rig.router.modulate(dt=1 / 60)
     rig.reg.apply()
     rest = p.value
     pad.frame(hat=UP)
     other.frame(hat=UP)
     rig.router.pad(pad, 0.1)
     rig.router.pad(other, 0.1, role="p2")
-    rig.router.modulate(None, dt=1 / 60)
+    rig.router.modulate(dt=1 / 60)
     rig.reg.apply()
     assert p.value > rest
     assert rig.router.feeds["pair"] is not None
@@ -80,7 +80,7 @@ def test_a_lost_or_closed_pad_unfeeds_its_pairs_and_the_route_lets_go(rig, how):
         rig.router.pad_lost()
     assert rig.router.feeds["pair"] is None
     assert rig.router.feeds["pair@p2"] is not None      # the second pad's is its own
-    rig.router.modulate(None, dt=1 / 60)
+    rig.router.modulate(dt=1 / 60)
     rig.reg.apply()
     assert p.value == pytest.approx(rest)
     rig.router.pad_lost("p2")
@@ -173,7 +173,7 @@ def test_a_pair_resolves_only_from_two_real_buttons(rig, first):
         rig.table.add(Binding("pair:S/hat.N", "shape.1.bright", "push", 0.5))
         pad.frame()
         rig.router.pad(pad, 0.0)
-        rig.router.modulate(None, dt=1 / 60)
+        rig.router.modulate(dt=1 / 60)
         pad.frame(hat=UP)
         rig.router.pad(pad, 0.1)
         assert lane(rig, "pair:S/hat.N") == 0.0

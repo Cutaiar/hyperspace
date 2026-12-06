@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/23",
+ "schema": "hyperspace.loadable/24",
  "name": "field-self-bend",
  "note": "The scene's own brightness, read by To field as a field (mid-grey 0), bends the scene: bright parts push along Displace's angle, dark parts pull back. The sub band pushes Amount; the right hand's height turns the angle.",
  "graph": {"frame": "wired",
@@ -38,14 +38,14 @@
   "displace.1.angle": 0.0
  },
  "routes": [
-  {"source": "lane:0", "target": "displace.1.amount", "op": "push", "value": 0.3},
+  {"source": "lane@analyzer:0", "target": "displace.1.amount", "op": "push", "value": 0.3},
   {"source": "hand:right.y", "target": "displace.1.angle", "op": "push", "value": 0.5},
-  {"source": "lane:0", "target": "shape.1.rate.ZW", "op": "push", "value": 0.0625, "scale": "master.gain"},
-  {"source": "lane:1", "target": "shape.1.rate.XW", "op": "push", "value": 0.0625, "scale": "master.gain"},
-  {"source": "lane:2", "target": "shape.1.rate.YW", "op": "push", "value": -0.0625, "scale": "master.gain"},
-  {"source": "lane:3", "target": "shape.1.rate.XY", "op": "push", "value": -0.0625, "scale": "master.gain"},
-  {"source": "lane:4", "target": "shape.1.rate.XZ", "op": "push", "value": 0.0625, "scale": "master.gain"},
-  {"source": "lane:5", "target": "shape.1.rate.YZ", "op": "push", "value": -0.0625, "scale": "master.gain"}
+  {"source": "lane@analyzer:0", "target": "shape.1.rate.ZW", "op": "push", "value": 0.0625, "scale": "band.analyzer.gain"},
+  {"source": "lane@analyzer:1", "target": "shape.1.rate.XW", "op": "push", "value": 0.0625, "scale": "band.analyzer.gain"},
+  {"source": "lane@analyzer:2", "target": "shape.1.rate.YW", "op": "push", "value": -0.0625, "scale": "band.analyzer.gain"},
+  {"source": "lane@analyzer:3", "target": "shape.1.rate.XY", "op": "push", "value": -0.0625, "scale": "band.analyzer.gain"},
+  {"source": "lane@analyzer:4", "target": "shape.1.rate.XZ", "op": "push", "value": 0.0625, "scale": "band.analyzer.gain"},
+  {"source": "lane@analyzer:5", "target": "shape.1.rate.YZ", "op": "push", "value": -0.0625, "scale": "band.analyzer.gain"}
  ],
  "macros": {},
  "units": {

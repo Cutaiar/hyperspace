@@ -1,4 +1,4 @@
-"""An older bindings.json is lifted to hyperspace.bindings/6 by the migration
+"""An older bindings.json is lifted to today's schema by the migration
 tool (tools/migration/bindings.py), never by the app: today's words, the
 factory rows that moved, the pad layouts, a loadable patch's part dropped,
 a copy of the file kept first, and a file the app then reads as it is."""
@@ -88,11 +88,11 @@ def test_the_tool_leaves_a_current_file_and_one_it_cannot_read_alone(tmp_path):
     path = bindings_path(tmp_path)
     Bindings.factory(path=path).write()
     assert M.plan(tmp_path) is None
-    text = json.dumps({"schema": "hyperspace.bindings/14", "bindings": []})
+    text = json.dumps({"schema": "hyperspace.bindings/15", "bindings": []})
     path.write_text(text)
     move, said, problems = M.survey(tmp_path)
     assert move is None and not said
-    assert problems == [f"{path}: not migrated — unknown schema 'hyperspace.bindings/14'"]
+    assert problems == [f"{path}: not migrated — unknown schema 'hyperspace.bindings/15'"]
     assert path.read_text() == text
 
 
@@ -109,7 +109,7 @@ def _prepare_the_last_layout(path):
 
 def _check_owners_file(move, t, path, before):
     doc = json.loads(path.read_text())
-    assert doc["schema"] == SCHEMA == "hyperspace.bindings/13"
+    assert doc["schema"] == SCHEMA == "hyperspace.bindings/14"
     assert "pad_layout" not in doc
     text = path.read_text()
     assert not re.search(r'"(pad|hat)(@\w+)?:(A|B|X|Y|UP|DOWN|LEFT|RIGHT)"', text)
@@ -289,9 +289,10 @@ def test_a_schema_1_file_has_its_ops_renamed_and_its_patch_part_dropped():
     assert out["schema"] == SCHEMA and set(out) <= {"schema", "profile", "bindings",
                                                     "sinks_seeded", "units"}
     assert {"source": "key:RIGHT", "target": "shape.1.form", "op": "step"} in out["bindings"]
-    assert not any(d["source"].startswith("lane:") for d in out["bindings"])
+    assert not any(d["source"].startswith("lane") for d in out["bindings"])
     assert any("lane:1 → view.speed (replace): no such op" in n for n in notes)
-    assert any("lane:0 → shape.1.bright (push): a loadable patch's row" in n for n in notes)
+    assert any("lane@analyzer:0 → shape.1.bright (push): a loadable patch's row" in n
+               for n in notes)
     assert "dropped the file's macros: a loadable patch's" in notes
     assert routing.refusal(out) is None
 
@@ -348,13 +349,14 @@ def test_a_row_on_a_band_scene_param_names_the_analyzer_preset(tmp_path):
 
 def test_a_route_scale_is_settled_and_a_latching_row_dropped():
     rows = [routing.Binding("key:S", routing.SAVE_PARAM, "toggle"),
-            routing.Binding("lane:0", "view.speed", "push", 0.5, scale="macro.2"),
-            routing.Binding("lane:1", "view.bright", "push", 0.5, scale="view.zoom"),
-            routing.Binding("lane:2", "view.zoom", "push", 0.5, scale="master.gain")]
+            routing.Binding("lane@analyzer:0", "view.speed", "push", 0.5, scale="macro.2"),
+            routing.Binding("lane@analyzer:1", "view.bright", "push", 0.5, scale="view.zoom"),
+            routing.Binding("lane@analyzer:2", "view.zoom", "push", 0.5,
+                            scale="band.analyzer.gain")]
     macros = {}
     notes = M.migrate_scales(rows, macros)
-    assert [b.scale for b in rows] == [None, None, None, "master.gain"]
-    assert [s.depth for s in macros["macro.2"].subs] == [("lane:0", "view.speed")]
+    assert [b.scale for b in rows] == [None, None, None, "band.analyzer.gain"]
+    assert [s.depth for s in macros["macro.2"].subs] == [("lane@analyzer:0", "view.speed")]
     assert len(notes) == 2
     kept, dropped = M.drop_latches(rows)
     assert rows[0] not in kept and len(dropped) == 1
@@ -372,7 +374,7 @@ def test_the_configured_midi_map_and_profile_are_the_ones_read(tmp_path):
 
 def test_a_blank_route_scale_is_settled_by_the_tool():
     from tools.migration.loadables import route_scales
-    doc = {"routes": [{"source": "lane:0", "target": "view.bright", "op": "push", "value": 0.3,
+    doc = {"routes": [{"source": "lane@analyzer:0", "target": "view.bright", "op": "push", "value": 0.3,
                        "scale": ""}], "macros": {}}
     out, notes = route_scales(doc)
     assert "scale" not in out["routes"][0] and len(notes) == 1

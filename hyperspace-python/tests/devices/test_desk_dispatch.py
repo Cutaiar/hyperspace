@@ -87,7 +87,7 @@ def test_an_unmapped_control_is_dark_and_does_nothing_on_either_layer(rig):
     assert sent_notes(rig, apc40.N_CLIP[1], channel=0)[-1] == 0
     band_presets.seed(rig.home)
     push(rig, note(apc40.N_CLIP[1], channel=4))
-    assert rig.lib.current("band") is None
+    assert rig.control.current.get("analyzer") is None
     # global layer: track knobs 6–8 are free — dark and dead, no fall-through
     # to the loadable patch's view faders
     rig.out.sent.clear()
@@ -218,16 +218,16 @@ def test_shift_layer_controls_drive_the_selected_band(rig):
     control.selb = 3
     rig.midi.poll()
     b = next(x for x in rig.midi.bindings if x.target == "band.sel.atk")
-    assert b.caught and b.last_hw == pytest.approx(round(reg["band.3.atk"].norm * 127) / 127)
+    assert b.caught and b.last_hw == pytest.approx(round(reg["band.analyzer.3.atk"].norm * 127) / 127)
     push(rig, cc(0x15, 10))
-    assert reg["band.3.atk"].norm == pytest.approx(10 / 127, abs=PICKUP_TOL)
+    assert reg["band.analyzer.3.atk"].norm == pytest.approx(10 / 127, abs=PICKUP_TOL)
     # the faders: channel n is band n's post gain, channel 8 the master trim
     assert rig.midi.table.layer == "global"
     for x in rig.midi.bindings:
         x.pickup = False
     push(rig, cc(apc40.CC_FADER, 0, channel=2))
-    assert rig.audio.chain.params[2].post == 0.0
-    assert rig.audio.chain.params[1].post == 1.0
+    assert rig.audio.analyzer("analyzer").chain.params[2].post == 0.0
+    assert rig.audio.analyzer("analyzer").chain.params[1].post == 1.0
     push(rig, cc(apc40.CC_FADER, 0, channel=7))
-    assert rig.audio.chain.params[7 - 7].post == 1.0  # channel 8 is master trim
-    assert rig.reg["master.trim"].position() == 0
+    assert rig.audio.analyzer("analyzer").chain.params[7 - 7].post == 1.0  # channel 8 is master trim
+    assert rig.reg["band.analyzer.trim"].position() == 0

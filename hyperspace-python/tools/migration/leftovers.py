@@ -36,7 +36,7 @@ from hyperspace.library import (
     _json_text,
 )
 
-from . import NOTHING_FILES
+from . import NOTHING_FILES, analyzerids
 from .loadables import bitmap_ids, is_current
 from .shows import RETIRED_GROUPS, install_doc, install_tidy
 
@@ -78,11 +78,12 @@ def _delete(path: Path) -> None:
 def install_steps(library: Path) -> list[Step]:
     """Each install file whose content `shows.install_tidy` changes."""
     out = []
+    layouts = analyzerids.band_layouts(library)
     folder = library / INSTALLS
     for path in sorted(folder.glob("*.json")) if folder.is_dir() else []:
         if path.name.startswith("."):
             continue
-        new = install_tidy(_read(path))
+        new = install_tidy(_read(path), layouts)
         if new is not None:
             data = _json_text(new).encode()
             out.append(Step(f"install {path.name}: tuning, modules and layout in today's ids",

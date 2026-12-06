@@ -7,10 +7,10 @@ from __future__ import annotations
 import math
 import time
 from itertools import product
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from support.analyzer import engine
 from support.pads_nintendo import full_report, joycon_pad
 from support.poi import rig as poi_rig
 from support.totem import DT, FLAT, FakePad, ShimRouter, phase, real_reports, rig
@@ -28,8 +28,6 @@ from devices._14 import (  # noqa: F401
     stick_rig,
 )
 from hyperspace import gamepad, geometry, poi, totem
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.devices import Context, PadDevice
 from hyperspace.pads import gesture, models, nintendo
@@ -467,8 +465,8 @@ def test_the_buttons_the_totem_uses_are_held_off_that_pads_rows(node_pad):  # no
 
     from hyperspace.routing import Binding, Bindings, Router
     view = ViewState()
-    chain = Analyzer(Analyser())
-    reg = build_registry(view, Control(chain), SimpleNamespace(chain=chain), None)
+    audio, _ = engine()
+    reg = build_registry(view, Control(audio), audio, None)
     table = Bindings([Binding("pad:S", "shape.1.faces", "toggle"),
                       Binding("pad:LB", "shape.1.lines", "toggle")])
     router = Router(reg, table)

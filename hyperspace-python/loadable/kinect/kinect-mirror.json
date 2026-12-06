@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/23",
+ "schema": "hyperspace.loadable/24",
  "name": "kinect-mirror",
  "note": "Stand 1 to 3 m from the Kinect. Look (switch select) 1 is everything; 2 you as a cloud of points around the tesseract, the picture bent by your depth; 3 a window cut to your body; 4 neon outlines that trail; 5 the raw depth. Channel B slot 2 puts the colour camera on the faces (colors = true); Cloud colours tints the points with it. Bass fattens the points, mids bend harder, treble spins the hue.",
  "values": {
@@ -59,36 +59,36 @@
  },
  "routes": [
   {
-   "source": "lane:0",
+   "source": "lane@analyzer:0",
    "target": "cloud.1.size",
    "op": "push",
    "value": 0.3
   },
   {
-   "source": "lane:2",
+   "source": "lane@analyzer:2",
    "target": "displace.1.amount",
    "op": "push",
    "value": 0.2
   },
   {
-   "source": "lane:4",
+   "source": "lane@analyzer:4",
    "target": "hueturn.1.speed",
    "op": "push",
    "value": 0.2
   },
   {
-   "source": "lane:1",
+   "source": "lane@analyzer:1",
    "target": "shape.1.rate.XW",
    "op": "push",
    "value": 0.0625,
-   "scale": "master.gain"
+   "scale": "band.analyzer.gain"
   },
   {
-   "source": "lane:3",
+   "source": "lane@analyzer:3",
    "target": "shape.1.rate.YW",
    "op": "push",
    "value": -0.0625,
-   "scale": "master.gain"
+   "scale": "band.analyzer.gain"
   }
  ],
  "macros": {},

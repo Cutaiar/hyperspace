@@ -66,13 +66,12 @@ def test_the_route_picker_lists_an_analyzers_lanes_by_its_name(rig):
     router = rig.panel.router
     rig.eng.step(1 / 60)
     rig.eng.publish(router.sources)
-    router.sources.schemes = lambda: ["lane", "lane@scar-1", "lfo"]
-    router.schemes = lambda: ["lane", "lane@scar-1", "lfo"]
+    router.sources.schemes = lambda: ["lfo", "lane@scar-1"]
+    router.schemes = lambda: ["lfo", "lane@scar-1"]
     got = ui_routing._sources(rig.panel, router)
     mine = [(a, w) for a, w in got if a.startswith("lane@scar-1:")]
     assert mine[0] == ("lane@scar-1:0", "kick sub") and len(mine) == 6
-    main = [a for a, _ in got].index("lane:5")
-    assert [a for a, _ in got].index("lane@scar-1:0") == main + 1, "next to the main analyzer's"
+    assert [a for a, _ in got][:6] == [a for a, _ in mine], "an analyzer's lanes lead the list"
     assert ui_routing.analyzer_words(rig.panel, "lane@gone") == "gone"
 
 
@@ -107,19 +106,22 @@ def test_two_analyzers_of_one_name_are_told_apart_and_an_unlisted_one_keeps_its_
     assert got["lane@gone:2"] == "gone 2"
 
 
-def test_a_route_from_an_analyzer_device_leaves_that_devices_node_not_the_main_analyzers(rig):
+def test_a_route_from_an_analyzer_device_leaves_that_devices_own_node(rig):
     from hyperspace import graphview
     from hyperspace.routing import Binding
+    other = D.make({"role": "scar-2", "kind": "analyzer", "source": "scarlett", "taps": [[2, 1.0]]},
+                   D.Context(audio=rig.eng))
+    other.open()
     router = rig.panel.router
     router.table.add(Binding("lane@scar-1:2", "shape.1.speed", "push", 0.2))
-    router.table.add(Binding("lane:2", "shape.1.scale", "push", 0.2))
+    router.table.add(Binding("lane@scar-2:2", "shape.1.scale", "push", 0.2))
     rig.dev.close()                               # a device that publishes no ports: its rows still
     view = graphview.build(router.table, rig.panel.reg, router,       # leave its own node
-                           D.DeviceRegistry([], devices=[rig.dev]))
+                           D.DeviceRegistry([], devices=[rig.dev, other]))
     node_of = {p.id: n.id for n in view.nodes for p in n.ports}
     cables = {c.id: node_of[c.src_port] for c in view.cables}
     assert cables["route:lane@scar-1:2>shape.1.speed"] == "device:scar-1"
-    assert cables["route:lane:2>shape.1.scale"] == "analyzer"
+    assert cables["route:lane@scar-2:2>shape.1.scale"] == "device:scar-2"
 
 
 def test_the_pane_picks_among_the_analyzers_and_selects_the_one_chosen(rig, monkeypatch):

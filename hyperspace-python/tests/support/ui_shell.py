@@ -9,8 +9,6 @@ from imgui_bundle import imgui, implot
 
 from hyperspace import grip as grips
 from hyperspace import hands, lfo, routing, tempo, ui
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.control import Control
 from hyperspace.library import Library
@@ -21,6 +19,7 @@ from hyperspace.params import build_registry
 from hyperspace.routing import Bindings, Router
 from hyperspace.ui import PAGE_KEYS, PageHistory, Panel, apply_style, load_fonts, panel_w
 from hyperspace.view import ViewState
+from support.analyzer import engine
 from support.routing import legacy6_routes
 
 
@@ -58,15 +57,15 @@ def build_rig(tmp_path, renderer=None, audio=None):
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures
     apply_style()
     load_fonts()
-    chain = Analyzer(Analyser()) if audio is None else audio.chain
-    control = Control(chain)
     if audio is None:
-        audio = SimpleNamespace(chain=chain, on=False, mode="", error="", label="", sr=48000.0)
+        audio, _ = engine()
+    lst = audio.controls()
+    chain = lst.chain if lst is not None else None
+    control = Control(audio)
     view = ViewState()
     lib = Library(tmp_path, period=0.0)
     live = {} if renderer is None else {"fx": renderer.fx.state}
     reg = build_registry(view, control, audio, lib.install, **live)
-    lib.on_layout("band", control.apply_layout, control.layout_values)
     # the rig has everything app.py gives the panel, so every page is
     # measured full: a hands setup over a tracker that sees no hands, an
     # Output, the factory table in a Router, the clock and the LFOs

@@ -20,13 +20,6 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
-### retired-key-rows-dropped-at-load
-
-- **Where:** `hyperspace/routing.py:seed_factory` (`RETIRED_KEY_ROWS`)
-- **What it does now:** the app drops the number row's old factory plane rows (`key:1`–`key:6` → `shape.1.plane.*`) from a current-schema `bindings.json` as it loads it, in memory, and the next write makes it so on disk with no backup. Every other factory row that moved is lifted by `tools/migrate_library.py`, which keeps a copy of the file first.
-- **The proper fix:** the next `hyperspace.bindings` schema bump moves these rows into `tools/migration/bindings.py:RETIRED_KEY_ROWS` (`remap_old_rows`) and takes `routing.RETIRED_KEY_ROWS` and its loop out of `seed_factory`.
-- **Cost while it stays:** two places drop retired key rows, and an owner who wanted a plane back on its old number key, written exactly as the factory wrote it, loses the row at the next launch (learning it with any other op or value keeps it).
-
 ### group-device-keeps-the-environments
 
 - **Where:** `hyperspace/patches.py:device_plan`, `hyperspace/ui_graph.py:land_devices`
@@ -50,17 +43,31 @@ fix deletes the entry and its pointers.
 
 ### analyzer-bands-by-position
 
-- **Where:** `hyperspace/analyzer.py:Analyzer.add_band`, `remove_band`, `move_band`; every `lane:<i>`, `lane@<id>:<i>` and `band.<id>.<i>.*`
+- **Where:** `hyperspace/analyzer.py:Analyzer.add_band`, `remove_band`, `move_band`; every `lane@<id>:<i>` and `band.<id>.<i>.*`
 - **What it does now:** a band's number is its place in the analyzer's strip. Adding a band inserts it in frequency order and removing one closes the gap, so every band above it takes a new number, and every route, sink row and saved knob on those numbers now means the next band.
 - **The proper fix:** a band number that is its identity for life (the next free number for a new band, a gap where one was removed, the strip's order kept apart from the numbers; an old show's bands numbered as listed), or routes that name a band (`lane@kick:snap`). Which is the owner's open decision.
 - **Cost while it stays:** with analyzers shared by every patch, a band added in one look's analyzer silently moves the routes on it in every other look, and a removed band's routes slide onto its neighbour rather than going dormant.
 
-### analyzer-values-before-its-device
+### analyzer-current-patch-lasts-the-run
 
-- **Where:** `hyperspace/library.py:Library.restore`, `hyperspace/params.py:build_meta` (`analyzer_params`)
-- **What it does now:** an analyzer device's settings exist as params only while the environment lists it. A show opened before its analyzer is listed (the entry added later, or listed on another Mac only) reports those ids as unknown and they are lost from the running show.
-- **The proper fix:** the engine holds values for analyzer ids it does not list yet (`band.<id>.*`), and lands them when that analyzer is listed.
-- **Cost while it stays:** a show moved to an environment without the analyzer, then saved, drops that analyzer's tuning.
+- **Where:** `hyperspace/control.py:Control.current`, `Control._landed`
+- **What it does now:** which band patch each analyzer is on, and what it landed, is kept for the run only. The analyzer's values are the show's and come back, but after a relaunch its pane says "no patch", the dirty dot is gone, and a band's reset goes to the default strip rather than the patch's.
+- **The proper fix:** the show keeps each analyzer's band patch by its id (the install's `modules`, keyed `band.<id>`, read back as the landed reference, as a shared meta group's module is).
+- **Cost while it stays:** a reset after a relaunch lands the default strip on a band tuned from a patch; reload asks for the patch to be picked again.
+
+### analyzer-spectrogram
+
+- **Where:** `hyperspace/ui_analyzers.py:body`
+- **What it does now:** an analyzer's pane draws its meters, its drive, dynamics and trim and one band's strip, but not the live spectrogram with the bands over it that DECISIONS (Audio) asks for; the band editor that drew it served the analyzer the engine ran itself and went with it.
+- **The proper fix:** the spectrogram editor drawn for any analyzer: its history kept while its pane shows it (`Analyzer.show_history`), the bands' edges dragged through `band.<id>.<i>.f` / `.q`, a click selecting through `Control.sel`.
+- **Cost while it stays:** a band's centre and Q are set by their sliders only, with no picture of the spectrum to place them against.
+
+### undo-tag-unused
+
+- **Where:** `hyperspace/undo.py:Undo.__init__` (`tag`, `tagged`; `State.tag`, `_differs`, `_restore`)
+- **What it does now:** a stack can be given a shape its tagged ids live on, and leaves those ids alone when the shape has changed. No stack is given one: the analyzer the engine ran itself was its only user, and every analyzer's bands are now on its own stack, its layout a mark.
+- **The proper fix:** delete `tag`, `tagged`, `State.tag` and the `left` they return, and the words that say a value was left because the bands changed.
+- **Cost while it stays:** dead branches in the undo core that every restore walks and every reader has to understand.
 
 ### private-multitouch
 

@@ -12,7 +12,7 @@ module is the modulation graph, `Router.modgraph`.
 
 Nodes (`ModNode.kind`):
 
-  source    a fed lane: ``lane:0``, ``hand:right.y``, ``axis:2``, ``ext:1``,
+  source    a fed lane: ``lane@kick:0``, ``hand:right.y``, ``axis:2``, ``ext:1``,
             an OSC role's axis — its id is the address a row names
   lfo       an LFO (``lfo:0`` is LFO 1): a source *with inputs*, its knob
             params; it steps inside the pass
@@ -82,7 +82,7 @@ MAX_CYCLES = 256
 @dataclass(frozen=True)
 class ModNode:
     """One node. `id` is the address a row names for a source, an LFO or a
-    modifier (``lane:0``, ``lfo:1``, ``mod:3``) and the param id for a
+    modifier (``lane@kick:0``, ``lfo:1``, ``mod:3``) and the param id for a
     param or a macro (``shape.1.bright``, ``macro.2``) — the two never meet:
     an address has a ``:``, an id never does."""
     id: str

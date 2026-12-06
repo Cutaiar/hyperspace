@@ -1,76 +1,85 @@
-"""The band layout: reshapes are no step, band values go back only onto their layout,
-a band preset load undoes whole."""
+"""An analyzer's bands on its own undo stack: a band added, removed or moved is a
+step there, band values go back onto the layout they were taken on, and a band
+preset load undoes whole. None of it is the meta controller's or a deck's."""
 
 import json
 
 import pytest
-from support.undo import boot, frames, settle
+from support.undo import boot, frames
 
-from hyperspace import patches
+from hyperspace import patches, undo
+from hyperspace.deck import DeviceStacks
+
+SETTLE = 3
 
 
 @pytest.fixture()
 def rig(tmp_path):
-    return boot(tmp_path / "home")
+    r = boot(tmp_path / "home")
+    r.devices = DeviceStacks(r.deck.meta_reg, r.audio)
+    go(r)
+    yield r
+    for role in list(r.devices.stacks):
+        undo.install_device(role, None)
 
 
-def test_a_band_add_remove_or_move_makes_no_step(rig):
-    """Tick step 1: the watched ids or the tag changed — not a step (the
-    band strip's own 8-second reset undo is untouched beside it)."""
+def go(r) -> None:
+    """Frames past the settle time, the analyzer's stack ticked with the others."""
+    for _ in range(SETTLE):
+        frames(r)
+        r.t += undo.SETTLE_S
+        r.devices.tick(r.t)
+        r.meta_undo.tick(r.t)
+        r.undo.tick(r.t)
+
+
+def mine(r):
+    return r.devices.stacks["analyzer"]
+
+
+def test_a_band_add_remove_or_move_is_a_step_on_the_analyzers_own_stack(rig):
     control, chain, meta = rig.control, rig.chain, rig.meta_undo
+    layout = chain.layout()
     i = control.add_band()
-    settle(rig)
-    assert chain.n == 7 and meta.stack == [] and rig.undo.stack == []
+    go(rig)
+    assert chain.n == 7 and len(mine(rig).stack) == 1
     control.move_band(0, 3)
-    settle(rig)
+    go(rig)
+    assert chain.band_names[3] == "sub" and len(mine(rig).stack) == 2
+    control.remove_band(i)
+    go(rig)
+    assert chain.n == 6 and len(mine(rig).stack) == 3
     assert meta.stack == [] and rig.undo.stack == []
-    control.remove_band(i)
-    settle(rig)
-    assert chain.n == 6 and meta.stack == [] and rig.undo.stack == []
-    assert meta.undo() is False
-    # …and an edit after it is a step again, on the meta controller's stack
-    rig.reg["band.2.thr"].step(3)
-    settle(rig)
-    assert len(meta.stack) == 1 and rig.undo.stack == []
+    assert mine(rig).undo() and chain.n == 7
+    assert mine(rig).undo() and chain.band_names[0] == "sub"
+    assert mine(rig).undo() and chain.n == 6 and chain.layout() == layout
+    go(rig)
+    # …and an edit after it is a step on the same stack
+    rig.reg["band.analyzer.2.thr"].step(3)
+    go(rig)
+    assert len(mine(rig).stack) == 1 and meta.stack == [] and rig.undo.stack == []
 
 
-def test_band_values_go_back_only_onto_the_layout_they_were_taken_on(rig):
-    """The tag: after a band is added, an older strip edit is
-    left and the rest of that step lands, with a note; with the band
-    removed again, it lands. (The meta controller's stack.)"""
+def test_band_values_go_back_onto_the_layout_they_were_taken_on(rig):
     reg, control, meta = rig.reg, rig.control, rig.meta_undo
-    thr, gain = reg["band.0.thr"], reg["master.gain"]
+    i = control.add_band()
+    go(rig)
+    mine(rig).clear()
+    seven = rig.chain.layout()
+    thr, gain = reg[f"band.analyzer.{i}.thr"], reg["band.analyzer.gain"]
     was = (thr.base, gain.base)
-
-    def edit():
-        thr.step(5)
-        gain.step(5)                                   # the same frame: one gesture
-        settle(rig)
-        assert len(meta.stack) == 1
-        return thr.base
-
-    edited = edit()
-    i = control.add_band()
-    frames(rig, 3)
-    assert meta.undo()
-    assert gain.base == was[1]                         # the rest of the step landed
-    assert reg["band.0.thr"].base == edited            # the strip was left
-    assert "the analyzer's bands have changed: their strips were left" in meta.status
-    control.remove_band(i)
-    frames(rig, 3)
-    # the same again, the band removed before the undo: the layout is the
-    # one the step was made on, so the strip lands too
-    reg["band.0.thr"].set(was[0])
-    settle(rig)
-    meta.clear()
-    thr = reg["band.0.thr"]
-    edit()
-    i = control.add_band()
-    frames(rig, 3)
-    control.remove_band(i)
-    frames(rig, 3)
-    assert meta.undo() and "bands" not in meta.status
-    assert (reg["band.0.thr"].base, gain.base) == was
+    thr.step(5)
+    gain.step(5)                                       # the same frame: one gesture
+    go(rig)
+    assert len(mine(rig).stack) == 1
+    control.remove_band(i)                             # the band the values were taken on
+    go(rig)
+    assert rig.chain.n == 6 and "band.analyzer.6.thr" not in reg
+    assert mine(rig).undo() and rig.chain.layout() == seven   # the band first, tuned…
+    assert reg[f"band.analyzer.{i}.thr"].base != was[0] and reg["band.analyzer.gain"].base != was[1]
+    assert mine(rig).undo()                            # …then the values, onto their layout
+    assert (reg[f"band.analyzer.{i}.thr"].base, reg["band.analyzer.gain"].base) == was
+    assert rig.chain.layout() == seven and meta.stack == []
 
 
 def three_bands(home) -> None:
@@ -85,9 +94,9 @@ def three_bands(home) -> None:
 
 
 def test_a_band_preset_load_with_a_layout_undoes_whole(rig):
-    """`Marks.before`: a load that brings its own layout is one step, and
-    undoing it puts the layout back first, then the strips, then the name."""
-    reg, lib, chain, meta = rig.reg, rig.lib, rig.chain, rig.meta_undo
+    """A load that brings its own layout is one step on the analyzer's stack,
+    and undoing it puts the layout back first, then the strips."""
+    reg, lib, chain, control = rig.reg, rig.lib, rig.chain, rig.control
     curve = chain.layout()["bands"][0]["curve"]
     three_bands(rig.home)
     doc = json.loads((rig.home / "patches" / "band" / "three.json").read_text())
@@ -95,18 +104,18 @@ def test_a_band_preset_load_with_a_layout_undoes_whole(rig):
         row["curve"] = curve
     (rig.home / "patches" / "band" / "three.json").write_text(json.dumps(doc))
     lib.poll(now=1e9)
-    reg["band.4.thr"].step(5)
-    settle(rig)
-    layout, band, cur = chain.layout(), reg.snapshot("band"), lib.current("band")
-    assert chain.n == 6
-    lib.load("band", "THREE")
-    settle(rig)
-    assert chain.n == 3 and "band.4.thr" not in reg and meta.stack[-1].label == "analyzer: THREE"
-    assert meta.undo() and meta.status == "undid analyzer: THREE"
-    assert chain.n == 6 and chain.layout() == layout and reg.snapshot("band") == band
-    assert lib.current("band") == cur
-    assert meta.redo()
-    assert chain.n == 3 and lib.current("band") == "THREE" and not lib.is_dirty("band")
-    assert meta.undo() and meta.undo()                 # …and the strip edit before it
-    assert chain.n == 6 and reg.snapshot("band") != band and meta.stack == []
-    assert rig.undo.stack == []                        # no deck's
+    reg["band.analyzer.4.thr"].step(5)
+    go(rig)
+    layout, band = chain.layout(), reg.snapshot("analyzer")
+    assert chain.n == 6 and len(mine(rig).stack) == 1
+    assert control.load_preset("THREE")
+    go(rig)
+    assert chain.n == 3 and "band.analyzer.4.thr" not in reg and len(mine(rig).stack) == 2
+    assert reg["band.analyzer.0.thr"].base == 0.3 and reg["band.analyzer.2.post"].base == 0.5
+    assert mine(rig).undo()
+    assert chain.n == 6 and chain.layout() == layout and reg.snapshot("analyzer") == band
+    assert mine(rig).redo()
+    assert chain.n == 3 and reg["band.analyzer.0.thr"].base == 0.3
+    assert mine(rig).undo() and mine(rig).undo()       # …and the strip edit before it
+    assert chain.n == 6 and reg.snapshot("analyzer") != band and mine(rig).stack == []
+    assert rig.meta_undo.stack == [] and rig.undo.stack == []   # no other stack's

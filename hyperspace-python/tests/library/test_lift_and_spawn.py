@@ -248,7 +248,7 @@ def test_a_spawn_renames_the_modulation_and_says_what_will_not_fit():
     assert landing.renames == {"acid.1": "acid.3", "mod.1": "mod.7", "lfo.1": "lfo.6",
                                "macro.2": "macro.3"}
     assert landing.lfos == (6,) and landing.envs == (6,)
-    assert {r["source"] for r in landing.routes} == {"mod:7", "lane:0", "lfo:5", "env:5"}
+    assert {r["source"] for r in landing.routes} == {"mod:7", "lane@analyzer:0", "lfo:5", "env:5"}
     assert {"acid.3.twist", "acid.3.speed"} <= {r["target"] for r in landing.routes}
     assert landing.macros == {"macro.3": {"subs": [
         {"base": "acid.3.reach", "from": 0, "to": 1}]}}

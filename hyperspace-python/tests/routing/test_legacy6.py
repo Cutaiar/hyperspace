@@ -1,9 +1,8 @@
 """Legacy 6 parity: the factory lane routes drive the planes as the reference did."""
 
-from types import SimpleNamespace as NS
-
 import numpy as np
 import pytest
+from support.analyzer import feed
 from support.routing import legacy6_routes, rig
 
 from hyperspace.bands import BANDS
@@ -26,18 +25,19 @@ def test_legacy6_routes_drive_the_reference_rate_and_a_gated_band_stops_its_plan
     rows = {b.target: b for b in table.routes()}
     for i, band in enumerate(BANDS):
         row = rows[f"shape.1.rate.{band.pl}"]
-        assert row.source == f"lane:{i}" and row.op == "push"
-        assert row.value == band.dir * ROT_DEPTH and row.scale == "master.gain"
-        assert rows[f"pattern.1.mod.{i}"].source == f"lane:{i}"
+        assert row.source == f"lane@analyzer:{i}" and row.op == "push"
+        assert row.value == band.dir * ROT_DEPTH and row.scale == "band.analyzer.gain"
+        assert rows[f"pattern.1.mod.{i}"].source == f"lane@analyzer:{i}"
         assert rows[f"pattern.1.mod.{i}"].value == PATTERN_DEPTH
     for band in BANDS:
         r.reg[f"shape.1.rate.{band.pl}"].set(0.0)       # the reference's base: nothing under the push
     now = 0.0
     for gain in (1.0, 2.0):
-        r.reg["master.gain"].set(gain)
+        r.reg["band.analyzer.gain"].set(gain)
         for lanes in TRACE:
             now += 1 / 60
-            router.modulate(NS(lanes=np.array(lanes)), 1 / 60, now)
+            feed(router, np.array(lanes))
+            router.modulate(1 / 60, now)
             r.reg.apply()
             want = legacy_planedrive(lanes, gain)
             for i, band in enumerate(BANDS):

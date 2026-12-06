@@ -4,6 +4,7 @@
 import numpy as np
 import pytest
 import soundfile as sf
+from support.analyzer import engine
 from support.audio import FakeStream, fake_sd  # noqa: F401
 
 from hyperspace.audio import AudioEngine
@@ -33,21 +34,33 @@ def _failing_output(a, fake_sd, tmp_path):
     assert "could not open output" in a.error and a.track is None and not a.on
 
 
-def test_switching_source_keeps_the_layout_strips_and_faders_with_fresh_trackers(fake_sd):
-    eng = AudioEngine()
-    eng.chain.add_band(f=5000)
-    eng.chain.params[0].atk = 0.123
-    eng.chain.gain = 2.0
-    new = eng._fresh_chain()
-    assert new.n == 7 and new.layout() == eng.chain.layout()
-    assert new.params[0].atk == 0.123 and new.gain == 2.0 and new.warm == 0
+def test_switching_source_keeps_the_layout_strips_and_faders_with_fresh_trackers(fake_sd, tmp_path):
+    eng, lst = engine()
+    lst.chain.add_band(f=5000)
+    lst.chain.params[0].atk = 0.123
+    lst.chain.gain = 2.0
+    for _ in range(3):
+        eng.step(1 / 60)                       # nothing runs: the analyzer rests
+    old = lst.chain
+    old.warm = 30                              # trackers well under way
+    sr = 44_100
+    path = tmp_path / "tone.wav"
+    sf.write(path, 0.5 * np.sin(2 * np.pi * 220 * np.arange(sr) / sr), sr)
+    assert eng.start_file(path)                # another rate: the analyzer follows it
+    FakeStream.opened[-1].pull(1000)
+    eng.step(1 / 60)
+    new = lst.chain
+    assert new is not old and lst.an.sample_rate == sr and new.warm == 1, "fresh trackers"
+    assert new.n == 7 and new.layout() == old.layout()
+    assert new.params[0].atk == 0.123 and new.gain == 2.0
 
-    a = AudioEngine()
-    a.chain.gain, a.chain.dyn, a.chain.trim = 1.7, 0.4, -6.0
-    a.chain.params[2].atk = 0.111
+    a, lst = engine()
+    lst.chain.gain, lst.chain.dyn, lst.chain.trim = 1.7, 0.4, -6.0
+    lst.chain.params[2].atk = 0.111
     a.start_mic(0)
-    assert (a.chain.gain, a.chain.dyn, a.chain.trim) == (1.7, 0.4, -6.0)
-    assert a.chain.params[2].atk == 0.111 and a.chain.warm == 0
+    a.step(1 / 60)
+    assert (lst.chain.gain, lst.chain.dyn, lst.chain.trim) == (1.7, 0.4, -6.0)
+    assert lst.chain.params[2].atk == 0.111
 
 
 @pytest.mark.parametrize("failure", [_failing_input, _undecodable_file, _failing_output])

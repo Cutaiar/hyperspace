@@ -61,12 +61,12 @@ def test_a_band_under_its_gate_reads_exactly_zero(fixture_wavs):
 
 
 def test_a_band_strip_value_moves_its_lane():
-    """What a person sets on `band.*` reaches the chain: more post-drive makes more lane."""
+    """What a person sets on an analyzer's band strip reaches it: more post-drive makes more lane."""
     tone = np.sin(2 * np.pi * 60.0 * np.arange(800) / 48_000.0).astype(np.float32)
     out = {}
     for at in (0.5, 1.5):
         r = rig()
-        post = r.reg["band.0.post"]
+        post = r.reg["band.analyzer.0.post"]
         assert not post.modulatable
         post.set(at)
         assert r.chain.params[0].post == pytest.approx(at)

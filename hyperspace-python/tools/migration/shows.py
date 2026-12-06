@@ -25,7 +25,7 @@ from hyperspace.library import (
     read_layout,
 )
 
-from . import cameraids, patternids, shapeids
+from . import analyzerids, cameraids, patternids, shapeids
 from .graphmigrate import CAMERA_NODES, EYE_IDS, is_look_id
 from .loadables import Show
 
@@ -59,7 +59,8 @@ UNSAVED = ("tempo.nudge",)
 # preset opened by `band.preset`, which no install stores
 SCENE_PREFIX = "scene."
 # the module groups whose presets are gone: never in an install's `modules`
-RETIRED_GROUPS = ("fx", "hands", "dream")
+# (`master`: the old analyzer's drive, dynamics and trim, an analyzer device's now)
+RETIRED_GROUPS = ("fx", "hands", "dream", "master")
 # …and the groups an install's `modules` never names: those, and the old scene's
 NO_INSTALL_MODULES = (*RETIRED_GROUPS, "scene")
 
@@ -96,9 +97,12 @@ def saved_tuning(session: dict) -> dict:
             if pid not in UNSAVED and not pid.startswith((SCENE_PREFIX, GHOST_PREFIX))}
 
 
-def install_tidy(doc: dict) -> dict | None:
+def install_tidy(doc: dict, band_layout=None) -> dict | None:
     """An install file (``hyperspace.install/1``) in today's ids: its tuning
     renamed (`renamed_tuning`) and less what no save writes (`saved_tuning`),
+    the old analyzer's settings, band module and node the `analyzer`
+    device's (`analyzerids.install`; `band_layout(name)` a band preset's
+    layout by name, from the library),
     the retired module groups and the old scene out of `modules` (`NO_INSTALL_MODULES`),
     the camera node out of
     its `layout` (either id, `CAMERA_NODES`: the camera is the look's) and
@@ -124,6 +128,7 @@ def install_tidy(doc: dict) -> dict | None:
     if isinstance(out.get(LAYOUT), dict):
         out[LAYOUT] = {cameraids.rename(patternids.rename(shapeids.rename(k))): v
                        for k, v in out[LAYOUT].items()}
+    out = analyzerids.install(out, band_layout)
     return None if out == doc else out
 
 
@@ -212,14 +217,14 @@ def migrate_doc(doc: dict, kind: str = PROJECT_KIND) -> dict:
     return doc
 
 
-def install_doc(show: dict) -> dict:
+def install_doc(show: dict, band_layout=None) -> dict:
     """A show's document (any rung this build reads) as its install file: the
     tuning, `modules`, the bank, `startup` and `layout`, in today's ids
     (`install_tidy`). What a `/2` held of the look and the eye are the loadable
     patches' by now, so they stay behind. An install file is itself, tidied.
     Pure: tools/migrate_library.py's step."""
     if show.get("schema") == INSTALL_SCHEMA:
-        return install_tidy(show) or dict(show)
+        return install_tidy(show, band_layout) or dict(show)
     doc = show_without_look(show) or show
     doc = show_without_eye(doc) or doc
     out: dict[str, Any] = {"schema": INSTALL_SCHEMA, "name": doc.get("name") or ""}
@@ -231,7 +236,7 @@ def install_doc(show: dict) -> dict:
                 "modules": dict(doc.get("modules") or {})})
     if doc.get(LAYOUT):
         out[LAYOUT] = doc[LAYOUT]
-    return install_tidy(out) or out
+    return install_tidy(out, band_layout) or out
 
 
 def show_eye(doc: Any) -> tuple[dict[str, Any], list[float] | None]:

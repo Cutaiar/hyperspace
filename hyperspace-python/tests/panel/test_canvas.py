@@ -28,6 +28,7 @@ from hyperspace.routing import Binding
 from tools.migration.graphmigrate import wired_wiring
 
 from ._2 import build, every_file, node_mode_view, owner_of, pane_words, thru
+from ._3 import list_analyzer
 
 
 def test_every_wire_of_the_section_is_a_cable_on_the_canvas():
@@ -175,7 +176,8 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     g = thru(stacked(("acid.1", "palette.1")), ("acid.1", "palette.1", "fade.1", "trail.1"), Shows(),
              Shows(scene=False, through=True), look="trail")
     every_file(rig)
-    view = build(rig, g)
+    list_analyzer(rig.panel)
+    view = build(rig, g, rig.panel.devices)
     names = {n.id for n in view.nodes}
     # (output 2's hands through are a slot of each effect over a composite,
     # on the effect's own node; no end nor `fx` is drawn — none is a node)
@@ -196,7 +198,8 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     assert owner_of(view, out1) == "render:output.1"
     assert owner_of(view, "lfo.1.depth") == "lfo.1"
     assert owner_of(view, "tempo.bpm") == "group:tempo"
-    assert owner_of(view, "master.dyn") == "group:master"
+    assert owner_of(view, "band.ctl.dyn") == "group:band"   # the desk's analyzer controls
+    assert owner_of(view, "band.analyzer.dyn") is None      # an analyzer's own: its pane's
     # no render graph: the same params fall to their groups' nodes
     bare = build(rig)
     assert owner_of(bare, "shape.1.bright") == "group:view"
@@ -220,7 +223,7 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     assert graphview.home(view.node("render:output.1")) == graphview.META_SECTION
     # an LFO is the loadable patch's (a bank's membership is loadable patch content)
     assert graphview.home(view.node("lfo.1")) == graphview.PATCH_SECTION
-    assert graphview.home(view.node(graphview.ANALYZER)) == graphview.META_SECTION
+    assert graphview.home(view.node("device:analyzer")) == graphview.META_SECTION
     assert graphview.home(view.node("group:tempo")) == graphview.META_SECTION
 
     # the face shader's inputs belong on the pattern node: every `pattern.1.mod.k`
@@ -233,7 +236,7 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
                                    {"from": "scene", "to": "output.all.image"}]})
     assert not spec.notes
     if not any(b.target == "pattern.1.mod.3" for b in rig.router.table.bindings):
-        rig.router.table.add(Binding("lane:3", "pattern.1.mod.3", "push", 0.5))
+        rig.router.table.add(Binding("lane@analyzer:3", "pattern.1.mod.3", "push", 0.5))
     g = G.build_graph(views(Switches()), wired_wiring(spec.wiring()))
     view = graphview.build(rig.router.table, rig.reg, rig.router, None, g, spec)
     mods = [p.id for p in rig.reg if p.group == "pattern" and ".mod." in p.id]

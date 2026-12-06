@@ -120,17 +120,17 @@ def test_an_old_loadable_with_per_frame_echo_ids_is_lifted_in_seconds(rig):
 def test_a_wired_loadable_saves_as_the_one_schema_it_reads(rig):
     """Every save is the one schema a load reads — the frame edited or not —
     and a schema no build wrote is refused in its words."""
-    assert loadable.VERSIONS == (23,) and loadable.SAVE_SCHEMA == "hyperspace.loadable/23"
+    assert loadable.VERSIONS == (24,) and loadable.SAVE_SCHEMA == "hyperspace.loadable/24"
     rig.loaded_patch.load_doc({"schema": loadable.SAVE_SCHEMA, "name": "edited", "values": {},
                                "graph": copy.deepcopy(framewords.FACTORY_SECTION)})
     section = rig.loaded_patch.graph.free_doc()
     assert section["frame"] == "wired"
     edited = {**section, "wires": [w for w in section["wires"]
                                    if w["to"] != "lookback.capture"]}
-    assert rig.loaded_patch.document("edited")["schema"] == "hyperspace.loadable/23"
+    assert rig.loaded_patch.document("edited")["schema"] == "hyperspace.loadable/24"
     rig.loaded_patch.graph.land(G.read_graph(edited), edited)
     doc = rig.loaded_patch.document("edited")
-    assert doc["schema"] == "hyperspace.loadable/23" and doc["graph"] == edited
+    assert doc["schema"] == "hyperspace.loadable/24" and doc["graph"] == edited
     (rig.home / "loadable").mkdir(parents=True, exist_ok=True)
     (rig.home / "loadable" / "eleven.json").write_text(json.dumps(
         {"schema": "hyperspace.preset/11", "name": "ELEVEN"}))
@@ -279,7 +279,8 @@ def test_an_install_in_old_ids_is_tidied_and_a_current_one_is_left():
     today's ids: the per-hands mirror and the hands' instance ids and the
     nudge and the analyzer's old scene ids dropped, the stick spring renamed,
     the camera out of its layout, the retired module groups (the scene's
-    among them) out of `modules`. Then a fixed point."""
+    among them) out of `modules`, and a band module the library has no
+    layout for gone with them. Then a fixed point."""
     old = {"schema": "hyperspace.install/1", "name": "rig", "bank": [], "startup": None,
            "tuning": {"tempo.bpm": 120.0, "tempo.nudge": 0.1, "ghost.mirror": True,
                       "ghost.2.mirror": False, "ghost.2.alpha": 0.5, "desk.pad.hz": 4.0,
@@ -289,7 +290,7 @@ def test_an_install_in_old_ids_is_tidied_and_a_current_one_is_left():
     new = shows_tool.install_tidy(old)
     assert new["tuning"] == {"tempo.bpm": 120.0, "hands.mirror": True,
                              "desk.pad.duration": pytest.approx(0.25)}
-    assert new["modules"] == {"band": "Balanced"}
+    assert new["modules"] == {}
     assert new["layout"] == {"device:apc40": [3, 4]}
     assert shows_tool.install_tidy(new) is None
     assert old["tuning"]["ghost.2.mirror"] is False                # the input is untouched

@@ -49,7 +49,7 @@ def test_an_lfo_owning_another_lfos_depth_changes_its_output_the_same_frame(ids,
 
     def frame(t):
         c.tick(t)
-        router.modulate(None, dt, now=t)
+        router.modulate(dt, now=t)
         reg.apply()
 
     assert table.owner(f"lfo.{dst}.depth") is table.bindings[0]

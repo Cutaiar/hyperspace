@@ -38,7 +38,7 @@ def rig(routes=()):
 
 def frame(r, t: float, dt: float = 1 / 60) -> None:
     r.clock.tick(t)
-    r.router.modulate(None, dt, t)
+    r.router.modulate(dt, t)
     r.reg.apply()
 
 

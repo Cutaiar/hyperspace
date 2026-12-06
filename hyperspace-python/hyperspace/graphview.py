@@ -164,7 +164,7 @@ IMAGE, GEOMETRY, MASK = rgraph.IMAGE, rgraph.GEOMETRY, rgraph.MASK
 FIELD = rgraph.FIELD
 TYPES = (VALUE, TRIGGER, IMAGE, GEOMETRY, MASK, FIELD)
 
-KINDS = ("device", "source", "analyzer", "lfo", "env", "seq", "modifier", "macro", "group",
+KINDS = ("device", "source", "lfo", "env", "seq", "modifier", "macro", "group",
          "render", "output", "channel")
 # the kinds a wired frame's node is drawn as (its render-side ones)
 FRAME_VKINDS = ("render", "output", "channel")
@@ -176,7 +176,6 @@ BASE, MOD, DEPTH = "base", "mod", "depth"
 # which layout map a node's position is saved in
 PATCH_SECTION, META_SECTION = "preset", "meta"
 
-ANALYZER = "analyzer"
 MISSING = "missing"          # a group node for the cables' targets no registry holds
 # the modulator banks the canvas draws a node per voice of
 # (``lfo.<n>``, ``env.<n>``: the scheme is the node's kind and the params'
@@ -434,18 +433,14 @@ def render_owner(p: Param, ctx: _Ctx) -> str | None:
 
 # ---------------------------------------------------------------- reading
 
-def reading(router: Router | None, addr: str, lanes=None, feeds=None) -> float | None:
+def reading(router: Router | None, addr: str, feeds=None) -> float | None:
     """A source address's 0–1 reading this frame, None while not live —
-    the analyzer's lanes from `lanes` (already normalised), anything else
     from the Router's fed vectors (`feeds`: `Router.feeds`, which a caller
     reading many addresses looks up once)."""
     if router is None or not addr:
         return None
     scheme, i = router.lane(addr)
-    if scheme == "lane":
-        vec = lanes
-    else:
-        vec = (router.feeds if feeds is None else feeds).get(scheme)
+    vec = (router.feeds if feeds is None else feeds).get(scheme)
     if vec is None or not 0 <= i < len(vec):
         return None
     try:
@@ -1393,14 +1388,11 @@ def frame_of(spec, render_graph=None):
 
 
 def build(table: Bindings, reg: Registry, router: Router | None = None, devices=None,
-          render_graph: rgraph.Graph | None = None, spec=None, *, lanes=None,
-          bands: Iterable[str] | None = None, slots=(), bus_cuts=None,
+          render_graph: rgraph.Graph | None = None, spec=None, *, slots=(), bus_cuts=None,
           groups=None) -> View:
     """The view of `table`, `reg`, `router`, the device registry `devices`
     and the render graph `render_graph` (the renderer's last), with the
-    loadable patch's graph `spec` kept on the view. `lanes` are the analyzer's
-    lanes this frame, normalised (None: not live); `bands` their names
-    (else the Router's published ``lane`` labels); `slots` the meta
+    loadable patch's graph `spec` kept on the view. `slots` the meta
     controller's outputs (each with `n` and `name`: a window's title is its
     config name); `bus_cuts` the meta controller's own wires
     (`graph.BusCuts`: the bus cables drawn), else the render graph's — what
@@ -1479,10 +1471,6 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                     add_source(n, p.address, p.label, p.kind, group, bip)
 
     labels = getattr(router, "labels", {}) if router is not None else {}
-    band_names = list(bands) if bands is not None else list(labels.get("lane") or [])
-    analyzer = add_node(VNode(ANALYZER, "analyzer", "analyzer"))
-    for i, name in enumerate(band_names):
-        add_source(analyzer, f"lane:{i}", f"{i} {name}", group="bands")
 
     # a node per bank voice (the LFOs, the envelopes), by id —
     # ids keep their gaps — then the sequencer's one node, a trigger out
@@ -1519,9 +1507,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         scheme = addr.partition(":")[0]
         base, at, role = scheme.partition("@")
         owner = None
-        if base == "lane" and not at:       # (``lane@<id>`` is an analyzer device's)
-            owner = analyzer
-        elif base in BANK_SCHEMES:
+        if base in BANK_SCHEMES:
             scheme_i = router.lane(addr)[1] if router is not None else -1
             owner = nodes.get(f"{base}.{scheme_i + 1}") if scheme_i >= 0 else None
         elif base == SEQ:
@@ -1942,7 +1928,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         n.off = effect_off(n, reg)
     view.nodes = list(nodes.values())
     attach_groups(view, groups, table)      # after the nodes and cables
-    refresh(view, reg, router, lanes)
+    refresh(view, reg, router)
     return view
 
 
@@ -2035,7 +2021,7 @@ def _group_node(nodes: dict[str, VNode], group: str, add_node) -> VNode:
     return nodes.get(nid) or add_node(VNode(nid, "group", group_title(group)))
 
 
-def refresh(view: View, reg: Registry, router: Router | None, lanes=None,
+def refresh(view: View, reg: Registry, router: Router | None,
             collapsed: Callable[[str], bool] | None = None) -> None:
     """This frame's readings on an already built view: each source port's
     and each cable's reading, each param port's effective value, and which
@@ -2054,7 +2040,7 @@ def refresh(view: View, reg: Registry, router: Router | None, lanes=None,
 
     def read(addr: str) -> float | None:
         if addr not in seen:
-            seen[addr] = reading(router, addr, lanes, feeds)
+            seen[addr] = reading(router, addr, feeds)
         return seen[addr]
     owners = view.source_owners()
     for n in view.nodes:
@@ -2122,7 +2108,7 @@ def key(table: Bindings, reg: Registry, router: Router | None, devices,
     labels = getattr(router, "labels", {}) if router is not None else {}
     return (id(table), rows, getattr(table, "macros_serial", 0), subs,
             getattr(table, "modifiers_serial", 0), getattr(reg, "serial", len(reg)),
-            devs, id(render_graph), id(spec), len(labels.get("lane") or ()),
+            devs, id(render_graph), id(spec),
             tuple(labels.get("lfo") or ()), tuple(labels.get("env") or ()),
             frozenset(getattr(router, "modgraph_cut", ()) or ()) if router is not None else (),
             effect_switches(reg), seq_key(reg), channel_bins(reg),
@@ -2172,8 +2158,8 @@ def new_layout(at: tuple[float, float]) -> dict[str, list[int]]:
 
 
 # which kinds may sit idle (`is_idle`): a node of any other kind is always
-# drawn — the analyzer, a modifier just picked (it is dropped onto a cable
-# next), a render node, a connected device, a placeholder (it has rows)
+# drawn — a modifier just picked (it is dropped onto a cable next), a
+# render node, a connected device, an analyzer's device, a placeholder (it has rows)
 IDLE_KINDS = ("macro", "lfo", "env", SEQ, "group", "device")
 # No group node is always drawn: each idles like any group.
 ALWAYS_DRAWN: tuple[str, ...] = ()
@@ -2214,7 +2200,8 @@ def is_idle(n: VNode, macros: Mapping[str, Macro] | None = None,
     label and no subscriber (an idle knob of the meta controller's eight — the picker
     names one to bring it on); an LFO and a group node are idle on that
     alone; a device only while it is lost or off (grey, not a placeholder:
-    a connected device is drawn even unmapped — it says the meta controller has it).
+    a connected device is drawn even unmapped — it says the meta controller has it),
+    never an analyzer's, resting or not: its node is the one way to open it.
     A render node is never idle: an effect switched off stays drawn (`VNode.off`)."""
     if n.kind not in IDLE_KINDS or n.wires or n.id in ALWAYS_DRAWN:
         return False
@@ -2225,7 +2212,7 @@ def is_idle(n: VNode, macros: Mapping[str, Macro] | None = None,
         m = (macros or {}).get(n.id)
         return m is None or m.empty
     if n.kind == "device":
-        return n.grey and not n.placeholder
+        return n.grey and not n.placeholder and getattr(n.ref, "kind", "") != "analyzer"
     return True
 
 
@@ -2694,8 +2681,8 @@ def patch_only(view: View) -> frozenset[str]:
     hop, so a controller's other bindings pull nothing else in), every
     output — All outputs and each window, wired or not: they are where a
     picture is wired to, so one the loadable patch no longer reaches must stay on
-    the canvas to be wired again; a Kinect's node (no cable, but its
-    panel) — and, the same way, every media channel: a channel always exists, empty or not, and is where a file
+    the canvas to be wired again; a Kinect's node and an analyzer's (no
+    cable needed: each is where its panel opens) — and, the same way, every media channel: a channel always exists, empty or not, and is where a file
     is dropped or a source picked and what a picture is wired from.
     Only a drawing choice: nothing in `view` is changed. A view with no
     section (`view.spec` None) draws everything. Worked out once a view."""
@@ -2724,9 +2711,10 @@ def _patch_only(view: View) -> frozenset[str]:
                 todo.append(x)
     shown |= {nid for nid, n in have.items() if n.kind in ("output", "channel")}
     # a Kinect's point cloud is no lane, so its node has no cable to the loadable patch, and
-    # its control panel is that node's side pane: it is drawn, as an output is
+    # its control panel is that node's side pane: it is drawn, as an output is; so is an
+    # analyzer's, whose node is the one way to open it, wired or not
     shown |= {nid for nid, n in have.items()
-              if n.kind == "device" and getattr(n.ref, "kind", "") == "kinect"}
+              if n.kind == "device" and getattr(n.ref, "kind", "") in ("kinect", "analyzer")}
     # a group's members are the loadable patch's (a group holds nothing
     # of the meta controller's: `patches.groupable`), so a group is drawn, open or folded
     shown |= {n.id for g in view.groups for n in g.members}
@@ -2839,10 +2827,10 @@ def summary(n: VNode) -> list[str]:
     pics = [p for p in n.ports if p.type in RENDER_TYPES and p.type != rgraph.CAMERA]
     patched = sum(p.patched for p in n.ports)
     lines: list[str]
-    if n.kind in ("device", "source", "analyzer"):
-        # "band" here is the plain audio word for one of the analyzer's
+    if n.kind in ("device", "source"):
+        # "band" here is the plain audio word for one of an analyzer's
         # parts, not the fixture's name
-        noun = "band" if n.kind == "analyzer" else "port"
+        noun = "band" if getattr(n.ref, "kind", "") == "analyzer" else "port"
         lines = [f"{_count(len(n.ports), noun)} · {patched} patched",
                  _loudest(p for p in outs if p.patched)]
         if n.layer:
@@ -3718,7 +3706,7 @@ LANE_NO_DELETE = ("a lane always fires an envelope: drag its pin onto another "
 LANE_BOUND = "lane {lane} fires env {env} already"
 
 # a continuous scheme's noun for the refusals ("a hand sets no base")
-NOUNS = {"hand": "a hand", "hands": "the hands", "lane": "the analyzer", "lfo": "an LFO",
+NOUNS = {"hand": "a hand", "hands": "the hands", "lane": "an analyzer", "lfo": "an LFO",
          "env": "an envelope", SEQ: "a sequencer lane",
          "mod": "a modifier", "axis": "a stick", "pair": "a pair of pad buttons",
          "ext": "an outside lane"}

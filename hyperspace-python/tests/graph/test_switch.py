@@ -228,7 +228,7 @@ def test_a_route_drives_select_and_goes_dormant_when_the_switch_goes(ctx):
     for k in range(1, 9):
         t = k * 0.25
         app.clock.tick(t)
-        app.router.modulate(None, 0.25, now=t)
+        app.router.modulate(0.25, now=t)
         app.reg.apply()
         seen.append(app.reg["switch.1.select"].value)
         c = _centre(_frame(ctx, r, view, vs, k))
@@ -258,7 +258,7 @@ def test_a_route_drives_select_and_goes_dormant_when_the_switch_goes(ctx):
     for k in range(1, 5):
         t = k * 0.25
         app.clock.tick(t)
-        app.router.modulate(None, 0.25, now=t)
+        app.router.modulate(0.25, now=t)
         app.reg.apply()
         _frame(ctx, r, view, vs, k)
     assert route in app.router.table.routes() and "switch.2.select" not in app.reg

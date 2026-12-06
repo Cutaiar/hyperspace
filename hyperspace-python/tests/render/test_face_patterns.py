@@ -609,7 +609,7 @@ def test_the_factory_routes_put_lane_i_on_input_i():
     from hyperspace.bands import BANDS
 
     rows = {b.source: b.target for b in legacy6_routes() if b.target.startswith("pattern.")}
-    assert rows == {f"lane:{i}": f"pattern.1.mod.{i}" for i in range(len(BANDS))}
+    assert rows == {f"lane@analyzer:{i}": f"pattern.1.mod.{i}" for i in range(len(BANDS))}
     assert len(BANDS) == 6 and patterns.HUE == 6 and patterns.SPREAD == 7
 
 

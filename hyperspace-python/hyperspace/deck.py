@@ -192,9 +192,6 @@ class Deck:
     # `build(sources=…)` hands a meta controller's one in, so two routers
     # read one feed
     sources: Sources | None = None
-    # the bands' names in strip order (`undo.Undo.tag`): the shape the meta
-    # controller's stack keeps `band.*` values for (`meta_stack`)
-    band_shape: Callable[[], Any] | None = None
 
     @property
     def graph(self):
@@ -227,11 +224,11 @@ class Deck:
               devices: Callable[..., Any] | None = None,
               made: DeckHooksMade | None = None,
               attach: bool = True, startup: bool = True, install: bool = True,
-              on_air: bool = True, tag: Callable[[], Any] | None = None,
+              on_air: bool = True,
               warm: bool = False) -> Deck:
         """`app.main`'s deck lines, in their order. `library`, `control`
-        and `audio` (anything with a `.chain`) are the meta controller's, built and
-        wired to each other first (the band hooks, `control.library`);
+        and `audio` (the audio engine) are the meta controller's, built and
+        wired to each other first (`control.library`);
         `table(reg)` loads the binding table and declares the desk's
         params on `reg`. `renderer` (the app's; None headless) supplies the
         effects' state; headless, `fx` stands in for it (a fresh one when
@@ -393,10 +390,7 @@ class Deck:
             undos.install(undo_obj)        # what undo.push and the edit.* triggers reach
         return cls(reg=reg, view=s, table=router.table, router=router, lfos=lfos, envs=envs,
                    seq=seq, clock=clock, loaded_patch=loaded_patch, learn=learn, undo=undo_obj, marks=marks,
-                   renderer=renderer, sources=sources,
-                   band_shape=tag if tag is not None else (
-                       (lambda: tuple(s.name for s in audio.chain.spec))
-                       if audio is not None else None))
+                   renderer=renderer, sources=sources)
 
     def chase(self, on: bool) -> bool:
         """Hold or let go of the base chase on this deck: the
@@ -418,8 +412,7 @@ class Deck:
             table=lambda reg: Bindings([], meta_table=first.table.meta_table),
             renderer=renderer, media=media, lfos=lfos,
             meta_reg=first.meta_reg, sources=first.sources,
-            attach=False, startup=False, install=False, on_air=False,
-            tag=first.band_shape)
+            attach=False, startup=False, install=False, on_air=False)
 
     def targets(self) -> list[tuple[Any, str, str]]:
         """The live objects a hot reload re-classes, as (object, module,
@@ -562,7 +555,7 @@ def meta_stack(first: Deck, moves: MetaPlayers | None = None) -> undos.Undo:
     environment device's own settings are its own stack's (`DeviceStacks`)."""
     return undos.Undo(first.meta_reg, MetaRows(first.meta_table), moves=moves,
                       called="on the meta controller",
-                      marks=MetaMarks(first.loaded_patch.lib.base), tag=first.band_shape,
+                      marks=MetaMarks(first.loaded_patch.lib.base),
                       only=lambda p: p.group not in DEVICE_GROUPS)
 
 

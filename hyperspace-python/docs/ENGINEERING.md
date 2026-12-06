@@ -1639,7 +1639,7 @@ encoding = "pitch"      # "pitch": lane i → pitch bend on channel+i; "cc14": C
 channel = 0             # 0-based
 cc = 16                 # cc14: first MSB controller (0–31)
 rate = 100              # messages a second per lane at most (0 = every frame)
-send = ["lane:*"]       # "lane:*", "lane:3", "param:<id>", in lane order — read once,
+send = ["lane@analyzer:*"]   # "lane@kick:*", "lane@kick:3", "param:<id>", in lane order — read once,
                         # into bindings.json's sink rows (§13)
 in_lanes = 16
 
@@ -1846,7 +1846,7 @@ keys through unchecked:
 | `midi` | `port` (a substring; required for `generic`), `profile` (`"apc40"` or `"generic"`), `map` |
 | `gamepad` | `usb` (`true`; the one USB reader is lent to the first `usb = true` pad with no GLFW joystick), `joystick` (none: the next free GLFW joystick; `0`–`15` pins that index — anything else is a note and dropped) |
 | `hands` | the whole `[hands]` table (`hands/core.py` `DEFAULTS`); a relative `calibration` or `tape` is the config's folder's |
-| `bridge` | `out` (`"IAC"`), `in` (`""`), `encoding` (`"pitch"`), `channel` (0), `cc` (16), `rate` (100), `send` (`["lane:*"]`, read once into sink rows, §13), `in_lanes` (16) |
+| `bridge` | `out` (`"IAC"`), `in` (`""`), `encoding` (`"pitch"`), `channel` (0), `cc` (16), `rate` (100), `send` (`["lane@analyzer:*"]`, read once into sink rows, §13), `in_lanes` (16) |
 | `midi-out` | `port` (required), `virtual` (`true`: make a virtual port of that name when none matches), `carries` (a hands role whose DAW messages it sends), `encoding`, `channel`, `cc`, `rate` (its sink rows' wire, as the bridge's; `config.MIDI_OUT`) |
 | `osc` | `host` (`"0.0.0.0"`), `port` (9000), `axes` (OSC addresses, `["/x", "/y"]`; none by default), `hits` (addresses; none), `rest` (a number, or a table per address; 0), `range` (`[0, 1]`), `timeout` (5 s), `hold` (`true`) — checked by `osc.Layout` when the device opens |
 | `cloud` | `file` (required; relative to the home), `rate` (the file's), `loop` (`true`) |
@@ -3044,12 +3044,12 @@ else only as a route. Nothing hard-clamps: three soft ceilings bend from
 1.25 towards 2.6. The FFT is 4096 points, Blackman window, smoothing
 0.15 (the band envelopes do the smoothing). Harmonic coupling boosts a
 band by its coherence with the next band up — a proxy, not true
-harmonic detection. `master.dyn` scales the dynamics recovery (valley
+harmonic detection. An analyzer's dynamics (`band.<id>.dyn`) scales the recovery (valley
 tracker, expansion, transient path), which brings back motion a limiter
 took from a brickwalled master; it runs to 4×. A meter column pinned
 near the ceiling for half a second lights a blinking annunciator.
 
-**Input trim** (`band.{i}.trim`, `master.trim`; off, then −60 to +12 dB)
+**Input trim** (`band.<id>.<i>.trim`, `band.<id>.trim`; off, then −60 to +12 dB)
 is applied before the trackers and again after them, because the
 window normaliser removes any static gain in front of it. **AUTO /
 MANUAL** (`band.{i}.norm`, the chip on the strip): AUTO, the default, is
@@ -3094,20 +3094,20 @@ lanes · 41 sent`.
 **Sink rows** (plan 27). What a sink sends is rows in `bindings.json`
 (the meta controller's: sinks are meta controller), `{"source": "param:shape.1.bright",
 "target": "bridge:6", "op": "send"}` — a source `param:<id>` (the
-param's effective norm), `lane:<i>` (the lane as a route reads it) or
-`lane:*` (every lane from the row's channel on), a target `<role>:<k>`
+param's effective norm), `lane@<id>:<i>` (an analyzer's lane as a route reads it) or
+`lane@<id>:*` (every lane of that analyzer from the row's channel on), a target `<role>:<k>`
 (the sink's lane k: with `encoding = "pitch"` the pitch bend on channel
 `channel + k + 1`, with `cc14` the CC pair `cc + k` / `cc + k + 32`). An
-explicit row wins its channel over a `lane:*`; a trigger or an unknown id
+explicit row wins its channel over a `lane@<id>:*`; a trigger or an unknown id
 sends 0. Make one with the param menu's **Learn sink ▸**, or on ROUTING →
 sinks; a sink row is never a performer, never in a loadable patch, never asks
 Replace / Keep, and Unbind never removes it. **The old `send` list
 becomes rows once**: the first launch an entry with a `send` list (the
-bridge's default `["lane:*"]` included) is on and its role has no sink
+bridge's default `["lane@analyzer:*"]` included) is on and its role has no sink
 row, the list is written into `bindings.json` (slot k → `<role>:k`;
-`lane:*` takes the default layout's six channels before the next entry)
+`lane@<id>:*` takes the default layout's six channels before the next entry)
 with one note — "bindings: [bridge] send is now sink rows in
-bindings.json (lane:* → bridge:0, param:shape.1.bright → bridge:6) — the
+bindings.json (lane@analyzer:* → bridge:0, param:shape.1.bright → bridge:6) — the
 rows say from here on; edit them on ROUTING (sinks)" — and the file's
 top-level `"sinks_seeded": ["bridge"]` marks it done, so rows you delete
 never come back and `send` is not read again. To translate an edited

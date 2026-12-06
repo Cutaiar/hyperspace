@@ -6,6 +6,7 @@ perceptual spring, and the feel a route row or the pad runs them with."""
 import math
 
 import pytest
+from support.analyzer import feed
 
 import hyperspace.gamepad as gp
 from hyperspace import motion
@@ -125,7 +126,7 @@ def _push(rig, motion_=None, src="lfo:0"):
 
 def _frame(rig, u, scheme="lfo", dt=DT):
     rig.router.feed(scheme, [u])
-    rig.router.modulate(None, dt)
+    rig.router.modulate(dt)
     rig.reg.apply()
 
 
@@ -178,7 +179,7 @@ def test_a_row_that_stops_acting_glides_in_again_from_its_rest(rig):
     for _ in range(120):
         _frame(rig, 1.0)
     rig.router.feed("lfo", None)         # not live: the row lets go
-    rig.router.modulate(None, DT)
+    rig.router.modulate(DT)
     rig.reg.apply()
     assert p.eff_norm == pytest.approx(0.2)
     _frame(rig, 1.0)                     # back: glides in from the base again
@@ -234,12 +235,12 @@ def test_a_stick_let_go_glides_home_through_its_route(rig):
     p.set_norm(0.2)
     pad.frame(axes=[1.0, 0, 0, 0, -1, -1])
     r.pad(pad)
-    r.modulate(None, DT)
+    r.modulate(DT)
     rig.reg.apply()
     assert p.eff_norm == pytest.approx(0.7)          # attack 0: there at once
     pad.frame()                                      # let go: the spring snaps it to 0
     r.pad(pad)
-    r.modulate(None, DT)
+    r.modulate(DT)
     rig.reg.apply()
     assert p.eff_norm == pytest.approx(0.2 + pole(0.5, 0.0, DT, 0.4))   # still most of the way out
     # the steering job's felt lanes: none with the feel off, the first value with it on
@@ -271,7 +272,8 @@ def test_copy_on_air_to_off_air_carries_what_the_rows_remember(copy_rig):
         r.clock.tick(r.t)
         one.router.feed("hand", [yaw[0], 1.0])
         for d in (one, two):
-            d.router.modulate(rig.chain, DT, r.t)
+            feed(d.router, rig.chain)
+            d.router.modulate(DT, r.t)
             d.reg.apply()
 
     for k in range(25):                  # mid-glide, the modifier remembering, the turn reading

@@ -320,7 +320,7 @@ def test_no_list_is_the_default_list_and_an_entry_says_its_kind(tmp_path, capsys
     assert midi == {"role": "apc40", "kind": "midi", "enabled": True, "port": None,
                     "profile": "apc40"}
     assert {k for k in leap if k not in ("role", "kind", "enabled")} == set(cfg["hands"]) - {"enabled"}
-    assert bridge["send"] == ["lane:*"] and bridge["in_lanes"] == 16
+    assert bridge["send"] == ["lane@analyzer:*"] and bridge["in_lanes"] == 16
     assert analyzer == {"role": "analyzer", "kind": "analyzer", "enabled": True,
                         "source": "audio", "taps": [[1, 1.0]], "name": ""}
     p.write_text('[[devices]]\nrole = "apc40"\nkind = "midi"\nport = "Launchpad"\n'

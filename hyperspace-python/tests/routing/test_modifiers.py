@@ -16,6 +16,7 @@ from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
+from support.analyzer import feed
 from support.loadable import boot
 
 from hyperspace import modifiers as M
@@ -51,8 +52,9 @@ def hands(router, energy: float | None) -> None:
     router.feed("hand", None if energy is None else [energy])
 
 
-def analyzer(band0: float) -> NS:
-    return NS(lanes=np.array([band0 * CEIL, 0.0, 0.0]))
+def analyzer(band0: float) -> np.ndarray:
+    """An analyzer's raw lanes: band 0 at `band0` of the ceiling, the rest at rest."""
+    return np.array([band0 * CEIL, 0.0, 0.0])
 
 
 def put(lib, *names: str) -> None:
@@ -64,7 +66,7 @@ def put(lib, *names: str) -> None:
 def panel_of(rig) -> NS:
     """What ROUTING's functions read off the panel."""
     return NS(reg=rig.reg, router=rig.router, midi=None, control=rig.control,
-              audio=NS(chain=rig.chain, on=True))
+              audio=rig.control.audio)
 
 
 # ---------------------------------------------------------------- the kinds
@@ -150,10 +152,11 @@ def test_smoothed_energy_times_a_band_drives_a_route_and_lets_go(rig):
     table.set_routes([])
     hands(router, 0.0)
     smooth = table.add_modifier("smooth", ["hand:right.energy"], reg, release=0.6)
-    combine = table.add_modifier("combine", [smooth.address, "lane:0"], reg,
+    combine = table.add_modifier("combine", [smooth.address, "lane@analyzer:0"], reg,
                                  how=M.HOW.index("mul"))
     assert (smooth.id, combine.id) == ("mod.1", "mod.2")
-    router.modulate(analyzer(0.5))
+    feed(router, analyzer(0.5))
+    router.modulate()
     b = table.add(Binding("mod:2", "acid.1.mix", "position", 1.0))
     assert table.owner("acid.1.mix") is b
     b.motion = None            # the new row's spring off: the chain's arithmetic is under test
@@ -161,7 +164,7 @@ def test_smoothed_energy_times_a_band_drives_a_route_and_lets_go(rig):
     seen = []
     for _ in range(30):
         hands(router, 1.0)
-        router.modulate(analyzer(0.5), dt=DT)
+        router.modulate(dt=DT)
         reg.apply()
         seen.append(p.eff_norm)
     smoothed = 1 - math.exp(-30 * DT / 0.05)
@@ -170,7 +173,7 @@ def test_smoothed_energy_times_a_band_drives_a_route_and_lets_go(rig):
     assert router.feeds["mod"][2] == pytest.approx(seen[-1], abs=1e-6)
     # the hand leaves: the lane reads NaN and the acid's mix comes home
     hands(router, None)
-    router.modulate(analyzer(0.5))
+    router.modulate()
     reg.apply()
     assert math.isnan(router.feeds["mod"][2]) and not p.modulated
     # a removed modifier leaves its param gone and the table's owner standing
@@ -182,10 +185,11 @@ def test_smoothed_energy_times_a_band_drives_a_route_and_lets_go(rig):
 def test_a_modifier_publishes_its_lane_and_routes_on_it_let_go_when_an_input_drops(rig):
     reg, router = rig.reg, rig.router
     table = router.table
-    table.add_modifier("scale", ["lane:0"], reg, mul=2.0)
+    table.add_modifier("scale", ["lane@analyzer:0"], reg, mul=2.0)
     table.add(Binding("mod:1", "shape.1.bright", "position", 1.0))
     p = reg["shape.1.bright"]
-    router.modulate(analyzer(0.2))
+    feed(router, analyzer(0.2))
+    router.modulate()
     reg.apply()
     assert router.feeds["mod"][1] == pytest.approx(0.4)
     assert router.labels["mod"] == ["", "1 scale"] and router.rests["mod"] == [0.0, 0.0]
@@ -194,19 +198,21 @@ def test_a_modifier_publishes_its_lane_and_routes_on_it_let_go_when_an_input_dro
     assert p.modulated and p.eff_norm == pytest.approx(0.4)
     assert router.describe(table.owner("shape.1.bright")) == "1 scale positions"
     # its input not live: the node is dormant, the route lets go
-    router.modulate(None)
+    feed(router, None)
+    router.modulate()
     reg.apply()
     assert math.isnan(router.feeds["mod"][1]) and not p.modulated
     # the last modifier gone: the scheme is not offered at all
     table.remove_modifier("mod.1", reg)
-    router.modulate(None)
+    router.modulate()
     assert "mod" not in router.feeds and "mod" not in router.schemes()
     # a modifier whose input the meta never feeds is dormant, noted nowhere
     put(rig.lib, "mod-energy")
     rig.loaded_patch.load("mod-energy")
     base = reg["acid.1.mix"].norm
+    feed(router, analyzer(0.9))
     for _ in range(3):
-        router.modulate(analyzer(0.9))
+        router.modulate()
         reg.apply()
     assert math.isnan(router.feeds["mod"][1]) and math.isnan(router.feeds["mod"][2])
     assert not reg["acid.1.mix"].modulated and reg["acid.1.mix"].norm == base
@@ -243,13 +249,13 @@ def test_learn_takes_a_mod_lane_as_a_continuous_source(rig):
 # ---------------------------------------------------------------- the patch
 
 def test_a_modifier_entry_round_trips_and_refuses_a_bad_enum():
-    d = {"id": "mod.2", "kind": "combine", "in": ["mod:1", "lane:0"], "how": "mul"}
+    d = {"id": "mod.2", "kind": "combine", "in": ["mod:1", "lane@analyzer:0"], "how": "mul"}
     m = Modifier.from_json(d)
     assert m.params == {"how": 1.0, "balance": 0.5}
     assert m.to_json() == {**d, "balance": 0.5}
     assert Modifier.from_json(m.to_json()).to_json() == m.to_json()
-    s = Modifier.from_json({"id": "mod.4", "kind": "scale", "in": "lane:1", "clamp": False})
-    assert s.inputs == ("lane:1",) and s.to_json()["clamp"] is False
+    s = Modifier.from_json({"id": "mod.4", "kind": "scale", "in": "lane@analyzer:1", "clamp": False})
+    assert s.inputs == ("lane@analyzer:1",) and s.to_json()["clamp"] is False
     assert Modifier.from_json({"id": "mod.5", "kind": "combine"}).to_json()["in"] == [None, None]
     with pytest.raises(ValueError):
         Modifier.from_json({"id": "mod.6", "kind": "combine", "how": "divide"})
@@ -313,9 +319,10 @@ def test_a_route_on_a_modifier_param_moves_it_while_the_doc_keeps_the_base(rig):
     """A hand can drive a smooth's release: `mod.<n>.<p>` is a target."""
     reg, router = rig.reg, rig.router
     table = router.table
-    table.add_modifier("scale", ["lane:0"], reg)
-    table.add(Binding("lane:1", "mod.1.mul", "position", 1.0))
-    router.modulate(NS(lanes=np.array([0.5 * CEIL, 0.5 * CEIL])))
+    table.add_modifier("scale", ["lane@analyzer:0"], reg)
+    table.add(Binding("lane@analyzer:1", "mod.1.mul", "position", 1.0))
+    feed(router, np.array([0.5 * CEIL, 0.5 * CEIL]))
+    router.modulate()
     reg.apply()
     p = reg["mod.1.mul"]
     assert p.modulated and p.value == pytest.approx(0.0)      # the middle of -4...4
@@ -343,7 +350,7 @@ def test_a_bad_entry_or_a_route_onto_a_missing_modifier_is_dropped_with_a_note(r
 def test_adding_editing_or_repicking_a_modifier_is_one_undo_step(rig):
     reg, table = rig.reg, rig.router.table
     u = undo.Undo(reg, table)
-    table.add_modifier("smooth", ["lane:0"], reg)
+    table.add_modifier("smooth", ["lane@analyzer:0"], reg)
     u.tick(1.0)
     u.tick(2.0)                                     # quiet: the step closes
     reg["mod.1.release"].set(1.0)
@@ -358,16 +365,16 @@ def test_adding_editing_or_repicking_a_modifier_is_one_undo_step(rig):
     u = undo.Undo(reg, table)
     undo.install(u)
     try:
-        m = ui_routing.add_modifier(panel, "scale", ["lane:0"], mul=2.0)
+        m = ui_routing.add_modifier(panel, "scale", ["lane@analyzer:0"], mul=2.0)
         u.tick(1.0)
         u.tick(2.0)
-        ui_routing.set_modifier_input(panel, m.id, 0, "lane:1")
+        ui_routing.set_modifier_input(panel, m.id, 0, "lane@analyzer:1")
         u.tick(3.0)
         u.tick(4.0)
         new = table.modifier(m.id)
-        assert new is not m and new.inputs == ("lane:1",) and m.inputs == ("lane:0",)
+        assert new is not m and new.inputs == ("lane@analyzer:1",) and m.inputs == ("lane@analyzer:0",)
         assert reg[f"{m.id}.mul"].value == 2.0                    # its params kept
         assert len(u.stack) == 2 and u.stack[-1].label.startswith("modifier input")
-        assert u.undo() and table.modifier(m.id).inputs == ("lane:0",)
+        assert u.undo() and table.modifier(m.id).inputs == ("lane@analyzer:0",)
     finally:
         undo.install(None)

@@ -11,6 +11,7 @@ import mido
 import numpy as np
 import pytest
 from imgui_bundle import imgui
+from support.analyzer import feed
 from support.graph_json import Stub
 from support.loadable import have_channels
 from support.meta_controller import DESK, _pointed
@@ -155,7 +156,7 @@ def modulated(rig, deck=None):
     node, params = pick_node(deck)
     pid = next(p for p in params[:24] if deck.reg[p].modulatable)
     deck.loaded_patch.node_params = lambda _n: [pid, *[p for p in params if p != pid]]
-    route = Binding("lane:0", pid, "push", 0.5)
+    route = Binding("lane@analyzer:0", pid, "push", 0.5)
     deck.table.set_routes([*deck.table.routes(), route])
     deck.reg[pid].set_norm(0.25)
     return node, pid, route
@@ -165,7 +166,8 @@ def _pass(deck) -> None:
     """One pass with the analyzer's first lane full up."""
     lanes = np.zeros(32)
     lanes[:] = CEIL
-    deck.router.modulate(SimpleNamespace(lanes=lanes), 1 / 60, 100.0)
+    feed(deck.router, lanes)
+    deck.router.modulate(1 / 60, 100.0)
     deck.reg.apply()
 
 
@@ -186,7 +188,8 @@ def _at(deck, level: float) -> None:
     """One pass with the analyzer's lanes at `level` of their range."""
     lanes = np.zeros(32)
     lanes[:] = level * CEIL
-    deck.router.modulate(SimpleNamespace(lanes=lanes), 1 / 60, 100.0)
+    feed(deck.router, lanes)
+    deck.router.modulate(1 / 60, 100.0)
     deck.reg.apply()
 
 
@@ -320,7 +323,8 @@ def step(p, axes=AT_REST, deck=None, *, held=(), hat=0, pad=None):
     pad = pad or p.pad
     pad.io.frame(axes, held, hat)
     pad.act(deck.router)
-    deck.router.modulate(SimpleNamespace(lanes=np.zeros(32)), DT, 100.0)
+    feed(deck.router, np.zeros(32))
+    deck.router.modulate(DT, 100.0)
     deck.reg.apply()
 
 
@@ -335,7 +339,7 @@ def dropdowns_for(deck, n=3) -> list[str]:
 
 
 def route_on(deck, pid):
-    route = Binding("lane:0", pid, "push", 0.5)
+    route = Binding("lane@analyzer:0", pid, "push", 0.5)
     deck.table.set_routes([*deck.table.routes(), route])
     deck.reg[pid].set_norm(0.25)
     return route
@@ -343,7 +347,8 @@ def route_on(deck, pid):
 
 def pass_value(deck) -> None:
     lanes = np.full(32, CEIL, dtype=float)
-    deck.router.modulate(SimpleNamespace(lanes=lanes), DT, 100.0)
+    feed(deck.router, lanes)
+    deck.router.modulate(DT, 100.0)
     deck.reg.apply()
 
 

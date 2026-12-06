@@ -117,7 +117,7 @@ def _the_referees_refusals(rig, tmp_path, monkeypatch):
     assert [b.source for b, _ in router.table.dropped] == ["hand:1"]
     assert ui_routing.add_route(panel, "shape.1.bright") is None            # owned: the prompt
     old, new = ui_routing.prompt(panel)
-    assert (old.source, new.source, new.target) == ("hand:7", "lane:0", "shape.1.bright")
+    assert (old.source, new.source, new.target) == ("hand:7", "lane@analyzer:0", "shape.1.bright")
     assert ui_routing._state(panel)["error"] == ""
     assert [b.source for b in router.table.routes_to("shape.1.bright")] == ["hand:7"]
     frame(panel)                                                           # the notice, the modal
@@ -221,7 +221,7 @@ def _the_replace_prompt(rig, tmp_path, monkeypatch):
         table.enable(asleep)
     ui_routing.ask(panel, got, asleep, lambda: ui_routing._wake(router, asleep))
     table.remove(got)
-    landed = table.add(Binding("lane:3", "shape.1.bright", "push", 0.3))   # while the prompt was up
+    landed = table.add(Binding("lane@analyzer:3", "shape.1.bright", "push", 0.3))   # while the prompt was up
     ui_routing.answer(panel, True)
     assert asleep.enabled and table.owner("shape.1.bright") is asleep and landed not in table.bindings
     assert [b for b in table.bindings if b.is_performer and b.target == "shape.1.bright"] == [asleep]
@@ -238,7 +238,7 @@ def _the_replace_prompt(rig, tmp_path, monkeypatch):
     lrn.learn_source("hand:3")
     assert lrn.pending[1] is mover
     table.remove(mover)
-    meanwhile = table.add(Binding("lane:4", "shape.1.bright", "push", 0.3))
+    meanwhile = table.add(Binding("lane@analyzer:4", "shape.1.bright", "push", 0.3))
     ui_routing.answer(panel, True)
     assert table.owner("shape.1.bright").source == "hand:3" and meanwhile not in table.bindings
     assert len(table.routes_to("shape.1.bright")) == 1

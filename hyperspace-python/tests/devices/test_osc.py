@@ -100,7 +100,7 @@ def test_an_osc_entry_alone_adds_the_device_and_a_fader_moves_a_routed_param(tmp
     assert d.schemes == d.feeds == ("phone",) and d.rows == ("phone",)
     assert s.cfg["notes"] == []
     # the role is the scheme: the page offers it, a Learn can be armed for it
-    assert router.schemes() == ("lane", "lfo", "env", "seq", "phone")
+    assert router.schemes() == ("lfo", "env", "seq", "phone")
     assert s.learn.wants() == ("desk", "phone")
     assert [p.address for p in d.sources] == ["phone:x", "phone:y", "phone:hit", "phone:pad"]
     assert [p.kind for p in d.sources] == ["value", "value", "trigger", "trigger"]

@@ -15,6 +15,7 @@ from support.ui_shell import (
     SHAPE_BODY,
     _click,
     _learn_over,
+    _selected_frame,
     build_rig,
     frame,
     menu,
@@ -30,6 +31,7 @@ from hyperspace.players import Players
 from hyperspace.routing import Binding, Bindings, Router
 from hyperspace.ui import Panel
 from panel._1 import TALL, shape_pane
+from panel._3 import ANALYZER_NODE, list_analyzer
 
 # ---- the menu of a param opens from its widget or its label ----
 
@@ -95,13 +97,16 @@ def _a_rows_label(rig, monkeypatch):
         return real(self, a)
     monkeypatch.setattr(Panel, "_ctx_label", ctx_label)
     opened, items = _popups(monkeypatch)
-    for page, pid in ((SHAPE_BODY, "shape.1.bright"),        # a `_fader`
-                      ("audio", "master.gain"),       # a fader with no desk row, the panel's
-                      (SHAPE_BODY, "shape.1.rate.XY")):       # a `half`, in a table cell
+    list_analyzer(panel)
+    shape = lambda: page_frame(panel, SHAPE_BODY)
+    pane = lambda: _selected_frame(panel, ANALYZER_NODE)
+    for draw, pid in ((shape, "shape.1.bright"),            # a `_fader`
+                      (pane, "band.analyzer.gain"),         # no desk row: the meta controller's
+                      (shape, "shape.1.rate.XY")):          # a `half`, in a table cell
         labels.clear()
-        page_frame(panel, page)
-        page_frame(panel, page)
-        assert pid in labels, f"{pid}: no label on {page}"
+        draw()
+        draw()
+        assert pid in labels, f"{pid}: no label"
         rect = labels[pid]
         assert rect[2] - rect[0] > 8 and rect[3] - rect[1] > 8
         before = reg[pid].base
@@ -183,9 +188,8 @@ def _the_field_row_and_the_rate_cells(rig, monkeypatch):
 
 
 def _every_meter(rig, monkeypatch):
-    """One `_ctx` per meter, each
-    under its own key, so no two popups on the page share an id (the band
-    combo's is the bare one). A real right-click on the fourth meter opens
+    """One `_ctx` per meter in the pane of the analyzer the desk controls, each
+    under its own key, so no two popups in the pane share an id. A real right-click on the fourth meter opens
     that meter's menu and selects nothing."""
     panel, reg = rig.panel, rig.reg
     imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
@@ -202,7 +206,8 @@ def _every_meter(rig, monkeypatch):
             rects[key] = (lo.x, lo.y, hi.x, hi.y)
         return real(self, a, key, extra)
     monkeypatch.setattr(Panel, "_ctx", ctx)
-    frame(panel, "analyzer")
+    list_analyzer(panel)
+    _selected_frame(panel, ANALYZER_NODE)       # the analyzer the desk controls: its pane
     keys.clear()
     frame(panel)
     meters = [f".{i}" for i in range(n)]
@@ -496,9 +501,9 @@ def _lands_at_lane_depth(rig, monkeypatch, tmp_path):
     frame(panel, "routing")
     reg["band.select"].set(2)
     b = ui_routing.add_route(panel, "shape.1.bright")
-    assert (b.source, b.op, b.value, b.rest) == ("lane:2", "push", LANE_DEPTH, None)
+    assert (b.source, b.op, b.value, b.rest) == ("lane@analyzer:2", "push", LANE_DEPTH, None)
     assert router.table.owner("shape.1.bright") is b
-    cable = learn.row_for("lane:2", reg["shape.1.bright"])
+    cable = learn.row_for("lane@analyzer:2", reg["shape.1.bright"])
     assert (cable.op, cable.value) == (b.op, b.value)
 
 
@@ -508,7 +513,7 @@ def _says_why_on_a_meta_param(rig, monkeypatch, tmp_path):
     monkeypatch.setattr(ui_routing.imgui, "text_disabled", seen.append)
     monkeypatch.setattr(ui_routing.imgui, "menu_item_simple",
                         lambda label, *a, **k: items.append(label) or False)
-    ui_routing.ctx_item(panel, reg["master.gain"])
+    ui_routing.ctx_item(panel, reg["band.analyzer.gain"])
     assert seen == [ui_routing.META_LINE] and items == []
     seen.clear()
     ui_routing.ctx_item(panel, reg["shape.1.bright"])

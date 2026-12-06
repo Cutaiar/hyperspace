@@ -2,9 +2,9 @@
 
 import json
 from pathlib import Path
-from types import SimpleNamespace
 
 from support import band_presets
+from support.analyzer import engine
 
 from hyperspace import analyzer as A
 from hyperspace.analysis import Analyser
@@ -25,22 +25,19 @@ def put_band(home: Path, name: str, doc: dict) -> Path:
 
 def wired(tmp_path):
     """An analyzer, control and registry with a library on tmp_path, wired the way app.py wires it."""
-    chain = Analyzer(Analyser())
-    control = Control(chain)
-    audio = SimpleNamespace(chain=chain)
+    audio, lst = engine()
+    control = Control(audio)
     reg = build_registry(ViewState(), control, audio)
     lib = Library(tmp_path)
-    lib.on_layout("band", control.apply_layout, control.layout_values)
-    lib.extra("band", lambda: {"layout": audio.chain.layout()})
     control.library = lib
     lib.attach(reg)
-    return reg, control, audio, lib
+    return reg, control, lst, lib
 
 
 def test_a_strip_lands_complete_on_every_loaded_band_and_a_missing_key_takes_its_default(
         tmp_path):
-    _, _control, audio, lib = wired(tmp_path)
-    a = audio.chain
+    _, control, lst, _lib = wired(tmp_path)
+    a = lst.chain
     a.add_band()
     layout = a.layout()
     a.apply_strip(band_presets.doc("Bass Engine")["values"])   # six rows onto seven bands
@@ -54,8 +51,8 @@ def test_a_strip_lands_complete_on_every_loaded_band_and_a_missing_key_takes_its
     doc["name"] = "Perc Lite"
     del doc["values"]["band.2.exp"]
     put_band(tmp_path, "Perc Lite", doc)
-    lib.load("band", "Perc Lite")
-    assert a.params[2].exp == lib.defaults("band")["band.2.exp"] == 0.95
+    assert control.load_preset("Perc Lite")
+    assert a.params[2].exp == default_band_params().exp == 0.95
 
 
 def test_strip_rows_are_strip_keys_and_applying_one_resets_the_shaper():

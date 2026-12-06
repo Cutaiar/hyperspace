@@ -1,24 +1,26 @@
-"""Audio sources — live capture and file playback.
+"""Audio sources — live capture and file playback — and the analyzers that
+listen to them.
 
-Both feed the same Analyser+Analyzer pair (`chain` — the N-band analyzer),
-mirroring the reference's single attach() hub. Transport
+AUDIO picks one source at a time, mirroring the reference's single
+attach() hub, published as the ``audio`` source (`AUDIO_SOURCE`) that an
+analyzer device may listen to like any other. Transport
 semantics are the reference's (ENGINEERING.md, transport section):
 position is ``_offset + _played``, where ``_played`` counts the frames
 the output callback has handed PortAudio — not the frame loop's dt;
 pause freezes position and keeps the same stream open, emitting silence
-so the chain keeps stepping and the bands decay on their own time
+so the analyzers keep stepping and the bands decay on their own time
 constants; restart is return-to-zero
 preserving transport state; playback loops.
 
 Callback discipline: stream callbacks only
-copy samples into a ring buffer. FFT + chain run on the frame loop.
+copy samples into a ring buffer. The FFTs and the analyzers run on the frame loop.
 
 The third source, ``mix``: the media mixer's output — the
 channels' video sound, summed — pushed by the mixer's own callback into
 this engine's ring as mono at 48 kHz (`media.mixer.Mixer.listen`). The
 engine opens no stream for it (no input device is grabbed) and keeps no
-position: the transport is the video sound's one clock, and the analyzer
-reads the ring once a frame as it reads the mic's. Until the mixer's
+position: the transport is the video sound's one clock, and the ring is
+read once a frame as the mic's is. Until the mixer's
 stream is open (the first channel whose sound is on) the mix is
 silence, and so it is once the mixer has not pushed for `MIX_IDLE_FRAMES`
 frames (a stream failed, stopped, or stalled with `active` still true) —
@@ -46,7 +48,7 @@ _QUIET = np.zeros(FFT_SIZE // 2)  # the spectrum (magnitude or power) of nothing
 
 # A source channel whose peak stays under SILENT_DB for SILENT_S is silent:
 # its FFT is skipped and the analyzers on it read a spectrum of zeros, which
-# the chain reads as it reads any signal that far down (u is 0 below U_LO).
+# an analyzer reads as it reads any signal that far down (u is 0 below U_LO).
 SILENT_DB = -100.0
 SILENT_S = 1.0
 _SILENT_PEAK = 10.0 ** (SILENT_DB / 20)
@@ -145,16 +147,18 @@ class Bus:
         return out
 
 
-# what an analyzer id may not be: the primary's own segments under `band.`
-RESERVED_IDS = frozenset(("sel", "select", "add", "remove", "reset", "preset", "reload"))
+# what an analyzer id may not be: the words of the controls a desk reaches the
+# analyzer it controls by, under `band.` (`params.CTL_WORDS`)
+RESERVED_IDS = frozenset(("sel", "select", "add", "remove", "reset", "preset", "reload", "ctl"))
 ID_FORBIDDEN = ".@: "
 
 
 def id_refusal(ident: str) -> str | None:
     """Why `ident` cannot name an analyzer device, or None. It is the
     second segment of ``band.<id>.*`` and the qualifier of ``lane@<id>``,
-    so no ``.``, ``@``, ``:`` or space; never purely decimal (``band.2.atk``
-    is the primary's band 2); never one of the primary's own words."""
+    so no ``.``, ``@``, ``:`` or space; never purely decimal (a decimal
+    segment after an id is a band's number, ``band.kick.2.atk``); never one
+    of the words of the desk's controls (`RESERVED_IDS`)."""
     if not ident:
         return "an analyzer needs an id"
     if any(c in ident for c in ID_FORBIDDEN):
@@ -162,7 +166,7 @@ def id_refusal(ident: str) -> str | None:
     if ident.isdecimal():
         return f"{ident!r}: an analyzer id is never only digits"
     if ident in RESERVED_IDS:
-        return f"{ident!r} is a word the main analyzer's controls use"
+        return f"{ident!r} is a word the desk's analyzer controls use"
     return None
 
 
@@ -286,8 +290,8 @@ class Channel:
 
 
 class AudioEngine:
-    """The environment's audio: its source buses, and the analyzer that
-    listens to one of them.
+    """The environment's audio: its source buses, and the analyzer devices
+    that listen to them.
 
     `buses` holds every source the environment has this frame, by name: an
     `audio-in` device's (its role, all its channels; `attach_bus`), and the
@@ -297,16 +301,17 @@ class AudioEngine:
     `blocks`, so whatever reads a source reads this frame's samples, and a
     bus nobody reads never fills.
 
-    The analyzer listens to one source at a time (`mode`: mic, file or
-    mix), mono: the mic's `channel`, the file's channels averaged, the
-    mix as it comes."""
+    AUDIO runs one internal source at a time (`mode`: mic, file or mix),
+    published each frame as the ``audio`` source, mono: the mic's
+    `channel`, the file's channels averaged, the mix as it comes. The
+    analyzer a desk controls is the listed one with the lowest id
+    (`controls`)."""
 
     MIX_RATE = 48_000.0    # media.video.AUDIO_RATE — not imported: the audio stack stays below media
 
     def __init__(self, sample_rate: float = 48_000.0):
         self.sr = sample_rate               # the capture rate; a file runs at its own (`rate`)
-        self.analyser = Analyser(sample_rate)
-        self.chain = Analyzer(self.analyser)
+        self._rate = sample_rate            # the running source's rate
         self.on = False
         self.mode: str | None = None     # "mic" | "file" | "mix"
         self.label = ""
@@ -315,8 +320,8 @@ class AudioEngine:
         self._device_sel: int | None = None
         self.buses: dict[str, Bus] = {}          # source name → its bus
         self.blocks: dict[str, np.ndarray] = {}   # this frame's samples, by source
-        self.channel = 0                          # the mic's channel the analyzer hears
-        self._bus = Bus(1, sample_rate)           # the analyzer's source's bus
+        self.channel = 0                          # the mic's channel the audio source is
+        self._bus = Bus(1, sample_rate)           # the running internal source's bus
         self.analyzers: dict[str, Listener] = {}  # the analyzer devices', by id
         self.channels: dict[tuple[str, int], Channel] = {}   # (source, channel) → its window
         self.pool = Pool()                        # every analyzer's bands, stepped as one
@@ -430,6 +435,13 @@ class AudioEngine:
         lst = self.analyzers.get(ident)
         return lst if lst is not None and lst.listed else None
 
+    def controls(self) -> Listener | None:
+        """The analyzer a desk's analyzer controls and the renderer's levels
+        reach (`params` ``band.ctl.*``, ``band.sel.*``; `u_levels`): the listed
+        one with the lowest id, None with none."""
+        listed = self.listed()
+        return min(listed, key=lambda lst: lst.id) if listed else None
+
     def analyzers_changed(self) -> None:
         """The set of analyzers, or one's band layout, changed: rebuild what
         depends on it (their params)."""
@@ -437,17 +449,15 @@ class AudioEngine:
             self.on_analyzers()
 
     def lanes_of(self, scheme: str) -> np.ndarray | None:
-        """A lane scheme's vector as a route reads it (out / CEIL): ``lane``
-        the main analyzer's while it runs, ``lane@<id>`` an analyzer
-        device's while its source is there; None while not live."""
-        if scheme == "lane":
-            return self.chain.lanes / CEIL if self.on else None
+        """A lane scheme's vector as a route reads it (out / CEIL):
+        ``lane@<id>`` an analyzer device's while its source is there; None
+        while not live, and for any other scheme."""
         head, at, ident = scheme.partition("@")
         lst = self.analyzer(ident) if head == "lane" and at else None
         return lst.chain.lanes / CEIL if lst is not None and lst.live else None
 
     def _own_bus(self, name: str, bus: Bus) -> None:
-        """The analyzer's source: an internal bus, listed under its name."""
+        """The running internal source's bus, listed under its name."""
         for k in INTERNAL_SOURCES:
             self.buses.pop(k, None)
         self._bus = bus
@@ -478,19 +488,10 @@ class AudioEngine:
         self._offset = 0
         self._played = 0
 
-    def _fresh_chain(self) -> Analyzer:
-        """New trackers on the current analyser; the user's bands and tuning
-        (layout, per-band params, master faders) carry across sources."""
-        old = self.chain
-        new = Analyzer(self.analyser, old.params, layout=old.layout())
-        new.gain, new.dyn, new.trim = old.gain, old.dyn, old.trim
-        return new
-
     def _attach(self, mode: str, label: str, rate: float, channels: int = 1) -> None:
-        """Fresh trackers per source, like the reference's attach() — once,
-        at the source's own rate (the capture rate, or the track's)."""
-        self.analyser = Analyser(rate)
-        self.chain = self._fresh_chain()
+        """Run `mode` at the source's own rate (the capture rate, or the
+        track's); each analyzer on it follows the rate (`Listener._rate`)."""
+        self._rate = float(rate)
         self._own_bus(mode, Bus(channels, rate))
         self.mode = mode
         self.label = label
@@ -499,14 +500,14 @@ class AudioEngine:
 
     @property
     def rate(self) -> float:
-        """The rate the analyser runs at: `sr` for a capture, the track's for a file."""
-        return float(self.analyser.sample_rate)
+        """The running source's rate: `sr` for a capture, the track's for a file."""
+        return float(self.__dict__.get("_rate", self.sr))
 
     # ---- mic / loopback ----
 
     def start_mic(self, device: int | None = None) -> bool:
         """Capture from `device` (a PortAudio index; None, the default
-        input), every channel it has on one stream; the analyzer hears
+        input), every channel it has on one stream; the ``audio`` source is
         `channel` of them."""
         self.stop()
         try:
@@ -535,7 +536,8 @@ class AudioEngine:
         """Listen to the media mixer (`media.mixer.Mixer`): its callback
         pushes the summed video sound, mono, into this engine's ring. No
         stream is opened here and no device grabbed; with no channel heard
-        (or no push from the mixer for `MIX_IDLE_FRAMES`) the bands read silence."""
+        (or no push from the mixer for `MIX_IDLE_FRAMES`) the ``audio`` source
+        is silence."""
         self.stop()
         if mixer is None or not hasattr(mixer, "listen"):
             self.error = "no media mixer to listen to"
@@ -577,7 +579,7 @@ class AudioEngine:
     def _on_output(self, outdata, frames, _t, _status) -> None:
         if self.track is None or not self.playing:
             outdata.fill(0.0)
-            # feed the analyser silence so envelopes decay (coast-to-rest)
+            # silence, so the analyzers' envelopes decay (coast-to-rest)
             self._bus.push(np.zeros(frames))
             return
         n = len(self.track)
@@ -618,9 +620,9 @@ class AudioEngine:
 
     def step(self, dt: float) -> None:
         """Called once per render frame: drain every source bus into
-        `blocks`, then run every analyzer that hears something this frame —
-        each listed analyzer device whose source is there, and the main
-        analyzer while it runs — as one pooled step (`analyzer_pool.Pool`)."""
+        `blocks` (and AUDIO's pick into ``audio``), then run every listed
+        analyzer whose source is there this frame as one pooled step
+        (`analyzer_pool.Pool`)."""
         self.blocks = {name: bus.drain() for name, bus in self.buses.items()}
         self.rates = {name: float(bus.rate) for name, bus in self.buses.items()}
         self._hear_audio()
@@ -639,15 +641,6 @@ class AudioEngine:
             members.append(lst.chain)
             rows.append(row)
             scales.append(scale)
-        if self.on:
-            self._feed_main()
-            mag = self.analyser.magnitude()
-            if self.chain.show_history:
-                self.chain._hist_push(to_db(mag), dt)
-            members.append(self.chain)
-            rows.append(len(power))
-            power.append(mag * mag)
-            scales.append(1.0)
         self.pool.step(members, power, rows, scales, dt)
 
     def _hear_channels(self, dt: float) -> None:
@@ -681,9 +674,9 @@ class AudioEngine:
             del self.channels[key]
 
     def targets(self) -> list[tuple]:
-        """The hot reloader's swap targets beyond the engine and the main
-        analyzer: the pool, every analyzer device's listener, its analyser,
-        its analyzer and its knobs, and the channels' windows."""
+        """The hot reloader's swap targets beyond the engine: the pool, every
+        analyzer device's listener, its analyser, its analyzer and its
+        knobs, and the channels' windows."""
         out: list[tuple] = [(self.pool, "analyzer_pool", "Pool")]
         for lst in self.analyzers.values():
             out += [(lst, "audio", "Listener"), (lst.an, "analysis", "Analyser"),
@@ -741,14 +734,8 @@ class AudioEngine:
         self.blocks[AUDIO_SOURCE] = mono[:, None]
         self.rates[AUDIO_SOURCE] = self.rate
 
-    def _feed_main(self) -> None:
-        """The main analyzer's window: the ``audio`` source this frame."""
-        block = self.blocks.get(AUDIO_SOURCE)
-        if block is not None and len(block):
-            self.analyser.feed(block[:, 0])
-
     def _mono(self, block: np.ndarray | None) -> np.ndarray:
-        """The analyzer's mono from its source's block: the mic's `channel`
+        """The ``audio`` source's mono from the running source's block: the mic's `channel`
         (the last one, past the device's count), every channel's mean for
         the file (what its output stream plays), the mix's one."""
         if block is None or len(block) == 0:
@@ -763,11 +750,9 @@ class AudioEngine:
         other source (lfo.py's `publish` is the pattern): a lane is
         named by its band. It publishes no rests — a scheme that says
         nothing rests at 0 (`Router.rest_of`), which is where a lane idles.
-        The main analyzer's lanes are read by `Router.modulate`, which takes
-        the live chain; each analyzer device's are fed here as
-        ``lane@<id>`` (out / CEIL, None while its source is not there), and
-        one no longer listed is fed None once, so its routes let go."""
-        sources.labels["lane"] = self.chain.band_names
+        Each analyzer device's lanes are fed here as ``lane@<id>`` (out /
+        CEIL, None while its source is not there), and one no longer listed
+        is fed None once, so its routes let go."""
         fed = set()
         for lst in self.listed():
             scheme = f"lane@{lst.id}"

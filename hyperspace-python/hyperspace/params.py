@@ -24,15 +24,15 @@ hundredth of an untapered range, one choice, or a flip — which is what
 keys, d-pads and relative encoders all want.
 
 Values are read live through getters, never cached, so a param stays true
-after a hot reload or after the chain object is recreated on a source
-attach (getters go through ``audio.chain``, not a captured chain).
+after a hot reload or after an analyzer's trackers are made afresh at its
+source's rate (getters go through ``Listener.chain``, not a captured analyzer).
 
 Two flags say what a param is *for*: ``persist`` (it belongs in a
 snapshot — a loadable patch's values when its group is performance, a project's
 meta controller part when it is meta controller, `part_of`; off for transient UI state,
 transport and triggers) and ``modulatable``
 (a continuous source such as an audio lane may drive it — off for things
-like which screen the output is on). An ``alias`` (band.sel.*) is neither.
+like which screen the output is on). An ``alias`` (band.sel.*, band.ctl.*) is neither.
 
 Modulation — the one control concept every source shares — lives here.
 Sources (an audio band, an LFO, a hand axis, a MIDI lane) never touch a
@@ -194,7 +194,7 @@ PATCH_GROUPS = ("view", "rot", "transform", "camera", "instances", "pattern", "f
                       "cloud", "lfo", "env", "seq", "macro", "pad", "grip", "handmask", "bodymask", "mod")
 # `grip` (the hand rig): a patch's own, each deck's. The on-air deck's acts on the one world
 # `world`: `world.reset`, over the one `world.World` both decks draw from
-SHARED_META_GROUPS = ("tempo", "hands", "band", "master", "audio", "output",
+SHARED_META_GROUPS = ("tempo", "hands", "band", "audio", "output",
                   "overlay", "ui", "desk", "playlist", "world", "analyzer")
 
 # the shared meta params whose group is not their id's first segment
@@ -840,15 +840,30 @@ def chase_reaches(p: Param) -> bool:
             and p.group not in CHASE_REFUSED_GROUPS)
 
 
-def is_main_band_id(pid: str) -> bool:
-    """Is `pid` one of the main analyzer's ``band.*`` params — ``band.3.atk``,
-    ``band.select``, ``band.sel.fn`` — rather than an analyzer device's
-    (``band.<id>.*``, an id never decimal and never one of these words)?"""
+# the alias family of the analyzer a desk controls, the lowest id's
+# (`AudioEngine.controls`): ``band.ctl.<i>.<key>``, ``band.ctl.gain``
+CTL = "ctl"
+# the words under ``band.`` that are the desk's controls, never an analyzer's id
+# (`audio.RESERVED_IDS`)
+CTL_WORDS = ("select", "sel", "add", "remove", "reset", "preset", "reload", CTL)
+
+
+def is_analyzer_id(pid: str) -> bool:
+    """Is `pid` an analyzer device's own param, ``band.<id>.…`` (an id never
+    decimal and never one of `CTL_WORDS`)?"""
     head, dot, rest = pid.partition(".")
-    if head != "band" or not dot:
-        return False
-    seg = rest.partition(".")[0]
-    return seg.isdecimal() or seg in ("select", "add", "remove", "reset", "sel", "preset", "reload")
+    ident, dot2, _ = rest.partition(".")
+    return (head == "band" and bool(dot) and bool(dot2) and bool(ident)
+            and not ident.isdecimal() and ident not in CTL_WORDS)
+
+
+def is_ctl_id(pid: str) -> bool:
+    """Is `pid` one of the desk's controls of the analyzer it controls —
+    ``band.select``, ``band.sel.fn``, ``band.ctl.2.post``, ``band.preset`` —
+    rather than an analyzer device's own (``band.<id>.*``, an id never one of
+    `CTL_WORDS`)?"""
+    head, dot, rest = pid.partition(".")
+    return head == "band" and bool(dot) and rest.partition(".")[0] in CTL_WORDS
 
 
 def part_of(p: Param) -> str | None:
@@ -1377,6 +1392,22 @@ class MetaRegistry(Registry):
     def __init__(self):
         super().__init__()
         self._decks: list[Any] = []       # weak references to the following registries
+        # values of analyzers this environment does not list yet, by id
+        # (`hold`): landed when the analyzer is listed (`build_meta`)
+        self.held: dict[str, Any] = {}
+
+    def hold(self, values: dict[str, Any]) -> list[str]:
+        """Keep each value of `values` that is an analyzer device's
+        (`is_analyzer_id`) until that analyzer is listed — a show's tuning
+        lands before the devices open; returns the ids it did not keep."""
+        held = self.__dict__.setdefault("held", {})
+        rest = []
+        for pid, v in values.items():
+            if is_analyzer_id(pid):
+                held[pid] = v
+            else:
+                rest.append(pid)
+        return rest
 
     def _follow(self, deck: Registry) -> None:
         import weakref
@@ -2497,9 +2528,8 @@ def build_registry(view, control, audio, bank=None, fx=None,
                    meta_reg: MetaRegistry | None = None) -> Registry:
     """Declare every parameter the surface owns.
 
-    `audio` only needs a `.chain` attribute (tests pass a namespace); the
-    chain is looked up on every access because a source attach replaces it.
-    Its capture side is optional too: with `start_mic` / `stop` and a
+    `audio` is the audio engine; a stand-in without `listed` has no
+    analyzer (`build_meta`). Its capture side is optional too: with `start_mic` / `stop` and a
     `devices` list (audio.AudioEngine) ``audio.mic`` and ``audio.device`` do
     something; without them they are declared anyway, so a key row (`M`)
     resolves with or without a panel. `fx` (fx.FxState, the renderer's
@@ -2519,51 +2549,29 @@ def build_registry(view, control, audio, bank=None, fx=None,
 
 
 def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
-    """Declare the meta controller's params once: the analyzer's (`master`,
-    `scene`, `band` — the bands rebuilt on a layout change, `band.sel.*`
-    the selected band's views), the audio transport, `app.restart` and the
-    undo keys. What every deck shares by reference (`MetaRegistry`); the
-    rest of the meta controller — the clock's, the hands', the outputs', the
-    desk's, the panel's — is declared later on a deck's registry, which
-    hands it here (`Registry.add`). `audio` only needs a `.chain` (see
-    `build_registry`); `restart` is the host's restart request; `media` the
-    meta controller's media sources (`media.channels.MediaSources`, or the deck's
-    `Channels` that reads through them), whose mixer `audio.mix` listens to
-    — none, a stand-in nobody feeds, and the toggle is not declared."""
+    """Declare the meta controller's params once: each analyzer device's
+    (``band.<id>.*``, rebuilt when the set of analyzers or one's layout
+    changes) and the desk's controls of the analyzer it controls (`CTL_WORDS`:
+    ``band.select``, ``band.sel.*``, ``band.ctl.*``, its presets), the audio
+    transport, `app.restart` and the undo keys. What every deck shares by
+    reference (`MetaRegistry`); the rest of the meta controller — the clock's,
+    the hands', the outputs', the desk's, the panel's — is declared later on
+    a deck's registry, which hands it here (`Registry.add`). `audio` is the
+    engine, or anything with `listed` and `controls` (tests pass a stand-in;
+    with neither, no analyzer); `control` the desk's analyzer controls
+    (`control.Control`); `restart` is the host's restart request; `media`
+    the meta controller's media sources (`media.channels.MediaSources`, or
+    the deck's `Channels` that reads through them), whose mixer `audio.mix`
+    listens to — none, a stand-in nobody feeds, and the toggle is not
+    declared."""
     r = MetaRegistry()
-    chain = lambda: audio.chain
-
-    # ---- master faders ----
-    g = "master"
-    r.continuous("master.gain", "Audio drive",
-                 lambda: chain().gain, lambda v: setattr(chain(), "gain", v),
-                 taper=tapers.T_DRIVE, fmt=tapers.fmt_gain, group=g,
-                 tip="Master gain on every analyzer band's fader, after the transfer stage. Only "
-                     "does anything while a source is attached.")
-    r.continuous("master.dyn", "Dynamics",
-                 lambda: chain().dyn, lambda v: setattr(chain(), "dyn", v),
-                 taper=tapers.T_DYN, fmt=tapers.fmt_gain, group=g,
-                 tip="How much of the range a limiter took is put back. At 0 the chain is "
-                     "a plain level follower; up to 1× it blends toward the moving window "
-                     "and grows the expansion; past 1× only the expansion keeps growing.")
-    r.continuous("master.trim", "Input trim",
-                 lambda: chain().trim, lambda v: setattr(chain(), "trim", v),
-                 taper=tapers.T_TRIM, fmt=tapers.fmt_db, group=g,
-                 tip="One offset added to every analyzer band's trim, at the very head of the "
-                     "chain — moves a whole song down into the 56 dB working window.")
-
-    # ---- bands ----
-    # The analyzer has N bands, so this block is a function: it
-    # drops every band.* id and declares them again for the current N, and
-    # runs whenever the layout changes (a band added, removed or moved, a
-    # loadable patch's layout applied) — control.on_layout is that hook.
+    control.reg = r
     shaper_tags = [s.tag for s in SHAPERS]
     curve_tags = [c.tag for c in CURVES]
     fmt_hz = lambda v: f"{v:.0f} Hz" if v < 1000 else f"{v / 1000:.2f} kHz"
 
     def band_params(prefix: str, idx: Callable[[], int], label_of: Callable[[str], str],
-                    alias: bool = False, chain=chain, g: str = "band", set_shaper=None):
-        set_shaper = control.set_shaper if set_shaper is None else set_shaper
+                    chain, g: str, set_shaper, alias: bool = False):
         # where the band listens: centre, Q and curve retune the analyzer in
         # place (weights recomputed, trackers keep running)
         r.continuous(f"{prefix}.f", label_of("Centre"),
@@ -2603,61 +2611,32 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
                 taper=knob.t, fmt=knob.fmt, tip=knob.tip, group=g, alias=alias,
             )
 
-    def build_bands():
-        g = "band"
-        for pid in [p.id for p in r if is_main_band_id(p.id)]:
-            r.remove(pid)
-        r.enum("band.select", "Analyzer band", lambda: control.selb,
-               lambda i: setattr(control, "selb", i), lambda: chain().band_names, group=g,
-               persist=False, modulatable=False,
-               tip="Which of the analyzer's bands has its strip open; the selected-band "
-                   "targets (band.sel.*) follow it.")
-        # structural: never lane-driven (they rebuild this very block)
-        r.trigger("band.add", "Add analyzer band", control.add_band, group=g, modulatable=False,
-                  tip="A new analyzer band in the widest gap between the others; it becomes "
-                      "the open strip.")
-        r.trigger("band.remove", "Remove analyzer band", control.remove_band, group=g,
-                  modulatable=False, tip="Drops the open band. The last one stays.")
-        r.trigger("band.reset", "Reset analyzer band", control.reset_band, group=g,
-                  tip="Puts this band's whole strip back to the current analyzer patch's, "
-                      "or to the default strip when none is loaded.")
-        # the band presets by their place in the library's list: what a desk's
-        # buttons open (the APC40's clip grid); a load may rebuild this block
-        r.enum("band.preset", "Analyzer patch", lambda: control.preset,
-               control.open_preset, control.preset_names, group=g, persist=False,
-               modulatable=False,
-               tip="Opens the analyzer patch at this place in the analyzer's list, "
-                   "layout included.")
-        r.trigger("band.reload", "Reload analyzer patch", control.reload_preset, group=g,
-                  modulatable=False,
-                  tip="Loads the current analyzer patch again, whole. Undo puts back "
-                      "what it replaced.")
-        for i, name in enumerate(chain().band_names):
-            # the band's own name, then the knob's: the name is lower case now,
-            # so the knob's word follows it rather than standing up mid-label
-            # ("air transfer", not "air Transfer")
-            band_params(f"band.{i}", (lambda i=i: i),
-                        lambda lb, b=name: f"{b} {lb.lower()}")
-            r.trigger(f"band.{i}.reset", f"{name} reset",
-                      lambda i=i: control.reset_band(i), group=g)
-        # the selected band's strip: views onto band.{selb}.*, never saved or driven
-        band_params("band.sel", lambda: control.selb, lambda lb: lb, alias=True)
-
-    def real_of(p: Param) -> Param:
-        if p.id.startswith("band.sel."):
-            return r.get(f"band.{control.selb}.{p.id[9:]}") or p
-        return p
-
-    r.real_of = real_of
-    build_bands()
-    control.on_layout = build_bands
+    def master_params(pre: str, label: str, chain, g: str, alias: bool = False) -> None:
+        r.continuous(f"{pre}.gain", f"{label} drive",
+                     lambda: chain().gain, lambda v: setattr(chain(), "gain", v),
+                     taper=tapers.T_DRIVE, fmt=tapers.fmt_gain, group=g, modulatable=False,
+                     alias=alias,
+                     tip="Gain on every band's fader of this analyzer, after the transfer stage.")
+        r.continuous(f"{pre}.dyn", f"{label} dynamics",
+                     lambda: chain().dyn, lambda v: setattr(chain(), "dyn", v),
+                     taper=tapers.T_DYN, fmt=tapers.fmt_gain, group=g, modulatable=False,
+                     alias=alias,
+                     tip="How much of the range a limiter took is put back. At 0 the analyzer "
+                         "is a plain level follower; up to 1× it blends toward the moving "
+                         "window and grows the expansion; past 1× only the expansion keeps "
+                         "growing.")
+        r.continuous(f"{pre}.trim", f"{label} trim",
+                     lambda: chain().trim, lambda v: setattr(chain(), "trim", v),
+                     taper=tapers.T_TRIM, fmt=tapers.fmt_db, group=g, modulatable=False,
+                     alias=alias,
+                     tip="One offset added to every band's trim of this analyzer, at the very "
+                         "head — moves a whole song down into the 56 dB working window.")
 
     # ---- the analyzer devices ----
     # One block per analyzer the engine lists (`AudioEngine.listed`), each
     # under ``band.<id>.``, group `analyzer`: its layout as text (what a
-    # show saves; landing it rebuilds this block), its three master knobs
-    # and a strip per band. Rebuilt whenever the set of analyzers or one's
-    # layout changes (`AudioEngine.on_analyzers`).
+    # show saves; landing it rebuilds this block), its three master knobs,
+    # a strip per band and each band's reset.
     def analyzer_params(lst) -> None:
         g = "analyzer"
         pre = f"band.{lst.id}"
@@ -2681,28 +2660,96 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
         r.text(f"{pre}.layout", f"{lst.label} layout",
                lambda: json.dumps(ch().layout(), sort_keys=True), set_layout, group=g,
                tip="The analyzer's bands, where each listens. Saved with the show.")
-        r.continuous(f"{pre}.gain", f"{lst.label} drive",
-                     lambda: ch().gain, lambda v: setattr(ch(), "gain", v),
-                     taper=tapers.T_DRIVE, fmt=tapers.fmt_gain, group=g, modulatable=False,
-                     tip="Gain on every band's fader of this analyzer, after the transfer stage.")
-        r.continuous(f"{pre}.dyn", f"{lst.label} dynamics",
-                     lambda: ch().dyn, lambda v: setattr(ch(), "dyn", v),
-                     taper=tapers.T_DYN, fmt=tapers.fmt_gain, group=g, modulatable=False)
-        r.continuous(f"{pre}.trim", f"{lst.label} trim",
-                     lambda: ch().trim, lambda v: setattr(ch(), "trim", v),
-                     taper=tapers.T_TRIM, fmt=tapers.fmt_db, group=g, modulatable=False,
-                     tip="One offset added to every band's trim of this analyzer.")
+        master_params(pre, lst.label, ch, g)
         for i, name in enumerate(ch().band_names):
             band_params(f"{pre}.{i}", (lambda i=i: i),
                         lambda lb, b=name: f"{lst.label} {b} {lb.lower()}",
-                        chain=ch, g=g, set_shaper=set_shaper)
+                        ch, g, set_shaper)
+            r.trigger(f"{pre}.{i}.reset", f"{lst.label} {name} reset",
+                      lambda i=i, ident=lst.id: control.reset_band(i, ident), group=g,
+                      tip="Puts this band's whole strip back to what the analyzer's current "
+                          "patch landed, or to the default strip when none is loaded.")
+
+    # ---- the desk's controls of the analyzer it controls ----
+    # The listed analyzer with the lowest id (`AudioEngine.controls`): views
+    # onto its params, never saved (`CTL_WORDS`). ``band.sel.*`` is its open
+    # band's strip, ``band.ctl.<i>.*`` its band i's, ``band.ctl.gain|dyn|trim``
+    # its master knobs; with no analyzer, none is declared.
+    def controls_params() -> None:
+        g = "band"
+        lst = control.lst
+        if lst is None:
+            return
+        ch = lambda: lst.chain
+        r.enum("band.select", "Analyzer band", lambda: control.selb,
+               lambda i: setattr(control, "selb", i), lambda: ch().band_names, group=g,
+               persist=False, modulatable=False,
+               tip="Which of the analyzer's bands has its strip open; the selected-band "
+                   "targets (band.sel.*) follow it.")
+        # structural: never lane-driven (they rebuild this very block)
+        r.trigger("band.add", "Add analyzer band", control.add_band, group=g, modulatable=False,
+                  tip="A new analyzer band in the widest gap between the others; it becomes "
+                      "the open strip.")
+        r.trigger("band.remove", "Remove analyzer band", control.remove_band, group=g,
+                  modulatable=False, tip="Drops the open band. The last one stays.")
+        r.trigger("band.reset", "Reset analyzer band", control.reset_band, group=g,
+                  tip="Puts this band's whole strip back to the current analyzer patch's, "
+                      "or to the default strip when none is loaded.")
+        # the band presets by their place in the library's list: what a desk's
+        # buttons open (the APC40's clip grid); a load may rebuild this block
+        r.enum("band.preset", "Analyzer patch", lambda: control.preset,
+               control.open_preset, control.preset_names, group=g, persist=False,
+               modulatable=False,
+               tip="Opens the analyzer patch at this place in the list on the analyzer "
+                   "the desk controls, layout included.")
+        r.trigger("band.reload", "Reload analyzer patch", control.reload_preset, group=g,
+                  modulatable=False,
+                  tip="Loads the analyzer's current patch again, whole. Undo puts back "
+                      "what it replaced.")
+        def set_shaper(i: int, fn: int) -> None:
+            ch().params[i].fn = fn
+            ch().st[i] = {}
+
+        master_params(f"band.{CTL}", lst.label, ch, g, alias=True)
+        for i, name in enumerate(ch().band_names):
+            band_params(f"band.{CTL}.{i}", (lambda i=i: i),
+                        lambda lb, b=name: f"{b} {lb.lower()}", ch, g, set_shaper, alias=True)
+            r.trigger(f"band.{CTL}.{i}.reset", f"{name} reset",
+                      lambda i=i: control.reset_band(i), group=g)
+        band_params("band.sel", lambda: control.selb, lambda lb: lb, ch, g, set_shaper,
+                    alias=True)
+
+    def real_of(p: Param) -> Param:
+        lst = control.lst
+        if lst is None:
+            return p
+        if p.id.startswith("band.sel."):
+            return r.get(f"band.{lst.id}.{control.selb}.{p.id[9:]}") or p
+        if p.id.startswith(f"band.{CTL}."):
+            return r.get(f"band.{lst.id}.{p.id[len(CTL) + 6:]}") or p
+        return p
 
     def build_analyzers() -> None:
-        for pid in [p.id for p in r if p.group == "analyzer"]:
+        for pid in [p.id for p in r if p.group == "analyzer" or is_ctl_id(p.id)]:
             r.remove(pid)
-        for lst in (audio.listed() if hasattr(audio, "listed") else ()):
+        listed = list(audio.listed()) if hasattr(audio, "listed") else []
+        for lst in listed:
             analyzer_params(lst)
+        controls_params()
+        # a value held for an analyzer listed now lands: its layout first,
+        # which builds its bands, then the rest
+        held = r.__dict__.get("held") or {}
+        for lst in listed:
+            pre = f"band.{lst.id}."
+            mine = {pid: held.pop(pid) for pid in [k for k in held if k.startswith(pre)]}
+            if not mine:
+                continue
+            layout = mine.pop(f"{pre}layout", None)
+            if layout is not None:
+                r.restore({f"{pre}layout": layout})
+            r.restore(mine)
 
+    r.real_of = real_of
     build_analyzers()
     if hasattr(audio, "on_analyzers"):
         audio.on_analyzers = build_analyzers

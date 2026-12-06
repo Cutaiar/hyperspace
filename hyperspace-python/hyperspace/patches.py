@@ -6,7 +6,7 @@ modifiers, voices and macro subscribers among them — and every cable that
 crosses the region's edge. Its file is ``<library>/patches/<slug>.json``,
 ``hyperspace.patch/6``, in the loadable patch's own keys plus one, ``ports``::
 
-    {"schema": "hyperspace.patch/14", "name": "acid wash", "note": "…",
+    {"schema": "hyperspace.patch/15", "name": "acid wash", "note": "…",
      "nodes":  [{"kind": "effect", "file": "acid"}, {"kind": "delay"}, …],
      "wires":  [{"from": "acid.1", "to": "wobble.1.image"}, …],
      "values": {"acid.1.speed": 0.4, …},
@@ -100,8 +100,9 @@ from .routing import Binding, Macro, base_scheme, is_continuous, is_macro, meta_
 from .routing_sources import nsew
 
 KIND = "hyperspace.patch"
-# `/14` is what every save writes and the one version a load reads: a `/13`
-# still names an output's picture mute `output.<n>.scene` (a route's `scale`), a `/12`
+# `/15` is what every save writes and the one version a load reads: a `/14`
+# still names the analyzer the engine ran itself by bare ids (`lane:3`,
+# `band.2.atk`, `master.gain`), a `/13` still names an output's picture mute `output.<n>.scene` (a route's `scale`), a `/12`
 # still names a hand mask's camera choice `handmask.<n>.eye`, an `/11`
 # still holds the copies on the shape and the clouds (`view.instances`,
 # `cloud.<n>.inst_*`) and no instancing node, a `/10` still holds a scene's
@@ -115,7 +116,7 @@ KIND = "hyperspace.patch"
 # backdrop, and a `/3` the retired Hue cycle, look-back or dream, so each
 # is lifted by tools/migrate_library.py (`tools/migration/fragments.py`),
 # as is every older patch and module preset
-VERSION = 14
+VERSION = 15
 SCHEMA = f"{KIND}/{VERSION}"
 READS = (VERSION,)
 # a module preset — `hyperspace.preset/1` with a `group`: refused, in

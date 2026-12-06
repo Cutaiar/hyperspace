@@ -103,7 +103,8 @@ def test_the_soundchecks_level_sums_taps_and_says_when_a_channel_is_missing():
 def test_each_target_has_one_player_and_each_player_their_own_params():
     targets = Counter(t for _, _, t, _, _ in bandrig.ROUTES)
     assert [t for t, n in targets.items() if n > 1] == [], "a target has one performer"
-    reg = build_registry(ViewState(), Control(AudioEngine().chain), AudioEngine())
+    eng = AudioEngine()
+    reg = build_registry(ViewState(), Control(eng), eng)
     declare_nodes(reg, "instances", ["instances.1"])
     for who, lane, target, depth, _ in bandrig.ROUTES:
         assert target in reg and reg[target].modulatable, target
@@ -174,7 +175,7 @@ def _live_rig(rehearse: bool = False):
             eng.attach_bus(e["role"], buses[e["role"]])
         else:
             eng.add_analyzer(e["role"], e["source"], e["taps"], e["name"])
-    reg = build_registry(ViewState(), Control(eng.chain), eng)
+    reg = build_registry(ViewState(), Control(eng), eng)
     declare_nodes(reg, "instances", ["instances.1"])
     for pid, v in look["values"].items():
         reg[pid].set(v)
@@ -203,7 +204,7 @@ def test_a_player_moves_their_own_params_and_nobody_elses(who, rehearse):
             bus.push(block)
         eng.step(DT)
         eng.publish(src)
-        router.modulate(None, DT)
+        router.modulate(DT)
         reg.apply()
         for pid, v in base.items():
             if abs(reg[pid].value - v) > 1e-6 * max(1.0, abs(v)):

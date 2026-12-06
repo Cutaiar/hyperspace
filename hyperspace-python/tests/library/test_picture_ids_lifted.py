@@ -7,10 +7,10 @@ from __future__ import annotations
 import copy
 import json
 import tomllib
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from support.analyzer import feed
 from support.loadable import boot
 
 from hyperspace import config, patches, routing, schema, view
@@ -35,7 +35,7 @@ def test_a_bindings_twelve_gets_the_rename_and_nothing_else():
                         {"source": "key:Z", "target": "shape.1.reset", "op": "fire"}],
            "units": {"depth": "taper"}}
     out, notes = bindings.migrate(copy.deepcopy(doc))
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/13"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/14"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [
         ("note:0:53", "output.1.picture"), ("param:output.2.picture", "b:0"),
         ("key:Z", "shape.1.reset")]
@@ -97,7 +97,7 @@ def test_the_app_reads_no_scene_key_and_no_scene_id(tmp_path):
     cfg = config.load(p)
     assert "tools/migrate_library.py" in cfg["error"]
     assert config.screens(cfg)[0]["picture"] is True
-    assert "hyperspace.bindings/13" in routing.refusal({"schema": "hyperspace.bindings/12",
+    assert "hyperspace.bindings/14" in routing.refusal({"schema": "hyperspace.bindings/12",
                                                        "bindings": []})
     assert view.before_id_rule("output.1.scene")
     assert not view.before_id_rule("output.1.picture")
@@ -124,7 +124,7 @@ def test_a_loadable_twenty_two_names_the_picture_in_every_reference_and_nowhere_
     doc = _scaled_twenty_two()
     got = loadables.migrate(copy.deepcopy(doc))
     out = got.doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/23"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/24"
     assert out["routes"][0]["scale"] == "output.1.picture"
     assert out["macros"]["macro.1"]["subs"][0]["base"] == "output.2.picture"
     assert (out["name"], out["note"], out["macros"]["macro.1"]["label"]) == (
@@ -142,7 +142,7 @@ def test_a_patch_thirteen_names_the_picture_in_its_route_scale():
            "desk": [], "macros": {}, "lfos": [], "envs": [], "ports": [], "layout": {}}
     notes: list[str] = []
     out = fragments.forward(copy.deepcopy(doc), notes=notes)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/14"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/15"
     assert out["routes"][0]["scale"] == "output.1.picture"
     assert any("picture mute" in n for n in notes)
     assert fragments.forward(copy.deepcopy(out)) == out
@@ -159,9 +159,9 @@ def test_a_bindings_row_scaled_by_the_old_mute_is_scaled_by_the_picture():
     assert [r.get("scale") for r in out["bindings"]] == ["output.1.picture"]
 
 
-def _lanes(n=64):
-    """What `Router.modulate` reads of an analyzer: every lane at its ceiling."""
-    return SimpleNamespace(lanes=np.full(n, CEIL))
+def _lanes(router, n=64):
+    """The `analyzer` device's lanes fed to `router`, every lane at its ceiling."""
+    feed(router, np.full(n, CEIL))
 
 
 def test_a_migrated_route_is_still_gated_by_the_picture_mute(tmp_path):
@@ -178,7 +178,8 @@ def test_a_migrated_route_is_still_gated_by_the_picture_mute(tmp_path):
     for on in (False, True):
         picture.set(on)
         bright.set_norm(0.25)
-        r.router.modulate(_lanes())
+        _lanes(r.router)
+        r.router.modulate()
         r.reg.apply()
         moved[on] = bright._norm_of(bright.value)
     assert moved[False] == pytest.approx(0.25) and moved[True] == pytest.approx(0.75)

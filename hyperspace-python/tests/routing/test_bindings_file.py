@@ -69,7 +69,7 @@ def test_bindings_json_holds_only_the_meta_controllers_rows_one_per_line(tmp_pat
     meta = [b for b in t.bindings if routing.is_meta_row(b)]
     Router(r.reg, t)
     t.set_routes([Binding("hand:7", "shape.1.bright", "position"),
-                  Binding("lane:2", "shape.1.bright", "push", 0.4)])
+                  Binding("lane@analyzer:2", "shape.1.bright", "push", 0.4)])
     t.set_macros({"macro.3": {"label": "Heat",
                               "subs": [{"base": "shape.1.speed", "from": 0.2, "to": 0.8}]}})
     r.reg["macro.3"].set_value(0.25)
@@ -134,17 +134,17 @@ ROW = {"source": "key:F9", "target": "shape.1.lines", "op": "toggle"}
 
 
 @pytest.mark.parametrize(("doc", "words"), [
-    ({"schema": "hyperspace.bindings/14", "bindings": []}, "unknown schema"),
+    ({"schema": "hyperspace.bindings/15", "bindings": []}, "unknown schema"),
     ({"schema": "hyperspace.bindings/3", "bindings": [ROW]},
-     ("is a hyperspace.bindings/3 file: this build reads hyperspace.bindings/13 only — run "
+     ("is a hyperspace.bindings/3 file: this build reads hyperspace.bindings/14 only — run "
       "tools/migrate_library.py")),
     ({"bindings": [ROW]}, "is a schema-less file"),
     ({"schema": SCHEMA, "pad_layout": "newest", "bindings": [ROW]},
      "an earlier build wrote it"),
     ({"schema": SCHEMA, "macros": {}, "bindings": [ROW]}, "a loadable patch's macros"),
-    ({"schema": SCHEMA, "bindings": [{"source": "lane:0", "target": "shape.1.bright",
+    ({"schema": SCHEMA, "bindings": [{"source": "lane@analyzer:0", "target": "shape.1.bright",
                                       "op": "push", "value": 0.3}]},
-     "lane:0 → shape.1.bright (push) is a loadable patch's row"),
+     "lane@analyzer:0 → shape.1.bright (push) is a loadable patch's row"),
     ({"schema": SCHEMA, "bindings": [{"source": "cc:0:7", "target": "view.zoom", "op": "abs",
                                       "layer": "preset"}]}, "a loadable patch's row"),
     ({"schema": SCHEMA, "bindings": [{"source": "key:S", "target": routing.SAVE_PARAM,
@@ -280,23 +280,38 @@ def test_missing_factory_rows_are_added_only_where_free_and_never_written(tmp_pa
     assert t.for_param("shape.1.plane.ZW").source == over
 
 
-def test_the_number_rows_old_plane_rows_go_at_load_and_the_sections_take_the_keys(tmp_path):
-    old = [Binding(source, target, op) for source, target, op in sorted(routing.RETIRED_KEY_ROWS)]
+def test_the_tool_drops_the_number_rows_old_plane_rows_and_the_sections_take_the_keys(
+        tmp_path):
+    from tools.migration import bindings as lift
+
+    old = [Binding(s, t, op) for s, t, op, _v in sorted(lift.PLANE_KEY_ROWS)]
     assert [b.source for b in old] == [f"key:{k}" for k in range(1, 7)]
     mine = Binding("key:7", "shape.1.plane.XY", "toggle")     # a plane row on another key
     tabs = {f"key:{k}": pid for k, pid, _op in routing.TAB_KEY_ROWS}
     rows = [b for b in meta_rows() if b.source not in tabs]
-    path = bindings_path(tmp_path)
-    Bindings([*rows, *old, mine], path=path).write()
-    before = path.read_text()
-    t = Bindings.load(path)
-    assert path.read_text() == before
-    got = {b.source: b.target for b in t.of("key") if b.source in tabs}
-    assert got == {**tabs, "key:7": "shape.1.plane.XY"}
-    assert [n for n in t.notes if n.startswith("removed")] == [
+    doc = {"schema": "hyperspace.bindings/13", "profile": "apc40",
+           "bindings": [b.to_json() for b in (*rows, *old, mine)], "units": {"depth": "taper"}}
+    out, notes = lift.migrate(doc)
+    assert [n for n in notes if n.startswith("removed")] == [
         f"removed {b.source} → {b.target} (the number row shows the side pane's sections)"
         for b in old]
+    path = bindings_path(tmp_path)
+    path.write_text(json.dumps(out))
+    t = Bindings.load(path)
+    got = {b.source: b.target for b in t.of("key") if b.source in tabs}
+    assert got == {**tabs, "key:7": "shape.1.plane.XY"}
     assert "added key:7" not in " ".join(t.notes) and "added key:0 → ui.tab.9" in " ".join(t.notes)
+
+
+def test_the_app_keeps_a_plane_row_a_current_file_holds_on_a_number_key(tmp_path):
+    mine = Binding("key:1", "shape.1.plane.XY", "toggle")
+    tabs = {f"key:{k}": pid for k, pid, _op in routing.TAB_KEY_ROWS}
+    rows = [b for b in meta_rows() if b.source not in tabs]
+    path = bindings_path(tmp_path)
+    Bindings([*rows, mine], path=path).write()
+    t = Bindings.load(path)
+    assert [b.target for b in t.bindings if b.source == "key:1"] == ["shape.1.plane.XY"]
+    assert "added key:1" not in " ".join(t.notes)
 
 
 def test_a_refused_file_takes_no_learned_row_and_says_so(tmp_path):

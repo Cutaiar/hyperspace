@@ -3,10 +3,9 @@ own layer and clock over the one `Sources`."""
 
 # ruff: noqa: F811
 
-from types import SimpleNamespace
-
 import numpy as np
 import pytest
+from support.analyzer import feed
 from support.paired_axes import ScriptedPad, clear_pad_rows
 from support.paired_axes import rig as pad_rig  # noqa: F401
 from support.routing import rig
@@ -40,7 +39,7 @@ def test_the_source_grammar_parses_channels_numbers_and_performers():
     assert (pw.kind, pw.channel, pw.number) == ("pitch", 2, 0) and pw.matches("pitch", 2, 99)
     assert Binding.midi_source("cc", None, 7) == "cc:*:7"
     assert Binding.midi_source("pitch", 1) == "pitch:1"
-    lane = Binding("lane:12", "shape.1.bright", "push", -0.3)
+    lane = Binding("lane@analyzer:12", "shape.1.bright", "push", -0.3)
     assert (lane.scheme, lane.index, lane.kind, lane.is_midi) == ("lane", 12, None, False)
     assert Binding("key:F1", "x").index == -1
     assert Binding("hand:7", "x", "position").is_performer
@@ -136,17 +135,20 @@ def test_a_layered_view_hides_shared_schemes_on_read_and_writes_through():
 
 def test_a_decks_modifier_lanes_are_its_own():
     src, a, b = _pair()
-    a.table.add_modifier("scale", ["lane:0"], a.reg, mul=2.0)
-    chain = SimpleNamespace(lanes=np.array([0.2 * CEIL, 0.0]))
-    a.modulate(chain)
+    a.table.add_modifier("scale", ["lane@analyzer:0"], a.reg, mul=2.0)
+    chain = np.array([0.2 * CEIL, 0.0])
+    feed(a, chain)
+    a.modulate()
     vec, labels = a.feeds["mod"], a.labels["mod"]
     assert vec[1] == pytest.approx(0.4) and labels == ["", "1 scale"]
-    b.modulate(chain)
+    feed(b, chain)
+    b.modulate()
     assert "mod" not in src.feeds and "mod" not in src.labels
     assert "mod" not in b.feeds and a.feeds["mod"] is vec and a.labels["mod"] is labels
     assert a.rests["mod"] == [0.0, 0.0]
     a.table.remove_modifier("mod.1", a.reg)
-    a.modulate(chain)
+    feed(a, chain)
+    a.modulate()
     assert "mod" not in a.feeds and "mod" not in a.labels
 
 

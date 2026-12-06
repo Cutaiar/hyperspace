@@ -369,21 +369,24 @@ def drivers(panel, pid: str) -> str:
 
 
 def suggest(panel, k: int) -> tuple[str, str] | None:
-    """(source, its name) the convention puts on input `k`: the analyzer's
-    lane k for SCALE … SHARP (the factory routes' layout — SUB on SCALE …
-    AIR on SHARP), LFO 1 and 2 for HUE and SPREAD while the patch has
-    them. None with no table."""
+    """(source, its name) the convention puts on input `k`: lane k of the
+    analyzer the desk controls for SCALE … SHARP (the factory routes' layout —
+    SUB on SCALE … AIR on SHARP), LFO 1 and 2 for HUE and SPREAD while the
+    patch has them. None with no table, or no analyzer for a lane."""
     router = ui_routing.router_of(panel)
     if router is None:
         return None
-    source = SUGGEST.get(k, f"lane:{k}")
+    lst = panel.control.lst
+    if k not in SUGGEST and lst is None:
+        return None
+    source = SUGGEST.get(k) or f"lane@{lst.id}:{k}"
     scheme, i = router.lane(source)
     lfos = router.__dict__.get("lfos")
     if scheme == "lfo" and lfos is not None and i + 1 not in lfos:
         return None                     # (an LFO is added on the canvas, not offered here)
     labels = getattr(router, "labels", {}).get(scheme) or []
-    if scheme == "lane" and not labels:
-        labels = panel.audio.chain.band_names
+    if lst is not None and scheme == f"lane@{lst.id}" and not labels:
+        labels = lst.chain.band_names
     if scheme == "lfo" and not labels:
         labels = [f"LFO {j + 1}" for j in range(i + 1)]
     if not 0 <= i < len(labels):

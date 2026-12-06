@@ -5,6 +5,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from support.deck import _feed
+from support.analyzer import feed
 from support.undo import DT, boot
 
 from hyperspace.deck import Deck, Fade, Mix
@@ -19,9 +20,11 @@ def pair(tmp_path):
 
 def one_pass(*pairs, chain=None, t=100.0):
     """One frame's pass in `app.frame`'s order: the lead's, then each deck
-    off air's, each with its apply."""
+    off air's, each with its apply; `chain`'s lanes fed as the analyzer's."""
     for router, reg in pairs:
-        router.modulate(chain, DT, t)
+        if chain is not None:
+            feed(router, chain)
+        router.modulate(DT, t)
         reg.apply()
 
 
@@ -38,7 +41,8 @@ def frame(rig) -> None:
     for d in (on, off):
         d.undo.tick(r.t)
     for d in (on, off):
-        d.router.modulate(rig.chain, DT, r.t)
+        feed(d.router, rig.chain)
+        d.router.modulate(DT, r.t)
         d.reg.apply()
     for d in (on, off):
         d.view.integrate(DT)

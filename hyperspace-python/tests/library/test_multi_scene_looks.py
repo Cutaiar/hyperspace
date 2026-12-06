@@ -3,16 +3,14 @@
 from __future__ import annotations
 
 import math
-from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
+from support.analyzer import engine
 from support.graph_masks import _views
 
 from hyperspace import graph as G
 from hyperspace import graphview, params
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.view import SHAPE, CameraState, Orbit, ShapeState, ViewState, orbit_pose
 
@@ -57,9 +55,9 @@ def _draw(ctx, s, section, n=2):
 
 
 def test_a_camera_entry_brings_its_params_over_its_state_and_its_orbit_writes_its_pose():
-    chain = Analyzer(Analyser())
+    audio, _ = engine()
     view = ViewState()
-    reg = params.build_registry(view, Control(chain), NS(chain=chain))
+    reg = params.build_registry(view, Control(audio), audio)
     # no camera is the registry's own: a camera's params come with its node
     assert not any(p.id.startswith(("eye.", "camera.")) for p in reg)
     got = params.declare_nodes(reg, "camera", ["camera.1", "camera.2"])

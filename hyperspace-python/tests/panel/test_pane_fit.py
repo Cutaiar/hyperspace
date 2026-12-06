@@ -39,6 +39,7 @@ from hyperspace.library import LOADABLE, NO_PRESETS
 from hyperspace.players import Duty
 from hyperspace.playlist import Entry, Playing, Playlist
 from hyperspace.ui import PAGE_KEYS
+from panel._3 import ANALYZER_NODE, list_analyzer
 
 # ---- every section, at three layouts ----
 
@@ -453,11 +454,13 @@ def _band_tags(tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
         r.panel.desk = False
         r.panel.page = PAGE_KEYS.index("graph")
+        list_analyzer(r.panel)
         d = _tall_driver(r, monkeypatch)
         d.run(d.wait(2))
         _st(r)["side_w"] = ui_graph.SIDE_MIN
-        _only(r, "analyzer")
+        r.panel.select_graph_node(ANALYZER_NODE)            # its pane: the meters
         d.run(d.wait(3))
+        assert r.panel.graph_selected == ANALYZER_NODE
         assert set(r.chain.band_names) <= set(tags)           # all six read at the narrowest
         while r.chain.n < N_MAX:
             r.panel.control.add_band()

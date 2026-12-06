@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from support import pads_joycon_real as real
+from support.analyzer import feed
 from support.meta_controller import _pointed
 from support.pads_nintendo import joycon_pad
 from support.totem import DT, FakePad, ShimRouter
@@ -427,7 +428,8 @@ def step(p, axes=AT_REST, deck=None, *, held=(), hat=0, pad=None):
     pad = pad or p.pad
     pad.io.frame(axes, held, hat)
     pad.act(deck.router)
-    deck.router.modulate(SimpleNamespace(lanes=np.zeros(32)), DT, 100.0)
+    feed(deck.router, np.zeros(32))
+    deck.router.modulate(DT, 100.0)
     deck.reg.apply()
 
 

@@ -3,10 +3,9 @@ target may be driven."""
 
 # ruff: noqa: F811 — the fixtures are taken as arguments
 
-from types import SimpleNamespace as NS
-
 import numpy as np
 import pytest
+from support.analyzer import feed
 from support.loadable import boot
 from support.meta_controller import _pointed
 from support.paired_axes import rig as paired_rig  # noqa: F401
@@ -18,13 +17,14 @@ from hyperspace.motion import Motion
 from hyperspace.routing import SCHEMA, Binding, Bindings, Router
 
 
-def analyzer(band0: float) -> NS:
-    return NS(lanes=np.array([band0 * CEIL, 0.0, 0.0]))
+def analyzer(band0: float) -> np.ndarray:
+    """An analyzer's raw lanes: band 0 at `band0` of the ceiling, the rest at rest."""
+    return np.array([band0 * CEIL, 0.0, 0.0])
 
 
 def lanes_at_ceiling(n=64):
-    """What `Router.modulate` reads of an analyzer: every lane at its ceiling."""
-    return NS(lanes=np.full(n, CEIL))
+    """An analyzer's raw lanes, every one at its ceiling."""
+    return np.full(n, CEIL)
 
 
 def test_dormant_rows_move_nothing():
@@ -33,29 +33,30 @@ def test_dormant_rows_move_nothing():
     b.set_value(1.0)
     base = b.norm
     t = Bindings([
-        Binding("lane:0", "shape.1.bright", "push", 0.2),
-        Binding("lane:2", "shape.1.bright", "push", 5.0, enabled=False),   # off: owns nothing
-        Binding("lane:9", "shape.1.speed", "push", 5.0),                   # no such lane
-        Binding("lane:0", "band.select", "push", 5.0),                  # not modulatable
-        Binding("lane:0", "gone.param", "push", 5.0),                   # not a param
+        Binding("lane@analyzer:0", "shape.1.bright", "push", 0.2),
+        Binding("lane@analyzer:2", "shape.1.bright", "push", 5.0, enabled=False),   # off: owns nothing
+        Binding("lane@analyzer:9", "shape.1.speed", "push", 5.0),                   # no such lane
+        Binding("lane@analyzer:0", "band.select", "push", 5.0),                  # not modulatable
+        Binding("lane@analyzer:0", "gone.param", "push", 5.0),                   # not a param
         Binding("ext:0", "shape.1.speed", "push", 5.0),                    # no feed yet
     ])
     router = Router(r.reg, t)
     r.chain.out[:] = CEIL                                              # u = 1 everywhere
     r.control.selb = 2
     speed = r.reg["shape.1.speed"].norm
-    router.modulate(r.chain)
+    feed(router, r.chain)
+    router.modulate()
     r.reg.apply()
     assert b.eff_norm == pytest.approx(base + 0.2, abs=1e-9)
     assert r.control.selb == 2 and not r.reg["band.select"].modulated
     assert not r.reg["shape.1.speed"].modulated
     # external lanes: a fed vector is a source like the analyzer's
     router.feed("ext", [0.5])
-    router.modulate(r.chain)
+    router.modulate()
     r.reg.apply()
     assert r.reg["shape.1.speed"].eff_norm == pytest.approx(min(speed + 2.5, 1.0), abs=1e-9)
     router.feed("ext", None)
-    router.modulate(r.chain)
+    router.modulate()
     r.reg.apply()
     assert not r.reg["shape.1.speed"].modulated
 
@@ -71,7 +72,7 @@ def test_a_route_on_an_unpublished_scheme_stays_in_the_table_and_moves_nothing(p
     assert router.lane("elsewhere:hat.N/hat.S")[1] == -1
     assert [b.source for b in table.bindings] == ["elsewhere:hat.N/hat.S"] * 2
     was = p.value
-    router.modulate(None, dt=1 / 60)
+    router.modulate(dt=1 / 60)
     rig.reg.apply()
     assert p.value == was
 
@@ -102,7 +103,7 @@ def test_a_gate_holds_a_row_shut_until_a_fed_source_opens_it(tmp_path):
     reg = rig().reg
     table = Bindings()
     r = Router(reg, table)
-    b = Binding("hand:0", "shape.1.bright", "push", 0.5, when="lane:1")
+    b = Binding("hand:0", "shape.1.bright", "push", 0.5, when="lane@analyzer:1")
     table.add(b)
     r.feed("hand", [1.0])
     assert not r.gated(b)                 # never opens, whatever the lanes say
@@ -111,13 +112,15 @@ def test_a_gate_holds_a_row_shut_until_a_fed_source_opens_it(tmp_path):
     # a threshold lane is a trigger and a gate
     deck = boot(tmp_path)
     reg, router = deck.reg, deck.router
-    router.table.add_modifier("threshold", ["lane:0"], reg)
-    router.modulate(analyzer(0.0))
+    router.table.add_modifier("threshold", ["lane@analyzer:0"], reg)
+    feed(router, analyzer(0.0))
+    router.modulate()
     assert router.lane_kinds["mod"][1] == "trigger"
     assert router.gates["mod"] == [(1, "mod 1 threshold")]
-    b = Binding("lane:1", "shape.1.speed", "push", 0.5, when="mod:1")
+    b = Binding("lane@analyzer:1", "shape.1.speed", "push", 0.5, when="mod:1")
     assert not router.gated(b)
-    router.modulate(analyzer(0.9))
+    feed(router, analyzer(0.9))
+    router.modulate()
     assert router.feeds["mod"][1] == 1.0 and router.gated(b)
 
 
@@ -128,34 +131,39 @@ def test_a_route_onto_a_meta_or_unmodulatable_param_does_nothing_and_keeps_no_fo
     for deck in (p.one, p.two):
         reg, router, table = deck.reg, deck.router, deck.table
         table.set_routes([])
-        gain, thr = reg["master.gain"], reg["band.3.thr"]
+        gain, thr = reg["band.analyzer.gain"], reg["band.analyzer.3.thr"]
         gain_was, thr_was, analyzer_thr = gain.value, thr.value, p.r.chain.params[3].thr
-        table.bindings.append(Binding("lane:0", "master.gain", "push", 1.0, motion=feel))
-        table.bindings.append(Binding("lane:3", "band.3.thr", "push", 1.0, motion=feel))
+        table.bindings.append(Binding("lane@analyzer:0", "band.analyzer.gain", "push", 1.0, motion=feel))
+        table.bindings.append(Binding("lane@analyzer:3", "band.analyzer.3.thr", "push", 1.0, motion=feel))
         for _ in range(3):
-            router.modulate(lanes_at_ceiling(), dt)
+            feed(router, lanes_at_ceiling())
+            router.modulate(dt)
             reg.apply()
         assert not gain.modulated and gain.value == gain_was
         assert not thr.modulated and thr.value == thr_was
         assert p.r.chain.params[3].thr == analyzer_thr == thr.value
         # a live row keeps its feel: it glides in from the base, and does again once re-enabled
-        live = Binding("lane:0", "shape.1.bright", "push", 0.5, motion=feel)
+        live = Binding("lane@analyzer:0", "shape.1.bright", "push", 0.5, motion=feel)
         table.add(live)
         bright = reg["shape.1.bright"]
-        router.modulate(lanes_at_ceiling(), dt)
+        feed(router, lanes_at_ceiling())
+        router.modulate(dt)
         reg.apply()
         first = bright.eff_norm - bright.norm
         assert 0.0 < first < 0.5
         for _ in range(30):
-            router.modulate(lanes_at_ceiling(), dt)
+            feed(router, lanes_at_ceiling())
+            router.modulate(dt)
             reg.apply()
         assert bright.eff_norm - bright.norm > first
         live.enabled = False
-        router.modulate(lanes_at_ceiling(), dt)
+        feed(router, lanes_at_ceiling())
+        router.modulate(dt)
         reg.apply()
         assert not bright.modulated
         live.enabled = True
-        router.modulate(lanes_at_ceiling(), dt)
+        feed(router, lanes_at_ceiling())
+        router.modulate(dt)
         reg.apply()
         assert bright.eff_norm - bright.norm == pytest.approx(first)
         assert not gain.modulated and not thr.modulated

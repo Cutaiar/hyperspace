@@ -87,7 +87,7 @@ and the app starts on an unsaved show called ``untitled`` with an empty
 bank (``_open_default``).
 
 Loading a module preset fills ids it doesn't name (in its values, or
-through its layout: `on_layout`) from the group's *default* loadable patch (DEFAULT_NAMES, else one called "default", else the
+through its layout: `on_layout`) from the group's *default* module preset (one called "default", `DEFAULT_NAME`, else the
 values the objects were constructed with); a whole loadable patch (loadable.py)
 fills them from the values the objects were constructed with alone
 (`_fresh_of`; never a ``default.json``), so a loadable patch is the
@@ -226,9 +226,9 @@ def read_positions(value: Any) -> tuple[dict[str, list[float]], int]:
         out[k] = [round(x), round(y)]
     return out, bad
 
-# the loadable patch a group resets to; any other group uses one named "default"
-# if it has one, else the values its objects were built with
-DEFAULT_NAMES = {"band": "Balanced"}
+# the module preset a group resets to: one named this, if it has one, else the
+# values its objects were built with
+DEFAULT_NAME = "default"
 
 # the param groups with no patches of one group (module presets): no strip, no
 # entry in `groups()`, no default, never in an install's `modules` — `defaults`
@@ -240,6 +240,11 @@ NO_PRESETS = ("fx", "hands")
 
 class LibraryError(Exception):
     pass
+
+
+def _meta_of(reg):
+    """The meta registry `reg` follows, or `reg` itself."""
+    return getattr(reg, "meta_reg", None) or reg
 
 
 NEWER_WORDS = ("{file} was saved by a newer build ({schema}): on this Mac run git pull and "
@@ -826,14 +831,24 @@ class Install:
         return docs
 
     def check(self, doc: dict, where: str) -> None:
-        """Refuse a show whose modules won't land — a layout that won't read —
-        in words naming `where` and the module: the one check every road
-        that applies a show takes (`load`, `Library.attach`) before anything
-        lands."""
+        """Refuse a show whose modules won't land, or whose tuning holds an
+        analyzer layout that won't read (`band.<id>.layout`), in words naming
+        `where` and what: the one check every road that applies a show takes
+        (`load`, `Library.attach`) before anything lands."""
         try:
             self._module_docs(dict(doc.get("modules") or {}))
         except LibraryError as e:
             raise LibraryError(f"{where}: {e}") from e
+        from .analyzer import layout_refusal
+        for pid, text in dict(doc.get(TUNING) or {}).items():
+            if not (pid.startswith("band.") and pid.endswith(".layout")):
+                continue
+            try:
+                why = layout_refusal(json.loads(text))
+            except (TypeError, ValueError) as e:
+                why = f"a band layout that won't read ({e})"
+            if why is not None:
+                raise LibraryError(f"{where}: {pid}: {why}")
 
     def _apply(self) -> list[str]:
         """Push the document's meta controller into the registry; returns unknown
@@ -1337,7 +1352,9 @@ class Install:
         if name:
             self.name = name
             self.path = self.path_for(name)
-        self.session = lib.reg.snapshot(part="shared_meta")
+        # an analyzer this environment does not list keeps its values
+        waiting = dict(getattr(_meta_of(lib.reg), "held", None) or {})
+        self.session = {**waiting, **lib.reg.snapshot(part="shared_meta")}
         self.modules = {}
         for group, cur in lib._current.items():
             if (cur is None or group in lib._kinds or group not in SHARED_META_GROUPS
@@ -1737,7 +1754,8 @@ class Library:
         self._defaults.clear()
         pr = self.install
         try:                       # the remembered show, read before its hooks were here
-            pr.check({"modules": pr.modules}, pr.path.name if pr.path else pr.name)
+            pr.check({"modules": pr.modules, TUNING: pr.session},
+                     pr.path.name if pr.path else pr.name)
         except LibraryError as e:  # launch on an untitled show; the file stays as it is
             self.error = f"library: {e}"
             pr._take({"schema": INSTALL_SCHEMA, "name": UNTITLED}, None)
@@ -2356,7 +2374,7 @@ class Library:
     def default_name(self, group: str) -> str | None:
         if group in NO_PRESETS:
             return None
-        name = DEFAULT_NAMES.get(group, "default")
+        name = DEFAULT_NAME
         return name if self.path_of(group, name) is not None else None
 
     def defaults(self, group: str) -> dict[str, Any]:
@@ -2476,14 +2494,18 @@ class Library:
     def restore(self, values: dict[str, Any]) -> list[str]:
         """restore() in registry order, whatever order the file had. A value
         whose param a value landed before it made — an analyzer device's
-        band, built when its layout landed — lands on a second pass."""
+        band, built when its layout landed — lands on a second pass. A value
+        of an analyzer not listed yet is held until it is
+        (`MetaRegistry.hold`); returns the ids neither landed nor held."""
         reg = self._need_reg()
         ordered = {p.id: values[p.id] for p in reg if p.id in values}
         reg.restore(ordered)
         later = {p.id: values[p.id] for p in reg if p.id in values and p.id not in ordered}
         if later:
             reg.restore(later)
-        return [k for k in values if k not in reg]
+        missing = [k for k in values if k not in reg]
+        hold = getattr(_meta_of(reg), "hold", None)
+        return hold({k: values[k] for k in missing}) if hold is not None else missing
 
     def _need_reg(self) -> Registry:
         if self.reg is None:
@@ -2660,6 +2682,33 @@ class Library:
         hook = self._load_hooks.get(group)
         if kind is not None and hook is not None:   # a kind's current moved: say so
             hook(name)                               # (the bank's light, loadable.py)
+        return path
+
+    def save_band(self, name: str, values: dict[str, Any], layout: dict) -> Path:
+        """Write band preset `name` — a patch of the group `band`, an
+        analyzer's strips (``band.<i>.<key>``) and layout, no analyzer named
+        (`control.Control.save_preset`) — over the file the name resolves
+        to, else a new ``<slug>.json``; a file whose text differs is copied
+        to the trash first, as `save_as` does."""
+        self.writable()
+        group = "band"
+        if not name.strip():
+            raise LibraryError("a patch needs a name")
+        doc = patchdoc.group_doc(group, name.strip(), values, extra={"layout": layout})
+        path = (self.path_of(group, name)
+                or self.group_dir(self.home, group) / f"{slug(name)}.json")
+        text = _json_text(doc)
+        if path.is_file():
+            try:
+                old = path.read_text()
+            except (OSError, ValueError):
+                old = None
+            if old != text and self._to_trash(path) is None:
+                self.say(warning=f"{group}/{path.name}: overwritten — the old file could "
+                                 "not be kept in the trash")
+        _write_text(path, text)
+        self._sync(path)
+        self.say(f"{group_word(group)}: saved {name.strip()}")
         return path
 
     def document(self, group: str, name: str, *, extra: dict | None = None) -> dict:

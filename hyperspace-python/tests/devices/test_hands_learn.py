@@ -2,15 +2,13 @@
 hands, no SDK."""
 
 import math
-from types import SimpleNamespace as NS
 
 import pytest
+from support.analyzer import engine
 from support.hands import _frame, hand, make_app, rig, run
 
 from devices._8 import fresh_app, hand_learn, play, rising, rolled, rolling, tilt, wrong_hand_cases
 from hyperspace import hands
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.learn import Learn
 from hyperspace.library import Library
@@ -74,8 +72,8 @@ def test_a_hand_learn_lands_a_push_on_the_axis_that_moved(app, tmp_path):
     assert app.router.describe(b) == "R pitch pushes +0.25 while R ind"   # a push
 
     # with no MidiIO anywhere, the row still lands
-    chain = Analyzer(Analyser())
-    reg = build_registry(ViewState(), Control(chain), NS(chain=chain),
+    audio, _ = engine()
+    reg = build_registry(ViewState(), Control(audio), audio,
                          Library(tmp_path / "bare").install)
     declare_nodes(reg, "instances", ["instances.1"])     # the shape's copies' node
     table = Bindings.load(tmp_path / "bare" / "bindings.json")

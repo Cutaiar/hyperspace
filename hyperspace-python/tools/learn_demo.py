@@ -133,7 +133,7 @@ def unbind_demo() -> None:
     r.undo.clear()
     t = r.router.table
     # a param only a fader maps (invariant, the meta controller's) with no route on it
-    pid, fader = "shape.1.speed", next(i for i in ("master.trim", "master.dyn", "master.gain")
+    pid, fader = "shape.1.speed", next(i for i in ("band.analyzer.trim", "band.analyzer.dyn", "band.analyzer.gain")
                                     if not t.routes_to(i))
     say("One Unbind (headless: no window, no device, no hand; the menu is read "
         "as text)")

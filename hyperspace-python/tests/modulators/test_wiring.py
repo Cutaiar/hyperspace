@@ -13,11 +13,12 @@ import pytest
 from lifted import lifted
 from support.modulator_wiring import frame, make_app, one_shot, rig
 
-from hyperspace import devices, envelope, lfo, modgraph, routing, sequencer, undo
+from hyperspace import devices, envelope, lfo, modgraph, routing, routing_sources, sequencer, undo
 from hyperspace.envelope import Envelopes
 from hyperspace.lfo import LFOs
 from hyperspace.params import PATCH_GROUPS
 from hyperspace.routing import Binding
+from hyperspace.schema import SAVE_SCHEMA
 
 # ---- the registration ----
 
@@ -26,10 +27,11 @@ def test_the_kinds_and_schemes_are_registered():
     assert "env" in modgraph.KINDS and Envelopes.KNOBS == modgraph.ENV_KNOBS
     assert set(modgraph.ENV_KNOBS) <= set(modgraph.PORTS)
     assert len(set(modgraph.PORTS)) == len(modgraph.PORTS)
-    assert devices.BUILTIN_SCHEMES == routing.BUILTIN_LANES == ("lane", "lfo", "env", "seq")
+    assert devices.BUILTIN_SCHEMES == routing.BUILTIN_LANES == ("lfo", "env", "seq")
+    assert routing_sources.LANE_SCHEME == "lane" and "lane" in routing_sources.MODULATOR_SCHEMES
     assert {"env", "seq"} <= set(PATCH_GROUPS)
     r = rig()
-    assert r.router.schemes()[:4] == ("lane", "lfo", "env", "seq")
+    assert r.router.schemes()[:3] == ("lfo", "env", "seq")
     frame(r, 0.5)
     assert r.router.lane_kinds["seq"] == ["trigger"] * sequencer.LANES
     assert r.router.rests["seq"] == [0.0] * 5 and r.router.rests["env"] == [0.0] * 5
@@ -113,7 +115,7 @@ def test_the_global_trigger_fires_step_0_the_same_frame():
     assert r.seq.playhead == 2 and r.envs.outputs[0] == 0.0
     r.clock.tick(0.64)
     r.reg["lfo.trigger"].fire()                   # a key, before the pass
-    r.router.modulate(None, 1 / 60, 0.64)
+    r.router.modulate(1 / 60, 0.64)
     r.reg.apply()
     assert r.seq.playhead == 0 and r.router.feeds["seq"][0] == 1.0
     assert r.clock.t0 == 0.64
@@ -421,7 +423,7 @@ def test_nan_never_reaches_a_param_from_an_idle_bank():
 # ---- the envelopes and the sequencer in the loadable patch ----
 
 # V6 is the save schema (named for the version that first carried the envelopes)
-V2, V3, V6 = "hyperspace.preset/2", "hyperspace.preset/3", "hyperspace.loadable/23"
+V2, V3, V6 = "hyperspace.preset/2", "hyperspace.preset/3", SAVE_SCHEMA
 
 
 def _new_ids(doc) -> list[str]:

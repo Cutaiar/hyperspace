@@ -10,8 +10,6 @@ from lifted import lifted
 
 from hyperspace import envelope, framewords, lfo, loadable, routing, sequencer, tempo
 from hyperspace import graph as G
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.fx import FxState
 from hyperspace.library import Library
@@ -19,6 +17,7 @@ from hyperspace.loadable import LoadedPatch
 from hyperspace.params import build_registry
 from hyperspace.routing import Bindings, Router, bindings_path
 from hyperspace.view import ViewState
+from support.analyzer import engine
 
 
 def boot(home, show: str | None = None):
@@ -26,14 +25,12 @@ def boot(home, show: str | None = None):
     opens `show` last when one is named."""
     if show:
         opened_last(home, show)
-    chain = Analyzer(Analyser())
-    control = Control(chain)
-    audio = SimpleNamespace(chain=chain)
+    audio, lst = engine()
+    chain = lst.chain
+    control = Control(audio)
     view = ViewState()
     lib = Library(home, period=0.0)
     reg = build_registry(view, control, audio, lib.install, fx=FxState())
-    lib.on_layout("band", control.apply_layout, control.layout_values)
-    lib.extra("band", lambda: {"layout": chain.layout()})
     control.library = lib
     clock = tempo.Clock(now=lambda: 0.0)
     tempo.register(reg, clock)
@@ -79,8 +76,8 @@ def put(home, name, **doc):
 def boot_registry():
     """A bare registry with the clock's families (no library): the ids a
     loadable patch file may name (tests/render/test_scene_pass.py)."""
-    chain = Analyzer(Analyser())
-    reg = build_registry(ViewState(), Control(chain), SimpleNamespace(chain=chain),
+    audio, _ = engine()
+    reg = build_registry(ViewState(), Control(audio), audio,
                          fx=FxState())
     clock = tempo.Clock(now=lambda: 0.0)
     tempo.register(reg, clock)

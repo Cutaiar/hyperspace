@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.patch/14",
+ "schema": "hyperspace.patch/15",
  "name": "acid wash",
  "note": "acid → wobble through a delay; K1 the speed, the right hand the amount",
  "nodes": [
@@ -49,11 +49,11 @@
    "value": 0.30000000000000004
   },
   {
-   "source": "lane:0",
+   "source": "lane@analyzer:0",
    "target": "acid.1.speed",
    "op": "push",
    "value": 0.11609640474489424,
-   "scale": "master.gain"
+   "scale": "band.analyzer.gain"
   }
  ],
  "desk": [

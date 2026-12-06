@@ -2,14 +2,11 @@
 """The one table of what a hand, stick, lane or LFO learn lands as
 (`row_for`, `land_moved`)."""
 
-from types import SimpleNamespace as NS
-
 import numpy as np
 import pytest
+from support.analyzer import engine, feed
 
 from hyperspace import library as L
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.learn import PUSH_DEPTH, Learn, centred_target, clutch_of, land_moved, row_for
 from hyperspace.motion import DEFAULT_ROUTE_FEEL
@@ -211,31 +208,33 @@ def test_a_band_lane_and_an_lfo_land_as_calm_pushes_about_the_base(rig):
                 "shape.1.rate.XY", "shape.1.yaw", "shape.1.position.x"):               # centred on zero
         p = reg[pid]
         for centred in (False, True):
-            lane = row_for("lane:2", p, centred=centred)
+            lane = row_for("lane@analyzer:2", p, centred=centred)
             assert (lane.op, lane.value, lane.rest) == ("push", LANE_DEPTH, None), (pid, centred)
             osc = row_for("lfo:0", p, centred=centred)
             assert (osc.op, osc.value, osc.rest) == ("push", PUSH_DEPTH, None), (pid, centred)
         # a depth the caller names still wins, as for a hand
-        assert row_for("lane:2", p, depth=0.3).value == pytest.approx(0.3)
+        assert row_for("lane@analyzer:2", p, depth=0.3).value == pytest.approx(0.3)
         assert row_for("lfo:0", p, depth=0.3).value == pytest.approx(0.3)
     for pid in ("shape.1.plane.XY", "shape.1.form", "shape.1.reset", "dream.1.steps"):   # discrete
-        for src in ("lane:2", "lfo:0"):
+        for src in ("lane@analyzer:2", "lfo:0"):
             assert (row_for(src, reg[pid]).op, row_for(src, reg[pid]).value) == \
                 ("position", 1.0), (pid, src)
     # a lane's push in the loadable patch's own arithmetic: the base shows through
     p = reg["shape.1.bright"]
     p.set(0.5)
     base = p.norm
-    row = row_for("lane:3", p)
+    row = row_for("lane@analyzer:3", p)
     row.motion = None            # the push's sum, whatever feel a new row is made with
     rig.table.add(row)
     router = Router(reg, rig.table)
     lanes = np.zeros(8)
-    router.modulate(NS(lanes=lanes))
+    feed(router, lanes)
+    router.modulate()
     reg.apply()
     assert p.eff_norm == pytest.approx(base)                     # silence: the base
     lanes[3] = 1.0                                               # a nominal band
-    router.modulate(NS(lanes=lanes))
+    feed(router, lanes)
+    router.modulate()
     reg.apply()
     assert p.eff_norm == pytest.approx(base + LANE_DEPTH / CEIL, abs=1e-6)
 
@@ -301,9 +300,9 @@ def test_every_modulatable_param_takes_a_learn_from_each_axis_kind(rig):
 
 def test_a_hand_axis_learned_onto_a_camera_rides_the_framing_and_lets_go(tmp_path):
     from hyperspace.params import declare_nodes
-    chain = Analyzer(Analyser())
+    audio, _ = engine()
     view = ViewState()
-    reg = build_registry(view, Control(chain), NS(chain=chain), L.Library(tmp_path).install)
+    reg = build_registry(view, Control(audio), audio, L.Library(tmp_path).install)
     declare_nodes(reg, "camera", ["camera.1"])
     table = Bindings.load(tmp_path / "bindings.json")
     lrn = Learn(reg, table)
