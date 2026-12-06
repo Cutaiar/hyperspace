@@ -72,15 +72,29 @@ def fit_box(f0: float, f1: float) -> tuple[float, float]:
     return clamp_fq(*centre_q(lo, hi))
 
 
-def drag_edge(lo: float, hi: float, which: str, f_new: float) -> tuple[float, float]:
-    """One edge (`which`: "lo" or "hi") dragged to `f_new`, the other staying: the
-    new (f, q). An edge never crosses the other (`MIN_OCT` apart at least), so
-    dragging through it narrows the band."""
-    if which == "lo":
-        lo = min(f_new, hi / 2 ** MIN_OCT)
-    else:
-        hi = max(f_new, lo * 2 ** MIN_OCT)
+def drag_edge(fixed: float, which: str, f_new: float) -> tuple[float, float]:
+    """One edge (`which`: "lo" or "hi") dragged to `f_new` while the other, at
+    `fixed`, stays: the new (f, q). The moving edge is held to the band the
+    centre and Q ranges allow with `fixed` as one edge, and to `MIN_OCT` from it,
+    so dragging through `fixed` narrows the band and a drag past a limit leaves
+    `fixed` where it was; dragging back restores the band."""
+    sign = 1.0 if which == "hi" else -1.0
+    e = math.log2(max(fixed, 1e-3))
+    w_min = max(MIN_OCT, _width_oct(Q_HI))
+    w_max = _width_oct(Q_LO)
+    # the centre e + sign * w / 2 stays within F_LO..F_HI
+    c0, c1 = (math.log2(F_LO) - e) * 2 * sign, (math.log2(F_HI) - e) * 2 * sign
+    w_lo, w_hi = max(w_min, min(c0, c1)), min(w_max, max(c0, c1))
+    w = sign * (math.log2(max(f_new, 1e-3)) - e)
+    w = min(max(w, w_lo), max(w_hi, w_lo))
+    moving = 2.0 ** (e + sign * w)
+    lo, hi = sorted((fixed, moving))
     return clamp_fq(*centre_q(max(lo, 1e-3), max(hi, 1e-3)))
+
+
+def _width_oct(q: float) -> float:
+    """Octaves between the edges of a band of Q `q`."""
+    return 2.0 * math.asinh(1.0 / (2.0 * q)) / math.log(2.0)
 
 
 def band_under(specs: list[tuple[float, float]], f: float) -> int | None:
@@ -128,7 +142,7 @@ def release(panel, listed) -> None:
 # ------------------------------------------------------------- drawing
 
 def _state(panel) -> dict:
-    return panel.__dict__.setdefault(STATE, {"box": None, "cmap": -1})
+    return panel.__dict__.setdefault(STATE, {"box": None, "cmap": -1, "anchor": None})
 
 
 def _context() -> None:
@@ -281,12 +295,21 @@ def _handles(panel, lst, sel: int) -> bool:
     busy |= bool(hov or held)
     if changed:
         apply_fq(panel, lst, sel, f=clamp_fq(2.0 ** y, q)[0])
+    st = _state(panel)
+    holding = False
     for k, (which, fe) in enumerate((("lo", lo), ("hi", hi)), start=1):
         changed, y, _, hov, held = implot.drag_line_y(
             k, math.log2(fe), thin, 1.0, implot.DragToolFlags_.no_fit, True, True, True)
         busy |= bool(hov or held)
+        if held or changed:
+            holding = True
+            anchor = st.get("anchor")
+            if anchor is None or anchor[:3] != (lst.id, sel, which):
+                anchor = st["anchor"] = (lst.id, sel, which, hi if which == "lo" else lo)
         if changed:
-            apply_fq(panel, lst, sel, *drag_edge(lo, hi, which, 2.0 ** y))
+            apply_fq(panel, lst, sel, *drag_edge(anchor[3], which, 2.0 ** y))
+    if not holding:
+        st["anchor"] = None
     if busy:
         imgui.set_mouse_cursor(imgui.MouseCursor_.resize_ns)
     return busy
