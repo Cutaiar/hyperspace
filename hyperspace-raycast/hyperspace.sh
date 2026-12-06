@@ -71,8 +71,10 @@ if [ -n "$PID" ]; then
   exit 0
 fi
 
-[ -x "$UV" ] || { echo "uv not found — brew install uv, or set UV to its path"; exit 1; }
-[ -d "$REPO" ] || { echo "Repo not found at $REPO"; exit 1; }
+# These exit 0: silent mode shows a script's last line only when it succeeds,
+# and replaces it with a generic failure toast on any other status.
+[ -x "$UV" ] || { echo "uv not found — brew install uv, or set UV to its path"; exit 0; }
+[ -d "$REPO" ] || { echo "Repo not found at $REPO"; exit 0; }
 
 ARGS=()
 [ "$1" = "laptop" ] && ARGS+=(--laptop)
