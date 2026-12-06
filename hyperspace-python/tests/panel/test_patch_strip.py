@@ -92,6 +92,26 @@ def test_the_dirty_dot_follows_edits_undo_save_and_load(tmp_path):
         assert p.base == was and not lib.install.is_dirty()
 
 
+def test_the_footer_names_the_loaded_patch_beside_the_install(tmp_path, monkeypatch):
+    with build_rig(tmp_path) as r:
+        panel, lib, reg = r.panel, r.lib, r.reg
+        lib.install.save("venue")
+        lib.loaded_patch.save_as("shown")
+        _page(panel)
+        assert [(t, d) for t, d, _ in panel._footer_names()] == [
+            ("shown", False), ("·", False), ("venue", False)]
+        # the patch's dot is its own: an edit to the patch leaves the install's name clean
+        reg["shape.1.bright"].set(reg["shape.1.bright"].value * 0.5 + 0.1)
+        _poll(panel)
+        assert [(t, d) for t, d, _ in panel._footer_names()] == [
+            ("shown ●", True), ("·", False), ("venue", False)]
+        texts = _texts(monkeypatch)
+        frame(panel)
+        assert texts[-3:] == ["shown ●", "·", "venue"]            # drawn, at the line's end
+        # the message slot leaves room for both names with their dots
+        assert [t for t, _, _ in panel._footer_names(widest=True)] == ["shown ●", "·", "venue ●"]
+
+
 def _texts(monkeypatch) -> list[str]:
     """Every text the page draws, from here on."""
     texts: list[str] = []
