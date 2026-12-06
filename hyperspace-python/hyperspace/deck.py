@@ -583,22 +583,35 @@ class NoRows:
 
 class LayoutMarks:
     """What is loaded, for an analyzer device's stack: its band layout
-    (`band.<id>.layout`), put back first so its bands exist before their values."""
+    (`band.<id>.layout`), put back first so its bands exist before their values,
+    and the band patch it is on (`control.Control.current`, what it landed),
+    put back last."""
 
-    def __init__(self, reg, role: str):
-        self.reg, self.pid = reg, f"band.{role}.layout"
+    def __init__(self, reg, role: str, control=None):
+        self.reg, self.role, self.pid, self.control = reg, role, f"band.{role}.layout", control
 
     def take(self):
         p = self.reg.get(self.pid)
-        return None if p is None else p.base
+        c = self.control
+        on = (None, None) if c is None else (
+            c.current.get(self.role), copy.deepcopy(c._landed.get(self.role)))
+        return (None if p is None else p.base, *on)
 
     def before(self, mark) -> None:
         p = self.reg.get(self.pid)
-        if p is not None and mark is not None and p.base != mark:
-            p.set(mark)
+        if p is not None and mark is not None and mark[0] is not None and p.base != mark[0]:
+            p.set(mark[0])
 
     def put(self, mark) -> None:
-        pass
+        c = self.control
+        if c is None or mark is None:
+            return
+        _layout, name, landed = mark
+        for table, v in ((c.current, name), (c._landed, landed)):
+            if v is None:
+                table.pop(self.role, None)
+            else:
+                table[self.role] = copy.deepcopy(v)
 
 
 class DeviceStacks:
@@ -608,8 +621,8 @@ class DeviceStacks:
     kept in step with the list and ticked with the other stacks, each installed
     for ⌘Z by its role (`undo.install_device`)."""
 
-    def __init__(self, reg, audio=None):
-        self.reg, self.audio = reg, audio
+    def __init__(self, reg, audio=None, control=None):
+        self.reg, self.audio, self.control = reg, audio, control
         self.stacks: dict[str, undos.Undo] = {}
 
     def _sync(self) -> None:
@@ -622,7 +635,8 @@ class DeviceStacks:
             if role not in self.stacks:
                 pre = f"band.{role}."
                 u = undos.Undo(self.reg, NoRows(), tagged=(), watches_reg=False,
-                               marks=LayoutMarks(self.reg, role),
+                               marks=LayoutMarks(self.reg, role,
+                                                 getattr(self, "control", None)),
                                called=f"on analyzer {lst.label}",
                                only=lambda p, pre=pre: p.id.startswith(pre))
                 self.stacks[role] = u

@@ -164,8 +164,9 @@ class Control:
             self.load_preset(cur, lst.id)
 
     def load_preset(self, name: str, ident: str | None = None) -> bool:
-        """Land band preset `name` on the analyzer: its layout, then its values,
-        one step on the analyzer's stack. False, said by the library and
+        """Land band preset `name` on the analyzer whole: its layout, then every
+        band's strip — a key it does not name takes the band's fresh value
+        (`_landed_values`' rule) — one step on the analyzer's stack. False, said by the library and
         before anything lands, when it does not read or its layout won't."""
         lst, lib = self._of(ident), self.library
         if lst is None or lib is None:
@@ -180,8 +181,14 @@ class Control:
         if why is not None:
             lib.say(warning=f"{name}: {why}")
             return False
-        values = {key: v for pid, v in (doc.get("values") or {}).items()
-                  if (key := _band_key(pid)) is not None}
+        named = {pid: v for pid, v in (doc.get("values") or {}).items()
+                 if _band_key(pid) is not None}
+        names = ([row.get("name") or "" for row in layout["bands"]]
+                 if isinstance(layout, dict) else lst.chain.band_names)
+        # whole: a strip key the patch does not name takes the band's fresh
+        # value — a reference band its own strip, by name, any other the default
+        whole = {**band_strip({**stock_values(names), **named}, len(names)), **named}
+        values = {_band_key(pid): v for pid, v in whole.items()}
         undo.push_device(lst.id, f"load {name}", load=True)
         if isinstance(layout, dict):
             self._set(f"band.{lst.id}.layout", json.dumps(layout, sort_keys=True))

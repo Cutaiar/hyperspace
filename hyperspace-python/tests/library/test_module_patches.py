@@ -8,7 +8,7 @@ import pytest
 from support import band_presets
 
 from hyperspace import headless, loadable, patches
-from hyperspace.analyzer import CURVES
+from hyperspace.analyzer import CURVES, stock_values
 from hyperspace.bands import BANDS
 from hyperspace.library import PATCHES, LibraryError
 from hyperspace.view import shape_of
@@ -33,9 +33,11 @@ def test_a_band_preset_lands_its_layout_then_its_values_on_the_analyzer(tmp_path
     assert control.load_preset("Kick & Sizzle")
     assert chain.params[0].fn == 12
     assert rig.reg["band.analyzer.0.fn"].value == 12
-    # a preset lands only what it names: a band the analyzer lacks is no param
+    # a preset lands whole: what it does not name takes the band's fresh value,
+    # and a band the analyzer lacks is no param
     assert control.load_preset("Sparse")
-    assert chain.params[3].atk == 0.9 and chain.params[0].fn == 12
+    assert chain.params[3].atk == 0.9
+    assert chain.params[0].fn == stock_values(chain.band_names)["band.0.fn"] != 12
     assert "band.analyzer.9.atk" not in rig.reg
     assert control.current == {"analyzer": "Sparse"}
     # a value changed off the preset as it landed is a move off it

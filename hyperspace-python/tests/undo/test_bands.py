@@ -16,7 +16,7 @@ SETTLE = 3
 @pytest.fixture()
 def rig(tmp_path):
     r = boot(tmp_path / "home")
-    r.devices = DeviceStacks(r.deck.meta_reg, r.audio)
+    r.devices = DeviceStacks(r.deck.meta_reg, r.audio, r.control)
     go(r)
     yield r
     for role in list(r.devices.stacks):

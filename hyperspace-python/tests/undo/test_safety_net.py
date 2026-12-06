@@ -22,8 +22,6 @@ def test_the_frame_ticks_every_stack_and_one_raising_stops_none():
     h.stacks = tuple(Stub(n, log) for n in ("deck1", "deck2", "meta"))
     assert app.frame(h, now=1.0, dt=1 / 60, fps=60.0) is True
     want = [s for s in ORDER if s != "undo.tick"]
-    if "audio.controls" not in want:                   # the renderer's bands, before the draw
-        want.insert(want.index("render.draw"), "audio.controls")
     at = want.index("output.apply")
     want[at:at] = ["deck1.tick", "deck2.tick", "meta.tick"]
     assert log == want

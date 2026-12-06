@@ -8,7 +8,7 @@ from support.analyzer import engine
 
 from hyperspace import analyzer as A
 from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
+from hyperspace.analyzer import Analyzer, stock_values
 from hyperspace.bands import default_band_params
 from hyperspace.control import Control
 from hyperspace.library import Library, slug
@@ -46,13 +46,15 @@ def test_a_strip_lands_complete_on_every_loaded_band_and_a_missing_key_takes_its
     assert a.params[3].trim == -10
     assert a.params[6] == default_band_params()
 
-    # a preset missing a key lands that key's default
+    # a preset missing a key lands that key's fresh value: the band's own
+    # reference strip, by its name
     doc = band_presets.doc("Percussive")
     doc["name"] = "Perc Lite"
     del doc["values"]["band.2.exp"]
     put_band(tmp_path, "Perc Lite", doc)
     assert control.load_preset("Perc Lite")
-    assert a.params[2].exp == default_band_params().exp == 0.95
+    name = a.band_names[2]
+    assert a.params[2].exp == stock_values([name])["band.0.exp"] != default_band_params().exp
 
 
 def test_strip_rows_are_strip_keys_and_applying_one_resets_the_shaper():

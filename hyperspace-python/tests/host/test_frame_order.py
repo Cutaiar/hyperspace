@@ -48,11 +48,7 @@ def _pass(*pairs, chain=None, t=100.0):
         reg.apply()
 
 
-# the frame's order: the documented one, the renderer's bands read from the
-# analyzer a desk controls after the world and before the draw
-_DRAW = ORDER.index("render.draw")
-FRAME = ORDER if "audio.controls" in ORDER else [*ORDER[:_DRAW], "audio.controls",
-                                                  *ORDER[_DRAW:]]
+
 
 
 class _Raising:
@@ -67,7 +63,7 @@ def test_the_frame_runs_in_the_documented_order_and_a_clean_frame_clears_the_toa
     log: list[str] = []
     h = _host(log)
     assert app.frame(h, now=1.0, dt=1 / 60, fps=60.0) is True
-    assert log == FRAME
+    assert log == ORDER
     assert not any(s.startswith("sources.") for s in log)   # fed, never asked
     assert h.renderer.bg_alpha == 0.5                # the output's ground, this frame
     assert h.renderer.dim == 0.4                     # and its master dim
@@ -81,7 +77,7 @@ def test_a_frame_with_no_devices_runs_the_same_order_without_their_steps():
     h = _host(log)
     h.devices = None
     app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
-    without = [s for s in FRAME
+    without = [s for s in ORDER
                if not s.startswith(("pad.", "router.pad", "router.claimed", "router.felt", "midi.",
                                     "hands.", "bridge.", "table.sinks"))]
     assert log == without
