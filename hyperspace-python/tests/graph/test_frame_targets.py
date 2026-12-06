@@ -3,6 +3,7 @@ a flick or a load allocates nothing per frame."""
 
 from __future__ import annotations
 
+import frame_runs
 import pytest
 from support.faces_view import faces_view
 from support.graph_faces import Still, _faces, _fbo, _media, _px, _rgba
@@ -14,8 +15,6 @@ from hyperspace import graph as G
 from hyperspace import view
 from hyperspace.outputs import Switches, View
 from hyperspace.view import SHAPE, ResizeState, ShapeState, SwitchState
-from tools.migration import oldsection as O
-from tools.migration.graphmigrate import wired_wiring
 
 RED = (255, 0, 0)
 SWITCH = {"kind": "switch"}
@@ -36,10 +35,16 @@ def _switch_renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values
         st.set_instances(instances)
     for name, v in (values or {}).items():
         st.values[name if "." in name else f"{name}.1"].update(v)
-    spec = O.read(section(("frame", "fx.image"), *pairs, nodes=nodes),
-                  effects=set(st.specs))
+    spec = G.read_graph(frame_runs.over(frame_runs.section(), *pairs, nodes=nodes),
+                        effects=set(st.specs))
     assert not spec.notes, spec.notes
-    r.wiring = wired_wiring(spec.wiring())
+    r.wiring = spec.wiring()
+    import _eq  # TEMP-EQ
+
+    from tools.migration import oldsection as O  # TEMP-EQ
+    from tools.migration.graphmigrate import wired_wiring  # TEMP-EQ
+    _old = [(a.replace("channel.", "media."), b.replace("pattern.1.media", "pattern.media")) for a, b in pairs]  # TEMP-EQ
+    _eq.same(wired_wiring(O.read(section(("frame", "fx.image"), *_old, nodes=nodes), effects=set(st.specs)).wiring()), r.wiring)  # TEMP-EQ
     return r
 
 
@@ -114,9 +119,9 @@ def test_flicking_a_switch_or_stepping_a_size_reuses_the_textures(ctx):
     # same objects throughout
     assert SIZED_KEEP_FRAMES == 30
     m = _media(a=Still(_rgba(16, 9, RED)), b=Still(_rgba(40, 30, BLUE)))
-    r = _switch_renderer(ctx, m, [("media.a", "acid.2.image"), ("acid.2", "switch.1.in1"),
-                                  ("media.b", "acid.3.image"), ("acid.3", "switch.1.in2"),
-                                  ("switch.1", "pattern.media")],
+    r = _switch_renderer(ctx, m, [("channel.a", "acid.2.image"), ("acid.2", "switch.1.in1"),
+                                  ("channel.b", "acid.3.image"), ("acid.3", "switch.1.in2"),
+                                  ("switch.1", "pattern.1.media")],
                          [SWITCH, {"kind": "effect", "file": "acid", "instance": 2},
                           {"kind": "effect", "file": "acid", "instance": 3}], {"acid": 3},
                          {n: {"on": True, "mix": 1.0} for n in ("acid.2", "acid.3")})

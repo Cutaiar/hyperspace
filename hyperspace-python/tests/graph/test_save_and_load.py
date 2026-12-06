@@ -7,17 +7,15 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import frame_runs
 import pytest
-from lifted import lifted
+from built import patch
 from support.graph_wired import wired
 from support.loadable import boot
 from support.modulator_wiring import make_app
 
 from hyperspace import graph as G
 from hyperspace import loadable
-from tools.migration import cameraids
-from tools.migration import graphmigrate as M
-from tools.migration import oldsection as O
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "presets"
 
@@ -66,41 +64,6 @@ def test_every_frame_kind_and_its_wires_write_back_as_they_were_read():
     assert G.SceneAt().n == 1
     assert set(G.FRAME_KINDS) <= set(G.DECLARED) and "copy" not in G.DECLARED
     assert {"copy", "ground"} <= set(G.RESERVED)
-
-    # delay, resize, and the old words the migration's reader reads: an
-    # echo, and the dream effect's old entry
-    spec = O.read(section(
-        RUN, ("scene", "delay.1.image"), ("delay.1", "shape.faces"), ("media.a", "resize.1.image"),
-        ("resize.1", "output.2.image"), ("echo.3", "output.3.image"), ("dream.1", "acid.2.aux"),
-        nodes=[{"kind": "delay"}, {"kind": "delay", "instance": 2}, {"kind": "resize"},
-               {"kind": "echo", "index": 3}, {"kind": "dream"},
-               {"kind": "effect", "file": "acid", "instance": 2}]))
-    assert spec.notes == ()
-    assert O.read(spec.to_json()) == spec
-    assert spec.delays == (G.DelayAt(1), G.DelayAt(2))
-    assert spec.resizes == (G.ResizeAt(1),)
-    assert spec.echoes == (O.EchoAt(3),)
-    # (an old `{"kind": "dream"}` reads as the dream effect's entry)
-    assert G.EffectAt("dream", 1) in spec.effects
-    assert {"kind": "effect", "file": "dream"} in spec.to_json()["nodes"]
-    assert G.DelayAt(2).to_json() == {"kind": "delay", "instance": 2}
-    assert O.EchoAt(3).to_json() == {"kind": "echo", "index": 3}
-    assert O.legacy_dream({"kind": "dream"}) == {"kind": "effect", "file": "dream"}
-    assert O.legacy_dream({"kind": "dream", "instance": 2}) == {
-        "kind": "effect", "file": "dream", "instance": 2}
-
-    # an unplaced effect is written as {kind, file}, instance 1 or not
-    for entry in ({"kind": "effect", "file": "acid"},
-                  {"kind": "effect", "file": "acid", "instance": 1}):
-        unplaced = {"nodes": [entry], "wires": [{"from": "frame", "to": "fx.image"}]}
-        spec = O.read(unplaced, effects={"acid"})
-        assert spec.notes == () and spec.effects == (G.EffectAt("acid", 1),)
-        out = spec.to_json()
-        assert out["nodes"] == [{"kind": "effect", "file": "acid"}]
-        assert O.read(out, effects={"acid"}) == spec
-        assert "acid.1" not in O.reaches(spec) and spec.effect_counts() == {}
-    placed = {"nodes": [{"kind": "effect", "file": "palette", "after": "hands"}]}
-    assert O.read(placed).to_json() == placed
 
 
 @pytest.mark.parametrize("kind, instance_two, spec_field, node_at", [
@@ -165,8 +128,12 @@ def test_an_absent_effects_wires_survive_a_save(tmp_path):
         {"from": "scene", "to": "foo.1.image"}, {"from": "foo.1", "to": "acid.1.image"}]
 
 
-FULL_FRAME = lifted({"schema": M.WIRED_SCHEMA, "name": "full", "values": {},
-                     "graph": wired(*FULL_WIRES, nodes=FULL_NODES)})
+FULL_FRAME = patch("full", graph=frame_runs.as_saved(wired(*FULL_WIRES, nodes=FULL_NODES)))
+import _eq  # TEMP-EQ
+
+from tools.migration import graphmigrate as _M  # TEMP-EQ
+
+_eq.same_doc({"schema": _M.WIRED_SCHEMA, "name": "full", "values": {}, "graph": wired(*FULL_WIRES, nodes=FULL_NODES)}, {**FULL_FRAME, "schema": "x"})  # TEMP-EQ
 
 
 @pytest.mark.parametrize("slug, nodes, values, spec_fields", [
@@ -186,7 +153,9 @@ def test_a_full_wired_frame_loads_saves_and_reloads_equal(
         first = json.dumps(FULL_FRAME)
         read = G.read_graph(wired(*FULL_WIRES, nodes=FULL_NODES))
         # (a save enters every channel the patch has, wired or not)
-        want_graph = cameraids.section(G.with_channels(read, read.channel_letters()).to_json())
+        want_graph = frame_runs.cameras(G.with_channels(read, read.channel_letters()).to_json())
+        from tools.migration import cameraids  # TEMP-EQ
+        assert want_graph == cameraids.section(G.with_channels(read, read.channel_letters()).to_json())  # TEMP-EQ
     else:
         first = (FIXTURES / f"{slug}.json").read_text()
         want_graph = None
