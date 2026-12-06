@@ -89,6 +89,31 @@ def remove_band(panel, lst, i: int) -> bool:
     return True
 
 
+def listed(panel) -> list:
+    """Every analyzer device's analysis this environment lists, in listed order."""
+    find = getattr(getattr(panel, "audio", None), "listed", None)
+    return list(find()) if find is not None else []
+
+
+def _picker(panel, lst) -> None:
+    """Which analyzer this is, among all of them: a combo of their names with ‹ › beside it,
+    each selecting that analyzer's node. Nothing to pick among when it is the only one."""
+    every = listed(panel)
+    if len(every) < 2:
+        return
+    here = next((i for i, x in enumerate(every) if x.id == lst.id), 0)
+    imgui.set_next_item_width(-ui.button_w("‹") - ui.button_w("›") - 16)
+    changed, pick = imgui.combo("##analyzer", here, [x.label for x in every])
+    imgui.same_line()
+    if ui.button("‹"):
+        pick, changed = (here - 1) % len(every), True
+    imgui.same_line()
+    if ui.button("›"):
+        pick, changed = (here + 1) % len(every), True
+    if changed and pick != here:
+        panel.select_graph_node(f"device:{every[pick].id}")
+
+
 def body(panel, device) -> None:
     """The side pane's view of analyzer device `device`."""
     lst = listener_of(panel, device)
@@ -99,6 +124,7 @@ def body(panel, device) -> None:
                             else device.status)
         return
     from . import ui_graph
+    _picker(panel, lst)
     imgui.text_disabled(ui.fit_text(f"listens to {taps_words(lst)}",
                                     imgui.get_content_region_avail().x))
     if not lst.live:

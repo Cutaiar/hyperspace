@@ -105,3 +105,34 @@ def test_two_analyzers_of_one_name_are_told_apart_and_an_unlisted_one_keeps_its_
     assert [a for a in got if a.startswith("lane@gone:")] == ["lane@gone:0", "lane@gone:1",
                                                               "lane@gone:2"]
     assert got["lane@gone:2"] == "gone 2"
+
+
+def test_a_route_from_an_analyzer_device_leaves_that_devices_node_not_the_main_analyzers(rig):
+    from hyperspace import graphview
+    from hyperspace.routing import Binding
+    router = rig.panel.router
+    router.table.add(Binding("lane@scar-1:2", "shape.1.speed", "push", 0.2))
+    router.table.add(Binding("lane:2", "shape.1.scale", "push", 0.2))
+    rig.dev.close()                               # a device that publishes no ports: its rows still
+    view = graphview.build(router.table, rig.panel.reg, router,       # leave its own node
+                           D.DeviceRegistry([], devices=[rig.dev]))
+    node_of = {p.id: n.id for n in view.nodes for p in n.ports}
+    cables = {c.id: node_of[c.src_port] for c in view.cables}
+    assert cables["route:lane@scar-1:2>shape.1.speed"] == "device:scar-1"
+    assert cables["route:lane:2>shape.1.scale"] == "analyzer"
+
+
+def test_the_pane_picks_among_the_analyzers_and_selects_the_one_chosen(rig, monkeypatch):
+    other = D.make({"role": "scar-2", "kind": "analyzer", "source": "scarlett", "taps": [[2, 1.0]],
+                    "name": "snare"}, D.Context(audio=rig.eng))
+    other.open()
+    assert [x.id for x in ui_analyzers.listed(rig.panel)] == ["scar-1", "scar-2"]
+    chosen = []
+    monkeypatch.setattr(rig.panel, "select_graph_node", chosen.append)
+    monkeypatch.setattr(ui, "button", lambda label, *a, **k: label == "›")
+    _draw(rig)
+    assert chosen == ["device:scar-2"]
+    chosen.clear()
+    monkeypatch.setattr(ui, "button", lambda label, *a, **k: label == "‹")
+    _draw(rig)
+    assert chosen == ["device:scar-2"], "‹ wraps round to the last"
