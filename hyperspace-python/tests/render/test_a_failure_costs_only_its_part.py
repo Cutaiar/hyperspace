@@ -402,13 +402,13 @@ def test_a_raising_view_falls_back_to_its_ground_and_the_rest_are_drawn(ctx, mon
 
     from hyperspace.fx import FxChain
 
-    want_hands = run(ctx, rig(ctx, dim=0.5), views(ctx, S_(scene=False)))[0]
+    want_hands = run(ctx, rig(ctx, dim=0.5), views(ctx, S_(picture=False)))[0]
     r = rig(ctx, dim=0.5)
     with monkeypatch.context() as m:
         # the frame's effects run one pass each (`FxChain.run_one`)
         m.setattr(FxChain, "run_one",
                   lambda self, *a: (_ for _ in ()).throw(RuntimeError("chain")))
-        broken, hands_only = run(ctx, r, (vs := views(ctx, S_(), S_(scene=False))))
+        broken, hands_only = run(ctx, r, (vs := views(ctx, S_(), S_(picture=False))))
         assert vs[0].error == "shown(warp.1): RuntimeError: chain" and vs[1].error == ""
         assert np.array_equal(broken, want_hands) and np.array_equal(hands_only, want_hands)
         win = fbo(ctx)

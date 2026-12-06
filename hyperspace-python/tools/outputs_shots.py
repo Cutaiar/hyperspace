@@ -127,7 +127,7 @@ def compose(ctx) -> Path:
     (the frame's size) and a square projector, letterboxed and at 60%."""
     S = O.Switches
     rows = [("scene + hands", S()), ("scene only", S(hands=False)),
-            ("hands only", S(scene=False))]
+            ("hands only", S(picture=False))]
     side = 400
     pad, head, foot = 16, 30, 26
     title = _font(18)
