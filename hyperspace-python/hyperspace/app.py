@@ -1840,10 +1840,10 @@ def _space_of(h: Host, reg, sid: str) -> None:
     shape = _shape_of(h.world, sid)
     dive = _dive_of(sh)
     if dive is not None and dive.shape is not None and dive.shape != int(sh.form):
-        dive.reset()                     # another shape: the dive starts over
+        fractal.leave(sh)                # another shape: the dive starts over
     if dive is None or fractal.spec_of(sh.form) is None:
         if dive is not None and dive.inside:
-            dive.reset()
+            fractal.leave(sh)
         if shape is not None and not shape[1].bounded:
             shape[0].to_object(sid, np.eye(4), sh.pose)
         return
@@ -1888,14 +1888,14 @@ def _crosses_out(view, box, off, sid: str) -> bool:
     nothing."""
     sh = shape_of(view, sid)
     d = sh.dive
-    held = (sh.pose, sh.turned, d.z, d.w, d.seen, d.settled,
+    held = (sh.pose, sh.turned, d.seen, d.settled,
             np.array(getattr(d, "frame", np.zeros(4)), dtype=np.float64))
     try:
         fractal.centre(sh, None, off, eye=view)
         return not fractal.wants_inside(sh, box, shapeframe.drawn_offset(sh))
     finally:
         sh.pose, sh.turned = held[0], held[1]
-        d.z, d.w, d.seen, d.settled, d.frame = held[2:]
+        d.seen, d.settled, d.frame = held[2:]
 
 
 def _dive_of(shape):

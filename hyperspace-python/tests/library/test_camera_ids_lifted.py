@@ -38,7 +38,7 @@ def _nineteen(**over):
 
 def test_a_nineteen_gives_each_scene_its_camera_wired_in_with_its_eyes_values():
     out = loadables.migrate(_nineteen()).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/25"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/26"
     sec = out["graph"]
     assert sec["nodes"] == [{"kind": "scene", "instance": 2}, {"kind": "camera"},
                             {"kind": "camera", "instance": 2}]

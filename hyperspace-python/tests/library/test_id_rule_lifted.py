@@ -49,7 +49,7 @@ def _fourteen():
 def test_a_fourteen_names_every_id_rule_node_and_its_params_by_the_rule():
     fwd = M.forward(_fourteen(), {})
     out = fwd.doc
-    assert out["schema"] == M.SAVE_SCHEMA == schema.SAVE_SCHEMA == "hyperspace.loadable/25"
+    assert out["schema"] == M.SAVE_SCHEMA == schema.SAVE_SCHEMA == "hyperspace.loadable/26"
     sec = out["graph"]
     # an entry names no node; hands 1, every old frame's, is given its own
     # and the scene its camera (`cameraids`)

@@ -51,7 +51,7 @@ def _fifteen():
 
 def test_a_fifteen_names_every_effect_node_its_params_and_its_slots_by_the_rule():
     out = M.forward(_fifteen(), {}).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/25"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/26"
     sec = out["graph"]
     # an entry names no node; hands 1, every old frame's, is given its own
     # and the scene its camera (`cameraids`)

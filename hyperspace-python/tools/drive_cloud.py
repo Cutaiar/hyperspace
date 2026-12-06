@@ -22,7 +22,7 @@ def script(d, panel):
     reg["shape.1.scale"].set_value(0.6)
     reg["cloud.scale"].set_value(0.12)
     reg["cloud.size"].set_value(2.0)
-    reg["cloud.yaw"].set_value(0.6)
+    reg["cloud.1.orientation.y"].set_value(0.6)
     yield from d.wait(40)
     print("add:", e.add_node("instances"), e.added)     # its copies: an instancing node
     print("unwire:", e.unwire("rout:cloud", "rin:scene/geometry"))

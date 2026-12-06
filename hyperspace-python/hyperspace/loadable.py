@@ -1,8 +1,8 @@
 """The loadable patch: one file that holds everything a performance moment is.
-A save writes ``hyperspace.loadable/25`` (`SAVE_SCHEMA`), and a load reads
+A save writes ``hyperspace.loadable/26`` (`SAVE_SCHEMA`), and a load reads
 that schema only.
 
-  {"schema": "hyperspace.loadable/25", "name": "TRIP", "note": "…",
+  {"schema": "hyperspace.loadable/26", "name": "TRIP", "note": "…",
    "values": {id: base, …},            the patch part (params.PARTS)
    "routes": [row, …],                 the performer rows (routing.Binding)
    "desk":   [row, …],                 the APC40's patch layer (routing.Binding)
@@ -119,6 +119,8 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from . import (
     apc40,
     fractal,
@@ -218,6 +220,9 @@ SPIN_LAYERS = "layers"
 # (`fractal.Dive.to_json`), in the shape's state. Optional: written only
 # while the view is inside a fractal
 DIVE_KEY = "dive"
+# inside a fractal, the space's own turn (`ShapeState.dive_turn`), a 3×3 row by
+# row, in each shape's state while it is not the identity
+DIVE_TURN_KEY = "dive_turn"
 # a fractal's own settings — the shape panel's fractal rows, Detail,
 # Reach and Near (`<shape>.frac_detail`, `.frac_far`, `.frac_near`), and
 # Dive (`<shape>.frac_dive`), `{"detail", "far", "near", "dive"}`, in each
@@ -1307,6 +1312,8 @@ class LoadedPatch:
         #     something only under the camera it was made with
         for sid in self._shapes():
             dive_note = self._land_dive(shape_state(doc, sid).get(DIVE_KEY), sid)
+            dive_note = self._land_dive_turn(shape_state(doc, sid).get(DIVE_TURN_KEY),
+                                             sid) or dive_note
             if dive_note:
                 notes.append(f"{sid}: {dive_note}" if sid != SHAPE else dive_note)
             more = self._land_fractal(shape_state(doc, sid).get(FRACTAL_KEY), sid)
@@ -1477,6 +1484,9 @@ class LoadedPatch:
             dive = self._dive_part(sid)
             if dive is not None:
                 own[DIVE_KEY] = dive
+            D = fractal.dive_turn(shape)
+            if not np.array_equal(D, np.eye(3)):
+                own[DIVE_TURN_KEY] = [float(x) for x in D.ravel()]
             state[sid] = own
         if state:
             doc[STATE_KEY] = state
@@ -1552,15 +1562,42 @@ class LoadedPatch:
             return None
         if fractal.spec_of(vd[0].form) is None:
             return None
-        return vd[1].to_json(SHAPES[int(vd[0].form)].name)
+        return vd[1].to_json(SHAPES[int(vd[0].form)].name, float(vd[0].pose.position[3]))
 
     def _land_dive(self, doc, sid: str) -> str:
         """The file's dive onto shape `sid`'s (`fractal.Dive.from_json`): the
-        top when it names none; what was refused, said."""
+        top when it names none; what was refused, said. The place along the
+        fourth axis it carries goes onto the shape's pose while it lands
+        inside, else that place is 0."""
         vd = self._view_dive(sid)
         if vd is None:
             return ""
+        said = self._dive_into(doc, sid, *vd)
+        fractal.set_w(vd[0], fractal.w_of(doc) if vd[1].inside else 0.0)
+        return said
+
+    def _land_dive_turn(self, doc, sid: str) -> str:
+        """The file's space turn onto shape `sid` (`ShapeState.dive_turn`)
+        while its dive landed inside, else the identity; one that is no turn
+        is refused, said."""
+        vd = self._view_dive(sid)
+        if vd is None or not hasattr(vd[0], "dive_turn"):
+            return ""
         shape, dive = vd
+        shape.dive_turn = np.eye(3)
+        if doc is None or not dive.inside:
+            return ""
+        D = (np.asarray(doc, dtype=np.float64).reshape(3, 3)
+             if isinstance(doc, list) and len(doc) == 9
+             and all(isinstance(x, (int, float)) and not isinstance(x, bool)
+                     and math.isfinite(x) for x in doc) else None)
+        if (D is None or not np.allclose(D @ D.T, np.eye(3), atol=1e-6)
+                or np.linalg.det(D) <= 0.0):
+            return "the saved dive's turn is no turn; the space unturned"
+        shape.dive_turn = D
+        return ""
+
+    def _dive_into(self, doc, sid: str, shape, dive) -> str:
         # the shape drawn now, or the one this load landed (the param's base:
         # a route may hold the live shape elsewhere) — a dive is saved for the
         # shape drawn, and lands on whichever of the two it names

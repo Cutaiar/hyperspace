@@ -83,6 +83,7 @@ from . import (
     analyzerids,
     backdrops,
     cameraids,
+    diveids,
     handmaskids,
     idrule,
     instanceids,
@@ -195,7 +196,11 @@ TWENTY_FOUR = 24
 # `pan.*`, a shape's spin saved as its quaternion pair (`poseids`)
 TWENTY_FIVE_SCHEMA = f"{LOADABLE_KIND}/25"
 TWENTY_FIVE = 25
-SAVE_SCHEMA = TWENTY_FIVE_SCHEMA
+# `/26`: a saved dive's place along z and its turn in its shape's pose params
+# (`diveids`)
+TWENTY_SIX_SCHEMA = f"{LOADABLE_KIND}/26"
+TWENTY_SIX = 26
+SAVE_SCHEMA = TWENTY_SIX_SCHEMA
 # an old section's first backdrop, which an effect placed after the scene sat after
 OLD_BACKDROP = "backdrop"
 # the keys `/10` retired: the module labels and the desk templates
@@ -3672,4 +3677,8 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
         doc = poseids.document(slotids.document(doc))
         from_show = {poseids.rename(slotids.rename(k)) for k in from_show}
         doc = {**doc, "schema": TWENTY_FIVE_SCHEMA}
+    if version is None or version < TWENTY_SIX:
+        # a saved dive's place and turn its shape's pose, last
+        doc = diveids.document(doc)
+        doc = {**doc, "schema": TWENTY_SIX_SCHEMA}
     return Forward(doc, tuple(notes), tuple(migrate_notes), migrated, frozenset(from_show))

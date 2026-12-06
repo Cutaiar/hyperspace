@@ -124,7 +124,7 @@ def test_a_loadable_twenty_two_names_the_picture_in_every_reference_and_nowhere_
     doc = _scaled_twenty_two()
     got = loadables.migrate(copy.deepcopy(doc))
     out = got.doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/25"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/26"
     assert out["routes"][0]["scale"] == "output.1.picture"
     assert out["macros"]["macro.1"]["subs"][0]["base"] == "output.2.picture"
     assert (out["name"], out["note"], out["macros"]["macro.1"]["label"]) == (

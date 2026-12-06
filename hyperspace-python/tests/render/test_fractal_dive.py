@@ -56,12 +56,12 @@ def _reg(s: ViewState):
 def _world(s: ViewState) -> np.ndarray:
     """Where the frame's points are in the world, each rounded to a key."""
     _, P, _, _ = fractal.frame(fractal.spec_of(s.form), s, WD, HT)
-    q = max(s.zoom, 1e-3) * P + np.array([s.pan[0], -s.pan[1], 0.0])
+    q = max(s.zoom, 1e-3) * P + fractal.place(s)[:3]
     return np.unique(np.round(q, 6), axis=0)
 
 
 def _p(s) -> np.ndarray:
-    return np.array([s.pan[0], -s.pan[1], s.dive.z, s.dive.w])
+    return fractal.place(s)
 
 
 def _rooted(spec, x: np.ndarray, was: list[int], now: list[int]) -> np.ndarray:
@@ -317,7 +317,7 @@ def test_a_long_dive_of_hundreds_of_levels_stays_finite_and_never_jumps(name):
     assert fractal.SETTLE_ON == "cell"
     s = _long_dive(name, 300)
     assert len(s.dive.path) >= 298
-    assert max(abs(s.pan[0]), abs(s.pan[1]), abs(s.dive.z), abs(s.dive.w)) < 11.0
+    assert max(abs(s.pan[0]), abs(s.pan[1]), abs(s.depth), abs(s.pose.position[3])) < 11.0
     spec = fractal.spec_of(s.form)
     g, P, _, pd = fractal.frame(spec, s, WD, HT)
     assert g["m"] > 100 and np.isfinite(P).all() and np.isfinite(pd).all()
@@ -397,7 +397,7 @@ def test_a_shape_that_is_no_fractal_is_left_alone():
     s = ShapeState.at(form=3, zoom=37.0)
     s.pan = [1.5, -2.0]
     s.reroot()
-    assert (s.zoom, s.pan, s.dive.path, s.dive.z) == (37.0, [1.5, -2.0], [], 0.0)
+    assert (s.zoom, s.pan, s.dive.path, s.depth) == (37.0, [1.5, -2.0], [], 0.0)
     assert fractal.spec_of(3) is None
 
     # switching to it leaves the space
@@ -523,7 +523,7 @@ def test_all_the_way_out_is_the_whole_shape_centred(name):
     for _ in range(400):
         s.zoom /= 1.05
         s.reroot()
-    assert not s.dive.path and s.dive.z == 0.0
+    assert not s.dive.path and s.depth == 0.0
     assert s.zoom < 1.0 and np.allclose(s.pan, 0.0, atol=1e-9)
 
 

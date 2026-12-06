@@ -40,7 +40,7 @@ def test_each_backdrop_is_a_composite_numbered_past_the_documents_own():
                              "nodes": ["render:backdrop"]}])
     fwd = M.forward(doc, {})
     out = fwd.doc
-    assert out["schema"] == M.SAVE_SCHEMA == schema.SAVE_SCHEMA == "hyperspace.loadable/25"
+    assert out["schema"] == M.SAVE_SCHEMA == schema.SAVE_SCHEMA == "hyperspace.loadable/26"
     assert fwd.migrated == M.BACKDROPS_MIGRATED_NOTE.format(old="hyperspace.loadable/13",
                                                             new=M.SAVE_SCHEMA)
     sec = out["graph"]

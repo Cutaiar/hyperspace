@@ -39,7 +39,7 @@ def _seventeen():
 def test_a_seventeen_names_the_shape_and_its_params_and_keeps_its_state_in_the_shape():
     got = loadables.migrate(_seventeen())
     out = got.doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/25"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/26"
     assert out["values"] == {"shape.1.form": 3, "shape.1.bright": 0.5, "shape.1.scale": 1.5,
                              "shape.1.position.x": 0.25, "shape.1.position.y": -0.5,
                              "shape.1.orientation.x": 0.0, "shape.1.orientation.y": 0.2,
