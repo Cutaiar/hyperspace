@@ -19,8 +19,10 @@ Node kinds:
   scene, the hands' layer, or both. There is one node per instance
   (`hands.1`, `hands.2`), solid or as lines. The point cloud (`PointCloud`,
   kind `cloud`, the patch's own node, `CloudAt`) draws the points of the
-  cloud device it names, solid, posed and copied as the shape, where a wire
-  puts it into a scene.
+  cloud device it names, solid, posed as the shape, where a wire puts it
+  into a scene. An instancing node (`Instances`, kind `instances`,
+  `InstancesAt`) takes the shape or a cloud and is geometry itself: their
+  copies, in a scene in that geometry's place.
 - **Scene** (`Scene`): any number of geometries into one colour + depth
   target (`render.SceneTarget`): the solid geometry first (the hands,
   depth written), then the sorted see-through shape, depth-tested against
@@ -130,7 +132,7 @@ import numpy as np
 from . import crops as _crops
 from . import fx as _fx
 from .field import SHAPE_EXTENT
-from .geometry import EYE_NEAR, eye_matrix, turn_matrix
+from .geometry import EYE_NEAR, eye_matrix, posed_model, turn_matrix
 from .outputs import View
 from .view import (
     BODYMASK_FEATHER,
@@ -141,15 +143,15 @@ from .view import (
     DELAY_BEATS,
     DELAY_EVERY,
     GRAPH_WORDS,
-    HANDMASK_EYES,
     HANDMASK_FEATHER,
     HANDMASK_GROW,
     HANDS_KIND,
     ID_RULE_KINDS,
+    INSTANCES_KIND,
     KEY_RAMPS,
     MATTE_FEATHER,
     MATTE_FROM,
-    PATTERN,
+    ONE_COPY,
     PATTERN_KIND,
     RESIZE_ASPECTS,
     RESIZE_FILTERS,
@@ -159,7 +161,6 @@ from .view import (
     SEGMENT_LEARN,
     SEGMENT_MODES,
     SEGMENT_QUALITY,
-    SHAPE,
     SHAPE_KIND,
     BodyMaskState,
     CameraState,
@@ -167,6 +168,7 @@ from .view import (
     CutState,
     DelayState,
     HandMaskState,
+    InstancesState,
     KeyState,
     MatteState,
     ResizeState,
@@ -176,8 +178,8 @@ from .view import (
     node_name,
     node_owner,  # noqa: F401 — re-exported (patches, graphview)
     pattern_of,
-    scene_camera,
 )
+from .world import aligned
 
 # port types: a colour picture at the frame's size, a one-channel mask at
 # its maker's size, or draw calls (a geometry, drawn by its scene or layer).
@@ -1032,8 +1034,9 @@ class CloudAt:
     """A point-cloud node the loadable patch's graph adds: a shape with only
     vertices — the latest points of the cloud
     device it names (`device`, a role, picked by hand on its node: "" none),
-    drawn where it is wired (`cloud → scene.geometry`), posed and copied as
-    the shape is (`cloud.<n>.*`, values, not the graph) — `cloud.1`,
+    drawn where it is wired (`cloud → scene.geometry`), posed as the shape
+    is (`cloud.<n>.*`, values, not the graph) and copied by an instancing
+    node wired after it — `cloud.1`,
     `cloud.2` …. `crop`: the patch's crop quads for that device
     (`crops.py`, `"crop": [...]`, written only when there are any), which
     the device applies to its depth while this patch is on air
@@ -1276,6 +1279,39 @@ def _camera_entry(e: dict) -> CameraAt:
 NODE_KINDS[CAMERA_KIND] = _camera_entry
 
 
+@dataclass(frozen=True)
+class InstancesAt:
+    """An instancing node the loadable patch's graph adds: the copies of the
+    geometry wired into its `geometry` (a shape or a point cloud), itself
+    geometry a scene draws — how many and how laid out and moving are its
+    values (`instances.<n>.*`), never the entry. `instances.1`,
+    `instances.2` …"""
+
+    n: int = 1
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.n, int) or isinstance(self.n, bool) or self.n < 1:
+            raise ValueError(f"instances instance {self.n!r}: a whole number from 1")
+
+    @property
+    def name(self) -> str:
+        return node_name(INSTANCES_KIND, self.n)
+
+    def to_json(self) -> dict:
+        d: dict[str, Any] = {"kind": INSTANCES_KIND}
+        if self.n != 1:
+            d["instance"] = self.n
+        return d
+
+
+def _instances_entry(e: dict) -> InstancesAt:
+    _entry_keys(e, INSTANCES_KIND, ("instance",))
+    return InstancesAt(_instance(e))
+
+
+NODE_KINDS[INSTANCES_KIND] = _instances_entry
+
+
 # ---------------------------------------------------------------- the wired frame
 #
 # A section that says `"frame": "wired"` holds the whole frame in its wires
@@ -1332,14 +1368,14 @@ DEPTH_TAKES = ("{dst} takes the scene's depth (scene.depth), for the hands laid 
 LAYER_TAKES_HANDS = "{dst} takes a hands node (hands.1, hands.2 …): the hands it draws"
 BODYMASK_TAKES_CLOUD = ("{dst} takes a point cloud (cloud.1, cloud.2 …): the body fitted "
                         "to its points")
-ONE_SHAPE = "{name}: a frame holds one shape, shape.1"
-ONE_PATTERN = "{name}: a frame holds one faces pattern, pattern.1"
-# the pattern's media layer's input
-PATTERN_MEDIA = f"{PATTERN}.media"
+INSTANCES_TAKES = ("{dst} takes a shape or a point cloud (shape.1, cloud.1 …): the "
+                   "geometry it copies")
 SCENE_TAKES_CAMERA = ("{dst} takes a camera (camera.1, camera.2 …): what the scene is "
                       "seen through")
 HANDMASK_TAKES_HANDS = ("{dst} takes a hands node (hands.1, hands.2 …): the fingertips its "
                         "polygon is made of")
+HANDMASK_TAKES_CAMERA = ("{dst} takes a camera (camera.1, camera.2 …): what the fingertips are "
+                         "seen through")
 
 
 # the frame kinds whose instance past the first is declared by its entry: the
@@ -1513,7 +1549,7 @@ def window_ports(wires, n: int, bus_cuts: BusCuts | None = None) -> dict[str, Wi
 # `output.canvas`); any other node's its own id (`param_prefix`). An id-rule node's, an
 # effect's, a hands node's and a channel's params are `<node id>.<key>`
 # (`node_owner`)
-# DEBT: world-first-instance-is-special
+# DEBT: first-scene-is-named-bare
 PARAM_PREFIX = {CANVAS: "output.canvas"}
 
 
@@ -1669,27 +1705,42 @@ class SceneAt(_FrameAt):
 
 
 @dataclass(frozen=True)
-class ShapeAt(_FrameAt):
-    """The polytope, `shape.1` by the id rule (a frame holds one), its faces
-    the pattern or what is wired into `faces`."""
+class _NumberedFrameAt(_FrameAt):
+    """A frame node by the id rule, `<kind>.<n>` from 1, any number of them:
+    declared by a wire naming it, its entry (`{"kind": <kind>, "instance":
+    n}`, no `instance` for 1) what keeps it while it is unwired."""
 
-    KIND: ClassVar[str] = SHAPE_KIND
+    n: int = 1
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.n, int) or isinstance(self.n, bool) or self.n < 1:
+            raise ValueError(f"{self.KIND} instance {self.n!r}: a whole number from 1")
 
     @property
     def name(self) -> str:
-        return SHAPE
+        return node_name(self.KIND, self.n)
+
+    def to_json(self) -> dict:
+        d: dict[str, Any] = {"kind": self.KIND}
+        if self.n != 1:
+            d["instance"] = self.n
+        return d
 
 
 @dataclass(frozen=True)
-class PatternAt(_FrameAt):
-    """The faces pattern, `pattern.1` by the id rule (a frame holds one), and
-    its media layer's input, `pattern.1.media`."""
+class ShapeAt(_NumberedFrameAt):
+    """A polytope, `shape.<n>`, its faces the pattern or what is wired into
+    `faces`; its state its own (`view.ShapeState` under its id)."""
+
+    KIND: ClassVar[str] = SHAPE_KIND
+
+
+@dataclass(frozen=True)
+class PatternAt(_NumberedFrameAt):
+    """A faces pattern, `pattern.<n>`, and its media layer's input,
+    `pattern.<n>.media`; its state its own (`view.PatternState` under its id)."""
 
     KIND: ClassVar[str] = PATTERN_KIND
-
-    @property
-    def name(self) -> str:
-        return PATTERN
 
 
 @dataclass(frozen=True)
@@ -1750,23 +1801,16 @@ class SlotAt:
         return slot_name(self.effect, self.k)
 
 
-def _frame_entry(cls):
-    def read(e: dict) -> _FrameAt:
-        _entry_keys(e, cls.KIND, ())
-        return cls()
-    return read
 
 
 def _picture_entry(cls):
-    def read(e: dict) -> _HandsPictureAt:
+    def read(e: dict) -> _FrameAt:
         _entry_keys(e, cls.KIND, ("instance",))
         return cls(_instance(e))
     return read
 
 
-for _cls in (ShapeAt, PatternAt):
-    NODE_KINDS[_cls.KIND] = _frame_entry(_cls)
-for _cls in (LayerAt, GuideAt, SceneAt):
+for _cls in (LayerAt, GuideAt, SceneAt, ShapeAt, PatternAt):
     NODE_KINDS[_cls.KIND] = _picture_entry(_cls)
 del _cls
 
@@ -1775,7 +1819,8 @@ del _cls
 # but a wire of a wired frame naming one of those declares it. (An effect's
 # slots are its entry's `slots`, `_WireCtx.slots`, never an entry of their own)
 DECLARED = ("composite", "switch", "delay", "resize", "matte",
-            "cut", "segment", "cloud", "handmask", "bodymask", CAMERA_KIND, *FRAME_KINDS)
+            "cut", "segment", "cloud", "handmask", "bodymask", CAMERA_KIND, INSTANCES_KIND,
+            *FRAME_KINDS)
 
 
 @dataclass
@@ -1813,6 +1858,8 @@ class _WireCtx:
     bodymasks: frozenset[str] = frozenset()
     # the cameras declared (their names)
     cameras: frozenset[str] = frozenset()
+    # the instancing nodes declared (their names)
+    instancers: frozenset[str] = frozenset()
     # the scenes declared (`scene` by a wire, `scene.<n>` by an entry)
     scenes: frozenset[str] = frozenset({"scene"})
 
@@ -1823,7 +1870,8 @@ class _WireCtx:
                 "resize": self.resizes, "matte": self.mattes,
                 "cut": self.cuts, "segment": self.segments,
                 "cloud": self.clouds, "handmask": self.handmasks, "bodymask": self.bodymasks,
-                CAMERA_KIND: self.cameras, "scene": self.scenes}.get(kind, frozenset())
+                CAMERA_KIND: self.cameras, INSTANCES_KIND: self.instancers,
+                "scene": self.scenes}.get(kind, frozenset())
 
 
 # the words for a wired frame's loop (`loop_words`): which drawn wire it
@@ -1860,7 +1908,9 @@ WIRED_MAKES = {"scene": IMAGE, "shape": GEOMETRY, "hands": GEOMETRY, "layer": IM
                # the body mask: the polygon its cloud's fitted body makes, a mask
                "bodymask": MASK,
                # a camera: what the scene its wire goes into is seen through
-               CAMERA_KIND: CAMERA}
+               CAMERA_KIND: CAMERA,
+               # an instancing node: the copies of its geometry, geometry
+               INSTANCES_KIND: GEOMETRY}
 # every edge a port — a layer's and a guide's hands, a composite's and an
 # output's depth
 WIRED_TAKES: dict[str, dict[str, str]] = {
@@ -1879,10 +1929,12 @@ WIRED_TAKES: dict[str, dict[str, str]] = {
     "segment": {"image": IMAGE}, **{k: {} for k in SEGMENT_PINS},
     "cloud": {},
     # the hand mask takes a hands node (its fingertips), as a hands layer does
-    "handmask": {"hands": GEOMETRY},
+    "handmask": {"hands": GEOMETRY, "camera": CAMERA},
     # the body mask takes a point cloud (the body fitted to it)
     "bodymask": {"cloud": GEOMETRY},
     CAMERA_KIND: {},
+    # an instancing node takes the geometry it copies (a shape or a cloud)
+    INSTANCES_KIND: {"geometry": GEOMETRY},
 }
 WIRED_TO_WORDS = ("output.1 …, output.all (image, hands, guide, depth), canvas.image, "
                   "scene.geometry, scene.camera, "
@@ -1890,13 +1942,13 @@ WIRED_TO_WORDS = ("output.1 …, output.all (image, hands, guide, depth), canvas
                   "hands.1.guide.hands …, "
                   "pattern.1.media, an effect's or its slot's image or aux, a composite's under "
                   "/ over / depth, a switch's in1 … in8, a delay's, a resize's, a "
-                  "matte's or a segment's image, a cut's image / mask, a hand mask's hands or a body mask's "
-                  "cloud")
+                  "matte's or a segment's image, a cut's image / mask, a hand mask's hands, a body "
+                  "mask's cloud or an instancing node's geometry")
 WIRED_FROM_WORDS = ("scene, scene.cover, scene.depth, shape.1, hands.1 …, hands.1.layer …, "
                     "hands.1.guide …, pattern.1, "
                     "an effect, an effect's slot (acid.1.slot.2 …), a composite, a switch, "
                     "a delay, a resize, a matte, a cut, segment.1.fg / .bg / .mask, a hand mask, "
-                    "a body mask, a camera (camera.1 …), "
+                    "a body mask, a camera (camera.1 …), an instancing node (instances.1 …), "
                     "a channel (channel.a …) or ground")
 # a picture into a mask port is refused with the converter's name; a mask
 # is promoted to a picture where one is taken, never the reverse
@@ -1969,8 +2021,11 @@ def wire_error(w: Wire, ctx: _WireCtx | None = None) -> str | None:
         return HANDMASK_TAKES_HANDS.format(dst=w.dst)
     if kind == "bodymask" and port == "cloud" and src_kind != "cloud":
         return BODYMASK_TAKES_CLOUD.format(dst=w.dst)
+    if kind == INSTANCES_KIND and port == "geometry" and src_kind not in (SHAPE_KIND, "cloud"):
+        return INSTANCES_TAKES.format(dst=w.dst)
     if want == CAMERA and makes != CAMERA:
-        return SCENE_TAKES_CAMERA.format(dst=w.dst)
+        return (HANDMASK_TAKES_CAMERA if kind == "handmask" else SCENE_TAKES_CAMERA).format(
+            dst=w.dst)
     if makes == GEOMETRY and want != GEOMETRY and kind != "output":
         return GEOMETRY_INTO_SCENE.format(src=w.src)
     if makes == IMAGE and want == MASK:
@@ -1985,10 +2040,6 @@ def wire_error(w: Wire, ctx: _WireCtx | None = None) -> str | None:
     if makes != want and not (makes in (MASK, FIELD) and want == IMAGE) and want != STACK:
         return f"{w.src} makes {TYPE_WORDS[makes]}, {w.dst} takes {TYPE_WORDS[want]}"
     for name, k in ((w.src, src_kind), (node, kind)):
-        if k == SHAPE_KIND and name != SHAPE:
-            return ONE_SHAPE.format(name=name)
-        if k == PATTERN_KIND and name != PATTERN:
-            return ONE_PATTERN.format(name=name)
         if k == "slot":
             # a slot is its effect's, declared by the effect's entry
             effect, n = split_slot(name)
@@ -2256,6 +2307,11 @@ class GraphSpec:
         return self._of(CAMERA_KIND)
 
     @property
+    def instancers(self) -> tuple[InstancesAt, ...]:
+        """The instancing nodes the section adds, by instance."""
+        return self._of(INSTANCES_KIND)
+
+    @property
     def handmasks(self) -> tuple[HandMaskAt, ...]:
         """The hand masks the section adds, by instance."""
         return self._of("handmask")
@@ -2459,6 +2515,7 @@ def read_graph(section: Any, effects: set[str] | frozenset[str] | None = None) -
                    handmasks=frozenset(x.name for x in spec.handmasks),
                    bodymasks=frozenset(x.name for x in spec.bodymasks),
                    cameras=frozenset(x.name for x in spec.cameras),
+                   instancers=frozenset(x.name for x in spec.instancers),
                    slots=frozenset(x.name for x in spec.slots),
                    scenes=frozenset({"scene", *(x.name for x in spec.scenes)}))
     raw_wires = section.get("wires")
@@ -2503,7 +2560,7 @@ def _through_missing(raw: Any, ctx: _WireCtx, wires: tuple[Wire, ...],
     every, _ = _read_wires(raw, replace(ctx, effects=None))
     probe = replace(spec, wires=every)
     found = [*run_back(probe, f"{ALL_OUTPUTS}.image"),
-             *run_of(probe, PATTERN, f"{SHAPE}.faces")]
+             *(e for p, f in _faces_ends(probe) for e in run_of(probe, p, f))]
     missing = {e for e in found if split_instance(e)[0] not in files}
     if not missing:
         return wires, notes
@@ -2654,6 +2711,16 @@ def run_back(spec: GraphSpec, end: str) -> tuple[str, ...]:
     return tuple(run)
 
 
+def _faces_ends(spec: GraphSpec) -> list[tuple[str, str]]:
+    """Each (pattern, shape's faces port) pair section `spec`'s wires name:
+    the runs a faces' chain may be (`run_of`)."""
+    names = {n for w in spec.all_wires() for n in (w.src, w.node)}
+    of = {n: m.group(1) for n in names if (m := _ID_RULE.fullmatch(n)) is not None}
+    return [(p, f"{s}.faces")
+            for p in sorted(n for n, k in of.items() if k == PATTERN_KIND)
+            for s in sorted(n for n, k in of.items() if k == SHAPE_KIND)]
+
+
 def run_of(spec: GraphSpec, head: str = "frame", end: str = "fx.image") -> tuple[str, ...]:
     """The effects wired one after another from `head` to the input `end`,
     in order: `("acid", "wobble")` for `frame → acid → wobble →
@@ -2769,7 +2836,7 @@ def hands_words(wiring: Wiring, sw, n: int = 1, bus_cuts: BusCuts | None = None)
     inside = in_scene_hands(w)
     thru = through_of(w, n, bus_cuts)
     ports = output_ports(w, n, bus_cuts)
-    if (inside and sw.scene and ports["image"] is not None
+    if (inside and sw.picture and ports["image"] is not None
             and not (thru is not None and thru[1] is None)):
         # the scene holds the hands whatever this window's hands mute says
         # (that mute then mutes only the guide)
@@ -2963,7 +3030,7 @@ class Frame:
     `Renderer._draw_frame` settled before evaluation (the frame's size
     under the cap, the first output's target to bind again after a
     failure, the chain's state), and what the nodes fill in as they run
-    (the cover, the hands' layer, the readout, each end's frame texture
+    (the hands' layer, the readout, each end's frame texture
     — `frames`, by the `Shown` end's name —, the failures, `stats`, each
     node's per-frame `data`).
 
@@ -2991,7 +3058,6 @@ class Frame:
     fx_on: bool = False
     stats: dict = field(default_factory=dict)
     # filled by the nodes
-    cover: moderngl.Texture | None = None
     hands: bool = False                      # the hands' layer drew (a hand shows)
     readout: moderngl.Texture | None = None
     # the `Ghost` whose `readout` is: the hands node that split it out
@@ -3220,7 +3286,7 @@ class Node:
 # ---------------------------------------------------------------- geometry
 
 class Shape(Node):
-    """The 4D shape (`Renderer.draw_scene`): the faces, the edges, the
+    """The 4D shape (`Renderer.draw_shape`): the faces, the edges, the
     points, instanced, painter-sorted, in the shared camera — see-through:
     depth-tested against the solid geometry already drawn, its visible
     surface written after. `draw` draws into whatever is bound — clearing
@@ -3276,10 +3342,12 @@ class Shape(Node):
         at = frame.at(self.size_for("faces", frame))
         return src if src.reads(at) else None
 
-    def pattern(self) -> PatternNode | None:
+    def pattern(self, frame: Frame | None = None) -> PatternNode | None:
         """The pattern node the faces' wires lead back to:
         straight, or through effects and their slots, switches and composites —
-        whatever reads it on the way — or None."""
+        whatever reads it on the way — or None. In a frame a switch is followed
+        through the input it picks (`SwitchNode.selected`), as `faces` follows
+        it; without one, through each of its inputs."""
         todo, seen = [self.inputs.get("faces")], set()
         while todo:
             n = todo.pop()
@@ -3288,32 +3356,46 @@ class Shape(Node):
             seen.add(id(n))
             if isinstance(n, PatternNode):
                 return n
+            if isinstance(n, SwitchNode) and frame is not None:
+                todo.append(n.selected(frame))
+                continue
             todo.extend(v for _, v in sorted(n.inputs.items(), reverse=True))
         return None
 
     def prepare(self, frame: Frame) -> None:
-        r = frame.r
-        # seen by a second scene this frame, the faces' picture
-        # painted for the first is handed to its pass too, not painted again
+        """This frame's faces, this shape's own (`_hand`): its picture
+        painted into its own target, its pattern's layer, whether they are
+        plain and the pattern node they read. Seen by a second scene this
+        frame, the faces made for the first are handed to its pass too, not
+        painted again."""
         key = self.name + "#prepared"
-        got = frame.root.data.get(key)
-        if got is not None:
-            r._pic, r._face_layer, r._face_plain = got
+        if key in frame.root.data:
+            self._hand(frame)
             return
+        r = frame.r
         try:
             self._prepare(frame)
         finally:
-            frame.root.data[key] = (r._pic, r._face_layer, r._face_plain)
+            frame.root.data[key] = (r._pic, r._face_layer, r._face_plain, r._face_pattern)
+
+    def _hand(self, frame: Frame) -> None:
+        """This frame's faces (`prepare`) handed to the scene pass, for this
+        shape's draw."""
+        got = frame.root.data.get(self.name + "#prepared")
+        if got is not None:
+            r = frame.r
+            r._pic, r._face_layer, r._face_plain, r._face_pattern = got
 
     def _prepare(self, frame: Frame) -> None:
         r = frame.r
-        pattern = self.pattern()
+        pattern = self.pattern(frame)
         r._face_layer = None
         r._face_plain = self.inputs.get("faces") is None
+        r._face_pattern = pattern.name if isinstance(pattern, PatternNode) else None
         try:
             # (the layer read only for faces that draw: a channel nothing
             # shows is not read)
-            if isinstance(pattern, PatternNode) and _faces_on(frame.s):
+            if isinstance(pattern, PatternNode) and _faces_on(frame.s, self.name):
                 r._face_layer = pattern.layer(frame)
             src = self.faces(frame)
         except Exception as e:  # noqa: BLE001 — the faces' picture must not take the frame down
@@ -3326,37 +3408,52 @@ class Shape(Node):
 
             def paint(dst: moderngl.Framebuffer, src: Node = src, at: Frame = at) -> None:
                 src.paint(at, dst)
-        r._pic = r._face_picture(frame.s, frame.t, paint)
+        r._pic = r._face_picture(frame.s, frame.t, paint, self.name)
 
     def posed(self, frame: Frame):
-        """This frame's pose of the shape (`Renderer.pose_shape`): its 4D turn, projection and sort, made on the first ask of
-        a frame at this size and kept for every scene that sees it."""
-        key = (self.name + "#posed", frame.w, frame.h)
+        """This frame's pose of the shape (`Renderer.pose_shape`) for the
+        camera it is drawn through (`seen_by`): its 4D turn and projection,
+        and its painter sort, depth cue and a fractal's cull, which are that
+        camera's. Made on the first ask of a frame at this size through
+        that camera and kept for every scene that sees it through it."""
+        cam = seen_by(frame, self)
+        key = (self.name + "#posed", frame.w, frame.h, id(cam))
         got = frame.root.data.get(key)
         if got is None:
             got = frame.root.data[key] = frame.r.pose_shape(frame.s, frame.w, frame.h,
-                                                            frame.dpr, frame.t)
+                                                            frame.dpr, frame.t, cam, self.name)
             frame.stats["posed"] = frame.stats.get("posed", 0) + 1
         return got
 
-    def draw(self, frame: Frame, clear: bool = True) -> None:
+    def draw(self, frame: Frame, clear: bool = True,
+             copies: InstancesState | None = None) -> None:
+        """The shape into the scene's target, `copies` of it (an instancing
+        node's state: `Instances`; None one copy)."""
         r = frame.r
+        more = {} if copies is None else {"copies": copies}
+        # this frame's faces (`prepare`), handed to each draw of the shape:
+        # an instancing node draws it again after the last draw let them go
+        self._hand(frame)
         try:
             if hasattr(r, "pose_shape"):
-                # one pose a frame, drawn through this scene's eye
-                r.draw_posed(self.posed(frame), frame.s, clear=clear)
+                # one pose a frame a camera, drawn through this scene's
+                r.draw_posed(self.posed(frame), frame.s, seen_by(frame, self), clear=clear,
+                             **more)
             else:                        # (a stand-in renderer: the one pass)
-                r.draw_scene(frame.s, frame.w, frame.h, frame.dpr, frame.t, clear=clear)
+                r.draw_shape(frame.s, frame.w, frame.h, frame.dpr, frame.t, clear=clear,
+                             name=self.name, **more)
         finally:
-            frame.r._pic = None          # handed to that one scene pass only
+            frame.r._pic = None          # handed to that one draw only
             frame.r._face_layer = False  # (and the layer: outside a frame, the wiring's)
             frame.r._face_plain = False  # (and plain faces: outside a frame, as ever)
+            frame.r._face_pattern = False   # (and the pattern: outside a frame, PATTERN)
 
 
 class Hands(Node):
     """The hands as geometry: `Ghost`'s styles (`hands.<n>.style`:
-    `hands_parts` … `marionette_parts`) in the shared camera
-    (`ghost.shared_camera`: the eye and the Leap calibration). `run`
+    `hands_parts` … `marionette_parts`) placed by their world pose (the
+    Leap calibration, `ghost.calibration`, ∘ the world's offset on the
+    node's object) in the scene's camera. `run`
     settles the frame's poses once (`Ghost.settle`: the fades stepped, the
     camera fitted) for every draw of them; `draw` puts them into the bound
     framebuffer as solid geometry — the scene's, before the see-through
@@ -3389,13 +3486,23 @@ class Hands(Node):
 
     def run(self, frame: Frame) -> None:
         w, h = frame.size
-        s, r = frame.s, frame.r
+        r = frame.r
         frame.data[self.name] = None
+        world = getattr(r, "world", None)
+        offset = world.offset(self.name) if world is not None and hasattr(world, "offset") else None
         try:
             frame.data[self.name] = self.ghost(frame).settle(
-                frame.t, max(w, 1) / max(h, 1), scene_camera(s))
+                frame.t, max(w, 1) / max(h, 1), self.camera(frame), offset)
         except Exception as e:  # noqa: BLE001 — a malformed skeleton costs the hands only
             r._hands_failed(e, frame.target, frame.vp, ghost=self.ghost(frame))
+
+    def camera(self, frame: Frame) -> CameraState:
+        """The camera the hands are settled through (`run`): the camera of
+        the scene that draws them (`seen_through`, the build's), else the
+        camera of the scene whose depth their layer is laid against, else
+        the default camera. A scene through another camera sees the same
+        poses through its own (`draw`)."""
+        return frame.camera_of(getattr(self, "seen_through", None))
 
     def now(self, frame: Frame):
         """This frame's settled (poses, view_proj, eye), or None."""
@@ -3409,7 +3516,7 @@ class Hands(Node):
         try:
             now = self.now(frame)
             cam = _pass_camera(r)
-            if (cam is not None and cam is not scene_camera(frame.s) and now is not None
+            if (cam is not None and cam is not self.camera(frame) and now is not None
                     and hasattr(now, "through")):
                 # settled once, seen through this scene's camera
                 now = now.through(cam)
@@ -3428,7 +3535,7 @@ class Hands(Node):
 # float32 points, read-only and C-contiguous, a frame id, a timestamp,
 # optional N×3 colours) drawn as points in the shared camera, each a
 # screen-space quad with a real depth (the point-quad expansion of
-# `draw_scene`'s points, one
+# `draw_shape`'s points, one
 # instance per point). The renderer is handed the device registry
 # (`Renderer.cloud_source`, by `app`, as the hands' tracker is handed to
 # `renderer.hands_source`); this module never imports `devices`: the
@@ -3436,7 +3543,7 @@ class Hands(Node):
 # a `clouds` mapping ``cloud:<role>`` → the latest cloud with `points`,
 # `colors`, `frame`, `t`, `n`. The node is the loadable patch's own
 # (`CloudAt`, `{"kind": "cloud", "device": <role>}`), seen where it is wired
-# into a scene; its look, pose and copies are its `cloud.<n>.*` params
+# into a scene; its look and pose are its `cloud.<n>.*` params
 # (`ViewState.nodes`). No device named, a role with no device, a device not
 # open, or a frame not yet published draws nothing and raises nothing.
 
@@ -3559,15 +3666,6 @@ class _CloudGL:
 _CLOUD_DEFAULT = CloudState()
 
 
-class _Sized:
-    """A cloud's state as the copies' layout reads it (`field.field`): itself,
-    and `inst_extent`, the cells the cloud's widest reach takes at scale 1."""
-
-    def __init__(self, state: CloudState, extent: float):
-        self._state, self.inst_extent = state, extent
-
-    def __getattr__(self, name: str):
-        return getattr(self._state, name)
 # what a cloud node says of itself on GRAPH (`PointCloud.said`)
 CLOUD_NO_DEVICE = "no device: pick one on its menu"
 CLOUD_NOT_LISTED = "{role} is not listed on this Mac"
@@ -3577,16 +3675,18 @@ CLOUD_WAITING = "{role}: waiting for points"
 class PointCloud(Node):
     """A point-cloud geometry, a shape with only vertices: the latest frame
     of ``cloud:<role>`` (`Renderer.cloud_source.clouds`) — `role` the device
-    its entry names, "" none — as round points in the shared camera. Posed
-    and copied as the shape is, by the shape's own code (`view.CloudState`
-    has the shape's names): each copy of `Renderer._copies_of` (the field's
-    rows, culled by the cloud's turned box) draws the cloud once at its
-    centre and scale (the scale `cloud.<n>.scale`, the pan `cloud.<n>.pan.*`),
-    turned by `geometry.turn_matrix` (`cloud.<n>.yaw` / `.pitch`, the shape's
+    its entry names, "" none — as round points in the shared camera. A world
+    object placed as the shape is (`view.CloudState` is `view.Placed`, the
+    shape's names), and copied by an instancing node wired after it
+    (`Instances`): each copy of `Renderer._copies_of` (the field's rows,
+    about the cloud's pose, culled by its turned box) draws the cloud once
+    at its centre and scale, the cloud's world pose (`placement`: the scale
+    `cloud.<n>.scale`, the pan `cloud.<n>.pan.*`) placing the field, each copy
+    turned by its pose's orientation (`cloud.<n>.yaw` / `.pitch`, the shape's
     turntable). Solid, like the hands: drawn into the scene before the
     see-through shape, depth tested and depth written. `size` is each
     point's radius in logical px (a whole number of framebuffer pixels
-    across, as `draw_scene`'s points), `bright` × the copy's alpha and
+    across, as `draw_shape`'s points), `bright` × the copy's alpha and
     `colors` its colour. The buffer is uploaded only when the cloud's frame
     id (or its publish time, for a device re-opened) moves. Its draw is its
     own SYSTEM line (the node's name); a cloud that is missing draws nothing
@@ -3618,32 +3718,58 @@ class PointCloud(Node):
             return None
 
     def state(self, frame: Frame) -> CloudState:
-        """This frame's look, pose and copies (`Frame.state`), else the defaults."""
+        """This frame's look and pose (`Frame.state`), else the defaults."""
         return frame.state(self.name, _CLOUD_DEFAULT)
 
     def prepare(self, frame: Frame) -> None:
         """Nothing before the scene's target is bound."""
 
-    def placement(self, frame: Frame, box: np.ndarray) -> tuple[np.ndarray, np.ndarray, Any]:
-        """Where this frame draws the cloud: the eye's view-projection, the
-        cloud's turn (3×3) and its copies' rows `(cx, cy, scale, alpha)`
-        (`Renderer._copies_of`, culled by `box`, the cloud's lo and hi in its
-        own units, turned)."""
+    def placement(self, frame: Frame, box: np.ndarray, copies: InstancesState | None = None
+                  ) -> tuple[np.ndarray, np.ndarray, Any]:
+        """Where this frame draws the cloud, by its world pose (its node's
+        pose ∘ the world's offset on its object, `world.World.placed`): the
+        view-projection of the camera it is drawn through (`seen_by`) with the
+        world's offset about the cloud's position in it, the cloud's turn
+        (3×3, its pose's) and its copies' rows `(cx, cy, scale, alpha)` in
+        the world — `copies` (an instancing node's state; None one copy)
+        about the cloud's pose (`Renderer._copies_of`, culled by `box`, the
+        cloud's lo and hi in its own units, turned), the pose's scale and
+        position then applied."""
         st = self.state(frame)
+        copies = ONE_COPY if copies is None else copies
         w, h = frame.size
-        vp = eye_of_frame(frame)
-        turn = turn_matrix(float(st.yaw), float(st.pitch))
+        cam = seen_by(frame, self)
+        vp = eye_matrix(frame.w, frame.h, cam.pose, cam.fov)
+        turn = st.turn()
         corners = np.array([[x, y, z] for x in box[:, 0] for y in box[:, 1]
                             for z in box[:, 2]], dtype=np.float64) @ turn.T
         # (Fit gives each copy room for the cloud's own widest reach, as
         # it gives a shape room for any shape's: `field.SHAPE_EXTENT` per
         # unit of radius, the radius the turned box's farthest corner)
         reach = float(np.linalg.norm(corners, axis=1).max()) if len(corners) else 1.0
-        inst = frame.r._copies_of(_Sized(st, SHAPE_EXTENT * max(reach, 1e-3)), w, h, corners,
-                                  vp, frame.dpr)
+        pose = st.pose
+        zoom = max(float(pose.scale), 1e-3)
+        world = getattr(frame.r, "world", None)
+        offset = world.offset(self.name) if world is not None and hasattr(world, "offset") else None
+        off = aligned(offset, pose.ql)
+        model = posed_model(pose, off)
+        inst = frame.r._copies_of(copies, w, h, corners, vp, frame.dpr, model, place=st,
+                                  extent=SHAPE_EXTENT * max(reach, 1e-3), camera=cam)
+        if len(inst):
+            # the rows are about the cloud's pose: placed by its scale and
+            # position, into the world
+            inst = np.array(inst, dtype=np.float64)
+            inst[:, 0] = inst[:, 0] * zoom + float(pose.position[0])
+            inst[:, 1] = inst[:, 1] * zoom + float(pose.position[1])
+            inst[:, 2] = inst[:, 2] * zoom
+        if off is not None:
+            # the world's offset, about the cloud's position: model · plain⁻¹
+            vp = vp @ model @ np.linalg.inv(posed_model(pose))
         return vp, turn, inst
 
-    def draw(self, frame: Frame) -> None:
+    def draw(self, frame: Frame, copies: InstancesState | None = None) -> None:
+        """The cloud into the scene's target, `copies` of it (an instancing
+        node's state: `Instances`; None one copy)."""
         drawn = frame.stats.setdefault("clouds", {})
         drawn[self.name] = 0
         cloud = self.cloud(frame)
@@ -3657,15 +3783,15 @@ class PointCloud(Node):
                 gl = r._cloud_gl = _CloudGL(ctx)
             slot = gl.upload(self.name, cloud)
             w, h = frame.size
-            # the copies, as the shape's (`Renderer._copies_of`, the field's
-            # path: the scale and the pan in each row), culled by the cloud's
-            # box turned — its own units, before its copy's scale
-            vp, turn, inst = self.placement(frame, slot["box"])
+            # the copies, as the shape's (`Renderer._copies_of`, about the
+            # cloud's pose), culled by the cloud's box turned — its own
+            # units, before its copy's scale
+            vp, turn, inst = self.placement(frame, slot["box"], copies)
             p = gl.prog
             p["u_vp"].write(np.asarray(vp, dtype="f4").T.tobytes())
             p["u_px"].value = (float(max(w, 1)), float(max(h, 1)))
             # radius in framebuffer px (× dpr), the diameter a whole number
-            # of pixels — draw_scene's points' rounding
+            # of pixels — draw_shape's points' rounding
             rad = max(float(st.size), 0.0) * frame.dpr
             p["u_size"].value = math.floor(2.0 * rad + 0.5) / 2.0
             p["u_colors"].value = 1.0 if st.colors else 0.0
@@ -3706,6 +3832,54 @@ def cloud_said(role: str, source) -> str:
     return ""
 
 
+# ---------------------------------------------------------------- instancing
+
+
+INSTANCES_UNFED = "{name} is fed by nothing here: wire a shape or a point cloud into it"
+
+
+class Instances(Node):
+    """An instancing node, `instances.<n>`: the copies of the geometry wired
+    into its `geometry` (a shape or a point cloud), itself geometry a scene
+    draws. Its state (`view.InstancesState`: `instances.<n>.*`) says how
+    many, laid out how (`field.py`) and moving how; the geometry draws them
+    about its own pose (`Shape.draw`, `PointCloud.draw`: `copies`), so the
+    pose places the whole field. Solid or see-through as its geometry is:
+    a cloud's copies are drawn with the solids, the shape's after them. Its
+    time is its scene's."""
+
+    KIND = INSTANCES_KIND
+    INPUTS: ClassVar[dict[str, str]] = {"geometry": GEOMETRY}
+    OUTPUT = GEOMETRY
+    TIMED = False
+
+    def __init__(self, name: str, after: tuple[Node, ...] = (), **inputs: Node | None):
+        super().__init__(name, after, **inputs)
+        self.SOLID = bool(getattr(self.inputs["geometry"], "SOLID", False))
+
+    def state(self, frame: Frame) -> InstancesState:
+        """This frame's copies (`Frame.state`), else one copy."""
+        got = frame.state(self.name, ONE_COPY)
+        return got if isinstance(got, InstancesState) else ONE_COPY
+
+    def prepare(self, frame: Frame) -> None:
+        """The geometry's own prepare (the shape's faces' picture) — none for
+        no copies, which draw nothing."""
+        g = self.inputs["geometry"]
+        if isinstance(g, (Shape, PointCloud)) and int(self.state(frame).count) > 0:
+            g.prepare(frame)
+
+    def draw(self, frame: Frame, clear: bool = True) -> None:
+        """The geometry `copies` times (`state`); with none wired, the clear alone."""
+        g = self.inputs["geometry"]
+        if isinstance(g, PointCloud):
+            g.draw(frame, copies=self.state(frame))
+        elif isinstance(g, Shape):
+            g.draw(frame, clear=clear, copies=self.state(frame))
+        elif clear:
+            frame.r.clear_scene()
+
+
 # ---------------------------------------------------------------- end point cloud
 def ghost_of(r, name: str):
     """The `Ghost` that draws hands node `name` (`Renderer.ghost_of`)."""
@@ -3721,12 +3895,21 @@ def _pass_camera(r) -> CameraState | None:
     return now().camera if now is not None else None
 
 
-def eye_of_frame(frame: Frame) -> np.ndarray:
-    """The view-projection the scene being drawn sees through: its pass's
-    camera, else the first scene's (`view.scene_camera`), at the frame's
-    size."""
+def seen_by(frame: Frame, node: Node) -> CameraState:
+    """The camera geometry `node` is drawn through now: the current scene
+    pass's (`ScenePass.camera`), else, outside any scene's pass, the camera
+    of the scene that draws it (`seen_through`, the build's), else the
+    default camera."""
     cam = _pass_camera(frame.r)
-    cam = scene_camera(frame.s) if cam is None else cam
+    return frame.camera_of(getattr(node, "seen_through", None)) if cam is None else cam
+
+
+def eye_of_frame(frame: Frame, node: Node | None = None) -> np.ndarray:
+    """The view-projection geometry `node` is drawn through now (`seen_by`;
+    None: the current scene pass's camera, else the default camera), at the
+    frame's size."""
+    cam = seen_by(frame, node) if node is not None else _pass_camera(frame.r)
+    cam = DEFAULT_CAMERA if cam is None else cam
     return eye_matrix(frame.w, frame.h, cam.pose, cam.fov)
 
 
@@ -3755,9 +3938,8 @@ class Scene(Node):
     into its texture. Any number of geometries, one port each
     (`geometry`, `geometry.2`, …): the solid ones first (the hands, depth
     written), then the see-through shape, painter-sorted and depth-tested
-    against them (the depth pass then writes its visible surface). With
-    no solid geometry the shape clears and
-    draws. The blank texture takes the sampler units first, so the scene
+    against them (the depth pass then writes its visible surface). The
+    scene clears once, before any of them. The blank texture takes the sampler units first, so the scene
     texture is never bound while it is the target.
 
     `ground`, the alpha the scene clears to when not the
@@ -3809,13 +3991,15 @@ class Scene(Node):
             # raises before the shape's own draw must not leave them stale)
             r._pic = None
             r._face_layer = False
+            r._face_pattern = False
 
     def _run(self, frame: Frame) -> None:
         r, ctx = frame.r, frame.ctx
         r.scene.ensure(frame.size, frame.samples)
         # (the faces the last pass left are this frame's only
-        # if a shape draws them again — the cover of a scene with none is empty)
-        r._face_verts, r._copies, r._cover_cells = 0, 0, None
+        # if a shape draws them again — the cover of a scene with none is
+        # empty; each shape's draw adds its own)
+        r._face_verts, r._copies, r._covers = 0, 0, ()
         for unit in range(4):
             r._blank.use(location=unit)
         geometries = self.geometries()
@@ -3827,13 +4011,13 @@ class Scene(Node):
         for g in rest:
             g.prepare(frame)
         if not solids:
+            # one clear, then every see-through geometry over it
             with frame.timed(self.name):
                 r.scene.draw_fbo.use()
                 ctx.viewport = (0, 0, *frame.size)
-                if not geometries:        # (a wired scene with no geometry)
-                    r.clear_scene()
+                r.clear_scene()
                 for g in geometries:
-                    g.draw(frame)
+                    g.draw(frame, clear=False)
                 r.scene.resolve()
             return
         with frame.timed(self.name):
@@ -3858,6 +4042,42 @@ class Scene(Node):
         if key not in frame.data:
             frame.data[key] = _target_of(frame.r, self.name).depth_texture()
         return frame.data[key]
+
+
+def shown_scene(graph: Any, n: int = 1) -> Scene | None:
+    """The scene output `n`'s picture shows: the first scene its `image` is
+    made from, breadth first through each node's inputs in port order (a
+    switch's every input, whichever it picks; a delay's, the picture its
+    write takes, `DelayWrite`); None when it shows none, or the graph has
+    no such output."""
+    nodes = getattr(graph, "nodes", {})
+    out = nodes.get(f"output.{n}")
+    if out is None:
+        return None
+    writes = {w.delay: w for w in nodes.values() if isinstance(w, DelayWrite)}
+    todo, seen = [out.inputs.get("image")], set()
+    while todo:
+        node, todo = todo[0], todo[1:]
+        if node is None or id(node) in seen:
+            continue
+        seen.add(id(node))
+        if isinstance(node, Scene):
+            return node
+        todo += list(node.inputs.values())
+        if isinstance(node, Delay) and node.name in writes:
+            todo.append(writes[node.name].inputs.get("image"))
+    return None
+
+
+def shown_camera(graph: Any, s: Any, n: int = 1) -> CameraState:
+    """The camera of the scene output `n`'s picture shows in `graph`
+    (`shown_scene`), its state in view state `s`'s store; the default camera
+    when it shows none, its scene has no camera wired, or the store holds
+    none yet. What a consumer outside any scene's pass sees through on that
+    output."""
+    name = getattr(shown_scene(graph, n), "camera", None)
+    got = getattr(s, "nodes", {}).get(name) if name is not None else None
+    return got if isinstance(got, CameraState) else DEFAULT_CAMERA
 
 
 # ---------------------------------------------------------------- media
@@ -4008,7 +4228,7 @@ class PatternNode(Node):
     TIMED = False                 # its time is the scene's, or its consumer's
     SIZED: ClassVar[frozenset[str]] = frozenset({"media"})
 
-    def __init__(self, name: str = PATTERN, after: tuple[Node, ...] = (),
+    def __init__(self, name: str, after: tuple[Node, ...] = (),
                  channel: str = "", **inputs: Node | None):
         if channel and (channel not in MEDIA_CHANNELS or len(channel) != 1):
             raise ValueError(f"pattern node {name!r}: channel {channel!r}, one letter "
@@ -4040,7 +4260,7 @@ class PatternNode(Node):
         if key not in root.data:
             got = None
             src = self.inputs["media"]
-            if float(pattern_of(root.s).media_alpha) <= 0.0:
+            if float(pattern_of(root.s, self.name).media_alpha) <= 0.0:
                 pass                       # the layer off: nothing read for it
             elif self.channel:
                 get = getattr(root.r, "_channel_layer", None)
@@ -4064,11 +4284,12 @@ class PatternNode(Node):
     def image(self, frame: Frame) -> moderngl.Texture | None:
         key = self.name + "#image"
         if key not in frame.data:
-            frame.data[key] = frame.r._pattern_picture(frame.s, frame.t, self.layer(frame))
+            frame.data[key] = frame.r._pattern_picture(frame.s, frame.t, self.layer(frame),
+                                                       self.name)
         return frame.data[key]
 
     def paint(self, frame: Frame, dst: moderngl.Framebuffer) -> None:
-        frame.r._pattern_into(dst, frame.s, frame.t, self.layer(frame))
+        frame.r._pattern_into(dst, frame.s, frame.t, self.layer(frame), self.name)
 
 
 class SwitchNode(Node):
@@ -4731,9 +4952,10 @@ def mask_port(node: Node, frame: Frame) -> moderngl.Texture | None:
 #
 # The polygon a hands node's fingertips make on screen, as a mask: each hand's
 # thumb tip and index tip (`ghost.HandPose.joints`, digit then joint, base to
-# tip) through the camera the hands are drawn with — the hands layer's (the
-# reference eye, `ghost.Settled.layer`) or the scene's (the loadable patch's
-# eye) — to the frame's pixels, the four filled as one closed polygon
+# tip) through the camera wired into its `camera` — none, the hands layer's
+# (the reference eye, `ghost.Settled.layer`), else that camera node's
+# (`ghost.Settled.through`) — to the frame's pixels, the four filled as one
+# closed polygon
 # (`masks.MaskPasses.polygon`). Both hands are needed: one alone makes no
 # polygon, and the mask passes nothing.
 
@@ -4747,7 +4969,7 @@ HANDMASK_UNWIRED = "no hands wired into its hands — no mask passes"
 HANDMASK_BEHIND = "a fingertip behind the eye — no mask passes"
 
 
-def hand_polygon(now: Any, eye: int, size: tuple[int, int]
+def hand_polygon(now: Any, camera: CameraState | None, size: tuple[int, int]
                  ) -> tuple[np.ndarray | None, float, str]:
     """The hand mask's polygon from a frame's settled hands `now` (a
     `ghost.Settled`, or None): ``(points, strength, why)`` — `points` the
@@ -4755,17 +4977,20 @@ def hand_polygon(now: Any, eye: int, size: tuple[int, int]
     (k, 2) pixels of a frame `size`, first row at the bottom (GL's), in order
     round their centre so the polygon never crosses itself; `strength` the
     fainter hand's fade (the mask fades as the hands do); `why` empty, or
-    why there is no polygon (`points` None). `eye` indexes `HANDMASK_EYES`:
-    0 the hands layer's camera (`now.layer`, the scene's when it has none),
-    1 the scene's. A hand with no fingers (a palm-only skeleton) counts as
+    why there is no polygon (`points` None). `camera` is the camera the
+    tips are seen through: None the hands layer's (`now.layer`, the settled
+    camera's when it has none), else a `view.CameraState`
+    (`now.through`). A hand with no fingers (a palm-only skeleton) counts as
     none."""
     if now is None:
         return None, 0.0, HANDMASK_NO_HANDS
     poses, vp = now[0], now[1]
-    if _pick(range(len(HANDMASK_EYES)), eye) == 0:
+    if camera is None:
         layer = getattr(now, "layer", None)
         if layer is not None:
             vp = layer[0]
+    elif hasattr(now, "through"):
+        vp = now.through(camera)[1]
     seen = {p.side: p for p in poses
             if len(getattr(p, "joints", ())) and float(getattr(p, "fade", 1.0)) > 0.0}
     hands = [seen[k] for k in HANDMASK_SIDES if k in seen]
@@ -4892,7 +5117,7 @@ class BodyMaskNode(Node):
         try:   # DEBT: bodymask-first-eye-first-copy
             vp, turn, inst = cloud.placement(frame, np.asarray(pts.bounds, np.float64))
         except Exception:  # noqa: BLE001 — a renderer without a field: the cloud as it is
-            vp, turn = eye_of_frame(frame), turn_matrix(0.0, 0.0)
+            vp, turn = eye_of_frame(frame, cloud), turn_matrix(0.0, 0.0)
             inst = [(0.0, 0.0, 1.0, 1.0)]
         if not len(inst):
             return None, 0.0, BODYMASK_OFF_SCREEN.format(cloud=cloud.name)
@@ -4951,9 +5176,10 @@ class HandMaskNode(Node):
     """A hand mask: `handmask.1`, `handmask.2` …, the closed polygon its hands
     node's thumbs and index fingers make on screen (`hand_polygon`), as a
     one-channel mask at the frame's size — passing inside, `grow` px pushed
-    out (negative: in), its edge `feather` px wide, `invert`, through the
-    hands layer's camera or the scene's (`eye`): `ViewState.nodes`, read
-    as `Frame.state`, values, never a rebuild. The mask fades with the
+    out (negative: in), its edge `feather` px wide, `invert`
+    (`ViewState.nodes`, read as `Frame.state`, values, never a rebuild),
+    seen through the camera node wired into its `camera` (`camera`; none
+    wired: the hands layer's camera). The mask fades with the
     fainter hand. The hands are the wire into its `hands` port, a hands
     node: they need not be drawn anywhere else for the mask to follow them.
 
@@ -4971,8 +5197,11 @@ class HandMaskNode(Node):
     MADE = "#mask"            # where this frame's mask is kept (`mask_made`)
     refused = ""              # why it passes nothing, in words (`graphview.mask_words`)
 
-    def __init__(self, name: str, hands: Node | None = None, after: tuple[Node, ...] = ()):
+    def __init__(self, name: str, hands: Node | None = None, after: tuple[Node, ...] = (),
+                 camera: str | None = None):
         super().__init__(name, after, hands=hands)
+        # the camera node wired into its `camera` (None: the hands layer's)
+        self.camera = camera
 
     def state(self, frame: Frame) -> HandMaskState:
         """This frame's values (`Frame.state`), else the defaults."""
@@ -4988,7 +5217,8 @@ class HandMaskNode(Node):
         if hands is None:
             return None, 0.0, HANDMASK_UNWIRED
         now = hands.now(root) if hasattr(hands, "now") else None
-        return hand_polygon(now, self.state(frame).eye, root.size)
+        cam = frame.camera_of(self.camera) if self.camera is not None else None
+        return hand_polygon(now, cam, root.size)
 
     def made(self, frame: Frame) -> moderngl.Texture | None:
         """The mask, made once a frame (the root's data) at the frame's size."""
@@ -5023,7 +5253,7 @@ class HandMaskNode(Node):
         if pts is None:
             self.said = why
             return
-        said = f"{len(pts)}-sided polygon · {_pick(HANDMASK_EYES, st.eye)}'s eye"
+        said = f"{len(pts)}-sided polygon · {self.camera or 'layer'}'s eye"
         if float(st.grow):
             said += f" · grow {float(st.grow):+g} px"
         if float(st.feather) > 0.0:
@@ -5598,15 +5828,11 @@ class Cover(Node):
         # (built only where something reads it — a cut's mask)
         with frame.timed(self.name), _in_pass(frame.r, self.of()):
             got = frame.r._draw_cover(frame.w, frame.h)
-        if self.of() == "scene":
-            frame.cover = got
         frame.root.data[self.name + "#mask"] = got
 
     def image(self, frame: Frame) -> moderngl.Texture | None:
         # (the root frame's: a frame at another size, made before the cover
         # was drawn — a resize's, the faces' — reads the one mask too)
-        if self.of() == "scene":
-            return frame.root.cover
         return frame.root.data.get(self.name + "#mask")
 
 
@@ -6399,10 +6625,11 @@ class Effect(Node):
             self.said = said[self.effect]
 
 
-def _faces_on(s) -> bool:
-    """Does the shape of view state `s` draw its faces (`shape.1.faces`)? A
-    state with no shape node (a stand-in's) is asked as if it did."""
-    return bool(getattr(getattr(s, "nodes", {}).get(SHAPE), "faces", True))
+def _faces_on(s, name: str) -> bool:
+    """Does shape node `name` of view state `s` draw its faces
+    (`<name>.faces`)? A state with no such node (a stand-in's) is asked as
+    if it did."""
+    return bool(getattr(getattr(s, "nodes", {}).get(name), "faces", True))
 
 
 def _field_of(node: Node | None, frame: Frame) -> moderngl.Texture | None:
@@ -6685,11 +6912,11 @@ class Output(Node):
 
     def _muted(self, frame: Frame) -> tuple[bool, bool]:
         """(the picture muted, the hands and guide muted) this frame: an
-        output reads its window's mutes each frame, `scene` ("picture") off
+        output reads its window's mutes each frame, `picture` off
         ignores `image`, `hands` off ignores `hands` and the guide; never a
         rebuild."""
         sw = frame.views[self.index].switches
-        return not getattr(sw, "scene", True), not getattr(sw, "hands", True)
+        return not getattr(sw, "picture", True), not getattr(sw, "hands", True)
 
     @property
     def folds(self) -> list[Effect]:
@@ -7176,6 +7403,44 @@ def _effects_of(node: Node | None) -> list[Effect]:
     return out
 
 
+def _number_order(node: Node) -> int:
+    """A node's number (`scene` 1, `scene.2` 2, `shape.3` 3 …): the order
+    the cameras of the geometries are chosen in (`set_seen_through`) and
+    the frame's own nodes of a kind run in."""
+    return node_number(node.name) or 1
+
+
+def set_seen_through(built: list[Node], outputs: list[Node],
+                     writes: dict[str, Node] | None = None) -> None:
+    """Each geometry's `seen_through`: the camera node it is drawn through
+    outside a scene's pass (`seen_by`) — its hands' settle, a body mask's
+    polygon. The camera wired into the first scene, by number, that draws it
+    (straight or through an instancing node); for a hands node no scene
+    draws, the camera of the first scene whose depth its layer is laid
+    against (at an output or by a depth composite); else None, the default
+    camera."""
+    scenes = sorted((n for n in built if isinstance(n, Scene)), key=_number_order)
+    for scene in scenes:
+        for g in scene.geometries():
+            base = g.inputs.get("geometry") if isinstance(g, Instances) else g
+            for node in (g, base):
+                if node is not None and not hasattr(node, "seen_through"):
+                    vars(node)["seen_through"] = scene.camera
+    laid: list[tuple[Node | None, Node | None]] = []
+    for node in [*built, *outputs]:
+        if isinstance(node, Composite) and node.blend == "depth":
+            laid.append((node.inputs.get("over"), node.inputs.get(DEPTH_PORT)))
+        elif isinstance(node, Output) and node.inputs.get(DEPTH_PORT) is not None:
+            laid.append((node.inputs.get("hands"), node.inputs.get(DEPTH_PORT)))
+    for over, depth in laid:
+        if not isinstance(depth, Scene):
+            continue
+        for layer in layers_behind(over, writes):
+            hands = layer.inputs.get("geometry")
+            if hands is not None and not hasattr(hands, "seen_through"):
+                vars(hands)["seen_through"] = depth.camera
+
+
 def layers_behind(node: Node | None, writes: dict[str, Node] | None = None) -> list[HandsLayer]:
     """The hands layers picture `node` shows, through every pass that hands
     one picture on unchanged in kind — an effect or its slot (`image`), a
@@ -7251,8 +7516,7 @@ class _Build:
         # layer is laid on wherever an output lays it — not one global over
         # every output)
         self.laid = {getattr(wiring, "laid_on", 1): wiring.blend}
-        self.cover: Cover | None = None
-        # each scene's cover, by its scene (the first's is `cover`)
+        # each scene's cover, by its scene
         self.covers: dict[str, Cover] = {}
         self.ends: list[Shown] = []
         self._ends: dict[int, Shown] = {}
@@ -7428,8 +7692,6 @@ class _Build:
                 scene = self.node(of)
                 if scene is not None:
                     self.covers[of] = self._keep(Cover(cover_name(of), of=of, scene=scene))
-                    if of == "scene":
-                        self.cover = self.covers[of]
             return self.covers.get(of)
         if pin is not None:
             return self.node(pin[0])              # (a depth is its scene's: `Node.depth`)
@@ -7515,10 +7777,22 @@ class _Build:
             # its body is the cloud wired into its `cloud` (none: a mask that
             # passes nothing)
             return self._keep(BodyMaskNode(name, cloud=self._from(f"{name}.cloud")))
+        if kind == INSTANCES_KIND:
+            # the copies of the geometry wired in — fed by nothing, it builds
+            # nothing (as a resize)
+            src = self._from(f"{name}.geometry")
+            if src is None:
+                self.g.dormant[name] = INSTANCES_UNFED.format(name=name)
+                return None
+            return self._keep(Instances(name, geometry=src))
         if kind == "handmask":
             # its hands are the wire into its `hands` (none: a mask that
             # passes nothing, as a layer with none draws nothing)
-            return self._keep(HandMaskNode(name, hands=self._from(f"{name}.hands")))
+            # and the camera it sees them through the wire into its `camera`
+            # (none: the hands layer's; a camera is state, no node of the graph)
+            cam = self._one(f"{name}.camera")
+            return self._keep(HandMaskNode(name, hands=self._from(f"{name}.hands"),
+                                           camera=cam.src if cam is not None else None))
         if kind in SEGMENT_PINS and segment_pin(name) is not None:
             # a segment's pin — the matte is the segment itself
             # (as `scene.depth` is the scene), each picture a node over it
@@ -7612,11 +7886,11 @@ class _Build:
 
     def _by_name(self, name: str) -> bool:
         """Whether every reached wire out of channel `name` goes where the
-        channel is read by its letter, never by a node: `pattern.1.media` (`PatternNode.channel`) and, straight,
+        channel is read by its letter, never by a node: a pattern's `media` (`PatternNode.channel`) and, straight,
         a composite's `under` (the composite's own `MediaNode`) — so the reach
         makes no second, unread node of it."""
         outs = [w for w in self.wires if w.src == name]
-        return bool(outs) and all(w.dst == PATTERN_MEDIA
+        return bool(outs) and all((_kind(w.node) == PATTERN_KIND and w.port == "media")
                                   or (_kind(w.node) == "composite" and w.port == "under")
                                   for w in outs)
 
@@ -7689,17 +7963,20 @@ class _Build:
             if isinstance(node, Composite) and node.blend == "depth":
                 for layer in layers_behind(node.inputs["over"], writes_of):
                     layer.depth_laid = True
+        set_seen_through(self.built, outputs, writes_of)
         self._mute_hands(ports, [*self.built, *self.ends, *writes])
         # into the graph in the frame's order: the frame's own nodes, the
         # run, each through's composite and slots, the capture's picture,
         # the ends, the writes, the capture, the outputs
-        made = self.made
         roots: list[Node | None] = [*(n for n in self.built if isinstance(n, PointCloud)),
-                                    made.get(PATTERN), made.get(SHAPE)]
+                                    *sorted((n for n in self.built if isinstance(n, PatternNode)),
+                                            key=_number_order),
+                                    *sorted((n for n in self.built if isinstance(n, Shape)),
+                                            key=_number_order)]
         roots += [n for n in self.built if isinstance(n, Hands)]
-        roots += [made.get("scene"), self.cover]
-        # (the scenes past the first, and their covers)
-        roots += [n for n in self.built if isinstance(n, (Scene, Cover))]
+        # (each scene, by number, then its cover)
+        for scene in sorted((n for n in self.built if isinstance(n, Scene)), key=_number_order):
+            roots += [scene, self.covers.get(scene.name)]
         roots += [n for n in self.built if isinstance(n, MediaNode) and n.alpha_of]
         roots += [*layers, *(n for n in self.built if isinstance(n, Readout))]
         # (each end right after its chain: an effect placed into an output

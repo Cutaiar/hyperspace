@@ -24,15 +24,15 @@ hundredth of an untapered range, one choice, or a flip — which is what
 keys, d-pads and relative encoders all want.
 
 Values are read live through getters, never cached, so a param stays true
-after a hot reload or after the chain object is recreated on a source
-attach (getters go through ``audio.chain``, not a captured chain).
+after a hot reload or after an analyzer's trackers are made afresh at its
+source's rate (getters go through ``Listener.chain``, not a captured analyzer).
 
 Two flags say what a param is *for*: ``persist`` (it belongs in a
 snapshot — a loadable patch's values when its group is performance, a project's
 meta controller part when it is meta controller, `part_of`; off for transient UI state,
 transport and triggers) and ``modulatable``
 (a continuous source such as an audio lane may drive it — off for things
-like which screen the output is on). An ``alias`` (band.sel.*) is neither.
+like which screen the output is on). An ``alias`` (band.sel.*, band.ctl.*) is neither.
 
 Modulation — the one control concept every source shares — lives here.
 Sources (an audio band, an LFO, a hand axis, a MIDI lane) never touch a
@@ -73,7 +73,7 @@ import warnings
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any
+from typing import Any, NamedTuple
 
 from . import ghost as ghosts
 from . import groupwords, patterns, tapers, undo, writes
@@ -95,10 +95,11 @@ from .view import (
     DELAY_EVERY,
     DELAY_FRAMES_MAX,
     DELAY_HZ,
-    HANDMASK_EYES,
     HANDMASK_FEATHER,
     HANDMASK_GROW,
     HANDS_KIND,
+    INST_PERIOD,
+    INSTANCES_KIND,
     KEY_KNOBS,
     KEY_MEASURES,
     KEY_RAMPS,
@@ -123,6 +124,7 @@ from .view import (
     CutState,
     DelayState,
     HandMaskState,
+    InstancesState,
     KeyState,
     MatteState,
     PatternState,
@@ -174,7 +176,8 @@ F_KEYS = 8
 # (`declare_channels`)
 # `camera`: each camera node's (`camera.<n>.*`: its field of view and the
 # orbit that places it), the loadable patch's, declared while its graph
-# holds the node (`declare_nodes`).
+# holds the node (`declare_nodes`); `instances` likewise, each instancing
+# node's (`instances.<n>.*`: the copies of the geometry wired into it).
 # `view`, `rot` and `transform`: the shape node's (`shape.1.*`: its look, its
 # spin, its pose and scale in the world), the sections that show them
 # the hands nodes' look and the point clouds' are the look's — a loadable
@@ -185,13 +188,13 @@ F_KEYS = 8
 # (`pad.dial.left` / `.right`, `declare_dial`): the loadable patch's, since a reading
 # changes what its own `axis:L.*` / `axis:R.*` routes do. The pad's feel (`desk.pad.*`)
 # is about the hardware, and stays the meta controller's
-PATCH_GROUPS = ("view", "rot", "transform", "camera", "pattern", "fx", "channel",
+PATCH_GROUPS = ("view", "rot", "transform", "camera", "instances", "pattern", "fx", "channel",
                       "composite", "switch", "resize", "matte", "cut", "segment", "key", "delay",
                       "ghost",
                       "cloud", "lfo", "env", "seq", "macro", "pad", "grip", "handmask", "bodymask", "mod")
 # `grip` (the hand rig): a patch's own, each deck's. The on-air deck's acts on the one world
 # `world`: `world.reset`, over the one `world.World` both decks draw from
-SHARED_META_GROUPS = ("tempo", "hands", "band", "master", "audio", "output",
+SHARED_META_GROUPS = ("tempo", "hands", "band", "audio", "output",
                   "overlay", "ui", "desk", "playlist", "world", "analyzer")
 
 # the shared meta params whose group is not their id's first segment
@@ -268,6 +271,15 @@ class Kind(Enum):
     TEXT = "text"
 
 
+class Widget(Enum):
+    """How the panel draws a CONTINUOUS param where the place it is drawn
+    can take either (`ui_fields.any_param`): a slider field, or a knob.
+    Presentation only — no file stores it, no write reads it."""
+
+    SLIDER = "slider"
+    KNOB = "knob"
+
+
 
 @dataclass(eq=False)
 class Param:
@@ -287,6 +299,7 @@ class Param:
     integer: bool = False       # untapered range that only takes ints
     wrap: bool = False          # a circular range (yaw): stepping wraps
     fmt: Callable[[float], str] = field(repr=False, default=lambda v: f"{v:.2f}")
+    widget: Widget = Widget.SLIDER  # how the panel draws it where it may choose
     # ENUM: a list, or a callable returning one (loadable patch names change on save)
     choices: list[str] | Callable[[], list[str]] = field(default_factory=list)
     # ENUM: which of the choices hold something (a bank slot that names a
@@ -827,15 +840,30 @@ def chase_reaches(p: Param) -> bool:
             and p.group not in CHASE_REFUSED_GROUPS)
 
 
-def is_main_band_id(pid: str) -> bool:
-    """Is `pid` one of the main analyzer's ``band.*`` params — ``band.3.atk``,
-    ``band.select``, ``band.sel.fn`` — rather than an analyzer device's
-    (``band.<id>.*``, an id never decimal and never one of these words)?"""
+# the alias family of the analyzer a desk controls, the lowest id's
+# (`AudioEngine.controls`): ``band.ctl.<i>.<key>``, ``band.ctl.gain``
+CTL = "ctl"
+# the words under ``band.`` that are the desk's controls, never an analyzer's id
+# (`audio.RESERVED_IDS`)
+CTL_WORDS = ("select", "sel", "add", "remove", "reset", "preset", "reload", CTL)
+
+
+def is_analyzer_id(pid: str) -> bool:
+    """Is `pid` an analyzer device's own param, ``band.<id>.…`` (an id never
+    decimal and never one of `CTL_WORDS`)?"""
     head, dot, rest = pid.partition(".")
-    if head != "band" or not dot:
-        return False
-    seg = rest.partition(".")[0]
-    return seg.isdecimal() or seg in ("select", "add", "remove", "reset", "sel", "preset", "reload")
+    ident, dot2, _ = rest.partition(".")
+    return (head == "band" and bool(dot) and bool(dot2) and bool(ident)
+            and not ident.isdecimal() and ident not in CTL_WORDS)
+
+
+def is_ctl_id(pid: str) -> bool:
+    """Is `pid` one of the desk's controls of the analyzer it controls —
+    ``band.select``, ``band.sel.fn``, ``band.ctl.2.post``, ``band.preset`` —
+    rather than an analyzer device's own (``band.<id>.*``, an id never one of
+    `CTL_WORDS`)?"""
+    head, dot, rest = pid.partition(".")
+    return head == "band" and bool(dot) and rest.partition(".")[0] in CTL_WORDS
 
 
 def part_of(p: Param) -> str | None:
@@ -891,11 +919,12 @@ def part_of_id(pid: str, group: str | None = None) -> str | None:
     """`part_of` by id alone: `group` is the param's, else the id's first
     segment (every group's ids start with it but the bank's, `preset`) — but
     a per-node param (`is_node_param`: a node's own, or a keyed node's black
-    is clear) and the shape's (`shape.1.<key>`, filed under the sections that
+    is clear) and a shape's (`shape.<n>.<key>`, filed under the sections that
     show it) are the patch's whatever their node."""
     if pid in SHARED_META_IDS:
         return "shared_meta"
-    if group is None and (is_node_param(pid) or node_owner(pid) == SHAPE):
+    if group is None and (is_node_param(pid)
+                          or (node_owner(pid) or "").partition(".")[0] == SHAPE_KIND):
         return "patch"
     group = pid.partition(".")[0] if group is None else group
     for name, groups in PARTS.items():
@@ -1251,13 +1280,18 @@ class Registry:
 
     def continuous(self, pid, label, get, set, *, taper=None, lo=0.0, hi=1.0, log=False,
                    integer=False, wrap=False, fmt=None, group="", tip="",
-                   persist=True, modulatable=True, alias=False) -> Param:
+                   persist=True, modulatable=True, alias=False,
+                   widget: Widget | str = Widget.SLIDER) -> Param:
+        """A CONTINUOUS param. `widget` is how the panel draws it where the
+        place can take either (`Param.widget`): a slider unless it says knob.
+        It takes the `Widget` or its value (``"knob"``), so a module the
+        import walls keep from `params` (`lfo`) declares one all the same."""
         if fmt is None:
             fmt = (lambda v: f"{int(v)}") if integer else (lambda v: f"{v:.2f}")
         return self.add(Param(
             pid, label, Kind.CONTINUOUS, get, set, group=group, tip=tip, taper=taper,
             lo=lo, hi=hi, log=log, integer=integer, wrap=wrap, fmt=fmt,
-            persist=persist, modulatable=modulatable, alias=alias,
+            persist=persist, modulatable=modulatable, alias=alias, widget=Widget(widget),
         ))
 
     def enum(self, pid, label, get, set, choices, *, group="", tip="",
@@ -1359,6 +1393,22 @@ class MetaRegistry(Registry):
     def __init__(self):
         super().__init__()
         self._decks: list[Any] = []       # weak references to the following registries
+        # values of analyzers this environment does not list yet, by id
+        # (`hold`): landed when the analyzer is listed (`build_meta`)
+        self.held: dict[str, Any] = {}
+
+    def hold(self, values: dict[str, Any]) -> list[str]:
+        """Keep each value of `values` that is an analyzer device's
+        (`is_analyzer_id`) until that analyzer is listed — a show's tuning
+        lands before the devices open; returns the ids it did not keep."""
+        held = self.__dict__.setdefault("held", {})
+        rest = []
+        for pid, v in values.items():
+            if is_analyzer_id(pid):
+                held[pid] = v
+            else:
+                rest.append(pid)
+        return rest
 
     def _follow(self, deck: Registry) -> None:
         import weakref
@@ -1440,6 +1490,7 @@ UNITS_KEY = "units"
 DEPTH_UNIT, DEPTH_TAPER = "fx.depth", "taper"
 UNITS = {DEPTH_UNIT: DEPTH_TAPER}
 PAN_IDS = (f"{SHAPE}.position.x", f"{SHAPE}.position.y")
+PAN_FLIP = "y"           # a pan's y runs down the screen: a pad over it shows y reversed (`ui_fields.pad`)
 
 
 _attr = writes.cell
@@ -1531,7 +1582,17 @@ def declare_nodes(r: Registry, kind: str, names: Iterable[str]) -> list[str]:
     ids = {sid: node_ids(kind, sid) for sid in want}
     keep = {pid for got in ids.values() for pid in got}
     changed: list[str] = []
-    for p in [p for p in r if p.group == group and p.id not in keep]:
+
+    def gone(p) -> bool:
+        # (a kind whose params are filed under other groups — the shape's
+        # sections — is found by its node: `node_of_param`)
+        if p.id in keep:
+            return False
+        if p.group == group:
+            return True
+        sid = node_of_param(p.id)
+        return sid is not None and store_kind(sid) == kind and sid not in want
+    for p in [p for p in r if gone(p)]:
         r.remove(p.id)
         changed.append(p.id)
     for sid in [s for s in store if store_kind(s) == kind and s not in want]:
@@ -1684,26 +1745,27 @@ def _resize_param(r: Registry, name: str, st: ResizeState, pid: str,
                      group=RESIZE_GROUP, tip=tip)
 
 
-# ---- the shape's pose and copies, as helpers a point cloud's share ----
-INSTANCES_TIP = ("Synchronized copies, laid out as Layout says — one at a time to 64, "
-                 "then faster to 4096. Scroll to zoom out over the field, right-drag "
-                 "to pan; Fit frames it to the screen instead. 0 draws nothing: the "
-                 "ground, the echoes and the effects carry on.")
+# ---- the shape's pose, as a helper a point cloud's shares ----
+INSTANCES_TIP = ("Synchronized copies of the geometry wired in, laid out as Layout says — "
+                 "one at a time to 64, then faster to 4096. Fit frames them to the "
+                 "screen. 0 draws nothing: the ground, the echoes and the effects carry "
+                 "on.")
 
 
 def _turn_params(r: Registry, obj, pid: Callable[[str], str], label: Callable[[str], str],
-                 g: str, pan_tip: str, place: str = "pan") -> None:
+                 g: str, pan_tip: str, place: str = "pan", turn_widget: str = "slider") -> None:
     """An object's turn and place in the world — `yaw`, `pitch` (the shape's
     turntable, `geometry._turn3`) and `<place>.x`, `<place>.y` (world units,
     y down) — over `obj`'s `yaw`, `pitch` and `pan`: the shape's
     `shape.1.yaw` … `shape.1.position.x` and a point cloud's `cloud.<n>.pan.x`,
-    one set of ranges and words."""
+    one set of ranges and words. `turn_widget` is how `yaw` and `pitch` are
+    drawn where the panel may choose: "knob" is an endless ring."""
     r.continuous(pid("yaw"), label("Yaw"), *_attr(obj, "yaw"), lo=-math.pi, hi=math.pi,
-                 wrap=True, fmt=lambda v: f"{math.degrees(v):.0f}°", group=g)
+                 wrap=True, widget=turn_widget, fmt=lambda v: f"{math.degrees(v):.0f}°", group=g)
     # pitch wraps like yaw: the camera is a turn of the points,
     # with no up vector to flip, so tumbling over the top is just more turn
     r.continuous(pid("pitch"), label("Pitch"), *_attr(obj, "pitch"), lo=-math.pi, hi=math.pi,
-                 wrap=True, fmt=lambda v: f"{math.degrees(v):.0f}°", group=g)
+                 wrap=True, widget=turn_widget, fmt=lambda v: f"{math.degrees(v):.0f}°", group=g)
     for i, axis in enumerate("xy"):
         r.continuous(pid(f"{place}.{axis}"), label(f"{place.capitalize()} {axis.upper()}"),
                      (lambda i=i: obj.pan[i]), (lambda v, i=i: _pan_put(obj, i, v)),
@@ -1719,57 +1781,86 @@ def _pan_put(obj, i: int, v) -> None:
     obj.pan = pan
 
 
-def _copy_params(r: Registry, obj, pid: Callable[[str], str], label: Callable[[str], str],
-                 g: str, instances_tip: str) -> None:
-    """An object's copies — `instances` and the lattice's `inst_*` — over
-    `obj`'s fields of those names (what `field.field` reads): the shape's
-    `view.*` and a point cloud's, one set of ranges and words."""
-    r.continuous(pid("instances"), label("Instances"), *_attr(obj, "instances"),
+INSTANCES_GROUP = INSTANCES_KIND
+INSTANCES_KEYS = ("count", "layout", "fit", "spacing", "perspective", "motion", "amplitude",
+                  "rate", "phase")
+
+
+def _instances_params(r: Registry, name: str, st: InstancesState) -> None:
+    """An instancing node `name`'s params over its state `st`
+    (`<name>.<key>`, what `field.field` reads): how many copies, their
+    layout, Fit, the spacing, a lattice's perspective, the motion, its
+    amplitude and rate, and where the motion is in its turn (`phase`, the
+    rate integrated by the host: no base, never saved)."""
+    g = INSTANCES_GROUP
+    title = name.replace(".", " ").capitalize()
+    label = lambda w: f"{title} {w.lower()}"
+    r.continuous(f"{name}.count", label("Count"), *_attr(st, "count"),
                  taper=tapers.T_INSTANCES, lo=0, hi=tapers.T_INSTANCES.map(
                      tapers.T_INSTANCES.steps), integer=True,
-                 fmt=lambda v: f"{int(v)} instance(s)" if int(v) > 0 else "0 · nothing drawn",
-                 group=g, tip=instances_tip)
-    r.enum(pid("inst_layout"), label("Layout"), *_attr(obj, "inst_layout"), INST_LAYOUT,
+                 fmt=lambda v: f"{int(v)} cop{'y' if int(v) == 1 else 'ies'}" if int(v) > 0
+                 else "0 · nothing drawn", group=g, tip=INSTANCES_TIP)
+    r.enum(f"{name}.layout", label("Layout"), *_attr(st, "layout"), INST_LAYOUT,
            group=g, tip="How the copies are laid out. Flat: a square grid, a honeycomb "
                         "growing from the centre, or one ring. 3D lattices, turned by the "
-                        "camera's yaw and pitch: cubic, body-centred cubic, face-centred "
+                        "geometry's yaw and pitch: cubic, body-centred cubic, face-centred "
                         "cubic, hexagonal close-packed, stacked honeycombs (hex prism) "
                         "and diamond — neighbours one cell apart in each.")
-    r.enum(pid("inst_motion"), label("Field motion"), *_attr(obj, "inst_motion"), INST_MOTION,
-           group=g, tip="Trigonometric motion over the field of copies — each copy's phase "
-                        "comes from its place in the layout, so the field moves as one "
-                        "figure.")
-    r.continuous(pid("inst_amp"), label("Field amp"), *_attr(obj, "inst_amp"), lo=0.0, hi=1.0,
-                 fmt=lambda v: f"amp {v:.2f}", group=g)
-    r.continuous(pid("inst_rate"), label("Field rate"), *_attr(obj, "inst_rate"), lo=0.0,
-                 hi=6.0, fmt=lambda v: f"rate {v:.1f}", group=g)
-    r.toggle(pid("inst_fit"), label("Fit"), *_attr(obj, "inst_fit"), group=g,
+    r.toggle(f"{name}.fit", label("Fit"), *_attr(st, "fit"), group=g,
              tip="Fit the field to the screen: every copy whole, none cut by the edge. A "
                  "grid or honeycomb takes the rows and columns that suit the screen and "
                  "fills it in even cells; zooming in snaps to whole cells and panning "
                  "moves a cell at a time. A ring or a lattice is framed whole and centred.")
-    r.continuous(pid("inst_spacing"), label("Spacing"), *_attr(obj, "inst_spacing"),
+    r.continuous(f"{name}.spacing", label("Spacing"), *_attr(st, "spacing"),
                  lo=0.5, hi=4.0, log=True, fmt=lambda v: f"spacing {v:.2f}", group=g,
                  tip="The room between neighbours, in cells: 1 is shoulder to shoulder; "
                      "below 1 the copies overlap. With Fit on, more room makes each copy "
                      "smaller in its cell.")
-    r.continuous(pid("inst_persp"), label("Field depth"), *_attr(obj, "inst_persp"),
-                 lo=0.0, hi=1.0, fmt=lambda v: f"depth {v:.2f}", group=g,
+    r.continuous(f"{name}.perspective", label("Perspective"), *_attr(st, "perspective"),
+                 lo=0.0, hi=1.0, fmt=lambda v: f"perspective {v:.2f}", group=g,
                  tip="A 3D lattice's own perspective: 0 every copy one size, 1 the "
                      "nearest copies drawn 2.5× the middle's. Nearer copies draw over "
                      "farther ones, which fade.")
+    r.enum(f"{name}.motion", label("Motion"), *_attr(st, "motion"), INST_MOTION,
+           group=g, tip="Trigonometric motion over the field of copies — each copy's phase "
+                        "comes from its place in the layout, so the field moves as one "
+                        "figure.")
+    r.continuous(f"{name}.amplitude", label("Amplitude"), *_attr(st, "amplitude"),
+                 lo=0.0, hi=1.0, fmt=lambda v: f"amplitude {v:.2f}", group=g, widget="knob",
+                 tip="How far the motion moves each copy, in cells.")
+    r.continuous(f"{name}.rate", label("Rate"), *_attr(st, "rate"), lo=0.0, hi=6.0,
+                 fmt=lambda v: f"rate {v:.1f}", group=g, widget="knob",
+                 tip="How fast the motion turns, in radians a second.")
+    # where the motion is in its turn: moved by the host every frame, so no
+    # base (no undo step, no dirty dot) and never saved, but a modulation
+    # target — a lane adds a phase offset on top of the integrator
+    r.continuous(f"{name}.phase", label("Phase"), *_attr(st, "phase"), lo=0.0,
+                 hi=float(INST_PERIOD), wrap=True, widget="knob",
+                 fmt=lambda v: f"phase {v:.2f}", group=g,
+                 persist=False, tip="Where the motion is in its turn right now.")
 
 
 # ---- the point clouds' values ----
 CLOUD_GROUP = "cloud"
 _CLOUD_LOOK = ("size", "scale", "bright", "colors")
 _CLOUD_TURN = ("yaw", "pitch", "pan.x", "pan.y")
-_CLOUD_COPIES = ("instances", "inst_layout", "inst_motion", "inst_amp", "inst_rate",
-                 "inst_fit", "inst_spacing", "inst_persp")
-_CLOUD_KEYS = (*_CLOUD_LOOK, *_CLOUD_TURN, *_CLOUD_COPIES)
-CLOUD_INSTANCES_TIP = ("Copies of the cloud, laid out as Layout says, as the shape's are — "
-                       "one at a time to 64, then faster to 4096; Fit frames them to the "
-                       "screen. 0 draws nothing.")
+_CLOUD_KEYS = (*_CLOUD_LOOK, *_CLOUD_TURN)
+
+
+class NodePad(NamedTuple):
+    """Params of one node kind that its side pane draws as one pad
+    (`ui_fields.pad`): their keys after the node's name, the pad's label,
+    and the axes in `flip`."""
+    keys: tuple[str, ...]
+    label: str
+    flip: str = ""
+
+
+# the pads a render node kind's pane draws, by the kind its name carries
+# (`graphview.kind_of`: `cloud` for `cloud.2`)
+NODE_PADS: dict[str, tuple[NodePad, ...]] = {
+    "cloud": (NodePad(("pan.x", "pan.y"), "Pan", PAN_FLIP),),
+}
 
 
 # ---- the shape node's params ----
@@ -1787,38 +1878,38 @@ _SHAPE_KEYS = ("form", "bright", "speed", "depth4", *(f"plane.{n}" for n in PLAN
                "face_map")
 
 
-def _shape_look(r: Registry, st: ShapeState) -> None:
+def _shape_look(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
     """The shape's look: which shape (`form`), its brightness, speed and 4D
     depth, the planes that spin, its points, lines and their opacities,
     the strokes' space, the fractal section, its faces, the 3D switch and
     the spin's play switch (`rotate`)."""
     g = "view"
     fmt_speed = lambda x: "stop" if x <= 0 else f"{x:.3f}" if x < 1 else f"{x:.2f}"
-    r.enum(f"{SHAPE}.form", "Shape", *_attr(st, "form"), [s.name for s in SHAPES],
+    r.enum(f"{sid}.form", "Shape", *_attr(st, "form"), [s.name for s in SHAPES],
            group=g)
-    r.continuous(f"{SHAPE}.bright", "Brightness", *_attr(st, "bright"),
+    r.continuous(f"{sid}.bright", "Brightness", *_attr(st, "bright"),
                  taper=tapers.T_BRIGHT, fmt=tapers.fmt_gain, group=g)
-    r.continuous(f"{SHAPE}.speed", "Speed", *_attr(st, "speed"),
+    r.continuous(f"{sid}.speed", "Speed", *_attr(st, "speed"),
                  taper=tapers.T_SPEED, fmt=fmt_speed, group=g)
-    r.continuous(f"{SHAPE}.depth4", "4D depth", *_attr(st, "depth4"),
+    r.continuous(f"{sid}.depth4", "4D depth", *_attr(st, "depth4"),
                  taper=tapers.T_DEPTH, fmt=lambda x: f"{x:.2f}", group=g)
     for p, name in enumerate(PLANES):
-        r.toggle(f"{SHAPE}.plane.{name}", name, *_item(lambda: st.planes, p), group=g,
+        r.toggle(f"{sid}.plane.{name}", name, *_item(lambda: st.planes, p), group=g,
                  tip=f"Rotate in the {name} plane")
-    r.toggle(f"{SHAPE}.points", "Points", *_attr(st, "points"), group=g)
-    r.toggle(f"{SHAPE}.lines", "Lines", *_attr(st, "lines"), group=g)
+    r.toggle(f"{sid}.points", "Points", *_attr(st, "points"), group=g)
+    r.toggle(f"{sid}.lines", "Lines", *_attr(st, "lines"), group=g)
     # A mix on each of the two layers, at 1 (the picture unmixed);
     # patch params, modulatable
-    r.continuous(f"{SHAPE}.points_alpha", "Points opacity", *_attr(st, "points_alpha"),
+    r.continuous(f"{sid}.points_alpha", "Points opacity", *_attr(st, "points_alpha"),
                  lo=0.0, hi=1.0, fmt=lambda v: f"points {v:.2f}", group=g,
                  tip="The points' opacity: 1 draws them as they always were, 0 not at all.")
-    r.continuous(f"{SHAPE}.lines_alpha", "Lines opacity", *_attr(st, "lines_alpha"),
+    r.continuous(f"{sid}.lines_alpha", "Lines opacity", *_attr(st, "lines_alpha"),
                  lo=0.0, hi=1.0, fmt=lambda v: f"lines {v:.2f}", group=g,
                  tip="The lines' opacity: 1 draws them as they always were, 0 not at all.")
     # Off: strokes in world space, × the zoom; on: screen space, a fixed
     # pixel weight. A performance switch like shape.1.lines: in the loadable patch,
     # routable and modulatable
-    r.toggle(f"{SHAPE}.screen_strokes", "Screen strokes", *_attr(st, "screen_strokes"),
+    r.toggle(f"{sid}.screen_strokes", "Screen strokes", *_attr(st, "screen_strokes"),
              group=g,
              tip="Off: the edges and the dots are drawn in world space — they grow and "
                  "shrink with the shape as you zoom. On: screen space — they keep the "
@@ -1827,17 +1918,17 @@ def _shape_look(r: Registry, st: ShapeState) -> None:
     # persisted params, so undo, the dirty dot and a patch export hold them, but
     # a loadable patch writes them in the shape's state, under its `fractal`
     # key, only for a fractal (`loadable.FRACTAL_KEY`), never in its values
-    r.continuous(f"{SHAPE}.frac_detail", "Detail", *_attr(st, "frac_detail"), lo=0.35, hi=3.0,
+    r.continuous(f"{sid}.frac_detail", "Detail", *_attr(st, "frac_detail"), lo=0.35, hi=3.0,
                  log=True, fmt=lambda v: f"{v:.2f}×", group=g,
                  tip="A fractal only. How much detail it shows: higher splits each cell "
                      "smaller on screen, so more cells and more edges (up to the frame's "
                      "budget, then coarser); lower, fewer. 1 is the fractal's own.")
-    r.continuous(f"{SHAPE}.frac_far", "Reach", *_attr(st, "frac_far"), lo=-1.5, hi=2.0,
+    r.continuous(f"{sid}.frac_far", "Reach", *_attr(st, "frac_far"), lo=-1.5, hi=2.0,
                  fmt=lambda v: f"{v:+.2f} oct", group=g,
                  tip="A fractal only. How far into it cells are drawn, in octaves of "
                      "distance past its own reach: up, deeper and denser; down, only "
                      "what is near. 0 is the fractal's own.")
-    r.continuous(f"{SHAPE}.frac_near", "Near", *_attr(st, "frac_near"), lo=-1.0, hi=1.0,
+    r.continuous(f"{sid}.frac_near", "Near", *_attr(st, "frac_near"), lo=-1.0, hi=1.0,
                  fmt=lambda v: f"{v:+.2f} oct", group=g,
                  tip="A fractal only. How near the eye a cell comes before it dissolves, in "
                      "octaves: up, cells pass closer; down, they fade sooner. 0 is the "
@@ -1847,7 +1938,7 @@ def _shape_look(r: Registry, st: ShapeState) -> None:
     # each), signed — a velocity on the shape's scale that `fractal.step` integrates
     # and re-roots, so an LFO, a hand or a knob on it dives without end. Saved
     # and routable as the section's others are (`loadable.FRACTAL_KEY`)
-    r.continuous(f"{SHAPE}.frac_dive", "Dive", *_attr(st, "frac_dive"), lo=-2.0, hi=2.0,
+    r.continuous(f"{sid}.frac_dive", "Dive", *_attr(st, "frac_dive"), lo=-2.0, hi=2.0,
                  fmt=lambda v: f"{v:+.2f} levels/s", group=g,
                  tip="A fractal only. Dives in (up) or climbs out (down), in levels a "
                      "second, about the middle of the screen, for as long as it is "
@@ -1859,31 +1950,31 @@ def _shape_look(r: Registry, st: ShapeState) -> None:
         st.zoom, st.pan = 1.0, [0.0, 0.0]
         st.dive.reset()
 
-    r.trigger(f"{SHAPE}.frac_top", "To the top", to_the_top, group=g,
+    r.trigger(f"{sid}.frac_top", "To the top", to_the_top, group=g,
               tip="A fractal only. Out of every cell at once: the whole shape, centred, "
                   "at zoom 1 — its turn kept.")
-    r.toggle(f"{SHAPE}.frac_additive", "Additive", *_attr(st, "frac_additive"), group=g,
+    r.toggle(f"{sid}.frac_additive", "Additive", *_attr(st, "frac_additive"), group=g,
              persist=False, modulatable=False,
              tip="A fractal only. Off: its lines and faces are sorted far to near on "
                  "the CPU, as every shape's are. On: its cells are drawn on the GPU, "
                  "unsorted, and add up where they overlap.")
-    r.toggle(f"{SHAPE}.faces", "Faces", *_attr(st, "faces"), group=g,
+    r.toggle(f"{sid}.faces", "Faces", *_attr(st, "faces"), group=g,
              tip="Translucent fills on the true 2-faces, under the wireframe. "
                  "First build per shape takes a moment (extraction is cached).")
-    r.continuous(f"{SHAPE}.faces_opacity", "Faces opacity", *_attr(st, "faces_opacity"),
+    r.continuous(f"{sid}.faces_opacity", "Faces opacity", *_attr(st, "faces_opacity"),
                  lo=0.0, hi=1.0, fmt=lambda v: f"faces {v:.2f}", group=g,
                  tip="The faces' opacity: 0 the faint see-through fill, up to 1 opaque. "
                      "Opaque faces hide what is behind them — the far faces, lines and "
                      "points — and show their pattern as colour.")
-    r.toggle(f"{SHAPE}.three_d", "3D", *_attr(st, "three_d"), group=g,
+    r.toggle(f"{sid}.three_d", "3D", *_attr(st, "three_d"), group=g,
              tip="Hold the fourth dimension: a 4D shape keeps the 4D pose it has and "
                  "turns on as a rigid 3D body (XY, XZ, YZ); the W planes stop until it goes "
                  "off, and the shape goes on in 4D from where it is. A 3D shape has no W "
                  "planes either way.")
-    r.toggle(f"{SHAPE}.rotate", "Rotate", *_attr(st, "playing"), group=g)
+    r.toggle(f"{sid}.rotate", "Rotate", *_attr(st, "playing"), group=g)
 
 
-def _shape_spin(r: Registry, st: ShapeState) -> None:
+def _shape_spin(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
     """The shape's spin: each plane's rate and phase, and the 4D spin's reset."""
     # rate multiplies dt·speed·RATE[p]; signed so a lane can spin a plane
     # backwards, and as wide as the reference's plane drive (ROT_RATE_MAX).
@@ -1895,16 +1986,17 @@ def _shape_spin(r: Registry, st: ShapeState) -> None:
     g = "rot"
     fold = lambda a: math.remainder(a, 2 * math.pi)   # ±π stay put, the rest folds
     for p, name in enumerate(PLANES):
-        r.continuous(f"{SHAPE}.rate.{name}", f"{name} rate", *_item(lambda: st.rate, p),
-                     lo=-ROT_RATE_MAX, hi=ROT_RATE_MAX, fmt=lambda v: f"{v:+.2f}×", group=g,
+        r.continuous(f"{sid}.rate.{name}", f"{name} rate", *_item(lambda: st.rate, p),
+                     lo=-ROT_RATE_MAX, hi=ROT_RATE_MAX, fmt=lambda v: f"{v:+.2f}×", group=g, widget="knob",
                      tip=f"Rotation rate multiplier for the {name} plane; negative reverses. "
                          "Route an audio lane here (routing.py) to drive the plane.")
     for p, name in enumerate(PLANES):
-        r.continuous(f"{SHAPE}.phase.{name}", f"{name} phase",
+        r.continuous(f"{sid}.phase.{name}", f"{name} phase",
                      (lambda p=p: fold(st.ang[p])),
                      (lambda v, p=p: st.ang.__setitem__(p, v)),
                      lo=-math.pi, hi=math.pi, wrap=True,
                      fmt=lambda v: f"{math.degrees(v):.0f}°", group=g, persist=False,
+                     widget="knob",
                      tip=f"Where the {name} plane is in its turn right now.")
 
     # the 4D spin back to its origin (the pad's right-stick click):
@@ -1914,11 +2006,11 @@ def _shape_spin(r: Registry, st: ShapeState) -> None:
 
     def reset_w():
         for p, name in w_planes:
-            r[f"{SHAPE}.rate.{name}"].set(0.0)
+            r[f"{sid}.rate.{name}"].set(0.0)
             st.ang[p] = 0.0
         st.body = None            # the pose the 3D switch folded in
 
-    r.trigger(f"{SHAPE}.reset_w", "Reset 4D spin", reset_w, group=g,
+    r.trigger(f"{sid}.reset_w", "Reset 4D spin", reset_w, group=g,
               tip="Stop the XW, YW and ZW planes (rate 0) and turn them back to 0°: "
                   "the shape's 4D pose at its origin. The other planes keep turning.")
 
@@ -1927,7 +2019,7 @@ def _shape_spin(r: Registry, st: ShapeState) -> None:
 SHAPE_PLACE_GROUP = "transform"
 
 
-def _shape_place(r: Registry, st: ShapeState) -> None:
+def _shape_place(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
     """The shape's placement: its scale, turn and position (its pose), and
     the reset of its spin and placement."""
     g = SHAPE_PLACE_GROUP
@@ -1937,16 +2029,17 @@ def _shape_place(r: Registry, st: ShapeState) -> None:
     # a fader at noon and a level hand all sit at 1× — and the range's span
     # (log: 0.005 … 200, 15.3 octaves) is the unit a push's depth is measured
     # in
-    r.continuous(f"{SHAPE}.scale", "Scale", *_attr(st, "zoom"), lo=0.005, hi=200.0, log=True,
+    r.continuous(f"{sid}.scale", "Scale", *_attr(st, "zoom"), lo=0.005, hi=200.0, log=True,
                  fmt=lambda v: f"{v:.2f}×" if v >= 0.1 else f"{v:.3f}×", group=g)
-    # the scale and the position are the shape's world scale and place
-    # (geometry.model_matrix) — the hands stay where the performer is and
+    # the scale and the position are the shape's pose (`view.Placed`, what the
+    # world places it by) — the hands stay where the performer is and
     # only the shape grows or moves. The position is in world units, the
     # shape's unit circumradius (y positive down). The turn and the
     # position are declared by the one helper a point cloud's pose is
-    _turn_params(r, st, lambda k: f"{SHAPE}.{k}", lambda w: w, g,
+    _turn_params(r, st, lambda k: f"{sid}.{k}", lambda w: w, g,
                  "Where the shape sits in the world, in shape radii (the shape's own "
-                 "size): x right, y down. The hands do not move.", place="position")
+                 "size): x right, y down. The hands do not move.", place="position",
+                 turn_widget="knob")
 
     def reset_view():
         st.ang = [0.0] * 6
@@ -1955,13 +2048,13 @@ def _shape_place(r: Registry, st: ShapeState) -> None:
         st.zoom, st.pan = 1.0, [0.0, 0.0]
         st.dive.reset()           # back out of a self-similar shape (fractal.py)
 
-    r.trigger(f"{SHAPE}.reset", "Reset view", reset_view, group=g,
+    r.trigger(f"{sid}.reset", "Reset view", reset_view, group=g,
               tip="Reset rotation phases, orbit, zoom and pan.")
 
 
-def _shape_face_map(r: Registry, st: ShapeState) -> None:
+def _shape_face_map(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
     """How the shape's faces show a picture wired into them (`face_map`)."""
-    r.enum(f"{SHAPE}.face_map", "Faces show", *_attr(st, "face_map"), FACE_MAPS, group="view",
+    r.enum(f"{sid}.face_map", "Faces show", *_attr(st, "face_map"), FACE_MAPS, group="view",
            tip="How a picture wired into the faces sits on the shape: per face, every "
                "face carries the whole picture and it turns with the shape; screen, "
                "the faces are windows onto one picture that stays still while the "
@@ -1970,10 +2063,10 @@ def _shape_face_map(r: Registry, st: ShapeState) -> None:
 
 def _shape_params(r: Registry, name: str, st: ShapeState) -> None:
     """The shape node's params, every section in order (`_SHAPE_KEYS`)."""
-    _shape_look(r, st)
-    _shape_spin(r, st)
-    _shape_place(r, st)
-    _shape_face_map(r, st)
+    _shape_look(r, st, name)
+    _shape_spin(r, st, name)
+    _shape_place(r, st, name)
+    _shape_face_map(r, st, name)
 
 
 # ---- the composites' under alpha ----
@@ -2109,14 +2202,14 @@ def _camera_params(r: Registry, name: str, st: CameraState) -> None:
                      "the default camera's.")
     r.continuous(f"{name}.yaw", f"Camera {n} yaw",
                  *_orbit_cell(st, lambda o: o.yaw, lambda o, v: setattr(o, "yaw", v)),
-                 lo=-math.pi, hi=math.pi, wrap=True,
+                 lo=-math.pi, hi=math.pi, wrap=True, widget="knob",
                  fmt=lambda v: f"{math.degrees(v):.0f}°", group=g,
                  tip="Where the camera stands round its target, still looking at it: 0° in "
                      "front. Turns the camera, not the shape (the shape's own yaw is "
                      "shape.1.yaw).")
     r.continuous(f"{name}.pitch", f"Camera {n} pitch",
                  *_orbit_cell(st, lambda o: o.pitch, lambda o, v: setattr(o, "pitch", v)),
-                 lo=-CAMERA_PITCH_MOST, hi=CAMERA_PITCH_MOST,
+                 lo=-CAMERA_PITCH_MOST, hi=CAMERA_PITCH_MOST, widget="knob",
                  fmt=lambda v: f"{math.degrees(v):.0f}°", group=g,
                  tip="How high the camera stands over its target, looking at it: 0° level; "
                      "up to just short of straight down.")
@@ -2199,13 +2292,10 @@ def _cut_param(r: Registry, name: str, st: CutState, pid: str,
 
 # ---- the hand masks' values ----
 HANDMASK_GROUP = "handmask"
-_HANDMASK_KEYS = ("eye", "grow", "feather", "invert")
+_HANDMASK_KEYS = ("grow", "feather", "invert")
 
 
 _HANDMASK_TIPS = {
-    "eye": "Whose camera {name} sees the fingertips through: the hands layer's (where "
-           "hands laid over a picture are drawn) or the scene's (where hands wired into "
-           "the scene are drawn).",
     "grow": "Pushes {name}'s polygon out by this many pixels, or pulls it in (negative).",
     "feather": "The width of {name}'s soft edge, in pixels: 0 keeps a crisp edge.",
     "invert": "{name} passes outside the hands' polygon instead of inside it.",
@@ -2217,9 +2307,7 @@ def _handmask_param(r: Registry, name: str, st: HandMaskState, pid: str,
     label = f"{name} {key}"
     tip = _HANDMASK_TIPS[key].format(name=name)
     got = _attr(st, key)
-    if key == "eye":
-        r.enum(pid, label, *got, list(HANDMASK_EYES), group=HANDMASK_GROUP, tip=tip)
-    elif key == "invert":
+    if key == "invert":
         r.toggle(pid, label, *got, group=HANDMASK_GROUP, tip=tip)
     elif key == "grow":
         r.continuous(pid, label, *got, lo=-HANDMASK_GROW, hi=HANDMASK_GROW,
@@ -2358,8 +2446,8 @@ def _segment_param(r: Registry, name: str, st: SegmentState, pid: str,
 def _cloud_params(r: Registry, name: str, st: CloudState) -> None:
     """A point cloud's params: its look (`size` in px, `scale` — its units in
     the world's, its pose's scale —, `bright`, `colors`), its turn and place
-    (`_turn_params`: `yaw`, `pitch`, `pan.x`, `pan.y`) and its copies
-    (`_copy_params`: `instances`, `inst_*`), the shape's own two sets."""
+    (`_turn_params`: `yaw`, `pitch`, `pan.x`, `pan.y`), the shape's own set.
+    Its copies are an instancing node's (`_instances_params`)."""
     g = CLOUD_GROUP
     title = name.replace(".", " ").capitalize()
     r.continuous(f"{name}.size", f"{title} point size", *_attr(st, "size"),
@@ -2379,8 +2467,6 @@ def _cloud_params(r: Registry, name: str, st: CloudState) -> None:
                  "is white.")
     _turn_params(r, st, lambda k, n=name: f"{n}.{k}", lambda w, t=title: f"{t} {w.lower()}",
                  g, "Where the cloud sits in the world, in shape radii: x right, y down.")
-    _copy_params(r, st, lambda k, n=name: f"{n}.{k}", lambda w, t=title: f"{t} {w.lower()}",
-                 g, CLOUD_INSTANCES_TIP)
 
 
 def _pattern_params(r: Registry, name: str, st: PatternState) -> None:
@@ -2440,9 +2526,10 @@ class NodeParams:
     params: Callable[[Registry, str, Any], None] | None = None
     sid: Callable[[str], str] = lambda name: name
     group: str = ""
-    # the nodes of the kind every deck has, whatever its graph holds (the
-    # shape's one: DEBT world-shape-is-a-singleton): declared with the
-    # registry, kept by every load, their params no per-node params
+    # the nodes of the kind every deck has, whatever its graph holds
+    # (`shape.1`, the one the deck's own controls and the dive are on):
+    # declared with the registry, kept by every load, their params no
+    # per-node params
     always: tuple[str, ...] = ()
 
 
@@ -2462,9 +2549,11 @@ NODE_PARAMS: dict[str, NodeParams] = {
     KEY_GROUP: NodeParams(KeyState, _KEY_KEYS, _key_param, sid=key_state_id),
     CLOUD_GROUP: NodeParams(CloudState, _CLOUD_KEYS, params=_cloud_params),
     COMPOSITE_GROUP: NodeParams(CompositeState, ("under_alpha",), _composite_param),
+    # DEBT: fractal-dive-is-shape-1s
     SHAPE_KIND: NodeParams(ShapeState, _SHAPE_KEYS, params=_shape_params, always=(SHAPE,)),
     PATTERN_GROUP: NodeParams(PatternState, PATTERN_KEYS, params=_pattern_params),
     CAMERA_GROUP: NodeParams(CameraState, CAMERA_KEYS, params=_camera_params),
+    INSTANCES_GROUP: NodeParams(InstancesState, INSTANCES_KEYS, params=_instances_params),
 }
 
 
@@ -2473,9 +2562,8 @@ def build_registry(view, control, audio, bank=None, fx=None,
                    meta_reg: MetaRegistry | None = None) -> Registry:
     """Declare every parameter the surface owns.
 
-    `audio` only needs a `.chain` attribute (tests pass a namespace); the
-    chain is looked up on every access because a source attach replaces it.
-    Its capture side is optional too: with `start_mic` / `stop` and a
+    `audio` is the audio engine; a stand-in without `listed` has no
+    analyzer (`build_meta`). Its capture side is optional too: with `start_mic` / `stop` and a
     `devices` list (audio.AudioEngine) ``audio.mic`` and ``audio.device`` do
     something; without them they are declared anyway, so a key row (`M`)
     resolves with or without a panel. `fx` (fx.FxState, the renderer's
@@ -2495,51 +2583,29 @@ def build_registry(view, control, audio, bank=None, fx=None,
 
 
 def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
-    """Declare the meta controller's params once: the analyzer's (`master`,
-    `scene`, `band` — the bands rebuilt on a layout change, `band.sel.*`
-    the selected band's views), the audio transport, `app.restart` and the
-    undo keys. What every deck shares by reference (`MetaRegistry`); the
-    rest of the meta controller — the clock's, the hands', the outputs', the
-    desk's, the panel's — is declared later on a deck's registry, which
-    hands it here (`Registry.add`). `audio` only needs a `.chain` (see
-    `build_registry`); `restart` is the host's restart request; `media` the
-    meta controller's media sources (`media.channels.MediaSources`, or the deck's
-    `Channels` that reads through them), whose mixer `audio.mix` listens to
-    — none, a stand-in nobody feeds, and the toggle is not declared."""
+    """Declare the meta controller's params once: each analyzer device's
+    (``band.<id>.*``, rebuilt when the set of analyzers or one's layout
+    changes) and the desk's controls of the analyzer it controls (`CTL_WORDS`:
+    ``band.select``, ``band.sel.*``, ``band.ctl.*``, its presets), the audio
+    transport, `app.restart` and the undo keys. What every deck shares by
+    reference (`MetaRegistry`); the rest of the meta controller — the clock's,
+    the hands', the outputs', the desk's, the panel's — is declared later on
+    a deck's registry, which hands it here (`Registry.add`). `audio` is the
+    engine, or anything with `listed` and `controls` (tests pass a stand-in;
+    with neither, no analyzer); `control` the desk's analyzer controls
+    (`control.Control`); `restart` is the host's restart request; `media`
+    the meta controller's media sources (`media.channels.MediaSources`, or
+    the deck's `Channels` that reads through them), whose mixer `audio.mix`
+    listens to — none, a stand-in nobody feeds, and the toggle is not
+    declared."""
     r = MetaRegistry()
-    chain = lambda: audio.chain
-
-    # ---- master faders ----
-    g = "master"
-    r.continuous("master.gain", "Audio drive",
-                 lambda: chain().gain, lambda v: setattr(chain(), "gain", v),
-                 taper=tapers.T_DRIVE, fmt=tapers.fmt_gain, group=g,
-                 tip="Master gain on every analyzer band's fader, after the transfer stage. Only "
-                     "does anything while a source is attached.")
-    r.continuous("master.dyn", "Dynamics",
-                 lambda: chain().dyn, lambda v: setattr(chain(), "dyn", v),
-                 taper=tapers.T_DYN, fmt=tapers.fmt_gain, group=g,
-                 tip="How much of the range a limiter took is put back. At 0 the chain is "
-                     "a plain level follower; up to 1× it blends toward the moving window "
-                     "and grows the expansion; past 1× only the expansion keeps growing.")
-    r.continuous("master.trim", "Input trim",
-                 lambda: chain().trim, lambda v: setattr(chain(), "trim", v),
-                 taper=tapers.T_TRIM, fmt=tapers.fmt_db, group=g,
-                 tip="One offset added to every analyzer band's trim, at the very head of the "
-                     "chain — moves a whole song down into the 56 dB working window.")
-
-    # ---- bands ----
-    # The analyzer has N bands, so this block is a function: it
-    # drops every band.* id and declares them again for the current N, and
-    # runs whenever the layout changes (a band added, removed or moved, a
-    # loadable patch's layout applied) — control.on_layout is that hook.
+    control.reg = r
     shaper_tags = [s.tag for s in SHAPERS]
     curve_tags = [c.tag for c in CURVES]
     fmt_hz = lambda v: f"{v:.0f} Hz" if v < 1000 else f"{v / 1000:.2f} kHz"
 
     def band_params(prefix: str, idx: Callable[[], int], label_of: Callable[[str], str],
-                    alias: bool = False, chain=chain, g: str = "band", set_shaper=None):
-        set_shaper = control.set_shaper if set_shaper is None else set_shaper
+                    chain, g: str, set_shaper, alias: bool = False):
         # where the band listens: centre, Q and curve retune the analyzer in
         # place (weights recomputed, trackers keep running)
         r.continuous(f"{prefix}.f", label_of("Centre"),
@@ -2579,61 +2645,32 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
                 taper=knob.t, fmt=knob.fmt, tip=knob.tip, group=g, alias=alias,
             )
 
-    def build_bands():
-        g = "band"
-        for pid in [p.id for p in r if is_main_band_id(p.id)]:
-            r.remove(pid)
-        r.enum("band.select", "Analyzer band", lambda: control.selb,
-               lambda i: setattr(control, "selb", i), lambda: chain().band_names, group=g,
-               persist=False, modulatable=False,
-               tip="Which of the analyzer's bands has its strip open; the selected-band "
-                   "targets (band.sel.*) follow it.")
-        # structural: never lane-driven (they rebuild this very block)
-        r.trigger("band.add", "Add analyzer band", control.add_band, group=g, modulatable=False,
-                  tip="A new analyzer band in the widest gap between the others; it becomes "
-                      "the open strip.")
-        r.trigger("band.remove", "Remove analyzer band", control.remove_band, group=g,
-                  modulatable=False, tip="Drops the open band. The last one stays.")
-        r.trigger("band.reset", "Reset analyzer band", control.reset_band, group=g,
-                  tip="Puts this band's whole strip back to the current analyzer patch's, "
-                      "or to the default strip when none is loaded.")
-        # the band presets by their place in the library's list: what a desk's
-        # buttons open (the APC40's clip grid); a load may rebuild this block
-        r.enum("band.preset", "Analyzer patch", lambda: control.preset,
-               control.open_preset, control.preset_names, group=g, persist=False,
-               modulatable=False,
-               tip="Opens the analyzer patch at this place in the analyzer's list, "
-                   "layout included.")
-        r.trigger("band.reload", "Reload analyzer patch", control.reload_preset, group=g,
-                  modulatable=False,
-                  tip="Loads the current analyzer patch again, whole. Undo puts back "
-                      "what it replaced.")
-        for i, name in enumerate(chain().band_names):
-            # the band's own name, then the knob's: the name is lower case now,
-            # so the knob's word follows it rather than standing up mid-label
-            # ("air transfer", not "air Transfer")
-            band_params(f"band.{i}", (lambda i=i: i),
-                        lambda lb, b=name: f"{b} {lb.lower()}")
-            r.trigger(f"band.{i}.reset", f"{name} reset",
-                      lambda i=i: control.reset_band(i), group=g)
-        # the selected band's strip: views onto band.{selb}.*, never saved or driven
-        band_params("band.sel", lambda: control.selb, lambda lb: lb, alias=True)
-
-    def real_of(p: Param) -> Param:
-        if p.id.startswith("band.sel."):
-            return r.get(f"band.{control.selb}.{p.id[9:]}") or p
-        return p
-
-    r.real_of = real_of
-    build_bands()
-    control.on_layout = build_bands
+    def master_params(pre: str, label: str, chain, g: str, alias: bool = False) -> None:
+        r.continuous(f"{pre}.gain", f"{label} drive",
+                     lambda: chain().gain, lambda v: setattr(chain(), "gain", v),
+                     taper=tapers.T_DRIVE, fmt=tapers.fmt_gain, group=g, modulatable=False,
+                     alias=alias,
+                     tip="Gain on every band's fader of this analyzer, after the transfer stage.")
+        r.continuous(f"{pre}.dyn", f"{label} dynamics",
+                     lambda: chain().dyn, lambda v: setattr(chain(), "dyn", v),
+                     taper=tapers.T_DYN, fmt=tapers.fmt_gain, group=g, modulatable=False,
+                     alias=alias,
+                     tip="How much of the range a limiter took is put back. At 0 the analyzer "
+                         "is a plain level follower; up to 1× it blends toward the moving "
+                         "window and grows the expansion; past 1× only the expansion keeps "
+                         "growing.")
+        r.continuous(f"{pre}.trim", f"{label} trim",
+                     lambda: chain().trim, lambda v: setattr(chain(), "trim", v),
+                     taper=tapers.T_TRIM, fmt=tapers.fmt_db, group=g, modulatable=False,
+                     alias=alias,
+                     tip="One offset added to every band's trim of this analyzer, at the very "
+                         "head — moves a whole song down into the 56 dB working window.")
 
     # ---- the analyzer devices ----
     # One block per analyzer the engine lists (`AudioEngine.listed`), each
     # under ``band.<id>.``, group `analyzer`: its layout as text (what a
-    # show saves; landing it rebuilds this block), its three master knobs
-    # and a strip per band. Rebuilt whenever the set of analyzers or one's
-    # layout changes (`AudioEngine.on_analyzers`).
+    # show saves; landing it rebuilds this block), its three master knobs,
+    # a strip per band and each band's reset.
     def analyzer_params(lst) -> None:
         g = "analyzer"
         pre = f"band.{lst.id}"
@@ -2657,28 +2694,96 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
         r.text(f"{pre}.layout", f"{lst.label} layout",
                lambda: json.dumps(ch().layout(), sort_keys=True), set_layout, group=g,
                tip="The analyzer's bands, where each listens. Saved with the show.")
-        r.continuous(f"{pre}.gain", f"{lst.label} drive",
-                     lambda: ch().gain, lambda v: setattr(ch(), "gain", v),
-                     taper=tapers.T_DRIVE, fmt=tapers.fmt_gain, group=g, modulatable=False,
-                     tip="Gain on every band's fader of this analyzer, after the transfer stage.")
-        r.continuous(f"{pre}.dyn", f"{lst.label} dynamics",
-                     lambda: ch().dyn, lambda v: setattr(ch(), "dyn", v),
-                     taper=tapers.T_DYN, fmt=tapers.fmt_gain, group=g, modulatable=False)
-        r.continuous(f"{pre}.trim", f"{lst.label} trim",
-                     lambda: ch().trim, lambda v: setattr(ch(), "trim", v),
-                     taper=tapers.T_TRIM, fmt=tapers.fmt_db, group=g, modulatable=False,
-                     tip="One offset added to every band's trim of this analyzer.")
+        master_params(pre, lst.label, ch, g)
         for i, name in enumerate(ch().band_names):
             band_params(f"{pre}.{i}", (lambda i=i: i),
                         lambda lb, b=name: f"{lst.label} {b} {lb.lower()}",
-                        chain=ch, g=g, set_shaper=set_shaper)
+                        ch, g, set_shaper)
+            r.trigger(f"{pre}.{i}.reset", f"{lst.label} {name} reset",
+                      lambda i=i, ident=lst.id: control.reset_band(i, ident), group=g,
+                      tip="Puts this band's whole strip back to what the analyzer's current "
+                          "patch landed, or to the default strip when none is loaded.")
+
+    # ---- the desk's controls of the analyzer it controls ----
+    # The listed analyzer with the lowest id (`AudioEngine.controls`): views
+    # onto its params, never saved (`CTL_WORDS`). ``band.sel.*`` is its open
+    # band's strip, ``band.ctl.<i>.*`` its band i's, ``band.ctl.gain|dyn|trim``
+    # its master knobs; with no analyzer, none is declared.
+    def controls_params() -> None:
+        g = "band"
+        lst = control.lst
+        if lst is None:
+            return
+        ch = lambda: lst.chain
+        r.enum("band.select", "Analyzer band", lambda: control.selb,
+               lambda i: setattr(control, "selb", i), lambda: ch().band_names, group=g,
+               persist=False, modulatable=False,
+               tip="Which of the analyzer's bands has its strip open; the selected-band "
+                   "targets (band.sel.*) follow it.")
+        # structural: never lane-driven (they rebuild this very block)
+        r.trigger("band.add", "Add analyzer band", control.add_band, group=g, modulatable=False,
+                  tip="A new analyzer band in the widest gap between the others; it becomes "
+                      "the open strip.")
+        r.trigger("band.remove", "Remove analyzer band", control.remove_band, group=g,
+                  modulatable=False, tip="Drops the open band. The last one stays.")
+        r.trigger("band.reset", "Reset analyzer band", control.reset_band, group=g,
+                  tip="Puts this band's whole strip back to the current analyzer patch's, "
+                      "or to the default strip when none is loaded.")
+        # the band presets by their place in the library's list: what a desk's
+        # buttons open (the APC40's clip grid); a load may rebuild this block
+        r.enum("band.preset", "Analyzer patch", lambda: control.preset,
+               control.open_preset, control.preset_names, group=g, persist=False,
+               modulatable=False,
+               tip="Opens the analyzer patch at this place in the list on the analyzer "
+                   "the desk controls, layout included.")
+        r.trigger("band.reload", "Reload analyzer patch", control.reload_preset, group=g,
+                  modulatable=False,
+                  tip="Loads the analyzer's current patch again, whole. Undo puts back "
+                      "what it replaced.")
+        def set_shaper(i: int, fn: int) -> None:
+            ch().params[i].fn = fn
+            ch().st[i] = {}
+
+        master_params(f"band.{CTL}", lst.label, ch, g, alias=True)
+        for i, name in enumerate(ch().band_names):
+            band_params(f"band.{CTL}.{i}", (lambda i=i: i),
+                        lambda lb, b=name: f"{b} {lb.lower()}", ch, g, set_shaper, alias=True)
+            r.trigger(f"band.{CTL}.{i}.reset", f"{name} reset",
+                      lambda i=i: control.reset_band(i), group=g)
+        band_params("band.sel", lambda: control.selb, lambda lb: lb, ch, g, set_shaper,
+                    alias=True)
+
+    def real_of(p: Param) -> Param:
+        lst = control.lst
+        if lst is None:
+            return p
+        if p.id.startswith("band.sel."):
+            return r.get(f"band.{lst.id}.{control.selb}.{p.id[9:]}") or p
+        if p.id.startswith(f"band.{CTL}."):
+            return r.get(f"band.{lst.id}.{p.id[len(CTL) + 6:]}") or p
+        return p
 
     def build_analyzers() -> None:
-        for pid in [p.id for p in r if p.group == "analyzer"]:
+        for pid in [p.id for p in r if p.group == "analyzer" or is_ctl_id(p.id)]:
             r.remove(pid)
-        for lst in (audio.listed() if hasattr(audio, "listed") else ()):
+        listed = list(audio.listed()) if hasattr(audio, "listed") else []
+        for lst in listed:
             analyzer_params(lst)
+        controls_params()
+        # a value held for an analyzer listed now lands: its layout first,
+        # which builds its bands, then the rest
+        held = r.__dict__.get("held") or {}
+        for lst in listed:
+            pre = f"band.{lst.id}."
+            mine = {pid: held.pop(pid) for pid in [k for k in held if k.startswith(pre)]}
+            if not mine:
+                continue
+            layout = mine.pop(f"{pre}layout", None)
+            if layout is not None:
+                r.restore({f"{pre}layout": layout})
+            r.restore(mine)
 
+    r.real_of = real_of
     build_analyzers()
     if hasattr(audio, "on_analyzers"):
         audio.on_analyzers = build_analyzers
@@ -2807,8 +2912,6 @@ def build_patch(view, bank=None, fx=None, media=None, *,
     if not isinstance(shape, ShapeState):
         shape = store[SHAPE] = ShapeState()
     _shape_look(r, shape)
-    g = "view"
-    _copy_params(r, view, lambda k: f"view.{k}", lambda w: w, g, INSTANCES_TIP)
 
     # ---- the media channels (media/channels.py): one set of params a
     # channel the patch has (`declare_channels`) ----

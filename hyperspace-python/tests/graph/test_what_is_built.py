@@ -14,8 +14,6 @@ from support.graph_wired import wired
 from hyperspace import graph as G
 from hyperspace.fx import FxState
 from hyperspace.outputs import Switches, View
-from tools.migration import oldsection as O
-from tools.migration.graphmigrate import wired_wiring
 
 RUN = ("frame", "fx.image")
 ACID2 = {"kind": "effect", "file": "acid", "instance": 2}
@@ -64,20 +62,6 @@ def test_reach_runs_back_from_the_outputs_and_a_delay_only_once_read():
                                                             nodes=d)))
     assert {"delay.1", "channel.a"} <= G.reaches(G.read_graph(wired(
         ("channel.a", "delay.1.image"), ("delay.1", "output.all.image"), nodes=d)))
-    # the same through the unwired words
-    spec = O.read(section(RUN, ("scene", "delay.1.image"), nodes=d))
-    assert "delay.1" not in O.reaches(spec)
-    assert G.Wire("scene", "delay.1.image") not in spec.wiring().wires
-    spec = O.read(section(RUN, ("scene", "delay.1.image"), ("delay.1", "output.2.image"),
-                          nodes=d))
-    assert {"delay.1", "scene"} <= O.reaches(spec)
-    assert {G.Wire("scene", "delay.1.image"), G.Wire("delay.1", "output.2.image")} <= set(
-        spec.wiring().wires)
-    # a branch to the faces reaches
-    spec = O.read(section(("media.a", "acid.2.image"), ("acid.2", "tripcolour.2.image"),
-                          ("tripcolour.2", "shape.faces")))
-    assert not spec.notes
-    assert O.reaches(spec) >= {"media.a", "acid.2", "tripcolour.2"}
 
 
 def _built(g, name):
@@ -131,14 +115,14 @@ def test_an_unreached_node_is_never_built_or_run(node, name, port, pin, kind, do
         # nothing runs for it, and no channel is read for it, while acid beside it runs
         ctx = request.getfixturevalue("ctx")
         r = _renderer(ctx, _media(a=Still(_rgba(16, 9))),
-                      [("media.a", "acid.2.image"), ("scene", "acid.1.image"),
+                      [("channel.a", "acid.2.image"), ("scene", "acid.1.image"),
                        ("acid.1", "output.1.image")],
                       [node, {"kind": "effect", "file": "acid"}], {"acid": 2},
                       {"acid.2": {"on": True, "mix": 1.0}, "acid.1": {"on": True}})
         _draw(ctx, r, _empty(), frames=2)
         assert "acid.2" not in r.stats["effects"] and "acid.1" in r.stats["effects"]
         assert "acid.2" not in {getattr(n, "effect", None) for n in r._graph.nodes.values()}
-        assert not [n for n in r._graph.nodes if n.startswith("media.")]
+        assert not [n for n in r._graph.nodes if n.startswith("channel.")]
 
 
 def test_a_generator_placed_alone_draws_and_every_reader_agrees_it_runs_unfed(ctx):
@@ -160,7 +144,7 @@ def test_a_generator_placed_alone_draws_and_every_reader_agrees_it_runs_unfed(ct
                             effects=set(specs))
         assert spec.notes == ()
         g = G.build_graph([View(Switches(), (64, 48)) for _ in range(2)],
-                          wired_wiring(spec.wiring()), (name,))
+                          spec.wiring(), (name,))
         if name in generators:
             assert _built(g, name) and name not in G.unfed(spec) | G.hungry(spec)
         else:

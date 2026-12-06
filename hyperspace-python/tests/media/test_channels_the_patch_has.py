@@ -6,7 +6,7 @@ back."""
 from __future__ import annotations
 
 from support.graph_edit import free_rig
-from support.loadable import boot, put
+from support.loadable import boot, have_channels, put
 from support.media_channels import FakeOpener, Here
 from support.undo import frames
 
@@ -54,13 +54,14 @@ def test_a_channel_entry_is_one_letter_a_to_z():
             raise AssertionError(bad)
 
 
-def test_a_new_patch_has_one_channel_a_and_its_params(tmp_path):
+def test_a_new_patch_has_no_channel_and_no_channel_params(tmp_path):
     rig = boot(tmp_path)
     rig.loaded_patch.new()
-    assert list(rig.reg.media.channels) == ["a"]
-    assert "channel.a.slot" in rig.reg and "channel.b.slot" not in rig.reg
+    assert list(rig.reg.media.channels) == []
+    assert not any(p.id.startswith("channel.") for p in rig.reg)
     doc = rig.loaded_patch.document("x")
-    assert {"kind": "channel", "channel": "a"} in doc["graph"]["nodes"]
+    assert not any(e.get("kind") == "channel" for e in doc["graph"].get("nodes", []))
+    assert "render:channel.a" not in rig.loaded_patch.layout
 
 
 def test_a_file_has_its_wired_and_filled_channels_and_drops_the_rest_unsaid(tmp_path):
@@ -161,11 +162,14 @@ def test_a_refused_load_puts_the_outgoing_patchs_bins_back(tmp_path):
     assert rig.reg.media.channels["a"].bin[0] == "shared:a.png"
 
 
-def test_a_new_patchs_channel_is_at_a_new_channels_values(tmp_path):
+def test_a_channel_made_after_a_new_patch_is_at_a_new_channels_values(tmp_path):
     from hyperspace import headless
 
     app = headless.make_app(tmp_path)
     app.loaded_patch.new()
+    have_channels(app, "a")
     app.reg["channel.a.rate"].set(-2.0)
     app.loaded_patch.new()
+    assert "channel.a.rate" not in app.reg
+    have_channels(app, "a")
     assert app.reg["channel.a.rate"].value == 1.0

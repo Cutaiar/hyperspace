@@ -4,6 +4,7 @@ the desk refuses."""
 # ruff: noqa: F811
 
 import pytest
+from support.loadable import have_instances
 from support.midi import rig  # noqa: F401 — the fixture
 from support.undo import boot, cc, frames, labels, settle
 
@@ -20,6 +21,7 @@ def test_a_desk_control_learn_binds_one_patch_row_with_no_file_and_no_adapter(tm
     the profile and the param; with no profile, a plain `abs` row in the
     row's own words. The param's old knob lets go, and is named."""
     r = boot(tmp_path / "home")
+    have_instances(r)                                        # its copies' count a param
     table = r.table
     lrn = Learn(r.reg, table)                                # not the adapter's
     r.undo.clear()
@@ -55,9 +57,9 @@ def test_a_desk_control_learn_binds_one_patch_row_with_no_file_and_no_adapter(tm
     assert lrn.learn_control(pad, apc40)
     row = next(b for b in table.desk() if b.target == "shape.1.lines" and b.source == pad)
     assert (row.op, row.feedback, row.on) == ("toggle", "led", apc40.GREEN)
-    lrn.arm("view.instances", "desk")
+    lrn.arm("instances.1.count", "desk")
     assert lrn.learn_control(f"cc:0:{apc40.CC_CUE}", apc40)
-    assert next(b for b in table.desk() if b.target == "view.instances"
+    assert next(b for b in table.desk() if b.target == "instances.1.count"
                 and b.number == apc40.CC_CUE).op == "rel"
     lrn.arm("shape.1.speed", "desk")
     assert lrn.learn_control("cc:0:20")
@@ -77,6 +79,7 @@ def test_every_learn_road_is_one_undo_step_and_a_held_question_is_none(tmp_path)
     whole), the prompt's Replace, and a knob's desk row. Undoing it is a
     restore, not a load: `desk_serial` does not move."""
     r = boot(tmp_path / "home")
+    have_instances(r)                                    # the shape's copies: their params there
     reg, table, lrn, u = r.reg, r.table, r.learn, r.undo
 
     def routes():
@@ -84,7 +87,7 @@ def test_every_learn_road_is_one_undo_step_and_a_held_question_is_none(tmp_path)
 
     def desk():
         return [b.to_json() for b in table.desk()]
-    table.set_routes([Binding("hand:3", "view.inst_amp", "position"),
+    table.set_routes([Binding("hand:3", "instances.1.amplitude", "position"),
                       Binding("hand:3", "shape.1.depth4", "push", 0.4, when="hand:14"),
                       Binding("lfo:0", "shape.1.bright", "push", 0.3)])
     settle(r)
@@ -94,9 +97,9 @@ def test_every_learn_road_is_one_undo_step_and_a_held_question_is_none(tmp_path)
     # position and the push, and one ⌘Z brings both back
     lrn.arm("shape.1.speed")
     lrn.learn_source("hand:3")
-    assert table.owner("shape.1.speed").source == "hand:3" and table.owner("view.inst_amp") is None
+    assert table.owner("shape.1.speed").source == "hand:3" and table.owner("instances.1.amplitude") is None
     assert table.owner("shape.1.depth4") is None
-    assert lrn.last.endswith("(into the patch; moved from view.inst_amp, shape.1.depth4)")
+    assert lrn.last.endswith("(into the patch; moved from instances.1.amplitude, shape.1.depth4)")
     settle(r)
     assert labels(r) == ["learn shape.1.speed"]
     assert u.undo() and routes() == was and u.status == "undid learn shape.1.speed"
@@ -115,10 +118,10 @@ def test_every_learn_road_is_one_undo_step_and_a_held_question_is_none(tmp_path)
     assert u.undo() and routes() == was
     # the same axis again onto the same param only refreshes the gate: a step too
     frames(r, 3)
-    lrn.arm("view.inst_amp")
+    lrn.arm("instances.1.amplitude")
     lrn.learn_source("hand:3", when="hand:18")
     settle(r)
-    assert table.owner("view.inst_amp").when == "hand:18" and len(u.stack) == 1
+    assert table.owner("instances.1.amplitude").when == "hand:18" and len(u.stack) == 1
     assert u.undo() and routes() == was
     # a knob learn: a desk row of the loadable patch's, taking the control's old row
     frames(r, 3)

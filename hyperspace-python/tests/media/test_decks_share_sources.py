@@ -88,9 +88,8 @@ def test_two_decks_share_the_sources_and_mixer_but_not_their_channels():
 def road(tmp_path, fake_sd):  # noqa: F811
     """Two `Deck`s as `app.main` makes them, each with its own channels over the one
     media sources, listening to the mix. Each has one video with its own soundtrack."""
+    from support.analyzer import engine as analyzer_engine
     from support.audio_mix import Sine
-
-    from hyperspace.audio import AudioEngine
 
     r = boot(tmp_path / "home")
     sources = MediaSources(Here(ON_AIR_VIDEO, OFF_AIR_VIDEO), opener=VideoOpener())
@@ -107,13 +106,13 @@ def road(tmp_path, fake_sd):  # noqa: F811
     io.poll(DT, 0.0)                                         # the sources open
     first.channels["a"].source.audio = Sine(0.5)
     second.channels["a"].source.audio = Sine(0.5)
-    engine = AudioEngine()
+    engine, _ = analyzer_engine()
     assert engine.start_mix(first.live_mixer())
     t = NS(now=1.0)
 
     def step(n: int = 30) -> None:
         """`n` frames in the app's order: the channels, the blocks the sound card
-        pulls, the analyzer, each `Deck`'s routes."""
+        pulls, the analyzer, its lanes published to each `Deck`'s routes."""
         for _ in range(n):
             t.now += DT
             io.poll(DT, t.now)
@@ -122,7 +121,8 @@ def road(tmp_path, fake_sd):  # noqa: F811
                     s.pull()
             engine.step(DT)
             for deck in (one, two):
-                deck.router.modulate(engine.chain, DT, t.now)
+                engine.publish(deck.router.sources)
+                deck.router.modulate(DT, t.now)
                 deck.reg.apply()
 
     yield NS(one=one, two=two, meta=meta, first=first, second=second, engine=engine,

@@ -3,8 +3,7 @@ and place, and a name that reads as an instance is refused."""
 
 from __future__ import annotations
 
-from types import SimpleNamespace as NS
-
+import frame_runs
 import pytest
 from support.graph_json import Stub
 from support.loadable import boot, put
@@ -14,16 +13,18 @@ from hyperspace import view
 from hyperspace.fx import FxState, SpecError, instance_of_name, parse
 from hyperspace.library import LOADABLE
 
+ACID_2 = {"kind": "effect", "file": "acid", "instance": 2}
+
 
 def _registry(fx):
-    from hyperspace.analysis import Analyser
-    from hyperspace.analyzer import Analyzer
+    from support.analyzer import engine
+
     from hyperspace.control import Control
     from hyperspace.params import build_registry
     from hyperspace.view import ViewState
 
-    chain = Analyzer(Analyser())
-    return build_registry(ViewState(), Control(chain), NS(chain=chain), None, fx=fx)
+    audio, _ = engine()
+    return build_registry(ViewState(), Control(audio), audio, None, fx=fx)
 
 
 def test_a_second_instance_carries_its_own_values_through_load_and_save(tmp_path):
@@ -51,10 +52,7 @@ def test_a_second_instance_carries_its_own_values_through_load_and_save(tmp_path
     fx.phase["acid.1"] = fx.phase["acid.2"] = 0.0
     fx.advance(0.5)
     assert fx.phase["acid.2"] == 2 * fx.phase["acid.1"] > 0
-    # no order of its own: where it runs is its wires; both on, a load
-    # lands them in the run by their file's @order, then by name
-    from tools.migration.graphmigrate import specs_of, state_values, wiring_for
-    assert wiring_for(state_values(fx), specs_of(fx), wired=False).run == ("acid.1", "acid.2")
+    # no order of its own: where it runs is its wires
     assert "acid.2.order" not in reg
     # a hot edit re-declares the acid file: the second keeps its ids
     declare(reg, fx, {"acid"})
@@ -71,10 +69,11 @@ def test_a_second_instance_carries_its_own_values_through_load_and_save(tmp_path
     # a loadable patch whose graph holds the acid twice carries fx.acid.2.* in
     # its values, which land once the graph has; a save round-trips both
     rig = boot(tmp_path)
-    graph = {"nodes": [{"kind": "effect", "file": "acid", "instance": 2}]}
+    graph = frame_runs.as_saved(frame_runs.section("acid.1", "acid.2"))
+    graph["nodes"].append(ACID_2)
     put(rig.home, "Twice", graph=graph, values={
         "fx.on": True, "acid.1.on": True, "acid.1.twist": 0.3,
-        "acid.2.on": True, "acid.2.twist": 1.9, "acid.2.order": 70})
+        "acid.2.on": True, "acid.2.twist": 1.9})
     missing = rig.lib.load(LOADABLE, "Twice")
     reg = rig.reg
     assert missing == [] and rig.loaded_patch.notes == []
@@ -86,12 +85,8 @@ def test_a_second_instance_carries_its_own_values_through_load_and_save(tmp_path
     assert {"kind": "effect", "file": "acid", "instance": 2} in doc["graph"]["nodes"]
     assert doc["values"]["acid.2.twist"] == 1.9
     # an id of an instance the graph does not hold is unknown, as ever
-    # an old file's is dropped by the migration, the instance being in no
-    # section; a `/7`'s is unknown
-    put(rig.home, "Stray", schema="hyperspace.preset/2", values={"acid.3.twist": 1.0})
-    assert rig.lib.load(LOADABLE, "Stray") == [] and "acid.3.twist" not in rig.reg
-    put(rig.home, "Stray7", schema="hyperspace.preset/7", values={"acid.3.twist": 1.0})
-    assert rig.lib.load(LOADABLE, "Stray7") == ["acid.3.twist"]
+    put(rig.home, "Stray", graph=None, values={"acid.3.twist": 1.0})
+    assert rig.lib.load(LOADABLE, "Stray") == ["acid.3.twist"]
     assert "acid.2.twist" not in reg and G.run_back(
         rig.loaded_patch.graph.spec, "output.all.image") == ()
     rig.lib.load(LOADABLE, "Twice")
@@ -144,14 +139,14 @@ def test_a_load_lands_the_graph_whole_or_not_at_all_and_undo_puts_it_back(tmp_pa
     stub = Stub()
     rig.loaded_patch.graph.attach(stub)
     reg = rig.reg
-    twice = {"nodes": [{"kind": "effect", "file": "acid", "instance": 2}]}
+    twice = frame_runs.as_saved(frame_runs.section())
+    twice["nodes"].append(ACID_2)
     put(rig.home, "Twice", graph=twice, values={"acid.2.twist": 1.9})
-    # `/7` files: an old one's stray instance values are dropped by its
-    # migration, a `/7`'s are unknown ids
-    put(rig.home, "Plain", schema="hyperspace.preset/7",
-        values={"acid.2.twist": 0.5, "view.bright": 3.0})
-    put(rig.home, "Newer", schema="hyperspace.preset/7",
-        graph={"nodes": [{"kind": "cloud", "role": "kinect"}]}, values={"acid.2.twist": 0.5})
+    # a patch with no graph, and one whose graph does not read: their
+    # values of an instance neither holds are unknown ids
+    put(rig.home, "Plain", graph=None, values={"acid.2.twist": 0.5, "shape.1.bright": 3.0})
+    put(rig.home, "Newer", graph={"frame": "wired", "nodes": [{"kind": "cloud", "role": "kinect"}]},
+        values={"acid.2.twist": 0.5})
     for other in ("Plain", "Newer"):
         rig.lib.load(LOADABLE, "Twice")
         assert reg["acid.2.twist"].value == 1.9

@@ -87,16 +87,16 @@ def test_an_unmapped_control_is_dark_and_does_nothing_on_either_layer(rig):
     assert sent_notes(rig, apc40.N_CLIP[1], channel=0)[-1] == 0
     band_presets.seed(rig.home)
     push(rig, note(apc40.N_CLIP[1], channel=4))
-    assert rig.lib.current("band") is None
+    assert rig.control.current.get("analyzer") is None
     # global layer: track knobs 6–8 are free — dark and dead, no fall-through
     # to the loadable patch's view faders
     rig.out.sent.clear()
     shift(rig)
     for k in (5, 6, 7):
         assert sent_cc(rig, 0x30 + k + 8) == [apc40.RING_OFF], k
-    rate = reg["view.inst_rate"].norm
+    rate = reg["instances.1.rate"].norm
     push(rig, cc(0x35, 3), cc(0x35, 125))
-    assert reg["view.inst_rate"].norm == pytest.approx(rate)
+    assert reg["instances.1.rate"].norm == pytest.approx(rate)
     # and the loadable patch's buttons: dark under SHIFT, and a press does nothing
     # (activator 1, view.plane.ZW: the render toggles on scene launch 1–4
     # are invariant)
@@ -129,9 +129,9 @@ def test_shift_latches_the_layer_per_desk(rig, build):
     assert shift_p.value is True and t.layer_of("apc40") == "global"
     assert t.layer_of("launch") == "preset"
     assert blocked(t, "cc:0:21") == "global" and blocked(t, "cc@launch:0:21") is None
-    r.learn.arm("view.inst_amp", "desk")
+    r.learn.arm("instances.1.amplitude", "desk")
     push_to(r, APC, cc(apc40.TRACK_KNOBS[0], 70))      # an APC40 knob: the global layer's
-    assert r.learn.learning == "view.inst_amp"
+    assert r.learn.learning == "instances.1.amplitude"
     push_to(r, LAUNCH, cc(22, 70))                     # the second desk: learned
     listened(r)
     assert any(x.source == "cc@launch:0:22" for x in t.desk())
@@ -218,16 +218,16 @@ def test_shift_layer_controls_drive_the_selected_band(rig):
     control.selb = 3
     rig.midi.poll()
     b = next(x for x in rig.midi.bindings if x.target == "band.sel.atk")
-    assert b.caught and b.last_hw == pytest.approx(round(reg["band.3.atk"].norm * 127) / 127)
+    assert b.caught and b.last_hw == pytest.approx(round(reg["band.analyzer.3.atk"].norm * 127) / 127)
     push(rig, cc(0x15, 10))
-    assert reg["band.3.atk"].norm == pytest.approx(10 / 127, abs=PICKUP_TOL)
+    assert reg["band.analyzer.3.atk"].norm == pytest.approx(10 / 127, abs=PICKUP_TOL)
     # the faders: channel n is band n's post gain, channel 8 the master trim
     assert rig.midi.table.layer == "global"
     for x in rig.midi.bindings:
         x.pickup = False
     push(rig, cc(apc40.CC_FADER, 0, channel=2))
-    assert rig.audio.chain.params[2].post == 0.0
-    assert rig.audio.chain.params[1].post == 1.0
+    assert rig.audio.analyzer("analyzer").chain.params[2].post == 0.0
+    assert rig.audio.analyzer("analyzer").chain.params[1].post == 1.0
     push(rig, cc(apc40.CC_FADER, 0, channel=7))
-    assert rig.audio.chain.params[7 - 7].post == 1.0  # channel 8 is master trim
-    assert rig.reg["master.trim"].position() == 0
+    assert rig.audio.analyzer("analyzer").chain.params[7 - 7].post == 1.0  # channel 8 is master trim
+    assert rig.reg["band.analyzer.trim"].position() == 0

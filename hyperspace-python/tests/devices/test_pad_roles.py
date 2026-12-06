@@ -388,7 +388,7 @@ def test_a_models_layout_rows_stand_in_on_that_pad_alone():
         press(router, pad, switch)
         assert reg["totem.on"].value is False
 
-    # the Edge has rows of its own and keeps its camera job and its A reset
+    # the Edge has rows of its own and keeps its steering job and its A reset
     assert EDGE.layout and not EDGE.totem_layout
     assert JOYCON.totem_layout and models.MODELS["joycon-r"].totem_layout
 
@@ -423,7 +423,7 @@ def test_a_models_layout_rows_stand_in_on_that_pad_alone():
         assert (reg["shape.1.yaw"].base != pytest.approx(yaw, abs=1e-6)) is orbits, model.id
 
     # the Edge's unrouted trigger keeps riding view.depth4 under the totem; a Joy-Con's is
-    # kept off the camera job
+    # kept off the steering job
     for model, rides in ((EDGE, True), (JOYCON, False)):
         reg, _, router, pad = layout_rig(model)
         pad.trigger = lambda i: 1.0 if i == gp.AX_RT else 0.0

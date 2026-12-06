@@ -34,7 +34,7 @@ def _row_on_desk(rig, src: str = "note:0:94") -> Binding:
 def _abs14_rig(rig):
     """An abs14 row on CC 19 / 51 with no pickup, on a continuous param."""
     t = rig.midi.table
-    pid = "view.inst_amp"
+    pid = "instances.1.amplitude"
     t.add(Binding("cc:0:19", pid, ABS14, pickup=False))
     t.slew = 0.0
     return rig.reg[pid]
@@ -86,8 +86,8 @@ def test_abs_rows_set_the_norm(rig):
     assert pattern_of(rig.view).mode == 0
     # a global-layer abs row sets each meta param's norm, unmodulated
     m.table.slew = slew0
-    for i, pid in enumerate(["master.gain", "master.dyn", "master.trim", "band.0.post",
-                             "band.0.f", "tempo.bpm", "tempo.nudge", "output.bg"]):
+    for i, pid in enumerate(["band.ctl.gain", "band.ctl.dyn", "band.ctl.trim", "band.ctl.0.post",
+                             "band.ctl.0.f", "tempo.bpm", "tempo.nudge", "output.bg"]):
         q = rig.reg[pid]
         assert not q.modulatable
         m.table.add(Binding(f"cc:7:{99 + i}", pid, "abs", layer="global", pickup=False))
@@ -99,12 +99,14 @@ def test_abs_rows_set_the_norm(rig):
         m.table.set_layer("preset")
 
 
-def test_the_factory_shift_faders_ride_the_band_and_master(rig):
-    """The APC itself, nothing added: SHIFT up, S1 is `band.0.post`, S7 `master.dyn`,
-    S8 `master.trim`, each caught at its own value, then moved."""
+def test_the_factory_shift_faders_ride_the_controlled_analyzers_band_and_master(rig):
+    """The APC itself, nothing added: SHIFT up, S1 is `band.ctl.0.post`, S7
+    `band.ctl.dyn`, S8 `band.ctl.trim` — the analyzer's `band.analyzer.0.post`,
+    `.dyn`, `.trim` — each caught at its own value, then moved."""
     r = rig
     shift(r)
-    for channel, pid in ((0, "band.0.post"), (6, "master.dyn"), (7, "master.trim")):
+    for channel, pid in ((0, "band.analyzer.0.post"), (6, "band.analyzer.dyn"),
+                         (7, "band.analyzer.trim")):
         p = r.reg[pid]
         here = round(p.norm * 127)
         to = here + 5 if here < 100 else here - 5

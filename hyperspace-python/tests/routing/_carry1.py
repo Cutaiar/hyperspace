@@ -9,25 +9,25 @@ def _old_map() -> list[tuple[str, str]]:
     a = apc40
     knobs = ("trim", "exp", "trn", "pre", "post", "atk", "dec", "thr")
     planes = ("ZW", "XW", "YW", "XY", "XZ", "YZ")
-    view = ("shape.1.bright", "shape.1.speed", "view.instances", "pattern.1.mix",
-            "view.inst_amp", "view.inst_rate", "pattern.1.media_alpha", "shape.1.scale")
+    view = ("shape.1.bright", "shape.1.speed", "instances.1.count", "pattern.1.mix",
+            "instances.1.amplitude", "instances.1.rate", "pattern.1.media_alpha", "shape.1.scale")
     n = lambda num, ch=0: f"note:{ch}:{num}"
     return [
         *[(f"cc:*:{cc}", f"band.sel.{k}") for k, cc in zip(knobs, a.DEVICE_KNOBS)],
         *[(f"cc:0:{0x30 + i}", p) for i, p in enumerate(view)],
-        *[(f"cc:{i}:{a.CC_FADER}", f"band.{i}.post") for i in range(6)],
-        (f"cc:6:{a.CC_FADER}", "master.dyn"), (f"cc:7:{a.CC_FADER}", "master.trim"),
+        *[(f"cc:{i}:{a.CC_FADER}", f"band.ctl.{i}.post") for i in range(6)],
+        (f"cc:6:{a.CC_FADER}", "band.ctl.dyn"), (f"cc:7:{a.CC_FADER}", "band.ctl.trim"),
         (f"cc:0:{a.CC_MASTER}", "output.dim"),
         (f"cc:0:{a.CC_XFADE}", "output.xfade"),
         (f"cc:0:{a.CC_CUE}", "shape.1.form"),
         *[(n(a.N_SELECT, i), "band.select") for i in range(6)],
         *[(n(a.N_ACTIVATOR, i), f"shape.1.plane.{pl}") for i, pl in enumerate(planes)],
-        *[(n(a.N_SOLO, i), f"band.{i}.fn") for i in range(6)],
-        *[(n(a.N_ARM, i), f"band.{i}.reset") for i in range(6)],
+        *[(n(a.N_SOLO, i), f"band.ctl.{i}.fn") for i in range(6)],
+        *[(n(a.N_ARM, i), f"band.ctl.{i}.reset") for i in range(6)],
         *[(n(a.N_CLIP[0], k), "preset.select") for k in range(8)],
         *[(n(a.N_CLIP[1], k), "band.preset") for k in range(8)],
         *[(n(a.N_CLIP[2], k), "band.preset") for k in range(3)],
-        *[(n(a.N_CLIP[2], 4 + k), "view.inst_motion") for k in range(4)],
+        *[(n(a.N_CLIP[2], 4 + k), "instances.1.motion") for k in range(4)],
         *[(n(a.N_CLIP[3], k), "shape.1.form") for k in range(8)],
         *[(n(a.N_CLIP[4], k), "shape.1.form") for k in range(8)],
         (n(a.N_SCENE[0]), "shape.1.points"), (n(a.N_SCENE[1]), "shape.1.lines"),

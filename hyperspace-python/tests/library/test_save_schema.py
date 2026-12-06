@@ -1,21 +1,18 @@
 """A save is always the current loadable schema, carrying both modulator
-families and the bins; files an older branch wrote load through the tool's
-lift, and a newer build's save is refused whole."""
+families and the bins, and a newer build's save is refused whole."""
 
 import json
 from pathlib import Path
 
+import frame_runs
 import pytest
-from lifted import lifted
-from support.loadable import boot
 from support.modulator_wiring import make_app
 
 from hyperspace import loadable, schema
 from hyperspace.library import LibraryError
 
-FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "merge-31-32"
 V2, V3, V4 = "hyperspace.preset/2", "hyperspace.preset/3", "hyperspace.preset/4"
-V6 = "hyperspace.loadable/20"
+V6 = "hyperspace.loadable/24"
 CLIP = "shared:loops/tunnel.mp4"
 
 
@@ -26,20 +23,15 @@ def app(tmp_path):
 
 
 def _under_scene(app, c: str | None) -> None:
-    """Channel `c` under the scene (None: none) as the GRAPH page lands an
-    old section's backdrop channel: a composite's `under`."""
+    """Channel `c` under the scene (None: none) by a composite at the run's
+    head, landed as the GRAPH page lands a frame."""
     from hyperspace import graph as G
 
     gs = app.loaded_patch.graph
     if c is None:
         gs.land(None)
         return
-    old = {"wires": [{"from": "frame", "to": "fx.image"},
-                     {"from": f"media.{c}", "to": "backdrop.image"}]}
-    # a GRAPH landing is a wired frame
-    from tools.migration import graphmigrate as M
-    from tools.migration import oldsection as O
-    section = M.wired_section(M.renamed(old), O.read(old))
+    section = frame_runs.section(backdrop=c)
     gs.land(G.read_graph(section), section)
 
 
@@ -60,7 +52,7 @@ def _pattern_and_bin(app) -> None:
 
 
 def test_the_app_reads_one_schema_and_the_tool_every_older_one():
-    assert loadable.VERSIONS == (20,) and loadable.SAVE_SCHEMA == V6
+    assert loadable.VERSIONS == (24,) and loadable.SAVE_SCHEMA == V6
     assert all(schema.is_old(v) for v in (V2, V3, V4, "hyperspace.loadable/12", "hyperspace.loadable/13"))
     assert not schema.is_old(V6) and not schema.is_old("hyperspace.preset/1")
 
@@ -70,14 +62,13 @@ def test_a_pattern_and_a_bin_save_as_6_and_round_trip(app):
     _pattern_and_bin(app)
     doc = app.loaded_patch.document("both")
     assert doc["schema"] == V6 and next(iter(doc)) == "schema"
-    # every value of both families, and the bins — and no retired id (the
-    # channel under the scene is the graph's wire)
-    from tools.migration import graphmigrate as M
+    # every value of both families, and the bins — and no id the registry
+    # does not hold (the channel under the scene is the graph's wire)
     # (the grip at its defaults, never used, is left out; a fractal's
     # settings are its `fractal` key's)
     assert doc["values"] == {k: v for k, v in reg.snapshot(part="patch").items()
                              if not k.startswith("grip.") and k not in loadable.FRACTAL_PIDS}
-    assert not [k for k in doc["values"] if M.retired(k)]
+    assert not [k for k in doc["values"] if k not in reg]
     assert doc[loadable.MEDIA_KEY] == {"channels": {"a": [CLIP]}}
     app.loaded_patch.save_as("both")
     # undo it all, then load
@@ -113,27 +104,6 @@ def test_a_newer_builds_save_is_refused_whole(app):
         lib.read("loadable", "both")
 
 
-def test_what_each_branch_wrote_loads_and_saves_as_6(app, tmp_path):
-    """The files the pattern family's code (a pattern, `/3`) and the media
-    family's (one view value, `/2`) wrote for the same state, lifted by the
-    tool, load with what they said and save the current schema with it."""
-    doc = json.loads((FIXTURES / "v3-only.json").read_text())
-    assert doc["schema"] == V3
-    assert app.loaded_patch.load_doc(lifted(doc)) == []
-    reg = app.reg
-    assert reg["seq.1.1"].value is True and reg["seq.3.5"].value is True
-    assert reg["env.1.attack"].value == pytest.approx(0.4)
-    out = app.loaded_patch.document("pattern")
-    assert out["schema"] == V6 and out["values"]["seq.1.1"] is True
-    r = boot(tmp_path / "plain")
-    doc = json.loads((FIXTURES / "media-free.json").read_text())
-    assert doc["schema"] == V2
-    assert r.loaded_patch.load_doc(lifted(doc)) == []
-    assert r.reg["shape.1.bright"].value == pytest.approx(1.5)
-    out = r.loaded_patch.document("plain")
-    assert out["schema"] == V6 and out["values"]["shape.1.bright"] == pytest.approx(1.5)
-
-
 def test_a_media_value_is_saved_wherever_it_stands(app):
     """A media value is written whatever it is — at the group's default
     module's value or at the build default — so a reload lands it rather
@@ -158,3 +128,35 @@ def test_a_media_value_is_saved_wherever_it_stands(app):
     reg["pattern.1.media_alpha"].set(0.5)
     assert app.loaded_patch.load("x") == []
     assert reg["pattern.1.media_alpha"].value == build
+
+
+def test_a_grip_at_its_default_target_saves_no_target_and_another_round_trips(tmp_path):
+    """A look that uses the grip names its target only when it is not the
+    default (`shape.1`): a shipped grip look saves the grip values it saved
+    before the grip had a target, and a target of its own comes back on a
+    load."""
+    import shutil
+
+    from hyperspace import headless, library
+
+    comet = Path(__file__).resolve().parents[2] / "loadable" / "kinetic" / "kinetic-comet.json"
+    folder = tmp_path / library.LOADABLE / "kinetic"
+    folder.mkdir(parents=True)
+    shutil.copy(comet, folder / comet.name)
+    app = headless.make_app(tmp_path)
+    name = "kinetic/kinetic-comet"
+    assert app.loaded_patch.load(name) == []
+    reg = app.reg
+    assert reg["grip.on"].value is True and reg["grip.target"].value == "shape.1"
+    grip = {p.id for p in reg if p.group == "grip"}
+    saved = app.loaded_patch.document(name)["values"]
+    assert {k for k in saved if k.startswith("grip.")} == grip - {"grip.target"}
+    once = app.loaded_patch.save_as(name).read_bytes()
+    assert app.loaded_patch.load(name) == []
+    assert app.loaded_patch.save_as(name).read_bytes() == once
+    reg["grip.target"].set("cloud.1")
+    assert app.loaded_patch.document(name)["values"]["grip.target"] == "cloud.1"
+    app.loaded_patch.save_as(name)
+    reg["grip.target"].set("shape.1")
+    assert app.loaded_patch.load(name) == []
+    assert reg["grip.target"].value == "cloud.1"

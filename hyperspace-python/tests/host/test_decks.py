@@ -9,7 +9,10 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from built import patch, put, put_show, show
+from support.analyzer import engine, feed
 from support.app_boundary import ORDER, Stub, _host
+from support.faces_view import copies_of
+from support.loadable import have_instances
 from support.media_channels import EIGHT
 from support.media_mixer import rig as media_rig
 from support.media_mixer import track
@@ -17,8 +20,6 @@ from support.meta_controller import DESK, _pointed
 from support.undo import DT, boot
 
 from hyperspace import app, graphview, lfo, loadable, tempo, undo
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.bands import CEIL
 from hyperspace.control import Control
 from hyperspace.deck import KEYS, MIDDLE, MOUSE, Deck, MetaController
@@ -73,7 +74,8 @@ def test_deck_build_wires_the_routers_envelopes_and_sequencer(tmp_path):
     for _ in range(120):
         r.t += DT
         r.clock.tick(r.t)
-        r.router.modulate(r.chain, DT, r.t)
+        feed(r.router, r.chain)
+        r.router.modulate(DT, r.t)
         r.reg.apply()
         pulsed = pulsed or r.router.feeds["seq"][0] > 0.0
         rose = rose or r.router.feeds["env"][0] > 0.0
@@ -97,10 +99,10 @@ def test_deck_build_refuses_a_foreign_clock_or_stand_in_states_with_a_renderer(t
         return
     kw = {"fx": FxState()}
     lib = Library(tmp_path / "home", period=0.0)
-    chain = Analyzer(Analyser())
+    audio, _ = engine()
     renderer = SimpleNamespace(fx=SimpleNamespace(state=FxState()))
     with pytest.raises(ValueError, match="fx given with a renderer"):
-        Deck.build(library=lib, control=Control(chain), audio=SimpleNamespace(chain=chain),
+        Deck.build(library=lib, control=Control(audio), audio=audio,
                    table=lambda reg: Bindings(), renderer=renderer, **kw)
 
 
@@ -143,19 +145,19 @@ def test_a_deck_beside_installs_and_writes_nothing(tmp_path, monkeypatch):
     from hyperspace.library import Library as Lib
 
     calls: list[str] = []
-    ONCE = ["on_layout:band", "extra:band"]
 
-    def band() -> list[str]:          # the loadable patches kind's own on_load is the deck's
-        return [c for c in calls if c.endswith(":band")]
+    def hooked() -> list[str]:        # the loadable patches kind's own on_load is the deck's
+        return [c for c in calls if not c.endswith(f":{LOADABLE}")]
 
     for name in ("on_layout", "extra", "on_load"):
         real = getattr(Lib, name)
         monkeypatch.setattr(Lib, name, lambda self, group, *hooks, _n=name, _r=real: (
             calls.append(f"{_n}:{group}"), _r(self, group, *hooks))[1])
     r = boot(tmp_path / "home")
-    assert band() == ONCE
+    once = hooked()
+    assert not any(c.endswith(":band") for c in once), "a band preset is the control's"
     assert r.control.library is r.lib
-    hooks = (r.lib._layout_hooks["band"], r.lib._extra_hooks["band"])
+    hooks = (dict(r.lib._layout_hooks), dict(r.lib._extra_hooks))
     startups: list = []
     real_startup = type(r.lib.install).load_startup
     monkeypatch.setattr(type(r.lib.install), "load_startup",
@@ -168,8 +170,8 @@ def test_a_deck_beside_installs_and_writes_nothing(tmp_path, monkeypatch):
     assert r.lib.reg is r.reg and undo.installed() is r.undo      # the first deck's still
     assert startups == [] and r.loaded_patch.current == loaded         # nothing re-landed
     assert second.loaded_patch.current is None and r.lib.loaded_patch is r.loaded_patch
-    assert band() == ONCE                                                 # still once
-    assert (r.lib._layout_hooks["band"], r.lib._extra_hooks["band"]) == hooks
+    assert hooked() == once                                               # still once
+    assert (r.lib._layout_hooks, r.lib._extra_hooks) == hooks
     assert second.reg is not r.reg and r.control.library is r.lib
 
     b = Deck.beside(r.deck)
@@ -194,11 +196,11 @@ def test_each_deck_has_its_own_lanes_over_one_sources(tmp_path):
     def wire(r, many: bool) -> None:
         t, reg = r.table, r.reg
         if many:
-            t.add_modifier("smooth", ["lane:0"], reg, release=0.4)     # mod.1, with memory
+            t.add_modifier("smooth", ["lane@analyzer:0"], reg, release=0.4)     # mod.1, with memory
             t.add_modifier("scale", ["mod:1"], reg, mul=0.5)           # mod.2
             t.add_modifier("delay", ["mod:2"], reg)                    # mod.3, a frame late
         else:
-            t.add_modifier("scale", ["lane:1"], reg, mul=2.0)          # mod.1
+            t.add_modifier("scale", ["lane@analyzer:1"], reg, mul=2.0)          # mod.1
 
     for k, r in rigs.items():
         wire(r, k.endswith("a"))
@@ -208,7 +210,8 @@ def test_each_deck_has_its_own_lanes_over_one_sources(tmp_path):
                                     + [0.0] * (len(chain.out) - 2))
         for name in ("solo_a", "solo_b", "a", "b"):
             r = rigs[name]
-            r.router.modulate(chain, DT, 100.0 + k * DT)
+            feed(r.router, chain)
+            r.router.modulate(DT, 100.0 + k * DT)
             r.reg.apply()
             solo = rigs["solo_" + name[-1]] if name in ("a", "b") else None
             if solo is not None:                 # straight after its own pass
@@ -220,9 +223,9 @@ def test_each_deck_has_its_own_lanes_over_one_sources(tmp_path):
 
     # two decks' LFOs and modifiers publish into their own layers, whichever ran last
     a, b = pair(tmp_path / "beside")
-    a.table.add_modifier("scale", ["lane:0"], a.reg, mul=0.5)
-    a.table.add_modifier("scale", ["lane:1"], a.reg, mul=0.5)
-    b.table.add_modifier("scale", ["lane:2"], b.reg, mul=2.0)
+    a.table.add_modifier("scale", ["lane@analyzer:0"], a.reg, mul=0.5)
+    a.table.add_modifier("scale", ["lane@analyzer:1"], a.reg, mul=0.5)
+    b.table.add_modifier("scale", ["lane@analyzer:2"], b.reg, mul=2.0)
     for deck in (a.deck, b):
         deck.lfos.set([1])
     a.chain.out = CEIL * np.linspace(0.1, 0.9, len(a.chain.out))
@@ -294,7 +297,8 @@ def test_the_keys_run_on_their_own_deck():
     h = _host(log)
     h.keys_pointer = Pointer(SimpleNamespace(router=Stub("keyed", log), reg=Stub("kreg", log)))
     assert app.frame(h, now=1.0, dt=1 / 60, fps=60.0) is True
-    assert log == ["keyed.keys" if s == "router.keys" else s for s in ORDER]
+    want = ["keyed.keys" if s == "router.keys" else s for s in ORDER]
+    assert log == want
 
 
 # ---- copy on air to off air
@@ -307,12 +311,13 @@ def test_a_copy_carries_the_running_state_as_separate_objects(rig):
 
     spec = G.read_graph(framewords.FACTORY_SECTION)     # the faces pattern among its nodes
     one.loaded_patch.graph.land(spec, spec.to_json())
-    one.view.inst_phase, pattern_of(one.view).media_phase = 1.25, 2.5
+    have_instances(one)                                  # and an instancing node
+    copies_of(one.view).phase, pattern_of(one.view).media_phase = 1.25, 2.5
     one.reg["pad.dial.left"].set(1)
     one.table.add(Binding("axis:LX", "shape.1.bright", "push", 0.5))
     assert meta.copy_on_air() == []
     assert shape_of(two.view).ang == shape_of(one.view).ang and shape_of(two.view).ang is not shape_of(one.view).ang
-    assert two.view.inst_phase == 1.25 and pattern_of(two.view).media_phase == 2.5
+    assert copies_of(two.view).phase == 1.25 and pattern_of(two.view).media_phase == 2.5
     assert pattern_of(two.view) is not pattern_of(one.view)
     assert two.reg["pad.dial.left"].text() == "blend"
     assert two.reg["pad.dial.left"] is not one.reg["pad.dial.left"]
@@ -576,7 +581,8 @@ def test_undoing_a_camera_step_inside_a_fractal_takes_its_framing_back(tmp_path)
             r.t += DT
             r.clock.tick(r.t)
             r.undo.tick(r.t)
-            r.router.modulate(r.chain, DT, r.t)
+            feed(r.router, r.chain)
+            r.router.modulate(DT, r.t)
             r.reg.apply()
 
     def framed(*xs):

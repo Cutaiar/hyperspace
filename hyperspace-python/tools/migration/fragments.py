@@ -15,7 +15,19 @@ ids (`loadables.bitmap_ids`, on a current patch too); last, the shape node
 `shape.1` and its params `shape.1.<key>` (`shapeids.fragment`), which ``/9``
 is the first to promise, then the faces pattern node `pattern.1` and its
 params `pattern.1.<key>` (`patternids.fragment`), which ``/10`` is the first
-to promise.
+to promise, then each scene's camera node (`cameraids.fragment`), which
+``/11`` is the first to promise, then each geometry's copies as an
+instancing node (`instanceids.fragment`), which ``/12`` is the first to
+promise, then a hand mask's chosen camera as a wire into its `camera`
+(`handmaskids.fragment`), which ``/13`` is the first to promise, then
+an output's picture mute as `output.<n>.picture` wherever a reference names
+it (`pictureids.document`), which ``/14`` is the first to promise, and last
+the old analyzer's bare ids as the `analyzer` device's (`analyzerids.fragment`),
+which ``/15`` is the first to promise. A step
+that renames a group patch's group (`cameraids.GROUPS`: the
+`camera` group of before ``/11`` is today's `transform`) runs only on a
+patch older than the version that renamed it, so a group named today is
+never renamed again.
 """
 
 from __future__ import annotations
@@ -26,12 +38,26 @@ from typing import Any
 from hyperspace import patches as P
 from hyperspace.patches import GROUP_KEY, KEYED, KIND, MODULE_KIND, MODULE_VERSION, SCHEMA
 
-from . import backdrops, cameraids, graphmigrate, idrule, patternids, shapeids
+from . import (
+    analyzerids,
+    backdrops,
+    cameraids,
+    graphmigrate,
+    handmaskids,
+    idrule,
+    instanceids,
+    patternids,
+    pictureids,
+    shapeids,
+)
 from .loadables import bitmap_ids, pan_world
 from .palettecompat import palette_slice
 from .retaper import fx_files, retaper_depths
 
 _schema = P._schema
+# the first patch version with the camera node, whose `camera` group is the
+# camera node's (before it, the shape's placement's: `cameraids.GROUPS`)
+CAMERA_NODE_VERSION = 11
 
 
 def _module_step(doc: Mapping) -> dict:
@@ -180,7 +206,9 @@ def split(doc: Mapping, files: dict | None = None, notes: list[str] | None = Non
           ) -> tuple[dict, list[dict]]:
     """`forward`, and the group patches the values another group holds
     today move into (`patternids.GROUP_MOVES`: a view group patch's faces
-    pattern values, an fx group patch's `shape.1.face_map`): each of that
+    pattern values, an fx group patch's `shape.1.face_map`;
+    `instanceids.GROUP_MOVES`: a view or cloud group patch's copies'
+    values): each of that
     group, of the same name, holding them, its note saying where they came
     from and that recalling it sets that group's other settings to their
     defaults (`patternids.RECALL`: a group patch replaces its whole group),
@@ -203,7 +231,7 @@ def moved_note(src: str, dst: str, name: str, values: dict) -> str:
 
 def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = None,
             moved: dict | None = None) -> dict:
-    """Fragment `doc` as a ``patch/11``, a copy; one already current as it
+    """Fragment `doc` as a ``patch/14``, a copy; one already current as it
     is, less the bitmap's ids (`loadables.bitmap_ids`). `files`: the effect specs its depths are measured against
     (`retaper.fx_files`; the shader folder's when None); `notes`, given,
     takes what the lift says (`backdrops.fragment`'s rows kept onto a host's
@@ -225,6 +253,9 @@ def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = N
     else:
         raise ValueError(P.NOT_FRAGMENT_WORDS.format(
             schema=doc.get("schema") if isinstance(doc, Mapping) else None, kind=KIND))
+    # (the version it was written at: a step keyed on a group's old name runs
+    # only below the version that renamed the group)
+    start = version
     # today's node names first, so every step below reads and writes them
     out = idrule.fragment(out)
     while version < 3:
@@ -235,7 +266,7 @@ def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = N
     out = idrule.fragment(out)
     if GROUP_KEY not in out:
         out, _ = retaper_depths(out, files if files is not None else fx_files())
-    elif out.get(GROUP_KEY) == "camera":
+    elif out.get(GROUP_KEY) == "camera" and start < CAMERA_NODE_VERSION:
         out, _ = pan_world(out)
     elif out.get(GROUP_KEY) == "fx":
         out, _ = palette_slice(out)
@@ -243,6 +274,15 @@ def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = N
     # the shape's names, last: every step above reads and writes the old
     out = shapeids.fragment(out, notes)
     out = patternids.fragment(out, notes, moved)
-    # the cameras, last of all: a scene's eye its camera's, the groups renamed
-    out = cameraids.fragment(out, notes)
+    # the cameras: a scene's eye its camera's, the groups renamed
+    if start < CAMERA_NODE_VERSION:
+        out = cameraids.fragment(out, notes)
+    # the copies: each geometry's an instancing node's
+    out = instanceids.fragment(out, notes, moved)
+    # a hand mask's camera choice
+    out = handmaskids.fragment(out, notes)
+    # an output's picture mute, last of all
+    out = pictureids.document(out, notes)
+    # the old analyzer's bare ids the `analyzer` device's, last of all
+    out = analyzerids.fragment(out, notes, P.DEVICES)
     return {**out, "schema": SCHEMA}

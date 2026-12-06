@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/20",
+ "schema": "hyperspace.loadable/24",
  "name": "distort-blocks-rings",
  "note": "Cells turning in a wave that runs out from the middle in square rings. The sub band pushes Amount. The right hand's height brings in the colour split; the left hand's height moves how far each ring lags the last.",
  "graph": {
@@ -67,7 +67,7 @@
  },
  "routes": [
   {
-   "source": "lane:0",
+   "source": "lane@analyzer:0",
    "target": "blocks.1.amount",
    "op": "push",
    "value": 0.25
@@ -85,46 +85,46 @@
    "value": 0.5
   },
   {
-   "source": "lane:0",
+   "source": "lane@analyzer:0",
    "target": "shape.1.rate.ZW",
    "op": "push",
    "value": 0.0625,
-   "scale": "master.gain"
+   "scale": "band.analyzer.gain"
   },
   {
-   "source": "lane:1",
+   "source": "lane@analyzer:1",
    "target": "shape.1.rate.XW",
    "op": "push",
    "value": 0.0625,
-   "scale": "master.gain"
+   "scale": "band.analyzer.gain"
   },
   {
-   "source": "lane:2",
+   "source": "lane@analyzer:2",
    "target": "shape.1.rate.YW",
    "op": "push",
    "value": -0.0625,
-   "scale": "master.gain"
+   "scale": "band.analyzer.gain"
   },
   {
-   "source": "lane:3",
+   "source": "lane@analyzer:3",
    "target": "shape.1.rate.XY",
    "op": "push",
    "value": -0.0625,
-   "scale": "master.gain"
+   "scale": "band.analyzer.gain"
   },
   {
-   "source": "lane:4",
+   "source": "lane@analyzer:4",
    "target": "shape.1.rate.XZ",
    "op": "push",
    "value": 0.0625,
-   "scale": "master.gain"
+   "scale": "band.analyzer.gain"
   },
   {
-   "source": "lane:5",
+   "source": "lane@analyzer:5",
    "target": "shape.1.rate.YZ",
    "op": "push",
    "value": -0.0625,
-   "scale": "master.gain"
+   "scale": "band.analyzer.gain"
   }
  ],
  "macros": {},

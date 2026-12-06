@@ -27,11 +27,11 @@ FLOW_SVG = TESTS / "fixtures" / "flow-mark.svg"
 GEOMETRY_TRACES = sorted((GOLDEN / "geometry").glob("*.json"))
 TRACE_OF = {json.loads(p.read_text())["index"]: p for p in GEOMETRY_TRACES}
 
-CATALOG = list(range(26, len(G.SHAPES)))           # every solid, toy and scene past the first 26 shapes
+CATALOG = list(range(26, len(G.SHAPES)))           # every solid, toy and compound shape past the first 26 shapes
 SOLID_FAMILIES = ("Platonic solids", "Archimedean solids", "Catalan solids",
                   "Star polyhedra", "Compounds")
 SOLIDS = [i for i in CATALOG if G.SHAPES[i].family in SOLID_FAMILIES]
-SCENES = [i for i in CATALOG if G.SHAPES[i].family == "Scenes"]
+COMPOUNDS = [i for i in CATALOG if G.SHAPES[i].family == "Compound shapes"]
 BY_NAME = {s.name: i for i, s in enumerate(G.SHAPES)}
 HEART = BY_NAME["Heart"]
 THREE_D = [i for i, s in enumerate(G.SHAPES) if s.dims == 3]
@@ -162,8 +162,8 @@ def test_shapes_are_appended_and_keep_their_indices():
         g = G.geom(i)
         assert G.SHAPES[i].name == name, i
         assert (g.get("corners", g["n"]), g["m"]) == (v, e), (i, name)
-    # a scene comes after every shape it names
-    for i in SCENES:
+    # a compound shape comes after every shape it names
+    for i in COMPOUNDS:
         assert all(G.shape_index(L.shape) < i for L in G.SHAPES[i].layers)
 
 
@@ -214,12 +214,12 @@ def test_the_menu_holds_every_shape_once_by_kind():
     seen = [i for _, _, ids in G.menu() for i in ids]
     assert sorted(seen) == list(range(len(G.SHAPES)))
     for sec, fam, ids in G.menu():
-        if sec != "Scenes":
+        if sec != "Compound shapes":
             assert all(G.SHAPES[i].dims == int(sec[0]) for i in ids), fam
         assert all(G.SHAPES[i].family == fam for i in ids)
         assert ids == sorted(ids)                    # index order within a family
     sections = [sec for sec, _, _ in G.menu()]
-    assert sections == sorted(sections, key=["4D", "3D", "Scenes"].index)
+    assert sections == sorted(sections, key=["4D", "3D", "Compound shapes"].index)
 
 
 # ---------------------------------------------------------------- the solids
@@ -420,10 +420,10 @@ def test_the_flow_mark_is_five_stadia_as_the_svg_draws_them():
     assert h[0] > h[2] > h[1]
 
 
-# ------------------------------------------------------------------- scenes
+# ------------------------------------------------------------------- compound shapes
 
-@pytest.mark.parametrize("i", SCENES, ids=lambda i: G.SHAPES[i].name)
-def test_a_scene_is_its_layers_in_order(i):
+@pytest.mark.parametrize("i", COMPOUNDS, ids=lambda i: G.SHAPES[i].name)
+def test_a_compound_shape_is_its_layers_in_order(i):
     s, g = G.SHAPES[i], G.geom(i)
     rows = g["layers"]
     assert len(rows) == len(s.layers)
@@ -437,7 +437,7 @@ def test_a_scene_is_its_layers_in_order(i):
                                   if s.layers[[r[2] for r in rows].index(j)].faces > 0)
 
 
-def test_a_scene_turns_each_layer_at_its_own_angles():
+def test_a_compound_shape_turns_each_layer_at_its_own_angles():
     # a layer is drawn where its own shape would be, scaled, at its own
     # shape's angles (a 3D layer has no W turn) times its spin
     i = BY_NAME["Celestial tesseract"]
@@ -453,7 +453,7 @@ def test_a_scene_turns_each_layer_at_its_own_angles():
         assert np.allclose(pd[a:b], qd)
 
 
-def test_a_shape_that_is_not_a_scene_is_drawn_as_before():
+def test_a_shape_that_is_not_a_compound_is_drawn_as_before():
     # shape_view on one shape is project_h at view_angles, the depth cue
     # swapped for a 3D one: the renderer's old path, to the bit
     ang, yaw, pitch = [0.3, 0.1, 0.7, 0.2, 0.5, 0.9], 0.4, -0.2
@@ -474,7 +474,7 @@ def test_a_shape_is_4d_or_3d_and_a_3d_one_sits_at_w_0():
     assert all(s.dims in G.DIMS for s in G.SHAPES)
     # every 4D shape is in a 4D family of the menu, every 3D one in a 3D one
     for sec, _, ids in G.menu():
-        if sec != "Scenes":
+        if sec != "Compound shapes":
             assert {G.SHAPES[i].dims for i in ids} == {int(sec[0])}
     with pytest.raises(ValueError):
         dataclasses.replace(G.SHAPES[21], dims=5)
@@ -571,7 +571,7 @@ def _draw(ctx, s, world=None) -> bytes:
     fbo.use()
     ctx.viewport = (0, 0, WD, HT)
     try:
-        r.draw_scene(s, WD, HT, t_now=0.0)
+        r.draw_shape(s, WD, HT, t_now=0.0)
         assert ctx.error == "GL_NO_ERROR"
         out = fbo.read(components=4) + dep.read()
         if shape_of(s).faces:
@@ -586,8 +586,8 @@ def _draw(ctx, s, world=None) -> bytes:
 
 @pytest.mark.slow
 @pytest.mark.parametrize("i", [i for i in range(len(G.SHAPES)) if fractal.spec_of(i) is None])
-def test_the_provider_gives_a_fixed_shape_what_draw_scene_made(i):
-    """Every field draw_scene computes for a fixed shape or a scene,
+def test_the_provider_gives_a_fixed_shape_what_draw_shape_made(i):
+    """Every field draw_shape computes for a fixed shape or a compound shape,
     byte for byte, from the same calls."""
     s = shape_of(_turned(i))
     sf = shapeframe.frame(s, WD, HT)
@@ -598,7 +598,7 @@ def test_the_provider_gives_a_fixed_shape_what_draw_scene_made(i):
     assert np.array_equal(sf.P, P) and np.array_equal(sf.w4, w4) and np.array_equal(sf.pd, pd)
     assert sf.cue is None and sf.dens_m == g["m"] and sf.zoom_strokes and sf.walk is None
     assert sf.style is g.get("style")
-    assert isinstance(shapeframe.provider(i), shapeframe.Scene if g.get("layers")
+    assert isinstance(shapeframe.provider(i), shapeframe.Compound if g.get("layers")
                       else shapeframe.Fixed)
     tris, uv, ta = sf.faces()
     assert tris is G.face_triangles(i) and ta is None
@@ -611,7 +611,7 @@ def test_the_provider_gives_a_fixed_shape_what_draw_scene_made(i):
 
 @pytest.mark.slow
 @pytest.mark.parametrize("i", [3, 10, next(i for i, x in enumerate(G.SHAPES)
-                                             if x.family == "Scenes")])
+                                             if x.family == "Compound shapes")])
 def test_the_line_order_switch_leaves_a_fixed_shape_alone(ctx, i):
     """`shape.1.frac_additive` is a fractal's alone: a fixed shape's frame is
     the same bytes with it on."""

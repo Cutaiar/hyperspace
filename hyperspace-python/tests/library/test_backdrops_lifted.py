@@ -40,7 +40,7 @@ def test_each_backdrop_is_a_composite_numbered_past_the_documents_own():
                              "nodes": ["render:backdrop"]}])
     fwd = M.forward(doc, {})
     out = fwd.doc
-    assert out["schema"] == M.SAVE_SCHEMA == schema.SAVE_SCHEMA == "hyperspace.loadable/20"
+    assert out["schema"] == M.SAVE_SCHEMA == schema.SAVE_SCHEMA == "hyperspace.loadable/24"
     assert fwd.migrated == M.BACKDROPS_MIGRATED_NOTE.format(old="hyperspace.loadable/13",
                                                             new=M.SAVE_SCHEMA)
     sec = out["graph"]
@@ -87,7 +87,7 @@ def test_a_patch_with_a_backdrop_lifts_to_a_composite_and_its_port_follows():
                       "was": "output.all.image"}],
            "layout": {"render:backdrop": [0, 0]}}
     out = fragments.forward(doc)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/11"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/15"
     assert out["nodes"] == [{"kind": "channel", "channel": "a"}, {"kind": "composite"}]
     assert out["wires"] == [{"from": "channel.a", "to": "composite.1.under"}]
     assert out["values"] == {"composite.1.under_alpha": 0.5}

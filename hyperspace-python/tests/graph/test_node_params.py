@@ -4,17 +4,16 @@ renderer's view state."""
 from __future__ import annotations
 
 import json
-from types import SimpleNamespace
 
+import frame_runs
 import pytest
-from lifted import lifted
+from built import patch
 from support.graph_segment import FIXTURE
-from support.graph_switch import section
 from support.loadable import boot
 from support.modulator_wiring import make_app
 
 from hyperspace import params, view
-from hyperspace.view import BODYMASK_QUADS, HANDMASK_EYES, MatteState, SegmentState
+from hyperspace.view import BODYMASK_QUADS, MatteState, SegmentState
 
 
 def _switch():
@@ -148,14 +147,13 @@ def _handmask():
     params.declare_nodes(reg, "handmask", ["handmask.1", "handmask.2"])
     ids = [p.id for p in reg if p.group == params.HANDMASK_GROUP]
     assert ids == [*params.node_ids("handmask", "handmask.1"), *params.node_ids("handmask", "handmask.2")]
-    assert params.node_ids("handmask", "handmask.1") == ["handmask.1.eye", "handmask.1.grow",
+    assert params.node_ids("handmask", "handmask.1") == ["handmask.1.grow",
                                                 "handmask.1.feather", "handmask.1.invert"]
     assert all(params.is_node_param(i) for i in ids)
     assert not params.is_node_param("handmask.1.key") and not params.is_node_param("handmask.eye")
     assert params.HANDMASK_GROUP in params.PATCH_GROUPS
     reg["handmask.2.grow"].set(12.0)
     assert reg["handmask.1.grow"].lo == -64.0 and reg["handmask.1.feather"].hi == 32.0
-    assert reg["handmask.1.eye"].choices == list(HANDMASK_EYES)
     assert all(reg[i].modulatable for i in ids)
     assert reg.node_state["handmask.2"].grow == 12.0
     params.declare_nodes(reg, "handmask", ["handmask.1"])
@@ -198,14 +196,14 @@ def test_a_nodes_params_come_and_go_with_it(check):
      ("matte", "matte.1.feather", 8.0, "feather")],
     ids=["resize", "segment", "matte"])
 def test_a_nodes_params_write_the_view_state_the_renderer_reads(kind, pid, value, field):
-    from hyperspace.analysis import Analyser
-    from hyperspace.analyzer import Analyzer
+    from support.analyzer import engine
+
     from hyperspace.control import Control
 
     v = view.ViewState()
     assert list(v.nodes) == [view.SHAPE]                 # the shape alone
-    chain = Analyzer(Analyser())
-    reg = params.build_registry(v, Control(chain), SimpleNamespace(chain=chain))
+    audio, _ = engine()
+    reg = params.build_registry(v, Control(audio), audio)
     node = pid.rpartition(".")[0]
     assert reg.node_state is v.nodes
     params.declare_nodes(reg, kind, [node])
@@ -215,16 +213,14 @@ def test_a_nodes_params_write_the_view_state_the_renderer_reads(kind, pid, value
 
 def test_a_load_declares_the_saved_nodes_params_and_a_new_patch_holds_none(tmp_path):
     app = make_app(tmp_path / "app")
-    doc = {"schema": "hyperspace.preset/5", "name": "two",
-           "values": {"switch.2.select": 5},
-           "graph": section(("frame", "fx.image"), ("media.a", "switch.2.in5"),
-                            ("switch.2", "output.2.image"),
-                            nodes=[{"kind": "switch", "instance": 2}])}
-    assert app.loaded_patch.load_doc(lifted(doc)) == []
+    doc = patch("two", values={"switch.2.select": 5}, graph=frame_runs.as_saved(frame_runs.over(
+        frame_runs.section(), ("channel.a", "switch.2.in5"), ("switch.2", "output.2.image"),
+        nodes=[{"kind": "switch", "instance": 2}])))
+    assert app.loaded_patch.load_doc(doc) == []
     assert app.reg["switch.2.select"].value == 5 and app.reg["switch.2.select"].group == "switch"
     assert app.loaded_patch.document("two")["values"]["switch.2.select"] == 5
-    assert app.loaded_patch.load_doc(lifted({"schema": "hyperspace.preset/4", "name": "none",
-                                             "values": {}})) == []
+    assert app.loaded_patch.load_doc(patch("none", graph=frame_runs.as_saved(
+        frame_runs.section()))) == []
     assert "switch.2.select" not in app.reg
 
     home = tmp_path / "h"

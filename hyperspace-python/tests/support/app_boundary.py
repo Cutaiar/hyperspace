@@ -97,7 +97,7 @@ def _host(log: list[str], *, pad_on=True, pressed=(), held=(), super_=False, sti
     midi = Stub("midi", log, on=True, error="", last="", bindings=[])
     midi.name = ""
     rig = devices.DeviceRegistry(devices=[
-        devices.PadDevice("pad", None, devices.Context(reg=reg), io=pad),   # its camera job's reg
+        devices.PadDevice("pad", None, devices.Context(reg=reg), io=pad),   # its steering job's reg
         devices.MidiDevice("apc40", io=midi),
         devices.HandsDevice("leap", io=Stub("hands", log, status="tracking", last="",
                                             source=SimpleNamespace(on=True))),
@@ -131,7 +131,7 @@ def _host(log: list[str], *, pad_on=True, pressed=(), held=(), super_=False, sti
 # the draw. The devices poll in the scene-setter slot (the
 # registry, in list order — the pad's rows, then MIDI's), the sources feed
 # in the feed slot (the hands feed `hand`, the bridge feeds `ext`), and the
-# sinks run after `reg.apply` (`devices.send`). The sticks' camera job is the pad device's own (`gamepad.steer`, in
+# sinks run after `reg.apply` (`devices.send`). The sticks' steering job is the pad device's own (`gamepad.steer`, in
 # its `act`), so it runs right after the pad's rows, before MIDI's. The bridge is two halves — its ports looked for again in its `poll`,
 # the ext lanes received and published in the feed slot, the out half a
 # sink after `reg.apply` (effective values, no longer a frame behind)
@@ -155,7 +155,8 @@ ORDER = [
                                                      # then one commit
     "table.sinks", "bridge.send_values",             # devices.send: the sinks' rows
     "view.integrate", "shape.reroot",                # the turn; a fractal's view re-rooted
-    "world.home", "world.frame",                     # the shape's home, puppets, physics
+    "world.sync", "world.frame",                     # every node placed, puppets, physics
+    "audio.controls",                                # the renderer's bands: the desk's analyzer's
     "render.draw", "panel.draw",                     # the two windows
 ]
 

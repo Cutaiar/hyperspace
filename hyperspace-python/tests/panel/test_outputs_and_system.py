@@ -31,23 +31,23 @@ from hyperspace.watchdog import RenderWatch, Watchdog
 
 def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monkeypatch):  # noqa: F811
     # the words and the reason, as a pure function of the mutes, the wiring and the frame
-    T = wiring(Wiring())
+    T = wiring()
     words, why = output_shows(S(), False, True, 1.0, T)
     assert why == "" and "scene" in words and "hands" in words
     words, why = output_shows(S(), False, False, 1.0, T)
     assert why == "" and "scene" in words and "hands" not in words
-    words, why = output_shows(S(), True, True, 1.0, wiring(Wiring(), Shows(through=True)))
+    words, why = output_shows(S(), True, True, 1.0, wiring(None, Shows(through=True)))
     assert why == "" and "through" in words
     assert "over" in output_shows(S(), True, True, 1.0, T)[0]
-    words, why = output_shows(S(scene=False), True, True, 1.0, T)
+    words, why = output_shows(S(picture=False), True, True, 1.0, T)
     assert why == "" and "hands" in words and "scene" not in words
-    words, why = output_shows(S(), True, True, 1.0, wiring(Wiring(), Shows(scene=False,
+    words, why = output_shows(S(), True, True, 1.0, wiring(None, Shows(picture=False,
                                                                            through=True)))
     assert why == "" and "hands" in words and "through" in words and "scene" not in words
     words, why = output_shows(S(hands=False, dim=0.8), True, True, 0.8, T)
     assert why == "" and "scene" in words and "64%" in words
-    assert output_shows(S(scene=False, hands=False), True, True, 1.0, T)[1] == "nothing"
-    assert output_shows(S(scene=False), True, False, 1.0, T)[1] == "no hand"
+    assert output_shows(S(picture=False, hands=False), True, True, 1.0, T)[1] == "nothing"
+    assert output_shows(S(picture=False), True, False, 1.0, T)[1] == "no hand"
     assert output_shows(S(dim=0.0), True, True, 1.0, T)[1] == "dim"
     assert output_shows(S(), True, True, 0.0, T)[1] == "master"
     # the page: one "shows:" line per output, a black one saying why, an output that did not
@@ -55,7 +55,7 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
     reg, slots = rig.reg, rig.slots
     reg["output.2.hands"].set(False)
     reg["output.2.dim"].set(0.6)
-    reg["output.3.scene"].set(False)
+    reg["output.3.picture"].set(False)
     reg["output.3.hands"].set(False)
     slots[1].error = "present: RuntimeError: lost the context"
     drawn, _ = _output_page(rig, monkeypatch, body=True)
@@ -73,7 +73,7 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
     assert len([s for s in drawn if s.startswith("shows: as All")]) == 3
     # black_outputs answers fresh over everything an output is made of
     wired = Wiring(wires=(Wire("scene", "output.all.image"),), wired=True)
-    sw, other = (NS(scene=True, hands=True, dim=1.0) for _ in range(2))
+    sw, other = (NS(picture=True, hands=True, dim=1.0) for _ in range(2))
     st = NS(fx=False, hand=False, master=1.0, wiring=wired, cuts=BusCuts())
     p = object.__new__(ui.Panel)
     p.outputs = [NS(n=1, opened=True, switches=sw), NS(n=2, opened=True, switches=other)]
@@ -93,9 +93,9 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
     assert black() == []
     sw.dim = 0.0
     assert black() == [1]
-    sw.dim, other.scene = 1.0, False
+    sw.dim, other.picture = 1.0, False
     assert black() == [2]
-    other.scene = True
+    other.picture = True
     st.master = 0.0
     assert black() == []                              # the footer's own "dim black"
     st.master, st.cuts = 1.0, BusCuts(frozenset({bus_wire(2, BUS_PORTS[0])}))
@@ -118,7 +118,7 @@ def test_the_footer_names_a_black_output_and_a_dim(rig, monkeypatch):  # noqa: F
     reg = rig.reg
     drawn, _ = _output_page(rig, monkeypatch, "faces")
     assert not any("black" in s for s in drawn)
-    reg["output.2.scene"].set(False)
+    reg["output.2.picture"].set(False)
     reg["output.2.hands"].set(False)
     for page in ("faces", "loadable", "output"):
         drawn, _ = _output_page(rig, monkeypatch, page)
@@ -127,7 +127,7 @@ def test_the_footer_names_a_black_output_and_a_dim(rig, monkeypatch):  # noqa: F
     drawn, _ = _output_page(rig, monkeypatch, "faces")
     assert "·  outputs 2, 4 black" in drawn
     # the master at black: the footer's "dim black" says it; no output is named for it
-    reg["output.2.scene"].set(True)
+    reg["output.2.picture"].set(True)
     reg["output.4.dim"].set(1.0)
     reg["output.dim"].set(0.0)
     drawn, _ = _output_page(rig, monkeypatch, "faces")
@@ -279,6 +279,7 @@ def test_system_lists_one_line_per_device_and_every_alert(rig, monkeypatch, tmp_
 
 HAND_ROW = Binding("hand:right.y", "shape.1.bright", "position")
 DESK = {"role": "apc40", "kind": "midi", "enabled": True, "port": "APC40", "profile": "apc40"}
+ANALYZER = {"role": "analyzer", "kind": "analyzer", "source": "audio"}   # the rig's routes' lanes
 
 
 def test_a_missing_device_is_said_on_output_the_graph_head_and_system(rig, monkeypatch):  # noqa: F811
@@ -296,7 +297,9 @@ def test_a_missing_device_is_said_on_output_the_graph_head_and_system(rig, monke
     frame(p, "graph")
     frame(p, "graph")
     assert not any("missing" in s for s in seen)          # no registry: nothing
-    p.devices = devices.DeviceRegistry([DESK])
+    p.devices = devices.DeviceRegistry([DESK, ANALYZER], devices.Context(audio=p.audio))
+    p.devices.get("analyzer").io = lst = p.audio.analyzer("analyzer")    # listed, hearing
+    lst.live = True
     rig.router.table.bindings.append(HAND_ROW)
     frame(p, "graph")
     assert "2 devices missing##wants" in seen

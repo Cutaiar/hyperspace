@@ -8,19 +8,17 @@ import math
 from types import SimpleNamespace
 
 import pytest
+from support.analyzer import engine
 from support.app_boundary import _host, fake  # noqa: F401
 from support.meta_controller import _pointed
 from support.undo import boot
 
 from hyperspace import app, tapers, undo
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.app import D4_RATE0, _ride_depth, _zoom_about
 from hyperspace.control import Control
 from hyperspace.deck import MOUSE
 from hyperspace.params import Registry, build_registry
 from hyperspace.render import ViewState
-from hyperspace.view import SHAPE
 
 OCT = tapers.OCT                                   # T_DEPTH: detents per octave of (depth − 1)
 
@@ -45,8 +43,8 @@ def _look(deck) -> dict:
 
 
 def _registry():
-    chain = Analyzer(Analyser())
-    return build_registry(ViewState(), Control(chain), SimpleNamespace(chain=chain))
+    audio, _ = engine()
+    return build_registry(ViewState(), Control(audio), audio)
 
 
 def _view():
@@ -238,8 +236,8 @@ def test_the_mouse_orbits_pans_and_zooms_on_the_base(fake):
     fake.cursor = (150.0, 110.0)
     mouse.poll(shift=True)
     # the pan is in world units — the cursor's px over the px a
-    # unit spans at the origin through the eye
-    unit = app._px_per_unit(view, *g.get_window_size("render"))
+    # unit spans at the origin through the default camera (no deck: no scene shown)
+    unit = app._px_per_unit(None, *g.get_window_size("render"))
     assert (pan_x.base, pan_y.base) == pytest.approx((10.0 / unit, -10.0 / unit))
     # letting go ends it; the wheel zooms
     fake.buttons.clear()
@@ -259,7 +257,7 @@ def test_a_wheel_zoom_keeps_the_point_under_the_cursor_even_with_the_zoom_pinned
     if not pinned:
         # no performer: the picture zooms by the wheel's factor about the
         # projection centre, and the pan moves so the cursor's point stays put
-        _zoom_about(zoom, px, py, SimpleNamespace(nodes={SHAPE: obj}), 1.0, 100.0, 500.0, 800.0,
+        _zoom_about(zoom, px, py, obj, 1.0, 100.0, 500.0, 800.0,
                     600.0)
         assert obj.zoom == pytest.approx(f)
         # the pan in world units, 0.3 × 600 = 180 px a unit here
@@ -273,7 +271,7 @@ def test_a_wheel_zoom_keeps_the_point_under_the_cursor_even_with_the_zoom_pinned
     zoom.modulate(0.5)
     reg.apply()
     assert obj.zoom == pytest.approx(40.0) and zoom.base == pytest.approx(30.0)
-    _zoom_about(zoom, px, py, SimpleNamespace(nodes={SHAPE: obj}), 1.0, 100.0, 500.0, 800.0, 600.0)
+    _zoom_about(zoom, px, py, obj, 1.0, 100.0, 500.0, 800.0, 600.0)
     assert zoom.base == pytest.approx(30.0 * f)
     assert obj.pan == pytest.approx([0.0, 0.0], abs=1e-9)
     assert (px.base, py.base) == pytest.approx((0.0, 0.0), abs=1e-9)
@@ -285,7 +283,7 @@ def test_a_wheel_zoom_keeps_the_point_under_the_cursor_even_with_the_zoom_pinned
     reg.apply()
     eff = obj.zoom
     assert 36.0 < eff < 40.0 and eff * 2.0 ** 0.15 > 40.0
-    _zoom_about(zoom, px, py, SimpleNamespace(nodes={SHAPE: obj}), 1.0, 100.0, 500.0, 800.0, 600.0)
+    _zoom_about(zoom, px, py, obj, 1.0, 100.0, 500.0, 800.0, 600.0)
     factor = min(eff * 2.0 ** 0.15, 40.0) / eff
     assert 1.0 < factor < 2.0 ** 0.15
     assert obj.pan[0] == pytest.approx((400 - 100) / 180 * (factor - 1))

@@ -11,7 +11,9 @@ import mido
 import numpy as np
 import pytest
 from imgui_bundle import imgui
+from support.analyzer import feed
 from support.graph_json import Stub
+from support.loadable import have_channels
 from support.meta_controller import DESK, _pointed
 from support.midi import FakeIn, FakeOut
 from support.node_desk import K1, K2, K3, pick_node
@@ -154,7 +156,7 @@ def modulated(rig, deck=None):
     node, params = pick_node(deck)
     pid = next(p for p in params[:24] if deck.reg[p].modulatable)
     deck.loaded_patch.node_params = lambda _n: [pid, *[p for p in params if p != pid]]
-    route = Binding("lane:0", pid, "push", 0.5)
+    route = Binding("lane@analyzer:0", pid, "push", 0.5)
     deck.table.set_routes([*deck.table.routes(), route])
     deck.reg[pid].set_norm(0.25)
     return node, pid, route
@@ -164,7 +166,8 @@ def _pass(deck) -> None:
     """One pass with the analyzer's first lane full up."""
     lanes = np.zeros(32)
     lanes[:] = CEIL
-    deck.router.modulate(SimpleNamespace(lanes=lanes), 1 / 60, 100.0)
+    feed(deck.router, lanes)
+    deck.router.modulate(1 / 60, 100.0)
     deck.reg.apply()
 
 
@@ -185,7 +188,8 @@ def _at(deck, level: float) -> None:
     """One pass with the analyzer's lanes at `level` of their range."""
     lanes = np.zeros(32)
     lanes[:] = level * CEIL
-    deck.router.modulate(SimpleNamespace(lanes=lanes), 1 / 60, 100.0)
+    feed(deck.router, lanes)
+    deck.router.modulate(1 / 60, 100.0)
     deck.reg.apply()
 
 
@@ -245,6 +249,8 @@ def push(**axes):
 
 def make_pad_rig(tmp_path, model=None, *, second=None, desk=False):
     p = _pointed(boot(tmp_path / "home"))
+    for deck in (p.one, p.two):         # a channel each: its dropdowns are a node's to hold
+        have_channels(deck, "a")
     ctx = devices.Context(reg=p.one.reg, table=p.one.table)
     made = []
     if desk:
@@ -277,7 +283,7 @@ def pad_rig(tmp_path):
 
 
 def params_for(deck, n=30, skip=()) -> list[str]:
-    """Modulatable params no row of `deck` touches, on no camera job, for a node to hold."""
+    """Modulatable params no row of `deck` touches, on no steering job, for a node to hold."""
     used = {b.target for b in deck.table.bindings}
     jobs = ("camera.", "rot.", "ui.", "totem.", "poi.", "output.", "tempo.", "desk.", "edit.")
     out = [p.id for p in deck.reg if p.modulatable and not p.alias and p.id not in used
@@ -312,12 +318,13 @@ def rows(p, role=ROLE, deck=None):
 
 
 def step(p, axes=AT_REST, deck=None, *, held=(), hat=0, pad=None):
-    """One frame: the pad's rows and camera job, then the pass, then the land."""
+    """One frame: the pad's rows and steering job, then the pass, then the land."""
     deck = deck or p.one
     pad = pad or p.pad
     pad.io.frame(axes, held, hat)
     pad.act(deck.router)
-    deck.router.modulate(SimpleNamespace(lanes=np.zeros(32)), DT, 100.0)
+    feed(deck.router, np.zeros(32))
+    deck.router.modulate(DT, 100.0)
     deck.reg.apply()
 
 
@@ -332,7 +339,7 @@ def dropdowns_for(deck, n=3) -> list[str]:
 
 
 def route_on(deck, pid):
-    route = Binding("lane:0", pid, "push", 0.5)
+    route = Binding("lane@analyzer:0", pid, "push", 0.5)
     deck.table.set_routes([*deck.table.routes(), route])
     deck.reg[pid].set_norm(0.25)
     return route
@@ -340,7 +347,8 @@ def route_on(deck, pid):
 
 def pass_value(deck) -> None:
     lanes = np.full(32, CEIL, dtype=float)
-    deck.router.modulate(SimpleNamespace(lanes=lanes), DT, 100.0)
+    feed(deck.router, lanes)
+    deck.router.modulate(DT, 100.0)
     deck.reg.apply()
 
 

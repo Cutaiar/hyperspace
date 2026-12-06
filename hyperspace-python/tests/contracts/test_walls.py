@@ -97,6 +97,11 @@ SURFACE = {
     ("loadable", "graphview"): ({"*"}, "LISTED, should not cross: a new look's chain, the panel's model"),
     ("view", "world"): ({"Pose", "qmul", "rot3"},
                         "a shape's placement is a world pose: the value and its quaternions"),
+    ("shapeframe", "world"): ({"aligned"},
+                              "a shape is drawn at its world pose: the world's offset on it"),
+    ("graph", "world"): ({"aligned"},
+                         "a point cloud is drawn at its world pose: the world's offset on it"),
+    ("ghost", "world"): ({"Pose", "quat_of"}, "the hands' calibration is their world pose"),
     ("render", "poi"): ({"*"}, "LISTED, should not cross: the guide's state, an experiment's"),
     ("render", "poi_guide"): ({"PoiGuide"}, "LISTED, should not cross: drawn over the outputs"),
 }

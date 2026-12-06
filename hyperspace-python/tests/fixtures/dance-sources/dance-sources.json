@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/20",
+ "schema": "hyperspace.loadable/24",
  "name": "DANCE SOURCES",
  "note": "Test fixture (plan 24 C4), not a show: each dance source positions one param over its whole throw, so the param reads the source.",
  "values": {},
@@ -16,7 +16,7 @@
   {"source": "hand:right.curl.pinky", "target": "pattern.1.mod.3", "op": "position"},
   {"source": "hand:left.spread", "target": "pattern.1.mod.4", "op": "position"},
   {"source": "hand:right.spread", "target": "pattern.1.mod.5", "op": "position"},
-  {"source": "hand:left.energy", "target": "view.inst_amp", "op": "position"},
+  {"source": "hand:left.energy", "target": "shape.1.points_alpha", "op": "position"},
   {"source": "hand:right.energy", "target": "shape.1.speed", "op": "position"},
   {"source": "hand:left.flick", "target": "shape.1.bright", "op": "position"},
   {"source": "hand:right.flick", "target": "shape.1.lines_alpha", "op": "position"},

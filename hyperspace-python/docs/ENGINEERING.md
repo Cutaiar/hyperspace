@@ -387,12 +387,12 @@ digest must never move.
 ## 2. Rendering
 
 **The transform** (plan 26, one camera): the CPU rotates the shape in
-4D across six planes (`rot.*`), projects 4D→3D and applies the
-`shape.1.yaw` / `shape.1.pitch` turntable — the shape's world pose
-(`geometry.world_points`); the vertex shaders take it to the screen
-through one shared 4×4: the shape's world transform `u_model`
-(`geometry.model_matrix`: `shape.1.scale` a scale about the world origin,
-then `shape.1.position`) and the eye `u_vp` (`geometry.eye_matrix`). Edges are
+4D across six planes (`shape.1.phase.*`), projects 4D→3D and turns it
+by its pose's orientation (`shape.1.yaw` / `shape.1.pitch`,
+`geometry.world_points`); the vertex shaders take it to the screen
+through the rest of its world pose `u_model` (`geometry.posed_model`:
+its scale about the world origin, then its position, then the world's
+offset on it) and the scene's camera `u_vp` (`geometry.eye_matrix`). Edges are
 quads expanded in the vertex shader from their two 3D ends, whose width
 and alpha follow w-depth (the near half glows), with brightness
 compensated for edge count so the 120-cell does not clip to a blob;
@@ -400,13 +400,14 @@ points are red quads, each a whole number of pixels across. Both carry a
 real depth. `geometry.project` / `project_h`, the old CPU path to 2D,
 stay the parity oracle.
 
-**World objects** (plan 59, `world.py`): the shape and the two hands are
-world objects, each with a **home** pose — the shape's is `shape.1.scale` and
-`shape.1.position`, a hand's its tracked palm, through the ghost hands'
-calibration — and an **offset** the world adds, drawn as home ∘ offset. The
-shape's offset composes into `u_model` (`model_matrix(zoom, pan, offset)`)
-on the one-copy path and a flat field with Fit off; while it is the identity
-the matrix is built exactly as before. Bodies (velocity, drag), joints,
+**World objects** (`world.py`): every geometry node and camera is a world
+object keyed by its node id, and the tracker's two palms are puppets; each
+has a **home** pose — its node's (`World.sync`), a palm's the tracked palm
+through the ghost hands' calibration — and an **offset** the world adds,
+drawn as home ∘ offset (`World.placed`). The offset composes into `u_model`
+in the world's axes (`world.aligned`, `geometry.posed_model`) for every
+layout of copies; while it is the identity the matrix is the pose's scale
+and position exactly. Bodies (velocity, drag), joints,
 puppets and clipping are separate registries keyed by an object's id; the
 world steps once a frame after the integrator (puppets, then fixed physics
 steps of 1/960 s). **Reset world** (`world.reset`, under the grip's switch in HANDS) puts
@@ -452,8 +453,9 @@ eye is inside the shape.
 
 **Zoom and pan are the shape's, in the world.** `shape.1.scale` scales the
 shape about the world origin (the whole-frame 2D zoom is gone): a scaled
-shape has its own perspective, and copies (`view.instances`) are copies
-in the world, a cell `render.CELL` = 2.4 radii apart before the zoom.
+shape has its own perspective, and copies (an instancing node's,
+`instances.<n>.count`) are copies in the shape's own frame, a cell
+`render.CELL` = 2.4 radii apart before the zoom, which its pose places.
 `shape.1.position.x/y` are in world units — shape radii, ±12
 (`params.PAN_RANGE`), y positive down the screen. An old loadable patch
 or camera module without `"units": {"camera.pan": "world"}` stored logical
@@ -462,8 +464,9 @@ px: the tool (`tools/migration/loadables.py:pan_world`) divides them by
 render cap and the party projector), so it sits where it did on the 1080p
 projector (nearer the centre on a smaller window); a current file is in
 world units and carries no marker. The mouse pans by cursor px /
-px-per-unit and the wheel zooms about the point under the cursor
-(`app._px_per_unit`). The ghost hands and a point cloud never follow the
+px-per-unit, through the camera of the scene output 1 shows
+(`app._px_per_unit`, `Mouse.camera`), and the wheel zooms about the point
+under the cursor. The ghost hands and a point cloud never follow the
 shape's placement: only the shape moves.
 
 **Strokes in world space or screen space** (`shape.1.screen_strokes`,
@@ -473,7 +476,7 @@ edges' width and the dots' radius are × `shape.1.scale`, the pre-plan-26
 feel: strokes grow and shrink with the shape, a sub-pixel width folding
 into alpha. On — screen space — they keep their pixel weight whatever
 the zoom. At zoom 1 both draw the same frame byte for byte. One line in
-`draw_scene` (`sz`); the hands' strokes never change with it.
+`draw_shape` (`sz`); the hands' strokes never change with it.
 
 **Depth.** The scene's target (`render.SceneTarget`) has a depth
 attachment. The see-through shape is painter-sorted as always and never
@@ -569,19 +572,23 @@ KALEIDO six wedges, whatever the inputs. FLAT reads none.
   4.19× FLAT on the 600-cell); `Renderer.pattern_tile(s, size,
   t_now, fid)` renders one face's pattern alone, for tools and tests.
 
-**Instances** (`view.instances`, 0–4096 on a count taper: every count
-to 64 one detent apart, then 40 detents a doubling): copies laid out by
-`view.inst_layout` and moved by `view.inst_motion` (STILL, ORBIT, WAVE,
-RIPPLE) with `inst_amp` and `inst_rate`. At 0 nothing is drawn but the
-ground, the echoes, the effects and the hands carry on. The motion's
-phase is `view.inst_phase`, `inst_rate` integrated by the host in
+**Instances** are an instancing node's, `instances.<n>`, between a
+geometry (the shape, a point cloud) and its scene: `instances.<n>.count`,
+0–4096 on a count taper (every count to 64 one detent apart, then 40
+detents a doubling), copies laid out by `.layout` and moved by `.motion`
+(STILL, ORBIT, WAVE, RIPPLE) with `.amplitude` and `.rate`. At 0 nothing is
+drawn but the ground, the echoes, the effects and the hands carry on. The
+motion's phase is `.phase`, the rate integrated by the host in
 `ViewState.integrate` (wrapped at 20π, a whole period of every use: ph,
 0.7·ph, 0.9·ph), not t × rate in the draw — so a step on the rate changes
-how fast the field moves and never where it is (register row 578, K3);
-the media path (`pattern.1.media_path`, orbit / figure-8 / sway) reads
-`view.media_phase`, `media_rate` integrated the same way (wrapped at 2π).
-Neither is a param or saved; like the turn's angles, the draw only reads
-them (`field.field`, `Renderer._legacy_field`, `_face_uniforms`).
+how fast the field moves and never where it is (register row 578, K3); it
+is a param with no base, never saved. The media path
+(`pattern.1.media_path`, orbit / figure-8 / sway) reads its pattern's
+`media_phase`, `media_rate` integrated the same way (wrapped at 2π). Like
+the turn's angles, the draw only reads them (`field.field`,
+`Renderer._copies_of`, `_face_uniforms`). Every layout is laid out in the
+geometry's own frame and placed by its pose (`Renderer._copies_of`), so
+the grip's offset moves a field as it moves one shape.
 
 - *Flat layouts*, in the screen's plane: **GRID** (rows of ⌈√n⌉),
   **HEX** (a honeycomb spiral from the centre; a copy never moves as the
@@ -589,13 +596,13 @@ them (`field.field`, `Renderer._legacy_field`, `_face_uniforms`).
 - *3D lattices*, nearest neighbours one cell apart: **CUBIC**, **BCC**
   (body-centred), **FCC** (face-centred), **HCP** (hexagonal
   close-packed), **HEX PRISM** (stacked honeycombs) and **DIAMOND**.
-  The camera's yaw and pitch turn the lattice as they turn each copy;
-  `view.inst_persp` (Field depth, 0–1) is the field's own perspective —
+  The shape's yaw and pitch turn the lattice as they turn each copy;
+  `.perspective` (0–1) is the field's own perspective —
   0 every copy one size, 1 the nearest drawn 2.5× the middle's. Far
   copies draw first and fade to a quarter. Fit off, a lattice grows as a
   ball from the centre; motion runs in 3D.
-- `view.inst_spacing` (0.5–4 cells, log): the room between neighbours.
-- **Fit** (`view.inst_fit`): every copy whole on the screen, none cut by
+- `.spacing` (0.5–4 cells, log): the room between neighbours.
+- **Fit** (`.fit`): every copy whole on the screen, none cut by
   its edge. A grid or honeycomb takes the rows and columns that give a
   copy the most room at the screen's aspect (a full rectangle when one is
   nearly as roomy — 12 is 4 × 3 at 16:9; a part row is centred) and
@@ -916,9 +923,10 @@ pixels across — before the see-through shape, so a dot in front of an edge
 hides it and an edge in front of a dot is drawn over it. It is a shape
 with only vertices: its pose is the shape's (`cloud.<n>.yaw`, `.pitch` —
 `geometry.turn_matrix`, the shape's turntable — `.pan.x`, `.pan.y` in
-world units, y down, and `cloud.<n>.scale` as its zoom) and so are its copies
-(`cloud.<n>.instances` and `cloud.<n>.inst_*`, laid out by `Renderer._copies_of`,
-one draw per copy, its brightness × the copy's alpha). Its look: `.size`
+world units, y down, and `cloud.<n>.scale` as its zoom), and it is copied
+as the shape is, by an instancing node wired after it (`instances.<n>`, laid
+out by `Renderer._copies_of` about its pose, one draw per copy, its
+brightness × the copy's alpha). Its look: `.size`
 (radius, logical px, 0.5–12, 2), `.scale` (0.01–10, 0.3: the fixture knot
 at about the shape's size), `.bright` (0–2, 1), `.colors` (the source's
 colours, on; off or none, white). Each cloud's params are its own
@@ -1030,8 +1038,8 @@ every call but a constructor opaque, so `u_amount * sin(u_phase)` is an
 amplitude and passes — with an allowlist of today's offenders as exact
 (shader, param) pairs — after K2 (row 577: warp and tripcolour ported)
 only the RINGS pattern × `m_colour`, which K4 takes out. K3
-(`pattern.1.media_rate`, `view.inst_rate`) was Python-side, outside the lint —
-`ViewState.integrate` moves `media_phase` and `inst_phase`, and
+(`pattern.1.media_rate`, `instances.<n>.rate`) was Python-side, outside the lint —
+`ViewState.integrate` moves `media_phase` and each instancing node's `phase`, and
 `tests/render/test_field_of_copies.py` pins that render.py and field.py read no rate
 and measures a field-rate step against one frame's motion (row 578). `tests/uv_flow.py` is the
 continuity harness: an effect run over a UV-encoded source gives its
@@ -1150,7 +1158,7 @@ at most 256); `Graph.evaluate` skips `run` for a `MAKES` node or an
 uploaded. Changing `select` rebuilds nothing. A pick of off, or of an
 unwired input, reads nothing: the faces show the pattern, a composite's
 under the ground. A switch that picks a channel feeding `pattern.1.media` reads it
-raw, as a wire straight in would. The switch sits in GRAPH's MEDIA area.
+raw, as a wire straight in would.
 
 **Branches and sizes** (plan 33). A picture is made once a frame per
 **size** its consumers ask: the frame-size consumers (an output, a
@@ -1245,7 +1253,7 @@ landed by `Deck.build` when the show a launch opens names no startup patch
 tesseract turning in the scene instead of a black frame. It is `unsaved`
 like a new patch but clean against the look it just landed, so the dirty dot
 lights at the first move rather than at the launch, and it carries **no
-layout**, so GRAPH lays every node out in its area and the page opens as a
+layout**, so GRAPH lays every node out by its cables and the page opens as a
 tidy leaves it (`ui_graph.tidy` forgets the stored positions for the same
 picture); a new patch places its chain where the canvas is looking, a launch
 is looking nowhere yet. **A patch opened from no file is never saved over
@@ -1457,7 +1465,7 @@ root and `Library.machine` the home.
 | Path | What it is | Format |
 |---|---|---|
 | `loadable/<slug>.json`, `loadable/<folder>/…/<slug>.json` | Your loadable patches (§10), in folders you make in Finder if you like (plan 48): one in `loadable/party/` is named `party/<its name>`. A hidden folder (`.cache`) is not read. | `hyperspace.loadable/14` (every save, the one the app reads; older ones are lifted by `tools/migrate_library.py`) |
-| `installs/<slug>.json` | Your installs: the meta controller's values (`tuning`), the pads, `startup`. An older build's `presets/` and `projects/` (its shows, `*.hyp.json`) are not read: `tools/migrate_library.py` moves `presets/` here as `loadable/` and writes each show as its install file. | `hyperspace.install/1` |
+| `installs/<slug>.json` | Your installs: the meta controller's values (`tuning`), the pads, `startup`. An older build's `presets/` and `projects/` (its shows, `*.hyp.json`) are not read: `tools/migrate_library.py` moves `presets/` here as `loadable/` and writes each show as its install file. | `hyperspace.install/2` |
 | `patches/<slug>.json` | Your patches (plan 40): a group of GRAPH nodes and its boundary, spawned into a loadable patch, never loaded. Written only by **save as patch…** / **update patch**. | `hyperspace.patch/5` |
 | `<group>/<slug>.json` | Module presets, one registry group each (`band/`, `dream/`, `hands/`, `view/` …). The tool deletes the retired groups' folders (`fx/`, `hands/`, `dream/`): `fx` and `hands` have no module presets (`library.NO_PRESETS`). | `hyperspace.preset/1`, lifted by the tool to a patch of its group (`patches/<group>/`) |
 
@@ -1544,8 +1552,8 @@ once (never over a file) and prints the two lines to add;
   offline": an evicted file is invisible to the app.
 - **Both Macs on one library run the newest build** (row 394, the
   owner's 2026-10-25 decision). Every save is the newest schema — a
-  loadable patch **`hyperspace.loadable/14`**, a patch
-  **`hyperspace.patch/5`**, an install **`hyperspace.install/1`** — and
+  loadable patch **`hyperspace.loadable/24`**, a patch
+  **`hyperspace.patch/15`**, an install **`hyperspace.install/2`** — and
   the app reads those only: an older file is refused whole, in words naming
   `tools/migrate_library.py`, and left as it is; a newer one says to update
   this build. To move a whole library — **between shows, both Macs updated
@@ -1611,7 +1619,7 @@ unplug_hold_s = 3.0     # how long a window waits for its display to come back (
 name = "glass"
 monitor = 1
 fullscreen = true
-scene = true            # launch values of this output's switches
+picture = true          # launch values of this output's switches
 hands = true
 through = false
 dim = 1.0               # under 0.1 is 0.1, with a note
@@ -1631,7 +1639,7 @@ encoding = "pitch"      # "pitch": lane i → pitch bend on channel+i; "cc14": C
 channel = 0             # 0-based
 cc = 16                 # cc14: first MSB controller (0–31)
 rate = 100              # messages a second per lane at most (0 = every frame)
-send = ["lane:*"]       # "lane:*", "lane:3", "param:<id>", in lane order — read once,
+send = ["lane@analyzer:*"]   # "lane@kick:*", "lane@kick:3", "param:<id>", in lane order — read once,
                         # into bindings.json's sink rows (§13)
 in_lanes = 16
 
@@ -1838,7 +1846,7 @@ keys through unchecked:
 | `midi` | `port` (a substring; required for `generic`), `profile` (`"apc40"` or `"generic"`), `map` |
 | `gamepad` | `usb` (`true`; the one USB reader is lent to the first `usb = true` pad with no GLFW joystick), `joystick` (none: the next free GLFW joystick; `0`–`15` pins that index — anything else is a note and dropped) |
 | `hands` | the whole `[hands]` table (`hands/core.py` `DEFAULTS`); a relative `calibration` or `tape` is the config's folder's |
-| `bridge` | `out` (`"IAC"`), `in` (`""`), `encoding` (`"pitch"`), `channel` (0), `cc` (16), `rate` (100), `send` (`["lane:*"]`, read once into sink rows, §13), `in_lanes` (16) |
+| `bridge` | `out` (`"IAC"`), `in` (`""`), `encoding` (`"pitch"`), `channel` (0), `cc` (16), `rate` (100), `send` (`["lane@analyzer:*"]`, read once into sink rows, §13), `in_lanes` (16) |
 | `midi-out` | `port` (required), `virtual` (`true`: make a virtual port of that name when none matches), `carries` (a hands role whose DAW messages it sends), `encoding`, `channel`, `cc`, `rate` (its sink rows' wire, as the bridge's; `config.MIDI_OUT`) |
 | `osc` | `host` (`"0.0.0.0"`), `port` (9000), `axes` (OSC addresses, `["/x", "/y"]`; none by default), `hits` (addresses; none), `rest` (a number, or a table per address; 0), `range` (`[0, 1]`), `timeout` (5 s), `hold` (`true`) — checked by `osc.Layout` when the device opens |
 | `cloud` | `file` (required; relative to the home), `rate` (the file's), `loop` (`true`) |
@@ -1929,7 +1937,7 @@ the panel at 540 and the desk takes what is left.
 | AUDIO | Listen to mic / Listen to video sound (the media mix, plan 45 V3; while on, a line under it says off air reacts, row 790) / Load track / Stop, the device and **rescan**, the transport, the master faders (gain, dynamics, trim). |
 | ANALYZER | Under its head, ANALYZER TUNING: the analyzer's scene and Reset all, the meters, the band editor (spectrogram with the bands over it, the selected band's strip). |
 | ROUTING | One page over the loaded preset: a pointer to GRAPH (where the routes and the modifiers are edited since plan 28 N7), desk rows, macros, the meta controller's MIDI rows read-only, the sinks, and a filter (§9). |
-| GRAPH | Both graphs on one canvas — devices, the analyzer, LFOs, modifiers, macros, params under their render nodes, the render graph, the outputs — laid out in titled areas by concern, every node collapsed by default, one wire a node pair, the idle macros off the canvas; the routes and the modifiers are edited here (below). |
+| GRAPH | Both graphs on one canvas — devices, the analyzer, LFOs, modifiers, macros, params under their render nodes, the render graph, the outputs — laid out left to right by their cables, every node collapsed by default, one wire a node pair, the idle macros off the canvas; the routes and the modifiers are edited here (below). |
 | LFO | The tap-tempo clock and the LFOs (four by default, up to 16: `+ lfo`, `×`; above four all but the open strip fold to a line; plan 31). |
 | SEQ | The step sequencer (plan 31, `ui_seq.py`): run · span · restart, length and swing; the 5 × 8 grid in the APC40's LED colours (the playhead's column in red, columns past the length dimmed); each lane's select, mute and envelope; a strip per envelope, one open, `+ env` for extras. |
 | HANDS | The tracker, the box, the axes and their setup, feel and calibration, the ghost hands (§12). |
@@ -2017,25 +2025,11 @@ retired (plan 28 N7, the owner's decision of 2026-10-20).
   through), and it lands through `Edit.connect` as any drag. Right-click
   a node: expand / collapse and **learn ▸** its params, by group.
 
-- **By concern** (N9, the owner's decision of 2026-10-20). The auto
-  layout lays the canvas in five areas, left to right, each titled
-  faintly on the canvas behind its boxes (30 canvas units, kept 18 px on
-  screen zoomed out, no wider than the area): **CONTROLLERS** (devices,
-  keys, placeholders, a desk template), **AUDIO** (the analyzer and the
-  band, tempo, master, audio and band-scene params; **OTHER** — the
-  loadable patch, ui and desk params, the missing ones — under it in its
-  column), **MODULATION** (LFOs, modifiers, macros), **GEOMETRY** (the
-  shape, the hands, a cloud, the eye, and the scene, cover and hands'
-  layer that draw them) and **SHADERS** (capture, history, effects,
-  composites, outputs last), the render nodes by their depth within
-  theirs and every other area by its own depth (an LFO or macro fed by
-  nothing first, a modifier one past what feeds it), the shaders' chain
-  wrapped in rows of four — so every wire runs left to right but a row's
-  return. One table, `graphview.AREA`. The head's areas menu
-  (**CONTROLLERS · AUDIO · MODULATION · GEOMETRY · SHADERS**) and a click
-  on a canvas title frame that area. A title stays 18 px on screen
-  zoomed out, never under 12 px, a short word (CTRL, MOD …) when the
-  long one will not fit before the next. A node with nothing in
+- **The layout.** The auto layout lays the canvas out by its cables
+  alone (`graphview.flow`): a node one column past the deepest node
+  feeding it, so every wire runs left to right but a loop's closing one.
+  The canvas has no areas and draws no titles; a node's title band is
+  coloured by what kind of node it is (`ui_graph.node_hue`). A node with nothing in
   and nothing out (`graphview.is_idle`: a macro with no label and no
   subscriber, an LFO or a group node no cable reaches, a lost or off
   device, an effect switched off that no cable reaches — the chain then
@@ -2062,13 +2056,12 @@ retired (plan 28 N7, the owner's decision of 2026-10-20).
   mask ports. Colour by kind, thickness by reading, faint when dormant.
   Hover: from → to, the reading, the depth, the `scale` and the gate; a
   cable a loop keeps off says so.
-- **The head** (row 1160): the deck row; **patches**; the **areas** menu; the **canvas**
-  menu (**expand all** / **collapse all**, **patch only**,
+- **The head** (row 1160): the deck row; **patches**; the **canvas**
+  menu (**expand all** / **collapse all** — C collapses, ⇧C expands — **patch only**,
   tint cables, gpu cost — its chip's words are what is on);
-  **Turbo Tidy** — every node collapsed, the idle lines shut, every position
-  forgotten (one undo step), laid out again in the areas and the canvas
-  framed on them; it says "laid out 31 nodes in 6 areas, every one
-  collapsed · 22 idle off the canvas", or "already tidy" — and,
+  **Turbo Tidy** — every position
+  forgotten (one undo step), every node laid out again by its cables at the size it has (an expanded
+  node stays expanded); it says "laid out 31 nodes · 22 idle off the canvas", or "already tidy" — and,
   only while something is selected on a page narrower than 720 px,
   **details beside** / **details below** (where the selection's pane
   goes; CONTROLS at 540 px puts it under the canvas, a page 720 px wide
@@ -2313,13 +2306,13 @@ close it, stopping the USB reader (`Pad.close`). In the scene-setter
 slot it is polled, offered to an armed **Learn pad**
 (`gamepad.learn_from`), delivers its rows (`Router.pad`: the `axis`
 lanes fed, with names, labels and rests from `gamepad.publish`, then the
-button and d-pad rows), then runs the sticks' default camera job
+button and d-pad rows), then runs the sticks' default steering job
 (`gamepad.steer`): every stick or trigger no route names moves its
 camera param through `nudge` / `scale`, through the pad's feel
 (`desk.pad.*`, SYSTEM → gamepad). **Several pads** (plan 27 B6): each
 `gamepad` entry is a pad device reading its own controller (§5). The
 first enabled one is the primary: the factory pad rows, every row
-written before B6 and the sticks' camera job are its. A second pad
+written before B6 and the sticks' steering job are its. A second pad
 (`role = "p2"`) feeds `axis@p2` and fires only `pad@p2:…` / `hat@p2:…`
 rows; it starts with none and gets them from Learn pad (which completes
 on whichever pad moves) or ROUTING, where its axes are listed as
@@ -2355,7 +2348,7 @@ centre (0 at rest, 1 at the rim, the deadzone cut on the distance) is how
 far that sector's lane reads. The lanes are `axis:L.N` … `axis:L.NW` and
 `axis:R.N` … `axis:R.NW`, resting at 0, so a `push` route on one adds
 nothing while the stick is let go. A route on any dial lane takes its
-whole stick off the camera job. Two readings, per stick: **petal** (hard
+whole stick off the steering job. Two readings, per stick: **petal** (hard
 sectors, the whole push to the one pointed into, a sticky border) and
 **blend** (each lane a triangle about its own direction, so a sweep round
 the rim crossfades one route into the next).
@@ -3051,12 +3044,12 @@ else only as a route. Nothing hard-clamps: three soft ceilings bend from
 1.25 towards 2.6. The FFT is 4096 points, Blackman window, smoothing
 0.15 (the band envelopes do the smoothing). Harmonic coupling boosts a
 band by its coherence with the next band up — a proxy, not true
-harmonic detection. `master.dyn` scales the dynamics recovery (valley
+harmonic detection. An analyzer's dynamics (`band.<id>.dyn`) scales the recovery (valley
 tracker, expansion, transient path), which brings back motion a limiter
 took from a brickwalled master; it runs to 4×. A meter column pinned
 near the ceiling for half a second lights a blinking annunciator.
 
-**Input trim** (`band.{i}.trim`, `master.trim`; off, then −60 to +12 dB)
+**Input trim** (`band.<id>.<i>.trim`, `band.<id>.trim`; off, then −60 to +12 dB)
 is applied before the trackers and again after them, because the
 window normaliser removes any static gain in front of it. **AUTO /
 MANUAL** (`band.{i}.norm`, the chip on the strip): AUTO, the default, is
@@ -3101,20 +3094,20 @@ lanes · 41 sent`.
 **Sink rows** (plan 27). What a sink sends is rows in `bindings.json`
 (the meta controller's: sinks are meta controller), `{"source": "param:shape.1.bright",
 "target": "bridge:6", "op": "send"}` — a source `param:<id>` (the
-param's effective norm), `lane:<i>` (the lane as a route reads it) or
-`lane:*` (every lane from the row's channel on), a target `<role>:<k>`
+param's effective norm), `lane@<id>:<i>` (an analyzer's lane as a route reads it) or
+`lane@<id>:*` (every lane of that analyzer from the row's channel on), a target `<role>:<k>`
 (the sink's lane k: with `encoding = "pitch"` the pitch bend on channel
 `channel + k + 1`, with `cc14` the CC pair `cc + k` / `cc + k + 32`). An
-explicit row wins its channel over a `lane:*`; a trigger or an unknown id
+explicit row wins its channel over a `lane@<id>:*`; a trigger or an unknown id
 sends 0. Make one with the param menu's **Learn sink ▸**, or on ROUTING →
 sinks; a sink row is never a performer, never in a loadable patch, never asks
 Replace / Keep, and Unbind never removes it. **The old `send` list
 becomes rows once**: the first launch an entry with a `send` list (the
-bridge's default `["lane:*"]` included) is on and its role has no sink
+bridge's default `["lane@analyzer:*"]` included) is on and its role has no sink
 row, the list is written into `bindings.json` (slot k → `<role>:k`;
-`lane:*` takes the default layout's six channels before the next entry)
+`lane@<id>:*` takes the default layout's six channels before the next entry)
 with one note — "bindings: [bridge] send is now sink rows in
-bindings.json (lane:* → bridge:0, param:shape.1.bright → bridge:6) — the
+bindings.json (lane@analyzer:* → bridge:0, param:shape.1.bright → bridge:6) — the
 rows say from here on; edit them on ROUTING (sinks)" — and the file's
 top-level `"sinks_seeded": ["bridge"]` marks it done, so rows you delete
 never come back and `send` is not read again. To translate an edited
@@ -3204,7 +3197,7 @@ its presenter released, destroyed, then `Pacer.choose` between frames (SC3b, whi
 the closing at run time; `tests/render/test_outputs.py`'s `close_output`). Creating one
 costs 35–50 ms, once.
 
-**Per-output switches** (`overlay.register_switches`): `output.N.scene`,
+**Per-output switches** (`overlay.register_switches`): `output.N.picture`,
 `output.N.hands`, `output.N.through` ("Hands through effects") and, with
 two or more outputs or a lone entry whose `dim` is under 1,
 `output.N.dim` (multiplied by the master dim). They are **meta settings**:
@@ -3564,7 +3557,7 @@ on this figure, and the tier markers are re-measured from the same list.
   `HYPERSPACE_FRAMES=n uv run hyperspace` is a windowed smoke run.
 - Driving the panel: `tests/ui_driver.py` clicks, picks from combos and
   types into sliders through imgui's own input queue, finding each
-  control by its id (`view.inst_fit`), not by where it was drawn —
+  control by its id (`instances.1.fit`), not by where it was drawn —
   `tests/panel/test_widgets_write_the_base.py` on the headless rig. `tools/app_driver.py`
   runs the same actions in the real app, from a seeded fresh home, and
   captures both windows (`tools/drive_instances.py`, a demo script). The

@@ -8,7 +8,9 @@ import pytest
 from hyperspace import fractal, fractal_gl, geometry, shapeframe
 from hyperspace import world as W
 from hyperspace.render import Renderer
-from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
+from hyperspace.view import SHAPE, InstancesState, ShapeState, ViewState, shape_of
+
+COPIES = "instances.1"     # the instancing node a test's copies are
 
 EVERY = pytest.mark.parametrize("name", list(fractal.FRACTALS))
 WD, HT = 480, 320
@@ -33,7 +35,8 @@ def _offset():
 
 
 def _draw(ctx, s, world=None) -> bytes:
-    """Draw shape `s` (a `ShapeState`, or a deck holding one) alone."""
+    """Draw shape `s` (a `ShapeState`, or a deck holding one) alone, the
+    deck's copies its instancing node's (`COPIES`; one copy with none)."""
     s = s if isinstance(s, ViewState) else ViewState(nodes={SHAPE: s})
     r = Renderer(ctx)
     r.world = world
@@ -43,7 +46,7 @@ def _draw(ctx, s, world=None) -> bytes:
     fbo.use()
     ctx.viewport = (0, 0, WD, HT)
     try:
-        r.draw_scene(s, WD, HT, t_now=0.0)
+        r.draw_shape(s, WD, HT, t_now=0.0, copies=s.nodes.get(COPIES))
         assert ctx.error == "GL_NO_ERROR"
         out = fbo.read(components=4) + dep.read()
         if shape_of(s).faces:
@@ -88,8 +91,8 @@ def test_an_additive_frame_draws_every_cell_and_copy(ctx, name, faces):
     assert 4.5 * one < five < 5.5 * one, (one, five)
 
     # five copies fitted to the screen, deep in a dive: still drawn
-    s = ViewState(instances=5, inst_fit=True, nodes={
-        SHAPE: _dived("Sierpinski tetrahedron", 20, frac_additive=True)})
+    s = ViewState(nodes={SHAPE: _dived("Sierpinski tetrahedron", 20, frac_additive=True),
+                         COPIES: InstancesState(count=5, fit=True)})
     assert np.frombuffer(_draw(ctx, s)[: WD * HT * 4], np.uint8).any()
 
 
@@ -110,22 +113,23 @@ def test_opaque_faces_on_the_gpu_hide_the_lines_behind_them(ctx):
 def _spread(name: str, faces: bool, copies: int) -> ViewState:
     s = _dived(name, 0, faces=faces, frac_additive=True)
     s.zoom = 0.3
-    return ViewState(instances=copies, inst_fit=False, nodes={SHAPE: s})
+    return ViewState(nodes={SHAPE: s, COPIES: InstancesState(count=copies)})
 
 
 @pytest.mark.slow
-def test_draw_scene_hands_the_offset_to_the_fractal(ctx):
+def test_draw_shape_hands_the_offset_to_the_fractal(ctx):
     """A grabbed fractal: the renderer passes the world's offset to the walk
     (an offset that carries it off to the side leaves less of it lit)."""
     s = _dived("Sierpinski tetrahedron", 30, faces=False)
     wd = W.World.default()
+    wd.sync({"shape.1": W.Pose()})
 
     def lit() -> int:
         img = np.frombuffer(_draw(ctx, s, wd)[: WD * HT * 4], np.uint8).reshape(HT, WD, 4)
         return int((img[..., :3].max(axis=2) > 8).sum())
 
     plain = lit()
-    wd.objects["shape"].offset = W.Pose.turn3(W.qexp([0.0, 0.0, 0.0]), (6.0, 0.0, 0.0))
+    wd.objects["shape.1"].offset = W.Pose.turn3(W.qexp([0.0, 0.0, 0.0]), (6.0, 0.0, 0.0))
     assert lit() < 0.5 * plain
 
 
@@ -160,7 +164,7 @@ def test_the_cull_reads_where_the_fractal_is_drawn(name):
     wk = fractal.walk(spec, s, WD, HT, off)
     assert len(wk.line_s) and not np.array_equal(plain.line_o, wk.line_o)
     P, _, _, _ = wk.place(wk.line_o)
-    model = geometry.model_matrix(s.zoom, s.pan, off)
+    model = geometry.posed_model(s.pose, off)
     world = P @ model[:3, :3].T + model[:3, 3]
     vp = geometry.eye_matrix(WD, HT)
     c = np.c_[world, np.ones(len(world))] @ vp.T
@@ -181,7 +185,7 @@ def test_the_gpu_places_a_cell_and_its_cue_with_the_worlds_offset(ctx):
     wk = fractal.walk(spec, s, WD, HT, off)
     X = (wk.line_s[:, None, None] * spec.new_V[None] + wk.line_o[:, None, :]).reshape(-1, 4)
     P, _, pd, _ = wk.place(X)
-    m = geometry.model_matrix(s.zoom, s.pan, off)
+    m = geometry.posed_model(s.pose, off)
     world = P @ m[:3, :3].T + m[:3, 3]
     rng = np.sqrt(world[:, 0] ** 2 + world[:, 1] ** 2 + (geometry.EYE_DISTANCE - world[:, 2]) ** 2)
     want = np.clip(-np.log2(rng / geometry.EYE_DISTANCE), -spec.far, wk.top)

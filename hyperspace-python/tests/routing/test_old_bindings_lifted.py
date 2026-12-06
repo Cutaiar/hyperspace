@@ -1,4 +1,4 @@
-"""An older bindings.json is lifted to hyperspace.bindings/6 by the migration
+"""An older bindings.json is lifted to today's schema by the migration
 tool (tools/migration/bindings.py), never by the app: today's words, the
 factory rows that moved, the pad layouts, a loadable patch's part dropped,
 a copy of the file kept first, and a file the app then reads as it is."""
@@ -10,11 +10,13 @@ from pathlib import Path
 import pytest
 
 from hyperspace import apc40, routing
-from hyperspace.params import CHASE_PARAM
+from hyperspace.params import CHASE_PARAM, DEPTH_TAPER, DEPTH_UNIT, UNITS_KEY
 from hyperspace.routing import SCHEMA, Binding, Bindings, bindings_path
 from tools.migration import bindings as M
+from tools.migration.retaper import fx_files, retaper_depths
 
 from ._3 import meta_rows
+from ._carry1 import _layer_by_plan, _old_map
 
 ROOT = Path(__file__).resolve().parents[2]
 OWNER_FILE = ROOT / "tests" / "fixtures" / "desk-findings" / "owner-bindings.json"
@@ -88,11 +90,11 @@ def test_the_tool_leaves_a_current_file_and_one_it_cannot_read_alone(tmp_path):
     path = bindings_path(tmp_path)
     Bindings.factory(path=path).write()
     assert M.plan(tmp_path) is None
-    text = json.dumps({"schema": "hyperspace.bindings/11", "bindings": []})
+    text = json.dumps({"schema": "hyperspace.bindings/15", "bindings": []})
     path.write_text(text)
     move, said, problems = M.survey(tmp_path)
     assert move is None and not said
-    assert problems == [f"{path}: not migrated — unknown schema 'hyperspace.bindings/11'"]
+    assert problems == [f"{path}: not migrated — unknown schema 'hyperspace.bindings/15'"]
     assert path.read_text() == text
 
 
@@ -109,7 +111,7 @@ def _prepare_the_last_layout(path):
 
 def _check_owners_file(move, t, path, before):
     doc = json.loads(path.read_text())
-    assert doc["schema"] == SCHEMA == "hyperspace.bindings/10"
+    assert doc["schema"] == SCHEMA == "hyperspace.bindings/14"
     assert "pad_layout" not in doc
     text = path.read_text()
     assert not re.search(r'"(pad|hat)(@\w+)?:(A|B|X|Y|UP|DOWN|LEFT|RIGHT)"', text)
@@ -289,9 +291,10 @@ def test_a_schema_1_file_has_its_ops_renamed_and_its_patch_part_dropped():
     assert out["schema"] == SCHEMA and set(out) <= {"schema", "profile", "bindings",
                                                     "sinks_seeded", "units"}
     assert {"source": "key:RIGHT", "target": "shape.1.form", "op": "step"} in out["bindings"]
-    assert not any(d["source"].startswith("lane:") for d in out["bindings"])
+    assert not any(d["source"].startswith("lane") for d in out["bindings"])
     assert any("lane:1 → view.speed (replace): no such op" in n for n in notes)
-    assert any("lane:0 → shape.1.bright (push): a loadable patch's row" in n for n in notes)
+    assert any("lane@analyzer:0 → shape.1.bright (push): a loadable patch's row" in n
+               for n in notes)
     assert "dropped the file's macros: a loadable patch's" in notes
     assert routing.refusal(out) is None
 
@@ -348,13 +351,14 @@ def test_a_row_on_a_band_scene_param_names_the_analyzer_preset(tmp_path):
 
 def test_a_route_scale_is_settled_and_a_latching_row_dropped():
     rows = [routing.Binding("key:S", routing.SAVE_PARAM, "toggle"),
-            routing.Binding("lane:0", "view.speed", "push", 0.5, scale="macro.2"),
-            routing.Binding("lane:1", "view.bright", "push", 0.5, scale="view.zoom"),
-            routing.Binding("lane:2", "view.zoom", "push", 0.5, scale="master.gain")]
+            routing.Binding("lane@analyzer:0", "view.speed", "push", 0.5, scale="macro.2"),
+            routing.Binding("lane@analyzer:1", "view.bright", "push", 0.5, scale="view.zoom"),
+            routing.Binding("lane@analyzer:2", "view.zoom", "push", 0.5,
+                            scale="band.analyzer.gain")]
     macros = {}
     notes = M.migrate_scales(rows, macros)
-    assert [b.scale for b in rows] == [None, None, None, "master.gain"]
-    assert [s.depth for s in macros["macro.2"].subs] == [("lane:0", "view.speed")]
+    assert [b.scale for b in rows] == [None, None, None, "band.analyzer.gain"]
+    assert [s.depth for s in macros["macro.2"].subs] == [("lane@analyzer:0", "view.speed")]
     assert len(notes) == 2
     kept, dropped = M.drop_latches(rows)
     assert rows[0] not in kept and len(dropped) == 1
@@ -372,7 +376,7 @@ def test_the_configured_midi_map_and_profile_are_the_ones_read(tmp_path):
 
 def test_a_blank_route_scale_is_settled_by_the_tool():
     from tools.migration.loadables import route_scales
-    doc = {"routes": [{"source": "lane:0", "target": "view.bright", "op": "push", "value": 0.3,
+    doc = {"routes": [{"source": "lane@analyzer:0", "target": "view.bright", "op": "push", "value": 0.3,
                        "scale": ""}], "macros": {}}
     out, notes = route_scales(doc)
     assert "scale" not in out["routes"][0] and len(notes) == 1
@@ -412,3 +416,97 @@ def test_names_differing_only_in_case_list_by_their_files_whatever_the_folder_or
     assert M.band_presets(library) == lib
     (tmp_path / "config.toml").write_text("devices = 3\n")
     assert M.midi_map_of(tmp_path) == (tmp_path / M.MIDI_MAP, "apc40")
+
+
+def test_every_old_apc40_row_is_in_the_default_map_by_the_tools_aliases():
+    rows = [Binding.from_json(d) for d in apc40.DEFAULT_MAP]
+    have = {(b.source, b.target): b.layer for b in rows}
+    old = _old_map()
+    assert len(old) == 113
+    # the sixteen shape pads of clip rows 4 and 5 are gone —
+    # those pads are the bank's slots 9–24, invariant (the cue knob keeps
+    # shape selection); the other 97 old rows are sorted by the layer tables
+    far = [f"note:{ch}:{n}" for n, ch in apc40.BANK_PADS[8:]]
+    gone = [(s, "shape.1.form") for s in far]
+    assert len(gone) == 16 and set(gone) < set(old) and not set(gone) & set(have)
+    for pair in old:                                       # every old row left, sorted
+        if pair in gone:
+            continue
+        pair = (pair[0], M.OVERLAY_ALIASES.get(pair[1], pair[1]))
+        assert pair in have, pair
+        assert have[pair] == _layer_by_plan(pair[0]), pair
+    renamed = {(s, M.OVERLAY_ALIASES.get(t, t)) for s, t in old}
+    new = [b for b in rows if (b.source, b.target) not in set(old) | renamed]
+    # the new rows: SHIFT, invariant, and the global track knobs — which
+    # are data, rows in the map: hand feel and BPM on 1–5, 6–8 free
+    assert [(b.source, b.target, b.layer) for b in new] == [
+        # device knobs 1–4 on the patch layer: SCENE
+        *[(f"cc:*:{cc}", t, "preset") for t, cc in zip(apc40.SCENE, apc40.DEVICE_KNOBS)],
+        ("cc:0:48", "hands.smooth", "global"), ("cc:0:49", "hands.response", "global"),
+        ("cc:0:50", "hands.catch", "global"), ("cc:0:51", "hands.sel.return", "global"),
+        ("cc:0:52", "tempo.bpm", "global"),
+        (routing.SHIFT_SOURCE, routing.SHIFT_PARAM, None),
+        # clip rows 4 and 5: the bank's slots 9–24, invariant
+        *[(s, "preset.select", None) for s in far],
+        # SAVE on track 8's clip stop, invariant
+        (f"note:7:{apc40.N_CLIPSTOP}", routing.SAVE_PARAM, None),
+        (f"note:0:{apc40.N_OVERDUB}", "preset.home", None),   # home
+        (routing.SEQ_PAGE_SOURCE, routing.SEQ_PAGE_PARAM, None)]  # SEND A
+
+
+def test_the_tool_measures_an_unmarked_tables_depths_along_the_tapers():
+    row = {"source": "note:0:53", "target": "warp.1.amount", "op": "set", "value": 0.5}
+    data = {"schema": SCHEMA, "profile": "apc40", "bindings": [dict(row)]}
+    # an unmarked table is the migration tool's: its depth measured along the taper
+    out, moved = retaper_depths(data, fx_files())
+    assert out[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER} and len(moved) == 1
+    assert out["bindings"][0]["value"] != 0.5
+    assert retaper_depths(out, fx_files()) == (out, [])
+    # an older table lifted by the tool has its depths measured along the tapers too
+    from tools.migration import bindings as table_tool
+    lifted, notes = table_tool.migrate({**data, "schema": "hyperspace.bindings/3"})
+    assert lifted[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER}
+    assert lifted["bindings"][0]["value"] == out["bindings"][0]["value"]
+    assert any("warp.1.amount" in n for n in notes)
+
+
+def test_a_kept_midi_map_row_is_retapered_and_a_seeded_factory_row_is_not(tmp_path,
+                                                                          monkeypatch):
+    from tools.migration import bindings as table_tool
+    # a factory row on a retapered param, in today's units, that the lift seeds
+    seeded = Binding("note:0:120", "warp.1.amount", "set", 0.5, layer="global")
+    factory = routing.factory_desk("apc40")
+    monkeypatch.setattr(table_tool, "factory_desk", lambda profile="apc40": [*factory, seeded])
+    old = {"kind": "note", "channel": 0, "number": 53, "param": "warp.1.amount",
+           "mode": "set", "value": 0.5}
+    path = bindings_path(tmp_path)
+    path.write_text(json.dumps({"bindings": [old]}))
+    move = table_tool.plan(tmp_path)
+    assert move is not None and not table_tool.write(move)
+    t = Bindings.load(path)
+    assert json.loads(path.read_text())[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER}
+    assert t.to_json()[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER}
+    got = {b.source: b.value for b in t.bindings if b.target == "warp.1.amount"}
+    assert got["note:0:53"] == pytest.approx(0.9)
+    assert got["note:0:120"] == 0.5
+
+
+def test_the_tool_drops_the_number_rows_old_plane_rows_and_the_sections_take_the_keys(
+        tmp_path):
+    old = [Binding(s, t, op) for s, t, op, _v in sorted(M.PLANE_KEY_ROWS)]
+    assert [b.source for b in old] == [f"key:{k}" for k in range(1, 7)]
+    mine = Binding("key:7", "shape.1.plane.XY", "toggle")     # a plane row on another key
+    tabs = {f"key:{k}": pid for k, pid, _op in routing.TAB_KEY_ROWS}
+    rows = [b for b in meta_rows() if b.source not in tabs]
+    doc = {"schema": "hyperspace.bindings/13", "profile": "apc40",
+           "bindings": [b.to_json() for b in (*rows, *old, mine)], "units": {"depth": "taper"}}
+    out, notes = M.migrate(doc)
+    assert [n for n in notes if n.startswith("removed")] == [
+        f"removed {b.source} → {b.target} (the number row shows the side pane's sections)"
+        for b in old]
+    path = bindings_path(tmp_path)
+    path.write_text(json.dumps(out))
+    t = Bindings.load(path)
+    got = {b.source: b.target for b in t.of("key") if b.source in tabs}
+    assert got == {**tabs, "key:7": "shape.1.plane.XY"}
+    assert "added key:7" not in " ".join(t.notes) and "added key:0 → ui.tab.9" in " ".join(t.notes)

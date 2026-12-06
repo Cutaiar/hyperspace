@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace as NS
 
+import frame_runs
 import pytest
 from support.graph_edit import _section, free_rig
 from support.graphview import views
@@ -110,9 +111,9 @@ def test_a_free_effect_let_go_on_a_cable_is_inserted_and_a_wired_one_moves_with_
     # a free effect (`wobble.2`: in the section, no cable in or out) let go on
     # the canvas over the cable `scene -> output.all.image` is inserted into
     # it; one let go over nothing stays where it is
-    put(rig.lib.home, "Free", schema="hyperspace.preset/7", graph=_section(
+    put(rig.lib.home, "Free", graph=frame_runs.as_saved(_section(
         *FRAME0, ("scene", "output.all.image"),
-        nodes=[{"kind": "effect", "file": "wobble", "instance": 2}]))
+        nodes=[{"kind": "effect", "file": "wobble", "instance": 2}])))
     rig.lib.load("loadable", "Free")
     gs = rig.lib.loaded_patch.graph
     rig.panel.renderer = NS(_graph=G.build_graph(views(Switches()), gs.spec.wiring(),
@@ -123,6 +124,7 @@ def test_a_free_effect_let_go_on_a_cable_is_inserted_and_a_wired_one_moves_with_
     assert view.node("render:wobble.2").faint and view.node("render:frame") is None
     cable = next(c for c in view.cables
                  if (c.src_port, c.dst_port) == ("rout:scene", "rin:output.all/image"))
+    st["curves"].clear()        # the pins are placed by hand: no stroke of the last frame's
     st["pin_xy"].update({graphview.stub_out("render:scene"): (0.0, 0.0),
                          graphview.stub_in("render:output.all"): (400.0, 0.0)})
     assert ui_graph.dropped(rig.panel, view, "render:wobble.2", (900.0, 900.0)) is None
@@ -144,8 +146,8 @@ def test_a_free_effect_let_go_on_a_cable_is_inserted_and_a_wired_one_moves_with_
     # let go on another picture cable is moved there in one undo step with the
     # lift key; let go on its own cables, or on nothing, it stays where it is
     from hyperspace import undo as undo_mod
-    put(rig.lib.home, "Run", schema="hyperspace.preset/7", graph=_section(
-        ("scene", "acid.1.image"), ("acid.1", "wobble.1.image"), ("wobble.1", "output.all.image")))
+    put(rig.lib.home, "Run", graph=frame_runs.as_saved(_section(
+        ("scene", "acid.1.image"), ("acid.1", "wobble.1.image"), ("wobble.1", "output.all.image"))))
     rig.lib.load("loadable", "Run")
     gs = rig.lib.loaded_patch.graph
     rig.panel.renderer = NS(_graph=G.build_graph(views(Switches()), gs.spec.wiring(),
@@ -158,6 +160,7 @@ def test_a_free_effect_let_go_on_a_cable_is_inserted_and_a_wired_one_moves_with_
         m.setattr(undo_mod, "push", lambda label, load=False: pushed.append(label))
         xy = {"render:scene": 0.0, "render:acid.1": 300.0, "render:wobble.1": 600.0,
               "render:output.all": 900.0}
+        st["curves"].clear()        # the pins are placed by hand: no stroke of the last frame's
         for nid, x in xy.items():
             st["pin_xy"][graphview.stub_out(nid)] = (x + 100.0, 0.0)
             st["pin_xy"][graphview.stub_in(nid)] = (x, 0.0)
@@ -249,6 +252,7 @@ def test_a_drop_with_several_choices_asks_and_wires_only_the_pick(rig, monkeypat
     # neither: a chooser opens naming both, and the one picked takes it
     st, view, gs = two_cable_rig(rig)
     # the two cables drawn over each other: a tie under the centre
+    st["curves"].clear()        # the pins are placed by hand: no stroke of the last frame's
     st["pin_xy"][graphview.stub_out("render:acid.1")] = (0.0, 0.0)
     st["pin_xy"][graphview.stub_in("render:output.all")] = (300.0, 0.0)
     assert ui_graph.dropped(rig.panel, view, "render:wobble.2", (150.0, 0.0)) is None
@@ -319,6 +323,7 @@ def test_a_drop_that_cannot_splice_is_refused_in_words_and_dims_nothing(rig, mon
     out = next(c for c in view.cables if c.dst_port == "rin:output.all/image")
     # a value cable under wobble.2
     val = next(c for c in view.cables if c.type == graphview.VALUE)
+    st["curves"].clear()        # the pins are placed by hand: no stroke of the last frame's
     st["pin_xy"][val.src_port] = (0.0, 500.0)
     st["pin_xy"][val.dst_port] = (400.0, 500.0)
     plan = ui_graph.onto_plan(rig.panel, view, "render:wobble.2", (200.0, 500.0))
@@ -337,6 +342,7 @@ def test_a_drop_that_cannot_splice_is_refused_in_words_and_dims_nothing(rig, mon
     frame(rig.panel, "graph")
     st = ui_graph._state(rig.panel)
     view = st["view"]
+    st["curves"].clear()        # the pins are placed by hand: no stroke of the last frame's
     st["pin_xy"] = {graphview.stub_out("render:acid.1"): (0.0, 0.0),
                     graphview.stub_in("render:output.all"): (300.0, 0.0)}
     mod = next(n for n in view.nodes if n.kind == "modifier")
@@ -423,6 +429,7 @@ def test_the_drag_lights_the_cable_the_drop_will_land_on_at_any_zoom(rig, monkey
     assert ui_graph.put_onto(rig.panel, view, "render:wobble.2", out) is out
     frame(rig.panel, "graph")
     view = st["view"]
+    st["curves"].clear()        # the pins are placed by hand: no stroke of the last frame's
     st["pin_xy"][graphview.stub_out("render:wobble.2")] = (800.0, 0.0)
     st["pin_xy"][graphview.stub_in("render:wobble.2")] = (700.0, 0.0)
     st["pin_xy"][graphview.stub_in("render:output.all")] = (1000.0, 0.0)
@@ -441,6 +448,7 @@ def test_the_drag_lights_the_cable_the_drop_will_land_on_at_any_zoom(rig, monkey
     frame(rig.panel, "graph")
     view = st["view"]
     geo = next(c for c in view.cables if c.type == graphview.GEOMETRY)
+    st["curves"].clear()        # the pins are placed by hand: no stroke of the last frame's
     st["pin_xy"][geo.src_port] = (0.0, 500.0)
     st["pin_xy"][geo.dst_port] = (400.0, 500.0)
     no = ui_graph.onto_plan(rig.panel, view, "render:wobble.2", (200.0, 500.0))
@@ -511,8 +519,8 @@ def test_the_cable_menu_and_place_node_insert_any_kind_by_its_table(rig, tmp_pat
     assert {k: why for k, _, why in graphview.insert_items(e)}["pattern"] is None
     assert e.add_node("pattern") is None
     items = {k: why for k, _, why in graphview.insert_items(e)}
-    assert items["pattern"] == "Faces pattern 1 is in the graph already: drag it onto the cable"
-    assert items["composite"] is None and "backdrop" not in items   # (any number)
+    # (any number of each: a second pattern is `pattern.2`)
+    assert items["pattern"] is None and items["composite"] is None and "backdrop" not in items
     assert e.insert_node(c, "channel") == graphview.CHANNEL_INSERT
     assert e.insert_node(c, "composite") == graphview.PICK_INLET.format(
         name="composite", ports="under or over", src="acid.1")
@@ -575,18 +583,18 @@ def test_a_modifier_dropped_on_a_route_cable_goes_in_as_one_undo_step(rig, tmp_p
     # kept, a push keeps its old source's rest)
     table, panel = rig.router.table, rig.panel
     p = _free_param(rig, centred=False)
-    route = table.add(Binding("lane:0", p.id, "position", 0.8))
+    route = table.add(Binding("lane@analyzer:0", p.id, "position", 0.8))
     e, view = _edit(rig)
     c = next(c for c in _cables(view) if c.ref is route)
     m = e.insert_modifier(c, "smooth")
-    assert m.inputs == ("lane:0",) and route.source == m.address
+    assert m.inputs == ("lane@analyzer:0",) and route.source == m.address
     assert (route.op, route.value, route.target) == ("position", 0.8, p.id)
     _, view = _edit(rig)
-    assert any(x.kind == "input" and x.ref[0].id == m.id and x.addr == "lane:0"
+    assert any(x.kind == "input" and x.ref[0].id == m.id and x.addr == "lane@analyzer:0"
                for x in view.cables)
     # on the page: a free modifier let go on the cable's curve goes in
     q = _free_param(rig, centred=False)
-    push = table.add(Binding("lane:4", q.id, "push", 0.3))
+    push = table.add(Binding("lane@analyzer:4", q.id, "push", 0.3))
     frame(panel, "graph")
     free = ui_graph.add_modifier(panel, "curve", at=(10, 10))
     assert panel.library.loaded_patch.layout[free.id] == [10, 10]
@@ -596,10 +604,10 @@ def test_a_modifier_dropped_on_a_route_cable_goes_in_as_one_undo_step(rig, tmp_p
     cab = next(x for x in _cables(view) if x.ref is push)
     st["pin_xy"] = {cab.src_port: (0.0, 0.0), cab.dst_port: (400.0, 0.0)}
     assert ui_graph.dropped(panel, view, free.id, (500.0, 300.0)) is None    # off the curve
-    assert push.source == "lane:4"
+    assert push.source == "lane@analyzer:4"
     assert ui_graph.dropped(panel, view, free.id, (200.0, 4.0)) is cab
-    assert push.source == free.address and table.modifier(free.id).inputs == ("lane:4",)
-    assert push.rest == rig.router.rest_of("lane:4")
+    assert push.source == free.address and table.modifier(free.id).inputs == ("lane@analyzer:4",)
+    assert push.rest == rig.router.rest_of("lane@analyzer:4")
     # a modifier with cables is not inserted by a drop
     frame(panel, "graph")
     view = st["view"]
@@ -616,7 +624,7 @@ def test_a_modifier_dropped_on_a_route_cable_goes_in_as_one_undo_step(rig, tmp_p
     pid = next(p.id for p in r.reg if p.modulatable and not p.alias
                and table.owner(p.id) is None and not table.routes_to(p.id)
                and learn.centred_target(p))
-    table.add(Binding("lane:4", pid, "push", 0.3))
+    table.add(Binding("lane@analyzer:4", pid, "push", 0.3))
     settle(r)
     r.undo.clear()
     panel = NS(router=r.router, reg=r.reg, library=r.lib, midi=None)
@@ -624,9 +632,9 @@ def test_a_modifier_dropped_on_a_route_cable_goes_in_as_one_undo_step(rig, tmp_p
     c = next(c for c in _cables(view) if c.ref.target == pid)
     m = ui_graph.insert_modifier(panel, c, "smooth")
     row = table.owner(pid)
-    assert row.source == m.address and row.rest == r.router.rest_of("lane:4")
+    assert row.source == m.address and row.rest == r.router.rest_of("lane@analyzer:4")
     settle(r)
     assert len(r.undo.stack) == 1 and r.undo.undo()
     assert table.modifier(m.id) is None and not table.modifiers
     row = table.owner(pid)
-    assert (row.source, row.op, row.value, row.rest) == ("lane:4", "push", 0.3, None)
+    assert (row.source, row.op, row.value, row.rest) == ("lane@analyzer:4", "push", 0.3, None)

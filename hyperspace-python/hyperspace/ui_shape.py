@@ -1,11 +1,13 @@
-"""The shape node's panel: everything the shape is, in the side pane while
+"""A shape node's panel: everything the shape is, in the side pane while
 the shape is selected on the canvas (`ui_graph._node_side`, under the
-wireframe preview and the name line).
+wireframe preview and the name line). Every shape node has its own: each
+function takes the node's id (`shape.2`) and reads its params, `<id>.<key>`
+(the sections hold the keys).
 
 Its sections, top to bottom (`SECTIONS`):
 
 - **shape**: the big cell count and the shape's names (`hero`), then the
-  shape menu (`Panel._shape_combo`, grouped 4D / 3D / Scenes by family),
+  shape menu (`Panel._shape_combo`, grouped 4D / 3D / Compound shapes by family),
   the view group's preset strip in the header;
 - **transform**: where the shape is and how it is turned in the world:
   position x and y, scale, yaw and pitch, and its reset;
@@ -20,51 +22,48 @@ Its sections, top to bottom (`SECTIONS`):
 - **fractal**, only while the shape is a fractal: how deep the view is and
   whether a grab holds the shape or the space, then the dive, the detail,
   the reach and the near, Additive and To the top;
-- **copies**: the instance count and Fit, and with more than one the
-  layout, the motion and its depth and rate, the spacing and a lattice's
-  perspective;
 - any other param the shape node has (a keyed node's black is clear) under
   a header of its own, so the panel shows every one of the node's params.
 
 Every value is read through the registry by its id, never off the deck's
 render state. On the kit (`ui_fields`) where it is there; else the stock
-widgets, one row per param.
+widgets, one row per param. Its copies are an instancing node's
+(`ui_instances`).
 """
 
 from __future__ import annotations
 
 from imgui_bundle import imgui
 
-from . import field, fractal, ui, ui_fields, ui_kit
+from . import fractal, ui, ui_fields, ui_kit
 from .geometry import SHAPES, geom
-from .params import PLANES, Kind
+from .params import PAN_FLIP, PLANES, Kind
 
-SHAPE = "shape.1"
-FORM = f"{SHAPE}.form"
-PLANE_IDS = tuple(f"{SHAPE}.plane.{name}" for name in PLANES)
-RATE_IDS = tuple(f"{SHAPE}.rate.{name}" for name in PLANES)
-PHASE_IDS = tuple(f"{SHAPE}.phase.{name}" for name in PLANES)
-TRANSFORM = (f"{SHAPE}.position.x", f"{SHAPE}.position.y", f"{SHAPE}.scale",
-             f"{SHAPE}.yaw", f"{SHAPE}.pitch", f"{SHAPE}.reset")
-SPIN = (*PLANE_IDS, f"{SHAPE}.rotate", f"{SHAPE}.reset_w", f"{SHAPE}.speed",
-        *RATE_IDS, *PHASE_IDS)
-LOOK = tuple(f"{SHAPE}.{k}" for k in (
-    "bright", "depth4", "points", "lines", "faces", "three_d", "points_alpha",
-    "lines_alpha", "faces_opacity", "screen_strokes", "face_map"))
-FRACTAL = tuple(f"{SHAPE}.frac_{k}" for k in ("dive", "detail", "far", "near", "additive", "top"))
-COPIES = ("view.instances", "view.inst_fit", "view.inst_layout", "view.inst_motion",
-          "view.inst_amp", "view.inst_rate", "view.inst_spacing", "view.inst_persp")
-# (title, the registry group whose preset strip heads it, its params)
+# each section's params by their keys, under the node's id
+FORM = "form"
+PLANE_KEYS = tuple(f"plane.{name}" for name in PLANES)
+RATE_KEYS = tuple(f"rate.{name}" for name in PLANES)
+PHASE_KEYS = tuple(f"phase.{name}" for name in PLANES)
+TRANSFORM = ("position.x", "position.y", "scale", "yaw", "pitch", "reset")
+SPIN = (*PLANE_KEYS, "rotate", "reset_w", "speed", *RATE_KEYS, *PHASE_KEYS)
+LOOK = ("bright", "depth4", "points", "lines", "faces", "three_d", "points_alpha",
+        "lines_alpha", "faces_opacity", "screen_strokes", "face_map")
+FRACTAL = tuple(f"frac_{k}" for k in ("dive", "detail", "far", "near", "additive", "top"))
+# (title, the registry group whose preset strip heads it, its params' keys)
 SECTIONS: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (
     ("shape", "view", (FORM,)),
     ("transform", "transform", TRANSFORM),
     ("spin", "rot", SPIN),
     ("look", None, LOOK),
     ("fractal", None, FRACTAL),
-    ("copies", None, COPIES),
 )
 OTHER = "other"          # the header over a param of the node no section names
 PLANES_CELL = "planes"   # the spin's joined plane toggles, one cell
+
+
+def ids(name: str, keys) -> tuple[str, ...]:
+    """Shape node `name`'s params of `keys`: `ids("shape.2", TRANSFORM)`."""
+    return tuple(f"{name}.{k}" for k in keys)
 
 
 def value(panel, pid: str) -> float:
@@ -72,22 +71,22 @@ def value(panel, pid: str) -> float:
     return float(panel.reg[pid].value)
 
 
-def form(panel) -> int:
-    """The shape's form, an index into `geometry.SHAPES`."""
-    return int(value(panel, FORM))
+def form(panel, name: str) -> int:
+    """Shape node `name`'s form, an index into `geometry.SHAPES`."""
+    return int(value(panel, f"{name}.{FORM}"))
 
 
-def is_fractal(panel) -> bool:
-    """Is the shape a fractal now: the fractal section shows only then."""
-    return fractal.spec_of(form(panel)) is not None
+def is_fractal(panel, name: str) -> bool:
+    """Is shape node `name` a fractal now: the fractal section shows only then."""
+    return fractal.spec_of(form(panel, name)) is not None
 
 
-def shown(panel) -> tuple[str, ...]:
+def shown(panel, name: str) -> tuple[str, ...]:
     """The sections drawn now, in order: the fractal's only for a fractal."""
-    return tuple(t for t, _, _ in SECTIONS if t != "fractal" or is_fractal(panel))
+    return tuple(t for t, _, _ in SECTIONS if t != "fractal" or is_fractal(panel, name))
 
 
-def fractal_lines(panel, dive) -> list[str]:
+def fractal_lines(panel, name: str, dive) -> list[str]:
     """What the fractal section says above its controls: the shape, how
     many levels in and the scale, and whether a grab holds the shape or the
     space. `dive` the shape's dive (`fractal.Dive`), None for none."""
@@ -95,42 +94,46 @@ def fractal_lines(panel, dive) -> list[str]:
     inside = bool(getattr(dive, "inside", False))
     where = ("inside: a grab holds the space" if inside
              else "outside: a grab holds the shape")
-    return [SHAPES[form(panel)].name,
-            f"{depth} level{'s' if depth != 1 else ''} in · scale {value(panel, f'{SHAPE}.scale'):.2f}",
+    scale = value(panel, f"{name}.scale")
+    return [SHAPES[form(panel, name)].name,
+            f"{depth} level{'s' if depth != 1 else ''} in · scale {scale:.2f}",
             where]
 
 
-def held_w(panel) -> str:
+def held_w(panel, name: str) -> str:
     """Why the W planes do nothing now ("" while they act): a 3D shape has
     no w, and the 3D switch holds it."""
-    if SHAPES[form(panel)].dims == 3:
+    if SHAPES[form(panel, name)].dims == 3:
         return "a 3D shape has no w"
-    return "the 3D switch holds w" if value(panel, f"{SHAPE}.three_d") else ""
+    return "the 3D switch holds w" if value(panel, f"{name}.three_d") else ""
 
 
 # ---------------------------------------------------------------- the forms
 
-def transform_spec() -> list:
+def transform_spec(name: str) -> list:
     fh, rh = ui_fields.slider_h(), ui.FIELD_ROW_H
-    return [[(f"{SHAPE}.position.x", fh), (f"{SHAPE}.position.y", fh)],
-            [(f"{SHAPE}.scale", fh)],
-            [(f"{SHAPE}.yaw", fh), (f"{SHAPE}.pitch", fh)],
-            [(f"{SHAPE}.reset", rh)]]
+    s = name
+    return [[ui_fields.pad_cell(ids(s, ("position.x", "position.y")), "Position", flip=PAN_FLIP)],
+            [(f"{s}.scale", fh)],
+            [(f"{s}.yaw", fh), (f"{s}.pitch", fh)],
+            [(f"{s}.reset", rh)]]
 
 
-def spin_spec() -> list:
+def spin_spec(name: str) -> list:
     fh, rh = ui_fields.slider_h(), ui.FIELD_ROW_H
-    out = [[(PLANES_CELL, rh)], [(f"{SHAPE}.rotate", rh), (f"{SHAPE}.reset_w", rh)],
-           [(f"{SHAPE}.speed", fh)], [None]]
-    for ids in (RATE_IDS, PHASE_IDS):
-        out += [[(ids[i], fh), (ids[i + 1], fh)] for i in range(0, len(ids), 2)]
+    kh = ui_fields.knob_field_h()
+    s = name
+    out = [[(PLANES_CELL, rh)], [(f"{s}.rotate", rh), (f"{s}.reset_w", rh)],
+           [(f"{s}.speed", fh)], [None]]
+    for got in (ids(s, RATE_KEYS), ids(s, PHASE_KEYS)):
+        out += [[(got[i], kh), (got[i + 1], kh)] for i in range(0, len(got), 2)]
     return out
 
 
-def look_spec(panel) -> list:
+def look_spec(panel, name: str) -> list:
     """The look's form: the faces' opacity only while there are faces."""
     fh, rh = ui_fields.slider_h(), ui.FIELD_ROW_H
-    s = SHAPE
+    s = name
     out = [[(f"{s}.bright", fh)], [(f"{s}.depth4", fh)],
            [(f"{s}.points", rh), (f"{s}.lines", rh)],
            [(f"{s}.faces", rh), (f"{s}.three_d", rh)],
@@ -141,39 +144,20 @@ def look_spec(panel) -> list:
     return out
 
 
-def fractal_spec() -> list:
+def fractal_spec(name: str) -> list:
     fh, rh = ui_fields.slider_h(), ui.FIELD_ROW_H
-    s = SHAPE
+    s = name
     return [[(f"{s}.frac_dive", fh)], [(f"{s}.frac_detail", fh)],
             [(f"{s}.frac_far", fh), (f"{s}.frac_near", fh)],
             [(f"{s}.frac_additive", rh), (f"{s}.frac_top", rh)]]
 
 
-def copies_spec(panel) -> list:
-    """The copies' form: their rows past the count only with more than one,
-    the motion's depth and rate only while they move, a lattice's
-    perspective only for a lattice."""
-    fh = ui_fields.slider_h()
-    out: list[list] = [[("view.instances", fh, 2.0), ("view.inst_fit", fh, 1.0)]]
-    if value(panel, "view.instances") > 1:
-        # a select under its label: as tall as `ui_fields.labelled` draws it
-        out.append([(pid, ui_fields.labelled_h(panel, pid))
-                    for pid in ("view.inst_layout", "view.inst_motion")])
-        if int(value(panel, "view.inst_motion")):
-            out.append([("view.inst_amp", fh), ("view.inst_rate", fh)])
-        if field.is_3d(int(value(panel, "view.inst_layout"))):
-            out.append([("view.inst_spacing", fh), ("view.inst_persp", fh)])
-        else:
-            out.append([("view.inst_spacing", fh)])
-    return out
-
-
 # ---------------------------------------------------------------- drawing
 
-def hero(panel) -> None:
+def hero(panel, name: str) -> None:
     """The shape section's head: the big cell count, the shape's names,
     its dimension, vertices and edges, and its symmetry beside it."""
-    i = form(panel)
+    i = form(panel, name)
     sh = SHAPES[i]
     g = geom(i)
     imgui.push_font(ui._FONTS["micro"], ui.FONT_BIG)
@@ -191,32 +175,33 @@ def hero(panel) -> None:
     imgui.spacing()
 
 
-def draw(panel, pids, dive=None) -> None:
-    """The shape node's sections (`SECTIONS`), then any of `pids` — the
+def draw(panel, name: str, pids, dive=None) -> None:
+    """Shape node `name`'s sections (`SECTIONS`), then any of `pids` — the
     node's param ids — that no section names, under `OTHER`. `dive` the
     shape's dive, for the fractal section's words."""
     reg = panel.reg
     kit = ui_kit.ready()
-    for title, group, ids in SECTIONS:
-        if title not in shown(panel):
+    for title, group, _keys in SECTIONS:
+        if title not in shown(panel, name):
             continue
         imgui.spacing()
         panel._section(title, group)
         if title == "shape":
-            hero(panel)
-            panel._shape_combo()
+            hero(panel, name)
+            panel._shape_combo(f"{name}.{FORM}")
             continue
         if title == "fractal":
-            for i, s in enumerate(fractal_lines(panel, dive)):
+            for i, s in enumerate(fractal_lines(panel, name, dive)):
                 (imgui.text if i == 0 else imgui.text_disabled)(s)
         if kit:
             k = ui_kit.begin(panel)
             with ui_kit.mod("uictx").chrome(k):
-                ui_fields.form(panel, k, spec(panel, title), lambda key, r, k=k: _cell(panel, k, key, r))
+                ui_fields.form(panel, k, spec(panel, name, title),
+                               lambda key, r, k=k: _cell(panel, name, k, key, r))
         else:
-            for pid in cells(spec(panel, title)):
+            for pid in cells(name, spec(panel, name, title)):
                 _stock(panel, pid)
-    named = {pid for _, _, ids in SECTIONS for pid in ids}
+    named = {pid for _, _, keys in SECTIONS for pid in ids(name, keys)}
     rest = [pid for pid in pids if pid not in named and pid in reg]
     if rest:
         imgui.spacing()
@@ -225,35 +210,36 @@ def draw(panel, pids, dive=None) -> None:
             _row(panel, pid) if kit else _stock(panel, pid)
 
 
-def spec(panel, title: str) -> list:
-    """Section `title`'s form, as `ui_fields.rows` takes it."""
+def spec(panel, name: str, title: str) -> list:
+    """Shape node `name`'s section `title`'s form, as `ui_fields.rows` takes it."""
     return {"transform": transform_spec, "spin": spin_spec, "fractal": fractal_spec,
-            "look": lambda: look_spec(panel), "copies": lambda: copies_spec(panel)}[title]()
+            "look": lambda n: look_spec(panel, n)}[title](name)
 
 
-def cells(form_spec) -> list[str]:
+def cells(name: str, form_spec) -> list[str]:
     """The param ids a form draws, in its order: the plane cell its six."""
     out: list[str] = []
     for row in form_spec:
         for c in row:
-            if c is not None:
-                out += list(PLANE_IDS) if c[0] == PLANES_CELL else [c[0]]
+            if c is None:
+                continue
+            if isinstance(c[0], ui_fields.PadCell):
+                out += list(c[0].pids)
+            else:
+                out += list(ids(name, PLANE_KEYS)) if c[0] == PLANES_CELL else [c[0]]
     return out
 
 
-def _cell(panel, k, key: str, rect) -> None:
+def _cell(panel, name: str, k, key: str, rect) -> None:
     if key == PLANES_CELL:
-        held = held_w(panel)
-        inert = {pid for pid, name in zip(PLANE_IDS, PLANES) if held and name.endswith("W")}
-        ui_fields.toggles(panel, k, list(PLANE_IDS), list(PLANES), rect, inert=inert)
-    elif key in RATE_IDS:
-        ui_fields.slider(panel, k, key, rect, label=f"{key[-2:]} rate")
-    elif key in PHASE_IDS:
-        ui_fields.slider(panel, k, key, rect, label=f"{key[-2:]} phase")
-    elif key == "view.inst_fit":            # beside the count: on the count's slider row
-        x, y, w, h = rect
-        sh = ui.FIELD_ROW_H
-        ui_fields.switch(panel, k, key, (x, y + h - sh - (ui.FIELD_SLIDER_H - sh) / 2, w, sh))
+        held = held_w(panel, name)
+        planes = ids(name, PLANE_KEYS)
+        inert = {pid for pid, plane in zip(planes, PLANES) if held and plane.endswith("W")}
+        ui_fields.toggles(panel, k, list(planes), list(PLANES), rect, inert=inert)
+    elif key in ids(name, RATE_KEYS) or key in ids(name, PHASE_KEYS):
+        label = f"{key[-2:]} {'rate' if key in ids(name, RATE_KEYS) else 'phase'}"
+        draw = ui_fields.knob_field if ui_fields.is_knob(panel, key) else ui_fields.slider
+        draw(panel, k, key, rect, label=label)
     else:
         ui_fields.labelled(panel, k, key, rect)
 

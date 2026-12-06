@@ -69,9 +69,10 @@ explained in the [glossary](#glossary) at the end.
    app re-reads while it runs; the entries that say so edit it live.
 5. **The control window's pages** are the column of names down its left
    edge — OUTPUT, BITMAP, LOOKBACK, FX, AUDIO,
-   ANALYZER, ROUTING, GRAPH, LFO, SEQ, HANDS, PRESETS, SYSTEM. Click a name to open
+   ROUTING, GRAPH, LFO, SEQ, HANDS, PRESETS, SYSTEM. Click a name to open
    that page. The shape has no page: click the shape node on GRAPH and the
-   side pane shows the **shape panel**; click the faces pattern node and it
+   side pane shows the **shape panel**; click an analyzer's node (a fresh
+   home has one, `analyzer`) and it shows that analyzer; click the faces pattern node and it
    shows the **pattern panel** (see the glossary). Messages appear in the *footer*, the line along the bottom.
 
 Below, `<home>` means whichever home folder the app is using. ⌘ is the
@@ -780,7 +781,7 @@ intended one.
 
 **Right if:** the list shows the MacBook microphone (and BlackHole, if
 installed, already chosen, shown as "● BlackHole…"); macOS asks for
-microphone permission once; on the ANALYZER page the six bars' white
+microphone permission once; on GRAPH, the `analyzer` node's pane: the six bars' white
 input columns jump on a clap and settle, and their red output columns
 follow; on BIG BLUE WAVE the spin
 changes with the clap; after rescan the new input is listed and your
@@ -811,7 +812,7 @@ running is checked in B3.
 **Needs:** laptop; a second terminal.
 
 **Do:** launch. In the second terminal:
-`kill -USR1 $(pgrep -f "bin/hyperspace")`.
+`kill -USR1 $(pgrep -x Hyperspace)`.
 
 **Right if:** `<home>/stall.log` gains a block of text (the program's
 current state, ending in `app.py` `main` for the main thread); the app
@@ -1558,7 +1559,7 @@ shape.1.speed"). (2) lines "K1 (track knob 1)", "B16 (▲) · step +3", "B17 (�
 **Needs:** laptop, with hand tracking off for one step.
 
 **Do:** Shape panel: right-click the word SCALE, then the word BRIGHTNESS
-above its slider. ANALYZER page: right-click the
+above its slider. GRAPH: click the `analyzer` node, right-click the
 fourth meter, choose **Learn desk**, cancel it by clicking the footer's
 line. BITMAP page: right-click the file name. HANDS page: right-click
 Steadiness.
@@ -2023,21 +2024,21 @@ holds still; the other preset leaves the sending in place.
 **Needs:** as L46; a copy whose bridge has never been switched on.
 
 **Do:**
-1. In the config set the bridge on with `send = ["lane:*",
+1. In the config set the bridge on with `send = ["lane@analyzer:*",
    "param:shape.1.bright"]` (on `[bridge]`, or on the bridge entry); launch.
 2. Quit and launch again.
 3. ROUTING → **sinks**: × every row. Change anything in the config file,
    save; quit and launch again.
 
 **Right if:** (1) one note "bindings: [bridge] send is now sink rows in
-bindings.json (lane:* → bridge:0, param:shape.1.bright → bridge:6) …"; the
+bindings.json (lane@analyzer:* → bridge:0, param:shape.1.bright → bridge:6) …"; the
 sinks section lists "every lane → bridge:0" and "param shape.1.bright →
 bridge:6"; SYSTEM: `bridge · bridge · connected · 16 sources · 2 sinks
 …`; FL gets the lanes as before and brightness on channel 7; the source
 list on ROUTING has `ext ext 0` … `ext ext 15`. (2) no note. (3) no row
 comes back.
 
-**Judge:** an entry after `lane:*` always lands on channel 7 (six sound
+**Judge:** an entry after `lane@analyzer:*` always lands on channel 7 (six sound
 bands), whatever your band count: if a mapping in FL used another
 channel, move it once.
 
@@ -3576,19 +3577,19 @@ eight.
 
 *(check 273)*
 
-#### L133. Tidy puts everything back in its area
+#### L133. Tidy lays everything out again by its cables
 
 **Needs:** laptop.
 
 **Do:** drag *shape* far away, open the idle box, open *apc40*; click
 **tidy**; press ⌘Z.
 
-**Right if:** everything closed and back under its title, the idle box
-shut, the view framed; the line under the buttons says "laid out 31
-nodes in 6 areas, every one collapsed · 22 idle off the canvas"; ⌘Z puts
-*shape* back where you dropped it.
+**Right if:** everything laid out left to right, each box past
+what feeds it, *apc40* still open with room made for it; the line under the
+buttons says "laid out 31 nodes · 22 idle off the canvas"; ⌘Z puts
+*shape* back where you dropped it, *apc40* still open.
 
-**Wrong if:** idle macros left on the canvas; a box outside its area.
+**Wrong if:** idle macros left on the canvas; a cable running right to left.
 
 *(check 274)*
 
@@ -3611,20 +3612,16 @@ come back when switched on.
 
 *(check 275)*
 
-#### L135. Five buttons frame the areas
+#### L135. The canvas has no areas
 
 **Needs:** laptop.
 
-**Do:** on party-trip, GRAPH: click **tidy**; then the buttons
-**CONTROLLERS**, **AUDIO**, **MODULATION**, **GEOMETRY**, **SHADERS** one
-after another; then click the faint GEOMETRY title on the canvas.
+**Do:** on party-trip, GRAPH: click **Turbo Tidy**.
 
-**Right if:** after tidy everything fits with the titles readable; each
-button fills the canvas with that area's boxes, close enough to read
-them; the title click does the same; the shaders sit four across, row
-under row.
+**Right if:** no faint title is drawn on the canvas and the head has no
+areas menu; the boxes sit left to right by their cables.
 
-**Wrong if:** a button frames nothing; the shaders in one long row.
+**Wrong if:** a title on the canvas; an areas button in the head.
 
 *(check 276)*
 
@@ -3814,6 +3811,8 @@ will not open it, so both Macs need this build first.
 
 #### L145. A still as the backdrop; the faces and `aux`
 
+**Superseded:** there is no backdrop node: a picture under the scene is a composite's `under` (the scene into its `over`), its alpha the composite's under alpha. A channel is `channel.<c>`, every node is numbered (`acid.1`, `scene`, `shape.1.faces`), the FX page and the look-back are gone (a look-back is public parts on GRAPH), and there is no backdrop starter.
+
 **Needs:** laptop; a picture.
 
 **Do:** MEDIA page: pick the picture (This Mac), click cell 1 of channel
@@ -3832,6 +3831,8 @@ effect is placed after the scene.
 *(checks 296, 297)*
 
 #### L146. A video: speed, scrub, loop; the cue knob as a jog wheel
+
+**Superseded:** there is no backdrop node: a picture under the scene is a composite's `under` (the scene into its `over`), its alpha the composite's under alpha. A channel is `channel.<c>`, every node is numbered (`acid.1`, `scene`, `shape.1.faces`), the FX page and the look-back are gone (a look-back is public parts on GRAPH), and there is no backdrop starter. Put the clip on channel a and wire it under the scene.
 
 **Needs:** laptop; an APC40 for the jog.
 
@@ -3938,6 +3939,8 @@ The APC40's knob 7 still moves the faces' media opacity.
 
 #### L152. A preset with a pattern and a bin, saved and reloaded
 
+**Superseded:** there is no backdrop node: a picture under the scene is a composite's `under` (the scene into its `over`), its alpha the composite's under alpha. A channel is `channel.<c>`, every node is numbered (`acid.1`, `scene`, `shape.1.faces`), the FX page and the look-back are gone (a look-back is public parts on GRAPH), and there is no backdrop starter. A save is `hyperspace.loadable` today; the older-build steps no longer apply.
+
 **Needs:** the laptop on branch `plan-31-32-integration` (or later), a
 picture in `~/Hyperspace-try/media/`, the copy; a second Mac on a build
 from before plan 31 or on `plan-32-media` alone, sharing the library.
@@ -3961,6 +3964,8 @@ picture is gone after the reload; the second Mac opens it.
 ## Plan 33: the free graph (L153–L157)
 
 #### L153. The headline graph; reordering by dragging; the FX page on a branch
+
+**Superseded:** there is no backdrop node: a picture under the scene is a composite's `under` (the scene into its `over`), its alpha the composite's under alpha. A channel is `channel.<c>`, every node is numbered (`acid.1`, `scene`, `shape.1.faces`), the FX page and the look-back are gone (a look-back is public parts on GRAPH), and there is no backdrop starter.
 
 **Superseded in part (2026-10-29):** dragging an effect that is already in the run onto another cable moves it only with ⌘ held (check 404, L198).
 
@@ -4098,6 +4103,8 @@ cable that cannot be deleted.
 *(checks 342, 343)*
 
 #### L159. A channel alone; the OUTPUT page and LOOKBACK
+
+**Superseded:** there is no backdrop node: a picture under the scene is a composite's `under` (the scene into its `over`), its alpha the composite's under alpha. A channel is `channel.<c>`, every node is numbered (`acid.1`, `scene`, `shape.1.faces`), the FX page and the look-back are gone (a look-back is public parts on GRAPH), and there is no backdrop starter.
 
 **Needs:** laptop; a clip; the copy; the TV for two windows.
 
@@ -4347,6 +4354,8 @@ without a cable, a cut returns by itself, or All outputs snaps back.
 *(checks 354-361)*
 
 #### L170. A new preset shows a shape; each starter
+
+**Superseded:** there is no backdrop node: a picture under the scene is a composite's `under` (the scene into its `over`), its alpha the composite's under alpha. A channel is `channel.<c>`, every node is numbered (`acid.1`, `scene`, `shape.1.faces`), the FX page and the look-back are gone (a look-back is public parts on GRAPH), and there is no backdrop starter.
 
 **Needs:** laptop; the copy; a clip for the backdrop starter.
 
@@ -5271,13 +5280,13 @@ second spawn; devices gone with the group.
 **Right if:** (1) the pane says "listens to scarlett:1" over six meters.
 (2) the meters follow the kick; the knobs act and ⌘Z takes them back.
 (3) a seventh band appears and goes; routes on the first six never move.
-(4) after the main analyzer's lanes come "kick sub" … "kick air", then
-"vox …". (5) `scar-1` and `scar-5` stand indented under `scarlett`.
+(4) the lanes come by analyzer name: "analyzer sub" … "analyzer air", "kick
+sub" … "kick air", then "vox …". (5) `scar-1` and `scar-5` stand indented under `scarlett`.
 
-**Wrong if:** the pane's meters move with the main analyzer; a route jumps
+**Wrong if:** the pane's meters move with another analyzer; a route jumps
 band after +; the analyzers listed by id where they have a name.
 
-**Changes:** nothing (the knobs are the show's, as the main analyzer's).
+**Changes:** nothing (the knobs are the show's).
 
 ## (a) The APC40
 
@@ -5315,7 +5324,7 @@ skip A4's knob half.
 **Do:**
 1. `uv run python tools/midi_probe.py`: move controls (it prints each
    message and lights the desk); Ctrl-C.
-2. Launch, ANALYZER page. Turn the track knobs; turn the device knobs;
+2. Launch, click the `analyzer` node on GRAPH. Turn the track knobs; turn the device knobs;
    latch SHIFT and turn them again; move a track fader; pick another band
    with the track-select buttons and turn a device knob (SHIFT latched).
 3. Move a fader while the app's value is elsewhere (drag it on screen
@@ -5346,7 +5355,7 @@ Then hold a filled pad in row 4, press and release SHIFT while holding
 it, let go of the pad.
 
 **Right if:** SHIFT's light stays lit; the device knobs move the open
-band (ANALYZER page); track knobs 1–5 move the hands' Steadiness,
+band (the `analyzer` node's pane on GRAPH); track knobs 1–5 move the hands' Steadiness,
 Response, Catch, the selected axis's Return (HANDS page) and the BPM;
 6–8 are dark and do nothing. SHIFT again: light off, the preset's
 meanings back. Holding the pad: one preset load, nothing else.
@@ -5362,7 +5371,7 @@ SHIFT; a second action on release.
 half).
 
 **Do:** turn K1 (Brightness) to a quarter; latch SHIFT (K1 is now
-Steadiness); turn it a little; SHIFT back. Then ANALYZER page: drag SUB's
+Steadiness); turn it a little; SHIFT back. Then the `analyzer` node's pane: drag SUB's
 drive to the top with the trackpad, latch SHIFT, and move track fader 1
 up from the bottom.
 
@@ -5381,7 +5390,7 @@ jumping.
 
 **Do:** house show, F1 (BIG BLUE WAVE). Watch the track-knob rings.
 Press the scene buttons for points, lines, faces and rotate. Then on the
-ROUTING page add a route from `lane:0` to Faces, **push**.
+ROUTING page add a route from `lane@analyzer:0` to Faces, **push**.
 
 **Right if:** the rings sit at the setting and do not flicker with the
 sound; the scene-button lights match the switches and flip at once when
@@ -5928,7 +5937,7 @@ them.
    bindings line (or L1's terminal output).
 2. Load FADERS. Push S1 to the top (points fully opaque).
 3. Latch SHIFT. Pull S1 down a little; then sweep it through SUB's
-   Post-drive (watch the ANALYZER page).
+   Post-drive (watch the `analyzer` node's pane on GRAPH).
 4. Unlatch SHIFT and move S1 a little.
 5. Move MASTER and the crossfader, with SHIFT up and latched.
 
@@ -8117,7 +8126,7 @@ turned during the learn completes it.
 
 **Do:** Shape panel: right-click Position X (or any centred setting) →
 **Learn pad**, push the right stick left. Then right-click
-Field amp (shape panel) → **Learn pad**, squeeze RT.
+Amplitude (an instancing node's panel) → **Learn pad**, squeeze RT.
 
 **Right if:** the ROUTING page shows `right stick X pushes` on the first
 and `right trigger positions` on the second; the first swings about its
@@ -8227,17 +8236,17 @@ copy.
 1. Plug in the second controller. Add an entry: `role = "launch"`,
    `kind = "midi"`, `profile = "generic"`, `port = "<part of its
    name>"`; save.
-2. Right-click Field amp (shape panel) → **Learn desk**, turn a knob on the
+2. Right-click Amplitude (an instancing node's panel) → **Learn desk**, turn a knob on the
    second controller, and sweep it through the slider's value.
 3. Turn the APC40 knob with the same number. Save the preset as a copy,
    load another, load it back.
 
 **Right if:** (1) `launch · midi · connected · 0 sources · <its port> ·
 0 bindings`; its lights do nothing new (the app sends it nothing). (2)
-the footer says "learned view.inst_amp ← MIDI CC n ch1 on launch (into
+the footer says "learned instances.1.amplitude ← MIDI CC n ch1 on launch (into
 the preset)"; the knob takes hold once it passes the value, then drives
 it. (3) the APC40's knob does not move it; any APC40 knob already on
-Field amp still works; after the reload the second knob still works.
+Amplitude still works; after the reload the second knob still works.
 
 **Wrong if:** "error: … matches no port" (give the entry a `port`); the
 APC40's same knob moves it; the controller's lights flicker.
@@ -8439,8 +8448,10 @@ above follow the most likely reading, flagged here.
 **4D depth** — how strongly the four-dimensional shape is projected into
 three dimensions; a shape panel setting.
 
-**ANALYZER page** — the page showing the sound split into frequency
-*bands*, with each band's settings.
+**Analyzer** — a device that splits a sound into frequency *bands*,
+each a *lane*; a fresh home has one, `analyzer`, on the sound AUDIO
+picks. Click its node on GRAPH to see and set its bands; the one with the
+lowest id is the one the desk's analyzer controls reach ("controls: this one").
 
 **APC40** — the Akai APC40 (first model), a USB MIDI control desk with
 pads, knobs and faders; the app's main hardware controller.
@@ -8643,7 +8654,7 @@ crossfader, OVERDUB, SAVE, the bank pads, the points / lines / faces /
 rotate buttons, TAP TEMPO); it cannot be learned.
 
 **Lane** — a moving value that can drive a setting: a sound band
-(written `lane:0` for the first), an LFO (`lfo:0`), a hand axis (`hand R
+(written `lane@analyzer:0` for the first band of the analyzer `analyzer`), an LFO (`lfo:0`), a hand axis (`hand R
 y`, "R height"), or an outside source such as FL Studio (`ext:0`).
 
 **Layer (preset / global)** — the desk has two layers: normally its

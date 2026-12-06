@@ -15,6 +15,7 @@ from hyperspace import world as W
 from hyperspace.hands import HandSettings, HandsIO, features, skeleton
 from hyperspace.hands import tape as T
 from hyperspace.hands.room import palm_axes
+from world._2 import placed
 
 from ._1 import _rot3
 
@@ -51,7 +52,7 @@ def test_a_tape_puts_each_hand_object_where_the_ghost_puts_its_palm(mirror):
                  source=T.TapeSource(_tape(), clock), clock=clock)
     gh = GH.Ghost(ctx=None, state=GH.GhostState(on=True, mirror=mirror))
     gh.source = io
-    w = W.World.default()
+    w = placed()
     seen = 0
     for k in range(9):
         clock.t = k / 90 + 1e-4
@@ -59,10 +60,9 @@ def test_a_tape_puts_each_hand_object_where_the_ghost_puts_its_palm(mirror):
         w.frame(1 / 90, app.palms_in_world(io, mirror))
         m = GH.basis("desktop", mirror)
         cal = gh.calibrated(GH.box_of(io), m, io.units)
-        undo = np.eye(4)
-        undo[:3, :3] = m.T
-        stage_to_world = cal @ undo                     # what the ghost draws through
-        turn = cal[:3, :3] / np.linalg.norm(cal[:3, 0])
+        stage_to_world = cal.model3()                   # the hands' pose: what the ghost draws through
+        leap = GH.leap_to_world(cal, m)
+        turn = leap[:3, :3] / np.linalg.norm(leap[:3, 0])
         for side, oid in W.HANDS.items():
             obj = w[oid]
             sk = io.skeleton.get(side)
@@ -82,7 +82,7 @@ def test_a_tape_puts_each_hand_object_where_the_ghost_puts_its_palm(mirror):
 
 
 def test_a_lost_hand_stays_where_it_was_and_reappears_with_zero_velocity():
-    w = W.World.default()
+    w = placed()
     rot = np.eye(3)
     w.frame(1 / 60, {"left": ((0.1, 0.2, 0.3), rot)})
     w.frame(1 / 60, {"left": ((0.4, 0.2, 0.3), rot)})
@@ -111,7 +111,7 @@ def _z_turn(deg: float) -> np.ndarray:
     (_z_turn(240.0), _z_turn(241.0), (0.0, 0.0, math.radians(1.0) * 60)),
 ])
 def test_a_palms_spin_is_read_frame_to_frame_the_short_way(first, second, spin):
-    w = W.World.default()
+    w = placed()
     w.frame(1 / 60, {"right": ((0, 0, 0), first)})
     w.frame(1 / 60, {"right": ((0, 0, 0), second)})
     assert np.allclose(w.puppets["hand.right"].spin, spin)

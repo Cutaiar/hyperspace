@@ -7,15 +7,14 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import frame_runs
 import pytest
 from imgui_bundle import imgui
 from support.loadable import put
 from support.ui_shell import _click, _output_page, build_rig, frame, page_frame
 
-from hyperspace import graph as G
 from hyperspace import loadable, routing, ui, ui_loadable
 from hyperspace.library import LOADABLE, PATCHES
-from tools.migration import graphmigrate as M
 
 ACID_WASH = Path(__file__).resolve().parents[1] / "fixtures" / "patches" / "acid-wash.json"
 STRIP = f"strip.{LOADABLE}"
@@ -92,6 +91,26 @@ def test_the_dirty_dot_follows_edits_undo_save_and_load(tmp_path):
         assert p.base == was and not lib.install.is_dirty()
 
 
+def test_the_footer_names_the_loaded_patch_beside_the_install(tmp_path, monkeypatch):
+    with build_rig(tmp_path) as r:
+        panel, lib, reg = r.panel, r.lib, r.reg
+        lib.install.save("venue")
+        lib.loaded_patch.save_as("shown")
+        _page(panel)
+        assert [(t, d) for t, d, _ in panel._footer_names()] == [
+            ("shown", False), ("·", False), ("venue", False)]
+        # the patch's dot is its own: an edit to the patch leaves the install's name clean
+        reg["shape.1.bright"].set(reg["shape.1.bright"].value * 0.5 + 0.1)
+        _poll(panel)
+        assert [(t, d) for t, d, _ in panel._footer_names()] == [
+            ("shown ●", True), ("·", False), ("venue", False)]
+        texts = _texts(monkeypatch)
+        frame(panel)
+        assert texts[-3:] == ["shown ●", "·", "venue"]            # drawn, at the line's end
+        # the message slot leaves room for both names with their dots
+        assert [t for t, _, _ in panel._footer_names(widest=True)] == ["shown ●", "·", "venue ●"]
+
+
 def _texts(monkeypatch) -> list[str]:
     """Every text the page draws, from here on."""
     texts: list[str] = []
@@ -147,17 +166,18 @@ def test_edits_change_the_live_table_and_write_no_patch_file(tmp_path, monkeypat
         assert "desk layer: global" in texts
 
         # an output's mute is the window's own: it dirties nothing and leaves the graph section
-        acid = M.wired_of(G.Wiring(run=("acid.1",)), look="trail")
-        put(lib.home, "Free", schema="hyperspace.preset/6", graph=acid)
+        acid = frame_runs.as_saved(frame_runs.section("acid.1", trail=1))
+        put(lib.home, "Free", graph=acid)
+
         lib.load(LOADABLE, "Free")
         gs = lib.loaded_patch.graph
         graph_before = gs.spec.to_json()
         assert not lib.is_dirty(LOADABLE)
-        reg["output.2.scene"].set(False)
+        reg["output.2.picture"].set(False)
         assert not lib.is_dirty(LOADABLE) and gs.spec.to_json() == graph_before
         drawn, _ = _output_page(rig, monkeypatch)
         assert drawn.count("picture") == 4 and drawn.count("hands through the effects") == 4
-        assert reg["output.2.scene"].value is False
+        assert reg["output.2.picture"].value is False
         assert not lib.is_dirty(LOADABLE) and gs.spec.to_json() == graph_before
 
 

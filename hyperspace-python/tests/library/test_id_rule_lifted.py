@@ -49,7 +49,7 @@ def _fourteen():
 def test_a_fourteen_names_every_id_rule_node_and_its_params_by_the_rule():
     fwd = M.forward(_fourteen(), {})
     out = fwd.doc
-    assert out["schema"] == M.SAVE_SCHEMA == schema.SAVE_SCHEMA == "hyperspace.loadable/20"
+    assert out["schema"] == M.SAVE_SCHEMA == schema.SAVE_SCHEMA == "hyperspace.loadable/24"
     sec = out["graph"]
     # an entry names no node; hands 1, every old frame's, is given its own
     # and the scene its camera (`cameraids`)
@@ -115,7 +115,7 @@ def test_a_patch_five_lifts_its_nodes_ports_and_rows_and_spawns_by_the_rule():
                       "was": "composite.under"}],
            "layout": {"render:delay": [0, 0]}}
     out = fragments.forward(doc)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/11"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/15"
     assert out["wires"] == [{"from": "delay.1", "to": "acid.1.image"}]
     assert out["keys"] == ["delay.1"]
     assert out["values"] == {"delay.1.depth": 4, "delay.1.key.level": 0.2, "acid.1.mix": 0.5}
@@ -156,7 +156,7 @@ def test_a_learned_device_send_follows_the_id_rule_and_sends_the_param():
                          {"source": "param:key.acid.level", "target": "bridge:4", "op": "send"}]}
     assert "tools/migrate_library.py" in routing.refusal(four)
     out, notes = B.migrate(four)
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/10"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/14"
     assert [r["source"] for r in out["bindings"]] == ["param:delay.1.hz", "param:acid.1.key.level"]
     assert any("delay.1.hz" in n for n in notes)
     assert routing.refusal(out) is None
@@ -182,8 +182,9 @@ def test_a_devices_send_in_config_and_the_shared_list_follows_the_id_rule():
             'send = ["lane:*", "param:delay.hz", "param:view.bright"]  # out\n')
     new, notes = machine.config_text(text)
     assert new == text.replace('"param:delay.hz"', '"param:delay.1.hz"').replace(
-        '"param:view.bright"', '"param:shape.1.bright"')
-    assert notes == ["send param:delay.hz is param:delay.1.hz (today's ids)",
+        '"param:view.bright"', '"param:shape.1.bright"').replace('"lane:*"', '"lane@analyzer:*"')
+    assert notes == ["send lane:* is lane@analyzer:* (today's ids)",
+                     "send param:delay.hz is param:delay.1.hz (today's ids)",
                      "send param:view.bright is param:shape.1.bright (today's ids)"]
     assert machine.config_text(new) == (new, [])
     doc = {"schema": "devices/1",
@@ -301,7 +302,7 @@ def test_the_device_seed_and_its_sends_are_one_write_of_the_shared_list(
         home / devicelist.HERE) < [x.path for x in lifts].index(home / "config.toml")
     assert machine.write(lifts, home)[1] == []
     sends = {e["role"]: e.get("send") for e in json.loads(path.read_text())["devices"]}
-    assert sends["bridge"] == ["param:delay.1.hz", "lane:3"]
+    assert sends["bridge"] == ["param:delay.1.hz", "lane@analyzer:3"]
     if listed:
         assert sends["other"] == ["param:cloud.1.size"]
     assert "param:delay.1.hz" in (home / "config.toml").read_text()

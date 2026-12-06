@@ -22,7 +22,6 @@ from hyperspace.routing import (
     bindings_path,
 )
 from hyperspace.routing_sources import Sources
-from tools.migration.retaper import fx_files, retaper_depths
 
 from ._3 import meta_rows
 
@@ -69,7 +68,7 @@ def test_bindings_json_holds_only_the_meta_controllers_rows_one_per_line(tmp_pat
     meta = [b for b in t.bindings if routing.is_meta_row(b)]
     Router(r.reg, t)
     t.set_routes([Binding("hand:7", "shape.1.bright", "position"),
-                  Binding("lane:2", "shape.1.bright", "push", 0.4)])
+                  Binding("lane@analyzer:2", "shape.1.bright", "push", 0.4)])
     t.set_macros({"macro.3": {"label": "Heat",
                               "subs": [{"base": "shape.1.speed", "from": 0.2, "to": 0.8}]}})
     r.reg["macro.3"].set_value(0.25)
@@ -134,17 +133,17 @@ ROW = {"source": "key:F9", "target": "shape.1.lines", "op": "toggle"}
 
 
 @pytest.mark.parametrize(("doc", "words"), [
-    ({"schema": "hyperspace.bindings/11", "bindings": []}, "unknown schema"),
+    ({"schema": "hyperspace.bindings/15", "bindings": []}, "unknown schema"),
     ({"schema": "hyperspace.bindings/3", "bindings": [ROW]},
-     ("is a hyperspace.bindings/3 file: this build reads hyperspace.bindings/10 only — run "
+     ("is a hyperspace.bindings/3 file: this build reads hyperspace.bindings/14 only — run "
       "tools/migrate_library.py")),
     ({"bindings": [ROW]}, "is a schema-less file"),
     ({"schema": SCHEMA, "pad_layout": "newest", "bindings": [ROW]},
      "an earlier build wrote it"),
     ({"schema": SCHEMA, "macros": {}, "bindings": [ROW]}, "a loadable patch's macros"),
-    ({"schema": SCHEMA, "bindings": [{"source": "lane:0", "target": "shape.1.bright",
+    ({"schema": SCHEMA, "bindings": [{"source": "lane@analyzer:0", "target": "shape.1.bright",
                                       "op": "push", "value": 0.3}]},
-     "lane:0 → shape.1.bright (push) is a loadable patch's row"),
+     "lane@analyzer:0 → shape.1.bright (push) is a loadable patch's row"),
     ({"schema": SCHEMA, "bindings": [{"source": "cc:0:7", "target": "view.zoom", "op": "abs",
                                       "layer": "preset"}]}, "a loadable patch's row"),
     ({"schema": SCHEMA, "bindings": [{"source": "key:S", "target": routing.SAVE_PARAM,
@@ -180,38 +179,6 @@ def test_a_saved_table_carries_the_units_marker_and_the_tool_converts_an_unmarke
     assert t.to_json()[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER}
     assert '"units": {"fx.depth": "taper"}' in t.dumps()
     assert json.loads(routing.FACTORY_FILE.read_text())[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER}
-    # an unmarked table is the migration tool's: its depth measured along the taper
-    out, moved = retaper_depths(data, fx_files())
-    assert out[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER} and len(moved) == 1
-    assert out["bindings"][0]["value"] != 0.5
-    assert retaper_depths(out, fx_files()) == (out, [])
-    # an older table lifted by the tool has its depths measured along the tapers too
-    from tools.migration import bindings as table_tool
-    lifted, notes = table_tool.migrate({**data, "schema": "hyperspace.bindings/3"})
-    assert lifted[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER}
-    assert lifted["bindings"][0]["value"] == out["bindings"][0]["value"]
-    assert any("warp.1.amount" in n for n in notes)
-
-
-def test_a_kept_midi_map_row_is_retapered_and_a_seeded_factory_row_is_not(tmp_path,
-                                                                          monkeypatch):
-    from tools.migration import bindings as table_tool
-    # a factory row on a retapered param, in today's units, that the lift seeds
-    seeded = Binding("note:0:120", "warp.1.amount", "set", 0.5, layer="global")
-    factory = routing.factory_desk("apc40")
-    monkeypatch.setattr(table_tool, "factory_desk", lambda profile="apc40": [*factory, seeded])
-    old = {"kind": "note", "channel": 0, "number": 53, "param": "warp.1.amount",
-           "mode": "set", "value": 0.5}
-    path = bindings_path(tmp_path)
-    path.write_text(json.dumps({"bindings": [old]}))
-    move = table_tool.plan(tmp_path)
-    assert move is not None and not table_tool.write(move)
-    t = Bindings.load(path)
-    assert json.loads(path.read_text())[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER}
-    assert t.to_json()[UNITS_KEY] == {DEPTH_UNIT: DEPTH_TAPER}
-    got = {b.source: b.value for b in t.bindings if b.target == "warp.1.amount"}
-    assert got["note:0:53"] == pytest.approx(0.9)
-    assert got["note:0:120"] == 0.5
 
 
 # ---------------------------------------------------------------- factory rows and the owner's
@@ -278,6 +245,17 @@ def test_missing_factory_rows_are_added_only_where_free_and_never_written(tmp_pa
     assert t.notes == []
     assert not [b for b in t.bindings if b.target == "preset.home"]
     assert t.for_param("shape.1.plane.ZW").source == over
+
+
+def test_the_app_keeps_a_plane_row_a_current_file_holds_on_a_number_key(tmp_path):
+    mine = Binding("key:1", "shape.1.plane.XY", "toggle")
+    tabs = {f"key:{k}": pid for k, pid, _op in routing.TAB_KEY_ROWS}
+    rows = [b for b in meta_rows() if b.source not in tabs]
+    path = bindings_path(tmp_path)
+    Bindings([*rows, mine], path=path).write()
+    t = Bindings.load(path)
+    assert [b.target for b in t.bindings if b.source == "key:1"] == ["shape.1.plane.XY"]
+    assert "added key:1" not in " ".join(t.notes)
 
 
 def test_a_refused_file_takes_no_learned_row_and_says_so(tmp_path):

@@ -5,27 +5,25 @@ overlay's window backend and the root's hidden windows."""
 from __future__ import annotations
 
 import gc
-from types import SimpleNamespace
 
+import frame_runs
 import numpy as np
 import pytest
+from support.analyzer import engine
 from support.faces_view import faces_view
 from support.ghost import tracker
 from support.outputs import VIEW, H, W, fbo, px, scene_view
 from wiredframe import Thru
 
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.params import build_registry
 from hyperspace.view import SHAPE, ShapeState, shape_of
-from tools.migration.graphmigrate import wired_wiring
 
 ECHOES = 8
 DW, DH = 480, 320
 SIZE = (320, 200)
 
-EIGHT = [Thru(scene=a, hands=b, through=c)
+EIGHT = [Thru(picture=a, hands=b, through=c)
          for a in (True, False) for b in (True, False) for c in (False, True)]
 
 
@@ -58,11 +56,10 @@ def dim_renderer(ctx, *, effect=True, hands=True, bg_alpha=1.0):
     """A renderer with an effect on and the ghost hands over it."""
     from hyperspace.fx import FxState
     from hyperspace.render import Renderer
-    from tools.migration.graphmigrate import wiring_of
     fx = FxState()
     fx.values["warp.1"]["on"] = effect
     r = Renderer(ctx, fx=fx)
-    r.wiring = wired_wiring(wiring_of(fx))  # its run, as a load lands it
+    r.wiring = frame_runs.of_fx(fx)  # its run, as a load lands it
     r.bg_alpha = bg_alpha
     r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = hands, 1.0
     r.hands_source = tracker() if hands else None
@@ -140,8 +137,8 @@ class FakeBackend:
 
 
 def registry():
-    chain = Analyzer(Analyser())
-    return build_registry(faces_view(), Control(chain), SimpleNamespace(chain=chain))
+    audio, _ = engine()
+    return build_registry(faces_view(), Control(audio), audio)
 
 
 class Stage:

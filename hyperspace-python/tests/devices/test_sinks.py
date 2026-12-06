@@ -7,6 +7,7 @@ from types import SimpleNamespace as NS
 
 import mido
 import pytest
+from support.analyzer import feed
 from support.hands import DT, FakeSource, hand
 
 from devices._2 import (
@@ -103,7 +104,7 @@ def test_rows_deleted_on_routing_never_come_back(tmp_path):
     re-run the registry (a launch) and re-apply the list (a config.toml
     save mid-session) — no row comes back. A file from before the mark
     that already holds rows on the role counts as seeded (the mark added)."""
-    entries = [{"role": "bridge", "kind": "bridge", "enabled": True, "send": ["lane:*"]}]
+    entries = [{"role": "bridge", "kind": "bridge", "enabled": True, "send": ["lane@analyzer:*"]}]
     path = tmp_path / "bindings.json"
     t = Bindings.load(path)
     rig = devices.DeviceRegistry(entries, devices.Context(table=t, notes=[]))
@@ -122,10 +123,10 @@ def test_rows_deleted_on_routing_never_come_back(tmp_path):
     # a home whose file holds rows on the role but no mark (written before it)
     old = tmp_path / "old.json"
     old.write_text(json.dumps({"schema": routing.SCHEMA, "profile": "apc40", "bindings": [
-        {"source": "lane:0", "target": "bridge:0", "op": "send"}]}))
+        {"source": "lane@analyzer:0", "target": "bridge:0", "op": "send"}]}))
     t2 = Bindings.load(old)
     devices.DeviceRegistry(entries, devices.Context(table=t2, notes=(n2 := [])))
-    assert [b.source for b in t2.sinks()] == ["lane:0"] and n2 == []
+    assert [b.source for b in t2.sinks()] == ["lane@analyzer:0"] and n2 == []
     assert t2.sinks_seeded == ["bridge"] and "sinks_seeded" in old.read_text()
 
 
@@ -135,7 +136,7 @@ def test_a_routed_param_goes_out_as_its_effective_value_after_apply_only_on_chan
     fake port receives the effective norm, not the base."""
     r = table_rig(tmp_path)
     r.table.add(Binding("param:shape.1.bright", "bridge:1", SINK_OP))
-    r.table.set_routes([Binding("lane:0", "shape.1.bright", "push", 0.5, rest=0.0)])
+    r.table.set_routes([Binding("lane@analyzer:0", "shape.1.bright", "push", 0.5, rest=0.0)])
     d, out = bridge_device(r)
     registry = devices.DeviceRegistry(devices=[d], ctx=d.ctx)
     p = r.reg["shape.1.bright"]
@@ -144,35 +145,37 @@ def test_a_routed_param_goes_out_as_its_effective_value_after_apply_only_on_chan
     r.chain.out[0] = CEIL                       # u = 1: the push adds 0.5
     registry.poll(1 / 60, 0.0, router=r.router)
     registry.feed(r.router)
-    r.router.modulate(r.chain, 1 / 60)
+    feed(r.router, r.chain)
+    r.router.modulate(1 / 60)
     r.reg.apply()
-    registry.send(r.reg, r.chain)
+    registry.send(r.reg, r.audio)
     assert p.norm == pytest.approx(0.25) and p.eff_norm == pytest.approx(0.75)
     assert pitches(out) == {1: quantize(0.75)} and quantize(0.75) != quantize(0.25)
     # nothing changed: nothing more goes out; the base moves: the change does
-    registry.send(r.reg, r.chain)
+    registry.send(r.reg, r.audio)
     assert len(out.sent) == 1
     d.io.clock.t += 1.0
     p.set_norm(0.0)
-    r.router.modulate(r.chain, 1 / 60)
+    feed(r.router, r.chain)
+    r.router.modulate(1 / 60)
     r.reg.apply()
-    registry.send(r.reg, r.chain)
+    registry.send(r.reg, r.audio)
     assert out.sent[-1].channel == 1 and out.sent[-1].pitch + 8192 == quantize(0.5)
 
     # the registry's own lanes carry the effective norm
     r = rig()
-    b, _, out = bridge(r.reg, send=["lane:0", "param:shape.1.bright", "param:shape.1.rotate"])
+    b, _, out = bridge(r.reg, send=["lane@analyzer:0", "param:shape.1.bright", "param:shape.1.rotate"])
     r.chain.out[:] = 0.0
     p = r.reg["shape.1.bright"]
     p.set_norm(0.25)
-    b.step(r.chain)
+    b.step(r.audio)
     by_ch = {m.channel: m.pitch + 8192 for m in out.sent}
     assert by_ch[1] == quantize(p.eff_norm) == round(0.25 * FULL)
     assert by_ch[2] == FULL                   # a toggle's norm: 1 while on
     p.modulate(0.5)                           # a lane rides on the base
     r.reg.apply()
     b.clock.t += 1.0
-    b.step(r.chain)
+    b.step(r.audio)
     assert out.sent[-1].channel == 1 and out.sent[-1].pitch + 8192 == quantize(0.75)
 
     # a midi-out sink sends its row's effective value as a cc14 pair
@@ -201,7 +204,7 @@ def test_lanes_go_out_quantised_to_14_bits_on_each_lanes_channel():
     b, _, out = bridge(r.reg)
     r.chain.out[:] = 0.0
     r.chain.out[0], r.chain.out[1] = CEIL, 1.0
-    b.step(r.chain)
+    b.step(r.audio)
     by_ch = {m.channel: m.pitch + 8192 for m in out.sent}
     assert by_ch[0] == FULL
     assert by_ch[1] == round(FULL / CEIL)
@@ -209,62 +212,63 @@ def test_lanes_go_out_quantised_to_14_bits_on_each_lanes_channel():
     assert quantize(0.0) == 0 and quantize(1.0) == FULL
     assert quantize(1.7) == FULL and quantize(-0.2) == 0
     r = rig()
-    b, _, out = bridge(r.reg, encoding="cc14", channel=2, cc=20, send=["lane:1"])
+    b, _, out = bridge(r.reg, encoding="cc14", channel=2, cc=20, send=["lane@analyzer:1"])
     r.chain.out[1] = CEIL / 2
-    b.step(r.chain)
+    b.step(r.audio)
     v = quantize(0.5)
     assert [(m.channel, m.control, m.value) for m in out.sent] == [
         (2, 20, v >> 7), (2, 52, v & 0x7F)]
 
 
-def test_only_changed_lanes_are_sent_and_no_analyzer_sends_zeros_once():
+def test_only_changed_lanes_are_sent_and_a_resting_analyzer_sends_zeros_once():
     r = rig()
     b, _, out = bridge(r.reg)
     r.chain.out[:] = 1.0
-    b.step(r.chain)
+    b.step(r.audio)
     n = len(out.sent)
     assert n == r.chain.n
     for _ in range(50):
-        b.step(r.chain)
+        b.step(r.audio)
     assert len(out.sent) == n                 # nothing moved, nothing sent
     r.chain.out[2] = 2.0
     b.clock.t += 1.0
-    b.step(r.chain)
+    b.step(r.audio)
     assert len(out.sent) == n + 1 and out.sent[-1].channel == 2
 
-    # no analyzer: every lane goes to zero once, and not again
+    # the analyzer rests: every lane goes to zero once, and not again
     r = rig()
     b, _, out = bridge(r.reg)
     r.chain.out[:] = 1.0
-    b.step(r.chain)
+    b.step(r.audio)
     out.sent.clear()
     b.clock.t += 1.0
-    b.step(None)
+    r.lst.live = False
+    b.step(r.audio)
     assert len(out.sent) == r.chain.n and all(m.pitch == -8192 for m in out.sent)
     b.clock.t += 1.0
-    b.step(None)
+    b.step(r.audio)
     assert len(out.sent) == r.chain.n
 
     # a band added at runtime gets its lane
     r = rig()
     b, _, out = bridge(r.reg)
     r.chain.out[:] = 1.0
-    b.step(r.chain)
+    b.step(r.audio)
     n = r.chain.n
     r.chain.add_band()
     r.chain.out[:] = 1.0
     b.clock.t += 1.0
-    b.step(r.chain)
+    b.step(r.audio)
     assert max(m.channel for m in out.sent) == n
 
 
 def test_the_rate_limit_holds_the_latest_value_for_the_windows_end():
     r = rig()
     clk = Clock()
-    b, _, out = bridge(r.reg, clk, rate=100, send=["lane:0"])
+    b, _, out = bridge(r.reg, clk, rate=100, send=["lane@analyzer:0"])
     for k in range(200):                      # a lane sweeping at 1 kHz
         r.chain.out[0] = k / 200 * CEIL
-        b.step(r.chain)
+        b.step(r.audio)
         clk.t += 0.001
     # 200 ms at 100 Hz: 20 windows (+ the first frame)
     assert 20 <= len(out.sent) <= 21
@@ -273,9 +277,9 @@ def test_the_rate_limit_holds_the_latest_value_for_the_windows_end():
     assert sent_at == sorted(sent_at)
     # a change that lands inside a window goes out when the window ends
     r.chain.out[0] = 0.0
-    b.step(r.chain)                           # blocked: too soon
+    b.step(r.audio)                           # blocked: too soon
     clk.t += 0.02
-    b.step(r.chain)
+    b.step(r.audio)
     assert out.sent[-1].pitch + 8192 == 0
 
 
@@ -284,7 +288,7 @@ def test_a_reconnect_resends_every_lane(monkeypatch):
     clk = Clock()
     b, _, out = bridge(r.reg, clk)
     r.chain.out[:] = 1.0
-    b.step(r.chain)
+    b.step(r.audio)
     n = len(out.sent)
     b.ports.injected = False                  # pretend these were real ports
     b.ports.inp = b.ports.out = None          # …and they went away
@@ -292,7 +296,7 @@ def test_a_reconnect_resends_every_lane(monkeypatch):
     monkeypatch.setattr(mido, "get_input_names", list)
     monkeypatch.setattr(mido, "get_output_names", lambda: ["IAC Driver Bus 1"])
     monkeypatch.setattr(mido, "open_output", lambda name: out)
-    b.step(r.chain)
+    b.step(r.audio)
     assert b.on and b.name == "IAC Driver Bus 1"
     assert len(out.sent) == 2 * n
 
@@ -301,10 +305,10 @@ def test_slots_past_the_encodings_room_are_dropped():
     r = rig()
     b, _, out = bridge(r.reg, channel=14)     # pitch: two channels left
     r.chain.out[:] = 1.0
-    b.step(r.chain)
+    b.step(r.audio)
     assert sorted(m.channel for m in out.sent) == [14, 15]
-    b2, _, out2 = bridge(r.reg, encoding="cc14", cc=30, send=["lane:*", "param:shape.1.bright"])
-    b2.step(r.chain)
+    b2, _, out2 = bridge(r.reg, encoding="cc14", cc=30, send=["lane@analyzer:*", "param:shape.1.bright"])
+    b2.step(r.audio)
     assert sorted(m.control for m in out2.sent) == [30, 31, 62, 63]
 
 

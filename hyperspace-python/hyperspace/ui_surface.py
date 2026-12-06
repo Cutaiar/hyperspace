@@ -43,6 +43,7 @@ host reads as typing). Esc lets go.
 
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 from itertools import pairwise
 
@@ -60,6 +61,7 @@ SOURCE_MAX_H = 220.0                 # px of the panel, the source
 NUDGE, NUDGE_BIG = 1.0, 10.0         # px of the projector
 WELD_PX = 4.0                        # px of the projector: `dst` corners this near move as one
 SPLIT_MAX = 8
+SPLIT_W = 60.0                       # px of the panel, the split count's slider
 # the canvas's clear room past the window's edge on every side, a fraction of the window:
 # a handle is dragged or nudged no further, so it can always be picked again
 MARGIN = 0.12
@@ -422,8 +424,9 @@ def _keys(run, tag: str, s: Surface, e: Editing, size: tuple[int, int]) -> None:
 
 # ---------------------------------------------------------------- the pane
 
-def body(run, tag: str, k: int) -> None:
-    """The editor for the display `tag`, under its row."""
+def body(panel, run, tag: str, k: int) -> None:
+    """The editor for the display `tag`, under its row, drawn on `panel`: its sliders are
+    the panel's raw sliders (`Panel._raw_slider`)."""
     store = run.surfaces
     e = store.editing
     e.drawn = True
@@ -460,7 +463,7 @@ def body(run, tag: str, k: int) -> None:
         e.mode, e.picked, e.welded, e.adding = modes[mode], (), (), None
         e.points, e.gesture = (), ()
     if e.mode == "slices":
-        _slice_rows(run, tag, s, e, k)
+        _slice_rows(panel, run, tag, s, e, k)
         s = e.draft if e.draft is not None else store.get(tag)
         imgui.text_disabled("wall")
         _canvas(run, tag, s, e, k, size, "dst")
@@ -468,7 +471,7 @@ def body(run, tag: str, k: int) -> None:
         imgui.text_disabled("source")
         _canvas(run, tag, s, e, k, size, "src")
     elif e.mode == "warp":
-        _warp_rows(run, tag, s, e, k)
+        _warp_rows(panel, run, tag, s, e, k)
         s = e.draft if e.draft is not None else store.get(tag)
         _warp_canvas(run, tag, s, e, k, size)
     else:
@@ -483,7 +486,7 @@ def body(run, tag: str, k: int) -> None:
     _keys(run, tag, s, e, size)
     s = e.draft if e.draft is not None else store.get(tag)
     if e.mode == "masks":
-        _mask_rows(run, tag, s, e, k)
+        _mask_rows(panel, run, tag, s, e, k)
     e.marks = marks(s, e)
     e.card = surfaces.card_grid(s.slices[_sel(s, e)])
     if e.picked or e.points or e.adding is not None:
@@ -492,7 +495,7 @@ def body(run, tag: str, k: int) -> None:
     imgui.text_disabled(f"{size[0]} × {size[1]} px")
 
 
-def _slice_rows(run, tag: str, s: Surface, e: Editing, k: int) -> None:
+def _slice_rows(panel, run, tag: str, s: Surface, e: Editing, k: int) -> None:
     """The slice list, in draw order, and the selected slice's name, feather, solo and
     reset; add, duplicate, delete and split."""
     sel = _sel(s, e)
@@ -555,11 +558,8 @@ def _slice_rows(run, tag: str, s: Surface, e: Editing, k: int) -> None:
         _choose(run, tag, surfaces.with_slice(s, sel, replace(sl, name=name[:surfaces.MAX_NAME])))
         s = run.surfaces.get(tag)
         sl = s.slices[sel]
-    imgui.set_next_item_width(-1)
-    hit, f = imgui.slider_float(f"##surface.{k}.feather", sl.feather, 0.0, surfaces.MAX_FEATHER,
-                                "feather %.0f px")
-    if imgui.is_item_hovered():
-        ui.tooltip(TIP_SLICE_FEATHER)
+    hit, f = panel._raw_slider(f"surface.{k}.feather", sl.feather, 0.0, surfaces.MAX_FEATHER,
+                               "feather %.0f px", TIP_SLICE_FEATHER)
     if hit:
         e.draft = surfaces.with_slice(s, sel, replace(sl, feather=surfaces.clamp_feather(f)))
     if imgui.is_item_deactivated_after_edit() and e.draft is not None:
@@ -569,22 +569,29 @@ def _slice_rows(run, tag: str, s: Surface, e: Editing, k: int) -> None:
         ui.tooltip(TIP_SOLO)
     if hit:
         e.solo = solo
-    ui.beside(ui.chip_w("split", "across", "down") + 60.0)
+    ui.beside(ui.chip_w("split", "across", "down") + SPLIT_W)
     imgui.align_text_to_frame_padding()
     imgui.text_disabled("split in")
     if imgui.is_item_hovered():
         ui.tooltip(TIP_SPLIT)
     imgui.same_line()
-    imgui.set_next_item_width(60.0)
-    hit, n = imgui.slider_int(f"##surface.{k}.split", e.split, 2, SPLIT_MAX)
+    hit, n = panel._raw_slider(f"surface.{k}.split", e.split, 2, SPLIT_MAX, "%d", TIP_SPLIT,
+                               SPLIT_W)
     if hit:
-        e.split = int(n)
+        e.split = _whole(n, 2, SPLIT_MAX)
     for across, words in ((True, "across"), (False, "down")):
         ui.beside(ui.chip_w(words))
         if ui.chip(f"{words}##surface.{k}.split.{words}"):
             _choose(run, tag, surfaces.with_slices(s, surfaces.split(e.split, across)))
             e.slice, e.picked, e.welded = 0, (), ()
             return
+
+
+def _whole(v: float, lo: int, hi: int) -> int:
+    """A count slider's value as the count: the nearest whole number in `lo`..`hi`, `lo` for
+    no number. The slider is a raw (float) one, so a ⇧ fine drag moves the count a tenth as
+    fast."""
+    return min(max(round(v), lo), hi) if math.isfinite(v) else lo
 
 
 def _reorder(run, tag: str, s: Surface, e: Editing, i: int, j: int) -> None:
@@ -599,7 +606,7 @@ def _reorder(run, tag: str, s: Surface, e: Editing, i: int, j: int) -> None:
     e.picked, e.welded = (), ()
 
 
-def _mask_rows(run, tag: str, s: Surface, e: Editing, k: int) -> None:
+def _mask_rows(panel, run, tag: str, s: Surface, e: Editing, k: int) -> None:
     for m_i, m in enumerate(s.masks):
         imgui.align_text_to_frame_padding()
         imgui.text(f"mask {m_i + 1}")
@@ -612,11 +619,8 @@ def _mask_rows(run, tag: str, s: Surface, e: Editing, k: int) -> None:
             _choose(run, tag, surfaces.with_mask(s, m_i, None))
             e.picked = ()
             return
-        imgui.set_next_item_width(-1)
-        hit, f = imgui.slider_float(f"##surface.{k}.mask.{m_i}.feather", m.feather, 0.0,
-                                    surfaces.MAX_FEATHER, "feather %.0f px")
-        if imgui.is_item_hovered():
-            ui.tooltip(TIP_FEATHER)
+        hit, f = panel._raw_slider(f"surface.{k}.mask.{m_i}.feather", m.feather, 0.0,
+                                   surfaces.MAX_FEATHER, "feather %.0f px", TIP_FEATHER)
         if hit:
             e.draft = surfaces.with_mask(s, m_i, replace(m, feather=surfaces.clamp_feather(f)))
         if imgui.is_item_deactivated_after_edit() and e.draft is not None:
@@ -625,7 +629,7 @@ def _mask_rows(run, tag: str, s: Surface, e: Editing, k: int) -> None:
 
 # ---------------------------------------------------------------- the warp
 
-def _warp_rows(run, tag: str, s: Surface, e: Editing, k: int) -> None:
+def _warp_rows(panel, run, tag: str, s: Surface, e: Editing, k: int) -> None:
     """The selected slice's warp: **warp** with a size, or its cols, rows, curve and
     **clear warp**."""
     sel = _sel(s, e)
@@ -638,14 +642,13 @@ def _warp_rows(run, tag: str, s: Surface, e: Editing, k: int) -> None:
     for axis, n in (("cols", cols), ("rows", rows)):
         if axis == "rows":
             imgui.same_line()
-        imgui.set_next_item_width(half)
-        hit, v = imgui.slider_int(f"##surface.{k}.{axis}", n, 1, surfaces.MAX_CELLS, f"{axis} %d")
-        if imgui.is_item_hovered():
-            ui.tooltip(TIP_CELLS)
+        hit, v = panel._raw_slider(f"surface.{k}.{axis}", n, 1, surfaces.MAX_CELLS, f"{axis} %d",
+                                   TIP_CELLS, half)
         if imgui.is_item_activated() and g is not None:
             e.resizing = s
-        if hit:
-            size = (int(v), rows) if axis == "cols" else (cols, int(v))
+        v = _whole(v, 1, surfaces.MAX_CELLS)
+        if hit and v != n:
+            size = (v, rows) if axis == "cols" else (cols, v)
             if g is None:
                 e.cells = size
             else:

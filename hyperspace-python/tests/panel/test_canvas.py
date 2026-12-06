@@ -7,9 +7,10 @@ import itertools
 import json
 import time
 
+import frame_runs
 import numpy as np
 from support.graph_areas import drawn_ids
-from support.graphview import stacked, views
+from support.graphview import views
 from support.loadable import have_channels
 from support.media_channels import EIGHT
 from support.modulator_wiring import rig as wiring_rig
@@ -25,9 +26,9 @@ from hyperspace.fx import FxState
 from hyperspace.outputs import Switches
 from hyperspace.params import Registry, declare_nodes
 from hyperspace.routing import Binding
-from tools.migration.graphmigrate import wired_wiring
 
 from ._2 import build, every_file, node_mode_view, owner_of, pane_words, thru
+from ._3 import list_analyzer
 
 
 def test_every_wire_of_the_section_is_a_cable_on_the_canvas():
@@ -45,7 +46,7 @@ def test_every_wire_of_the_section_is_a_cable_on_the_canvas():
                                    {"from": "hands.1.layer", "to": "acid.2.image"},
                                    {"from": "acid.2", "to": "output.1.hands"}]})
     assert not spec.notes
-    g = G.build_graph(views(Switches()), wired_wiring(spec.wiring()), effects=("acid.2",))
+    g = G.build_graph(views(Switches()), spec.wiring(), effects=("acid.2",))
     view = graphview.build(Bindings(), Registry(), None, None, g, spec)
     wires = [c for c in view.cables if c.kind == "render" and not G.is_fixture_wire(c.ref)]
     assert [c.ref for c in wires] == list(spec.wires)
@@ -80,11 +81,11 @@ def test_an_unreached_node_is_drawn_faint_never_hidden(shell_rig):  # noqa: F811
                          "nodes": [{"kind": "effect", "file": "acid", "instance": 2}],
                          "wires": [{"from": "channel.a", "to": "acid.2.image"}]},
                         effects={"acid", "acid.2"})
-    g = G.build_graph(views(Switches()), wired_wiring(spec.wiring()), effects=("acid", "acid.2"))
+    g = G.build_graph(views(Switches()), spec.wiring(), effects=("acid", "acid.2"))
     assert "acid.2" not in g.nodes
     view = graphview.build(rig.router.table, rig.reg, rig.router, None, g, spec)
     n = view.node("render:acid.2")
-    assert n is not None and n.faint and n.area == graphview.MEDIA
+    assert n is not None and n.faint
     assert graphview.summary(n)[0] == graphview.REACHES_NOTHING
     assert any((c.src_port, c.dst_port) == ("rout:channel.a", "rin:acid.2/image")
                for c in view.cables if c.kind == "render")
@@ -104,8 +105,8 @@ def test_an_unreached_node_is_drawn_faint_never_hidden(shell_rig):  # noqa: F811
     assert "reaches nothing" not in groups
 
 
-def test_the_media_area_has_one_node_per_channel_the_patch_has(shell_rig, monkeypatch):  # noqa: F811
-    """The patch's channels are source nodes in the media area
+def test_the_canvas_has_one_node_per_channel_the_patch_has(shell_rig, monkeypatch):  # noqa: F811
+    """The patch's channels are source nodes
     (`render:channel.<c>`, kind `channel`, a picture out each, the channel's
     `media.<c>.*` params on it), and no other letter is; one the patch has is
     drawn, wired or not, filled or not, as any node of its section. A wire
@@ -115,8 +116,7 @@ def test_the_media_area_has_one_node_per_channel_the_patch_has(shell_rig, monkey
     have_channels(rig, EIGHT)
 
     view = build(rig)
-    media = [n for n in view.nodes if n.area == graphview.MEDIA]
-    chans = [n for n in media if n.id.startswith("render:channel.")]
+    chans = [n for n in view.nodes if n.id.startswith("render:channel.")]
     assert [n.id for n in chans] == [f"render:channel.{c}" for c in EIGHT]
     assert all(n.kind == "channel" and n.ports[0].id == f"rout:channel.{n.id[-1]}"
                for n in chans)
@@ -126,7 +126,6 @@ def test_the_media_area_has_one_node_per_channel_the_patch_has(shell_rig, monkey
     # a channel is the patch's own (no lock on its title), as a modifier or an LFO is
     assert not any(graphview.outside(n) for n in chans)
     assert not [n.id for n in view.nodes if n.kind in ("lfo", "modifier") and graphview.outside(n)]
-    assert graphview.AREAS.index(graphview.MEDIA) < graphview.AREAS.index(graphview.SCENE_AREA)
     lay = graphview.layout(view, collapsed=lambda nid: True)
     assert [n.id for n in chans if n.id in lay.nodes] == [n.id for n in chans]
     assert not hasattr(lay, "lines")
@@ -140,7 +139,7 @@ def test_the_media_area_has_one_node_per_channel_the_patch_has(shell_rig, monkey
         {"from": "channel.a", "to": "acid.1.aux"}, {"from": "acid.1", "to": "output.all.image"}]})
     assert not spec.notes
     declare_nodes(rig.reg, "composite", ["composite.1"])
-    g = G.build_graph(views(Switches()), wired_wiring(spec.wiring()), effects=("acid.1",))
+    g = G.build_graph(views(Switches()), spec.wiring(), effects=("acid.1",))
     assert {"channel.a", "channel.a(composite.1)"} <= set(g.nodes)
     view = graphview.build(rig.router.table, rig.reg, rig.router, None, g, spec)
     assert view.node("render:channel.a(composite.1)") is None       # one node per channel
@@ -148,7 +147,6 @@ def test_the_media_area_has_one_node_per_channel_the_patch_has(shell_rig, monkey
     assert {c.dst_port for c in froms} == {"rin:acid.1/aux", "rin:composite.1/under"}
     assert all(c.type == graphview.IMAGE for c in froms)
     assert not view.node("render:channel.a").idle
-    assert view.node("render:composite.1").area == graphview.EFFECTS_AREA
     assert owner_of(view, "composite.1.under_alpha") == "render:composite.1"
     wired = next(c for c in froms if c.dst_port == "rin:acid.1/aux")
     assert graphview.spec_name(wired.src_port, g) == ("channel.a", None)
@@ -175,10 +173,12 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     rig = shell_rig
     out1 = next(p.id for p in rig.reg if p.id.startswith("output.1."))
     rig.router.table.bindings.append(Binding("key:F9", out1, "toggle"))   # a setter onto it
-    g = thru(stacked(("acid.1", "palette.1")), ("acid.1", "palette.1", "fade.1", "trail.1"), Shows(),
-             Shows(scene=False, through=True), look="trail")
+    g = thru(frame_runs.section("acid.1", "palette.1", trail=2),
+             ("acid.1", "palette.1", "fade.1", "trail.1"), Shows(), Shows(picture=False, through=True))
+
     every_file(rig)
-    view = build(rig, g)
+    list_analyzer(rig.panel)
+    view = build(rig, g, rig.panel.devices)
     names = {n.id for n in view.nodes}
     # (output 2's hands through are a slot of each effect over a composite,
     # on the effect's own node; no end nor `fx` is drawn — none is a node)
@@ -199,7 +199,8 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     assert owner_of(view, out1) == "render:output.1"
     assert owner_of(view, "lfo.1.depth") == "lfo.1"
     assert owner_of(view, "tempo.bpm") == "group:tempo"
-    assert owner_of(view, "master.dyn") == "group:master"
+    assert owner_of(view, "band.ctl.dyn") == "group:band"   # the desk's analyzer controls
+    assert owner_of(view, "band.analyzer.dyn") is None      # an analyzer's own: its pane's
     # no render graph: the same params fall to their groups' nodes
     bare = build(rig)
     assert owner_of(bare, "shape.1.bright") == "group:view"
@@ -223,7 +224,7 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     assert graphview.home(view.node("render:output.1")) == graphview.META_SECTION
     # an LFO is the loadable patch's (a bank's membership is loadable patch content)
     assert graphview.home(view.node("lfo.1")) == graphview.PATCH_SECTION
-    assert graphview.home(view.node(graphview.ANALYZER)) == graphview.META_SECTION
+    assert graphview.home(view.node("device:analyzer")) == graphview.META_SECTION
     assert graphview.home(view.node("group:tempo")) == graphview.META_SECTION
 
     # the face shader's inputs belong on the pattern node: every `pattern.1.mod.k`
@@ -236,8 +237,8 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
                                    {"from": "scene", "to": "output.all.image"}]})
     assert not spec.notes
     if not any(b.target == "pattern.1.mod.3" for b in rig.router.table.bindings):
-        rig.router.table.add(Binding("lane:3", "pattern.1.mod.3", "push", 0.5))
-    g = G.build_graph(views(Switches()), wired_wiring(spec.wiring()))
+        rig.router.table.add(Binding("lane@analyzer:3", "pattern.1.mod.3", "push", 0.5))
+    g = G.build_graph(views(Switches()), spec.wiring())
     view = graphview.build(rig.router.table, rig.reg, rig.router, None, g, spec)
     mods = [p.id for p in rig.reg if p.group == "pattern" and ".mod." in p.id]
     assert mods == [f"pattern.1.mod.{k}" for k in range(8)]
@@ -259,8 +260,7 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     assert graphview.node_owner("composite.1.under_alpha") == "composite.1"
     assert graphview.node_owner("composite.2.under_alpha") == "composite.2"
 
-    # the new nodes sit in their areas: the pattern, a switch and the channels in
-    # the media, an effect the effects', All outputs the outputs'
+    # the pattern, a switch, a channel, an effect and All outputs are each a node
     spec = G.read_graph({"frame": "wired", "nodes": [{"kind": "switch"}],
                          "wires": [{"from": "shape.1", "to": "scene.geometry"},
                                    {"from": "scene", "to": "acid.1.image"},
@@ -270,15 +270,12 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
                         effects={"acid"})
     assert not spec.notes
     declare_nodes(rig.reg, "switch", ["switch.1"])
-    g = G.build_graph(views(Switches()), wired_wiring(spec.wiring()), effects=("acid.1",))
+    g = G.build_graph(views(Switches()), spec.wiring(), effects=("acid.1",))
     view = graphview.build(rig.router.table, rig.reg, rig.router, None, g, spec)
-    area = {n.id: n.area for n in view.nodes}
-    for nid in ("render:pattern.1", "render:switch.1", "render:channel.a"):
-        assert area[nid] == graphview.MEDIA, nid
-    assert area["render:scene"] == graphview.SCENE_AREA
-    assert area["render:acid.1"] == graphview.EFFECTS_AREA
-    assert area["render:output.all"] == graphview.OUTPUTS_AREA
-    assert "render:frame" not in area
+    ids = {n.id for n in view.nodes}
+    assert {"render:pattern.1", "render:switch.1", "render:channel.a", "render:scene",
+            "render:acid.1", "render:output.all"} <= ids
+    assert "render:frame" not in ids
     assert owner_of(view, "pattern.1.mix") == "render:pattern.1"
     assert owner_of(view, "pattern.1.media_alpha") == "render:pattern.1"
     assert owner_of(view, "switch.1.select") == "render:switch.1"
@@ -431,19 +428,18 @@ def test_an_expanded_node_folds_its_unpatched_ports_into_sections():
     assert graphview.sections(one) == [] and len(graphview.visible(one)) == 2
 
 
-def test_a_slung_wires_riser_runs_outside_its_node_and_takes_a_drop():
-    """A riser leaves the pin on the pin's side of the node, clear of its edge,
-    and ends on the corner pin; a point on it is on the wire for a drop."""
-    out = ui_graph.riser((190.0, 40.0), (180.0, 120.0), 0.0, 200.0)
-    assert out[0] == (190.0, 40.0) and out[-1] == (180.0, 120.0)
-    assert {x for x, _y in out[1:3]} == {200.0 + ui_graph.RISER_OUT}
-    into = ui_graph.riser((10.0, 40.0), (12.0, 120.0), 0.0, 200.0)
-    assert {x for x, _y in into[1:3]} == {-ui_graph.RISER_OUT}
+def test_a_drop_onto_a_wire_the_page_strokes_is_measured_along_its_points():
+    """A wire the page draws itself takes a drop anywhere along its points,
+    not along the curve the widget would have drawn between its pins."""
     view = graphview.View(cables=[graphview.VCable("c", "out:a", "mod:x", kind="route")],
                           pins={"out:a": ("n1", "a"), "mod:x": ("n2", "x")})
-    pins = {"out:a": out[0], "mod:x": (-300.0, 40.0)}
-    on_riser = (200.0 + ui_graph.RISER_OUT, 80.0)
-    assert graphview.cable_near(view, pins, on_riser, curves={"c": out}) is view.cables[0]
+    pins = {"out:a": (190.0, 40.0), "mod:x": (-300.0, 40.0)}
+    track = ui_graph.wire_path(ui_graph.TRACK, pins["out:a"], pins["mod:x"],
+                               [(0.0, 0.0, 200.0, 100.0), (-500.0, 0.0, -300.0, 100.0)])
+    over = min(track, key=lambda at: at[1])
+    assert over[1] < 0.0                                        # it passes over both nodes
+    assert graphview.cable_near(view, pins, over, curves={"c": track}) is view.cables[0]
+    assert graphview.cable_near(view, pins, over) is None
 
 
 def test_a_drop_where_two_wires_share_a_line_chooses_neither():

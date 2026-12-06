@@ -121,11 +121,12 @@ PAIR_SCHEME = "pair"
 # how far from rest an axis must travel to complete a learn
 LEARN_TRAVEL = 0.4
 
-# the sticks' default camera job (`steer`), each axis while no route
+# the sticks' default steering job (`steer`), each axis while no route
 # names it: the left stick orbits,
 # the right stick's Y zooms, its X rides the W planes' rate multipliers
 # (shape.1.rate.*W, the 4D spin) and the triggers ride depth4
-ORBIT_PER_S = 2.2     # shape.1.yaw / pitch, radians a second at full throw
+ORBIT_PER_S = 2.2     # the target's yaw / pitch, radians a second at full throw
+TARGET = "shape.1"    # `steer`'s default target: the node id of a patch's first shape
 ZOOM_OCTAVES_PER_S = 1.2
 W_PLANES = ("XW", "YW", "ZW")
 W_RATE_PER_S = 2.0    # rate units a second at full throw (a plane's default is 1×)
@@ -345,7 +346,7 @@ def named(source: str) -> str | None:
 # more `axis` lanes after the six above (`Pad.lanes`), named
 # ``<stick>.<compass>`` — ``axis:L.N`` up on the left stick, ``axis:R.SE``
 # down-right on the right — so a route reads them like any other lane, and
-# a route on one takes its stick off the camera job (`claims`).
+# a route on one takes its stick off the steering job (`claims`).
 #
 # Two readings of the same clock, per stick (`Pad.dial_modes`):
 #   petal  hard sectors: the sector the stick points into reads the whole
@@ -401,7 +402,7 @@ def dial(x: float, y: float, mode: str = "petal", held: int | None = None,
 
 def claims(lanes) -> set[int]:
     """The stick and trigger axes (AX_*) that routed `axis` lanes take off
-    the camera job: a lane of the six is its own axis; a dial lane takes
+    the steering job: a lane of the six is its own axis; a dial lane takes
     both of its stick's."""
     out = set()
     for i in lanes:
@@ -639,6 +640,13 @@ class Claims:
             self.usb = None
         if self.hub is not None:
             self.hub.release(pad)
+
+    def close(self) -> None:
+        """Stop the hid hub's scan thread and its readers, for the quit: a thread
+        left running into interpreter shutdown can hang the exit."""
+        hub, self.hub = self.hub, None
+        if hub is not None:
+            hub.close()
 
     def hid_hub(self):
         """The one hub every `hid` pad borrows from (pads.hid), made on
@@ -1337,14 +1345,17 @@ def ride_depth(p, octaves: float) -> None:
     p.nudge(1.0 + 0.05 * 2.0 ** (u + octaves) - p.base)
 
 
-def steer(pad, router, reg, dt: float, routed=None, scheme: str = "axis") -> None:
-    """The sticks' default camera job:
-    each axis **while no route names it** (`router.claimed("axis")`, an
-    `axis:LX` row takes its stick off the job) writes a relative move on
-    the base — the left stick orbits (`shape.1.yaw` / `pitch`), the right
-    stick's Y zooms about centre (`shape.1.scale`), its X rides the three W
-    planes' rates together (the 4D spin), the triggers ride depth4 in its
-    own log space (LT out, RT in). The pad's feel (`desk.pad.feel`,
+def steer(pad, router, reg, dt: float, routed=None, scheme: str = "axis",
+          target: str = TARGET) -> None:
+    """The sticks' default steering job, on the world object `target` names by
+    its node id: each axis **while no route names it**
+    (`router.claimed("axis")`, an `axis:LX` row takes its stick off the job)
+    writes a relative move on the base — the left stick turns its pose
+    (`<target>.yaw` / `.pitch`), the right stick's Y scales it about its
+    centre (`<target>.scale`), its X rides the three W planes' rates
+    together (a shape's 4D spin), the triggers ride a shape's depth4 in its
+    own log space (LT out, RT in). A param the target has not (a point
+    cloud's spin) is left alone. The pad's feel (`desk.pad.feel`,
     motion.py, `router.felt`) runs on the axis lanes first; off, they are
     read as they are. `reg` is the parameter registry (`reg["shape.1.yaw"]`,
     duck-typed); nothing here imports the package. Nothing while no pad
@@ -1369,19 +1380,25 @@ def steer(pad, router, reg, dt: float, routed=None, scheme: str = "axis") -> Non
         return 0.0 if ax in routed else v
     lx = free(AX_LX, axis(AX_LX))
     ly = free(AX_LY, axis(AX_LY))
-    if lx:
-        reg["shape.1.yaw"].nudge(lx * ORBIT_PER_S * dt)
-    if ly:
-        reg["shape.1.pitch"].nudge(ly * ORBIT_PER_S * dt)
+    def param(key: str):
+        try:
+            return reg[f"{target}.{key}"]
+        except KeyError:
+            return None
+    if lx and (p := param("yaw")) is not None:
+        p.nudge(lx * ORBIT_PER_S * dt)
+    if ly and (p := param("pitch")) is not None:
+        p.nudge(ly * ORBIT_PER_S * dt)
     zoom_v = free(AX_RY, axis(AX_RY))
-    if zoom_v:
-        reg["shape.1.scale"].scale(2.0 ** (-zoom_v * ZOOM_OCTAVES_PER_S * dt))
+    if zoom_v and (p := param("scale")) is not None:
+        p.scale(2.0 ** (-zoom_v * ZOOM_OCTAVES_PER_S * dt))
     # right-stick X rides the three W planes' rates together (the 4D
     # spin): right speeds them up, left slows them through 0 into reverse
     w_v = free(AX_RX, axis(AX_RX))
     if w_v:
         for plane in W_PLANES:
-            reg[f"shape.1.rate.{plane}"].nudge(w_v * W_RATE_PER_S * dt)
+            if (p := param(f"rate.{plane}")) is not None:
+                p.nudge(w_v * W_RATE_PER_S * dt)
     d4 = free(AX_RT, trigger(AX_RT)) - free(AX_LT, trigger(AX_LT))
-    if d4:
-        ride_depth(reg["shape.1.depth4"], d4 * DEPTH_OCTAVES_PER_S * dt)
+    if d4 and (p := param("depth4")) is not None:
+        ride_depth(p, d4 * DEPTH_OCTAVES_PER_S * dt)

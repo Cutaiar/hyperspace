@@ -13,9 +13,9 @@ would otherwise swallow it into the hot-reload toast).
 --bands feeds the analyser a synthetic signal — a kick, a
 sweeping tone, hat bursts — with the audio engine switched on, so the
 spectrogram fills and the legacy routes run live; adds a lane → band
-route so the editor's ghost and the matrix's live bars show; and shoots
-the analyzer page (as analyzer-editor.png) and the routing page after
-the history ring has filled.
+route so the matrix's live bars show; and shoots the default analyzer's
+pane on GRAPH (its node selected, as analyzer-editor.png) and the routing
+page after the meters have settled.
 --hands moves two synthetic hands — no SDK — through a
 HandsIO on the app's own setup and shoots the HANDS page into
 docs/plans/assets/08-hands/.
@@ -54,7 +54,7 @@ if HANDS:
 elif BANDS:
     # the ring holds 4 s of frame time: settle long enough to fill it
     SETTLE = 600
-    schedule = [(PAGE_KEYS.index("analyzer"), "analyzer-editor"),
+    schedule = [(PAGE_KEYS.index("graph"), "analyzer-editor"),
                 (PAGE_KEYS.index("routing"), "routing")]
 else:
     schedule = list(enumerate(PAGE_KEYS))
@@ -131,6 +131,10 @@ def draw(self, dt, fps):
     n = state["frame"]
     k = min(n // SETTLE, len(schedule) - 1)
     self.reg["ui.page"].set(schedule[k][0])
+    if BANDS and schedule[k][1] == "analyzer-editor" and n % SETTLE == 0:
+        lst = self.audio.controls()
+        if lst is not None:
+            self.select_graph_node(f"device:{lst.id}")
     if HANDS and self.hand_settings is not None:
         if not isinstance(getattr(self.hands, "source", None), SynthHands):
             if self.hands is not None:      # [hands] enabled: drop the real tracker,
@@ -159,13 +163,16 @@ def draw(self, dt, fps):
     if BANDS:
         a = self.audio
         if not a.on:
-            a.on = True                       # no stream: step() just runs the chain
-            a.chain.warm = 0
+            # no stream: the frame's step reads what is pushed into the ring
+            a._attach("mix", "synth", a.sr)
+            lst = a.controls()
+            if lst is not None:
+                lst.chain.warm = 0
             r = state["router"]
-            if r is not None:
-                r.table.add(Binding("lane:1", "shape.1.speed", "push", 0.25))
+            if r is not None and lst is not None:
+                r.table.add(Binding(f"lane@{lst.id}:1", "shape.1.speed", "push", 0.25))
                 self.router = r
-        a.analyser.feed(synth(state["t"], int(a.rate / 60) + 64, a.rate))
+        a._bus.push(synth(state["t"], int(a.rate / 60) + 64, a.rate))
         state["t"] += 1 / 60
     try:
         _draw(self, dt, fps)

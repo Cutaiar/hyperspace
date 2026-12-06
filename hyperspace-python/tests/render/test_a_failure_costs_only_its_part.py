@@ -5,8 +5,10 @@ from __future__ import annotations
 from types import SimpleNamespace
 from types import SimpleNamespace as NS
 
+import frame_runs
 import numpy as np
 import pytest
+from support.analyzer import engine
 from support.faces_view import faces_view
 from support.ghost import tracker
 from support.outputs import (
@@ -27,8 +29,6 @@ from wiredframe import Thru
 from hyperspace import ghost as G
 from hyperspace import outputs as O
 from hyperspace import render
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.fx import FxState
 from hyperspace.hands import HandSettings, HandsIO
@@ -64,8 +64,7 @@ def frame(ctx, *, src=None, on=True, alpha=1.0, fx: FxState | None = None, frame
     f = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H), 4)])
     r = renderer or Renderer(ctx, fx=fx)
     if renderer is None and fx is not None:      # its run, as a load lands it
-        from tools.migration.graphmigrate import wiring_of
-        r.wiring = wiring_of(fx)
+        r.wiring = frame_runs.of_fx(fx)
     r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = on, alpha
     r.hands_source = src
     s = faces_view(nodes={SHAPE: ShapeState.at(ang=list(VIEW["ang"]), yaw=VIEW["yaw"],
@@ -190,7 +189,7 @@ def test_a_face_pass_that_raises_leaves_the_frame_and_the_window_bound(ctx):
     r = carded(Renderer(ctx, fx=aimed("plasma")), c)
 
     def broken(*a, **k):
-        r.face_pic.fbo.use()                         # mid-chain: its own framebuffer bound,
+        r.face_pics["shape.1"].fbo.use()                         # mid-chain: its own framebuffer bound,
         ctx.disable(moderngl.BLEND)                  # blending off
         raise RuntimeError("the chain broke")
 
@@ -208,7 +207,7 @@ def test_a_face_pass_that_raises_leaves_the_frame_and_the_window_bound(ctx):
 
     def once(*a, **k):
         r.draw_posed = real
-        assert r._pic is r.face_pic.tex              # the picture was handed over…
+        assert r._pic is r.face_pics["shape.1"].tex              # the picture was handed over…
         raise RuntimeError("one bad frame")
 
     r.draw_posed = once
@@ -402,13 +401,13 @@ def test_a_raising_view_falls_back_to_its_ground_and_the_rest_are_drawn(ctx, mon
 
     from hyperspace.fx import FxChain
 
-    want_hands = run(ctx, rig(ctx, dim=0.5), views(ctx, S_(scene=False)))[0]
+    want_hands = run(ctx, rig(ctx, dim=0.5), views(ctx, S_(picture=False)))[0]
     r = rig(ctx, dim=0.5)
     with monkeypatch.context() as m:
         # the frame's effects run one pass each (`FxChain.run_one`)
         m.setattr(FxChain, "run_one",
                   lambda self, *a: (_ for _ in ()).throw(RuntimeError("chain")))
-        broken, hands_only = run(ctx, r, (vs := views(ctx, S_(), S_(scene=False))))
+        broken, hands_only = run(ctx, r, (vs := views(ctx, S_(), S_(picture=False))))
         assert vs[0].error == "shown(warp.1): RuntimeError: chain" and vs[1].error == ""
         assert np.array_equal(broken, want_hands) and np.array_equal(hands_only, want_hands)
         win = fbo(ctx)
@@ -456,8 +455,8 @@ class FakeBackend:
 
 
 def _registry():
-    chain = Analyzer(Analyser())
-    return build_registry(faces_view(), Control(chain), SimpleNamespace(chain=chain))
+    audio, _ = engine()
+    return build_registry(faces_view(), Control(audio), audio)
 
 
 def test_backend_error_is_reported_not_raised():
@@ -587,7 +586,6 @@ def test_every_exit_of_draw_outputs_leaves_the_window_bound(ctx, case):
     delay taking a picture every 2 frames, a trail of them added on the
     scene), and as the viewport changes size; the next frame reaches the
     window."""
-    from hyperspace.graph import Wiring
 
     if case == "raise":
         win = window(ctx)
@@ -614,7 +612,7 @@ def test_every_exit_of_draw_outputs_leaves_the_window_bound(ctx, case):
     elif case == "cadence":
         win = window(ctx)
         r = Renderer(ctx)
-        with_echoes(r, Wiring())
+        with_echoes(r, frame_runs.section())
         s = _history_view()
         prev = None
         for k in range(3):
@@ -635,7 +633,7 @@ def test_every_exit_of_draw_outputs_leaves_the_window_bound(ctx, case):
             f.use()
             ctx.viewport = (0, 0, w, h)
             r.draw(s, w, h)
-            assert r.scene.size == (w, h) and r.scene.tex.size == (w, h)
+            assert r.scene_pass_of("scene").target.size == (w, h) and r.scene_pass_of("scene").target.tex.size == (w, h)
             assert ctx.fbo is f, "draw must leave the target bound"
             f.release()
         assert ctx.error == "GL_NO_ERROR"

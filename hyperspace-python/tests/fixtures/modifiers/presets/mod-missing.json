@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/20",
+ "schema": "hyperspace.loadable/24",
  "name": "MOD MISSING",
  "note": "plan 28 N1's fixture preset: a route onto mod:3, which no modifier publishes, beside one onto mod:1, which one does",
  "values": {},
@@ -8,7 +8,7 @@
   {"source": "mod:1", "target": "shape.1.speed", "op": "push", "value": 0.5}
  ],
  "modifiers": [
-  {"id": "mod.1", "kind": "curve", "in": ["lane:0"], "shape": 0.5}
+  {"id": "mod.1", "kind": "curve", "in": ["lane@analyzer:0"], "shape": 0.5}
  ],
  "desk": [],
  "macros": {},

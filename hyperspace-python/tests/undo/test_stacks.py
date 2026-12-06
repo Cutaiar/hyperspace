@@ -17,20 +17,27 @@ from undo._2 import pointed, stacks  # noqa: F401
 PANEL_HANDLES = ("reg", "view", "renderer", "router", "learn", "undo", "lfos", "envs", "seq")
 
 
-def test_there_are_three_stacks_and_they_watch_apart(stacks):
+def test_each_deck_the_meta_controller_and_each_analyzer_have_a_stack_and_watch_apart(stacks):
     """A deck's stack holds the loadable patch's params, the meta controller's the meta
-    params: every watched param is on exactly one layer's."""
+    params, an analyzer device's its own settings: every watched param is on exactly one
+    layer's."""
     rig = stacks
     one, two, meta = rig.meta.stacks
     assert (one, two, meta) == (rig.one.undo, rig.two.undo, rig.meta.undo)
     assert len({id(one), id(two), id(meta)}) == 3
+    rig.meta.device_undo.audio = rig.r.audio
+    rig.meta.device_undo.tick(rig.r.t)
+    assert set(rig.meta.device_undo.stacks) == {"analyzer"}
+    d = {p.id for p in rig.meta.device_undo.stacks["analyzer"]._params()}
+    assert d and all(i.startswith("band.analyzer.") for i in d)
     m = {p.id for p in meta._params()}
+    assert not d & m
     for u, deck in ((one, rig.one), (two, rig.two)):
         ids = {p.id for p in u._params()}
         assert ids and all(part_of(deck.reg[i]) == "patch" for i in ids)
-        assert not ids & m
+        assert not ids & m and not ids & d
         # (between them, every watched param of the deck: nothing fell through)
-        assert ids | m == {p.id for p in deck.reg if undo.watched(p)}
+        assert ids | m | d == {p.id for p in deck.reg if undo.watched(p)}
     assert all(part_of(rig.reg[i]) != "patch" for i in m)
     assert meta.reg is rig.one.meta_reg and meta.table.table is rig.one.meta_table
 
@@ -86,8 +93,8 @@ def test_cmd_z_takes_back_only_the_panels_decks_edit(stacks, scenario):
 def _many_writes_are_one_step_named_from_the_difference(rig):
     """Many writes of a meta param inside the settle time are one step, named from the
     difference. Both decks hold the param by reference, so both see it go back."""
-    p, m = rig.reg["master.gain"], rig.meta.undo
-    assert rig.two.reg["master.gain"] is p
+    p, m = rig.reg["desk.slew"], rig.meta.undo
+    assert rig.two.reg["desk.slew"] is p
     was = p.base
     for k in range(20):
         p.set(was + 0.01 * (k + 1))
@@ -101,23 +108,23 @@ def _many_writes_are_one_step_named_from_the_difference(rig):
     assert p.base != was
 
 
-def _the_hands_feel_and_the_master_fader_are_a_step_each(rig):
+def _the_hands_feel_and_the_desk_slew_are_a_step_each(rig):
     m = rig.meta.undo
-    smooth, gain = rig.reg["hands.smooth"], rig.reg["master.gain"]
-    was = (smooth.base, gain.base)
+    smooth, slew = rig.reg["hands.smooth"], rig.reg["desk.slew"]
+    was = (smooth.base, slew.base)
     smooth.step(3)
     go(rig)
-    gain.step(-2)
+    slew.step(2)
     go(rig)
-    assert len(m.stack) == 2 and (smooth.base, gain.base) != was
+    assert len(m.stack) == 2 and (smooth.base, slew.base) != was
     assert rig.one.undo.stack == [] and rig.two.undo.stack == []
     m.undo()
     m.undo()
-    assert (smooth.base, gain.base) == was
+    assert (smooth.base, slew.base) == was
 
 
 @pytest.mark.parametrize("scenario", [_many_writes_are_one_step_named_from_the_difference,
-                                      _the_hands_feel_and_the_master_fader_are_a_step_each],
+                                      _the_hands_feel_and_the_desk_slew_are_a_step_each],
                          ids=lambda f: f.__name__.strip("_"))
 def test_a_meta_param_gesture_is_one_step_on_the_meta_stack_only(stacks, scenario):
     here_is_meta(stacks)
@@ -146,7 +153,7 @@ def test_undo_in_a_meta_section_never_moves_a_deck(stacks, which):
     here_is_meta(rig)
     rig.reg["edit.undo"].fire()                        # the deck had the focus: latched
     assert p.base != was
-    rig.reg["master.gain"].step(1)                     # one change here opens it
+    rig.reg["desk.slew"].step(1)                       # one change here opens it
     go(rig)
     rig.reg["edit.undo"].fire()
     rig.reg["edit.undo"].fire()
@@ -267,7 +274,7 @@ def test_a_players_step_the_controller_refuses_is_said_and_stays(stacks):
     meta.presence = None
     rig.inside["meta"] = True
 
-    rig.reg["master.gain"].step(2)                     # a setting, newer than the move
+    rig.reg["desk.slew"].step(2)                       # a setting, newer than the move
     go(rig)
     assert next(s.label for s in m.stack) == "pad to player 2" and len(m.stack) == 2
     steps = list(m.stack)

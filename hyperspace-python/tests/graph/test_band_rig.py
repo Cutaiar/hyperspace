@@ -16,7 +16,7 @@ from hyperspace.audio import AudioEngine, Bus
 from hyperspace.control import Control
 from hyperspace.devices import DeviceRegistry
 from hyperspace.library import LOADABLE
-from hyperspace.params import build_registry
+from hyperspace.params import build_registry, declare_nodes
 from hyperspace.routing import Binding, Bindings, Router
 from hyperspace.routing_sources import Sources
 from hyperspace.view import ViewState
@@ -86,7 +86,7 @@ def test_the_rehearsal_listens_to_one_blackhole_and_stereo_inserts_sum_to_unity(
         assert sum(g for _, g in by[who]["taps"]) == pytest.approx(1.0)
     taken = [c for chans in bandrig.REHEARSAL.values() for c in chans]
     assert len(taken) == len(set(taken)) and max(taken) <= 16, "no insert shares a channel"
-    assert all(c % 2 == 1 for chans in bandrig.REHEARSAL.values() if len(chans) == 2 for c in chans[:1]), "a pair is aligned"
+    assert all(chans[0] % 2 == 1 for chans in bandrig.REHEARSAL.values() if len(chans) == 2), "a stereo insert is on an aligned pair"
     assert bandrig.group_doc(rehearse=True)["name"] != bandrig.group_doc()["name"]
 
 
@@ -103,7 +103,10 @@ def test_the_soundchecks_level_sums_taps_and_says_when_a_channel_is_missing():
 def test_each_target_has_one_player_and_each_player_their_own_params():
     targets = Counter(t for _, _, t, _, _ in bandrig.ROUTES)
     assert [t for t, n in targets.items() if n > 1] == [], "a target has one performer"
-    reg = build_registry(ViewState(), Control(AudioEngine().chain), AudioEngine())
+    eng = AudioEngine()
+    reg = build_registry(ViewState(), Control(eng), eng)
+    declare_nodes(reg, "shape", [f"shape.{n}" for n in range(1, 6)])
+    declare_nodes(reg, "instances", ["instances.1"])
     for who, lane, target, depth, _ in bandrig.ROUTES:
         assert target in reg and reg[target].modulatable, target
         assert 0 <= lane < LANES and depth != 0
@@ -133,6 +136,21 @@ def test_the_look_loads_with_every_row_and_its_bases(rig):
         f"lane@{who}:{lane}" for who, lane, *_ in bandrig.ROUTES}
     assert rig.reg["shape.1.faces"].value is True
     assert rig.reg["shape.1.faces_opacity"].value == pytest.approx(0.15)
+
+
+def test_each_player_has_a_shape_of_their_own_and_the_backing_has_the_copies():
+    look = bandrig.look_doc()
+    wires = {(w["from"], w["to"]) for w in look["graph"]["wires"]}
+    assert {(f"shape.{n}", "scene.geometry") for n in range(1, 5)} <= wires
+    assert ("shape.5", "instances.1.geometry") in wires and ("instances.1", "scene.geometry") in wires
+    forms = [look["values"][f"shape.{n}.form"] for n in range(1, 6)]
+    assert len(forms) == len(set(forms)), "no two shapes are the same polytope"
+    owner = {}
+    for who, _, target, _, _ in bandrig.ROUTES:
+        owner.setdefault(target.split(".")[0] + "." + target.split(".")[1], set()).add(who)
+    assert owner["shape.1"] == {"kick", "snare", "room-l", "room-r"}
+    assert [owner[f"shape.{n}"] for n in (2, 3, 4)] == [{"bass"}, {"gtr"}, {"vox"}]
+    assert owner["instances.1"] == {"fl-mix", "fl-drums", "fl-bass", "fl-lead"}
 
 
 def _tone(k: int, freqs, amp: float) -> np.ndarray:
@@ -173,7 +191,9 @@ def _live_rig(rehearse: bool = False):
             eng.attach_bus(e["role"], buses[e["role"]])
         else:
             eng.add_analyzer(e["role"], e["source"], e["taps"], e["name"])
-    reg = build_registry(ViewState(), Control(eng.chain), eng)
+    reg = build_registry(ViewState(), Control(eng), eng)
+    declare_nodes(reg, "shape", [f"shape.{n}" for n in range(1, 6)])
+    declare_nodes(reg, "instances", ["instances.1"])
     for pid, v in look["values"].items():
         reg[pid].set(v)
     src = Sources()
@@ -201,7 +221,7 @@ def test_a_player_moves_their_own_params_and_nobody_elses(who, rehearse):
             bus.push(block)
         eng.step(DT)
         eng.publish(src)
-        router.modulate(None, DT)
+        router.modulate(DT)
         reg.apply()
         for pid, v in base.items():
             if abs(reg[pid].value - v) > 1e-6 * max(1.0, abs(v)):

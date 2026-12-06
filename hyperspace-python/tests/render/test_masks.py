@@ -21,7 +21,6 @@ from hyperspace import graph as G
 from hyperspace import media_tex, view
 from hyperspace.outputs import Switches, View
 from hyperspace.view import SHAPE, MatteState, ShapeState, ViewState
-from tools.migration.graphmigrate import wired_wiring
 
 moderngl = pytest.importorskip("moderngl")
 
@@ -151,7 +150,7 @@ def test_a_keyed_picture_keeps_its_alpha_through_an_effect(ctx):
              ("composite.1", "output.all.image"))
 
     def red(keys):
-        r.wiring = wired_wiring(G.read_graph(_section(keys, wires, nodes)).wiring())
+        r.wiring = G.read_graph(_section(keys, wires, nodes)).wiring()
         # (level 0.2: the card's dark-grey ground, ~0.08, all clear)
         s = view.ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False),
                                   "testcard.1.key": view.KeyState(level=0.2)})
@@ -213,7 +212,7 @@ def test_a_keyed_effect_lets_the_scene_through_its_black(ctx):
              ("composite.1", "output.all.image"))
 
     def drawn(keys):
-        r.wiring = wired_wiring(G.read_graph(_section(keys, wires, nodes)).wiring())
+        r.wiring = G.read_graph(_section(keys, wires, nodes)).wiring()
         (pic,) = _draw(ctx, r, _shape(), size=(96, 64), frames=2)
         return pic
 

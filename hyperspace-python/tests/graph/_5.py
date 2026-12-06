@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace as NS
 
+import frame_runs
 from imgui_bundle import imgui
 from support.graph_edit import _section
 from support.graphview import views
@@ -39,9 +40,9 @@ def two_cable_rig(rig):
     300-400, output.all at 600."""
     from support.loadable import put
 
-    put(rig.lib.home, "Two", schema="hyperspace.preset/7", graph=_section(
+    put(rig.lib.home, "Two", graph=frame_runs.as_saved(_section(
         *FRAME0, ("scene", "acid.1.image"), ("acid.1", "output.all.image"),
-        nodes=[{"kind": "effect", "file": "wobble", "instance": 2}]))
+        nodes=[{"kind": "effect", "file": "wobble", "instance": 2}])))
     rig.lib.load("loadable", "Two")
     gs = rig.lib.loaded_patch.graph
     rig.panel.renderer = NS(_graph=G.build_graph(views(Switches()), gs.spec.wiring(),
@@ -49,6 +50,7 @@ def two_cable_rig(rig):
     frame(rig.panel, "graph")
     st = ui_graph._state(rig.panel)
     st["pin_xy"] = {}                       # only these three nodes' stubs are drawn
+    st["curves"] = {}                       # each wire runs pin to pin, as placed
     for nid, x in {"render:scene": 0.0, "render:acid.1": 300.0,
                    "render:output.all": 600.0}.items():
         st["pin_xy"][graphview.stub_out(nid)] = (x + 100.0, 0.0)
@@ -64,7 +66,7 @@ def drag_rig(rig, monkeypatch, *pairs, nodes=(), effects=("acid", "wobble.2"), o
     place (canvas units) when given. Returns (the section, the probe)."""
     from support.loadable import put
 
-    put(rig.lib.home, "Drag", schema="hyperspace.preset/7", graph=_section(*pairs, nodes=nodes),
+    put(rig.lib.home, "Drag", graph=frame_runs.as_saved(_section(*pairs, nodes=nodes)),
         **({"layout": layout} if layout else {}))
     rig.lib.load("loadable", "Drag")
     gs = rig.lib.loaded_patch.graph

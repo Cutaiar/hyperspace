@@ -1,0 +1,132 @@
+"""An instancing node's panel: everything its copies are, in the side pane
+while an `instances.<n>` is selected on the canvas (`ui_graph._node_side`,
+under the name line).
+
+Its one section, `copies` (`SECTIONS`), the instances group's preset strip
+in its header: what the copies are of (the geometry wired into it), the
+count and Fit, and with more than one the layout and the motion, the
+motion's amplitude and rate while it moves, the spacing, a lattice's
+perspective while it is a lattice, and where the motion is in its turn;
+then any other param the node has under a header of its own, so the panel
+shows every one of the node's params.
+
+Every value is read through the registry by its id, never off the deck's
+render state. On the kit (`ui_fields`) where it is there; else the stock
+widgets, one row per param.
+"""
+
+from __future__ import annotations
+
+from imgui_bundle import imgui
+
+from . import field, ui, ui_fields, ui_kit
+from .params import INSTANCES_GROUP, INSTANCES_KEYS, Kind
+
+COPIES = "copies"
+OTHER = "other"          # the header over a param of the node no section names
+# (title, the registry group whose preset strip heads it)
+SECTIONS: tuple[tuple[str, str | None], ...] = ((COPIES, INSTANCES_GROUP),)
+
+
+def ids(node: str) -> dict[str, tuple[str, ...]]:
+    """Instancing node `node`'s sections' param ids, by section title."""
+    return {COPIES: tuple(f"{node}.{k}" for k in INSTANCES_KEYS)}
+
+
+def value(panel, pid: str) -> float:
+    """`pid`'s effective value: what the copies are now."""
+    return float(panel.reg[pid].value)
+
+
+def of_line(into: str | None) -> str:
+    """What the copies are of, in words: the geometry wired into the node."""
+    return (f"copies of {into}" if into
+            else "copies of nothing: wire a shape or a point cloud into its geometry")
+
+
+def spec(panel, node: str) -> list:
+    """The copies' form, as `ui_fields.rows` takes it: their rows past the
+    count only with more than one, the motion's amplitude and rate only
+    while they move, a lattice's perspective only for a lattice."""
+    fh = ui_fields.slider_h()
+    pid = lambda k: f"{node}.{k}"
+    out: list[list] = [[(pid("count"), fh, 2.0), (pid("fit"), fh, 1.0)]]
+    if value(panel, pid("count")) > 1:
+        # a select under its label: as tall as `ui_fields.labelled` draws it
+        out.append([(p, ui_fields.labelled_h(panel, p))
+                    for p in (pid("layout"), pid("motion"))])
+        if int(value(panel, pid("motion"))):
+            out.append([(pid("amplitude"), fh), (pid("rate"), fh)])
+            out.append([(pid("phase"), fh)])
+        if field.is_3d(int(value(panel, pid("layout")))):
+            out.append([(pid("spacing"), fh), (pid("perspective"), fh)])
+        else:
+            out.append([(pid("spacing"), fh)])
+    return out
+
+
+def cells(form_spec) -> list[str]:
+    """The param ids a form draws, in its order."""
+    return [c[0] for row in form_spec for c in row if c is not None]
+
+
+def draw(panel, node: str, pids, into: str | None = None, title: str = "") -> None:
+    """Instancing node `node`'s section (`SECTIONS`), then any of `pids` —
+    the node's param ids — that no section names, under `OTHER`, all inside
+    a group titled `title` (the node's name; its params' labels drop it).
+    `into`: the geometry wired into it, said under the section's head."""
+    with ui_fields.group(title):
+        _draw(panel, node, pids, into)
+
+
+def _draw(panel, node: str, pids, into: str | None) -> None:
+    reg = panel.reg
+    kit = ui_kit.ready()
+    for title, group in SECTIONS:
+        if not any(pid in reg for pid in ids(node)[title]):
+            continue
+        imgui.spacing()
+        panel._section(title, group)
+        imgui.push_text_wrap_pos(0.0)          # (the pane's width: long lines wrap)
+        imgui.text_disabled(of_line(into))
+        imgui.pop_text_wrap_pos()
+        form = [[c for c in row if c[0] in reg] for row in spec(panel, node)]
+        form = [row for row in form if row]
+        if kit:
+            k = ui_kit.begin(panel)
+            with ui_kit.mod("uictx").chrome(k):
+                ui_fields.form(panel, k, form, lambda key, r, k=k: _cell(panel, k, node, key, r))
+        else:
+            for pid in cells(form):
+                _stock(panel, pid)
+    named = {pid for t in ids(node).values() for pid in t}
+    rest = [pid for pid in pids if pid not in named and pid in reg]
+    if rest:
+        imgui.spacing()
+        panel._section(OTHER)
+        for pid in rest:
+            _stock(panel, pid)
+
+
+def _cell(panel, k, node: str, key: str, rect) -> None:
+    if key == f"{node}.fit":                # beside the count: on the count's slider row
+        x, y, w, h = rect
+        sh = ui.FIELD_ROW_H
+        ui_fields.switch(panel, k, key, (x, y + h - sh - (ui.FIELD_SLIDER_H - sh) / 2, w, sh))
+    elif key in (f"{node}.amplitude", f"{node}.rate"):    # two to a row
+        ui_fields.knob_field(panel, k, key, rect)
+    else:
+        ui_fields.labelled(panel, k, key, rect)
+
+
+def _stock(panel, pid: str) -> None:
+    """One param as the stock widget for its kind, without the kit."""
+    kind = panel._real(panel.reg[pid]).kind
+    if kind is Kind.CONTINUOUS:
+        panel._slider(pid)
+    elif kind is Kind.TOGGLE:
+        panel._check(pid)
+    elif kind is Kind.ENUM:
+        panel._combo(pid, -1)
+    else:
+        panel._button(pid)

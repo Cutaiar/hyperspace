@@ -273,13 +273,13 @@ def test_the_system_page_has_one_line_per_device_and_a_raising_status_is_a_line(
 
 def test_the_patchs_wanted_devices_are_its_own_rows_in_words():
     # only the loadable's rows count: a meta row, a disabled row and the
-    # built-in schemes are no device's
+    # built-in schemes are no device's; an analyzer's lane is that analyzer's
     t = table_of(Binding("cc:0:48", "shape.1.bright", "abs", layer="preset"),
                  Binding("cc:0:49", "shape.1.bright", "abs", layer="global"),
                  Binding("cc:0:50", "shape.1.bright", "abs"),
                  Binding("pad:S", "shape.1.faces", "toggle"),
                  Binding("key:B", "shape.1.faces", "toggle"),
-                 Binding("lane:0", "view.zoom", "push", 0.5),
+                 Binding("lane@analyzer:0", "view.zoom", "push", 0.5),
                  Binding("lfo:0", "view.zoom", "push", 0.5),
                  Binding("env:0", "view.zoom", "push", 0.5),
                  Binding("seq:0", "view.zoom", "push", 0.5),
@@ -287,7 +287,8 @@ def test_the_patchs_wanted_devices_are_its_own_rows_in_words():
                  Binding("axis:LX", "view.spin", "push", 0.5, enabled=False))
     t.modifiers = (modifiers.Modifier("mod.1", "smooth", ("hand:left.x",)),)
     ws = devices.wants(t, None)
-    assert [(w.role, w.rows) for w in ws] == [("apc40", ("K1",)), ("leap", ("left hand x",))]
+    assert [(w.role, w.rows) for w in ws] == [("apc40", ("K1",)), ("analyzer", ("analyzer 1",)),
+                                              ("leap", ("left hand x",))]
     # the same knob on two params is one control
     t2 = table_of(Binding("cc:0:48", "shape.1.bright", "abs", layer="preset"),
                   Binding("cc:0:48", "view.zoom", "abs", layer="preset"))

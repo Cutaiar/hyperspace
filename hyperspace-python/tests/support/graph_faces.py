@@ -4,18 +4,16 @@ what it drew."""
 
 from __future__ import annotations
 
-from dataclasses import replace
-
+import frame_runs
 import numpy as np
 import pytest
 
+from hyperspace import graph as G
 from hyperspace.media.channels import MediaState
 from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
 from hyperspace.view import SHAPE, ShapeState
 from support.faces_view import faces_view
-from tools.migration import oldsection as O
-from tools.migration.graphmigrate import wired_wiring
 
 from .media_channels import EIGHT
 
@@ -92,12 +90,9 @@ def _empty(**kw):
                                   **nodes})
 
 
-def _renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values=None,
-              history=False):
-    """A renderer over `media` whose wiring is the section `pairs` says (a
-    run's head always: the section as a load lands it). `history`: the
-    look-back records the backdrop (the capture wire the
-    migration writes for `backdrop.history`, not laid on per frame)."""
+def _renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values=None):
+    """A renderer over `media` whose wiring is the factory frame with
+    `pairs` wired over it and `nodes` declared (`frame_runs.over`)."""
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
@@ -108,14 +103,11 @@ def _renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values=None,
         st.set_instances(instances)
     for name, v in (values or {}).items():
         st.values[name if "." in name else f"{name}.1"].update(v)
-    # `pairs` in today's names; the section they are laid into is in the
-    # words before the wired frame, where the shape's faces were `shape.faces`
-    old = [(a, "shape.faces" if b == "shape.1.faces" else b) for a, b in pairs]
-    spec = O.read(section(("frame", "fx.image"), *old, nodes=nodes),
-                  effects=set(st.specs))
+    spec = G.read_graph(frame_runs.over(frame_runs.section(), *pairs, nodes=nodes),
+                        effects=set(st.specs))
     assert not spec.notes, spec.notes
+    r.wiring = spec.wiring()
 
-    r.wiring = wired_wiring(replace(spec.wiring(), backdrop_history=history))
     return r
 
 

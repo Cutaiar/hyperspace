@@ -11,6 +11,7 @@ import os
 import shutil
 import time
 
+import frame_runs
 import numpy as np
 import pytest
 import uv_flow
@@ -29,7 +30,6 @@ from hyperspace.fx import (
 )
 from hyperspace.params import Registry
 from hyperspace.view import SHAPE, ShapeState, ViewState
-from tools.migration.graphmigrate import wired_wiring
 
 from ._11 import aimed, face_view, fdraw
 
@@ -273,12 +273,11 @@ def test_one_clock_reaches_the_patterns_and_the_effects(ctx):
     """The renderer's clock is the frame's one `t`, pinned by `t_now` or
     read once from perf_counter, and the effect chain runs on that same
     number rather than on a clock of its own."""
-    from tools.migration.graphmigrate import wiring_of
 
     r = R.Renderer(ctx)
     seen = []
     r.fx.state.values["warp.1"]["on"] = True
-    r.wiring = wired_wiring(wiring_of(r.fx.state))
+    r.wiring = frame_runs.of_fx(r.fx.state)
     r.fx.run_one = lambda name, src, dst, t: seen.append(t)
     fbo = ctx.framebuffer(color_attachments=[ctx.texture((64, 48), 4)])
     fbo.use()

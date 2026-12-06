@@ -9,13 +9,12 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from support.analyzer import engine, feed
 from support.app_boundary import ORDER, Stub, _boom, _host, fake  # noqa: F401
 from support.undo import DT, boot
 
 from hyperspace import app, devices, fractal, geometry, grip, lfo, routing, undo
 from hyperspace import world as W
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.bands import CEIL
 from hyperspace.control import Control
 from hyperspace.deck import Deck, MetaController
@@ -41,10 +40,15 @@ def _pair(tmp_path):
 
 def _pass(*pairs, chain=None, t=100.0):
     """One frame's pass in `app.frame`'s order: the lead's, then each deck
-    off air's, each with its apply."""
+    off air's, each with its apply; `chain`'s lanes fed as the analyzer's."""
     for router, reg in pairs:
-        router.modulate(chain, DT, t)
+        if chain is not None:
+            feed(router, chain)
+        router.modulate(DT, t)
         reg.apply()
+
+
+
 
 
 class _Raising:
@@ -63,7 +67,6 @@ def test_the_frame_runs_in_the_documented_order_and_a_clean_frame_clears_the_toa
     assert not any(s.startswith("sources.") for s in log)   # fed, never asked
     assert h.renderer.bg_alpha == 0.5                # the output's ground, this frame
     assert h.renderer.dim == 0.4                     # and its master dim
-    assert h.control.chain is h.audio.chain          # the chain stays one object
     assert h.reloader.runtime_error == ""            # a clean frame clears the toast
 
 
@@ -149,10 +152,12 @@ def test_a_hot_reload_runs_with_the_render_context_current():
 
 @pytest.mark.parametrize(("attr", "prefix", "tail", "absent"), [
     ("router.modulate", "step: RuntimeError: boom",
-     ["view.integrate", "shape.reroot", "world.home", "world.frame", "render.draw", "panel.draw"],
+     ["view.integrate", "shape.reroot", "world.sync", "world.frame", "audio.controls",
+      "render.draw", "panel.draw"],
      "reg.apply"),
     ("world.frame", "world: RuntimeError: boom",
-     ["view.integrate", "shape.reroot", "world.home", "render.draw", "panel.draw"], None),
+     ["view.integrate", "shape.reroot", "world.sync", "audio.controls", "render.draw",
+      "panel.draw"], None),
 ], ids=["modulate", "world"])
 def test_a_raising_step_is_recorded_and_the_rest_of_the_frame_and_both_windows_still_run(
         attr, prefix, tail, absent):
@@ -247,10 +252,10 @@ def test_an_off_air_deck_reads_this_frames_meta_values_and_its_own_lfos(tmp_path
     row reads are its own deck's: two decks with their LFOs apart each land
     what they would alone."""
     a, b = _pair(tmp_path / "meta")
-    p = a.reg["master.gain"]
+    p = a.reg["output.alpha"]
     p.set(p._value_of_norm(0.5))
     a.chain.out = CEIL * np.ones_like(a.chain.out)
-    b.table.add(Binding("lane:0", "shape.1.bright", "push", 0.0625, scale="master.gain"))
+    b.table.add(Binding("lane@analyzer:0", "shape.1.bright", "push", 0.0625, scale="output.alpha"))
     q = b.reg["shape.1.bright"]
     q.set(q._value_of_norm(0.25))
     base = q.norm
@@ -270,7 +275,7 @@ def test_an_off_air_deck_reads_this_frames_meta_values_and_its_own_lfos(tmp_path
     moved = set()
     for k in range(40):
         t = 100.0 + k * DT
-        solo.router.modulate(solo.chain, DT, t)
+        solo.router.modulate(DT, t)
         solo.reg.apply()
         _pass((a.router, a.reg), (b.router, b.reg), chain=a.chain, t=t)
         assert a.reg["shape.1.bright"].value == pytest.approx(solo.reg["shape.1.bright"].value)
@@ -283,9 +288,9 @@ def test_an_off_air_macro_never_writes_a_meta_base(tmp_path):
     """`follow_macros` runs off air, and a meta controller base is the
     lead's. Its own params still follow."""
     a, b = _pair(tmp_path)
-    p, own = a.reg["master.gain"], b.reg["shape.1.bright"]
+    p, own = a.reg["output.alpha"], b.reg["shape.1.bright"]
     was, own_was = p.base, own.base
-    b.table.macros = {"macro.1": routing.Macro("m", [routing.Sub(base="master.gain"),
+    b.table.macros = {"macro.1": routing.Macro("m", [routing.Sub(base="output.alpha"),
                                                      routing.Sub(base="shape.1.bright")])}
     b.reg["macro.1"].set(0.5)
     assert b.router.follow_macros(force=True) == ["shape.1.bright"]
@@ -299,16 +304,16 @@ def test_no_deck_takes_a_row_on_a_meta_param(tmp_path):
     and on the lead too since the param's flag says so."""
     a, b = _pair(tmp_path)
     for t in (a.table, b.table):
-        with pytest.raises(ValueError, match="master.gain is the meta controller's"):
-            t.add(Binding("hand:0", "master.gain", "push", 0.25))
-        assert not t.routes_to("master.gain")
+        with pytest.raises(ValueError, match="output.alpha is the meta controller's"):
+            t.add(Binding("hand:0", "output.alpha", "push", 0.25))
+        assert not t.routes_to("output.alpha")
     a.table.set_routes([])               # (the startup loadable patch's own hand rows)
-    p = a.reg["master.gain"]
+    p = a.reg["output.alpha"]
     p.set(p._value_of_norm(0.25))
     was = p.norm
     a.deck.sources.feed("hand", [1.0])
     for t in (a.table, b.table):
-        t.bindings.append(Binding("hand:0", "master.gain", "push", 0.25))
+        t.bindings.append(Binding("hand:0", "output.alpha", "push", 0.25))
     _pass((a.router, a.reg), (b.router, b.reg), chain=a.chain)
     assert p.eff_norm == pytest.approx(was) and not p.modulated
 
@@ -324,34 +329,42 @@ def test_the_renderer_gets_this_frames_lanes_after_the_step_and_before_the_draw(
         def lanes(self):
             log.append("lanes")
             return np.array([CEIL, 0.0])
-    h.audio.chain = Chain()
+    h.audio.controls__returns = SimpleNamespace(live=True, chain=Chain())
     assert app.frame(h, now=1.0, dt=1 / 60, fps=60.0) is True
     i = log.index
-    assert i("audio.step") < i("view.integrate") < i("lanes") < i("render.draw")
+    assert i("audio.step") < i("view.integrate") < i("audio.controls") < i("lanes") < i("render.draw")
     assert log.count("lanes") == 1 and h.renderer.bands == (1.0, 0.0)
+
+
+def _controlling(lst):
+    """An engine whose desk controls `lst`."""
+    return SimpleNamespace(controls=lambda: lst)
 
 
 def test_the_bands_never_raise_whatever_the_audio_is():
     lanes = np.array([0.0, CEIL / 2, CEIL])
-    assert app._bands(SimpleNamespace(on=True, chain=SimpleNamespace(lanes=lanes))) == (
-        0.0, 0.5, 1.0)
-    for audio in (None, object(), SimpleNamespace(on=False, chain=SimpleNamespace(lanes=lanes)),
-                  SimpleNamespace(on=True), SimpleNamespace(on=True, chain=None),
-                  SimpleNamespace(on=True, chain=SimpleNamespace(lanes=None)),
-                  SimpleNamespace(on=True, chain=_Raising()),
-                  SimpleNamespace(on=True, chain=SimpleNamespace(lanes=3)),
-                  SimpleNamespace(on=True, chain=SimpleNamespace(lanes=["loud"]))):
+    live = lambda chain: _controlling(SimpleNamespace(live=True, chain=chain))
+    assert app._bands(live(SimpleNamespace(lanes=lanes))) == (0.0, 0.5, 1.0)
+    eng, lst = engine(live=True)
+    assert app._bands(eng) == tuple(float(v) / CEIL for v in lst.chain.lanes)
+    eng, _ = engine()
+    for audio in (None, object(), eng, _controlling(None), SimpleNamespace(controls=_boom),
+                  _controlling(SimpleNamespace(live=False, chain=SimpleNamespace(lanes=lanes))),
+                  _controlling(SimpleNamespace(live=True)), live(None),
+                  live(SimpleNamespace(lanes=None)), live(_Raising()),
+                  live(SimpleNamespace(lanes=3)), live(SimpleNamespace(lanes=["loud"]))):
         assert app._bands(audio) == (), audio
 
 
 def test_a_raising_step_still_hands_over_the_bands_and_draws():
     log: list[str] = []
     h = _host(log)
-    h.audio.chain = SimpleNamespace(lanes=np.array([CEIL]))
-    h.router.modulate = _boom                 # where the LFOs step now
+    h.audio.controls__returns = SimpleNamespace(live=True,
+                                                chain=SimpleNamespace(lanes=np.array([CEIL])))
+    h.router.modulate = _boom                 # where the LFOs step
     assert app.frame(h, now=1.0, dt=1 / 60, fps=60.0) is False
     assert h.renderer.bands == (1.0,) and log[-2:] == ["render.draw", "panel.draw"]
-    h.audio.chain = _Raising()                # a missing or swapped analyzer: no bands
+    h.audio.controls__returns = SimpleNamespace(live=True, chain=_Raising())   # mid-swap: no bands
     app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
     assert h.renderer.bands == () and "render.draw" in log
 
@@ -365,9 +378,10 @@ def _fractal_host(log, shape_name, zoom):
     h = _host(log)
     view = ViewState(nodes={SHAPE: ShapeState.at(form=geometry.shape_index(shape_name), zoom=zoom)})
     world = W.World.default()
+    world.sync({"shape.1": W.Pose()})
     world.box = (2.9, 1.65, 1.0)
-    chain = Analyzer(Analyser())
-    reg = build_registry(view, Control(chain), SimpleNamespace(chain=chain))
+    audio, _ = engine()
+    reg = build_registry(view, Control(audio), audio)
     reg.grip = grip.GripState(on=True)
     real_apply = reg.apply
     reg.apply = lambda: (log.append("reg.apply"), real_apply())
@@ -376,7 +390,7 @@ def _fractal_host(log, shape_name, zoom):
     h.router.feeds, h.router.names = {}, None
     h.seen = []
     shape = shape_of(view)
-    for obj, name in ((view, "integrate"), (shape, "reroot"), (world, "home")):
+    for obj, name in ((view, "integrate"), (shape, "reroot"), (world, "sync")):
         real = getattr(obj, name)
         prefix = "view" if obj is view else "shape" if obj is shape else "world"
 
@@ -387,10 +401,10 @@ def _fractal_host(log, shape_name, zoom):
     real_frame = world.frame
 
     def frame(dt, palms=None):
-        shape = world.objects[W.SHAPE]
+        shape = world.objects["shape.1"]
         log.append("world.frame")
         h.seen.append({"home_identity": shape.home.is_identity(), "bounded": shape.bounded,
-                       "joint": W.SHAPE in world.joints, "boxed": world.bodies[W.SHAPE].boxed})
+                       "joint": "shape.1" in world.joints, "boxed": world.bodies["shape.1"].boxed})
         real_frame(dt, palms)
     world.frame = frame
     return h
@@ -403,23 +417,23 @@ def test_the_crossing_and_re_root_happen_only_inside_a_self_similar_shape_then_t
     assert ok, h.reloader.runtime_error
     # inside: the frame crossed, the view re-rooted after the integrator, the
     # world stepped last with the space's identity home and the on-air grip
-    assert shape_of(h.view).dive.inside and not h.world.objects[W.SHAPE].bounded
+    assert shape_of(h.view).dive.inside and not h.world.objects["shape.1"].bounded
     assert log.index("view.integrate") < log.index("shape.reroot") < log.index("world.frame")
-    assert "world.home" not in log
+    assert log.index("shape.reroot") < log.index("world.sync") < log.index("world.frame")
     assert h.seen == [{"home_identity": True, "bounded": False, "joint": True, "boxed": False}]
 
     # outside: nothing crossed and the dive stays put; the shape is an
-    # object whose home reads this frame's camera.zoom and camera.pan
+    # object whose home is the shape node's pose as it landed this frame
     log.clear()
     h = _fractal_host(log, "Sierpinski tetrahedron", 1.0)
     shape_of(h.view).pan = [0.25, -0.5]
     assert app.frame(h, now=1.0, dt=1 / 60, fps=60.0) is True
     assert not shape_of(h.view).dive.inside and shape_of(h.view).dive.path == []
-    shape = h.world.objects[W.SHAPE]
+    shape = h.world.objects["shape.1"]
     assert shape.bounded and shape.offset.is_identity()
-    assert log.index("view.integrate") < log.index("world.home") < log.index("world.frame")
+    assert log.index("view.integrate") < log.index("world.sync") < log.index("world.frame")
     assert h.seen[0]["bounded"] and h.seen[0]["boxed"]
-    home = W.shape_home(1.0, [0.25, -0.5])
+    home = ShapeState.at(zoom=1.0, pan=[0.25, -0.5]).pose
     assert shape.home.scale == home.scale and np.allclose(shape.home.position, home.position)
 
     # a shape that is not a self-similar one resets the dive
@@ -432,5 +446,5 @@ def test_the_crossing_and_re_root_happen_only_inside_a_self_similar_shape_then_t
     log.clear()
     h.seen.clear()
     assert app.frame(h, now=2.0, dt=1 / 60, fps=60.0) is True
-    assert not shape_of(h.view).dive.inside and h.world.objects[W.SHAPE].bounded
-    assert "world.home" in log and h.seen[0]["bounded"]
+    assert not shape_of(h.view).dive.inside and h.world.objects["shape.1"].bounded
+    assert "world.sync" in log and h.seen[0]["bounded"]

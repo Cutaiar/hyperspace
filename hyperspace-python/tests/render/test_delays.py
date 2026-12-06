@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import colorsys
 
+import frame_runs
 import numpy as np
 import pytest
 from support.faces_view import faces_view
@@ -119,7 +120,7 @@ def test_the_echoes_carry_on_with_the_scene_off_everywhere(ctx):
     on = rig(ctx, echoes=True)
     off = rig(ctx, echoes=True)
     run(ctx, on, views(ctx, S()), frames=6)
-    run(ctx, off, views(ctx, S(scene=False)), frames=6)
+    run(ctx, off, views(ctx, S(picture=False)), frames=6)
     assert off.stats["chain_runs"] == 0 and off.stats["ends"] == []
     (kept_on, held_on), (kept_off, held_off) = history(on), history(off)
     assert kept_off and kept_on == kept_off
@@ -137,10 +138,10 @@ def test_a_delay_is_turned_once_a_frame_whatever_the_switches(ctx):
     echoes' delay, its stack gains one entry a frame."""
     S = O.Switches
     frames = 3
-    for combo in ((S(),), (S(), S(hands=False), S(scene=False)),
-                  (S(scene=False), S(scene=False, hands=False)), (S(), S()),
-                  (S(), Thru(), Thru(scene=False)),
-                  (Thru(scene=False),)):
+    for combo in ((S(),), (S(), S(hands=False), S(picture=False)),
+                  (S(picture=False), S(picture=False, hands=False)), (S(), S()),
+                  (S(), Thru(), Thru(picture=False)),
+                  (Thru(picture=False),)):
         for effects in ((), ("warp.1",)):
             r = rig(ctx, effects=effects, echoes=True)
             vs = wviews(ctx, r, *combo)
@@ -222,25 +223,19 @@ def _hands():
 
 
 def _dim_renderer(ctx, *, hands=True):
-    """A renderer with no effect on, the ghost hands over it and the echoes'
-    tracer wired."""
+    """A renderer with no effect on and the ghost hands over it; and its
+    frame, for the echoes' tracer to be wired over."""
     from hyperspace.render import Renderer
-    from tools.migration.graphmigrate import (
-        specs_of,
-        state_values,
-        wired_wiring,
-        wiring_for,
-        wiring_of,
-    )
 
     fx = FxState()
     fx.values["warp.1"]["on"] = False
     r = Renderer(ctx, fx=fx)
-    r.wiring = wired_wiring(wiring_of(fx))
+    r.wiring = frame_runs.of_fx(fx)
     r.bg_alpha = 1.0
     r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = hands, 1.0
     r.hands_source = _hands() if hands else None
-    return r, wiring_for(state_values(fx), specs_of(fx), wired=False)
+    main, faces = frame_runs.on(fx)
+    return r, frame_runs.section(*main, faces=faces)
 
 
 def _dim_frames(ctx, r, dim, frames=8, t0=2.0, spin=0.05):
@@ -272,17 +267,13 @@ def test_the_history_never_holds_the_dim(ctx):
     shape, the history is the same bytes dimmed or not, and the dimmed frame is
     the undimmed one times the factor. Wired to the scene with the hands'
     layer, it still never holds the dim."""
-    from hyperspace.graph import Wiring
-
     def go(dim, hands_layer=False):
-        r, words = _dim_renderer(ctx, hands=hands_layer)
-        if hands_layer:
-            words = Wiring(history="scene+hands")
-        with_echoes(r, words)
+        r, sec = _dim_renderer(ctx, hands=hands_layer)
+        with_echoes(r, sec, hands_too=hands_layer)
         out = _dim_frames(ctx, r, dim)
         kept, atlas = history(r)
         assert kept
-        scene = np.frombuffer(r.scene.tex.read(), dtype=np.uint8).copy()
+        scene = np.frombuffer(r.scene_pass_of("scene").target.tex.read(), dtype=np.uint8).copy()
         return out, atlas.copy(), scene
 
     _, held, _ = go(1.0, True)
@@ -370,7 +361,7 @@ def test_two_pipelines_show_the_same_echoes(ctx):
     picture."""
     S = O.Switches
     r = rig(ctx, effects=("warp.1",), echoes=True)
-    over, through, alone = run(ctx, r, wviews(ctx, r, S(), Thru(), Thru(scene=False)),
+    over, through, alone = run(ctx, r, wviews(ctx, r, S(), Thru(), Thru(picture=False)),
                                frames=8)
     assert len(history(r)[0]) == 7          # (8 frames: the 7 before this one's write)
     far = ~hand_mask(ctx, _src()) & ~(alone[..., :3].max(axis=2) > 0)

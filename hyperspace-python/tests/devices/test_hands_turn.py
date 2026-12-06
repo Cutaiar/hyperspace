@@ -546,9 +546,9 @@ def test_a_room_lane_lands_as_a_turn_on_a_wrapping_target_else_as_the_fader(app)
 
 
 def _plain_row_keeps_what_it_was(app, tmp_path):
-    app.table.add(Binding("lane:0", "shape.1.bright", "push", 0.3))
+    app.table.add(Binding("lane@analyzer:0", "shape.1.bright", "push", 0.3))
     row = app.table.owner("shape.1.bright")
-    learn.move_route(app.table, app.reg, row, source="lane:1")
+    learn.move_route(app.table, app.reg, row, source="lane@analyzer:1")
     assert (row.op, row.value) == ("push", 0.3)
 
 
@@ -567,8 +567,8 @@ def _turn_onto_a_clamped_target(app, tmp_path):
 
 def _turn_onto_a_linear_source(app, tmp_path):
     row = app.table.owner("shape.1.yaw")
-    learn.move_route(app.table, app.reg, row, source="lane:0")
-    want = learn.row_for("lane:0", app.reg["shape.1.yaw"])
+    learn.move_route(app.table, app.reg, row, source="lane@analyzer:0")
+    want = learn.row_for("lane@analyzer:0", app.reg["shape.1.yaw"])
     assert (row.op, row.value, row.when) == (want.op, want.value, None)
     assert row.op != TURN_OP
 
@@ -640,7 +640,7 @@ def test_a_saved_patch_carries_the_turn_row_and_the_turned_camera(deck, tmp_path
     Run(deck, tmp_path, script, steps=deck.undo)
     path = deck.loaded_patch.save_as("ORBIT")
     doc = json.loads(path.read_text())
-    assert doc["schema"].endswith("/20")                  # the newest schema
+    assert doc["schema"].endswith("/24")                  # the newest schema
     assert doc["values"]["shape.1.yaw"] == pytest.approx(math.radians(30.0), abs=0.01)
     assert {"source": YAW, "target": "shape.1.yaw", "op": TURN_OP, "when": GRAB}.items() <= next(
         r for r in doc["routes"] if r["target"] == "shape.1.yaw").items()

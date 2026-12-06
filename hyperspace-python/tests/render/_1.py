@@ -3,14 +3,14 @@ with the hands over an effect, frames on a stand-in window."""
 
 from __future__ import annotations
 
+import frame_runs
 import numpy as np
 import pytest
 from support.faces_view import faces_view
 from support.ghost import tracker
-from support.outputs import ECHOES, with_echoes
+from support.outputs import ECHOES, wire_view
 
 from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
-from tools.migration.graphmigrate import wired_wiring
 
 moderngl = pytest.importorskip("moderngl")
 
@@ -92,11 +92,10 @@ def dim_renderer(ctx, *, effect=True, with_hands=True, bg_alpha=1.0):
     """A renderer with an effect on and the ghost hands over it."""
     from hyperspace.fx import FxState
     from hyperspace.render import Renderer
-    from tools.migration.graphmigrate import wiring_of
     fx = FxState()
     fx.values["warp.1"]["on"] = effect
     r = Renderer(ctx, fx=fx)
-    r.wiring = wired_wiring(wiring_of(fx))  # its run, as a load lands it
+    r.wiring = frame_runs.of_fx(fx)  # its run, as a load lands it
     r.bg_alpha = bg_alpha
     r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = with_hands, 1.0
     r.hands_source = hands() if with_hands else None
@@ -169,20 +168,10 @@ def aimed(*names, **values):
 
 
 def wire(r, s):
-    """`r`'s wiring as a load lands it for these values: the effects `aimed`
-    for the faces that are on, by order, wired `pattern → … → shape.faces`;
+    """`r` wired for these values (`support.outputs.wire_view`): the effects `aimed`
+    for the faces that are on, by order, wired `pattern.1 → … → shape.1.faces`;
     the view's channel wired into `pattern.1.media`; the others on in the run."""
-    from tools.migration.graphmigrate import specs_of, state_values, wiring_for
-
-    st = r.fx.state
-    values = state_values(st)
-    values.update({f"{n}.target": 1 for n in getattr(st, "aimed", ())})
-    values["view.media"] = int(getattr(s, "media", 0) or 0)
-    words = wiring_for(values, specs_of(st), wired=False)
-    if getattr(r, "echoes", False):
-        with_echoes(r, words)
-    else:
-        r.wiring = wired_wiring(words)
+    wire_view(r, s)
     return r
 
 
@@ -207,7 +196,7 @@ def fdraw(ctx, r, s, w=FW, h=FH, t=2.0, frames=1, spin=0.0, samples=0):
 def unused(r) -> bool:
     """Nothing of the face target is allocated (no picture, no texture at
     FACE_PIC², no faces chain)."""
-    return (r.face_pic.tex is None and r.face_pic.fbo is None and not hasattr(r, "face_fx")
+    return (r.face_pics["shape.1"].tex is None and r.face_pics["shape.1"].fbo is None and not hasattr(r, "face_fx")
             and not getattr(r, "_pools", {}) and r._pic is None)
 
 

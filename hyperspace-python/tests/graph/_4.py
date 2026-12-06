@@ -8,40 +8,61 @@ from support.outputs import H, W, px, rig, views
 
 from hyperspace import graph as G
 from hyperspace.geometry import eye_matrix
-from hyperspace.view import CloudState, ViewState, shape_of
-from tools.migration import graphmigrate as M
+from hyperspace.view import CloudState, InstancesState, ViewState, shape_of
 
 # the test shape (10, the 4D shape at the default view) lies inside |z| < 0.98
 # in the world: a point nearer than this is in front of all of it
 NEAR_Z = 1.1
 
 
-def with_clouds(wiring: G.Wiring, roles=("scan",)) -> G.Wiring:
-    """`wiring` (the old words) wired, with a cloud node per role wired into
-    its scene, as a file written before clouds is read with those devices
-    listed."""
-    doc, _, n = M.thirteen({"graph": M.wired_of(wiring)}, tuple(roles))
-    assert n == len(roles)
-    return G.read_graph(doc["graph"]).wiring()
+def with_clouds(sec: dict, roles=("scan",)) -> G.Wiring:
+    """Wired section `sec` with a cloud node per role (`cloud.1` the first
+    role's device …), each wired into the scene ahead of its other geometry."""
+    nodes = [{"kind": "cloud", **({"instance": k} if k > 1 else {}), "device": role}
+             for k, role in enumerate(roles, 1)]
+    wires = [{"from": f"cloud.{k}", "to": "scene.geometry"} for k in range(1, len(roles) + 1)]
+    return G.read_graph({**sec, "nodes": [*sec.get("nodes", []), *nodes],
+                         "wires": [*wires, *sec["wires"]]}).wiring()
 
 
-def cloud_view(cloud: dict | None = None, shape: dict | None = None, **kw) -> ViewState:
-    """A deck with cloud 1 (`cloud`, its state's fields), the shape's state
-    `shape` and the deck's own `kw`; no copies of the shape by default: the
-    cloud alone on the ground."""
-    s = ViewState(instances=0)
-    for k, v in kw.items():
-        setattr(s, k, v)
+# the instancing node a test's cloud 1 is copied by (`cloud_view`'s `copies`,
+# `copied_cloud`), as the tool names cloud 1's copies
+CLOUD_COPIES = "instances.2"
+
+
+def cloud_view(cloud: dict | None = None, shape: dict | None = None, drawn: bool = False,
+               copies: dict | None = None) -> ViewState:
+    """A deck with cloud 1 (`cloud`, its state's fields) and the shape's
+    state `shape`; the shape drawn only when `drawn` (by default it draws
+    nothing — no faces, lines or points: the cloud alone on the ground).
+    `copies`: cloud 1's copies' state (`CLOUD_COPIES`, its fields), for a
+    renderer wired through it (`copied_cloud`)."""
+    s = ViewState()
+    if not drawn:
+        sh = shape_of(s)
+        sh.faces, sh.lines, sh.points = False, False, False
     for k, v in (shape or {}).items():
         setattr(shape_of(s), k, v)
-    s.nodes["cloud.1"] = CloudState(**(cloud or {}))
+    s.nodes["cloud.1"] = st = CloudState()
+    for k, v in (cloud or {}).items():
+        setattr(st, k, v)
+    if copies is not None:
+        s.nodes[CLOUD_COPIES] = InstancesState(**copies)
     return s
+
+
+def copied_cloud(r) -> None:
+    """`r` wired with cloud 1 through its instancing node (`CLOUD_COPIES`)
+    into the scene, as the tool puts one."""
+    from support.faces_view import copied
+
+    r.wiring = copied(r.wiring, CLOUD_COPIES, "cloud.1")
 
 
 def clouded(ctx, reg=None, roles=("scan",)):
     """A rig whose wiring draws a cloud node per role."""
     r = rig(ctx, effects=(), hands=False)
-    r.wiring = with_clouds(r.old_wiring, roles)
+    r.wiring = with_clouds(r.frame, roles)
     r.cloud_source = reg
     return r
 

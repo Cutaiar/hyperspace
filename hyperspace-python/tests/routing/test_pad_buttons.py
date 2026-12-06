@@ -5,6 +5,7 @@ from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
+from support.analyzer import feed
 from support.pad_learn import ScriptedPad
 from support.pad_learn import rig as learn_rig  # noqa: F401
 from support.paired_axes import ScriptedPad as PairPad
@@ -226,7 +227,8 @@ def _a_pad_gone_lets_go_of_what_a_node_held(rig):
     assert rig.one.table.node_held() == {pid}
     rig.io.lose()
     rig.pad.act(rig.one.router)
-    rig.one.router.modulate(NS(lanes=np.zeros(32)), DT, 100.0)
+    feed(rig.one.router, np.zeros(32))
+    rig.one.router.modulate(DT, 100.0)
     rig.one.reg.apply()
     assert rig.one.table.node_held() == frozenset()
     assert q.eff_norm == pytest.approx(0.5, abs=1e-6)
@@ -576,18 +578,18 @@ def _the_router_keeps_two_pads_apart(tmp_path):
     assert router.feeds["axis@p2"] is None and router.feeds["axis"] is not None
     # the pad's feel is one set, applied to every pad
     assert router.source_feel("axis@p2") == router.source_feel("axis")
-    a2 = Binding("axis@p2:LX", "view.inst_amp", "push", 0.25)
+    a2 = Binding("axis@p2:LX", "instances.1.amplitude", "push", 0.25)
     assert router.feel_of(a2) == router.source_feel("axis")
-    # the primary's camera job counts only its own axes as claimed
+    # the primary's steering job counts only its own axes as claimed
     table.add(a2)
     assert router.claimed("axis") == set() and router.claimed("axis@p2") == {0}
 
 
 def _two_pads_drive_their_own_routes(rig):
     one, two, r, t = ScriptedPad(), ScriptedPad(), rig.router, rig.table
-    t.add(Binding("axis@p2:RT", "view.inst_amp", "position", 1.0))
+    t.add(Binding("axis@p2:RT", "instances.1.amplitude", "position", 1.0))
     t.add(Binding("axis:RT", "shape.1.rate.XY", "position", 1.0))
-    amp, rate = rig.reg["view.inst_amp"], rig.reg["shape.1.rate.XY"]
+    amp, rate = rig.reg["instances.1.amplitude"], rig.reg["shape.1.rate.XY"]
     one.frame()
     two.frame(axes=[0, 0, 0, 0, -1, 1.0])               # p2's right trigger, all the way
     r.pad(one)
@@ -607,16 +609,16 @@ def _two_pads_drive_their_own_routes(rig):
 
 def _a_routed_axis_drives_its_param_and_is_claimed(rig):
     pad, r = ScriptedPad(), rig.router
-    rig.table.add(Binding("axis:RT", "view.inst_amp", "position", 1.0))
+    rig.table.add(Binding("axis:RT", "instances.1.amplitude", "position", 1.0))
     gp.publish(r)                       # the pad names its axes, not the router
     assert r.claimed("axis") == {gp.AX_RT}
     pad.frame(axes=[0, 0, 0, 0, -1, 1.0])
     r.pad(pad)
     assert list(r.feeds["axis"][:6]) == [0.5, 0.5, 0.5, 0.5, 0.0, 1.0]
-    assert r.describe(rig.table.owner("view.inst_amp")).startswith("right trigger")
+    assert r.describe(rig.table.owner("instances.1.amplitude")).startswith("right trigger")
     r.modulate()
     rig.reg.apply()
-    amp = rig.reg["view.inst_amp"]
+    amp = rig.reg["instances.1.amplitude"]
     assert amp.value == pytest.approx(amp.hi)
     pad.source = None                   # unplugged: the lanes go dark
     r.pad(pad)
@@ -813,7 +815,7 @@ def test_a_route_gated_on_a_pad_button_acts_only_while_it_is_held(tmp_path):
 
     def frame():
         router.pad(pad, buttons=False)
-        router.modulate(None, DT, 0.0)
+        router.modulate(DT, 0.0)
         r.reg.apply()
 
     frame()
@@ -832,6 +834,6 @@ def test_a_route_gated_on_a_pad_button_acts_only_while_it_is_held(tmp_path):
     pad.down_now = {gp.RP}
     frame()
     router.pad_lost()
-    router.modulate(None, DT, 0.0)
+    router.modulate(DT, 0.0)
     r.reg.apply()
     assert zoom.value == rest                           # the pad gone: shut, not held open

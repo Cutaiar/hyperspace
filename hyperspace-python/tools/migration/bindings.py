@@ -1,13 +1,15 @@
-"""A machine's older ``bindings.json`` to ``hyperspace.bindings/10``.
+"""A machine's older ``bindings.json`` to ``hyperspace.bindings/14``.
 
-The app reads ``hyperspace.bindings/10`` only (`routing.Bindings.load`) and
+The app reads ``hyperspace.bindings/14`` only (`routing.Bindings.load`) and
 refuses anything else in words naming `tools/migrate_library.py`, leaving the
 file as it is (`routing.refusal`). What lifts an older table lives here:
 
-- `migrate`: a ``/4`` … ``/9`` table the app read as it was with
-  only its ids moved (`id_rule`, `shape_ids`, `pattern_ids`, `camera_ids`) and, unmarked, its depths retapered
+- `migrate`: a ``/4`` … ``/13`` table the app read as it was with
+  only its ids moved (`id_rule`, `shape_ids`, `pattern_ids`, `camera_ids`,
+  `instance_ids`, `picture_ids`, `analyzer_ids`), a row on a hand mask's old camera choice
+  dropped (`handmask_ids`) and, unmarked, its depths retapered
   (`retaper_rows`); any other table of schema ``/1`` … ``/3`` or none, or a
-  ``/7`` one the app refuses (an earlier build's holds ``pad_layout``), to the ``/10`` document
+  ``/7`` one the app refuses (an earlier build's holds ``pad_layout``), to the ``/14`` document
   the app reads. In order: a ``midi_map.json`` row read as a row
   (`from_midi_v1`); schema 1's performer ops renamed (`migrate_v1`); the
   file's own depths onto retapered effect params measured along their
@@ -21,7 +23,11 @@ file as it is (`routing.refusal`). What lifts an older table lives here:
   (`remap_old_rows`); the shape's params as `shape.1.<key>` (`shape_ids`,
   after the remaps, which match the old ids) and the faces pattern's as
   `pattern.1.<key>` (`pattern_ids`), a scene's eye's as its camera's,
-  `camera.<n>.<key>` (`camera_ids`); and a loadable patch's part (performer rows,
+  `camera.<n>.<key>` (`camera_ids`), the copies' as their instancing
+  node's, `instances.<n>.<key>` (`instance_ids`), a row on a hand mask's
+  old camera choice dropped (`handmask_ids`), an output's picture mute as
+  ``output.<n>.picture`` (`picture_ids`), the old analyzer's bare ids as the
+  analyzer a desk controls (`analyzer_ids`); and a loadable patch's part (performer rows,
   patch-layer rows, ``macros``, ``values``) dropped: the file keeps the meta
   controller's rows only.
 - `from_midi_map`: a machine with no ``bindings.json`` but midi.py's
@@ -51,6 +57,7 @@ from hyperspace.params import (
     DEPTH_TAPER,
     DEPTH_UNIT,
     F_KEYS,
+    PLANES,
     UNITS_KEY,
     is_shared_meta_id,
 )
@@ -70,7 +77,16 @@ from hyperspace.routing import (
 )
 from hyperspace.routing_sources import nsew
 
-from . import cameraids, idrule, patternids, shapeids
+from . import (
+    analyzerids,
+    cameraids,
+    handmaskids,
+    idrule,
+    instanceids,
+    patternids,
+    pictureids,
+    shapeids,
+)
 from .retaper import fx_files, retaper_depths
 
 KIND = "hyperspace.bindings"
@@ -83,10 +99,16 @@ SCHEMA_V6 = f"{KIND}/6"
 SCHEMA_V7 = f"{KIND}/7"
 SCHEMA_V8 = f"{KIND}/8"
 SCHEMA_V9 = f"{KIND}/9"
+SCHEMA_V10 = f"{KIND}/10"
+SCHEMA_V11 = f"{KIND}/11"
+SCHEMA_V12 = f"{KIND}/12"
+SCHEMA_V13 = f"{KIND}/13"
 OLD_SCHEMAS = (None, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6,
-               SCHEMA_V7, SCHEMA_V8, SCHEMA_V9)
+               SCHEMA_V7, SCHEMA_V8, SCHEMA_V9, SCHEMA_V10, SCHEMA_V11, SCHEMA_V12,
+               SCHEMA_V13)
 # the tables the app read as they were: only their ids move
-READ_AS_THEY_WERE = (SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9)
+READ_AS_THEY_WERE = (SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9,
+                     SCHEMA_V10, SCHEMA_V11, SCHEMA_V12, SCHEMA_V13)
 # midi.py's version-1 file: the config's `[midi] map` (or its first MIDI
 # `[[devices]]` entry's), relative to the config's folder, else this name there
 MIDI_MAP = routing.MIDI_MAP
@@ -136,10 +158,12 @@ APC_REMAP: dict[tuple[str, str, str, float], tuple[str, str, float]] = {
     **BANK_REMAP,
 }
 # the track faders' audio strip, once invariant, is the SHIFT layer's: an
-# exact row with no layer is given the global one
+# exact row with no layer is given the global one. By the ids the strip had
+# then (`analyzer_ids` renames them after)
+OLD_SHIFT_FADERS = (*(f"band.{i}.post" for i in range(6)), "master.dyn", "master.trim")
 FADER_SHIFT_ROWS: frozenset[tuple[str, str, str, float]] = frozenset(
     (f"cc:{ch}:{apc40.CC_FADER}", pid, "abs", 1.0)
-    for ch, pid in zip(apc40.TRACK_FADERS, apc40.SHIFT_FADERS))
+    for ch, pid in zip(apc40.TRACK_FADERS, OLD_SHIFT_FADERS))
 # the label a remap's note gives each source; any other source is "base"
 APC_REMAP_PLAN = {f"cc:0:{apc40.CC_XFADE}": "crossfade",
                   f"cc:0:{apc40.CC_MASTER}": "crossfade",
@@ -153,14 +177,22 @@ GONE_TARGETS = frozenset(("output.hold", "output.take", "output.drop"))
 # the clip-stop SAVE AS bar: a held empty bank pad saves into its slot
 RETIRED_ROWS: frozenset[tuple[str, str, str, float]] = frozenset(
     (f"note:{k}:{apc40.N_CLIPSTOP}", "preset.save_new", "hold", 1.0) for k in range(8))
-# T tidies GRAPH and 0 fits it: the old factory rows on them go, each with its words
+# T tidies GRAPH and 0 shows a section: the old factory rows on them go, each with its words
 RETIRED_KEY_ROWS: dict[tuple[str, str, str, float], str] = {
     ("key:T", "output.overlay", "toggle", 1.0):
         "T tidies the graph now: the overlay keeps the panel's toggle and the "
         "APC40's MASTER select",
     ("key:0", "audio.restart", "fire", 1.0):
-        "0 fits the graph now: the track restarts from the panel's AUDIO section",
+        "0 shows a section of the side pane now: the track restarts from the panel's AUDIO section",
 }
+# the number row's factory rows before the sections took it: 1–6 toggled the six
+# rotation planes. Dropped from a table of any schema, which frees each key for its
+# section row (the app's `seed_factory` gives it); a plane row the owner put on
+# any other control stays
+PLANE_KEY_ROWS: dict[tuple[str, str, str, float], str] = {
+    (f"key:{p + 1}", f"shape.1.plane.{n}", "toggle", 1.0): "the number row shows the side "
+    "pane's sections" for p, n in enumerate(PLANES)}
+RETIRED_KEY_ROWS.update(PLANE_KEY_ROWS)
 # the theme bank is the loadable patch bank: any row on a theme param moves
 # to the patch param of the same slot
 THEME_TO_BANK = {
@@ -402,6 +434,84 @@ def camera_ids(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
     return out, notes
 
 
+def instance_ids(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
+    """Each row's target, and a sink row's ``param:<id>`` source, on the
+    copies by their instancing node's ids today (`instanceids.rename`:
+    ``view.instances`` → ``instances.1.count``, ``cloud.2.inst_amp`` →
+    ``instances.3.amplitude``). Returns (rows, a note per row that moved)."""
+    out, notes = [], []
+    for b in rows:
+        target, source = instanceids.rename(b.target), instanceids.rename(b.source)
+        if (source, target) != (b.source, b.target):
+            notes.append(f"renamed {b.source} → {b.target} to {source} → {target} "
+                         "(the copies' params, an instancing node's)")
+            b = replace(b, source=source, target=target)
+        out.append(b)
+    return out, notes
+
+
+def handmask_ids(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
+    """The rows less each one whose target, or sink `param:<id>` source, is
+    a hand mask's old camera choice (`handmaskids.old`: ``handmask.1.eye``),
+    which is a wire today and no param a row can drive or read. Returns
+    (rows, a note per row dropped)."""
+    out, notes = [], []
+    for b in rows:
+        pid = next((x for x in (b.target, b.source) if handmaskids.old(x)), None)
+        if pid is not None:
+            notes.append(handmaskids.GONE.format(
+                what=f"the row {b.source} → {b.target}", pid=pid.removeprefix("param:")))
+            continue
+        out.append(b)
+    return out, notes
+
+
+def picture_ids(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
+    """Each row's ends (a sink row's ``param:<id>`` source) and its `scale`
+    on an output's picture mute by its id today (`pictureids.rename`:
+    ``output.1.scene`` → ``output.1.picture``). Returns (rows, a note per
+    row that moved)."""
+    out, notes = [], []
+    for b in rows:
+        target, source = pictureids.rename(b.target), pictureids.rename(b.source)
+        scale = pictureids.rename(b.scale)
+        if (source, target, scale) != (b.source, b.target, b.scale):
+            notes.append(f"renamed {b.source} → {b.target} to {source} → {target} "
+                         "(an output's picture mute)")
+            b = replace(b, source=source, target=target, scale=scale)
+        out.append(b)
+    return out, notes
+
+
+def plane_keys(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
+    """The rows less the number row's old plane rows (`PLANE_KEY_ROWS`), each
+    with a note. Returns (rows, the notes)."""
+    out, notes = [], []
+    for b in rows:
+        if _key(b) in PLANE_KEY_ROWS:
+            notes.append(f"removed {b.source} → {b.target} ({PLANE_KEY_ROWS[_key(b)]})")
+        else:
+            out.append(b)
+    return out, notes
+
+
+def analyzer_ids(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
+    """Each row's ends and its `scale` on the old analyzer's bare ids as a desk
+    names them today (`analyzerids.desk`: ``band.2.post`` → ``band.ctl.2.post``,
+    ``master.dyn`` → ``band.ctl.dyn``, the analyzer the desk controls; a sink's
+    ``lane:*`` → ``lane@analyzer:*``). Returns (rows, a note per row that moved)."""
+    out, notes = [], []
+    for b in rows:
+        target, source, scale = (analyzerids.desk(b.target), analyzerids.desk(b.source),
+                                 analyzerids.desk(b.scale))
+        if (source, target, scale) != (b.source, b.target, b.scale):
+            notes.append(f"renamed {b.source} → {b.target} to {source} → {target} "
+                         "(the analyzer a device of its own)")
+            b = replace(b, source=source, target=target, scale=scale)
+        out.append(b)
+    return out, notes
+
+
 def pattern_ids(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
     """Each row's target, and a sink row's ``param:<id>`` source, on the
     faces pattern's params by their ids today (`patternids.rename`:
@@ -420,7 +530,7 @@ def pattern_ids(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
 
 def migrate_scales(rows: list[Binding], macros: dict[str, Macro]) -> list[str]:
     """A route's `scale` settled: it is the meta controller's attenuator, so it
-    names a shared meta param (`master.gain`, the drive fader) and is kept
+    names a shared meta param (an analyzer's drive, `band.<id>.gain`, the drive fader) and is kept
     only then. `scale: "macro.N"` becomes a depth subscriber of macro.N
     `from 0, to 1` (unless an identical one is there) and the row loses the
     field; a `scale` naming any other param is dropped, the depth left as it
@@ -544,7 +654,7 @@ def owed(data: Any) -> bool:
 
 
 def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]]:
-    """An older ``bindings.json`` document as a ``/10`` one, and a note per
+    """An older ``bindings.json`` document as a ``/14`` one, and a note per
     change; `bands`, the library's band presets in list order
     (`renamed_params`). Raises ValueError or TypeError for a document that is
     no binding table this tool knows (a newer schema, another kind)."""
@@ -562,6 +672,16 @@ def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
         rows, more = pattern_ids(rows)
         notes += more
         rows, more = camera_ids(rows)
+        notes += more
+        rows, more = instance_ids(rows)
+        notes += more
+        rows, more = handmask_ids(rows)
+        notes += more
+        rows, more = picture_ids(rows)
+        notes += more
+        rows, more = analyzer_ids(rows)
+        notes += more
+        rows, more = plane_keys(rows)
         notes += more
         rows, retapered = retaper_rows(data, rows)
         units = data.get(UNITS_KEY)
@@ -588,6 +708,9 @@ def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
     notes += more
     rows, more = id_rule(rows)
     notes += more
+    # a scale on the old analyzer's drive is the desk's analyzer's before
+    # scales are settled, which keeps only a shared meta one
+    rows = [replace(b, scale=analyzerids.desk(b.scale)) for b in rows]
     notes += migrate_scales(rows, macros_of(data.get("macros")))
     rows, more = drop_latches(rows)
     notes += more
@@ -598,6 +721,14 @@ def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
     rows, more = pattern_ids(rows)
     notes += more
     rows, more = camera_ids(rows)
+    notes += more
+    rows, more = instance_ids(rows)
+    notes += more
+    rows, more = handmask_ids(rows)
+    notes += more
+    rows, more = picture_ids(rows)
+    notes += more
+    rows, more = analyzer_ids(rows)
     notes += more
     kept = []
     for b in rows:

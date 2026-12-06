@@ -1,11 +1,16 @@
-"""World objects: the things drawn in the scene, and the registries keyed by them.
+"""World objects: the things placed in the world, and the registries keyed by them.
 
-A **world object** is a thing that is drawn: the shape (`shape`) and the two
-hands (`hand.left`, `hand.right`). Each has a **home** pose — what its source
-says: the `shape.1.*` pose params for the shape, the tracked palm for a hand — and
-an **offset** pose, what the world's own systems add on top. The pose drawn is
-``home ∘ offset``: the offset acts in the home's frame, so a turn of the offset
-turns the object about its own centre.
+A **world object** is a thing placed in the world, keyed by its node id:
+every geometry node (a shape `shape.<n>`, a point cloud `cloud.<n>`, a hands
+node `hands.<n>`) and every camera (`camera.<n>`), any number of each, its
+kind read off the id (`kind_of`) — and the tracker's two palms
+(`hand.left`, `hand.right`), which no node owns. Each has a **home** pose:
+what its source says, its node's pose (`World.sync`, once a frame from the
+on-air deck's node store) or the tracked palm. And an **offset** pose: what
+the world's own systems add on top. The pose drawn is ``home ∘ offset``
+(`World.placed`, what the renderer draws a geometry by): the offset acts in
+the home's frame, so a turn of the offset turns the object about its own
+centre.
 
 What else an object takes part in is an **orthogonal registry** keyed by its
 id, each owned by its own system (registering an object as a physics object,
@@ -57,9 +62,8 @@ from dataclasses import dataclass, field
 import numpy as np
 
 GROUP = "world"
-SHAPE = "shape"
-HANDS = {"left": "hand.left", "right": "hand.right"}   # side → the hand object's id
-KINDS = ("shape", "hand")
+HANDS = {"left": "hand.left", "right": "hand.right"}   # side → the palm object's id
+PALM = "hand"                                           # the palms' kind
 # the physics' fixed step and its cap a frame: poi.py's STEP_S and MAX_STEPS,
 # restated (this module imports nothing from the package; tests/world/test_physics_step.py
 # holds them equal)
@@ -241,8 +245,8 @@ class Pose:
 
     # ---- what it is
     def is_identity(self) -> bool:
-        """Exactly the identity: no tolerance, so the renderer's old path is
-        taken only when the offset has never moved (or was reset)."""
+        """Exactly the identity: no tolerance, so a draw composes an offset
+        only once it has moved (and until it is reset)."""
         return (self.scale == 1.0 and not self.position.any()
                 and tuple(self.ql) == _ID and tuple(self.qr) == _ID)
 
@@ -319,19 +323,64 @@ class Pose:
                     self.scale ** (1.0 - t) * other.scale ** t)
 
 
-def shape_home(zoom: float, pan) -> Pose:
-    """The shape's home from `shape.1.scale` / `shape.1.position` (`geometry.model_matrix`'s
-    reading: pan.y positive down the screen, world y up). No turn: `shape.1.yaw` /
-    `.pitch` turn the points on the CPU before the world (`geometry.world_points`)."""
-    return Pose(np.array([float(pan[0]), -float(pan[1]), 0.0, 0.0]), scale=float(zoom))
+def kind_of(oid: str) -> str:
+    """A world object's kind, read off its id: the node kind before the
+    first dot (`shape.1` → shape, `camera.2` → camera)."""
+    return oid.split(".", 1)[0]
+
+
+# the params a placed node's pose is written through, by its kind: its x and
+# y (world units, y positive down: `view.Placed.pan`); every one has its
+# `scale`, `yaw` and `pitch` besides
+_PLACE_KEYS = {"shape": ("position.x", "position.y"), "cloud": ("pan.x", "pan.y")}
+
+
+def pose_ids(oid: str) -> dict[str, str] | None:
+    """The param ids that write node `oid`'s pose — ``x``, ``y``, ``scale``,
+    ``yaw``, ``pitch`` → its `<oid>.<key>` — what a mover naming it as its
+    target writes (the mouse, the sticks, the poi, the totem). None for a
+    kind whose pose no param writes (a camera's is its orbit's, the hands'
+    their calibration)."""
+    keys = _PLACE_KEYS.get(kind_of(oid))
+    if keys is None:
+        return None
+    return {"x": f"{oid}.{keys[0]}", "y": f"{oid}.{keys[1]}", "scale": f"{oid}.scale",
+            "yaw": f"{oid}.yaw", "pitch": f"{oid}.pitch"}
+
+
+def aligned(offset: Pose | None, q) -> np.ndarray | None:
+    """`offset`, in the frame of a home turned by the 3D quaternion `q`, as
+    the same motion in the world's axes about the home's position:
+    T(q) ∘ offset ∘ T(q)⁻¹ as a 3D model matrix, 4×4. What a draw that has
+    already turned its points by the home's turn composes after the home's
+    scale and position (`geometry.posed_model`). None while the offset is
+    the identity."""
+    if offset is None or offset.is_identity():
+        return None
+    t = Pose.turn3(q)
+    return t.compose(offset).compose(t.inverse()).model3()
+
+
+def unaligned(m, q) -> Pose:
+    """`aligned`'s inverse: a 3D model matrix `m` (a turn, a uniform scale and
+    a move, in the world's axes) as an offset in the frame of a home turned
+    by `q`."""
+    m = np.asarray(m, dtype=np.float64)
+    if np.array_equal(m, np.eye(4)):
+        return Pose()                     # exactly: no rounding through the turn
+    k = float(np.cbrt(abs(np.linalg.det(m[:3, :3]))))
+    turn = quat_of(m[:3, :3] / k)
+    t = Pose.turn3(q)
+    return t.inverse().compose(Pose(np.r_[m[:3, 3], 0.0], turn, turn, k)).compose(t)
 
 
 # ---------------------------------------------------------------- registries
 
 @dataclass
 class WorldObject:
-    """A thing drawn in the scene. `present` False: a hand its tracker lost —
-    still registered, its pose where it was last seen."""
+    """A thing placed in the world, `id` its node's id (or a palm's), `kind`
+    read off it. `present` False: a palm its tracker lost — still
+    registered, its pose where it was last seen."""
 
     id: str
     kind: str
@@ -452,12 +501,12 @@ class World:
 
     @classmethod
     def default(cls) -> World:
-        """The scene as it is: the shape, and each hand puppeted by its palm.
-        No bodies: nothing moves an offset."""
+        """The world before any node is placed in it: each palm puppeted by
+        its tracker. No bodies: nothing moves an offset. `sync` places the
+        deck's nodes."""
         w = cls()
-        w.add(SHAPE, "shape")
         for side, oid in HANDS.items():
-            w.add(oid, "hand", present=False)
+            w.add(oid, PALM, present=False)
             w.puppet(oid, Palm(side))
         return w
 
@@ -482,16 +531,32 @@ class World:
                 out.append((p.last, "world", "Pose"))
         return out
 
-    # ---- the drawn things
-    def add(self, oid: str, kind: str, home: Pose | None = None, *,
+    # ---- the placed things
+    def add(self, oid: str, kind: str | None = None, home: Pose | None = None, *,
             present: bool = True) -> WorldObject:
-        if kind not in KINDS:
-            raise ValueError(f"world: no kind {kind!r} (one of {', '.join(KINDS)})")
+        """Place `oid` in the world, of `kind` (None: read off the id)."""
         if oid in self.objects:
             raise ValueError(f"world: {oid} is already registered")
-        obj = WorldObject(oid, kind, home if home is not None else Pose(), present=present)
+        obj = WorldObject(oid, kind or kind_of(oid), home if home is not None else Pose(),
+                          present=present)
         self.objects[oid] = obj
         return obj
+
+    def sync(self, homes: dict[str, Pose]) -> None:
+        """The nodes placed in the world this frame: node id → its pose (its
+        home). A node new to the world is added at its pose with no offset;
+        one there takes its pose as its home, unless it is the space a view
+        is inside (`bounded` False: its home stays the identity); one no
+        longer given leaves the world and every registry. The palms are
+        the tracker's and stay."""
+        for oid in [o for o in self.objects if o not in homes and o not in self.puppets]:
+            self.remove(oid)
+        for oid, pose in homes.items():
+            obj = self.objects.get(oid)
+            if obj is None:
+                self.add(oid, home=pose)
+            elif obj.bounded:
+                obj.home = pose
 
     def remove(self, oid: str) -> WorldObject | None:
         """Out of the world, and so out of every registry."""
@@ -508,53 +573,69 @@ class World:
     def pose(self, oid: str) -> Pose:
         return self.objects[oid].pose
 
+    def offset(self, oid: str) -> Pose | None:
+        """The world's offset on `oid`: None for no such object, and while
+        it is the space a view is inside (its flight is the view's own)."""
+        obj = self.objects.get(oid)
+        return obj.offset if obj is not None and obj.bounded else None
+
+    def placed(self, oid: str, home: Pose) -> Pose:
+        """Where the world places a thing whose node's pose is `home`:
+        ``home ∘ offset``, the offset the world's on `oid` (`offset`; none:
+        `home` itself). The renderer's reading: each deck draws its own
+        node's pose, the one world's offset on it."""
+        off = self.offset(oid)
+        return home if off is None or off.is_identity() else home.compose(off)
+
     def home(self, oid: str, pose: Pose) -> None:
-        """Set an object's home (its source's say: the params, a puppet)."""
+        """Set an object's home (its source's say: its node, a puppet)."""
         if oid in self.objects:
             self.objects[oid].home = pose
 
-    def to_space(self, oid: str, zoom: float, pan) -> None:
-        """The shape becomes the space the view is inside.
-        Its offset went into the view (`fractal.go_inside`), so the object
-        starts again at the identity, home and offset, unbounded; a body's
-        motion is the same rigid motion of what is drawn, taken about the
-        world's origin (`motion` there: v − ω × c, c the drawn centre it turned
+    def to_space(self, oid: str, home: Pose) -> None:
+        """The object becomes the space a view is inside (a fractal shape;
+        `home` its node's pose as it was drawn). Its offset went into the
+        view (`fractal.go_inside`), so the object starts again at the
+        identity, home and offset, unbounded; a body's motion is the same
+        rigid motion of what is drawn, in the world's axes and taken about
+        its origin (`motion` there: v − ω × c, c the drawn centre it turned
         about), unboxed, its inertia even (the space has no body to shape); a
         joint holding it keeps hold of the same point (`rel` taken again)."""
         obj = self.objects.get(oid)
         if obj is None:
             return
-        home = shape_home(zoom, pan)
         c = home.apply(obj.offset.position)[:3]
         b = self.bodies.get(oid)
         if b is not None:
-            v = home.scale * b.velocity[:3]
-            b.velocity = np.r_[v - np.cross(b.spin_l, c), 0.0]
-            b.spin_r = b.spin_l.copy()
+            r = rot3(home.ql)
+            v = home.scale * (r @ b.velocity[:3])
+            w = r @ b.spin_l
+            b.velocity = np.r_[v - np.cross(w, c), 0.0]
+            b.spin3(w)
             b.place, b.boxed, b.inertia = None, False, np.eye(3)
         obj.home, obj.offset, obj.bounded = Pose(), Pose(), False
         obj.epoch += 1
         self._retake(oid)
 
-    def to_object(self, oid: str, offset, zoom: float, pan) -> None:
-        """The view came out; the shape is an object again,
-        `offset` (a 4×4 in the home's frame, `fractal.go_outside`) its offset
-        and its placement params (`shape.1.scale`, `.position.*`) its home. A body's motion is re-referenced to its own
-        drawn centre and put in the home's units; a joint keeps hold."""
+    def to_object(self, oid: str, offset, home: Pose) -> None:
+        """The view came out; the space is an object again at `home` (its
+        node's pose), `offset` (a 4×4 in the world's axes about the home's
+        position, `fractal.go_outside`: `aligned`'s form) its offset, taken
+        into the home's frame. A body's motion is re-referenced to its own
+        drawn centre and put in the home's frame and units; a joint keeps
+        hold."""
         obj = self.objects.get(oid)
         if obj is None:
             return
-        m = np.asarray(offset, dtype=np.float64)
-        k = float(np.cbrt(abs(np.linalg.det(m[:3, :3]))))
-        q = quat_of(m[:3, :3] / k)
-        new = Pose(np.r_[m[:3, 3], 0.0], q, q, k)
-        home = shape_home(zoom, pan)
+        new = unaligned(offset, home.ql)
         b = self.bodies.get(oid)
         if b is not None:
             u = obj.offset.position[:3]              # the flight's origin, drawn
             c = home.apply(new.position)[:3]
             v = b.velocity[:3] + np.cross(b.spin_l, c - u)
-            b.velocity = np.r_[v / home.scale, 0.0]
+            r = rot3(home.ql)
+            b.velocity = np.r_[r.T @ v / home.scale, 0.0]
+            b.spin3(r.T @ b.spin_l)
             b.place = None
         obj.home, obj.offset, obj.bounded = home, new, True
         obj.epoch += 1
@@ -569,14 +650,6 @@ class World:
         hand = self.objects.get(j.hand)
         if hand is not None:
             j.rel = hand.home.inverse().compose(self.objects[oid].pose)
-
-    def offset_matrix(self, oid: str) -> np.ndarray | None:
-        """The object's offset as a 3D model matrix, or None while it is the
-        identity — so the renderer builds the matrix it always did, exactly."""
-        obj = self.objects.get(oid)
-        if obj is None or obj.offset.is_identity():
-            return None
-        return obj.offset.model3()
 
     def reset(self) -> None:
         """Every offset back to the identity, every body still, its inertia
@@ -872,7 +945,8 @@ class World:
                 return
             span = 2.0 * self.box[0] if self.box is not None else SPAN
             room = shaped_inertia(other.home.position - hand.home.position, j.shape, span)
-            r = rot3(obj.offset.ql)
+            # the room's axes into the body's: the drawn turn, home ∘ offset
+            r = rot3(qmul(obj.home.ql, obj.offset.ql))
             want = r.T @ room @ r
         cur = b.inertia
         d = want - cur

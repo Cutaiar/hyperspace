@@ -3,6 +3,7 @@ sources, and the offscreen renderer and draw helpers."""
 
 from __future__ import annotations
 
+import frame_runs
 import numpy as np
 
 from hyperspace import graph as G
@@ -11,7 +12,6 @@ from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
 from hyperspace.view import SHAPE, ShapeState, shape_of
 from support.faces_view import faces_view
-from tools.migration.graphmigrate import wired_wiring
 
 from .media_channels import EIGHT
 
@@ -69,16 +69,22 @@ def _px(f) -> np.ndarray:
     return np.frombuffer(f.read(components=4), np.uint8).reshape(h, w, 4)[::-1].astype(int)
 
 
-def _renderer(ctx, media=None, wires=()):
+def _renderer(ctx, media=None, pairs=()):
+    """A renderer over `media`, hands off, wired with the factory frame and
+    `pairs` over it (`frame_runs.over`); `frame(r, **kw)` rewires it with
+    `frame_runs.section`'s words `kw` and the same pairs."""
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
     r.ghost_of("hands.1").state.on = False
     r.media = media
-    # (the rig's words before the wired frame, kept for `_back`;
-    # the renderer takes them wired, as the migration writes them)
-    r.old_wiring = G.Wiring(wires=tuple(wires))
-    r.wiring = wired_wiring(r.old_wiring)
+    r.pairs = tuple(pairs)
+    return frame(r)
+
+
+def frame(r, **kw):
+    """`r` wired with `frame_runs.section(**kw)` and its pairs over it."""
+    r.wiring = G.read_graph(frame_runs.over(frame_runs.section(**kw), *r.pairs)).wiring()
     return r
 
 

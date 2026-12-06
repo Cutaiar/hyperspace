@@ -39,7 +39,7 @@ def _seventeen():
 def test_a_seventeen_names_the_shape_and_its_params_and_keeps_its_state_in_the_shape():
     got = loadables.migrate(_seventeen())
     out = got.doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/20"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/24"
     assert out["values"] == {"shape.1.form": 3, "shape.1.bright": 0.5, "shape.1.scale": 1.5,
                              "shape.1.position.x": 0.25, "shape.1.position.y": -0.5,
                              "shape.1.yaw": 0.2, "shape.1.rate.XY": 2.0,
@@ -74,7 +74,7 @@ def test_a_patch_eight_names_the_shape_in_its_wires_ports_and_rows():
            "layout": {"render:shape": [0, 0]}}
     notes: list[str] = []
     out = fragments.forward(doc, None, notes)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/11"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/15"
     assert out["wires"] == [{"from": "shape.1", "to": "scene.geometry"}]
     assert out["values"] == {"shape.1.scale": 2.0}
     assert out["routes"][0]["target"] == "shape.1.rate.XW"
@@ -92,7 +92,7 @@ def test_a_bindings_seven_names_the_shapes_params_and_leaves_cut_through_dormant
                         {"source": "param:view.bright", "target": "b:0", "op": "abs"},
                         {"source": "key:C", "target": "view.cut_through", "op": "toggle"}]}
     out, notes = bindings.migrate(doc)
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/10"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/14"
     rows = [(r["source"], r["target"]) for r in out["bindings"]]
     assert rows == [("key:Z", "shape.1.reset"), ("param:shape.1.bright", "b:0"),
                     ("key:C", "view.cut_through")]
@@ -123,7 +123,7 @@ def test_the_app_reads_no_seventeen_and_no_old_shape_id():
                                                         where="t")
     with pytest.raises(ValueError, match="run tools/migrate_library.py"):
         patches.forward({"schema": "hyperspace.patch/8", "name": "p"})
-    assert "hyperspace.bindings/10" in routing.refusal({"schema": "hyperspace.bindings/7",
+    assert "hyperspace.bindings/14" in routing.refusal({"schema": "hyperspace.bindings/7",
                                                        "bindings": []})
     spec = G.read_graph({"frame": "wired",
                          "wires": [{"from": "shape", "to": "scene.geometry"}]})
@@ -132,7 +132,7 @@ def test_the_app_reads_no_seventeen_and_no_old_shape_id():
                 "camera.reset", "rot.rate.XY", "rot.phase.ZW", "view.plane.XW", "fx.face_map"):
         assert view.before_id_rule(old), old
     for new in ("shape.1.form", "shape.1.bright", "shape.1.scale", "shape.1.position.x",
-                "shape.1.rate.XY", "view.instances", "output.1.cut_through"):
+                "shape.1.rate.XY", "instances.1.count", "output.1.cut_through"):
         assert not view.before_id_rule(new), new
     b = routing.Binding("param:camera.zoom", "b:0", "abs")
     assert "old id" in routing.sink_refusal(b)

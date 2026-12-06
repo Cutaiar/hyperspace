@@ -9,12 +9,11 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from support.analyzer import engine
 from support.app_boundary import _boom
 
 from hyperspace import app, config, devices, displays, placement
 from hyperspace import gamepad as gp
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.params import build_registry
 from hyperspace.render import ViewState
@@ -59,8 +58,8 @@ def test_importing_app_leaves_every_gated_adapter_unimported():
 
 
 def _registry():
-    chain = Analyzer(Analyser())
-    return build_registry(ViewState(), Control(chain), SimpleNamespace(chain=chain))
+    audio, _ = engine()
+    return build_registry(ViewState(), Control(audio), audio)
 
 
 def _entries(**enabled: bool) -> list[dict]:

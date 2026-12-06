@@ -19,7 +19,7 @@ uniform int u_action;   // @param choice [shift|zoom|stretch|turn|bulge|swap] 0 
 uniform int u_rule;     // @param choice [rows|columns|diagonal|rings|random] 4 "Rule" How the number runs over the grid.
 uniform int u_shape;    // @param choice [sine|triangle|square|saw|noise] 0 "Shape" How a cell's number moves in time: swinging, snapping between two ends (square), sliding and wrapping (saw), or wandering (noise).
 uniform float u_spread; // @param 0 1 0.5 "Spread" How far out of step one block is with the next along its rule: 0.5 on rows is every other row the other way.
-uniform float u_angle;  // @param 0 6.2832 0 wrap "Angle" Shift and stretch: the way they go, radians (0 across). Swap: blocks trade across or up and down, whichever the angle is nearer.
+uniform float u_angle;  // @param 0 6.2832 0 wrap knob "Angle" Shift and stretch: the way they go, radians (0 across). Swap: blocks trade across or up and down, whichever the angle is nearer.
 uniform float u_drift;  // @param 0 8 0.25 "Drift" Cycles a second. 0 holds the grid still.
 uniform float u_split;  // @param 0 1 0 "Split" Parts the colours along each cell's move: red this much further, blue this much less.
 

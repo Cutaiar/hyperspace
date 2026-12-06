@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The one migration: a library to the schemas this build reads — every
-loadable patch to ``hyperspace.loadable/20``, every patch to the current
-``hyperspace.patch``, its shows to install files, and this Mac's ``bindings.json``
-to ``hyperspace.bindings/10``.
+loadable patch to ``hyperspace.loadable/24``, every patch to the current
+``hyperspace.patch``, its shows and older install files to ``hyperspace.install/2``,
+and this Mac's ``bindings.json`` to ``hyperspace.bindings/14``.
 
 The app opens only those schemas and refuses an older file in words naming
 this tool; every step that lifts an old file lives in `tools/migration/`,
@@ -20,11 +20,11 @@ never see the other Mac: quit there first), then, in this order, because of what
 2. **The trash is deleted, not converted**: ``<library>/trash`` and
    ``presets-backup-*``.
 3. **The retaper,** a no-op after the first (`retaper_plan`); then this Mac's
-   ``<home>/bindings.json`` to ``hyperspace.bindings/10`` (`migration.bindings`: kept beside
+   ``<home>/bindings.json`` to ``hyperspace.bindings/14`` (`migration.bindings`: kept beside
    itself as ``bindings.json.bak-v<schema>`` first; with no ``bindings.json``, an old
    ``<home>/midi_map.json`` is read into one, and left as it is); then module presets and
    older patches into the current one (`group_plan`, `migration.fragments`).
-4. **Every loadable patch to** ``hyperspace.loadable/20``, in place: lifted by
+4. **Every loadable patch to** ``hyperspace.loadable/24``, in place: lifted by
    `migration.loadables.migrate` (the point clouds the patch's own nodes, one per cloud
    device this Mac lists that its scene drew; an old file takes the eye, looks and cuts of
    **the environment's show**: ``--show NAME``, else this Mac's last show, else the library's one
@@ -44,11 +44,15 @@ never see the other Mac: quit there first), then, in this order, because of what
    left.
 6. **Tidy:** ``.bak-v2-*`` and folders with nothing in them (a Drive ``Icon`` and
    ``.DS_Store`` count as nothing) are deleted, and what an older build left that no build
-   reads (`migration.leftovers`): every install file in today's ids, the retired module
+   reads (`migration.leftovers`): every install file as ``/2`` in today's ids, the retired module
    groups' folders deleted, this Mac's trash under its old folder names, its ``last_show``
    as its ``last_install``.
 7. **The folder move, last of all:** ``presets/`` to ``loadable/``, a rename, so a failure
    before it leaves today's paths.
+
+**A rig that would merge two analyzers is not run at all**: a device list that already
+holds a device of its own as ``analyzer`` while a file still names the old analyzer
+(`migration.analyzerids.collision`) is said, and nothing is written.
 
 **This Mac's machine files** come first, each lifted on its own (`migration.machine`):
 ``config.toml`` (as text, its comments kept), ``hands.json``, and ``surfaces.json`` with
@@ -64,8 +68,8 @@ the library is read, never written, and no backup is made.
 
 The library is ``--library``, else the config's ``[library] path``, else the machine home.
 Exit status: 0 when every file is (or would be) migrated or already was, 1 when any was (or
-would be) skipped or left, 2 when there is no library, ``--show`` names no show, or the app is
-open on this Mac.
+would be) skipped or left, 2 when there is no library, ``--show`` names no show, the app is
+open on this Mac, or two analyzers would merge.
 """
 
 from __future__ import annotations
@@ -95,7 +99,7 @@ PROJECTS = "projects"
 INSTALLS = "installs"
 SHOW_SUFFIX = ".hyp.json"
 BACKUP_PREFIX = "library-backup-"
-NEWEST = "hyperspace.loadable/20"
+NEWEST = "hyperspace.loadable/24"
 NEW = "/" + NEWEST.rpartition("/")[2]     # how the words say it ("/17")
 OLD_BACKUPS = "presets-backup-"           # a hand-made copy, deleted with the trash
 TRASH = "trash"
@@ -214,7 +218,10 @@ def app_running() -> tuple[bool | None, str]:
     except (OSError, subprocess.SubprocessError) as e:
         return None, f"can't tell whether Hyperspace is open on this Mac ({e}): make sure it isn't"
     for row in out.splitlines():
-        if "bin/hyperspace" in row or "-m hyperspace" in row or "hyperspace.app" in row:
+        # the app names its own process (`app.run`); the other forms are its
+        # command line in the moment before it has
+        named = row.split(None, 1)[1:] == ["Hyperspace"]
+        if named or "bin/hyperspace" in row or "-m hyperspace" in row or "hyperspace.app" in row:
             return True, f"Hyperspace is open on this Mac: {row.strip()[:100]}"
     return False, "Hyperspace is not open on this Mac (the other Mac can't be seen from here)"
 
@@ -522,6 +529,7 @@ def install_plan(library: Path) -> tuple[list[InstallMove], list[str]]:
         fold,
         split_name,
     )
+    from tools.migration.analyzerids import band_layouts
     from tools.migration.shows import install_doc
 
     todo: list[InstallMove] = []
@@ -530,6 +538,7 @@ def install_plan(library: Path) -> tuple[list[InstallMove], list[str]]:
     if not shows:
         return todo, left
     # (a `Library` makes its `installs/`: a plan leaves none it made behind)
+    layouts = band_layouts(library)
     made = not (library / INSTALLS).exists()
     with tempfile.TemporaryDirectory(prefix="hyperspace-names-") as machine:
         names = Library(library, machine=Path(machine), period=0.0)
@@ -602,7 +611,7 @@ def install_plan(library: Path) -> tuple[list[InstallMove], list[str]]:
                 left.append(f"{path.name}: does not read — left as it is")
                 continue
             try:
-                new = install_doc(doc)
+                new = install_doc(doc, layouts)
             except (LibraryError, ValueError, TypeError) as e:
                 left.append(f"{path.name}: {e} — left as it is")
                 continue
@@ -763,7 +772,8 @@ def group_plan(library: Path) -> tuple[list[tuple[Path, Path, bytes]], list[str]
     in place. A group patch's values that another group holds today move
     into a patch of that group of the same name (`migration.fragments.split`,
     ``<library>/patches/<that group>/<file>``: a view patch's faces pattern
-    values, an fx patch's faces map; a name that group already holds is not
+    values, an fx patch's faces map, a view or cloud patch's copies; a name
+    that group already holds is not
     written over: the patch takes the next free name, said).
     Returns ((from, to, the
     bytes) — a file it makes from where it comes from, `Made` —, the words for what is left: a file that will not read, a
@@ -1142,6 +1152,14 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
     if a.apply:
         print("the other Mac can't be seen from here: it must be closed too, and stay closed "
               "until this finishes")
+    # a device of the person's own already named `analyzer`: refused before any file is written
+    from hyperspace import config, devicelist
+    from tools.migration import analyzerids
+    merged = analyzerids.collision(home, library if has_library else None, devicelist.FILE,
+                                   devicelist.COPY, config.FILE)
+    if merged is not None:
+        print(f"not run: {merged}", file=sys.stderr)
+        return 2
     # this Mac's config.toml and hands.json, and the surfaces, each lifted on its own
     from tools.migration import machine
     lifts, machine_troubles = (machine.plan(home, library if has_library else None)

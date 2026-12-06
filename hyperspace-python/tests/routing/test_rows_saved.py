@@ -55,10 +55,10 @@ CASES = [
          "feedback": "ring", "pickup": False}, {}, ("caught",),
         id="cc-abs-pickup"),
     pytest.param(
-        Binding("lane:1", "x", "push", -2, False), None, {"enabled": False}, ("rest",),
+        Binding("lane@analyzer:1", "x", "push", -2, False), None, {"enabled": False}, ("rest",),
         id="disabled-push-without-rest"),
     pytest.param(
-        Binding("lane:1", "x", "push", 0.5), None, {}, ("rest",), id="rest-is-the-sources"),
+        Binding("lane@analyzer:1", "x", "push", 0.5), None, {}, ("rest",), id="rest-is-the-sources"),
     pytest.param(
         Binding("lfo:0", "x", "push", 0.5, rest=0.5), None, {"rest": 0.5}, (), id="own-rest"),
     pytest.param(
@@ -66,7 +66,7 @@ CASES = [
     *(pytest.param(
         Binding(src, "shape.1.bright", op, value, pickup=pickup), None, {}, ("pickup",),
         id=f"performer-{src.partition(':')[0]}-{op}")
-      for src in ("hand:3", "lane:0", "lfo:1", "ext:2")
+      for src in ("hand:3", "lane@analyzer:0", "lfo:1", "ext:2")
       for op, value, pickup in (("position", 1.0, False), ("push", 0.5, True))),
     pytest.param(
         Binding("hand:7", "shape.1.bright", "position"), None, {}, ("when",), id="ungated"),
@@ -107,7 +107,7 @@ def test_a_rows_motion_files_only_its_modes_knobs_and_reads_back_the_same_spring
     assert Motion.from_json({"mode": "wobble", "zzz": 1}) == OFF
     assert Motion.from_json(None) is None
     # a row with no motion has no key; a spring on it round-trips equal
-    b = Binding("axis:LX", "view.inst_amp", "push", 0.5)
+    b = Binding("axis:LX", "instances.1.amplitude", "push", 0.5)
     assert "motion" not in b.to_json()
     b.motion = Motion("spring", dur=0.5, bounce=0.5)
     d = b.to_json()

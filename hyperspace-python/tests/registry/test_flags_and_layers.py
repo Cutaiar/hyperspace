@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-
 import pytest
+from support.analyzer import engine
 from support.params import make
 from support.ui_shell import build_rig
 
 from hyperspace import headless, params, routing, view
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.pads import models
 from hyperspace.params import (
@@ -59,8 +56,8 @@ def _frame(reg, *mods):
 
 
 def _two_decks():
-    chain = Analyzer(Analyser())
-    meta_reg = build_meta(Control(chain), SimpleNamespace(chain=chain))
+    audio, _ = engine()
+    meta_reg = build_meta(Control(audio), audio)
     return meta_reg, build_patch(ViewState(), meta_reg=meta_reg), \
         build_patch(ViewState(), meta_reg=meta_reg)
 
@@ -110,18 +107,19 @@ def test_no_meta_param_is_modulatable_whatever_its_declaration_says(panel):
     reg = panel.reg
     meta = [p for p in reg if part_of(p) in META_PARTS]
     assert len(meta) > 102 and not [p.id for p in meta if p.modulatable]
-    for pid in ("master.gain", "master.dyn", "master.trim", "band.0.f", "band.0.curve",
-                "band.reset", "tempo.bpm", "tempo.nudge", "output.bg", "output.alpha",
+    for pid in ("band.analyzer.gain", "band.analyzer.dyn", "band.analyzer.trim",
+                "band.analyzer.0.f", "band.analyzer.0.curve", "band.analyzer.layout",
+                "band.ctl.gain", "band.ctl.0.post", "band.sel.atk", "band.reset", "tempo.bpm", "tempo.nudge", "output.bg", "output.alpha",
                 "band.preset", "band.reload", "audio.mic", "preset.load.0", "preset.next"):
         assert is_meta_id(pid) and not reg[pid].modulatable, pid
     assert reg["shape.1.bright"].modulatable and reg["shape.1.speed"].modulatable
     say = {"kind": Kind.CONTINUOUS, "modulatable": True}
-    assert not Param("master.new", "New", group="master", **say).modulatable
+    assert not Param("band.new", "New", group="analyzer", **say).modulatable
     assert Param("view.new", "New", group="view", **say).modulatable
     # a group of the patch's with one key of the meta controller's goes by its part
     assert not Param("hands.mirror", "Mirror", group="ghost", **say).modulatable
     # the id alone says so, as it does at the doors: no group, or another's
-    assert not Param("master.x", "X", group="view", **say).modulatable
+    assert not Param("band.x", "X", group="view", **say).modulatable
     assert not Param("tempo.foo", "Foo", group="", **say).modulatable
     assert not Registry().continuous("tempo.foo", "Foo", lambda: 0.0, lambda v: None).modulatable
 
@@ -144,7 +142,7 @@ def test_every_param_of_the_app_is_in_exactly_one_layer(which, tmp_path):
             assert any(p.group == "ui" for p in reg)        # the panel's own
             assert any(p.id.startswith("output.") for p in reg)
             persisted = [p for p in reg if p.persist]
-            for must in ("hands", "tempo", "lfo", "output", "macro", "band", "desk"):
+            for must in ("hands", "tempo", "lfo", "output", "macro", "analyzer", "desk"):
                 assert any(p.group == must for p in persisted), must
             # the desk: knob smoothing is the meta controller's and a show
             # keeps it; the layer latch beside it is still never saved
@@ -165,8 +163,10 @@ def test_every_param_of_the_app_is_in_exactly_one_layer(which, tmp_path):
         assert part_of(p) in ("patch", "shared_meta"), p.id
         # (an effect node's params are `<node id>.<key>`, in the effects'
         # group; a hands node's in its look's, `ghost`; the shape's in the
-        # sections that show them)
+        # sections that show them; an analyzer device's `band.<id>.<key>`,
+        # in the group `analyzer`)
         assert p.id.partition(".")[0] == p.group or (
+            p.group == "analyzer" and p.id.startswith("band.")) or (
             p.group == "fx" and view.effect_owner(p.id) is not None) or (
             p.group == "ghost" and view.node_owner(p.id) is not None) or (
             p.group in ("view", "rot", "transform") and view.node_owner(p.id) == view.SHAPE), p.id
@@ -182,11 +182,11 @@ def test_part_of_id_agrees_with_part_of_and_classes_unknown_ids(tmp_path):
     assert not is_meta_id(None) and not is_meta_id("")
     # `group=None` is in no part — never handed to the meta controller for an
     # id that starts like a shared meta group's
-    p = Param("master.thing", "x", Kind.TOGGLE, group=None)
+    p = Param("tempo.thing", "x", Kind.TOGGLE, group=None)
     assert part_of(p) is None and p._part is None
     meta_reg, a, _b = _two_decks()
     a.add(p)
-    assert "master.thing" in a and "master.thing" not in meta_reg
+    assert "tempo.thing" in a and "tempo.thing" not in meta_reg
 
 
 # the pad rows a table keeps: none of a model's layout rows is among them

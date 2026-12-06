@@ -12,7 +12,7 @@ rule (`source_feel`: the pad's feel for `axis`, none else), the key and
 button constants a row names (`code`), and the one clock every router's banks
 step on (one beat for every deck). The
 evaluator — the patch, the banks, the macros, the modifiers' memory, the
-rows' followers and the camera job's (`Router.felt`), the key and pad
+rows' followers and the steering job's (`Router.felt`), the key and pad
 rows — stays `routing.Router`, one per
 deck, built over a `Sources` (`Router(reg, table, sources)`); one `Sources`
 fed once a frame can feed two routers over two registries, which is what
@@ -52,11 +52,13 @@ import numpy as np
 from . import pointer
 from .motion import OFF, Motion
 
-# the schemes no device feeds — the analyzer, the LFOs, the envelopes and
-# the sequencer's trigger lanes — in offer order; devices.py's
-# BUILTIN_SCHEMES, restated (routing never imports devices), the two held
-# equal by a test
-BUILTIN_LANES = ("lane", "lfo", "env", "seq")
+# the schemes no device feeds — the LFOs, the envelopes and the sequencer's
+# trigger lanes — in offer order; devices.py's BUILTIN_SCHEMES, restated
+# (routing never imports devices), the two held equal by a test. An
+# analyzer's lanes are its device's (``lane@<id>``)
+BUILTIN_LANES = ("lfo", "env", "seq")
+# an analyzer device's lane scheme, less its ``@<id>``
+LANE_SCHEME = "lane"
 # the schemes a deck makes for itself and no device feeds: its banks' lanes
 # and its modifiers'. Each router keeps its own
 # (`LaneLayer`), so two decks' `lfo:0` are two lanes; held equal to the
@@ -65,13 +67,13 @@ DECK_SCHEMES = frozenset(("lfo", "env", "seq", "mod"))
 
 # the schemes no controller feeds: an analyzer's lanes and a deck's own. A route from one is
 # no mapping for node mode, which holds its param off it instead (`Bindings.node_holds`)
-MODULATOR_SCHEMES = frozenset(BUILTIN_LANES) | DECK_SCHEMES
+MODULATOR_SCHEMES = frozenset((LANE_SCHEME, *BUILTIN_LANES)) | DECK_SCHEMES
 
 MIDI_SCHEMES = ("cc", "note", "pitch")
 # the row kinds the table dispatches itself: the keys
 # (`Router.keys`), the pad's buttons and D-pad (`Router.pad`) and MIDI
 # (midi.MidiIO). Every other scheme is a **continuous** source — a lane
-# some device feeds (`lane`, `lfo`, `hand`, `axis`, a new device's role) —
+# some device feeds (`lane@<id>`, `lfo`, `hand`, `axis`, a new device's role) —
 # so a patch row naming a device this environment lacks is still a performer,
 # dormant until its device feeds. Which continuous schemes
 # exist, and in what order a page offers them, is the device registry's
@@ -393,12 +395,11 @@ class Sources:
 
     def schemes(self) -> tuple[str, ...]:
         """The continuous schemes a route can read, in the order a page
-        offers them: the registry's (`continuous_schemes`: the analyzer's
-        `lane` and the LFOs' `lfo` first, then each listed device's feeds
-        in list order), then any other scheme that has been fed or
-        labelled this run. With no registry, `BUILTIN_LANES` (the
-        analyzer, the LFOs, the envelopes, the sequencer) and then whatever
-        has been fed or labelled."""
+        offers them: the registry's (`continuous_schemes`: the LFOs' `lfo`
+        first, then each listed device's feeds in list order, an analyzer's
+        `lane@<id>` among them), then any other scheme that has been fed or
+        labelled this run. With no registry, `BUILTIN_LANES` (the LFOs, the
+        envelopes, the sequencer) and then whatever has been fed or labelled."""
         devs = self.__dict__.get("devices")
         out = list(devs.continuous_schemes()) if devs is not None else [*BUILTIN_LANES]
         for s in (*self.labels, *self.feeds):

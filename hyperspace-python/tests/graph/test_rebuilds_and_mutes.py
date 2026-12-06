@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import frame_runs
 import numpy as np
 from support.graph_faces import Still, _faces, _fbo, _media, _px, _rgba
 from support.graph_frame import views as frame_views
@@ -16,8 +17,6 @@ from hyperspace import graph as G
 from hyperspace import graphview
 from hyperspace.outputs import Switches, View
 from hyperspace.view import ResizeState
-from tools.migration import oldsection as O
-from tools.migration.graphmigrate import wired_wiring
 
 from ._2 import _end, _names, _run_of, _view
 
@@ -31,7 +30,7 @@ def test_the_graph_key_is_the_window_count_and_nothing_else():
     """A window's mutes, size and look are read when
     its nodes run — the key is how many windows there are."""
     a = View(S(), (10, 10))
-    b = View(S(scene=False, hands=False), (999, 5), viewport=(1, 2, 3, 4), bg_alpha=0.0,
+    b = View(S(picture=False, hands=False), (999, 5), viewport=(1, 2, 3, 4), bg_alpha=0.0,
              presenter=object())
     assert G.graph_key([a]) == G.graph_key([b]) == (1,)
     assert G.graph_key([a, b]) == (2,)
@@ -82,7 +81,7 @@ def test_a_mute_toggle_or_value_reuses_the_graph_and_a_new_wiring_rebuilds_it(ct
     assert g1 is not None and g1.key == (2,)
     run(ctx, r, vs, frames=2)
     assert r._graph is g1                                   # reused
-    vs[1].switches.scene = False
+    vs[1].switches.picture = False
     run(ctx, r, vs, frames=1)
     assert r._graph is g1                                   # a mute: no rebuild
     wire_switches(r, S(), Thru())
@@ -166,9 +165,8 @@ def test_a_mute_toggle_or_value_reuses_the_graph_and_a_new_wiring_rebuilds_it(ct
     # graph object, and a rewire builds another. A wiring that says no run
     # has the empty one, whatever is switched on
     r = rig(ctx)
-    r.wiring = wired_wiring(O.read({"wires": [{"from": "frame", "to": "acid.1.image"},
-                                       {"from": "acid.1", "to": "warp.1.image"},
-                                       {"from": "warp.1", "to": "fx.image"}]}).wiring())
+    r.wiring = frame_runs.run("acid.1", "warp.1")
+
     vs = views(ctx, S())
     run(ctx, r, vs, frames=1)
     g = r._graph
@@ -177,13 +175,12 @@ def test_a_mute_toggle_or_value_reuses_the_graph_and_a_new_wiring_rebuilds_it(ct
     r.fx.state.values["acid.1"]["on"] = True
     run(ctx, r, vs, frames=1)
     assert r._graph is g
-    r.wiring = wired_wiring(O.read({"wires": [{"from": "frame", "to": "warp.1.image"},
-                                       {"from": "warp.1", "to": "fx.image"}]}).wiring())
+    r.wiring = frame_runs.run("warp.1")
     run(ctx, r, vs, frames=1)
     assert r._graph is not g and _run_of(r._graph, _end(r._graph)) == ["warp.1"]
     # no run said: the empty run, whatever is on
     r = rig(ctx)
-    r.wiring = wired_wiring(G.Wiring())
+    r.wiring = frame_runs.run()
     run(ctx, r, vs, frames=1)
     g = r._graph
     assert _run_of(g, _end(g)) == [] and g.run == ()
@@ -205,8 +202,9 @@ def test_a_hands_mute_strips_only_the_chain_that_window_alone_reads():
     — keyed (the composite, the layer, both) or not; a composite a delay also
     records (or any reader outside the window's chain) keeps its hands, so
     one window's mute never reaches another's picture."""
-    g = graph([Shows(through=True), Shows(scene=False, through=True)], look="trail",
-              effects=("fade.1", "trail.1"))
+    g = graph([Shows(through=True), Shows(picture=False, through=True)],
+              frame_runs.section(trail=3), effects=("fade.1", "trail.1"))
+
     assert _names(g) == ["pattern.1", "shape.1", "hands.1", "scene", "scene(cover)", "hands.1.layer",
                          "delay.1", "trail.1", "matte.1", "cut.1", "cut.2", "composite.3", "composite.1",
                          "shown(composite.1)", "composite.2", "shown(composite.2)", "fade.1",
@@ -230,11 +228,11 @@ def test_a_hands_mute_strips_only_the_chain_that_window_alone_reads():
     # is All outputs' still, and a window wired to nothing shows its ground)
     g = graph([Shows(hands=False)])
     assert g.nodes["output.1"].inputs["hands"] is g.nodes["output.1"].inputs["readout"] is None
-    g = graph([Shows(scene=False, hands=False)])
+    g = graph([Shows(picture=False, hands=False)])
     assert g.nodes["output.1"].inputs == {"image": None, "hands": None, "readout": None,
                                           "depth": None}
     # nothing wired at all: the outputs and nothing else
-    g = G.build_graph([_view()], wired_wiring(G.read_graph({"frame": "wired"}).wiring()))
+    g = G.build_graph([_view()], G.read_graph({"frame": "wired"}).wiring())
     assert _names(g) == ["output.1"]
 
     d = [{"kind": "composite"}, {"kind": "delay"}]

@@ -9,6 +9,7 @@ from support.graphview import views
 from support.ui_shell import _click, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
+from hyperspace import devices as D
 from hyperspace import graph as G
 from hyperspace import graphview, learn, loadable, ui_graph, ui_loadable, ui_menu, ui_routing, undo
 from hyperspace.library import Marks
@@ -52,7 +53,7 @@ def test_the_picker_adds_a_node_unwired_and_faint(rig, tmp_path):
     # it reaches nothing, so the canvas draws it faint with "reaches nothing",
     # never idle; a switch is added the same way, its `select` declared; the
     # run is untouched
-    free, e, pushed = free_rig(tmp_path, ("scene", "acid.1.image"), ("acid", ALL))
+    free, e, pushed = free_rig(tmp_path, ("scene", "acid.1.image"), ("acid.1", ALL))
     before = wires_of(free)
     assert ("switch", None, "switch") in graphview.picker(e)
     assert e.add_node("effect", "acid") is None and e.added == "acid.2"
@@ -76,6 +77,10 @@ def test_the_picker_adds_a_node_unwired_and_faint(rig, tmp_path):
     # node delete: a modifier and a macro go (a route on the modifier's lane
     # stays, dormant); the meta controller's nodes are refused
     panel, table = rig.panel, rig.router.table
+    analyzer = D.make({"role": "analyzer", "kind": "analyzer", "source": "audio"},
+                      D.Context(audio=panel.audio))
+    analyzer.io = panel.audio.analyzer("analyzer")
+    panel.devices = D.DeviceRegistry([], devices=[analyzer])
     frame(panel, "graph")
     m = ui_graph.add_modifier(panel, "combine", at=(300, 40))
     view = ui_graph.view_of(panel)
@@ -88,9 +93,9 @@ def test_the_picker_adds_a_node_unwired_and_faint(rig, tmp_path):
     assert panel.library.loaded_patch.layout["macro.7"] == [600, 40]
     assert "macro.7" not in ui_graph.macros_free(panel, view)
     e = ui_graph.edit_of(panel, view)
-    e.connect("out:lane:0", f"in:{m.id}.0")
-    e.connect(f"in:{m.id}.1", "out:lane:3")
-    assert table.modifier(m.id).inputs == ("lane:0", "lane:3")
+    e.connect("out:lane@analyzer:0", f"in:{m.id}.0")
+    e.connect(f"in:{m.id}.1", "out:lane@analyzer:3")
+    assert table.modifier(m.id).inputs == ("lane@analyzer:0", "lane@analyzer:3")
     assert e.connect(m.address and f"out:{m.address}", f"in:{m.id}.0") == graphview.SELF_LOOP
     assert e.connect("bus:macro.7", f"in:{m.id}.0") == graphview.MACRO_NO_LANE
     p = _free_param(rig, centred=False)
@@ -102,8 +107,8 @@ def test_the_picker_adds_a_node_unwired_and_faint(rig, tmp_path):
     # deleting it closes the chain over it: what fed its first input feeds
     # what read it - the route and the other modifier's input
     assert table.modifier(m.id) is None and route in table.bindings
-    assert route.source == "lane:0" and route.target == p.id
-    assert table.modifier(m2.id).inputs[0] == "lane:0"
+    assert route.source == "lane@analyzer:0" and route.target == p.id
+    assert table.modifier(m2.id).inputs[0] == "lane@analyzer:0"
     # with nothing in its first input, a route on its lane is left dormant
     m3 = table.add_modifier("smooth", (), rig.panel.reg)
     q = _free_param(rig, centred=False)
@@ -118,15 +123,15 @@ def test_the_picker_adds_a_node_unwired_and_faint(rig, tmp_path):
     assert table.modifier(b.id).inputs[0] == ""
     # a threshold makes a trigger of a value: what read its trigger is not
     # handed the value - its route is left dormant
-    t = table.add_modifier("threshold", ("lane:0",), rig.panel.reg)
+    t = table.add_modifier("threshold", ("lane@analyzer:0",), rig.panel.reg)
     r = _free_param(rig, centred=False)
     fires = table.add(Binding(t.address, r.id, "position", 0.5))
     ui_graph.remove_node(panel, t.id)
     assert table.modifier(t.id) is None and fires.source == t.address
     ui_graph.remove_node(panel, "macro.7")
     assert "macro.7" not in table.macros
-    assert ui_graph.remove_node(panel, graphview.ANALYZER) == graphview.NOT_REMOVABLE.format(
-        label=view.node(graphview.ANALYZER).label)
+    assert ui_graph.remove_node(panel, "device:analyzer") == graphview.NOT_REMOVABLE.format(
+        label=view.node("device:analyzer").label)
     # an LFO is the loadable patch's: it goes through its bank,
     # and a rig whose router steps none says so
     assert ui_graph.remove_node(panel, "lfo.1") == graphview.NO_BANK.format(what="LFO")
@@ -174,9 +179,9 @@ def test_a_starter_lands_left_to_right_as_one_undo_step(page):
     at = ui_graph.in_view(panel)            # (GRAPH is always drawn: as it sees it now)
     _click(panel, ui_loadable._state(panel)["rects"]["strip.loadable.new"])
     assert page.lib.current("loadable") == loadable.UNTITLED_PATCH
-    assert page.lib.loaded_patch.layout["render:channel.a"] == list(at)
-    assert page.lib.loaded_patch.layout["render:shape.1"] == [round(at[0] + graphview.COL_W),
-                                                            round(at[1])]
+    assert page.lib.loaded_patch.layout["render:shape.1"] == [round(at[0]), round(at[1])]
+    assert page.lib.loaded_patch.layout["render:scene"] == [round(at[0] + graphview.COL_W),
+                                                          round(at[1])]
     assert wired_wires(page.lib) == CHAIN
 
     # from the picker on the panned canvas: the new nodes left to right from the

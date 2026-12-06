@@ -7,9 +7,21 @@ from types import SimpleNamespace
 
 import pytest
 from imgui_bundle import imgui
+from support.faces_view import copies_of
 from support.midi import rig as midi_rig  # noqa: F401
 from support.routing import legacy6_routes
-from support.ui_shell import SHAPE_BODY, _click, _learn_over, build_rig, frame, menu, page_frame
+from support.ui_shell import (
+    INSTANCES_BODY,
+    SHAPE_BODY,
+    _click,
+    _learn_over,
+    _selected_frame,
+    build_rig,
+    frame,
+    menu,
+    page_frame,
+    with_instances,
+)
 
 from hyperspace import learn, routing, ui, ui_routing
 from hyperspace.app import CONTROL_SIZE
@@ -19,6 +31,7 @@ from hyperspace.players import Players
 from hyperspace.routing import Binding, Bindings, Router
 from hyperspace.ui import Panel
 from panel._1 import TALL, shape_pane
+from panel._3 import ANALYZER_NODE, list_analyzer
 
 # ---- the menu of a param opens from its widget or its label ----
 
@@ -45,8 +58,8 @@ def _popups(monkeypatch) -> tuple[list[str], list[str]]:
     return opened, items
 
 
-# the copies' field row on the shape's panel
-FIELD_ROW = ("view.inst_layout", "view.inst_motion", "view.inst_amp", "view.inst_rate")
+# the copies' field row on the instancing node's panel
+FIELD_ROW = ("instances.1.layout", "instances.1.motion", "instances.1.amplitude", "instances.1.rate")
 ROT_RATES = tuple(f"shape.1.rate.{name}" for name in PLANES)
 
 
@@ -84,13 +97,16 @@ def _a_rows_label(rig, monkeypatch):
         return real(self, a)
     monkeypatch.setattr(Panel, "_ctx_label", ctx_label)
     opened, items = _popups(monkeypatch)
-    for page, pid in ((SHAPE_BODY, "shape.1.bright"),        # a `_fader`
-                      ("audio", "master.gain"),       # a fader with no desk row, the panel's
-                      (SHAPE_BODY, "shape.1.rate.XY")):       # a `half`, in a table cell
+    list_analyzer(panel)
+    shape = lambda: page_frame(panel, SHAPE_BODY)
+    pane = lambda: _selected_frame(panel, ANALYZER_NODE)
+    for draw, pid in ((shape, "shape.1.bright"),            # a `_fader`
+                      (pane, "band.analyzer.gain"),         # no desk row: the meta controller's
+                      (shape, "shape.1.rate.XY")):          # a `half`, in a table cell
         labels.clear()
-        page_frame(panel, page)
-        page_frame(panel, page)
-        assert pid in labels, f"{pid}: no label on {page}"
+        draw()
+        draw()
+        assert pid in labels, f"{pid}: no label"
         rect = labels[pid]
         assert rect[2] - rect[0] > 8 and rect[3] - rect[1] > 8
         before = reg[pid].base
@@ -111,10 +127,12 @@ def _a_rows_label(rig, monkeypatch):
 
 
 def _the_field_row_and_the_rate_cells(rig, monkeypatch):
-    """The controls the field row holds (the layout, motion, amp and rate) and the six plane
-    rates each open their own binding menu on a right-click, and the right-click sets nothing.
-    The window is taller than the control size: on the kit the shape's panel is longer than one
-    screen, and a control scrolled out of view takes no click."""
+    """The controls the field row holds on the instancing node's panel (the layout, motion,
+    amp and rate) and the six plane rates on the shape's each open their own binding menu on a
+    right-click, and the right-click sets nothing. The window is taller than the control size:
+    on the kit the shape's panel is longer than one screen, and a control scrolled out of view
+    takes no click."""
+    with_instances(rig.loaded_patch)
     imgui.get_io().display_size = imgui.ImVec2(CONTROL_SIZE[0], TALL)
     rects: dict[str, tuple[float, float, float, float]] = {}
     opened: list[str] = []
@@ -139,15 +157,15 @@ def _the_field_row_and_the_rate_cells(rig, monkeypatch):
         return out
     monkeypatch.setattr(imgui, "begin_popup_context_item", popup)
 
-    rig.reg["view.instances"].set(7)
-    rig.reg["view.inst_layout"].set(1)
-    rig.reg["view.inst_motion"].set(1)
-    for _ in range(3):
-        page_frame(rig.panel, SHAPE_BODY)
-
+    rig.reg["instances.1.count"].set(7)
+    rig.reg["instances.1.layout"].set(1)
+    rig.reg["instances.1.motion"].set(1)
     io = imgui.get_io()
     io.config_flags |= imgui.ConfigFlags_.nav_enable_keyboard      # Escape closes a menu
-    for pid in FIELD_ROW + ROT_RATES:
+    for body, pid in [*((INSTANCES_BODY, p) for p in FIELD_ROW),
+                      *((SHAPE_BODY, p) for p in ROT_RATES)]:
+        for _ in range(3):
+            page_frame(rig.panel, body)
         x0, y0, x1, y1 = rects[pid]
         opened.clear()
         io.add_mouse_pos_event((x0 + x1) / 2, (y0 + y1) / 2)
@@ -166,13 +184,12 @@ def _the_field_row_and_the_rate_cells(rig, monkeypatch):
         page_frame(rig.panel)
         page_frame(rig.panel)
     # a right-click sets nothing
-    assert rig.view.instances == 7 and rig.view.inst_layout == 1 and rig.view.inst_motion == 1
+    assert copies_of(rig.view).count == 7 and copies_of(rig.view).layout == 1 and copies_of(rig.view).motion == 1
 
 
 def _every_meter(rig, monkeypatch):
-    """One `_ctx` per meter, each
-    under its own key, so no two popups on the page share an id (the band
-    combo's is the bare one). A real right-click on the fourth meter opens
+    """One `_ctx` per meter in the pane of the analyzer the desk controls, each
+    under its own key, so no two popups in the pane share an id. A real right-click on the fourth meter opens
     that meter's menu and selects nothing."""
     panel, reg = rig.panel, rig.reg
     imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
@@ -189,7 +206,8 @@ def _every_meter(rig, monkeypatch):
             rects[key] = (lo.x, lo.y, hi.x, hi.y)
         return real(self, a, key, extra)
     monkeypatch.setattr(Panel, "_ctx", ctx)
-    frame(panel, "analyzer")
+    list_analyzer(panel)
+    _selected_frame(panel, ANALYZER_NODE)       # the analyzer the desk controls: its pane
     keys.clear()
     frame(panel)
     meters = [f".{i}" for i in range(n)]
@@ -355,7 +373,7 @@ def _players_controllers(rig, monkeypatch):
     ps.tell(("apc40", "ddj-flx4", "xbox"), primaries=("apc40", "xbox"))
     ps.hold("ddj-flx4", 2)
     panel = _panel(ps)
-    p = rig.reg["view.inst_amp"]
+    p = rig.reg["instances.1.amplitude"]
     items = {n: ui.Panel.player_learns(panel, p, p, n) for n in (1, 2, 3, 4)}
     assert len(items[1]) == 2 and items[1][0] == ("APC40", "@apc40")
     assert items[1][1][1] is None and items[1][1][0].endswith("not connected")
@@ -483,9 +501,9 @@ def _lands_at_lane_depth(rig, monkeypatch, tmp_path):
     frame(panel, "routing")
     reg["band.select"].set(2)
     b = ui_routing.add_route(panel, "shape.1.bright")
-    assert (b.source, b.op, b.value, b.rest) == ("lane:2", "push", LANE_DEPTH, None)
+    assert (b.source, b.op, b.value, b.rest) == ("lane@analyzer:2", "push", LANE_DEPTH, None)
     assert router.table.owner("shape.1.bright") is b
-    cable = learn.row_for("lane:2", reg["shape.1.bright"])
+    cable = learn.row_for("lane@analyzer:2", reg["shape.1.bright"])
     assert (cable.op, cable.value) == (b.op, b.value)
 
 
@@ -495,7 +513,7 @@ def _says_why_on_a_meta_param(rig, monkeypatch, tmp_path):
     monkeypatch.setattr(ui_routing.imgui, "text_disabled", seen.append)
     monkeypatch.setattr(ui_routing.imgui, "menu_item_simple",
                         lambda label, *a, **k: items.append(label) or False)
-    ui_routing.ctx_item(panel, reg["master.gain"])
+    ui_routing.ctx_item(panel, reg["band.analyzer.gain"])
     assert seen == [ui_routing.META_LINE] and items == []
     seen.clear()
     ui_routing.ctx_item(panel, reg["shape.1.bright"])

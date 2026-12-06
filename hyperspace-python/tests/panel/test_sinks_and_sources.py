@@ -53,7 +53,7 @@ class FacesRig(PageRig):
         imgui.set_next_window_pos(imgui.ImVec2(0, 0))
         imgui.set_next_window_size(imgui.ImVec2(PANEL_W, self.size[1]))
         imgui.begin("page", None, imgui.WindowFlags_.no_title_bar | imgui.WindowFlags_.no_move)
-        ui_pattern.draw(self.panel, ())
+        ui_pattern.draw(self.panel, "pattern.1", ())
         imgui.end()
         imgui.end_frame()
 
@@ -70,8 +70,8 @@ def faces(tmp_path, monkeypatch):
 def _an_undriven_input_offers_the_conventions_source_and_stays_here(faces, monkeypatch):
     faces.reg["ui.page"].set(ui.PAGE_KEYS.index("graph"))
     faces.reg["pattern.1.mode"].set(4)
-    names = faces.panel.audio.chain.band_names
-    assert ui_pattern.suggest(faces.panel, 0) == ("lane:0", names[0])
+    names = faces.panel.audio.controls().chain.band_names
+    assert ui_pattern.suggest(faces.panel, 0) == ("lane@analyzer:0", names[0])
     assert ui_pattern.suggest(faces.panel, patterns.HUE) == ("lfo:0", "LFO 1")
     assert ui_pattern.suggest(faces.panel, patterns.SPREAD) == ("lfo:1", "LFO 2")
     asked = []
@@ -80,9 +80,9 @@ def _an_undriven_input_offers_the_conventions_source_and_stays_here(faces, monke
                         lambda panel, pid, **kw: (asked.append((pid, kw)), real(panel, pid, **kw))[1])
     faces.frame()
     faces.click("route.pattern.1.mod.0")
-    assert asked == [("pattern.1.mod.0", {"source": "lane:0", "depth": ui_pattern.ROUTE_DEPTH})]
+    assert asked == [("pattern.1.mod.0", {"source": "lane@analyzer:0", "depth": ui_pattern.ROUTE_DEPTH})]
     (b,) = faces.panel.router.table.routes_to("pattern.1.mod.0")
-    assert (b.source, b.op, b.value) == ("lane:0", "push", ui_pattern.ROUTE_DEPTH)
+    assert (b.source, b.op, b.value) == ("lane@analyzer:0", "push", ui_pattern.ROUTE_DEPTH)
     assert faces.reg["ui.page"].value == ui.PAGE_KEYS.index("graph")
     faces.frame()
     assert "drv.pattern.1.mod.0" in faces.rects and "route.pattern.1.mod.0" not in faces.rects
@@ -90,7 +90,7 @@ def _an_undriven_input_offers_the_conventions_source_and_stays_here(faces, monke
 
 def _a_routed_input_shows_its_source_and_a_click_opens_routing(faces):
     table = faces.panel.router.table
-    table.add(Binding("lane:1", "pattern.1.mod.1", "push", 0.5))
+    table.add(Binding("lane@analyzer:1", "pattern.1.mod.1", "push", 0.5))
     faces.reg["pattern.1.mode"].set(1)
     said = ui_pattern.drivers(faces.panel, "pattern.1.mod.1")
     assert said.startswith("lane 1 pushes +0.5") or "pushes +0.5" in said
@@ -132,13 +132,13 @@ def test_routing_add_lands_a_lane_push_and_delete_removes_only_it(rig, tmp_path)
     router = _with_router(rig, tmp_path)
     frame(panel, "routing")
     b = ui_routing.add_route(panel, "shape.1.bright", depth=0.5)
-    assert b.source == "lane:0" and b.op == "push" and b.value == 0.5
+    assert b.source == "lane@analyzer:0" and b.op == "push" and b.value == 0.5
     assert b.motion == DEFAULT_ROUTE_FEEL        # a new route is the smooth spring
     assert router.table.routes_to("shape.1.bright") == [b]
     frame(panel)
     reg["band.select"].set(3)
     b2 = ui_routing.add_route(panel, "shape.1.scale", depth=-0.25)
-    assert b2.source == "lane:3" and b2.value == -0.25
+    assert b2.source == "lane@analyzer:3" and b2.value == -0.25
     frame(panel)
     router.table.remove(b)
     assert not router.table.routes_to("shape.1.bright") and b2 in router.table.routes()

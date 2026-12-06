@@ -67,7 +67,7 @@ def test_disabled_rows_own_nothing_and_waking_onto_a_taken_target_stays_off():
     t.enable(a)                                                # free again: wakes
     assert a.enabled and t.owner("shape.1.bright") is a
     # a disabled row may join an owned target; a MIDI row is not a performer
-    t.add(Binding("lane:0", "shape.1.bright", "push", 0.2, enabled=False))
+    t.add(Binding("lane@analyzer:0", "shape.1.bright", "push", 0.2, enabled=False))
     t.add(Binding("cc:0:7", "shape.1.bright", "abs"))
     assert t.owner("shape.1.bright") is a
 
@@ -84,7 +84,7 @@ def test_replace_owner_is_the_one_door_onto_a_taken_target():
     # after the question was asked
     asked = Binding("lfo:0", "shape.1.bright", "push", 0.5)
     t.remove(first)
-    other = t.add(Binding("lane:2", "shape.1.bright", "push", 0.1))
+    other = t.add(Binding("lane@analyzer:2", "shape.1.bright", "push", 0.1))
     assert t.replace_owner(asked) is other                             # whoever holds it now
     assert t.owner("shape.1.bright") is asked and [b for b in t.bindings if b.is_performer] == [asked]
     # a retarget in place: `b` keeps its identity, gains the target
@@ -140,12 +140,12 @@ def test_a_file_load_keeps_pole_rows_and_a_pair_route_both_acting(rig, tmp_path)
     pad = ScriptedPad()
     pad.frame()
     rig.router.pad(pad, 0.0)
-    rig.router.modulate(None, dt=1 / 60)
+    rig.router.modulate(dt=1 / 60)
     rig.reg.apply()
     bright0, speed0 = bright.position(), speed.value
     pad.frame(hat=gp.HAT_UP)
     rig.router.pad(pad, 0.1)
-    rig.router.modulate(None, dt=1 / 60)
+    rig.router.modulate(dt=1 / 60)
     rig.reg.apply()
     assert bright.position() != bright0
     assert speed.value != speed0

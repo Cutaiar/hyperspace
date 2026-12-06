@@ -148,7 +148,7 @@ def test_a_pattern_file_that_reads_the_faces_inputs_builds_the_seed_too(ctx, tmp
     r = R.Renderer(ctx, fx=aimed("plasma"))
     assert r.pattern_error == "" and r._face_prog is not None and r._seed_prog is not None
     got = fdraw(ctx, r, face_view(mode=1))
-    assert r.face_error == "" and r.face_pic.tex is not None and got[..., :3].max() > 20
+    assert r.face_error == "" and r.face_pics["shape.1"].tex is not None and got[..., :3].max() > 20
 
 
 @pytest.mark.slow
@@ -162,14 +162,14 @@ def test_a_reload_rebuilds_the_face_seed_and_wire_programs_and_draws(ctx, monkey
 
     r = R.Renderer(ctx, fx=aimed("plasma"))
     want = fdraw(ctx, r, face_view(mode=2))
-    face, seed, pic = r._face_prog, r._seed_prog, r.face_pic
+    face, seed, pic = r._face_prog, r._seed_prog, r.face_pics["shape.1"]
     assert seed is not None and pic.tex is not None
     r.face_fx = R.FxChain(ctx, r.fx.state)          # a renderer with the older faces chain
     keep = (r.fx, r.cover, r._lbuf, r._pbuf, r._fbuf)
     old = (r._lines, r._points, r._cover_prog)
     r.on_reload()
     assert r._face_prog is not face and r._seed_prog is not seed
-    assert r.face_pic is not pic and pic.tex is None and not hasattr(r, "face_fx")
+    assert r.face_pics["shape.1"] is not pic and pic.tex is None and not hasattr(r, "face_fx")
     assert (r.fx, r.cover, r._lbuf, r._pbuf, r._fbuf) == keep
     assert all(a is not b for a, b in zip(old, (r._lines, r._points, r._cover_prog)))
     assert np.array_equal(fdraw(ctx, r, face_view(mode=2)), want)
@@ -180,7 +180,7 @@ def test_a_reload_rebuilds_the_face_seed_and_wire_programs_and_draws(ctx, monkey
     s = faces_view(mode=2, nodes={SHAPE: ShapeState(form=10, ang=list(VIEW["ang"]), faces=True)})
     fbo.use()
     ctx.viewport = (0, 0, w, h)
-    r.draw_scene(s, w, h, t_now=0.3)
+    r.draw_shape(s, w, h, t_now=0.3)
     assert ctx.error == "GL_NO_ERROR"
     assert rgba(ctx, fbo, w, h, 0).max() > 0
     fbo.release()

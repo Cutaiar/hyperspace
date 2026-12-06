@@ -184,7 +184,7 @@ def when_the_pairs_hold_continuous_params_the_dropdowns_go_to_the_stick_clicks(t
 def a_node_of_only_dropdowns_lets_a_desk_and_a_pad_in(app):
     """A pad fills a dropdown on a button, not on its sticks."""
     reg = app.reg
-    ids = ["shape.1.form", "view.inst_layout"]
+    ids = ["shape.1.form", "shape.1.face_map"]
     assert nodemode.enter_refusal(reg, "render:view", ids) is None
     assert nodemode.enter_refusal(reg, "render:view", ids, routed=True) is None
     assert nodemode.fillable(reg, ids, routed=True) == []
@@ -427,7 +427,7 @@ def a_control_a_gate_or_a_modifier_reads_is_no_freedom(pad_rig):
     """Moving it would also open the gate or drive the modifier."""
     t, reg = pad_rig.one.table, pad_rig.one.reg
     aim = params_for(pad_rig.one, 1)[0]
-    t.set_routes([*t.routes(), Binding("lane:0", aim, "push", 0.5, when="axis:RT")])
+    t.set_routes([*t.routes(), Binding("lane@analyzer:0", aim, "push", 0.5, when="axis:RT")])
     t.add_modifier("smooth", ["axis:LX"], reg)
     t.add_modifier("smooth", ["axis@p2:RY"], reg)       # another pad's: holds nothing of this one
     point(pad_rig, *params_for(pad_rig.one, skip=(aim,)))
@@ -451,7 +451,7 @@ def no_dropdown_takes_a_button_a_row_reads_or_guide(pad_rig):
 def a_gate_edited_in_place_moves_the_fill(pad_rig):
     t = pad_rig.one.table
     aim = params_for(pad_rig.one, 1)[0]
-    gated = Binding("lane:0", aim, "push", 0.5)
+    gated = Binding("lane@analyzer:0", aim, "push", 0.5)
     t.set_routes([*t.routes(), gated])
     point(pad_rig, *params_for(pad_rig.one, skip=(aim,)))
     assert rows(pad_rig)[0].source == "axis:LX"
@@ -482,9 +482,9 @@ def test_gates_modifiers_and_dropdown_buttons_avoid_what_rows_read(request, case
 
 def a_meta_param_is_never_filled(app):
     reg = app.reg
-    assert routing.meta_refusal("master.gain") is not None
-    assert "master.gain" not in nodemode.fillable(reg, ["master.gain"])
-    assert nodemode.enter_refusal(reg, "render:out", ["master.gain"]) == (
+    assert routing.meta_refusal("band.analyzer.gain") is not None
+    assert "band.analyzer.gain" not in nodemode.fillable(reg, ["band.analyzer.gain"])
+    assert nodemode.enter_refusal(reg, "render:out", ["band.analyzer.gain"]) == (
         nodemode.ONLY_META.format(node="out"))
 
 
@@ -650,7 +650,7 @@ def you_enter_with_a_node_selected_and_a_node_with_no_params_cannot(app):
     assert nodemode.enter_refusal(reg, "render:acid.1", []) == nodemode.NO_PARAMS.format(node="acid.1")
     discrete = next(p.id for p in reg if p.kind is nodemode.Kind.TOGGLE
                     and routing.meta_refusal(p.id) is None)
-    mixed = ["master.gain", discrete]                       # not only the meta one's fault
+    mixed = ["band.analyzer.gain", discrete]                       # not only the meta one's fault
     assert nodemode.enter_refusal(reg, "render:acid.1", mixed) == (
         nodemode.NO_FILLABLE.format(node="acid.1"))
     pid = nodemode.fillable(reg, [p.id for p in reg])[0]

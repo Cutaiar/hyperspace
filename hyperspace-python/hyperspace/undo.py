@@ -81,12 +81,11 @@ stack ⌘Z reaches without moving focus, since what it would take back has chang
 you: the panel's deck going on or off air (`on_air`), and, with the panel on air, a load
 landing on the other deck (`push_on`).
 
-The band layout: a band added, removed or moved re-declares every
-`band.*` param and is **not** a step. Each state is tagged with the shape
-its `tagged` ids live on (`tag()`: the bands' names in strip order), and
-a `band.*` value is put back only when the tag is the same as when the
-state was taken — a strip's values never land on another band. A load
-step carries the layout in its marks and puts it back first.
+A shape: ids that are re-declared when a shape changes under them (`tagged`
+prefixes) — a change of the watched ids is **not** a step. Each state is
+tagged with the shape they live on (`tag()`), and a tagged value is put back
+only when the tag is the same as when the state was taken. A load step carries what is loaded in its
+marks (an analyzer's band layout, `deck.LayoutMarks`) and puts it back first.
 
 **A move written another way**: a fractal's dive
 writes shape.1.scale's and shape.1.position's bases every frame it runs
@@ -95,8 +94,8 @@ an edit. The watcher reads a base less what `follow` moved it (`_drift`), so
 a running dive makes no step and keeps none open: two edits a second apart
 are two steps. A restore puts back what the user set and keeps the follows
 made since, so an undo never yanks the dive back to where it stood. A step
-also holds what lives beside the camera (`beside`: the dive's framing,
-`Dive.frame`), put back only when a restore writes the camera.
+also holds what lives beside the shape's placement (`beside`: the dive's
+framing, `Dive.frame`), put back only when a restore writes the placement.
 
 The modulator banks (the LFOs) are not that: adding or
 removing an LFO is a step, pushed by the panel's chip like a modifier's.
@@ -274,7 +273,7 @@ class State:
     rows: tuple = ()          # the meta controller's rows (`deck.MetaRows`)
     moves: Any = None         # who holds what and who is where (`Undo.moves`)
     # how far `Param.follow` had moved each base
-    # then, those it had moved; and what lives beside the camera (`beside`)
+    # then, those it had moved; and what lives beside the shape's placement (`beside`)
     drift: Any = None
     beside: Any = None
 
@@ -324,8 +323,8 @@ class Undo:
     `refuses(doc, then)`, the words why it may not go back now (else None, and the step
     stays where it is, as under the latch); `trouble()`, what went wrong in the last
     `put`, for the status; and `heard`, what ⌘Z last said over the board, for its line.
-    `beside` (optional: `deck.DiveFrame`) is state the camera's bases
-    carry with them that no param holds: `ids`, the params it goes with; `take()`
+    `beside` (optional: `deck.DiveFrame`) is state the shape's placement's
+    bases carry with them that no param holds: `ids`, the params it goes with; `take()`
     to hold; `continues(then, now)`, whether the follows made between two takes
     are to be kept on a restore (else bases go back as they were);
     `put(doc, kept)`, called when a restore writes any of `ids`.
@@ -344,7 +343,8 @@ class Undo:
     _polled: Any = ()     # (index in `_watched`, param): the bases no write marks
     _quiet: Any = None    # `beside.take()` as of the last quiet frame
 
-    def __init__(self, reg, table, *, marks=None, tag=None, tagged=("band.",),
+    # DEBT: undo-tag-unused
+    def __init__(self, reg, table, *, marks=None, tag=None, tagged=(),
                  on_restore=None, banks=None, only=None, called=None, moves=None,
                  beside=None, watches_reg=True):
         self.reg, self.table = reg, table
@@ -502,7 +502,7 @@ class Undo:
         return beside.take() if beside is not None else None
 
     def _quiet_take(self):
-        """`beside` and the bases it goes with (`beside.ids`: the camera's),
+        """`beside` and the bases it goes with (`beside.ids`: the shape's placement),
         each with its drift, as of this frame — what a step that begins on
         the next one holds of them. The settled state's are as old as the
         last step: a running dive has moved them since without a step, and a
@@ -670,13 +670,13 @@ class Undo:
         step.then = self._then()
         quiet = getattr(self, "_quiet", None)
         if getattr(self, "beside", None) is not None and quiet is not None:
-            # what lives beside the camera, and the camera itself, as of the
+            # what lives beside the shape's placement, and the placement, as of the
             # last quiet frame (`_quiet_take`): one frame of the dive, where a
             # restore can put them back as they were
-            side, cam = quiet
+            side, placed = quiet
             before = step.before
             bases, drift = dict(before.bases), dict(getattr(before, "drift", None) or {})
-            for pid, (v, d) in cam.items():
+            for pid, (v, d) in placed.items():
                 if pid in bases:
                     bases[pid] = list(v) if isinstance(v, list) else v
                     if d:
@@ -767,8 +767,8 @@ class Undo:
         if inner and not (load and not self._open.load):
             return
         self._flush()
-        # an action is pushed before it writes: the camera beside it is as it
-        # is now (a quiet frame's may be from before an open step's writes)
+        # an action is pushed before it writes: the placement beside it is as
+        # it is now (a quiet frame's may be from before an open step's writes)
         self._quiet = self._quiet_take()
         before = self._settled
         if load and self.marks is not None:
@@ -966,8 +966,8 @@ class Undo:
                     break
                 wrote.update(todo)
                 reg.restore(todo, trims=state.trims)
-            # 5½. what lives beside the camera (the dive's framing),
-            #     with it: only when this restore wrote the camera
+            # 5½. what lives beside the shape's placement (the dive's framing),
+            #     with it: only when this restore wrote the placement
             beside = getattr(self, "beside", None)
             if beside is not None and wrote.intersection(beside.ids):
                 beside.put(getattr(state, "beside", None), kept)

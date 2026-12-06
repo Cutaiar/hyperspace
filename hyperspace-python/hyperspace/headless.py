@@ -24,8 +24,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from . import envelope, grip, lfo, loadable, routing, sequencer, tempo
-from .analysis import Analyser
-from .analyzer import Analyzer
+from .audio import AudioEngine
+from .config import DEFAULT_ANALYZER
 from .control import Control
 from .envelope import Envelopes
 from .fx import FxState
@@ -40,14 +40,17 @@ def make_app(home: Path, env_seq: bool = True, *, machine: Path | None = None):
     """The app's registry, library, router and loadable patches over the library at
     `home` (`machine`: the home for this machine's files — bindings.json,
     last_install — default `home`); `env_seq` False builds
-    without envelopes and sequencer."""
+    without envelopes and sequencer. Its audio engine lists the default
+    analyzer (`config.DEFAULT_ANALYZER`) on the ``audio`` source, as a fresh
+    home does, so a route scaled by its drive keeps its scale."""
     home = Path(home)
     machine = home if machine is None else Path(machine)
-    chain = Analyzer(Analyser())
-    control = Control(chain)
+    audio = AudioEngine()
+    audio.add_analyzer(DEFAULT_ANALYZER, "audio")
+    control = Control(audio)
     lib = Library(home, period=0.0) if machine == home else Library(
         home, machine=machine, period=0.0)
-    reg = build_registry(ViewState(), control, SimpleNamespace(chain=chain), lib.install,
+    reg = build_registry(ViewState(), control, audio, lib.install,
                          fx=FxState())
     control.library = lib
     clock = tempo.Clock(now=lambda: 0.0)
@@ -127,19 +130,21 @@ def resave(path: Path, scratch: Path, *, library: Path | None = None,
         out = app.loaded_patch.save_as(name)
         if pose is None:
             try:
-                pose = loadable.POSE_KEY in loadable.shape_state(
-                    json.loads(Path(path).read_text()))
+                pose = any(loadable.POSE_KEY in own for own in loadable.shape_states(
+                    json.loads(Path(path).read_text())).values())
             except (OSError, ValueError, TypeError):
                 pose = True
         if not pose:
             doc = json.loads(out.read_text())
-            own = loadable.shape_state(doc)
-            if own.pop(loadable.POSE_KEY, None) is not None:
-                if not own:
-                    state = doc[loadable.STATE_KEY]
-                    state.pop(loadable.SHAPE, None)
-                    if not state:
-                        doc.pop(loadable.STATE_KEY)
+            took = False
+            for sid, own in loadable.shape_states(doc).items():
+                if own.pop(loadable.POSE_KEY, None) is not None:
+                    took = True
+                    if not own:
+                        doc[loadable.STATE_KEY].pop(sid)
+            if took:
+                if not doc[loadable.STATE_KEY]:
+                    doc.pop(loadable.STATE_KEY)
                 out.write_text(loadable.dumps(doc))
         return out.read_bytes(), notes, name, unknown
     finally:

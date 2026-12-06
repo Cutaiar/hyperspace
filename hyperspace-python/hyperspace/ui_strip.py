@@ -25,6 +25,7 @@ from imgui_bundle import imgui
 from . import ui, ui_fields, ui_kit, ui_loadable
 
 ARROW = "icon-sm"        # ◀ ▶: 28 px squares, the panel's frame height
+NAME_MIN = 32.0          # px: the narrowest the name button is squeezed to beside the actions
 
 
 def strip(panel, group: str) -> None:
@@ -60,7 +61,7 @@ def _draw(panel, group: str, lib, meta) -> None:
     actions_w = sum(aw) + gap * (len(aw) - 1)
     x, y, w, _ = ui_kit.block(0.0)
     arrows_w = 0.0 if group == L.LOADABLE else 2 * rh      # (no ◀ ▶ on the patches' strip)
-    roomy = w - actions_w - T.SPACE[2] - arrows_w >= L.NAME_MIN
+    roomy = w - actions_w - T.SPACE[2] - arrows_w >= NAME_MIN
     nav_w = min(w - actions_w - T.SPACE[2] if roomy else w, arrows_w + L.name_w())
     h = rh if roomy else 2 * rh + T.SPACE[2]
     with ui_kit.mod("uictx").chrome(k):
@@ -110,7 +111,7 @@ def _nav(panel, k, group, cur, listing, is_dirty, meta, x, y, w, h) -> None:
             L._guard(panel, panel.library.prev, group)
     # the name: cut to its button; "—" while nothing is loaded
     nx, ny, nw, nh = seg["name"]
-    label = L._elide(cur) if cur else "—"
+    label = L.elide(cur) if cur else "—"
     imgui.push_font(ui._FONTS["ui"], ui.FONT_BASE)
     label = ui.fit_text(label, nw - 2 * T.SPACE[2])
     imgui.pop_font()

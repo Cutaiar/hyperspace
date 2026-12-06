@@ -1,14 +1,13 @@
 
 """A pad's node-mode map from its model, and its rows as pushes: what fills which
-control, which pad holds the mode, and the camera job standing down only on the
+control, which pad holds the mode, and the steering job standing down only on the
 axes the mode holds. Over two `Deck`s and a stand-in pad on the real router."""
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-
 import numpy as np
 import pytest
+from support.analyzer import feed
 from support.meta_controller import DESK, _pointed
 from support.undo import boot
 
@@ -87,7 +86,7 @@ def rig(tmp_path):
 
 
 def params_for(deck, n=30, skip=()) -> list[str]:
-    """Modulatable params no row of `deck` touches, on no camera job, for a node to hold."""
+    """Modulatable params no row of `deck` touches, on no steering job, for a node to hold."""
     used = {b.target for b in deck.table.bindings}
     jobs = ("camera.", "rot.", "ui.", "totem.", "poi.", "output.", "tempo.", "desk.", "edit.")
     out = [p.id for p in deck.reg if p.modulatable and not p.alias and p.id not in used
@@ -122,12 +121,13 @@ def rows(p, role=ROLE, deck=None):
 
 
 def step(p, axes=AT_REST, deck=None, *, held=(), hat=0, pad=None):
-    """One frame: the pad's rows and camera job, then the pass, then the land."""
+    """One frame: the pad's rows and steering job, then the pass, then the land."""
     deck = deck or p.one
     pad = pad or p.pad
     pad.io.frame(axes, held, hat)
     pad.act(deck.router)
-    deck.router.modulate(SimpleNamespace(lanes=np.zeros(32)), DT, 100.0)
+    feed(deck.router, np.zeros(32))
+    deck.router.modulate(DT, 100.0)
     deck.reg.apply()
 
 
@@ -149,7 +149,7 @@ def _home(tmp_path, name):
 
 
 def test_the_node_mode_map_fills_from_the_pads_model(tmp_path):
-    # a Joy-Con's trigger fills, with no camera job to stand down, and pushes its param to full
+    # a Joy-Con's trigger fills, with no steering job to stand down, and pushes its param to full
     p = _rig(_home(tmp_path, "trigger"), MODELS["joycon-l"])
     pids = point(p, *params_for(p.one, 3))
     assert rows(p)[2].source == "axis:LT"

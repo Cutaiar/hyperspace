@@ -6,6 +6,7 @@ from __future__ import annotations
 from dataclasses import replace
 from types import SimpleNamespace as NS
 
+import frame_runs
 import numpy as np
 from support.ghost import H, W, both
 from support.outputs import fbo, px, scene_view, views
@@ -27,7 +28,7 @@ RANGES = {"x": (-20.0, 220.0), "y": (100.0, 350.0), "z": (-100.0, 100.0),
           "roll": (-90.0, 90.0), "pitch": (-60.0, 60.0), "yaw": (-45.0, 45.0)}
 
 # the eight states: each its output's wiring, `Thru`, every window's mutes on
-EIGHT = [Thru(scene=a, hands=b, through=c)
+EIGHT = [Thru(picture=a, hands=b, through=c)
          for a in (True, False) for b in (True, False) for c in (False, True)]
 
 
@@ -96,8 +97,7 @@ def frame(ctx, *, src=None, on=True, alpha=1.0, fx: FxState | None = None, frame
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H), 4)])
     r = renderer or Renderer(ctx, fx=fx)
     if renderer is None and fx is not None:      # its run, as a load lands it
-        from tools.migration.graphmigrate import wiring_of
-        r.wiring = wiring_of(fx)
+        r.wiring = frame_runs.of_fx(fx)
     r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = on, alpha
     r.hands_source = src
     s = ViewState(nodes={SHAPE: ShapeState.at(ang=list(VIEW["ang"]), yaw=VIEW["yaw"],
@@ -145,8 +145,9 @@ def shot(ctx, r, eye_fov):
     """Four frames of `draw_outputs` with the first camera at `eye_fov`: output 1."""
     s = scene_view()
     shape_of(s).lines, shape_of(s).bright = True, 1.6
-    if getattr(r, "_no_shape", False):
-        s.instances = 0
+    if getattr(r, "_no_shape", False):              # (no stroke and no face: nothing drawn)
+        sh = shape_of(s)
+        sh.lines = sh.points = sh.faces = False
     s.nodes["camera.1"] = CameraState(fov=eye_fov)
     cam = rgraph.Wire("camera.1", "scene.camera")
     if r.wiring.wired and cam not in r.wiring.wires:     # the scene seen through it

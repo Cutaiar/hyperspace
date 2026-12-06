@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from types import SimpleNamespace as NS
 
 import pytest
+from support.analyzer import engine
 from support.device_inputs import LAUNCH, ScriptedPad, build, entries, frame  # noqa: F401
 from support.devicelist import toml
 from support.midi import cc
@@ -149,7 +150,7 @@ def test_a_role_listed_twice_or_a_second_feeder_of_a_scheme_is_refused_naming_bo
     assert refused.status == "error: feeds 'axis', which pad already feeds — not opened"
     off = devices.DeviceRegistry([{"role": "phone", "kind": "osc", "enabled": False,
                                    "hits": ["/hit"]}])
-    assert off.continuous_schemes() == ("lane", "lfo", "env", "seq", "phone")
+    assert off.continuous_schemes() == ("lfo", "env", "seq", "phone")
     assert off.row_schemes() == ("phone",) and off.wants() == ("phone",)
     no_hits = devices.DeviceRegistry([{"role": "phone", "kind": "osc", "enabled": True}])
     assert no_hits.row_schemes() == ()               # no hits: a button row on it is refused
@@ -202,8 +203,8 @@ def test_a_second_pad_publishes_under_its_qualifier_instead_of_colliding(monkeyp
     assert "hat@p2:N" in [p.address for p in two.sources]
     assert reg.schemes() == ("axis", "pair", "pad", "hat", "touch", "motion",
                              "axis@p2", "pair@p2", "pad@p2", "hat@p2", "touch@p2", "motion@p2")
-    assert reg.continuous_schemes() == ("lane", "lfo", "env", "seq", "axis", "pair", "touch",
-                                        "motion", "axis@p2", "pair@p2", "touch@p2", "motion@p2")
+    assert reg.continuous_schemes() == ("lfo", "env", "seq", "axis", "pair", "touch", "motion",
+                                        "axis@p2", "pair@p2", "touch@p2", "motion@p2")
     assert reg.row_schemes() == ("pad", "hat", "pad@p2", "hat@p2")
     # Learn pad (whichever pad moves) and "Learn p2" (that pad only)
     assert reg.wants() == ("pad", "pair", "pair (spring)", "p2")
@@ -272,12 +273,13 @@ def test_a_second_pad_publishes_under_its_qualifier_instead_of_colliding(monkeyp
     assert ui_routing.source_schemes(r.router) == ["lfo", "env", "seq", "axis", "pair", "touch",
                                                    "motion", "axis@p2", "pair@p2", "touch@p2",
                                                    "motion@p2"]
-    panel = NS(audio=NS(chain=NS(band_names=["LOW"])))
+    audio, _ = engine()
+    panel = NS(audio=audio)
     offered = dict(ui_routing._sources(panel, r.router))
     assert offered["axis@p2:LX"] == "axis@p2 left stick X"
     assert offered["axis:LX"] == "axis left stick X"
     # a route on a pad this environment does not list still shows its source
-    r.table.add(Binding("axis@p3:RT", "view.inst_amp", "position", 1.0))
+    r.table.add(Binding("axis@p3:RT", "instances.1.amplitude", "position", 1.0))
     assert "axis@p3" in ui_routing.source_schemes(r.router)
     assert r.path.read_text() == text                    # never rewritten
     assert not r.notes
@@ -347,7 +349,7 @@ def test_the_list_is_watched_and_a_moved_list_closes_opens_and_reopens_only_what
     # no `[[devices]]` at all: the default list, as at launch
     _write(p, "", 1006.0)
     assert reg.watch() is True
-    assert [d.role for d in reg] == ["pad", "apc40", "leap", "bridge"]
+    assert [d.role for d in reg] == ["pad", "apc40", "leap", "bridge", "analyzer"]
     # no path: nothing is watched
     assert devices.DeviceRegistry([]).watch() is False
 

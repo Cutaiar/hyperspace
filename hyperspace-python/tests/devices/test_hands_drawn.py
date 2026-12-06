@@ -1,7 +1,7 @@
 """The hands drawn in the scene or as a layer, the mirror and the flips.
 
 Offscreen renders from synthetic hands; no window, screen or tracker.
-With hands 1 drawn `into` the scene (`Wiring.hands`) the hands are solid geometry inside the scene,
+With hands 1 wired into the scene (`hands.1 → scene.geometry`) the hands are solid geometry inside the scene,
 drawn before the see-through shape, so the shape's depth puts a hand in
 front of or behind it; as a layer they have their own colour and depth,
 and a depth-aware composite hides the layer where the shape is nearer.
@@ -9,16 +9,15 @@ and a depth-aware composite hides the layer where the shape is nearer.
 
 from __future__ import annotations
 
+import frame_runs
 import numpy as np
 import pytest
-from support.hands_node import BEHIND, FRONT, _draw, _rig
+from support.hands_node import BEHIND, FRONT, IN_SCENE, _draw, _rig
 from support.outputs import H, W, _presented, fbo, history, rig, views
 from wiredframe import Thru, wire_switches
 
 from hyperspace import ghost as G
 from hyperspace import outputs as O
-from hyperspace.graph import HandsAt, Wiring
-from tools.migration.graphmigrate import wired_wiring
 
 moderngl = pytest.importorskip("moderngl")
 
@@ -43,7 +42,7 @@ def test_hands_in_the_scene_are_solid_and_depth_tested(ctx):
     are laid over the hand. The hands are solid (`hands.1.alpha` not
     applied), an effect bends them with the shape and the history keeps
     them."""
-    w = Wiring(hands=(HandsAt(1, "scene"),))
+    w = IN_SCENE
     ground = np.zeros((H, W, 4), int)
     ground[..., 3] = 255
     for z0, front in ((FRONT, True), (BEHIND, False)):
@@ -70,11 +69,11 @@ def test_hands_in_the_scene_are_solid_and_depth_tested(ctx):
     bare = _rig(ctx, hands=False, echoes=True)
     _draw(ctx, bare, views(ctx, S()), frames=6)
     want = history(bare)[1]
-    r = _rig(ctx, Wiring(hands=(HandsAt(1, "scene"),)), echoes=True)
+    r = _rig(ctx, IN_SCENE, echoes=True)
     _draw(ctx, r, views(ctx, S()), frames=6)
     assert history(r)[0] and not np.array_equal(history(r)[1], want)
-    plain = _draw(ctx, _rig(ctx, Wiring(hands=(HandsAt(1, "scene"),))), views(ctx, S()))[0]
-    bent = _draw(ctx, _rig(ctx, Wiring(hands=(HandsAt(1, "scene"),)), effects=("warp.1",)),
+    plain = _draw(ctx, _rig(ctx, IN_SCENE), views(ctx, S()))[0]
+    bent = _draw(ctx, _rig(ctx, IN_SCENE, effects=("warp.1",)),
                  views(ctx, S()))[0]
     over = _draw(ctx, _rig(ctx, None, effects=("warp.1",)), views(ctx, S()))[0]
     assert not np.array_equal(plain, bent) and not np.array_equal(bent, over)
@@ -82,13 +81,13 @@ def test_hands_in_the_scene_are_solid_and_depth_tested(ctx):
 
 @pytest.mark.slow
 def test_a_depth_aware_layer_goes_behind_a_nearer_shape(ctx):
-    """`Wiring(blend="depth")`: the hands' layer is laid on over, except
+    """Hands 1 laid `depth`: the hands' layer is laid on over, except
     where the shape's visible surface is nearer: in front of the shape it is
     plain over, byte for byte; behind it, the hidden texels show the picture
     under them exactly. The depth resolves out of a 4x MSAA scene."""
     for z0, front in ((FRONT, True), (BEHIND, False)):
         over = _draw(ctx, _rig(ctx, None, z0), views(ctx, S()))[0]
-        depth = _draw(ctx, _rig(ctx, Wiring(blend="depth"), z0), views(ctx, S()))[0]
+        depth = _draw(ctx, _rig(ctx, {"laid": "depth"}, z0), views(ctx, S()))[0]
         bare = _draw(ctx, _rig(ctx, None, z0, hands=False), views(ctx, S()))[0]
         if front:
             assert np.array_equal(depth, over)
@@ -99,17 +98,17 @@ def test_a_depth_aware_layer_goes_behind_a_nearer_shape(ctx):
     # through an effect too: the composite before the chain hides it
     ra = _rig(ctx, None, BEHIND, effects=("warp.1",))
     a = _draw(ctx, ra, views(ctx, *wire_switches(ra, Thru())))[0]
-    rb = _rig(ctx, Wiring(blend="depth"), BEHIND, effects=("warp.1",))
+    rb = _rig(ctx, {"laid": "depth"}, BEHIND, effects=("warp.1",))
     b = _draw(ctx, rb, views(ctx, *wire_switches(rb, Thru())))[0]
     assert not np.array_equal(a, b)
 
     # the scene drawn multisampled: the depth resolves, the shape nearer than
     # the far plane, the ground at it
-    r = _rig(ctx, Wiring(blend="depth"), BEHIND)
+    r = _rig(ctx, {"laid": "depth"}, BEHIND)
     v = O.View(S(), (W, H), target=fbo(ctx, samples=4))
     _draw(ctx, r, [v], frames=2)
-    d = np.frombuffer(r.scene.depth_texture().read(), dtype="f4")
-    assert r.scene._msaa is not None and d.max() == 1.0 and d.min() < 0.999
+    d = np.frombuffer(r.scene_pass_of("scene").target.depth_texture().read(), dtype="f4")
+    assert r.scene_pass_of("scene").target._msaa is not None and d.max() == 1.0 and d.min() < 0.999
 
 
 @pytest.mark.slow
@@ -119,10 +118,10 @@ def test_the_presenter_shows_the_same_hands_as_the_target(ctx):
     in it, the glass's layer, the hands added, the readout and the dim. A
     second hands node on the glass matches too, and a glass without the
     scene still gets the hands layer."""
-    for wiring in (Wiring(hands=(HandsAt(1, "scene"),)), Wiring(history="scene+hands"), Wiring(blend="add")):
+    for wiring in (IN_SCENE, {"hands_too": True}, {"laid": "add"}):
         r = _rig(ctx, wiring, alpha=0.7, dim=0.8, guide=1)
-        pairs = [(S(dim=0.5), (W, H)), (S(scene=False), (W, H)),
-                 (Thru(scene=False), (640, 300))]
+        pairs = [(S(dim=0.5), (W, H)), (S(picture=False), (W, H)),
+                 (Thru(picture=False), (640, 300))]
         got = _presented(ctx, r, pairs)
         for (sw, size), (want, shown) in zip(pairs, got, strict=True):
             assert np.array_equal(want, shown), (wiring, sw, size)
@@ -131,9 +130,9 @@ def test_the_presenter_shows_the_same_hands_as_the_target(ctx):
     # a second hands node (its own state) laid on the glass
     r = rig(ctx, effects=(), guide=1, dim=0.8)
     r.ghost_states["hands.2"] = G.GhostState(on=True, alpha=0.25, guide=1)
-    r.wiring = wired_wiring(Wiring(hands=(HandsAt(1, "scene"), HandsAt(2))))
-    pairs = [(S(dim=0.5), (640, 400)), (S(scene=False), (640, 400)),
-             (Thru(scene=False), (640, 300))]
+    r.wiring = frame_runs.run(scene_hands=(1,), more_hands=(2,))
+    pairs = [(S(dim=0.5), (640, 400)), (S(picture=False), (640, 400)),
+             (Thru(picture=False), (640, 300))]
     got = _presented(ctx, r, pairs)
     assert r.ghost_of("hands.2") is not r.ghost_of("hands.1")
     for (sw, size), (want, shown) in zip(pairs, got, strict=True):
@@ -142,17 +141,17 @@ def test_the_presenter_shows_the_same_hands_as_the_target(ctx):
 
     # the hands in the scene on one output and a clean layer on another: the
     # glass (scene off) shows the hands' layer as the default graph's does
-    ra, rb = _rig(ctx, Wiring(hands=(HandsAt(1, "scene"),))), _rig(ctx)
-    a = _draw(ctx, ra, views(ctx, *wire_switches(ra, S(), S(scene=False))))
-    b = _draw(ctx, rb, views(ctx, *wire_switches(rb, S(), S(scene=False))))
+    ra, rb = _rig(ctx, IN_SCENE), _rig(ctx)
+    a = _draw(ctx, ra, views(ctx, *wire_switches(ra, S(), S(picture=False))))
+    b = _draw(ctx, rb, views(ctx, *wire_switches(rb, S(), S(picture=False))))
     assert np.array_equal(a[1], b[1]) and a[1][..., :3].max() > 100
     assert not np.array_equal(a[0], b[0])
 
 
 @pytest.mark.slow
 def test_a_raising_hand_draw_costs_the_scene_nothing(ctx, monkeypatch):
-    want = _draw(ctx, _rig(ctx, Wiring(hands=(HandsAt(1, "scene"),)), hands=False), views(ctx, S()))[0]
-    r = _rig(ctx, Wiring(hands=(HandsAt(1, "scene"),)))
+    want = _draw(ctx, _rig(ctx, IN_SCENE, hands=False), views(ctx, S()))[0]
+    r = _rig(ctx, IN_SCENE)
     with monkeypatch.context() as m:
         def boom(self, *a, **k):
             raise RuntimeError("in the scene")
@@ -170,7 +169,7 @@ def test_the_mirror_and_an_output_flip_each_flip_the_hands_once(ctx):
     together put the hands back where neither does."""
     ground = np.zeros((H, W, 4), int)
     ground[..., 3] = 255
-    w = Wiring(hands=(HandsAt(1, "scene"),))
+    w = IN_SCENE
 
     def mask(mirror=False, flip=False):
         r = _rig(ctx, w, shape=False)
@@ -196,9 +195,9 @@ def test_the_guide_never_rides_the_scene(ctx):
     same with the guide on or off; the output differs by the readout alone."""
     pics, scenes = [], []
     for guide in (0, 1):
-        r = _rig(ctx, Wiring(hands=(HandsAt(1, "scene"),)), guide=guide)
+        r = _rig(ctx, IN_SCENE, guide=guide)
         pics.append(_draw(ctx, r, views(ctx, S()))[0])
-        scenes.append(np.frombuffer(r.scene.tex.read(), dtype=np.uint8).copy())
+        scenes.append(np.frombuffer(r.scene_pass_of("scene").target.tex.read(), dtype=np.uint8).copy())
         assert r.stats["readout"] is bool(guide)
         assert "hands.1.guide" in r._graph.nodes
     assert np.array_equal(scenes[0], scenes[1])

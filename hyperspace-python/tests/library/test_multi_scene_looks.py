@@ -3,16 +3,14 @@
 from __future__ import annotations
 
 import math
-from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
+from support.analyzer import engine
 from support.graph_masks import _views
 
 from hyperspace import graph as G
 from hyperspace import graphview, params
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.view import SHAPE, CameraState, Orbit, ShapeState, ViewState, orbit_pose
 
@@ -57,9 +55,9 @@ def _draw(ctx, s, section, n=2):
 
 
 def test_a_camera_entry_brings_its_params_over_its_state_and_its_orbit_writes_its_pose():
-    chain = Analyzer(Analyser())
+    audio, _ = engine()
     view = ViewState()
-    reg = params.build_registry(view, Control(chain), NS(chain=chain))
+    reg = params.build_registry(view, Control(audio), audio)
     # no camera is the registry's own: a camera's params come with its node
     assert not any(p.id.startswith(("eye.", "camera.")) for p in reg)
     got = params.declare_nodes(reg, "camera", ["camera.1", "camera.2"])
@@ -116,11 +114,14 @@ SECOND_CAMERA = ({"kind": "camera", "instance": 2},
 def test_two_scenes_draw_one_world_from_two_cameras(ctx):
     # one tesseract seen by two scenes, each into its own output through its own
     # camera (the first's: none wired, the default camera), its CPU half (turn,
-    # projection, sort) made once that frame
+    # projection, painter sort, depth cue) made once that frame for each camera
     s = ViewState(nodes={SHAPE: ShapeState(form=TESSERACT), "camera.2": _turned()})
     section = _two(SECOND_CAMERA[1], nodes=({"kind": "scene", "instance": 2}, SECOND_CAMERA[0]))
     r, (front, side) = _draw(ctx, s, section)
-    assert r.stats.get("posed") == 1                       # once a frame, not once a scene
+    assert r.stats.get("posed") == 2                       # once a camera, not once a frame
+    # two scenes through one camera pose it once
+    r1, _ = _draw(ctx, ViewState(nodes={SHAPE: ShapeState(form=TESSERACT)}), _two())
+    assert r1.stats.get("posed") == 1
     assert (front[..., :3] > 0).sum() > 100 and (side[..., :3] > 0).sum() > 100
     assert not np.array_equal(front, side)                 # two angles
     # each is what one scene draws through that eye: the first, at rest...
@@ -140,7 +141,9 @@ def test_two_scenes_draw_one_world_from_two_cameras(ctx):
     r, _ = _draw(ctx, ViewState(nodes={SHAPE: ShapeState(form=TESSERACT)}), _two())
     one, two = r.scene_pass_of("scene"), r.scene_pass_of("scene.2")
     assert one is not two and one.target.tex is not None and two.target.tex is not None
-    assert one.target.tex is not two.target.tex and r.scene is one.target
+    assert one.target.tex is not two.target.tex
+    # (outside a scene's run the current pass is the renderer's own, no scene's)
+    assert r.scene is not one.target and r.scene is not two.target
     from hyperspace.outputs import Switches, View
     r.wiring = G.read_graph(_one()).wiring()
     r.draw_outputs(ViewState(nodes={SHAPE: ShapeState(form=TESSERACT)}), *SIZE, 1.0,

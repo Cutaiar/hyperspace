@@ -31,7 +31,7 @@ helpers every effect can call)::
     uniform int   u_count;   // @param 2 16 6 "Count" …    (int uniform → integer param)
     vec4 effect(vec2 uv) { return src(uv + …); }
 
-``@param lo hi default [log] [wrap] [amount] [bipolar|unipolar] "Label" tip`` —
+``@param lo hi default [log] [wrap] [amount] [knob] [bipolar|unipolar] "Label" tip`` —
 the uniform name without its ``u_`` is the id suffix. ``bipolar`` and
 ``unipolar`` say how the panel draws the fader, and nothing else:
 bipolar fills from its zero with a detent there, unipolar from the left.
@@ -41,7 +41,9 @@ param whose range is 0 … hi with a meaningful zero — how much of the
 effect there is — and puts it on the zero-safe log taper
 (`amount_taper`: position 0 is off, then ten doublings up to hi), so a
 knob reaches 0.05 of the range as easily as 0.5; it needs ``lo`` 0, a
-float uniform, and neither ``log`` nor ``wrap``. A discrete choice is
+float uniform, and neither ``log`` nor ``wrap``. ``knob`` draws the param as a rotary
+knob in the strip (`Param.widget`), side by side with its neighbours that
+are knobs; storage, routes and saves are the same as a slider's. A discrete choice is
 ``uniform int u_mode; // @param choice [compress|gradient] 0 "Mode" tip``:
 the names in brackets, ``|`` between them, then the default's index — an
 enum param the strips draw as a picker (a combo), never a slider; the
@@ -167,7 +169,7 @@ _CHOICE = re.compile(
 )
 _PARAM = re.compile(
     r"^(?P<nums>(?:[-+]?[\d.]+(?:[eE][-+]?\d+)?\s+){3})"
-    r"(?P<flags>(?:(?:log|wrap|amount|bipolar|unipolar)\s+)*)\"(?P<label>[^\"]+)\"\s*(?P<tip>.*)$"
+    r"(?P<flags>(?:(?:log|wrap|amount|knob|bipolar|unipolar)\s+)*)\"(?P<label>[^\"]+)\"\s*(?P<tip>.*)$"
 )
 
 
@@ -203,6 +205,9 @@ class ParamSpec:
     # neither (the panel infers it, `ui_fields.shape_of`). Drawing only: it
     # declares nothing, so it is not in `EffectSpec.signature`
     polarity: str = ""
+    # drawn as a rotary knob in the strip (`Widget.KNOB`); read with a default,
+    # since a spec parsed before a reload of this module has no such field
+    knob: bool = False
 
 
 @dataclass(frozen=True)
@@ -272,7 +277,7 @@ class EffectSpec:
         """What the registry declares from this spec — a change means re-declare."""
         return (self.label, self.tip, self.order, self.blend, self.speed, self.mix,
                 tuple((p.key, p.label, p.lo, p.hi, p.default, p.integer, p.log, p.wrap, p.tip,
-                       p.choices, p.amount)
+                       p.choices, p.amount, getattr(p, "knob", False))
                       for p in self.params),
                 tuple((c.uniform, c.rate, c.period) for c in getattr(self, "clocks", ())))
 
@@ -665,7 +670,7 @@ def parse(name: str, source: str) -> EffectSpec:
             key=key, uniform=uniform, label=pm["label"], lo=lo, hi=hi,
             default=min(max(default, lo), hi), integer=typ == "int", log="log" in flags,
             wrap="wrap" in flags, tip=pm["tip"].strip(), amount="amount" in flags,
-            polarity=next((f for f in flags if f in POLARITIES), ""),
+            polarity=next((f for f in flags if f in POLARITIES), ""), knob="knob" in flags,
         ))
     if not re.search(r"\bvec4\s+effect\s*\(", source):
         raise SpecError(f"{name}: no 'vec4 effect(vec2 uv)'")
@@ -1067,11 +1072,12 @@ def declare(r, fx: FxState, names: set[str] | None = None) -> None:
             if p.amount:        # 0 … hi on the zero-safe log taper
                 r.continuous(f"{pre}.{p.key}", f"{lb} {p.label.lower()}", *_key(v, p.key),
                              taper=amount_taper(p.hi), lo=p.lo, hi=p.hi, fmt=fmt_amount,
-                             group=g, tip=p.tip)
+                             group=g, tip=p.tip, widget="knob" if getattr(p, "knob", False) else "slider")
                 continue
             r.continuous(f"{pre}.{p.key}", f"{lb} {p.label.lower()}", *_key(v, p.key),
                          lo=p.lo, hi=p.hi, log=p.log, wrap=p.wrap, integer=p.integer,
-                         fmt=_fmt(p), group=g, tip=p.tip)
+                         fmt=_fmt(p), group=g, tip=p.tip,
+                         widget="knob" if getattr(p, "knob", False) else "slider")
 
 
 _key = writes.key

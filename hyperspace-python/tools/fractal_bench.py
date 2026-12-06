@@ -8,7 +8,7 @@ Per case, the median over `--frames` frames of:
 - `build`: wall ms of what each path makes of the walk on the CPU — the
   frame's geometry (`fractal.geometry_of`) sorted, the instance rows
   (`fractal.instances`) additive;
-- `draw`: wall ms of the whole `Renderer.draw_scene` (walk, build, the
+- `draw`: wall ms of the whole `Renderer.draw_shape` (walk, build, the
   painter sort and the vertex packing, the GL calls), with the GPU waited
   on (`ctx.finish`) so the wall time is the frame's;
 - `gpu`: GPU ms of the same draw, from a timer query (`ctx.query(time=True)`,
@@ -80,9 +80,9 @@ def bench(ctx, r: Renderer, fbo, s: ViewState, w: int, h: int, frames: int) -> d
         t3 = time.perf_counter()
         if query is not None:
             with query:
-                r.draw_scene(s, w, h, t_now=0.0)
+                r.draw_shape(s, w, h, t_now=0.0)
         else:
-            r.draw_scene(s, w, h, t_now=0.0)
+            r.draw_shape(s, w, h, t_now=0.0)
         ctx.finish()
         t4 = time.perf_counter()
         if k < 3:

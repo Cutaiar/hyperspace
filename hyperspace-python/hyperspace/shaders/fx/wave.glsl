@@ -18,7 +18,7 @@ uniform int u_along;    // @param choice [line|rings|spokes] 0 "Along" What the 
 uniform int u_push;     // @param choice [slide|squeeze] 0 "Push" Slide: sideways to the wave's travel (a shear). Squeeze: along it (bunching and stretching).
 uniform int u_shape;    // @param choice [sine|triangle|square|saw|noise] 0 "Shape" The waveform. Square and saw have an edge, so they cut the picture; noise is a new random level each wave.
 uniform int u_steps;    // @param 0 16 0 "Steps" Levels each side of rest the wave is flattened to, so a smooth wave becomes slabs. 0 leaves it smooth.
-uniform float u_angle;  // @param 0 6.2832 1.5708 wrap "Angle" Line: the way the wave travels, radians (a quarter turn is up the frame, so rows slide sideways).
+uniform float u_angle;  // @param 0 6.2832 1.5708 wrap knob "Angle" Line: the way the wave travels, radians (a quarter turn is up the frame, so rows slide sideways).
 uniform float u_drift;  // @param 0 8 0.5 "Drift" Waves passing a second.
 uniform float u_split;  // @param 0 1 0 "Split" Parts the colours along the push: red moves this much further, blue this much less.
 uniform float u_cx;     // @param -1 1 0 "Centre X" Rings and spokes: the centre, −1 the left edge … +1 the right (frame heights from the middle).

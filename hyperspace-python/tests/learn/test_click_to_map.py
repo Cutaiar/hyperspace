@@ -10,12 +10,12 @@ from hyperspace.learn import DESKED, MOVED, ON, ROUTED, Learn, cannot_show, rank
 PARAMS = [("shape.1.bright", "view"), ("shape.1.speed", "view"), ("pattern.1.mode", "view"),
           ("pattern.1.mix", "view"), ("shape.1.scale", "camera"), ("kaleido.1.mix", "fx"),
           ("kaleido.1.segments", "fx"), ("plasma.1.level", "fx"), ("dream.1.mix", "fx"),
-          ("band.0.post", "band"), ("lfo.1.depth", "lfo"), ("tempo.bpm", "tempo")]
+          ("band.analyzer.0.post", "analyzer"), ("lfo.1.depth", "lfo"), ("tempo.bpm", "tempo")]
 VALUES = {"shape.1.bright": 2.0, "shape.1.speed": 0.5, "pattern.1.mode": 0, "pattern.1.mix": 1.0,
           "shape.1.scale": 1.0, "shape.1.faces": True, "kaleido.1.on": True,
           "kaleido.1.mix": 1.0, "kaleido.1.segments": 6, "plasma.1.on": False,
           "plasma.1.level": 0.2, "dream.1.on": False, "dream.1.mix": 0.5,
-          "band.0.post": 3.0,
+          "band.analyzer.0.post": 3.0,
           "lfo.1.depth": 0.0, "tempo.bpm": 120.0}
 DEFAULTS = {"shape.1.bright": 1.0, "shape.1.speed": 0.5, "pattern.1.mode": 0, "pattern.1.mix": 1.0,
             "shape.1.scale": 1.0, "kaleido.1.mix": 1.0, "kaleido.1.segments": 6,
@@ -87,8 +87,8 @@ def test_a_picked_control_is_refused_on_a_meta_param_and_nothing_is_left_armed(t
     r = loadable_boot(tmp_path)
     lrn = Learn(r.reg, r.router.table)
     lrn.pick("cc:3:16")
-    assert lrn.map_picked("master.trim") is False
-    assert lrn.refused and "master.trim is the meta controller's" in lrn.last
+    assert lrn.map_picked("band.analyzer.trim") is False
+    assert lrn.refused and "band.analyzer.trim is the meta controller's" in lrn.last
     assert lrn.control == "cc:3:16" and lrn.learning is None
 
 
@@ -103,8 +103,20 @@ def test_cannot_show_names_why_a_patch_cannot_show_a_param():
     # (the graph says whether a channel feeds the faces, `media`;
     # the retired `view.media` in the values says nothing)
     faces = {**v, "shape.1.faces": True}
-    assert cannot_show("pattern.1.media_alpha", faces, media=False) == "no media channel"
-    assert cannot_show("pattern.1.media_scale", faces, media=True) is None
+    assert cannot_show("pattern.1.media_alpha", faces, media=frozenset()) == "no media channel"
+    assert cannot_show("pattern.1.media_scale", faces, media=frozenset({"pattern.1"})) is None
+    assert cannot_show("pattern.2.media_scale", faces, media=frozenset({"pattern.1"})) == \
+        "no media channel"
+    # a pattern shows while any shape's faces are on; a shape's own params read its own switches
+    two = {**v, "shape.2.faces": True, "shape.2.lines": True}
+    assert cannot_show("pattern.1.mode", two) is None
+    assert cannot_show("shape.2.lines_alpha", two) is None
+    assert cannot_show("shape.1.lines_alpha", two) == "lines off"
+    # `ranked` hands the graph's media patterns to the rule as they are
+    params = [("pattern.1.media_alpha", "pattern"), ("pattern.2.media_alpha", "pattern")]
+    used, rest = ranked(params, faces, {}, set(), set(), media=frozenset({"pattern.1"}))
+    assert [pid for pid, _ in used] == ["pattern.1.media_alpha"]
+    assert rest == [("pattern", ["pattern.2.media_alpha"])]
     assert cannot_show("pattern.1.media_alpha", faces) is None        # no graph to ask: shown
     assert cannot_show("shape.1.points_alpha", v) is None
     assert cannot_show("shape.1.lines_alpha", v) == "lines off"
@@ -142,7 +154,7 @@ def test_the_offer_ranks_a_patches_params_in_tiers_then_the_rest_by_group():
     # the plasma is off and the dream is off (dead), so not this loadable patch's;
     # a shared meta param off its value is not "moved" (the loadable patch never sets it)
     assert rest == [("fx", ["plasma.1.level", "dream.1.mix"]),
-                    ("lfo", ["lfo.1.depth"]), ("band", ["band.0.post"]),
+                    ("lfo", ["lfo.1.depth"]), ("analyzer", ["band.analyzer.0.post"]),
                     ("tempo", ["tempo.bpm"])]
     every = [p for p, _ in used] + [p for _, ids in rest for p in ids]
     assert sorted(every) == sorted(p for p, _ in PARAMS)

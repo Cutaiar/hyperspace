@@ -10,12 +10,13 @@ from types import SimpleNamespace as NS
 import pytest
 from imgui_bundle import imgui
 from support.save_live import _graph
-from support.ui_pane import WIDE, _focus_rig, _only, _spills, _st, _tall_driver
+from support.ui_pane import WIDE, _focus_rig, _only, _sideways, _spills, _st, _tall_driver
 from support.ui_shell import (
     _output_page,
     build_rig,
     frame,
     page_frame,
+    with_instances,
 )
 from ui_driver import Driver
 
@@ -38,6 +39,7 @@ from hyperspace.library import LOADABLE, NO_PRESETS
 from hyperspace.players import Duty
 from hyperspace.playlist import Entry, Playing, Playlist
 from hyperspace.ui import PAGE_KEYS
+from panel._3 import ANALYZER_NODE, list_analyzer
 
 # ---- every section, at three layouts ----
 
@@ -105,21 +107,17 @@ def test_the_shapes_panel_stays_inside_the_pane_at_every_layout(tmp_path, monkey
                                                                  layout):
     """The shape node selected: its panel in the pane, every control inside its right edge; a
     fractal's section drawn while the shape is one and gone once it is not."""
-    from hyperspace.field import NAMES
     from hyperspace.geometry import shape_index
 
     with build_rig(tmp_path) as r:
         d = _focus_rig(r, monkeypatch, layout)
         r.reg["shape.1.form"].set(shape_index(name))
-        r.reg["view.instances"].set(12)
-        r.reg["view.inst_layout"].set(NAMES.index("fcc"))
-        r.reg["view.inst_motion"].set(1)
         r.reg["shape.1.faces"].set(True)
         r.panel.select_graph_node("render:shape.1")
         d.run(d.wait(4))
         st = _st(r)
         assert ui_pane.showing(r.panel) == "selection" and r.panel.graph_selected == "render:shape.1"
-        for pid in ("shape.1.bright", "shape.1.position.x", "shape.1.rate.ZW", "view.inst_persp"):
+        for pid in ("shape.1.bright", "shape.1.position.x", "shape.1.rate.ZW", "shape.1.face_map"):
             d.rect(pid)                                  # drawn (raises if not)
         for pid in FRACTAL_CONTROLS if name in FRACTALS else ():
             d.rect(pid)
@@ -129,6 +127,32 @@ def test_the_shapes_panel_stays_inside_the_pane_at_every_layout(tmp_path, monkey
             r.reg["shape.1.form"].set(shape_index("24-cell"))
             d.run(d.wait(3))
             assert "shape.1.frac_detail" not in d.rects
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("layout", LAYOUTS)
+def test_the_instancing_nodes_panel_stays_inside_the_pane_at_every_layout(tmp_path, monkeypatch,
+                                                                         layout):
+    """An instancing node selected, every row up: its panel in the pane, every control inside
+    its right edge."""
+    from hyperspace.field import NAMES
+
+    with build_rig(tmp_path) as r:
+        with_instances(r.loaded_patch)
+        d = _focus_rig(r, monkeypatch, layout)
+        r.reg["instances.1.count"].set(12)
+        r.reg["instances.1.layout"].set(NAMES.index("fcc"))
+        r.reg["instances.1.motion"].set(1)
+        r.panel.select_graph_node("render:instances.1")
+        d.run(d.wait(4))
+        st = _st(r)
+        assert ui_pane.showing(r.panel) == "selection"
+        assert r.panel.graph_selected == "render:instances.1"
+        for pid in ("instances.1.count", "instances.1.layout", "instances.1.amplitude",
+                    "instances.1.phase", "instances.1.perspective"):
+            d.rect(pid)                                  # drawn (raises if not)
+        spills = _spills(d, st)
+        assert not spills, sorted(spills)
 
 
 def test_the_page_never_scrolls_and_the_canvas_keeps_its_width(tmp_path, monkeypatch):
@@ -430,11 +454,13 @@ def _band_tags(tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
         r.panel.desk = False
         r.panel.page = PAGE_KEYS.index("graph")
+        list_analyzer(r.panel)
         d = _tall_driver(r, monkeypatch)
         d.run(d.wait(2))
         _st(r)["side_w"] = ui_graph.SIDE_MIN
-        _only(r, "analyzer")
+        r.panel.select_graph_node(ANALYZER_NODE)            # its pane: the meters
         d.run(d.wait(3))
+        assert r.panel.graph_selected == ANALYZER_NODE
         assert set(r.chain.band_names) <= set(tags)           # all six read at the narrowest
         while r.chain.n < N_MAX:
             r.panel.control.add_band()
@@ -543,7 +569,7 @@ def _ghost_rects(rig, monkeypatch, display, panel_w):
             m.setattr(ui.imgui, fn, item(fn, getattr(imgui, fn)))
         m.setattr(hp, "_ghost", ghost)
         if panel_w is not None:
-            display = (panel_w + 2 * ui.PANEL_EDGE, display[1])
+            display = (panel_w, display[1])
             rig.panel.desk = False
         imgui.get_io().display_size = imgui.ImVec2(*display)
         for _ in range(3):
@@ -784,3 +810,24 @@ def test_the_narrow_band_holds_the_chips_and_one_view(tmp_path, monkeypatch):
         d.run(d.click("pane.selection"), d.park(), d.wait(2))
         assert st["pane_drawn"] == ["selection"]
         assert st["details_rect"][1][1] == ui_graph.BELOW_H
+
+
+@pytest.mark.parametrize("layout", ("band", "min", "default"))
+def test_no_view_of_the_pane_scrolls_sideways(tmp_path, monkeypatch, layout):
+    """Every section, and the selection's view of every node on the canvas, at the pane's
+    narrowest, its default and the band under the canvas: nothing it draws (words, a plot, a
+    control's hit area) is wider than the pane, so no body has a sideways scroll range."""
+    with build_rig(tmp_path) as r:
+        d = _focus_rig(r, monkeypatch, layout)
+        st = _st(r)
+        wide = {}
+        for key in ui_pane.KEYS:
+            _only(r, key)
+            d.run(d.wait(4))
+            wide.update({(key, w): px for w, px in _sideways(st).items()})
+        for n in ui_graph.view_of(r.panel).nodes:
+            r.panel.select_graph_node(n.id)
+            _only(r, ui_pane.SELECTION)
+            d.run(d.wait(4))
+            wide.update({(n.id, w): px for w, px in _sideways(st).items()})
+        assert not wide, wide

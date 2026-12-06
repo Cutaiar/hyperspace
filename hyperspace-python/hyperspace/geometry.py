@@ -1184,14 +1184,14 @@ def _build_loxodrome() -> dict:
     return {"V": _w0(pts), "E": [[i, (i + 1) % m] for i in range(m)], "F": [], "curve": True}
 
 
-# ----------------------------------------------------------- scenes
+# ----------------------------------------------------------- compound shapes
 #
-# A scene is several shapes in one frame, sharing its centre: a sphere
+# A compound shape is several shapes in one frame, sharing its centre: a sphere
 # round a hypercube round a star. Each layer is a shape of SHAPES (by
 # name) at its own scale, drawn with its own weights and colour, turning
 # at its own multiple of the view's angles (spin −1 counter-turns, 0 holds
 # still); a layer keeps its shape's dimensions, so a 3D star turns in 3D
-# inside a tesseract turning in 4D. The scene's geometry is
+# inside a tesseract turning in 4D. The compound shape's geometry is
 # its layers' in order (geom's "layers" says which rows are whose), and
 # its faces are the layers' own faces — a support test over the whole
 # compound would reject them.
@@ -1212,7 +1212,7 @@ GOLD = (1.0, 0.80, 0.38)
 ICE = (0.55, 0.78, 1.0)
 
 
-def _build_scene(layers) -> dict:
+def _build_compound(layers) -> dict:
     V: list = []
     E: list = []
     F: list = []
@@ -1244,7 +1244,7 @@ class Shape:
     build: object = field(repr=False)
     dims: int = 4                 # 4: has a w; 3: w = 0, the W planes leave it alone
     family: str = ""              # the catalog's group: "", or e.g. "Platonic"
-    layers: tuple = ()            # a scene's layers (Layer), empty for one shape
+    layers: tuple = ()            # a compound shape's layers (Layer), empty for one shape
 
     def __post_init__(self) -> None:
         if self.dims not in DIMS:
@@ -1337,11 +1337,11 @@ def _kepler_layers() -> tuple:
     return tuple(out)
 
 
-def scene(name: str, alias: str, sym: str, layers: tuple, dims: int = 3) -> Shape:
-    """A Shape that is several shapes in one frame (Layer, _build_scene):
+def compound(name: str, alias: str, sym: str, layers: tuple, dims: int = 3) -> Shape:
+    """A Shape that is several shapes in one frame (Layer, _build_compound):
     4D when any layer is."""
-    return Shape(name, alias, 0, sym, lambda: _build_scene(layers), dims=dims,
-                 family="Scenes", layers=layers)
+    return Shape(name, alias, 0, sym, lambda: _build_compound(layers), dims=dims,
+                 family="Compound shapes", layers=layers)
 
 SHAPES = [
     Shape("5-cell", "hypertetrahedron", 5, "{3,3,3}", _build_5cell, family="Regular polytopes"),
@@ -1391,7 +1391,7 @@ SHAPES = [
           _build_mobius, dims=3, family="Surfaces"),
     Shape("Klein bottle", "one-sided bottle, crossing itself", 0, "χ=0 · one side",
           _build_klein, dims=3, family="Surfaces"),
-    # -------- the catalog — closed 3D solids, toys, scenes
+    # -------- the catalog — closed 3D solids, toys, compound shapes
     Shape("Tetrahedron", "Platonic · 4 triangles", 0, "{3,3}", _build_tetra,
           dims=3, family="Platonic solids"),
     Shape("Cube", "Platonic · 6 squares", 0, "{4,3}", _build_cube, dims=3, family="Platonic solids"),
@@ -1448,23 +1448,23 @@ SHAPES = [
     Shape("Loxodrome", "curve · two rhumb lines, pole to pole", 0, "λ = ln tan(π/4+φ/2)/k",
           _build_loxodrome, dims=3, family="Mathematical toys"),
     Shape("Orbit", "curve · one great circle", 0, "S¹", _build_orbit, dims=3, family="Mathematical toys"),
-    # -------- scenes: several shapes in one frame (Layer), after the shapes
+    # -------- compound shapes: several shapes in one frame (Layer), after the shapes
     # they name
-    scene("Celestial tesseract", "scene · glome ⊃ tesseract ⊃ star", "S³ ⊃ {4,3,3} ⊃ {5/2,5}", (
+    compound("Celestial tesseract", "compound · glome ⊃ tesseract ⊃ star", "S³ ⊃ {4,3,3} ⊃ {5/2,5}", (
         Layer("Hopf fibration", 1.0, spin=0.4, lines=1.0, width=1.0, faces=0, points=0,
               tint=ICE),
         Layer("Tesseract", 1.0, faces=1.4, points=0.6),
         Layer("Small stellated dodecahedron", 0.62, spin=-0.7, width=1.3, faces=2.2,
               points=1.4, tint=GOLD),
     ), dims=4),
-    scene("Celestial cube", "scene · armillary ⊃ cube ⊃ star", "23.44° ⊃ {4,3} ⊃ {5/2,3}", (
+    compound("Celestial cube", "compound · armillary ⊃ cube ⊃ star", "23.44° ⊃ {4,3} ⊃ {5/2,3}", (
         Layer("Armillary sphere", 1.0, spin=0.25, lines=0.6, width=0.9, faces=0, points=0,
               tint=ICE),
         Layer("Cube", 1.0, faces=1.5, points=0.5),
         Layer("Great stellated dodecahedron", 0.82, spin=-0.6, width=1.2, faces=2.0,
               points=1.3, tint=GOLD),
     )),
-    scene("Mysterium Cosmographicum", "scene · Kepler's nested solids, 1596",
+    compound("Mysterium Cosmographicum", "compound · Kepler's nested solids, 1596",
           "♄ {4,3} ♃ {3,3} ♂ {5,3} ♁ {3,5} ♀ {3,4} ☿", _kepler_layers()),
     # -------- the polytope shortlist
     Shape("Snub 24-cell", "the 600-cell less its 24-cell", 144, "s{3,4,3}", _build_snub_24cell,
@@ -1598,7 +1598,7 @@ MENU = (
             "Surfaces and fibrations", "4D fractals")),
     ("3D", ("Surfaces", "Platonic solids", "Archimedean solids", "Catalan solids",
             "Star polyhedra", "Compounds", "Mathematical toys", "Fractals", "Vector marks")),
-    ("Scenes", ("Scenes",)),
+    ("Compound shapes", ("Compound shapes",)),
 )
 
 
@@ -1619,7 +1619,7 @@ _cache: dict[int, dict] = {}
 # its result rather than building it a second time, and a frame that
 # wants a shape the warmer has not reached is not held up by the one it
 # is on. An entry is stored only once whole, so the lock-free read in
-# front of each sees a finished entry or none. A scene's lock is taken
+# front of each sees a finished entry or none. A compound shape's lock is taken
 # before its layers' (it builds them); no build takes them the other way.
 _locks: dict[int, threading.RLock] = {}
 _locks_guard = threading.Lock()
@@ -1661,8 +1661,8 @@ def _geom_build(i: int) -> dict:
         out["curve"] = True
     if "corners" in g:  # V's first rows are its corners; the rest are face points
         out["corners"] = g["corners"]
-    if "layers" in g:  # a scene: whose rows are whose, and how each draws
-        out.update(_scene_style(g["layers"], len(g["V"]), len(g["E"]), len(g["F"])))
+    if "layers" in g:  # a compound shape: whose rows are whose, and how each draws
+        out.update(_compound_style(g["layers"], len(g["V"]), len(g["E"]), len(g["F"])))
     return out
 
 
@@ -1674,8 +1674,8 @@ def shape_index(name: str) -> int:
     raise KeyError(name)
 
 
-def _scene_style(parts, n: int, m: int, nf: int) -> dict:
-    """A scene's per-row weights: "layers" — (first vertex, end, the
+def _compound_style(parts, n: int, m: int, nf: int) -> dict:
+    """A compound shape's per-row weights: "layers" — (first vertex, end, the
     layer's shape, its spin) per layer — and "style": per edge its alpha,
     width, colour and its own shape's edge count (what the line density
     reads), per vertex its alpha, colour and whether it is tinted, per
@@ -2079,7 +2079,7 @@ def warm_all(first: int | None = None) -> threading.Thread:
     the rectified 600-cell, the 600-cell, the 120-cell, the Clifford torus
     each cost a visible stutter on the switch to them. It walks all of
     SHAPES: the 4-polytopes, the solids, the surfaces and curves, the
-    scenes. A frame that reaches a shape first builds it itself, under the
+    compound shapes. A frame that reaches a shape first builds it itself, under the
     same per-shape lock (see _locks), so nothing is built twice. A daemon,
     so it never holds up quit."""
     order = warm_order(first)
@@ -2161,18 +2161,18 @@ def project_h(
     return px, py, v[:, 3].copy(), div4 * div3
 
 
-# ------------------------------------------------------------ the one camera
+# ------------------------------------------------------------ the camera path
 #
 # The renderer's path is not project_h: the CPU takes a
-# vertex to 3D (`world_points`: rotate4, the 4D divide, the yaw/pitch
-# turntable) and the GPU takes it on to the clip through two 4×4s — the
-# shape's world transform (`model_matrix`: shape.1.scale scales it about the
-# world origin, shape.1.position moves it) and the scene's camera (`eye_matrix`:
+# vertex to 3D (`world_points`: rotate4, the 4D divide, the turn of the
+# shape's pose) and the GPU takes it on to the clip through two 4×4s — the
+# rest of the shape's world pose (`posed_model`: its scale about the world
+# origin, its position and the world's offset on it) and the scene's camera (`eye_matrix`:
 # a perspective camera at its pose, `camera.<n>`). The default camera IS project_h's
 # 3D divide: CAM3 − 0.9·z1 is an eye at CAM3 / 0.9 on +z looking at the
 # origin, and min(w, h)·SCALE px per unit at the origin is a field of view
 # across the shorter side with tan(fov / 2) = 1 / (2·SCALE·distance). With
-# the default eye, zoom 1 and pan 0, `eye_project` lands every vertex
+# the default eye and the identity pose, `eye_project` lands every vertex
 # where project_h puts it (tests/render/test_camera_and_pose.py: within a millionth of a
 # pixel in float64, and the float32 the GPU sees well inside half a pixel);
 # project / project_h stay the parity oracle.
@@ -2189,7 +2189,7 @@ PAN_REF_PX = SCALE * 1080.0
 
 
 def world_points(V: np.ndarray, ang, yaw: float, pitch: float, d4: float = 2.6):
-    """The CPU's half of the one camera: (P, div4, w) — P (n, 3) the
+    """The CPU's half of the camera path: (P, div4, w) — P (n, 3) the
     vertices after the 4D tumble, the 4D divide and the yaw/pitch
     turntable (x right, y up, z toward the eye), in the shape's own units
     (the unit circumradius), before shape.1.scale/pan; div4 the 4D divisor,
@@ -2201,15 +2201,24 @@ def world_points(V: np.ndarray, ang, yaw: float, pitch: float, d4: float = 2.6):
     return np.stack([x1, y1, z1], axis=1), div4, v[:, 3].copy()
 
 
-def turned_depth(i: int, P: np.ndarray, pd: np.ndarray, offset) -> np.ndarray:
+def turned_depth(i: int, P: np.ndarray, pd: np.ndarray, offset=None,
+                 back=None) -> np.ndarray:
     """`shape_world`'s depth cue `pd` for shape i with the world's offset (a 4×4,
-    `world.World.offset_matrix`) turning it: a 3D
-    shape's vertices (each 3D layer's, in a scene) cue and sort on their z
-    toward the eye after the offset's turn — what `view_depth` reads, turned; a
-    4D shape's stays its w. The offset's move shifts every depth alike and is
-    left out."""
+    `world.aligned`; None the identity) turning it, seen by a
+    camera whose back axis is `back` (a world direction, `camera_axes`; None
+    the default camera's +z): a 3D shape's vertices (each 3D layer's, in a
+    scene) cue and sort on their depth toward that camera after the
+    offset's turn — what `view_depth` reads, turned; a 4D shape's stays its
+    w. The offset's move, and the shape's scale and position, shift or
+    scale every depth alike and are left out."""
     g = geom(i)
-    z = np.asarray(P, dtype=np.float64) @ np.asarray(offset, dtype=np.float64)[2, :3]
+    if back is None:
+        axis = np.asarray(offset, dtype=np.float64)[2, :3]
+    else:
+        axis = np.asarray(back, dtype=np.float64)
+        if offset is not None:
+            axis = np.asarray(offset, dtype=np.float64)[:3, :3].T @ axis
+    z = np.asarray(P, dtype=np.float64) @ axis
     out = np.array(pd, dtype=np.float64, copy=True)
     for a, b, j, _ in g.get("layers") or [(0, g["n"], i, 1.0)]:
         if is_3d(j):
@@ -2217,21 +2226,19 @@ def turned_depth(i: int, P: np.ndarray, pd: np.ndarray, offset) -> np.ndarray:
     return out
 
 
-def model_matrix(zoom: float = 1.0, pan=(0.0, 0.0), offset=None) -> np.ndarray:
-    """shape.1.scale / shape.1.position as the shape's world transform, 4×4
-    (column vectors): scale about the world origin, then move. pan is in
-    world units — the shape's unit circumradius — with pan.y positive
-    *down* the screen (so a stored or routed pan keeps
-    its direction): world y is up, so it moves by −pan.y.
-
-    Zoom and pan are the shape object's home pose; `offset` (a
-    4×4, `world.World.offset_matrix`) is the world's offset on it, composed
-    as home ∘ offset — in the home's frame, so it turns the shape about its
-    own centre. None (an identity offset) multiplies by nothing, so the matrix is
-    exactly zoom and pan alone."""
+def posed_model(pose=None, offset=None) -> np.ndarray:
+    """A geometry's world transform as the scene pass takes it, 4×4 (column
+    vectors), from its pose (a `world.Pose`; None the identity): scale
+    about the world origin, then move to its position — not its turn, which
+    the CPU has already given the points (`world_points`, the pose's
+    orientation read as `yaw` and `pitch`) — then `offset`, the world's
+    offset on it in the world's axes about its position (a 4×4,
+    `world.aligned`; None nothing). With no offset the matrix is the
+    pose's scale and position alone, exactly."""
     m = np.eye(4)
-    m[0, 0] = m[1, 1] = m[2, 2] = float(zoom)
-    m[0, 3], m[1, 3] = float(pan[0]), -float(pan[1])
+    if pose is not None:
+        m[0, 0] = m[1, 1] = m[2, 2] = float(pose.scale)
+        m[:3, 3] = np.asarray(pose.position, dtype=np.float64)[:3]
     return m if offset is None else m @ np.asarray(offset, dtype=np.float64)
 
 
@@ -2265,17 +2272,19 @@ def eye_matrix(w: float, h: float, pose=None, fov: float = EYE_FOV,
 
 
 def eye_project(V: np.ndarray, ang, yaw: float, pitch: float, d4: float = 2.6,
-                w: int = 1200, h: int = 800, *, zoom: float = 1.0, pan=(0.0, 0.0),
+                w: int = 1200, h: int = 800, *, place=None,
                 fov: float = EYE_FOV, pose=None,
                 dtype=np.float64, offset=None) -> tuple[np.ndarray, np.ndarray]:
-    """(px, py) in logical pixels, y down, through the one camera: what
+    """(px, py) in logical pixels, y down, through a camera (`fov`, `pose`): what
     the scene's vertex shader computes (`render.FACE_VS`, `LINE_VS`), on
-    the CPU. `dtype=np.float32` does the GPU's arithmetic (positions and
-    the matrix in float32). With the default eye, zoom 1 and pan 0 it is
-    project_h's (px, py). `offset`: the world's offset on the shape
-    (`model_matrix`)."""
+    the CPU, the points turned by `yaw` and `pitch` and placed by `place`
+    (the shape's `world.Pose`: its scale and position, `posed_model`; None
+    the identity) and `offset` (the world's offset on it, `world.aligned`).
+    `pose` and `fov` are the camera's. `dtype=np.float32` does the GPU's
+    arithmetic (positions and the matrix in float32). With the default eye
+    and no place it is project_h's (px, py)."""
     P, _, _ = world_points(V, ang, yaw, pitch, d4)
-    mvp = (eye_matrix(w, h, pose, fov) @ model_matrix(zoom, pan, offset)).astype(dtype)
+    mvp = (eye_matrix(w, h, pose, fov) @ posed_model(place, offset)).astype(dtype)
     q = np.concatenate([P, np.ones((len(P), 1))], axis=1).astype(dtype)
     c = q @ mvp.T
     nx, ny = c[:, 0] / c[:, 3], c[:, 1] / c[:, 3]
@@ -2288,6 +2297,34 @@ def px_per_unit(w: float, h: float, fov: float = EYE_FOV,
     the eye: what a pan moves the shape's centre by on screen. The default
     eye's is project_h's min(w, h)·SCALE."""
     return min(float(w), float(h)) / 2.0 / math.tan(math.radians(fov) / 2.0) / float(distance)
+
+
+def camera_axes(pose=None) -> tuple[np.ndarray, np.ndarray]:
+    """Where a camera stands and how it is turned: (its position (3,), the
+    3×3 whose columns are its right, up and back axes in the world). It
+    looks down its own −z, so the back axis points from what it sees toward
+    it. `pose` a 3D `world.Pose`; None the default camera (`EYE_DISTANCE` on
+    +z, unturned: the identity's axes)."""
+    if pose is None:
+        return np.array([0.0, 0.0, EYE_DISTANCE]), np.eye(3)
+    return (np.asarray(pose.position, dtype=np.float64)[:3].copy(),
+            np.asarray(pose.rotation4(), dtype=np.float64)[:3, :3].copy())
+
+
+def origin_depth(pose=None) -> float:
+    """How far in front of a camera at `pose` (`camera_axes`) the world
+    origin is, along its view axis: an orbit's distance for a camera that
+    orbits the origin, `EYE_DISTANCE` for the default one. Never below
+    `EYE_NEAR` (a camera level with the origin, or past it)."""
+    at, axes = camera_axes(pose)
+    return max(float(at @ axes[:, 2]), EYE_NEAR)
+
+
+def camera_px_per_unit(w: float, h: float, pose=None, fov: float = EYE_FOV) -> float:
+    """`px_per_unit` through a camera at `pose` and `fov` (`camera_axes`):
+    logical px a world unit spans at the world origin's depth before it
+    (`origin_depth`). The default camera's is `px_per_unit`'s, bit for bit."""
+    return px_per_unit(w, h, fov, origin_depth(pose))
 
 
 def pan_px_to_world(px: float) -> float:
@@ -2304,7 +2341,7 @@ def shape_view(
     4D shape, the depth toward the viewer for a 3D one (view_depth). A
     4D shape is turned to `body` first (ViewState.body: a 4×4 turn, None
     for none), then by its angles; `flat` is the 3D switch holding it. A
-    scene (Shape.layers) projects each layer at its own angles: its
+    compound shape (Shape.layers) projects each layer at its own angles: its
     shape's, times its spin."""
     g = geom(i)
     out = [np.empty(g["n"]) for _ in range(4)]
@@ -2333,11 +2370,11 @@ def shape_view(
 def shape_world(
     i: int, ang, yaw: float, pitch: float, d4: float = 2.6, flat: bool = False, body=None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """shape_view in the one camera: world_points' (P, div4,
+    """shape_view on the camera path: world_points' (P, div4,
     pd) for shape i — what the renderer draws — at the shape's own angles,
     the same rules as shape_view: a 4D shape turned to `body` first, `flat`
     the 3D switch holding it, a 3D shape cueing on its depth toward the 3D
-    camera, a scene's layers each at its own angles × its spin."""
+    camera, a compound shape's layers each at its own angles × its spin."""
     g = geom(i)
     n = g["n"]
     P, div4, pd = np.empty((n, 3)), np.empty(n), np.empty(n)

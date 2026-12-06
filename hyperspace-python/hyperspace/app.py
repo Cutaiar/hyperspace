@@ -16,8 +16,9 @@ fullscreen, overlay) through the output.* params. ``hyperspace --laptop``
 (or ``--single``) launches for one screen with no projector (config.laptop).
 
   ← / →  shape      space  pause      P  points     R  reset view
-  [ / ]  brightness , / .  speed      1–6  planes   H  panel
-  M  mic on/off     K  play/pause     0  restart
+  [ / ]  brightness , / .  speed      H  panel
+  M  mic on/off     K  play/pause
+  1–9, 0  panel sections              - / =  previous / next section
   Cmd+R  restart the whole process (same terminal, cold reload)
   ↑ / ↓  4D perspective — holding accelerates toward the range limit
   drag  orbit       ⇧drag / right-drag  pan   scroll  zoom about cursor
@@ -54,6 +55,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -76,6 +78,7 @@ if "PYGLFW_LIBRARY" not in os.environ:
 import glfw
 import moderngl
 import numpy as np
+import setproctitle
 from imgui_bundle import imgui
 
 from . import (
@@ -98,7 +101,6 @@ from . import (
     ui_kit,
     ui_media,
 )
-from . import field as field_mod
 from . import ghost as ghosts
 from . import graph as rgraph
 from . import undo as undos
@@ -112,7 +114,7 @@ from .devicelist import DeviceList
 from .displays import COPY as DISPLAYS_COPY
 from .displays import FILE as DISPLAYS_FILE
 from .displays import DisplayList, Running, Wanted, opened_of, wanted
-from .geometry import px_per_unit
+from .geometry import camera_px_per_unit
 from .hotplug import Hotplug
 from .hotreload import HotReloader
 from .imgui_gl import ControlRenderer
@@ -156,7 +158,7 @@ from .routing import SLEW_DEFAULT_S, Bindings, Router, bindings_path, register_d
 from .surfacelist import SurfaceList
 from .surfaces import Surface
 from .ui import Panel, apply_style, go_view, load_fonts, view_of
-from .view import ViewState, scene_camera, shape_of
+from .view import DEFAULT_CAMERA, SHAPE, CameraState, ViewState, shape_of
 from .watchdog import LOG_NAME, RenderWatch, Watchdog
 
 TITLE = "Hyperspace"
@@ -301,6 +303,45 @@ def _install_quit_signals(quitting: Quit | None = None, *, clock=time.perf_count
     if before is not handler:          # the second install: keep the first call's answer
         quitting.before.setdefault(signal.SIGINT, before)
     return quitting
+
+
+FRONT_SIGNAL = getattr(signal, "SIGURG", None)   # ignored by default: harmless to a build without the handler
+
+
+class Front:
+    """A request, from outside, that the app come to the front: `FRONT_SIGNAL`
+    sent to the process (the Raycast command, on a press while the app is up).
+
+    The app fronts itself because nothing else reliably can: macOS refuses an
+    activation asked for by a background process, and scripting System Events
+    needs an Automation permission per sender. `take` is read once a frame."""
+
+    def __init__(self) -> None:
+        self.asked = False
+        self.before: Any = None
+        self.installed = False
+
+    def install(self) -> Front:
+        if FRONT_SIGNAL is not None:
+            try:
+                self.before = signal.signal(FRONT_SIGNAL, self._heard)
+                self.installed = True
+            except (OSError, ValueError):   # not the main thread: no handler, no fronting
+                pass
+        return self
+
+    def _heard(self, *_a) -> None:
+        self.asked = True
+
+    def take(self) -> bool:
+        asked, self.asked = self.asked, False
+        return asked
+
+    def restore(self) -> None:
+        sig = FRONT_SIGNAL
+        if self.installed and sig is not None:
+            self.installed = False
+            _quiet(lambda: signal.signal(sig, self.before))
 
 
 def _restore_quit_signals(quitting: Quit) -> None:
@@ -534,7 +575,7 @@ def _slots(cfg: dict | None, scr: list | None = None, notes: list | None = None)
 
     out = []
     for k, e in enumerate(config.screens(cfg or {})):
-        sw = Switches(scene=bool(e["scene"]), hands=bool(e["hands"]), dim=float(e["dim"]),
+        sw = Switches(picture=bool(e["picture"]), hands=bool(e["hands"]), dim=float(e["dim"]),
                       flip_x=bool(e.get("flip_x", False)), flip_y=bool(e.get("flip_y", False)))
         window = bool(e.get("window", True)) or k == 0
         name, monitor, said = placement.named(e["monitor"]), e["monitor"], ""
@@ -1000,13 +1041,15 @@ def _say_gl_error(ctx, watch) -> None:
 
 
 def _bands(audio) -> tuple[float, ...]:
-    """The analyzer's lanes normalized, or () while the analyzer is off or
-    has none (a stub). Never raises: it feeds a picture, not a control."""
+    """The lanes of the analyzer a desk controls (`AudioEngine.controls`, the
+    lowest id's) normalized, or () while it rests or there is none. Never
+    raises: it feeds a picture, not a control."""
     try:
-        if not getattr(audio, "on", False):
+        find = getattr(audio, "controls", None)
+        lst = find() if find is not None else None
+        if lst is None or not lst.live:
             return ()
-        lanes = getattr(getattr(audio, "chain", None), "lanes", None)
-        return () if lanes is None else tuple(float(v) / CEIL for v in lanes)
+        return tuple(float(v) / CEIL for v in lst.chain.lanes)
     except Exception:  # noqa: BLE001 — a missing band is a dark bar, not a crash
         return ()
 
@@ -1461,15 +1504,20 @@ class Keys:
 
 
 class Mouse:
-    """Orbit, pan and zoom from the render window's mouse — no imgui to defer to.
+    """Turn, move and scale a world object from the render window's mouse —
+    no imgui to defer to. `target` is the object's node id (`shape.1`, a
+    point cloud's `cloud.<n>`): the drags and the wheel write its pose's
+    params (`world.pose_ids`).
 
     Buttons and cursor are polled; the wheel arrives by callback and is
     drained once per frame.
     """
 
     def __init__(self, win, reg: Registry, view: ViewState, switches=None,
-                 pointer: Pointer | None = None, surface: Callable[[], Surface] | None = None):
+                 pointer: Pointer | None = None, surface: Callable[[], Surface] | None = None,
+                 target: str = SHAPE):
         self.win = win
+        self.target = target
         # output 1's switches: on a flipped output the cursor
         # is mirrored before use, so a drag and the wheel follow the picture
         self.switches = switches
@@ -1498,20 +1546,32 @@ class Mouse:
         glfw.set_scroll_callback(win, lambda w, dx, dy: self._on_scroll(w, dx, dy) if self.win is win else None)
 
     def use(self, reg: Registry, view: ViewState) -> None:
-        """The camera params it writes and the view it reads: `reg`'s."""
+        """The pose params it writes (its target's, `world.pose_ids`) and the
+        view it reads: `reg`'s. A target with none, or not in `reg`: nothing."""
         self.reg, self.view = reg, view
-        self.yaw, self.pitch, self.zoom = reg["shape.1.yaw"], reg["shape.1.pitch"], reg["shape.1.scale"]
-        self.pan_x, self.pan_y = reg["shape.1.position.x"], reg["shape.1.position.y"]
+        ids = worlds.pose_ids(self.target) or {}
+        got = {k: reg.get(pid) for k, pid in ids.items()}
+        self.yaw, self.pitch, self.zoom = got.get("yaw"), got.get("pitch"), got.get("scale")
+        self.pan_x, self.pan_y = got.get("x"), got.get("y")
 
     def _on_scroll(self, _win, _dx: float, dy: float) -> None:
         self._wheel += dy
+
+    def camera(self) -> CameraState:
+        """The camera its moves are measured through: that of the scene
+        output 1 shows on the deck it is on (`Renderer.shown_camera`), the
+        default camera with no deck or renderer."""
+        deck = getattr(self.pointer, "deck", None)
+        return shown_camera(getattr(deck, "renderer", None), self.view)
 
     def poll(self, shift: bool) -> None:
         if self.pointer is not None and self.pointer.deck.reg is not self.reg:
             self.use(self.pointer.deck.reg, self.pointer.deck.view)
         win, s, drag = self.win, self.view, self.drag
-        if win is None:
-            return
+        yaw, pitch, zoom, pan_x, pan_y = self.yaw, self.pitch, self.zoom, self.pan_x, self.pan_y
+        if (win is None or yaw is None or pitch is None or zoom is None or pan_x is None
+                or pan_y is None):
+            return                      # no window, or a target with no pose params
         x, y = glfw.get_cursor_pos(win)
         w, h = glfw.get_window_size(win)
         left = glfw.get_mouse_button(win, glfw.MOUSE_BUTTON_LEFT) == glfw.PRESS
@@ -1526,19 +1586,20 @@ class Mouse:
         if btn != drag["btn"]:
             drag.update(btn=btn, x=x, y=y)
         elif btn == "orbit":
-            self.yaw.nudge((x - drag["x"]) * 0.005)
-            self.pitch.nudge((y - drag["y"]) * 0.005)
+            yaw.nudge((x - drag["x"]) * 0.005)
+            pitch.nudge((y - drag["y"]) * 0.005)
             drag.update(x=x, y=y)
         elif btn == "pan":
             # the pan is in world units: the shape's centre
             # follows the cursor
-            unit = _px_per_unit(s, w, h)
-            self.pan_x.nudge((x - drag["x"]) / unit)
-            self.pan_y.nudge((y - drag["y"]) / unit)
+            unit = _px_per_unit(self.camera(), w, h)
+            pan_x.nudge((x - drag["x"]) / unit)
+            pan_y.nudge((y - drag["y"]) / unit)
             drag.update(x=x, y=y)
         wheel, self._wheel = self._wheel, 0.0
         if wheel:
-            _zoom_about(self.zoom, self.pan_x, self.pan_y, s, wheel, x, y, w, h)
+            _zoom_about(zoom, pan_x, pan_y, s.nodes.get(self.target),
+                        wheel, x, y, w, h, self.camera())
 
 
 def surfaced(surface: Surface | None, x: float, y: float, w: float,
@@ -1567,8 +1628,8 @@ def flipped(switches, x: float, y: float, w: float, h: float) -> tuple[float, fl
 # performer's offset rides on the move. The two helpers below are the moves with geometry of
 # their own; they take Params and a view, so they run without a window.
 
-def _zoom_about(zoom, pan_x, pan_y, view, wheel: float, x: float, y: float,
-                w: float, h: float) -> None:
+def _zoom_about(zoom, pan_x, pan_y, placed, wheel: float, x: float, y: float,
+                w: float, h: float, camera: CameraState | None = None) -> None:
     """Wheel zoom about the cursor: keep the point under it fixed.
 
     The picture moves by the *effective* ratio, not the base's — a
@@ -1577,16 +1638,21 @@ def _zoom_about(zoom, pan_x, pan_y, view, wheel: float, x: float, y: float,
     runs later in the frame, so that ratio is predicted: the performer's
     share is a ratio on a log range, and the effective lands clamped.
     The centre is where the picture is (the effective pan); the
-    correction lands on the pan's base like any other nudge.
+    correction lands on the pan's base like any other nudge. `placed`: the
+    target's state (a `view.Placed`: its scale and position as drawn).
+    `camera`: the camera the picture is seen through (`Mouse.camera`; None
+    the default).
     """
-    shape = shape_of(view)
+    if placed is None:
+        return
+    shape = placed
     eff = min(max(shape.zoom, zoom.lo), zoom.hi)     # apply()'s clamp, to the last bit
     ratio = zoom.scale(2.0 ** (wheel * 0.15))
     factor = min(max(eff * ratio, zoom.lo), zoom.hi) / eff
     # the zoom scales the shape about the world origin and the
     # pan is in world units, so the point under the cursor is held in the
     # world (on the plane through the origin, where a unit is `unit` px)
-    unit = _px_per_unit(view, w, h)
+    unit = _px_per_unit(camera, w, h)
     cx, cy = shape.pan
     if fractal.about_middle(shape):
         # inside a fractal the step takes the zoom about the middle of the
@@ -1597,12 +1663,19 @@ def _zoom_about(zoom, pan_x, pan_y, view, wheel: float, x: float, y: float,
     pan_y.nudge((cy - (y - h / 2) / unit) * (factor - 1))
 
 
-def _px_per_unit(view, w: float, h: float) -> float:
-    """Logical px a world unit spans at the origin through the first
-    scene's camera (`view.scene_camera`, geometry.px_per_unit): how far a
-    pan moves the shape on screen."""
-    cam = scene_camera(view)
-    return px_per_unit(w, h, cam.fov, cam.orbit.distance)
+def _px_per_unit(camera: CameraState | None, w: float, h: float) -> float:
+    """Logical px a world unit spans at the origin through `camera` (None
+    the default camera; `geometry.camera_px_per_unit`): how far a pan moves
+    the shape on screen."""
+    cam = DEFAULT_CAMERA if camera is None else camera
+    return camera_px_per_unit(w, h, cam.pose, cam.fov)
+
+
+def shown_camera(renderer, view) -> CameraState:
+    """The camera of the scene output 1 shows on `renderer`
+    (`graph.shown_camera`, in the graph it last built), in `view`'s store;
+    the default camera with no renderer or none built yet."""
+    return rgraph.shown_camera(getattr(renderer, "_graph", None), view)
 
 
 def _ride_depth(p, octaves: float) -> None:
@@ -1693,7 +1766,7 @@ class Host:
     @property
     def pad(self):
         """The open `gamepad.Pad`, or None (the pad device runs the
-        sticks' camera job itself)."""
+        sticks' steering job itself)."""
         return self.devices.adapter("gamepad") if self.devices is not None else None
 
 
@@ -1721,6 +1794,7 @@ def _off_air(h: Host, what: str, step: Callable[[Deck], object]) -> str:
     return said
 
 
+# DEBT: fractal-dive-is-shape-1s
 def _space(h: Host, reg) -> None:
     """Is the on-air view inside its fractal? Outside, a grab
     holds the shape as an object (the world's offset); inside — the
@@ -1741,7 +1815,7 @@ def _space(h: Host, reg) -> None:
         if dive is not None and dive.inside:
             dive.reset()
         if shape is not None and not shape[1].bounded:
-            shape[0].to_object(worlds.SHAPE, np.eye(4), sh.zoom, sh.pan)
+            shape[0].to_object(SHAPE, np.eye(4), sh.pose)
         return
     box = poi.DEFAULT_BOX
     if shape is not None and shape[0].box is not None:
@@ -1755,26 +1829,26 @@ def _space(h: Host, reg) -> None:
         off_d = _drawn_off(h, view)
         out = _crosses_out(view, box, off_d)
         if out:
-            fractal.centre(sh, reg, off_d, eye=view)
+            fractal.centre(sh, reg, off_d,
+                           eye=shown_camera(getattr(h, "renderer", None), view))
         if shape is not None and shape[1].bounded:        # a load handed a dive in:
-            shape[0].to_space(worlds.SHAPE, sh.zoom, sh.pan)   # a new look, still
-            b = shape[0].bodies.get(worlds.SHAPE)
+            shape[0].to_space(SHAPE, sh.pose)                  # a new look, still
+            b = shape[0].bodies.get(SHAPE)
             if b is not None:
                 b.still()
         if out:
             off = fractal.go_outside(sh, reg)
             if shape is not None:
-                shape[0].to_object(worlds.SHAPE, off, sh.zoom, sh.pan)
+                shape[0].to_object(SHAPE, off, sh.pose)
         return
     if shape is not None and not shape[1].bounded:        # Reset view: the space comes home
-        shape[0].to_object(worlds.SHAPE, np.eye(4), sh.zoom, sh.pan)
-    off = (shape[0].offset_matrix(worlds.SHAPE)
-           if shape is not None and field_mod.takes_offset(view) else None)
+        shape[0].to_object(SHAPE, np.eye(4), sh.pose)
+    off = shapeframe.drawn_offset(sh, h.world, SHAPE)
     if fractal.wants_inside(sh, box, off):
-        zoom, pan = float(sh.zoom), tuple(sh.pan)
+        home = sh.pose                    # as drawn, before the view takes it in
         fractal.go_inside(sh, reg, off)
         if shape is not None:
-            shape[0].to_space(worlds.SHAPE, zoom, pan)
+            shape[0].to_space(SHAPE, home)
 
 
 def _crosses_out(view, box, off) -> bool:
@@ -1805,29 +1879,27 @@ def _shape_of(world) -> tuple[worlds.World, worlds.WorldObject] | None:
     """The world and its shape object; None with no world (or a stand-in)."""
     if not isinstance(world, worlds.World):
         return None
-    obj = world.objects.get(worlds.SHAPE)
+    obj = world.objects.get(SHAPE)
     return (world, obj) if obj is not None else None
 
 
 def _reroot(h: Host, reg, dt: float = 0.0) -> None:
     """The on-air view's shape re-rooted (`ShapeState.reroot`, `fractal.step`), told
     the offset drawn after the shape (`shapeframe.drawn_offset`) so the cell
-    it takes is the one under the eye. Decks off air re-root with none."""
+    it takes is the one under the eye, seen through the camera of the scene
+    output 1 shows (`shown_camera`). Decks off air re-root with none."""
     view = h.view
-    shape_of(view).reroot(reg, _drawn_off(h, view), dt, scene_camera(view))
+    shape_of(view).reroot(reg, _drawn_off(h, view), dt,
+                          shown_camera(getattr(h, "renderer", None), view))
 
 
 def _drawn_off(h: Host, view):
     """The offset drawn after the shape (`shapeframe.drawn_offset`), for the
     dive's middle of the screen; None for a view with no dive or no offset."""
     sh = shape_of(view)
-    if _dive_of(sh) is None or not field_mod.takes_offset(view):
+    if _dive_of(sh) is None:
         return None
-    shape = _shape_of(h.world)
-    if shape is not None:
-        return shapeframe.drawn_offset(sh, shape[0].offset_matrix(worlds.SHAPE),
-                                       shape[1].bounded)
-    return shapeframe.drawn_offset(sh)
+    return shapeframe.drawn_offset(sh, h.world, SHAPE)
 
 
 def _reroot_off_air(d, dt: float = 0.0) -> None:
@@ -1836,8 +1908,7 @@ def _reroot_off_air(d, dt: float = 0.0) -> None:
     (`shapeframe.drawn_offset`), so the dive centres where it is drawn."""
     view = d.view
     sh = shape_of(view)
-    off = (shapeframe.drawn_offset(sh)
-           if _dive_of(sh) is not None and field_mod.takes_offset(view) else None)
+    off = shapeframe.drawn_offset(sh) if _dive_of(sh) is not None else None
     sh.reroot(d.reg, off, dt, view)
 
 
@@ -1899,8 +1970,6 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
     on_keys = h.keys_pointer.deck if h.keys_pointer is not None else h
     h.clock.tick(now)   # the clock's "now" for the frame: a trigger and the LFO step agree
 
-    # the chain object is recreated on source attach; keep bindings fresh
-    h.control.chain = h.audio.chain
     # the render context current for a reload's `on_reload` hooks: they build the
     # renderer's vertex arrays and framebuffers, which no other context can use
     # Every frame, as the poll cannot say beforehand whether a reload is due.
@@ -1947,7 +2016,7 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
     # hand on the same controls — imgui never claims it, so it works even
     # while the panel has keyboard focus; a press that completes an armed
     # learn does not also fire its old row) delivers its rows, then runs
-    # the sticks' default camera job (gamepad.steer: each axis
+    # the sticks' default steering job (gamepad.steer: each axis
     # no route names, a relative move on the base); each MIDI desk applies
     # its rows; the hands and the bridge feed below. A device that raises
     # records itself on the registry; the frame goes on and `ok` keeps the
@@ -2013,8 +2082,7 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
     try:
         audio = h.audio
         audio.step(dt)
-        audio.publish(sources)      # the lanes' names, like every source
-        chain = audio.chain if audio.on else None
+        audio.publish(sources)      # every analyzer's lanes and their names, like every source
         if devs is not None:
             # the devices' feeds: the hands feed `hand` (and complete a
             # hand Learn), the bridge feeds `ext` (its out half is a sink,
@@ -2028,16 +2096,16 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
         # frame's clock, each after the knobs it reads — and
         # `reg.apply` lands base + offsets on the rest before the
         # integrator reads them
-        router.modulate(chain, dt, now)   # dt: the rows' motion; now: the LFOs'
+        router.modulate(dt, now)   # dt: the rows' motion; now: the LFOs'
         reg.apply()
 
         def off_air_pass(d: Deck) -> None:
-            d.router.modulate(chain, dt, now)
+            d.router.modulate(dt, now)
             d.reg.apply()
         if said := _off_air(h, "pass", off_air_pass):
             ok, reloader.runtime_error = False, said
         if devs is not None:        # the sinks read effective values out
-            devs.send(reg, audio)   # every analyzer's lanes, the main one's while it runs
+            devs.send(reg, audio)   # every analyzer's lanes
             if devs.error and ok:
                 ok, reloader.runtime_error = False, devs.error
     except Exception as e:  # noqa: BLE001
@@ -2067,8 +2135,8 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
         _fly(h, reg)
     except Exception as e:  # noqa: BLE001
         ok, reloader.runtime_error = False, _err("world", e)
-    # the analyzer's lanes as a route reads them (out / CEIL), for the
-    # patterns that draw the bands themselves (u_levels): render
+    # the lanes of the analyzer a desk controls as a route reads them (out /
+    # CEIL), for the patterns that draw the bands themselves (u_levels): render
     # input, read-only, like the dim — never a param
     h.renderer.bands = _bands(h.audio)
     watch = h.render_watch
@@ -2105,8 +2173,8 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
 
 def palm_in_world(skel: dict, cal: np.ndarray):
     """A `hands.core.skeleton`'s palm in the world (the hand objects'
-    puppets): (position (3), rotation 3×3), through calibration `cal` (Leap mm
-    → world, `ghost.calibration`) — the transform the ghost hand is drawn
+    puppets): (position (3), rotation 3×3), through `cal` (Leap mm → world,
+    `ghost.leap_to_world` of the calibration) — the transform the ghost hand is drawn
     through, so the position is where its palm is drawn. The rotation's columns
     are `hands.room.palm_axes` (right, up, back) of the palm through the
     calibration's turn: a proper rotation, mirror or not. None for a palm that
@@ -2126,7 +2194,7 @@ def palm_in_world(skel: dict, cal: np.ndarray):
 def palms_in_world(src, mirror: bool = False) -> dict:
     """side → `palm_in_world` for the hands tracker `src` (anything with
     ``.skeleton``, `Renderer.hands_source`) has this frame, through the
-    calibration every hands node draws with (`ghost.calibration`: the
+    calibration every hands node is placed by (`ghost.calibration`: the
     tracking mode, the room's `mirror` — `hands.mirror` —, the box and
     hands.json's units) — whether or not any hands node is shown. A side
     not seen is missing; no tracker, {}."""
@@ -2135,24 +2203,63 @@ def palms_in_world(src, mirror: bool = False) -> dict:
         return {}
     cfg = getattr(src, "cfg", None) or {}
     m = ghosts.basis(cfg.get("mode", "desktop"), bool(mirror))
-    cal = ghosts.calibration(ghosts.box_of(src), m, getattr(src, "units", None))
+    cal = ghosts.leap_to_world(ghosts.calibration(ghosts.box_of(src), m,
+                                                  getattr(src, "units", None)), m)
     return {side: palm_in_world(sk, cal) for side, sk in skel.items()}
 
 
+PLACED_KINDS = ("shape", "cloud", "camera")   # placed at their state's own `pose`
+HANDS_KIND = "hands"                         # placed at the tracker's calibration
+# a node id itself, `<kind>.<n>`: never a setting stored beneath one (`hands.1.layer.key`)
+PLACED_ID = re.compile(rf"(?:{'|'.join((*PLACED_KINDS, HANDS_KIND))})\.[1-9][0-9]*")
+
+
+def placements(view, src=None, mirror: bool = False) -> dict:
+    """Node id → its pose, for every node of `view`'s store placed in the
+    world (`world.World.sync`): each geometry node and camera, its id a node id
+    (`PLACED_ID`: never a setting stored beneath one), chosen by the
+    kind its id names (`world.kind_of`), never by its state's class, so a
+    state a hot reload has or has not re-classed is placed alike. A shape's,
+    a point cloud's and a camera's pose is its state's `pose`, a hands
+    node's the calibration of the hands tracker `src` (`ghost.calibration`,
+    through the tracking mode and the room's `mirror`; the identity with no
+    tracker)."""
+    hands = None
+    out: dict = {}
+    for nid, st in getattr(view, "nodes", {}).items():
+        if not PLACED_ID.fullmatch(nid):
+            continue
+        kind = worlds.kind_of(nid)
+        if kind in PLACED_KINDS:
+            pose = getattr(st, "pose", None)
+            if pose is not None:
+                out[nid] = pose
+        elif kind == HANDS_KIND:
+            if hands is None:
+                hands = worlds.Pose()
+                if src is not None:
+                    cfg = getattr(src, "cfg", None) or {}
+                    m = ghosts.basis(cfg.get("mode", "desktop"), bool(mirror))
+                    hands = ghosts.calibration(ghosts.box_of(src), m,
+                                               getattr(src, "units", None))
+            out[nid] = hands
+    return out
+
+
 def _step_world(h: Host, dt: float) -> None:
-    """The world's frame (ARCHITECTURE §2 step 13a): the shape
-    object's home is `shape.1.scale` / `shape.1.position` as they landed this frame
-    (the on-air deck's view), the hands' puppets read the palms through the
+    """The world's frame (ARCHITECTURE §2 step 13a): every geometry node and
+    camera of the on-air deck placed at its node's pose as it landed this
+    frame (`placements`, `World.sync`; inside a fractal the shape is the
+    space, its home the identity), the palms' puppets read through the
     ghost hands' calibration (`palms_in_world`), then the physics steps."""
     world = h.world
     if world is None:
         return
-    sh = shape_of(h.view)
-    # (inside a fractal the shape is the space, its home the
-    # identity — the camera is the dive's view, not the shape's placement)
-    shape = _shape_of(world)
-    if shape is None or shape[1].bounded:
-        world.home(worlds.SHAPE, worlds.shape_home(sh.zoom, sh.pan))
+    get = getattr(getattr(h, "reg", None), "get", None)
+    mirror = get(ghosts.MIRROR) if callable(get) else None
+    mirrored = bool(getattr(mirror, "value", False))
+    src = getattr(h.renderer, "hands_source", None)
+    world.sync(placements(h.view, src, mirrored))
     # the on-air deck's grip (a patch's own, `reg.grip`) sets the shape's
     # body, joint and clutches; a deck switch hands the one world to the other's
     state = getattr(getattr(h, "reg", None), "grip", None)
@@ -2161,10 +2268,7 @@ def _step_world(h: Host, dt: float) -> None:
     if state is not None:
         router = h.router
         grip.apply(world, state, lambda address: grip.lane_closed(router, address))
-    get = getattr(getattr(h, "reg", None), "get", None)
-    mirror = get(ghosts.MIRROR) if callable(get) else None
-    world.frame(dt, palms_in_world(getattr(h.renderer, "hands_source", None),
-                                   bool(getattr(mirror, "value", False))))
+    world.frame(dt, palms_in_world(src, mirrored))
     if state is not None:
         grip.publish(getattr(h, "router", None), world, state)   # `grip:*`, the next frame's
 
@@ -2204,6 +2308,7 @@ def main(argv: list[str] | None = None) -> None:
     # not a traceback out of half-built windows. SIGTERM is the kernel's, and
     # stays the kernel's: see `_install_quit_signals`
     quitting = _install_quit_signals()
+    fronting = Front().install()
     if not glfw.init():
         raise SystemExit("GLFW failed to initialise")
     cfg = config.load()                   # before the windows: [output] overlay is a creation hint
@@ -2284,7 +2389,7 @@ def main(argv: list[str] | None = None) -> None:
 
     audio = AudioEngine()
     audio.rescan()                         # the one PortAudio scan, here at startup — never mid-set on a first read
-    control = Control(audio.chain)
+    control = Control(audio)
     # loadable patches, installs, the loadable patch bank (its install's): in the home, or in
     # the folder [library] path names — the machine files
     # (config, bindings, windows, logs, last_install) stay in the home either way
@@ -2304,11 +2409,6 @@ def main(argv: list[str] | None = None) -> None:
     media = _open_media(str(lib_root) if lib_root != home and not unknown else "", home)
     renderer.media = media.state
     panels: list = []                  # app.restart raises the panel's flag; frame() polls it
-    # an analyzer loadable patch carries its band layout; the library hands it to
-    # control before restoring values
-    library.on_layout("band", control.apply_layout, control.layout_values)
-    # …and a saved band preset carries the layout back out
-    library.extra("band", lambda: {"layout": audio.chain.layout()})
     control.library = library
 
     # the deck (deck.py): the registry, the view state, the
@@ -2489,6 +2589,7 @@ def main(argv: list[str] | None = None) -> None:
     # deck 1 and moved by nothing yet. Each handle reads through its own from here
     meta = MetaController(deck, deck2, players, mix=mix)
     meta.device_undo.audio = audio            # each analyzer device's own undo stack
+    meta.device_undo.control = control        # …which puts back the band patch it was on
     fade = Fade(deck, deck2, mix, ctx, dream=dream_io, pointer=meta.on_air_pointer)
     media.seat(meta)
     fade.said = lambda text: library.say(warning=text)    # a warm draw's failure, at once
@@ -2513,9 +2614,8 @@ def main(argv: list[str] | None = None) -> None:
     device_reg.listeners.append(lambda: meta.reseat())    # the list can change who holds a role
     for on in meta.decks:
         on.learn.mapped = lambda b, on=on: device_reg.mapped(on, b)
-    # panel state and chain must stay one object even after source changes
     # the live objects that get re-classed on a hot reload; re-evaluated
-    # each swap so recreated ones (the chain after a source attach) count
+    # each swap so recreated ones (an analyzer's trackers at a new rate) count
     reloader = HotReloader(targets=lambda: [
         # the deck's objects (deck.py): the renderer and its
         # parts, the view state, the registry and every param, the marks,
@@ -2537,9 +2637,6 @@ def main(argv: list[str] | None = None) -> None:
         (control, "control", "Control"),
         (audio, "audio", "AudioEngine"),
         *audio.targets(),
-        (audio.chain, "analyzer", "Analyzer"),
-        *[(p, "bands", "Params") for p in audio.chain.params],
-        *([(audio.analyser, "analysis", "Analyser")] if audio.analyser is not None else []),
         (output, "overlay", "Output"),
         (output.backend, "overlay", "GlfwBackend"),
         # the later render outputs; a presenter rebuilds its
@@ -2715,7 +2812,7 @@ def main(argv: list[str] | None = None) -> None:
     _install_quit_signals(quitting)
 
     last = time.perf_counter()
-    fps = 0.0
+    fps, frame_s = 0.0, 0.0     # the panel's rate: frames a second over the mean frame, unclamped
     # the loop ends when a person closes a window (the smoke run closes output 1), or when
     # a Ctrl-C asked (`_install_quit_signals`). A window whose display went is
     # `hotplug.py`'s to close, and is in no slot by then
@@ -2732,6 +2829,8 @@ def main(argv: list[str] | None = None) -> None:
             if surface_list is not None:
                 surface_list.look()
             glfw.poll_events()
+            if fronting.take():
+                _quiet(lambda: glfw.focus_window(ctrl_win))   # activates the app too
             if plug is not None:
                 plug.between_frames()      # a display came or went: never inside the poll, or a frame
             # the control window's imgui frame starts BEFORE input handling:
@@ -2749,9 +2848,13 @@ def main(argv: list[str] | None = None) -> None:
             # the one frame clock: keys' hold timing, the tempo clock and the
             # LFOs all read this `now` (the file watchers keep their own)
             now = time.perf_counter()
-            dt = min(now - last, 0.05)
+            took = now - last
+            dt = min(took, 0.05)
             last = now
-            fps = fps * 0.95 + (1.0 / max(dt, 1e-6)) * 0.05
+            # a mean of frame times, not of rates: a 1 ms frame beside a 16 ms
+            # one is two frames in 17 ms, and a frame over `dt`'s clamp counts whole
+            frame_s = took if frame_s <= 0.0 else frame_s * 0.95 + took * 0.05
+            fps = 1.0 / max(frame_s, 1e-6)
 
             frame(host, now, dt, fps)
 
@@ -2788,7 +2891,24 @@ def main(argv: list[str] | None = None) -> None:
     glfw.terminate()
     # the quit is done: the hard exit is disarmed and SIGINT is whoever's it was
     _restore_quit_signals(quitting)
+    fronting.restore()
+
+
+PROCESS_NAME = "Hyperspace"
+
+
+def run() -> None:
+    """The console entry point: the process named, then `main`.
+
+    Named so that `ps`, `pgrep -x`, `pkill -x` and `killall` find Hyperspace
+    where they would find python. The name macOS gives the app itself (the Dock,
+    ⌘-Tab) is the interpreter's and stays python. Set here and not in `main`, so a
+    tool that calls `main` inside its own process keeps its own name. A restart
+    execs this entry point again, and the new image names itself the same way.
+    The title replaces the whole command line `ps` prints, flags included."""
+    setproctitle.setproctitle(PROCESS_NAME)
+    main()
 
 
 if __name__ == "__main__":
-    main()
+    run()

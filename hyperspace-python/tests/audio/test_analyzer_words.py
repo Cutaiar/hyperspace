@@ -4,7 +4,6 @@
 import json
 
 import pytest
-from support.ui_shell import page_frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
 from hyperspace import graphview, patches, routing, ui, ui_desk, ui_loadable, ui_pane
@@ -26,14 +25,6 @@ def _refusal(shell_rig, monkeypatch):
                                           "routes": []})[0]
 
 
-def _section_head(shell_rig, monkeypatch):
-    panel, seen = shell_rig.panel, []
-    drawn = panel._section
-    monkeypatch.setattr(panel, "_section", lambda *a, **k: (seen.append(a), drawn(*a, **k)))
-    page_frame(panel, "analyzer")
-    assert ("analyzer tuning", "band") in seen
-
-
 def _graph_node(shell_rig, monkeypatch):
     added = []
     n = graphview._group_node({}, "band", lambda v: added.append(v) or v)
@@ -43,8 +34,8 @@ def _graph_node(shell_rig, monkeypatch):
 
 
 def _route_row(shell_rig, monkeypatch):
-    assert routing.row_words("lane:0") == "analyzer 1"
-    assert graphview.NOUNS["lane"] == "the analyzer"
+    assert routing.row_words("lane@analyzer:0") == "analyzer 1"
+    assert graphview.NOUNS["lane"] == "an analyzer"
 
 
 def _desk(shell_rig, monkeypatch):
@@ -62,7 +53,7 @@ def _trash_row(shell_rig, monkeypatch):
     assert ui_loadable.trash_tag(Item) == "analyzer"
 
 
-@pytest.mark.parametrize("surface", [_word_record, _refusal, _section_head, _graph_node,
+@pytest.mark.parametrize("surface", [_word_record, _refusal, _graph_node,
                                      _route_row, _desk, _trash_row])
 def test_the_band_group_is_called_the_analyzer_and_any_other_group_by_its_key(
         shell_rig, monkeypatch, surface):
@@ -83,11 +74,11 @@ def test_a_group_that_is_not_text_never_raises_and_is_refused_in_words(tmp_path)
             lib.read_patch(f"odd{i}")
 
 
-def test_the_saved_band_ids_and_section_keys_stay(shell_rig):
+def test_the_band_group_and_the_analyzer_page_slot_stay(shell_rig):
     reg = shell_rig.reg
     assert reg["band.select"].group == "band"
-    assert "band.0.atk" in reg and "band.0.post" in reg
-    assert "band" in shell_rig.lib.groups()
-    assert "analyzer" in ui.PAGE_KEYS and "analyzer" in ui_pane.KEYS
-    assert ("analyzer", "analyzer", ("band",)) == next(s[:3] for s in ui_pane.SECTIONS
-                                                       if s[0] == "analyzer")
+    assert "band.analyzer.0.atk" in reg and "band.analyzer.0.post" in reg
+    assert "band.ctl.0.atk" in reg and reg["band.ctl.0.atk"].group == "band"
+    assert "analyzer" in shell_rig.lib.groups(), "an analyzer device's params are saved"
+    assert "analyzer" in ui.PAGE_KEYS, "a retired slot keeps its index"
+    assert "analyzer" not in ui_pane.KEYS

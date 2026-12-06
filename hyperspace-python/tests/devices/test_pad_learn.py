@@ -62,16 +62,16 @@ def test_a_stick_learns_a_centred_push_route_past_learn_travel(rig):
 
     # a trigger on a one-sided fader is its position
     t.set_routes([])
-    lrn.arm("view.inst_amp", "pad")
+    lrn.arm("instances.1.amplitude", "pad")
     pad.frame(axes=[0, 0, 0, 0, -1, 1.0])
     gp.learn_from(pad, lrn)
-    b = t.owner("view.inst_amp")
+    b = t.owner("instances.1.amplitude")
     assert (b.source, b.op, b.value) == ("axis:RT", "position", 1.0)
 
     # a stick that is no dial still learns its axis
     t.set_routes([])
     pad.frame()
-    lrn.arm("view.inst_amp", "pad")
+    lrn.arm("instances.1.amplitude", "pad")
     pad.frame(axes=[1.0, 0.0, 0.0, 0.0, -1.0, -1.0])
     gp.learn_from(pad, lrn)
     assert [b.source for b in t.routes()] == ["axis:LX"]
@@ -79,11 +79,11 @@ def test_a_stick_learns_a_centred_push_route_past_learn_travel(rig):
     # a dialed stick learns the sector it points into
     t.set_routes([])
     pad.frame()
-    lrn.arm("view.inst_amp", "pad")
+    lrn.arm("instances.1.amplitude", "pad")
     x, y = at(135)
     pad.frame(axes=[x, -y, 0.0, 0.0, -1.0, -1.0])            # down-right
     gp.learn_from(pad, lrn, dials=lambda: {"L"})
-    assert [(b.source, b.target) for b in t.routes()] == [("axis:L.SE", "view.inst_amp")]
+    assert [(b.source, b.target) for b in t.routes()] == [("axis:L.SE", "instances.1.amplitude")]
 
 
 def test_a_second_pads_learns_land_its_qualified_rows_only_from_it(rig, tmp_path):
@@ -103,10 +103,10 @@ def test_a_second_pads_learns_land_its_qualified_rows_only_from_it(rig, tmp_path
     gp.learn_from(two, lrn, role="p2")
     b = t.owner("shape.1.yaw")
     assert (b.source, b.op, b.value) == ("axis@p2:LX", "push", PUSH_DEPTH)
-    lrn.arm("view.inst_amp", "pad")
+    lrn.arm("instances.1.amplitude", "pad")
     two.frame(hat=gp.HAT_DOWN)
     assert gp.learn_from(two, lrn, role="p2") is True
-    b = next(b for b in t.bindings if b.target == "view.inst_amp" and b.source.startswith("hat"))
+    b = next(b for b in t.bindings if b.target == "instances.1.amplitude" and b.source.startswith("hat"))
     assert (b.source, b.op, b.value) == ("hat@p2:S", "step", -1.0)    # DOWN steps down
 
     # "Learn p2", the second pad's own want: a press on the primary does not complete it; a

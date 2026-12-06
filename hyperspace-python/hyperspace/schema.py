@@ -19,8 +19,12 @@ LOADABLE_KIND = "hyperspace.loadable"
 # rule (a hands node `hands.<n>`, its params `hands.<n>.*`; a channel's
 # `channel.<c>.*`; the shape `shape.1`, its params `shape.1.*` and its pose,
 # fractal settings and dive in its state, `state`; each scene's camera a
-# camera node, `camera.<n>`, wired into its `camera`)
-SAVE_VERSION = 20
+# camera node, `camera.<n>`, wired into its `camera`; the copies of a
+# geometry an instancing node's, `instances.<n>`, between it and its scene;
+# a hand mask's camera a wire into its `camera`, no `handmask.<n>.eye`; an
+# output's picture mute `output.<n>.picture` wherever a route names it; every
+# analyzer a device, its lanes `lane@<id>:<i>`, no bare `lane:<i>` or `master.*`)
+SAVE_VERSION = 24
 SAVE_SCHEMA = f"{LOADABLE_KIND}/{SAVE_VERSION}"
 # the loadable patch's bus cuts, `graph.BusCuts`'s JSON
 BUS_KEY = "bus"

@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/20",
+ "schema": "hyperspace.loadable/24",
  "name": "cloud-test",
  "graph": {
   "frame": "wired",
@@ -23,7 +23,8 @@
    },
    {
     "kind": "camera"
-   }
+   },
+   {"kind": "instances", "instance": 2}
   ],
   "wires": [
    {
@@ -36,6 +37,10 @@
    },
    {
     "from": "cloud.1",
+    "to": "instances.2.geometry"
+   },
+   {
+    "from": "instances.2",
     "to": "scene.geometry"
    },
    {
@@ -67,14 +72,6 @@
   "shape.1.faces": false,
   "shape.1.three_d": false,
   "shape.1.rotate": true,
-  "view.instances": 1.0,
-  "view.inst_layout": 0,
-  "view.inst_motion": 0,
-  "view.inst_amp": 0.25,
-  "view.inst_rate": 1.0,
-  "view.inst_fit": false,
-  "view.inst_spacing": 1.0,
-  "view.inst_persp": 0.5,
   "channel.a.slot": 0.0,
   "channel.a.fit": 0,
   "channel.a.rate": 1.0,
@@ -306,14 +303,14 @@
   "cloud.1.pitch": 0.25,
   "cloud.1.pan.x": 0.0,
   "cloud.1.pan.y": 0.0,
-  "cloud.1.instances": 4,
-  "cloud.1.inst_layout": 0,
-  "cloud.1.inst_motion": 1,
-  "cloud.1.inst_amp": 0.3,
-  "cloud.1.inst_rate": 0.8,
-  "cloud.1.inst_fit": false,
-  "cloud.1.inst_spacing": 2.0,
-  "cloud.1.inst_persp": 0.5,
+  "instances.2.count": 4,
+  "instances.2.layout": 0,
+  "instances.2.motion": 1,
+  "instances.2.amplitude": 0.3,
+  "instances.2.rate": 0.8,
+  "instances.2.fit": false,
+  "instances.2.spacing": 2.0,
+  "instances.2.perspective": 0.5,
   "cloud.2.size": 2.0,
   "cloud.2.scale": 0.25,
   "cloud.2.bright": 1.0,
@@ -322,14 +319,6 @@
   "cloud.2.pitch": 0.0,
   "cloud.2.pan.x": 1.6,
   "cloud.2.pan.y": 0.0,
-  "cloud.2.instances": 1,
-  "cloud.2.inst_layout": 0,
-  "cloud.2.inst_motion": 0,
-  "cloud.2.inst_amp": 0.25,
-  "cloud.2.inst_rate": 1.0,
-  "cloud.2.inst_fit": false,
-  "cloud.2.inst_spacing": 1.0,
-  "cloud.2.inst_persp": 0.5,
   "cloud.3.size": 2.0,
   "cloud.3.scale": 0.2,
   "cloud.3.bright": 1.0,
@@ -337,15 +326,7 @@
   "cloud.3.yaw": 0.0,
   "cloud.3.pitch": 0.0,
   "cloud.3.pan.x": -1.6,
-  "cloud.3.pan.y": 0.0,
-  "cloud.3.instances": 1,
-  "cloud.3.inst_layout": 0,
-  "cloud.3.inst_motion": 0,
-  "cloud.3.inst_amp": 0.25,
-  "cloud.3.inst_rate": 1.0,
-  "cloud.3.inst_fit": false,
-  "cloud.3.inst_spacing": 1.0,
-  "cloud.3.inst_persp": 0.5
+  "cloud.3.pan.y": 0.0
  },
  "routes": [],
  "desk": [
@@ -387,7 +368,7 @@
   },
   {
    "source": "cc:0:50",
-   "target": "view.instances",
+   "target": "instances.1.count",
    "op": "abs",
    "feedback": "ring"
   },
@@ -399,13 +380,13 @@
   },
   {
    "source": "cc:0:52",
-   "target": "view.inst_amp",
+   "target": "instances.1.amplitude",
    "op": "abs",
    "feedback": "ring"
   },
   {
    "source": "cc:0:53",
-   "target": "view.inst_rate",
+   "target": "instances.1.rate",
    "op": "abs",
    "feedback": "ring"
   },
@@ -465,7 +446,7 @@
   },
   {
    "source": "note:4:55",
-   "target": "view.inst_motion",
+   "target": "instances.1.motion",
    "op": "set",
    "value": 0,
    "feedback": "led",
@@ -473,14 +454,14 @@
   },
   {
    "source": "note:5:55",
-   "target": "view.inst_motion",
+   "target": "instances.1.motion",
    "op": "set",
    "feedback": "led",
    "on": 3
   },
   {
    "source": "note:6:55",
-   "target": "view.inst_motion",
+   "target": "instances.1.motion",
    "op": "set",
    "value": 2,
    "feedback": "led",
@@ -488,7 +469,7 @@
   },
   {
    "source": "note:7:55",
-   "target": "view.inst_motion",
+   "target": "instances.1.motion",
    "op": "set",
    "value": 3,
    "feedback": "led",

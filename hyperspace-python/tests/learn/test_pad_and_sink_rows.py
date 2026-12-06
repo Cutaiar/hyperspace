@@ -5,6 +5,7 @@ import json
 from types import SimpleNamespace as NS
 
 import pytest
+from support.analyzer import engine
 from support.pad_learn import ScriptedPad, rig  # noqa: F401
 from support.paired_axes import clear_pad_rows
 
@@ -54,8 +55,9 @@ class Clock:
 
 def _rig(tmp_path):
     chain = Analyzer(Analyser(48_000.0), default_params(), layout=legacy_layout())
-    control = Control(chain)
-    reg = build_registry(ViewState(), control, NS(chain=chain, on=True), None)
+    audio, _ = engine(chain=chain)
+    control = Control(audio)
+    reg = build_registry(ViewState(), control, audio, None)
     table = Bindings.load(tmp_path / "bindings.json")
     router = Router(reg, table)
     return NS(reg=reg, chain=chain, table=table, router=router)
@@ -75,7 +77,7 @@ def _bridge_device(r, clock=None, **cfg):
     ("shape.1.reset", "pad:LB", {gp.LB}, 0, "fire", 0.0),
     ("shape.1.form", "pad:RB", {gp.RB}, 0, "toggle", 0.0),
     ("shape.1.bright", "hat:S", (), gp.HAT_DOWN, "step", -1.0),
-    ("view.inst_amp", "pad:GUIDE", {gp.GUIDE}, 0, "step", 1.0),
+    ("instances.1.amplitude", "pad:GUIDE", {gp.GUIDE}, 0, "step", 1.0),
     ("shape.1.points", "pad:SHARE", {gp.SHARE}, 0, "toggle", 0.0),
 ])
 def test_a_button_learns_a_meta_row_by_the_params_kind(rig, pid, src, held, hat, op, value):

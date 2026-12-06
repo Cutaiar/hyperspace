@@ -142,7 +142,7 @@ def test_overlay_adds_the_hands_coverage_before_or_after(ctx):
     mask = hand_mask(ctx, _src(), solid=True)
     r = rig(ctx, bg=0.0)
     with_scene, alone, scene_thru, alone_thru = run(ctx, r, wviews(
-        ctx, r, S(), S(scene=False), Thru(), Thru(scene=False), bg=0.0))
+        ctx, r, S(), S(picture=False), Thru(), Thru(picture=False), bg=0.0))
     for img in (with_scene, alone):
         assert img[..., 3][mask].min() == 255
     outside = ~hand_mask(ctx, _src())
@@ -156,7 +156,7 @@ def test_overlay_adds_the_hands_coverage_before_or_after(ctx):
     dark = alone_thru[..., :3].max(axis=2) == 0                # the ground stays see-through
     assert dark.sum() > 0.5 * dark.size and alone_thru[..., 3][dark].max() <= 2
     assert not np.array_equal(alone_thru, alone)
-    faded = run(ctx, rig(ctx, bg=0.0, dim=0.5), views(ctx, S(scene=False), bg=0.0))[0]
+    faded = run(ctx, rig(ctx, bg=0.0, dim=0.5), views(ctx, S(picture=False), bg=0.0))[0]
     assert abs(faded[..., 3][mask].mean() - 127.5) <= 1
 
 
@@ -166,7 +166,7 @@ def test_through_with_no_effect_on_is_hands_over(ctx):
     and with no guide there is no readout layer."""
     S = O.Switches
     r = rig(ctx, effects=())
-    a, b, c, d = run(ctx, r, wviews(ctx, r, S(), Thru(), S(scene=False), Thru(scene=False)))
+    a, b, c, d = run(ctx, r, wviews(ctx, r, S(), Thru(), S(picture=False), Thru(picture=False)))
     assert np.array_equal(a, b) and np.array_equal(c, d)
     assert r.stats["readout"] is False
 
@@ -221,7 +221,7 @@ def test_a_capped_frame_is_drawn_smaller_and_shown_whole_on_output_one(ctx):
         shape_of(s).ang = [a + 0.05 for a in shape_of(s).ang]
         r.draw_outputs(s, W, H, 2.0, vs, t_now=2.0 + k / 30)
     assert ctx.error == "GL_NO_ERROR"
-    assert r.scene.size == (W, H) and r.stats["direct"] is False
+    assert r.scene_pass_of("scene").target.size == (W, H) and r.stats["direct"] is False
     big = px(ctx, vs[0].target)
     assert big.shape == (2 * H, 2 * W, 4)
     down = big.reshape(H, 2, W, 2, 4).mean(axis=(1, 3))
@@ -230,7 +230,7 @@ def test_a_capped_frame_is_drawn_smaller_and_shown_whole_on_output_one(ctx):
     # uncapped, the same framebuffer draws at its own size, direct
     r.max_frame = None
     r.draw_outputs(s, W, H, 2.0, vs, t_now=3.0)
-    assert r.scene.size == (2 * W, 2 * H) and r.stats["direct"] is True
+    assert r.scene_pass_of("scene").target.size == (2 * W, 2 * H) and r.stats["direct"] is True
 
 
 @pytest.mark.slow
@@ -384,7 +384,7 @@ def test_an_output_of_another_aspect_is_letterboxed_and_the_hands_stay_registere
         shifted = np.abs(np.roll(inner, (dy, dx), axis=(0, 1)) - half)[..., :3].mean()
         assert shifted > 3 * err + 1, (dx, dy, shifted, err)
     # the hands alone, letterboxed: they land where the frame's hands land
-    hands, small_hands = run(ctx, rig(ctx), views(ctx, S(scene=False), S(scene=False),
+    hands, small_hands = run(ctx, rig(ctx), views(ctx, S(picture=False), S(picture=False),
                                                  sizes={1: (240, 240)}))
     lit_big = hands[..., :3].max(axis=2).reshape(h, 2, w, 2).max(axis=(1, 3)) > 40
     lit_small = small_hands[y:y + h, x:x + w][..., :3].max(axis=2) > 40
@@ -427,7 +427,7 @@ def test_the_presenter_shows_what_a_target_view_shows(ctx, effects):
     r = rig(ctx, effects=effects, alpha=0.7, dim=0.8, guide=1)
     pairs = [(sw, (W, H)) for sw in EIGHT]
     pairs += [(S(dim=0.5), (300, 300)), (Thru(dim=0.6), (W, H)),
-              (S(scene=False), (640, 300))]
+              (S(picture=False), (640, 300))]
     got = _presented(ctx, r, pairs)
     for (sw, size), (want, shown) in zip(pairs, got, strict=True):
         assert np.array_equal(want, shown), (sw, size)

@@ -13,7 +13,7 @@ from hyperspace import graphview, patches
 from hyperspace.library import PATCHES, Library, LibraryError
 from hyperspace.patches import read
 
-WORDS = "master.gain is the meta controller's"
+WORDS = "band.analyzer.gain is the meta controller's"
 
 
 def _swap(doc):
@@ -60,11 +60,11 @@ def _swap(doc):
     (_swap({"schema": patches.SCHEMA, "name": "x", "nodes": [{"id": "wobble", "kind": "effect"}],
             "values": {"pad.dial.left": 1}}), "pad.dial.left", False),
     # a route, macro or desk row on a meta param is refused, naming the row
-    (_swap(_with(routes=[{"source": "lfo:0", "target": "master.gain", "op": "push",
+    (_swap(_with(routes=[{"source": "lfo:0", "target": "band.analyzer.gain", "op": "push",
                           "value": 0.2}])), WORDS, False),
-    (_swap(_with(macros={"macro.3": {"subs": [{"base": "master.gain"}]}})), WORDS, False),
+    (_swap(_with(macros={"macro.3": {"subs": [{"base": "band.analyzer.gain"}]}})), WORDS, False),
     (_swap(_with(macros={"macro.3": {"subs": [
-        {"depth": {"source": "lfo:0", "target": "master.gain"}}]}})), WORDS, False),
+        {"depth": {"source": "lfo:0", "target": "band.analyzer.gain"}}]}})), WORDS, False),
     (_swap(_with(desk=[{"source": "lfo:0", "target": "tempo.bpm", "op": "abs"}])),
      "tempo.bpm is the meta controller's", False),
 ])
@@ -99,8 +99,6 @@ def test_every_frame_kind_may_be_held_and_every_meta_kind_is_refused(name, words
     # the lists stay honest as a kind is added
     assert set(G.FRAME_KINDS) <= set(patches.MAY_HOLD)
     assert not set(patches.FIXTURE_KINDS) & set(patches.MAY_HOLD)
-    assert set(patches.ONE_PER_FRAME) <= set(patches.MAY_HOLD)
-    assert "dream" not in patches.ONE_PER_FRAME          # (an effect)
     # a group never holds the meta kinds either: one list with graphview
     assert graphview.FIXTURE_KINDS is patches.FIXTURE_KINDS
     spec = G.read_graph({"frame": "wired", "wires": [
@@ -144,7 +142,7 @@ def test_read_classifies_the_boundary():
     # picture ports are its host ports; the modifier's route is the patch's own, inside
     doc = example()
     p = read(doc)
-    assert [r["source"] for r in p.control_rows] == ["lane:0", "cc:0:48"]
+    assert [r["source"] for r in p.control_rows] == ["lane@analyzer:0", "cc:0:48"]
     assert p.control_rows == (doc["routes"][1], doc["desk"][0])
     assert [h["id"] for h in p.host_ports] == ["in", "out"]
     assert p.host_ports == tuple(sorted(doc["ports"], key=lambda x: x["id"]))
@@ -166,4 +164,4 @@ def test_read_classifies_the_boundary():
     assert [(h.get("from"), h.get("to"), h["was"]) for h in values] == [
         ("lfo:0", None, "shape.1.bright"), (None, "wobble.1.freq", "lfo:3"),
         ("macro.2", None, "shape.1.speed"), (None, "mod.2.in2", "env:6")]
-    assert [r["source"] for r in p.control_rows] == ["lane:0", "cc:0:48"]
+    assert [r["source"] for r in p.control_rows] == ["lane@analyzer:0", "cc:0:48"]

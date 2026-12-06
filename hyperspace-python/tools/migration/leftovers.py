@@ -1,7 +1,8 @@
 """What an older build left in a library and in a Mac's home that no build
 reads now, for `tools/migrate_library.py`.
 
-- every install file (``installs/*.json``) in today's ids
+- every install file (``installs/*.json``, and this Mac's trashed ones) as
+  ``hyperspace.install/2`` in today's ids
   (`shows.install_tidy`): the stick spring's old ids renamed, the ids no
   save writes dropped (``ghost.<n>.mirror`` among them), the retired module
   groups and the camera node left out;
@@ -36,13 +37,14 @@ from hyperspace.library import (
     _json_text,
 )
 
-from . import NOTHING_FILES
+from . import NOTHING_FILES, analyzerids
 from .loadables import bitmap_ids, is_current
 from .shows import RETIRED_GROUPS, install_doc, install_tidy
 
 LAST_SHOW = "last_show"           # <home>/last_show: the install opened last, as it was named
 OLD_TRASH = {"presets": LOADABLE}  # a trash folder's old name → its group now
 OLD_SHOWS_TRASH = "projects"
+TRASH_BACKUP = "trash-backup"     # <home>/trash-backup/: a trashed file as it was before a rewrite
 SHOW_STEM = ".hyp"                 # a trashed show's stem: <name>.hyp.<stamp>.json
 
 
@@ -75,18 +77,37 @@ def _delete(path: Path) -> None:
         path.unlink()
 
 
-def install_steps(library: Path) -> list[Step]:
-    """Each install file whose content `shows.install_tidy` changes."""
+def _kept_write(path: Path, data: bytes, keep: Path) -> None:
+    """`path` copied into the folder `keep` (under the next free name), then
+    written; a copy that fails raises and nothing is written."""
+    keep.mkdir(parents=True, exist_ok=True)
+    kept, k = keep / path.name, 2
+    while kept.exists():
+        kept = keep / f"{path.stem}-{k}{path.suffix}"
+        k += 1
+    shutil.copy2(path, kept)
+    _write(path, data)
+
+
+def install_steps(library: Path, home: Path | None = None) -> list[Step]:
+    """Each install file whose content `shows.install_tidy` changes: the
+    library's (the library's backup holds its old bytes), then those in this
+    Mac's trash under `home`, each first copied into
+    ``<home>/{TRASH_BACKUP}/installs/``."""
     out = []
-    folder = library / INSTALLS
-    for path in sorted(folder.glob("*.json")) if folder.is_dir() else []:
+    layouts = analyzerids.band_layouts(library)
+    folders = [library / INSTALLS, *([home / TRASH / INSTALLS] if home is not None else [])]
+    for path in [p for f in folders if f.is_dir() for p in sorted(f.glob("*.json"))]:
         if path.name.startswith("."):
             continue
-        new = install_tidy(_read(path))
+        new = install_tidy(_read(path), layouts)
         if new is not None:
             data = _json_text(new).encode()
+            keep = (None if path.is_relative_to(library) or home is None
+                    else home / TRASH_BACKUP / INSTALLS)
             out.append(Step(f"install {path.name}: tuning, modules and layout in today's ids",
-                            lambda p=path, d=data: _write(p, d)))
+                            (lambda p=path, d=data: _write(p, d)) if keep is None
+                            else (lambda p=path, d=data, k=keep: _kept_write(p, d, k))))
     return out
 
 
@@ -202,7 +223,7 @@ def retired_steps(library: Path) -> list[Step]:
 
 def plan(library: Path, home: Path) -> list[Step]:
     """Every step, in the order `apply` runs them."""
-    return [*retired_steps(library), *install_steps(library), *trash_steps(home),
+    return [*retired_steps(library), *install_steps(library, home), *trash_steps(home),
             *last_install_steps(home)]
 
 

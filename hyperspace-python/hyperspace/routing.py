@@ -29,11 +29,12 @@ Sources are one string, ``scheme:address``:
                    (triggers, resting 0); and each stick read as a dial,
                    L.N … L.NW / R.N … R.NW (gamepad.DIAL_LANES: the stick's
                    push toward that compass point, resting 0). A route on
-                   one takes its stick off the default camera job (app.py)
+                   one takes its stick off the default steering job (app.py)
   cc:<ch>:<n>      MIDI control change n on 0-based channel ch, or * for any
   note:<ch>:<n>    MIDI note n
   pitch:<ch>       MIDI pitch bend
-  lane:<i>         analyzer lane i — continuous, held every frame it is live
+  lane@<id>:<i>    analyzer `id`'s lane i (an analyzer device's, `audio.Listener`) —
+                   continuous, held every frame it is live
   ext:<i>          an external MIDI lane
   lfo:<i>          LFO i's output in [0, 1], resting at 0.5 (lfo.py)
   hand:<name>      an Ultraleap hand lane by name (hands/core.py `Layout`):
@@ -52,8 +53,8 @@ Sources are one string, ``scheme:address``:
   param:<id>       a param's effective value, as a *sink row*'s source:
                    ``{"source": "param:shape.1.bright",
                    "target": "bridge:3", "op": "send"}`` sends it out on a
-                   sink port (``<role>:<channel>``); ``lane:<i>`` and
-                   ``lane:*`` are a sink row's other sources. The
+                   sink port (``<role>:<channel>``); ``lane@<id>:<i>`` and
+                   ``lane@<id>:*`` are a sink row's other sources. The
                    meta controller's rows (bindings.json), never performers
                    (`SINK_OP`, `sink_values`)
 
@@ -117,7 +118,7 @@ motion.py): ``follow`` — the analyzer's own asymmetric envelope, attack
 away from the source's rest and release back toward it — or ``spring``,
 a damped spring (perceptual duration, bounce). A row with no feel of its own takes
 its source's (`Router.feel_of`): for the pad's `axis` lanes the meta controller's
-`desk.pad.*`, which the sticks' default camera job reads too
+`desk.pad.*`, which the sticks' default steering job reads too
 (`Router.felt`); none for every other source. A row's follower starts
 where it moves nothing and is dropped the frame the row stops acting.
 
@@ -131,12 +132,12 @@ One performer per parameter — the model::
                                    ▲
                                    │  ONE route row, ONE per-frame path: Router.modulate
               performer ───────────┘
-    lane:<i> · hand:<name> · ext:<i> · lfo:<i>   op = push | position
-                                                  depth · scale (a shared meta param: master.gain)
+    lane@<id>:<i> · hand:<name> · ext:<i> · lfo:<i>   op = push | position
+                                                  depth · scale (a shared meta param: band.<id>.gain)
                                                   rest (push; the source's, or a number) · when (a gate)
 
    chaining:  hand:right.y ──position──▶ lfo.1.depth   lfo:0 ──push──▶ shape.1.bright
-              lane:0 ──push──▶ macro.2   hand:left.y ──position──▶ acid.1.mix   × macro.2 (depth sub)
+              lane@kick:0 ──push──▶ macro.2   hand:left.y ──position──▶ acid.1.mix   × macro.2 (depth sub)
 
 A *performer* is an enabled row whose source is a continuous scheme
 (`is_continuous`: anything but a key, pad, D-pad or MIDI row — which
@@ -168,10 +169,10 @@ target with different pinches are still two performers.
 Lane normalization: ``u = lane / CEIL`` — the analyzer's lanes are in
 [0, CEIL) (bands.CEIL, the fader asymptote), so a lane at the asymptote
 reads u = 1.0 and nominal (1.0) reads 1 / CEIL. u is not clamped; the
-target param clamps to its own range in apply(). `master.gain` stays the
-analyzer's output gain param; it reaches a route as a `scale`, which is
-how the drive fader keeps its meaning on the rotation routes without
-also scaling the pattern inputs the reference fed raw.
+target param clamps to its own range in apply(). An analyzer's drive,
+`band.<id>.gain`, is its output gain param; it reaches a route as a
+`scale`, which is how the drive fader keeps its meaning on the rotation
+routes without also scaling the pattern inputs the reference fed raw.
 
 Frame order (app.py) is fixed: input adapters (keys, pad, MIDI) →
 ``hands.poll`` (feeds `hand`) → ``output.apply`` → ``mouse.poll`` →
@@ -189,7 +190,7 @@ Legacy 6 — the parity anchor. The reference drove the planes with
 constant 1, and its shaders read ``u_bands[i] = out[i]`` (``u_mod[i]``
 here). As routes: lane
 i → ``shape.1.rate.<plane>`` *push* with depth ``dir · ROT_DEPTH`` scaled by
-``master.gain`` on a base of 0 (u = out / CEIL and ROT_DEPTH is the depth
+the analyzer's drive, ``band.<id>.gain``, on a base of 0 (u = out / CEIL and ROT_DEPTH is the depth
 that puts CEIL · DRIVE · 8 on the plane at the drive fader's 8×, so the
 offset is ``dir · out · DRIVE · gain`` in rate units: a gated band stops
 its plane at exactly 0.0); and lane i → ``pattern.1.mod.i`` *push* at
@@ -209,14 +210,14 @@ is the driven value, not the idle one.
 The house presets carry the same routes on bases of 1, so a plane
 keeps its un-driven spin and a lane rides on top.
 
-The file (``bindings.json``, schema ``hyperspace.bindings/10``) holds the
+The file (``bindings.json``, schema ``hyperspace.bindings/14``) holds the
 **meta controller's controls**: the keys, the pad, and the
 invariant and global-layer MIDI rows — never a performer row, a
 patch-layer row, the macros or any values; those are the loaded
 loadable patch's (loadable.py), and the table holds them in memory only
 (`is_meta_row`, `to_json`):
 
-  {"schema": "hyperspace.bindings/10", "profile": "apc40",
+  {"schema": "hyperspace.bindings/14", "profile": "apc40",
    "bindings": [{"source": "key:RIGHT", "target": "shape.1.form",
                  "op": "step", "value": 1},
                 {"source": "cc:*:16", "target": "band.sel.trim", "op": "abs",
@@ -229,7 +230,7 @@ A MIDI row's `layer` — absent: invariant, the meta controller's control;
 macros' subscribers (`Macro`, `Sub`; the base ones followed by
 `Router.follow_macros`, the depth ones multiplied in by `Router.modulate`)
 are the loadable patch's. A row's `scale` names a shared meta param
-(`master.gain`, the drive fader) or nothing (`scale_refusal`).
+(an analyzer's drive, `band.<id>.gain`) or nothing (`scale_refusal`).
 
 Rows carry only what differs from the defaults. `Bindings.load` reads
 the file, or builds the factory table when there is none, then gives the
@@ -277,7 +278,6 @@ from .params import (
     DEPTH_UNIT,
     DRIVE,
     F_KEYS,
-    PLANES,
     ROT_RATE_MAX,
     UNITS_KEY,
     Kind,
@@ -313,8 +313,8 @@ from .routing_sources import (  # noqa: F401
 )
 from .view import before_id_rule
 
-SCHEMA = "hyperspace.bindings/10"
-SCHEMA_VERSION = 10
+SCHEMA = "hyperspace.bindings/14"
+SCHEMA_VERSION = 14
 FILE = "bindings.json"
 # the factory meta table as a file (`write_factory`): what a fresh
 # bindings.json holds — outside library/, since it is no group's loadable patch
@@ -355,8 +355,8 @@ def whole_circle(source: str) -> bool:
 # D-pad); `act` ignores it, so a key row with it does nothing
 HOLD_S = 0.6       # midi.HOLD_S is the note's; tests hold the two equal
 # a *sink row*: a value going *out* of the app — a param's
-# effective norm (``param:<id>``) or an analyzer lane (``lane:<i>``, or
-# ``lane:*`` for every lane from the row's channel on) sent to a sink port,
+# effective norm (``param:<id>``) or an analyzer's lane (``lane@<id>:<i>``, or
+# ``lane@<id>:*`` for every lane from the row's channel on) sent to a sink port,
 # ``<role>:<channel>`` (a device's `sinks`: the bridge's lane k, a
 # `midi-out`'s lane k). Its op is `SINK_OP`; it is the meta controller's
 # (bindings.json keeps it), never a performer, never asks
@@ -459,13 +459,22 @@ LOOP_KEY_ROWS = (
     ("CONTROL+Z", "edit.undo", "fire"), ("CONTROL+SHIFT+Z", "edit.redo", "fire"),
     ("HOME", "preset.home", "fire"),
 )
+# The number row shows the side pane's sections, in the tab row's order
+# (`ui_switcher.order`): 1–9 the first nine, 0 the tenth. - and =, the two
+# keys after 0, step to the section before and the one after, round the end:
+# they are what reaches a section past the tenth.
+TAB_KEYS = 10
+TAB_KEY_ROWS = (
+    *[(str((k + 1) % 10), f"ui.tab.{k}", "fire") for k in range(TAB_KEYS)],
+    ("MINUS", "ui.tab.prev", "fire"), ("EQUAL", "ui.tab.next", "fire"),
+)
 # The factory key rows a table is given where the key is free (`seed_factory`).
 # No pad row is: a row that was never there may be one the owner deleted, and
 # an added row would come back every load.
 KEY_NEW_ROWS = (
     ("key:B", "tempo.tap", "fire", 1.0),
     ("key:SHIFT+B", "lfo.trigger", "fire", 1.0),
-    *[(f"key:{k}", pid, op, 1.0) for k, pid, op in LOOP_KEY_ROWS],
+    *[(f"key:{k}", pid, op, 1.0) for k, pid, op in (*LOOP_KEY_ROWS, *TAB_KEY_ROWS)],
 )
 
 # the legacy rate route: a push on a base of 0 lands the reference's
@@ -618,7 +627,7 @@ class Binding(writes.Observed):
 
     @property
     def index(self) -> int:
-        """A lane-like source's index (lane:3 → 3); −1 when not numeric."""
+        """A lane-like source's index (lane@kick:3 → 3); −1 when not numeric."""
         try:
             return int(self.parts[0])
         except (IndexError, ValueError):
@@ -715,15 +724,15 @@ class Binding(writes.Observed):
 
     def describe(self, name: str | None = None, gate: str | None = None) -> str:
         """One line for the row: "MIDI CC 48 ch1", "lane 2 pushes +0.5 ×
-        master.gain", "hand 7 positions while hand:18". `name` stands in
+        band.kick.gain", "hand 7 positions while hand:18". `name` stands in
         for a lane-scheme source's "scheme index" and `gate` for the
         `when` address when the caller knows the adapter's labels —
         `Router.describe` does; here the row knows only its strings."""
         s = self.scheme
         if self.is_sink:
             addr = ":".join(self.parts)
-            if self.source == "lane:*":
-                what = "every lane"
+            if s == "lane" and addr == "*":
+                what = "every lane" + (f" of {self.device}" if self.device else "")
             else:                        # "lane 3 HIGH", as the ext / LFO rows read
                 what = f"{s} {addr}" + (f" {name}" if name else "")
             return f"{what} → {self.target}"
@@ -786,7 +795,7 @@ def row_words(row: Binding | str, names=None) -> str:
     through to the row's own words —
 
       ``hand:right.y`` → "right hand y"    ``hands:gap`` → "hands gap"
-      ``lane:0`` → "analyzer 1"            ``pad:S`` → "pad south"
+      ``lane@kick:0`` → "analyzer 1"       ``pad:S`` → "pad south"
       ``hat:N`` → "d-pad up"              ``axis@p2:LX`` → "axis LX"
       ``cc:0:48`` → "CC 48 ch1"            ``pitch:*`` → "pitch bend any ch"
       ``lfo:0`` → "LFO 1"                  ``mod:3`` → "mod.3"
@@ -962,15 +971,17 @@ def parse_sink(target: str) -> tuple[str, int] | None:
 
 def sink_refusal(b: Binding) -> str | None:
     """Why a sink row cannot stand, or None: its source must be a param
-    (``param:<id>``) or a lane (``lane:<i>``, ``lane:*``), its target a
-    sink port (``<role>:<channel>``)."""
+    (``param:<id>``) or an analyzer's lane (``lane@<id>:<i>``,
+    ``lane@<id>:*``), its target a sink port (``<role>:<channel>``)."""
     head, _, addr = b.source.partition(":")
     scheme = base_scheme(head)
     if scheme not in SINK_SCHEMES or not addr or (scheme == "param" and head != scheme):
-        return (f"a sink row sends a param or a lane (param:<id>, lane:<i>), "
-                f"not {b.source!r}")
+        return (f"a sink row sends a param or an analyzer's lane (param:<id>, "
+                f"lane@<id>:<i>), not {b.source!r}")
+    if scheme == "lane" and head == scheme:
+        return f"{b.source!r} names no analyzer: lane@<id>:<i> or lane@<id>:*"
     if scheme == "lane" and addr != "*" and not addr.isdigit():
-        return f"{b.source!r} is not a lane (lane:<i> or lane:*)"
+        return f"{b.source!r} is not a lane (lane@<id>:<i> or lane@<id>:*)"
     if scheme == "param" and before_id_rule(addr):
         return (f"{b.source!r} names a node's param by its old id: run "
                 f"{MIGRATE_TOOL} to lift it")
@@ -983,9 +994,9 @@ def sink_rows_from_send(role: str, send: Iterable, lanes: int | None = None
                         ) -> tuple[list[Binding], list[str]]:
     """The bridge's old ``[bridge] send`` list as sink rows on `role`
     translated once: (rows, what could not be). Slot k of the
-    list — "lane:*", "lane:3", "param:shape.1.bright" in lane order, the stars
-    expanded — becomes the row on ``<role>:<k>``. A star is one row,
-    ``lane:*`` on its first channel, and takes `lanes` channels (the
+    list — "lane@analyzer:*", "lane@analyzer:3", "param:shape.1.bright" in
+    lane order, the stars expanded — becomes the row on ``<role>:<k>``. A
+    star is one row, on its first channel, and takes `lanes` channels (the
     default band layout's count when None) before the next entry, as the
     old list did on an install with that many bands (`sink_values`: a row on a
     channel a star also fills wins it)."""
@@ -1001,40 +1012,34 @@ def sink_rows_from_send(role: str, send: Iterable, lanes: int | None = None
             bad.append(f"{spec!r}: {why}")
             continue
         rows.append(b)
-        k += n if spec == "lane:*" else 1
+        k += n if spec.endswith(":*") else 1
     return rows, bad
 
 
-def _lane_vectors(audio) -> Callable[[str], np.ndarray | None]:
-    """A lane scheme → this frame's vector (out / CEIL) or None, over what a
-    sink is handed: the audio engine (`AudioEngine.lanes_of`: ``lane`` and
-    every ``lane@<id>``), or the main analyzer alone (``lane``)."""
-    if audio is None:
-        return lambda scheme: None
-    if hasattr(audio, "lanes_of"):
-        return audio.lanes_of
-    return lambda scheme: audio.lanes / CEIL if scheme == "lane" else None
+def band_count(audio, scheme: str) -> int:
+    """How many bands the analyzer of lane scheme ``lane@<id>`` has while it
+    is listed, its lanes resting or not; 0 for none."""
+    find = getattr(audio, "analyzer", None)
+    lst = find(scheme.partition("@")[2]) if find is not None else None
+    return 0 if lst is None else int(lst.chain.n)
 
 
-def sink_values(rows: Iterable[Binding], reg: Registry, analyzer=None,
-                lanes: int = 0) -> dict[int, float]:
+def sink_values(rows: Iterable[Binding], reg: Registry, analyzer=None) -> dict[int, float]:
     """This frame's readings for one sink, channel → u in [0, 1] (the
     device clamps and quantises): what its enabled rows send, read after
     `reg.apply()`. ``param:<id>`` is the param's **effective** norm
     (`eff_norm`: base + this frame's modulation; 0 for a trigger or an id
-    the registry lacks, as the bridge always sent); ``lane:<i>`` the
-    analyzer's lane as a route reads it, ``lane / CEIL`` (0 with no
-    analyzer running), and ``lane@<id>:<i>`` an analyzer device's;
-    ``lane:*`` every lane from its channel on — the analyzer's count, or
-    `lanes` (the count last seen) while none runs, so the lanes fall to 0
-    once (``lane@<id>:*`` its own count, nothing while it rests). A row on
-    a channel a star also fills wins it. `analyzer` is the audio engine,
-    or the main analyzer alone."""
+    the registry lacks, as the bridge always sent); ``lane@<id>:<i>`` an
+    analyzer's lane as a route reads it, ``lane / CEIL`` (0 while it
+    rests); ``lane@<id>:*`` every lane of it from its channel on, its band
+    count whether it rests or not, so its lanes fall to 0 while it rests
+    (nothing once it is no longer listed). A row on a channel a star also
+    fills wins it. `analyzer` is the audio engine (`AudioEngine.lanes_of`)."""
     out: dict[int, float] = {}
     rows = [b for b in rows if b.enabled and b.is_sink]
     if not rows:
         return out
-    vector = _lane_vectors(analyzer)
+    vector = getattr(analyzer, "lanes_of", None) or (lambda scheme: None)
     seen: dict[str, np.ndarray | None] = {}
 
     def vec(head: str) -> np.ndarray | None:
@@ -1053,7 +1058,7 @@ def sink_values(rows: Iterable[Binding], reg: Registry, analyzer=None,
         if addr == "*" and base_scheme(head) == "lane":
             k = b.sink[1]
             v = vec(head)
-            n = len(v) if v is not None else (int(lanes) if head == "lane" else 0)
+            n = len(v) if v is not None else band_count(analyzer, head)
             for i in range(n):
                 out[k + i] = lane(head, i)
     for b in rows:
@@ -1090,7 +1095,7 @@ def keymap() -> list[Binding]:
         ("M", "audio.mic", "toggle"), ("K", "audio.play", "toggle"),
         ("G", "output.passthrough", "toggle"),
         ("B", "tempo.tap", "fire"), ("SHIFT+B", "lfo.trigger", "fire"),
-        *[(str(p + 1), f"shape.1.plane.{n}", "toggle") for p, n in enumerate(PLANES)],
+        *TAB_KEY_ROWS,
         *LOOP_KEY_ROWS,
     ]
     return [Binding(f"key:{k}", pid, op, *arg) for k, pid, op, *arg in rows]
@@ -1236,8 +1241,7 @@ def seed_factory(rows: Iterable[Binding], profile: str = "apc40"
     any-channel row the owner wrote by hand holds every track's pad); a key
     row only where no row holds its chord, however its modifiers are ordered.
     Idempotent. Returns (rows, a note per row added)."""
-    out = list(rows)
-    notes: list[str] = []
+    out, notes = list(rows), []
     used = {b.source for b in out}
     midi = [b for b in out if b.is_midi]
     for source, target, op, value, label in APC_NEW_ROWS if profile == "apc40" else ():
@@ -1354,7 +1358,7 @@ PER_DECK_WORDS = "{pid} is the meta controller's, one per deck, a person's own; 
 
 def meta_refusal(pid: str | None) -> str | None:
     """Why no row of a loadable patch may drive `pid`, or None when one may. The hard
-    rule: tuning like `master.gain` happens before
+    rule: tuning like an analyzer's drive (`band.<id>.gain`) happens before
     the show, and the refusal says which params belong in the loadable patch. By the
     id (`is_shared_meta_id`), so a table with no registry and a param this build
     has not made yet are still classed; it says what `part_of` says of every
@@ -1427,7 +1431,7 @@ def settle_bases(doc: dict | None, reg: Registry | None = None
 def scale_refusal(b: Binding) -> str | None:
     """Why `b`'s `scale` is not one a stored row may carry, or None. A
     route's scale is the meta controller's attenuator, so it names a shared
-    meta param (`master.gain`, the drive fader); a macro attenuates a route
+    meta param (an analyzer's drive, `band.<id>.gain`); a macro attenuates a route
     as its depth subscriber."""
     if b.scale is None or is_shared_meta_id(b.scale):
         return None
@@ -1589,7 +1593,7 @@ def _register_pad_feel(reg: Registry, table: Bindings) -> None:
     mode; follow's attack and release; a spring's loadable patch, perceptual
     duration and bounce): the
     motion an `axis` lane travels with when its row names none, and the
-    sticks' default camera job's (motion.py). Off, a stick is as it reads."""
+    sticks' default steering job's (motion.py). Off, a stick is as it reads."""
     if f"{PAD_FEEL}.feel" in reg:
         return
 
@@ -1609,7 +1613,7 @@ def _register_pad_feel(reg: Registry, table: Bindings) -> None:
                                        mode=motion.MODES[int(i) % len(motion.MODES)])),
              list(motion.MODES), group="desk", modulatable=False,
              tip="How the gamepad's sticks and triggers travel once read — their "
-                 "routes (a row with no feel of its own) and their camera job. "
+                 "routes (a row with no feel of its own) and their steering job. "
                  "off: as the hardware reads. follow: the analyzer's envelope — "
                  "attack away from rest, release back toward it, so a stick let go "
                  "glides home. spring: a damped spring toward the stick.")
@@ -1736,7 +1740,7 @@ BAD_WORDS = ("{file}: {why} — this build reads the meta controller's rows of a
 
 def refusal(data: object, *, where: str = FILE) -> str | None:
     """Why `data`, the document of the file `where`, is not a binding table
-    this build reads, in words — None when it is: a ``hyperspace.bindings/10``
+    this build reads, in words — None when it is: a ``hyperspace.bindings/14``
     table whose rows are all the meta controller's (`is_meta_row`), none
     latching a held-only param (`latch_refusal`) and none scaled by anything
     but a shared meta param (`scale_refusal`), with no ``pad_layout`` (the
@@ -1808,7 +1812,7 @@ class MetaTable:
     page_serial: int = 0
     # the pad's feel (`pad.feel` …, register_desk): the motion an `axis`
     # lane travels with when its row names none, and the sticks' default
-    # camera job's (app.py). The meta controller's, on the class like `slew`
+    # steering job's (app.py). The meta controller's, on the class like `slew`
     pad_feel: Motion = OFF
     # what the launch found in the file, in one line, for the SYSTEM page
     # (app.py adds it to the page's notes): the refusal of a file this build
@@ -2099,7 +2103,7 @@ class Bindings:
         a table is given where their controls are free (`seed_factory`), in
         memory only: the load never writes the file, the next edit does.
 
-        The file must be one `refusal` passes: a ``hyperspace.bindings/10``
+        The file must be one `refusal` passes: a ``hyperspace.bindings/14``
         table of the meta controller's rows. Any other (an older schema, a
         loadable patch's part, a file that won't parse) is refused in words:
         the table is the factory's, `error` and `said` say why, and the file
@@ -2140,7 +2144,7 @@ class Bindings:
 
     @classmethod
     def from_json(cls, data: dict, path: Path | None = None) -> Bindings:
-        """A ``hyperspace.bindings/10`` document. One `refusal` refuses raises
+        """A ``hyperspace.bindings/14`` document. One `refusal` refuses raises
         ValueError in its words, like a file that won't parse. Two owners on
         a target keep the first, the rest in `dropped` — the referee, not a
         prompt, since nobody is asking."""
@@ -3281,7 +3285,7 @@ class Router:
     def pad_left(self, role: str = "") -> None:
         """The pad has gone, or moved to another deck: no press of
         it stays on this one. Its timers forgotten, what it held let go, the
-        camera job's followers start afresh. Its lanes stay: they are the
+        steering job's followers start afresh. Its lanes stay: they are the
         shared half's, and the deck it moved to reads them."""
         self._pad_timing(role).clear()
         down = self._pad_pressed(role)
@@ -3300,7 +3304,7 @@ class Router:
 
     def claimed(self, scheme: str) -> set[int]:
         """The lanes of `scheme` an enabled route reads — a pad axis with
-        one is off its default camera job (gamepad.steer), and so is one node
+        one is off its default steering job (gamepad.steer), and so is one node
         mode fills. A named address resolves through what the scheme's
         device has published."""
         return {i for b in self.performers() for s, i in [self.lane(b.source)]
@@ -3385,7 +3389,7 @@ class Router:
     def felt(self, scheme: str, values, dt: float) -> list[float] | None:
         """`values` — an adapter's lanes for `scheme` — through the scheme's
         own feel (`source_feel`: this table's pad feel for `axis`), one
-        follower per lane: what the pad's default camera job reads
+        follower per lane: what the pad's default steering job reads
         (gamepad.steer). None while that feel is off or `values` is None,
         and the followers are dropped, so the next one starts where the
         source is. The followers are this router's, like its
@@ -3412,7 +3416,7 @@ class Router:
 
     def felt_lanes(self, scheme: str) -> list[float] | None:
         """`scheme`'s lanes after its own feel, as this router's last `felt`
-        left them (the pad's camera job; the SYSTEM page's plot); None while
+        left them (the pad's steering job; the SYSTEM page's plot); None while
         that feel is off or nothing has run it."""
         fs = self.__dict__.get("_felt", {}).get(scheme)
         return None if fs is None else [f.x for f in fs]
@@ -3746,22 +3750,20 @@ class Router:
 
     # ---- the modifiers: their output lanes, ``mod:<n>`` ----
 
-    def _reading(self, address: str, lanes, feeds: dict | None = None) -> float | None:
+    def _reading(self, address: str, feeds: dict | None = None) -> float | None:
         """A source address's reading this frame, as a modifier reads its
-        input: the analyzer's lane (`lanes`, already normalised) for
-        ``lane:``, else the scheme's fed vector; None while it is not
-        live — not fed, no such lane, a name the map lacks, NaN."""
+        input: the scheme's fed vector; None while it is not live — not
+        fed, no such lane, a name the map lacks, NaN."""
         if not address:
             return None
         scheme, i = self.lane(address)
-        vec = lanes if scheme == "lane" else (
-            self.feeds if feeds is None else feeds).get(scheme)
+        vec = (self.feeds if feeds is None else feeds).get(scheme)
         if vec is None or not 0 <= i < len(vec):
             return None
         u = float(vec[i])
         return None if math.isnan(u) else u
 
-    def _step_modifier(self, mid: str, dt: float, lanes=None, *, early: bool = False,
+    def _step_modifier(self, mid: str, dt: float, *, early: bool = False,
                        cut: bool = False) -> float | None:
         """Step one modifier (`modifiers.step`) on its inputs' readings and
         write its output into its ``mod`` lane — the vector
@@ -3781,7 +3783,7 @@ class Router:
         if m is None or vec is None or not 0 <= m.n < len(vec):
             return None
         states = self.__dict__.setdefault("_mod_states", {})
-        reads = [self._reading(a, lanes, feeds) for a in m.inputs]
+        reads = [self._reading(a, feeds) for a in m.inputs]
         if early and m.kind == "delay" and not cut:
             # a delay closing a loop runs before its input: its
             # input's lane as it stands is last frame's value — the loop's
@@ -3851,8 +3853,7 @@ class Router:
         for mid in [k for k in states if k not in live]:
             del states[mid]
 
-    def modulate(self, analyzer=None, dt: float | None = None,
-                 now: float | None = None) -> None:
+    def modulate(self, dt: float | None = None, now: float | None = None) -> None:
         """The frame's modulation pass — the one path a continuous source
         has to a param — over the patch **in dependency order**. Every bank begins first (`use_bank`: a held global
         trigger lands), then the sequencer steps (`use_sequencer`: its
@@ -3865,8 +3866,8 @@ class Router:
         behind a depth subscriber, an LFO's knob) is landed **now**
         (`Param.apply` under the frame's mark), so its reader sees this
         frame's value. Every other param lands in `reg.apply()` as before.
-        `analyzer` is the live one, or None while no audio source runs
-        (its lanes are then not a source). `dt` is the frame's, for the
+        An analyzer's lanes are fed like any device's (``lane@<id>``,
+        `AudioEngine.publish`). `dt` is the frame's, for the
         rows' motion (`feel_of`); None, a 60 Hz frame. A row that does not
         act this frame — its source not live, its gate shut — loses its
         follower, and starts afresh. A cable `modgraph` keeps off to break a
@@ -3900,7 +3901,6 @@ class Router:
         feeds = self.feeds
         movers = self.__dict__.setdefault("_movers", {})
         moved: set = set()
-        lanes = None if analyzer is None else analyzer.lanes / CEIL
         # each row's lane — a number, or a name through `names` — from the
         # cache `lane` keeps; a miss or a republished map resolves again
         names, rests = src.names, self.rests
@@ -3914,7 +3914,7 @@ class Router:
                     lane[i] = banks[step[1]].step_one(i, dt, t, clock)
                 continue
             if kind == "modifier":
-                self._step_modifier(step[1], dt, lanes, early=step[2], cut=step[3])
+                self._step_modifier(step[1], dt, early=step[2], cut=step[3])
                 continue
             for b, subs in step[2]:
                 hit = cache.get(b.source)
@@ -3922,7 +3922,7 @@ class Router:
                     hit = self._resolve_lane(b.source)
                     cache = self.__dict__["_lanes"]
                 scheme, _, i = hit
-                vec = lanes if scheme == "lane" else feeds.get(scheme)
+                vec = feeds.get(scheme)
                 if vec is None or not 0 <= i < len(vec):
                     continue
                 u = float(vec[i])

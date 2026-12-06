@@ -6,7 +6,7 @@ modifiers, voices and macro subscribers among them — and every cable that
 crosses the region's edge. Its file is ``<library>/patches/<slug>.json``,
 ``hyperspace.patch/6``, in the loadable patch's own keys plus one, ``ports``::
 
-    {"schema": "hyperspace.patch/11", "name": "acid wash", "note": "…",
+    {"schema": "hyperspace.patch/15", "name": "acid wash", "note": "…",
      "nodes":  [{"kind": "effect", "file": "acid"}, {"kind": "delay"}, …],
      "wires":  [{"from": "acid.1", "to": "wobble.1.image"}, …],
      "values": {"acid.1.speed": 0.4, …},
@@ -70,14 +70,12 @@ its guide as well as what `MAY_HOLD` always named — so a "dream + fx +
 composite" patch exists (the dream is an effect, renamed as
 any is; a second is said by its hook as it runs). The file's keys are the
 same as ever; an older build's `check` refuses such a file in words. A patch owns of a
-frame kind only that kind's params (`_param_rows`: the copies' `view.*`
-the shape's); an id-rule node's params, and any keyed node's black
-is clear, are read off their ids (`graph.node_owner`). What can be made
+frame kind only that kind's params (`_param_rows`); an id-rule node's
+params, the shape's among them, and any keyed node's black is clear, are
+read off their ids (`graph.node_owner`). What can be made
 twice is renamed as ever (`hands.1` lands as `hands.2` where the host has
-`hands.1`, `switch.1` as `switch.2`); what a frame holds one of (`ONE_PER_FRAME`) keeps its name,
-and a host that already has it refuses the spawn in words, nothing landed
-(`Landing.taken`, `Landing.refusal`). Nothing is replaced: the kinds a
-host could hold a second of are numbered instead.
+`hands.1`, `switch.1` as `switch.2`, `shape.1` as `shape.2`). Nothing is
+replaced: every kind a host can hold a second of is numbered instead.
 """
 
 from __future__ import annotations
@@ -100,8 +98,13 @@ from .routing import Binding, Macro, base_scheme, is_continuous, is_macro, meta_
 from .routing_sources import nsew
 
 KIND = "hyperspace.patch"
-# `/11` is what every save writes and the one version a load reads: a `/10`
-# still holds a scene's eye (`eye.2.fov`) and no camera node, a `/9` names
+# `/15` is what every save writes and the one version a load reads: a `/14`
+# still names the analyzer the engine ran itself by bare ids (`lane:3`,
+# `band.2.atk`, `master.gain`), a `/13` still names an output's picture mute `output.<n>.scene` (a route's `scale`), a `/12`
+# still names a hand mask's camera choice `handmask.<n>.eye`, an `/11`
+# still holds the copies on the shape and the clouds (`view.instances`,
+# `cloud.<n>.inst_*`) and no instancing node, a `/10` still holds a scene's
+# eye (`eye.2.fov`) and no camera node, a `/9` names
 # the faces pattern `pattern`, an `/8`
 # still names the shape `shape` and its params under `view`, `rot`,
 # `camera` and `fx` (`view.bright`, `camera.zoom`), a `/7`
@@ -111,7 +114,7 @@ KIND = "hyperspace.patch"
 # backdrop, and a `/3` the retired Hue cycle, look-back or dream, so each
 # is lifted by tools/migrate_library.py (`tools/migration/fragments.py`),
 # as is every older patch and module preset
-VERSION = 11
+VERSION = 15
 SCHEMA = f"{KIND}/{VERSION}"
 READS = (VERSION,)
 # a module preset — `hyperspace.preset/1` with a `group`: refused, in
@@ -174,12 +177,7 @@ DEVICE_KINDS = ("audio-in", "analyzer")
 # what is a name but no node of a wired frame (`fx`, `frame`)
 MAY_HOLD = ("effect", "composite", "switch", "delay", "resize", "matte", "cut",
             "segment", "hands", "layer", "guide", "scene", "shape", "pattern",
-            "cloud", "handmask", "bodymask", "channel", "camera")
-# what a frame holds one of: never renamed by a spawn (`shape.2` is no node),
-# so a host that already has one refuses the spawn in words (`Landing.taken`).
-# A hands node is no such thing — another is a new number — nor is the
-# dream (an effect) or the scene (`scene.2`)
-ONE_PER_FRAME = ("shape", "pattern")
+            "cloud", "handmask", "bodymask", "channel", "camera", "instances")
 # the modulation banks a patch carries voices of, and the canvas ids
 LFO, ENV, MOD, MACRO = "lfo", "env", modmod.SCHEME, "macro"
 VOICES = (LFO, ENV)
@@ -201,9 +199,6 @@ FIXTURE_WORDS = "{name} is the meta controller's; left out"
 NO_LETTER_WORDS = ("{name} not spawned: this loadable patch has a channel at every letter — "
                    "delete one first; nothing landed")
 NOT_HELD_WORDS = "{name} is no node a patch holds; left out"
-# (a spawn) the single-instance nodes the host already has
-TAKEN_WORDS = ("{name} not spawned: this loadable patch already has {nodes}, and a frame holds one "
-               "of each — delete it here first; nothing landed")
 SEQ_WORDS = "the sequencer is the look's one, never a patch's; left out"
 LANE_ENV_WORDS = ("{name} is a sequencer lane's envelope; left out (a patch's envelope "
                   "spawns as {first} or more)")
@@ -494,14 +489,11 @@ class _Members:
     @cached_property
     def param_rows(self) -> tuple[_ParamRow, ...]:
         """Which params the members own beside those read off the id
-        (`_owner`): each ``(prefix, member, keys)`` (`lfo.3` `lfo.3`'s, the
-        copies' `view.inst_*` the shape's)."""
+        (`_owner`): each ``(prefix, member, keys)`` (`lfo.3` `lfo.3`'s)."""
         out: list[_ParamRow] = []
         for name in self.render:
-            # (an id-rule node's and an effect's are read off the id; the
-            # shape's copies are not yet its own ids)
-            if (G.node_number(name) is None or _kind(name) == "shape") \
-                    and _kind(name) not in ("effect", "slot"):
+            # (an id-rule node's and an effect's are read off the id)
+            if G.node_number(name) is None and _kind(name) not in ("effect", "slot"):
                 out += [(pre, name, keys) for pre, keys in _param_rows(name)]
         for scheme in (MOD, LFO, ENV):
             for n in self.ids(scheme):
@@ -534,23 +526,21 @@ def _any_key(_key: str) -> bool:
     return True
 
 
-# DEBT: world-ownership-tables-disagree
+# DEBT: canvas-and-output-ownership-tables
 def _param_rows(name: str) -> list[tuple[str, Callable[[str], bool]]]:
     """Render node `name`'s params as ``(prefix, keys)`` — what is its to
     carry and to rename — for a kind not under the id rule (an id-rule
     node's and an effect's params, and any keyed node's black is clear, are
-    read off their ids: `graph.node_owner`; the shape's own `shape.1.*` too).
-    The canvas's owners where a frame kind's params are not under its own
-    name (`graphview.OWNERS`, the app's, so restated here;
-    tests/library/test_lift_and_spawn.py holds the two equal): the copies'
-    `view.instances` and `view.inst_*` the shape's (the faces pattern's
-    `pattern.1.*` and a camera's `camera.<n>.*` are read off their ids). A
-    scene has none: what it is seen through is the camera wired into it."""
+    read off their ids: `graph.node_owner`; the shape's `shape.1.*`, the
+    faces pattern's, a camera's and an instancing node's too). The canvas's
+    owners where a frame kind's params are not under its own name
+    (`graphview.OWNERS`, the app's, so restated here;
+    tests/library/test_lift_and_spawn.py holds the two equal): none of a
+    frame kind's. A scene has none: what it is seen through is the camera
+    wired into it, what it draws the geometry wired into it."""
     kind = _kind(name)
     if kind == "scene":
         return []
-    if kind == "shape":
-        return [("view", _any_key)]
     return [(G.param_prefix(name), _any_key)]
 
 
@@ -664,7 +654,7 @@ class _Renamer:
         if vo is not None:
             return f"{vo[0]}.{self.voice(*vo)}" + pid[len(pre):]
         moved = self.name(who)
-        # (a member that keeps its name keeps its ids: `view.*` is no `shape.1.*`)
+        # (a member that keeps its name keeps its ids)
         if moved == who:
             return pid
         return G.param_prefix(moved) + pid[len(pre):]
@@ -1427,8 +1417,8 @@ def lift(spec: G.GraphSpec | None, table, values: Mapping[str, Any],
             for n in ns:
                 rn.render[(base, n)] = n
             continue
-        # (a numbered scene never becomes the first, the scene the renderer's
-        # own pass and the first scene's camera's readers serve: `render.FIRST_SCENE`)
+        # (a numbered scene never becomes the first, named apart: `scene`)
+        # DEBT: first-scene-is-named-bare
         first = 2 if _kind(base) == "scene" and 1 not in ns else 1
         for k, n in enumerate(sorted(ns)):
             rn.render[(base, n)] = first + k
@@ -1655,9 +1645,6 @@ class Landing:
     # ("" for a canvas fragment): its `values` are the group's, landed over
     # the group's fresh values (`Library.resolved`), nothing else moves
     replaces: str = ""
-    # the patch's single-instance nodes (`ONE_PER_FRAME`) the host
-    # already has. Not empty: this landing does not land (`refusal`).
-    taken: tuple[str, ...] = ()
     # the members keyed (black is clear), renamed — into the host's `keys`
     keys: tuple[str, ...] = ()
     # the member channels' bins, under their new letters — into the
@@ -1672,13 +1659,10 @@ class Landing:
     @property
     def refusal(self) -> str | None:
         """Why this landing cannot land, in words, or None: what the loadable patch
-        has to delete first (`TAKEN_WORDS`, `NO_LETTER_WORDS`)."""
+        has to delete first (`NO_LETTER_WORDS`)."""
         if self.full:
             return NO_LETTER_WORDS.format(name=self.group.get("name") or "the patch")
-        if not self.taken:
-            return None
-        return TAKEN_WORDS.format(name=self.group.get("name") or "the patch",
-                                  nodes=", ".join(self.taken))
+        return None
 
 
 def node_members(names: Iterable[str]) -> _Members:
@@ -1729,9 +1713,7 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
     Renames, in the patch's order: a render node takes the lowest instance
     of its base the host does not hold (`graphview._new_instance`'s rule:
     `acid.1` → `acid.2` where the host has `acid.1`; a hands node and its
-    layer and guide move together; a node a
-    frame holds one of, `ONE_PER_FRAME`, keeps its name, and one the host
-    already has is said in `Landing.taken`, which refuses the landing); a
+    layer and guide move together; a shape `shape.1` → `shape.2`); a
     modifier one past the highest the host
     holds (`modifiers.next_id`); an LFO or envelope the bank's next id (its
     high-water rule; an envelope 6 or more), none when the bank is full or
@@ -1766,22 +1748,15 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
     notes: list[str] = []
     gone = {MOD: [], LFO: [], ENV: [], MACRO: []}
     taken = _taken(host.names)
-    singles: list[str] = []
     letterless: list[str] = []
     for name in sorted(m.render, key=lambda x: (_family(x)[0], _family(x)[1])):
         base, n, _ = _family(name)
         if (base, n) in rn.render:
             continue
         hold = taken.setdefault(base, set())
-        if _kind(name) in ONE_PER_FRAME:     # never renumbered (`scene.2` is no node)
-            if name in host.names:
-                singles.append(name)
-            hold.add(n)
-            rn.render[(base, n)] = n
-            continue
         if _kind(name) == "scene" and n != 1:
-            # (a numbered scene lands numbered, never as the first:
-            # `render.FIRST_SCENE`)
+            # (a numbered scene lands numbered, never as the first, named
+            # apart: `scene`)
             hold.add(1)
         new = next(k for k in range(1, len(hold) + 2) if k not in hold)
         if base == CHANNEL and new > len(G.MEDIA_CHANNELS):
@@ -1927,7 +1902,7 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
                    routes=routes, desk=desk, macros=macros, lfos=lfos, envs=envs,
                    layout=layout, group=group, ports=ports, conflicts=tuple(conflicts),
                    wants={k: tuple(v) for k, v in wants.items()}, notes=tuple(notes),
-                   taken=tuple(singles), full=tuple(letterless),
+                   full=tuple(letterless),
                    keys=tuple(sorted(rn.name(k) for k in p.keys
                                      if _node_of(k) in m.render)),
                    bins={_letter(rn.name(G.channel_name(c))): list(b)

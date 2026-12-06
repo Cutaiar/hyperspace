@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/20",
+ "schema": "hyperspace.loadable/24",
  "name": "GRAB FOLLOW",
  "note": "Test fixture (plan 24 C5), not a show: the owner's intended grab mapping — the right hand's yaw, pitch and roll position the camera's yaw and pitch and the XY plane's phase, each only while the right hand is a closed fist.",
  "values": {},

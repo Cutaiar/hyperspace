@@ -132,11 +132,15 @@ def test_the_renderer_lays_the_guide_over_the_output_and_mutes_it_with_the_hands
 
 
 def test_the_renderer_tells_the_poi_what_the_frame_shows():
-    """The box is the frame's, through the first scene's camera, with nothing
-    drawn and no GL touched (the poi's guide switched off)."""
+    """The box is the frame's, through the camera of the scene the main
+    output shows (`Renderer.shown_camera`), with nothing drawn and no GL
+    touched (the poi's guide switched off)."""
     state = poi.PoiState(on=True, guide=False)
-    view = SimpleNamespace(nodes={"camera.1": CameraState(fov=50.0, orbit=Orbit(distance=6.0))})
-    host = SimpleNamespace(poi_source=state, poi_guide=None, deck_reg=None, ctx=None)
+    cam = CameraState(fov=50.0, orbit=Orbit(distance=6.0))
+    cam.aim()
+    view = SimpleNamespace(nodes={"camera.2": cam})
+    host = SimpleNamespace(poi_source=state, poi_guide=None, deck_reg=None, ctx=None,
+                           shown_camera=lambda s: s.nodes["camera.2"])
     Renderer._poi_layer(host, view, (1000, 500), None, None)
-    assert state.box == poi.box_for(1000, 500, 50.0, 6.0)
+    assert state.box == poi.box_for(1000, 500, cam)
     assert state.box != poi.DEFAULT_BOX

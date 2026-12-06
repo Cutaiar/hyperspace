@@ -12,6 +12,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from support.analyzer import engine
 
 from hyperspace import graph as G
 from hyperspace import patches, routing, schema, view
@@ -50,7 +51,7 @@ def _fifteen():
 
 def test_a_fifteen_names_every_effect_node_its_params_and_its_slots_by_the_rule():
     out = M.forward(_fifteen(), {}).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/20"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/24"
     sec = out["graph"]
     # an entry names no node; hands 1, every old frame's, is given its own
     # and the scene its camera (`cameraids`)
@@ -120,7 +121,7 @@ def test_a_patch_six_lifts_its_effects_and_spawns_beside_a_hosts_acid():
                       "was": "output.all.image"}],
            "layout": {"render:acid": [0, 0]}}
     out = fragments.forward(doc)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/11"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/15"
     assert out["wires"] == [{"from": "acid.1", "to": "wobble.1.image"}]
     assert out["keys"] == ["acid.1"]
     assert out["values"] == {"acid.1.mix": 0.5, "acid.1.key.level": 0.2,
@@ -145,7 +146,7 @@ def test_a_bindings_five_moves_its_effect_ids_and_nothing_else():
                          {"source": "key:F10", "target": "tempo.tap", "op": "fire"}]}
     assert "tools/migrate_library.py" in routing.refusal(five)
     out, notes = B.migrate(five)
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/10"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/14"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [
         ("key:F9", "acid.1.on"), ("param:acid.2.mix", "bridge:4"), ("key:F10", "tempo.tap")]
     assert out["units"] == {"fx.depth": "taper"}
@@ -178,18 +179,14 @@ def test_a_devices_send_names_an_effects_param_by_the_rule():
 
 
 def test_an_effect_nodes_values_live_in_the_view_store():
-    from types import SimpleNamespace as NS
-
-    from hyperspace.analysis import Analyser
-    from hyperspace.analyzer import Analyzer
     from hyperspace.control import Control
     from hyperspace.fx import declare
     from hyperspace.params import build_registry
     from hyperspace.view import EffectState, ViewState
 
     v, fx = ViewState(), FxState()
-    chain = Analyzer(Analyser())
-    reg = build_registry(v, Control(chain), NS(chain=chain), None, fx=fx)
+    audio, _ = engine()
+    reg = build_registry(v, Control(audio), audio, None, fx=fx)
     declare(reg, fx, fx.hold({"acid.1", "acid.2"}))
     assert isinstance(v.nodes["acid.1"], EffectState) and fx.values["acid.1"] is v.nodes["acid.1"]
     reg["acid.2.twist"].set(1.25)
