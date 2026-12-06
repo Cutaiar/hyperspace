@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -152,7 +153,8 @@ def test_the_tool_lifts_an_old_library_that_the_app_then_opens(tmp_path, monkeyp
     machine = tmp_path / "machine"
     monkeypatch.setenv("HYPERSPACE_HOME", str(machine))
     before = _tree(lib)
-    assert tool.main(["--library", str(lib)], picture=same_picture, running=_closed) == 0
+    assert tool.main(["--library", str(lib), "--verbose"], picture=same_picture,
+                     running=_closed) == 0
     assert _tree(lib) == before
     out = capsys.readouterr().out
     assert "old.json" in out and "hyperspace.preset/2" in out
@@ -603,3 +605,109 @@ def test_a_name_that_is_a_current_patch_is_not_held_back_by_another_folders_clas
     doc = json.loads(move.data)
     assert doc["startup"] == "club/Intro" and doc["bank"][0] == "club/Intro"
     assert not any("cannot move" in w for w in left)
+
+
+def _three_old(root: Path) -> Path:
+    """Three `/2` loadable patches, two in a folder of their own."""
+    lib = _old_library(root)
+    for k, folder in enumerate(("party", "party")):
+        (lib / "loadable" / folder).mkdir(exist_ok=True)
+        (lib / "loadable" / folder / f"old{k}.json").write_text(json.dumps({
+            "schema": "hyperspace.preset/2", "name": f"OLD{k}",
+            "values": {"view.bright": 1.0 + k / 4}, "routes": [], "desk": [], "macros": {}}))
+    return lib
+
+
+@pytest.mark.slow
+def test_checks_in_worker_processes_find_what_checks_one_by_one_find(tmp_path):
+    """Two workers on the golden rig give the same results, in the files'
+    order, as the checks run one by one here; each result is said once."""
+    tool = _tool()
+    lib = _three_old(tmp_path / "lib")
+    files = tool.loadable_files(lib)
+    one = tool.check_all(files, lib, lib, tmp_path / "one", jobs=1)
+    heard: list[str] = []
+    two = tool.check_all(files, lib, lib, tmp_path / "two", jobs=2,
+                         said=lambda r: heard.append(r.file))
+    assert [r.file for r in two] == [tool.under_folder(lib, p) for p in files]
+    assert sorted(heard) == sorted(r.file for r in two)
+    assert [vars(r) for r in two] == [vars(r) for r in one]
+    assert all(r.ok for r in two)
+
+
+def test_a_picture_of_the_callers_own_is_checked_here_whatever_the_jobs(tmp_path):
+    """A stand-in picture cannot reach a worker: the checks run in this process."""
+    tool = _tool()
+    lib = _three_old(tmp_path / "lib")
+    drawn: list[str] = []
+
+    def picture(path, *, library=None):
+        drawn.append(path.name)
+        return same_picture(path, library=library)
+
+    rs = tool.check_all(tool.loadable_files(lib), lib, lib, tmp_path / "s", jobs=4,
+                        picture=picture)
+    assert len(rs) == 3 and all(r.ok for r in rs) and len(drawn) == 6
+
+
+class _Out(list):
+    """A stream that says whether it is a terminal and keeps what is written."""
+
+    def __init__(self, tty: bool):
+        super().__init__()
+        self.tty = tty
+
+    def isatty(self):
+        return self.tty
+
+    def write(self, text):
+        self.append(text)
+
+    def flush(self):
+        pass
+
+
+def test_progress_rewrites_one_line_on_a_terminal_and_ends_with_the_count():
+    tool = _tool()
+    out = _Out(tty=True)
+    progress = tool.Progress(3, out)
+    for r in (tool.Result("a.json"), tool.Result("b.json", fixed=True, picture="same")):
+        progress(r)
+    progress.end()
+    assert all("\n" not in w and w.startswith("\r\x1b[K") for w in out[:-1])
+    assert out[1] == "\r\x1b[Kchecked 2 of 3 loadable patches, 1 failed so far"
+    assert out[-1] == "\r\x1b[Kchecked 2 of 3 loadable patches, 1 failed\n"
+
+
+def test_progress_off_a_terminal_says_only_the_count_at_the_end():
+    tool = _tool()
+    out = _Out(tty=False)
+    progress = tool.Progress(2, out)
+    progress(tool.Result("a.json", fixed=True, picture="same"))
+    progress.end()
+    assert out == ["checked 1 of 2 loadable patches\n"]
+
+
+def test_a_quiet_run_says_one_count_and_verbose_a_line_per_patch(tmp_path, monkeypatch, capfd):
+    """What a check prints (the app's warnings, the GL driver) is gone from a
+    quiet run; --verbose says each file and lets it through."""
+    tool = _tool()
+    monkeypatch.setenv("HYPERSPACE_HOME", str(tmp_path / "machine"))
+
+    def chatty(path, *, library=None):
+        print("CHATTER", file=sys.stderr, flush=True)
+        os.write(2, b"DRIVER\n")
+        return same_picture(path, library=library)
+
+    for verbose in (False, True):
+        lib = _three_old(tmp_path / f"lib{verbose}")
+        argv = ["--library", str(lib), *(["--verbose"] if verbose else [])]
+        assert tool.main(argv, picture=chatty, running=_closed) == 0
+        got = capfd.readouterr()
+        said = got.out + got.err
+        lines = [ln for ln in said.splitlines() if " → 26 " in ln]
+        if verbose:
+            assert len(lines) == 3 and "CHATTER" in said and "DRIVER" in said
+        else:
+            assert not lines and "CHATTER" not in said and "DRIVER" not in said
+            assert "checked 3 of 3 loadable patches\n" in got.out
