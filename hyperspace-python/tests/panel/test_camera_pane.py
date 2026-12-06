@@ -102,7 +102,7 @@ def _watch_frames_and_words(monkeypatch):
 def test_the_camera_cells_drop_the_nodes_name_and_the_params_keep_theirs(tmp_path, monkeypatch):
     _frames, words = _watch_frames_and_words(monkeypatch)
     with camera_pane(tmp_path, monkeypatch) as (r, _d):
-        assert {"Yaw", "Pitch", "Distance", "Target x", "Field of view"} <= set(words)
+        assert {"Yaw", "Pitch", "Distance", "Target", "Field of view"} <= set(words)
         assert not any(w.startswith("Camera 1 ") for w in words)
         assert r.reg["camera.1.yaw"].label == "Camera 1 yaw"
 
