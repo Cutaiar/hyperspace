@@ -120,6 +120,35 @@ def test_an_analyzer_may_listen_to_the_engines_own_sources(fake_sd):
     assert a.live and eng.on
 
 
+def test_the_audio_source_is_what_audio_picks_as_one_mono_channel(fake_sd):
+    eng = AudioEngine()
+    a = eng.add_analyzer("analyzer", "audio")
+    eng.step(DT)
+    assert not a.live, "nothing runs: nothing to hear"
+    assert eng.start_mic(2)                       # BlackHole 2ch
+    eng.channel = 1
+    from support.audio import FakeStream
+    FakeStream.opened[-1].push(np.stack([np.zeros(4800), _tone(1000)], axis=1))
+    eng.step(DT)
+    assert a.live and eng.blocks["audio"].shape == (4800, 1)
+    assert np.allclose(eng.blocks["audio"][:, 0], _tone(1000)), "the mic's picked channel"
+    eng.stop()
+    eng.step(DT)
+    assert not a.live
+
+
+def test_a_fresh_home_has_one_analyzer_on_the_audio_source(tmp_path):
+    from hyperspace import config
+    cfg = config.load(tmp_path / "config.toml")
+    analyzers = [e for e in config.devices(cfg) if e["kind"] == "analyzer"]
+    assert [(e["role"], e["source"]) for e in analyzers] == [("analyzer", "audio")]
+    eng = AudioEngine()
+    d = D.make(analyzers[0], D.Context(audio=eng))
+    d.open()
+    assert [lst.id for lst in eng.listed()] == ["analyzer"]
+    assert d.last == "waiting for audio"
+
+
 def _device(eng, role="kick", **entry):
     return D.make({"role": role, "kind": "analyzer", "source": "scarlett", **entry},
                   D.Context(audio=eng))

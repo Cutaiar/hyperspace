@@ -52,8 +52,11 @@ SILENT_S = 1.0
 _SILENT_PEAK = 10.0 ** (SILENT_DB / 20)
 
 LOOPBACK_NAMES = ("blackhole", "loopback", "soundflower")
+# the source AUDIO picks, whichever of mic, file or mix runs, as one mono
+# channel: the mic's `channel`, the file's channels averaged, the mix
+AUDIO_SOURCE = "audio"
 # the sources the engine runs itself; a source device's role may not be one
-INTERNAL_SOURCES = ("mic", "file", "mix")
+INTERNAL_SOURCES = ("mic", "file", "mix", AUDIO_SOURCE)
 
 
 def is_loopback(name: str) -> bool:
@@ -619,6 +622,8 @@ class AudioEngine:
         each listed analyzer device whose source is there, and the main
         analyzer while it runs — as one pooled step (`analyzer_pool.Pool`)."""
         self.blocks = {name: bus.drain() for name, bus in self.buses.items()}
+        self.rates = {name: float(bus.rate) for name, bus in self.buses.items()}
+        self._hear_audio()
         members, power, rows, scales = [], [_QUIET], [], []
         shared: dict[tuple[str, int], int] = {}    # a channel's row in `power`
         self._hear_channels(dt)
@@ -627,7 +632,7 @@ class AudioEngine:
             lst.live = block is not None
             if block is None:
                 continue
-            lst._rate(self.buses[lst.source].rate)
+            lst._rate(self.rates[lst.source])
             mag, row, scale = self._spectrum(lst, block.shape[1], power, shared)
             if lst.chain.show_history:
                 lst.chain._hist_push(to_db(mag), dt)
@@ -657,7 +662,7 @@ class AudioEngine:
             block = self.blocks.get(lst.source)
             if block is None:
                 continue
-            rates[lst.source] = self.buses[lst.source].rate
+            rates[lst.source] = self.rates[lst.source]
             lift = _boost(lst, block.shape[1])
             for ch, _g in lst.audible(block.shape[1]):
                 key = (lst.source, ch)
@@ -718,20 +723,29 @@ class AudioEngine:
         power.append(mag * mag)
         return mag, len(power) - 1, 1.0
 
-    def _feed_main(self) -> None:
-        """The main analyzer's window: its source's mono this frame."""
-        pending = self._mono(self.blocks.get(self.mode or ""))
-        if len(pending):
-            self.analyser.feed(pending)
+    def _hear_audio(self) -> None:
+        """AUDIO's pick this frame as the ``audio`` source: one mono column at
+        its rate while a source runs (`_mono`). The mix, once its mixer has not
+        pushed for `MIX_IDLE_FRAMES` frames — a stream never opened, failed,
+        stopped or stalled with `active` still true — is a window of silence,
+        not its last block held for ever; the count is of frame-loop steps,
+        no time base."""
+        if not self.on or self.mode is None:
+            return
+        mono = self._mono(self.blocks.get(self.mode))
         if self.mode == "mix":
-            # frames since the mixer last pushed: a stream never opened, failed,
-            # stopped or stalled (PortAudio quiet with `active` still true) is
-            # silence after MIX_IDLE_FRAMES, not the last block held for ever.
-            # Counted on the frame loop, read nowhere else: no time base.
-            idle = 0 if len(pending) else getattr(self, "_mix_idle", 0) + 1
+            idle = 0 if len(mono) else getattr(self, "_mix_idle", 0) + 1
             self._mix_idle = idle
             if idle >= MIX_IDLE_FRAMES:
-                self.analyser.feed(_SILENCE)
+                mono = _SILENCE
+        self.blocks[AUDIO_SOURCE] = mono[:, None]
+        self.rates[AUDIO_SOURCE] = self.rate
+
+    def _feed_main(self) -> None:
+        """The main analyzer's window: the ``audio`` source this frame."""
+        block = self.blocks.get(AUDIO_SOURCE)
+        if block is not None and len(block):
+            self.analyser.feed(block[:, 0])
 
     def _mono(self, block: np.ndarray | None) -> np.ndarray:
         """The analyzer's mono from its source's block: the mic's `channel`

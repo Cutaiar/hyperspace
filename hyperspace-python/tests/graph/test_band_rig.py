@@ -16,7 +16,7 @@ from hyperspace.audio import AudioEngine, Bus
 from hyperspace.control import Control
 from hyperspace.devices import DeviceRegistry
 from hyperspace.library import LOADABLE
-from hyperspace.params import build_registry
+from hyperspace.params import build_registry, declare_nodes
 from hyperspace.routing import Binding, Bindings, Router
 from hyperspace.routing_sources import Sources
 from hyperspace.view import ViewState
@@ -104,6 +104,7 @@ def test_each_target_has_one_player_and_each_player_their_own_params():
     targets = Counter(t for _, _, t, _, _ in bandrig.ROUTES)
     assert [t for t, n in targets.items() if n > 1] == [], "a target has one performer"
     reg = build_registry(ViewState(), Control(AudioEngine().chain), AudioEngine())
+    declare_nodes(reg, "instances", ["instances.1"])
     for who, lane, target, depth, _ in bandrig.ROUTES:
         assert target in reg and reg[target].modulatable, target
         assert 0 <= lane < LANES and depth != 0
@@ -174,6 +175,7 @@ def _live_rig(rehearse: bool = False):
         else:
             eng.add_analyzer(e["role"], e["source"], e["taps"], e["name"])
     reg = build_registry(ViewState(), Control(eng.chain), eng)
+    declare_nodes(reg, "instances", ["instances.1"])
     for pid, v in look["values"].items():
         reg[pid].set(v)
     src = Sources()

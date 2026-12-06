@@ -388,12 +388,15 @@ THROUGH_IS_WIRING = ("config: [[output.screens]] output {n}: through is wiring n
 DEVICE_TABLES = (("gamepad", "gamepad"), ("midi", "midi"), ("hands", "hands"),
                  ("bridge", "bridge"))
 DEVICE_KEYS = ("role", "kind", "enabled")
-# the device list with no `[[devices]]`: the devices that are there with no config
+# the device list with no `[[devices]]`: the devices that are there with no config,
+# and one analyzer on the source AUDIO picks (`audio.AUDIO_SOURCE`)
+DEFAULT_ANALYZER = "analyzer"
 DEFAULT_DEVICES: tuple[dict, ...] = (
     {"role": "pad", "kind": "gamepad"},
     {"role": "apc40", "kind": "midi"},
     {"role": "leap", "kind": "hands", "enabled": False},
     {"role": "bridge", "kind": "bridge", "enabled": False},
+    {"role": DEFAULT_ANALYZER, "kind": "analyzer", "source": "audio"},
 )
 # sections an older config.toml held that the current one does not: the
 # window's section before it was [output], and the device tables before

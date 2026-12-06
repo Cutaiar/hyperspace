@@ -98,10 +98,10 @@ ROUTES: tuple[tuple[str, int, str, float, dict], ...] = (
     ("vox", 3, "shape.1.phase.XW", 0.15, SWELL),
     ("vox", 4, "shape.1.phase.YW", -0.15, SWELL),
     ("vox", 5, "shape.1.phase.ZW", 0.15, SWELL),
-    ("fl-mix", 1, "view.instances", 0.02, SWELL),
-    ("fl-drums", 1, "view.inst_amp", 0.5, HIT),
-    ("fl-bass", 0, "view.inst_spacing", 0.3, SWELL),
-    ("fl-lead", 4, "view.inst_rate", 0.5, SWELL),
+    ("fl-mix", 1, "instances.1.count", 0.02, SWELL),
+    ("fl-drums", 1, "instances.1.amplitude", 0.5, HIT),
+    ("fl-bass", 0, "instances.1.spacing", 0.3, SWELL),
+    ("fl-lead", 4, "instances.1.rate", 0.5, SWELL),
 )
 
 # what the look sets under the routes: the faces on, so the snare's flash
@@ -111,7 +111,7 @@ VALUES: dict[str, float | bool] = {
     "shape.1.faces": True,
     "shape.1.faces_opacity": 0.15,
     "shape.1.speed": 0.15,
-    "view.inst_fit": True,
+    "instances.1.fit": True,
 }
 
 
@@ -167,7 +167,8 @@ def look_doc() -> dict:
     return {"schema": schema.SAVE_SCHEMA, "name": LOOK,
             "note": LOOK_NOTE, "values": dict(VALUES), "routes": routes_of(), "macros": {},
             "units": dict(patches.UNITS), "media": {"channels": {}},
-            "graph": {"frame": "wired", "nodes": [{"kind": "camera"}],
+            "graph": {"frame": "wired", "nodes": [{"kind": "camera"}, {"kind": "instances"}],
                       "wires": [{"from": "camera.1", "to": "scene.camera"},
-                                {"from": "shape.1", "to": "scene.geometry"},
+                                {"from": "shape.1", "to": "instances.1.geometry"},
+                                {"from": "instances.1", "to": "scene.geometry"},
                                 {"from": "scene", "to": "output.all.image"}]}}

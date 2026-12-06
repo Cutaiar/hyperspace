@@ -39,7 +39,8 @@ def test_an_older_form_is_refused_whole_and_left_as_it_is(tmp_path, capsys, text
     assert cfg["error"] == config.MIGRATE_WORDS.format(path=p, what=what)
     assert "tools/migrate_library.py" in cfg["error"]
     assert cfg["output"] == config.DEFAULTS["output"]           # the defaults, not a part of it
-    assert [e["role"] for e in config.devices(cfg)] == ["pad", "apc40", "leap", "bridge"]
+    assert [e["role"] for e in config.devices(cfg)] == ["pad", "apc40", "leap", "bridge",
+                                                         "analyzer"]
     assert "device_seed" not in cfg                             # it seeds nothing
     assert p.read_text() == f'[output]\nmonitor = 2\n{text}'
     assert cfg["error"] in capsys.readouterr().err
@@ -308,11 +309,11 @@ def test_no_list_is_the_default_list_and_an_entry_says_its_kind(tmp_path, capsys
     cfg = config.load(p)
     assert [(e["role"], e["kind"], e["enabled"]) for e in config.devices(cfg)] == [
         ("pad", "gamepad", True), ("apc40", "midi", True), ("leap", "hands", False),
-        ("bridge", "bridge", False)]
+        ("bridge", "bridge", False), ("analyzer", "analyzer", True)]
     assert cfg["device_seed"] == list(config.DEFAULT_DEVICES) and cfg["device_here"] == {}
     assert not cfg["device_seed_listed"] and not cfg["no_midi_look"]
     assert "notes" not in cfg and capsys.readouterr().err == ""
-    pad, midi, leap, bridge = config.devices(cfg)
+    pad, midi, leap, bridge, analyzer = config.devices(cfg)
     assert pad == {"role": "pad", "kind": "gamepad", "enabled": True, "usb": True,
                    "hid": True, "controller": "any",
                    "dial_left": "petal", "dial_right": "blend"}
@@ -320,6 +321,8 @@ def test_no_list_is_the_default_list_and_an_entry_says_its_kind(tmp_path, capsys
                     "profile": "apc40"}
     assert {k for k in leap if k not in ("role", "kind", "enabled")} == set(cfg["hands"]) - {"enabled"}
     assert bridge["send"] == ["lane:*"] and bridge["in_lanes"] == 16
+    assert analyzer == {"role": "analyzer", "kind": "analyzer", "enabled": True,
+                        "source": "audio", "taps": [[1, 1.0]], "name": ""}
     p.write_text('[[devices]]\nrole = "apc40"\nkind = "midi"\nport = "Launchpad"\n'
                  '[[devices]]\nrole = "leap"\nkind = "hands"\ntape = "t.json"\n')
     cfg = config.load(p)
