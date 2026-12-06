@@ -10,7 +10,7 @@ from types import SimpleNamespace as NS
 import pytest
 from imgui_bundle import imgui
 from support.save_live import _graph
-from support.ui_pane import WIDE, _focus_rig, _only, _spills, _st, _tall_driver
+from support.ui_pane import WIDE, _focus_rig, _only, _sideways, _spills, _st, _tall_driver
 from support.ui_shell import (
     _output_page,
     build_rig,
@@ -807,3 +807,24 @@ def test_the_narrow_band_holds_the_chips_and_one_view(tmp_path, monkeypatch):
         d.run(d.click("pane.selection"), d.park(), d.wait(2))
         assert st["pane_drawn"] == ["selection"]
         assert st["details_rect"][1][1] == ui_graph.BELOW_H
+
+
+@pytest.mark.parametrize("layout", ("band", "min", "default"))
+def test_no_view_of_the_pane_scrolls_sideways(tmp_path, monkeypatch, layout):
+    """Every section, and the selection's view of every node on the canvas, at the pane's
+    narrowest, its default and the band under the canvas: nothing it draws (words, a plot, a
+    control's hit area) is wider than the pane, so no body has a sideways scroll range."""
+    with build_rig(tmp_path) as r:
+        d = _focus_rig(r, monkeypatch, layout)
+        st = _st(r)
+        wide = {}
+        for key in ui_pane.KEYS:
+            _only(r, key)
+            d.run(d.wait(4))
+            wide.update({(key, w): px for w, px in _sideways(st).items()})
+        for n in ui_graph.view_of(r.panel).nodes:
+            r.panel.select_graph_node(n.id)
+            _only(r, ui_pane.SELECTION)
+            d.run(d.wait(4))
+            wide.update({(n.id, w): px for w, px in _sideways(st).items()})
+        assert not wide, wide

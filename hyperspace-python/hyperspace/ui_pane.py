@@ -62,7 +62,11 @@ view's chip, and each menu row, is ``##pane.<key>``; the menu's chip is
 would pass the right edge starts a new row (`ui.beside`), and the MEDIA
 grid, the SEQ grid, the envelope strips and the OUTPUT blocks
 lay themselves out for the room they are given, as do
-ROUTING's head, HANDS and SYSTEM. In the narrow
+ROUTING's head, HANDS and SYSTEM. **No view scrolls sideways**: a body's
+window scrolls as far as its widest item, so every body is drawn with
+its text wrapping at the pane's edge (`_body`; a child a body opens
+sets its own, imgui's wrap being each window's), and a control is no
+wider than the room its line has left. In the narrow
 band under the canvas a section's view grows the band
 (`ui_graph.band_height`); the selection's keeps it `BELOW_H`.
 
@@ -93,18 +97,6 @@ def _paged(key: str) -> Callable:
     return body
 
 
-def _wrapped(key: str) -> Callable:
-    """A body of long status lines (HANDS, SYSTEM: paths, device lines,
-    timings): in the pane's width they wrap rather than run off its edge."""
-    def body(panel, dt: float) -> None:
-        imgui.push_text_wrap_pos(0.0)
-        try:
-            getattr(panel, f"_page_{key}")(dt)
-        finally:
-            imgui.pop_text_wrap_pos()
-    return body
-
-
 # (key, title, the groups for its dirty dot, the body — the page's own
 # draw; None for selection, whose body `draw` is handed), in the sections
 # menu's order: the graph's own things first (what is selected, the loadable patch),
@@ -114,12 +106,12 @@ SECTIONS: tuple[tuple[str, str, tuple[str, ...], Callable | None], ...] = (
     ("selection", "selection", (), None),
     ("loadable", "patches", ("loadable",), _paged("loadable")),
     ("seq", "seq", ("seq", "env"), _paged("seq")),
-    ("hands", "hands", ("hands",), _wrapped("hands")),
+    ("hands", "hands", ("hands",), _paged("hands")),
     ("routing", "routing", (), _paged("routing")),
     ("analyzer", "analyzer", ("band",), _paged("analyzer")),
     ("audio", "audio", ("master",), _paged("audio")),
     ("output", "output", ("output",), _paged("output")),
-    ("system", "system", (), _wrapped("system")),
+    ("system", "system", (), _paged("system")),
     ("players", "players", (), _paged("players")),
 )
 KEYS = tuple(k for k, *_ in SECTIONS)
@@ -342,10 +334,14 @@ def _body(panel, st: dict, key: str, body, dt: float, selection, h: float,
             if imgui.is_window_hovered(imgui.HoveredFlags_.child_windows):
                 st["pane_under"] = key     # what ⌘Z goes by (`where`)
             t0 = time.perf_counter()
-            if body is not None:
-                body(panel, dt)
-            elif selection is not None:
-                selection()
+            imgui.push_text_wrap_pos(0.0)
+            try:
+                if body is not None:
+                    body(panel, dt)
+                elif selection is not None:
+                    selection()
+            finally:
+                imgui.pop_text_wrap_pos()
             drawn.append(key)
             ms = (time.perf_counter() - t0) * 1000.0
             cost = st.setdefault("pane_ms", {})

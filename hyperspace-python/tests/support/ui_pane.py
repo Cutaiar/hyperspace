@@ -68,3 +68,15 @@ def _focus_rig(r, monkeypatch, layout):
     if layout != "band":
         _st(r)["side_w"] = ui_graph.SIDE_MIN if layout == "min" else ui_graph.SIDE_W
     return d
+
+
+def _sideways(st) -> dict[str, float]:
+    """How far each window of the pane drawn last frame scrolls sideways
+    (the pane's own, the view's body, and any child a body opens), for
+    those that do at all. A window scrolls as far as its widest item,
+    whatever that item is: a line of text, a plot, a hit area."""
+    g = imgui.get_current_context()
+    last = imgui.get_frame_count()
+    return {w.name: w.scroll_max.x for w in g.windows
+            if w.name.startswith(st["pane_window"]) and w.last_frame_active >= last - 1
+            and w.scroll_max.x > 0}
