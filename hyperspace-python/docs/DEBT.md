@@ -27,12 +27,12 @@ fix deletes the entry and its pointers.
 - **The proper fix:** persist pending edits in `devices.last.json`, as `unwritten` does for adopts. That is a file-format change: a backup before the first rewrite, a mapping that reads an old copy, and a test that opens an old file end to end.
 - **Cost while it stays:** the edit is made again.
 
-### analyzer-devices-on-graph-groups
+### interface-fold-session-only
 
-- **Where:** `hyperspace/graphview.py:attach_groups`, `hyperspace/patches.py:groupable`
-- **What it does now:** a group's device members are listed in its entry (`devices`) but GRAPH does not draw them in the group's frame: an analyzer device is a device node of its own, drawn once it is wired or brought on, and an interface (`audio-in`, no ports) is not drawn at all. A group of devices alone draws nothing on the canvas.
-- **The proper fix:** `attach_groups` taking a group's device roles as members (`device:<role>`), folded by default as one node named for the group ("Scarlett 18i20"), unfolded one analyzer node per device with a port per band; the boundary classifying cables from a member device's lanes as the group's outlets; the interface drawn as the group's head.
-- **Cost while it stays:** eighteen analyzers wired at once are eighteen loose nodes; the group that brought them can't be folded over them, and its frame doesn't show which devices are its.
+- **Where:** `hyperspace/ui_graph.py:unfolded_clusters`
+- **What it does now:** whether an interface's analyzers are drawn is the interface node's expanded state, which is page state like every node's: every launch and every reload of the page starts folded.
+- **The proper fix:** a saved key for it in the show's GRAPH layout, which is a file-format change: a backup before the first rewrite, a mapping that reads an old file, and a test that opens an old file end to end.
+- **Cost while it stays:** a rig worked on with its analyzers drawn unfolds them again each launch.
 
 ### analyzer-rename
 
