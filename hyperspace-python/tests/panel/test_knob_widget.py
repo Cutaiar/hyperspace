@@ -26,6 +26,7 @@ BIPOLAR = "shape.1.rate.XY"          # −hi…hi, its detent at 0
 STEPPED = "channel.a.slot"           # whole numbers 0…15
 SLIDING = "shape.1.scale"           # keeps its slider
 TAPERED = "shape.1.speed"            # 160 detents, a unity notch
+ANALYZER_KNOBS = ("gain", "dyn", "trim", "pre", "post", "atk", "dec", "thr", "exp", "trn")
 ROWS = (DEPTH, RATE, PHASE, BIPOLAR, STEPPED, TAPERED)
 
 
@@ -253,7 +254,10 @@ def test_every_param_is_a_slider_unless_it_says_knob(tmp_path):
                   and p.id.endswith(".rate")}
         lfos = {f"{v}.{k}" for v in voices for k in ("rate", "depth", "phase")}
         spin = {f"shape.1.{k}.{pl}" for k in ("rate", "phase") for pl in PLANES}
-        assert voices and knobbed == lfos | spin | {f"shape.1.orientation.{a}" for a in "xyz"}
+        analyzer = {p.id for p in r.reg if p.group == "analyzer" or p.id.startswith("band.")
+                    if p.id.rpartition(".")[2] in ANALYZER_KNOBS}
+        assert voices and analyzer
+        assert knobbed == lfos | spin | analyzer | {f"shape.1.orientation.{a}" for a in "xyz"}
         assert r.reg["shape.1.scale"].widget is Widget.SLIDER
         assert r.reg["shape.1.position.x"].widget is Widget.SLIDER
         before = r.reg.snapshot()

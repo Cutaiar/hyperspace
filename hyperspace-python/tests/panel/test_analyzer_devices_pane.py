@@ -138,3 +138,67 @@ def test_the_pane_picks_among_the_analyzers_and_selects_the_one_chosen(rig, monk
     monkeypatch.setattr(ui, "button", lambda label, *a, **k: label == "‹")
     _draw(rig)
     assert chosen == ["device:scar-2"], "‹ wraps round to the last"
+
+
+# ---- knobs ----
+
+MASTER_KNOBS = ("gain", "dyn", "trim")
+STRIP_KNOBS = ("trim", "pre", "post", "atk", "dec", "thr", "exp", "trn")
+STRIP_SLIDERS = ("f", "q")
+STRIP_SELECTS = ("curve", "fn", "norm")
+
+
+def _driver(r, monkeypatch):
+    """A driver over the pane `ui_analyzers.body` draws, finding controls by param id."""
+    from ui_driver import Driver
+    d = Driver(step=lambda: _draw(r))
+    d.record(monkeypatch.setattr)
+    d.run(d.wait(3))
+    return d
+
+
+def test_the_drive_dynamics_trim_and_the_strips_gains_and_times_are_knobs(rig):
+    from hyperspace.params import Widget
+    reg = rig.panel.reg
+    for key in MASTER_KNOBS:
+        assert reg[f"band.scar-1.{key}"].widget is Widget.KNOB, key
+    for key in STRIP_KNOBS:
+        assert reg[f"band.scar-1.0.{key}"].widget is Widget.KNOB, key
+    for key in STRIP_SLIDERS + STRIP_SELECTS:
+        assert reg[f"band.scar-1.0.{key}"].widget is Widget.SLIDER, key
+
+
+def test_the_desk_analyzers_aliases_are_knobs_too_and_stay_the_params_they_were(rig):
+    from hyperspace.params import Widget
+    reg = rig.panel.reg
+    for alias, real in (("band.ctl.gain", "band.scar-1.gain"),
+                        ("band.ctl.0.atk", "band.scar-1.0.atk"),
+                        ("band.sel.thr", "band.scar-1.0.thr")):
+        assert reg[alias].widget is Widget.KNOB, alias
+        assert rig.panel._real(reg[alias]).id == real
+
+
+def test_the_pane_draws_knobs_for_them_and_sliders_for_the_rest_inside_its_width(rig, monkeypatch):
+    drawn = _driver(rig, monkeypatch).rects
+    knobs = [f"band.scar-1.{k}" for k in MASTER_KNOBS] + [f"band.scar-1.0.{k}" for k in STRIP_KNOBS]
+    for pid in knobs:
+        x0, _, x1, _ = drawn[pid]
+        assert x1 - x0 == pytest.approx(2 * ui.KNOB_R), pid        # a knob, not a slider
+        assert 0 <= x0 and x1 <= 320, pid
+    for key in STRIP_SLIDERS:
+        x0, _, x1, _ = drawn[f"band.scar-1.0.{key}"]
+        assert x1 - x0 > 4 * ui.KNOB_R, key                        # a slider field's track
+    rows = {}
+    for pid in knobs[len(MASTER_KNOBS):]:
+        rows.setdefault(round(drawn[pid][1]), []).append(pid)
+    assert len(rows) < len(STRIP_KNOBS), "knobs share rows"
+
+
+def test_a_knob_drag_on_the_pane_writes_the_analyzers_own_value(rig, monkeypatch):
+    pid = "band.scar-1.0.atk"
+    p = rig.panel.reg[pid]
+    before = p.base
+    d = _driver(rig, monkeypatch)
+    d.run(d.turn(pid, 40, frames=8), d.park())
+    assert p.base != before
+    assert rig.dev.io.chain.params[0].atk == pytest.approx(p.get())
