@@ -2661,18 +2661,19 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
                 (lambda k=knob.key: getattr(chain().params[idx()], k)),
                 (lambda v, k=knob.key: setattr(chain().params[idx()], k, v)),
                 taper=knob.t, fmt=knob.fmt, tip=knob.tip, group=g, alias=alias,
+                widget="knob",
             )
 
     def master_params(pre: str, label: str, chain, g: str, alias: bool = False) -> None:
         r.continuous(f"{pre}.gain", f"{label} drive",
                      lambda: chain().gain, lambda v: setattr(chain(), "gain", v),
                      taper=tapers.T_DRIVE, fmt=tapers.fmt_gain, group=g, modulatable=False,
-                     alias=alias,
+                     alias=alias, widget="knob",
                      tip="Gain on every band's fader of this analyzer, after the transfer stage.")
         r.continuous(f"{pre}.dyn", f"{label} dynamics",
                      lambda: chain().dyn, lambda v: setattr(chain(), "dyn", v),
                      taper=tapers.T_DYN, fmt=tapers.fmt_gain, group=g, modulatable=False,
-                     alias=alias,
+                     alias=alias, widget="knob",
                      tip="How much of the range a limiter took is put back. At 0 the analyzer "
                          "is a plain level follower; up to 1× it blends toward the moving "
                          "window and grows the expansion; past 1× only the expansion keeps "
@@ -2680,7 +2681,7 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
         r.continuous(f"{pre}.trim", f"{label} trim",
                      lambda: chain().trim, lambda v: setattr(chain(), "trim", v),
                      taper=tapers.T_TRIM, fmt=tapers.fmt_db, group=g, modulatable=False,
-                     alias=alias,
+                     alias=alias, widget="knob",
                      tip="One offset added to every band's trim of this analyzer, at the very "
                          "head — moves a whole song down into the 56 dB working window.")
 

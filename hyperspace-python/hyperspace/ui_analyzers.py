@@ -24,7 +24,7 @@ import json
 
 from imgui_bundle import imgui
 
-from . import ui, undo
+from . import tapers, ui, ui_fields, ui_fx, undo
 from .analyzer import N_MAX
 from .bands import CEIL
 
@@ -32,6 +32,9 @@ GROUP = "analyzer"      # the analyzer devices' param group (`params.build_meta`
 STRIP_KEYS = ("f", "q", "curve", "fn", "norm", "trim", "pre", "post", "atk", "dec", "thr",
               "exp", "trn")
 MASTER_KEYS = ("gain", "dyn", "trim")
+# the words under a knob's label: short, since a knob field's room is narrow
+MASTER_WORDS = {"gain": "drive", "dyn": "dynamics", "trim": "trim"}
+STRIP_WORDS = {k.key: k.label.lower() for k in tapers.KNOBS}
 WAITING = "waiting for {source}: its lanes rest"
 NO_ENGINE = "no audio engine"
 # said on the analyzer with the lowest id: the one the desk's analyzer controls
@@ -141,7 +144,6 @@ def body(panel, device) -> None:
         imgui.text_disabled(NO_ENGINE if getattr(panel, "audio", None) is None
                             else device.status)
         return
-    from . import ui_graph
     _picker(panel, lst)
     imgui.text_disabled(ui.fit_text(f"listens to {taps_words(lst)}",
                                     imgui.get_content_region_avail().x))
@@ -154,10 +156,7 @@ def body(panel, device) -> None:
     _presets(panel, lst)
     _meters(panel, lst)
     imgui.separator()
-    for key in MASTER_KEYS:
-        pid = f"band.{lst.id}.{key}"
-        if pid in panel.reg:
-            ui_graph._param_row(panel, pid)
+    _rows(panel, f"band.{lst.id}", MASTER_KEYS, MASTER_WORDS)
     imgui.separator()
     n = lst.chain.n
     k = selected(panel, lst.id, n)
@@ -173,10 +172,21 @@ def body(panel, device) -> None:
     imgui.same_line()
     if ui.button("−") and remove_band(panel, lst, k):
         return
-    for key in STRIP_KEYS:
-        pid = f"band.{lst.id}.{k}.{key}"
-        if pid in panel.reg:
-            ui_graph._param_row(panel, pid)
+    _rows(panel, f"band.{lst.id}.{k}", STRIP_KEYS, STRIP_WORDS)
+
+
+def _rows(panel, pre: str, keys, words: dict) -> None:
+    """Params `<pre>.<key>` for `keys`, each a side-pane row, except that a
+    run of knob params (`Param.widget`) is one form of knob fields, as many to
+    a row as the pane's width holds (`ui_fx.knob_rows`)."""
+    from . import ui_graph
+    shown = [(k, [k]) for k in keys if f"{pre}.{k}" in panel.reg]
+    shown = ui_fx.knob_runs(shown, lambda k: ui_fields.is_knob(panel, f"{pre}.{k}"))
+    for label, ks in shown:
+        if label == ui_fx.KNOBS:
+            ui_fx.knob_rows(panel, pre, ks, words)
+        else:
+            ui_graph._param_row(panel, f"{pre}.{ks[0]}")
 
 
 def _presets(panel, lst) -> None:
