@@ -58,16 +58,16 @@ not mean 3D: the Clifford torus (18) is a surface native to 4D. Shapes
 19–26 are surfaces from trig equations, each built with its own face
 cycles.
 
-**4D or 3D** (`Shape.dims`, 4 or 3; any other value raises — plan 28,
+**4D or 3D** (`Form.dims`, 4 or 3; any other value raises — plan 28,
 which replaced plan 22's lifts and masks). A shape says honestly what it
 is:
 
-| `Shape.dims` | Means | Shapes |
+| `Form.dims` | Means | Shapes |
 |---|---|---|
 | 4 | real w-extent: a 4-polytope or a 4D surface. Every plane turns it, the W planes through w | 1–18, Hopf fibration, Celestial tesseract |
 | 3 | a 3D shape at w = 0, nothing invented for a w it does not have. XY, XZ and YZ turn it; XW, YW and ZW — and whatever drives them — do nothing to it | Heart … Klein bottle, and the rest of the catalog |
 
-`geometry.view_angles(i, ang)` returns `ang` itself for a 4D shape and,
+`geometry.drawn_angles(i, ang)` returns `ang` itself for a 4D shape and,
 for a 3D one, the view's 3D angles with every W angle at 0; nothing
 writes the result back, so `ViewState.ang`, the integrator and every
 `rot.*` param are untouched. A 3D shape's depth cue (`pd`: the line
@@ -102,7 +102,7 @@ plan 22 gave them.
 cloud the camera views. `volume_ratio(P)` is its smallest singular value
 over its largest, centred: 1 a ball, 0 a plane or a line.
 `sweep_ratios(i, plane, steps=72, pose=None)` measures it round one full
-turn of one plane, the others at `pose`, through `view_angles` as the
+turn of one plane, the others at `pose`, through `drawn_angles` as the
 renderer draws. `edge_on_share` is the share of face area drawn at under
 a tenth of its 4D area, and `sweep_edge_on` its sweep.
 
@@ -297,7 +297,7 @@ the CPU), then draws them one of two ways, `shape.1.frac_additive`:
 - **sorted** (the default) makes the frame's geometry on the CPU
   (`fractal.geometry_of`) and the scene pass painter-sorts it as any
   shape's;
-- **additive** uploads one row a cell (`fractal.instances`: its centre in
+- **additive** uploads one row a cell (`fractal.cell_rows`: its centre in
   the view, its radius, its alpha) and draws each mesh, uploaded once, per
   cell on the GPU (`fractal_gl.py`), unsorted, colour adding up.
 
@@ -353,8 +353,8 @@ weights, line width, tint and **spin** (a multiple of the view's angles:
 −1 counter-turns, 0 holds still). A layer keeps its shape's `dims`, so
 a 3D star turns in 3D inside a tesseract turning in 4D; a scene is 4D
 when any layer is.
-`geometry.shape_view` is what the renderer projects through: one shape is
-`project_h` at `view_angles` (the old path, to the bit); a scene projects
+`geometry.shape_screen` is what the renderer projects through: one shape is
+`project_h` at `drawn_angles` (the old path, to the bit); a scene projects
 each layer at its own angles. The scene's geometry is its layers' rows in
 order (`geom()["layers"]`, `["style"]`); its faces are the layers' own.
 Each edge's line density is its own layer's, so a 864-edge glome thins
@@ -364,7 +364,7 @@ out without thinning the star inside it.
 4D pose and turns it as a rigid 3D body. The renderer draws a 4D shape
 as R(ang)·body — `ViewState.body` a 4×4 turn applied first, None for
 none — and, while the switch holds it (`ViewState.held`), as T(ang)·body,
-T the 3D planes alone (`view_angles(i, ang, flat=True)`). On the frame
+T the 3D planes alone (`drawn_angles(i, ang, flat=True)`). On the frame
 the switch changes, `ViewState.integrate` folds the pose into the body so
 it is the same either side: going on, body ← T(ang)ᵀ·R(ang)·body; going
 off, body ← R(ang)ᵀ·T(ang)·body. While it holds, every corner keeps its
@@ -389,7 +389,7 @@ digest must never move.
 **The transform** (plan 26, one camera): the CPU rotates the shape in
 4D across six planes (`shape.1.phase.*`), projects 4D→3D and turns it
 by its pose's orientation (`shape.1.yaw` / `shape.1.pitch`,
-`geometry.world_points`); the vertex shaders take it to the screen
+`geometry.model_points`); the vertex shaders take it to the screen
 through the rest of its world pose `u_model` (`geometry.posed_model`:
 its scale about the world origin, then its position, then the world's
 offset on it) and the scene's camera `u_vp` (`geometry.eye_matrix`). Edges are
@@ -583,7 +583,7 @@ motion's phase is `.phase`, the rate integrated by the host in
 0.7·ph, 0.9·ph), not t × rate in the draw — so a step on the rate changes
 how fast the field moves and never where it is (register row 578, K3); it
 is a param with no base, never saved. The media path
-(`pattern.1.media_path`, orbit / figure-8 / sway) reads its pattern's
+(`pattern.1.media_path`, circle / figure-8 / sway) reads its pattern's
 `media_phase`, `media_rate` integrated the same way (wrapped at 2π). Like
 the turn's angles, the draw only reads them (`field.field`,
 `Renderer._copies_of`, `_face_uniforms`). Every layout is laid out in the
@@ -629,7 +629,7 @@ it; each render output gets its picture (§14). The node kinds:
 |---|---|---|---|
 | **Geometry** | `Shape` (`shape`), `Hands` (`ghost`, `ghost.2` …), `PointCloud` (`cloud`, `cloud.2` …) | its params | draw calls in the shared camera; no framebuffer of its own |
 | **Scene** | `Scene` (`scene`) | any number of geometries (`geometry`, `geometry.2` … ports) | one colour + depth target: the solid geometries first (the hands, a cloud: depth written), then the see-through shape, painter-sorted and depth-tested against them |
-| **Layer** | `HandsLayer` (`hands`, `hands.2`), `Readout` (`readout`), `Cover` (`cover`) | one geometry (the cover: the scene) | its own target: the hands alone with their own colour and depth; the guide and tethers' labels; the faces' coverage mask (`mask`) |
+| **Layer** | `HandsLayer` (`hands`, `hands.2`), `HandsGuide` (`readout`), `Cover` (`cover`) | one geometry (the cover: the scene) | its own target: the hands alone with their own colour and depth; the guide and tethers' labels; the faces' coverage mask (`mask`) |
 | **Composite** | `Composite` (`composite(scene+hands)`, `composite(hands)`, `composite(history)`) | `under`, `over` (and the scene's `depth`) | `over` laid on `under`: over, add or depth-aware |
 | **Effect** | `Effect` (`acid`, `acid.2`, `palette` … in the scene's pipeline; `acid(scene+hands)`, `acid(hands)` in the others) | an image | one effect instance's pass (`fx.FxChain.run_one`) over its input; off this frame, its input read through (plan 30) |
 | **Pipeline end** | `Fx` (`fx`, `fx(scene+hands)`, `fx(hands)`) | an image (the last effect of its run) | where the pipeline's picture lands: straight into its one output, or once into a frame texture; the stand-down, the error path |
@@ -678,7 +678,7 @@ effect the graph does not wire.
 switches: **scene** on, its `image` is the SCENE chain (`history → the
 effects' run → fx`);
 **hands** on, the hands' layer is laid over at the output, and its
-readout on top; **through** with scene and hands, the layer is
+guide on top; **through** with scene and hands, the layer is
 composited onto the history before the effects (`composite(scene+hands)
 → fx(scene+hands)`), or with the scene off, alone through them
 (`composite(hands) → fx(hands)`). With no effect on, or no hand drawn,
@@ -689,11 +689,11 @@ The capture takes the scene. The renderer's `Wiring` (`graph.Wiring`,
 
 - `hands`: `layer` (today) or `scene` — the hands drawn inside the scene,
   solid; an output showing the scene shows them there (its hands switch
-  then wires only the readout), and an output with the scene off still
+  then wires only the guide), and an output with the scene off still
   gets the layer. So the same hands can be in the scene on the projector
   and a clean layer on the glass. Inside the scene the hands are at full
   opacity (`ghost.alpha` sets only the layer; at 0 the hands are drawn
-  nowhere), and the guide and tethers stay the readout, laid on at the
+  nowhere), and the guide and tethers stay a layer of their own, laid on at the
   outputs.
 - `blend`: `over`, `add` or `depth` — how the layer is laid on. Depth-aware
   drops a layer texel where the scene's visible surface is nearer by more
@@ -762,7 +762,7 @@ loaded patch's graph back before its values (`library.Marks`).
 
 **Two of a node.** `{"kind": "effect", "file": "acid", "instance": 2}`
 adds a second acid: the effect `acid.2` in `FxState`
-(`set_instances`), its params `acid.2.*` ("Acid 2 mix", performance
+(`set_node_counts`), its params `acid.2.*` ("Acid 2 mix", performance
 params in the loadable patch's `values`), its own clock and place in the chain,
 on the acid file's one compiled program. `{"kind": "hands", "instance":
 2}` adds a second hands node `ghost.2`: its own `Ghost`
@@ -841,7 +841,7 @@ itself, then out of the chain). The proof fixtures (test fixtures):
   pipeline paints, into a held pool texture every consumer reads; on a
   layer its pass keeps the ground see-through (`run_one(…, opaque=0)`),
   it is laid on at the layer's `ghost.alpha` with the layer's depth, and
-  the layer's readout is split always (the guide and labels are never
+  the layer's guide is split always (the guide and labels are never
   folded). Into an output, the output folds the frame texture it settled
   on (`Output.folds`) and that pipeline is never painted direct. After
   the history or an effect of the run it paints like any effect (one
@@ -942,7 +942,7 @@ In the frame's terms: the face picture (only while an effect is aimed at
 the faces, made by the shape before the scene's target is bound) → the
 scene → the coverage mask (when the look-back occludes) → the hands'
 layer → the look-back composite → the frame's effects → the capture →
-each output's picture, the hands over it, the readout and the master
+each output's picture, the hands over it, the guide and the master
 dim. With the look-back, effects and ghost off and the dim at full, the
 output is bit-identical to the scene pass alone. The renderer re-binds
 its target on every exit, a raise included, so a failing node never
@@ -1401,7 +1401,7 @@ uv run hyperspace       # the render window and the control window
 ```
 
 Two windows open: the **render window** (pure output, for the projector
-or the glass; the mouse orbits, ⇧-drag or right-drag pans, scroll zooms
+or the glass; the mouse turns the target, ⇧-drag or right-drag pans, scroll zooms
 about the cursor) and the **control window** (the panel, the desk
 diagram, the cheat sheet). Keys work from both, and from every extra
 render output; while a text field in the panel is being typed into, keys
@@ -2278,7 +2278,7 @@ the key names is ignored.
 **Gamepad** (Xbox layout, Bluetooth or USB; `gamepad.py` keeps its own
 button map; the factory rows in `bindings.default.json`): A faces · Y
 lines · B points · X screen strokes · d-pad ↑↓ brightness, ← / → free ·
-BACK, held, the base chase (`deck.chase`, plan 52) · LB / RB previous / next shape · left stick orbit, its click
+BACK, held, the base chase (`deck.chase`, plan 52) · LB / RB previous / next shape · left stick turn, its click
 resets the camera · right stick ↕ zoom, ↔ the spin of the W planes, its
 click resets the 4D spin · LT / RT 4D depth out / in. START and Share, on a
 pad that has one, are free; Learn pad puts anything on them. Hold-to-save
@@ -2290,7 +2290,7 @@ anyone to trust this table: the pad at the top of the desk's column —
 the switch is on the SYSTEM page, off at every launch — every control
 where it sits on the device, lit where a row maps it and, once a unit is
 40 × 28 px, carrying what it does. A grey label is one of the six axes
-with no route on it, where the app's own hand is (orbit, zoom, the 4D
+with no route on it, where the app's own hand is (turn, zoom, the 4D
 spin, the depth); a bright one is a row of `bindings.json`. The live pad
 shows through it — a held button fills red, each stick sits in its well,
 each axis fills its lane — and the picture is the same with no pad
@@ -2373,7 +2373,7 @@ route's param, and the two readings and the swap: the panel's deck's. A pad on t
 deck moves no face and the details say so (`Panel.pad_reads_here`). Under `DIAL_WIDE`, the
 pane's width, a face has its legend under it. On the pad's picture (there and in the
 floating pad window) a stick a route reads as a dial shows its eight sectors in its well,
-and its X and Y read "Left dial · petal" in grey instead of the orbit they no longer
+and its X and Y read "Left dial · petal" in grey instead of the turn they no longer
 drive. SYSTEM keeps the sticks' feel, the meta controller's. With a Learn armed for the pad, a stick that already has a dial route learns the
 sector it points into.
 
@@ -2849,7 +2849,7 @@ Cmd+Z or Ctrl+Z undoes; with ⇧, redoes (`undo.py`). The footer says what
 it did ("undid Brightness 2.00× → 2.96×", "nothing to undo").
 
 **A step** is one gesture — a slider drag, a desk knob turn, a typed
-value, a toggle, a key or pad press that sets something, a mouse orbit,
+value, a toggle, a key or pad press that sets something, a mouse turn,
 an edit on ROUTING — or one replacing action: a loadable patch load by any road,
 a show load or new show, home, a module preset load or reset, a learn
 landing, an Unbind, a ×, Replace in the Replace / Keep prompt. Once a

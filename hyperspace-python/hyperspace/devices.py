@@ -516,8 +516,8 @@ class MidiDevice(Base):
             raise
         self.io.idle = idle
         if not hasattr(self.io.profile, "degrees_of_freedom"):
-            from .desk_shape import Shape
-            self.io.shape = Shape(e.get("port") or self.io.port_match, c.home)
+            from .desk_heard import HeardControls
+            self.io.heard = HeardControls(e.get("port") or self.io.port_match, c.home)
 
     def _primary(self) -> bool:
         table = self.table

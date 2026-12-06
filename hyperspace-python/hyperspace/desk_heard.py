@@ -3,7 +3,7 @@ profile declares none (`generic`).
 
 A profile that knows its device (`apc40`) lists its freedoms in code
 (`degrees_of_freedom`). A generic desk has no list until it is played: every CC it sends
-is heard here (`Shape.hear`), and a control is added once it has said what it is:
+is heard here (`HeardControls.hear`), and a control is added once it has said what it is:
 
   * CC n (n < 32) whose messages come back to back with CC n + 32's on the same channel
     is a 14-bit fader or knob, ``abs14`` on CC n (MIDI 1.0's pair, as `midi.heard_as`);
@@ -18,9 +18,9 @@ confirmed: node mode fills them in that order, so moving the desk's controls lef
 once gives a left-to-right map.
 
 **Where it is kept.** ``<home>/desk-shapes.json``, this Mac's, keyed by the port the entry
-names (the hardware, not the role: a role is a row address, a shape is what the box is).
+names (the hardware, not the role: a role is a row address, the heard controls are what the box is).
 Read once at open; every new control is merged into the file on a worker of its own, so the
-frame thread never waits on a disk. An entry with no port, or no home, keeps its shape for
+frame thread never waits on a disk. An entry with no port, or no home, keeps its controls for
 the run only.
 
 Imports nothing of the package but `sharedfile`.
@@ -43,7 +43,7 @@ MIN_DISTINCT = 3       # values an absolute control has sent by then (a button's
 KEEP = 16              # values held per control while it is undecided
 ABS, ABS14 = "abs", "abs14"
 
-_worker = Worker("desk shapes")
+_worker = Worker("heard desk controls")
 _lock = threading.Lock()
 
 
@@ -104,7 +104,7 @@ def _lsbs(controls: list[tuple[str, str]]) -> set[str]:
     return out
 
 
-class Shape:
+class HeardControls:
     """One desk's heard controls: `controls`, (bare source, op) in the order confirmed."""
 
     def __init__(self, port: str | None = None, home: Path | str | None = None):

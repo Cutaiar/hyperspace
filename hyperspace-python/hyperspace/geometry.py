@@ -442,8 +442,8 @@ def _antiprism(n: int) -> list[list[float]]:
 #
 # Recognizable 3D shapes built from polar curves r(θ), parametric curves
 # (x(t), y(t)), spherical functions r(θ, φ), and (u, v) surface patches.
-# They are 3D (Shape.dims == 3): every point sits at w = 0, and the W
-# planes leave them alone (view_angles) — nothing turns them through a
+# They are 3D (Form.dims == 3): every point sits at w = 0, and the W
+# planes leave them alone (drawn_angles) — nothing turns them through a
 # fourth dimension they do not have.
 #
 # Curved surfaces have no planar edge cycles for the polytope face
@@ -1230,14 +1230,14 @@ def _build_compound(layers) -> dict:
     return {"V": V, "E": E, "F": F, "layers": parts}
 
 
-# A shape is 4D or 3D (Shape.dims), honestly: a 4D shape has real
+# A shape is 4D or 3D (Form.dims), honestly: a 4D shape has real
 # w-extent and the W planes turn it through w; a 3D shape sits at w = 0
-# and the W planes do nothing to it (view_angles).
+# and the W planes do nothing to it (drawn_angles).
 DIMS = (3, 4)
 
 
 @dataclass(frozen=True)
-class Shape:
+class Form:
     name: str
     alias: str
     cells: int
@@ -1338,117 +1338,117 @@ def _kepler_layers() -> tuple:
     return tuple(out)
 
 
-def compound(name: str, alias: str, sym: str, layers: tuple, dims: int = 3) -> Shape:
-    """A Shape that is several shapes in one frame (Layer, _build_compound):
+def compound(name: str, alias: str, sym: str, layers: tuple, dims: int = 3) -> Form:
+    """A form that is several shapes in one frame (Layer, _build_compound):
     4D when any layer is."""
-    return Shape(name, alias, 0, sym, lambda: _build_compound(layers), dims=dims,
+    return Form(name, alias, 0, sym, lambda: _build_compound(layers), dims=dims,
                  family="Compound shapes", layers=layers)
 
 SHAPES = [
-    Shape("5-cell", "hypertetrahedron", 5, "{3,3,3}", _build_5cell, family="Regular polytopes"),
-    Shape("3,3-duoprism", "triangle × triangle", 6, "{3}×{3}", lambda: duoprism(3, 3),
+    Form("5-cell", "hypertetrahedron", 5, "{3,3,3}", _build_5cell, family="Regular polytopes"),
+    Form("3,3-duoprism", "triangle × triangle", 6, "{3}×{3}", lambda: duoprism(3, 3),
           family="Prisms and pyramids"),
-    Shape("Cubic pyramid", "hyperpyramid", 7, "({4,3}) ∨ •", _build_cubic_pyramid,
+    Form("Cubic pyramid", "hyperpyramid", 7, "({4,3}) ∨ •", _build_cubic_pyramid,
           family="Prisms and pyramids"),
-    Shape("Tesseract", "hypercube · hyperhexahedron", 8, "{4,3,3}", _build_tesseract,
+    Form("Tesseract", "hypercube · hyperhexahedron", 8, "{4,3,3}", _build_tesseract,
           family="Regular polytopes"),
-    Shape("Rectified 5-cell", "truncation series", 10, "r{3,3,3}", _build_rectified_5cell,
+    Form("Rectified 5-cell", "truncation series", 10, "r{3,3,3}", _build_rectified_5cell,
           family="5-cell family"),
-    Shape("4,8-duoprism", "square × octagon", 12, "{4}×{8}", lambda: duoprism(4, 8),
+    Form("4,8-duoprism", "square × octagon", 12, "{4}×{8}", lambda: duoprism(4, 8),
           family="Prisms and pyramids"),
-    Shape("6,6-duoprism", "hexagon × hexagon", 12, "{6}×{6}", lambda: duoprism(6, 6),
+    Form("6,6-duoprism", "hexagon × hexagon", 12, "{6}×{6}", lambda: duoprism(6, 6),
           family="Prisms and pyramids"),
-    Shape("16-cell", "hyperoctahedron", 16, "{3,3,4}", _build_16cell, family="Regular polytopes"),
-    Shape("10,10-duoprism", "decagon × decagon", 20, "{10}×{10}", lambda: duoprism(10, 10),
+    Form("16-cell", "hyperoctahedron", 16, "{3,3,4}", _build_16cell, family="Regular polytopes"),
+    Form("10,10-duoprism", "decagon × decagon", 20, "{10}×{10}", lambda: duoprism(10, 10),
           family="Prisms and pyramids"),
-    Shape("Icosahedral prism", "hyperprism", 22, "{3,5}×{ }", lambda: prism(icosa3()),
+    Form("Icosahedral prism", "hyperprism", 22, "{3,5}×{ }", lambda: prism(icosa3()),
           family="Prisms and pyramids"),
-    Shape("24-cell", "no 3D counterpart exists", 24, "{3,4,3}", _build_24cell,
+    Form("24-cell", "no 3D counterpart exists", 24, "{3,4,3}", _build_24cell,
           family="Regular polytopes"),
-    Shape("Truncated tesseract", "truncation series", 24, "t{4,3,3}", _build_trunc_tesseract,
+    Form("Truncated tesseract", "truncation series", 24, "t{4,3,3}", _build_trunc_tesseract,
           family="Tesseract family"),
-    Shape("12,12-duoprism", "dodecagon × dodecagon", 24, "{12}×{12}", lambda: duoprism(12, 12),
+    Form("12,12-duoprism", "dodecagon × dodecagon", 24, "{12}×{12}", lambda: duoprism(12, 12),
           family="Prisms and pyramids"),
-    Shape("Dodecahedral prism", "hyperprism", 32, "{5,3}×{ }", lambda: prism(dodeca3()),
+    Form("Dodecahedral prism", "hyperprism", 32, "{5,3}×{ }", lambda: prism(dodeca3()),
           family="Prisms and pyramids"),
-    Shape("20,20-duoprism", "icosagon × icosagon", 40, "{20}×{20}", lambda: duoprism(20, 20),
+    Form("20,20-duoprism", "icosagon × icosagon", 40, "{20}×{20}", lambda: duoprism(20, 20),
           family="Prisms and pyramids"),
-    Shape("120-cell", "hyperdodecahedron", 120, "{5,3,3}", _build_120cell,
+    Form("120-cell", "hyperdodecahedron", 120, "{5,3,3}", _build_120cell,
           family="Regular polytopes"),
-    Shape("600-cell", "hypericosahedron", 600, "{3,3,5}", _build_600cell,
+    Form("600-cell", "hypericosahedron", 600, "{3,3,5}", _build_600cell,
           family="Regular polytopes"),
-    Shape("Clifford torus", "flat torus on the 3-sphere", 0, "S¹ × S¹", lambda: duoprism(32, 16, True),
+    Form("Clifford torus", "flat torus on the 3-sphere", 0, "S¹ × S¹", lambda: duoprism(32, 16, True),
           family="Surfaces and fibrations"),
     # -------- 3D shapes from trig equations (appended: index is identity)
-    Shape("Heart", "classic heart curve, extruded", 0, "x=16 sin³t", _build_heart, dims=3, family="Surfaces"),
-    Shape("Star", "pentagram prism", 0, "{5/2} polar", _build_star, dims=3, family="Surfaces"),
-    Shape("Rose", "four-petal rose, extruded", 0, "r=cos 2θ", _build_rose, dims=3, family="Surfaces"),
-    Shape("Torus", "the donut", 0, "(R+r cos v)e^iu", _build_torus3, dims=3, family="Surfaces"),
-    Shape("Trefoil knot", "tube round a (2,3) torus knot", 0, "sin 3t · e^2it",
+    Form("Heart", "classic heart curve, extruded", 0, "x=16 sin³t", _build_heart, dims=3, family="Surfaces"),
+    Form("Star", "pentagram prism", 0, "{5/2} polar", _build_star, dims=3, family="Surfaces"),
+    Form("Rose", "four-petal rose, extruded", 0, "r=cos 2θ", _build_rose, dims=3, family="Surfaces"),
+    Form("Torus", "the donut", 0, "(R+r cos v)e^iu", _build_torus3, dims=3, family="Surfaces"),
+    Form("Trefoil knot", "tube round a (2,3) torus knot", 0, "sin 3t · e^2it",
           _build_trefoil, dims=3, family="Surfaces"),
-    Shape("Starfruit", "spherical star", 0, "r=1+½cos 5θ sin⁵φ",
+    Form("Starfruit", "spherical star", 0, "r=1+½cos 5θ sin⁵φ",
           _build_starfruit, dims=3, family="Surfaces"),
-    Shape("Möbius strip", "one-sided band", 0, "half-twist band",
+    Form("Möbius strip", "one-sided band", 0, "half-twist band",
           _build_mobius, dims=3, family="Surfaces"),
-    Shape("Klein bottle", "one-sided bottle, crossing itself", 0, "χ=0 · one side",
+    Form("Klein bottle", "one-sided bottle, crossing itself", 0, "χ=0 · one side",
           _build_klein, dims=3, family="Surfaces"),
     # -------- the catalog — closed 3D solids, toys, compound shapes
-    Shape("Tetrahedron", "Platonic · 4 triangles", 0, "{3,3}", _build_tetra,
+    Form("Tetrahedron", "Platonic · 4 triangles", 0, "{3,3}", _build_tetra,
           dims=3, family="Platonic solids"),
-    Shape("Cube", "Platonic · 6 squares", 0, "{4,3}", _build_cube, dims=3, family="Platonic solids"),
-    Shape("Octahedron", "Platonic · 8 triangles", 0, "{3,4}", _build_octa,
+    Form("Cube", "Platonic · 6 squares", 0, "{4,3}", _build_cube, dims=3, family="Platonic solids"),
+    Form("Octahedron", "Platonic · 8 triangles", 0, "{3,4}", _build_octa,
           dims=3, family="Platonic solids"),
-    Shape("Dodecahedron", "Platonic · 12 pentagons", 0, "{5,3}", _build_dodeca,
+    Form("Dodecahedron", "Platonic · 12 pentagons", 0, "{5,3}", _build_dodeca,
           dims=3, family="Platonic solids"),
-    Shape("Icosahedron", "Platonic · 20 triangles", 0, "{3,5}", _build_icosa,
+    Form("Icosahedron", "Platonic · 20 triangles", 0, "{3,5}", _build_icosa,
           dims=3, family="Platonic solids"),
-    Shape("Cuboctahedron", "Archimedean · 8 triangles, 6 squares", 0, "r{4,3}", _build_cuboct,
+    Form("Cuboctahedron", "Archimedean · 8 triangles, 6 squares", 0, "r{4,3}", _build_cuboct,
           dims=3, family="Archimedean solids"),
-    Shape("Truncated octahedron", "Archimedean · the space-filler", 0, "t{3,4}",
+    Form("Truncated octahedron", "Archimedean · the space-filler", 0, "t{3,4}",
           _build_trunc_oct, dims=3, family="Archimedean solids"),
-    Shape("Rhombicuboctahedron", "Archimedean · 8 triangles, 18 squares", 0, "rr{4,3}",
+    Form("Rhombicuboctahedron", "Archimedean · 8 triangles, 18 squares", 0, "rr{4,3}",
           _build_rhombicuboct, dims=3, family="Archimedean solids"),
-    Shape("Snub cube", "Archimedean · chiral, 38 faces", 0, "sr{4,3}", _build_snub_cube,
+    Form("Snub cube", "Archimedean · chiral, 38 faces", 0, "sr{4,3}", _build_snub_cube,
           dims=3, family="Archimedean solids"),
-    Shape("Icosidodecahedron", "Archimedean · 20 triangles, 12 pentagons", 0, "r{5,3}",
+    Form("Icosidodecahedron", "Archimedean · 20 triangles, 12 pentagons", 0, "r{5,3}",
           _build_icosidodeca, dims=3, family="Archimedean solids"),
-    Shape("Truncated icosahedron", "Archimedean · the football, C₆₀", 0, "t{3,5}",
+    Form("Truncated icosahedron", "Archimedean · the football, C₆₀", 0, "t{3,5}",
           _build_trunc_icosa, dims=3, family="Archimedean solids"),
-    Shape("Rhombic dodecahedron", "Catalan · 12 rhombi", 0, "V3.4.3.4", _build_rhombic_dodeca,
+    Form("Rhombic dodecahedron", "Catalan · 12 rhombi", 0, "V3.4.3.4", _build_rhombic_dodeca,
           dims=3, family="Catalan solids"),
-    Shape("Rhombic triacontahedron", "Catalan · 30 golden rhombi", 0, "V3.5.3.5",
+    Form("Rhombic triacontahedron", "Catalan · 30 golden rhombi", 0, "V3.5.3.5",
           _build_rhombic_triaconta, dims=3, family="Catalan solids"),
-    Shape("Small stellated dodecahedron", "Kepler–Poinsot · 12 points", 0, "{5/2,5}",
+    Form("Small stellated dodecahedron", "Kepler–Poinsot · 12 points", 0, "{5/2,5}",
           _build_small_stellated, dims=3, family="Star polyhedra"),
-    Shape("Great stellated dodecahedron", "Kepler–Poinsot · 20 points", 0, "{5/2,3}",
+    Form("Great stellated dodecahedron", "Kepler–Poinsot · 20 points", 0, "{5/2,3}",
           _build_great_stellated, dims=3, family="Star polyhedra"),
-    Shape("Moravian star", "spiked rhombicuboctahedron · 26 points", 0, "Herrnhut",
+    Form("Moravian star", "spiked rhombicuboctahedron · 26 points", 0, "Herrnhut",
           _build_moravian, dims=3, family="Star polyhedra"),
-    Shape("Starburst", "spiked icosahedron · 20 points", 0, "{3,5} + pyramids",
+    Form("Starburst", "spiked icosahedron · 20 points", 0, "{3,5} + pyramids",
           _build_starburst, dims=3, family="Star polyhedra"),
-    Shape("Stella octangula", "compound · two tetrahedra", 0, "2{3,3}", _build_stella,
+    Form("Stella octangula", "compound · two tetrahedra", 0, "2{3,3}", _build_stella,
           dims=3, family="Compounds"),
-    Shape("Five tetrahedra", "compound · chiral, in a dodecahedron", 0, "5{3,3}",
+    Form("Five tetrahedra", "compound · chiral, in a dodecahedron", 0, "5{3,3}",
           _build_five_tetra, dims=3, family="Compounds"),
-    Shape("Five cubes", "compound · in a dodecahedron", 0, "5{4,3}", _build_five_cubes,
+    Form("Five cubes", "compound · in a dodecahedron", 0, "5{4,3}", _build_five_cubes,
           dims=3, family="Compounds"),
-    Shape("Cube + octahedron", "compound · duals, edges crossing", 0, "{4,3}+{3,4}",
+    Form("Cube + octahedron", "compound · duals, edges crossing", 0, "{4,3}+{3,4}",
           _build_cube_octa, dims=3, family="Compounds"),
-    Shape("Dodecahedron + icosahedron", "compound · duals, edges crossing", 0, "{5,3}+{3,5}",
+    Form("Dodecahedron + icosahedron", "compound · duals, edges crossing", 0, "{5,3}+{3,5}",
           _build_dodeca_icosa, dims=3, family="Compounds"),
-    Shape("Hopf fibration", "4D · the 3-sphere in linked great circles", 0, "S³ → S²",
+    Form("Hopf fibration", "4D · the 3-sphere in linked great circles", 0, "S³ → S²",
           _build_hopf, family="Surfaces and fibrations"),
-    Shape("Armillary sphere", "celestial rings · tropics, ecliptic, colures", 0, "23.44°",
+    Form("Armillary sphere", "celestial rings · tropics, ecliptic, colures", 0, "23.44°",
           _build_armillary, dims=3, family="Mathematical toys"),
-    Shape("Geodesic sphere", "icosahedron, frequency 3", 0, "{3,5+}₃,₀", _build_geodesic,
+    Form("Geodesic sphere", "icosahedron, frequency 3", 0, "{3,5+}₃,₀", _build_geodesic,
           dims=3, family="Mathematical toys"),
-    Shape("Sierpinski tetrahedron", "fractal · 64 tetrahedra, dimension 2", 0, "level 3",
+    Form("Sierpinski tetrahedron", "fractal · 64 tetrahedra, dimension 2", 0, "level 3",
           _build_sierpinski, dims=3, family="Fractals"),
-    Shape("Lissajous knot", "curve · frequencies 3, 2, 7", 0, "cos(3t+.7), cos(2t+.2), cos 7t",
+    Form("Lissajous knot", "curve · frequencies 3, 2, 7", 0, "cos(3t+.7), cos(2t+.2), cos 7t",
           _build_lissajous, dims=3, family="Mathematical toys"),
-    Shape("Loxodrome", "curve · two rhumb lines, pole to pole", 0, "λ = ln tan(π/4+φ/2)/k",
+    Form("Loxodrome", "curve · two rhumb lines, pole to pole", 0, "λ = ln tan(π/4+φ/2)/k",
           _build_loxodrome, dims=3, family="Mathematical toys"),
-    Shape("Orbit", "curve · one great circle", 0, "S¹", _build_orbit, dims=3, family="Mathematical toys"),
+    Form("Orbit", "curve · one great circle", 0, "S¹", _build_orbit, dims=3, family="Mathematical toys"),
     # -------- compound shapes: several shapes in one frame (Layer), after the shapes
     # they name
     compound("Celestial tesseract", "compound · glome ⊃ tesseract ⊃ star", "S³ ⊃ {4,3,3} ⊃ {5/2,5}", (
@@ -1468,125 +1468,125 @@ SHAPES = [
     compound("Mysterium Cosmographicum", "compound · Kepler's nested solids, 1596",
           "♄ {4,3} ♃ {3,3} ♂ {5,3} ♁ {3,5} ♀ {3,4} ☿", _kepler_layers()),
     # -------- the polytope shortlist
-    Shape("Snub 24-cell", "the 600-cell less its 24-cell", 144, "s{3,4,3}", _build_snub_24cell,
+    Form("Snub 24-cell", "the 600-cell less its 24-cell", 144, "s{3,4,3}", _build_snub_24cell,
           family="24-cell family"),
-    Shape("Rectified 24-cell", "cuboctahedra and cubes", 48, "r{3,4,3}", _build_rectified_24cell,
+    Form("Rectified 24-cell", "cuboctahedra and cubes", 48, "r{3,4,3}", _build_rectified_24cell,
           family="24-cell family"),
-    Shape("Bitruncated 5-cell", "decachoron · ten truncated tetrahedra", 10, "2t{3,3,3}",
+    Form("Bitruncated 5-cell", "decachoron · ten truncated tetrahedra", 10, "2t{3,3,3}",
           _build_bitruncated_5cell, family="5-cell family"),
-    Shape("Omnitruncated 5-cell", "the 4D permutohedron", 30, "t0,1,2,3{3,3,3}",
+    Form("Omnitruncated 5-cell", "the 4D permutohedron", 30, "t0,1,2,3{3,3,3}",
           _build_omnitruncated_5cell, family="5-cell family"),
-    Shape("Grand antiprism", "the 600-cell less two orthogonal decagons", 320, "non-Wythoffian",
+    Form("Grand antiprism", "the 600-cell less two orthogonal decagons", 320, "non-Wythoffian",
           _build_grand_antiprism, family="600-cell family"),
-    Shape("Disphenoidal 288-cell", "dual of the bitruncated 24-cell", 288, "f{3,4,3}",
+    Form("Disphenoidal 288-cell", "dual of the bitruncated 24-cell", 288, "f{3,4,3}",
           _build_disphenoidal_288, family="Catalan duals"),
     # -------- the rest of the shortlist
-    Shape("Truncated 5-cell", "ten truncated tetrahedra and tetrahedra", 10, "t{3,3,3}",
+    Form("Truncated 5-cell", "ten truncated tetrahedra and tetrahedra", 10, "t{3,3,3}",
           _wythoff5((0, 1, 2, 2, 2)), family="5-cell family"),
-    Shape("Cantellated 5-cell", "cuboctahedra, octahedra, prisms", 20, "rr{3,3,3}",
+    Form("Cantellated 5-cell", "cuboctahedra, octahedra, prisms", 20, "rr{3,3,3}",
           _wythoff5((0, 1, 1, 2, 2)), family="5-cell family"),
-    Shape("Runcinated 5-cell", "tetrahedra and triangular prisms", 30, "t0,3{3,3,3}",
+    Form("Runcinated 5-cell", "tetrahedra and triangular prisms", 30, "t0,3{3,3,3}",
           _wythoff5((0, 1, 1, 1, 2)), family="5-cell family"),
-    Shape("Cantitruncated 5-cell", "truncated octahedra and tetrahedra", 20, "tr{3,3,3}",
+    Form("Cantitruncated 5-cell", "truncated octahedra and tetrahedra", 20, "tr{3,3,3}",
           _wythoff5((0, 1, 2, 3, 3)), family="5-cell family"),
-    Shape("Runcitruncated 5-cell", "cuboctahedra, prisms, truncated tetrahedra", 30,
+    Form("Runcitruncated 5-cell", "cuboctahedra, prisms, truncated tetrahedra", 30,
           "t0,1,3{3,3,3}", _wythoff5((0, 1, 2, 2, 3)), family="5-cell family"),
-    Shape("Rectified tesseract", "cuboctahedra and tetrahedra", 24, "r{4,3,3}",
+    Form("Rectified tesseract", "cuboctahedra and tetrahedra", 24, "r{4,3,3}",
           lambda: _expand_all([0, 1, 1, 1]), family="Tesseract family"),
-    Shape("Truncated 16-cell", "truncated tetrahedra and octahedra", 24, "t{3,3,4}",
+    Form("Truncated 16-cell", "truncated tetrahedra and octahedra", 24, "t{3,3,4}",
           lambda: _expand_all([0, 0, 1, 2]), family="Tesseract family"),
-    Shape("Cantellated tesseract", "rhombicuboctahedra, octahedra, prisms", 56, "rr{4,3,3}",
+    Form("Cantellated tesseract", "rhombicuboctahedra, octahedra, prisms", 56, "rr{4,3,3}",
           lambda: _expand_all([1, 1, 1 + R2, 1 + R2]), family="Tesseract family"),
-    Shape("Runcinated tesseract", "a cube lattice round a tesseract", 80, "t0,3{4,3,3}",
+    Form("Runcinated tesseract", "a cube lattice round a tesseract", 80, "t0,3{4,3,3}",
           lambda: _expand_all([1, 1, 1, 1 + R2]), family="Tesseract family"),
-    Shape("Bitruncated tesseract", "truncated octahedra, hexagons", 24, "2t{4,3,3}",
+    Form("Bitruncated tesseract", "truncated octahedra, hexagons", 24, "2t{4,3,3}",
           lambda: _expand_all([0, 1, 2, 2]), family="Tesseract family"),
-    Shape("Cantitruncated tesseract", "great rhombicuboctahedra and more", 56, "tr{4,3,3}",
+    Form("Cantitruncated tesseract", "great rhombicuboctahedra and more", 56, "tr{4,3,3}",
           lambda: _expand_all([1, 1 + R2, 1 + 2 * R2, 1 + 2 * R2]), family="Tesseract family"),
-    Shape("Runcitruncated tesseract", "truncated cubes, prisms, cuboctahedra", 80,
+    Form("Runcitruncated tesseract", "truncated cubes, prisms, cuboctahedra", 80,
           "t0,1,3{4,3,3}", lambda: _expand_all([1, 1 + R2, 1 + R2, 1 + 2 * R2]),
           family="Tesseract family"),
-    Shape("Runcitruncated 16-cell", "rhombicuboctahedra, truncated tetrahedra", 80,
+    Form("Runcitruncated 16-cell", "rhombicuboctahedra, truncated tetrahedra", 80,
           "t0,1,3{3,3,4}", lambda: _expand_all([1, 1, 1 + R2, 1 + 2 * R2]),
           family="Tesseract family"),
-    Shape("Omnitruncated tesseract", "the tesseract's every truncation", 80, "t0,1,2,3{4,3,3}",
+    Form("Omnitruncated tesseract", "the tesseract's every truncation", 80, "t0,1,2,3{4,3,3}",
           lambda: _expand_all([1, 1 + R2, 1 + 2 * R2, 1 + 3 * R2]), family="Tesseract family"),
-    Shape("Truncated 24-cell", "truncated octahedra and cubes", 48, "t{3,4,3}",
+    Form("Truncated 24-cell", "truncated octahedra and cubes", 48, "t{3,4,3}",
           lambda: _expand_all([0, 1, 2, 3]), family="24-cell family"),
-    Shape("Cantellated 24-cell", "rhombicuboctahedra, cuboctahedra, prisms", 144, "rr{3,4,3}",
+    Form("Cantellated 24-cell", "rhombicuboctahedra, cuboctahedra, prisms", 144, "rr{3,4,3}",
           lambda: _expand_all([1, 1, 1 + R2, 3 + R2], [0, 2, 2 + R2, 2 + R2]),
           family="24-cell family"),
-    Shape("Runcinated 24-cell", "octahedra and triangular prisms", 240, "t0,3{3,4,3}",
+    Form("Runcinated 24-cell", "octahedra and triangular prisms", 240, "t0,3{3,4,3}",
           lambda: _expand_all([0, 0, R2, 2 + R2], [1, 1, 1 + R2, 1 + R2]),
           family="24-cell family"),
-    Shape("Bitruncated 24-cell", "48 truncated cubes", 48, "2t{3,4,3}",
+    Form("Bitruncated 24-cell", "48 truncated cubes", 48, "2t{3,4,3}",
           lambda: _expand_all([1, 1 + R2, 1 + R2, 3 + 2 * R2], [0, 2 + R2, 2 + R2, 2 + 2 * R2]),
           family="24-cell family"),
-    Shape("Cantitruncated 24-cell", "great rhombicuboctahedra, truncated cubes", 144,
+    Form("Cantitruncated 24-cell", "great rhombicuboctahedra, truncated cubes", 144,
           "tr{3,4,3}", lambda: _expand_all([1, 1 + R2, 1 + 2 * R2, 3 + 3 * R2],
                                              [0, 2 + R2, 2 + 2 * R2, 2 + 3 * R2]),
           family="24-cell family"),
-    Shape("Rectified 600-cell", "icosahedra and octahedra · faces take seconds", 720, "r{3,3,5}",
+    Form("Rectified 600-cell", "icosahedra and octahedra · faces take seconds", 720, "r{3,3,5}",
           _build_rectified_600cell, family="600-cell family"),
-    Shape("Dual runcinated 5-cell", "60 rhombi on two radii", 20, "dual t0,3{3,3,3}",
+    Form("Dual runcinated 5-cell", "60 rhombi on two radii", 20, "dual t0,3{3,3,3}",
           _build_dual_runcinated_5cell, family="Catalan duals"),
-    Shape("Grand 600-cell", "star · 600 tetrahedra through the middle", 600, "{3,3,5/2}",
+    Form("Grand 600-cell", "star · 600 tetrahedra through the middle", 600, "{3,3,5/2}",
           lambda: _star(_build_600cell()["V"], 4, 3), family="Star polychora"),
-    Shape("Great 120-cell", "star · the 600-cell's edges, pentagon faces", 120, "{5,5/2,5}",
+    Form("Great 120-cell", "star · the 600-cell's edges, pentagon faces", 120, "{5,5/2,5}",
           lambda: _star(_build_600cell()["V"], 0, 5), family="Star polychora"),
-    Shape("Small stellated 120-cell", "star · lines only: pentagram faces", 120, "{5/2,5,3}",
+    Form("Small stellated 120-cell", "star · lines only: pentagram faces", 120, "{5/2,5,3}",
           lambda: _star(_build_600cell()["V"], 1), family="Star polychora"),
-    Shape("Great grand stellated 120-cell", "star · lines only: pentagram faces", 120,
+    Form("Great grand stellated 120-cell", "star · lines only: pentagram faces", 120,
           "{5/2,3,3}", lambda: _star(_build_120cell()["V"], 24), family="Star polychora"),
-    Shape("3,4-duoprism", "triangle × square", 7, "{3}×{4}", lambda: duoprism(3, 4),
+    Form("3,4-duoprism", "triangle × square", 7, "{3}×{4}", lambda: duoprism(3, 4),
           family="Prisms and pyramids"),
-    Shape("5,5-duoprism", "pentagon × pentagon", 10, "{5}×{5}", lambda: duoprism(5, 5),
+    Form("5,5-duoprism", "pentagon × pentagon", 10, "{5}×{5}", lambda: duoprism(5, 5),
           family="Prisms and pyramids"),
-    Shape("3,8-duoprism", "triangle × octagon", 11, "{3}×{8}", lambda: duoprism(3, 8),
+    Form("3,8-duoprism", "triangle × octagon", 11, "{3}×{8}", lambda: duoprism(3, 8),
           family="Prisms and pyramids"),
-    Shape("5,10-duoprism", "pentagon × decagon", 15, "{5}×{10}", lambda: duoprism(5, 10),
+    Form("5,10-duoprism", "pentagon × decagon", 15, "{5}×{10}", lambda: duoprism(5, 10),
           family="Prisms and pyramids"),
-    Shape("8,8-duoprism", "octagon × octagon", 16, "{8}×{8}", lambda: duoprism(8, 8),
+    Form("8,8-duoprism", "octagon × octagon", 16, "{8}×{8}", lambda: duoprism(8, 8),
           family="Prisms and pyramids"),
-    Shape("Pentagonal antiprism prism", "hyperprism", 14, "s{2,10}×{ }",
+    Form("Pentagonal antiprism prism", "hyperprism", 14, "s{2,10}×{ }",
           lambda: prism(_antiprism(5)), family="Prisms and pyramids"),
-    Shape("Heptagonal antiprism prism", "hyperprism", 18, "s{2,14}×{ }",
+    Form("Heptagonal antiprism prism", "hyperprism", 18, "s{2,14}×{ }",
           lambda: prism(_antiprism(7)), family="Prisms and pyramids"),
-    Shape("Octagonal antiprism prism", "hyperprism", 20, "s{2,16}×{ }",
+    Form("Octagonal antiprism prism", "hyperprism", 20, "s{2,16}×{ }",
           lambda: prism(_antiprism(8)), family="Prisms and pyramids"),
-    Shape("Icosidodecahedral prism", "hyperprism", 34, "r{5,3}×{ }",
+    Form("Icosidodecahedral prism", "hyperprism", 34, "r{5,3}×{ }",
           lambda: prism(perm3([0, 0, PHI], "even") + perm3([0.5, PHI / 2, PH2 / 2], "even")),
           family="Prisms and pyramids"),
-    Shape("Truncated icosahedral prism", "hyperprism", 34, "t{3,5}×{ }",
+    Form("Truncated icosahedral prism", "hyperprism", 34, "t{3,5}×{ }",
           lambda: prism([v[:3] for v in _build_trunc_icosa()["V"]]),
           family="Prisms and pyramids"),
     # -------- vector marks: a subject drawn from an SVG (appended: index is
     # identity)
-    Shape("Flow mark", "vector · the Wispr Flow mark, five stadia", 0, "5 ⊂⊃ · SVG",
+    Form("Flow mark", "vector · the Wispr Flow mark, five stadia", 0, "5 ⊂⊃ · SVG",
           _build_flow_mark, dims=3, family="Vector marks"),
-    Shape("Flow capsules", "vector · the Flow mark's bars as capsules", 0, "5 ⊂⊃ × S¹",
+    Form("Flow capsules", "vector · the Flow mark's bars as capsules", 0, "5 ⊂⊃ × S¹",
           _build_flow_capsules, dims=3, family="Vector marks"),
     # -------- fractals (fractal.py): shapes made of copies of themselves,
     # drawn for the frame and zoomed into forever; what is built here is
     # the first levels, for a thumbnail and the catalog
-    Shape("Octahedron flake", "fractal · 6 at ½, dimension 2.58", 0, "ln 6 / ln 2",
+    Form("Octahedron flake", "fractal · 6 at ½, dimension 2.58", 0, "ln 6 / ln 2",
           lambda: _build_fractal("Octahedron flake", 2), dims=3, family="Fractals"),
-    Shape("Menger sponge", "fractal · 20 at ⅓, dimension 2.73", 0, "ln 20 / ln 3",
+    Form("Menger sponge", "fractal · 20 at ⅓, dimension 2.73", 0, "ln 20 / ln 3",
           lambda: _build_fractal("Menger sponge", 2), dims=3, family="Fractals"),
-    Shape("Cantor dust", "fractal · 8 at ⅓, dimension 1.89", 0, "ln 8 / ln 3",
+    Form("Cantor dust", "fractal · 8 at ⅓, dimension 1.89", 0, "ln 8 / ln 3",
           lambda: _build_fractal("Cantor dust", 2), dims=3, family="Fractals"),
-    Shape("Vicsek cross", "fractal · 7 at ⅓, dimension 1.77", 0, "ln 7 / ln 3",
+    Form("Vicsek cross", "fractal · 7 at ⅓, dimension 1.77", 0, "ln 7 / ln 3",
           lambda: _build_fractal("Vicsek cross", 2), dims=3, family="Fractals"),
-    Shape("Icosahedron flake", "fractal · 12 at 1/(1+φ), dimension 2.58", 0, "ln 12 / ln (1+φ)",
+    Form("Icosahedron flake", "fractal · 12 at 1/(1+φ), dimension 2.58", 0, "ln 12 / ln (1+φ)",
           lambda: _build_fractal("Icosahedron flake", 1), dims=3, family="Fractals"),
-    Shape("Sierpinski 5-cell", "4D fractal · 5 at ½, dimension 2.32", 0, "ln 5 / ln 2",
+    Form("Sierpinski 5-cell", "4D fractal · 5 at ½, dimension 2.32", 0, "ln 5 / ln 2",
           lambda: _build_fractal("Sierpinski 5-cell", 2), family="4D fractals"),
-    Shape("4D Cantor dust", "4D fractal · 16 at ⅓, dimension 2.52", 0, "ln 16 / ln 3",
+    Form("4D Cantor dust", "4D fractal · 16 at ⅓, dimension 2.52", 0, "ln 16 / ln 3",
           lambda: _build_fractal("4D Cantor dust", 1), family="4D fractals"),
-    Shape("4D Vicsek cross", "4D fractal · 9 at ⅓, dimension 2", 0, "ln 9 / ln 3",
+    Form("4D Vicsek cross", "4D fractal · 9 at ⅓, dimension 2", 0, "ln 9 / ln 3",
           lambda: _build_fractal("4D Vicsek cross", 2), family="4D fractals"),
     # -------- a uniform star polyhedron (appended after the fractals: index is identity)
-    Shape("Snub icosidodecadodecahedron", "uniform star · chiral, from the plastic number", 0,
+    Form("Snub icosidodecadodecahedron", "uniform star · chiral, from the plastic number", 0,
           "| 5/3 3 5", _build_snub_icosidodecadodeca, dims=3, family="Star polyhedra"),
 ]
 
@@ -1723,7 +1723,7 @@ def rotate4(V: np.ndarray, ang) -> np.ndarray:
 
 
 def is_3d(i: int) -> bool:
-    """Whether shape i is 3D (Shape.dims == 3): w = 0, no W planes."""
+    """Whether shape i is 3D (Form.dims == 3): w = 0, no W planes."""
     return SHAPES[i].dims == 3
 
 
@@ -1756,7 +1756,7 @@ def pose_angles(R) -> list[float]:
     return [a + 0.0 for a in (a1, a2, a3, a4, a5, a6)]     # (no −0.0 in a file)
 
 
-def view_angles(i: int, ang, flat: bool = False):
+def drawn_angles(i: int, ang, flat: bool = False):
     """The angles shape i is drawn at. A 3D shape takes the view's 3D
     angles and 0 in every W plane: the W planes would turn it through a w
     it does not have, so whatever drives them does nothing to it. A 4D
@@ -2163,7 +2163,7 @@ def project_h(
 # ------------------------------------------------------------ the camera path
 #
 # The renderer's path is not project_h: the CPU takes a
-# vertex to 3D (`world_points`: rotate4, the 4D divide, the turn of the
+# vertex to 3D (`model_points`: rotate4, the 4D divide, the turn of the
 # shape's pose) and the GPU takes it on to the clip through two 4×4s — the
 # rest of the shape's world pose (`posed_model`: its scale about the world
 # origin, its position and the world's offset on it) and the scene's camera (`eye_matrix`:
@@ -2187,7 +2187,7 @@ EYE_FAR = 1000.0                     # the scene's depth test, nothing the pictu
 PAN_REF_PX = SCALE * 1080.0
 
 
-def world_points(V: np.ndarray, ang, yaw: float, pitch: float, d4: float = 2.6):
+def model_points(V: np.ndarray, ang, yaw: float, pitch: float, d4: float = 2.6):
     """The CPU's half of the camera path: (P, div4, w) — P (n, 3) the
     vertices after the 4D tumble, the 4D divide and the yaw/pitch
     turntable (x right, y up, z toward the eye), in the shape's own units
@@ -2202,7 +2202,7 @@ def world_points(V: np.ndarray, ang, yaw: float, pitch: float, d4: float = 2.6):
 
 def turned_depth(i: int, P: np.ndarray, pd: np.ndarray, offset=None,
                  back=None) -> np.ndarray:
-    """`shape_world`'s depth cue `pd` for shape i with the world's offset (a 4×4,
+    """`shape_model`'s depth cue `pd` for shape i with the world's offset (a 4×4,
     `world.aligned`; None the identity) turning it, seen by a
     camera whose back axis is `back` (a world direction, `camera_axes`; None
     the default camera's +z): a 3D shape's vertices (each 3D layer's, in a
@@ -2229,7 +2229,7 @@ def posed_model(pose=None, offset=None) -> np.ndarray:
     """A geometry's world transform as the scene pass takes it, 4×4 (column
     vectors), from its pose (a `world.Pose`; None the identity): scale
     about the world origin, then move to its position — not its turn, which
-    the CPU has already given the points (`world_points`, the pose's
+    the CPU has already given the points (`model_points`, the pose's
     orientation read as `yaw` and `pitch`) — then `offset`, the world's
     offset on it in the world's axes about its position (a 4×4,
     `world.aligned`; None nothing). With no offset the matrix is the
@@ -2282,7 +2282,7 @@ def eye_project(V: np.ndarray, ang, yaw: float, pitch: float, d4: float = 2.6,
     `pose` and `fov` are the camera's. `dtype=np.float32` does the GPU's
     arithmetic (positions and the matrix in float32). With the default eye
     and no place it is project_h's (px, py)."""
-    P, _, _ = world_points(V, ang, yaw, pitch, d4)
+    P, _, _ = model_points(V, ang, yaw, pitch, d4)
     mvp = (eye_matrix(w, h, pose, fov) @ posed_model(place, offset)).astype(dtype)
     q = np.concatenate([P, np.ones((len(P), 1))], axis=1).astype(dtype)
     c = q @ mvp.T
@@ -2344,7 +2344,7 @@ def spin_keys(i: int) -> tuple[tuple[float, bool], ...]:
 
 
 def turned_points(V: np.ndarray, spin, turn=None, d4: float = 2.6):
-    """`world_points` by matrices: (P, div4, w) — `V` turned by the 4×4
+    """`model_points` by matrices: (P, div4, w) — `V` turned by the 4×4
     `spin` (column vectors), divided down to 3D by the 4D eye at `d4`, then
     turned by the 3×3 `turn` (the pose's orientation; None none)."""
     v = np.asarray(V, dtype=np.float64) @ np.asarray(spin, dtype=np.float64).T
@@ -2362,7 +2362,7 @@ def _parts(i: int):
         yield a, b, j, f, (g["V"][a:b] if "layers" in g else g["V"])
 
 
-def shape_world(i: int, spin, turn=None, d4: float = 2.6
+def shape_model(i: int, spin, turn=None, d4: float = 2.6
                 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """What the renderer draws shape i at, on the camera path: (P, div4, pd)
     as `turned_points` gives them, each part turned by `spin(f, flat)` (a
@@ -2385,11 +2385,11 @@ def shape_world(i: int, spin, turn=None, d4: float = 2.6
     return P, div4, pd
 
 
-def shape_view(i: int, spin, turn=None, d4: float = 2.6, w: int = 1200, h: int = 800
+def shape_screen(i: int, spin, turn=None, d4: float = 2.6, w: int = 1200, h: int = 800
                ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """`shape_world` through project_h's 3D divide: (px, py, pd, wc) in
+    """`shape_model` through project_h's 3D divide: (px, py, pd, wc) in
     logical pixels of a (w, h) picture, wc the two divisors' product."""
-    P, div4, pd = shape_world(i, spin, turn, d4)
+    P, div4, pd = shape_model(i, spin, turn, d4)
     div3 = CAM3 - P[:, 2] * 0.9
     k2 = CAM3 / div3
     scale = min(w, h) * 0.30
@@ -2397,9 +2397,9 @@ def shape_view(i: int, spin, turn=None, d4: float = 2.6, w: int = 1200, h: int =
 
 
 def angles_spin(ang):
-    """A `shape_world` spin of plane angles `ang`: every part at
+    """A `shape_model` spin of plane angles `ang`: every part at
     `rot_matrix` of its fraction of them, a 3D part's W planes left out
-    (`view_angles`) — the angle form's turn, for tools and tests that pose
+    (`drawn_angles`) — the angle form's turn, for tools and tests that pose
     a shape by angles."""
     return lambda f, flat: rot_matrix([float(a) * f for a in
                                        (list(ang[:3]) + [0.0] * 3 if flat else ang)])
@@ -2456,7 +2456,7 @@ def _sweep(i: int, plane: str, steps: int, pose, d4: float, measure) -> np.ndarr
     for k in range(steps):
         ang = list(base)
         ang[p] = 2 * math.pi * k / steps
-        out[k] = measure(V, project3(V, view_angles(i, ang), d4))
+        out[k] = measure(V, project3(V, drawn_angles(i, ang), d4))
     return out
 
 
@@ -2464,7 +2464,7 @@ def sweep_ratios(i: int, plane: str, steps: int = 72, pose=None,
                  d4: float = 2.6) -> np.ndarray:
     """volume_ratio of shape i at each of `steps` angles round one full
     turn of `plane`, the other planes held at `pose` (0 when None). Drawn
-    as the renderer draws it, through view_angles."""
+    as the renderer draws it, through drawn_angles."""
     return _sweep(i, plane, steps, pose, d4, lambda V, P: volume_ratio(P))
 
 

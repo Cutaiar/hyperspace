@@ -443,12 +443,12 @@ def test_a_compound_shape_turns_each_layer_at_its_own_angles():
     i = BY_NAME["Celestial tesseract"]
     g = G.geom(i)
     ang, yaw, pitch = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3], 0.4, 0.25
-    px, py, pd, _ = G.shape_view(i, G.angles_spin(ang), G.turn_matrix(yaw, pitch))
+    px, py, pd, _ = G.shape_screen(i, G.angles_spin(ang), G.turn_matrix(yaw, pitch))
     s = ShapeState.at(form=i, ang=ang, yaw=yaw, pitch=pitch)
-    for got, want in zip(G.shape_view(i, s.spin_matrix, s.turn()), (px, py, pd)):
+    for got, want in zip(G.shape_screen(i, s.spin_matrix, s.turn()), (px, py, pd)):
         assert np.allclose(got, want)          # the spin set by angles: each layer its own
     for a, b, j, spin in g["layers"]:
-        la = [x * spin for x in G.view_angles(j, ang)]
+        la = [x * spin for x in G.drawn_angles(j, ang)]
         qx, qy, qd, _ = G.project_h(g["V"][a:b], la, yaw, pitch)
         assert np.allclose(px[a:b], qx) and np.allclose(py[a:b], qy)
         if G.is_3d(j):
@@ -457,16 +457,16 @@ def test_a_compound_shape_turns_each_layer_at_its_own_angles():
 
 
 def test_a_shape_that_is_not_a_compound_is_drawn_as_project_h():
-    # shape_view on one shape is project_h at view_angles, the depth cue
+    # shape_screen on one shape is project_h at drawn_angles, the depth cue
     # swapped for a 3D one: the parity oracle's path
     ang, yaw, pitch = [0.3, 0.1, 0.7, 0.2, 0.5, 0.9], 0.4, -0.2
     for i in (3, 18, 21, BY_NAME["Cube"]):
         V = G.geom(i)["V"]
-        a = G.view_angles(i, ang)
+        a = G.drawn_angles(i, ang)
         want = list(G.project_h(V, a, yaw, pitch))
         if G.is_3d(i):
             want[2] = G.view_depth(V, a, yaw, pitch)
-        for got, w in zip(G.shape_view(i, G.angles_spin(ang), G.turn_matrix(yaw, pitch)), want):
+        for got, w in zip(G.shape_screen(i, G.angles_spin(ang), G.turn_matrix(yaw, pitch)), want):
             assert np.allclose(got, w, rtol=1e-12, atol=1e-9)
 
 
@@ -486,11 +486,11 @@ def test_a_shape_is_4d_or_3d_and_a_3d_one_sits_at_w_0():
         assert (G.geom(i)["V"][:, 3] == 0).all(), G.SHAPES[i].name
 
 
-def test_view_angles_drop_the_w_turns_only_for_a_3d_shape():
+def test_drawn_angles_drop_the_w_turns_only_for_a_3d_shape():
     ang = [0.3, 0.1, 0.7, 0.2, 0.5, 0.9]
     for i in FOUR_D:
-        assert G.view_angles(i, ang) is ang
-    out = G.view_angles(HEART, ang)
+        assert G.drawn_angles(i, ang) is ang
+    out = G.drawn_angles(HEART, ang)
     assert out == [0.3, 0.1, 0.7, 0.0, 0.0, 0.0]
     assert ang == [0.3, 0.1, 0.7, 0.2, 0.5, 0.9], "the view's angles are never written"
     # turned in a W plane alone it is where it was, whatever the angle
@@ -499,7 +499,7 @@ def test_view_angles_drop_the_w_turns_only_for_a_3d_shape():
         for p in (3, 4, 5):
             ang = [0.0] * 6
             ang[p] = a
-            assert np.array_equal(G.rotate4(V, G.view_angles(HEART, ang)), V)
+            assert np.array_equal(G.rotate4(V, G.drawn_angles(HEART, ang)), V)
 
 
 @pytest.mark.slow
@@ -594,7 +594,7 @@ def test_the_provider_gives_a_fixed_shape_what_draw_shape_made(i):
     byte for byte, from the same calls."""
     s = shape_of(_turned(i))
     sf = shapeframe.frame(s, WD, HT)
-    P, w4, pd = G.shape_world(i, s.spin_matrix, s.turn(), d4=s.depth4)
+    P, w4, pd = G.shape_model(i, s.spin_matrix, s.turn(), d4=s.depth4)
     g = G.geom(i)
     assert sf.g is g
     assert np.array_equal(sf.P, P) and np.array_equal(sf.w4, w4) and np.array_equal(sf.pd, pd)

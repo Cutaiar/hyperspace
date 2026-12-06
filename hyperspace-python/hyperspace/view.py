@@ -548,7 +548,7 @@ class Placed:
 
     def turn(self) -> np.ndarray:
         """Its orientation as a 3×3 (column vectors), as the CPU turns its
-        points after the 4D divide (`geometry.world_points`)."""
+        points after the 4D divide (`geometry.model_points`)."""
         return rot3(self.pose.ql)
 
 
@@ -598,7 +598,7 @@ class InstancesState:
     lattices, cubic, bcc, fcc, hcp, hex prism, diamond), `fit` fitted to the
     screen whole, `spacing` the neighbours' distance in cells, `perspective`
     a 3D lattice's own (0 flat … 1 deep), and moving by `motion` (0 still,
-    1 orbit, 2 wave, 3 ripple) `amplitude` of a cell at `rate` rad/s.
+    1 circle, 2 wave, 3 ripple) `amplitude` of a cell at `rate` rad/s.
     `phase` is the motion's phase, `rate` integrated by the host
     (`ViewState.integrate`), so a step on the rate changes how fast the
     field moves and never where it is. A fresh one is one copy, still: the
@@ -1072,7 +1072,7 @@ class PatternState:
     (`pattern.<n>.mod.<k>`, 1.0 the un-driven look), and the media layer over
     the pattern — the picture wired into `pattern.<n>.media` — at `media_alpha`,
     `media_scale` wide (face-UV units: the face spans 1.0), moving on the
-    path `media_path` (0 still, 1 orbit, 2 figure-8, 3 sway:
+    path `media_path` (0 still, 1 circle, 2 figure-8, 3 sway:
     `params.MEDIA_PATHS`) `media_amp` from the face centre at `media_rate`
     rad/s. `media_phase` is the path's phase, `media_rate` integrated by the
     host (`ViewState.integrate`): no param, never saved. A value, never a

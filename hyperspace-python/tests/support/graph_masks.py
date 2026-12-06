@@ -6,7 +6,7 @@ from __future__ import annotations
 import numpy as np
 
 from hyperspace import graph as G
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from support.graph_faces import _fbo, _px, _rgba
 from support.graph_resize import FACTORY_FRAME
 from support.graph_wired import wired
@@ -18,7 +18,7 @@ OUT = [("channel.a", "matte.1.image"), ("matte.1", "output.2.image")]
 
 
 def _views(n=2, size=(64, 48)):
-    return [View(Switches(), size) for _ in range(n)]
+    return [OutputDraw(Switches(), size) for _ in range(n)]
 
 
 def _renderer(ctx, media=None, pairs=OUT, nodes=(MATTE,)):
@@ -35,7 +35,7 @@ def _renderer(ctx, media=None, pairs=OUT, nodes=(MATTE,)):
 
 
 def _draw(ctx, r, s, size=SIZE, n=2):
-    vs = [View(Switches(), size, target=_fbo(ctx, *size)) for _ in range(n)]
+    vs = [OutputDraw(Switches(), size, target=_fbo(ctx, *size)) for _ in range(n)]
     r.draw_outputs(s, *size, 1.0, vs, t_now=2.0)
     assert ctx.error == "GL_NO_ERROR"
     return _px(vs[1].target)

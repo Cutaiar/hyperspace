@@ -1,7 +1,7 @@
 """moderngl renderer — port of the draw() pipeline of hyperspace.html.
 
 One camera: the CPU takes the shape to 3D
-(geometry.shape_world: per layer, world_points' rotate4, the 4D divide
+(geometry.shape_model: per layer, model_points' rotate4, the 4D divide
 and the turn of the shape's pose) and the vertex shaders take it to the clip
 through one shared 4×4, the eye (`u_vp`, geometry.eye_matrix, the scene's
 camera), after each copy's place in the shape's own frame (`in_inst`,
@@ -70,7 +70,7 @@ multiplies what is there — it draws nothing of its own, and at 1 it does
 not run.
 
 `Renderer.draw_outputs` shows that one frame on several outputs
-(`outputs.View`), each through its own mutes — the picture, the hands —
+(`outputs.OutputDraw`), each through its own mutes — the picture, the hands —
 and its own dim. The scene, the capture and the hands' layer run once a
 frame; each distinct picture an output shows once (its end, `Shown`);
 the picture, the hands over it and the dim once per output. `draw` is
@@ -185,10 +185,10 @@ from .media_tex import (
 from .outputs import (
     THUMB_PX,
     Handoff,
+    OutputDraw,
     Presenter,
     PreviewTextures,
     Switches,
-    View,
     capped,
     fit,
     thumb_size,
@@ -250,7 +250,7 @@ _UNSET = object()        # `_face_uniforms`: no media layer handed in
 
 # The camera path: the scene's vertices arrive in 3D — the
 # shape after the 4D tumble, the 4D divide and the turn of its pose
-# (geometry.shape_world) — and the vertex shaders place each copy (in_inst:
+# (geometry.shape_model) — and the vertex shaders place each copy (in_inst:
 # the point × the copy's scale + its centre, in the shape's own frame;
 # field.py) and take it to the clip through the rest of its world pose (u_model: its
 # scale and position, the world's offset on it) and the
@@ -1384,7 +1384,7 @@ def thumb_source(frame: Frame, name: str, how: str,
     if how in ("scene", "layer"):
         if how == "layer":
             layer = next((n for n in g.order if isinstance(n, HandsLayer)
-                          and n.inputs.get("geometry") is node), None)
+                          and n.inputs.get("hands") is node), None)
             if layer is not None:
                 return layer.image(frame)
         scene = next((n for n in g.order if isinstance(n, Scene)
@@ -2100,7 +2100,7 @@ class Renderer:
             raise RuntimeError("Renderer.draw: no framebuffer bound (call fbo.use())")
         vp = tuple(target.viewport)
         # one output: the default switches on the bound framebuffer
-        view = View(Switches(), (vp[2], vp[3]), target=target,
+        view = OutputDraw(Switches(), (vp[2], vp[3]), target=target,
                     bg_alpha=getattr(self, "bg_alpha", 1.0), viewport=vp)
         self.draw_outputs(s, w, h, dpr, [view], t_now)
         if view.exc is not None:
@@ -2108,7 +2108,7 @@ class Renderer:
             # were views — the frame finished, the dim ran, the target bound
             raise view.exc
 
-    def draw_outputs(self, s: ViewState, w: int, h: int, dpr: float, views: list[View],
+    def draw_outputs(self, s: ViewState, w: int, h: int, dpr: float, views: list[OutputDraw],
                      t_now: float | None = None) -> None:
         """One frame, a picture per output: `views[0]` is the
         first output — a framebuffer on this context; its rect sets the
@@ -2134,7 +2134,7 @@ class Renderer:
         once-a-frame passes included — binds `views[0].target` again with
         its rect and blending. `stats` says what ran.
 
-        Then each view's publishers (`View.publish`) are handed
+        Then each view's publishers (`OutputDraw.publish`) are handed
         its picture (`_publish`)."""
         if not views or views[0].target is None:
             raise RuntimeError("Renderer.draw_outputs: the first view needs a target "
@@ -2160,7 +2160,7 @@ class Renderer:
 
     # ---- the outputs published out ----
 
-    def _publish(self, views: list[View], t: float) -> None:
+    def _publish(self, views: list[OutputDraw], t: float) -> None:
         """Each view's publishers (media/publish.py) handed its picture, a
         texture of this context with GL's rows: a publish-only view's own
         target texture (an `outputs.Offscreen`'s), else a copy in its `tap`
@@ -2193,7 +2193,7 @@ class Renderer:
         if isinstance(stats, dict):
             stats["publish_errors"] = errors
 
-    def _published(self, v: View) -> moderngl.Texture | None:
+    def _published(self, v: OutputDraw) -> moderngl.Texture | None:
         """`v`'s picture as a texture (`_publish`), or None with none to give.
         A window's (output 1's or a presenter's) is its hand-off presented
         into its tap at the window's size under the render cap
@@ -2243,7 +2243,7 @@ class Renderer:
         return self._pass_timer().time(name)
 
     def _draw_frame(self, s: ViewState, w: int, h: int, dpr: float, t: float,
-                    views: list[View]) -> None:
+                    views: list[OutputDraw]) -> None:
         """draw_outputs()'s body: the frame's size under the
         render cap, the chain's clocks, then the render graph for these
         views — built from their switches, or the last frame's while they
@@ -2271,13 +2271,13 @@ class Renderer:
         dpr *= size[0] / full[0]
         target.viewport = vp
         # the chain's folder watch and ground, once a frame, before the
-        # graph: whether an effect is on steers the hands' readout and the
+        # graph: whether an effect is on steers the hands' guide and the
         # routes. An opaque ground keeps the whole chain at alpha 1
         fx = self.fx
         fx.tick()
         fx.opaque = getattr(self, "bg_alpha", 1.0) >= 1.0
         stats = {"ends": [], "chain_runs": 0, "direct": True,
-                 "effects": [], "layer": False, "readout": False,
+                 "effects": [], "layer": False, "split_guide": False,
                  "routes": [(None, False)] * len(views)}
         self.stats = stats
         # (the frame's view state, for what a node reads of it while the
@@ -2378,7 +2378,7 @@ class Renderer:
             target.use()
             self.ctx.viewport = vp
 
-    def _graph_for(self, views: list[View], s: ViewState | None = None) -> Graph:
+    def _graph_for(self, views: list[OutputDraw], s: ViewState | None = None) -> Graph:
         """The render graph for these views: the last one while their count
         and the wiring have not changed (`graph.graph_key`,
         `Renderer.wiring`), else one built from them (`graph.build_graph`;
@@ -2986,34 +2986,34 @@ class Renderer:
             got = cache[key] = self.ctx.sampler(repeat_x=False, repeat_y=False, filter=f)
         return got
 
-    def _compose(self, v: View, key: str | None, after: bool,
+    def _compose(self, v: OutputDraw, key: str | None, after: bool,
                  frames: dict[str, moderngl.Texture | None], failed: set[str],
-                 size: tuple[int, int], readout: moderngl.Texture | None = None,
+                 size: tuple[int, int], guide: moderngl.Texture | None = None,
                  lay=None, blend: str = "over", ghost: Ghost | None = None,
-                 readout_ghost: Ghost | None = None,
+                 guide_ghost: Ghost | None = None,
                  hands_tex: moderngl.Texture | None = None,
                  hands_alpha: float | None = None) -> None:
         """One view's picture: its end's frame (`key`, the end's name,
         `Shown`: `shown(lookback)` …; already there when it was drawn
-        direct; None, its ground), the hands over it in the same rect, the readout layer over
+        direct; None, its ground), the hands over it in the same rect, the guide layer over
         that when there is one, its dim. `lay(target, rect, opaque, flip)`
         lays the hands when the output's wiring is not plain over
         (add, depth-aware); a presenter's hand-off carries `blend` and
         honours add, and lays a depth-aware layer plain over (the depths
         stay in this context). `ghost` is the Ghost whose layer is laid
-        over and `readout_ghost` the one whose readout goes on (each hands
+        over and `guide_ghost` the one whose guide goes on (each hands
         node's own; None: no hands node's, nothing of it laid). `hands_tex`:
         the picture of the hands laid over when it is not the
         Ghost's own layer — an effect placed after the hands folds it — for
         a presenter's hand-off (a target view lays it through `lay`), at
         `hands_alpha` (the laid node's opacity; `ghost`'s when None); the
-        readout goes on at `readout_ghost`'s."""
+        guide goes on at `guide_ghost`'s."""
         ctx = self.ctx
         gh = ghost
-        rg = readout_ghost if readout_ghost is not None else gh
+        rg = guide_ghost if guide_ghost is not None else gh
         factor = clamp(getattr(self, "dim", 1.0) * float(v.switches.dim), 0.0, 1.0)
         # This output's mirror, its last step — the frame, the
-        # hands laid after and the readout, never the hands-through pass
+        # hands laid after and the guide, never the hands-through pass
         # (the graph's Composite node, inside the frame this flips whole)
         flip = (bool(getattr(v.switches, "flip_x", False)),
                 bool(getattr(v.switches, "flip_y", False)))
@@ -3028,10 +3028,10 @@ class Renderer:
             ix, iy, iw, ih = fit(size, (rw, rh))
             laid = hands_tex if hands_tex is not None else gh.tex if gh is not None else None
             v.handoff = Handoff(frame, size, (rx + ix, ry + iy, iw, ih),
-                                hands=laid if after else None, readout=readout,
+                                hands=laid if after else None, guide=guide,
                                 alpha=(float(hands_alpha) if hands_alpha is not None
                                        else float(gh.state.alpha) if gh is not None else 1.0),
-                                readout_alpha=(float(rg.state.alpha) if rg is not None
+                                guide_alpha=(float(rg.state.alpha) if rg is not None
                                                else 1.0),
                                 factor=factor,
                                 bg_alpha=float(v.bg_alpha), flip=flip,
@@ -3052,25 +3052,25 @@ class Renderer:
             self._show(tgt, rect, inner, frame, size, opaque, float(v.bg_alpha), flip)
         # the hands last, onto the target: no effect, echo or dream touches
         # them and the history (captured from the scene) never holds them
-        if after or readout is not None:
+        if after or guide is not None:
             try:
                 if after and lay is not None:
                     lay(tgt, inner, opaque, flip)
                 elif after and gh is not None:
                     gh.composite(tgt, inner, opaque=opaque, flip=flip)
-                if readout is not None and rg is not None:   # the guide and its labels
-                    rg.composite_readout(tgt, inner, opaque=opaque, flip=flip)
+                if guide is not None and rg is not None:   # its labels
+                    rg.composite_guide(tgt, inner, opaque=opaque, flip=flip)
             except Exception as e:  # noqa: BLE001 — the hands must not take the frame down
                 self._hands_failed(e, tgt, rect, ghost=gh if gh is not None else rg)
         # The poi's guide over the hands, on an output that shows
         # them (its hands switch mutes it too), never through the effects
-        guide = getattr(self, "poi_guide", None)
-        if guide is not None and guide.shown and bool(getattr(v.switches, "hands", True)):
+        pg = getattr(self, "poi_guide", None)
+        if pg is not None and pg.shown and bool(getattr(v.switches, "hands", True)):
             try:
-                guide.lay(tgt, inner, opaque=opaque, flip=flip)
+                pg.lay(tgt, inner, opaque=opaque, flip=flip)
             except Exception as e:  # noqa: BLE001
-                guide.shown = False
-                guide.error = f"poi guide: {type(e).__name__}: {e}"[:160]
+                pg.shown = False
+                pg.error = f"poi guide: {type(e).__name__}: {e}"[:160]
                 tgt.use()
                 ctx.viewport = rect
         # the deck fade: the other deck's finished picture for
@@ -3587,7 +3587,7 @@ class Renderer:
             ghosts.pop(name).release()
 
     @staticmethod
-    def _view_failed(v: View, what: str, e: Exception) -> None:
+    def _view_failed(v: OutputDraw, what: str, e: Exception) -> None:
         if not v.error:
             v.error, v.exc = f"{what}: {type(e).__name__}: {e}"[:160], e
 
@@ -3743,7 +3743,7 @@ class Renderer:
             # the layer's own path about the face centre — independent
             # of the instance-grid motion
             ph = float(ps.media_phase)    # media_rate integrated by the host
-            if ps.media_path == 1:      # orbit
+            if ps.media_path == 1:      # circle
                 ox, oy = math.cos(ph), math.sin(ph)
             elif ps.media_path == 2:    # figure-8
                 ox, oy = math.sin(ph), math.sin(2.0 * ph) * 0.5
@@ -4072,7 +4072,7 @@ class Renderer:
         for the one scene pass it wraps).
 
         The camera path: the CPU takes the shape to 3D
-        (`geometry.shape_world`), the GPU on to the clip through each
+        (`geometry.shape_model`), the GPU on to the clip through each
         copy's place in the shape's frame (its scale and centre: `_copies_of`,
         field.py), the shape's pose and the scene's camera (`camera`; None
         the current scene's, `camera_now`: `geometry.eye_matrix`). The
@@ -4471,7 +4471,7 @@ class Renderer:
         spec = wk.spec
         name = _fractal.name_of(spec)
         cd.meshes(spec, name)
-        cells = _fractal.instances(wk)
+        cells = _fractal.cell_rows(wk)
         cd.upload(cells)
         # colour adds up, unsorted; alpha composites as the pass's own blend
         add = ((moderngl.SRC_ALPHA, moderngl.ONE) + tuple(blend[2:]) if len(blend) == 4

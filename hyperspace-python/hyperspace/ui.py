@@ -127,7 +127,7 @@ SLIDER_MIN = 60.0   # a slider sharing a row in a narrow pane is never thinner
 FIELD_SLIDER_H = 20.0
 FIELD_ROW_H = 28.0
 FIELD_NOTCH = 3.0
-# the faders' shapes (`ui_fields.Shape`): a stepped control's ticks
+# the faders' marks (`ui_fields.FaderMarks`): a stepped control's ticks
 # are never closer than TICK_GAP (thinned past it), TICK_H tall under the
 # track; a drag within DETENT_PX of a bipolar or unity detent lands on it
 TICK_GAP = 6.0
@@ -985,7 +985,7 @@ def apply_style() -> None:
 
 # the corner key legend, in the spirit of the HTML's #keys overlay
 CHEATSHEET = [
-    ("drag", "orbit view"),
+    ("drag", "turn the target"),
     ("⇧drag", "pan (or right-drag)"),
     ("scroll", "zoom about cursor"),
     ("← →", "previous / next shape"),
@@ -1016,7 +1016,7 @@ CHEATSHEET = [
     ("pad BACK", "held: the base chase keeps what the sources moved"),
     ("LB / RB", "previous / next shape"),
     ("d-pad ↑ / ↓", "brightness"),
-    ("sticks", "orbit · zoom ↕ 4D spin ↔ — click resets each"),
+    ("sticks", "turn · zoom ↕ 4D spin ↔ — click resets each"),
     ("LT / RT", "4D depth out / in"),
     # any control ↔ any MIDI message, through the registry (midi.py)
     ("right-click", "a control: learn desk / hand / pad · unbind"),
@@ -1301,7 +1301,7 @@ class Panel:
                  persist=False, modulatable=False,
                  tip="The gamepad drawn over the desk, top-left: every control it sends, "
                      "lit where a row maps it and named with what it does. A grey label "
-                     "is the app's own hand on a free axis (orbit, zoom, the 4D spin).")
+                     "is the app's own hand on a free axis (turn, zoom, the 4D spin).")
         from . import ui_pad_views
         r.enum("ui.pad_view", "Pad view", lambda: self.__dict__.get("pad_view", 0),
                lambda i: setattr(self, "pad_view", int(i)), list(ui_pad_views.VIEW_LABELS),
@@ -1837,11 +1837,11 @@ class Panel:
         return min(g, usable) / 2 + 2.0
 
     def _origin(self, p: Param) -> float:
-        """Where the fill starts (the param's `ui_fields.Shape`) —
+        """Where the fill starts (the param's `ui_fields.FaderMarks`) —
         a bipolar param's zero, a unity param's 1, else the left end."""
         if p.kind is not Kind.CONTINUOUS:
             return 0.0
-        return ui_fields.shape_of(self, p).origin
+        return ui_fields.marks_of(self, p).origin
 
     def _track(self, draw, norm: float, origin: float = 0.0, steps: int = 0,
                knob: bool = True) -> tuple:

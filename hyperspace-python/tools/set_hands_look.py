@@ -196,8 +196,8 @@ def plan(path: Path, library: Path, effects, scratch: Path, *, file: str = "") -
     except (OSError, ValueError) as e:
         c.skipped = f"not read: {e}"
         return c
-    from hyperspace.patches import LOADABLE_SHAPE, shape_of
-    if not isinstance(doc, dict) or shape_of(doc) != LOADABLE_SHAPE:
+    from hyperspace.patches import LOADABLE_READING, reading_of
+    if not isinstance(doc, dict) or reading_of(doc) != LOADABLE_READING:
         c.skipped = "not a loadable patch"
         return c
     if doc.get("schema") != SAVE_SCHEMA:

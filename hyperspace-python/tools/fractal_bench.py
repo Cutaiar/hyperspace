@@ -7,7 +7,7 @@ Per case, the median over `--frames` frames of:
 - `walk`: wall ms of `fractal.walk` (the cull and the split; both paths);
 - `build`: wall ms of what each path makes of the walk on the CPU — the
   frame's geometry (`fractal.geometry_of`) sorted, the instance rows
-  (`fractal.instances`) additive;
+  (`fractal.cell_rows`) additive;
 - `draw`: wall ms of the whole `Renderer.draw_shape` (walk, build, the
   painter sort and the vertex packing, the GL calls), with the GPU waited
   on (`ctx.finish`) so the wall time is the frame's;
@@ -70,7 +70,7 @@ def bench(ctx, r: Renderer, fbo, s: ViewState, w: int, h: int, frames: int) -> d
         wk = fractal.walk(spec, s, w, h)
         t1 = time.perf_counter()
         if s.frac_additive:
-            fractal.instances(wk)
+            fractal.cell_rows(wk)
         else:
             fractal.geometry_of(wk)
         t2 = time.perf_counter()

@@ -9,7 +9,7 @@ from support.graph_wired import wired
 
 from hyperspace import graph as G
 from hyperspace import view
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.view import SHAPE, CutState, MatteState, ResizeState, ShapeState
 
 RESIZE = {"kind": "resize"}
@@ -25,7 +25,7 @@ def wired_renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values=N
     r.media = media
     st = r.fx.state
     if instances:
-        st.set_instances(instances)
+        st.set_node_counts(instances)
     for name, v in (values or {}).items():
         st.values[name if "." in name else f"{name}.1"].update(v)
     spec = G.read_graph(wired(*pairs, *FACTORY_FRAME, nodes=nodes), effects=set(st.specs))
@@ -35,7 +35,7 @@ def wired_renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values=N
 
 
 def resize_views(ctx, size, n=2):
-    return [View(Switches(), size, target=_fbo(ctx, *size)) for _ in range(n)]
+    return [OutputDraw(Switches(), size, target=_fbo(ctx, *size)) for _ in range(n)]
 
 
 def draw_frame(ctx, r, s, vs, size, k=0):
@@ -131,7 +131,7 @@ def cut_state(cut=None, matte=None, resize=None) -> view.ViewState:
 
 
 def cut_draw(ctx, r, s, size=SIZE, n=2):
-    vs = [View(Switches(), size, target=_fbo(ctx, *size)) for _ in range(n)]
+    vs = [OutputDraw(Switches(), size, target=_fbo(ctx, *size)) for _ in range(n)]
     r.draw_outputs(s, *size, 1.0, vs, t_now=2.0)
     assert ctx.error == "GL_NO_ERROR"
     return _px(vs[1].target)

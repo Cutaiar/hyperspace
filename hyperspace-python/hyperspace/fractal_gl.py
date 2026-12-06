@@ -1,7 +1,7 @@
 """A fractal's cells on the GPU: one mesh, drawn once per cell.
 
 `fractal.walk` decides on the CPU which cells are drawn and how strongly;
-`fractal.instances` makes one row a cell — its centre already in the view
+`fractal.cell_rows` makes one row a cell — its centre already in the view
 (4D, before the divide), its radius and its alpha. Here each kind of mesh
 (a split's new edges and new corners, the whole shape's outline, the solid's
 faces) is uploaded once per fractal, and the vertex shaders do the rest:
@@ -358,7 +358,7 @@ class CellDraw:
         return m
 
     def upload(self, rows: dict[str, np.ndarray]) -> None:
-        """This frame's instance rows (`fractal.instances`)."""
+        """This frame's cell rows (`fractal.cell_rows`)."""
         for k, buf in self.inst.items():
             a = np.ascontiguousarray(rows[k], dtype="f4")
             self.counts[k] = len(a)
@@ -408,7 +408,7 @@ class CellDraw:
 def probe(ctx: moderngl.Context, wk: fractal.Walk, X: np.ndarray,
           rows: np.ndarray) -> np.ndarray:
     """`FRAC_PLACE` of points X (n, 4, the shape's own frame) in each cell
-    of `rows` (`fractal.instances`'s), cell by cell, by transform feedback:
+    of `rows` (`fractal.cell_rows`'s), cell by cell, by transform feedback:
     (cells · n, 6) float32 — P, the divisor, the cue, the fade. What the
     parity test holds against `Walk.place`.
 

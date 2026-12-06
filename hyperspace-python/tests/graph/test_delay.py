@@ -28,7 +28,7 @@ from hyperspace import graph as G
 from hyperspace import media_tex
 from hyperspace.fx import FxState
 from hyperspace.media.frame import MediaFrame
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 
 from ._3 import (
     RESIZE,
@@ -80,12 +80,12 @@ STACKED = {"frame": "wired", "nodes": [{"kind": "delay"}, {"kind": "effect", "fi
 def _stacked_graph(sec):
     spec = G.read_graph(sec, effects={"trail"})
     assert not spec.notes, spec.notes
-    return G.build_graph([View(Switches(), (10, 10)), View(Switches(), (10, 10))],
+    return G.build_graph([OutputDraw(Switches(), (10, 10)), OutputDraw(Switches(), (10, 10))],
                          spec.wiring(), effects=("trail.1",))
 
 
 def _views(ctx, size, n=2):
-    return [View(Switches(), size, target=_fbo(ctx, *size)) for _ in range(n)]
+    return [OutputDraw(Switches(), size, target=_fbo(ctx, *size)) for _ in range(n)]
 
 
 def _mid(px):
@@ -113,7 +113,7 @@ def test_the_first_frame_and_a_frame_after_nothing_read_nothing(ctx):
     s = _faces()
     plain = _draw(ctx, _renderer(ctx), s)[0]
     r = _renderer(ctx, None, [("scene", "delay.1.image"), ("delay.1", "shape.1.faces")], DELAY)
-    vs = [View(Switches(), (160, 120), target=_fbo(ctx, 160, 120))]
+    vs = [OutputDraw(Switches(), (160, 120), target=_fbo(ctx, 160, 120))]
     (first,) = _frame(ctx, r, s, vs, (160, 120), 0)
     assert np.array_equal(first, plain)
     (second,) = _frame(ctx, r, s, vs, (160, 120), 0)
@@ -123,12 +123,12 @@ def test_the_first_frame_and_a_frame_after_nothing_read_nothing(ctx):
     # un-driven pattern (they read no pattern node)
     size, s = (160, 120), _faces()
     plain_r = _renderer(ctx, _media())
-    plain_vs = [View(Switches(), size, target=_fbo(ctx, *size))]
+    plain_vs = [OutputDraw(Switches(), size, target=_fbo(ctx, *size))]
     plain = [_frame(ctx, plain_r, s, plain_vs, size, k)[0] for k in range(4)]
     pairs = [("channel.a", "delay.1.image"), ("delay.1", "shape.1.faces")]
     still = Still(_rgba(16, 9))
     r = _renderer(ctx, _media(a=still), pairs, DELAY)
-    vs = [View(Switches(), size, target=_fbo(ctx, *size))]
+    vs = [OutputDraw(Switches(), size, target=_fbo(ctx, *size))]
     got = []
     for k in range(4):
         if k == 2:
@@ -147,7 +147,7 @@ def test_the_first_frame_and_a_frame_after_nothing_read_nothing(ctx):
 
 def test_the_delay_write_runs_once_after_its_readers_and_every_end():
     # after the delay and what reads it
-    vs = [View(Switches(), (64, 48))]
+    vs = [OutputDraw(Switches(), (64, 48))]
     spec = G.read_graph(frame_runs.over(frame_runs.section(), ("scene", "delay.1.image"),
                                         ("delay.1", "shape.1.faces"), nodes=DELAY))
     assert not spec.notes, spec.notes
@@ -394,7 +394,7 @@ def test_a_delay_is_read_fitted_by_cover_into_another_size(ctx):
                       values={"read": {"at": 0.0}, "line": {"angle": 1.5708}})
     s.nodes["resize.1"] = ResizeState(size=2, aspect=1)            # square
     for i in range(3):
-        vs = [View(Switches(), (64, 16), target=_fbo(ctx, 64, 16)) for _ in range(2)]
+        vs = [OutputDraw(Switches(), (64, 16), target=_fbo(ctx, 64, 16)) for _ in range(2)]
         r.draw_outputs(s, 64, 16, 1.0, vs, t_now=1.0 + i / 60)
     read, own = (_px(v.target) for v in vs)
     assert own[0, 32, 0] != own[15, 32, 0]                        # a ramp, not flat

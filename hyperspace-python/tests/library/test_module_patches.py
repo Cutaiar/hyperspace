@@ -233,12 +233,12 @@ def test_a_groups_folder_refuses_another_groups_patch_or_a_whole_patch(tmp_path)
                         ("number", "group is 3: the key names no param group")):
         with pytest.raises(LibraryError, match=words):
             lib.load("camera", name)
-    # `check` and `shape_of` read the key the same way: a `group` present but empty or not
+    # `check` and `reading_of` read the key the same way: a `group` present but empty or not
     # text names nothing, refused in one line whatever else the file holds
     canvas = patches.forward(json.loads(ACID_WASH.read_text()))
     for bad in ("", None, 3):
         doc = {**canvas, "group": bad}
-        assert patches.shape_of(doc) == patches.GROUP_SHAPE
+        assert patches.reading_of(doc) == patches.GROUP_READING
         assert patches.check(doc) == [patches.GROUP_EMPTY_WORDS.format(value=bad)]
         assert not patches.names_group(doc)
 

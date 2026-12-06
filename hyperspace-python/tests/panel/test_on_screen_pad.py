@@ -107,7 +107,7 @@ def test_a_free_control_shows_the_apps_built_in_job_in_grey(rig):  # noqa: F811
     panel, table = rig.panel, rig.router.table
     lx = next(c for c in gamepad.LAYOUT if c.source == "axis:LX")
     assert ui_pad.rows(table).get("axis:LX") is None
-    assert ui_pad.says(panel, lx, None) == ui_pad.built_in(panel, "axis:LX") == "Orbit yaw"
+    assert ui_pad.says(panel, lx, None) == ui_pad.built_in(panel, "axis:LX") == "Turn yaw"
     table.add(Binding("axis:LX", "shape.1.bright", "push", 0.5))
     b = ui_pad.rows(table)["axis:LX"]
     assert ui_pad.says(panel, lx, b) == panel.reg["shape.1.bright"].label

@@ -117,20 +117,34 @@ def _spread(name: str, faces: bool, copies: int) -> ViewState:
 
 
 @pytest.mark.slow
-def test_draw_shape_hands_the_offset_to_the_fractal(ctx):
-    """A grabbed fractal: the renderer passes the world's offset to the walk
-    (an offset that carries it off to the side leaves less of it lit)."""
+def test_draw_shape_hands_the_offset_to_the_fractal(ctx, monkeypatch):
+    """A grabbed fractal: the renderer passes the world's offset to the walk,
+    the one `shapeframe.drawn_offset` reads, and draws it there (an offset
+    that carries it well off to the side leaves nothing of it lit)."""
     s = _dived("Sierpinski tetrahedron", 30, faces=False)
     wd = W.World.default()
     wd.sync({"shape.1": W.Pose()})
+    walked = []
+    walk = fractal.walk
+
+    def spy(spec, st, w, h, off=None, eye=None):
+        walked.append(off)
+        return walk(spec, st, w, h, off, eye)
+
+    monkeypatch.setattr(fractal, "walk", spy)
 
     def lit() -> int:
         img = np.frombuffer(_draw(ctx, s, wd)[: WD * HT * 4], np.uint8).reshape(HT, WD, 4)
         return int((img[..., :3].max(axis=2) > 8).sum())
 
     plain = lit()
-    wd.objects["shape.1"].offset = W.Pose.turn3(W.qexp([0.0, 0.0, 0.0]), (6.0, 0.0, 0.0))
-    assert lit() < 0.5 * plain
+    assert plain > 0 and all(off is None for off in walked)
+    walked.clear()
+    wd.objects["shape.1"].offset = W.Pose.turn3(W.qexp([0.0, 0.0, 0.0]), (40.0, 0.0, 0.0))
+    moved = lit()
+    want = shapeframe.drawn_offset(s, wd, "shape.1")
+    assert walked and all(off is not None and np.allclose(off, want) for off in walked)
+    assert moved < 0.05 * plain
 
 
 def test_the_additive_frame_hands_the_copies_cull_a_box_around_the_cells():
@@ -195,7 +209,7 @@ def test_the_gpu_places_a_cell_and_its_cue_with_the_worlds_offset(ctx):
     s = _dived("Menger sponge", 30)
     spec = fractal.spec_of(s.form)
     wk = fractal.walk(spec, s, WD, HT, _offset())
-    rows = fractal.instances(wk)["lines"]
+    rows = fractal.cell_rows(wk)["lines"]
     got = fractal_gl.probe(ctx, wk, spec.new_V, rows)
     X = (wk.line_s[:, None, None] * spec.new_V[None] + wk.line_o[:, None, :]).reshape(-1, 4)
     _, _, pd, _ = wk.place(X)
@@ -214,7 +228,7 @@ def test_the_gpu_places_every_corner_where_the_cpu_does(ctx, name):
     assert len(s.dive.path) >= 6
     wk = fractal.walk(spec, s, WD, HT)
     assert len(wk.line_s), "the dive draws something"
-    rows = fractal.instances(wk)["lines"]
+    rows = fractal.cell_rows(wk)["lines"]
     got = fractal_gl.probe(ctx, wk, spec.new_V, rows)
     X = (wk.line_s[:, None, None] * spec.new_V[None] + wk.line_o[:, None, :]).reshape(-1, 4)
     P, div4, pd, along = wk.place(X)

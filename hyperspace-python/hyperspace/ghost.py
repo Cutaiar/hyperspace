@@ -1534,7 +1534,7 @@ class Ghost:
         self._depth: moderngl.Texture | None = None       # the layer's depth
         self._shown = False      # `layer` drew this frame: `tex` is the layer
         self.now = None          # this frame's (poses, view_proj, eye), `settle`'s
-        # the readout layer: the guide and the tethers apart
+        # the guide layer: the guide and the tethers apart
         # from the hands, made on first use, only while a pipeline puts the
         # hands through the effects with the guide on
         self._ro_size = (0, 0)
@@ -1653,7 +1653,7 @@ class Ghost:
         `run`): the fades stepped and the poses and the camera kept in
         `now` — (poses, view_proj, eye), or None when nothing shows — for
         every draw of this frame: inside the scene (`draw_solid`), into
-        the hands' layer and the readout (`layer(…, now=…)`)."""
+        the hands' layer and the guide (`layer(…, now=…)`)."""
         self.now = self.poses(t, aspect, camera, offset)
         return self.now
 
@@ -1662,7 +1662,7 @@ class Ghost:
         its depth — as solid geometry (hands inside the scene
         are drawn first, opaque, `hands.<n>.alpha` not applied; the
         see-through shape is depth-tested against them after). The style's
-        parts only: the guide and the tethers are the readout's, never the
+        parts only: the guide and the tethers are the guide layer's, never the
         scene's. Each hand is premultiplied by its fade and laid over
         (`ONE, ONE_MINUS_SRC_ALPHA`), so a hand fading in or out is
         see-through for those tenths of a second. Leaves the depth test
@@ -1712,7 +1712,7 @@ class Ghost:
     @property
     def tex(self) -> moderngl.Texture | None:
         """The hands' layer `layer` drew last (premultiplied by each hand's
-        fade, frame-sized, the guide and the tethers in it unless `readout`
+        fade, frame-sized, the guide and the tethers in it unless `split_guide`
         holds them); None when it drew nothing. Valid until the next
         `layer`."""
         return self._tex if getattr(self, "_shown", False) else None
@@ -1725,14 +1725,14 @@ class Ghost:
         return getattr(self, "_depth", None) if getattr(self, "_shown", False) else None
 
     @property
-    def readout(self) -> moderngl.Texture | None:
-        """The readout layer: the guide and the
+    def guide_tex(self) -> moderngl.Texture | None:
+        """The guide layer: the guide and the
         tethers' labels, apart from the hands so the effects never bend
-        them — drawn by `layer(…, readout=True)` only while the guide is on;
+        them — drawn by `layer(…, split_guide=True)` only while the guide is on;
         None otherwise (then they are in `tex`)."""
         return self._ro_tex if getattr(self, "_ro_shown", False) else None
 
-    def layer(self, size: tuple[int, int], t: float, readout: bool = False,
+    def layer(self, size: tuple[int, int], t: float, split_guide: bool = False,
               now=None, hands: bool = True, settled: bool = False,
               lines: bool = False, world: bool = False) -> bool:
         """Render the hands' layer at `size` (the frame's) for time `t`:
@@ -1750,12 +1750,12 @@ class Ghost:
         keep their size and place on screen whatever the loadable patch's eye —
         unless `world` (the layer is laid depth-aware, `HandsLayer.in_world`:
         its depth is compared with the scene's, so it is drawn through the
-        scene's eye, one projection for both). The readout alone (`hands`
+        scene's eye, one projection for both). The guide alone (`hands`
         False: the hands are in the scene) is drawn through the scene's eye,
         so a gauge on the hand stays on it.
 
-        `readout` (a pipeline will put the hands through the effects): the
-        guide and the tethers go into a second layer, `readout`, instead —
+        `split_guide` (a pipeline will put the hands through the effects): the
+        guide and the tethers go into a second layer, `guide_tex`, instead —
         the hands drawn there depth-only first, so an ON HAND gauge is
         still hidden behind the palm, then the guide's spheres and tubes,
         then the tethers. Only while the guide is on; with it off, or if
@@ -1764,7 +1764,7 @@ class Ghost:
         `settled` — the hands geometry node settled the frame
         once (`settle`) and `now` is what it got (the scene may already
         have drawn those poses); else the layer settles them itself. `hands`
-        False draws the readout alone (the hands are
+        False draws the guide alone (the hands are
         inside the scene and no output wants their own layer): False when
         there is no guide. `lines` (a hands node drawn as
         lines): the style's parts as edges; the guide stays solid, drawn
@@ -1781,11 +1781,11 @@ class Ghost:
         if self.geometry is None and not self._build():
             return False
         if not hands:
-            readout = True
+            split_guide = True
         elif not self._ensure((w, h)):
             return False                 # nothing bound, nothing drawn: no layer
-        split = (readout and any(p.guide[0] or p.guide[1] or p.tethers for p in poses)
-                 and self._ensure_readout((w, h)))
+        split = (split_guide and any(p.guide[0] or p.guide[1] or p.tethers for p in poses)
+                 and self._ensure_guide((w, h)))
         if not hands and not split:
             return False
         # the style draws the hands; the guide's rows ride with each pose as
@@ -1819,7 +1819,7 @@ class Ghost:
                         ro.color_mask = (True, True, True, True)
                         ro.use()
                 ctx.viewport = (0, 0, w, h)
-                # the guide is a readout, never a material: PLAIN by the default
+                # the guide shows what the hands send, never a material: PLAIN by the default
                 self.geometry.draw(poses, view_proj, eye, None, guides)
                 ctx.disable(moderngl.DEPTH_TEST)
                 if any(p.tethers for p in poses):
@@ -1839,7 +1839,7 @@ class Ghost:
                     lines: bool = False) -> None:
         """`layer`'s hands: opaque with depth into the layer's own
         framebuffer, the guide and the tethers with them unless `split`
-        puts them in the readout, resolved into `tex` (and the depth into
+        puts them in the guide, resolved into `tex` (and the depth into
         `depth`)."""
         ctx = self.ctx
         draw_fbo = self._msaa if self._msaa is not None else self._fbo
@@ -1870,7 +1870,7 @@ class Ghost:
         if over and not split and shown:
             _clear_depth(ctx, draw_fbo)
             ctx.viewport = (0, 0, *self.size)
-            # the guide is a readout, never a material: PLAIN by the default
+            # the guide shows what the hands send, never a material: PLAIN by the default
             draw(poses, view_proj, eye, None, guides)
         ctx.disable(moderngl.DEPTH_TEST)
         if not split and any(p.tethers for p in poses):
@@ -1890,11 +1890,11 @@ class Ghost:
         only at the output stage, never into the effects' input (hands-through: the frame is flipped whole when shown)."""
         return self._lay(self.tex, target, vp, opaque, flip)
 
-    def composite_readout(self, target: moderngl.Framebuffer,
+    def composite_guide(self, target: moderngl.Framebuffer,
                           vp: tuple[int, int, int, int], opaque: bool = True,
                           flip: tuple[bool, bool] = (False, False)) -> bool:
-        """`composite` for the readout layer, when there is one."""
-        return self._lay(self.readout, target, vp, opaque, flip)
+        """`composite` for the guide layer, when there is one."""
+        return self._lay(self.guide_tex, target, vp, opaque, flip)
 
     def _lay(self, tex, target, vp, opaque: bool,
              flip: tuple[bool, bool] = (False, False)) -> bool:
@@ -2036,24 +2036,24 @@ class Ghost:
         self._depth = dtex
         return True
 
-    def _ensure_readout(self, size: tuple[int, int]) -> bool:
-        """The readout layer at `size`, as `_ensure` builds the hands' one.
+    def _ensure_guide(self, size: tuple[int, int]) -> bool:
+        """The guide layer at `size`, as `_ensure` builds the hands' one.
         False (the guide stays in the hands' layer this frame): it would not
-        build, and `error` says why. getattr: a Ghost built without the readout."""
+        build, and `error` says why. getattr: a Ghost built without the guide."""
         if size == getattr(self, "_ro_size", None) and getattr(self, "_ro_fbo", None) is not None:
             return True
-        self.release_readout()
+        self.release_guide()
         try:
             tex, fbo, msaa, res, _ = self._make(size)
         except Exception as e:  # noqa: BLE001 — the guide must not take the hands down
             if not self.error:
-                self.error = f"ghost readout {size[0]}×{size[1]}: {type(e).__name__}: {e}"[:160]
+                self.error = f"ghost guide {size[0]}×{size[1]}: {type(e).__name__}: {e}"[:160]
             return False
         self._ro_size, self._ro_tex, self._ro_fbo, self._ro_msaa, self._ro_res = (
             size, tex, fbo, msaa, res)
         return True
 
-    def release_readout(self) -> None:
+    def release_guide(self) -> None:
         for res in (*(getattr(self, "_ro_res", None) or []), getattr(self, "_ro_tex", None)):
             if res is not None:
                 res.release()
@@ -2074,7 +2074,7 @@ class Ghost:
         hands node's Ghost goes when the graph no longer holds it). The
         ghost can be drawn again after: it builds afresh on next use."""
         self.release_targets()
-        self.release_readout()
+        self.release_guide()
         labels = getattr(self, "_labels", None)
         if labels is not None:
             labels.release()

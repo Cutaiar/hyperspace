@@ -16,7 +16,7 @@ import pytest
 
 from hyperspace import app, config
 from hyperspace.media import publish
-from hyperspace.outputs import Offscreen, Presenter, Slot, Switches, View
+from hyperspace.outputs import Offscreen, OutputDraw, Presenter, Slot, Switches
 
 moderngl = pytest.importorskip("moderngl")
 
@@ -186,7 +186,7 @@ def test_a_publish_only_output_has_no_window_and_one_with_nothing_to_publish_is_
 
 
 def test_a_publish_only_output_draws_offscreen_at_the_render_cap():
-    """`_draw_render`: a publish-only output is a `View` on its offscreen
+    """`_draw_render`: a publish-only output is an `OutputDraw` on its offscreen
     target (the renderer's context) at the render cap's size, in its
     place among the outputs; a published output carries its publishers;
     nothing is presented or swapped for it."""
@@ -241,10 +241,10 @@ def test_each_published_output_hands_its_picture_to_its_publishers(ctx):
     off, tap1, tap2 = Offscreen(ctx), Offscreen(ctx), Offscreen(ctx)
     pres = Presenter(ctx)
     sw2 = Switches(dim=0.5)
-    vs = [View(Switches(), (W, H), target=win, publish=[a], tap=tap1),
-          View(sw2, (W, H), presenter=pres, publish=[b], tap=tap2),
-          View(sw2, (W, H), target=off.fit((W, H)), publish=[c, d]),
-          View(sw2, (W, H), target=ref)]
+    vs = [OutputDraw(Switches(), (W, H), target=win, publish=[a], tap=tap1),
+          OutputDraw(sw2, (W, H), presenter=pres, publish=[b], tap=tap2),
+          OutputDraw(sw2, (W, H), target=off.fit((W, H)), publish=[c, d]),
+          OutputDraw(sw2, (W, H), target=ref)]
     s = scene_view()
     r.draw_outputs(s, W, H, 1.0, vs, t_now=2.0)
     assert ctx.error == "GL_NO_ERROR"
@@ -282,9 +282,9 @@ def test_a_windowed_output_publishes_at_the_capped_size(ctx):
     off, tap1, tap2 = Offscreen(ctx), Offscreen(ctx), Offscreen(ctx)
     pres = Presenter(ctx)
     sw = Switches()
-    vs = [View(sw, (W, H), target=win, publish=[a], tap=tap1),
-          View(sw, (W, H), presenter=pres, publish=[b], tap=tap2),
-          View(sw, (W // 2, H // 2), target=off.fit((W // 2, H // 2)), publish=[c])]
+    vs = [OutputDraw(sw, (W, H), target=win, publish=[a], tap=tap1),
+          OutputDraw(sw, (W, H), presenter=pres, publish=[b], tap=tap2),
+          OutputDraw(sw, (W // 2, H // 2), target=off.fit((W // 2, H // 2)), publish=[c])]
     r.draw_outputs(scene_view(), W, H, 1.0, vs, t_now=2.0)
     assert ctx.error == "GL_NO_ERROR"
     assert a.sizes == b.sizes == c.sizes == [(W // 2, H // 2)]
@@ -360,7 +360,7 @@ def test_a_failure_is_the_publishers_error_said_once(ctx, capsys):
     out = publish.NdiOut("TAP", ctx, make_sender=lambda name, size: SlowSender())
     out.notes = notes
     tap = _BadTap(ctx)
-    vs = [View(Switches(), (W, H), target=fbo(ctx, W, H), publish=[out], tap=tap)]
+    vs = [OutputDraw(Switches(), (W, H), target=fbo(ctx, W, H), publish=[out], tap=tap)]
     for k in range(3):
         r.draw_outputs(scene_view(), W, H, 1.0, vs, t_now=2.0 + k / 60)
     assert vs[0].error == "" and out.status == "error: RuntimeError: out of memory"

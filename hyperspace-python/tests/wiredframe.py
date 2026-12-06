@@ -20,7 +20,7 @@ import frame_runs
 
 from hyperspace import framewords as FW
 from hyperspace import graph as G
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.schema import wired_kind
 
 
@@ -163,9 +163,9 @@ def wire_switches(r, *states) -> list[Switches]:
     return [Switches(dim=s.dim, flip_x=s.flip_x, flip_y=s.flip_y) for s in states]
 
 
-def views(shows, size=(10, 10)) -> list[View]:
+def views(shows, size=(10, 10)) -> list[OutputDraw]:
     """One window per state, every mute on (the state is its wiring)."""
-    return [View(Switches(), size) for _ in shows]
+    return [OutputDraw(Switches(), size) for _ in shows]
 
 
 def graph(shows, src: Any = None, effects: tuple[str, ...] = (), size=(10, 10)) -> G.Graph:

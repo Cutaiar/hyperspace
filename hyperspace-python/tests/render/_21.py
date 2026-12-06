@@ -10,7 +10,7 @@ from support.graph_faces import _faces, _fbo, _px
 
 from hyperspace import graph as G
 from hyperspace.fx import FxState
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 
 HUES = [0.0, 1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6]
 
@@ -48,7 +48,7 @@ def _rig(ctx, section, depth=4, frames=1, values=None):
 
 def _draw(ctx, r, s, hue, t):
     r.fx.state.values["colour.1"]["hue"] = hue
-    vs = [View(Switches(), (32, 24), target=_fbo(ctx, 32, 24)) for _ in range(2)]
+    vs = [OutputDraw(Switches(), (32, 24), target=_fbo(ctx, 32, 24)) for _ in range(2)]
     r.draw_outputs(s, 32, 24, 1.0, vs, t_now=t)
     assert ctx.error == "GL_NO_ERROR"
     return [_px(v.target)[12, 16, :3] for v in vs]

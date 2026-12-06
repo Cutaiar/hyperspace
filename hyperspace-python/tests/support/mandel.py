@@ -5,7 +5,7 @@ from hyperspace.view import SHAPE, ShapeState
 
 def _wired(ctx, pairs, values, flip=False):
     from hyperspace import graph as G
-    from hyperspace.outputs import Switches, View
+    from hyperspace.outputs import OutputDraw, Switches
     from hyperspace.render import Renderer
     from hyperspace.view import ViewState
     from support.graph_faces import _fbo
@@ -22,7 +22,7 @@ def _wired(ctx, pairs, values, flip=False):
                         effects=set(r.fx.state.specs))
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
-    views = [View(Switches(flip_x=flip), (96, 64), target=_fbo(ctx, 96, 64))]
+    views = [OutputDraw(Switches(flip_x=flip), (96, 64), target=_fbo(ctx, 96, 64))]
     return r, ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)}), views
 
 

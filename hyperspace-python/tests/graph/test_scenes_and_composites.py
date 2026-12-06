@@ -13,7 +13,7 @@ from support.graph_faces import _draw as faces_draw
 from support.graph_faces import _empty, _faces, _rgba
 from support.graph_faces import _media as faces_media
 from support.graph_wired import wired
-from support.media_render import Switches, View, _fbo
+from support.media_render import OutputDraw, Switches, _fbo
 from support.media_render import _draw as media_draw
 from support.media_render import _rgba as media_rgba
 from support.outputs import H, W, rig, run, views
@@ -53,7 +53,7 @@ def _wiring(*pairs, nodes=()):
 
 
 def test_the_faces_read_only_what_is_wired_into_them(ctx):
-    vs = [View(S(), (64, 48))]
+    vs = [OutputDraw(S(), (64, 48))]
     bare = G.build_graph(vs, _wiring(*BASE), effects=("acid.1",))
     assert "pattern.1" not in bare.nodes and bare.nodes["shape.1"].inputs["faces"] is None
     flat = G.build_graph(vs, _wiring(*BASE, ("pattern.1", "shape.1.faces")), effects=("acid.1",))
@@ -355,7 +355,7 @@ def test_a_hands_composite_wired_into_an_output_is_laid_as_its_picture(ctx):
     # the scene with the hands, laid opaque onto the ground: output 1's picture
     assert b.any() and np.abs(a - b).max() <= 2
     # a presenter gets the composite's picture, not hands 1's layer
-    pv = View(S(), (W, H), presenter=object())
+    pv = OutputDraw(S(), (W, H), presenter=object())
     run(ctx, r, [views(ctx, S())[0], pv], frames=1)
     assert pv.handoff.hands is not None and pv.handoff.hands is not r.ghost_of("hands.1").tex
     assert pv.handoff.hands is r._frames["composite.1"][0]
@@ -365,7 +365,7 @@ def test_a_hands_composite_wired_into_an_output_is_laid_as_its_picture(ctx):
                           ("hands.1.layer", "output.3.hands"), ("ground", "output.3.image"))
     r.wiring = G.read_graph(sec).wiring()
     vs = views(ctx, S(), S(), S())
-    g = G.build_graph([View(s, (10, 10)) for s in (S(), S(), S())], r.wiring,
+    g = G.build_graph([OutputDraw(s, (10, 10)) for s in (S(), S(), S())], r.wiring,
                       effects=("warp.1",))
     o2, o3 = g.nodes["output.2"], g.nodes["output.3"]
     assert (o2.inputs["image"] is g.nodes["shown(warp.1.slot.1)"]
@@ -427,7 +427,7 @@ def test_each_composite_lays_its_under_at_its_own_alpha(ctx):
         s = view.ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False),
                                   "composite.2": CompositeState(under_alpha=0.75),
                                        "composite.3": CompositeState(under_alpha=0.25)})
-        vs = [View(Switches(), (96, 64), target=_fbo(ctx, 96, 64)) for _ in range(2)]
+        vs = [OutputDraw(Switches(), (96, 64), target=_fbo(ctx, 96, 64)) for _ in range(2)]
         pics.append(media_draw(ctx, r, s, size=(96, 64), views=vs, frames=2))
     for one, two in zip(*pics, strict=True):
         assert np.array_equal(one, two)
@@ -448,7 +448,7 @@ def test_two_scenes_of_one_shape_pose_it_once_a_frame(ctx):
     real_face = r._face_picture
     r._face_picture = lambda s, t, paint=None, name="shape.1": (
         faced.append(paint) or real_face(s, t, paint, name))
-    vs = [View(Switches(), (96, 64), target=_fbo(ctx, 96, 64)) for _ in range(2)]
+    vs = [OutputDraw(Switches(), (96, 64), target=_fbo(ctx, 96, 64)) for _ in range(2)]
     for k in range(3):
         before = len(posed)
         r.draw_outputs(_faces(), 96, 64, 1.0, vs, t_now=2.0 + k / 60)

@@ -30,7 +30,7 @@ def worst_vertex_error(dtype) -> float:
     for v in golden_views():
         for i in range(len(G.SHAPES)):
             V = G.geom(i)["V"]
-            ang = G.view_angles(i, v["ang"])
+            ang = G.drawn_angles(i, v["ang"])
             for w, h in (v["size"], *SIZES):
                 px, py, _, _ = G.project_h(V, ang, v["yaw"], v["pitch"], w=w, h=h)
                 ex, ey = G.eye_project(V, ang, v["yaw"], v["pitch"], w=w, h=h, dtype=dtype)
@@ -236,16 +236,16 @@ def test_a_saved_spin_loads_to_the_same_turn():
             v.integrate(0.3)
             v.three_d = three_d
             v.integrate(0.5)
-            want = G.shape_view(i, v.spin_matrix, v.turn(), d4=v.depth4)[:2]
+            want = G.shape_screen(i, v.spin_matrix, v.turn(), d4=v.depth4)[:2]
             ql, qr = ([loadable.spin_number(x) for x in q] for q in v.saved_spin())
             w = ShapeState(form=i, planes=[True] * 6, three_d=three_d)
             w.set_spin(ql, qr)
-            got = G.shape_view(i, w.spin_matrix, w.turn(), d4=w.depth4)[:2]
+            got = G.shape_screen(i, w.spin_matrix, w.turn(), d4=w.depth4)[:2]
             assert all(np.allclose(a, b, atol=1e-5) for a, b in zip(got, want)), i
             v.integrate(0.2)
             w.integrate(0.2)
-            want = G.shape_view(i, v.spin_matrix, v.turn(), d4=v.depth4)[:2]
-            got = G.shape_view(i, w.spin_matrix, w.turn(), d4=w.depth4)[:2]
+            want = G.shape_screen(i, v.spin_matrix, v.turn(), d4=v.depth4)[:2]
+            got = G.shape_screen(i, w.spin_matrix, w.turn(), d4=w.depth4)[:2]
             assert all(np.allclose(a, b, atol=1e-5) for a, b in zip(got, want)), i
 
 
@@ -268,7 +268,7 @@ def test_rate_multiplies_the_integrator():
 
 def _drawn(s):
     """Where the renderer puts the tesseract's corners for view s."""
-    px, py, pd, _ = G.shape_view(3, s.spin_matrix, s.turn(), d4=s.depth4)
+    px, py, pd, _ = G.shape_screen(3, s.spin_matrix, s.turn(), d4=s.depth4)
     return np.stack([px, py, pd], axis=1)
 
 

@@ -35,7 +35,7 @@ helpers every effect can call)::
 the uniform name without its ``u_`` is the id suffix. ``bipolar`` and
 ``unipolar`` say how the panel draws the fader, and nothing else:
 bipolar fills from its zero with a detent there, unipolar from the left.
-Neither said, the panel infers it (`ui_fields.shape_of`: a range across 0
+Neither said, the panel infers it (`ui_fields.marks_of`: a range across 0
 with a 0 default is bipolar). ``amount`` marks a
 param whose range is 0 … hi with a meaningful zero — how much of the
 effect there is — and puts it on the zero-safe log taper
@@ -202,7 +202,7 @@ class ParamSpec:
     choices: tuple[str, ...] = ()   # a discrete choice's names (`@param choice`): an enum
     amount: bool = False            # 0 … hi on the zero-safe log taper
     # `bipolar` or `unipolar` as the line says it, "" when it says
-    # neither (the panel infers it, `ui_fields.shape_of`). Drawing only: it
+    # neither (the panel infers it, `ui_fields.marks_of`). Drawing only: it
     # declares nothing, so it is not in `EffectSpec.signature`
     polarity: str = ""
     # drawn as a rotary knob in the strip (`Widget.KNOB`); read with a default,
@@ -738,7 +738,7 @@ class FxState(writes.Observed):
     `files` is every effect file on disk (the library the GRAPH picker and
     the migration read); `specs` is the nodes that exist. Until a loadable
     patch's graph lands that is node 1 of every file and the further nodes
-    `set_instances` counts (a test rig's, a tool's); once one does
+    `set_node_counts` counts (a test rig's, a tool's); once one does
     (`hold`), exactly the nodes its section names, and nothing else has
     params.
     """
@@ -749,7 +749,7 @@ class FxState(writes.Observed):
         self.specs: dict[str, EffectSpec] = {}
         self.files: dict[str, EffectSpec] = {}  # every file on disk, held or not
         # the instances a landed graph names (None: none landed —
-        # every file, and `instances`' extras)
+        # every file, and `node_counts`' extras)
         self.held: frozenset[str] | None = None
         # the node store each node's `EffectState` is kept in (`bind`)
         self.nodes: dict[str, Any] = {}
@@ -766,7 +766,7 @@ class FxState(writes.Observed):
         self._mtimes: dict[str, float] = {}
         # file → how many nodes of it exist before a graph lands (a file
         # not named here: one, `<file>.1`)
-        self.instances: dict[str, int] = {}
+        self.node_counts: dict[str, int] = {}
         self.load()
 
     # ---- the node store ----
@@ -865,9 +865,9 @@ class FxState(writes.Observed):
 
     def _every(self, files: dict[str, EffectSpec]) -> dict[str, EffectSpec]:
         """The nodes before a graph lands: for each file on disk,
-        `<file>.1` … `<file>.<n>` (`instances`; one when not named), each
+        `<file>.1` … `<file>.<n>` (`node_counts`; one when not named), each
         the file's spec labelled with its number."""
-        counts = getattr(self, "instances", None) or {}
+        counts = getattr(self, "node_counts", None) or {}
         out: dict[str, EffectSpec] = {}
         for file, spec in sorted(files.items()):
             for k in range(1, counts.get(file, 1) + 1):
@@ -888,14 +888,14 @@ class FxState(writes.Observed):
                 out[name] = replace(spec, label=f"{spec.label} {n}")
         return out
 
-    def set_instances(self, counts: dict[str, int]) -> set[str]:
+    def set_node_counts(self, counts: dict[str, int]) -> set[str]:
         """Hold each effect file `counts` names that many times (a file
         not named, once) — a test rig's or a tool's, with no graph landed
         (it lets go of any `hold`). Returns the node ids whose params
         appeared or went (`acid.2`, …) — the registry re-declares those
         (`declare`). A file that is not on disk keeps its count and gets its
         nodes when it appears."""
-        self.instances = {f: int(n) for f, n in counts.items() if int(n) > 1}
+        self.node_counts = {f: int(n) for f, n in counts.items() if int(n) > 1}
         self.held = None
         return self._settle()
 
@@ -903,11 +903,11 @@ class FxState(writes.Observed):
         """Exactly the effect nodes `names` exist (a landed graph's,
         `graph.GraphSpec.effect_names`); None, node 1 of every file as
         before a graph landed. Returns the ids whose params appeared or
-        went, as `set_instances`. A name whose file is not on disk gets its
+        went, as `set_node_counts`. A name whose file is not on disk gets its
         node when the file appears."""
         self.held = None if names is None else frozenset(names)
         if names is None:
-            self.instances = {}
+            self.node_counts = {}
         return self._settle()
 
     def _settle(self) -> set[str]:

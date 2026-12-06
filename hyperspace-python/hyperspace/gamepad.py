@@ -123,10 +123,10 @@ PAIR_SCHEME = "pair"
 LEARN_TRAVEL = 0.4
 
 # the sticks' default steering job (`steer`), each axis while no route
-# names it: the left stick orbits,
+# names it: the left stick turns the target,
 # the right stick's Y zooms, its X rides the W planes' rate multipliers
 # (shape.1.rate.*W, the 4D spin) and the triggers ride depth4
-ORBIT_PER_S = 2.2     # the target's turn, radians a second at full throw
+TURN_PER_S = 2.2     # the target's turn, radians a second at full throw
 TARGET = "shape.1"    # `steer`'s default target: the node id of a patch's first shape
 ZOOM_OCTAVES_PER_S = 1.2
 W_PLANES = ("XW", "YW", "ZW")
@@ -1388,7 +1388,7 @@ def steer(pad, router, reg, dt: float, routed=None, scheme: str = "axis",
             return None
     turn = [param(f"orientation.{a}") for a in "xyz"]
     if (lx or ly) and all(p is not None for p in turn):
-        turn_params(turn, (ly * ORBIT_PER_S * dt, lx * ORBIT_PER_S * dt, 0.0))
+        turn_params(turn, (ly * TURN_PER_S * dt, lx * TURN_PER_S * dt, 0.0))
     zoom_v = free(AX_RY, axis(AX_RY))
     if zoom_v and (p := param("scale")) is not None:
         p.scale(2.0 ** (-zoom_v * ZOOM_OCTAVES_PER_S * dt))

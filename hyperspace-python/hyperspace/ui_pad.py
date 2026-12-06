@@ -17,7 +17,7 @@ What is lit is what a control **does**:
   layout unit is `LABEL_UNIT` wide, carries its param's label in
   the bright ink — the same words the desk prints (`ui_desk.text`);
 * the six axes have a **built-in** meaning when no route claims them
-  (`BUILT_IN`, app.frame: the left stick orbits, the right stick's Y
+  (`BUILT_IN`, app.frame: the left stick turns the target, the right stick's Y
   zooms and its X rides the W planes' rates, the triggers ride the 4D
   depth). Such a lane is lit with its label in grey — nothing in the
   table, nothing to unbind, the app's own hand on it, as a grey label on
@@ -86,7 +86,7 @@ LABEL_UNIT_H = 28.0
 # left stick orbits, the right stick's Y zooms about centre and its X
 # rides the three W planes' rates, the triggers ride the 4D depth.
 BUILT_IN = {
-    "axis:LX": "Orbit yaw", "axis:LY": "Orbit pitch",
+    "axis:LX": "Turn yaw", "axis:LY": "Turn pitch",
     "axis:RX": "4D spin (W planes)", "axis:RY": "Zoom",
     "axis:LT": "4D depth out", "axis:RT": "4D depth in",
 }

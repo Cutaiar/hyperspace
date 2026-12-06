@@ -35,7 +35,7 @@ The panel's one-frame-tall calls — `inline_slider`, behind `Panel._slider`,
 `_row` and `half` — draw a slider whatever the param asks: their rows are
 laid out against one frame's height.
 
-Every CONTINUOUS fader is drawn by its `Shape`: unipolar, filled
+Every CONTINUOUS fader is drawn by its `FaderMarks`: unipolar, filled
 from the left; bipolar, filled from its zero with a detent there; unity, a
 multiplier filled from its 1 with a detent there; and a stepped (integer)
 one with a tick per step, thinned where they would crowd.
@@ -277,7 +277,7 @@ def _slider(panel, k, a, p, x, y, w, h, box=None) -> bool:
     imgui.push_style_var(imgui.StyleVar_.frame_padding, imgui.ImVec2(0, (h - ui.FONT_NUM) / 2))
     imgui.push_style_var(imgui.StyleVar_.grab_min_size, thumb)
     imgui.push_font(ui._FONTS["num"], ui.FONT_NUM)
-    shape = shape_of(panel, p)
+    fm = marks_of(panel, p)
     # Ctrl+click: a typed value is not snapped. Last frame's answer, read
     # before the slider writes this frame's: Enter ends the text entry on
     # the frame the value lands
@@ -285,7 +285,7 @@ def _slider(panel, k, a, p, x, y, w, h, box=None) -> bool:
     try:
         changed, nv = I.slider(k, a.id, x, y, w, h, value, lo, hi, fine=False,
                                disabled=_dim(panel), fmt=shown, flags=flags, frac=t0,
-                               origin=shape.origin, box=box is not None)
+                               origin=fm.origin, box=box is not None)
     finally:
         imgui.pop_font()
         imgui.pop_style_var(2)
@@ -304,9 +304,9 @@ def _slider(panel, k, a, p, x, y, w, h, box=None) -> bool:
     panel._learn_frame(a)
     cy = y + h / 2
     if box is None:                         # (a value box: no marks, no ghost on a track)
-        marks(k.dl, shape, x + thumb / 2, span, cy, tbl["track_h"] / 2)
+        marks(k.dl, fm, x + thumb / 2, span, cy, tbl["track_h"] / 2)
     if changed and not own and not typed:
-        nv = _snap(p, shape, nv, span)      # a drag near a detent lands on it
+        nv = _snap(p, fm, nv, span)      # a drag near a detent lands on it
     if p.modulated:                         # the effective value: a white tick on the track
         gx = x + thumb / 2 + span * min(max(p.eff_norm, 0.0), 1.0)
         k.dl.add_rect_filled(imgui.ImVec2(gx - 1.5, cy - 5), imgui.ImVec2(gx + 1.5, cy + 5),
@@ -446,7 +446,7 @@ def labelled_choice(panel, k, key: str, rect, label: str, names, cur: int,
     return choice(panel, k, key, (x, sy, w, ui.FIELD_ROW_H), names, cur, tip)
 
 
-# ---------------------------------------------------------------- shapes
+# ---------------------------------------------------------------- marks
 #
 # One abstraction draws every continuous fader: what kind of quantity it is
 # says where its fill starts, where its detent is, and whether it has steps.
@@ -456,7 +456,7 @@ TICK_STRIDES = (1, 2, 4, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000)
 
 
 @dataclass(frozen=True)
-class Shape:
+class FaderMarks:
     """How a CONTINUOUS param's fader is drawn.
 
     - `polarity`: UNIPOLAR (0..1-like, rests at 0 or the top: filled from
@@ -511,8 +511,8 @@ def polarity(lo: float, hi: float, log: bool, default: float | None, said: str =
     return UNIPOLAR
 
 
-def shape_of(panel, p) -> Shape:
-    """`p`'s `Shape`, from its range, its taper, and — for an effect's own
+def marks_of(panel, p) -> FaderMarks:
+    """`p`'s `FaderMarks`, from its range, its taper, and — for an effect's own
     param — its file's `@param` line (its default and any marker)."""
     spec = _spec_of(panel, p)
     log = bool(p.log or (p.taper is not None and p.taper.log and p.lo > 0))
@@ -541,7 +541,7 @@ def shape_of(panel, p) -> Shape:
         u = p.taper.unity / steps
         if detent is None or abs(u - detent) > 1e-9:
             notches += (u,)
-    return Shape(polarity=pol, origin=0.0 if detent is None else detent, detent=detent,
+    return FaderMarks(polarity=pol, origin=0.0 if detent is None else detent, detent=detent,
                  neutral=neutral, notches=notches, lo=lo, hi=hi)
 
 
@@ -565,35 +565,35 @@ def ticks(lo: int, hi: int, span: float, gap: float | None = None) -> list[float
     return [0.0, *inner, 1.0]
 
 
-def marks(dl, shape: Shape, x0: float, span: float, cy: float, half: float) -> None:
+def marks(dl, fm: FaderMarks, x0: float, span: float, cy: float, half: float) -> None:
     """A fader's marks over its throw (`x0`, `span` px; the track `half`
     tall each side of `cy`): a notch above and below at each of the
-    shape's notches, and a stepped param's ticks under the track."""
+    marks' notches, and a stepped param's ticks under the track."""
     col = ui.u32(ui.FAINT)
-    for t in shape.notches:
+    for t in fm.notches:
         nx = x0 + span * t
         dl.add_line(imgui.ImVec2(nx, cy - half - ui.FIELD_NOTCH - 3),
                     imgui.ImVec2(nx, cy - half - ui.FIELD_NOTCH), col, 1.5)
         dl.add_line(imgui.ImVec2(nx, cy + half + ui.FIELD_NOTCH),
                     imgui.ImVec2(nx, cy + half + ui.FIELD_NOTCH + 3), col, 1.5)
-    if shape.hi > shape.lo:
+    if fm.hi > fm.lo:
         tc = ui.u32(ui.TICK)
         y0 = cy + half + ui.FIELD_NOTCH
-        for t in ticks(shape.lo, shape.hi, span):
+        for t in ticks(fm.lo, fm.hi, span):
             tx = round(x0 + span * t) + 0.5
             dl.add_line(imgui.ImVec2(tx, y0), imgui.ImVec2(tx, y0 + ui.TICK_H), tc, 1.0)
 
 
-def _snap(p, shape: Shape, nv: float, span: float) -> float:
+def _snap(p, fm: FaderMarks, nv: float, span: float) -> float:
     """A dragged fader's new value `nv` (a taper's position) moved onto
-    the shape's detent when it lands within `ui.DETENT_PX` of it."""
-    if shape.detent is None or shape.neutral is None or span <= 0:
+    its marks' detent when it lands within `ui.DETENT_PX` of it."""
+    if fm.detent is None or fm.neutral is None or span <= 0:
         return nv
     try:
         t = nv / p.taper.steps if p.taper is not None else float(p._norm_of(nv))
     except Exception:  # noqa: BLE001 — a value the param cannot place
         return nv
-    return shape.neutral if abs(t - shape.detent) * span <= ui.DETENT_PX else nv
+    return fm.neutral if abs(t - fm.detent) * span <= ui.DETENT_PX else nv
 
 
 # ---------------------------------------------------------------- pads
@@ -712,7 +712,7 @@ def _square(panel, k, acts, ps, x, y, side, label, flip: str = "") -> None:
 
     def view(t, flipped):                   # a throw fraction to the square's, and back
         return 1.0 - t if flipped else t
-    shapes = [shape_of(panel, p) for p in ps]
+    fms = [marks_of(panel, p) for p in ps]
     imgui.set_cursor_screen_pos(imgui.ImVec2(x, y))
     imgui.invisible_button(f"##pad.{acts[0].id}", imgui.ImVec2(side, side))
     active, hovered = imgui.is_item_active(), imgui.is_item_hovered()
@@ -738,7 +738,7 @@ def _square(panel, k, acts, ps, x, y, side, label, flip: str = "") -> None:
         tx, ty = view(st["t"][0], fx), view(st["t"][1], fy)
         if not st["fine"]:                  # a plain drag near an axis's detent lands on it
             tx, ty = (s.detent if s.detent is not None and abs(t - s.detent) * side <= ui.DETENT_PX
-                      else t for s, t in zip(shapes, (tx, ty)))
+                      else t for s, t in zip(fms, (tx, ty)))
             st["t"] = [view(tx, fx), view(ty, fy)]     # ⇧ joining later starts from the snap
         moved = _write_norm(px, tx)
         moved = _write_norm(py, ty) or moved
@@ -752,8 +752,8 @@ def _square(panel, k, acts, ps, x, y, side, label, flip: str = "") -> None:
         c = ui.u32(ui.LINE)
         dl.add_line(imgui.ImVec2(x + side * q, y + 2), imgui.ImVec2(x + side * q, y + side - 2), c, 1.0)
         dl.add_line(imgui.ImVec2(x + 2, y + side * q), imgui.ImVec2(x + side - 2, y + side * q), c, 1.0)
-    nx = view(shapes[0].detent if shapes[0].detent is not None else 0.5, fx)
-    ny = view(shapes[1].detent if shapes[1].detent is not None else 0.5, fy)
+    nx = view(fms[0].detent if fms[0].detent is not None else 0.5, fx)
+    ny = view(fms[1].detent if fms[1].detent is not None else 0.5, fy)
     c = ui.u32(ui.FAINT)
     dl.add_line(imgui.ImVec2(x + side * nx, y + 2), imgui.ImVec2(x + side * nx, y + side - 2), c, 1.0)
     dl.add_line(imgui.ImVec2(x + 2, y + side * (1 - ny)), imgui.ImVec2(x + side - 2, y + side * (1 - ny)),
@@ -794,7 +794,7 @@ def _square(panel, k, acts, ps, x, y, side, label, flip: str = "") -> None:
 # every write lands on the base. It turns by a vertical drag (up raises it)
 # over `ui.KNOB_THROW` px; ⇧ held, a tenth as far (none for an integer, as a
 # slider has none). A drag is relative: it adds up unrounded (`_held`), so a
-# slow one crosses a taper's detents, and it lands on the shape's detent
+# slow one crosses a taper's detents, and it lands on its marks' detent
 # when it comes within `ui.DETENT_PX` of it — once it has been outside that
 # zone, so a drag that starts on the detent moves off it by a pixel. A
 # double-click returns it to its detent (or, for an effect's param with no
@@ -804,7 +804,7 @@ def _square(panel, k, acts, ps, x, y, side, label, flip: str = "") -> None:
 # the value — and, like a slider's, not snapped. While a desk control is
 # picked it is disabled and drawn faded.
 #
-# Its look comes from the param, as a fader's does from `shape_of`:
+# Its look comes from the param, as a fader's does from `marks_of`:
 # unipolar, an arc filled from the start; bipolar or unity, filled from the
 # detent with a notch there, lit while the base sits on it; a log range,
 # 1-2-5 scale ticks round it (`ui_dial.ticks`); integer or tapered steps, a
@@ -848,11 +848,11 @@ def _log_range(p) -> tuple[float, float] | None:
     return None
 
 
-def _home(panel, p, shape: Shape) -> float | None:
+def _home(panel, p, fm: FaderMarks) -> float | None:
     """The throw fraction a double-click returns `p` to: its detent, else
     an effect's file default, else None."""
-    if shape.detent is not None:
-        return shape.detent
+    if fm.detent is not None:
+        return fm.detent
     spec = _spec_of(panel, p)
     if spec is None:
         return None
@@ -885,7 +885,7 @@ def _write_typed(p, v: float) -> bool:
     return True
 
 
-def _turn(p, shape: Shape, st: dict, dy: float) -> bool:
+def _turn(p, fm: FaderMarks, st: dict, dy: float) -> bool:
     """A held knob moved `dy` px (down positive): its unrounded throw `st`
     turned, wrapped or clamped, and the base written — onto the detent when
     a plain drag comes back within `ui.DETENT_PX` of it. True when written."""
@@ -895,10 +895,10 @@ def _turn(p, shape: Shape, st: dict, dy: float) -> bool:
     t = ui_dial.wrap(t) if p.wrap else min(max(t, 0.0), 1.0)
     st["t"][0] = t
     land = t
-    if shape.detent is not None and not p.wrap:
-        near = abs(t - shape.detent) * ui.KNOB_THROW <= ui.DETENT_PX
+    if fm.detent is not None and not p.wrap:
+        near = abs(t - fm.detent) * ui.KNOB_THROW <= ui.DETENT_PX
         if near and st.get("out") and not fine:
-            land = shape.detent
+            land = fm.detent
         elif not near:
             st["out"] = True
     return _write_norm(p, land)
@@ -937,7 +937,7 @@ def dial(panel, k, a, p, cx: float, cy: float, r: float) -> tuple[bool, tuple]:
     """The knob for param `a` (reading and writing `p`), radius `r` about
     (`cx`, `cy`): its item, its turn, its marks (the section's rules above).
     Returns (written, its item's (min, max))."""
-    shape = shape_of(panel, p)
+    fm = marks_of(panel, p)
     dim = _dim(panel)
     io = imgui.get_io()
     label = f"##{a.id}"
@@ -962,12 +962,12 @@ def dial(panel, k, a, p, cx: float, cy: float, r: float) -> tuple[bool, tuple]:
         st = _held(panel, f"knob.{a.id}", active, lambda: (p.norm,))
         if st is not None:
             if "out" not in st:             # the press frame: motion before it is not a drag
-                st["out"] = shape.detent is None or \
-                    abs(p.norm - shape.detent) * ui.KNOB_THROW > ui.DETENT_PX
+                st["out"] = fm.detent is None or \
+                    abs(p.norm - fm.detent) * ui.KNOB_THROW > ui.DETENT_PX
             elif io.mouse_delta.y:
-                moved = _turn(p, shape, st, io.mouse_delta.y)
+                moved = _turn(p, fm, st, io.mouse_delta.y)
         if hovered and imgui.is_mouse_double_clicked(0):
-            home = _home(panel, p, shape)
+            home = _home(panel, p, fm)
             if home is not None:
                 moved = _write_norm(p, home) or moved
                 if st is not None:          # the second press held on into a drag: from home
@@ -980,14 +980,14 @@ def dial(panel, k, a, p, cx: float, cy: float, r: float) -> tuple[bool, tuple]:
         ui.tooltip(ui.FINE_TIP)             # a fine drag gone off the knob: no hover to show it
     panel._ctx(a)
     panel._learn_frame(a)
-    _draw_dial(panel, k.dl, p, shape, cx, cy, r, hot=active or hovered,
+    _draw_dial(panel, k.dl, p, fm, cx, cy, r, hot=active or hovered,
                fade=imgui.get_style().disabled_alpha if dim else 1.0)
     if typing:                              # over the knob, drawn last
         moved = _entry(a, p, x0, y0, side, iid) or moved
     return moved, rect
 
 
-def _draw_dial(panel, dl, p, shape: Shape, cx: float, cy: float, r: float, *,
+def _draw_dial(panel, dl, p, fm: FaderMarks, cx: float, cy: float, r: float, *,
                hot: bool, fade: float) -> None:
     """A knob's picture (the section's rules above): its track, fill,
     marks, cap and pointer, and the effective value while a lane rides it."""
@@ -1002,9 +1002,9 @@ def _draw_dial(panel, dl, p, shape: Shape, cx: float, cy: float, r: float, *,
         dl.add_circle_filled(at(cx, cy, ring, u), w * 0.9, fill, 12)
     else:
         arc(dl, cx, cy, ring, 0.0, 1.0, track, w)
-        arc(dl, cx, cy, ring, shape.origin, t, fill, w)
+        arc(dl, cx, cy, ring, fm.origin, t, fill, w)
         u = ui_dial.angle(t)
-        _marks(dl, p, shape, cx, cy, r, fade)
+        _marks(dl, p, fm, cx, cy, r, fade)
     dl.add_circle_filled(imgui.ImVec2(cx, cy), ring - w - 1,
                          _ink(ui.FAINT if hot else ui.LINE, fade), 24)
     dl.add_line(at(cx, cy, 3, u), at(cx, cy, ring - 1, u), _ink(ui.TEXT, fade), 2.5)
@@ -1022,7 +1022,7 @@ def _draw_dial(panel, dl, p, shape: Shape, cx: float, cy: float, r: float, *,
         panel.ghosts += 1
 
 
-def _marks(dl, p, shape: Shape, cx: float, cy: float, r: float, fade: float) -> None:
+def _marks(dl, p, fm: FaderMarks, cx: float, cy: float, r: float, fade: float) -> None:
     """A stopped knob's marks outside its ring: a log range's 1-2-5 ticks
     (the decades longer), a stepped range's dots, and its notches — the
     detent lit while the base is on it."""
@@ -1033,14 +1033,14 @@ def _marks(dl, p, shape: Shape, cx: float, cy: float, r: float, fade: float) -> 
             a = ui_dial.angle(p._norm_of(v))
             dl.add_line(at(cx, cy, r + 1, a), at(cx, cy, r + (5 if named else 3), a),
                         _ink(ui.DIM if named else ui.FAINT, fade), 1.5 if named else 1.0)
-    lo, hi = (shape.lo, shape.hi) if shape.hi > shape.lo else \
+    lo, hi = (fm.lo, fm.hi) if fm.hi > fm.lo else \
         ((0, p.taper.steps) if p.taper is not None and logged is None else (0, 0))
     if hi > lo:
         dot = _ink(ui.TICK, fade)
         for s in ticks(lo, hi, (r + 3) * ui_dial.SWEEP):
             dl.add_circle_filled(at(cx, cy, r + 3, ui_dial.angle(s)), 1.2, dot, 8)
-    for n in shape.notches:
-        lit = n == shape.detent and abs(p.norm - n) < 1e-6
+    for n in fm.notches:
+        lit = n == fm.detent and abs(p.norm - n) < 1e-6
         a = ui_dial.angle(n)
         dl.add_line(at(cx, cy, r + 1, a), at(cx, cy, r + 6, a),
                     _ink(ui.RED if lit else ui.FAINT, fade), 3.0 if lit else 1.5)
