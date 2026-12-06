@@ -30,7 +30,7 @@ fix deletes the entry and its pointers.
 ### device-list-edit-lost-without-library
 
 - **Where:** `hyperspace/devicelist.py:DeviceList.update`, `hyperspace/devicelist.py:DeviceList.remove`, `hyperspace/devicelist.py:DeviceList.close`
-- **What it does now:** an `update` or `remove` is held in memory and merged into the shared file by the worker. This Mac's copy (`devices.last.json`) keeps the edited list but not the pending edit, so an edit made while the library is unreachable, with a quit before it comes back, is not written anywhere the library's entry would not undo: at the next launch the library's entry returns.
+- **What it does now:** an `update` or `remove` is held in memory and merged into the shared file by the worker. This Mac's copy (`devices.last.json`) keeps the edited list but not the pending edit, so an edit still unwritten at quit is lost: the library was unreachable and did not come back, or a cycle was out and the final cycle failed or took longer than `CLOSE_S`, whether the library is mounted or not. At the next launch the library's entry returns.
 - **The proper fix:** persist pending edits in `devices.last.json`, as `unwritten` does for adopts. That is a file-format change: a backup before the first rewrite, a mapping that reads an old copy, and a test that opens an old file end to end.
 - **Cost while it stays:** the edit is made again.
 

@@ -21,15 +21,24 @@ def two(root, home_a, home_b, raw=FULL):
     clock = Clock()
     a = DeviceList(root, home_a, seed=[], clock=clock)
     b = DeviceList(root, home_b, seed=[], clock=clock)
-    b._tmp += ".b"      # two Macs in one process would write one temp name at once
     settle(a, b)
     return a, b, clock
 
 
-def settle(*stores):
-    for _ in range(2):
-        for s in stores:
-            s.sync()
+def settle(*stores, rounds=8):
+    """Sync rounds until the file and every store's list stop changing."""
+    last = None
+    for _ in range(rounds):
+        for st in stores:
+            st.sync()
+        now = ((root_of(stores[0]) / FILE).read_text(), [json.dumps(st.raw) for st in stores])
+        if now == last:
+            return
+        last = now
+
+
+def root_of(store):
+    return store.root
 
 
 def entry(raw, role):
@@ -253,3 +262,95 @@ def test_a_quit_writes_an_edit_not_yet_written(macs):  # noqa: F811
     got = on_disk(root)
     assert entry(got, "scar-1")["name"] == "kick"
     assert "apc40" not in roles(got)
+
+
+# ---- two Macs that disagree ----
+
+def count_writes(root):
+    """A counter of the file's rewrites: its content changes, seen between syncs."""
+    seen = []
+
+    def watch():
+        text = (root / FILE).read_text()
+        if not seen or seen[-1] != text:
+            seen.append(text)
+        return len(seen)
+    return watch
+
+
+def test_conflicting_updates_of_one_field_stop_taking_turns(macs):  # noqa: F811
+    root, ha, hb = macs
+    a, b, _ = two(root, ha, hb)
+    watch = count_writes(root)
+    watch()
+    a.update("scar-1", name="mine")
+    b.update("scar-1", name="theirs")
+    for _ in range(12):
+        for st in (a, b):
+            st.sync()
+            st.look()
+        watch()
+    before = watch()
+    for _ in range(4):
+        for st in (a, b):
+            st.sync()
+            st.look()
+    assert watch() == before
+    assert entry(a.raw, "scar-1")["name"] == entry(b.raw, "scar-1")["name"] == \
+        entry(on_disk(root), "scar-1")["name"]
+    assert before <= 2 * (devicelist.EDIT_FIGHTS + 2)
+
+
+def test_a_removal_against_an_adopt_stops_taking_turns(macs):  # noqa: F811
+    root, ha, hb = macs
+    a, b, _ = two(root, ha, hb)
+    role = b.adopt(EDGE)
+    settle(a, b)
+    assert a.remove(role)
+    watch = count_writes(root)
+    watch()
+    for _ in range(12):
+        for st in (a, b):
+            st.sync()
+            st.look()
+        watch()
+    before = watch()
+    for _ in range(4):
+        for st in (a, b):
+            st.sync()
+            st.look()
+    assert watch() == before
+    assert roles(a.raw) == roles(b.raw) == roles(on_disk(root))
+    assert before <= 2 * (devicelist.EDIT_FIGHTS + 2)
+
+
+# ---- remove, adopt, update ----
+
+def test_an_update_after_remove_and_adopt_keeps_the_removal(macs):  # noqa: F811
+    root, ha, hb = macs
+    a, b, _ = two(root, ha, hb)
+    role = a.adopt(EDGE)
+    settle(a, b)
+    old = (root / FILE).read_text()
+    a.remove(role)
+    settle(a, b)
+    assert a.adopt(EDGE) == role
+    assert a.update(role, name="fresh")
+    stale = json.loads(old)                 # a stale file still listing the old entry
+    entry(stale["devices"], role)["light"] = "#00ff00"
+    (root / FILE).write_text(json.dumps(stale))
+    settle(a, b)
+    for got in (a.raw, b.raw, on_disk(root)):
+        assert role in roles(got)
+        assert entry(got, role).get("name") == "fresh"
+        assert "light" not in entry(got, role)
+
+
+def test_a_removed_controller_does_not_leave_its_off_for_the_next(macs):  # noqa: F811
+    root, ha, hb = macs
+    a, _, _ = two(root, ha, hb)
+    role = a.adopt(EDGE)
+    a.set_here(role, False)
+    a.remove(role)
+    assert a.adopt(EDGE) == role
+    assert a.is_on(role)

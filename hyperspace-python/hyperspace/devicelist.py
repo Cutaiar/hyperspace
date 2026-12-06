@@ -54,13 +54,16 @@ shared file when it's back, with no restart.
 **The other Mac.** Drive moves the file's mtime and can land an older copy over ours, so
 every write is read, merge, write, and an adopt is held for `HOLD_S` after its write: if a
 file arrives without it, it is written back in. An `update` and a `remove` are held the same
-way, and nothing is stored for them in the file: the merge applies this Mac's pending edits
+way (but see `EDIT_FIGHTS`), and nothing is stored for them in the file: the merge applies this Mac's pending edits
 to the file's list first (a removed role is dropped, an updated role's fields are laid over
 what the file holds, and a role the file lacks is left lacking), then adds what waits. So
 an older file that still has a removed entry or the old field values is put right within
 `HOLD_S`; a newer edit of the same role on the other Mac wins only if it lands after the
-hold lapses, and within it ours does. Both Macs converge on the union, and
-neither writes when the file already says it, so they don't take turns. A list that
+hold lapses, and within it ours does. Two Macs holding conflicting edits (two updates of one
+field, a remove against an adopt) would take turns, and each turn reopens the device, so an
+edit is put back over a differing file at most `EDIT_FIGHTS` times after it was written; then
+it is dropped and the file's value stands. Both Macs converge on the union, and neither
+writes when the file already says it. A list that
 can't be read (half synced, a newer build's) is never written over: the old list stands, the
 devices keep running, and it is read again. A role adopted on both Macs as two different
 controllers keeps the file's, and ours takes the next free name (`renames`, which the meta
@@ -103,6 +106,7 @@ COPY = "devices.last.json"      # in the home, beside players.json
 HERE = "devices.here.json"      # …and what's on, on this Mac
 SCHEMA = "devices/1"
 HERE_SCHEMA = "devices.here/1"
+EDIT_FIGHTS = 2                 # times an edit is put back over a file that differs, after it was written
 HOLD_S = 600.0                  # how long a written adopt or edit is put back if a file lacks it
 EDITABLE = ("name", "taps", "source", "device", "channels")     # the fields `update` sets
 LOOK_S = 1.0                    # the worker stats the file this often
@@ -218,6 +222,7 @@ class _Edit:
 
     fields: dict | None
     until: float | None = None      # None: not written
+    fights: int = 0                 # times put back over a file that differed, once written
 
 
 # ---------------------------------------------------------------- the worker's half
@@ -247,6 +252,7 @@ class _Seen:
     moved: list[tuple[str, dict]] = field(default_factory=list)
     differs: list[str] = field(default_factory=list)
     applied: list[tuple[str, dict | None]] = field(default_factory=list)   # the job's edits
+    fought: list[str] = field(default_factory=list)     # roles whose edit changed the file's list
 
 
 def _read(path: Path, root: Path) -> tuple[list[dict] | None, str, str]:
@@ -320,15 +326,21 @@ def _cycle(path: Path, root: Path, job: _Job, tmp_name: str) -> _Seen:
         merged, moved, differs = _union(doc if doc is not None else job.fallback, job.waiting,
                                         job.edits)
         seen = _Seen(state, merged=merged, moved=moved, differs=differs, applied=list(job.edits))
+        if doc is not None:
+            seen.fought = [r for r, f in job.edits if _edited(doc, [(r, f)]) != doc]
+        size = -1
         if merged == doc:
             seen.wrote = True
         else:
             try:
-                _put(path, _text(merged), tmp_name)
-                seen.wrote = True
+                text = _text(merged)
+                _put(path, text, tmp_name)
+                seen.wrote, size = True, len(text.encode())
             except OSError as e:
                 seen.write_error = str(e)[:120]
         seen.stat = _stat(path, root)
+        if size >= 0 and seen.stat[-1] != size:
+            seen.stat = stat        # not our write's size: another landed after it, so read again
         return seen
     except Exception as e:  # noqa: BLE001 — nothing a disk does reaches the app
         return _Seen(_BAD, why=f"{type(e).__name__}: {e}"[:120])
@@ -371,7 +383,7 @@ class DeviceList:
         self._copy_text: str | None = None
         self._seen: tuple = ()
         self._from = ""
-        self._tmp = f"{FILE}.{os.getpid()}.tmp"
+        self._tmp = f"{FILE}.{os.getpid()}.{id(self):x}.tmp"
         self._shared = _Worker("device list: library")
         self._local = _Worker("device list: this Mac")
         self._done: deque[_Seen] = deque()
@@ -514,6 +526,9 @@ class DeviceList:
         return any(e.until is None for e in self.edits.values())
 
     def _edit_list(self) -> list[tuple[str, dict | None]]:
+        """The edits still held: one that has been put back `EDIT_FIGHTS` times is dropped."""
+        for role in [r for r, e in self.edits.items() if e.fights >= EDIT_FIGHTS]:
+            del self.edits[role]
         return [(r, copy.deepcopy(e.fields)) for r, e in self.edits.items()]
 
     def _give(self) -> None:
@@ -588,8 +603,12 @@ class DeviceList:
                 if w.until is None and role in written:
                     w.until = until
             for role, e in self.edits.items():
-                if e.until is None and (role, e.fields) in r.applied:
+                if (role, e.fields) not in r.applied:
+                    continue
+                if e.until is None:
                     e.until = until
+                elif role in r.fought:
+                    e.fights += 1
             self._next, self._delay = now + LOOK_S, RETRY_S
         else:
             self._say(f"{FILE} not written ({r.write_error}): kept on this Mac, and tried again.")
@@ -703,6 +722,10 @@ class DeviceList:
                 t.join(CLOSE_S)
                 if box:
                     self._landed(box[0])
+                if self._unwritten_edits():
+                    self._note(f"devices: an edit of {FILE} was not written before quit: the "
+                               "library's entry returns")
+                    self.path.with_name(tmp).unlink(missing_ok=True)
         # DEBT: device-list-edit-lost-without-library
 
     # ---- adopting, and on or off ----
@@ -747,8 +770,9 @@ class DeviceList:
         if w is not None:
             w.entry = {**w.entry, **fields}
         before = self.edits.get(role)
-        sofar = before.fields if before is not None and before.fields is not None else {}
-        self.edits[role] = _Edit({**sofar, **fields})
+        if before is None or before.fields is not None:     # (a pending remove stays one)
+            sofar = before.fields if before is not None else {}
+            self.edits[role] = _Edit({**sofar, **fields})
         self._edited_now()
         return True
 
@@ -763,6 +787,9 @@ class DeviceList:
         self.raw = [e for e in self.raw if str(e.get("role", "")) != role]
         self.waiting.pop(role, None)
         self.edits[role] = _Edit(None)
+        if role in self.here:               # (what this Mac said was of that controller)
+            del self.here[role]
+            self._save_here()
         self._edited_now()
         return True
 
