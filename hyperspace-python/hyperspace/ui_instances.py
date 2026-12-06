@@ -107,6 +107,8 @@ def _cell(panel, k, node: str, key: str, rect) -> None:
         x, y, w, h = rect
         sh = ui.FIELD_ROW_H
         ui_fields.switch(panel, k, key, (x, y + h - sh - (ui.FIELD_SLIDER_H - sh) / 2, w, sh))
+    elif key in (f"{node}.amplitude", f"{node}.rate"):    # two to a row: short labels
+        ui_fields.knob_field(panel, k, key, rect, label=key.rsplit(".", 1)[1].capitalize())
     else:
         ui_fields.labelled(panel, k, key, rect)
 
