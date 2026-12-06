@@ -134,7 +134,7 @@ ROW = {"source": "key:F9", "target": "shape.1.lines", "op": "toggle"}
 
 
 @pytest.mark.parametrize(("doc", "words"), [
-    ({"schema": "hyperspace.bindings/13", "bindings": []}, "unknown schema"),
+    ({"schema": "hyperspace.bindings/14", "bindings": []}, "unknown schema"),
     ({"schema": "hyperspace.bindings/3", "bindings": [ROW]},
      ("is a hyperspace.bindings/3 file: this build reads hyperspace.bindings/13 only — run "
       "tools/migrate_library.py")),

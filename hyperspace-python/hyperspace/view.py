@@ -238,6 +238,8 @@ RETIRED_HEAD = "view"
 _OLD_EYE_ID = re.compile(r"eye\.(?:fov|distance|[1-9][0-9]*\.(?:fov|distance|yaw|pitch))")
 # a hand mask's camera choice by its old name (`tools/migration/handmaskids.py`)
 _OLD_HANDMASK_EYE = re.compile(r"handmask\.[1-9][0-9]*\.eye")
+# an output's picture mute before it was `output.<n>.picture`
+_OLD_OUTPUT_SCENE = re.compile(r"output\.[1-9][0-9]*\.scene")
 # effect files met beyond the shipped folder (`note_effect_files`: a test
 # rig's own folder, a file added while the app runs)
 _NOTED: set[str] = set()
@@ -296,7 +298,9 @@ def before_id_rule(pid: object) -> bool:
     copies' under `view` and on a point cloud (`view.instances`,
     `view.inst_amp`, `cloud.2.inst_rate`: `tools/migration/instanceids.py`)
     and a hand mask's camera choice as its `eye` (`handmask.1.eye`:
-    `tools/migration/handmaskids.py`). The head `view.` is retired: any id
+    `tools/migration/handmaskids.py`), and an output's picture mute as
+    its `scene` (`output.1.scene`: `tools/migration/pictureids.py`). The
+    head `view.` is retired: any id
     under it is an old one."""
     if not isinstance(pid, str):
         return False
@@ -304,7 +308,7 @@ def before_id_rule(pid: object) -> bool:
         return True
     if pid.startswith(f"{RETIRED_HEAD}.") or _OLD_CLOUD_COPIES.fullmatch(pid):
         return True
-    if _OLD_HANDMASK_EYE.fullmatch(pid):
+    if _OLD_HANDMASK_EYE.fullmatch(pid) or _OLD_OUTPUT_SCENE.fullmatch(pid):
         return True
     head, dot, rest = pid.partition(".")
     if head == "ghost" and dot and rest:

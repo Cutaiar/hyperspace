@@ -119,7 +119,7 @@ def test_the_echoes_carry_on_with_the_scene_off_everywhere(ctx):
     on = rig(ctx, echoes=True)
     off = rig(ctx, echoes=True)
     run(ctx, on, views(ctx, S()), frames=6)
-    run(ctx, off, views(ctx, S(scene=False)), frames=6)
+    run(ctx, off, views(ctx, S(picture=False)), frames=6)
     assert off.stats["chain_runs"] == 0 and off.stats["ends"] == []
     (kept_on, held_on), (kept_off, held_off) = history(on), history(off)
     assert kept_off and kept_on == kept_off
@@ -137,8 +137,8 @@ def test_a_delay_is_turned_once_a_frame_whatever_the_switches(ctx):
     echoes' delay, its stack gains one entry a frame."""
     S = O.Switches
     frames = 3
-    for combo in ((S(),), (S(), S(hands=False), S(scene=False)),
-                  (S(scene=False), S(scene=False, hands=False)), (S(), S()),
+    for combo in ((S(),), (S(), S(hands=False), S(picture=False)),
+                  (S(picture=False), S(picture=False, hands=False)), (S(), S()),
                   (S(), Thru(), Thru(scene=False)),
                   (Thru(scene=False),)):
         for effects in ((), ("warp.1",)):

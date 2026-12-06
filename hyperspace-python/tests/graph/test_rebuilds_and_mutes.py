@@ -31,7 +31,7 @@ def test_the_graph_key_is_the_window_count_and_nothing_else():
     """A window's mutes, size and look are read when
     its nodes run — the key is how many windows there are."""
     a = View(S(), (10, 10))
-    b = View(S(scene=False, hands=False), (999, 5), viewport=(1, 2, 3, 4), bg_alpha=0.0,
+    b = View(S(picture=False, hands=False), (999, 5), viewport=(1, 2, 3, 4), bg_alpha=0.0,
              presenter=object())
     assert G.graph_key([a]) == G.graph_key([b]) == (1,)
     assert G.graph_key([a, b]) == (2,)

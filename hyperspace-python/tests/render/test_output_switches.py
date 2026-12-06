@@ -212,7 +212,7 @@ def test_one_output_has_no_dim_of_its_own():
         "output.1.picture", "output.1.hands", "output.1.flip_x", "output.1.flip_y",
         "output.1.cut_through"]
     assert "output.1.dim" not in reg
-    assert [reg[f"output.1.{k}"].label for k in ("scene", "hands")] == ["Picture", "Hands"]
+    assert [reg[f"output.1.{k}"].label for k in ("picture", "hands")] == ["Picture", "Hands"]
     # unless a one-entry list gave it a launch dim: then it has its fader
     one = _slots("glass")
     one[0].switches.dim = 0.5

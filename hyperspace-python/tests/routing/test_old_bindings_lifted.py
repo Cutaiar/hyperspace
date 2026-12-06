@@ -88,11 +88,11 @@ def test_the_tool_leaves_a_current_file_and_one_it_cannot_read_alone(tmp_path):
     path = bindings_path(tmp_path)
     Bindings.factory(path=path).write()
     assert M.plan(tmp_path) is None
-    text = json.dumps({"schema": "hyperspace.bindings/13", "bindings": []})
+    text = json.dumps({"schema": "hyperspace.bindings/14", "bindings": []})
     path.write_text(text)
     move, said, problems = M.survey(tmp_path)
     assert move is None and not said
-    assert problems == [f"{path}: not migrated — unknown schema 'hyperspace.bindings/13'"]
+    assert problems == [f"{path}: not migrated — unknown schema 'hyperspace.bindings/14'"]
     assert path.read_text() == text
 
 

@@ -39,15 +39,15 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
     words, why = output_shows(S(), True, True, 1.0, wiring(Wiring(), Shows(through=True)))
     assert why == "" and "through" in words
     assert "over" in output_shows(S(), True, True, 1.0, T)[0]
-    words, why = output_shows(S(scene=False), True, True, 1.0, T)
+    words, why = output_shows(S(picture=False), True, True, 1.0, T)
     assert why == "" and "hands" in words and "scene" not in words
     words, why = output_shows(S(), True, True, 1.0, wiring(Wiring(), Shows(scene=False,
                                                                            through=True)))
     assert why == "" and "hands" in words and "through" in words and "scene" not in words
     words, why = output_shows(S(hands=False, dim=0.8), True, True, 0.8, T)
     assert why == "" and "scene" in words and "64%" in words
-    assert output_shows(S(scene=False, hands=False), True, True, 1.0, T)[1] == "nothing"
-    assert output_shows(S(scene=False), True, False, 1.0, T)[1] == "no hand"
+    assert output_shows(S(picture=False, hands=False), True, True, 1.0, T)[1] == "nothing"
+    assert output_shows(S(picture=False), True, False, 1.0, T)[1] == "no hand"
     assert output_shows(S(dim=0.0), True, True, 1.0, T)[1] == "dim"
     assert output_shows(S(), True, True, 0.0, T)[1] == "master"
     # the page: one "shows:" line per output, a black one saying why, an output that did not
@@ -73,7 +73,7 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
     assert len([s for s in drawn if s.startswith("shows: as All")]) == 3
     # black_outputs answers fresh over everything an output is made of
     wired = Wiring(wires=(Wire("scene", "output.all.image"),), wired=True)
-    sw, other = (NS(scene=True, hands=True, dim=1.0) for _ in range(2))
+    sw, other = (NS(picture=True, hands=True, dim=1.0) for _ in range(2))
     st = NS(fx=False, hand=False, master=1.0, wiring=wired, cuts=BusCuts())
     p = object.__new__(ui.Panel)
     p.outputs = [NS(n=1, opened=True, switches=sw), NS(n=2, opened=True, switches=other)]

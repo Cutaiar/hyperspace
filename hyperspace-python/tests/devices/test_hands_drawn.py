@@ -121,7 +121,7 @@ def test_the_presenter_shows_the_same_hands_as_the_target(ctx):
     scene still gets the hands layer."""
     for wiring in (Wiring(hands=(HandsAt(1, "scene"),)), Wiring(history="scene+hands"), Wiring(blend="add")):
         r = _rig(ctx, wiring, alpha=0.7, dim=0.8, guide=1)
-        pairs = [(S(dim=0.5), (W, H)), (S(scene=False), (W, H)),
+        pairs = [(S(dim=0.5), (W, H)), (S(picture=False), (W, H)),
                  (Thru(scene=False), (640, 300))]
         got = _presented(ctx, r, pairs)
         for (sw, size), (want, shown) in zip(pairs, got, strict=True):
@@ -132,7 +132,7 @@ def test_the_presenter_shows_the_same_hands_as_the_target(ctx):
     r = rig(ctx, effects=(), guide=1, dim=0.8)
     r.ghost_states["hands.2"] = G.GhostState(on=True, alpha=0.25, guide=1)
     r.wiring = wired_wiring(Wiring(hands=(HandsAt(1, "scene"), HandsAt(2))))
-    pairs = [(S(dim=0.5), (640, 400)), (S(scene=False), (640, 400)),
+    pairs = [(S(dim=0.5), (640, 400)), (S(picture=False), (640, 400)),
              (Thru(scene=False), (640, 300))]
     got = _presented(ctx, r, pairs)
     assert r.ghost_of("hands.2") is not r.ghost_of("hands.1")
@@ -143,8 +143,8 @@ def test_the_presenter_shows_the_same_hands_as_the_target(ctx):
     # the hands in the scene on one output and a clean layer on another: the
     # glass (scene off) shows the hands' layer as the default graph's does
     ra, rb = _rig(ctx, Wiring(hands=(HandsAt(1, "scene"),))), _rig(ctx)
-    a = _draw(ctx, ra, views(ctx, *wire_switches(ra, S(), S(scene=False))))
-    b = _draw(ctx, rb, views(ctx, *wire_switches(rb, S(), S(scene=False))))
+    a = _draw(ctx, ra, views(ctx, *wire_switches(ra, S(), S(picture=False))))
+    b = _draw(ctx, rb, views(ctx, *wire_switches(rb, S(), S(picture=False))))
     assert np.array_equal(a[1], b[1]) and a[1][..., :3].max() > 100
     assert not np.array_equal(a[0], b[0])
 

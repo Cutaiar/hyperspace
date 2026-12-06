@@ -139,7 +139,7 @@ def wire_switches(r, *states) -> list[Switches]:
         # a renderer's own wiring is the empty frame; the tests' rigs mean
         # the current frame by it, said here as `Wiring()`
         base = r._wiredframe_base = r.wiring if r.wiring is not G.EMPTY else G.Wiring()
-    shows = [s.shows if isinstance(s, Thru) else Shows(s.scene, s.hands) for s in states]
+    shows = [s.shows if isinstance(s, Thru) else Shows(s.picture, s.hands) for s in states]
     # the old words' look-back as the renderer's `dream.on` had it
     st = getattr(getattr(r, "lookback", None), "state", None)
     look = (M.look_of({"dream.on": bool(st.on), "dream.mix": st.mix}) if st is not None
