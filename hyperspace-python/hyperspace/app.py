@@ -1840,10 +1840,10 @@ def _space_of(h: Host, reg, sid: str) -> None:
     shape = _shape_of(h.world, sid)
     dive = _dive_of(sh)
     if dive is not None and dive.shape is not None and dive.shape != int(sh.form):
-        dive.reset()                     # another shape: the dive starts over
+        fractal.leave(sh)                # another shape: the dive starts over
     if dive is None or fractal.spec_of(sh.form) is None:
         if dive is not None and dive.inside:
-            dive.reset()
+            fractal.leave(sh)
         if shape is not None and not shape[1].bounded:
             shape[0].to_object(sid, np.eye(4), sh.pose)
         return

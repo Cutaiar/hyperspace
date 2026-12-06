@@ -56,8 +56,7 @@ def test_the_undo_framing_is_each_shapes_own():
     view, reg = _two()
     _frames(view, reg, 60)
     frame = deck.DiveFrame(view)
-    assert set(frame.ids) == {pid for sid in ("shape.1", "shape.2")
-                              for pid in (*fractal.place_ids(sid), *fractal.turn_ids(sid))}
+    assert set(frame.ids) == {*fractal.place_ids("shape.1"), *fractal.place_ids("shape.2")}
     took = frame.take()
     assert set(took) == {"shape.1", "shape.2"}
     assert took["shape.2"]["cell"][0] > 0 and took["shape.1"]["cell"][0] == 0

@@ -117,6 +117,7 @@ def _dive_somewhere(rig, name="Sierpinski tetrahedron"):
         fractal.step(shape_of(view), reg, shapeframe.drawn_offset(shape_of(view)), sid="shape.1")
     for axis, v in zip("xyz", (0.1, 0.3, -0.2), strict=True):
         reg[f"shape.1.orientation.{axis}"].set(v)
+    shape_of(view).dive_turn = W.rot3(W.qexp([0.2, -0.1, 0.05]))
     shape_of(view).dive.shift = np.array([0.1, -0.05, 0.2])
     assert shape_of(view).dive.inside and len(shape_of(view).dive.path) >= 4
 
@@ -259,7 +260,7 @@ def test_a_dive_round_trips_through_a_loadable_patch(tmp_path, case):
         d = shape_of(rig.view).dive
         s = shape_of(rig.view)
         kept = (list(d.path), s.depth, float(s.pose.position[3]), list(s.orientation),
-                d.shift.copy())
+                d.shift.copy(), s.dive_turn.copy())
         zoom, pan = shape_of(rig.view).zoom, list(shape_of(rig.view).pan)
         path = rig.loaded_patch.save_as("Deep")
         doc = json.loads(path.read_text())
@@ -273,6 +274,7 @@ def test_a_dive_round_trips_through_a_loadable_patch(tmp_path, case):
         assert d.inside and d.path == kept[0]
         assert (s.depth, float(s.pose.position[3])) == pytest.approx(kept[1:3])
         assert np.allclose(s.orientation, kept[3]) and np.allclose(d.shift, kept[4])
+        assert np.allclose(s.dive_turn, kept[5])
         assert shape_of(rig.view).zoom == pytest.approx(zoom) and shape_of(rig.view).pan == pytest.approx(pan)
     elif case == "made off air":
         reg, view = rig.reg, rig.view

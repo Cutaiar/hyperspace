@@ -830,6 +830,12 @@ class ShapeState(Placed, writes.Observed):
     pose: Pose = field(default_factory=Pose)
     # (the rotation vector, the qL it made): the orientation last written
     turned: tuple | None = field(default=None, repr=False)
+    # inside a self-similar shape, the space's own turn (3×3, the world's
+    # axes), drawn after the orientation and before the 4D divide
+    # (`fractal.turn`): what a crossing and the grip's flight turn, apart from
+    # the orientation params a route may hold. The identity outside
+    dive_turn: np.ndarray = field(default_factory=lambda: np.eye(3), repr=False,
+                                  compare=False)
     # where the view is inside a self-similar shape (fractal.py): the host's
     # `fractal.step` re-roots zoom and pan through it each frame, so the zoom
     # never runs out. Empty for every other shape; not saved

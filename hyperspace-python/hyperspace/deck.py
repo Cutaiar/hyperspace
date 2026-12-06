@@ -107,10 +107,8 @@ class DiveFrame:
 
     @property
     def ids(self) -> tuple[str, ...]:
-        """Every shape's placement params a dive moves (`fractal.place_ids`,
-        `fractal.turn_ids`)."""
-        return tuple(pid for sid in self._shapes()
-                     for pid in (*fractal.place_ids(sid), *fractal.turn_ids(sid)))
+        """Every shape's placement params a dive moves (`fractal.place_ids`)."""
+        return tuple(pid for sid in self._shapes() for pid in fractal.place_ids(sid))
 
     @staticmethod
     def _take(shape):
