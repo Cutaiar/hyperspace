@@ -3,6 +3,7 @@ grey in a picture, Displace reading a field, a knob moved per pixel."""
 
 from __future__ import annotations
 
+import frame_runs
 import numpy as np
 import pytest
 from support.faces_view import faces_view
@@ -13,7 +14,6 @@ from hyperspace import fx
 from hyperspace import graph as G
 from hyperspace.fx import FxChain, FxState
 from hyperspace.view import SHAPE, ShapeState, shape_of
-from tools.migration.graphmigrate import wired_wiring
 
 from ._12 import (
     BASIC,
@@ -301,15 +301,17 @@ def test_every_field_maker_shows_on_the_faces(ctx, name):
     base, _ = face_frame(ctx, FxState())
     st = FxState()
     st.set_instances({"cells": 2})
-    wires = [G.Wire(a, b) for a, b in FIELD_INTO.get(name, ())] + [G.Wire(name, "shape.1.faces")]
-    for n in {name, *(w.src for w in wires if w.src != "pattern")}:
+    pairs = [*FIELD_INTO.get(name, ()), (name, "shape.1.faces")]
+    for n in {name, *(a for a, _ in pairs if a != "pattern.1")}:
         st.values[n if "." in n else f"{n}.1"].update(on=True)
     if name in ("line.1", "rings.1", "spokes.1"):
         st.values[name]["out"] = 1                 # a vector: red and green, not one grey
     st.values["cells.2"]["out"] = 1
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((FW, FH))])
     r = Renderer(ctx, fx=st)
-    r.wiring = wired_wiring(G.Wiring(wires=tuple(wires)))
+    r.wiring = G.read_graph(frame_runs.over(frame_runs.section(), *pairs)).wiring()
+    import _eq  # TEMP-EQ
+    _eq.same(G.Wiring(wires=tuple(G.Wire(a, b) for a, b in pairs)), r.wiring)  # TEMP-EQ
     s = faces_view(mode=2, nodes={SHAPE: ShapeState(form=10, faces=True, bright=1.3)})
     shape_of(s).ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
     for k in range(3):
