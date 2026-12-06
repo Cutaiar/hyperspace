@@ -267,7 +267,6 @@ def draw(panel, st: dict, dt: float, selection: Callable[[], None] | None,
             show(panel, SELECTION)
         if imgui.is_item_hovered():
             ui.tooltip(BACK_TIP)
-    imgui.separator()
     body = next(b for k, _, _, b in SECTIONS if k == key)
     _body(panel, st, key, body, dt, selection, 0.0, drawn)
 
