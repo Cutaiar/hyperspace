@@ -1555,7 +1555,7 @@ def window_ports(wires, n: int, bus_cuts: BusCuts | None = None) -> dict[str, Wi
 # `output.canvas`); any other node's its own id (`param_prefix`). An id-rule node's, an
 # effect's, a hands node's and a channel's params are `<node id>.<key>`
 # (`node_owner`)
-# DEBT: world-first-instance-is-special
+# DEBT: first-scene-is-named-bare
 PARAM_PREFIX = {CANVAS: "output.canvas"}
 
 

@@ -210,7 +210,7 @@ POSE_KEY = "pose"
 # (`fractal.Dive.to_json`), in the shape's state. Optional: written only
 # while the view is inside a fractal
 DIVE_KEY = "dive"
-# a fractal's own settings — the FRACTAL section's Detail,
+# a fractal's own settings — the shape panel's fractal rows, Detail,
 # Reach and Near (`shape.1.frac_detail`, `.frac_far`, `.frac_near`), and
 # Dive (`shape.1.frac_dive`), `{"detail", "far", "near", "dive"}`, in the
 # shape's state. Optional: written only while the look's shape is a fractal;
@@ -1390,7 +1390,7 @@ class LoadedPatch:
         return doc
 
     def _fractal_part(self) -> dict | None:
-        """The FRACTAL section's settings as a loadable patch keeps them, None
+        """The fractal's own settings as a loadable patch keeps them, None
         while the look's shape (the param's base) is not a fractal."""
         reg = self.reg
         p = reg.get(f"{SHAPE}.form")

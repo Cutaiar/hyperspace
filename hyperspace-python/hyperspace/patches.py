@@ -535,7 +535,7 @@ def _any_key(_key: str) -> bool:
     return True
 
 
-# DEBT: world-ownership-tables-disagree
+# DEBT: canvas-and-output-ownership-tables
 def _param_rows(name: str) -> list[tuple[str, Callable[[str], bool]]]:
     """Render node `name`'s params as ``(prefix, keys)`` — what is its to
     carry and to rename — for a kind not under the id rule (an id-rule
@@ -1427,7 +1427,7 @@ def lift(spec: G.GraphSpec | None, table, values: Mapping[str, Any],
                 rn.render[(base, n)] = n
             continue
         # (a numbered scene never becomes the first, named apart: `scene`)
-        # DEBT: world-first-instance-is-special
+        # DEBT: first-scene-is-named-bare
         first = 2 if _kind(base) == "scene" and 1 not in ns else 1
         for k, n in enumerate(sorted(ns)):
             rn.render[(base, n)] = first + k

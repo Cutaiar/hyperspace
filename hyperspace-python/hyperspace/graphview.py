@@ -407,7 +407,7 @@ def _output_owner(pid: str, ctx: _Ctx) -> str | None:
 # and a keyed node's black is clear, is read off its id: `view.node_owner`):
 # a rule over the param id (an output's number). A group not listed has no
 # render node: a node per group (`group:<group>`)
-# DEBT: world-ownership-tables-disagree
+# DEBT: canvas-and-output-ownership-tables
 OWNERS: dict[str, str | Callable[[str, _Ctx], str | None]] = {
     "output": _output_owner,
 }
@@ -3824,7 +3824,7 @@ class Edit:
 
     def add_node(self, kind: str, file: str | None = None, **settings) -> str | None:
         """The picker (`picker`): a frame node (once each), a
-        hands node, an effect (R25: its lowest free node, `acid.1` when
+        hands node, an effect (its lowest free node, `acid.1` when
         nothing in the section holds the file, switched on), a
         slot on an instance (`file`: `add_slot`), a composite, a switch, a
         delay, resize, echo (`file`: its index) and dream — each on no wire
@@ -3853,7 +3853,7 @@ class Edit:
 
     def insert_effect(self, cable, file: str) -> Refusal | None:
         """Effect `file` onto picture cable `cable` — `insert_node`
-        for an effect: `src → new.image`, `new → dst`, one landing — R25:
+        for an effect: `src → new.image`, `new → dst`, one landing —
         its lowest free node (`acid.1` when nothing in the section holds
         the file), switched on in the same step."""
         why = render_insert(self, cable, "effect", file)
