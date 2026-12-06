@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/24",
+ "schema": "hyperspace.loadable/25",
  "name": "kinect-body",
  "note": "A quick test of the body fit. Stand 1.5 to 3 m from the Kinect. Look (switch select) 1 is your cloud cut to the body mask, the polygon your hands and shoulders make: spread your arms and it opens. 2 is the whole cloud, the room with it. 3 is the raw depth. On GRAPH the body mask's quad picks other joints (hands and feet needs your feet in view); grow, feather and invert are its own.",
  "values": {

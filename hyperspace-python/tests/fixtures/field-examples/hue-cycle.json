@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/24",
+ "schema": "hyperspace.loadable/25",
  "name": "hue-cycle",
  "note": "Hue cycle, taken apart: Hue turn turns the hues by its clock, and its bands are field nodes — a diagonal Line and Rings, mixed by two Scales, added, × Spread (a third Scale) — wired into its Turn. The sub band pumps the bands' ×; the right hand's height turns the hues.",
  "values": {
@@ -64,19 +64,19 @@
   {"kind": "camera"}
  ],
  "wires": [
-  {"from": "line.1", "to": "scale.1.image"},
-  {"from": "rings.1", "to": "scale.2.image"},
-  {"from": "scale.1", "to": "combine.1.image"},
-  {"from": "scale.2", "to": "combine.1.field"},
-  {"from": "combine.1", "to": "scale.3.image"},
-  {"from": "scale.3", "to": "hueturn.1.turn", "depth": 360.0},
+  {"from": "line.1.slot.1", "to": "scale.1.slot.1.image"},
+  {"from": "rings.1.slot.1", "to": "scale.2.slot.1.image"},
+  {"from": "scale.1.slot.1", "to": "combine.1.slot.1.image"},
+  {"from": "scale.2.slot.1", "to": "combine.1.slot.1.field"},
+  {"from": "combine.1.slot.1", "to": "scale.3.slot.1.image"},
+  {"from": "scale.3.slot.1", "to": "hueturn.1.turn", "depth": 360.0},
   {"from": "camera.1", "to": "scene.camera"},
   {"from": "shape.1", "to": "scene.geometry"},
   {"from": "pattern.1", "to": "shape.1.faces"},
   {"from": "hands.1", "to": "hands.1.layer.hands"},
   {"from": "hands.1.layer", "to": "output.all.hands"},
   {"from": "hands.1.layer", "to": "output.all.guide"},
-  {"from": "scene", "to": "hueturn.1.image"},
-  {"from": "hueturn.1", "to": "output.all.image"}
+  {"from": "scene", "to": "hueturn.1.slot.1.image"},
+  {"from": "hueturn.1.slot.1", "to": "output.all.image"}
  ]}
 }

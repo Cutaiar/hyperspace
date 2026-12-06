@@ -51,7 +51,7 @@ def _view():
     """A yaw (wrapping), a zoom (log), a pan and the real 4D depth taper on one object."""
     obj = SimpleNamespace(yaw=0.0, zoom=1.0, pan=[0.0, 0.0], depth4=tapers.T_DEPTH.map(80))
     reg = Registry()
-    reg.continuous("shape.1.yaw", "Yaw", lambda: obj.yaw, lambda v: setattr(obj, "yaw", v),
+    reg.continuous("shape.1.orientation.y", "Yaw", lambda: obj.yaw, lambda v: setattr(obj, "yaw", v),
                    lo=-math.pi, hi=math.pi, wrap=True)
     reg.continuous("shape.1.scale", "Zoom", lambda: obj.zoom, lambda v: setattr(obj, "zoom", v),
                    lo=0.05, hi=40.0, log=True)
@@ -220,7 +220,7 @@ def test_the_mouse_orbits_pans_and_zooms_on_the_base(fake):
     reg = _registry()
     view = ViewState()
     mouse = app.Mouse("render", reg, view)
-    yaw, pitch, zoom = reg["shape.1.yaw"], reg["shape.1.pitch"], reg["shape.1.scale"]
+    yaw, pitch, zoom = reg["shape.1.orientation.y"], reg["shape.1.orientation.x"], reg["shape.1.scale"]
     pan_x, pan_y = reg["shape.1.position.x"], reg["shape.1.position.y"]
     y0, p0, z0 = yaw.base, pitch.base, zoom.base
     # a press anchors the drag; the next frame's movement is the move
@@ -293,15 +293,15 @@ def test_the_mouse_drives_the_deck_its_pointer_is_on(rig, fake):
     meta, one, two = rig.meta, rig.one, rig.two
     g = app.glfw
     mouse = app.Mouse("render", one.reg, one.view, pointer=meta.pointer(MOUSE))
-    assert mouse.yaw is one.reg["shape.1.yaw"]
+    assert mouse.turn[1] is one.reg["shape.1.orientation.y"]
     meta.point(MOUSE, two)
-    before, was = _look(one), two.reg["shape.1.yaw"].base
+    before, was = _look(one), two.reg["shape.1.orientation.y"].base
     fake.cursor, fake.buttons = (100.0, 100.0), {g.MOUSE_BUTTON_LEFT}
     mouse.poll(shift=False)
     fake.cursor = (160.0, 100.0)
     mouse.poll(shift=False)
-    assert mouse.yaw is two.reg["shape.1.yaw"] and mouse.view is two.view
-    assert two.reg["shape.1.yaw"].base != was
+    assert mouse.turn[1] is two.reg["shape.1.orientation.y"] and mouse.view is two.view
+    assert two.reg["shape.1.orientation.y"].base != was
     assert _look(one) == before
 
 

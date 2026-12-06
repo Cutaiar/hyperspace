@@ -804,6 +804,11 @@ def _totem(panel) -> None:
         ui.tooltip(tip)
         if imgui.is_mouse_clicked(imgui.MouseButton_.left):
             reg["totem.on"].set(not on)
+    if on and reg is not None and reg.get("totem.target") is not None \
+            and hasattr(panel, "_target_combo"):
+        # what it turns: the deck's geometry nodes
+        imgui.same_line()
+        panel._target_combo("totem.target", width=ui.chip_w("shape.1") + 40)
 
 
 def poi_word(reg, pad=None) -> tuple[str, str] | None:
@@ -894,6 +899,8 @@ def poi_window(panel) -> None:
             except Exception:  # noqa: BLE001, S110 — an imgui without the internal call
                 pass
         if opened:
+            if reg is not None and reg.get("poi.target") is not None:
+                panel._target_combo("poi.target", "weight")
             for key in POI_DIALS:
                 panel.half(f"poi.{key}", label=key)
             panel._check("poi.depth", "depth zooms")

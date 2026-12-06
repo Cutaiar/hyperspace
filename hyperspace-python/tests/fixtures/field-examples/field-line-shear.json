@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/24",
+ "schema": "hyperspace.loadable/25",
  "name": "field-line-shear",
  "note": "A Line, as a value, grows across the frame; Displace pushes each pixel up by it, so the left of the picture drops and the right rises: a shear. The sub band pushes Amount; the left hand's height turns the line.",
  "graph": {"frame": "wired",
@@ -13,9 +13,9 @@
   {"from": "camera.1", "to": "scene.camera"},
   {"from": "shape.1", "to": "scene.geometry"},
   {"from": "pattern.1", "to": "shape.1.faces"},
-  {"from": "scene", "to": "displace.1.image"},
-  {"from": "line.1", "to": "displace.1.field"},
-  {"from": "displace.1", "to": "output.all.image"},
+  {"from": "scene", "to": "displace.1.slot.1.image"},
+  {"from": "line.1.slot.1", "to": "displace.1.slot.1.field"},
+  {"from": "displace.1.slot.1", "to": "output.all.image"},
   {"from": "hands.1", "to": "hands.1.layer.hands"},
   {"from": "hands.1.layer", "to": "output.all.hands"},
   {"from": "hands.1.layer", "to": "output.all.guide"}

@@ -47,7 +47,7 @@ def test_centred_target_is_a_declared_symmetric_linear_continuous_range(rig):
     """By declaration only — no taper, not log, lo == −hi; never the id."""
     reg = rig.reg
     yes = [f"shape.1.rate.{pl}" for pl in ("XY", "XZ", "YZ", "XW", "YW", "ZW")]
-    yes += ["shape.1.yaw", "shape.1.pitch", "shape.1.position.x", "shape.1.position.y", "shape.1.frac_dive"]
+    yes += ["shape.1.orientation.y", "shape.1.orientation.x", "shape.1.position.x", "shape.1.position.y", "shape.1.frac_dive"]
     for pid in yes:
         assert centred_target(reg[pid]), pid
     for pid in ("shape.1.speed", "shape.1.bright", "shape.1.scale", "shape.1.lines_alpha",
@@ -134,7 +134,7 @@ def test_a_one_sided_axis_on_a_zero_centred_param_pushes_up_from_the_base(rig):
     (−66.56× on `shape.1.rate.XY`). With no keyword at all it is the same row
     at `PUSH_DEPTH`."""
     reg = rig.reg
-    for pid in ("shape.1.rate.XY", "shape.1.yaw", "shape.1.position.x"):
+    for pid in ("shape.1.rate.XY", "shape.1.orientation.y", "shape.1.position.x"):
         b = learned(rig, pid, "hand:7", centred=False, depth=0.25)
         assert (b.op, b.value, b.rest) == ("push", 0.25, None), pid
         p = reg[pid]
@@ -205,7 +205,7 @@ def test_a_band_lane_and_an_lfo_land_as_calm_pushes_about_the_base(rig):
     assert LANE_DEPTH == 0.12 and LANE_SCHEME == "lane"
     assert LANE_DEPTH * (1.0 / CEIL) == pytest.approx(0.046, abs=0.001)
     for pid in ("shape.1.bright", "shape.1.speed", "shape.1.lines_alpha", "shape.1.scale",        # one-sided
-                "shape.1.rate.XY", "shape.1.yaw", "shape.1.position.x"):               # centred on zero
+                "shape.1.rate.XY", "shape.1.orientation.y", "shape.1.position.x"):               # centred on zero
         p = reg[pid]
         for centred in (False, True):
             lane = row_for("lane@analyzer:2", p, centred=centred)
@@ -323,14 +323,14 @@ def test_a_hand_axis_learned_onto_a_camera_rides_the_framing_and_lets_go(tmp_pat
 
 def test_a_room_lane_onto_a_wrapping_target_is_a_turn_gated_by_the_same_hands_grab(rig):
     reg = rig.reg
-    assert reg["shape.1.yaw"].wrap and not reg["shape.1.speed"].wrap
+    assert reg["shape.1.orientation.y"].wrap and not reg["shape.1.speed"].wrap
     for hand in ("right", "left"):
         src = f"hand:{hand}.room.yaw"
         for centred in (False, True):
-            turn = row_for(src, reg["shape.1.yaw"], centred=centred)
+            turn = row_for(src, reg["shape.1.orientation.y"], centred=centred)
             assert (turn.op, turn.value, turn.motion) == (TURN_OP, 1.0, None)
             assert turn.when == clutch_of(src) == f"hand:{hand}.grab"
-        named = row_for(src, reg["shape.1.yaw"], "hand:left.pinch.index")
+        named = row_for(src, reg["shape.1.orientation.y"], "hand:left.pinch.index")
         assert (named.op, named.value, named.motion) == (TURN_OP, 1.0, None)
         assert named.when == "hand:left.pinch.index"
         for pid in ("shape.1.speed", "shape.1.bright", "shape.1.scale", "shape.1.rate.XY"):
@@ -341,7 +341,7 @@ def test_a_room_lane_onto_a_wrapping_target_is_a_turn_gated_by_the_same_hands_gr
 
 def test_a_repointed_route_lands_as_row_for_would(rig):
     reg = rig.reg
-    yaw, speed = reg["shape.1.yaw"], reg["shape.1.speed"]
+    yaw, speed = reg["shape.1.orientation.y"], reg["shape.1.speed"]
     # an auto fist clutch follows the hand
     b = row_for("hand:right.room.yaw", yaw)
     b.source = "hand:left.room.yaw"

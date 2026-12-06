@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 from support.faces_view import copies_of, faces_view, pattern_state
 from support.outputs import with_echoes
+from support.turns import turned
 
 from hyperspace import field as F
 from hyperspace.view import (
@@ -37,15 +38,15 @@ RATES = ("rate", "media_rate")
 # its param id (reg[...]) — exactly; a uniform or a message that merely
 # contains one is not a read
 RATE_NAMES = {*RATES, "instances.1.rate", "pattern.1.media_rate"}
-PLACEMENT = ("zoom", "pan", "yaw", "pitch")
+PLACEMENT = ("zoom", "pan", "orientation")
 
 
 def _view(n, layout=0, **kw) -> ViewState:
     """`n` copies in `layout` (the instancing node's state, `copies_of`),
-    `kw` its fields or, for the placement (`zoom`, `pan`, `yaw`, `pitch`),
-    the shape's."""
+    `kw` its fields or, for the placement (`zoom`, `pan`, a turn as `yaw`
+    and `pitch`: `turned`), the shape's."""
     s = faces_view(count=n, layout=layout)
-    for k, v in kw.items():
+    for k, v in turned(kw).items():
         setattr(shape_of(s) if k in PLACEMENT else copies_of(s), k, v)
     return s
 

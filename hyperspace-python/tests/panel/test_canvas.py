@@ -43,8 +43,8 @@ def test_every_wire_of_the_section_is_a_cable_on_the_canvas():
                          "wires": [{"from": "shape.1", "to": "scene.geometry"},
                                    {"from": "hands.1", "to": "scene.geometry"},
                                    {"from": "scene", "to": "output.all.image"},
-                                   {"from": "hands.1.layer", "to": "acid.2.image"},
-                                   {"from": "acid.2", "to": "output.1.hands"}]})
+                                   {"from": "hands.1.layer", "to": "acid.2.slot.1.image"},
+                                   {"from": "acid.2.slot.1", "to": "output.1.hands"}]})
     assert not spec.notes
     g = G.build_graph(views(Switches()), spec.wiring(), effects=("acid.2",))
     view = graphview.build(Bindings(), Registry(), None, None, g, spec)
@@ -56,17 +56,17 @@ def test_every_wire_of_the_section_is_a_cable_on_the_canvas():
         G.bus_wire(1, "image"), G.bus_wire(1, "guide"), G.bus_wire(1, "depth")]
     by = {(c.ref.src, c.ref.node): c for c in wires}
     assert by[("shape.1", "scene")].type == by[("hands.1", "scene")].type == graphview.GEOMETRY
-    assert by[("hands.1.layer", "acid.2")].type == graphview.IMAGE
-    assert by[("acid.2", "output.1")].type == graphview.IMAGE
-    c = by[("acid.2", "output.1")]
-    assert c.src_port == "rout:acid.2" and c.dst_port == "rin:output.1/hands"
+    assert by[("hands.1.layer", "acid.2.slot.1")].type == graphview.IMAGE
+    assert by[("acid.2.slot.1", "output.1")].type == graphview.IMAGE
+    c = by[("acid.2.slot.1", "output.1")]
+    assert c.src_port == "rout:acid.2.slot.1" and c.dst_port == "rin:output.1/hands"
     assert not [n.id for n in view.nodes if "(" in n.id or n.id == "render:shown"]
     assert view.node("render:acid.2").kind == "render"
     assert view.node("render:output.1").kind == "output"
     # every port wired but the effect's aux, open until a wire
     # puts a second picture on it
     ports = {p.id: p for p in view.node("render:acid.2").ports}
-    assert not ports.pop("rin:acid.2/aux").patched
+    assert not ports.pop("rin:acid.2.slot.1/aux").patched
     assert all(p.patched for p in ports.values())
 
 
@@ -79,7 +79,7 @@ def test_an_unreached_node_is_drawn_faint_never_hidden(shell_rig):  # noqa: F811
     rig = shell_rig
     spec = G.read_graph({"frame": "wired",
                          "nodes": [{"kind": "effect", "file": "acid", "instance": 2}],
-                         "wires": [{"from": "channel.a", "to": "acid.2.image"}]},
+                         "wires": [{"from": "channel.a", "to": "acid.2.slot.1.image"}]},
                         effects={"acid", "acid.2"})
     g = G.build_graph(views(Switches()), spec.wiring(), effects=("acid", "acid.2"))
     assert "acid.2" not in g.nodes
@@ -87,7 +87,7 @@ def test_an_unreached_node_is_drawn_faint_never_hidden(shell_rig):  # noqa: F811
     n = view.node("render:acid.2")
     assert n is not None and n.faint
     assert graphview.summary(n)[0] == graphview.REACHES_NOTHING
-    assert any((c.src_port, c.dst_port) == ("rout:channel.a", "rin:acid.2/image")
+    assert any((c.src_port, c.dst_port) == ("rout:channel.a", "rin:acid.2.slot.1/image")
                for c in view.cables if c.kind == "render")
     assert not view.node("render:channel.a").idle
     assert view.node("render:channel.a").faint            # (it reaches nothing either)
@@ -96,8 +96,8 @@ def test_an_unreached_node_is_drawn_faint_never_hidden(shell_rig):  # noqa: F811
     spec = G.read_graph(
         {"frame": "wired", "nodes": [{"kind": "effect", "file": n} for n in ("line", "wave")],
          "wires": [{"from": a, "to": b} for a, b in (
-             ("shape.1", "scene.geometry"), ("scene", "wave.1.image"), ("wave.1", "output.all.image"),
-             ("line.1", "wave.1.amount"))]},
+             ("shape.1", "scene.geometry"), ("scene", "wave.1.slot.1.image"), ("wave.1.slot.1", "output.all.image"),
+             ("line.1.slot.1", "wave.1.amount"))]},
         effects=set(FxState().specs))
     assert "line.1" not in graphview.unreached(spec)
     groups = dict(ui_fx.groups(spec))
@@ -135,8 +135,8 @@ def test_the_canvas_has_one_node_per_channel_the_patch_has(shell_rig, monkeypatc
     spec = G.read_graph({"frame": "wired", "nodes": [{"kind": "composite"}], "wires": [
         {"from": "channel.a", "to": "composite.1.under"},
         {"from": "shape.1", "to": "scene.geometry"},
-        {"from": "scene", "to": "composite.1.over"}, {"from": "composite.1", "to": "acid.1.image"},
-        {"from": "channel.a", "to": "acid.1.aux"}, {"from": "acid.1", "to": "output.all.image"}]})
+        {"from": "scene", "to": "composite.1.over"}, {"from": "composite.1", "to": "acid.1.slot.1.image"},
+        {"from": "channel.a", "to": "acid.1.slot.1.aux"}, {"from": "acid.1.slot.1", "to": "output.all.image"}]})
     assert not spec.notes
     declare_nodes(rig.reg, "composite", ["composite.1"])
     g = G.build_graph(views(Switches()), spec.wiring(), effects=("acid.1",))
@@ -144,11 +144,11 @@ def test_the_canvas_has_one_node_per_channel_the_patch_has(shell_rig, monkeypatc
     view = graphview.build(rig.router.table, rig.reg, rig.router, None, g, spec)
     assert view.node("render:channel.a(composite.1)") is None       # one node per channel
     froms = [c for c in view.cables if c.src_port == "rout:channel.a"]
-    assert {c.dst_port for c in froms} == {"rin:acid.1/aux", "rin:composite.1/under"}
+    assert {c.dst_port for c in froms} == {"rin:acid.1.slot.1/aux", "rin:composite.1/under"}
     assert all(c.type == graphview.IMAGE for c in froms)
     assert not view.node("render:channel.a").idle
     assert owner_of(view, "composite.1.under_alpha") == "render:composite.1"
-    wired = next(c for c in froms if c.dst_port == "rin:acid.1/aux")
+    wired = next(c for c in froms if c.dst_port == "rin:acid.1.slot.1/aux")
     assert graphview.spec_name(wired.src_port, g) == ("channel.a", None)
     assert graphview.spec_name("rout:channel.e", g) == ("channel.e", None)  # not in the graph
 
@@ -263,8 +263,8 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     # the pattern, a switch, a channel, an effect and All outputs are each a node
     spec = G.read_graph({"frame": "wired", "nodes": [{"kind": "switch"}],
                          "wires": [{"from": "shape.1", "to": "scene.geometry"},
-                                   {"from": "scene", "to": "acid.1.image"},
-                                   {"from": "acid.1", "to": "output.all.image"},
+                                   {"from": "scene", "to": "acid.1.slot.1.image"},
+                                   {"from": "acid.1.slot.1", "to": "output.all.image"},
                                    {"from": "channel.a", "to": "switch.1.in1"},
                                    {"from": "switch.1", "to": "pattern.1.media"}]},
                         effects={"acid"})
@@ -283,8 +283,8 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     assert owner_of(view, "shape.1.bright") == "render:shape.1"
     assert view.node("render:shape.1").port("rin:shape.1/faces").type == graphview.IMAGE
     renders = {(c.src_port, c.dst_port) for c in view.cables if c.kind == "render"}
-    assert ("rout:scene", "rin:acid.1/image") in renders
-    assert ("rout:acid.1", "rin:output.all/image") in renders
+    assert ("rout:scene", "rin:acid.1.slot.1/image") in renders
+    assert ("rout:acid.1.slot.1", "rin:output.all/image") in renders
     assert ("rout:switch.1", "rin:pattern.1/media") in renders
     assert all(c.kind != "feeds" for c in view.cables)
     # with no render graph and no section: no pattern

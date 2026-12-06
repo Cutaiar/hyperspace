@@ -162,8 +162,8 @@ def _field_wired(*pairs, nodes=("rings", "displace")):
                       *({"from": a, "to": b} for a, b in pairs)]}
 
 
-FIELD_BASIC = _field_wired(("scene", "displace.1.image"), ("rings.1", "displace.1.field"),
-                           ("displace.1", "output.1.image"), ("rings.1", "output.2.image"))
+FIELD_BASIC = _field_wired(("scene", "displace.1.slot.1.image"), ("rings.1.slot.1", "displace.1.slot.1.field"),
+                           ("displace.1.slot.1", "output.1.image"), ("rings.1.slot.1", "output.2.image"))
 FIELD_ON = {"rings": {"on": True}, "displace": {"on": True, "mix": 1.0, "amount": 0.1}}
 
 
@@ -207,9 +207,9 @@ def _until_done(cache, names, loop=None, frames=400) -> int:
     raise AssertionError("never settled")
 
 
-EVERY = {"shape.1": "scene", "scene": "picture", "kaleido.1": "picture",
+EVERY = {"shape.1": "scene", "scene": "picture", "kaleido.1.slot.1": "picture",
          "composite.1": "picture", "output.2": "window", "delay.1": "picture",
-         "delay.2": "picture", "trail.1": "picture", "switch.1": "picture"}
+         "delay.2": "picture", "trail.1.slot.1": "picture", "switch.1": "picture"}
 
 
 def _spec(name, label, tip="", order=50, family=""):
@@ -226,11 +226,11 @@ def _ask_every_node(r):
 
 
 def _ask_cards(r):
-    r.thumbs.want({"kaleido.1": graphview.CARD_PIC, "scene": "picture"})
+    r.thumbs.want({"kaleido.1.slot.1": graphview.CARD_PIC, "scene": "picture"})
 
 
 def _ask_unwired(r):
-    r.thumbs.want({"wave.1": UNWIRED, "acid.1": UNWIRED, "scene": "picture"})
+    r.thumbs.want({"wave.1.slot.1": UNWIRED, "acid.1.slot.1": UNWIRED, "scene": "picture"})
 
 
 def _ask_wireframe(r):
@@ -249,8 +249,8 @@ def _after_cards(plain, wanted):
 
 def _after_unwired(plain, wanted):
     g = wanted._graph
-    assert "wave.1" not in g.nodes and "acid.1" not in g.nodes          # never built
-    assert "wave.1" not in wanted.stats["effects"] and "acid.1" not in wanted.stats["effects"]
+    assert "wave.1.slot.1" not in g.nodes and "acid.1.slot.1" not in g.nodes          # never built
+    assert "wave.1.slot.1" not in wanted.stats["effects"] and "acid.1.slot.1" not in wanted.stats["effects"]
     assert wanted.thumbs.count == 3
 
 
@@ -350,9 +350,9 @@ def test_a_small_fields_thumbnail_fills_its_grey(ctx):
     on = {**FIELD_ON, "rings": {"on": True, "scale": 0.0625}}
     r = _field_rig(ctx, FIELD_BASIC, on)
     _field_draw(ctx, r)
-    r.thumbs.want({"rings.1": "picture"})
+    r.thumbs.want({"rings.1.slot.1": "picture"})
     _field_draw(ctx, r)
-    tex = r.thumbs.get("rings.1")
+    tex = r.thumbs.get("rings.1.slot.1")
     assert tex is not None
     w, h = tex.size
     px = np.frombuffer(tex.read(), np.uint8).reshape(h, w, 4)
@@ -602,14 +602,14 @@ def test_an_input_the_frame_did_not_make_gives_the_card(ctx):
     """`acid → wave` with acid itself unreached: acid made nothing, so wave
     shows the card through it, not black."""
     r = _unwired_renderer(ctx)
-    r.wiring = _wire(("shape.1", "scene.geometry"), ("scene", "kaleido.1.image"),
-                     ("kaleido.1", "output.1.image"), ("acid.1", "wave.1.image"),
+    r.wiring = _wire(("shape.1", "scene.geometry"), ("scene", "kaleido.1.slot.1.image"),
+                     ("kaleido.1.slot.1", "output.1.image"), ("acid.1.slot.1", "wave.1.slot.1.image"),
                      nodes=({"kind": "effect", "file": "kaleido"},
                             {"kind": "effect", "file": "wave"},
                             {"kind": "effect", "file": "acid"}))
-    r.thumbs.want({"wave.1": UNWIRED})
+    r.thumbs.want({"wave.1.slot.1": UNWIRED})
     r.draw_outputs(S, *SIZE, 1.0, _views(ctx), t_now=2.0)
-    wave = _unwired_thumb(r, "wave.1")
+    wave = _unwired_thumb(r, "wave.1.slot.1")
     assert wave[..., :3].max() > 200 and (wave[..., 3] == 255).all()
 
 
@@ -626,10 +626,10 @@ def test_each_node_is_copied_25_times_a_second_and_never_dimmed_between(fps, req
         n = 0
         for k in range(60):
             t[0] += 1 / 60
-            r.thumbs.want({"scene": "picture", "kaleido.1": "picture"})
+            r.thumbs.want({"scene": "picture", "kaleido.1.slot.1": "picture"})
             r.draw_outputs(S, *SIZE, 1.0, views, t_now=2.0 + k / 60)
             n += r.thumbs.count
-            assert r.thumbs.shade("scene") == r.thumbs.shade("kaleido.1") == 1.0
+            assert r.thumbs.shade("scene") == r.thumbs.shade("kaleido.1.slot.1") == 1.0
         assert 2 * 24 <= n <= 2 * 27
         return
     r = Run(fps, tuple("abcdefg")).run(4.0)
@@ -646,8 +646,8 @@ def test_field_thumbnails_measure_their_range_per_frame_not_per_thumbnail(ctx, m
     frames. Counted per thumbnail, two field nodes measured each other every
     15 frames, seven every four: a stall nearly every frame (field-wave-slow).
     Counted per frame, each field is measured once per `FIELD_RANGE_EVERY`."""
-    section = _field_wired(("scene", "displace.1.image"), ("rings.1", "displace.1.field"),
-                    ("displace.1", "output.1.image"), ("spokes.1", "output.2.image"),
+    section = _field_wired(("scene", "displace.1.slot.1.image"), ("rings.1.slot.1", "displace.1.slot.1.field"),
+                    ("displace.1.slot.1", "output.1.image"), ("spokes.1.slot.1", "output.2.image"),
                     nodes=("rings", "spokes", "displace"))
     r = _field_rig(ctx, section, {**FIELD_ON, "spokes": {"on": True}})
     # (the frames are counted here, not the thumbnails' own 25 Hz: tests/render/test_graph_pictures.py)
@@ -657,9 +657,9 @@ def test_field_thumbnails_measure_their_range_per_frame_not_per_thumbnail(ctx, m
     monkeypatch.setattr(r.fx, "field_range", lambda tex: calls.append(1) or real(tex))
     frames = render.FIELD_RANGE_EVERY + 1
     for _ in range(frames):
-        r.thumbs.want({"rings.1": "picture", "spokes.1": "picture"})
+        r.thumbs.want({"rings.1.slot.1": "picture", "spokes.1.slot.1": "picture"})
         _field_draw(ctx, r)
-    assert set(r._field_gains) == {"rings.1", "spokes.1"}
+    assert set(r._field_gains) == {"rings.1.slot.1", "spokes.1.slot.1"}
     assert len(calls) == 2 * 2      # each: first seen, then once FIELD_RANGE_EVERY on
 
 
@@ -677,9 +677,9 @@ def test_graph_picture_is_asked_only_for_the_wanted_nodes(ctx, monkeypatch):
     r, views = _renderer(ctx), _views(ctx)
     r.draw_outputs(S, *SIZE, 1.0, views, t_now=2.0)
     assert asked == []                          # nothing wanted: nothing asked
-    r.thumbs.want({"kaleido.1": "picture"})
+    r.thumbs.want({"kaleido.1.slot.1": "picture"})
     r.draw_outputs(S, *SIZE, 1.0, views, t_now=2.1)
-    assert asked == ["kaleido.1"]
+    assert asked == ["kaleido.1.slot.1"]
     asked.clear()
     r.thumbs.want({"shape.1": "scene"})         # a geometry: its scene's picture
     r.draw_outputs(S, *SIZE, 1.0, views, t_now=2.2)
@@ -693,14 +693,14 @@ def test_graph_picture_is_asked_only_for_the_wanted_nodes(ctx, monkeypatch):
 @pytest.mark.usefixtures("every_frame")
 def test_its_input_through_it_when_the_frame_made_the_input_else_the_card(ctx):
     r, views = _unwired_renderer(ctx), _views(ctx)
-    r.thumbs.want({"wave.1": UNWIRED, "acid.1": UNWIRED, "scene": "picture"})
+    r.thumbs.want({"wave.1.slot.1": UNWIRED, "acid.1.slot.1": UNWIRED, "scene": "picture"})
     r.draw_outputs(S, *SIZE, 1.0, views, t_now=2.0)
-    scene, wave, acid = _unwired_thumb(r, "scene"), _unwired_thumb(r, "wave.1"), _unwired_thumb(r, "acid.1")
+    scene, wave, acid = _unwired_thumb(r, "scene"), _unwired_thumb(r, "wave.1.slot.1"), _unwired_thumb(r, "acid.1.slot.1")
     # wave: the scene through the wave (the scene's own colours, moved)
     r.fx.state.values["wave.1"]["on"] = False
-    r.thumbs.want({"wave.1": UNWIRED})
+    r.thumbs.want({"wave.1.slot.1": UNWIRED})
     r.draw_outputs(S, *SIZE, 1.0, views, t_now=2.0)
-    off = _unwired_thumb(r, "wave.1")
+    off = _unwired_thumb(r, "wave.1.slot.1")
     assert off.shape[:2] == wave.shape[:2]
     small = scene[:: max(1, scene.shape[0] // off.shape[0])][: off.shape[0]]
     assert np.abs(off[..., :3].mean() - small[..., :3].mean()) < 25    # the scene, as it is
@@ -723,11 +723,11 @@ def test_the_card_is_drawn_again_only_when_it_changed(ctx, monkeypatch):
 
     monkeypatch.setattr(render.FxChain, "run_one", counting)
     for k in range(3):
-        r.thumbs.want({"kaleido.1": graphview.CARD_PIC})
+        r.thumbs.want({"kaleido.1.slot.1": graphview.CARD_PIC})
         r.draw_outputs(S, *SIZE, 1.0, views, t_now=2.0 + k / 60)
     assert ran.count("testcard.1") == 1
     r.fx.state.values["testcard.1"]["grid"] = 6.0                  # a knob of the Test card's
-    r.thumbs.want({"kaleido.1": graphview.CARD_PIC})
+    r.thumbs.want({"kaleido.1.slot.1": graphview.CARD_PIC})
     r.draw_outputs(S, *SIZE, 1.0, views, t_now=2.1)
     assert ran.count("testcard.1") == 2
     r.draw_outputs(S, *SIZE, 1.0, views, t_now=2.2)              # not wanted: not run
@@ -744,16 +744,16 @@ def test_the_card_needs_no_test_card_in_the_graph(ctx):
     r.fx.state.hold({"kaleido.1"})
     assert "testcard.1" not in r.fx.state.specs
     r.fx.state.values["kaleido.1"]["on"] = False                   # the card as it is
-    r.thumbs.want({"kaleido.1": graphview.CARD_PIC})
+    r.thumbs.want({"kaleido.1.slot.1": graphview.CARD_PIC})
     r.draw_outputs(S, *SIZE, 1.0, views, t_now=2.0)
     assert not r.thumbs.error and r.thumbs.count == 1
-    default = _card_thumb(r, "kaleido.1").astype(int)
+    default = _card_thumb(r, "kaleido.1.slot.1").astype(int)
     assert default[..., :3].max() > 200 and "testcard.1" not in r.fx.state.specs
     r.fx.state.hold({"kaleido.1", "testcard.1"})
     r.fx.state.values["testcard.1"].update(grid=3.0, ground=0.5)
-    r.thumbs.want({"kaleido.1": graphview.CARD_PIC})
+    r.thumbs.want({"kaleido.1.slot.1": graphview.CARD_PIC})
     r.draw_outputs(S, *SIZE, 1.0, views, t_now=2.1)
-    held = _card_thumb(r, "kaleido.1").astype(int)
+    held = _card_thumb(r, "kaleido.1.slot.1").astype(int)
     assert held[..., 1].mean() > default[..., 1].mean() + 15     # the grey ground came up
 
 
@@ -762,21 +762,21 @@ def test_the_card_needs_no_test_card_in_the_graph(ctx):
 def test_the_card_thumbnail_is_the_card_through_the_effect_not_its_picture(ctx):
     r, views = _renderer(ctx), _views(ctx)
     r.draw_outputs(S, *SIZE, 1.0, views, t_now=2.0)
-    r.thumbs.want({"kaleido.1": "picture"})
+    r.thumbs.want({"kaleido.1.slot.1": "picture"})
     r.draw_outputs(S, *SIZE, 1.0, views, t_now=2.1)
-    picture = _card_thumb(r, "kaleido.1")
-    r.thumbs.want({"kaleido.1": graphview.CARD_PIC})
+    picture = _card_thumb(r, "kaleido.1.slot.1")
+    r.thumbs.want({"kaleido.1.slot.1": graphview.CARD_PIC})
     r.draw_outputs(S, *SIZE, 1.0, views, t_now=2.2)
-    through = _card_thumb(r, "kaleido.1")
+    through = _card_thumb(r, "kaleido.1.slot.1")
     assert not r.thumbs.error
     assert (through[..., 3] == 255).all()
     assert np.abs(through.astype(int) - picture).mean() > 8      # another picture altogether
     # switched off, the effect passes its picture through: the card as it is,
     # its heavy cross through the centre and its colour bars at the foot
     r.fx.state.values["kaleido.1"]["on"] = False
-    r.thumbs.want({"kaleido.1": graphview.CARD_PIC})
+    r.thumbs.want({"kaleido.1.slot.1": graphview.CARD_PIC})
     r.draw_outputs(S, *SIZE, 1.0, views, t_now=2.3)
-    card = _card_thumb(r, "kaleido.1").astype(int)
+    card = _card_thumb(r, "kaleido.1.slot.1").astype(int)
     assert np.abs(card - through).mean() > 4                     # the kaleidoscope did something
     h, w = card.shape[:2]
     assert card[h * 3 // 4, w // 2 - 1:w // 2 + 1, :3].max() > 200      # the cross

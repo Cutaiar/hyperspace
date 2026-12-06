@@ -40,12 +40,12 @@ Node kinds:
 
 And the kinds that wrap what exists:
 
-- **FX** (`Effect`, `Slot`, `Shown`): each effect instance is an image
-  node (`Effect`: one pass of its file's program, `FxChain.run_one`), the
-  run a chain of them in wire order ending in an output's end (`Shown`, one
-  per picture an output shows); an effect's slot (`acid.1.slot.2`) runs the
-  instance again on another picture (a through output's), with the one set
-  of knobs. An effect that is off reads its input through: no pass, no
+- **FX** (`Effect`, `Shown`): each slot of an effect instance
+  (`acid.1.slot.1`, `acid.1.slot.2` …) is an image node (`Effect`: one pass
+  of its file's program, `FxChain.run_one`) over its own picture, all of an
+  instance's slots with its one set of knobs; the run a chain of them in
+  wire order ending in an output's end (`Shown`, one per picture an output
+  shows). An effect that is off reads its input through: no pass, no
   texture.
 - **The look-back** is no node: a delay keeps the pictures (its stack,
   `stack.DelayStack`), the Trail and Read effects read them; the
@@ -106,9 +106,8 @@ effect node is named by the id rule, `<file>.<n>` from 1 (`acid.1`,
 `hands.<n>.*` params), `hands.2.layer` its layer. No section is the empty frame; one
 this build cannot read (an older file's among them: the migration reads
 those, `tools/migration/oldsection.py`) is a note and black (loadable.py,
-`GraphSection`). The words the OUTPUT and LOOKBACK pages say an old
-`Wiring` in are here too (`hands_words`, `graph_words`, read off the
-wires).
+`GraphSection`). The words the OUTPUT page says a `Wiring` in are here
+too (`hands_words`, `graph_words`, read off the wires).
 
 Render stack (ARCHITECTURE §3): this module reads params through the
 objects it is handed and never writes one; it imports moderngl and its
@@ -225,11 +224,6 @@ PORT_TYPES = (IMAGE, MASK, GEOMETRY, VALUE, FIELD, STACK, CAMERA)
 
 # ---------------------------------------------------------------- the wiring
 
-# where the hands geometry is drawn: its own layer, laid on at the outputs
-# or before the effects, or inside the scene — then an output
-# without the scene still gets the layer, so the same hands can be in the
-# scene on the projector and a clean layer on the glass
-HANDS_IN = ("layer", "scene")
 # how a layer is laid on: premultiplied over, added, over but hidden where
 # the scene's visible surface is nearer (depth-aware), or screened,
 # `src + dst·(1 − src)` — black adds nothing, nothing passes white. Appended,
@@ -246,10 +240,6 @@ BLEND_WORDS = {"over": "", "add": "added", "depth": "depth-aware", "screen": "sc
 def blend_words(blend: str) -> str:
     """`blend`'s words (`BLEND_WORDS`): "" for over or one this build has not."""
     return BLEND_WORDS.get(blend, "")
-# what the history captures: the scene, or the scene with the
-# hands' layer laid on (with the hands inside the scene, the scene holds
-# them already)
-HISTORY_OF = ("scene", "scene+hands")
 # how a hands node draws its style's parts: solid, or
 # as lines — the edges of the same meshes (`Ghost.draw_solid(…, lines)`),
 # a node's setting in the loadable patch's graph, not a param
@@ -260,14 +250,10 @@ DRAWS = ("solid", "lines")
 # holds the two equal. Which of them a patch has is its graph's
 # (`GraphSpec.channel_letters`)
 MEDIA_CHANNELS = "abcdefghijklmnopqrstuvwxyz"
-# the channels an old file's `media.<c>` names (`NEW_IDS`): its eight
-OLD_CHANNELS = "abcdefgh"
 # the render nodes are named in the new ids — the SYSTEM lines and
 # `Graph.timed` say these: the scene's faces' cover; a hands node is `hands.<n>`
 # (`wired_hands_name`), its layer `hands.<n>.layer`, its guide `hands.<n>.guide`, a
-# channel `channel.a`. `lookback` is no node: the words of an old `Wiring`'s
-# placements say it (`placement_words`)
-LOOKBACK = "lookback"
+# channel `channel.a`
 COVER = "scene(cover)"
 # the side, in texels, of the picture the faces show while something other
 # than the pattern is wired into them (the size `shape.faces` asks of what
@@ -291,149 +277,62 @@ def channel_name(c: str) -> str:
 @dataclass(frozen=True)
 class HandsAt:
     """One hands geometry node of the graph: its instance (`n`: node
-    `hands.<n>`, its params `hands.<n>.*`), where an old frame drew it
-    (`into`: `HANDS_IN`, the migration's) and how it is drawn (`draw`:
-    `DRAWS`). Each node is its own `Ghost` (`Renderer.ghost_of`)."""
+    `hands.<n>`, its params `hands.<n>.*`) and how it is drawn (`draw`:
+    `DRAWS`). Where it is drawn is its wires. Each node is its own `Ghost`
+    (`Renderer.ghost_of`)."""
 
     n: int = 1
-    into: str = "layer"
     draw: str = "solid"
 
     def __post_init__(self) -> None:
         if not isinstance(self.n, int) or isinstance(self.n, bool) or self.n < 1:
             raise ValueError(f"hands instance {self.n!r}: a whole number, 1 or more")
-        if self.into not in HANDS_IN:
-            raise ValueError(f"hands {self.n} into {self.into!r}: one of {', '.join(HANDS_IN)}")
         if self.draw not in DRAWS:
             raise ValueError(f"hands {self.n} draw {self.draw!r}: one of {', '.join(DRAWS)}")
 
 
-# DEBT: graph-keeps-old-words
 @dataclass(frozen=True)
 class Wiring:
-    """What the graph is built from. A wired frame (`wired`: every wire in
-    `wires`) is what `build_graph` builds; an unwired one — the words before
-    the wired frame, below, the defaults the factory look — is an old
-    loadable patch's, which only the one-way migration reads and wires
-    (`oldsection.OldSpec.wiring`, `graphmigrate.wired_wiring`;
-    `build_graph` refuses it): where the hands are drawn, how their layer
-    is laid on, what the history captures. The renderer holds one
-    (`Renderer.wiring`); a loadable patch's `graph` section sets it
-    (`GraphSpec.wiring`).
+    """What the graph is built from: a wired frame, every wire in `wires`
+    (`build_graph`). The renderer holds one (`Renderer.wiring`); a loadable
+    patch's `graph` section sets it (`GraphSpec.wiring`).
 
     `hands`: every hands node (`HandsAt`), by instance, each its own
-    `Ghost`. In a wired frame they are the section's entries; in the old
-    words hands 1 is there with none given (`nodes`), and one hands node
-    makes the layer: the one `into` "layer", else the first. `blend` is
-    how that layer is laid on.
-
-    `placed`: the effect instances the loadable patch's graph places after
-    or into a node (`EffectAt` with `after` / `into`), in the order the
-    section lists them: each sits there and not in the chain's run.
-
-    `wires`: the loadable patch's wires the default graph builds as edges
-    (`oldsection.split_wires`: those `placed` would write short are in `placed`) — into
-    an output's port, overriding what its switches give it; into the
-    history's picture; into an effect wired on; into a composite of
-    `composites`. Part of the renderer's graph key (`Renderer._graph_for`
-    compares the wiring).
-
-    `backdrop`: the channel an old section laid under the scene, and
-    `backdrop_history`, whether the capture takes it with the scene. The
-    channel is the section's (`media.<c> → backdrop.image`,
-    `oldsection.OldSpec.wiring`); a branch into `backdrop.image` is one of `wires`.
-
-    `run`: the effects wired from `frame` into `fx.image`, in wire order —
-    the run into All outputs' picture once wired; `()` is the empty run
-    (`frame → fx.image`), and so is None (no effect runs in a wiring no
-    loadable patch's graph reached: a test meta controller's, a tool's, the
-    app's before its first load; one that wants effects gets its run as a
-    load does, `graphmigrate.wiring_for`)."""
+    `Ghost`. `blend` is how the layer of hands node `laid_on` is laid on at
+    an output; any other layer is laid over. `wires` is part of the
+    renderer's graph key (`Renderer._graph_for` compares the wiring)."""
 
     hands: tuple[HandsAt, ...] = ()
     blend: str = "over"
-    history: str = "scene"
-    placed: tuple[EffectAt, ...] = ()
     wires: tuple[Wire, ...] = ()
     composites: tuple[CompositeAt, ...] = ()
-    # the media channel laid under the scene before the history ("" none,
-    # else a letter of `MEDIA_CHANNELS`), and whether the history captures
-    # it too. The channel is the loadable patch's graph (the wire
-    # `media.<c> → backdrop.image`); `backdrop_history` the old words'
-    # capture of it (the migration writes it as the capture wire; nothing
-    # lays it on per frame)
-    backdrop: str = ""
-    backdrop_history: bool = False
-    run: tuple[str, ...] | None = None
-    # a wired frame's (`GraphSpec.wired`): `wires` holds every wire, and any
-    # hands node may have a layer
-    wired: bool = False
-    # a wired frame's effect slots past the first (`SlotAt`: each one's
-    # effect and number), by effect and slot
+    # every effect's slots (`SlotAt`: each one's effect and number), by
+    # effect and slot
     slots: tuple[SlotAt, ...] = ()
-    # in a wired frame, the hands node whose layer `blend` is
-    # (its entry's `laid`): how that layer is laid on at an output — any
-    # other layer is laid over
     laid_on: int = 1
     # the picture nodes keyed, black is clear (`GraphSpec.keys`):
     # each built wrapped in a `KeyNode` (a channel keyed in its own fit pass)
     keys: tuple[str, ...] = ()
-    # a wired frame's point clouds (`CloudAt`: each one's number and
-    # the device it names), by instance — what `PointCloud` reads
+    # the point clouds (`CloudAt`: each one's number and the device it
+    # names), by instance — what `PointCloud` reads
     clouds: tuple[CloudAt, ...] = ()
 
     def __post_init__(self) -> None:
-        if not isinstance(self.backdrop, str) or (
-                self.backdrop and (len(self.backdrop) != 1
-                                   or self.backdrop not in MEDIA_CHANNELS)):
-            raise ValueError(f"wiring backdrop {self.backdrop!r}: '' or a channel's "
-                             "letter, a to z")
-        if not isinstance(self.backdrop_history, bool):
-            raise ValueError(  # noqa: TRY004 — the Wiring's one error type, as its other checks
-                f"wiring backdrop_history {self.backdrop_history!r}: true or false")
-        names = [getattr(e, "name", None) for e in self.placed]
-        if (any(not isinstance(e, EffectAt) or not e.placed for e in self.placed)
-                or len(set(names)) != len(names)):
-            raise ValueError(f"wiring placed {self.placed!r}: placed effect instances, "
-                             "each once")
-        for name, value, allowed in (("blend", self.blend, BLENDS),
-                                     ("history", self.history, HISTORY_OF)):
-            if value not in allowed:
-                raise ValueError(f"wiring {name} {value!r}: one of {', '.join(allowed)}")
+        if self.blend not in BLENDS:
+            raise ValueError(f"wiring blend {self.blend!r}: one of {', '.join(BLENDS)}")
         ns = [getattr(h, "n", None) for h in self.hands]
         if any(not isinstance(h, HandsAt) for h in self.hands) or len(set(ns)) != len(ns):
             raise ValueError(f"wiring hands {self.hands!r}: hands nodes, each instance once")
-        layers = [h for h in self.nodes() if h.into == "layer"]
-        if len(layers) > 1 and not self.wired:
-            raise ValueError("wiring: one hands node makes the layer, not "
-                             + " and ".join(wired_hands_name(h.n) for h in layers))
 
     def nodes(self) -> list[HandsAt]:
-        """Every hands node, by instance. An unwired one (the old words)
-        with none given holds hands 1, drawn as a layer, as every old
-        frame did."""
-        if not self.hands and not self.wired:
-            return [HandsAt(1)]
+        """Every hands node, by instance."""
         return sorted(self.hands, key=lambda h: h.n)
-
-    def layer_node(self) -> HandsAt | None:
-        """The hands node whose layer the outputs lay on in the old words:
-        the one drawn `into` "layer", else the first (the scene's hands,
-        laid on an output without the scene); None with no hands node."""
-        nodes = self.nodes()
-        return next((h for h in nodes if h.into == "layer"), nodes[0] if nodes else None)
-
-    def in_scene(self) -> list[HandsAt]:
-        """The hands nodes drawn inside the scene, in instance order."""
-        return [h for h in self.nodes() if h.into == "scene"]
 
 
 # the empty wired frame — what a renderer draws before a loadable patch
-# lands, and a `/7` with no graph section (or an empty one): only the
-# outputs, nothing wired, black. There is no other fallback.
-EMPTY = Wiring(wired=True)
-UNWIRED_WIRING = ("an unwired Wiring is the words before the wired frame: an old "
-                  "patch's — wire it by the one-way migration (graphmigrate.wired_wiring)")
+# lands, and a section with no nodes: only the outputs, nothing wired,
+# black. There is no other fallback.
+EMPTY = Wiring()
 
 
 # ---------------------------------------------------------------- the loadable patch's graph
@@ -460,29 +359,17 @@ def instance_name(file: str, n: int) -> str:
 
 @dataclass(frozen=True)
 class EffectAt:
-    """An effect instance the loadable patch's graph names.
-
-    Unplaced: node `<file>.<n>` of a file, its params `<file>.<n>.*`,
-    its own clock; an entry declares it (kept on no wire: unreached, faint
-    on the canvas), and so does a wire naming it. Where it draws is its
-    wires (a run from `frame`, a branch), never its `order`.
-
-    Placed: `after` a node — on that node's output, every consumer
-    of its picture reading the effect instead — or `into` one — on that
-    node's `image` input alone (`output.<n>`: that output's picture) —
-    one of the two, never both. Only an old section or an old `Wiring`
-    places one (`tools/migration/oldsection.py` reads and checks the
-    placement, and the migration writes it as the wires it stands for); a
-    wired frame's entry takes no `after` or `into`."""
+    """An effect instance the loadable patch's graph names: node
+    `<file>.<n>` of a file, its params `<file>.<n>.*`, its own clock; an
+    entry declares it (kept on no wire: unreached, faint on the canvas),
+    and so does a wire naming it. Where it draws is its wires, never its
+    `order`."""
 
     file: str
     n: int
-    # DEBT: graph-keeps-old-words
-    after: str | None = None
-    into: str | None = None
     # how many pictures the instance draws on, each its own slot
-    # (`image`/`aux` in, a picture out) with the one set of knobs — slot 1
-    # its own name, slot k `acid.1.slot.<k>` (`SlotAt`)
+    # `acid.1.slot.<k>` from 1 (`image`/`aux` in, a picture out), all with
+    # the node's one set of knobs (`SlotAt`)
     slots: int = 1
 
     def __post_init__(self) -> None:
@@ -492,18 +379,12 @@ class EffectAt:
         if self.file in RESERVED:
             raise ValueError(f"effect file {self.file!r}: a name the graph's wires keep "
                              f"({', '.join(RESERVED)})")
-        if self.after is not None and self.into is not None:
-            raise ValueError(f"{self.file} after {self.after!r} and into {self.into!r} at "
-                             "once — one of the two")
         if not isinstance(self.n, int) or isinstance(self.n, bool) or self.n < 1:
             raise ValueError(f"effect {self.file} instance {self.n!r}: a whole number from 1")
         if (not isinstance(self.slots, int) or isinstance(self.slots, bool)
                 or not 1 <= self.slots <= MAX_SLOTS):
             raise ValueError(SLOTS_RANGE.format(name=self.name, slots=self.slots,
                                                 most=MAX_SLOTS))
-        for key, where in (("after", self.after), ("into", self.into)):
-            if where is not None and not isinstance(where, str):
-                raise ValueError(f"{self.name} {key} {where!r}: a node's name")
 
     @property
     def name(self) -> str:
@@ -511,31 +392,9 @@ class EffectAt:
         its node's name in the graph."""
         return instance_name(self.file, self.n)
 
-    @property
-    def placed(self) -> bool:
-        return self.after is not None or self.into is not None
-
-    @property
-    def where(self) -> tuple[str, str] | None:
-        """("after" | "into", the node's name), or None: where its wires
-        put it (no stack holds it)."""
-        if self.after is not None:
-            return "after", self.after
-        if self.into is not None:
-            return "into", self.into
-        return None
-
-    def unplaced(self) -> EffectAt | None:
-        """This instance at the default placement: where its wires put
-        it (None for instance 1: a placement refused leaves the file
-        where its wires put it — an unwired entry is written, never made here)."""
-        if self.n >= 2 or self.slots > 1:
-            return EffectAt(self.file, self.n, slots=self.slots)
-        return None
-
     def slot_list(self) -> tuple[SlotAt, ...]:
-        """Its slots past the first, in order."""
-        return tuple(SlotAt(self.name, k) for k in range(2, self.slots + 1))
+        """Its slots, in order."""
+        return tuple(SlotAt(self.name, k) for k in range(1, self.slots + 1))
 
 
 def _entry_keys(e: dict, kind: str, allowed: tuple[str, ...]) -> None:
@@ -595,12 +454,8 @@ WIRE_KEYS = ("from", "to")
 # `value + depth × field`; written only when it is not 1, so every other
 # wire is saved as it was
 WIRE_DEPTH = "depth"
-_LAYER = re.compile(rf"hands(?:\.{_INSTANCE})?")
-_GHOST = re.compile(rf"ghost(?:\.{_INSTANCE})?")
-# and All outputs, `output.all` (a wired frame's: outside one
-# `wire_node_kind` keeps the old table, which has no such output)
+# and All outputs, `output.all`
 _OUTPUT = re.compile(r"output\.(?:[1-9][0-9]*|all)")
-_MEDIA = re.compile(rf"media\.[{OLD_CHANNELS}]")     # a channel, a wire's end
 _NUMBER = r"[1-9][0-9]*"
 _COMPOSITE = re.compile(rf"composite\.{_NUMBER}")
 _SWITCH = re.compile(rf"switch\.{_NUMBER}")
@@ -631,70 +486,31 @@ _SCENE_GEOMETRY = re.compile(rf"scene(?:\.{_INSTANCE})?\.geometry")
 # a segment's pins — its foreground, its background, its matte
 # (`segment.<n>.fg`, `segment.2.mask` …)
 _SEGMENT_PIN = re.compile(rf"(segment\.{_NUMBER})\.(fg|bg|mask)")
-_ECHO = re.compile(r"echo\.[1-9][0-9]*")       # the old table's ring frames (`echo.3`)
 SWITCH_PORTS = tuple(f"in{i}" for i in range(1, 9))
-# what each kind of wireable node makes, and the ports a wire may go into
-# (port → type). The scene's and a layer's geometry ports and the
-# history's mask port are typed so a drag can say why it is refused: a
-# hands node's place is its `into`, the cover is the history's own
-WIRE_MAKES = {"scene": IMAGE, "history": IMAGE, "layer": IMAGE, "effect": IMAGE,
-              "composite": IMAGE, "ghost": GEOMETRY, "cover": MASK, "output": None,
-              "media": IMAGE,
-              # the pipeline's picture before its effects, the
-              # face pattern as a picture, a switch's selected input; the
-              # pipeline end and the faces make nothing
-              "frame": IMAGE, "pattern": IMAGE, "switch": IMAGE,
-              "fx": None, "shape": None,
-              # last frame's picture, a picture at a size of its
-              # own, a look-back frame
-              "delay": IMAGE, "resize": IMAGE, "echo": IMAGE}
-WIRE_TAKES: dict[str, dict[str, str]] = {
-    "output": {"image": IMAGE, "hands": IMAGE, "readout": IMAGE},
-    "history": {"image": IMAGE, "cover": MASK},
-    "effect": {"image": IMAGE, "aux": IMAGE},      # aux, its second picture
-    "composite": {"under": IMAGE, "over": IMAGE},
-    "scene": {"geometry": GEOMETRY},
-    "layer": {"geometry": GEOMETRY},
-    "ghost": {}, "cover": {}, "media": {}, "frame": {},
-    # the run's end, the pattern's media layer, the faces, and a switch's
-    # eight pictures
-    "fx": {"image": IMAGE}, "pattern": {"media": IMAGE}, "shape": {"faces": IMAGE},
-    "switch": {p: IMAGE for p in SWITCH_PORTS},
-    # what a delay keeps for next frame, what a resize crops; an
-    # echo reads the look-back, never a wire
-    "delay": {"image": IMAGE}, "resize": {"image": IMAGE}, "echo": {},
-}
 TYPE_WORDS = {IMAGE: "a picture", GEOMETRY: "geometry", MASK: "a mask", FIELD: "a field",
               STACK: "a stack of past frames", CAMERA: "a camera", None: "nothing"}
 
 
 def effect_ports(name: str) -> tuple[str, dict[str, str]]:
     """(what effect instance `name` makes, port → type of the ports
-    a wire may go into), from its file (`fx.ports_of`: `acid.2` is `acid`'s).
-    A file not in this build is a picture effect's."""
-    return _fx.ports_of(split_instance(name)[0])
-WIRE_FROM_WORDS = ("scene, hands …, history, frame, pattern, an effect, a composite, "
-                   "a switch, a delay, a resize, echo.1 … or a channel (media.a …)")
-WIRE_TO_WORDS = ("output.1 … (image, hands, readout), history.image, fx.image, "
-                 "shape.faces, pattern.media, an effect's image or aux, "
-                 "a composite's under / over, a switch's in1 … in8, or a delay's or a "
-                 "resize's image")
-# a node that takes a picture and puts it outside the graph makes none
-NO_SOURCE = ("output", "fx", "shape")
+    a wire may go into), from its file (`fx.ports_of`: `acid.2` is `acid`'s,
+    and so is its slot `acid.2.slot.1`). A file not in this build is a
+    picture effect's."""
+    return _fx.ports_of(name.partition(".")[0])
 AUX = "aux"     # an effect's second picture port (`Effect.INPUTS`)
 
 
 def takes_of(node: str, kind: str | None) -> dict[str, str]:
     """Port → type of the ports a wire may go into on wired-frame node `node`
-    of `kind`: the kind's (`WIRED_TAKES`), an effect's its file's, and a
-    picture effect's slot its effect's too. The one lookup wire
-    checks and a saved patch's inlets share (`patches.wire_type`)."""
-    takes = WIRED_TAKES.get(kind or "", {})
+    of `kind`: the kind's (`WIRED_TAKES`); an effect node's its file's knobs
+    that take a field; a slot's its file's picture ports (`PORT_NAMES`:
+    image, aux, field, stack). The one lookup wire checks and a saved
+    patch's inlets share (`patches.wire_type`)."""
     if kind == "effect":
-        return effect_ports(node)[1]
-    if kind == "slot" and effect_ports(effect_of(node))[0] == IMAGE:
-        return {**takes, **effect_ports(effect_of(node))[1]}
-    return takes
+        return {p: t for p, t in effect_ports(node)[1].items() if p not in PORT_NAMES}
+    if kind == "slot":
+        return {p: t for p, t in effect_ports(effect_of(node))[1].items() if p in PORT_NAMES}
+    return WIRED_TAKES.get(kind or "", {})
 
 
 def wire_depths(wiring: Any) -> tuple[tuple[str, str, float], ...]:
@@ -706,7 +522,7 @@ def wire_depths(wiring: Any) -> tuple[tuple[str, str, float], ...]:
 
 
 def knob_spec(effect: str):
-    """Effect (or slot) `effect`'s file's spec (`fx.spec_of`), or None."""
+    """Effect node (or slot) `effect`'s file's spec (`fx.spec_of`), or None."""
     return _fx.spec_of(split_instance(effect_of(effect) or effect)[0])
 
 
@@ -719,8 +535,8 @@ def knob_refusal(effect: str, port: str) -> str | None:
 
 def is_knob_port(node: str, kind: str | None, port: str) -> bool:
     """Whether `port` of wired-frame node `node` is a knob's field
-    port — an effect's (or its slot's) knob that takes a field."""
-    if kind not in ("effect", "slot"):
+    port — an effect node's knob that takes a field."""
+    if kind != "effect":
         return False
     return port not in PORT_NAMES and takes_of(node, kind).get(port) == FIELD
 
@@ -732,42 +548,25 @@ KNOB_FIELDS_MOST = "{node} takes a field on {most} of its knobs at most"
 
 def makes_of(node: str, kind: str | None) -> str | None:
     """What wired-frame node `node` of `kind` puts out: the kind's
-    (`WIRED_MAKES`), a field maker's a field."""
-    if kind == "effect":
-        return effect_ports(node)[0]
+    (`WIRED_MAKES`); a slot its file's (a field maker's a field); an
+    effect node nothing (its pictures are its slots)."""
+    if kind == "slot":
+        return effect_ports(effect_of(node))[0]
     return WIRED_MAKES.get(kind or "")
 
 
-def wire_node_kind(name: Any, wired: bool = False) -> str | None:
-    """What kind of node a wire's name is (`WIRE_MAKES`'s keys), or None.
-    `wired`: a name of a wired frame (`WIRED_MAKES`' keys), in
-    the new ids — `hands.1` is the hands geometry there, `hands.1.layer` its
-    layer — where an old id (`ghost`, `history`, `media.a` …) is no node."""
-    if not isinstance(name, str):
-        return None
-    if wired:
-        return _wired_kind(name)
-    if name == ALL_OUTPUTS:
-        return None
-    if name in ("scene", "history", "cover"):
-        return name
-    if name in ("frame", "fx", "pattern", "shape"):
-        return name
-    for kind, pat in (("layer", _LAYER), ("ghost", _GHOST), ("output", _OUTPUT),
-                      ("composite", _COMPOSITE), ("media", _MEDIA), ("switch", _SWITCH),
-                      ("delay", _DELAY), ("resize", _RESIZE), ("echo", _ECHO)):
-        if pat.fullmatch(name):
-            return kind
-    if _PLACE_EFFECT.fullmatch(name):
-        return "effect"
-    return None
+def wire_node_kind(name: Any) -> str | None:
+    """What kind of node a wired frame's wire end `name` is (`WIRED_MAKES`'
+    keys), or None: `hands.1` is the hands geometry, `hands.1.layer` its
+    layer."""
+    return _wired_kind(name) if isinstance(name, str) else None
 
 
 def is_aux(w: Wire) -> bool:
-    """Whether wire `w` goes into an effect's `aux` port: an
-    input beside the picture, never a placement — the effect stays where
-    it sits (its run, its placement, its own wires) and reads `w.src` there."""
-    return w.port == AUX and wire_node_kind(w.node) == "effect"
+    """Whether wire `w` goes into a slot's `aux` port: an input beside the
+    picture — the slot stays where its `image` wire puts it and reads
+    `w.src` there."""
+    return w.port == AUX and wire_node_kind(w.node) == "slot"
 
 
 def split_instance(name: str) -> tuple[str, int]:
@@ -1437,6 +1236,8 @@ SLOTS_RANGE = "effect {name}: slots {slots!r}, a whole number from 1 to {most}"
 MAX_SLOTS = 8
 OUTPUT_MAKES_NOTHING = ("{src} is an output: it makes nothing to wire on (output 1's "
                         "picture goes on to the canvas alone, by its own cable)")
+EFFECT_MAKES_NOTHING = ("{src} holds its knobs: its pictures are its slots — wire "
+                        "{src}.slot.1 …")
 CANVAS_MAKES_NOTHING = ("canvas is the picture behind the GRAPH page's nodes: it makes "
                         "nothing to wire on")
 GROUND_ONLY_INTO_OUTPUTS = "ground goes only into an output's port: it shows nothing there"
@@ -1585,7 +1386,7 @@ def param_prefix(name: str) -> str:
     node's `switch.1`, a camera's `camera.2`, an effect's `acid.2`, a hands
     node's `hands.2` — its layer's and its guide's too — a channel's
     `channel.a`)."""
-    kind = wire_node_kind(name, wired=True)
+    kind = wire_node_kind(name)
     if kind in ("layer", "guide"):
         return hands_of(name)
     head = PARAM_PREFIX.get(kind)
@@ -1599,31 +1400,38 @@ _HANDS_W = re.compile(rf"hands\.{_NUMBER}")
 _LAYER_W = re.compile(rf"hands\.{_NUMBER}\.layer")
 _GUIDE_W = re.compile(rf"hands\.{_NUMBER}\.guide")
 _CHANNEL = re.compile(rf"channel\.[{MEDIA_CHANNELS}]")
-# an effect's slot past the first — `acid.1.slot.2`, `acid.2.slot.3`
-# (slot 1 is the effect's own name and ports)
-# DEBT: effect-first-slot-is-the-effect
+# an effect's slot, by the id rule from 1 — `acid.1.slot.1`, `acid.2.slot.3`:
+# each picture the effect node draws on, its own picture ports in and its
+# picture out; the effect node `acid.1` holds the knobs alone
 SLOT_WORD = "slot"
-_SLOT = re.compile(rf"({_PLACE_EFFECT.pattern})\.{SLOT_WORD}\.({_INSTANCE})")
+_SLOT = re.compile(rf"({_PLACE_EFFECT.pattern})\.{SLOT_WORD}\.({_NUMBER})")
 
 
 def slot_name(effect: str, k: int) -> str:
-    """Slot `k` of effect instance `effect` as a wire names it: the
-    effect's own name for slot 1, `acid.1.slot.2` past it."""
-    return effect if k == 1 else f"{effect}.{SLOT_WORD}.{k}"
+    """Slot `k` of effect instance `effect` as a wire names it:
+    `acid.1.slot.1`, `acid.1.slot.2` …"""
+    return f"{effect}.{SLOT_WORD}.{k}"
 
 
 def slot_of(name: Any) -> tuple[str, int] | None:
-    """`acid.1.slot.2` → ("acid.1", 2); None for anything that is no slot past
-    the first."""
+    """`acid.1.slot.2` → ("acid.1", 2); None for anything that is no slot."""
     m = _SLOT.fullmatch(name) if isinstance(name, str) else None
     return (m.group(1), int(m.group(2))) if m else None
 
 
-def split_slot(name: str) -> tuple[str, int]:
-    """An effect's wire name → (its effect node, its slot): `acid.1.slot.2`
-    → ("acid.1", 2), `acid.1` → ("acid.1", 1) — slot 1 is the effect itself."""
+def picture_of(name: Any) -> Any:
+    """The wire end node `name`'s picture leaves by: an effect node's is its
+    slot 1 (`acid.1` → `acid.1.slot.1`), any other node's its own name."""
+    return slot_name(name, 1) if wire_node_kind(name) == "effect" else name
+
+
+def slot_parts(name: str) -> tuple[str, int]:
+    """Slot `name` → (its effect node, its number): `acid.1.slot.2` →
+    ("acid.1", 2). A name that is no slot is a ValueError."""
     got = slot_of(name)
-    return got if got is not None else (name, 1)
+    if got is None:
+        raise ValueError(f"{name!r} is no effect's slot")
+    return got
 
 
 def effect_of(name: Any) -> Any:
@@ -1635,7 +1443,7 @@ def effect_of(name: Any) -> Any:
 
 @functools.lru_cache(maxsize=4096)
 def _wired_kind(name: str) -> str | None:
-    """`wire_node_kind(name, wired=True)`: a wired frame's kinds. `frame`
+    """`wire_node_kind(name)`: a wired frame's kinds. `frame`
     and `fx` are named so `wire_error` can say they are gone; the cover
     and a name `RESERVED` for no node (`lookback`, `echo.<k>`, `copy`) are
     no node."""
@@ -1645,7 +1453,7 @@ def _wired_kind(name: str) -> str | None:
         # each scene's mask and depth pins; a segment's fg, bg and mask
         return name.rpartition(".")[2]
     if _SLOT.fullmatch(name):
-        return "slot"                        # an effect's slot past the first
+        return "slot"                        # an effect's slot
     got = _ID_RULE.fullmatch(name)
     if got:
         return got.group(1)
@@ -1784,17 +1592,18 @@ class GuideAt(_HandsPictureAt):
 
 @dataclass(frozen=True)
 class SlotAt:
-    """An effect's slot past the first: effect instance `effect` run again on another picture — its own
-    `image` and `aux` and its own picture out — with the one set of knobs
-    and the one clock. `acid.1.slot.2`, `acid.2.slot.3`. Declared by the
-    effect's entry (`"slots": 2`), never an entry of its own."""
+    """An effect's slot: effect instance `effect` run on one picture — its
+    own `image` and `aux` and its own picture out — with the node's one set
+    of knobs and its one clock. `acid.1.slot.1`, `acid.2.slot.3`. Declared
+    by the effect's entry (`"slots": 2`; one with none), never an entry of
+    its own."""
 
     effect: str
     k: int
 
     def __post_init__(self) -> None:
-        if not isinstance(self.k, int) or isinstance(self.k, bool) or self.k < 2:
-            raise ValueError(f"slot {self.k!r}: a whole number from 2")
+        if not isinstance(self.k, int) or isinstance(self.k, bool) or self.k < 1:
+            raise ValueError(f"slot {self.k!r}: a whole number from 1")
 
     @property
     def name(self) -> str:
@@ -1892,7 +1701,7 @@ LOOP_PLAIN = "that makes a loop ({path}): wire it through a delay for last frame
 # and the guide over all; `ground` makes nothing, as a picture
 WIRED_MAKES = {"scene": IMAGE, "shape": GEOMETRY, "hands": GEOMETRY, "layer": IMAGE,
                "guide": IMAGE, "channel": IMAGE,
-               "slot": IMAGE, "output": None, CANVAS: None, GROUND: IMAGE, "effect": IMAGE,
+               "slot": IMAGE, "output": None, CANVAS: None, GROUND: IMAGE, "effect": None,
                "composite": IMAGE, "pattern": IMAGE, "switch": IMAGE, "delay": IMAGE,
                "resize": IMAGE,
                # the scene's pins (`PINS`)
@@ -1920,8 +1729,10 @@ WIRED_TAKES: dict[str, dict[str, str]] = {
     "slot": {"image": IMAGE, "aux": IMAGE},
     "output": {"image": IMAGE, "hands": IMAGE, "guide": IMAGE, DEPTH_PORT: IMAGE},
     CANVAS: {"image": IMAGE},
-    "composite": {**WIRE_TAKES["composite"], DEPTH_PORT: IMAGE},
-    **{k: WIRE_TAKES[k] for k in ("effect", "pattern", "switch", "delay", "resize")},
+    "composite": {"under": IMAGE, "over": IMAGE, DEPTH_PORT: IMAGE},
+    "effect": {}, "pattern": {"media": IMAGE},
+    "switch": {p: IMAGE for p in SWITCH_PORTS},
+    "delay": {"image": IMAGE}, "resize": {"image": IMAGE},
     "matte": {"image": IMAGE},
     # a cut takes the picture it cuts and the mask it cuts by
     "cut": {"image": IMAGE, "mask": MASK},
@@ -1940,13 +1751,13 @@ WIRED_TO_WORDS = ("output.1 …, output.all (image, hands, guide, depth), canvas
                   "scene.geometry, scene.camera, "
                   "shape.1.faces, hands.1.layer.hands …, "
                   "hands.1.guide.hands …, "
-                  "pattern.1.media, an effect's or its slot's image or aux, a composite's under "
+                  "pattern.1.media, an effect's knob, a slot's image or aux, a composite's under "
                   "/ over / depth, a switch's in1 … in8, a delay's, a resize's, a "
                   "matte's or a segment's image, a cut's image / mask, a hand mask's hands, a body "
                   "mask's cloud or an instancing node's geometry")
 WIRED_FROM_WORDS = ("scene, scene.cover, scene.depth, shape.1, hands.1 …, hands.1.layer …, "
                     "hands.1.guide …, pattern.1, "
-                    "an effect, an effect's slot (acid.1.slot.2 …), a composite, a switch, "
+                    "an effect's slot (acid.1.slot.1 …), a composite, a switch, "
                     "a delay, a resize, a matte, a cut, segment.1.fg / .bg / .mask, a hand mask, "
                     "a body mask, a camera (camera.1 …), an instancing node (instances.1 …), "
                     "a channel (channel.a …) or ground")
@@ -1970,22 +1781,24 @@ def wire_error(w: Wire, ctx: _WireCtx | None = None) -> str | None:
     for name in ends:
         if name in ("frame", "fx"):
             return GONE_IN_A_WIRED_FRAME.format(name=name)
-    src_kind = wire_node_kind(w.src, wired=True)
+    src_kind = wire_node_kind(w.src)
     if src_kind is None:
         return f"no node {w.src!r}: a wire leaves {WIRED_FROM_WORDS}"
     if src_kind == "output":
         return OUTPUT_MAKES_NOTHING.format(src=w.src)
+    if src_kind == "effect":
+        return EFFECT_MAKES_NOTHING.format(src=w.src)
     if src_kind == CANVAS:
         return CANVAS_MAKES_NOTHING
     if src_kind == "segment":
         return SEGMENT_IS_ITS_PINS.format(name=w.src)
     node, port = w.node, w.port
-    kind = wire_node_kind(node, wired=True)
+    kind = wire_node_kind(node)
     if kind is None:
         return f"no input {w.dst!r}: a wire goes into {WIRED_TO_WORDS}"
-    takes = takes_of(node, kind)                # an effect's (and a slot's) its file's
-    if kind in ("effect", "slot") and port not in takes:
-        why = knob_refusal(effect_of(node) or node, port)   # a knob, in words
+    takes = takes_of(node, kind)                # an effect's and a slot's its file's
+    if kind == "effect" and port not in takes:
+        why = knob_refusal(node, port)          # a knob, in words
         if why is not None:
             return why
     if port not in takes:
@@ -2042,11 +1855,11 @@ def wire_error(w: Wire, ctx: _WireCtx | None = None) -> str | None:
     for name, k in ((w.src, src_kind), (node, kind)):
         if k == "slot":
             # a slot is its effect's, declared by the effect's entry
-            effect, n = split_slot(name)
+            effect, n = slot_of(name)
             if ctx.effects is not None and split_instance(effect)[0] not in ctx.effects:
                 return f"no {split_instance(effect)[0]} effect in this build"
-            if ctx.slots is not None and name not in ctx.slots:
-                have = 1 + sum(1 for x in ctx.slots if effect_of(x) == effect)
+            if ctx.slots is not None and n != 1 and name not in ctx.slots:
+                have = max(1, sum(1 for x in ctx.slots if effect_of(x) == effect))
                 return SLOT_NOT_DECLARED.format(name=name, effect=effect, have=have,
                                                 s="" if have == 1 else "s", k=n)
         if k == "effect" and ctx.effects is not None \
@@ -2081,7 +1894,7 @@ def wire_error(w: Wire, ctx: _WireCtx | None = None) -> str | None:
 def _later(w: Wire) -> bool:
     """Whether wire `w` is read only after this frame (no dependency, never
     on a loop): one into a delay, whose picture is last frame's."""
-    return wire_node_kind(w.node, wired=True) == "delay"
+    return wire_node_kind(w.node) == "delay"
 
 
 def wire_loops(wires: list[Wire]) -> dict[Wire, str]:
@@ -2229,9 +2042,6 @@ class GraphSpec:
     others: tuple[tuple[str, Any], ...] = ()      # (kind, what its reader returned)
     notes: tuple[str, ...] = field(default=(), compare=False)
     wires: tuple[Wire, ...] = ()                  # the wire list, as read
-    # whether the section is a wired frame — every one `read_graph` reads is
-    # (the migration's reader of an older one says False, `oldsection.OldSpec`)
-    wired: bool = True
     # the hands entry `laid` sits on: any hands node may have a layer
     laid_on: int = 1
     # the picture nodes keyed, black is clear (`"keys"`), sorted
@@ -2250,12 +2060,10 @@ class GraphSpec:
                      for s in e.slot_list())
 
     def wiring(self) -> Wiring:
-        """The wired `Wiring` this section says: its wires as they stand."""
-        if not self.wired:
-            raise ValueError(UNWIRED_WIRING)
+        """The `Wiring` this section says: its wires as they stand."""
         return Wiring(hands=self.hands, blend=self.laid, wires=self.wires,
-                      composites=self.composites(), wired=True, slots=self.slots, laid_on=self.laid_on, keys=self.keys,
-                      clouds=self.clouds)
+                      composites=self.composites(), slots=self.slots, laid_on=self.laid_on,
+                      keys=self.keys, clouds=self.clouds)
 
     def composites(self) -> tuple[CompositeAt, ...]:
         """The composite nodes the section adds, by instance."""
@@ -2359,9 +2167,9 @@ class GraphSpec:
         (`FxState.hold`)."""
         out = {e.name for e in self.effects}
         out |= {effect_of(name) for w in self.all_wires() for name in (w.src, w.node)
-                if wire_node_kind(name, wired=True) == "slot"}
+                if wire_node_kind(name) == "slot"}
         out |= {name for w in self.all_wires() for name in (w.src, w.node)
-                if wire_node_kind(name, wired=True) == "effect"}
+                if wire_node_kind(name) == "effect"}
         return frozenset(out)
 
     def to_json(self) -> dict:
@@ -2480,7 +2288,7 @@ def read_graph(section: Any, effects: set[str] | frozenset[str] | None = None) -
         if not isinstance(w, dict):
             continue
         for end in (w.get("from"), _wire_node(w.get("to"))):
-            kind = wire_node_kind(end, wired=True)
+            kind = wire_node_kind(end)
             if kind in ("hands", "layer", "guide"):
                 n = split_instance(end if kind == "hands" else hands_of(end))[1]
                 hands.setdefault(n, HandsAt(n))
@@ -2539,7 +2347,7 @@ def _read_keys(raw: Any, notes: list[str]) -> tuple[str, ...]:
         raise GraphError(f"{KEYS_KEY} is not a list of node names")
     out = set()
     for name in raw:
-        if wire_node_kind(name, wired=True) is None:
+        if wire_node_kind(name) is None:
             notes.append(KEY_NOT_A_NODE.format(name=name))
         else:
             out.add(name)
@@ -2561,7 +2369,7 @@ def _through_missing(raw: Any, ctx: _WireCtx, wires: tuple[Wire, ...],
     probe = replace(spec, wires=every)
     found = [*run_back(probe, f"{ALL_OUTPUTS}.image"),
              *(e for p, f in _faces_ends(probe) for e in run_of(probe, p, f))]
-    missing = {e for e in found if split_instance(e)[0] not in files}
+    missing = {e for e in found if split_instance(effect_of(e))[0] not in files}
     if not missing:
         return wires, notes
     back = {w for w in every if w not in wires and (w.src in missing or w.node in missing)}
@@ -2585,21 +2393,17 @@ WIRE_ITS_INPUT = "wire its input"
 
 
 def runs_unfed(name: str) -> bool:
-    """The one rule for an effect (or its slot) that runs with nothing
-    wired into its `image`: a generator. Two kinds — a file with no input
+    """The one rule for an effect's slot that runs with nothing wired into
+    its `image`: a generator. Two kinds — a file with no input
     port (`@takes image none`: Point, Line, Rings … the field generators)
     and a file whose Python half says `GENERATOR` (the Mandelbrot,
     `is_generator`). The builder builds such a one over
     nothing (`_Build._effect`), `Effect.generates` draws it, and `unfed`
     leaves it out, so GRAPH and the FX pane never call it fed by nothing.
     Read off the shipped file (`fx.ports_of`, `fx.hook_of`), so it is the same
-    answer whoever asks; any other effect fed by nothing is never built. A
-    slot is a picture effect's: a field maker's slot has no field node, so
-    it never runs."""
+    answer whoever asks; any other effect fed by nothing is never built."""
     effect = effect_of(name)
-    makes, takes = effect_ports(effect)
-    if name != effect and makes != IMAGE:
-        return False
+    takes = effect_ports(effect)[1]
     if "image" not in takes:
         return True
     from . import fx  # here, not at the top: a hot reload of fx.py is seen
@@ -2608,18 +2412,16 @@ def runs_unfed(name: str) -> bool:
 
 
 def unfed(spec: GraphSpec) -> frozenset[str]:
-    """In a wired frame, the effects and slots whose input port nothing is
-    wired into — never built, though a path from them may reach a sink. A
-    generator (`runs_unfed`: Point, Rings, the Mandelbrot …) is fed by nothing
-    by design and is not here; nor is a placed effect."""
-    if not getattr(spec, "wired", False):
-        return frozenset()
+    """The slots whose input port nothing is wired into —
+    never built, though a path from them may reach a sink. A generator
+    (`runs_unfed`: Point, Rings, the Mandelbrot …) is fed by nothing by
+    design and is not here."""
     fed = {w.node for w in spec.all_wires() if w.port == "image"}
-    placed = {e.name for e in spec.effects if e.placed}
-    names = {e.name for e in spec.effects} | {n for w in spec.all_wires() for n in (w.src, w.node)}
+    names = ({x.name for e in spec.effects for x in e.slot_list()}
+             | {n for w in spec.all_wires() for n in (w.src, w.node)})
     return frozenset(n for n in names
-                     if wire_node_kind(n, wired=True) in ("effect", "slot") and n not in fed
-                     and n not in placed and not runs_unfed(n))
+                     if wire_node_kind(n) == "slot" and n not in fed
+                     and not runs_unfed(n))
 
 
 def hungry(spec: GraphSpec | None) -> frozenset[str]:
@@ -2629,7 +2431,7 @@ def hungry(spec: GraphSpec | None) -> frozenset[str]:
     groups it "fed by nothing", the first reason it does not run (a path
     that also reaches nothing is the next). One wired to nothing at all
     "reaches nothing"."""
-    if spec is None or not getattr(spec, "wired", False):
+    if spec is None:
         return frozenset()
     onward = {w.src for w in spec.all_wires() if w.port in _PICTURE_PORTS or w.port == FIELD_PORT}
     # (one with no input to wire — a field generator's slot — reaches nothing)
@@ -2657,7 +2459,7 @@ def reaches(spec: GraphSpec) -> frozenset[str]:
 def _is_sink(w: Wire) -> bool:
     """Whether wire `w` goes into a sink port of a wired frame (`SINK_PORTS`:
     a whole kind's ports, or one port by its full name)."""
-    return any(w.dst == p if "." in p else wire_node_kind(w.node, wired=True) == p
+    return any(w.dst == p if "." in p else wire_node_kind(w.node) == p
                for p in SINK_PORTS)
 
 
@@ -2679,9 +2481,9 @@ def _wired_reach(wires) -> frozenset[str]:
     # a slot reads its effect's knob fields (`_Build._fields`), so a
     # slot reached reaches what feeds them, its effect reached or not
     slots = {n for w in wires for n in (w.src, w.node)
-             if wire_node_kind(n, wired=True) == "slot"}
+             if wire_node_kind(n) == "slot"}
     for w in wires:
-        if w.port in PORT_NAMES or not is_knob_port(w.node, wire_node_kind(w.node, wired=True),
+        if w.port in PORT_NAMES or not is_knob_port(w.node, wire_node_kind(w.node),
                                                     w.port):
             continue
         for s in slots:
@@ -2699,13 +2501,13 @@ def _wired_reach(wires) -> frozenset[str]:
 
 
 def run_back(spec: GraphSpec, end: str) -> tuple[str, ...]:
-    """The effects wired one after another into input `end`, first first,
-    back to the first source that is no effect — whatever heads them (the
-    scene, a composite, a channel)."""
+    """The effects' slots wired one after another into input `end`, first
+    first, back to the first source that is no slot — whatever heads them
+    (the scene, a composite, a channel)."""
     wires = [w for w in spec.wires if not is_aux(w)]
     run: list[str] = []
     src = next((w.src for w in wires if w.dst == end), None)
-    while src is not None and wire_node_kind(src, wired=spec.wired) == "effect" and src not in run:
+    while src is not None and wire_node_kind(src) == "slot" and src not in run:
         run.insert(0, src)
         src = next((w.src for w in wires if w.dst == f"{src}.image"), None)
     return tuple(run)
@@ -2721,20 +2523,17 @@ def _faces_ends(spec: GraphSpec) -> list[tuple[str, str]]:
             for s in sorted(n for n, k in of.items() if k == SHAPE_KIND)]
 
 
-def run_of(spec: GraphSpec, head: str = "frame", end: str = "fx.image") -> tuple[str, ...]:
-    """The effects wired one after another from `head` to the input `end`,
-    in order: `("acid", "wobble")` for `frame → acid → wobble →
-    fx.image`. `()` with no such path — a run is effects only, so a switch
-    or a composite on the way ends it. The faces' run is
-    `run_of(spec, "pattern.1", "shape.1.faces")`. Read off the wire list alone:
-    a run is never a placed effect's (`frame` is no place), and a
-    placement's `into` an effect of the run is a second wire into its
-    `image` that is not the run's."""
+def run_of(spec: GraphSpec, head: str, end: str) -> tuple[str, ...]:
+    """The effects' slots wired one after another from `head` to the input
+    `end`, in order: `("acid.1.slot.1", "wobble.1.slot.1")` for `pattern.1 →
+    acid.1.slot.1 → wobble.1.slot.1 → shape.1.faces`. `()` with no such
+    path — a run is slots only, so a switch or a composite on the way ends
+    it. Read off the wire list alone."""
     wires = [w for w in spec.wires if not is_aux(w)]
     run: list[str] = []
     src = next((w.src for w in wires if w.dst == end), None)
     while src is not None and src != head:
-        if wire_node_kind(src) != "effect" or src in run:
+        if wire_node_kind(src) != "slot" or src in run:
             return ()
         run.insert(0, src)
         src = next((w.src for w in wires if w.dst == f"{src}.image"), None)
@@ -2762,10 +2561,9 @@ def channel_into(wires, port: str, selects: dict[str, int] | None = None) -> str
     """The media channel (`"a"` … `"h"`) `source_into` finds feeding
     `port`, or None (nothing, or a picture that is not a channel's own: a
     branch through an effect). Read off the section (the MEDIA page's tags,
-    the pattern panel's swatches): `channel.<c>` in a wired frame, `media.<c>`
-    before it."""
+    the pattern panel's swatches): `channel.<c>`."""
     src = source_into(wires, port, selects)
-    if wire_node_kind(src) == "media" or wire_node_kind(src, wired=True) == "channel":
+    if wire_node_kind(src) == "channel":
         return src.partition(".")[2]
     return None
 
@@ -2786,7 +2584,7 @@ def _picture_head(wiring: Wiring, src: str | None) -> str | None:
     wires) to what they start from."""
     into = {x.dst: x.src for x in wiring.wires}
     seen: set[str] = set()
-    while src is not None and wire_node_kind(src, wired=True) in ("effect", "slot") \
+    while src is not None and wire_node_kind(src) == "slot" \
             and src not in seen:
         seen.add(src)
         src = into.get(f"{src}.image")
@@ -2801,10 +2599,10 @@ def through_of(wiring: Wiring, n: int, bus_cuts: BusCuts | None = None
     as wiring — or None. `bus_cuts`: the bus cables standing (`output_ports`)."""
     w = wiring
     head = _picture_head(w, output_ports(w, n, bus_cuts)["image"])
-    if wire_node_kind(head or "", wired=True) != "composite":
+    if wire_node_kind(head or "") != "composite":
         return None
     over = next((x.src for x in w.wires if x.dst == f"{head}.over"), None)
-    if wire_node_kind(over or "", wired=True) != "layer":
+    if wire_node_kind(over or "") != "layer":
         return None
     return over, next((x.src for x in w.wires if x.dst == f"{head}.under"), None)
 
@@ -2818,7 +2616,7 @@ def through_layer(wiring: Wiring, n: int, bus_cuts: BusCuts | None = None) -> st
 def in_scene_hands(wiring: Wiring) -> list[int]:
     """The hands nodes wired into the scene, by instance."""
     return sorted(split_instance(x.src)[1] for x in wiring.wires
-                  if x.dst == "scene.geometry" and wire_node_kind(x.src, wired=True) == "hands")
+                  if x.dst == "scene.geometry" and wire_node_kind(x.src) == "hands")
 
 
 def hands_words(wiring: Wiring, sw, n: int = 1, bus_cuts: BusCuts | None = None) -> str:
@@ -2865,33 +2663,11 @@ def layer_words(wiring: Wiring, layer: str | None = None) -> str:
     if layer is None:
         layer = output_ports(w, 1)["hands"]
     k = (split_instance(hands_of(layer))[1]
-         if wire_node_kind(layer or "", wired=True) == "layer" else 1)
+         if wire_node_kind(layer or "") == "layer" else 1)
     words = _node_words(w, k)
     if blend_words(w.blend):
         words += " · " + blend_words(w.blend)
     return words
-
-
-def output_placement_words(wiring: Wiring, n: int, scene: bool, hands: bool) -> str:
-    """The placed effects one output's picture goes through (the OUTPUT
-    page's "shows:" line), each ` · ` and its words: those on
-    this output (`palette 2 on output 2 only` reads `palette 2 on this
-    output only`), those on a hands layer while it shows them, those on the
-    scene's way (the look-back, an effect of the chain) while it shows the
-    scene; "" for none. The placements as the wired frame says
-    them (`after: hands.layer`, `into: lookback`)."""
-    out = []
-    for e in wiring.placed:
-        where = e.where[1]
-        if where.startswith("output."):
-            if where == f"output.{n}":
-                out.append(f"{_effect_words(e.name)} on this output only")
-        elif where == "hands" or where.startswith("hands."):
-            if hands:
-                out.append(placement_words(e))
-        elif scene:
-            out.append(placement_words(e))
-    return "".join(" · " + w for w in out)
 
 
 def _effect_words(name: str) -> str:
@@ -2899,81 +2675,48 @@ def _effect_words(name: str) -> str:
     return name.replace(".", " ")
 
 
-def _node_said(where: str) -> str:
-    """A placeable node in words: `the scene`, `the hands`, `hands 2`,
-    `the history`, `output 2`, `acid 2` — and the wired frame's ids:
-    `lookback`, `hands.1.layer`, `hands.2.layer`, `channel.a`."""
-    if where.endswith(".layer") and where.startswith("hands."):
-        where = hands_of(where)
-    if where == LOOKBACK:
-        where = "history"
-    if where in ("scene", "hands", "history"):
-        return f"the {where}"
-    if where.startswith("hands."):
-        return "hands " + where.partition(".")[2]
-    if where.startswith("output."):
-        return "output " + where.partition(".")[2]
-    return _effect_words(where)
-
-
-def placement_words(e: EffectAt) -> str:
-    """Where a placed effect sits, in words (the OUTPUT and
-    LOOKBACK pages): `palette on the hands`, `acid 2 before the history`
-    (after the scene: the history and the capture both read it), `palette
-    2 on output 2 only`, `acid 2 into the history only` (the capture
-    keeps the scene), `palette after the history`, `palette after acid 2`,
-    `palette before acid 2`."""
-    w = _effect_words(e.name)
-    key, where = e.where
-    if where.startswith("output."):
-        return f"{w} on {_node_said(where)} only"
-    if key == "after":
-        if where == "scene":
-            return f"{w} before the history"
-        if where == "hands" or where.startswith("hands."):
-            return f"{w} on {_node_said(where)}"
-        return f"{w} after {_node_said(where)}"
-    if where in ("history", LOOKBACK):
-        return f"{w} into the history only"
-    return f"{w} before {_node_said(where)}"
+def _node_said(name: str) -> str:
+    """A wire end in words: `the scene`, `hands 2` (a hands node, its layer
+    or its guide), `output 2`, `acid 2`, `channel a`."""
+    if wire_node_kind(name) in ("layer", "guide"):
+        name = hands_of(name)
+    if name == "scene":
+        return "the scene"
+    return _effect_words(name)
 
 
 def graph_words(spec: GraphSpec | None, dormant: dict[str, str] | None = None) -> str:
     """The loaded patch's graph in one line (the OUTPUT page): `graph:
-    default`, or what it changes — `graph: hands 1 in the scene as lines ·
-    hands 2 a layer · acid ×2 · history with the hands`. Then
-    each placed effect where it sits (`placement_words`), or — `dormant`,
-    the built graph's `Graph.dormant` — why it runs nowhere this frame
-    (`palette after hands — no hands layer this frame`)."""
+    empty`, or what it holds — `graph: hands 2 as lines · laid depth-aware ·
+    acid ×2 · switch · output 2 shows acid 2`: each hands node drawn as
+    lines (and every hands node when there are several), how the layer is
+    laid on when not plainly over, the files with several effects, the other kinds,
+    then each wire in words or — `dormant`, the built graph's
+    `Graph.dormant` — why it builds nothing this frame."""
     if spec is None:
-        return "graph: default"
+        return "graph: empty"
     w, parts = spec.wiring(), []
     several = len(w.nodes()) > 1
     for h in w.nodes():
-        if h.into == "layer" and h.draw == "solid" and not several:
+        if h.draw == "solid" and not several:
             continue
-        where = "in the scene" if h.into == "scene" else "a layer"
-        parts.append(f"hands {h.n} {where}" + (" as lines" if h.draw == "lines" else ""))
+        parts.append(f"hands {h.n}" + (" as lines" if h.draw == "lines" else ""))
     if blend_words(w.blend):
         parts.append("laid " + blend_words(w.blend))
     parts += [f"{f} ×{n}" for f, n in sorted(spec.effect_counts().items())]
-    if w.history == "scene+hands":
-        parts.append("history with the hands")
-    dormant = dormant or {}
-    parts += [dormant.get(e.name) or placement_words(e) for e in w.placed]
     parts += [kind for kind, _ in spec.others if kind != "composite"]
-    # the wires the graph builds as edges, or why one is dormant
+    dormant = dormant or {}
     parts += [dormant.get(str(x)) or wire_words(x) for x in w.wires]
-    return "graph: " + (" · ".join(parts) if parts else "default")
+    return "graph: " + (" · ".join(parts) if parts else "empty")
 
 
 def wire_words(w: Wire) -> str:
-    """One wire in words (the OUTPUT and LOOKBACK pages):
-    `output 2 shows acid 2`, `hands 2 over output 2`, `the guide of the
-    hands on output 1`, `the history holds the hands`, `acid 2 reads the
-    history`, `the hands over in composite`."""
+    """One wire in words (the OUTPUT page): `output 2 shows acid 2`,
+    `hands 2 over output 2`, `the guide of hands 1 on output 1`, `the
+    scene under in composite 1`, `acid 2 reads the scene`."""
     src = _node_said(w.src)
-    if w.node.startswith("output."):
+    kind = wire_node_kind(w.node)
+    if kind == "output":
         out = _node_said(w.node)
         if w.port == "image":
             return f"{out} shows {src}"
@@ -2982,11 +2725,9 @@ def wire_words(w: Wire) -> str:
         if w.port == DEPTH_PORT:
             return f"the hands on {out} depth-aware against {src}"
         return f"the guide of {src} on {out}"
-    if w.node in ("history", LOOKBACK):
-        return f"the history holds {src}"
-    if wire_node_kind(w.node) == "composite":
+    if kind == "composite":
         return f"{src} {w.port} in {_effect_words(w.node)}"
-    return f"{_effect_words(w.node)} reads {src}"
+    return f"{_node_said(w.node)} reads {src}"
 
 
 def output_wires(wiring: Wiring, n: int) -> dict[str, Wire]:
@@ -3681,9 +3422,9 @@ class PointCloud(Node):
     (`Instances`): each copy of `Renderer._copies_of` (the field's rows,
     about the cloud's pose, culled by its turned box) draws the cloud once
     at its centre and scale, the cloud's world pose (`placement`: the scale
-    `cloud.<n>.scale`, the pan `cloud.<n>.pan.*`) placing the field, each copy
-    turned by its pose's orientation (`cloud.<n>.yaw` / `.pitch`, the shape's
-    turntable). Solid, like the hands: drawn into the scene before the
+    `cloud.<n>.scale`, the position `cloud.<n>.position.*`) placing the field,
+    each copy turned by its pose's orientation (`cloud.<n>.orientation.*`, the
+    shape's). Solid, like the hands: drawn into the scene before the
     see-through shape, depth tested and depth written. `size` is each
     point's radius in logical px (a whole number of framebuffer pixels
     across, as `draw_shape`'s points), `bright` × the copy's alpha and
@@ -6780,19 +6521,6 @@ class FieldPicture(Node):
         return frame.data[key]
 
 
-class Slot(Effect):
-    """An effect's slot past the first: effect instance `effect` run again on
-    another picture — `acid.1.slot.2` … — with the instance's knobs, its
-    `FxState.live` and its clock, its own `image` and `aux`. Made only where a
-    wire says one."""
-
-    KIND = "effect"
-
-    def __init__(self, name: str, of: str, image: Node | None = None,
-                 after: tuple[Node, ...] = ()):
-        super().__init__(of, image=image, node=name, after=after, placed="wire")
-
-
 class Shown(Node):
     """An output's picture as an end: `shown(<source>)`, one per distinct
     source an output's `image` takes (`window_ports`: its own wire, else All
@@ -7359,16 +7087,11 @@ def build_graph(views: list[View], wiring: Wiring | None = None,
     ships, every cable standing), through its window's mutes.
 
     Every frame is this one's, and nothing is built that the wiring does not
-    say — None is the empty frame (`EMPTY`, black), and an unwired `Wiring` is
-    refused: it is an old loadable patch's, which the one-way migration wires
-    (`graphmigrate.wired_wiring`); placements are wires, so none is placed
-    here. The render nodes are named `hands.1`, `hands.1.layer`, `hands.1.guide`,
-    `lookback`, `lookback(capture)`, `lookback(cover)`, `channel.a`,
+    say — None is the empty frame (`EMPTY`, black). The render nodes are
+    named `hands.1`, `hands.1.layer`, `hands.1.guide`, `channel.a`,
     `channel.a(composite)` (a composite's own fit of its `under`): the SYSTEM lines and `Graph.timed` say them. A wire into an output this environment
     has not open builds nothing (dormant, `no output 3 this frame`)."""
     wiring = wiring if wiring is not None else EMPTY
-    if not wiring.wired:
-        raise ValueError(UNWIRED_WIRING)
     g = Graph(graph_key(views), wiring)
     g.effects = tuple(effects)
     # the effects that run with nothing wired in (`generators_of`),
@@ -7380,8 +7103,8 @@ def build_graph(views: list[View], wiring: Wiring | None = None,
 
 
 def _kind(name: str) -> str | None:
-    """A wired frame's kind of `name` (`wire_node_kind(…, wired=True)`)."""
-    return wire_node_kind(name, wired=True)
+    """A wired frame's kind of `name` (`wire_node_kind(…)`)."""
+    return wire_node_kind(name)
 
 
 # the order the reached names are first asked for (each makes what it reads
@@ -7479,7 +7202,7 @@ def _through_chain(node: Node | None) -> bool:
     """Whether picture `node` is a chain of slots over a composite laying a
     hands layer on — "hands through the effects" as wiring. Order only:
     such a chain is added right after the run; it shows exactly as wired."""
-    while isinstance(node, Slot):
+    while isinstance(node, Effect):
         node = node.inputs["image"]
     return isinstance(node, Composite) and isinstance(node.inputs["over"], HandsLayer)
 
@@ -7549,7 +7272,7 @@ class _Build:
             kind = _kind(w.node)
             if ((kind == "composite" and w.port == "over"
                         and self.blends.get(w.node, "over") != "add")
-                    or (kind in ("effect", "cut") and w.port == "image"
+                    or (kind in ("slot", "cut") and w.port == "image"
                         and self.laid_over(w.node, seen | {w.node}))
                     # a segment's image is a picture path to its fg and bg
                     # pins (each its input, cut or whole)
@@ -7572,7 +7295,7 @@ class _Build:
         if src is None or src.OUTPUT not in (MASK, FIELD):
             return src
         kind = _kind(w.node)
-        takes = effect_ports(w.node)[1] if kind == "effect" else WIRED_TAKES.get(kind, {})
+        takes = takes_of(w.node, kind)
         if takes.get(w.port) != IMAGE:
             return src
         got = self._pictures.get(id(src))
@@ -7806,31 +7529,33 @@ class _Build:
         return None
 
     def _effect(self, name: str, kind: str) -> Node | None:
-        """An effect instance's node, or its slot's (`effect` its effect's) —
-        read through while its file is not in this build."""
-        effect = name if kind == "effect" else (
-            effect_of(name) if name in self.slot_names else None)
-        if effect is None:
+        """An effect's slot's node (`effect` its effect's), an `Effect` named
+        by the slot — read through while its file is not in this build. An
+        effect node itself makes no picture: its knobs are read by its
+        slots (`_fields`)."""
+        got = slot_of(name) if kind == "slot" else None
+        if got is None:
+            return None
+        effect, k = got
+        if k != 1 and name not in self.slot_names:
             self.g.dormant[name] = f"no {name} in this build"
             return None
         src = self._from(f"{name}.image")
         if effect not in self.have:
             self.g.dormant[name] = f"{name} — no {split_instance(effect)[0]} effect in this build"
             return src
-        if kind == "effect" and effect_ports(name)[0] == FIELD:
+        if effect_ports(effect)[0] == FIELD:
             # a field maker; a generator takes no input
-            takes = effect_ports(name)[1]
+            takes = effect_ports(effect)[1]
             if not runs_unfed(name) and src is None:
                 self.g.dormant[name] = f"{name} is {FED_BY_NOTHING} here: {WIRE_ITS_INPUT}"
                 return None
-            return self._keep(FieldEffect(name, image=src if "image" in takes else None,
+            return self._keep(FieldEffect(effect, image=src if "image" in takes else None,
                                           node=self._unique(name)))
-        if src is None and not runs_unfed(name):     # (a slot: its own answer)
+        if src is None and not runs_unfed(name):
             self.g.dormant[name] = f"{name} is {FED_BY_NOTHING} here: {WIRE_ITS_INPUT}"
             return None
-        if kind == "slot":
-            return self._keep(Slot(self._unique(name), effect, image=src))
-        node = Effect(name, image=src, node=self._unique(name), placed="wire")
+        node = Effect(effect, image=src, node=self._unique(name), placed="wire")
         node.laid_over = self.laid_over(name)
         return self._keep(node)
 
@@ -7918,7 +7643,7 @@ class _Build:
         # `frame.fx_on` asks)
         run: list[Effect] = []
         n = self._from(f"{ALL_OUTPUTS}.image")
-        while isinstance(n, Effect) and not isinstance(n, Slot) and n not in run:
+        while isinstance(n, Effect) and n not in run:
             run.insert(0, n)
             n = n.inputs["image"]
         for e in run:
@@ -8005,10 +7730,10 @@ class _Build:
         g.relink()
 
     def _aux(self) -> None:
-        """Each aux wire on its effect's or copy's `aux` port: a
-        source the effect feeds (a loop) is dormant, in words."""
+        """Each aux wire on its slot's `aux` port: a source the slot feeds
+        (a loop) is dormant, in words."""
         for w in self.wires:
-            if w.port != AUX or _kind(w.node) not in ("effect", "slot"):
+            if w.port != AUX or _kind(w.node) != "slot":
                 continue
             target, src = self.made.get(w.node), self._taken(self.node(w.src), w)
             if isinstance(target, KeyNode):          # keyed, its aux is the effect's
@@ -8021,12 +7746,11 @@ class _Build:
             target.inputs[AUX] = src
 
     def _fields(self) -> None:
-        """Each wire into an effect's `field` port on that port — a source the
-        effect feeds (a loop) is dormant, in words, as an aux's. And each into
-        a knob's field port, with its depth."""
+        """Each wire into a slot's `field` port on that port — a source the
+        slot feeds (a loop) is dormant, in words, as an aux's. And each into
+        an effect node's knob, on every slot of it, with its depth."""
         for w in self.wires:
-            if _kind(w.node) not in ("effect", "slot") or (
-                    w.port != FIELD_PORT and not is_knob_port(w.node, _kind(w.node), w.port)):
+            if _kind(w.node) != "slot" or w.port != FIELD_PORT:
                 continue
             target, src = self.made.get(w.node), self._taken(self.node(w.src), w)
             if isinstance(target, KeyNode):          # keyed, its field is the effect's
@@ -8038,13 +7762,9 @@ class _Build:
                 self.g.dormant[str(w)] = f"wire {w} — {w.node} feeds {w.src}: that makes a loop"
                 continue
             target.inputs[w.port] = src
-            if w.port != FIELD_PORT:
-                target.depths[w.port] = w.depth
-        # a slot is its effect on another picture, its knobs the effect's —
-        # so the fields wired into those knobs too, where the slot has none
-        # of its own: read off the effect's wires, built or not (a slot may
-        # run with its effect unfed), and a field the slot itself feeds is
-        # dormant, in words, as a wire's loop is
+        # a slot's knobs are its effect node's — so the fields wired into
+        # those knobs too: read off the effect node's wires, and a field the
+        # slot itself feeds is dormant, in words, as a wire's loop is
         for name, node in list(self.made.items()):
             if _kind(name) != "slot":
                 continue
@@ -8056,8 +7776,7 @@ class _Build:
             for w in getattr(self.wiring, "wires", ()):     # (the effect's, reached or not)
                 if w.src not in self.reached:
                     continue
-                if (w.node != owner or w.port == FIELD_PORT or w.port in node.depths
-                        or not is_knob_port(w.node, _kind(w.node), w.port)):
+                if w.node != owner or not is_knob_port(w.node, _kind(w.node), w.port):
                     continue
                 src = self._taken(self.node(w.src), w)
                 if src is None:
@@ -8075,7 +7794,7 @@ class _Build:
         a delay, read as the frames it keeps. A delay feeds no loop: what it
         holds was written frames ago."""
         for w in self.wires:
-            if w.port != STACK_PORT or _kind(w.node) not in ("effect", "slot"):
+            if w.port != STACK_PORT or _kind(w.node) != "slot":
                 continue
             target, src = self.made.get(w.node), self.node(w.src)
             if isinstance(target, KeyNode):          # keyed, its stack is the effect's
@@ -8101,7 +7820,7 @@ class _Build:
         # (the hands in any scene)
         held = {id(g) for sc in self.built if isinstance(sc, Scene) for g in sc.geometries()}
         for layer in layers:
-            on = any(isinstance(c, Effect) and not isinstance(c, Slot)
+            on = any(isinstance(c, Effect)
                      and c.inputs.get("image") is layer for c in readers.get(id(layer), ()))
             if id(layer.inputs["geometry"]) in held or on:
                 layer.readout = "always"
@@ -8126,8 +7845,8 @@ class _Build:
 # ---------------------------------------------------------------- the proof
 
 def _sig_class(n: Node) -> str:
-    """A node's class in `signature`: a slot is the effect it draws again."""
-    return "Effect" if isinstance(n, Slot) else type(n).__name__
+    """A node's class in `signature`."""
+    return type(n).__name__
 
 
 def _sig_what(n: Node) -> Any:

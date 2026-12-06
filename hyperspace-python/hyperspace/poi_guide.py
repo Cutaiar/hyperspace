@@ -16,7 +16,7 @@ through the camera of the scene the main output shows, `geometry.eye_matrix`):
   pan's home (`pan_home`, x right and y down, so the world's y is −home.y);
 - the **handle**: a tube from the wrist to the tip, a ball on each end;
 - the **weight**: a marker on the shape's centre as drawn — the live pan,
-  `(pan.x, −pan.y, 0)`, so it never parts from the shape — sized by the
+  `(position.x, −position.y, 0)`, so it never parts from the shape — sized by the
   depth zoom the poi applies (zoom / home zoom), as the shape is;
 - the **string**: a tube from the tip to the marker, bright while taut and
   dim while slack.

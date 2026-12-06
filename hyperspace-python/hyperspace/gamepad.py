@@ -59,6 +59,7 @@ import glfw
 
 from .pads import gesture, models, sony
 from .pads.models import LFN, LP, RFN, RP, TOUCH
+from .world import turn_params
 
 # raw button indices (captured; stick clicks follow the SDL layout). The
 # Xbox button is GUIDE — captured, not in the factory table (on a
@@ -125,7 +126,7 @@ LEARN_TRAVEL = 0.4
 # names it: the left stick orbits,
 # the right stick's Y zooms, its X rides the W planes' rate multipliers
 # (shape.1.rate.*W, the 4D spin) and the triggers ride depth4
-ORBIT_PER_S = 2.2     # the target's yaw / pitch, radians a second at full throw
+ORBIT_PER_S = 2.2     # the target's turn, radians a second at full throw
 TARGET = "shape.1"    # `steer`'s default target: the node id of a patch's first shape
 ZOOM_OCTAVES_PER_S = 1.2
 W_PLANES = ("XW", "YW", "ZW")
@@ -1350,16 +1351,16 @@ def steer(pad, router, reg, dt: float, routed=None, scheme: str = "axis",
     """The sticks' default steering job, on the world object `target` names by
     its node id: each axis **while no route names it**
     (`router.claimed("axis")`, an `axis:LX` row takes its stick off the job)
-    writes a relative move on the base — the left stick turns its pose
-    (`<target>.yaw` / `.pitch`), the right stick's Y scales it about its
+    writes a relative move on the base — the left stick turns its pose about
+    the world's up and right (composed onto `<target>.orientation.*`:
+    `world.turn_params`), the right stick's Y scales it about its
     centre (`<target>.scale`), its X rides the three W planes' rates
     together (a shape's 4D spin), the triggers ride a shape's depth4 in its
     own log space (LT out, RT in). A param the target has not (a point
     cloud's spin) is left alone. The pad's feel (`desk.pad.feel`,
     motion.py, `router.felt`) runs on the axis lanes first; off, they are
-    read as they are. `reg` is the parameter registry (`reg["shape.1.yaw"]`,
-    duck-typed); nothing here imports the package. Nothing while no pad
-    is on."""
+    read as they are. `reg` is the parameter registry (`reg["shape.1.scale"]`,
+    duck-typed). Nothing while no pad is on."""
     if pad is None or not pad.on:
         return
     # a dial lane (`axis:L.NE` …) takes its whole stick off the job (`claims`);
@@ -1385,10 +1386,9 @@ def steer(pad, router, reg, dt: float, routed=None, scheme: str = "axis",
             return reg[f"{target}.{key}"]
         except KeyError:
             return None
-    if lx and (p := param("yaw")) is not None:
-        p.nudge(lx * ORBIT_PER_S * dt)
-    if ly and (p := param("pitch")) is not None:
-        p.nudge(ly * ORBIT_PER_S * dt)
+    turn = [param(f"orientation.{a}") for a in "xyz"]
+    if (lx or ly) and all(p is not None for p in turn):
+        turn_params(turn, (ly * ORBIT_PER_S * dt, lx * ORBIT_PER_S * dt, 0.0))
     zoom_v = free(AX_RY, axis(AX_RY))
     if zoom_v and (p := param("scale")) is not None:
         p.scale(2.0 ** (-zoom_v * ZOOM_OCTAVES_PER_S * dt))

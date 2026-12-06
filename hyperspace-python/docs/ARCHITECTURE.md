@@ -51,7 +51,7 @@ runs the one frame loop.
 | **Devices** | `devices.py` (the `Device` protocol, `Port`, `DeviceRegistry`, the kind table, `PointCloud`; the pad's `schemes_for`, `SINKS`, `pad_effects`, plan 42), `AudioInDevice` (an audio interface's channels as a source bus the analyzers listen to; it feeds the Router nothing), `AnalyzerDevice` (an analyzer of the environment, a view on its engine `Listener`: its role is its id, `name` what it is called; no controller, `Base.controller`, so no player holds it and `holders` skips it; every analyzer is one of these — there is no other), each kind's adapter: `midi.py` + `apc40.py` / `generic.py` (+ `idle_lights.py`, a desk's idle animation; `desk_shape.py`, a generic desk's knobs and faders as heard), `gamepad.py`, `hands/` (`hands/device.py` the wrapper), `bridge.py`, `osc.py`; and the host's own `app.Keys` / `app.Mouse` | every input and output the meta controller lists in `config.toml`'s `[[devices]]`, each opened behind its entry with its pickup state and a status line; the device list's watch and retry; the point clouds (`DeviceRegistry.clouds`) and the bodies fitted to them (`DeviceRegistry.body`) | MIDI rows / pad buttons / OSC hits / keys / mouse: the **base** (scene-setter slot); hands, bridge `ext`, the pad's axes, OSC axes: only `Router.feed` (feed slot); sinks read effective values after `reg.apply` and send them out, writing nothing | `devices.py` is the one importer of every adapter module, each inside its device's `open`; the core never imports `midi`, `bridge`, `osc` (above, and `tests/host/test_frame_order.py`); routing and learn are handed the registry as an argument (`Router.use`, `Learn.devices`); `hands/core.py`, `signal.py`, `tape.py` import nothing from the package and `hands/device.py` and `hands/panel.py` are the only pieces that know the host (`tests/devices/test_import_walls.py`); only `osc.py` and `devices.kinds()` name the OSC device (`tests/devices/test_import_walls.py::test_only_osc_py_and_the_kind_table_name_the_osc_device`) |
 | **Audio source** | `audio.py`, `analysis.py`, `analyzer.py`, `bands.py` (and the tests' `offline.py`) | the environment's source buses (an `audio-in` device's channels, the mic's, the file's, the mix, and `audio`, AUDIO's pick of them), capture or file playback, the FFT, every analyzer device's N band lanes (`Listener`) | each analyzer device's lanes fed as `lane@<id>` and their names (`AudioEngine.publish`); the analyzer a desk controls, the lowest id's (`AudioEngine.controls`) | imports only itself, `tapers` and `motion` (`tests/audio/test_import_boundary.py`) |
 | **LFOs, envelopes, sequencer and clock** | `modbank.py`, `lfo.py`, `envelope.py`, `sequencer.py`, `tempo.py` | the modulator banks (plan 31: voices by stable id, up to 16 a bank) — the LFOs (none in a new patch, each added as a node; LFO 1–4 in a file with no `"lfos"`) and the envelopes (AHDSR, 1–5 always there for the sequencer's lanes); the step sequencer (five lanes × up to sixteen steps read off the clock); one tap-tempo clock with its trigger epoch | `Router.feed("lfo" / "env" / "seq", …)`, their labels and rests (`seq`'s lanes are trigger kinds); the sequencer queues envelope fires stamped with each step's time | `modbank`, `sequencer` and `tempo` import nothing from the package, `lfo` and `envelope` only `modbank`; registry, router and clock arrive as arguments (`tests/modulators/test_boundary.py`) |
-| **Render stack** | `geometry.py`, `fractal.py`, `fractal_gl.py`, `shapeframe.py`, `view.py`, `field.py`, `graph.py`, `render.py`, `glsl.py`, `fx.py`, `masks.py`, `dream.py`, `segment.py`, `ghost.py`, `handmesh.py`, `surfaces.py`, `outputs.py`, `overlay.py`, `shaders/` | GL resources, `ViewState`, the shared camera (the eye, `eye.*`), the render graph (below), the instance field, the frame history, the dream worker, the segment workers and the mask passes (plan 39), the faces' picture, the one wall clock (`Renderer.now`) | the screen; `ViewState.integrate` writes `ang` directly | reads parameters, never writes one: `render.py` and `fx.py` import no `params`, `routing`, `library`, `preset`, `undo`, `control` (`tests/render/test_boundary.py::test_the_render_stack_imports_no_registry`); `outputs.py` imports `moderngl`, `glsl` and `surfaces` (a leaf: numpy and the standard library, `tests/render/test_surfaces.py::test_surfaces_is_a_leaf`) only (`tests/render/test_boundary.py::test_outputs_imports_nothing_from_app_ui_or_params`); `dream` is imported only by `app._open_dream` behind `[dream] enabled` and is the one module that imports `torch` at its top (`tests/render/test_boundary.py::test_the_core_never_imports_the_dream_worker`, which reads `segment.py`'s top-level imports too); plan 39: `masks.py` (the mask passes) imports `moderngl`, `numpy` and `glsl` only (`tests/graph/test_segment.py::test_the_worker_is_fed_what_moved_and_reached_only_through_the_renderer`), and `segment.py` (the segment worker) is imported only inside `Renderer.segmenter`, on a segment's first need — never by `graph.py`, never on `import hyperspace.app`; Vision, `objc` and torch are imported inside the worker's first job (`Backend.open`) |
+| **Render stack** | `geometry.py`, `fractal.py`, `fractal_gl.py`, `shapeframe.py`, `view.py`, `field.py`, `graph.py`, `render.py`, `glsl.py`, `fx.py`, `masks.py`, `dream.py`, `segment.py`, `ghost.py`, `handmesh.py`, `surfaces.py`, `outputs.py`, `overlay.py`, `shaders/` | GL resources, `ViewState`, the shared camera (the eye, `eye.*`), the render graph (below), the instance field, the frame history, the dream worker, the segment workers and the mask passes (plan 39), the faces' picture, the one wall clock (`Renderer.now`) | the screen; `ViewState.integrate` writes each shape's spin directly | reads parameters, never writes one: `render.py` and `fx.py` import no `params`, `routing`, `library`, `preset`, `undo`, `control` (`tests/render/test_boundary.py::test_the_render_stack_imports_no_registry`); `outputs.py` imports `moderngl`, `glsl` and `surfaces` (a leaf: numpy and the standard library, `tests/render/test_surfaces.py::test_surfaces_is_a_leaf`) only (`tests/render/test_boundary.py::test_outputs_imports_nothing_from_app_ui_or_params`); `dream` is imported only by `app._open_dream` behind `[dream] enabled` and is the one module that imports `torch` at its top (`tests/render/test_boundary.py::test_the_core_never_imports_the_dream_worker`, which reads `segment.py`'s top-level imports too); plan 39: `masks.py` (the mask passes) imports `moderngl`, `numpy` and `glsl` only (`tests/graph/test_segment.py::test_the_worker_is_fed_what_moved_and_reached_only_through_the_renderer`), and `segment.py` (the segment worker) is imported only inside `Renderer.segmenter`, on a segment's first need — never by `graph.py`, never on `import hyperspace.app`; Vision, `objc` and torch are imported inside the worker's first job (`Backend.open`) |
 | **World** (plans 59, 60, 100) | `world.py`, `grip.py` | the world objects (`World.objects`): every geometry node and camera of the on-air deck keyed by its node id (`shape.1`, `cloud.<n>`, `hands.<n>`, `camera.<n>`; its kind read off the id, `kind_of`), placed once a frame by `World.sync` from `app.placements` (each node's pose: a shape's and a cloud's `view.Placed.pose`, a camera's `CameraState.pose`, a hands node's `ghost.calibration`), and the tracker's palms `hand.left`, `hand.right` (puppets); each a `WorldObject` with a `home` (its node's pose) and an `offset` `Pose`, drawn at `World.placed` (home ∘ offset) — the renderer reads each geometry there: the shape (`Renderer.pose_shape`, `shapeframe.drawn_offset`), a point cloud (`PointCloud.placement`), a hands node (`Hands.run` → `Ghost.settle`'s offset); `world.aligned` / `unaligned` turn an offset between its home's frame and the world's axes about the home's position (what `geometry.posed_model` composes after the CPU's turn, and the fractal's crossing form); `pose_ids` names the params a mover writes a node's pose through — and the registries keyed by them — `bodies` (`Body`: velocity, drag, an inertia fixed in the body, `boxed` / `place` for the box), `joints` (`Joint`: the hand rig's spring-damper and its inertia clutch), `puppets` (`Palm`), `clip` (empty); the hand rig's physics (`World._joints`, a rigid body stepped as its angular momentum, `World.box`, `spring_of`, `shaped_inertia`, `rot3`); `WorldObject.bounded` and `World.to_space` / `World.to_object` (a fractal shape crossing between an object and the space a view is inside, its offset, body motion and joint's hold re-expressed so nothing moves, `app._space`); `grip.py`: `GripState` (its `target`, a node id), `grip.register` (the `grip.*` patch group, each deck's: `Deck.build`, `headless.make_app`), `grip.apply` (the on-air deck's grip onto its target's body and joint, the two clutches, a new look or a new target sent home, once a frame), `grip.lanes` / `grip.publish` (the `grip:*` lanes), `lane_closed`, `clutch_of`, `shape_clutch_of`; `Pose` (a 4-vector, the pair qL, qR, a scale; 3D is qL = qR); `World.default` (the palms), `World.frame`, `World.offset`, `World.reset`, `World.targets` (what a hot reload re-classes), `register`; the quaternion helpers `qmul`, `qconj`, `qnorm`, `qexp`, `qlog`, `quat_of`, `left_matrix`, `right_matrix` (`world.reset`, a shared meta trigger). One world on the host, every renderer's (`Renderer.world`) | the poses, in `_step_world` (step 13a); nothing in the registry but through `world.reset`; the renderer sets `World.box` from the scene drawn (as the poi's) | `world` a leaf: imports nothing from the package (`tests/world/test_objects_and_registries.py::test_the_world_and_the_grip_import_only_what_they_may`); `grip` imports only `world`, the lanes and the registry duck-typed; the renderer reads it duck-typed (`Renderer.world`, `World.offset`), and an identity offset is the matrix of the pose's scale and position, byte for byte (`tests/world/test_drawing.py::test_the_default_world_draws_every_frame_byte_for_byte_as_none`); a turned offset turns a 3D shape's depth cue (`geometry.turned_depth`) |
 | **Graph** (in the render stack) | `graph.py` | the frame as nodes — geometries (the shape, the hands, a point cloud), the scene, layers, composites, one effect node per effect instance the loadable patch wires (wherever its wires put it: onto the faces, the pattern, a composite, an output or an `aux`), the pattern and switch nodes, the masks (plan 39: `matte`, `cut`, and `segment` with its `fg` / `bg` / `mask` pins), the history, the outputs — built by `build_graph` from the renderer's `Wiring` alone (a loadable patch's `/7` `graph` section, every edge a wire; a window's ports its own wires, else All outputs' by the meta controller's bus cables), the listed clouds and the effect files present, evaluated once a frame in dependency order; node instances (`ghost.2`, an effect node `acid.2`), the graph JSON's reader (`read_graph`, `NODE_KINDS`) | the screens, through the render stack's passes; nothing in the registry | imports `moderngl`, `numpy`, `geometry` and `outputs` only — no `params`, `routing`, `library`, `preset`, `undo`, `control`, `devices`, and neither `masks` nor `segment`, `Vision` or `torch` (plan 39: the passes and the worker are reached duck-typed, `frame.r.mask_passes()`, `frame.r.segmenter(name)`); node methods are `run` / `paint` / `draw` / `image` / `depth`, never `apply`, `modulate`, `snapshot`, `set_value` (`tests/graph/test_boundaries.py::test_graph_imports_only_the_render_stack_and_names_no_write`); the device registry reaches it duck-typed (`Renderer.cloud_source`) |
 | **Panel** | `ui.py`, `ui_*.py`, `hands/panel.py`, `control.py`, `graphview.py` | imgui state, page selection, the Replace / Keep modal, the routing page's edits, the GRAPH page (`ui_graph.py` drawing `graphview.py`'s model on `imgui_node_editor`; its editor context held on the panel; its selection published on the panel as `Panel.graph_selected` / `graph_selected_at`, driven from outside by `Panel.select_graph_node`, its params `Panel.graph_selected_params`; CONTROLS pinned to the control window, the whole of it or right of the desk and pad column, by `ui.panel_rect` / `ui.panel_w` (`Panel.panel_rect` this frame; `Panel.panel_left`, its left edge or None while hidden, which `ui_desk.room` and `ui_pad.room` read), shown and hidden by `ui.panel` (H, the desk's chip); the desk's × is `ui_desk._close`, the pad's `ui_pad.close`, each bringing a hidden panel back rather than leave the window empty, row 808; the two diagrams' shared geometry in `ui_diagram.py`, a leaf, so each module imports alone, and the knobs' rules in `ui_dial.py`, another: `tests/contracts/test_kept_for_other_parts.py::test_every_module_imports_alone`) | param **bases** through `Param.set*`; table rows through the table's edit doors and `Learn` | only `app`, `hands/panel.py` and the `ui*` modules import `ui*`. By convention: no test holds it; `graphview` imports no imgui (`tests/panel/test_import_walls.py::test_graphview_imports_no_imgui`) and edits only through the table's own calls and the loadable patch's `graph` section |
@@ -82,8 +82,8 @@ and `masks` (plan 39) import only `glsl`, and `outputs` only `glsl` and `surface
 and the hot reloader's order test).
 
 **Old files are the tool's, never the app's.** The app reads the current
-schema of each of its files only — a loadable patch `hyperspace.loadable/24`
-(`schema.refusal`), a patch `hyperspace.patch/15` (`patches.forward`), an
+schema of each of its files only — a loadable patch `hyperspace.loadable/25`
+(`schema.refusal`), a patch `hyperspace.patch/16` (`patches.forward`), an
 install file `hyperspace.install/2` (`library.install_refusal`: a `/1`, its
 tuning naming the old analyzer by bare ids, refused on a load and on the
 install a launch reopens, and never written over by a save),
@@ -140,7 +140,7 @@ controls — in `bindings.json`; an install's band module as that analyzer's
 layout and its GRAPH node `analyzer` as `device:analyzer`; a device list with no
 `analyzer` given one, and a patch whose rows read it given it as a member; a
 band patch, which names no analyzer, left as it is), and `bindings` (a
-machine's `bindings.json`, or its old MIDI map, to `hyperspace.bindings/14`)
+machine's `bindings.json`, or its old MIDI map, to `hyperspace.bindings/15`)
 — which only the tool, other tools and the tests import; nothing under `hyperspace/` does
 (`tests/library/test_old_files_refused.py`, `tests/library/test_machine_files_lifted.py`).
 Every test outside the migration's own (each `*_lifted.py`, the ladder's, the
@@ -200,8 +200,8 @@ pins this order over stubs:
 | 11 | `reg.apply()` — base + offsets onto every other live object (a param the pass landed under this frame's mark is skipped) | objects |
 | 11a | Plan 44 D4: each deck off air's `router.modulate` and `reg.apply` (a row on a shared meta param a hot reload left standing dormant, row 745, so it reads this frame's meta controller values; no door lets one in, row 743; its macros at step 8's slot, its integrator with the on-air deck's) | that deck's objects |
 | 12 | `devices.send(reg, chain)` — **the sink slot**: the bridge sends its sink rows (`routing.sink_values`: effective values, the lanes) through `Bridge.send_values`; `hands-daw` sends the hands' DAW messages and its own sink rows | nothing in the app (MIDI out) |
-| 13 | `view.integrate(dt)` — `ang += rate · dt`; on the frame the 3D switch changes, the 4D pose folded into `body` (`held`) | an object, directly |
-| 13′ | `app._space`, `app._reroot` — plan 64: a self-similar shape's view crosses between outside (the shape an object: the world's offset on it) and inside (too big to keep whole in the hand rig's box, or gone into a cell: the space) — `fractal.wants_inside`, `go_inside` / `go_outside`, `World.to_space` / `to_object`, nothing redrawn — then is re-rooted (`ShapeState.reroot`, `fractal.step`): once `shape.1.scale` passes a level in or out, the same picture from the cell under the middle of the screen (`ShapeState.dive`), the move landed on the bases of `shape.1.scale` / `shape.1.position.*` and on the view; only ever inside, so an object is never re-rooted. After the world's step, `app._fly`: inside, the grip's flight of the space folded into the view (`fractal.fold_flight`). Nothing for any other shape. Guarded on its own | the view, the camera params' bases, the shape object's offset and home |
+| 13 | `view.integrate(dt)` — each shape's spin turned by the exponential of dt × its plane rates (`ShapeState.integrate`: its quaternion pairs, only XY, XZ and YZ under the 3D switch), its phases moved with it | an object, directly |
+| 13′ | `app._space`, `app._reroot` — plan 64: a self-similar shape's view crosses between outside (the shape an object: the world's offset on it) and inside (too big to keep whole in the hand rig's box, or gone into a cell: the space) — `fractal.wants_inside`, `go_inside` / `go_outside`, `World.to_space` / `to_object`, nothing redrawn — then is re-rooted (`ShapeState.reroot`, `fractal.step`): once its scale passes a level in or out, the same picture from the cell under the middle of the screen (`ShapeState.dive`), the move landed on the bases of that shape's `scale` / `position.*` (`fractal.place_ids`, by the `sid` each step takes) and on the view; only ever inside, so an object is never re-rooted. After the world's step, `app._fly`: inside, the grip's flight of the space folded into the view (`fractal.fold_flight`). Each runs for every shape node (`app._shape_ids`), each against its own world object; nothing for a shape that is no fractal. Guarded on its own | the view, each shape's placement params' bases, its object's offset and home |
 | 13a | `app._step_world(h, dt)` (plan 59), guarded on its own — every geometry node and camera of the on-air deck placed at its node's pose as it landed (`app.placements`, `World.sync`; inside a fractal the shape is the space, its home the identity), then (plan 60) `grip.apply`: the on-air deck's grip (`reg.grip`) onto its target's body, joint and clutches (`grip.lane_closed` on the on-air router), then `World.frame`: the puppets (`app.palms_in_world`: each palm through the ghost hands' calibration, read after `HandsIO.poll`), then the physics (`World.step`: the joints' clutches and inertia, then fixed steps of `world.STEP_S`, at most `MAX_STEPS`, the poi's rule); then `grip.publish`: the `grip:*` lanes for the next frame's routes | the world's poses, never a param |
 | 14 | `renderer.bands = app._bands(audio)` — the lanes of the analyzer a desk controls (the lowest id's), out / CEIL, handed to the renderer as a read-only input; then `draw_render` — the render graph evaluated, every render output (below) | the screens |
 | 15 | `draw_panel` — the control window | bases, rows |
@@ -322,9 +322,9 @@ LAYER      scene(cover)      the faces' mask, `scene.cover`, only where a wire t
 COMPOSITE  composite.<n>   `over` laid on `under`, `under` over the ground at the composite's
                       own `under_alpha` (a channel straight in: its own fit at that alpha);
                       a scene wired into `over` clears see-through
-EFFECT     acid.1 … palette.1, acid.1.slot.2 …   one node per wired effect instance, and a pass
-                      per slot past the first (plan 89: the instance on another picture, the
-                      one set of knobs); on, its pass over its input into a
+EFFECT     acid.1.slot.1 … acid.1.slot.2 …   one pass per wired slot of an effect
+                      instance (each its own picture, the node's one set of knobs, every
+                      slot an `Effect` named by it); on, its pass over its input into a
                       pool texture or its consumer; off, its input read through
 MASK       matte, segment   (plan 39) a one-channel mask at its maker's size: matte from a picture
                       (luma, alpha, chroma); segment from its worker's model, a frame or two
@@ -446,8 +446,8 @@ rate and a hooked file's knobs refuse one in words (`fx.knob_refusal`,
 `graph.knob_refusal`); up to `fx.KNOB_UNITS` (12) knobs of one effect at once. On
 GRAPH the port is drawn once wired, a field cable dropped on the knob's own row
 wires it (`graphview.knob_pin`), and its menu's **depth ▸** sets the depth
-(`graphview.depth_choices`, `set_wire_depth`). A slot reads its effect's knob
-fields, as it reads its knobs. **A retired effect** (Hue cycle, plan 67) is
+(`graphview.depth_choices`, `set_wire_depth`). Every slot reads its effect
+node's knob fields, as it reads its knobs. **A retired effect** (Hue cycle, plan 67) is
 rewritten by the migration's last step, keyed on its file
 (`graphmigrate.hue_turns`; a fragment's, `migration.fragments.forward`), and
 the steps before it still place it where an old stack ran it
@@ -499,7 +499,7 @@ chain folded in a group **dream** — Resize (keyed) → Dream → Hue turn / Pa
 the fragment ladder too); the starters land the same. The LOOKBACK page is retired:
 the dream's knobs are its FX strip.
 
-**Running with no input** (R15, row 1114). An effect or slot nothing is wired
+**Running with no input** (R15, row 1114). An effect's slot nothing is wired
 into is never built — unless it is a generator, which `graph.runs_unfed` alone
 decides: a file with no input port (`@takes image none`: Point, Rings … the
 field generators) or one whose Python half says `GENERATOR` (plan 80: the
@@ -623,9 +623,11 @@ scene's `geometry` in that geometry's place, its `view.InstancesState`
 `copies`); a geometry wired into no instancing node draws one copy,
 `view.ONE_COPY`; fed by nothing it builds nothing, said), `pattern`,
 `hands.<n>` with its
-`.layer` and `.guide`, `channel.<c>`, effects and their slots (plan 89:
-`acid.1.slot.2`, declared by the effect's `"slots"`, drawn as ports of its one
-node — the copy node is gone), and the
+`.layer` and `.guide`, `channel.<c>`, effects and their slots (`acid.1` the
+node, holding its knobs and their field ports; `acid.1.slot.1`, `acid.1.slot.2`
+… its pictures, each its own `image`, `aux`, `field` and `stack` in and its
+picture out, declared by the effect's `"slots"` — one with none — and drawn as
+rows of ports on its one node), and the
 outputs. `frame`, `fx`, `grounded`, `capture` and `cover` are not nodes of
 the section, and there are no pipelines: the old per-pipeline run is wires
 and slots. **`Shown`** is the one internal end: one per distinct picture
@@ -912,24 +914,27 @@ What the order guarantees, each held by tests in `tests/render/test_field_of_cop
   named `apply`, `modulate`, `snapshot` or `set_value`, and `graph.py`
   imports no registry, routing, library, loadable patch, undo, control or device
   module (`tests/graph/test_boundaries.py::test_graph_imports_only_the_render_stack_and_names_no_write`).
-- **A 3D shape's W angles are dropped where it is drawn, and nowhere
-  else.** `Renderer.draw_shape` draws through `geometry.shape_world` (the
-  rules `geometry.shape_view` projects by), which takes `geometry.view_angles(shape, ang)`: the view's own angles
-  for a 4D shape, the 3D angles with every W angle at 0 for a 3D one
-  (§5, Shapes). It is a pure function read in the scene pass. It writes
-  no param and not `ShapeState.ang`; the integrator (step 13) and every
-  `shape.1.rate.*` / `.phase.*` param are as they were, and a rate or a phase route on a W
-  plane still lands on that plane's param — it just turns nothing a 3D
-  shape has (`tests/render/test_shapes.py::test_view_angles_drop_the_w_turns_only_for_a_3d_shape`,
-  `::test_the_renderer_draws_a_3d_shape_without_its_w_turns`).
-- **The 3D switch's hold lives on the shape's state, written by the integrator.**
-  `shape.1.three_d` is a plain toggle; on the frame it changes,
-  `ShapeState.integrate` (step 13, through `ViewState.integrate`, already
-  the one direct writer of `ang`) folds the 4D pose into `ShapeState.body`
-  and sets `ShapeState.held`, and while held it stops the W planes. The renderer
-  reads `held` and `body` and writes neither, so a frame drawn between a
-  toggle and step 13 shows the pose as it was
-  (`tests/render/test_camera_and_pose.py::test_the_3d_switch_holds_the_pose_and_turns_it_rigidly`).
+- **The spin is a quaternion pair per way the shape is drawn, and only the
+  integrator and the phase params turn it.** `ShapeState.spins` holds (qL,
+  qR) for each `geometry.spin_keys` entry of the form: the whole turn, a 3D
+  shape's (or a compound's 3D layer's), which no W plane ever turns, and each
+  compound layer's own fraction of the turn, turned at that fraction of the
+  rates so it never jumps at a whole turn. `ShapeState.integrate` (step 13)
+  left-multiplies each by the exponential of the plane rates' bivector
+  (`world.plane_turn`: so(4) splits into the left and right so(3)s, so the
+  two halves exponentiate apart); a phase written (`shape.<n>.phase.*`,
+  `ShapeState.set_phase`) moves that plane's offset (`offsets`), and the
+  drawn turn is the integrated pair after the offsets' turn, the planes in
+  a fixed order (`ShapeState.spin_of`), so offsets that go back (two routes
+  let go in one frame) leave the spin exactly where it was; the 3D switch
+  (`three_d`) leaves the W planes out of the integration and of a phase's
+  turn, so w is held and the shape turns rigidly in 3D with no fold and no
+  jump either way. A save writes the drawn pair and each compound layer's
+  own (`saved_spin`, `saved_layers`); a load sets them (`set_spin`). The renderer
+  reads the pairs as matrices (`ShapeState.spin_matrix`, through
+  `geometry.shape_world`) and writes nothing
+  (`tests/render/test_camera_and_pose.py::test_the_3d_switch_holds_w_and_turns_the_shape_rigidly`,
+  `tests/world/test_spin_and_turns.py`).
 - **The pattern panel's swatches cost nothing unless the page is open.**
   While a page calls `Renderer.want_swatches` (and for `SWATCH_HOLD` = 30
   frames after), `draw_outputs` draws one pattern's swatch a frame, round
@@ -979,7 +984,7 @@ Every settable thing is a `Param` with a stable id (`shape.1.bright`,
 
 | Flag | Means |
 |---|---|
-| `persist` | belongs in a snapshot. Its group puts it in the **performance** part (a loadable patch's `values`) or the **meta controller** part (a show's `session`): `params.PATCH_GROUPS` / `SHARED_META_GROUPS`, `part_of` — by the contract "a preset is a complete look; the environment is what is plugged in" (plan 43; the eye is performance since C2). On by default; never for triggers. The rotation phases (`shape.1.phase.*`) are `persist=False` — the turn moves every frame, so it is no base — yet a loadable patch saves them as the shape's `pose`, by plane name, in its state (`state` → `shape.1`: `loadable.STATE_KEY`, `params.POSE_IDS`, `ShapeState.angles`) and a load sets the turn |
+| `persist` | belongs in a snapshot. Its group puts it in the **performance** part (a loadable patch's `values`) or the **meta controller** part (a show's `session`): `params.PATCH_GROUPS` / `SHARED_META_GROUPS`, `part_of` — by the contract "a preset is a complete look; the environment is what is plugged in" (plan 43; the eye is performance since C2). On by default; never for triggers. The rotation phases (`shape.1.phase.*`) are `persist=False` — the turn moves every frame, so it is no base — yet a loadable patch saves the spin they turn as the shape's `spin`, its quaternion pair, in its state (`state` → `shape.1`: `loadable.STATE_KEY`, `SPIN_KEY`, `ShapeState.saved_spin`) and a load sets it |
 | `modulatable` | a performer may drive it. Off for meta settings (`output.monitor`, `.fullscreen`, `.overlay`, `.passthrough`, `.dim`, every tracker setting `hands.<setting>`), UI state, aliases, `tempo.tap`, `tempo.meter`, the dream params whose change rebuilds something (`dream.gap`, `dream.res`, `dream.layer`), the per-output switches, and `ghost.style` / `.mirror` / `.guide` / `.tethers`. A route onto one is dormant; a hand Learn onto one is refused in words (`Learn.learn_source`), and a loadable patch's route onto one is dropped at load with a note (`LoadedPatch.load_doc`) |
 | `alias` | a view onto another param (`band.sel.*` follows the selected band); never persists or modulates. `Registry.real` resolves it |
 
@@ -1008,8 +1013,11 @@ met, never a graph word, `view.GRAPH_WORDS`, which `FxState.load` refuses in wor
 in `ViewState.nodes` under its id — `FxState.values` is that store's
 effect states (`FxState.bind`, which `params.build_patch` calls with the
 view's store), and its phases and clocks are keyed by the same id. Its
-slots past the first are `<node id>.slot.<k>` (`acid.1.slot.2`), the
-first its own ports (DEBT `effect-first-slot-is-the-effect`). Its params
+pictures are its slots by the id rule, `<node id>.slot.<k>` from 1
+(`acid.1.slot.1`); the node itself holds its knobs and their field ports,
+and makes no picture (a wire out of it is refused in words,
+`graph.EFFECT_MAKES_NOTHING`). A keyed effect's black is clear is its
+slot's (`acid.1.slot.1.key.level`), drawn on the effect's node. Its params
 are read off their ids (`view.effect_owner`, within `node_owner`), so the
 canvas, the side panel, node mode and a patch's members need no table for
 it; a slot shows its effect's knobs. **A shape** is under the rule by
@@ -1019,36 +1027,43 @@ wire naming one or by its entry, its params `shape.<n>.<key>` — its form
 opacities, `screen_strokes`, `faces`, `faces_opacity`, `three_d`,
 `face_map`), spin (`plane.<P>`, `rate.<P>`, `phase.<P>`, `speed`,
 `rotate` its play switch, `reset_w`), placement (`scale`, `position.x`,
-`position.y`, `yaw`, `pitch`, `reset`) and fractal controls (`frac_*`) —
+`.y`, `.z`, `orientation.x`, `.y`, `.z`, `reset`) and fractal controls (`frac_*`) —
 read off the id (`view.node_owner`), so no table names its owner. Its
 state is a `view.ShapeState` in the store under its id
 (`view.shape_of`), `params.NODE_PARAMS["shape"]` its declaration: its
-form, look, spin (`ang`, `body`, `held`, `rate`, `planes`, `playing`;
-`ShapeState.integrate`, `angles` / `set_angles` the loadable patch's
-`pose`), its fractal controls and dive (`ShapeState.reroot`,
+form, look, spin (`spins`, `phases`, `rate`, `planes`, `playing`;
+`ShapeState.integrate`, `saved_spin` / `set_spin` the loadable patch's
+`spin`), its fractal controls and dive (`ShapeState.reroot`,
 `fractal.step`), and its placement, one `world.Pose` (`ShapeState.pose`:
-scale, position with y up, orientation as the pair of quaternions), which
-the params read and write by their names — `zoom` (`scale`), `pan`
-(`position.*`, y down: the pose's y negated) and `yaw`, `pitch` (the
-quaternion of `geometry._turn3`'s turn; the angles last written kept
-beside it, `turned`, so a param reads back what it set: `view.Placed`,
-which a point cloud's `CloudState` is too). Its params are declared in
+scale, position with y up, orientation as the pair of quaternions, qL =
+qR), which the params read and write by their names (`world.POSE_KEYS`) —
+`zoom` (`scale`), `pan` and `depth` (`position.*`, y down: the pose's y
+negated) and `orientation` (`orientation.*`, the rotation vector of its
+turn in the world's axes; the vector last written kept beside the
+quaternion, `turned`, so a param reads back what it set: `view.Placed`,
+which a point cloud's `CloudState` is too). The drawn turn is the
+placement's after the spin's: the spin turns the 4D points before the 4D
+divide, the placement's 3D turn (which keeps w, so it commutes with the
+divide) the 3D ones after it (`geometry.turned_points`). Its params are declared in
 four sections (`_shape_look`, `_shape_spin`, `_shape_place`,
 `_shape_face_map`, each over the node's id) while the graph holds the
 node (`loadable.GraphSection.names`), and go with it, found by their ids
 (`params.declare_nodes`, `node_of_param`: they are filed under the
 sections' groups, not `shape`). `shape.1` is every deck's whatever its
-graph holds (`NodeParams.always`, DEBT `fractal-dive-is-shape-1s`):
+graph holds (`NodeParams.always`, DEBT `deck-always-holds-shape-1`):
 `params.build_patch` declares it in the registry's order, the media
 channels' between its sections — the order a save writes `values` in —
 and its params are no per-node params. The renderer draws each shape from
 its own state (`Renderer.pose_shape` / `draw_posed` by `PosedShape.name`),
 and so do `shapeframe`, `field.field` (its `place`), the world step, the
 shape's panel (`ui_shape`, by the selected node's id) and its wireframe
-(`Renderer.want_wire`); the dive steps, the deck's undo framing
-(`deck.DiveFrame`) and the loadable patch's fractal settings and dive are
-`shape.1`'s (DEBT `fractal-dive-is-shape-1s`); a save writes every shape's
-spin pose under `state` by its id (`loadable.shape_states`). The graph's
+(`Renderer.want_wire`); so do the dive steps (step 13′, each shape by
+its id), the deck's undo framing (`deck.DiveFrame`: each shape's dive
+framing by its id, its `ids` every shape's placement params) and the
+loadable patch's state: a save writes every shape's spin, each shape's
+fractal settings while it is a fractal or any is not the fractal's own,
+and a fractal's dive, under `state` by its id
+(`loadable.shape_states`, `fractal_ids`). The graph's
 undo mark holds each shape's spin and each pattern's media phase beside
 the section (`loadable._Held`, equal to any other so a moving phase is no
 undo step), and an undone delete gives them back to the node it makes
@@ -1139,7 +1154,7 @@ An enum with a `has` predicate (the bank's `preset.select`) is stepped by
 |---|---|---|---|
 | **Scene-setter** | the **base** | panel widgets (`Param.set*`); key / pad / hat rows (`routing.act` via `Router.keys`, `Router.pad`); MIDI rows of the layer that is up and the invariant rows (`midi.py`, `Bindings.dispatch`), including the knob **glide** (`MidiIO._aim` / `_glide`: `Param.set` between detents, then the row's `set_norm`); a macro's base subscribers (`Router.follow_macros`); `Registry.restore` (module presets, shows); a loadable patch load (`LoadedPatch.load`); the relative writers — mouse, sticks, triggers, ↑ / ↓ — via `Param.nudge` / `scale`, which read the base; home (`Project.home`); undo and redo (`Undo._restore`) | every setter ends in `Param.set`, which writes the base while modulated (`tests/registry/test_base_and_landing.py::test_every_setter_writes_the_base_and_every_reader_shows_it_under_a_source`, `tests/host/test_keys_and_mouse.py`) |
 | **Performer** | an **offset**; a `turn` row, the **base** (`Router._turn`, `Param.set`, plan 51 O2: gated and from a whole-circle lane, one undo step per closure through `Undo.keep_open`) | `Router.modulate` → `Param.modulate`, the only call site | `tests/routing/test_import_walls.py::test_only_router_modulate_calls_param_modulate` (an AST walk). Adapters only `feed` |
-| **Object writer** | the live object, bypassing `Param` | `ViewState.integrate` (`ang`), `shape.1.reset`, `control.Control`'s resets and their undo, `hands.core.mirror` on the non-modulatable `hands.*` | `Param.apply` folds the delta into the base next frame |
+| **Object writer** | the live object, bypassing `Param` | `ViewState.integrate` (each shape's spin), `shape.1.reset`, `control.Control`'s resets and their undo, `hands.core.mirror` on the non-modulatable `hands.*` | `Param.apply` folds the delta into the base next frame |
 
 Consequences:
 
@@ -1699,12 +1714,10 @@ Behaviour the code has today that the model does not guard:
   change is written to the show at once); a save, a rename or a delete
   (the trash is their net); an edit in
   the `undo.ABSORB_FRAMES` frames after a restore; the turn a loadable patch load
-  set from its `pose` (plan 43 C2: the phases are no base).
-- A loadable patch's pose is exact for a shape, a 4D shape under the 3D switch
-  and a 3D shape; a scene that mixes 3D and 4D layers with a body turned
-  in keeps its 4D layers' pose and folds its 3D layers' (plan 43 C2,
-  `ShapeState.angles`). A loadable patch loaded under hold lands its pose at Take
-  (`Hold.hold_pose`), not at the load (row 573).
+  set from its `spin` (the phases are no base).
+- A loadable patch's spin is the pair the shape is drawn at and each
+  compound layer's own: a load draws what was saved, but the phases read
+  back off the whole turn (`geometry.pose_angles`), not as they were.
 - An old loadable patch (before `/9`) takes the eye the environment's old show held
   (`migration.shows.show_of`) when the tool lifts it.
 - Knob smoothing infers a glide's ownership by reading the norm back, not
@@ -1879,7 +1892,7 @@ docstring has the rest.
 | `patterns.py` | the face patterns' eight inputs and seventeen modes as data: names, meanings, what each input does in each mode | `INPUTS`, `MODES`, `NAMES`, `SCALE` … `SPREAD`, `effect`, `ignores`, `label`, `tip` | imports nothing (by convention); `params`, `render` and `ui_pattern` read it; `shaders/patterns.glsl`'s accessors and header are held to it, and modes are appended, never inserted (`tests/render/test_face_patterns.py`) |
 | `view.py` | `ViewState`, the deck's live look: the node-state store | `ViewState` (`integrate`, `seed_phases`, `nodes`: the node-state store, `selects`), the id rule (`ID_RULE_KINDS`, `node_name`, `node_owner`, `key_state_id`, `KEY_KNOBS`), the per-node states (`ShapeState` — the shape node's form, look, spin, fractal controls, dive and placement, a `world.Pose`: `integrate`, `reroot`, `angles`, `set_angles`, `at`, `placed`; `shape_of`, `SHAPE` —, `PatternState` — the faces pattern node's mode, mix, eight inputs and media layer; `pattern_of`, `PATTERN` —, `SwitchState`, `DelayState`, `ResizeState`, `MatteState`, `CutState`, `HandMaskState`, `BodyMaskState`, `SegmentState`, `KeyState`, `CloudState` — plan 93: a point cloud's look and pose, under the shape's names —, `InstancesState` — an instancing node's copies; `ONE_COPY` —, `CompositeState`), `CameraState` (a camera node's pose and field of view, `aim`), `Orbit` (the strategy that writes a camera's pose), `orbit_pose`, `DEFAULT_CAMERA` (what a scene with no camera wired sees through, and a consumer outside any scene when the main output shows none), `RED` | imports `geometry`, `fractal`, `writes` and `world`'s `Pose` and quaternion helpers (a crossing named in `tests/contracts/test_walls.py::SURFACE`); no GL, so the registry and tests can hold a view |
 | `field.py` | the instance field: where each copy goes — the flat layouts, the six 3D lattices, the fit to the screen and its snapped zoom and pan, the painter's order between copies, the cull | `field` (per frame: a row of centre, scale, alpha per drawn copy), `lattice`, `inst_positions`, `fit_dims`, `NAMES`, `LAYOUTS_3D` (the copies an instancing node's `view.InstancesState` says, about the geometry's placement) | pure numpy, imports only `geometry`; no GL, no state but caches (`tests/render/test_field_of_copies.py`) |
-| `graph.py` | the render graph (§2): node kinds and ports (`IMAGE`, `MASK`, `GEOMETRY`, `VALUE`), evaluation in dependency order, the layers' blends (`BLENDS`: over, add, depth, screen — plan 87; `blend_words`), black is clear on any keyed picture node (plan 87: `GraphSpec.keys`, `Wiring.keys`, `KeyNode`, `_Build._keyed`), the wired frame built from the `Wiring` alone (`build_graph`: only what a wire reaches; each window's ports its own wire else All outputs' by its bus cable, `window_ports`), the effect nodes (plan 90: the look-back retired in H2, a saved one read only by the migration; the dream an effect in H3, an old entry read as it, `legacy_dream`), the hands node, the point-cloud node, the loadable patch's `graph` section, the wiring in words (plan 30 placements read only for the migration) | `Node`, `Graph` (`order`, `evaluate`, `pulled`, `timed`, `timed_in`, `pool`, `dormant`), `Frame`, `Shape`, `Hands`, `PointCloud`, `Instances`, `InstancesAt`, `INSTANCES_TAKES`, `Scene`, `SceneAt` (plan 92 phase 2: `scene.<n>`), `scene_name`, `scene_pin`, `cover_name`, `is_many_port`, `eye_of_frame`, `seen_by`, `set_seen_through`, `shown_scene`, `shown_camera`, `Cover`, `HandsLayer`, `Readout`, `Composite`, `Effect`, `Copy`, `Shown`, `Output`, `Wiring` (plan 93: `clouds`), `PatternNode`, `SwitchNode`, `Delay`, `DelayWrite` (z⁻¹, plan 34), `ResizeNode` (own size, `Node.own_size`, built by `_Build._make`), `MatteNode`, `MaskPicture`, `CutNode`, `SegmentNode`, `SegmentPin`, `MatteAt`, `CutAt`, `SegmentAt`, `HandMaskNode`, `HandMaskAt`, `hand_polygon` (the hand mask: two hands' thumb and index tips on screen, rows 1210–1214), `BodyMaskNode`, `BodyMaskAt`, `body_polygon` (the body mask: a fitted body's joints on screen, rows 1220–1224), `PointCloud.placement`, `mask_of`, `mask_port`, `segment_pin`, `SEGMENT_PINS`, `PICTURE_INTO_MASK` (plan 39), `DelayAt`, `ResizeAt`, `EchoAt`, `LookbackAt`, `CloudAt`, `node_name`, `node_number`, `cloud_said` (plan 93), `ChannelAt`, `channel_letter`, `with_channels`, `GraphSpec.channel_letters` (the media channels a patch has), `is_old_cloud_wire` (read only to migrate), `BusCuts`, `BUS_PORTS`, `bus_wire`, `window_ports`, `wire_loops`, `loop_words`, `build_graph`, `graph_key`, `GraphSpec`, `EffectAt`, `CompositeAt`, `SwitchAt`, `Wire`, `wire_error`, `read_graph`, `run_of`, `reaches`, `runs_unfed` (R15's one rule for an effect that runs with nothing wired in: the field generators and plan 80's; the builder, `Effect.generates`, `unfed` and `generators_of` read it), `unfed`, `hungry` (the unfed wired onward: GRAPH's and the FX pane's "fed by nothing", `FED_BY_NOTHING`), `generators_of`, `SINKS`, `RESERVED`, `source_into`, `channel_into`, `placement_words`, `NODE_KINDS`, `PORT_TYPES`, `cloud_roles` | imports the render stack only and names no write (`tests/graph/test_boundaries.py`); a loadable patch's graph it cannot read is a note and is not read — black, nothing filled in (`tests/graph/test_unreadable_sections.py`) |
+| `graph.py` | the render graph (§2): node kinds and ports (`IMAGE`, `MASK`, `GEOMETRY`, `VALUE`), evaluation in dependency order, the layers' blends (`BLENDS`: over, add, depth, screen — plan 87; `blend_words`), black is clear on any keyed picture node (plan 87: `GraphSpec.keys`, `Wiring.keys`, `KeyNode`, `_Build._keyed`), the wired frame built from the `Wiring` alone (`build_graph`: only what a wire reaches; each window's ports its own wire else All outputs' by its bus cable, `window_ports`), the effect nodes (plan 90: the look-back retired in H2, a saved one read only by the migration; the dream an effect in H3, an old entry read as it, `legacy_dream`), the hands node, the point-cloud node, the loadable patch's `graph` section, the wiring in words (`graph_words`, `wire_words`, `hands_words`; the old words, placements and the unwired table live in `tools/migration/oldsection.py`: `OldWiring`, `PlacedAt`, `OldHandsAt`) | `Node`, `Graph` (`order`, `evaluate`, `pulled`, `timed`, `timed_in`, `pool`, `dormant`), `Frame`, `Shape`, `Hands`, `PointCloud`, `Instances`, `InstancesAt`, `INSTANCES_TAKES`, `Scene`, `SceneAt` (plan 92 phase 2: `scene.<n>`), `scene_name`, `scene_pin`, `cover_name`, `is_many_port`, `eye_of_frame`, `seen_by`, `set_seen_through`, `shown_scene`, `shown_camera`, `Cover`, `HandsLayer`, `Readout`, `Composite`, `Effect`, `Copy`, `Shown`, `Output`, `Wiring` (plan 93: `clouds`), `PatternNode`, `SwitchNode`, `Delay`, `DelayWrite` (z⁻¹, plan 34), `ResizeNode` (own size, `Node.own_size`, built by `_Build._make`), `MatteNode`, `MaskPicture`, `CutNode`, `SegmentNode`, `SegmentPin`, `MatteAt`, `CutAt`, `SegmentAt`, `HandMaskNode`, `HandMaskAt`, `hand_polygon` (the hand mask: two hands' thumb and index tips on screen, rows 1210–1214), `BodyMaskNode`, `BodyMaskAt`, `body_polygon` (the body mask: a fitted body's joints on screen, rows 1220–1224), `PointCloud.placement`, `mask_of`, `mask_port`, `segment_pin`, `SEGMENT_PINS`, `PICTURE_INTO_MASK` (plan 39), `DelayAt`, `ResizeAt`, `EchoAt`, `LookbackAt`, `CloudAt`, `node_name`, `node_number`, `cloud_said` (plan 93), `ChannelAt`, `channel_letter`, `with_channels`, `GraphSpec.channel_letters` (the media channels a patch has), `is_old_cloud_wire` (read only to migrate), `BusCuts`, `BUS_PORTS`, `bus_wire`, `window_ports`, `wire_loops`, `loop_words`, `build_graph`, `graph_key`, `GraphSpec`, `EffectAt`, `CompositeAt`, `SwitchAt`, `Wire`, `wire_error`, `read_graph`, `run_of`, `reaches`, `runs_unfed` (R15's one rule for an effect that runs with nothing wired in: the field generators and plan 80's; the builder, `Effect.generates`, `unfed` and `generators_of` read it), `unfed`, `hungry` (the unfed wired onward: GRAPH's and the FX pane's "fed by nothing", `FED_BY_NOTHING`), `generators_of`, `SINKS`, `RESERVED`, `source_into`, `channel_into`, `graph_words`, `NODE_KINDS`, `PORT_TYPES`, `cloud_roles` | imports the render stack only and names no write (`tests/graph/test_boundaries.py`); a loadable patch's graph it cannot read is a note and is not read — black, nothing filled in (`tests/graph/test_unreadable_sections.py`) |
 | `render.py` | the passes the graph's nodes call: face picture, scene (with depth), cover, the hands' lay, composite, outputs, dim; the GPU timer; the patterns' clock and the pattern panel's swatches; the scene's instanced draws (one 3D pass, one vec4 a copy) | `Renderer` (`pose_shape` / `draw_posed` (plan 92 phase 2: the shape's CPU half once a frame, its draw through each scene's eye; `draw_shape` the two), `scene_pass`, `scene_pass_of`, `scene_pass_now`, `eye_now`, `drop_scene_passes` (a pass per scene: `scene`, `cover`, `_pic` … are the current one's), `draw`, `draw_outputs`, `thumbs` (GRAPH's thumbnails, plan 37; the module's `thumb_source` resolves them; an unwired effect's by `unwired_through`, plan 65), `effect_previews` (plan 65), `mask_passes`, `segmenter`, `motion_pair`, `media_now` (plan 39), `_graph_for`, `wiring`, `ghost_of`, `cloud_source`, `lay`, `dim_pass`, `pool_at`, `stats`, `timer`, `gpu_watch` (plan 84: GRAPH's **gpu cost** chip asks a frame at a time; the module's `gpu_made` answers), `now`, `bands`, `_pattern_clock`, `want_swatches`, `swatch`, `pattern_tile`), `PassTimer`, `SceneTarget`, `ScenePass` (a scene's pass, by its name; `Renderer.scene_pass_of`, `scene_pass`, `camera_now`, `shown_camera`), `PosedShape`, `field_px_per_unit` (a fitted field's px a unit through its camera), `DEPTH_ALPHA`, `LAYER_DEPTH_BIAS`, `CELL`, `FaceTarget`, `inst_positions` (re-exported from `field`), `render_offscreen` | imports no registry (`tests/render/test_boundary.py::test_the_render_stack_imports_no_registry`); §2's draw guarantees (`tests/render/test_field_of_copies.py`, `tests/render/test_scene_pass.py`, `tests/render/test_golden_frames.py`) |
 | `fx.py` + `shaders/fx/` | post effects as GLSL files whose `// @param` uniforms become params (a line flagged `amount` is on the zero-safe log taper `amount_taper`; every `speed` on the signed exponential `T_SPEED`; `retaper_of` says what a route's depth onto one is measured against — wave 0 T1) whose `bipolar` / `unipolar` flag says how the panel draws it, whose `knob` flag registers it with `Widget.KNOB` (part of the signature, so adding it re-declares), whose `// @pair` / `// @volume` lines draw two or three params as one pad (plan 82: drawing only, not in the signature), and whose `// @clock <uniform> <rate-param> [period]` lines are phases the host integrates (speed × the param, wrapped to the period) and binds; one effect's pass for a graph node (every effect is a `graph.Effect` node where the graph wires it) | `FxState` (`names`, `live`, `advance_to`, `face_map`, `clocks`), `FxChain` (`run_one`, `pool`, `fit_pool`, `ready`), `ClockSpec`, `PadSpec`, `pad_of`, `FACE_MAPS`, `declare`, `ports_of`, `hook_of` (a shipped file's `@hook`, read by `graph.runs_unfed`) | an effect is never defined in Python (plan 63: a `// @hook <name>` file's Python half, `HOOKS`, runs its pass and its drives, and declares no param); a broken edit keeps the last good spec; off is bit-identical; `@order` is parsed and read only by `graphmigrate`; `shape.1.face_map` is modulatable (`tests/render/test_effect_files.py`); **no shader multiplies time by a param** — a rate-like param is a `@clock` (row 560; `tests/render/test_effect_clocks_and_tapers.py` holds every shipped shader to it, `tests/uv_flow.py` measures a step) |
 | `dreamhook.py` + `dream.py` | the dream effect's Python half (plan 90 H3: readback when the worker is free, the result on unit 2, one live dream, the layer list); the torch worker | `dreamhook.run` / `tick`, `params_of`, `LAYERS`, `LAYER_INFO`; `DreamWorker` | torch only in `dream.py`; nothing in the core imports `dream`; `submit` never blocks the frame (`tests/render/test_segment_and_dream_workers.py`) |
@@ -2105,7 +2118,7 @@ shapes, append-only. Three fields say what each one is:
 A 3D shape is turned by XY, XZ and YZ only: `view_angles` drops its W
 angles, so whatever drives the W planes (SUB, BASS and MIDB, with the
 map above) does nothing to it. Its depth cue reads its depth toward the
-viewer (`view_depth`: z after the shape's yaw and pitch), since its
+viewer (`view_depth`: z after the shape's turn), since its
 w is 0. `render.py` imports `shape_world` (`shape_view`'s rules through
 the one camera: it reads `view_angles`, `is_3d` and `view_depth`); nothing
 it draws reaches a param (§2, Drawing). Plan 22's lifts (seven shapes
@@ -2248,7 +2261,7 @@ files present (one `Effect` node per wired instance);
 `Renderer._graph_for` keeps it
 until one of those changes, and `Graph.evaluate` runs it (§2). The shape
 and the hands share one camera: the CPU takes the shape to 3D
-(`geometry.world_points`: the spin, the 4D divide, the yaw/pitch
+(`geometry.turned_points`: the spin, the 4D divide, the pose's 3D
 turntable), the vertex shaders through `u_model` (`shape.1.scale`,
 `shape.1.position.*` in world units) and `u_vp` (the scene's camera:
 `geometry.eye_matrix` of its pose and field of view); the

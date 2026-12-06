@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/24",
+ "schema": "hyperspace.loadable/25",
  "name": "DANCE SOURCES",
  "note": "Test fixture (plan 24 C4), not a show: each dance source positions one param over its whole throw, so the param reads the source.",
  "values": {},
@@ -21,7 +21,7 @@
   {"source": "hand:left.flick", "target": "shape.1.bright", "op": "position"},
   {"source": "hand:right.flick", "target": "shape.1.lines_alpha", "op": "position"},
   {"source": "hands:gap", "target": "shape.1.scale", "op": "position"},
-  {"source": "hands:twist", "target": "shape.1.yaw", "op": "position"}
+  {"source": "hands:twist", "target": "shape.1.orientation.y", "op": "position"}
  ],
  "units": {
   "fx.depth": "taper"

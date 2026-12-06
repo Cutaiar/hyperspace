@@ -4525,8 +4525,9 @@ def _group_item(panel, st: dict, m: ui_menu.Menu) -> None:
 
 def thumb_name(n: graphview.VNode) -> str:
     """The render node a canvas node's thumbnail is kept under: its render
-    node's name (a channel's own), else the canvas id's."""
-    return getattr(n.ref, "name", None) or n.id.partition(":")[2]
+    node's name (a channel's own), else the canvas id's — an effect node's
+    picture its slot 1's (`graph.picture_of`)."""
+    return rgraph.picture_of(getattr(n.ref, "name", None) or n.id.partition(":")[2])
 
 
 def by_preview(n: graphview.VNode) -> bool:
@@ -5632,7 +5633,7 @@ def render_node_menu(panel, n, m: ui_menu.Menu) -> None:
         m.item(SLOT_ITEM, lambda: _render_said(panel, e, lambda e: e.add_node("slot", name)),
                tip=SLOT_TIP)
         for slot in e.slots_on(name):
-            k = rgraph.split_slot(slot)[1]
+            k = rgraph.slot_parts(slot)[1]
             m.item(f"remove slot {k}", lambda slot=slot: _render_said(
                 panel, e, lambda e, slot=slot: e.drop_node(f"rout:{slot}")))
     if graphview.keyable(name):
@@ -5703,8 +5704,9 @@ def add_feedback_after(panel, name: str, port: str, at=None) -> str | None:
     or None."""
     if at is None:
         st = _state(panel)
-        at = node_below(st, f"render:{name}") or st.get("menu_at")
-    return add_starter(panel, "feedback", (name, port), at)
+        at = node_below(st, f"render:{graphview.canvas_node(name)}") or st.get("menu_at")
+    # (the cable leaves an effect by its slot 1's picture)
+    return add_starter(panel, "feedback", (rgraph.picture_of(name), port), at)
 
 
 # ---------------------------------------------------------------- the selection

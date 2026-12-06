@@ -132,7 +132,7 @@ ROUTES = {                    # the fixture's rows: source -> the param it posit
     "hand:left.spread": "pattern.1.mod.4", "hand:right.spread": "pattern.1.mod.5",
     "hand:left.energy": "shape.1.points_alpha", "hand:right.energy": "shape.1.speed",
     "hand:left.flick": "shape.1.bright", "hand:right.flick": "shape.1.lines_alpha",
-    "hands:gap": "shape.1.scale", "hands:twist": "shape.1.yaw",
+    "hands:gap": "shape.1.scale", "hands:twist": "shape.1.orientation.y",
 }
 
 
@@ -381,7 +381,7 @@ def test_the_hands_scheme_is_published_and_every_dance_source_moves_its_param(sh
 
 # ---------------------------------------------------------------- the grab
 
-GRAB_ROUTES = {"hand:right.yaw": "shape.1.yaw", "hand:right.pitch": "shape.1.pitch",
+GRAB_ROUTES = {"hand:right.yaw": "shape.1.orientation.y", "hand:right.pitch": "shape.1.orientation.x",
                "hand:right.roll": "shape.1.phase.XY"}
 
 
@@ -542,8 +542,8 @@ def test_a_grab_gated_row_follows_only_while_closed(grab_show):
         assert all(v is not None for v in seen[t][70:120]), t
     assert roll[99] > roll[71] + 0.05                   # rolled 30 -> 60 degrees while held
     # the hand level in yaw and pitch: the camera sits where the hand says
-    assert seen["shape.1.yaw"][99] == pytest.approx(0.5, abs=0.02)
-    assert seen["shape.1.pitch"][99] == pytest.approx(0.5, abs=0.02)
+    assert seen["shape.1.orientation.y"][99] == pytest.approx(0.5, abs=0.02)
+    assert seen["shape.1.orientation.x"][99] == pytest.approx(0.5, abs=0.02)
     # 120-134: opened: let go, whatever the hand does
     for t in GRAB_ROUTES.values():
         assert all(v is None for v in seen[t][120:135]), t

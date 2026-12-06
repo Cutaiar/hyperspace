@@ -26,7 +26,7 @@ if str(ROOT) not in sys.path:
 
 from hyperspace.fx import FxState
 from hyperspace.render import Renderer
-from hyperspace.view import SHAPE, ShapeState, ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState, orientation_of
 from tools.migration.graphmigrate import wiring_of
 
 OUT = ROOT / "docs" / "plans" / "assets" / "09-fx"
@@ -40,7 +40,7 @@ HEAVY = {"warp": {"on": True, "amount": 1.1}, "tripcolour": {"on": True, "amount
 def view() -> ViewState:
     s = ViewState(pattern=2, nodes={SHAPE: ShapeState(form=10, faces=True, bright=1.3, speed=0.6)})
     s.ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
-    s.yaw, s.pitch = 0.4, 0.25
+    s.orientation = orientation_of(0.4, 0.25)
     return s
 
 

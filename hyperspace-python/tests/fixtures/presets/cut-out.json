@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/24",
+ "schema": "hyperspace.loadable/25",
  "name": "cut-out",
  "note": "plan 39 T3's proof preset (a test fixture, never a factory preset): the owner's \"image as a mask\" — the still on channel a made a mask by its brightness (matte.key 0.95, feathered 4 px: the white disc passes), the scene through a kaleidoscope cut by it (channel.a → matte.image, matte → cut.mask, scene → kaleido.image, kaleido → cut.image), laid over the scene (cut → composite.over, scene → composite.under, composite → output.all.image): the kaleidoscope in the disc, the scene everywhere else (hand check AJ.5)",
  "values": {
@@ -20,8 +20,9 @@
   "pattern.1.mode": 6,
   "pattern.1.mix": 0.5,
   "shape.1.scale": 1.1,
-  "shape.1.yaw": 0.0,
-  "shape.1.pitch": 0.0,
+  "shape.1.orientation.x": 0.0,
+  "shape.1.orientation.y": 0.0,
+  "shape.1.orientation.z": 0.0,
   "shape.1.rate.XY": 1.0,
   "lfo.1.depth": 0.0,
   "shape.1.rate.XZ": 1.0,
@@ -73,12 +74,12 @@
   {"source": "hand:right.y", "target": "pattern.1.mix", "op": "push", "value": 0.6},
   {"source": "hand:right.z", "target": "shape.1.scale", "op": "push", "value": -0.1892},
   {"source": "hand:right.roll", "target": "pattern.1.mod.2", "op": "push", "value": 0.7},
-  {"source": "hand:right.pitch", "target": "shape.1.pitch", "op": "push", "value": 0.25}
+  {"source": "hand:right.pitch", "target": "shape.1.orientation.x", "op": "push", "value": 0.25}
  ],
  "desk": [
   {"source": "cc:*:16", "target": "shape.1.depth4", "op": "abs", "feedback": "ring"},
-  {"source": "cc:*:17", "target": "shape.1.yaw", "op": "abs", "feedback": "ring"},
-  {"source": "cc:*:18", "target": "shape.1.pitch", "op": "abs", "feedback": "ring"},
+  {"source": "cc:*:17", "target": "shape.1.orientation.y", "op": "abs", "feedback": "ring"},
+  {"source": "cc:*:18", "target": "shape.1.orientation.x", "op": "abs", "feedback": "ring"},
   {"source": "cc:*:19", "target": "pattern.1.mode", "op": "abs", "feedback": "ring"},
   {"source": "cc:0:48", "target": "shape.1.bright", "op": "abs", "feedback": "ring"},
   {"source": "cc:0:49", "target": "shape.1.speed", "op": "abs", "feedback": "ring"},
@@ -128,8 +129,8 @@
   {"from": "pattern.1", "to": "shape.1.faces"},
   {"from": "channel.a", "to": "matte.1.image"},
   {"from": "matte.1", "to": "cut.1.mask"},
-  {"from": "scene", "to": "kaleido.1.image"},
-  {"from": "kaleido.1", "to": "cut.1.image"},
+  {"from": "scene", "to": "kaleido.1.slot.1.image"},
+  {"from": "kaleido.1.slot.1", "to": "cut.1.image"},
   {"from": "cut.1", "to": "composite.1.over"},
   {"from": "scene", "to": "composite.1.under"},
   {"from": "composite.1", "to": "output.all.image"}

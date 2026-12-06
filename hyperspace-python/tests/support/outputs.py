@@ -120,8 +120,8 @@ def with_echoes(r, sec: dict, *, hands_too: bool = False) -> None:
     head = next(w for w in wires if w["from"] == "scene"
                 and not w["to"].startswith("composite"))
     wires.remove(head)
-    wires += [{"from": held, "to": "delay.1.image"}, {"from": "delay.1", "to": "trail.1.stack"},
-              {"from": "scene", "to": f"{add}.under"}, {"from": "trail.1", "to": f"{add}.over"},
+    wires += [{"from": held, "to": "delay.1.image"}, {"from": "delay.1", "to": "trail.1.slot.1.stack"},
+              {"from": "scene", "to": f"{add}.under"}, {"from": "trail.1.slot.1", "to": f"{add}.over"},
               {"from": add, "to": head["to"]}]
     nodes += [{"kind": "delay"}, {"kind": "effect", "file": "trail"},
               {"kind": "composite", "blend": "add", **({"instance": k} if k > 1 else {})}]

@@ -30,8 +30,9 @@ def wires_of(rig) -> set[tuple[str, str]]:
 
 
 def run_of(rig) -> tuple[str, ...]:
-    """The effects into All outputs (the run, in wires)."""
-    return G.run_back(rig.loaded_patch.graph.spec, "output.all.image")
+    """The effects into All outputs (the run, in wires), by their nodes."""
+    return tuple(G.effect_of(x) for x in G.run_back(rig.loaded_patch.graph.spec,
+                                                     "output.all.image"))
 
 
 def two_cable_rig(rig):
@@ -41,7 +42,7 @@ def two_cable_rig(rig):
     from support.loadable import put
 
     put(rig.lib.home, "Two", graph=frame_runs.as_saved(_section(
-        *FRAME0, ("scene", "acid.1.image"), ("acid.1", "output.all.image"),
+        *FRAME0, ("scene", "acid.1.slot.1.image"), ("acid.1.slot.1", "output.all.image"),
         nodes=[{"kind": "effect", "file": "wobble", "instance": 2}])))
     rig.lib.load("loadable", "Two")
     gs = rig.lib.loaded_patch.graph

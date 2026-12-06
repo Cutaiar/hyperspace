@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/24",
+ "schema": "hyperspace.loadable/25",
  "name": "MACRO BREAKDOWN DROP",
  "note": "Pull back and release, one knob against two (D1-D3; D4-D7 the scene knobs). 1 BREAK/DROP the whole arc on one throw: down is the breakdown, noon as is, up is the drop. 2 BREAKDOWN up pulls everything back and dims, down releases. 3 DROP up slams every route and scatters the faces. 1 rests at noon, 2 and 3 at zero; play 1 alone, or 2 and 3 as a pair (2 down as 3 goes up).",
  "values": {
@@ -124,8 +124,8 @@
   {"source": "cc:*:17", "target": "macro.2", "op": "abs", "feedback": "ring"},
   {"source": "cc:*:18", "target": "macro.3", "op": "abs", "feedback": "ring"},
   {"source": "cc:*:19", "target": "shape.1.depth4", "op": "abs", "feedback": "ring"},
-  {"source": "cc:*:20", "target": "shape.1.yaw", "op": "abs", "feedback": "ring"},
-  {"source": "cc:*:21", "target": "shape.1.pitch", "op": "abs", "feedback": "ring"},
+  {"source": "cc:*:20", "target": "shape.1.orientation.y", "op": "abs", "feedback": "ring"},
+  {"source": "cc:*:21", "target": "shape.1.orientation.x", "op": "abs", "feedback": "ring"},
   {"source": "cc:*:22", "target": "pattern.1.mode", "op": "abs", "feedback": "ring"}
  ],
  "macros": {
@@ -483,19 +483,19 @@
   {"kind": "camera"}
  ],
  "wires": [
-  {"from": "line.1", "to": "scale.1.image"},
-  {"from": "rings.1", "to": "scale.2.image"},
-  {"from": "scale.1", "to": "combine.1.image"},
-  {"from": "scale.2", "to": "combine.1.field"},
-  {"from": "combine.1", "to": "scale.3.image"},
-  {"from": "scale.3", "to": "hueturn.1.turn", "depth": 360.0},
+  {"from": "line.1.slot.1", "to": "scale.1.slot.1.image"},
+  {"from": "rings.1.slot.1", "to": "scale.2.slot.1.image"},
+  {"from": "scale.1.slot.1", "to": "combine.1.slot.1.image"},
+  {"from": "scale.2.slot.1", "to": "combine.1.slot.1.field"},
+  {"from": "combine.1.slot.1", "to": "scale.3.slot.1.image"},
+  {"from": "scale.3.slot.1", "to": "hueturn.1.turn", "depth": 360.0},
   {"from": "camera.1", "to": "scene.camera"},
   {"from": "shape.1", "to": "scene.geometry"},
-  {"from": "scene", "to": "zoomblur.1.image"},
-  {"from": "zoomblur.1", "to": "warp.1.image"},
-  {"from": "warp.1", "to": "deconverge.1.image"},
-  {"from": "deconverge.1", "to": "hueturn.1.image"},
-  {"from": "hueturn.1", "to": "output.all.image"},
+  {"from": "scene", "to": "zoomblur.1.slot.1.image"},
+  {"from": "zoomblur.1.slot.1", "to": "warp.1.slot.1.image"},
+  {"from": "warp.1.slot.1", "to": "deconverge.1.slot.1.image"},
+  {"from": "deconverge.1.slot.1", "to": "hueturn.1.slot.1.image"},
+  {"from": "hueturn.1.slot.1", "to": "output.all.image"},
   {"from": "hands.1.layer", "to": "output.all.hands"},
   {"from": "hands.1.layer", "to": "output.all.guide"},
   {"from": "pattern.1", "to": "shape.1.faces"},

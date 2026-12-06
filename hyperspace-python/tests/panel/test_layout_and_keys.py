@@ -165,8 +165,8 @@ def test_turbo_tidy_lays_out_by_flow_and_keeps_zoom_and_place(canvas):
     e = ui_graph.group_edit(r.panel)
     for f in ("acid", "wobble"):
         assert e.add_node("effect", f) is None
-    assert e.wire("scene", "acid.1.image") is None
-    assert e.wire("rout:acid.1", "rin:wobble.1/image") is None
+    assert e.wire("scene", "acid.1.slot.1.image") is None
+    assert e.wire("rout:acid.1.slot.1", "rin:wobble.1.slot.1/image") is None
     d.run(d.wait(3))
     view = st["view"]
     ids = [n.id for n in view.nodes if ui_graph.drawn_node(st, n)]

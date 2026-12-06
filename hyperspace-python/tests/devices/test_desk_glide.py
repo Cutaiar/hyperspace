@@ -74,7 +74,7 @@ def test_a_glide_arrives_desk_slew_after_the_last_message_where_set_norm_would(r
     # real knob messages land alike with smoothing on and off, on a tapered,
     # a logarithmic and a wrapped param
     table, drawn = rig.midi.table, 0
-    for k, pid in enumerate(("shape.1.bright", "shape.1.frac_detail", "shape.1.yaw")):
+    for k, pid in enumerate(("shape.1.bright", "shape.1.frac_detail", "shape.1.orientation.y")):
         p = rig.reg[pid]
         assert p.kind is Kind.CONTINUOUS and not p.integer
         number = 70 + k

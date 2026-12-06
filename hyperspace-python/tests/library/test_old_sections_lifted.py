@@ -95,7 +95,7 @@ def test_a_refused_wire_takes_nothing_and_the_rest_stands():
     spec = O.read({"nodes": [{"kind": "effect", "file": "palette", "into": "output.1"}],
                    "wires": _wires(("history", "output.1.image"))})
     assert spec.notes[0].startswith("wire history → output.1.image — output.1.image takes one")
-    assert spec.wiring().placed == (G.EffectAt("palette", 1, into="output.1"),)
+    assert spec.wiring().placed == (O.PlacedAt("palette", 1, into="output.1"),)
     # an effect a short key places is not wired elsewhere
     spec = O.read({"nodes": [{"kind": "effect", "file": "palette", "after": "hands"}],
                    "wires": _wires(("palette.1", "output.2.hands"))})
@@ -137,7 +137,7 @@ def test_the_channels_are_wire_sources_and_nothing_wires_into_one():
         assert O.wire_error(w) is None, w
     assert "no node" in O.wire_error(G.Wire("media.i", "output.1.image"))
     assert "nothing is wired into it" in O.wire_error(G.Wire("scene", "media.a.image"))
-    assert G.wire_node_kind("media.d") == "media"
+    assert O.wire_node_kind("media.d") == "media"
     spec = O.read({"wires": [{"from": "media.c", "to": "output.2.image"}]})
     assert spec.notes == () and spec.wiring().wires == (G.Wire("media.c", "output.2.image"),)
 
@@ -149,7 +149,7 @@ def test_a_mask_or_geometry_on_an_aux_is_refused_as_a_note():
     for src, words in (("cover", "a mask"), ("ghost", "geometry")):
         spec = O.read({"wires": [{"from": src, "to": "blend.1.aux"}]})
         assert len(spec.notes) == 1 and words in spec.notes[0], spec.notes
-        assert spec.wiring() == G.Wiring()
+        assert spec.wiring() == O.OldWiring()
     for src in ("media.a", "scene", "history"):
         assert O.wire_error(G.Wire(src, "blend.1.aux")) is None, src
     assert "no port" in O.wire_error(G.Wire("scene", "blend.1.extra"))
@@ -180,7 +180,7 @@ DELAY = {"kind": "delay"}
       "wires": _wires(("palette.1", "acid.1.image"))},
      None, [("palette.1", "acid.1.image")], 0, [],
      ("wire palette.1 → acid.1.image — that makes a loop (acid.1 → palette.1 → acid.1)",),
-     (G.EffectAt("palette", 1, after="acid.1"),)),
+     (O.PlacedAt("palette", 1, after="acid.1"),)),
     (section(RUN, ("delay.1", "delay.1.image"), nodes=[DELAY]), None, [("delay.1", "delay.1.image")], 0,
      [RUN], None, ()),
 ], ids=["two-nodes", "through-aux", "through-the-history", "through-a-placement",
@@ -245,7 +245,7 @@ def test_the_reader_reads_a_delay_a_resize_an_echo_and_the_old_dream_entry():
     assert spec.resizes == (G.ResizeAt(1),)
     assert spec.echoes == (O.EchoAt(3),)
     # (an old `{"kind": "dream"}` reads as the dream effect's entry)
-    assert G.EffectAt("dream", 1) in spec.effects
+    assert O.PlacedAt("dream", 1) in spec.effects
     assert {"kind": "effect", "file": "dream"} in spec.to_json()["nodes"]
     assert G.DelayAt(2).to_json() == {"kind": "delay", "instance": 2}
     assert O.EchoAt(3).to_json() == {"kind": "echo", "index": 3}
@@ -258,7 +258,7 @@ def test_the_reader_reads_a_delay_a_resize_an_echo_and_the_old_dream_entry():
                   {"kind": "effect", "file": "acid", "instance": 1}):
         unplaced = {"nodes": [entry], "wires": [{"from": "frame", "to": "fx.image"}]}
         spec = O.read(unplaced, effects={"acid"})
-        assert spec.notes == () and spec.effects == (G.EffectAt("acid", 1),)
+        assert spec.notes == () and spec.effects == (O.PlacedAt("acid", 1),)
         out = spec.to_json()
         assert out["nodes"] == [{"kind": "effect", "file": "acid"}]
         assert O.read(out, effects={"acid"}) == spec

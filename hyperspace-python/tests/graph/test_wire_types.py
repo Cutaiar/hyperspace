@@ -67,8 +67,8 @@ def _passes(out) -> tuple[bool, bool]:
     return tuple(lo) == WHITE, tuple(ro) == WHITE
 
 
-@pytest.mark.parametrize("dst", ["output.2.image", "output.3.hands", "acid.2.image",
-                                 "acid.2.aux", "composite.1.over", "switch.1.in1", "shape.1.faces",
+@pytest.mark.parametrize("dst", ["output.2.image", "output.3.hands", "acid.2.slot.1.image",
+                                 "acid.2.slot.1.aux", "composite.1.over", "switch.1.in1", "shape.1.faces",
                                  "delay.1.image", "resize.1.image", "cut.1.image"])
 def test_a_mask_goes_wherever_a_picture_is_taken_through_one_promoted_picture(dst):
     nodes = [MATTE, ACID2, COMPOSITE, {"kind": "switch"}, {"kind": "delay"}, RESIZE, CUT]
@@ -79,7 +79,7 @@ def test_a_mask_goes_wherever_a_picture_is_taken_through_one_promoted_picture(ds
     # a cut is a picture wherever one is taken, and never a mask
     cut_nodes = [CUT, MATTE, MATTE2, COMPOSITE, ACID2]
     cut_dst = {"output.2.image": "output.2.image", "output.3.hands": "composite.1.under",
-               "acid.2.image": "acid.2.image", "acid.2.aux": "shape.1.faces",
+               "acid.2.slot.1.image": "acid.2.slot.1.image", "acid.2.slot.1.aux": "shape.1.faces",
                "composite.1.over": "composite.1.over", "switch.1.in1": "matte.2.image"}.get(dst)
     if cut_dst:
         spec = G.read_graph(wired(("channel.a", "cut.1.image"), ("cut.1", cut_dst),
@@ -104,7 +104,7 @@ def test_a_mask_goes_wherever_a_picture_is_taken_through_one_promoted_picture(ds
 
     # a mask into picture ports is read through one picture; a mask port takes the mask itself
     spec = _spec(("channel.a", "matte.1.image"), ("matte.1", "output.2.image"),
-                 ("matte.1", "acid.2.image"), ("acid.2", "output.3.image"),
+                 ("matte.1", "acid.2.slot.1.image"), ("acid.2.slot.1", "output.3.image"),
                  ("matte.1", "cut.1.mask"), ("scene", "cut.1.image"),
                  ("cut.1", "output.1.image"), nodes=[MATTE, ACID2, CUT])
     g = G.build_graph(_views(3), spec.wiring(), ("acid.2",))
@@ -151,15 +151,15 @@ def test_a_picture_into_a_mask_field_stack_depth_or_geometry_port_is_refused_nam
     _spec(("channel.a", "matte.1.image"), ("matte.1", "cut.1.mask"),
           ("cut.1", "output.2.image"), ("scene", "cut.1.image"), nodes=(MATTE, CUT))
     # a picture into a knob names To field
-    said = _notes(_knob(("scene", "wave.1.image"), ("wave.1", "output.all.image"),
+    said = _notes(_knob(("scene", "wave.1.slot.1.image"), ("wave.1.slot.1", "output.all.image"),
                         ("scene", "wave.1.amount")))
     assert any("put a To field (tofield) between" in n for n in said), said
     # a picture into a stack port names a delay
-    bad = _delay_stack(("colour.1", "read.1.stack"), ("read.1", "output.1.image"))
+    bad = _delay_stack(("colour.1.slot.1", "read.1.slot.1.stack"), ("read.1.slot.1", "output.1.image"))
     said = " ".join(_notes(bad))
     assert "takes a stack of past frames" in said and "wire a delay into it" in said
-    good = _delay_stack(("colour.1", "delay.1.image"), ("delay.1", "read.1.stack"),
-                        ("read.1", "output.1.image"), ("delay.1", "output.2.image"))
+    good = _delay_stack(("colour.1.slot.1", "delay.1.image"), ("delay.1", "read.1.slot.1.stack"),
+                        ("read.1.slot.1", "output.1.image"), ("delay.1", "output.2.image"))
     assert not _notes(good)
     # a mask is no geometry and no depth
     spec = _read(("channel.a", "matte.1.image"), ("matte.1", "scene.geometry"), nodes=(MATTE,))
@@ -175,12 +175,12 @@ def test_a_picture_into_a_mask_field_stack_depth_or_geometry_port_is_refused_nam
                            "its pins: segment.1.fg (the foreground), segment.1.bg (the "
                            "background), segment.1.mask (the matte)"),)
     for src, dst in (("segment.1.fg", "composite.1.over"), ("segment.1.bg", "composite.1.under"),
-                     ("segment.1.fg", "acid.2.image"), ("segment.1.mask", "cut.1.mask"),
+                     ("segment.1.fg", "acid.2.slot.1.image"), ("segment.1.mask", "cut.1.mask"),
                      ("segment.1.fg", "cut.1.image"), ("segment.1.mask", "output.2.image"),
                      ("segment.1.mask", "shape.1.faces")):
         spec = G.read_graph(wired(("channel.a", "segment.1.image"), (src, dst),
                                   ("cut.1", "output.3.image"), ("composite.1", "output.4.image"),
-                                  ("acid.2", "output.5.image"), *FACTORY_FRAME,
+                                  ("acid.2.slot.1", "output.5.image"), *FACTORY_FRAME,
                                   nodes=SEGMENT_NODES))
         assert not [n for n in spec.notes if src in n], (src, dst, spec.notes)
     # a picture pin is never a mask

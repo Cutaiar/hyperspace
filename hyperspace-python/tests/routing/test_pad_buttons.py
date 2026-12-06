@@ -65,10 +65,10 @@ def test_pad_buttons_and_hat_fire_their_factory_targets(tmp_path):
     assert shape_of(r.view).form == 6 and shape_of(r.view).lines is not lines
     assert r.reg["shape.1.bright"].position() == p0 + 3
     assert r.reg["shape.1.speed"].position() == s0      # ← walks the list, held only
-    shape_of(r.view).yaw = 1.0
+    shape_of(r.view).orientation = [0.0, 1.0, 0.0]
     pad.hits, pad.hat = {gp.LSTICK}, 0
     router.pad(pad)
-    assert shape_of(r.view).yaw == 0.0
+    assert shape_of(r.view).orientation[1] == 0.0
 
 
 # ---------------------------------------------------------------- momentary rows

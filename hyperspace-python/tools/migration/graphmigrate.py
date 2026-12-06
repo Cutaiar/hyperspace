@@ -88,7 +88,9 @@ from . import (
     instanceids,
     patternids,
     pictureids,
+    poseids,
     shapeids,
+    slotids,
 )
 from . import oldsection as O
 from .oldsection import wired_kind
@@ -187,7 +189,13 @@ TWENTY_THREE = 23
 # `/24`: every analyzer a device, the old one's bare ids `analyzer`'s (`analyzerids`)
 TWENTY_FOUR_SCHEMA = f"{LOADABLE_KIND}/24"
 TWENTY_FOUR = 24
-SAVE_SCHEMA = TWENTY_FOUR_SCHEMA
+# `/25`: every picture of an effect its slot by the id rule, `acid.1.slot.1`
+# the first (`slotids`); a placed node's pose by its pose params,
+# `orientation.*` for `yaw` and `pitch`, a cloud's `position.*` for its
+# `pan.*`, a shape's spin saved as its quaternion pair (`poseids`)
+TWENTY_FIVE_SCHEMA = f"{LOADABLE_KIND}/25"
+TWENTY_FIVE = 25
+SAVE_SCHEMA = TWENTY_FIVE_SCHEMA
 # an old section's first backdrop, which an effect placed after the scene sat after
 OLD_BACKDROP = "backdrop"
 # the keys `/10` retired: the module labels and the desk templates
@@ -395,7 +403,7 @@ def _order_of(values: dict, specs: Specs | None, name: str) -> int:
 
 def _candidates(values: dict, specs: Specs | None) -> list[str]:
     """Every effect node the values or the specs name (a file's first)."""
-    names = {f if G.wire_node_kind(f) == "effect" else G.instance_name(f, 1)
+    names = {f if O.wire_node_kind(f) == "effect" else G.instance_name(f, 1)
              for f in specs or ()}
     names.update(n for n in (effect_of(k) for k in values) if n)
     if specs:                       # an effect no file is to hand for is not in this build
@@ -415,7 +423,7 @@ def _wired_effects(spec: O.OldSpec) -> set[str]:
     stays in its run."""
     out: set[str] = set()
     for w in spec.all_wires():
-        if G.is_aux(w):
+        if O.is_aux(w):
             continue
         for name in (w.src, w.node):
             if O.wire_node_kind(name) == "effect":
@@ -666,7 +674,7 @@ def state_values(fx: Any) -> dict:
 
 
 def wiring_for(values: dict, specs: Specs | None = None, section: dict | None = None,
-               *, wired: bool = True) -> G.Wiring:
+               *, wired: bool = True) -> G.Wiring | O.OldWiring:
     """The wiring a loadable patch's `values` (and its `section`, None for none)
     land as — `migrate`, the path a loadable patch load takes, read back
     (`read_graph`). With no order-built stack, a meta controller, a
@@ -685,7 +693,7 @@ def wiring_for(values: dict, specs: Specs | None = None, section: dict | None = 
     out, _ = migrate(doc, specs or {}, wire=False)
     section = out.get("graph")
     spec = O.read(section, effects=_files(specs)) if isinstance(section, dict) else None
-    got = spec.wiring() if spec is not None else G.Wiring(run=())
+    got = spec.wiring() if spec is not None else O.OldWiring(run=())
     return wired_wiring(got, look_of(values)) if wired else got
 
 
@@ -1112,8 +1120,8 @@ def todays_names(section: dict) -> dict:
     return patternids.section(shapeids.section(section))
 
 
-def section_of(wiring: G.Wiring) -> dict:
-    """An unwired `Wiring` (no loadable patch's graph reached it: the app before its
+def section_of(wiring: O.OldWiring) -> dict:
+    """An unwired `OldWiring` (no loadable patch's graph reached it: the app before its
     first load, a test rig's, a tool's — `wiring_for`'s run) said as the
     section before the wired frame that reads as it, in the old ids: its hands entries,
     `laid`, `holds`, its placed effects and the
@@ -1127,7 +1135,7 @@ def section_of(wiring: G.Wiring) -> dict:
             continue
         file, n = G.split_instance(name)
         if n > 1:
-            effects.append(G.EffectAt(file, n))
+            effects.append(O.PlacedAt(file, n))
             held.add(name)
     # the nodes the wires name that a `Wiring` holds no entry of (the old
     # graph made each from its name): switches, delays, resizes and
@@ -1154,13 +1162,13 @@ def section_of(wiring: G.Wiring) -> dict:
     return out
 
 
-def wired_of(wiring: G.Wiring, *, placements: bool = True, look: str = "off") -> dict:
-    """An unwired `Wiring` (the words before the wired frame: a meta controller's, a
+def wired_of(wiring: O.OldWiring, *, placements: bool = True, look: str = "off") -> dict:
+    """An unwired `OldWiring` (the words before the wired frame: a meta controller's, a
     tool's, a test's) as the wired frame the one-way migration writes for
     it: `section_of` it, renamed and written as a wired frame
     (`wired_section`), its look-back recording the backdrop where
     `backdrop_history` says, and its placements as the wires
-    they stood for (`placed_wires`). `Wiring()` is the factory look,
+    they stood for (`placed_wires`). `OldWiring()` is the factory look,
     `frame_wires(read_graph({}))` — today's frame, what a section-less old
     loadable patch migrates to. `placements` False leaves the placement entries as they are
     (the step before `placed_wires`: a test rig lays the retired switch
@@ -1169,7 +1177,8 @@ def wired_of(wiring: G.Wiring, *, placements: bool = True, look: str = "off") ->
     it (`split_lookback`: the words hold no `dream.on`; "off", the
     default, draws no look-back) — only with `placements`, the last step —
     and made public parts (`retire_lookbacks`). The shape node is named as
-    today (`todays_names`), as every step's result is."""
+    today (`todays_names`), as every step's result is, and, with
+    `placements`, each effect's first picture as its slot 1 (`slotids`)."""
     section = section_of(wiring)
     made: dict[str, str] = {}
     out = wired_section(renamed(section), O.read(section),
@@ -1177,8 +1186,9 @@ def wired_of(wiring: G.Wiring, *, placements: bool = True, look: str = "off") ->
     if not placements:
         return todays_names(out)
     # (and the look-back it drew made public parts, at its defaults)
-    return todays_names(split_retired(placed_wires(out, backdrop=made.get(OLD_BACKDROP)),
-                                          look))
+    lifted = todays_names(split_retired(placed_wires(out, backdrop=made.get(OLD_BACKDROP)),
+                                        look))
+    return slotids.document({"graph": lifted})["graph"]
 
 
 def split_retired(section: Any, look: str, rest: dict | None = None) -> Any:
@@ -1205,16 +1215,20 @@ def split_retired(section: Any, look: str, rest: dict | None = None) -> Any:
     return {**out, "nodes": nodes, "wires": wires, **({G.KEYS_KEY: keys} if keys else {})}
 
 
-def wired_wiring(wiring: G.Wiring, look: str = "off") -> G.Wiring:
-    """What a renderer or `graph.build_graph` takes for `wiring`: a wired
-    one is itself; an unwired one is the old words, wired by the one-way
-    migration (`wired_of`, its look-back as `look` says)."""
-    return wiring if wiring.wired else _wired_wiring(wiring, look)
+def wired_wiring(wiring: G.Wiring | O.OldWiring, look: str = "off") -> G.Wiring:
+    """What a renderer or `graph.build_graph` takes for `wiring`: a
+    `graph.Wiring` is itself; an `OldWiring` is the old words, wired by the
+    one-way migration (`wired_of`, its look-back as `look` says)."""
+    if isinstance(wiring, G.Wiring):
+        return wiring
+    if wiring.wired and not wiring.placed:
+        return wiring.live()
+    return _wired_wiring(wiring, look)
 
 
 @functools.lru_cache(maxsize=64)
-def _wired_wiring(wiring: G.Wiring, look: str = "off") -> G.Wiring:
-    return O.read(wired_of(wiring, look=look)).wiring()
+def _wired_wiring(wiring: O.OldWiring, look: str = "off") -> G.Wiring:
+    return O.read(wired_of(wiring, look=look)).wiring().live()
 
 
 # ---------------------------------------------------------------- placements as wires
@@ -1285,7 +1299,7 @@ def placed_wires(section: Any, files: set[str] | None = None,
         return next((w.get("from") for w in wires
                      if isinstance(w, dict) and w.get("to") == port), None)
 
-    def nowhere(e: G.EffectAt, why: str) -> None:
+    def nowhere(e: O.PlacedAt, why: str) -> None:
         if notes is not None:
             notes.append(PLACED_NOWHERE.format(name=e.name, key=e.where[0], where=e.where[1],
                                                why=why))
@@ -3648,8 +3662,14 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
         doc = pictureids.document(doc, migrate_notes)
         doc = {**doc, "schema": TWENTY_THREE_SCHEMA}
     if version is None or version < TWENTY_FOUR:
-        # the old analyzer's bare ids the `analyzer` device's, last
+        # the old analyzer's bare ids the `analyzer` device's
         doc = analyzerids.document(doc, migrate_notes)
         from_show = {analyzerids.rename(k) for k in from_show}
         doc = {**doc, "schema": TWENTY_FOUR_SCHEMA}
+    if version is None or version < TWENTY_FIVE:
+        # an effect's first picture its slot 1, then a placed node's pose by
+        # its pose params and a spin by its quaternions, last
+        doc = poseids.document(slotids.document(doc))
+        from_show = {poseids.rename(slotids.rename(k)) for k in from_show}
+        doc = {**doc, "schema": TWENTY_FIVE_SCHEMA}
     return Forward(doc, tuple(notes), tuple(migrate_notes), migrated, frozenset(from_show))

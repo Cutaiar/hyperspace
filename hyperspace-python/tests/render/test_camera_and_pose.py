@@ -9,6 +9,7 @@ from support.camera import GOLDEN, _draw, _view, golden_views
 
 from hyperspace import geometry as G
 from hyperspace import loadable
+from hyperspace import world as W
 from hyperspace.geometry import SHAPES, geom, project
 from hyperspace.render import render_offscreen
 from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
@@ -113,7 +114,7 @@ def test_zoom_scales_about_the_world_origin_and_pan_moves_in_world_units(ctx):
     new_x, _ = G.eye_project(D, [0.0] * 6, 0.0, 0.0, w=w, h=h, place=WPose(scale=2.0))
     assert abs((new_x[0] - w / 2) - 2.0 * (old_x[0] - w / 2)) > 10.0
 
-    base = render_offscreen(_deck(ShapeState(form=3, ang=list(VIEW["ang"]))), 600, 400, ctx=ctx)
+    base = render_offscreen(_deck(ShapeState.at(form=3, ang=list(VIEW["ang"]))), 600, 400, ctx=ctx)
     # pan is in world units: 150 px at 600x400 through the default eye
     # (min(w, h)*SCALE = 120 px a unit at the origin)
     panned = render_offscreen(
@@ -133,7 +134,7 @@ def test_a_3d_shape_cues_depth_toward_the_camera_however_the_camera_turns():
     # yawed half round draws what the shape turned half round in XZ draws.
     def frame(ang, yaw=0.0):
         s = ShapeState(form=HEART, playing=False)
-        s.ang, s.yaw = list(ang), yaw
+        s.ang, s.orientation = list(ang), [0.0, yaw, 0.0]
         return render_offscreen(_deck(s), 96, 96).astype(int)
 
     turned = frame([0.0, math.pi, 0.0, 0.0, 0.0, 0.0])
@@ -150,7 +151,7 @@ def test_a_shape_flat_toward_the_eye_draws_at_full_weight(ctx, name, ang):
     # the eye; the depth cue's floor (render.DEPTH_FLOOR) draws them as
     # bright as a shape's nearest edge, not at the cue's dimmest
     i = next(k for k, s in enumerate(SHAPES) if s.name == name)
-    img = render_offscreen(_deck(ShapeState(form=i, ang=list(ang))), w=600, h=400, ctx=ctx)
+    img = render_offscreen(_deck(ShapeState.at(form=i, ang=list(ang))), w=600, h=400, ctx=ctx)
     assert img.max() >= 200
 
 
@@ -165,69 +166,72 @@ def test_the_depth_floor_leaves_a_deep_shape_as_it_was(ctx, monkeypatch):
     assert np.array_equal(render_offscreen(_deck(s), w=300, h=200, ctx=ctx), with_floor)
 
 
-@pytest.mark.parametrize("plane", range(6))
-def test_a_loaded_pose_turns_on_as_the_saved_shape_did(plane):
-    """An angle past pi/2 on any plane (cos < 0) saves as that plane's own
-    fold, not another Euler branch of the same matrix, so after a load the
-    integrator turns every plane the way it turned: save, load, one frame
-    draws what the unloaded shape draws a frame on."""
-    shape = next(i for i in range(len(G.SHAPES)) if not G.is_3d(i) and not G.SHAPES[i].layers)
-    ang = [0.1] * 6
-    ang[plane] = 2.0
-    v = ShapeState(form=shape, ang=list(ang), planes=[True] * 6)
-    w = ShapeState(form=shape, planes=[True] * 6)
-    w.set_angles([loadable.pose_angle(a) for a in v.angles()])
-    assert w.ang == pytest.approx(ang, abs=1e-6)
-    for s in (v, w):
-        s.integrate(0.25)
-    a = G.shape_view(shape, v.ang, 0.0, 0.0, flat=v.held, body=v.body)[:2]
-    b = G.shape_view(shape, w.ang, 0.0, 0.0, flat=w.held, body=w.body)[:2]
-    assert all(np.allclose(x, y, atol=1e-2) for x, y in zip(a, b))
+def test_one_plane_alone_turns_by_its_angle():
+    """Each plane's turn as a quaternion pair is `rot_matrix` of that plane
+    alone, and the integrator turning one plane draws it at its phase."""
+    for p in range(6):
+        ang = [0.0] * 6
+        ang[p] = 0.83
+        assert np.allclose(W.pair_matrix(W.plane_turn(ang)), G.rot_matrix(ang), atol=1e-12)
+        s = ShapeState(form=3, planes=[q == p for q in range(6)], speed=1.0)
+        for _ in range(7):
+            s.integrate(0.1)
+        assert np.allclose(s.spin_matrix(), G.rot_matrix(s.ang), atol=1e-12)
 
 
-def test_a_saved_pose_reads_back_to_the_same_shape():
-    """`geometry.pose_angles` is `rot_matrix`'s inverse on SO(4): any six
-    angles, and any rotation at all, read back to the same matrix. Then
-    `ShapeState.angles` folds `body` into six angles and `set_angles` lands them
-    with no body and the switch not holding: the shape is drawn where it
-    was both before the next `integrate` and after it, for 4D shapes and
-    3D ones, the switch either way."""
-    rng = np.random.default_rng(43)
-    for _ in range(300):
-        R = G.rot_matrix(rng.uniform(-math.pi, math.pi, 6))
-        assert np.allclose(G.rot_matrix(G.pose_angles(R)), R, atol=1e-12)
-    for _ in range(300):
-        q, r = np.linalg.qr(rng.normal(size=(4, 4)))
-        q = q @ np.diag(np.sign(np.diag(r)))
-        if np.linalg.det(q) < 0:
-            q[:, 0] *= -1
-        assert np.allclose(G.rot_matrix(G.pose_angles(q)), q, atol=1e-12)
-    assert G.pose_angles(np.eye(4)) == [0.0] * 6
-    assert all(math.copysign(1.0, a) > 0 for a in G.pose_angles(np.eye(4)))   # no -0.0
+def test_several_planes_turn_as_one_steady_rotation():
+    """The spin is the exponential of the plane rates' bivector: two frames
+    of dt are one frame of 2·dt, and the turn after t is the plane rates × t
+    turned at once (`world.plane_turn`), whatever planes are on."""
+    s = ShapeState(form=3, planes=[True] * 6, speed=1.0, rate=[1.0, -0.5, 2.0, 0.7, 1.3, -1.1])
+    t = ShapeState(form=3, planes=[True] * 6, speed=1.0, rate=list(s.rate))
+    for _ in range(4):
+        s.integrate(0.05)
+    t.integrate(0.2)
+    assert np.allclose(s.spin_matrix(), t.spin_matrix(), atol=1e-12)
+    rates = [0.2 * G.RATE[p] * s.rate[p] for p in range(6)]
+    assert np.allclose(s.spin_matrix(), W.pair_matrix(W.plane_turn(rates)), atol=1e-12)
 
-    four = [i for i in range(len(G.SHAPES)) if not G.is_3d(i)][:3]
-    three = [i for i in range(len(G.SHAPES)) if G.is_3d(i)][:2]
+
+def test_a_phase_written_turns_the_spin_on_its_plane():
+    """A phase param reads the plane's phase and a write turns the spin on
+    that plane by the difference: the angles set plane by plane from rest
+    are `rot_matrix` of them."""
+    s = ShapeState(form=3)
+    ang = [0.3, -0.7, 1.1, 0.5, -0.9, 1.3]
+    for p, a in enumerate(ang):
+        s.set_phase(p, a)
+    assert np.allclose(s.spin_matrix(), G.rot_matrix(ang), atol=1e-12)
+    assert s.ang == pytest.approx(ang)
+    s.set_phase(0, 0.3 + 2 * math.pi)                # a whole turn more: the same turn
+    assert np.allclose(s.spin_matrix(), G.rot_matrix(ang), atol=1e-12)
+
+
+def test_a_saved_spin_loads_to_the_same_turn():
+    """A save writes the pair the shape is drawn at (`saved_spin`) and a
+    load sets it (`set_spin`): the shape is drawn where it was, before the
+    next frame and after it, 4D shapes and 3D ones, the 3D switch either way."""
+    four = [i for i in range(len(G.SHAPES)) if not G.is_3d(i) and not G.SHAPES[i].layers][:3]
+    three = [i for i in range(len(G.SHAPES)) if G.is_3d(i) and not G.SHAPES[i].layers][:2]
     rng = np.random.default_rng(7)
     for three_d in (False, True):
         for i in four + three:
-            v = ShapeState(form=i, ang=list(rng.uniform(-3, 3, 6)), planes=[True] * 6)
+            v = ShapeState(form=i, planes=[True] * 6)
+            v.ang = list(rng.uniform(-3, 3, 6))
             v.integrate(0.3)
             v.three_d = three_d
             v.integrate(0.5)
+            want = G.shape_view(i, v.spin_matrix, v.turn(), d4=v.depth4)[:2]
+            ql, qr = ([loadable.spin_number(x) for x in q] for q in v.saved_spin())
+            w = ShapeState(form=i, planes=[True] * 6, three_d=three_d)
+            w.set_spin(ql, qr)
+            got = G.shape_view(i, w.spin_matrix, w.turn(), d4=w.depth4)[:2]
+            assert all(np.allclose(a, b, atol=1e-5) for a, b in zip(got, want)), i
             v.integrate(0.2)
-            want = G.shape_view(i, v.ang, 0.1, 0.2, flat=v.held, body=v.body)[:2]
-            pose = v.angles()
-            assert all(-math.pi <= a <= math.pi for a in pose)
-            w = ShapeState(form=i, three_d=three_d)
-            w.set_angles(pose)
-            assert w.body is None and not w.held
-            got = G.shape_view(i, w.ang, 0.1, 0.2, flat=w.held, body=w.body)[:2]
-            assert all(np.allclose(a, b, atol=1e-9) for a, b in zip(got, want)), i
-            w.playing = False
-            w.integrate(0.0)
-            assert w.held == three_d
-            got = G.shape_view(i, w.ang, 0.1, 0.2, flat=w.held, body=w.body)[:2]
-            assert all(np.allclose(a, b, atol=1e-9) for a, b in zip(got, want)), i
+            w.integrate(0.2)
+            want = G.shape_view(i, v.spin_matrix, v.turn(), d4=v.depth4)[:2]
+            got = G.shape_view(i, w.spin_matrix, w.turn(), d4=w.depth4)[:2]
+            assert all(np.allclose(a, b, atol=1e-5) for a, b in zip(got, want)), i
 
 
 def test_rate_multiplies_the_integrator():
@@ -249,60 +253,52 @@ def test_rate_multiplies_the_integrator():
 
 def _drawn(s):
     """Where the renderer puts the tesseract's corners for view s."""
-    px, py, pd, _ = G.shape_view(3, s.ang, s.yaw, s.pitch, d4=s.depth4,
-                                 flat=s.held, body=s.body)
+    px, py, pd, _ = G.shape_view(3, s.spin_matrix, s.turn(), d4=s.depth4)
     return np.stack([px, py, pd], axis=1)
 
 
-def test_the_3d_switch_holds_the_pose_and_turns_it_rigidly():
-    s = ShapeState(form=3, planes=[True] * 6, speed=1.0)
-    s.integrate(0.8)
-    before = _drawn(s)
-    s.three_d = True
-    s.integrate(0.0)                                    # the frame it goes on
-    assert s.held
-    assert np.allclose(_drawn(s), before), "on: no jump"
-    w, xyz = list(s.ang[3:6]), list(s.ang[:3])
-    s.integrate(0.7)
-    assert s.ang[3:6] == w and s.ang[:3] != xyz         # 3D planes on, W stopped
-    held = _drawn(s)
-    s.ang[3] += 1.0                                     # a route on a W angle
-    assert np.allclose(_drawn(s), held), "while it holds, W moves nothing"
-    s.three_d = False
-    s.integrate(0.0)                                    # the frame it goes off
-    assert not s.held
-    assert np.allclose(_drawn(s), held), "off: no jump"
-    s.integrate(0.5)
-    assert s.ang[3:6] != w                              # the W planes go on
-
-    # w is held: every corner keeps its w, so the 4D divide scales it by
-    # the same factor whatever the 3D turn, and distances from the centre stay
+def test_the_3d_switch_holds_w_and_turns_the_shape_rigidly():
+    """With the 3D switch on only XY, XZ and YZ turn the spin, qL and qR
+    alike: every corner keeps its w, so the 4D divide scales it by the same
+    factor whatever the 3D turn and its distance from the centre stays; a
+    W plane's phase written moves nothing; going on or off moves nothing."""
     s = ShapeState(form=3, planes=[True] * 6, speed=1.0)
     s.integrate(0.9)
+    before = _drawn(s)
     s.three_d = True
-    s.integrate(0.0)
-    radii = lambda: np.linalg.norm(
-        G.project3(G.geom(3)["V"] @ s.body.T, G.view_angles(3, s.ang, s.held)), axis=1)
-    r0 = radii()
-    w0 = (G.geom(3)["V"] @ s.body.T)[:, 3]
+    assert np.allclose(_drawn(s), before), "on: no jump"
+    V = G.geom(3)["V"]
+    w0 = (V @ s.spin_matrix().T)[:, 3]
+    r0 = np.linalg.norm(G.project3(V @ s.spin_matrix().T, [0.0] * 6), axis=1)
+    w_phases = list(s.ang[3:6])
     for _ in range(3):
         s.integrate(0.6)
-        assert np.allclose(radii(), r0)
-        assert np.allclose((G.geom(3)["V"] @ s.body.T)[:, 3], w0)
+        assert np.allclose((V @ s.spin_matrix().T)[:, 3], w0)
+        assert np.allclose(np.linalg.norm(G.project3(V @ s.spin_matrix().T, [0.0] * 6), axis=1),
+                           r0)
+    assert s.ang[3:6] == w_phases                         # the W planes stopped
+    held = _drawn(s)
+    s.ang[3] += 1.0                                     # a route on a W phase
+    assert np.allclose(_drawn(s), held), "while it holds, W moves nothing"
+    s.three_d = False
+    assert np.allclose(_drawn(s), held), "off: no jump"
+    s.integrate(0.5)
+    assert not np.allclose((V @ s.spin_matrix().T)[:, 3], w0)   # the W planes go on
 
 
 def test_the_shapes_placement_is_its_pose():
-    """`shape.1.scale`, `.position.*`, `.yaw` and `.pitch` read and write the
+    """`shape.1.scale`, `.position.*` and `.orientation.*` read and write the
     shape's `world.Pose`: its scale, its position (y up: the param's y
-    negated) and its orientation, the turn `geometry._camera` makes; a value
-    set reads back the same, and an orientation set on the pose reads back as
-    its angles."""
+    negated) and its orientation, a rotation vector; a value set reads back
+    the same, and a turn yaw about y then pitch about x is `turn_matrix`'s."""
     s = ShapeState()
-    s.zoom, s.pan, s.yaw, s.pitch = 1.7, [0.25, -0.5], 0.3, -1.2
-    assert (s.zoom, s.pan, s.yaw, s.pitch) == (1.7, [0.25, -0.5], 0.3, -1.2)
-    assert s.pose.scale == 1.7 and np.array_equal(s.pose.position, [0.25, 0.5, 0.0, 0.0])
-    assert np.allclose(s.pose.rotation4()[:3, :3], G.turn_matrix(0.3, -1.2), atol=1e-12)
+    s.zoom, s.pan, s.depth, s.orientation = 1.7, [0.25, -0.5], 0.75, [0.1, 0.3, -1.2]
+    assert (s.zoom, s.pan, s.depth, s.orientation) == (1.7, [0.25, -0.5], 0.75, [0.1, 0.3, -1.2])
+    assert s.pose.scale == 1.7 and np.array_equal(s.pose.position, [0.25, 0.5, 0.75, 0.0])
+    assert np.allclose(s.pose.rotation4()[:3, :3], W.rot3(W.qexp([0.1, 0.3, -1.2])), atol=1e-12)
     t = ShapeState(pose=s.pose)
-    assert (t.yaw, t.pitch) == pytest.approx((0.3, -1.2), abs=1e-12)
-    s.zoom = 0.5                                      # a new scale keeps the turn's angles
-    assert (s.yaw, s.pitch) == (0.3, -1.2)
+    assert t.orientation == pytest.approx([0.1, 0.3, -1.2], abs=1e-12)
+    s.zoom = 0.5                                      # a new scale keeps the turn as written
+    assert s.orientation == [0.1, 0.3, -1.2]
+    u = ShapeState.at(yaw=0.3, pitch=-1.2)
+    assert np.allclose(u.turn(), G.turn_matrix(0.3, -1.2), atol=1e-12)

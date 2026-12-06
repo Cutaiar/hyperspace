@@ -21,7 +21,7 @@ from PIL import Image
 
 from hyperspace import geometry as G
 from hyperspace.patterns import NAMES as PATTERN_NAMES
-from hyperspace.view import PATTERN, SHAPE, PatternState, ShapeState, ViewState
+from hyperspace.view import PATTERN, SHAPE, PatternState, ShapeState, ViewState, orientation_of
 
 MARK, CAPS = G.shape_index("Flow mark"), G.shape_index("Flow capsules")
 # what the patterns segment walks through, a second and a half each
@@ -41,7 +41,7 @@ def walk_caption(u: float) -> tuple[str, str]:
 def sway(amp: float, rate: float):
     """Turn the camera back and forth, the shape's own angles left alone."""
     def each(v, u):
-        v.yaw = amp * math.sin(2 * math.pi * rate * u)
+        v.orientation = orientation_of(amp * math.sin(2 * math.pi * rate * u), 0.0)
     return each
 
 
@@ -107,7 +107,7 @@ def still() -> None:
     plaid on its bars, and the capsules turned with bloom."""
     stage = Stage(640, 480)
     shots = [ViewState(nodes={PATTERN: PatternState(mode=PATTERN_NAMES.index("plaid")), SHAPE: ShapeState(form=MARK, faces=True, bright=1.4)}),
-             ViewState(nodes={PATTERN: PatternState(mode=PATTERN_NAMES.index("bloom")), SHAPE: ShapeState(form=CAPS, faces=True, bright=1.4, ang=[0.0, 0.5, 0.25, 0.0, 0.0, 0.0])})]
+             ViewState(nodes={PATTERN: PatternState(mode=PATTERN_NAMES.index("bloom")), SHAPE: ShapeState.at(form=CAPS, faces=True, bright=1.4, ang=[0.0, 0.5, 0.25, 0.0, 0.0, 0.0])})]
     out = Image.new("RGB", (1280, 480))
     for k, v in enumerate(shots):
         out.paste(stage.shot(v, 1.5), (640 * k, 0))

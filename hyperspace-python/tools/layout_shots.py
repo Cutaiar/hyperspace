@@ -61,15 +61,16 @@ def view(n: int, layout: int, motion: int = 0) -> ViewState:
 
 
 def render(ctx, s: ViewState) -> np.ndarray:
-    from hyperspace.graph import Wire, Wiring
+    from hyperspace.graph import Wire
     from hyperspace.render import Renderer
     from tools.migration.graphmigrate import wired_wiring
+    from tools.migration.oldsection import OldWiring
 
     r = Renderer(ctx)
     # a bare renderer draws the app's empty frame; the tool's own wiring is
     # the current frame (render.render_offscreen's), the shape copied by an
     # instancing node into the scene
-    wiring = wired_wiring(Wiring())
+    wiring = wired_wiring(OldWiring())
     r.wiring = replace(wiring, wires=tuple(
         w2 for w in wiring.wires
         for w2 in ((Wire("shape.1", f"{COPIES}.geometry"), Wire(COPIES, w.dst))

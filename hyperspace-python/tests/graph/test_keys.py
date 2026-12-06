@@ -23,7 +23,7 @@ HUES = [0.0, 1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6]
 READ = {"frame": "wired",
         "nodes": [{"kind": "effect", "file": n} for n in ("colour", "read")] + [{"kind": "delay"}],
         "wires": [{"from": a, "to": b} for a, b in (
-            ("colour.1", "delay.1.image"), ("delay.1", "read.1.stack"), ("read.1", "output.1.image"),
+            ("colour.1.slot.1", "delay.1.image"), ("delay.1", "read.1.slot.1.stack"), ("read.1.slot.1", "output.1.image"),
             ("delay.1", "output.2.image"))]}
 
 
@@ -73,8 +73,8 @@ def test_a_keyed_node_is_read_through_one_key_by_every_consumer():
     assert comp.inputs["under"] is keys[0]
 
     # Blend keyed still reads its aux picture
-    wires = (("scene", "blend.1.image"), ("channel.a", "blend.1.aux"),
-             ("blend.1", "output.all.image"))
+    wires = (("scene", "blend.1.slot.1.image"), ("channel.a", "blend.1.slot.1.aux"),
+             ("blend.1.slot.1", "output.all.image"))
     nodes = [{"kind": "effect", "file": "blend"}]
     for keys in (None, ["blend.1"]):
         g = _built(keys, wires, nodes, effects=("blend.1",))
@@ -85,7 +85,7 @@ def test_a_keyed_node_is_read_through_one_key_by_every_consumer():
     # keeps its alpha (a switch paints its pick straight in); not laid over,
     # it paints as ever
     nodes = [{"kind": "switch"}, {"kind": "composite"}, {"kind": "effect", "file": "fade"}]
-    over = (("channel.a", "switch.1.in1"), ("switch.1", "fade.1.image"), ("fade.1", "composite.1.over"),
+    over = (("channel.a", "switch.1.in1"), ("switch.1", "fade.1.slot.1.image"), ("fade.1.slot.1", "composite.1.over"),
             ("channel.b", "composite.1.under"), ("composite.1", "output.all.image"))
     g = _built(["channel.a"], over, nodes, effects=("fade.1",))
     (a,) = [n for n in g.order if isinstance(n, G.MediaNode) and n.channel == "a"]

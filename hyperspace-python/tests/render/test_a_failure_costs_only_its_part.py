@@ -408,7 +408,7 @@ def test_a_raising_view_falls_back_to_its_ground_and_the_rest_are_drawn(ctx, mon
         m.setattr(FxChain, "run_one",
                   lambda self, *a: (_ for _ in ()).throw(RuntimeError("chain")))
         broken, hands_only = run(ctx, r, (vs := views(ctx, S_(), S_(picture=False))))
-        assert vs[0].error == "shown(warp.1): RuntimeError: chain" and vs[1].error == ""
+        assert vs[0].error == "shown(warp.1.slot.1): RuntimeError: chain" and vs[1].error == ""
         assert np.array_equal(broken, want_hands) and np.array_equal(hands_only, want_hands)
         win = fbo(ctx)
         win.use()
@@ -506,9 +506,9 @@ def _gpu_renderer(ctx):
         r.fx.state.values[n if "." in n else f"{n}.1"].update(on=True, mix=1.0)
     r.fx.state.values["acid.1"]["on"] = False
     assert not r.fx.compile_all()
-    r.wiring = _wire(("shape.1", "scene.geometry"), ("scene", "kaleido.1.image"),
-                     ("kaleido.1", "acid.1.image"), ("acid.1", "output.1.image"),
-                     ("scene", "wave.1.image"),
+    r.wiring = _wire(("shape.1", "scene.geometry"), ("scene", "kaleido.1.slot.1.image"),
+                     ("kaleido.1.slot.1", "acid.1.slot.1.image"), ("acid.1.slot.1", "output.1.image"),
+                     ("scene", "wave.1.slot.1.image"),
                      nodes=({"kind": "effect", "file": "kaleido"},
                             {"kind": "effect", "file": "wave"},
                             {"kind": "effect", "file": "acid"}))
@@ -627,7 +627,7 @@ def test_every_exit_of_draw_outputs_leaves_the_window_bound(ctx, case):
         win.release()
     else:
         r = Renderer(ctx)
-        s = faces_view(nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]))})
+        s = faces_view(nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]))})
         for w, h in ((320, 200), (640, 400), (320, 200)):
             f = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h))])
             f.use()

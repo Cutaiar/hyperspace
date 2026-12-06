@@ -21,9 +21,11 @@ instancing node (`instanceids.fragment`), which ``/12`` is the first to
 promise, then a hand mask's chosen camera as a wire into its `camera`
 (`handmaskids.fragment`), which ``/13`` is the first to promise, then
 an output's picture mute as `output.<n>.picture` wherever a reference names
-it (`pictureids.document`), which ``/14`` is the first to promise, and last
+it (`pictureids.document`), which ``/14`` is the first to promise, then
 the old analyzer's bare ids as the `analyzer` device's (`analyzerids.fragment`),
-which ``/15`` is the first to promise. A step
+which ``/15`` is the first to promise, and last each effect's first picture
+as its slot 1 (`slotids.document`) and each placed node's pose by its pose
+params (`poseids.document`), which ``/16`` is the first to promise. A step
 that renames a group patch's group (`cameraids.GROUPS`: the
 `camera` group of before ``/11`` is today's `transform`) runs only on a
 patch older than the version that renamed it, so a group named today is
@@ -48,7 +50,9 @@ from . import (
     instanceids,
     patternids,
     pictureids,
+    poseids,
     shapeids,
+    slotids,
 )
 from .loadables import bitmap_ids, pan_world
 from .palettecompat import palette_slice
@@ -231,7 +235,7 @@ def moved_note(src: str, dst: str, name: str, values: dict) -> str:
 
 def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = None,
             moved: dict | None = None) -> dict:
-    """Fragment `doc` as a ``patch/14``, a copy; one already current as it
+    """Fragment `doc` as a ``patch/16``, a copy; one already current as it
     is, less the bitmap's ids (`loadables.bitmap_ids`). `files`: the effect specs its depths are measured against
     (`retaper.fx_files`; the shader folder's when None); `notes`, given,
     takes what the lift says (`backdrops.fragment`'s rows kept onto a host's
@@ -281,8 +285,12 @@ def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = N
     out = instanceids.fragment(out, notes, moved)
     # a hand mask's camera choice
     out = handmaskids.fragment(out, notes)
-    # an output's picture mute, last of all
+    # an output's picture mute
     out = pictureids.document(out, notes)
-    # the old analyzer's bare ids the `analyzer` device's, last of all
+    # the old analyzer's bare ids the `analyzer` device's
     out = analyzerids.fragment(out, notes, P.DEVICES)
+    # an effect's first picture its slot 1
+    out = slotids.document(out)
+    # a placed node's pose by its pose params, last of all
+    out = poseids.document(out, fractals=False)
     return {**out, "schema": SCHEMA}

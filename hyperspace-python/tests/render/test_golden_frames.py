@@ -98,7 +98,7 @@ def test_every_fixture_patch_draws_its_golden_frame_byte_for_byte(tool_ctx, job_
     golden's, and the job drew exactly its golden entries."""
     exact = tool_ctx
     exact.__enter__()
-    s = faces_view(mode=1, nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]), faces=True)})
+    s = faces_view(mode=1, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), faces=True)})
     once = render_offscreen(s, 320, 200, ctx=exact)
     assert once.max() > 0
     assert np.array_equal(once, render_offscreen(s, 320, 200, ctx=exact))
@@ -164,7 +164,7 @@ def test_the_post_pass_off_draws_the_plain_scene_byte_for_byte(ctx, samples, bg_
     fbo.release()
 
     # render_offscreen is the parity harness: its output is the scene pass
-    s = faces_view(mode=1, nodes={SHAPE: ShapeState(form=3, ang=list(VIEW["ang"]), faces=True)})
+    s = faces_view(mode=1, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), faces=True)})
     w, h = 600, 400
     plain = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h))])
     plain.use()

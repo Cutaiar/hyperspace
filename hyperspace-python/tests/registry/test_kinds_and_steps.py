@@ -43,24 +43,24 @@ def test_each_range_clamps_or_wraps_by_its_kind(rig):
     assert shape_of(view).zoom == pytest.approx(math.sqrt(z.lo * z.hi)) == pytest.approx(1.0)
     z.set_value(1.0)
     assert z.norm == pytest.approx(math.log2(1.0 / z.lo) / math.log2(z.hi / z.lo))
-    yaw = reg["shape.1.yaw"]
+    yaw = reg["shape.1.orientation.y"]
     yaw.set_value(math.pi + 0.5)  # wraps, never clamps
-    assert shape_of(view).yaw == pytest.approx(-math.pi + 0.5)
+    assert shape_of(view).orientation[1] == pytest.approx(-math.pi + 0.5)
     # the pitch is a whole turn that wraps, so a stick or a drag held tumbles the shape round and
     # round on both axes
-    pitch = reg["shape.1.pitch"]
+    pitch = reg["shape.1.orientation.x"]
     assert (pitch.lo, pitch.hi, pitch.wrap) == (-math.pi, math.pi, True)
-    shape_of(view).pitch = 0.0
+    shape_of(view).orientation = [0.0, shape_of(view).orientation[1], 0.0]
     for _ in range(40):                   # a little over two whole turns, in steps
         pitch.nudge(0.35)
-    assert shape_of(view).pitch == pytest.approx(math.remainder(40 * 0.35, 2 * math.pi))
+    assert shape_of(view).orientation[0] == pytest.approx(math.remainder(40 * 0.35, 2 * math.pi))
     pitch.set_value(-math.pi - 0.25)
-    assert shape_of(view).pitch == pytest.approx(math.pi - 0.25)
+    assert shape_of(view).orientation[0] == pytest.approx(math.pi - 0.25)
     # a lane rides a wrap param around the circle
     yaw.set_value(math.pi - 0.1)
     _frame(reg, (yaw, 0.1))                    # a tenth of a turn, across the seam
     expect = math.remainder(math.pi - 0.1 + 0.2 * math.pi, 2 * math.pi)
-    assert shape_of(view).yaw == pytest.approx(expect, abs=1e-6)
+    assert shape_of(view).orientation[1] == pytest.approx(expect, abs=1e-6)
     assert yaw.base == pytest.approx(math.pi - 0.1)
 
 
@@ -89,15 +89,15 @@ def test_enum_toggle_and_trigger_norms_and_steps(rig):
     zw = reg["shape.1.plane.ZW"]
     zw.set(True)
     assert shape_of(view).planes[5] is True
-    shape_of(view).yaw = 1.0
+    shape_of(view).orientation = [0.0, 1.0, 0.0]
     reg["shape.1.reset"].fire()
-    assert shape_of(view).yaw == 0.0
-    shape_of(view).yaw = 1.0
+    assert shape_of(view).orientation[1] == 0.0
+    shape_of(view).orientation = [0.0, 1.0, 0.0]
     reg["shape.1.reset"].set_norm(1.0)  # a note-on fires a trigger
-    assert shape_of(view).yaw == 0.0
-    shape_of(view).yaw = 1.0
+    assert shape_of(view).orientation[1] == 0.0
+    shape_of(view).orientation = [0.0, 1.0, 0.0]
     reg["shape.1.reset"].set_norm(0.0)  # a note-off does not
-    assert shape_of(view).yaw == 1.0
+    assert shape_of(view).orientation[1] == 1.0
 
 
 def test_a_text_param_is_inert_on_every_numeric_surface(rig):
@@ -119,11 +119,11 @@ def test_nudge_and_scale_move_the_base_and_return_what_they_applied(rig):
     was applied — and never snapped to a detent, so a tapered param takes a
     fraction of a step per frame and adds it up."""
     reg, view, *_ = rig
-    yaw, zoom, inst = reg["shape.1.yaw"], reg["shape.1.scale"], reg["instances.1.count"]
+    yaw, zoom, inst = reg["shape.1.orientation.y"], reg["shape.1.scale"], reg["instances.1.count"]
     # wrap: the whole delta always lands
     yaw.set_value(math.pi - 0.1)
     assert yaw.nudge(0.3) == 0.3
-    assert shape_of(view).yaw == pytest.approx(-math.pi + 0.2)
+    assert shape_of(view).orientation[1] == pytest.approx(-math.pi + 0.2)
     # clamp: what the stop let through
     zoom.set_value(zoom.hi - 1.0)
     assert zoom.nudge(5.0) == pytest.approx(1.0) and shape_of(view).zoom == zoom.hi
@@ -132,7 +132,7 @@ def test_nudge_and_scale_move_the_base_and_return_what_they_applied(rig):
     assert zoom.scale(1.5) == pytest.approx(1.5) and shape_of(view).zoom == pytest.approx(3.0)
     assert zoom.nudge(-0.5) == pytest.approx(-0.5) and shape_of(view).zoom == pytest.approx(2.5)
     # a ratio means nothing across zero: yaw's range does, a base of 0 does
-    assert yaw.scale(2.0) == 1.0 and shape_of(view).yaw == pytest.approx(-math.pi + 0.2)
+    assert yaw.scale(2.0) == 1.0 and shape_of(view).orientation[1] == pytest.approx(-math.pi + 0.2)
     zoom.set_value(zoom.lo)
     assert zoom.scale(2.0) == pytest.approx(2.0)          # lo is above zero: fine
     # an integer range stays integer

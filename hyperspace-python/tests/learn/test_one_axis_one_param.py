@@ -40,17 +40,17 @@ def test_a_learned_axis_drives_one_param(rig):
     assert lrn.last == ("learned shape.1.speed ← hand 3 pushes +0.25 while hand:14 "
                         "(into the patch; moved from instances.1.amplitude)")
     assert twin not in t.bindings and t.routes_to("shape.1.speed") == [speed]   # not held twice
-    lrn.arm("shape.1.yaw")
+    lrn.arm("shape.1.orientation.y")
     lrn.learn_source("hand:3", centred=True)                   # a push row moves too
-    assert t.owner("shape.1.speed") is None and t.owner("shape.1.yaw").source == "hand:3"
+    assert t.owner("shape.1.speed") is None and t.owner("shape.1.orientation.y").source == "hand:3"
     assert lrn.last.endswith("(into the patch; moved from shape.1.speed)")
     assert [b for b in t.of("hand", "lfo") if b.source != "hand:3"] == [other, lfo]
-    yaw = t.owner("shape.1.yaw")
-    lrn.arm("shape.1.yaw")
+    yaw = t.owner("shape.1.orientation.y")
+    lrn.arm("shape.1.orientation.y")
     lrn.learn_source("hand:3", when="hand:14")                 # same axis, same param
-    assert lrn.pending is None and t.owner("shape.1.yaw") is yaw and yaw.when == "hand:14"
-    assert len(t.routes_to("shape.1.yaw")) == 1
-    assert lrn.last == "learned shape.1.yaw ← hand 3 pushes +0.25 while hand:14 (into the patch)"
+    assert lrn.pending is None and t.owner("shape.1.orientation.y") is yaw and yaw.when == "hand:14"
+    assert len(t.routes_to("shape.1.orientation.y")) == 1
+    assert lrn.last == "learned shape.1.orientation.y ← hand 3 pushes +0.25 while hand:14 (into the patch)"
 
 
 def test_learning_the_same_axis_again_only_refreshes_the_gate_under_either_name(rig, tmp_path):
@@ -99,10 +99,10 @@ def test_learning_the_same_axis_again_only_refreshes_the_gate_under_either_name(
     lrn.learn_source("hand:left.roll", when="hand:left.pinch.index", centred=True)
     assert lrn.pending is None and t.owner("shape.1.speed") is push
     assert (push.op, push.value, push.when) == ("push", 0.4, "hand:left.pinch.index")
-    lrn.arm("shape.1.yaw")
+    lrn.arm("shape.1.orientation.y")
     lrn.learn_source("hand:left.roll", centred=True, depth=0.25)
     assert push not in t.bindings
-    yaw = t.owner("shape.1.yaw")
+    yaw = t.owner("shape.1.orientation.y")
     assert (yaw.source, yaw.op, yaw.value) == ("hand:left.roll", "push", 0.25)
     assert lrn.last.endswith("(into the patch; moved from shape.1.speed)")
     assert lrn.same_source("hand:7", "hand:right.y")
@@ -116,7 +116,7 @@ def test_rows_already_in_the_table_are_never_rewritten_by_a_learn(rig):
     t = rig.table
     mine = [Binding("hand:1", "shape.1.speed", "position", 1.0),
             Binding("hand:4", "shape.1.rate.XY", "position", 1.0),
-            Binding("hand:5", "shape.1.yaw", "push", 0.5, rest=0.5),
+            Binding("hand:5", "shape.1.orientation.y", "push", 0.5, rest=0.5),
             Binding("lfo:0", "shape.1.bright", "push", 0.3)]
     for b in mine:
         t.add(b)

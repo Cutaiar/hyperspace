@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 from support.cloud_node import registry
 from support.outputs import H, W, px, rig, views
+from support.turns import turned
 
 from hyperspace import graph as G
 from hyperspace.geometry import eye_matrix
@@ -41,10 +42,10 @@ def cloud_view(cloud: dict | None = None, shape: dict | None = None, drawn: bool
     if not drawn:
         sh = shape_of(s)
         sh.faces, sh.lines, sh.points = False, False, False
-    for k, v in (shape or {}).items():
+    for k, v in turned(shape or {}).items():
         setattr(shape_of(s), k, v)
     s.nodes["cloud.1"] = st = CloudState()
-    for k, v in (cloud or {}).items():
+    for k, v in turned(cloud or {}).items():
         setattr(st, k, v)
     if copies is not None:
         s.nodes[CLOUD_COPIES] = InstancesState(**copies)

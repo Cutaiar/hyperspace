@@ -44,7 +44,8 @@ FORM = "form"
 PLANE_KEYS = tuple(f"plane.{name}" for name in PLANES)
 RATE_KEYS = tuple(f"rate.{name}" for name in PLANES)
 PHASE_KEYS = tuple(f"phase.{name}" for name in PLANES)
-TRANSFORM = ("position.x", "position.y", "scale", "yaw", "pitch", "reset")
+TRANSFORM = ("position.x", "position.y", "position.z", "scale", "orientation.x",
+             "orientation.y", "orientation.z", "reset")
 SPIN = (*PLANE_KEYS, "rotate", "reset_w", "speed", *RATE_KEYS, *PHASE_KEYS)
 LOOK = ("bright", "depth4", "points", "lines", "faces", "three_d", "points_alpha",
         "lines_alpha", "faces_opacity", "screen_strokes", "face_map")
@@ -114,8 +115,9 @@ def transform_spec(name: str) -> list:
     fh, rh = ui_fields.slider_h(), ui.FIELD_ROW_H
     s = name
     return [[ui_fields.pad_cell(ids(s, ("position.x", "position.y")), "Position", flip=PAN_FLIP)],
-            [(f"{s}.scale", fh)],
-            [(f"{s}.yaw", fh), (f"{s}.pitch", fh)],
+            [(f"{s}.position.z", fh), (f"{s}.scale", fh)],
+            [(f"{s}.orientation.x", fh), (f"{s}.orientation.y", fh)],
+            [(f"{s}.orientation.z", fh)],
             [(f"{s}.reset", rh)]]
 
 

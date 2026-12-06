@@ -20,7 +20,7 @@ from ._5 import run_of, wires_of
 
 ALL = "output.all.image"
 CHAIN = {("shape.1", "scene.geometry"), ("scene", ALL)}
-LOOP = {("composite.1", "delay.1.image"), ("delay.1", "fade.1.image"), ("fade.1", "composite.1.under")}
+LOOP = {("composite.1", "delay.1.image"), ("delay.1", "fade.1.slot.1.image"), ("fade.1.slot.1", "composite.1.under")}
 FED_BACK = CHAIN - {("scene", ALL)} | {("scene", "composite.1.over"), ("composite.1", ALL)} | LOOP
 
 
@@ -53,7 +53,7 @@ def test_the_picker_adds_a_node_unwired_and_faint(rig, tmp_path):
     # it reaches nothing, so the canvas draws it faint with "reaches nothing",
     # never idle; a switch is added the same way, its `select` declared; the
     # run is untouched
-    free, e, pushed = free_rig(tmp_path, ("scene", "acid.1.image"), ("acid.1", ALL))
+    free, e, pushed = free_rig(tmp_path, ("scene", "acid.1.slot.1.image"), ("acid.1.slot.1", ALL))
     before = wires_of(free)
     assert ("switch", None, "switch") in graphview.picker(e)
     assert e.add_node("effect", "acid") is None and e.added == "acid.2"
@@ -158,7 +158,7 @@ def test_an_inserted_effect_takes_the_next_instance_and_is_switched_on(tmp_path)
     rig, e, _ = free_rig(tmp_path / "second", ("scene", ALL))
     assert e.insert_effect(("scene", ALL), "kaleido") is None
     assert e.added == "kaleido.1"
-    assert e.insert_effect(("kaleido.1", ALL), "kaleido") is None
+    assert e.insert_effect(("kaleido.1.slot.1", ALL), "kaleido") is None
     assert e.added == "kaleido.2"
     assert run_of(rig) == ("kaleido.1", "kaleido.2")
     assert rig.reg["kaleido.2.on"].value is True and rig.reg["kaleido.1.on"].value is True
@@ -283,3 +283,12 @@ def test_add_feedback_after_lays_the_loop_under_the_node_and_the_menus_offer_it(
     cable = next(c for c in view.cables if c.dst_port == "rin:output.all/image")
     drawn(lambda m: ui_graph._cable_menu(panel, view, cable, (0.0, 0.0), m))
     assert "starters" in menus and ("feedback", True) in items
+
+
+def test_an_effects_menu_offers_feedback_after_its_picture_and_it_lands(tmp_path):
+    rig, e, _ = free_rig(tmp_path, ("scene", "acid.1.slot.1.image"), ("acid.1.slot.1", ALL))
+    feeds = graphview.picture_feeds(e, "acid.1")
+    assert feeds == [("acid.1.slot.1", ALL)]
+    assert e.starter("feedback", feeds[0]) is None
+    got = wires_of(rig)
+    assert ("acid.1.slot.1", "composite.1.over") in got and ("composite.1", ALL) in got

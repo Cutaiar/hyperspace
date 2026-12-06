@@ -25,7 +25,7 @@ def test_the_pad_feeds_its_lanes_fires_its_rows_and_its_unrouted_stick_orbits(bu
     d = r.devices.get("pad")
     pad = d.io
     assert isinstance(pad, ScriptedPad) and d.status == "connected" and pad.status == "connected"
-    yaw = r.reg["shape.1.yaw"]
+    yaw = r.reg["shape.1.orientation.y"]
     y0 = yaw.base
     pad.frame(axes=[1.0, 0.0, 0.0, 0.0, -1.0, -1.0])
     frame(r)
@@ -57,7 +57,7 @@ def test_the_pad_feeds_its_lanes_fires_its_rows_and_its_unrouted_stick_orbits(bu
     d1 = devices.PadDevice("pad", ctx=ctx, io=one)
     d2 = devices.PadDevice("p2", ctx=ctx, io=two)
     d2.qualifier = "p2"
-    yaw = rig.reg["shape.1.yaw"]
+    yaw = rig.reg["shape.1.orientation.y"]
     y0 = yaw.base
     one.frame()
     two.frame(axes=[1.0, 0, 0, 0, -1, -1])
@@ -78,7 +78,7 @@ def test_a_routed_stick_leaves_the_steering_job():
     pad.frame()
     dev.act(router)
     assert lane(router) == 1.0
-    assert reg["shape.1.yaw"].base == pytest.approx(0.0, abs=1e-9)   # the route took it off the job
+    assert reg["shape.1.orientation.y"].base == pytest.approx(0.0, abs=1e-9)   # the route took it off the job
 
     # not the first pad on its deck: nothing else takes the stick, so a route is heard
     # (Learn accepts `axis@p2:LX`), or the stick would be dead
@@ -87,17 +87,17 @@ def test_a_routed_stick_leaves_the_steering_job():
     pad.frame()
     dev.act(router)
     assert lane(router) == 1.0
-    assert reg["shape.1.yaw"].base == pytest.approx(0.0, abs=1e-9)
+    assert reg["shape.1.orientation.y"].base == pytest.approx(0.0, abs=1e-9)
 
 
 def test_a_real_joycon_stick_orbits_with_the_totem_off():
     reg, _, _ = driven("rest")
-    assert reg["shape.1.yaw"].base == pytest.approx(0.0, abs=1e-3)      # at rest: nothing
-    assert reg["shape.1.pitch"].base == pytest.approx(0.0, abs=1e-3)
+    assert reg["shape.1.orientation.y"].base == pytest.approx(0.0, abs=1e-3)      # at rest: nothing
+    assert reg["shape.1.orientation.x"].base == pytest.approx(0.0, abs=1e-3)
     reg, _, _ = driven("stick right")
-    assert abs(reg["shape.1.yaw"].base) > 1e-3
+    assert abs(reg["shape.1.orientation.y"].base) > 1e-3
     reg, _, _ = driven("stick up")
-    assert abs(reg["shape.1.pitch"].base) > 1e-3
+    assert abs(reg["shape.1.orientation.x"].base) > 1e-3
     reg, _, _ = driven("axis:LT")
     assert reg["shape.1.depth4"].base == pytest.approx(totem_rig()[0]["shape.1.depth4"].base, abs=1e-9)
 
@@ -106,13 +106,13 @@ def test_a_real_joycon_stick_orbits_with_the_totem_off():
     pad.frame()
     dev.act(router)
     assert math.isnan(lane(router))                           # off: the route lets go...
-    yaw = reg["shape.1.yaw"].base
+    yaw = reg["shape.1.orientation.y"].base
     assert yaw != pytest.approx(0.0, abs=1e-6)                # ...and the stick orbits
     reg["totem.on"].set(True)
     pad.frame()
     dev.act(router)
     assert lane(router) == 1.0                                # on: the route hears it...
-    assert reg["shape.1.yaw"].base == pytest.approx(yaw, abs=1e-9)   # ...and nothing orbits
+    assert reg["shape.1.orientation.y"].base == pytest.approx(yaw, abs=1e-9)   # ...and nothing orbits
     reg["totem.on"].set(False)
     pad.frame()
     dev.act(router)

@@ -95,8 +95,10 @@ SURFACE = {
     ("dream", "config"): ({"DEFAULTS"}, "the dream's model paths; lazily, on its worker"),
     ("media.live", "devices"): ({"*"}, "a live source is a device kind (`Port`)"),
     ("loadable", "graphview"): ({"*"}, "LISTED, should not cross: a new look's chain, the panel's model"),
-    ("view", "world"): ({"Pose", "qmul", "rot3"},
-                        "a shape's placement is a world pose: the value and its quaternions"),
+    ("view", "world"): ({"Pose", "qmul", "rot3", "qexp", "qlog", "W_PLANES", "pair_matrix",
+                         "pair_power", "pair_turn", "plane_turn", "three_part"},
+                        ("a shape's placement is a world pose and its spin a quaternion pair: "
+                         "the value, its quaternions and the pair's turns")),
     ("shapeframe", "world"): ({"aligned"},
                               "a shape is drawn at its world pose: the world's offset on it"),
     ("graph", "world"): ({"aligned"},

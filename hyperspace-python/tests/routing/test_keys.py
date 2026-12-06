@@ -108,9 +108,9 @@ def test_act_does_its_op_by_the_params_kind():
     assert reg["shape.1.bright"].norm == pytest.approx(0.25, abs=1 / reg["shape.1.bright"].steps)
     routing.act(reg, Binding("key:X", "shape.1.faces", "set", 1))
     assert shape_of(view).faces
-    shape_of(view).yaw = 2.0
+    shape_of(view).orientation = [0.0, 2.0, 0.0]
     routing.act(reg, Binding("key:X", "shape.1.reset", "fire"))
-    assert shape_of(view).yaw == 0.0
+    assert shape_of(view).orientation[1] == 0.0
     routing.act(reg, Binding("key:X", "nope", "fire"))                # unknown: no-op
     # a trigger fires whatever its modulatable flag: a person's press
     fired = []

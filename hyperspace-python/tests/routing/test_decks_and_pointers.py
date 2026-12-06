@@ -652,10 +652,10 @@ def _the_only_pad_given_to_player_2_steers_and_it_is_said(rig, monkeypatch):
 def _the_steering_second_pad_reads_its_own_lanes(rig, monkeypatch):
     rig.meta.move_player(2, Duty.OFF_AIR)
     rig.pad2.axis = lambda i: 1.0 if i == gamepad.AX_LX else 0.0
-    was, one_was = rig.two.reg["shape.1.yaw"].base, rig.one.reg["shape.1.yaw"].base
+    was, one_was = rig.two.reg["shape.1.orientation.y"].base, rig.one.reg["shape.1.orientation.y"].base
     rig.frame(5)
-    assert rig.two.reg["shape.1.yaw"].base != was
-    assert rig.one.reg["shape.1.yaw"].base == one_was
+    assert rig.two.reg["shape.1.orientation.y"].base != was
+    assert rig.one.reg["shape.1.orientation.y"].base == one_was
 
 
 @pytest.mark.parametrize(

@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/24",
+ "schema": "hyperspace.loadable/25",
  "name": "kinetic-comet",
  "note": "Throw it. Catch the knot in a right fist, swing it and let go: it flies on, tumbling, and paints a tail of colour behind it. The faster it flies the longer the tail, and the faster it spins the brighter it glows. Close the left fist too and pull the hands together to spin it up, apart to slow it. Left hand height turns the colours.",
  "values": {
@@ -156,27 +156,27 @@
   ],
   "wires": [
    {
-    "from": "line.1",
-    "to": "scale.1.image"
+    "from": "line.1.slot.1",
+    "to": "scale.1.slot.1.image"
    },
    {
-    "from": "rings.1",
-    "to": "scale.2.image"
+    "from": "rings.1.slot.1",
+    "to": "scale.2.slot.1.image"
    },
    {
-    "from": "scale.1",
-    "to": "combine.1.image"
+    "from": "scale.1.slot.1",
+    "to": "combine.1.slot.1.image"
    },
    {
-    "from": "scale.2",
-    "to": "combine.1.field"
+    "from": "scale.2.slot.1",
+    "to": "combine.1.slot.1.field"
    },
    {
-    "from": "combine.1",
-    "to": "scale.3.image"
+    "from": "combine.1.slot.1",
+    "to": "scale.3.slot.1.image"
    },
    {
-    "from": "scale.3",
+    "from": "scale.3.slot.1",
     "to": "hueturn.1.turn",
     "depth": 360.0
    },
@@ -206,14 +206,14 @@
    },
    {
     "from": "delay.1",
-    "to": "hueturn.1.image"
+    "to": "hueturn.1.slot.1.image"
    },
    {
-    "from": "hueturn.1",
-    "to": "fade.1.image"
+    "from": "hueturn.1.slot.1",
+    "to": "fade.1.slot.1.image"
    },
    {
-    "from": "fade.1",
+    "from": "fade.1.slot.1",
     "to": "composite.1.under"
    },
    {

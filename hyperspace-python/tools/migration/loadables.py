@@ -1,5 +1,5 @@
 """A whole loadable patch, of any schema the ladder knows, as its
-``hyperspace.loadable/24``.
+``hyperspace.loadable/25``.
 
 `migrate` runs, in order, what the app's load ran on an old file before it
 read only the current schema:
@@ -23,12 +23,15 @@ read only the current schema:
    (`instanceids.loadable`), a hand mask's chosen camera as a wire
    into its `camera` (`handmaskids.loadable`), then an output's picture mute
    as `output.<n>.picture` wherever a reference names it (`pictureids.document`),
-   then the old analyzer's bare ids as the `analyzer` device's (`analyzerids.document`);
+   then the old analyzer's bare ids as the `analyzer` device's (`analyzerids.document`),
+   each effect's first picture as its slot 1 (`slotids.document`), and
+   each placed node's pose by its pose params and each spin by its
+   quaternions (`poseids.document`);
 7. a route's `scale` settled (`route_scales`, said);
 8. the one bitmap file's ids (`bitmap_ids`, said), its alpha then named as
    the faces pattern's (`patternids.loadable`).
 
-A file already at ``/24`` comes back as it is, but for the steps keyed on
+A file already at ``/25`` comes back as it is, but for the steps keyed on
 its content: the retired Hue cycle, look-back and dream (`retired_words`),
 the route scales and the bitmap ids. The result is the document
 the app then loads (`hyperspace.headless.resave`); the app's own save of it
@@ -53,7 +56,7 @@ from hyperspace.params import (
 )
 from hyperspace.routing import Binding, macros_of
 
-from . import graphmigrate, patternids, retired
+from . import graphmigrate, patternids, poseids, retired, slotids
 from .bindings import migrate_scales
 from .lookback import LEGACY, fade_depth, migrate_row, migrate_values
 from .palettecompat import palette_slice
@@ -95,7 +98,7 @@ class Show:
 
 @dataclass
 class Migrated:
-    """A migrated loadable patch: the document at ``/23``, the notes the
+    """A migrated loadable patch: the document at ``/25``, the notes the
     migration said, the line saying it was migrated ("" for a file already
     current), and the look ids the show handed on (a leftover the graph does
     not declare is the show's, not the patch's)."""
@@ -273,14 +276,14 @@ def route_scales(doc: dict) -> tuple[dict, list[str]]:
 
 
 def is_current(doc: Any) -> bool:
-    """Whether `doc` is already a ``hyperspace.loadable/24``."""
+    """Whether `doc` is already a ``hyperspace.loadable/25``."""
     return isinstance(doc, dict) and doc.get("schema") == schema.SAVE_SCHEMA
 
 
 def migrate(doc: dict, *, specs: graphmigrate.Specs | None = None, files: dict | None = None,
             show: Show | None = None, clouds: tuple[str, ...] = ()) -> Migrated:
     """`doc` (a loadable patch of any schema the ladder knows) as its
-    ``/23``, a copy. `specs`: each effect file's `(@order, @mix)`
+    ``/25``, a copy. `specs`: each effect file's `(@order, @mix)`
     (`graphmigrate.specs_of`; the shader folder's when None); `files`: the
     effect specs the depths are measured against (`retaper.fx_files`; the retired
     files' are added, `retired.with_retired`); `show`:
@@ -301,8 +304,9 @@ def migrate(doc: dict, *, specs: graphmigrate.Specs | None = None, files: dict |
         out, more = bitmap_ids(out)
         notes += more
         if out is not doc:
-            # (the bitmap's alpha is the faces pattern's media alpha: named as today)
-            out = patternids.loadable(out, notes)
+            # (the bitmap's alpha is the faces pattern's media alpha: named as
+            # today; the retired words' parts each effect's picture by its slot 1)
+            out = poseids.document(slotids.document(patternids.loadable(out, notes)))
         if out == doc:
             return Migrated(doc)
         return Migrated(out, notes, f"{doc.get('schema')}: rewritten in today's words")

@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/24",
+ "schema": "hyperspace.loadable/25",
  "name": "kinetic-wand",
  "note": "Hold a Joy-Con or a DualSense like a wand. Tilt it and the whole field tilts with it, like a tray of marbles. Wave it about and the field sparkles; shake it hard for a burst. The trigger spreads the field out. With hands instead: pull them apart to spread the field, raise the right hand to make it swarm.",
  "graph": {
@@ -33,14 +33,14 @@
    },
    {
     "from": "scene",
-    "to": "glimmer.1.image"
+    "to": "glimmer.1.slot.1.image"
    },
    {
-    "from": "glimmer.1",
-    "to": "zoomblur.1.image"
+    "from": "glimmer.1.slot.1",
+    "to": "zoomblur.1.slot.1.image"
    },
    {
-    "from": "zoomblur.1",
+    "from": "zoomblur.1.slot.1",
     "to": "output.all.image"
    },
    {
@@ -83,13 +83,13 @@
  "routes": [
   {
    "source": "motion:roll",
-   "target": "shape.1.yaw",
+   "target": "shape.1.orientation.y",
    "op": "push",
    "value": 0.5
   },
   {
    "source": "motion:pitch",
-   "target": "shape.1.pitch",
+   "target": "shape.1.orientation.x",
    "op": "push",
    "value": 0.4
   },

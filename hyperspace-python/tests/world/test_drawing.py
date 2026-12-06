@@ -7,6 +7,7 @@ from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
+from support.turns import turned
 
 from hyperspace import app
 from hyperspace import geometry as G
@@ -42,7 +43,7 @@ def _view(**kw) -> ViewState:
     s = ViewState(nodes={SHAPE: ShapeState.at(form=3, ang=[0.3, 0.1, 0.2, 0.4, 0.5, 0.6], yaw=0.4,
                                               pitch=0.2, faces=True, lines=True, points=True)})
     shape = shape_of(s)
-    for k, v in kw.items():
+    for k, v in turned(kw).items():
         setattr(shape if hasattr(shape, k) else s, k, v)
     return s
 
@@ -123,11 +124,11 @@ def test_a_turned_offset_turns_each_vertex_about_the_shapes_own_centre():
     q = W.qexp([0.0, 1.3, 0.0])
     off = W.Pose.turn3(q).model3()
     three = next(i for i in range(len(G.SHAPES)) if G.is_3d(i) and "layers" not in G.geom(i))
-    P, _, pd = G.shape_world(three, [0.0] * 6, 0.3, 0.2)
+    P, _, pd = G.shape_world(three, G.angles_spin([0.0] * 6), G.turn_matrix(0.3, 0.2))
     assert np.allclose(pd, P[:, 2])
     assert np.allclose(G.turned_depth(three, P, pd, off), (P @ W.rot3(q).T)[:, 2])
     four = next(i for i in range(len(G.SHAPES)) if not G.is_3d(i) and "layers" not in G.geom(i))
-    P4, _, pd4 = G.shape_world(four, [0.1] * 6, 0.3, 0.2)
+    P4, _, pd4 = G.shape_world(four, G.angles_spin([0.1] * 6), G.turn_matrix(0.3, 0.2))
     assert np.array_equal(G.turned_depth(four, P4, pd4, off), pd4)
 
 

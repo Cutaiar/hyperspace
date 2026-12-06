@@ -925,9 +925,14 @@ class PadDevice(Base):
             routed = (claimed(axis) or ()) if claimed is not None else ()
             self._dialed = gamepad.dialed(routed)
             if reg is not None and self.steers(router):
+                got = getattr(reg, "get", None)
+                chosen = getattr(got("world.sticks_target") if callable(got) else None,
+                                 "value", None)
                 gamepad.steer(io, router, reg, self.__dict__.get("_dt", 0.0),
                               routed={*(set(routed) - quiet), *self._no_steering_job(model, reg)},
-                              scheme=axis)
+                              scheme=axis,
+                              target=chosen if isinstance(chosen, str) and chosen
+                              else gamepad.TARGET)
 
     def steers(self, router) -> bool:
         """Is the steering job this pad's: the first pad listed on the deck it is on?

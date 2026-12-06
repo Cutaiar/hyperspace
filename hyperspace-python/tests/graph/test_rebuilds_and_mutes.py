@@ -206,9 +206,9 @@ def test_a_hands_mute_strips_only_the_chain_that_window_alone_reads():
               frame_runs.section(trail=3), effects=("fade.1", "trail.1"))
 
     assert _names(g) == ["pattern.1", "shape.1", "hands.1", "scene", "scene(cover)", "hands.1.layer",
-                         "delay.1", "trail.1", "matte.1", "cut.1", "cut.2", "composite.3", "composite.1",
-                         "shown(composite.1)", "composite.2", "shown(composite.2)", "fade.1",
-                         "fade.1(key)", "resize.1", "delay.1(write)", "output.1", "output.2"]
+                         "delay.1", "trail.1.slot.1", "matte.1", "cut.1", "cut.2", "composite.3", "composite.1",
+                         "shown(composite.1)", "composite.2", "shown(composite.2)", "fade.1.slot.1",
+                         "fade.1.slot.1(key)", "resize.1", "delay.1(write)", "output.1", "output.2"]
     assert g.nodes["composite.3"].inputs == {"under": g.nodes["scene"],
                                              "over": g.nodes["cut.2"], "depth": None}
     assert g.nodes["composite.1"].inputs == {"under": g.nodes["composite.3"],

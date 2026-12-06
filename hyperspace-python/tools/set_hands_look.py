@@ -142,7 +142,7 @@ def wire_layer(doc: dict, effects) -> tuple[dict, list[str]]:
     A graph this build cannot read raises `GraphError`."""
     section = doc.get("graph")
     spec = read_graph(section, effects=effects)
-    if not spec.wired or LAYER in reaches(spec):
+    if LAYER in reaches(spec):
         return doc, []
     wires = section.setdefault("wires", [])
     have = {(w.get("from"), w.get("to")) for w in wires if isinstance(w, dict)}

@@ -15,6 +15,7 @@ import numpy as np
 import pytest
 from support.loadable import boot as boot_patch
 from support.loadable import put
+from support.turns import turned
 from support.undo import DT, frames, settle
 from support.undo import boot as boot_deck
 
@@ -39,7 +40,7 @@ def _deck(shape: ShapeState) -> ViewState:
 def _host(name: str, pose=None, **kw) -> SimpleNamespace:
     s = ShapeState.at(form=geometry.shape_index(name), yaw=0.4, pitch=0.25, pan=[0.04, -0.03])
     s.ang = [0.3, 0.7, 1.1, 0.2, 0.0, 0.1]
-    for k, v in kw.items():
+    for k, v in turned(kw).items():
         setattr(s, k, v)
     wd = W.World.default()
     wd.sync({"shape.1": W.Pose()})
@@ -113,7 +114,7 @@ def _dive_somewhere(rig, name="Sierpinski tetrahedron"):
     for _ in range(50):
         shape_of(view).zoom *= 1.12
         app._space(SimpleNamespace(view=view, world=None), None)
-        fractal.step(shape_of(view), reg, shapeframe.drawn_offset(shape_of(view)))
+        fractal.step(shape_of(view), reg, shapeframe.drawn_offset(shape_of(view)), sid="shape.1")
     shape_of(view).dive.turn = W.rot3(W.qexp([0.1, 0.3, -0.2]))
     shape_of(view).dive.shift = np.array([0.1, -0.05, 0.2])
     assert shape_of(view).dive.inside and len(shape_of(view).dive.path) >= 4
@@ -121,7 +122,7 @@ def _dive_somewhere(rig, name="Sierpinski tetrahedron"):
 
 def _cells(**kw) -> int:
     s = ShapeState.at(form=geometry.shape_index("Menger sponge"), yaw=0.45, pitch=0.3)
-    for k, v in kw.items():
+    for k, v in turned(kw).items():
         setattr(s, k, v)
     s.zoom = 2.5
     wk = fractal.walk(fractal.spec_of(s.form), s, WD, HT)
@@ -182,7 +183,7 @@ def _run(r, n: int) -> None:
     for _ in range(n):
         frames(r)
         app._space(SimpleNamespace(view=r.view, world=None), r.reg)
-        shape_of(r.view).reroot(r.reg, None, DT)
+        shape_of(r.view).reroot(r.reg, None, DT, sid="shape.1")
 
 
 def test_a_camera_an_undo_restores_is_taken_as_it_is():
@@ -274,7 +275,7 @@ def test_a_dive_round_trips_through_a_loadable_patch(tmp_path, case):
         shape_of(view).zoom = 1.3
         for _ in range(60):                          # the off-air road: the re-root alone
             shape_of(view).zoom *= 1.1
-            shape_of(view).reroot(reg)
+            shape_of(view).reroot(reg, sid="shape.1")
         assert shape_of(view).dive.path and not shape_of(view).dive.inside
         doc = json.loads(rig.loaded_patch.save_as("Off air").read_text())
         assert shape_state(doc)["dive"]["path"] == shape_of(view).dive.path
@@ -317,7 +318,7 @@ def test_a_dive_saved_under_a_route_holding_another_fractal_comes_back(tmp_path)
     assert shape_state(doc)["dive"]["shape"] == "Menger sponge"
     shape_of(view).dive.reset()
     # the load's last step, with the route still holding the Menger sponge
-    assert rig.loaded_patch._land_dive(shape_state(doc)["dive"]) == ""
+    assert rig.loaded_patch._land_dive(shape_state(doc)["dive"], "shape.1") == ""
     assert shape_of(rig.view).form == menger and shape_of(rig.view).dive.path == path
 
 
@@ -345,7 +346,7 @@ def test_a_dive_saves_and_loads_with_or_without_its_framing(tmp_path):
         reg.apply()
         view.integrate(dt)
         app._space(SimpleNamespace(view=_deck(view), world=None), reg)
-        shape_of(view).reroot(reg, None, dt)
+        shape_of(view).reroot(reg, None, dt, sid="shape.1")
 
     reg["shape.1.frac_dive"].set(1.0)
     for _ in range(60):
@@ -724,8 +725,9 @@ def test_moving_a_fractal_setting_dirties_the_look(tmp_path):
 def test_the_fractal_controls_are_the_looks_own_under_the_fractal_key(tmp_path):
     """Detail, Reach, Near and Dive are saved with the look, under its `fractal`
     key (not in its values), and land with it; Additive is not saved. A key
-    with no "dive" loads it at 0. Only a fractal look writes the key, and a
-    look without it draws the fractal's own settings."""
+    with no "dive" loads it at 0. A fractal look writes the key, and so does
+    any whose settings are not the fractal's own (they apply once its shape
+    is a fractal); a look without it draws the fractal's own settings."""
     rig = boot_patch(tmp_path)
     reg = rig.reg
     reg["shape.1.form"].set(geometry.shape_index("Menger sponge"))
@@ -754,8 +756,12 @@ def test_the_fractal_controls_are_the_looks_own_under_the_fractal_key(tmp_path):
     assert shape_of(rig.view).frac_dive == 0.0
 
     reg["shape.1.form"].set(3)
-    reg["shape.1.frac_detail"].set(2.0)
+    for k in ("detail", "far", "near", "dive"):
+        reg[f"shape.1.frac_{k}"].set(1.0 if k == "detail" else 0.0)
     assert "fractal" not in shape_state(json.loads(rig.loaded_patch.save_as("Cube").read_text()))
+    reg["shape.1.frac_detail"].set(2.0)              # kept for when it is a fractal again
+    got = shape_state(json.loads(rig.loaded_patch.save_as("Cube").read_text()))
+    assert got["fractal"]["detail"] == 2.0
     put(rig.home, "Old fractal", values={"shape.1.form": geometry.shape_index("Menger sponge")})
     rig.loaded_patch.load("Old fractal")
     assert (shape_of(rig.view).frac_detail, shape_of(rig.view).frac_far,

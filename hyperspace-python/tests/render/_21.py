@@ -21,7 +21,7 @@ def wired(*pairs, nodes=("colour", "read")):
             "wires": [{"from": a, "to": b} for a, b in pairs]}
 
 
-READ = wired(("colour.1", "delay.1.image"), ("delay.1", "read.1.stack"), ("read.1", "output.1.image"),
+READ = wired(("colour.1.slot.1", "delay.1.image"), ("delay.1", "read.1.slot.1.stack"), ("read.1.slot.1", "output.1.image"),
              ("delay.1", "output.2.image"))
 
 

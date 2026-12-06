@@ -22,7 +22,7 @@ def rig(shell_rig):  # noqa: F811
 
 
 def _run(gs) -> tuple[str, ...]:
-    return G.run_back(gs.spec, "output.all.image")
+    return tuple(G.effect_of(x) for x in G.run_back(gs.spec, "output.all.image"))
 
 
 def _point(rig, probe, canvas, frames: int = 3) -> None:

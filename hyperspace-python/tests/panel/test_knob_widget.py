@@ -240,7 +240,7 @@ def test_a_knob_keeps_everything_a_slider_field_does(case, tmp_path, monkeypatch
 
 def test_every_param_is_a_slider_unless_it_says_knob(tmp_path):
     """A param, and one the registry declares, is a slider by default; the shipped knobs are the
-    LFOs' rate, depth and phase, the shape's plane rates and phases, and its yaw and pitch; and a param's widget is no part of what a save holds."""
+    LFOs' rate, depth and phase, the shape's plane rates and phases, and its orientation; and a param's widget is no part of what a save holds."""
     assert Param("x", "x", Kind.CONTINUOUS).widget is Widget.SLIDER
     reg = Registry()
     box = {"v": 0.5}
@@ -253,7 +253,7 @@ def test_every_param_is_a_slider_unless_it_says_knob(tmp_path):
                   and p.id.endswith(".rate")}
         lfos = {f"{v}.{k}" for v in voices for k in ("rate", "depth", "phase")}
         spin = {f"shape.1.{k}.{pl}" for k in ("rate", "phase") for pl in PLANES}
-        assert voices and knobbed == lfos | spin | {"shape.1.yaw", "shape.1.pitch"}
+        assert voices and knobbed == lfos | spin | {f"shape.1.orientation.{a}" for a in "xyz"}
         assert r.reg["shape.1.scale"].widget is Widget.SLIDER
         assert r.reg["shape.1.position.x"].widget is Widget.SLIDER
         before = r.reg.snapshot()
@@ -366,7 +366,7 @@ def test_the_instances_phase_is_an_endless_knob_in_the_pane(tmp_path, monkeypatc
 def test_the_shapes_yaw_and_pitch_are_endless_knobs_in_the_pane(tmp_path, monkeypatch):
     from panel._1 import shape_pane
     with shape_pane(tmp_path, monkeypatch) as (r, d):
-        for pid in ("shape.1.yaw", "shape.1.pitch"):
+        for pid in ("shape.1.orientation.y", "shape.1.orientation.x"):
             _an_endless_knob_in_the_pane(r, d, pid)
         _, y0, _, y1 = d.rect("shape.1.scale")
         assert y1 - y0 < 2 * ui.KNOB_R                           # the scale is still a slider

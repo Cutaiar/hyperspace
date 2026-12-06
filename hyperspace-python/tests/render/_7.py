@@ -11,6 +11,7 @@ import numpy as np
 from support.faces_view import COPIES, COPIES_FIELDS, copied, copies_of, faces_view
 from support.ghost import tracker
 from support.outputs import ECHOES, wire_view, with_echoes
+from support.turns import turned
 
 from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
 
@@ -265,7 +266,7 @@ def _layout_view(n, layout=0, motion=0, **kw) -> ViewState:
                                                pitch=VIEW["pitch"], faces=True, points=True,
                                                lines=True, zoom=0.3)})
     shape, copies = shape_of(s), copies_of(s)
-    for k, v in kw.items():
+    for k, v in turned(kw).items():
         setattr(copies if hasattr(copies, k) else shape if hasattr(shape, k) else s, k, v)
     return s
 

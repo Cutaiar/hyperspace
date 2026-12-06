@@ -62,6 +62,9 @@ from dataclasses import dataclass, field
 import numpy as np
 
 GROUP = "world"
+# what the mouse and the sticks move until a control says otherwise: the
+# node id of a patch's first shape
+MOVER_TARGET = "shape.1"
 HANDS = {"left": "hand.left", "right": "hand.right"}   # side → the palm object's id
 PALM = "hand"                                           # the palms' kind
 # the physics' fixed step and its cap a frame: poi.py's STEP_S and MAX_STEPS,
@@ -201,6 +204,72 @@ def quat_of(m) -> np.ndarray:
     return qnorm(q)
 
 
+# --------------------------------------------------------- the 4D turn's planes
+
+# each rotation plane's turn, in `geometry.PLANES`' order (XY, XZ, YZ, XW, YW,
+# ZW), as the rotation vectors of its left and right quaternions per radian:
+# the plane's turn by `a` is (qexp(a·uL), qexp(a·uR)), what `geometry.rot_matrix`
+# turns that plane by alone. so(4) is so(3) ⊕ so(3), so a sum of plane rates
+# exponentiates half by half (`plane_turn`)
+PLANE_GENERATORS = (((0.0, 0.0, 1.0), (0.0, 0.0, 1.0)), ((0.0, -1.0, 0.0), (0.0, -1.0, 0.0)),
+                    ((1.0, 0.0, 0.0), (1.0, 0.0, 0.0)), ((-1.0, 0.0, 0.0), (1.0, 0.0, 0.0)),
+                    ((0.0, -1.0, 0.0), (0.0, 1.0, 0.0)), ((0.0, 0.0, -1.0), (0.0, 0.0, 1.0)))
+W_PLANES = (3, 4, 5)
+
+
+def plane_turn(angles) -> tuple[np.ndarray, np.ndarray]:
+    """The quaternion pair (qL, qR) of the exponential of the bivector whose
+    plane angles are `angles` (six radians, `PLANE_GENERATORS`' order): the
+    steady 4D turn that turns every plane by its angle at once. One plane
+    alone is `geometry.rot_matrix` of it exactly."""
+    a = np.asarray(angles, dtype=np.float64)
+    gl = np.array([g[0] for g in PLANE_GENERATORS])
+    gr = np.array([g[1] for g in PLANE_GENERATORS])
+    return qexp(a @ gl), qexp(a @ gr)
+
+
+def pair_turn(pair, by) -> tuple[np.ndarray, np.ndarray]:
+    """The turn `pair` (qL, qR) followed by the turn `by`, in the fixed axes:
+    (byL·qL, byR·qR), renormalized."""
+    return qnorm(qmul(by[0], pair[0])), qnorm(qmul(by[1], pair[1]))
+
+
+def pair_power(pair, f: float) -> tuple[np.ndarray, np.ndarray]:
+    """The fraction `f` of the turn `pair`, each half the short way: (qL^f, qR^f)."""
+    if f == 1.0:
+        return np.array(pair[0], dtype=np.float64), np.array(pair[1], dtype=np.float64)
+    ql, qr = np.asarray(pair[0], dtype=np.float64), np.asarray(pair[1], dtype=np.float64)
+    if ql[3] + qr[3] < 0.0:                  # (−qL, −qR) is the same turn
+        ql, qr = -ql, -qr
+    return qexp(f * qlog(ql)), qexp(f * qlog(qr))
+
+
+def pair_matrix(pair) -> np.ndarray:
+    """The 4×4 rotation of the pair: R @ v is qL · v · q̄R (v as (x, y, z, w))."""
+    return left_matrix(pair[0]) @ right_matrix(qconj(pair[1]))
+
+
+def three_part(pair) -> tuple[np.ndarray, np.ndarray]:
+    """The 3D part of the 4D turn `pair`: the turn less the least turn that
+    takes w where it goes (in the plane of w and its image), which leaves a
+    turn of x, y and z alone, as (q, q). A 3D pair is itself."""
+    R = pair_matrix(pair)
+    u = R[:, 3]
+    e = np.array([0.0, 0.0, 0.0, 1.0])
+    c = float(u @ e)
+    if c > 1.0 - 1e-12:
+        M = R
+    else:
+        if c < -1.0 + 1e-12:                 # w turned right round: half a turn in XW
+            W = np.diag([-1.0, 1.0, 1.0, -1.0])
+        else:
+            K = np.outer(u, e) - np.outer(e, u)
+            W = np.eye(4) + K + (K @ K) / (1.0 + c)
+        M = W.T @ R
+    q = quat_of(M[:3, :3])
+    return q, q.copy()
+
+
 # -------------------------------------------------------------------- pose
 
 _ID = (0.0, 0.0, 0.0, 1.0)
@@ -329,23 +398,43 @@ def kind_of(oid: str) -> str:
     return oid.split(".", 1)[0]
 
 
-# the params a placed node's pose is written through, by its kind: its x and
-# y (world units, y positive down: `view.Placed.pan`); every one has its
-# `scale`, `yaw` and `pitch` besides
-_PLACE_KEYS = {"shape": ("position.x", "position.y"), "cloud": ("pan.x", "pan.y")}
+# the node kinds whose pose its params write (a camera's is its orbit's, the
+# hands' their calibration), and those params' keys after the node's id: its
+# position (world units: x right, y positive down, z toward the default
+# camera: `view.Placed`), its orientation (the rotation vector of its 3D turn,
+# radians, in the world's axes, y up) and its scale
+PLACED_KINDS = ("shape", "cloud")
+POSE_KEYS = {"x": "position.x", "y": "position.y", "z": "position.z",
+             "rx": "orientation.x", "ry": "orientation.y", "rz": "orientation.z",
+             "scale": "scale"}
+TURN_KEYS = ("rx", "ry", "rz")
 
 
 def pose_ids(oid: str) -> dict[str, str] | None:
-    """The param ids that write node `oid`'s pose — ``x``, ``y``, ``scale``,
-    ``yaw``, ``pitch`` → its `<oid>.<key>` — what a mover naming it as its
-    target writes (the mouse, the sticks, the poi, the totem). None for a
-    kind whose pose no param writes (a camera's is its orbit's, the hands'
-    their calibration)."""
-    keys = _PLACE_KEYS.get(kind_of(oid))
-    if keys is None:
+    """The param ids that write node `oid`'s pose — ``x``, ``y``, ``z``,
+    ``rx``, ``ry``, ``rz``, ``scale`` → its `<oid>.<key>` (`POSE_KEYS`) — what
+    a mover naming it as its target writes (the mouse, the sticks, the poi,
+    the totem). None for a kind whose pose no param writes."""
+    if kind_of(oid) not in PLACED_KINDS:
         return None
-    return {"x": f"{oid}.{keys[0]}", "y": f"{oid}.{keys[1]}", "scale": f"{oid}.scale",
-            "yaw": f"{oid}.yaw", "pitch": f"{oid}.pitch"}
+    return {k: f"{oid}.{key}" for k, key in POSE_KEYS.items()}
+
+
+def turned_vector(r, by) -> np.ndarray:
+    """The orientation whose rotation vector is `r`, turned further by the
+    rotation vector `by` in the world's axes (composed after it), as a
+    rotation vector the short way round (|r| ≤ π)."""
+    q = qmul(qexp(by), qexp(r))
+    return qlog(q if q[3] >= 0.0 else -q)
+
+
+def turn_params(params, by) -> None:
+    """Turn the orientation three params write (`params`: the ``rx``, ``ry``,
+    ``rz`` params, anything with a `base` and a `set`) by the rotation vector
+    `by` in the world's axes, composed onto their bases: a mover's turn."""
+    r = turned_vector([float(p.base) for p in params], by)
+    for p, v in zip(params, r, strict=True):
+        p.set(float(v))
 
 
 def aligned(offset: Pose | None, q) -> np.ndarray | None:
@@ -498,6 +587,10 @@ class World:
         # whose grip, and which of its looks, last set the shape's joint
         # (`grip.apply`): a new one sends the shape home before it acts
         self.grip_key: tuple | None = None
+        # the node ids the render window's mouse and a pad's sticks move
+        # (`world.mouse_target`, `world.sticks_target`)
+        self.mouse_target = MOVER_TARGET
+        self.sticks_target = MOVER_TARGET
 
     @classmethod
     def default(cls) -> World:
@@ -1015,3 +1108,12 @@ def register(reg, world: World) -> None:
                 tip="Every world object back where its source puts it: the shape where "
                     "its transform params say, the hands on the palms — wherever a grip "
                     "left it, still, its inertia even.")
+    # (read through getattr: a world from before a hot reload has neither)
+    for key, label, what in (("mouse_target", "Mouse moves", "the render window's mouse"),
+                             ("sticks_target", "Sticks move", "a pad's sticks")):
+        reg.text(f"{GROUP}.{key}", label,
+                 lambda key=key: str(getattr(world, key, MOVER_TARGET)),
+                 lambda v, key=key: setattr(world, key, str(v).strip() or MOVER_TARGET),
+                 group=GROUP, persist=False,
+                 tip=f"The node {what} turns, moves and scales, by its id: shape.1, a "
+                     "point cloud's cloud.1.")

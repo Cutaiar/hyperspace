@@ -8,6 +8,7 @@ import numpy as np
 
 from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
 from support.faces_view import COPIES, COPIES_FIELDS, copies_of
+from support.turns import turned
 
 GOLDEN = Path(__file__).resolve().parent.parent / "golden" / "geometry"
 
@@ -34,7 +35,7 @@ def _view(**kw) -> ViewState:
                                               pitch=v["pitch"], faces=False, lines=False,
                                               points=True)})
     shape = shape_of(s)
-    for k, val in kw.items():
+    for k, val in turned(kw).items():
         if k in COPIES_FIELDS:
             setattr(copies_of(s), k, val)
         else:

@@ -81,7 +81,6 @@ from .graph import (
     hands_words,
     in_scene_hands,
     layer_words,
-    output_placement_words,
     output_ports,
     through_layer,
     through_of,
@@ -706,8 +705,7 @@ def output_shows(sw, fx_on: bool, visible: bool, master: float,
     drawn, else the hands go over), "scene + hands in the scene" where the
     scene holds them (`graph.hands_words`), a layer's node when there are
     two, "as lines", a blend that is not plainly over; a picture or hands
-    by a wire of the output's own; the effects placed on what
-    it shows (`graph.output_placement_words`).
+    by a wire of the output's own.
     `bus_cuts`, the bus wires — a port whose bus cable is cut is empty."""
     w = wiring if wiring is not None else EMPTY
     k = n if n is not None else 1
@@ -741,8 +739,6 @@ def output_shows(sw, fx_on: bool, visible: bool, master: float,
             words = output_shows(sw, fx_on, visible, 1.0, w)[0]
         words += "".join(" · " + wire_words(x) for p, x in sorted(ports.items())
                          if p != "image")
-        if "image" not in ports and w.placed:
-            words += output_placement_words(w, k, picture, after or bent)
         factor = min(1.0, master * own)
         if factor < 1.0:
             words += f" · {min(99, max(1, round(factor * 100)))}%"
@@ -766,8 +762,6 @@ def output_shows(sw, fx_on: bool, visible: bool, master: float,
     elif after or bent:
         # a layer laid on: its node, "as lines", its blend
         words += layer_words(w, thru[0] if bent else got["hands"])
-    if n is not None and w.placed:
-        words += output_placement_words(w, k, picture, after or bent)
     factor = min(1.0, master * own)
     if factor < 1.0:
         words += f" · {min(99, max(1, round(factor * 100)))}%"
@@ -775,10 +769,10 @@ def output_shows(sw, fx_on: bool, visible: bool, master: float,
 
 
 def dormant_lines(graph) -> list[str]:
-    """The OUTPUT page's lines for the built graph's placed effects that
-    run nowhere this frame (`Graph.dormant` — `dormant:
-    palette after hands — no hands layer this frame`) and its placements
-    refused at build (`Graph.notes`); none with no graph."""
+    """The OUTPUT page's lines for what the built graph builds nowhere this
+    frame (`Graph.dormant` — `dormant: wire acid.1 → output.3.image — no
+    output 3 this frame`) and what it refused at build (`Graph.notes`);
+    none with no graph."""
     dormant = getattr(graph, "dormant", None) or {}
     return ([f"dormant: {w}" for _, w in sorted(dormant.items())]
             + list(getattr(graph, "notes", None) or []))
@@ -2235,6 +2229,36 @@ class Panel:
         self._mod_dot(p)
         if changed:
             p.set(i)
+        return changed
+
+    def _target_combo(self, pid: str, label: str | None = None, width: float = -1,
+                      kinds: tuple[str, ...] = graphview.POSE_KINDS) -> bool:
+        """A mover's target (`pid`, a text param holding a node id: `grip.target`,
+        `poi.target`, `totem.target`, `world.mouse_target`,
+        `world.sticks_target`) as a drop-down of the deck's geometry nodes
+        of `kinds` (`graphview.mover_targets`: the shapes and point clouds a
+        pose mover writes; the grip's the hands too; never a camera), the one
+        it holds first if the graph has it not."""
+        p = self.reg.get(pid)
+        if p is None:
+            return False
+        cur = str(p.value or "")
+        names = graphview.mover_targets(self.graph_now()[1], kinds)
+        if cur and cur not in names:
+            names = [cur, *names]
+        if label is not None:
+            self._label_cell(label)
+        imgui.set_next_item_width(width)
+        changed = False
+        if imgui.begin_combo(f"##{pid}", cur or "—"):
+            for name in names:
+                hit, _ = imgui.selectable(f"{graphview.label_of(name)}  ({name})##{pid}{name}",
+                                          name == cur)
+                if hit and name != cur:
+                    p.set(name)
+                    changed = True
+            imgui.end_combo()
+        self._tip(p)
         return changed
 
     def _shape_combo(self, pid: str) -> bool:

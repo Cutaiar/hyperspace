@@ -38,7 +38,7 @@ if str(ROOT) not in sys.path:
 from hyperspace import fractal
 from hyperspace.geometry import shape_index
 from hyperspace.render import Renderer
-from hyperspace.view import SHAPE, ShapeState, ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState, orientation_of
 
 DIVES = ("Sierpinski tetrahedron", "Menger sponge", "Sierpinski 5-cell")
 FPS = 30
@@ -55,7 +55,7 @@ def views(name: str) -> list[ViewState]:
             s = ViewState(nodes={SHAPE: ShapeState(form=shape_index(name), faces=faces, lines=True,
                                                    points=True)})
             s.ang = [0.3, 0.7, 1.1, 0.2, 0.0, 0.1]
-            s.yaw, s.pitch = 0.45, 0.3
+            s.orientation = orientation_of(0.45, 0.3)
             s.zoom = 1.3
             s.frac_additive = additive
             out.append(s)
@@ -73,9 +73,9 @@ class Grid:
     def __init__(self, ctx, w: int, h: int):
         self.ctx, self.w, self.h = ctx, w, h
         self.r = Renderer(ctx)
-        from hyperspace.graph import Wiring
         from tools.migration.graphmigrate import wired_wiring
-        self.r.wiring = wired_wiring(Wiring())
+        from tools.migration.oldsection import OldWiring
+        self.r.wiring = wired_wiring(OldWiring())
         tex = ctx.texture((w, h), 3)
         self.fbo = ctx.framebuffer(color_attachments=[tex])
         try:

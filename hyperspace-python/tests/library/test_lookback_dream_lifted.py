@@ -8,6 +8,7 @@ import pytest
 from hyperspace import graph as G
 from tools.migration import graphmigrate as M
 from tools.migration import oldsection as O
+from tools.migration import slotids
 
 
 def _pairs(section):
@@ -32,7 +33,9 @@ def test_an_old_dream_loadable_migrates_to_the_drawn_chain(values, dream):
     got = _pairs(out["graph"])
     done, lb_notes = M.lookbacks(out)
     spec = O.read(M.dreams(done)[0]["graph"])
-    assert spec.notes == () and G.read_graph(spec.to_json()).to_json() == spec.to_json()
+    # (the ladder's last step names each effect's picture by its slot 1)
+    today = slotids.document({"graph": spec.to_json()})["graph"]
+    assert spec.notes == () and G.read_graph(today).to_json() == today
     if dream is None:
         assert done is out and lb_notes == []
         assert ("scene", "output.all.image") in got

@@ -7,6 +7,7 @@ did (JS Map insertion order == Python dict insertion order).
 
 from __future__ import annotations
 
+import functools
 import math
 import threading
 from dataclasses import dataclass, field
@@ -1733,8 +1734,8 @@ def rot_matrix(ang) -> np.ndarray:
 
 def pose_angles(R) -> list[float]:
     """The six plane angles whose turn is the 4×4 rotation `R` —
-    `rot_matrix(pose_angles(R)) == R` for any R in SO(4): how a loadable patch's save folds
-    `ViewState.body` into the phases.
+    `rot_matrix(pose_angles(R)) == R` for any R in SO(4): the phases a
+    loaded spin reads as (`view.ShapeState.set_spin`).
     rot_matrix is G_ZW·G_YW·G_XW·G_YZ·G_XZ·G_XY on column points, so its
     w column is fixed by the three W planes alone (`G_ZW·G_YW·G_XW·e_w`)
     and, those undone, what is left turns x, y and z only: its z column by
@@ -1759,10 +1760,8 @@ def view_angles(i: int, ang, flat: bool = False):
     """The angles shape i is drawn at. A 3D shape takes the view's 3D
     angles and 0 in every W plane: the W planes would turn it through a w
     it does not have, so whatever drives them does nothing to it. A 4D
-    shape takes `ang` itself — or, with the 3D switch holding its 4D pose
-    (`flat`, ViewState.held), the 3D angles alone: the pose it held is its
-    body (shape_view), which the 3D planes turn rigidly. A pure function of
-    what it is given: the integrator and the shape.1.phase.* params are untouched."""
+    shape takes `ang` itself — or, `flat`, the 3D angles alone. The sweeps'
+    angle form (`angles_spin` is the drawn one's)."""
     if not (flat or is_3d(i)):
         return ang
     return [float(a) for a in ang[:3]] + [0.0, 0.0, 0.0]
@@ -2332,66 +2331,78 @@ def pan_px_to_world(px: float) -> float:
     the default eye at the reference screen (`PAN_REF_PX`): the shape's
     centre lands where it did on that screen."""
     return float(px) / PAN_REF_PX
-def shape_view(
-    i: int, ang, yaw: float, pitch: float, d4: float = 2.6, w: int = 1200, h: int = 800,
-    flat: bool = False, body=None,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """What the renderer draws shape i at: project_h's (px, py, pd, wc) at
-    the shape's own angles (view_angles), with pd its depth cue — w for a
-    4D shape, the depth toward the viewer for a 3D one (view_depth). A
-    4D shape is turned to `body` first (ViewState.body: a 4×4 turn, None
-    for none), then by its angles; `flat` is the 3D switch holding it. A
-    compound shape (Shape.layers) projects each layer at its own angles: its
-    shape's, times its spin."""
+@functools.cache
+def spin_keys(i: int) -> tuple[tuple[float, bool], ...]:
+    """The ways shape i is drawn, as the spin keeps a turn for each
+    (`view.ShapeState.spins`): (the fraction of the shape's turn, whether
+    the part is 3D) — one shape's (1.0, 3D or not), a compound shape's one
+    per distinct layer (its `Layer.spin`, its shape's dims)."""
+    layers = SHAPES[i].layers
+    if not layers:
+        return ((1.0, is_3d(i)),)
+    return tuple(dict.fromkeys((float(L.spin), is_3d(shape_index(L.shape))) for L in layers))
+
+
+def turned_points(V: np.ndarray, spin, turn=None, d4: float = 2.6):
+    """`world_points` by matrices: (P, div4, w) — `V` turned by the 4×4
+    `spin` (column vectors), divided down to 3D by the 4D eye at `d4`, then
+    turned by the 3×3 `turn` (the pose's orientation; None none)."""
+    v = np.asarray(V, dtype=np.float64) @ np.asarray(spin, dtype=np.float64).T
+    div4 = d4 - v[:, 3]
+    k = d4 / div4
+    P = v[:, :3] * k[:, None]
+    if turn is not None:
+        P = P @ np.asarray(turn, dtype=np.float64).T
+    return P, div4, v[:, 3].copy()
+
+
+def _parts(i: int):
     g = geom(i)
-    out = [np.empty(g["n"]) for _ in range(4)]
-    for a, b, j, spin in g.get("layers") or [(0, g["n"], i, 1.0)]:
-        la = view_angles(j, ang, flat)
-        if spin != 1.0:
-            la = [float(x) * spin for x in la]
-        V = g["V"][a:b] if "layers" in g else g["V"]
-        if body is not None and not is_3d(j):
-            V = V @ np.asarray(body).T
-        px, py, pd, wc = project_h(V, la, yaw, pitch, d4=d4, w=w, h=h)
-        if is_3d(j):
-            # its w is 0 at every angle, so the depth cue (pd: fade, width,
-            # draw order) would sit flat at its dimmest; it cues on its
-            # depth toward the viewer (yaw and pitch included, so a
-            # shape turned round never puts the far side on top), as a 4D
-            # shape cues on its depth toward the 4D eye
-            pd = view_depth(V, la, yaw, pitch, d4=d4)
-        if "layers" not in g:
-            return px, py, pd, wc
-        for k, arr in enumerate((px, py, pd, wc)):
-            out[k][a:b] = arr
-    return out[0], out[1], out[2], out[3]
+    for a, b, j, f in g.get("layers") or [(0, g["n"], i, 1.0)]:
+        yield a, b, j, f, (g["V"][a:b] if "layers" in g else g["V"])
 
 
-def shape_world(
-    i: int, ang, yaw: float, pitch: float, d4: float = 2.6, flat: bool = False, body=None,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """shape_view on the camera path: world_points' (P, div4,
-    pd) for shape i — what the renderer draws — at the shape's own angles,
-    the same rules as shape_view: a 4D shape turned to `body` first, `flat`
-    the 3D switch holding it, a 3D shape cueing on its depth toward the 3D
-    camera, a compound shape's layers each at its own angles × its spin."""
+def shape_world(i: int, spin, turn=None, d4: float = 2.6
+                ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """What the renderer draws shape i at, on the camera path: (P, div4, pd)
+    as `turned_points` gives them, each part turned by `spin(f, flat)` (a
+    4×4: the shape's spin for the fraction `f` of its turn a compound
+    shape's layer takes, `flat` a 3D part: `view.ShapeState.spin_matrix`)
+    and then by `turn`, the pose's orientation (3×3; None none). pd is the
+    depth cue: w for a 4D part; for a 3D part, whose w is 0 at every turn,
+    its depth toward the viewer (z after the turn, so a shape turned round
+    never puts the far side on top)."""
     g = geom(i)
     n = g["n"]
     P, div4, pd = np.empty((n, 3)), np.empty(n), np.empty(n)
-    for a, b, j, spin in g.get("layers") or [(0, n, i, 1.0)]:
-        la = view_angles(j, ang, flat)
-        if spin != 1.0:
-            la = [float(x) * spin for x in la]
-        V = g["V"][a:b] if "layers" in g else g["V"]
-        if body is not None and not is_3d(j):
-            V = V @ np.asarray(body).T
-        Pj, dj, wj = world_points(V, la, yaw, pitch, d4=d4)
+    for a, b, j, f, V in _parts(i):
+        Pj, dj, wj = turned_points(V, spin(f, is_3d(j)), turn, d4)
         if is_3d(j):
-            wj = view_depth(V, la, yaw, pitch, d4=d4)   # as shape_view's depth cue
+            wj = Pj[:, 2].copy()
         if "layers" not in g:
             return Pj, dj, wj
         P[a:b], div4[a:b], pd[a:b] = Pj, dj, wj
     return P, div4, pd
+
+
+def shape_view(i: int, spin, turn=None, d4: float = 2.6, w: int = 1200, h: int = 800
+               ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """`shape_world` through project_h's 3D divide: (px, py, pd, wc) in
+    logical pixels of a (w, h) picture, wc the two divisors' product."""
+    P, div4, pd = shape_world(i, spin, turn, d4)
+    div3 = CAM3 - P[:, 2] * 0.9
+    k2 = CAM3 / div3
+    scale = min(w, h) * 0.30
+    return w / 2 + P[:, 0] * k2 * scale, h / 2 - P[:, 1] * k2 * scale, pd, div4 * div3
+
+
+def angles_spin(ang):
+    """A `shape_world` spin of plane angles `ang`: every part at
+    `rot_matrix` of its fraction of them, a 3D part's W planes left out
+    (`view_angles`) — the angle form's turn, for tools and tests that pose
+    a shape by angles."""
+    return lambda f, flat: rot_matrix([float(a) * f for a in
+                                       (list(ang[:3]) + [0.0] * 3 if flat else ang)])
 
 
 # ----------------------------------------------------------- volume ratio

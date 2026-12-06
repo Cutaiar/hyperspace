@@ -44,7 +44,7 @@ def _view(name: str, spin: bool = False, **kw) -> ShapeState:
 def _zoomed_view(zoom: float = 1.0, name: str = "Sierpinski tetrahedron") -> ShapeState:
     s = ShapeState.at(form=geometry.shape_index(name), zoom=zoom)
     s.ang = [0.3, 0.7, 1.1, 0.0, 0.0, 0.0]
-    s.yaw, s.pitch = 0.4, 0.25
+    s.orientation = ShapeState.at(yaw=0.4, pitch=0.25).orientation
     return s
 
 
@@ -99,7 +99,7 @@ def _frame_reg(s, reg, dt: float) -> None:
     reg.apply()
     s.integrate(dt)
     app._space(SimpleNamespace(view=_deck(s), world=None), reg)
-    s.reroot(reg, None, dt)
+    s.reroot(reg, None, dt, sid="shape.1")
 
 
 def _long_dive(name: str, levels: int, rate: float = 2.0, dt: float = 0.1,
@@ -219,7 +219,8 @@ def test_a_crossing_out_goes_by_the_centred_pose(monkeypatch):
         reg["shape.1.scale"].set(reg["shape.1.scale"].base * 1.03)
         _frame_reg(s, reg, 1 / 60)
     assert not s.dive.path and fractal.about_middle(s)
-    s.yaw += 0.2                                     # an orbit frame: the pivot is pending
+    r = s.orientation
+    s.orientation = [r[0], r[1] + 0.2, r[2]]         # an orbit frame: the pivot is pending
     raw = list(s.pan)
     # the uncentred pose fits the box (wants out), the centred one does not
     monkeypatch.setattr(fractal, "wants_inside", lambda v, box, off=None: list(v.pan) != raw)
@@ -253,7 +254,7 @@ def test_a_dive_reroots_without_moving_a_point_and_the_zoom_stays_under_z_in(nam
         reg["shape.1.scale"].scale(1.05)
         reg.apply()
         s.integrate(1 / 60)
-        s.reroot(reg)
+        s.reroot(reg, sid="shape.1")
         assert s.zoom < fractal.Z_IN
         assert reg["shape.1.scale"].base == s.zoom
         assert max(abs(s.pan[0]), abs(s.pan[1])) < 11.0
@@ -356,7 +357,7 @@ def test_a_reroot_then_a_source_letting_go_keeps_the_picture(pid):
     for _ in range(2):
         p.modulate(0.0)
         p.apply()
-    fractal.step(s, reg)
+    fractal.step(s, reg, sid="shape.1")
     assert s.dive.path
     zoom, pan = s.zoom, list(s.pan)
     p.apply()                                       # no source this frame: let go
@@ -375,7 +376,7 @@ def test_a_reroot_under_modulation_lands_once(pid):
     for _ in range(2):                              # held by a zero-valued source
         p.modulate(0.0)
         p.apply()
-    fractal.step(s, reg)
+    fractal.step(s, reg, sid="shape.1")
     assert s.dive.path
     zoom, pan = s.zoom, list(s.pan)
     for _ in range(3):
@@ -438,7 +439,7 @@ def test_a_wheel_notch_that_takes_the_view_back_outside_holds_the_middle():
         reg.apply()
         s.integrate(1 / 60)
         app._space(h, reg)
-        s.reroot(reg, None, 1 / 60)
+        s.reroot(reg, None, 1 / 60, sid="shape.1")
         out += 1
     assert not s.dive.inside and poi.DEFAULT_BOX is not None
     # about the middle (× zoom ratio), then eased home as at the top any
@@ -577,7 +578,7 @@ def test_nothing_jumps_going_in_down_and_out(name, pose):
 def test_reset_and_to_the_top_leave_the_dive():
     s = _zoomed_view(fractal.Z_IN * 9)
     reg = _reg(s)
-    s.reroot(reg)
+    s.reroot(reg, sid="shape.1")
     assert s.dive.path
     reg["shape.1.reset"].fire()
     assert not s.dive.path and s.zoom == 1.0
@@ -586,11 +587,11 @@ def test_reset_and_to_the_top_leave_the_dive():
     reg = _reg(s)
     for _ in range(40):
         s.zoom *= 1.15
-        fractal.step(s, reg)
+        fractal.step(s, reg, sid="shape.1")
     assert s.dive.path
-    yaw = s.yaw
+    turn = s.orientation
     reg["shape.1.frac_top"].fire()
-    assert not s.dive.path and s.zoom == 1.0 and list(s.pan) == [0.0, 0.0] and s.yaw == yaw
+    assert not s.dive.path and s.zoom == 1.0 and list(s.pan) == [0.0, 0.0] and s.orientation == turn
 
 
 def test_the_dive_rate_is_a_param_a_route_drives():
@@ -605,7 +606,7 @@ def test_the_dive_rate_is_a_param_a_route_drives():
         reg.apply()
         s.integrate(0.1)
         app._space(SimpleNamespace(view=_deck(s), world=None), None)
-        s.reroot(reg, None, 0.1)
+        s.reroot(reg, None, 0.1, sid="shape.1")
         assert reg["shape.1.scale"].base == pytest.approx(s.zoom)
     assert s.frac_dive == pytest.approx(1.0) and abs(len(s.dive.path) - 6) <= 1
 

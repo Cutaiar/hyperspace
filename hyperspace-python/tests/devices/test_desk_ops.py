@@ -170,10 +170,10 @@ def test_relative_step_and_pitch_bend_ops(rig):
     assert rig.control.selb == 0  # clamps at the first band
     push(rig, note(apc40.N_RIGHT))
     assert rig.control.selb == 1
-    rig.midi.table.bind(Binding("pitch:0", "shape.1.pitch", "abs", pickup=False))
+    rig.midi.table.bind(Binding("pitch:0", "shape.1.orientation.x", "abs", pickup=False))
     rig.inp.queue.append(mido.Message("pitchwheel", channel=0, pitch=8191))
     rig.midi.poll()
-    assert rig.reg["shape.1.pitch"].norm == pytest.approx(1.0, abs=1e-3)
+    assert rig.reg["shape.1.orientation.x"].norm == pytest.approx(1.0, abs=1e-3)
 
 
 def test_note_toggles_and_triggers_act_on_the_press(rig):
@@ -186,9 +186,9 @@ def test_note_toggles_and_triggers_act_on_the_press(rig):
     assert not shape_of(rig.view).faces
     last = [m for m in rig.out.sent if m.type == "note_on" and m.note == apc40.N_SCENE[2]][-1]
     assert last.velocity == 0
-    shape_of(rig.view).yaw = 1.0
+    shape_of(rig.view).orientation = [0.0, 1.0, 0.0]
     push(rig, note(apc40.N_SCENE[4]))
-    assert shape_of(rig.view).yaw == 0.0
+    assert shape_of(rig.view).orientation[1] == 0.0
     lit = [m for m in rig.out.sent if m.type == "note_on" and m.note == apc40.N_SCENE[4]]
     assert lit[-1].velocity == 1
     push(rig, note(apc40.N_SCENE[4], 0))

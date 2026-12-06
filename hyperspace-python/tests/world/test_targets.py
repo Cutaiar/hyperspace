@@ -54,10 +54,11 @@ def _reg(*nodes: str) -> _Reg:
 
 
 def test_the_pose_params_of_a_node_are_read_off_its_kind():
-    assert W.pose_ids("shape.2") == {"x": "shape.2.position.x", "y": "shape.2.position.y",
-                                     "scale": "shape.2.scale", "yaw": "shape.2.yaw",
-                                     "pitch": "shape.2.pitch"}
-    assert W.pose_ids("cloud.1")["x"] == "cloud.1.pan.x"
+    assert W.pose_ids("shape.2") == {
+        "x": "shape.2.position.x", "y": "shape.2.position.y", "z": "shape.2.position.z",
+        "rx": "shape.2.orientation.x", "ry": "shape.2.orientation.y",
+        "rz": "shape.2.orientation.z", "scale": "shape.2.scale"}
+    assert W.pose_ids("cloud.1")["x"] == "cloud.1.position.x"
     assert W.pose_ids("camera.1") is None and W.pose_ids("hands.1") is None
 
 
@@ -66,11 +67,11 @@ def test_the_poi_moves_its_target_and_nothing_else():
     st = poi.PoiState(on=True, target="cloud.1")
     st.ball = [0.5, -1.0, poi.HANDLE]
     poi._write(st, reg)
-    assert reg["cloud.1.pan.x"].base == pytest.approx(0.5)
-    assert reg["cloud.1.pan.y"].base == pytest.approx(1.0)          # y down
+    assert reg["cloud.1.position.x"].base == pytest.approx(0.5)
+    assert reg["cloud.1.position.y"].base == pytest.approx(1.0)          # y down
     assert reg["shape.1.position.x"].base == 0.0 and reg["shape.1.position.y"].base == 0.0
     poi._release(st, reg)                                             # off: back where it was
-    assert reg["cloud.1.pan.x"].base == 0.0 and reg["cloud.1.pan.y"].base == 0.0
+    assert reg["cloud.1.position.x"].base == 0.0 and reg["cloud.1.position.y"].base == 0.0
     st.target = "camera.1"                                            # no pose params: nothing
     poi._write(st, reg)
     assert all(p.base in (0.0, 1.0) for p in reg.values())
@@ -84,9 +85,9 @@ def test_the_totems_tilt_moves_its_target():
     motion.roll = 20.0
     for _ in range(60):
         totem._pan(st, motion, reg, 1 / 60)
-    assert reg["cloud.2.pan.x"].base > 0.0 and reg["shape.1.position.x"].base == 0.0
+    assert reg["cloud.2.position.x"].base > 0.0 and reg["shape.1.position.x"].base == 0.0
     totem._give_back_pan(st, reg)
-    assert reg["cloud.2.pan.x"].base == pytest.approx(0.0, abs=1e-12)
+    assert reg["cloud.2.position.x"].base == pytest.approx(0.0, abs=1e-12)
 
 
 def test_the_sticks_turn_their_target_and_skip_what_it_has_not():
@@ -94,19 +95,20 @@ def test_the_sticks_turn_their_target_and_skip_what_it_has_not():
     pad = NS(on=True, axis=lambda ax: 0.5, trigger=lambda ax: 0.5, lanes=lambda: None)
     router = NS(claimed=lambda scheme: (), felt=lambda *a: None)
     gamepad.steer(pad, router, reg, 0.1, target="cloud.1")           # a cloud has no spin
-    assert reg["cloud.1.yaw"].base != 0.0 and reg["cloud.1.pitch"].base != 0.0
+    assert reg["cloud.1.orientation.y"].base != 0.0 and reg["cloud.1.orientation.x"].base != 0.0
     assert reg["cloud.1.scale"].base != 1.0
-    assert reg["shape.1.yaw"].base == 0.0 and reg["shape.1.scale"].base == 1.0
+    assert reg["shape.1.orientation.y"].base == 0.0 and reg["shape.1.scale"].base == 1.0
 
 
 def test_the_mouse_binds_its_targets_pose_params():
     reg = _reg("shape.1", "cloud.3")
     view = ViewState(nodes={"shape.1": ShapeState(), "cloud.3": CloudState()})
     m = app.Mouse(None, reg, view, target="cloud.3")
-    assert (m.yaw, m.pitch, m.zoom, m.pan_x, m.pan_y) == tuple(
-        reg[f"cloud.3.{k}"] for k in ("yaw", "pitch", "scale", "pan.x", "pan.y"))
+    assert (*m.turn, m.zoom, m.pan_x, m.pan_y) == tuple(
+        reg[f"cloud.3.{k}"] for k in ("orientation.x", "orientation.y", "orientation.z",
+                                      "scale", "position.x", "position.y"))
     none = app.Mouse(None, reg, view, target="camera.1")
-    assert none.yaw is None and none.zoom is None
+    assert none.turn is None and none.zoom is None
 
 
 def test_the_grip_holds_its_target_and_a_new_target_sends_the_old_one_home():

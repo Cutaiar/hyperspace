@@ -150,7 +150,7 @@ def shot(ctx, r, eye_fov):
         sh.lines = sh.points = sh.faces = False
     s.nodes["camera.1"] = CameraState(fov=eye_fov)
     cam = rgraph.Wire("camera.1", "scene.camera")
-    if r.wiring.wired and cam not in r.wiring.wires:     # the scene seen through it
+    if cam not in r.wiring.wires:     # the scene seen through it
         r.wiring = replace(r.wiring, wires=(cam, *r.wiring.wires))
     vs = views(ctx, O.Switches())
     for k in range(4):

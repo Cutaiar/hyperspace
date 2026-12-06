@@ -450,7 +450,7 @@ def test_an_untouched_loadable_saves_as_6_with_every_value(app, tmp_path):
     assert doc["values"] == {k: v for k, v in every.items() if not k.startswith("mod.")
                              and not k.startswith("grip.")
                              # (a fractal's settings are its `fractal` key's)
-                             and k not in loadable.FRACTAL_PIDS
+                             and not loadable.is_fractal_id(k)
                              and schema.effect_of(k) in (None, *held)}
     assert "seq.run" not in doc["values"] and _new_ids(doc)
     path = app.loaded_patch.save_as("plain")

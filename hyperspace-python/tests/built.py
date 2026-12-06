@@ -60,9 +60,9 @@ def modulated(name: str = "MODULATED") -> dict:
       onto `shape.1.speed`.
     """
     wires = [{"from": "shape.1", "to": "scene.geometry"},
-             {"from": "scene", "to": "acid.1.image"},
-             {"from": "acid.1", "to": "palette.1.image"},
-             {"from": "palette.1", "to": "output.all.image"},
+             {"from": "scene", "to": "acid.1.slot.1.image"},
+             {"from": "acid.1.slot.1", "to": "palette.1.slot.1.image"},
+             {"from": "palette.1.slot.1", "to": "output.all.image"},
              {"from": "pattern.1", "to": "shape.1.faces"},
              {"from": "hands.1", "to": "hands.1.layer.hands"},
              {"from": "hands.1.layer", "to": "output.all.hands"}]

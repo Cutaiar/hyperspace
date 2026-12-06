@@ -51,30 +51,30 @@ def _fifteen():
 
 def test_a_fifteen_names_every_effect_node_its_params_and_its_slots_by_the_rule():
     out = M.forward(_fifteen(), {}).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/24"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/25"
     sec = out["graph"]
     # an entry names no node; hands 1, every old frame's, is given its own
     # and the scene its camera (`cameraids`)
     assert sec["nodes"] == [{"kind": "hands"}, *_fifteen()["graph"]["nodes"], {"kind": "camera"}]
     assert [(w["from"], w["to"]) for w in sec["wires"]] == [
-        ("camera.1", "scene.camera"), ("shape.1", "scene.geometry"), ("scene", "acid.1.image"), ("acid.1", "wobble.1.image"),
-        ("line.1", "wobble.1.amount"), ("wobble.1", "acid.2.image"),
-        ("acid.2", "output.all.image"), ("scene", "acid.1.slot.2.image"),
+        ("camera.1", "scene.camera"), ("shape.1", "scene.geometry"), ("scene", "acid.1.slot.1.image"), ("acid.1.slot.1", "wobble.1.slot.1.image"),
+        ("line.1.slot.1", "wobble.1.amount"), ("wobble.1.slot.1", "acid.2.slot.1.image"),
+        ("acid.2.slot.1", "output.all.image"), ("scene", "acid.1.slot.2.image"),
         ("acid.1.slot.2", "output.2.image")]
     assert sec["wires"][4]["depth"] == 0.5
-    assert sec["keys"] == ["acid.1", "acid.1.slot.2"]
-    assert out["values"] == {"acid.1.mix": 0.5, "acid.2.twist": 1.5, "acid.1.key.soft": 0.2,
+    assert sec["keys"] == ["acid.1.slot.1", "acid.1.slot.2"]
+    assert out["values"] == {"acid.1.mix": 0.5, "acid.2.twist": 1.5, "acid.1.slot.1.key.soft": 0.2,
                              "acid.1.slot.2.key.level": 0.3, "shape.1.face_map": 1,
                              "shape.1.speed": 0.4}
     assert out["routes"][0]["target"] == "wobble.1.amount"
     assert out["desk"][0]["target"] == "acid.2.speed"
     assert out["macros"]["macro.1"]["subs"][0]["base"] == "acid.1.mix"
     assert out["layout"] == {"render:acid.1": [1, 2], "render:acid.2": [3, 4],
-                             "rin:wobble.1/image": [0, 0]}
+                             "rin:wobble.1.slot.1/image": [0, 0]}
     assert out["groups"][0]["nodes"] == ["render:acid.1", "render:wobble.1"]
     spec = G.read_graph(sec, effects=set(FxState().files))
     assert spec.notes == ()
-    assert [s.name for s in spec.slots] == ["acid.1.slot.2"]
+    assert [s.name for s in spec.slots] == ["acid.1.slot.1", "acid.1.slot.2", "acid.2.slot.1"]
     assert spec.effect_names() == {"acid.1", "acid.2", "wobble.1", "line.1"}
     # a fixed point: a current file comes back as it is, and the step is idempotent
     assert M.forward(out, {}).doc == out
@@ -101,7 +101,7 @@ def test_the_app_reads_no_fifteen_and_no_bare_effect_or_fx_id():
 def test_whose_param_an_effects_is_is_read_off_its_id():
     assert view.node_owner("acid.1.mix") == "acid.1" and is_node_param("acid.1.mix")
     assert view.node_owner("acid.12.twist") == "acid.12"
-    assert view.node_owner("acid.1.key.level") == "acid.1"
+    assert view.node_owner("acid.1.slot.1.key.level") == "acid.1.slot.1"
     assert view.node_owner("acid.1.slot.2.key.level") == "acid.1.slot.2"
     for other in ("band.1.f", "lfo.1.rate", "hands.smooth", "seq.1.1", "fx.face_map",
                   "teapot.1.mix"):
@@ -121,21 +121,21 @@ def test_a_patch_six_lifts_its_effects_and_spawns_beside_a_hosts_acid():
                       "was": "output.all.image"}],
            "layout": {"render:acid": [0, 0]}}
     out = fragments.forward(doc)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/15"
-    assert out["wires"] == [{"from": "acid.1", "to": "wobble.1.image"}]
-    assert out["keys"] == ["acid.1"]
-    assert out["values"] == {"acid.1.mix": 0.5, "acid.1.key.level": 0.2,
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/16"
+    assert out["wires"] == [{"from": "acid.1.slot.1", "to": "wobble.1.slot.1.image"}]
+    assert out["keys"] == ["acid.1.slot.1"]
+    assert out["values"] == {"acid.1.mix": 0.5, "acid.1.slot.1.key.level": 0.2,
                              "wobble.1.amount": 0.1}
     assert out["routes"][0]["target"] == "acid.1.speed"
-    assert [p.get("to") or p.get("from") for p in out["ports"]] == ["acid.1.image", "wobble.1"]
+    assert [p.get("to") or p.get("from") for p in out["ports"]] == ["acid.1.slot.1.image", "wobble.1.slot.1"]
     assert out["layout"] == {"render:acid.1": [0, 0]}
     assert patches.check(out) == []
     assert fragments.forward(out) == out
     landing = patches.spawn(out, patches.Host(names=frozenset({"acid.1"})))
     assert landing.refusal is None
-    assert landing.values == {"acid.2.mix": 0.5, "acid.2.key.level": 0.2,
+    assert landing.values == {"acid.2.mix": 0.5, "acid.2.slot.1.key.level": 0.2,
                               "wobble.1.amount": 0.1}
-    assert {(w["from"], w["to"]) for w in landing.wires} == {("acid.2", "wobble.1.image")}
+    assert {(w["from"], w["to"]) for w in landing.wires} == {("acid.2.slot.1", "wobble.1.slot.1.image")}
 
 
 def test_a_bindings_five_moves_its_effect_ids_and_nothing_else():
@@ -146,7 +146,7 @@ def test_a_bindings_five_moves_its_effect_ids_and_nothing_else():
                          {"source": "key:F10", "target": "tempo.tap", "op": "fire"}]}
     assert "tools/migrate_library.py" in routing.refusal(five)
     out, notes = B.migrate(five)
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/14"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/15"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [
         ("key:F9", "acid.1.on"), ("param:acid.2.mix", "bridge:4"), ("key:F10", "tempo.tap")]
     assert out["units"] == {"fx.depth": "taper"}
@@ -212,12 +212,12 @@ def test_a_patch_inlet_fed_by_a_numbered_effect_wires_as_saved_after_the_lift(tm
                      {"id": "in2", "type": "image", "to": "wobble.aux", "was": "acid"}]}
     ports = fragments.forward(six)["ports"]
     assert [(p.get("to") or p.get("from"), p["was"]) for p in ports] == [
-        ("wobble.1.image", "acid.2"), ("wobble.1", "acid.2.image"), ("wobble.1.aux", "acid.1")]
-    rig, e, _ = free_rig(tmp_path, ("scene", "acid.2.image"), ("acid.2", "output.all.image"),
+        ("wobble.1.slot.1.image", "acid.2.slot.1"), ("wobble.1.slot.1", "acid.2.slot.1.image"), ("wobble.1.slot.1.aux", "acid.1.slot.1")]
+    rig, e, _ = free_rig(tmp_path, ("scene", "acid.2.slot.1.image"), ("acid.2.slot.1", "output.all.image"),
                          nodes=[{"kind": "effect", "file": "acid", "instance": 2},
                                 {"kind": "effect", "file": "wobble"}])
     e.loaded_patch = NS(groups=[{"id": "group.1", "name": "p", "nodes": ["render:wobble.1"],
                                  "ports": ports[:1]}], layout={})
     assert e.wire_as_saved("group.1") is None
-    assert ("acid.2", "wobble.1.image") in {(w.src, w.dst)
+    assert ("acid.2.slot.1", "wobble.1.slot.1.image") in {(w.src, w.dst)
                                             for w in rig.loaded_patch.graph.spec.wires}

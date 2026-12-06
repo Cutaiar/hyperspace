@@ -616,7 +616,7 @@ def test_a_hot_reload_keeps_every_shape_and_pattern_nodes_state_and_pictures(
             (id(r.face_pics), "render", "FaceTargets"),
             (id(r.pattern_pics), "render", "FaceTargets"),
             *((id(p), "render", "FaceTarget") for p in pics)} <= got
-    deck.reg["shape.2.yaw"].set(0.3)
+    deck.reg["shape.2.orientation.y"].set(0.3)
     mod = sys.modules["hyperspace.view"]
     copy = tmp_path / "view.py"
     src = (PKG / "view.py").read_text()
@@ -641,7 +641,7 @@ def test_a_hot_reload_keeps_every_shape_and_pattern_nodes_state_and_pictures(
         fresh = sys.modules["hyperspace.view"]
         assert deck.view.nodes["shape.2"] is shape and type(shape) is fresh.ShapeState
         assert deck.view.nodes["pattern.2"] is pattern and type(pattern) is fresh.PatternState
-        assert shape.yaw == 0.3
+        assert shape.orientation[1] == 0.3
         deck.reg["shape.2.form"].set(5)
         deck.reg["pattern.2.mix"].set(0.25)
         assert shape.form == 5 and pattern.mix == 0.25      # …and their params still write them
@@ -715,7 +715,7 @@ def test_a_save_of_view_py_keeps_the_shapes_state_its_params_write(tmp_path, mon
     deck = r.deck
     shape = deck.view.nodes[viewmod.SHAPE]
     assert ("view", "ShapeState") in {(m, c) for o, m, c in deck.targets() if o is shape}
-    deck.reg["shape.1.yaw"].set(0.3)
+    deck.reg["shape.1.orientation.y"].set(0.3)
     deck.reg["shape.1.scale"].set(2.0)
     mod = sys.modules["hyperspace.view"]
     copy = tmp_path / "view.py"
@@ -740,9 +740,9 @@ def test_a_save_of_view_py_keeps_the_shapes_state_its_params_write(tmp_path, mon
         assert hot.poll(now=1.0) and hot.error == "", hot.error
         fresh = sys.modules["hyperspace.view"]
         assert deck.view.nodes[viewmod.SHAPE] is shape and type(shape) is fresh.ShapeState
-        assert shape.yaw == 0.3 and shape.zoom == 2.0
+        assert shape.orientation[1] == 0.3 and shape.zoom == 2.0
         deck.reg["shape.1.position.x"].set(0.5)
-        assert shape.pan == [0.5, 0.0] and shape.yaw == 0.3
+        assert shape.pan == [0.5, 0.0] and shape.orientation[1] == 0.3
         deck.reg["shape.1.plane.XY"].set(True)
         before = shape.ang[0]
         deck.view.integrate(0.5)

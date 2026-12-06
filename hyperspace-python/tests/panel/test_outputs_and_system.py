@@ -72,7 +72,7 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
     assert any("projector" in s and "screen 2 is not connected" in s for s in drawn)
     assert len([s for s in drawn if s.startswith("shows: as All")]) == 3
     # black_outputs answers fresh over everything an output is made of
-    wired = Wiring(wires=(Wire("scene", "output.all.image"),), wired=True)
+    wired = Wiring(wires=(Wire("scene", "output.all.image"),))
     sw, other = (NS(picture=True, hands=True, dim=1.0) for _ in range(2))
     st = NS(fx=False, hand=False, master=1.0, wiring=wired, cuts=BusCuts())
     p = object.__new__(ui.Panel)
@@ -102,7 +102,7 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
     assert black() == [2]
     st.cuts, st.wiring = BusCuts(), EMPTY             # another patch
     assert black() == [1, 2]
-    st.wiring = Wiring(wires=(Wire("hands.1.layer", "output.all.hands"),), wired=True)
+    st.wiring = Wiring(wires=(Wire("hands.1.layer", "output.all.hands"),))
     assert black() == [1, 2]
     st.hand = True
     assert black() == []

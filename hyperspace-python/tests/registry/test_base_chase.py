@@ -281,7 +281,7 @@ def test_the_hold_reaches_continuous_modulatable_patch_params_and_new_ones(reg):
     meta_reg = build_meta(Control(audio), audio)
     deck = build_patch(ViewState(), meta_reg=meta_reg)
     reached = {p.id for p in deck if chase_reaches(p)}
-    assert "shape.1.bright" in reached and "shape.1.rate.XY" in reached and "shape.1.yaw" in reached
+    assert "shape.1.bright" in reached and "shape.1.rate.XY" in reached and "shape.1.orientation.y" in reached
     for p in deck:
         if p.id in reached:
             assert p.modulatable and p.kind.value == "continuous"

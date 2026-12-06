@@ -120,7 +120,7 @@ def _cut_frame(ctx, wires, nodes, delay=False):
     r.fx.state.values["plasma.1"].update(on=True, level=0.0)
     if delay:
         r.fx.state.values["trail.1"].update(on=True, level=1.0, fade=10.0)
-    s = ViewState(nodes={SHAPE: ShapeState(form=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], faces=True),
+    s = ViewState(nodes={SHAPE: ShapeState.at(form=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], faces=True),
                          "cut.1": CutState(amount=1.0, invert=True)})
     if delay:
         s.nodes["delay.1"] = DelayState(depth=4)
@@ -145,20 +145,20 @@ def test_a_keyed_picture_keeps_its_alpha_through_an_effect(ctx):
     assert not r.fx.compile_all()
     nodes = [{"kind": "composite"}, {"kind": "effect", "file": "testcard"},
              {"kind": "effect", "file": "fade"}]
-    wires = (("channel.a", "composite.1.under"), ("channel.a", "testcard.1.image"),
-             ("testcard.1", "fade.1.image"), ("fade.1", "composite.1.over"),
+    wires = (("channel.a", "composite.1.under"), ("channel.a", "testcard.1.slot.1.image"),
+             ("testcard.1.slot.1", "fade.1.slot.1.image"), ("fade.1.slot.1", "composite.1.over"),
              ("composite.1", "output.all.image"))
 
     def red(keys):
         r.wiring = G.read_graph(_section(keys, wires, nodes)).wiring()
         # (level 0.2: the card's dark-grey ground, ~0.08, all clear)
         s = view.ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False),
-                                  "testcard.1.key": view.KeyState(level=0.2)})
+                                  "testcard.1.slot.1.key": view.KeyState(level=0.2)})
         (pic,) = _draw(ctx, r, s, size=(96, 64), frames=2)
         return ((pic[..., 0] > 200) & (pic[..., 1] < 60) & (pic[..., 2] < 60)).mean()
 
     assert red(None) < 0.05                       # the card covers the channel
-    assert red(["testcard.1"]) > 0.3                # keyed: the channel shows through
+    assert red(["testcard.1.slot.1"]) > 0.3                # keyed: the channel shows through
 
 
 @pytest.mark.slow
@@ -167,9 +167,9 @@ def test_a_trail_cut_by_the_cover_under_an_effect_is_drawn(ctx):
     after (Plasma at level 0: the picture as it is)."""
     nodes = [{"kind": "effect", "file": "plasma"}, {"kind": "effect", "file": "trail"},
              {"kind": "delay"}, {"kind": "cut"}, {"kind": "composite", "blend": "add"}]
-    base = [{"from": "scene", "to": "composite.1.under"}, {"from": "composite.1", "to": "plasma.1.image"},
-            {"from": "plasma.1", "to": "output.all.image"}, {"from": "scene", "to": "delay.1.image"},
-            {"from": "delay.1", "to": "trail.1.stack"}, {"from": "trail.1", "to": "cut.1.image"},
+    base = [{"from": "scene", "to": "composite.1.under"}, {"from": "composite.1", "to": "plasma.1.slot.1.image"},
+            {"from": "plasma.1.slot.1", "to": "output.all.image"}, {"from": "scene", "to": "delay.1.image"},
+            {"from": "delay.1", "to": "trail.1.slot.1.stack"}, {"from": "trail.1.slot.1", "to": "cut.1.image"},
             {"from": "cut.1", "to": "composite.1.over"}]
     alone = _cut_frame(ctx, base, nodes, delay=True)
     with_cover = _cut_frame(ctx, [*base, {"from": "scene.cover", "to": "cut.1.mask"}], nodes,
@@ -183,8 +183,8 @@ def test_a_trail_cut_by_the_cover_under_an_effect_is_drawn(ctx):
 def test_a_cut_by_the_cover_leaves_the_frame_drawn(ctx):
     nodes = [{"kind": "effect", "file": "plasma"}, {"kind": "cut"},
              {"kind": "composite", "blend": "add"}]
-    base = [{"from": "scene", "to": "composite.1.under"}, {"from": "composite.1", "to": "plasma.1.image"},
-            {"from": "plasma.1", "to": "output.all.image"}]
+    base = [{"from": "scene", "to": "composite.1.under"}, {"from": "composite.1", "to": "plasma.1.slot.1.image"},
+            {"from": "plasma.1.slot.1", "to": "output.all.image"}]
     cut = [{"from": "scene", "to": "cut.1.image"}, {"from": "scene.cover", "to": "cut.1.mask"},
            {"from": "cut.1", "to": "composite.1.over"}]
     alone = _cut_frame(ctx, base, nodes)
@@ -208,7 +208,7 @@ def test_a_keyed_effect_lets_the_scene_through_its_black(ctx):
     assert not r.fx.compile_all()
     nodes = [{"kind": "composite"}, {"kind": "effect", "file": "testcard"}]
     wires = (("shape.1", "scene.geometry"), ("scene", "composite.1.under"),
-             ("scene", "testcard.1.image"), ("testcard.1", "composite.1.over"),
+             ("scene", "testcard.1.slot.1.image"), ("testcard.1.slot.1", "composite.1.over"),
              ("composite.1", "output.all.image"))
 
     def drawn(keys):
@@ -220,8 +220,8 @@ def test_a_keyed_effect_lets_the_scene_through_its_black(ctx):
         return int(((pic[..., :3] > 40).all(-1) & (pic[..., :3].std(-1) < 30)).sum())
 
     covered = drawn(None)
-    clear = drawn(["testcard.1"])
-    assert "testcard.1(key)" in [n.name for n in r._graph.order]
+    clear = drawn(["testcard.1.slot.1"])
+    assert "testcard.1.slot.1(key)" in [n.name for n in r._graph.order]
     assert (clear != covered).any()
     assert shape_pixels(clear) > shape_pixels(covered), (shape_pixels(clear),
                                                          shape_pixels(covered))

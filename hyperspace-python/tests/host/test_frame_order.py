@@ -102,7 +102,8 @@ def test_the_sticks_and_depth_ride_write_camera_bases_between_the_key_rows_and_t
     app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
     i = log.index
     assert app.gamepad.W_PLANES == ("XW", "YW", "ZW")
-    writers = ["shape.1.depth4.nudge", "shape.1.yaw.nudge", "shape.1.pitch.nudge", "shape.1.scale.scale",
+    writers = ["shape.1.depth4.nudge", "shape.1.orientation.x.set", "shape.1.orientation.y.set",
+               "shape.1.orientation.z.set", "shape.1.scale.scale",
                *(f"shape.1.rate.{p}.nudge" for p in app.gamepad.W_PLANES)]
     for w in writers:
         assert i("router.keys") < i(w) < i("router.follow_macros"), w
@@ -228,7 +229,7 @@ def test_the_off_air_deck_runs_after_the_on_air_deck_and_its_raise_costs_nothing
         router=SimpleNamespace(modulate=boom, follow_macros=lambda: calls.append("off.macros")),
         reg=SimpleNamespace(apply=lambda: calls.append("off.apply")),
         view=SimpleNamespace(integrate=lambda dt: calls.append("off.integrate"), nodes={
-            SHAPE: SimpleNamespace(reroot=lambda reg, off=None, dt=0.0, eye=None:
+            SHAPE: SimpleNamespace(reroot=lambda reg, off=None, dt=0.0, eye=None, sid=None:
                                    calls.append("off.reroot"))}))]
     assert app.frame(h, now=1.0, dt=DT, fps=60.0) is False      # said, the frame goes on
     assert calls == ["off.macros", "on.modulate", "on.apply", "off.modulate", "off.integrate",

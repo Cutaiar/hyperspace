@@ -36,13 +36,12 @@ class Shows:
 
 def section(src: Any = None) -> dict:
     """`src` as a wired frame's section: None (the factory look,
-    `frame_runs.section()`), a section dict, a `GraphSpec`, or a wired
+    `frame_runs.section()`), a section dict, a `GraphSpec`, or a
     `Wiring` (as a renderer holds it: its wires, its hands and composites,
     an effect's slots on its entry)."""
     if src is None:
         return frame_runs.section()
     if isinstance(src, G.Wiring):
-        assert src.wired, "a renderer's wiring is a wired frame"
         most: dict[str, int] = {}
         for x in src.slots:
             most[x.effect] = max(most.get(x.effect, 1), x.k)
@@ -52,7 +51,7 @@ def section(src: Any = None) -> dict:
             effects=tuple(G.EffectAt(*G.split_instance(e), slots=k)
                           for e, k in sorted(most.items())),
             others=tuple(("composite", c) for c in src.composites),
-            wires=tuple(src.wires), keys=tuple(src.keys), wired=True).to_json()
+            wires=tuple(src.wires), keys=tuple(src.keys)).to_json()
     if isinstance(src, G.GraphSpec):
         return src.to_json()
     assert src.get(G.FRAME_KEY) == G.WIRED_FRAME, src

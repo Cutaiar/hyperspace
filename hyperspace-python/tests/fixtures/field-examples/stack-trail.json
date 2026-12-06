@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/24",
+ "schema": "hyperspace.loadable/25",
  "name": "stack-trail",
  "note": "A tracer: a delay keeps 16 frames of the shape, one every 1/30 s, and Trail lays them by age — each halving in Fade seconds — added over the shape now.",
  "graph": {"frame": "wired",
@@ -18,8 +18,8 @@
   {"from": "hands.1.layer", "to": "output.all.hands"},
   {"from": "hands.1.layer", "to": "output.all.guide"},
   {"from": "scene", "to": "delay.1.image"},
-  {"from": "delay.1", "to": "trail.1.stack"},
-  {"from": "trail.1", "to": "composite.1.over"},
+  {"from": "delay.1", "to": "trail.1.slot.1.stack"},
+  {"from": "trail.1.slot.1", "to": "composite.1.over"},
   {"from": "scene", "to": "composite.1.under"},
   {"from": "composite.1", "to": "output.all.image"}
  ]},

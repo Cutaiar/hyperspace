@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/24",
+ "schema": "hyperspace.loadable/25",
  "name": "MACRO INTENSITY",
  "note": "One idea built three ways, to hear which is right (D1-D3; D4-D7 the scene knobs). 1 INTENSITY both: the music's grip and the resting glow and FX together. 2 INT DEPTH only how hard the music drives: silent, nothing moves. 3 INT SCENE only the resting look: spin, speed, glow and FX, the music's share unchanged. All rest at noon; turn one at a time and bring it back to noon (1 and 3 share glow and FX mix: the last one turned wins).",
  "values": {
@@ -124,8 +124,8 @@
   {"source": "cc:*:17", "target": "macro.2", "op": "abs", "feedback": "ring"},
   {"source": "cc:*:18", "target": "macro.3", "op": "abs", "feedback": "ring"},
   {"source": "cc:*:19", "target": "shape.1.depth4", "op": "abs", "feedback": "ring"},
-  {"source": "cc:*:20", "target": "shape.1.yaw", "op": "abs", "feedback": "ring"},
-  {"source": "cc:*:21", "target": "shape.1.pitch", "op": "abs", "feedback": "ring"},
+  {"source": "cc:*:20", "target": "shape.1.orientation.y", "op": "abs", "feedback": "ring"},
+  {"source": "cc:*:21", "target": "shape.1.orientation.x", "op": "abs", "feedback": "ring"},
   {"source": "cc:*:22", "target": "pattern.1.mode", "op": "abs", "feedback": "ring"}
  ],
  "macros": {
@@ -397,19 +397,19 @@
   {"kind": "camera"}
  ],
  "wires": [
-  {"from": "line.1", "to": "scale.1.image"},
-  {"from": "rings.1", "to": "scale.2.image"},
-  {"from": "scale.1", "to": "combine.1.image"},
-  {"from": "scale.2", "to": "combine.1.field"},
-  {"from": "combine.1", "to": "scale.3.image"},
-  {"from": "scale.3", "to": "hueturn.1.turn", "depth": 360.0},
+  {"from": "line.1.slot.1", "to": "scale.1.slot.1.image"},
+  {"from": "rings.1.slot.1", "to": "scale.2.slot.1.image"},
+  {"from": "scale.1.slot.1", "to": "combine.1.slot.1.image"},
+  {"from": "scale.2.slot.1", "to": "combine.1.slot.1.field"},
+  {"from": "combine.1.slot.1", "to": "scale.3.slot.1.image"},
+  {"from": "scale.3.slot.1", "to": "hueturn.1.turn", "depth": 360.0},
   {"from": "camera.1", "to": "scene.camera"},
   {"from": "shape.1", "to": "scene.geometry"},
-  {"from": "scene", "to": "zoomblur.1.image"},
-  {"from": "zoomblur.1", "to": "warp.1.image"},
-  {"from": "warp.1", "to": "deconverge.1.image"},
-  {"from": "deconverge.1", "to": "hueturn.1.image"},
-  {"from": "hueturn.1", "to": "output.all.image"},
+  {"from": "scene", "to": "zoomblur.1.slot.1.image"},
+  {"from": "zoomblur.1.slot.1", "to": "warp.1.slot.1.image"},
+  {"from": "warp.1.slot.1", "to": "deconverge.1.slot.1.image"},
+  {"from": "deconverge.1.slot.1", "to": "hueturn.1.slot.1.image"},
+  {"from": "hueturn.1.slot.1", "to": "output.all.image"},
   {"from": "hands.1.layer", "to": "output.all.hands"},
   {"from": "hands.1.layer", "to": "output.all.guide"},
   {"from": "pattern.1", "to": "shape.1.faces"},

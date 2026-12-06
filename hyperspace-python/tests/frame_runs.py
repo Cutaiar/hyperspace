@@ -25,6 +25,7 @@ DEFAULT_ORDER = 50
 def _chain(head: str, names: tuple[str, ...], end: str) -> list[tuple[str, str]]:
     out, at = [], head
     for n in names:
+        n = G.picture_of(n)             # (an effect node's picture is its slot 1's)
         out.append((at, f"{n}.image"))
         at = n
     out.append((at, end))
@@ -38,9 +39,9 @@ def _chain(head: str, names: tuple[str, ...], end: str) -> list[tuple[str, str]]
 TRAIL_NODES = ({"kind": "effect", "file": "fade"},
                {"kind": "resize"}, {"kind": "delay"}, {"kind": "effect", "file": "trail"},
                {"kind": "matte"}, {"kind": "cut"}, {"kind": "cut", "instance": 2})
-TRAIL_WIRES = (("scene", "fade.1.image"), ("fade.1", "resize.1.image"),
-               ("resize.1", "delay.1.image"), ("delay.1", "trail.1.stack"),
-               ("trail.1", "cut.1.image"), ("scene", "matte.1.image"),
+TRAIL_WIRES = (("scene", "fade.1.slot.1.image"), ("fade.1.slot.1", "resize.1.image"),
+               ("resize.1", "delay.1.image"), ("delay.1", "trail.1.slot.1.stack"),
+               ("trail.1.slot.1", "cut.1.image"), ("scene", "matte.1.image"),
                ("matte.1", "cut.1.mask"), ("cut.1", "cut.2.image"),
                ("scene.cover", "cut.2.mask"))
 
@@ -102,7 +103,7 @@ def section(*names: str, faces: tuple[str, ...] = (), scene_hands: tuple[int, ..
     sec = {G.FRAME_KEY: G.WIRED_FRAME, "nodes": nodes,
            "wires": [{"from": a, "to": b} for a, b in pairs]}
     if trail:
-        sec[G.KEYS_KEY] = ["fade.1"]
+        sec[G.KEYS_KEY] = ["fade.1.slot.1"]
     return sec
 
 

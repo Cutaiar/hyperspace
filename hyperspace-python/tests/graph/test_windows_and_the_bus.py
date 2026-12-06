@@ -49,8 +49,8 @@ def test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing(monkeypat
     shows = [Shows(), Shows(through=True), Shows(picture=False), Shows()]
     plain = graph(shows, effects=RUN)
     acid_2 = [{"kind": "effect", "file": "acid", "instance": 2}]
-    section = frame_runs.over(frame_runs.section(), ("scene", "acid.2.image"),
-                              ("acid.2", "output.2.image"), ("hands.1.layer", "output.4.hands"),
+    section = frame_runs.over(frame_runs.section(), ("scene", "acid.2.slot.1.image"),
+                              ("acid.2.slot.1", "output.2.image"), ("hands.1.layer", "output.4.hands"),
                               nodes=acid_2)
     assert G.read_graph(section, effects=FILES).notes == ()
     shown = frame_runs.over(section, ("ground", "output.2.hands"), ("ground", "output.2.guide"),
@@ -59,9 +59,9 @@ def test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing(monkeypat
 
     o2, o4 = g.nodes["output.2"], g.nodes["output.4"]
     end = o2.inputs["image"]
-    assert isinstance(end, G.Shown) and end.inputs["image"] is g.nodes["acid.2"]
-    assert g.nodes["acid.2"].inputs["image"] is g.nodes["scene"]
-    assert g.nodes["acid.2"].placed == "wire" and "acid.2" in g.placed_names
+    assert isinstance(end, G.Shown) and end.inputs["image"] is g.nodes["acid.2.slot.1"]
+    assert g.nodes["acid.2.slot.1"].inputs["image"] is g.nodes["scene"]
+    assert g.nodes["acid.2.slot.1"].placed == "wire" and "acid.2" in g.placed_names
     assert o2.inputs["hands"] is None and o2.inputs["readout"] is None
     assert (o4.inputs["hands"] is g.nodes["hands.1.layer"]
             and o4.inputs["readout"] is g.nodes["hands.1.layer"])
@@ -119,7 +119,7 @@ def test_a_wired_window_shows_its_picture_and_no_other_window_moves(ctx):
     _, (c1, _) = frame((), None)
     assert np.array_equal(a1, b1) and np.array_equal(a2, c1) and not np.array_equal(a1, a2)
     assert r.stats["chain_runs"] == 1 and r.stats["routes"][1] == ("shown(scene)", False)
-    assert r.stats["routes"][0] == ("shown(warp.1)", False)
+    assert r.stats["routes"][0] == ("shown(warp.1.slot.1)", False)
 
     # `hands-glass-only`: ghost in the scene, ghost.2 the layer, wired to
     # output 2's hands only — output 2 is output 1 plus hands 2 laid over

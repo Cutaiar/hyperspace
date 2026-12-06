@@ -27,7 +27,7 @@ from hyperspace.media.channels import MediaState
 from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
 from hyperspace.view import SHAPE, ShapeState
-from tools.migration import fragments
+from tools.migration import fragments, slotids
 from tools.migration import graphmigrate as GM
 
 # a fragment from before `/4`: the one the tool lifts, its retired words with it
@@ -81,7 +81,9 @@ def _wires(doc):
 
 
 def _reads(doc):
-    spec = G.read_graph(GM.todays_names(doc["graph"]), effects=set(FxState().specs))
+    # (the ladder's last step names each effect's picture by its slot 1)
+    today = slotids.document({"graph": GM.todays_names(doc["graph"])})["graph"]
+    spec = G.read_graph(today, effects=set(FxState().specs))
     assert not spec.notes, spec.notes
     return spec
 
@@ -179,9 +181,9 @@ def test_a_fragment_retires_its_look_back_and_its_ports():
                      {"name": "out", "from": "composite.1"}],
            "values": {"dream.echoes": 4}}
     got = fragments.forward(doc)
-    assert {"from": "trail.1", "to": "composite.1.over"} in got["wires"]
-    assert {"name": "in", "to": "fade.1.image"} in got["ports"]
-    assert got["values"]["delay.1.depth"] == 4 and got["keys"] == ["fade.1"]
+    assert {"from": "trail.1.slot.1", "to": "composite.1.over"} in got["wires"]
+    assert {"name": "in", "to": "fade.1.slot.1.image"} in got["ports"]
+    assert got["values"]["delay.1.depth"] == 4 and got["keys"] == ["fade.1.slot.1"]
 
 
 def test_a_fragment_with_no_dream_drops_a_desk_row_onto_the_hosts_dream():
@@ -284,7 +286,8 @@ def test_a_look_back_into_a_look_back_takes_the_first_ones_parts():
     wires = got["graph"]["wires"]
     assert not [w for w in wires if "lookback" in w["from"] or "lookback" in w["to"]], wires
     assert {"from": "trail.1", "to": "fade.2.image"} in wires
-    spec = G.read_graph(GM.todays_names(got["graph"]), effects={"fade", "trail"})
+    spec = G.read_graph(slotids.document({"graph": GM.todays_names(got["graph"])})["graph"],
+                        effects={"fade", "trail"})
     assert not spec.notes, spec.notes
 
 
@@ -354,6 +357,7 @@ def _migrated_dream(ctx, *, on=True, routes=(), source=None, value=0.125, frames
                                {"from": "colour.1", "to": "output.2.image"}]},
            "values": {"dream.on": on}, "routes": list(routes)}
     migrated_doc, _ = GM.dreams(old)
+    migrated_doc = slotids.document(migrated_doc)
     r = Renderer(ctx)
     r.ghost_of("hands.1").state.on = False
     spec = G.read_graph(migrated_doc["graph"], effects=set(FxState().specs))
@@ -680,7 +684,7 @@ def _land(r, s, doc):
     m["source"] = m.pop("from")
     s.nodes["matte.1"] = MatteState(**m)
     s.nodes["cut.1"] = CutState(**of("cut.1."))
-    s.nodes["fade.1.key"] = KeyState(**of("fade.1.key."))
+    s.nodes["fade.1.slot.1.key"] = KeyState(**of("fade.1.slot.1.key."))
     r.fx.state.on = True
     for eff in ("curve.1", "fade.1", "trail.1"):
         got = of(f"{eff}.")
@@ -721,7 +725,7 @@ def test_the_migrated_trail_is_the_old_pass(ctx, values):
     from hyperspace.view import ViewState
 
     values = {**values, "dream.gap": 0.0, "dream.echoes": 8}
-    doc = _migrated_trail(values)
+    doc = slotids.document(_migrated_trail(values))
     a, b = Frames(_pics(1, N)), Frames(_pics(2, N))
     by_id = {"file:/fake/a.png": a, "file:/fake/b.png": b}
     media = MediaState(opener=lambda sid, resolver: by_id[sid], letters=EIGHT)

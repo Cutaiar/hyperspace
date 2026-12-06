@@ -5,7 +5,7 @@ the id rule below) — the shape node's a `ShapeState` (`shape_of`), an
 id-rule node's, the faces pattern node's a `PatternState` (`pattern_of`),
 an effect node's, each camera's a `CameraState`, each instancing node's an
 `InstancesState` — and nothing else; it is the thing `Renderer.draw`
-reads. `integrate` is the one direct writer of the shape's `ang`
+reads. `integrate` is the one direct writer of the shape's spin
 (ARCHITECTURE §3.2, "object writer"). It lives here, apart
 from render.py, so that the registry, the library and every test that
 wants the plain dataclass can have it without importing moderngl.
@@ -32,11 +32,21 @@ from .geometry import (
     SHAPES,
     is_3d,
     pose_angles,
-    rot_matrix,
-    turn_matrix,
-    view_angles,
+    spin_keys,
 )
-from .world import Pose, qmul, rot3
+from .world import (
+    W_PLANES,
+    Pose,
+    pair_matrix,
+    pair_power,
+    pair_turn,
+    plane_turn,
+    qexp,
+    qlog,
+    qmul,
+    rot3,
+    three_part,
+)
 
 N_MOD = 8   # pattern.1.mod.* inputs the face shader reads as u_mod[N_MOD]
 RED = (1.0, 43 / 255, 43 / 255)   # the points' colour, and the panel's one accent (ui.RED)
@@ -240,6 +250,10 @@ _OLD_EYE_ID = re.compile(r"eye\.(?:fov|distance|[1-9][0-9]*\.(?:fov|distance|yaw
 _OLD_HANDMASK_EYE = re.compile(r"handmask\.[1-9][0-9]*\.eye")
 # an output's picture mute before it was `output.<n>.picture`
 _OLD_OUTPUT_SCENE = re.compile(r"output\.[1-9][0-9]*\.scene")
+# a placed node's turn and a point cloud's place before its pose params
+# (`world.POSE_KEYS`: `tools/migration/poseids.py`)
+_OLD_POSE_ID = re.compile(r"(?:shape|cloud)\.[1-9][0-9]*\.(?:yaw|pitch)"
+                          r"|cloud\.[1-9][0-9]*\.pan\.[xy]")
 # effect files met beyond the shipped folder (`note_effect_files`: a test
 # rig's own folder, a file added while the app runs)
 _NOTED: set[str] = set()
@@ -299,8 +313,10 @@ def before_id_rule(pid: object) -> bool:
     `view.inst_amp`, `cloud.2.inst_rate`: `tools/migration/instanceids.py`)
     and a hand mask's camera choice as its `eye` (`handmask.1.eye`:
     `tools/migration/handmaskids.py`), and an output's picture mute as
-    its `scene` (`output.1.scene`: `tools/migration/pictureids.py`). The
-    head `view.` is retired: any id
+    its `scene` (`output.1.scene`: `tools/migration/pictureids.py`), and
+    a placed node's turn as its `yaw` and `pitch` and a point cloud's
+    place as its `pan` (`shape.1.yaw`, `cloud.1.pan.x`:
+    `tools/migration/poseids.py`). The head `view.` is retired: any id
     under it is an old one."""
     if not isinstance(pid, str):
         return False
@@ -309,6 +325,8 @@ def before_id_rule(pid: object) -> bool:
     if pid.startswith(f"{RETIRED_HEAD}.") or _OLD_CLOUD_COPIES.fullmatch(pid):
         return True
     if _OLD_HANDMASK_EYE.fullmatch(pid) or _OLD_OUTPUT_SCENE.fullmatch(pid):
+        return True
+    if _OLD_POSE_ID.fullmatch(pid):
         return True
     head, dot, rest = pid.partition(".")
     if head == "ghost" and dot and rest:
@@ -438,32 +456,36 @@ class CameraState:
 DEFAULT_CAMERA = CameraState()
 
 
-def _turn_quat(yaw: float, pitch: float) -> np.ndarray:
-    """The unit quaternion (x, y, z, w) of `geometry._turn3`'s turn: `yaw`
-    about y, then `pitch` about x."""
+def turn_of(yaw: float, pitch: float) -> np.ndarray:
+    """The unit quaternion (x, y, z, w) of a turn `yaw` radians about y,
+    then `pitch` about x, in the world's axes (`geometry._turn3`'s)."""
     qy = np.array([0.0, math.sin(yaw / 2.0), 0.0, math.cos(yaw / 2.0)])
     qx = np.array([math.sin(pitch / 2.0), 0.0, 0.0, math.cos(pitch / 2.0)])
     return qmul(qx, qy)
 
 
-def _turn_angles(q) -> tuple[float, float]:
-    """(yaw, pitch) of a turn `_turn_quat` makes, each in [−π, π]: its 3×3
-    is Rx(pitch)·Ry(yaw), whose first row is (cos yaw, 0, sin yaw) and
-    whose middle column is (0, cos pitch, sin pitch)."""
-    m = rot3(q)
-    return math.atan2(m[0, 2], m[0, 0]), math.atan2(m[2, 1], m[1, 1])
+def orientation_of(yaw: float, pitch: float) -> list[float]:
+    """The rotation vector (x, y, z) of the turn `yaw` about y, then `pitch`
+    about x (`turn_of`), the short way round: a `Placed.orientation`. One
+    angle alone is its axis's part exactly."""
+    yaw, pitch = float(yaw), float(pitch)
+    if abs(yaw) <= math.pi and abs(pitch) <= math.pi and not (yaw and pitch):
+        return [pitch + 0.0, yaw + 0.0, 0.0]
+    q = turn_of(yaw, pitch)
+    r = qlog(q if q[3] >= 0.0 else -q)
+    return [float(v) + 0.0 for v in r]
 
 
 class Placed:
     """A geometry node's placement in the world, by its params' names, over
-    its `pose` (a `world.Pose`: what the world places it by, `World.sync`)
-    and `turned` (the angles last written, below). The params read it as
-    `zoom` (its scale), `pan` (its position's x and y, world units, y
-    positive down: the pose's y negated, so a stored or routed pan keeps
-    its direction) and `yaw`, `pitch` (its orientation: the turn yaw about
-    y, then pitch, `geometry._turn3`'s). The angles last written are kept
-    beside the quaternion they made (`turned`), so a value set reads back
-    the same bits while the orientation is the one it wrote."""
+    its `pose` (a `world.Pose`: what the world places it by, `World.sync`;
+    a 3D turn, qL = qR). The params read it as `zoom` (its scale), `pan`
+    (its position's x and y, world units, y positive down: the pose's y
+    negated), `depth` (its z, toward the default camera) and `orientation`
+    (the rotation vector of its turn, radians, in the world's axes, y up:
+    `world.POSE_KEYS`). The rotation vector last written is kept beside the
+    quaternion it made (`turned`), so a value set reads back the same bits
+    while the orientation is the one it wrote."""
 
     pose: Pose
     turned: tuple | None
@@ -493,40 +515,41 @@ class Placed:
         at[0], at[1] = float(v[0]), 0.0 - float(v[1])
         self.pose = Pose(at, pose.ql, pose.qr, pose.scale)
 
-    def _angles(self) -> tuple[float, float]:
-        t = self.turned
-        if t is not None and np.array_equal(t[2], self.pose.ql):
-            return t[0], t[1]
-        return _turn_angles(self.pose.ql)
+    @property
+    def depth(self) -> float:
+        """Its position's z, world units, toward the default camera."""
+        return float(self.pose.position[2])
 
-    def _turn(self, yaw: float, pitch: float) -> None:
-        q = _turn_quat(yaw, pitch)
+    @depth.setter
+    def depth(self, v: float) -> None:
+        pose = self.pose
+        at = pose.position.copy()
+        at[2] = float(v)
+        self.pose = Pose(at, pose.ql, pose.qr, pose.scale)
+
+    @property
+    def orientation(self) -> list[float]:
+        """Its turn as a rotation vector (x, y, z), radians, the short way
+        round. A new list: write it whole."""
+        t = getattr(self, "turned", None)
+        if t is not None and len(t) == 2 and np.array_equal(t[1], self.pose.ql):
+            return list(t[0])
+        q = self.pose.ql
+        r = qlog(q if q[3] >= 0.0 else -q)
+        return [float(r[0]), float(r[1]), float(r[2])]
+
+    @orientation.setter
+    def orientation(self, v) -> None:
+        r = tuple(float(x) for x in v)
+        q = qexp(r)
         pose = self.pose
         self.pose = Pose(pose.position, q, q, pose.scale)
-        self.turned = (yaw, pitch, self.pose.ql.copy())
-
-    @property
-    def yaw(self) -> float:
-        """Its turn about y, radians: of the pose's orientation."""
-        return self._angles()[0]
-
-    @yaw.setter
-    def yaw(self, v: float) -> None:
-        self._turn(v, self._angles()[1])
-
-    @property
-    def pitch(self) -> float:
-        """Its turn about x after the yaw, radians: of the pose's orientation."""
-        return self._angles()[1]
-
-    @pitch.setter
-    def pitch(self, v: float) -> None:
-        self._turn(self._angles()[0], v)
+        self.turned = (r, self.pose.ql.copy())
 
     def turn(self) -> np.ndarray:
         """Its orientation as a 3×3 (column vectors), as the CPU turns its
-        points (`geometry.turn_matrix` of `yaw` and `pitch`)."""
-        return turn_matrix(*self._angles())
+        points after the 4D divide (`geometry.world_points`)."""
+        return rot3(self.pose.ql)
 
 
 @dataclass
@@ -536,8 +559,8 @@ class CloudState(Placed):
     (`ViewState.nodes`, `graph.Frame.state`). A shape with only vertices,
     placed as the shape is (`Placed`): its `pose`, read by the shape's
     names, `zoom` (its scale, `scale` too: `cloud.<n>.scale`, the cloud's
-    units in the world's), `yaw`, `pitch`, `pan` (`cloud.<n>.pan.*`, world
-    units, y down). Its look: `size` a point's radius in logical px,
+    units in the world's), `orientation`, `pan` and `depth`
+    (`cloud.<n>.position.*`, world units, y down). Its look: `size` a point's radius in logical px,
     `bright`, `colors`. Its copies are an instancing node's
     (`InstancesState`). The defaults draw a cloud at the origin, 0.3 of
     its units a world unit, unturned."""
@@ -726,13 +749,27 @@ class ShapeState(Placed, writes.Observed):
     and its orientation (the pose's pair of quaternions, qL = qR: a 3D
     turn), what the world places its object by (`world.World.sync`). The
     params read it by their names (`Placed`): `zoom` (`<id>.scale`),
-    `pan` (`<id>.position.x/.y`, y positive down) and `yaw`, `pitch`
-    (`<id>.yaw`, `.pitch`).
+    `pan` and `depth` (`<id>.position.*`, y positive down) and
+    `orientation` (`<id>.orientation.*`).
 
-    The spin is a 4D turn of its own, apart from the pose: the six plane
-    angles `ang`, which `integrate` moves at `speed` × `RATE` × `rate`
-    on each plane in `planes` while `playing`, and `body`, the turn the 3D
-    switch (`three_d`) folds in (`held`: whether it holds it)."""
+    The spin is its 4D orientation, a pair of unit quaternions (qL, qR)
+    turned before the 4D divide, apart from the placement's 3D turn after
+    it (a 3D turn keeps w, so the two make one 4D turn of the shape). While
+    `playing`, `integrate` turns it each frame by the exponential of the
+    plane rates' bivector (`speed` × `RATE` × `rate` on each plane in
+    `planes`): one steady 4D rotation, in the shape's fixed axes. The 3D
+    switch (`three_d`) leaves only XY, XZ and YZ to count, qL and qR then
+    advancing alike, so w is held and the shape turns as a rigid 3D body.
+    `spins` holds the integrated pair for each way the shape is drawn
+    (`geometry.spin_keys`: a fraction of the turn and whether the part drawn
+    is 3D): the whole turn `(1.0, False)`; a 3D shape's, which the W planes
+    never turn; each layer of a compound shape's, turned at its fraction of
+    the rates. `phases` are each plane's angle as the integrator moved it
+    (unwrapped) and `offsets` what its phase param has written on top
+    (`set_phase`): a phase reads their sum (`shape.<n>.phase.*`), and the
+    drawn turn is the integrated pair after the offsets' turn, the planes
+    turned one by one in a fixed order (`spin_of`), so offsets that go back
+    leave the spin where it was."""
 
     form: int = 3
     speed: float = 0.30
@@ -774,20 +811,24 @@ class ShapeState(Placed, writes.Observed):
     # how the faces show a picture wired into them: 0 per face (`fx.PER_FACE`),
     # 1 in screen space (`fx.SCREEN`)
     face_map: int = 0
-    three_d: bool = False        # hold a 4D shape's pose, turn it on in 3D (integrate)
-    held: bool = False           # whether body is the held pose (three_d, as integrate last saw it)
-    body: object = None          # a 4D shape's turn before its angles (4×4), None for none
+    three_d: bool = False        # the 3D switch: only XY, XZ and YZ turn the spin
     playing: bool = True         # the spin's own play switch (`shape.1.rotate`)
     planes: list[bool] = field(default_factory=lambda: [False, False, True, True, False, False])
     # per-plane rate multipliers (`shape.1.rate.*`): 1.0 is the undriven
     # spin; an audio lane routed to them (routing.py) is what the reference
     # called PLANEDRIVE
     rate: list[float] = field(default_factory=lambda: [1.0] * 6)
-    ang: list[float] = field(default_factory=lambda: [0.0] * 6)
+    # each plane's angle as integrated, unwrapped, and as its phase param
+    # has offset it (`phase`, `ang`)
+    phases: list[float] = field(default_factory=lambda: [0.0] * 6)
+    offsets: list[float] = field(default_factory=lambda: [0.0] * 6)
+    # the spin's integrated orientation by the way it is drawn,
+    # (fraction, 3D) → (qL, qR)
+    spins: dict = field(default_factory=lambda: {WHOLE: _identity_pair()}, repr=False)
     # its placement in the world (`Placed`): scale about the world origin,
     # position in world units (the unit circumradius), orientation
     pose: Pose = field(default_factory=Pose)
-    # (yaw, pitch, the qL they made): the angles last written
+    # (the rotation vector, the qL it made): the orientation last written
     turned: tuple | None = field(default=None, repr=False)
     # where the view is inside a self-similar shape (fractal.py): the host's
     # `fractal.step` re-roots zoom and pan through it each frame, so the zoom
@@ -796,47 +837,171 @@ class ShapeState(Placed, writes.Observed):
 
     @classmethod
     def at(cls, zoom: float = 1.0, pan=(0.0, 0.0), yaw: float = 0.0, pitch: float = 0.0,
-           **fields) -> ShapeState:
+           ang=None, **fields) -> ShapeState:
         """A state with `fields`, placed by the params' names: scale `zoom`,
-        position `pan` (y down), turned `yaw`, then `pitch`."""
+        position `pan` (y down), turned `yaw` about y, then `pitch` about x
+        (`turn_of`), its spin at the plane angles `ang` (`ang`'s setter)."""
         out = cls(**fields)
         out.zoom, out.pan = zoom, pan
         if yaw or pitch:
-            out.yaw, out.pitch = yaw, pitch
+            out.orientation = orientation_of(yaw, pitch)
+        if ang is not None:
+            out.ang = ang
         return out
 
     def placed(self, zoom: float, pan) -> ShapeState:
         """A copy of this state at scale `zoom` and position `pan` (the
         params' units), its turn, spin and look the same."""
         out = replace(self, pose=Pose(self.pose.position, self.pose.ql, self.pose.qr,
-                                      self.pose.scale))
+                                      self.pose.scale),
+                      phases=list(self.phases), offsets=list(self.offsets),
+                      spins=dict(self.spins))
         out.zoom, out.pan = zoom, pan
         return out
 
     # ---- the spin
-    def integrate(self, dt: float) -> None:
-        """The frame() angle update: ang[p] += dt·speed·RATE[p]·rate[p].
+    @property
+    def ang(self) -> list[float]:
+        """Each plane's phase (`phases`), as a list whose item written is a
+        phase written (`set_phase`). Set whole: the spin set to those plane
+        angles (`set_angles`)."""
+        return _Phases(self, [self.phase(p) for p in range(6)])
 
-        The 3D switch, on the frame it changes: a 4D shape is
-        drawn as R(ang)·body while it is off and as T(ang)·body while it is
-        on, T the 3D planes alone (geometry.view_angles). Going on, body
-        takes the pose R(ang)·body had, less the 3D turn T(ang) about to be
-        put back on it; going off, the reverse. The pose is the same either
-        side of the switch, so nothing jumps; while it is on, w is held and
-        the 3D planes turn the shape rigidly; the W planes stop."""
-        if self.three_d != self.held:
-            R = rot_matrix(self.ang)
-            T = rot_matrix([*self.ang[:3], 0.0, 0.0, 0.0])
-            B = np.eye(4) if self.body is None else self.body
-            self.body = (T.T @ R @ B) if self.three_d else (R.T @ T @ B)
-            self.held = self.three_d
+    @ang.setter
+    def ang(self, angles) -> None:
+        self.set_angles(angles)
+
+    def drawn_keys(self) -> tuple[tuple[float, bool], ...]:
+        """The ways the shape's form is drawn (`geometry.spin_keys`), the whole
+        turn first."""
+        return (WHOLE, *(k for k in spin_keys(self.form) if k != WHOLE))
+
+    def phase(self, p: int) -> float:
+        """Plane `p`'s phase: its integrated angle and its written offset."""
+        return self.phases[p] + self.offsets[p]
+
+    def _turned(self, f: float, flat: bool) -> tuple[np.ndarray, np.ndarray]:
+        """The integrated pair for (`f`, `flat`); one not kept yet is that
+        fraction of the whole integrated turn (its 3D part, for a 3D part),
+        kept from now on."""
+        key = (float(f), bool(flat))
+        spins = self.spins
+        got = spins.get(key)
+        if got is None:
+            whole = spins.get(WHOLE) or _identity_pair()
+            got = pair_power(three_part(whole) if flat else whole, f)
+            spins[key] = got
+        return got
+
+    def spin_of(self, f: float = 1.0, flat: bool = False) -> tuple[np.ndarray, np.ndarray]:
+        """The pair the part drawn at fraction `f` of the turn (3D: `flat`) is
+        turned by: the integrated turn after the phase offsets' turn, the
+        offsets turned plane by plane in `PLANES`' order at fraction `f` (a 3D
+        part's W planes left out), so offsets set back read back the start
+        whatever planes they were on."""
+        off = _plane_pair([f * a for a in self.offsets], flat)
+        return pair_turn(off, self._turned(f, flat))
+
+    def spin_matrix(self, f: float = 1.0, flat: bool = False) -> np.ndarray:
+        """`spin_of`'s pair as a 4×4 (column vectors)."""
+        return pair_matrix(self.spin_of(f, flat))
+
+    def integrate(self, dt: float) -> None:
+        """The frame's spin, while `playing`: every integrated pair turned by
+        the exponential of dt × the plane rates at its fraction (a 3D part's,
+        and every part's under the 3D switch, by the 3D planes alone), each
+        plane's phase moved by its own."""
         if not self.playing:
             return
-        for p in range(6 if not self.three_d else 3):
-            if self.planes[p]:
-                self.ang[p] += dt * self.speed * RATE[p] * self.rate[p]
+        rates = [dt * self.speed * RATE[p] * self.rate[p] if self.planes[p] else 0.0
+                 for p in range(6)]
+        if self.three_d:
+            rates[3:] = [0.0, 0.0, 0.0]
+        if not any(rates):
+            return
+        for p in range(6):
+            self.phases[p] += rates[p]
+        for k in self.drawn_keys():
+            self._turned(*k)
+        a = np.asarray(rates, dtype=np.float64)
+        for (f, flat), pair in list(self.spins.items()):
+            b = a.copy()
+            if flat:
+                b[list(W_PLANES)] = 0.0
+            if b.any():
+                self.spins[(f, flat)] = pair_turn(pair, plane_turn(f * b))
 
-    def reroot(self, reg=None, off=None, dt: float = 0.0, eye=None) -> None:
+    def set_phase(self, p: int, v: float) -> None:
+        """Plane `p`'s phase to `v`: its offset moved by the difference (the
+        short way: a phase reads folded to one turn), which turns the spin
+        on that plane (`spin_of`). A W plane under the 3D switch turns
+        nothing: the switch holds w, so the difference goes to the plane's
+        integrated angle alone."""
+        d = math.remainder(float(v) - self.phase(p), 2.0 * math.pi)
+        # (and a whole turn more where the fold would read the other end of
+        # the circle: −π written reads −π, not π)
+        seen = math.remainder(self.phase(p) + d, 2.0 * math.pi)
+        if abs(seen - float(v)) > math.pi:
+            d += float(v) - seen
+        if self.three_d and p in W_PLANES:
+            self.phases[p] += d
+        else:
+            self.offsets[p] += d
+
+    def set_angles(self, angles) -> None:
+        """The spin set to six plane angles: the integrated turn the identity
+        and the offsets the angles, so the whole turn is `geometry.rot_matrix`
+        of them and each part its fraction of them."""
+        self.phases = [0.0] * 6
+        self.offsets = [float(x) for x in angles]
+        self.spins = {WHOLE: _identity_pair()}
+
+    def set_spin(self, ql, qr, layers=()) -> None:
+        """The spin set as a loadable patch saved it (`saved_spin`): the pair
+        (qL, qR) the shape is drawn at and, a compound shape, each layer's
+        own (`layers`: (fraction, 3D, qL, qR)); a 3D pair every 3D part's
+        too, any other part its fraction of the whole; no offsets, the
+        phases read off the whole turn."""
+        pair = (np.asarray(ql, dtype=np.float64).copy(), np.asarray(qr, dtype=np.float64).copy())
+        self.spins = {(1.0, bool(is_3d(self.form))): pair}
+        if is_3d(self.form):
+            self.spins[WHOLE] = pair
+        for f, flat, lq, rq in layers:
+            self.spins[(float(f), bool(flat))] = (np.asarray(lq, dtype=np.float64).copy(),
+                                                   np.asarray(rq, dtype=np.float64).copy())
+        self.offsets = [0.0] * 6
+        self.phases = pose_angles(pair_matrix(pair))
+
+    def saved_spin(self) -> tuple[np.ndarray, np.ndarray]:
+        """The pair a loadable patch saves: the turn the shape is drawn at
+        (a 3D shape's, its W planes left out), which `set_spin` takes back."""
+        return self.spin_of(1.0, is_3d(self.form))
+
+    def saved_layers(self) -> list[tuple[float, bool, np.ndarray, np.ndarray]]:
+        """A compound shape's layers' pairs as a loadable patch saves them
+        beside `saved_spin`, (fraction, 3D, qL, qR) each: every way it is
+        drawn but the whole turn's. Empty for any other shape."""
+        main = (1.0, bool(is_3d(self.form)))
+        return [(f, flat, *self.spin_of(f, flat)) for f, flat in spin_keys(self.form)
+                if (f, flat) != main] if SHAPES[self.form].layers else []
+
+    def reset_w(self) -> None:
+        """The 4D spin back to its origin: every integrated pair its 3D part
+        (`world.three_part`), the W planes' phases and offsets 0."""
+        for k, pair in list(self.spins.items()):
+            self.spins[k] = three_part(pair)
+        for p in W_PLANES:
+            self.phases[p] = 0.0
+            self.offsets[p] = 0.0
+
+    def take_spin(self, other: ShapeState) -> None:
+        """This spin made `other`'s, a copy."""
+        self.phases = list(other.phases)
+        self.offsets = list(other.offsets)
+        self.spins = {k: (v[0].copy(), v[1].copy()) for k, v in other.spins.items()}
+
+    def reroot(self, reg=None, off=None, dt: float = 0.0, eye=None,
+               sid: str | None = None) -> None:
         """A self-similar shape's view, re-rooted once the zoom has gone a
         level in or out (`fractal.step`): the same picture, at a zoom that
         never runs out, zoomed and turned about the middle of the screen.
@@ -845,53 +1010,42 @@ class ShapeState(Placed, writes.Observed):
         shape (`shapeframe.drawn_offset`), read for the cell under the eye;
         `dt`, the frame's seconds, for the dive rate (`frac_dive`); `eye`,
         the `CameraState` it is seen through (the camera of the scene the
-        main output shows, `render.Renderer.shown_camera`). Nothing for
-        any other shape."""
-        fractal.step(self, reg, off, dt, eye)
+        main output shows, `render.Renderer.shown_camera`); `sid`, its node
+        id, whose params `reg` moves. Nothing for any other shape."""
+        fractal.step(self, reg, off, dt, eye, sid)
 
-    def angles(self) -> list[float]:
-        """The spin's pose as six plane angles, each in (−π, π] — what a
-        loadable patch saves (`params.POSE_IDS`) — one pose
-        per picture, by one road:
 
-        - a 3D shape: its own XY, XZ and YZ folded, the W planes 0 — body
-          or none (its W planes and any body do nothing to it);
-        - a 4D shape with no body turned in: its angles as drawn
-          (`geometry.view_angles`: the 3D ones alone while the switch
-          holds), each folded on its own plane — the same rotation *and*
-          the same motion after a load (re-deriving the six
-          from the matrix can pick another branch, cos < 0 on a plane,
-          which turns that plane backwards once the integrator adds to it);
-        - a 4D shape with a body: the turn it is drawn at — R(its
-          angles)·body — read back as six angles (`geometry.pose_angles`),
-          the body folded in, so a load that sets them (`set_angles`) draws
-          it the same whichever way the switch stands;
-        - a compound shape (`Shape.layers`): its layers turn at fractions of the
-          angles (`spin` 0.4, −0.7 …), so a turn is not a fold of one — the
-          angles as they stand, unfolded (a 3D compound's W planes 0); a 4D
-          compound with a body turned in folds it as a 4D shape does, its 3D
-          layers taking the folded XY, XZ and YZ (the one case not exact).
+WHOLE = (1.0, False)          # the whole turn's key in `ShapeState.spins`
 
-        The folded roads return angles in (−π, π]; a compound shape's are as they
-        stand (`loadable.pose_angle` rounds both the same way)."""
-        ang = [float(a) for a in self.ang]
-        compound = bool(SHAPES[self.form].layers)
-        if compound and (is_3d(self.form) or (self.body is None and not self.held)):
-            return ang[:3] + [0.0] * 3 if is_3d(self.form) else ang
-        if is_3d(self.form) or self.body is None:
-            drawn = view_angles(self.form, ang, self.held)
-            return [math.remainder(float(a), 2.0 * math.pi) + 0.0 for a in drawn]
-        B = np.asarray(self.body, dtype=np.float64)
-        return pose_angles(rot_matrix(view_angles(self.form, ang, self.held)) @ B)
 
-    def set_angles(self, angles) -> None:
-        """Set the spin to six plane angles (`angles`): no body, the 3D switch
-        not yet holding — the next `integrate` folds the pose into a fresh
-        body if the switch is on, the same pose either side, and a draw
-        before it sees R(angles) alone, the same picture."""
-        self.ang = [float(a) for a in angles]
-        self.body = None
-        self.held = False
+def _identity_pair() -> tuple[np.ndarray, np.ndarray]:
+    return np.array([0.0, 0.0, 0.0, 1.0]), np.array([0.0, 0.0, 0.0, 1.0])
+
+
+def _plane_pair(angles, flat: bool = False) -> tuple[np.ndarray, np.ndarray]:
+    """The turn of plane angles `angles`, the planes one by one in
+    `PLANES`' order (`geometry.rot_matrix` of them); `flat`, the W planes
+    left out."""
+    pair = _identity_pair()
+    for p, a in enumerate(angles):
+        if a and not (flat and p in W_PLANES):
+            one = [0.0] * 6
+            one[p] = a
+            pair = pair_turn(pair, plane_turn(one))
+    return pair
+
+
+class _Phases(list):
+    """A shape's phases as a list (`ShapeState.ang`): an item written is a
+    phase written (`ShapeState.set_phase`)."""
+
+    def __init__(self, state: ShapeState, phases) -> None:
+        super().__init__(phases)
+        self._state = state
+
+    def __setitem__(self, p, v) -> None:
+        super().__setitem__(p, v)
+        self._state.set_phase(p, v)
 
 
 def shape_of(view, name: str = SHAPE) -> ShapeState:

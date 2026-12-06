@@ -92,7 +92,7 @@ def test_keying_a_node_is_one_undo_step_that_saves_and_reloads(edit_rig, shell_r
     view = ui_graph._state(panel)["view"]
     for node in ("scene", "fade.1"):
         ports = {p.param for p in view.node(f"render:{node}").ports if p.param}
-        assert set(key_ids(node)) <= ports, node
+        assert set(key_ids(G.picture_of(node))) <= ports, node
     assert not any(n.id == "group:key" for n in view.nodes)
 
 
@@ -132,20 +132,20 @@ def test_a_knob_field_is_wired_with_its_depth_as_one_undo_step(tmp_path):
     assert edit.add_node("effect", "line") is None
     assert edit.add_node("effect", "wave") is None
     n = len(pushed)
-    assert edit.wire("rout:line.1", "param:wave.1.amount") is None
+    assert edit.wire("rout:line.1.slot.1", "param:wave.1.amount") is None
     w = next(w for w in rig.loaded_patch.graph.spec.wires if w.dst == "wave.1.amount")
-    assert w == G.Wire("line.1", "wave.1.amount") and w.depth == 1.0
+    assert w == G.Wire("line.1.slot.1", "wave.1.amount") and w.depth == 1.0
     choices = dict(graphview.depth_choices(w))
     assert set(choices) >= {1.0, 0.5, -0.5, 0.125, 0.0625}        # Amount spans 0 … 0.5
     assert edit.set_depth(w, 0.125) is None
     assert len(pushed) == n + 2
     w = next(w for w in rig.loaded_patch.graph.spec.wires if w.dst == "wave.1.amount")
     assert w.depth == 0.125
-    assert {"from": "line.1", "to": "wave.1.amount", "depth": 0.125} in rig.loaded_patch.graph.doc["wires"]
+    assert {"from": "line.1.slot.1", "to": "wave.1.amount", "depth": 0.125} in rig.loaded_patch.graph.doc["wires"]
     assert next(x for x in stub.wiring.wires if x.dst == "wave.1.amount").depth == 0.125
-    said = edit.wire("rout:line.1", "base:wave.1.along")
+    said = edit.wire("rout:line.1.slot.1", "base:wave.1.along")
     assert said is not None and "a choice takes no field" in said
-    assert graphview.depth_choices(G.Wire("scene", "wave.1.image")) == []
+    assert graphview.depth_choices(G.Wire("scene", "wave.1.slot.1.image")) == []
 
 
 def test_hands_through_writes_only_its_wires_and_refuses_in_words(tmp_path):
@@ -221,15 +221,16 @@ def test_picking_an_outputs_picture_wires_it_and_already_so_pushes_nothing(tmp_p
     got = graphview.picture_choices(spec, "output.2.image", reg)
     # the faces' pattern is a picture of the graph's: a wire's
     assert got == ["as All outputs", "nothing", "delay.1", "pattern.1", "scene", "hands.1.layer",
-                   "fade.1", "trail.1", "composite.1", "resize.1", "channel.b", "channel.c"]
+                   "fade.1.slot.1", "trail.1.slot.1", "composite.1", "resize.1", "channel.b",
+                   "channel.c"]
     assert graphview.picture_choices(spec, "output.all.image", reg)[-2:] == [
         "channel.b", "channel.c"]
     assert "channel.b" not in graphview.picture_choices(spec, "delay.1.image", reg)
     # a channel the graph wires already is listed once, where the graph has it
     both = G.read_graph(section_with(DEFAULT, ("channel.c", "shape.1.faces")))
     assert graphview.picture_choices(both, "output.2.image", reg) == [
-        "as All outputs", "nothing", "delay.1", "channel.c", "scene", "hands.1.layer", "fade.1",
-        "trail.1", "composite.1", "resize.1", "channel.b"]
+        "as All outputs", "nothing", "delay.1", "channel.c", "scene", "hands.1.layer",
+        "fade.1.slot.1", "trail.1.slot.1", "composite.1", "resize.1", "channel.b"]
     rig, e, pushed = free_rig(tmp_path / "pick", *pairs_of(DEFAULT), nodes=DEFAULT["nodes"])
     assert graphview.set_picture(e, "output.2.image", "channel.b") is None
     assert G.Wire("channel.b", "output.2.image") in rig.loaded_patch.graph.spec.wires
@@ -276,13 +277,13 @@ def test_an_edit_that_would_loop_or_mismatch_a_port_is_refused_and_changes_nothi
     each refused on the head (`wire`) and on the drag (`wire_refusal`), the
     section, the undo stack and the dirty dot unchanged."""
     rig, e, pushed = free_rig(
-        tmp_path, ("shape.1", "scene.geometry"), ("scene", "acid.1.image"), ("acid.1", "wobble.1.image"),
-        ("wobble.1", "output.all.image"),
+        tmp_path, ("shape.1", "scene.geometry"), ("scene", "acid.1.slot.1.image"), ("acid.1.slot.1", "wobble.1.slot.1.image"),
+        ("wobble.1.slot.1", "output.all.image"),
         nodes=[{"kind": "effect", "file": "acid"}, {"kind": "effect", "file": "wobble"}],
         undo_rig=True)
     section = rig.loaded_patch.graph.spec.to_json()
     steps, dirty = list(rig.undo.stack), rig.lib.is_dirty(LOADABLE)
-    for src, dst in (("rout:wobble.1", "rin:acid.1/aux"),            # a loop
+    for src, dst in (("rout:wobble.1.slot.1", "rin:acid.1.slot.1/aux"),            # a loop
                      ("rout:hands.1", "rin:output.all/image")):    # geometry into a picture port
         drag = e.wire_refusal(src, dst)
         head = e.wire(src, dst)

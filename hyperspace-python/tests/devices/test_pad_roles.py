@@ -416,11 +416,11 @@ def test_a_models_layout_rows_stand_in_on_that_pad_alone():
         dev = PadDevice("pad", {}, Context(reg=reg), io=pad)
         dev._dt = 1 / 60
         reg["totem.on"].set(True)
-        yaw = reg["shape.1.yaw"].base
+        yaw = reg["shape.1.orientation.y"].base
         for _ in range(5):
             pad.frame()
             dev.act(router)
-        assert (reg["shape.1.yaw"].base != pytest.approx(yaw, abs=1e-6)) is orbits, model.id
+        assert (reg["shape.1.orientation.y"].base != pytest.approx(yaw, abs=1e-6)) is orbits, model.id
 
     # the Edge's unrouted trigger keeps riding view.depth4 under the totem; a Joy-Con's is
     # kept off the steering job

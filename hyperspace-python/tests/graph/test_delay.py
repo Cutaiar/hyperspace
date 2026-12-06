@@ -73,8 +73,8 @@ STACKED = {"frame": "wired", "nodes": [{"kind": "delay"}, {"kind": "effect", "fi
            "wires": [{"from": "shape.1", "to": "scene.geometry"},
                      {"from": "scene", "to": "output.all.image"},
                      {"from": "scene", "to": "delay.1.image"},
-                     {"from": "delay.1", "to": "trail.1.stack"},
-                     {"from": "trail.1", "to": "output.2.image"}]}
+                     {"from": "delay.1", "to": "trail.1.slot.1.stack"},
+                     {"from": "trail.1.slot.1", "to": "output.2.image"}]}
 
 
 def _stacked_graph(sec):
@@ -386,8 +386,8 @@ def test_a_delay_is_read_fitted_by_cover_into_another_size(ctx):
     # for column through Read at 0 as through the delay itself
     from hyperspace.view import ResizeState
 
-    sec = _stack_wired(("line.1", "resize.1.image"), ("resize.1", "delay.1.image"),
-                       ("delay.1", "read.1.stack"), ("read.1", "output.1.image"),
+    sec = _stack_wired(("line.1.slot.1", "resize.1.image"), ("resize.1", "delay.1.image"),
+                       ("delay.1", "read.1.slot.1.stack"), ("read.1.slot.1", "output.1.image"),
                        ("delay.1", "output.2.image"), nodes=("colour", "line", "read"))
     sec["nodes"].append({"kind": "resize"})
     r, s = _stack_rig(ctx, sec, depth=2,
