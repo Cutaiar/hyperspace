@@ -31,11 +31,11 @@ def _chain(head: str, names: tuple[str, ...], end: str) -> list[tuple[str, str]]
     return out
 
 
-# the scene's trail as public parts (`section(trail=True)`): the scene
+# the scene's trail as public parts (`section(trail=k)`): the scene
 # faded, resized and kept by a delay, its echoes laid by a trail, cut to
-# where the scene is not, added onto the scene by a composite at the run's
+# where the scene is not, added onto the scene by composite k at the run's
 # head
-TRAIL_NODES = ({"kind": "composite", "blend": "add"}, {"kind": "effect", "file": "fade"},
+TRAIL_NODES = ({"kind": "effect", "file": "fade"},
                {"kind": "resize"}, {"kind": "delay"}, {"kind": "effect", "file": "trail"},
                {"kind": "matte"}, {"kind": "cut"}, {"kind": "cut", "instance": 2})
 TRAIL_WIRES = (("scene", "fade.1.image"), ("fade.1", "resize.1.image"),
@@ -46,7 +46,7 @@ TRAIL_WIRES = (("scene", "fade.1.image"), ("fade.1", "resize.1.image"),
 
 
 def section(*names: str, faces: tuple[str, ...] = (), scene_hands: tuple[int, ...] = (),
-            more_hands: tuple[int, ...] = (), laid: str = "over", trail: bool = False,
+            more_hands: tuple[int, ...] = (), laid: str = "over", trail: int = 0,
             media: str = "", backdrop: str = "") -> dict:
     """The wired frame of the factory look with `names` (effect nodes,
     `acid.1`) in turn between the scene and All outputs' picture, and
@@ -58,7 +58,8 @@ def section(*names: str, faces: tuple[str, ...] = (), scene_hands: tuple[int, ..
     picture and is its guide. `more_hands`: further hands nodes, an entry
     each and no wire. `laid`: how hands 1's layer is laid on (`depth`
     reads the scene's depth at All outputs). `trail`: the scene's trail
-    added onto it at the run's head (`TRAIL_NODES`, `TRAIL_WIRES`).
+    added onto it at the run's head by `composite.<trail>` (`TRAIL_NODES`,
+    `TRAIL_WIRES`; 0, none).
     `media`: the channel (a letter) the faces pattern shows. `backdrop`: a
     channel laid under the scene by a composite at the run's head (not
     with `trail`)."""
@@ -72,11 +73,12 @@ def section(*names: str, faces: tuple[str, ...] = (), scene_hands: tuple[int, ..
         pairs.append((f"channel.{media}", "pattern.1.media"))
     pairs += [(f"hands.{n}", "scene.geometry") for n in scene_hands]
     pairs.append(("shape.1", "scene.geometry"))
+    head = f"composite.{trail}" if trail else "composite.1" if backdrop else "scene"
     if trail:
-        pairs += [("scene", "composite.1.under"), ("cut.2", "composite.1.over")]
+        pairs += [("scene", f"{head}.under"), ("cut.2", f"{head}.over")]
     if backdrop:
         pairs.append(("scene", "composite.1.over"))
-    pairs += _chain("composite.1" if trail or backdrop else "scene", names, "output.all.image")
+    pairs += _chain(head, names, "output.all.image")
     if scene_hands:
         pairs.append((f"hands.{scene_hands[0]}.guide", "output.all.guide"))
     else:
@@ -92,6 +94,8 @@ def section(*names: str, faces: tuple[str, ...] = (), scene_hands: tuple[int, ..
     nodes: list[dict] = [{"kind": "hands", **({"laid": laid} if laid != "over" else {})}]
     nodes += [{"kind": "hands", "instance": n} for n in more_hands]
     if trail:
+        nodes.append({"kind": "composite", **({"instance": trail} if trail != 1 else {}),
+                      "blend": "add"})
         nodes += [dict(e) for e in TRAIL_NODES]
     if backdrop:
         nodes.append({"kind": "composite"})

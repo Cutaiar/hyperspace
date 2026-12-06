@@ -6,8 +6,9 @@ from __future__ import annotations
 import json
 from types import SimpleNamespace
 
+import frame_runs
 import pytest
-from lifted import lifted
+from built import patch
 from support.graph_segment import FIXTURE
 from support.graph_switch import section
 from support.loadable import boot
@@ -214,16 +215,16 @@ def test_a_nodes_params_write_the_view_state_the_renderer_reads(kind, pid, value
 
 def test_a_load_declares_the_saved_nodes_params_and_a_new_patch_holds_none(tmp_path):
     app = make_app(tmp_path / "app")
-    doc = {"schema": "hyperspace.preset/5", "name": "two",
-           "values": {"switch.2.select": 5},
-           "graph": section(("frame", "fx.image"), ("media.a", "switch.2.in5"),
-                            ("switch.2", "output.2.image"),
-                            nodes=[{"kind": "switch", "instance": 2}])}
-    assert app.loaded_patch.load_doc(lifted(doc)) == []
+    doc = patch("two", values={"switch.2.select": 5}, graph=frame_runs.as_saved(frame_runs.over(
+        frame_runs.section(), ("channel.a", "switch.2.in5"), ("switch.2", "output.2.image"),
+        nodes=[{"kind": "switch", "instance": 2}])))
+    import _eq  # TEMP-EQ
+    _eq.same_doc({"schema": "hyperspace.preset/5", "name": "two", "values": {"switch.2.select": 5}, "graph": section(("frame", "fx.image"), ("media.a", "switch.2.in5"), ("switch.2", "output.2.image"), nodes=[{"kind": "switch", "instance": 2}])}, {**doc, "schema": "x"})  # TEMP-EQ
+    assert app.loaded_patch.load_doc(doc) == []
     assert app.reg["switch.2.select"].value == 5 and app.reg["switch.2.select"].group == "switch"
     assert app.loaded_patch.document("two")["values"]["switch.2.select"] == 5
-    assert app.loaded_patch.load_doc(lifted({"schema": "hyperspace.preset/4", "name": "none",
-                                             "values": {}})) == []
+    assert app.loaded_patch.load_doc(patch("none", graph=frame_runs.as_saved(
+        frame_runs.section()))) == []
     assert "switch.2.select" not in app.reg
 
     home = tmp_path / "h"

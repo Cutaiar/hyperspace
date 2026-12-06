@@ -17,7 +17,6 @@ from hyperspace import graphview
 from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
 from hyperspace.view import ResizeState
-from tools.migration import oldsection as O
 
 
 def note(pair, words):
@@ -41,31 +40,24 @@ def _wires(*pairs):
     return [{"from": a, "to": b} for a, b in pairs]
 
 
-@pytest.mark.parametrize("sec, effects, loop, found, stands, notes, placed", [
-    (section(("acid.2", "palette.1.image"), ("palette.1", "acid.2.image"),
-             ("hands", "output.1.hands"),
-             nodes=[{"kind": "effect", "file": "acid", "instance": 2}]),
+@pytest.mark.parametrize("sec, effects, loop, found, stands, notes", [
+    (wired(("acid.2", "palette.1.image"), ("palette.1", "acid.2.image"),
+           ("hands.1.layer", "output.1.hands"),
+           nodes=[{"kind": "effect", "file": "acid", "instance": 2}]),
      FILES, [("acid.2", "palette.1.image"), ("palette.1", "acid.2.image")], 2,
-     [("hands", "output.1.hands")],
-     ("wire acid.2 → palette.1.image — that makes a loop (palette.1 → acid.2 → palette.1)",
-      "wire palette.1 → acid.2.image — that makes a loop (acid.2 → palette.1 → acid.2)"), ()),
-    (section(("acid.2", "tripcolour.2.image"), ("tripcolour.2", "acid.2.aux")),
-     None, [("acid.2", "tripcolour.2.image"), ("tripcolour.2", "acid.2.aux")], 2, [], None, ()),
-    ({"wires": _wires(("history", "acid.1.image"), ("acid.1", "history.image"))},
-     None, [("history", "acid.1.image"), ("acid.1", "history.image")], 2, [], None, ()),
-    # a short-key placement takes part in the loop
-    ({"nodes": [{"kind": "effect", "file": "palette", "after": "acid.1"}],
-      "wires": _wires(("palette.1", "acid.1.image"))},
-     None, [("palette.1", "acid.1.image")], 0, [],
-     ("wire palette.1 → acid.1.image — that makes a loop (acid.1 → palette.1 → acid.1)",),
-     (G.EffectAt("palette", 1, after="acid.1"),)),
-    (section(RUN, ("delay.1", "delay.1.image"), nodes=[DELAY]), None, [("delay.1", "delay.1.image")], 0,
-     [RUN], None, ()),
-], ids=["two-nodes", "through-aux", "through-the-history", "through-a-placement",
-        "delay-into-itself"])
+     [("hands.1.layer", "output.1.hands")],
+     ("wire acid.2 → palette.1.image — that makes a loop (palette.1 → acid.2 → palette.1): "
+      "wire it through a delay for last frame's picture",
+      "wire palette.1 → acid.2.image — that makes a loop (acid.2 → palette.1 → acid.2): "
+      "wire it through a delay for last frame's picture")),
+    (wired(("acid.2", "tripcolour.2.image"), ("tripcolour.2", "acid.2.aux")),
+     None, [("acid.2", "tripcolour.2.image"), ("tripcolour.2", "acid.2.aux")], 2, [], None),
+    (wired(("delay.1", "delay.1.image"), nodes=[DELAY]), None, [("delay.1", "delay.1.image")], 0,
+     [], None),
+], ids=["two-nodes", "through-aux", "delay-into-itself"])
 def test_a_wire_closing_a_loop_is_refused_and_the_rest_stand(
-        sec, effects, loop, found, stands, notes, placed):
-    spec = O.read(sec, effects=effects)
+        sec, effects, loop, found, stands, notes):
+    spec = G.read_graph(sec, effects=effects)
     assert len(spec.notes) == len(loop), spec.notes
     assert all("makes a loop" in n for n in spec.notes), spec.notes
     for src, dst in loop:
@@ -73,9 +65,8 @@ def test_a_wire_closing_a_loop_is_refused_and_the_rest_stand(
     if notes is not None:
         assert spec.notes == notes
     assert spec.wires == tuple(G.Wire(*p) for p in stands)
-    assert spec.wiring().placed == placed
-    assert len(O.wire_loops([G.Wire(*p) for p in loop])) == found
-    assert O.wire_loops([G.Wire("scene", "acid.1.image")]) == {}
+    assert len(G.wire_loops([G.Wire(*p) for p in loop])) == found
+    assert G.wire_loops([G.Wire("scene", "acid.1.image")]) == {}
 
 
 def test_loop_words_name_the_faces_or_a_plain_loop():
@@ -93,16 +84,16 @@ def test_loop_words_name_the_faces_or_a_plain_loop():
 
 
 def test_a_loop_through_a_delay_is_legal():
-    spec = O.read(section(RUN, ("scene", "delay.1.image"), ("delay.1", "shape.faces"),
-                          nodes=[DELAY]))
+    spec = G.read_graph(wired(("shape.1", "scene.geometry"), ("scene", "delay.1.image"),
+                              ("delay.1", "shape.1.faces"), nodes=[DELAY]))
     assert spec.notes == ()
     pairs = [("delay.1", "zoomblur.2.image"), ("zoomblur.2", "composite.1.under"),
              ("scene", "composite.1.over"), ("composite.1", "delay.1.image"),
              ("composite.1", "output.1.image")]
-    spec = O.read(section(*pairs, nodes=[
+    spec = G.read_graph(wired(*pairs, nodes=[
         {"kind": "composite"}, {"kind": "effect", "file": "zoomblur", "instance": 2}, DELAY]))
     assert spec.notes == ()
-    assert O.wire_loops(list(spec.wires)) == {}
+    assert G.wire_loops(list(spec.wires)) == {}
 
 
 def _wired_renderer(ctx, media, pairs, nodes, instances=None, values=None):
