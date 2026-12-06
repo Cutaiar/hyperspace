@@ -147,6 +147,11 @@ PAD_DOT_R = 10.0
 KNOB_R = 18.0
 KNOB_COL = 84.0     # the column a knob and its words under it stand in ("z 0.100" fits)
 KNOB_THROW = 200.0
+# a knob's ring stroke; the room round it its marks take (scale ticks, step
+# dots, the detent's notch); the least width of Ctrl+click's text field over it
+KNOB_TRACK = 4.0
+KNOB_MARGIN = 7.0
+KNOB_ENTRY_W = 72.0
 PAD_BG = imgui.ImVec4(1, 1, 1, 0.045)           # the pad's ground, a shade over the panel's
 PALETTE_VEIL = imgui.ImVec4(0, 0, 0, 0.62)      # over the part of a Palette bar the slice leaves out
 PALETTE_INK = imgui.ImVec4(0.05, 0.05, 0.06, 1.0)  # a number on a light Palette dot
@@ -1214,6 +1219,7 @@ class Panel:
         self.pad_diagram = False
         self.pad_view = 0       # ui_pad_views.VIEWS: map, faithful, lanes, cockpit
         self.poi_dials = True   # the Poi window (ui_pad.poi_window): shown each time the poi comes on
+        self.knob_lab = False   # the knob lab's window (ui_knob_lab.window): off at every launch
         # the side pane's view, an index into PAGE_KEYS (`ui.page`, `go_page`),
         # its one owner (`ui_pane.showing`); GRAPH's slot is the selection, the launch's view
         self.page = PAGE_KEYS.index("graph")
@@ -1307,7 +1313,8 @@ class Panel:
         r.enum("ui.pad_view", "Pad view", lambda: self.__dict__.get("pad_view", 0),
                lambda i: setattr(self, "pad_view", int(i)), list(ui_pad_views.VIEW_LABELS),
                group="ui", persist=False, modulatable=False, tip=ui_pad_views.VIEW_TIP)
-        from . import ui_palette
+        from . import ui_knob_lab, ui_palette
+        ui_knob_lab.declare(self, r)
         ui_palette.declare(self, r)
         r.enum("ui.page", "Side pane view", lambda: self.page, lambda i: Panel.go_page(self, i),
                list(PAGE_KEYS), group="ui", persist=False, modulatable=False,
@@ -2489,6 +2496,8 @@ class Panel:
         # the poi's dials, their own window while the poi is on: out
         # of the pad window, whose room stays the pad's; GRAPH's side pane too
         ui_pad.poi_window(self)
+        from . import ui_knob_lab
+        ui_knob_lab.window(self)    # the knob prototypes, their own window while `ui.knob_lab` is on
         # the players' per-frame bookkeeping (ui_players.py): first, so Esc is theirs before GRAPH's
         ui_players.tick(self)
         if getattr(self, "desk", True):     # (a Panel from before a hot reload)
@@ -3305,6 +3314,8 @@ class Panel:
             if "ui.pad_view" in self.reg:
                 beside(110)
                 self._combo("ui.pad_view", width=110)
+        from . import ui_knob_lab
+        ui_knob_lab.switch(self)
         beside(chip_w("Restart process"))
         self._button("app.restart", "Restart process", small=True)
         if self.reloader is not None:
