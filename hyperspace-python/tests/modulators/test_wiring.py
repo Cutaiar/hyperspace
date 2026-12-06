@@ -10,7 +10,6 @@ pass (banks begin, the sequencer steps, the plan walks the nodes), then
 import math
 
 import pytest
-from lifted import lifted
 from support.modulator_wiring import frame, make_app, one_shot, rig
 
 from hyperspace import devices, envelope, lfo, modgraph, routing, sequencer, undo
@@ -382,7 +381,7 @@ def test_a_loadable_carries_the_pattern_and_the_envelopes(app):
     reg["seq.1.1"].set(False)
     reg["env.2.attack"].set(0.01)
     app.envs.remove(6)
-    assert app.loaded_patch.load_doc(lifted(doc)) == []
+    assert app.loaded_patch.load_doc(doc) == []
     assert reg["seq.1.1"].value is True and app.seq.lanes[0].steps[0] == 1.0
     assert reg["env.2.attack"].value == pytest.approx(0.5)
     assert app.envs.ids() == [1, 2, 3, 4, 5, 6] and app.envs.voice(6).decay == 1.5
@@ -402,7 +401,7 @@ def test_an_old_loadable_loads_four_lfos_five_envelopes_and_an_empty_pattern(app
     reg["seq.4.8"].set(True)
     reg["env.3.sustain"].set(0.1)
     reg["seq.swing"].set(0.3)
-    assert app.loaded_patch.load_doc(lifted(old)) == []
+    assert app.loaded_patch.load_doc(old) == []
     assert app.lfos.ids() == [1, 2, 3, 4] and app.envs.ids() == [1, 2, 3, 4, 5]
     assert not any(v for ln in app.seq.lanes for v in ln.steps)
     assert reg["env.3.sustain"].value == pytest.approx(envelope.Envelope().sustain)
@@ -421,7 +420,7 @@ def test_nan_never_reaches_a_param_from_an_idle_bank():
 # ---- the envelopes and the sequencer in the loadable patch ----
 
 # V6 is the save schema (named for the version that first carried the envelopes)
-V2, V3, V6 = "hyperspace.preset/2", "hyperspace.preset/3", "hyperspace.loadable/23"
+V6 = "hyperspace.loadable/23"
 
 
 def _new_ids(doc) -> list[str]:
@@ -501,17 +500,3 @@ def test_a_3_round_trips_and_a_2_after_it_puts_the_defaults_back(app):
     assert reg["seq.1.1"].value is False
     assert reg["env.1.attack"].value == pytest.approx(envelope.Envelope().attack)
     assert app.loaded_patch.document("plain") == plain
-
-
-def test_a_2_and_a_3_lift_to_the_same_state(app):
-    """A /2 and a /3 document, lifted by the tool, load to the same state
-    (/2 → /3 is the identity)."""
-    app.reg["shape.1.bright"].set(1.5)
-    doc = {k: v for k, v in app.loaded_patch.document("p").items() if k != "graph"}
-    doc["values"] = {k: v for k, v in doc["values"].items()
-                     if not k.startswith(("env.", "seq."))}
-    assert app.loaded_patch.load_doc(lifted({**doc, "schema": V2})) == []
-    want = app.reg.snapshot(part="patch")
-    app.reg["shape.1.bright"].set(0.2)
-    assert app.loaded_patch.load_doc(lifted({**doc, "schema": V3})) == []
-    assert app.reg.snapshot(part="patch") == want

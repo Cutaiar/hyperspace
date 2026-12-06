@@ -62,13 +62,27 @@ def spec(node: str, title: str) -> list:
     if title == "projection":
         return [[(f"{node}.fov", fh)]]
     return [[(f"{node}.distance", fh)], [(f"{node}.yaw", fh), (f"{node}.pitch", fh)],
-            [(f"{node}.target.x", fh), (f"{node}.target.y", fh)], [(f"{node}.target.z", fh)]]
+            [ui_fields.pad_cell([f"{node}.target.{a}" for a in "xyz"], "Target")]]
 
 
-def draw(panel, node: str, pids, into: tuple[str, ...] = ()) -> None:
+def _cell(panel, k, pid: str, rect) -> None:
+    """One param's field; a knob where the param asks."""
+    if ui_fields.is_knob(panel, pid):
+        ui_fields.knob_field(panel, k, pid, rect)
+    else:
+        ui_fields.slider(panel, k, pid, rect)
+
+
+def draw(panel, node: str, pids, into: tuple[str, ...] = (), title: str = "") -> None:
     """Camera `node`'s sections (`SECTIONS`), then any of `pids` — the
-    node's param ids — that no section names, under `OTHER`. `into`: the
-    scenes it is wired into, said under the orbit's head."""
+    node's param ids — that no section names, under `OTHER`, all inside a
+    group titled `title` (the node's name; its params' labels drop it).
+    `into`: the scenes it is wired into, said under the orbit's head."""
+    with ui_fields.group(title):
+        _draw(panel, node, pids, into)
+
+
+def _draw(panel, node: str, pids, into: tuple[str, ...]) -> None:
     reg = panel.reg
     kit = ui_kit.ready()
     for title, group in SECTIONS:
@@ -87,7 +101,7 @@ def draw(panel, node: str, pids, into: tuple[str, ...] = ()) -> None:
             k = ui_kit.begin(panel)
             with ui_kit.mod("uictx").chrome(k):
                 ui_fields.form(panel, k, spec(node, title),
-                               lambda key, r, k=k: ui_fields.labelled(panel, k, key, r))
+                               lambda key, r, k=k: _cell(panel, k, key, r))
         else:
             for pid in want:
                 _stock(panel, pid)

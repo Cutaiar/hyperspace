@@ -180,9 +180,9 @@ def test_a_scene_through_another_camera_poses_the_shape_again(ctx):
     r = Renderer(ctx)
     real = r.pose_shape
 
-    def spy(s, w, h, dpr=1.0, t_now=None, camera=None):
+    def spy(s, w, h, dpr=1.0, t_now=None, camera=None, name="shape.1"):
         seen.append(camera)
-        return real(s, w, h, dpr, t_now, camera)
+        return real(s, w, h, dpr, t_now, camera, name)
     r.pose_shape = spy
     _draw(ctx, s, SHOWS_SECOND, r=r)
     assert sorted(map(id, seen)) == sorted((id(side), id(DEFAULT_CAMERA)))

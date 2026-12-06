@@ -13,16 +13,14 @@ from hyperspace.control import Control
 from hyperspace.library import INSTALL_SCHEMA, Library, LibraryError
 from hyperspace.params import build_registry
 from hyperspace.view import ViewState
-from tools.migration.shows import install_doc
 
 from ._3 import band, make
 
-SHOW = {"schema": "hyperspace.project/3", "name": "party", "note": "n", "startup": "TRIP",
-        "bank": ["TRIP", "gone", None],
-        "session": {"tempo.bpm": 128.0, "tempo.nudge": 0.2, "hands.mirror": True,
-                    "ghost.2.mirror": True, "output.bg": 0.5, "output.alpha": 0.9,
-                    "master.gain": 1.0},
-        "modules": {"band": "Balanced"}, "layout": {"group:output": [1, 2]}}
+INSTALL = {"schema": INSTALL_SCHEMA, "name": "party", "note": "n", "startup": "TRIP",
+           "bank": ["TRIP", "gone", None],
+           "tuning": {"tempo.bpm": 128.0, "hands.mirror": True, "output.bg": 0.5,
+                      "output.alpha": 0.9, "master.gain": 1.0},
+           "modules": {"band": "Balanced"}, "layout": {"group:output": [1, 2]}}
 
 
 def _eight_bands(rig):
@@ -38,7 +36,7 @@ def test_an_install_saved_and_opened_again_restores_its_meta_tuning_modules_and_
     home = tmp_path / "a"
     path = home / "installs" / "room.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({**install_doc(SHOW), "plays": "cart"}))
+    path.write_text(json.dumps({**INSTALL, "plays": "cart"}))
     pr = rig.lib.install
     pr.load(path)
     assert (pr.stem, pr.startup, pr.plays) == ("room", "TRIP", "cart")

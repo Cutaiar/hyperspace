@@ -74,10 +74,8 @@ frame kind only that kind's params (`_param_rows`); an id-rule node's
 params, the shape's among them, and any keyed node's black is clear, are
 read off their ids (`graph.node_owner`). What can be made
 twice is renamed as ever (`hands.1` lands as `hands.2` where the host has
-`hands.1`, `switch.1` as `switch.2`); what a frame holds one of (`ONE_PER_FRAME`) keeps its name,
-and a host that already has it refuses the spawn in words, nothing landed
-(`Landing.taken`, `Landing.refusal`). Nothing is replaced: the kinds a
-host could hold a second of are numbered instead.
+`hands.1`, `switch.1` as `switch.2`, `shape.1` as `shape.2`). Nothing is
+replaced: every kind a host can hold a second of is numbered instead.
 """
 
 from __future__ import annotations
@@ -179,11 +177,6 @@ DEVICE_KINDS = ("audio-in", "analyzer")
 MAY_HOLD = ("effect", "composite", "switch", "delay", "resize", "matte", "cut",
             "segment", "hands", "layer", "guide", "scene", "shape", "pattern",
             "cloud", "handmask", "bodymask", "channel", "camera", "instances")
-# what a frame holds one of: never renamed by a spawn (`shape.2` is no node),
-# so a host that already has one refuses the spawn in words (`Landing.taken`).
-# A hands node is no such thing — another is a new number — nor is the
-# dream (an effect) or a scene (another is `scene.2`)
-ONE_PER_FRAME = ("shape", "pattern")
 # the modulation banks a patch carries voices of, and the canvas ids
 LFO, ENV, MOD, MACRO = "lfo", "env", modmod.SCHEME, "macro"
 VOICES = (LFO, ENV)
@@ -205,9 +198,6 @@ FIXTURE_WORDS = "{name} is the meta controller's; left out"
 NO_LETTER_WORDS = ("{name} not spawned: this loadable patch has a channel at every letter — "
                    "delete one first; nothing landed")
 NOT_HELD_WORDS = "{name} is no node a patch holds; left out"
-# (a spawn) the single-instance nodes the host already has
-TAKEN_WORDS = ("{name} not spawned: this loadable patch already has {nodes}, and a frame holds one "
-               "of each — delete it here first; nothing landed")
 SEQ_WORDS = "the sequencer is the look's one, never a patch's; left out"
 LANE_ENV_WORDS = ("{name} is a sequencer lane's envelope; left out (a patch's envelope "
                   "spawns as {first} or more)")
@@ -1654,9 +1644,6 @@ class Landing:
     # ("" for a canvas fragment): its `values` are the group's, landed over
     # the group's fresh values (`Library.resolved`), nothing else moves
     replaces: str = ""
-    # the patch's single-instance nodes (`ONE_PER_FRAME`) the host
-    # already has. Not empty: this landing does not land (`refusal`).
-    taken: tuple[str, ...] = ()
     # the members keyed (black is clear), renamed — into the host's `keys`
     keys: tuple[str, ...] = ()
     # the member channels' bins, under their new letters — into the
@@ -1671,13 +1658,10 @@ class Landing:
     @property
     def refusal(self) -> str | None:
         """Why this landing cannot land, in words, or None: what the loadable patch
-        has to delete first (`TAKEN_WORDS`, `NO_LETTER_WORDS`)."""
+        has to delete first (`NO_LETTER_WORDS`)."""
         if self.full:
             return NO_LETTER_WORDS.format(name=self.group.get("name") or "the patch")
-        if not self.taken:
-            return None
-        return TAKEN_WORDS.format(name=self.group.get("name") or "the patch",
-                                  nodes=", ".join(self.taken))
+        return None
 
 
 def node_members(names: Iterable[str]) -> _Members:
@@ -1728,9 +1712,7 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
     Renames, in the patch's order: a render node takes the lowest instance
     of its base the host does not hold (`graphview._new_instance`'s rule:
     `acid.1` → `acid.2` where the host has `acid.1`; a hands node and its
-    layer and guide move together; a node a
-    frame holds one of, `ONE_PER_FRAME`, keeps its name, and one the host
-    already has is said in `Landing.taken`, which refuses the landing); a
+    layer and guide move together; a shape `shape.1` → `shape.2`); a
     modifier one past the highest the host
     holds (`modifiers.next_id`); an LFO or envelope the bank's next id (its
     high-water rule; an envelope 6 or more), none when the bank is full or
@@ -1765,19 +1747,12 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
     notes: list[str] = []
     gone = {MOD: [], LFO: [], ENV: [], MACRO: []}
     taken = _taken(host.names)
-    singles: list[str] = []
     letterless: list[str] = []
     for name in sorted(m.render, key=lambda x: (_family(x)[0], _family(x)[1])):
         base, n, _ = _family(name)
         if (base, n) in rn.render:
             continue
         hold = taken.setdefault(base, set())
-        if _kind(name) in ONE_PER_FRAME:     # never renumbered: one per frame
-            if name in host.names:
-                singles.append(name)
-            hold.add(n)
-            rn.render[(base, n)] = n
-            continue
         if _kind(name) == "scene" and n != 1:
             # (a numbered scene lands numbered, never as the first, named
             # apart: `scene`)
@@ -1926,7 +1901,7 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
                    routes=routes, desk=desk, macros=macros, lfos=lfos, envs=envs,
                    layout=layout, group=group, ports=ports, conflicts=tuple(conflicts),
                    wants={k: tuple(v) for k, v in wants.items()}, notes=tuple(notes),
-                   taken=tuple(singles), full=tuple(letterless),
+                   full=tuple(letterless),
                    keys=tuple(sorted(rn.name(k) for k in p.keys
                                      if _node_of(k) in m.render)),
                    bins={_letter(rn.name(G.channel_name(c))): list(b)

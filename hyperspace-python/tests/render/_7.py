@@ -10,10 +10,9 @@ import frame_runs
 import numpy as np
 from support.faces_view import COPIES, COPIES_FIELDS, copied, copies_of, faces_view
 from support.ghost import tracker
-from support.outputs import ECHOES, with_echoes
+from support.outputs import ECHOES, wire_view, with_echoes
 
 from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
-from tools.migration.graphmigrate import wired_wiring
 
 VIEW = {"ang": [0.3, 0.7, 1.1, 0.5, 0.9, 1.3], "yaw": 0.4, "pitch": 0.25}
 FW, FH = 480, 320
@@ -82,8 +81,7 @@ def _dim_renderer(ctx, *, effect=True, hands=True, bg_alpha=1.0, echoes=False):
     r.hands_source = _hands() if hands else None
     if echoes:
         # a tracer from public parts
-        from tools.migration.graphmigrate import specs_of, state_values, wiring_for
-        with_echoes(r, wiring_for(state_values(fx), specs_of(fx), wired=False))
+        with_echoes(r, frame_runs.section_of_fx(fx))
     return r
 
 
@@ -186,23 +184,12 @@ def _shown():
 
 
 def _wire(r, s):
-    """`r`'s wiring as a load lands it for these values (`graphmigrate.wiring_for`): the effects `_aimed` for the faces that are
-    on, by order, wired `pattern → … → shape.faces`; the view's channel
+    """`r` wired for these values (`support.outputs.wire_view`): the effects `_aimed` for the faces that are
+    on, by order, wired `pattern.1 → … → shape.1.faces`; the view's channel
     (`_face_view`) wired into `pattern.1.media`; the others on in the run;
     an instancing node between the shape and the scene while the view has
     copies (`copied`)."""
-    from tools.migration.graphmigrate import specs_of, state_values, wiring_for
-
-    st = r.fx.state
-    values = state_values(st)
-    values.update({f"{n}.target": 1 for n in getattr(st, "aimed", ())})
-    values["view.media"] = int(getattr(s, "media", 0) or 0)
-    # a tracer where `r.echoes` asks (`support.outputs.with_echoes`)
-    words = wiring_for(values, specs_of(st), wired=False)
-    if getattr(r, "echoes", False):
-        with_echoes(r, words)
-    else:
-        r.wiring = wired_wiring(words)
+    wire_view(r, s)
     if COPIES in s.nodes:
         r.wiring = copied(r.wiring)
     return r
@@ -254,7 +241,7 @@ def _count_pictures(r, calls: list) -> None:
 def _unused(r) -> bool:
     """Nothing of the face target is allocated (no picture, no
     texture at FACE_PIC², no faces chain)."""
-    return (r.face_pic.tex is None and r.face_pic.fbo is None and not hasattr(r, "face_fx")
+    return (r.face_pics["shape.1"].tex is None and r.face_pics["shape.1"].fbo is None and not hasattr(r, "face_fx")
             and not getattr(r, "_pools", {}) and r._pic is None)
 
 

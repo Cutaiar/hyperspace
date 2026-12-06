@@ -150,7 +150,6 @@ from .schema import group_number
 from .view import (
     CAMERA_KIND,
     INSTANCES_KIND,
-    PATTERN,
     PATTERN_KIND,
     SHAPE,
     SHAPE_KIND,
@@ -1745,10 +1744,10 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             n.ports.sort(key=lambda q: q.direction == OUT)
     # the faces pattern's params in one run: the selector, the mix and the
     # eight inputs (`_sub_group`'s "pattern"), then its media
-    pat = nodes.get(f"render:{PATTERN}")
-    if pat is not None:
-        pat.ports.sort(key=lambda q: (q.param is not None,
-                                      q.param is not None and q.group == "media"))
+    for pat in nodes.values():
+        if pat.kind == "render" and kind_of(pat.id.partition(":")[2]) == PATTERN_KIND:
+            pat.ports.sort(key=lambda q: (q.param is not None,
+                                          q.param is not None and q.group == "media"))
 
     # ---- the cables ----
     cut = set(getattr(router, "modgraph_cut", ()) or ()) if router is not None else set()
@@ -5338,10 +5337,9 @@ PICKER_GROUP: dict[str, str] = {
     "slot": "slot on",
 }
 PICKER_GROUPS = tuple(dict.fromkeys(PICKER_GROUP.values()))
-# the frame kinds the picker adds once each (a second add says so), and the
-# one node's name: drawn disabled while the section has it (the scene is any
-# number)
-ONCE = {SHAPE_KIND: SHAPE, PATTERN_KIND: PATTERN}
+# the frame kinds an add numbers by the id rule, one past the highest the
+# section names (by an entry or a wire)
+NUMBERED_ADDS = (SHAPE_KIND, PATTERN_KIND)
 
 
 def picker(edit: Edit) -> list[tuple[str, str | None, str]]:
@@ -5367,7 +5365,7 @@ def picker(edit: Edit) -> list[tuple[str, str | None, str]]:
             (INSTANCES_KIND, None, "instances")]
     out += [("pattern", None, "faces pattern"), ("composite", None, "composite"),
             ("switch", None, "switch"),
-            *(("channels", port, label) for port, label in CHANNEL_SWITCH_PORTS),
+            *(("channels", port, label) for port, label in channel_switch_ports(spec)),
             ("resize", None, "resize"), ("delay", None, "delay")]
     # media ▸ a new channel and the segment;
     # masks ▸ the matte and the cut
@@ -5379,29 +5377,33 @@ def picker(edit: Edit) -> list[tuple[str, str | None, str]]:
     return out
 
 
-def picked(edit: Edit) -> set[str]:
-    """The picker's items already in the section (drawn disabled): the
-    frame kinds there are one of — by their (kind, file) keys' names.
-    (The dream is an effect; a second says so as it runs.)"""
-    named = _named(_doc(edit))
-    return {n for n in named if kind_of(n) in ONCE}
-
-
-def picked_name(kind: str, file: str | None) -> str:
-    """The node a picker item adds once (`picked`'s names): a frame kind
-    itself; "" for an item there may be many of."""
-    return ONCE.get(kind, "")
-
-
 def _instances(spec) -> list[str]:
     """The effect instances section `spec` holds (by an entry or a wire),
     sorted: what may take another slot."""
     return sorted(n for n in frame_names(spec) if kind_of(n) == "effect") if spec else []
 
 
-# the ports "switch over the channels" feeds, and their picker words
-CHANNEL_SWITCH_PORTS = ((f"{PATTERN}.media", "faces media"),)
-CHANNEL_SWITCH_REFUSAL = "a switch over the channels goes into pattern.1.media"
+CHANNEL_SWITCH_REFUSAL = ("a switch over the channels goes into a pattern's media "
+                          "(pattern.1.media, pattern.2.media …)")
+
+
+def channel_switch_ports(spec) -> list[tuple[str, str]]:
+    """The ports "switch over the channels" feeds, and their picker words:
+    each pattern node's media the section names, by number; with none, the
+    media of the pattern an add would make."""
+    names = frame_names(spec) if spec is not None else set()
+    pats = sorted((n for n in names if kind_of(n) == PATTERN_KIND),
+                  key=lambda n: rgraph.split_instance(n)[1])
+    if not pats:
+        pats = [rgraph.node_name(PATTERN_KIND, 1)]
+    words = "faces media" if len(pats) == 1 else "{p} media"
+    return [(f"{p}.media", words.format(p=p)) for p in pats]
+
+
+def _channel_switch_port(port: str) -> bool:
+    """Is `port` a pattern node's media, what a switch over the channels feeds?"""
+    node, _, name = port.rpartition(".")
+    return name == "media" and kind_of(node) == PATTERN_KIND
 
 
 def _frame_doc(spec) -> dict:
@@ -5501,7 +5503,7 @@ def _drawn_edge(x: dict) -> bool:
     pattern, the look-back's cover, a layer's or a guide's hands, a depth."""
     src, dst = x["from"], x["to"]
     node, _, port = dst.rpartition(".")
-    return ((src, dst) == (PATTERN, f"{SHAPE}.faces")
+    return ((kind_of(src) == PATTERN_KIND and port == "faces" and kind_of(node) == SHAPE_KIND)
             or (src, dst) == (COVER_PIN, "lookback.cover")
             or (src == DEPTH_PIN and port == rgraph.DEPTH_PORT)
             or (port == "hands" and kind_of(node) in ("layer", "guide")
@@ -5623,6 +5625,9 @@ def _keep_declared(doc: dict, names: Iterable[str]) -> None:
         if kind in ("layer", "guide"):
             n = rgraph.split_instance(rgraph.hands_of(name))[1]
             doc["nodes"].append({"kind": kind, **({"instance": n} if n != 1 else {})})
+        elif kind in NUMBERED_ADDS:
+            n = rgraph.split_instance(name)[1]
+            doc["nodes"].append({"kind": kind, **({"instance": n} if n != 1 else {})})
         elif kind in rgraph.FRAME_KINDS:
             doc["nodes"].append({"kind": kind})
         elif kind == "channel":
@@ -5678,7 +5683,8 @@ def render_wire(edit: Edit, src: str, dst: str, dry: bool = False,
         # several wires go in, drawn in section order — a hands node's
         # before the shape's, the order the frame is written in
         keep = [x for x in wires if (x["from"], x["to"]) != (s, d)]
-        at = next((i for i, x in enumerate(keep) if x["to"] == d and x["from"] == SHAPE),
+        at = next((i for i, x in enumerate(keep)
+                   if x["to"] == d and kind_of(x["from"]) == SHAPE_KIND),
                   len(keep)) if kind_of(s) == "hands" else len(keep)
         doc["wires"] = [*keep[:at], w.to_json(), *keep[at:]]
     else:
@@ -5798,8 +5804,8 @@ def _effect_entry(file: str, n: int) -> dict:
 ADDED = {
     "scene": "wire geometry into scene.geometry, and the scene into a picture port",
     "shape": "wire it into scene.geometry",
-    "pattern": ("wire it into shape.1.faces (unwired, the faces are plain) and a channel "
-                "into pattern.1.media"),
+    "pattern": ("wire it into a shape's faces (shape.1.faces …; unwired, the faces are "
+                "plain) and a channel into {name}.media"),
     "layer": "wire it into an output's hands or a composite's over",
     "guide": "wire it into an output's guide",
 }
@@ -5881,12 +5887,12 @@ def render_add(edit: Edit, kind: str, file: str | None = None, **settings) -> st
     spec = _spec(edit)
     doc = _with_frame(_doc(edit))
     named = _named(doc)
-    if kind in ONCE:
+    if kind in NUMBERED_ADDS:
         got = _new_node(edit, spec, doc, kind)
         if isinstance(got, str):
             return got
         edit.added = got[0]
-        return _land(edit, doc, f"add {kind}", got[1])
+        return _land(edit, doc, f"add {got[0]}", got[1])
     if kind in ("layer", "guide"):
         held = sorted(h.n for h in (spec.hands if spec is not None else ()))
         n = settings.get("instance") or next(
@@ -6252,13 +6258,13 @@ def picture_feeds(edit: Edit, name: str) -> list[tuple[str, str]] | None:
 
 def render_channel_switch(edit: Edit, port: str) -> str | None:
     """A new switch over the patch's channels (the first eight, by letter)
-    into `port` (`pattern.1.media`) in one landing —
+    into `port` (a pattern's media, `pattern.1.media`) in one landing —
     `channel.a … → in1 …`, the switch into the port in place of whatever fed
     it — and its `select` the channel that fed the port (through a switch
     already there, at that switch's pick), else 1, in the same undo step —
     a knob picks the faces' channel in one gesture. A patch with no channel
     is refused."""
-    if port not in dict(CHANNEL_SWITCH_PORTS):
+    if not _channel_switch_port(port):
         return CHANNEL_SWITCH_REFUSAL
     spec = _spec(edit)
     letters = list(spec.channel_letters() if spec is not None else ())[:len(rgraph.SWITCH_PORTS)]
@@ -6424,17 +6430,9 @@ def choices_words(ports: Iterable[str]) -> str:
 
 def insert_items(edit: Edit) -> list[tuple[str, str, str | None]]:
     """The cable menu's insert ▸ items after effects ▸ (`INSERT_MENU`):
-    (kind, label, why it is disabled — a single-instance node the section
-    has already, which is dragged onto the cable instead; None when it
-    may be inserted)."""
-    named = _named(_doc(edit))
-    out = []
-    for kind, label in INSERT_MENU:
-        why = None
-        if kind in ONCE and ONCE[kind] in named:
-            why = f"{IN_ALREADY.format(label=label_of(ONCE[kind]))}: drag it onto the cable"
-        out.append((kind, label, why))
-    return out
+    (kind, label, why it is disabled; None when it may be inserted — every
+    kind may be: each insert makes a new node)."""
+    return [(kind, label, None) for kind, label in INSERT_MENU]
 
 
 def _bypass_takes(src: str, dst: str) -> bool:
@@ -6614,14 +6612,13 @@ def _cable_ends(edit: Edit, cable) -> tuple[str | None, str | None, str | None]:
 def _new_node(edit: Edit, spec, doc: dict, kind: str, file: str | None = None,
               **settings) -> tuple[str, str] | str:
     """A new node of `kind` appended to `doc["nodes"]`, unwired: (its name,
-    what adding it says) — or why not, in words (a single-instance kind
-    the section has, no such effect file)."""
-    if kind in ONCE:
-        name = ONCE[kind]
-        if name in _named(doc):
-            return IN_ALREADY.format(label=label_of(name))
-        doc["nodes"].append({"kind": kind})
-        return name, f"{label_of(name)} added: {ADDED[kind]}"
+    what adding it says) — or why not, in words (no such effect file)."""
+    if kind in NUMBERED_ADDS:
+        held = [rgraph.split_instance(n)[1] for n in _named(doc) if kind_of(n) == kind]
+        at = (rgraph.ShapeAt if kind == SHAPE_KIND else rgraph.PatternAt)(
+            max(held, default=0) + 1)
+        doc["nodes"].append(at.to_json())
+        return at.name, f"{label_of(at.name)} added: {ADDED[kind].format(name=at.name)}"
     if kind == "channel":
         c = next_channel(doc)
         if c is None:

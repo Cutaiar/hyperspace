@@ -1792,6 +1792,7 @@ def _off_air(h: Host, what: str, step: Callable[[Deck], object]) -> str:
     return said
 
 
+# DEBT: fractal-dive-is-shape-1s
 def _space(h: Host, reg) -> None:
     """Is the on-air view inside its fractal? Outside, a grab
     holds the shape as an object (the world's offset); inside — the

@@ -170,12 +170,12 @@ class PoiGuide:
         """Draw the guide at `size` (the frame's) through `camera` (a
         `view.CameraState`, by its pose and field of view: the camera of the
         scene the main output shows, `Renderer.shown_camera`; None the
-        default camera), about the shape as `view` places
-        it (its shape node's `pan`, `zoom`); False — no GL touched — when
+        default camera), about the object the poi swings (`state.target`) as
+        `view` places it (its node's `pan`, `zoom`); False — no GL touched — when
         nothing shows. Leaves blending on and the depth test off, and its
         own framebuffer bound: the caller binds its target next."""
         self.shown = False
-        shape = getattr(view, "nodes", {}).get(SHAPE)
+        shape = getattr(view, "nodes", {}).get(getattr(state, "target", SHAPE))
         got = rows(state, getattr(shape, "pan", (0.0, 0.0)), getattr(shape, "zoom", 1.0))
         if got is None:
             return False

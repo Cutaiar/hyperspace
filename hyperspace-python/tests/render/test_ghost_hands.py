@@ -19,7 +19,7 @@ import numpy as np
 import pytest
 from fake_hands import hand
 from support.ghost import H, W, both, hand_mask, tracker
-from support.hands_node import BEHIND, _rig
+from support.hands_node import BEHIND, IN_SCENE, _rig
 from support.outputs import rig, run, views, wviews
 from support.params import make
 from wiredframe import Thru
@@ -31,7 +31,6 @@ from hyperspace import outputs as O
 from hyperspace.fx import FxState
 from hyperspace.ghost import GhostState
 from hyperspace.ghost import register as declare_ghost
-from hyperspace.graph import HandsAt, Wiring
 from hyperspace.hands import HandSettings, HandsIO, skeleton
 from hyperspace.hands import core as hc
 from hyperspace.params import SHARED_META_GROUPS, Registry, declare_nodes, part_of
@@ -456,12 +455,12 @@ def test_a_depth_laid_hands_layer_is_in_the_world_through_the_eye(ctx):
     reference eye."""
     wide = 60.0
     ratio = math.tan(math.radians(geo.EYE_FOV) / 2) / math.tan(math.radians(wide) / 2)
-    alone = [span(shot(ctx, _rig(ctx, Wiring(blend="depth"), shape=False), f))
+    alone = [span(shot(ctx, _rig(ctx, {"laid": "depth"}, shape=False), f))
              for f in (geo.EYE_FOV, wide)]
     (w0, h0), (w1, h1) = alone
     assert w1 / w0 == pytest.approx(ratio, rel=0.06) and h1 / h0 == pytest.approx(ratio, rel=0.06)
-    depth = shot(ctx, _rig(ctx, Wiring(blend="depth"), BEHIND), wide)
-    over = shot(ctx, _rig(ctx, Wiring(hands=(HandsAt(1, "scene"),)), BEHIND), wide)   # (in the scene)
+    depth = shot(ctx, _rig(ctx, {"laid": "depth"}, BEHIND), wide)
+    over = shot(ctx, _rig(ctx, IN_SCENE, BEHIND), wide)   # (in the scene)
     bare = shot(ctx, _rig(ctx, None, BEHIND, hands=False), wide)
     hidden = np.abs(depth - bare).sum(axis=2) == 0
     drawn = np.abs(over - bare).sum(axis=2) > 0                          # where hands fall
@@ -477,7 +476,7 @@ def test_hands_in_the_scene_scale_with_the_shape_and_a_layer_keeps_its_size(ctx)
     wide = 60.0
     ratio = math.tan(math.radians(geo.EYE_FOV) / 2) / math.tan(math.radians(wide) / 2)
     shape = [span(shot(ctx, _rig(ctx, None, hands=False), f)) for f in (geo.EYE_FOV, wide)]
-    scene = [span(shot(ctx, _rig(ctx, Wiring(hands=(HandsAt(1, "scene"),)), shape=False), f))
+    scene = [span(shot(ctx, _rig(ctx, IN_SCENE, shape=False), f))
              for f in (geo.EYE_FOV, wide)]
     for (w0, h0), (w1, h1) in (shape, scene):
         assert w1 / w0 == pytest.approx(ratio, rel=0.06)
@@ -833,7 +832,7 @@ def test_the_guide_is_drawn_plain_and_unbent_under_every_material_and_effect(
 
     fx = ("warp.1", "kaleido.1")
     r = make_rig(effects=fx, guide=guide)
-    over, through, alone = run(ctx, r, wviews(ctx, r, O.Switches(), Thru(), Thru(scene=False)))
+    over, through, alone = run(ctx, r, wviews(ctx, r, O.Switches(), Thru(), Thru(picture=False)))
     assert r.stats["readout"] is True and r.ghost_of("hands.1").readout is not None
     solid = readout_alpha(r) == 255
     assert solid.sum() > 150

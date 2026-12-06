@@ -2057,11 +2057,11 @@ retired (plan 28 N7, the owner's decision of 2026-10-20).
   Hover: from → to, the reading, the depth, the `scale` and the gate; a
   cable a loop keeps off says so.
 - **The head** (row 1160): the deck row; **patches**; the **canvas**
-  menu (**expand all** / **collapse all**, **patch only**,
+  menu (**expand all** / **collapse all** — C collapses, ⇧C expands — **patch only**,
   tint cables, gpu cost — its chip's words are what is on);
-  **Turbo Tidy** — every node collapsed, the idle lines shut, every position
-  forgotten (one undo step), laid out again by their cables; it says "laid out 31 nodes, every one
-  collapsed · 22 idle off the canvas", or "already tidy" — and,
+  **Turbo Tidy** — every position
+  forgotten (one undo step), every node laid out again by its cables at the size it has (an expanded
+  node stays expanded); it says "laid out 31 nodes · 22 idle off the canvas", or "already tidy" — and,
   only while something is selected on a page narrower than 720 px,
   **details beside** / **details below** (where the selection's pane
   goes; CONTROLS at 540 px puts it under the canvas, a page 720 px wide

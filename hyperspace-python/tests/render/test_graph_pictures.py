@@ -15,6 +15,7 @@ import shutil
 import threading
 from types import SimpleNamespace as NS
 
+import frame_runs
 import numpy as np
 import pytest
 from support.field_wire import _views as _field_views
@@ -24,7 +25,6 @@ from support.graph_segment import COLOUR, FakeWorker, _s, _sources, _top
 from support.graph_segment import SIZE as MASK_SIZE
 from support.graph_segment import _draw as _mask_draw
 from support.graph_segment import _renderer as _mask_renderer
-from support.graph_switch import section
 from support.thumbnails import SIZE, S, _px, _renderer, _views, _wire
 from support.unwired_thumbs import UNWIRED
 from support.unwired_thumbs import _renderer as _unwired_renderer
@@ -44,8 +44,6 @@ from hyperspace.outputs import (
     thumb_size,
 )
 from hyperspace.view import SHAPE, MatteState, ShapeState, SwitchState, ViewState
-from tools.migration import oldsection as O
-from tools.migration.graphmigrate import wired_wiring
 
 
 @pytest.fixture
@@ -466,12 +464,13 @@ def test_a_node_behind_an_unpicked_switch_input_is_not_made(ctx):
     r = render.Renderer(ctx)
     r.ghost_of("hands.1").state.on = False
     r.media = m
-    spec = O.read(section(("frame", "fx.image"), ("media.a", "composite.1.under"),
-                          ("scene", "composite.1.over"), ("composite.1", "switch.1.in2"),
-                          ("media.b", "switch.1.in1"), ("switch.1", "output.1.image"),
-                          nodes=[{"kind": "composite"}, {"kind": "switch"}]))
+    spec = G.read_graph(frame_runs.over(
+        frame_runs.section(), ("channel.a", "composite.1.under"), ("scene", "composite.1.over"),
+        ("composite.1", "switch.1.in2"), ("channel.b", "switch.1.in1"),
+        ("switch.1", "output.1.image"), nodes=[{"kind": "composite"}, {"kind": "switch"}]))
     assert not spec.notes, spec.notes
-    r.wiring = wired_wiring(spec.wiring())
+    r.wiring = spec.wiring()
+
     clock = Clock()
     r.thumbs.clock = clock
     views = _views(ctx)[:1]
