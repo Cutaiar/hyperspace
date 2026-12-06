@@ -269,7 +269,7 @@ def strip(panel, sel: str) -> None:
         shown = knob_runs(shown, lambda k: ui_fields.is_knob(panel, f"{pre}.{k}"))
     for label, keys in shown:
         if label == KNOBS:                  # knob params, side by side
-            rects.update(_knob_rows(panel, pre, keys, labels))
+            rects.update(knob_rows(panel, pre, keys, labels))
             continue
         pad = pad_of(spec, keys[0]) if pads else None
         if pad is not None and tuple(keys) == pad.keys:   # the square and its knobs
@@ -441,8 +441,8 @@ def knobs_per_row(width: float, gap: float, count: int) -> int:
     return -(-count // rows)
 
 
-def _knob_rows(panel, pre: str, keys: list[str], labels: dict) -> dict:
-    """The knob params `keys` of effect `pre` as knob fields, `knobs_per_row`
+def knob_rows(panel, pre: str, keys: list[str], labels: dict) -> dict:
+    """The knob params `keys` under prefix `pre` (``<pre>.<key>``) as knob fields, `knobs_per_row`
     to a row and every row's cells the width of the first's (a short last
     row leaves its right side empty). Their item rects, by param id."""
     k = ui_kit.begin(panel)
