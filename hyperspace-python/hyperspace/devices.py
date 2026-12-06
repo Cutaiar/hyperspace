@@ -10,7 +10,7 @@ shared `routing_sources.Sources`),
 are devices: `MidiDevice` — one per MIDI entry, each with its own
 `profile` (`apc40`, `generic`) and its own rows (`cc@<role>:…` for every
 MIDI role but the first) —, `PadDevice` (the gamepad: its rows, its axis
-lanes and the sticks' default camera job) and the hands'
+lanes and the sticks' default steering job) and the hands'
 `hands.device.HandsDevice` (a thin wrapper over the liftable `HandsIO`);
 the bridge is one device with both halves (`BridgeDevice`: its `ext` lanes
 a source, its out half a sink) and a `midi-out` entry is a sink alone
@@ -611,7 +611,7 @@ class PadDevice(Base):
     never an error), offered to an armed Learn pad (`gamepad.learn_from`),
     then in `act` its rows delivered (`Router.pad`: the axis lanes fed —
     their names, labels and rests published by the pad, `gamepad.publish`
-    — and the button and D-pad rows) and **the sticks' default camera
+    — and the button and D-pad rows) and **the sticks' default steering
     job** run (`gamepad.steer`: each axis no
     route names, a relative move on the base, through the pad's feel).
     All in the scene-setter slot.
@@ -619,7 +619,7 @@ class PadDevice(Base):
     Several at once: the kind is `repeatable`. The first
     enabled pad entry is the primary — its rows unqualified (``pad:S``,
     ``axis:LX``), the factory pad rows its, the
-    sticks' camera job its alone; each later pad publishes under its
+    sticks' steering job its alone; each later pad publishes under its
     role (``pad@p2:S``, ``axis@p2:LX``) and starts with no rows. Each
     reads its own controller (`gamepad.Pad.attach` on the registry's
     shared `Context.pads`): the next free GLFW joystick in list order, or
@@ -896,8 +896,8 @@ class PadDevice(Base):
         return self._taken
 
     def act(self, router) -> None:
-        """The pad's rows, then the sticks' camera job — on the registry
-        of the deck it is on (`Base.reg`), else the router's. The camera
+        """The pad's rows, then the sticks' steering job — on the registry
+        of the deck it is on (`Base.reg`), else the router's. The steering
         job is one pad's on each deck (decision 24: defaults
         author no look; `steers`): another's unrouted axes do nothing."""
         self._router = router       # `close` lets go through it: no later frame will
@@ -934,11 +934,11 @@ class PadDevice(Base):
             self._dialed = gamepad.dialed(routed)
             if reg is not None and self.steers(router):
                 gamepad.steer(io, router, reg, self.__dict__.get("_dt", 0.0),
-                              routed={*(set(routed) - quiet), *self._no_camera_job(model, reg)},
+                              routed={*(set(routed) - quiet), *self._no_steering_job(model, reg)},
                               scheme=axis)
 
     def steers(self, router) -> bool:
-        """Is the camera job this pad's: the first pad listed on the deck it is on?
+        """Is the steering job this pad's: the first pad listed on the deck it is on?
         So with every player on air it is the first pad's, as ever, and
         a player off air alone, or the only pad given to player 2, keeps a stick
         that orbits. With no pointer or no list: the primary's."""
@@ -1012,9 +1012,9 @@ class PadDevice(Base):
         return frozenset(gamepad.LANES.index(b.parts[0]) for b in rows(self.role)
                          if b.scheme == "axis")
 
-    def _no_camera_job(self, model, reg) -> tuple[int, ...]:
+    def _no_steering_job(self, model, reg) -> tuple[int, ...]:
         """The axes a pad with a layout of its own (a Joy-Con) keeps off the
-        sticks' camera job (`gamepad.steer`), free for a learned route: its
+        sticks' steering job (`gamepad.steer`), free for a learned route: its
         triggers always, and its stick while the totem reads this pad, whose
         gyro has the rotation."""
         from . import gamepad, totem

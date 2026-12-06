@@ -125,7 +125,7 @@ def _direct(ctx, r, s, fbo, w, h, t):
     """The scene pass alone into `fbo`."""
     fbo.use()
     ctx.viewport = (0, 0, w, h)
-    r.draw_scene(s, w, h, t_now=t)
+    r.draw_shape(s, w, h, t_now=t)
 
 
 def _via_post(ctx, r, s, fbo, w, h, t):
@@ -169,7 +169,7 @@ def test_the_post_pass_off_draws_the_plain_scene_byte_for_byte(ctx, samples, bg_
     plain = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h))])
     plain.use()
     ctx.viewport = (0, 0, w, h)
-    Renderer(ctx).draw_scene(s, w, h, t_now=0.0)
+    Renderer(ctx).draw_shape(s, w, h, t_now=0.0)
     want = np.frombuffer(plain.read(components=3), dtype=np.uint8).reshape(h, w, 3)[::-1]
     plain.release()
     assert np.array_equal(render_offscreen(s, w, h, ctx=ctx), want)

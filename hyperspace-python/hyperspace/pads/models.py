@@ -76,8 +76,8 @@ class Model:
     # is loaded (a controller is generic, with extensions by model)
     layout: tuple[tuple[str, str, str, float], ...] = ()
     # the totem's reset is a row of `layout`, and its sticks and triggers have
-    # no camera job but the one the totem leaves (a Joy-Con's). Apart from
-    # `layout`: having rows of its own says nothing of the camera job
+    # no steering job but the one the totem leaves (a Joy-Con's). Apart from
+    # `layout`: having rows of its own says nothing of the steering job
     totem_layout: bool = False
 
     def has(self, cap: str) -> bool:

@@ -238,6 +238,8 @@ RETIRED_HEAD = "view"
 _OLD_EYE_ID = re.compile(r"eye\.(?:fov|distance|[1-9][0-9]*\.(?:fov|distance|yaw|pitch))")
 # a hand mask's camera choice by its old name (`tools/migration/handmaskids.py`)
 _OLD_HANDMASK_EYE = re.compile(r"handmask\.[1-9][0-9]*\.eye")
+# an output's picture mute before it was `output.<n>.picture`
+_OLD_OUTPUT_SCENE = re.compile(r"output\.[1-9][0-9]*\.scene")
 # effect files met beyond the shipped folder (`note_effect_files`: a test
 # rig's own folder, a file added while the app runs)
 _NOTED: set[str] = set()
@@ -296,7 +298,9 @@ def before_id_rule(pid: object) -> bool:
     copies' under `view` and on a point cloud (`view.instances`,
     `view.inst_amp`, `cloud.2.inst_rate`: `tools/migration/instanceids.py`)
     and a hand mask's camera choice as its `eye` (`handmask.1.eye`:
-    `tools/migration/handmaskids.py`). The head `view.` is retired: any id
+    `tools/migration/handmaskids.py`), and an output's picture mute as
+    its `scene` (`output.1.scene`: `tools/migration/pictureids.py`). The
+    head `view.` is retired: any id
     under it is an old one."""
     if not isinstance(pid, str):
         return False
@@ -304,7 +308,7 @@ def before_id_rule(pid: object) -> bool:
         return True
     if pid.startswith(f"{RETIRED_HEAD}.") or _OLD_CLOUD_COPIES.fullmatch(pid):
         return True
-    if _OLD_HANDMASK_EYE.fullmatch(pid):
+    if _OLD_HANDMASK_EYE.fullmatch(pid) or _OLD_OUTPUT_SCENE.fullmatch(pid):
         return True
     head, dot, rest = pid.partition(".")
     if head == "ghost" and dot and rest:
@@ -737,7 +741,7 @@ class ShapeState(Placed, writes.Observed):
     points: bool = True
     lines: bool = True
     # the layers' opacities: 1 draws the layer as is, 0 draws the layer fully transparent; each multiplies the alpha
-    # draw_scene already gives an edge or a point
+    # draw_shape already gives an edge or a point
     lines_alpha: float = 1.0
     points_alpha: float = 1.0
     # where the strokes' weight lives.
@@ -862,17 +866,17 @@ class ShapeState(Placed, writes.Observed):
           angles)·body — read back as six angles (`geometry.pose_angles`),
           the body folded in, so a load that sets them (`set_angles`) draws
           it the same whichever way the switch stands;
-        - a scene (`Shape.layers`): its layers turn at fractions of the
+        - a compound shape (`Shape.layers`): its layers turn at fractions of the
           angles (`spin` 0.4, −0.7 …), so a turn is not a fold of one — the
-          angles as they stand, unfolded (a 3D scene's W planes 0); a 4D
-          scene with a body turned in folds it as a 4D shape does, its 3D
+          angles as they stand, unfolded (a 3D compound's W planes 0); a 4D
+          compound with a body turned in folds it as a 4D shape does, its 3D
           layers taking the folded XY, XZ and YZ (the one case not exact).
 
-        The folded roads return angles in (−π, π]; a scene's are as they
+        The folded roads return angles in (−π, π]; a compound shape's are as they
         stand (`loadable.pose_angle` rounds both the same way)."""
         ang = [float(a) for a in self.ang]
-        scene = bool(SHAPES[self.form].layers)
-        if scene and (is_3d(self.form) or (self.body is None and not self.held)):
+        compound = bool(SHAPES[self.form].layers)
+        if compound and (is_3d(self.form) or (self.body is None and not self.held)):
             return ang[:3] + [0.0] * 3 if is_3d(self.form) else ang
         if is_3d(self.form) or self.body is None:
             drawn = view_angles(self.form, ang, self.held)

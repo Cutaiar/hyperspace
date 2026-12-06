@@ -79,7 +79,16 @@ from hyperspace.schema import (
     wire_end,
 )
 
-from . import backdrops, cameraids, handmaskids, idrule, instanceids, patternids, shapeids
+from . import (
+    backdrops,
+    cameraids,
+    handmaskids,
+    idrule,
+    instanceids,
+    patternids,
+    pictureids,
+    shapeids,
+)
 from . import oldsection as O
 from .oldsection import wired_kind
 
@@ -170,7 +179,11 @@ TWENTY_ONE = 21
 # (`handmaskids`)
 TWENTY_TWO_SCHEMA = f"{LOADABLE_KIND}/22"
 TWENTY_TWO = 22
-SAVE_SCHEMA = TWENTY_TWO_SCHEMA
+# `/23`: an output's picture mute `output.<n>.picture`, a route's `scale` with
+# it (`pictureids`)
+TWENTY_THREE_SCHEMA = f"{LOADABLE_KIND}/23"
+TWENTY_THREE = 23
+SAVE_SCHEMA = TWENTY_THREE_SCHEMA
 # an old section's first backdrop, which an effect placed after the scene sat after
 OLD_BACKDROP = "backdrop"
 # the keys `/10` retired: the module labels and the desk templates
@@ -3626,4 +3639,8 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
         doc = handmaskids.loadable(doc, migrate_notes)
         from_show = {k for k in from_show if not handmaskids.old(k)}
         doc = {**doc, "schema": TWENTY_TWO_SCHEMA}
+    if version is None or version < TWENTY_THREE:
+        # an output's picture mute, last
+        doc = pictureids.document(doc, migrate_notes)
+        doc = {**doc, "schema": TWENTY_THREE_SCHEMA}
     return Forward(doc, tuple(notes), tuple(migrate_notes), migrated, frozenset(from_show))

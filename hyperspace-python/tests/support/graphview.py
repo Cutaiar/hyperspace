@@ -7,7 +7,6 @@ from imgui_bundle import imgui_node_editor as ed
 from hyperspace import devices, ui_graph
 from hyperspace import graph as G
 from hyperspace.outputs import View
-from tools.migration.graphmigrate import wired_wiring  # noqa: F401
 
 
 def views(*sw):

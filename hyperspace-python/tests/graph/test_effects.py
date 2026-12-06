@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 
+import frame_runs
 import numpy as np
 import pytest
 from support.graph_faces import Still, _faces, _fbo, _media, _renderer, _rgba
@@ -19,7 +20,7 @@ from hyperspace.outputs import Switches, View
 from hyperspace.view import SHAPE, ShapeState
 from tools.migration import graphmigrate as M
 from tools.migration import oldsection as O
-from tools.migration.graphmigrate import wired_wiring, wiring_of
+from tools.migration.graphmigrate import wired_wiring
 
 from ._2 import _count, _effects, _end, section
 
@@ -295,7 +296,7 @@ def test_two_instances_of_one_effect_are_two_passes_with_their_own_values(ctx):
     st = r.fx.state
     st.set_instances({"acid": 2})
     st.values["acid.1"]["on"] = st.values["acid.2"]["on"] = True
-    r.wiring = wired_wiring(wiring_of(st))  # both in the run
+    r.wiring = frame_runs.of_fx(st)  # both in the run
     calls = _count(r)
     run(ctx, r, views(ctx, S()), frames=2)
     g = r._graph
@@ -309,7 +310,7 @@ def test_two_instances_of_one_effect_are_two_passes_with_their_own_values(ctx):
     fx = two.fx.state
     fx.set_instances({"acid": 2})
     fx.values["acid.2"].update(on=True, twist=1.5)
-    two.wiring = wired_wiring(wiring_of(fx))  # both in the run
+    two.wiring = frame_runs.of_fx(fx)  # both in the run
     b = run(ctx, two, views(ctx, S()))[0]
     assert two.stats["chain_runs"] == 1 and not np.array_equal(a, b)
     assert G.run_back(G.read_graph(M.wired_of(G.Wiring(run=("acid.1", "acid.2")))),
@@ -323,7 +324,7 @@ def test_two_instances_of_one_effect_are_two_passes_with_their_own_values(ctx):
         st.set_instances({"acid": 2})
         st.values["acid.1"].update(first)
         st.values["acid.2"].update(on=True, twist=twist)
-        r.wiring = wired_wiring(wiring_of(st))
+        r.wiring = frame_runs.of_fx(st)
         return run(ctx, r, views(ctx, S()))[0], st
 
     c, st_c = frame(0.2)

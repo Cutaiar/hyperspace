@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/22",
+ "schema": "hyperspace.loadable/23",
  "name": "cloud-test",
  "graph": {
   "frame": "wired",

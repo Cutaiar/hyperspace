@@ -3,12 +3,11 @@
 # ruff: noqa: F811 — `rig` is the midi fixture, taken as an argument
 
 import json
-from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from lifted import lifted
+from built import patch
 from support.loadable import boot, put
 from support.midi import leds, rig  # noqa: F401 — the fixture
 
@@ -20,7 +19,26 @@ from hyperspace.view import shape_of
 
 from ._carry1 import FADER, load_fixture
 
-FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "desk-trust"
+# a loadable patch whose desk holds the four factory toggle rows on scene
+# launch 1-4 (dropped quietly at load: the meta controller's rows do the same
+# job) and a row on track 8's clip stop, the desk's SAVE (dropped with a note)
+OLD_DESK = patch(
+    "OLD DESK",
+    graph={"frame": "wired", "nodes": [{"kind": "camera"}],
+           "wires": [{"from": "camera.1", "to": "scene.camera"},
+                     {"from": "shape.1", "to": "scene.geometry"},
+                     {"from": "scene", "to": "output.all.image"}]},
+    values={"shape.1.points": True, "shape.1.lines": False, "shape.1.faces": True,
+            "shape.1.rotate": False, "shape.1.scale": 1.1},
+    desk=[{"source": "cc:0:48", "target": "shape.1.bright", "op": "abs", "feedback": "ring"},
+          {"source": "cc:0:55", "target": "shape.1.scale", "op": "abs", "feedback": "ring"},
+          *({"source": f"note:0:{n}", "target": f"shape.1.{k}", "op": "toggle",
+             "feedback": "led"}
+            for n, k in zip((82, 83, 84, 85), ("points", "lines", "faces", "rotate"),
+                            strict=True)),
+          {"source": "note:0:86", "target": "shape.1.reset", "op": "toggle", "feedback": "led"},
+          {"source": "note:7:52", "target": "shape.1.reset", "op": "toggle",
+           "feedback": "led"}])
 TOGGLES = (("shape.1.points", apc40.N_SCENE[0]), ("shape.1.lines", apc40.N_SCENE[1]),
            ("shape.1.faces", apc40.N_SCENE[2]), ("shape.1.rotate", apc40.N_SCENE[3]))
 WORDS = "master.gain is the meta controller's"
@@ -159,7 +177,7 @@ def test_retired_and_invariant_desk_rows_drop_and_the_rest_loads(rig):
     lib, t = rig.loaded_patch.lib, rig.midi.table
     (lib.home / "loadable").mkdir(parents=True, exist_ok=True)
     (lib.home / "loadable" / "old-desk.json").write_text(
-        json.dumps(lifted(json.loads((FIXTURES / "old-desk.json").read_text()))))
+        json.dumps(OLD_DESK))
     lib.loaded_patch.load("OLD DESK")
     assert lib.current("loadable") == "OLD DESK"
     assert lib.loaded_patch.desk_notes == [

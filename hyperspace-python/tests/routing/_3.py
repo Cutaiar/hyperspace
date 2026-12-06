@@ -438,7 +438,7 @@ def node_rig(tmp_path):
 
 
 def params_for(deck, n=30, skip=()) -> list[str]:
-    """Modulatable params no row of `deck` touches, on no camera job, for a node to hold."""
+    """Modulatable params no row of `deck` touches, on no steering job, for a node to hold."""
     used = {b.target for b in deck.table.bindings}
     jobs = ("camera.", "rot.", "ui.", "totem.", "poi.", "output.", "tempo.", "desk.", "edit.")
     out = [p.id for p in deck.reg if p.modulatable and not p.alias and p.id not in used
@@ -463,7 +463,7 @@ def point(p, *pids, deck=None, player=1, node=None):
 
 
 def step(p, axes=AT_REST, deck=None, *, held=(), hat=0, pad=None):
-    """One frame: the pad's rows and camera job, then the pass, then the land."""
+    """One frame: the pad's rows and steering job, then the pass, then the land."""
     deck = deck or p.one
     pad = pad or p.pad
     pad.io.frame(axes, held, hat)

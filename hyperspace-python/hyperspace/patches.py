@@ -6,7 +6,7 @@ modifiers, voices and macro subscribers among them — and every cable that
 crosses the region's edge. Its file is ``<library>/patches/<slug>.json``,
 ``hyperspace.patch/6``, in the loadable patch's own keys plus one, ``ports``::
 
-    {"schema": "hyperspace.patch/13", "name": "acid wash", "note": "…",
+    {"schema": "hyperspace.patch/14", "name": "acid wash", "note": "…",
      "nodes":  [{"kind": "effect", "file": "acid"}, {"kind": "delay"}, …],
      "wires":  [{"from": "acid.1", "to": "wobble.1.image"}, …],
      "values": {"acid.1.speed": 0.4, …},
@@ -100,7 +100,8 @@ from .routing import Binding, Macro, base_scheme, is_continuous, is_macro, meta_
 from .routing_sources import nsew
 
 KIND = "hyperspace.patch"
-# `/13` is what every save writes and the one version a load reads: a `/12`
+# `/14` is what every save writes and the one version a load reads: a `/13`
+# still names an output's picture mute `output.<n>.scene` (a route's `scale`), a `/12`
 # still names a hand mask's camera choice `handmask.<n>.eye`, an `/11`
 # still holds the copies on the shape and the clouds (`view.instances`,
 # `cloud.<n>.inst_*`) and no instancing node, a `/10` still holds a scene's
@@ -114,7 +115,7 @@ KIND = "hyperspace.patch"
 # backdrop, and a `/3` the retired Hue cycle, look-back or dream, so each
 # is lifted by tools/migrate_library.py (`tools/migration/fragments.py`),
 # as is every older patch and module preset
-VERSION = 13
+VERSION = 14
 SCHEMA = f"{KIND}/{VERSION}"
 READS = (VERSION,)
 # a module preset — `hyperspace.preset/1` with a `group`: refused, in
@@ -181,7 +182,7 @@ MAY_HOLD = ("effect", "composite", "switch", "delay", "resize", "matte", "cut",
 # what a frame holds one of: never renamed by a spawn (`shape.2` is no node),
 # so a host that already has one refuses the spawn in words (`Landing.taken`).
 # A hands node is no such thing — another is a new number — nor is the
-# dream (an effect) or the scene (`scene.2`)
+# dream (an effect) or a scene (another is `scene.2`)
 ONE_PER_FRAME = ("shape", "pattern")
 # the modulation banks a patch carries voices of, and the canvas ids
 LFO, ENV, MOD, MACRO = "lfo", "env", modmod.SCHEME, "macro"
@@ -534,7 +535,7 @@ def _any_key(_key: str) -> bool:
     return True
 
 
-# DEBT: world-ownership-tables-disagree
+# DEBT: canvas-and-output-ownership-tables
 def _param_rows(name: str) -> list[tuple[str, Callable[[str], bool]]]:
     """Render node `name`'s params as ``(prefix, keys)`` — what is its to
     carry and to rename — for a kind not under the id rule (an id-rule
@@ -1426,7 +1427,7 @@ def lift(spec: G.GraphSpec | None, table, values: Mapping[str, Any],
                 rn.render[(base, n)] = n
             continue
         # (a numbered scene never becomes the first, named apart: `scene`)
-        # DEBT: world-first-instance-is-special
+        # DEBT: first-scene-is-named-bare
         first = 2 if _kind(base) == "scene" and 1 not in ns else 1
         for k, n in enumerate(sorted(ns)):
             rn.render[(base, n)] = first + k
@@ -1771,7 +1772,7 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
         if (base, n) in rn.render:
             continue
         hold = taken.setdefault(base, set())
-        if _kind(name) in ONE_PER_FRAME:     # never renumbered (`scene.2` is no node)
+        if _kind(name) in ONE_PER_FRAME:     # never renumbered: one per frame
             if name in host.names:
                 singles.append(name)
             hold.add(n)

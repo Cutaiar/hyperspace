@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/22",
+ "schema": "hyperspace.loadable/23",
  "name": "resize-faces",
  "note": "plan 34 T4's proof preset (a test fixture, never a factory preset): the owner's headline — the scene made at 64×64 square, nearest (resize), into a delay onto the faces (scene → resize.image, resize → delay.image, delay → shape.faces): the infinite mirror through a small buffer, hard pixels",
  "values": {

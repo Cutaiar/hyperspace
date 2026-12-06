@@ -92,7 +92,7 @@ def test_the_output_and_graph_words_say_what_the_wires_draw():
     # a layer alone, as lines, with no scene wired into the output
     glass = _wiring(("hands.1.layer", "output.all.hands"), nodes=lines)
     assert output_shows(S(), True, True, 1.0, glass) == ("hands as lines", "")
-    assert output_shows(S(scene=False), True, True, 1.0, inside)[1] == "no hand"
+    assert output_shows(S(picture=False), True, True, 1.0, inside)[1] == "no hand"
     # a hands layer through the effects: a composite whose over is the layer
     thru = _wiring(("shape.1", "scene.geometry"), ("scene", "composite.1.under"),
                    ("hands.1.layer", "composite.1.over"), ("composite.1", "output.all.image"),
@@ -114,9 +114,9 @@ def test_the_output_and_graph_words_say_what_the_wires_draw():
     assert output_shows(S(hands=False), True, False, 1.0, inside) == (
         "scene + hands: in the scene as lines", "")
     assert G.hands_words(inside, S(hands=False)) == "hands: in the scene as lines"
-    assert G.hands_words(inside, S(scene=False, hands=False)) == "hands: off"
+    assert G.hands_words(inside, S(picture=False, hands=False)) == "hands: off"
     # why an output is black
-    assert output_shows(S(scene=False, hands=False), True, True, 1.0, today)[1] == "nothing"
+    assert output_shows(S(picture=False, hands=False), True, True, 1.0, today)[1] == "nothing"
     assert output_shows(S(dim=0.0), True, True, 1.0, today)[1] == "dim"
     assert output_shows(S(), True, True, 0.0, today)[1] == "master"
     # an output's own wire is named

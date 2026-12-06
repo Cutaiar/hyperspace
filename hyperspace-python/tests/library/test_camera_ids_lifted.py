@@ -38,7 +38,7 @@ def _nineteen(**over):
 
 def test_a_nineteen_gives_each_scene_its_camera_wired_in_with_its_eyes_values():
     out = loadables.migrate(_nineteen()).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/22"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/23"
     sec = out["graph"]
     assert sec["nodes"] == [{"kind": "scene", "instance": 2}, {"kind": "camera"},
                             {"kind": "camera", "instance": 2}]
@@ -75,7 +75,7 @@ def test_a_patch_ten_gives_a_scene_past_the_first_its_camera_and_the_first_none(
            "values": {"eye.2.fov": 40.0},
            "routes": [{"source": "lane:0", "target": "eye.2.yaw", "op": "push"}]}
     out = fragments.forward(doc)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/13"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/14"
     assert out["nodes"] == [{"kind": "scene", "instance": 2}, {"kind": "camera", "instance": 2}]
     assert out["wires"] == [{"from": "camera.2", "to": "scene.2.camera"}]
     assert out["ports"] == doc["ports"]                 # (no node is renamed)
@@ -229,7 +229,7 @@ def test_a_bindings_nine_names_the_cameras_params_and_nothing_else():
                         {"source": "param:eye.2.yaw", "target": "b:0", "op": "abs"},
                         {"source": "key:Z", "target": "shape.1.reset", "op": "fire"}]}
     out, notes = bindings.migrate(doc)
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/12"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/13"
     rows = [(r["source"], r["target"]) for r in out["bindings"]]
     assert rows == [("cc:0:51", "camera.1.fov"), ("param:camera.2.yaw", "b:0"),
                     ("key:Z", "shape.1.reset")]
@@ -261,7 +261,7 @@ def test_the_app_reads_no_nineteen_and_no_eye():
                                                         where="t")
     with pytest.raises(ValueError, match="run tools/migrate_library.py"):
         patches.forward({"schema": "hyperspace.patch/10", "name": "p"})
-    assert "hyperspace.bindings/12" in routing.refusal({"schema": "hyperspace.bindings/9",
+    assert "hyperspace.bindings/13" in routing.refusal({"schema": "hyperspace.bindings/9",
                                                        "bindings": []})
     for old in ("eye.fov", "eye.distance", "eye.2.yaw", "eye.12.pitch"):
         assert view.before_id_rule(old), old

@@ -7,6 +7,7 @@ import re
 from itertools import pairwise
 from pathlib import Path
 
+import frame_runs
 import numpy as np
 import pytest
 from support.faces_view import faces_view, pattern_state
@@ -41,7 +42,6 @@ from render._8 import (
     _unused,
     _wire,
 )
-from tools.migration.graphmigrate import wired_wiring
 
 moderngl = pytest.importorskip("moderngl")
 
@@ -112,21 +112,12 @@ def pattern_report(tile, mode: int, ups: list[float]) -> dict[str, tuple[float, 
 W, H = 320, 200
 
 
-def faces_run(*names):
-    """The faces' run as the wiring holds it: `pattern -> names...
-    -> shape.faces`, the frame's run empty."""
-    from hyperspace import graph as G
-    chain = ["pattern", *names]
-    wires = [G.Wire(a, f"{b}.image") for a, b in zip(chain, names)]
-    return G.Wiring(wires=(*wires, G.Wire(chain[-1], "shape.1.faces")) if names else ())
-
-
 def face_frame(ctx, fx: FxState, frames: int = 3, pattern: int = 2, faces: tuple = ()):
     """The frame and the renderer, `faces` the effects of the faces' run."""
     from hyperspace.render import Renderer
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H))])
     r = Renderer(ctx, fx=fx)
-    r.wiring = wired_wiring(faces_run(*faces))
+    r.wiring = frame_runs.run(faces=tuple(faces))
     s = faces_view(mode=pattern, nodes={SHAPE: ShapeState(form=10, faces=True, bright=1.3)})
     shape_of(s).ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
     for k in range(frames):
@@ -505,7 +496,7 @@ def test_with_nothing_on_the_faces_no_face_pass_runs_and_the_frame_is_the_old_on
     _fdraw(ctx, r, _face_view(mode=2), w=200, h=120)      # never resized with the window
     assert r.face_pic.tex is pic and pic.size == (FACE_PIC, FACE_PIC)
 
-    # draw_scene is the scene pass alone: no face picture, also right after a
+    # draw_shape is the scene pass alone: no face picture, also right after a
     # frame that showed one
     card = _card()
     s = _face_view(card, mode=2)

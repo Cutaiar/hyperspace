@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import math
 
+import frame_runs
 import numpy as np
 from support.faces_view import COPIES, COPIES_FIELDS, copied, copies_of, faces_view
 from support.ghost import tracker
@@ -72,11 +73,10 @@ def _dim_renderer(ctx, *, effect=True, hands=True, bg_alpha=1.0, echoes=False):
     """A renderer with an effect on and the ghost hands over it."""
     from hyperspace.fx import FxState
     from hyperspace.render import Renderer
-    from tools.migration.graphmigrate import wiring_of
     fx = FxState()
     fx.values["warp.1"]["on"] = effect
     r = Renderer(ctx, fx=fx)
-    r.wiring = wired_wiring(wiring_of(fx))  # its run, as a load lands it
+    r.wiring = frame_runs.of_fx(fx)  # its run, as a load lands it
     r.bg_alpha = bg_alpha
     r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = hands, 1.0
     r.hands_source = _hands() if hands else None
@@ -259,7 +259,7 @@ def _unused(r) -> bool:
 
 
 def _frozen_grid(n: int, layout: int = 0):
-    """The four lines `draw_scene` had before layouts, frozen: what
+    """The four lines `draw_shape` had before layouts, frozen: what
     "the frame it was" means below. The layout is ignored."""
     cols = math.ceil(math.sqrt(n))
     rows = math.ceil(n / cols)
@@ -295,7 +295,7 @@ def _offsets(c, w, h, place):
 
 
 def _scene(ctx, r, s, t=2.0):
-    """One `draw_scene` of `s`'s copies (`copies_of`) into a small
+    """One `draw_shape` of `s`'s copies (`copies_of`) into a small
     framebuffer: (pixels as RGBA ints, the copies' offsets in px from the
     shape's centre each time the pass asked for the field — once a pass that
     draws anything, never one with no copies). The motion's phase is the one
@@ -310,7 +310,7 @@ def _scene(ctx, r, s, t=2.0):
     fbo.use()
     ctx.viewport = (0, 0, LW, LH)
     try:
-        r.draw_scene(s, LW, LH, t_now=t, copies=copies)
+        r.draw_shape(s, LW, LH, t_now=t, copies=copies)
         out = np.frombuffer(fbo.read(components=4), dtype=np.uint8).reshape(LH, LW, 4)
     finally:
         del r._field

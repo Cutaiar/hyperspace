@@ -31,7 +31,7 @@ def test_the_graph_key_is_the_window_count_and_nothing_else():
     """A window's mutes, size and look are read when
     its nodes run — the key is how many windows there are."""
     a = View(S(), (10, 10))
-    b = View(S(scene=False, hands=False), (999, 5), viewport=(1, 2, 3, 4), bg_alpha=0.0,
+    b = View(S(picture=False, hands=False), (999, 5), viewport=(1, 2, 3, 4), bg_alpha=0.0,
              presenter=object())
     assert G.graph_key([a]) == G.graph_key([b]) == (1,)
     assert G.graph_key([a, b]) == (2,)
@@ -82,7 +82,7 @@ def test_a_mute_toggle_or_value_reuses_the_graph_and_a_new_wiring_rebuilds_it(ct
     assert g1 is not None and g1.key == (2,)
     run(ctx, r, vs, frames=2)
     assert r._graph is g1                                   # reused
-    vs[1].switches.scene = False
+    vs[1].switches.picture = False
     run(ctx, r, vs, frames=1)
     assert r._graph is g1                                   # a mute: no rebuild
     wire_switches(r, S(), Thru())
@@ -234,7 +234,7 @@ def test_a_hands_mute_strips_only_the_chain_that_window_alone_reads():
     assert g.nodes["output.1"].inputs == {"image": None, "hands": None, "readout": None,
                                           "depth": None}
     # nothing wired at all: the outputs and nothing else
-    g = G.build_graph([_view()], wired_wiring(G.read_graph({"frame": "wired"}).wiring()))
+    g = G.build_graph([_view()], G.read_graph({"frame": "wired"}).wiring())
     assert _names(g) == ["output.1"]
 
     d = [{"kind": "composite"}, {"kind": "delay"}]

@@ -46,7 +46,7 @@ def _draw(ctx, s, world=None) -> bytes:
     fbo.use()
     ctx.viewport = (0, 0, WD, HT)
     try:
-        r.draw_scene(s, WD, HT, t_now=0.0, copies=s.nodes.get(COPIES))
+        r.draw_shape(s, WD, HT, t_now=0.0, copies=s.nodes.get(COPIES))
         assert ctx.error == "GL_NO_ERROR"
         out = fbo.read(components=4) + dep.read()
         if shape_of(s).faces:
@@ -117,7 +117,7 @@ def _spread(name: str, faces: bool, copies: int) -> ViewState:
 
 
 @pytest.mark.slow
-def test_draw_scene_hands_the_offset_to_the_fractal(ctx):
+def test_draw_shape_hands_the_offset_to_the_fractal(ctx):
     """A grabbed fractal: the renderer passes the world's offset to the walk
     (an offset that carries it off to the side leaves less of it lit)."""
     s = _dived("Sierpinski tetrahedron", 30, faces=False)

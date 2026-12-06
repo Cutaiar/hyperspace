@@ -488,7 +488,7 @@ def register_switches(reg: Registry, slots) -> list[str]:
         who = _cap(sl.name or f"output {sl.n}")
 
         def label(what: str, who=who) -> str:
-            # one output: "Scene"; several: "Glass scene" (the desk and Learn name it)
+            # one output: "Picture"; several: "Glass picture" (the desk and Learn name it)
             return f"{who} {what}" if several else _cap(what)
 
         def flag(attr: str, sw=sw):
@@ -496,9 +496,8 @@ def register_switches(reg: Registry, slots) -> list[str]:
                     lambda v: setattr(sw, attr, bool(v)))
 
         whose = f" on {sl.label}" if several else ""
-        # the window's mutes — the id `scene` kept for
-        # the bindings, the label what it mutes
-        reg.toggle(f"{pre}.scene", label("picture"), *flag("scene"), group="output",
+        # the window's mutes
+        reg.toggle(f"{pre}.picture", label("picture"), *flag("picture"), group="output",
                    tip=f"The picture wired into this window{whose} (GRAPH, OUTPUT). Off: "
                        "this window ignores the picture wired into it and shows its "
                        "ground, the hands over. A mute, not the patch: a meta controller setting, "
@@ -526,7 +525,7 @@ def register_switches(reg: Registry, slots) -> list[str]:
                        "through them; off, they draw over the ground and whatever layer is "
                        "under them. In window and fullscreen the picture is always opaque, "
                        "on or off.", **settings)
-        ids += [f"{pre}.scene", f"{pre}.hands", f"{pre}.flip_x", f"{pre}.flip_y",
+        ids += [f"{pre}.picture", f"{pre}.hands", f"{pre}.flip_x", f"{pre}.flip_y",
                 f"{pre}.cut_through"]
         # one output: the master dim is its dim — unless the config gave it a
         # launch dim of its own, which must then have a fader

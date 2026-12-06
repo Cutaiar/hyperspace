@@ -620,7 +620,7 @@ def state_views(slug: str, states, size, targets) -> list[View]:
     wired fixture's, whose picture and hands mutes are its state's."""
     if slug not in WIRED_FIXTURES:
         return [View(Switches(), size, target=f) for f in targets]
-    return [View(Switches(scene=sw["scene"], hands=sw["hands"]), size, target=f)
+    return [View(Switches(picture=sw["scene"], hands=sw["hands"]), size, target=f)
             for f, (_, sw) in zip(targets, states)]
 
 

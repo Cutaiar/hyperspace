@@ -608,9 +608,9 @@ def test_the_poi_keeps_its_home_per_deck(shared, scenario):
     scenario(shared)
 
 
-# ---------------------------------------------------------------- the camera job
+# ---------------------------------------------------------------- the steering job
 
-def _the_pad_with_the_camera_job_is_the_first_on_its_deck(rig, monkeypatch):
+def _the_pad_with_the_steering_job_is_the_first_on_its_deck(rig, monkeypatch):
     """With everyone on air the first pad's alone, as ever; a player off
     air has a stick that orbits."""
     meta, one, two = rig.meta, rig.one, rig.two
@@ -660,9 +660,9 @@ def _the_steering_second_pad_reads_its_own_lanes(rig, monkeypatch):
 
 @pytest.mark.parametrize(
     "scenario",
-    [_the_pad_with_the_camera_job_is_the_first_on_its_deck,
+    [_the_pad_with_the_steering_job_is_the_first_on_its_deck,
      _the_only_pad_given_to_player_2_steers_and_it_is_said,
      _the_steering_second_pad_reads_its_own_lanes],
     ids=lambda f: f.__name__.strip("_"))
-def test_the_camera_job_goes_to_the_first_pad_on_each_deck(rig, monkeypatch, scenario):
+def test_the_steering_job_goes_to_the_first_pad_on_each_deck(rig, monkeypatch, scenario):
     scenario(rig, monkeypatch)

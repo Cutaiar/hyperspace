@@ -10,7 +10,8 @@ The app refuses an older form of each in words naming
   ``[gamepad]``, ``[midi]``, ``[hands]`` and ``[bridge]`` are ``[[devices]]``
   entries, all four in their poll order (``pad``, the MIDI profile's name,
   ``leap``, ``bridge``) — or, beside a list that already says, are dropped,
-  as the app ignored them; ``[library] git`` is dropped. The owner writes
+  as the app ignored them; ``[library] git`` is dropped. An ``[[output.screens]]``
+  entry's ``scene`` is ``picture`` (`screens_text`). The owner writes
   this file by hand, so it is rewritten as text: every line that is not
   moved keeps its place and its comments, and a device table's comments go
   with it into its entry. The result is checked against the meaning of
@@ -41,7 +42,7 @@ from typing import Any
 from hyperspace import config, surfaces
 from hyperspace.hands import core as hands_core
 
-from . import cameraids, handmaskids, idrule, instanceids, patternids, shapeids
+from . import cameraids, handmaskids, idrule, instanceids, patternids, pictureids, shapeids
 
 # the old device tables, in their poll order: (section, kind, role; None: the
 # MIDI profile's name), and whether the kind was off with nothing said
@@ -279,12 +280,13 @@ def _source(x: Any) -> Any:
     (`idrule.source`), the shape's params `shape.1.<key>` (`shapeids.rename`),
     the faces pattern's `pattern.1.<key>` (`patternids.rename`), a scene's
     eye's its camera's `camera.<n>.<key>` (`cameraids.rename`), the copies'
-    their instancing node's `instances.<n>.<key>` (`instanceids.rename`). A
+    their instancing node's `instances.<n>.<key>` (`instanceids.rename`), an
+    output's picture mute `output.<n>.picture` (`pictureids.rename`). A
     hand mask's old camera choice is no param today: it is left as it is
     here, and dropped, said, from config.toml's text (`sends_text`) and from
     a shared list (`devices_doc`)."""
-    return instanceids.rename(
-        cameraids.rename(patternids.rename(shapeids.rename(idrule.source(x)))))
+    return pictureids.rename(instanceids.rename(
+        cameraids.rename(patternids.rename(shapeids.rename(idrule.source(x))))))
 
 
 def _table(header: str) -> str:
@@ -448,6 +450,66 @@ def _gone_in(text: str, items: list[tuple[int, int, Any]], opened: int, closed: 
     return out
 
 
+# the screens tables whose entries' launch key moved (`pictureids.OLD_KEY`):
+# today's, and the older section's, which `lifted_config` then renames
+_SCREEN_TABLES = ("[[output.screens]]", f"[[{OLD_OUTPUT}.screens]]")
+_OLD_SCREEN_KEY = re.escape(pictureids.OLD_KEY)
+_SCREEN_KEY = re.compile(rf"^([ \t]*)(?:{_OLD_SCREEN_KEY}|\"{_OLD_SCREEN_KEY}\"|'{_OLD_SCREEN_KEY}')([ \t]*=)")
+
+
+def _screens_lifted(data: dict) -> dict:
+    """Parsed config `data` with each screens entry's `scene` named `picture`."""
+    out = copy.deepcopy(data)
+    for section in ("output", OLD_OUTPUT):
+        t = out.get(section)
+        entries = t.get("screens") if isinstance(t, dict) else None
+        for e in entries if isinstance(entries, list) else ():
+            if isinstance(e, dict) and pictureids.OLD_KEY in e:
+                e[pictureids.KEY] = e.pop(pictureids.OLD_KEY)
+    return out
+
+
+def screens_text(text: str) -> tuple[str, list[str]]:
+    """config.toml `text` with each `[[output.screens]]` entry's picture mute
+    keyed `picture` where it was `scene` (and an older `[[overlay.screens]]`
+    entry's alike); every other byte as it is, and a note per output whose
+    key moved. A ValueError, in words, when the result does not parse to every
+    entry renamed: an entry holding both keys, or one written another way (an
+    inline table, a dotted key), is left to be edited by hand."""
+    old = tomllib.loads(text)
+    want = _screens_lifted(old)
+    if _same(want, old):
+        return text, []
+    for section in ("output", OLD_OUTPUT):
+        t = old.get(section)
+        for e in (t.get("screens") or []) if isinstance(t, dict) else []:
+            if isinstance(e, dict) and pictureids.OLD_KEY in e and pictureids.KEY in e:
+                raise ValueError(f"a [[{section}.screens]] entry holds both {pictureids.OLD_KEY} "
+                                 f"and {pictureids.KEY}: delete one by hand")
+    out: list[str] = []
+    notes: list[str] = []
+    table, n = "", 0
+    for line in text.splitlines(keepends=True):
+        m = _HEADER.match(line)
+        if m and (m.group(1) == "[[") == (m.group(3) == "]]"):
+            table = _table(f"{m.group(1)}{m.group(2)}{m.group(3)}")
+            n += table == _SCREEN_TABLES[0] or table == _SCREEN_TABLES[1]
+        elif table in _SCREEN_TABLES and (k := _SCREEN_KEY.match(line)):
+            line = f"{k.group(1)}{pictureids.KEY}{k.group(2)}{line[k.end():]}"
+            notes.append(f"output {n}'s {pictureids.OLD_KEY} is {pictureids.KEY}")
+        out.append(line)
+    new = "".join(out)
+    try:
+        got = tomllib.loads(new)
+    except tomllib.TOMLDecodeError:
+        got = None
+    if got is None or not _same(got, want):
+        raise ValueError(f"an output's {pictureids.OLD_KEY} is written in a form this tool "
+                         f"does not rewrite (an inline table, a dotted key): rename it "
+                         f"{pictureids.KEY} by hand")
+    return new, notes
+
+
 def config_text(text: str) -> tuple[str, list[str]]:
     """config.toml `text` in the current form, keeping its lines and comments,
     and what was said of the move; `text` itself, and no note, when it is
@@ -456,6 +518,8 @@ def config_text(text: str) -> tuple[str, list[str]]:
     rewritten to mean what it meant."""
     tomllib.loads(text)
     text, sent = sends_text(text)
+    text, keys = screens_text(text)
+    sent += keys
     data = tomllib.loads(text)
     if not config.older_form(data):
         return text, sent

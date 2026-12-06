@@ -24,7 +24,7 @@ What is lit is what a control **does**:
   the desk is a row that is the meta controller's;
 * a stick a route reads as a dial (``axis:L.NE`` …) shows its eight
   sectors in its well, each filled to how far it reads, and its X and Y say
-  "Left dial · petal" in grey: off the camera job, the reading the panel's
+  "Left dial · petal" in grey: off the steering job, the reading the panel's
   deck's (`pad.dial.*`);
 * every other control is dark: its glyph only.
 
@@ -207,7 +207,7 @@ def _stick_quiet(panel, source: str) -> bool:
 
 def built_in(panel, source: str) -> str:
     """What an axis does with no route on it, for the pad read now: `BUILT_IN`,
-    less what a pad with a layout of its own keeps free (`PadDevice._no_camera_job`)."""
+    less what a pad with a layout of its own keeps free (`PadDevice._no_steering_job`)."""
     model = _model(panel)
     if totem.own_layout(model):
         if source in ("axis:LT", "axis:RT"):
@@ -248,7 +248,7 @@ def _key(table) -> tuple:
 
 def dialed(table) -> set[str]:
     """The sticks ("L", "R") an enabled route reads as a dial (``axis:L.NE`` …,
-    gamepad.DIAL_LANES): their X and Y are off the camera job, as `gamepad.claims` has it."""
+    gamepad.DIAL_LANES): their X and Y are off the steering job, as `gamepad.claims` has it."""
     out = set()
     for b in table.of("axis"):
         stick, dot, sector = b.source.partition(":")[2].partition(".")
@@ -418,7 +418,7 @@ def label(panel, c: gamepad.Control, b: Binding | None) -> str:
     if stick is not None:
         reading = panel.reg.get(dial_id(stick))
         dial = (f"\nread as a dial ({reading.text() if reading is not None else ''}): its "
-                f"routes are axis:{stick}.N … axis:{stick}.NW, off the camera; GRAPH's "
+                f"routes are axis:{stick}.N … axis:{stick}.NW, off the steering job; GRAPH's "
                 "pad node has each sector's param, and the reading")
     if said:
         whose = "" if dial else " — the app's own, no row in the table"

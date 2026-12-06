@@ -50,7 +50,7 @@ def _fifteen():
 
 def test_a_fifteen_names_every_effect_node_its_params_and_its_slots_by_the_rule():
     out = M.forward(_fifteen(), {}).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/22"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/23"
     sec = out["graph"]
     # an entry names no node; hands 1, every old frame's, is given its own
     # and the scene its camera (`cameraids`)
@@ -120,7 +120,7 @@ def test_a_patch_six_lifts_its_effects_and_spawns_beside_a_hosts_acid():
                       "was": "output.all.image"}],
            "layout": {"render:acid": [0, 0]}}
     out = fragments.forward(doc)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/13"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/14"
     assert out["wires"] == [{"from": "acid.1", "to": "wobble.1.image"}]
     assert out["keys"] == ["acid.1"]
     assert out["values"] == {"acid.1.mix": 0.5, "acid.1.key.level": 0.2,
@@ -145,7 +145,7 @@ def test_a_bindings_five_moves_its_effect_ids_and_nothing_else():
                          {"source": "key:F10", "target": "tempo.tap", "op": "fire"}]}
     assert "tools/migrate_library.py" in routing.refusal(five)
     out, notes = B.migrate(five)
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/12"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/13"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [
         ("key:F9", "acid.1.on"), ("param:acid.2.mix", "bridge:4"), ("key:F10", "tempo.tap")]
     assert out["units"] == {"fx.depth": "taper"}

@@ -9,6 +9,7 @@ import math
 from pathlib import Path
 from types import SimpleNamespace
 
+import frame_runs
 import numpy as np
 import pytest
 from support.faces_view import copies_of, faces_view, pattern_state
@@ -24,7 +25,6 @@ from hyperspace.view import (
     ViewState,
     shape_of,
 )
-from tools.migration.graphmigrate import wired_wiring
 
 from . import _7 as H
 
@@ -419,10 +419,10 @@ def test_fit_puts_every_copy_whole_on_the_screen(request, layout):
             fbo.use()
             ctx.viewport = (0, 0, w, h)
             try:
-                r.draw_scene(s, w, h, t_now=2.0, copies=copies_of(s))
+                r.draw_shape(s, w, h, t_now=2.0, copies=copies_of(s))
                 off = np.frombuffer(fbo.read(components=4), dtype=np.uint8).reshape(h, w, 4)
                 copies_of(s).fit = True
-                r.draw_scene(s, w, h, t_now=2.0, copies=copies_of(s))
+                r.draw_shape(s, w, h, t_now=2.0, copies=copies_of(s))
                 on = np.frombuffer(fbo.read(components=4), dtype=np.uint8).reshape(h, w, 4)
             finally:
                 fbo.release()
@@ -660,7 +660,7 @@ def test_thousands_of_copies_draw_from_one_vec4_each(ctx):
 
 @pytest.mark.slow
 def test_zero_and_one_copies_draw_the_same_and_zero_only_the_ground(ctx):
-    """`draw_scene` enters a layout only above one copy: 0 draws only the
+    """`draw_shape` enters a layout only above one copy: 0 draws only the
     ground and 1 one copy at the centre, the same bits in every layout, with
     or without a motion. With points, lines and faces all on and the count at
     0, every pixel is the ground and no face vertex is left for the cover
@@ -708,13 +708,12 @@ def test_zero_instances_still_runs_the_history_and_the_effects(ctx):
     from hyperspace.fx import FxState
     from hyperspace.graph import Wiring
     from hyperspace.render import Renderer
-    from tools.migration.graphmigrate import wiring_of
 
     # a generator on an empty scene: the frame is not black
     fx = FxState()
     fx.values["plasma.1"]["on"] = True
     r = Renderer(ctx, fx=fx)
-    r.wiring = wired_wiring(wiring_of(fx))  # its run, as a load lands it
+    r.wiring = frame_runs.of_fx(fx)  # its run, as a load lands it
     plasma = H._inst_frames(ctx, r, [0, 0])
     assert r.stats["fx_on"] and r.scene_pass_of("scene").face_verts == 0
     assert plasma[..., :3].mean() > 5 and (plasma[..., :3].max(axis=2) > 20).mean() > 0.5

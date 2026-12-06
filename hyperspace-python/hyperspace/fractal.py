@@ -105,7 +105,7 @@ FIT_OUT = 0.9
 # gathered everything into the middle of the picture)
 W_NEAR, W_GONE = 0.5, 1.0
 W_FAR, W_LOST = 0.5, 1.2
-# what the stroke density reads (render.draw_scene's `dens`): a constant, so
+# what the stroke density reads (render.draw_shape's `dens`): a constant, so
 # a frame's weight does not move with how many edges it happens to hold
 DENS_M = 384
 
@@ -1014,7 +1014,7 @@ class Walk:
 
     @property
     def cue(self) -> tuple[float, float]:
-        """The depth cue's fixed ends (render.draw_scene's near and far)."""
+        """The depth cue's fixed ends (render.draw_shape's near and far)."""
         return (-self.far, self.top)
 
     def place(self, X: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
@@ -1188,7 +1188,7 @@ def walk(spec: Fractal, s, w: int, h: int, off=None, eye=None) -> Walk:
 
 def frame(spec: Fractal, s, w: int, h: int, off=None, eye=None
           ) -> tuple[dict, np.ndarray, np.ndarray, np.ndarray]:
-    """This frame's geometry, as `render.draw_scene` takes a shape's:
+    """This frame's geometry, as `render.draw_shape` takes a shape's:
     (g, P, div4, pd) — g a `geometry.geom` dict with a scene's "style" (each
     edge's and point's own alpha: what a split adds fades in, the far end
     fades out), P the points turned as the view turns the shape (before

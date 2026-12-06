@@ -431,7 +431,7 @@ def test_each_composite_lays_its_under_at_its_own_alpha(ctx):
                  ("composite.3", "output.all.image"),
                  ("composite.2", "composite.1.under"), ("composite.3", "composite.1.over"),
                  ("composite.1", "output.2.image"))
-        r.wiring = wired_wiring(G.read_graph(_section(None, wires, nodes)).wiring())
+        r.wiring = G.read_graph(_section(None, wires, nodes)).wiring()
         s = view.ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False),
                                   "composite.2": CompositeState(under_alpha=0.75),
                                        "composite.3": CompositeState(under_alpha=0.25)})

@@ -5,6 +5,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 from types import SimpleNamespace as NS
 
+import frame_runs
 import numpy as np
 import pytest
 from support.faces_view import faces_view
@@ -64,8 +65,7 @@ def frame(ctx, *, src=None, on=True, alpha=1.0, fx: FxState | None = None, frame
     f = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H), 4)])
     r = renderer or Renderer(ctx, fx=fx)
     if renderer is None and fx is not None:      # its run, as a load lands it
-        from tools.migration.graphmigrate import wiring_of
-        r.wiring = wiring_of(fx)
+        r.wiring = frame_runs.of_fx(fx)
     r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = on, alpha
     r.hands_source = src
     s = faces_view(nodes={SHAPE: ShapeState.at(ang=list(VIEW["ang"]), yaw=VIEW["yaw"],
@@ -402,13 +402,13 @@ def test_a_raising_view_falls_back_to_its_ground_and_the_rest_are_drawn(ctx, mon
 
     from hyperspace.fx import FxChain
 
-    want_hands = run(ctx, rig(ctx, dim=0.5), views(ctx, S_(scene=False)))[0]
+    want_hands = run(ctx, rig(ctx, dim=0.5), views(ctx, S_(picture=False)))[0]
     r = rig(ctx, dim=0.5)
     with monkeypatch.context() as m:
         # the frame's effects run one pass each (`FxChain.run_one`)
         m.setattr(FxChain, "run_one",
                   lambda self, *a: (_ for _ in ()).throw(RuntimeError("chain")))
-        broken, hands_only = run(ctx, r, (vs := views(ctx, S_(), S_(scene=False))))
+        broken, hands_only = run(ctx, r, (vs := views(ctx, S_(), S_(picture=False))))
         assert vs[0].error == "shown(warp.1): RuntimeError: chain" and vs[1].error == ""
         assert np.array_equal(broken, want_hands) and np.array_equal(hands_only, want_hands)
         win = fbo(ctx)

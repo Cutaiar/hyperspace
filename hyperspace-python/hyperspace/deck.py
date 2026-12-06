@@ -93,7 +93,7 @@ class DiveFrame:
     """What an undo step holds beside the shape's placement (`undo.Undo`'s
     `beside`): its dive framing (`fractal.Dive.frame`),
     the pans made inside a fractal, which no param holds, and which life of the
-    dive it was (`Dive.lives`). Put back only when a restore writes the camera,
+    dive it was (`Dive.lives`). Put back only when a restore writes the placement,
     so an undone pan takes its framing with it and an unrelated edit leaves the
     framing alone."""
 

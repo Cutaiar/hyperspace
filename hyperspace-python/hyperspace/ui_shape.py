@@ -5,7 +5,7 @@ wireframe preview and the name line).
 Its sections, top to bottom (`SECTIONS`):
 
 - **shape**: the big cell count and the shape's names (`hero`), then the
-  shape menu (`Panel._shape_combo`, grouped 4D / 3D / Scenes by family),
+  shape menu (`Panel._shape_combo`, grouped 4D / 3D / Compound shapes by family),
   the view group's preset strip in the header;
 - **transform**: where the shape is and how it is turned in the world:
   position x and y, scale, yaw and pitch, and its reset;

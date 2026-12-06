@@ -7,15 +7,14 @@ from hyperspace import render
 from hyperspace.outputs import Switches, View
 from hyperspace.view import SHAPE, ShapeState, SwitchState
 from support.faces_view import faces_view
-from tools.migration.graphmigrate import wired_wiring
 
 SIZE = (96, 64)
 
 
 def _wire(*pairs, nodes=()):
-    return wired_wiring(G.read_graph({"frame": "wired", "nodes": list(nodes),
+    return G.read_graph({"frame": "wired", "nodes": list(nodes),
                                       "wires": [{"from": a, "to": b} for a, b in pairs]}
-                                     ).wiring())
+                                     ).wiring()
 
 
 def _renderer(ctx):

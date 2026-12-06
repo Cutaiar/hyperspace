@@ -364,7 +364,7 @@ def own_layout(model) -> bool:
 
 
 def reads_stick(model, reg, role: str) -> bool:
-    """Is the totem reading a pad of `model` and `role`, so its stick is off the camera
+    """Is the totem reading a pad of `model` and `role`, so its stick is off the steering
     job and free for a route? The one question, the device's and the pad window's."""
     return own_layout(model) and drives(state_of(reg), role)
 

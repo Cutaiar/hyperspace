@@ -205,7 +205,7 @@ def test_an_axis_row_takes_its_tables_pad_feel_unless_it_has_its_own(rig):
     assert a.source_feel("hand") == OFF
     assert a.felt("axis", [1.0], 1 / 60) == [1.0]        # a's feel is on
     assert c.felt("axis", [1.0], 1 / 60) is None         # c's is off: its followers dropped
-    # …c's, not a's: the camera job's followers are each router's own
+    # …c's, not a's: the steering job's followers are each router's own
     assert a.felt_lanes("axis") == [1.0]
     c.felt("axis", None, 0.0)                            # c's pad went away (`Router.pad`)
     assert a.felt_lanes("axis") == [1.0]
@@ -242,7 +242,7 @@ def test_a_stick_let_go_glides_home_through_its_route(rig):
     r.modulate(None, DT)
     rig.reg.apply()
     assert p.eff_norm == pytest.approx(0.2 + pole(0.5, 0.0, DT, 0.4))   # still most of the way out
-    # the camera job's felt lanes: none with the feel off, the first value with it on
+    # the steering job's felt lanes: none with the feel off, the first value with it on
     t.pad_feel = OFF
     gp.publish(r)                        # the pad's names and rests
     assert r.felt("axis", [1.0, 0.5, 0.5, 0.5, 0.0, 0.0], DT) is None

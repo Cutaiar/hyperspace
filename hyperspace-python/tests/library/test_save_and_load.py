@@ -55,7 +55,7 @@ def test_a_saved_patch_loads_back_as_the_same_look_and_clean(loaded):
     assert path == rig.home / "loadable" / "round-trip.json"
     doc = json.loads(path.read_text())
     # every save is the newest schema
-    assert doc["schema"] == "hyperspace.loadable/22" and doc["name"] == "Round Trip"
+    assert doc["schema"] == "hyperspace.loadable/23" and doc["name"] == "Round Trip"
     assert doc["desk"] == desk and doc["macros"] == macros and doc["note"] == "a note"
     assert "modules" not in doc                     # the labels are retired
     # every performance base, the media family's too, and no retired id
@@ -129,7 +129,7 @@ def _pad_rig(tmp_path):
     return p
 
 def _params_for(deck, n=30):
-    """Modulatable params no row of `deck` touches, on no camera job, for a node to hold."""
+    """Modulatable params no row of `deck` touches, on no steering job, for a node to hold."""
     used = {b.target for b in deck.table.bindings}
     jobs = ("camera.", "rot.", "ui.", "totem.", "poi.", "output.", "tempo.", "desk.", "edit.")
     out = [p.id for p in deck.reg if p.modulatable and not p.alias and p.id not in used
@@ -203,7 +203,7 @@ def test_a_patch_carries_its_dial_readings_resize_values_and_node_mode(tmp_path)
     assert r.loaded_patch.load("CROP") == []
     assert r.reg["resize.2.crop_x"].value == 0.3
     saved = r.loaded_patch.save_as("CROP").read_text()
-    assert json.loads(saved)["schema"] == "hyperspace.loadable/22"
+    assert json.loads(saved)["schema"] == "hyperspace.loadable/23"
     assert json.loads(saved)["values"]["resize.2.crop_x"] == 0.3
     (b / "loadable").mkdir(parents=True)
     (b / "loadable" / "crop.json").write_text(saved)

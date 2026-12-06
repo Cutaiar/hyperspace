@@ -6,6 +6,7 @@ from __future__ import annotations
 from dataclasses import replace
 from types import SimpleNamespace as NS
 
+import frame_runs
 import numpy as np
 from support.ghost import H, W, both
 from support.outputs import fbo, px, scene_view, views
@@ -96,8 +97,7 @@ def frame(ctx, *, src=None, on=True, alpha=1.0, fx: FxState | None = None, frame
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H), 4)])
     r = renderer or Renderer(ctx, fx=fx)
     if renderer is None and fx is not None:      # its run, as a load lands it
-        from tools.migration.graphmigrate import wiring_of
-        r.wiring = wiring_of(fx)
+        r.wiring = frame_runs.of_fx(fx)
     r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = on, alpha
     r.hands_source = src
     s = ViewState(nodes={SHAPE: ShapeState.at(ang=list(VIEW["ang"]), yaw=VIEW["yaw"],

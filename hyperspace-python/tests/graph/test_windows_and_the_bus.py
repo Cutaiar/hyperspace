@@ -84,9 +84,9 @@ def test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing(monkeypat
     assert g.dormant == {"hands.1.layer → output.3.hands":
                          "wire hands.1.layer → output.3.hands — no output 3 this frame"}
     # a loadable patch load never writes a mute: the windows' switches are as they were
-    vs = _views(S(), S(scene=False))
+    vs = _views(S(), S(picture=False))
     G.build_graph(vs, wired_wiring(O.read(section, effects=FILES).wiring()), effects=RUN)
-    assert [v.switches for v in vs] == [S(), S(scene=False)]
+    assert [v.switches for v in vs] == [S(), S(picture=False)]
     cuts = NS(has=lambda w: True, cutting=lambda w: None)
     monkeypatch.setattr(graphview, "_bus_cuts", lambda edit: cuts)
     monkeypatch.setattr(graphview, "_doc", lambda edit: {})
@@ -126,7 +126,7 @@ def test_a_wired_window_shows_its_picture_and_no_other_window_moves(ctx):
     # where its layer covers; output 1 shows no layer.
     r = gl_rig(ctx, effects=())
     r.ghost_states["hands.2"] = GhostState(on=True)
-    r.wiring = wired_wiring(G.read_graph(_fixture("hands-glass-only")["graph"]).wiring())
+    r.wiring = G.read_graph(_fixture("hands-glass-only")["graph"]).wiring()
     a, b = run(ctx, r, views(ctx, S(), S()), frames=2)
     g2 = r.ghost_of("hands.2")
     assert r._graph.nodes["output.2"].inputs["hands"] is r._graph.nodes["hands.2.layer"]

@@ -3810,6 +3810,8 @@ will not open it, so both Macs need this build first.
 
 #### L145. A still as the backdrop; the faces and `aux`
 
+**Superseded:** there is no backdrop node: a picture under the scene is a composite's `under` (the scene into its `over`), its alpha the composite's under alpha. A channel is `channel.<c>`, every node is numbered (`acid.1`, `scene`, `shape.1.faces`), the FX page and the look-back are gone (a look-back is public parts on GRAPH), and there is no backdrop starter.
+
 **Needs:** laptop; a picture.
 
 **Do:** MEDIA page: pick the picture (This Mac), click cell 1 of channel
@@ -3828,6 +3830,8 @@ effect is placed after the scene.
 *(checks 296, 297)*
 
 #### L146. A video: speed, scrub, loop; the cue knob as a jog wheel
+
+**Superseded:** there is no backdrop node: a picture under the scene is a composite's `under` (the scene into its `over`), its alpha the composite's under alpha. A channel is `channel.<c>`, every node is numbered (`acid.1`, `scene`, `shape.1.faces`), the FX page and the look-back are gone (a look-back is public parts on GRAPH), and there is no backdrop starter. Put the clip on channel a and wire it under the scene.
 
 **Needs:** laptop; an APC40 for the jog.
 
@@ -3934,6 +3938,8 @@ The APC40's knob 7 still moves the faces' media opacity.
 
 #### L152. A preset with a pattern and a bin, saved and reloaded
 
+**Superseded:** there is no backdrop node: a picture under the scene is a composite's `under` (the scene into its `over`), its alpha the composite's under alpha. A channel is `channel.<c>`, every node is numbered (`acid.1`, `scene`, `shape.1.faces`), the FX page and the look-back are gone (a look-back is public parts on GRAPH), and there is no backdrop starter. A save is `hyperspace.loadable` today; the older-build steps no longer apply.
+
 **Needs:** the laptop on branch `plan-31-32-integration` (or later), a
 picture in `~/Hyperspace-try/media/`, the copy; a second Mac on a build
 from before plan 31 or on `plan-32-media` alone, sharing the library.
@@ -3957,6 +3963,8 @@ picture is gone after the reload; the second Mac opens it.
 ## Plan 33: the free graph (L153–L157)
 
 #### L153. The headline graph; reordering by dragging; the FX page on a branch
+
+**Superseded:** there is no backdrop node: a picture under the scene is a composite's `under` (the scene into its `over`), its alpha the composite's under alpha. A channel is `channel.<c>`, every node is numbered (`acid.1`, `scene`, `shape.1.faces`), the FX page and the look-back are gone (a look-back is public parts on GRAPH), and there is no backdrop starter.
 
 **Superseded in part (2026-10-29):** dragging an effect that is already in the run onto another cable moves it only with ⌘ held (check 404, L198).
 
@@ -4094,6 +4102,8 @@ cable that cannot be deleted.
 *(checks 342, 343)*
 
 #### L159. A channel alone; the OUTPUT page and LOOKBACK
+
+**Superseded:** there is no backdrop node: a picture under the scene is a composite's `under` (the scene into its `over`), its alpha the composite's under alpha. A channel is `channel.<c>`, every node is numbered (`acid.1`, `scene`, `shape.1.faces`), the FX page and the look-back are gone (a look-back is public parts on GRAPH), and there is no backdrop starter.
 
 **Needs:** laptop; a clip; the copy; the TV for two windows.
 
@@ -4343,6 +4353,8 @@ without a cable, a cut returns by itself, or All outputs snaps back.
 *(checks 354-361)*
 
 #### L170. A new preset shows a shape; each starter
+
+**Superseded:** there is no backdrop node: a picture under the scene is a composite's `under` (the scene into its `over`), its alpha the composite's under alpha. A channel is `channel.<c>`, every node is numbered (`acid.1`, `scene`, `shape.1.faces`), the FX page and the look-back are gone (a look-back is public parts on GRAPH), and there is no backdrop starter.
 
 **Needs:** laptop; the copy; a clip for the backdrop starter.
 

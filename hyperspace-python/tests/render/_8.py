@@ -4,6 +4,7 @@ on a stand-in window."""
 
 from __future__ import annotations
 
+import frame_runs
 import numpy as np
 from support.faces_view import COPIES, COPIES_FIELDS, copied, copies_of, faces_view
 from support.ghost import tracker
@@ -69,11 +70,10 @@ def _dim_renderer(ctx, *, effect=True, hands=True, bg_alpha=1.0, echoes=False):
     """A renderer with an effect on and the ghost hands over it."""
     from hyperspace.fx import FxState
     from hyperspace.render import Renderer
-    from tools.migration.graphmigrate import wiring_of
     fx = FxState()
     fx.values["warp.1"]["on"] = effect
     r = Renderer(ctx, fx=fx)
-    r.wiring = wired_wiring(wiring_of(fx))  # its run, as a load lands it
+    r.wiring = frame_runs.of_fx(fx)  # its run, as a load lands it
     r.bg_alpha = bg_alpha
     r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = hands, 1.0
     r.hands_source = _hands() if hands else None
@@ -306,7 +306,7 @@ def _direct(ctx, r, s, fbo, w, h, t):
     """The scene pass alone into `fbo`."""
     fbo.use()
     ctx.viewport = (0, 0, w, h)
-    r.draw_scene(s, w, h, t_now=t)
+    r.draw_shape(s, w, h, t_now=t)
 
 
 def _on_faces(c: str):

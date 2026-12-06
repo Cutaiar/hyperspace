@@ -28,7 +28,6 @@ from hyperspace.fx import (
 )
 from hyperspace.glsl import QUAD_VS, common
 from hyperspace.params import Registry
-from tools.migration.graphmigrate import wired_wiring
 
 EFFECT = """// @label Test
 // @order 12
@@ -78,7 +77,7 @@ def _built(section):
 
     st = FxState()
     views = [View(i, ViewState(), Switches()) for i in (1, 2)]
-    return G.build_graph(views, wired_wiring(G.read_graph(section, effects=set(st.specs)).wiring()),
+    return G.build_graph(views, G.read_graph(section, effects=set(st.specs)).wiring(),
                          effects=tuple(sorted(st.specs)),
                          generators=tuple(sorted(G.generators_of(st))))
 

@@ -127,7 +127,7 @@ def compose(ctx) -> Path:
     (the frame's size) and a square projector, letterboxed and at 60%."""
     S = O.Switches
     rows = [("scene + hands", S()), ("scene only", S(hands=False)),
-            ("hands only", S(scene=False))]
+            ("hands only", S(picture=False))]
     side = 400
     pad, head, foot = 16, 30, 26
     title = _font(18)
@@ -142,7 +142,7 @@ def compose(ctx) -> Path:
     for label, sw in rows:
         r = renderer(ctx)
         glass = O.View(sw, (FW, FH), target=target(ctx, (FW, FH)))
-        proj = O.View(O.Switches(scene=sw.scene, hands=sw.hands, dim=0.6), (side, side),
+        proj = O.View(O.Switches(picture=sw.picture, hands=sw.hands, dim=0.6), (side, side),
                       target=target(ctx, (side, side)))
         frames(ctx, r, [glass, proj])
         d.text((pad, y), f"{label}:  output 1 'glass' {FW}×{FH}", fill=INK, font=small)
@@ -168,7 +168,7 @@ EIGHT = [M.Shows(scene=a, hands=b, through=c)
 
 
 def _state_label(k: int, sw: M.Shows) -> str:
-    return (f"{k}  scene {'on' if sw.scene else 'off'} · hands {'on' if sw.hands else 'off'}"
+    return (f"{k}  picture {'on' if sw.picture else 'off'} · hands {'on' if sw.hands else 'off'}"
             f" · {'through' if sw.through else 'over'} effects")
 
 

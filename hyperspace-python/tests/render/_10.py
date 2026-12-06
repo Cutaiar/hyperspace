@@ -8,12 +8,12 @@ import os
 import shutil
 import time
 
+import frame_runs
 import numpy as np
 from support.faces_view import faces_view
 
 from hyperspace.fx import FX_DIR, FxChain, FxState
 from hyperspace.view import SHAPE, ShapeState, shape_of
-from tools.migration.graphmigrate import wired_wiring, wiring_of
 
 # ---------------------------------------------------------------- the frame
 
@@ -38,7 +38,7 @@ def render(ctx, fx: FxState, frames: int = 3, dream=None) -> np.ndarray:
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((FW, FH))])
     r = Renderer(ctx, fx=fx)
     r.fx.dream_source = dream               # the dream's worker, a fake
-    r.wiring = wired_wiring(wiring_of(fx))  # the run the effects on make, as a load
+    r.wiring = frame_runs.of_fx(fx)  # the run the effects on make, as a load
     s = faces_view(mode=2, nodes={SHAPE: ShapeState(form=10, faces=True, bright=1.3)})
     shape_of(s).ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
     for k in range(frames):
@@ -61,7 +61,7 @@ def frame(ctx, fx: FxState, frames: int = 3) -> np.ndarray:
     from hyperspace.render import Renderer
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((FW, FH))])
     r = Renderer(ctx, fx=fx)
-    r.wiring = wiring_of(fx)        # its run, as a load lands it
+    r.wiring = frame_runs.of_fx(fx)        # its run, as a load lands it
     s = faces_view(mode=2, nodes={SHAPE: ShapeState(form=10, faces=True, bright=1.3)})
     shape_of(s).ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
     for k in range(frames):

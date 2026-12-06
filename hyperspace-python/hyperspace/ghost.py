@@ -22,7 +22,7 @@ alpha exactly as it was (the Pepper's Ghost rig); off, the
 hands do not draw at all and the frame is bit-identical to one without
 them.
 
-The one camera: the scene's camera (`geometry.eye_matrix`) after the
+The camera: the scene's camera (`geometry.eye_matrix`) after the
 hands' pose, a calibration from the Leap's mm into the world's units
 (`calibration`, `hands.core.Units` in hands.json). Leap space (mm, origin
 at the camera, the table in hands/core.py) goes through the tracking
@@ -30,8 +30,7 @@ mode's basis (`MODES`) into the *stage* — x right, y up, z toward the
 performer — and, by default, the calibration fits the calibrated box (the
 HANDS page's ranges, `<home>/hands.json`; the defaults without one) padded
 by a hand's reach into a 16:9 picture of the reference eye, tilted so the
-eye sees the hands from behind and above the performer, as the hands' own
-camera (`camera`, kept as the reference) does.
+eye sees the hands from behind and above the performer.
 
 Leaving the box: a hand that is no longer reported fades out over
 FADE_OUT where it was last seen, and fades in over FADE_IN when it comes
@@ -74,12 +73,11 @@ KEYS = ("on", "alpha", "guide", "tethers", "style", "material")
 FADE_IN = 0.10      # s: a hand that enters comes up this fast
 FADE_OUT = 0.30     # s: one that leaves fades over this, where it was last seen
 PAD = 60.0          # mm around the palm box: the fingers reach past the palm
-FOV_Y = 38.0        # degrees, the camera's vertical field of view
 # the reference picture the default calibration ("from the
 # box", `calibration`) fits the padded box into, through the shape's eye —
 # 16:9, the party projector's, as the 1080p cap and PAN_REF_PX are
 CAL_ASPECT = 16.0 / 9.0
-ELEVATION = 32.0    # degrees the camera looks down onto the hands
+ELEVATION = 32.0    # degrees the default calibration tilts the stage: the eye looks down onto the hands
 SAMPLES = 4         # MSAA for the hands' own framebuffer
 FINGER_R = 0.085    # finger radius as a fraction of palm width, when bones give none
 BONE_R = 0.42       # a bone's capsule radius as a fraction of its reported width
@@ -306,71 +304,22 @@ def box_of(source) -> tuple[tuple[float, float], ...]:
     return tuple(out)
 
 
-def _look(eye: np.ndarray, at: np.ndarray) -> np.ndarray:
-    f = at - eye
-    f /= np.linalg.norm(f)
-    r = np.cross(f, (0.0, 1.0, 0.0))
-    r /= np.linalg.norm(r)
-    u = np.cross(r, f)
-    v = np.eye(4)
-    v[0, :3], v[1, :3], v[2, :3] = r, u, -f
-    v[:3, 3] = -v[:3, :3] @ eye
-    return v
-
-
-def _perspective(fovy: float, aspect: float, near: float, far: float) -> np.ndarray:
-    f = 1.0 / math.tan(math.radians(fovy) / 2.0)
-    p = np.zeros((4, 4))
-    p[0, 0], p[1, 1] = f / aspect, f
-    p[2, 2] = (far + near) / (near - far)
-    p[2, 3] = 2.0 * far * near / (near - far)
-    p[3, 2] = -1.0
-    return p
-
-
 def stage_box(box, m: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """(lo, hi) of the palm box in the stage, padded by PAD: what the
-    camera frames."""
+    default calibration fits into the reference picture."""
     corners = np.array([(x, y, z) for x in box[0] for y in box[1] for z in box[2]])
     st = corners @ m.T
     return st.min(axis=0) - PAD, st.max(axis=0) + PAD
 
 
-def camera(box, m: np.ndarray, aspect: float) -> tuple[np.ndarray, np.ndarray]:
-    """(view_proj 4×4, eye) for a palm box in Leap mm seen through the
-    stage basis `m`: behind the performer's hands and ELEVATION above
-    them, looking at the box's centre, as close as it can stand with every
-    corner of the padded box in frame."""
-    lo, hi = stage_box(box, m)
-    centre = (lo + hi) / 2.0
-    pad = np.array([(x, y, z) for x in (lo[0], hi[0]) for y in (lo[1], hi[1])
-                    for z in (lo[2], hi[2])]) - centre
-    e = math.radians(ELEVATION)
-    back = np.array([0.0, math.sin(e), math.cos(e)])      # from the centre toward the eye
-    right = np.array([1.0, 0.0, 0.0])
-    up = np.cross(back, right)
-    ty = math.tan(math.radians(FOV_Y) / 2.0)
-    tx = ty * max(aspect, 1e-3)
-    # each corner c (relative to the centre) is in frame when its distance
-    # along the view, d − c·back, covers its offsets across it
-    along = pad @ back
-    d = float(np.max(np.maximum(np.abs(pad @ right) / tx, np.abs(pad @ up) / ty) + along))
-    eye = centre + back * d
-    reach = float(np.linalg.norm(hi - lo))
-    near, far = max(d - reach, 5.0), d + reach
-    return _perspective(FOV_Y, aspect, near, far) @ _look(eye, centre), eye
-
-
-# ------------------------------------------------------- the one camera
+# ------------------------------------------------------- the hands in the world
 #
 # The hands are a world object like the shape: their pose is the
 # calibration (`calibration`: the stage into the world, from hands.json's
 # units, hands.core.Units, or fitted to the box), placed by the world
 # (`world.World.sync`, its offset on the hands node's object), and seen
-# through the camera of the scene that draws them (`shared_camera`,
-# `Ghost.poses`); `camera` above is the hands' own camera, kept as the
-# reference the default calibration is tuned against
-# (tests/devices/test_hands_drawn.py).
+# through the camera of the scene that draws them (`through_eye`,
+# `Ghost.poses`).
 #
 # The calibration is the meta controller's: fitted to the **reference eye**
 # (`EYE_FOV` / `EYE_DISTANCE`, the default camera's) whatever the scene's
@@ -391,21 +340,21 @@ def calibration(box, m: np.ndarray, units=None) -> Pose:
     `m` is the stage basis (`basis`: the tracking mode, `hands.mirror`
     included). `units` is `hands.core.Units` (None: all from the box):
     its `origin` (Leap mm) is the point that lands on the world's centre,
-    else the padded box's centre (`stage_box`, what `camera` looks at);
+    else the padded box's centre (`stage_box`);
     its `mm` is millimetres per shape unit (s = 1 / mm), else the scale at
     which every corner of the padded box is in the eye's frame of a
-    reference picture `CAL_ASPECT` wide (16:9, the party projector), as
-    tightly as `camera` frames it on that picture — a room setting, so the
+    reference picture `CAL_ASPECT` wide (16:9, the party projector), with
+    some corner touching its edge — a room setting, so the
     same on every output (fitted to the 16:9 picture, not the shorter
     side of a square). The eye fitted to is the meta controller's reference eye
     (`EYE_FOV` / `EYE_DISTANCE`), never the loadable patch's (no argument takes another, so nobody can pass the loadable patch's back in).
     `tilt` (degrees, 32 = ELEVATION) turns the stage's up toward the eye:
-    the eye looks along the world's −z, and the ghost camera looked down
-    onto the hands from that high."""
+    the eye looks along the world's −z, so it sees the hands from that high
+    above and behind them."""
     fov, distance, a = EYE_FOV, EYE_DISTANCE, CAL_ASPECT
     tilt = math.radians(float(getattr(units, "tilt", ELEVATION)))
     ct, st = math.cos(tilt), math.sin(tilt)
-    # R_x(tilt): the ghost camera's "back" (0, sin e, cos e) onto +z, the eye
+    # R_x(tilt): the stage's "back" from the hands, (0, sin e, cos e), onto +z, the eye
     rot = np.array([[1.0, 0.0, 0.0], [0.0, ct, -st], [0.0, st, ct]])
     lo, hi = stage_box(box, m)
     origin = getattr(units, "origin", None)
@@ -438,23 +387,8 @@ def leap_to_world(place: Pose, m: np.ndarray) -> np.ndarray:
     return place.model3() @ basis_m
 
 
-def shared_camera(box, m: np.ndarray, aspect: float, units=None, *,
-                  camera=None) -> tuple[np.ndarray, np.ndarray]:
-    """(view_proj 4×4, eye) like `camera`, but through a scene's camera:
-    `geometry.eye_matrix` at `camera`'s pose and field of view (a
-    `view.CameraState`; the default camera when None) after `calibration` —
-    fitted to the meta controller's reference eye, never to `camera` (the
-    hands live in the world, so a zoomed camera sees them as it sees the
-    shape). `view_proj`
-    takes Leap-basis stage points, as `camera`'s does, and `eye` is the
-    eye's position in that stage space, for the shading. What the hands
-    node draws with; with no `camera`, the reference eye's view — what a
-    hands layer draws with (`Settled.layer`)."""
-    return through_eye(calibration(box, m, units), aspect, camera)
-
-
 def through_eye(place: Pose, aspect: float, camera=None) -> tuple[np.ndarray, np.ndarray]:
-    """`shared_camera`'s second half: (view_proj, eye) of the hands placed at
+    """(view_proj 4×4, eye) of the hands placed at
     `place` (stage → world: `calibration`, or the world's placement of it)
     seen through `camera` (its `pose` and `fov`: a `view.CameraState`; the
     reference eye, the default camera, when None) on a picture `aspect`
@@ -511,10 +445,8 @@ class HandPose:
 
     `joints` is (5, 5, 3): per digit (thumb … pinky) its five joints, base
     to tip — or (0, 5, 3) for a palm-only skeleton. `widths` (5, 4) the
-    bones' reported widths (0 where unreported). `rots` (5, 4, 4) the
-    bones' raw quaternions in Leap space; `basis` takes Leap to stage
-    (a skinned mesh composes the two). `palm`, `normal`, `direction` and
-    `width` the palm frame; `fade` 0–1; `colour` linear RGB."""
+    bones' reported widths (0 where unreported). `palm`, `normal`,
+    `direction` and `width` the palm frame; `fade` 0–1; `colour` linear RGB."""
 
     side: str
     palm: np.ndarray
@@ -523,8 +455,6 @@ class HandPose:
     width: float
     joints: np.ndarray
     widths: np.ndarray
-    rots: np.ndarray
-    basis: np.ndarray
     fade: float = 1.0
     colour: tuple[float, float, float] = (1.0, 1.0, 1.0)
     # the guide drawn with this hand (`guide`): sphere rows (x, y, z, r, rgba)
@@ -545,13 +475,11 @@ def pose(side: str, skel: dict, m: np.ndarray, fade: float = 1.0) -> HandPose:
         j = np.array([[d[0]["prev"]] + [b["next"] for b in d] for d in digits], dtype=np.float64)
         joints = j @ m.T
         widths = np.array([[b.get("width", 0.0) for b in d] for d in digits], dtype=np.float64)
-        rots = np.array([[b.get("rot", (0, 0, 0, 1)) for b in d] for d in digits],
-                        dtype=np.float64)
     else:
         joints = np.zeros((0, 5, 3))
-        widths, rots = np.zeros((0, 4)), np.zeros((0, 4, 4))
+        widths = np.zeros((0, 4))
     return HandPose(side, v(skel["palm"]), v(skel["normal"]), v(skel["direction"]),
-                    float(skel.get("width") or PALM_W), joints, widths, rots, m, fade,
+                    float(skel.get("width") or PALM_W), joints, widths, fade,
                     COLOURS.get(side, (1.0, 1.0, 1.0)))
 
 
@@ -1662,11 +1590,11 @@ class Ghost:
     def poses(self, t: float, aspect: float, camera=None, offset=None):
         """This frame's poses and camera, or None when nothing would show.
 
-        The camera is `camera` (`shared_camera`: a `view.CameraState`, the
+        The camera is `camera` (`through_eye`: a `view.CameraState`, the
         default camera when None) after the hands' world pose: their pose,
         the Leap calibration (`HandsIO.units`, from the box when the source
         has none), ∘ `offset` (the world's offset on this hands node's
-        object, `world.World.offset`; None none) — the one camera the scene
+        object, `world.World.offset`; None none) — the camera the scene
         is drawn in, so the hands can be drawn inside the scene. A
         `Settled`, whose `layer`
         is the same poses through the meta controller's reference eye, for a hands

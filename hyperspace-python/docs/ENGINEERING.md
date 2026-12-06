@@ -476,7 +476,7 @@ edges' width and the dots' radius are × `shape.1.scale`, the pre-plan-26
 feel: strokes grow and shrink with the shape, a sub-pixel width folding
 into alpha. On — screen space — they keep their pixel weight whatever
 the zoom. At zoom 1 both draw the same frame byte for byte. One line in
-`draw_scene` (`sz`); the hands' strokes never change with it.
+`draw_shape` (`sz`); the hands' strokes never change with it.
 
 **Depth.** The scene's target (`render.SceneTarget`) has a depth
 attachment. The see-through shape is painter-sorted as always and never
@@ -1619,7 +1619,7 @@ unplug_hold_s = 3.0     # how long a window waits for its display to come back (
 name = "glass"
 monitor = 1
 fullscreen = true
-scene = true            # launch values of this output's switches
+picture = true          # launch values of this output's switches
 hands = true
 through = false
 dim = 1.0               # under 0.1 is 0.1, with a note
@@ -2306,13 +2306,13 @@ close it, stopping the USB reader (`Pad.close`). In the scene-setter
 slot it is polled, offered to an armed **Learn pad**
 (`gamepad.learn_from`), delivers its rows (`Router.pad`: the `axis`
 lanes fed, with names, labels and rests from `gamepad.publish`, then the
-button and d-pad rows), then runs the sticks' default camera job
+button and d-pad rows), then runs the sticks' default steering job
 (`gamepad.steer`): every stick or trigger no route names moves its
 camera param through `nudge` / `scale`, through the pad's feel
 (`desk.pad.*`, SYSTEM → gamepad). **Several pads** (plan 27 B6): each
 `gamepad` entry is a pad device reading its own controller (§5). The
 first enabled one is the primary: the factory pad rows, every row
-written before B6 and the sticks' camera job are its. A second pad
+written before B6 and the sticks' steering job are its. A second pad
 (`role = "p2"`) feeds `axis@p2` and fires only `pad@p2:…` / `hat@p2:…`
 rows; it starts with none and gets them from Learn pad (which completes
 on whichever pad moves) or ROUTING, where its axes are listed as
@@ -2348,7 +2348,7 @@ centre (0 at rest, 1 at the rim, the deadzone cut on the distance) is how
 far that sector's lane reads. The lanes are `axis:L.N` … `axis:L.NW` and
 `axis:R.N` … `axis:R.NW`, resting at 0, so a `push` route on one adds
 nothing while the stick is let go. A route on any dial lane takes its
-whole stick off the camera job. Two readings, per stick: **petal** (hard
+whole stick off the steering job. Two readings, per stick: **petal** (hard
 sectors, the whole push to the one pointed into, a sticky border) and
 **blend** (each lane a triangle about its own direction, so a sweep round
 the rim crossfades one route into the next).
@@ -3197,7 +3197,7 @@ its presenter released, destroyed, then `Pacer.choose` between frames (SC3b, whi
 the closing at run time; `tests/render/test_outputs.py`'s `close_output`). Creating one
 costs 35–50 ms, once.
 
-**Per-output switches** (`overlay.register_switches`): `output.N.scene`,
+**Per-output switches** (`overlay.register_switches`): `output.N.picture`,
 `output.N.hands`, `output.N.through` ("Hands through effects") and, with
 two or more outputs or a lone entry whose `dim` is under 1,
 `output.N.dim` (multiplied by the master dim). They are **meta settings**:

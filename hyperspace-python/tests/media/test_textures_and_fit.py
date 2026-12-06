@@ -490,11 +490,11 @@ def test_a_half_transparent_scene_over_white_is_premultiplied_over(ctx):
     white = (255, 255, 255)
     r = _renderer(ctx, _media(a=Still(_rgba(16, 9, white))))
     assert r.bg_alpha == 1.0                                  # an opaque window
-    r.wiring = wired_wiring(G.read_graph({
+    r.wiring = G.read_graph({
         "frame": "wired", "nodes": [{"kind": "composite"}],
         "wires": [{"from": a, "to": b} for a, b in (
             ("shape.1", "scene.geometry"), ("channel.a", "composite.1.under"),
-            ("scene", "composite.1.over"), ("composite.1", "output.all.image"))]}).wiring())
+            ("scene", "composite.1.over"), ("composite.1", "output.all.image"))]}).wiring()
     pics, faces = {}, {}
     for cut in (False, True):
         r.cut_through = cut
