@@ -14,7 +14,7 @@ from support.ui_shell import build_rig
 
 from hyperspace import devices as D
 from hyperspace import ui, ui_analyzers, ui_routing, ui_spectrogram, undo
-from hyperspace.analyzer import F_LO, Q_HI, edges
+from hyperspace.analyzer import F_HI, F_LO, Q_HI, Q_LO, edges
 from hyperspace.audio import AudioEngine, Bus
 
 
@@ -205,6 +205,26 @@ def test_a_knob_drag_on_the_pane_writes_the_analyzers_own_value(rig, monkeypatch
     d.run(d.turn(pid, 40, frames=8), d.park())
     assert p.base != before
     assert rig.dev.io.chain.params[0].atk == pytest.approx(p.get())
+
+
+def test_a_click_on_a_pane_knob_leaves_its_value(rig, monkeypatch):
+    pid = "band.scar-1.0.atk"
+    p = rig.panel.reg[pid]
+    before = p.base
+    d = _driver(rig, monkeypatch)
+    d.run(d.reveal(pid), d.wait(2))
+    x, y = d.centre(pid)
+    d.run(d.move((x, y - 40)), d.wait(2))
+    io = imgui.get_io()
+
+    def press_in_the_move_frame():
+        io.add_mouse_pos_event(x, y)
+        io.add_mouse_button_event(0, True)
+        yield
+    d.run(press_in_the_move_frame(), d.wait(2))
+    assert p.base == before
+    d.run(d.move((x, y - 30), frames=3), d.press(False), d.park())
+    assert p.base != before
 
 
 # ------------------------------------------------------------- the spectrogram
@@ -402,15 +422,54 @@ def test_the_geometry_of_edges_and_boxes():
     assert f == pytest.approx(2000.0) and edges(f, q) == pytest.approx((1000.0, 4000.0))
     assert ui_spectrogram.fit_box(4000.0, 1000.0) == (f, q), "either order"
     assert ui_spectrogram.fit_box(1000.0, 1000.5)[1] == Q_HI, "a sliver is a line"
-    f, q = ui_spectrogram.drag_edge(500.0, 2000.0, "hi", 8000.0)
+    f, q = ui_spectrogram.drag_edge(500.0, "hi", 8000.0)
     assert edges(f, q) == pytest.approx((500.0, 8000.0))
-    f2, q2 = ui_spectrogram.drag_edge(500.0, 2000.0, "hi", 100.0)
+    f2, q2 = ui_spectrogram.drag_edge(500.0, "hi", 100.0)
     lo, hi = edges(f2, q2)
-    assert 0 < hi - lo and lo * hi == pytest.approx(f2 ** 2) and hi > 500.0, \
-        "an edge does not cross the other"
+    assert lo == pytest.approx(500.0) and hi > 500.0, "an edge does not cross the other"
     assert ui_spectrogram.clamp_fq(1.0, 1e6) == (F_LO, Q_HI)
     assert ui_spectrogram.band_under([(100, 800), (200, 400), (1000, 2000)], 300.0) == 1
     assert ui_spectrogram.band_under([(100, 800)], 5000.0) is None
+
+
+@pytest.mark.parametrize("which", ["lo", "hi"])
+def test_an_edge_dragged_past_a_limit_leaves_the_other_where_it_was(which):
+    lo0, hi0 = 4000.0, 14000.0
+    fixed, start = (hi0, lo0) if which == "lo" else (lo0, hi0)
+    for target in (1.0, 20.0, 100.0, 20000.0, 1e6, start):
+        f, q = ui_spectrogram.drag_edge(fixed, which, target)
+        lo, hi = edges(f, q)
+        assert (hi if which == "lo" else lo) == pytest.approx(fixed, rel=1e-9)
+        assert F_LO <= f <= F_HI and Q_LO <= q <= Q_HI
+        assert hi > lo
+    f, q = ui_spectrogram.drag_edge(fixed, which, start)
+    assert edges(f, q) == pytest.approx((lo0, hi0), rel=1e-9)
+
+
+def test_the_widest_and_narrowest_bands_an_edge_drag_allows():
+    f, q = ui_spectrogram.drag_edge(4000.0, "lo", 1.0)
+    assert q == pytest.approx(Q_LO, rel=1e-6) and edges(f, q)[1] == pytest.approx(4000.0)
+    f, q = ui_spectrogram.drag_edge(4000.0, "hi", 4000.0)
+    assert q == pytest.approx(Q_HI, rel=1e-6) and edges(f, q)[0] == pytest.approx(4000.0)
+    f, q = ui_spectrogram.drag_edge(19000.0, "hi", 1e6)
+    assert f <= F_HI and edges(f, q)[0] == pytest.approx(19000.0)
+
+
+def test_dragging_an_edge_past_the_limit_and_back_restores_the_band(rig, monkeypatch):
+    reg = rig.panel.reg
+    sel = ui_analyzers.selected(rig.panel, "scar-1", rig.dev.io.chain.n)
+    f, q = reg[f"band.scar-1.{sel}.f"], reg[f"band.scar-1.{sel}.q"]
+    f0, q0 = ui_spectrogram.centre_q(4000.0, 14000.0)
+    f.set_value(f0)
+    q.set_value(q0)
+    d, plot = _plotted(rig, monkeypatch)
+    d.run(d.move((plot.x(), plot.y(4000.0)), frames=2), d.wait(2), d.press(True),
+          d.move((plot.x(), plot.y(100.0)), frames=8))
+    lo, hi = edges(f.base, q.base)
+    assert q.base == pytest.approx(Q_LO) and hi == pytest.approx(14000.0, rel=1e-6)
+    d.run(d.move((plot.x(), plot.y(4000.0)), frames=8), d.press(False), d.park())
+    lo, hi = edges(f.base, q.base)
+    assert hi == pytest.approx(14000.0, rel=1e-6) and lo == pytest.approx(4000.0, rel=0.08)
 
 
 def test_the_history_is_max_pooled_and_turned_the_way_the_heat_map_reads():

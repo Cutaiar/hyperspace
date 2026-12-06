@@ -211,6 +211,23 @@ def _a_wrapping_range_turns_round(r, d, clock):
     assert p.base == pytest.approx(0.9, abs=0.01)
 
 
+def _a_press_landing_with_the_move_does_not_turn_it(r, d, clock):
+    p = r.reg[DEPTH]
+    p.set_value(0.5)
+    x, y = d.centre(DEPTH)
+    d.run(d.move((x, y - 20)), d.wait(2))
+    io = imgui.get_io()
+
+    def press_in_the_move_frame():
+        io.add_mouse_pos_event(x, y)
+        io.add_mouse_button_event(0, True)
+        yield
+    d.run(press_in_the_move_frame(), d.wait(2))
+    assert p.base == 0.5
+    d.run(d.move((x, y + 50), frames=5), d.press(False), d.park())
+    assert p.base == pytest.approx(0.25, abs=0.01)           # from the press, a quarter of the throw down
+
+
 PARITY = {
     "drag_and_undo": _drag_writes_the_base_as_one_undo_step,
     "fine": _shift_turns_a_tenth_as_far,
@@ -223,6 +240,7 @@ PARITY = {
     "stepped": _a_stepped_range_lands_on_its_steps,
     "detent": _a_drag_comes_onto_the_detent_and_off_it,
     "wrap": _a_wrapping_range_turns_round,
+    "press_with_move": _a_press_landing_with_the_move_does_not_turn_it,
 }
 
 
