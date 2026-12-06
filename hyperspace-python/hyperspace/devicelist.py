@@ -90,7 +90,7 @@ import sys
 import threading
 import time
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -288,7 +288,7 @@ def _edited(raw: list[dict], edits: list[tuple[str, dict | None]]) -> list[dict]
 
 
 def _union(doc: list[dict], waiting: list[tuple[str, dict, bool]],
-           edits: list[tuple[str, dict | None]] = ()
+           edits: Sequence[tuple[str, dict | None]] = ()
            ) -> tuple[list[dict], list[tuple[str, dict]], list[str]]:
     """`doc` with `edits` applied, and what waits: (the list, the adopts that had to move,
     the seeds that gave way). The file's stands on a role in both; an adopt of a different
@@ -771,7 +771,7 @@ class DeviceList:
             w.entry = {**w.entry, **fields}
         before = self.edits.get(role)
         if before is None or before.fields is not None:     # (a pending remove stays one)
-            sofar = before.fields if before is not None else {}
+            sofar = (before.fields if before is not None else None) or {}
             self.edits[role] = _Edit({**sofar, **fields})
         self._edited_now()
         return True
