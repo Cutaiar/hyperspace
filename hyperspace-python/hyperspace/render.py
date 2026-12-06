@@ -2392,7 +2392,7 @@ class Renderer:
         has the empty one. A new graph
         fits the effects' texture pool to what it needs (`Graph.pool`).
         The loadable patch's wires are part of the key — they ride in
-        the wiring (`Wiring.wires`, `Wiring.placed`, `Wiring.composites`),
+        the wiring (`Wiring.wires`, `Wiring.composites`),
         so an edit on the GRAPH page that lands a new `GraphSpec` builds
         the graph again, with the same refusals (a dormant wire, a loop).
         Every frame is a wired frame, keyed by the views'
