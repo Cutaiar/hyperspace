@@ -7,9 +7,10 @@ import itertools
 import json
 import time
 
+import frame_runs
 import numpy as np
 from support.graph_areas import drawn_ids
-from support.graphview import stacked, views
+from support.graphview import views
 from support.loadable import have_channels
 from support.media_channels import EIGHT
 from support.modulator_wiring import rig as wiring_rig
@@ -25,7 +26,6 @@ from hyperspace.fx import FxState
 from hyperspace.outputs import Switches
 from hyperspace.params import Registry, declare_nodes
 from hyperspace.routing import Binding
-from tools.migration.graphmigrate import wired_wiring
 
 from ._2 import build, every_file, node_mode_view, owner_of, pane_words, thru
 
@@ -45,7 +45,7 @@ def test_every_wire_of_the_section_is_a_cable_on_the_canvas():
                                    {"from": "hands.1.layer", "to": "acid.2.image"},
                                    {"from": "acid.2", "to": "output.1.hands"}]})
     assert not spec.notes
-    g = G.build_graph(views(Switches()), wired_wiring(spec.wiring()), effects=("acid.2",))
+    g = G.build_graph(views(Switches()), spec.wiring(), effects=("acid.2",))
     view = graphview.build(Bindings(), Registry(), None, None, g, spec)
     wires = [c for c in view.cables if c.kind == "render" and not G.is_fixture_wire(c.ref)]
     assert [c.ref for c in wires] == list(spec.wires)
@@ -80,7 +80,7 @@ def test_an_unreached_node_is_drawn_faint_never_hidden(shell_rig):  # noqa: F811
                          "nodes": [{"kind": "effect", "file": "acid", "instance": 2}],
                          "wires": [{"from": "channel.a", "to": "acid.2.image"}]},
                         effects={"acid", "acid.2"})
-    g = G.build_graph(views(Switches()), wired_wiring(spec.wiring()), effects=("acid", "acid.2"))
+    g = G.build_graph(views(Switches()), spec.wiring(), effects=("acid", "acid.2"))
     assert "acid.2" not in g.nodes
     view = graphview.build(rig.router.table, rig.reg, rig.router, None, g, spec)
     n = view.node("render:acid.2")
@@ -138,7 +138,7 @@ def test_the_canvas_has_one_node_per_channel_the_patch_has(shell_rig, monkeypatc
         {"from": "channel.a", "to": "acid.1.aux"}, {"from": "acid.1", "to": "output.all.image"}]})
     assert not spec.notes
     declare_nodes(rig.reg, "composite", ["composite.1"])
-    g = G.build_graph(views(Switches()), wired_wiring(spec.wiring()), effects=("acid.1",))
+    g = G.build_graph(views(Switches()), spec.wiring(), effects=("acid.1",))
     assert {"channel.a", "channel.a(composite.1)"} <= set(g.nodes)
     view = graphview.build(rig.router.table, rig.reg, rig.router, None, g, spec)
     assert view.node("render:channel.a(composite.1)") is None       # one node per channel
@@ -172,8 +172,9 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     rig = shell_rig
     out1 = next(p.id for p in rig.reg if p.id.startswith("output.1."))
     rig.router.table.bindings.append(Binding("key:F9", out1, "toggle"))   # a setter onto it
-    g = thru(stacked(("acid.1", "palette.1")), ("acid.1", "palette.1", "fade.1", "trail.1"), Shows(),
-             Shows(picture=False, through=True), look="trail")
+    g = thru(frame_runs.section("acid.1", "palette.1", trail=2),
+             ("acid.1", "palette.1", "fade.1", "trail.1"), Shows(), Shows(picture=False, through=True))
+
     every_file(rig)
     view = build(rig, g)
     names = {n.id for n in view.nodes}
@@ -234,7 +235,7 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     assert not spec.notes
     if not any(b.target == "pattern.1.mod.3" for b in rig.router.table.bindings):
         rig.router.table.add(Binding("lane:3", "pattern.1.mod.3", "push", 0.5))
-    g = G.build_graph(views(Switches()), wired_wiring(spec.wiring()))
+    g = G.build_graph(views(Switches()), spec.wiring())
     view = graphview.build(rig.router.table, rig.reg, rig.router, None, g, spec)
     mods = [p.id for p in rig.reg if p.group == "pattern" and ".mod." in p.id]
     assert mods == [f"pattern.1.mod.{k}" for k in range(8)]
@@ -266,7 +267,7 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
                         effects={"acid"})
     assert not spec.notes
     declare_nodes(rig.reg, "switch", ["switch.1"])
-    g = G.build_graph(views(Switches()), wired_wiring(spec.wiring()), effects=("acid.1",))
+    g = G.build_graph(views(Switches()), spec.wiring(), effects=("acid.1",))
     view = graphview.build(rig.router.table, rig.reg, rig.router, None, g, spec)
     ids = {n.id for n in view.nodes}
     assert {"render:pattern.1", "render:switch.1", "render:channel.a", "render:scene",

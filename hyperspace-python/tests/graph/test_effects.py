@@ -60,10 +60,6 @@ def test_an_off_effect_reads_through_and_runs_no_pass(ctx):
                         if s.makes != "field" and "image" in G.effect_ports(n)[1]),
                        key=lambda n: (st.specs[n].order, n))
         r.wiring = frame_runs.run(*names)
-        import _eq  # TEMP-EQ
-        from old_outputs import wired as wired_of  # TEMP-EQ
-        chain = ["frame", *names]  # TEMP-EQ
-        _eq.same(wired_of(r, {"wires": [{"from": a, "to": f"{b}.image"} for a, b in zip(chain, names)] + [{"from": names[-1], "to": "fx.image"}]}), r.wiring)  # TEMP-EQ
         return r
 
     r = every_one_wired(rig(ctx, effects=()))

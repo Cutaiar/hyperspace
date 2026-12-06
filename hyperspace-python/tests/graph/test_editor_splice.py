@@ -114,8 +114,6 @@ def test_a_free_effect_let_go_on_a_cable_is_inserted_and_a_wired_one_moves_with_
     put(rig.lib.home, "Free", graph=frame_runs.as_saved(_section(
         *FRAME0, ("scene", "output.all.image"),
         nodes=[{"kind": "effect", "file": "wobble", "instance": 2}])))
-    import _eq  # TEMP-EQ
-    _eq.same_doc({"schema": "hyperspace.preset/7", "name": "Free", "values": {}, "graph": _section(*FRAME0, ("scene", "output.all.image"), nodes=[{"kind": "effect", "file": "wobble", "instance": 2}])}, {"schema": "x", "name": "Free", "values": {}, "graph": frame_runs.as_saved(_section(*FRAME0, ("scene", "output.all.image"), nodes=[{"kind": "effect", "file": "wobble", "instance": 2}]))})  # TEMP-EQ
     rig.lib.load("loadable", "Free")
     gs = rig.lib.loaded_patch.graph
     rig.panel.renderer = NS(_graph=G.build_graph(views(Switches()), gs.spec.wiring(),
@@ -149,8 +147,6 @@ def test_a_free_effect_let_go_on_a_cable_is_inserted_and_a_wired_one_moves_with_
     from hyperspace import undo as undo_mod
     put(rig.lib.home, "Run", graph=frame_runs.as_saved(_section(
         ("scene", "acid.1.image"), ("acid.1", "wobble.1.image"), ("wobble.1", "output.all.image"))))
-    import _eq  # TEMP-EQ
-    _eq.same_doc({"schema": "hyperspace.preset/7", "name": "Run", "values": {}, "graph": _section(("scene", "acid.1.image"), ("acid.1", "wobble.1.image"), ("wobble.1", "output.all.image"))}, {"schema": "x", "name": "Run", "values": {}, "graph": frame_runs.as_saved(_section(("scene", "acid.1.image"), ("acid.1", "wobble.1.image"), ("wobble.1", "output.all.image")))})  # TEMP-EQ
     rig.lib.load("loadable", "Run")
     gs = rig.lib.loaded_patch.graph
     rig.panel.renderer = NS(_graph=G.build_graph(views(Switches()), gs.spec.wiring(),

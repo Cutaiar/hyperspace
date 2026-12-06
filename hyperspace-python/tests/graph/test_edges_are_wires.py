@@ -19,10 +19,7 @@ def test_the_edge_tables_are_gone():
 
 def test_through_on_a_depth_laid_frame_wires_its_composites_depth():
     spec = G.read_graph(frame_runs.section("acid.1", laid="depth"))
-    import _eq  # TEMP-EQ
 
-    from tools.migration import graphmigrate as M  # TEMP-EQ
-    _eq.same(M.seven({"values": {}, "graph": {"nodes": [{"kind": "hands", "laid": "depth"}], "wires": [{"from": "frame", "to": "acid.1.image"}, {"from": "acid.1", "to": "fx.image"}]}}, {})[0]["graph"], spec)  # TEMP-EQ
     got = W.through_wires(spec, 1)
     comp = next(e for e in got if e.get("kind") == "composite")
     assert comp["blend"] == "depth"

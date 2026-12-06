@@ -92,9 +92,6 @@ def test_a_channel_wired_into_an_output_is_its_picture():
     # fit of it at its under alpha, and the wire's at 1
     both = G.build_graph([_view()], G.read_graph(frame_runs.over(
         frame_runs.section(backdrop="c"), ("channel.c", "output.1.image"))).wiring())
-    import _eq  # TEMP-EQ
-    _eq.same(G.Wiring(backdrop="c", wires=(G.Wire("media.c", "output.1.image"),)), G.read_graph(frame_runs.over(frame_runs.section(backdrop="c"), ("channel.c", "output.1.image"))).wiring())  # TEMP-EQ
-    _eq.same(G.Wiring(wires=(G.Wire("media.c", "output.2.image"),)), spec.wiring())  # TEMP-EQ
     assert both.nodes["channel.c(composite.1)"].alpha_of == "composite.1"
     assert both.nodes["channel.c"].alpha_of is None
 
@@ -133,9 +130,6 @@ def test_a_channel_on_an_aux_is_drawn_at_the_mix(ctx):
     # (blend in the run, its aux wired)
     r.wiring = G.read_graph(frame_runs.over(frame_runs.section_of_fx(r.fx.state),
                                             ("channel.a", "blend.1.aux"))).wiring()
-    import _eq  # TEMP-EQ
-    from old_outputs import wired  # TEMP-EQ
-    _eq.same(wired(r, {"wires": [{"from": "media.a", "to": "blend.1.aux"}]}), r.wiring)  # TEMP-EQ
 
     pic = _pic(ctx, r, faces_view(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)}),
                frames=2)
@@ -240,14 +234,7 @@ def test_an_aux_wire_leaves_the_effect_in_its_run():
     sec = frame_runs.over(frame_runs.section(*effects), ("channel.a", "blend.1.aux"))
     assert G.read_graph(sec).notes == ()
     g = graph(shows, sec, effects=effects, size=(96, 64))
-    import _eq  # TEMP-EQ
-    import old_wiredframe as OW  # TEMP-EQ
-    from support.graphview import stacked  # TEMP-EQ
 
-    from tools.migration import oldsection as O  # TEMP-EQ
-    from tools.migration.graphmigrate import Shows as MS  # TEMP-EQ
-    _eq.same(OW.wiring(stacked(effects), MS(), MS(through=True)), G.read_graph(frame_runs.section(*effects)).wiring() if False else __import__("wiredframe").wiring(frame_runs.section(*effects), *shows))  # TEMP-EQ
-    _eq.same(OW.wiring(stacked(effects, O.read({"wires": [{"from": "media.a", "to": "blend.1.aux"}]}).wiring()), MS(), MS(through=True)), __import__("wiredframe").wiring(sec, *shows))  # TEMP-EQ
     blends = [n for n in g.order if isinstance(n, G.Effect) and n.effect == "blend.1"]
     assert len(blends) == 2
     assert {n.name for n in blends} == {n.name for n in base.order

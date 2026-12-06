@@ -76,8 +76,6 @@ def test_a_second_instance_carries_its_own_values_through_load_and_save(tmp_path
     put(rig.home, "Twice", graph=graph, values={
         "fx.on": True, "acid.1.on": True, "acid.1.twist": 0.3,
         "acid.2.on": True, "acid.2.twist": 1.9})
-    import _eq  # TEMP-EQ
-    _eq.same_doc({"schema": "hyperspace.preset/5", "name": "Twice", "graph": {"nodes": [{"kind": "effect", "file": "acid", "instance": 2}]}, "values": {"fx.on": True, "acid.1.on": True, "acid.1.twist": 0.3, "acid.2.on": True, "acid.2.twist": 1.9, "acid.2.order": 70}}, {"schema": "x", "name": "Twice", "graph": graph, "values": {"fx.on": True, "acid.1.on": True, "acid.1.twist": 0.3, "acid.2.on": True, "acid.2.twist": 1.9}})  # TEMP-EQ
     missing = rig.lib.load(LOADABLE, "Twice")
     reg = rig.reg
     assert missing == [] and rig.loaded_patch.notes == []
@@ -146,8 +144,6 @@ def test_a_load_lands_the_graph_whole_or_not_at_all_and_undo_puts_it_back(tmp_pa
     twice = frame_runs.as_saved(frame_runs.section())
     twice["nodes"].append(ACID_2)
     put(rig.home, "Twice", graph=twice, values={"acid.2.twist": 1.9})
-    import _eq  # TEMP-EQ
-    _eq.same_doc({"schema": "hyperspace.preset/5", "name": "Twice", "graph": {"nodes": [{"kind": "effect", "file": "acid", "instance": 2}]}, "values": {"acid.2.twist": 1.9}}, {"schema": "x", "name": "Twice", "graph": twice, "values": {"acid.2.twist": 1.9}})  # TEMP-EQ
     # a patch with no graph, and one whose graph does not read: their
     # values of an instance neither holds are unknown ids
     put(rig.home, "Plain", graph=None, values={"acid.2.twist": 0.5, "shape.1.bright": 3.0})

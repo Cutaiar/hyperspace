@@ -11,7 +11,7 @@ from wiredframe import Shows, graph
 from hyperspace import graph as G
 from hyperspace.outputs import Switches, View
 
-from ._2 import _effects, _loaded, _names, _run_of, section
+from ._2 import _effects, _loaded, _names, _run_of
 
 S = Switches
 RUN = ("warp.1", "acid.1", "acid.2", "palette.1")
@@ -84,13 +84,7 @@ def test_the_built_run_is_in_wire_order(ctx, tmp_path):
     assert G.run_back(G.read_graph(spec_doc), "output.all.image") == RUN
     shows = [Shows(through=True), Shows(picture=False, through=True)]
     g = graph(shows, spec_doc, effects=tuple(sorted(RUN)))
-    import _eq  # TEMP-EQ
-    import old_wiredframe as OW  # TEMP-EQ
 
-    from tools.migration.graphmigrate import Shows as MS  # TEMP-EQ
-    _wires = [{"from": a, "to": f"{b}.image"} for a, b in zip(("frame", *RUN), RUN)]  # TEMP-EQ
-    _eq.same(OW.wiring({"nodes": [{"kind": "effect", "file": "acid", "instance": 2}], "wires": [*_wires, {"from": RUN[-1], "to": "fx.image"}]}, MS(through=True), MS(scene=False, through=True)), __import__("wiredframe").wiring(spec_doc, *shows))  # TEMP-EQ
-    _eq.same(OW.wiring(None, MS(through=True), MS(scene=False, through=True)), __import__("wiredframe").wiring(None, *shows))  # TEMP-EQ
     assert g.run == RUN
     # (a wiring that says no run has the empty one)
     assert graph(shows, effects=RUN).run == ()
@@ -117,8 +111,6 @@ def test_the_built_run_is_in_wire_order(ctx, tmp_path):
     # effects' @order sorts them: `scene → wobble → acid → output.all.image`
     doc = patch("t", graph=frame_runs.as_saved(frame_runs.section("wobble.1", "acid.1")),
                 values={"acid.1.on": True, "wobble.1.on": True})
-    import _eq  # TEMP-EQ
-    _eq.same_doc({"schema": "hyperspace.preset/2", "name": "t", "graph": section(("frame", "wobble.1.image"), ("wobble.1", "acid.1.image"), ("acid.1", "fx.image")), "values": {"acid.1.on": True, "acid.1.order": 1, "wobble.1.on": True, "wobble.1.order": 90}}, {**doc, "schema": "x"})  # TEMP-EQ
     _, r = _loaded(ctx, tmp_path, doc=doc)
     run(ctx, r, views(ctx, Switches()), frames=1)
     g = r._graph

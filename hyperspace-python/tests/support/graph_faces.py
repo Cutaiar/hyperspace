@@ -107,15 +107,7 @@ def _renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values=None):
                         effects=set(st.specs))
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
-    import _eq  # TEMP-EQ
 
-    from tools.migration import oldsection as O  # TEMP-EQ
-    from tools.migration.graphmigrate import wired_wiring  # TEMP-EQ
-    _od = lambda x: O.old_id(x) if O.old_id(x) != x else (f"{O.old_id(x.rpartition('.')[0])}.{x.rpartition('.')[2]}" if "." in x else x)  # TEMP-EQ
-    _old = [(O.old_id(a), "shape.faces" if b == "shape.1.faces" else _od(b)) for a, b in pairs]  # TEMP-EQ
-    _spec = O.read(section(("frame", "fx.image"), *_old, nodes=nodes), effects=set(st.specs))  # TEMP-EQ
-    assert not _spec.notes, _spec.notes  # TEMP-EQ
-    if ("channel.a", "acid.2.image") not in pairs: _eq.same(wired_wiring(_spec.wiring()), r.wiring)  # TEMP-EQ
     return r
 
 

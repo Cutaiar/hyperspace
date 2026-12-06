@@ -129,11 +129,8 @@ def test_an_absent_effects_wires_survive_a_save(tmp_path):
 
 
 FULL_FRAME = patch("full", graph=frame_runs.as_saved(wired(*FULL_WIRES, nodes=FULL_NODES)))
-import _eq  # TEMP-EQ
 
-from tools.migration import graphmigrate as _M  # TEMP-EQ
 
-_eq.same_doc({"schema": _M.WIRED_SCHEMA, "name": "full", "values": {}, "graph": wired(*FULL_WIRES, nodes=FULL_NODES)}, {**FULL_FRAME, "schema": "x"})  # TEMP-EQ
 
 
 @pytest.mark.parametrize("slug, nodes, values, spec_fields", [
@@ -154,8 +151,6 @@ def test_a_full_wired_frame_loads_saves_and_reloads_equal(
         read = G.read_graph(wired(*FULL_WIRES, nodes=FULL_NODES))
         # (a save enters every channel the patch has, wired or not)
         want_graph = frame_runs.cameras(G.with_channels(read, read.channel_letters()).to_json())
-        from tools.migration import cameraids  # TEMP-EQ
-        assert want_graph == cameraids.section(G.with_channels(read, read.channel_letters()).to_json())  # TEMP-EQ
     else:
         first = (FIXTURES / f"{slug}.json").read_text()
         want_graph = None

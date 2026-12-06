@@ -6,6 +6,7 @@ from __future__ import annotations
 import copy
 from types import SimpleNamespace as NS
 
+import frame_runs
 import pytest
 from imgui_bundle import imgui, implot
 from support.graphview import views
@@ -36,8 +37,6 @@ from hyperspace.params import build_registry
 from hyperspace.routing import Bindings, Router
 from hyperspace.ui import Panel, apply_style, load_fonts
 from hyperspace.view import ViewState
-from tools.migration import graphmigrate as M
-from tools.migration.graphmigrate import wired_wiring
 
 UP_DOWN = "pair:hat.N/hat.S"
 TARGET = "shape.1.speed"
@@ -100,10 +99,10 @@ def pane_words(panel, view, sel, monkeypatch, nd, press=None) -> list[str]:
     return said
 
 
-# the factory frame, as a load wires it: the look-back its public parts
-# (a delay, a trail, cuts), the trail added onto the scene by a composite
-DEFAULT = M.wired_of(G.Wiring(), look="trail")
-ACID = M.wired_of(G.Wiring(run=("acid.1",)), look="trail")
+# the factory frame with the scene's trail as its public parts (a delay, a
+# trail, cuts), added onto the scene by a composite; and with acid in its run
+DEFAULT = frame_runs.section(trail=1)
+ACID = frame_runs.section("acid.1", trail=1)
 
 
 def section_with(section: dict, *pairs) -> dict:
@@ -142,11 +141,11 @@ def node_mode_view(deck, devs):
     return graphview.build(deck.table, deck.reg, deck.router, devs)
 
 
-def thru(w, effects, *shows, look: str = "off") -> G.Graph:
-    """The frame `w` draws on one window per state of `shows` (each
-    output's wiring, `tests/wiredframe.py`), its look-back as `look` says."""
-    return G.build_graph(views(*(Switches() for _ in shows)),
-                         wired_wiring(wired_for(w, *shows, look=look)), effects=effects)
+def thru(sec, effects, *shows) -> G.Graph:
+    """The frame `sec` draws on one window per state of `shows` (each
+    output's wiring, `tests/wiredframe.py`)."""
+    return G.build_graph(views(*(Switches() for _ in shows)), wired_for(sec, *shows),
+                         effects=effects)
 
 
 @pytest.fixture()

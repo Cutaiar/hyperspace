@@ -11,8 +11,8 @@ from support.loadable import put
 from support.undo import boot as undo_boot
 from support.undo import settle
 
-from hyperspace import graph as G
 from hyperspace import framewords, graphview, loadable, undo
+from hyperspace import graph as G
 from hyperspace.library import LOADABLE
 
 from ._5 import FRAME0, run_of, wires_of
@@ -55,8 +55,6 @@ def test_an_edit_lands_through_the_section_as_one_undo_step_and_a_refusal_change
     put(rig.home, "Placed", graph={**framewords.FACTORY_SECTION,
                                    "nodes": [*framewords.FACTORY_SECTION["nodes"],
                                              {"kind": "effect", "file": "palette"}]})
-    import _eq  # TEMP-EQ
-    _eq.same_doc({"schema": "hyperspace.preset/5", "name": "P", "values": {}, "graph": {"nodes": [{"kind": "effect", "file": "palette", "after": "hands"}]}}, {"schema": "x", "name": "P", "values": {}, "graph": {**framewords.FACTORY_SECTION, "nodes": [*framewords.FACTORY_SECTION["nodes"], {"kind": "effect", "file": "palette"}]}})  # TEMP-EQ
     rig.lib.load(LOADABLE, "Placed")
     before = set(rig.loaded_patch.graph.spec.wires)
     assert edit.wire("palette.1", "output.1.hands") is None

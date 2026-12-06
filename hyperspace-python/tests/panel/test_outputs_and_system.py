@@ -31,17 +31,17 @@ from hyperspace.watchdog import RenderWatch, Watchdog
 
 def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monkeypatch):  # noqa: F811
     # the words and the reason, as a pure function of the mutes, the wiring and the frame
-    T = wiring(Wiring())
+    T = wiring()
     words, why = output_shows(S(), False, True, 1.0, T)
     assert why == "" and "scene" in words and "hands" in words
     words, why = output_shows(S(), False, False, 1.0, T)
     assert why == "" and "scene" in words and "hands" not in words
-    words, why = output_shows(S(), True, True, 1.0, wiring(Wiring(), Shows(through=True)))
+    words, why = output_shows(S(), True, True, 1.0, wiring(None, Shows(through=True)))
     assert why == "" and "through" in words
     assert "over" in output_shows(S(), True, True, 1.0, T)[0]
     words, why = output_shows(S(picture=False), True, True, 1.0, T)
     assert why == "" and "hands" in words and "scene" not in words
-    words, why = output_shows(S(), True, True, 1.0, wiring(Wiring(), Shows(picture=False,
+    words, why = output_shows(S(), True, True, 1.0, wiring(None, Shows(picture=False,
                                                                            through=True)))
     assert why == "" and "hands" in words and "through" in words and "scene" not in words
     words, why = output_shows(S(hands=False, dim=0.8), True, True, 0.8, T)

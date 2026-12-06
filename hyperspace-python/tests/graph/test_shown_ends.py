@@ -33,11 +33,7 @@ def _end(g: G.Graph) -> str:
 
 def test_two_windows_of_one_picture_share_one_end():
     g = G.build_graph(frame_views(2), frame_runs.run())
-    import _eq  # TEMP-EQ
 
-    from tools.migration import graphmigrate as M  # TEMP-EQ
-    from tools.migration import oldsection as O  # TEMP-EQ
-    _eq.same(M.split_lookback(M.wired_section(M.renamed({}), O.read({})), 'off'), frame_runs.run())  # TEMP-EQ
     ends = [n for n in g.order if isinstance(n, G.Shown)]
     assert len(ends) == 1
     assert all(out.inputs["image"] is ends[0] for out in g.outputs)

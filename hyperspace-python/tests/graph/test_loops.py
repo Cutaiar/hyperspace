@@ -46,10 +46,10 @@ def _wires(*pairs):
            nodes=[{"kind": "effect", "file": "acid", "instance": 2}]),
      FILES, [("acid.2", "palette.1.image"), ("palette.1", "acid.2.image")], 2,
      [("hands.1.layer", "output.1.hands")],
-     ("wire acid.2 → palette.1.image — that makes a loop (palette.1 → acid.2 → palette.1): "
-      "wire it through a delay for last frame's picture",
-      "wire palette.1 → acid.2.image — that makes a loop (acid.2 → palette.1 → acid.2): "
-      "wire it through a delay for last frame's picture")),
+     (("wire acid.2 → palette.1.image — that makes a loop (palette.1 → acid.2 → palette.1): "
+       "wire it through a delay for last frame's picture"),
+      ("wire palette.1 → acid.2.image — that makes a loop (acid.2 → palette.1 → acid.2): "
+       "wire it through a delay for last frame's picture"))),
     (wired(("acid.2", "tripcolour.2.image"), ("tripcolour.2", "acid.2.aux")),
      None, [("acid.2", "tripcolour.2.image"), ("tripcolour.2", "acid.2.aux")], 2, [], None),
     (wired(("delay.1", "delay.1.image"), nodes=[DELAY]), None, [("delay.1", "delay.1.image")], 0,

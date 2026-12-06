@@ -20,7 +20,6 @@ from support.graph_faces import (
     _px,
     _renderer,
     _rgba,
-    section,
 )
 from support.graph_frame import views
 from support.graph_frame import wired as wired_frame
@@ -152,11 +151,7 @@ def test_the_delay_write_runs_once_after_its_readers_and_every_end():
                                         ("delay.1", "shape.1.faces"), nodes=DELAY))
     assert not spec.notes, spec.notes
     g = G.build_graph(vs, spec.wiring())
-    import _eq  # TEMP-EQ
 
-    from tools.migration import oldsection as O  # TEMP-EQ
-    from tools.migration.graphmigrate import wired_wiring  # TEMP-EQ
-    _eq.same(wired_wiring(O.read(section(("frame", "fx.image"), ("scene", "delay.1.image"), ("delay.1", "shape.faces"), nodes=DELAY)).wiring()), spec.wiring())  # TEMP-EQ
     order = [n.name for n in g.order]
     write = g.nodes["delay.1(write)"]
     assert isinstance(write, G.DelayWrite) and write.delay == "delay.1"

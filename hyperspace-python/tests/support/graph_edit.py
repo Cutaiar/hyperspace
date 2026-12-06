@@ -27,8 +27,6 @@ def free_rig(tmp_path, *pairs, nodes=(), undo_rig=False):
     else:
         rig = boot(tmp_path)
     put(rig.home, "Free", graph=frame_runs.as_saved(_section(*pairs, nodes=nodes)))
-    import _eq  # TEMP-EQ
-    _eq.same_doc({"schema": "hyperspace.preset/7", "name": "Free", "values": {}, "graph": _section(*pairs, nodes=nodes)}, {"schema": "x", "name": "Free", "values": {}, "graph": frame_runs.as_saved(_section(*pairs, nodes=nodes))})  # TEMP-EQ
     rig.lib.load(LOADABLE, "Free")
     assert not [n for n in rig.loaded_patch.notes if n.startswith("graph")], rig.loaded_patch.notes
     stub = Stub()

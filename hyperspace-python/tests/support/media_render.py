@@ -85,9 +85,6 @@ def _renderer(ctx, media=None, pairs=()):
 def frame(r, **kw):
     """`r` wired with `frame_runs.section(**kw)` and its pairs over it."""
     r.wiring = G.read_graph(frame_runs.over(frame_runs.section(**kw), *r.pairs)).wiring()
-    import _eq  # TEMP-EQ
-    _ow = G.Wiring(wires=tuple(G.Wire(a.replace("channel.", "media."), b) for a, b in r.pairs), backdrop=kw.get("backdrop", ""))  # TEMP-EQ
-    _eq.same(_ow, r.wiring)  # TEMP-EQ
     return r
 
 

@@ -150,8 +150,6 @@ def test_a_refused_wire_takes_nothing_and_the_save_writes_what_runs(tmp_path):
                              ("hands.1", "hands.1.layer.hands"), ("camera.1", "scene.camera"),
                              nodes=[{"kind": "camera"}])
     section_ = frame_runs.over(stands, ("hands.1", "output.1.image"))
-    import _eq  # TEMP-EQ
-    _eq.same_doc({"schema": "hyperspace.preset/5", "name": "Odd", "values": {"shape.1.bright": 3.0}, "graph": {"nodes": [{"kind": "hands", "into": "scene"}], "wires": _wires(("ghost", "output.1.image"), ("hands", "output.2.hands"))}}, {"schema": loadable.SAVE_SCHEMA, "name": "Odd", "values": {"shape.1.bright": 3.0}, "graph": section_})  # TEMP-EQ
     put(rig.home, "Odd", values={"shape.1.bright": 3.0}, graph=section_)
     rig.lib.load(LOADABLE, "Odd")
     assert rig.loaded_patch.notes == [

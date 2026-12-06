@@ -213,8 +213,6 @@ def test_a_route_drives_select_and_goes_dormant_when_the_switch_goes(ctx):
                 graph=section(("channel.a", "switch.1.in1"),
                               ("channel.b", "switch.1.in2"), ("channel.c", "switch.1.in3"),
                               ("switch.1", "output.1.image"), nodes=[HANDS, SWITCH]))
-    import _eq  # TEMP-EQ
-    _eq.same_doc({"schema": "hyperspace.preset/5", "name": "lfo-switch", "values": {"switch.1.select": 2}, "graph": section(("channel.a", "switch.1.in1"), ("channel.b", "switch.1.in2"), ("channel.c", "switch.1.in3"), ("switch.1", "output.1.image"), nodes=[SWITCH])}, doc)  # TEMP-EQ
     app.loaded_patch.load_doc(doc)
     assert app.reg["switch.1.select"].value == 2
     one = app.lfos[0]
@@ -244,8 +242,6 @@ def test_a_route_drives_select_and_goes_dormant_when_the_switch_goes(ctx):
     doc = patch("two", values={"switch.2.select": 1},
                 graph=section(("channel.a", "switch.2.in1"), ("switch.2", "output.1.image"),
                               nodes=[HANDS, {"kind": "switch", "instance": 2}]))
-    import _eq  # TEMP-EQ
-    _eq.same_doc({"schema": "hyperspace.preset/5", "name": "two", "values": {"switch.2.select": 1}, "graph": section(("channel.a", "switch.2.in1"), ("switch.2", "output.1.image"), nodes=[{"kind": "switch", "instance": 2}])}, doc)  # TEMP-EQ
     assert app.loaded_patch.load_doc(doc) == []
     route = Binding("lfo:0", "switch.2.select", "push", 0.25)
     app.router.table.bindings.append(route)

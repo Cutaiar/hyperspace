@@ -63,9 +63,6 @@ def clouded(ctx, reg=None, roles=("scan",)):
     """A rig whose wiring draws a cloud node per role."""
     r = rig(ctx, effects=(), hands=False)
     r.wiring = with_clouds(r.frame, roles)
-    import _eq  # TEMP-EQ
-    from tools.migration import graphmigrate as M  # TEMP-EQ
-    _eq.same(G.read_graph(M.thirteen({"graph": M.wired_of(G.Wiring(run=()))}, tuple(roles))[0]["graph"]).wiring(), r.wiring)  # TEMP-EQ
     r.cloud_source = reg
     return r
 

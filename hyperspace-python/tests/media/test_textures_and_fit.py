@@ -430,8 +430,6 @@ def test_a_still_under_the_scene_shows_through_an_effect_after_the_scene(ctx):
     r.wiring = G.read_graph(frame_runs.over(frame_runs.section("acid.2", backdrop="a"),
                                             nodes=[{"kind": "effect", "file": "acid",
                                                     "instance": 2}])).wiring()
-    import _eq  # TEMP-EQ
-    _eq.same(G.Wiring(placed=(G.EffectAt("acid", 2, after="scene"),), backdrop="a"), r.wiring)  # TEMP-EQ
 
     def red(pic):
         return ((pic[..., 0] > 200) & (pic[..., 1] < 60) & (pic[..., 2] < 60)).mean()

@@ -10,7 +10,6 @@ import frame_runs
 import pytest
 from built import patch
 from support.graph_segment import FIXTURE
-from support.graph_switch import section
 from support.loadable import boot
 from support.modulator_wiring import make_app
 
@@ -218,8 +217,6 @@ def test_a_load_declares_the_saved_nodes_params_and_a_new_patch_holds_none(tmp_p
     doc = patch("two", values={"switch.2.select": 5}, graph=frame_runs.as_saved(frame_runs.over(
         frame_runs.section(), ("channel.a", "switch.2.in5"), ("switch.2", "output.2.image"),
         nodes=[{"kind": "switch", "instance": 2}])))
-    import _eq  # TEMP-EQ
-    _eq.same_doc({"schema": "hyperspace.preset/5", "name": "two", "values": {"switch.2.select": 5}, "graph": section(("frame", "fx.image"), ("media.a", "switch.2.in5"), ("switch.2", "output.2.image"), nodes=[{"kind": "switch", "instance": 2}])}, {**doc, "schema": "x"})  # TEMP-EQ
     assert app.loaded_patch.load_doc(doc) == []
     assert app.reg["switch.2.select"].value == 5 and app.reg["switch.2.select"].group == "switch"
     assert app.loaded_patch.document("two")["values"]["switch.2.select"] == 5

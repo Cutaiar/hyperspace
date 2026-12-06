@@ -8,7 +8,7 @@ import pytest
 from support.faces_view import faces_view
 from support.graph_faces import Still, _faces, _fbo, _media, _px, _rgba
 from support.graph_resize import FACTORY_FRAME
-from support.graph_switch import BLUE, section
+from support.graph_switch import BLUE
 from support.graph_wired import wired
 
 from hyperspace import graph as G
@@ -39,12 +39,7 @@ def _switch_renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values
                         effects=set(st.specs))
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
-    import _eq  # TEMP-EQ
 
-    from tools.migration import oldsection as O  # TEMP-EQ
-    from tools.migration.graphmigrate import wired_wiring  # TEMP-EQ
-    _old = [(a.replace("channel.", "media."), b.replace("pattern.1.media", "pattern.media")) for a, b in pairs]  # TEMP-EQ
-    _eq.same(wired_wiring(O.read(section(("frame", "fx.image"), *_old, nodes=nodes), effects=set(st.specs)).wiring()), r.wiring)  # TEMP-EQ
     return r
 
 

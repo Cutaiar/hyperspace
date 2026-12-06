@@ -7,15 +7,14 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import frame_runs
 import pytest
 from imgui_bundle import imgui
 from support.loadable import put
 from support.ui_shell import _click, _output_page, build_rig, frame, page_frame
 
-from hyperspace import graph as G
 from hyperspace import loadable, routing, ui, ui_loadable
 from hyperspace.library import LOADABLE, PATCHES
-from tools.migration import graphmigrate as M
 
 ACID_WASH = Path(__file__).resolve().parents[1] / "fixtures" / "patches" / "acid-wash.json"
 STRIP = f"strip.{LOADABLE}"
@@ -147,8 +146,9 @@ def test_edits_change_the_live_table_and_write_no_patch_file(tmp_path, monkeypat
         assert "desk layer: global" in texts
 
         # an output's mute is the window's own: it dirties nothing and leaves the graph section
-        acid = M.wired_of(G.Wiring(run=("acid.1",)), look="trail")
-        put(lib.home, "Free", schema="hyperspace.preset/6", graph=acid)
+        acid = frame_runs.as_saved(frame_runs.section("acid.1", trail=1))
+        put(lib.home, "Free", graph=acid)
+
         lib.load(LOADABLE, "Free")
         gs = lib.loaded_patch.graph
         graph_before = gs.spec.to_json()

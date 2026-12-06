@@ -110,8 +110,9 @@ def build_rig(tmp_path, renderer=None, audio=None):
     # nothing landed is the empty frame (every output black); the
     # app always lands its startup loadable patch — here today's frame and
     # the one channel a startup patch has, as one would
-    from hyperspace import graph as G
     import frame_runs
+
+    from hyperspace import graph as G
 
     today = G.with_channels(G.read_graph(frame_runs.section()), "a")
     loaded_patch.graph.land(today, today.to_json())
@@ -192,16 +193,13 @@ def with_instances(loaded_patch) -> None:
     """The loaded patch's frame with an instancing node, `INSTANCES`, between
     the shape and the scene (as the tool puts one), landed (no undo step):
     the deck then holds its `instances.1.*` params and the canvas its node."""
-    from hyperspace import graph as G
     import frame_runs
+
+    from hyperspace import graph as G
 
     gs = loaded_patch.graph
     doc = gs.spec.to_json()
     spec = G.read_graph(frame_runs.instanced(doc))
-    from tools.migration import instanceids  # TEMP-EQ
-    import _eq  # TEMP-EQ
-    _n, _w, _ = instanceids.insert(doc.get("nodes") or [], doc.get("wires") or [], "shape.1")  # TEMP-EQ
-    assert spec.to_json() == G.read_graph({**doc, "nodes": _n, "wires": _w}).to_json()  # TEMP-EQ
     gs.land(spec, spec.to_json())
 
 

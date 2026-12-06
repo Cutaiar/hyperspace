@@ -43,8 +43,6 @@ def two_cable_rig(rig):
     put(rig.lib.home, "Two", graph=frame_runs.as_saved(_section(
         *FRAME0, ("scene", "acid.1.image"), ("acid.1", "output.all.image"),
         nodes=[{"kind": "effect", "file": "wobble", "instance": 2}])))
-    import _eq  # TEMP-EQ
-    _eq.same_doc({"schema": "hyperspace.preset/7", "name": "Two", "values": {}, "graph": _section(*FRAME0, ("scene", "acid.1.image"), ("acid.1", "output.all.image"), nodes=[{"kind": "effect", "file": "wobble", "instance": 2}])}, {"schema": "x", "name": "Two", "values": {}, "graph": frame_runs.as_saved(_section(*FRAME0, ("scene", "acid.1.image"), ("acid.1", "output.all.image"), nodes=[{"kind": "effect", "file": "wobble", "instance": 2}]))})  # TEMP-EQ
     rig.lib.load("loadable", "Two")
     gs = rig.lib.loaded_patch.graph
     rig.panel.renderer = NS(_graph=G.build_graph(views(Switches()), gs.spec.wiring(),
@@ -69,8 +67,6 @@ def drag_rig(rig, monkeypatch, *pairs, nodes=(), effects=("acid", "wobble.2"), o
 
     put(rig.lib.home, "Drag", graph=frame_runs.as_saved(_section(*pairs, nodes=nodes)),
         **({"layout": layout} if layout else {}))
-    import _eq  # TEMP-EQ
-    _eq.same_doc({"schema": "hyperspace.preset/7", "name": "Drag", "values": {}, "graph": _section(*pairs, nodes=nodes), **({"layout": layout} if layout else {})}, {"schema": "x", "name": "Drag", "values": {}, "graph": frame_runs.as_saved(_section(*pairs, nodes=nodes)), **({"layout": layout} if layout else {})})  # TEMP-EQ
     rig.lib.load("loadable", "Drag")
     gs = rig.lib.loaded_patch.graph
     rig.panel.renderer = NS(_graph=G.build_graph(views(Switches()), gs.spec.wiring(),

@@ -6,7 +6,6 @@ import json
 from types import SimpleNamespace
 
 from conftest import opened_last
-from lifted import lifted
 
 from hyperspace import envelope, framewords, lfo, loadable, routing, sequencer, tempo
 from hyperspace import graph as G
@@ -63,9 +62,6 @@ def put(home, name, **doc):
             "routes": [], "desk": [], "macros": {}, **doc}
     if body["graph"] is None:
         del body["graph"]
-    from lifted import lifted  # TEMP-EQ
-    import _eq  # TEMP-EQ
-    _eq.put_same(lifted, body)  # TEMP-EQ
     path = home / "loadable" / f"{name.lower()}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(body))
@@ -105,10 +101,6 @@ def have_instances(rig) -> None:
     gs = rig.loaded_patch.graph
     doc = (gs.spec if gs.spec is not None else G.read_graph({G.FRAME_KEY: G.WIRED_FRAME})).to_json()
     spec = G.read_graph(frame_runs.instanced(doc))
-    from tools.migration import instanceids  # TEMP-EQ
-    import _eq  # TEMP-EQ
-    _n, _w, _ = instanceids.insert(doc.get("nodes") or [], doc.get("wires") or [], "shape.1")  # TEMP-EQ
-    assert spec.to_json() == G.read_graph({**doc, "nodes": _n, "wires": _w}).to_json()  # TEMP-EQ
     gs.land(spec, spec.to_json())
 
 

@@ -56,12 +56,7 @@ def test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing(monkeypat
     shown = frame_runs.over(section, ("ground", "output.2.hands"), ("ground", "output.2.guide"),
                             ("ground", "output.3.image"))
     g = graph([Shows()] * 4, shown, effects=RUN)
-    import _eq  # TEMP-EQ
-    import old_wiredframe as OW  # TEMP-EQ
 
-    from tools.migration.graphmigrate import Shows as MS  # TEMP-EQ
-    _eq.same(OW.wiring({"nodes": acid_2, "wires": _wires(("history", "acid.2.image"), ("acid.2", "output.2.image"), ("hands", "output.4.hands"))}, MS(), MS(through=True), MS(scene=False), MS()), G.read_graph(shown).wiring())  # TEMP-EQ
-    _eq.same(OW.wiring(None, MS(), MS(through=True), MS(scene=False), MS()), __import__("wiredframe").wiring(None, *shows))  # TEMP-EQ
     o2, o4 = g.nodes["output.2"], g.nodes["output.4"]
     end = o2.inputs["image"]
     assert isinstance(end, G.Shown) and end.inputs["image"] is g.nodes["acid.2"]
@@ -117,9 +112,6 @@ def test_a_wired_window_shows_its_picture_and_no_other_window_moves(ctx):
         r = gl_rig(ctx, effects=effects, hands=False)
         if section is not None:          # (the rig's run kept)
             r.wiring = G.read_graph(frame_runs.over(frame_of(r), *section)).wiring()
-            import _eq  # TEMP-EQ
-            from old_outputs import wired as wired_of  # TEMP-EQ
-            _eq.same(wired_of(r, {"wires": _wires(("history", "output.2.image"))}), r.wiring)  # TEMP-EQ
         return r, run(ctx, r, views(ctx, S(), S()), frames=2)
 
     r, (a1, a2) = frame(("warp.1",), [("scene", "output.2.image")])

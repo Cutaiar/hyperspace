@@ -310,8 +310,6 @@ def test_every_field_maker_shows_on_the_faces(ctx, name):
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((FW, FH))])
     r = Renderer(ctx, fx=st)
     r.wiring = G.read_graph(frame_runs.over(frame_runs.section(), *pairs)).wiring()
-    import _eq  # TEMP-EQ
-    _eq.same(G.Wiring(wires=tuple(G.Wire(a, b) for a, b in pairs)), r.wiring)  # TEMP-EQ
     s = faces_view(mode=2, nodes={SHAPE: ShapeState(form=10, faces=True, bright=1.3)})
     shape_of(s).ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
     for k in range(3):

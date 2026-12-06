@@ -25,7 +25,6 @@ from support.graph_segment import COLOUR, FakeWorker, _s, _sources, _top
 from support.graph_segment import SIZE as MASK_SIZE
 from support.graph_segment import _draw as _mask_draw
 from support.graph_segment import _renderer as _mask_renderer
-from support.graph_switch import section
 from support.thumbnails import SIZE, S, _px, _renderer, _views, _wire
 from support.unwired_thumbs import UNWIRED
 from support.unwired_thumbs import _renderer as _unwired_renderer
@@ -471,11 +470,7 @@ def test_a_node_behind_an_unpicked_switch_input_is_not_made(ctx):
         ("switch.1", "output.1.image"), nodes=[{"kind": "composite"}, {"kind": "switch"}]))
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
-    import _eq  # TEMP-EQ
 
-    from tools.migration import oldsection as O  # TEMP-EQ
-    from tools.migration.graphmigrate import wired_wiring  # TEMP-EQ
-    _eq.same(wired_wiring(O.read(section(("frame", "fx.image"), ("media.a", "composite.1.under"), ("scene", "composite.1.over"), ("composite.1", "switch.1.in2"), ("media.b", "switch.1.in1"), ("switch.1", "output.1.image"), nodes=[{"kind": "composite"}, {"kind": "switch"}])).wiring()), r.wiring)  # TEMP-EQ
     clock = Clock()
     r.thumbs.clock = clock
     views = _views(ctx)[:1]
