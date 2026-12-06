@@ -1519,7 +1519,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         scheme = addr.partition(":")[0]
         base, at, role = scheme.partition("@")
         owner = None
-        if base == "lane":
+        if base == "lane" and not at:       # (``lane@<id>`` is an analyzer device's)
             owner = analyzer
         elif base in BANK_SCHEMES:
             scheme_i = router.lane(addr)[1] if router is not None else -1
