@@ -936,17 +936,21 @@ class ShapeState(Placed, writes.Observed):
         short way: a phase reads folded to one turn), which turns the spin
         on that plane (`spin_of`). A W plane under the 3D switch turns
         nothing: the switch holds w, so the difference goes to the plane's
-        integrated angle alone."""
+        integrated angle alone.
+
+        Only the short difference turns anything, so a write that wraps from
+        +π to −π moves no part drawn at a fraction of the turn. Where the
+        fold would read the other end of the circle (−π written, π seen), the
+        whole turn between them goes to the integrated angle, which is read
+        and never drawn: −π written reads −π."""
         d = math.remainder(float(v) - self.phase(p), 2.0 * math.pi)
-        # (and a whole turn more where the fold would read the other end of
-        # the circle: −π written reads −π, not π)
         seen = math.remainder(self.phase(p) + d, 2.0 * math.pi)
-        if abs(seen - float(v)) > math.pi:
-            d += float(v) - seen
         if self.three_d and p in W_PLANES:
             self.phases[p] += d
         else:
             self.offsets[p] += d
+        if abs(seen - float(v)) > math.pi:
+            self.phases[p] += float(v) - seen
 
     def set_angles(self, angles) -> None:
         """The spin set to six plane angles: the integrated turn the identity

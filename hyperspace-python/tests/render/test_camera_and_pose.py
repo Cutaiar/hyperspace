@@ -58,8 +58,8 @@ def test_each_point_is_drawn_where_the_projection_puts_it(ctx):
     w, h = 600, 400
     s = _view()
     V = G.geom(0)["V"]
-    sh = shape_of(s)
-    px, py, _, _ = G.project_h(V, sh.ang, sh.yaw, sh.pitch, w=w, h=h)
+    sh, v0 = shape_of(s), golden_views()[0]
+    px, py, _, _ = G.project_h(V, sh.ang, v0["yaw"], v0["pitch"], w=w, h=h)
     img, _ = _draw(ctx, s, w, h)
     for x, y in zip(px, py):
         r, g, _, _ = img[int(y), int(x)]
@@ -67,7 +67,7 @@ def test_each_point_is_drawn_where_the_projection_puts_it(ctx):
     # panned a unit right and zoomed: where eye_project puts each one, the
     # shape moved in the world and seen in perspective
     img, _ = _draw(ctx, _view(pan=[1.0, 0.0], zoom=1.3), w, h)
-    ex, ey = G.eye_project(V, sh.ang, sh.yaw, sh.pitch, w=w, h=h,
+    ex, ey = G.eye_project(V, sh.ang, v0["yaw"], v0["pitch"], w=w, h=h,
                             place=WPose((1.0, 0.0, 0.0), scale=1.3))
     assert not np.allclose(ex - px, ex[0] - px[0])     # not a 2D shift
     for x, y in zip(ex, ey):
@@ -205,6 +205,21 @@ def test_a_phase_written_turns_the_spin_on_its_plane():
     assert s.ang == pytest.approx(ang)
     s.set_phase(0, 0.3 + 2 * math.pi)                # a whole turn more: the same turn
     assert np.allclose(s.spin_matrix(), G.rot_matrix(ang), atol=1e-12)
+
+
+def test_a_phase_wrapping_from_pi_to_minus_pi_moves_no_fractional_part():
+    """A modulated phase that crosses ±π turns nothing at any fraction of the
+    turn (a compound shape's layers), and −π written reads back −π."""
+    s = ShapeState(form=3)
+    s.set_phase(0, math.pi - 0.01)
+    s.set_phase(0, math.pi)
+    half = s.spin_of(0.5)
+    s.set_phase(0, -math.pi)
+    assert math.remainder(s.phase(0), 2 * math.pi) == pytest.approx(-math.pi)
+    for a, b in zip(s.spin_of(0.5), half):
+        assert np.allclose(a, b, atol=1e-12)
+    s.set_phase(0, -math.pi + 0.01)
+    assert s.offsets[0] == pytest.approx(math.pi + 0.01)
 
 
 def test_a_saved_spin_loads_to_the_same_turn():

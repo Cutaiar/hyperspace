@@ -150,15 +150,15 @@ def script(d, panel):
     p = reg[pid]
     held_second = len(rows) > 1
     p.set_norm(0.5)
-    yaw, pitch = reg["shape.1.orientation.y"].base, reg["shape.1.pitch"].base
+    yaw, pitch = reg["shape.1.orientation.y"].base, reg["shape.1.orientation.x"].base
     io.axes = list(BOTH)
     yield from d.wait(40)
     say(f"stick over: {pid} shows {p.eff_norm:.3f}, base {p.base:.3f}; yaw moved "
-        f"{reg['shape.1.yaw'].base - yaw:.4f}, pitch {reg['shape.1.pitch'].base - pitch:.4f}")
+        f"{reg['shape.1.orientation.y'].base - yaw:.4f}, pitch {reg['shape.1.orientation.x'].base - pitch:.4f}")
     assert p.eff_norm > 0.75, "the stick did not reach the param"
     assert reg["shape.1.orientation.y"].base == yaw, "the view orbits under a held stick"
     if held_second:
-        assert reg["shape.1.pitch"].base == pitch, "the view orbits under a held stick"
+        assert reg["shape.1.orientation.x"].base == pitch, "the view orbits under a held stick"
     io.axes = list(AT_REST)
     yield from d.wait(40)
     say(f"let go: {pid} shows {p.eff_norm:.3f}")
