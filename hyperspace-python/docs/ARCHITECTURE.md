@@ -1031,8 +1031,11 @@ shape's panel (`ui_shape`, by the selected node's id) and its wireframe
 (`Renderer.want_wire`); the dive steps, the deck's undo framing
 (`deck.DiveFrame`) and the loadable patch's fractal settings and dive are
 `shape.1`'s (DEBT `fractal-dive-is-shape-1s`); a save writes every shape's
-spin pose under `state` by its id (`loadable.shape_states`). None reads
-`ViewState` fields. **Its
+spin pose under `state` by its id (`loadable.shape_states`). The graph's
+undo mark holds each shape's spin and each pattern's media phase beside
+the section (`loadable._Held`, equal to any other so a moving phase is no
+undo step), and an undone delete gives them back to the node it makes
+again. None reads `ViewState` fields. **Its
 copies** are an instancing node's, `instances.<n>` (any number, an id-rule
 node), whose params are `instances.<n>.<key>` (group `instances`) over its
 `view.InstancesState` in the store, declared while the graph holds the node
