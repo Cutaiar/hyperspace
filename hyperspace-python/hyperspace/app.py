@@ -21,7 +21,7 @@ fullscreen, overlay) through the output.* params. ``hyperspace --laptop``
   1–9, 0  panel sections              - / =  previous / next section
   Cmd+R  restart the whole process (same terminal, cold reload)
   ↑ / ↓  4D perspective — holding accelerates toward the range limit
-  drag  orbit       ⇧drag / right-drag  pan   scroll  zoom about cursor
+  drag  turn        ⇧drag / right-drag  pan   scroll  zoom about cursor
   L  lines          F  faces          ?  cheat sheet
   T  overlay: float the render over the screen    G  clicks through it
      (only with [output] overlay = true in config.toml)
@@ -1596,10 +1596,10 @@ class Mouse:
         x, y = flipped(self.switches, *(on or (x, y)), w, h)
         left, right = left and on is not None, right and on is not None
         # shift+drag pans too — a trackpad has no right button to hold
-        btn = "pan" if (right or (left and shift)) else "orbit" if left else None
+        btn = "pan" if (right or (left and shift)) else "turn" if left else None
         if btn != drag["btn"]:
             drag.update(btn=btn, x=x, y=y)
-        elif btn == "orbit":
+        elif btn == "turn":
             # a trackball: a drag across turns the target about the world's
             # up, a drag down about its right, composed onto its orientation
             dx, dy = (x - drag["x"]) * TURN_PER_PX, (y - drag["y"]) * TURN_PER_PX
@@ -2108,7 +2108,7 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
     # the render cap (output.render): the frame's size, whatever the screens
     h.renderer.max_frame = getattr(h.output, "max_frame", None)
 
-    # ---- mouse: orbit / pan / zoom, render window only ----
+    # ---- mouse: turn / pan / zoom, render window only ----
     h.mouse.poll(shift)
 
     # ---- audio + rotation + draw, guarded: hot-reloaded code may raise;

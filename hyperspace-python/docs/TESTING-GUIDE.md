@@ -525,7 +525,7 @@ libraries gets `@pytest.mark.live` as well.
 | B37 | The hands in the device list | 2b | hand camera, the copy | 169, 180 |
 | B38 | A tracker that would not start comes up later | 2b | hand camera, a tape, the copy | 172 |
 | B39 | The hands where you are, through the shape's camera | 2b | hand camera, the copy (projector helps) | 202, 203 |
-| B40 | `hands-orbit` turns only the shape | 2b | hand camera | 200 |
+| B40 | `hands-turn` turns only the shape | 2b | hand camera | 200 |
 | B41 | A hand on an LFO's depth acts the same frame | 2b | hand camera | 232 |
 | B42 | A modifier whose hand goes away lets go | 2b | hand camera | 237 |
 | B43 | Hand energy, smoothed, times the kick, into the acid — on ROUTING | 2b | hand camera, music | 241 |
@@ -5958,12 +5958,12 @@ sound faders under SHIFT.
 **Needs:** laptop (the on-screen desk); the APC40 helps.
 
 **Do:** open `hyperspace-python/docs/plans/assets/24-party-fixes/desk-coverage.md`.
-Load TRIP, then hands-orbit; press **H** for the big desk, and compare
+Load TRIP, then hands-turn; press **H** for the big desk, and compare
 each with its row under "Preset × control".
 
 **Right if:** every lit control is ● in the row and every dark one ·
 (S1–S8 are dark on every preset); K7 (Bitmap alpha) is ✕ on TRIP and
-turning it changes nothing; on hands-orbit K4 and D4 (pattern mix,
+turning it changes nothing; on hands-turn K4 and D4 (pattern mix,
 pattern) are ✕ while the faces are off and come alive when Faces is
 pressed.
 
@@ -6695,7 +6695,7 @@ new one.
 
 **Needs:** hand camera.
 
-**Do:** load `hands-orbit` from the list. Right hand in, level, mid box;
+**Do:** load `hands-turn` from the list. Right hand in, level, mid box;
 slide it left and right; tip fingers up. Left hand: side to side,
 reaching in, raising. Take both out. Press R with a hand in.
 
@@ -7136,7 +7136,7 @@ the sides is expected.)
 
 *(checks 202, 203)*
 
-#### B40. `hands-orbit` turns only the shape
+#### B40. `hands-turn` turns only the shape
 
 **Needs:** hand camera; the ghost hands on.
 
@@ -8419,7 +8419,7 @@ what you want changed.
   L141, A38, A39; checks 281, 282, 287, 288)
 
 Smaller calls along the way: the Ghost mirror setting for the glass (D8;
-108); `hands-orbit`'s directions and zoom (B18; 80); whether faces'
+108); `hands-turn`'s directions and zoom (B18; 80); whether faces'
 effects read from the audience (D10; 98); whether amber pads can be told
 from green on the real desk (A15; 82); whether a Learn should add rather
 than move a row (B17; 77); whether a second pinch should glide (B11; 23);
@@ -8621,7 +8621,7 @@ routed axes to labels naming what they drive.
 USB camera that tracks hands above it.
 
 **Hand presets** — `hands-play`, `hands-pinch`, `hands-fx`,
-`hands-orbit` and `lfo-breathe`: factory presets for trying the hands
+`hands-turn` and `lfo-breathe`: factory presets for trying the hands
 and the LFO, found in the preset list (on no F-key).
 
 **HANDS page** — the page for hand tracking: the box view, the feel

@@ -140,8 +140,8 @@ from .view import (
 PATTERNS = patterns.NAMES   # the face patterns, in patterns.glsl's mode order
 # field.py's layouts, in its order: three flat, then the six 3D lattices
 INST_LAYOUT = ["grid", "hex", "ring", "cubic", "bcc", "fcc", "hcp", "hex prism", "diamond"]
-INST_MOTION = ["still", "orbit", "wave", "ripple"]
-MEDIA_PATHS = ["STILL", "ORBIT", "FIG-8", "SWAY"]   # the faces' media path (pattern.1.media_path)
+INST_MOTION = ["still", "circle", "wave", "ripple"]
+MEDIA_PATHS = ["STILL", "CIRCLE", "FIG-8", "SWAY"]   # the faces' media path (pattern.1.media_path)
 PLANES = PLANE_NAMES   # the rotation planes' names, in geometry.PLANES's order
 
 RAW_STEPS = 100  # detents across an untapered continuous range
@@ -236,7 +236,7 @@ ROT_RATE_MAX = CEIL * DRIVE * tapers.T_DRIVE.map(tapers.T_DRIVE.steps)
 
 # shape.1.position's reach, world units. Chosen so a routed pan
 # travels as far as the old ±4000 px did on the 1080p screen
-# (geometry.PAN_REF_PX, 324 px a unit there: ±12.3): hands-orbit's push
+# (geometry.PAN_REF_PX, 324 px a unit there: ±12.3): hands-turn's push
 # of 0.1 moves the shape ±1.2 units (≈ ±390 px) for a hand across the box,
 # where it moved ±400 px
 PAN_RANGE = 12.0
@@ -2067,7 +2067,7 @@ def _shape_place(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
         st.zoom, st.pan, st.depth = 1.0, [0.0, 0.0], 0.0
 
     r.trigger(f"{sid}.reset", "Reset view", reset_view, group=g,
-              tip="Reset rotation phases, orbit, zoom and pan.")
+              tip="Reset rotation phases, turn, zoom and pan.")
 
 
 def _shape_face_map(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:

@@ -583,7 +583,7 @@ motion's phase is `.phase`, the rate integrated by the host in
 0.7·ph, 0.9·ph), not t × rate in the draw — so a step on the rate changes
 how fast the field moves and never where it is (register row 578, K3); it
 is a param with no base, never saved. The media path
-(`pattern.1.media_path`, orbit / figure-8 / sway) reads its pattern's
+(`pattern.1.media_path`, circle / figure-8 / sway) reads its pattern's
 `media_phase`, `media_rate` integrated the same way (wrapped at 2π). Like
 the turn's angles, the draw only reads them (`field.field`,
 `Renderer._copies_of`, `_face_uniforms`). Every layout is laid out in the
@@ -1401,7 +1401,7 @@ uv run hyperspace       # the render window and the control window
 ```
 
 Two windows open: the **render window** (pure output, for the projector
-or the glass; the mouse orbits, ⇧-drag or right-drag pans, scroll zooms
+or the glass; the mouse turns the target, ⇧-drag or right-drag pans, scroll zooms
 about the cursor) and the **control window** (the panel, the desk
 diagram, the cheat sheet). Keys work from both, and from every extra
 render output; while a text field in the panel is being typed into, keys
@@ -2278,7 +2278,7 @@ the key names is ignored.
 **Gamepad** (Xbox layout, Bluetooth or USB; `gamepad.py` keeps its own
 button map; the factory rows in `bindings.default.json`): A faces · Y
 lines · B points · X screen strokes · d-pad ↑↓ brightness, ← / → free ·
-BACK, held, the base chase (`deck.chase`, plan 52) · LB / RB previous / next shape · left stick orbit, its click
+BACK, held, the base chase (`deck.chase`, plan 52) · LB / RB previous / next shape · left stick turn, its click
 resets the camera · right stick ↕ zoom, ↔ the spin of the W planes, its
 click resets the 4D spin · LT / RT 4D depth out / in. START and Share, on a
 pad that has one, are free; Learn pad puts anything on them. Hold-to-save
@@ -2290,7 +2290,7 @@ anyone to trust this table: the pad at the top of the desk's column —
 the switch is on the SYSTEM page, off at every launch — every control
 where it sits on the device, lit where a row maps it and, once a unit is
 40 × 28 px, carrying what it does. A grey label is one of the six axes
-with no route on it, where the app's own hand is (orbit, zoom, the 4D
+with no route on it, where the app's own hand is (turn, zoom, the 4D
 spin, the depth); a bright one is a row of `bindings.json`. The live pad
 shows through it — a held button fills red, each stick sits in its well,
 each axis fills its lane — and the picture is the same with no pad
@@ -2373,7 +2373,7 @@ route's param, and the two readings and the swap: the panel's deck's. A pad on t
 deck moves no face and the details say so (`Panel.pad_reads_here`). Under `DIAL_WIDE`, the
 pane's width, a face has its legend under it. On the pad's picture (there and in the
 floating pad window) a stick a route reads as a dial shows its eight sectors in its well,
-and its X and Y read "Left dial · petal" in grey instead of the orbit they no longer
+and its X and Y read "Left dial · petal" in grey instead of the turn they no longer
 drive. SYSTEM keeps the sticks' feel, the meta controller's. With a Learn armed for the pad, a stick that already has a dial route learns the
 sector it points into.
 
@@ -2849,7 +2849,7 @@ Cmd+Z or Ctrl+Z undoes; with ⇧, redoes (`undo.py`). The footer says what
 it did ("undid Brightness 2.00× → 2.96×", "nothing to undo").
 
 **A step** is one gesture — a slider drag, a desk knob turn, a typed
-value, a toggle, a key or pad press that sets something, a mouse orbit,
+value, a toggle, a key or pad press that sets something, a mouse turn,
 an edit on ROUTING — or one replacing action: a loadable patch load by any road,
 a show load or new show, home, a module preset load or reset, a learn
 landing, an Unbind, a ×, Replace in the Replace / Keep prompt. Once a

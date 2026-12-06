@@ -4,7 +4,7 @@
   uv run python tools/layout_shots.py           # the render grid → inst-layouts.png
   uv run python tools/layout_shots.py --page    # the node's panel → view-page-layout.png
   uv run python tools/layout_shots.py --page RING RIPPLE /tmp/ring.png   # another state
-  uv run python tools/layout_shots.py --page hex orbit /tmp/d.png --driven   # lanes on the rates
+  uv run python tools/layout_shots.py --page hex circle /tmp/d.png --driven   # lanes on the rates
 
 Both land in docs/plans/assets/20-fx-dream-looks/.
 
@@ -17,7 +17,7 @@ framebuffer, not what a projector shows.
 
 The page shot is an instancing node's panel (`ui_instances.draw`) at the
 side pane's default width, drawn in a hidden GLFW window (never shown) with
-seven copies in hex and orbit on: the copies' layout and motion, amp and rate
+seven copies in hex and circle on: the copies' layout and motion, amp and rate
 in one row. `tools/undo_demo.py` is imported first: it
 sets HYPERSPACE_HOME to a fresh temp home before anything reads it.
 """
@@ -92,7 +92,7 @@ def grid() -> None:
     rows: list[list[tuple[str, ViewState]]] = []
     for layout, name in enumerate(INST_LAYOUT):
         rows.append([(f"{name} · {n}", view(n, layout)) for n in (7, 19, 37)])
-    moving = ((0, 19, 2), (1, 19, 1), (2, 12, 3))      # grid wave, hex orbit, ring ripple
+    moving = ((0, 19, 2), (1, 19, 1), (2, 12, 3))      # grid wave, hex circle, ring ripple
     rows.append([(f"{INST_LAYOUT[lay]} · {n} · {INST_MOTION[m]}", view(n, lay, m))
                  for lay, n, m in moving])
     sheet = Image.new("RGB", (3 * W, len(rows) * (H + LABEL)), "black")
@@ -112,7 +112,7 @@ def grid() -> None:
     print("wrote", path.relative_to(ROOT))
 
 
-def page(layout: str = "hex", motion: str = "orbit", name: str = "view-page-layout.png",
+def page(layout: str = "hex", motion: str = "circle", name: str = "view-page-layout.png",
          driven: bool = False) -> None:
     import glfw
     from imgui_bundle import imgui, implot

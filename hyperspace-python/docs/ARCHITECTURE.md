@@ -192,7 +192,7 @@ pins this order over stubs:
 | 3 | `router.follow_macros()` — a macro whose base moved sets its base subscribers' bases | bases |
 | 4 | `undo.tick(now)` — when a write has marked (`writes.serial`) or one of the few polled parts moved, compares the watched bases and the loadable patch's table with last frame's | nothing |
 | 5 | `output.apply()` for every output; `renderer.bg_alpha` and `renderer.dim` handed over | window state |
-| 6 | `mouse.poll(shift)` — orbit, pan, zoom through `nudge` / `scale` | bases |
+| 6 | `mouse.poll(shift)` — turn, pan, zoom through `nudge` / `scale` | bases |
 | 7 | `audio.step(dt)` (every source bus drained, AUDIO's pick published as `audio`, every analyzer device stepped as one pool), `audio.publish(router)` (each analyzer device's lanes fed as `lane@<id>`) | lanes |
 | 8 | `devices.feed(router)` — **the feed slot**: the hands feed `hand` and `hands` (`HandsIO.poll`, which may complete a hand Learn and makes the frame's DAW messages); the bridge feeds `ext` and publishes its labels and rests; an OSC device feeds its role's axes | feed |
 | 9 | the modulator banks and the sequencer, **inside the pass** (step 10): every bank's `begin` and `publish` first (the LFOs, the envelopes — a held global trigger lands and moves `clock.epoch`); then `Router._step_sequencer` — `Sequencer.step` fires each crossed step's envelope (`Envelopes.fire(n, at=t_k, gate=…)`) and feeds `seq`; then the plan, where each voice steps at its own node (`Bank.step_one`), feeding `lfo` and `env` (plan 28 N0, plan 31) | feed |

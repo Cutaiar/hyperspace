@@ -1,4 +1,4 @@
-# ruff: noqa: F811 — `app` is taken from support.hands_orbit as each test's argument
+# ruff: noqa: F811 — `app` is taken from support.hands_turn as each test's argument
 """A turn row on a room lane, clutched by its grab: turning, wrapping, cuts, undo steps,
 re-pointing and saving.
 
@@ -16,7 +16,8 @@ from itertools import pairwise
 
 import pytest
 from support.hands import make_app
-from support.hands_orbit import (  # noqa: F401
+from support.hands_room import FPS, lane, pose
+from support.hands_turn import (  # noqa: F401
     GRAB,
     PITCH,
     SETTLE_FRAMES,
@@ -25,9 +26,8 @@ from support.hands_orbit import (  # noqa: F401
     app,
     closing,
     fist,
-    orbit_rows,
+    turn_rows,
 )
-from support.hands_room import FPS, lane, pose
 from support.ui_shell import build_rig
 from support.undo import boot, settle
 
@@ -55,11 +55,11 @@ def steps_of(seq):
 
 
 def fresh(tmp_path, name):
-    """Another host half in its own directory, with the orbit row and the camera at rest."""
+    """Another host half in its own directory, with the turn row and the camera at rest."""
     d = tmp_path / name
     d.mkdir()
     a = make_app(d)
-    orbit_rows(a.table)
+    turn_rows(a.table)
     a.reg["shape.1.orientation.y"].set(0.0)
     a.reg["shape.1.orientation.x"].set(0.0)
     return a
@@ -69,7 +69,7 @@ def fresh(tmp_path, name):
 def deck_at(home):
     """The app's own deck over `home`, its `Undo` installed as app.main does."""
     r = boot(home)
-    orbit_rows(r.table)
+    turn_rows(r.table)
     r.reg["shape.1.orientation.y"].set(0.0)
     settle(r)
     was = undo.installed()
@@ -87,8 +87,8 @@ def deck(tmp_path):
         yield r
 
 
-def _orbits(r):
-    return [s.label for s in r.undo.stack if s.label == "orbit"]
+def _turns(r):
+    return [s.label for s in r.undo.stack if s.label == "turn"]
 
 
 # ------------------------------------------------------------ the clutch
@@ -102,7 +102,7 @@ def test_a_closed_fist_turns_the_camera_one_for_one_and_it_stays(app, tmp_path):
 
     for n, (depth, want) in enumerate([(1.0, 30.0), (-1.0, -30.0), (0.5, 15.0)]):
         a = fresh(tmp_path, f"depth{n}")
-        orbit_rows(a.table, Binding(YAW, "shape.1.orientation.y", TURN_OP, depth, when=GRAB))
+        turn_rows(a.table, Binding(YAW, "shape.1.orientation.y", TURN_OP, depth, when=GRAB))
         r = Run(a, tmp_path, closing() + [fist(yaw=float(k)) for k in range(31)])
         assert r.yaw[-1] == pytest.approx(want, abs=0.2)
 
@@ -165,7 +165,7 @@ def test_the_turn_wraps_the_shortest_way_across_both_seams(app, tmp_path):
     # nothing); off 1 the seam shows whether it is read as a turn
     for n, depth in enumerate([0.5, -0.5]):
         a = fresh(tmp_path, f"depth{n}")
-        orbit_rows(a.table, Binding(YAW, "shape.1.orientation.y", TURN_OP, depth, when=GRAB))
+        turn_rows(a.table, Binding(YAW, "shape.1.orientation.y", TURN_OP, depth, when=GRAB))
         r = Run(a, tmp_path, closing(yaw=170.0) + [fist(yaw=170.0 + k) for k in range(21)])
         assert all(abs(s) < 0.51 for s in steps_of(r.yaw))
         assert r.yaw[-1] == pytest.approx(20.0 * depth, abs=0.3)
@@ -228,14 +228,14 @@ def test_the_pole_cone_and_the_box_keep_the_camera_from_sweeping(app, tmp_path):
 
 def test_a_turn_row_is_dormant_without_a_gate_a_circle_or_a_wrapping_target(app, tmp_path):
     # no gate: it would never stop acting
-    orbit_rows(app.table, Binding(YAW, "shape.1.orientation.y", TURN_OP))
+    turn_rows(app.table, Binding(YAW, "shape.1.orientation.y", TURN_OP))
     r = Run(app, tmp_path, [opened(yaw=float(k)) for k in range(31)])
     assert all(v == 0.0 for v in r.yaw)
 
     # a linear lane has no shortest way: 0.1 to 0.8 is not −0.3
     for n, source in enumerate(["hand:right.x", "hand:right.yaw", "hands:gap"]):
         a = fresh(tmp_path, f"source{n}")
-        orbit_rows(a.table, Binding(source, "shape.1.orientation.y", TURN_OP, when=GRAB))
+        turn_rows(a.table, Binding(source, "shape.1.orientation.y", TURN_OP, when=GRAB))
         r = Run(a, tmp_path, closing() + [fist(yaw=float(k), pitch=k / 2.0) for k in range(31)])
         assert all(v == 0.0 for v in r.yaw), source
 
@@ -248,7 +248,7 @@ def test_a_turn_row_is_dormant_without_a_gate_a_circle_or_a_wrapping_target(app,
 
     # a feel on the row is not read: the turn is the same without a spring
     a = fresh(tmp_path, "feel")
-    orbit_rows(a.table,
+    turn_rows(a.table,
                Binding(YAW, "shape.1.orientation.y", TURN_OP, when=GRAB, motion=DEFAULT_ROUTE_FEEL))
     r = Run(a, tmp_path, closing(yaw=170.0) + [fist(yaw=170.0 + k) for k in range(21)])
     assert all(abs(s) < 171.0 for s in steps_of(r.yaw[len(closing()) + 1:]))
@@ -277,7 +277,7 @@ def test_one_clutch_closure_is_one_undo_step(tmp_path):
                   + opening(yaw=50.0) + [opened(yaw=50.0)] * LONG_OPEN)
         before = len(d.undo.stack)
         Run(d, tmp_path, script, steps=d.undo)
-        assert _orbits(d) == ["orbit", "orbit"]
+        assert _turns(d) == ["turn", "turn"]
         assert len(d.undo.stack) == before + 2
         yaw = d.reg["shape.1.orientation.y"]
         assert math.degrees(yaw.base) == pytest.approx(50.0, abs=0.5)
@@ -294,7 +294,7 @@ def test_one_clutch_closure_is_one_undo_step(tmp_path):
                   + [fist(yaw=15.0 + k / 2.0) for k in range(31)] + opening(yaw=30.0)
                   + [opened(yaw=30.0)] * LONG_OPEN)
         Run(d, tmp_path, script, steps=d.undo)
-        assert _orbits(d) == ["orbit"]
+        assert _turns(d) == ["turn"]
 
     # each a frame with no hand, the grab's debounce coming back after it: the row forgets
     # each time (no jump), and the closure is one step
@@ -306,21 +306,21 @@ def test_one_clutch_closure_is_one_undo_step(tmp_path):
             a += 2.0
         script += opening(yaw=a) + [opened(yaw=a)] * LONG_OPEN
         Run(d, tmp_path, script, steps=d.undo)
-        assert _orbits(d) == ["orbit"]
+        assert _turns(d) == ["turn"]
 
     with deck_at(tmp_path / "home4") as d:
-        orbit_rows(d.table, Binding(YAW, "shape.1.orientation.y", TURN_OP, when=GRAB),
+        turn_rows(d.table, Binding(YAW, "shape.1.orientation.y", TURN_OP, when=GRAB),
                    Binding(PITCH, "shape.1.orientation.x", TURN_OP, when=GRAB))
         settle(d)
         d.undo.tick(d.t)
         script = (closing() + [fist(yaw=float(k), pitch=k / 2.0) for k in range(21)]
                   + opening(yaw=20.0, pitch=10.0) + [opened(yaw=20.0, pitch=10.0)] * LONG_OPEN)
         Run(d, tmp_path, script, steps=d.undo)
-        assert _orbits(d) == ["orbit"]
+        assert _turns(d) == ["turn"]
 
     with deck_at(tmp_path / "home5") as d:
         Run(d, tmp_path, closing() * 2 + opening() + [opened()] * LONG_OPEN, steps=d.undo)
-        assert _orbits(d) == []
+        assert _turns(d) == []
         assert d.undo._kept is None
 
     with deck_at(tmp_path / "home6") as d:
@@ -328,7 +328,7 @@ def test_one_clutch_closure_is_one_undo_step(tmp_path):
                   + closing(yaw=20.0) + [fist(yaw=20.0 + k) for k in range(11)]
                   + opening(yaw=30.0) + [opened(yaw=30.0)] * LONG_OPEN)
         Run(d, tmp_path, script, steps=d.undo)
-        assert _orbits(d) == ["orbit", "orbit"]
+        assert _turns(d) == ["turn", "turn"]
 
 
 @pytest.mark.slow
@@ -351,10 +351,10 @@ def test_an_undo_or_load_under_a_closed_fist_cuts_the_turn_until_it_opens(tmp_pa
         assert r.yaw[n + 1] == pytest.approx(0.0, abs=1e-3)
         assert all(v == pytest.approx(0.0, abs=1e-3) for v in r.yaw[n + 1:n + 30])
         assert r.yaw[-1] == pytest.approx(10.0, abs=0.3)
-        assert _orbits(d) == ["orbit"]                                  # the second
+        assert _turns(d) == ["turn"]                                  # the second
         assert len(d.undo.redos) == 0                                   # a new edit clears redo
 
-    # undo mid-orbit, then a one-frame dropout, and the fist comes back still closed: the
+    # undo mid-turn, then a one-frame dropout, and the fist comes back still closed: the
     # turn stays cut, and the next real closure turns from what was put back
     with deck_at(tmp_path / "home2") as d:
         n = len(closing()) + 11
@@ -392,7 +392,7 @@ def test_an_undo_or_load_under_a_closed_fist_cuts_the_turn_until_it_opens(tmp_pa
     # undo with both rows acting: the clutched row, once its fist has opened and closed,
     # turns again while the other, never let go, stays cut
     with deck_at(tmp_path / "home4") as d:
-        orbit_rows(d.table, Binding(YAW, "shape.1.orientation.y", TURN_OP, when="hand:right.present"),
+        turn_rows(d.table, Binding(YAW, "shape.1.orientation.y", TURN_OP, when="hand:right.present"),
                    Binding(PITCH, "shape.1.orientation.x", TURN_OP, when=GRAB))
         settle(d)
         d.undo.tick(d.t)
@@ -429,8 +429,8 @@ def test_an_undo_or_load_under_a_closed_fist_cuts_the_turn_until_it_opens(tmp_pa
         assert r.yaw[-1] == pytest.approx(10.0, abs=0.5)         # 0 at the load; only the last 10°
 
 
-def test_a_base_chase_keeps_its_own_step_around_an_orbit(tmp_path):
-    # the chase keeps its step; the orbit lands in it, and a fist ends no verb
+def test_a_base_chase_keeps_its_own_step_around_a_turn(tmp_path):
+    # the chase keeps its step; the turn lands in it, and a fist ends no verb
     with deck_at(tmp_path / "home1") as d:
         assert d.reg.base_chase(True, steps=d.undo)
         script = (closing() + [fist(yaw=float(k)) for k in range(21)]
@@ -438,7 +438,7 @@ def test_a_base_chase_keeps_its_own_step_around_an_orbit(tmp_path):
         r = Run(d, tmp_path, script, steps=d.undo)
         assert d.reg.chasing
         assert r.yaw[-1] == pytest.approx(20.0, abs=0.3)
-        assert _orbits(d) == []
+        assert _turns(d) == []
         d.reg.base_chase(False)
         d.undo.undo()
         assert math.degrees(d.reg["shape.1.orientation.y"].base) == pytest.approx(0.0, abs=1e-3)
@@ -458,7 +458,7 @@ def test_a_base_chase_keeps_its_own_step_around_an_orbit(tmp_path):
         r = Run(d, tmp_path, script, steps=d.undo, each=each)
         assert r.yaw[-1] == pytest.approx(r.yaw[n], abs=1e-6)        # cut from the press
         assert d.reg.chasing and d.undo._kept is not None
-        assert _orbits(d) == ["orbit"]                            # its own, closed by the press
+        assert _turns(d) == ["turn"]                            # its own, closed by the press
         d.reg.base_chase(False)
         assert d.undo._kept is None
 
@@ -476,7 +476,7 @@ def test_a_turn_acts_on_its_own_deck_and_its_own_undo(tmp_path):
     with deck_at(tmp_path / "home2") as d:
         (tmp_path / "elsewhere").mkdir()
         elsewhere = make_app(tmp_path / "elsewhere")
-        orbit_rows(elsewhere.table)
+        turn_rows(elsewhere.table)
         before = len(d.undo.stack)
         Run(elsewhere, tmp_path,
             closing() + [fist(yaw=float(k)) for k in range(21)] + opening(yaw=20.0))
@@ -487,7 +487,7 @@ def test_a_turn_acts_on_its_own_deck_and_its_own_undo(tmp_path):
     # deck B's `Undo`, found by its registry, one step a closure; and installing another
     # deck mid-closure changes nothing for it
     a = make_app(tmp_path / "uninstalled")
-    orbit_rows(a.table)
+    turn_rows(a.table)
     a.reg["shape.1.orientation.y"].set(0.0)
     steps = undo.Undo(a.reg, a.table)
     was = undo.installed()
@@ -526,7 +526,7 @@ def test_a_disabled_turn_row_turns_nothing_and_a_new_one_starts_afresh(app, tmp_
     assert all(v == 0.0 for v in r.yaw)
 
     # a row added anew starts afresh: a fist closing at an angle does not jump the camera
-    orbit_rows(app.table)
+    turn_rows(app.table)
     r = Run(app, tmp_path, opening(yaw=120.0) + closing(yaw=120.0)
             + [fist(yaw=120.0 + k) for k in range(11)])
     assert all(abs(s) < 1.01 for s in steps_of(r.yaw))
@@ -645,7 +645,7 @@ def test_a_saved_patch_carries_the_turn_row_and_the_turned_camera(deck, tmp_path
     assert {"source": YAW, "target": "shape.1.orientation.y", "op": TURN_OP, "when": GRAB}.items() <= next(
         r for r in doc["routes"] if r["target"] == "shape.1.orientation.y").items()
     deck.reg["shape.1.orientation.y"].set(0.0)
-    orbit_rows(deck.table, Binding(PITCH, "shape.1.orientation.x", "position"))
+    turn_rows(deck.table, Binding(PITCH, "shape.1.orientation.x", "position"))
     assert deck.loaded_patch.load("ORBIT") == []
     assert deck.table.owner("shape.1.orientation.y").op == TURN_OP
     assert deck.reg["shape.1.orientation.y"].base == pytest.approx(math.radians(30.0), abs=0.01)

@@ -1,5 +1,5 @@
-"""Helpers of the orbit tests: tape-driven fist scripts through the real
-route path and the table with its orbit rows."""
+"""Helpers of the turn tests: tape-driven fist scripts through the real
+route path and the table with its turn rows."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ def write(path, script, at=(40.0, 200.0, 0.0)):
     return path
 
 
-def orbit_rows(table, *rows):
+def turn_rows(table, *rows):
     for b in list(table.bindings):
         if b.target in ("shape.1.orientation.y", "shape.1.orientation.x"):
             table.remove(b)
@@ -77,7 +77,7 @@ class Run:
 @pytest.fixture()
 def app(tmp_path):
     a = make_app(tmp_path)
-    orbit_rows(a.table)
+    turn_rows(a.table)
     a.reg["shape.1.orientation.y"].set(0.0)
     a.reg["shape.1.orientation.x"].set(0.0)
     return a

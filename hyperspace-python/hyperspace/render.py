@@ -3743,7 +3743,7 @@ class Renderer:
             # the layer's own path about the face centre — independent
             # of the instance-grid motion
             ph = float(ps.media_phase)    # media_rate integrated by the host
-            if ps.media_path == 1:      # orbit
+            if ps.media_path == 1:      # circle
                 ox, oy = math.cos(ph), math.sin(ph)
             elif ps.media_path == 2:    # figure-8
                 ox, oy = math.sin(ph), math.sin(2.0 * ph) * 0.5
