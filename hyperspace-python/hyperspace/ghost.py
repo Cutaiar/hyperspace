@@ -22,7 +22,7 @@ alpha exactly as it was (the Pepper's Ghost rig); off, the
 hands do not draw at all and the frame is bit-identical to one without
 them.
 
-The one camera: the scene's camera (`geometry.eye_matrix`) after the
+The camera: the scene's camera (`geometry.eye_matrix`) after the
 hands' pose, a calibration from the Leap's mm into the world's units
 (`calibration`, `hands.core.Units` in hands.json). Leap space (mm, origin
 at the camera, the table in hands/core.py) goes through the tracking
@@ -312,7 +312,7 @@ def stage_box(box, m: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return st.min(axis=0) - PAD, st.max(axis=0) + PAD
 
 
-# ------------------------------------------------------- the one camera
+# ------------------------------------------------------- the hands in the world
 #
 # The hands are a world object like the shape: their pose is the
 # calibration (`calibration`: the stage into the world, from hands.json's
@@ -1594,7 +1594,7 @@ class Ghost:
         default camera when None) after the hands' world pose: their pose,
         the Leap calibration (`HandsIO.units`, from the box when the source
         has none), ∘ `offset` (the world's offset on this hands node's
-        object, `world.World.offset`; None none) — the one camera the scene
+        object, `world.World.offset`; None none) — the camera the scene
         is drawn in, so the hands can be drawn inside the scene. A
         `Settled`, whose `layer`
         is the same poses through the meta controller's reference eye, for a hands

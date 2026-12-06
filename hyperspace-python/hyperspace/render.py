@@ -246,7 +246,7 @@ DEPTH_FLOOR = 0.05
 # into them (what `shape.faces` asks)
 _UNSET = object()        # `_face_uniforms`: no media layer handed in
 
-# The one camera: the scene's vertices arrive in 3D — the
+# The camera path: the scene's vertices arrive in 3D — the
 # shape after the 4D tumble, the 4D divide and the turn of its pose
 # (geometry.shape_world) — and the vertex shaders place each copy (in_inst:
 # the point × the copy's scale + its centre, in the shape's own frame;
@@ -3995,7 +3995,7 @@ class Renderer:
         faces' effects are `draw`'s (`_draw_frame` hands the picture over
         for the one scene pass it wraps).
 
-        The one camera: the CPU takes the shape to 3D
+        The camera path: the CPU takes the shape to 3D
         (`geometry.shape_world`), the GPU on to the clip through each
         copy's place in the shape's frame (its scale and centre: `_copies_of`,
         field.py), the shape's pose and the scene's camera (`camera`; None
@@ -4563,7 +4563,7 @@ class Renderer:
 
     @staticmethod
     def _camera_uniforms(prog: moderngl.Program, mats: tuple, depth_alpha: float) -> None:
-        """The one camera on a scene program: the eye and the world
+        """The scene's camera on a scene program: the eye and the world
         transform, and which pass (the colour pass: no depth threshold)."""
         prog["u_vp"].write(mats[0])
         prog["u_model"].write(mats[1])

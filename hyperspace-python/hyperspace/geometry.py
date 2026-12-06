@@ -2161,7 +2161,7 @@ def project_h(
     return px, py, v[:, 3].copy(), div4 * div3
 
 
-# ------------------------------------------------------------ the one camera
+# ------------------------------------------------------------ the camera path
 #
 # The renderer's path is not project_h: the CPU takes a
 # vertex to 3D (`world_points`: rotate4, the 4D divide, the turn of the
@@ -2189,7 +2189,7 @@ PAN_REF_PX = SCALE * 1080.0
 
 
 def world_points(V: np.ndarray, ang, yaw: float, pitch: float, d4: float = 2.6):
-    """The CPU's half of the one camera: (P, div4, w) — P (n, 3) the
+    """The CPU's half of the camera path: (P, div4, w) — P (n, 3) the
     vertices after the 4D tumble, the 4D divide and the yaw/pitch
     turntable (x right, y up, z toward the eye), in the shape's own units
     (the unit circumradius), before shape.1.scale/pan; div4 the 4D divisor,
@@ -2275,7 +2275,7 @@ def eye_project(V: np.ndarray, ang, yaw: float, pitch: float, d4: float = 2.6,
                 w: int = 1200, h: int = 800, *, place=None,
                 fov: float = EYE_FOV, pose=None,
                 dtype=np.float64, offset=None) -> tuple[np.ndarray, np.ndarray]:
-    """(px, py) in logical pixels, y down, through the one camera: what
+    """(px, py) in logical pixels, y down, through a camera (`fov`, `pose`): what
     the scene's vertex shader computes (`render.FACE_VS`, `LINE_VS`), on
     the CPU, the points turned by `yaw` and `pitch` and placed by `place`
     (the shape's `world.Pose`: its scale and position, `posed_model`; None
@@ -2370,7 +2370,7 @@ def shape_view(
 def shape_world(
     i: int, ang, yaw: float, pitch: float, d4: float = 2.6, flat: bool = False, body=None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """shape_view in the one camera: world_points' (P, div4,
+    """shape_view on the camera path: world_points' (P, div4,
     pd) for shape i — what the renderer draws — at the shape's own angles,
     the same rules as shape_view: a 4D shape turned to `body` first, `flat`
     the 3D switch holding it, a 3D shape cueing on its depth toward the 3D

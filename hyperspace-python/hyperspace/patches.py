@@ -182,7 +182,7 @@ MAY_HOLD = ("effect", "composite", "switch", "delay", "resize", "matte", "cut",
 # what a frame holds one of: never renamed by a spawn (`shape.2` is no node),
 # so a host that already has one refuses the spawn in words (`Landing.taken`).
 # A hands node is no such thing — another is a new number — nor is the
-# dream (an effect) or the scene (`scene.2`)
+# dream (an effect) or a scene (another is `scene.2`)
 ONE_PER_FRAME = ("shape", "pattern")
 # the modulation banks a patch carries voices of, and the canvas ids
 LFO, ENV, MOD, MACRO = "lfo", "env", modmod.SCHEME, "macro"
@@ -1772,7 +1772,7 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
         if (base, n) in rn.render:
             continue
         hold = taken.setdefault(base, set())
-        if _kind(name) in ONE_PER_FRAME:     # never renumbered (`scene.2` is no node)
+        if _kind(name) in ONE_PER_FRAME:     # never renumbered: one per frame
             if name in host.names:
                 singles.append(name)
             hold.add(n)
