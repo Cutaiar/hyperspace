@@ -733,14 +733,20 @@ def _grip_unless_used(values: dict[str, Any], state) -> dict[str, Any]:
     """`values` less every `grip.*` while each is its default — a look
     that never used the grip says nothing of it, so every look from before
     saves byte for byte as it did, and loads with the grip off (a missing id is
-    its default). The defaults are a fresh state of the grip's own class
-    (`grip.GripState`), read duck-typed: this module imports no grip."""
+    its default. A look that uses it says nothing of its target while that is
+    the default (`grip.target`, `shape.1`), so a look saved before the grip had
+    a target saves byte for byte as it did. The defaults are a fresh state of
+    the grip's own class (`grip.GripState`), read duck-typed: this module
+    imports no grip."""
     if state is None:
         return values
     fresh = type(state)()
     grip = {k: v for k, v in values.items() if k.startswith(GRIP_PREFIX)}
     if all(getattr(fresh, k[len(GRIP_PREFIX):], object()) == v for k, v in grip.items()):
         return {k: v for k, v in values.items() if not k.startswith(GRIP_PREFIX)}
+    target = f"{GRIP_PREFIX}target"
+    if target in values and getattr(fresh, "target", object()) == values[target]:
+        return {k: v for k, v in values.items() if k != target}
     return values
 
 

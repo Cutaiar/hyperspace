@@ -156,7 +156,7 @@ from .routing import SLEW_DEFAULT_S, Bindings, Router, bindings_path, register_d
 from .surfacelist import SurfaceList
 from .surfaces import Surface
 from .ui import Panel, apply_style, go_view, load_fonts, view_of
-from .view import DEFAULT_CAMERA, SHAPE, CameraState, Placed, ViewState, shape_of
+from .view import DEFAULT_CAMERA, SHAPE, CameraState, ViewState, shape_of
 from .watchdog import LOG_NAME, RenderWatch, Watchdog
 
 TITLE = "Hyperspace"
@@ -2173,20 +2173,25 @@ def placements(view, src=None, mirror: bool = False) -> dict:
     a point cloud's pose is its state's (`view.Placed`), a camera's its
     `CameraState.pose`, a hands node's the calibration of the hands tracker
     `src` (`ghost.calibration`, through the tracking mode and the room's
-    `mirror`; the identity with no tracker)."""
+    `mirror`; the identity with no tracker). The state classes are looked up
+    in their modules as they are now, so a hot reload's re-classed states
+    are still placed."""
+    views = sys.modules[f"{__package__}.view"]
+    ghost_mod = sys.modules[f"{__package__}.ghost"]
+    placed = (views.Placed, views.CameraState)
     hands = None
     out: dict = {}
     for nid, st in getattr(view, "nodes", {}).items():
-        if isinstance(st, (Placed, CameraState)):
+        if isinstance(st, placed):
             out[nid] = st.pose
-        elif isinstance(st, ghosts.GhostState):
+        elif isinstance(st, ghost_mod.GhostState):
             if hands is None:
                 hands = worlds.Pose()
                 if src is not None:
                     cfg = getattr(src, "cfg", None) or {}
-                    m = ghosts.basis(cfg.get("mode", "desktop"), bool(mirror))
-                    hands = ghosts.calibration(ghosts.box_of(src), m,
-                                               getattr(src, "units", None))
+                    m = ghost_mod.basis(cfg.get("mode", "desktop"), bool(mirror))
+                    hands = ghost_mod.calibration(ghost_mod.box_of(src), m,
+                                                  getattr(src, "units", None))
             out[nid] = hands
     return out
 
