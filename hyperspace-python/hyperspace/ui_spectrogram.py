@@ -255,7 +255,7 @@ def _overlays(panel, lst, sel: int, freqs: np.ndarray, ly: np.ndarray) -> None:
             a, b = int(on[0]), int(on[-1]) + 1
             ks = list(range(a, b, 2)) + ([b - 1] if (b - 1 - a) % 2 else [])
             xs, yy = x1 - pw * w[ks], ypx[ks]
-            pts = [imgui.ImVec2(x1, float(ypx[a]))]
+            pts: list[imgui.ImVec2Like] = [imgui.ImVec2(x1, float(ypx[a]))]
             pts += [imgui.ImVec2(float(x), float(y)) for x, y in zip(xs, yy)]
             pts.append(imgui.ImVec2(x1, float(ypx[b - 1])))
             dl.add_concave_poly_filled(
