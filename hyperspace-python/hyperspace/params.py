@@ -1926,7 +1926,7 @@ def _shape_spin(r: Registry, st: ShapeState) -> None:
     fold = lambda a: math.remainder(a, 2 * math.pi)   # ±π stay put, the rest folds
     for p, name in enumerate(PLANES):
         r.continuous(f"{SHAPE}.rate.{name}", f"{name} rate", *_item(lambda: st.rate, p),
-                     lo=-ROT_RATE_MAX, hi=ROT_RATE_MAX, fmt=lambda v: f"{v:+.2f}×", group=g,
+                     lo=-ROT_RATE_MAX, hi=ROT_RATE_MAX, fmt=lambda v: f"{v:+.2f}×", group=g, widget="knob",
                      tip=f"Rotation rate multiplier for the {name} plane; negative reverses. "
                          "Route an audio lane here (routing.py) to drive the plane.")
     for p, name in enumerate(PLANES):
@@ -1935,6 +1935,7 @@ def _shape_spin(r: Registry, st: ShapeState) -> None:
                      (lambda v, p=p: st.ang.__setitem__(p, v)),
                      lo=-math.pi, hi=math.pi, wrap=True,
                      fmt=lambda v: f"{math.degrees(v):.0f}°", group=g, persist=False,
+                     widget="knob",
                      tip=f"Where the {name} plane is in its turn right now.")
 
     # the 4D spin back to its origin (the pad's right-stick click):

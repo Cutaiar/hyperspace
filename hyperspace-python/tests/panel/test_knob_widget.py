@@ -16,7 +16,7 @@ from ui_driver import Driver
 
 from hyperspace import lfo, ui, ui_fields, ui_graph, undo
 from hyperspace.learn import Learn
-from hyperspace.params import Kind, Param, Registry, Widget
+from hyperspace.params import PLANES, Kind, Param, Registry, Widget
 from hyperspace.ui import Panel
 
 from ._3 import pane  # noqa: F401
@@ -24,6 +24,7 @@ from ._3 import pane  # noqa: F401
 DEPTH, RATE, PHASE = "lfo.1.depth", "lfo.1.rate", "lfo.1.phase"
 BIPOLAR = "shape.1.rate.XY"          # −hi…hi, its detent at 0
 STEPPED = "channel.a.slot"           # whole numbers 0…15
+SLIDING = "shape.1.yaw"             # keeps its slider
 TAPERED = "shape.1.speed"            # 160 detents, a unity notch
 ROWS = (DEPTH, RATE, PHASE, BIPOLAR, STEPPED, TAPERED)
 
@@ -239,7 +240,7 @@ def test_a_knob_keeps_everything_a_slider_field_does(case, tmp_path, monkeypatch
 
 def test_every_param_is_a_slider_unless_it_says_knob(tmp_path):
     """A param, and one the registry declares, is a slider by default; the shipped knobs are the
-    LFOs' rate, depth and phase; and a param's widget is no part of what a save holds."""
+    LFOs' rate, depth and phase and the shape's plane rates and phases; and a param's widget is no part of what a save holds."""
     assert Param("x", "x", Kind.CONTINUOUS).widget is Widget.SLIDER
     reg = Registry()
     box = {"v": 0.5}
@@ -250,7 +251,9 @@ def test_every_param_is_a_slider_unless_it_says_knob(tmp_path):
         knobbed = {p.id for p in r.reg if p.widget is Widget.KNOB}
         voices = {p.id.rsplit(".", 1)[0] for p in r.reg if p.id.startswith(f"{lfo.GROUP}.")
                   and p.id.endswith(".rate")}
-        assert voices and knobbed == {f"{v}.{k}" for v in voices for k in ("rate", "depth", "phase")}
+        lfos = {f"{v}.{k}" for v in voices for k in ("rate", "depth", "phase")}
+        spin = {f"shape.1.{k}.{pl}" for k in ("rate", "phase") for pl in PLANES}
+        assert voices and knobbed == lfos | spin
         before = r.reg.snapshot()
         for p in r.reg:
             if p.kind is Kind.CONTINUOUS:
@@ -274,19 +277,19 @@ def test_the_dispatchers_choose_and_the_one_frame_rows_stay_sliders(tmp_path, mo
         panel = r.panel
         assert ui_fields.height(panel, DEPTH) == ui_fields.labelled_h(panel, DEPTH) \
             == ui_fields.knob_field_h()
-        assert ui_fields.height(panel, BIPOLAR) == ui_fields.slider_h()
+        assert ui_fields.height(panel, SLIDING) == ui_fields.slider_h()
         frame(panel)
         imgui.new_frame()
         imgui.begin("rows")
         ui_graph._param_row(panel, DEPTH)
-        ui_graph._param_row(panel, BIPOLAR)
+        ui_graph._param_row(panel, SLIDING)
         ui_fields.inline_fader(panel, DEPTH)
         before = len(drew)
         panel._slider(DEPTH)
         panel.half(RATE)
         imgui.end()
         imgui.end_frame()
-        assert drew[:before] == [f"knob {DEPTH}", f"slider {BIPOLAR}", f"knob {DEPTH}"]
+        assert drew[:before] == [f"knob {DEPTH}", f"slider {SLIDING}", f"knob {DEPTH}"]
         assert drew[before:] == []                       # `inline_slider`: a track, no field
 
 

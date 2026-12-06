@@ -115,10 +115,11 @@ def transform_spec() -> list:
 
 def spin_spec() -> list:
     fh, rh = ui_fields.slider_h(), ui.FIELD_ROW_H
+    kh = ui_fields.knob_field_h()
     out = [[(PLANES_CELL, rh)], [(f"{SHAPE}.rotate", rh), (f"{SHAPE}.reset_w", rh)],
            [(f"{SHAPE}.speed", fh)], [None]]
     for ids in (RATE_IDS, PHASE_IDS):
-        out += [[(ids[i], fh), (ids[i + 1], fh)] for i in range(0, len(ids), 2)]
+        out += [[(ids[i], kh), (ids[i + 1], kh)] for i in range(0, len(ids), 2)]
     return out
 
 
@@ -222,10 +223,10 @@ def _cell(panel, k, key: str, rect) -> None:
         held = held_w(panel)
         inert = {pid for pid, name in zip(PLANE_IDS, PLANES) if held and name.endswith("W")}
         ui_fields.toggles(panel, k, list(PLANE_IDS), list(PLANES), rect, inert=inert)
-    elif key in RATE_IDS:
-        ui_fields.slider(panel, k, key, rect, label=f"{key[-2:]} rate")
-    elif key in PHASE_IDS:
-        ui_fields.slider(panel, k, key, rect, label=f"{key[-2:]} phase")
+    elif key in RATE_IDS or key in PHASE_IDS:
+        label = f"{key[-2:]} {'rate' if key in RATE_IDS else 'phase'}"
+        draw = ui_fields.knob_field if ui_fields.is_knob(panel, key) else ui_fields.slider
+        draw(panel, k, key, rect, label=label)
     else:
         ui_fields.labelled(panel, k, key, rect)
 
