@@ -32,6 +32,8 @@ the graph and the live FxState rather than a fixed id list.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from imgui_bundle import imgui
 
 from . import ui, ui_fields, ui_kit, ui_palette
@@ -251,8 +253,13 @@ def strip(panel, sel: str) -> None:
     labels = {p.key: p.label.lower() for p in spec.params}
     choices = {p.key for p in spec.params if p.choices}
     pads = ui_kit.ready()                   # no kit, no pads — its sliders, packed
-    for label, keys in pad_rows(spec, sel, [p.key for p in spec.params if f"{pre}.{p.key}" in r],
-                                mode, pads):
+    shown = pad_rows(spec, sel, [p.key for p in spec.params if f"{pre}.{p.key}" in r], mode, pads)
+    if pads:
+        shown = knob_runs(shown, lambda k: ui_fields.is_knob(panel, f"{pre}.{k}"))
+    for label, keys in shown:
+        if label == KNOBS:                  # knob params, side by side
+            rects.update(_knob_rows(panel, pre, keys, labels))
+            continue
         pad = pad_of(spec, keys[0]) if pads else None
         if pad is not None and tuple(keys) == pad.keys:   # the square and its knobs
             for pid, rr in ui_fields.inline_pad(panel, [f"{pre}.{k}" for k in keys],
@@ -314,6 +321,8 @@ def strip(panel, sel: str) -> None:
 ROW_SUFFIXES = (("_lo", "_hi"), ("_from", "_to", "_turn"), ("_from", "_to"),
                 ("_hue", "_sat", "_val"))
 ARROW = "→"
+KNOBS = "\0knobs"      # the label of a merged run of knob params (`knob_runs`)
+KNOB_WORDS_MIN = 36.0   # px: the least room a knob field leaves its words ("360°", a short label)
 TURN_W = 64         # px: the hue row's turn slider, after from → to
 # and the palette shows one mode's rows at a time: effect -> mode -> key prefixes hidden
 HIDDEN_BY_MODE = {
@@ -391,6 +400,60 @@ def pad_rows(spec, name: str, keys: list[str], mode: int = 0, pads: bool = True
         done.update(pad.keys)
         rows.append((pad.label.lower(), list(pad.keys)))
     return rows + strip_rows(name, run, mode)
+
+
+def knob_runs(rows: list[tuple[str, list[str]]], is_knob: Callable[[str], bool]
+              ) -> list[tuple[str, list[str]]]:
+    """`rows` with each run of consecutive one-param rows whose param
+    `is_knob` merged into one row labelled `KNOBS`, its keys in order. A
+    row of several params (a pad, a packed group) and a one-param row that
+    is not a knob end the run and pass through unchanged."""
+    out: list[tuple[str, list[str]]] = []
+    for label, keys in rows:
+        if len(keys) == 1 and is_knob(keys[0]):
+            if out and out[-1][0] == KNOBS:
+                out[-1][1].append(keys[0])
+            else:
+                out.append((KNOBS, [keys[0]]))
+        else:
+            out.append((label, keys))
+    return out
+
+
+def knobs_per_row(width: float, gap: float, count: int) -> int:
+    """How many knob fields share a row `width` wide: as many as fit, each a
+    knob and `KNOB_WORDS_MIN` of words, and the run split into rows of as equal a count as
+    that allows (five knobs where three fit are 3 + 2, never 3 + 1 + 1)."""
+    cell = 2 * (ui.KNOB_R + ui.KNOB_MARGIN) + ui_kit.mod("tokens").SPACE[2] + KNOB_WORDS_MIN
+    fit = max(1, int((width + gap) // (cell + gap)))
+    rows = -(-count // fit)
+    return -(-count // rows)
+
+
+def _knob_rows(panel, pre: str, keys: list[str], labels: dict) -> dict:
+    """The knob params `keys` of effect `pre` as knob fields, `knobs_per_row`
+    to a row and every row's cells the width of the first's (a short last
+    row leaves its right side empty). Their item rects, by param id."""
+    k = ui_kit.begin(panel)
+    h = ui_fields.knob_field_h()
+    gap = ui_kit.mod("tokens").SPACE[3]
+    per = knobs_per_row(imgui.get_content_region_avail().x, gap, len(keys))
+    form = []
+    for i in range(0, len(keys), per):
+        row = [(f"{pre}.{key}", h) for key in keys[i:i + per]]
+        row += [(f"#{i}.{j}", h) for j in range(per - len(row))]
+        form.append(row)
+    rects: dict = {}
+
+    def cell(pid: str, rect) -> None:
+        if pid.startswith("#"):
+            return
+        ui_fields.knob_field(panel, k, pid, rect, label=labels[pid[len(pre) + 1:]])
+        rects[pid] = (imgui.get_item_rect_min(), imgui.get_item_rect_max())
+
+    with ui_kit.mod("uictx").chrome(k):
+        ui_fields.form(panel, k, form, cell, gap_x=gap, gap_y=gap)
+    return rects
 
 
 def strip_rows(name: str, keys: list[str], mode: int = 0) -> list[tuple[str, list[str]]]:

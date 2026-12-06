@@ -13,7 +13,7 @@
 // At Turn 0 with the field wired as `graphmigrate.hue_turns` wires it, the
 // picture is Hue cycle's to the GPU's rounding.
 
-uniform float u_turn;    // @param 0 360 0 wrap "Turn" Degrees round the wheel, added to the clock's turning. Wire a field here to band the hues across the frame.
+uniform float u_turn;    // @param 0 360 0 wrap knob "Turn" Degrees round the wheel, added to the clock's turning. Wire a field here to band the hues across the frame.
 uniform float u_paint;   // @param 0 1 0.7 "Paint" 0 turns the colours the frame has; 1 paints its brightness in the turning hue.
 uniform float u_sat;     // @param 0 2 1 "Saturation" Of the result; 0 greyscale, 2 twice as vivid.
 

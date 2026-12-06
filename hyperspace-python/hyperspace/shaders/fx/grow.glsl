@@ -22,7 +22,7 @@ uniform float u_grow;    // @param 0 1 0.5 "Grow" How far the growth has come: g
 uniform int   u_mode;    // @param choice [grass|sprouts|blobs|noodles|mould|coral|cells] 0 "Field" What grows: a lawn seen from above, its blades lengthening and drooping, tufts sprouting in a scatter (chia seeds), blobs inflating and merging, spaghetti noodles oozing and thickening, mould colonies spreading from spores, a brain-coral maze closing, or the walls of plant cells thickening.
 uniform float u_amount;  // @param 0 0.3 0.04 amount "Amount" How far the growth moves the pixels, in frame heights.
 uniform int   u_push;    // @param choice [bulge|lift] 0 "Push" Bulge magnifies the frame under each lump like a lens; lift slides the pixels inside the growth along Angle by its height.
-uniform float u_angle;   // @param 0 6.2832 1.5708 wrap "Angle" Lift: the direction the growth pushes, radians (0 right, a quarter turn up).
+uniform float u_angle;   // @param 0 6.2832 1.5708 wrap knob "Angle" Lift: the direction the growth pushes, radians (0 right, a quarter turn up).
 uniform float u_scale;   // @param 1 24 6 log "Scale" Blades, tufts or noodles across the frame's height.
 uniform float u_soft;    // @param 0.01 0.5 0.08 log "Softness" The knee of the slice: low is a hard edge where the growth breaks through, high a slow swell. Grass and mould have no slice: they grow by Grow alone.
 uniform float u_flow;    // @param 0 4 0.5 "Flow" How fast the field sways and oozes; a step changes the speed, never where the field is.
