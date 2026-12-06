@@ -70,10 +70,16 @@ def cells(form_spec) -> list[str]:
     return [c[0] for row in form_spec for c in row if c is not None]
 
 
-def draw(panel, node: str, pids, into: str | None = None) -> None:
+def draw(panel, node: str, pids, into: str | None = None, title: str = "") -> None:
     """Instancing node `node`'s section (`SECTIONS`), then any of `pids` —
-    the node's param ids — that no section names, under `OTHER`. `into`:
-    the geometry wired into it, said under the section's head."""
+    the node's param ids — that no section names, under `OTHER`, all inside
+    a group titled `title` (the node's name; its params' labels drop it).
+    `into`: the geometry wired into it, said under the section's head."""
+    with ui_fields.group(title):
+        _draw(panel, node, pids, into)
+
+
+def _draw(panel, node: str, pids, into: str | None) -> None:
     reg = panel.reg
     kit = ui_kit.ready()
     for title, group in SECTIONS:
@@ -107,8 +113,8 @@ def _cell(panel, k, node: str, key: str, rect) -> None:
         x, y, w, h = rect
         sh = ui.FIELD_ROW_H
         ui_fields.switch(panel, k, key, (x, y + h - sh - (ui.FIELD_SLIDER_H - sh) / 2, w, sh))
-    elif key in (f"{node}.amplitude", f"{node}.rate"):    # two to a row: short labels
-        ui_fields.knob_field(panel, k, key, rect, label=key.rsplit(".", 1)[1].capitalize())
+    elif key in (f"{node}.amplitude", f"{node}.rate"):    # two to a row
+        ui_fields.knob_field(panel, k, key, rect)
     else:
         ui_fields.labelled(panel, k, key, rect)
 

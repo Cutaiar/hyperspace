@@ -65,26 +65,24 @@ def spec(node: str, title: str) -> list:
             [(f"{node}.target.x", fh), (f"{node}.target.y", fh)], [(f"{node}.target.z", fh)]]
 
 
-def short_label(panel, pid: str) -> str:
-    """`pid`'s label without the camera's name ("Camera 1 yaw" → "Yaw"): the
-    pane's header already says which camera, and a cell is too narrow for it."""
-    words = panel.reg[pid].label.split(" ", 2)
-    return words[2].capitalize() if len(words) == 3 else panel.reg[pid].label
-
-
 def _cell(panel, k, pid: str, rect) -> None:
-    """One param's field under its short label; a knob where the param asks."""
-    label = short_label(panel, pid)
+    """One param's field; a knob where the param asks."""
     if ui_fields.is_knob(panel, pid):
-        ui_fields.knob_field(panel, k, pid, rect, label)
+        ui_fields.knob_field(panel, k, pid, rect)
     else:
-        ui_fields.slider(panel, k, pid, rect, label)
+        ui_fields.slider(panel, k, pid, rect)
 
 
-def draw(panel, node: str, pids, into: tuple[str, ...] = ()) -> None:
+def draw(panel, node: str, pids, into: tuple[str, ...] = (), title: str = "") -> None:
     """Camera `node`'s sections (`SECTIONS`), then any of `pids` — the
-    node's param ids — that no section names, under `OTHER`. `into`: the
-    scenes it is wired into, said under the orbit's head."""
+    node's param ids — that no section names, under `OTHER`, all inside a
+    group titled `title` (the node's name; its params' labels drop it).
+    `into`: the scenes it is wired into, said under the orbit's head."""
+    with ui_fields.group(title):
+        _draw(panel, node, pids, into)
+
+
+def _draw(panel, node: str, pids, into: tuple[str, ...]) -> None:
     reg = panel.reg
     kit = ui_kit.ready()
     for title, group in SECTIONS:

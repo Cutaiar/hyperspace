@@ -120,3 +120,18 @@ def test_a_select_on_the_nodes_panel_keeps_clear_of_every_label(tmp_path, monkey
                 if other != pid:
                     apart = lx1 <= x0 or lx0 >= x1 or ly1 <= y0 or ly0 >= y1
                     assert apart, (pid, other, (x0, y0, x1, y1), (lx0, ly0, lx1, ly1))
+
+
+def test_the_copies_sit_in_a_group_titled_with_the_node_and_drop_its_name(tmp_path, monkeypatch):
+    words: list[str] = []
+    real = ui_fields.text
+    monkeypatch.setattr(ui_fields, "text", lambda dl, x, y, h, s, *a: (words.append(s),
+                                                                        real(dl, x, y, h, s, *a))[1])
+    with _pane(tmp_path, monkeypatch) as (r, d):
+        r.reg["instances.1.count"].set(12)
+        r.reg["instances.1.motion"].set(1)
+        d.run(d.wait(3))
+        assert "Instances 1" in words
+        assert {"Amplitude", "Rate", "Spacing", "Phase", "Count", "Layout"} <= set(words)
+        assert not any(w.startswith("Instances 1 ") for w in words)
+        assert r.reg["instances.1.amplitude"].label.startswith("Instances 1 ")

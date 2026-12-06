@@ -5669,13 +5669,14 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
     if graphview.kind_of(name) == CAMERA_KIND:  # a camera's panel: its state in sections
         wires = view.spec.all_wires() if view.spec is not None else ()
         ui_camera.draw(panel, name, [pid for _, pids in side_groups(panel, n) for pid in pids],
-                       tuple(w.node for w in wires if w.src == name and w.port == "camera"))
+                       tuple(w.node for w in wires if w.src == name and w.port == "camera"),
+                       n.label)
         return
     if graphview.kind_of(name) == INSTANCES_KIND:   # an instancing node's panel: its copies
         wires = view.spec.all_wires() if view.spec is not None else ()
         ui_instances.draw(panel, name, [pid for _, pids in side_groups(panel, n) for pid in pids],
                           next((w.src for w in wires if w.node == name
-                                and w.port == "geometry"), None))
+                                and w.port == "geometry"), None), n.label)
         return
     if isinstance(n.ref, rgraph.SwitchNode):
         _switch_block(panel, view, n)

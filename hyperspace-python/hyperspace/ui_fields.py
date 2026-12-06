@@ -41,11 +41,20 @@ multiplier filled from its 1 with a detent there; and a stepped (integer)
 one with a tick per step, thinned where they would crowd.
 
 A rectangle is (x, y, w, h) in screen pixels, as `ui_kit.block` gives one.
+
+`group` frames whatever is drawn inside it with a thin rounded border and the
+group's title set into the top edge; the border and its padding stay inside
+the pane's width, and every control inside keeps its own behaviour. A param
+label that starts with the title of the group it is drawn in is shown
+without it (`group_label`): "Camera 1 yaw" reads "Yaw" in the frame
+titled "Camera 1". The param's own label, which its menus and tooltips use,
+is unchanged.
 """
 
 from __future__ import annotations
 
 import math
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from imgui_bundle import imgui
@@ -102,6 +111,84 @@ def _label_hit(panel, a, x: float, y: float, w: float, h: float) -> None:
     panel._ctx_label(a)
 
 
+# ---------------------------------------------------------------- group
+
+_TITLES: list[str] = []   # the titles of the groups being drawn, innermost last
+
+
+def group_label(title: str, label: str) -> str:
+    """`label` without its leading `title` and the space after it, its first
+    letter capitalised; `label` as it was when it does not start so or
+    would be left empty."""
+    head = title + " "
+    if not title or not label.startswith(head) or not label[len(head):].strip():
+        return label
+    rest = label[len(head):]
+    return rest[0].upper() + rest[1:]
+
+
+def words_of(a, label: str | None = None) -> str:
+    """The label a control for param `a` shows: `label` where given, else
+    the param's own, without the title of the group it is drawn in."""
+    if label is not None:
+        return label
+    return group_label(_TITLES[-1], a.label) if _TITLES else a.label
+
+
+@contextmanager
+def group(title: str):
+    """Everything drawn in the block frames itself: a thin rounded border
+    (`ui.LINE`, `ui.ROUND`) round it, `title` in the label face set into the
+    top edge, padded by `tokens.SPACE[3]` each side. The content is as wide as
+    the window's content less that padding both sides, so a form or a line
+    of wrapped text in it stays inside the border. Without the kit, the
+    block alone."""
+    if not ui_kit.ready():
+        yield
+        return
+    T = _m("tokens")
+    pad = T.SPACE[3]
+    hh = head_h()
+    imgui.spacing()
+    p0 = imgui.get_cursor_screen_pos()
+    x, y, w = p0.x, p0.y, imgui.get_content_region_avail().x
+    win = imgui.internal.get_current_window()
+    right, region = win.work_rect.max.x, win.content_region_rect.max.x
+    win.work_rect.max.x = right - pad
+    win.content_region_rect.max.x = region - pad
+    imgui.indent(pad)
+    imgui.set_cursor_screen_pos(imgui.ImVec2(x + pad, y + hh + T.SPACE[2]))
+    _TITLES.append(title)
+    try:
+        yield
+    finally:
+        _TITLES.pop()
+        imgui.unindent(pad)
+        win.work_rect.max.x = right
+        win.content_region_rect.max.x = region
+    bottom = imgui.get_cursor_screen_pos().y + pad - imgui.get_style().item_spacing.y
+    top = y + hh / 2
+    dl = imgui.get_window_draw_list()
+    tw = ui._micro_width(title)
+    _frame(dl, x + 0.5, top + 0.5, w - 1.0, bottom - top - 1.0, ui.ROUND,
+           x + pad - T.SPACE[1], x + pad + tw + T.SPACE[1])
+    text(dl, x + pad, y, hh, title, "micro", ui.FONT_MICRO, ui.DIM)
+    ui_kit.end_block((x, y, w, bottom - y))
+
+
+def _frame(dl, x: float, y: float, w: float, h: float, r: float, gap0: float, gap1: float) -> None:
+    """A rounded border round (x, y, w, h) as one stroke, its top edge open
+    from `gap0` to `gap1` (x) for the title."""
+    col = ui.u32(ui.LINE)
+    half = math.pi / 2
+    dl.path_line_to(imgui.ImVec2(gap1, y))
+    for cx, cy, a in ((x + w - r, y + r, -half), (x + w - r, y + h - r, 0.0),
+                      (x + r, y + h - r, half), (x + r, y + r, 2 * half)):
+        dl.path_arc_to(imgui.ImVec2(cx, cy), r, a, a + half, 8)
+    dl.path_line_to(imgui.ImVec2(gap0, y))
+    dl.path_stroke(col, thickness=1.0)
+
+
 # ---------------------------------------------------------------- slider
 
 def slider(panel, k, pid: str, rect, label: str | None = None, *,
@@ -142,12 +229,12 @@ def readout(label: str, value: str) -> str:
 def _head(panel, k, a, p, x, y, w, h, label) -> None:
     B, T = _m("box"), _m("tokens")
     value = panel._mod_text(p) if p.modulated else p.text()
-    value = readout(a.label if label is None else label, value)
+    words = words_of(a, label)
+    value = readout(words, value)
     tw = ui._readout_width(value)
     lab, val = B.flex(B.Rect(x, y, w, h), [B.Item(grow=1), B.Item(w=tw, shrink=0)],
                       direction="row", gap=T.SPACE[2])
-    words = ui.fit_micro(a.label if label is None else label, lab.w)
-    text(k.dl, lab.x, y, h, words, "micro", ui.FONT_MICRO, ui.DIM)
+    text(k.dl, lab.x, y, h, ui.fit_micro(words, lab.w), "micro", ui.FONT_MICRO, ui.DIM)
     text(k.dl, val.x, y, h, value, "num", ui.FONT_NUM, ui.RED if p.modulated else ui.TEXT)
     _label_hit(panel, a, lab.x, y, lab.w, h)
 
@@ -995,7 +1082,7 @@ def knob_field(panel, k, pid: str, rect, label: str | None = None) -> bool:
     tx = x + 2 * (r + m) + T.SPACE[2]
     tw = max(x + w - tx, 1.0)
     hh = head_h()
-    words = a.label if label is None else label
+    words = words_of(a, label)
     ty = cy - (3 if p.modulated else 2) * hh / 2
     _label_hit(panel, a, tx, ty, tw, hh)
     changed, _rect = dial(panel, k, a, p, cx, cy, r)
@@ -1046,7 +1133,7 @@ def switch(panel, k, pid: str, rect, label: str | None = None) -> bool:
     a = panel.reg[pid]
     p = panel._real(a)
     sw, sh, _ = T.SWITCH_SIZES["default"]
-    words = a.label if label is None else label
+    words = words_of(a, label)
     imgui.push_font(ui._FONTS["ui"], ui.FONT_BASE)
     words = ui.fit_text(words, w - sw - T.SPACE[2])
     imgui.pop_font()
@@ -1146,7 +1233,7 @@ def button(panel, k, pid: str, rect, label: str | None = None, *,
     C = _m("comp_button")
     x, y, w, h = rect
     a = panel.reg[pid]
-    words = a.label if label is None else label
+    words = words_of(a, label)
     bw = min(button_w(k, words), w)
     bh = C.BUTTON_SIZES[BUTTON_SIZE]["h"]
     st = C.ui_button(k, pid, x, y + (h - bh) / 2, bw, bh, words, variant=variant,
@@ -1207,7 +1294,7 @@ def labelled(panel, k, pid: str, rect) -> bool:
     T = _m("tokens")
     x, y, w, _ = rect
     hh = head_h()
-    text(k.dl, x, y, hh, ui.fit_micro(a.label, w), "micro", ui.FONT_MICRO, ui.DIM)
+    text(k.dl, x, y, hh, ui.fit_micro(words_of(a), w), "micro", ui.FONT_MICRO, ui.DIM)
     _label_hit(panel, a, x, y, w, hh)
     sy = y + hh + T.SPACE[1]
     return select(panel, k, pid, (x, sy, w, ui.FIELD_ROW_H))

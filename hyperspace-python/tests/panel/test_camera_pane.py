@@ -5,12 +5,13 @@ from __future__ import annotations
 import math
 from contextlib import contextmanager
 
+import pytest
 from imgui_bundle import imgui
 from support.ui_shell import _selected_frame, build_rig
 from ui_driver import Driver
 
 from hyperspace import graph as G
-from hyperspace import ui_graph
+from hyperspace import ui_fields, ui_graph
 from hyperspace.params import Widget
 from panel._1 import TALL, WIDE
 
@@ -77,10 +78,48 @@ def test_turning_yaw_wraps_and_turning_pitch_stops_at_its_limits(tmp_path, monke
         assert math.isclose(pitch.base, pitch.lo, abs_tol=1e-6)
 
 
-def test_the_camera_cells_carry_short_labels_and_the_params_keep_theirs(tmp_path, monkeypatch):
-    from hyperspace import ui_camera
+def _watch_frames_and_words(monkeypatch):
+    """Record each group frame (its rect, the pane's right edge) and each
+    word the kit draws as text."""
+    frames: list[tuple] = []
+    words: list[str] = []
+    real_frame, real_text = ui_fields._frame, ui_fields.text
+
+    def frame(dl, x, y, w, h, r, g0, g1):
+        win = imgui.get_window_pos().x + imgui.get_window_size().x
+        frames.append((x, y, w, h, win))
+        real_frame(dl, x, y, w, h, r, g0, g1)
+
+    def text(dl, x, y, h, s, *a):
+        words.append(s)
+        return real_text(dl, x, y, h, s, *a)
+
+    monkeypatch.setattr(ui_fields, "_frame", frame)
+    monkeypatch.setattr(ui_fields, "text", text)
+    return frames, words
+
+
+def test_the_camera_cells_drop_the_nodes_name_and_the_params_keep_theirs(tmp_path, monkeypatch):
+    _frames, words = _watch_frames_and_words(monkeypatch)
     with camera_pane(tmp_path, monkeypatch) as (r, _d):
-        assert [ui_camera.short_label(r.panel, f"camera.1.{k}")
-                for k in ("yaw", "pitch", "distance", "target.x", "fov")] == [
-            "Yaw", "Pitch", "Distance", "Target x", "Field of view"]
+        assert {"Yaw", "Pitch", "Distance", "Target x", "Field of view"} <= set(words)
+        assert not any(w.startswith("Camera 1 ") for w in words)
         assert r.reg["camera.1.yaw"].label == "Camera 1 yaw"
+
+
+@pytest.mark.parametrize("width", [ui_graph.SIDE_MIN, ui_graph.SIDE_W])
+def test_the_camera_group_is_titled_and_holds_its_controls_inside_the_pane(
+        tmp_path, monkeypatch, width):
+    frames, words = _watch_frames_and_words(monkeypatch)
+    with camera_pane(tmp_path, monkeypatch) as (r, d):
+        ui_graph._state(r.panel)["side_w"] = width
+        frames.clear()
+        words.clear()
+        d.run(d.wait(4))
+        assert "Camera 1" in words
+        x, y, w, h, pane_right = frames[-1]
+        assert x + w <= pane_right
+        for pid in ("camera.1.fov", "camera.1.distance", "camera.1.yaw", "camera.1.pitch",
+                    "camera.1.target.x", "camera.1.target.y", "camera.1.target.z"):
+            x0, y0, x1, y1 = d.rect(pid)
+            assert x < x0 and x1 < x + w and y < y0 and y1 < y + h, pid
