@@ -121,7 +121,7 @@ PAIR_SCHEME = "pair"
 # how far from rest an axis must travel to complete a learn
 LEARN_TRAVEL = 0.4
 
-# the sticks' default camera job (`steer`), each axis while no route
+# the sticks' default steering job (`steer`), each axis while no route
 # names it: the left stick orbits,
 # the right stick's Y zooms, its X rides the W planes' rate multipliers
 # (shape.1.rate.*W, the 4D spin) and the triggers ride depth4
@@ -346,7 +346,7 @@ def named(source: str) -> str | None:
 # more `axis` lanes after the six above (`Pad.lanes`), named
 # ``<stick>.<compass>`` — ``axis:L.N`` up on the left stick, ``axis:R.SE``
 # down-right on the right — so a route reads them like any other lane, and
-# a route on one takes its stick off the camera job (`claims`).
+# a route on one takes its stick off the steering job (`claims`).
 #
 # Two readings of the same clock, per stick (`Pad.dial_modes`):
 #   petal  hard sectors: the sector the stick points into reads the whole
@@ -402,7 +402,7 @@ def dial(x: float, y: float, mode: str = "petal", held: int | None = None,
 
 def claims(lanes) -> set[int]:
     """The stick and trigger axes (AX_*) that routed `axis` lanes take off
-    the camera job: a lane of the six is its own axis; a dial lane takes
+    the steering job: a lane of the six is its own axis; a dial lane takes
     both of its stick's."""
     out = set()
     for i in lanes:
@@ -1347,7 +1347,7 @@ def ride_depth(p, octaves: float) -> None:
 
 def steer(pad, router, reg, dt: float, routed=None, scheme: str = "axis",
           target: str = TARGET) -> None:
-    """The sticks' default camera job, on the world object `target` names by
+    """The sticks' default steering job, on the world object `target` names by
     its node id: each axis **while no route names it**
     (`router.claimed("axis")`, an `axis:LX` row takes its stick off the job)
     writes a relative move on the base — the left stick turns its pose

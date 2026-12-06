@@ -12,7 +12,7 @@ rule (`source_feel`: the pad's feel for `axis`, none else), the key and
 button constants a row names (`code`), and the one clock every router's banks
 step on (one beat for every deck). The
 evaluator — the patch, the banks, the macros, the modifiers' memory, the
-rows' followers and the camera job's (`Router.felt`), the key and pad
+rows' followers and the steering job's (`Router.felt`), the key and pad
 rows — stays `routing.Router`, one per
 deck, built over a `Sources` (`Router(reg, table, sources)`); one `Sources`
 fed once a frame can feed two routers over two registries, which is what

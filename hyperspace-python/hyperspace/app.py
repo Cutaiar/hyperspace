@@ -1721,7 +1721,7 @@ class Host:
     @property
     def pad(self):
         """The open `gamepad.Pad`, or None (the pad device runs the
-        sticks' camera job itself)."""
+        sticks' steering job itself)."""
         return self.devices.adapter("gamepad") if self.devices is not None else None
 
 
@@ -1972,7 +1972,7 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
     # hand on the same controls — imgui never claims it, so it works even
     # while the panel has keyboard focus; a press that completes an armed
     # learn does not also fire its old row) delivers its rows, then runs
-    # the sticks' default camera job (gamepad.steer: each axis
+    # the sticks' default steering job (gamepad.steer: each axis
     # no route names, a relative move on the base); each MIDI desk applies
     # its rows; the hands and the bridge feed below. A device that raises
     # records itself on the registry; the frame goes on and `ok` keeps the

@@ -3340,7 +3340,7 @@ class Panel:
     def _pad_feel_plot(self, feel, width: float, height: float) -> None:
         """The sticks' feel, its shape over the feel working live: every
         axis lane sampled each frame — as the pad reads it (`_pad_raw_lanes`)
-        and after the feel (`Router.felt_lanes`, the camera job's
+        and after the feel (`Router.felt_lanes`, the steering job's
         followers) — and the one that moved most lately drawn, named in its
         corner."""
         router = self.router

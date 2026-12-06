@@ -14,7 +14,7 @@ row carries one (`routing.Binding.motion`) and the Router runs it on the
 row's reading before push / position, so a stick that snaps back to centre
 arrives at the param as a glide or a bounce. A row with none takes its
 source's own feel (`Router.feel_of`): the pad's, a meta controller setting, for
-the `axis` lanes — the same knobs drive the sticks' default camera job.
+the `axis` lanes — the same knobs drive the sticks' default steering job.
 
   follow   asymmetric one-pole, the analyzer's level path: `atk` seconds
            moving away from rest, `rel` seconds moving back toward it.

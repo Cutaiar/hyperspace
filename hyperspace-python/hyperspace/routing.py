@@ -29,7 +29,7 @@ Sources are one string, ``scheme:address``:
                    (triggers, resting 0); and each stick read as a dial,
                    L.N … L.NW / R.N … R.NW (gamepad.DIAL_LANES: the stick's
                    push toward that compass point, resting 0). A route on
-                   one takes its stick off the default camera job (app.py)
+                   one takes its stick off the default steering job (app.py)
   cc:<ch>:<n>      MIDI control change n on 0-based channel ch, or * for any
   note:<ch>:<n>    MIDI note n
   pitch:<ch>       MIDI pitch bend
@@ -117,7 +117,7 @@ motion.py): ``follow`` — the analyzer's own asymmetric envelope, attack
 away from the source's rest and release back toward it — or ``spring``,
 a damped spring (perceptual duration, bounce). A row with no feel of its own takes
 its source's (`Router.feel_of`): for the pad's `axis` lanes the meta controller's
-`desk.pad.*`, which the sticks' default camera job reads too
+`desk.pad.*`, which the sticks' default steering job reads too
 (`Router.felt`); none for every other source. A row's follower starts
 where it moves nothing and is dropped the frame the row stops acting.
 
@@ -1589,7 +1589,7 @@ def _register_pad_feel(reg: Registry, table: Bindings) -> None:
     mode; follow's attack and release; a spring's loadable patch, perceptual
     duration and bounce): the
     motion an `axis` lane travels with when its row names none, and the
-    sticks' default camera job's (motion.py). Off, a stick is as it reads."""
+    sticks' default steering job's (motion.py). Off, a stick is as it reads."""
     if f"{PAD_FEEL}.feel" in reg:
         return
 
@@ -1609,7 +1609,7 @@ def _register_pad_feel(reg: Registry, table: Bindings) -> None:
                                        mode=motion.MODES[int(i) % len(motion.MODES)])),
              list(motion.MODES), group="desk", modulatable=False,
              tip="How the gamepad's sticks and triggers travel once read — their "
-                 "routes (a row with no feel of its own) and their camera job. "
+                 "routes (a row with no feel of its own) and their steering job. "
                  "off: as the hardware reads. follow: the analyzer's envelope — "
                  "attack away from rest, release back toward it, so a stick let go "
                  "glides home. spring: a damped spring toward the stick.")
@@ -1808,7 +1808,7 @@ class MetaTable:
     page_serial: int = 0
     # the pad's feel (`pad.feel` …, register_desk): the motion an `axis`
     # lane travels with when its row names none, and the sticks' default
-    # camera job's (app.py). The meta controller's, on the class like `slew`
+    # steering job's (app.py). The meta controller's, on the class like `slew`
     pad_feel: Motion = OFF
     # what the launch found in the file, in one line, for the SYSTEM page
     # (app.py adds it to the page's notes): the refusal of a file this build
@@ -3281,7 +3281,7 @@ class Router:
     def pad_left(self, role: str = "") -> None:
         """The pad has gone, or moved to another deck: no press of
         it stays on this one. Its timers forgotten, what it held let go, the
-        camera job's followers start afresh. Its lanes stay: they are the
+        steering job's followers start afresh. Its lanes stay: they are the
         shared half's, and the deck it moved to reads them."""
         self._pad_timing(role).clear()
         down = self._pad_pressed(role)
@@ -3300,7 +3300,7 @@ class Router:
 
     def claimed(self, scheme: str) -> set[int]:
         """The lanes of `scheme` an enabled route reads — a pad axis with
-        one is off its default camera job (gamepad.steer), and so is one node
+        one is off its default steering job (gamepad.steer), and so is one node
         mode fills. A named address resolves through what the scheme's
         device has published."""
         return {i for b in self.performers() for s, i in [self.lane(b.source)]
@@ -3385,7 +3385,7 @@ class Router:
     def felt(self, scheme: str, values, dt: float) -> list[float] | None:
         """`values` — an adapter's lanes for `scheme` — through the scheme's
         own feel (`source_feel`: this table's pad feel for `axis`), one
-        follower per lane: what the pad's default camera job reads
+        follower per lane: what the pad's default steering job reads
         (gamepad.steer). None while that feel is off or `values` is None,
         and the followers are dropped, so the next one starts where the
         source is. The followers are this router's, like its
@@ -3412,7 +3412,7 @@ class Router:
 
     def felt_lanes(self, scheme: str) -> list[float] | None:
         """`scheme`'s lanes after its own feel, as this router's last `felt`
-        left them (the pad's camera job; the SYSTEM page's plot); None while
+        left them (the pad's steering job; the SYSTEM page's plot); None while
         that feel is off or nothing has run it."""
         fs = self.__dict__.get("_felt", {}).get(scheme)
         return None if fs is None else [f.x for f in fs]

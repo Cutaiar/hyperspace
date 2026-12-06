@@ -578,7 +578,7 @@ def _the_router_keeps_two_pads_apart(tmp_path):
     assert router.source_feel("axis@p2") == router.source_feel("axis")
     a2 = Binding("axis@p2:LX", "instances.1.amplitude", "push", 0.25)
     assert router.feel_of(a2) == router.source_feel("axis")
-    # the primary's camera job counts only its own axes as claimed
+    # the primary's steering job counts only its own axes as claimed
     table.add(a2)
     assert router.claimed("axis") == set() and router.claimed("axis@p2") == {0}
 

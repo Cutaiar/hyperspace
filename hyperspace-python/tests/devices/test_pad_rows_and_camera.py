@@ -1,5 +1,5 @@
 # ruff: noqa: F811 — `build` is a support fixture taken as an argument
-"""A pad's rows each frame and the steering pad's camera job: the axis lanes it
+"""A pad's rows each frame and the steering pad's steering job: the axis lanes it
 feeds, the stick that orbits unless a route or the totem holds it."""
 
 import math
@@ -17,7 +17,7 @@ from hyperspace.routing import Binding
 
 def test_the_pad_feeds_its_lanes_fires_its_rows_and_its_unrouted_stick_orbits(build, tmp_path):
     # the pad device publishes the axes' names, labels and rests, feeds the axis lanes,
-    # delivers its rows and runs the sticks' camera job: a stick no route names orbits, a
+    # delivers its rows and runs the sticks' steering job: a stick no route names orbits, a
     # routed one leaves its job; Learn pad completes through it and the learning press
     # fires nothing else
     r = build(entries(launch=False) + [{"role": "pad", "kind": "gamepad", "enabled": True,
@@ -37,7 +37,7 @@ def test_the_pad_feeds_its_lanes_fires_its_rows_and_its_unrouted_stick_orbits(bu
     y1 = yaw.base
     pad.frame(axes=[1.0, 0.0, 0.0, 0.0, -1.0, -1.0])
     frame(r)
-    assert yaw.base == y1                                    # routed: off its camera job
+    assert yaw.base == y1                                    # routed: off its steering job
     faces = r.reg["shape.1.faces"].value
     r.learn.arm("shape.1.points", "pad")
     pad.frame()
@@ -64,7 +64,7 @@ def test_the_pad_feeds_its_lanes_fires_its_rows_and_its_unrouted_stick_orbits(bu
     for d in (d1, d2):
         d._dt = 1 / 60                                   # (no poll: the pads are scripted)
         d.act(rig.router)
-    assert yaw.base == y0                                # p2's stick: no camera job
+    assert yaw.base == y0                                # p2's stick: no steering job
     assert float(rig.router.feeds["axis@p2"][0]) == pytest.approx(1.0)
     one.frame(axes=[1.0, 0, 0, 0, -1, -1])
     for d in (d1, d2):
@@ -73,7 +73,7 @@ def test_the_pad_feeds_its_lanes_fires_its_rows_and_its_unrouted_stick_orbits(bu
     assert yaw.base > y0                                 # the primary's orbits
 
 
-def test_a_routed_stick_leaves_the_camera_job():
+def test_a_routed_stick_leaves_the_steering_job():
     reg, router, pad, dev = stick_rig(EDGE)
     pad.frame()
     dev.act(router)

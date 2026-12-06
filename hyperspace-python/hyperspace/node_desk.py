@@ -45,7 +45,7 @@ reason for the look to jump.
 stick has no ring to catch and a pad's rows are routes: each is a `push` about the base at
 `PAD_DEPTH`, with the pad's own feel, so a stick at rest moves nothing and the look comes back on
 release. `Router` runs them while the pad is on this `Deck` (`routed`), and that is also how
-the camera job stands down (`Router.claimed`) and a Joy-Con's stick stays heard
+the steering job stands down (`Router.claimed`) and a Joy-Con's stick stays heard
 (`PadDevice.quiet_stick`). Its freedoms are its axes, then its natural pairs, for its
 continuous params; a lone button has no lane for a route to read. **Its dropdowns** go on the buttons those left, bumpers first (`PAD_BUTTONS`), one a button,
 each a `toggle` row that `Router.pad` fires (`pressed`): a press the next choice, kept, as a desk's knob

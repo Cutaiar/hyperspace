@@ -2306,13 +2306,13 @@ close it, stopping the USB reader (`Pad.close`). In the scene-setter
 slot it is polled, offered to an armed **Learn pad**
 (`gamepad.learn_from`), delivers its rows (`Router.pad`: the `axis`
 lanes fed, with names, labels and rests from `gamepad.publish`, then the
-button and d-pad rows), then runs the sticks' default camera job
+button and d-pad rows), then runs the sticks' default steering job
 (`gamepad.steer`): every stick or trigger no route names moves its
 camera param through `nudge` / `scale`, through the pad's feel
 (`desk.pad.*`, SYSTEM → gamepad). **Several pads** (plan 27 B6): each
 `gamepad` entry is a pad device reading its own controller (§5). The
 first enabled one is the primary: the factory pad rows, every row
-written before B6 and the sticks' camera job are its. A second pad
+written before B6 and the sticks' steering job are its. A second pad
 (`role = "p2"`) feeds `axis@p2` and fires only `pad@p2:…` / `hat@p2:…`
 rows; it starts with none and gets them from Learn pad (which completes
 on whichever pad moves) or ROUTING, where its axes are listed as
@@ -2348,7 +2348,7 @@ centre (0 at rest, 1 at the rim, the deadzone cut on the distance) is how
 far that sector's lane reads. The lanes are `axis:L.N` … `axis:L.NW` and
 `axis:R.N` … `axis:R.NW`, resting at 0, so a `push` route on one adds
 nothing while the stick is let go. A route on any dial lane takes its
-whole stick off the camera job. Two readings, per stick: **petal** (hard
+whole stick off the steering job. Two readings, per stick: **petal** (hard
 sectors, the whole push to the one pointed into, a sticky border) and
 **blend** (each lane a triangle about its own direction, so a sweep round
 the rim crossfades one route into the next).

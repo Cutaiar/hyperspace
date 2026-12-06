@@ -243,7 +243,7 @@ and the file is left as it is (`older_form`).
                             # joystick = 1  pins a GLFW index, 0–15; absent:
                             # the next joystick no other pad entry reads. Several pads:
                             # one gamepad entry each; the first is the primary (the
-                            # unqualified rows, the sticks' camera job), another's rows
+                            # unqualified rows, the sticks' steering job), another's rows
                             # carry its role (pad@p2:S, axis@p2:LX) — Learn pad writes them
     dial_left = "petal"     # how each stick reads as a dial (gamepad.dial) in a loadable
     dial_right = "blend"    # patch that names none: "petal", hard sectors, or "blend",
