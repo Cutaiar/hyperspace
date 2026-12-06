@@ -2118,7 +2118,7 @@ def key(table: Bindings, reg: Registry, router: Router | None, devices,
         for d in devices:
             try:
                 out.append((getattr(d, "role", ""), d.status, len(d.sources),
-                            getattr(d, "source", "")))
+                            d.source if getattr(d, "kind", "") == "analyzer" else ""))
             except Exception:  # noqa: BLE001
                 out.append((getattr(d, "role", ""), "error", 0, ""))
         devs = tuple(out)
@@ -2685,6 +2685,15 @@ def layout(view: View, placed: Mapping[str, Any] | None = None,
     for n in nodes:
         if n.id not in placed:
             out.nodes[n.id] = at[n.id]
+    for c in view.clusters:                 # an open one's analyzers beside a placed interface
+        at_head = placed.get(c.id)
+        todo = [m for m in c.members if m.id in out.nodes and m.id in ids]
+        if not c.open or at_head is None or not todo:
+            continue
+        y0 = float(at_head[1])
+        for m in todo:
+            out.nodes[m.id] = (float(at_head[0]) + COL_W, float(round(y0)))
+            y0 += size(m) + FLOW_GAP
     y = max((tops[n.id] + lift + room(n) for n in items), default=0.0) + FLOW_GAP
     for n in view.nodes:                    # a revealed idle node: under the canvas
         if n.id in cols or n.id in tucked or not keep(n.id) or (n.idle and n.id not in seen):
@@ -2912,17 +2921,21 @@ def summary(n: VNode) -> list[str]:
     return lines[:SUMMARY_LINES]
 
 
-def _interface_lines(n: VNode) -> list[str]:
-    """An interface node's lines: its channels (the first and the last
-    ``<role>:<n>``), how many analyzers listen, and why it is grey."""
+def channel_names(n: VNode) -> list[str]:
+    """Interface node `n`'s channels (``<role>:<n>``), [] while it has none."""
     try:
-        names = list(n.ref.channel_names())
+        return list(n.ref.channel_names())
     except Exception:  # noqa: BLE001 — a line never takes the page down
-        names = []
+        return []
+
+
+def _interface_lines(n: VNode) -> list[str]:
+    """An interface node's lines: how many channels it has, how many
+    analyzers listen, and why it is grey (`channel_names` is its hover's)."""
+    names = channel_names(n)
     lines = []
     if names:
-        span = names[0] if len(names) == 1 else f"{names[0]} … {names[-1]}"
-        lines.append(f"{_count(len(names), 'channel')} · {span}")
+        lines.append(_count(len(names), "channel"))
     lines.append(_count(n.children, "analyzer"))
     if n.grey:
         lines.append(n.status.rpartition(" · ")[2] or "not connected")

@@ -132,7 +132,8 @@ def test_the_preset_only_view_draws_the_interface_wired_or_not(rig):
 def test_the_interface_node_says_its_channels_and_its_analyzers(rig):
     view = _build(rig, _kit())
     lines = graphview.summary(view.node(HEAD))
-    assert lines[0] == "4 channels · scarlett:1 … scarlett:4" and lines[1] == "2 analyzers"
+    assert lines[0] == "4 channels" and lines[1] == "2 analyzers"
+    assert graphview.channel_names(view.node(HEAD)) == [f"scarlett:{i}" for i in range(1, 5)]
     lost = graphview.summary(_build(rig, _kit(connected=False)).node(HEAD))
     assert lost[0] == "2 analyzers" and len(lost) == 2
 
@@ -170,3 +171,23 @@ def test_cables_from_a_folded_interface_to_a_collapsed_node_are_a_bundle_per_out
     mine = [b for b in bundles if b.src == HEAD]
     assert {b.out_pin for b in mine} == ports
     assert all(b.in_pin == "" and b.count == 1 for b in mine)
+
+
+def test_the_key_asks_only_an_analyzer_for_its_source(rig):
+    class Camera(D.Base):
+        kind = "camera"
+
+        @property
+        def source(self):
+            raise AssertionError("a camera's source is a method")
+
+    devs = D.DeviceRegistry([], devices=[Camera("cam", io=object()), *_kit().devices])
+    graphview.key(rig.router.table, rig.reg, rig.router, devs, None, None)
+
+
+def test_unfolded_analyzers_land_in_a_column_beside_a_placed_interface_without_overlapping(rig):
+    view = _build(rig, _kit(), open_ids={HEAD}, routes=ROUTES)
+    lay = graphview.layout(view, {HEAD: (1000.0, 500.0)}, collapsed=lambda nid: True)
+    a, b = (lay.nodes[f"device:scar-{i}"] for i in (1, 2))
+    assert a[0] == b[0] == 1000.0 + graphview.COL_W and a[1] == 500.0
+    assert b[1] >= a[1] + graphview.height(view.node("device:scar-1"), collapsed=True)

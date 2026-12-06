@@ -377,7 +377,8 @@ BUNDLE_STEP = 0.5        # px a cable, past the first
 BUNDLE_MAX = 7.5         # the cap: a bundle of ten cables or more (3 + 9 × 0.5)
 EXPAND_TIP = "Expand this node: a row per port, its real cables"
 COLLAPSE_TIP = "Collapse this node: its title and a few lines, one wire per neighbour"
-SHOW_ANALYZERS_TIP = "Show the analyzers listening to this interface, a node each"
+SHOW_ANALYZERS_TIP = ("Show the analyzers listening to this interface, a node each "
+                      "(a lane with no cable yet is wired from its analyzer's node)")
 FOLD_ANALYZERS_TIP = "Fold the analyzers into this node: their cables leave it, one outlet a lane"
 ALL_TIP = ("Expand every node (a row per port, every cable) — or collapse them all back "
            "to a handful of boxes and wires (C collapses them all, ⇧C expands them all)")
@@ -705,7 +706,7 @@ def view_of(panel) -> graphview.View | None:
     spec = getattr(gs, "spec", None)
     # the loadable patch's groups (made, opened, renamed: a new view)
     groups = getattr(getattr(getattr(panel, "library", None), "loaded_patch", None), "groups", None)
-    unfolded = unfolded_clusters(st)
+    unfolded = unfolded_clusters(st, devices)
     k = (graphview.key(table, reg, router, devices, rgraph, spec), groups_key(groups), unfolded)
     if st["view"] is None or st["key"] != k:
         st["view"] = graphview.build(table, reg, router, devices, rgraph, spec,
@@ -717,13 +718,19 @@ def view_of(panel) -> graphview.View | None:
     return st["view"]
 
 
-def unfolded_clusters(st: dict) -> frozenset[str]:
+def unfolded_clusters(st: dict, devices=None) -> frozenset[str]:
     """The interface nodes whose analyzers are drawn: an interface's node is
     expanded (`is_open`) while its analyzers are, and every one starts
     collapsed, so folded. Page state for this session only, as every node's
-    expanded state is (`toggle_open`)."""
+    expanded state is (`toggle_open`). Only the nodes of the `audio-in`
+    devices of `devices`: expanding any other node leaves the view as it is."""
     # DEBT: interface-fold-session-only
-    return frozenset(nid for nid in st.setdefault("open", set()) if nid.startswith("device:"))
+    opened = st.setdefault("open", set())
+    if not opened:
+        return frozenset()
+    mine = {f"device:{getattr(d, 'role', '')}" for d in devices or ()
+            if getattr(d, "kind", "") == "audio-in"}
+    return frozenset(opened & mine)
 
 
 def groups_key(groups) -> tuple:
@@ -1601,6 +1608,11 @@ def _select(st: dict, view: graphview.View) -> None:
     GRAPH"), selected and brought on screen."""
     if st.pop("deselect", False):
         ed.clear_selection()
+    tucked = graphview.folded_clusters(view)
+    under = [tucked[i] for i in selected_ids(st) if i in tucked]
+    if under:                                   # folded over the selection: the interface
+        ed.clear_selection()
+        ed.select_node(ed.NodeId(_id(st, "n:" + under[0].id)))
     gid = st.pop("select_group", None)          # Rename… (its side pane's name)
     g = view.group(gid) if gid else None
     if g is not None:
@@ -1609,10 +1621,16 @@ def _select(st: dict, view: graphview.View) -> None:
         return
     nid = st.pop("select_node", None)
     got = view.node(nid) if nid else None
+    cluster = graphview.folded_clusters(view).get(got.id) if got is not None else None
+    if cluster is not None:
+        # an analyzer under a folded interface: unfold it, and select the analyzer
+        # once it is drawn (next frame)
+        st["open"].add(cluster.id)
+        st["select_node"] = nid
+        return
     if got is not None and not drawn_node(st, got):
-        # a member of a folded group, or an analyzer of a folded interface: the
-        # group or the interface is what is drawn, so it is selected
-        g = graphview.folded(view).get(got.id) or graphview.folded_clusters(view).get(got.id)
+        # a member of a folded group: the group is what is drawn, so it is selected
+        g = graphview.folded(view).get(got.id)
         if g is not None:
             ed.clear_selection()
             ed.select_node(ed.NodeId(_id(st, "n:" + g.id)))
@@ -5364,6 +5382,9 @@ def _hover(st: dict, view: graphview.View, panel=None) -> None:
         elif n is not None and n.faint:
             tip = (f"{n.label}\n{UNFED_TIP.format(need=graphview.needs_input(n)) if n.unfed else FAINT_TIP}"
                    + (f"\n{n.status}" if n.status else ""))
+        elif n is not None and n.children:
+            names = graphview.channel_names(n)
+            tip = "\n".join([n.label, n.status, *([", ".join(names)] if names else [])])
         elif n is not None and n.status:
             tip = f"{n.label}\n{n.status}"
     if tip:

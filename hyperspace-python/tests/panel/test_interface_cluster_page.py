@@ -152,13 +152,50 @@ def test_a_tidy_with_a_folded_interface_lays_it_out_and_undo_puts_the_positions_
         undo.install(None)
 
 
-def test_the_interface_node_can_be_selected_and_so_can_a_folded_analyzer(rig):
-    st = _frames(rig)
+def test_the_interface_node_can_be_selected(rig):
+    _frames(rig)
     for _ in range(3):
         rig.panel.select_graph_node(HEAD)
         frame(rig.panel, "graph")
     assert rig.panel.graph_selected == HEAD
-    st["select_node"] = "device:scar-1"          # (a chip, a route's source: a node the fold hides)
-    for _ in range(3):
+
+
+def test_selecting_a_folded_analyzer_unfolds_its_interface_and_selects_it(rig):
+    st = _frames(rig)
+    rig.panel.select_graph_node("device:scar-1")
+    for _ in range(4):
         frame(rig.panel, "graph")
-    assert rig.panel.graph_selected == HEAD, "the interface stands for it while it is folded"
+    assert st["view"].cluster(HEAD).open and rig.panel.graph_selected == "device:scar-1"
+
+
+def test_the_picker_steps_through_the_analyzers_of_a_folded_interface(rig):
+    # (the picker's ‹ › select `device:<id>` through `Panel.select_graph_node`)
+    _frames(rig)
+    for want in ("scar-1", "scar-2", "room", "scar-1"):
+        rig.panel.select_graph_node(f"device:{want}")
+        for _ in range(4):
+            frame(rig.panel, "graph")
+        assert rig.panel.graph_selected == f"device:{want}"
+
+
+def test_folding_with_an_analyzer_selected_moves_the_selection_to_the_interface(rig):
+    st = _frames(rig)
+    rig.panel.select_graph_node("device:scar-1")
+    for _ in range(4):
+        frame(rig.panel, "graph")
+    ui_graph.toggle_open(st, HEAD)
+    for _ in range(4):
+        frame(rig.panel, "graph")
+    assert not st["view"].cluster(HEAD).open and rig.panel.graph_selected == HEAD
+
+
+def test_expanding_a_device_that_is_no_interface_does_not_rebuild_the_view(rig):
+    st = _frames(rig)
+    view = st["view"]
+    ui_graph.toggle_open(st, "device:room")
+    ui_graph.toggle_open(st, "device:scar-1")
+    _frames(rig, 2)
+    assert st["view"] is view
+    ui_graph.toggle_open(st, HEAD)
+    _frames(rig, 2)
+    assert st["view"] is not view and st["view"].cluster(HEAD).open
