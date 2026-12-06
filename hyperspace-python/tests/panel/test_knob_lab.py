@@ -113,3 +113,52 @@ def test_the_lab_draws_every_knob_and_a_drag_turns_one_without_writing_a_param(r
     panel.reg["ui.knob_lab"].set(False)
     d.run(d.wait(1))
     assert "knoblab.taper" not in d.rects
+
+
+def _lab_driver(rig, monkeypatch):  # noqa: F811
+    from ui_driver import Driver
+
+    panel = rig.panel
+    imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
+    panel.reg["ui.knob_lab"].set(True)
+    d = Driver(step=lambda: frame(panel))
+    d.record(monkeypatch.setattr)
+    d.run(d.wait(3))
+    return d, ui_knob_lab.lab_of(panel)
+
+
+def test_a_lab_knob_leaves_the_arrow_keys_to_the_frame_loop(rig, monkeypatch):  # noqa: F811
+    d, lab = _lab_driver(rig, monkeypatch)
+    io = imgui.get_io()
+    for key in ("knoblab.taper", "knoblab.stepped"):
+        hz, mode = lab.hz, lab.mode
+        d.run(d.move(key))
+        for arrow in (imgui.Key.up_arrow, imgui.Key.down_arrow):
+            io.add_key_event(arrow, True)
+            d.run(d.wait(40))                      # held long enough to repeat
+            io.add_key_event(arrow, False)
+            d.run(d.wait(1))
+            assert (lab.hz, lab.mode) == (hz, mode)
+    d.run(d.park())
+
+
+@pytest.mark.parametrize("pieces", [1, 2, 4, 10])
+def test_a_stepped_knob_steps_by_the_wheel_it_got_however_the_frames_split_it(
+        rig, monkeypatch, pieces):  # noqa: F811
+    d, lab = _lab_driver(rig, monkeypatch)
+    lab.mode = 1
+    d.run(d.move("knoblab.stepped"), d.scroll(0.0, 2.0 / pieces, frames=pieces), d.wait(1))
+    assert lab.mode == 3
+    d.run(d.scroll(0.0, -0.9 / pieces, frames=pieces), d.wait(1))
+    assert lab.mode == 3                           # short of a notch: no step
+    d.run(d.scroll(0.0, -0.1, frames=1), d.wait(1), d.park())
+    assert lab.mode == 2
+
+
+def test_a_double_click_held_on_a_stepped_knob_keeps_the_default(rig, monkeypatch):  # noqa: F811
+    d, lab = _lab_driver(rig, monkeypatch)
+    lab.mode = 4
+    d.run(d.click("knoblab.stepped"), d.press(True), d.wait(3))
+    assert lab.mode == 1
+    d.run(d.press(False), d.wait(1), d.park())
+    assert lab.mode == 1

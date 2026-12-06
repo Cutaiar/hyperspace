@@ -7,14 +7,15 @@ under it. Every knob turns the same way:
 
 - a vertical drag turns it, up to increase, a full throw over
   `ui.KNOB_THROW` px (⇧ held: `ui.FINE` as far);
-- the mouse wheel over it nudges it a `NOTCH` (⇧: a tenth of that), and
-  so do the ↑ / ↓ keys while the mouse is over it;
+- the mouse wheel over it nudges it a `NOTCH` (⇧: a tenth of that); the
+  arrow keys do not, since the frame loop rides the patch's 4D depth on
+  ↑ / ↓ whatever the mouse is over;
 - a double-click returns it to its default;
 - its tooltip names it and says its value.
 
 The knobs hold no state of their own beyond a drag in progress (`_HELD`,
-the unrounded position of a stepped knob) and the endless ring's last
-direction (`_DIR`): a caller hands each its value and gets back
+the unrounded position of a stepped knob), a stepped knob's wheel short of
+a whole notch (`_WHEEL`) and the endless ring's last direction (`_DIR`): a caller hands each its value and gets back
 ``(changed, value)``, or hands a small state object it updates in place.
 
 The pure rules each knob turns by (`angle`, `log_t`, `ticks`, `detent`,
@@ -58,9 +59,9 @@ CAP = imgui.ImVec4(0.15, 0.15, 0.17, 1.0)      # a knob's cap, a shade over the 
 CAP_HOT = imgui.ImVec4(0.22, 0.22, 0.25, 1.0)
 
 START = math.pi / 2 + (2 * math.pi - SWEEP) / 2     # t = 0: bottom-left; clockwise from there
-NOTCH = 0.02                     # a wheel notch or an arrow key, in throw fractions
+NOTCH = 0.02                     # a wheel notch, in throw fractions
 TRACK_W = 0.14                   # a ring's stroke, in radii
-TIP = "drag ↕ to turn  ·  ⇧ fine  ·  wheel or ↑↓ nudges  ·  double-click resets"
+TIP = "drag ↕ to turn  ·  ⇧ fine  ·  wheel nudges  ·  double-click resets"
 
 
 # ---------------------------------------------------------------- the readouts
@@ -81,7 +82,7 @@ def hz_text(v: float) -> str:
 class Turn:
     """What the hand did to a knob this frame. `dy` and `dx` are throw
     fractions (up and right positive) while it is held; `nudge` is wheel
-    notches and arrow keys while the mouse is over it, in throw fractions."""
+    notches while the mouse is over it, in throw fractions."""
 
     active: bool
     hovered: bool
@@ -93,6 +94,7 @@ class Turn:
 
 _HELD: dict[str, dict] = {}       # a drag in progress, by key: what the knob keeps unrounded
 _DIR: dict[str, float] = {}        # an endless knob's last direction, by key
+_WHEEL: dict[str, float] = {}      # a stepped knob's wheel short of a whole notch, by key
 
 
 def unit() -> float:
@@ -120,13 +122,7 @@ def _turn(key: str, cx: float, cy: float, r: float) -> Turn:
         dx = io.mouse_delta.x / ui.KNOB_THROW * fine
     if hovered:
         imgui.set_item_key_owner(imgui.Key.mouse_wheel_y)      # the window does not scroll under it
-        imgui.set_item_key_owner(imgui.Key.up_arrow)
-        imgui.set_item_key_owner(imgui.Key.down_arrow)
         nudge = io.mouse_wheel * NOTCH * fine
-        if imgui.is_key_pressed(imgui.Key.up_arrow, True):
-            nudge += NOTCH * fine
-        if imgui.is_key_pressed(imgui.Key.down_arrow, True):
-            nudge -= NOTCH * fine
     reset = hovered and imgui.is_mouse_double_clicked(imgui.MouseButton_.left)
     if not active:
         _HELD.pop(key, None)
@@ -341,7 +337,9 @@ def stepped(key: str, index: int, names: list[str], default: int, r: float,
             label: str = "mode") -> tuple[bool, int]:
     """A selector with a detent per name, each name printed round the knob
     at its angle, the one chosen lit. A drag adds up unrounded and the knob
-    snaps to the nearest detent; a wheel notch or an arrow is one detent."""
+    snaps to the nearest detent. The wheel adds up too, a whole notch a
+    detent, so a trackpad's fractional scroll lands where the same scroll
+    in one piece would."""
     n = len(names)
     margin = 2.6 * unit()
     x, y, cx, cy = _origin(margin, r)
@@ -351,10 +349,17 @@ def stepped(key: str, index: int, names: list[str], default: int, r: float,
         held = _HELD.setdefault(key, {"t": step_t(index, n)})
         held["t"] = clamp(held["t"] + t.dy * 2)    # a detent every throw / (n − 1) / 2
         i = snap(held["t"], n)
-    if t.nudge:
-        i = int(clamp(i + (1 if t.nudge > 0 else -1), 0, n - 1))
+    if t.hovered:
+        acc = _WHEEL.get(key, 0.0) + t.nudge / NOTCH
+        whole = math.trunc(acc + math.copysign(1e-4, acc))    # float32 tenths still make a notch
+        _WHEEL[key] = acc - whole
+        i = int(clamp(i + whole, 0, n - 1))
+    else:
+        _WHEEL.pop(key, None)
     if t.reset:
         i = default
+        if key in _HELD:            # a drag from the second click turns on from here
+            _HELD[key]["t"] = step_t(default, n)
     _tip(t, label, names[i])
     dl = imgui.get_window_draw_list()
     ring = r * 0.86
