@@ -859,13 +859,15 @@ def test_an_interfaces_pane_stays_inside_the_pane_at_every_layout(tmp_path, monk
         face.bus, face.io = bus, SimpleNamespace(active=True)
         r.panel.devices = reg
         d = _focus_rig(r, monkeypatch, layout)
+        size = imgui.get_io().display_size
+        imgui.get_io().display_size = imgui.ImVec2(size.x, 3000)   # (every row on screen)
         r.panel.select_graph_node("device:scarlett")
         _only(r, ui_pane.SELECTION)
         d.run(d.wait(4))
         st = _st(r)
         assert r.panel.graph_selected == "device:scarlett"
-        for pid in ("interface.scarlett-3.ch.18", "interface.scarlett-1.name",
-                    "interface.scarlett-1.remove"):
+        last = "interface.scarlett-1" if layout == "band" else "interface.scarlett-3"
+        for pid in (f"{last}.ch.18", "interface.scarlett-1.name", "interface.scarlett-1.remove"):
             d.rect(pid)
         assert not _spills(d, st), sorted(_spills(d, st))
         assert not _sideways(st), _sideways(st)

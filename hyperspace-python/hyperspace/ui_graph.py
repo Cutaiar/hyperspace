@@ -7888,6 +7888,10 @@ def land_removal(panel, removal: graphview.Removal) -> str:
     gone = store.remove_many(roles)
     if gone:
         regs.relist()
+        control = getattr(panel, "control", None)
+        for r in gone:
+            if control is not None and hasattr(control, "forget"):
+                control.forget(r)
         st.setdefault("open", set()).difference_update(f"device:{r}" for r in gone)
         st.setdefault("revealed", set()).difference_update(f"device:{r}" for r in gone)
     _note(st, None)

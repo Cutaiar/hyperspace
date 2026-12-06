@@ -144,6 +144,17 @@ def _picker(panel, lst) -> None:
         panel.select_graph_node(f"device:{every[pick].id}")
 
 
+def _name(panel, device) -> None:
+    """The analyzer's name: its entry's `name`, edited here (`ui_interface.name_field`) for an
+    analyzer whose source is not an interface, as its interface's pane edits the rest. Read-only
+    with no device list on this Mac."""
+    from . import ui_interface
+    ui_interface.prune_drafts(panel, {device.role})
+    imgui.begin_disabled(ui_interface.store_of(panel) is None)
+    ui_interface.name_field(panel, device.role, str(getattr(device, "entry", {}).get("name") or ""))
+    imgui.end_disabled()
+
+
 def body(panel, device) -> None:
     """The side pane's view of analyzer device `device`."""
     lst = listener_of(panel, device)
@@ -154,6 +165,7 @@ def body(panel, device) -> None:
                             else device.status)
         return
     _picker(panel, lst)
+    _name(panel, device)
     imgui.text_disabled(ui.fit_text(f"listens to {taps_words(lst)}",
                                     imgui.get_content_region_avail().x))
     if controls_this(panel, lst):
