@@ -174,3 +174,17 @@ def test_save_as_patch_writes_its_own_file_only(rig):
     saved, said = patches.select(spec, None, ids)
     assert saved.render == ("scene", "warp.1") and saved.envs == ()
     assert len(said) == 2
+
+
+def test_a_lifted_patch_spawns_its_shape_at_its_fractal_settings(rig):
+    from tools.migration import fragments
+    old = {"schema": "hyperspace.patch/15", "name": "fine", "note": "",
+           "nodes": [{"kind": "shape"}], "wires": [], "keys": [],
+           "values": {"shape.1.frac_detail": 1.75}, "modifiers": [], "routes": [],
+           "desk": [], "macros": {}, "lfos": [], "envs": [], "ports": [], "layout": {}}
+    doc = fragments.forward(old)
+    (rig.lib.home / PATCHES / "fine.json").write_text(json.dumps(doc))
+    before = {p for p in rig.reg.ids() if p.endswith(".frac_detail")}
+    assert spawned(rig, "fine", keep=True) is None
+    (new,) = {p for p in rig.reg.ids() if p.endswith(".frac_detail")} - before
+    assert rig.reg[new].value == pytest.approx(1.75)

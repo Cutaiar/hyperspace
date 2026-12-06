@@ -25,10 +25,11 @@ This step rewrites:
   its quaternions rounded as a save rounds them; a compound shape's layers
   each their own pair, at their fraction of the angles (a 3D layer's W
   planes left out), as `ShapeState.saved_layers` keeps them;
-- a shape's fractal settings among the values (`<shape>.frac_detail`,
-  `.frac_far`, `.frac_near`, `.frac_dive`: a shape after the first saved
-  them there) move into its state's `fractal`, where a load reads them,
-  whatever its shape: they apply once it is a fractal.
+- in a loadable patch, a shape's fractal settings among the values
+  (`<shape>.frac_detail`, `.frac_far`, `.frac_near`, `.frac_dive`: a shape
+  after the first saved them there) move into its state's `fractal`, where
+  a load reads them, whatever its shape: they apply once it is a fractal.
+  A patch holds no state: its settings stay among its values.
 
 Names, notes and labels are never touched, and the step says nothing: it
 changes no look. It is idempotent: a document already in today's form is
@@ -214,13 +215,15 @@ def _key(k: str, v: Any, values: dict) -> Any:
     return _refs(v)
 
 
-def document(doc: Any) -> Any:
+def document(doc: Any, *, fractals: bool = True) -> Any:
     """A loadable patch or a patch with every placed node's pose named by
     its pose params and every saved spin by its quaternions (the module's
-    rules). The document itself when nothing moved."""
+    rules). `fractals`: a shape's fractal settings among the values move into
+    its state, as a loadable patch keeps them; a patch, which holds no state,
+    keeps them among its values. The document itself when nothing moved."""
     if not isinstance(doc, dict):
         return doc
-    moved = _fractals(doc)
+    moved = _fractals(doc) if fractals else doc
     values = moved.get("values") if isinstance(moved.get("values"), dict) else {}
     out = {k: _key(k, v, values) for k, v in moved.items()}
     return out if out != doc else doc

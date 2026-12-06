@@ -292,5 +292,5 @@ def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = N
     # an effect's first picture its slot 1
     out = slotids.document(out)
     # a placed node's pose by its pose params, last of all
-    out = poseids.document(out)
+    out = poseids.document(out, fractals=False)
     return {**out, "schema": SCHEMA}

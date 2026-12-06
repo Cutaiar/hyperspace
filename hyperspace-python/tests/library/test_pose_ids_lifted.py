@@ -14,7 +14,7 @@ from support.loadable import put
 from support.undo import boot
 
 from hyperspace import geometry as G
-from hyperspace import loadable, patches, routing, schema
+from hyperspace import headless, loadable, patches, routing, schema
 from hyperspace import world as W
 from hyperspace.view import ShapeState, orientation_of
 from tools.migration import bindings, fragments, loadables, machine, poseids
@@ -178,3 +178,27 @@ def test_a_second_shapes_fractal_settings_come_through_the_migration_and_the_loa
     assert loadable.shape_state(saved, "shape.1")["fractal"]["far"] == 2.0
     r.reg["shape.1.form"].set(SPONGE)
     assert r.reg["shape.1.frac_far"].base == 2.0
+
+
+def test_a_patchs_fractal_settings_stay_among_its_values(tmp_path):
+    group = {"schema": "hyperspace.patch/15", "name": "Fine", "group": "view",
+             "values": {"shape.1.frac_detail": 1.75, "shape.1.yaw": 0.2}}
+    graph = {"schema": "hyperspace.patch/15", "name": "g", "note": "", "nodes": [{"kind": "shape"}],
+             "wires": [], "keys": [], "values": {"shape.1.frac_detail": 1.75},
+             "modifiers": [], "routes": [], "desk": [], "macros": {}, "lfos": [],
+             "envs": [], "ports": [], "layout": {}}
+    for doc in (group, graph):
+        out = fragments.forward(copy.deepcopy(doc))
+        assert out["schema"] == patches.SCHEMA
+        assert "state" not in out and out["values"]["shape.1.frac_detail"] == 1.75
+        assert patches.check(out) == []
+    assert patches.read(fragments.forward(copy.deepcopy(graph))).values[
+        "shape.1.frac_detail"] == 1.75
+    out = fragments.forward(copy.deepcopy(group))
+    assert "shape.1.orientation.y" in out["values"]
+    folder = tmp_path / "patches" / "view"
+    folder.mkdir(parents=True)
+    (folder / "fine.json").write_text(json.dumps(out))
+    app = headless.make_app(tmp_path)
+    assert app.lib.load("view", "fine") == [] and not app.lib.warning
+    assert app.reg["shape.1.frac_detail"].value == pytest.approx(1.75)
