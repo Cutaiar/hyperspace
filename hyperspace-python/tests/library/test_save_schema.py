@@ -162,3 +162,35 @@ def test_a_media_value_is_saved_wherever_it_stands(app):
     reg["pattern.1.media_alpha"].set(0.5)
     assert app.loaded_patch.load("x") == []
     assert reg["pattern.1.media_alpha"].value == build
+
+
+def test_a_grip_at_its_default_target_saves_no_target_and_another_round_trips(tmp_path):
+    """A look that uses the grip names its target only when it is not the
+    default (`shape.1`): a shipped grip look saves the grip values it saved
+    before the grip had a target, and a target of its own comes back on a
+    load."""
+    import shutil
+
+    from hyperspace import headless, library
+
+    comet = Path(__file__).resolve().parents[2] / "loadable" / "kinetic" / "kinetic-comet.json"
+    folder = tmp_path / library.LOADABLE / "kinetic"
+    folder.mkdir(parents=True)
+    shutil.copy(comet, folder / comet.name)
+    app = headless.make_app(tmp_path)
+    name = "kinetic/kinetic-comet"
+    assert app.loaded_patch.load(name) == []
+    reg = app.reg
+    assert reg["grip.on"].value is True and reg["grip.target"].value == "shape.1"
+    grip = {p.id for p in reg if p.group == "grip"}
+    saved = app.loaded_patch.document(name)["values"]
+    assert {k for k in saved if k.startswith("grip.")} == grip - {"grip.target"}
+    once = app.loaded_patch.save_as(name).read_bytes()
+    assert app.loaded_patch.load(name) == []
+    assert app.loaded_patch.save_as(name).read_bytes() == once
+    reg["grip.target"].set("cloud.1")
+    assert app.loaded_patch.document(name)["values"]["grip.target"] == "cloud.1"
+    app.loaded_patch.save_as(name)
+    reg["grip.target"].set("shape.1")
+    assert app.loaded_patch.load(name) == []
+    assert reg["grip.target"].value == "cloud.1"

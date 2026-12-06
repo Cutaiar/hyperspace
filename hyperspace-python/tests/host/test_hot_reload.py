@@ -783,3 +783,59 @@ def test_the_meta_controller_and_its_pointers_are_swap_targets(rig):
         assert type(obj) is getattr({"deck": deckmod, "pointer": pointermod, "undo": undomod,
                                      "players": playersmod,
                                      "library": librarymod}[mod], cls)
+
+
+def test_a_save_of_view_py_keeps_every_placed_node_and_the_grip_in_the_world(
+        tmp_path, monkeypatch):
+    """The world places the nodes whose states are of `view`'s classes as
+    they are now (`app.placements`): after a reload of view.py re-classes
+    the shape's, a point cloud's and a camera's states, the next sync still
+    places all three, and the grip's hold on the shape stays."""
+    from hyperspace import app, grip
+    from hyperspace import view as viewmod
+    from hyperspace import world as worlds
+
+    r = boot(tmp_path / "home")
+    deck = r.deck
+    deck.view.nodes["cloud.1"] = viewmod.CloudState()
+    deck.view.nodes["camera.1"] = viewmod.CameraState()
+    w = worlds.World.default()
+    w.sync(app.placements(deck.view))
+    placed = {"shape.1", "cloud.1", "camera.1"}
+    assert placed <= set(w.objects)
+    st = grip.GripState(on=True)
+    grip.apply(w, st, lambda a: False)
+    joint, body = w.joints["shape.1"], w.bodies["shape.1"]
+    mod = sys.modules["hyperspace.view"]
+    copy = tmp_path / "view.py"
+    src = (PKG / "view.py").read_text()
+    copy.write_text(src)
+    monkeypatch.setattr(mod, "__file__", str(copy))
+
+    def reload(m):
+        spec = importlib.util.spec_from_file_location("hyperspace.view", copy)
+        fresh = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fresh)
+        monkeypatch.setitem(sys.modules, "hyperspace.view", fresh)
+        return fresh
+
+    monkeypatch.setattr(hotreload, "importlib", SimpleNamespace(reload=reload))
+    states = [deck.view.nodes[n] for n in sorted(placed)]
+    kept = [(o, type(o)) for o in states]
+    try:
+        hot = HotReloader(lambda: [(o, "view", type(o).__name__) for o in states],
+                          modules=("view",), period=0.0)
+        copy.write_text(src + "\n")
+        stat = copy.stat()
+        os.utime(copy, (stat.st_atime, stat.st_mtime + 5))
+        assert hot.poll(now=1.0) and hot.error == "", hot.error
+        fresh = sys.modules["hyperspace.view"]
+        assert all(type(o).__module__ == fresh.__name__ and type(o) is not cls
+                   for o, cls in kept)
+        w.sync(app.placements(deck.view))
+        assert placed <= set(w.objects)
+        grip.apply(w, st, lambda a: False)
+        assert w.joints["shape.1"] is joint and w.bodies["shape.1"] is body
+    finally:
+        for o, cls in kept:
+            o.__class__ = cls
