@@ -35,7 +35,7 @@ last cell eases the shape back to the middle of the screen (`step`), so
 
 Two ways to draw a frame's cells: `frame`, the CPU path, makes
 the frame's geometry in numpy and the scene pass painter-sorts it as any
-shape's; `instances` hands the same walk (`walk`) to the GPU as one row a
+shape's; `cell_rows` hands the same walk (`walk`) to the GPU as one row a
 cell, and fractal_gl.py's vertex shaders place, turn and divide each cell's
 copy of one mesh, drawn unsorted and additive (`shape.<n>.frac_additive`). The
 cull and the split stay here, on the CPU, either way.
@@ -1010,7 +1010,7 @@ class Walk:
     """One frame's walk of a fractal (`walk`): which cells are drawn and how
     strongly, and the view they were walked in. What the CPU path makes its
     geometry from (`frame`) and the GPU path its instance rows
-    (`instances`), so the two draw the same cells.
+    (`cell_rows`), so the two draw the same cells.
 
     Cells are in the shape's own frame: cell k at scale `s` about `o` (4D)
     is the whole shape × s + o. `line_*`: the cells whose split is drawn
@@ -1234,7 +1234,7 @@ def frame(spec: Fractal, s, w: int, h: int, off=None, eye=None
     edge's and point's own alpha: what a split adds fades in, the far end
     fades out), P the points turned as the view turns the shape (before
     shape.<n>.scale and pan), pd their depth cue and g["cue"] its fixed ends.
-    The CPU path, and the oracle the GPU path (`instances`, fractal_gl.py)
+    The CPU path, and the oracle the GPU path (`cell_rows`, fractal_gl.py)
     is tested against."""
     return geometry_of(walk(spec, s, w, h, off, eye))
 
@@ -1295,7 +1295,7 @@ def geometry_of(wk: Walk) -> tuple[dict, np.ndarray, np.ndarray, np.ndarray]:
     return g, P, div4, pd
 
 
-def instances(wk: Walk) -> dict[str, np.ndarray]:
+def cell_rows(wk: Walk) -> dict[str, np.ndarray]:
     """The GPU path's instance rows (fractal_gl.py), float32, one per cell:
     the cell's centre already in the view (4D, zoom · (o @ M) + p, before the
     divide: the large numbers cancel here, in float64, so the vertex shader

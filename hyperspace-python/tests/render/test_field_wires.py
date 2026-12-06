@@ -300,7 +300,7 @@ def test_every_field_maker_shows_on_the_faces(ctx, name):
 
     base, _ = face_frame(ctx, FxState())
     st = FxState()
-    st.set_instances({"cells": 2})
+    st.set_node_counts({"cells": 2})
     pairs = [*FIELD_INTO.get(name, ()), (name, "shape.1.faces")]
     for n in {name, *(a for a, _ in pairs if a != "pattern.1")}:
         st.values[n if "." in n else f"{n}.1"].update(on=True)

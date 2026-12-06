@@ -173,7 +173,7 @@ def test_each_view_fits_the_pane_at_its_narrowest(tmp_path, monkeypatch, mode, v
     st = FxState()
     stand_in = SimpleNamespace(fx=SimpleNamespace(state=st, error=lambda n: ""))
     with build_rig(tmp_path, renderer=stand_in) as r:
-        st.set_instances({})
+        st.set_node_counts({})
         fx.declare(r.reg, st)
         d = _focus_rig(r, monkeypatch, "min")
         show_strip(monkeypatch, r.panel, "palette.1")

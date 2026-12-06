@@ -207,13 +207,13 @@ def test_an_edit_keeps_a_clock_it_keeps_and_forgets_one_it_drops(fxdir):
 
 def test_an_instance_has_its_own_clock(fxdir):
     st = FxState(fxdir)
-    st.set_instances({"scroll": 2})
+    st.set_node_counts({"scroll": 2})
     st.values["scroll.1"]["rate"] = 1.0
     st.values["scroll.2"]["rate"] = 2.0
     st.advance(1.0)
     assert st.clocks["scroll.1"]["u_scroll"] == pytest.approx(1.0)
     assert st.clocks["scroll.2"]["u_scroll"] == pytest.approx(2.0)
-    st.set_instances({})
+    st.set_node_counts({})
     assert "scroll.2" not in st.clocks
 
 

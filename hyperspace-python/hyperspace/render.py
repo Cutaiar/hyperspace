@@ -4471,7 +4471,7 @@ class Renderer:
         spec = wk.spec
         name = _fractal.name_of(spec)
         cd.meshes(spec, name)
-        cells = _fractal.instances(wk)
+        cells = _fractal.cell_rows(wk)
         cd.upload(cells)
         # colour adds up, unsorted; alpha composites as the pass's own blend
         add = ((moderngl.SRC_ALPHA, moderngl.ONE) + tuple(blend[2:]) if len(blend) == 4

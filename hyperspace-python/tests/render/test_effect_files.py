@@ -175,7 +175,7 @@ def test_a_knob_flag_declares_the_param_as_a_knob_and_is_part_of_the_signature(f
     assert by["a"].wrap and by["b"].polarity == "bipolar"
     write(fxdir, "t", src)
     st = FxState(fxdir)
-    st.set_instances({})
+    st.set_node_counts({})
     reg = Registry()
     declare(reg, st)
     assert [reg[f"t.1.{k}"].widget for k in "abcd"] == [Widget.KNOB, Widget.KNOB, Widget.SLIDER,

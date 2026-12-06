@@ -423,7 +423,7 @@ def test_a_still_under_the_scene_shows_through_an_effect_after_the_scene(ctx):
     covered by an opaque fold of the scene."""
     r = _renderer(ctx, _media(a=Still(_rgba(16, 9))))
     st = r.fx.state
-    st.set_instances({"acid": 2})
+    st.set_node_counts({"acid": 2})
     st.values["acid.2"].update(on=True, mix=1.0, twist=1.5, bend=0.05)
     assert not r.fx.compile_all()
     # channel a under the scene, the second acid on the composite's picture

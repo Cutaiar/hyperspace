@@ -297,7 +297,7 @@ the CPU), then draws them one of two ways, `shape.1.frac_additive`:
 - **sorted** (the default) makes the frame's geometry on the CPU
   (`fractal.geometry_of`) and the scene pass painter-sorts it as any
   shape's;
-- **additive** uploads one row a cell (`fractal.instances`: its centre in
+- **additive** uploads one row a cell (`fractal.cell_rows`: its centre in
   the view, its radius, its alpha) and draws each mesh, uploaded once, per
   cell on the GPU (`fractal_gl.py`), unsorted, colour adding up.
 
@@ -762,7 +762,7 @@ loaded patch's graph back before its values (`library.Marks`).
 
 **Two of a node.** `{"kind": "effect", "file": "acid", "instance": 2}`
 adds a second acid: the effect `acid.2` in `FxState`
-(`set_instances`), its params `acid.2.*` ("Acid 2 mix", performance
+(`set_node_counts`), its params `acid.2.*` ("Acid 2 mix", performance
 params in the loadable patch's `values`), its own clock and place in the chain,
 on the acid file's one compiled program. `{"kind": "hands", "instance":
 2}` adds a second hands node `ghost.2`: its own `Ghost`

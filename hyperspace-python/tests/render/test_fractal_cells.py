@@ -195,7 +195,7 @@ def test_the_gpu_places_a_cell_and_its_cue_with_the_worlds_offset(ctx):
     s = _dived("Menger sponge", 30)
     spec = fractal.spec_of(s.form)
     wk = fractal.walk(spec, s, WD, HT, _offset())
-    rows = fractal.instances(wk)["lines"]
+    rows = fractal.cell_rows(wk)["lines"]
     got = fractal_gl.probe(ctx, wk, spec.new_V, rows)
     X = (wk.line_s[:, None, None] * spec.new_V[None] + wk.line_o[:, None, :]).reshape(-1, 4)
     _, _, pd, _ = wk.place(X)
@@ -214,7 +214,7 @@ def test_the_gpu_places_every_corner_where_the_cpu_does(ctx, name):
     assert len(s.dive.path) >= 6
     wk = fractal.walk(spec, s, WD, HT)
     assert len(wk.line_s), "the dive draws something"
-    rows = fractal.instances(wk)["lines"]
+    rows = fractal.cell_rows(wk)["lines"]
     got = fractal_gl.probe(ctx, wk, spec.new_V, rows)
     X = (wk.line_s[:, None, None] * spec.new_V[None] + wk.line_o[:, None, :]).reshape(-1, 4)
     P, div4, pd, along = wk.place(X)

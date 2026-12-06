@@ -2276,7 +2276,7 @@ theirs with their colour, before the lines and points. A loadable patch's `graph
 renderer's `Wiring` — the hands in the scene or as a layer, solid or as
 lines; the layer over, added or depth-aware; the history with or without
 the hands — the effect instances the chain holds
-(`FxState.set_instances`), where an effect is placed (`after` /
+(`FxState.set_node_counts`), where an effect is placed (`after` /
 `into` a node, `Wiring.placed`: plan 30) and the wires (`Wiring.wires`,
 outputs as nodes, composites: plan 28); each hands node is its own `Ghost`
 (`Renderer.ghost_of`) over its `GhostState` in the node store, so

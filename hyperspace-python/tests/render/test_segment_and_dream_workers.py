@@ -574,7 +574,7 @@ def test_one_live_dream_a_second_passes_through_said(ctx):
                             {"kind": "effect", "file": "dream", "instance": 2}])
     fake = Fake()
     r = _rig(ctx, section, source=fake)
-    r.fx.state.set_instances({"dream": 2})
+    r.fx.state.set_node_counts({"dream": 2})
     r.fx.state.values["dream.2"]["on"] = True
     _draw(ctx, r, 1.1)
     _draw(ctx, r, 1.2)

@@ -285,7 +285,7 @@ def test_two_instances_of_one_effect_are_two_passes_with_their_own_values(ctx):
     the same rig twice, only acid.2's twist changed, another frame."""
     r = rig(ctx, effects=())
     st = r.fx.state
-    st.set_instances({"acid": 2})
+    st.set_node_counts({"acid": 2})
     st.values["acid.1"]["on"] = st.values["acid.2"]["on"] = True
     r.wiring = frame_runs.of_fx(st)  # both in the run
     calls = _count(r)
@@ -299,7 +299,7 @@ def test_two_instances_of_one_effect_are_two_passes_with_their_own_values(ctx):
     a = run(ctx, one, views(ctx, S()))[0]
     two = rig(ctx, effects=("acid.1",), hands=False)
     fx = two.fx.state
-    fx.set_instances({"acid": 2})
+    fx.set_node_counts({"acid": 2})
     fx.values["acid.2"].update(on=True, twist=1.5)
     two.wiring = frame_runs.of_fx(fx)  # both in the run
     b = run(ctx, two, views(ctx, S()))[0]
@@ -312,7 +312,7 @@ def test_two_instances_of_one_effect_are_two_passes_with_their_own_values(ctx):
     def frame(twist):
         r = rig(ctx, effects=("acid.1",), hands=False)
         st = r.fx.state
-        st.set_instances({"acid": 2})
+        st.set_node_counts({"acid": 2})
         st.values["acid.1"].update(first)
         st.values["acid.2"].update(on=True, twist=twist)
         r.wiring = frame_runs.of_fx(st)

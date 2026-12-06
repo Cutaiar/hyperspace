@@ -104,7 +104,7 @@ def _wired_renderer(ctx, media, pairs, nodes, instances=None, values=None):
     r.media = media
     st = r.fx.state
     if instances:
-        st.set_instances(instances)
+        st.set_node_counts(instances)
     for name, v in (values or {}).items():
         st.values[name if "." in name else f"{name}.1"].update(v)
     spec = G.read_graph(wired(*pairs, *FACTORY_FRAME, nodes=nodes), effects=set(st.specs))

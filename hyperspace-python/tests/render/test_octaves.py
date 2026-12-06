@@ -58,7 +58,7 @@ class _Rig:
     def chain(self, values: dict[str, dict], instances: dict[str, int] | None = None):
         st = FxState()
         if instances:
-            st.set_instances(instances)
+            st.set_node_counts(instances)
         for n, v in values.items():
             st.values[n if "." in n else f"{n}.1"].update(on=True, **v)
         return FxChain(self.ctx, st)

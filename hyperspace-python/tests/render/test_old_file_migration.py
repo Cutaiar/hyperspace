@@ -368,7 +368,7 @@ def _migrated_dream(ctx, *, on=True, routes=(), source=None, value=0.125, frames
     for e in migrated_doc["graph"]["nodes"]:
         if e.get("kind") == "effect":
             count[e["file"]] = max(count.get(e["file"], 1), e.get("instance", 1))
-    r.fx.state.set_instances(count)
+    r.fx.state.set_node_counts(count)
     s = _faces()
     keys: dict = {}
     for k, v in migrated_doc["values"].items():
