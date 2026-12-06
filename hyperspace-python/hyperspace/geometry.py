@@ -443,7 +443,7 @@ def _antiprism(n: int) -> list[list[float]]:
 # Recognizable 3D shapes built from polar curves r(θ), parametric curves
 # (x(t), y(t)), spherical functions r(θ, φ), and (u, v) surface patches.
 # They are 3D (Shape.dims == 3): every point sits at w = 0, and the W
-# planes leave them alone (view_angles) — nothing turns them through a
+# planes leave them alone (drawn_angles) — nothing turns them through a
 # fourth dimension they do not have.
 #
 # Curved surfaces have no planar edge cycles for the polytope face
@@ -1232,7 +1232,7 @@ def _build_compound(layers) -> dict:
 
 # A shape is 4D or 3D (Shape.dims), honestly: a 4D shape has real
 # w-extent and the W planes turn it through w; a 3D shape sits at w = 0
-# and the W planes do nothing to it (view_angles).
+# and the W planes do nothing to it (drawn_angles).
 DIMS = (3, 4)
 
 
@@ -1756,7 +1756,7 @@ def pose_angles(R) -> list[float]:
     return [a + 0.0 for a in (a1, a2, a3, a4, a5, a6)]     # (no −0.0 in a file)
 
 
-def view_angles(i: int, ang, flat: bool = False):
+def drawn_angles(i: int, ang, flat: bool = False):
     """The angles shape i is drawn at. A 3D shape takes the view's 3D
     angles and 0 in every W plane: the W planes would turn it through a w
     it does not have, so whatever drives them does nothing to it. A 4D
@@ -2163,7 +2163,7 @@ def project_h(
 # ------------------------------------------------------------ the camera path
 #
 # The renderer's path is not project_h: the CPU takes a
-# vertex to 3D (`world_points`: rotate4, the 4D divide, the turn of the
+# vertex to 3D (`model_points`: rotate4, the 4D divide, the turn of the
 # shape's pose) and the GPU takes it on to the clip through two 4×4s — the
 # rest of the shape's world pose (`posed_model`: its scale about the world
 # origin, its position and the world's offset on it) and the scene's camera (`eye_matrix`:
@@ -2187,7 +2187,7 @@ EYE_FAR = 1000.0                     # the scene's depth test, nothing the pictu
 PAN_REF_PX = SCALE * 1080.0
 
 
-def world_points(V: np.ndarray, ang, yaw: float, pitch: float, d4: float = 2.6):
+def model_points(V: np.ndarray, ang, yaw: float, pitch: float, d4: float = 2.6):
     """The CPU's half of the camera path: (P, div4, w) — P (n, 3) the
     vertices after the 4D tumble, the 4D divide and the yaw/pitch
     turntable (x right, y up, z toward the eye), in the shape's own units
@@ -2202,7 +2202,7 @@ def world_points(V: np.ndarray, ang, yaw: float, pitch: float, d4: float = 2.6):
 
 def turned_depth(i: int, P: np.ndarray, pd: np.ndarray, offset=None,
                  back=None) -> np.ndarray:
-    """`shape_world`'s depth cue `pd` for shape i with the world's offset (a 4×4,
+    """`shape_model`'s depth cue `pd` for shape i with the world's offset (a 4×4,
     `world.aligned`; None the identity) turning it, seen by a
     camera whose back axis is `back` (a world direction, `camera_axes`; None
     the default camera's +z): a 3D shape's vertices (each 3D layer's, in a
@@ -2229,7 +2229,7 @@ def posed_model(pose=None, offset=None) -> np.ndarray:
     """A geometry's world transform as the scene pass takes it, 4×4 (column
     vectors), from its pose (a `world.Pose`; None the identity): scale
     about the world origin, then move to its position — not its turn, which
-    the CPU has already given the points (`world_points`, the pose's
+    the CPU has already given the points (`model_points`, the pose's
     orientation read as `yaw` and `pitch`) — then `offset`, the world's
     offset on it in the world's axes about its position (a 4×4,
     `world.aligned`; None nothing). With no offset the matrix is the
@@ -2282,7 +2282,7 @@ def eye_project(V: np.ndarray, ang, yaw: float, pitch: float, d4: float = 2.6,
     `pose` and `fov` are the camera's. `dtype=np.float32` does the GPU's
     arithmetic (positions and the matrix in float32). With the default eye
     and no place it is project_h's (px, py)."""
-    P, _, _ = world_points(V, ang, yaw, pitch, d4)
+    P, _, _ = model_points(V, ang, yaw, pitch, d4)
     mvp = (eye_matrix(w, h, pose, fov) @ posed_model(place, offset)).astype(dtype)
     q = np.concatenate([P, np.ones((len(P), 1))], axis=1).astype(dtype)
     c = q @ mvp.T
@@ -2344,7 +2344,7 @@ def spin_keys(i: int) -> tuple[tuple[float, bool], ...]:
 
 
 def turned_points(V: np.ndarray, spin, turn=None, d4: float = 2.6):
-    """`world_points` by matrices: (P, div4, w) — `V` turned by the 4×4
+    """`model_points` by matrices: (P, div4, w) — `V` turned by the 4×4
     `spin` (column vectors), divided down to 3D by the 4D eye at `d4`, then
     turned by the 3×3 `turn` (the pose's orientation; None none)."""
     v = np.asarray(V, dtype=np.float64) @ np.asarray(spin, dtype=np.float64).T
@@ -2362,7 +2362,7 @@ def _parts(i: int):
         yield a, b, j, f, (g["V"][a:b] if "layers" in g else g["V"])
 
 
-def shape_world(i: int, spin, turn=None, d4: float = 2.6
+def shape_model(i: int, spin, turn=None, d4: float = 2.6
                 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """What the renderer draws shape i at, on the camera path: (P, div4, pd)
     as `turned_points` gives them, each part turned by `spin(f, flat)` (a
@@ -2385,11 +2385,11 @@ def shape_world(i: int, spin, turn=None, d4: float = 2.6
     return P, div4, pd
 
 
-def shape_view(i: int, spin, turn=None, d4: float = 2.6, w: int = 1200, h: int = 800
+def shape_screen(i: int, spin, turn=None, d4: float = 2.6, w: int = 1200, h: int = 800
                ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """`shape_world` through project_h's 3D divide: (px, py, pd, wc) in
+    """`shape_model` through project_h's 3D divide: (px, py, pd, wc) in
     logical pixels of a (w, h) picture, wc the two divisors' product."""
-    P, div4, pd = shape_world(i, spin, turn, d4)
+    P, div4, pd = shape_model(i, spin, turn, d4)
     div3 = CAM3 - P[:, 2] * 0.9
     k2 = CAM3 / div3
     scale = min(w, h) * 0.30
@@ -2397,9 +2397,9 @@ def shape_view(i: int, spin, turn=None, d4: float = 2.6, w: int = 1200, h: int =
 
 
 def angles_spin(ang):
-    """A `shape_world` spin of plane angles `ang`: every part at
+    """A `shape_model` spin of plane angles `ang`: every part at
     `rot_matrix` of its fraction of them, a 3D part's W planes left out
-    (`view_angles`) — the angle form's turn, for tools and tests that pose
+    (`drawn_angles`) — the angle form's turn, for tools and tests that pose
     a shape by angles."""
     return lambda f, flat: rot_matrix([float(a) * f for a in
                                        (list(ang[:3]) + [0.0] * 3 if flat else ang)])
@@ -2456,7 +2456,7 @@ def _sweep(i: int, plane: str, steps: int, pose, d4: float, measure) -> np.ndarr
     for k in range(steps):
         ang = list(base)
         ang[p] = 2 * math.pi * k / steps
-        out[k] = measure(V, project3(V, view_angles(i, ang), d4))
+        out[k] = measure(V, project3(V, drawn_angles(i, ang), d4))
     return out
 
 
@@ -2464,7 +2464,7 @@ def sweep_ratios(i: int, plane: str, steps: int = 72, pose=None,
                  d4: float = 2.6) -> np.ndarray:
     """volume_ratio of shape i at each of `steps` angles round one full
     turn of `plane`, the other planes held at `pose` (0 when None). Drawn
-    as the renderer draws it, through view_angles."""
+    as the renderer draws it, through drawn_angles."""
     return _sweep(i, plane, steps, pose, d4, lambda V, P: volume_ratio(P))
 
 

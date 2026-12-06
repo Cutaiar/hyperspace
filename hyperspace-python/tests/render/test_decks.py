@@ -18,7 +18,7 @@ def test_each_deck_has_its_own_budget_so_one_never_starves_the_other(ctx, monkey
     deck faded in with nothing to read (the total is bounded, and one deck cannot
     take it all)."""
     from hyperspace import stack
-    from hyperspace.outputs import Switches, View
+    from hyperspace.outputs import OutputDraw, Switches
 
     a, sa = _rig(ctx, READ, depth=8, values={"read": {"at": 0.0}})
     b = a.sibling()
@@ -30,12 +30,12 @@ def test_each_deck_has_its_own_budget_so_one_never_starves_the_other(ctx, monkey
     sb.nodes["delay.1"] = type(sa.nodes["delay.1"])(depth=8)
     monkeypatch.setattr(stack, "BUDGET", stack.frame_bytes((32, 24)) * 4)   # 4 a deck
     for i in range(4):                     # deck a alone first: it takes its whole budget
-        v = View(Switches(), (32, 24), target=_fbo(ctx, 32, 24))
+        v = OutputDraw(Switches(), (32, 24), target=_fbo(ctx, 32, 24))
         a.draw_outputs(sa, 32, 24, 1.0, [v], t_now=1.0 + i / 60)
     for i, h in enumerate(HUES):           # then deck b comes on: it still keeps frames
         b.fx.state.values["colour.1"]["hue"] = h
         for r, s in ((a, sa), (b, sb)):
-            v = View(Switches(), (32, 24), target=_fbo(ctx, 32, 24))
+            v = OutputDraw(Switches(), (32, 24), target=_fbo(ctx, 32, 24))
             r.draw_outputs(s, 32, 24, 1.0, [v], t_now=2.0 + i / 60)
 
     np.testing.assert_allclose(_px(v.target)[12, 16, :3], _hue_rgb(HUES[-2]), atol=2)

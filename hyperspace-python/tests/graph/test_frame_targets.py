@@ -13,7 +13,7 @@ from support.graph_wired import wired
 
 from hyperspace import graph as G
 from hyperspace import view
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.view import SHAPE, ResizeState, ShapeState, SwitchState
 
 RED = (255, 0, 0)
@@ -44,7 +44,7 @@ def _switch_renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values
 
 
 def _switch_views(ctx, size=(96, 64)):
-    return [View(Switches(), size, target=_fbo(ctx, *size))]
+    return [OutputDraw(Switches(), size, target=_fbo(ctx, *size))]
 
 
 def _switch_frame(ctx, r, s, vs, k=0):
@@ -85,7 +85,7 @@ def _wired_renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values=
 
 
 def _views(ctx, size, n=2):
-    return [View(Switches(), size, target=_fbo(ctx, *size)) for _ in range(n)]
+    return [OutputDraw(Switches(), size, target=_fbo(ctx, *size)) for _ in range(n)]
 
 
 def _frame(ctx, r, s, vs, size, k=0):

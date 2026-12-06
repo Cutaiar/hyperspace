@@ -67,7 +67,7 @@ is:
 | 4 | real w-extent: a 4-polytope or a 4D surface. Every plane turns it, the W planes through w | 1–18, Hopf fibration, Celestial tesseract |
 | 3 | a 3D shape at w = 0, nothing invented for a w it does not have. XY, XZ and YZ turn it; XW, YW and ZW — and whatever drives them — do nothing to it | Heart … Klein bottle, and the rest of the catalog |
 
-`geometry.view_angles(i, ang)` returns `ang` itself for a 4D shape and,
+`geometry.drawn_angles(i, ang)` returns `ang` itself for a 4D shape and,
 for a 3D one, the view's 3D angles with every W angle at 0; nothing
 writes the result back, so `ViewState.ang`, the integrator and every
 `rot.*` param are untouched. A 3D shape's depth cue (`pd`: the line
@@ -102,7 +102,7 @@ plan 22 gave them.
 cloud the camera views. `volume_ratio(P)` is its smallest singular value
 over its largest, centred: 1 a ball, 0 a plane or a line.
 `sweep_ratios(i, plane, steps=72, pose=None)` measures it round one full
-turn of one plane, the others at `pose`, through `view_angles` as the
+turn of one plane, the others at `pose`, through `drawn_angles` as the
 renderer draws. `edge_on_share` is the share of face area drawn at under
 a tenth of its 4D area, and `sweep_edge_on` its sweep.
 
@@ -353,8 +353,8 @@ weights, line width, tint and **spin** (a multiple of the view's angles:
 −1 counter-turns, 0 holds still). A layer keeps its shape's `dims`, so
 a 3D star turns in 3D inside a tesseract turning in 4D; a scene is 4D
 when any layer is.
-`geometry.shape_view` is what the renderer projects through: one shape is
-`project_h` at `view_angles` (the old path, to the bit); a scene projects
+`geometry.shape_screen` is what the renderer projects through: one shape is
+`project_h` at `drawn_angles` (the old path, to the bit); a scene projects
 each layer at its own angles. The scene's geometry is its layers' rows in
 order (`geom()["layers"]`, `["style"]`); its faces are the layers' own.
 Each edge's line density is its own layer's, so a 864-edge glome thins
@@ -364,7 +364,7 @@ out without thinning the star inside it.
 4D pose and turns it as a rigid 3D body. The renderer draws a 4D shape
 as R(ang)·body — `ViewState.body` a 4×4 turn applied first, None for
 none — and, while the switch holds it (`ViewState.held`), as T(ang)·body,
-T the 3D planes alone (`view_angles(i, ang, flat=True)`). On the frame
+T the 3D planes alone (`drawn_angles(i, ang, flat=True)`). On the frame
 the switch changes, `ViewState.integrate` folds the pose into the body so
 it is the same either side: going on, body ← T(ang)ᵀ·R(ang)·body; going
 off, body ← R(ang)ᵀ·T(ang)·body. While it holds, every corner keeps its
@@ -389,7 +389,7 @@ digest must never move.
 **The transform** (plan 26, one camera): the CPU rotates the shape in
 4D across six planes (`shape.1.phase.*`), projects 4D→3D and turns it
 by its pose's orientation (`shape.1.yaw` / `shape.1.pitch`,
-`geometry.world_points`); the vertex shaders take it to the screen
+`geometry.model_points`); the vertex shaders take it to the screen
 through the rest of its world pose `u_model` (`geometry.posed_model`:
 its scale about the world origin, then its position, then the world's
 offset on it) and the scene's camera `u_vp` (`geometry.eye_matrix`). Edges are

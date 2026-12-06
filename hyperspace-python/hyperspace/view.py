@@ -548,7 +548,7 @@ class Placed:
 
     def turn(self) -> np.ndarray:
         """Its orientation as a 3×3 (column vectors), as the CPU turns its
-        points after the 4D divide (`geometry.world_points`)."""
+        points after the 4D divide (`geometry.model_points`)."""
         return rot3(self.pose.ql)
 
 

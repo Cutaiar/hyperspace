@@ -10,7 +10,7 @@ Off by default
 
 **The planes.** A turn about one of the pad's axes is a turn in the plane
 that leaves that axis out. The pad's axes (pads/gesture.py: x right, y up
-out of the face, z toward the player) are the world's (geometry.world_points:
+out of the face, z toward the player) are the world's (geometry.model_points:
 x right, y up, z toward the eye) when the pad is held face up, pointing at
 the screen. So by default
 

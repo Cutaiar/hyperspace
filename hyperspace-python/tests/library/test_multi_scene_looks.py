@@ -44,11 +44,11 @@ def _px(f) -> np.ndarray:
 
 def _draw(ctx, s, section, n=2):
     """(renderer, each output's pixels) of one frame of `section`."""
-    from hyperspace.outputs import Switches, View
+    from hyperspace.outputs import OutputDraw, Switches
     from hyperspace.render import Renderer
     r = Renderer(ctx)
     r.wiring = G.read_graph(section).wiring()
-    vs = [View(Switches(), SIZE, target=_fbo(ctx, *SIZE)) for _ in range(n)]
+    vs = [OutputDraw(Switches(), SIZE, target=_fbo(ctx, *SIZE)) for _ in range(n)]
     r.draw_outputs(s, *SIZE, 1.0, vs, t_now=2.0)
     assert ctx.error == "GL_NO_ERROR"
     return r, [_px(v.target) for v in vs]
@@ -144,10 +144,10 @@ def test_two_scenes_draw_one_world_from_two_cameras(ctx):
     assert one.target.tex is not two.target.tex
     # (outside a scene's run the current pass is the renderer's own, no scene's)
     assert r.scene is not one.target and r.scene is not two.target
-    from hyperspace.outputs import Switches, View
+    from hyperspace.outputs import OutputDraw, Switches
     r.wiring = G.read_graph(_one()).wiring()
     r.draw_outputs(ViewState(nodes={SHAPE: ShapeState(form=TESSERACT)}), *SIZE, 1.0,
-                   [View(Switches(), SIZE, target=_fbo(ctx, *SIZE))], t_now=2.0)
+                   [OutputDraw(Switches(), SIZE, target=_fbo(ctx, *SIZE))], t_now=2.0)
     assert "scene.2" not in r._scene_passes()
 
     # a keyed scene's cover masks its own pass, by name

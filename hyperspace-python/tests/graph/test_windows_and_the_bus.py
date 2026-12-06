@@ -12,7 +12,7 @@ from wiredframe import Shows, graph
 
 from hyperspace import graph as G
 from hyperspace import graphview
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 
 S = Switches
 FILES = {"warp", "acid", "palette", "kaleido"}
@@ -20,7 +20,7 @@ RUN = ("warp", "acid", "acid.2", "palette")
 
 
 def _views(*sw):
-    return [View(s, (10, 10)) for s in sw]
+    return [OutputDraw(s, (10, 10)) for s in sw]
 
 
 def _wires(*pairs) -> list[dict]:

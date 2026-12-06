@@ -12,7 +12,7 @@ rebuilds the graph. "Hands through the effects" is wiring in
 the loadable patch, not a switch. This module is the pure half of
 that: what a window's mutes are (`Switches`), where the frame sits in an
 output of another shape (`fit`), and the one-frame record the renderer
-fills in for an output (`View`, with `Handoff` for an output in another
+fills in for an output (`OutputDraw`, with `Handoff` for an output in another
 window's context). `Renderer.draw_outputs` (render.py) does the
 drawing. It also holds the meta controller's side: `Slot`, one listed output for the run
 (app.py fills it from `[[output.screens]]`), and `Presenter`, which shows
@@ -100,7 +100,7 @@ def fit(src: tuple[int, int], dst: tuple[int, int]) -> tuple[int, int, int, int]
 @dataclass
 class Handoff:
     """What `Renderer.draw_outputs` leaves for an output it cannot draw
-    itself — one in another window's context (`View.presenter`). Every
+    itself — one in another window's context (`OutputDraw.presenter`). Every
     texture belongs to the renderer's context (a share group shares
     textures, not framebuffers or vertex arrays); the presenter wraps
     each GL name with `ctx.external_texture` and, in its own context, in
@@ -184,7 +184,7 @@ class Handoff:
 
 
 @dataclass
-class View:
+class OutputDraw:
     """One output, for one frame. `target` is a framebuffer on the
     renderer's context (the first output's `Offscreen`); `presenter`
     an output in another window's context,
@@ -266,7 +266,7 @@ class Slot:
     opened. `output` is its `overlay.Output`, `presenter` its
     `Presenter` (every opened output), `error` the last present that
     raised ("" once one succeeds), `size` its framebuffer at the last frame.
-    The app fills it; the renderer never sees it, only the `View` built
+    The app fills it; the renderer never sees it, only the `OutputDraw` built
     from it each frame.
 
     `syphon` / `ndi` are the names it is published under ("" =

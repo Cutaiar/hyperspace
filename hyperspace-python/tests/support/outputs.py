@@ -197,7 +197,7 @@ def views(ctx, *switches, sizes=None, bg=1.0):
     out = []
     for k, sw in enumerate(switches):
         size = (sizes or {}).get(k, (W, H))
-        out.append(O.View(sw, size, target=fbo(ctx, *size), bg_alpha=bg))
+        out.append(O.OutputDraw(sw, size, target=fbo(ctx, *size), bg_alpha=bg))
     return out
 
 
@@ -264,10 +264,10 @@ def _presented(ctx, r, pairs, frames=4):
     pres = O.Presenter(ctx)
     # (each state's two windows wired for it, `wire_switches`)
     sws = wire_switches(r, O.Switches(), *(sw for sw, _ in pairs for _ in (0, 1)))
-    vs = [O.View(sws[0], (W, H), target=fbo(ctx))]
+    vs = [O.OutputDraw(sws[0], (W, H), target=fbo(ctx))]
     for i, (_, size) in enumerate(pairs):
-        vs.append(O.View(sws[1 + 2 * i], size, target=fbo(ctx, *size)))
-        vs.append(O.View(sws[2 + 2 * i], size, presenter=pres))
+        vs.append(O.OutputDraw(sws[1 + 2 * i], size, target=fbo(ctx, *size)))
+        vs.append(O.OutputDraw(sws[2 + 2 * i], size, presenter=pres))
     run(ctx, r, vs, frames=frames)
     out = []
     for i in range(len(pairs)):

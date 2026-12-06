@@ -324,8 +324,8 @@ def test_a_presented_guide_goes_on_at_its_hands_nodes_opacity(ctx, alpha):
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
     pres = O.Presenter(ctx)
-    vs = [O.View(Switches(), (W, H), target=fbo(ctx)),
-          O.View(Switches(), (W, H), presenter=pres)]
+    vs = [O.OutputDraw(Switches(), (W, H), target=fbo(ctx)),
+          O.OutputDraw(Switches(), (W, H), presenter=pres)]
     target, _ = run(ctx, r, vs)
     assert vs[1].handoff.readout is not None
     assert vs[1].handoff.readout_alpha == pytest.approx(alpha)
@@ -410,7 +410,7 @@ def test_the_frame_through_a_texture_is_the_same_bytes(ctx):
     want = today(ctx, rig(ctx), samples=4)
     r = rig(ctx)
     a, b = fbo(ctx, samples=4), fbo(ctx)
-    vs = [O.View(O.Switches(), (W, H), target=a), O.View(O.Switches(), (W, H), target=b)]
+    vs = [O.OutputDraw(O.Switches(), (W, H), target=a), O.OutputDraw(O.Switches(), (W, H), target=b)]
     run(ctx, r, vs)
     assert same_bytes(ctx, px(ctx, a, 4), want) and same_bytes(ctx, px(ctx, b), want)
     assert isinstance(r, Renderer)

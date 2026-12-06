@@ -132,7 +132,7 @@ from . import crops as _crops
 from . import fx as _fx
 from .field import SHAPE_EXTENT
 from .geometry import EYE_NEAR, eye_matrix, posed_model, turn_matrix
-from .outputs import View
+from .outputs import OutputDraw
 from .view import (
     BODYMASK_FEATHER,
     BODYMASK_GROW,
@@ -2790,7 +2790,7 @@ class Frame:
     h: int
     dpr: float
     t: float
-    views: list[View]
+    views: list[OutputDraw]
     size: tuple[int, int]                    # the frame's pixel size (output 1 under the cap)
     samples: int                             # the scene's MSAA sample count (output 1's)
     target: moderngl.Framebuffer             # output 1's framebuffer …
@@ -7035,7 +7035,7 @@ class Graph:
         return "Graph(" + " → ".join(n.name for n in self.order) + ")"
 
 
-def graph_key(views: list[View]) -> tuple:
+def graph_key(views: list[OutputDraw]) -> tuple:
     """What selects the graph besides the wiring: the views' count. A window's mutes, size, flips and presenter are read when
     its nodes run — a mute never rebuilds."""
     return (len(views),)
@@ -7055,7 +7055,7 @@ def _upstream(node: Node) -> set[int]:
 
 # ---------------------------------------------------------------- the wired frame
 
-def build_graph(views: list[View], wiring: Wiring | None = None,
+def build_graph(views: list[OutputDraw], wiring: Wiring | None = None,
                 effects: tuple[str, ...] = (), bus_cuts: BusCuts | None = None,
                 generators: tuple[str, ...] = ()) -> Graph:
     """A wired frame as a graph: only what the

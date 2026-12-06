@@ -30,7 +30,7 @@ from wiredframe import Thru
 from hyperspace import graph as G
 from hyperspace import outputs as O
 from hyperspace.fx import FxState
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.view import SHAPE, ShapeState, shape_of
 
 moderngl = pytest.importorskip("moderngl")
@@ -72,7 +72,7 @@ def _rig(ctx, section, depth=4, frames=1, values=None):
 
 def _draw(ctx, r, s, hue, t):
     r.fx.state.values["colour.1"]["hue"] = hue
-    vs = [View(Switches(), (32, 24), target=_fbo(ctx, 32, 24)) for _ in range(2)]
+    vs = [OutputDraw(Switches(), (32, 24), target=_fbo(ctx, 32, 24)) for _ in range(2)]
     r.draw_outputs(s, 32, 24, 1.0, vs, t_now=t)
     assert ctx.error == "GL_NO_ERROR"
     return [_px(v.target)[12, 16, :3] for v in vs]
@@ -105,7 +105,7 @@ def test_read_shows_the_frame_at_frames_back_and_nothing_with_no_delay(ctx):
     r.ghost_of("hands.1").state.on = False
     r.wiring = _spec(section).wiring()
     r.fx.state.values["read.1"]["on"] = True
-    v = View(Switches(), (32, 24), target=_fbo(ctx, 32, 24))
+    v = OutputDraw(Switches(), (32, 24), target=_fbo(ctx, 32, 24))
     r.draw_outputs(_faces(), 32, 24, 1.0, [v], t_now=1.0)
     assert ctx.error == "GL_NO_ERROR"
     assert _px(v.target)[12, 16, :3].max() == 0
@@ -300,7 +300,7 @@ def test_the_slit_scan_example_shows_two_moments_across_the_frame(ctx):
     r, s = _rig(ctx, section, depth=8, values={"read": {"at": 2.0}, "line": {}})
     for i, h in enumerate(HUES):
         r.fx.state.values["colour.1"]["hue"] = h
-        v = View(Switches(), (64, 24), target=_fbo(ctx, 64, 24))
+        v = OutputDraw(Switches(), (64, 24), target=_fbo(ctx, 64, 24))
         r.draw_outputs(s, 64, 24, 1.0, [v], t_now=1.0 + i / 60)
     px = _px(v.target)
     left, right = px[12, 2, :3], px[12, 61, :3]

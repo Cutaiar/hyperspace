@@ -136,7 +136,7 @@ from hyperspace.loadable import LoadedPatch
 from hyperspace.media import ids as media_ids
 from hyperspace.media.channels import MediaState
 from hyperspace.media.source import FETCHING
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.params import build_registry
 from hyperspace.render import Renderer
 from hyperspace.routing import Bindings, Router
@@ -334,7 +334,7 @@ class Rig:
         self.media.close()
         self._home.cleanup()
 
-    def frame(self, views: list[View], logical: tuple[int, int], dpr: float) -> None:
+    def frame(self, views: list[OutputDraw], logical: tuple[int, int], dpr: float) -> None:
         """One frame in the app's order, LFOs and analyzer left out:
         hands → modulate → apply → integrate → draw."""
         self.t += DT
@@ -619,12 +619,12 @@ def _lays_hands(section: dict) -> bool:
                for w in section.get("wires", []))
 
 
-def state_views(slug: str, states, size, targets) -> list[View]:
+def state_views(slug: str, states, size, targets) -> list[OutputDraw]:
     """The rig's windows: every mute on (the states are wiring), but for a
     wired fixture's, whose picture and hands mutes are its state's."""
     if slug not in WIRED_FIXTURES:
-        return [View(Switches(), size, target=f) for f in targets]
-    return [View(Switches(picture=sw["scene"], hands=sw["hands"]), size, target=f)
+        return [OutputDraw(Switches(), size, target=f) for f in targets]
+    return [OutputDraw(Switches(picture=sw["scene"], hands=sw["hands"]), size, target=f)
             for f, (_, sw) in zip(targets, states)]
 
 

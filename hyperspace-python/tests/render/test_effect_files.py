@@ -71,11 +71,11 @@ def _spec(section):
 
 
 def _built(section):
-    from hyperspace.outputs import Switches, View
+    from hyperspace.outputs import OutputDraw, Switches
     from hyperspace.view import ViewState
 
     st = FxState()
-    views = [View(i, ViewState(), Switches()) for i in (1, 2)]
+    views = [OutputDraw(i, ViewState(), Switches()) for i in (1, 2)]
     return G.build_graph(views, G.read_graph(section, effects=set(st.specs)).wiring(),
                          effects=tuple(sorted(st.specs)),
                          generators=tuple(sorted(G.generators_of(st))))

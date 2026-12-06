@@ -392,7 +392,7 @@ def test_a_raising_view_falls_back_to_its_ground_and_the_rest_are_drawn(ctx, mon
         want = run(ctx, rig(ctx, dim=0.5), views(ctx, S_()))[0]
         r = rig(ctx, dim=0.5)
         vs = views(ctx, S_(), S_(), S_())
-        vs[1] = O.View(S_(), (W, H), target=_raiser())
+        vs[1] = O.OutputDraw(S_(), (W, H), target=_raiser())
         a, _, c = run(ctx, r, vs)
         assert vs[1].error == "output: RuntimeError: window gone"
         assert vs[0].error == vs[2].error == ""

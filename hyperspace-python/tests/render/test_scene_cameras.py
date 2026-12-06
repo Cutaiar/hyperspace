@@ -14,7 +14,7 @@ import pytest
 from hyperspace import app, fractal, geometry, ghost, poi, shapeframe
 from hyperspace import graph as G
 from hyperspace import world as worlds
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.render import Renderer, field_px_per_unit
 from hyperspace.view import (
     DEFAULT_CAMERA,
@@ -58,14 +58,14 @@ def _fbo(ctx, w, h):
 def _draw(ctx, s, section, n=2, r=None):
     r = Renderer(ctx) if r is None else r
     r.wiring = G.read_graph(section).wiring()
-    vs = [View(Switches(), SIZE, target=_fbo(ctx, *SIZE)) for _ in range(n)]
+    vs = [OutputDraw(Switches(), SIZE, target=_fbo(ctx, *SIZE)) for _ in range(n)]
     r.draw_outputs(s, *SIZE, 1.0, vs, t_now=2.0)
     assert ctx.error == "GL_NO_ERROR"
     return r
 
 
 def _graph(section, n=2):
-    return G.build_graph([View(Switches(), SIZE) for _ in range(n)],
+    return G.build_graph([OutputDraw(Switches(), SIZE) for _ in range(n)],
                          G.read_graph(section).wiring())
 
 

@@ -25,7 +25,7 @@ from hyperspace import patches
 from hyperspace.fx import FxState
 from hyperspace.media.channels import MediaState
 from hyperspace.media.frame import MediaFrame
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.view import SHAPE, ShapeState
 from tools.migration import fragments, slotids
 from tools.migration import graphmigrate as GM
@@ -386,7 +386,7 @@ def _migrated_dream(ctx, *, on=True, routes=(), source=None, value=0.125, frames
     r.fx.state.values["colour.1"].update({"on": True, "hue": 0.0, "saturation": 0.0,
                                        "value": value})
     for i in range(frames):
-        vs = [View(Switches(), (32, 24), target=_fbo(ctx, 32, 24)) for _ in range(2)]
+        vs = [OutputDraw(Switches(), (32, 24), target=_fbo(ctx, 32, 24)) for _ in range(2)]
         r.draw_outputs(s, 32, 24, 1.0, vs, t_now=1.0 + i / 60)
     return [_px(v.target)[12, 16] for v in vs]
 
@@ -742,7 +742,7 @@ def test_the_migrated_trail_is_the_old_pass(ctx, values):
     for i in range(N):
         a.i = b.i = i
         media.poll(DT, 2.0 + i * DT)
-        vs = [View(Switches(), (W, H), target=_fbo(ctx, W, H)) for _ in range(2)]
+        vs = [OutputDraw(Switches(), (W, H), target=_fbo(ctx, W, H)) for _ in range(2)]
         r.draw_outputs(s, W, H, 1.0, vs, t_now=2.0 + i * DT)
         assert ctx.error == "GL_NO_ERROR"
     got = _px(vs[1].target)[..., :3]          # (rows top first, as the pictures)

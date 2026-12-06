@@ -14,14 +14,14 @@ from support.faces_view import faces_view
 from support.media_render import RED, Still, _draw, _media, _renderer, _rgba
 
 from hyperspace import graph as G
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.view import SHAPE, ShapeState
 
 moderngl = pytest.importorskip("moderngl")
 
 
-def _view(**kw) -> View:
-    return View(Switches(**kw), (480, 320))
+def _view(**kw) -> OutputDraw:
+    return OutputDraw(Switches(**kw), (480, 320))
 
 
 def _faces(**kw):

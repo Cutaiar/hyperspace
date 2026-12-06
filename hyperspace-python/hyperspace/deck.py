@@ -72,7 +72,7 @@ from .learn import Learn
 from .library import DeckInstall, Marks, MetaMarks
 from .loadable import LoadedPatch
 from .media import channels as media_channels
-from .outputs import Offscreen, View, preview_size
+from .outputs import Offscreen, OutputDraw, preview_size
 from .params import MetaRegistry, Registry, build_registry, part_of, store_kind
 from .players import THERE, UNPLUGGED, Duty, Players
 from .pointer import Pointer, deck_number
@@ -1381,7 +1381,7 @@ class Fade:
         why = ""
         try:
             hand_over(self.on_air.renderer, r)
-            view = View(replace(switches, dim=1.0), WARM_SIZE, target=tgt.fit(WARM_SIZE),
+            view = OutputDraw(replace(switches, dim=1.0), WARM_SIZE, target=tgt.fit(WARM_SIZE),
                         viewport=(0, 0, *WARM_SIZE), samples=samples)
             r.draw_outputs(deck.view, w, h, dpr, [view])
             why = view.error or ""
@@ -1425,7 +1425,7 @@ class Fade:
         try:
             hand_over(self.on_air.renderer, r)
             size = draw_size(full, r.max_frame, False)
-            view = View(replace(switches, dim=1.0), size, target=tap.fit(size),
+            view = OutputDraw(replace(switches, dim=1.0), size, target=tap.fit(size),
                         viewport=(0, 0, *size))
             r.canvas_wanted = own
             r.draw_outputs(self.off_air.view, w, h, dpr, [view])
@@ -1441,7 +1441,7 @@ class Fade:
         panel_view.publish(r.canvas_tex if own else tap.tex, 0.0)
         return True
 
-    def draw(self, views: list[View], w: int, h: int, dpr: float,
+    def draw(self, views: list[OutputDraw], w: int, h: int, dpr: float,
              samples: int | None = None) -> bool:
         """Deck 2 onto a frame texture per view, at that view's size and
         through its switches at full dim; each view it drew then carries the
@@ -1459,7 +1459,7 @@ class Fade:
             while len(self.targets) < len(views):
                 self.targets.append(self.make_target(self.ctx))
             sizes = [draw_size(v.size, r.max_frame, True) for v in views]
-            drawn = [View(replace(v.switches, dim=1.0), sz, target=self.targets[i].fit(sz),
+            drawn = [OutputDraw(replace(v.switches, dim=1.0), sz, target=self.targets[i].fit(sz),
                           bg_alpha=v.bg_alpha, viewport=(0, 0, *sz),
                           samples=samples if i == 0 else None)
                      for i, (v, sz) in enumerate(zip(views, sizes, strict=True))]

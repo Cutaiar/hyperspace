@@ -22,7 +22,7 @@ import pytest
 from hyperspace import graph as G
 from hyperspace import graphview, loadable, ui_fx
 from hyperspace.headless import make_app
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from tools.migration import graphmigrate as M
 from tools.migration import loadables
 from tools.migration import oldsection as O
@@ -37,8 +37,8 @@ TODAY = [("shape.1", "scene.geometry"), ("scene", "output.all.image"),
          ("pattern.1", "shape.1.faces"), ("hands.1", "hands.1.layer.hands")]
 
 
-def _views(n: int = 2) -> list[View]:
-    return [View(Switches(), SIZE) for _ in range(n)]
+def _views(n: int = 2) -> list[OutputDraw]:
+    return [OutputDraw(Switches(), SIZE) for _ in range(n)]
 
 
 def _pairs(section: dict) -> list[tuple[str, str]]:

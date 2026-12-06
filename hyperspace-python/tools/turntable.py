@@ -9,7 +9,7 @@ share of face area the projection turns edge-on
 (geometry.edge_on_share). Two passes per plane: the other five planes at 0
 ("axis"), and at a fixed generic pose ("generic").
 
-The sweep goes through geometry.view_angles, as the renderer does, so a
+The sweep goes through geometry.drawn_angles, as the renderer does, so a
 3D shape (Shape.dims == 3) does not move at all: the W planes
 leave it alone. The default sweeps the 4D shapes.
 
@@ -113,7 +113,7 @@ def sheet(ctx, renderer, i: int, frames: int) -> Image.Image:
         for k in range(frames):
             ang = [0.0] * 6
             ang[p] = 2 * math.pi * k / frames
-            ratio = G.volume_ratio(G.project3(V, G.view_angles(i, ang)))
+            ratio = G.volume_ratio(G.project3(V, G.drawn_angles(i, ang)))
             s = ViewState(nodes={SHAPE: ShapeState.at(form=i, playing=False, faces=True, bright=1.2,
                                                       zoom=ZOOM)})
             s.ang, s.orientation = ang, orientation_of(YAW, PITCH)

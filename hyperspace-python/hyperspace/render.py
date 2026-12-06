@@ -1,7 +1,7 @@
 """moderngl renderer — port of the draw() pipeline of hyperspace.html.
 
 One camera: the CPU takes the shape to 3D
-(geometry.shape_world: per layer, world_points' rotate4, the 4D divide
+(geometry.shape_model: per layer, model_points' rotate4, the 4D divide
 and the turn of the shape's pose) and the vertex shaders take it to the clip
 through one shared 4×4, the eye (`u_vp`, geometry.eye_matrix, the scene's
 camera), after each copy's place in the shape's own frame (`in_inst`,
@@ -70,7 +70,7 @@ multiplies what is there — it draws nothing of its own, and at 1 it does
 not run.
 
 `Renderer.draw_outputs` shows that one frame on several outputs
-(`outputs.View`), each through its own mutes — the picture, the hands —
+(`outputs.OutputDraw`), each through its own mutes — the picture, the hands —
 and its own dim. The scene, the capture and the hands' layer run once a
 frame; each distinct picture an output shows once (its end, `Shown`);
 the picture, the hands over it and the dim once per output. `draw` is
@@ -185,10 +185,10 @@ from .media_tex import (
 from .outputs import (
     THUMB_PX,
     Handoff,
+    OutputDraw,
     Presenter,
     PreviewTextures,
     Switches,
-    View,
     capped,
     fit,
     thumb_size,
@@ -250,7 +250,7 @@ _UNSET = object()        # `_face_uniforms`: no media layer handed in
 
 # The camera path: the scene's vertices arrive in 3D — the
 # shape after the 4D tumble, the 4D divide and the turn of its pose
-# (geometry.shape_world) — and the vertex shaders place each copy (in_inst:
+# (geometry.shape_model) — and the vertex shaders place each copy (in_inst:
 # the point × the copy's scale + its centre, in the shape's own frame;
 # field.py) and take it to the clip through the rest of its world pose (u_model: its
 # scale and position, the world's offset on it) and the
@@ -2100,7 +2100,7 @@ class Renderer:
             raise RuntimeError("Renderer.draw: no framebuffer bound (call fbo.use())")
         vp = tuple(target.viewport)
         # one output: the default switches on the bound framebuffer
-        view = View(Switches(), (vp[2], vp[3]), target=target,
+        view = OutputDraw(Switches(), (vp[2], vp[3]), target=target,
                     bg_alpha=getattr(self, "bg_alpha", 1.0), viewport=vp)
         self.draw_outputs(s, w, h, dpr, [view], t_now)
         if view.exc is not None:
@@ -2108,7 +2108,7 @@ class Renderer:
             # were views — the frame finished, the dim ran, the target bound
             raise view.exc
 
-    def draw_outputs(self, s: ViewState, w: int, h: int, dpr: float, views: list[View],
+    def draw_outputs(self, s: ViewState, w: int, h: int, dpr: float, views: list[OutputDraw],
                      t_now: float | None = None) -> None:
         """One frame, a picture per output: `views[0]` is the
         first output — a framebuffer on this context; its rect sets the
@@ -2134,7 +2134,7 @@ class Renderer:
         once-a-frame passes included — binds `views[0].target` again with
         its rect and blending. `stats` says what ran.
 
-        Then each view's publishers (`View.publish`) are handed
+        Then each view's publishers (`OutputDraw.publish`) are handed
         its picture (`_publish`)."""
         if not views or views[0].target is None:
             raise RuntimeError("Renderer.draw_outputs: the first view needs a target "
@@ -2160,7 +2160,7 @@ class Renderer:
 
     # ---- the outputs published out ----
 
-    def _publish(self, views: list[View], t: float) -> None:
+    def _publish(self, views: list[OutputDraw], t: float) -> None:
         """Each view's publishers (media/publish.py) handed its picture, a
         texture of this context with GL's rows: a publish-only view's own
         target texture (an `outputs.Offscreen`'s), else a copy in its `tap`
@@ -2193,7 +2193,7 @@ class Renderer:
         if isinstance(stats, dict):
             stats["publish_errors"] = errors
 
-    def _published(self, v: View) -> moderngl.Texture | None:
+    def _published(self, v: OutputDraw) -> moderngl.Texture | None:
         """`v`'s picture as a texture (`_publish`), or None with none to give.
         A window's (output 1's or a presenter's) is its hand-off presented
         into its tap at the window's size under the render cap
@@ -2243,7 +2243,7 @@ class Renderer:
         return self._pass_timer().time(name)
 
     def _draw_frame(self, s: ViewState, w: int, h: int, dpr: float, t: float,
-                    views: list[View]) -> None:
+                    views: list[OutputDraw]) -> None:
         """draw_outputs()'s body: the frame's size under the
         render cap, the chain's clocks, then the render graph for these
         views — built from their switches, or the last frame's while they
@@ -2378,7 +2378,7 @@ class Renderer:
             target.use()
             self.ctx.viewport = vp
 
-    def _graph_for(self, views: list[View], s: ViewState | None = None) -> Graph:
+    def _graph_for(self, views: list[OutputDraw], s: ViewState | None = None) -> Graph:
         """The render graph for these views: the last one while their count
         and the wiring have not changed (`graph.graph_key`,
         `Renderer.wiring`), else one built from them (`graph.build_graph`;
@@ -2986,7 +2986,7 @@ class Renderer:
             got = cache[key] = self.ctx.sampler(repeat_x=False, repeat_y=False, filter=f)
         return got
 
-    def _compose(self, v: View, key: str | None, after: bool,
+    def _compose(self, v: OutputDraw, key: str | None, after: bool,
                  frames: dict[str, moderngl.Texture | None], failed: set[str],
                  size: tuple[int, int], readout: moderngl.Texture | None = None,
                  lay=None, blend: str = "over", ghost: Ghost | None = None,
@@ -3587,7 +3587,7 @@ class Renderer:
             ghosts.pop(name).release()
 
     @staticmethod
-    def _view_failed(v: View, what: str, e: Exception) -> None:
+    def _view_failed(v: OutputDraw, what: str, e: Exception) -> None:
         if not v.error:
             v.error, v.exc = f"{what}: {type(e).__name__}: {e}"[:160], e
 
@@ -4072,7 +4072,7 @@ class Renderer:
         for the one scene pass it wraps).
 
         The camera path: the CPU takes the shape to 3D
-        (`geometry.shape_world`), the GPU on to the clip through each
+        (`geometry.shape_model`), the GPU on to the clip through each
         copy's place in the shape's frame (its scale and centre: `_copies_of`,
         field.py), the shape's pose and the scene's camera (`camera`; None
         the current scene's, `camera_now`: `geometry.eye_matrix`). The

@@ -5,11 +5,11 @@ from imgui_bundle import imgui
 from imgui_bundle import imgui_node_editor as ed
 
 from hyperspace import devices, ui_graph
-from hyperspace.outputs import View
+from hyperspace.outputs import OutputDraw
 
 
 def views(*sw):
-    return [View(s, (640, 360)) for s in sw]
+    return [OutputDraw(s, (640, 360)) for s in sw]
 
 
 class FakeDevice(devices.Base):

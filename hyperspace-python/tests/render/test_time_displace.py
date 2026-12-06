@@ -26,7 +26,7 @@ from support.graph_faces import _faces, _fbo, _px
 from hyperspace import fx
 from hyperspace import graph as G
 from hyperspace.fx import FxState
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.render import Renderer
 from hyperspace.view import DelayState
 
@@ -83,7 +83,7 @@ def _run(ctx, fx_dir: Path, at: float, depth: float):
     s.nodes["delay.1"] = DelayState(depth=32, frames=1)
     for i in range(FRAMES):
         v["colour.1"]["hue"] = (i * 0.013) % 1.0          # a slow sweep: no hue wraps between frames
-        views = [View(Switches(), SIZE, target=_fbo(ctx, *SIZE)) for _ in range(2)]
+        views = [OutputDraw(Switches(), SIZE, target=_fbo(ctx, *SIZE)) for _ in range(2)]
         r.draw_outputs(s, *SIZE, 1.0, views, t_now=1.0 + i / HZ)
         assert ctx.error == "GL_NO_ERROR"
     got = r.delay_pair("delay.1").stack.read()

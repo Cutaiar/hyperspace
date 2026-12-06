@@ -30,7 +30,7 @@ from support.media_render import (
 from hyperspace import graph as G
 from hyperspace.media import channels
 from hyperspace.media.frame import MediaFrame
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.view import SHAPE, CompositeState, ShapeState
 
 BLUE = (0, 0, 255)
@@ -337,7 +337,7 @@ def test_a_real_syphon_frame_samples_through_the_fit_pass(ctx):
         m.channels["e"].fit = 2
         r = _renderer(gctx, m, pairs=[("channel.e", "output.1.image")])
         out = gctx.framebuffer(color_attachments=[gctx.renderbuffer((32, 32), 4)])
-        vs = [View(Switches(), (32, 32), target=out)]
+        vs = [OutputDraw(Switches(), (32, 32), target=out)]
         errors = []
         for k_ in range(3):
             srv.publish_frame_texture(tex.glo, size=(w, h))
@@ -527,8 +527,8 @@ def test_a_channel_wired_to_an_output_fills_it(ctx):
     m.channels["c"].fit = 2                                  # stretch: fills
     r = _renderer(ctx, m, pairs=[("channel.c", "output.1.image")])
     size = (96, 64)
-    vs = [View(Switches(), size, target=_fbo(ctx, *size)),
-          View(Switches(), size, target=_fbo(ctx, *size))]
+    vs = [OutputDraw(Switches(), size, target=_fbo(ctx, *size)),
+          OutputDraw(Switches(), size, target=_fbo(ctx, *size))]
     one, two = _draw(ctx, r, _shape(), views=vs, frames=2)
     assert (one[..., :3] == RED).all()
     assert not (two[..., :3] == RED).all(axis=-1).any()     # the shape on black

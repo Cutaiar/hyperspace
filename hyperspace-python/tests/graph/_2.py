@@ -5,15 +5,15 @@ from __future__ import annotations
 from support.modulator_wiring import make_app
 
 from hyperspace import graph as G
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 
 
 def _names(g: G.Graph) -> list[str]:
     return [n.name for n in g.order]
 
 
-def _view(**kw) -> View:
-    return View(Switches(**kw), (480, 320))
+def _view(**kw) -> OutputDraw:
+    return OutputDraw(Switches(**kw), (480, 320))
 
 
 def _effects(g: G.Graph, end: str) -> list[G.Effect]:

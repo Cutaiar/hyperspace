@@ -13,7 +13,7 @@ from support.graph_wired import wired
 
 from hyperspace import graph as G
 from hyperspace.fx import FxState
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 
 RUN = ("frame", "fx.image")
 ACID2 = {"kind": "effect", "file": "acid", "instance": 2}
@@ -76,7 +76,7 @@ def _built(g, name):
     ({"kind": "cut"}, "cut.1", "cut.1.image", "cut.1", G.CutNode, "wire its image"),
 ])
 def test_an_unreached_node_is_never_built_or_run(node, name, port, pin, kind, dormant, request):
-    vs = [View(Switches(), (64, 48)) for _ in range(2)]
+    vs = [OutputDraw(Switches(), (64, 48)) for _ in range(2)]
     fed = port.removeprefix(name + ".")
 
     def graph_of(*pairs):
@@ -141,7 +141,7 @@ def test_a_generator_placed_alone_draws_and_every_reader_agrees_it_runs_unfed(ct
                                   nodes=[{"kind": "effect", "file": name[:-2]}]),
                             effects=set(specs))
         assert spec.notes == ()
-        g = G.build_graph([View(Switches(), (64, 48)) for _ in range(2)],
+        g = G.build_graph([OutputDraw(Switches(), (64, 48)) for _ in range(2)],
                           spec.wiring(), (name,))
         pic = G.picture_of(name)
         if name in generators:

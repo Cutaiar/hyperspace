@@ -138,12 +138,12 @@ from .outputs import (
     CanvasTap,
     Handoff,
     Offscreen,
+    OutputDraw,
     Presenter,
     Preview,
     Root,
     Slot,
     Switches,
-    View,
     fit,
     register_canvas,
 )
@@ -1054,7 +1054,7 @@ def _bands(audio) -> tuple[float, ...]:
         return ()
 
 
-def _also_handoff(sl: Slot, v: View, also: Also, first: Slot, frame_tex, frame_size) -> Handoff | None:
+def _also_handoff(sl: Slot, v: OutputDraw, also: Also, first: Slot, frame_tex, frame_size) -> Handoff | None:
     """What a further display of `sl` is given: the same picture, in its own window's
     shape, with its own flips. Output 1's picture is whole on the frame target with its first
     display's flips in it, so the rest is what's left to undo; opaque, as overlay is that
@@ -1105,7 +1105,7 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
 
     1. the root's context current; the stranded-target check; the handover,
        if the pacing window should change (`Pacer.choose`);
-    2. a `View` per output — output 1 on the root's frame target (`Root.frame`,
+    2. an `OutputDraw` per output — output 1 on the root's frame target (`Root.frame`,
        at its window's framebuffer size, or the last known with no window),
        each later one with its presenter and its framebuffer's size, or
        a publish-only one on its offscreen target at the render
@@ -1123,7 +1123,7 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
     6. the root's context current, whatever happened.
 
     **A window swaps only a whole picture it was just given.** A draw that raises, a
-    view that caught a draw's error (`View.exc`: its target is half-drawn, or its
+    view that caught a draw's error (`OutputDraw.exc`: its target is half-drawn, or its
     ground), or a present that raises leaves it on its last frame, as `frame` promises;
     the slot's `error` says why. With nothing swapped the timer paces (`Pacer`).
 
@@ -1203,7 +1203,7 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
         target = root.frame.fit((fbw, fbh))
         target.use()
         ctx.viewport = (0, 0, fbw, fbh)
-        views = [View(first.switches, (fbw, fbh), target=target,
+        views = [OutputDraw(first.switches, (fbw, fbh), target=target,
                       bg_alpha=getattr(renderer, "bg_alpha", 1.0), viewport=(0, 0, fbw, fbh),
                       publish=pubs, tap=tap, samples=FRAME_SAMPLES)]
         shown = [(first, views[0])] if first in presented else []   # (slot, view): the windows
@@ -1211,12 +1211,12 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
         for sl in slots[1:]:
             if sl in presented:
                 sl.size = tuple(int(v) for v in glfw.get_framebuffer_size(sl.win))
-                views.append(View(sl.switches, sl.size, presenter=sl.presenter,
+                views.append(OutputDraw(sl.switches, sl.size, presenter=sl.presenter,
                                   publish=sl.publishers, tap=sl.tap))
                 shown.append((sl, views[-1]))
             elif sl in offscreen:
                 sl.size = (int(pub_size[0]), int(pub_size[1]))
-                views.append(View(sl.switches, sl.size, target=sl.offscreen.fit(sl.size),
+                views.append(OutputDraw(sl.switches, sl.size, target=sl.offscreen.fit(sl.size),
                                   publish=sl.publishers))
         if fade is not None:
             fade.begin_frame()

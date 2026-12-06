@@ -90,9 +90,9 @@ def _rig(ctx, section=DREAM, source=None, values=None):
 
 
 def _draw(ctx, r, t, size=(32, 24)):
-    from hyperspace.outputs import Switches, View
+    from hyperspace.outputs import OutputDraw, Switches
 
-    v = View(Switches(), size, target=_fbo(ctx, *size))
+    v = OutputDraw(Switches(), size, target=_fbo(ctx, *size))
     r.draw_outputs(_faces(), *size, 1.0, [v], t_now=t)
     assert ctx.error == "GL_NO_ERROR"
     return _px(v.target)[size[1] // 2, size[0] // 2]

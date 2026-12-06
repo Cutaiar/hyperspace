@@ -141,8 +141,8 @@ def compose(ctx) -> Path:
     y = pad + 34
     for label, sw in rows:
         r = renderer(ctx)
-        glass = O.View(sw, (FW, FH), target=target(ctx, (FW, FH)))
-        proj = O.View(O.Switches(picture=sw.picture, hands=sw.hands, dim=0.6), (side, side),
+        glass = O.OutputDraw(sw, (FW, FH), target=target(ctx, (FW, FH)))
+        proj = O.OutputDraw(O.Switches(picture=sw.picture, hands=sw.hands, dim=0.6), (side, side),
                       target=target(ctx, (side, side)))
         frames(ctx, r, [glass, proj])
         d.text((pad, y), f"{label}:  output 1 'glass' {FW}×{FH}", fill=INK, font=small)
@@ -180,7 +180,7 @@ def eight(ctx) -> Path:
     small, title = _font(14), _font(17)
     r = renderer(ctx, effects=("warp", "kaleido"))
     wire(r, *EIGHT)
-    views = [O.View(O.Switches(), (FW, FH), target=target(ctx, (FW, FH))) for _ in EIGHT]
+    views = [O.OutputDraw(O.Switches(), (FW, FH), target=target(ctx, (FW, FH))) for _ in EIGHT]
     frames(ctx, r, views)
     sheet = Image.new("RGB", (pad + 4 * (tw + pad), 34 + 2 * (head + th + pad) + 28), BG)
     d = ImageDraw.Draw(sheet)
@@ -203,8 +203,8 @@ def through(ctx) -> Path:
     pad, head = 14, 26
     small, title = _font(14), _font(17)
     r = renderer(ctx, effects=("warp", "kaleido"), guide=1)
-    glass = O.View(O.Switches(), (FW, FH), target=target(ctx, (FW, FH)))
-    proj = O.View(O.Switches(), (FW, FH), target=target(ctx, (FW, FH)))
+    glass = O.OutputDraw(O.Switches(), (FW, FH), target=target(ctx, (FW, FH)))
+    proj = O.OutputDraw(O.Switches(), (FW, FH), target=target(ctx, (FW, FH)))
     wire(r, M.Shows(), M.Shows(through=True))
     frames(ctx, r, [glass, proj])
     sheet = Image.new("RGB", (pad + 2 * (FW + pad), 34 + head + FH + 40), BG)
@@ -247,8 +247,8 @@ def style(ctx, name: str = "CAGE") -> Path:
     r.hands_router = router
     r.ghost_of("hands.1").state.tethers = True
     r.ghost_of("hands.1").state.style = G.STYLES.index(name)
-    glass = O.View(O.Switches(), (FW, FH), target=target(ctx, (FW, FH)))
-    proj = O.View(O.Switches(), (FW, FH), target=target(ctx, (FW, FH)))
+    glass = O.OutputDraw(O.Switches(), (FW, FH), target=target(ctx, (FW, FH)))
+    proj = O.OutputDraw(O.Switches(), (FW, FH), target=target(ctx, (FW, FH)))
     wire(r, M.Shows(), M.Shows(through=True))
     frames(ctx, r, [glass, proj])
     sheet = Image.new("RGB", (pad + 2 * (FW + pad), 34 + head + FH + 40), BG)
@@ -301,7 +301,7 @@ def timing(ctx, n: int = 120) -> Path:
     for label, sws in cases:
         r = renderer(ctx, effects=("warp", "kaleido"))
         wire(r, *sws)
-        views = [O.View(O.Switches(), size, target=fb(4 if k == 0 else 0))
+        views = [O.OutputDraw(O.Switches(), size, target=fb(4 if k == 0 else 0))
                  for k in range(len(sws))]
         s = view_state()
         times = []

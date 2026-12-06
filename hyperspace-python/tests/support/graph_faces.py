@@ -11,7 +11,7 @@ import pytest
 from hyperspace import graph as G
 from hyperspace.media.channels import MediaState
 from hyperspace.media.frame import MediaFrame
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.view import SHAPE, ShapeState
 from support.faces_view import faces_view
 
@@ -112,7 +112,7 @@ def _renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values=None):
 
 
 def _draw(ctx, r, s, size=(160, 120), views=None, frames=1):
-    vs = views or [View(Switches(), size, target=_fbo(ctx, *size))]
+    vs = views or [OutputDraw(Switches(), size, target=_fbo(ctx, *size))]
     for k in range(frames):
         r.draw_outputs(s, *size, 1.0, vs, t_now=2.0 + k / 60)
     assert ctx.error == "GL_NO_ERROR"

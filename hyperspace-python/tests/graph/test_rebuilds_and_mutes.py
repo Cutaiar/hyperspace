@@ -15,7 +15,7 @@ from wiredframe import Shows, Thru, graph, wire_switches
 
 from hyperspace import graph as G
 from hyperspace import graphview
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.view import ResizeState
 
 from ._2 import _end, _names, _run_of, _view
@@ -29,12 +29,12 @@ CHANNEL_OUT = [("channel.a", "resize.1.image"), ("resize.1", "output.2.image")]
 def test_the_graph_key_is_the_window_count_and_nothing_else():
     """A window's mutes, size and look are read when
     its nodes run — the key is how many windows there are."""
-    a = View(S(), (10, 10))
-    b = View(S(picture=False, hands=False), (999, 5), viewport=(1, 2, 3, 4), bg_alpha=0.0,
+    a = OutputDraw(S(), (10, 10))
+    b = OutputDraw(S(picture=False, hands=False), (999, 5), viewport=(1, 2, 3, 4), bg_alpha=0.0,
              presenter=object())
     assert G.graph_key([a]) == G.graph_key([b]) == (1,)
     assert G.graph_key([a, b]) == (2,)
-    assert G.graph_key([View(S(dim=0.2, flip_x=True, flip_y=True), (1, 1))]) == G.graph_key([a])
+    assert G.graph_key([OutputDraw(S(dim=0.2, flip_x=True, flip_y=True), (1, 1))]) == G.graph_key([a])
     assert G.graph_key([]) == (0,)
 
 
@@ -149,7 +149,7 @@ def test_a_mute_toggle_or_value_reuses_the_graph_and_a_new_wiring_rebuilds_it(ct
     r._graph_for = spy
     s = _faces(nodes={"resize.1": ResizeState(size=2)})
     size = (64, 64)
-    vs = [View(Switches(), size, target=_fbo(ctx, *size)) for _ in range(2)]
+    vs = [OutputDraw(Switches(), size, target=_fbo(ctx, *size)) for _ in range(2)]
     outs = []
     for k in range(5):
         if k == 4:
@@ -256,6 +256,6 @@ def test_a_hands_mute_strips_only_the_chain_that_window_alone_reads():
     nodes = [{"kind": "composite"}, {"kind": "layer"}]
     for keys in (None, ["composite.1"], ["hands.1.layer"], ["composite.1", "hands.1.layer"]):
         spec = G.read_graph(_section(keys, wires, nodes))
-        g = G.build_graph([View(Switches(), (64, 48))], spec.wiring())
+        g = G.build_graph([OutputDraw(Switches(), (64, 48))], spec.wiring())
         (comp,) = [n for n in g.order if isinstance(n, G.Composite)]
         assert comp.mute_hands == (0,), keys

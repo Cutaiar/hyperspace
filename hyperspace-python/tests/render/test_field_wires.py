@@ -50,7 +50,7 @@ FIELD_INTO = {"tofield": [("pattern.1", "tofield.1.slot.1.image")],
 def test_a_depth_changed_alone_reaches_the_picture(ctx):
     """A wiring that differs only in a wire's depth draws the new depth on the
     next frame."""
-    from hyperspace.outputs import Switches, View
+    from hyperspace.outputs import OutputDraw, Switches
     from hyperspace.render import Renderer
 
     def section(d):
@@ -60,7 +60,7 @@ def test_a_depth_changed_alone_reaches_the_picture(ctx):
     r.ghost_of("hands.1").state.on = False
     r.fx.state.values["line.1"].update(on=True, angle=0.0)
     r.fx.state.values["wave.1"].update(on=True, amount=0.0, waves=2.0)
-    vs = [View(Switches(), (160, 120), target=_fbo(ctx, 160, 120))]
+    vs = [OutputDraw(Switches(), (160, 120), target=_fbo(ctx, 160, 120))]
 
     def draw(d):
         r.wiring = spec_of(section(d)).wiring()

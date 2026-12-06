@@ -1,6 +1,6 @@
 """Helpers the graph frame tests share with other test modules."""
 
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 
 SIZE = (240, 150)
 
@@ -18,4 +18,4 @@ def wired(*pairs, nodes=()):
 
 
 def views(n=2, **sw):
-    return [View(Switches(**sw), SIZE) for _ in range(n)]
+    return [OutputDraw(Switches(**sw), SIZE) for _ in range(n)]

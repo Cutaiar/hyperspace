@@ -15,7 +15,7 @@ from support.graph_wired import wired
 from hyperspace import graph as G
 from hyperspace import graphview
 from hyperspace.media.frame import MediaFrame
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.view import ResizeState
 
 
@@ -114,7 +114,7 @@ def _wired_renderer(ctx, media, pairs, nodes, instances=None, values=None):
 
 
 def _views(ctx, size, n=2):
-    return [View(Switches(), size, target=_fbo(ctx, *size)) for _ in range(n)]
+    return [OutputDraw(Switches(), size, target=_fbo(ctx, *size)) for _ in range(n)]
 
 
 def _written(r, name):
@@ -190,8 +190,8 @@ def test_the_feedback_starter_draws_and_its_trail_fades_to_clear(ctx):
     r = _renderer(ctx, None, FB_PAIRS, FB_NODES, None, FB_VALUES)
     add = _renderer(ctx, None, FB_PAIRS, [{"kind": "composite", "blend": "add"}, FB_NODES[1]],
                     None, FB_VALUES)
-    vs = [View(Switches(), size, target=_fbo(ctx, *size))]
-    va = [View(Switches(), size, target=_fbo(ctx, *size))]
+    vs = [OutputDraw(Switches(), size, target=_fbo(ctx, *size))]
+    va = [OutputDraw(Switches(), size, target=_fbo(ctx, *size))]
     (first,) = _delay_frame(ctx, r, _faces(), vs, size, 0)
     assert int(first[..., :3].max()) > 0 and "fade.1.slot.1" in r.stats["effects"]
     for k in range(1, 8):                                   # (on the opaque ground, a window's)
@@ -201,7 +201,7 @@ def test_the_feedback_starter_draws_and_its_trail_fades_to_clear(ctx):
     assert (over[..., :3] == 255).mean() < (piled[..., :3] == 255).mean()  # fewer burnt pixels
     r = _renderer(ctx, None, FB_PAIRS, FB_NODES, None, FB_VALUES)
     r.bg_alpha = 0.0                                        # the see-through ground (cut through)
-    vs = [View(Switches(), size, target=_fbo(ctx, *size))]
+    vs = [OutputDraw(Switches(), size, target=_fbo(ctx, *size))]
     for k in range(8):
         _delay_frame(ctx, r, _faces(), vs, size, k)
     rgb, alpha = [], []
@@ -223,7 +223,7 @@ def test_the_feedback_starter_draws_and_its_trail_fades_to_clear(ctx):
     pairs = [("channel.a", "composite.1.over"), ("composite.1", "output.1.image"), *LOOP]
     r = _renderer(ctx, _media(a=still), pairs, FB_NODES, None, FB_VALUES)
     r.bg_alpha = 0.0
-    vs = [View(Switches(), size, target=_fbo(ctx, *size))]
+    vs = [OutputDraw(Switches(), size, target=_fbo(ctx, *size))]
     for k in range(4):
         _delay_frame(ctx, r, _empty(), vs, size, k)
     still.f = MediaFrame(np.zeros((8, 16, 4), np.uint8), 1.0, 4)   # the still gone: clear

@@ -105,7 +105,7 @@ def test_a_depth_aware_layer_goes_behind_a_nearer_shape(ctx):
     # the scene drawn multisampled: the depth resolves, the shape nearer than
     # the far plane, the ground at it
     r = _rig(ctx, {"laid": "depth"}, BEHIND)
-    v = O.View(S(), (W, H), target=fbo(ctx, samples=4))
+    v = O.OutputDraw(S(), (W, H), target=fbo(ctx, samples=4))
     _draw(ctx, r, [v], frames=2)
     d = np.frombuffer(r.scene_pass_of("scene").target.depth_texture().read(), dtype="f4")
     assert r.scene_pass_of("scene").target._msaa is not None and d.max() == 1.0 and d.min() < 0.999

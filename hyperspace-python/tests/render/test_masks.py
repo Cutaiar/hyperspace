@@ -19,7 +19,7 @@ from support.media_render import _draw, _rgba, _shape
 
 from hyperspace import graph as G
 from hyperspace import media_tex, view
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.view import SHAPE, MatteState, ShapeState, ViewState
 
 moderngl = pytest.importorskip("moderngl")
@@ -126,7 +126,7 @@ def _cut_frame(ctx, wires, nodes, delay=False):
         s.nodes["delay.1"] = DelayState(depth=4)
     out = None
     for k in range(3):
-        vs = [View(Switches(), (CW, CH), target=_fbo(ctx, CW, CH)) for _ in range(2)]
+        vs = [OutputDraw(Switches(), (CW, CH), target=_fbo(ctx, CW, CH)) for _ in range(2)]
         r.draw_outputs(s, CW, CH, 1.0, vs, t_now=2.0 + k / 60)
         out = _px(vs[0].target)
     return out

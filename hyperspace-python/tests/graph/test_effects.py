@@ -15,7 +15,7 @@ from support.outputs import H, W, fbo, rig, run, views, wviews
 from wiredframe import Thru
 
 from hyperspace import graph as G
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.view import SHAPE, ShapeState
 
 from ._2 import _count, _effects, _end
@@ -371,8 +371,8 @@ def test_an_effect_branch_read_at_two_sizes_is_made_once_each_and_does_not_leak(
              ("acid.2.slot.1", "output.2.image")]
     r = _renderer(ctx, _media(a=Still(_rgba(16, 9, RED, right=BLUE))), pairs,
                   [_instance("acid", 2)], {"acid": 2}, {"acid.2": {"on": True, "mix": 1.0}})
-    vs = [View(Switches(), size, target=_fbo(ctx, *size)),
-          View(Switches(), size, target=_fbo(ctx, *size))]
+    vs = [OutputDraw(Switches(), size, target=_fbo(ctx, *size)),
+          OutputDraw(Switches(), size, target=_fbo(ctx, *size))]
     s = _faces()
     counts = []
     for k in range(110):
