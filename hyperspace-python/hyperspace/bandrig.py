@@ -27,8 +27,8 @@ LOOK = "full-band"
 FOLDER = "live-band"
 NOTE = ("A band on a Scarlett 18i20 and a backing track on BlackHole 16: an analyzer per "
         "microphone. Spawn this group once; the look reads the analyzers by id. Input 8 is free.")
-REHEARSE_NOTE = ("The band as FL Studio plays it, one BlackHole 16ch: stereo inserts on channel pairs, "
-                 "bass mono, an analyzer per insert. Same ids as the Scarlett group, so the look "
+REHEARSE_NOTE = ("The band as FL Studio plays it, one BlackHole 16ch: every insert on a stereo pair, "
+                 "an analyzer per insert. Same ids as the Scarlett group, so the look "
                  "reads them unchanged. Run tools/band_rig.py --sheet for FL's routing.")
 LOOK_NOTE = ("Each player drives a part of the shape of their own. Drums: kick is size, snare "
              "spins it and flashes the faces, the room tilts it. Bass: the three W turns. "
@@ -49,15 +49,16 @@ class Mic:
 
 FACES = {"scarlett": "Scarlett 18i20", "fl": "BlackHole 16ch"}
 
-# the software rehearsal: FL Studio's mixer inserts on one BlackHole 16ch, a
-# stereo insert tapped on both sides (each at half gain, summed to mono) and a
-# mono one on its channel. The room's stereo insert is the two room mics
+# the software rehearsal: FL Studio's mixer inserts on one BlackHole 16ch, each
+# on an aligned stereo pair. A pair is tapped on both sides (each at half gain,
+# summed to mono); the room's pair and the backing tracks' two pairs carry two
+# hard-panned inserts, one analyzer a side
 REHEARSE_ROLE = "bh"
 REHEARSE_TAIL = " (BlackHole)"
 REHEARSAL: dict[str, tuple[int, ...]] = {
-    "kick": (1, 2), "snare": (3, 4), "room-l": (5,), "room-r": (6,), "bass": (7,),
-    "gtr": (8, 9), "vox": (10, 11),
-    "fl-mix": (12,), "fl-drums": (13,), "fl-bass": (14,), "fl-lead": (15,),
+    "kick": (1, 2), "snare": (3, 4), "room-l": (5,), "room-r": (6,), "bass": (7, 8),
+    "gtr": (9, 10), "vox": (11, 12),
+    "fl-mix": (13,), "fl-drums": (14,), "fl-bass": (15,), "fl-lead": (16,),
 }
 
 # a section of the band: its name and its analyzers

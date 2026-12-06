@@ -83,10 +83,10 @@ def write_look(root: Path, doc: dict, force: bool) -> str:
 def sheet() -> None:
     """FL Studio's side of the rehearsal: each mixer insert's BlackHole output, from `REHEARSAL`."""
     print(f"{'analyzer':10} {'FL mixer insert sends':36} BlackHole 16ch")
-    sends = {"kick": "kick (stereo)", "snare": "snare (stereo)", "room-l": "room (stereo), left",
-             "room-r": "room (stereo), right", "bass": "bass (mono)", "gtr": "guitar (stereo)",
-             "vox": "vocals (stereo)", "fl-mix": "master / backing sum", "fl-drums": "backing drums",
-             "fl-bass": "backing bass", "fl-lead": "backing lead"}
+    sends = {"kick": "kick (stereo)", "snare": "snare (stereo)", "room-l": "room pair 5-6, hard left",
+             "room-r": "room pair 5-6, hard right", "bass": "bass (stereo)", "gtr": "guitar (stereo)",
+             "vox": "vocals (stereo)", "fl-mix": "pair 13-14, backing sum, hard left", "fl-drums": "pair 13-14, backing drums, hard right",
+             "fl-bass": "pair 15-16, backing bass, hard left", "fl-lead": "pair 15-16, backing lead, hard right"}
     for m in bandrig.MICS:
         print(f"{m.ident:10} {sends[m.ident]:36} {', '.join(map(str, bandrig.REHEARSAL[m.ident]))}")
 

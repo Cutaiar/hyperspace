@@ -81,12 +81,12 @@ def test_the_rehearsal_listens_to_one_blackhole_and_stereo_inserts_sum_to_unity(
                        "channels": 0, "rate": 0}
     by = {d["role"]: d for d in devs[1:]}
     assert {d["source"] for d in by.values()} == {"bh"} and set(by) == {m.ident for m in bandrig.MICS}
-    assert by["bass"]["taps"] == [[7, 1.0]], "bass is mono"
-    for who in ("kick", "snare", "gtr", "vox"):
+    for who in ("kick", "snare", "bass", "gtr", "vox"):
         assert [c for c, _ in by[who]["taps"]] == list(bandrig.REHEARSAL[who]) and len(by[who]["taps"]) == 2
         assert sum(g for _, g in by[who]["taps"]) == pytest.approx(1.0)
     taken = [c for chans in bandrig.REHEARSAL.values() for c in chans]
     assert len(taken) == len(set(taken)) and max(taken) <= 16, "no insert shares a channel"
+    assert all(c % 2 == 1 for chans in bandrig.REHEARSAL.values() if len(chans) == 2 for c in chans[:1]), "a pair is aligned"
     assert bandrig.group_doc(rehearse=True)["name"] != bandrig.group_doc()["name"]
 
 
