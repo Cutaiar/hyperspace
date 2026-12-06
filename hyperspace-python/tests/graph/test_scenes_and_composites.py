@@ -4,6 +4,7 @@ by its entry's `laid`."""
 
 from __future__ import annotations
 
+import frame_runs
 import numpy as np
 import pytest
 from support.black_is_clear import Still, _media, _renderer, _section
@@ -16,14 +17,10 @@ from support.media_render import Switches, View, _fbo
 from support.media_render import _draw as media_draw
 from support.media_render import _rgba as media_rgba
 from support.outputs import H, W, rig, run, views
-from support.outputs import wired as wired_over
-from wiredframe import Shows, Thru, wire_switches, wiring
 
 from hyperspace import graph as G
 from hyperspace import view
 from hyperspace.view import SHAPE, CompositeState, ShapeState
-from tools.migration import oldsection as O
-from tools.migration.graphmigrate import wired_wiring
 
 from ._4 import NEAR_Z, cloud_draw, cloud_view, clouded, project, registry, wired_renderer
 
@@ -340,21 +337,22 @@ def test_a_hands_composite_wired_into_an_output_is_laid_as_its_picture(ctx):
     """A wire into `output.<n>.hands` from a node that is not a hands' layer
     (a composite: the scene with the hands laid on) is laid through the
     node, its own picture, not hands 1's Ghost, onto the output's ground;
-    a presenter's hand-off carries that picture. The history is refused
-    there (it paints into what reads it: there is no picture to lay).
-    A hands wire on a through output replaces the switch hands: its picture
-    becomes the end the hands were laid onto and the wired layer alone is laid
-    over, so the hands are never drawn twice and the wire is never dropped."""
+    a presenter's hand-off carries that picture. The hands layer wired into
+    two outputs' hands, one showing the run's picture and one ground, is
+    laid on each once over that picture: the hands are never drawn twice."""
 
-    spec = O.read({"nodes": [{"kind": "composite"}],
-                   "wires": _wires(("scene", "composite.1.under"),
-                                         ("hands", "composite.1.over"),
-                                         ("composite.1", "output.2.hands"))})
-    assert spec.notes == ()
+    sec = frame_runs.over(frame_runs.section(), ("scene", "composite.1.under"),
+                          ("hands.1.layer", "composite.1.over"),
+                          ("composite.1", "output.2.hands"), ("ground", "output.2.image"),
+                          ("ground", "output.2.guide"), nodes=[{"kind": "composite"}])
+    import _eq  # TEMP-EQ
+    import old_wiredframe as OW  # TEMP-EQ
+
+    from tools.migration import oldsection as O  # TEMP-EQ
+    from tools.migration.graphmigrate import Shows as MS  # TEMP-EQ
+    _eq.same(OW.wiring(O.read({"nodes": [{"kind": "composite"}], "wires": _wires(("scene", "composite.1.under"), ("hands", "composite.1.over"), ("composite.1", "output.2.hands"))}), MS(), MS(scene=False, hands=False)), sec)  # TEMP-EQ
     r = rig(ctx, effects=())
-    # (output 2's state, the scene and its hands off with the wire into its
-    # hands kept, is its wiring; a mute would ignore the wire)
-    r.wiring = wired_wiring(wiring(spec, Shows(), Shows(picture=False, hands=False)))
+    r.wiring = G.read_graph(sec).wiring()
     a, b = run(ctx, r, views(ctx, S(), S()), frames=2)
     comp = r._graph.nodes["composite.1"]
     assert r._graph.nodes["output.2"].inputs["hands"] is comp
@@ -366,14 +364,17 @@ def test_a_hands_composite_wired_into_an_output_is_laid_as_its_picture(ctx):
     run(ctx, r, [views(ctx, S())[0], pv], frames=1)
     assert pv.handoff.hands is not None and pv.handoff.hands is not r.ghost_of("hands.1").tex
     assert pv.handoff.hands is r._frames["composite.1"][0]
-    assert O.read({"wires": _wires(("history", "output.1.hands"))}).notes[0].endswith(
-        "wire it into the output's image, or an effect after it over")
 
-    section = {"wires": _wires(("hands", "output.2.hands"), ("hands", "output.3.hands"))}
     r = rig(ctx, effects=("warp.1",))
-    r.wiring = wired_wiring(wired_over(r, section))  # (warp's run with it)
-    vs = views(ctx, *wire_switches(r, S(), Thru(), Thru(picture=False)))
-    g = G.build_graph([View(s, (10, 10)) for s in (S(), S(), S())], wired_wiring(r.wiring),
+    sec = frame_runs.over(frame_runs.section("warp.1"), ("hands.1.layer", "output.2.hands"),
+                          ("hands.1.layer", "output.3.hands"), ("ground", "output.3.image"))
+    r.wiring = G.read_graph(sec).wiring()
+    vs = views(ctx, S(), S(), S())
+    import _eq  # TEMP-EQ
+    import old_wiredframe as OW  # TEMP-EQ
+    from old_outputs import wired as wired_over  # TEMP-EQ
+    _rr = rig(ctx, effects=("warp.1",)); _rr.wiring = _eq._wiring(wired_over(_rr, {"wires": _wires(("hands", "output.2.hands"), ("hands", "output.3.hands"))})); OW.wire_switches(_rr, S(), OW.Thru(), OW.Thru(scene=False)); _eq.same(_rr.wiring, r.wiring)  # TEMP-EQ
+    g = G.build_graph([View(s, (10, 10)) for s in (S(), S(), S())], r.wiring,
                       effects=("warp.1",))
     o2, o3 = g.nodes["output.2"], g.nodes["output.3"]
     assert (o2.inputs["image"] is g.nodes["shown(warp.1)"]

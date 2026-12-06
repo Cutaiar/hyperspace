@@ -105,6 +105,68 @@ def over(sec: dict, *pairs: tuple[str, str], nodes: tuple[dict, ...] | list[dict
     return {**sec, "nodes": [*(sec.get("nodes") or []), *nodes], "wires": wires}
 
 
+def cameras(sec: dict) -> dict:
+    """Wired section `sec` with each of its scenes seen through its own
+    camera — `scene` through `camera.1`, `scene.<n>` through `camera.<n>`:
+    the camera's entry, and its wire into the scene's `camera` ahead of the
+    scene's first geometry wire — unless the scene has a camera wired."""
+    found: set[int] = set()
+    for e in sec.get("nodes") or []:
+        if e.get("kind") == "scene":
+            found.add(e.get("instance", 1))
+    for w in sec.get("wires") or []:
+        for end in (w["from"], w["to"].rpartition(".")[0]):
+            head = end.rpartition(".")[0] if end.endswith((".cover", ".depth")) else end
+            if head == "scene" or (head.startswith("scene.") and head[6:].isdigit()):
+                found.add(int(head[6:]) if head != "scene" else 1)
+    nodes = list(sec.get("nodes") or [])
+    wires = list(sec.get("wires") or [])
+    for n in sorted(found):
+        scene = "scene" if n == 1 else f"scene.{n}"
+        if any(w["to"] == f"{scene}.camera" for w in wires):
+            continue
+        if not any(e.get("kind") == "camera" and e.get("instance", 1) == n for e in nodes):
+            nodes.append({"kind": "camera", **({"instance": n} if n != 1 else {})})
+        at = next((i for i, w in enumerate(wires) if w["to"] == f"{scene}.geometry"),
+                  len(wires))
+        wires.insert(at, {"from": f"camera.{n}", "to": f"{scene}.camera"})
+    return {**sec, "nodes": nodes, "wires": wires}
+
+
+def as_saved(sec: dict) -> dict:
+    """Wired section `sec` as a save writes it: hands 1's entry with how
+    its layer is laid (`over`, if `sec` declares no hands node), and each
+    scene seen through its own camera (`cameras`)."""
+    nodes = list(sec.get("nodes") or [])
+    if not any(e.get("kind") == "hands" for e in nodes):
+        nodes.insert(0, {"kind": "hands", "laid": "over"})
+    return cameras({**sec, "nodes": nodes})
+
+
+def instanced(sec: dict, geometry: str = "shape.1", node: str = "instances.1") -> dict:
+    """Wired section `sec` with instancing node `node` between `geometry`
+    and every scene it is wired into: its entry (if `sec` lacks one),
+    `geometry` into `node.geometry` where the first of those wires was, and
+    `node` in the geometry's place on each."""
+    n = G.split_instance(node)[1]
+    entry = {"kind": "instances", **({"instance": n} if n != 1 else {})}
+    nodes = list(sec.get("nodes") or [])
+    if not any(e.get("kind") == "instances" and e.get("instance", 1) == n for e in nodes):
+        nodes.append(entry)
+    feed = {"from": geometry, "to": f"{node}.geometry"}
+    wires: list[dict] = []
+    at = None
+    for w in sec.get("wires") or []:
+        if w == feed:
+            return {**sec, "nodes": nodes}
+        if w["from"] == geometry and G.is_many_port(w["to"]):
+            at = len(wires) if at is None else at
+            w = {**w, "from": node}
+        wires.append(w)
+    wires.insert(len(wires) if at is None else at, feed)
+    return {**sec, "nodes": nodes, "wires": wires}
+
+
 def run(*names: str, **kw: Any) -> G.Wiring:
     """`section`'s frame as the renderer takes it."""
     return G.read_graph(section(*names, **kw)).wiring()

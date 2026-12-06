@@ -1,5 +1,7 @@
 """Helpers the graph edit tests share with other test modules."""
 
+import frame_runs
+
 from hyperspace import graphview, undo
 from hyperspace.library import LOADABLE
 from support.graph_json import Stub
@@ -14,7 +16,7 @@ def _section(*pairs, nodes=()):
 def free_rig(tmp_path, *pairs, nodes=(), undo_rig=False):
     """A headless rig over a scratch library with loadable patch "Free" loaded —
     its graph section the wired frame of wires `pairs` and entries `nodes`
-    (a `/6` file) — the section attached to a stub renderer, and an Edit on
+    as a save writes it (`frame_runs.as_saved`) — the section attached to a stub renderer, and an Edit on
     it whose undo steps are counted (`undo_rig`: support.undo's boot, its Undo
     real)."""
     if undo_rig:
@@ -24,7 +26,9 @@ def free_rig(tmp_path, *pairs, nodes=(), undo_rig=False):
         settle(rig)
     else:
         rig = boot(tmp_path)
-    put(rig.home, "Free", schema="hyperspace.preset/7", graph=_section(*pairs, nodes=nodes))
+    put(rig.home, "Free", graph=frame_runs.as_saved(_section(*pairs, nodes=nodes)))
+    import _eq  # TEMP-EQ
+    _eq.same_doc({"schema": "hyperspace.preset/7", "name": "Free", "values": {}, "graph": _section(*pairs, nodes=nodes)}, {"schema": "x", "name": "Free", "values": {}, "graph": frame_runs.as_saved(_section(*pairs, nodes=nodes))})  # TEMP-EQ
     rig.lib.load(LOADABLE, "Free")
     assert not [n for n in rig.loaded_patch.notes if n.startswith("graph")], rig.loaded_patch.notes
     stub = Stub()
@@ -42,7 +46,7 @@ def free_rig(tmp_path, *pairs, nodes=(), undo_rig=False):
     return rig, graphview.Edit(graph=rig.loaded_patch.graph, push=push), pushed
 
 
-# the camera the lift gives a file's scene (`tools/migration/cameraids.py`)
+# the scene's camera (`frame_runs.cameras`)
 CAMERA = ("camera.1", "scene.camera")
 
 
