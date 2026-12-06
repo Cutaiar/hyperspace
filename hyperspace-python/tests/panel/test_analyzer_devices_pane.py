@@ -4,14 +4,17 @@ the route picker by its name, and its line on SYSTEM under its interface."""
 from __future__ import annotations
 
 import json
+import math
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from imgui_bundle import imgui
+from imgui_bundle import imgui, implot
 from support.ui_shell import build_rig
 
 from hyperspace import devices as D
-from hyperspace import ui, ui_analyzers, ui_routing
+from hyperspace import ui, ui_analyzers, ui_routing, ui_spectrogram, undo
+from hyperspace.analyzer import F_LO, Q_HI, edges
 from hyperspace.audio import AudioEngine, Bus
 
 
@@ -202,3 +205,217 @@ def test_a_knob_drag_on_the_pane_writes_the_analyzers_own_value(rig, monkeypatch
     d.run(d.turn(pid, 40, frames=8), d.park())
     assert p.base != before
     assert rig.dev.io.chain.params[0].atk == pytest.approx(p.get())
+
+
+# ------------------------------------------------------------- the spectrogram
+
+def _pump(r, frames: int = 6) -> None:
+    """Frames of the engine over a tone and the pane, `ui_pane.left` at the start of each."""
+    for _ in range(frames):
+        r.bus.push(np.ones((800, 4)) * 0.2)
+        r.eng.step(1 / 60)
+        ui_analyzers.release(r.panel)
+        _draw(r)
+
+
+def _written(lst) -> int:
+    return lst.chain._hw
+
+
+def test_the_history_is_kept_only_while_the_pane_draws_the_spectrogram(rig):
+    lst = rig.dev.io
+    assert not lst.chain.show_history
+    rig.eng.step(1 / 60)
+    assert _written(lst) == 0, "nothing kept for a pane nobody has open"
+    _pump(rig)
+    assert lst.chain.show_history and _written(lst) > 0
+    kept = _written(lst)
+    for _ in range(4):                                   # the pane is not drawn
+        rig.bus.push(np.ones((800, 4)) * 0.2)
+        rig.eng.step(1 / 60)
+        ui_analyzers.release(rig.panel)
+    assert not lst.chain.show_history
+    assert _written(lst) <= kept + 2, "a frame or two of lag at most, then no more columns"
+    rest = _written(lst)
+    rig.eng.step(1 / 60)
+    assert _written(lst) == rest
+
+
+def test_only_the_analyzer_whose_pane_is_drawn_keeps_its_history(rig):
+    other = D.make({"role": "scar-2", "kind": "analyzer", "source": "scarlett", "taps": [[2, 1.0]]},
+                   D.Context(audio=rig.eng))
+    other.open()
+    _pump(rig)
+    assert rig.dev.io.chain.show_history and not other.io.chain.show_history
+    assert _written(other.io) == 0 and _written(rig.dev.io) > 0
+
+
+def test_the_pane_draws_its_spectrogram_without_an_engine(tmp_path):
+    with build_rig(tmp_path) as r:
+        r.panel.audio = None
+        imgui.new_frame()
+        imgui.begin("pane")
+        ui_analyzers.body(r.panel, SimpleNamespace(role="x", status="gone"))
+        imgui.end()
+        imgui.end_frame()
+        ui_analyzers.release(r.panel)
+
+
+def test_the_pane_draws_the_spectrogram_of_every_analyzer_in_turn(rig):
+    other = D.make({"role": "scar-2", "kind": "analyzer", "source": "scarlett", "taps": [[2, 1.0]]},
+                   D.Context(audio=rig.eng))
+    other.open()
+    for dev in (rig.dev, other, rig.dev):
+        rig.eng.step(1 / 60)
+        ui_analyzers.release(rig.panel)
+        imgui.new_frame()
+        imgui.begin("pane")
+        ui_analyzers.body(rig.panel, dev)
+        imgui.end()
+        imgui.end_frame()
+    ui_analyzers.release(rig.panel)
+    assert rig.dev.io.chain.show_history and not other.io.chain.show_history
+
+
+class _Plot:
+    """Where the spectrogram's plot sits in pixels, noted as its handles draw."""
+
+    def __init__(self, monkeypatch):
+        self.size = None
+        real = ui_spectrogram._handles
+
+        def spy(panel, lst, sel):
+            self.pos, self.size = implot.get_plot_pos(), implot.get_plot_size()
+            y1 = implot.plot_to_pixels(implot.Point(-1.0, math.log2(100.0))).y
+            y2 = implot.plot_to_pixels(implot.Point(-1.0, math.log2(1600.0))).y
+            self.y1, self.slope = y1, (y2 - y1) / 4.0
+            return real(panel, lst, sel)
+        monkeypatch.setattr(ui_spectrogram, "_handles", spy)
+
+    def y(self, f: float) -> float:
+        return self.y1 + (math.log2(f) - math.log2(100.0)) * self.slope
+
+    def x(self, frac: float = 0.4) -> float:
+        return self.pos.x + frac * self.size.x
+
+
+def _plotted(r, monkeypatch):
+    from ui_driver import Driver
+    plot = _Plot(monkeypatch)
+    d = Driver(step=lambda: _draw(r))
+    d.run(d.wait(3))
+    assert plot.size is not None, "the pane drew a plot"
+    return d, plot
+
+
+def test_dragging_a_band_edge_writes_that_bands_f_and_q_and_is_one_undo_step(rig, monkeypatch):
+    from hyperspace.deck import DeviceStacks
+    stacks = DeviceStacks(rig.panel.reg, rig.eng, rig.panel.control)
+    clock = [100.0]
+
+    def settle():
+        for _ in range(3):
+            clock[0] += undo.SETTLE_S
+            stacks.tick(clock[0])
+    stacks.tick(clock[0])
+    try:
+        reg = rig.panel.reg
+        lst = rig.dev.io
+        sel = ui_analyzers.selected(rig.panel, "scar-1", lst.chain.n)
+        f, q = reg[f"band.scar-1.{sel}.f"], reg[f"band.scar-1.{sel}.q"]
+        was = (f.base, q.base)
+        lo, hi = edges(*was)
+        d, plot = _plotted(rig, monkeypatch)
+        d.run(d.move((plot.x(), plot.y(hi)), frames=2), d.wait(2), d.press(True),
+              d.move((plot.x(), plot.y(hi * 1.6)), frames=6), d.press(False), d.park())
+        assert (f.base, q.base) != was
+        lo2, hi2 = edges(f.base, q.base)
+        assert lo2 == pytest.approx(lo, rel=0.02), "the other edge stays"
+        assert hi2 == pytest.approx(hi * 1.6, rel=0.08)
+        assert lst.chain.spec[sel].f == pytest.approx(f.get())
+        settle()
+        stack = stacks.stacks["scar-1"]
+        assert len(stack.stack) == 1, "the whole drag is one step"
+        assert stack.undo()
+        assert (f.base, q.base) == pytest.approx(was)
+    finally:
+        for role in list(stacks.stacks):
+            undo.install_device(role, None)
+
+
+def test_dragging_the_centre_line_moves_f_and_keeps_q(rig, monkeypatch):
+    reg = rig.panel.reg
+    sel = ui_analyzers.selected(rig.panel, "scar-1", rig.dev.io.chain.n)
+    f, q = reg[f"band.scar-1.{sel}.f"], reg[f"band.scar-1.{sel}.q"]
+    f0, q0 = f.base, q.base
+    d, plot = _plotted(rig, monkeypatch)
+    d.run(d.move((plot.x(), plot.y(f0)), frames=2), d.wait(2), d.press(True),
+          d.move((plot.x(), plot.y(f0 * 1.5)), frames=6), d.press(False), d.park())
+    assert f.base == pytest.approx(f0 * 1.5, rel=0.08) and q.base == pytest.approx(q0)
+
+
+def test_clicking_the_map_selects_the_band_under_it_and_a_drag_does_not(rig, monkeypatch):
+    lst = rig.dev.io
+    reg = rig.panel.reg
+    ui_analyzers._sel(rig.panel)["scar-1"] = 0
+    specs = [edges(*(reg[f"band.scar-1.{i}.{k}"].base for k in "fq")) for i in range(lst.chain.n)]
+    f = 9000.0
+    target = ui_spectrogram.band_under(specs, f)
+    assert target not in (None, 0)
+    d, plot = _plotted(rig, monkeypatch)
+    before = {k: reg[k].base for k in reg.ids() if k.startswith("band.scar-1.")}
+    d.run(d.move((plot.x(0.2), plot.y(f)), frames=2), d.wait(2), d.press(True), d.press(False),
+          d.park())
+    assert ui_analyzers.selected(rig.panel, "scar-1", lst.chain.n) == target
+    assert {k: reg[k].base for k in reg.ids() if k.startswith("band.scar-1.")} == before, \
+        "a click writes no param"
+
+
+def test_a_box_dragged_on_the_map_fits_the_selected_band_to_its_height(rig, monkeypatch):
+    reg = rig.panel.reg
+    lst = rig.dev.io
+    sel = ui_analyzers.selected(rig.panel, "scar-1", lst.chain.n)
+    d, plot = _plotted(rig, monkeypatch)
+    d.run(d.move((plot.x(0.3), plot.y(3000.0)), frames=2), d.wait(2), d.press(True),
+          d.move((plot.x(0.6), plot.y(6000.0)), frames=6), d.press(False), d.park())
+    f, q = reg[f"band.scar-1.{sel}.f"].base, reg[f"band.scar-1.{sel}.q"].base
+    lo, hi = edges(f, q)
+    assert (lo, hi) == pytest.approx((3000.0, 6000.0), rel=0.1)
+
+
+def test_a_box_drag_does_not_retune_a_band_the_pane_moved_to_mid_drag(rig, monkeypatch):
+    reg = rig.panel.reg
+    lst = rig.dev.io
+    sel = ui_analyzers.selected(rig.panel, "scar-1", lst.chain.n)
+    other = (sel + 1) % lst.chain.n
+    d, plot = _plotted(rig, monkeypatch)
+    before = {k: reg[k].base for k in reg.ids() if k.startswith("band.scar-1.")}
+    d.run(d.move((plot.x(0.3), plot.y(3000.0)), frames=2), d.wait(2), d.press(True),
+          d.move((plot.x(0.5), plot.y(5000.0)), frames=3))
+    ui_analyzers._sel(rig.panel)["scar-1"] = other
+    d.run(d.move((plot.x(0.6), plot.y(6000.0)), frames=3), d.press(False), d.park())
+    assert {k: reg[k].base for k in reg.ids() if k.startswith("band.scar-1.")} == before
+
+
+def test_the_geometry_of_edges_and_boxes():
+    f, q = ui_spectrogram.fit_box(1000.0, 4000.0)
+    assert f == pytest.approx(2000.0) and edges(f, q) == pytest.approx((1000.0, 4000.0))
+    assert ui_spectrogram.fit_box(4000.0, 1000.0) == (f, q), "either order"
+    assert ui_spectrogram.fit_box(1000.0, 1000.5)[1] == Q_HI, "a sliver is a line"
+    f, q = ui_spectrogram.drag_edge(500.0, 2000.0, "hi", 8000.0)
+    assert edges(f, q) == pytest.approx((500.0, 8000.0))
+    f2, q2 = ui_spectrogram.drag_edge(500.0, 2000.0, "hi", 100.0)
+    lo, hi = edges(f2, q2)
+    assert 0 < hi - lo and lo * hi == pytest.approx(f2 ** 2) and hi > 500.0, \
+        "an edge does not cross the other"
+    assert ui_spectrogram.clamp_fq(1.0, 1e6) == (F_LO, Q_HI)
+    assert ui_spectrogram.band_under([(100, 800), (200, 400), (1000, 2000)], 300.0) == 1
+    assert ui_spectrogram.band_under([(100, 800)], 5000.0) is None
+
+
+def test_the_history_is_max_pooled_and_turned_the_way_the_heat_map_reads():
+    spec = np.zeros((4, 4), dtype=np.float32)
+    spec[0, 3] = 5.0                              # oldest column, highest frequency
+    m = ui_spectrogram.pooled(spec, 2)
+    assert m.shape == (2, 2) and m[0, 0] == 5.0 and m.sum() == 5.0
+    assert m.dtype == np.float32

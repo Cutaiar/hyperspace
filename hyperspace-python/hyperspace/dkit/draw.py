@@ -475,7 +475,7 @@ def meter(dl, x, y, w, h, frac, theme, *, track="muted", bar="primary"):
 def sparkline(dl, x, y, w, h, values, col, *, lo=0.0, hi=1.0, fill_a=0.18):
     """A filled area chart. Two polylines rather than a tessellated mesh: the
     fill is a concave polygon, so it goes through add_concave_poly_filled -
-    the same call ui_bands.py:261 already uses for the spectrogram."""
+    the same call ui_spectrogram.py already uses for the spectrogram."""
     if len(values) < 2:
         return
     span = max(hi - lo, 1e-6)
@@ -774,7 +774,7 @@ def cover_corners(dl, x, y, w, h, radius, backdrop, *, seg: int = 0) -> None:
 
     The shape is `corner_notches`; this is only the draw. Each notch goes up
     as an explicit polygon through add_concave_poly_filled (the call
-    ui_bands.py:261 already uses for the spectrogram) rather than through the
+    ui_spectrogram.py already uses for the spectrogram) rather than through the
     path API's convex fill, which would bridge the arc and cover the box's
     own corner.
     """
