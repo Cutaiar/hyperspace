@@ -11,15 +11,17 @@ from hyperspace import world as worlds
 from hyperspace.params import Registry
 
 
-def test_a_mover_offers_each_shape_cloud_and_hands_node_and_no_camera():
+def test_the_grip_offers_the_hands_too_and_no_mover_a_camera():
     spec = G.read_graph(wired(("shape.1", "scene.geometry"), ("shape.2", "scene.geometry"),
                               ("cloud.1", "scene.geometry"), ("hands.1", "scene.geometry"),
                               ("camera.1", "scene.camera"), ("scene", "output.all.image"),
                               nodes=[{"kind": "shape", "instance": 2}, {"kind": "cloud"},
                                      {"kind": "camera"}]))
     assert not spec.notes, spec.notes
-    got = graphview.mover_targets(spec)
-    assert set(got) == {"shape.1", "shape.2", "cloud.1", "hands.1"}
+    # the grip moves any geometry node; a pose mover only one with pose params
+    assert set(graphview.mover_targets(spec, graphview.GRIP_KINDS)) == {
+        "shape.1", "shape.2", "cloud.1", "hands.1"}
+    assert set(graphview.mover_targets(spec)) == {"shape.1", "shape.2", "cloud.1"}
     assert graphview.mover_targets(None) == []
 
 
@@ -37,3 +39,26 @@ def test_the_mouse_and_the_sticks_targets_are_the_worlds_controls():
     # a world from before the controls (a hot reload) reads the first shape
     del world.mouse_target
     assert reg["world.mouse_target"].value == worlds.MOVER_TARGET
+
+
+def test_the_mouse_writes_the_params_its_target_has_now():
+    """A node deleted and brought back by an undo declares new param objects
+    under the same ids: the mouse reads them by id each frame."""
+    from hyperspace.app import Mouse
+    from hyperspace.view import ViewState
+
+    def declare(reg):
+        for key in ("scale", "position.x", "position.y", "yaw", "pitch"):
+            reg.continuous(f"shape.2.{key}", key, lambda: 0.0, lambda v: None, lo=-9, hi=9)
+
+    reg = Registry()
+    declare(reg)
+    view = ViewState()
+    m = Mouse(None, reg, view, target="shape.2")
+    first = m.zoom
+    assert first is reg["shape.2.scale"]
+    for key in ("scale", "position.x", "position.y", "yaw", "pitch"):
+        reg.remove(f"shape.2.{key}")
+    declare(reg)
+    m.poll(False)
+    assert m.zoom is reg["shape.2.scale"] and m.zoom is not first

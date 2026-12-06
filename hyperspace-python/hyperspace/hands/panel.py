@@ -55,7 +55,7 @@ import re
 
 from imgui_bundle import imgui
 
-from .. import ui
+from .. import graphview, ui
 from ..ghost import MIRROR as GHOST_MIRROR
 from ..ghost import MODES as GHOST_MODES
 from .core import (
@@ -227,7 +227,7 @@ def grip(panel, *, strip: bool = True) -> None:
         return
     panel._row("grip.hand")
     if reg.get("grip.target") is not None:
-        panel._target_combo("grip.target", "holds")
+        panel._target_combo("grip.target", "holds", kinds=graphview.GRIP_KINDS)
     for pid in GRIP_ROWS:
         panel._row(pid)
     panel._check("grip.inertia")

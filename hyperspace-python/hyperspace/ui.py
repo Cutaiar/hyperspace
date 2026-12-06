@@ -2234,17 +2234,19 @@ class Panel:
             p.set(i)
         return changed
 
-    def _target_combo(self, pid: str, label: str | None = None, width: float = -1) -> bool:
+    def _target_combo(self, pid: str, label: str | None = None, width: float = -1,
+                      kinds: tuple[str, ...] = graphview.POSE_KINDS) -> bool:
         """A mover's target (`pid`, a text param holding a node id: `grip.target`,
         `poi.target`, `totem.target`, `world.mouse_target`,
         `world.sticks_target`) as a drop-down of the deck's geometry nodes
-        (`graphview.mover_targets`: each shape, point cloud and hands node;
-        never a camera), the one it holds first if the graph has it not."""
+        of `kinds` (`graphview.mover_targets`: the shapes and point clouds a
+        pose mover writes; the grip's the hands too; never a camera), the one
+        it holds first if the graph has it not."""
         p = self.reg.get(pid)
         if p is None:
             return False
         cur = str(p.value or "")
-        names = graphview.mover_targets(self.graph_now()[1])
+        names = graphview.mover_targets(self.graph_now()[1], kinds)
         if cur and cur not in names:
             names = [cur, *names]
         if label is not None:

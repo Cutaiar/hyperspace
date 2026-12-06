@@ -1178,15 +1178,18 @@ def slot_names(spec, effect: str) -> list[str]:
             else [rgraph.slot_name(effect, 1)])
 
 
-# the kinds a mover (the grip, the poi, the totem, the mouse, the sticks) may
-# hold: the deck's geometry nodes; never a camera
-MOVER_KINDS = (SHAPE_KIND, "cloud", "hands")
+# the kinds a mover may hold, never a camera: the grip any geometry node (it
+# moves the world object itself); the movers that write a node's pose params
+# (the poi, the totem, the mouse, the sticks) the nodes that have them
+GRIP_KINDS = (SHAPE_KIND, "cloud", "hands")
+POSE_KINDS = (SHAPE_KIND, "cloud")
 
 
-def mover_targets(spec) -> list[str]:
-    """The geometry nodes of section `spec` a mover may target (`MOVER_KINDS`:
-    each shape, point cloud and hands node), in section order."""
-    return [n for n in frame_names(spec) if kind_of(n) in MOVER_KINDS] if spec else []
+def mover_targets(spec, kinds: tuple[str, ...] = POSE_KINDS) -> list[str]:
+    """The nodes of section `spec` of `kinds` a mover may target, in section
+    order: `POSE_KINDS` (each shape and point cloud) for a mover that writes
+    pose params, `GRIP_KINDS` (the hands too) for the grip."""
+    return [n for n in frame_names(spec) if kind_of(n) in kinds] if spec else []
 
 
 def frame_names(spec) -> list[str]:
