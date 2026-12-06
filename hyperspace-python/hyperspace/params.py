@@ -1710,18 +1710,19 @@ INSTANCES_TIP = ("Synchronized copies of the geometry wired in, laid out as Layo
 
 
 def _turn_params(r: Registry, obj, pid: Callable[[str], str], label: Callable[[str], str],
-                 g: str, pan_tip: str, place: str = "pan") -> None:
+                 g: str, pan_tip: str, place: str = "pan", turn_widget: str = "slider") -> None:
     """An object's turn and place in the world — `yaw`, `pitch` (the shape's
     turntable, `geometry._turn3`) and `<place>.x`, `<place>.y` (world units,
     y down) — over `obj`'s `yaw`, `pitch` and `pan`: the shape's
     `shape.1.yaw` … `shape.1.position.x` and a point cloud's `cloud.<n>.pan.x`,
-    one set of ranges and words."""
+    one set of ranges and words. `turn_widget` is how `yaw` and `pitch` are
+    drawn where the panel may choose: "knob" is an endless ring."""
     r.continuous(pid("yaw"), label("Yaw"), *_attr(obj, "yaw"), lo=-math.pi, hi=math.pi,
-                 wrap=True, fmt=lambda v: f"{math.degrees(v):.0f}°", group=g)
+                 wrap=True, widget=turn_widget, fmt=lambda v: f"{math.degrees(v):.0f}°", group=g)
     # pitch wraps like yaw: the camera is a turn of the points,
     # with no up vector to flip, so tumbling over the top is just more turn
     r.continuous(pid("pitch"), label("Pitch"), *_attr(obj, "pitch"), lo=-math.pi, hi=math.pi,
-                 wrap=True, fmt=lambda v: f"{math.degrees(v):.0f}°", group=g)
+                 wrap=True, widget=turn_widget, fmt=lambda v: f"{math.degrees(v):.0f}°", group=g)
     for i, axis in enumerate("xy"):
         r.continuous(pid(f"{place}.{axis}"), label(f"{place.capitalize()} {axis.upper()}"),
                      (lambda i=i: obj.pan[i]), (lambda v, i=i: _pan_put(obj, i, v)),
@@ -1791,7 +1792,8 @@ def _instances_params(r: Registry, name: str, st: InstancesState) -> None:
     # base (no undo step, no dirty dot) and never saved, but a modulation
     # target — a lane adds a phase offset on top of the integrator
     r.continuous(f"{name}.phase", label("Phase"), *_attr(st, "phase"), lo=0.0,
-                 hi=float(INST_PERIOD), wrap=True, fmt=lambda v: f"phase {v:.2f}", group=g,
+                 hi=float(INST_PERIOD), wrap=True, widget="knob",
+                 fmt=lambda v: f"phase {v:.2f}", group=g,
                  persist=False, tip="Where the motion is in its turn right now.")
 
 
@@ -1977,7 +1979,8 @@ def _shape_place(r: Registry, st: ShapeState) -> None:
     # position are declared by the one helper a point cloud's pose is
     _turn_params(r, st, lambda k: f"{SHAPE}.{k}", lambda w: w, g,
                  "Where the shape sits in the world, in shape radii (the shape's own "
-                 "size): x right, y down. The hands do not move.", place="position")
+                 "size): x right, y down. The hands do not move.", place="position",
+                 turn_widget="knob")
 
     def reset_view():
         st.ang = [0.0] * 6

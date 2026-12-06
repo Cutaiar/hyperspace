@@ -24,7 +24,7 @@ from ._3 import pane  # noqa: F401
 DEPTH, RATE, PHASE = "lfo.1.depth", "lfo.1.rate", "lfo.1.phase"
 BIPOLAR = "shape.1.rate.XY"          # −hi…hi, its detent at 0
 STEPPED = "channel.a.slot"           # whole numbers 0…15
-SLIDING = "shape.1.yaw"             # keeps its slider
+SLIDING = "shape.1.scale"           # keeps its slider
 TAPERED = "shape.1.speed"            # 160 detents, a unity notch
 ROWS = (DEPTH, RATE, PHASE, BIPOLAR, STEPPED, TAPERED)
 
@@ -240,7 +240,7 @@ def test_a_knob_keeps_everything_a_slider_field_does(case, tmp_path, monkeypatch
 
 def test_every_param_is_a_slider_unless_it_says_knob(tmp_path):
     """A param, and one the registry declares, is a slider by default; the shipped knobs are the
-    LFOs' rate, depth and phase and the shape's plane rates and phases; and a param's widget is no part of what a save holds."""
+    LFOs' rate, depth and phase, the shape's plane rates and phases, and its yaw and pitch; and a param's widget is no part of what a save holds."""
     assert Param("x", "x", Kind.CONTINUOUS).widget is Widget.SLIDER
     reg = Registry()
     box = {"v": 0.5}
@@ -253,7 +253,9 @@ def test_every_param_is_a_slider_unless_it_says_knob(tmp_path):
                   and p.id.endswith(".rate")}
         lfos = {f"{v}.{k}" for v in voices for k in ("rate", "depth", "phase")}
         spin = {f"shape.1.{k}.{pl}" for k in ("rate", "phase") for pl in PLANES}
-        assert voices and knobbed == lfos | spin
+        assert voices and knobbed == lfos | spin | {"shape.1.yaw", "shape.1.pitch"}
+        assert r.reg["shape.1.scale"].widget is Widget.SLIDER
+        assert r.reg["shape.1.position.x"].widget is Widget.SLIDER
         before = r.reg.snapshot()
         for p in r.reg:
             if p.kind is Kind.CONTINUOUS:
@@ -326,3 +328,45 @@ def test_a_selected_lfo_draws_its_knobs_on_graph_and_a_desk_pick_lands_on_one(
     d.run(d.click(DEPTH), d.park(), d.wait(1))
     assert lrn.control is None and r.reg[DEPTH].base == depth
     assert any(b.target == DEPTH for b in r.router.table.desk())
+
+
+# ---- turns drawn as knobs in their own panes ----
+
+
+def _an_endless_knob_in_the_pane(r, d, pid):
+    """`pid` drawn as a knob inside the window, which wraps when a drag takes it past its end."""
+    p = r.reg[pid]
+    assert p.widget is Widget.KNOB and p.wrap
+    x0, y0, x1, y1 = d.rect(pid)
+    assert x1 - x0 == pytest.approx(2 * ui.KNOB_R) and y1 - y0 == pytest.approx(2 * ui.KNOB_R)
+    assert x1 <= imgui.get_io().display_size.x
+    p.set_norm(0.9)
+    d.run(d.wait(1), d.turn(pid, 40, frames=8), d.park())      # a fifth of the 200 px throw
+    assert p.norm == pytest.approx(0.1, abs=0.01)
+
+
+def test_the_instances_phase_is_an_endless_knob_in_the_pane(tmp_path, monkeypatch):
+    from support.ui_shell import instances_frame, with_instances
+
+    from panel._1 import TALL, WIDE
+    with build_rig(tmp_path) as r:
+        with_instances(r.loaded_patch)
+        r.panel.desk = False
+        imgui.get_io().display_size = imgui.ImVec2(WIDE[0], TALL)
+        d = Driver(step=lambda: instances_frame(r.panel))
+        d.record(monkeypatch.setattr)
+        d.run(d.wait(2))
+        ui_graph._state(r.panel)["side_w"] = ui_graph.SIDE_W
+        r.reg["instances.1.count"].set(12)
+        r.reg["instances.1.motion"].set(1)
+        d.run(d.wait(4))
+        _an_endless_knob_in_the_pane(r, d, "instances.1.phase")
+
+
+def test_the_shapes_yaw_and_pitch_are_endless_knobs_in_the_pane(tmp_path, monkeypatch):
+    from panel._1 import shape_pane
+    with shape_pane(tmp_path, monkeypatch) as (r, d):
+        for pid in ("shape.1.yaw", "shape.1.pitch"):
+            _an_endless_knob_in_the_pane(r, d, pid)
+        _, y0, _, y1 = d.rect("shape.1.scale")
+        assert y1 - y0 < 2 * ui.KNOB_R                           # the scale is still a slider
