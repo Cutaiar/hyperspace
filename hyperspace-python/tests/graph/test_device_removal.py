@@ -62,6 +62,22 @@ def test_any_other_node_has_no_removal(nid):
     assert graphview.device_removal(LISTED, nid, ROWS) is None
 
 
+def test_a_route_gated_by_a_removed_lane_counts_and_a_resting_one_does_not():
+    rows = [SimpleNamespace(source="hand:left.y", when="lane@scar-1:2"),
+            SimpleNamespace(source="lane@scar-1:0", enabled=False),
+            SimpleNamespace(source="lane@scar-2:0", enabled=True),
+            SimpleNamespace(source="lane@scar-1:1")]
+    assert graphview.device_removal(LISTED, "device:scar-1", rows).dormant == 2
+    assert graphview.device_removal(LISTED, "device:scarlett", rows, resting=["scar-2"]).dormant == 2
+    assert graphview.device_removal(LISTED, "device:scarlett", rows, resting=["scar-1"]).dormant == 1
+
+
+def test_several_nodes_are_one_removal_in_the_lists_order():
+    r = graphview.device_removal(LISTED, ["device:vox", "device:scarlett", "device:pad", "device:vox"],
+                                 ROWS)
+    assert r == graphview.Removal(("scarlett", "scar-1", "scar-2", "vox"), 4)
+
+
 def test_asking_changes_nothing():
     before = [d.role for d in LISTED]
     graphview.device_removal(LISTED, "device:scarlett", ROWS)
@@ -183,13 +199,67 @@ def test_the_sheet_is_drawn_until_it_is_answered(rig):
 
 def test_the_words_count_the_routes_that_rest():
     assert ui_routing.resting_words(0) == ""
-    assert "1 route will rest" in ui_routing.resting_words(1)
-    assert "2 routes will rest" in ui_routing.resting_words(2)
+    assert "1 route in this patch will rest" in ui_routing.resting_words(1)
+    assert "2 routes in this patch will rest" in ui_routing.resting_words(2)
 
 
-def test_with_no_device_list_nothing_is_removed(rig):
+def test_with_no_device_list_there_is_no_sheet_only_a_note(rig):
     rig.panel.devices.store = None
-    ui_graph.remove_devices(rig.panel, "device:scar-1")
-    ui_routing.settle_removal(rig.panel, True)
+    assert ui_graph.remove_devices(rig.panel, "device:scar-1") == ui_graph.NO_REMOVE
+    assert ui_routing.removal_sheet(rig.panel) is None
     assert _roles(rig) == ["scarlett", "scar-1", "scar-2", "vox"]
     assert ui_graph._state(rig.panel)["note"] == ui_graph.NO_REMOVE
+
+
+def test_two_nodes_deleted_together_are_one_sheet_with_one_count(rig):
+    ui_graph.remove_devices(rig.panel, "device:scar-1")
+    ui_graph.remove_devices(rig.panel, "device:vox", "device:scar-1")
+    removal, names = _asked(rig)
+    assert removal.roles == ("scar-1", "vox") and removal.dormant == 2
+    assert set(names) == {"scar-1", "vox"}
+    ui_routing.settle_removal(rig.panel, True)
+    assert _roles(rig) == ["scarlett", "scar-2"]
+    assert ui_routing.removal_sheet(rig.panel) is None
+
+
+def test_an_interface_and_one_of_its_analyzers_asked_for_are_named_once(rig):
+    ui_graph.remove_devices(rig.panel, "device:scar-1", "device:scarlett")
+    removal, _ = _asked(rig)
+    assert removal.roles == ("scarlett", "scar-1", "scar-2") and removal.dormant == 2
+
+
+def test_an_analyzer_that_arrived_since_the_sheet_went_up_goes_with_its_interface(rig):
+    store = rig.panel.devices.store
+    ui_graph.remove_devices(rig.panel, "device:scarlett")
+    store.adopt({"role": "late", "kind": "analyzer", "source": "scarlett", "taps": [[3, 1.0]]})
+    ui_routing.settle_removal(rig.panel, True)
+    _settle(store)
+    assert _roles(rig) == ["vox"]
+    assert [e["role"] for e in store.raw] == ["vox"]
+
+
+def test_the_removal_is_one_edit_of_the_list(rig, monkeypatch):
+    store = rig.panel.devices.store
+    calls = []
+    real = store.remove_many
+    monkeypatch.setattr(store, "remove_many", lambda roles: calls.append(list(roles)) or real(roles))
+    monkeypatch.setattr(store, "remove", lambda role: pytest.fail("one at a time"))
+    ui_graph.remove_devices(rig.panel, "device:scarlett")
+    ui_routing.settle_removal(rig.panel, True)
+    assert len(calls) == 1 and set(calls[0]) == {"scarlett", "scar-1", "scar-2"}
+
+
+def test_a_stack_of_a_removed_analyzer_is_dropped_so_a_returning_role_starts_clean(rig):
+    from hyperspace import deck, undo
+    stacks = deck.DeviceStacks(rig.reg, rig.eng)
+    stacks.tick(0.0)
+    assert undo.device_stack("scar-1") is not None
+    first = undo.device_stack("scar-1")
+    ui_graph.remove_devices(rig.panel, "device:scar-1")
+    ui_routing.settle_removal(rig.panel, True)
+    stacks.tick(1.0)
+    assert undo.device_stack("scar-1") is None
+    rig.panel.devices.store.adopt(dict(KIT[1]))
+    rig.panel.devices.relist()
+    stacks.tick(2.0)
+    assert undo.device_stack("scar-1") not in (None, first)

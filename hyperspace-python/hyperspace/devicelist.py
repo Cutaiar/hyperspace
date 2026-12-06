@@ -787,17 +787,28 @@ class DeviceList:
         file that arrives still listing it has it dropped again within `HOLD_S`. What waits
         to be written under that role goes with it, and an `adopt` of it again adds the
         controller anew. The caller applies the list."""
+        return self.remove_many([role]) == [role]
+
+    def remove_many(self, roles) -> list[str]:
+        """Drop every entry of `roles` in one edit: one list in memory and one write, so
+        the other Mac never reads a list with some of them gone and the rest left (an
+        interface's analyzers with their interface, say). Each is held as `remove` holds
+        it. Returns the roles the list held, in the order given. The caller applies the
+        list."""
         self._take()
-        if not any(str(e.get("role", "")) == role for e in self.raw):
-            return False
-        self.raw = [e for e in self.raw if str(e.get("role", "")) != role]
-        self.waiting.pop(role, None)
-        self.edits[role] = _Edit(None)
-        if role in self.here:               # (what this Mac said was of that controller)
-            del self.here[role]
-            self._save_here()
+        held = {str(e.get("role", "")) for e in self.raw}
+        gone = [r for r in dict.fromkeys(roles) if r in held]
+        if not gone:
+            return []
+        self.raw = [e for e in self.raw if str(e.get("role", "")) not in gone]
+        for role in gone:
+            self.waiting.pop(role, None)
+            self.edits[role] = _Edit(None)
+            if role in self.here:           # (what this Mac said was of that controller)
+                del self.here[role]
+                self._save_here()
         self._edited_now()
-        return True
+        return gone
 
     def _edited_now(self) -> None:
         self._dirty = True

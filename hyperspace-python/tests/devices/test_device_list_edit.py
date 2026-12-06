@@ -121,6 +121,28 @@ def test_a_removal_leaves_the_order_of_the_other_entries(macs):  # noqa: F811
     assert roles(a.raw) == roles(b.raw) == roles(on_disk(root)) == ["pad", "p2", "scar-1"]
 
 
+def test_remove_many_is_one_edit_the_other_mac_reads_whole(macs):  # noqa: F811
+    root, ha, hb = macs
+    raw = [*LIST, BOARD, SCAR, {**SCAR, "role": "scar-2"}]
+    a, b, _ = two(root, ha, hb, raw)
+    assert a.remove_many(["scar-1", "nobody", "scarlett", "scar-2", "scar-1"]) == [
+        "scar-1", "scarlett", "scar-2"]
+    assert roles(a.raw) == roles(LIST)
+    settle(a, b)
+    assert roles(on_disk(root)) == roles(b.raw) == roles(LIST)
+    assert a.remove_many(["scar-1"]) == []
+
+
+def test_a_file_that_still_lists_what_remove_many_dropped_has_it_dropped_again(macs):  # noqa: F811
+    root, ha, hb = macs
+    a, b, _ = two(root, ha, hb, [*LIST, BOARD, SCAR])
+    a.remove_many(["scarlett", "scar-1"])
+    b.sync()
+    settle(a, b)
+    assert "scarlett" not in roles(a.raw) and "scar-1" not in roles(a.raw)
+    assert "scarlett" not in roles(on_disk(root))
+
+
 # ---- what the file holds ----
 
 def test_an_update_changes_only_that_entry_and_nothing_else_in_the_file(macs):  # noqa: F811

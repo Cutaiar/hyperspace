@@ -660,11 +660,13 @@ def settle_removal(panel, go: bool):
 
 
 def resting_words(n: int) -> str:
-    """"3 routes rest until a device of that role is listed again"; "" for none."""
+    """"3 routes in this patch will rest until a device of those roles is listed
+    again"; "" for none."""
     if n <= 0:
         return ""
-    return (f"{n} route{'' if n == 1 else 's'} will rest until a device of "
-            f"{'that role is' if n == 1 else 'those roles is'} listed again")
+    return (f"{n} route{'' if n == 1 else 's'} in this patch will rest until a device of "
+            f"{'that role is' if n == 1 else 'those roles is'} listed again; "
+            "other patches' rows rest too")
 
 
 def _removal_body(panel, removal, names) -> None:
@@ -672,12 +674,12 @@ def _removal_body(panel, removal, names) -> None:
     **Cancel**."""
     ui._micro("remove from the device list")
     imgui.text_wrapped("Every patch loses:")
+    if imgui.is_item_hovered():
+        ui.tooltip(REMOVAL_TIP)
     imgui.indent()
     for role in removal.roles:
         imgui.text_wrapped(names.get(role, role))
     imgui.unindent()
-    if imgui.is_item_hovered():
-        ui.tooltip(REMOVAL_TIP)
     words = resting_words(removal.dormant)
     if words:
         imgui.spacing()

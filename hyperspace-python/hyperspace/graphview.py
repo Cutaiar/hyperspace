@@ -3518,36 +3518,46 @@ def attach_clusters(view: View, devices, open_ids: Iterable[str] = ()) -> None:
 
 @dataclass(frozen=True)
 class Removal:
-    """What deleting a device node takes out of the shared device list:
-    `roles` (an interface first, then the analyzers listening to it, in list
-    order; or the one analyzer) and `dormant`, the rows of the loaded patch
-    that read a removed analyzer's lanes (``lane@<role>:...``) and rest while
-    it is gone."""
+    """What deleting device nodes takes out of the shared device list: `roles`
+    (in the list's order: an interface before its analyzers) and `dormant`, the rows
+    of the loaded patch that are live now and name a removed analyzer's lanes
+    (``lane@<role>:...``, as source or gate) and rest while it is gone."""
 
     roles: tuple[str, ...]
     dormant: int
 
 
-def device_removal(devices, nid: str, rows=()) -> Removal | None:
-    """The removal that deleting node `nid` (``device:<role>``) means over the
-    listed `devices` and the patch's `rows` (anything with a `source`): an
-    `audio-in` device takes its analyzers with it (entries whose `source` is
-    its role), an analyzer goes alone. None for any other node or a role the
-    list lacks. Nothing is changed."""
+def device_removal(devices, nids: str | Iterable[str], rows=(),
+                   resting: Iterable[str] = ()) -> Removal | None:
+    """The removal that deleting node `nids` (``device:<role>``, one or several)
+    means over the listed `devices` and the patch's `rows` (anything with a
+    `source`, and perhaps a `when` and `enabled`): an `audio-in` device takes
+    its analyzers with it (entries whose `source` is its role), an analyzer goes
+    alone, and a role asked for twice goes once. A row that is switched off, or
+    reads an analyzer in `resting` (off on this Mac), is not counted: it rests
+    already. None when no node is a device the list holds or none can be removed;
+    one that cannot is left out. Nothing is changed."""
     listed = list(devices or ())
-    if not nid.startswith("device:"):
+    ids = [nids] if isinstance(nids, str) else list(nids)
+    kinds = {str(getattr(d, "role", "")): getattr(d, "kind", "") for d in listed}
+    asked = [n[len("device:"):] for n in ids if n.startswith("device:")]
+    asked = [r for r in dict.fromkeys(asked) if kinds.get(r) in ("audio-in", "analyzer")]
+    if not asked:
         return None
-    role = nid[len("device:"):]
-    head = next((d for d in listed if getattr(d, "role", None) == role), None)
-    kind = getattr(head, "kind", "")
-    if head is None or kind not in ("audio-in", "analyzer"):
-        return None
-    listening = [a.role for a in listed
-                 if kind == "audio-in" and getattr(a, "kind", "") == "analyzer"
-                 and getattr(a, "source", "") == role]
-    lanes = tuple(f"lane@{r}:" for r in ([role] if kind == "analyzer" else listening))
-    dormant = sum(1 for b in rows if str(getattr(b, "source", "")).startswith(lanes)) if lanes else 0
-    return Removal((role, *listening), dormant)
+    analyzers = [r for r in asked if kinds[r] == "analyzer"]
+    for d in listed:
+        if (getattr(d, "kind", "") == "analyzer" and getattr(d, "source", "") in asked
+                and kinds.get(getattr(d, "source", "")) == "audio-in"):
+            analyzers.append(str(d.role))
+    analyzers = list(dict.fromkeys(analyzers))
+    gone = {*analyzers, *(r for r in asked if kinds[r] == "audio-in")}
+    quiet = set(resting)
+    lanes = tuple(f"lane@{r}:" for r in analyzers if r not in quiet)
+    live = [b for b in rows if getattr(b, "enabled", True)]
+    dormant = sum(1 for b in live
+                  if str(getattr(b, "source", "")).startswith(lanes)
+                  or str(getattr(b, "when", None) or "").startswith(lanes)) if lanes else 0
+    return Removal(tuple(r for r in kinds if r in gone), dormant)
 
 
 def _outlets(view: View, c: VCluster) -> None:
