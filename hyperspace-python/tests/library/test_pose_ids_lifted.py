@@ -5,6 +5,7 @@ saved spin by its quaternions, in every stored surface
 from __future__ import annotations
 
 import copy
+import json
 import math
 
 import numpy as np
@@ -160,7 +161,7 @@ def test_a_second_shapes_fractal_settings_come_through_the_migration_and_the_loa
                        {"from": "scene", "to": "output.all.image"}], "keys": []}
     old = {"schema": "hyperspace.loadable/24", "name": "Two", "graph": graph,
            "values": {"shape.2.form": SPONGE, "shape.2.frac_detail": 1.5,
-                      "shape.2.frac_dive": 0.25},
+                      "shape.2.frac_dive": 0.25, "shape.1.form": 3, "shape.1.frac_far": 2.0},
            "routes": [], "desk": [], "macros": {}}
     out = loadables.migrate(copy.deepcopy(old)).doc
     assert not any(k.startswith("shape.2.frac_") for k in out["values"])
@@ -170,3 +171,10 @@ def test_a_second_shapes_fractal_settings_come_through_the_migration_and_the_loa
     r.lib.load("loadable", "two")
     assert r.reg["shape.2.frac_detail"].base == 1.5
     assert r.reg["shape.2.frac_dive"].base == 0.25
+    # a shape that is no fractal keeps its settings, and they apply once it is one
+    assert loadable.shape_state(out, "shape.1")["fractal"] == {"far": 2.0}
+    assert r.reg["shape.1.frac_far"].base == 2.0
+    saved = json.loads(loadable.dumps(r.loaded_patch.document("Two")))
+    assert loadable.shape_state(saved, "shape.1")["fractal"]["far"] == 2.0
+    r.reg["shape.1.form"].set(SPONGE)
+    assert r.reg["shape.1.frac_far"].base == 2.0

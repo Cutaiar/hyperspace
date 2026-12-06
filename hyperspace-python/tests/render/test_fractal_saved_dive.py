@@ -725,8 +725,9 @@ def test_moving_a_fractal_setting_dirties_the_look(tmp_path):
 def test_the_fractal_controls_are_the_looks_own_under_the_fractal_key(tmp_path):
     """Detail, Reach, Near and Dive are saved with the look, under its `fractal`
     key (not in its values), and land with it; Additive is not saved. A key
-    with no "dive" loads it at 0. Only a fractal look writes the key, and a
-    look without it draws the fractal's own settings."""
+    with no "dive" loads it at 0. A fractal look writes the key, and so does
+    any whose settings are not the fractal's own (they apply once its shape
+    is a fractal); a look without it draws the fractal's own settings."""
     rig = boot_patch(tmp_path)
     reg = rig.reg
     reg["shape.1.form"].set(geometry.shape_index("Menger sponge"))
@@ -755,8 +756,12 @@ def test_the_fractal_controls_are_the_looks_own_under_the_fractal_key(tmp_path):
     assert shape_of(rig.view).frac_dive == 0.0
 
     reg["shape.1.form"].set(3)
-    reg["shape.1.frac_detail"].set(2.0)
+    for k in ("detail", "far", "near", "dive"):
+        reg[f"shape.1.frac_{k}"].set(1.0 if k == "detail" else 0.0)
     assert "fractal" not in shape_state(json.loads(rig.loaded_patch.save_as("Cube").read_text()))
+    reg["shape.1.frac_detail"].set(2.0)              # kept for when it is a fractal again
+    got = shape_state(json.loads(rig.loaded_patch.save_as("Cube").read_text()))
+    assert got["fractal"]["detail"] == 2.0
     put(rig.home, "Old fractal", values={"shape.1.form": geometry.shape_index("Menger sponge")})
     rig.loaded_patch.load("Old fractal")
     assert (shape_of(rig.view).frac_detail, shape_of(rig.view).frac_far,

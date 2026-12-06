@@ -28,7 +28,7 @@ This step rewrites:
 - a shape's fractal settings among the values (`<shape>.frac_detail`,
   `.frac_far`, `.frac_near`, `.frac_dive`: a shape after the first saved
   them there) move into its state's `fractal`, where a load reads them,
-  while its shape is a fractal; any other's are dropped (they set nothing).
+  whatever its shape: they apply once it is a fractal.
 
 Names, notes and labels are never touched, and the step says nothing: it
 changes no look. It is idempotent: a document already in today's form is
@@ -43,7 +43,6 @@ from typing import Any
 
 import numpy as np
 
-from hyperspace import fractal
 from hyperspace.geometry import PLANE_NAMES, SHAPES, is_3d, spin_keys
 from hyperspace.view import orientation_of
 from hyperspace.world import pair_turn, plane_turn
@@ -177,8 +176,7 @@ def _state(v: Any, values: dict) -> Any:
 
 def _fractals(doc: dict) -> dict:
     """`doc` with each shape's fractal settings among its values moved into
-    its state's `fractal` (the state's own kept), a shape that is no
-    fractal's dropped."""
+    its state's `fractal` (the state's own kept)."""
     values = doc.get("values")
     if not isinstance(values, dict):
         return doc
@@ -194,10 +192,6 @@ def _fractals(doc: dict) -> dict:
                      if not (isinstance(k, str) and _FRACTAL.fullmatch(k))}
     state = dict(out.get(STATE_KEY) or {})
     for sid, got in found.items():
-        form = values.get(f"{sid}.form")
-        if not (isinstance(form, int) and not isinstance(form, bool)
-                and fractal.spec_of(form) is not None):
-            continue
         own = dict(state.get(sid) or {})
         own[FRACTAL_KEY] = {k: got[k] for k in FRACTAL_KEYS if k in got} | dict(
             own.get(FRACTAL_KEY) or {})

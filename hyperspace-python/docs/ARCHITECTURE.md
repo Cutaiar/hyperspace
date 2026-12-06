@@ -1050,8 +1050,9 @@ shape's panel (`ui_shape`, by the selected node's id) and its wireframe
 (`Renderer.want_wire`); so do the dive steps (step 13′, each shape by
 its id), the deck's undo framing (`deck.DiveFrame`: each shape's dive
 framing by its id, its `ids` every shape's placement params) and the
-loadable patch's state: a save writes every shape's spin, and each
-fractal shape's settings and dive, under `state` by its id
+loadable patch's state: a save writes every shape's spin, each shape's
+fractal settings while it is a fractal or any is not the fractal's own,
+and a fractal's dive, under `state` by its id
 (`loadable.shape_states`, `fractal_ids`). The graph's
 undo mark holds each shape's spin and each pattern's media phase beside
 the section (`loadable._Held`, equal to any other so a moving phase is no

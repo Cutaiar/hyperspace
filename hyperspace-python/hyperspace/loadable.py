@@ -221,8 +221,9 @@ DIVE_KEY = "dive"
 # a fractal's own settings — the shape panel's fractal rows, Detail,
 # Reach and Near (`<shape>.frac_detail`, `.frac_far`, `.frac_near`), and
 # Dive (`<shape>.frac_dive`), `{"detail", "far", "near", "dive"}`, in each
-# shape's state. Optional: written only while that shape is a fractal; a
-# load with none — or a key with no "dive" — sets the fractal's own (1, 0, 0, 0)
+# shape's state. Optional: written while that shape is a fractal or any is
+# not the fractal's own; a load with none — or a key with no "dive" — sets
+# the fractal's own (1, 0, 0, 0)
 FRACTAL_KEY = "fractal"
 FRACTAL_KEYS = ("detail", "far", "near", "dive")
 FRACTAL_OWN = {"detail": 1.0, "far": 0.0, "near": 0.0, "dive": 0.0}
@@ -1482,16 +1483,18 @@ class LoadedPatch:
         return doc
 
     def _fractal_part(self, sid: str) -> dict | None:
-        """Shape `sid`'s fractal settings as a loadable patch keeps them, None
-        while its shape (the param's base) is not a fractal."""
+        """Shape `sid`'s fractal settings as a loadable patch keeps them: while
+        its shape (the param's base) is a fractal, or while any is not the
+        fractal's own (they apply once it is one); else None."""
         reg = self.reg
         p = reg.get(f"{sid}.form")
-        if p is None or fractal.spec_of(int(p.base)) is None:
-            return None
         ids = fractal_ids(sid)
-        if not all(pid in reg for pid in ids.values()):
+        if p is None or not all(pid in reg for pid in ids.values()):
             return None
-        return {k: round(float(reg[pid].base), 6) for k, pid in ids.items()}
+        got = {k: round(float(reg[pid].base), 6) for k, pid in ids.items()}
+        if fractal.spec_of(int(p.base)) is None and got == FRACTAL_OWN:
+            return None
+        return got
 
     def _fractal_parts(self) -> dict:
         """Every shape's `_fractal_part`, by its id: what the dirty dot reads."""
