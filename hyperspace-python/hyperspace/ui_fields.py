@@ -701,7 +701,8 @@ def pad(panel, k, pids, label: str, rect, flip: str = "") -> dict:
 
 def _square(panel, k, acts, ps, x, y, side, label, flip: str = "") -> None:
     """The pad's square: X right, Y up, a click or a drag sets both bases
-    at the pointer (⇧ held: a tenth of the drag, from where they were); the
+    at the pointer, each axis onto its detent within `ui.DETENT_PX` of it
+    (⇧ held: a tenth of the drag, from where they were); the
     dot at the bases, the effective values a white dot while a lane rides
     either, and a volume's depth a halo about each. An axis in `flip` is
     drawn and dragged reversed (`pad`)."""
@@ -734,8 +735,12 @@ def _square(panel, k, acts, ps, x, y, side, label, flip: str = "") -> None:
         else:
             m = imgui.get_mouse_pos()
             st["t"] = [(m.x - x) / side, 1.0 - (m.y - y) / side]
-        moved = _write_norm(px, view(st["t"][0], fx))
-        moved = _write_norm(py, view(st["t"][1], fy)) or moved
+        tx, ty = view(st["t"][0], fx), view(st["t"][1], fy)
+        if not st["fine"]:                  # a plain drag near an axis's detent lands on it
+            tx, ty = (s.detent if s.detent is not None and abs(t - s.detent) * side <= ui.DETENT_PX
+                      else t for s, t in zip(shapes, (tx, ty)))
+        moved = _write_norm(px, tx)
+        moved = _write_norm(py, ty) or moved
         if moved:
             undo.by_hand(True)
     # the ground, a frame, the neutral cross and the quarters

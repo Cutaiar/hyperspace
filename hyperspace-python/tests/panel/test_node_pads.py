@@ -153,3 +153,26 @@ def test_a_pad_cell_is_as_tall_as_pad_h_for_the_width_it_gets(tmp_path):
             _x, _y, hw, hh = out[half[0]]
             assert hw < w and hh == pytest.approx(ui_fields.pad_h(hw, 2))
             assert total >= ch + hh
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_a_plain_drag_near_the_centre_cross_lands_each_axis_exactly_on_its_detent(tmp_path,
+                                                                                 monkeypatch, case):
+    """A pointer a pixel or two off the cross writes each axis's neutral value itself, not the
+    nearest pixel's: a bipolar pan left a hair off zero would keep drifting."""
+    node, pids, flip = case
+    with build_rig(tmp_path) as r:
+        d = tall_rig(r, monkeypatch, "default")
+        select(r, d, node)
+        ps = [r.reg[pid] for pid in pids[:2]]
+        shapes = [ui_fields.shape_of(r.panel, p) for p in ps]
+        if any(s.detent is None for s in shapes):
+            pytest.skip("an axis without a detent")
+        drag(d, pids, 0.8, 0.2)
+        assert all(p.base != s.neutral for p, s in zip(ps, shapes))
+        x0, y0, x1, _y1 = d.rect(f"pad.{pids[0]}")
+        side = x1 - x0
+        cx = x0 + side * (1 - shapes[0].detent if "x" in flip else shapes[0].detent) + 1.5
+        cy = y0 + side * (shapes[1].detent if "y" in flip else 1 - shapes[1].detent) - 1.5
+        d.run(d.move((cx, cy)), d.press(True), d.wait(2), d.press(False), d.park())
+        assert [p.base for p in ps] == [s.neutral for s in shapes]
