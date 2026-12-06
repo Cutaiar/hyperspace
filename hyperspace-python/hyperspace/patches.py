@@ -944,26 +944,54 @@ class DevicePlan:
     (`device_plan`): the entries to `add` (no device of that role is
     listed), the roles listed already and set up `same`, and those set up
     differently (`differ`: role → (the environment's entry, the group's)),
-    which keep the environment's."""
+    which keep the environment's unless the spawn takes the group's
+    (`fields`)."""
 
     add: tuple[dict, ...]
     same: tuple[str, ...]
     differ: dict[str, tuple[dict, dict]]
 
-    @property
-    def words(self) -> str:
-        """What the landing says of its devices, "" when nothing to say."""
+    def fields(self, role: str) -> dict:
+        """The group's own fields (`DEVICE_FIELDS`) of the differing `role`,
+        what `DeviceList.update` sets to take the group's setup."""
+        mine = self.differ[role][1]
+        return {k: mine[k] for k in DEVICE_FIELDS if k in mine}
+
+    def differing(self, role: str) -> tuple[dict, dict]:
+        """What of the differing `role`'s setup differs: (the environment's
+        values, the group's), each only the keys the two disagree on."""
+        have, mine = self.differ[role]
+        keys = [k for k in dict.fromkeys([*_setup(have), *_setup(mine)])
+                if _setup(have).get(k) != _setup(mine).get(k)]
+        return ({k: have[k] for k in keys if k in have}, {k: mine[k] for k in keys if k in mine})
+
+    def words_for(self, taken: Iterable[str] = ()) -> str:
+        """What the landing says of its devices, "" when nothing to say;
+        `taken` the differing roles landed as the group has them."""
+        taken = [r for r in self.differ if r in set(taken)]
+        kept = [r for r in self.differ if r not in taken]
         parts = []
         if self.add:
             parts.append("added " + ", ".join(e["role"] for e in self.add))
         if self.same:
             parts.append("already here: " + ", ".join(self.same))
-        if self.differ:
-            parts.append(DIFFER_WORDS.format(roles=", ".join(self.differ)))
+        if kept:
+            parts.append(DIFFER_WORDS.format(roles=", ".join(kept)))
+        if taken:
+            parts.append(TAKEN_WORDS.format(roles=", ".join(taken)))
         return "; ".join(parts)
+
+    @property
+    def words(self) -> str:
+        """What the landing says of its devices when it takes none of the group's."""
+        return self.words_for()
 
 
 DIFFER_WORDS = "{roles} set up differently here: kept as this environment has them"
+TAKEN_WORDS = "{roles} set up differently here: now as the group has them"
+# the entry's own fields `DeviceList.update` sets (restated: a leaf;
+# `devicelist.EDITABLE`)
+DEVICE_FIELDS = ("name", "taps", "source", "device", "channels")
 
 
 def _setup(e: Mapping) -> dict:
@@ -976,7 +1004,7 @@ def device_plan(devices: Iterable[Mapping], listed: Iterable[Mapping]) -> Device
     list (`listed`, its entries): each is landed once, by role. One whose role
     is listed is never copied — spawning the same group on both decks, or
     again tomorrow, leaves the running devices alone — and one set up
-    differently keeps the environment's."""
+    differently is the spawn's to answer (`DevicePlan.differ`)."""
     have = {str(e.get("role", "")): e for e in listed}
     add, same, differ = [], [], {}
     for e in devices:
@@ -1922,12 +1950,14 @@ def is_control_source(addr: str) -> bool:
 
 __all__ = [
     "CONTROL",
+    "DEVICE_FIELDS",
     "INSIDE",
     "INTO",
     "KIND",
     "OUT",
     "SCHEMA",
     "Conflict",
+    "DevicePlan",
     "Host",
     "Landing",
     "Patch",

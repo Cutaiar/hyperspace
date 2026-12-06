@@ -1805,6 +1805,16 @@ row per conflict, each on the patch to start, **keep all existing** /
 is stored in the group's `kept_by_host` with its words and said on the node
 ("K1 kept by the preset").
 
+**The group's devices** land in the environment's device list before the
+patch's own rows (`ui_graph.land_devices`, over `patches.device_plan`): a
+role not listed is adopted, one listed and set up the same is left alone, and
+one listed and set up differently (another channel, taps, source or device)
+is a device row on the same sheet, **the environment's** / **the group's**,
+the environment's to start. Choosing the group's calls `DeviceList.update`
+with the group's own fields (`patches.DEVICE_FIELDS`, the list's `EDITABLE`)
+for that role; the environment's entry is never changed unasked. Other entries
+are untouched; the landing says which were added, kept, or taken.
+
 **The group** (D4, D7). A loadable patch's `groups` (after `layout`, `/8`):
 `{"id": "group.1", "name", "patch"?, "nodes": [canvas ids], "open"}`.
 It is a fold of the canvas and a list in the file, **never a node of the

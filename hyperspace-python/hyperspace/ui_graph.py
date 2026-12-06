@@ -4109,7 +4109,9 @@ WIRE_AS_SAVED_TIP = ("Wire each open pin as the patch was saved, where this load
 SAVE_PATCH_TIP = ("Save this group as a patch: its nodes, values, wires, rows and the cables "
                   "across its edge — the patch's file, nothing else written")
 SHEET_UP = "{n} control{s} the loadable patch already uses: the sheet asks which keeps each"
-SPAWN_CANCELLED = "spawn of {name} cancelled: nothing landed"
+SHEET_DEVICES_UP = ("{n} device{s} set up differently in the environment: the sheet asks "
+                    "which keeps each")
+SPAWN_CANCELLED ="spawn of {name} cancelled: nothing landed"
 NO_LIBRARY = "no library: nothing to spawn"
 WAITS_FOR = "waits for "    # a spawn's rows the meta controller lacks (`devices.want_words`')
 
@@ -4230,15 +4232,17 @@ def spawn(panel, slug: str, at=None, splice=None, hand: bool = False) -> str | N
         if why is not None:
             _note(st, why)
             return why
-    if not landing.conflicts:
+    differ = ui_routing.device_differs(panel, landing)
+    if not landing.conflicts and not differ:
         return land_spawn(panel, landing, {}, splice, hand)
     name = landing.group.get("name") or stem
 
     def cancelled() -> None:
         _note(st, None)
         st["said"] = SPAWN_CANCELLED.format(name=name)
-    panel.spawn_question = (landing, {k: graphview.PATCH_SIDE
-                                      for k in range(len(landing.conflicts))},
+    panel.spawn_question = (landing, {**{k: graphview.PATCH_SIDE
+                                         for k in range(len(landing.conflicts))},
+                                      **dict.fromkeys(differ, graphview.LOADABLE_SIDE)},
                             lambda choices: land_spawn(panel, landing, choices, splice, hand),
                             cancelled)
     lrn = getattr(panel, "learn", None)
@@ -4246,7 +4250,9 @@ def spawn(panel, slug: str, at=None, splice=None, hand: bool = False) -> str | N
         lrn.hold(True)                      # the hands learn nothing while it asks
     k = len(landing.conflicts)
     _note(st, None)
-    st["said"] = SHEET_UP.format(n=k, s="" if k == 1 else "s")
+    n = len(differ)
+    st["said"] = (SHEET_UP.format(n=k, s="" if k == 1 else "s") if k
+                  else SHEET_DEVICES_UP.format(n=n, s="" if n == 1 else "s"))
     return None
 
 
@@ -4259,7 +4265,8 @@ def land_spawn(panel, landing, choices, splice=None, hand: bool = False) -> str 
     e = group_edit(panel)
     if e is None:
         return NO_LIBRARY
-    devices = land_devices(panel, landing)      # the environment's, before the patch's
+    sides = {k: v for k, v in choices.items() if isinstance(k, str)}
+    devices = land_devices(panel, landing, sides)   # the environment's, before the patch's
     why = e.splice(landing, splice, choices) if splice is not None else e.spawn(landing, choices)
     if why is None and devices:
         e.said = f"{e.said}; {devices}" if e.said else devices
@@ -4273,14 +4280,16 @@ def land_spawn(panel, landing, choices, splice=None, hand: bool = False) -> str 
     return _group_said(panel, e, why)
 
 
-def land_devices(panel, landing) -> str:
+def land_devices(panel, landing, sides=None) -> str:
     """A landing's device members into the environment's device list
     (`patches.device_plan` against it): each new role adopted
     (`DeviceList.adopt`) and the list applied once (`DeviceRegistry.relist`);
-    a role listed already is used, not copied, and one set up differently
-    keeps the environment's. What to say ("" for a patch with none). The
-    devices land whatever the patch then does: removing a group leaves its
-    devices too."""
+    a role listed already is used, not copied. One set up differently keeps
+    the environment's, unless `sides` (role → ``"patch"`` / ``"preset"``, the
+    sheet's) answers the group's: its own fields then replace the entry's
+    (`DeviceList.update`). What to say ("" for a patch with none). The devices
+    land whatever the patch then does: removing a group leaves its devices
+    too."""
     if not landing.devices:
         return ""
     regs = getattr(panel, "devices", None)
@@ -4290,9 +4299,12 @@ def land_devices(panel, landing) -> str:
     plan = patches.device_plan(landing.devices, store.raw)
     for entry in plan.add:
         store.adopt(entry)
-    if plan.add:
+    taken = [r for r in plan.differ
+             if (sides or {}).get(r) == graphview.PATCH_SIDE
+             and store.update(r, **plan.fields(r))]
+    if plan.add or taken:
         regs.relist()
-    return plan.words
+    return plan.words_for(taken)
 
 
 def wire_as_saved(panel, gid: str) -> str | None:
