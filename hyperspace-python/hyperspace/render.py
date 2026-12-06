@@ -3064,13 +3064,13 @@ class Renderer:
                 self._hands_failed(e, tgt, rect, ghost=gh if gh is not None else rg)
         # The poi's guide over the hands, on an output that shows
         # them (its hands switch mutes it too), never through the effects
-        guide = getattr(self, "poi_guide", None)
-        if guide is not None and guide.shown and bool(getattr(v.switches, "hands", True)):
+        pg = getattr(self, "poi_guide", None)
+        if pg is not None and pg.shown and bool(getattr(v.switches, "hands", True)):
             try:
-                guide.lay(tgt, inner, opaque=opaque, flip=flip)
+                pg.lay(tgt, inner, opaque=opaque, flip=flip)
             except Exception as e:  # noqa: BLE001
-                guide.shown = False
-                guide.error = f"poi guide: {type(e).__name__}: {e}"[:160]
+                pg.shown = False
+                pg.error = f"poi guide: {type(e).__name__}: {e}"[:160]
                 tgt.use()
                 ctx.viewport = rect
         # the deck fade: the other deck's finished picture for
