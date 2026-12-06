@@ -943,8 +943,10 @@ class ScenePass:
         self.face_verts = 0            # face vertices its shapes' faces drew (one copy each)
         self.copies = 0                # copies its shapes drew
         self.mats = (b"", b"")         # the camera the last shape was drawn in (u_vp, u_model)
-        # each shape's faces drawn again into the cover, in draw order
-        self.covers: tuple[Callable[[], None], ...] = ()
+        # each shape's faces drawn again into the cover, in draw order: each
+        # is handed the renderer (none holds it, so a pass and its renderer
+        # make no cycle and go when the last reference does)
+        self.covers: tuple[Callable[[Any], None], ...] = ()
         self.pic: moderngl.Texture | None = None
         self.face_layer: Any = False
         self.face_plain = False
@@ -4008,7 +4010,7 @@ class Renderer:
             ctx.disable(moderngl.BLEND)
             try:
                 for draw in covers:
-                    draw()
+                    draw(self)
             finally:
                 ctx.enable(moderngl.BLEND)
         return self.cover.tex
@@ -4022,19 +4024,20 @@ class Renderer:
             return got
         return PATTERN
 
-    def _mesh_cover(self, ps: PosedShape, inst: np.ndarray, mats: tuple,
-                    verts: int) -> Callable[[], None]:
+    @staticmethod
+    def _mesh_cover(ps: PosedShape, inst: np.ndarray, mats: tuple,
+                    verts: int) -> Callable[[Any], None]:
         """One shape's faces into the bound cover: the vertices of the pose
         it drew (`ps`), its copies' rows (`inst`) and the camera it drew
         them through (`mats`) — each its own, whatever was drawn after."""
         copies = len(inst)
 
-        def draw() -> None:
-            self._upload_posed(ps)
-            self._rows_into_ibuf(inst)
-            self._cover_prog["u_vp"].write(mats[0])
-            self._cover_prog["u_model"].write(mats[1])
-            self._cvao.render(moderngl.TRIANGLES, vertices=verts, instances=copies)
+        def draw(r: Renderer) -> None:
+            r._upload_posed(ps)
+            r._rows_into_ibuf(inst)
+            r._cover_prog["u_vp"].write(mats[0])
+            r._cover_prog["u_model"].write(mats[1])
+            r._cvao.render(moderngl.TRIANGLES, vertices=verts, instances=copies)
         return draw
 
     def clear_scene(self) -> None:
@@ -4527,7 +4530,7 @@ class Renderer:
                             top = wmax * 0.065 * sh.bright * 2.8 * (1.0 - k) + wmax * k
                             draws.append((None, 0, fp, top, go))
 
-                        def cover(cp=cd.cover, rows=inst, mats=mats, cells=cells):
+                        def cover(_r, cp=cd.cover, rows=inst, mats=mats, cells=cells):
                             # (its own cells: another fractal drawn after it
                             # left the instance buffers its own)
                             cd.upload(cells)

@@ -91,6 +91,22 @@ def test_two_shapes_in_one_scene_each_draw_their_own_faces(ctx, by):
     assert both.scene_pass_of("scene").copies == 2
 
 
+def test_the_cover_draws_hold_no_renderer(ctx):
+    """What each shape leaves for the scene's cover holds no renderer, so
+    none makes a cycle with it: the pass's draws are handed one."""
+    import gc
+
+    r = wired_renderer(ctx, None, ((SHAPE, "scene.geometry"), ("shape.2", "scene.geometry"),
+                                   ("scene", ALL)))
+    _frame(ctx, r)
+    covers = r.scene_pass_of("scene").covers
+    assert len(covers) == 2
+    assert not any(x is r for c in covers for x in gc.get_referents(*(
+        getattr(c, "__closure__", None) or ())))
+    assert not any(isinstance(cell.cell_contents, type(r))
+                   for c in covers for cell in (c.__closure__ or ()))
+
+
 @pytest.mark.parametrize("pick", [1, 2])
 def test_a_switch_over_two_patterns_draws_the_faces_from_the_one_it_picks(ctx, pick):
     """Two pattern nodes into a switch into the faces: the faces read the
