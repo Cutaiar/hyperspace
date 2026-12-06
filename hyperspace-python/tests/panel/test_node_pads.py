@@ -12,6 +12,7 @@ from ui_driver import Driver
 
 from hyperspace import ui_fields, ui_graph, undo
 from hyperspace.params import NODE_PADS, PAN_IDS
+from panel._1 import shift
 
 TALL = 2400
 LAYOUTS = ["min", "default"]
@@ -176,3 +177,7 @@ def test_a_plain_drag_near_the_centre_cross_lands_each_axis_exactly_on_its_deten
         cy = y0 + side * (shapes[1].detent if "y" in flip else 1 - shapes[1].detent) - 1.5
         d.run(d.move((cx, cy)), d.press(True), d.wait(2), d.press(False), d.park())
         assert [p.base for p in ps] == [s.neutral for s in shapes]
+        drag(d, pids, 0.8, 0.2)
+        d.run(d.move((cx, cy)), d.press(True), d.wait(2), shift(True), d.wait(2), d.press(False),
+              shift(False), d.park())
+        assert [p.base for p in ps] == [s.neutral for s in shapes]     # ⇧ held still moves nothing

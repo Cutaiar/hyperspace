@@ -739,6 +739,7 @@ def _square(panel, k, acts, ps, x, y, side, label, flip: str = "") -> None:
         if not st["fine"]:                  # a plain drag near an axis's detent lands on it
             tx, ty = (s.detent if s.detent is not None and abs(t - s.detent) * side <= ui.DETENT_PX
                       else t for s, t in zip(shapes, (tx, ty)))
+            st["t"] = [view(tx, fx), view(ty, fy)]     # ⇧ joining later starts from the snap
         moved = _write_norm(px, tx)
         moved = _write_norm(py, ty) or moved
         if moved:
