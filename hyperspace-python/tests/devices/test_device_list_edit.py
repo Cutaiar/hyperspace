@@ -429,3 +429,35 @@ def test_an_adopted_analyzer_of_a_role_held_takes_the_next_free_one(macs):  # no
     root, ha, hb = macs
     a, _, _ = two(root, ha, hb, [*LIST, BOARD, SCAR])
     assert a.adopt(interface_map.analyzer_entry("scarlett", "scar-1", "", (2,))) == "scar-1-2"
+
+
+def test_a_write_of_the_other_mac_over_ours_of_one_length_is_read_again(macs, monkeypatch):  # noqa: F811
+    root, ha, hb = macs
+    a, b, _ = two(root, ha, hb, [*LIST, BOARD])
+    before = on_disk(root)
+    a._asked = b._asked = True              # (no cycle of their own: the test runs them by hand)
+    a.adopt(interface_map.analyzer_entry("scarlett", "scarlett-1", "a", (1,)))
+    b.adopt(interface_map.analyzer_entry("scarlett", "scarlett-1", "b", (2,)))
+    job_a, job_b = a._job(), b._job()
+    real_put, real_read = devicelist._put, devicelist._read
+    ran = {}
+
+    def put_then_theirs(path, text, tmp=None, **more):
+        real_put(path, text, tmp, **more)
+        if path.name == FILE and not ran:   # the other Mac read the file before ours, wrote after
+            ran["b"] = True
+            monkeypatch.setattr(devicelist, "_read", lambda p, r: ([dict(e) for e in before],
+                                                                    devicelist._OK, ""))
+            ran["seen"] = devicelist._cycle(b.path, b.root, job_b, "b.tmp")
+            monkeypatch.setattr(devicelist, "_read", real_read)
+
+    monkeypatch.setattr(devicelist, "_put", put_then_theirs)
+    seen_a = devicelist._cycle(a.path, a.root, job_a, "a.tmp")
+    monkeypatch.setattr(devicelist, "_put", real_put)
+    a._landed(seen_a)
+    b._landed(ran["seen"])
+    settle(a, b)
+    for got in (a.raw, b.raw, on_disk(root)):
+        mine = [e for e in got if e.get("kind") == "analyzer"]
+        assert sorted(e["name"] for e in mine) == ["a", "b"]
+        assert len({e["role"] for e in mine}) == 2

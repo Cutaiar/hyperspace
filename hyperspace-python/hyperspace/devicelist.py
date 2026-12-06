@@ -311,6 +311,14 @@ def _union(doc: list[dict], waiting: list[tuple[str, dict, bool]],
     return out, moved, differs
 
 
+def _same_text(path: Path, text: str) -> bool:
+    """Does the file hold exactly `text`? (Not its size: two entries of one length differ.)"""
+    try:
+        return path.read_bytes() == text.encode()
+    except OSError:
+        return False
+
+
 def _cycle(path: Path, root: Path, job: _Job, tmp_name: str) -> _Seen:
     """One look at the shared file: a stat; if it moved, or something must be written, a
     read, a merge and, only if the file doesn't say it, a write. On the worker. Whatever the
@@ -330,19 +338,19 @@ def _cycle(path: Path, root: Path, job: _Job, tmp_name: str) -> _Seen:
         seen.adopts = [(r, dict(e)) for r, e, _ in job.waiting]
         if doc is not None:
             seen.fought = [r for r, f in job.edits if _edited(doc, [(r, f)]) != doc]
-        size = -1
+        wrote_text = ""
         if merged == doc:
             seen.wrote = True
         else:
             try:
                 text = _text(merged)
                 _put(path, text, tmp_name)
-                seen.wrote, size = True, len(text.encode())
+                seen.wrote, wrote_text = True, text
             except OSError as e:
                 seen.write_error = str(e)[:120]
         seen.stat = _stat(path, root)
-        if size >= 0 and seen.stat[-1] != size:
-            seen.stat = stat        # not our write's size: another landed after it, so read again
+        if wrote_text and not _same_text(path, wrote_text):
+            seen.stat = stat        # another write landed over ours: read again
         return seen
     except Exception as e:  # noqa: BLE001 — nothing a disk does reaches the app
         return _Seen(_BAD, why=f"{type(e).__name__}: {e}"[:120])
