@@ -5852,6 +5852,9 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
                        tuple(w.node for w in wires if w.src == name and w.port == "camera"),
                        n.label)
         return
+    if graphview.kind_of(name) == "scene":      # a scene's panel: what it draws, through what
+        _scene_block(panel, view, name)
+        return
     if graphview.kind_of(name) == INSTANCES_KIND:   # an instancing node's panel: its copies
         wires = view.spec.all_wires() if view.spec is not None else ()
         ui_instances.draw(panel, name, [pid for _, pids in side_groups(panel, n) for pid in pids],
@@ -6408,6 +6411,35 @@ def switch_chips(feeds: list[str | None]) -> list[tuple[int, str, str]]:
                "a composite's under the ground")
         chips.append((k, f"{k} · {feed or '—'}", tip))
     return chips
+
+
+def _scene_links(panel, title: str, names: list[str], empty: str) -> None:
+    """One row of a scene's panel: `title`, then a chip per node in `names`
+    that selects it on the canvas, or `empty` in words."""
+    ui._micro(title)
+    if not names:
+        imgui.text_disabled(empty)
+        return
+    for i, name in enumerate(names):
+        if i:
+            imgui.same_line()
+        if ui.lit_chip(f"{graphview.label_of(name)}##graph.side.scene.{title}.{name}", False):
+            select_node(panel, name)
+        if imgui.is_item_hovered():
+            ui.tooltip(f"Select {name}")
+
+
+def _scene_block(panel, view: graphview.View, name: str) -> None:
+    """Scene `name`'s side panel: the nodes drawn in it, the camera it is
+    seen through and the nodes its picture goes into, each a chip that
+    selects that node."""
+    drawn, seen, onward = graphview.scene_links(view.spec, name)
+    imgui.spacing()
+    _scene_links(panel, graphview.SCENE_DRAWS, drawn, graphview.SCENE_DRAWS_NOTHING)
+    imgui.spacing()
+    _scene_links(panel, graphview.SCENE_SEEN_THROUGH, seen, graphview.SCENE_NO_CAMERA)
+    imgui.spacing()
+    _scene_links(panel, graphview.SCENE_GOES_TO, onward, graphview.SCENE_GOES_NOWHERE)
 
 
 def _switch_block(panel, view: graphview.View, n: graphview.VNode) -> None:

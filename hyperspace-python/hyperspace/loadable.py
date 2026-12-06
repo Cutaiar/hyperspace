@@ -979,9 +979,9 @@ class LoadedPatch:
         written out as the default patch layer (a file with no `desk` key
         gets that layer and `"desk": []` an empty one — the blank loadable patch
         says which), and a section of the scene chain and no media channel —
-        `shape → scene → output.all.image`, plain faces
+        `shape → scene → output.all.image` and `camera.1 → scene.camera`, plain faces
         (`graphview.SCENE_CHAIN`) — so, with the meta controller's bus cables, a shape
-        on every window. Its three nodes are laid left to right in the
+        on every window. Its nodes are laid out in the
         loadable patch's layout map from `at`
         (`graphview.new_layout`; layout units: the GRAPH page's
         `ui_graph.in_view`), not left to the automatic layout. The
@@ -1027,7 +1027,7 @@ class LoadedPatch:
         """Land the fresh look — the library's fresh values for every patch
         group, no routes, the default patch layer, the scene chain — as the
         unsaved loadable patch `name`, and say `said`. `at` lays the chain's
-        three nodes out from there; None carries no layout at all, leaving
+        nodes out from there; None carries no layout at all, leaving
         every node to the canvas's own."""
         lib, reg = self.lib, self.reg
         values = {k: v for k, v in lib._fresh_all().items()
@@ -1037,8 +1037,9 @@ class LoadedPatch:
         doc = {"schema": SAVE_SCHEMA, "name": name, "values": values,
                "routes": [], "macros": {},
                "desk": desk_json(fresh_desk(self.router.table.profile)),
-               GRAPH_KEY: read_graph({FRAME_KEY: WIRED_FRAME, "wires": [
-                   {"from": a, "to": b} for a, b in graphview.SCENE_CHAIN]}).to_json()}
+               GRAPH_KEY: read_graph({
+                   FRAME_KEY: WIRED_FRAME, "nodes": [dict(e) for e in graphview.SCENE_NODES],
+                   "wires": [{"from": a, "to": b} for a, b in graphview.SCENE_CHAIN]}).to_json()}
         # each bank's voices a new patch starts with, and only their knobs
         voices = {f"{bank.SCHEME}.{n}." for bank in self.banks().values() for n in bank.fresh()}
         for bank in self.banks().values():

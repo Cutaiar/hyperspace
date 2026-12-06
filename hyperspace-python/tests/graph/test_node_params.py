@@ -211,7 +211,7 @@ def test_a_nodes_params_write_the_view_state_the_renderer_reads(kind, pid, value
     assert getattr(v.nodes[node], field) == value
 
 
-def test_a_load_declares_the_saved_nodes_params_and_a_new_patch_holds_none(tmp_path):
+def test_a_load_declares_the_saved_nodes_params_and_a_new_patch_holds_only_its_camera(tmp_path):
     app = make_app(tmp_path / "app")
     doc = patch("two", values={"switch.2.select": 5}, graph=frame_runs.as_saved(frame_runs.over(
         frame_runs.section(), ("channel.a", "switch.2.in5"), ("switch.2", "output.2.image"),
@@ -230,4 +230,4 @@ def test_a_load_declares_the_saved_nodes_params_and_a_new_patch_holds_none(tmp_p
     r.loaded_patch.load("segment-motion")
     r.loaded_patch.new()
     saved = json.loads(r.loaded_patch.save_as("fresh").read_text())
-    assert not [k for k in saved["values"] if params.is_node_param(k)]
+    assert all(k.startswith("camera.1.") for k in saved["values"] if params.is_node_param(k))

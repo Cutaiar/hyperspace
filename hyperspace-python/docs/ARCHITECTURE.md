@@ -761,7 +761,9 @@ no edge is hidden, and a window shows only its own wires.
   the effects' retapered params are moved without a schema bump
   (`units["fx.depth"]` marks a file; `tools/retaper_routes.py`, wave 0 T1).
 - **A new loadable patch and "preset only".** `LoadedPatch.new` lays `shape → scene →
-  output.all.image` where GRAPH is looking; `graphview.STARTERS` are
+  output.all.image` and `camera.1 → scene.camera` (the camera is a node the section
+  declares, like any other: no scene sees through a camera the graph does not show)
+  where GRAPH is looking; `graphview.STARTERS` are
   pre-wired groups the picker adds (a picture cable's menu offers
   `CABLE_STARTERS` on its picture; **feedback**, wave 0 E1, 2026-11-02, is
   a delay loop with a blend spliced in by the insert table —
